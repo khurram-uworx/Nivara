@@ -446,3 +446,9 @@ python benchmark.py --dataset ../../../samples/data/benchmark-1m
    Add a **Prev** column only if there is a prior same-machine measurement.
 3. Update the machine line and recording date in both tables.
 
+**Table regeneration helper:** `release/regen_perf_table.py` is the canonical regenerator
+for the 6-column core-perf schema (`Scenario | Prev | Current | Δ% | B/op | gen0/op`) with
+`release/wrap-table.py` for markers. NivaraIncident tables use different schemas, so update
+them manually or with a schema-specific regenerator. Stage captures in `release/vCurrent/`
+and promote to `release/vX.Y.Z/` before release. See `RELEASING.md` and `release/README.md`.
+

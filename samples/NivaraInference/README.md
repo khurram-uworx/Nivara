@@ -392,6 +392,14 @@ Keep both sides same-dtype on CPU: `--precision f32` is the leg to compare again
 4. Update the machine/recording line to include AC power and the OpenCL device/vendor and
    driver version for every Silk row.
 
+**Table regeneration helper (6-col core-perf schema):** for tables using
+`Scenario | Prev | Current | Δ% | B/op | gen0/op`, use
+`python release/wrap-table.py --readme <README.md> --header "Scenario | Prev"` then
+`python release/regen_perf_table.py --json release/vX.Y.Z/nivara-perf.json --readme <README.md>`.
+Review the `.bak`, update recording/machine lines, then remove markers. Stage captures in
+`release/vCurrent/` during active work and promote to `release/vX.Y.Z/` before release.
+See `RELEASING.md` and `release/README.md`.
+
 
 ## TypeSafe (in-process)
 

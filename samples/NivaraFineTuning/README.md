@@ -90,3 +90,13 @@ dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-lora \
 ```
 
 See the guides above for full options, benchmarks, and validation scope.
+
+## Release Benchmark
+
+Follow `RELEASING.md` Step 5 for benchmark capture and table refresh. For tables using the
+6-column core-perf schema (`Scenario | Prev | Current | Δ% | B/op | gen0/op`), use
+`python release/wrap-table.py --readme <README.md> --header "Scenario | Prev"` and
+`python release/regen_perf_table.py --json release/vX.Y.Z/nivara-perf.json --readme <README.md>`.
+Tables with different schemas need manual updates or a schema-specific regenerator. Stage
+captures in `release/vCurrent/` and promote to `release/vX.Y.Z/` before release. See
+`release/README.md`.

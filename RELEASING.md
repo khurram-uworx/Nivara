@@ -173,11 +173,13 @@ Expected result: exit code `2` (usage path). This catches `cmd.exe` parse/syntax
 contains the full command set (core harness, NivaraIncident, NivaraInference
 CPU/Silk/BLAS, PyTorch references, NivaraFineTuning) writing to
 `release/v<version>/` (the runner adds the `v` prefix; pass the bare version,
-e.g. `1.5.2`). Run it from the repo root in the background with no
-timeout, e.g. `cmd /c release\run-benchmarks.cmd 1.5.2` launched as a
-backgrounded command. It is the preferred entry point for both humans and
-agents; keep it updated when benchmark commands change. See `release/README.md`
-for full usage and the table-regeneration helper workflow.
+e.g. `1.5.2`). For in-repo staging, pass `Current` to write to `release/vCurrent/`
+(mutable, not canonical release evidence); promote to `release/vX.Y.Z/` before
+release. Run it from the repo root in the background with no timeout, e.g.
+`cmd /c release\run-benchmarks.cmd 1.5.2` launched as a backgrounded command. It
+is the preferred entry point for both humans and agents; keep it updated when
+benchmark commands change. See `release/README.md` for full usage and the
+table-regeneration helper workflow.
 
 **Runner success/failure contract:**
 
@@ -207,14 +209,21 @@ directories, but it must end back at the repository root.
 **Regenerating benchmark tables safely (hidden-tag technique):** wrap each
 results table in the README with HTML comments `<!--hidden-start-->` ... `<!--hidden-end-->`,
 then regenerate only the rows between those markers from the captured
-JSON/console output using a short Python script. Keep a `.bak` copy, review the
-diff, then remove the markers before committing. Preserve the regenerator script
-in the sample's `Python/` folder (e.g.
-`samples/NivaraInference/Python/regen_perf_table.py --json <file> --readme <file>`,
-and the matching copies under `samples/NivaraIncident/Python/` and
-`samples/NivaraFineTuning/Python/`) so the next release can reuse it;
-NivaraInference/Python is the canonical template and the others may diverge as
-their table schemas evolve.
+JSON/console output using the canonical Python script. Keep a `.bak` copy, review the
+diff, update the recording/machine line by hand, then remove the markers before committing.
+
+Canonical regenerator: `release/regen_perf_table.py` (see `release/README.md` for the
+workflow). It supports the 6-column core-perf schema
+(`Scenario | Prev | Current | Δ% | B/op | gen0/op`) and JSON
+`results[].{name,opsPerSec,bytesPerOp,gen0PerOp}`. Tables with different schemas need a
+schema-specific regenerator; do not copy the canonical script into sample folders.
+
+Example:
+
+```powershell
+python release/wrap-table.py --readme tests/Nivara.PerformanceTests/README.md --header "Scenario | Prev"
+python release/regen_perf_table.py --json release/vX.Y.Z/nivara-perf.json --readme tests/Nivara.PerformanceTests/README.md
+```
 
 ### Benchmark artefact policy (issue #988)
 
@@ -226,12 +235,12 @@ Permanent evidence lives under `release/<version>/`, one folder per release vers
 - `release/vX.Y.Z/status.txt` — success marker written **only on full success**; missing marker or non-zero runner exit means failed/incomplete.
 
 Rules:
-- Never overwrite or repurpose a prior release folder; history stays addressable by path.
-- Committed files under `release/<version>/` are the canonical, permanent artefacts.
-- `%TEMP%` files are staging during active prep; they may remain in place while the
-  release is in progress and are cleaned up manually afterwards.
+- Never overwrite or repurpose a prior versioned release folder (`release/vX.Y.Z/`); history stays addressable by path.
+- `release/vCurrent/` is the mutable in-repo staging area. Overwriting/updating captures there during active work is allowed. It is **not** canonical release evidence.
+- Promote staging captures to `release/vX.Y.Z/` before release (copy/promote files, or run `cmd /c release\run-benchmarks.cmd X.Y.Z`). Commit the versioned folder as the canonical, permanent artefact.
+- `%TEMP%` files are also acceptable staging during active prep; they may remain in place while the release is in progress and are cleaned up manually afterwards.
 - PR attachments are optional review snapshots and may expire; cite the committed
-  `release/<version>/` path as authoritative.
+  `release/vX.Y.Z/` path as authoritative.
 - File names are stable within the versioned `release/vX.Y.Z/` folder; the folder provides version context. Keep names unambiguous when copied outside the folder by copying the parent folder or preserving the version in the destination name.
 - Machine/recording line format stays as specified in Step 4.
 - Partial-capture recovery must follow the canonical runner recovery procedure above; record any remaining gaps in the release PR/notes.
