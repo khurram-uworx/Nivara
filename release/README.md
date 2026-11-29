@@ -3,11 +3,12 @@
 This folder holds:
 
 1. **Canonical benchmark runner** — `run-benchmarks.cmd <version>`.
-2. **Helper scripts** — `wrap-table.py` (hidden-tag wrapping) and the per-sample
-   `regen_*_perf_table.py` scripts under `samples/*/Python/`.
+2. **Helper scripts** — `wrap-table.py` (hidden-tag wrapping) and
+   `regen_perf_table.py` (canonical README perf-table regenerator).
 3. **Task templates** — `TASK-TEMPLATE-BENCHMARKS.md` for 1506-like benchmark README refresh issues, and `TASK-TEMPLATE-DOCS.md` for per-release docs refresh issues (Step 2/Step 6, see #1507).
-4. **Committed evidence** — `release/<version>/` subfolders with captured benchmark
-   output (see `RELEASING.md` "Benchmark artefact policy").
+4. **Committed evidence** — versioned `release/vX.Y.Z/` subfolders with captured benchmark
+   output (canonical/permanent), and `release/vCurrent/` for mutable in-repo staging
+   (see `RELEASING.md` "Benchmark artefact policy").
 
 ## Running all benchmarks
 
@@ -17,8 +18,12 @@ From the repository root:
 cmd /c release\run-benchmarks.cmd 1.5.1
 ```
 
+For mutable in-repo staging during active work, pass `Current` to write to
+`release\vCurrent\` (not canonical release evidence); promote to `release\vX.Y.Z\`
+before release.
+
 Launch it **in the background with no timeout** (it takes tens of minutes). It writes
-captures to `release\v<version>\`:
+captures to `release\v<version>\` (or `release\vCurrent\` when staging):
 
 - `nivara-perf.json` — core perf harness (canonical evidence).
 - `core.txt` — core perf harness console capture.
@@ -73,6 +78,11 @@ Recovery rules:
 
 ## Regenerating README tables
 
+`release/regen_perf_table.py` is the canonical regenerator. It supports the 6-column
+core-perf schema (`Scenario | Prev | Current | Δ% | B/op | gen0/op`) with JSON
+`results[].{name,opsPerSec,bytesPerOp,gen0PerOp}`. Tables with different schemas need a
+schema-specific regenerator.
+
 1. Wrap the target table in markers:
 
 ```powershell
@@ -82,17 +92,18 @@ python release\wrap-table.py --readme tests\Nivara.PerformanceTests\README.md --
 2. Regenerate rows from the captured JSON:
 
 ```powershell
-python samples\Nivara.PerformanceTests\..\..\samples\NivaraInference\Python\regen_perf_table.py --json release\vX.Y.Z\nivara-perf.json --readme tests\Nivara.PerformanceTests\README.md
+python release\regen_perf_table.py --json release\vX.Y.Z\nivara-perf.json --readme tests\Nivara.PerformanceTests\README.md
 ```
 
-(Use the matching regen script for NivaraIncident / NivaraFineTuning.)
+Use `release\vCurrent\...` during active staging work if you have not promoted captures to
+a versioned folder yet; promote to `release\vX.Y.Z\` before release.
 
 3. Review the `.bak` diff, update recording/machine lines by hand, then remove the
    `<!--hidden-start-->` / `<!--hidden-end-->` markers before committing.
 
 ## Rules
 
-- Never overwrite or repurpose a prior `release/<version>/` folder.
+- Never overwrite or repurpose a prior versioned `release/vX.Y.Z/` folder. `release/vCurrent/` is mutable staging (overwrite allowed) and is not canonical release evidence; promote to `release/vX.Y.Z/` before release.
 - `release.cmd` at the repo root is commit noise and must never be committed; the
   committed runner here (`run-benchmarks.cmd`) is the canonical entry point.
 - **Batch-file line endings (CRLF):** `.gitattributes` is the source of truth — `*.cmd` and `*.bat` use `eol=crlf` because `cmd.exe` does not reliably parse LF-only batch files. Do not override that rule. If the smoke check fails unexpectedly, verify line endings with `git ls-files --eol -- release/run-benchmarks.cmd`.
