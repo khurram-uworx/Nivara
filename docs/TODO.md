@@ -1,6 +1,6 @@
 # TODO — Issue #1512: make benchmark runs reliable and complete
 
-Branch: `khurram/1512`  
+Branch: `khurram/1512`
 Issue: [#1512 [9] Make benchmark runs reliable and complete (with explicit success marker)](https://github.com/khurram-uworx/Nivara/issues/1512) (milestone 1.5.5)
 
 > Reminder (iterative-work skill): as each task executes, if you find deferred work or a concern outside this plan, create a GitHub issue immediately via `gh issue create --repo khurram-uworx/Nivara` and record its number in the GitHub issues log below. Do not rely on memory or wait until the plan finishes.
@@ -49,7 +49,7 @@ Refactor the cmd script into leg-oriented execution with shared helpers:
 - Parse args: `<version>` required; optional recovery flags. Proposed CLI:
   - `run-benchmarks.cmd <version>` — full run (default).
   - `run-benchmarks.cmd <version> --only-missing` — run only legs whose expected artefacts are missing/incomplete.
-  - `run-benchmarks.cmd <version> --legs core,incident,inference-cpu,...` — run selected legs (for targeted recovery). 
+  - `run-benchmarks.cmd <version> --legs core,incident,inference-cpu,...` — run selected legs (for targeted recovery).
   - (Optional) `--allow-missing <leg,...>` or `--optional <leg,...>` for environment-gated legs; only if needed after G1.
 - Define legs with metadata (name, requiredness, expected artefact paths, commands). Expected required legs aligned to RELEASING/issue:
   - `core` — `core.txt`, `nivara-perf-v%VERSION%.json`
