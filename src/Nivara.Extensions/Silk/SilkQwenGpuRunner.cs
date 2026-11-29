@@ -254,10 +254,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
             // O proj + residual
             GemmWithLora(context.Handle, w.WoPrefill, w.OLora, projected.Handle, seqLen, qDim, hiddenDim);
-            SilkLauncher.Add(runtime, x.Handle, projected.Handle, x.Handle, seqLen * hiddenDim);
-
-            // post norm
-            SilkLauncher.RmsNorm(runtime, x.Handle, w.PostNormW, normed.Handle, seqLen, hiddenDim, eps);
+            SilkLauncher.RmsNormResidual(runtime, x.Handle, projected.Handle, w.PostNormW, x.Handle, normed.Handle, seqLen, hiddenDim, eps);
+            // post norm (fused residual add + RMSNorm)
 
             // gate/up + swiglu
             if (w.GateLora is null && w.UpLora is null)
@@ -354,9 +352,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             SilkLauncher.CausalGqaAttention(runtime, q.Handle, k.Handle, v.Handle, context.Handle, seqLen, numHeads, numKvHeads, headDim, scale);
 
             GemmWithLora(context.Handle, w.WoPrefill, w.OLora, projected.Handle, seqLen, qDim, hiddenDim);
-            SilkLauncher.Add(runtime, x.Handle, projected.Handle, x.Handle, seqLen * hiddenDim);
-
-            SilkLauncher.RmsNorm(runtime, x.Handle, w.PostNormW, normed.Handle, seqLen, hiddenDim, eps);
+            SilkLauncher.RmsNormResidual(runtime, x.Handle, projected.Handle, w.PostNormW, x.Handle, normed.Handle, seqLen, hiddenDim, eps);
 
             // gate/up + swiglu
             if (w.GateLora is null && w.UpLora is null)
@@ -428,9 +424,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             SilkLauncher.CausalGqaAttention(runtime, q.Handle, k.Handle, v.Handle, context.Handle, seqLen, numHeads, numKvHeads, headDim, scale);
 
             GemmWithLora(context.Handle, w.WoPrefill, w.OLora, projected.Handle, seqLen, qDim, hiddenDim);
-            SilkLauncher.Add(runtime, x.Handle, projected.Handle, x.Handle, seqLen * hiddenDim);
-
-            SilkLauncher.RmsNorm(runtime, x.Handle, w.PostNormW, normed.Handle, seqLen, hiddenDim, eps);
+            SilkLauncher.RmsNormResidual(runtime, x.Handle, projected.Handle, w.PostNormW, x.Handle, normed.Handle, seqLen, hiddenDim, eps);
 
             // gate/up + swiglu
             if (w.GateLora is null && w.UpLora is null)
@@ -713,9 +707,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             SilkLauncher.CausalGqaAttention(runtime, q.Handle, k.Handle, v.Handle, context.Handle, seqLen, numHeads, numKvHeads, headDim, scale);
 
             GemmWithLora(context.Handle, w.WoPrefill, w.OLora, projected.Handle, seqLen, qDim, hiddenDim);
-            SilkLauncher.Add(runtime, x.Handle, projected.Handle, x.Handle, seqLen * hiddenDim);
-
-            SilkLauncher.RmsNorm(runtime, x.Handle, w.PostNormW, normed.Handle, seqLen, hiddenDim, eps);
+            SilkLauncher.RmsNormResidual(runtime, x.Handle, projected.Handle, w.PostNormW, x.Handle, normed.Handle, seqLen, hiddenDim, eps);
 
             // gate/up + swiglu
             if (w.GateLora is null && w.UpLora is null)
