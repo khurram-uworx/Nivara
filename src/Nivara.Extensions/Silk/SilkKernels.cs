@@ -220,6 +220,7 @@ internal static class SilkKernels
     public const string ChunkedCrossEntropyMaxSumExp = "chunked_cross_entropy_max_sumexp";
     public const string ChunkedCrossEntropyBackwardChunk = "chunked_cross_entropy_backward_chunk";
     public const string Scale = "scale";
+    public const string AddScaled = "add_scaled";
 
     // Rag-learn fused late-fusion helpers (#915 follow-up).
     public const string FusionForward = "fusion_forward";
@@ -253,6 +254,7 @@ internal static class SilkKernels
         ChunkedCrossEntropyMaxSumExp,
         ChunkedCrossEntropyBackwardChunk,
         Scale,
+        AddScaled,
         Conv2dBackwardWeight, Conv2dBackwardInput, Conv2dBackwardBias, AdamUpdate, AdamUpdateBf16,
         FusionForward, FusionWgrad,
         AttentionBackwardPrep, CausalAttentionBackwardPrep, CausalGqaAttentionBackwardPrep, CausalGqaAttentionBackwardDq, CausalGqaAttentionBackwardDkv, AttentionBackwardDq, AttentionBackwardDkv,
@@ -3507,6 +3509,18 @@ internal static class SilkKernels
             uint idx = get_global_id(0);
             if (idx >= n) return;
             y[idx] = x[idx] * s;
+        }
+
+        /* y[i] += x[i] * scale. Fused LoRA epilogue (issue #1462): replaces Scale+Add. */
+        __kernel void add_scaled(
+            __global const float* x,
+            __global float* y,
+            const float s,
+            const uint n)
+        {
+            uint idx = get_global_id(0);
+            if (idx >= n) return;
+            y[idx] += x[idx] * s;
         }
 
         /* Softmax cross-entropy input gradient: dZ[i,c] = (p[i,c] - onehot[i,c]) * scale,

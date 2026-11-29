@@ -902,8 +902,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
         SilkLauncher.Gemm(runtime, input, lora.A, loraTmpBuf, rows, inFeatures, loraRank);
         SilkLauncher.Gemm(runtime, loraTmpBuf, lora.B, loraOutBuf, rows, loraRank, outFeatures);
-        SilkLauncher.Scale(runtime, loraOutBuf, loraOutBuf, loraScale, rows * outFeatures);
-        SilkLauncher.Add(runtime, output, loraOutBuf, output, rows * outFeatures);
+        SilkLauncher.AddScaled(runtime, loraOutBuf, output, loraScale, rows * outFeatures);
     }
 
     void GatherTokEmb(nint table, nint ids, nint y, int n, int hidden)

@@ -702,6 +702,16 @@ internal static class SilkLauncher
         Linear(runtime, SilkKernels.Scale, n);
     }
 
+    /// <summary>Fused LoRA epilogue (issue #1462): <c>y[i] += x[i] * scale</c>. Replaces Scale+Add.</summary>
+    public static void AddScaled(SilkRuntime runtime, nint x, nint y, float scale, int n)
+    {
+        runtime.SetBuffer(SilkKernels.AddScaled, 0, x);
+        runtime.SetBuffer(SilkKernels.AddScaled, 1, y);
+        runtime.SetFloat32(SilkKernels.AddScaled, 2, scale);
+        runtime.SetUInt32(SilkKernels.AddScaled, 3, (uint)n);
+        Linear(runtime, SilkKernels.AddScaled, n);
+    }
+
     static void GemmGrid(SilkRuntime runtime, string kernel, int aRows, int bCols)
         => runtime.Run(
             kernel,

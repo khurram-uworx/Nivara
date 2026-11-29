@@ -926,8 +926,7 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
 
         SilkLauncher.Gemm(runtime, input, lora.A, loraTmpBuf, rows, inFeatures, options.Rank);
         SilkLauncher.Gemm(runtime, loraTmpBuf, lora.B, loraOutBuf, rows, options.Rank, outFeatures);
-        SilkLauncher.Scale(runtime, loraOutBuf, loraOutBuf, loraScale, rows * outFeatures);
-        SilkLauncher.Add(runtime, output, loraOutBuf, output, rows * outFeatures);
+        SilkLauncher.AddScaled(runtime, loraOutBuf, output, loraScale, rows * outFeatures);
     }
 
     void AllocateCommonBuffers()
