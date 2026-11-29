@@ -1073,6 +1073,58 @@ internal static class SilkLauncher
         GemmGrid(runtime, SilkKernels.GemmF16, aRows, bCols);
     }
 
+    public static void GemmSwiGlu(SilkRuntime runtime, nint a, nint wGate, nint wUp, nint c, int aRows, int aCols, int bCols)
+    {
+        runtime.SetBuffer(SilkKernels.GemmSwiGlu, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmSwiGlu, 1, wGate);
+        runtime.SetBuffer(SilkKernels.GemmSwiGlu, 2, wUp);
+        runtime.SetBuffer(SilkKernels.GemmSwiGlu, 3, c);
+        runtime.SetUInt32(SilkKernels.GemmSwiGlu, 4, (uint)aRows);
+        runtime.SetUInt32(SilkKernels.GemmSwiGlu, 5, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmSwiGlu, 6, (uint)bCols);
+        GemmGrid(runtime, SilkKernels.GemmSwiGlu, aRows, bCols);
+    }
+
+    public static void GemmSwiGluBf16(SilkRuntime runtime, nint a, nint wGate, nint wUp, nint c, int aRows, int aCols, int bCols)
+    {
+        runtime.SetBuffer(SilkKernels.GemmSwiGluBf16, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmSwiGluBf16, 1, wGate);
+        runtime.SetBuffer(SilkKernels.GemmSwiGluBf16, 2, wUp);
+        runtime.SetBuffer(SilkKernels.GemmSwiGluBf16, 3, c);
+        runtime.SetUInt32(SilkKernels.GemmSwiGluBf16, 4, (uint)aRows);
+        runtime.SetUInt32(SilkKernels.GemmSwiGluBf16, 5, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmSwiGluBf16, 6, (uint)bCols);
+        GemmGrid(runtime, SilkKernels.GemmSwiGluBf16, aRows, bCols);
+    }
+
+    public static void GemmSwiGluBackward(SilkRuntime runtime, nint dy, nint a, nint wGate, nint wUp, nint dGate, nint dUp, int aRows, int aCols, int bCols)
+    {
+        runtime.SetBuffer(SilkKernels.GemmSwiGluBackward, 0, dy);
+        runtime.SetBuffer(SilkKernels.GemmSwiGluBackward, 1, a);
+        runtime.SetBuffer(SilkKernels.GemmSwiGluBackward, 2, wGate);
+        runtime.SetBuffer(SilkKernels.GemmSwiGluBackward, 3, wUp);
+        runtime.SetBuffer(SilkKernels.GemmSwiGluBackward, 4, dGate);
+        runtime.SetBuffer(SilkKernels.GemmSwiGluBackward, 5, dUp);
+        runtime.SetUInt32(SilkKernels.GemmSwiGluBackward, 6, (uint)aRows);
+        runtime.SetUInt32(SilkKernels.GemmSwiGluBackward, 7, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmSwiGluBackward, 8, (uint)bCols);
+        GemmGrid(runtime, SilkKernels.GemmSwiGluBackward, aRows, bCols);
+    }
+
+    public static void GemmSwiGluBackwardBf16(SilkRuntime runtime, nint dy, nint a, nint wGate, nint wUp, nint dGate, nint dUp, int aRows, int aCols, int bCols)
+    {
+        runtime.SetBuffer(SilkKernels.GemmSwiGluBackwardBf16, 0, dy);
+        runtime.SetBuffer(SilkKernels.GemmSwiGluBackwardBf16, 1, a);
+        runtime.SetBuffer(SilkKernels.GemmSwiGluBackwardBf16, 2, wGate);
+        runtime.SetBuffer(SilkKernels.GemmSwiGluBackwardBf16, 3, wUp);
+        runtime.SetBuffer(SilkKernels.GemmSwiGluBackwardBf16, 4, dGate);
+        runtime.SetBuffer(SilkKernels.GemmSwiGluBackwardBf16, 5, dUp);
+        runtime.SetUInt32(SilkKernels.GemmSwiGluBackwardBf16, 6, (uint)aRows);
+        runtime.SetUInt32(SilkKernels.GemmSwiGluBackwardBf16, 7, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmSwiGluBackwardBf16, 8, (uint)bCols);
+        GemmGrid(runtime, SilkKernels.GemmSwiGluBackwardBf16, aRows, bCols);
+    }
+
     public static void GemmGemvAddBf16(
         SilkRuntime runtime, nint a, nint b, nint c, nint residual, int aCols, int bCols)
     {

@@ -112,6 +112,10 @@ internal static class SilkKernels
     public const string GemmReluF16 = "gemm_row4_relu_f16";
     public const string GemmGeluBf16 = "gemm_row4_gelu_bf16";
     public const string GemmGeluF16 = "gemm_row4_gelu_f16";
+    public const string GemmSwiGlu = "gemm_row4_swiglu";
+    public const string GemmSwiGluBf16 = "gemm_row4_swiglu_bf16";
+    public const string GemmSwiGluBackward = "gemm_row4_swiglu_backward";
+    public const string GemmSwiGluBackwardBf16 = "gemm_row4_swiglu_backward_bf16";
     public const string GemmQkvBf16 = "gemm_row4_qkv_bf16";
     public const string GemmQkvF16 = "gemm_row4_qkv_f16";
     // Activation-level BF16 (issue #1102): A and C are BF16 storage, B (weights) BF16.
@@ -233,7 +237,7 @@ internal static class SilkKernels
     /// <summary>Every kernel the translation unit defines, in build order.</summary>
     public static readonly string[] KernelNames =
     [
-         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, DecodeGqaAttention, ArgMax,        GemmAdd, GemmGemvAdd, GemmGemvAddBf16, GemmGemvAddInt8, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvInt8, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8,
+         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, DecodeGqaAttention, ArgMax,        GemmAdd, GemmGemvAdd, GemmGemvAddBf16, GemmGemvAddInt8, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvInt8, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8,
         DecodeGqaAttentionOprojFused,
         Conv2d, BatchNormEval, Relu, Relu6, MaxPool2d, AdaptiveAvgPool2d,
         GroupedHashReducePartial, GroupedMultiStatReducePartial, RollingMean, RollingMax, RollingMin,
@@ -1222,6 +1226,455 @@ internal static class SilkKernels
             }
         }
 
+
+        /* Fused gate+up GEMM + SwiGLU: out = silu(a @ wGate) * (a @ wUp). Avoids materializing
+           gate/up intermediates. Same Row4 tiled layout as gemm_row4; loads A once per k-tile,
+           then accumulates gate and up by swapping the B tile in shared memory. */
+        __kernel void gemm_row4_swiglu(
+            __global const float* a,
+            __global const float* wGate,
+            __global const float* wUp,
+            __global float* c,
+            const uint aRows,
+            const uint aCols,
+            const uint bCols)
+        {
+            __local float smem[TILE * ROWSTRIDE];
+            uint x = get_local_id(0);
+            uint y = get_local_id(1);
+            uint outRow = get_global_id(0);
+            uint colBase = get_group_id(1) * TILECOLS;
+            float g0 = 0.0f, g1 = 0.0f, g2 = 0.0f, g3 = 0.0f;
+            float u0 = 0.0f, u1 = 0.0f, u2 = 0.0f, u3 = 0.0f;
+            for (uint k0 = 0; k0 < aCols; k0 += TILE) {
+                if (y < 4u) {
+                    uint aColBase = k0 + y * 4u;
+                    uint aBase = outRow * aCols + aColBase;
+                    if (outRow < aRows && (aColBase + 3u) < aCols) {
+                        float4 av = vload4(0, a + aBase);
+                        smem[x + (y * 4u + 0u) * TILE] = av.s0;
+                        smem[x + (y * 4u + 1u) * TILE] = av.s1;
+                        smem[x + (y * 4u + 2u) * TILE] = av.s2;
+                        smem[x + (y * 4u + 3u) * TILE] = av.s3;
+                    } else {
+                        for (uint aw = 0u; aw < 4u; ++aw) {
+                            uint aCol = aColBase + aw;
+                            smem[x + (y * 4u + aw) * TILE] = (outRow < aRows && aCol < aCols) ? a[outRow * aCols + aCol] : 0.0f;
+                        }
+                    }
+                }
+                uint bRow = k0 + x;
+                uint outCol0 = colBase + y * BLOCK;
+                uint bBase = bRow * bCols + outCol0;
+                if (bRow < aCols && (outCol0 + 3u) < bCols) {
+                    float4 bv = vload4(0, wGate + bBase);
+                    smem[x + (TILE + y * BLOCK + 0) * TILE] = bv.s0;
+                    smem[x + (TILE + y * BLOCK + 1) * TILE] = bv.s1;
+                    smem[x + (TILE + y * BLOCK + 2) * TILE] = bv.s2;
+                    smem[x + (TILE + y * BLOCK + 3) * TILE] = bv.s3;
+                } else {
+                    for (uint w = 0; w < BLOCK; ++w) {
+                        uint outCol = outCol0 + w;
+                        smem[x + (TILE + y * BLOCK + w) * TILE] =
+                            (bRow < aCols && outCol < bCols) ? wGate[bRow * bCols + outCol] : 0.0f;
+                    }
+                }
+                barrier(CLK_LOCAL_MEM_FENCE);
+                _Pragma("unroll 16") for (uint k = 0; k < TILE; ++k) {
+                    float av = smem[x + k * TILE];
+                    uint bb = TILE + y * BLOCK;
+                    g0 += av * smem[k + (bb + 0) * TILE];
+                    g1 += av * smem[k + (bb + 1) * TILE];
+                    g2 += av * smem[k + (bb + 2) * TILE];
+                    g3 += av * smem[k + (bb + 3) * TILE];
+                }
+                barrier(CLK_LOCAL_MEM_FENCE);
+                if (bRow < aCols && (outCol0 + 3u) < bCols) {
+                    float4 bv = vload4(0, wUp + bBase);
+                    smem[x + (TILE + y * BLOCK + 0) * TILE] = bv.s0;
+                    smem[x + (TILE + y * BLOCK + 1) * TILE] = bv.s1;
+                    smem[x + (TILE + y * BLOCK + 2) * TILE] = bv.s2;
+                    smem[x + (TILE + y * BLOCK + 3) * TILE] = bv.s3;
+                } else {
+                    for (uint w = 0; w < BLOCK; ++w) {
+                        uint outCol = outCol0 + w;
+                        smem[x + (TILE + y * BLOCK + w) * TILE] =
+                            (bRow < aCols && outCol < bCols) ? wUp[bRow * bCols + outCol] : 0.0f;
+                    }
+                }
+                barrier(CLK_LOCAL_MEM_FENCE);
+                _Pragma("unroll 16") for (uint k = 0; k < TILE; ++k) {
+                    float av = smem[x + k * TILE];
+                    uint bb = TILE + y * BLOCK;
+                    u0 += av * smem[k + (bb + 0) * TILE];
+                    u1 += av * smem[k + (bb + 1) * TILE];
+                    u2 += av * smem[k + (bb + 2) * TILE];
+                    u3 += av * smem[k + (bb + 3) * TILE];
+                }
+                barrier(CLK_LOCAL_MEM_FENCE);
+            }
+            uint c0 = colBase + y * BLOCK + 0;
+            uint c1 = colBase + y * BLOCK + 1;
+            uint c2 = colBase + y * BLOCK + 2;
+            uint c3 = colBase + y * BLOCK + 3;
+            if (outRow < aRows) {
+                uint rowBase = outRow * bCols + colBase + y * BLOCK;
+                if (c0 < bCols) c[rowBase + 0] = (g0 / (1.0f + exp(-g0))) * u0;
+                if (c1 < bCols) c[rowBase + 1] = (g1 / (1.0f + exp(-g1))) * u1;
+                if (c2 < bCols) c[rowBase + 2] = (g2 / (1.0f + exp(-g2))) * u2;
+                if (c3 < bCols) c[rowBase + 3] = (g3 / (1.0f + exp(-g3))) * u3;
+            }
+        }
+
+        __kernel void gemm_row4_swiglu_bf16(
+            __global const float* a,
+            __global const ushort* wGate,
+            __global const ushort* wUp,
+            __global float* c,
+            const uint aRows,
+            const uint aCols,
+            const uint bCols)
+        {
+            __local float smem[TILE * ROWSTRIDE];
+            uint x = get_local_id(0);
+            uint y = get_local_id(1);
+            uint outRow = get_global_id(0);
+            uint colBase = get_group_id(1) * TILECOLS;
+            float g0 = 0.0f, g1 = 0.0f, g2 = 0.0f, g3 = 0.0f;
+            float u0 = 0.0f, u1 = 0.0f, u2 = 0.0f, u3 = 0.0f;
+            for (uint k0 = 0; k0 < aCols; k0 += TILE) {
+                if (y < 4u) {
+                    uint aColBase = k0 + y * 4u;
+                    uint aBase = outRow * aCols + aColBase;
+                    if (outRow < aRows && (aColBase + 3u) < aCols) {
+                        float4 av = vload4(0, a + aBase);
+                        smem[x + (y * 4u + 0u) * TILE] = av.s0;
+                        smem[x + (y * 4u + 1u) * TILE] = av.s1;
+                        smem[x + (y * 4u + 2u) * TILE] = av.s2;
+                        smem[x + (y * 4u + 3u) * TILE] = av.s3;
+                    } else {
+                        for (uint aw = 0u; aw < 4u; ++aw) {
+                            uint aCol = aColBase + aw;
+                            smem[x + (y * 4u + aw) * TILE] = (outRow < aRows && aCol < aCols) ? a[outRow * aCols + aCol] : 0.0f;
+                        }
+                    }
+                }
+                uint bRow = k0 + x;
+                uint outCol0 = colBase + y * BLOCK;
+                uint bBase = bRow * bCols + outCol0;
+                if (bRow < aCols && (outCol0 + 3u) < bCols) {
+                    ushort4 bv = vload4(0, wGate + bBase);
+                    smem[x + (TILE + y * BLOCK + 0) * TILE] = BF16_TO_F32(bv.s0);
+                    smem[x + (TILE + y * BLOCK + 1) * TILE] = BF16_TO_F32(bv.s1);
+                    smem[x + (TILE + y * BLOCK + 2) * TILE] = BF16_TO_F32(bv.s2);
+                    smem[x + (TILE + y * BLOCK + 3) * TILE] = BF16_TO_F32(bv.s3);
+                } else {
+                    for (uint w = 0; w < BLOCK; ++w) {
+                        uint outCol = outCol0 + w;
+                        smem[x + (TILE + y * BLOCK + w) * TILE] =
+                            (bRow < aCols && outCol < bCols) ? BF16_TO_F32(wGate[bRow * bCols + outCol]) : 0.0f;
+                    }
+                }
+                barrier(CLK_LOCAL_MEM_FENCE);
+                _Pragma("unroll 16") for (uint k = 0; k < TILE; ++k) {
+                    float av = smem[x + k * TILE];
+                    uint bb = TILE + y * BLOCK;
+                    g0 += av * smem[k + (bb + 0) * TILE];
+                    g1 += av * smem[k + (bb + 1) * TILE];
+                    g2 += av * smem[k + (bb + 2) * TILE];
+                    g3 += av * smem[k + (bb + 3) * TILE];
+                }
+                barrier(CLK_LOCAL_MEM_FENCE);
+                if (bRow < aCols && (outCol0 + 3u) < bCols) {
+                    ushort4 bv = vload4(0, wUp + bBase);
+                    smem[x + (TILE + y * BLOCK + 0) * TILE] = BF16_TO_F32(bv.s0);
+                    smem[x + (TILE + y * BLOCK + 1) * TILE] = BF16_TO_F32(bv.s1);
+                    smem[x + (TILE + y * BLOCK + 2) * TILE] = BF16_TO_F32(bv.s2);
+                    smem[x + (TILE + y * BLOCK + 3) * TILE] = BF16_TO_F32(bv.s3);
+                } else {
+                    for (uint w = 0; w < BLOCK; ++w) {
+                        uint outCol = outCol0 + w;
+                        smem[x + (TILE + y * BLOCK + w) * TILE] =
+                            (bRow < aCols && outCol < bCols) ? BF16_TO_F32(wUp[bRow * bCols + outCol]) : 0.0f;
+                    }
+                }
+                barrier(CLK_LOCAL_MEM_FENCE);
+                _Pragma("unroll 16") for (uint k = 0; k < TILE; ++k) {
+                    float av = smem[x + k * TILE];
+                    uint bb = TILE + y * BLOCK;
+                    u0 += av * smem[k + (bb + 0) * TILE];
+                    u1 += av * smem[k + (bb + 1) * TILE];
+                    u2 += av * smem[k + (bb + 2) * TILE];
+                    u3 += av * smem[k + (bb + 3) * TILE];
+                }
+                barrier(CLK_LOCAL_MEM_FENCE);
+            }
+            uint c0 = colBase + y * BLOCK + 0;
+            uint c1 = colBase + y * BLOCK + 1;
+            uint c2 = colBase + y * BLOCK + 2;
+            uint c3 = colBase + y * BLOCK + 3;
+            if (outRow < aRows) {
+                uint rowBase = outRow * bCols + colBase + y * BLOCK;
+                if (c0 < bCols) c[rowBase + 0] = (g0 / (1.0f + exp(-g0))) * u0;
+                if (c1 < bCols) c[rowBase + 1] = (g1 / (1.0f + exp(-g1))) * u1;
+                if (c2 < bCols) c[rowBase + 2] = (g2 / (1.0f + exp(-g2))) * u2;
+                if (c3 < bCols) c[rowBase + 3] = (g3 / (1.0f + exp(-g3))) * u3;
+            }
+        }
+
+        /* Fused SwiGLU backward with gate/up recomputation: recompute gate=a@wGate, up=a@wUp
+           per output element, then emit dGate/dUp. Avoids persisting gate/up activations. */
+        __kernel void gemm_row4_swiglu_backward(
+            __global const float* dy,
+            __global const float* a,
+            __global const float* wGate,
+            __global const float* wUp,
+            __global float* dGateOut,
+            __global float* dUpOut,
+            const uint aRows,
+            const uint aCols,
+            const uint bCols)
+        {
+            __local float smem[TILE * ROWSTRIDE];
+            uint x = get_local_id(0);
+            uint y = get_local_id(1);
+            uint outRow = get_global_id(0);
+            uint colBase = get_group_id(1) * TILECOLS;
+            float g0 = 0.0f, g1 = 0.0f, g2 = 0.0f, g3 = 0.0f;
+            float u0 = 0.0f, u1 = 0.0f, u2 = 0.0f, u3 = 0.0f;
+            for (uint k0 = 0; k0 < aCols; k0 += TILE) {
+                if (y < 4u) {
+                    uint aColBase = k0 + y * 4u;
+                    uint aBase = outRow * aCols + aColBase;
+                    if (outRow < aRows && (aColBase + 3u) < aCols) {
+                        float4 av = vload4(0, a + aBase);
+                        smem[x + (y * 4u + 0u) * TILE] = av.s0;
+                        smem[x + (y * 4u + 1u) * TILE] = av.s1;
+                        smem[x + (y * 4u + 2u) * TILE] = av.s2;
+                        smem[x + (y * 4u + 3u) * TILE] = av.s3;
+                    } else {
+                        for (uint aw = 0u; aw < 4u; ++aw) {
+                            uint aCol = aColBase + aw;
+                            smem[x + (y * 4u + aw) * TILE] = (outRow < aRows && aCol < aCols) ? a[outRow * aCols + aCol] : 0.0f;
+                        }
+                    }
+                }
+                uint bRow = k0 + x;
+                uint outCol0 = colBase + y * BLOCK;
+                uint bBase = bRow * bCols + outCol0;
+                if (bRow < aCols && (outCol0 + 3u) < bCols) {
+                    float4 bv = vload4(0, wGate + bBase);
+                    smem[x + (TILE + y * BLOCK + 0) * TILE] = bv.s0;
+                    smem[x + (TILE + y * BLOCK + 1) * TILE] = bv.s1;
+                    smem[x + (TILE + y * BLOCK + 2) * TILE] = bv.s2;
+                    smem[x + (TILE + y * BLOCK + 3) * TILE] = bv.s3;
+                } else {
+                    for (uint w = 0; w < BLOCK; ++w) {
+                        uint outCol = outCol0 + w;
+                        smem[x + (TILE + y * BLOCK + w) * TILE] =
+                            (bRow < aCols && outCol < bCols) ? wGate[bRow * bCols + outCol] : 0.0f;
+                    }
+                }
+                barrier(CLK_LOCAL_MEM_FENCE);
+                _Pragma("unroll 16") for (uint k = 0; k < TILE; ++k) {
+                    float av = smem[x + k * TILE];
+                    uint bb = TILE + y * BLOCK;
+                    g0 += av * smem[k + (bb + 0) * TILE];
+                    g1 += av * smem[k + (bb + 1) * TILE];
+                    g2 += av * smem[k + (bb + 2) * TILE];
+                    g3 += av * smem[k + (bb + 3) * TILE];
+                }
+                barrier(CLK_LOCAL_MEM_FENCE);
+                if (bRow < aCols && (outCol0 + 3u) < bCols) {
+                    float4 bv = vload4(0, wUp + bBase);
+                    smem[x + (TILE + y * BLOCK + 0) * TILE] = bv.s0;
+                    smem[x + (TILE + y * BLOCK + 1) * TILE] = bv.s1;
+                    smem[x + (TILE + y * BLOCK + 2) * TILE] = bv.s2;
+                    smem[x + (TILE + y * BLOCK + 3) * TILE] = bv.s3;
+                } else {
+                    for (uint w = 0; w < BLOCK; ++w) {
+                        uint outCol = outCol0 + w;
+                        smem[x + (TILE + y * BLOCK + w) * TILE] =
+                            (bRow < aCols && outCol < bCols) ? wUp[bRow * bCols + outCol] : 0.0f;
+                    }
+                }
+                barrier(CLK_LOCAL_MEM_FENCE);
+                _Pragma("unroll 16") for (uint k = 0; k < TILE; ++k) {
+                    float av = smem[x + k * TILE];
+                    uint bb = TILE + y * BLOCK;
+                    u0 += av * smem[k + (bb + 0) * TILE];
+                    u1 += av * smem[k + (bb + 1) * TILE];
+                    u2 += av * smem[k + (bb + 2) * TILE];
+                    u3 += av * smem[k + (bb + 3) * TILE];
+                }
+                barrier(CLK_LOCAL_MEM_FENCE);
+            }
+            uint c0 = colBase + y * BLOCK + 0;
+            uint c1 = colBase + y * BLOCK + 1;
+            uint c2 = colBase + y * BLOCK + 2;
+            uint c3 = colBase + y * BLOCK + 3;
+            if (outRow < aRows) {
+                uint rowBase = outRow * bCols + colBase + y * BLOCK;
+                if (c0 < bCols) {
+                    float dOut = dy[rowBase + 0];
+                    float sig = 1.0f / (1.0f + exp(-g0));
+                    float siluGate = g0 * sig;
+                    float dSilu = sig * (1.0f + g0 * (1.0f - sig));
+                    dGateOut[rowBase + 0] = dOut * u0 * dSilu;
+                    dUpOut[rowBase + 0] = dOut * siluGate;
+                }
+                if (c1 < bCols) {
+                    float dOut = dy[rowBase + 1];
+                    float sig = 1.0f / (1.0f + exp(-g1));
+                    float siluGate = g1 * sig;
+                    float dSilu = sig * (1.0f + g1 * (1.0f - sig));
+                    dGateOut[rowBase + 1] = dOut * u1 * dSilu;
+                    dUpOut[rowBase + 1] = dOut * siluGate;
+                }
+                if (c2 < bCols) {
+                    float dOut = dy[rowBase + 2];
+                    float sig = 1.0f / (1.0f + exp(-g2));
+                    float siluGate = g2 * sig;
+                    float dSilu = sig * (1.0f + g2 * (1.0f - sig));
+                    dGateOut[rowBase + 2] = dOut * u2 * dSilu;
+                    dUpOut[rowBase + 2] = dOut * siluGate;
+                }
+                if (c3 < bCols) {
+                    float dOut = dy[rowBase + 3];
+                    float sig = 1.0f / (1.0f + exp(-g3));
+                    float siluGate = g3 * sig;
+                    float dSilu = sig * (1.0f + g3 * (1.0f - sig));
+                    dGateOut[rowBase + 3] = dOut * u3 * dSilu;
+                    dUpOut[rowBase + 3] = dOut * siluGate;
+                }
+            }
+        }
+
+        __kernel void gemm_row4_swiglu_backward_bf16(
+            __global const float* dy,
+            __global const float* a,
+            __global const ushort* wGate,
+            __global const ushort* wUp,
+            __global float* dGateOut,
+            __global float* dUpOut,
+            const uint aRows,
+            const uint aCols,
+            const uint bCols)
+        {
+            __local float smem[TILE * ROWSTRIDE];
+            uint x = get_local_id(0);
+            uint y = get_local_id(1);
+            uint outRow = get_global_id(0);
+            uint colBase = get_group_id(1) * TILECOLS;
+            float g0 = 0.0f, g1 = 0.0f, g2 = 0.0f, g3 = 0.0f;
+            float u0 = 0.0f, u1 = 0.0f, u2 = 0.0f, u3 = 0.0f;
+            for (uint k0 = 0; k0 < aCols; k0 += TILE) {
+                if (y < 4u) {
+                    uint aColBase = k0 + y * 4u;
+                    uint aBase = outRow * aCols + aColBase;
+                    if (outRow < aRows && (aColBase + 3u) < aCols) {
+                        float4 av = vload4(0, a + aBase);
+                        smem[x + (y * 4u + 0u) * TILE] = av.s0;
+                        smem[x + (y * 4u + 1u) * TILE] = av.s1;
+                        smem[x + (y * 4u + 2u) * TILE] = av.s2;
+                        smem[x + (y * 4u + 3u) * TILE] = av.s3;
+                    } else {
+                        for (uint aw = 0u; aw < 4u; ++aw) {
+                            uint aCol = aColBase + aw;
+                            smem[x + (y * 4u + aw) * TILE] = (outRow < aRows && aCol < aCols) ? a[outRow * aCols + aCol] : 0.0f;
+                        }
+                    }
+                }
+                uint bRow = k0 + x;
+                uint outCol0 = colBase + y * BLOCK;
+                uint bBase = bRow * bCols + outCol0;
+                if (bRow < aCols && (outCol0 + 3u) < bCols) {
+                    ushort4 bv = vload4(0, wGate + bBase);
+                    smem[x + (TILE + y * BLOCK + 0) * TILE] = BF16_TO_F32(bv.s0);
+                    smem[x + (TILE + y * BLOCK + 1) * TILE] = BF16_TO_F32(bv.s1);
+                    smem[x + (TILE + y * BLOCK + 2) * TILE] = BF16_TO_F32(bv.s2);
+                    smem[x + (TILE + y * BLOCK + 3) * TILE] = BF16_TO_F32(bv.s3);
+                } else {
+                    for (uint w = 0; w < BLOCK; ++w) {
+                        uint outCol = outCol0 + w;
+                        smem[x + (TILE + y * BLOCK + w) * TILE] =
+                            (bRow < aCols && outCol < bCols) ? BF16_TO_F32(wGate[bRow * bCols + outCol]) : 0.0f;
+                    }
+                }
+                barrier(CLK_LOCAL_MEM_FENCE);
+                _Pragma("unroll 16") for (uint k = 0; k < TILE; ++k) {
+                    float av = smem[x + k * TILE];
+                    uint bb = TILE + y * BLOCK;
+                    g0 += av * smem[k + (bb + 0) * TILE];
+                    g1 += av * smem[k + (bb + 1) * TILE];
+                    g2 += av * smem[k + (bb + 2) * TILE];
+                    g3 += av * smem[k + (bb + 3) * TILE];
+                }
+                barrier(CLK_LOCAL_MEM_FENCE);
+                if (bRow < aCols && (outCol0 + 3u) < bCols) {
+                    ushort4 bv = vload4(0, wUp + bBase);
+                    smem[x + (TILE + y * BLOCK + 0) * TILE] = BF16_TO_F32(bv.s0);
+                    smem[x + (TILE + y * BLOCK + 1) * TILE] = BF16_TO_F32(bv.s1);
+                    smem[x + (TILE + y * BLOCK + 2) * TILE] = BF16_TO_F32(bv.s2);
+                    smem[x + (TILE + y * BLOCK + 3) * TILE] = BF16_TO_F32(bv.s3);
+                } else {
+                    for (uint w = 0; w < BLOCK; ++w) {
+                        uint outCol = outCol0 + w;
+                        smem[x + (TILE + y * BLOCK + w) * TILE] =
+                            (bRow < aCols && outCol < bCols) ? BF16_TO_F32(wUp[bRow * bCols + outCol]) : 0.0f;
+                    }
+                }
+                barrier(CLK_LOCAL_MEM_FENCE);
+                _Pragma("unroll 16") for (uint k = 0; k < TILE; ++k) {
+                    float av = smem[x + k * TILE];
+                    uint bb = TILE + y * BLOCK;
+                    u0 += av * smem[k + (bb + 0) * TILE];
+                    u1 += av * smem[k + (bb + 1) * TILE];
+                    u2 += av * smem[k + (bb + 2) * TILE];
+                    u3 += av * smem[k + (bb + 3) * TILE];
+                }
+                barrier(CLK_LOCAL_MEM_FENCE);
+            }
+            uint c0 = colBase + y * BLOCK + 0;
+            uint c1 = colBase + y * BLOCK + 1;
+            uint c2 = colBase + y * BLOCK + 2;
+            uint c3 = colBase + y * BLOCK + 3;
+            if (outRow < aRows) {
+                uint rowBase = outRow * bCols + colBase + y * BLOCK;
+                if (c0 < bCols) {
+                    float dOut = dy[rowBase + 0];
+                    float sig = 1.0f / (1.0f + exp(-g0));
+                    float siluGate = g0 * sig;
+                    float dSilu = sig * (1.0f + g0 * (1.0f - sig));
+                    dGateOut[rowBase + 0] = dOut * u0 * dSilu;
+                    dUpOut[rowBase + 0] = dOut * siluGate;
+                }
+                if (c1 < bCols) {
+                    float dOut = dy[rowBase + 1];
+                    float sig = 1.0f / (1.0f + exp(-g1));
+                    float siluGate = g1 * sig;
+                    float dSilu = sig * (1.0f + g1 * (1.0f - sig));
+                    dGateOut[rowBase + 1] = dOut * u1 * dSilu;
+                    dUpOut[rowBase + 1] = dOut * siluGate;
+                }
+                if (c2 < bCols) {
+                    float dOut = dy[rowBase + 2];
+                    float sig = 1.0f / (1.0f + exp(-g2));
+                    float siluGate = g2 * sig;
+                    float dSilu = sig * (1.0f + g2 * (1.0f - sig));
+                    dGateOut[rowBase + 2] = dOut * u2 * dSilu;
+                    dUpOut[rowBase + 2] = dOut * siluGate;
+                }
+                if (c3 < bCols) {
+                    float dOut = dy[rowBase + 3];
+                    float sig = 1.0f / (1.0f + exp(-g3));
+                    float siluGate = g3 * sig;
+                    float dSilu = sig * (1.0f + g3 * (1.0f - sig));
+                    dGateOut[rowBase + 3] = dOut * u3 * dSilu;
+                    dUpOut[rowBase + 3] = dOut * siluGate;
+                }
+            }
+        }
 
         __kernel void gemm_row4_qkv(
             __global const float* a,
