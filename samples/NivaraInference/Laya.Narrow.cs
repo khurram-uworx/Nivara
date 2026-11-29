@@ -21,7 +21,7 @@ public static partial class Laya
         var buildSw = Stopwatch.StartNew();
         using Nivara.AI.ILayaGpuSession session = Nivara.AI.GpuSeamFactories.LayaBf16(config, tensors, agent.HeadLayers);
         buildSw.Stop();
-        Console.WriteLine($"Device: {session.DeviceName}, precision BFloat16");
+        Console.WriteLine($"Device: session.DeviceDescription, precision BFloat16");
         Console.WriteLine($"GPU model build: {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine(ParameterLine(tensors));
         Console.WriteLine();
@@ -66,7 +66,7 @@ public static partial class Laya
         var buildSw = Stopwatch.StartNew();
         using Nivara.AI.ILayaGpuSession session = Nivara.AI.GpuSeamFactories.LayaFp16(config, tensors, agent.HeadLayers);
         buildSw.Stop();
-        Console.WriteLine($"Device: {session.DeviceName}, precision Half");
+        Console.WriteLine($"Device: session.DeviceDescription, precision Half");
         Console.WriteLine($"GPU model build: {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine(ParameterLine(tensors));
         Console.WriteLine();
@@ -110,7 +110,7 @@ public static partial class Laya
         var buildSw = Stopwatch.StartNew();
         using Nivara.AI.ILayaGpuSession session = open(config, tensors, agent.HeadLayers);
         buildSw.Stop();
-        Console.WriteLine($"Device: {session.DeviceName}, precision Half");
+        Console.WriteLine($"Device: session.DeviceDescription, precision Half");
         Console.WriteLine($"GPU model build: {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine();
         Console.WriteLine(ParameterLine(tensors));
@@ -173,7 +173,7 @@ public static partial class Laya
         var buildSw = Stopwatch.StartNew();
         using Nivara.AI.ILayaGpuSession session = open(config, tensors, agent.HeadLayers);
         buildSw.Stop();
-        Console.WriteLine($"Device: {session.DeviceName}");
+        Console.WriteLine($"Device: session.DeviceDescription");
         Console.WriteLine($"GPU model build: {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine(ParameterLine(tensors));
         Console.WriteLine();

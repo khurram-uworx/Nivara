@@ -177,6 +177,9 @@ public sealed partial class SilkLayaHeadTrainer : IDisposable
 
     public string DeviceName => runtime.DeviceName;
 
+    /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
+    public string DeviceDescription => runtime.DeviceDescription;
+
     public LayaHeadOutput Forward(float[] hidden, LayaQuestionType type, IReadOnlyList<int> markerPositions, int validLength)
     {
         ThrowIfDisposed();

@@ -447,7 +447,7 @@ public static class Qwen
         var buildSw = System.Diagnostics.Stopwatch.StartNew();
         using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)tensors);
         buildSw.Stop();
-        Console.WriteLine($"Device: {session.DeviceName}");
+        Console.WriteLine($"Device: session.DeviceDescription");
         Console.WriteLine($"Config: hidden={config.HiddenSize}, layers={config.NumHiddenLayers}, " +
                           $"heads={config.NumAttentionHeads}, kvHeads={config.NumKeyValueHeads}, vocab={config.VocabSize}");
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
@@ -516,7 +516,7 @@ public static class Qwen
         var buildSw = System.Diagnostics.Stopwatch.StartNew();
         using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)tensors);
         buildSw.Stop();
-        Console.WriteLine($"Device: {session.DeviceName}  Model build: {buildSw.ElapsedMilliseconds} ms");
+        Console.WriteLine($"Device: session.DeviceDescription  Model build: {buildSw.ElapsedMilliseconds} ms");
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var ids = GenerateSilk(session, config, promptIds, MaxNewTokens, useKvCache: true);
@@ -532,6 +532,7 @@ public static class Qwen
         where T : struct, IFloatingPointIeee754<T>
     {
         Console.WriteLine("=== Qwen2.5-0.5B-Instruct: KV-cache decode benchmark -- Silk ===");
+        Console.WriteLine("Prompt profile: plain (no tools, same prompt text as CPU --plain benchmark); compare only same-prompt/cap/protocol rows.");
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
         var prompt = QwenChatTemplate.RenderPlain(PlainPrompt);
         var promptIds = tokenizer.Encode(prompt).ToList();
@@ -539,9 +540,9 @@ public static class Qwen
         var buildSw = System.Diagnostics.Stopwatch.StartNew();
         using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)tensors);
         buildSw.Stop();
-        Console.WriteLine($"Device: {session.DeviceName}  Vocab: {config.VocabSize}");
+        Console.WriteLine($"Device: session.DeviceDescription  Vocab: {config.VocabSize}");
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
-        Console.WriteLine($"Prompt tokens: {promptIds.Count}; decode cap {MaxNewTokensSynthetic}");
+        Console.WriteLine($"Prompt tokens: {promptIds.Count}; decode cap {MaxNewTokensSynthetic}; protocol: cached 3-run median");
 
         // Warmup.
         GenerateSilk(session, config, promptIds, 8, useKvCache: true);
@@ -581,7 +582,7 @@ public static class Qwen
         using (session)
         {
             buildSw.Stop();
-            Console.WriteLine($"Device: {session.DeviceName}  Vocab: {config.VocabSize}");
+            Console.WriteLine($"Device: session.DeviceDescription  Vocab: {config.VocabSize}");
             Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
             Console.WriteLine();
 
@@ -665,7 +666,7 @@ public static class Qwen
         using (session)
         {
             buildSw.Stop();
-            Console.WriteLine($"Device: {session.DeviceName}  Vocab: {config.VocabSize}");
+            Console.WriteLine($"Device: session.DeviceDescription  Vocab: {config.VocabSize}");
             Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
             Console.WriteLine();
 
@@ -915,6 +916,7 @@ public static class Qwen
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
         Console.WriteLine("=== Qwen2.5-0.5B-Instruct: KV-cache decode benchmark ===");
+        Console.WriteLine("Prompt profile: tool-call (tools turn); diagnostic/non-comparable to plain-prompt Silk benchmark.");
         Console.WriteLine($"Device: CPU ({CpuIdentity()} · {Environment.ProcessorCount} logical processors)  Runtime: .NET {Environment.Version}  Precision: {PrecisionLabel<TModel, TWeight>()}");
         var (model, config, tokenizer) = LlamaLoader.LoadModel<TModel, TWeight>(tensors, modelDir);
         MaybeQuantizeToInt8(model);
@@ -936,6 +938,7 @@ public static class Qwen
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
         Console.WriteLine("=== Qwen2.5-0.5B-Instruct: plain-prompt KV-cache decode benchmark ===");
+        Console.WriteLine("Prompt profile: plain (no tools, same prompt text as Silk benchmark); compare only same-prompt/cap/protocol rows.");
         Console.WriteLine($"Device: CPU ({CpuIdentity()} · {Environment.ProcessorCount} logical processors)  Runtime: .NET {Environment.Version}  Precision: {PrecisionLabel<TModel, TWeight>()}");
         var (model, config, tokenizer) = LlamaLoader.LoadModel<TModel, TWeight>(tensors, modelDir);
         MaybeQuantizeToInt8(model);
@@ -1006,7 +1009,7 @@ public static class Qwen
         where TModel : struct, IFloatingPointIeee754<TModel>
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
-        Console.WriteLine($"Prompt tokens: {promptIds.Count}. Decoding {scenario} 3 times each path...");
+        Console.WriteLine($"Prompt tokens: {promptIds.Count}; decode cap {maxNewTokens}. Decoding {scenario} 3 times each path...");
         Console.WriteLine();
 
         TimeResult Cached() => TimeGeneration<TModel, TWeight>(model, config, promptIds, maxNewTokens, useKvCache: true);
@@ -1122,7 +1125,7 @@ public static class Qwen
         var buildSw = System.Diagnostics.Stopwatch.StartNew();
         using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)tensors);
         buildSw.Stop();
-        Console.WriteLine($"Device: {session.DeviceName}");
+        Console.WriteLine($"Device: session.DeviceDescription");
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine();
 

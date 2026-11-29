@@ -280,6 +280,9 @@ public sealed class NivaraTypeSafeClient : ITypeSafeClient, IDisposable
     }
 
     public string DeviceName => session.DeviceName;
+
+    /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
+    public string DeviceDescription => session.DeviceDescription;
     public long LoadMilliseconds => loadSw.ElapsedMilliseconds;
 
     public IModelsResource Models { get; } = new ModelsResource();

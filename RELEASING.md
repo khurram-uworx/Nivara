@@ -109,17 +109,13 @@ For each benchmark: **open the README → follow the `## Release Benchmark` sect
 run the commands → update the tables with fresh Prev/Current numbers.** Do not skip
 any benchmark — if one cannot be run, say so in the PR with the reason.
 
-**Cross-machine rule:** if the Prev reading was on a different machine (or a
-codebase version that changed the measurement), set **Prev to `—`** and note the
-machine difference in the table footer. Do not compute ratios across machines —
-a Nivara improvement plus a PyTorch improvement from more cores looks like a
-regression when it is not.
+**Cross-machine/cross-session rule:** if the Prev reading was on a different machine, a different session, or a materially different measurement setup, set **Prev to `—`** (or mark the value `(carried)`) and note the difference in the table footer. Do not compute ratios/Δ% across machines/sessions. Run `python release/check-benchmark-rules.py` before publishing; carried rows must not contain computed ratios/Δ%.
 
 **BLAS backend (required, non-skippable):** every model that supports `--blas` (minilm,
 distilbert, modernbert, laya) must run the BLAS variant in the same session and record a
 BLAS column (ms, same units as the CPU column) plus both `--threads` (row-blocks, default 1) and `--blas-threads` (OpenBLAS pool, default 1), following the
 `## OpenBLAS acceleration` section of `samples/NivaraInference/README.md` (recommended
-thread counts per model). BLAS runs are CPU-only and require `lib/libopenblas.dll`. Do not
+thread counts per model). Pass both `--threads` and `--blas-threads` explicitly in runner commands/captures (do not rely on defaults). Deviations from recommended settings must be noted in the artefact and PR. BLAS runs are CPU-only and require `lib/libopenblas.dll`. Do not
 skip this line item; if the DLL is unavailable, record the reason in the PR.
 
 **Silk backend (required, non-skippable):** every sample that supports a `--silk`
@@ -128,9 +124,11 @@ applicable, and the Qwen generation paths) must run **both** the CPU and the Sil
 variant in the same session and record a Silk column (ops/s or ms/op, same units
 as the CPU column) plus its ratio. CPU-only numbers are not release-grade once
 the Silk backend ships as a first-class path (see issue #984). Silk runs are
-AC-power-only and require the OpenCL device/driver to be recorded alongside the
-machine line. Do not skip this line item; if an OpenCL device is unavailable,
+AC-power-only and require the OpenCL device/vendor and driver version to be recorded alongside the
+machine line **and in the capture output**. If the driver/version cannot be obtained from tooling, record `OpenCL driver: unavailable` explicitly (do not omit). Do not skip this line item; if an OpenCL device is unavailable,
 record the reason in the PR.
+
+**Prompt/context comparability:** before publishing comparative ratios, confirm the compared runs use the same prompt/profile, token/context shape, decode cap, and protocol. If they differ (e.g. Qwen tool prompt vs plain prompt, or different decode caps), do not publish a ratio; label the capture/table row as non-comparable and state the mismatch. The canonical comparable Qwen CPU/Silk pair is the plain-prompt benchmark (`qwen --plain benchmark` on CPU, `qwen --silk benchmark` on Silk) with prompt tokens/cap/protocol recorded in capture output.
 
 **Capture output for review:** a committed, reusable runner exists at
 `release/run-benchmarks.cmd <version>` (see "Canonical runner" below). For a

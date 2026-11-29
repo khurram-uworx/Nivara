@@ -1294,7 +1294,7 @@ class Program
         Console.WriteLine("Building MobileNetV2 (Silk)...");
         using var runtime = new Nivara.Silk.SilkRuntime();
         var runner = new Nivara.Silk.SilkMobileNetV2GpuRunner(runtime, tensors);
-        Console.WriteLine($"Device: {runtime.DeviceName}");
+        Console.WriteLine($"Device: runtime.DeviceDescription");
         Console.WriteLine();
 
         float[] input;
@@ -1329,9 +1329,9 @@ class Program
     static int RunMobileNetV2SilkBenchmark(Dictionary<string, (float[] Data, int[] Shape)> tensors)
     {
         Console.WriteLine("=== MobileNetV2 Silk Benchmark ===");
-        Console.WriteLine($"Device: Silk ({new Nivara.Silk.SilkRuntime().DeviceName})");
-        Console.WriteLine();
         using var runtime = new Nivara.Silk.SilkRuntime();
+        Console.WriteLine($"Device: {runtime.DeviceDescription}");
+        Console.WriteLine();
         var runner = new Nivara.Silk.SilkMobileNetV2GpuRunner(runtime, tensors);
 
         Console.WriteLine("Warmup (3 passes)...");
@@ -1395,7 +1395,7 @@ class Program
         Console.WriteLine("Building ResNet-18 (Silk)...");
         using var runtime = new Nivara.Silk.SilkRuntime();
         var runner = new Nivara.Silk.SilkResNet18GpuRunner(runtime, tensors);
-        Console.WriteLine($"Device: {runtime.DeviceName}");
+        Console.WriteLine($"Device: runtime.DeviceDescription");
         Console.WriteLine();
 
         float[] input;
@@ -2048,7 +2048,7 @@ class Program
         buildSw.Stop();
         var runner = session.Runner;
 
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
         Console.WriteLine();
         Console.WriteLine($"Config: dim={config.HiddenSize}, layers={config.NumHiddenLayers}, heads={config.NumAttentionHeads}, intermediate={config.IntermediateSize}");
         Console.WriteLine($"Model build (upload + JIT): {buildSw.ElapsedMilliseconds} ms");
@@ -2099,7 +2099,7 @@ class Program
         buildSw.Stop();
         var runner = session.Runner;
 
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
         Console.WriteLine();
         Console.WriteLine($"Config: dim={config.HiddenSize}, layers={config.NumHiddenLayers}, heads={config.NumAttentionHeads}, intermediate={config.IntermediateSize}");
         Console.WriteLine($"Model build (upload + JIT): {buildSw.ElapsedMilliseconds} ms");
@@ -2153,7 +2153,7 @@ class Program
         using var session = OpenSilkEncoderBf16(config, tensors, BertGpuNaming.Bert);
         buildSw.Stop();
         var runner = session.Runner;
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
         Console.WriteLine($"Model build (upload + JIT): {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine();
 
@@ -2228,7 +2228,7 @@ class Program
         using var session = OpenSilkEncoderFp16(config, tensors, BertGpuNaming.Bert);
         buildSw.Stop();
         var runner = session.Runner;
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
         Console.WriteLine($"Model build (upload + JIT): {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine();
 
@@ -2304,7 +2304,7 @@ class Program
         buildSw.Stop();
         var runner = session.Runner;
         var tokenizer = MiniLMTokenizer.Load(Path.Combine("samples", "data", "distilbert", "vocab.txt"));
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
         Console.WriteLine($"Model build (upload + JIT): {buildSw.ElapsedMilliseconds} ms");
 
         int totalParams = tensors.Values.Sum(t => t.Data.Length);
@@ -2340,7 +2340,7 @@ class Program
         buildSw.Stop();
         var runner = session.Runner;
         var tokenizer = MiniLMTokenizer.Load(Path.Combine("samples", "data", "distilbert", "vocab.txt"));
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
         Console.WriteLine($"Model build (upload + JIT): {buildSw.ElapsedMilliseconds} ms");
 
         int totalParams = tensors.Values.Sum(t => t.Data.Length);
@@ -2378,7 +2378,7 @@ class Program
         buildSw.Stop();
         var runner = session.Runner;
         var tokenizer = DistilBertSst.LoadTokenizer(modelDir);
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
         Console.WriteLine($"Model build (upload + JIT): {buildSw.ElapsedMilliseconds} ms");
 
         int totalParams = tensors.Values.Sum(t => t.Data.Length);
@@ -2415,7 +2415,7 @@ class Program
         buildSw.Stop();
         var runner = session.Runner;
         var tokenizer = DistilBertSst.LoadTokenizer(modelDir);
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
         Console.WriteLine($"Model build (upload + JIT): {buildSw.ElapsedMilliseconds} ms");
 
         int totalParams = tensors.Values.Sum(t => t.Data.Length);
@@ -2453,7 +2453,7 @@ class Program
         var runner = session.Runner;
         var tokenizer = DistilBertSst.LoadTokenizer(modelDir);
 
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
         Console.WriteLine($"Model build (upload + JIT): {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine();
         Console.WriteLine("Type a movie review and press Enter (or 'quit' to exit).\n");
@@ -2493,7 +2493,7 @@ class Program
         var runner = session.Runner;
         var tokenizer = DistilBertSst.LoadTokenizer(modelDir);
 
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
         Console.WriteLine($"Model build (upload + JIT): {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine();
         Console.WriteLine("Type a movie review and press Enter (or 'quit' to exit).\n");
@@ -2566,7 +2566,7 @@ class Program
         using var session = OpenSilkEncoder(config, tensors, BertGpuNaming.Bert);
         buildSw.Stop();
         var runner = session.Runner;
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
         Console.WriteLine($"Model build (upload + JIT): {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine();
 
@@ -2642,7 +2642,7 @@ class Program
         buildSw.Stop();
         var runner = session.Runner;
 
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
         Console.WriteLine();
         Console.WriteLine($"Config: dim={config.HiddenSize}, layers={config.NumHiddenLayers}, heads={config.NumAttentionHeads}, intermediate={config.IntermediateSize}");
         Console.WriteLine($"Model build (upload + JIT): {buildSw.ElapsedMilliseconds} ms");
@@ -2696,7 +2696,7 @@ class Program
         buildSw.Stop();
         var runner = session.Runner;
 
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
         Console.WriteLine();
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
 
@@ -2774,7 +2774,7 @@ class Program
         buildSw.Stop();
         var runner = session.Runner;
 
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
         Console.WriteLine($"{backend} model build: {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine();
 
@@ -3095,7 +3095,7 @@ class Program
         using var session = open(config.ToBertConfig(), tensors, BertGpuNaming.DistilBert);
         buildSw.Stop();
         var runner = session.Runner;
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
         Console.WriteLine($"Model build (upload + JIT): {buildSw.ElapsedMilliseconds} ms");
 
         int totalParams = tensors.Values.Sum(t => t.Data.Length);
@@ -3143,7 +3143,7 @@ class Program
         using var session = open(config.ToBertConfig(), tensors, BertGpuNaming.DistilBert);
         buildSw.Stop();
         var runner = session.Runner;
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
 
         int totalParams = tensors.Values.Sum(t => t.Data.Length);
@@ -3178,7 +3178,7 @@ class Program
         var runner = session.Runner;
         var tokenizer = DistilBertSst.LoadTokenizer(modelDir);
 
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
         Console.WriteLine($"Model build (upload + JIT): {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine();
         Console.WriteLine("Type a movie review and press Enter (or 'quit' to exit).\n");
@@ -3221,7 +3221,7 @@ class Program
         buildSw.Stop();
         var runner = session.Runner;
         var tokenizer = DistilBertSst.LoadTokenizer(modelDir);
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
         Console.WriteLine($"Model build (upload + JIT): {buildSw.ElapsedMilliseconds} ms");
 
         int totalParams = DistilBertSst.CountParameters(tensors);
@@ -3264,7 +3264,7 @@ class Program
         using var session = open(config.ToBertConfig(), tensors, BertGpuNaming.DistilBert);
         buildSw.Stop();
         var runner = session.Runner;
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
 
         int totalParams = DistilBertSst.CountParameters(tensors);
@@ -3367,7 +3367,7 @@ class Program
 
         using var session = open(config.ToBertConfig(), tensors, BertGpuNaming.DistilBert);
         var runner = session.Runner;
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
 
         var fwdSw = Stopwatch.StartNew();
         var result = runner.Forward(intIds, attnMask, 1, intIds.Length);
@@ -3423,7 +3423,7 @@ class Program
 
         using var session = open(config.ToBertConfig(), tensors, BertGpuNaming.DistilBert);
         var runner = session.Runner;
-        Console.WriteLine($"Device: {runner.DeviceName}");
+        Console.WriteLine($"Device: runner.DeviceDescription");
         Console.WriteLine();
 
         var gpuLogits = new float[n * 2];
@@ -3760,7 +3760,7 @@ class Program
         buildSw.Stop();
         using (session)
         {
-            Console.WriteLine($"Device: {session.DeviceName}  Vocab: {config.VocabSize}");
+            Console.WriteLine($"Device: session.DeviceDescription  Vocab: {config.VocabSize}");
             Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
             Console.WriteLine();
 
@@ -3851,7 +3851,7 @@ class Program
 
         using (session)
         {
-            Console.WriteLine($"Device: {session.DeviceName}  Vocab: {config.VocabSize}");
+            Console.WriteLine($"Device: session.DeviceDescription  Vocab: {config.VocabSize}");
             Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
             Console.WriteLine();
 
@@ -3934,7 +3934,7 @@ class Program
         var buildSw = Stopwatch.StartNew();
         using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors);
         buildSw.Stop();
-        Console.WriteLine($"Device: {session.DeviceName}  Precision: F32");
+        Console.WriteLine($"Device: session.DeviceDescription  Precision: F32");
         Console.WriteLine($"Config: hidden={config.HiddenSize}, layers={config.NumHiddenLayers}, " +
                           $"heads={config.NumAttentionHeads}, kvHeads={config.NumKeyValueHeads}, " +
                           $"intermediate={config.IntermediateSize}");
@@ -3953,7 +3953,7 @@ class Program
         var buildSw = Stopwatch.StartNew();
         using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors);
         buildSw.Stop();
-        Console.WriteLine($"Device: {session.DeviceName}  Precision: BFloat16 storage / F32 compute");
+        Console.WriteLine($"Device: session.DeviceDescription  Precision: BFloat16 storage / F32 compute");
         Console.WriteLine($"Config: hidden={config.HiddenSize}, layers={config.NumHiddenLayers}, " +
                           $"heads={config.NumAttentionHeads}, kvHeads={config.NumKeyValueHeads}, " +
                           $"intermediate={config.IntermediateSize}");
@@ -4039,7 +4039,7 @@ class Program
         var buildSw = Stopwatch.StartNew();
         using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors);
         buildSw.Stop();
-        Console.WriteLine($"Device: {session.DeviceName}");
+        Console.WriteLine($"Device: session.DeviceDescription");
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine();
 
@@ -4080,7 +4080,7 @@ class Program
         var buildSw = Stopwatch.StartNew();
         using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors);
         buildSw.Stop();
-        Console.WriteLine($"Device: {session.DeviceName}");
+        Console.WriteLine($"Device: session.DeviceDescription");
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine();
 

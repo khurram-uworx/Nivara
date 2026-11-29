@@ -55,6 +55,9 @@ public sealed class GpuTokenClassifier : IDisposable
 
     public string DeviceName => runtime.DeviceName;
 
+    /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
+    public string DeviceDescription => runtime.DeviceDescription;
+
     public GpuTokenClassifier(int vocabSize, int embeddingDim, int hiddenDim, int seed = 42, int numClasses = 2)
     {
         if (numClasses < 2) throw new ArgumentOutOfRangeException(nameof(numClasses));

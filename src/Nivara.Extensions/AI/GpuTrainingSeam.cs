@@ -8,6 +8,13 @@ namespace Nivara.AI;
 public interface ITextClassifierGpuTrainer : IDisposable
 {
     string DeviceName { get; }
+
+    /// <summary>
+    /// Human-readable device description for benchmark captures and diagnostics. Includes
+    /// OpenCL driver/version when the backend can report it; falls back to
+    /// <see cref="DeviceName"/>.
+    /// </summary>
+    string DeviceDescription => DeviceName;
 }
 
 /// <summary>
@@ -16,4 +23,11 @@ public interface ITextClassifierGpuTrainer : IDisposable
 public interface ITextClassifierGpuPredictor : IDisposable
 {
     string DeviceName { get; }
+
+    /// <summary>
+    /// Human-readable device description for benchmark captures and diagnostics. Includes
+    /// OpenCL driver/version when the backend can report it; falls back to
+    /// <see cref="DeviceName"/>.
+    /// </summary>
+    string DeviceDescription => DeviceName;
 }

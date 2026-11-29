@@ -368,6 +368,9 @@ public sealed class SilkTinyShakespeareTrainer : IDisposable
 
     public string DeviceName => runtime.DeviceName;
 
+    /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
+    public string DeviceDescription => runtime.DeviceDescription;
+
     public int TrainableLayerCount
     {
         get => trainableLayerCount;

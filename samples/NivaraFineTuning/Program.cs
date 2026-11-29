@@ -504,7 +504,7 @@ static class Program
                     runtime, bertConfig, model.ToSilkTensors(), BertGpuNaming.DistilBert,
                     maxBatch, maxSeqLen, trainableLayerCount: cli.TrainableLayers);
             using var runner = trainer.CreateInferenceRunner();
-            Console.WriteLine($"  Device: {trainer.DeviceName}, classes={trainer.NumClasses}");
+            Console.WriteLine($"  Device: trainer.DeviceDescription, classes={trainer.NumClasses}");
             if (cli.TrainableLayers >= 0)
                 Console.WriteLine($"  Trainable layers: {Math.Clamp(cli.TrainableLayers, 0, bertConfig.NumHiddenLayers)} (head always trainable)");
 
@@ -645,7 +645,7 @@ static class Program
         using var runtime = new SilkRuntime();
         using var runner = new SilkBertEncoderRunner(runtime, bertConfig, silkTensors, BertGpuNaming.DistilBert);
 
-        Console.WriteLine($"Silk device: {runner.DeviceName}");
+        Console.WriteLine($"Device: {runner.DeviceDescription}");
 
         var tokenized = Sst2Dataset.Tokenize(tokenizer, dataset.Dev, cli.MaxLen);
         var batches = Sst2Dataset.CreateBatches(tokenized, cli.BatchSize, shuffle: false).ToList();
@@ -771,7 +771,7 @@ static class Program
         using var runtime = new SilkRuntime();
         using var runner = new SilkBertEncoderRunner(runtime, bertConfig, silkTensors, BertGpuNaming.DistilBert);
 
-        Console.WriteLine($"Silk device: {runner.DeviceName}");
+        Console.WriteLine($"Device: {runner.DeviceDescription}");
         Console.WriteLine("\n=== Interactive Sentiment Predictor (Silk) ===");
         Console.WriteLine("Type a sentence and press Enter (or 'quit' to exit).\n");
 
@@ -1118,7 +1118,7 @@ static class Program
 
         using (runtime)
         {
-            Console.WriteLine($"OpenCL device: {runtime.DeviceName}");
+            Console.WriteLine($"Device: {runtime.DeviceDescription}");
             Directory.CreateDirectory(outDir);
             var (_, tokenizer) = qwen
                 ? LlamaLoader.LoadQwenConfigAndTokenizer(modelDir)
@@ -1211,7 +1211,7 @@ static class Program
             for (int i = 0; i < silkValLossPerEpoch.Count; i++)
                 silkLossCurve.Add(new LoraSftEpochLoss(i + 1, null, silkValLossPerEpoch[i]));
 
-            string deviceName = runtime.DeviceName;
+            string deviceName = runtime.DeviceDescription;
             WorklogEvalMetrics? baseMetrics = null;
             WorklogEvalMetrics? adaptedMetrics = null;
             string? evalDeltas = null;
@@ -1256,8 +1256,8 @@ static class Program
                     }
                     using (evalSession)
                     {
-                        deviceName = evalSession.DeviceName;
-                        Console.WriteLine($"Eval OpenCL device: {deviceName}");
+                        deviceName = evalSession.DeviceDescription;
+                        Console.WriteLine($"Eval device: {deviceName}");
                         (baseMetrics, adaptedMetrics, evalDeltas) = EvaluateSilkWorklogGeneration(
                             cli, tokenizer, evalRowsForGeneration, stopIds, config.MaxPositionEmbeddings,
                             evalSession.ForwardPrefillArgmax, evalSession.ForwardCachedArgmax, evalSession.ResetCache,
@@ -1287,8 +1287,8 @@ static class Program
                     }
                     using (evalSession)
                     {
-                        deviceName = evalSession.DeviceName;
-                        Console.WriteLine($"Eval OpenCL device: {deviceName}");
+                        deviceName = evalSession.DeviceDescription;
+                        Console.WriteLine($"Eval device: {deviceName}");
                         (baseMetrics, adaptedMetrics, evalDeltas) = EvaluateSilkWorklogGeneration(
                             cli, tokenizer, evalRowsForGeneration, stopIds, config.MaxPositionEmbeddings,
                             evalSession.ForwardPrefillArgmax, evalSession.ForwardCachedArgmax, evalSession.ResetCache,
@@ -1594,9 +1594,9 @@ static class Program
 
             using (session)
             {
-                Console.WriteLine($"OpenCL device: {session.DeviceName}");
+                Console.WriteLine($"Device: {session.DeviceDescription}");
                 return RunFtEvalSilkWithSession(cli, tokenizer, testRows, stopIds, config.MaxPositionEmbeddings,
-                    session.DeviceName, "qwen2.5-0.5b-instruct",
+                    session.DeviceDescription, "qwen2.5-0.5b-instruct",
                     session.ForwardPrefillArgmax, session.ForwardCachedArgmax, session.ResetCache,
                     session.LoadAdapterBundle);
             }
@@ -1628,9 +1628,9 @@ static class Program
 
             using (session)
             {
-                Console.WriteLine($"OpenCL device: {session.DeviceName}");
+                Console.WriteLine($"Device: {session.DeviceDescription}");
                 return RunFtEvalSilkWithSession(cli, tokenizer, testRows, stopIds, config.MaxPositionEmbeddings,
-                    session.DeviceName, "smollm",
+                    session.DeviceDescription, "smollm",
                     session.ForwardPrefillArgmax, session.ForwardCachedArgmax, session.ResetCache,
                     session.LoadAdapterBundle);
             }

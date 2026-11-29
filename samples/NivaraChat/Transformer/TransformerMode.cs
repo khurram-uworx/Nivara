@@ -298,7 +298,7 @@ public static class TransformerMode
         int maxBatch = options.MaxBatch > 0 ? options.MaxBatch : options.BatchSize;
         int maxSeq = options.MaxSeq > 0 ? options.MaxSeq : options.BlockSize;
         using var trainer = new SilkTinyShakespeareTrainer(runtime, config, weights, maxBatch: maxBatch, maxSeqLen: maxSeq);
-        Console.WriteLine($"  Device: {trainer.DeviceName}");
+        Console.WriteLine($"  Device: {trainer.DeviceDescription}");
 
         int nBatches = Math.Max(1, (nTokens - 1) / (options.BatchSize * options.BlockSize));
         Console.WriteLine($"batches/epoch: {nBatches}");
@@ -339,7 +339,7 @@ public static class TransformerMode
 
         var weights = model.ToSilkWeights();
         using var session = SilkTinyShakespeareSession.Open(config, weights);
-        Console.WriteLine($"  Device:    {session.DeviceName}");
+        Console.WriteLine($"  Device:    {session.DeviceDescription}");
 
         string prompt = options.Prompt ?? "ROMEO:";
 
@@ -437,7 +437,7 @@ public static class TransformerMode
 
         var weights = model.ToSilkWeights();
         using var session = SilkTinyShakespeareSession.Open(config, weights);
-        Console.WriteLine($"  Device:    {session.DeviceName}");
+        Console.WriteLine($"  Device:    {session.DeviceDescription}");
 
         using var client = new SilkBatchedChatClient(
             session,

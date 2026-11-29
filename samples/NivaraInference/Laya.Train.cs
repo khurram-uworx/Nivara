@@ -26,7 +26,7 @@ public static partial class Laya
         using var trainer = new SilkLayaHeadTrainer(runtime, tensors,
             headLayerCount: 1, actClassCount: 2, maxSeqLen: 8);
 
-        Console.WriteLine($"Device: {trainer.DeviceName}");
+        Console.WriteLine($"Device: trainer.DeviceDescription");
 
         int hiddenDim = tensors["type_emb.weight"].Shape[1];
         const int seqLen = 6;

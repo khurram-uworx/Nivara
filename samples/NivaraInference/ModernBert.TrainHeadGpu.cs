@@ -14,7 +14,7 @@ public static partial class ModernBert
         Console.WriteLine();
 
         using var runtime = new SilkRuntime();
-        Console.WriteLine($"Device: {runtime.DeviceName}");
+        Console.WriteLine($"Device: runtime.DeviceDescription");
 
         var config = LoadConfig(modelDir);
         using var runner = new SilkModernBertGpuRunner(runtime, config, tensors);

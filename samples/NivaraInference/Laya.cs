@@ -250,7 +250,7 @@ public static partial class Laya
         var buildSw = Stopwatch.StartNew();
         using Nivara.AI.ILayaGpuSession session = open(config, tensors, agent.HeadLayers);
         buildSw.Stop();
-        Console.WriteLine($"Device: {session.DeviceName}, precision F32");
+        Console.WriteLine($"Device: session.DeviceDescription, precision F32");
         Console.WriteLine($"GPU model build: {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine(ParameterLine(tensors));
         Console.WriteLine();
@@ -304,7 +304,7 @@ public static partial class Laya
         var buildSw = Stopwatch.StartNew();
         using Nivara.AI.ILayaGpuSession session = open(config, tensors, agent.HeadLayers);
         buildSw.Stop();
-        Console.WriteLine($"Device: {session.DeviceName}, precision F32");
+        Console.WriteLine($"Device: session.DeviceDescription, precision F32");
         Console.WriteLine($"GPU model build: {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine();
 
@@ -398,7 +398,7 @@ public static partial class Laya
         var buildSw = Stopwatch.StartNew();
         using Nivara.AI.ILayaGpuSession session = open(config, tensors, agent.HeadLayers);
         buildSw.Stop();
-        Console.WriteLine($"Device: {session.DeviceName}");
+        Console.WriteLine($"Device: session.DeviceDescription");
         Console.WriteLine($"GPU model build: {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine(ParameterLine(tensors));
         Console.WriteLine();

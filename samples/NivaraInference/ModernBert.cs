@@ -576,7 +576,7 @@ public static partial class ModernBert
         var buildSw = Stopwatch.StartNew();
         using var session = Nivara.AI.GpuSeamFactories.ModernBert(config, tensors);
         buildSw.Stop();
-        Console.WriteLine($"Device: {session.DeviceName}, precision F32");
+        Console.WriteLine($"Device: session.DeviceDescription, precision F32");
         Console.WriteLine($"GPU model build: {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine($"Parameters: {tensors.Values.Sum(t => t.Data.Length):N0} " +
                           $"({tensors.Values.Sum(t => t.Data.Length) * 4.0 / (1024.0 * 1024.0):F1} MB as F32)");
@@ -632,7 +632,7 @@ public static partial class ModernBert
         var buildSw = Stopwatch.StartNew();
         using var session = Nivara.AI.GpuSeamFactories.ModernBert(config, tensors);
         buildSw.Stop();
-        Console.WriteLine($"Device: {session.DeviceName}, precision F32");
+        Console.WriteLine($"Device: session.DeviceDescription, precision F32");
         Console.WriteLine($"GPU model build: {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine();
 
@@ -788,7 +788,7 @@ public static partial class ModernBert
         var buildSw = Stopwatch.StartNew();
         using var session = Nivara.AI.GpuSeamFactories.ModernBert(config, tensors);
         buildSw.Stop();
-        Console.WriteLine($"Device: {session.DeviceName}");
+        Console.WriteLine($"Device: session.DeviceDescription");
         Console.WriteLine($"GPU model build: {buildSw.ElapsedMilliseconds} ms");
 
         var fwdSw = Stopwatch.StartNew();

@@ -19,7 +19,7 @@ public static partial class ModernBert
         var buildSw = Stopwatch.StartNew();
         using var session = Nivara.AI.GpuSeamFactories.ModernBertBf16(config, tensors);
         buildSw.Stop();
-        Console.WriteLine($"Device: {session.DeviceName}, precision BFloat16");
+        Console.WriteLine($"Device: session.DeviceDescription, precision BFloat16");
         Console.WriteLine($"GPU model build: {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine($"Parameters: {tensors.Values.Sum(t => t.Data.Length):N0} " +
                           $"({tensors.Values.Sum(t => t.Data.Length) * 2.0 / (1024.0 * 1024.0):F1} MB as BFloat16)");
@@ -62,7 +62,7 @@ public static partial class ModernBert
         var buildSw = Stopwatch.StartNew();
         using var session = Nivara.AI.GpuSeamFactories.ModernBertFp16(config, tensors);
         buildSw.Stop();
-        Console.WriteLine($"Device: {session.DeviceName}, precision Half");
+        Console.WriteLine($"Device: session.DeviceDescription, precision Half");
         Console.WriteLine($"GPU model build: {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine($"Parameters: {tensors.Values.Sum(t => t.Data.Length):N0} " +
                           $"({tensors.Values.Sum(t => t.Data.Length) * 2.0 / (1024.0 * 1024.0):F1} MB as Half)");
