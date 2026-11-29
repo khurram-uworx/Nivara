@@ -40,29 +40,29 @@ Confirmed baseline (2026-11-29, branch `khurram/1165`, base `1331dc71`):
 
 ### P0 — G1 grounding (after this plan commit, before implementation)
 
-- [ ] Use microsoft-learn MCP to confirm current guidance for `Microsoft.CodeAnalysis.PublicApiAnalyzers`, `PublicAPI.Shipped.txt`/`Unshipped.txt`, RS0026/RS0016, and interaction with `EnablePackageValidation`.
-- [ ] Use code-memory to map external/test usages of `QueryPlan`, `IQueryOperation`, `IQuerySource`, `ColumnExpression`, `AggregationFunction`, `QueryFrame.ToQueryPlan`.
-- [ ] Present decisions/red flags to human; get explicit clearance on planning model + ColumnExpression + scope.
+- [x] Use microsoft-learn MCP / official roslyn-analyzers docs to confirm current guidance for `Microsoft.CodeAnalysis.PublicApiAnalyzers`, `PublicAPI.Shipped.txt`/`Unshipped.txt`, RS0026/RS0016, and interaction with `EnablePackageValidation`.
+- [x] Use code-memory to map external/test usages of `QueryPlan`, `IQueryOperation`, `IQuerySource`, `ColumnExpression`, `AggregationFunction`, `QueryFrame.ToQueryPlan`.
+- [x] Present decisions/red flags to human; get explicit clearance on planning model + ColumnExpression + scope. (Decision A confirmed.)
 
 ### P1 — Add Public API analyzer gate
 
-- [ ] Add `Microsoft.CodeAnalysis.PublicApiAnalyzers` (central package version) to `Nivara` and `Nivara.Extensions`.
-- [ ] Generate/curate `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt` for each packable project. Mark public API files as analyzer-additional files as required.
-- [ ] Configure RS diagnostics so unreviewed public API changes fail build/CI (respecting repo warning policy; avoid noisy non-API RS rules if any).
-- [ ] Keep `EnablePackageValidation` and existing `CompatibilitySuppressions.xml`; document relationship in ADR.
+- [x] Add `Microsoft.CodeAnalysis.PublicApiAnalyzers` (central package version 5.6.0) to `Nivara` and `Nivara.Extensions`.
+- [x] Generate/curate `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt` for each packable project. Mark public API files as analyzer-additional files as required.
+- [x] Configure RS diagnostics so unreviewed public API changes fail build/CI (respecting repo warning policy; avoid noisy non-API RS rules if any). Baseline suppressions: RS0026/RS0027/RS0041 set to none in .editorconfig as pre-existing baseline.
+- [x] Keep `EnablePackageValidation` and existing `CompatibilitySuppressions.xml`; document relationship in ADR.
 - [ ] Verify `dotnet build Nivara.slnx -c Release` and `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore` pass.
 
 ### P2 — `ColumnExpression.ResultType` setter fix
 
-- [ ] Remove public/protected setter from `ColumnExpression.ResultType`; keep behavior for internal subclasses that resolve type during validation.
-- [ ] Add/adjust internal API for subtype type resolution (e.g. protected init/private set + internal/protected `SetResultType`/`ResolveResultType` used only by trusted subclasses, or constructor-driven). Avoid public/protected mutable setter.
-- [ ] Update tests if any rely on protected setter semantics; add regression test asserting no public/protected setter.
+- [x] Remove public/protected setter from `ColumnExpression.ResultType`; keep behavior for internal subclasses that resolve type during validation.
+- [x] Add/adjust internal API for subtype type resolution (private protected setter used by trusted subclasses). Avoid public/protected mutable setter.
+- [x] Update tests if any rely on protected setter semantics; add regression test asserting no public/protected setter.
 
 ### P3 — Planning model decision implementation
 
-- [ ] Apply the human-cleared decision for `IQueryOperation`, `IQueryOperation<T>`, `IQuerySource`, `QueryPlan`, `QueryFrame.ToQueryPlan`, and related planning types.
-- [ ] If internalized: update all src/tests, add compatibility suppressions/baseline updates as needed, update docs/samples. If kept as seam: add ADR + conformance tests + XML docs.
-- [ ] Ensure `OperationType` constant class exposure matches decision.
+- [x] Apply the human-cleared decision for `IQueryOperation`, `IQueryOperation<T>`, `IQuerySource`, `QueryPlan`, `QueryFrame.ToQueryPlan`, and related planning types.
+- [x] If internalized: update all src/tests, add compatibility suppressions/baseline updates as needed, update docs/samples. If kept as seam: add ADR + conformance tests + XML docs.
+- [x] Ensure `OperationType` constant class exposure matches decision.
 
 ### P4 — Public surface audit + tests
 

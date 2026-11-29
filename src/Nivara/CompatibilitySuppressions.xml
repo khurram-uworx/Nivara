@@ -339,6 +339,27 @@
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:Nivara.Query.IQueryOperation</Target>
+    <Left>lib/net11.0/Nivara.dll</Left>
+    <Right>lib/net11.0/Nivara.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:Nivara.Query.IQueryOperation`1</Target>
+    <Left>lib/net11.0/Nivara.dll</Left>
+    <Right>lib/net11.0/Nivara.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:Nivara.Query.IQuerySource</Target>
+    <Left>lib/net11.0/Nivara.dll</Left>
+    <Right>lib/net11.0/Nivara.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
     <Target>T:Nivara.Query.OperationType</Target>
     <Left>lib/net11.0/Nivara.dll</Left>
     <Right>lib/net11.0/Nivara.dll</Right>
@@ -347,6 +368,13 @@
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
     <Target>T:Nivara.Query.QueryDiagnostics</Target>
+    <Left>lib/net11.0/Nivara.dll</Left>
+    <Right>lib/net11.0/Nivara.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:Nivara.Query.QueryPlan</Target>
     <Left>lib/net11.0/Nivara.dll</Left>
     <Right>lib/net11.0/Nivara.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
@@ -382,6 +410,20 @@
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
     <Target>T:Nivara.TrainTestSplit</Target>
+    <Left>lib/net11.0/Nivara.dll</Left>
+    <Right>lib/net11.0/Nivara.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Nivara.Expressions.ColumnExpression.set_ResultType(System.Type)</Target>
+    <Left>lib/net11.0/Nivara.dll</Left>
+    <Right>lib/net11.0/Nivara.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Nivara.Query.QueryFrame.ToQueryPlan</Target>
     <Left>lib/net11.0/Nivara.dll</Left>
     <Right>lib/net11.0/Nivara.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>

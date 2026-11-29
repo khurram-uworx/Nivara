@@ -6,7 +6,7 @@ namespace Nivara.Query;
 /// Represents a typed query operation that is bound to a specific <see cref="QueryPlan"/>.
 /// </summary>
 /// <typeparam name="T">The result type produced by the operation.</typeparam>
-public interface IQueryOperation<T>
+internal interface IQueryOperation<T>
 {
     /// <summary>
     /// Gets the query plan associated with this operation.
@@ -17,7 +17,7 @@ public interface IQueryOperation<T>
 /// <summary>
 /// Represents a query operation that can transform schemas and execute against columnar input.
 /// </summary>
-public interface IQueryOperation
+internal interface IQueryOperation
 {
     /// <summary>
     /// Gets the operation type identifier.
@@ -56,7 +56,7 @@ public interface IQueryOperation
 /// <summary>
 /// Represents a data source that can be queried by the Nivara query engine.
 /// </summary>
-public interface IQuerySource : IDisposable
+internal interface IQuerySource : IDisposable
 {
     /// <summary>
     /// Gets the schema exposed by this source.
