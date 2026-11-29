@@ -40,7 +40,7 @@ public abstract class ColumnExpression
     /// <summary>
     /// Gets the result type of this expression
     /// </summary>
-    public virtual Type ResultType { get; protected set; } = typeof(object);
+    public virtual Type ResultType { get; private protected set; } = typeof(object);
 
     /// <summary>
     /// Gets the name of this expression for display purposes
@@ -350,7 +350,7 @@ internal sealed class ColumnReference : ColumnExpression
     public string ColumnName { get; }
 
     /// <inheritdoc />
-    public override Type ResultType { get; protected set; }
+    public override Type ResultType { get; private protected set; }
 
     /// <inheritdoc />
     public override string Name => ColumnName;
@@ -405,7 +405,7 @@ internal sealed class LiteralExpression : ColumnExpression
     public object? Value { get; }
 
     /// <inheritdoc />
-    public override Type ResultType { get; protected set; }
+    public override Type ResultType { get; private protected set; }
 
     /// <inheritdoc />
     public override string Name => Value?.ToString() ?? "null";
@@ -460,7 +460,7 @@ internal sealed class BinaryExpression : ColumnExpression
     public ColumnExpression Right { get; }
 
     /// <inheritdoc />
-    public override Type ResultType { get; protected set; }
+    public override Type ResultType { get; private protected set; }
 
     /// <inheritdoc />
     public override string Name => $"({Left.Name} {GetOperatorSymbol(Operator)} {Right.Name})";
@@ -666,7 +666,7 @@ internal sealed class ScalarExpression : ColumnExpression
     public object Scalar { get; }
 
     /// <inheritdoc />
-    public override Type ResultType { get; protected set; }
+    public override Type ResultType { get; private protected set; }
 
     /// <inheritdoc />
     public override string Name => $"({Column.Name} {GetOperatorSymbol(Operator)} {Scalar})";
@@ -796,7 +796,7 @@ internal sealed class ConditionalExpression : ColumnExpression
     public ColumnExpression FalseValue { get; }
 
     /// <inheritdoc />
-    public override Type ResultType { get; protected set; }
+    public override Type ResultType { get; private protected set; }
 
     /// <inheritdoc />
     public override string Name => $"({Test.Name} ? {TrueValue.Name} : {FalseValue.Name})";

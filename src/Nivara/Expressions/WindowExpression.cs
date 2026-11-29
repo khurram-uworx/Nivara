@@ -277,7 +277,7 @@ internal sealed class WindowExpression : ColumnExpression
     public double? Quantile { get; }
 
     /// <inheritdoc />
-    public override Type ResultType { get; protected set; }
+    public override Type ResultType { get; private protected set; }
 
     /// <inheritdoc />
     public override string Name
