@@ -712,6 +712,18 @@ public static class ReverseGradOperations
             AutoDiffDiagnostics.ShapeNote("MultiHeadAttention", [qLen, D]));
     }
 
+    /// <summary>
+    /// Applies multi-head attention with an optional sliding window band and valid-length mask.
+    /// </summary>
+    /// <typeparam name="T">The tensor element type.</typeparam>
+    /// <param name="query">The query tensor.</param>
+    /// <param name="key">The key tensor.</param>
+    /// <param name="value">The value tensor.</param>
+    /// <param name="numHeads">The number of attention heads.</param>
+    /// <param name="scale">The attention scaling factor.</param>
+    /// <param name="band">The sliding window band size.</param>
+    /// <param name="validLength">The optional valid sequence length.</param>
+    /// <returns>The attention output tensor.</returns>
     public static ReverseGradTensor<T> MultiHeadAttention<T>(
         ReverseGradTensor<T> query,
         ReverseGradTensor<T> key,
@@ -1018,6 +1030,18 @@ public static class ReverseGradOperations
             AutoDiffDiagnostics.ShapeNote("BatchedMultiHeadAttention", [batch, qLen, D]));
     }
 
+    /// <summary>
+    /// Applies batched multi-head attention with an optional sliding window band and valid-length mask.
+    /// </summary>
+    /// <typeparam name="T">The tensor element type.</typeparam>
+    /// <param name="query">The query tensor.</param>
+    /// <param name="key">The key tensor.</param>
+    /// <param name="value">The value tensor.</param>
+    /// <param name="numHeads">The number of attention heads.</param>
+    /// <param name="scale">The attention scaling factor.</param>
+    /// <param name="band">The sliding window band size.</param>
+    /// <param name="validLength">The optional valid sequence length.</param>
+    /// <returns>The attention output tensor.</returns>
     public static ReverseGradTensor<T> BatchedMultiHeadAttention<T>(
         ReverseGradTensor<T> query,
         ReverseGradTensor<T> key,

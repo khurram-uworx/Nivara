@@ -28,6 +28,11 @@ public class Embedding<TModel, TWeight> : Module<TModel>
     /// <summary>Gets the weight parameter (shape <c>[numEmbeddings, embeddingDim]</c>).</summary>
     public Parameter<TWeight>? Weight => weight;
 
+    /// <summary>
+    /// Initializes a new embedding table with normal-distributed weights.
+    /// </summary>
+    /// <param name="numEmbeddings">The number of embedding rows in the vocabulary.</param>
+    /// <param name="embeddingDim">The dimension of each embedding vector.</param>
     public Embedding(int numEmbeddings, int embeddingDim)
         : this(numEmbeddings, embeddingDim, false)
     {
@@ -271,12 +276,14 @@ public class Embedding<TModel, TWeight> : Module<TModel>
 
     bool ShouldTrack() => GradientUtils.IsGradEnabled && weight!.Tensor.RequiresGrad;
 
+    /// <inheritdoc />
     public override string ExportToOnnx(IOnnxExportContext<TModel> context, string inputName)
     {
         if (weight is null) throw new InvalidOperationException("Embedding weight has not been loaded.");
         return context.Embedding<TWeight>(inputName, this);
     }
 
+    /// <inheritdoc />
     public override Dictionary<string, ReverseGradTensor<TModel>> StateDict()
     {
         if (weight is null) throw new InvalidOperationException("Embedding weight has not been loaded.");
@@ -286,6 +293,7 @@ public class Embedding<TModel, TWeight> : Module<TModel>
         return state;
     }
 
+    /// <inheritdoc />
     public override void LoadStateDict(
         IReadOnlyDictionary<string, ReverseGradTensor<TModel>> stateDict,
         bool strict = false)
@@ -338,9 +346,18 @@ public class Embedding<TModel, TWeight> : Module<TModel>
     }
 }
 
+/// <summary>
+/// Convenience embedding module where compute and weight types are the same.
+/// </summary>
+/// <typeparam name="T">The numeric type used for both weights and activations.</typeparam>
 public sealed class Embedding<T> : Embedding<T, T>
     where T : struct, IFloatingPointIeee754<T>
 {
+    /// <summary>
+    /// Initializes a new embedding table with normal-distributed weights.
+    /// </summary>
+    /// <param name="numEmbeddings">The number of embedding rows in the vocabulary.</param>
+    /// <param name="embeddingDim">The dimension of each embedding vector.</param>
     public Embedding(int numEmbeddings, int embeddingDim)
         : base(numEmbeddings, embeddingDim)
     {
@@ -351,9 +368,16 @@ public sealed class Embedding<T> : Embedding<T, T>
     {
     }
 
+    /// <summary>
+    /// Creates an embedding whose weight is left uninitialised for checkpoint binding.
+    /// </summary>
+    /// <param name="numEmbeddings">The number of embedding rows in the vocabulary.</param>
+    /// <param name="embeddingDim">The dimension of each embedding vector.</param>
+    /// <returns>An uninitialised embedding module.</returns>
     public new static Embedding<T> Uninitialized(int numEmbeddings, int embeddingDim)
         => new Embedding<T>(numEmbeddings, embeddingDim, true);
 
+    /// <inheritdoc />
     public override string ExportToOnnx(IOnnxExportContext<T> context, string inputName)
         => context.Embedding(inputName, this);
 }

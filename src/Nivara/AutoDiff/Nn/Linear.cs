@@ -6,6 +6,11 @@ using System.Numerics;
 
 namespace Nivara.AutoDiff.Nn;
 
+/// <summary>
+/// Fully connected linear layer with separate compute and weight numeric types.
+/// </summary>
+/// <typeparam name="TModel">The compute/activation numeric type.</typeparam>
+/// <typeparam name="TWeight">The weight storage numeric type.</typeparam>
 public class Linear<TModel, TWeight> : Module<TModel>
     where TModel : struct, IFloatingPointIeee754<TModel>
     where TWeight : struct, IFloatingPointIeee754<TWeight>
@@ -16,11 +21,26 @@ public class Linear<TModel, TWeight> : Module<TModel>
     Parameter<TWeight>? weight;
     readonly Parameter<TModel>? bias;
 
+    /// <summary>Gets the number of input features.</summary>
     public int InFeatures => inFeatures;
+
+    /// <summary>Gets the number of output features.</summary>
     public int OutFeatures => outFeatures;
+
+    /// <summary>Gets the weight parameter, or <see langword="null"/> before loading.</summary>
     public Parameter<TWeight>? Weight => weight;
+
+    /// <summary>Gets the bias parameter, or <see langword="null"/> when bias is disabled.</summary>
     public Parameter<TModel>? Bias => bias;
 
+    /// <summary>
+    /// Initializes a new linear layer.
+    /// </summary>
+    /// <param name="inFeatures">The number of input features.</param>
+    /// <param name="outFeatures">The number of output features.</param>
+    /// <param name="bias">Whether to include a bias term.</param>
+    /// <param name="weightInitializer">Optional weight initializer.</param>
+    /// <param name="biasInitializer">Optional bias initializer.</param>
     public Linear(int inFeatures, int outFeatures, bool bias = true,
         IInitializer<TWeight>? weightInitializer = null,
         IInitializer<TModel>? biasInitializer = null)
@@ -106,6 +126,11 @@ public class Linear<TModel, TWeight> : Module<TModel>
         }
     }
 
+    /// <summary>
+    /// Applies the linear transformation to the input tensor.
+    /// </summary>
+    /// <param name="input">The input tensor.</param>
+    /// <returns>The transformed tensor.</returns>
     public override ReverseGradTensor<TModel> Forward(ReverseGradTensor<TModel> input)
     {
         if (input == null) throw new ArgumentNullException(nameof(input));
@@ -176,12 +201,14 @@ public class Linear<TModel, TWeight> : Module<TModel>
         return resultTensor;
     }
 
+    /// <inheritdoc />
     public override string ExportToOnnx(IOnnxExportContext<TModel> context, string inputName)
     {
         if (weight is null) throw new InvalidOperationException("Linear weight has not been loaded.");
         return context.Linear<TWeight>(inputName, this);
     }
 
+    /// <inheritdoc />
     public override Dictionary<string, ReverseGradTensor<TModel>> StateDict()
     {
         if (weight is null) throw new InvalidOperationException("Linear weight has not been loaded.");
@@ -191,6 +218,7 @@ public class Linear<TModel, TWeight> : Module<TModel>
         return state;
     }
 
+    /// <inheritdoc />
     public override void LoadStateDict(IReadOnlyDictionary<string, ReverseGradTensor<TModel>> stateDict, bool strict = false)
     {
         ArgumentNullException.ThrowIfNull(stateDict);
@@ -264,9 +292,21 @@ public class Linear<TModel, TWeight> : Module<TModel>
         => GradKernels.MixedMatMul(a, b, output, aRows, aCols, bCols);
 }
 
+/// <summary>
+/// Convenience linear layer where compute and weight types are the same.
+/// </summary>
+/// <typeparam name="T">The numeric type used for both weights and activations.</typeparam>
 public sealed class Linear<T> : Linear<T, T>
     where T : struct, IFloatingPointIeee754<T>
 {
+    /// <summary>
+    /// Initializes a new linear layer.
+    /// </summary>
+    /// <param name="inFeatures">The number of input features.</param>
+    /// <param name="outFeatures">The number of output features.</param>
+    /// <param name="bias">Whether to include a bias term.</param>
+    /// <param name="weightInitializer">Optional weight initializer.</param>
+    /// <param name="biasInitializer">Optional bias initializer.</param>
     public Linear(int inFeatures, int outFeatures, bool bias = true,
         IInitializer<T>? weightInitializer = null,
         IInitializer<T>? biasInitializer = null)
@@ -279,6 +319,13 @@ public sealed class Linear<T> : Linear<T, T>
     {
     }
 
+    /// <summary>
+    /// Creates a linear layer whose weight is left uninitialised for checkpoint binding.
+    /// </summary>
+    /// <param name="inFeatures">The number of input features.</param>
+    /// <param name="outFeatures">The number of output features.</param>
+    /// <param name="bias">Whether to include a bias term.</param>
+    /// <returns>An uninitialised linear layer.</returns>
     public new static Linear<T> Uninitialized(int inFeatures, int outFeatures, bool bias = true)
     {
         if (inFeatures <= 0) throw new ArgumentOutOfRangeException(nameof(inFeatures));
@@ -286,6 +333,7 @@ public sealed class Linear<T> : Linear<T, T>
         return new Linear<T>(inFeatures, outFeatures, bias, true);
     }
 
+    /// <inheritdoc />
     public override string ExportToOnnx(IOnnxExportContext<T> context, string inputName)
     {
         if (Weight is null) throw new InvalidOperationException("Linear weight has not been loaded.");
