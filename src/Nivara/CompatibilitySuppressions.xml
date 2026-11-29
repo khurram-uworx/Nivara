@@ -3,13 +3,6 @@
 <Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.AggregationFunctions</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
     <Target>T:Nivara.AutoDiff.Exceptions.AutoGradException</Target>
     <Left>lib/net11.0/Nivara.dll</Left>
     <Right>lib/net11.0/Nivara.dll</Right>
@@ -18,34 +11,6 @@
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
     <Target>T:Nivara.AutoDiff.Exceptions.ShapeIncompatibilityException</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.AutoDiff.Extensions.NivaraAutoGradExtensions</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.AutoDiff.Nn.ConvTranspose2d`1</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.AutoDiff.Nn.DepthwiseSeparableConv2d`1</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.AutoDiff.Nn.ElboLossType</Target>
     <Left>lib/net11.0/Nivara.dll</Left>
     <Right>lib/net11.0/Nivara.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
@@ -136,42 +101,7 @@
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.AutoDiff.Nn.VAE`1</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.AutoDiff.Optimizer.SGD`1</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
     <Target>T:Nivara.AutoDiff.Serialization.LoraAdapterSerializer</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.AutoDiff.Training.DataParallelEpochResult`1</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.AutoDiff.Training.DataParallelTrainer`1</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.AutoDiff.Training.DataParallelTrainingResult`1</Target>
     <Left>lib/net11.0/Nivara.dll</Left>
     <Right>lib/net11.0/Nivara.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
@@ -193,13 +123,6 @@
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
     <Target>T:Nivara.ConcatenationDirection</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.CountAggregation</Target>
     <Left>lib/net11.0/Nivara.dll</Left>
     <Right>lib/net11.0/Nivara.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
@@ -255,13 +178,6 @@
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.Exceptions.DataFrameException</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
     <Target>T:Nivara.Exceptions.DataSourceException</Target>
     <Left>lib/net11.0/Nivara.dll</Left>
     <Right>lib/net11.0/Nivara.dll</Right>
@@ -269,21 +185,7 @@
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.Exceptions.JoinException</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
     <Target>T:Nivara.Exceptions.QueryExecutionException</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.Exceptions.QuerySchemaValidationException</Target>
     <Left>lib/net11.0/Nivara.dll</Left>
     <Right>lib/net11.0/Nivara.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
@@ -423,41 +325,6 @@
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.MaxAggregation</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.MeanAggregation</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.MedianAggregation</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.MinAggregation</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.NivaraColumnBuilder</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
     <Target>T:Nivara.NivaraDataset</Target>
     <Left>lib/net11.0/Nivara.dll</Left>
     <Right>lib/net11.0/Nivara.dll</Right>
@@ -465,21 +332,7 @@
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.NivaraSeriesBuilder</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
     <Target>T:Nivara.Primitives.WidenPrimitives</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.QuantileAggregation</Target>
     <Left>lib/net11.0/Nivara.dll</Left>
     <Right>lib/net11.0/Nivara.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
@@ -507,27 +360,6 @@
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.RowCountAggregation</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.StdDevAggregation</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.SumAggregation</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
     <Target>T:Nivara.Tensors.NivaraTensorExtensions</Target>
     <Left>lib/net11.0/Nivara.dll</Left>
     <Right>lib/net11.0/Nivara.dll</Right>
@@ -542,13 +374,6 @@
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.Tensors.TensorInteropExtensions</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
     <Target>T:Nivara.Tensors.WindowFunctions</Target>
     <Left>lib/net11.0/Nivara.dll</Left>
     <Right>lib/net11.0/Nivara.dll</Right>
@@ -557,13 +382,6 @@
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
     <Target>T:Nivara.TrainTestSplit</Target>
-    <Left>lib/net11.0/Nivara.dll</Left>
-    <Right>lib/net11.0/Nivara.dll</Right>
-    <IsBaselineSuppression>true</IsBaselineSuppression>
-  </Suppression>
-  <Suppression>
-    <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:Nivara.VarianceAggregation</Target>
     <Left>lib/net11.0/Nivara.dll</Left>
     <Right>lib/net11.0/Nivara.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>

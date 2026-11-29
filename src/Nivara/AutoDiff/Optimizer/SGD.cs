@@ -9,7 +9,7 @@ namespace Nivara.AutoDiff.Optimizer;
 /// Writes updates in place on the parameter tensors (no <c>requiresGrad</c> replacement),
 /// and tracks momentum in pooled velocity buffers.
 /// </summary>
-sealed class SGD<T> : Optimizer<T> where T : struct, IFloatingPointIeee754<T>
+public sealed class SGD<T> : Optimizer<T> where T : struct, IFloatingPointIeee754<T>
 {
     static void stepNoMomentumInPlace(NivaraColumn<T> data, NivaraColumn<T> grad, Span<T> writable, T lr, T wd)
     {

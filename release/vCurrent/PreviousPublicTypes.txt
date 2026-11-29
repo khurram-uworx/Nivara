@@ -1,300 +1,83 @@
-# Previous public types removed vs 1.5.4 baseline (Nivara)
+# PreviousPublicTypes / Compatibility Baseline Suppressions
 
-Generated: 2026-11-29
-Source: src/Nivara/CompatibilitySuppressions.xml
-Baseline: 1.5.4 (PackageValidationBaselineVersion)
-Context: Intentional internalization refactor (57d69f37) surfaced by EnablePackageValidation during #1176.
-Total suppressions: 81
+Generated for #1176 to record intentional package-validation baseline suppressions
+against Nivara 1.5.4 (commit 57d69f37 refactor: internalize types not required by in-repo consumers).
 
-1. [CP0001] T:Nivara.AggregationFunctions
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-2. [CP0001] T:Nivara.AutoDiff.Exceptions.AutoGradException
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-3. [CP0001] T:Nivara.AutoDiff.Exceptions.ShapeIncompatibilityException
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-4. [CP0001] T:Nivara.AutoDiff.Extensions.NivaraAutoGradExtensions
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-5. [CP0001] T:Nivara.AutoDiff.Nn.ConvTranspose2d`1
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-6. [CP0001] T:Nivara.AutoDiff.Nn.DepthwiseSeparableConv2d`1
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-7. [CP0001] T:Nivara.AutoDiff.Nn.ElboLossType
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-8. [CP0001] T:Nivara.AutoDiff.Nn.Functional.BCELoss`1
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-9. [CP0001] T:Nivara.AutoDiff.Nn.Functional.L1Loss`1
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-10. [CP0001] T:Nivara.AutoDiff.Nn.IMultipleInputModule`1
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-11. [CP0001] T:Nivara.AutoDiff.Nn.Initializers.KaimingNormalInitializer`1
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-12. [CP0001] T:Nivara.AutoDiff.Nn.Initializers.PyTorchDefaultInitializer`1
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-13. [CP0001] T:Nivara.AutoDiff.Nn.Initializers.UniformInitializer`1
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-14. [CP0001] T:Nivara.AutoDiff.Nn.Initializers.XavierNormalInitializer`1
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-15. [CP0001] T:Nivara.AutoDiff.Nn.Initializers.XavierUniformInitializer`1
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-16. [CP0001] T:Nivara.AutoDiff.Nn.LlamaCausalAttention`1
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-17. [CP0001] T:Nivara.AutoDiff.Nn.LlamaCausalAttention`2
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-18. [CP0001] T:Nivara.AutoDiff.Nn.LlamaDecoderBlock`1
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-19. [CP0001] T:Nivara.AutoDiff.Nn.LlamaDecoderBlock`2
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-20. [CP0001] T:Nivara.AutoDiff.Nn.VAE`1
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-21. [CP0001] T:Nivara.AutoDiff.Optimizer.SGD`1
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-22. [CP0001] T:Nivara.AutoDiff.Serialization.LoraAdapterSerializer
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-23. [CP0001] T:Nivara.AutoDiff.Training.DataParallelEpochResult`1
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-24. [CP0001] T:Nivara.AutoDiff.Training.DataParallelTrainer`1
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-25. [CP0001] T:Nivara.AutoDiff.Training.DataParallelTrainingResult`1
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-26. [CP0001] T:Nivara.AutoDiff.Utilities.TypeConverter
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-27. [CP0001] T:Nivara.AutoDiff.Utilities.TypeValidator
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-28. [CP0001] T:Nivara.ConcatenationDirection
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-29. [CP0001] T:Nivara.CountAggregation
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-30. [CP0001] T:Nivara.Dataset
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-31. [CP0001] T:Nivara.DatasetExtensions
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-32. [CP0001] T:Nivara.Datasets
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-33. [CP0001] T:Nivara.Diagnostics.DiagnosticHelper
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-34. [CP0001] T:Nivara.Diagnostics.DiagnosticScope
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-35. [CP0001] T:Nivara.Exceptions.ColumnNotFoundException
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-36. [CP0001] T:Nivara.Exceptions.ColumnTypeMismatchException
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-37. [CP0001] T:Nivara.Exceptions.DataFrameException
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-38. [CP0001] T:Nivara.Exceptions.DataSourceException
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-39. [CP0001] T:Nivara.Exceptions.JoinException
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-40. [CP0001] T:Nivara.Exceptions.QueryExecutionException
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-41. [CP0001] T:Nivara.Exceptions.QuerySchemaValidationException
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-42. [CP0001] T:Nivara.Exceptions.SchemaMismatch
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-43. [CP0001] T:Nivara.Exceptions.SchemaMismatchType
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-44. [CP0001] T:Nivara.Exceptions.UnsupportedQueryExpressionException
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-45. [CP0001] T:Nivara.Execution.ExecutionEngine
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-46. [CP0001] T:Nivara.Execution.IExecutionStrategy
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-47. [CP0001] T:Nivara.Execution.MemoryBudget
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-48. [CP0001] T:Nivara.FrameDataset
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-49. [CP0001] T:Nivara.Helpers.DeferredError
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-50. [CP0001] T:Nivara.Helpers.DeferredErrorHandler
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-51. [CP0001] T:Nivara.Helpers.TypeCompatibilityRequirement
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-52. [CP0001] T:Nivara.Helpers.TypeCompatibilityValidator
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-53. [CP0001] T:Nivara.IColumn`1
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-54. [CP0001] T:Nivara.IFrame
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-55. [CP0001] T:Nivara.IGemmProvider
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-56. [CP0001] T:Nivara.IGemvProvider
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-57. [CP0001] T:Nivara.IO.DataCorruptionException
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-58. [CP0001] T:Nivara.IO.DataSchemaValidationException
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-59. [CP0001] T:Nivara.IO.NivaraIOException
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-60. [CP0001] T:Nivara.IO.UnsupportedTypeException
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-61. [CP0001] T:Nivara.MaxAggregation
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-62. [CP0001] T:Nivara.MeanAggregation
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-63. [CP0001] T:Nivara.MedianAggregation
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-64. [CP0001] T:Nivara.MinAggregation
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-65. [CP0001] T:Nivara.NivaraColumnBuilder
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-66. [CP0001] T:Nivara.NivaraDataset
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-67. [CP0001] T:Nivara.NivaraSeriesBuilder
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-68. [CP0001] T:Nivara.Primitives.WidenPrimitives
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-69. [CP0001] T:Nivara.QuantileAggregation
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-70. [CP0001] T:Nivara.Query.OperationType
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-71. [CP0001] T:Nivara.Query.QueryDiagnostics
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-72. [CP0001] T:Nivara.Query.QueryPlanAnalyzer
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-73. [CP0001] T:Nivara.RowCountAggregation
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-74. [CP0001] T:Nivara.StdDevAggregation
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-75. [CP0001] T:Nivara.SumAggregation
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-76. [CP0001] T:Nivara.Tensors.NivaraTensorExtensions
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-77. [CP0001] T:Nivara.Tensors.RankKind
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-78. [CP0001] T:Nivara.Tensors.TensorInteropExtensions
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-79. [CP0001] T:Nivara.Tensors.WindowFunctions
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-80. [CP0001] T:Nivara.TrainTestSplit
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
-81. [CP0001] T:Nivara.VarianceAggregation
-   Left:  lib/net11.0/Nivara.dll
-   Right: lib/net11.0/Nivara.dll
+During #1176/#1164 work, doc-referenced types that were needed by gated examples
+were made public again and their unnecessary suppressions were removed by regenerating
+the Nivara CompatibilitySuppressions.xml.
 
----
-# Previous public types removed vs 1.5.4 baseline (Nivara.Extensions)
+## Nivara (55 suppressions)
 
-Source: src/Nivara.Extensions/CompatibilitySuppressions.xml
-Total suppressions: 14
+CP0001 T:Nivara.AutoDiff.Exceptions.AutoGradException (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.AutoDiff.Exceptions.ShapeIncompatibilityException (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.AutoDiff.Nn.Functional.BCELoss`1 (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.AutoDiff.Nn.Functional.L1Loss`1 (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.AutoDiff.Nn.IMultipleInputModule`1 (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.AutoDiff.Nn.Initializers.KaimingNormalInitializer`1 (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.AutoDiff.Nn.Initializers.PyTorchDefaultInitializer`1 (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.AutoDiff.Nn.Initializers.UniformInitializer`1 (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.AutoDiff.Nn.Initializers.XavierNormalInitializer`1 (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.AutoDiff.Nn.Initializers.XavierUniformInitializer`1 (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.AutoDiff.Nn.LlamaCausalAttention`1 (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.AutoDiff.Nn.LlamaCausalAttention`2 (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.AutoDiff.Nn.LlamaDecoderBlock`1 (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.AutoDiff.Nn.LlamaDecoderBlock`2 (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.AutoDiff.Serialization.LoraAdapterSerializer (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.AutoDiff.Utilities.TypeConverter (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.AutoDiff.Utilities.TypeValidator (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.ConcatenationDirection (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Dataset (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.DatasetExtensions (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Datasets (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Diagnostics.DiagnosticHelper (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Diagnostics.DiagnosticScope (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Exceptions.ColumnNotFoundException (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Exceptions.ColumnTypeMismatchException (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Exceptions.DataSourceException (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Exceptions.QueryExecutionException (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Exceptions.SchemaMismatch (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Exceptions.SchemaMismatchType (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Exceptions.UnsupportedQueryExpressionException (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Execution.ExecutionEngine (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Execution.IExecutionStrategy (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Execution.MemoryBudget (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.FrameDataset (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Helpers.DeferredError (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Helpers.DeferredErrorHandler (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Helpers.TypeCompatibilityRequirement (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Helpers.TypeCompatibilityValidator (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.IColumn`1 (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.IFrame (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.IGemmProvider (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.IGemvProvider (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.IO.DataCorruptionException (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.IO.DataSchemaValidationException (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.IO.NivaraIOException (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.IO.UnsupportedTypeException (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.NivaraDataset (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Primitives.WidenPrimitives (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Query.OperationType (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Query.QueryDiagnostics (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Query.QueryPlanAnalyzer (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Tensors.NivaraTensorExtensions (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Tensors.RankKind (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.Tensors.WindowFunctions (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
+CP0001 T:Nivara.TrainTestSplit (lib/net11.0/Nivara.dll, lib/net11.0/Nivara.dll)
 
-1. [CP0001] T:Nivara.AI.BertGpuKeys
-   Left:  lib/net11.0/Nivara.Extensions.dll
-   Right: lib/net11.0/Nivara.Extensions.dll
-2. [CP0001] T:Nivara.AI.ITextClassifierGpuPredictor
-   Left:  lib/net11.0/Nivara.Extensions.dll
-   Right: lib/net11.0/Nivara.Extensions.dll
-3. [CP0001] T:Nivara.AI.ITextClassifierGpuTrainer
-   Left:  lib/net11.0/Nivara.Extensions.dll
-   Right: lib/net11.0/Nivara.Extensions.dll
-4. [CP0001] T:Nivara.AI.LayaHeadScoring
-   Left:  lib/net11.0/Nivara.Extensions.dll
-   Right: lib/net11.0/Nivara.Extensions.dll
-5. [CP0001] T:Nivara.AI.ModernBertMasks
-   Left:  lib/net11.0/Nivara.Extensions.dll
-   Right: lib/net11.0/Nivara.Extensions.dll
-6. [CP0001] T:Nivara.Extensions.Blas.OpenBlasGemmProvider
-   Left:  lib/net11.0/Nivara.Extensions.dll
-   Right: lib/net11.0/Nivara.Extensions.dll
-7. [CP0001] T:Nivara.Extensions.Blas.OpenBlasGemvProvider
-   Left:  lib/net11.0/Nivara.Extensions.dll
-   Right: lib/net11.0/Nivara.Extensions.dll
-8. [CP0001] T:Nivara.Silk.SilkLayaHeadGpuRunner
-   Left:  lib/net11.0/Nivara.Extensions.dll
-   Right: lib/net11.0/Nivara.Extensions.dll
-9. [CP0001] T:Nivara.Silk.SilkLayaSession
-   Left:  lib/net11.0/Nivara.Extensions.dll
-   Right: lib/net11.0/Nivara.Extensions.dll
-10. [CP0001] T:Nivara.Silk.SilkModernBertSession
-   Left:  lib/net11.0/Nivara.Extensions.dll
-   Right: lib/net11.0/Nivara.Extensions.dll
-11. [CP0001] T:Nivara.Silk.SilkTinyShakespeareGpuRunner
-   Left:  lib/net11.0/Nivara.Extensions.dll
-   Right: lib/net11.0/Nivara.Extensions.dll
-12. [CP0001] T:Nivara.Silk.WeightLayout
-   Left:  lib/net11.0/Nivara.Extensions.dll
-   Right: lib/net11.0/Nivara.Extensions.dll
-13. [CP0002] M:Nivara.Silk.SilkLlamaLoRATrainer.Options.#ctor(System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Single,System.Single,System.Int32,System.Single,Nivara.Silk.SilkLlamaLoRATarget)
-   Left:  lib/net11.0/Nivara.Extensions.dll
-   Right: lib/net11.0/Nivara.Extensions.dll
-14. [CP0002] M:Nivara.Silk.SilkLlamaLoRATrainer.Options.Deconstruct(System.Int32@,System.Int32@,System.Int32@,System.Int32@,System.Int32@,System.Int32@,System.Int32@,System.Single@,System.Single@,System.Int32@,System.Single@,Nivara.Silk.SilkLlamaLoRATarget@)
-   Left:  lib/net11.0/Nivara.Extensions.dll
-   Right: lib/net11.0/Nivara.Extensions.dll
+## Nivara.Extensions (14 suppressions)
+
+CP0001 T:Nivara.AI.BertGpuKeys (lib/net11.0/Nivara.Extensions.dll, lib/net11.0/Nivara.Extensions.dll)
+CP0001 T:Nivara.AI.ITextClassifierGpuPredictor (lib/net11.0/Nivara.Extensions.dll, lib/net11.0/Nivara.Extensions.dll)
+CP0001 T:Nivara.AI.ITextClassifierGpuTrainer (lib/net11.0/Nivara.Extensions.dll, lib/net11.0/Nivara.Extensions.dll)
+CP0001 T:Nivara.AI.LayaHeadScoring (lib/net11.0/Nivara.Extensions.dll, lib/net11.0/Nivara.Extensions.dll)
+CP0001 T:Nivara.AI.ModernBertMasks (lib/net11.0/Nivara.Extensions.dll, lib/net11.0/Nivara.Extensions.dll)
+CP0001 T:Nivara.Extensions.Blas.OpenBlasGemmProvider (lib/net11.0/Nivara.Extensions.dll, lib/net11.0/Nivara.Extensions.dll)
+CP0001 T:Nivara.Extensions.Blas.OpenBlasGemvProvider (lib/net11.0/Nivara.Extensions.dll, lib/net11.0/Nivara.Extensions.dll)
+CP0001 T:Nivara.Silk.SilkLayaHeadGpuRunner (lib/net11.0/Nivara.Extensions.dll, lib/net11.0/Nivara.Extensions.dll)
+CP0001 T:Nivara.Silk.SilkLayaSession (lib/net11.0/Nivara.Extensions.dll, lib/net11.0/Nivara.Extensions.dll)
+CP0001 T:Nivara.Silk.SilkModernBertSession (lib/net11.0/Nivara.Extensions.dll, lib/net11.0/Nivara.Extensions.dll)
+CP0001 T:Nivara.Silk.SilkTinyShakespeareGpuRunner (lib/net11.0/Nivara.Extensions.dll, lib/net11.0/Nivara.Extensions.dll)
+CP0001 T:Nivara.Silk.WeightLayout (lib/net11.0/Nivara.Extensions.dll, lib/net11.0/Nivara.Extensions.dll)
+CP0002 M:Nivara.Silk.SilkLlamaLoRATrainer.Options.#ctor(System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Single,System.Single,System.Int32,System.Single,Nivara.Silk.SilkLlamaLoRATarget) (lib/net11.0/Nivara.Extensions.dll, lib/net11.0/Nivara.Extensions.dll)
+CP0002 M:Nivara.Silk.SilkLlamaLoRATrainer.Options.Deconstruct(System.Int32@,System.Int32@,System.Int32@,System.Int32@,System.Int32@,System.Int32@,System.Int32@,System.Single@,System.Single@,System.Int32@,System.Single@,Nivara.Silk.SilkLlamaLoRATarget@) (lib/net11.0/Nivara.Extensions.dll, lib/net11.0/Nivara.Extensions.dll)

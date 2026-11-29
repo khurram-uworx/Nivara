@@ -36,6 +36,10 @@ internal static class DocsCoveragePins
     /// +2 for #1510: two backticked <c>CHANGELOG.md</c> document references added to
     /// <c>RELEASING.md</c> (Step 6 PR checklist, Step 8 pre-tag guard) requiring changelog review
     /// against git history before tagging.
+    /// +4 for stale-main refs discovered during #1176: backticked <c>RELEASING.md</c> references
+    /// added to <c>AGENTS.md</c> (+1), <c>samples/NivaraFineTuning/README.md</c> (+1),
+    /// <c>samples/NivaraIncident/README.md</c> (+1), and <c>samples/NivaraInference/README.md</c>
+    /// (+1) after the 521 pin was set.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 521;
+    internal const int ExpectedDocumentReferenceCount = 525;
 }

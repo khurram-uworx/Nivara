@@ -6,7 +6,7 @@ namespace Nivara.Tensors;
 /// Provides interoperability between Nivara DataFrames/Series and System.Numerics.Tensors.
 /// Leverages .NET 10's enhanced Tensor APIs for high-performance tensor operations.
 /// </summary>
-static class TensorInteropExtensions
+public static class TensorInteropExtensions
 {
     // Helper method to recursively flatten a tensor
     static void flattenTensorRecursive<T>(ReadOnlyTensorSpan<T> tensorSpan, nint[] indices, int dimension, T[] data, ref int index)

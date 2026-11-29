@@ -823,7 +823,7 @@ public sealed class Conv2d<T> : Module<T> where T : struct, IFloatingPointIeee75
 /// <c>[N, outChannels, (H-1)·stride - 2·padding + kernelSize, (W-1)·stride - 2·padding + kernelSize]</c>.
 /// Uses a direct scatter into the output tensor; no grouped-convolution support.
 /// </summary>
-sealed class ConvTranspose2d<T> : Module<T> where T : struct, IFloatingPointIeee754<T>
+public sealed class ConvTranspose2d<T> : Module<T> where T : struct, IFloatingPointIeee754<T>
 {
     readonly int inChannels;
     readonly int outChannels;

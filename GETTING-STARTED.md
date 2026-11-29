@@ -1451,7 +1451,7 @@ var causalAttn = causalMha.Forward(input);
 
 ### NLP Models
 
-Two ready-to-use differentiable NLP models ship as application-level sample code in `samples/Nivara.Samples/` (namespace `Nivara.AutoDiff.Nn`), built from core primitives (`Embedding`, `Linear`, `MeanPool`):
+Two ready-to-use differentiable NLP models are built from core primitives (`Embedding`, `Linear`, `MeanPool`). `TextClassifierModel<T>` ships in the core `Nivara` library; `TokenClassifierModel<T>` ships as application-level sample code in `samples/Nivara.Samples/` (namespace `Nivara.AutoDiff.Nn`):
 
 #### Text Classifier (sequence → single label)
 

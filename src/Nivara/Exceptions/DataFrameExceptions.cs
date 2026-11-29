@@ -6,7 +6,7 @@ namespace Nivara.Exceptions;
 /// <summary>
 /// Base exception for all DataFrame operations
 /// </summary>
-abstract class DataFrameException : Exception
+public abstract class DataFrameException : Exception
 {
     /// <summary>
     /// Initializes a new instance of DataFrameException
@@ -88,7 +88,7 @@ abstract class DataFrameException : Exception
 /// <summary>
 /// Exception thrown when DataFrame join operations fail
 /// </summary>
-sealed class JoinException : DataFrameException
+public sealed class JoinException : DataFrameException
 {
     /// <summary>
     /// Initializes a new instance of JoinException

@@ -3,7 +3,7 @@ namespace Nivara;
 /// <summary>
 /// Supports C# collection expressions for <see cref="NivaraSeries{T}"/>.
 /// </summary>
-static class NivaraSeriesBuilder
+public static class NivaraSeriesBuilder
 {
     /// <summary>
     /// Creates a series from a collection expression.
