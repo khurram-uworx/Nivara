@@ -810,6 +810,27 @@ internal static class SilkLauncher
             [(nuint)SilkKernels.GemmTileSize, (nuint)SilkKernels.GemmTileSize]);
     }
 
+    /// <summary>BF16-weight variant of <see cref="GemmAdd"/>: fused GEMM + residual add where B is BF16.</summary>
+    public static void GemmAddBf16(
+        SilkRuntime runtime, nint a, nint b, nint c, nint residual,
+        int aRows, int aCols, int bCols)
+    {
+        if (aRows < 0) throw new ArgumentOutOfRangeException(nameof(aRows));
+        if (aCols <= 0) throw new ArgumentOutOfRangeException(nameof(aCols));
+        if (bCols <= 0) throw new ArgumentOutOfRangeException(nameof(bCols));
+        runtime.SetBuffer(SilkKernels.GemmAddBf16, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmAddBf16, 1, b);
+        runtime.SetBuffer(SilkKernels.GemmAddBf16, 2, c);
+        runtime.SetBuffer(SilkKernels.GemmAddBf16, 3, residual);
+        runtime.SetUInt32(SilkKernels.GemmAddBf16, 4, (uint)aRows);
+        runtime.SetUInt32(SilkKernels.GemmAddBf16, 5, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmAddBf16, 6, (uint)bCols);
+        runtime.Run(
+            SilkKernels.GemmAddBf16,
+            [(nuint)SilkKernels.GemmGlobalRows(aRows), (nuint)SilkKernels.GemmGlobalCols(bCols)],
+            [(nuint)SilkKernels.GemmTileSize, (nuint)SilkKernels.GemmTileSize]);
+    }
+
     /// <summary>Fused LoRA epilogue (issue #1462): GEMM with scaled accumulate into output,
     /// <c>c += scale * (a*b)</c>. Used when LoRA A/B are F32.</summary>
     public static void GemmScaledAdd(
