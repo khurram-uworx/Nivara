@@ -503,18 +503,31 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         {
             LayerWeights w = layers[li];
 
-            RmsNormGemv(x.Handle, w.InputNormW,
+            EnsureRopeTables(position + 1);
+            bool fusedRope = TryRmsNormGemvQkvRope(x.Handle, w.InputNormW,
                 [
                     new(w.Wq, w.QBias, q.Handle, qDim, w.WqScale),
                     new(w.Wk, w.KBias, k.Handle, kvDim, w.WkScale),
                     new(w.Wv, w.VBias, v.Handle, kvDim, w.WvScale),
                 ],
                 [w.QLora, w.KLora, w.VLora],
-                hasBias: qkvBias, aRows: 1, aCols: hiddenDim, eps: eps);
+                hasBias: qkvBias, aRows: 1, aCols: hiddenDim, eps: eps,
+                posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, numHeads, numKvHeads, headDim);
+            if (!fusedRope)
+            {
+                RmsNormGemv(x.Handle, w.InputNormW,
+                    [
+                        new(w.Wq, w.QBias, q.Handle, qDim, w.WqScale),
+                        new(w.Wk, w.KBias, k.Handle, kvDim, w.WkScale),
+                        new(w.Wv, w.VBias, v.Handle, kvDim, w.WvScale),
+                    ],
+                    [w.QLora, w.KLora, w.VLora],
+                    hasBias: qkvBias, aRows: 1, aCols: hiddenDim, eps: eps);
+            }
             if (profile) { runtime.Finish(); profileQkvMs += sw!.Elapsed.TotalMilliseconds; sw.Restart(); }
 
-            EnsureRopeTables(position + 1);
-            SilkLauncher.RotaryQk(runtime, q.Handle, k.Handle, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, 1, numHeads, numKvHeads, headDim, headDim / 2);
+            if (!fusedRope)
+                SilkLauncher.RotaryQk(runtime, q.Handle, k.Handle, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, 1, numHeads, numKvHeads, headDim, headDim / 2);
             if (profile) { runtime.Finish(); profileRotaryMs += sw!.Elapsed.TotalMilliseconds; sw.Restart(); }
 
             runtime.CopyBuffer(k.Handle, kCache[li], 0, position * kvDim, kvDim);
@@ -783,18 +796,28 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         {
             LayerWeights w = layers[li];
 
-            RmsNormGemv(x.Handle, w.InputNormW,
+            EnsureRopeTables(position + 1);
+            bool fusedRope = TryRmsNormGemvQkvRope(x.Handle, w.InputNormW,
                 [
                     new(w.Wq, w.QBias, q.Handle, qDim, w.WqScale),
                     new(w.Wk, w.KBias, k.Handle, kvDim, w.WkScale),
                     new(w.Wv, w.VBias, v.Handle, kvDim, w.WvScale),
                 ],
                 [w.QLora, w.KLora, w.VLora],
-                hasBias: qkvBias, aRows: 1, aCols: hiddenDim, eps: eps);
-
-            // RoPE at position
-            EnsureRopeTables(position + 1);
-            SilkLauncher.RotaryQk(runtime, q.Handle, k.Handle, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, 1, numHeads, numKvHeads, headDim, headDim / 2);
+                hasBias: qkvBias, aRows: 1, aCols: hiddenDim, eps: eps,
+                posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, numHeads, numKvHeads, headDim);
+            if (!fusedRope)
+            {
+                RmsNormGemv(x.Handle, w.InputNormW,
+                    [
+                        new(w.Wq, w.QBias, q.Handle, qDim, w.WqScale),
+                        new(w.Wk, w.KBias, k.Handle, kvDim, w.WkScale),
+                        new(w.Wv, w.VBias, v.Handle, kvDim, w.WvScale),
+                    ],
+                    [w.QLora, w.KLora, w.VLora],
+                    hasBias: qkvBias, aRows: 1, aCols: hiddenDim, eps: eps);
+                SilkLauncher.RotaryQk(runtime, q.Handle, k.Handle, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, 1, numHeads, numKvHeads, headDim, headDim / 2);
+            }
 
             // append k/v to cache at row position
             runtime.CopyBuffer(k.Handle, kCache[li], 0, position * kvDim, kvDim);
@@ -912,6 +935,54 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             if (hasBias && s.Bias != 0)
                 SilkLauncher.AddBias(runtime, s.Output, s.Bias, s.Output, aRows, s.Cols);
         }
+    }
+
+    bool TryRmsNormGemvQkvRope(
+        nint x,
+        nint gamma,
+        ReadOnlySpan<SilkLauncher.GemvSlot> slots,
+        ReadOnlySpan<LoraPair?> loras,
+        bool hasBias,
+        int aRows,
+        int aCols,
+        float eps,
+        nint posIds,
+        nint cosTab,
+        nint sinTab,
+        int nHeadsQ,
+        int nHeadsK,
+        int hDim)
+    {
+        bool anyLora = false;
+        for (int i = 0; i < loras.Length; i++)
+            if (loras[i] is not null) { anyLora = true; break; }
+        if (anyLora) return false;
+
+        if (int8Weights)
+        {
+            int numBlocks = (aCols + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
+            if (runtime.SupportsSubgroups && runtime.HasKernel(SilkKernels.RmsNormGemvSubgroupInt8Rope))
+                SilkLauncher.RmsNormGemvSubgroupInt8Rope(runtime, x, gamma, slots, hasBias, aRows, aCols, numBlocks, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+            else if (runtime.HasKernel(SilkKernels.RmsNormGemvInt8Rope))
+                SilkLauncher.RmsNormGemvInt8Rope(runtime, x, gamma, slots, hasBias, aRows, aCols, numBlocks, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+            else
+                return false;
+            return true;
+        }
+
+        if (bf16Weights)
+        {
+            if (runtime.SupportsSubgroups && runtime.HasKernel(SilkKernels.RmsNormGemvSubgroupBf16Rope))
+                SilkLauncher.RmsNormGemvSubgroupBf16Rope(runtime, x, gamma, slots, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+            else if (runtime.HasKernel(SilkKernels.RmsNormGemvBf16Rope))
+                SilkLauncher.RmsNormGemvBf16Rope(runtime, x, gamma, slots, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+            else
+                return false;
+            return true;
+        }
+
+        SilkLauncher.RmsNormGemvSubgroupRope(runtime, x, gamma, slots, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+        return true;
     }
 
     void MlpBlock(nint x, nint gamma, nint wg, nint wu, nint wd, nint outBuf, nint residual, int hidden, int inter, float eps2)

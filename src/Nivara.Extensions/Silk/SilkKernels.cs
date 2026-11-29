@@ -138,6 +138,9 @@ internal static class SilkKernels
     public const string RmsNormLmHeadF16 = "rms_norm_lm_head_f16";
     public const string RmsNormGemv = "rms_norm_gemv";
     public const string RmsNormGemvBf16 = "rms_norm_gemv_bf16";
+    // Fused decode QKV dispatch (#1461): RMSNorm + Q/K/V GEMV + RoPE on Q/K in one dispatch.
+    public const string RmsNormGemvRope = "rms_norm_gemv_rope";
+    public const string RmsNormGemvBf16Rope = "rms_norm_gemv_bf16_rope";
     // Fused decode MLP dispatch 1 (Option B, #1470): RMSNorm + gate+up + SwiGLU -> intermediate.
     public const string RmsNormGemvSwiGlu = "rms_norm_gemv_swiglu";
     public const string RmsNormGemvSwiGluBf16 = "rms_norm_gemv_swiglu_bf16";
@@ -155,6 +158,7 @@ internal static class SilkKernels
     public const string GemmGemvAddBf16 = "gemm_gemv_add_bf16";
     // INT8 block-32 quantized decode kernels (issue #1469): in-kernel dequant, F32 accumulators.
     public const string RmsNormGemvInt8 = "rms_norm_gemv_int8";
+    public const string RmsNormGemvInt8Rope = "rms_norm_gemv_int8_rope";
     public const string RmsNormGemvSwiGluInt8 = "rms_norm_gemv_swiglu_int8";
     public const string GemmGemvAddInt8 = "gemm_gemv_add_int8";
     public const string RmsNormLmHeadInt8 = "rms_norm_lm_head_int8";
@@ -239,7 +243,7 @@ internal static class SilkKernels
     /// <summary>Every kernel the translation unit defines, in build order.</summary>
     public static readonly string[] KernelNames =
     [
-         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, DecodeGqaAttention, ArgMax,        GemmAdd, GemmGemvAdd, GemmGemvAddBf16, GemmGemvAddInt8, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvInt8, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8,
+         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, DecodeGqaAttention, ArgMax,        GemmAdd, GemmGemvAdd, GemmGemvAddBf16, GemmGemvAddInt8, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8,
         DecodeGqaAttentionOprojFused,
         Conv2d, BatchNormEval, Relu, Relu6, MaxPool2d, AdaptiveAvgPool2d,
         GroupedHashReducePartial, GroupedMultiStatReducePartial, RollingMean, RollingMax, RollingMin,
@@ -261,8 +265,11 @@ internal static class SilkKernels
     public static readonly string[] SubgroupKernelNames =
     [
         RmsNormGemvSubgroup,
+        RmsNormGemvSubgroupRope,
         RmsNormGemvSubgroupBf16,
+        RmsNormGemvSubgroupBf16Rope,
         RmsNormGemvSubgroupInt8,
+        RmsNormGemvSubgroupInt8Rope,
         RmsNormGemvSwiGluSubgroup,
         RmsNormGemvSwiGluSubgroupBf16,
         RmsNormGemvSwiGluSubgroupInt8,
@@ -272,12 +279,15 @@ internal static class SilkKernels
     ];
 
     public const string RmsNormGemvSubgroup = "rms_norm_gemv_subgroup";
+    public const string RmsNormGemvSubgroupRope = "rms_norm_gemv_subgroup_rope";
     public const string RmsNormGemvSubgroupBf16 = "rms_norm_gemv_subgroup_bf16";
+    public const string RmsNormGemvSubgroupBf16Rope = "rms_norm_gemv_subgroup_bf16_rope";
     public const string RmsNormGemvSwiGluSubgroup = "rms_norm_gemv_swiglu_subgroup";
     public const string RmsNormGemvSwiGluSubgroupBf16 = "rms_norm_gemv_swiglu_subgroup_bf16";
     public const string GemmGemvAddSubgroup = "gemm_gemv_add_subgroup";
     public const string GemmGemvAddSubgroupBf16 = "gemm_gemv_add_subgroup_bf16";
     public const string RmsNormGemvSubgroupInt8 = "rms_norm_gemv_subgroup_int8";
+    public const string RmsNormGemvSubgroupInt8Rope = "rms_norm_gemv_subgroup_int8_rope";
     public const string RmsNormGemvSwiGluSubgroupInt8 = "rms_norm_gemv_swiglu_subgroup_int8";
     public const string GemmGemvAddSubgroupInt8 = "gemm_gemv_add_subgroup_int8";
 
@@ -4381,6 +4391,278 @@ internal static class SilkKernels
             }
         }
 
+        /* Fused single-row RMSNorm + Q/K/V GEMV + half-split RoPE on Q/K (#1461). Same staged-norm
+           decode shape as rms_norm_gemv (aRows == 1). Slot 0 is Q (numHeadsQ heads), slot 1 is K
+           (numHeadsK heads), slot 2 is V (no RoPE). Q/K lanes compute pair outputs (i, i+halfDim)
+           sharing the normed[k] dot-product load, then apply RoPE and write both halves, saving the
+           separate RotaryQk dispatch and Q/K read-write pass. headDim==0 disables RoPE. */
+        __kernel void rms_norm_gemv_rope(
+            __global const float* x,
+            __global const float* gamma,
+            __global const float* w0,
+            __global const float* bias0,
+            __global float* out0,
+            __global const float* w1,
+            __global const float* bias1,
+            __global float* out1,
+            __global const float* w2,
+            __global const float* bias2,
+            __global float* out2,
+            const uint aCols,
+            const uint cols0,
+            const uint cols1,
+            const uint cols2,
+            const uint hasBias,
+            const float eps,
+            __global const int* posIds,
+            __global const float* cosTab,
+            __global const float* sinTab,
+            const uint numHeadsQ,
+            const uint numHeadsK,
+            const uint headDim)
+        {
+            uint halfDim = headDim / 2u;
+            uint pairCols0 = (headDim > 0u) ? (numHeadsQ * halfDim) : cols0;
+            uint pairCols1 = (headDim > 0u) ? (numHeadsK * halfDim) : cols1;
+            uint groups0 = (pairCols0 + GEMVCOLS - 1u) / GEMVCOLS;
+            uint groups1 = (pairCols1 + GEMVCOLS - 1u) / GEMVCOLS;
+            uint groups2 = (cols2 + GEMVCOLS - 1u) / GEMVCOLS;
+
+            uint g = get_group_id(0);
+            __global const float* b;
+            __global const float* bias;
+            __global float* c;
+            uint bCols;
+            uint pairBase;
+            uint slot;
+            if (g < groups0)
+            {
+                b = w0; bias = bias0; c = out0; bCols = cols0; pairBase = g * GEMVCOLS; slot = 0u;
+            }
+            else if (g < groups0 + groups1)
+            {
+                b = w1; bias = bias1; c = out1; bCols = cols1; pairBase = (g - groups0) * GEMVCOLS; slot = 1u;
+            }
+            else
+            {
+                b = w2; bias = bias2; c = out2; bCols = cols2; pairBase = (g - groups0 - groups1) * GEMVCOLS; slot = 2u;
+            }
+
+            uint lid = get_local_id(0);
+            int doRope = (headDim > 0u && slot < 2u) ? 1 : 0;
+            uint nHeads = (slot == 0u) ? numHeadsQ : numHeadsK;
+
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k)
+            {
+                float v = x[k];
+                ssq += v * v;
+            }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+
+            __local float normed[STAGED_NORM_MAX];
+
+            if (aCols <= STAGED_NORM_MAX)
+            {
+                for (uint k = lid; k < aCols; k += GEMVLANES)
+                    normed[k] = x[k] * normScale * gamma[k];
+                barrier(CLK_LOCAL_MEM_FENCE);
+
+                if (doRope)
+                {
+                    uint pairCol = pairBase + lid * BLOCK;
+                    uint pairCount = nHeads * halfDim;
+                    if (pairCol >= pairCount) return;
+                    uint avail = pairCount - pairCol;
+
+                    float lo0 = 0.0f, lo1 = 0.0f, lo2 = 0.0f, lo3 = 0.0f;
+                    float hi0 = 0.0f, hi1 = 0.0f, hi2 = 0.0f, hi3 = 0.0f;
+                    if (avail >= 4u)
+                    {
+                        uint h0 = pairCol / halfDim; uint i0 = pairCol - h0 * halfDim;
+                        uint h1 = (pairCol + 1u) / halfDim; uint i1 = (pairCol + 1u) - h1 * halfDim;
+                        uint h2 = (pairCol + 2u) / halfDim; uint i2 = (pairCol + 2u) - h2 * halfDim;
+                        uint h3 = (pairCol + 3u) / halfDim; uint i3 = (pairCol + 3u) - h3 * halfDim;
+                        uint ac0 = h0 * headDim + i0; uint uc0 = ac0 + halfDim;
+                        uint ac1 = h1 * headDim + i1; uint uc1 = ac1 + halfDim;
+                        uint ac2 = h2 * headDim + i2; uint uc2 = ac2 + halfDim;
+                        uint ac3 = h3 * headDim + i3; uint uc3 = ac3 + halfDim;
+                        for (uint k = 0; k < aCols; ++k)
+                        {
+                            float av = normed[k];
+                            uint bRow = k * bCols;
+                            lo0 += av * b[bRow + ac0]; hi0 += av * b[bRow + uc0];
+                            lo1 += av * b[bRow + ac1]; hi1 += av * b[bRow + uc1];
+                            lo2 += av * b[bRow + ac2]; hi2 += av * b[bRow + uc2];
+                            lo3 += av * b[bRow + ac3]; hi3 += av * b[bRow + uc3];
+                        }
+                        if (hasBias != 0u)
+                        {
+                            lo0 += bias[ac0]; hi0 += bias[uc0];
+                            lo1 += bias[ac1]; hi1 += bias[uc1];
+                            lo2 += bias[ac2]; hi2 += bias[uc2];
+                            lo3 += bias[ac3]; hi3 += bias[uc3];
+                        }
+                        uint pos = (uint)posIds[0] * halfDim;
+                        float c0c = cosTab[pos + i0]; float s0s = sinTab[pos + i0];
+                        float c1c = cosTab[pos + i1]; float s1s = sinTab[pos + i1];
+                        float c2c = cosTab[pos + i2]; float s2s = sinTab[pos + i2];
+                        float c3c = cosTab[pos + i3]; float s3s = sinTab[pos + i3];
+                        c[ac0] = lo0 * c0c - hi0 * s0s; c[uc0] = lo0 * s0s + hi0 * c0c;
+                        c[ac1] = lo1 * c1c - hi1 * s1s; c[uc1] = lo1 * s1s + hi1 * c1c;
+                        c[ac2] = lo2 * c2c - hi2 * s2s; c[uc2] = lo2 * s2s + hi2 * c2c;
+                        c[ac3] = lo3 * c3c - hi3 * s3s; c[uc3] = lo3 * s3s + hi3 * c3c;
+                    }
+                    else
+                    {
+                        for (uint j = 0; j < avail; ++j)
+                        {
+                            uint pCol = pairCol + j;
+                            uint h = pCol / halfDim; uint i = pCol - h * halfDim;
+                            uint ac = h * headDim + i; uint uc = ac + halfDim;
+                            float lo = 0.0f, hi = 0.0f;
+                            for (uint k = 0; k < aCols; ++k)
+                            {
+                                float av = normed[k];
+                                uint bRow = k * bCols;
+                                lo += av * b[bRow + ac];
+                                hi += av * b[bRow + uc];
+                            }
+                            if (hasBias != 0u) { lo += bias[ac]; hi += bias[uc]; }
+                            uint t = (uint)posIds[0] * halfDim + i;
+                            float cc = cosTab[t]; float ss = sinTab[t];
+                            c[ac] = lo * cc - hi * ss;
+                            c[uc] = lo * ss + hi * cc;
+                        }
+                    }
+                    return;
+                }
+
+                uint col = pairBase + lid * BLOCK;
+                if (col >= bCols) return;
+                uint colAvail = bCols - col;
+
+                float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+                if (colAvail >= 4u)
+                {
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = normed[k];
+                        uint bBase = k * bCols + col;
+                        float4 bv = vload4(0, b + bBase);
+                        a0 += av * bv.s0;
+                        a1 += av * bv.s1;
+                        a2 += av * bv.s2;
+                        a3 += av * bv.s3;
+                    }
+                }
+                else
+                {
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = normed[k];
+                        uint bBase = k * bCols + col;
+                        a0 += av * b[bBase];
+                        if (colAvail > 1u) a1 += av * b[bBase + 1u];
+                        if (colAvail > 2u) a2 += av * b[bBase + 2u];
+                        if (colAvail > 3u) a3 += av * b[bBase + 3u];
+                    }
+                }
+
+                if (hasBias != 0u)
+                {
+                    c[col] = a0 + bias[col];
+                    if (colAvail > 1u) c[col + 1u] = a1 + bias[col + 1u];
+                    if (colAvail > 2u) c[col + 2u] = a2 + bias[col + 2u];
+                    if (colAvail > 3u) c[col + 3u] = a3 + bias[col + 3u];
+                }
+                else
+                {
+                    c[col] = a0;
+                    if (colAvail > 1u) c[col + 1u] = a1;
+                    if (colAvail > 2u) c[col + 2u] = a2;
+                    if (colAvail > 3u) c[col + 3u] = a3;
+                }
+                return;
+            }
+            else
+            {
+                if (doRope)
+                {
+                    uint pairCol = pairBase + lid * BLOCK;
+                    uint pairCount = nHeads * halfDim;
+                    if (pairCol >= pairCount) return;
+                    uint avail = pairCount - pairCol;
+                    for (uint j = 0; j < avail && j < 4u; ++j)
+                    {
+                        uint pCol = pairCol + j;
+                        uint h = pCol / halfDim; uint i = pCol - h * halfDim;
+                        uint ac = h * headDim + i; uint uc = ac + halfDim;
+                        float lo = 0.0f, hi = 0.0f;
+                        for (uint k = 0; k < aCols; ++k)
+                        {
+                            float av = x[k] * normScale * gamma[k];
+                            uint bRow = k * bCols;
+                            lo += av * b[bRow + ac];
+                            hi += av * b[bRow + uc];
+                        }
+                        if (hasBias != 0u) { lo += bias[ac]; hi += bias[uc]; }
+                        uint t = (uint)posIds[0] * halfDim + i;
+                        float cc = cosTab[t]; float ss = sinTab[t];
+                        c[ac] = lo * cc - hi * ss;
+                        c[uc] = lo * ss + hi * cc;
+                    }
+                    return;
+                }
+
+                uint col = pairBase + lid * BLOCK;
+                if (col >= bCols) return;
+                uint colAvail = bCols - col;
+
+                float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+                if (colAvail >= 4u)
+                {
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = x[k] * normScale * gamma[k];
+                        uint bBase = k * bCols + col;
+                        float4 bv = vload4(0, b + bBase);
+                        a0 += av * bv.s0;
+                        a1 += av * bv.s1;
+                        a2 += av * bv.s2;
+                        a3 += av * bv.s3;
+                    }
+                }
+                else
+                {
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = x[k] * normScale * gamma[k];
+                        uint bBase = k * bCols + col;
+                        a0 += av * b[bBase];
+                        if (colAvail > 1u) a1 += av * b[bBase + 1u];
+                        if (colAvail > 2u) a2 += av * b[bBase + 2u];
+                        if (colAvail > 3u) a3 += av * b[bBase + 3u];
+                    }
+                }
+
+                if (hasBias != 0u)
+                {
+                    c[col] = a0 + bias[col];
+                    if (colAvail > 1u) c[col + 1u] = a1 + bias[col + 1u];
+                    if (colAvail > 2u) c[col + 2u] = a2 + bias[col + 2u];
+                    if (colAvail > 3u) c[col + 3u] = a3 + bias[col + 3u];
+                }
+                else
+                {
+                    c[col] = a0;
+                    if (colAvail > 1u) c[col + 1u] = a1;
+                    if (colAvail > 2u) c[col + 2u] = a2;
+                    if (colAvail > 3u) c[col + 3u] = a3;
+                }
+            }
+        }
+
         /* Fused single-row RMSNorm + gate/up GEMV + SwiGLU for cached decode (#1470, Option B).
            Computes normed = RMSNorm(x,gamma), then for each intermediate column computes
            gate = dot(normed, Wgate[:,col]), up = dot(normed, Wup[:,col]), out[col] = silu(gate)*up.
@@ -5229,6 +5511,196 @@ internal static class SilkKernels
                         }
                     }
                 }
+
+        /* Fused decode RMSNorm + Q/K/V GEMV + half-split RoPE on Q/K (#1461), BF16 weights. */
+        __kernel void rms_norm_gemv_bf16_rope(
+            __global const float* x,
+            __global const float* gamma,
+            __global const ushort* w0,
+            __global const float* bias0,
+            __global float* out0,
+            __global const ushort* w1,
+            __global const float* bias1,
+            __global float* out1,
+            __global const ushort* w2,
+            __global const float* bias2,
+            __global float* out2,
+            const uint aCols,
+            const uint cols0,
+            const uint cols1,
+            const uint cols2,
+            const uint hasBias,
+            const float eps,
+            __global const int* posIds,
+            __global const float* cosTab,
+            __global const float* sinTab,
+            const uint numHeadsQ,
+            const uint numHeadsK,
+            const uint headDim)
+        {
+            uint halfDim = headDim / 2u;
+            uint pairCols0 = (headDim > 0u) ? (numHeadsQ * halfDim) : cols0;
+            uint pairCols1 = (headDim > 0u) ? (numHeadsK * halfDim) : cols1;
+            uint groups0 = (pairCols0 + GEMVCOLS - 1u) / GEMVCOLS;
+            uint groups1 = (pairCols1 + GEMVCOLS - 1u) / GEMVCOLS;
+
+            uint g = get_group_id(0);
+            __global const ushort* b;
+            __global const float* bias;
+            __global float* c;
+            uint bCols;
+            uint pairBase;
+            uint slot;
+            if (g < groups0) { b = w0; bias = bias0; c = out0; bCols = cols0; pairBase = g * GEMVCOLS; slot = 0u; }
+            else if (g < groups0 + groups1) { b = w1; bias = bias1; c = out1; bCols = cols1; pairBase = (g - groups0) * GEMVCOLS; slot = 1u; }
+            else { b = w2; bias = bias2; c = out2; bCols = cols2; pairBase = (g - groups0 - groups1) * GEMVCOLS; slot = 2u; }
+
+            uint lid = get_local_id(0);
+            int doRope = (headDim > 0u && slot < 2u) ? 1 : 0;
+            uint nHeads = (slot == 0u) ? numHeadsQ : numHeadsK;
+
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v * v; }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+
+            __local float normed[STAGED_NORM_MAX];
+            if (aCols <= STAGED_NORM_MAX)
+            {
+                for (uint k = lid; k < aCols; k += GEMVLANES) normed[k] = x[k] * normScale * gamma[k];
+                barrier(CLK_LOCAL_MEM_FENCE);
+
+                if (doRope)
+                {
+                    uint pairCol = pairBase + lid * BLOCK;
+                    uint pairCount = nHeads * halfDim;
+                    if (pairCol >= pairCount) return;
+                    uint avail = pairCount - pairCol;
+                    float lo0 = 0.0f, lo1 = 0.0f, lo2 = 0.0f, lo3 = 0.0f;
+                    float hi0 = 0.0f, hi1 = 0.0f, hi2 = 0.0f, hi3 = 0.0f;
+                    if (avail >= 4u)
+                    {
+                        uint h0 = pairCol / halfDim; uint i0 = pairCol - h0 * halfDim;
+                        uint h1 = (pairCol + 1u) / halfDim; uint i1 = (pairCol + 1u) - h1 * halfDim;
+                        uint h2 = (pairCol + 2u) / halfDim; uint i2 = (pairCol + 2u) - h2 * halfDim;
+                        uint h3 = (pairCol + 3u) / halfDim; uint i3 = (pairCol + 3u) - h3 * halfDim;
+                        uint ac0 = h0 * headDim + i0; uint uc0 = ac0 + halfDim;
+                        uint ac1 = h1 * headDim + i1; uint uc1 = ac1 + halfDim;
+                        uint ac2 = h2 * headDim + i2; uint uc2 = ac2 + halfDim;
+                        uint ac3 = h3 * headDim + i3; uint uc3 = ac3 + halfDim;
+                        for (uint k = 0; k < aCols; ++k)
+                        {
+                            float av = normed[k]; uint bRow = k * bCols;
+                            lo0 += av * BF16_TO_F32(b[bRow + ac0]); hi0 += av * BF16_TO_F32(b[bRow + uc0]);
+                            lo1 += av * BF16_TO_F32(b[bRow + ac1]); hi1 += av * BF16_TO_F32(b[bRow + uc1]);
+                            lo2 += av * BF16_TO_F32(b[bRow + ac2]); hi2 += av * BF16_TO_F32(b[bRow + uc2]);
+                            lo3 += av * BF16_TO_F32(b[bRow + ac3]); hi3 += av * BF16_TO_F32(b[bRow + uc3]);
+                        }
+                        if (hasBias != 0u) { lo0+=bias[ac0]; hi0+=bias[uc0]; lo1+=bias[ac1]; hi1+=bias[uc1]; lo2+=bias[ac2]; hi2+=bias[uc2]; lo3+=bias[ac3]; hi3+=bias[uc3]; }
+                        uint pos = (uint)posIds[0] * halfDim;
+                        float c0c = cosTab[pos + i0]; float s0s = sinTab[pos + i0];
+                        float c1c = cosTab[pos + i1]; float s1s = sinTab[pos + i1];
+                        float c2c = cosTab[pos + i2]; float s2s = sinTab[pos + i2];
+                        float c3c = cosTab[pos + i3]; float s3s = sinTab[pos + i3];
+                        c[ac0] = lo0 * c0c - hi0 * s0s; c[uc0] = lo0 * s0s + hi0 * c0c;
+                        c[ac1] = lo1 * c1c - hi1 * s1s; c[uc1] = lo1 * s1s + hi1 * c1c;
+                        c[ac2] = lo2 * c2c - hi2 * s2s; c[uc2] = lo2 * s2s + hi2 * c2c;
+                        c[ac3] = lo3 * c3c - hi3 * s3s; c[uc3] = lo3 * s3s + hi3 * c3c;
+                    }
+                    else
+                    {
+                        for (uint j = 0; j < avail; ++j)
+                        {
+                            uint pCol = pairCol + j;
+                            uint h = pCol / halfDim; uint i = pCol - h * halfDim;
+                            uint ac = h * headDim + i; uint uc = ac + halfDim;
+                            float lo = 0.0f, hi = 0.0f;
+                            for (uint k = 0; k < aCols; ++k) { float av = normed[k]; uint bRow = k * bCols; lo += av * BF16_TO_F32(b[bRow+ac]); hi += av * BF16_TO_F32(b[bRow+uc]); }
+                            if (hasBias != 0u) { lo += bias[ac]; hi += bias[uc]; }
+                            uint t = (uint)posIds[0] * halfDim + i; float cc = cosTab[t]; float ss = sinTab[t];
+                            c[ac] = lo * cc - hi * ss; c[uc] = lo * ss + hi * cc;
+                        }
+                    }
+                    return;
+                }
+
+                uint col = pairBase + lid * BLOCK;
+                if (col >= bCols) return;
+                uint colAvail = bCols - col;
+                float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+                if (colAvail >= 4u)
+                {
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = normed[k]; uint bBase = k * bCols + col;
+                        ushort4 bv = vload4(0, b + bBase);
+                        a0 += av * BF16_TO_F32(bv.s0); a1 += av * BF16_TO_F32(bv.s1); a2 += av * BF16_TO_F32(bv.s2); a3 += av * BF16_TO_F32(bv.s3);
+                    }
+                }
+                else
+                {
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = normed[k]; uint bBase = k * bCols + col;
+                        a0 += av * BF16_TO_F32(b[bBase]);
+                        if (colAvail > 1u) a1 += av * BF16_TO_F32(b[bBase + 1u]);
+                        if (colAvail > 2u) a2 += av * BF16_TO_F32(b[bBase + 2u]);
+                        if (colAvail > 3u) a3 += av * BF16_TO_F32(b[bBase + 3u]);
+                    }
+                }
+                if (hasBias != 0u) { c[col] = a0 + bias[col]; if (colAvail>1u) c[col+1u]=a1+bias[col+1u]; if (colAvail>2u) c[col+2u]=a2+bias[col+2u]; if (colAvail>3u) c[col+3u]=a3+bias[col+3u]; }
+                else { c[col]=a0; if (colAvail>1u) c[col+1u]=a1; if (colAvail>2u) c[col+2u]=a2; if (colAvail>3u) c[col+3u]=a3; }
+                return;
+            }
+            else
+            {
+                if (doRope)
+                {
+                    uint pairCol = pairBase + lid * BLOCK;
+                    uint pairCount = nHeads * halfDim;
+                    if (pairCol >= pairCount) return;
+                    uint avail = pairCount - pairCol;
+                    for (uint j = 0; j < avail && j < 4u; ++j)
+                    {
+                        uint pCol = pairCol + j;
+                        uint h = pCol / halfDim; uint i = pCol - h * halfDim;
+                        uint ac = h * headDim + i; uint uc = ac + halfDim;
+                        float lo = 0.0f, hi = 0.0f;
+                        for (uint k = 0; k < aCols; ++k) { float av = x[k] * normScale * gamma[k]; uint bRow = k * bCols; lo += av * BF16_TO_F32(b[bRow+ac]); hi += av * BF16_TO_F32(b[bRow+uc]); }
+                        if (hasBias != 0u) { lo += bias[ac]; hi += bias[uc]; }
+                        uint t = (uint)posIds[0] * halfDim + i; float cc = cosTab[t]; float ss = sinTab[t];
+                        c[ac] = lo * cc - hi * ss; c[uc] = lo * ss + hi * cc;
+                    }
+                    return;
+                }
+
+                uint col = pairBase + lid * BLOCK;
+                if (col >= bCols) return;
+                uint colAvail = bCols - col;
+                float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+                if (colAvail >= 4u)
+                {
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = x[k] * normScale * gamma[k]; uint bBase = k * bCols + col;
+                        ushort4 bv = vload4(0, b + bBase);
+                        a0 += av * BF16_TO_F32(bv.s0); a1 += av * BF16_TO_F32(bv.s1); a2 += av * BF16_TO_F32(bv.s2); a3 += av * BF16_TO_F32(bv.s3);
+                    }
+                }
+                else
+                {
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = x[k] * normScale * gamma[k]; uint bBase = k * bCols + col;
+                        a0 += av * BF16_TO_F32(b[bBase]);
+                        if (colAvail > 1u) a1 += av * BF16_TO_F32(b[bBase + 1u]);
+                        if (colAvail > 2u) a2 += av * BF16_TO_F32(b[bBase + 2u]);
+                        if (colAvail > 3u) a3 += av * BF16_TO_F32(b[bBase + 3u]);
+                    }
+                }
+                if (hasBias != 0u) { c[col] = a0 + bias[col]; if (colAvail>1u) c[col+1u]=a1+bias[col+1u]; if (colAvail>2u) c[col+2u]=a2+bias[col+2u]; if (colAvail>3u) c[col+3u]=a3+bias[col+3u]; }
+                else { c[col]=a0; if (colAvail>1u) c[col+1u]=a1; if (colAvail>2u) c[col+2u]=a2; if (colAvail>3u) c[col+3u]=a3; }
+            }
+        }
 
         /* Fused single-row RMSNorm + gate/up GEMV + SwiGLU for cached decode (#1470, Option B), BF16 weights. */
         __kernel void rms_norm_gemv_swiglu_bf16(
@@ -6155,6 +6627,295 @@ internal static class SilkKernels
             }
         }
 
+        /* Fused decode RMSNorm + Q/K/V GEMV + half-split RoPE on Q/K (#1461), subgroup variant.
+           One subgroup cooperates on 4 pair outputs (Q/K) or 4 contiguous outputs (V). */
+        __kernel void rms_norm_gemv_subgroup_rope(
+            __global const float* x,
+            __global const float* gamma,
+            __global const float* w0,
+            __global const float* bias0,
+            __global float* out0,
+            __global const float* w1,
+            __global const float* bias1,
+            __global float* out1,
+            __global const float* w2,
+            __global const float* bias2,
+            __global float* out2,
+            const uint aCols,
+            const uint cols0,
+            const uint cols1,
+            const uint cols2,
+            const uint hasBias,
+            const float eps,
+            __global const int* posIds,
+            __global const float* cosTab,
+            __global const float* sinTab,
+            const uint numHeadsQ,
+            const uint numHeadsK,
+            const uint headDim)
+        {
+            uint halfDim = headDim / 2u;
+            uint pairCols0 = (headDim > 0u) ? (numHeadsQ * halfDim) : cols0;
+            uint pairCols1 = (headDim > 0u) ? (numHeadsK * halfDim) : cols1;
+            uint groups0 = (pairCols0 + 3u) / 4u;
+            uint groups1 = (pairCols1 + 3u) / 4u;
+
+            uint g = get_group_id(0);
+            __global const float* b;
+            __global const float* bias;
+            __global float* c;
+            uint bCols;
+            uint base;
+            uint slot;
+            if (g < groups0)
+            {
+                b = w0; bias = bias0; c = out0; bCols = cols0; base = g * 4u; slot = 0u;
+            }
+            else if (g < groups0 + groups1)
+            {
+                b = w1; bias = bias1; c = out1; bCols = cols1; base = (g - groups0) * 4u; slot = 1u;
+            }
+            else
+            {
+                b = w2; bias = bias2; c = out2; bCols = cols2; base = (g - groups0 - groups1) * 4u; slot = 2u;
+            }
+
+            uint lid = get_local_id(0);
+            uint sgSize = get_sub_group_size();
+            uint sgLocal = get_sub_group_local_id();
+            int doRope = (headDim > 0u && slot < 2u) ? 1 : 0;
+            uint nHeads = (slot == 0u) ? numHeadsQ : numHeadsK;
+
+            float partial = 0.0f;
+            for (uint k = sgLocal; k < aCols; k += sgSize)
+            {
+                float v = x[k];
+                partial += v * v;
+            }
+            float ssq = sub_group_reduce_add(partial);
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+
+            __local float normed[STAGED_NORM_MAX];
+
+            if (aCols <= STAGED_NORM_MAX)
+            {
+                for (uint k = lid; k < aCols; k += GEMVLANES)
+                    normed[k] = x[k] * normScale * gamma[k];
+                barrier(CLK_LOCAL_MEM_FENCE);
+
+                if (doRope)
+                {
+                    uint pairCount = nHeads * halfDim;
+                    if (base >= pairCount) return;
+                    uint avail = pairCount - base;
+                    float plo0 = 0.0f, plo1 = 0.0f, plo2 = 0.0f, plo3 = 0.0f;
+                    float phi0 = 0.0f, phi1 = 0.0f, phi2 = 0.0f, phi3 = 0.0f;
+                    if (avail >= 4u)
+                    {
+                        uint h0 = base / halfDim; uint i0 = base - h0 * halfDim;
+                        uint h1 = (base + 1u) / halfDim; uint i1 = (base + 1u) - h1 * halfDim;
+                        uint h2 = (base + 2u) / halfDim; uint i2 = (base + 2u) - h2 * halfDim;
+                        uint h3 = (base + 3u) / halfDim; uint i3 = (base + 3u) - h3 * halfDim;
+                        uint ac0 = h0 * headDim + i0; uint uc0 = ac0 + halfDim;
+                        uint ac1 = h1 * headDim + i1; uint uc1 = ac1 + halfDim;
+                        uint ac2 = h2 * headDim + i2; uint uc2 = ac2 + halfDim;
+                        uint ac3 = h3 * headDim + i3; uint uc3 = ac3 + halfDim;
+                        for (uint k = sgLocal; k < aCols; k += sgSize)
+                        {
+                            float av = normed[k];
+                            uint bRow = k * bCols;
+                            plo0 += av * b[bRow + ac0]; phi0 += av * b[bRow + uc0];
+                            plo1 += av * b[bRow + ac1]; phi1 += av * b[bRow + uc1];
+                            plo2 += av * b[bRow + ac2]; phi2 += av * b[bRow + uc2];
+                            plo3 += av * b[bRow + ac3]; phi3 += av * b[bRow + uc3];
+                        }
+                        float lo0 = sub_group_reduce_add(plo0); float hi0 = sub_group_reduce_add(phi0);
+                        float lo1 = sub_group_reduce_add(plo1); float hi1 = sub_group_reduce_add(phi1);
+                        float lo2 = sub_group_reduce_add(plo2); float hi2 = sub_group_reduce_add(phi2);
+                        float lo3 = sub_group_reduce_add(plo3); float hi3 = sub_group_reduce_add(phi3);
+                        if (sgLocal == 0u)
+                        {
+                            if (hasBias != 0u)
+                            {
+                                lo0 += bias[ac0]; hi0 += bias[uc0];
+                                lo1 += bias[ac1]; hi1 += bias[uc1];
+                                lo2 += bias[ac2]; hi2 += bias[uc2];
+                                lo3 += bias[ac3]; hi3 += bias[uc3];
+                            }
+                            uint pos = (uint)posIds[0] * halfDim;
+                            float c0c = cosTab[pos + i0]; float s0s = sinTab[pos + i0];
+                            float c1c = cosTab[pos + i1]; float s1s = sinTab[pos + i1];
+                            float c2c = cosTab[pos + i2]; float s2s = sinTab[pos + i2];
+                            float c3c = cosTab[pos + i3]; float s3s = sinTab[pos + i3];
+                            c[ac0] = lo0 * c0c - hi0 * s0s; c[uc0] = lo0 * s0s + hi0 * c0c;
+                            c[ac1] = lo1 * c1c - hi1 * s1s; c[uc1] = lo1 * s1s + hi1 * c1c;
+                            c[ac2] = lo2 * c2c - hi2 * s2s; c[uc2] = lo2 * s2s + hi2 * c2c;
+                            c[ac3] = lo3 * c3c - hi3 * s3s; c[uc3] = lo3 * s3s + hi3 * c3c;
+                        }
+                    }
+                    else
+                    {
+                        for (uint j = 0; j < avail; ++j)
+                        {
+                            uint pCol = base + j;
+                            uint h = pCol / halfDim; uint i = pCol - h * halfDim;
+                            uint ac = h * headDim + i; uint uc = ac + halfDim;
+                            float plo = 0.0f, phi = 0.0f;
+                            for (uint k = sgLocal; k < aCols; k += sgSize)
+                            {
+                                float av = normed[k];
+                                uint bRow = k * bCols;
+                                plo += av * b[bRow + ac];
+                                phi += av * b[bRow + uc];
+                            }
+                            float lo = sub_group_reduce_add(plo);
+                            float hi = sub_group_reduce_add(phi);
+                            if (sgLocal == 0u)
+                            {
+                                if (hasBias != 0u) { lo += bias[ac]; hi += bias[uc]; }
+                                uint t = (uint)posIds[0] * halfDim + i;
+                                float cc = cosTab[t]; float ss = sinTab[t];
+                                c[ac] = lo * cc - hi * ss;
+                                c[uc] = lo * ss + hi * cc;
+                            }
+                        }
+                    }
+                    return;
+                }
+
+                uint col = base;
+                if (col >= bCols) return;
+                uint avail = bCols - col;
+                float pa0 = 0.0f, pa1 = 0.0f, pa2 = 0.0f, pa3 = 0.0f;
+                if (avail >= 4u)
+                {
+                    for (uint k = sgLocal; k < aCols; k += sgSize)
+                    {
+                        float av = normed[k];
+                        uint bBase = k * bCols + col;
+                        float4 bv = vload4(0, b + bBase);
+                        pa0 += av * bv.s0; pa1 += av * bv.s1; pa2 += av * bv.s2; pa3 += av * bv.s3;
+                    }
+                }
+                else
+                {
+                    for (uint k = sgLocal; k < aCols; k += sgSize)
+                    {
+                        float av = normed[k];
+                        uint bBase = k * bCols + col;
+                        pa0 += av * b[bBase];
+                        if (avail > 1u) pa1 += av * b[bBase + 1u];
+                        if (avail > 2u) pa2 += av * b[bBase + 2u];
+                        if (avail > 3u) pa3 += av * b[bBase + 3u];
+                    }
+                }
+                float a0 = sub_group_reduce_add(pa0);
+                float a1 = sub_group_reduce_add(pa1);
+                float a2 = sub_group_reduce_add(pa2);
+                float a3 = sub_group_reduce_add(pa3);
+                if (sgLocal == 0u)
+                {
+                    if (hasBias != 0u)
+                    {
+                        c[col] = a0 + bias[col];
+                        if (avail > 1u) c[col + 1u] = a1 + bias[col + 1u];
+                        if (avail > 2u) c[col + 2u] = a2 + bias[col + 2u];
+                        if (avail > 3u) c[col + 3u] = a3 + bias[col + 3u];
+                    }
+                    else
+                    {
+                        c[col] = a0;
+                        if (avail > 1u) c[col + 1u] = a1;
+                        if (avail > 2u) c[col + 2u] = a2;
+                        if (avail > 3u) c[col + 3u] = a3;
+                    }
+                }
+                return;
+            }
+            else
+            {
+                if (doRope)
+                {
+                    uint pairCount = nHeads * halfDim;
+                    if (base >= pairCount) return;
+                    uint avail = pairCount - base;
+                    for (uint j = 0; j < avail && j < 4u; ++j)
+                    {
+                        uint pCol = base + j;
+                        uint h = pCol / halfDim; uint i = pCol - h * halfDim;
+                        uint ac = h * headDim + i; uint uc = ac + halfDim;
+                        float plo = 0.0f, phi = 0.0f;
+                        for (uint k = sgLocal; k < aCols; k += sgSize)
+                        {
+                            float av = x[k] * normScale * gamma[k];
+                            uint bRow = k * bCols;
+                            plo += av * b[bRow + ac];
+                            phi += av * b[bRow + uc];
+                        }
+                        float lo = sub_group_reduce_add(plo);
+                        float hi = sub_group_reduce_add(phi);
+                        if (sgLocal == 0u)
+                        {
+                            if (hasBias != 0u) { lo += bias[ac]; hi += bias[uc]; }
+                            uint t = (uint)posIds[0] * halfDim + i;
+                            float cc = cosTab[t]; float ss = sinTab[t];
+                            c[ac] = lo * cc - hi * ss;
+                            c[uc] = lo * ss + hi * cc;
+                        }
+                    }
+                    return;
+                }
+
+                uint col = base;
+                if (col >= bCols) return;
+                uint avail = bCols - col;
+                float pa0 = 0.0f, pa1 = 0.0f, pa2 = 0.0f, pa3 = 0.0f;
+                if (avail >= 4u)
+                {
+                    for (uint k = sgLocal; k < aCols; k += sgSize)
+                    {
+                        float av = x[k] * normScale * gamma[k];
+                        uint bBase = k * bCols + col;
+                        float4 bv = vload4(0, b + bBase);
+                        pa0 += av * bv.s0; pa1 += av * bv.s1; pa2 += av * bv.s2; pa3 += av * bv.s3;
+                    }
+                }
+                else
+                {
+                    for (uint k = sgLocal; k < aCols; k += sgSize)
+                    {
+                        float av = x[k] * normScale * gamma[k];
+                        uint bBase = k * bCols + col;
+                        pa0 += av * b[bBase];
+                        if (avail > 1u) pa1 += av * b[bBase + 1u];
+                        if (avail > 2u) pa2 += av * b[bBase + 2u];
+                        if (avail > 3u) pa3 += av * b[bBase + 3u];
+                    }
+                }
+                float a0 = sub_group_reduce_add(pa0);
+                float a1 = sub_group_reduce_add(pa1);
+                float a2 = sub_group_reduce_add(pa2);
+                float a3 = sub_group_reduce_add(pa3);
+                if (sgLocal == 0u)
+                {
+                    if (hasBias != 0u)
+                    {
+                        c[col] = a0 + bias[col];
+                        if (avail > 1u) c[col + 1u] = a1 + bias[col + 1u];
+                        if (avail > 2u) c[col + 2u] = a2 + bias[col + 2u];
+                        if (avail > 3u) c[col + 3u] = a3 + bias[col + 3u];
+                    }
+                    else
+                    {
+                        c[col] = a0;
+                        if (avail > 1u) c[col + 1u] = a1;
+                        if (avail > 2u) c[col + 2u] = a2;
+                        if (avail > 3u) c[col + 3u] = a3;
+                    }
+                }
+            }
+        }
+
         __kernel void rms_norm_gemv_swiglu_subgroup(
             __global const float* x,
             __global const float* gamma,
@@ -6442,6 +7203,161 @@ internal static class SilkKernels
                         if (avail > 3u) c[col + 3u] = a3;
                     }
                 }
+            }
+        }
+
+        /* Fused decode RMSNorm + Q/K/V GEMV + half-split RoPE on Q/K (#1461), BF16 subgroup. */
+        __kernel void rms_norm_gemv_subgroup_bf16_rope(
+            __global const float* x,
+            __global const float* gamma,
+            __global const ushort* w0,
+            __global const float* bias0,
+            __global float* out0,
+            __global const ushort* w1,
+            __global const float* bias1,
+            __global float* out1,
+            __global const ushort* w2,
+            __global const float* bias2,
+            __global float* out2,
+            const uint aCols,
+            const uint cols0,
+            const uint cols1,
+            const uint cols2,
+            const uint hasBias,
+            const float eps,
+            __global const int* posIds,
+            __global const float* cosTab,
+            __global const float* sinTab,
+            const uint numHeadsQ,
+            const uint numHeadsK,
+            const uint headDim)
+        {
+            uint halfDim = headDim / 2u;
+            uint pairCols0 = (headDim > 0u) ? (numHeadsQ * halfDim) : cols0;
+            uint pairCols1 = (headDim > 0u) ? (numHeadsK * halfDim) : cols1;
+            uint groups0 = (pairCols0 + 3u) / 4u;
+            uint groups1 = (pairCols1 + 3u) / 4u;
+
+            uint g = get_group_id(0);
+            __global const ushort* b;
+            __global const float* bias;
+            __global float* c;
+            uint bCols;
+            uint base;
+            uint slot;
+            if (g < groups0) { b = w0; bias = bias0; c = out0; bCols = cols0; base = g * 4u; slot = 0u; }
+            else if (g < groups0 + groups1) { b = w1; bias = bias1; c = out1; bCols = cols1; base = (g - groups0) * 4u; slot = 1u; }
+            else { b = w2; bias = bias2; c = out2; bCols = cols2; base = (g - groups0 - groups1) * 4u; slot = 2u; }
+
+            uint lid = get_local_id(0);
+            uint sgSize = get_sub_group_size();
+            uint sgLocal = get_sub_group_local_id();
+            int doRope = (headDim > 0u && slot < 2u) ? 1 : 0;
+            uint nHeads = (slot == 0u) ? numHeadsQ : numHeadsK;
+
+            float partial = 0.0f;
+            for (uint k = sgLocal; k < aCols; k += sgSize) { float v = x[k]; partial += v * v; }
+            float ssq = sub_group_reduce_add(partial);
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+
+            __local float normed[STAGED_NORM_MAX];
+            if (aCols <= STAGED_NORM_MAX)
+            {
+                for (uint k = lid; k < aCols; k += GEMVLANES) normed[k] = x[k] * normScale * gamma[k];
+                barrier(CLK_LOCAL_MEM_FENCE);
+
+                if (doRope)
+                {
+                    uint pairCount = nHeads * halfDim;
+                    if (base >= pairCount) return;
+                    uint avail = pairCount - base;
+                    float plo0=0,plo1=0,plo2=0,plo3=0,phi0=0,phi1=0,phi2=0,phi3=0;
+                    if (avail >= 4u)
+                    {
+                        uint h0=base/halfDim; uint i0=base-h0*halfDim; uint ac0=h0*headDim+i0; uint uc0=ac0+halfDim;
+                        uint h1=(base+1u)/halfDim; uint i1=(base+1u)-h1*halfDim; uint ac1=h1*headDim+i1; uint uc1=ac1+halfDim;
+                        uint h2=(base+2u)/halfDim; uint i2=(base+2u)-h2*halfDim; uint ac2=h2*headDim+i2; uint uc2=ac2+halfDim;
+                        uint h3=(base+3u)/halfDim; uint i3=(base+3u)-h3*halfDim; uint ac3=h3*headDim+i3; uint uc3=ac3+halfDim;
+                        for (uint k = sgLocal; k < aCols; k += sgSize)
+                        {
+                            float av = normed[k]; uint bRow = k * bCols;
+                            plo0 += av*BF16_TO_F32(b[bRow+ac0]); phi0 += av*BF16_TO_F32(b[bRow+uc0]);
+                            plo1 += av*BF16_TO_F32(b[bRow+ac1]); phi1 += av*BF16_TO_F32(b[bRow+uc1]);
+                            plo2 += av*BF16_TO_F32(b[bRow+ac2]); phi2 += av*BF16_TO_F32(b[bRow+uc2]);
+                            plo3 += av*BF16_TO_F32(b[bRow+ac3]); phi3 += av*BF16_TO_F32(b[bRow+uc3]);
+                        }
+                        float lo0=sub_group_reduce_add(plo0), hi0=sub_group_reduce_add(phi0);
+                        float lo1=sub_group_reduce_add(plo1), hi1=sub_group_reduce_add(phi1);
+                        float lo2=sub_group_reduce_add(plo2), hi2=sub_group_reduce_add(phi2);
+                        float lo3=sub_group_reduce_add(plo3), hi3=sub_group_reduce_add(phi3);
+                        if (sgLocal == 0u)
+                        {
+                            if (hasBias != 0u) { lo0+=bias[ac0]; hi0+=bias[uc0]; lo1+=bias[ac1]; hi1+=bias[uc1]; lo2+=bias[ac2]; hi2+=bias[uc2]; lo3+=bias[ac3]; hi3+=bias[uc3]; }
+                            uint pos=(uint)posIds[0]*halfDim;
+                            float c0c=cosTab[pos+i0],s0s=sinTab[pos+i0]; float c1c=cosTab[pos+i1],s1s=sinTab[pos+i1];
+                            float c2c=cosTab[pos+i2],s2s=sinTab[pos+i2]; float c3c=cosTab[pos+i3],s3s=sinTab[pos+i3];
+                            c[ac0]=lo0*c0c-hi0*s0s; c[uc0]=lo0*s0s+hi0*c0c;
+                            c[ac1]=lo1*c1c-hi1*s1s; c[uc1]=lo1*s1s+hi1*c1c;
+                            c[ac2]=lo2*c2c-hi2*s2s; c[uc2]=lo2*s2s+hi2*c2c;
+                            c[ac3]=lo3*c3c-hi3*s3s; c[uc3]=lo3*s3s+hi3*c3c;
+                        }
+                    }
+                    else
+                    {
+                        for (uint j = 0; j < avail; ++j)
+                        {
+                            uint pCol=base+j; uint h=pCol/halfDim; uint i=pCol-h*halfDim; uint ac=h*headDim+i; uint uc=ac+halfDim;
+                            float plo=0,phi=0;
+                            for (uint k=sgLocal;k<aCols;k+=sgSize){ float av=normed[k]; uint bRow=k*bCols; plo+=av*BF16_TO_F32(b[bRow+ac]); phi+=av*BF16_TO_F32(b[bRow+uc]); }
+                            float lo=sub_group_reduce_add(plo), hi=sub_group_reduce_add(phi);
+                            if (sgLocal==0u){ if(hasBias!=0u){lo+=bias[ac];hi+=bias[uc];} uint t=(uint)posIds[0]*halfDim+i; float cc=cosTab[t],ss=sinTab[t]; c[ac]=lo*cc-hi*ss; c[uc]=lo*ss+hi*cc; }
+                        }
+                    }
+                    return;
+                }
+
+                uint col = base;
+                if (col >= bCols) return;
+                uint avail = bCols - col;
+                float pa0=0,pa1=0,pa2=0,pa3=0;
+                if (avail >= 4u)
+                {
+                    for (uint k=sgLocal;k<aCols;k+=sgSize){ float av=normed[k]; uint bBase=k*bCols+col; ushort4 bv=vload4(0,b+bBase); pa0+=av*BF16_TO_F32(bv.s0); pa1+=av*BF16_TO_F32(bv.s1); pa2+=av*BF16_TO_F32(bv.s2); pa3+=av*BF16_TO_F32(bv.s3); }
+                }
+                else
+                {
+                    for (uint k=sgLocal;k<aCols;k+=sgSize){ float av=normed[k]; uint bBase=k*bCols+col; pa0+=av*BF16_TO_F32(b[bBase]); if(avail>1u) pa1+=av*BF16_TO_F32(b[bBase+1u]); if(avail>2u) pa2+=av*BF16_TO_F32(b[bBase+2u]); if(avail>3u) pa3+=av*BF16_TO_F32(b[bBase+3u]); }
+                }
+                float a0=sub_group_reduce_add(pa0),a1=sub_group_reduce_add(pa1),a2=sub_group_reduce_add(pa2),a3=sub_group_reduce_add(pa3);
+                if (sgLocal==0u)
+                {
+                    if(hasBias!=0u){ c[col]=a0+bias[col]; if(avail>1u)c[col+1u]=a1+bias[col+1u]; if(avail>2u)c[col+2u]=a2+bias[col+2u]; if(avail>3u)c[col+3u]=a3+bias[col+3u]; }
+                    else { c[col]=a0; if(avail>1u)c[col+1u]=a1; if(avail>2u)c[col+2u]=a2; if(avail>3u)c[col+3u]=a3; }
+                }
+                return;
+            }
+            else
+            {
+                if (doRope)
+                {
+                    uint pairCount = nHeads * halfDim;
+                    if (base >= pairCount) return;
+                    uint avail = pairCount - base;
+                    for (uint j=0;j<avail&&j<4u;++j)
+                    {
+                        uint pCol=base+j; uint h=pCol/halfDim; uint i=pCol-h*halfDim; uint ac=h*headDim+i; uint uc=ac+halfDim;
+                        float plo=0,phi=0;
+                        for (uint k=sgLocal;k<aCols;k+=sgSize){ float av=x[k]*normScale*gamma[k]; uint bRow=k*bCols; plo+=av*BF16_TO_F32(b[bRow+ac]); phi+=av*BF16_TO_F32(b[bRow+uc]); }
+                        float lo=sub_group_reduce_add(plo), hi=sub_group_reduce_add(phi);
+                        if (sgLocal==0u){ if(hasBias!=0u){lo+=bias[ac];hi+=bias[uc];} uint t=(uint)posIds[0]*halfDim+i; float cc=cosTab[t],ss=sinTab[t]; c[ac]=lo*cc-hi*ss; c[uc]=lo*ss+hi*cc; }
+                    }
+                    return;
+                }
+                uint col=base; if(col>=bCols) return; uint avail=bCols-col; float pa0=0,pa1=0,pa2=0,pa3=0;
+                if (avail>=4u){ for(uint k=sgLocal;k<aCols;k+=sgSize){ float av=x[k]*normScale*gamma[k]; uint bBase=k*bCols+col; ushort4 bv=vload4(0,b+bBase); pa0+=av*BF16_TO_F32(bv.s0); pa1+=av*BF16_TO_F32(bv.s1); pa2+=av*BF16_TO_F32(bv.s2); pa3+=av*BF16_TO_F32(bv.s3);} }
+                else { for(uint k=sgLocal;k<aCols;k+=sgSize){ float av=x[k]*normScale*gamma[k]; uint bBase=k*bCols+col; pa0+=av*BF16_TO_F32(b[bBase]); if(avail>1u)pa1+=av*BF16_TO_F32(b[bBase+1u]); if(avail>2u)pa2+=av*BF16_TO_F32(b[bBase+2u]); if(avail>3u)pa3+=av*BF16_TO_F32(b[bBase+3u]); } }
+                float a0=sub_group_reduce_add(pa0),a1=sub_group_reduce_add(pa1),a2=sub_group_reduce_add(pa2),a3=sub_group_reduce_add(pa3);
+                if (sgLocal==0u){ if(hasBias!=0u){ c[col]=a0+bias[col]; if(avail>1u)c[col+1u]=a1+bias[col+1u]; if(avail>2u)c[col+2u]=a2+bias[col+2u]; if(avail>3u)c[col+3u]=a3+bias[col+3u]; } else { c[col]=a0; if(avail>1u)c[col+1u]=a1; if(avail>2u)c[col+2u]=a2; if(avail>3u)c[col+3u]=a3; } }
             }
         }
 
@@ -6975,6 +7891,221 @@ internal static class SilkKernels
             }
         }
 
+        /* Fused decode RMSNorm + Q/K/V GEMV + half-split RoPE on Q/K (#1461), INT8 weights. */
+        __kernel void rms_norm_gemv_int8_rope(
+            __global const float* x,
+            __global const float* gamma,
+            __global const char* w0,
+            __global const float* scale0,
+            __global const float* bias0,
+            __global float* out0,
+            __global const char* w1,
+            __global const float* scale1,
+            __global const float* bias1,
+            __global float* out1,
+            __global const char* w2,
+            __global const float* scale2,
+            __global const float* bias2,
+            __global float* out2,
+            const uint aCols,
+            const uint cols0,
+            const uint cols1,
+            const uint cols2,
+            const uint hasBias,
+            const uint numBlocks,
+            const float eps,
+            __global const int* posIds,
+            __global const float* cosTab,
+            __global const float* sinTab,
+            const uint numHeadsQ,
+            const uint numHeadsK,
+            const uint headDim)
+        {
+            uint halfDim = headDim / 2u;
+            uint pairCols0 = (headDim > 0u) ? (numHeadsQ * halfDim) : cols0;
+            uint pairCols1 = (headDim > 0u) ? (numHeadsK * halfDim) : cols1;
+            uint groups0 = (pairCols0 + GEMVCOLS - 1u) / GEMVCOLS;
+            uint groups1 = (pairCols1 + GEMVCOLS - 1u) / GEMVCOLS;
+
+            uint g = get_group_id(0);
+            __global const char* b;
+            __global const float* sc;
+            __global const float* bias;
+            __global float* c;
+            uint bCols;
+            uint pairBase;
+            uint slot;
+            if (g < groups0) { b = w0; sc = scale0; bias = bias0; c = out0; bCols = cols0; pairBase = g * GEMVCOLS; slot = 0u; }
+            else if (g < groups0 + groups1) { b = w1; sc = scale1; bias = bias1; c = out1; bCols = cols1; pairBase = (g - groups0) * GEMVCOLS; slot = 1u; }
+            else { b = w2; sc = scale2; bias = bias2; c = out2; bCols = cols2; pairBase = (g - groups0 - groups1) * GEMVCOLS; slot = 2u; }
+
+            uint lid = get_local_id(0);
+            int doRope = (headDim > 0u && slot < 2u) ? 1 : 0;
+            uint nHeads = (slot == 0u) ? numHeadsQ : numHeadsK;
+
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v * v; }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+
+            __local float normed[STAGED_NORM_MAX];
+            if (aCols <= STAGED_NORM_MAX)
+            {
+                for (uint k = lid; k < aCols; k += GEMVLANES) normed[k] = x[k] * normScale * gamma[k];
+                barrier(CLK_LOCAL_MEM_FENCE);
+
+                if (doRope)
+                {
+                    uint pairCol = pairBase + lid * BLOCK;
+                    uint pairCount = nHeads * halfDim;
+                    if (pairCol >= pairCount) return;
+                    uint avail = pairCount - pairCol;
+                    float lo0 = 0.0f, lo1 = 0.0f, lo2 = 0.0f, lo3 = 0.0f;
+                    float hi0 = 0.0f, hi1 = 0.0f, hi2 = 0.0f, hi3 = 0.0f;
+                    if (avail >= 4u)
+                    {
+                        uint h0 = pairCol / halfDim; uint i0 = pairCol - h0 * halfDim;
+                        uint h1 = (pairCol + 1u) / halfDim; uint i1 = (pairCol + 1u) - h1 * halfDim;
+                        uint h2 = (pairCol + 2u) / halfDim; uint i2 = (pairCol + 2u) - h2 * halfDim;
+                        uint h3 = (pairCol + 3u) / halfDim; uint i3 = (pairCol + 3u) - h3 * halfDim;
+                        uint ac0 = h0 * headDim + i0; uint uc0 = ac0 + halfDim;
+                        uint ac1 = h1 * headDim + i1; uint uc1 = ac1 + halfDim;
+                        uint ac2 = h2 * headDim + i2; uint uc2 = ac2 + halfDim;
+                        uint ac3 = h3 * headDim + i3; uint uc3 = ac3 + halfDim;
+                        for (uint k = 0; k < aCols; ++k)
+                        {
+                            float av = normed[k];
+                            uint bRow = k * bCols;
+                            uint bi = k >> 5;
+                            lo0 += av * ((float)b[bRow + ac0] * sc[ac0 * numBlocks + bi]); hi0 += av * ((float)b[bRow + uc0] * sc[uc0 * numBlocks + bi]);
+                            lo1 += av * ((float)b[bRow + ac1] * sc[ac1 * numBlocks + bi]); hi1 += av * ((float)b[bRow + uc1] * sc[uc1 * numBlocks + bi]);
+                            lo2 += av * ((float)b[bRow + ac2] * sc[ac2 * numBlocks + bi]); hi2 += av * ((float)b[bRow + uc2] * sc[uc2 * numBlocks + bi]);
+                            lo3 += av * ((float)b[bRow + ac3] * sc[ac3 * numBlocks + bi]); hi3 += av * ((float)b[bRow + uc3] * sc[uc3 * numBlocks + bi]);
+                        }
+                        if (hasBias != 0u) { lo0+=bias[ac0]; hi0+=bias[uc0]; lo1+=bias[ac1]; hi1+=bias[uc1]; lo2+=bias[ac2]; hi2+=bias[uc2]; lo3+=bias[ac3]; hi3+=bias[uc3]; }
+                        uint pos = (uint)posIds[0] * halfDim;
+                        float c0c = cosTab[pos + i0]; float s0s = sinTab[pos + i0];
+                        float c1c = cosTab[pos + i1]; float s1s = sinTab[pos + i1];
+                        float c2c = cosTab[pos + i2]; float s2s = sinTab[pos + i2];
+                        float c3c = cosTab[pos + i3]; float s3s = sinTab[pos + i3];
+                        c[ac0] = lo0 * c0c - hi0 * s0s; c[uc0] = lo0 * s0s + hi0 * c0c;
+                        c[ac1] = lo1 * c1c - hi1 * s1s; c[uc1] = lo1 * s1s + hi1 * c1c;
+                        c[ac2] = lo2 * c2c - hi2 * s2s; c[uc2] = lo2 * s2s + hi2 * c2c;
+                        c[ac3] = lo3 * c3c - hi3 * s3s; c[uc3] = lo3 * s3s + hi3 * c3c;
+                    }
+                    else
+                    {
+                        for (uint j = 0; j < avail; ++j)
+                        {
+                            uint pCol = pairCol + j;
+                            uint h = pCol / halfDim; uint i = pCol - h * halfDim;
+                            uint ac = h * headDim + i; uint uc = ac + halfDim;
+                            float lo = 0.0f, hi = 0.0f;
+                            for (uint k = 0; k < aCols; ++k)
+                            {
+                                float av = normed[k]; uint bRow = k * bCols; uint bi = k >> 5;
+                                lo += av * ((float)b[bRow + ac] * sc[ac * numBlocks + bi]);
+                                hi += av * ((float)b[bRow + uc] * sc[uc * numBlocks + bi]);
+                            }
+                            if (hasBias != 0u) { lo += bias[ac]; hi += bias[uc]; }
+                            uint t = (uint)posIds[0] * halfDim + i;
+                            float cc = cosTab[t]; float ss = sinTab[t];
+                            c[ac] = lo * cc - hi * ss; c[uc] = lo * ss + hi * cc;
+                        }
+                    }
+                    return;
+                }
+
+                uint col = pairBase + lid * BLOCK;
+                if (col >= bCols) return;
+                uint colAvail = bCols - col;
+                float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+                if (colAvail >= 4u)
+                {
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = normed[k]; uint bBase = k * bCols + col; uint bi = k >> 5;
+                        char4 cv4 = vload4(0, b + bBase);
+                        a0 += av * ((float)cv4.s0 * sc[col * numBlocks + bi]);
+                        a1 += av * ((float)cv4.s1 * sc[(col + 1u) * numBlocks + bi]);
+                        a2 += av * ((float)cv4.s2 * sc[(col + 2u) * numBlocks + bi]);
+                        a3 += av * ((float)cv4.s3 * sc[(col + 3u) * numBlocks + bi]);
+                    }
+                }
+                else
+                {
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = normed[k]; uint bBase = k * bCols + col; uint bi = k >> 5;
+                        a0 += av * ((float)b[bBase] * sc[col * numBlocks + bi]);
+                        if (colAvail > 1u) a1 += av * ((float)b[bBase + 1u] * sc[(col + 1u) * numBlocks + bi]);
+                        if (colAvail > 2u) a2 += av * ((float)b[bBase + 2u] * sc[(col + 2u) * numBlocks + bi]);
+                        if (colAvail > 3u) a3 += av * ((float)b[bBase + 3u] * sc[(col + 3u) * numBlocks + bi]);
+                    }
+                }
+                if (hasBias != 0u) { c[col] = a0 + bias[col]; if (colAvail>1u) c[col+1u]=a1+bias[col+1u]; if (colAvail>2u) c[col+2u]=a2+bias[col+2u]; if (colAvail>3u) c[col+3u]=a3+bias[col+3u]; }
+                else { c[col]=a0; if (colAvail>1u) c[col+1u]=a1; if (colAvail>2u) c[col+2u]=a2; if (colAvail>3u) c[col+3u]=a3; }
+                return;
+            }
+            else
+            {
+                if (doRope)
+                {
+                    uint pairCol = pairBase + lid * BLOCK;
+                    uint pairCount = nHeads * halfDim;
+                    if (pairCol >= pairCount) return;
+                    uint avail = pairCount - pairCol;
+                    for (uint j = 0; j < avail && j < 4u; ++j)
+                    {
+                        uint pCol = pairCol + j;
+                        uint h = pCol / halfDim; uint i = pCol - h * halfDim;
+                        uint ac = h * headDim + i; uint uc = ac + halfDim;
+                        float lo = 0.0f, hi = 0.0f;
+                        for (uint k = 0; k < aCols; ++k)
+                        {
+                            float av = x[k] * normScale * gamma[k]; uint bRow = k * bCols; uint bi = k >> 5;
+                            lo += av * ((float)b[bRow + ac] * sc[ac * numBlocks + bi]);
+                            hi += av * ((float)b[bRow + uc] * sc[uc * numBlocks + bi]);
+                        }
+                        if (hasBias != 0u) { lo += bias[ac]; hi += bias[uc]; }
+                        uint t = (uint)posIds[0] * halfDim + i;
+                        float cc = cosTab[t]; float ss = sinTab[t];
+                        c[ac] = lo * cc - hi * ss; c[uc] = lo * ss + hi * cc;
+                    }
+                    return;
+                }
+
+                uint col = pairBase + lid * BLOCK;
+                if (col >= bCols) return;
+                uint colAvail = bCols - col;
+                float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+                if (colAvail >= 4u)
+                {
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = x[k] * normScale * gamma[k]; uint bBase = k * bCols + col; uint bi = k >> 5;
+                        char4 cv4 = vload4(0, b + bBase);
+                        a0 += av * ((float)cv4.s0 * sc[col * numBlocks + bi]);
+                        a1 += av * ((float)cv4.s1 * sc[(col + 1u) * numBlocks + bi]);
+                        a2 += av * ((float)cv4.s2 * sc[(col + 2u) * numBlocks + bi]);
+                        a3 += av * ((float)cv4.s3 * sc[(col + 3u) * numBlocks + bi]);
+                    }
+                }
+                else
+                {
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = x[k] * normScale * gamma[k]; uint bBase = k * bCols + col; uint bi = k >> 5;
+                        a0 += av * ((float)b[bBase] * sc[col * numBlocks + bi]);
+                        if (colAvail > 1u) a1 += av * ((float)b[bBase + 1u] * sc[(col + 1u) * numBlocks + bi]);
+                        if (colAvail > 2u) a2 += av * ((float)b[bBase + 2u] * sc[(col + 2u) * numBlocks + bi]);
+                        if (colAvail > 3u) a3 += av * ((float)b[bBase + 3u] * sc[(col + 3u) * numBlocks + bi]);
+                    }
+                }
+                if (hasBias != 0u) { c[col] = a0 + bias[col]; if (colAvail>1u) c[col+1u]=a1+bias[col+1u]; if (colAvail>2u) c[col+2u]=a2+bias[col+2u]; if (colAvail>3u) c[col+3u]=a3+bias[col+3u]; }
+                else { c[col]=a0; if (colAvail>1u) c[col+1u]=a1; if (colAvail>2u) c[col+2u]=a2; if (colAvail>3u) c[col+3u]=a3; }
+            }
+        }
+
         /* INT8 rms_norm_gemv_swiglu: norm + gate + up + swiglu, fused, INT8 weights. */
         __kernel void rms_norm_gemv_swiglu_int8(
             __global const float* x,
@@ -7330,6 +8461,149 @@ internal static class SilkKernels
                     if (avail > 2u) c[col+2u] = a2r;
                     if (avail > 3u) c[col+3u] = a3r;
                 }
+            }
+        }
+
+        /* Fused decode RMSNorm + Q/K/V GEMV + half-split RoPE on Q/K (#1461), INT8 subgroup. */
+        __kernel void rms_norm_gemv_subgroup_int8_rope(
+            __global const float* x,
+            __global const float* gamma,
+            __global const char* w0,
+            __global const float* scale0,
+            __global const float* bias0,
+            __global float* out0,
+            __global const char* w1,
+            __global const float* scale1,
+            __global const float* bias1,
+            __global float* out1,
+            __global const char* w2,
+            __global const float* scale2,
+            __global const float* bias2,
+            __global float* out2,
+            const uint aCols,
+            const uint cols0,
+            const uint cols1,
+            const uint cols2,
+            const uint hasBias,
+            const uint numBlocks,
+            const float eps,
+            __global const int* posIds,
+            __global const float* cosTab,
+            __global const float* sinTab,
+            const uint numHeadsQ,
+            const uint numHeadsK,
+            const uint headDim)
+        {
+            uint halfDim = headDim / 2u;
+            uint pairCols0 = (headDim > 0u) ? (numHeadsQ * halfDim) : cols0;
+            uint pairCols1 = (headDim > 0u) ? (numHeadsK * halfDim) : cols1;
+            uint groups0 = (pairCols0 + 3u) / 4u;
+            uint groups1 = (pairCols1 + 3u) / 4u;
+
+            uint g = get_group_id(0);
+            __global const char* b; __global const float* sc; __global const float* bias; __global float* c;
+            uint bCols; uint base; uint slot;
+            if (g < groups0) { b=w0; sc=scale0; bias=bias0; c=out0; bCols=cols0; base=g*4u; slot=0u; }
+            else if (g < groups0+groups1) { b=w1; sc=scale1; bias=bias1; c=out1; bCols=cols1; base=(g-groups0)*4u; slot=1u; }
+            else { b=w2; sc=scale2; bias=bias2; c=out2; bCols=cols2; base=(g-groups0-groups1)*4u; slot=2u; }
+
+            uint lid = get_local_id(0); uint sgSize = get_sub_group_size(); uint sgLocal = get_sub_group_local_id();
+            int doRope = (headDim > 0u && slot < 2u) ? 1 : 0;
+            uint nHeads = (slot == 0u) ? numHeadsQ : numHeadsK;
+
+            float partial = 0.0f;
+            for (uint k = sgLocal; k < aCols; k += sgSize) { float v = x[k]; partial += v * v; }
+            float ssq = sub_group_reduce_add(partial);
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+
+            __local float normed[STAGED_NORM_MAX];
+            if (aCols <= STAGED_NORM_MAX)
+            {
+                for (uint k = lid; k < aCols; k += GEMVLANES) normed[k] = x[k] * normScale * gamma[k];
+                barrier(CLK_LOCAL_MEM_FENCE);
+
+                if (doRope)
+                {
+                    uint pairCount = nHeads * halfDim;
+                    if (base >= pairCount) return;
+                    uint avail = pairCount - base;
+                    float plo0=0,plo1=0,plo2=0,plo3=0,phi0=0,phi1=0,phi2=0,phi3=0;
+                    if (avail >= 4u)
+                    {
+                        uint h0=base/halfDim; uint i0=base-h0*halfDim; uint ac0=h0*headDim+i0; uint uc0=ac0+halfDim;
+                        uint h1=(base+1u)/halfDim; uint i1=(base+1u)-h1*halfDim; uint ac1=h1*headDim+i1; uint uc1=ac1+halfDim;
+                        uint h2=(base+2u)/halfDim; uint i2=(base+2u)-h2*halfDim; uint ac2=h2*headDim+i2; uint uc2=ac2+halfDim;
+                        uint h3=(base+3u)/halfDim; uint i3=(base+3u)-h3*halfDim; uint ac3=h3*headDim+i3; uint uc3=ac3+halfDim;
+                        for (uint k = sgLocal; k < aCols; k += sgSize)
+                        {
+                            float av = normed[k]; uint bRow = k * bCols; uint bi = k >> 5;
+                            plo0 += av*((float)b[bRow+ac0]*sc[ac0*numBlocks+bi]); phi0 += av*((float)b[bRow+uc0]*sc[uc0*numBlocks+bi]);
+                            plo1 += av*((float)b[bRow+ac1]*sc[ac1*numBlocks+bi]); phi1 += av*((float)b[bRow+uc1]*sc[uc1*numBlocks+bi]);
+                            plo2 += av*((float)b[bRow+ac2]*sc[ac2*numBlocks+bi]); phi2 += av*((float)b[bRow+uc2]*sc[uc2*numBlocks+bi]);
+                            plo3 += av*((float)b[bRow+ac3]*sc[ac3*numBlocks+bi]); phi3 += av*((float)b[bRow+uc3]*sc[uc3*numBlocks+bi]);
+                        }
+                        float lo0=sub_group_reduce_add(plo0), hi0=sub_group_reduce_add(phi0);
+                        float lo1=sub_group_reduce_add(plo1), hi1=sub_group_reduce_add(phi1);
+                        float lo2=sub_group_reduce_add(plo2), hi2=sub_group_reduce_add(phi2);
+                        float lo3=sub_group_reduce_add(plo3), hi3=sub_group_reduce_add(phi3);
+                        if (sgLocal == 0u)
+                        {
+                            if (hasBias != 0u) { lo0+=bias[ac0]; hi0+=bias[uc0]; lo1+=bias[ac1]; hi1+=bias[uc1]; lo2+=bias[ac2]; hi2+=bias[uc2]; lo3+=bias[ac3]; hi3+=bias[uc3]; }
+                            uint pos=(uint)posIds[0]*halfDim;
+                            float c0c=cosTab[pos+i0],s0s=sinTab[pos+i0]; float c1c=cosTab[pos+i1],s1s=sinTab[pos+i1];
+                            float c2c=cosTab[pos+i2],s2s=sinTab[pos+i2]; float c3c=cosTab[pos+i3],s3s=sinTab[pos+i3];
+                            c[ac0]=lo0*c0c-hi0*s0s; c[uc0]=lo0*s0s+hi0*c0c; c[ac1]=lo1*c1c-hi1*s1s; c[uc1]=lo1*s1s+hi1*c1c;
+                            c[ac2]=lo2*c2c-hi2*s2s; c[uc2]=lo2*s2s+hi2*c2c; c[ac3]=lo3*c3c-hi3*s3s; c[uc3]=lo3*s3s+hi3*c3c;
+                        }
+                    }
+                    else
+                    {
+                        for (uint j=0;j<avail;++j)
+                        {
+                            uint pCol=base+j; uint h=pCol/halfDim; uint i=pCol-h*halfDim; uint ac=h*headDim+i; uint uc=ac+halfDim;
+                            float plo=0,phi=0;
+                            for(uint k=sgLocal;k<aCols;k+=sgSize){ float av=normed[k]; uint bRow=k*bCols; uint bi=k>>5; plo+=av*((float)b[bRow+ac]*sc[ac*numBlocks+bi]); phi+=av*((float)b[bRow+uc]*sc[uc*numBlocks+bi]); }
+                            float lo=sub_group_reduce_add(plo), hi=sub_group_reduce_add(phi);
+                            if(sgLocal==0u){ if(hasBias!=0u){lo+=bias[ac];hi+=bias[uc];} uint t=(uint)posIds[0]*halfDim+i; float cc=cosTab[t],ss=sinTab[t]; c[ac]=lo*cc-hi*ss; c[uc]=lo*ss+hi*cc; }
+                        }
+                    }
+                    return;
+                }
+
+                uint col = base; if (col >= bCols) return; uint avail = bCols - col;
+                float pa0=0,pa1=0,pa2=0,pa3=0;
+                if (avail >= 4u)
+                {
+                    for (uint k=sgLocal;k<aCols;k+=sgSize){ float av=normed[k]; uint bBase=k*bCols+col; char4 cv4=vload4(0,b+bBase); uint bi=k>>5; pa0+=av*((float)cv4.s0*sc[col*numBlocks+bi]); pa1+=av*((float)cv4.s1*sc[(col+1u)*numBlocks+bi]); pa2+=av*((float)cv4.s2*sc[(col+2u)*numBlocks+bi]); pa3+=av*((float)cv4.s3*sc[(col+3u)*numBlocks+bi]); }
+                }
+                else
+                {
+                    for (uint k=sgLocal;k<aCols;k+=sgSize){ float av=normed[k]; uint bBase=k*bCols+col; uint bi=k>>5; pa0+=av*((float)b[bBase]*sc[col*numBlocks+bi]); if(avail>1u)pa1+=av*((float)b[bBase+1u]*sc[(col+1u)*numBlocks+bi]); if(avail>2u)pa2+=av*((float)b[bBase+2u]*sc[(col+2u)*numBlocks+bi]); if(avail>3u)pa3+=av*((float)b[bBase+3u]*sc[(col+3u)*numBlocks+bi]); }
+                }
+                float a0=sub_group_reduce_add(pa0),a1=sub_group_reduce_add(pa1),a2=sub_group_reduce_add(pa2),a3=sub_group_reduce_add(pa3);
+                if (sgLocal==0u){ if(hasBias!=0u){ c[col]=a0+bias[col]; if(avail>1u)c[col+1u]=a1+bias[col+1u]; if(avail>2u)c[col+2u]=a2+bias[col+2u]; if(avail>3u)c[col+3u]=a3+bias[col+3u]; } else { c[col]=a0; if(avail>1u)c[col+1u]=a1; if(avail>2u)c[col+2u]=a2; if(avail>3u)c[col+3u]=a3; } }
+                return;
+            }
+            else
+            {
+                if (doRope)
+                {
+                    uint pairCount = nHeads * halfDim; if (base >= pairCount) return; uint avail = pairCount - base;
+                    for (uint j=0;j<avail&&j<4u;++j)
+                    {
+                        uint pCol=base+j; uint h=pCol/halfDim; uint i=pCol-h*halfDim; uint ac=h*headDim+i; uint uc=ac+halfDim;
+                        float plo=0,phi=0;
+                        for(uint k=sgLocal;k<aCols;k+=sgSize){ float av=x[k]*normScale*gamma[k]; uint bRow=k*bCols; uint bi=k>>5; plo+=av*((float)b[bRow+ac]*sc[ac*numBlocks+bi]); phi+=av*((float)b[bRow+uc]*sc[uc*numBlocks+bi]); }
+                        float lo=sub_group_reduce_add(plo), hi=sub_group_reduce_add(phi);
+                        if(sgLocal==0u){ if(hasBias!=0u){lo+=bias[ac];hi+=bias[uc];} uint t=(uint)posIds[0]*halfDim+i; float cc=cosTab[t],ss=sinTab[t]; c[ac]=lo*cc-hi*ss; c[uc]=lo*ss+hi*cc; }
+                    }
+                    return;
+                }
+                uint col=base; if(col>=bCols) return; uint avail=bCols-col; float pa0=0,pa1=0,pa2=0,pa3=0;
+                if (avail>=4u){ for(uint k=sgLocal;k<aCols;k+=sgSize){ float av=x[k]*normScale*gamma[k]; uint bBase=k*bCols+col; char4 cv4=vload4(0,b+bBase); uint bi=k>>5; pa0+=av*((float)cv4.s0*sc[col*numBlocks+bi]); pa1+=av*((float)cv4.s1*sc[(col+1u)*numBlocks+bi]); pa2+=av*((float)cv4.s2*sc[(col+2u)*numBlocks+bi]); pa3+=av*((float)cv4.s3*sc[(col+3u)*numBlocks+bi]); } }
+                else { for(uint k=sgLocal;k<aCols;k+=sgSize){ float av=x[k]*normScale*gamma[k]; uint bBase=k*bCols+col; uint bi=k>>5; pa0+=av*((float)b[bBase]*sc[col*numBlocks+bi]); if(avail>1u)pa1+=av*((float)b[bBase+1u]*sc[(col+1u)*numBlocks+bi]); if(avail>2u)pa2+=av*((float)b[bBase+2u]*sc[(col+2u)*numBlocks+bi]); if(avail>3u)pa3+=av*((float)b[bBase+3u]*sc[(col+3u)*numBlocks+bi]); } }
+                float a0=sub_group_reduce_add(pa0),a1=sub_group_reduce_add(pa1),a2=sub_group_reduce_add(pa2),a3=sub_group_reduce_add(pa3);
+                if (sgLocal==0u){ if(hasBias!=0u){ c[col]=a0+bias[col]; if(avail>1u)c[col+1u]=a1+bias[col+1u]; if(avail>2u)c[col+2u]=a2+bias[col+2u]; if(avail>3u)c[col+3u]=a3+bias[col+3u]; } else { c[col]=a0; if(avail>1u)c[col+1u]=a1; if(avail>2u)c[col+2u]=a2; if(avail>3u)c[col+3u]=a3; } }
             }
         }
 
