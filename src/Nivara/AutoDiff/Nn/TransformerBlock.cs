@@ -117,7 +117,6 @@ public sealed class TransformerBlock<T> : Module<T> where T : struct, IFloatingP
         return tensor;
     }
 
-    /// <summary>
     /// <inheritdoc />
     public override string ExportToOnnx(IOnnxExportContext<T> context, string inputName)
         => context.TransformerBlock(inputName, this, 0); // sequence length resolved from graph shape inside
