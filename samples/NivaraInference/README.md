@@ -291,7 +291,7 @@ Nivara CPU / BLAS / Silk and the PyTorch MiniLM / DistilBERT / ModernBERT / Smol
 | **ModernBERT-large** | 4096 tokens | — | — | — | — | — | 29628.5 ms | — |
 | **Laya** (decision head) | max_len=512 | — | no CPU leg in this capture | — | 191,154 ms (2t 1bt) | — | 1,048–1,093 ms | — |
 
-*2026-11-25 AC capture:* `release/v1.5.4/nivarainference-cpu-v1.5.4.txt`, `nivarainference-blas-v1.5.4.txt`, `nivarainference-silk-v1.5.4.txt`, and the five `pytorch-*-v1.5.4.txt` files under the same folder. PyTorch vision and SST-2 (2026-09-27) and the SmolLM F32 Nivara CPU/PyTorch pair (2026-11-07) were not rerun; their cells are marked `(carried)` and no ratio is computed across sessions. SmolLM rows report 32 generated tokens; the native default keeps BF16 weights with F32 compute (256.6 MB), while `--precision bf16` uses BF16 compute. Its footprint and CPU figures are in [docs/SMOLLM.md](../../docs/SMOLLM.md). Qwen CPU and Silk captures are also in the release folder, but the CPU leg used a 206-token tool prompt and the Silk legs a 36-token synthetic prompt, so no same-prompt ratio is reported here.
+*2026-11-25 AC capture:* `release/v1.5.4/nivarainference-cpu-v1.5.4.txt`, `nivarainference-blas-v1.5.4.txt`, `nivarainference-silk-v1.5.4.txt`, and the five `pytorch-*-v1.5.4.txt` files under the same folder. PyTorch vision and SST-2 (2026-09-27) and the SmolLM F32 Nivara CPU/PyTorch pair (2026-11-07) were not rerun; their cells are marked `(carried)` and no ratio is computed across sessions. SmolLM rows report 32 generated tokens; the native default keeps BF16 weights with F32 compute (256.6 MB), while `--precision bf16` uses BF16 compute. Its footprint and CPU figures are in [docs/SMOLLM.md](../../docs/SMOLLM.md). Qwen CPU and Silk captures are also in the release folder. The comparable CPU/Silk pair is the plain-prompt benchmark (`qwen --plain benchmark` on CPU, `qwen --silk benchmark` on Silk) with prompt tokens/decode cap/protocol recorded in capture output; the CPU tool-call benchmark (`qwen benchmark`) is diagnostic and non-comparable to the Silk plain-prompt benchmark, so no cross-profile ratio is reported.
 
 `--seq N[,N...]` times a chosen subset of the benchmark's lengths (`--warmup N` and `--iters N` set the pass counts) on both C# paths, and the PyTorch script takes the same `--seq N[,N...]` (default `128,256`), so one row can be re-measured on both sides of the CPU comparison; the defaults reproduce the tables above unchanged. The CPU path no longer builds a dense `[L, L]` mask (#476), so `--seq` is not capped at 2048 on the CPU side.
 
@@ -357,7 +357,8 @@ dotnet run --project samples/NivaraInference -c Release -- distilbert_sst benchm
 dotnet run --project samples/NivaraInference -c Release -- smollm benchmark                     # native: BF16 weights + F32 compute (default)
 dotnet run --project samples/NivaraInference -c Release -- smollm --precision f32 benchmark     # F32 weights (widened at load)
 dotnet run --project samples/NivaraInference -c Release -- smollm --precision bf16 benchmark    # BF16 weights + BF16 compute
-dotnet run --project samples/NivaraInference -c Release -- qwen benchmark                      # KV-cached vs full re-forward
+dotnet run --project samples/NivaraInference -c Release -- qwen benchmark                      # KV-cached vs full re-forward (tool-call, diagnostic)
+dotnet run --project samples/NivaraInference -c Release -- qwen --plain benchmark               # KV-cached vs full re-forward (plain prompt; comparable with Silk)
 dotnet run --project samples/NivaraInference -c Release -- modernbert benchmark                 # seq 128 + 256
 
 # Silk (OpenCL) — required in the same session as the CPU run, on AC power

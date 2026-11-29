@@ -418,6 +418,11 @@ dotnet run --project samples\NivaraInference -c Release -- qwen benchmark >> "%F
 set "RC=%ERRORLEVEL%"
 call :log_cmd inference-cpu-qwen %RC%
 if not "%RC%"=="0" exit /b %RC%
+>> "%SUMMARY%" echo cmd=inference-cpu-qwen-plain line=dotnet run --project samples\NivaraInference -c Release -- qwen --plain benchmark
+dotnet run --project samples\NivaraInference -c Release -- qwen --plain benchmark >> "%F%" 2>&1
+set "RC=%ERRORLEVEL%"
+call :log_cmd inference-cpu-qwen-plain %RC%
+if not "%RC%"=="0" exit /b %RC%
 >> "%SUMMARY%" echo cmd=inference-cpu-modernbert line=dotnet run --project samples\NivaraInference -c Release -- modernbert benchmark
 dotnet run --project samples\NivaraInference -c Release -- modernbert benchmark >> "%F%" 2>&1
 set "RC=%ERRORLEVEL%"
@@ -469,28 +474,28 @@ exit /b %RC%
 
 :do_leg_inference-blas
 set "F=%OUT%\nivarainference-blas.txt"
->> "%SUMMARY%" echo cmd=inference-blas-minilm line=dotnet run --project samples\NivaraInference -c Release -- minilm benchmark --blas --threads 2
-dotnet run --project samples\NivaraInference -c Release -- minilm benchmark --blas --threads 2 > "%F%" 2>&1
+>> "%SUMMARY%" echo cmd=inference-blas-minilm line=dotnet run --project samples\NivaraInference -c Release -- minilm benchmark --blas --threads 2 --blas-threads 1
+dotnet run --project samples\NivaraInference -c Release -- minilm benchmark --blas --threads 2 --blas-threads 1 > "%F%" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd inference-blas-minilm %RC%
 if not "%RC%"=="0" exit /b %RC%
->> "%SUMMARY%" echo cmd=inference-blas-distilbert line=dotnet run --project samples\NivaraInference -c Release -- distilbert benchmark --blas --threads 2
-dotnet run --project samples\NivaraInference -c Release -- distilbert benchmark --blas --threads 2 >> "%F%" 2>&1
+>> "%SUMMARY%" echo cmd=inference-blas-distilbert line=dotnet run --project samples\NivaraInference -c Release -- distilbert benchmark --blas --threads 2 --blas-threads 1
+dotnet run --project samples\NivaraInference -c Release -- distilbert benchmark --blas --threads 2 --blas-threads 1 >> "%F%" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd inference-blas-distilbert %RC%
 if not "%RC%"=="0" exit /b %RC%
->> "%SUMMARY%" echo cmd=inference-blas-distilbert_sst line=dotnet run --project samples\NivaraInference -c Release -- distilbert_sst benchmark --blas --threads 2
-dotnet run --project samples\NivaraInference -c Release -- distilbert_sst benchmark --blas --threads 2 >> "%F%" 2>&1
+>> "%SUMMARY%" echo cmd=inference-blas-distilbert_sst line=dotnet run --project samples\NivaraInference -c Release -- distilbert_sst benchmark --blas --threads 2 --blas-threads 1
+dotnet run --project samples\NivaraInference -c Release -- distilbert_sst benchmark --blas --threads 2 --blas-threads 1 >> "%F%" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd inference-blas-distilbert_sst %RC%
 if not "%RC%"=="0" exit /b %RC%
->> "%SUMMARY%" echo cmd=inference-blas-modernbert line=dotnet run --project samples\NivaraInference -c Release -- modernbert benchmark --blas --threads 4
-dotnet run --project samples\NivaraInference -c Release -- modernbert benchmark --blas --threads 4 >> "%F%" 2>&1
+>> "%SUMMARY%" echo cmd=inference-blas-modernbert line=dotnet run --project samples\NivaraInference -c Release -- modernbert benchmark --blas --threads 4 --blas-threads 1
+dotnet run --project samples\NivaraInference -c Release -- modernbert benchmark --blas --threads 4 --blas-threads 1 >> "%F%" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd inference-blas-modernbert %RC%
 if not "%RC%"=="0" exit /b %RC%
->> "%SUMMARY%" echo cmd=inference-blas-laya line=dotnet run --project samples\NivaraInference -c Release -- laya benchmark --blas --threads 2
-dotnet run --project samples\NivaraInference -c Release -- laya benchmark --blas --threads 2 >> "%F%" 2>&1
+>> "%SUMMARY%" echo cmd=inference-blas-laya line=dotnet run --project samples\NivaraInference -c Release -- laya benchmark --blas --threads 2 --blas-threads 1
+dotnet run --project samples\NivaraInference -c Release -- laya benchmark --blas --threads 2 --blas-threads 1 >> "%F%" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd inference-blas-laya %RC%
 exit /b %RC%

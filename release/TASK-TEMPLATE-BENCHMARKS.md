@@ -20,6 +20,7 @@ Refresh benchmark README tables once using committed artefacts from `release/v<X
 
 - Source of truth: committed files under `release/v<X.Y.Z>/` only.
 - No fabricated numbers. No cross-machine/cross-session ratio recomputation.
+- Any carried/cross-session/cross-machine number must be marked `—` or `(carried)` and MUST NOT have a computed ratio/Δ% against a different session/machine. State the caveat in the table footnote and in this issue.
 - If data is unavailable, **skip that table/row**, leave existing values, add an explicit carried/not-refreshed reason with date/cause, and record it here.
 - Do not defer refresh as the normal path; incomplete refresh means release prep incomplete unless an explicit maintainer waiver is recorded.
 - Do not run benchmarks on a different/older/non-comparable machine. If captures are missing, run them later on the original benchmark machine and update this issue.
@@ -63,7 +64,8 @@ Refresh benchmark README tables once using committed artefacts from `release/v<X
 - [ ] Every refreshed number traces to a `release/v<X.Y.Z>/` artefact.
 - [ ] Carried/skipped rows have explicit reason/date.
 - [ ] Δ%, ratios, slowdowns, derived estimates recomputed.
-- [ ] No cross-machine/cross-session ratios.
+- [ ] No cross-machine/cross-session ratios; carried rows marked `—`/`(carried)` with caveat and no computed ratio/Δ%.
+- [ ] `python release/check-benchmark-rules.py` passes (or any violation explained/waived).
 - [ ] `git diff --check` clean.
 - [ ] Docs coverage/pins checked if docs/release files affect gates.
 - [ ] PR links this issue and includes artefact paths.

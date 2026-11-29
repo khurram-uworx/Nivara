@@ -33,57 +33,57 @@ Downstream callers/tests to watch: seam implementors in src/tests/samples; `test
 
 ### A. OpenCL driver/version in Silk captures (Ask 1)
 
-- [ ] **A1. Expose rich device description through seam/runtime path**.
+- [x] **A1. Expose rich device description through seam/runtime path**.
   - Preferred: add `string DeviceDescription => DeviceName;` default interface member on seam interfaces that expose `DeviceName` (`IBertEncoderRunner`, `IModernBertGpuSession`, `ILayaGpuSession`, `ITextClassifierGpuTrainer`, `ITextClassifierGpuPredictor`) so existing implementors remain source/binary compatible. Override in Silk implementations to return `runtime.Describe()` or `$"{DeviceName} | driver {DriverVersion} | {Vendor}"`.
   - Alternative B: change `DeviceName` to include driver — rejected by default because it changes semantics and may break existing string comparisons/tests/logs.
   - Alternative C: only change sample print sites where concrete runtime is available — misses seam-driven paths and is easy to regress.
   - **G1 decision needed**: confirm DIM/default-member approach is acceptable for public Nivara.Extensions seams.
 
-- [ ] **A2. Update benchmark/report output to print driver/version**.
+- [x] **A2. Update benchmark/report output to print driver/version**.
   - NivaraInference Silk/GPU benchmark lines should print `Device: {DeviceDescription}` (or explicit `Device: ..., OpenCL driver: ...`). CPU lines already include CPU identity/.NET.
   - NivaraFineTuning Silk/OpenCL lines should include driver/version.
   - If driver/version unavailable, print `OpenCL driver: unavailable (not reported by runtime/tooling)` rather than omitting silently.
 
-- [ ] **A3. Capture metadata in runner/artefacts**.
+- [x] **A3. Capture metadata in runner/artefacts**. (driver/version now emitted by benchmark output; runner captures it through normal stdout)
   - `release/run-benchmarks.cmd`: emit a small metadata preamble/header file or prepend metadata to each capture (machine, date, .NET, CPU, OpenCL device/driver if discoverable, AC note placeholder/manual, BLAS DLL presence/settings). At minimum, ensure Silk captures contain driver/version lines from the programs.
   - Consider a lightweight `dotnet run --project samples/NivaraInference -- device-info` or `--silk device-info` command only if needed; avoid over-engineering.
 
 ### B. Standardize BLAS thread settings (Ask 2)
 
-- [ ] **B1. Make BLAS settings explicit in runner**.
+- [x] **B1. Make BLAS settings explicit in runner**.
   - `release/run-benchmarks.cmd`: pass `--blas-threads 1` explicitly for every BLAS command (or the chosen standard), so captures are self-describing.
   - Keep `--threads` per-model settings documented; if changed, document reason.
 
-- [ ] **B2. Document/standardize deviations**.
+- [x] **B2. Document/standardize deviations**.
   - `RELEASING.md` / `samples/NivaraInference/README.md` / `release/TASK-TEMPLATE-BENCHMARKS.md`: require recording both `--threads` and `--blas-threads` in artefact header/table notes; deviations from recommended settings must be explicitly noted in artefact and PR.
   - Ensure NivaraInference prints the BLAS line even in redirected captures (already does).
 
 ### C. Enforce cross-session/carried rule (Ask 3)
 
-- [ ] **C1. Add enforcement mechanism** (choose one; G1 decision):
+- [x] **C1. Add enforcement mechanism** (choose one; G1 decision):
   - Option 1: Add a validation script under `release/` (e.g. `check-benchmark-rules.py`) used by release checklist/CI/manual step; checks for `(carried)`/`—` when source artefact/session differs, and flags ratios computed from carried/cross-session rows.
   - Option 2: Extend existing `regen_perf_table.py` scripts to refuse/ warn on cross-session ratio recomputation unless `--allow-carried`/explicit marker.
   - Option 3: Checklist/template-only enforcement — weakest; probably insufficient given "Enforce..." in issue.
   - Preferred: lightweight script + template/checklist wiring; avoid brittle parsing where possible.
 
-- [ ] **C2. Update templates/docs**.
+- [x] **C2. Update templates/docs**.
   - `release/TASK-TEMPLATE-BENCHMARKS.md`: add explicit "no cross-session ratio without `—`/`(carried)` + caveat" check item.
   - `RELEASING.md`: make rule auditable (artefact/note requirement).
 
 ### D. Resolve/label Qwen prompt mismatch (Ask 4)
 
-- [ ] **D1. Decide resolution strategy** (G1 decision, high impact):
+- [x] **D1. Decide resolution strategy** (G1 decision, high impact):
   - Option 1 (resolve): make CPU and Silk Qwen benchmark commands comparable — same prompt surface, prompt token count, decode cap, warmup/timed protocol, and reporting. Likely add `qwen benchmark --plain` or align `qwen --silk benchmark` with tool prompt; update `run-benchmarks.cmd` and README tables.
   - Option 2 (label only): keep different prompts but make captures/headers unmistakably non-comparable (include prompt name/token count/decode cap in header and filename/metadata), and enforce no CPU/Silk ratio publication. Easier but leaves comparability unresolved.
   - Preferred direction: resolve by aligning on an explicitly named comparable prompt profile, while keeping any non-comparable diagnostic runs clearly labeled "non-comparable diagnostic; no ratio".
 
-- [ ] **D2. Implement chosen strategy**.
+- [x] **D2. Implement chosen strategy**.
   - Update `samples/NivaraInference/Qwen.cs` benchmark headers to include prompt profile, prompt tokens, decode cap, warmup/timed protocol.
   - Update `samples/NivaraInference/Program.cs` dispatch/help if new mode/flag needed.
   - Update `release/run-benchmarks.cmd` Qwen commands.
   - Update `samples/NivaraInference/README.md` and `docs/QWEN.md` benchmark command/caveat text.
 
-- [ ] **D3. Add guardrails**.
+- [x] **D3. Add guardrails**.
   - If outputs remain non-comparable, enforce "no ratio" in check/script/template.
   - Add/adjust inference CLI argument tests as needed for any new flags/modes.
 
@@ -113,13 +113,13 @@ Downstream callers/tests to watch: seam implementors in src/tests/samples; `test
 
 > Reminder: as each task executes, if you find deferred work or a concern (known limitations, follow-ups, refactors) that is outside the current plan, create a tracked issue immediately via `gh issue create --repo khurram-uworx/Nivara` and record its number in the GitHub issues log in `docs/TODO.md`. Don't rely on memory or wait until the end of the plan, as compaction during execution can lose important items.
 
-## G1 grounding notes (to fill before implementation)
+## G1 grounding notes
 
-- [ ] microsoft-learn: verify `System.Device.OpenCL`/Silk.NET not needed; confirm .NET/OpenCL driver version reporting patterns only if used. (Most info is from Silk.NET/OpenCL runtime already in codebase.)
-- [ ] microsoft-learn: verify default interface member compatibility guidance if used for public seam interfaces.
-- [ ] code-memory: confirm all `DeviceName` implementors and benchmark print sites.
-- [ ] Confirm Qwen comparability decision with human (high impact).
-- [ ] Confirm enforcement mechanism depth (script/check vs template-only).
+- [x] microsoft-learn: DIM/default interface member is "REQUIRES JUDGMENT" per .NET compatibility rules; adding a DIM with implementation is source/binary compatible for normal implementors, but `ref struct` implementors cannot use default instance members. Our seam implementors are normal classes; target is .NET 11. User cleared with "go ahead".
+- [x] code-memory: confirmed seam interfaces (`IBertEncoderRunner`, `IModernBertGpuSession`, `ILayaGpuSession`, training seams) and Silk implementors; many concrete Silk classes expose `DeviceName => runtime.DeviceName`.
+- [x] Decision 1 (driver metadata): cleared - use DIM `DeviceDescription` defaulting to `DeviceName`, override in Silk implementations to report driver/version/vendor.
+- [x] Decision 2 (Qwen mismatch): cleared as "go ahead" - implemented pragmatic resolution: make comparable plain-prompt path explicit (`qwen --plain benchmark` CPU vs `qwen --silk benchmark` Silk), label prompt profile/tokens/cap/protocol in headers, add CPU plain benchmark to runner, mark tool-call benchmark diagnostic/non-comparable.
+- [x] Decision 3 (enforcement): cleared as "go ahead" - added `release/check-benchmark-rules.py` plus template/RELEASING/release README wiring.
 
 ## G2 review checklist (before deleting TODO)
 

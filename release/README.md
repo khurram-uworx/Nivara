@@ -85,4 +85,8 @@ python samples\Nivara.PerformanceTests\..\..\samples\NivaraInference\Python\rege
 - Never overwrite or repurpose a prior `release/<version>/` folder.
 - `release.cmd` at the repo root is commit noise and must never be committed; the
   committed runner here (`run-benchmarks.cmd`) is the canonical entry point.
+- Before publishing benchmark tables, run `python release/check-benchmark-rules.py` and fix any carried/cross-session ratio violations.
+- Silk captures must include OpenCL device/vendor and driver version (or explicitly `OpenCL driver: unavailable`).
+- BLAS captures must pass and record both `--threads` and `--blas-threads`; document deviations in artefact and PR.
+- Qwen CPU/Silk comparative ratios require the same prompt profile, token/context shape, decode cap, and protocol. Use `qwen --plain benchmark` (CPU) vs `qwen --silk benchmark` (Silk) for the comparable pair; treat tool-call benchmarks as diagnostic/non-comparable.
 - Update this README when benchmark commands or artefact names change.
