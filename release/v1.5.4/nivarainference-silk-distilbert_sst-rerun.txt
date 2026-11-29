@@ -1,0 +1,22 @@
+=== Nivara HuggingFace Inference ===
+
+Loading weights (f32) from model.safetensors...
+  SafeTensors parse (F32): 183 ms (104 tensors)
+
+=== DistilBERT SST-2 Silk Benchmark ===
+Device: runner.DeviceDescription
+Model build: 427 ms
+Parameters: 66,955,010
+Weights: 255.4 MB
+
+Input text length: 26 words
+Input tokens: 128
+
+Warmup (3 passes)...
+Benchmarking (10 passes)...
+  Average: 39.5 ms
+  Min:     36 ms
+  Max:     42 ms
+
+Last pass sentiment: NEGATIVE (99.3%)
+
