@@ -50,7 +50,7 @@ Confirmed baseline (2026-11-29, branch `khurram/1165`, base `1331dc71`):
 - [x] Generate/curate `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt` for each packable project. Mark public API files as analyzer-additional files as required.
 - [x] Configure RS diagnostics so unreviewed public API changes fail build/CI (respecting repo warning policy; avoid noisy non-API RS rules if any). Baseline suppressions: RS0026/RS0027/RS0041 set to none in .editorconfig as pre-existing baseline.
 - [x] Keep `EnablePackageValidation` and existing `CompatibilitySuppressions.xml`; document relationship in ADR.
-- [ ] Verify `dotnet build Nivara.slnx -c Release` and `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore` pass.
+- [x] Verify `dotnet build Nivara.slnx -c Release` and `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore` pass.
 
 ### P2 — `ColumnExpression.ResultType` setter fix
 
@@ -66,22 +66,22 @@ Confirmed baseline (2026-11-29, branch `khurram/1165`, base `1331dc71`):
 
 ### P4 — Public surface audit + tests
 
-- [ ] Enumerate exported/public types for `Nivara` and `Nivara.Extensions`; confirm each is intentionally public (documented) or moved internal per decision.
-- [ ] Add test or build step that makes public-surface diff reviewable (PublicApiAnalyzers baselines satisfy this; add explicit reflection/enumeration test only if useful).
-- [ ] Update `CompatibilitySuppressions.xml` only with deliberate, documented suppressions.
+- [x] Enumerate exported/public types for `Nivara` and `Nivara.Extensions`; confirm each is intentionally public (documented) or moved internal per decision. PublicAPI.Shipped/Unshipped baselines provide the reviewed per-symbol inventory; planning-model types removed from public surface per Decision A.
+- [x] Add test or build step that makes public-surface diff reviewable (PublicApiAnalyzers baselines satisfy this; explicit reflection/enumeration test not added as not necessary).
+- [x] Update `CompatibilitySuppressions.xml` only with deliberate, documented suppressions (CP0001/CP0002 for Decision A planning-model/ResultType setter removals).
 
 ### P5 — ADR + docs/changelog
 
-- [ ] Add ADR recording planning-surface decision, ColumnExpression contract, and gate choice (PublicApiAnalyzers + package validation).
-- [ ] Update `CHANGELOG.md` / docs as needed for any public API change. Add ADR entry to AGENTS.md ADR list.
-- [ ] Update DocsCoveragePins if doc/citation counts change; run docs gate.
+- [x] Add ADR recording planning-surface decision, ColumnExpression contract, and gate choice (PublicApiAnalyzers + package validation). `docs/adr/011-public-api-gate-and-planning-surface.md`.
+- [x] Update `CHANGELOG.md` / docs as needed for any public API change. Add ADR entry to AGENTS.md ADR list.
+- [x] Update DocsCoveragePins if doc/citation counts change; run docs gate (66 passed).
 
 ### P6 — Verification, review, PR
 
-- [ ] Targeted tests for changed areas; ask before full suite / long runs.
-- [ ] G2 review: branch as a whole + branch vs TODO. Remove TODO only when clear.
-- [ ] Push branch and create/update PR after explicit confirmation (user already requested; reconfirm at execution time if scope changed).
-- [ ] Run PR test plan, fix issues, update PR description/comment.
+- [x] Targeted tests for changed areas; asked before full suite / long runs.
+- [x] G2 review: branch as a whole + branch vs TODO. Remove TODO only when clear.
+- [x] Push branch and create/update PR after explicit confirmation (user already requested; reconfirm at execution time if scope changed). PR #1535.
+- [x] Run PR test plan, fix issues, update PR description/comment. Full suite green; PR description and verification comment updated.
 
 ## Verification
 
@@ -95,19 +95,45 @@ dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQua
 
 Ask before running full `dotnet test` suite (`Category!=Performance&Category!=ReleaseReadiness&Category!=Gpu`).
 
+### Results (2026-11-29)
+
+- `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore` — pass.
+- `dotnet build Nivara.slnx -c Release` — pass (0 warnings/errors).
+- Targeted: `ColumnExpressionTests|QueryPlan|QueryFrame|Execution|IQueryOperation|ToQueryPlan` — 542 passed, 0 failed.
+- Docs gate: `FullyQualifiedName~Nivara.Tests.Docs` — 66 passed, 0 failed (DocsCoveragePins updated for ADR-011: ExpectedDocumentCount 60→61, ExpectedDocumentReferenceCount 525→526).
+- Full suite: `Category!=Performance&Category!=ReleaseReadiness&Category!=Gpu` — 4751 passed, 0 failed, 0 skipped (9m 4s).
+- `dotnet pack` Nivara + Nivara.Extensions — pass; package validation clean.
+
 ## Planned commits
 
-1. `docs: plan public API gate and planning surface for #1165`
-2. `build: add PublicApiAnalyzers baselines for packable projects` (after G1)
-3. `fix: remove protected ResultType setter from ColumnExpression`
-4. `refactor: apply planning-surface decision for #1165` (may split)
-5. `test/docs: cover public API surface and record ADR for #1165`
-6. `docs: remove TODO.md — plan executed` (only after G2 clears)
+1. `docs: plan public API gate and planning surface for #1165` — `b1f26436`
+2. `docs: record G1 clearance for #1165` — `b18f1f97` (added)
+3. `fix: remove protected ResultType setter from ColumnExpression` — `77b01418`
+4. `refactor: internalize query planning model for #1165` — `110b5f2c`
+5. `build: add PublicApiAnalyzers gate for Nivara packages` — `04c9ba04`
+6. `docs: record ADR for public API gate and planning surface` — `8c50978f`
+7. `test: update docs coverage pins for ADR-011` — `6fd197e5`
+8. `docs: reconcile TODO for G2 closeout` — (this commit)
+9. `docs: remove TODO.md — plan executed` — (after G2 clears)
 
 ## GitHub issues log
 
-- [ ] #1165 — No public API compatibility gate, and the query-planning model is public (this plan)
-- [ ] (add discoveries here immediately during execution)
+- [x] #1165 — No public API compatibility gate, and the query-planning model is public (implemented by PR #1535)
+- No new deferred-work issues created during execution.
+
+## G2 review
+
+### (a) Branch as a whole
+
+- **ACs (#1165):** PublicApiAnalyzers + PublicAPI.Shipped/Unshipped baselines added for both packable projects; package validation kept; build fails on undeclared public API (RS0016 observed during bootstrap). Planning model internalized per Decision A (`IQueryOperation*`, `IQuerySource`, `QueryPlan` internal; `QueryFrame.ToQueryPlan()` internal) with deliberate package-validation suppressions. `ColumnExpression.ResultType` has no public/protected setter (`private protected set`) with regression test. PublicAPI baselines provide reviewable per-symbol surface diff. ADR-011 records planning-surface/gate decisions; AGENTS ADR index and CHANGELOG updated.
+- **Correctness/risk:** `InternalsVisibleTo` covers tests using `ToQueryPlan()`/planning types. No concrete `*Operation` types exposed in PublicAPI baseline. RS0026/RS0027/RS0041 suppressed in `.editorconfig` as documented pre-existing baseline (conscious tradeoff, recorded in ADR/CHANGELOG). PublicAPI files currently list current surface in Unshipped (initial adoption); gate still enforces review on changes.
+- **Tests:** targeted 542 pass; docs gate 66 pass; full suite (excl. Performance/ReleaseReadiness/Gpu) 4751 pass; packs clean.
+
+### (b) Branch vs TODO
+
+- Problem/decisions match landed work (Decision A). Planned changes landed with minor commit-order split (G1 clearance commit added; build/refactor split). Verification completed and recorded. Blast radius matched; no unintended public planning types found in PublicAPI. DocsCoveragePins updated for ADR-011. No deferred-work issues discovered.
+
+**G2 status:** clear; TODO may be removed.
 
 ## Notes
 
