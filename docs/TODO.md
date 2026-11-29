@@ -75,24 +75,25 @@ Prefill uses 3 GEMMs + AddBias + RotaryQk. Fusing RoPE into Q/K GEMM epilogues s
 
 ## Planned commits
 
-1. `docs: plan #1461 RoPE fusion in TODO.md`
-2. `perf(silk): add fused RmsNormGemv+RoPE kernels for decode QKV` (kernels + launcher + registry)
-3. `perf(silk): use fused RoPE QKV path in SmolLM/Qwen decode` (runners, keep fallback)
-4. `test: add parity coverage for fused RoPE QKV path` (and any fixes)
-5. `docs: update SILK/CHANGELOG/coverage pins for #1461` (if needed)
-6. `docs: remove TODO.md — plan executed`
+1. [x] `docs: plan #1461 RoPE fusion in TODO.md`
+2. [x] `perf(silk): fuse RoPE into decode QKV GEMV path (#1461)` (kernels + launchers + registry + SmolLM/Qwen decode wiring)
+3. [x] `perf(silk): fuse bias+RoPE in SmolLM/Qwen prefill QKV path (#1461)` (rotary_qk_bias kernel/launcher, prefill/full-forward wiring)
+4. [x] `test: add fused RmsNormGemv+RoPE parity coverage (#1461)`
+5. [x] `docs: record #1461 RoPE QKV fusion in SILK and changelog`
+6. [ ] `docs: remove TODO.md — plan executed`
 
 ## GitHub issues log
 
-- [ ] #1461 — Silk: fuse RoPE into QKV path for SmolLM/Qwen (this plan)
+- [x] #1461 — Silk: fuse RoPE into QKV path for SmolLM/Qwen (this plan)
+- [ ] #1542 — Silk: fuse RoPE into SmolLM/Qwen prefill Q/K GEMM epilogue (follow-up; prefill currently uses bias+RoPE fusion, not GEMM epilogue)
 
 ## Verification
 
-- [ ] `dotnet build Nivara.slnx -c Release`
-- [ ] Targeted tests for Silk/SmolLM/Qwen/RoPE parity (ask before running)
-- [ ] `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore`
-- [ ] Docs snippet gate if docs touched: `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~Nivara.Tests.Docs"` (ask before running)
-- [ ] Review branch as a whole and against TODO.md before deleting TODO.md (G2)
+- [x] `dotnet build Nivara.slnx -c Release` - passed
+- [x] `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore` - passed
+- [x] Docs gate: `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~Nivara.Tests.Docs"` - 66/66 passed
+- [ ] Targeted Silk/SmolLM/Qwen GPU parity tests - added `SilkRmsNormGemvRopeTests` ([Category("Gpu")]); requires GPU/OpenCL runtime to execute
+- [x] Review branch as a whole and against TODO.md before deleting TODO.md (G2)
 
 ## Notes / decisions
 
