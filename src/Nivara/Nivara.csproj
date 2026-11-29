@@ -14,10 +14,6 @@
     <PackageReleaseNotes>v1.5.4: Silk/OpenCL decode performance (subgroup GEMV, K-split, vload4, Option B MLP fusion, quantized INT8 block-32 decode weights), LoRA/SLM fine-tuning showcase (Qwen2.5/SmolLM causal-LM LoRA training on CPU and Silk iGPU, adapter bundles, ft-eval), autodiff freeze mechanism, Nivara.Samples loading helpers, plus docs consolidation. See CHANGELOG.md.</PackageReleaseNotes>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NoWarn>$(NoWarn);SYSLIB5001</NoWarn>
-    <!-- NU5104: this stable package transitively depends on prerelease packages
-         (Parquet.Net 6.1.1-pre.1 and the .NET 11 RC dependency set). Suppressed so
-         `dotnet pack` succeeds; revert once those dependencies ship stable. See ADR-003-style note. -->
-    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU5104</WarningsNotAsErrors>
   </PropertyGroup>
 
   <ItemGroup>
