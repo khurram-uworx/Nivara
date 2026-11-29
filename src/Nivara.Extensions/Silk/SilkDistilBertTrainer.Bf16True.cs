@@ -47,6 +47,9 @@ public sealed partial class SilkDistilBertTrainer
     {
     }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkDistilBertTrainer"/> class.
+    /// </summary>
     public SilkDistilBertTrainer(
         SilkRuntime runtime,
         BertConfig config,
@@ -103,6 +106,10 @@ public sealed partial class SilkDistilBertTrainer
         int trainableLayerCount = -1)
         => new SilkDistilBertTrainer(runtime, config, tensors, naming, maxBatch, maxSeqLen, trainableLayerCount, true);
 
+    /// <summary>
+    /// Creates true bf16.
+    /// </summary>
+    /// <returns>The result.</returns>
     public static SilkDistilBertTrainer CreateTrueBf16(
         SilkRuntime runtime, BertConfig config,
         Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors,
@@ -110,6 +117,10 @@ public sealed partial class SilkDistilBertTrainer
         bool freezeEncoder)
         => new SilkDistilBertTrainer(runtime, config, tensors, naming, maxBatch, maxSeqLen, freezeEncoder ? 0 : -1, true);
 
+    /// <summary>
+    /// Creates true bf16.
+    /// </summary>
+    /// <returns>The result.</returns>
     public static SilkDistilBertTrainer CreateTrueBf16(
         SilkRuntime runtime, BertConfig config,
         Dictionary<string, (ushort[] Data, int[] Shape)> tensors,
@@ -117,6 +128,10 @@ public sealed partial class SilkDistilBertTrainer
         int trainableLayerCount = -1)
         => new SilkDistilBertTrainer(runtime, config, tensors, naming, maxBatch, maxSeqLen, true, false, trainableLayerCount);
 
+    /// <summary>
+    /// Creates true bf16.
+    /// </summary>
+    /// <returns>The result.</returns>
     public static SilkDistilBertTrainer CreateTrueBf16(
         SilkRuntime runtime, BertConfig config,
         Dictionary<string, (ushort[] Data, int[] Shape)> tensors,

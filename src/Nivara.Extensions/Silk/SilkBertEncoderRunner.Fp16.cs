@@ -5,6 +5,9 @@ namespace Nivara.Silk;
 
 public sealed partial class SilkBertEncoderRunner
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkBertEncoderRunner"/> class.
+    /// </summary>
     public SilkBertEncoderRunner(
         SilkRuntime runtime,
         BertConfig config,

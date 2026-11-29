@@ -3,17 +3,47 @@ using System.Runtime.InteropServices;
 
 namespace Nivara.Silk;
 
+/// <summary>
+/// Specifies silk llama lo ra target values.
+/// </summary>
 [Flags]
 public enum SilkLlamaLoRATarget
 {
+    /// <summary>
+    /// Executes none.
+    /// </summary>
     None = 0,
+    /// <summary>
+    /// Executes q.
+    /// </summary>
     Q = 1,
+    /// <summary>
+    /// Executes k.
+    /// </summary>
     K = 2,
+    /// <summary>
+    /// Executes v.
+    /// </summary>
     V = 4,
+    /// <summary>
+    /// Executes o.
+    /// </summary>
     O = 8,
+    /// <summary>
+    /// Executes gate.
+    /// </summary>
     Gate = 16,
+    /// <summary>
+    /// Executes up.
+    /// </summary>
     Up = 32,
+    /// <summary>
+    /// Executes down.
+    /// </summary>
     Down = 64,
+    /// <summary>
+    /// Executes ffn.
+    /// </summary>
     FFN = Gate | Up | Down,
 }
 
@@ -25,56 +55,175 @@ public enum SilkLlamaLoRATarget
 /// </summary>
 public sealed class SilkLlamaLoRATrainer : IDisposable
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Options"/> class.
+    /// </summary>
+    /// <summary>
+    /// Represents options.
+    /// </summary>
     public sealed record Options(
+        /// <summary>
+        /// Executes vocab size.
+        /// </summary>
         int VocabSize,
+        /// <summary>
+        /// Executes hidden dim.
+        /// </summary>
         int HiddenDim,
+        /// <summary>
+        /// Executes intermediate dim.
+        /// </summary>
         int IntermediateDim,
+        /// <summary>
+        /// Executes num layers.
+        /// </summary>
         int NumLayers,
+        /// <summary>
+        /// Executes num heads.
+        /// </summary>
         int NumHeads,
+        /// <summary>
+        /// Executes num kv heads.
+        /// </summary>
         int NumKvHeads,
+        /// <summary>
+        /// Executes max seq len.
+        /// </summary>
         int MaxSeqLen,
+        /// <summary>
+        /// Executes rms norm eps.
+        /// </summary>
         float RmsNormEps = 1e-6f,
+        /// <summary>
+        /// Executes rope theta.
+        /// </summary>
         float RopeTheta = 10000f,
+        /// <summary>
+        /// Executes rank.
+        /// </summary>
         int Rank = 8,
+        /// <summary>
+        /// Executes alpha.
+        /// </summary>
         float Alpha = 16f,
+        /// <summary>
+        /// Executes targets.
+        /// </summary>
         SilkLlamaLoRATarget Targets = SilkLlamaLoRATarget.Q | SilkLlamaLoRATarget.V,
+        /// <summary>
+        /// Executes chunk vocab.
+        /// </summary>
         int ChunkVocab = 8192);
 
+    /// <summary>
+    /// Represents lora pair.
+    /// </summary>
     public sealed class LoraPair
     {
+        /// <summary>
+        /// Executes a.
+        /// </summary>
         public required nint A; // [in, rank]
+        /// <summary>
+        /// Executes b.
+        /// </summary>
         public required nint B; // [rank, out]
+        /// <summary>
+        /// Executes grad a.
+        /// </summary>
         public required nint GradA;
+        /// <summary>
+        /// Executes grad b.
+        /// </summary>
         public required nint GradB;
+        /// <summary>
+        /// Executes ma.
+        /// </summary>
         public required nint MA;
+        /// <summary>
+        /// Executes va.
+        /// </summary>
         public required nint VA;
+        /// <summary>
+        /// Executes mb.
+        /// </summary>
         public required nint MB;
+        /// <summary>
+        /// Executes vb.
+        /// </summary>
         public required nint VB;
+        /// <summary>
+        /// Executes in features.
+        /// </summary>
         public required int InFeatures;
+        /// <summary>
+        /// Executes out features.
+        /// </summary>
         public required int OutFeatures;
     }
 
+    /// <summary>
+    /// Represents layer weights.
+    /// </summary>
     public sealed class LayerWeights
     {
+        /// <summary>
+        /// Executes input norm w.
+        /// </summary>
         public required nint InputNormW;
+        /// <summary>
+        /// Executes post norm w.
+        /// </summary>
         public required nint PostNormW;
+        /// <summary>
+        /// Executes qw.
+        /// </summary>
         public required nint QW;
+        /// <summary>
+        /// Executes kw.
+        /// </summary>
         public required nint KW;
+        /// <summary>
+        /// Executes vw.
+        /// </summary>
         public required nint VW;
+        /// <summary>
+        /// Executes ow.
+        /// </summary>
         public required nint OW;
+        /// <summary>
+        /// Executes gate w.
+        /// </summary>
         public required nint GateW;
+        /// <summary>
+        /// Executes up w.
+        /// </summary>
         public required nint UpW;
+        /// <summary>
+        /// Executes down w.
+        /// </summary>
         public required nint DownW;
+        /// <summary>The q bias.</summary>
         public nint QBias;
+        /// <summary>The k bias.</summary>
         public nint KBias;
+        /// <summary>The v bias.</summary>
         public nint VBias;
+        /// <summary>The has qkv bias.</summary>
         public bool HasQkvBias;
+        /// <summary>The q lora.</summary>
         public LoraPair? QLora;
+        /// <summary>The k lora.</summary>
         public LoraPair? KLora;
+        /// <summary>The v lora.</summary>
         public LoraPair? VLora;
+        /// <summary>The o lora.</summary>
         public LoraPair? OLora;
+        /// <summary>The gate lora.</summary>
         public LoraPair? GateLora;
+        /// <summary>The up lora.</summary>
         public LoraPair? UpLora;
+        /// <summary>The down lora.</summary>
         public LoraPair? DownLora;
     }
 
@@ -145,6 +294,11 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
 
     bool disposed;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkLlamaLoRATrainer"/> class.
+    /// </summary>
+    /// <param name="runtime">The runtime.</param>
+    /// <param name="options">The options.</param>
     public SilkLlamaLoRATrainer(SilkRuntime runtime, Options options)
     {
         ArgumentNullException.ThrowIfNull(runtime);
@@ -169,8 +323,16 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         AllocateLayerActivations();
     }
 
+    /// <summary>Gets max seq len.</summary>
     public int MaxSeqLen => options.MaxSeqLen;
 
+    /// <summary>
+    /// Sets lora weights.
+    /// </summary>
+    /// <param name="layerIndex">The layer index.</param>
+    /// <param name="target">The target.</param>
+    /// <param name="aData">The a data.</param>
+    /// <param name="bData">The b data.</param>
     public void SetLoraWeights(int layerIndex, SilkLlamaLoRATarget target, float[] aData, float[] bData)
     {
         ThrowIfDisposed();
@@ -182,6 +344,11 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         runtime.Upload(pair.B, bData);
     }
 
+    /// <summary>
+    /// Executes download lora weights.
+    /// </summary>
+    /// <param name="A">The a.</param>
+    /// <param name="B">The b.</param>
     public (float[] A, float[] B) DownloadLoraWeights(int layerIndex, SilkLlamaLoRATarget target)
     {
         ThrowIfDisposed();
@@ -190,6 +357,11 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         return (runtime.Download(pair.A, pair.InFeatures * options.Rank), runtime.Download(pair.B, options.Rank * pair.OutFeatures));
     }
 
+    /// <summary>
+    /// Executes download lora grads.
+    /// </summary>
+    /// <param name="GradA">The grad a.</param>
+    /// <param name="GradB">The grad b.</param>
     public (float[] GradA, float[] GradB) DownloadLoraGrads(int layerIndex, SilkLlamaLoRATarget target)
     {
         ThrowIfDisposed();
@@ -198,6 +370,12 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         return (runtime.Download(pair.GradA, pair.InFeatures * options.Rank), runtime.Download(pair.GradB, options.Rank * pair.OutFeatures));
     }
 
+    /// <summary>
+    /// Saves adapter bundle.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <param name="baseModelId">The base model id.</param>
+    /// <param name="template">The template.</param>
     public void SaveAdapterBundle(string path, string baseModelId, string template)
     {
         ThrowIfDisposed();
@@ -226,6 +404,10 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         LoraSftAdapterBundle.Save(path, bundle);
     }
 
+    /// <summary>
+    /// Loads adapter bundle.
+    /// </summary>
+    /// <param name="path">The path.</param>
     public void LoadAdapterBundle(string path)
     {
         ThrowIfDisposed();
@@ -283,6 +465,10 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         _ => throw new ArgumentException($"Single target expected, got {target}.", nameof(target)),
     };
 
+    /// <summary>
+    /// Executes upload base weights.
+    /// </summary>
+    /// <param name="tensors">The tensors.</param>
     public void UploadBaseWeights(Dictionary<string, (float[] Data, int[] Shape)> tensors)
     {
         ThrowIfDisposed();
@@ -484,6 +670,9 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         return (loss, valid);
     }
 
+    /// <summary>
+    /// Executes zero lora gradients.
+    /// </summary>
     public void ZeroLoraGradients()
     {
         ThrowIfDisposed();
@@ -491,6 +680,13 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
             ZeroLayerLoraGrads(layers[i]);
     }
 
+    /// <summary>
+    /// Executes adam update lora.
+    /// </summary>
+    /// <param name="learningRate">The learning rate.</param>
+    /// <param name="weightDecay">The weight decay.</param>
+    /// <param name="beta1">The beta1.</param>
+    /// <param name="beta2">The beta2.</param>
     public void AdamUpdateLora(float learningRate, float weightDecay = 0f, float beta1 = 0.9f, float beta2 = 0.999f)
     {
         ThrowIfDisposed();
@@ -649,6 +845,9 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         SilkLauncher.AdamUpdate(runtime, p.B, p.GradB, p.MB, p.VB, lr, c1, c2, 1e-8f, weightDecay, options.Rank * p.OutFeatures);
     }
 
+    /// <summary>
+    /// Releases resources used by this instance.
+    /// </summary>
     public void Dispose()
     {
         if (disposed) return;

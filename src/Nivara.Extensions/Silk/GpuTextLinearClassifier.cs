@@ -65,11 +65,20 @@ public sealed class GpuTextLinearClassifier : IDisposable
     int adamStep;
     bool disposed;
 
+    /// <summary>Gets device name.</summary>
     public string DeviceName => runtime.DeviceName;
 
     /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
     public string DeviceDescription => runtime.DeviceDescription;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GpuTextLinearClassifier"/> class.
+    /// </summary>
+    /// <param name="vocabSize">The vocab size.</param>
+    /// <param name="embeddingDim">The embedding dim.</param>
+    /// <param name="hiddenDim">The hidden dim.</param>
+    /// <param name="seed">The seed.</param>
+    /// <param name="numClasses">The num classes.</param>
     public GpuTextLinearClassifier(int vocabSize, int embeddingDim, int hiddenDim, int seed = 42, int numClasses = 2)
     {
         if (numClasses < 2) throw new ArgumentOutOfRangeException(nameof(numClasses));
@@ -125,6 +134,9 @@ public sealed class GpuTextLinearClassifier : IDisposable
 
     float NextFloat(float min, float max) => min + (float)rng.NextDouble() * (max - min);
 
+    /// <summary>
+    /// Sets weights.
+    /// </summary>
     public void SetWeights(float[] embeddingWeights, float[] fc1Weights, float[] fc1Biases,
         float[] fc2Weights, float[] fc2Biases)
     {
@@ -191,10 +203,30 @@ public sealed class GpuTextLinearClassifier : IDisposable
         Array.Copy(fc2Biases, fc2Bias, fc2Bias.Length);
     }
 
+    /// <summary>
+    /// Executes export embedding.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportEmbedding() { ThrowIfDisposed(); var emb = runtime.Download(embBuf, embedding.Length); emb.CopyTo(embedding, 0); var a = new float[embedding.Length]; Array.Copy(embedding, a, a.Length); return a; }
+    /// <summary>
+    /// Executes export fc1 weight.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportFc1Weight() { ThrowIfDisposed(); var a = new float[fc1Weight.Length]; Array.Copy(fc1Weight, a, a.Length); return a; }
+    /// <summary>
+    /// Executes export fc1 bias.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportFc1Bias() { ThrowIfDisposed(); var a = new float[fc1Bias.Length]; Array.Copy(fc1Bias, a, a.Length); return a; }
+    /// <summary>
+    /// Executes export fc2 weight.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportFc2Weight() { ThrowIfDisposed(); var a = new float[fc2Weight.Length]; Array.Copy(fc2Weight, a, a.Length); return a; }
+    /// <summary>
+    /// Executes export fc2 bias.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportFc2Bias() { ThrowIfDisposed(); var a = new float[fc2Bias.Length]; Array.Copy(fc2Bias, a, a.Length); return a; }
 
     /// <summary>All weights transposed into the CPU <c>Module</c> layout.</summary>
@@ -255,6 +287,10 @@ public sealed class GpuTextLinearClassifier : IDisposable
             batchSize, hiddenDim, numClasses);
     }
 
+    /// <summary>
+    /// Runs the forward pass.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] Forward(int[] tokenIds, int batchSize, int seqLen,
         out float[] pooledOut, out float[] hiddenOut)
     {
@@ -266,6 +302,13 @@ public sealed class GpuTextLinearClassifier : IDisposable
         return runtime.Download(logitsBuf.Handle, batchSize * numClasses);
     }
 
+    /// <summary>
+    /// Runs the forward pass.
+    /// </summary>
+    /// <param name="tokenIds">The token ids.</param>
+    /// <param name="batchSize">The batch size.</param>
+    /// <param name="seqLen">The seq len.</param>
+    /// <returns>The result.</returns>
     public float[] Forward(int[] tokenIds, int batchSize, int seqLen)
     {
         ThrowIfDisposed();
@@ -273,6 +316,12 @@ public sealed class GpuTextLinearClassifier : IDisposable
         return runtime.Download(logitsBuf.Handle, batchSize * numClasses);
     }
 
+    /// <summary>
+    /// Executes predict.
+    /// </summary>
+    /// <param name="tokenIds">The token ids.</param>
+    /// <param name="seqLen">The seq len.</param>
+    /// <returns>The result.</returns>
     public int[] Predict(int[] tokenIds, int seqLen)
     {
         ThrowIfDisposed();
@@ -472,6 +521,9 @@ public sealed class GpuTextLinearClassifier : IDisposable
         tokenIdCap = count;
     }
 
+    /// <summary>
+    /// Releases resources used by this instance.
+    /// </summary>
     public void Dispose()
     {
         if (disposed) return;

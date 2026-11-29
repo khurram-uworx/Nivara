@@ -3,8 +3,17 @@ namespace Nivara.AI;
 /// <summary>Question types the Laya head discriminates between.</summary>
 public enum LayaQuestionType
 {
+    /// <summary>
+    /// Executes choice.
+    /// </summary>
     Choice = 0,
+    /// <summary>
+    /// Executes score.
+    /// </summary>
     Score = 1,
+    /// <summary>
+    /// Executes noul.
+    /// </summary>
     Noul = 2
 }
 
@@ -22,7 +31,9 @@ public readonly record struct LayaChoiceOption(string Key, string? Description);
 /// </summary>
 public sealed record LayaQuestion
 {
+    /// <summary>Gets or sets id.</summary>
     public required string Id { get; init; }
+    /// <summary>Gets or sets type.</summary>
     public required LayaQuestionType Type { get; init; }
 
     /// <summary>The question text. The reference stringifies it, so it is a string here.</summary>
@@ -55,6 +66,7 @@ public sealed record LayaQuestion
 /// <summary>One built prompt: the token ids and the per-option marker positions within them.</summary>
 public readonly record struct LayaSequence(int[] Ids, int[] Markers)
 {
+    /// <summary>Gets length.</summary>
     public int Length => Ids.Length;
 }
 

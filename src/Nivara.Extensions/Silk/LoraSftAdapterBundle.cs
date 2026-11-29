@@ -16,37 +16,52 @@ namespace Nivara.Silk;
 /// </remarks>
 public sealed class LoraSftAdapterBundle
 {
+    /// <summary>The format id constant.</summary>
     public const string FormatId = "nivara-lora-sft-adapters-v1";
 
+    /// <summary>Gets or sets format.</summary>
     [JsonPropertyName("format")]
     public string Format { get; set; } = FormatId;
 
+    /// <summary>Gets or sets base model id.</summary>
     [JsonPropertyName("baseModelId")]
     public string BaseModelId { get; set; } = "";
 
+    /// <summary>Gets or sets template.</summary>
     [JsonPropertyName("template")]
     public string Template { get; set; } = "";
 
+    /// <summary>Gets or sets rank.</summary>
     [JsonPropertyName("rank")]
     public int Rank { get; set; }
 
+    /// <summary>Gets or sets alpha.</summary>
     [JsonPropertyName("alpha")]
     public float Alpha { get; set; }
 
+    /// <summary>Gets or sets targets.</summary>
     [JsonPropertyName("targets")]
     public string Targets { get; set; } = "";
 
+    /// <summary>Gets or sets trainable params.</summary>
     [JsonPropertyName("trainableParams")]
     public int TrainableParams { get; set; }
 
+    /// <summary>Gets or sets adapters.</summary>
     [JsonPropertyName("adapters")]
     public LoraSftAdapterEntry[] Adapters { get; set; } = [];
 
+    /// <summary>Gets serializer options.</summary>
     public static JsonSerializerOptions SerializerOptions { get; } = new()
     {
         WriteIndented = true,
     };
 
+    /// <summary>
+    /// Saves the data.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <param name="bundle">The bundle.</param>
     public static void Save(string path, LoraSftAdapterBundle bundle)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -56,6 +71,11 @@ public sealed class LoraSftAdapterBundle
         File.WriteAllText(path, JsonSerializer.Serialize(bundle, SerializerOptions));
     }
 
+    /// <summary>
+    /// Loads the data.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <returns>The result.</returns>
     public static LoraSftAdapterBundle Load(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -77,6 +97,11 @@ public sealed class LoraSftAdapterBundle
         return bundle;
     }
 
+    /// <summary>
+    /// Executes sha256.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <returns>The result.</returns>
     public static byte[] Sha256(string path)
     {
         using var sha = System.Security.Cryptography.SHA256.Create();
@@ -85,26 +110,36 @@ public sealed class LoraSftAdapterBundle
     }
 }
 
+/// <summary>
+/// Represents lora sft adapter entry.
+/// </summary>
 public sealed class LoraSftAdapterEntry
 {
+    /// <summary>Gets or sets index.</summary>
     [JsonPropertyName("index")]
     public int Index { get; set; }
 
+    /// <summary>Gets or sets layer.</summary>
     [JsonPropertyName("layer")]
     public int Layer { get; set; } = -1;
 
+    /// <summary>Gets or sets target.</summary>
     [JsonPropertyName("target")]
     public string Target { get; set; } = "";
 
+    /// <summary>Gets or sets a shape.</summary>
     [JsonPropertyName("aShape")]
     public int[] AShape { get; set; } = [];
 
+    /// <summary>Gets or sets b shape.</summary>
     [JsonPropertyName("bShape")]
     public int[] BShape { get; set; } = [];
 
+    /// <summary>Gets or sets a.</summary>
     [JsonPropertyName("a")]
     public string A { get; set; } = "";
 
+    /// <summary>Gets or sets b.</summary>
     [JsonPropertyName("b")]
     public string B { get; set; } = "";
 }

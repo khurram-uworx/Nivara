@@ -54,11 +54,25 @@ public sealed class LoRALinear<T> : Module<T> where T : struct, IFloatingPointIe
     /// <summary>Gets whether the adapter has been merged into the base.</summary>
     public bool IsMerged => merged;
 
+    /// <summary>
+    /// Creates a new <see cref="LoRALinear{T}"/> with a fresh frozen base layer.
+    /// </summary>
+    /// <param name="inFeatures">The number of input features.</param>
+    /// <param name="outFeatures">The number of output features.</param>
+    /// <param name="r">The adapter rank.</param>
+    /// <param name="alpha">The adapter scaling factor; defaults to 16 when not specified.</param>
+    /// <param name="useBias">Whether the base layer includes a bias term.</param>
     public LoRALinear(int inFeatures, int outFeatures, int r = 8, T? alpha = null, bool useBias = true)
         : this(new Linear<T>(inFeatures, outFeatures, useBias), r, alpha)
     {
     }
 
+    /// <summary>
+    /// Wraps an existing base linear layer with a LoRA adapter.
+    /// </summary>
+    /// <param name="baseLinear">The base linear layer to adapt.</param>
+    /// <param name="r">The adapter rank.</param>
+    /// <param name="alpha">The adapter scaling factor; defaults to 16 when not specified.</param>
     public LoRALinear(Linear<T> baseLinear, int r = 8, T? alpha = null)
     {
         if (baseLinear is null) throw new ArgumentNullException(nameof(baseLinear));
@@ -89,6 +103,11 @@ public sealed class LoRALinear<T> : Module<T> where T : struct, IFloatingPointIe
         RegisterParameters(b);
     }
 
+    /// <summary>
+    /// Applies the base linear transform plus the LoRA adapter delta.
+    /// </summary>
+    /// <param name="input">The input tensor.</param>
+    /// <returns>The adapted output tensor.</returns>
     public override ReverseGradTensor<T> Forward(ReverseGradTensor<T> input)
     {
         if (input is null) throw new ArgumentNullException(nameof(input));
@@ -202,11 +221,25 @@ public sealed class LoRALinear<TModel, TWeight> : Module<TModel>
     /// <summary>Gets whether the adapter has been merged into the base.</summary>
     public bool IsMerged => merged;
 
+    /// <summary>
+    /// Creates a new LoRA adapter with a fresh frozen base layer.
+    /// </summary>
+    /// <param name="inFeatures">The number of input features.</param>
+    /// <param name="outFeatures">The number of output features.</param>
+    /// <param name="r">The adapter rank.</param>
+    /// <param name="alpha">The adapter scaling factor; defaults to 16 when not specified.</param>
+    /// <param name="useBias">Whether the base layer includes a bias term.</param>
     public LoRALinear(int inFeatures, int outFeatures, int r = 8, TModel? alpha = null, bool useBias = true)
         : this(new Linear<TModel, TWeight>(inFeatures, outFeatures, useBias), r, alpha)
     {
     }
 
+    /// <summary>
+    /// Wraps an existing base linear layer with a LoRA adapter.
+    /// </summary>
+    /// <param name="baseLinear">The base linear layer to adapt.</param>
+    /// <param name="r">The adapter rank.</param>
+    /// <param name="alpha">The adapter scaling factor; defaults to 16 when not specified.</param>
     public LoRALinear(Linear<TModel, TWeight> baseLinear, int r = 8, TModel? alpha = null)
     {
         if (baseLinear is null) throw new ArgumentNullException(nameof(baseLinear));
@@ -236,6 +269,11 @@ public sealed class LoRALinear<TModel, TWeight> : Module<TModel>
         RegisterParameters(b);
     }
 
+    /// <summary>
+    /// Applies the base linear transform plus the LoRA adapter delta.
+    /// </summary>
+    /// <param name="input">The input tensor.</param>
+    /// <returns>The adapted output tensor.</returns>
     public override ReverseGradTensor<TModel> Forward(ReverseGradTensor<TModel> input)
     {
         if (input is null) throw new ArgumentNullException(nameof(input));

@@ -2,11 +2,54 @@ using System.Runtime.InteropServices;
 
 namespace Nivara.Silk;
 
+/// <summary>
+/// Represents silk lora adapter loader.
+/// </summary>
 public static class SilkLoraAdapterLoader
 {
+    /// <summary>
+    /// Executes out features.
+    /// </summary>
+    /// <summary>
+    /// Executes in features.
+    /// </summary>
+    /// <summary>
+    /// Executes target.
+    /// </summary>
+    /// <summary>
+    /// Executes layer.
+    /// </summary>
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ExpectedSlot"/> class.
+    /// </summary>
+    /// <summary>
+    /// Represents expected slot.
+    /// </summary>
     public readonly record struct ExpectedSlot(int Layer, SilkLlamaLoRATarget Target, int InFeatures, int OutFeatures);
+    /// <summary>
+    /// Executes b.
+    /// </summary>
+    /// <summary>
+    /// Executes a.
+    /// </summary>
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ParsedAdapter"/> class.
+    /// </summary>
+    /// <summary>
+    /// Represents parsed adapter.
+    /// </summary>
     public readonly record struct ParsedAdapter(float[] A, float[] B);
 
+    /// <summary>
+    /// Executes build expected slots.
+    /// </summary>
+    /// <param name="targets">The targets.</param>
+    /// <param name="numLayers">The num layers.</param>
+    /// <param name="hiddenDim">The hidden dim.</param>
+    /// <param name="qDim">The q dim.</param>
+    /// <param name="kvDim">The kv dim.</param>
+    /// <param name="intermediateDim">The intermediate dim.</param>
+    /// <returns>The result.</returns>
     public static IReadOnlyList<ExpectedSlot> BuildExpectedSlots(SilkLlamaLoRATarget targets, int numLayers, int hiddenDim, int qDim, int kvDim, int intermediateDim)
     {
         var slots = new List<ExpectedSlot>();
@@ -23,6 +66,11 @@ public static class SilkLoraAdapterLoader
         return slots;
     }
 
+    /// <summary>
+    /// Executes parse targets.
+    /// </summary>
+    /// <param name="targets">The targets.</param>
+    /// <returns>The result.</returns>
     public static SilkLlamaLoRATarget ParseTargets(string targets)
     {
         var result = SilkLlamaLoRATarget.None;
@@ -47,6 +95,12 @@ public static class SilkLoraAdapterLoader
         return result;
     }
 
+    /// <summary>
+    /// Executes validate and parse.
+    /// </summary>
+    /// <param name="bundle">The bundle.</param>
+    /// <param name="expected">The expected.</param>
+    /// <returns>The result.</returns>
     public static ParsedAdapter[] ValidateAndParse(LoraSftAdapterBundle bundle, IReadOnlyList<ExpectedSlot> expected)
     {
         ArgumentNullException.ThrowIfNull(bundle);

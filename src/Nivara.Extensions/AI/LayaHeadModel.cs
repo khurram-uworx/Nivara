@@ -48,12 +48,33 @@ namespace Nivara.AI;
 /// </remarks>
 public class LayaHeadLayer<TModel, TWeight> : Module<TModel> where TModel : struct, IFloatingPointIeee754<TModel> where TWeight : struct, IFloatingPointIeee754<TWeight>
 {
+    /// <summary>The norm1.</summary>
     public readonly LayerNorm<TModel> norm1;
+    /// <summary>
+    /// Executes attn.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly BertSelfAttention<TModel, TWeight> attn;
+    /// <summary>The norm2.</summary>
     public readonly LayerNorm<TModel> norm2;
+    /// <summary>
+    /// Executes linear1.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Linear<TModel, TWeight> linear1;
+    /// <summary>
+    /// Executes linear2.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Linear<TModel, TWeight> linear2;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="LayaHeadLayer"/> class.
+    /// </summary>
+    /// <param name="hiddenSize">The hidden size.</param>
+    /// <param name="intermediateSize">The intermediate size.</param>
+    /// <param name="numHeads">The num heads.</param>
+    /// <param name="eps">The eps.</param>
     public LayaHeadLayer(int hiddenSize, int intermediateSize, int numHeads, float eps)
         : this(hiddenSize, intermediateSize, numHeads, eps, false)
     {
@@ -88,6 +109,7 @@ public class LayaHeadLayer<TModel, TWeight> : Module<TModel> where TModel : stru
         RegisterModules(norm1, attn, norm2, linear1, linear2);
     }
 
+    /// <inheritdoc />
     public override ReverseGradTensor<TModel> Forward(ReverseGradTensor<TModel> input) => Forward(input, null);
 
     /// <param name="input">Hidden state of shape <c>[seqLen, hiddenSize]</c>.</param>
@@ -107,6 +129,12 @@ public class LayaHeadLayer<TModel, TWeight> : Module<TModel> where TModel : stru
         return ReverseGradOperations.Add(hidden, ffn);
     }
 
+    /// <summary>
+    /// Runs the forward pass.
+    /// </summary>
+    /// <param name="input">The input.</param>
+    /// <param name="validLength">The valid length.</param>
+    /// <returns>The result.</returns>
     public ReverseGradTensor<TModel> Forward(ReverseGradTensor<TModel> input, int validLength)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -221,16 +249,36 @@ public class LayaDecisionHead<TModel, TWeight> : Module<TModel> where TModel : s
 
     // The two <c>nn.Sequential</c> blocks, held as parts so the load sites name the checkpoint keys
     // directly. Both default activations are nn.GELU (exact), unlike the head layers' ReLU.
+    /// <summary>The scorer norm.</summary>
     public readonly LayerNorm<TModel> scorerNorm;
+    /// <summary>
+    /// Executes scorer hidden.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Linear<TModel, TWeight> scorerHidden;
+    /// <summary>
+    /// Executes scorer out.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Linear<TModel, TWeight> scorerOut;
+    /// <summary>
+    /// Executes act input.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Linear<TModel, TWeight> actInput;
+    /// <summary>
+    /// Executes act out.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Linear<TModel, TWeight> actOut;
 
     readonly TModel[] checkpointTemperature;
 
+    /// <summary>Gets hidden size.</summary>
     public int HiddenSize => typeEmb.EmbeddingDim;
+    /// <summary>Gets head layer count.</summary>
     public int HeadLayerCount => headLayers.Length;
+    /// <summary>Gets num heads.</summary>
     public int NumHeads { get; }
 
     /// <summary>
@@ -239,6 +287,13 @@ public class LayaDecisionHead<TModel, TWeight> : Module<TModel> where TModel : s
     /// </summary>
     public IReadOnlyList<TModel> CheckpointTemperature => checkpointTemperature;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="LayaDecisionHead"/> class.
+    /// </summary>
+    /// <param name="hiddenSize">The hidden size.</param>
+    /// <param name="headLayerCount">The head layer count.</param>
+    /// <param name="actClassCount">The act class count.</param>
+    /// <param name="eps">The eps.</param>
     public LayaDecisionHead(int hiddenSize, int headLayerCount = 2, int actClassCount = 2, float eps = 1e-5f)
         : this(hiddenSize, headLayerCount, actClassCount, eps, false)
     {
@@ -296,6 +351,7 @@ public class LayaDecisionHead<TModel, TWeight> : Module<TModel> where TModel : s
             RegisterModules(layer);
     }
 
+    /// <inheritdoc />
     public override ReverseGradTensor<TModel> Forward(ReverseGradTensor<TModel> input)
         => throw new NotSupportedException(
             "The decision head needs the question type, the marker positions and the valid length. " +

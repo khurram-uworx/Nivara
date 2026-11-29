@@ -117,15 +117,15 @@ public sealed class TransformerBlock<T> : Module<T> where T : struct, IFloatingP
         return tensor;
     }
 
-    /// <summary>
-    /// Runs attention, residual add, MLP, and a final residual add over the input.
-    /// </summary>
-    /// <param name="input">The input tensor</param>
-    /// <returns>The block output</returns>
     /// <inheritdoc />
     public override string ExportToOnnx(IOnnxExportContext<T> context, string inputName)
         => context.TransformerBlock(inputName, this, 0); // sequence length resolved from graph shape inside
 
+    /// <summary>
+    /// Runs attention, residual add, MLP, and a final residual add over the input.
+    /// </summary>
+    /// <param name="input">The input tensor.</param>
+    /// <returns>The block output tensor.</returns>
     public override ReverseGradTensor<T> Forward(ReverseGradTensor<T> input)
     {
         if (input == null) throw new ArgumentNullException(nameof(input));

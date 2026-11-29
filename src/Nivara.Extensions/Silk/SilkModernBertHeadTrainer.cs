@@ -1,5 +1,8 @@
 namespace Nivara.Silk;
 
+/// <summary>
+/// Represents silk modern bert head trainer.
+/// </summary>
 public sealed class SilkModernBertHeadTrainer : IDisposable
 {
     const float Beta1 = 0.9f;
@@ -25,6 +28,12 @@ public sealed class SilkModernBertHeadTrainer : IDisposable
     float[]? lastHiddenAct;
     float[]? lastLogits;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkModernBertHeadTrainer"/> class.
+    /// </summary>
+    /// <param name="runtime">The runtime.</param>
+    /// <param name="hiddenDim">The hidden dim.</param>
+    /// <param name="numClasses">The num classes.</param>
     public SilkModernBertHeadTrainer(SilkRuntime runtime, int hiddenDim, int numClasses)
     {
         ArgumentNullException.ThrowIfNull(runtime);
@@ -42,11 +51,17 @@ public sealed class SilkModernBertHeadTrainer : IDisposable
         logitsBuf = runtime.Allocate(numClasses);
     }
 
+    /// <summary>Gets device name.</summary>
     public string DeviceName => runtime.DeviceName;
 
     /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
     public string DeviceDescription => runtime.DeviceDescription;
 
+    /// <summary>
+    /// Runs the forward pass.
+    /// </summary>
+    /// <param name="clsVector">The cls vector.</param>
+    /// <returns>The result.</returns>
     public float[] Forward(float[] clsVector)
     {
         ThrowIfDisposed();
@@ -67,6 +82,10 @@ public sealed class SilkModernBertHeadTrainer : IDisposable
         return (float[])lastLogits.Clone();
     }
 
+    /// <summary>
+    /// Executes backward.
+    /// </summary>
+    /// <param name="dLogits">The d logits.</param>
     public void Backward(ReadOnlySpan<float> dLogits)
     {
         ThrowIfDisposed();
@@ -123,6 +142,11 @@ public sealed class SilkModernBertHeadTrainer : IDisposable
         runtime.Upload(weights.HiddenGradB, hiddenGradB);
     }
 
+    /// <summary>
+    /// Executes adam update.
+    /// </summary>
+    /// <param name="learningRate">The learning rate.</param>
+    /// <param name="weightDecay">The weight decay.</param>
     public void AdamUpdate(float learningRate, float weightDecay)
     {
         ThrowIfDisposed();
@@ -136,6 +160,9 @@ public sealed class SilkModernBertHeadTrainer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Executes zero gradients.
+    /// </summary>
     public void ZeroGradients()
     {
         ThrowIfDisposed();
@@ -146,8 +173,16 @@ public sealed class SilkModernBertHeadTrainer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Executes export checkpoint.
+    /// </summary>
+    /// <param name="Data">The data.</param>
+    /// <param name="Shape">The shape.</param>
     public Dictionary<string, (float[] Data, int[] Shape)> ExportCheckpoint() => weights.Export();
 
+    /// <summary>
+    /// Releases resources used by this instance.
+    /// </summary>
     public void Dispose()
     {
         if (disposed) return;

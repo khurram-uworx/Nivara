@@ -5,8 +5,15 @@ using System.Runtime.CompilerServices;
 
 namespace Nivara.Streamix;
 
+/// <summary>
+/// Represents nivara flux.
+/// </summary>
 public static class NivaraFlux
 {
+    /// <summary>
+    /// Executes to flux.
+    /// </summary>
+    /// <returns>The result.</returns>
     public static IFlux<NivaraFrame> ToFlux(
         this QueryFrame queryFrame,
         int chunkSize = 65536,
@@ -24,9 +31,19 @@ public static class NivaraFlux
             : flux;
     }
 
+    /// <summary>
+    /// Executes to flux.
+    /// </summary>
+    /// <param name="frame">The frame.</param>
+    /// <param name="name">The name.</param>
+    /// <returns>The result.</returns>
     public static IFlux<NivaraFrame> ToFlux(this NivaraFrame frame, string? name = null)
         => frame.AsQueryFrame().ToFlux(channelCapacity: 0, name: name);
 
+    /// <summary>
+    /// Executes to flux rows.
+    /// </summary>
+    /// <returns>The result.</returns>
     public static IFlux<NivaraRow> ToFluxRows(
         this QueryFrame queryFrame,
         int chunkSize = 65536,
@@ -37,12 +54,20 @@ public static class NivaraFlux
         return Flux.From(EnumerateRows(queryFrame, chunkSize, ct));
     }
 
+    /// <summary>
+    /// Executes to flux rows.
+    /// </summary>
+    /// <returns>The result.</returns>
     public static IFlux<NivaraRow> ToFluxRows(
         this NivaraFrame frame,
         int chunkSize = 65536,
         CancellationToken ct = default)
         => frame.AsQueryFrame().ToFluxRows(chunkSize, ct);
 
+    /// <summary>
+    /// Executes to nivara frame async.
+    /// </summary>
+    /// <returns>The result.</returns>
     public static async Task<NivaraFrame> ToNivaraFrameAsync(
         this IFlux<NivaraFrame> stream,
         CancellationToken ct = default)
@@ -53,6 +78,10 @@ public static class NivaraFlux
         return NivaraFrameExtensions.ConcatenateVertical(frames);
     }
 
+    /// <summary>
+    /// Executes to nivara frame async.
+    /// </summary>
+    /// <returns>The result.</returns>
     public static async Task<NivaraFrame> ToNivaraFrameAsync(
         this IFlux<NivaraRow> stream,
         CancellationToken ct = default)
@@ -63,6 +92,10 @@ public static class NivaraFlux
         return RowsToFrame(rows);
     }
 
+    /// <summary>
+    /// Executes to nivara frame async.
+    /// </summary>
+    /// <returns>The result.</returns>
     public static async Task<NivaraFrame> ToNivaraFrameAsync(
         this IFlux<Timestamped<NivaraRow>> stream,
         CancellationToken ct = default)
@@ -75,6 +108,10 @@ public static class NivaraFlux
         return RowsToFrame(rows);
     }
 
+    /// <summary>
+    /// Executes to flux with timestamp.
+    /// </summary>
+    /// <returns>The result.</returns>
     public static IFlux<Timestamped<NivaraRow>> ToFluxWithTimestamp(
         this QueryFrame queryFrame,
         Func<NivaraRow, DateTimeOffset> timestampSelector,
@@ -89,12 +126,20 @@ public static class NivaraFlux
         return name is not null ? timestamped.Named(name) : timestamped;
     }
 
+    /// <summary>
+    /// Executes to flux with timestamp.
+    /// </summary>
+    /// <returns>The result.</returns>
     public static IFlux<Timestamped<NivaraRow>> ToFluxWithTimestamp(
         this NivaraFrame frame,
         Func<NivaraRow, DateTimeOffset> timestampSelector,
         string? name = null)
         => frame.AsQueryFrame().ToFluxWithTimestamp(timestampSelector, name: name);
 
+    /// <summary>
+    /// Executes to flux with timestamp.
+    /// </summary>
+    /// <returns>The result.</returns>
     public static IFlux<Timestamped<NivaraRow>> ToFluxWithTimestamp(
         this QueryFrame queryFrame,
         string timestampColumn,
@@ -110,6 +155,10 @@ public static class NivaraFlux
             name);
     }
 
+    /// <summary>
+    /// Executes to flux with timestamp.
+    /// </summary>
+    /// <returns>The result.</returns>
     public static IFlux<Timestamped<NivaraRow>> ToFluxWithTimestamp(
         this NivaraFrame frame,
         string timestampColumn,
@@ -123,6 +172,10 @@ public static class NivaraFlux
             name: name);
     }
 
+    /// <summary>
+    /// Executes buffer by count.
+    /// </summary>
+    /// <returns>The result.</returns>
     public static IFlux<IList<NivaraRow>> BufferByCount(
         this IFlux<NivaraRow> stream,
         int count,
@@ -134,6 +187,10 @@ public static class NivaraFlux
         return stream.Buffer(count);
     }
 
+    /// <summary>
+    /// Executes buffer frames.
+    /// </summary>
+    /// <returns>The result.</returns>
     public static IFlux<NivaraFrame> BufferFrames(
         this IFlux<NivaraRow> stream,
         int batchSize,

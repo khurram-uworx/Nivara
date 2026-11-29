@@ -5,8 +5,14 @@ using System.Numerics;
 
 namespace Nivara.AI;
 
+/// <summary>
+/// Represents state dict loader.
+/// </summary>
 public static class StateDictLoader
 {
+    /// <summary>
+    /// Loads embed.
+    /// </summary>
     public static void LoadEmbed<TModel, TWeight>(
         Embedding<TModel> embed,
         Dictionary<string, (TWeight[] Data, int[] Shape)> tensors,
@@ -21,6 +27,9 @@ public static class StateDictLoader
         embed.LoadStateDict(new Dictionary<string, ReverseGradTensor<TModel>> { ["Weight"] = tensor });
     }
 
+    /// <summary>
+    /// Loads linear.
+    /// </summary>
     public static void LoadLinear<TModel, TWeight>(
         Linear<TModel> linear,
         Dictionary<string, (TWeight[] Data, int[] Shape)> tensors,
@@ -179,6 +188,9 @@ public static class StateDictLoader
         linear.LoadStateDict(state);
     }
 
+    /// <summary>
+    /// Loads layer norm.
+    /// </summary>
     public static void LoadLayerNorm<TModel, TWeight>(
         LayerNorm<TModel> ln,
         Dictionary<string, (TWeight[] Data, int[] Shape)> tensors,
@@ -211,6 +223,9 @@ public static class StateDictLoader
         if (dict.Count > 0) ln.LoadStateDict(dict);
     }
 
+    /// <summary>
+    /// Loads rms norm.
+    /// </summary>
     public static void LoadRMSNorm<TModel, TWeight>(
         RMSNorm<TModel> rms,
         Dictionary<string, (TWeight[] Data, int[] Shape)> tensors,
@@ -227,6 +242,9 @@ public static class StateDictLoader
 
     // --- Mixed-target (storage dtype preserved) overloads ----------------------
 
+    /// <summary>
+    /// Loads embed.
+    /// </summary>
     public static void LoadEmbed<TModel, TWeight>(
         Embedding<TModel, TWeight> embed,
         Dictionary<string, (TWeight[] Data, int[] Shape)> tensors,
@@ -241,6 +259,9 @@ public static class StateDictLoader
         embed.BindWeight(ReverseGradTensor<TWeight>.FromMatrix(t.Data, t.Shape[0], t.Shape[1], requiresGrad));
     }
 
+    /// <summary>
+    /// Loads linear.
+    /// </summary>
     public static void LoadLinear<TModel, TWeight>(
         Linear<TModel, TWeight> linear,
         Dictionary<string, (TWeight[] Data, int[] Shape)> tensors,
@@ -279,6 +300,9 @@ public static class StateDictLoader
         if (state.Count > 0) linear.LoadStateDict(state);
     }
 
+    /// <summary>
+    /// Loads linear slice.
+    /// </summary>
     public static void LoadLinearSlice<TModel, TWeight>(
         Linear<TModel, TWeight> linear,
         Dictionary<string, (TWeight[] Data, int[] Shape)> tensors,
@@ -313,6 +337,9 @@ public static class StateDictLoader
         linear.BindWeight(new ReverseGradTensor<TWeight>(column, requiresGrad, new[] { rowCount, inFeatures }));
     }
 
+    /// <summary>
+    /// Loads fused linear slice.
+    /// </summary>
     public static void LoadFusedLinearSlice<TModel, TWeight>(
         Linear<TModel, TWeight> linear,
         Dictionary<string, (TWeight[] Data, int[] Shape)> tensors,
@@ -353,6 +380,9 @@ public static class StateDictLoader
         };
         linear.LoadStateDict(state);
     }
+    /// <summary>
+    /// Loads embed widened.
+    /// </summary>
     public static void LoadEmbedWidened<TModel, TWeight>(
         Embedding<TModel, TModel> embed,
         Dictionary<string, (TWeight[] Data, int[] Shape)> tensors,
@@ -367,6 +397,9 @@ public static class StateDictLoader
         embed.LoadStateDict(new Dictionary<string, ReverseGradTensor<TModel>> { ["Weight"] = tensor });
     }
 
+    /// <summary>
+    /// Loads linear widened.
+    /// </summary>
     public static void LoadLinearWidened<TModel, TWeight>(
         Linear<TModel, TModel> linear,
         Dictionary<string, (TWeight[] Data, int[] Shape)> tensors,

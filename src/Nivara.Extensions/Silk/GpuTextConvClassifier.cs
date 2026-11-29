@@ -83,6 +83,7 @@ public sealed class GpuTextConvClassifier : IDisposable
     int adamStep;
     bool disposed;
 
+    /// <summary>Gets device name.</summary>
     public string DeviceName => runtime.DeviceName;
 
     /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
@@ -91,6 +92,15 @@ public sealed class GpuTextConvClassifier : IDisposable
     int KernelSize(int branch) => kernelSizes[branch];
     int ConvWeightLen(int k) => BranchChannels * embeddingDim * k;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GpuTextConvClassifier"/> class.
+    /// </summary>
+    /// <param name="vocabSize">The vocab size.</param>
+    /// <param name="embeddingDim">The embedding dim.</param>
+    /// <param name="hiddenDim">The hidden dim.</param>
+    /// <param name="seqLen">The seq len.</param>
+    /// <param name="seed">The seed.</param>
+    /// <param name="numClasses">The num classes.</param>
     public GpuTextConvClassifier(int vocabSize, int embeddingDim, int hiddenDim, int seqLen, int seed = 42, int numClasses = 2)
     {
         if (numClasses < 2) throw new ArgumentOutOfRangeException(nameof(numClasses));
@@ -315,16 +325,60 @@ public sealed class GpuTextConvClassifier : IDisposable
         Array.Copy(fc2Biases, fc2B, fc2B.Length);
     }
 
+    /// <summary>
+    /// Executes export embedding.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportEmbedding() { ThrowIfDisposed(); runtime.Download(embBuf, embedding.Length).CopyTo(embedding, 0); var a = new float[embedding.Length]; Array.Copy(embedding, a, a.Length); return a; }
+    /// <summary>
+    /// Executes export conv1 weight.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportConv1Weight() { ThrowIfDisposed(); var a = new float[conv1W.Length]; Array.Copy(conv1W, a, a.Length); return a; }
+    /// <summary>
+    /// Executes export conv1 bias.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportConv1Bias() { ThrowIfDisposed(); var a = new float[conv1B.Length]; Array.Copy(conv1B, a, a.Length); return a; }
+    /// <summary>
+    /// Executes export conv2 weight.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportConv2Weight() { ThrowIfDisposed(); var a = new float[conv2W.Length]; Array.Copy(conv2W, a, a.Length); return a; }
+    /// <summary>
+    /// Executes export conv2 bias.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportConv2Bias() { ThrowIfDisposed(); var a = new float[conv2B.Length]; Array.Copy(conv2B, a, a.Length); return a; }
+    /// <summary>
+    /// Executes export conv3 weight.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportConv3Weight() { ThrowIfDisposed(); var a = new float[conv3W.Length]; Array.Copy(conv3W, a, a.Length); return a; }
+    /// <summary>
+    /// Executes export conv3 bias.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportConv3Bias() { ThrowIfDisposed(); var a = new float[conv3B.Length]; Array.Copy(conv3B, a, a.Length); return a; }
+    /// <summary>
+    /// Executes export fc1 weight.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportFc1Weight() { ThrowIfDisposed(); var a = new float[fc1W.Length]; Array.Copy(fc1W, a, a.Length); return a; }
+    /// <summary>
+    /// Executes export fc1 bias.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportFc1Bias() { ThrowIfDisposed(); var a = new float[fc1B.Length]; Array.Copy(fc1B, a, a.Length); return a; }
+    /// <summary>
+    /// Executes export fc2 weight.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportFc2Weight() { ThrowIfDisposed(); var a = new float[fc2W.Length]; Array.Copy(fc2W, a, a.Length); return a; }
+    /// <summary>
+    /// Executes export fc2 bias.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportFc2Bias() { ThrowIfDisposed(); var a = new float[fc2B.Length]; Array.Copy(fc2B, a, a.Length); return a; }
 
     /// <summary>All weights transposed into the CPU <c>Module</c> layout.</summary>
@@ -346,6 +400,12 @@ public sealed class GpuTextConvClassifier : IDisposable
             fc2Cpu, ExportFc2Bias());
     }
 
+    /// <summary>
+    /// Runs the forward pass.
+    /// </summary>
+    /// <param name="tokenIds">The token ids.</param>
+    /// <param name="batchSize">The batch size.</param>
+    /// <returns>The result.</returns>
     public float[] Forward(int[] tokenIds, int batchSize)
     {
         ThrowIfDisposed();
@@ -421,6 +481,12 @@ public sealed class GpuTextConvClassifier : IDisposable
         }
     }
 
+    /// <summary>
+    /// Executes predict.
+    /// </summary>
+    /// <param name="tokenIds">The token ids.</param>
+    /// <param name="seqLen">The seq len.</param>
+    /// <returns>The result.</returns>
     public int[] Predict(int[] tokenIds, int seqLen)
     {
         ThrowIfDisposed();
@@ -675,6 +741,9 @@ public sealed class GpuTextConvClassifier : IDisposable
         tokenIdCap = count;
     }
 
+    /// <summary>
+    /// Releases resources used by this instance.
+    /// </summary>
     public void Dispose()
     {
         if (disposed) return;

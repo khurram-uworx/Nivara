@@ -4,6 +4,9 @@ namespace Nivara.Silk;
 
 public sealed partial class SilkModernBertGpuRunner
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkModernBertGpuRunner"/> class.
+    /// </summary>
     public SilkModernBertGpuRunner(
         SilkRuntime runtime,
         ModernBertConfig config,

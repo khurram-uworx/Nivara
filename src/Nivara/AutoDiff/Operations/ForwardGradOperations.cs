@@ -387,6 +387,12 @@ public static class ForwardGradOperations
         return new ForwardGradTensor<T>(primal, tangent, resultShape);
     }
 
+    /// <summary>
+    /// Computes a matrix multiplication against a transposed BFloat16 weight tensor in forward mode.
+    /// </summary>
+    /// <param name="a">The left activation tensor.</param>
+    /// <param name="b">The right weight tensor, stored transposed.</param>
+    /// <returns>The forward-mode result tensor.</returns>
     public static ForwardGradTensor<float> MatMulTransposedB(
         ForwardGradTensor<float> a, ForwardGradTensor<BFloat16> b)
     {
@@ -446,6 +452,12 @@ public static class ForwardGradOperations
         return new ForwardGradTensor<float>(primal, tangent, resultShape);
     }
 
+    /// <summary>
+    /// Computes a matrix multiplication against a transposed Half weight tensor in forward mode.
+    /// </summary>
+    /// <param name="a">The left activation tensor.</param>
+    /// <param name="b">The right weight tensor, stored transposed.</param>
+    /// <returns>The forward-mode result tensor.</returns>
     public static ForwardGradTensor<float> MatMulTransposedB(
         ForwardGradTensor<float> a, ForwardGradTensor<Half> b)
     {
@@ -506,6 +518,12 @@ public static class ForwardGradOperations
     }
 
 
+    /// <summary>
+    /// Computes a matrix multiplication with a BFloat16 weight tensor in forward mode.
+    /// </summary>
+    /// <param name="a">The left activation tensor.</param>
+    /// <param name="b">The right weight tensor.</param>
+    /// <returns>The forward-mode result tensor.</returns>
     public static ForwardGradTensor<float> MatMul(
         ForwardGradTensor<float> a, ForwardGradTensor<BFloat16> b)
     {
@@ -565,6 +583,12 @@ public static class ForwardGradOperations
         return new ForwardGradTensor<float>(primal, tangent, resultShape);
     }
 
+    /// <summary>
+    /// Computes a matrix multiplication with a Half weight tensor in forward mode.
+    /// </summary>
+    /// <param name="a">The left activation tensor.</param>
+    /// <param name="b">The right weight tensor.</param>
+    /// <returns>The forward-mode result tensor.</returns>
     public static ForwardGradTensor<float> MatMul(
         ForwardGradTensor<float> a, ForwardGradTensor<Half> b)
     {

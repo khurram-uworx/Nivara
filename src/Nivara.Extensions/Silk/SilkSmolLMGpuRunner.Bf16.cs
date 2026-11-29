@@ -5,6 +5,9 @@ namespace Nivara.Silk;
 
 public sealed partial class SilkSmolLMGpuRunner
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkSmolLMGpuRunner"/> class.
+    /// </summary>
     public SilkSmolLMGpuRunner(
         SilkRuntime runtime,
         SmolLMConfig config,

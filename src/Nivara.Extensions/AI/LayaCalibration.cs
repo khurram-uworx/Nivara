@@ -29,7 +29,9 @@ public readonly record struct LayaTemperature(
 /// </remarks>
 public sealed record LayaDecision
 {
+    /// <summary>Gets or sets question id.</summary>
     public required string QuestionId { get; init; }
+    /// <summary>Gets or sets type.</summary>
     public required LayaQuestionType Type { get; init; }
 
     /// <summary>The selected option's key, for a <see cref="LayaQuestionType.Choice"/> question.</summary>
@@ -43,6 +45,7 @@ public sealed record LayaDecision
     /// <summary>P(true), for a <see cref="LayaQuestionType.Noul"/> question.</summary>
     public double? NoulProbability { get; init; }
 
+    /// <summary>Gets or sets probabilities.</summary>
     public IReadOnlyList<double> Probabilities { get; init; } = [];
 
     /// <summary>
@@ -64,6 +67,7 @@ public sealed record LayaDecision
     /// </summary>
     public double ActionProbability { get; init; }
 
+    /// <summary>Gets or sets temperature.</summary>
     public required LayaTemperature Temperature { get; init; }
 }
 
@@ -89,6 +93,9 @@ public sealed class LayaCalibration
     readonly double[] temperaturePerType;
     readonly IReadOnlyDictionary<string, double> temperatureByOptions;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="LayaCalibration"/> class.
+    /// </summary>
     public LayaCalibration(
         double[] temperaturePerType,
         IReadOnlyDictionary<string, double>? temperatureByOptions = null)

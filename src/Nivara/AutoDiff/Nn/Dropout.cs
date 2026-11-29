@@ -26,14 +26,14 @@ public sealed class Dropout<T> : Module<T> where T : struct, IFloatingPointIeee7
         this.probability = probability;
     }
 
-    /// <summary>
-    /// Applies dropout when the module is in training mode; otherwise returns the input unchanged.
-    /// </summary>
-    /// <param name="input">The input tensor</param>
-    /// <returns>The dropped-out (or unchanged) tensor</returns>
     /// <inheritdoc />
     public override string ExportToOnnx(IOnnxExportContext<T> context, string inputName) => inputName;
 
+    /// <summary>
+    /// Applies dropout when the module is in training mode; otherwise returns the input unchanged.
+    /// </summary>
+    /// <param name="input">The input tensor.</param>
+    /// <returns>The dropped-out tensor, or the input unchanged in evaluation mode.</returns>
     public override ReverseGradTensor<T> Forward(ReverseGradTensor<T> input)
     {
         if (input == null) throw new ArgumentNullException(nameof(input));

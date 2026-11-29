@@ -5,16 +5,31 @@ using System.Numerics;
 
 namespace Nivara.AI;
 
+/// <summary>
+/// Represents bert config.
+/// </summary>
 public sealed record BertConfig
 {
+    /// <summary>Gets or sets hidden size.</summary>
     public int HiddenSize { get; init; } = 384;
+    /// <summary>Gets or sets num attention heads.</summary>
     public int NumAttentionHeads { get; init; } = 12;
+    /// <summary>Gets or sets num hidden layers.</summary>
     public int NumHiddenLayers { get; init; } = 6;
+    /// <summary>Gets or sets intermediate size.</summary>
     public int IntermediateSize { get; init; } = 1536;
+    /// <summary>Gets or sets max position embeddings.</summary>
     public int MaxPositionEmbeddings { get; init; } = 512;
+    /// <summary>Gets or sets vocab size.</summary>
     public int VocabSize { get; init; } = 30522;
+    /// <summary>Gets or sets layer norm eps.</summary>
     public float LayerNormEps { get; init; } = 1e-12f;
 
+    /// <summary>
+    /// Executes from json.
+    /// </summary>
+    /// <param name="json">The json.</param>
+    /// <returns>The result.</returns>
     public static BertConfig FromJson(string json)
     {
         var config = new BertConfig();
@@ -42,16 +57,40 @@ public sealed record BertConfig
     }
 }
 
+/// <summary>
+/// Represents bert self attention.
+/// </summary>
 public class BertSelfAttention<TModel, TWeight> : Module<TModel> where TModel : struct, IFloatingPointIeee754<TModel> where TWeight : struct, IFloatingPointIeee754<TWeight>
 {
+    /// <summary>
+    /// Executes q proj.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Linear<TModel, TWeight> qProj;
+    /// <summary>
+    /// Executes k proj.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Linear<TModel, TWeight> kProj;
+    /// <summary>
+    /// Executes v proj.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Linear<TModel, TWeight> vProj;
+    /// <summary>
+    /// Executes o proj.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Linear<TModel, TWeight> oProj;
     readonly int embedDim;
     readonly int _numHeads;
     readonly TModel _scale;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BertSelfAttention"/> class.
+    /// </summary>
+    /// <param name="embedDim">The embed dim.</param>
+    /// <param name="numHeads">The num heads.</param>
     public BertSelfAttention(int embedDim, int numHeads)
         : this(embedDim, numHeads, false)
     {
@@ -79,6 +118,7 @@ public class BertSelfAttention<TModel, TWeight> : Module<TModel> where TModel : 
         RegisterModules(qProj, kProj, vProj, oProj);
     }
 
+    /// <inheritdoc />
     public override ReverseGradTensor<TModel> Forward(ReverseGradTensor<TModel> input)
     {
         var Q = qProj.Forward(input);
@@ -87,6 +127,12 @@ public class BertSelfAttention<TModel, TWeight> : Module<TModel> where TModel : 
         return oProj.Forward(MultiHeadAttention(Q, K, V, null));
     }
 
+    /// <summary>
+    /// Executes forward with valid length.
+    /// </summary>
+    /// <param name="input">The input.</param>
+    /// <param name="validLength">The valid length.</param>
+    /// <returns>The result.</returns>
     public ReverseGradTensor<TModel> ForwardWithValidLength(ReverseGradTensor<TModel> input, int validLength)
     {
         var Q = qProj.Forward(input);
@@ -96,6 +142,12 @@ public class BertSelfAttention<TModel, TWeight> : Module<TModel> where TModel : 
         return oProj.Forward(ReverseGradOperations.MultiHeadAttention(Q, K, V, _numHeads, _scale, null, -1, validLength));
     }
 
+    /// <summary>
+    /// Executes forward with mask.
+    /// </summary>
+    /// <param name="input">The input.</param>
+    /// <param name="paddingMask">The padding mask.</param>
+    /// <returns>The result.</returns>
     public ReverseGradTensor<TModel> ForwardWithMask(ReverseGradTensor<TModel> input, ReverseGradTensor<TModel>? paddingMask)
     {
         var Q = qProj.Forward(input);
@@ -117,6 +169,10 @@ public class BertSelfAttention<TModel, TWeight> : Module<TModel> where TModel : 
         return oProj.Forward(MultiHeadAttention(Q, K, V, mask));
     }
 
+    /// <summary>
+    /// Executes forward batched.
+    /// </summary>
+    /// <returns>The result.</returns>
     public ReverseGradTensor<TModel> ForwardBatched(
         ReverseGradTensor<TModel> input, ReverseGradTensor<TModel> attentionMask, int batchSize, int seqLen)
     {
@@ -168,14 +224,38 @@ public class BertSelfAttention<TModel, TWeight> : Module<TModel> where TModel : 
     }
 }
 
+/// <summary>
+/// Represents bert layer.
+/// </summary>
 public class BertLayer<TModel, TWeight> : Module<TModel> where TModel : struct, IFloatingPointIeee754<TModel> where TWeight : struct, IFloatingPointIeee754<TWeight>
 {
+    /// <summary>The ln1.</summary>
     public readonly LayerNorm<TModel> ln1;
+    /// <summary>
+    /// Executes attn.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly BertSelfAttention<TModel, TWeight> attn;
+    /// <summary>The ln2.</summary>
     public readonly LayerNorm<TModel> ln2;
+    /// <summary>
+    /// Executes fc1.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Linear<TModel, TWeight> fc1;
+    /// <summary>
+    /// Executes fc2.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Linear<TModel, TWeight> fc2;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BertLayer"/> class.
+    /// </summary>
+    /// <param name="hiddenSize">The hidden size.</param>
+    /// <param name="intermediateSize">The intermediate size.</param>
+    /// <param name="numHeads">The num heads.</param>
+    /// <param name="eps">The eps.</param>
     public BertLayer(int hiddenSize, int intermediateSize, int numHeads, float eps)
         : this(hiddenSize, intermediateSize, numHeads, eps, false)
     {
@@ -199,6 +279,7 @@ public class BertLayer<TModel, TWeight> : Module<TModel> where TModel : struct, 
         RegisterModules(ln1, attn, ln2, fc1, fc2);
     }
 
+    /// <inheritdoc />
     public override ReverseGradTensor<TModel> Forward(ReverseGradTensor<TModel> input)
     {
         var h = attn.Forward(input);
@@ -213,6 +294,12 @@ public class BertLayer<TModel, TWeight> : Module<TModel> where TModel : struct, 
         return h2;
     }
 
+    /// <summary>
+    /// Executes forward with mask.
+    /// </summary>
+    /// <param name="input">The input.</param>
+    /// <param name="paddingMask">The padding mask.</param>
+    /// <returns>The result.</returns>
     public ReverseGradTensor<TModel> ForwardWithMask(ReverseGradTensor<TModel> input, ReverseGradTensor<TModel>? paddingMask)
     {
         var h = attn.ForwardWithMask(input, paddingMask);
@@ -227,6 +314,10 @@ public class BertLayer<TModel, TWeight> : Module<TModel> where TModel : struct, 
         return h2;
     }
 
+    /// <summary>
+    /// Executes forward batched.
+    /// </summary>
+    /// <returns>The result.</returns>
     public ReverseGradTensor<TModel> ForwardBatched(
         ReverseGradTensor<TModel> input, ReverseGradTensor<TModel> attentionMask, int batchSize, int seqLen)
     {
@@ -243,20 +334,51 @@ public class BertLayer<TModel, TWeight> : Module<TModel> where TModel : struct, 
     }
 }
 
+/// <summary>
+/// Represents bert encoder.
+/// </summary>
 public class BertEncoder<TModel, TWeight> : Module<TModel> where TModel : struct, IFloatingPointIeee754<TModel> where TWeight : struct, IFloatingPointIeee754<TWeight>
 {
+    /// <summary>
+    /// Executes word embed.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Embedding<TModel, TWeight> wordEmbed;
+    /// <summary>
+    /// Executes pos embed.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Embedding<TModel, TWeight> posEmbed;
+    /// <summary>
+    /// Executes token type embed.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Embedding<TModel, TWeight>? tokenTypeEmbed;
+    /// <summary>The embed ln.</summary>
     public readonly LayerNorm<TModel> embedLn;
+    /// <summary>
+    /// Executes layers.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly BertLayer<TModel, TWeight>[] layers;
     readonly bool _includeTokenTypeEmbedding;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BertEncoder"/> class.
+    /// </summary>
+    /// <param name="config">The config.</param>
+    /// <param name="includeTokenTypeEmbedding">The include token type embedding.</param>
     public BertEncoder(BertConfig config, bool includeTokenTypeEmbedding = true)
         : this(config, includeTokenTypeEmbedding, false)
     {
     }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BertEncoder"/> class.
+    /// </summary>
+    /// <param name="config">The config.</param>
+    /// <param name="includeTokenTypeEmbedding">The include token type embedding.</param>
+    /// <param name="skipWeightInitialization">The skip weight initialization.</param>
     public BertEncoder(BertConfig config, bool includeTokenTypeEmbedding, bool skipWeightInitialization)
     {
         _includeTokenTypeEmbedding = includeTokenTypeEmbedding;
@@ -291,6 +413,7 @@ public class BertEncoder<TModel, TWeight> : Module<TModel> where TModel : struct
         return tokenTypeEmbed!.Forward(ttInput);
     }
 
+    /// <inheritdoc />
     public override ReverseGradTensor<TModel> Forward(ReverseGradTensor<TModel> input)
     {
         int seqLen = input.Shape[0];
@@ -313,6 +436,12 @@ public class BertEncoder<TModel, TWeight> : Module<TModel> where TModel : struct
         return hidden;
     }
 
+    /// <summary>
+    /// Executes forward with mask.
+    /// </summary>
+    /// <param name="input">The input.</param>
+    /// <param name="paddingMask">The padding mask.</param>
+    /// <returns>The result.</returns>
     public ReverseGradTensor<TModel> ForwardWithMask(ReverseGradTensor<TModel> input, ReverseGradTensor<TModel>? paddingMask)
     {
         int seqLen = input.Shape[0];
@@ -335,6 +464,10 @@ public class BertEncoder<TModel, TWeight> : Module<TModel> where TModel : struct
         return hidden;
     }
 
+    /// <summary>
+    /// Executes forward batched.
+    /// </summary>
+    /// <returns>The result.</returns>
     public ReverseGradTensor<TModel> ForwardBatched(
         ReverseGradTensor<TModel> input, ReverseGradTensor<TModel> attentionMask, int batchSize, int seqLen)
     {
@@ -440,11 +573,23 @@ public class BertEncoder<TModel, TWeight> : Module<TModel> where TModel : struct
     }
 }
 
+/// <summary>
+/// Represents mini lm distilled.
+/// </summary>
 public class MiniLMDistilled<TModel, TWeight> : Module<TModel> where TModel : struct, IFloatingPointIeee754<TModel> where TWeight : struct, IFloatingPointIeee754<TWeight>
 {
+    /// <summary>
+    /// Executes encoder.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly BertEncoder<TModel, TWeight> encoder;
+    /// <summary>The config.</summary>
     public readonly BertConfig config;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MiniLMDistilled"/> class.
+    /// </summary>
+    /// <param name="config">The config.</param>
     public MiniLMDistilled(BertConfig config)
         : this(config, false)
     {
@@ -457,6 +602,7 @@ public class MiniLMDistilled<TModel, TWeight> : Module<TModel> where TModel : st
         RegisterModules(encoder);
     }
 
+    /// <inheritdoc />
     public override ReverseGradTensor<TModel> Forward(ReverseGradTensor<TModel> input)
     {
         var hidden = encoder.Forward(input);
@@ -464,6 +610,12 @@ public class MiniLMDistilled<TModel, TWeight> : Module<TModel> where TModel : st
         return L2Normalize(clsToken, config.HiddenSize);
     }
 
+    /// <summary>
+    /// Executes forward with mask.
+    /// </summary>
+    /// <param name="input">The input.</param>
+    /// <param name="paddingMask">The padding mask.</param>
+    /// <returns>The result.</returns>
     public ReverseGradTensor<TModel> ForwardWithMask(ReverseGradTensor<TModel> input, ReverseGradTensor<TModel>? paddingMask)
     {
         var hidden = encoder.ForwardWithMask(input, paddingMask);
@@ -471,6 +623,10 @@ public class MiniLMDistilled<TModel, TWeight> : Module<TModel> where TModel : st
         return L2Normalize(clsToken, config.HiddenSize);
     }
 
+    /// <summary>
+    /// Executes forward batched.
+    /// </summary>
+    /// <returns>The result.</returns>
     public ReverseGradTensor<TModel> ForwardBatched(
         ReverseGradTensor<TModel> input, ReverseGradTensor<TModel> attentionMask, int batchSize, int seqLen)
     {
@@ -548,6 +704,10 @@ public class MiniLMDistilled<TModel, TWeight> : Module<TModel> where TModel : st
         return result;
     }
 
+    /// <summary>
+    /// Loads weights.
+    /// </summary>
+    /// <returns>The result.</returns>
     public static MiniLMDistilled<TModel, TWeight> LoadWeights(
         Dictionary<string, (TWeight[] Data, int[] Shape)> tensors,
         BertConfig config,
@@ -581,13 +741,27 @@ public class MiniLMDistilled<TModel, TWeight> : Module<TModel> where TModel : st
 
 }
 
+/// <summary>
+/// Represents mini lm tokenizer.
+/// </summary>
 public static class MiniLMTokenizer
 {
+    /// <summary>
+    /// Loads the data.
+    /// </summary>
+    /// <param name="vocabPath">The vocab path.</param>
+    /// <returns>The result.</returns>
     public static Microsoft.ML.Tokenizers.BertTokenizer Load(string vocabPath)
     {
         return Microsoft.ML.Tokenizers.BertTokenizer.Create(vocabPath);
     }
 
+    /// <summary>
+    /// Executes encode.
+    /// </summary>
+    /// <param name="TokenIds">The token ids.</param>
+    /// <param name="AttentionMask">The attention mask.</param>
+    /// <param name="SeqLen">The seq len.</param>
     public static (float[] TokenIds, float[] AttentionMask, int SeqLen) Encode(
         Microsoft.ML.Tokenizers.BertTokenizer tokenizer,
         string text,
@@ -609,6 +783,10 @@ public static class MiniLMTokenizer
         return (tokenIds, attentionMask, seqLen);
     }
 
+    /// <summary>
+    /// Executes tokenize.
+    /// </summary>
+    /// <returns>The result.</returns>
     public static ReverseGradTensor<float> Tokenize(
         Microsoft.ML.Tokenizers.BertTokenizer tokenizer,
         string text,
@@ -620,6 +798,11 @@ public static class MiniLMTokenizer
         return input;
     }
 
+    /// <summary>
+    /// Executes tokenize with mask.
+    /// </summary>
+    /// <param name="Input">The input.</param>
+    /// <param name="Mask">The mask.</param>
     public static (ReverseGradTensor<float> Input, ReverseGradTensor<float>? Mask) TokenizeWithMask(
         Microsoft.ML.Tokenizers.BertTokenizer tokenizer,
         string text,
@@ -638,8 +821,15 @@ public static class MiniLMTokenizer
     }
 }
 
+/// <summary>
+/// Represents mini lm embedding generator.
+/// </summary>
 public static class MiniLMEmbeddingGenerator
 {
+    /// <summary>
+    /// Creates an instance.
+    /// </summary>
+    /// <returns>The result.</returns>
     public static NivaraEmbeddingGenerator<string> Create(
         string modelDir,
         int maxLen = 128,
@@ -723,26 +913,65 @@ public static class MiniLMEmbeddingGenerator
     }
 }
 
+/// <summary>
+/// Represents bert self attention.
+/// </summary>
 public sealed class BertSelfAttention<T> : BertSelfAttention<T, T> where T : struct, IFloatingPointIeee754<T>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BertSelfAttention"/> class.
+    /// </summary>
+    /// <param name="embedDim">The embed dim.</param>
+    /// <param name="numHeads">The num heads.</param>
     public BertSelfAttention(int embedDim, int numHeads) : base(embedDim, numHeads) { }
     internal BertSelfAttention(int embedDim, int numHeads, bool skipWeightInitialization) : base(embedDim, numHeads, skipWeightInitialization) { }
 }
 
+/// <summary>
+/// Represents bert layer.
+/// </summary>
 public sealed class BertLayer<T> : BertLayer<T, T> where T : struct, IFloatingPointIeee754<T>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BertLayer"/> class.
+    /// </summary>
+    /// <param name="hiddenSize">The hidden size.</param>
+    /// <param name="intermediateSize">The intermediate size.</param>
+    /// <param name="numHeads">The num heads.</param>
+    /// <param name="eps">The eps.</param>
     public BertLayer(int hiddenSize, int intermediateSize, int numHeads, float eps) : base(hiddenSize, intermediateSize, numHeads, eps) { }
     internal BertLayer(int hiddenSize, int intermediateSize, int numHeads, float eps, bool skipWeightInitialization) : base(hiddenSize, intermediateSize, numHeads, eps, skipWeightInitialization) { }
 }
 
+/// <summary>
+/// Represents bert encoder.
+/// </summary>
 public sealed class BertEncoder<T> : BertEncoder<T, T> where T : struct, IFloatingPointIeee754<T>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BertEncoder"/> class.
+    /// </summary>
+    /// <param name="config">The config.</param>
+    /// <param name="includeTokenTypeEmbedding">The include token type embedding.</param>
     public BertEncoder(BertConfig config, bool includeTokenTypeEmbedding = true) : base(config, includeTokenTypeEmbedding) { }
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BertEncoder"/> class.
+    /// </summary>
+    /// <param name="config">The config.</param>
+    /// <param name="includeTokenTypeEmbedding">The include token type embedding.</param>
+    /// <param name="skipWeightInitialization">The skip weight initialization.</param>
     public BertEncoder(BertConfig config, bool includeTokenTypeEmbedding, bool skipWeightInitialization) : base(config, includeTokenTypeEmbedding, skipWeightInitialization) { }
 }
 
+/// <summary>
+/// Represents mini lm distilled.
+/// </summary>
 public sealed class MiniLMDistilled<T> : MiniLMDistilled<T, T> where T : struct, IFloatingPointIeee754<T>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MiniLMDistilled"/> class.
+    /// </summary>
+    /// <param name="config">The config.</param>
     public MiniLMDistilled(BertConfig config) : base(config) { }
     internal MiniLMDistilled(BertConfig config, bool skipWeightInitialization) : base(config, skipWeightInitialization) { }
 }

@@ -79,6 +79,9 @@ public sealed partial class SilkBertEncoderRunner : IBertEncoderRunner
     {
     }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkBertEncoderRunner"/> class.
+    /// </summary>
     public SilkBertEncoderRunner(
         SilkRuntime runtime,
         BertConfig config,
@@ -131,6 +134,7 @@ public sealed partial class SilkBertEncoderRunner : IBertEncoderRunner
         runtime.Upload(zeroResidual, new float[rowsCap * hiddenDim]);
     }
 
+    /// <summary>Gets device name.</summary>
     public string DeviceName => runtime.DeviceName;
 
     /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
@@ -215,6 +219,9 @@ public sealed partial class SilkBertEncoderRunner : IBertEncoderRunner
         return new BertEncoderGpuResult(runtime.Download(x, rows * hiddenDim), logitsArr);
     }
 
+    /// <summary>
+    /// Releases resources used by this instance.
+    /// </summary>
     public void Dispose()
     {
         foreach (nint buffer in owned)

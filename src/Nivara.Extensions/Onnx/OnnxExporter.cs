@@ -7,12 +7,20 @@ using System.Numerics;
 
 namespace Nivara.Onnx;
 
+/// <summary>
+/// Represents onnx export options.
+/// </summary>
 public sealed class OnnxExportOptions
 {
+    /// <summary>Gets or sets input shape.</summary>
     public int[] InputShape { get; set; } = Array.Empty<int>();
+    /// <summary>Gets or sets opset version.</summary>
     public int OpsetVersion { get; set; } = 20;
+    /// <summary>Gets or sets producer name.</summary>
     public string ProducerName { get; set; } = "Nivara";
+    /// <summary>Gets or sets producer version.</summary>
     public string ProducerVersion { get; set; } = "2.0.0";
+    /// <summary>Gets or sets graph name.</summary>
     public string GraphName { get; set; } = "main_graph";
     /// <summary>
     /// Reserved for future use. The exported graph's element type always follows the
@@ -24,13 +32,24 @@ public sealed class OnnxExportOptions
         get => nativeDtype;
         set => nativeDtype = value;
     }
+    /// <summary>Gets or sets use native dtype.</summary>
     public bool UseNativeDtype { get => nativeDtype; set => nativeDtype = value; }
+    /// <summary>Gets or sets export native dtype.</summary>
     public bool ExportNativeDtype { get => nativeDtype; set => nativeDtype = value; }
     bool nativeDtype;
 }
 
+/// <summary>
+/// Represents onnx exporter.
+/// </summary>
 public static class OnnxExporter
 {
+    /// <summary>
+    /// Executes export.
+    /// </summary>
+    /// <param name="module">The module.</param>
+    /// <param name="stream">The stream.</param>
+    /// <param name="options">The options.</param>
     public static void Export<T>(Module<T> module, Stream stream, OnnxExportOptions? options = null)
         where T : struct, IFloatingPointIeee754<T>
     {

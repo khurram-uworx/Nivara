@@ -3,6 +3,10 @@ using System.Numerics;
 
 namespace Nivara.AutoDiff.Nn;
 
+/// <summary>
+/// Simple text classifier composed of embedding, mean pooling, and two linear layers.
+/// </summary>
+/// <typeparam name="T">The numeric type used for computation.</typeparam>
 public sealed class TextClassifierModel<T> : Module<T> where T : struct, IFloatingPointIeee754<T>
 {
     readonly Embedding<T> embedding;
@@ -12,11 +16,26 @@ public sealed class TextClassifierModel<T> : Module<T> where T : struct, IFloati
     readonly int maxSeqLen;
     readonly int numClasses;
 
+    /// <summary>Gets the vocabulary size.</summary>
     public int VocabSize => embedding.NumEmbeddings;
+
+    /// <summary>Gets the embedding dimension.</summary>
     public int EmbeddingDim => embeddingDim;
+
+    /// <summary>Gets the maximum supported sequence length.</summary>
     public int MaxSeqLen => maxSeqLen;
+
+    /// <summary>Gets the number of output classes.</summary>
     public int NumClasses => numClasses;
 
+    /// <summary>
+    /// Initializes a new text classifier model.
+    /// </summary>
+    /// <param name="vocabSize">The vocabulary size.</param>
+    /// <param name="embeddingDim">The embedding dimension.</param>
+    /// <param name="hiddenDim">The hidden layer dimension.</param>
+    /// <param name="numClasses">The number of output classes.</param>
+    /// <param name="maxSeqLen">The maximum sequence length.</param>
     public TextClassifierModel(int vocabSize, int embeddingDim, int hiddenDim, int numClasses, int maxSeqLen)
     {
         this.embeddingDim = embeddingDim;
@@ -30,6 +49,11 @@ public sealed class TextClassifierModel<T> : Module<T> where T : struct, IFloati
         RegisterModules(embedding, fc1, fc2);
     }
 
+    /// <summary>
+    /// Runs the classifier forward pass over token IDs.
+    /// </summary>
+    /// <param name="input">The input token ID tensor.</param>
+    /// <returns>The class logits tensor.</returns>
     public override ReverseGradTensor<T> Forward(ReverseGradTensor<T> input)
     {
         if (input == null) throw new ArgumentNullException(nameof(input));
@@ -42,6 +66,7 @@ public sealed class TextClassifierModel<T> : Module<T> where T : struct, IFloati
         return logits;
     }
 
+    /// <inheritdoc />
     public override string ExportToOnnx(IOnnxExportContext<T> context, string inputName) =>
         context.Linear(
             context.Relu(
@@ -53,6 +78,14 @@ public sealed class TextClassifierModel<T> : Module<T> where T : struct, IFloati
                     fc1)),
             fc2);
 
+    /// <summary>
+    /// Loads model weights from raw arrays.
+    /// </summary>
+    /// <param name="embeddingWeights">Embedding weights in row-major layout.</param>
+    /// <param name="fc1WeightsCpuLayout">First linear layer weights in CPU layout.</param>
+    /// <param name="fc1Biases">First linear layer biases.</param>
+    /// <param name="fc2WeightsCpuLayout">Second linear layer weights in CPU layout.</param>
+    /// <param name="fc2Biases">Second linear layer biases.</param>
     public void SetWeights(T[] embeddingWeights, T[] fc1WeightsCpuLayout, T[] fc1Biases, T[] fc2WeightsCpuLayout, T[] fc2Biases)
     {
         var ps = GetParameters().Values.ToArray();
@@ -63,6 +96,11 @@ public sealed class TextClassifierModel<T> : Module<T> where T : struct, IFloati
         ps[4].Tensor = ReverseGradTensor<T>.FromMatrix(fc2Biases, 1, fc2Biases.Length, requiresGrad: false);
     }
 
+    /// <summary>
+    /// Predicts class labels for the given tokenized input sequences.
+    /// </summary>
+    /// <param name="tokenIds">The flattened token IDs, with length divisible by <see cref="MaxSeqLen"/>.</param>
+    /// <returns>The predicted class index for each input sequence.</returns>
     public int[] Predict(int[] tokenIds)
     {
         ArgumentNullException.ThrowIfNull(tokenIds);
