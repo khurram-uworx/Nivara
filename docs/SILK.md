@@ -415,7 +415,7 @@ and the unit checks can reach them. Samples no longer pins Silk.NET; it arrives 
 
 ```csharp
 [EmbedSum, GatherRows, LayerNormResidual, LayerNorm, Add, AddBias, SplitColumns, Rotary, GeGlu,
- Gemm, GemmBias, GemmRelu, GemmGelu, GemmQkv, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding,
+ Gemm, GemmBias, GemmRelu, GemmGelu, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding,
  RmsNorm, RmsNormLmHead, RmsNormGemv, Silu, SwiGlu, CausalGqaAttention, DecodeGqaAttention, ArgMax,
  GemmAdd, GemmGemvAdd, GemmGemvAddBf16, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, GemmBf16,
  DecodeGqaAttentionOprojFused,
@@ -435,7 +435,8 @@ Qwen/SmolLM decode kernels (`rms_norm`, `rms_norm_lm_head`, `rms_norm_gemv`, `si
 `causal_gqa_attention`, `decode_gqa_attention`, `argmax`, `gemm_row4_add`) plus their fused and
 measured-candidate derivatives (`gemm_reg2x4`, `gemm_reg4x4`, `batched_attention_sliding`,
 `gemm_gemv_add`, `mlp_block`, `decode_gqa_attention_oproj_fused`, `rms_norm_gemv_swiglu`) and the packed-BF16 transport
-kernels (`gemm_row4_bf16`, `gemm_gemv_add_bf16`, `rms_norm_gemv_bf16`, `mlp_block_bf16`, `rms_norm_gemv_swiglu_bf16`); the
+kernels (`gemm_row4_bf16`, `gemm_gemv_add_bf16`, `rms_norm_gemv_bf16`, `mlp_block_bf16`, `rms_norm_gemv_swiglu_bf16`); the fused prefill/training SwiGLU
+kernels (`gemm_row4_swiglu`, `gemm_row4_swiglu_bf16`, `gemm_row4_swiglu_backward`, `gemm_row4_swiglu_backward_bf16`); the
 vision kernels (`conv2d`, `batchnorm_eval`, `relu`, `relu6`, `maxpool2d`, `adaptive_avgpool2d`);
 the analytics kernel (`grouped_hash_reduce_partial`); and the classifier-backward family (#900):
 the transposed-operand GEMMs, the elementwise/reduction backward pieces and the fused Adam step.
@@ -467,6 +468,10 @@ ascending K-reduction, same tile geometry where the kernel is tiled, same fused 
 | `geglu` | `x, y, rows, intermediate` | `gelu(first half) * second half`. Reversing the halves still looks plausible |
 | `silu` | `x, y, n` | elementwise SiLU (swish) activation |
 | `swiglu` | `gate, up, y, rows, intermediate` | fused SwiGLU: `silu(gate) * up` |
+| `gemm_row4_swiglu` | `a, wGate, wUp, c, aRows, aCols, bCols` | fused gate+up GEMM + SwiGLU: `silu(a@wGate) * (a@wUp)`, no gate/up materialization (#1459) |
+| `gemm_row4_swiglu_bf16` | as `gemm_row4_swiglu` (BF16 weights) | BF16-weight variant of fused gate+up GEMM + SwiGLU (#1459) |
+| `gemm_row4_swiglu_backward` | `dy, a, wGate, wUp, dGate, dUp, aRows, aCols, bCols` | fused SwiGLU backward with gate/up recomputation from inputs (#1459) |
+| `gemm_row4_swiglu_backward_bf16` | as `gemm_row4_swiglu_backward` (BF16 weights) | BF16-weight variant of fused SwiGLU backward (#1459) |
 | `causal_gqa_attention` | `q, k, v, out, seqLen, numHeads, numKvHeads, headDim, scale` | causal GQA attention for prefill (attends j=0..qPos, KV-repeat) |
 | `decode_gqa_attention` | `q, kCache, vCache, out, kvLen, numHeads, numKvHeads, headDim, scale` | single-query decode attention over the KV cache (online softmax; one work-group per head, kvLen split across lanes) |
 | `gemm_gemv_add` | `a, b, c, residual, aCols, bCols` | flat single-row GEMV + residual add for cached-decode O-projection (#672, #681). Silk-only: no ILGPU counterpart; correctness pinned by exact equality to `gemm_row4_add` (aRows=1) and the CPU-reference gate cell, not by the ILGPU byte-identity list. |

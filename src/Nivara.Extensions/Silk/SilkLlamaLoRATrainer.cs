@@ -735,7 +735,14 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
             BackwardLinearWithLora(act.Mlp, layer.DownW, layer.DownLora, dTmpBuf, dMlpBuf, seqLen, inter, h, addToDx: false);
 
             // SwiGLU backward: gate,up -> dGate,dUp
-            SilkLauncher.SwiGluBackward(runtime, dMlpBuf, act.Gate, act.Up, dGateBuf, dUpBuf, seqLen, inter);
+            if (layer.GateLora is null && layer.UpLora is null)
+            {
+                SilkLauncher.GemmSwiGluBackward(runtime, dMlpBuf, act.Normed2, layer.GateW, layer.UpW, dGateBuf, dUpBuf, seqLen, h, inter);
+            }
+            else
+            {
+                SilkLauncher.SwiGluBackward(runtime, dMlpBuf, act.Gate, act.Up, dGateBuf, dUpBuf, seqLen, inter);
+            }
 
             // Backward through up/gate projs into normed2 grad. Accumulate both into dTmpBuf(normed2-grad).
             BackwardLinearWithLora(act.Normed2, layer.UpW, layer.UpLora, dUpBuf, dTmpBuf, seqLen, h, inter, addToDx: false);
@@ -899,9 +906,16 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
 
             SilkLauncher.RmsNorm(runtime, xBuf, layer.PostNormW, act.Normed2, seqLen, options.HiddenDim, options.RmsNormEps);
 
-            GemmWithLora(act.Normed2, layer.GateW, layer.GateLora, act.Gate, seqLen, options.HiddenDim, options.IntermediateDim);
-            GemmWithLora(act.Normed2, layer.UpW, layer.UpLora, act.Up, seqLen, options.HiddenDim, options.IntermediateDim);
-            SilkLauncher.SwiGlu(runtime, act.Gate, act.Up, act.Mlp, seqLen, options.IntermediateDim);
+            if (layer.GateLora is null && layer.UpLora is null)
+            {
+                SilkLauncher.GemmSwiGlu(runtime, act.Normed2, layer.GateW, layer.UpW, act.Mlp, seqLen, options.HiddenDim, options.IntermediateDim);
+            }
+            else
+            {
+                GemmWithLora(act.Normed2, layer.GateW, layer.GateLora, act.Gate, seqLen, options.HiddenDim, options.IntermediateDim);
+                GemmWithLora(act.Normed2, layer.UpW, layer.UpLora, act.Up, seqLen, options.HiddenDim, options.IntermediateDim);
+                SilkLauncher.SwiGlu(runtime, act.Gate, act.Up, act.Mlp, seqLen, options.IntermediateDim);
+            }
 
             GemmWithLora(act.Mlp, layer.DownW, layer.DownLora, act.AttnProj, seqLen, options.IntermediateDim, options.HiddenDim);
             SilkLauncher.Add(runtime, xBuf, act.AttnProj, xBuf, seqLen * options.HiddenDim);

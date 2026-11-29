@@ -259,12 +259,17 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             // post norm
             SilkLauncher.RmsNorm(runtime, x.Handle, w.PostNormW, normed.Handle, seqLen, hiddenDim, eps);
 
-            // gate/up
-            GemmWithLora(normed.Handle, w.WgatePrefill, w.GateLora, gate.Handle, seqLen, hiddenDim, intermediateDim);
-            GemmWithLora(normed.Handle, w.WupPrefill, w.UpLora, up.Handle, seqLen, hiddenDim, intermediateDim);
-
-            // swiglu -> mlp (intermediate)
-            SilkLauncher.SwiGlu(runtime, gate.Handle, up.Handle, mlp.Handle, seqLen, intermediateDim);
+            // gate/up + swiglu
+            if (w.GateLora is null && w.UpLora is null)
+            {
+                GemmSwiGlu(normed.Handle, w.WgatePrefill, w.WupPrefill, mlp.Handle, seqLen, hiddenDim, intermediateDim);
+            }
+            else
+            {
+                GemmWithLora(normed.Handle, w.WgatePrefill, w.GateLora, gate.Handle, seqLen, hiddenDim, intermediateDim);
+                GemmWithLora(normed.Handle, w.WupPrefill, w.UpLora, up.Handle, seqLen, hiddenDim, intermediateDim);
+                SilkLauncher.SwiGlu(runtime, gate.Handle, up.Handle, mlp.Handle, seqLen, intermediateDim);
+            }
 
             // down + residual
             GemmWithLora(mlp.Handle, w.WdownPrefill, w.DownLora, projected.Handle, seqLen, intermediateDim, hiddenDim);
@@ -353,10 +358,17 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
             SilkLauncher.RmsNorm(runtime, x.Handle, w.PostNormW, normed.Handle, seqLen, hiddenDim, eps);
 
-            GemmWithLora(normed.Handle, w.WgatePrefill, w.GateLora, gate.Handle, seqLen, hiddenDim, intermediateDim);
-            GemmWithLora(normed.Handle, w.WupPrefill, w.UpLora, up.Handle, seqLen, hiddenDim, intermediateDim);
-
-            SilkLauncher.SwiGlu(runtime, gate.Handle, up.Handle, mlp.Handle, seqLen, intermediateDim);
+            // gate/up + swiglu
+            if (w.GateLora is null && w.UpLora is null)
+            {
+                GemmSwiGlu(normed.Handle, w.WgatePrefill, w.WupPrefill, mlp.Handle, seqLen, hiddenDim, intermediateDim);
+            }
+            else
+            {
+                GemmWithLora(normed.Handle, w.WgatePrefill, w.GateLora, gate.Handle, seqLen, hiddenDim, intermediateDim);
+                GemmWithLora(normed.Handle, w.WupPrefill, w.UpLora, up.Handle, seqLen, hiddenDim, intermediateDim);
+                SilkLauncher.SwiGlu(runtime, gate.Handle, up.Handle, mlp.Handle, seqLen, intermediateDim);
+            }
 
             GemmWithLora(mlp.Handle, w.WdownPrefill, w.DownLora, projected.Handle, seqLen, intermediateDim, hiddenDim);
             SilkLauncher.Add(runtime, x.Handle, projected.Handle, x.Handle, seqLen * hiddenDim);
@@ -420,10 +432,17 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
             SilkLauncher.RmsNorm(runtime, x.Handle, w.PostNormW, normed.Handle, seqLen, hiddenDim, eps);
 
-            GemmWithLora(normed.Handle, w.WgatePrefill, w.GateLora, gate.Handle, seqLen, hiddenDim, intermediateDim);
-            GemmWithLora(normed.Handle, w.WupPrefill, w.UpLora, up.Handle, seqLen, hiddenDim, intermediateDim);
-
-            SilkLauncher.SwiGlu(runtime, gate.Handle, up.Handle, mlp.Handle, seqLen, intermediateDim);
+            // gate/up + swiglu
+            if (w.GateLora is null && w.UpLora is null)
+            {
+                GemmSwiGlu(normed.Handle, w.WgatePrefill, w.WupPrefill, mlp.Handle, seqLen, hiddenDim, intermediateDim);
+            }
+            else
+            {
+                GemmWithLora(normed.Handle, w.WgatePrefill, w.GateLora, gate.Handle, seqLen, hiddenDim, intermediateDim);
+                GemmWithLora(normed.Handle, w.WupPrefill, w.UpLora, up.Handle, seqLen, hiddenDim, intermediateDim);
+                SilkLauncher.SwiGlu(runtime, gate.Handle, up.Handle, mlp.Handle, seqLen, intermediateDim);
+            }
 
             GemmWithLora(mlp.Handle, w.WdownPrefill, w.DownLora, projected.Handle, seqLen, intermediateDim, hiddenDim);
             SilkLauncher.Add(runtime, x.Handle, projected.Handle, x.Handle, seqLen * hiddenDim);
@@ -698,10 +717,17 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
             SilkLauncher.RmsNorm(runtime, x.Handle, w.PostNormW, normed.Handle, seqLen, hiddenDim, eps);
 
-            GemmWithLora(normed.Handle, w.WgatePrefill, w.GateLora, gate.Handle, seqLen, hiddenDim, intermediateDim);
-            GemmWithLora(normed.Handle, w.WupPrefill, w.UpLora, up.Handle, seqLen, hiddenDim, intermediateDim);
-
-            SilkLauncher.SwiGlu(runtime, gate.Handle, up.Handle, mlp.Handle, seqLen, intermediateDim);
+            // gate/up + swiglu
+            if (w.GateLora is null && w.UpLora is null)
+            {
+                GemmSwiGlu(normed.Handle, w.WgatePrefill, w.WupPrefill, mlp.Handle, seqLen, hiddenDim, intermediateDim);
+            }
+            else
+            {
+                GemmWithLora(normed.Handle, w.WgatePrefill, w.GateLora, gate.Handle, seqLen, hiddenDim, intermediateDim);
+                GemmWithLora(normed.Handle, w.WupPrefill, w.UpLora, up.Handle, seqLen, hiddenDim, intermediateDim);
+                SilkLauncher.SwiGlu(runtime, gate.Handle, up.Handle, mlp.Handle, seqLen, intermediateDim);
+            }
 
             GemmWithLora(mlp.Handle, w.WdownPrefill, w.DownLora, projected.Handle, seqLen, intermediateDim, hiddenDim);
             SilkLauncher.Add(runtime, x.Handle, projected.Handle, x.Handle, seqLen * hiddenDim);
@@ -856,6 +882,12 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     {
         if (bf16Weights) SilkLauncher.GemmBf16(runtime, a, b, c, aRows, aCols, bCols);
         else SilkLauncher.Gemm(runtime, a, b, c, aRows, aCols, bCols);
+    }
+
+    void GemmSwiGlu(nint a, nint wGate, nint wUp, nint c, int aRows, int aCols, int bCols)
+    {
+        if (bf16Weights) SilkLauncher.GemmSwiGluBf16(runtime, a, wGate, wUp, c, aRows, aCols, bCols);
+        else SilkLauncher.GemmSwiGlu(runtime, a, wGate, wUp, c, aRows, aCols, bCols);
     }
 
     void GemmWithLora(nint input, nint baseWeight, LoraPair? lora, nint output, int rows, int inFeatures, int outFeatures)
