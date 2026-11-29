@@ -33,6 +33,9 @@ internal static class DocsCoveragePins
     /// Baseline adjusted after removing retired <c>docs/RELEASE1.5.*-REVIEW.md</c> files.
     /// -3 for #1508: <c>release/</c> excluded from the widened scan as process/artefact tooling;
     /// intentional coverage reduction removes <c>release/README.md</c> references from this count.
+    /// +2 for #1510: two backticked <c>CHANGELOG.md</c> document references added to
+    /// <c>RELEASING.md</c> (Step 6 PR checklist, Step 8 pre-tag guard) requiring changelog review
+    /// against git history before tagging.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 519;
+    internal const int ExpectedDocumentReferenceCount = 521;
 }

@@ -28,6 +28,14 @@ In `CHANGELOG.md`, replace the `## Unreleased` heading (if any) with
 captured — breaking changes first, then features/fixes. Use the previous release entry as a
 style template.
 
+Before finalizing, review `git log <previous-tag>..HEAD --oneline` (and the merged PRs/issues it
+represents) against the draft. Add any missed user-visible changes. Revise or remove entries that
+became stale because later work enhanced, narrowed, or replaced an earlier approach — the
+changelog should describe the shipped behavior, not an abandoned intermediate attempt. Record the
+review in the release PR/checklist, naming the actual previous tag and outcome, e.g.
+`Changelog reviewed against git log <previous-tag>..HEAD; no missed or stale user-visible entries`
+(or list the adjustments made).
+
 ### Step 2 — Update public docs
 
 Review these files for anything that changed since the last tag and refresh as needed:
@@ -227,6 +235,9 @@ Write the release retrospective/review as `release/vX.Y.Z/RELEASE-REVIEW.md` (no
 The PR description must include:
 - A checklist confirming which benchmarks were actually run (with paths to saved JSON
   output where applicable).
+- A changelog review note confirming `CHANGELOG.md` was checked against `git log <previous-tag>..HEAD`
+  (name the actual previous tag/range), including whether any missed/stale/superseded user-visible
+  entries were found and updated.
 - Links to the tracking issues created for **benchmark README table refresh** (Step 5, from `release/TASK-TEMPLATE-BENCHMARKS.md`) and **docs refresh** (Step 2/Step 6, from `release/TASK-TEMPLATE-DOCS.md`), with status noted.
 - Paths to the committed benchmark evidence under `release/<version>/` (canonical,
   permanent) and, optionally, the PR attachments used for review.
@@ -248,6 +259,10 @@ will fail the release. Locally, run `dotnet build Nivara.slnx` (and `dotnet test
 practical) before pushing the tag.
 
 ### Step 8 — Tag and push
+
+Before tagging, re-check that `CHANGELOG.md` still reflects `git log <previous-tag>..HEAD` (the
+range may have moved if commits landed after the review). If it moved, update the changelog and the
+PR/checklist note before creating the tag.
 
 Annotated tags are preferred:
 
