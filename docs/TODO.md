@@ -130,18 +130,24 @@ Downstream: LoRA adapter loading/inference/training callers depend on runner/tra
 
 - [ ] #1462 — Silk: fuse LoRA epilogue base(x)+(x*A)*B*scale for SmolLM/Qwen (this plan)
 
-## G1 grounding (pending)
+## G1 grounding (cleared)
 
-- [ ] Ground OpenCL/kernel fusion patterns and .NET/Silk conventions via code-memory and microsoft-learn as needed.
-- [ ] Confirm whether Step 2 (full B+scale+add fusion) is in-scope for #1462 or should be split.
-- [ ] Confirm BF16/INT8 expectations: LoRA A/B are F32 today; fused epilogue targets F32 LoRA buffers.
-- [ ] Confirm training-forward scope is wanted in same PR.
-- [ ] Human clearance before implementation.
+- [x] Grounded OpenCL/kernel fusion patterns and .NET/Silk conventions via code-memory and source reads. microsoft-learn not applicable to OpenCL kernel work.
+- [x] Scope confirmed by human: Step 1 + Step 2 for F32 LoRA path where clean; defer true base+LoRA single-kernel fusion and LoRA-aware decode-fusion re-enablement as follow-ups.
+- [x] BF16/INT8: LoRA A/B are F32 today; fused epilogue targets F32 LoRA buffers.
+- [x] Training-forward scope included in same PR; backward untouched.
+- [x] Human clearance received ("go ahead").
 
-## Decision / red flags for human (G1)
+## Decisions / red flags
 
-1. **Scope cut**: Issue title says "fuse LoRA epilogue base(x)+(x*A)*B*scale in one kernel"; body allows "at minimum fuse the add/scale epilogue". Step 1 is safe minimum. Step 2 gets closer to full fusion by folding B GEMM + scale + accumulate. True single-kernel `base(x)+lora(x)` fusion is larger, especially for prefill GEMM and for BF16/INT8 base-weight variants. **Recommended**: land Step 1 + Step 2 for F32 LoRA path where clean; defer true single-kernel base+LoRA fusion and LoRA-aware decode-fusion re-enablement as follow-up if complex.
-2. **Decode fusion re-enablement**: LoRA currently disables QKV-RoPE / MlpBlock / DecodeOproj fusions. Fixing that gives bigger wins but needs LoRA-aware fused kernels or careful composition. **Recommended**: track separately unless trivial.
-3. **Training backward**: not touched by minimum; forward-only fusion is safe. **Recommended**: forward only.
+1. **Scope cut**: Implemented Step 1 + Step 2 (AddScaled + GemmGemvScaledAdd/GemmScaledAdd). True single-kernel `base(x)+LoRA(x)` fusion and LoRA-aware decode-fusion re-enablement deferred as follow-up if needed.
+2. **Decode fusion re-enablement**: LoRA still disables QKV-RoPE / MlpBlock / DecodeOproj decode fusions; this PR reduces epilogue dispatches inside the LoRA fallback path but does not re-enable those fusions. Track separately if profiling shows need.
+3. **Training backward**: forward-only fusion; backward grad path unchanged.
 
-**Status: plan written, not grounded/cleared for implementation.** Ask before running tests. Do not implement before G1 clearance.
+## Execution status
+
+- [x] Step 1: `perf(silk): fuse LoRA scale+add epilogue (#1462)` — 196ded14
+- [x] Step 2: `perf(silk): fuse LoRA B GEMM scaled accumulate (#1462)` — d7a940fa
+- [x] Step 3: `test(silk): add LoRA scaled-add kernel parity coverage (#1462)` — bc025cf9
+- [x] Step 4: docs review — no SILK/QWEN/SMOLLM dispatch-behavior text required update; DocsCoveragePins unchanged (no doc/citation/reference count change).
+- [ ] G2 review, TODO removal, push, PR, PR test plan.
