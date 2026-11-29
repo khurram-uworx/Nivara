@@ -134,11 +134,12 @@ Inspect during implementation. If it masks failures (e.g. `tee` exit code, missi
 
 - [ ] None yet.
 
-## G1 grounding notes (to complete before implementation)
+## G1 grounding notes (confirmed)
 
-- [ ] Use microsoft-learn MCP to ground Windows cmd/batch error handling patterns relevant here: `%ERRORLEVEL%` after `call`, `pushd/popd`, redirection, `setlocal EnableDelayedExpansion` pitfalls, atomic file replace patterns on Windows cmd, and `tee`/exit code behavior if `benchmark_timing.cmd` is touched.
-- [ ] Use code-memory MCP to confirm no other scripts/tools depend on `run-benchmarks.cmd` status marker semantics beyond docs/templates/release folders.
-- [ ] Confirm interpretation of "append outputs without overwriting existing artefacts" with human.
-- [ ] Confirm failure-marker shape (no `status.txt` on failure + always-write `run-summary.txt`, vs other).
-- [ ] Confirm continue-and-report vs fail-fast on first leg failure.
-- [ ] Confirm required/optional leg classification for environment-gated legs (1M/Polars, Silk, BLAS, PyTorch refs, fine-tuning).
+- [x] Grounded Windows cmd/batch patterns via microsoft-learn MCP: `if errorlevel 1` is >=1; `call`/`exit /b` propagate rc; `setlocal`/delayed expansion caveats; `pushd/popd`/`move /y` semantics. Avoided delayed expansion in runner; used explicit `set "RC=%ERRORLEVEL%"` after commands.
+- [x] code-memory MCP + grep confirmed no `src/`/test dependencies on `run-benchmarks.cmd`/`status.txt`; references are release tooling/docs/templates/artefacts. `benchmark_timing.cmd` is the finetuning sub-runner.
+- [x] Human confirmed "go ahead" with recommended defaults.
+- [x] **Append/overwrite interpretation (confirmed)**: do not overwrite unrelated existing leg artefacts. Recovery reruns regenerate selected leg-owned artefacts atomically/cleanly (no blind append into aggregate capture files that would duplicate). Append only to run-summary/log.
+- [x] **Failure-marker shape (confirmed)**: delete stale `status.txt` at run start; always write `run-summary.txt`; write `status.txt` only on overall PASS. Missing marker or non-zero exit = failed.
+- [x] **Continue-and-report (confirmed)**: continue remaining independent legs after failure, record outcomes, exit non-zero at end.
+- [x] **Environment-gated legs (confirmed)**: leg class recorded in summary (`required`/`applicable`); use `--skip`/`--allow-missing` for environment-gated legs that cannot run, record reason in release PR/notes. Full success requires selected required legs pass.
