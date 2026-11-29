@@ -1207,6 +1207,12 @@ dotnet run -c Release --project samples/NivaraInference -- qwen --synthetic-weig
   layer per token (SmolLM 30/token, Qwen 0.5B 24/token) with parity preserved by existing
   CPU/Silk synthetic parity tests. Before/after benchmark numbers should be captured with the
   commands above and recorded in the #1453 PR/issue.
+- **#1461 RoPE-in-QKV-path fusion:** decode Q/K/V projection now uses fused
+  `rms_norm_gemv_*_rope` kernels/launchers (f32, bf16, int8, and subgroup variants) in SmolLM/Qwen
+  cached decode, applying half-split RoPE to Q/K inside the RMSNorm+GEMV dispatch and removing the
+  separate `RotaryQk` dispatch and Q/K read-write pass when no LoRA fallback is active. Prefill/full
+  forward fuses Q/K bias + RoPE into one `rotary_qk_bias` dispatch, keeping V bias separate. GQA
+  head layout parity is covered by `SilkRmsNormGemvRopeTests`.
 
 ## 14a. Decode GEMV GB/s measurement (#1473)
 
