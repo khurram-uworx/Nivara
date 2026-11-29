@@ -137,6 +137,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         this.runtime = runtime;
         this.config = config;
         int8Weights = quantization == SilkWeightQuantization.Int8Block32;
+        hiddenDim = config.HiddenSize;
         intermediateDim = config.IntermediateSize;
         numHeads = config.NumAttentionHeads;
         numKvHeads = config.NumKeyValueHeads;
