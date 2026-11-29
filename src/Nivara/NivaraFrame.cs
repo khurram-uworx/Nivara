@@ -216,6 +216,13 @@ public sealed class NivaraFrame : IFrame, IEquatable<NivaraFrame>, IEnumerable<N
     {
     }
 
+    /// <summary>
+    /// Initializes a new instance of NivaraFrame with the specified columns.
+    /// </summary>
+    /// <param name="namedColumns">The named columns to include in the frame.</param>
+    /// <param name="ownsColumns">Whether the frame takes ownership of the provided columns.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="namedColumns"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when columns have different lengths or invalid names.</exception>
     public NivaraFrame(IEnumerable<(string Name, IColumn Column)> namedColumns, bool ownsColumns)
     {
         if (namedColumns == null)

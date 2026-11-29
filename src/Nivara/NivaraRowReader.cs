@@ -12,11 +12,20 @@ public sealed class NivaraRowReader
     readonly string[] columnNames;
     readonly Dictionary<string, int> map;
 
+    /// <summary>
+    /// Initializes a new row reader for the specified frame.
+    /// </summary>
+    /// <param name="frame">The frame whose columns will be read.</param>
     public NivaraRowReader(NivaraFrame frame)
         : this(frame.ColumnNames.ToArray(), frame.ColumnNames.Select(n => frame.GetColumn(n)).ToArray())
     {
     }
 
+    /// <summary>
+    /// Initializes a new row reader with explicit column names and columns.
+    /// </summary>
+    /// <param name="columnNames">The column names.</param>
+    /// <param name="columns">The columns corresponding to <paramref name="columnNames"/>.</param>
     public NivaraRowReader(string[] columnNames, IColumn[] columns)
     {
         if (columnNames is null) throw new ArgumentNullException(nameof(columnNames));
@@ -31,6 +40,11 @@ public sealed class NivaraRowReader
             map[columnNames[i]] = i;
     }
 
+    /// <summary>
+    /// Initializes a new row reader with explicit columns and column names.
+    /// </summary>
+    /// <param name="columns">The columns to read.</param>
+    /// <param name="columnNames">The names corresponding to <paramref name="columns"/>.</param>
     public NivaraRowReader(IColumn[] columns, string[] columnNames)
         : this(columnNames, columns)
     {

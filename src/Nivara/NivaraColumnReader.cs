@@ -11,6 +11,11 @@ public readonly struct NivaraColumnReader<T>
     readonly IColumn column;
     readonly Func<int, T> read;
 
+    /// <summary>
+    /// Initializes a new typed column reader for the specified column.
+    /// </summary>
+    /// <param name="column">The column to read.</param>
+    /// <param name="columnName">Optional column name used in diagnostics.</param>
     public NivaraColumnReader(IColumn column, string? columnName = null)
     {
         this.column = column ?? throw new ArgumentNullException(nameof(column));
