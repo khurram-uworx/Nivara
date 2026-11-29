@@ -19,8 +19,9 @@ internal static class DocsCoveragePins
     /// <summary>
     /// Documents in scope: the <c>*.md</c> files at the repository root plus the reader-facing
     /// documents under <c>docs/</c>.
+    /// +1 for #1165: ADR-011 public API gate and planning surface.
     /// </summary>
-    internal const int ExpectedDocumentCount = 60;
+    internal const int ExpectedDocumentCount = 61;
 
     /// <summary>
     /// Source citations discovered across the narrowed markdown scope, in both forms: the
@@ -40,6 +41,7 @@ internal static class DocsCoveragePins
     /// added to <c>AGENTS.md</c> (+1), <c>samples/NivaraFineTuning/README.md</c> (+1),
     /// <c>samples/NivaraIncident/README.md</c> (+1), and <c>samples/NivaraInference/README.md</c>
     /// (+1) after the 521 pin was set.
+    /// +1 for #1165: ADR-011 public API gate and planning surface referenced in AGENTS.md ADR index.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 525;
+    internal const int ExpectedDocumentReferenceCount = 526;
 }
