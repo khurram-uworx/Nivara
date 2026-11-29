@@ -432,6 +432,24 @@ internal static class SilkLauncher
         Linear(runtime, SilkKernels.RmsNorm, rows);
     }
 
+    /// <summary>Fused residual add + RMSNorm: <c>residualOut = residual + delta</c>,
+    /// <c>normedOut = rmsnorm(residualOut) * gamma</c>. <paramref name="residualOut"/> may alias
+    /// <paramref name="residual"/>.</summary>
+    public static void RmsNormResidual(
+        SilkRuntime runtime, nint residual, nint delta, nint gamma, nint residualOut, nint normedOut,
+        int rows, int cols, float eps)
+    {
+        runtime.SetBuffer(SilkKernels.RmsNormResidual, 0, residual);
+        runtime.SetBuffer(SilkKernels.RmsNormResidual, 1, delta);
+        runtime.SetBuffer(SilkKernels.RmsNormResidual, 2, gamma);
+        runtime.SetBuffer(SilkKernels.RmsNormResidual, 3, residualOut);
+        runtime.SetBuffer(SilkKernels.RmsNormResidual, 4, normedOut);
+        runtime.SetUInt32(SilkKernels.RmsNormResidual, 5, (uint)rows);
+        runtime.SetUInt32(SilkKernels.RmsNormResidual, 6, (uint)cols);
+        runtime.SetFloat32(SilkKernels.RmsNormResidual, 7, eps);
+        Linear(runtime, SilkKernels.RmsNormResidual, rows);
+    }
+
     public static void Silu(SilkRuntime runtime, nint src, nint y, int n)
     {
         runtime.SetBuffer(SilkKernels.Silu, 0, src);
@@ -1545,6 +1563,23 @@ internal static class SilkLauncher
         runtime.SetUInt32(SilkKernels.RmsNormBackward, 6, (uint)cols);
         runtime.SetFloat32(SilkKernels.RmsNormBackward, 7, eps);
         runtime.Run(SilkKernels.RmsNormBackward, [(nuint)SilkKernels.LinearGlobal(rows * cols)], [(nuint)SilkKernels.LinearGroupSize]);
+    }
+
+    /// <summary>Fused RMSNorm backward + residual-gradient add: <c>dx = dResidualIn + d/dx rms_norm(x)</c>.</summary>
+    public static void RmsNormBackwardResidual(
+        SilkRuntime runtime, nint d, nint x, nint gamma, nint dResidualIn, nint dx, nint dgammaAcc,
+        int rows, int cols, float eps)
+    {
+        runtime.SetBuffer(SilkKernels.RmsNormBackwardResidual, 0, d);
+        runtime.SetBuffer(SilkKernels.RmsNormBackwardResidual, 1, x);
+        runtime.SetBuffer(SilkKernels.RmsNormBackwardResidual, 2, gamma);
+        runtime.SetBuffer(SilkKernels.RmsNormBackwardResidual, 3, dResidualIn);
+        runtime.SetBuffer(SilkKernels.RmsNormBackwardResidual, 4, dx);
+        runtime.SetBuffer(SilkKernels.RmsNormBackwardResidual, 5, dgammaAcc);
+        runtime.SetUInt32(SilkKernels.RmsNormBackwardResidual, 6, (uint)rows);
+        runtime.SetUInt32(SilkKernels.RmsNormBackwardResidual, 7, (uint)cols);
+        runtime.SetFloat32(SilkKernels.RmsNormBackwardResidual, 8, eps);
+        runtime.Run(SilkKernels.RmsNormBackwardResidual, [(nuint)SilkKernels.LinearGlobal(rows * cols)], [(nuint)SilkKernels.LinearGroupSize]);
     }
 
     public static void ColSumBf16Act(SilkRuntime runtime, nint x, nint y, int rows, int cols, float scale)
