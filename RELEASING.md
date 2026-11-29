@@ -144,7 +144,7 @@ inside `release.cmd`:
 ```
 @echo off
 cd /d <repo-root>
-dotnet run --project tests\Nivara.PerformanceTests -c Release -- --json release\vX.Y.Z\nivara-perf-vX.Y.Z.json --runs 3 > release\vX.Y.Z\core.txt 2>&1
+dotnet run --project tests\Nivara.PerformanceTests -c Release -- --json release\vX.Y.Z\nivara-perf.json --runs 3 > release\vX.Y.Z\core.txt 2>&1
 dotnet run --project samples\NivaraInference -c Release -- minilm benchmark > release\vX.Y.Z\minilm.txt 2>&1
 ```
 
@@ -155,8 +155,8 @@ kill them. The required procedure is:
 1. Ask the human for approval to run the benchmarks. If approval is granted,
    do not skip a runnable benchmark and record "deferred".
 2. Create `release.cmd` at the repository root containing every benchmark
-   command, each redirected to `release\vX.Y.Z\<name>-vX.Y.Z.txt` (and the
-   core harness to `release\vX.Y.Z\nivara-perf-vX.Y.Z.json`).
+   command, each redirected to `release\vX.Y.Z\<name>.txt` (and the
+   core harness to `release\vX.Y.Z\nivara-perf.json`).
 3. Launch the script in the background with no timeout, e.g. a backgrounded
    shell command with timeout disabled (do not pass a finite timeout).
 4. Wait for the completion notification; do not poll or sleep-wait.
@@ -196,7 +196,7 @@ any `echo`/`if` text inside parenthesised blocks free of unescaped `)` (escape a
 or the block terminates early.
 
 The core harness JSON file should be committed as canonical evidence under
-`release/vX.Y.Z/nivara-perf-vX.Y.Z.json` (see "Benchmark artefact policy"
+`release/vX.Y.Z/nivara-perf.json` (see "Benchmark artefact policy"
 below); a `%TEMP%` copy may also be kept as staging during active prep and
 cleaned up manually afterwards. The script may `cd` into sample
 directories, but it must end back at the repository root.
@@ -217,8 +217,8 @@ their table schemas evolve.
 
 Permanent evidence lives under `release/<version>/`, one folder per release version:
 
-- `release/vX.Y.Z/nivara-perf-vX.Y.Z.json` — core perf harness output.
-- `release/vX.Y.Z/<sample>-vX.Y.Z.txt` (and optional `.csv`) — per-benchmark console captures.
+- `release/vX.Y.Z/nivara-perf.json` — core perf harness output.
+- `release/vX.Y.Z/<sample>.txt` (and optional `.csv`) — per-benchmark console captures.
 - `release/vX.Y.Z/run-summary.txt` — per-run leg outcomes/exit codes/artefact checks (written on every runner invocation).
 - `release/vX.Y.Z/status.txt` — success marker written **only on full success**; missing marker or non-zero runner exit means failed/incomplete.
 
@@ -229,7 +229,7 @@ Rules:
   release is in progress and are cleaned up manually afterwards.
 - PR attachments are optional review snapshots and may expire; cite the committed
   `release/<version>/` path as authoritative.
-- File names always carry the version so a path is unambiguous.
+- File names are stable within the versioned `release/vX.Y.Z/` folder; the folder provides version context. Keep names unambiguous when copied outside the folder by copying the parent folder or preserving the version in the destination name.
 - Machine/recording line format stays as specified in Step 4.
 - Partial-capture recovery must follow the canonical runner recovery procedure above; record any remaining gaps in the release PR/notes.
 

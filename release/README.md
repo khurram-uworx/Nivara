@@ -20,14 +20,14 @@ cmd /c release\run-benchmarks.cmd 1.5.1
 Launch it **in the background with no timeout** (it takes tens of minutes). It writes
 captures to `release\v<version>\`:
 
-- `nivara-perf-v<version>.json` — core perf harness (canonical evidence).
+- `nivara-perf.json` — core perf harness (canonical evidence).
 - `core.txt` — core perf harness console capture.
-- `nivaraincident-v<version>.txt`
-- `nivaraincident-1m-nivara-v<version>.txt` — Nivara side of the 1M Nivara vs Polars comparison (requires 1M dataset)
-- `nivaraincident-1m-polars-v<version>.txt` — Polars side of the 1M comparison (requires Python/Polars + 1M dataset)
-- `nivarainference-cpu/silk/blas-v<version>.txt`
-- `pytorch-*-v<version>.txt`
-- `nivarafinetuning-v<version>.txt`
+- `nivaraincident.txt`
+- `nivaraincident-1m-nivara.txt` — Nivara side of the 1M Nivara vs Polars comparison (requires 1M dataset)
+- `nivaraincident-1m-polars.txt` — Polars side of the 1M comparison (requires Python/Polars + 1M dataset)
+- `nivarainference-cpu/silk/blas.txt`
+- `pytorch-*.txt`
+- `nivarafinetuning.txt`
 - `run-summary.txt` — written on every run; per-leg PASS/FAIL/SKIP/ALLOWED_MISSING outcomes, commands, exit codes, and artefact checks.
 - `status.txt` — written **only on full success** (`PASS`). The runner deletes any stale `status.txt` at run start. Missing `status.txt` or a non-zero runner exit means the run failed or is incomplete.
 
@@ -58,7 +58,7 @@ cmd /c release\run-benchmarks.cmd 1.5.1 --allow-missing incident-1m-nivara,incid
 Recovery rules:
 
 - **Do not overwrite unrelated existing artefacts.** A selected recovery rerun regenerates only that leg's owned artefact(s).
-- **No blind append duplication.** Aggregate capture files owned by a leg (for example `nivarainference-cpu-v<version>.txt`) are regenerated for that leg rerun; the runner does not append duplicate benchmark output into an existing aggregate capture.
+- **No blind append duplication.** Aggregate capture files owned by a leg (for example `nivarainference-cpu.txt`) are regenerated for that leg rerun; the runner does not append duplicate benchmark output into an existing aggregate capture.
 - **Record gaps.** If any required leg remains unfetched/failed after recovery, record the gap, reason, owner, and planned follow-up in the release PR/notes. A missing `status.txt` or non-zero exit is not release-grade evidence of a complete run.
 
 ## Regenerating README tables
@@ -72,7 +72,7 @@ python release\wrap-table.py --readme tests\Nivara.PerformanceTests\README.md --
 2. Regenerate rows from the captured JSON:
 
 ```powershell
-python samples\Nivara.PerformanceTests\..\..\samples\NivaraInference\Python\regen_perf_table.py --json release\vX.Y.Z\nivara-perf-vX.Y.Z.json --readme tests\Nivara.PerformanceTests\README.md
+python samples\Nivara.PerformanceTests\..\..\samples\NivaraInference\Python\regen_perf_table.py --json release\vX.Y.Z\nivara-perf.json --readme tests\Nivara.PerformanceTests\README.md
 ```
 
 (Use the matching regen script for NivaraIncident / NivaraFineTuning.)

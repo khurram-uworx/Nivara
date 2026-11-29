@@ -268,15 +268,15 @@ exit /b 0
 
 :prepare_leg
 REM Remove owned artefacts before a selected rerun so partial/stale files are not treated as complete.
-if /I "%~1"=="core" call :del_if_exist "%OUT%\core.txt" "%OUT%\nivara-perf-v%VERSION%.json"
-if /I "%~1"=="incident" call :del_if_exist "%OUT%\nivaraincident-v%VERSION%.txt"
-if /I "%~1"=="incident-1m-nivara" call :del_if_exist "%OUT%\nivaraincident-1m-nivara-v%VERSION%.txt"
-if /I "%~1"=="incident-1m-polars" call :del_if_exist "%OUT%\nivaraincident-1m-polars-v%VERSION%.txt"
-if /I "%~1"=="inference-cpu" call :del_if_exist "%OUT%\nivarainference-cpu-v%VERSION%.txt"
-if /I "%~1"=="inference-silk" call :del_if_exist "%OUT%\nivarainference-silk-v%VERSION%.txt"
-if /I "%~1"=="inference-blas" call :del_if_exist "%OUT%\nivarainference-blas-v%VERSION%.txt"
-if /I "%~1"=="pytorch-refs" call :del_if_exist "%OUT%\pytorch-minilm-v%VERSION%.txt" "%OUT%\pytorch-distilbert-v%VERSION%.txt" "%OUT%\pytorch-modernbert-v%VERSION%.txt" "%OUT%\pytorch-smollm-f32-v%VERSION%.txt" "%OUT%\pytorch-smollm-bf16-v%VERSION%.txt"
-if /I "%~1"=="finetuning" call :del_if_exist "%OUT%\nivarafinetuning-v%VERSION%.txt"
+if /I "%~1"=="core" call :del_if_exist "%OUT%\core.txt" "%OUT%\nivara-perf.json"
+if /I "%~1"=="incident" call :del_if_exist "%OUT%\nivaraincident.txt"
+if /I "%~1"=="incident-1m-nivara" call :del_if_exist "%OUT%\nivaraincident-1m-nivara.txt"
+if /I "%~1"=="incident-1m-polars" call :del_if_exist "%OUT%\nivaraincident-1m-polars.txt"
+if /I "%~1"=="inference-cpu" call :del_if_exist "%OUT%\nivarainference-cpu.txt"
+if /I "%~1"=="inference-silk" call :del_if_exist "%OUT%\nivarainference-silk.txt"
+if /I "%~1"=="inference-blas" call :del_if_exist "%OUT%\nivarainference-blas.txt"
+if /I "%~1"=="pytorch-refs" call :del_if_exist "%OUT%\pytorch-minilm.txt" "%OUT%\pytorch-distilbert.txt" "%OUT%\pytorch-modernbert.txt" "%OUT%\pytorch-smollm-f32.txt" "%OUT%\pytorch-smollm-bf16.txt"
+if /I "%~1"=="finetuning" call :del_if_exist "%OUT%\nivarafinetuning.txt"
 exit /b 0
 
 :del_if_exist
@@ -291,15 +291,15 @@ REM Artefact checks
 REM ---------------------------------------------------------------------------
 :leg_artifacts_complete
 set "LEG_ARTIFACTS_COMPLETE=0"
-if /I "%~1"=="core" call :all_exist_nonempty "%OUT%\core.txt" "%OUT%\nivara-perf-v%VERSION%.json"
-if /I "%~1"=="incident" call :all_exist_nonempty "%OUT%\nivaraincident-v%VERSION%.txt"
-if /I "%~1"=="incident-1m-nivara" call :all_exist_nonempty "%OUT%\nivaraincident-1m-nivara-v%VERSION%.txt"
-if /I "%~1"=="incident-1m-polars" call :all_exist_nonempty "%OUT%\nivaraincident-1m-polars-v%VERSION%.txt"
-if /I "%~1"=="inference-cpu" call :all_exist_nonempty "%OUT%\nivarainference-cpu-v%VERSION%.txt"
-if /I "%~1"=="inference-silk" call :all_exist_nonempty "%OUT%\nivarainference-silk-v%VERSION%.txt"
-if /I "%~1"=="inference-blas" call :all_exist_nonempty "%OUT%\nivarainference-blas-v%VERSION%.txt"
-if /I "%~1"=="pytorch-refs" call :all_exist_nonempty "%OUT%\pytorch-minilm-v%VERSION%.txt" "%OUT%\pytorch-distilbert-v%VERSION%.txt" "%OUT%\pytorch-modernbert-v%VERSION%.txt" "%OUT%\pytorch-smollm-f32-v%VERSION%.txt" "%OUT%\pytorch-smollm-bf16-v%VERSION%.txt"
-if /I "%~1"=="finetuning" call :all_exist_nonempty "%OUT%\nivarafinetuning-v%VERSION%.txt"
+if /I "%~1"=="core" call :all_exist_nonempty "%OUT%\core.txt" "%OUT%\nivara-perf.json"
+if /I "%~1"=="incident" call :all_exist_nonempty "%OUT%\nivaraincident.txt"
+if /I "%~1"=="incident-1m-nivara" call :all_exist_nonempty "%OUT%\nivaraincident-1m-nivara.txt"
+if /I "%~1"=="incident-1m-polars" call :all_exist_nonempty "%OUT%\nivaraincident-1m-polars.txt"
+if /I "%~1"=="inference-cpu" call :all_exist_nonempty "%OUT%\nivarainference-cpu.txt"
+if /I "%~1"=="inference-silk" call :all_exist_nonempty "%OUT%\nivarainference-silk.txt"
+if /I "%~1"=="inference-blas" call :all_exist_nonempty "%OUT%\nivarainference-blas.txt"
+if /I "%~1"=="pytorch-refs" call :all_exist_nonempty "%OUT%\pytorch-minilm.txt" "%OUT%\pytorch-distilbert.txt" "%OUT%\pytorch-modernbert.txt" "%OUT%\pytorch-smollm-f32.txt" "%OUT%\pytorch-smollm-bf16.txt"
+if /I "%~1"=="finetuning" call :all_exist_nonempty "%OUT%\nivarafinetuning.txt"
 set "LEG_ARTIFACTS_COMPLETE=%ALL_EXIST_NONEMPTY%"
 exit /b 0
 
@@ -335,22 +335,22 @@ REM ---------------------------------------------------------------------------
 REM Legs
 REM ---------------------------------------------------------------------------
 :do_leg_core
->> "%SUMMARY%" echo cmd=core line=dotnet run --project tests\Nivara.PerformanceTests -c Release -- --json "%OUT%\nivara-perf-v%VERSION%.json" --runs 3
-dotnet run --project tests\Nivara.PerformanceTests -c Release -- --json "%OUT%\nivara-perf-v%VERSION%.json" --runs 3 > "%OUT%\core.txt" 2>&1
+>> "%SUMMARY%" echo cmd=core line=dotnet run --project tests\Nivara.PerformanceTests -c Release -- --json "%OUT%\nivara-perf.json" --runs 3
+dotnet run --project tests\Nivara.PerformanceTests -c Release -- --json "%OUT%\nivara-perf.json" --runs 3 > "%OUT%\core.txt" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd core %RC%
 exit /b %RC%
 
 :do_leg_incident
 >> "%SUMMARY%" echo cmd=incident line=dotnet run --project samples\NivaraIncident -c Release -- analyze --benchmark --dataset samples\data\incident-lab --scenario A
-dotnet run --project samples\NivaraIncident -c Release -- analyze --benchmark --dataset samples\data\incident-lab --scenario A > "%OUT%\nivaraincident-v%VERSION%.txt" 2>&1
+dotnet run --project samples\NivaraIncident -c Release -- analyze --benchmark --dataset samples\data\incident-lab --scenario A > "%OUT%\nivaraincident.txt" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd incident %RC%
 exit /b %RC%
 
 :do_leg_incident-1m-nivara
 >> "%SUMMARY%" echo cmd=incident-1m-nivara line=dotnet run --project samples\NivaraIncident -c Release -- analyze --benchmark --dataset samples\data\benchmark-1m --scenario A
-dotnet run --project samples\NivaraIncident -c Release -- analyze --benchmark --dataset samples\data\benchmark-1m --scenario A > "%OUT%\nivaraincident-1m-nivara-v%VERSION%.txt" 2>&1
+dotnet run --project samples\NivaraIncident -c Release -- analyze --benchmark --dataset samples\data\benchmark-1m --scenario A > "%OUT%\nivaraincident-1m-nivara.txt" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd incident-1m-nivara %RC%
 exit /b %RC%
@@ -362,7 +362,7 @@ pushd samples\NivaraIncident\Python || (
   exit /b 1
 )
 >> "%SUMMARY%" echo cmd=incident-1m-polars line=python benchmark.py --dataset ..\..\..\samples\data\benchmark-1m
-python benchmark.py --dataset ..\..\..\samples\data\benchmark-1m > "%ROOT%\%OUT%\nivaraincident-1m-polars-v%VERSION%.txt" 2>&1
+python benchmark.py --dataset ..\..\..\samples\data\benchmark-1m > "%ROOT%\%OUT%\nivaraincident-1m-polars.txt" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd incident-1m-polars %RC%
 set "LEG_INNER_RC=%RC%"
@@ -370,7 +370,7 @@ popd
 exit /b %LEG_INNER_RC%
 
 :do_leg_inference-cpu
-set "F=%OUT%\nivarainference-cpu-v%VERSION%.txt"
+set "F=%OUT%\nivarainference-cpu.txt"
 >> "%SUMMARY%" echo cmd=inference-cpu-mobilenet line=dotnet run --project samples\NivaraInference -c Release -- mobilenet_v2 benchmark
 dotnet run --project samples\NivaraInference -c Release -- mobilenet_v2 benchmark > "%F%" 2>&1
 set "RC=%ERRORLEVEL%"
@@ -423,7 +423,7 @@ call :log_cmd inference-cpu-modernbert %RC%
 exit /b %RC%
 
 :do_leg_inference-silk
-set "F=%OUT%\nivarainference-silk-v%VERSION%.txt"
+set "F=%OUT%\nivarainference-silk.txt"
 >> "%SUMMARY%" echo cmd=inference-silk-minilm line=dotnet run --project samples\NivaraInference -c Release -- minilm --silk benchmark
 dotnet run --project samples\NivaraInference -c Release -- minilm --silk benchmark > "%F%" 2>&1
 set "RC=%ERRORLEVEL%"
@@ -466,7 +466,7 @@ call :log_cmd inference-silk-smollm %RC%
 exit /b %RC%
 
 :do_leg_inference-blas
-set "F=%OUT%\nivarainference-blas-v%VERSION%.txt"
+set "F=%OUT%\nivarainference-blas.txt"
 >> "%SUMMARY%" echo cmd=inference-blas-minilm line=dotnet run --project samples\NivaraInference -c Release -- minilm benchmark --blas --threads 2
 dotnet run --project samples\NivaraInference -c Release -- minilm benchmark --blas --threads 2 > "%F%" 2>&1
 set "RC=%ERRORLEVEL%"
@@ -500,27 +500,27 @@ pushd samples\NivaraInference\Python || (
   exit /b 1
 )
 >> "%SUMMARY%" echo cmd=pytorch-minilm line=python minilm_benchmark.py
-python minilm_benchmark.py > "%ROOT%\%OUT%\pytorch-minilm-v%VERSION%.txt" 2>&1
+python minilm_benchmark.py > "%ROOT%\%OUT%\pytorch-minilm.txt" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd pytorch-minilm %RC%
 if not "%RC%"=="0" goto :pytorch_refs_fail
 >> "%SUMMARY%" echo cmd=pytorch-distilbert line=python distilbert_benchmark.py
-python distilbert_benchmark.py > "%ROOT%\%OUT%\pytorch-distilbert-v%VERSION%.txt" 2>&1
+python distilbert_benchmark.py > "%ROOT%\%OUT%\pytorch-distilbert.txt" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd pytorch-distilbert %RC%
 if not "%RC%"=="0" goto :pytorch_refs_fail
 >> "%SUMMARY%" echo cmd=pytorch-modernbert line=python modernbert_benchmark.py
-python modernbert_benchmark.py > "%ROOT%\%OUT%\pytorch-modernbert-v%VERSION%.txt" 2>&1
+python modernbert_benchmark.py > "%ROOT%\%OUT%\pytorch-modernbert.txt" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd pytorch-modernbert %RC%
 if not "%RC%"=="0" goto :pytorch_refs_fail
 >> "%SUMMARY%" echo cmd=pytorch-smollm-f32 line=python smollm_generate_reference.py --dtype float32
-python smollm_generate_reference.py --dtype float32 > "%ROOT%\%OUT%\pytorch-smollm-f32-v%VERSION%.txt" 2>&1
+python smollm_generate_reference.py --dtype float32 > "%ROOT%\%OUT%\pytorch-smollm-f32.txt" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd pytorch-smollm-f32 %RC%
 if not "%RC%"=="0" goto :pytorch_refs_fail
 >> "%SUMMARY%" echo cmd=pytorch-smollm-bf16 line=python smollm_generate_reference.py --dtype bfloat16
-python smollm_generate_reference.py --dtype bfloat16 > "%ROOT%\%OUT%\pytorch-smollm-bf16-v%VERSION%.txt" 2>&1
+python smollm_generate_reference.py --dtype bfloat16 > "%ROOT%\%OUT%\pytorch-smollm-bf16.txt" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd pytorch-smollm-bf16 %RC%
 if not "%RC%"=="0" goto :pytorch_refs_fail
@@ -548,7 +548,7 @@ if not exist benchmark_results.txt (
   echo [ERROR] finetuning benchmark_results.txt missing 1>&2
   goto :finetuning_done
 )
-copy /Y benchmark_results.txt "%ROOT%\%OUT%\nivarafinetuning-v%VERSION%.txt" >nul
+copy /Y benchmark_results.txt "%ROOT%\%OUT%\nivarafinetuning.txt" >nul
 set "RC=%ERRORLEVEL%"
 >> "%SUMMARY%" echo cmd=finetuning-copy rc=%RC%
 if not "%RC%"=="0" echo [ERROR] finetuning copy failed with rc=%RC% 1>&2

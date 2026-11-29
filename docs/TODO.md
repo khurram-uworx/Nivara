@@ -143,3 +143,4 @@ Inspect during implementation. If it masks failures (e.g. `tee` exit code, missi
 - [x] **Failure-marker shape (confirmed)**: delete stale `status.txt` at run start; always write `run-summary.txt`; write `status.txt` only on overall PASS. Missing marker or non-zero exit = failed.
 - [x] **Continue-and-report (confirmed)**: continue remaining independent legs after failure, record outcomes, exit non-zero at end.
 - [x] **Environment-gated legs (confirmed)**: leg class recorded in summary (`required`/`applicable`); use `--skip`/`--allow-missing` for environment-gated legs that cannot run, record reason in release PR/notes. Full success requires selected required legs pass.
+- [x] **Artefact naming (confirmed by human follow-up)**: files inside `release/v<version>/` no longer repeat the version in filenames (e.g. `nivara-perf.json`, `nivarainference-cpu.txt`); the versioned folder provides context. Historical `release/v*/` artefacts are unchanged.
