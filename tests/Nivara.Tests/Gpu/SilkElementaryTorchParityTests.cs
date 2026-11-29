@@ -347,4 +347,145 @@ public sealed class SilkElementaryTorchParityTests
         TestHelpers.AssertTensorEqual(expected, actual, label: "Silk RmsNormModule_2D");
         ReleaseAll(silk, si, sg, so);
     }
+
+    [Test]
+    public void GemmBiasRope_F32_MatchesCpuReference()
+    {
+        AssertGemmBiasRopeMatchesCpu(rows: 4, aCols: 32, numHeads: 4, headDim: 64, hasBias: true, bf16Weights: false);
+    }
+
+    [Test]
+    public void GemmBiasRope_F32_NoBias_MatchesCpuReference()
+    {
+        AssertGemmBiasRopeMatchesCpu(rows: 3, aCols: 16, numHeads: 2, headDim: 64, hasBias: false, bf16Weights: false);
+    }
+
+    [Test]
+    public void GemmBiasRope_Bf16_MatchesCpuReference()
+    {
+        AssertGemmBiasRopeMatchesCpu(rows: 4, aCols: 32, numHeads: 4, headDim: 64, hasBias: true, bf16Weights: true);
+    }
+
+    [Test]
+    public void GemmBiasRope_GqaShape_MatchesCpuReference()
+    {
+        // K projection shape: fewer heads than Q (GQA), same headDim.
+        AssertGemmBiasRopeMatchesCpu(rows: 2, aCols: 32, numHeads: 2, headDim: 64, hasBias: true, bf16Weights: false);
+    }
+
+    static void AssertGemmBiasRopeMatchesCpu(int rows, int aCols, int numHeads, int headDim, bool hasBias, bool bf16Weights)
+    {
+        int bCols = numHeads * headDim;
+        int half = headDim / 2;
+        var rng = new Random(42 + rows * 100 + aCols * 10 + numHeads);
+
+        var a = new float[rows * aCols];
+        for (int i = 0; i < a.Length; i++) a[i] = (float)(rng.NextDouble() * 2.0 - 1.0);
+
+        var bF32 = new float[aCols * bCols];
+        for (int i = 0; i < bF32.Length; i++) bF32[i] = (float)(rng.NextDouble() * 2.0 - 1.0);
+
+        ushort[]? bBf16 = null;
+        if (bf16Weights)
+        {
+            bBf16 = new ushort[bF32.Length];
+            for (int i = 0; i < bF32.Length; i++)
+            {
+                bBf16[i] = F32ToBf16Trunc(bF32[i]);
+                bF32[i] = Bf16ToF32(bBf16[i]); // reference uses widened values
+            }
+        }
+
+        var bias = new float[bCols];
+        if (hasBias)
+            for (int i = 0; i < bias.Length; i++) bias[i] = (float)(rng.NextDouble() * 0.2 - 0.1);
+
+        var posIds = new int[rows];
+        int maxPos = 0;
+        for (int r = 0; r < rows; r++) { posIds[r] = r + 1; maxPos = Math.Max(maxPos, posIds[r]); }
+
+        var cosTab = new float[(maxPos + 1) * half];
+        var sinTab = new float[(maxPos + 1) * half];
+        for (int p = 0; p <= maxPos; p++)
+        {
+            for (int i = 0; i < half; i++)
+            {
+                double theta = p * Math.Pow(10000.0, -2.0 * i / headDim);
+                cosTab[p * half + i] = (float)Math.Cos(theta);
+                sinTab[p * half + i] = (float)Math.Sin(theta);
+            }
+        }
+
+        var expected = CpuGemmBiasRope(a, bF32, hasBias ? bias : null, posIds, cosTab, sinTab, rows, aCols, bCols, numHeads, headDim);
+
+        using var silk = Device();
+        nint sa = Upload(silk, a);
+        nint sb = bf16Weights ? silk.AllocateUshort(bBf16!.Length) : silk.Allocate(bF32.Length);
+        if (bf16Weights) silk.Upload(sb, bBf16!); else silk.Upload(sb, bF32);
+        nint sbias = Upload(silk, hasBias ? bias : new float[bCols]);
+        nint spos = silk.Allocate(posIds.Length);
+        silk.Upload(spos, posIds);
+        nint scos = Upload(silk, cosTab);
+        nint ssin = Upload(silk, sinTab);
+        nint so = silk.Allocate(expected.Length);
+
+        if (bf16Weights)
+            SilkLauncher.GemmBiasRopeBf16(silk, sa, sb, so, sbias, spos, scos, ssin, rows, aCols, bCols, numHeads, headDim, hasBias);
+        else
+            SilkLauncher.GemmBiasRope(silk, sa, sb, so, sbias, spos, scos, ssin, rows, aCols, bCols, numHeads, headDim, hasBias);
+        silk.Finish();
+        var actual = silk.Download(so, expected.Length);
+
+        string label = $"GemmBiasRope {(bf16Weights ? "bf16" : "f32")} rows={rows} aCols={aCols} heads={numHeads} bias={hasBias}";
+        TestHelpers.AssertTensorEqual(expected, actual, label: label);
+
+        ReleaseAll(silk, sa, sb, sbias, spos, scos, ssin, so);
+    }
+
+    static float[] CpuGemmBiasRope(float[] a, float[] b, float[]? bias, int[] posIds, float[] cosTab, float[] sinTab, int rows, int aCols, int bCols, int numHeads, int headDim)
+    {
+        int half = headDim / 2;
+        var acc = new float[rows * bCols];
+        for (int r = 0; r < rows; r++)
+        {
+            for (int c = 0; c < bCols; c++)
+            {
+                float sum = bias is null ? 0f : bias[c];
+                for (int k = 0; k < aCols; k++)
+                    sum += a[r * aCols + k] * b[k * bCols + c];
+                acc[r * bCols + c] = sum;
+            }
+        }
+
+        var output = new float[rows * bCols];
+        for (int r = 0; r < rows; r++)
+        {
+            int pos = posIds[r];
+            for (int h = 0; h < numHeads; h++)
+            {
+                int headBase = r * bCols + h * headDim;
+                for (int i = 0; i < half; i++)
+                {
+                    float x0 = acc[headBase + i];
+                    float x1 = acc[headBase + i + half];
+                    float co = cosTab[pos * half + i];
+                    float si = sinTab[pos * half + i];
+                    output[headBase + i] = x0 * co - x1 * si;
+                    output[headBase + i + half] = x0 * si + x1 * co;
+                }
+            }
+        }
+        return output;
+    }
+
+    static ushort F32ToBf16Trunc(float value)
+    {
+        uint bits = BitConverter.SingleToUInt32Bits(value);
+        return (ushort)(bits >> 16);
+    }
+
+    static float Bf16ToF32(ushort value)
+    {
+        return BitConverter.UInt32BitsToSingle((uint)value << 16);
+    }
 }

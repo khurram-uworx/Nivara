@@ -168,6 +168,46 @@ internal static class SilkLauncher
         GemmGrid(runtime, kernel, aRows, bCols);
     }
 
+    /// <summary>Fused GEMM + bias + half-split RoPE epilogue for Q/K prefill projections (#1542).</summary>
+    public static void GemmBiasRope(
+        SilkRuntime runtime, nint a, nint b, nint c, nint bias, nint posIds, nint cos, nint sin,
+        int aRows, int aCols, int bCols, int numHeads, int headDim, bool hasBias)
+    {
+        GemmBiasRopeImpl(runtime, SilkKernels.GemmBiasRope, a, b, c, bias, posIds, cos, sin, aRows, aCols, bCols, numHeads, headDim, hasBias);
+    }
+
+    /// <summary>BF16-weight variant of <see cref="GemmBiasRope"/> (#1542).</summary>
+    public static void GemmBiasRopeBf16(
+        SilkRuntime runtime, nint a, nint b, nint c, nint bias, nint posIds, nint cos, nint sin,
+        int aRows, int aCols, int bCols, int numHeads, int headDim, bool hasBias)
+    {
+        GemmBiasRopeImpl(runtime, SilkKernels.GemmBiasRopeBf16, a, b, c, bias, posIds, cos, sin, aRows, aCols, bCols, numHeads, headDim, hasBias);
+    }
+
+    static void GemmBiasRopeImpl(
+        SilkRuntime runtime, string kernel, nint a, nint b, nint c, nint bias, nint posIds, nint cos, nint sin,
+        int aRows, int aCols, int bCols, int numHeads, int headDim, bool hasBias)
+    {
+        if (headDim != SilkKernels.GemmTileCols)
+            throw new ArgumentOutOfRangeException(nameof(headDim), headDim, $"GemmBiasRope requires headDim == {SilkKernels.GemmTileCols}.");
+        if (bCols % headDim != 0)
+            throw new ArgumentException($"bCols ({bCols}) must be a multiple of headDim ({headDim}).", nameof(bCols));
+        runtime.SetBuffer(kernel, 0, a);
+        runtime.SetBuffer(kernel, 1, b);
+        runtime.SetBuffer(kernel, 2, c);
+        runtime.SetBuffer(kernel, 3, bias);
+        runtime.SetBuffer(kernel, 4, posIds);
+        runtime.SetBuffer(kernel, 5, cos);
+        runtime.SetBuffer(kernel, 6, sin);
+        runtime.SetUInt32(kernel, 7, (uint)aRows);
+        runtime.SetUInt32(kernel, 8, (uint)aCols);
+        runtime.SetUInt32(kernel, 9, (uint)bCols);
+        runtime.SetUInt32(kernel, 10, (uint)numHeads);
+        runtime.SetUInt32(kernel, 11, (uint)headDim);
+        runtime.SetUInt32(kernel, 12, hasBias ? 1u : 0u);
+        GemmGrid(runtime, kernel, aRows, bCols);
+    }
+
     public static void Attention(
         SilkRuntime runtime, nint q, nint k, nint v, nint mask, nint output,
         int batch, int seqLen, int numHeads, int headDim, int band, float scale)

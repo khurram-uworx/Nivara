@@ -25,11 +25,13 @@ All notable changes to Nivara are documented here. Released versions are publish
 - **Breaking:** `ColumnExpression.ResultType` no longer exposes a public or protected setter (#1165).
   Trusted internal subclasses use a private protected setter; `ColumnExpression` remains a public
   expression value type for the QueryFrame DSL, not a supported external subclassing seam.
-- Silk SmolLM/Qwen: fused RoPE into the QKV path (#1461). Cached decode uses fused
+- Silk SmolLM/Qwen: fused RoPE into the QKV path (#1461, #1542). Cached decode uses fused
   `rms_norm_gemv_*_rope` kernels/launchers (f32, bf16, int8, subgroup variants) to apply half-split
   RoPE to Q/K inside RMSNorm+GEMV, removing the separate `RotaryQk` dispatch and Q/K read-write pass
-  when no LoRA fallback is active. Prefill/full forward fuses Q/K bias+RoPE into one
-  `rotary_qk_bias` dispatch with V bias kept separate.
+  when no LoRA fallback is active. Prefill/full forward fuses Q/K bias+RoPE into
+  `gemm_row4_bias_rope*` GEMM epilogues when no Q/K LoRA is active and head alignment holds,
+  removing the post-GEMM Q/K materialization and separate `rotary_qk_bias` dispatch; V bias remains
+  separate and LoRA/unaligned cases fall back to `RotaryQkBias`.
 
 ## [1.5.4] - 2026-11-25
 

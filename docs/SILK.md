@@ -1219,6 +1219,12 @@ dotnet run -c Release --project samples/NivaraInference -- qwen --synthetic-weig
   `SilkLauncher.GemmEpilogue`. LoRA and no-bias fallbacks remain unfused. Gate/up SwiGLU and decode
   no-LoRA residual/bias paths were already fused; activation epilogue scope is therefore already
   covered for SmolLM/Qwen.
+- **#1542 Prefill Q/K GEMM RoPE epilogue fusion:** SmolLM/Qwen prefill/full-forward Q/K projections
+  use `gemm_row4_bias_rope`/`gemm_row4_bias_rope_bf16` when no Q/K LoRA is active and
+  `headDim==TILECOLS==64` with head-aligned columns. The epilogue adds bias, stages the 16x64 output
+  tile in local memory, barriers, then low-half threads apply half-split RoPE and write both pair
+  halves, removing the post-GEMM Q/K materialization and separate `rotary_qk_bias` dispatch. V bias
+  remains separate; Q/K LoRA or unaligned shapes fall back to `GemmWithLora + AddBias(V) + RotaryQkBias`.
 
 ## 14a. Decode GEMV GB/s measurement (#1473)
 
