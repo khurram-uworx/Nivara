@@ -71,4 +71,5 @@ Current: two GEMMs (Q, K) + one RotaryQkBias dispatch. Fused: two GEMMs with RoP
 
 ## GitHub issues log
 
-- [ ] #1542 — Silk: fuse RoPE into SmolLM/Qwen prefill Q/K GEMM epilogue (this plan)
+- [x] #1542 — Silk: fuse RoPE into SmolLM/Qwen prefill Q/K GEMM epilogue (this plan)
+- [ ] #1548 — Silk: GemmBiasRope F16/act variants and LoRA-composed follow-up (deferred scope from D3)
