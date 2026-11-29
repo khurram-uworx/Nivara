@@ -125,6 +125,9 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
     bool disposed;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkQwenGpuRunner"/> class.
+    /// </summary>
     public SilkQwenGpuRunner(
         SilkRuntime runtime,
         QwenSilkConfig config,
@@ -196,11 +199,17 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         }
     }
 
+    /// <summary>Gets device name.</summary>
     public string DeviceName => runtime.DeviceName;
 
     /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
     public string DeviceDescription => runtime.DeviceDescription;
 
+    /// <summary>
+    /// Runs the forward pass.
+    /// </summary>
+    /// <param name="tokenIds">The token ids.</param>
+    /// <returns>The result.</returns>
     public float[] Forward(int[] tokenIds)
     {
         int seqLen = tokenIds.Length;
@@ -282,6 +291,11 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     // placeholder to satisfy field init order; set in constructor after tokEmb upload
     // (handled below via late init in constructor)
 
+    /// <summary>
+    /// Executes forward last logits.
+    /// </summary>
+    /// <param name="tokenIds">The token ids.</param>
+    /// <returns>The result.</returns>
     public float[] ForwardLastLogits(int[] tokenIds)
     {
         var all = Forward(tokenIds);
@@ -294,6 +308,11 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     /// <summary>Device-side argmax over the last row of a full forward (#663).</summary>
     public int ForwardLastArgmax(int[] tokenIds) => ForwardArgmax(tokenIds);
 
+    /// <summary>
+    /// Executes forward argmax.
+    /// </summary>
+    /// <param name="tokenIds">The token ids.</param>
+    /// <returns>The result.</returns>
     public int ForwardArgmax(int[] tokenIds)
     {
         int seqLen = tokenIds.Length;
@@ -352,6 +371,11 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         return argmax;
     }
 
+    /// <summary>
+    /// Executes forward prefill argmax.
+    /// </summary>
+    /// <param name="tokenIds">The token ids.</param>
+    /// <returns>The result.</returns>
     public int ForwardPrefillArgmax(int[] tokenIds)
     {
         int seqLen = tokenIds.Length;
@@ -538,10 +562,18 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         return best;
     }
 
+    /// <summary>
+    /// Executes reset cache.
+    /// </summary>
     public void ResetCache() => cachedLen = 0;
 
+    /// <summary>Gets cached length.</summary>
     public int CachedLength => cachedLen;
 
+    /// <summary>
+    /// Loads adapter bundle.
+    /// </summary>
+    /// <param name="adapterPath">The adapter path.</param>
     public void LoadAdapterBundle(string adapterPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(adapterPath);
@@ -945,6 +977,9 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         SilkLauncher.Add(runtime, residual, projected.Handle, outBuf, hiddenDim2);
     }
 
+    /// <summary>
+    /// Releases resources used by this instance.
+    /// </summary>
     public void Dispose()
     {
         if (disposed) return;
@@ -969,35 +1004,162 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     // Need to upload tokEmb transposed for LM head. Do in constructor after tokEmb.
     // We'll handle by adding a field initializer via partial constructor? Use post-construction in constructor try block.
 
+    /// <summary>
+    /// Represents lora pair.
+    /// </summary>
     public sealed class LoraPair
     {
+        /// <summary>
+        /// Executes a.
+        /// </summary>
         public required nint A;
+        /// <summary>
+        /// Executes b.
+        /// </summary>
         public required nint B;
+        /// <summary>
+        /// Executes in features.
+        /// </summary>
         public required int InFeatures;
+        /// <summary>
+        /// Executes out features.
+        /// </summary>
         public required int OutFeatures;
     }
 
+    /// <summary>
+    /// Represents layer weights.
+    /// </summary>
     public sealed class LayerWeights
     {
+        /// <summary>The int8.</summary>
         public readonly bool Int8;
+        /// <summary>The input norm w.</summary>
         public nint InputNormW;
+        /// <summary>The post norm w.</summary>
         public nint PostNormW;
+        /// <summary>
+        /// Executes wo.
+        /// </summary>
+        /// <summary>
+        /// Executes wv.
+        /// </summary>
+        /// <summary>
+        /// Executes wk.
+        /// </summary>
+        /// <summary>
+        /// Executes wq.
+        /// </summary>
         public nint Wq, Wk, Wv, Wo;
+        /// <summary>
+        /// Executes wo scale.
+        /// </summary>
+        /// <summary>
+        /// Executes wv scale.
+        /// </summary>
+        /// <summary>
+        /// Executes wk scale.
+        /// </summary>
+        /// <summary>
+        /// Executes wq scale.
+        /// </summary>
         public nint WqScale, WkScale, WvScale, WoScale;
+        /// <summary>
+        /// Executes wo f32.
+        /// </summary>
+        /// <summary>
+        /// Executes wv f32.
+        /// </summary>
+        /// <summary>
+        /// Executes wk f32.
+        /// </summary>
+        /// <summary>
+        /// Executes wq f32.
+        /// </summary>
         public nint WqF32, WkF32, WvF32, WoF32;
+        /// <summary>
+        /// Executes v bias.
+        /// </summary>
+        /// <summary>
+        /// Executes k bias.
+        /// </summary>
+        /// <summary>
+        /// Executes q bias.
+        /// </summary>
         public nint QBias, KBias, VBias;
+        /// <summary>
+        /// Executes wdown.
+        /// </summary>
+        /// <summary>
+        /// Executes wup.
+        /// </summary>
+        /// <summary>
+        /// Executes wgate.
+        /// </summary>
         public nint Wgate, Wup, Wdown;
+        /// <summary>
+        /// Executes wdown scale.
+        /// </summary>
+        /// <summary>
+        /// Executes wup scale.
+        /// </summary>
+        /// <summary>
+        /// Executes wgate scale.
+        /// </summary>
         public nint WgateScale, WupScale, WdownScale;
+        /// <summary>
+        /// Executes wdown f32.
+        /// </summary>
+        /// <summary>
+        /// Executes wup f32.
+        /// </summary>
+        /// <summary>
+        /// Executes wgate f32.
+        /// </summary>
         public nint WgateF32, WupF32, WdownF32;
+        /// <summary>Gets wq prefill.</summary>
         public nint WqPrefill => Int8 ? WqF32 : Wq;
+        /// <summary>Gets wk prefill.</summary>
         public nint WkPrefill => Int8 ? WkF32 : Wk;
+        /// <summary>Gets wv prefill.</summary>
         public nint WvPrefill => Int8 ? WvF32 : Wv;
+        /// <summary>Gets wo prefill.</summary>
         public nint WoPrefill => Int8 ? WoF32 : Wo;
+        /// <summary>Gets wgate prefill.</summary>
         public nint WgatePrefill => Int8 ? WgateF32 : Wgate;
+        /// <summary>Gets wup prefill.</summary>
         public nint WupPrefill => Int8 ? WupF32 : Wup;
+        /// <summary>Gets wdown prefill.</summary>
         public nint WdownPrefill => Int8 ? WdownF32 : Wdown;
+        /// <summary>
+        /// Executes down lora.
+        /// </summary>
+        /// <summary>
+        /// Executes up lora.
+        /// </summary>
+        /// <summary>
+        /// Executes gate lora.
+        /// </summary>
+        /// <summary>
+        /// Executes o lora.
+        /// </summary>
+        /// <summary>
+        /// Executes v lora.
+        /// </summary>
+        /// <summary>
+        /// Executes k lora.
+        /// </summary>
+        /// <summary>
+        /// Executes q lora.
+        /// </summary>
         public LoraPair? QLora, KLora, VLora, OLora, GateLora, UpLora, DownLora;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="LayerWeights"/> class.
+        /// </summary>
+        /// <param name="owner">The owner.</param>
+        /// <param name="tensors">The tensors.</param>
+        /// <param name="i">The i.</param>
         public LayerWeights(SilkQwenGpuRunner owner, Dictionary<string, (float[] Data, int[] Shape)> tensors, int i)
         {
             Int8 = owner.int8Weights;
@@ -1105,6 +1267,12 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         static float Widen(System.Numerics.BFloat16 b) => (float)b;
         // helper not needed beyond below
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="LayerWeights"/> class.
+        /// </summary>
+        /// <param name="owner">The owner.</param>
+        /// <param name="tensors">The tensors.</param>
+        /// <param name="i">The i.</param>
         public LayerWeights(SilkQwenGpuRunner owner, Dictionary<string, (System.Numerics.BFloat16[] Data, int[] Shape)> tensors, int i)
         {
             Int8 = owner.int8Weights;
@@ -1172,6 +1340,10 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             return buf;
         }
 
+        /// <summary>
+        /// Releases resources used by this instance.
+        /// </summary>
+        /// <param name="rt">The rt.</param>
         public void Dispose(SilkRuntime rt)
         {
             rt.Release(InputNormW); rt.Release(PostNormW);
@@ -1205,15 +1377,27 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     }
 }
 
+/// <summary>
+/// Represents qwen silk config.
+/// </summary>
 public sealed record QwenSilkConfig
 {
+    /// <summary>Gets or sets hidden size.</summary>
     public int HiddenSize { get; init; } = 896;
+    /// <summary>Gets or sets num hidden layers.</summary>
     public int NumHiddenLayers { get; init; } = 24;
+    /// <summary>Gets or sets num attention heads.</summary>
     public int NumAttentionHeads { get; init; } = 14;
+    /// <summary>Gets or sets num key value heads.</summary>
     public int NumKeyValueHeads { get; init; } = 2;
+    /// <summary>Gets or sets intermediate size.</summary>
     public int IntermediateSize { get; init; } = 4864;
+    /// <summary>Gets or sets vocab size.</summary>
     public int VocabSize { get; init; } = 151936;
+    /// <summary>Gets or sets max position embeddings.</summary>
     public int MaxPositionEmbeddings { get; init; } = 32768;
+    /// <summary>Gets or sets rms norm eps.</summary>
     public float RmsNormEps { get; init; } = 1e-6f;
+    /// <summary>Gets or sets rope theta.</summary>
     public float RopeTheta { get; init; } = 1000000f;
 }

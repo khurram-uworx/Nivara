@@ -107,18 +107,30 @@ public sealed class SilkTinyShakespeareTrainer : IDisposable
     // parameter list for adam/zero-grad
     readonly List<Param> parameters = new();
 
+    /// <summary>
+    /// Represents param.
+    /// </summary>
     public sealed class Param
     {
+        /// <summary>The weight.</summary>
         public nint Weight;
+        /// <summary>The grad.</summary>
         public nint Grad;
+        /// <summary>The m.</summary>
         public nint M;
+        /// <summary>The v.</summary>
         public nint V;
+        /// <summary>The count.</summary>
         public int Count;
+        /// <summary>The trainable.</summary>
         public bool Trainable;
     }
 
     int[]? posIdHost;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkTinyShakespeareTrainer"/> class.
+    /// </summary>
     public SilkTinyShakespeareTrainer(
         SilkRuntime runtime,
         TinyShakespeareConfig config,
@@ -366,11 +378,13 @@ public sealed class SilkTinyShakespeareTrainer : IDisposable
     void AddParam(nint w, nint g, nint m, nint v, int count, bool trainable)
         => parameters.Add(new Param { Weight = w, Grad = g, M = m, V = v, Count = count, Trainable = trainable });
 
+    /// <summary>Gets device name.</summary>
     public string DeviceName => runtime.DeviceName;
 
     /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
     public string DeviceDescription => runtime.DeviceDescription;
 
+    /// <summary>Gets or sets trainable layer count.</summary>
     public int TrainableLayerCount
     {
         get => trainableLayerCount;
@@ -394,6 +408,12 @@ public sealed class SilkTinyShakespeareTrainer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Runs the forward pass.
+    /// </summary>
+    /// <param name="inputTokens">The input tokens.</param>
+    /// <param name="seqLen">The seq len.</param>
+    /// <returns>The result.</returns>
     public float[] Forward(int[] inputTokens, int seqLen)
     {
         ThrowIfDisposed();
@@ -471,6 +491,12 @@ public sealed class SilkTinyShakespeareTrainer : IDisposable
         return logits;
     }
 
+    /// <summary>
+    /// Executes backward.
+    /// </summary>
+    /// <param name="targetTokens">The target tokens.</param>
+    /// <param name="seqLen">The seq len.</param>
+    /// <param name="scale">The scale.</param>
     public void Backward(int[] targetTokens, int seqLen, float scale)
     {
         ThrowIfDisposed();
@@ -603,6 +629,9 @@ public sealed class SilkTinyShakespeareTrainer : IDisposable
         // tokEmbGrad already accumulated LM head grad above? We added tokEmbGrad += ... earlier. Good.
     }
 
+    /// <summary>
+    /// Executes zero gradients.
+    /// </summary>
     public void ZeroGradients()
     {
         ThrowIfDisposed();
@@ -610,6 +639,13 @@ public sealed class SilkTinyShakespeareTrainer : IDisposable
             SilkLauncher.Fill(runtime, p.Grad, 0f, p.Count);
     }
 
+    /// <summary>
+    /// Executes adam update all.
+    /// </summary>
+    /// <param name="learningRate">The learning rate.</param>
+    /// <param name="weightDecay">The weight decay.</param>
+    /// <param name="beta1">The beta1.</param>
+    /// <param name="beta2">The beta2.</param>
     public void AdamUpdateAll(float learningRate, float weightDecay, float beta1 = 0.9f, float beta2 = 0.999f)
     {
         ThrowIfDisposed();
@@ -629,6 +665,11 @@ public sealed class SilkTinyShakespeareTrainer : IDisposable
         runtime.Upload(tokEmbTransposed, t);
     }
 
+    /// <summary>
+    /// Executes export checkpoint.
+    /// </summary>
+    /// <param name="Data">The data.</param>
+    /// <param name="Shape">The shape.</param>
     public Dictionary<string, (float[] Data, int[] Shape)> ExportCheckpoint()
     {
         ThrowIfDisposed();
@@ -655,6 +696,11 @@ public sealed class SilkTinyShakespeareTrainer : IDisposable
         return result;
     }
 
+    /// <summary>
+    /// Executes export gradients.
+    /// </summary>
+    /// <param name="Data">The data.</param>
+    /// <param name="Shape">The shape.</param>
     public Dictionary<string, (float[] Data, int[] Shape)> ExportGradients()
     {
         ThrowIfDisposed();
@@ -681,6 +727,10 @@ public sealed class SilkTinyShakespeareTrainer : IDisposable
         return result;
     }
 
+    /// <summary>
+    /// Executes train.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float Train(
         int[] allTokens,
         int epochs,
@@ -809,6 +859,9 @@ public sealed class SilkTinyShakespeareTrainer : IDisposable
         if (disposed) throw new ObjectDisposedException(nameof(SilkTinyShakespeareTrainer));
     }
 
+    /// <summary>
+    /// Releases resources used by this instance.
+    /// </summary>
     public void Dispose()
     {
         if (disposed) return;

@@ -655,6 +655,9 @@ public sealed partial class SilkDistilBertTrainer : IDisposable
     /// </summary>
     public Dictionary<string, (float[] Data, int[] Shape)> ExportCheckpoint() => weights.Export();
 
+    /// <summary>
+    /// Releases resources used by this instance.
+    /// </summary>
     public void Dispose()
     {
         if (disposed) return;

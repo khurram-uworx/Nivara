@@ -99,6 +99,11 @@ public static class SilkAnalytics
         }
     }
 
+    /// <summary>
+    /// Executes rolling mean.
+    /// </summary>
+    /// <param name="Means">The means.</param>
+    /// <param name="Valid">The valid.</param>
     public static (float[] Means, bool[] Valid) RollingMean(
         SilkRuntime runtime,
         ReadOnlySpan<float> values,
@@ -157,6 +162,11 @@ public static class SilkAnalytics
         }
     }
 
+    /// <summary>
+    /// Executes rolling min.
+    /// </summary>
+    /// <param name="Values">The values.</param>
+    /// <param name="Valid">The valid.</param>
     public static (float[] Values, bool[] Valid) RollingMin(
         SilkRuntime runtime,
         ReadOnlySpan<float> values,
@@ -211,6 +221,11 @@ public static class SilkAnalytics
         }
     }
 
+    /// <summary>
+    /// Executes rolling max.
+    /// </summary>
+    /// <param name="Values">The values.</param>
+    /// <param name="Valid">The valid.</param>
     public static (float[] Values, bool[] Valid) RollingMax(
         SilkRuntime runtime,
         ReadOnlySpan<float> values,
@@ -265,6 +280,15 @@ public static class SilkAnalytics
         }
     }
 
+    /// <summary>
+    /// Executes grouped multi stat reduce.
+    /// </summary>
+    /// <param name="Counts">The counts.</param>
+    /// <param name="Errors">The errors.</param>
+    /// <param name="Sums">The sums.</param>
+    /// <param name="Sumsq">The sumsq.</param>
+    /// <param name="Mins">The mins.</param>
+    /// <param name="Maxs">The maxs.</param>
     public static (int[] Counts, int[] Errors, float[] Sums, float[] Sumsq, float[] Mins, float[] Maxs) GroupedMultiStatReduce(
         SilkRuntime runtime,
         int[] serviceIds,

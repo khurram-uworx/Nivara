@@ -3,6 +3,9 @@ using System.Runtime.InteropServices;
 
 namespace Nivara.Silk;
 
+/// <summary>
+/// Represents silk laya head trainer.
+/// </summary>
 public sealed partial class SilkLayaHeadTrainer
 {
     internal static Dictionary<string, (ushort[] Data, int[] Shape)> ToUshort(
@@ -20,6 +23,9 @@ public sealed partial class SilkLayaHeadTrainer
         return result;
     }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkLayaHeadTrainer"/> class.
+    /// </summary>
     public SilkLayaHeadTrainer(
         SilkRuntime runtime,
         Dictionary<string, (ushort[] Data, int[] Shape)> tensors,
@@ -32,6 +38,9 @@ public sealed partial class SilkLayaHeadTrainer
     {
     }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkLayaHeadTrainer"/> class.
+    /// </summary>
     public SilkLayaHeadTrainer(
         SilkRuntime runtime,
         Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors,
@@ -62,6 +71,10 @@ public sealed partial class SilkLayaHeadTrainer
         return result;
     }
 
+    /// <summary>
+    /// Creates true bf16.
+    /// </summary>
+    /// <returns>The result.</returns>
     public static SilkLayaHeadTrainer CreateTrueBf16(
         SilkRuntime runtime,
         Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors,
@@ -70,6 +83,10 @@ public sealed partial class SilkLayaHeadTrainer
         int maxSeqLen = 64)
         => new SilkLayaHeadTrainer(runtime, tensors, headLayerCount, actClassCount, maxSeqLen, trueBf16: true);
 
+    /// <summary>
+    /// Creates true bf16.
+    /// </summary>
+    /// <returns>The result.</returns>
     public static SilkLayaHeadTrainer CreateTrueBf16(
         SilkRuntime runtime,
         Dictionary<string, (ushort[] Data, int[] Shape)> tensors,

@@ -41,10 +41,15 @@ public sealed unsafe class SilkRuntime : IDisposable
     readonly bool queueProfilingEnabled;
     nint lastKernelEvent;
 
+    /// <summary>Gets device name.</summary>
     public string DeviceName { get; }
+    /// <summary>Gets vendor.</summary>
     public string Vendor { get; }
+    /// <summary>Gets driver version.</summary>
     public string DriverVersion { get; }
+    /// <summary>Gets max work group size.</summary>
     public ulong MaxWorkGroupSize { get; }
+    /// <summary>Gets local memory size.</summary>
     public ulong LocalMemorySize { get; }
 
     /// <summary>
@@ -199,6 +204,10 @@ public sealed unsafe class SilkRuntime : IDisposable
         }
     }
 
+    /// <summary>
+    /// Executes describe.
+    /// </summary>
+    /// <returns>The result.</returns>
     public string Describe()
         => $"{DeviceName} ({Vendor}) | driver {DriverVersion} | max WG {MaxWorkGroupSize} | local {LocalMemorySize} B | subgroups {(SupportsSubgroups ? "yes" : "no")}";
 
@@ -283,6 +292,12 @@ public sealed unsafe class SilkRuntime : IDisposable
         return floatCount == 0 ? SilkBuffer.Empty : new SilkBuffer(Allocate(floatCount), floatCount);
     }
 
+    /// <summary>
+    /// Executes ensure ushort.
+    /// </summary>
+    /// <param name="buffer">The buffer.</param>
+    /// <param name="ushortCount">The ushort count.</param>
+    /// <returns>The result.</returns>
     public SilkBuffer EnsureUshort(SilkBuffer buffer, int ushortCount)
     {
         if (ushortCount < 0)
@@ -296,6 +311,11 @@ public sealed unsafe class SilkRuntime : IDisposable
     /// <summary>BFloat16 storage is bit-identical to ushort; this aliases <see cref="EnsureUshort"/>.</summary>
     public SilkBuffer EnsureBFloat16(SilkBuffer buffer, int count) => EnsureUshort(buffer, count);
 
+    /// <summary>
+    /// Executes allocate ushort.
+    /// </summary>
+    /// <param name="ushortCount">The ushort count.</param>
+    /// <returns>The result.</returns>
     public nint AllocateUshort(int ushortCount) => AllocateBytes((ulong)ushortCount * sizeof(ushort));
 
     /// <summary>BFloat16 storage is bit-identical to ushort; this aliases <see cref="AllocateUshort"/>.</summary>
@@ -308,8 +328,18 @@ public sealed unsafe class SilkRuntime : IDisposable
     /// <summary>Widen an FP16 bit-pattern (stored as ushort) to float.</summary>
     public static float WidenFp16(ushort u) => (float)BitConverter.Int16BitsToHalf((short)u);
 
+    /// <summary>
+    /// Executes allocate.
+    /// </summary>
+    /// <param name="floatCount">The float count.</param>
+    /// <returns>The result.</returns>
     public nint Allocate(int floatCount) => AllocateBytes((ulong)floatCount * sizeof(float));
 
+    /// <summary>
+    /// Executes allocate bytes.
+    /// </summary>
+    /// <param name="bytes">The bytes.</param>
+    /// <returns>The result.</returns>
     public nint AllocateBytes(ulong bytes)
     {
         nint buffer = cl.CreateBuffer(context, MemFlags.ReadWrite, (nuint)bytes, null, out int err);
@@ -350,9 +380,24 @@ public sealed unsafe class SilkRuntime : IDisposable
         return view;
     }
 
+    /// <summary>
+    /// Creates subview ushort.
+    /// </summary>
+    /// <param name="parent">The parent.</param>
+    /// <param name="elementOffset">The element offset.</param>
+    /// <param name="elementCount">The element count.</param>
+    /// <returns>The result.</returns>
     public nint CreateSubviewUshort(nint parent, int elementOffset, int elementCount)
         => CreateSubviewUshort(parent, elementOffset, elementCount, readOnly: true);
 
+    /// <summary>
+    /// Creates subview ushort.
+    /// </summary>
+    /// <param name="parent">The parent.</param>
+    /// <param name="elementOffset">The element offset.</param>
+    /// <param name="elementCount">The element count.</param>
+    /// <param name="readOnly">The read only.</param>
+    /// <returns>The result.</returns>
     public nint CreateSubviewUshort(nint parent, int elementOffset, int elementCount, bool readOnly)
     {
         var region = new BufferRegion
@@ -478,6 +523,12 @@ public sealed unsafe class SilkRuntime : IDisposable
         queueCopyCount++;
     }
 
+    /// <summary>
+    /// Sets buffer.
+    /// </summary>
+    /// <param name="kernelName">The kernel name.</param>
+    /// <param name="index">The index.</param>
+    /// <param name="buffer">The buffer.</param>
     public void SetBuffer(string kernelName, uint index, nint buffer)
     {
         nint local = buffer;
@@ -485,18 +536,36 @@ public sealed unsafe class SilkRuntime : IDisposable
         FailArg(kernelName, index, err);
     }
 
+    /// <summary>
+    /// Sets u int32.
+    /// </summary>
+    /// <param name="kernelName">The kernel name.</param>
+    /// <param name="index">The index.</param>
+    /// <param name="value">The value.</param>
     public void SetUInt32(string kernelName, uint index, uint value)
     {
         int err = cl.SetKernelArg(Kernel(kernelName), index, sizeof(uint), &value);
         FailArg(kernelName, index, err);
     }
 
+    /// <summary>
+    /// Sets int32.
+    /// </summary>
+    /// <param name="kernelName">The kernel name.</param>
+    /// <param name="index">The index.</param>
+    /// <param name="value">The value.</param>
     public void SetInt32(string kernelName, uint index, int value)
     {
         int err = cl.SetKernelArg(Kernel(kernelName), index, sizeof(int), &value);
         FailArg(kernelName, index, err);
     }
 
+    /// <summary>
+    /// Sets float32.
+    /// </summary>
+    /// <param name="kernelName">The kernel name.</param>
+    /// <param name="index">The index.</param>
+    /// <param name="value">The value.</param>
     public void SetFloat32(string kernelName, uint index, float value)
     {
         int err = cl.SetKernelArg(Kernel(kernelName), index, sizeof(float), &value);
@@ -582,9 +651,14 @@ public sealed unsafe class SilkRuntime : IDisposable
     /// <summary>A device buffer plus the float capacity it was allocated for. <see cref="Handle"/> 0 is empty.</summary>
     public readonly record struct SilkBuffer(nint Handle, int Capacity)
     {
+        /// <summary>Gets empty.</summary>
         public static SilkBuffer Empty => default;
     }
 
+    /// <summary>
+    /// Executes release.
+    /// </summary>
+    /// <param name="buffer">The buffer.</param>
     public void Release(nint buffer)
     {
         if (disposed || buffer == 0)
@@ -628,6 +702,9 @@ public sealed unsafe class SilkRuntime : IDisposable
         return "    " + Encoding.UTF8.GetString(buffer, 0, end < 0 ? buffer.Length : end).Trim();
     }
 
+    /// <summary>
+    /// Releases resources used by this instance.
+    /// </summary>
     public void Dispose()
     {
         if (disposed)

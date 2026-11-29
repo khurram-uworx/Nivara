@@ -53,11 +53,20 @@ public sealed class GpuTokenClassifier : IDisposable
     int adamStep;
     bool disposed;
 
+    /// <summary>Gets device name.</summary>
     public string DeviceName => runtime.DeviceName;
 
     /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
     public string DeviceDescription => runtime.DeviceDescription;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GpuTokenClassifier"/> class.
+    /// </summary>
+    /// <param name="vocabSize">The vocab size.</param>
+    /// <param name="embeddingDim">The embedding dim.</param>
+    /// <param name="hiddenDim">The hidden dim.</param>
+    /// <param name="seed">The seed.</param>
+    /// <param name="numClasses">The num classes.</param>
     public GpuTokenClassifier(int vocabSize, int embeddingDim, int hiddenDim, int seed = 42, int numClasses = 2)
     {
         if (numClasses < 2) throw new ArgumentOutOfRangeException(nameof(numClasses));
@@ -109,6 +118,9 @@ public sealed class GpuTokenClassifier : IDisposable
 
     float NextFloat(float min, float max) => min + (float)rng.NextDouble() * (max - min);
 
+    /// <summary>
+    /// Sets weights.
+    /// </summary>
     public void SetWeights(float[] embeddingWeights, float[] fc1Weights, float[] fc1Biases,
         float[] fc2Weights, float[] fc2Biases)
     {
@@ -118,6 +130,9 @@ public sealed class GpuTokenClassifier : IDisposable
         UploadWeights();
     }
 
+    /// <summary>
+    /// Sets weights cpu layout.
+    /// </summary>
     public void SetWeightsCpuLayout(
         int vocabSize, int embeddingDim, int maxSeqLen,
         float[] embeddingWeights,
@@ -171,12 +186,40 @@ public sealed class GpuTokenClassifier : IDisposable
         Array.Copy(fc2Biases, fc2Bias, fc2Bias.Length);
     }
 
+    /// <summary>
+    /// Executes export embedding.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportEmbedding() { ThrowIfDisposed(); var emb = runtime.Download(embBuf, embedding.Length); emb.CopyTo(embedding, 0); var a = new float[embedding.Length]; Array.Copy(embedding, a, a.Length); return a; }
+    /// <summary>
+    /// Executes export fc1 weight.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportFc1Weight() { ThrowIfDisposed(); var a = new float[fc1Weight.Length]; Array.Copy(fc1Weight, a, a.Length); return a; }
+    /// <summary>
+    /// Executes export fc1 bias.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportFc1Bias() { ThrowIfDisposed(); var a = new float[fc1Bias.Length]; Array.Copy(fc1Bias, a, a.Length); return a; }
+    /// <summary>
+    /// Executes export fc2 weight.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportFc2Weight() { ThrowIfDisposed(); var a = new float[fc2Weight.Length]; Array.Copy(fc2Weight, a, a.Length); return a; }
+    /// <summary>
+    /// Executes export fc2 bias.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] ExportFc2Bias() { ThrowIfDisposed(); var a = new float[fc2Bias.Length]; Array.Copy(fc2Bias, a, a.Length); return a; }
 
+    /// <summary>
+    /// Executes export cpu layout.
+    /// </summary>
+    /// <param name="Embedding">The embedding.</param>
+    /// <param name="Fc1W">The fc1 w.</param>
+    /// <param name="Fc1B">The fc1 b.</param>
+    /// <param name="Fc2W">The fc2 w.</param>
+    /// <param name="Fc2B">The fc2 b.</param>
     public (float[] Embedding, float[] Fc1W, float[] Fc1B, float[] Fc2W, float[] Fc2B) ExportCpuLayout()
     {
         ThrowIfDisposed();
@@ -230,6 +273,10 @@ public sealed class GpuTokenClassifier : IDisposable
             n, hiddenDim, numClasses);
     }
 
+    /// <summary>
+    /// Runs the forward pass.
+    /// </summary>
+    /// <returns>The result.</returns>
     public float[] Forward(int[] tokenIds, int batchSize, int seqLen,
         out float[] pooledOut, out float[] hiddenOut)
     {
@@ -241,6 +288,13 @@ public sealed class GpuTokenClassifier : IDisposable
         return runtime.Download(logitsBuf.Handle, batchSize * seqLen * numClasses);
     }
 
+    /// <summary>
+    /// Runs the forward pass.
+    /// </summary>
+    /// <param name="tokenIds">The token ids.</param>
+    /// <param name="batchSize">The batch size.</param>
+    /// <param name="seqLen">The seq len.</param>
+    /// <returns>The result.</returns>
     public float[] Forward(int[] tokenIds, int batchSize, int seqLen)
     {
         ThrowIfDisposed();
@@ -248,6 +302,12 @@ public sealed class GpuTokenClassifier : IDisposable
         return runtime.Download(logitsBuf.Handle, batchSize * seqLen * numClasses);
     }
 
+    /// <summary>
+    /// Executes predict.
+    /// </summary>
+    /// <param name="tokenIds">The token ids.</param>
+    /// <param name="seqLen">The seq len.</param>
+    /// <returns>The result.</returns>
     public int[] Predict(int[] tokenIds, int seqLen)
     {
         ThrowIfDisposed();
@@ -267,6 +327,17 @@ public sealed class GpuTokenClassifier : IDisposable
         return result;
     }
 
+    /// <summary>
+    /// Executes train.
+    /// </summary>
+    /// <param name="tokens">The tokens.</param>
+    /// <param name="labels">The labels.</param>
+    /// <param name="batchSize">The batch size.</param>
+    /// <param name="seqLen">The seq len.</param>
+    /// <param name="epochs">The epochs.</param>
+    /// <param name="learningRate">The learning rate.</param>
+    /// <param name="seed">The seed.</param>
+    /// <returns>The result.</returns>
     public IReadOnlyList<SilkTrainEpoch> Train(int[] tokens, int[] labels, int batchSize, int seqLen, int epochs, float learningRate, int seed)
     {
         ThrowIfDisposed();
@@ -433,6 +504,9 @@ public sealed class GpuTokenClassifier : IDisposable
         tokenIdCap = count;
     }
 
+    /// <summary>
+    /// Releases resources used by this instance.
+    /// </summary>
     public void Dispose()
     {
         if (disposed) return;

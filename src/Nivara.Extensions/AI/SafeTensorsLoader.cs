@@ -7,6 +7,9 @@ using System.Text.Json;
 
 namespace Nivara.AI;
 
+/// <summary>
+/// Represents safe tensors loader.
+/// </summary>
 public static class SafeTensorsLoader
 {
     /// <summary>
@@ -60,6 +63,9 @@ public static class SafeTensorsLoader
         where T : struct, IFloatingPointIeee754<T>
         => Read<T>(bytes.AsSpan());
 
+    /// <summary>
+    /// Represents the mapped file reader callback.
+    /// </summary>
     public delegate TResult MappedFileReader<TResult>(ReadOnlySpan<byte> buffer);
 
     // Every file-backed read goes through here so the validation and the read-only mapping exist

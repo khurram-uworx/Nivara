@@ -2,14 +2,21 @@ using Microsoft.Extensions.AI;
 
 namespace Nivara.AI;
 
+/// <summary>
+/// Represents nivara embedding generator.
+/// </summary>
 public sealed class NivaraEmbeddingGenerator<TInput> : IEmbeddingGenerator<TInput, Embedding<float>>
 {
     readonly Func<TInput, float[]> embeddingFactory;
     readonly Func<IEnumerable<TInput>, IEnumerable<float[]>>? batchEmbeddingFactory;
     readonly EmbeddingGeneratorMetadata metadata;
 
+    /// <summary>Gets embedding dimension.</summary>
     public int EmbeddingDimension { get; }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="NivaraEmbeddingGenerator"/> class.
+    /// </summary>
     public NivaraEmbeddingGenerator(
         Func<TInput, float[]> embeddingFactory,
         int embeddingDimension,
@@ -19,6 +26,9 @@ public sealed class NivaraEmbeddingGenerator<TInput> : IEmbeddingGenerator<TInpu
     {
     }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="NivaraEmbeddingGenerator"/> class.
+    /// </summary>
     public NivaraEmbeddingGenerator(
         Func<TInput, float[]> embeddingFactory,
         Func<IEnumerable<TInput>, IEnumerable<float[]>>? batchEmbeddingFactory,
@@ -38,6 +48,10 @@ public sealed class NivaraEmbeddingGenerator<TInput> : IEmbeddingGenerator<TInpu
             defaultModelDimensions: embeddingDimension);
     }
 
+    /// <summary>
+    /// Executes generate async.
+    /// </summary>
+    /// <returns>The result.</returns>
     public Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(
         IEnumerable<TInput> values,
         EmbeddingGenerationOptions? options = null,
@@ -72,6 +86,12 @@ public sealed class NivaraEmbeddingGenerator<TInput> : IEmbeddingGenerator<TInpu
         return Task.FromResult(new GeneratedEmbeddings<Embedding<float>>(results));
     }
 
+    /// <summary>
+    /// Gets service.
+    /// </summary>
+    /// <param name="serviceType">The service type.</param>
+    /// <param name="serviceKey">The service key.</param>
+    /// <returns>The result.</returns>
     public object? GetService(Type serviceType, object? serviceKey)
     {
         if (serviceKey is not null)
@@ -86,5 +106,8 @@ public sealed class NivaraEmbeddingGenerator<TInput> : IEmbeddingGenerator<TInpu
         return null;
     }
 
+    /// <summary>
+    /// Releases resources used by this instance.
+    /// </summary>
     public void Dispose() { }
 }

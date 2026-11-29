@@ -22,14 +22,23 @@ public sealed record ModernBertConfig
     const string FullAttentionType = "full_attention";
     const string SlidingAttentionType = "sliding_attention";
 
+    /// <summary>Gets or sets hidden size.</summary>
     public int HiddenSize { get; init; } = 1024;
+    /// <summary>Gets or sets num attention heads.</summary>
     public int NumAttentionHeads { get; init; } = 16;
+    /// <summary>Gets or sets num hidden layers.</summary>
     public int NumHiddenLayers { get; init; } = 28;
+    /// <summary>Gets or sets intermediate size.</summary>
     public int IntermediateSize { get; init; } = 2624;
+    /// <summary>Gets or sets vocab size.</summary>
     public int VocabSize { get; init; } = 50368;
+    /// <summary>Gets or sets max position embeddings.</summary>
     public int MaxPositionEmbeddings { get; init; } = 8192;
+    /// <summary>Gets or sets norm eps.</summary>
     public float NormEps { get; init; } = 1e-5f;
+    /// <summary>Gets or sets local attention.</summary>
     public int LocalAttention { get; init; } = 128;
+    /// <summary>Gets or sets global attn every n layers.</summary>
     public int GlobalAttnEveryNLayers { get; init; } = 3;
 
     /// <summary>
@@ -55,12 +64,19 @@ public sealed record ModernBertConfig
     public IReadOnlyList<string> LayerTypes
         => ExplicitLayerTypes ?? DeriveLayerTypes(GlobalAttnEveryNLayers, NumHiddenLayers);
 
+    /// <summary>Gets or sets rope theta full.</summary>
     public float RopeThetaFull { get; init; } = 160000f;
+    /// <summary>Gets or sets rope theta sliding.</summary>
     public float RopeThetaSliding { get; init; } = 10000f;
+    /// <summary>Gets or sets hidden activation.</summary>
     public string HiddenActivation { get; init; } = "gelu";
+    /// <summary>Gets or sets pad token id.</summary>
     public int PadTokenId { get; init; } = 50283;
+    /// <summary>Gets or sets cls token id.</summary>
     public int ClsTokenId { get; init; } = 50281;
+    /// <summary>Gets or sets sep token id.</summary>
     public int SepTokenId { get; init; } = 50282;
+    /// <summary>Gets or sets mask token id.</summary>
     public int MaskTokenId { get; init; } = 50284;
 
     /// <summary>Gets the per-head dimension (<c>hidden_size / num_attention_heads</c>).</summary>
@@ -84,6 +100,11 @@ public sealed record ModernBertConfig
     /// </summary>
     public int Band(int layer) => IsFullAttention(layer) ? -1 : SlidingWindow;
 
+    /// <summary>
+    /// Executes from json.
+    /// </summary>
+    /// <param name="json">The json.</param>
+    /// <returns>The result.</returns>
     public static ModernBertConfig FromJson(string json)
     {
         using var doc = JsonDocument.Parse(json);
@@ -274,9 +295,25 @@ static class ModernBertMasks
 /// </summary>
 public class ModernBertAttention<TModel, TWeight> : Module<TModel> where TModel : struct, IFloatingPointIeee754<TModel> where TWeight : struct, IFloatingPointIeee754<TWeight>
 {
+    /// <summary>
+    /// Executes q proj.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Linear<TModel, TWeight> qProj;
+    /// <summary>
+    /// Executes k proj.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Linear<TModel, TWeight> kProj;
+    /// <summary>
+    /// Executes v proj.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Linear<TModel, TWeight> vProj;
+    /// <summary>
+    /// Executes o proj.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Linear<TModel, TWeight> oProj;
 
     readonly RotaryEmbedding<TModel> rope;
@@ -291,6 +328,11 @@ public class ModernBertAttention<TModel, TWeight> : Module<TModel> where TModel 
     /// <summary>Gets the per-head dimension.</summary>
     public int HeadDim => rope.HeadDim;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ModernBertAttention"/> class.
+    /// </summary>
+    /// <param name="config">The config.</param>
+    /// <param name="ropeTheta">The rope theta.</param>
     public ModernBertAttention(ModernBertConfig config, float ropeTheta)
         : this(config, ropeTheta, false)
     {
@@ -319,6 +361,7 @@ public class ModernBertAttention<TModel, TWeight> : Module<TModel> where TModel 
         RegisterModules(qProj, kProj, vProj, oProj);
     }
 
+    /// <inheritdoc />
     public override ReverseGradTensor<TModel> Forward(ReverseGradTensor<TModel> input) => Forward(input, null);
 
     /// <summary>
@@ -337,6 +380,13 @@ public class ModernBertAttention<TModel, TWeight> : Module<TModel> where TModel 
         return oProj.Forward(context);
     }
 
+    /// <summary>
+    /// Runs the forward pass.
+    /// </summary>
+    /// <param name="input">The input.</param>
+    /// <param name="band">The band.</param>
+    /// <param name="validLength">The valid length.</param>
+    /// <returns>The result.</returns>
     public ReverseGradTensor<TModel> Forward(ReverseGradTensor<TModel> input, int band, int validLength)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -360,10 +410,26 @@ public class ModernBertAttention<TModel, TWeight> : Module<TModel> where TModel 
 /// </summary>
 public class ModernBertMlp<TModel, TWeight> : Module<TModel> where TModel : struct, IFloatingPointIeee754<TModel> where TWeight : struct, IFloatingPointIeee754<TWeight>
 {
+    /// <summary>
+    /// Executes input proj.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Linear<TModel, TWeight> inputProj;
+    /// <summary>
+    /// Executes gate proj.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Linear<TModel, TWeight> gateProj;
+    /// <summary>
+    /// Executes down proj.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Linear<TModel, TWeight> downProj;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ModernBertMlp"/> class.
+    /// </summary>
+    /// <param name="config">The config.</param>
     public ModernBertMlp(ModernBertConfig config)
         : this(config, false)
     {
@@ -386,6 +452,7 @@ public class ModernBertMlp<TModel, TWeight> : Module<TModel> where TModel : stru
         RegisterModules(inputProj, gateProj, downProj);
     }
 
+    /// <inheritdoc />
     public override ReverseGradTensor<TModel> Forward(ReverseGradTensor<TModel> input)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -406,14 +473,29 @@ public class ModernBertLayer<TModel, TWeight> : Module<TModel> where TModel : st
 {
     readonly int hiddenSize;
 
+    /// <summary>The attn norm.</summary>
     public readonly LayerNorm<TModel>? attnNorm;
+    /// <summary>
+    /// Executes attn.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly ModernBertAttention<TModel, TWeight> attn;
+    /// <summary>The mlp norm.</summary>
     public readonly LayerNorm<TModel> mlpNorm;
+    /// <summary>
+    /// Executes mlp.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly ModernBertMlp<TModel, TWeight> mlp;
 
     /// <summary>Gets the hidden (embedding) dimension.</summary>
     public int HiddenSize => hiddenSize;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ModernBertLayer"/> class.
+    /// </summary>
+    /// <param name="config">The config.</param>
+    /// <param name="layerIndex">The layer index.</param>
     public ModernBertLayer(ModernBertConfig config, int layerIndex)
         : this(config, layerIndex, false)
     {
@@ -433,8 +515,15 @@ public class ModernBertLayer<TModel, TWeight> : Module<TModel> where TModel : st
         RegisterModules(attn, mlpNorm, mlp);
     }
 
+    /// <inheritdoc />
     public override ReverseGradTensor<TModel> Forward(ReverseGradTensor<TModel> input) => Forward(input, null);
 
+    /// <summary>
+    /// Runs the forward pass.
+    /// </summary>
+    /// <param name="input">The input.</param>
+    /// <param name="mask">The mask.</param>
+    /// <returns>The result.</returns>
     public ReverseGradTensor<TModel> Forward(ReverseGradTensor<TModel> input, ReverseGradTensor<TModel>? mask)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -444,6 +533,13 @@ public class ModernBertLayer<TModel, TWeight> : Module<TModel> where TModel : st
         return ReverseGradOperations.Add(hidden, mlp.Forward(mlpNorm.Forward(hidden)));
     }
 
+    /// <summary>
+    /// Runs the forward pass.
+    /// </summary>
+    /// <param name="input">The input.</param>
+    /// <param name="band">The band.</param>
+    /// <param name="validLength">The valid length.</param>
+    /// <returns>The result.</returns>
     public ReverseGradTensor<TModel> Forward(ReverseGradTensor<TModel> input, int band, int validLength)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -683,12 +779,27 @@ public class ModernBertLayer<TModel, TWeight> : Module<TModel> where TModel : st
 /// </summary>
 public class ModernBertEncoder<TModel, TWeight> : Module<TModel> where TModel : struct, IFloatingPointIeee754<TModel> where TWeight : struct, IFloatingPointIeee754<TWeight>
 {
+    /// <summary>The config.</summary>
     public readonly ModernBertConfig config;
+    /// <summary>
+    /// Executes token embedding.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Embedding<TModel, TWeight> tokenEmbedding;
+    /// <summary>The embed norm.</summary>
     public readonly LayerNorm<TModel> embedNorm;
+    /// <summary>
+    /// Executes layers.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly ModernBertLayer<TModel, TWeight>[] layers;
+    /// <summary>The final norm.</summary>
     public readonly LayerNorm<TModel> finalNorm;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ModernBertEncoder"/> class.
+    /// </summary>
+    /// <param name="config">The config.</param>
     public ModernBertEncoder(ModernBertConfig config)
         : this(config, false)
     {
@@ -713,6 +824,7 @@ public class ModernBertEncoder<TModel, TWeight> : Module<TModel> where TModel : 
             RegisterModules(layer);
     }
 
+    /// <inheritdoc />
     public override ReverseGradTensor<TModel> Forward(ReverseGradTensor<TModel> input)
     {
         ArgumentNullException.ThrowIfNull(input);

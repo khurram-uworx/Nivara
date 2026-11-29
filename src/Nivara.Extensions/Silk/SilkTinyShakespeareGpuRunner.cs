@@ -327,12 +327,21 @@ sealed class SilkTinyShakespeareGpuRunner : IDisposable
     }
 }
 
+/// <summary>
+/// Represents tiny shakespeare config.
+/// </summary>
 public sealed record TinyShakespeareConfig
 {
+    /// <summary>Gets or sets hidden size.</summary>
     public int HiddenSize { get; init; } = 96;
+    /// <summary>Gets or sets num hidden layers.</summary>
     public int NumHiddenLayers { get; init; } = 2;
+    /// <summary>Gets or sets num attention heads.</summary>
     public int NumAttentionHeads { get; init; } = 4;
+    /// <summary>Gets or sets vocab size.</summary>
     public int VocabSize { get; init; } = 8000;
+    /// <summary>Gets or sets max seq len.</summary>
     public int MaxSeqLen { get; init; } = 64;
+    /// <summary>Gets or sets layer norm eps.</summary>
     public float LayerNormEps { get; init; } = 1e-5f;
 }

@@ -1,5 +1,8 @@
 namespace Nivara.Silk;
 
+/// <summary>
+/// Represents silk res net18 gpu runner.
+/// </summary>
 public sealed partial class SilkResNet18GpuRunner : IDisposable
 {
     readonly SilkRuntime runtime;
@@ -20,6 +23,12 @@ public sealed partial class SilkResNet18GpuRunner : IDisposable
     readonly BlockWeights[] blocks; // 8
     readonly nint fcW, fcB;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkResNet18GpuRunner"/> class.
+    /// </summary>
+    /// <param name="runtime">The runtime.</param>
+    /// <param name="tensors">The tensors.</param>
+    /// <param name="numClasses">The num classes.</param>
     public SilkResNet18GpuRunner(SilkRuntime runtime, Dictionary<string, (float[] Data, int[] Shape)> tensors, int numClasses = 1000)
     {
         ArgumentNullException.ThrowIfNull(runtime);
@@ -117,6 +126,11 @@ public sealed partial class SilkResNet18GpuRunner : IDisposable
         return output;
     }
 
+    /// <summary>
+    /// Runs the forward pass.
+    /// </summary>
+    /// <param name="inputNchw">The input nchw.</param>
+    /// <returns>The result.</returns>
     public float[] Forward(float[] inputNchw)
     {
         const int N = 1;
@@ -225,6 +239,9 @@ public sealed partial class SilkResNet18GpuRunner : IDisposable
         return result;
     }
 
+    /// <summary>
+    /// Releases resources used by this instance.
+    /// </summary>
     public void Dispose()
     {
         runtime.Release(stemConvW); runtime.Release(stemBnMean); runtime.Release(stemBnVar); runtime.Release(stemBnGamma); runtime.Release(stemBnBeta);

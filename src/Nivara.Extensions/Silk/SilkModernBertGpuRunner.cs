@@ -57,9 +57,17 @@ public sealed partial class SilkModernBertGpuRunner : IDisposable
     float[]? maskHost;
     int hiddenRows;
 
+    /// <summary>Gets or sets profiling enabled.</summary>
     public bool ProfilingEnabled { get; set; }
+    /// <summary>
+    /// Executes last phase ms.
+    /// </summary>
+    /// <returns>The result.</returns>
     public readonly Dictionary<string, long> LastPhaseMs = new();
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkModernBertGpuRunner"/> class.
+    /// </summary>
     public SilkModernBertGpuRunner(
         SilkRuntime runtime,
         ModernBertConfig config,
@@ -102,6 +110,9 @@ public sealed partial class SilkModernBertGpuRunner : IDisposable
         }
     }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkModernBertGpuRunner"/> class.
+    /// </summary>
     public SilkModernBertGpuRunner(
         SilkRuntime runtime,
         ModernBertConfig config,
@@ -177,12 +188,23 @@ public sealed partial class SilkModernBertGpuRunner : IDisposable
     /// <summary>Row count of <see cref="HiddenOnDevice"/>.</summary>
     public int HiddenRows => hiddenRows;
 
+    /// <summary>
+    /// Runs the forward pass.
+    /// </summary>
+    /// <param name="tokenIds">The token ids.</param>
+    /// <param name="validLength">The valid length.</param>
+    /// <returns>The result.</returns>
     public float[] Forward(int[] tokenIds, int validLength)
     {
         ForwardOnDevice(tokenIds, validLength);
         return runtime.Download(projected.Handle, hiddenRows * hiddenDim);
     }
 
+    /// <summary>
+    /// Executes forward on device.
+    /// </summary>
+    /// <param name="tokenIds">The token ids.</param>
+    /// <param name="validLength">The valid length.</param>
     public void ForwardOnDevice(int[] tokenIds, int validLength)
     {
         ArgumentNullException.ThrowIfNull(tokenIds);
@@ -384,6 +406,9 @@ public sealed partial class SilkModernBertGpuRunner : IDisposable
 
     nint Upload(float[] data) => SilkLauncher.Upload(runtime, data);
 
+    /// <summary>
+    /// Releases resources used by this instance.
+    /// </summary>
     public void Dispose()
     {
         Release(tokEmb);
@@ -420,18 +445,32 @@ public sealed partial class SilkModernBertGpuRunner : IDisposable
 
     void Release(nint buffer) => runtime.Release(buffer);
 
+    /// <summary>
+    /// Represents layer weights.
+    /// </summary>
     public sealed class LayerWeights : IDisposable
     {
         readonly SilkRuntime runtime;
+        /// <summary>The wqkv.</summary>
         public readonly nint Wqkv;
+        /// <summary>The wo.</summary>
         public readonly nint Wo;
+        /// <summary>The wi.</summary>
         public readonly nint Wi;
+        /// <summary>The wo mlp.</summary>
         public readonly nint WoMlp;
+        /// <summary>The mlp norm w.</summary>
         public readonly nint MlpNormW;
+        /// <summary>The attn norm w.</summary>
         public readonly nint AttnNormW;
+        /// <summary>The band.</summary>
         public readonly int Band;
+        /// <summary>The full.</summary>
         public readonly bool Full;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="LayerWeights"/> class.
+        /// </summary>
         public LayerWeights(
             SilkModernBertGpuRunner owner,
             Dictionary<string, (float[] Data, int[] Shape)> tensors,
@@ -459,6 +498,9 @@ public sealed partial class SilkModernBertGpuRunner : IDisposable
             }
         }
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="LayerWeights"/> class.
+        /// </summary>
         public LayerWeights(
             SilkModernBertGpuRunner owner,
             Dictionary<string, (ushort[] Data, int[] Shape)> tensors,
@@ -491,6 +533,9 @@ public sealed partial class SilkModernBertGpuRunner : IDisposable
             }
         }
 
+        /// <summary>
+        /// Releases resources used by this instance.
+        /// </summary>
         public void Dispose()
         {
             runtime.Release(Wqkv);

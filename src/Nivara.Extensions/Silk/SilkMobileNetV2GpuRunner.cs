@@ -1,5 +1,8 @@
 namespace Nivara.Silk;
 
+/// <summary>
+/// Represents silk mobile net v2 gpu runner.
+/// </summary>
 public sealed partial class SilkMobileNetV2GpuRunner : IDisposable
 {
     readonly SilkRuntime runtime;
@@ -22,6 +25,12 @@ public sealed partial class SilkMobileNetV2GpuRunner : IDisposable
     readonly nint headConvW, headBnMean, headBnVar, headBnGamma, headBnBeta;
     readonly nint classifierW, classifierB;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkMobileNetV2GpuRunner"/> class.
+    /// </summary>
+    /// <param name="runtime">The runtime.</param>
+    /// <param name="tensors">The tensors.</param>
+    /// <param name="numClasses">The num classes.</param>
     public SilkMobileNetV2GpuRunner(SilkRuntime runtime, Dictionary<string, (float[] Data, int[] Shape)> tensors, int numClasses = 1001)
     {
         ArgumentNullException.ThrowIfNull(runtime);
@@ -115,6 +124,11 @@ public sealed partial class SilkMobileNetV2GpuRunner : IDisposable
         return output;
     }
 
+    /// <summary>
+    /// Runs the forward pass.
+    /// </summary>
+    /// <param name="inputNchw">The input nchw.</param>
+    /// <returns>The result.</returns>
     public float[] Forward(float[] inputNchw)
     {
         const int N = 1;
@@ -260,6 +274,9 @@ public sealed partial class SilkMobileNetV2GpuRunner : IDisposable
         return result;
     }
 
+    /// <summary>
+    /// Releases resources used by this instance.
+    /// </summary>
     public void Dispose()
     {
         // best-effort release

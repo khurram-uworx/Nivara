@@ -78,6 +78,9 @@ public sealed partial class SilkLayaHeadTrainer : IDisposable
 
     readonly List<nint> owned = [];
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkLayaHeadTrainer"/> class.
+    /// </summary>
     public SilkLayaHeadTrainer(
         SilkRuntime runtime,
         Dictionary<string, (float[] Data, int[] Shape)> tensors,
@@ -175,11 +178,20 @@ public sealed partial class SilkLayaHeadTrainer : IDisposable
         dActTmp = Alloc(actHidden);
     }
 
+    /// <summary>Gets device name.</summary>
     public string DeviceName => runtime.DeviceName;
 
     /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
     public string DeviceDescription => runtime.DeviceDescription;
 
+    /// <summary>
+    /// Runs the forward pass.
+    /// </summary>
+    /// <param name="hidden">The hidden.</param>
+    /// <param name="type">The type.</param>
+    /// <param name="markerPositions">The marker positions.</param>
+    /// <param name="validLength">The valid length.</param>
+    /// <returns>The result.</returns>
     public LayaHeadOutput Forward(float[] hidden, LayaQuestionType type, IReadOnlyList<int> markerPositions, int validLength)
     {
         ThrowIfDisposed();
@@ -281,6 +293,11 @@ public sealed partial class SilkLayaHeadTrainer : IDisposable
         };
     }
 
+    /// <summary>
+    /// Executes backward.
+    /// </summary>
+    /// <param name="dScorerLogits">The d scorer logits.</param>
+    /// <param name="dActLogits">The d act logits.</param>
     public void Backward(ReadOnlySpan<float> dScorerLogits, ReadOnlySpan<float> dActLogits)
     {
         ThrowIfDisposed();
@@ -381,6 +398,11 @@ public sealed partial class SilkLayaHeadTrainer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Executes adam update all.
+    /// </summary>
+    /// <param name="learningRate">The learning rate.</param>
+    /// <param name="weightDecay">The weight decay.</param>
     public void AdamUpdateAll(float learningRate, float weightDecay)
     {
         ThrowIfDisposed();
@@ -396,8 +418,16 @@ public sealed partial class SilkLayaHeadTrainer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Executes export checkpoint.
+    /// </summary>
+    /// <param name="Data">The data.</param>
+    /// <param name="Shape">The shape.</param>
     public Dictionary<string, (float[] Data, int[] Shape)> ExportCheckpoint() => weights.Export();
 
+    /// <summary>
+    /// Executes zero gradients.
+    /// </summary>
     public void ZeroGradients()
     {
         ThrowIfDisposed();
@@ -408,8 +438,16 @@ public sealed partial class SilkLayaHeadTrainer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Executes export gradients.
+    /// </summary>
+    /// <param name="Data">The data.</param>
+    /// <param name="Shape">The shape.</param>
     public Dictionary<string, (float[] Data, int[] Shape)> ExportGradients() => weights.ExportGradients();
 
+    /// <summary>
+    /// Releases resources used by this instance.
+    /// </summary>
     public void Dispose()
     {
         if (disposed) return;

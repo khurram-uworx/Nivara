@@ -2,11 +2,21 @@ using System.Numerics;
 
 namespace Nivara.Silk;
 
+/// <summary>
+/// Represents silk smol lm session.
+/// </summary>
 public sealed class SilkSmolLMSession : IDisposable
 {
     readonly SilkRuntime runtime;
     readonly SilkSmolLMGpuRunner runner;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkSmolLMSession"/> class.
+    /// </summary>
+    /// <param name="config">The config.</param>
+    /// <param name="tensors">The tensors.</param>
+    /// <param name="enableQueueProfiling">The enable queue profiling.</param>
+    /// <param name="quantization">The quantization.</param>
     public SilkSmolLMSession(SmolLMConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, bool enableQueueProfiling = false, SilkWeightQuantization quantization = SilkWeightQuantization.None)
     {
         if (quantization == SilkWeightQuantization.None)
@@ -20,6 +30,13 @@ public sealed class SilkSmolLMSession : IDisposable
         catch { runtime.Dispose(); throw; }
     }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkSmolLMSession"/> class.
+    /// </summary>
+    /// <param name="config">The config.</param>
+    /// <param name="tensors">The tensors.</param>
+    /// <param name="enableQueueProfiling">The enable queue profiling.</param>
+    /// <param name="quantization">The quantization.</param>
     public SilkSmolLMSession(SmolLMConfig config, Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, bool enableQueueProfiling = false, SilkWeightQuantization quantization = SilkWeightQuantization.None)
     {
         if (quantization == SilkWeightQuantization.None)
@@ -33,12 +50,27 @@ public sealed class SilkSmolLMSession : IDisposable
         catch { runtime.Dispose(); throw; }
     }
 
+    /// <summary>
+    /// Executes open.
+    /// </summary>
+    /// <param name="config">The config.</param>
+    /// <param name="tensors">The tensors.</param>
+    /// <param name="enableQueueProfiling">The enable queue profiling.</param>
+    /// <returns>The result.</returns>
     public static SilkSmolLMSession Open(SmolLMConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, bool enableQueueProfiling = false)
         => new SilkSmolLMSession(config, tensors, enableQueueProfiling);
 
+    /// <summary>
+    /// Executes open.
+    /// </summary>
+    /// <param name="config">The config.</param>
+    /// <param name="tensors">The tensors.</param>
+    /// <param name="enableQueueProfiling">The enable queue profiling.</param>
+    /// <returns>The result.</returns>
     public static SilkSmolLMSession Open(SmolLMConfig config, Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, bool enableQueueProfiling = false)
         => new SilkSmolLMSession(config, tensors, enableQueueProfiling);
 
+    /// <summary>Gets device name.</summary>
     public string DeviceName => runtime.DeviceName;
 
     /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
@@ -61,15 +93,67 @@ public sealed class SilkSmolLMSession : IDisposable
     /// <summary>Returns the accumulated cached-decode profiling snapshot.</summary>
     public SilkDecodeProfile GetDecodeProfile() => runner.GetDecodeProfile();
 
+    /// <summary>
+    /// Runs the forward pass.
+    /// </summary>
+    /// <param name="tokenIds">The token ids.</param>
+    /// <returns>The result.</returns>
     public float[] Forward(int[] tokenIds) => runner.Forward(tokenIds);
+    /// <summary>
+    /// Executes forward last logits.
+    /// </summary>
+    /// <param name="tokenIds">The token ids.</param>
+    /// <returns>The result.</returns>
     public float[] ForwardLastLogits(int[] tokenIds) => runner.ForwardLastLogits(tokenIds);
+    /// <summary>
+    /// Executes forward last argmax.
+    /// </summary>
+    /// <param name="tokenIds">The token ids.</param>
+    /// <returns>The result.</returns>
     public int ForwardLastArgmax(int[] tokenIds) => runner.ForwardLastArgmax(tokenIds);
+    /// <summary>
+    /// Executes forward argmax.
+    /// </summary>
+    /// <param name="tokenIds">The token ids.</param>
+    /// <returns>The result.</returns>
     public int ForwardArgmax(int[] tokenIds) => runner.ForwardArgmax(tokenIds);
+    /// <summary>
+    /// Executes forward prefill.
+    /// </summary>
+    /// <param name="tokenIds">The token ids.</param>
+    /// <returns>The result.</returns>
     public float[] ForwardPrefill(int[] tokenIds) => runner.ForwardPrefill(tokenIds);
+    /// <summary>
+    /// Executes forward prefill argmax.
+    /// </summary>
+    /// <param name="tokenIds">The token ids.</param>
+    /// <returns>The result.</returns>
     public int ForwardPrefillArgmax(int[] tokenIds) => runner.ForwardPrefillArgmax(tokenIds);
+    /// <summary>
+    /// Executes forward cached.
+    /// </summary>
+    /// <param name="tokenId">The token id.</param>
+    /// <param name="position">The position.</param>
+    /// <returns>The result.</returns>
     public float[] ForwardCached(int tokenId, int position) => runner.ForwardCached(tokenId, position);
+    /// <summary>
+    /// Executes forward cached argmax.
+    /// </summary>
+    /// <param name="tokenId">The token id.</param>
+    /// <param name="position">The position.</param>
+    /// <returns>The result.</returns>
     public int ForwardCachedArgmax(int tokenId, int position) => runner.ForwardCachedArgmax(tokenId, position);
+    /// <summary>
+    /// Executes reset cache.
+    /// </summary>
     public void ResetCache() => runner.ResetCache();
+    /// <summary>
+    /// Loads adapter bundle.
+    /// </summary>
+    /// <param name="adapterPath">The adapter path.</param>
     public void LoadAdapterBundle(string adapterPath) => runner.LoadAdapterBundle(adapterPath);
+    /// <summary>
+    /// Releases resources used by this instance.
+    /// </summary>
     public void Dispose() { runner.Dispose(); runtime.Dispose(); }
 }

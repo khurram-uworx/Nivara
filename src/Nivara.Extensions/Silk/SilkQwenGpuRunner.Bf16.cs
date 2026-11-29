@@ -5,6 +5,9 @@ namespace Nivara.Silk;
 
 public sealed partial class SilkQwenGpuRunner
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkQwenGpuRunner"/> class.
+    /// </summary>
     public SilkQwenGpuRunner(
         SilkRuntime runtime,
         QwenSilkConfig config,

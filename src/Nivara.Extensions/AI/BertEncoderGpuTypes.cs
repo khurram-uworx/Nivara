@@ -10,7 +10,13 @@ public sealed record BertEncoderGpuResult(float[] Hidden, float[]? Logits);
 /// provisioning (MiniLM — the sample weights hold 'embeddings.*' / 'encoder.layer.N.*' keys).</summary>
 public enum BertGpuNaming
 {
+    /// <summary>
+    /// Executes distil bert.
+    /// </summary>
     DistilBert,
+    /// <summary>
+    /// Executes bert.
+    /// </summary>
     Bert
 }
 
