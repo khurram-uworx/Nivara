@@ -29,11 +29,12 @@ Confirmed baseline (2026-11-29, branch `khurram/1165`, base `1331dc71`):
 
 ## Decisions / red flags (G1 — escalate before implementation)
 
-1. **Planning model contract**: make `IQueryOperation`, `IQueryOperation<T>`, `IQuerySource`, `QueryPlan` internal (or `[EditorBrowsable(Never)]` + obsolete path) vs keep as supported extension seam with ADR + conformance tests. `QueryFrame.ToQueryPlan()` currently returns `QueryPlan` publicly; internalizing plan types requires public API redesign/break.
-2. **`ColumnExpression` extensibility**: keep `public abstract` as supported seam (fix setter, document invariants, ADR) vs restrict (internalize/seal hierarchy). Internal subclasses currently set `ResultType` during `Validate()`; removing protected setter needs an internal mutation path.
-3. **`AggregationFunction`**: keep as supported public extension point (document + ADR mention) vs narrow. Custom aggregations are plausible user extensibility.
-4. **Gate shape**: add PublicApiAnalyzers alongside existing package validation (preferred) or replace? Package validation baselines/suppressions already exist; PublicApiAnalyzers gives symbol-level review. Need to decide RS diagnostic severity and whether to include internal/API-surface test.
-5. **"Every public type intentionally public" scope**: full audit of both packages is large; prioritize planning/column/frame/query surface per issue comment, but acceptance criterion states "Every public type in Nivara and Nivara.Extensions..." — clarify whether baseline+review satisfies "intentionally public (documented)" or if XML docs/gate is required now (ties #1164).
+**G1 cleared (2026-11-29, user confirmed):**
+1. **Planning model contract** — **A (internalize/non-seam)**: make `IQueryOperation`, `IQueryOperation<T>`, `IQuerySource`, `QueryPlan` internal; remove/replace public `QueryFrame.ToQueryPlan()` exposure as needed (breaking, deliberate; handle baseline/suppressions/migration notes). Keep `QueryFrame`/`NivaraFrame` as contract.
+2. **`ColumnExpression` extensibility** — keep public as supported expression value type, not a supported external subclassing seam; fix `ResultType` setter (no public/protected setter), add internal/private-protected mutation path for trusted subclasses, document invariants/ADR.
+3. **`AggregationFunction`** — keep public as supported extension seam; document/ADR and include in PublicAPI baseline.
+4. **Gate shape** — add PublicApiAnalyzers alongside existing package validation (both stay). Curated PublicAPI baselines are the reviewed inventory; add reflection/enumeration test only if useful.
+5. **"Every public type intentionally public" scope** — satisfy by reviewing/curating PublicAPI baselines + ADR decisions; do not expand into full XML-doc completeness beyond #1164 scope unless needed. Use PublicApiAnalyzers baselines as reviewable diff.
 
 ## Proposed plan
 
