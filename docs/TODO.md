@@ -6,6 +6,12 @@ Issue #1164 (closed, but CS1591 burn-down still pending) enabled `GenerateDocume
 
 User direction: resolve all CS1591 in `src/Nivara` and `src/Nivara.Extensions` once and for all, and open GitHub issues for the remaining non-CS1591 XML-doc warning codes.
 
+## Status
+
+- State: implementation complete, pending G2 review / tests / PR
+- Branch: `khurram/1164`
+- Tracking issues: #1531 (CS1570/CS1584/CS1658), #1532 (CS1573/CS1572/CS1734/CS1735/CS1580), #1533 (CS1574/CS0419/CS1571/CS1587)
+
 ## Baseline (2026-11-29, Release, `-p:TreatWarningsAsErrors=false -p:NoWarn="NU1701" --no-incremental`)
 
 ### Nivara (180 CS1591)
@@ -84,19 +90,19 @@ Extensions: CS1573 128, CS0419 62, CS1574 54, CS1571 50, CS1570 32, CS1572 24, C
 
 ## Planned commits
 
-1. `docs: plan CS1591 burn-down for #1164`
-2. `docs: add missing XML comments in Nivara AutoDiff NN APIs`
-3. `docs: add missing XML comments in Nivara query/frame/reader APIs`
-4. `docs: add missing XML comments in Nivara remaining public APIs` (if any remain)
-5. `docs: add missing XML comments in Nivara.Extensions AI/ONNX/Streamix APIs` (batched as needed)
-6. `docs: add missing XML comments in Nivara.Extensions Silk APIs` (batched as needed)
-7. `build: enforce CS1591 for packable src projects`
-8. `docs: remove TODO.md — plan executed` (only after G2 reviews clear)
+- [x] `docs: plan CS1591 burn-down for #1164`
+- [x] `docs: add missing XML comments in Nivara query and export interfaces` (actual commit; covered query/frame/reader/IOnnxExportContext batch)
+- [x] `docs: resolve Nivara CS1591 warnings` (AutoDiff NN, ops, remaining Nivara CS1591)
+- [x] `build: suppress CS1591 in tests and samples`
+- [x] `docs: resolve Nivara.Extensions CS1591 warnings` (bulk doc pass, then whitespace-format amended)
+- [x] `build: enforce CS1591 for src projects`
+- [x] `docs: fix malformed XML comment in TransformerBlock`
+- [ ] G2 review, DocsCoveragePins check if required, remove `docs/TODO.md` after both G2 gates clear
 
 ## GitHub issues log
 
-- [ ] #TBD — XML doc tag/completeness warnings (CS1573, CS1572, CS1734, CS1735, CS1580)
-- [ ] #TBD — XML cref/reference doc warnings (CS1574, CS0419, CS1571, CS1587)
-- [ ] #TBD — malformed XML doc warnings (CS1570, CS1584, CS1658)
+- [x] #1532 — XML doc burn-down: param/paramref/cref parameter warnings (CS1573/CS1572/CS1734/CS1735/CS1580)
+- [x] #1533 — XML doc burn-down: cref/param reference warnings (CS1574/CS0419/CS1571/CS1587)
+- [x] #1531 — XML doc burn-down: malformed XML comment warnings (CS1570/CS1584/CS1658)
 
 As each task executes, if I find deferred work or a concern outside this plan, I will create a GitHub issue immediately via `gh issue create --repo khurram-uworx/Nivara` and record its number here. Don't rely on memory or wait until the end of the plan, as compaction during execution can lose important items.
