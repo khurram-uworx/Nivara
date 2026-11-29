@@ -5,7 +5,7 @@ namespace Nivara.Diagnostics;
 /// <summary>
 /// Provides helper methods for collecting execution diagnostics during query operations
 /// </summary>
-public static class DiagnosticHelper
+static class DiagnosticHelper
 {
     /// <summary>
     /// Executes an operation with diagnostic tracking
@@ -229,7 +229,7 @@ public static class DiagnosticHelper
 /// <summary>
 /// Provides a scoped context for tracking operation diagnostics
 /// </summary>
-public sealed class DiagnosticScope : IDisposable
+sealed class DiagnosticScope : IDisposable
 {
     private readonly ExecutionDiagnostics diagnostics;
     private readonly string operationType;

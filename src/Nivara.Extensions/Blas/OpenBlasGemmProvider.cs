@@ -8,7 +8,7 @@ namespace Nivara.Extensions.Blas;
 /// <see cref="OpenBlasInterop" />. Uses the hybrid configuration: Nivara owns the row
 /// parallelism. OpenBLAS's pool size is the constructor argument (default 1).
 /// </summary>
-public sealed class OpenBlasGemmProvider : IGemmProvider
+sealed class OpenBlasGemmProvider : IGemmProvider
 {
     readonly int threadCount;
 

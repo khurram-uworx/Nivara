@@ -6,7 +6,7 @@ namespace Nivara.AutoDiff.Nn.Initializers;
 /// <summary>
 /// Initializes parameters with values drawn uniformly from <c>[lower, upper]</c>.
 /// </summary>
-public sealed class UniformInitializer<T> : IInitializer<T> where T : struct, IFloatingPointIeee754<T>
+sealed class UniformInitializer<T> : IInitializer<T> where T : struct, IFloatingPointIeee754<T>
 {
     readonly T lower;
     readonly T upper;

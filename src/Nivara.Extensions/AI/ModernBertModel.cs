@@ -216,7 +216,7 @@ public sealed record ModernBertConfig
 /// because a valid query never reads a padding key, so compare only the valid positions against a
 /// reference.
 /// </remarks>
-public static class ModernBertMasks
+static class ModernBertMasks
 {
     /// <summary>
     /// The largest sequence length for which a dense <c>[L, L]</c> mask is built by the reference

@@ -8,7 +8,7 @@ namespace Nivara.AutoDiff.Nn.Functional;
 /// Binary cross-entropy loss: <c>-(targets·log(pred) + (1-targets)·log(1-pred))</c>.
 /// Predictions are clamped to <c>[eps, 1-eps]</c> before taking logs.
 /// </summary>
-public sealed class BCELoss<T> : Loss<T> where T : struct, IFloatingPointIeee754<T>
+sealed class BCELoss<T> : Loss<T> where T : struct, IFloatingPointIeee754<T>
 {
     readonly T eps;
 

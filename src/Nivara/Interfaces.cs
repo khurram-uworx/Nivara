@@ -76,7 +76,7 @@ public interface IColumn : IDisposable
 /// Provides read-only access to column data with null handling.
 /// </summary>
 /// <typeparam name="T">The type of elements in the column</typeparam>
-public interface IColumn<T> : IColumn
+interface IColumn<T> : IColumn
 {
     /// <summary>
     /// Gets the element at the specified index
@@ -199,7 +199,7 @@ internal interface IColumnStorage<T> : IDisposable
 /// Public interface for NivaraFrame, providing read-only access to multi-column data structures.
 /// Serves as the primary interface for DataFrame-like operations in Nivara.
 /// </summary>
-public interface IFrame : IDisposable
+interface IFrame : IDisposable
 {
     /// <summary>
     /// Gets the number of rows in the frame

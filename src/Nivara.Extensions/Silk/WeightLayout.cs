@@ -5,7 +5,7 @@ namespace Nivara.Silk;
 /// q/k/v packing have one authoritative implementation across backends. Producing byte-identical
 /// weights from the same arithmetic is what makes a cross-backend numerical comparison meaningful.
 /// </summary>
-public static class WeightLayout
+static class WeightLayout
 {
     /// <summary>
     /// Host-side transpose of a checkpoint weight: the checkpoint stores <c>[out, in]</c> row-major

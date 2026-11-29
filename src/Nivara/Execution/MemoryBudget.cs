@@ -6,7 +6,7 @@ namespace Nivara.Execution;
 /// chunk may be allocated: callers must <see cref="AcquireAsync"/> capacity before
 /// producing data and <see cref="Release"/> it once ownership transfers away.
 /// </summary>
-public sealed class MemoryBudget : IDisposable
+sealed class MemoryBudget : IDisposable
 {
     readonly long capacity;
     long current;

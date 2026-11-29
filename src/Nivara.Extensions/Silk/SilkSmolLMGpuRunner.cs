@@ -977,7 +977,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
     // Need to upload tokEmb transposed for LM head. Do in constructor after tokEmb.
     // We'll handle by adding a field initializer via partial constructor? Use post-construction in constructor try block.
 
-    sealed class LoraPair
+    public sealed class LoraPair
     {
         public required nint A;
         public required nint B;
@@ -985,7 +985,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         public required int OutFeatures;
     }
 
-    sealed class LayerWeights
+    public sealed class LayerWeights
     {
         public readonly bool Int8;
         public nint InputNormW;

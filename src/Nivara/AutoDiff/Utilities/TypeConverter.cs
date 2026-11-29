@@ -7,7 +7,7 @@ namespace Nivara.AutoDiff.Utilities;
 /// Provides type conversion utilities for reverse-mode automatic differentiation operations.
 /// Enables safe conversion between different numeric types while preserving gradient tracking.
 /// </summary>
-public static class TypeConverter
+static class TypeConverter
 {
     /// <summary>
     /// Converts a ReverseGradTensor from one numeric type to another.

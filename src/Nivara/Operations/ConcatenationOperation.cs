@@ -24,7 +24,7 @@ public enum ConcatenationMismatchHandling
 /// <summary>
 /// Specifies the direction of concatenation
 /// </summary>
-public enum ConcatenationDirection
+enum ConcatenationDirection
 {
     /// <summary>
     /// Vertical concatenation (append rows)

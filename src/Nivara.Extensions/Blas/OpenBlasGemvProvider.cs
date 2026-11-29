@@ -8,7 +8,7 @@ namespace Nivara.Extensions.Blas;
 /// One call, no row-block split: M is 1, so the GEMM <c>Parallel.For</c> does not apply.
 /// The OpenBLAS pool size is the same knob as <see cref="OpenBlasGemmProvider" />.
 /// </summary>
-public sealed class OpenBlasGemvProvider : IGemvProvider
+sealed class OpenBlasGemvProvider : IGemvProvider
 {
     public OpenBlasGemvProvider(int openBlasThreads = 1)
     {

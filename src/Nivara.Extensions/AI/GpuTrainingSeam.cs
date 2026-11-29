@@ -5,7 +5,7 @@ namespace Nivara.AI;
 /// The concrete implementation is intentionally deferred (see GitHub issue #883). No
 /// runtime currently implements it; the HTTP/CLI surface rejects <c>--silk</c> until one does.
 /// </summary>
-public interface ITextClassifierGpuTrainer : IDisposable
+interface ITextClassifierGpuTrainer : IDisposable
 {
     string DeviceName { get; }
 
@@ -20,7 +20,7 @@ public interface ITextClassifierGpuTrainer : IDisposable
 /// <summary>
 /// Seam for a future GPU prediction backend for the NivaraClassifier sample models.
 /// </summary>
-public interface ITextClassifierGpuPredictor : IDisposable
+interface ITextClassifierGpuPredictor : IDisposable
 {
     string DeviceName { get; }
 

@@ -60,7 +60,7 @@ public static class SafeTensorsLoader
         where T : struct, IFloatingPointIeee754<T>
         => Read<T>(bytes.AsSpan());
 
-    delegate TResult MappedFileReader<TResult>(ReadOnlySpan<byte> buffer);
+    public delegate TResult MappedFileReader<TResult>(ReadOnlySpan<byte> buffer);
 
     // Every file-backed read goes through here so the validation and the read-only mapping exist
     // once. The span length comes from FileInfo (the file's state at open), not the view capacity,

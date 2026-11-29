@@ -3,7 +3,7 @@ namespace Nivara;
 /// <summary>
 /// Supports C# collection expressions for <see cref="NivaraColumn{T}"/>.
 /// </summary>
-public static class NivaraColumnBuilder
+static class NivaraColumnBuilder
 {
     /// <summary>
     /// Creates a column from a collection expression.

@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace Nivara.Silk;
 
-public sealed class SilkLayaSession : ILayaGpuSession
+sealed class SilkLayaSession : ILayaGpuSession
 {
     readonly SilkRuntime runtime;
     readonly SilkModernBertGpuRunner encoder;

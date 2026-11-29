@@ -3,7 +3,7 @@ namespace Nivara.Exceptions;
 /// <summary>
 /// Exception thrown when a column is not found in a frame
 /// </summary>
-public sealed class ColumnNotFoundException : Exception
+sealed class ColumnNotFoundException : Exception
 {
     /// <summary>
     /// Initializes a new instance of ColumnNotFoundException
@@ -41,7 +41,7 @@ public sealed class ColumnNotFoundException : Exception
 /// <summary>
 /// Exception thrown when a column type doesn't match the expected type
 /// </summary>
-public sealed class ColumnTypeMismatchException : Exception
+sealed class ColumnTypeMismatchException : Exception
 {
     /// <summary>
     /// Initializes a new instance of ColumnTypeMismatchException
@@ -76,7 +76,7 @@ public sealed class ColumnTypeMismatchException : Exception
 /// <summary>
 /// Exception thrown when a data source cannot be executed
 /// </summary>
-public sealed class DataSourceException : Exception
+sealed class DataSourceException : Exception
 {
     /// <summary>
     /// Initializes a new instance of DataSourceException
@@ -98,7 +98,7 @@ public sealed class DataSourceException : Exception
 /// Exception thrown when a column or row type does not match the schema a query
 /// operation is validated against
 /// </summary>
-public sealed class QuerySchemaValidationException : Exception
+sealed class QuerySchemaValidationException : Exception
 {
     /// <summary>
     /// Initializes a new instance of <see cref="QuerySchemaValidationException"/>
@@ -133,7 +133,7 @@ public sealed class QuerySchemaValidationException : Exception
 /// <summary>
 /// Exception thrown when query execution fails
 /// </summary>
-public sealed class QueryExecutionException : Exception
+sealed class QueryExecutionException : Exception
 {
     /// <summary>
     /// Initializes a new instance of QueryExecutionException
@@ -172,7 +172,7 @@ public sealed class QueryExecutionException : Exception
 /// by the Nivara typed query model (method calls, closures, side effects, nested access, etc).
 /// Thrown at build time (fail fast), before any data is touched.
 /// </summary>
-public sealed class UnsupportedQueryExpressionException : Exception
+sealed class UnsupportedQueryExpressionException : Exception
 {
     /// <summary>
     /// Initializes a new instance of UnsupportedQueryExpressionException
