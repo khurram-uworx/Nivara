@@ -6,15 +6,22 @@ Issue [#1460](https://github.com/khurram-uworx/Nivara/issues/1460) (milestone 1.
 
 ## Grounding (G1) — required before implementation
 
-- [ ] Ground via microsoft-learn MCP (OpenCL/kernel fusion patterns not expected to be first-class; record what was searched/found). Verify no .NET/OpenCL API assumptions are invented.
-- [ ] Navigate codebase with code-memory MCP: confirm all RMSNorm/Add/RmsNormBackward sites in SmolLM/Qwen/LoRA trainer paths.
-- [ ] State blast radius and identify any decision/red flag. **Stop and involve human if any decision/red flag/assumption needs resolving.**
+- [x] Ground via microsoft-learn MCP: searched OpenCL/kernel fusion and interop; results were DirectML/WDDM/WinRT interop/general GPU memory docs, not OpenCL-kernel-specific. No contradictory .NET/OpenCL API guidance found; fusion rationale is standard memory-bandwidth reduction (consistent with general GPU fusion guidance). No .NET Tensor/OpenCL API assumptions invented.
+- [x] Navigate codebase with code-memory MCP + grep: confirmed RMSNorm/Add/RmsNormBackward sites in SmolLM runner, Qwen runner, LlamaLoRATrainer. `RmsNormBackward` callers are only `SilkLlamaLoRATrainer.cs:667,752,780` (+ Kernel/Launcher defs). No existing `rms_norm_residual`/fused backward kernel in `src/Nivara.Extensions/Silk/`.
+- [x] Blast radius stated below. Decisions/red flags surfaced for human confirmation before implementation.
 
 ### Grounding notes
 
-- microsoft-learn: (to be filled during G1)
-- code-memory: RMSNorm/Residual/Add sites mapped in SmolLM runner, Qwen runner, LlamaLoRATrainer (see below).
-- Blast radius: Silk kernels + launcher + SmolLM/Qwen GPU runners + LlamaLoRATrainer + GPU tests. No public API changes expected; internal Silk kernel/launcher additions and call-site rewiring.
+- microsoft-learn: OpenCL-specific kernel-fusion docs not available; general GPU fusion/memory-bandwidth rationale confirmed. No applicable .NET Tensors/Vectors API in scope (Silk OpenCL kernels).
+- code-memory: mapped `SilkKernels.RmsNorm`/`RmsNormBackward`, `LayerNormResidual` reference, `GemmGemvAdd*` residual patterns, SmolLM/Qwen runner Add+RmsNorm pairs, LlamaLoRATrainer forward Add+RmsNorm and backward RmsNormBackward+Add sites.
+- Blast radius: `SilkKernels.cs` (new kernels + KernelNames catalog), `SilkLauncher.cs`, `SilkSmolLMGpuRunner.cs`, `SilkQwenGpuRunner.cs`, `SilkLlamaLoRATrainer.cs`, GPU tests. Internal Silk only; no public API change expected.
+
+### Decisions / red flags for human (G1 gate)
+
+1. **Forward kernel semantics (pre-norm):** fused op needs two outputs: `residualOut = residual + delta` (written back, may alias residual input) and `normedOut = rmsnorm(residualOut)*gamma`. This differs from `LayerNormResidual` (normed-only output) but matches pre-norm `Add; RmsNorm` pattern. Proposed name: `rms_norm_residual`.
+2. **Backward fusion:** fuse `RmsNormBackward` + residual-gradient `Add(dx, dResidualIn, dx)` into `rms_norm_backward_residual` (or equivalent) taking `dResidualIn` and writing `dx += rmsnorm_backward_dx`. Keep unfused `RmsNormBackward` for final norm / non-residual cases.
+3. **"Where applicable" scope:** fuse only actual `Add(..., x, x, n); RmsNorm(x, ...)` / `RmsNormBackward(...); Add(..., dx, dx, n)` pairs. Decode paths where residual is already fused into `GemmGemvAdd`/`MlpBlock`/`DecodeOproj` remain unchanged. First input norm with no preceding Add remains unfused.
+4. **Training scope:** issue names SmolLM/Qwen; backward path is `SilkLlamaLoRATrainer` (Llama-family, already used by SmolLM LoRA parity tests). I plan to cover this trainer. Please confirm if any Qwen-specific trainer path is also in scope.
 
 ## Current pattern (code-memory/source)
 
