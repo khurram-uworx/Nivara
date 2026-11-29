@@ -72,7 +72,7 @@ public static class TypeSafe
         var client = CreateClient(target, url, model);
         if (client is NivaraTypeSafeClient ts)
         {
-            Console.WriteLine($"Device: {ts.DeviceName}, load: {ts.LoadMilliseconds} ms");
+            Console.WriteLine($"Device: ts.DeviceDescription, load: {ts.LoadMilliseconds} ms");
             Console.WriteLine("Note: the first request includes kernel compilation.\n");
         }
         var questions = BuildQuestions();
@@ -146,7 +146,7 @@ public static class TypeSafe
         var client = CreateClient(target, url, model);
         if (client is NivaraTypeSafeClient ts)
         {
-            Console.WriteLine($"Device: {ts.DeviceName}, load: {ts.LoadMilliseconds} ms");
+            Console.WriteLine($"Device: ts.DeviceDescription, load: {ts.LoadMilliseconds} ms");
             Console.WriteLine("Note: the first request includes kernel compilation.\n");
         }
 

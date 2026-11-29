@@ -195,6 +195,9 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
 
     public string DeviceName => runtime.DeviceName;
 
+    /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
+    public string DeviceDescription => runtime.DeviceDescription;
+
     public float[] Forward(int[] tokenIds)
     {
         int seqLen = tokenIds.Length;

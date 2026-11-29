@@ -43,6 +43,9 @@ public sealed class SilkQwenSession : IDisposable
 
     public string DeviceName => runtime.DeviceName;
 
+    /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
+    public string DeviceDescription => runtime.DeviceDescription;
+
     /// <summary>Enables per-phase cached-decode profiling on the underlying runner.</summary>
     public bool ProfilingEnabled
     {

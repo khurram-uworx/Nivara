@@ -133,6 +133,9 @@ public sealed partial class SilkBertEncoderRunner : IBertEncoderRunner
 
     public string DeviceName => runtime.DeviceName;
 
+    /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
+    public string DeviceDescription => runtime.DeviceDescription;
+
     /// <inheritdoc/>
     public BertEncoderGpuResult Forward(int[] tokenIds, float[] attentionMask, int batch, int seqLen)
     {

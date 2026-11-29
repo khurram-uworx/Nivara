@@ -228,6 +228,9 @@ public sealed partial class SilkDistilBertTrainer : IDisposable
     /// <summary>The OpenCL device the whole training loop runs on.</summary>
     public string DeviceName => runtime.DeviceName;
 
+    /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
+    public string DeviceDescription => runtime.DeviceDescription;
+
     /// <summary>Exposes the device logits buffer for diagnostic/profiling probes.</summary>
     internal nint LogitsBuffer => logits;
 

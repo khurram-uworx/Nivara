@@ -17,6 +17,13 @@ public interface IBertEncoderRunner : IDisposable
     string DeviceName { get; }
 
     /// <summary>
+    /// Human-readable device description for benchmark captures and diagnostics. Includes
+    /// OpenCL driver/version when the backend can report it; falls back to
+    /// <see cref="DeviceName"/>.
+    /// </summary>
+    string DeviceDescription => DeviceName;
+
+    /// <summary>
     /// Runs the encoder for a padded batch of token IDs. The mask is <c>0</c> at padding
     /// positions and positional ids are <c>0..seqLen-1</c> repeated per batch row.
     /// </summary>
@@ -31,6 +38,13 @@ public interface IModernBertGpuSession : IDisposable
 {
     string DeviceName { get; }
 
+    /// <summary>
+    /// Human-readable device description for benchmark captures and diagnostics. Includes
+    /// OpenCL driver/version when the backend can report it; falls back to
+    /// <see cref="DeviceName"/>.
+    /// </summary>
+    string DeviceDescription => DeviceName;
+
     float[] Forward(int[] tokenIds, int validLength);
 }
 
@@ -41,6 +55,13 @@ public interface IModernBertGpuSession : IDisposable
 public interface ILayaGpuSession : IDisposable
 {
     string DeviceName { get; }
+
+    /// <summary>
+    /// Human-readable device description for benchmark captures and diagnostics. Includes
+    /// OpenCL driver/version when the backend can report it; falls back to
+    /// <see cref="DeviceName"/>.
+    /// </summary>
+    string DeviceDescription => DeviceName;
 
     /// <summary>
     /// Runs only the ModernBERT encoder and returns the hidden state (row-major, validLength x hidden).

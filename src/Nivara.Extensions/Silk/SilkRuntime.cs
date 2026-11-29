@@ -47,6 +47,22 @@ public sealed unsafe class SilkRuntime : IDisposable
     public ulong MaxWorkGroupSize { get; }
     public ulong LocalMemorySize { get; }
 
+    /// <summary>
+    /// Compact device description for benchmark captures and diagnostics: device name,
+    /// OpenCL driver version, and vendor. Use <see cref="Describe"/> for the full runtime
+    /// capability line.
+    /// </summary>
+    public string DeviceDescription
+    {
+        get
+        {
+            string driver = string.IsNullOrWhiteSpace(DriverVersion) ? "unavailable" : DriverVersion;
+            string vendor = string.IsNullOrWhiteSpace(Vendor) ? "unknown vendor" : Vendor;
+            string name = string.IsNullOrWhiteSpace(DeviceName) ? "unknown device" : DeviceName;
+            return $"{name} | OpenCL driver {driver} | {vendor}";
+        }
+    }
+
     /// <summary>Whether the selected device advertises an OpenCL subgroup extension
     /// (<c>cl_khr_subgroups</c> / <c>cl_intel_subgroups</c> / ...). Gates the subgroup-reduction
     /// kernel variants in <see cref="SilkKernels"/>; when false the scalar/vector base kernels

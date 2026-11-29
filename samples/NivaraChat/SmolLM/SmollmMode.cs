@@ -274,7 +274,7 @@ public static class SmollmMode
             session.Dispose();
             throw;
         }
-        Console.WriteLine($"  Device:    {session.DeviceName}");
+        Console.WriteLine($"  Device:    {session.DeviceDescription}");
         using var client = new SilkSmolLMChatClient(
             session,
             tokenizer,

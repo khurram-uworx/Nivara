@@ -66,6 +66,9 @@ public sealed class SilkLayaSession : ILayaGpuSession
     public float[] Encode(int[] tokenIds, int validLength) => encoder.Forward(tokenIds, validLength);
 
     public string DeviceName => runtime.DeviceName;
+
+    /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
+    public string DeviceDescription => runtime.DeviceDescription;
     public LayaHeadOutput Forward(int[] ids, int validLength, LayaQuestionType type, IReadOnlyList<int> markers)
     {
         var sw = Stopwatch.StartNew();

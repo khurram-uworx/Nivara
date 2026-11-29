@@ -16,6 +16,9 @@ public sealed class SilkTinyShakespeareSession : IDisposable
         => new SilkTinyShakespeareSession(config, tensors);
 
     public string DeviceName => runtime.DeviceName;
+
+    /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
+    public string DeviceDescription => runtime.DeviceDescription;
     public float[] ForwardPrefill(int[] tokenIds) => runner.ForwardPrefill(tokenIds);
     public float[] ForwardCached(int tokenId, int position) => runner.ForwardCached(tokenId, position);
     public void ResetCache() => runner.ResetCache();
