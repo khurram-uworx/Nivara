@@ -1147,7 +1147,7 @@ internal static class SilkKernels
         {
             __local float sout[TILE * TILECOLS];
             GEMM_ROW4_ACCUMULATE
-            uint half = headDim >> 1;
+            uint ropeHalf = headDim >> 1;
             uint colInTile0 = y * BLOCK;
             float v0 = (c0 < bCols) ? a0 + (hasBias != 0u ? bias[c0] : 0.0f) : 0.0f;
             float v1 = (c1 < bCols) ? a1 + (hasBias != 0u ? bias[c1] : 0.0f) : 0.0f;
@@ -1158,21 +1158,21 @@ internal static class SilkKernels
             sout[x + (colInTile0 + 2u) * TILE] = v2;
             sout[x + (colInTile0 + 3u) * TILE] = v3;
             barrier(CLK_LOCAL_MEM_FENCE);
-            if (outRow < aRows && colInTile0 < half) {
+            if (outRow < aRows && colInTile0 < ropeHalf) {
                 uint pos = (uint)posIds[outRow];
-                uint base = pos * half;
+                uint base = pos * ropeHalf;
                 uint rowBase = outRow * bCols + colBase;
                 for (uint w = 0u; w < 4u; ++w) {
                     uint ci = colInTile0 + w;
                     uint loCol = colBase + ci;
-                    uint hiCol = loCol + half;
+                    uint hiCol = loCol + ropeHalf;
                     if (loCol < bCols && hiCol < bCols) {
                         float lo = sout[x + ci * TILE];
-                        float hi = sout[x + (ci + half) * TILE];
+                        float hi = sout[x + (ci + ropeHalf) * TILE];
                         float co = cosTab[base + ci];
                         float si = sinTab[base + ci];
                         c[rowBase + ci] = lo * co - hi * si;
-                        c[rowBase + ci + half] = lo * si + hi * co;
+                        c[rowBase + ci + ropeHalf] = lo * si + hi * co;
                     } else if (loCol < bCols) {
                         c[rowBase + ci] = sout[x + ci * TILE];
                     }
@@ -1197,7 +1197,7 @@ internal static class SilkKernels
         {
             __local float sout[TILE * TILECOLS];
             GEMM_ROW4_ACCUMULATE_BF16
-            uint half = headDim >> 1;
+            uint ropeHalf = headDim >> 1;
             uint colInTile0 = y * BLOCK;
             float v0 = (c0 < bCols) ? a0 + (hasBias != 0u ? bias[c0] : 0.0f) : 0.0f;
             float v1 = (c1 < bCols) ? a1 + (hasBias != 0u ? bias[c1] : 0.0f) : 0.0f;
@@ -1208,21 +1208,21 @@ internal static class SilkKernels
             sout[x + (colInTile0 + 2u) * TILE] = v2;
             sout[x + (colInTile0 + 3u) * TILE] = v3;
             barrier(CLK_LOCAL_MEM_FENCE);
-            if (outRow < aRows && colInTile0 < half) {
+            if (outRow < aRows && colInTile0 < ropeHalf) {
                 uint pos = (uint)posIds[outRow];
-                uint base = pos * half;
+                uint base = pos * ropeHalf;
                 uint rowBase = outRow * bCols + colBase;
                 for (uint w = 0u; w < 4u; ++w) {
                     uint ci = colInTile0 + w;
                     uint loCol = colBase + ci;
-                    uint hiCol = loCol + half;
+                    uint hiCol = loCol + ropeHalf;
                     if (loCol < bCols && hiCol < bCols) {
                         float lo = sout[x + ci * TILE];
-                        float hi = sout[x + (ci + half) * TILE];
+                        float hi = sout[x + (ci + ropeHalf) * TILE];
                         float co = cosTab[base + ci];
                         float si = sinTab[base + ci];
                         c[rowBase + ci] = lo * co - hi * si;
-                        c[rowBase + ci + half] = lo * si + hi * co;
+                        c[rowBase + ci + ropeHalf] = lo * si + hi * co;
                     } else if (loCol < bCols) {
                         c[rowBase + ci] = sout[x + ci * TILE];
                     }
