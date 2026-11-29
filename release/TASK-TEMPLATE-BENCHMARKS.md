@@ -5,7 +5,7 @@ Use this template when creating a release benchmark-table-refresh GitHub issue (
 ## How to use
 
 1. Replace placeholders: `<X.Y.Z>`, `<YYYY-MM-DD>`, `<machine>`, `<owner>`, `<issue-url>`.
-2. Confirm `release/v<X.Y.Z>/` contains the benchmark artefacts and `status.txt` (or record what is missing).
+2. Confirm `release/v<X.Y.Z>/` contains the benchmark artefacts, `run-summary.txt`, and `status.txt` (PASS). Missing `status.txt` or a non-zero runner exit means the run is incomplete; follow the recovery procedure before refreshing tables.
 3. Create the issue: `gh issue create --repo khurram-uworx/Nivara --title "[release v<X.Y.Z>] Refresh benchmark README tables from release/v<X.Y.Z> artefacts" --body-file <temp-body>.md`.
 4. Link the issue from the release PR. Close it only when every inventory table is refreshed from committed artefacts or explicitly carried/blocked with reason.
 
@@ -23,30 +23,32 @@ Refresh benchmark README tables once using committed artefacts from `release/v<X
 - If data is unavailable, **skip that table/row**, leave existing values, add an explicit carried/not-refreshed reason with date/cause, and record it here.
 - Do not defer refresh as the normal path; incomplete refresh means release prep incomplete unless an explicit maintainer waiver is recorded.
 - Do not run benchmarks on a different/older/non-comparable machine. If captures are missing, run them later on the original benchmark machine and update this issue.
+- **Runner failure/recovery contract:** `status.txt` is written only on full success. Missing `status.txt` or non-zero runner exit means failed/incomplete. Use `run-summary.txt` to identify missing/failed legs. Recovery: `cmd /c release\run-benchmarks.cmd <X.Y.Z> --only-missing` or `--legs ...`; do not overwrite unrelated artefacts; regenerate only selected leg-owned artefacts. If a required leg remains unfetched, record gap/reason/owner/follow-up in this issue and the release PR.
 
 ## Artefacts
 
-- [ ] `release/v<X.Y.Z>/status.txt`
-- [ ] `release/v<X.Y.Z>/nivara-perf-v<X.Y.Z>.json`
-- [ ] `release/v<X.Y.Z>/nivaraincident-v<X.Y.Z>.txt`
-- [ ] `release/v<X.Y.Z>/nivaraincident-1m-nivara-v<X.Y.Z>.txt` (if 1M dataset available)
-- [ ] `release/v<X.Y.Z>/nivaraincident-1m-polars-v<X.Y.Z>.txt` (if Python/Polars + 1M dataset available)
-- [ ] `release/v<X.Y.Z>/nivarainference-cpu-v<X.Y.Z>.txt`
-- [ ] `release/v<X.Y.Z>/nivarainference-silk-v<X.Y.Z>.txt`
-- [ ] `release/v<X.Y.Z>/nivarainference-blas-v<X.Y.Z>.txt`
-- [ ] `release/v<X.Y.Z>/nivarafinetuning-v<X.Y.Z>.txt`
-- [ ] PyTorch refs present as needed (`pytorch-*-v<X.Y.Z>.txt`)
-- [ ] Any missing artefact listed below with owner/reason
+- [ ] `release/v<X.Y.Z>/status.txt` (PASS; missing = failed/incomplete)
+- [ ] `release/v<X.Y.Z>/run-summary.txt`
+- [ ] `release/v<X.Y.Z>/nivara-perf.json`
+- [ ] `release/v<X.Y.Z>/nivaraincident.txt`
+- [ ] `release/v<X.Y.Z>/nivaraincident-1m-nivara.txt` (if 1M dataset available)
+- [ ] `release/v<X.Y.Z>/nivaraincident-1m-polars.txt` (if Python/Polars + 1M dataset available)
+- [ ] `release/v<X.Y.Z>/nivarainference-cpu.txt`
+- [ ] `release/v<X.Y.Z>/nivarainference-silk.txt`
+- [ ] `release/v<X.Y.Z>/nivarainference-blas.txt`
+- [ ] `release/v<X.Y.Z>/nivarafinetuning.txt`
+- [ ] PyTorch refs present as needed (`pytorch-*.txt`)
+- [ ] Any missing artefact listed below with owner/reason and recovery command used
 
 ## Table inventory
 
 | Area | File | Table/section | Source artefact(s) | Status | Notes |
 |---|---|---|---|---|---|
-| Core perf | `tests/Nivara.PerformanceTests/README.md` | `## Results` | `nivara-perf-v<X.Y.Z>.json` | pending | Roll Current->Prev, set Current from vX.Y.Z, recompute Δ%, update B/op/gen0, recording line |
-| Incident | `samples/NivaraIncident/README.md` | Nivara-only analysis timings | `nivaraincident-v<X.Y.Z>.txt` | pending | Roll Current->Prev, update medians/Ratio/Δ%/recording |
+| Core perf | `tests/Nivara.PerformanceTests/README.md` | `## Results` | `nivara-perf.json` | pending | Roll Current->Prev, set Current from vX.Y.Z, recompute Δ%, update B/op/gen0, recording line |
+| Incident | `samples/NivaraIncident/README.md` | Nivara-only analysis timings | `nivaraincident.txt` | pending | Roll Current->Prev, update medians/Ratio/Δ%/recording |
 | Incident | `samples/NivaraIncident/README.md` | Nivara vs Polars | Polars capture + Nivara same-basis capture | pending | Skip/carry if no same-basis Polars artefact; no cross-basis ratios |
-| Inference | `samples/NivaraInference/README.md` | OpenBLAS settings/end-to-end + main perf table | `nivarainference-*-v<X.Y.Z>.txt`, `pytorch-*-v<X.Y.Z>.txt` | pending | Refresh available rows; keep `(carried)` with reason for missing captures; update footnote to vX.Y.Z artefacts |
-| FineTuning | `samples/NivaraFineTuning/BERT-TUNING.md` | Main benchmark table | `nivarafinetuning-v<X.Y.Z>.txt` | pending | Refresh measured ms/batch and slowdowns; update recording line |
+| Inference | `samples/NivaraInference/README.md` | OpenBLAS settings/end-to-end + main perf table | `nivarainference-*.txt`, `pytorch-*.txt` | pending | Refresh available rows; keep `(carried)` with reason for missing captures; update footnote to vX.Y.Z artefacts |
+| FineTuning | `samples/NivaraFineTuning/BERT-TUNING.md` | Main benchmark table | `nivarafinetuning.txt` | pending | Refresh measured ms/batch and slowdowns; update recording line |
 | FineTuning | `samples/NivaraFineTuning/BERT-TUNING.md` | Estimated full-run table | derived from refreshed main table | pending | Recompute estimates from refreshed measurements; keep disclaimer |
 | FineTuning | `samples/NivaraFineTuning/BERT-TUNING.md` | Paired CPU vs Silk #1003 B=2/4/8 | dedicated paired capture if present | pending | Skip/carry with reason if not in artefact; no fabricated matrix |
 
