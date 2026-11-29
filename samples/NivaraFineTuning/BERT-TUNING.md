@@ -243,28 +243,23 @@ remains **~4.5x slower** than PyTorch.
 
 ### Paired CPU vs Silk (issue #1003)
 
-*Not refreshed in v1.5.4: `release/v1.5.4/nivarafinetuning-v1.5.4.txt` captures only the 100-example B=2 L=128 run; this B=2/4/8 matrix was not recaptured. Carried with original capture metadata; do not treat as v1.5.4 evidence (see #1506).*
+*Refreshed 2026-11-29 on the same benchmark machine for #1506 (AC assumed; verify power state before quoting as AC-definitive). Previous 2026-08-20 battery capture is superseded by this same-machine rerun.*
 
-Measured on the same machine (Intel Core Ultra 7 255H, Windows 11, .NET 10,
-Release, Server GC + Tiered PGO) with `--mode train --epochs 1 --max-len 128
---max-examples 48 --batch-size B`; first batch excluded as steady-state. Silk run
-on **battery power (not AC)**, so integrated-GPU figures are conservative — treat
-them as an upper bound on Silk ms/batch.
+Measured on Intel Core Ultra 7 255H, 16 logical processors, Windows 11, .NET 11.0.100,
+Release, with `--mode train --epochs 1 --max-len 128 --max-examples 48 --batch-size B`;
+first batch excluded as steady-state. Silk on `Intel(R) Graphics` (OpenCL driver 32.0.101.8826).
 
 | B | L | Nivara CPU (ms/batch) | Nivara Silk/OpenCL (ms/batch) | CPU / Silk |
 |---|---|---:|---:|---:|
-| 2 | 128 | 3140.9 | 365.8 | 8.59x |
-| 4 | 128 | 4516.8 | 636.7 | 7.09x |
-| 8 | 128 | 7720.4 | 1250.4 | 6.17x |
+| 2 | 128 | 2086.3 | 253.1 | 8.24x |
+| 4 | 128 | 2598.7 | 417.5 | 6.22x |
+| 8 | 128 | 4306.5 | 771.4 | 5.58x |
 
-Conclusion (per #961 item 6): on this laptop the CPU reverse-mode path is **not**
-within ~1.5x of the integrated GPU at B<=8 — Silk is 6.2-8.6x faster at these
-shapes, so the "CPU is the better fit at B<=8" fork is **not** supported and the
-fine-tuning value of Silk starts at B>=2. The earlier concern about <10% GPU
-utilization is real but does not erase the device advantage; optimisation work
-should focus on the backward chain (especially attention backward / DKV, ~72-80%
-of Silk batch time) rather than reverting to the CPU path. A 48-example run is small,
-so the absolute figures vary ~±10% run-to-run (per `tests/Nivara.PerformanceTests/README.md`);   re-run on AC power before quoting an official number.
+Source: `release/v1.5.4/nivarafinetuning-paired-b248.txt`. Conclusion: on this laptop the
+CPU reverse-mode path remains well above the ~1.5x integrated-GPU threshold at B<=8 —
+Silk is 5.6-8.2x faster at these shapes, so the fine-tuning value of Silk starts at B>=2.
+A 48-example run is small, so absolute figures vary ~±10% run-to-run (per
+`tests/Nivara.PerformanceTests/README.md`); record confirmed AC power state in future captures.
 
 | Config | PyTorch (CPU) | Nivara (.NET 11) | Nivara (Silk/OpenCL) | Slowdown (CPU) | Slowdown (Silk) |
 |--------|---------------|-------------------|----------------------|----------------|-----------------|

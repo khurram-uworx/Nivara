@@ -1,0 +1,18 @@
+=== HuggingFace DistilBERT SST-2 Inference (same weights as C#) ===
+
+Loading tokenizer and model from E:\khurram-uworx\Nivara\samples\data\distilbert_sst...
+Loading weights:   0%|          | 0/104 [00:00<?, ?it/s]Loading weights: 100%|##########| 104/104 [00:00<00:00, 18506.90it/s]
+  Parameters: 66,955,010
+
+Input text length: 26 words
+Input tokens: 128
+
+Warmup (3 passes)...
+Benchmarking (10 passes)...
+  Average: 40.0 ms
+  Min:     30 ms
+  Max:     50 ms
+
+Predicted: NEGATIVE
+Logits: [2.6852195262908936, -2.32995867729187]
+Probs:  [0.9934072494506836, 0.0065926965326070786]

@@ -380,14 +380,14 @@ python benchmark.py --dataset ../../../samples/data/benchmark-1m
 
 | Analysis | Nivara (C#) | Polars (Python) | Ratio |
 |----------|-------------|-----------------|-------|
-| Degradation Ordering | 1061 ms | 38 ms | ~28× |
-| Deployment Correlation | 1078 ms | 73 ms | ~15× |
-| Saturation Ordering | 1 ms | 4 ms | ~0.3× |
-| Regional Partitioning | 2113 ms | 48 ms | ~44× |
-| Grouped Aggregation | 798 ms | 16 ms | ~50× |
-| **Total** | **5051 ms** | **178 ms** | **~28×** |
+| Degradation Ordering | 1334.7 ms | 39.0 ms | ~34.2× |
+| Deployment Correlation | 1683.7 ms | 59.7 ms | ~28.2× |
+| Saturation Ordering | 1.2 ms | 3.5 ms | ~0.34× |
+| Regional Partitioning | 2611.8 ms | 44.8 ms | ~58.3× |
+| Grouped Aggregation | 1194.8 ms | 16.6 ms | ~72.0× |
+| **Total** | **8826.2 ms** | **164.1 ms** | **~53.8×** |
 
-*Recorded 2026-08-21 — Intel Core Ultra 7 255H, 16 logical processors, .NET 10.0.11, Polars 1.43.2, 1M records, scenario A. Not refreshed in v1.5.4: no `release/v1.5.4/nivaraincident-1m-nivara-v1.5.4.txt` / `nivaraincident-1m-polars-v1.5.4.txt` artefacts were captured; Polars rerun is out of scope for this one-time refresh and will be captured on the original benchmark machine later (see #1506).*
+*Recorded 2026-11-29 — Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.100, Polars 1.43.2, 1M records, scenario A (5 iterations, median). Same-session Nivara/Polars capture. Source: `release/v1.5.4/nivaraincident-1m-nivara.txt`, `release/v1.5.4/nivaraincident-1m-polars.txt`.*
 
 This table covers the five analyses that were benchmarked on that date. `analyze` now also runs a
 sixth — the typed LINQ grouped aggregation — which is **not** in this table: `Python/benchmark.py`
