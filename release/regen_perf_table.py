@@ -1,26 +1,34 @@
 #!/usr/bin/env python3
-"""Regenerate a README benchmark results table from a captured JSON baseline.
+"""Canonical release helper: regenerate a README benchmark results table from captured JSON.
+
+Summary
+-------
+Regenerates rows between `<!--hidden-start-->` and `<!--hidden-end-->` markers in a
+Markdown README. It preserves the table header/separator, shifts the old Current value
+to Prev, computes Δ% against the shifted Prev, and appends new JSON scenarios as
+`Prev = —, Δ% = —`. A `.bak` copy of the README is written before changes.
+
+Supported schema (core perf harness)
+------------------------------------
+Table:  | Scenario | Prev | Current | Δ% | B/op | gen0/op |
+JSON:   { "results": [ { "name", "opsPerSec", "bytesPerOp", "gen0PerOp" }, ... ] }
+
+Tables with different schemas need a schema-specific regenerator.
 
 Usage (from repository root):
-    python samples/NivaraInference/Python/regen_perf_table.py \
-        --json release\\vX.Y.Z\\nivara-perf.json \
+    python release/regen_perf_table.py \
+        --json release/vX.Y.Z/nivara-perf.json \
         --readme tests/Nivara.PerformanceTests/README.md
 
-The target table must be bracketed by HTML comments:
+Workflow:
+    1. Wrap the target table with markers:
+       python release/wrap-table.py --readme <README.md> --header "Scenario | Prev"
+    2. Regenerate rows from captured JSON (this script).
+    3. Review the `<README>.bak` diff and update recording/machine lines by hand.
+    4. Remove `<!--hidden-start-->` / `<!--hidden-end-->` markers before committing.
 
-    <!--hidden-start-->
-    | Scenario | Prev | Current | Δ% | B/op | gen0/op |
-    |---|---|---|---|---|---|
-    | ... rows ...
-    <!--hidden-end-->
-
-The script keeps the header/separator lines, parses every data row between the markers,
-looks the scenario name up in the JSON's "results" array (matching on a
-backslash-normalized key so Markdown escapes do not break the lookup), shifts the old
-"Current" value into "Prev", computes the fresh delta as (Current - Prev) / Prev, and
-rewrites only the rows between the markers. Results present in the JSON but absent from
-the table are appended with Prev = "—". Recording/machine lines are left for the human
-to update deliberately.
+During active work, benchmark captures may be staged in `release/vCurrent/` and promoted
+to `release/vX.Y.Z/` before release (see RELEASING.md and release/README.md).
 """
 import argparse
 import json
