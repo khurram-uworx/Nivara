@@ -85,6 +85,8 @@ See [GUIDELINES.md](GUIDELINES.md) for transferable engineering principles (null
 - **Private fields:** `camelCase` without `_` prefix (`logger`, not `_logger`).
 - **Member ordering:** inner classes → constructors → properties → methods; static before instance; private → protected → internal → public.
 - **Primary constructors:** preferred for service/DI classes over classic constructor with field assignment.
+- **Visibility default:** start with C#'s implicit default — `class Foo`, `record Foo`, `struct Foo`, `enum Foo`, etc. Do **not** write `internal` for default-internal types. Make a type `public` only when a real consumer needs it; the compiler/build is the oracle (a sample or external consumer failing to compile is the signal to make it public). Do not broaden visibility "just in case"; prefer existing `InternalsVisibleTo` for tests/friends.
+- **Public means supported surface:** `public` types/members are intentional API. Keep the public surface small; when CS1591/public docs are enabled, public APIs require XML docs. Avoid exposing implementation helpers.
 - **Sealed by default:** use `sealed class` for non-abstract classes unless inheritance is explicitly designed.
 - **Collection expressions:** `[]` for empty/static collections; `new List<T>()` or `new Dictionary<K,V>()` for mutable ones.
 - **Nullable reference types:** enabled; do not introduce avoidable warnings.
