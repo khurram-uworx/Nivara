@@ -74,15 +74,17 @@ Initial areas to inspect first (lower risk): Helpers, Diagnostics internals, Exe
 
 ## Planned commits
 
-1. `docs: plan public-surface reduction before CS1591`
-2. `docs: codify default-internal visibility guidance` (AGENTS.md + .editorconfig)
-3. `refactor: internalize non-public Nivara helpers/diagnostics` (batch, if applicable)
-4. `refactor: internalize non-public Nivara execution/query internals` (batch)
-5. `refactor: internalize non-public Nivara.Extensions internals` (batch)
-6. `refactor: internalize remaining reviewed src types` (as needed, small batches)
-7. `docs: remove TODO.md — plan executed` (only after G2 clears)
+1. [x] `docs: plan public-surface reduction before CS1591`
+2. [x] `docs: codify default-internal visibility guidance` (AGENTS.md + .editorconfig)
+3. [x] `refactor: internalize types not required by in-repo consumers` (compiler-driven: blanket internalize src types, restore on build failures; replaced planned batches 3-6 with one mechanical pass)
+4. [ ] `docs: remove TODO.md — plan executed` (only after G2 clears)
 
-Commit boundaries may be adjusted to keep one logical change per commit; actual commits will be reported.
+## Execution notes
+
+- Blanket pass removed `public` from type declarations in `src/Nivara` and `src/Nivara.Extensions`, then restored declarations required by the compiler (in-repo consumers: tests, samples, IVT friends). Result: **67 files** changed, 108 insertions/108 deletions (net visibility-only).
+- A few previously-private nested types became `public` because public signatures required them (compiler-enforced). No new `InternalsVisibleTo` added.
+- DocsCoveragePins: no `docs/*.md` content/citation changes; no pin revision required.
+- `dotnet build Nivara.slnx -c Release --nologo -v q` green. `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore` green.
 
 ## GitHub issues log
 
