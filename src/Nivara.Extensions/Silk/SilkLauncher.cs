@@ -275,14 +275,14 @@ internal static class SilkLauncher
     }
 
     public static void CausalGqaAttentionBackwardPrep(
-        SilkRuntime runtime, nint q, nint k, nint v, nint dAttn, nint probs, nint delta,
+        SilkRuntime runtime, nint q, nint k, nint v, nint dAttn, nint lse, nint delta,
         int seqLen, int numHeads, int numKvHeads, int headDim, float scale)
     {
         runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardPrep, 0, q);
         runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardPrep, 1, k);
         runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardPrep, 2, v);
         runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardPrep, 3, dAttn);
-        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardPrep, 4, probs);
+        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardPrep, 4, lse);
         runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardPrep, 5, delta);
         runtime.SetUInt32(SilkKernels.CausalGqaAttentionBackwardPrep, 6, (uint)seqLen);
         runtime.SetUInt32(SilkKernels.CausalGqaAttentionBackwardPrep, 7, (uint)numHeads);
@@ -294,40 +294,42 @@ internal static class SilkLauncher
     }
 
     public static void CausalGqaAttentionBackwardDq(
-        SilkRuntime runtime, nint k, nint v, nint dAttn, nint probs, nint delta, nint dQ,
+        SilkRuntime runtime, nint q, nint k, nint v, nint dAttn, nint lse, nint delta, nint dQ,
         int seqLen, int numHeads, int numKvHeads, int headDim, float scale)
     {
-        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDq, 0, k);
-        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDq, 1, v);
-        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDq, 2, dAttn);
-        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDq, 3, probs);
-        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDq, 4, delta);
-        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDq, 5, dQ);
-        runtime.SetUInt32(SilkKernels.CausalGqaAttentionBackwardDq, 6, (uint)seqLen);
-        runtime.SetUInt32(SilkKernels.CausalGqaAttentionBackwardDq, 7, (uint)numHeads);
-        runtime.SetUInt32(SilkKernels.CausalGqaAttentionBackwardDq, 8, (uint)numKvHeads);
-        runtime.SetUInt32(SilkKernels.CausalGqaAttentionBackwardDq, 9, (uint)headDim);
-        runtime.SetFloat32(SilkKernels.CausalGqaAttentionBackwardDq, 10, scale);
+        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDq, 0, q);
+        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDq, 1, k);
+        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDq, 2, v);
+        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDq, 3, dAttn);
+        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDq, 4, lse);
+        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDq, 5, delta);
+        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDq, 6, dQ);
+        runtime.SetUInt32(SilkKernels.CausalGqaAttentionBackwardDq, 7, (uint)seqLen);
+        runtime.SetUInt32(SilkKernels.CausalGqaAttentionBackwardDq, 8, (uint)numHeads);
+        runtime.SetUInt32(SilkKernels.CausalGqaAttentionBackwardDq, 9, (uint)numKvHeads);
+        runtime.SetUInt32(SilkKernels.CausalGqaAttentionBackwardDq, 10, (uint)headDim);
+        runtime.SetFloat32(SilkKernels.CausalGqaAttentionBackwardDq, 11, scale);
         runtime.Run(SilkKernels.CausalGqaAttentionBackwardDq,
             [(nuint)SilkKernels.AttentionGlobal(seqLen * numHeads)], [(nuint)SilkKernels.AttentionGroupSize]);
     }
 
     public static void CausalGqaAttentionBackwardDkv(
-        SilkRuntime runtime, nint q, nint v, nint dAttn, nint probs, nint delta, nint dK, nint dV,
+        SilkRuntime runtime, nint q, nint k, nint v, nint dAttn, nint lse, nint delta, nint dK, nint dV,
         int seqLen, int numHeads, int numKvHeads, int headDim, float scale)
     {
         runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDkv, 0, q);
-        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDkv, 1, v);
-        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDkv, 2, dAttn);
-        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDkv, 3, probs);
-        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDkv, 4, delta);
-        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDkv, 5, dK);
-        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDkv, 6, dV);
-        runtime.SetUInt32(SilkKernels.CausalGqaAttentionBackwardDkv, 7, (uint)seqLen);
-        runtime.SetUInt32(SilkKernels.CausalGqaAttentionBackwardDkv, 8, (uint)numHeads);
-        runtime.SetUInt32(SilkKernels.CausalGqaAttentionBackwardDkv, 9, (uint)numKvHeads);
-        runtime.SetUInt32(SilkKernels.CausalGqaAttentionBackwardDkv, 10, (uint)headDim);
-        runtime.SetFloat32(SilkKernels.CausalGqaAttentionBackwardDkv, 11, scale);
+        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDkv, 1, k);
+        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDkv, 2, v);
+        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDkv, 3, dAttn);
+        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDkv, 4, lse);
+        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDkv, 5, delta);
+        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDkv, 6, dK);
+        runtime.SetBuffer(SilkKernels.CausalGqaAttentionBackwardDkv, 7, dV);
+        runtime.SetUInt32(SilkKernels.CausalGqaAttentionBackwardDkv, 8, (uint)seqLen);
+        runtime.SetUInt32(SilkKernels.CausalGqaAttentionBackwardDkv, 9, (uint)numHeads);
+        runtime.SetUInt32(SilkKernels.CausalGqaAttentionBackwardDkv, 10, (uint)numKvHeads);
+        runtime.SetUInt32(SilkKernels.CausalGqaAttentionBackwardDkv, 11, (uint)headDim);
+        runtime.SetFloat32(SilkKernels.CausalGqaAttentionBackwardDkv, 12, scale);
         runtime.Run(SilkKernels.CausalGqaAttentionBackwardDkv,
             [(nuint)SilkKernels.AttentionGlobal(seqLen * numKvHeads)], [(nuint)SilkKernels.AttentionGroupSize]);
     }

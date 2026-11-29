@@ -754,4 +754,228 @@ public sealed class SilkBackwardKernelTests
 
         return (probs, delta, dqkv);
     }
+
+    [Test]
+    public void CausalGqaAttentionBackward_MatchesCpuReplay_AndIsDeterministicOnDevice()
+    {
+        // Flash-style backward: prep emits lse+delta (no seqLen x seqLen probs matrix), dq/dkv
+        // recompute P = exp(q*k*scale - lse) on the fly. Same exp-rounding caveat as the packed-qkv
+        // attention backward: device-vs-device bit equality, host replay within tolerance.
+        (int seqLen, int numHeads, int numKvHeads, int headDim)[] shapes =
+            [(5, 3, 3, 4), (4, 4, 2, 8), (1, 2, 1, 2), (7, 9, 3, 64)];
+        const float scale = 0.5f;
+        using var silk = Device();
+
+        foreach (var (seqLen, numHeads, numKvHeads, headDim) in shapes)
+        {
+            int qDim = numHeads * headDim;
+            int kvDim = numKvHeads * headDim;
+            int total = seqLen * numHeads;
+
+            float[] q = Randoms(seqLen * qDim, 0x90000201);
+            float[] k = Randoms(seqLen * kvDim, 0x90000202);
+            float[] v = Randoms(seqLen * kvDim, 0x90000203);
+            float[] dAttn = Randoms(seqLen * qDim, 0x90000204);
+
+            nint sq1 = silk.Allocate(q.Length);
+            nint sk1 = silk.Allocate(k.Length);
+            nint sv1 = silk.Allocate(v.Length);
+            nint sdAttn1 = silk.Allocate(dAttn.Length);
+            nint sq2 = silk.Allocate(q.Length);
+            nint sk2 = silk.Allocate(k.Length);
+            nint sv2 = silk.Allocate(v.Length);
+            nint sdAttn2 = silk.Allocate(dAttn.Length);
+            nint slse1 = silk.Allocate(total);
+            nint slse2 = silk.Allocate(total);
+            nint sdelta1 = silk.Allocate(total);
+            nint sdelta2 = silk.Allocate(total);
+            nint sdq1 = silk.Allocate(q.Length);
+            nint sdq2 = silk.Allocate(q.Length);
+            nint sdk1 = silk.Allocate(k.Length);
+            nint sdk2 = silk.Allocate(k.Length);
+            nint sdv1 = silk.Allocate(v.Length);
+            nint sdv2 = silk.Allocate(v.Length);
+
+            silk.Upload(sq1, q); silk.Upload(sk1, k); silk.Upload(sv1, v); silk.Upload(sdAttn1, dAttn);
+            silk.Upload(sq2, q); silk.Upload(sk2, k); silk.Upload(sv2, v); silk.Upload(sdAttn2, dAttn);
+
+            foreach (var (sq, sk, sv, sdAttn, slse, sdelta, sdq, sdk, sdv) in new[]
+            {
+                (sq1, sk1, sv1, sdAttn1, slse1, sdelta1, sdq1, sdk1, sdv1),
+                (sq2, sk2, sv2, sdAttn2, slse2, sdelta2, sdq2, sdk2, sdv2),
+            })
+            {
+                SilkLauncher.CausalGqaAttentionBackwardPrep(
+                    silk, sq, sk, sv, sdAttn, slse, sdelta, seqLen, numHeads, numKvHeads, headDim, scale);
+                SilkLauncher.CausalGqaAttentionBackwardDq(
+                    silk, sq, sk, sv, sdAttn, slse, sdelta, sdq, seqLen, numHeads, numKvHeads, headDim, scale);
+                SilkLauncher.CausalGqaAttentionBackwardDkv(
+                    silk, sq, sk, sv, sdAttn, slse, sdelta, sdk, sdv, seqLen, numHeads, numKvHeads, headDim, scale);
+            }
+            silk.Finish();
+
+            float[] gotLse = silk.Download(slse1, total);
+            float[] gotDelta = silk.Download(sdelta1, total);
+            float[] gotDq = silk.Download(sdq1, q.Length);
+            float[] gotDk = silk.Download(sdk1, k.Length);
+            float[] gotDv = silk.Download(sdv1, v.Length);
+
+            AssertBits(silk.Download(slse2, total), gotLse, "causal_gqa lse");
+            AssertBits(silk.Download(sdelta2, total), gotDelta, "causal_gqa delta");
+            AssertBits(silk.Download(sdq2, q.Length), gotDq, "causal_gqa dQ");
+            AssertBits(silk.Download(sdk2, k.Length), gotDk, "causal_gqa dK");
+            AssertBits(silk.Download(sdv2, v.Length), gotDv, "causal_gqa dV");
+
+            var (wantLse, wantDelta, wantDq, wantDk, wantDv) = CausalGqaAttentionBackwardReference(
+                q, k, v, dAttn, seqLen, numHeads, numKvHeads, headDim, scale);
+
+            float worst = 0f;
+            for (int i = 0; i < gotLse.Length; i++) worst = Math.Max(worst, Math.Abs(gotLse[i] - wantLse[i]));
+            for (int i = 0; i < gotDelta.Length; i++) worst = Math.Max(worst, Math.Abs(gotDelta[i] - wantDelta[i]));
+            for (int i = 0; i < gotDq.Length; i++) worst = Math.Max(worst, Math.Abs(gotDq[i] - wantDq[i]));
+            for (int i = 0; i < gotDk.Length; i++) worst = Math.Max(worst, Math.Abs(gotDk[i] - wantDk[i]));
+            for (int i = 0; i < gotDv.Length; i++) worst = Math.Max(worst, Math.Abs(gotDv[i] - wantDv[i]));
+
+            Assert.That(worst, Is.LessThan(1e-5f),
+                $"causal_gqa backward worst device-vs-host diff {worst} (seq={seqLen}, heads={numHeads}, kvHeads={numKvHeads}, headDim={headDim})");
+
+            silk.Release(sq1); silk.Release(sk1); silk.Release(sv1); silk.Release(sdAttn1);
+            silk.Release(sq2); silk.Release(sk2); silk.Release(sv2); silk.Release(sdAttn2);
+            silk.Release(slse1); silk.Release(slse2); silk.Release(sdelta1); silk.Release(sdelta2);
+            silk.Release(sdq1); silk.Release(sdq2); silk.Release(sdk1); silk.Release(sdk2);
+            silk.Release(sdv1); silk.Release(sdv2);
+        }
+    }
+
+    static (float[] Lse, float[] Delta, float[] Dq, float[] Dk, float[] Dv) CausalGqaAttentionBackwardReference(
+        float[] q, float[] k, float[] v, float[] dAttn,
+        int seqLen, int numHeads, int numKvHeads, int headDim, float scale)
+    {
+        int qDim = numHeads * headDim;
+        int kvDim = numKvHeads * headDim;
+        int total = seqLen * numHeads;
+        var lse = new float[total];
+        var delta = new float[total];
+        var dq = new float[seqLen * qDim];
+        var dk = new float[seqLen * kvDim];
+        var dv = new float[seqLen * kvDim];
+
+        static float Dot(float[] a, int aBase, float[] b, int bBase, int n)
+        {
+            float acc = 0f;
+            for (int i = 0; i < n; i++) acc += a[aBase + i] * b[bBase + i];
+            return acc;
+        }
+
+        for (int qPos = 0; qPos < seqLen; qPos++)
+            for (int h = 0; h < numHeads; h++)
+            {
+                int idx = qPos * numHeads + h;
+                int kvHead = h / (numHeads / numKvHeads);
+                int qBase = qPos * qDim + h * headDim;
+                int dAttnBase = qPos * qDim + h * headDim;
+                int kBaseHead = kvHead * headDim;
+                int vBaseHead = kvHead * headDim;
+
+                float mx = float.NegativeInfinity;
+                for (int j = 0; j <= qPos; j++)
+                    mx = MathF.Max(mx, Dot(q, qBase, k, j * kvDim + kBaseHead, headDim) * scale);
+
+                if (float.IsNegativeInfinity(mx))
+                {
+                    lse[idx] = float.NegativeInfinity;
+                    delta[idx] = 0f;
+                    continue;
+                }
+
+                float sum = 0f;
+                for (int j = 0; j <= qPos; j++)
+                    sum += MathF.Exp(Dot(q, qBase, k, j * kvDim + kBaseHead, headDim) * scale - mx);
+
+                float lseVal = mx + MathF.Log(sum);
+                lse[idx] = lseVal;
+
+                float acc = 0f;
+                for (int j = 0; j <= qPos; j++)
+                {
+                    float p = MathF.Exp(Dot(q, qBase, k, j * kvDim + kBaseHead, headDim) * scale - lseVal);
+                    if (p == 0f) continue;
+                    float dotv = Dot(dAttn, dAttnBase, v, j * kvDim + vBaseHead, headDim);
+                    acc += p * dotv;
+                }
+                delta[idx] = acc;
+            }
+
+        for (int qPos = 0; qPos < seqLen; qPos++)
+            for (int h = 0; h < numHeads; h++)
+            {
+                int idx = qPos * numHeads + h;
+                int kvHead = h / (numHeads / numKvHeads);
+                int qBase = qPos * qDim + h * headDim;
+                int dAttnBase = qPos * qDim + h * headDim;
+                int kBaseHead = kvHead * headDim;
+                int vBaseHead = kvHead * headDim;
+                float lseVal = lse[idx];
+                float dl = delta[idx];
+                if (float.IsNegativeInfinity(lseVal)) continue;
+
+                for (int d = 0; d < headDim; d++)
+                {
+                    float accDq = 0f;
+                    for (int j = 0; j <= qPos; j++)
+                    {
+                        int kBase = j * kvDim + kBaseHead;
+                        int vBase = j * kvDim + vBaseHead;
+                        float p = MathF.Exp(Dot(q, qBase, k, kBase, headDim) * scale - lseVal);
+                        if (p == 0f) continue;
+                        float dotv = Dot(dAttn, dAttnBase, v, vBase, headDim);
+                        float ds = p * (dotv - dl);
+                        if (ds == 0f) continue;
+                        accDq += ds * k[kBase + d];
+                    }
+                    dq[qBase + d] = accDq * scale;
+                }
+            }
+
+        for (int jPos = 0; jPos < seqLen; jPos++)
+            for (int kvHead = 0; kvHead < numKvHeads; kvHead++)
+            {
+                int repeat = numHeads / numKvHeads;
+                int kBaseJ = jPos * kvDim + kvHead * headDim;
+                int vBaseJ = jPos * kvDim + kvHead * headDim;
+                var dkAcc = new float[headDim];
+                var dvAcc = new float[headDim];
+
+                for (int r = 0; r < repeat; r++)
+                {
+                    int h = kvHead * repeat + r;
+                    int hOff = h * headDim;
+                    for (int i = jPos; i < seqLen; i++)
+                    {
+                        int rowIdx = i * numHeads + h;
+                        float lseVal = lse[rowIdx];
+                        if (float.IsNegativeInfinity(lseVal)) continue;
+                        int qBase = i * qDim + hOff;
+                        int dAttnBase = i * qDim + hOff;
+                        float p = MathF.Exp(Dot(q, qBase, k, kBaseJ, headDim) * scale - lseVal);
+                        if (p == 0f) continue;
+                        float dotv = Dot(dAttn, dAttnBase, v, vBaseJ, headDim);
+                        float ds = p * (dotv - delta[rowIdx]);
+                        for (int d = 0; d < headDim; d++)
+                        {
+                            dvAcc[d] += p * dAttn[dAttnBase + d];
+                            dkAcc[d] += ds * q[qBase + d];
+                        }
+                    }
+                }
+
+                for (int d = 0; d < headDim; d++)
+                {
+                    dk[kBaseJ + d] = dkAcc[d] * scale;
+                    dv[vBaseJ + d] = dvAcc[d];
+                }
+            }
+
+        return (lse, delta, dq, dk, dv);
+    }
 }
