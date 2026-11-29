@@ -109,8 +109,8 @@ public abstract class AggregationFunction
     /// <summary>
     /// Reads the non-null values of a typed column via the generic <see cref="IColumn{T}"/> indexer
     /// (no per-element boxing) into a compact array, skipping null positions. Nullable-element columns
-    /// (e.g. <c>NivaraColumn&lt;int?&gt;</c>, which implement <see cref="IColumn{T?}"/> rather than
-    /// <see cref="IColumn{T}"/>) are read through <see cref="IColumn{T?}"/> so the cast never fails.
+    /// (e.g. <c>NivaraColumn&lt;int?&gt;</c>, which implement <c>IColumn&lt;T?&gt;</c> rather than
+    /// <see cref="IColumn{T}"/>) are read through <c>IColumn&lt;T?&gt;</c> so the cast never fails.
     /// </summary>
     protected internal static T[] ExtractValidTyped<T>(IColumn column, IReadOnlyList<int> groupIndices)
         where T : struct
