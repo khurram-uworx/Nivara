@@ -2457,15 +2457,16 @@ internal static class SilkKernels
             }
         }
 
-        /* GQA causal attention backward prep: separate q/k/v/dAttn buffers.
+        /* GQA causal attention backward prep (flash-style): separate q/k/v/dAttn buffers.
            q: [seq, numHeads*headDim], k/v: [seq, numKvHeads*headDim], dAttn: [seq, numHeads*headDim].
-           probs: [seqLen*numHeads*seqLen], delta: [seqLen*numHeads]. */
+           lse: [seqLen*numHeads], delta: [seqLen*numHeads]. Recomputes scores on the fly to avoid
+           materializing the seqLen x seqLen probability matrix. */
         __kernel void causal_gqa_attention_backward_prep(
             __global const float* q,
             __global const float* k,
             __global const float* v,
             __global const float* dAttn,
-            __global float* probs,
+            __global float* lse,
             __global float* delta,
             const uint seqLen,
             const uint numHeads,
@@ -2488,7 +2489,6 @@ internal static class SilkKernels
             uint kBaseHead = kvHead * headDim;
             uint vBaseHead = kvHead * headDim;
             uint dAttnBase = qPos * Dq + h * headDim;
-            uint probsBase = idx * seqLen;
 
             float qrow[MAXHEADDIM];
             float drow[MAXHEADDIM];
@@ -2499,6 +2499,7 @@ internal static class SilkKernels
             }
 
             float mx = -INFINITY;
+            float sum = 0.0f;
             for (uint j = 0; j <= qPos; ++j)
             {
                 uint kBase = j * Dkv + kBaseHead;
@@ -2506,28 +2507,34 @@ internal static class SilkKernels
                 for (uint d = 0; d < headDim; ++d)
                     score += qrow[d] * k[kBase + d];
                 score *= scale;
-                probs[probsBase + j] = score;
-                mx = fmax(mx, score);
+                if (score > mx)
+                {
+                    if (mx != -INFINITY)
+                        sum *= exp(mx - score);
+                    mx = score;
+                }
+                sum += exp(score - mx);
             }
-            for (uint j = qPos + 1; j < seqLen; ++j)
-                probs[probsBase + j] = -INFINITY;
 
             if (mx == -INFINITY)
             {
-                for (uint j = 0; j < seqLen; ++j) probs[probsBase + j] = 0.0f;
+                lse[idx] = -INFINITY;
                 delta[idx] = 0.0f;
                 return;
             }
 
-            float sum = 0.0f;
-            for (uint j = 0; j <= qPos; ++j)
-                sum += exp(probs[probsBase + j] - mx);
+            float lseVal = mx + log(sum);
+            lse[idx] = lseVal;
 
             float acc = 0.0f;
             for (uint j = 0; j <= qPos; ++j)
             {
-                float p = exp(probs[probsBase + j] - mx) / sum;
-                probs[probsBase + j] = p;
+                uint kBase = j * Dkv + kBaseHead;
+                float score = 0.0f;
+                for (uint d = 0; d < headDim; ++d)
+                    score += qrow[d] * k[kBase + d];
+                score *= scale;
+                float p = exp(score - lseVal);
                 if (p != 0.0f)
                 {
                     uint vBase = j * Dkv + vBaseHead;
@@ -2537,16 +2544,15 @@ internal static class SilkKernels
                     acc += p * dotv;
                 }
             }
-            for (uint j = qPos + 1; j < seqLen; ++j)
-                probs[probsBase + j] = 0.0f;
             delta[idx] = acc;
         }
 
         __kernel void causal_gqa_attention_backward_dq(
+            __global const float* q,
             __global const float* k,
             __global const float* v,
             __global const float* dAttn,
-            __global const float* probs,
+            __global const float* lse,
             __global const float* delta,
             __global float* dQ,
             const uint seqLen,
@@ -2566,31 +2572,47 @@ internal static class SilkKernels
 
             uint Dq = numHeads * headDim;
             uint Dkv = numKvHeads * headDim;
+            uint qBase = qPos * Dq + h * headDim;
             uint kBaseHead = kvHead * headDim;
             uint vBaseHead = kvHead * headDim;
             uint dAttnBase = qPos * Dq + h * headDim;
-            uint probsBase = idx * seqLen;
 
+            float qrow[MAXHEADDIM];
             float dq[MAXHEADDIM];
             float drow[MAXHEADDIM];
             for (uint d = 0; d < headDim; ++d)
             {
+                qrow[d] = q[qBase + d];
                 dq[d] = 0.0f;
                 drow[d] = dAttn[dAttnBase + d];
             }
 
+            float lseVal = lse[idx];
             float dl = delta[idx];
+            if (lseVal == -INFINITY)
+            {
+                uint qOutBase = qPos * Dq + h * headDim;
+                for (uint d = 0; d < headDim; ++d)
+                    dQ[qOutBase + d] = 0.0f;
+                return;
+            }
+
             for (uint j = 0; j <= qPos; ++j)
             {
-                float p = probs[probsBase + j];
-                if (p == 0.0f) continue;
+                uint kBase = j * Dkv + kBaseHead;
                 uint vBase = j * Dkv + vBaseHead;
+                float score = 0.0f;
                 float dotv = 0.0f;
                 for (uint d = 0; d < headDim; ++d)
+                {
+                    score += qrow[d] * k[kBase + d];
                     dotv += drow[d] * v[vBase + d];
+                }
+                score *= scale;
+                float p = exp(score - lseVal);
+                if (p == 0.0f) continue;
                 float ds = p * (dotv - dl);
                 if (ds == 0.0f) continue;
-                uint kBase = j * Dkv + kBaseHead;
                 for (uint d = 0; d < headDim; ++d)
                     dq[d] += ds * k[kBase + d];
             }
@@ -2602,9 +2624,10 @@ internal static class SilkKernels
 
         __kernel void causal_gqa_attention_backward_dkv(
             __global const float* q,
+            __global const float* k,
             __global const float* v,
             __global const float* dAttn,
-            __global const float* probs,
+            __global const float* lse,
             __global const float* delta,
             __global float* dK,
             __global float* dV,
@@ -2625,15 +2648,18 @@ internal static class SilkKernels
             uint Dq = numHeads * headDim;
             uint Dkv = numKvHeads * headDim;
             uint kvBaseHead = kvHead * headDim;
+            uint kBaseJ = jPos * Dkv + kvBaseHead;
             uint vBaseJ = jPos * Dkv + kvBaseHead;
 
             float dk[MAXHEADDIM];
             float dv[MAXHEADDIM];
+            float kj[MAXHEADDIM];
             float vj[MAXHEADDIM];
             for (uint d = 0; d < headDim; ++d)
             {
                 dk[d] = 0.0f;
                 dv[d] = 0.0f;
+                kj[d] = k[kBaseJ + d];
                 vj[d] = v[vBaseJ + d];
             }
 
@@ -2644,14 +2670,21 @@ internal static class SilkKernels
                 for (uint i = jPos; i < seqLen; ++i)
                 {
                     uint rowIdx = i * numHeads + h;
-                    float p = probs[rowIdx * seqLen + jPos];
-                    if (p == 0.0f) continue;
+                    float lseVal = lse[rowIdx];
+                    if (lseVal == -INFINITY) continue;
                     uint dAttnBase = i * Dq + hOff;
+                    uint qBase = i * Dq + hOff;
+                    float score = 0.0f;
                     float dotv = 0.0f;
                     for (uint d = 0; d < headDim; ++d)
+                    {
+                        score += q[qBase + d] * kj[d];
                         dotv += dAttn[dAttnBase + d] * vj[d];
+                    }
+                    score *= scale;
+                    float p = exp(score - lseVal);
+                    if (p == 0.0f) continue;
                     float ds = p * (dotv - delta[rowIdx]);
-                    uint qBase = i * Dq + hOff;
                     for (uint d = 0; d < headDim; ++d)
                     {
                         dv[d] += p * dAttn[dAttnBase + d];

@@ -281,7 +281,7 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
     nint dKBuf;
     nint dVBuf;
     nint dAttnOutBuf;
-    nint attnProbsBuf;
+    nint attnLseBuf;
     nint attnDeltaBuf;
     nint dGateBuf;
     nint dUpBuf;
@@ -753,11 +753,11 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
             BackwardLinearWithLora(act.AttnOut, layer.OW, layer.OLora, dTmpBuf, dAttnOutBuf, seqLen, qDim, h, addToDx: false);
 
             // Attention backward: dAttnOutBuf is [seq,qDim]
-            SilkLauncher.CausalGqaAttentionBackwardPrep(runtime, act.Q, act.K, act.V, dAttnOutBuf, attnProbsBuf, attnDeltaBuf,
+            SilkLauncher.CausalGqaAttentionBackwardPrep(runtime, act.Q, act.K, act.V, dAttnOutBuf, attnLseBuf, attnDeltaBuf,
                 seqLen, options.NumHeads, options.NumKvHeads, headDim, attnScale);
-            SilkLauncher.CausalGqaAttentionBackwardDq(runtime, act.K, act.V, dAttnOutBuf, attnProbsBuf, attnDeltaBuf, dQBuf,
+            SilkLauncher.CausalGqaAttentionBackwardDq(runtime, act.Q, act.K, act.V, dAttnOutBuf, attnLseBuf, attnDeltaBuf, dQBuf,
                 seqLen, options.NumHeads, options.NumKvHeads, headDim, attnScale);
-            SilkLauncher.CausalGqaAttentionBackwardDkv(runtime, act.Q, act.V, dAttnOutBuf, attnProbsBuf, attnDeltaBuf, dKBuf, dVBuf,
+            SilkLauncher.CausalGqaAttentionBackwardDkv(runtime, act.Q, act.K, act.V, dAttnOutBuf, attnLseBuf, attnDeltaBuf, dKBuf, dVBuf,
                 seqLen, options.NumHeads, options.NumKvHeads, headDim, attnScale);
 
             // RoPE backward (inverse rotation)
@@ -949,7 +949,7 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         dKBuf = Alloc(cap * kvDim);
         dVBuf = Alloc(cap * kvDim);
         dAttnOutBuf = Alloc(cap * qDim);
-        attnProbsBuf = Alloc(cap * options.NumHeads * cap);
+        attnLseBuf = Alloc(cap * options.NumHeads);
         attnDeltaBuf = Alloc(cap * options.NumHeads);
         dGateBuf = Alloc(cap * options.IntermediateDim);
         dUpBuf = Alloc(cap * options.IntermediateDim);
