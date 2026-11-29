@@ -748,10 +748,8 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
             BackwardLinearWithLora(act.Normed2, layer.UpW, layer.UpLora, dUpBuf, dTmpBuf, seqLen, h, inter, addToDx: false);
             BackwardLinearWithLora(act.Normed2, layer.GateW, layer.GateLora, dGateBuf, dTmpBuf, seqLen, h, inter, addToDx: true);
 
-            // RMSNorm backward on post-attention norm: input=PostAttn, gamma=PostNormW, dNormed=dTmpBuf
-            SilkLauncher.RmsNormBackward(runtime, dTmpBuf, act.PostAttn, layer.PostNormW, dMlpBuf, dLnAccBuf, seqLen, h, options.RmsNormEps);
-            // dMlpBuf now holds dPostAttn from FFN path. Add residual dOut.
-            SilkLauncher.Add(runtime, dMlpBuf, dCurBuf, dMlpBuf, seqLen * h);
+            // RMSNorm backward on post-attention norm + residual dOut
+            SilkLauncher.RmsNormBackwardResidual(runtime, dTmpBuf, act.PostAttn, layer.PostNormW, dCurBuf, dMlpBuf, dLnAccBuf, seqLen, h, options.RmsNormEps);
 
             // Attention residual split: dMlpBuf is dPostAttn total. dX_in_attn_res = dPostAttn, dAttnProj = dPostAttn.
             runtime.CopyBuffer(dMlpBuf, dTmpBuf, 0, 0, seqLen * h); // dTmpBuf = dAttnProj
@@ -776,10 +774,8 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
             BackwardLinearWithLora(act.Normed1, layer.KW, layer.KLora, dKBuf, dTmpBuf, seqLen, h, kvDim, addToDx: true);
             BackwardLinearWithLora(act.Normed1, layer.VW, layer.VLora, dVBuf, dTmpBuf, seqLen, h, kvDim, addToDx: true);
 
-            // Input RMSNorm backward
-            SilkLauncher.RmsNormBackward(runtime, dTmpBuf, act.Input, layer.InputNormW, dCurBuf, dLnAccBuf, seqLen, h, options.RmsNormEps);
-            // Add residual from post-attn total
-            SilkLauncher.Add(runtime, dCurBuf, dMlpBuf, dCurBuf, seqLen * h);
+            // Input RMSNorm backward + residual from post-attn total
+            SilkLauncher.RmsNormBackwardResidual(runtime, dTmpBuf, act.Input, layer.InputNormW, dMlpBuf, dCurBuf, dLnAccBuf, seqLen, h, options.RmsNormEps);
         }
     }
 
@@ -900,11 +896,9 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
             SilkLauncher.CausalGqaAttention(runtime, act.Q, act.K, act.V, act.AttnOut, seqLen, options.NumHeads, options.NumKvHeads, headDim, attnScale);
 
             GemmWithLora(act.AttnOut, layer.OW, layer.OLora, act.AttnProj, seqLen, qDim, options.HiddenDim);
-            SilkLauncher.Add(runtime, xBuf, act.AttnProj, xBuf, seqLen * options.HiddenDim);
+            SilkLauncher.RmsNormResidual(runtime, xBuf, act.AttnProj, layer.PostNormW, xBuf, act.Normed2, seqLen, options.HiddenDim, options.RmsNormEps);
 
             runtime.CopyBuffer(xBuf, act.PostAttn, 0, 0, seqLen * options.HiddenDim);
-
-            SilkLauncher.RmsNorm(runtime, xBuf, layer.PostNormW, act.Normed2, seqLen, options.HiddenDim, options.RmsNormEps);
 
             if (layer.GateLora is null && layer.UpLora is null)
             {
