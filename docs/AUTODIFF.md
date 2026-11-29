@@ -579,9 +579,7 @@ public sealed class SparseEmbedding<T> : Module<T> where T : struct, IFloatingPo
 
 Sparse embedding bag for fixed-width batches of active feature indices. Input shape `[batchSize, maxActiveFeatures]`, output `[batchSize, embeddingDim]`. Entries matching `PaddingIndex` are ignored. Useful for feature hashing / sparse feature sets.
 
-### TextClassifierModel\<T\> *(samples)*
-
-> Moved out of core in 1.2.0 — lives in `samples/Nivara.Samples/TextClassifierModel.cs` (namespace `Nivara.AutoDiff.Nn`). Reference the `Nivara.Samples` project to use it.
+### TextClassifierModel\<T\>
 
 ```csharp
 public sealed class TextClassifierModel<T> : Module<T> where T : struct, IFloatingPointIeee754<T>
@@ -1659,7 +1657,7 @@ var prediction = loaded.Forward(testInput);
 | `Activation<T>` / `Dropout<T>` | `src/Nivara/AutoDiff/Nn/Activation.cs` / `Dropout.cs` |
 | `Embedding<T>` | `src/Nivara/AutoDiff/Nn/Embedding.cs` |
 | `SparseEmbedding<T>` | `src/Nivara/AutoDiff/Nn/SparseEmbedding.cs` |
-| `TextClassifierModel<T>` | `samples/Nivara.Samples/TextClassifierModel.cs` *(moved from core in 1.2.0)* |
+| `TextClassifierModel<T>` | `src/Nivara/AutoDiff/Nn/TextClassifierModel.cs` |
 | `TokenClassifierModel<T>` | `samples/Nivara.Samples/TokenClassifierModel.cs` *(moved from core in 1.2.0)* |
 | `VAE<T>` | `src/Nivara/AutoDiff/Nn/VAE.cs` |
 | `ConvVAE<T>` | `src/Nivara/AutoDiff/Nn/ConvVAE.cs` |

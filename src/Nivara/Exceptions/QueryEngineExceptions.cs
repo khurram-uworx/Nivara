@@ -98,7 +98,7 @@ sealed class DataSourceException : Exception
 /// Exception thrown when a column or row type does not match the schema a query
 /// operation is validated against
 /// </summary>
-sealed class QuerySchemaValidationException : Exception
+public sealed class QuerySchemaValidationException : Exception
 {
     /// <summary>
     /// Initializes a new instance of <see cref="QuerySchemaValidationException"/>

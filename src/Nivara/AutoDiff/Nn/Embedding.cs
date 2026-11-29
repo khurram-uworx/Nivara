@@ -135,7 +135,7 @@ public class Embedding<TModel, TWeight> : Module<TModel>
     /// <see cref="Forward(ReverseGradTensor{TModel})"/>, this path preserves token IDs
     /// exactly regardless of the compute dtype <typeparamref name="TModel"/>, so it is the
     /// correct overload for narrow-precision dtypes (e.g. <see cref="BFloat16"/>,
-    /// <see cref="Half"/>) whose representable integer range (&le; 256) is far smaller
+    /// <see cref="Half"/>) whose representable integer range (&lt;= 256) is far smaller
     /// than typical vocabularies (30k+). Token IDs are stored as <see cref="int"/> and
     /// never round-tripped through <typeparamref name="TModel"/>.
     /// </summary>

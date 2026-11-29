@@ -605,6 +605,7 @@ internal static class AttentionKernels<T> where T : struct, IFloatingPointIeee75
         }
     }
 
+    /// <summary>
     /// Batched (multi-row) GQA prefill attention over a chunk of <c>qLen</c> rows with a
     /// causal mask, mirroring <see cref="DecodeAttention"/>'s no-materialization contract.
     ///

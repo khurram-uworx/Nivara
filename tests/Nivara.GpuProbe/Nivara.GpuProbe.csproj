@@ -14,7 +14,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="System.Numerics.Tensors" Version="11.0.0" />
+    <PackageReference Include="System.Numerics.Tensors" />
   </ItemGroup>
 
   <!-- Phase 4a (issue #431): first GPU-backend package in the probe. ILGPU is a pure-C#
@@ -22,8 +22,8 @@
        the iGPU's in-box OpenCL ICD + Intel driver; ILGPU.Algorithms supplies XMath.Exp for
        the silu kernel (core IntrinsicMath has no exp). Snapshot pin — see docs/ILGPU.md. -->
   <ItemGroup>
-    <PackageReference Include="ILGPU" Version="1.5.3" />
-    <PackageReference Include="ILGPU.Algorithms" Version="1.5.3" />
+    <PackageReference Include="ILGPU" />
+    <PackageReference Include="ILGPU.Algorithms" />
   </ItemGroup>
 
   <!-- Phase 4b (issue #432): second GPU-backend package in the probe. ComputeSharp is a
@@ -35,14 +35,14 @@
        kernel32 on Linux), so the refs and leg are gated to Windows builds.
        Snapshot pin — see COMPUTESHARP.md. -->
   <ItemGroup Condition="'$(OS)' == 'Windows_NT'">
-    <PackageReference Include="ComputeSharp" Version="3.2.0" />
-    <PackageReference Include="ComputeSharp.Dxc" Version="3.2.0" />
+    <PackageReference Include="ComputeSharp" />
+    <PackageReference Include="ComputeSharp.Dxc" />
   </ItemGroup>
 
   <!-- Phase 5 (Silk.NET OpenCL): thin bindings for OpenCL to target Intel/AMD iGPUs.
        Probe-scoped only, no src changes. -->
   <ItemGroup>
-    <PackageReference Include="Silk.NET.OpenCL" Version="2.23.0" />
+    <PackageReference Include="Silk.NET.OpenCL" />
   </ItemGroup>
 
   <ItemGroup>
@@ -51,7 +51,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Update="Microsoft.SourceLink.GitHub" Version="11.0.100" />
   </ItemGroup>
 
 </Project>

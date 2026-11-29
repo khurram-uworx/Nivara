@@ -109,8 +109,8 @@ public abstract class AggregationFunction
     /// <summary>
     /// Reads the non-null values of a typed column via the generic <see cref="IColumn{T}"/> indexer
     /// (no per-element boxing) into a compact array, skipping null positions. Nullable-element columns
-    /// (e.g. <c>NivaraColumn&lt;int?&gt;</c>, which implement <see cref="IColumn{T?}"/> rather than
-    /// <see cref="IColumn{T}"/>) are read through <see cref="IColumn{T?}"/> so the cast never fails.
+    /// (e.g. <c>NivaraColumn&lt;int?&gt;</c>, which implement <c>IColumn&lt;T?&gt;</c> rather than
+    /// <see cref="IColumn{T}"/>) are read through <c>IColumn&lt;T?&gt;</c> so the cast never fails.
     /// </summary>
     protected internal static T[] ExtractValidTyped<T>(IColumn column, IReadOnlyList<int> groupIndices)
         where T : struct
@@ -151,7 +151,7 @@ public abstract class AggregationFunction
 /// <summary>
 /// Count aggregation function that counts non-null values in each group
 /// </summary>
-sealed class CountAggregation : AggregationFunction
+public sealed class CountAggregation : AggregationFunction
 {
     /// <inheritdoc />
     public override string Name => "Count";
@@ -180,7 +180,7 @@ sealed class CountAggregation : AggregationFunction
 /// Row-count aggregation function that counts every row in each group regardless of nulls.
 /// Maps to LINQ's <c>group.Count()</c> without a selector.
 /// </summary>
-sealed class RowCountAggregation : AggregationFunction
+public sealed class RowCountAggregation : AggregationFunction
 {
     /// <inheritdoc />
     public override string Name => "Count";
@@ -201,7 +201,7 @@ sealed class RowCountAggregation : AggregationFunction
 /// <summary>
 /// Sum aggregation function that sums numeric values in each group using vectorized operations
 /// </summary>
-sealed class SumAggregation : AggregationFunction
+public sealed class SumAggregation : AggregationFunction
 {
     /// <inheritdoc />
     public override string Name => "Sum";
@@ -340,7 +340,7 @@ sealed class SumAggregation : AggregationFunction
 /// <summary>
 /// Min aggregation function that finds the minimum value in each group
 /// </summary>
-sealed class MinAggregation : AggregationFunction
+public sealed class MinAggregation : AggregationFunction
 {
     /// <inheritdoc />
     public override string Name => "Min";
@@ -449,7 +449,7 @@ sealed class MinAggregation : AggregationFunction
 /// <summary>
 /// Max aggregation function that finds the maximum value in each group
 /// </summary>
-sealed class MaxAggregation : AggregationFunction
+public sealed class MaxAggregation : AggregationFunction
 {
     /// <inheritdoc />
     public override string Name => "Max";
@@ -558,7 +558,7 @@ sealed class MaxAggregation : AggregationFunction
 /// <summary>
 /// Mean (average) aggregation function that computes the arithmetic mean of numeric values in each group
 /// </summary>
-sealed class MeanAggregation : AggregationFunction
+public sealed class MeanAggregation : AggregationFunction
 {
     /// <inheritdoc />
     public override string Name => "Mean";
@@ -631,7 +631,7 @@ sealed class MeanAggregation : AggregationFunction
 /// using linear interpolation (numpy/polars "linear", Hyndman-Fan type 7). Groups with no valid
 /// values aggregate to null, matching Mean/Min/Max.
 /// </summary>
-sealed class QuantileAggregation : AggregationFunction
+public sealed class QuantileAggregation : AggregationFunction
 {
     readonly double q;
 
@@ -689,7 +689,7 @@ sealed class QuantileAggregation : AggregationFunction
 /// Median aggregation function that computes the 0.5 quantile of numeric values in each group
 /// using the same linear-interpolation definition as <see cref="QuantileAggregation"/>.
 /// </summary>
-sealed class MedianAggregation : AggregationFunction
+public sealed class MedianAggregation : AggregationFunction
 {
     /// <inheritdoc />
     public override string Name => "Median";
@@ -730,7 +730,7 @@ sealed class MedianAggregation : AggregationFunction
 /// population standard deviation (divide by n), 1 is the sample standard deviation (divide by
 /// n - 1). Groups with no valid values aggregate to null.
 /// </summary>
-sealed class StdDevAggregation : AggregationFunction
+public sealed class StdDevAggregation : AggregationFunction
 {
     readonly int ddof;
 
@@ -789,7 +789,7 @@ sealed class StdDevAggregation : AggregationFunction
 /// variance (divide by n), 1 is the sample variance (divide by n - 1). Groups with no valid
 /// values aggregate to null.
 /// </summary>
-sealed class VarianceAggregation : AggregationFunction
+public sealed class VarianceAggregation : AggregationFunction
 {
     readonly int ddof;
 
@@ -846,7 +846,7 @@ sealed class VarianceAggregation : AggregationFunction
 /// <summary>
 /// Factory class for creating standard aggregation functions
 /// </summary>
-static class AggregationFunctions
+public static class AggregationFunctions
 {
     /// <summary>
     /// Creates a Count aggregation function

@@ -5,9 +5,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>1.5.4</PackageValidationBaselineVersion>
     <PackageId>Nivara</PackageId>
-    <PackageVersion>1.5.5-preview</PackageVersion>
     <Description>High-performance columnar DataFrame library for .NET</Description>
     <PackageReleaseNotes>v1.5.4: Silk/OpenCL decode performance (subgroup GEMV, K-split, vload4, Option B MLP fusion, quantized INT8 block-32 decode weights), LoRA/SLM fine-tuning showcase (Qwen2.5/SmolLM causal-LM LoRA training on CPU and Silk iGPU, adapter bundles, ft-eval), autodiff freeze mechanism, Nivara.Samples loading helpers, plus docs consolidation. See CHANGELOG.md.</PackageReleaseNotes>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -37,11 +39,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="System.Numerics.Tensors" Version="11.0.0" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Update="Microsoft.SourceLink.GitHub" Version="11.0.100" />
+    <PackageReference Include="System.Numerics.Tensors" />
   </ItemGroup>
 
   <ItemGroup>

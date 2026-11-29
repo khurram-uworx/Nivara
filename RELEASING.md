@@ -9,7 +9,7 @@ creating the tag.
 
 - Push access to `khurram-uworx/Nivara`.
 - **NuGet publishing (OIDC / trusted publishing)** — the CD workflow (`.github/workflows/cd.yml`) publishes via GitHub Actions OIDC: it requests `id-token: write`, uses `NuGet/login@v1` to exchange the workflow OIDC token for a short-lived NuGet API key, and passes that temporary key to `dotnet nuget push`. No long-lived `NUGET_API_KEY` repository secret is required by the workflow. A matching trusted publishing / federated-credential policy must be configured for this repository/workflow in the NuGet account (nuget.org) so the token exchange can succeed.
-- **.NET SDK** — the same version as the repo target framework (check the `.csproj` `TargetFramework`, e.g. `src/Nivara/Nivara.csproj`).
+- **.NET SDK** — use the version pinned in `global.json` (the repo target framework is declared in the `.csproj` files; `global.json` is the SDK pin CI honours).
 - **Python 3 + PyTorch** — required for the NivaraInference and NivaraFineTuning
   benchmarks only. Install from https://pytorch.org/get-started/locally/. Verify with
   `python -c "import torch; print(torch.__version__)"`.
@@ -55,14 +55,16 @@ For `README.md`, `AGENTS.md`, and `RELEASING.md`, explicitly verify claims about
 
 ### Step 3 — Bump package versions
 
-In both `src/Nivara/Nivara.csproj` and `src/Nivara.Extensions/Nivara.Extensions.csproj`:
-- Set `<PackageVersion>` to the new version.
-- Update `<PackageReleaseNotes>` to summarize the new release (the previous release's
-  notes are not accumulated).
+In `Directory.Build.props`, set `<VersionPrefix>` to the new version. This is the single
+repo source of truth for the package version (both `Nivara` and `Nivara.Extensions` inherit it).
 
-The csproj `PackageVersion` is the source of truth for the repo state; the CD workflow
-overrides it at pack time via `-p:PackageVersion=$(VERSION)`, but keeping it in sync means
-a plain local `dotnet pack` also produces the right version.
+In both `src/Nivara/Nivara.csproj` and `src/Nivara.Extensions/Nivara.Extensions.csproj`,
+update `<PackageReleaseNotes>` to summarize the new release (the previous release's notes
+are not accumulated).
+
+The CD workflow overrides the version at pack time via `-p:PackageVersion=$(VERSION)`, but
+keeping `VersionPrefix` in sync means a plain local `dotnet pack` also produces the right
+version.
 
 ### Step 4 — Capture machine configuration
 
@@ -303,9 +305,10 @@ git tag -a vX.Y.Z -m "Nivara vX.Y.Z"
 git push origin vX.Y.Z
 ```
 
-Pushing a `v*` tag to `main` triggers the CD workflow, which builds, tests, packs, and
-publishes `Nivara` and `Nivara.Extensions` to NuGet using OIDC trusted publishing
-(`NuGet/login@v1` → short-lived API key, `--skip-duplicate`).
+Pushing a `v*` tag to `main` triggers the CD workflow, which builds, tests, packs,
+verifies package contents, and publishes `Nivara` and `Nivara.Extensions` to NuGet using
+OIDC trusted publishing (`NuGet/login@v1` → short-lived API key). Duplicate publishes fail
+instead of being skipped.
 
 ### Step 9 — Confirm the publish
 
@@ -320,8 +323,8 @@ next development line so local packs do not report the just-released version:
 
 ```powershell
 # On main, after the release tag:
-# edit src/Nivara/Nivara.csproj and src/Nivara.Extensions/Nivara.Extensions.csproj
-# <PackageVersion>1.6.0-preview</PackageVersion>   (or 2.0.0-preview, per the preview line in use)
+# edit Directory.Build.props
+# <VersionPrefix>1.6.0-preview</VersionPrefix>   (or 2.0.0-preview, per the preview line in use)
 git commit -m "chore: reset version to next dev line"
 ```
 

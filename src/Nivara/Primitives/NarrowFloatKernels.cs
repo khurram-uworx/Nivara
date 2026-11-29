@@ -13,7 +13,7 @@ namespace Nivara.Primitives;
 /// <see cref="Vector{BFloat16}"/> / <see cref="Vector{Half}"/> report
 /// <c>IsSupported == false</c> on .NET 11, so the BCL <c>TensorPrimitives</c>
 /// paths run scalar loops for these types. These kernels recover SIMD by loading
-/// 16-bit values as <see cref="Vector128{ushort}"/>, widening to float lanes,
+/// 16-bit values as <see cref="Vector128{UInt16}"/>, widening to float lanes,
 /// computing in float, then narrowing back to 16-bit — the widen-compute-narrow
 /// strategy validated by the Nivara.SimdProbe probe.
 ///

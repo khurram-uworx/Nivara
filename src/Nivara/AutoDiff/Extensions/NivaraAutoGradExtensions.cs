@@ -7,7 +7,7 @@ namespace Nivara.AutoDiff.Extensions;
 /// Extension methods that provide seamless integration 
 /// between Nivara types (Column, Series, Frame) and reverse-mode automatic differentiation.
 /// </summary>
-static class NivaraAutoGradExtensions
+public static class NivaraAutoGradExtensions
 {
     /// <summary>
     /// Converts a NivaraColumn to a ReverseGradTensor with type validation.

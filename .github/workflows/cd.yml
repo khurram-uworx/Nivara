@@ -23,7 +23,7 @@ jobs:
     - name: Setup .NET
       uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: '11.0.x'
+        global-json-file: global.json
 
     - name: Set version
       run: |
@@ -34,7 +34,7 @@ jobs:
         fi
 
     - name: Restore dependencies
-      run: dotnet restore
+      run: dotnet restore --locked-mode
 
     - name: Build
       run: dotnet build --no-restore --configuration Release -p:GeneratePackageOnBuild=false
@@ -48,6 +48,28 @@ jobs:
     - name: Pack Nivara.Extensions
       run: dotnet pack src/Nivara.Extensions/Nivara.Extensions.csproj --no-build --configuration Release -p:PackageVersion=${{ env.VERSION }}
 
+    - name: Verify package contents
+      run: |
+        python - <<'PY'
+        import sys, zipfile
+        packages = {
+          "src/Nivara/bin/Release/Nivara.${{ env.VERSION }}.nupkg": ["lib/net11.0/Nivara.dll", "lib/net11.0/Nivara.xml", "README.md", "icon.png"],
+          "src/Nivara.Extensions/bin/Release/Nivara.Extensions.${{ env.VERSION }}.nupkg": ["lib/net11.0/Nivara.Extensions.dll", "lib/net11.0/Nivara.Extensions.xml", "README.md", "icon.png"],
+        }
+        errors = []
+        for pkg, required in packages.items():
+          with zipfile.ZipFile(pkg) as z:
+            names = set(z.namelist())
+          missing = [r for r in required if r not in names]
+          if missing:
+            errors.append(f"{pkg}: missing {missing}")
+          else:
+            print(f"OK {pkg}")
+        if errors:
+          print("\n".join(errors))
+          sys.exit(1)
+        PY
+
     - name: NuGet login (OIDC → temp API key)
       uses: NuGet/login@v1
       id: login
@@ -56,10 +78,10 @@ jobs:
 
     - name: Push Nivara to NuGet
       run: |
-        dotnet nuget push src/Nivara/bin/Release/Nivara.${{ env.VERSION }}.nupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
-        dotnet nuget push src/Nivara/bin/Release/Nivara.${{ env.VERSION }}.snupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+        dotnet nuget push src/Nivara/bin/Release/Nivara.${{ env.VERSION }}.nupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+        dotnet nuget push src/Nivara/bin/Release/Nivara.${{ env.VERSION }}.snupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
 
     - name: Push Nivara.Extensions to NuGet
       run: |
-        dotnet nuget push src/Nivara.Extensions/bin/Release/Nivara.Extensions.${{ env.VERSION }}.nupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
-        dotnet nuget push src/Nivara.Extensions/bin/Release/Nivara.Extensions.${{ env.VERSION }}.snupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+        dotnet nuget push src/Nivara.Extensions/bin/Release/Nivara.Extensions.${{ env.VERSION }}.nupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+        dotnet nuget push src/Nivara.Extensions/bin/Release/Nivara.Extensions.${{ env.VERSION }}.snupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json

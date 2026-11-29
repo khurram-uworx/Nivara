@@ -5,7 +5,7 @@ namespace Nivara.AutoDiff.Training;
 /// <summary>
 /// The result of a data-parallel training run: per-epoch results plus total elapsed time.
 /// </summary>
-sealed class DataParallelTrainingResult<T> where T : struct, IFloatingPointIeee754<T>
+public sealed class DataParallelTrainingResult<T> where T : struct, IFloatingPointIeee754<T>
 {
     /// <summary>Per-epoch results in run order.</summary>
     public IReadOnlyList<DataParallelEpochResult<T>> Epochs { get; }
@@ -45,7 +45,7 @@ sealed class DataParallelTrainingResult<T> where T : struct, IFloatingPointIeee7
 }
 
 /// <summary>Per-epoch data-parallel training metrics.</summary>
-sealed class DataParallelEpochResult<T> where T : struct, IFloatingPointIeee754<T>
+public sealed class DataParallelEpochResult<T> where T : struct, IFloatingPointIeee754<T>
 {
     /// <summary>The 1-based epoch number.</summary>
     public int Epoch { get; init; }
