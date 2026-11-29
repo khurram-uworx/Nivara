@@ -873,8 +873,10 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             throw new InvalidOperationException("LoRA scratch buffers are not allocated.");
 
         SilkLauncher.Gemm(runtime, input, lora.A, loraTmpBuf, rows, inFeatures, loraRank);
-        SilkLauncher.Gemm(runtime, loraTmpBuf, lora.B, loraOutBuf, rows, loraRank, outFeatures);
-        SilkLauncher.AddScaled(runtime, loraOutBuf, output, loraScale, rows * outFeatures);
+        if (rows == 1)
+            SilkLauncher.GemmGemvScaledAdd(runtime, loraTmpBuf, lora.B, output, loraScale, loraRank, outFeatures);
+        else
+            SilkLauncher.GemmScaledAdd(runtime, loraTmpBuf, lora.B, output, loraScale, rows, loraRank, outFeatures);
     }
 
     void GatherTokEmb(nint table, nint ids, nint y, int n, int hidden)
