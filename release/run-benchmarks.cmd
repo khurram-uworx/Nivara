@@ -29,6 +29,7 @@ REM Safe to run from repo root in the background with no timeout. Never run as a
 setlocal EnableExtensions DisableDelayedExpansion
 
 set "SCRIPT_NAME=%~nx0"
+set "SCRIPT_DIR=%~dp0"
 
 if "%~1"=="" goto :usage
 if /I "%~1"=="-h" goto :usage
@@ -84,7 +85,7 @@ echo Unknown argument: %~1 1>&2
 goto :usage
 
 :args_done
-set "ROOT=%~dp0.."
+set "ROOT=%SCRIPT_DIR%.."
 for %%I in ("%ROOT%") do set "ROOT=%%~fI"
 cd /d "%ROOT%" || (
   echo Failed to cd to repo root: %ROOT% 1>&2
@@ -249,6 +250,7 @@ set "LEG_RC=1"
 echo [FAIL] %LEG% - missing or empty expected artefact(s) 1>&2
 
 :leg_failed
+call :prepare_leg "%LEG%"
 if "%LEG_ALLOWED%"=="1" (
   set /a ALLOWED+=1
   echo [ALLOW] %LEG% - failed/missing but allowed by --allow-missing 1>&2
