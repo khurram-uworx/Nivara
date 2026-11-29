@@ -10,9 +10,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Nivara\Nivara.csproj" />
     <ProjectReference Include="..\..\src\Nivara.Extensions\Nivara.Extensions.csproj" />
-    <PackageReference Include="Microsoft.ML.Tokenizers" Version="3.0.0" />
-    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="11.0.1" />
-    <PackageReference Include="Streamix" Version="1.2.3" />
+    <PackageReference Include="Microsoft.ML.Tokenizers" />
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" />
+    <PackageReference Include="Streamix" />
   </ItemGroup>
 
   <ItemGroup>
@@ -25,7 +25,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Update="Microsoft.SourceLink.GitHub" Version="11.0.100" />
   </ItemGroup>
 
 </Project>
