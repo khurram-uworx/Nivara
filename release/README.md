@@ -18,18 +18,48 @@ cmd /c release\run-benchmarks.cmd 1.5.1
 ```
 
 Launch it **in the background with no timeout** (it takes tens of minutes). It writes
-captures to `release\<version>\`:
+captures to `release\v<version>\`:
 
 - `nivara-perf-v<version>.json` — core perf harness (canonical evidence).
+- `core.txt` — core perf harness console capture.
 - `nivaraincident-v<version>.txt`
 - `nivaraincident-1m-nivara-v<version>.txt` — Nivara side of the 1M Nivara vs Polars comparison (requires 1M dataset)
 - `nivaraincident-1m-polars-v<version>.txt` — Polars side of the 1M comparison (requires Python/Polars + 1M dataset)
 - `nivarainference-cpu/silk/blas-v<version>.txt`
 - `pytorch-*-v<version>.txt`
 - `nivarafinetuning-v<version>.txt`
-- `status.txt` — written last; its presence means the run completed.
+- `run-summary.txt` — written on every run; per-leg PASS/FAIL/SKIP/ALLOWED_MISSING outcomes, commands, exit codes, and artefact checks.
+- `status.txt` — written **only on full success** (`PASS`). The runner deletes any stale `status.txt` at run start. Missing `status.txt` or a non-zero runner exit means the run failed or is incomplete.
 
 Never run it as a blocking foreground command (tool timeouts will kill it).
+
+## Failure and recovery
+
+The runner is leg-aware and continues remaining independent legs after a failure, then exits non-zero if any selected required leg failed or produced missing/empty expected artefacts.
+
+Legs: `core`, `incident`, `incident-1m-nivara`, `incident-1m-polars`, `inference-cpu`, `inference-silk`, `inference-blas`, `pytorch-refs`, `finetuning`.
+
+Recovery options:
+
+```powershell
+# Rerun only legs whose expected artefacts are missing or empty.
+cmd /c release\run-benchmarks.cmd 1.5.1 --only-missing
+
+# Rerun specific legs.
+cmd /c release\run-benchmarks.cmd 1.5.1 --legs inference-cpu,pytorch-refs
+
+# Skip an environment-gated leg you cannot run on this machine; record the reason in the PR/notes.
+cmd /c release\run-benchmarks.cmd 1.5.1 --skip incident-1m-polars
+
+# Allow a missing/failed environment-gated leg without failing the overall run; record the reason in the PR/notes.
+cmd /c release\run-benchmarks.cmd 1.5.1 --allow-missing incident-1m-nivara,incident-1m-polars
+```
+
+Recovery rules:
+
+- **Do not overwrite unrelated existing artefacts.** A selected recovery rerun regenerates only that leg's owned artefact(s).
+- **No blind append duplication.** Aggregate capture files owned by a leg (for example `nivarainference-cpu-v<version>.txt`) are regenerated for that leg rerun; the runner does not append duplicate benchmark output into an existing aggregate capture.
+- **Record gaps.** If any required leg remains unfetched/failed after recovery, record the gap, reason, owner, and planned follow-up in the release PR/notes. A missing `status.txt` or non-zero exit is not release-grade evidence of a complete run.
 
 ## Regenerating README tables
 

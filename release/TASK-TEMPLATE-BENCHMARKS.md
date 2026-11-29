@@ -5,7 +5,7 @@ Use this template when creating a release benchmark-table-refresh GitHub issue (
 ## How to use
 
 1. Replace placeholders: `<X.Y.Z>`, `<YYYY-MM-DD>`, `<machine>`, `<owner>`, `<issue-url>`.
-2. Confirm `release/v<X.Y.Z>/` contains the benchmark artefacts and `status.txt` (or record what is missing).
+2. Confirm `release/v<X.Y.Z>/` contains the benchmark artefacts, `run-summary.txt`, and `status.txt` (PASS). Missing `status.txt` or a non-zero runner exit means the run is incomplete; follow the recovery procedure before refreshing tables.
 3. Create the issue: `gh issue create --repo khurram-uworx/Nivara --title "[release v<X.Y.Z>] Refresh benchmark README tables from release/v<X.Y.Z> artefacts" --body-file <temp-body>.md`.
 4. Link the issue from the release PR. Close it only when every inventory table is refreshed from committed artefacts or explicitly carried/blocked with reason.
 
@@ -23,10 +23,12 @@ Refresh benchmark README tables once using committed artefacts from `release/v<X
 - If data is unavailable, **skip that table/row**, leave existing values, add an explicit carried/not-refreshed reason with date/cause, and record it here.
 - Do not defer refresh as the normal path; incomplete refresh means release prep incomplete unless an explicit maintainer waiver is recorded.
 - Do not run benchmarks on a different/older/non-comparable machine. If captures are missing, run them later on the original benchmark machine and update this issue.
+- **Runner failure/recovery contract:** `status.txt` is written only on full success. Missing `status.txt` or non-zero runner exit means failed/incomplete. Use `run-summary.txt` to identify missing/failed legs. Recovery: `cmd /c release\run-benchmarks.cmd <X.Y.Z> --only-missing` or `--legs ...`; do not overwrite unrelated artefacts; regenerate only selected leg-owned artefacts. If a required leg remains unfetched, record gap/reason/owner/follow-up in this issue and the release PR.
 
 ## Artefacts
 
-- [ ] `release/v<X.Y.Z>/status.txt`
+- [ ] `release/v<X.Y.Z>/status.txt` (PASS; missing = failed/incomplete)
+- [ ] `release/v<X.Y.Z>/run-summary.txt`
 - [ ] `release/v<X.Y.Z>/nivara-perf-v<X.Y.Z>.json`
 - [ ] `release/v<X.Y.Z>/nivaraincident-v<X.Y.Z>.txt`
 - [ ] `release/v<X.Y.Z>/nivaraincident-1m-nivara-v<X.Y.Z>.txt` (if 1M dataset available)
@@ -36,7 +38,7 @@ Refresh benchmark README tables once using committed artefacts from `release/v<X
 - [ ] `release/v<X.Y.Z>/nivarainference-blas-v<X.Y.Z>.txt`
 - [ ] `release/v<X.Y.Z>/nivarafinetuning-v<X.Y.Z>.txt`
 - [ ] PyTorch refs present as needed (`pytorch-*-v<X.Y.Z>.txt`)
-- [ ] Any missing artefact listed below with owner/reason
+- [ ] Any missing artefact listed below with owner/reason and recovery command used
 
 ## Table inventory
 

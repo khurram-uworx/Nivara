@@ -173,6 +173,23 @@ backgrounded command. It is the preferred entry point for both humans and
 agents; keep it updated when benchmark commands change. See `release/README.md`
 for full usage and the table-regeneration helper workflow.
 
+**Runner success/failure contract:**
+
+- `run-summary.txt` is written on every run. It records per-leg PASS/FAIL/SKIP/ALLOWED_MISSING, commands, exit codes, artefact checks, machine/timestamp, and selected flags.
+- `status.txt` is written **only on full success** (`PASS`). The runner deletes stale `status.txt` at run start.
+- **Missing `status.txt` or a non-zero runner exit means the run failed or is incomplete.** Do not treat partial captures as complete release evidence.
+- The runner is leg-aware, checks exit codes after every command, verifies expected artefacts are present/non-empty, continues remaining independent legs after a failure, and exits non-zero if any selected required leg failed.
+
+**Standard partial-capture recovery:**
+
+1. Inspect `release/vX.Y.Z/run-summary.txt` (and missing `status.txt`) to identify missing/failed legs.
+2. Re-run only missing legs on the original benchmark machine/environment:
+   - `cmd /c release\run-benchmarks.cmd X.Y.Z --only-missing`
+   - or target specific legs: `cmd /c release\run-benchmarks.cmd X.Y.Z --legs inference-cpu,pytorch-refs`
+3. For environment-gated legs that cannot run, use `--skip <legs>` or `--allow-missing <legs>` only with an explicit reason recorded in the release PR/notes. Do not silently omit required legs.
+4. Recovery reruns regenerate only the selected leg's owned artefact(s); unrelated existing artefacts are not overwritten. Aggregate capture files owned by a leg are regenerated for that leg rerun (no blind append duplication).
+5. If any required leg remains unfetched/failed, record the gap, reason, owner, and planned follow-up in the release PR/notes before treating the release prep as complete. Missing `status.txt` / non-zero exit remains a failed/incomplete run until resolved or explicitly waived by maintainers.
+
 Note: `.cmd`/`.bat` files are forced to CRLF by `.gitattributes` (`*.cmd text eol=crlf`)
 because `cmd.exe` does not parse LF-only batch files; do not override that rule. Keep
 any `echo`/`if` text inside parenthesised blocks free of unescaped `)` (escape as `^)`),
@@ -202,6 +219,8 @@ Permanent evidence lives under `release/<version>/`, one folder per release vers
 
 - `release/vX.Y.Z/nivara-perf-vX.Y.Z.json` — core perf harness output.
 - `release/vX.Y.Z/<sample>-vX.Y.Z.txt` (and optional `.csv`) — per-benchmark console captures.
+- `release/vX.Y.Z/run-summary.txt` — per-run leg outcomes/exit codes/artefact checks (written on every runner invocation).
+- `release/vX.Y.Z/status.txt` — success marker written **only on full success**; missing marker or non-zero runner exit means failed/incomplete.
 
 Rules:
 - Never overwrite or repurpose a prior release folder; history stays addressable by path.
@@ -212,6 +231,7 @@ Rules:
   `release/<version>/` path as authoritative.
 - File names always carry the version so a path is unambiguous.
 - Machine/recording line format stays as specified in Step 4.
+- Partial-capture recovery must follow the canonical runner recovery procedure above; record any remaining gaps in the release PR/notes.
 
 ### Step 6 — Commit, PR, merge
 
