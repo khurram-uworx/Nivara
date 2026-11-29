@@ -22,7 +22,7 @@ jobs:
         global-json-file: global.json
         
     - name: Restore dependencies
-      run: dotnet restore
+      run: dotnet restore --locked-mode
 
     - name: Verify formatting
       run: dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore
