@@ -978,4 +978,131 @@ public sealed class SilkBackwardKernelTests
 
         return (lse, delta, dq, dk, dv);
     }
+
+    [Test]
+    public void RmsNormResidual_MatchesSeparateAddAndRmsNorm()
+    {
+        (int rows, int cols, float eps)[] shapes = [(1, 64, 1e-5f), (4, 128, 1e-6f), (17, 33, 1e-5f)];
+        using var silk = Device();
+        foreach (var (rows, cols, eps) in shapes)
+        {
+            int n = rows * cols;
+            float[] residual = Randoms(n, 0x14600001u ^ (uint)n);
+            float[] delta = Randoms(n, 0x14600002u ^ (uint)n);
+            float[] gamma = Randoms(cols, 0x14600003u ^ (uint)cols);
+
+            var expectedResidual = new float[n];
+            var expectedNormed = new float[n];
+            for (int r = 0; r < rows; r++)
+            {
+                int off = r * cols;
+                float sumSq = 0f;
+                for (int c = 0; c < cols; c++)
+                {
+                    float s = residual[off + c] + delta[off + c];
+                    expectedResidual[off + c] = s;
+                    sumSq += s * s;
+                }
+                float invRms = 1f / MathF.Sqrt(sumSq / cols + eps);
+                for (int c = 0; c < cols; c++)
+                    expectedNormed[off + c] = expectedResidual[off + c] * invRms * gamma[c];
+            }
+
+            nint sResidual = silk.Allocate(n);
+            nint sDelta = silk.Allocate(n);
+            nint sGamma = silk.Allocate(cols);
+            nint sResidualOut = silk.Allocate(n);
+            nint sNormed = silk.Allocate(n);
+            silk.Upload(sResidual, residual);
+            silk.Upload(sDelta, delta);
+            silk.Upload(sGamma, gamma);
+
+            SilkLauncher.RmsNormResidual(silk, sResidual, sDelta, sGamma, sResidualOut, sNormed, rows, cols, eps);
+            silk.Finish();
+            float[] gotResidual = silk.Download(sResidualOut, n);
+            float[] gotNormed = silk.Download(sNormed, n);
+
+            AssertTensorClose(expectedResidual, gotResidual, 1e-5f, $"rms_norm_residual residual rows={rows} cols={cols}");
+            AssertTensorClose(expectedNormed, gotNormed, 1e-5f, $"rms_norm_residual normed rows={rows} cols={cols}");
+
+            // Aliasing: residualOut == residual
+            silk.Upload(sResidual, residual);
+            SilkLauncher.RmsNormResidual(silk, sResidual, sDelta, sGamma, sResidual, sNormed, rows, cols, eps);
+            silk.Finish();
+            gotResidual = silk.Download(sResidual, n);
+            gotNormed = silk.Download(sNormed, n);
+            AssertTensorClose(expectedResidual, gotResidual, 1e-5f, $"rms_norm_residual alias residual rows={rows} cols={cols}");
+            AssertTensorClose(expectedNormed, gotNormed, 1e-5f, $"rms_norm_residual alias normed rows={rows} cols={cols}");
+
+            silk.Release(sResidual); silk.Release(sDelta); silk.Release(sGamma); silk.Release(sResidualOut); silk.Release(sNormed);
+        }
+    }
+
+    [Test]
+    public void RmsNormBackwardResidual_MatchesSeparateBackwardAndAdd()
+    {
+        (int rows, int cols, float eps)[] shapes = [(1, 64, 1e-5f), (4, 128, 1e-6f), (17, 33, 1e-5f)];
+        using var silk = Device();
+        foreach (var (rows, cols, eps) in shapes)
+        {
+            int n = rows * cols;
+            float[] d = Randoms(n, 0x14600011u ^ (uint)n);
+            float[] x = Randoms(n, 0x14600012u ^ (uint)n);
+            float[] gamma = Randoms(cols, 0x14600013u ^ (uint)cols);
+            float[] dResidualIn = Randoms(n, 0x14600014u ^ (uint)n);
+
+            var expectedDx = new float[n];
+            var expectedDgammaAcc = new float[n];
+            for (int r = 0; r < rows; r++)
+            {
+                int off = r * cols;
+                float sumSq = 0f;
+                for (int c = 0; c < cols; c++)
+                {
+                    float v = x[off + c];
+                    sumSq += v * v;
+                }
+                float invRms = 1f / MathF.Sqrt(sumSq / cols + eps);
+                float dot = 0f;
+                for (int c = 0; c < cols; c++)
+                    dot += d[off + c] * gamma[c] * x[off + c];
+                float invRms3 = invRms * invRms * invRms;
+                for (int c = 0; c < cols; c++)
+                {
+                    int idx = off + c;
+                    float normalized = x[idx] * invRms;
+                    expectedDgammaAcc[idx] = d[idx] * normalized;
+                    expectedDx[idx] = dResidualIn[idx] + invRms * d[idx] * gamma[c] - x[idx] * invRms3 * dot / cols;
+                }
+            }
+
+            nint sd = silk.Allocate(n);
+            nint sx = silk.Allocate(n);
+            nint sgamma = silk.Allocate(cols);
+            nint sdResidualIn = silk.Allocate(n);
+            nint sdx = silk.Allocate(n);
+            nint sdgammaAcc = silk.Allocate(n);
+            silk.Upload(sd, d);
+            silk.Upload(sx, x);
+            silk.Upload(sgamma, gamma);
+            silk.Upload(sdResidualIn, dResidualIn);
+
+            SilkLauncher.RmsNormBackwardResidual(silk, sd, sx, sgamma, sdResidualIn, sdx, sdgammaAcc, rows, cols, eps);
+            silk.Finish();
+            float[] gotDx = silk.Download(sdx, n);
+            float[] gotDgammaAcc = silk.Download(sdgammaAcc, n);
+
+            AssertTensorClose(expectedDx, gotDx, 1e-5f, $"rms_norm_backward_residual dx rows={rows} cols={cols}");
+            AssertTensorClose(expectedDgammaAcc, gotDgammaAcc, 1e-5f, $"rms_norm_backward_residual dgammaAcc rows={rows} cols={cols}");
+
+            silk.Release(sd); silk.Release(sx); silk.Release(sgamma); silk.Release(sdResidualIn); silk.Release(sdx); silk.Release(sdgammaAcc);
+        }
+    }
+
+    static void AssertTensorClose(float[] expected, float[] actual, float tol, string label)
+    {
+        Assert.That(actual.Length, Is.EqualTo(expected.Length), label);
+        for (int i = 0; i < expected.Length; i++)
+            Assert.That(actual[i], Is.EqualTo(expected[i]).Within(tol), $"{label}[{i}]");
+    }
 }
