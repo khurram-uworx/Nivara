@@ -1213,6 +1213,12 @@ dotnet run -c Release --project samples/NivaraInference -- qwen --synthetic-weig
   separate `RotaryQk` dispatch and Q/K read-write pass when no LoRA fallback is active. Prefill/full
   forward fuses Q/K bias + RoPE into one `rotary_qk_bias` dispatch, keeping V bias separate. GQA
   head layout parity is covered by `SilkRmsNormGemvRopeTests`.
+- **#1463 Prefill matmul epilogue fusion:** SmolLM/Qwen prefill/full-forward down projection fuses
+  no-LoRA `Gemm+Add` into `GemmAdd`/`GemmAddBf16` (`gemm_row4_add*`), writing residual in place.
+  V projection fuses no-LoRA bias-present `Gemm+AddBias` into `GemmBias`/`GemmBiasBf16` via
+  `SilkLauncher.GemmEpilogue`. LoRA and no-bias fallbacks remain unfused. Gate/up SwiGLU and decode
+  no-LoRA residual/bias paths were already fused; activation epilogue scope is therefore already
+  covered for SmolLM/Qwen.
 
 ## 14a. Decode GEMV GB/s measurement (#1473)
 
