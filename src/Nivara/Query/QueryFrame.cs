@@ -1088,7 +1088,7 @@ public sealed class QueryFrame : IDisposable, IAsyncDisposable
     /// Extracts the query plan for inspection or custom execution via <see cref="Execution.ExecutionEngine"/>.
     /// </summary>
     /// <returns>A QueryPlan representing this query's source and operations</returns>
-    public QueryPlan ToQueryPlan()
+    internal QueryPlan ToQueryPlan()
     {
         ObjectDisposedException.ThrowIf(handle.Released, this);
         return new QueryPlan(handle.Source, operations);

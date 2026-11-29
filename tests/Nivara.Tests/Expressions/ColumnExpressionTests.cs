@@ -362,4 +362,16 @@ public class ColumnExpressionTests
 
         Assert.DoesNotThrow(() => expr.Validate(testSchema));
     }
+
+    [Test]
+    public void ResultType_HasNoPublicOrProtectedSetter()
+    {
+        var property = typeof(ColumnExpression).GetProperty(nameof(ColumnExpression.ResultType));
+
+        Assert.That(property, Is.Not.Null);
+        var setter = property!.SetMethod;
+        Assert.That(setter == null || !(setter.IsPublic || setter.IsFamily || setter.IsFamilyOrAssembly),
+            Is.True,
+            "ColumnExpression.ResultType must not expose a public or protected setter");
+    }
 }

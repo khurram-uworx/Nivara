@@ -6,10 +6,25 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 ### Added
 
+- Public API compatibility gate (#1165): `Microsoft.CodeAnalysis.PublicApiAnalyzers` with
+  `PublicAPI.Shipped.txt`/`PublicAPI.Unshipped.txt` baselines for `Nivara` and
+  `Nivara.Extensions`, alongside existing package validation. Public API additions/removals/changes
+  now require explicit baseline updates.
+- ADR-011 records the public API gate and planning-surface decision.
 - Silk Llama LoRA training (#1457): chunked LM-head projection + prompt-masked cross-entropy
   in `SilkLlamaLoRATrainer` avoids persistent full `[seq, vocab]` device logits/dLogits
   buffers (Qwen ~152k vocab). Two-pass vocab-chunk CE (max/sumexp merge, then dLogits/dNormed
   accumulation) with configurable `ChunkVocab` (default 8192) and chunk-boundary parity tests.
+
+### Changed
+
+- **Breaking:** Internalized the query-planning model (#1165, ADR-011). `IQueryOperation<T>`,
+  `IQueryOperation`, `IQuerySource`, and `QueryPlan` are no longer public; `QueryFrame.ToQueryPlan()`
+  is now internal. The supported query contract remains `NivaraFrame`/`QueryFrame` and public
+  diagnostics/query APIs that do not expose planning types.
+- **Breaking:** `ColumnExpression.ResultType` no longer exposes a public or protected setter (#1165).
+  Trusted internal subclasses use a private protected setter; `ColumnExpression` remains a public
+  expression value type for the QueryFrame DSL, not a supported external subclassing seam.
 
 ## [1.5.4] - 2026-11-25
 
