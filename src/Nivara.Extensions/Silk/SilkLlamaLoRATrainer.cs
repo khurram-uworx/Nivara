@@ -40,7 +40,7 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         SilkLlamaLoRATarget Targets = SilkLlamaLoRATarget.Q | SilkLlamaLoRATarget.V,
         int ChunkVocab = 8192);
 
-    sealed class LoraPair
+    public sealed class LoraPair
     {
         public required nint A; // [in, rank]
         public required nint B; // [rank, out]
@@ -54,7 +54,7 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         public required int OutFeatures;
     }
 
-    sealed class LayerWeights
+    public sealed class LayerWeights
     {
         public required nint InputNormW;
         public required nint PostNormW;

@@ -24,7 +24,7 @@ namespace Nivara.Primitives;
 /// through to the exact <c>TensorPrimitives</c> call, bit-identical to the
 /// pre-Phase-1 behavior.
 /// </remarks>
-public static class WidenPrimitives
+static class WidenPrimitives
 {
     /// <summary>
     /// Length gate: widening is only worthwhile above this threshold — the probe

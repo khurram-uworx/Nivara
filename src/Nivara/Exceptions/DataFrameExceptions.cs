@@ -6,7 +6,7 @@ namespace Nivara.Exceptions;
 /// <summary>
 /// Base exception for all DataFrame operations
 /// </summary>
-public abstract class DataFrameException : Exception
+abstract class DataFrameException : Exception
 {
     /// <summary>
     /// Initializes a new instance of DataFrameException
@@ -88,7 +88,7 @@ public abstract class DataFrameException : Exception
 /// <summary>
 /// Exception thrown when DataFrame join operations fail
 /// </summary>
-public sealed class JoinException : DataFrameException
+sealed class JoinException : DataFrameException
 {
     /// <summary>
     /// Initializes a new instance of JoinException
@@ -175,7 +175,7 @@ public sealed class JoinException : DataFrameException
 /// <summary>
 /// Represents a schema mismatch between expected and actual schemas
 /// </summary>
-public sealed class SchemaMismatch
+sealed class SchemaMismatch
 {
     /// <summary>
     /// Initializes a new instance of SchemaMismatch
@@ -230,7 +230,7 @@ public sealed class SchemaMismatch
 /// <summary>
 /// Defines the types of schema mismatches that can occur
 /// </summary>
-public enum SchemaMismatchType
+enum SchemaMismatchType
 {
     /// <summary>
     /// A column is missing from the actual schema

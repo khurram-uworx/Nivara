@@ -3,7 +3,7 @@ namespace Nivara.IO;
 /// <summary>
 /// Base exception for all Nivara I/O operations
 /// </summary>
-public class NivaraIOException : Exception
+class NivaraIOException : Exception
 {
     /// <summary>
     /// Initializes a new instance of NivaraIOException
@@ -59,7 +59,7 @@ public class NivaraIOException : Exception
 /// <summary>
 /// Exception thrown when an unsupported type is encountered during I/O operations
 /// </summary>
-public sealed class UnsupportedTypeException : NivaraIOException
+sealed class UnsupportedTypeException : NivaraIOException
 {
     /// <summary>
     /// Initializes a new instance of UnsupportedTypeException
@@ -109,7 +109,7 @@ public sealed class UnsupportedTypeException : NivaraIOException
 /// <summary>
 /// Exception thrown when schema validation fails during I/O operations
 /// </summary>
-public sealed class DataSchemaValidationException : NivaraIOException
+sealed class DataSchemaValidationException : NivaraIOException
 {
     /// <summary>
     /// Initializes a new instance of <see cref="DataSchemaValidationException"/>
@@ -152,7 +152,7 @@ public sealed class DataSchemaValidationException : NivaraIOException
 /// <summary>
 /// Exception thrown when data corruption is detected during I/O operations
 /// </summary>
-public sealed class DataCorruptionException : NivaraIOException
+sealed class DataCorruptionException : NivaraIOException
 {
     /// <summary>
     /// Initializes a new instance of DataCorruptionException

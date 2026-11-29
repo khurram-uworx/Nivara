@@ -10,7 +10,7 @@ namespace Nivara.AutoDiff.Serialization;
 /// Serializes and deserializes LoRA adapter-only files containing the trainable
 /// <c>A</c>/<c>B</c> tensors and adapter metadata, without base weights.
 /// </summary>
-public static class LoraAdapterSerializer
+static class LoraAdapterSerializer
 {
     public const string AdapterFormat = "nivara-lora-adapter-v1";
 

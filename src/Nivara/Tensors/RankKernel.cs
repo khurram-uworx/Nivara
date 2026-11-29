@@ -6,7 +6,7 @@ namespace Nivara.Tensors;
 /// <summary>
 /// Identifies a rank-family window function.
 /// </summary>
-public enum RankKind
+enum RankKind
 {
     /// <summary>
     /// Sequential number per partition: 1, 2, 3, ... with no ties.

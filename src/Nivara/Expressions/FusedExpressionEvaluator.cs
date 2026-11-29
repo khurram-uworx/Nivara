@@ -780,7 +780,7 @@ sealed class FusedExpressionEvaluator
             => FusedKernel.Evaluate<T>(plan, chunkSize);
     }
 
-    delegate IColumn FusedNodeTreeInvoker(KernelPlan plan, int? chunkSize);
+    public delegate IColumn FusedNodeTreeInvoker(KernelPlan plan, int? chunkSize);
 
     /// <summary>
     /// Delegate cache for the generic node-tree runner. Bounded by the closed-generic type universe
@@ -838,7 +838,7 @@ sealed class FusedExpressionEvaluator
         }
     }
 
-    delegate IColumn TensorPrimitivesInvoker(KernelPlan plan, int? chunkSize);
+    public delegate IColumn TensorPrimitivesInvoker(KernelPlan plan, int? chunkSize);
 
     /// <summary>
     /// Delegate cache for the TensorPrimitives runner. Bounded by the closed-generic type universe

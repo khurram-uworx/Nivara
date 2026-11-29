@@ -13,7 +13,7 @@ namespace Nivara.AutoDiff.Training;
 /// backpropagates each chunk, sums the gradients, applies a single optimizer step, and reports
 /// per-epoch metrics including the summed-gradient norm.
 /// </summary>
-public class DataParallelTrainer<T> : IDisposable where T : struct, IFloatingPointIeee754<T>
+class DataParallelTrainer<T> : IDisposable where T : struct, IFloatingPointIeee754<T>
 {
     readonly Module<T> model;
     readonly DataLoader<T> loader;

@@ -420,7 +420,7 @@ public sealed partial class SilkModernBertGpuRunner : IDisposable
 
     void Release(nint buffer) => runtime.Release(buffer);
 
-    sealed class LayerWeights : IDisposable
+    public sealed class LayerWeights : IDisposable
     {
         readonly SilkRuntime runtime;
         public readonly nint Wqkv;

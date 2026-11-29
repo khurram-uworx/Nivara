@@ -20,7 +20,7 @@ public enum BertGpuNaming
 /// styles map to the same layer roles, so a runner is config-driven across the BERT family.
 /// Shared so every GPU backend derives the same keys from the same place.
 /// </summary>
-public static class BertGpuKeys
+static class BertGpuKeys
 {
     public static string Embeddings(BertGpuNaming naming)
         => naming == BertGpuNaming.Bert ? "embeddings" : "distilbert.embeddings";

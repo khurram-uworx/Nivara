@@ -12,7 +12,7 @@ namespace Nivara.Tensors;
 /// <paramref name="nullHandler"/> replaces each null so it participates in the computation.
 /// </para>
 /// </summary>
-public static class WindowFunctions
+static class WindowFunctions
 {
     // ── Cumulative ──
 

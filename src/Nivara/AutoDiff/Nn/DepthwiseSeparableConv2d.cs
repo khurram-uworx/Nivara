@@ -7,7 +7,7 @@ namespace Nivara.AutoDiff.Nn;
 /// MobileNet-style depthwise separable convolution: a per-channel depthwise convolution
 /// followed by a 1×1 pointwise convolution, with a ReLU between the two stages.
 /// </summary>
-public sealed class DepthwiseSeparableConv2d<T> : Module<T> where T : struct, IFloatingPointIeee754<T>
+sealed class DepthwiseSeparableConv2d<T> : Module<T> where T : struct, IFloatingPointIeee754<T>
 {
     readonly Conv2d<T> depthwise;
     readonly Conv2d<T> pointwise;

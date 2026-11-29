@@ -13,7 +13,7 @@ namespace Nivara.AutoDiff.Nn;
 /// This mirrors the <c>LlamaDecoderLayer</c> used by SmolLM and the Llama family. Output
 /// shape equals the input shape <c>[L, hiddenSize]</c>.
 /// </summary>
-public class LlamaDecoderBlock<TModel, TWeight> : Module<TModel> where TModel : struct, IFloatingPointIeee754<TModel> where TWeight : struct, IFloatingPointIeee754<TWeight>
+class LlamaDecoderBlock<TModel, TWeight> : Module<TModel> where TModel : struct, IFloatingPointIeee754<TModel> where TWeight : struct, IFloatingPointIeee754<TWeight>
 {
     readonly int hiddenSize;
     readonly int intermediateSize;

@@ -4,7 +4,7 @@ namespace Nivara;
 /// The result of splitting a frame into a training and a test part.
 /// Supports both property access (<c>Train</c>/<c>Test</c>) and tuple deconstruction.
 /// </summary>
-public sealed class TrainTestSplit
+sealed class TrainTestSplit
 {
     public TrainTestSplit(NivaraFrame train, NivaraFrame test)
     {
@@ -214,7 +214,7 @@ internal static class FrameDatasetCore
 /// <summary>
 /// Extension methods exposing frame-level dataset operations directly on <see cref="NivaraFrame"/>.
 /// </summary>
-public static class DatasetExtensions
+static class DatasetExtensions
 {
     public static TrainTestSplit SplitTrainTest(this NivaraFrame frame, double fraction = 0.2, int? seed = null)
         => FrameDatasetCore.SplitTrainTest(frame, fraction, seed);
@@ -248,7 +248,7 @@ public static class DatasetExtensions
 }
 
 /// <summary>Static entry point mirroring <see cref="DatasetExtensions"/>.</summary>
-public static class Dataset
+static class Dataset
 {
     public static TrainTestSplit SplitTrainTest(NivaraFrame frame, double fraction = 0.2, int? seed = null)
         => FrameDatasetCore.SplitTrainTest(frame, fraction, seed);
@@ -273,7 +273,7 @@ public static class Dataset
 }
 
 /// <summary>Alias static entry point.</summary>
-public static class Datasets
+static class Datasets
 {
     public static TrainTestSplit SplitTrainTest(NivaraFrame frame, double fraction = 0.2, int? seed = null)
         => FrameDatasetCore.SplitTrainTest(frame, fraction, seed);
@@ -298,7 +298,7 @@ public static class Datasets
 }
 
 /// <summary>Alias static entry point.</summary>
-public static class NivaraDataset
+static class NivaraDataset
 {
     public static TrainTestSplit SplitTrainTest(NivaraFrame frame, double fraction = 0.2, int? seed = null)
         => FrameDatasetCore.SplitTrainTest(frame, fraction, seed);
@@ -323,7 +323,7 @@ public static class NivaraDataset
 }
 
 /// <summary>Alias static entry point.</summary>
-public static class FrameDataset
+static class FrameDataset
 {
     public static TrainTestSplit SplitTrainTest(NivaraFrame frame, double fraction = 0.2, int? seed = null)
         => FrameDatasetCore.SplitTrainTest(frame, fraction, seed);

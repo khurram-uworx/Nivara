@@ -6,7 +6,7 @@ namespace Nivara.Tensors;
 /// <summary>
 /// Null-aware column reductions.
 /// </summary>
-public static class NivaraTensorExtensions
+static class NivaraTensorExtensions
 {
     // ── Column-level terminal reductions ──
 

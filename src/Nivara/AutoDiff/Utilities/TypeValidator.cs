@@ -7,7 +7,7 @@ namespace Nivara.AutoDiff.Utilities;
 /// Provides compile-time and runtime type validation for automatic differentiation operations.
 /// Ensures that only supported numeric types are used with GradTensor operations.
 /// </summary>
-public static class TypeValidator
+static class TypeValidator
 {
     /// <summary>
     /// Validates that the specified type is supported for automatic differentiation.

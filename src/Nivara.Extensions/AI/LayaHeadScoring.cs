@@ -11,7 +11,7 @@ namespace Nivara.AI;
 /// copy. That is what lets the GPU gate (docs/LAYA.md) treat the four features as identical by
 /// construction on both sides, leaving the comparison to measure only the device math.
 /// </remarks>
-public static class LayaHeadScoring
+static class LayaHeadScoring
 {
     /// <summary>
     /// A 1-D key-padding mask of length <paramref name="seqLen"/>: 1 for the real tokens, 0 for the

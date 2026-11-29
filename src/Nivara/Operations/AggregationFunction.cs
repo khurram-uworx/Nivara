@@ -151,7 +151,7 @@ public abstract class AggregationFunction
 /// <summary>
 /// Count aggregation function that counts non-null values in each group
 /// </summary>
-public sealed class CountAggregation : AggregationFunction
+sealed class CountAggregation : AggregationFunction
 {
     /// <inheritdoc />
     public override string Name => "Count";
@@ -180,7 +180,7 @@ public sealed class CountAggregation : AggregationFunction
 /// Row-count aggregation function that counts every row in each group regardless of nulls.
 /// Maps to LINQ's <c>group.Count()</c> without a selector.
 /// </summary>
-public sealed class RowCountAggregation : AggregationFunction
+sealed class RowCountAggregation : AggregationFunction
 {
     /// <inheritdoc />
     public override string Name => "Count";
@@ -201,7 +201,7 @@ public sealed class RowCountAggregation : AggregationFunction
 /// <summary>
 /// Sum aggregation function that sums numeric values in each group using vectorized operations
 /// </summary>
-public sealed class SumAggregation : AggregationFunction
+sealed class SumAggregation : AggregationFunction
 {
     /// <inheritdoc />
     public override string Name => "Sum";
@@ -340,7 +340,7 @@ public sealed class SumAggregation : AggregationFunction
 /// <summary>
 /// Min aggregation function that finds the minimum value in each group
 /// </summary>
-public sealed class MinAggregation : AggregationFunction
+sealed class MinAggregation : AggregationFunction
 {
     /// <inheritdoc />
     public override string Name => "Min";
@@ -449,7 +449,7 @@ public sealed class MinAggregation : AggregationFunction
 /// <summary>
 /// Max aggregation function that finds the maximum value in each group
 /// </summary>
-public sealed class MaxAggregation : AggregationFunction
+sealed class MaxAggregation : AggregationFunction
 {
     /// <inheritdoc />
     public override string Name => "Max";
@@ -558,7 +558,7 @@ public sealed class MaxAggregation : AggregationFunction
 /// <summary>
 /// Mean (average) aggregation function that computes the arithmetic mean of numeric values in each group
 /// </summary>
-public sealed class MeanAggregation : AggregationFunction
+sealed class MeanAggregation : AggregationFunction
 {
     /// <inheritdoc />
     public override string Name => "Mean";
@@ -631,7 +631,7 @@ public sealed class MeanAggregation : AggregationFunction
 /// using linear interpolation (numpy/polars "linear", Hyndman-Fan type 7). Groups with no valid
 /// values aggregate to null, matching Mean/Min/Max.
 /// </summary>
-public sealed class QuantileAggregation : AggregationFunction
+sealed class QuantileAggregation : AggregationFunction
 {
     readonly double q;
 
@@ -689,7 +689,7 @@ public sealed class QuantileAggregation : AggregationFunction
 /// Median aggregation function that computes the 0.5 quantile of numeric values in each group
 /// using the same linear-interpolation definition as <see cref="QuantileAggregation"/>.
 /// </summary>
-public sealed class MedianAggregation : AggregationFunction
+sealed class MedianAggregation : AggregationFunction
 {
     /// <inheritdoc />
     public override string Name => "Median";
@@ -730,7 +730,7 @@ public sealed class MedianAggregation : AggregationFunction
 /// population standard deviation (divide by n), 1 is the sample standard deviation (divide by
 /// n - 1). Groups with no valid values aggregate to null.
 /// </summary>
-public sealed class StdDevAggregation : AggregationFunction
+sealed class StdDevAggregation : AggregationFunction
 {
     readonly int ddof;
 
@@ -789,7 +789,7 @@ public sealed class StdDevAggregation : AggregationFunction
 /// variance (divide by n), 1 is the sample variance (divide by n - 1). Groups with no valid
 /// values aggregate to null.
 /// </summary>
-public sealed class VarianceAggregation : AggregationFunction
+sealed class VarianceAggregation : AggregationFunction
 {
     readonly int ddof;
 
@@ -846,7 +846,7 @@ public sealed class VarianceAggregation : AggregationFunction
 /// <summary>
 /// Factory class for creating standard aggregation functions
 /// </summary>
-public static class AggregationFunctions
+static class AggregationFunctions
 {
     /// <summary>
     /// Creates a Count aggregation function

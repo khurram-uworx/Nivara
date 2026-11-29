@@ -13,7 +13,7 @@ namespace Nivara;
 /// types, and <c>Tensor.MatrixMultiply</c> (when it ships) is expected to replace the
 /// managed path without touching this interface.
 /// </remarks>
-public interface IGemmProvider
+interface IGemmProvider
 {
     /// <summary>
     /// C = A · (B or Bᵀ) for <see cref="float" />. <paramref name="bTransposed" />

@@ -1,6 +1,6 @@
 namespace Nivara.Silk;
 
-public sealed partial class SilkLayaHeadGpuRunner
+sealed partial class SilkLayaHeadGpuRunner
 {
     public SilkLayaHeadGpuRunner(
         SilkRuntime runtime,

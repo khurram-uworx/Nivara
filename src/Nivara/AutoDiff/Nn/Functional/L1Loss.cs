@@ -6,7 +6,7 @@ namespace Nivara.AutoDiff.Nn.Functional;
 /// <summary>
 /// Mean absolute (L1) error loss: <c>mean / sum |predictions - targets|</c>.
 /// </summary>
-public sealed class L1Loss<T> : Loss<T> where T : struct, IFloatingPointIeee754<T>
+sealed class L1Loss<T> : Loss<T> where T : struct, IFloatingPointIeee754<T>
 {
     /// <summary>
     /// Creates an L1 loss.

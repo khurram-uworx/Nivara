@@ -8,7 +8,7 @@ namespace Nivara.AutoDiff.Nn.Initializers;
 /// <c>std = sqrt(2 / (fanIn + fanOut))</c>, where fanIn/fanOut are the first two shape
 /// dimensions. No-op for tensors with fewer than two dimensions.
 /// </summary>
-public sealed class XavierNormalInitializer<T> : IInitializer<T> where T : struct, IFloatingPointIeee754<T>
+sealed class XavierNormalInitializer<T> : IInitializer<T> where T : struct, IFloatingPointIeee754<T>
 {
     /// <summary>A shared singleton instance drawing from <see cref="Random.Shared"/>.</summary>
     public static readonly XavierNormalInitializer<T> Instance = new();

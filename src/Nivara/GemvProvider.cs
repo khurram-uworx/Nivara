@@ -11,7 +11,7 @@ namespace Nivara;
 /// This is not <see cref="IGemmProvider" />. That contract stays dense GEMM with
 /// <c>aRows &gt; 1</c>. Half, BFloat16, and a zero inner dimension stay on the managed path.
 /// </remarks>
-public interface IGemvProvider
+interface IGemvProvider
 {
     /// <summary>
     /// y[j] = dot(x, A[j, :]). <paramref name="a" /> is row-major <c>[n x k]</c>.

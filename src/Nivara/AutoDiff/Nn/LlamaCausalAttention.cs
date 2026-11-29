@@ -11,7 +11,7 @@ namespace Nivara.AutoDiff.Nn;
 /// heads are repeated so all heads align on the shared-head attention path. This mirrors
 /// the <c>LlamaAttention</c> structure used by SmolLM and the Llama family.
 /// </summary>
-public class LlamaCausalAttention<TModel, TWeight> : Module<TModel> where TModel : struct, IFloatingPointIeee754<TModel> where TWeight : struct, IFloatingPointIeee754<TWeight>
+class LlamaCausalAttention<TModel, TWeight> : Module<TModel> where TModel : struct, IFloatingPointIeee754<TModel> where TWeight : struct, IFloatingPointIeee754<TWeight>
 {
     readonly int hiddenSize;
     readonly int numHeads;

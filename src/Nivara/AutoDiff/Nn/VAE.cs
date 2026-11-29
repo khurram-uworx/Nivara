@@ -9,7 +9,7 @@ namespace Nivara.AutoDiff.Nn;
 /// log-variance, samples a latent via the reparameterization trick, and decodes it back to the
 /// input space. Supports β-VAE weighting and KL-annealing loss modes.
 /// </summary>
-public sealed class VAE<T> : Module<T>, IMultipleInputModule<T> where T : struct, IFloatingPointIeee754<T>
+sealed class VAE<T> : Module<T>, IMultipleInputModule<T> where T : struct, IFloatingPointIeee754<T>
 {
     readonly Linear<T> encoderLayer1;
     readonly Linear<T> encoderLayer2;

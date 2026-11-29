@@ -8,7 +8,7 @@ namespace Nivara.AutoDiff.Nn.Initializers;
 /// <c>[-bound, bound]</c> with <c>bound = 1 / sqrt(fanIn)</c>, where fanIn is the second
 /// shape dimension. No-op for tensors with fewer than two dimensions.
 /// </summary>
-public sealed class PyTorchDefaultInitializer<T> : IInitializer<T> where T : struct, IFloatingPointIeee754<T>
+sealed class PyTorchDefaultInitializer<T> : IInitializer<T> where T : struct, IFloatingPointIeee754<T>
 {
     /// <summary>A shared singleton instance drawing from <see cref="Random.Shared"/>.</summary>
     public static readonly PyTorchDefaultInitializer<T> Instance = new();

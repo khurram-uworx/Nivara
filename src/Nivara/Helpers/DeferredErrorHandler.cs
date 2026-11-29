@@ -6,7 +6,7 @@ namespace Nivara.Helpers;
 /// <summary>
 /// Represents a deferred error with context information
 /// </summary>
-public sealed class DeferredError
+sealed class DeferredError
 {
     /// <summary>
     /// Initializes a new instance of DeferredError
@@ -57,7 +57,7 @@ public sealed class DeferredError
 /// Handles deferred error reporting for lazy operations.
 /// Allows errors to be captured during query building and reported during execution.
 /// </summary>
-public sealed class DeferredErrorHandler
+sealed class DeferredErrorHandler
 {
     readonly List<DeferredError> deferredErrors;
     readonly object lockObject;

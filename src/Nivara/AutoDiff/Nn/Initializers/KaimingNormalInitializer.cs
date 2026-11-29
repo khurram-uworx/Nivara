@@ -7,7 +7,7 @@ namespace Nivara.AutoDiff.Nn.Initializers;
 /// Kaiming/He normal initializer: values drawn from a Gaussian with std <c>sqrt(2 / fanIn)</c>,
 /// where fanIn is the second shape dimension. No-op for tensors with fewer than two dimensions.
 /// </summary>
-public sealed class KaimingNormalInitializer<T> : IInitializer<T> where T : struct, IFloatingPointIeee754<T>
+sealed class KaimingNormalInitializer<T> : IInitializer<T> where T : struct, IFloatingPointIeee754<T>
 {
     /// <summary>A shared singleton instance drawing from <see cref="Random.Shared"/>.</summary>
     public static readonly KaimingNormalInitializer<T> Instance = new();

@@ -9,7 +9,7 @@ namespace Nivara.Silk;
 /// <c>LayaHeadGpuRunner</c>. Norms are biased and use eps 1e-5, not the encoder's.
 /// The four act-head features stay on <see cref="LayaHeadScoring"/>.
 /// </summary>
-public sealed partial class SilkLayaHeadGpuRunner : IDisposable
+sealed partial class SilkLayaHeadGpuRunner : IDisposable
 {
     readonly SilkRuntime runtime;
     readonly int hiddenDim;
@@ -586,7 +586,7 @@ public sealed partial class SilkLayaHeadGpuRunner : IDisposable
 
     void Release(SilkRuntime.SilkBuffer buffer) => runtime.Release(buffer.Handle);
 
-    sealed class LayerWeights : IDisposable
+    public sealed class LayerWeights : IDisposable
     {
         readonly SilkRuntime runtime;
         public readonly nint Norm1W;

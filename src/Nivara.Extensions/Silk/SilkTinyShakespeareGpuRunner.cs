@@ -6,7 +6,7 @@ namespace Nivara.Silk;
 /// per-layer LayerNorm (x2), bias-free Q/K/V/O GEMMs, causal GQA attention (numKvHeads == numHeads),
 /// GELU MLP (GemmGelu + Gemm), tied LM head via the transposed token embedding.
 /// </summary>
-public sealed class SilkTinyShakespeareGpuRunner : IDisposable
+sealed class SilkTinyShakespeareGpuRunner : IDisposable
 {
     readonly SilkRuntime runtime;
     readonly TinyShakespeareConfig config;
@@ -275,7 +275,7 @@ public sealed class SilkTinyShakespeareGpuRunner : IDisposable
         if (finalNormB != 0) runtime.Release(finalNormB);
     }
 
-    sealed class LayerWeights
+    public sealed class LayerWeights
     {
         public nint Ln1W, Ln1B;
         public nint Ln2W, Ln2B;

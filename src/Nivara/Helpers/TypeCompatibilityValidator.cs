@@ -7,7 +7,7 @@ namespace Nivara.Helpers;
 /// Provides comprehensive type compatibility validation for operations and expressions.
 /// Ensures type safety across all query operations and frame manipulations.
 /// </summary>
-public static class TypeCompatibilityValidator
+static class TypeCompatibilityValidator
 {
     /// <summary>
     /// Validates that two types are compatible for arithmetic operations
@@ -331,7 +331,7 @@ public static class TypeCompatibilityValidator
 /// <summary>
 /// Defines the type compatibility requirements for operations
 /// </summary>
-public enum TypeCompatibilityRequirement
+enum TypeCompatibilityRequirement
 {
     /// <summary>
     /// All columns must have exactly the same type

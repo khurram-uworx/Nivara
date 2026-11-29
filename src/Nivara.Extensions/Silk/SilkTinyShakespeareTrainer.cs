@@ -107,7 +107,7 @@ public sealed class SilkTinyShakespeareTrainer : IDisposable
     // parameter list for adam/zero-grad
     readonly List<Param> parameters = new();
 
-    sealed class Param
+    public sealed class Param
     {
         public nint Weight;
         public nint Grad;

@@ -6,7 +6,7 @@ namespace Nivara.AutoDiff.Exceptions;
 /// Base exception for all automatic differentiation errors.
 /// Provides detailed context about the operation, tensor shapes, and debugging information.
 /// </summary>
-public class AutoGradException : Exception
+class AutoGradException : Exception
 {
     /// <summary>
     /// Initializes a new instance of AutoGradException
@@ -94,7 +94,7 @@ public class AutoGradException : Exception
 /// Exception thrown when tensor shapes are incompatible for an operation.
 /// Provides detailed information about expected vs actual shapes.
 /// </summary>
-public sealed class ShapeIncompatibilityException : AutoGradException
+sealed class ShapeIncompatibilityException : AutoGradException
 {
     /// <summary>
     /// Initializes a new instance of ShapeIncompatibilityException

@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace Nivara.Silk;
 
-public sealed class SilkModernBertSession : IModernBertGpuSession
+sealed class SilkModernBertSession : IModernBertGpuSession
 {
     readonly SilkRuntime runtime;
     readonly SilkModernBertGpuRunner runner;

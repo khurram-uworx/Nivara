@@ -1,6 +1,6 @@
 namespace Nivara.Query;
 
-public static class OperationType
+static class OperationType
 {
     public const string Filter = "Filter";
     public const string Select = "Select";
