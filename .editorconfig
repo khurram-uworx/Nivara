@@ -119,6 +119,11 @@ dotnet_diagnostic.CS8602.severity = warning  # Dereference of a possibly null re
 dotnet_diagnostic.CS8603.severity = warning  # Possible null reference return
 dotnet_diagnostic.CS8604.severity = warning  # Possible null reference argument
 
+# Public API analyzer - pre-existing baseline violations tracked separately from #1165
+dotnet_diagnostic.RS0026.severity = none  # Multiple public overloads with optional parameters (pre-existing)
+dotnet_diagnostic.RS0027.severity = none  # Optional-parameter overload ordering (pre-existing)
+dotnet_diagnostic.RS0041.severity = none  # Oblivious reference types in existing public API (baseline; annotate incrementally)
+
 # Remove unused parameters and private members
 dotnet_diagnostic.IDE0060.severity = suggestion  # Remove unused parameters
 dotnet_diagnostic.IDE0051.severity = suggestion  # Remove unused private member
