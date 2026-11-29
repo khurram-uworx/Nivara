@@ -47,3 +47,30 @@ jobs:
       with:
         files: '**/coverage.cobertura.xml'
         fail_ci_if_error: false
+
+    - name: Pack smoke check
+      run: |
+        dotnet pack src/Nivara/Nivara.csproj --no-build --configuration Release -o artifacts/packages -p:PackageVersion=0.0.0-ci
+        dotnet pack src/Nivara.Extensions/Nivara.Extensions.csproj --no-build --configuration Release -o artifacts/packages -p:PackageVersion=0.0.0-ci
+
+    - name: Verify package contents
+      run: |
+        python - <<'PY'
+        import sys, zipfile
+        packages = {
+          "artifacts/packages/Nivara.0.0.0-ci.nupkg": ["lib/net11.0/Nivara.dll", "lib/net11.0/Nivara.xml", "README.md", "icon.png"],
+          "artifacts/packages/Nivara.Extensions.0.0.0-ci.nupkg": ["lib/net11.0/Nivara.Extensions.dll", "lib/net11.0/Nivara.Extensions.xml", "README.md", "icon.png"],
+        }
+        errors = []
+        for pkg, required in packages.items():
+          with zipfile.ZipFile(pkg) as z:
+            names = set(z.namelist())
+          missing = [r for r in required if r not in names]
+          if missing:
+            errors.append(f"{pkg}: missing {missing}")
+          else:
+            print(f"OK {pkg}")
+        if errors:
+          print("\n".join(errors))
+          sys.exit(1)
+        PY
