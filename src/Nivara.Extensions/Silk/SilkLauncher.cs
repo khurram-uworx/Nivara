@@ -412,6 +412,28 @@ internal static class SilkLauncher
         Linear(runtime, SilkKernels.RotaryQk, rows * (numHeadsQ + numHeadsK) * halfDim);
     }
 
+    /// <summary>Fused Q+K bias add + half-split RoPE in one dispatch (#1461 prefill path).</summary>
+    public static void RotaryQkBias(
+        SilkRuntime runtime, nint q, nint k, nint biasQ, nint biasK, nint posIds, nint cos, nint sin,
+        int rows, int numHeadsQ, int numHeadsK, int headDim, int halfDim, bool hasBias)
+    {
+        runtime.SetBuffer(SilkKernels.RotaryQkBias, 0, q);
+        runtime.SetBuffer(SilkKernels.RotaryQkBias, 1, k);
+        runtime.SetBuffer(SilkKernels.RotaryQkBias, 2, biasQ);
+        runtime.SetBuffer(SilkKernels.RotaryQkBias, 3, biasK);
+        runtime.SetBuffer(SilkKernels.RotaryQkBias, 4, posIds);
+        runtime.SetBuffer(SilkKernels.RotaryQkBias, 5, cos);
+        runtime.SetBuffer(SilkKernels.RotaryQkBias, 6, sin);
+        runtime.SetBuffer(SilkKernels.RotaryQkBias, 7, q);
+        runtime.SetBuffer(SilkKernels.RotaryQkBias, 8, k);
+        runtime.SetUInt32(SilkKernels.RotaryQkBias, 9, (uint)rows);
+        runtime.SetUInt32(SilkKernels.RotaryQkBias, 10, (uint)numHeadsQ);
+        runtime.SetUInt32(SilkKernels.RotaryQkBias, 11, (uint)numHeadsK);
+        runtime.SetUInt32(SilkKernels.RotaryQkBias, 12, (uint)headDim);
+        runtime.SetUInt32(SilkKernels.RotaryQkBias, 13, hasBias ? 1u : 0u);
+        Linear(runtime, SilkKernels.RotaryQkBias, rows * (numHeadsQ + numHeadsK) * halfDim);
+    }
+
     public static void GeGlu(SilkRuntime runtime, nint src, nint y, int rows, int intermediate)
     {
         runtime.SetBuffer(SilkKernels.GeGlu, 0, src);

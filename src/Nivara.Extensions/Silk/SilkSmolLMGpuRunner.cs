@@ -241,13 +241,9 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             GemmWithLora(normed.Handle, w.WkPrefill, w.KLora, k.Handle, seqLen, hiddenDim, kvDim);
             GemmWithLora(normed.Handle, w.WvPrefill, w.VLora, v.Handle, seqLen, hiddenDim, kvDim);
             if (qkvBias)
-            {
-                SilkLauncher.AddBias(runtime, q.Handle, w.QBias, q.Handle, seqLen, qDim);
-                SilkLauncher.AddBias(runtime, k.Handle, w.KBias, k.Handle, seqLen, kvDim);
                 SilkLauncher.AddBias(runtime, v.Handle, w.VBias, v.Handle, seqLen, kvDim);
-            }
-            // RoPE in place
-            SilkLauncher.RotaryQk(runtime, q.Handle, k.Handle, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, numHeads, numKvHeads, headDim, headDim / 2);
+            // RoPE in place (fused with Q/K bias when present, #1461)
+            SilkLauncher.RotaryQkBias(runtime, q.Handle, k.Handle, w.QBias, w.KBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, numHeads, numKvHeads, headDim, headDim / 2, qkvBias);
 
             // causal GQA attention -> context
             SilkLauncher.CausalGqaAttention(runtime, q.Handle, k.Handle, v.Handle, context.Handle, seqLen, numHeads, numKvHeads, headDim, scale);
@@ -351,12 +347,8 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             GemmWithLora(normed.Handle, w.WkPrefill, w.KLora, k.Handle, seqLen, hiddenDim, kvDim);
             GemmWithLora(normed.Handle, w.WvPrefill, w.VLora, v.Handle, seqLen, hiddenDim, kvDim);
             if (qkvBias)
-            {
-                SilkLauncher.AddBias(runtime, q.Handle, w.QBias, q.Handle, seqLen, qDim);
-                SilkLauncher.AddBias(runtime, k.Handle, w.KBias, k.Handle, seqLen, kvDim);
                 SilkLauncher.AddBias(runtime, v.Handle, w.VBias, v.Handle, seqLen, kvDim);
-            }
-            SilkLauncher.RotaryQk(runtime, q.Handle, k.Handle, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, numHeads, numKvHeads, headDim, headDim / 2);
+            SilkLauncher.RotaryQkBias(runtime, q.Handle, k.Handle, w.QBias, w.KBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, numHeads, numKvHeads, headDim, headDim / 2, qkvBias);
 
             SilkLauncher.CausalGqaAttention(runtime, q.Handle, k.Handle, v.Handle, context.Handle, seqLen, numHeads, numKvHeads, headDim, scale);
 
@@ -424,12 +416,8 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             GemmWithLora(normed.Handle, w.WkPrefill, w.KLora, k.Handle, seqLen, hiddenDim, kvDim);
             GemmWithLora(normed.Handle, w.WvPrefill, w.VLora, v.Handle, seqLen, hiddenDim, kvDim);
             if (qkvBias)
-            {
-                SilkLauncher.AddBias(runtime, q.Handle, w.QBias, q.Handle, seqLen, qDim);
-                SilkLauncher.AddBias(runtime, k.Handle, w.KBias, k.Handle, seqLen, kvDim);
                 SilkLauncher.AddBias(runtime, v.Handle, w.VBias, v.Handle, seqLen, kvDim);
-            }
-            SilkLauncher.RotaryQk(runtime, q.Handle, k.Handle, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, numHeads, numKvHeads, headDim, headDim / 2);
+            SilkLauncher.RotaryQkBias(runtime, q.Handle, k.Handle, w.QBias, w.KBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, numHeads, numKvHeads, headDim, headDim / 2, qkvBias);
 
             runtime.CopyBuffer(k.Handle, kCache[li], 0, 0, seqLen * kvDim);
             runtime.CopyBuffer(v.Handle, vCache[li], 0, 0, seqLen * kvDim);
@@ -723,12 +711,8 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             GemmWithLora(normed.Handle, w.WkPrefill, w.KLora, k.Handle, seqLen, hiddenDim, kvDim);
             GemmWithLora(normed.Handle, w.WvPrefill, w.VLora, v.Handle, seqLen, hiddenDim, kvDim);
             if (qkvBias)
-            {
-                SilkLauncher.AddBias(runtime, q.Handle, w.QBias, q.Handle, seqLen, qDim);
-                SilkLauncher.AddBias(runtime, k.Handle, w.KBias, k.Handle, seqLen, kvDim);
                 SilkLauncher.AddBias(runtime, v.Handle, w.VBias, v.Handle, seqLen, kvDim);
-            }
-            SilkLauncher.RotaryQk(runtime, q.Handle, k.Handle, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, numHeads, numKvHeads, headDim, headDim / 2);
+            SilkLauncher.RotaryQkBias(runtime, q.Handle, k.Handle, w.QBias, w.KBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, numHeads, numKvHeads, headDim, headDim / 2, qkvBias);
 
             // capture K/V (RoPE'd) into cache
             runtime.CopyBuffer(k.Handle, kCache[li], 0, 0, seqLen * kvDim);
