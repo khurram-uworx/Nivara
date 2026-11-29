@@ -33,6 +33,16 @@ captures to `release\v<version>\`:
 
 Never run it as a blocking foreground command (tool timeouts will kill it).
 
+## Runner smoke check (Windows)
+
+Before launching the canonical runner or any recovery run, validate that `release/run-benchmarks.cmd` parses and its argument/help path executes. Run from the repo root on Windows:
+
+```powershell
+cmd /c release\run-benchmarks.cmd --help; if ($LASTEXITCODE -ne 2) { throw "run-benchmarks.cmd smoke check failed: expected exit 2 (usage), got $LASTEXITCODE" }
+```
+
+Expected result: exit code `2` (usage path). This catches `cmd.exe` parse/syntax errors and argument-path regressions (including CRLF/LF batch-file issues) early. It does **not** run benchmark legs or prove model/data/tool dependencies.
+
 ## Failure and recovery
 
 The runner is leg-aware and continues remaining independent legs after a failure, then exits non-zero if any selected required leg failed or produced missing/empty expected artefacts.
@@ -85,6 +95,7 @@ python samples\Nivara.PerformanceTests\..\..\samples\NivaraInference\Python\rege
 - Never overwrite or repurpose a prior `release/<version>/` folder.
 - `release.cmd` at the repo root is commit noise and must never be committed; the
   committed runner here (`run-benchmarks.cmd`) is the canonical entry point.
+- **Batch-file line endings (CRLF):** `.gitattributes` is the source of truth — `*.cmd` and `*.bat` use `eol=crlf` because `cmd.exe` does not reliably parse LF-only batch files. Do not override that rule. If the smoke check fails unexpectedly, verify line endings with `git ls-files --eol -- release/run-benchmarks.cmd`.
 - Before publishing benchmark tables, run `python release/check-benchmark-rules.py` and fix any carried/cross-session ratio violations.
 - Silk captures must include OpenCL device/vendor and driver version (or explicitly `OpenCL driver: unavailable`).
 - BLAS captures must pass and record both `--threads` and `--blas-threads`; document deviations in artefact and PR.

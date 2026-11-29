@@ -161,6 +161,14 @@ kill them. The required procedure is:
 5. Parse the resulting files and update the README tables from them.
 6. Delete `release.cmd` before committing.
 
+**Runner smoke check (Windows, agent-run, required before benchmarks):** before launching the canonical runner or any recovery run, validate that `release/run-benchmarks.cmd` parses and its argument/help path executes. Run from the repo root on Windows:
+
+```powershell
+cmd /c release\run-benchmarks.cmd --help; if ($LASTEXITCODE -ne 2) { throw "run-benchmarks.cmd smoke check failed: expected exit 2 (usage), got $LASTEXITCODE" }
+```
+
+Expected result: exit code `2` (usage path). This catches `cmd.exe` parse/syntax errors and argument-path regressions (including CRLF/LF batch-file issues) early. It does **not** run benchmark legs, download models/data, or prove environment dependencies; treat it as a cheap pre-flight gate, then proceed with the canonical runner.
+
 **Canonical runner:** `release/run-benchmarks.cmd <version>` is committed and
 contains the full command set (core harness, NivaraIncident, NivaraInference
 CPU/Silk/BLAS, PyTorch references, NivaraFineTuning) writing to
@@ -188,10 +196,7 @@ for full usage and the table-regeneration helper workflow.
 4. Recovery reruns regenerate only the selected leg's owned artefact(s); unrelated existing artefacts are not overwritten. Aggregate capture files owned by a leg are regenerated for that leg rerun (no blind append duplication).
 5. If any required leg remains unfetched/failed, record the gap, reason, owner, and planned follow-up in the release PR/notes before treating the release prep as complete. Missing `status.txt` / non-zero exit remains a failed/incomplete run until resolved or explicitly waived by maintainers.
 
-Note: `.cmd`/`.bat` files are forced to CRLF by `.gitattributes` (`*.cmd text eol=crlf`)
-because `cmd.exe` does not parse LF-only batch files; do not override that rule. Keep
-any `echo`/`if` text inside parenthesised blocks free of unescaped `)` (escape as `^)`),
-or the block terminates early.
+**Batch-file line endings (CRLF):** `.gitattributes` is the source of truth — `*.cmd` and `*.bat` are forced to `eol=crlf` because `cmd.exe` does not reliably parse LF-only batch files. Do not remove or override that rule. When editing batch files, keep them CRLF and keep any `echo`/`if` text inside parenthesised blocks free of unescaped `)` (escape as `^)`), or the block terminates early. If the smoke check above fails unexpectedly, verify line endings first (`git ls-files --eol -- release/run-benchmarks.cmd`).
 
 The core harness JSON file should be committed as canonical evidence under
 `release/vX.Y.Z/nivara-perf.json` (see "Benchmark artefact policy"
