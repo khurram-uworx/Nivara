@@ -12,9 +12,16 @@ Parity requirement: validate parity with existing RoPE behavior, including GQA/h
 
 ## Grounding (G1) — do before implementation
 
-- [ ] Ground RoPE/GQA semantics against microsoft-learn / official docs as needed; confirm half-split RoPE pair layout and GQA head mapping assumptions.
-- [ ] Use code-memory MCP to confirm all RmsNormGemv/Gemm call sites and kernel variant surface in Silk SmolLM/Qwen paths.
-- [ ] Record any decision/red flag here and stop for human input before implementing.
+- [x] Confirmed RoPE/GQA semantics from existing implementation: `SilkKernels.cs:525-621` half-split RoPE, pair `(i, i+halfDim)`, `posIds[row]*halfDim + i`, GQA via `numHeadsQ` vs `numHeadsK`; `RotaryQk` already fuses Q+K dispatch (`a7947491`).
+- [x] Code-memory/code scan confirmed RmsNormGemv variants in `SilkLauncher.cs`: f32, subgroup f32, bf16, subgroup bf16, int8, subgroup int8 (6 variants). SmolLM/Qwen decode wrappers dispatch to subgroup bf16/f32/int8 paths; LoRA-present fallback splits into norm+gemm+bias+separate RoPE.
+- [x] Human scope decision: **Decode + prefill** (user selected). Decode is primary dispatch-bound win; prefill GEMM-epilogue fusion is larger surface - implement pragmatically, keep parity.
+
+## Decisions / red flags (G1)
+
+- Decode fusion: add RoPE-aware RmsNormGemv kernels/launchers for all 6 variants; pair-based Q/K output (4 lower + 4 upper dot products per lane, shared normed[k]) to avoid separate RotaryQk dispatch and Q/K read-write pass.
+- LoRA fallback: when decode RmsNormGemv wrapper falls back to separate norm+gemm+lora+bias, keep RotaryQk (or apply RoPE explicitly) - no behavior change.
+- Prefill: user requested prefill too. Q/K GEMM epilogue RoPE fusion is complex due to tiled GEMM pair layout; evaluate during implementation. If full GEMM epilogue fusion is too invasive, add a fused bias+RoPE QK dispatch as minimal prefill fusion and record follow-up issue for GEMM-epilogue fusion. **Flag:** I will confirm prefill approach after decode lands.
+- BLOCK=4, GEMVCOLS=128, GEMVLANES=32, STAGED_NORM_MAX=4096; headDim 64/128 => halfDim divisible by BLOCK. Guard/assume even headDim.
 
 ## Proposed changes
 
