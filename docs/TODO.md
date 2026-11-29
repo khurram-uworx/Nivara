@@ -17,15 +17,16 @@ Issue #1176 (medium, review, milestone 1.5.5) reports packaging/build reproducib
 
 Issue #1164 (medium, review, milestone 1.5.5) reports XML docs not shipped: `GenerateDocumentationFile` not set, no `*.xml` in build/package output despite 302 public types having XML comments. #1176 acceptance already requires package-content assertion including XML docs.
 
-## Grounding (G1) - to complete before implementation
+## Grounding (G1) - complete before implementation
 
 - [x] Read #1176 and #1164 via `gh issue view --repo khurram-uworx/Nivara`.
 - [x] Verified current tree state (csproj/props/yml/RELEASING/AGENTS, no global.json/Directory.Packages.props/NuGet.config/lock files).
 - [x] Queried microsoft-learn MCP: Central Package Management, global.json, PackageReference lock files, package validation (EnablePackageValidation/baseline), dotnet pack/push/GeneratePackageOnBuild/skip-duplicate.
-- [ ] Use code-memory MCP to assess blast radius around build/pack/publish/test infrastructure and any code expecting package layout (if any).
-- [ ] Confirm lock-file decision for shipped library projects against MS Learn guidance (MS Learn: check in lock files for apps/executables; do not check in for library/common-code projects not shipped/depended on by others as lock input; Nivara ships libraries but issue acceptance explicitly requires committed lock files + CI locked mode). **Decision point: follow issue acceptance as written, document rationale; escalate if maintainer prefers narrower scope.**
-- [ ] Confirm CS1591 scope: enable GenerateDocumentationFile repo-wide; either fix warnings or add targeted `NoWarn=$(NoWarn);CS1591` with tracking issue (#1164 remains open for burn-down if waived). **Decision point: keep #1164 open for burn-down if waived.**
-- [ ] Confirm PackageIcon asset approach (no existing icon in repo; create `assets/icon.png` 128x128, simple/generated, or ask maintainer). **Decision point.**
+- [x] Used code-memory MCP (`sql_query`) to inspect indexed records; packaging files are primarily MSBuild/YAML/docs (not symbol-indexed) so authoritative blast radius came from grep/read of csproj/props/yml/docs.
+- [x] **Decision (human, 2026-11-29): lock files scoped to `src/` only** (`src/Nivara`, `src/Nivara.Extensions`). Rationale: MS Learn cautions against committing lock files for shipped library/common-code projects; user chose narrower scope. Note: this is a deliberate deviation from #1176 acceptance criterion 4 literal wording ("packages.lock.json files are committed..."); PR will call it out explicitly.
+- [x] **Decision (human, 2026-11-29): create placeholder package icon** at `assets/icon.png` (128x128).
+- [x] **Decision (agent default, escalate if objection): CS1591** — enable `GenerateDocumentationFile=true`; if warnings are noisy, add `NoWarn=$(NoWarn);CS1591` and keep #1164 open for burn-down. Do not close #1164 unless all its acceptance criteria are met.
+- [x] **Decision (agent default): PackageValidationBaselineVersion** — use `1.5.4` (latest published stable tag/release) unless validation proves unsuitable; document if changed.
 
 ### Microsoft Learn grounding notes
 
@@ -83,12 +84,12 @@ Issue #1164 (medium, review, milestone 1.5.5) reports XML docs not shipped: `Gen
 - Add `NuGet.config`? Issue says "No NuGet.config, no lock file..." and affected area includes `NuGet.config (new)`. CPM may emit NU1507 with multiple sources; add a minimal `NuGet.config` mapping nuget.org if needed, or at least document. Check existing nuget sources/default behavior.
 - Verify restore/build/test after migration.
 
-### D. Lock files
+### D. Lock files (scoped per G1 decision)
 
-- `Directory.Build.props` (or appropriate scope): `<RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>`.
-- CI: `dotnet restore --locked-mode` (or `-p:RestoreLockedMode=true` in CI). Decide scope - all projects or only src? Issue says "packages.lock.json files are committed and CI restores in locked mode".
-- Generate and commit `packages.lock.json` for projects. Ensure they are not ignored.
-- Document the library-lock-file nuance in AGENTS.md/RELEASING.md if needed.
+- Enable `RestorePackagesWithLockFile` for `src/Nivara` and `src/Nivara.Extensions` only (user decision; MS Learn library nuance). Do **not** enable repo-wide by default unless revisited.
+- CI: `dotnet restore --locked-mode` for the solution is acceptable if only src projects have lock files? Verify: locked mode applies to projects with lock files; projects without lock files behave normally. Confirm during implementation.
+- Generate and commit `src/Nivara/packages.lock.json` and `src/Nivara.Extensions/packages.lock.json`.
+- Document the deliberate deviation from #1176 criterion 4 literal scope in PR and in AGENTS/RELEASING as appropriate.
 
 ### E. Pack/build hygiene
 
