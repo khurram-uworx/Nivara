@@ -74,9 +74,9 @@
       },
       "Parquet.Net": {
         "type": "Direct",
-        "requested": "[6.1.1-pre.1, )",
-        "resolved": "6.1.1-pre.1",
-        "contentHash": "59GLeCYYk/AntnpMo2uxrV3aaaP1R9h4wSn9SSxXj1Hk47mUBxcA52lDkxea5y/bA2GCraYFiYxhJVv/hD0lvQ==",
+        "requested": "[6.1.0, )",
+        "resolved": "6.1.0",
+        "contentHash": "tnDAKvPH1d+rBPzE8y0/yz4lRqrOrdk06mhDRXM9WigS2VnSneb8EaIGPxv+kLsp13NX5Pzpg7NcfFw4EpPPDQ==",
         "dependencies": {
           "CommunityToolkit.HighPerformance": "8.4.2",
           "K4os.Compression.LZ4": "1.3.8",
