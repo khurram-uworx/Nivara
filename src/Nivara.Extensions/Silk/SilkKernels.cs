@@ -132,6 +132,7 @@ internal static class SilkKernels
 
     // SmolLM (Llama-family causal LM) kernels.
     public const string RmsNorm = "rms_norm";
+    public const string RmsNormResidual = "rms_norm_residual";
     public const string RmsNormLmHead = "rms_norm_lm_head";
     public const string RmsNormLmHeadBf16 = "rms_norm_lm_head_bf16";
     public const string RmsNormLmHeadF16 = "rms_norm_lm_head_f16";
@@ -201,6 +202,7 @@ internal static class SilkKernels
     public const string LayerNormBackward = "layer_norm_backward";
     public const string LayerNormBackwardBf16Act = "layer_norm_backward_bf16_act";
     public const string RmsNormBackward = "rms_norm_backward";
+    public const string RmsNormBackwardResidual = "rms_norm_backward_residual";
     public const string ColSum = "col_sum";
     public const string ColSumBf16Act = "col_sum_bf16_act";
     public const string Fill = "fill";
@@ -237,11 +239,11 @@ internal static class SilkKernels
     /// <summary>Every kernel the translation unit defines, in build order.</summary>
     public static readonly string[] KernelNames =
     [
-         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, DecodeGqaAttention, ArgMax,        GemmAdd, GemmGemvAdd, GemmGemvAddBf16, GemmGemvAddInt8, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvInt8, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8,
+         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, DecodeGqaAttention, ArgMax,        GemmAdd, GemmGemvAdd, GemmGemvAddBf16, GemmGemvAddInt8, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvInt8, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8,
         DecodeGqaAttentionOprojFused,
         Conv2d, BatchNormEval, Relu, Relu6, MaxPool2d, AdaptiveAvgPool2d,
         GroupedHashReducePartial, GroupedMultiStatReducePartial, RollingMean, RollingMax, RollingMin,
-        GemmNt, GemmNtBf16, GemmNtResidual, GemmNtResidualBf16, GemmTn, GemmTnBf16, ReluBackward, GeluBackward, GeluBackwardBf16Act, LayerNormBackward, LayerNormBackwardBf16Act, RmsNormBackward, ColSum, ColSumBf16Act, Fill,
+        GemmNt, GemmNtBf16, GemmNtResidual, GemmNtResidualBf16, GemmTn, GemmTnBf16, ReluBackward, GeluBackward, GeluBackwardBf16Act, LayerNormBackward, LayerNormBackwardBf16Act, RmsNormBackward, RmsNormBackwardResidual, ColSum, ColSumBf16Act, Fill,
         SoftmaxCrossEntropyBackward,
         ChunkedCrossEntropyMaxSumExp,
         ChunkedCrossEntropyBackwardChunk,
@@ -2168,6 +2170,34 @@ internal static class SilkKernels
                 y[off + c] = x[off + c] * inv * gamma[c];
         }
 
+        /* Fused residual add + RMSNorm for pre-norm transformers: residualOut = residual + delta,
+           normedOut = rmsnorm(residualOut) * gamma. residualOut may alias residual. Two passes
+           over cols keep bandwidth lower than separate Add + RmsNorm launches. */
+        __kernel void rms_norm_residual(
+            __global const float* residual,
+            __global const float* delta,
+            __global const float* gamma,
+            __global float* residualOut,
+            __global float* normedOut,
+            const uint rows,
+            const uint cols,
+            const float eps)
+        {
+            uint r = get_global_id(0);
+            if (r >= rows) return;
+            uint off = r * cols;
+            float sumSq = 0.0f;
+            for (uint c = 0; c < cols; ++c)
+            {
+                float s = residual[off + c] + delta[off + c];
+                residualOut[off + c] = s;
+                sumSq += s * s;
+            }
+            float invRms = 1.0f / sqrt(sumSq / (float)cols + eps);
+            for (uint c = 0; c < cols; ++c)
+                normedOut[off + c] = residualOut[off + c] * invRms * gamma[c];
+        }
+
         /* Elementwise SiLU. */
         __kernel void silu(
             __global const float* x,
@@ -3258,6 +3288,45 @@ internal static class SilkKernels
 
             float invRms3 = invRms * invRms * invRms;
             dx[idx] = invRms * d[idx] * gamma[col] - x[idx] * invRms3 * dot / (float)cols;
+        }
+
+        /* Fused RMSNorm backward + residual-gradient add: dx = dResidualIn + d/dx rms_norm(x).
+           Replaces separate RmsNormBackward + Add when the upstream residual gradient is known. */
+        __kernel void rms_norm_backward_residual(
+            __global const float* d,
+            __global const float* x,
+            __global const float* gamma,
+            __global const float* dResidualIn,
+            __global float* dx,
+            __global float* dgammaAcc,
+            const uint rows,
+            const uint cols,
+            const float eps)
+        {
+            uint idx = get_global_id(0);
+            uint total = rows * cols;
+            if (idx >= total) return;
+            uint row = idx / cols;
+            uint col = idx % cols;
+            uint base = row * cols;
+
+            float sumSq = 0.0f;
+            for (uint c = 0; c < cols; ++c)
+            {
+                float v = x[base + c];
+                sumSq += v * v;
+            }
+            float invRms = 1.0f / sqrt(sumSq / (float)cols + eps);
+
+            float normalized = x[idx] * invRms;
+            dgammaAcc[idx] = d[idx] * normalized;
+
+            float dot = 0.0f;
+            for (uint c = 0; c < cols; ++c)
+                dot += d[base + c] * gamma[c] * x[base + c];
+
+            float invRms3 = invRms * invRms * invRms;
+            dx[idx] = dResidualIn[idx] + invRms * d[idx] * gamma[col] - x[idx] * invRms3 * dot / (float)cols;
         }
 
         /* y[j] = scale * sum_i x[i*cols + j] — FC bias gradients. The scale is applied once at
