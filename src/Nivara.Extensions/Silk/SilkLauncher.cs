@@ -702,6 +702,16 @@ internal static class SilkLauncher
         Linear(runtime, SilkKernels.Scale, n);
     }
 
+    /// <summary>Fused LoRA epilogue (issue #1462): <c>y[i] += x[i] * scale</c>. Replaces Scale+Add.</summary>
+    public static void AddScaled(SilkRuntime runtime, nint x, nint y, float scale, int n)
+    {
+        runtime.SetBuffer(SilkKernels.AddScaled, 0, x);
+        runtime.SetBuffer(SilkKernels.AddScaled, 1, y);
+        runtime.SetFloat32(SilkKernels.AddScaled, 2, scale);
+        runtime.SetUInt32(SilkKernels.AddScaled, 3, (uint)n);
+        Linear(runtime, SilkKernels.AddScaled, n);
+    }
+
     static void GemmGrid(SilkRuntime runtime, string kernel, int aRows, int bCols)
         => runtime.Run(
             kernel,
@@ -800,6 +810,28 @@ internal static class SilkLauncher
             [(nuint)SilkKernels.GemmTileSize, (nuint)SilkKernels.GemmTileSize]);
     }
 
+    /// <summary>Fused LoRA epilogue (issue #1462): GEMM with scaled accumulate into output,
+    /// <c>c += scale * (a*b)</c>. Used when LoRA A/B are F32.</summary>
+    public static void GemmScaledAdd(
+        SilkRuntime runtime, nint a, nint b, nint c, float scale,
+        int aRows, int aCols, int bCols)
+    {
+        if (aRows < 0) throw new ArgumentOutOfRangeException(nameof(aRows));
+        if (aCols <= 0) throw new ArgumentOutOfRangeException(nameof(aCols));
+        if (bCols <= 0) throw new ArgumentOutOfRangeException(nameof(bCols));
+        runtime.SetBuffer(SilkKernels.GemmScaledAdd, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmScaledAdd, 1, b);
+        runtime.SetBuffer(SilkKernels.GemmScaledAdd, 2, c);
+        runtime.SetFloat32(SilkKernels.GemmScaledAdd, 3, scale);
+        runtime.SetUInt32(SilkKernels.GemmScaledAdd, 4, (uint)aRows);
+        runtime.SetUInt32(SilkKernels.GemmScaledAdd, 5, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmScaledAdd, 6, (uint)bCols);
+        runtime.Run(
+            SilkKernels.GemmScaledAdd,
+            [(nuint)SilkKernels.GemmGlobalRows(aRows), (nuint)SilkKernels.GemmGlobalCols(bCols)],
+            [(nuint)SilkKernels.GemmTileSize, (nuint)SilkKernels.GemmTileSize]);
+    }
+
     /// <summary>Flat single-row GEMV + residual add for cached-decode O-projection (#672, Stage A1).
     /// a is [aCols], b is [aCols*bCols] (B row-major), result c = a·B + residual. Single row only.</summary>
     public static void GemmGemvAdd(
@@ -816,6 +848,26 @@ internal static class SilkLauncher
         int threads = SilkKernels.GemvGlobalCols(bCols);
         runtime.Run(
             SilkKernels.GemmGemvAdd,
+            [(nuint)threads],
+            [(nuint)SilkKernels.GemvGroupSize]);
+    }
+
+    /// <summary>Fused LoRA decode epilogue (issue #1462): single-row GEMV with scaled accumulate,
+    /// <c>c += scale * (a*b)</c>. Used when LoRA A/B are F32.</summary>
+    public static void GemmGemvScaledAdd(
+        SilkRuntime runtime, nint a, nint b, nint c, float scale, int aCols, int bCols)
+    {
+        if (aCols <= 0) throw new ArgumentOutOfRangeException(nameof(aCols));
+        if (bCols <= 0) throw new ArgumentOutOfRangeException(nameof(bCols));
+        runtime.SetBuffer(SilkKernels.GemmGemvScaledAdd, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmGemvScaledAdd, 1, b);
+        runtime.SetBuffer(SilkKernels.GemmGemvScaledAdd, 2, c);
+        runtime.SetFloat32(SilkKernels.GemmGemvScaledAdd, 3, scale);
+        runtime.SetUInt32(SilkKernels.GemmGemvScaledAdd, 4, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmGemvScaledAdd, 5, (uint)bCols);
+        int threads = SilkKernels.GemvGlobalCols(bCols);
+        runtime.Run(
+            SilkKernels.GemmGemvScaledAdd,
             [(nuint)threads],
             [(nuint)SilkKernels.GemvGroupSize]);
     }

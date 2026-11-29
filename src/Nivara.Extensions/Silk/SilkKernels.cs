@@ -153,9 +153,11 @@ internal static class SilkKernels
 
     // Fused multi-op helpers (#657).
     public const string GemmAdd = "gemm_row4_add";
+    public const string GemmScaledAdd = "gemm_row4_scaled_add";
 
     // Flat single-row GEMV + residual for cached decode O-projection (#672, Stage A1).
     public const string GemmGemvAdd = "gemm_gemv_add";
+    public const string GemmGemvScaledAdd = "gemm_gemv_scaled_add";
     public const string GemmGemvAddBf16 = "gemm_gemv_add_bf16";
     // INT8 block-32 quantized decode kernels (issue #1469): in-kernel dequant, F32 accumulators.
     public const string RmsNormGemvInt8 = "rms_norm_gemv_int8";
@@ -220,6 +222,7 @@ internal static class SilkKernels
     public const string ChunkedCrossEntropyMaxSumExp = "chunked_cross_entropy_max_sumexp";
     public const string ChunkedCrossEntropyBackwardChunk = "chunked_cross_entropy_backward_chunk";
     public const string Scale = "scale";
+    public const string AddScaled = "add_scaled";
 
     // Rag-learn fused late-fusion helpers (#915 follow-up).
     public const string FusionForward = "fusion_forward";
@@ -244,7 +247,7 @@ internal static class SilkKernels
     /// <summary>Every kernel the translation unit defines, in build order.</summary>
     public static readonly string[] KernelNames =
     [
-         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, DecodeGqaAttention, ArgMax,        GemmAdd, GemmGemvAdd, GemmGemvAddBf16, GemmGemvAddInt8, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8,
+         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, DecodeGqaAttention, ArgMax,        GemmAdd, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvAddInt8, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8,
         DecodeGqaAttentionOprojFused,
         Conv2d, BatchNormEval, Relu, Relu6, MaxPool2d, AdaptiveAvgPool2d,
         GroupedHashReducePartial, GroupedMultiStatReducePartial, RollingMean, RollingMax, RollingMin,
@@ -253,6 +256,7 @@ internal static class SilkKernels
         ChunkedCrossEntropyMaxSumExp,
         ChunkedCrossEntropyBackwardChunk,
         Scale,
+        AddScaled,
         Conv2dBackwardWeight, Conv2dBackwardInput, Conv2dBackwardBias, AdamUpdate, AdamUpdateBf16,
         FusionForward, FusionWgrad,
         AttentionBackwardPrep, CausalAttentionBackwardPrep, CausalGqaAttentionBackwardPrep, CausalGqaAttentionBackwardDq, CausalGqaAttentionBackwardDkv, AttentionBackwardDq, AttentionBackwardDkv,
@@ -3509,6 +3513,18 @@ internal static class SilkKernels
             y[idx] = x[idx] * s;
         }
 
+        /* y[i] += x[i] * scale. Fused LoRA epilogue (issue #1462): replaces Scale+Add. */
+        __kernel void add_scaled(
+            __global const float* x,
+            __global float* y,
+            const float s,
+            const uint n)
+        {
+            uint idx = get_global_id(0);
+            if (idx >= n) return;
+            y[idx] += x[idx] * s;
+        }
+
         /* Softmax cross-entropy input gradient: dZ[i,c] = (p[i,c] - onehot[i,c]) * scale,
            with the row maximum subtracted before exponentiation (matches SilkLoss.InputGradient
            and CrossEntropyLoss's mean reduction). One work item per sample row. */
@@ -4237,6 +4253,28 @@ internal static class SilkKernels
             }
         }
 
+        /* Fused LoRA epilogue (issue #1462): GEMM with scaled accumulate into output.
+           Computes c[row,col] += scale * (a*b)[row,col]. */
+        __kernel void gemm_row4_scaled_add(
+            __global const float* a,
+            __global const float* b,
+            __global float* c,
+            const float scale,
+            const uint aRows,
+            const uint aCols,
+            const uint bCols)
+        {
+            GEMM_ROW4_ACCUMULATE
+            if (outRow < aRows)
+            {
+                uint rowBase = outRow * bCols + colBase + y * BLOCK;
+                if (c0 < bCols) c[rowBase + 0] += scale * a0;
+                if (c1 < bCols) c[rowBase + 1] += scale * a1;
+                if (c2 < bCols) c[rowBase + 2] += scale * a2;
+                if (c3 < bCols) c[rowBase + 3] += scale * a3;
+            }
+        }
+
         /* Fused RMSNorm + multi-output GEMV for single-token decode: one row, and up to three
            projections that share its one normalization (cached-decode Q/K/V, gate/up, or the tied
            head). The launch is flat - there is no row dimension to leave idle, which is the whole
@@ -4868,6 +4906,54 @@ internal static class SilkKernels
             if (avail > 1u) c[col + 1u] = a1 + residual[col + 1u];
             if (avail > 2u) c[col + 2u] = a2 + residual[col + 2u];
             if (avail > 3u) c[col + 3u] = a3 + residual[col + 3u];
+        }
+
+        /* Fused LoRA decode epilogue (issue #1462): single-row GEMV with scaled accumulate.
+           Computes c[col] += scale * dot(a, b[:,col]). */
+        __kernel void gemm_gemv_scaled_add(
+            __global const float* a,
+            __global const float* b,
+            __global float* c,
+            const float scale,
+            const uint aCols,
+            const uint bCols)
+        {
+            uint col = get_global_id(0) * BLOCK;
+            if (col >= bCols) return;
+
+            uint avail = bCols - col;
+
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+            if (avail >= 4u)
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = a[k];
+                    uint bBase = k * bCols + col;
+                    float4 bv = vload4(0, b + bBase);
+                    a0 += av * bv.s0;
+                    a1 += av * bv.s1;
+                    a2 += av * bv.s2;
+                    a3 += av * bv.s3;
+                }
+            }
+            else
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = a[k];
+                    uint bBase = k * bCols + col;
+                    a0 += av * b[bBase];
+                    if (avail > 1u) a1 += av * b[bBase + 1u];
+                    if (avail > 2u) a2 += av * b[bBase + 2u];
+                    if (avail > 3u) a3 += av * b[bBase + 3u];
+                }
+            }
+
+            c[col] += scale * a0;
+            if (avail > 1u) c[col + 1u] += scale * a1;
+            if (avail > 2u) c[col + 2u] += scale * a2;
+            if (avail > 3u) c[col + 3u] += scale * a3;
         }
 
         /* Fused single-token MLP block for cached decode (#672, Stage B): RMSNorm(x) feeds
