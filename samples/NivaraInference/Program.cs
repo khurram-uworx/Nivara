@@ -700,6 +700,18 @@ class Program
             return 1;
         }
 
+        // SmolLM fp16 (Half) generation is numerically unusable: a 10-bit mantissa cannot
+        // hold the accumulating attention geometry across 30 layers, so logits go NaN and
+        // decode collapses to all-pad tokens (0/32) (see docs/SMOLLM.md). NivaraInference is
+        // a testbed and will not hide this behind a late NaN — reject up front, manual-car
+        // style. `smollm ab` keeps fp16 because it only benchmarks the widen kernels and
+        // already handles Half specially (single timed run, no A/B comparison).
+        if (isSmolLM && fp16 && !useSilk && mode != "ab")
+        {
+            Console.Error.WriteLine("SmolLM precision error: fp16 (Half) is not supported for SmolLM generation - a 10-bit mantissa cannot hold the accumulating attention geometry across 30 layers, so logits go NaN and decode collapses to all-pad tokens (0/32). Use --precision f32, --precision bf16, or --precision native (default). See docs/SMOLLM.md. (`smollm ab --precision fp16` remains available for kernel benchmarking.)");
+            return 1;
+        }
+
         bool silkNarrowModel = modelType is "minilm" or "distilbert" or "distilbert_sst" or "modernbert" or "laya"
             || (modelType == "qwen" && mode != "distill")
             || (modelType is "mobilenet_v2" or "resnet18");
