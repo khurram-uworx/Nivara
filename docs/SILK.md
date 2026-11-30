@@ -714,9 +714,12 @@ explicit `--precision f32` keeps the F32 device path, and `distill` stays F32. `
 `relu`, `relu6`, `maxpool2d`, and `adaptive_avgpool2d`. They share the same runtime and host-side
 geometry helpers, and are the kernels listed in `KernelNames` under the vision family.
 
-Vision is F32-only: these runners have no BF16/FP16 lane (the apparent BF16 constructors were
-widening shims and have been removed, see issue #1282). `--precision bf16`/`fp16` is rejected for
-the vision models.
+Vision now has a native narrow-precision device path: `SilkMobileNetV2GpuRunner` and
+`SilkResNet18GpuRunner` accept BFloat16/Half (and `ushort`) weight tensors and run `conv2d_bf16` /
+`conv2d_f16` (weights widened in-register during the conv), with the remaining ops (batchnorm,
+relu6, pooling, add, classifier GEMM) on the existing F32/narrow-GEMM paths. The widening shims
+removed in #1282 are not restored; this is a genuine narrow conv lane. `--precision bf16`/`fp16`
+is supported for `mobilenet_v2`/`resnet18` on `--silk`.
 
 ### 13d. Decode attention selection rule (#1467)
 
