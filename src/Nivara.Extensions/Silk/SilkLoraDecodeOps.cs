@@ -128,8 +128,8 @@ internal static class SilkLoraDecodeOps
         float loraScale,
         nint loraTmpBuf)
     {
-        if (loraA != 0 && int8Weights)
-            throw new NotSupportedException("LoRA-active decode fusion is not supported for INT8 base weights; use BF16/F32 weights or disable LoRA on this path.");
+        if (int8Weights)
+            throw new NotSupportedException("INT8 decode oproj path is handled by caller for no-LoRA; INT8+LoRA is unsupported in this fused composition.");
 
         if (loraA == 0)
         {
@@ -179,5 +179,105 @@ internal static class SilkLoraDecodeOps
             SilkLauncher.GemmGemvAdd(runtime, contextScratch, wo, outBuf, residual, qDim, hiddenDim);
 
         AddLoraDelta(runtime, contextScratch, loraA, loraB, loraRank, loraScale, loraTmpBuf, outBuf, 1, qDim, hiddenDim);
+    }
+
+    public static void MlpBlock(
+        SilkRuntime runtime,
+        Action<nint, nint, nint, int, int, int> gemm,
+        nint x,
+        nint gamma,
+        nint wg,
+        nint gateLoraA,
+        nint gateLoraB,
+        nint wu,
+        nint upLoraA,
+        nint upLoraB,
+        nint wd,
+        nint downLoraA,
+        nint downLoraB,
+        nint normed,
+        nint gate,
+        nint up,
+        nint mlp,
+        nint projected,
+        nint outBuf,
+        nint residual,
+        int hidden,
+        int inter,
+        float eps,
+        bool bf16Weights,
+        bool int8Weights,
+        bool useSubgroupSwiGlu,
+        int loraRank,
+        float loraScale,
+        nint loraTmpBuf)
+    {
+        bool anyLora = gateLoraA != 0 || upLoraA != 0 || downLoraA != 0;
+        if (int8Weights)
+            throw new NotSupportedException("INT8 MLP decode path is handled by caller for no-LoRA; INT8+LoRA is unsupported in this fused composition.");
+
+        if (!anyLora)
+        {
+            if (bf16Weights)
+            {
+                if (useSubgroupSwiGlu)
+                    SilkLauncher.RmsNormGemvSwiGluSubgroupBf16(runtime, x, gamma, wg, wu, mlp, hidden, inter, eps);
+                else
+                    SilkLauncher.RmsNormGemvSwiGluBf16(runtime, x, gamma, wg, wu, mlp, hidden, inter, eps);
+                SilkLauncher.GemmGemvAddSubgroupBf16(runtime, mlp, wd, outBuf, residual, inter, hidden);
+            }
+            else
+            {
+                if (useSubgroupSwiGlu)
+                    SilkLauncher.RmsNormGemvSwiGluSubgroup(runtime, x, gamma, wg, wu, mlp, hidden, inter, eps);
+                else
+                    SilkLauncher.RmsNormGemvSwiGlu(runtime, x, gamma, wg, wu, mlp, hidden, inter, eps);
+                SilkLauncher.GemmGemvAddSubgroup(runtime, mlp, wd, outBuf, residual, inter, hidden);
+            }
+            return;
+        }
+
+        if (gateLoraA == 0 && upLoraA == 0)
+        {
+            // Base gate/up+swiglu can stay fused; down LoRA (if any) is linear after MLP.
+            if (bf16Weights)
+            {
+                if (useSubgroupSwiGlu)
+                    SilkLauncher.RmsNormGemvSwiGluSubgroupBf16(runtime, x, gamma, wg, wu, mlp, hidden, inter, eps);
+                else
+                    SilkLauncher.RmsNormGemvSwiGluBf16(runtime, x, gamma, wg, wu, mlp, hidden, inter, eps);
+            }
+            else
+            {
+                if (useSubgroupSwiGlu)
+                    SilkLauncher.RmsNormGemvSwiGluSubgroup(runtime, x, gamma, wg, wu, mlp, hidden, inter, eps);
+                else
+                    SilkLauncher.RmsNormGemvSwiGlu(runtime, x, gamma, wg, wu, mlp, hidden, inter, eps);
+            }
+        }
+        else
+        {
+            // Gate/up LoRA deltas are pre-SwiGLU: silu(gate+Δgate)*(up+Δup).
+            SilkLauncher.RmsNorm(runtime, x, gamma, normed, 1, hidden, eps);
+            GemmWithLora(runtime, gemm, normed, wg, gateLoraA, gateLoraB, loraRank, loraScale, loraTmpBuf, gate, 1, hidden, inter);
+            GemmWithLora(runtime, gemm, normed, wu, upLoraA, upLoraB, loraRank, loraScale, loraTmpBuf, up, 1, hidden, inter);
+            SilkLauncher.SwiGlu(runtime, gate, up, mlp, 1, inter);
+        }
+
+        if (downLoraA == 0)
+        {
+            if (bf16Weights)
+                SilkLauncher.GemmGemvAddSubgroupBf16(runtime, mlp, wd, outBuf, residual, inter, hidden);
+            else
+                SilkLauncher.GemmGemvAddSubgroup(runtime, mlp, wd, outBuf, residual, inter, hidden);
+            return;
+        }
+
+        if (bf16Weights)
+            SilkLauncher.GemmGemvAddSubgroupBf16(runtime, mlp, wd, outBuf, residual, inter, hidden);
+        else
+            SilkLauncher.GemmGemvAddSubgroup(runtime, mlp, wd, outBuf, residual, inter, hidden);
+
+        AddLoraDelta(runtime, mlp, downLoraA, downLoraB, loraRank, loraScale, loraTmpBuf, outBuf, 1, inter, hidden);
     }
 }

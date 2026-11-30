@@ -1086,30 +1086,14 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
 
     void MlpBlock(nint x, nint gamma, nint wg, LoraPair? gateLora, nint wu, LoraPair? upLora, nint wd, LoraPair? downLora, nint outBuf, nint residual, int hidden, int inter, float eps2)
     {
-        if (gateLora is null && upLora is null && downLora is null)
-        {
-            // Decode MLP Option B (#1470): RmsNormGemvSwiGlu (norm+gate+up+swiglu, multi-WG) +
-            // GemmGemvAdd (down+residual, multi-WG). Replaces 3-dispatch Option A (#1453) to
-            // avoid writing gate/up to global and one dispatch. Option A remains as reference/fallback.
-            if (bf16Weights)
-            {
-                SilkLauncher.RmsNormGemvSwiGluBf16(runtime, x, gamma, wg, wu, mlp.Handle, hidden, inter, eps2);
-                SilkLauncher.GemmGemvAddSubgroupBf16(runtime, mlp.Handle, wd, outBuf, residual, inter, hidden);
-            }
-            else
-            {
-                SilkLauncher.RmsNormGemvSwiGlu(runtime, x, gamma, wg, wu, mlp.Handle, hidden, inter, eps2);
-                SilkLauncher.GemmGemvAddSubgroup(runtime, mlp.Handle, wd, outBuf, residual, inter, hidden);
-            }
-            return;
-        }
-
-        SilkLauncher.RmsNorm(runtime, x, gamma, normed.Handle, 1, hidden, eps2);
-        GemmWithLora(normed.Handle, wg, gateLora, gate.Handle, 1, hidden, inter);
-        GemmWithLora(normed.Handle, wu, upLora, up.Handle, 1, hidden, inter);
-        SilkLauncher.SwiGlu(runtime, gate.Handle, up.Handle, mlp.Handle, 1, inter);
-        GemmWithLora(mlp.Handle, wd, downLora, projected.Handle, 1, inter, hidden);
-        SilkLauncher.Add(runtime, residual, projected.Handle, outBuf, hidden);
+        SilkLoraDecodeOps.MlpBlock(runtime, Gemm, x, gamma, wg,
+            gateLora?.A ?? 0, gateLora?.B ?? 0,
+            wu, upLora?.A ?? 0, upLora?.B ?? 0,
+            wd, downLora?.A ?? 0, downLora?.B ?? 0,
+            normed.Handle, gate.Handle, up.Handle, mlp.Handle, projected.Handle,
+            outBuf, residual, hidden, inter, eps2,
+            bf16Weights, int8Weights, useSubgroupSwiGlu: false,
+            loraRank, loraScale, loraTmpBuf);
     }
 
     void DecodeOproj(nint q, nint kCache, nint vCache, nint contextScratch, nint wo, nint residual, nint outBuf, int kvLen, int numHeads2, int numKvHeads2, int headDim2, int qDim2, int hiddenDim2, float scale2)
