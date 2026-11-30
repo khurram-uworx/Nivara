@@ -8,7 +8,7 @@ Current split decode attention (`decode_gqa_attention` + `gemm_gemv_add`, select
 
 Flash-decoding splits `kvLen` into chunks across multiple work-groups per head, each computing partial online-softmax `(mx, sum, accv[])`, then reduces across chunks before the O-projection. Patterned after #1486 (K-split decode GEMV subgroup reduction) but applied to the kv sequence dimension.
 
-## Trigger condition / red flag (G1)
+## Trigger condition / red flag (G1) — CLEARED
 
 The issue states: **"Only implement if real profiling shows split attention+O-proj becoming dominant at target kvLen/context lengths on a representative device. Current 8k numbers (Intel Iris Xe) show sub-linear scaling (~9.7x time for 64x kvLen) with no disproportionate degradation — not justified today."**
 
@@ -25,7 +25,7 @@ PR #1495 benchmark (Intel Iris Xe, max WG 512, fused unavailable for SmolLM/Qwen
 | qwen | 2048 | 2.117 | 472.3 |
 | qwen | 8192 | 6.383 | 156.7 |
 
-**Decision required before implementation:** proceed despite trigger condition not being met? The user explicitly requested implementation; I will treat that as a request pending explicit G1 clearance. I will not silently claim the trigger is satisfied.
+**G1 clearance (user):** proceed with implementation despite trigger not being met. "We don't care about measured win; we are implementing the knob; NivaraInference is our testbed; like a Manual car; if user applies a wrong gear its user choice; our job is to offer all gears and knobs." Impossible/numerically unsound choices must fail loudly and specifically - no silent coercion, no invisible fallback, no helpful dtype swap.
 
 ## Proposed changes
 
@@ -160,14 +160,14 @@ Downstream callers of `DecodeGqaAttention`/`DecodeGqaAttentionOproj`: runners ab
 
 - [ ] #1497 — flash-decoding (kv-split + reduction) for long-context decode attention (this plan)
 
-## Notes / decisions to escalate at G1
+## Notes / decisions (G1 cleared)
 
-1. **Trigger condition not met.** Issue explicitly says not justified today on Iris Xe 8k. Proceeding requires explicit human clearance.
-2. **"Measured win" definition.** Runtime heuristic vs explicit knob vs benchmark-driven static rule. I propose: `off|auto|on` knob; `auto` uses conservative heuristic (e.g. capability present + kvLen >= threshold + expected chunk parallelism > single-head split), default remains split; `on` fails loudly if capability missing. Threshold needs evidence or a clearly documented conservative placeholder - I will not invent a "measured win" number.
-3. **Parity contract.** Partial+reduce will differ by ULP due to floating-point reduction order; tolerance parity (not bit-identical) is the right contract, like #1486 subgroup GEMV. Need confirmation.
-4. **bf16 weight path.** SmolLM/Qwen bf16 decode currently does `DecodeGqaAttention + GemmGemvAddSubgroupBf16` manually (bypasses `DecodeGqaAttentionOproj`). Flash-decode wiring must cover this path or explicitly reject/fail loudly.
-5. **Scratch buffer ownership/lifetime.** Runners already manage workspace buffers via `runtime.Ensure`. Partial buffers are `(2 + headDim) * numHeads * numChunks` floats - size depends on kvLen/chunking; need clear lifecycle.
-6. **Public API shape.** New overloads/enum in `Nivara.Silk` are public API; needs careful naming and docs, and `DocsCoveragePins`/public API gates may be affected.
+1. **Trigger condition not met** — cleared by user; proceeding with knob implementation.
+2. **"Measured win"** — not a runtime gate. Knob-driven ("manual car"). Default `off` preserves existing split behavior. `on` selects flash-decode; impossible/unsound configs fail loudly (no silent fallback/coercion/dtype swap).
+3. **Parity contract** — tolerance-based for flash-decode partial+reduce (floating-point reduction order differs across chunk boundaries); existing split/fused paths unchanged. I will document tolerance rationale in tests.
+4. **bf16/LoRA manual paths** — cover all decode call sites; if a requested flash-decode config is incompatible with a specific path, fail loudly with a specific message.
+5. **Scratch buffer ownership/lifetime** — runner-managed via `runtime.Ensure`/explicit buffers; partials sized by `(2 + headDim) * numHeads * numChunks`.
+6. **Public API shape** — additive API in `Nivara.Silk` (new kernel names, launcher methods/overloads or option type). Keep existing signatures behavior-compatible.
 
 ## Reminder
 
