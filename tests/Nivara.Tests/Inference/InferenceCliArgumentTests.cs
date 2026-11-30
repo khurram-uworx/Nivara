@@ -408,6 +408,16 @@ public class InferenceCliArgumentTests
     public void SilkSmolLM_Precision_Rejected() =>
         AssertRejected(Run("smollm", "--silk", "--precision", "fp16"), "--silk fp16 is supported only for");
 
+    /// <summary>
+    /// #1350: CPU SmolLM fp16 (Half) generation is numerically unusable (10-bit mantissa
+    /// cannot hold accumulating attention geometry across 30 layers -> NaN logits / all-pad
+    /// collapse). Under the manual-car philosophy it fails up front rather than producing NaNs
+    /// late. `smollm ab --precision fp16` is deliberately kept (kernel benchmarking only).
+    /// </summary>
+    [Test]
+    public void SmolLMCpu_Fp16Generation_Rejected() =>
+        AssertRejected(Run("smollm", "--precision", "fp16"), "SmolLM precision error: fp16 (Half) is not supported for SmolLM generation");
+
     [Test]
     public void Silk_RejectedBeforeModelFileLookup()
     {
@@ -649,7 +659,6 @@ public class InferenceCliArgumentTests
         ["smollm", "--precision", "native"],
         ["smollm", "--precision", "f32"],
         ["smollm", "--precision", "bf16"],
-        ["smollm", "--precision", "fp16"],
         ["smollm", "benchmark", "--precision", "native"],
         ["smollm", "--silk", "--precision", "native"],
         ["smollm", "--silk", "profile"],
