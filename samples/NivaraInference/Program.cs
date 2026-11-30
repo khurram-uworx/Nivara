@@ -17,6 +17,8 @@ namespace NivaraInference;
 
 class Program
 {
+    static bool _visionNarrowBf16;
+    static bool _visionNarrowFp16;
     const double GateRelTol = 1e-3; // GPU-vs-CPU f32 parity bound: |gpu − ref| ≤ GateRelTol·(1+|ref|)
 
     /// <summary>SmolLM-135M-shaped config for the synthetic (fabricated-weights) benchmark.
@@ -100,12 +102,13 @@ class Program
     // The dispatch selects the model's BFloat16/Half runner for these (model, mode) pairs, so a narrow
     // --precision is consumed exactly when this is true. 'synthetic' is the qwen benchmark shortcut,
     // which reaches a narrow runner without an explicit 'benchmark' token.
-    static bool ConsumesNarrow(string model, string mode, bool synthetic) => model switch
+    static bool ConsumesNarrow(string model, string mode, bool synthetic, bool useSilk) => model switch
     {
         "minilm" or "distilbert" or "distilbert_sst" or "smollm" => true,
         "laya" or "modernbert" => mode is not ("compare" or "compare_diag"),
         "qwen" => mode == "benchmark" || synthetic,
-        _ => false, // mobilenet_v2 / resnet18 have no narrow-float path
+        "mobilenet_v2" or "resnet18" => useSilk, // native narrow device path on Silk
+        _ => false,
     };
 
     static bool IsVisionModel(string model) => model is "mobilenet_v2" or "resnet18";
@@ -698,17 +701,18 @@ class Program
         }
 
         bool silkNarrowModel = modelType is "minilm" or "distilbert" or "distilbert_sst" or "modernbert" or "laya"
-            || (modelType == "qwen" && mode != "distill");
-        if (useSilk && fp16 && modelType is not ("minilm" or "distilbert" or "distilbert_sst" or "modernbert" or "laya"))
+            || (modelType == "qwen" && mode != "distill")
+            || (modelType is "mobilenet_v2" or "resnet18");
+        if (useSilk && fp16 && modelType is not ("minilm" or "distilbert" or "distilbert_sst" or "modernbert" or "laya" or "mobilenet_v2" or "resnet18"))
         {
-            Console.Error.WriteLine("--silk fp16 is supported only for minilm, distilbert, distilbert_sst, modernbert and laya; use --precision bf16 or drop --silk for this model.");
+            Console.Error.WriteLine("--silk fp16 is supported only for minilm, distilbert, distilbert_sst, modernbert, laya, mobilenet_v2 and resnet18; use --precision bf16 or drop --silk for this model.");
             return 1;
         }
 
         // #586: a narrow --precision is only meaningful where the dispatch selects a narrow runner. The
         // vision models have none, and laya/modernbert 'compare'/'compare_diag' are F32-only, so the flag
         // there loaded BF16/Half weights and then ran the F32 path.
-        if ((bf16 || fp16) && !(useSilk && silkNarrowModel && (bf16 || fp16)) && !ConsumesNarrow(modelType, mode, synthetic: syntheticWeights))
+        if ((bf16 || fp16) && !(useSilk && silkNarrowModel && (bf16 || fp16)) && !ConsumesNarrow(modelType, mode, synthetic: syntheticWeights, useSilk: useSilk))
         {
             Console.Error.WriteLine(isQwen
                 ? "Qwen2.5 precision error: bf16 supports only the 'benchmark' mode; tools/distill run F32 or native."
@@ -883,6 +887,8 @@ class Program
             case "mobilenet_v2":
                 if (useSilk)
                 {
+                    _visionNarrowBf16 = bf16;
+                    _visionNarrowFp16 = fp16;
                     var mobSilkTensors = F32();
                     if (benchmark) return RunMobileNetV2SilkBenchmark(mobSilkTensors);
                     if (compare) return RunMobileNetV2SilkCompare(mobSilkTensors);
@@ -895,6 +901,8 @@ class Program
             case "resnet18":
                 if (useSilk)
                 {
+                    _visionNarrowBf16 = bf16;
+                    _visionNarrowFp16 = fp16;
                     var resSilkTensors = F32();
                     if (benchmark) return RunResNet18SilkBenchmark(resSilkTensors);
                     if (compare) return RunResNet18SilkCompare(resSilkTensors);
@@ -1293,7 +1301,11 @@ class Program
     {
         Console.WriteLine("Building MobileNetV2 (Silk)...");
         using var runtime = new Nivara.Silk.SilkRuntime();
-        var runner = new Nivara.Silk.SilkMobileNetV2GpuRunner(runtime, tensors);
+        var runner = _visionNarrowBf16
+            ? new Nivara.Silk.SilkMobileNetV2GpuRunner(runtime, ToBFloat16VisionTensors(tensors))
+            : _visionNarrowFp16
+                ? new Nivara.Silk.SilkMobileNetV2GpuRunner(runtime, ToHalfVisionTensors(tensors))
+                : new Nivara.Silk.SilkMobileNetV2GpuRunner(runtime, tensors);
         Console.WriteLine($"Device: runtime.DeviceDescription");
         Console.WriteLine();
 
@@ -1332,7 +1344,11 @@ class Program
         using var runtime = new Nivara.Silk.SilkRuntime();
         Console.WriteLine($"Device: {runtime.DeviceDescription}");
         Console.WriteLine();
-        var runner = new Nivara.Silk.SilkMobileNetV2GpuRunner(runtime, tensors);
+        var runner = _visionNarrowBf16
+            ? new Nivara.Silk.SilkMobileNetV2GpuRunner(runtime, ToBFloat16VisionTensors(tensors))
+            : _visionNarrowFp16
+                ? new Nivara.Silk.SilkMobileNetV2GpuRunner(runtime, ToHalfVisionTensors(tensors))
+                : new Nivara.Silk.SilkMobileNetV2GpuRunner(runtime, tensors);
 
         Console.WriteLine("Warmup (3 passes)...");
         for (int i = 0; i < 3; i++)
@@ -1373,7 +1389,11 @@ class Program
         Buffer.BlockCopy(rawBytes, 0, inputData, 0, rawBytes.Length);
 
         using var runtime = new Nivara.Silk.SilkRuntime();
-        var runner = new Nivara.Silk.SilkMobileNetV2GpuRunner(runtime, tensors);
+        var runner = _visionNarrowBf16
+            ? new Nivara.Silk.SilkMobileNetV2GpuRunner(runtime, ToBFloat16VisionTensors(tensors))
+            : _visionNarrowFp16
+                ? new Nivara.Silk.SilkMobileNetV2GpuRunner(runtime, ToHalfVisionTensors(tensors))
+                : new Nivara.Silk.SilkMobileNetV2GpuRunner(runtime, tensors);
         Console.WriteLine("Running forward pass...");
         var sw = Stopwatch.StartNew();
         var logits = runner.Forward(inputData);
@@ -1394,7 +1414,11 @@ class Program
     {
         Console.WriteLine("Building ResNet-18 (Silk)...");
         using var runtime = new Nivara.Silk.SilkRuntime();
-        var runner = new Nivara.Silk.SilkResNet18GpuRunner(runtime, tensors);
+        var runner = _visionNarrowBf16
+            ? new Nivara.Silk.SilkResNet18GpuRunner(runtime, ToBFloat16VisionTensors(tensors))
+            : _visionNarrowFp16
+                ? new Nivara.Silk.SilkResNet18GpuRunner(runtime, ToHalfVisionTensors(tensors))
+                : new Nivara.Silk.SilkResNet18GpuRunner(runtime, tensors);
         Console.WriteLine($"Device: runtime.DeviceDescription");
         Console.WriteLine();
 
@@ -1431,7 +1455,11 @@ class Program
     {
         Console.WriteLine("=== ResNet-18 Silk Benchmark ===");
         using var runtime = new Nivara.Silk.SilkRuntime();
-        var runner = new Nivara.Silk.SilkResNet18GpuRunner(runtime, tensors);
+        var runner = _visionNarrowBf16
+            ? new Nivara.Silk.SilkResNet18GpuRunner(runtime, ToBFloat16VisionTensors(tensors))
+            : _visionNarrowFp16
+                ? new Nivara.Silk.SilkResNet18GpuRunner(runtime, ToHalfVisionTensors(tensors))
+                : new Nivara.Silk.SilkResNet18GpuRunner(runtime, tensors);
 
         Console.WriteLine("Warmup (3 passes)...");
         for (int i = 0; i < 3; i++)
@@ -1472,7 +1500,11 @@ class Program
         Buffer.BlockCopy(rawBytes, 0, inputData, 0, rawBytes.Length);
 
         using var runtime = new Nivara.Silk.SilkRuntime();
-        var runner = new Nivara.Silk.SilkResNet18GpuRunner(runtime, tensors);
+        var runner = _visionNarrowBf16
+            ? new Nivara.Silk.SilkResNet18GpuRunner(runtime, ToBFloat16VisionTensors(tensors))
+            : _visionNarrowFp16
+                ? new Nivara.Silk.SilkResNet18GpuRunner(runtime, ToHalfVisionTensors(tensors))
+                : new Nivara.Silk.SilkResNet18GpuRunner(runtime, tensors);
         Console.WriteLine("Running forward pass...");
         var sw = Stopwatch.StartNew();
         var logits = runner.Forward(inputData);
@@ -2532,6 +2564,36 @@ class Program
             var dst = new float[data.Length];
             for (int i = 0; i < data.Length; i++)
                 dst[i] = BitConverter.UInt32BitsToSingle((uint)u[i] << 16);
+            result[kv.Key] = (dst, kv.Value.Shape);
+        }
+        return result;
+    }
+
+    static Dictionary<string, (BFloat16[] Data, int[] Shape)> ToBFloat16VisionTensors(
+        Dictionary<string, (float[] Data, int[] Shape)> src)
+    {
+        var result = new Dictionary<string, (BFloat16[] Data, int[] Shape)>(src.Count);
+        foreach (var kv in src)
+        {
+            var data = kv.Value.Data;
+            var dst = new BFloat16[data.Length];
+            for (int i = 0; i < data.Length; i++)
+                dst[i] = (BFloat16)data[i];
+            result[kv.Key] = (dst, kv.Value.Shape);
+        }
+        return result;
+    }
+
+    static Dictionary<string, (Half[] Data, int[] Shape)> ToHalfVisionTensors(
+        Dictionary<string, (float[] Data, int[] Shape)> src)
+    {
+        var result = new Dictionary<string, (Half[] Data, int[] Shape)>(src.Count);
+        foreach (var kv in src)
+        {
+            var data = kv.Value.Data;
+            var dst = new Half[data.Length];
+            for (int i = 0; i < data.Length; i++)
+                dst[i] = (Half)data[i];
             result[kv.Key] = (dst, kv.Value.Shape);
         }
         return result;

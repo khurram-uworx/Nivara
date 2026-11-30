@@ -419,7 +419,7 @@ public class InferenceCliArgumentTests
 
     [Test]
     public void SilkPrecisionCombination_Rejected() =>
-        AssertRejected(Run("mobilenet_v2", "--silk", "--precision", "fp16"), "--silk fp16 is supported only for");
+        AssertRejected(Run("smollm", "--silk", "--precision", "fp16"), "--silk fp16 is supported only for");
 
     [Test]
     public void SilkUnsupportedMode_Rejected() =>

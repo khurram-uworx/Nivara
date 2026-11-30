@@ -1268,6 +1268,68 @@ internal static class SilkLauncher
         runtime.Run(SilkKernels.Conv2d, [(nuint)SilkKernels.LinearGlobal(total)], [(nuint)SilkKernels.LinearGroupSize]);
     }
 
+    public static void Conv2dBf16(
+        SilkRuntime runtime, nint input, nint weight, nint bias, nint output,
+        int N, int C, int H, int W, int outC, int kH, int kW,
+        int strideH, int strideW, int padTop, int padBottom, int padLeft, int padRight,
+        int groups, bool hasBias, int oH, int oW)
+    {
+        runtime.SetBuffer(SilkKernels.Conv2dBf16, 0, input);
+        runtime.SetBuffer(SilkKernels.Conv2dBf16, 1, weight);
+        runtime.SetBuffer(SilkKernels.Conv2dBf16, 2, bias);
+        runtime.SetBuffer(SilkKernels.Conv2dBf16, 3, output);
+        runtime.SetUInt32(SilkKernels.Conv2dBf16, 4, (uint)N);
+        runtime.SetUInt32(SilkKernels.Conv2dBf16, 5, (uint)C);
+        runtime.SetUInt32(SilkKernels.Conv2dBf16, 6, (uint)H);
+        runtime.SetUInt32(SilkKernels.Conv2dBf16, 7, (uint)W);
+        runtime.SetUInt32(SilkKernels.Conv2dBf16, 8, (uint)outC);
+        runtime.SetUInt32(SilkKernels.Conv2dBf16, 9, (uint)kH);
+        runtime.SetUInt32(SilkKernels.Conv2dBf16, 10, (uint)kW);
+        runtime.SetUInt32(SilkKernels.Conv2dBf16, 11, (uint)strideH);
+        runtime.SetUInt32(SilkKernels.Conv2dBf16, 12, (uint)strideW);
+        runtime.SetUInt32(SilkKernels.Conv2dBf16, 13, (uint)padTop);
+        runtime.SetUInt32(SilkKernels.Conv2dBf16, 14, (uint)padBottom);
+        runtime.SetUInt32(SilkKernels.Conv2dBf16, 15, (uint)padLeft);
+        runtime.SetUInt32(SilkKernels.Conv2dBf16, 16, (uint)padRight);
+        runtime.SetUInt32(SilkKernels.Conv2dBf16, 17, (uint)groups);
+        runtime.SetUInt32(SilkKernels.Conv2dBf16, 18, hasBias ? 1u : 0u);
+        runtime.SetUInt32(SilkKernels.Conv2dBf16, 19, (uint)oH);
+        runtime.SetUInt32(SilkKernels.Conv2dBf16, 20, (uint)oW);
+        int total = N * outC * oH * oW;
+        runtime.Run(SilkKernels.Conv2dBf16, [(nuint)SilkKernels.LinearGlobal(total)], [(nuint)SilkKernels.LinearGroupSize]);
+    }
+
+    public static void Conv2dF16(
+        SilkRuntime runtime, nint input, nint weight, nint bias, nint output,
+        int N, int C, int H, int W, int outC, int kH, int kW,
+        int strideH, int strideW, int padTop, int padBottom, int padLeft, int padRight,
+        int groups, bool hasBias, int oH, int oW)
+    {
+        runtime.SetBuffer(SilkKernels.Conv2dF16, 0, input);
+        runtime.SetBuffer(SilkKernels.Conv2dF16, 1, weight);
+        runtime.SetBuffer(SilkKernels.Conv2dF16, 2, bias);
+        runtime.SetBuffer(SilkKernels.Conv2dF16, 3, output);
+        runtime.SetUInt32(SilkKernels.Conv2dF16, 4, (uint)N);
+        runtime.SetUInt32(SilkKernels.Conv2dF16, 5, (uint)C);
+        runtime.SetUInt32(SilkKernels.Conv2dF16, 6, (uint)H);
+        runtime.SetUInt32(SilkKernels.Conv2dF16, 7, (uint)W);
+        runtime.SetUInt32(SilkKernels.Conv2dF16, 8, (uint)outC);
+        runtime.SetUInt32(SilkKernels.Conv2dF16, 9, (uint)kH);
+        runtime.SetUInt32(SilkKernels.Conv2dF16, 10, (uint)kW);
+        runtime.SetUInt32(SilkKernels.Conv2dF16, 11, (uint)strideH);
+        runtime.SetUInt32(SilkKernels.Conv2dF16, 12, (uint)strideW);
+        runtime.SetUInt32(SilkKernels.Conv2dF16, 13, (uint)padTop);
+        runtime.SetUInt32(SilkKernels.Conv2dF16, 14, (uint)padBottom);
+        runtime.SetUInt32(SilkKernels.Conv2dF16, 15, (uint)padLeft);
+        runtime.SetUInt32(SilkKernels.Conv2dF16, 16, (uint)padRight);
+        runtime.SetUInt32(SilkKernels.Conv2dF16, 17, (uint)groups);
+        runtime.SetUInt32(SilkKernels.Conv2dF16, 18, hasBias ? 1u : 0u);
+        runtime.SetUInt32(SilkKernels.Conv2dF16, 19, (uint)oH);
+        runtime.SetUInt32(SilkKernels.Conv2dF16, 20, (uint)oW);
+        int total = N * outC * oH * oW;
+        runtime.Run(SilkKernels.Conv2dF16, [(nuint)SilkKernels.LinearGlobal(total)], [(nuint)SilkKernels.LinearGroupSize]);
+    }
+
     public static void BatchNormEval(
         SilkRuntime runtime, nint x, nint mean, nint var, nint gamma, nint beta, nint y,
         int N, int C, int H, int W, float eps, bool hasAffine)
