@@ -345,6 +345,18 @@ kernel over the standard GEMM shapes and compares output + timing against an asc
 CPU reference (mul+add). Exits 0 on full parity, 10 when the Silk runtime is unavailable.
 Usable on Silk-only machines where `--silk-kernels` cannot run.
 
+#### `--lora-profile` - LoRA-enabled decode profiling (#1553)
+
+`dotnet run --project tests/Nivara.PerformanceTests -c Release -- --lora-profile`
+
+Human-run on a machine with an OpenCL GPU. Profiles SmolLM-135M and Qwen2.5-0.5B synthetic
+decode with f32 and int8 base weights, no-LoRA vs all-7-target LoRA (Q,K,V,O,Gate,Up,Down,
+rank 8, alpha 16, fp32 A/B), and flash-decode off/on when LoRA is active. Reports per-phase
+Finish-sync attribution (Embed, QKV, RoPE, CacheCopy, Attn+O, MLP, Final+LM, Argmax),
+dispatch/token, and profiled tok/s. Profiling is attribution mode, not steady-state throughput.
+Captures data before adding specialized LoRA-aware int8/bf16 kernels; generic `gemm_gemv_int8` /
+`gemm_int8` were added for correctness.
+
 #### `--cpu-gemv` - managed single-row GEMV vs OpenBLAS
 
 `dotnet run --project tests/Nivara.PerformanceTests -c Release -- --cpu-gemv`

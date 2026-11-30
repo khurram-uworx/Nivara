@@ -37,6 +37,9 @@ static class Program
         if (args.Any(a => a.Equals("--qwen-decode-attn", StringComparison.OrdinalIgnoreCase)))
             return QwenDecodeAttentionProbe.Run();
 
+        if (args.Any(a => a.Equals("--lora-profile", StringComparison.OrdinalIgnoreCase)))
+            return LoraProfileProbe.Run();
+
         if (args.Any(a => a.Equals("--cpu-gemv", StringComparison.OrdinalIgnoreCase)))
             return CpuGemvProbe.Run();
 
