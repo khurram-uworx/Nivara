@@ -80,7 +80,7 @@ User requested: open a follow-up issue for bf16/int8 suggestion before int4 quan
 ## GitHub issues log
 
 - [ ] #1545 — Silk: re-enable LoRA-aware decode fusions for SmolLM/Qwen (this work)
-- [ ] (create during execution) bf16/int8 LoRA-aware decode follow-up before int4 quantization
+- [x] #1553 — Silk: bf16/int8 LoRA-aware decode composition before int4 quantization (created during execution)
 
 ## Decisions / red flags
 
