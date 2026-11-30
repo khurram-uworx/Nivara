@@ -135,8 +135,20 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         SilkRuntime runtime,
         SmolLMConfig config,
         Dictionary<string, (float[] Data, int[] Shape)> tensors,
-        SilkWeightQuantization quantization = SilkWeightQuantization.None,
-        SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
+        SilkWeightQuantization quantization = SilkWeightQuantization.None)
+        : this(runtime, config, tensors, quantization, SilkFlashDecodeMode.Off, 256)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkSmolLMGpuRunner"/> class.
+    /// </summary>
+    public SilkSmolLMGpuRunner(
+        SilkRuntime runtime,
+        SmolLMConfig config,
+        Dictionary<string, (float[] Data, int[] Shape)> tensors,
+        SilkWeightQuantization quantization,
+        SilkFlashDecodeMode flashDecodeMode,
         int flashDecodeKvChunkSize = 256)
     {
         ArgumentNullException.ThrowIfNull(runtime);
