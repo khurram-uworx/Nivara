@@ -153,4 +153,102 @@ public sealed class SilkDecodeAttentionParityTests
                 $"kvLen={kvLen}: maxAbs={maxAbs}, scale={1f + maxCpu}");
         }
     }
+
+    [Test]
+    public void DecodeGqaAttention_FlashDecode_MatchesCpu_AcrossKvLensAndChunkSizes()
+    {
+        using var silk = Device();
+        float scale = 1f / MathF.Sqrt(HeadDim);
+        int kvWidth = NumKvHeads * HeadDim;
+        var rng = new Random(1497);
+
+        foreach (int kvLen in new[] { 1, 2, 64, 127, 512, 1024, 4096 })
+            foreach (int chunkSize in new[] { 1, 16, 64, 128, 256, 1024 })
+            {
+                if (chunkSize <= 0) continue;
+
+                var q = new float[NumHeads * HeadDim];
+                var kCache = new float[kvLen * kvWidth];
+                var vCache = new float[kvLen * kvWidth];
+                for (int i = 0; i < q.Length; i++) q[i] = (float)(rng.NextDouble() - 0.5) * 0.1f;
+                for (int i = 0; i < kCache.Length; i++) kCache[i] = (float)(rng.NextDouble() - 0.5) * 0.1f;
+                for (int i = 0; i < vCache.Length; i++) vCache[i] = (float)(rng.NextDouble() - 0.5) * 0.1f;
+
+                var cpuOut = new float[NumHeads * HeadDim];
+                AttentionKernels<float>.DecodeAttention(q, kCache, vCache, cpuOut, kvLen, NumHeads, NumKvHeads, HeadDim, scale);
+
+                int numChunks = SilkLauncher.GetFlashDecodeChunkCount(kvLen, chunkSize);
+                int partialCount = NumHeads * numChunks;
+                int partialAccvCount = partialCount * SilkKernels.MaxHeadDim;
+
+                nint qBuf = silk.Allocate(q.Length);
+                nint kBuf = silk.Allocate(kCache.Length);
+                nint vBuf = silk.Allocate(vCache.Length);
+                nint outBuf = silk.Allocate(cpuOut.Length);
+                nint partialMx = silk.Allocate(partialCount);
+                nint partialSum = silk.Allocate(partialCount);
+                nint partialAccv = silk.Allocate(partialAccvCount);
+                silk.Upload(qBuf, q);
+                silk.Upload(kBuf, kCache);
+                silk.Upload(vBuf, vCache);
+
+                SilkLauncher.DecodeGqaAttention(silk, qBuf, kBuf, vBuf, outBuf,
+                    kvLen, NumHeads, NumKvHeads, HeadDim, scale,
+                    SilkFlashDecodeMode.On, chunkSize, partialMx, partialSum, partialAccv);
+                silk.Finish();
+                var silkOut = silk.Download(outBuf, cpuOut.Length);
+
+                silk.Release(qBuf);
+                silk.Release(kBuf);
+                silk.Release(vBuf);
+                silk.Release(outBuf);
+                silk.Release(partialMx);
+                silk.Release(partialSum);
+                silk.Release(partialAccv);
+
+                float maxAbs = 0f;
+                float maxCpu = 0f;
+                for (int i = 0; i < cpuOut.Length; i++)
+                {
+                    maxAbs = MathF.Max(maxAbs, MathF.Abs(cpuOut[i] - silkOut[i]));
+                    maxCpu = MathF.Max(maxCpu, MathF.Abs(cpuOut[i]));
+                }
+                Assert.That(maxAbs, Is.LessThanOrEqualTo(1e-3f * (1f + maxCpu)),
+                    $"kvLen={kvLen}, chunkSize={chunkSize}, chunks={numChunks}: maxAbs={maxAbs}, scale={1f + maxCpu}");
+            }
+    }
+
+    [Test]
+    public void FlashDecode_InvalidConfig_FailsLoudly()
+    {
+        using var silk = Device();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            SilkLauncher.ValidateFlashDecodeConfig(silk, NumHeads, NumKvHeads, HeadDim, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            SilkLauncher.ValidateFlashDecodeConfig(silk, NumHeads, NumKvHeads, HeadDim, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            SilkLauncher.GetFlashDecodeChunkCount(128, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            SilkLauncher.GetFlashDecodeChunkCount(-1, 64));
+
+        nint qBuf = silk.Allocate(NumHeads * HeadDim);
+        nint kBuf = silk.Allocate(NumKvHeads * HeadDim);
+        nint vBuf = silk.Allocate(NumKvHeads * HeadDim);
+        nint outBuf = silk.Allocate(NumHeads * HeadDim);
+        try
+        {
+            Assert.Throws<ArgumentException>(() =>
+                SilkLauncher.DecodeGqaAttention(silk, qBuf, kBuf, vBuf, outBuf,
+                    1, NumHeads, NumKvHeads, HeadDim, 1f / MathF.Sqrt(HeadDim),
+                    SilkFlashDecodeMode.On, 64, 0, 0, 0));
+        }
+        finally
+        {
+            silk.Release(qBuf);
+            silk.Release(kBuf);
+            silk.Release(vBuf);
+            silk.Release(outBuf);
+        }
+    }
 }

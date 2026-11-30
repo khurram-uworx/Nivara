@@ -474,6 +474,8 @@ ascending K-reduction, same tile geometry where the kernel is tiled, same fused 
 | `gemm_row4_swiglu_backward_bf16` | as `gemm_row4_swiglu_backward` (BF16 weights) | BF16-weight variant of fused SwiGLU backward (#1459) |
 | `causal_gqa_attention` | `q, k, v, out, seqLen, numHeads, numKvHeads, headDim, scale` | causal GQA attention for prefill (attends j=0..qPos, KV-repeat) |
 | `decode_gqa_attention` | `q, kCache, vCache, out, kvLen, numHeads, numKvHeads, headDim, scale` | single-query decode attention over the KV cache (online softmax; one work-group per head, kvLen split across lanes) |
+| `decode_gqa_attention_splitkv_partial` | `q, kCache, vCache, partialMx, partialSum, partialAccv, kvLen, numHeads, numKvHeads, headDim, scale, kvChunkSize, numChunks` | flash-decode partial pass (#1497): one work-group per (head, kv-chunk), emits per-chunk online-softmax partials `(mx, sum, accv[])` |
+| `decode_gqa_attention_splitkv_reduce` | `partialMx, partialSum, partialAccv, out, numHeads, headDim, numChunks` | flash-decode reduction (#1497): merges kv-chunk partials per head into normalized context; partial+reduce is tolerance-equivalent to single-pass decode |
 | `gemm_gemv_add` | `a, b, c, residual, aCols, bCols` | flat single-row GEMV + residual add for cached-decode O-projection (#672, #681). Silk-only: no ILGPU counterpart; correctness pinned by exact equality to `gemm_row4_add` (aRows=1) and the CPU-reference gate cell, not by the ILGPU byte-identity list. |
 | `decode_gqa_attention_oproj_fused` | `q, kCache, vCache, Wo, residual, out, kvLen, numHeads, numKvHeads, headDim, hiddenDim, scale` | true single-work-group fused decode attention + O-projection (#691). Only runs when `MaxWorkGroupSize >= numHeads * AttentionGroupSize`; otherwise `DecodeGqaAttentionOproj` falls back to `decode_gqa_attention` + `gemm_gemv_add`. |
 | `mlp_block` | `x, gamma, Wgate, Wup, Wdown, out, residual, hidden, intermediate, eps` | fused single-token MLP block for cached decode: RMSNorm, gate/up, SwiGLU, down-projection, residual (#672) |
@@ -723,29 +725,36 @@ is supported for `mobilenet_v2`/`resnet18` on `--silk`. Measured on Intel Arc (s
 mobilenet_v2 f32 69.8 ms / bf16 74.4 ms / fp16 73.8 ms; resnet18 f32 50.0 ms / bf16 48.9 ms / fp16 50.0 ms.
 Throughput is comparable to F32 (conv-dominated); narrow precisions primarily reduce weight memory.
 
-### 13d. Decode attention selection rule (#1467)
+### 13d. Decode attention selection rule (#1467, #1497)
 
-`SilkLauncher.DecodeGqaAttentionOproj` selects between two decode paths:
+`SilkLauncher.DecodeGqaAttentionOproj` selects among decode paths:
 
 - **Fused** (`decode_gqa_attention_oproj_fused`): true single-work-group fused decode attention +
   O-projection. Only available when `SilkRuntime.CanFuseDecodeOproj(numHeads, headDim)` is true,
-  i.e. `MaxWorkGroupSize >= numHeads * AttentionGroupSize` (576 for SmolLM, 896 for Qwen) and
-  sufficient local memory. Advantages: avoids the context scratch buffer write/read and the extra
-  O-projection kernel launch. Disadvantage: single work-group limits occupancy.
+  i.e. `MaxWorkGroupSize >= numHeads * AttentionGroupSize` and sufficient local memory. Used by
+  default when flash-decode is `Off` and the device supports it.
 - **Split** (`decode_gqa_attention` + `gemm_gemv_add`): one work-group per query head for attention,
-  then a flat GEMV for O-projection. Better head-parallelism; always available.
+  then a flat GEMV for O-projection. Default when fused is unavailable and flash-decode is `Off`.
+- **Flash-decode** (`decode_gqa_attention_splitkv_partial` + `decode_gqa_attention_splitkv_reduce` +
+  `gemm_gemv_add`): splits `kvLen` into kv chunks across multiple work-groups per head, emits
+  per-head per-chunk online-softmax partials `(mx, sum, accv[])`, then reduces partials before
+  O-projection (#1497). Selected only when explicitly requested.
 
-**Selection:** capability-gated. Fused is used when the device supports it (high-end iGPUs with
-large max work-group size); otherwise split is used. No kvLen-based switching is applied because
-the split path's per-head work-group already distributes across compute units, and flash-decoding
-(splitting kvLen across multiple work-groups per head with a reduction pass) has not been shown
-to improve steady-state throughput on the tested iGPU targets. If future measurements on
-long-context workloads show degradation, flash-decoding may be revisited.
+**Selection:** capability-gated fused by default; flash-decode is an explicit knob. There is no
+silent kvLen-based auto-switch. `SilkFlashDecodeMode.Off` preserves the existing behavior.
+`SilkFlashDecodeMode.On` selects flash-decode and fails loudly on impossible or numerically unsound
+configurations (invalid chunk size, kvLen<=0, missing partial buffers, unsupported device local
+memory/work-group limits, or incompatible shape). The NivaraInference testbed exposes this as
+`--flash-decode on|off` and `--flash-decode-kv-chunk N` for Silk smollm/qwen paths; bad gears knock
+(no silent coercion, no invisible fallback, no helpful dtype swap).
+
+**Parity contract:** flash-decode partial+reduce is tolerance-equivalent to the single-pass decode
+reference because floating-point reduction order differs across kv-chunk boundaries (same class as
+K-split subgroup GEMV reduction).
 
 **Benchmark:** `dotnet run -c Release --project tests\Nivara.PerformanceTests -- --silk-kernels`
-includes a `decode attention + O-proj by kvLen` section (#1467) measuring both paths at
-kvLen = 128/512/2048/8192 for SmolLM and Qwen shapes, reporting ms/op, tok/s, and fused-vs-split
-parity.
+includes a `decode attention + O-proj by kvLen` section (#1467) measuring fused vs split at
+kvLen = 128/512/2048/8192 for SmolLM and Qwen shapes, reporting ms/op, tok/s, and parity.
 
 `GpuTextConvClassifier` (`src/Nivara.Extensions/Silk/GpuTextConvClassifier.cs`) trains the
 `ConvTextClassifierModel` (three Conv1d branches k=3/5/7 → concat → FC1 → ReLU → FC2) end to end

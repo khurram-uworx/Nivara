@@ -18,6 +18,20 @@ public sealed class SilkQwenSession : IDisposable
     /// <param name="enableQueueProfiling">The enable queue profiling.</param>
     /// <param name="quantization">The quantization.</param>
     public SilkQwenSession(QwenSilkConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, bool enableQueueProfiling = false, SilkWeightQuantization quantization = SilkWeightQuantization.None)
+        : this(config, tensors, enableQueueProfiling, quantization, SilkFlashDecodeMode.Off, 256)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkQwenSession"/> class.
+    /// </summary>
+    /// <param name="config">The config.</param>
+    /// <param name="tensors">The tensors.</param>
+    /// <param name="enableQueueProfiling">The enable queue profiling.</param>
+    /// <param name="quantization">The quantization.</param>
+    /// <param name="flashDecodeMode">Flash-decode mode.</param>
+    /// <param name="flashDecodeKvChunkSize">Flash-decode kv chunk size.</param>
+    public SilkQwenSession(QwenSilkConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, bool enableQueueProfiling, SilkWeightQuantization quantization, SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256)
     {
         if (quantization == SilkWeightQuantization.None)
         {
@@ -26,7 +40,7 @@ public sealed class SilkQwenSession : IDisposable
                 quantization = SilkWeightQuantization.Int8Block32;
         }
         runtime = new SilkRuntime(enableQueueProfiling: enableQueueProfiling);
-        try { runner = new SilkQwenGpuRunner(runtime, config, tensors, quantization); }
+        try { runner = new SilkQwenGpuRunner(runtime, config, tensors, quantization, flashDecodeMode, flashDecodeKvChunkSize); }
         catch { runtime.Dispose(); throw; }
     }
 
@@ -39,6 +53,20 @@ public sealed class SilkQwenSession : IDisposable
     /// <param name="enableQueueProfiling">The enable queue profiling.</param>
     /// <param name="quantization">The quantization.</param>
     public SilkQwenSession(QwenSilkConfig config, Dictionary<string, (System.Numerics.BFloat16[] Data, int[] Shape)> tensors, bool enableQueueProfiling = false, SilkWeightQuantization quantization = SilkWeightQuantization.None)
+        : this(config, tensors, enableQueueProfiling, quantization, SilkFlashDecodeMode.Off, 256)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkQwenSession"/> class.
+    /// </summary>
+    /// <param name="config">The config.</param>
+    /// <param name="tensors">The tensors.</param>
+    /// <param name="enableQueueProfiling">The enable queue profiling.</param>
+    /// <param name="quantization">The quantization.</param>
+    /// <param name="flashDecodeMode">Flash-decode mode.</param>
+    /// <param name="flashDecodeKvChunkSize">Flash-decode kv chunk size.</param>
+    public SilkQwenSession(QwenSilkConfig config, Dictionary<string, (System.Numerics.BFloat16[] Data, int[] Shape)> tensors, bool enableQueueProfiling, SilkWeightQuantization quantization, SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256)
     {
         if (quantization == SilkWeightQuantization.None)
         {
@@ -47,7 +75,17 @@ public sealed class SilkQwenSession : IDisposable
                 quantization = SilkWeightQuantization.Int8Block32;
         }
         runtime = new SilkRuntime(enableQueueProfiling: enableQueueProfiling);
-        try { runner = new SilkQwenGpuRunner(runtime, config, tensors, quantization); }
+        try
+        {
+            var floatTensors = new Dictionary<string, (float[] Data, int[] Shape)>(tensors.Count, StringComparer.Ordinal);
+            foreach (var (key, value) in tensors)
+            {
+                var data = new float[value.Data.Length];
+                for (int i = 0; i < data.Length; i++) data[i] = (float)value.Data[i];
+                floatTensors[key] = (data, value.Shape);
+            }
+            runner = new SilkQwenGpuRunner(runtime, config, floatTensors, quantization, flashDecodeMode, flashDecodeKvChunkSize);
+        }
         catch { runtime.Dispose(); throw; }
     }
 
@@ -60,7 +98,19 @@ public sealed class SilkQwenSession : IDisposable
     /// <param name="enableQueueProfiling">The enable queue profiling.</param>
     /// <returns>The result.</returns>
     public static SilkQwenSession Open(QwenSilkConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, bool enableQueueProfiling = false)
-        => new SilkQwenSession(config, tensors, enableQueueProfiling);
+        => new SilkQwenSession(config, tensors, enableQueueProfiling, SilkWeightQuantization.None, SilkFlashDecodeMode.Off, 256);
+
+    /// <summary>
+    /// Executes open.
+    /// </summary>
+    /// <param name="config">The config.</param>
+    /// <param name="tensors">The tensors.</param>
+    /// <param name="enableQueueProfiling">The enable queue profiling.</param>
+    /// <param name="flashDecodeMode">Flash-decode mode (#1497).</param>
+    /// <param name="flashDecodeKvChunkSize">Flash-decode kv chunk size (#1497).</param>
+    /// <returns>The result.</returns>
+    public static SilkQwenSession Open(QwenSilkConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, bool enableQueueProfiling, SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256)
+        => new SilkQwenSession(config, tensors, enableQueueProfiling, SilkWeightQuantization.None, flashDecodeMode, flashDecodeKvChunkSize);
 
     /// <summary>
     /// Executes open.
@@ -70,7 +120,19 @@ public sealed class SilkQwenSession : IDisposable
     /// <param name="enableQueueProfiling">The enable queue profiling.</param>
     /// <returns>The result.</returns>
     public static SilkQwenSession Open(QwenSilkConfig config, Dictionary<string, (System.Numerics.BFloat16[] Data, int[] Shape)> tensors, bool enableQueueProfiling = false)
-        => new SilkQwenSession(config, tensors, enableQueueProfiling);
+        => new SilkQwenSession(config, tensors, enableQueueProfiling, SilkWeightQuantization.None, SilkFlashDecodeMode.Off, 256);
+
+    /// <summary>
+    /// Executes open.
+    /// </summary>
+    /// <param name="config">The config.</param>
+    /// <param name="tensors">The tensors.</param>
+    /// <param name="enableQueueProfiling">The enable queue profiling.</param>
+    /// <param name="flashDecodeMode">Flash-decode mode (#1497).</param>
+    /// <param name="flashDecodeKvChunkSize">Flash-decode kv chunk size (#1497).</param>
+    /// <returns>The result.</returns>
+    public static SilkQwenSession Open(QwenSilkConfig config, Dictionary<string, (System.Numerics.BFloat16[] Data, int[] Shape)> tensors, bool enableQueueProfiling, SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256)
+        => new SilkQwenSession(config, tensors, enableQueueProfiling, SilkWeightQuantization.None, flashDecodeMode, flashDecodeKvChunkSize);
 
     /// <summary>Gets device name.</summary>
     public string DeviceName => runtime.DeviceName;

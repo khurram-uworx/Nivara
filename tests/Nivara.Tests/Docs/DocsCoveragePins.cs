@@ -42,6 +42,8 @@ internal static class DocsCoveragePins
     /// <c>samples/NivaraIncident/README.md</c> (+1), and <c>samples/NivaraInference/README.md</c>
     /// (+1) after the 521 pin was set.
     /// +1 for #1165: ADR-011 public API gate and planning surface referenced in AGENTS.md ADR index.
+    /// +6 for #1349/#1350 (landed on main after pin was set): doc refs added in docs/QWEN.md (+2),
+    /// docs/SMOLLM.md (+2), and samples/NivaraInference/Program.cs (+2).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 526;
+    internal const int ExpectedDocumentReferenceCount = 532;
 }

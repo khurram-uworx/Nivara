@@ -152,6 +152,9 @@ internal static class SilkKernels
     public const string SwiGluBackward = "swiglu_backward";
     public const string CausalGqaAttention = "causal_gqa_attention";
     public const string DecodeGqaAttention = "decode_gqa_attention";
+    // Flash-decoding (kv-split + reduction) for long-context decode attention (#1497).
+    public const string DecodeGqaAttentionSplitKvPartial = "decode_gqa_attention_splitkv_partial";
+    public const string DecodeGqaAttentionSplitKvReduce = "decode_gqa_attention_splitkv_reduce";
 
     // Fused multi-op helpers (#657).
     public const string GemmAdd = "gemm_row4_add";
@@ -252,7 +255,7 @@ internal static class SilkKernels
     /// <summary>Every kernel the translation unit defines, in build order.</summary>
     public static readonly string[] KernelNames =
     [
-         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, DecodeGqaAttention, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvAddInt8, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8,
+         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvAddInt8, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8,
         DecodeGqaAttentionOprojFused,
         Conv2d, Conv2dBf16, Conv2dF16, BatchNormEval, Relu, Relu6, MaxPool2d, AdaptiveAvgPool2d,
         GroupedHashReducePartial, GroupedMultiStatReducePartial, RollingMean, RollingMax, RollingMin,
@@ -4146,6 +4149,170 @@ internal static class SilkKernels
                     for (uint d = 0; d < headDim; ++d)
                         out[qBase + d] = laccv[0 * MAXHEADDIM + d] * invSum;
                 }
+            }
+        }
+
+        /* Flash-decoding (kv-split + reduction) for long-context decode attention (#1497).
+           Split kvLen into numChunks across work-groups per head. Each work-group computes a
+           partial online-softmax (mx, sum, accv[]) over its chunk; a separate reduction kernel
+           merges partials into the final normalized context. Partial+reduce may differ by a few
+           ULP from the single-pass decode_gqa_attention due to floating-point reduction order. */
+        __kernel void decode_gqa_attention_splitkv_partial(
+            __global const float* q,
+            __global const float* kCache,
+            __global const float* vCache,
+            __global float* partialMx,
+            __global float* partialSum,
+            __global float* partialAccv,
+            const uint kvLen,
+            const uint numHeads,
+            const uint numKvHeads,
+            const uint headDim,
+            const float scale,
+            const uint kvChunkSize,
+            const uint numChunks)
+        {
+            uint gid = get_group_id(0);
+            uint h = gid / numChunks;
+            uint cIdx = gid % numChunks;
+            if (h >= numHeads) return;
+
+            uint lid = get_local_id(0);
+            uint gsize = get_local_size(0);
+
+            uint repeat = numHeads / numKvHeads;
+            uint kvHead = h / repeat;
+
+            uint Dkv = numKvHeads * headDim;
+            uint qBase = h * headDim;
+            uint kBaseHead = kvHead * headDim;
+            uint vBaseHead = kvHead * headDim;
+            uint partialBase = h * numChunks + cIdx;
+            uint partialAccvBase = partialBase * MAXHEADDIM;
+
+            __local float lmx[ATTNGROUP];
+            __local float lsum[ATTNGROUP];
+            __local float laccv[ATTNGROUP * MAXHEADDIM];
+
+            float mx = -INFINITY;
+            float sum = 0.0f;
+            float accv[MAXHEADDIM];
+            for (uint d = 0; d < headDim; ++d)
+                accv[d] = 0.0f;
+
+            uint chunkStart = cIdx * kvChunkSize;
+            uint chunkEnd = chunkStart + kvChunkSize;
+            if (chunkEnd > kvLen) chunkEnd = kvLen;
+
+            for (uint j = chunkStart + lid; j < chunkEnd; j += gsize)
+            {
+                float acc = 0.0f;
+                uint kBase = j * Dkv + kBaseHead;
+                for (uint d = 0; d < headDim; ++d)
+                    acc += q[qBase + d] * kCache[kBase + d];
+                float s = acc * scale;
+
+                if (s > mx)
+                {
+                    if (mx != -INFINITY)
+                    {
+                        float corr = exp(mx - s);
+                        sum *= corr;
+                        for (uint d = 0; d < headDim; ++d)
+                            accv[d] *= corr;
+                    }
+                    mx = s;
+                }
+
+                float w = exp(s - mx);
+                sum += w;
+                uint vBase = j * Dkv + vBaseHead;
+                for (uint d = 0; d < headDim; ++d)
+                    accv[d] += w * vCache[vBase + d];
+            }
+
+            lmx[lid] = mx;
+            lsum[lid] = sum;
+            for (uint d = 0; d < headDim; ++d)
+                laccv[lid * MAXHEADDIM + d] = accv[d];
+            barrier(CLK_LOCAL_MEM_FENCE);
+
+            for (uint stride = gsize / 2; stride > 0; stride >>= 1)
+            {
+                if (lid < stride)
+                {
+                    uint other = lid + stride;
+                    float mx_a = lmx[lid];
+                    float mx_b = lmx[other];
+                    float mx_new = mx_a > mx_b ? mx_a : mx_b;
+
+                    float corr_a = (mx_a == -INFINITY) ? 0.0f : exp(mx_a - mx_new);
+                    float corr_b = (mx_b == -INFINITY) ? 0.0f : exp(mx_b - mx_new);
+
+                    float sum_new = lsum[lid] * corr_a + lsum[other] * corr_b;
+                    for (uint d = 0; d < headDim; ++d)
+                        laccv[lid * MAXHEADDIM + d] =
+                            laccv[lid * MAXHEADDIM + d] * corr_a +
+                            laccv[other * MAXHEADDIM + d] * corr_b;
+
+                    lmx[lid] = mx_new;
+                    lsum[lid] = sum_new;
+                }
+                barrier(CLK_LOCAL_MEM_FENCE);
+            }
+
+            if (lid == 0)
+            {
+                partialMx[partialBase] = lmx[0];
+                partialSum[partialBase] = lsum[0];
+                for (uint d = 0; d < headDim; ++d)
+                    partialAccv[partialAccvBase + d] = laccv[0 * MAXHEADDIM + d];
+            }
+        }
+
+        __kernel void decode_gqa_attention_splitkv_reduce(
+            __global const float* partialMx,
+            __global const float* partialSum,
+            __global const float* partialAccv,
+            __global float* out,
+            const uint numHeads,
+            const uint headDim,
+            const uint numChunks)
+        {
+            uint h = get_group_id(0);
+            if (h >= numHeads) return;
+            uint lid = get_local_id(0);
+
+            float mx = -INFINITY;
+            float sum = 0.0f;
+            float accv_d = 0.0f;
+            bool active = lid < headDim;
+
+            for (uint cIdx = 0; cIdx < numChunks; ++cIdx)
+            {
+                uint partialBase = h * numChunks + cIdx;
+                float mx_b = partialMx[partialBase];
+                float sum_b = partialSum[partialBase];
+                if (mx_b == -INFINITY || sum_b == 0.0f)
+                    continue;
+
+                float mx_new = mx > mx_b ? mx : mx_b;
+                float corr_a = (mx == -INFINITY) ? 0.0f : exp(mx - mx_new);
+                float corr_b = exp(mx_b - mx_new);
+
+                sum = sum * corr_a + sum_b * corr_b;
+                if (active)
+                    accv_d = accv_d * corr_a + partialAccv[partialBase * MAXHEADDIM + lid] * corr_b;
+                mx = mx_new;
+            }
+
+            if (active)
+            {
+                uint outBase = h * headDim;
+                if (mx == -INFINITY || sum == 0.0f)
+                    out[outBase + lid] = 0.0f;
+                else
+                    out[outBase + lid] = accv_d / sum;
             }
         }
 

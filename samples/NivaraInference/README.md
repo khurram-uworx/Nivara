@@ -122,6 +122,21 @@ dotnet run --project samples/NivaraInference -c Release -- smollm --silk benchma
 
 The run prints `Precision: INT8 block-32`. Default (unset) remains BF16 storage / F32 compute. Synthetic-weight result on Intel Xe: ~9.43 tok/s (INT8) vs ~5.64 tok/s (BF16). See docs/SILK.md and docs/QWEN.md.
 
+## Silk flash-decode decode attention (issue #1497)
+
+Flash-decode is an explicit manual knob for Silk smollm/qwen decode attention. It splits kvLen into
+kv chunks across work-groups per head and reduces per-chunk online-softmax partials. Default is `off`
+(existing split decode).
+
+```powershell
+dotnet run --project samples/NivaraInference -c Release -- smollm --silk --flash-decode on --flash-decode-kv-chunk 256 benchmark --synthetic-weights
+dotnet run --project samples/NivaraInference -c Release -- qwen --silk --flash-decode on --flash-decode-kv-chunk 256 benchmark --synthetic-weights
+```
+
+Bad gears knock: impossible/unsound configs fail loudly and specifically (no silent coercion, no
+invisible fallback, no helpful dtype swap). `--flash-decode-kv-chunk` requires explicit
+`--flash-decode on|off`; setting a chunk while off is rejected as silent ignore.
+
 ## TypeSafe decision-model demo (`typesafe`)
 
 `typesafe` loads no weights. It is an HTTP client for the **TypeSafe "System One"** decision-model

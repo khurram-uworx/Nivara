@@ -73,6 +73,13 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
     nint loraTmpBuf; // [maxSeqLen, rank]
     nint loraOutBuf; // [maxSeqLen, maxOutDim]
 
+    // Flash-decode (kv-split + reduction, #1497). Partial buffers are sized on demand.
+    readonly SilkFlashDecodeMode flashDecodeMode;
+    readonly int flashDecodeKvChunkSize;
+    SilkRuntime.SilkBuffer flashPartialMx;
+    SilkRuntime.SilkBuffer flashPartialSum;
+    SilkRuntime.SilkBuffer flashPartialAccv;
+
     // Decode profiling (opt-in). Enabled only for diagnostic runs; normal path is unchanged.
     int profileTokens;
     int profileDispatches;
@@ -129,6 +136,20 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         SmolLMConfig config,
         Dictionary<string, (float[] Data, int[] Shape)> tensors,
         SilkWeightQuantization quantization = SilkWeightQuantization.None)
+        : this(runtime, config, tensors, quantization, SilkFlashDecodeMode.Off, 256)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SilkSmolLMGpuRunner"/> class.
+    /// </summary>
+    public SilkSmolLMGpuRunner(
+        SilkRuntime runtime,
+        SmolLMConfig config,
+        Dictionary<string, (float[] Data, int[] Shape)> tensors,
+        SilkWeightQuantization quantization,
+        SilkFlashDecodeMode flashDecodeMode,
+        int flashDecodeKvChunkSize = 256)
     {
         ArgumentNullException.ThrowIfNull(runtime);
         ArgumentNullException.ThrowIfNull(config);
@@ -136,6 +157,12 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
 
         this.runtime = runtime;
         this.config = config;
+        this.flashDecodeMode = flashDecodeMode;
+        this.flashDecodeKvChunkSize = flashDecodeKvChunkSize;
+        if (flashDecodeMode == SilkFlashDecodeMode.On)
+            SilkLauncher.ValidateFlashDecodeConfig(runtime, config.NumAttentionHeads, config.NumKeyValueHeads, config.HiddenSize / config.NumAttentionHeads, flashDecodeKvChunkSize);
+        else if (flashDecodeMode != SilkFlashDecodeMode.Off)
+            throw new ArgumentOutOfRangeException(nameof(flashDecodeMode), flashDecodeMode, "Unsupported flash-decode mode.");
         int8Weights = quantization == SilkWeightQuantization.Int8Block32;
         hiddenDim = config.HiddenSize;
         intermediateDim = config.IntermediateSize;
@@ -530,7 +557,19 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             int kvLen = position + 1;
             if (int8Weights && w.OLora is null)
             {
-                SilkLauncher.DecodeGqaAttention(runtime, q.Handle, kCache[li], vCache[li], context.Handle, kvLen, numHeads, numKvHeads, headDim, scale);
+                if (flashDecodeMode == SilkFlashDecodeMode.On)
+                {
+                    EnsureFlashDecodePartials(numHeads, kvLen);
+                    SilkLauncher.DecodeGqaAttention(runtime, q.Handle, kCache[li], vCache[li], context.Handle,
+                        kvLen, numHeads, numKvHeads, headDim, scale,
+                        flashDecodeMode, flashDecodeKvChunkSize,
+                        flashPartialMx.Handle, flashPartialSum.Handle, flashPartialAccv.Handle);
+                }
+                else
+                {
+                    SilkLauncher.DecodeGqaAttention(runtime, q.Handle, kCache[li], vCache[li], context.Handle, kvLen, numHeads, numKvHeads, headDim, scale);
+                }
+
                 int nbQ = (qDim + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
                 SilkLauncher.GemmGemvAddSubgroupInt8(runtime, context.Handle, w.Wo, w.WoScale, x.Handle, x.Handle, qDim, hiddenDim, nbQ);
             }
@@ -817,7 +856,19 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             int kvLen = position + 1;
             if (int8Weights && w.OLora is null)
             {
-                SilkLauncher.DecodeGqaAttention(runtime, q.Handle, kCache[li], vCache[li], context.Handle, kvLen, numHeads, numKvHeads, headDim, scale);
+                if (flashDecodeMode == SilkFlashDecodeMode.On)
+                {
+                    EnsureFlashDecodePartials(numHeads, kvLen);
+                    SilkLauncher.DecodeGqaAttention(runtime, q.Handle, kCache[li], vCache[li], context.Handle,
+                        kvLen, numHeads, numKvHeads, headDim, scale,
+                        flashDecodeMode, flashDecodeKvChunkSize,
+                        flashPartialMx.Handle, flashPartialSum.Handle, flashPartialAccv.Handle);
+                }
+                else
+                {
+                    SilkLauncher.DecodeGqaAttention(runtime, q.Handle, kCache[li], vCache[li], context.Handle, kvLen, numHeads, numKvHeads, headDim, scale);
+                }
+
                 int nbQ = (qDim + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
                 SilkLauncher.GemmGemvAddSubgroupInt8(runtime, context.Handle, w.Wo, w.WoScale, x.Handle, x.Handle, qDim, hiddenDim, nbQ);
             }
@@ -1074,6 +1125,30 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
 
     void DecodeOproj(nint q, nint kCache, nint vCache, nint contextScratch, nint wo, LoraPair? oLora, nint residual, nint outBuf, int kvLen, int numHeads2, int numKvHeads2, int headDim2, int qDim2, int hiddenDim2, float scale2)
     {
+        if (flashDecodeMode == SilkFlashDecodeMode.On)
+        {
+            EnsureFlashDecodePartials(numHeads2, kvLen);
+            SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch,
+                kvLen, numHeads2, numKvHeads2, headDim2, scale2,
+                flashDecodeMode, flashDecodeKvChunkSize,
+                flashPartialMx.Handle, flashPartialSum.Handle, flashPartialAccv.Handle);
+
+            if (oLora is null)
+            {
+                if (bf16Weights)
+                    SilkLauncher.GemmGemvAddSubgroupBf16(runtime, contextScratch, wo, outBuf, residual, qDim2, hiddenDim2);
+                else
+                    SilkLauncher.GemmGemvAdd(runtime, contextScratch, wo, outBuf, residual, qDim2, hiddenDim2);
+            }
+            else
+            {
+                GemmWithLora(contextScratch, wo, oLora, projected.Handle, 1, qDim2, hiddenDim2);
+                SilkLauncher.Add(runtime, residual, projected.Handle, outBuf, hiddenDim2);
+            }
+
+            return;
+        }
+
         if (oLora is null)
         {
             if (bf16Weights)
@@ -1092,6 +1167,19 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads2, numKvHeads2, headDim2, scale2);
         GemmWithLora(contextScratch, wo, oLora, projected.Handle, 1, qDim2, hiddenDim2);
         SilkLauncher.Add(runtime, residual, projected.Handle, outBuf, hiddenDim2);
+    }
+
+    void EnsureFlashDecodePartials(int numHeads2, int kvLen)
+    {
+        int numChunks = SilkLauncher.GetFlashDecodeChunkCount(kvLen, flashDecodeKvChunkSize);
+        if (numChunks <= 0)
+            throw new InvalidOperationException($"Flash-decode produced no kv chunks for kvLen={kvLen}, chunkSize={flashDecodeKvChunkSize}.");
+
+        int partialCount = checked(numHeads2 * numChunks);
+        int partialAccvCount = checked(partialCount * SilkKernels.MaxHeadDim);
+        flashPartialMx = runtime.Ensure(flashPartialMx, partialCount);
+        flashPartialSum = runtime.Ensure(flashPartialSum, partialCount);
+        flashPartialAccv = runtime.Ensure(flashPartialAccv, partialAccvCount);
     }
 
     void EnsureWorkspace(int seqLen)
@@ -1156,6 +1244,9 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         if (logitsBuf.Handle != 0) runtime.Release(logitsBuf.Handle);
         if (loraTmpBuf != 0) runtime.Release(loraTmpBuf);
         if (loraOutBuf != 0) runtime.Release(loraOutBuf);
+        if (flashPartialMx.Handle != 0) runtime.Release(flashPartialMx.Handle);
+        if (flashPartialSum.Handle != 0) runtime.Release(flashPartialSum.Handle);
+        if (flashPartialAccv.Handle != 0) runtime.Release(flashPartialAccv.Handle);
         // workspace buffers released by runtime dispose (owned by runner? they are allocated via Ensure -> Allocate, not tracked). Release best-effort:
     }
 
