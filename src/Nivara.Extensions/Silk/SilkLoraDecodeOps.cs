@@ -118,6 +118,7 @@ internal static class SilkLoraDecodeOps
         int hiddenDim,
         float scale,
         bool bf16Weights,
+        bool int8Weights,
         SilkFlashDecodeMode flashDecodeMode,
         int flashDecodeKvChunkSize,
         nint flashPartialMx,
@@ -127,6 +128,9 @@ internal static class SilkLoraDecodeOps
         float loraScale,
         nint loraTmpBuf)
     {
+        if (loraA != 0 && int8Weights)
+            throw new NotSupportedException("LoRA-active decode fusion is not supported for INT8 base weights; use BF16/F32 weights or disable LoRA on this path.");
+
         if (loraA == 0)
         {
             if (flashDecodeMode == SilkFlashDecodeMode.On)

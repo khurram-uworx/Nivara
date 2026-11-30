@@ -1125,7 +1125,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         SilkLoraDecodeOps.DecodeOproj(runtime, Gemm, q, kCache, vCache, contextScratch, wo,
             oLora?.A ?? 0, oLora?.B ?? 0, residual, outBuf,
             kvLen, numHeads2, numKvHeads2, headDim2, qDim2, hiddenDim2, scale2,
-            bf16Weights, flashDecodeMode, flashDecodeKvChunkSize,
+            bf16Weights, int8Weights, flashDecodeMode, flashDecodeKvChunkSize,
             flashPartialMx.Handle, flashPartialSum.Handle, flashPartialAccv.Handle,
             loraRank, loraScale, loraTmpBuf);
     }
