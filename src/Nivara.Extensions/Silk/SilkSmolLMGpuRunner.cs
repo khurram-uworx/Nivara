@@ -1120,47 +1120,14 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
     void DecodeOproj(nint q, nint kCache, nint vCache, nint contextScratch, nint wo, LoraPair? oLora, nint residual, nint outBuf, int kvLen, int numHeads2, int numKvHeads2, int headDim2, int qDim2, int hiddenDim2, float scale2)
     {
         if (flashDecodeMode == SilkFlashDecodeMode.On)
-        {
             EnsureFlashDecodePartials(numHeads2, kvLen);
-            SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch,
-                kvLen, numHeads2, numKvHeads2, headDim2, scale2,
-                flashDecodeMode, flashDecodeKvChunkSize,
-                flashPartialMx.Handle, flashPartialSum.Handle, flashPartialAccv.Handle);
 
-            if (oLora is null)
-            {
-                if (bf16Weights)
-                    SilkLauncher.GemmGemvAddSubgroupBf16(runtime, contextScratch, wo, outBuf, residual, qDim2, hiddenDim2);
-                else
-                    SilkLauncher.GemmGemvAdd(runtime, contextScratch, wo, outBuf, residual, qDim2, hiddenDim2);
-            }
-            else
-            {
-                GemmWithLora(contextScratch, wo, oLora, projected.Handle, 1, qDim2, hiddenDim2);
-                SilkLauncher.Add(runtime, residual, projected.Handle, outBuf, hiddenDim2);
-            }
-
-            return;
-        }
-
-        if (oLora is null)
-        {
-            if (bf16Weights)
-            {
-                SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads2, numKvHeads2, headDim2, scale2);
-                SilkLauncher.GemmGemvAddSubgroupBf16(runtime, contextScratch, wo, outBuf, residual, qDim2, hiddenDim2);
-            }
-            else
-            {
-                SilkLauncher.DecodeGqaAttentionOproj(runtime, q, kCache, vCache, contextScratch, wo, residual, outBuf,
-                    kvLen, numHeads2, numKvHeads2, headDim2, qDim2, hiddenDim2, scale2);
-            }
-            return;
-        }
-
-        SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads2, numKvHeads2, headDim2, scale2);
-        GemmWithLora(contextScratch, wo, oLora, projected.Handle, 1, qDim2, hiddenDim2);
-        SilkLauncher.Add(runtime, residual, projected.Handle, outBuf, hiddenDim2);
+        SilkLoraDecodeOps.DecodeOproj(runtime, Gemm, q, kCache, vCache, contextScratch, wo,
+            oLora?.A ?? 0, oLora?.B ?? 0, residual, outBuf,
+            kvLen, numHeads2, numKvHeads2, headDim2, qDim2, hiddenDim2, scale2,
+            bf16Weights, flashDecodeMode, flashDecodeKvChunkSize,
+            flashPartialMx.Handle, flashPartialSum.Handle, flashPartialAccv.Handle,
+            loraRank, loraScale, loraTmpBuf);
     }
 
     void EnsureFlashDecodePartials(int numHeads2, int kvLen)

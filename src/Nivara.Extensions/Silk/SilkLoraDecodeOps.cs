@@ -97,4 +97,83 @@ internal static class SilkLoraDecodeOps
                 SilkLauncher.AddBias(runtime, s.Output, s.Bias, s.Output, rows, s.Cols);
         }
     }
+
+    public static void DecodeOproj(
+        SilkRuntime runtime,
+        Action<nint, nint, nint, int, int, int> gemm,
+        nint q,
+        nint kCache,
+        nint vCache,
+        nint contextScratch,
+        nint wo,
+        nint loraA,
+        nint loraB,
+        nint residual,
+        nint outBuf,
+        int kvLen,
+        int numHeads,
+        int numKvHeads,
+        int headDim,
+        int qDim,
+        int hiddenDim,
+        float scale,
+        bool bf16Weights,
+        SilkFlashDecodeMode flashDecodeMode,
+        int flashDecodeKvChunkSize,
+        nint flashPartialMx,
+        nint flashPartialSum,
+        nint flashPartialAccv,
+        int loraRank,
+        float loraScale,
+        nint loraTmpBuf)
+    {
+        if (loraA == 0)
+        {
+            if (flashDecodeMode == SilkFlashDecodeMode.On)
+            {
+                SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch,
+                    kvLen, numHeads, numKvHeads, headDim, scale,
+                    flashDecodeMode, flashDecodeKvChunkSize,
+                    flashPartialMx, flashPartialSum, flashPartialAccv);
+
+                if (bf16Weights)
+                    SilkLauncher.GemmGemvAddSubgroupBf16(runtime, contextScratch, wo, outBuf, residual, qDim, hiddenDim);
+                else
+                    SilkLauncher.GemmGemvAdd(runtime, contextScratch, wo, outBuf, residual, qDim, hiddenDim);
+                return;
+            }
+
+            if (bf16Weights)
+            {
+                SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads, numKvHeads, headDim, scale);
+                SilkLauncher.GemmGemvAddSubgroupBf16(runtime, contextScratch, wo, outBuf, residual, qDim, hiddenDim);
+                return;
+            }
+
+            SilkLauncher.DecodeGqaAttentionOproj(runtime, q, kCache, vCache, contextScratch, wo, residual, outBuf,
+                kvLen, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale);
+            return;
+        }
+
+        // LoRA-active: keep base fused attention+oproj+residual, then add LoRA delta on context.
+        // DecodeGqaAttentionOprojFused does not write contextScratch; force 2-step path when needed.
+        if (flashDecodeMode == SilkFlashDecodeMode.On)
+        {
+            SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch,
+                kvLen, numHeads, numKvHeads, headDim, scale,
+                flashDecodeMode, flashDecodeKvChunkSize,
+                flashPartialMx, flashPartialSum, flashPartialAccv);
+        }
+        else
+        {
+            SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads, numKvHeads, headDim, scale);
+        }
+
+        if (bf16Weights)
+            SilkLauncher.GemmGemvAddSubgroupBf16(runtime, contextScratch, wo, outBuf, residual, qDim, hiddenDim);
+        else
+            SilkLauncher.GemmGemvAdd(runtime, contextScratch, wo, outBuf, residual, qDim, hiddenDim);
+
+        AddLoraDelta(runtime, contextScratch, loraA, loraB, loraRank, loraScale, loraTmpBuf, outBuf, 1, qDim, hiddenDim);
+    }
 }
