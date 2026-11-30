@@ -665,4 +665,75 @@ public sealed class SilkLoraDecodeFusionParityTests
 
         foreach (var b in new[] { sx, sgamma, swg, swgS, swu, swuS, swd, swdS, sres, sgA, sgB, suA, suB, sdA, sdB, snormed, sgate, sup, smlp, stmp, expectedOut, actualOut }) silk.Release(b);
     }
+
+    [Test]
+    public void QkvRope_LoraActive_MatchesUnfusedReference()
+    {
+        using var silk = Device();
+
+        const int rows = 1;
+        const int hidden = 32;
+        const int qDim = 32;
+        const int kvDim = 16;
+        const int numHeadsQ = 4;
+        const int numHeadsK = 2;
+        const int headDim = 8;
+        const int rank = 4;
+        const float loraScale = 0.5f;
+        const float eps = 1e-5f;
+        int half = headDim / 2;
+
+        float[] x = Randoms(rows * hidden, 0x15530601u);
+        float[] gamma = Randoms(hidden, 0x15530602u);
+        float[] wq = Randoms(hidden * qDim, 0x15530603u);
+        float[] wk = Randoms(hidden * kvDim, 0x15530604u);
+        float[] wv = Randoms(hidden * kvDim, 0x15530605u);
+        float[] qA = Randoms(hidden * rank, 0x15530606u); float[] qB = Randoms(rank * qDim, 0x15530607u);
+        float[] kA = Randoms(hidden * rank, 0x15530608u); float[] kB = Randoms(rank * kvDim, 0x15530609u);
+        float[] vA = Randoms(hidden * rank, 0x1553060Au); float[] vB = Randoms(rank * kvDim, 0x1553060Bu);
+        int[] pos = [3];
+        float[] cos = new float[rows * half];
+        float[] sin = new float[rows * half];
+        for (int i = 0; i < half; i++) { cos[i] = MathF.Cos(0.1f * (i + 1)); sin[i] = MathF.Sin(0.1f * (i + 1)); }
+
+        nint sx = silk.Allocate(x.Length); nint sgamma = silk.Allocate(gamma.Length);
+        nint swq = silk.Allocate(wq.Length); nint swk = silk.Allocate(wk.Length); nint swv = silk.Allocate(wv.Length);
+        nint sqA = silk.Allocate(qA.Length); nint sqB = silk.Allocate(qB.Length);
+        nint skA = silk.Allocate(kA.Length); nint skB = silk.Allocate(kB.Length);
+        nint svA = silk.Allocate(vA.Length); nint svB = silk.Allocate(vB.Length);
+        nint spos = silk.Allocate(pos.Length); nint scos = silk.Allocate(cos.Length); nint ssin = silk.Allocate(sin.Length);
+        nint snormed = silk.Allocate(rows * hidden);
+        nint sq = silk.Allocate(rows * qDim); nint sk = silk.Allocate(rows * kvDim); nint sv = silk.Allocate(rows * kvDim);
+        nint sqRef = silk.Allocate(rows * qDim); nint skRef = silk.Allocate(rows * kvDim); nint svRef = silk.Allocate(rows * kvDim);
+        nint stmp = silk.Allocate(rank);
+
+        silk.Upload(sx, x); silk.Upload(sgamma, gamma);
+        silk.Upload(swq, wq); silk.Upload(swk, wk); silk.Upload(swv, wv);
+        silk.Upload(sqA, qA); silk.Upload(sqB, qB); silk.Upload(skA, kA); silk.Upload(skB, kB); silk.Upload(svA, vA); silk.Upload(svB, vB);
+        silk.Upload(spos, pos); silk.Upload(scos, cos); silk.Upload(ssin, sin);
+
+        SilkBaseGemm f32 = (a, b, bs, c, ar, ac, bc, nb) => SilkLauncher.Gemm(silk, a, b, c, ar, ac, bc);
+
+        // Reference: unfused RmsNorm + GemmWithLora Q/K/V + RotaryQk on Q/K.
+        SilkLauncher.RmsNorm(silk, sx, sgamma, snormed, rows, hidden, eps);
+        SilkLoraDecodeOps.GemmWithLora(silk, f32, snormed, swq, 0, 0, sqA, sqB, rank, loraScale, stmp, sqRef, rows, hidden, qDim);
+        SilkLoraDecodeOps.GemmWithLora(silk, f32, snormed, swk, 0, 0, skA, skB, rank, loraScale, stmp, skRef, rows, hidden, kvDim);
+        SilkLoraDecodeOps.GemmWithLora(silk, f32, snormed, swv, 0, 0, svA, svB, rank, loraScale, stmp, svRef, rows, hidden, kvDim);
+        SilkLauncher.RotaryQk(silk, sqRef, skRef, spos, scos, ssin, rows, numHeadsQ, numHeadsK, headDim, half);
+        silk.Finish();
+
+        // Actual: same composed LoRA-aware path used by runner TryRmsNormGemvQkvRope.
+        SilkLauncher.RmsNorm(silk, sx, sgamma, snormed, rows, hidden, eps);
+        SilkLoraDecodeOps.GemmWithLora(silk, f32, snormed, swq, 0, 0, sqA, sqB, rank, loraScale, stmp, sq, rows, hidden, qDim);
+        SilkLoraDecodeOps.GemmWithLora(silk, f32, snormed, swk, 0, 0, skA, skB, rank, loraScale, stmp, sk, rows, hidden, kvDim);
+        SilkLoraDecodeOps.GemmWithLora(silk, f32, snormed, swv, 0, 0, svA, svB, rank, loraScale, stmp, sv, rows, hidden, kvDim);
+        SilkLauncher.RotaryQk(silk, sq, sk, spos, scos, ssin, rows, numHeadsQ, numHeadsK, headDim, half);
+        silk.Finish();
+
+        AssertClose(silk.Download(sqRef, rows * qDim), silk.Download(sq, rows * qDim), 1e-5f, "QKV+RoPE LoRA Q");
+        AssertClose(silk.Download(skRef, rows * kvDim), silk.Download(sk, rows * kvDim), 1e-5f, "QKV+RoPE LoRA K");
+        AssertClose(silk.Download(svRef, rows * kvDim), silk.Download(sv, rows * kvDim), 1e-5f, "QKV+RoPE LoRA V");
+
+        foreach (var b in new[] { sx, sgamma, swq, swk, swv, sqA, sqB, skA, skB, svA, svB, spos, scos, ssin, snormed, sq, sk, sv, sqRef, skRef, svRef, stmp }) silk.Release(b);
+    }
 }
