@@ -1240,6 +1240,20 @@ dotnet run -c Release --project samples/NivaraInference -- qwen --synthetic-weig
   halves, removing the post-GEMM Q/K materialization and separate `rotary_qk_bias` dispatch. V bias
   remains separate; Q/K LoRA or unaligned shapes fall back to `GemmWithLora + AddBias(V) + RotaryQkBias`.
 
+## 13i. LoRA-aware decode composition capability matrix (#1553)
+
+SmolLM/Qwen decode LoRA composition is shared through `src/Nivara.Extensions/Silk/SilkLoraDecodeOps.cs::DecodeOproj`, `src/Nivara.Extensions/Silk/SilkLoraDecodeOps.cs::MlpBlock`, and `src/Nivara.Extensions/Silk/SilkLoraDecodeOps.cs::RmsNormGemvWithLora`. Base projections use the format-aware `SilkBaseGemm` delegate (`src/Nivara.Extensions/Silk/SilkLoraDecodeOps.cs::GemmWithLora`): f32/bf16 weights use existing GEMM/GEMV kernels, INT8 block-32 weights use `gemm_gemv_int8`/`gemm_int8` base projections. LoRA A/B remain fp32 and delta is applied as `output += scale * (input * A) * B` in fp32 activation/output space. No silent wrong math: unsupported combinations must throw or be explicitly documented.
+
+| Fusion | f32 + LoRA | bf16 + LoRA | int8 + LoRA | Notes |
+|---|---|---|---|---|
+| DecodeOproj (SmolLM/Qwen) | Composed: 2-step attention + base oproj+residual + fp32 delta | Composed: 2-step attention + `GemmGemvAddSubgroupBf16` + fp32 delta | Composed: 2-step attention + `GemmGemvAddSubgroupInt8` + fp32 delta | LoRA-active always uses 2-step attention because fused `DecodeGqaAttentionOproj` does not write `contextScratch` needed for delta. |
+| DecodeOproj + `flashDecodeMode == On` | Composed: flash-decode 2-step partial+reduce attention, then base oproj+residual + fp32 delta | Same as f32 | Same as f32 | Flash-decode is preserved; composition remains 2-step so `contextScratch` is available for LoRA delta. |
+| MLP (no gate/up LoRA, down LoRA only) | Fused base gate/up+SwiGLU, fused down+residual, then fp32 down delta | Same composition with bf16 base kernels | Same composition with int8 base kernels (`RmsNormGemvSwiGluSubgroupInt8` + `GemmGemvAddSubgroupInt8` + fp32 delta) | SmolLM uses non-subgroup SwiGLU path; Qwen uses subgroup SwiGLU path (`useSubgroupSwiGlu`). |
+| MLP (gate/up LoRA active) | RmsNorm, base+fp32 LoRA for gate/up, SwiGLU, base down+residual, fp32 down delta | Same, bf16 base GEMM for gate/up/down | Same, int8 base GEMM for gate/up and int8 down+residual | Gate/up deltas are pre-SwiGLU by design: `silu(gate+Δgate)*(up+Δup)`. |
+| QKV+RoPE (SmolLM/Qwen decode) | Composed when LoRA active: RmsNorm once, base+fp32 LoRA Q/K/V, RoPE applied to Q/K after delta | Same composition, bf16/int8 base GEMM as selected | Same composition, int8 base GEMM + fp32 LoRA delta + RoPE on Q/K | RoPE is linear on Q/K, so `RoPE(base+delta)=RoPE(base)+RoPE(delta)`. No-LoRA path keeps fused `rms_norm_gemv_*_rope` kernels. |
+
+Profiling note: capture LoRA-enabled SmolLM/Qwen decode dispatch/profile before/after through existing Silk profiling hooks before adding specialized LoRA-aware int8/bf16 kernels. No extra specialized int8/bf16 LoRA kernels were added in this change beyond generic `gemm_int8`/`gemm_gemv_int8` base projections required for correctness.
+
 ## 14a. Decode GEMV GB/s measurement (#1473)
 
 Follow-up to #1466. The decode GEMV efficiency pass needs a reproducible way to measure achieved

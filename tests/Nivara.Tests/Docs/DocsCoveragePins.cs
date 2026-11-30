@@ -8,13 +8,16 @@ internal static class DocsCoveragePins
 {
     /// <summary>
     /// Count of citations found repository-wide. Pinned deliberately: see the coverage test.
+    /// +4 for #1553: SILK.md LoRA-aware decode capability matrix cites SilkLoraDecodeOps
+    /// DecodeOproj/MlpBlock/RmsNormGemvWithLora/GemmWithLora.
     /// </summary>
-    internal const int ExpectedCitationCount = 122;
+    internal const int ExpectedCitationCount = 126;
 
     /// <summary>
     /// Count of documents carrying at least one citation. Pinned deliberately.
+    /// +1 for #1553: docs/SILK.md now carries symbol-anchored code citations.
     /// </summary>
-    internal const int ExpectedCitedDocumentCount = 20;
+    internal const int ExpectedCitedDocumentCount = 21;
 
     /// <summary>
     /// Documents in scope: the <c>*.md</c> files at the repository root plus the reader-facing
@@ -25,8 +28,10 @@ internal static class DocsCoveragePins
 
     /// <summary>
     /// Source citations discovered across the narrowed markdown scope, in both forms: the
+    /// symbol-anchored and the line-number form. Pinned deliberately.
+    /// +4 for #1553: SILK.md LoRA-aware decode capability matrix code citations.
     /// </summary>
-    internal const int ExpectedCodeCitationCount = 53;
+    internal const int ExpectedCodeCitationCount = 57;
 
     /// <summary>
     /// <c>docs/…md</c> references discovered across the widened scope. Pinned deliberately.
