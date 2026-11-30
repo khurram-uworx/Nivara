@@ -719,7 +719,9 @@ Vision now has a native narrow-precision device path: `SilkMobileNetV2GpuRunner`
 `conv2d_f16` (weights widened in-register during the conv), with the remaining ops (batchnorm,
 relu6, pooling, add, classifier GEMM) on the existing F32/narrow-GEMM paths. The widening shims
 removed in #1282 are not restored; this is a genuine narrow conv lane. `--precision bf16`/`fp16`
-is supported for `mobilenet_v2`/`resnet18` on `--silk`.
+is supported for `mobilenet_v2`/`resnet18` on `--silk`. Measured on Intel Arc (synthetic 224x224, 10 passes):
+mobilenet_v2 f32 69.8 ms / bf16 74.4 ms / fp16 73.8 ms; resnet18 f32 50.0 ms / bf16 48.9 ms / fp16 50.0 ms.
+Throughput is comparable to F32 (conv-dominated); narrow precisions primarily reduce weight memory.
 
 ### 13d. Decode attention selection rule (#1467)
 
