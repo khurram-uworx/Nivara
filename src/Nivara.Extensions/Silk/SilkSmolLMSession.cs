@@ -17,7 +17,7 @@ public sealed class SilkSmolLMSession : IDisposable
     /// <param name="tensors">The tensors.</param>
     /// <param name="enableQueueProfiling">The enable queue profiling.</param>
     /// <param name="quantization">The quantization.</param>
-    public SilkSmolLMSession(SmolLMConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, bool enableQueueProfiling = false, SilkWeightQuantization quantization = SilkWeightQuantization.None)
+    public SilkSmolLMSession(SmolLMConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, bool enableQueueProfiling = false, SilkWeightQuantization quantization = SilkWeightQuantization.None, SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
     {
         if (quantization == SilkWeightQuantization.None)
         {
@@ -26,7 +26,7 @@ public sealed class SilkSmolLMSession : IDisposable
                 quantization = SilkWeightQuantization.Int8Block32;
         }
         runtime = new SilkRuntime(enableQueueProfiling: enableQueueProfiling);
-        try { runner = new SilkSmolLMGpuRunner(runtime, config, tensors, quantization); }
+        try { runner = new SilkSmolLMGpuRunner(runtime, config, tensors, quantization, flashDecodeMode, flashDecodeKvChunkSize); }
         catch { runtime.Dispose(); throw; }
     }
 
@@ -37,7 +37,7 @@ public sealed class SilkSmolLMSession : IDisposable
     /// <param name="tensors">The tensors.</param>
     /// <param name="enableQueueProfiling">The enable queue profiling.</param>
     /// <param name="quantization">The quantization.</param>
-    public SilkSmolLMSession(SmolLMConfig config, Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, bool enableQueueProfiling = false, SilkWeightQuantization quantization = SilkWeightQuantization.None)
+    public SilkSmolLMSession(SmolLMConfig config, Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, bool enableQueueProfiling = false, SilkWeightQuantization quantization = SilkWeightQuantization.None, SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
     {
         if (quantization == SilkWeightQuantization.None)
         {
@@ -46,7 +46,17 @@ public sealed class SilkSmolLMSession : IDisposable
                 quantization = SilkWeightQuantization.Int8Block32;
         }
         runtime = new SilkRuntime(enableQueueProfiling: enableQueueProfiling);
-        try { runner = new SilkSmolLMGpuRunner(runtime, config, tensors, quantization); }
+        try
+        {
+            var floatTensors = new Dictionary<string, (float[] Data, int[] Shape)>(tensors.Count, StringComparer.Ordinal);
+            foreach (var (key, value) in tensors)
+            {
+                var data = new float[value.Data.Length];
+                for (int i = 0; i < data.Length; i++) data[i] = (float)value.Data[i];
+                floatTensors[key] = (data, value.Shape);
+            }
+            runner = new SilkSmolLMGpuRunner(runtime, config, floatTensors, quantization, flashDecodeMode, flashDecodeKvChunkSize);
+        }
         catch { runtime.Dispose(); throw; }
     }
 
@@ -56,9 +66,11 @@ public sealed class SilkSmolLMSession : IDisposable
     /// <param name="config">The config.</param>
     /// <param name="tensors">The tensors.</param>
     /// <param name="enableQueueProfiling">The enable queue profiling.</param>
+    /// <param name="flashDecodeMode">Flash-decode mode (#1497).</param>
+    /// <param name="flashDecodeKvChunkSize">Flash-decode kv chunk size (#1497).</param>
     /// <returns>The result.</returns>
-    public static SilkSmolLMSession Open(SmolLMConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, bool enableQueueProfiling = false)
-        => new SilkSmolLMSession(config, tensors, enableQueueProfiling);
+    public static SilkSmolLMSession Open(SmolLMConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, bool enableQueueProfiling = false, SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
+        => new SilkSmolLMSession(config, tensors, enableQueueProfiling, SilkWeightQuantization.None, flashDecodeMode, flashDecodeKvChunkSize);
 
     /// <summary>
     /// Executes open.
@@ -66,9 +78,11 @@ public sealed class SilkSmolLMSession : IDisposable
     /// <param name="config">The config.</param>
     /// <param name="tensors">The tensors.</param>
     /// <param name="enableQueueProfiling">The enable queue profiling.</param>
+    /// <param name="flashDecodeMode">Flash-decode mode (#1497).</param>
+    /// <param name="flashDecodeKvChunkSize">Flash-decode kv chunk size (#1497).</param>
     /// <returns>The result.</returns>
-    public static SilkSmolLMSession Open(SmolLMConfig config, Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, bool enableQueueProfiling = false)
-        => new SilkSmolLMSession(config, tensors, enableQueueProfiling);
+    public static SilkSmolLMSession Open(SmolLMConfig config, Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, bool enableQueueProfiling = false, SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
+        => new SilkSmolLMSession(config, tensors, enableQueueProfiling, SilkWeightQuantization.None, flashDecodeMode, flashDecodeKvChunkSize);
 
     /// <summary>Gets device name.</summary>
     public string DeviceName => runtime.DeviceName;
