@@ -39,33 +39,30 @@ Branch: `khurram/1545`
 
 ### A. Deduplicate SmolLM/Qwen LoRA decode composition
 
-- Extract duplicated LoRA-aware decode logic into an internal shared helper (planned `SilkLoraDecodeOps` or similar) used by both runners.
-- Keep model-specific orchestration in runners (weight layout, dims, qkv bias behavior, rotary/cache, profiling, buffer ownership).
-- Share identical logic where signatures/behavior match: `GemmWithLora` epilogue application, LoRA-active `RmsNormGemv` slot projection, `TryRmsNormGemvQkvRope` LoRA-aware composition, `MlpBlock` LoRA-aware composition, `DecodeOproj` LoRA-aware composition.
-- Do not introduce a fat base class owning runner state. Do not break public nested `LoraPair` types without evidence.
+- [x] Extracted shared LoRA-aware decode logic into internal `SilkLoraDecodeOps`.
+- [x] Kept model-specific orchestration in runners (weight layout, dims, qkv bias behavior, rotary/cache, profiling, buffer ownership).
+- [x] Shared: `GemmWithLora`, `AddLoraDelta`, `RmsNormGemvWithLora`, `DecodeOproj`, `MlpBlock`.
+- [x] No fat base class; no public nested `LoraPair` breaking change.
 
 ### B. Re-enable/replace LoRA-disabled decode fusions
 
-Target at least one bypass per issue acceptance criteria, preferably all three where parity-safe:
-
-1. **Decode O-proj (lowest risk, first):** when `oLora` is present, keep base fused attention+oproj+residual path (`DecodeGqaAttentionOproj` / flash split + `GemmGemvAdd*`) and apply LoRA delta on `contextScratch` into output via `GemmGemvScaledAdd/ScaledAdd` (2 dispatches) instead of unfused attention + `GemmWithLora` + `Add`.
-2. **MLP block:** preserve base fusions where possible. For down-LoRA, use fused down+residual base then add down LoRA delta on `mlp`. For gate/up LoRA, ensure delta is applied pre-SwiGLU (correctness-critical). Use composition that keeps the largest available fused base path and explicit fallback for unsupported format combinations.
-3. **QKV+RoPE:** when LoRA active, avoid dropping all fusion benefit. Compose: `RmsNorm` to normed, base fused/projection+RoPE path as available, apply LoRA deltas on normed into Q/K/V outputs. Only add a new kernel if profiling/composition proves necessary; prefer composition first per issue.
-
-All paths must be parity-preserving. Unsupported combinations (bf16/int8 weight modes, target-specific subgroup paths) must take explicit fallback and be documented.
+1. **Decode O-proj (done):** when `oLora` is present, keep base fused attention+oproj+residual path (`DecodeGqaAttentionOproj` / flash split + `GemmGemvAdd*`) and apply LoRA delta on `contextScratch` into output via `GemmGemvScaledAdd/ScaledAdd`. Forces 2-step path when `DecodeGqaAttentionOprojFused` cannot expose contextScratch.
+2. **MLP block (done):** gate/up LoRA deltas applied pre-SwiGLU (`silu(gate+Δgate)*(up+Δup)`). Gate/up-null/down-LoRA keeps `RmsNormGemvSwiGlu*` fused. Down LoRA uses fused `GemmGemvAddSubgroup*` base + `AddLoraDelta` on mlp. INT8+LoRA guarded as explicit unsupported.
+3. **QKV+RoPE (fallback kept):** `TryRmsNormGemvQkvRope` still returns false when any LoRA is present. Existing `RmsNormGemv(..., loras, ...)` fallback is preserved. Full fusion needs a pre-normed GemvRope variant or linearity-based delta composition with careful RoPE ordering; deferred as profiling/follow-up candidate (not blocking #1545 "at least one" criterion).
 
 ### C. bf16/int8 follow-up (not in this PR)
 
-User requested: open a follow-up issue for bf16/int8 suggestion before int4 quantization. Capture during execution.
+- [x] Created #1553 — Silk: bf16/int8 LoRA-aware decode composition before int4 quantization.
 
 ## Verification
 
-- [ ] `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore` (before push)
-- [ ] Targeted build: `dotnet build src/Nivara.Extensions/Nivara.Extensions.csproj -c Release`
+- [x] `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore` (passed)
+- [x] Targeted build: `dotnet build src/Nivara.Extensions/Nivara.Extensions.csproj -c Release` (passed)
+- [x] `dotnet build tests/Nivara.Tests/Nivara.Tests.csproj -c Release` (passed)
 - [ ] Targeted tests (ask before running): GPU/parity tests touching Silk LoRA decode paths; add new coverage.
 - [ ] Targeted tests (ask before running): existing `SilkGemmScaledAddTests` and nearby Silk runner tests.
 - [ ] Review branch as whole + against TODO (G2) before deleting TODO.
-- [ ] Check DocsCoveragePins / doc gates if any docs/citations changed.
+- [x] Check DocsCoveragePins / doc gates if any docs/citations changed (no docs/citations changed; TODO excluded).
 
 ## Planned commits
 
@@ -84,10 +81,10 @@ User requested: open a follow-up issue for bf16/int8 suggestion before int4 quan
 
 ## Decisions / red flags
 
-- Need to confirm whether Qwen int8 no-LoRA MLP fallthrough (`SilkQwenGpuRunner.cs:1116-1134`) is intentional; do not change behavior silently.
-- Kernel explosion risk: prefer composition over adding LoRA variants for every f32/bf16/int8/subgroup fused kernel. Document unsupported combos.
-- Gate/up LoRA delta must be applied pre-SwiGLU for correctness. Any composition that applies after SwiGLU is wrong.
-- Public nested `LoraPair` types: keep source/binary compatibility unless clear evidence and human confirmation.
+- Qwen int8 no-LoRA MLP/DecodeOproj caller guards remain in place; shared helper throws `NotSupportedException` for INT8 paths to avoid silent wrong f32 math on INT8 weights. INT8+LoRA is documented as unsupported/guarded; #1553 tracks proper bf16/int8 composition before int4.
+- Gate/up LoRA delta applied pre-SwiGLU for correctness (`silu(gate+Δgate)*(up+Δup)`). No post-SwiGLU delta.
+- QKV+RoPE LoRA fusion not re-enabled: `TryRmsNormGemvQkvRope` still returns false when LoRA active. Base fused norm+gemv+rope does not expose normed and RoPE is inside kernel; correct LoRA composition needs pre-normed/rope-delta strategy. Fallback remains correct. #1545 acceptance requires at least one LoRA-disabled fusion re-enabled; oproj and MLP are done.
+- Public nested `LoraPair` types unchanged (no external usages found). No fat base class introduced.
 
 ## Execution notes
 
