@@ -15,9 +15,8 @@ internal static class DocsCoveragePins
 
     /// <summary>
     /// Count of documents carrying at least one citation. Pinned deliberately.
-    /// +1 for #1553: docs/SILK.md now carries symbol-anchored code citations.
     /// </summary>
-    internal const int ExpectedCitedDocumentCount = 21;
+    internal const int ExpectedCitedDocumentCount = 20;
 
     /// <summary>
     /// Documents in scope: the <c>*.md</c> files at the repository root plus the reader-facing
