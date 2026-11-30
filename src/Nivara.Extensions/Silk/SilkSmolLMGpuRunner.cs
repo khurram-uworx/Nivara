@@ -545,7 +545,19 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             int kvLen = position + 1;
             if (int8Weights && w.OLora is null)
             {
-                SilkLauncher.DecodeGqaAttention(runtime, q.Handle, kCache[li], vCache[li], context.Handle, kvLen, numHeads, numKvHeads, headDim, scale);
+                if (flashDecodeMode == SilkFlashDecodeMode.On)
+                {
+                    EnsureFlashDecodePartials(numHeads, kvLen);
+                    SilkLauncher.DecodeGqaAttention(runtime, q.Handle, kCache[li], vCache[li], context.Handle,
+                        kvLen, numHeads, numKvHeads, headDim, scale,
+                        flashDecodeMode, flashDecodeKvChunkSize,
+                        flashPartialMx.Handle, flashPartialSum.Handle, flashPartialAccv.Handle);
+                }
+                else
+                {
+                    SilkLauncher.DecodeGqaAttention(runtime, q.Handle, kCache[li], vCache[li], context.Handle, kvLen, numHeads, numKvHeads, headDim, scale);
+                }
+
                 int nbQ = (qDim + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
                 SilkLauncher.GemmGemvAddSubgroupInt8(runtime, context.Handle, w.Wo, w.WoScale, x.Handle, x.Handle, qDim, hiddenDim, nbQ);
             }
@@ -832,7 +844,19 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             int kvLen = position + 1;
             if (int8Weights && w.OLora is null)
             {
-                SilkLauncher.DecodeGqaAttention(runtime, q.Handle, kCache[li], vCache[li], context.Handle, kvLen, numHeads, numKvHeads, headDim, scale);
+                if (flashDecodeMode == SilkFlashDecodeMode.On)
+                {
+                    EnsureFlashDecodePartials(numHeads, kvLen);
+                    SilkLauncher.DecodeGqaAttention(runtime, q.Handle, kCache[li], vCache[li], context.Handle,
+                        kvLen, numHeads, numKvHeads, headDim, scale,
+                        flashDecodeMode, flashDecodeKvChunkSize,
+                        flashPartialMx.Handle, flashPartialSum.Handle, flashPartialAccv.Handle);
+                }
+                else
+                {
+                    SilkLauncher.DecodeGqaAttention(runtime, q.Handle, kCache[li], vCache[li], context.Handle, kvLen, numHeads, numKvHeads, headDim, scale);
+                }
+
                 int nbQ = (qDim + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
                 SilkLauncher.GemmGemvAddSubgroupInt8(runtime, context.Handle, w.Wo, w.WoScale, x.Handle, x.Handle, qDim, hiddenDim, nbQ);
             }
