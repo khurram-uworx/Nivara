@@ -1012,16 +1012,10 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
     void GemmWithLora(nint input, nint baseWeight, LoraPair? lora, nint output, int rows, int inFeatures, int outFeatures)
     {
-        Gemm(input, baseWeight, output, rows, inFeatures, outFeatures);
-        if (lora is null) return;
-        if (loraTmpBuf == 0 || loraOutBuf == 0)
+        if (lora is not null && (loraTmpBuf == 0 || loraOutBuf == 0))
             throw new InvalidOperationException("LoRA scratch buffers are not allocated.");
 
-        SilkLauncher.Gemm(runtime, input, lora.A, loraTmpBuf, rows, inFeatures, loraRank);
-        if (rows == 1)
-            SilkLauncher.GemmGemvScaledAdd(runtime, loraTmpBuf, lora.B, output, loraScale, loraRank, outFeatures);
-        else
-            SilkLauncher.GemmScaledAdd(runtime, loraTmpBuf, lora.B, output, loraScale, rows, loraRank, outFeatures);
+        SilkLoraDecodeOps.GemmWithLora(runtime, Gemm, input, baseWeight, lora?.A ?? 0, lora?.B ?? 0, loraRank, loraScale, loraTmpBuf, output, rows, inFeatures, outFeatures);
     }
 
     void GatherTokEmb(nint table, nint ids, nint y, int n, int hidden)
@@ -1049,9 +1043,14 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
     void RmsNormGemv(nint x, nint gamma, ReadOnlySpan<SilkLauncher.GemvSlot> slots, ReadOnlySpan<LoraPair?> loras, bool hasBias, int aRows, int aCols, float eps)
     {
+        Span<nint> loraA = stackalloc nint[loras.Length];
+        Span<nint> loraB = stackalloc nint[loras.Length];
         bool anyLora = false;
         for (int i = 0; i < loras.Length; i++)
-            if (loras[i] is not null) { anyLora = true; break; }
+        {
+            var lp = loras[i];
+            if (lp is not null) { loraA[i] = lp.A; loraB[i] = lp.B; anyLora = true; }
+        }
 
         if (!anyLora)
         {
@@ -1059,15 +1058,10 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             return;
         }
 
-        SilkLauncher.RmsNorm(runtime, x, gamma, normed.Handle, aRows, aCols, eps);
-        for (int i = 0; i < slots.Length; i++)
-        {
-            var s = slots[i];
-            var lp = i < loras.Length ? loras[i] : null;
-            GemmWithLora(normed.Handle, s.Weight, lp, s.Output, aRows, aCols, s.Cols);
-            if (hasBias && s.Bias != 0)
-                SilkLauncher.AddBias(runtime, s.Output, s.Bias, s.Output, aRows, s.Cols);
-        }
+        if (loraTmpBuf == 0 || loraOutBuf == 0)
+            throw new InvalidOperationException("LoRA scratch buffers are not allocated.");
+
+        SilkLoraDecodeOps.RmsNormGemvWithLora(runtime, Gemm, normed.Handle, x, gamma, slots, loraA, loraB, hasBias, aRows, aCols, eps, loraRank, loraScale, loraTmpBuf);
     }
 
     bool TryRmsNormGemvQkvRope(
@@ -1125,30 +1119,14 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
     void MlpBlock(nint x, nint gamma, nint wg, LoraPair? gateLora, nint wu, LoraPair? upLora, nint wd, LoraPair? downLora, nint outBuf, nint residual, int hidden, int inter, float eps2)
     {
-        if (gateLora is null && upLora is null && downLora is null)
-        {
-            // Decode MLP Option B (#1470): RmsNormGemvSwiGlu (norm+gate+up+swiglu, multi-WG) +
-            // GemmGemvAdd (down+residual, multi-WG). Replaces 3-dispatch Option A (#1453) to
-            // avoid writing gate/up to global and one dispatch. Option A remains as reference/fallback.
-            if (bf16Weights)
-            {
-                SilkLauncher.RmsNormGemvSwiGluSubgroupBf16(runtime, x, gamma, wg, wu, mlp.Handle, hidden, inter, eps2);
-                SilkLauncher.GemmGemvAddSubgroupBf16(runtime, mlp.Handle, wd, outBuf, residual, inter, hidden);
-            }
-            else if (!int8Weights)
-            {
-                SilkLauncher.RmsNormGemvSwiGluSubgroup(runtime, x, gamma, wg, wu, mlp.Handle, hidden, inter, eps2);
-                SilkLauncher.GemmGemvAddSubgroup(runtime, mlp.Handle, wd, outBuf, residual, inter, hidden);
-            }
-            return;
-        }
-
-        SilkLauncher.RmsNorm(runtime, x, gamma, normed.Handle, 1, hidden, eps2);
-        GemmWithLora(normed.Handle, wg, gateLora, gate.Handle, 1, hidden, inter);
-        GemmWithLora(normed.Handle, wu, upLora, up.Handle, 1, hidden, inter);
-        SilkLauncher.SwiGlu(runtime, gate.Handle, up.Handle, mlp.Handle, 1, inter);
-        GemmWithLora(mlp.Handle, wd, downLora, projected.Handle, 1, inter, hidden);
-        SilkLauncher.Add(runtime, residual, projected.Handle, outBuf, hidden);
+        SilkLoraDecodeOps.MlpBlock(runtime, Gemm, x, gamma, wg,
+            gateLora?.A ?? 0, gateLora?.B ?? 0,
+            wu, upLora?.A ?? 0, upLora?.B ?? 0,
+            wd, downLora?.A ?? 0, downLora?.B ?? 0,
+            normed.Handle, gate.Handle, up.Handle, mlp.Handle, projected.Handle,
+            outBuf, residual, hidden, inter, eps2,
+            bf16Weights, int8Weights, useSubgroupSwiGlu: true,
+            loraRank, loraScale, loraTmpBuf);
     }
 
     void DecodeOproj(nint q, nint kCache, nint vCache, nint contextScratch, nint wo, nint residual, nint outBuf, int kvLen, int numHeads2, int numKvHeads2, int headDim2, int qDim2, int hiddenDim2, float scale2)
@@ -1159,47 +1137,14 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     void DecodeOproj(nint q, nint kCache, nint vCache, nint contextScratch, nint wo, LoraPair? oLora, nint residual, nint outBuf, int kvLen, int numHeads2, int numKvHeads2, int headDim2, int qDim2, int hiddenDim2, float scale2)
     {
         if (flashDecodeMode == SilkFlashDecodeMode.On)
-        {
             EnsureFlashDecodePartials(numHeads2, kvLen);
-            SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch,
-                kvLen, numHeads2, numKvHeads2, headDim2, scale2,
-                flashDecodeMode, flashDecodeKvChunkSize,
-                flashPartialMx.Handle, flashPartialSum.Handle, flashPartialAccv.Handle);
 
-            if (oLora is null)
-            {
-                if (bf16Weights)
-                    SilkLauncher.GemmGemvAddSubgroupBf16(runtime, contextScratch, wo, outBuf, residual, qDim2, hiddenDim2);
-                else
-                    SilkLauncher.GemmGemvAdd(runtime, contextScratch, wo, outBuf, residual, qDim2, hiddenDim2);
-            }
-            else
-            {
-                GemmWithLora(contextScratch, wo, oLora, projected.Handle, 1, qDim2, hiddenDim2);
-                SilkLauncher.Add(runtime, residual, projected.Handle, outBuf, hiddenDim2);
-            }
-
-            return;
-        }
-
-        if (oLora is null)
-        {
-            if (bf16Weights)
-            {
-                SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads2, numKvHeads2, headDim2, scale2);
-                SilkLauncher.GemmGemvAddSubgroupBf16(runtime, contextScratch, wo, outBuf, residual, qDim2, hiddenDim2);
-            }
-            else
-            {
-                SilkLauncher.DecodeGqaAttentionOproj(runtime, q, kCache, vCache, contextScratch, wo, residual, outBuf,
-                    kvLen, numHeads2, numKvHeads2, headDim2, qDim2, hiddenDim2, scale2);
-            }
-            return;
-        }
-
-        SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads2, numKvHeads2, headDim2, scale2);
-        GemmWithLora(contextScratch, wo, oLora, projected.Handle, 1, qDim2, hiddenDim2);
-        SilkLauncher.Add(runtime, residual, projected.Handle, outBuf, hiddenDim2);
+        SilkLoraDecodeOps.DecodeOproj(runtime, Gemm, q, kCache, vCache, contextScratch, wo,
+            oLora?.A ?? 0, oLora?.B ?? 0, residual, outBuf,
+            kvLen, numHeads2, numKvHeads2, headDim2, qDim2, hiddenDim2, scale2,
+            bf16Weights, int8Weights, flashDecodeMode, flashDecodeKvChunkSize,
+            flashPartialMx.Handle, flashPartialSum.Handle, flashPartialAccv.Handle,
+            loraRank, loraScale, loraTmpBuf);
     }
 
     void EnsureFlashDecodePartials(int numHeads2, int kvLen)
