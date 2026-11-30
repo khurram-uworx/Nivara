@@ -162,12 +162,12 @@ Downstream callers of `DecodeGqaAttention`/`DecodeGqaAttentionOproj`: runners ab
 
 ## Notes / decisions (G1 cleared)
 
-1. **Trigger condition not met** — cleared by user; proceeding with knob implementation.
-2. **"Measured win"** — not a runtime gate. Knob-driven ("manual car"). Default `off` preserves existing split behavior. `on` selects flash-decode; impossible/unsound configs fail loudly (no silent fallback/coercion/dtype swap).
-3. **Parity contract** — tolerance-based for flash-decode partial+reduce (floating-point reduction order differs across chunk boundaries); existing split/fused paths unchanged. I will document tolerance rationale in tests.
-4. **bf16/LoRA manual paths** — cover all decode call sites; if a requested flash-decode config is incompatible with a specific path, fail loudly with a specific message.
-5. **Scratch buffer ownership/lifetime** — runner-managed via `runtime.Ensure`/explicit buffers; partials sized by `(2 + headDim) * numHeads * numChunks`.
-6. **Public API shape** — additive API in `Nivara.Silk` (new kernel names, launcher methods/overloads or option type). Keep existing signatures behavior-compatible.
+1. **Trigger condition not met** - cleared by user; proceeding with knob implementation.
+2. **"Measured win"** - not a runtime gate. Knob-driven ("manual car"). Default `off` preserves existing split behavior. `on` selects flash-decode; impossible/unsound configs fail loudly (no silent fallback/coercion/dtype swap).
+3. **Parity contract** - tolerance-based for flash-decode partial+reduce (floating-point reduction order differs across chunk boundaries); existing split/fused paths unchanged. Documented in tests/docs.
+4. **bf16/LoRA/manual paths** - covered all decode call sites, including int8 no-LoRA branches; int8 silent-fallback found during review and fixed in `89eebfaa`.
+5. **Scratch buffer ownership/lifetime** - runner-managed via `runtime.Ensure`/explicit buffers; partials sized by `(2 + headDim) * numHeads * numChunks`.
+6. **Public API shape** - additive API in `Nivara.Silk` (`SilkFlashDecodeMode`, session/runner constructor overloads). `SilkLauncher` is internal; no PublicAPI baseline needed for its methods.
 
 ## Reminder
 
