@@ -15,6 +15,11 @@ All notable changes to Nivara are documented here. Released versions are publish
   in `SilkLlamaLoRATrainer` avoids persistent full `[seq, vocab]` device logits/dLogits
   buffers (Qwen ~152k vocab). Two-pass vocab-chunk CE (max/sumexp merge, then dLogits/dNormed
   accumulation) with configurable `ChunkVocab` (default 8192) and chunk-boundary parity tests.
+- Silk flash-decode decode attention knob (#1497): `decode_gqa_attention_splitkv_partial` and
+  `decode_gqa_attention_splitkv_reduce` kernels, `SilkFlashDecodeMode` / launcher overloads, and
+  SmolLM/Qwen runner+session plumbing. Default remains split decode; `On` is an explicit knob and
+  fails loudly on impossible/unsound configs. NivaraInference exposes `--flash-decode on|off` and
+  `--flash-decode-kv-chunk N` for Silk smollm/qwen paths.
 
 ### Changed
 
