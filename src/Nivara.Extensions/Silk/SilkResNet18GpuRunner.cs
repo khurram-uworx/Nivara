@@ -7,6 +7,8 @@ public sealed partial class SilkResNet18GpuRunner : IDisposable
 {
     readonly SilkRuntime runtime;
     readonly int numClasses;
+    readonly bool narrowBf16;
+    readonly bool narrowF16;
 
     // Stem
     readonly nint stemConvW, stemBnMean, stemBnVar, stemBnGamma, stemBnBeta;
@@ -115,7 +117,9 @@ public sealed partial class SilkResNet18GpuRunner : IDisposable
         oH = ConvOut(H, k, stride, pad);
         oW = ConvOut(W, k, stride, pad);
         nint output = runtime.Allocate(N * outC * oH * oW);
-        SilkLauncher.Conv2d(runtime, input, weight, 0, output, N, C, H, W, outC, k, k, stride, stride, pad, pad, pad, pad, groups, false, oH, oW);
+        if (narrowBf16) SilkLauncher.Conv2dBf16(runtime, input, weight, 0, output, N, C, H, W, outC, k, k, stride, stride, pad, pad, pad, pad, groups, false, oH, oW);
+        else if (narrowF16) SilkLauncher.Conv2dF16(runtime, input, weight, 0, output, N, C, H, W, outC, k, k, stride, stride, pad, pad, pad, pad, groups, false, oH, oW);
+        else SilkLauncher.Conv2d(runtime, input, weight, 0, output, N, C, H, W, outC, k, k, stride, stride, pad, pad, pad, pad, groups, false, oH, oW);
         return output;
     }
 
@@ -223,7 +227,9 @@ public sealed partial class SilkResNet18GpuRunner : IDisposable
         // fc
         int totalCls = N * numClasses;
         nint logits = runtime.Allocate(totalCls);
-        SilkLauncher.Gemm(runtime, pooled, fcW, logits, N, curC, numClasses);
+        if (narrowBf16) SilkLauncher.GemmBf16(runtime, pooled, fcW, logits, N, curC, numClasses);
+        else if (narrowF16) SilkLauncher.GemmF16(runtime, pooled, fcW, logits, N, curC, numClasses);
+        else SilkLauncher.Gemm(runtime, pooled, fcW, logits, N, curC, numClasses);
         runtime.Release(pooled);
 
         if (fcB != 0)

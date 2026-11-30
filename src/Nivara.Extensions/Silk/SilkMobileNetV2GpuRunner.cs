@@ -7,6 +7,8 @@ public sealed partial class SilkMobileNetV2GpuRunner : IDisposable
 {
     readonly SilkRuntime runtime;
     readonly int numClasses;
+    readonly bool narrowBf16;
+    readonly bool narrowF16;
 
     readonly nint stemFirstW, stemFirstMean, stemFirstVar, stemFirstGamma, stemFirstBeta;
     readonly nint stemDwW, stemDwMean, stemDwVar, stemDwGamma, stemDwBeta;
@@ -112,7 +114,9 @@ public sealed partial class SilkMobileNetV2GpuRunner : IDisposable
         oH = ConvOut(H, k, stride, pad);
         oW = ConvOut(W, k, stride, pad);
         nint output = runtime.Allocate(N * outC * oH * oW);
-        SilkLauncher.Conv2d(runtime, input, weight, 0, output, N, C, H, W, outC, k, k, stride, stride, pad, pad, pad, pad, groups, false, oH, oW);
+        if (narrowBf16) SilkLauncher.Conv2dBf16(runtime, input, weight, 0, output, N, C, H, W, outC, k, k, stride, stride, pad, pad, pad, pad, groups, false, oH, oW);
+        else if (narrowF16) SilkLauncher.Conv2dF16(runtime, input, weight, 0, output, N, C, H, W, outC, k, k, stride, stride, pad, pad, pad, pad, groups, false, oH, oW);
+        else SilkLauncher.Conv2d(runtime, input, weight, 0, output, N, C, H, W, outC, k, k, stride, stride, pad, pad, pad, pad, groups, false, oH, oW);
         return output;
     }
 
@@ -257,7 +261,9 @@ public sealed partial class SilkMobileNetV2GpuRunner : IDisposable
         int totalCls = N * numClasses;
         nint logits = runtime.Allocate(totalCls);
         // Use Gemm: A=pooled [N? Actually pooled is [N,1280] but N=1; aRows=N=1? Need A [aRows=1? or N?]. Gemm C[Arows,Bcols]. A rows = N (1), cols=1280, B cols=numClasses. But pooled has N*1280 contiguous; for N=1 fine.
-        SilkLauncher.Gemm(runtime, pooled, classifierW, logits, N, 1280, numClasses);
+        if (narrowBf16) SilkLauncher.GemmBf16(runtime, pooled, classifierW, logits, N, 1280, numClasses);
+        else if (narrowF16) SilkLauncher.GemmF16(runtime, pooled, classifierW, logits, N, 1280, numClasses);
+        else SilkLauncher.Gemm(runtime, pooled, classifierW, logits, N, 1280, numClasses);
         runtime.Release(pooled);
 
         // Add bias

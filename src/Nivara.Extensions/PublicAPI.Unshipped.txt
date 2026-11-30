@@ -1321,6 +1321,9 @@ Nivara.Silk.SilkMobileNetV2GpuRunner
 Nivara.Silk.SilkMobileNetV2GpuRunner.Dispose() -> void
 Nivara.Silk.SilkMobileNetV2GpuRunner.Forward(float[]! inputNchw) -> float[]!
 Nivara.Silk.SilkMobileNetV2GpuRunner.SilkMobileNetV2GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> void
+Nivara.Silk.SilkMobileNetV2GpuRunner.SilkMobileNetV2GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (ushort[]! Data, int[]! Shape)>! tensors, int numClasses = 1001, bool isBf16 = false, bool isFp16 = false) -> void
+Nivara.Silk.SilkMobileNetV2GpuRunner.SilkMobileNetV2GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> void
+Nivara.Silk.SilkMobileNetV2GpuRunner.SilkMobileNetV2GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> void
 Nivara.Silk.SilkModernBertGpuRunner
 Nivara.Silk.SilkModernBertGpuRunner.Dispose() -> void
 Nivara.Silk.SilkModernBertGpuRunner.Forward(int[]! tokenIds, int validLength) -> float[]!
@@ -1463,6 +1466,9 @@ Nivara.Silk.SilkResNet18GpuRunner
 Nivara.Silk.SilkResNet18GpuRunner.Dispose() -> void
 Nivara.Silk.SilkResNet18GpuRunner.Forward(float[]! inputNchw) -> float[]!
 Nivara.Silk.SilkResNet18GpuRunner.SilkResNet18GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, int numClasses = 1000) -> void
+Nivara.Silk.SilkResNet18GpuRunner.SilkResNet18GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (ushort[]! Data, int[]! Shape)>! tensors, int numClasses = 1000, bool isBf16 = false, bool isFp16 = false) -> void
+Nivara.Silk.SilkResNet18GpuRunner.SilkResNet18GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, int numClasses = 1000) -> void
+Nivara.Silk.SilkResNet18GpuRunner.SilkResNet18GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors, int numClasses = 1000) -> void
 Nivara.Silk.SilkRuntime
 Nivara.Silk.SilkRuntime.Allocate(int floatCount) -> nint
 Nivara.Silk.SilkRuntime.AllocateBFloat16(int count) -> nint
