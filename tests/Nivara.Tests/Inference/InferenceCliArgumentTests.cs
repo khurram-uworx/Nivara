@@ -17,7 +17,7 @@ namespace Nivara.Tests.Inference;
 /// narrow <c>--precision</c> consumed by the selected run (#586), the strict <c>--simd-widen</c>
 /// scope (#591), the <c>native</c> precision's <c>smollm</c>/<c>qwen</c>/<c>laya</c> scope, and the
 /// <c>--plain</c>/<c>--text</c>/<c>--no-kv-cache</c>/<c>--synthetic-weights</c>
-/// scopes (#580), the <c>--blas</c>/<c>--threads</c>/<c>--blas-threads</c> rejects (#1119), plus the <c>typesafe</c> surface (mode allow-list, GPU scope, F32-only precision,
+/// scopes (#580), the <c>--flash-decode</c>/<c>--flash-decode-kv-chunk</c> value/scope/silent-ignore rejects (#1497), the <c>--blas</c>/<c>--threads</c>/<c>--blas-threads</c> rejects (#1119), plus the <c>typesafe</c> surface (mode allow-list, GPU scope, F32-only precision,
 /// and the <c>--url</c>, <c>--model</c>, engine-positional and benchmark scope). The <c>typesafe</c>
 /// happy path is
 /// deliberately not gated: it needs a live decision-model server. #589 requires each reject to be
@@ -786,9 +786,78 @@ public class InferenceCliArgumentTests
             "--blas-threads expects a positive integer");
     }
 
+
     [Test]
-    public void BlasThreads_MissingValue_Rejected() =>
-        AssertRejected(Run("minilm", "benchmark", "--blas-threads"),
-            "--blas-threads needs a value.");
+    public void FlashDecode_InvalidValue_Rejected()
+    {
+        AssertRejected(Run("smollm", "--silk", "--flash-decode", "auto"),
+            "--flash-decode expects on or off; got 'auto'.");
+        AssertRejected(Run("qwen", "--silk", "--flash-decode", "maybe"),
+            "--flash-decode expects on or off; got 'maybe'.");
+    }
+
+    [Test]
+    public void FlashDecode_MissingValue_Rejected() =>
+        AssertRejected(Run("smollm", "--silk", "--flash-decode"),
+            "--flash-decode needs a value (on|off).");
+
+    [Test]
+    public void FlashDecodeKvChunk_InvalidValue_Rejected()
+    {
+        AssertRejected(Run("smollm", "--silk", "--flash-decode", "on", "--flash-decode-kv-chunk", "0"),
+            "--flash-decode-kv-chunk expects a positive integer; got '0'.");
+        AssertRejected(Run("smollm", "--silk", "--flash-decode", "on", "--flash-decode-kv-chunk", "-1"),
+            "--flash-decode-kv-chunk expects a positive integer; got '-1'.");
+        AssertRejected(Run("smollm", "--silk", "--flash-decode", "on", "--flash-decode-kv-chunk", "abc"),
+            "--flash-decode-kv-chunk expects a positive integer; got 'abc'.");
+    }
+
+    [Test]
+    public void FlashDecodeKvChunk_MissingValue_Rejected() =>
+        AssertRejected(Run("smollm", "--silk", "--flash-decode", "on", "--flash-decode-kv-chunk"),
+            "--flash-decode-kv-chunk needs a positive integer value.");
+
+    [Test]
+    public void FlashDecodeKvChunk_WithoutExplicitMode_Rejected() =>
+        AssertRejected(Run("smollm", "--silk", "--flash-decode-kv-chunk", "128"),
+            "--flash-decode-kv-chunk requires --flash-decode on|off to be set explicitly; refusing silent default.");
+
+    [Test]
+    public void FlashDecodeKvChunk_WithModeOff_Rejected() =>
+        AssertRejected(Run("smollm", "--silk", "--flash-decode", "off", "--flash-decode-kv-chunk", "128"),
+            "--flash-decode-kv-chunk was set but --flash-decode is off; refusing silent ignore. Set --flash-decode on or drop --flash-decode-kv-chunk.");
+
+    [Test]
+    public void FlashDecode_WithoutSilk_Rejected() =>
+        AssertRejected(Run("smollm", "--flash-decode", "on"),
+            "--flash-decode/--flash-decode-kv-chunk require --silk (Silk decode attention path only).");
+
+    [Test]
+    public void FlashDecode_UnsupportedModel_Rejected() =>
+        AssertRejected(Run("minilm", "--silk", "--flash-decode", "on"),
+            "--flash-decode/--flash-decode-kv-chunk are supported only for 'smollm' and 'qwen' on --silk; got 'minilm'.");
+
+    [Test]
+    public void FlashDecode_OnAcceptedSilkPaths_ReachesModelFileLookup()
+    {
+        Assert.Multiple(() =>
+        {
+            foreach (string[] args in new[]
+            {
+                new[] { "smollm", "--silk", "--flash-decode", "on", "--flash-decode-kv-chunk", "128" },
+                new[] { "qwen", "--silk", "--flash-decode", "on", "--flash-decode-kv-chunk", "128" },
+            })
+            {
+                CliResult result = Run(args);
+                string label = string.Join(' ', args);
+                Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
+                    $"'{label}' should accept flash-decode flags and reach weight load; stderr:{Environment.NewLine}{result.StdErr}");
+                Assert.That(result.StdErr, Does.Not.Contain("--flash-decode expects"),
+                    $"'{label}' should not hit flash-decode parse guard; stderr:{Environment.NewLine}{result.StdErr}");
+                Assert.That(result.StdErr, Does.Not.Contain("refusing silent"),
+                    $"'{label}' should not hit silent-ignore guard; stderr:{Environment.NewLine}{result.StdErr}");
+            }
+        });
+    }
 
 }

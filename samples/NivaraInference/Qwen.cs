@@ -434,18 +434,20 @@ public static class Qwen
         Dictionary<string, (T[] Data, int[] Shape)> tensors,
         string modelDir,
         bool useKvCache,
-        string text)
+        string text,
+        SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
+        int flashDecodeKvChunkSize = 256)
         where T : struct, IFloatingPointIeee754<T>
     {
         string prec = typeof(T) == typeof(BFloat16) ? "BFloat16 storage / F32 compute" : "F32";
         Console.WriteLine("=== Qwen2.5-0.5B-Instruct: Native Function Calling (getWeather) -- Silk ===");
-        Console.WriteLine($"Device: GPU (Silk)  Precision: {(Qwen.IsInt8Env() ? "INT8 block-32" : prec)}  KV cache: {(useKvCache ? "on" : "off")}");
+        Console.WriteLine($"Device: GPU (Silk)  Precision: {(Qwen.IsInt8Env() ? "INT8 block-32" : prec)}  KV cache: {(useKvCache ? "on" : "off")}  FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
         Console.WriteLine();
 
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
 
         var buildSw = System.Diagnostics.Stopwatch.StartNew();
-        using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)tensors);
+        using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         buildSw.Stop();
         Console.WriteLine($"Device: session.DeviceDescription");
         Console.WriteLine($"Config: hidden={config.HiddenSize}, layers={config.NumHiddenLayers}, " +
@@ -503,10 +505,13 @@ public static class Qwen
     }
 
     public static int RunPlainSilk<T>(
-        Dictionary<string, (T[] Data, int[] Shape)> tensors, string modelDir, string? userText)
+        Dictionary<string, (T[] Data, int[] Shape)> tensors, string modelDir, string? userText,
+        SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
+        int flashDecodeKvChunkSize = 256)
         where T : struct, IFloatingPointIeee754<T>
     {
         Console.WriteLine("=== Qwen2.5-0.5B-Instruct: plain chat (no tools) -- Silk ===");
+        Console.WriteLine($"FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
 
         var prompt = QwenChatTemplate.RenderPlain(userText ?? PlainPrompt);
@@ -514,7 +519,7 @@ public static class Qwen
         Console.WriteLine($"Prompt ({promptIds.Count} tokens): {prompt.Replace("\\n", "\\\\n")}");
 
         var buildSw = System.Diagnostics.Stopwatch.StartNew();
-        using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)tensors);
+        using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         buildSw.Stop();
         Console.WriteLine($"Device: session.DeviceDescription  Model build: {buildSw.ElapsedMilliseconds} ms");
 
@@ -528,17 +533,19 @@ public static class Qwen
     }
 
     public static int RunBenchmarkSilk<T>(
-        Dictionary<string, (T[] Data, int[] Shape)> tensors, string modelDir)
+        Dictionary<string, (T[] Data, int[] Shape)> tensors, string modelDir,
+        SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
+        int flashDecodeKvChunkSize = 256)
         where T : struct, IFloatingPointIeee754<T>
     {
         Console.WriteLine("=== Qwen2.5-0.5B-Instruct: KV-cache decode benchmark -- Silk ===");
-        Console.WriteLine("Prompt profile: plain (no tools, same prompt text as CPU --plain benchmark); compare only same-prompt/cap/protocol rows.");
+        Console.WriteLine($"Prompt profile: plain (no tools, same prompt text as CPU --plain benchmark); compare only same-prompt/cap/protocol rows.  FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
         var prompt = QwenChatTemplate.RenderPlain(PlainPrompt);
         var promptIds = tokenizer.Encode(prompt).ToList();
 
         var buildSw = System.Diagnostics.Stopwatch.StartNew();
-        using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)tensors);
+        using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         buildSw.Stop();
         Console.WriteLine($"Device: session.DeviceDescription  Vocab: {config.VocabSize}");
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
@@ -561,23 +568,23 @@ public static class Qwen
         return 0;
     }
 
-    public static int RunSyntheticBenchmarkSilk(bool plain = false, bool bf16 = false)
+    public static int RunSyntheticBenchmarkSilk(bool plain = false, bool bf16 = false, SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
     {
         Console.WriteLine("=== Qwen2.5-0.5B-Instruct (synthetic weights): KV-cache decode benchmark -- Silk ===");
         var config = QwenSyntheticConfig;
         string precisionName = IsInt8Env() ? "INT8 block-32 storage / F32 compute" : (bf16 ? "BFloat16 storage / F32 compute" : "F32");
-        Console.WriteLine($"Precision: {precisionName}");
+        Console.WriteLine($"Precision: {precisionName}  FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
         var buildSw = System.Diagnostics.Stopwatch.StartNew();
         SilkQwenSession session;
         if (bf16)
         {
             var tensors = SynthesizeTensors<System.Numerics.BFloat16>(config);
-            session = SilkQwenSession.Open(ToSilkConfig(config), tensors);
+            session = SilkQwenSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         }
         else
         {
             var tensors = SynthesizeTensors(config);
-            session = SilkQwenSession.Open(ToSilkConfig(config), tensors);
+            session = SilkQwenSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         }
         using (session)
         {
@@ -644,23 +651,23 @@ public static class Qwen
         return 0;
     }
 
-    public static int RunSyntheticProfileSilk(bool plain = false, bool bf16 = false)
+    public static int RunSyntheticProfileSilk(bool plain = false, bool bf16 = false, SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
     {
         Console.WriteLine("=== Qwen2.5-0.5B-Instruct (synthetic weights): decode profile -- Silk ===");
         var config = QwenSyntheticConfig;
         string precisionName = IsInt8Env() ? "INT8 block-32 storage / F32 compute" : (bf16 ? "BFloat16 storage / F32 compute" : "F32");
-        Console.WriteLine($"Precision: {precisionName}");
+        Console.WriteLine($"Precision: {precisionName}  FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
         var buildSw = System.Diagnostics.Stopwatch.StartNew();
         SilkQwenSession session;
         if (bf16)
         {
             var tensors = SynthesizeTensors<System.Numerics.BFloat16>(config);
-            session = SilkQwenSession.Open(ToSilkConfig(config), tensors);
+            session = SilkQwenSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         }
         else
         {
             var tensors = SynthesizeTensors(config);
-            session = SilkQwenSession.Open(ToSilkConfig(config), tensors);
+            session = SilkQwenSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         }
 
         using (session)
@@ -1115,15 +1122,17 @@ public static class Qwen
         string modelDir,
         int teacherExamples,
         bool force,
-        int seed)
+        int seed,
+        SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
+        int flashDecodeKvChunkSize = 256)
         where T : struct, IFloatingPointIeee754<T>
     {
         string prec = typeof(T) == typeof(BFloat16) ? "BFloat16" : "F32";
-        PrintDistillHeader($"Device: GPU (Silk)  Precision: {(Qwen.IsInt8Env() ? "INT8 block-32" : prec + " (BF16-upcast)")}  KV cache: on");
+        PrintDistillHeader($"Device: GPU (Silk)  Precision: {(Qwen.IsInt8Env() ? "INT8 block-32" : prec + " (BF16-upcast)")}  KV cache: on  FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
 
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
         var buildSw = System.Diagnostics.Stopwatch.StartNew();
-        using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)tensors);
+        using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         buildSw.Stop();
         Console.WriteLine($"Device: session.DeviceDescription");
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");

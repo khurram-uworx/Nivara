@@ -142,6 +142,10 @@ class Program
         bool precisionSet = false;
         string mode = "";
         bool noKvCache = false;
+        var flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off;
+        bool flashDecodeModeSet = false;
+        int flashDecodeKvChunkSize = 256;
+        bool flashDecodeKvChunkSizeSet = false;
         bool force = false;
         bool plain = false;
         bool syntheticWeights = false;
@@ -209,6 +213,43 @@ class Program
             }
             else if (args[i] == "--no-kv-cache")
                 noKvCache = true;
+            else if (args[i] == "--flash-decode")
+            {
+                if (i + 1 >= args.Length)
+                {
+                    Console.Error.WriteLine("--flash-decode needs a value (on|off).");
+                    return 1;
+                }
+
+                string modeValue = args[i + 1].Trim().ToLowerInvariant();
+                if (modeValue == "off") flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off;
+                else if (modeValue == "on") flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.On;
+                else
+                {
+                    Console.Error.WriteLine($"--flash-decode expects on or off; got '{args[i + 1]}'.");
+                    return 1;
+                }
+                flashDecodeModeSet = true;
+                i++;
+            }
+            else if (args[i] == "--flash-decode-kv-chunk")
+            {
+                if (i + 1 >= args.Length)
+                {
+                    Console.Error.WriteLine("--flash-decode-kv-chunk needs a positive integer value.");
+                    return 1;
+                }
+
+                if (!int.TryParse(args[i + 1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int chunk) || chunk <= 0)
+                {
+                    Console.Error.WriteLine($"--flash-decode-kv-chunk expects a positive integer; got '{args[i + 1]}'.");
+                    return 1;
+                }
+
+                flashDecodeKvChunkSize = chunk;
+                flashDecodeKvChunkSizeSet = true;
+                i++;
+            }
             else if (args[i] == "--force")
             {
                 force = true;
@@ -426,6 +467,8 @@ class Program
             Console.WriteLine("                    decode benchmark; bare (no mode): single-shot plain chat demo.");
 
             Console.WriteLine("  --no-kv-cache      Disable the KV cache (re-run full forward each token)");
+            Console.WriteLine("  --flash-decode on|off       Silk decode attention knob (#1497): off=split (default), on=kv-split flash-decode. smollm/qwen --silk only; impossible/unsound configs fail loudly.");
+            Console.WriteLine("  --flash-decode-kv-chunk N   Kv chunk size for --flash-decode on (positive integer, default 256). Bad gear knocks: no silent ignore/coercion/fallback.");
             Console.WriteLine("  --synthetic-weights  Run the synthetic (fabricated-weights) decode benchmark without a checkpoint (qwen/smollm/laya).");
             Console.WriteLine("  --teacher-examples N  Distill: annotate the first N train sentences (default: all)");
             Console.WriteLine("  --force            Distill: ignore the resumable teacher-label cache and recompute");
@@ -543,6 +586,33 @@ class Program
         {
             Console.Error.WriteLine($"--silk is not supported for '{modelType}' (Silk models: {string.Join(", ", SilkModes.Keys)}).");
             return 1;
+        }
+
+        if (flashDecodeModeSet || flashDecodeKvChunkSizeSet)
+        {
+            if (!useSilk)
+            {
+                Console.Error.WriteLine("--flash-decode/--flash-decode-kv-chunk require --silk (Silk decode attention path only).");
+                return 1;
+            }
+
+            if (modelType is not ("smollm" or "qwen"))
+            {
+                Console.Error.WriteLine($"--flash-decode/--flash-decode-kv-chunk are supported only for 'smollm' and 'qwen' on --silk; got '{modelType}'.");
+                return 1;
+            }
+
+            if (flashDecodeKvChunkSizeSet && !flashDecodeModeSet)
+            {
+                Console.Error.WriteLine("--flash-decode-kv-chunk requires --flash-decode on|off to be set explicitly; refusing silent default.");
+                return 1;
+            }
+
+            if (flashDecodeMode == Nivara.Silk.SilkFlashDecodeMode.Off && flashDecodeKvChunkSizeSet)
+            {
+                Console.Error.WriteLine("--flash-decode-kv-chunk was set but --flash-decode is off; refusing silent ignore. Set --flash-decode on or drop --flash-decode-kv-chunk.");
+                return 1;
+            }
         }
 
         // Same reasoning as --seq: a flag scoped to one model's mode is a typo elsewhere, and a typo
@@ -779,7 +849,7 @@ class Program
             if (mode == "profile")
             {
                 if (useSilk)
-                    return RunSmolLMSyntheticProfileSilk(plain, bf16 || native);
+                    return RunSmolLMSyntheticProfileSilk(plain, bf16 || native, flashDecodeMode, flashDecodeKvChunkSize);
 
                 if (native)
                     return RunSmolLMSyntheticProfile<float, BFloat16>();
@@ -789,7 +859,7 @@ class Program
             }
 
             if (useSilk)
-                return RunSmolLMSyntheticBenchmarkSilk(plain, bf16 || native);
+                return RunSmolLMSyntheticBenchmarkSilk(plain, bf16 || native, flashDecodeMode, flashDecodeKvChunkSize);
 
             if (native)
                 return RunSmolLMSyntheticBenchmark<float, BFloat16>();
@@ -1064,11 +1134,11 @@ class Program
                 {
                     if (bf16 || native)
                     {
-                        if (benchmark || mode == "profile") return BenchmarkSmolLMSilk(tensorsBf16);
-                        return RunSmolLMSilk(tensorsBf16);
+                        if (benchmark || mode == "profile") return BenchmarkSmolLMSilk(tensorsBf16, flashDecodeMode, flashDecodeKvChunkSize);
+                        return RunSmolLMSilk(tensorsBf16, flashDecodeMode, flashDecodeKvChunkSize);
                     }
-                    if (benchmark || mode == "profile") return BenchmarkSmolLMSilk(F32());
-                    return RunSmolLMSilk(F32());
+                    if (benchmark || mode == "profile") return BenchmarkSmolLMSilk(F32(), flashDecodeMode, flashDecodeKvChunkSize);
+                    return RunSmolLMSilk(F32(), flashDecodeMode, flashDecodeKvChunkSize);
                 }
                 if (mode == "ab")
                 {
@@ -1087,16 +1157,16 @@ class Program
                     // widen in-register (F32 activations) -- the same BF16 device path (#1222).
                     // Distill builds gradients and needs widened F32 weights (see guard above).
                     if (mode == "distill")
-                        return Qwen.RunDistillSilk(F32(), modelDir, teacherExamples, force, seed);
+                        return Qwen.RunDistillSilk(F32(), modelDir, teacherExamples, force, seed, flashDecodeMode, flashDecodeKvChunkSize);
                     if (bf16 || native)
                     {
-                        if (mode == "benchmark" || mode == "profile") return Qwen.RunBenchmarkSilk(tensorsBf16, modelDir);
-                        if (plain) return Qwen.RunPlainSilk(tensorsBf16, modelDir, text);
-                        return Qwen.RunToolsSilk(tensorsBf16, modelDir, useKvCache: !noKvCache, text);
+                        if (mode == "benchmark" || mode == "profile") return Qwen.RunBenchmarkSilk(tensorsBf16, modelDir, flashDecodeMode, flashDecodeKvChunkSize);
+                        if (plain) return Qwen.RunPlainSilk(tensorsBf16, modelDir, text, flashDecodeMode, flashDecodeKvChunkSize);
+                        return Qwen.RunToolsSilk(tensorsBf16, modelDir, useKvCache: !noKvCache, text, flashDecodeMode, flashDecodeKvChunkSize);
                     }
-                    if (mode == "benchmark" || mode == "profile") return Qwen.RunBenchmarkSilk(F32(), modelDir);
-                    if (plain) return Qwen.RunPlainSilk(F32(), modelDir, text);
-                    return Qwen.RunToolsSilk(F32(), modelDir, useKvCache: !noKvCache, text);
+                    if (mode == "benchmark" || mode == "profile") return Qwen.RunBenchmarkSilk(F32(), modelDir, flashDecodeMode, flashDecodeKvChunkSize);
+                    if (plain) return Qwen.RunPlainSilk(F32(), modelDir, text, flashDecodeMode, flashDecodeKvChunkSize);
+                    return Qwen.RunToolsSilk(F32(), modelDir, useKvCache: !noKvCache, text, flashDecodeMode, flashDecodeKvChunkSize);
                 }
                 if (mode == "distill")
                     return Qwen.RunDistill(F32(), modelDir, teacherExamples, force, seed);
@@ -3813,23 +3883,23 @@ class Program
         return 0;
     }
 
-    static int RunSmolLMSyntheticBenchmarkSilk(bool plain = false, bool bf16 = false)
+    static int RunSmolLMSyntheticBenchmarkSilk(bool plain = false, bool bf16 = false, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
     {
         string precisionName = bf16 ? "BFloat16 storage / F32 compute" : "F32";
         Console.WriteLine("=== SmolLM-135M (synthetic weights): KV-cache decode benchmark -- Silk ===");
-        Console.WriteLine($"Device: Silk  Precision: {precisionName}");
+        Console.WriteLine($"Device: Silk  Precision: {precisionName}  FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
         var config = SmolLMSyntheticConfig;
         var buildSw = Stopwatch.StartNew();
         Nivara.Silk.SilkSmolLMSession session;
         if (bf16)
         {
             var tensors = Qwen.SynthesizeTensors<System.Numerics.BFloat16>(config);
-            session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors);
+            session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         }
         else
         {
             var tensors = Qwen.SynthesizeTensors(config);
-            session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors);
+            session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         }
         buildSw.Stop();
         using (session)
@@ -3903,23 +3973,23 @@ class Program
         return 0;
     }
 
-    static int RunSmolLMSyntheticProfileSilk(bool plain = false, bool bf16 = false)
+    static int RunSmolLMSyntheticProfileSilk(bool plain = false, bool bf16 = false, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
     {
         string precisionName = bf16 ? "BFloat16 storage / F32 compute" : "F32";
         Console.WriteLine("=== SmolLM-135M (synthetic weights): decode profile -- Silk ===");
-        Console.WriteLine($"Device: Silk  Precision: {precisionName}");
+        Console.WriteLine($"Device: Silk  Precision: {precisionName}  FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
         var config = SmolLMSyntheticConfig;
         var buildSw = Stopwatch.StartNew();
         Nivara.Silk.SilkSmolLMSession session;
         if (bf16)
         {
             var tensors = Qwen.SynthesizeTensors<System.Numerics.BFloat16>(config);
-            session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors);
+            session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         }
         else
         {
             var tensors = Qwen.SynthesizeTensors(config);
-            session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors);
+            session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         }
         buildSw.Stop();
 
@@ -3999,14 +4069,14 @@ class Program
         AttentionBias = config.AttentionBias,
     };
 
-    static int RunSmolLMSilk(Dictionary<string, (float[] Data, int[] Shape)> tensors)
+    static int RunSmolLMSilk(Dictionary<string, (float[] Data, int[] Shape)> tensors, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
     {
         Console.WriteLine("=== SmolLM-135M Causal LM (F32, Silk) ===");
         var modelDir = Path.Combine("samples", "data", "smollm-135m");
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
 
         var buildSw = Stopwatch.StartNew();
-        using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors);
+        using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         buildSw.Stop();
         Console.WriteLine($"Device: session.DeviceDescription  Precision: F32");
         Console.WriteLine($"Config: hidden={config.HiddenSize}, layers={config.NumHiddenLayers}, " +
@@ -4018,14 +4088,14 @@ class Program
         return 0;
     }
 
-    static int RunSmolLMSilk(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors)
+    static int RunSmolLMSilk(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
     {
         Console.WriteLine("=== SmolLM-135M Causal LM (BFloat16, Silk) ===");
         var modelDir = Path.Combine("samples", "data", "smollm-135m");
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
 
         var buildSw = Stopwatch.StartNew();
-        using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors);
+        using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         buildSw.Stop();
         Console.WriteLine($"Device: session.DeviceDescription  Precision: BFloat16 storage / F32 compute");
         Console.WriteLine($"Config: hidden={config.HiddenSize}, layers={config.NumHiddenLayers}, " +
@@ -4104,14 +4174,14 @@ class Program
         CompareSmolLmFixtures(modelDir, promptIds.Count, sequence, lastLogits, precisionName);
     }
 
-    static int BenchmarkSmolLMSilk(Dictionary<string, (float[] Data, int[] Shape)> tensors)
+    static int BenchmarkSmolLMSilk(Dictionary<string, (float[] Data, int[] Shape)> tensors, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
     {
         Console.WriteLine("=== SmolLM-135M Benchmark (F32, Silk) ===");
         var modelDir = Path.Combine("samples", "data", "smollm-135m");
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
 
         var buildSw = Stopwatch.StartNew();
-        using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors);
+        using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         buildSw.Stop();
         Console.WriteLine($"Device: session.DeviceDescription");
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
@@ -4145,14 +4215,14 @@ class Program
         return 0;
     }
 
-    static int BenchmarkSmolLMSilk(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors)
+    static int BenchmarkSmolLMSilk(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
     {
         Console.WriteLine("=== SmolLM-135M Benchmark (BFloat16, Silk) ===");
         var modelDir = Path.Combine("samples", "data", "smollm-135m");
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
 
         var buildSw = Stopwatch.StartNew();
-        using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors);
+        using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         buildSw.Stop();
         Console.WriteLine($"Device: session.DeviceDescription");
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
