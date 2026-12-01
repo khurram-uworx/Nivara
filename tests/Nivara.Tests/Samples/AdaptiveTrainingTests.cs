@@ -62,4 +62,55 @@ public sealed class AdaptiveTrainingTests
             [Example("same-query", 1, 2)],
             epochs: 1));
     }
+
+    [Test]
+    public void UpdateJoint_ActionOnly_UpdatesSharedAndActionParameters()
+    {
+        var head = new LayaDecisionHead<float>(HiddenSize, headLayerCount: 1);
+        var actionExamples = new[]
+        {
+            Example("act-a", 0, 11),
+            Example("act-b", 1, 12),
+            Example("act-c", 0, 13),
+            Example("act-d", 1, 14)
+        };
+        var typeBefore = Values(head.typeEmb.Weight!);
+        var headBefore = Values(head.HeadLayers[0].GetParameters().Values.First());
+        var scorerBefore = Values(head.scorerOut.Weight!);
+        var actBefore = Values(head.actOut.Weight!);
+
+        AdaptiveTraining.UpdateJoint(head, [], actionExamples, choiceWeight: 0f, actionWeight: 1f, epochs: 2);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Values(head.typeEmb.Weight!), Is.Not.EqualTo(typeBefore));
+            Assert.That(Values(head.HeadLayers[0].GetParameters().Values.First()), Is.Not.EqualTo(headBefore));
+            Assert.That(Values(head.scorerOut.Weight!), Is.EqualTo(scorerBefore),
+                "scorer is not on the pooled-row act path and features are detached");
+            Assert.That(Values(head.actOut.Weight!), Is.Not.EqualTo(actBefore));
+        });
+    }
+
+    [Test]
+    public void TrainJointAndCompare_ReportsChoiceAndActionMetrics()
+    {
+        var head = new LayaDecisionHead<float>(HiddenSize, headLayerCount: 1);
+        var choiceTraining = new[] { Example("ct-a", 0, 21), Example("ct-b", 1, 22) };
+        var actionTraining = new[] { Example("at-a", 0, 23), Example("at-b", 1, 24) };
+        var choiceHoldout = new[] { Example("ch-a", 0, 25), Example("ch-b", 1, 26) };
+        var actionHoldout = new[] { Example("ah-a", 0, 27), Example("ah-b", 1, 28) };
+
+        var report = AdaptiveTraining.TrainJointAndCompare(
+            head, choiceTraining, actionTraining, choiceHoldout, actionHoldout, epochs: 2);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(report.ChoiceBaseline.Count, Is.EqualTo(choiceHoldout.Length));
+            Assert.That(report.ChoiceTrained.Count, Is.EqualTo(choiceHoldout.Length));
+            Assert.That(report.ActionBaseline.Count, Is.EqualTo(actionHoldout.Length));
+            Assert.That(report.ActionTrained.Count, Is.EqualTo(actionHoldout.Length));
+            Assert.That(report.ChoiceTrainingExamples, Is.EqualTo(choiceTraining.Length));
+            Assert.That(report.ActionTrainingExamples, Is.EqualTo(actionTraining.Length));
+        });
+    }
 }
