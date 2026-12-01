@@ -8292,6 +8292,9 @@ internal static class SilkKernels
                 if (avail > 3u) c[col + 3u] = a3 + residual[col + 3u];
             }
         }
+
+        #endif
+
         /* INT8 block-32 quantized decode kernels (issue #1469). Symmetric, no zero point, one F32
            scale per 32 input rows per output column. Weight storage is char (int8); dequant
            happens in registers: (float)weight * scale. F32 accumulators. */
@@ -8578,6 +8581,7 @@ internal static class SilkKernels
             if (avail > 3u) c[col + 3u] = a3 + residual[col + 3u];
         }
 
+        #ifdef SILK_SUBGROUPS
         /* INT8 subgroup gemm_gemv_add */
         __kernel void gemm_gemv_add_subgroup_int8(
             __global const float* a,
@@ -8642,6 +8646,8 @@ internal static class SilkKernels
                 if (avail > 3u) c[sgCol + 3u] = a3r + residual[sgCol + 3u];
             }
         }
+
+        #endif
 
         /* Fused decode RMSNorm + Q/K/V GEMV + half-split RoPE on Q/K (#1461), INT8 weights. */
         __kernel void rms_norm_gemv_int8_rope(
@@ -9064,6 +9070,7 @@ internal static class SilkKernels
             if (avail > 3u) logits[col+3u] = a3;
         }
 
+        #ifdef SILK_SUBGROUPS
         /* INT8 subgroup rms_norm_gemv */
         __kernel void rms_norm_gemv_subgroup_int8(
             __global const float* x,
