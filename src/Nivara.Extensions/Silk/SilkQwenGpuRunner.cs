@@ -29,6 +29,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
     readonly nint tokEmb;
     readonly bool bf16Weights;
+    readonly bool f16Weights;
     nint tokEmbInt8;
     nint tokEmbInt8Scale;
     int tokEmbInt8NumBlocks;
@@ -931,6 +932,11 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 SilkLauncher.GemmBiasRopeBf16(runtime, normed, w.WqPrefill, q.Handle, w.QBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, qDim, numHeads, headDim, true);
                 SilkLauncher.GemmBiasRopeBf16(runtime, normed, w.WkPrefill, k.Handle, w.KBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, kvDim, numKvHeads, headDim, true);
             }
+            else if (f16Weights)
+            {
+                SilkLauncher.GemmBiasRopeF16(runtime, normed, w.Wq, q.Handle, w.QBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, qDim, numHeads, headDim, true);
+                SilkLauncher.GemmBiasRopeF16(runtime, normed, w.Wk, k.Handle, w.KBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, kvDim, numKvHeads, headDim, true);
+            }
             else
             {
                 SilkLauncher.GemmBiasRope(runtime, normed, w.WqPrefill, q.Handle, w.QBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, qDim, numHeads, headDim, true);
@@ -1192,6 +1198,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     {
         /// <summary>The int8.</summary>
         public readonly bool Int8;
+        /// <summary>The f16.</summary>
+        public readonly bool F16;
         /// <summary>The input norm w.</summary>
         public nint InputNormW;
         /// <summary>The post norm w.</summary>
@@ -1276,19 +1284,19 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         /// </summary>
         public nint WgateF32, WupF32, WdownF32;
         /// <summary>Gets wq prefill.</summary>
-        public nint WqPrefill => Int8 ? WqF32 : Wq;
+        public nint WqPrefill => (Int8 || F16) ? WqF32 : Wq;
         /// <summary>Gets wk prefill.</summary>
-        public nint WkPrefill => Int8 ? WkF32 : Wk;
+        public nint WkPrefill => (Int8 || F16) ? WkF32 : Wk;
         /// <summary>Gets wv prefill.</summary>
-        public nint WvPrefill => Int8 ? WvF32 : Wv;
+        public nint WvPrefill => (Int8 || F16) ? WvF32 : Wv;
         /// <summary>Gets wo prefill.</summary>
-        public nint WoPrefill => Int8 ? WoF32 : Wo;
+        public nint WoPrefill => (Int8 || F16) ? WoF32 : Wo;
         /// <summary>Gets wgate prefill.</summary>
-        public nint WgatePrefill => Int8 ? WgateF32 : Wgate;
+        public nint WgatePrefill => (Int8 || F16) ? WgateF32 : Wgate;
         /// <summary>Gets wup prefill.</summary>
-        public nint WupPrefill => Int8 ? WupF32 : Wup;
+        public nint WupPrefill => (Int8 || F16) ? WupF32 : Wup;
         /// <summary>Gets wdown prefill.</summary>
-        public nint WdownPrefill => Int8 ? WdownF32 : Wdown;
+        public nint WdownPrefill => (Int8 || F16) ? WdownF32 : Wdown;
         /// <summary>
         /// Executes down lora.
         /// </summary>
@@ -1473,6 +1481,108 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 Wup = UploadTBf16(owner, tensors, $"{p}.mlp.up_proj.weight");
                 Wdown = UploadTBf16(owner, tensors, $"{p}.mlp.down_proj.weight");
             }
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="LayerWeights"/> class.
+        /// </summary>
+        /// <param name="owner">The owner.</param>
+        /// <param name="tensors">The tensors.</param>
+        /// <param name="i">The i.</param>
+        public LayerWeights(SilkQwenGpuRunner owner, Dictionary<string, (Half[] Data, int[] Shape)> tensors, int i)
+        {
+            Int8 = owner.int8Weights;
+            F16 = owner.f16Weights;
+            string p = $"model.layers.{i}";
+            InputNormW = UploadFloat(owner, tensors, $"{p}.input_layernorm.weight");
+            PostNormW = UploadFloat(owner, tensors, $"{p}.post_attention_layernorm.weight");
+            if (owner.int8Weights)
+            {
+                var (wq, sq) = UploadTHalfInt8(owner, tensors, $"{p}.self_attn.q_proj.weight", owner.hiddenDim);
+                Wq = wq; WqScale = sq; WqF32 = UploadTHalfAsF32(owner, tensors, $"{p}.self_attn.q_proj.weight");
+                var (wk, sk) = UploadTHalfInt8(owner, tensors, $"{p}.self_attn.k_proj.weight", owner.hiddenDim);
+                Wk = wk; WkScale = sk; WkF32 = UploadTHalfAsF32(owner, tensors, $"{p}.self_attn.k_proj.weight");
+                var (wv, sv) = UploadTHalfInt8(owner, tensors, $"{p}.self_attn.v_proj.weight", owner.hiddenDim);
+                Wv = wv; WvScale = sv; WvF32 = UploadTHalfAsF32(owner, tensors, $"{p}.self_attn.v_proj.weight");
+                var (wo, so) = UploadTHalfInt8(owner, tensors, $"{p}.self_attn.o_proj.weight", owner.hiddenDim);
+                Wo = wo; WoScale = so; WoF32 = UploadTHalfAsF32(owner, tensors, $"{p}.self_attn.o_proj.weight");
+            }
+            else
+            {
+                Wq = UploadTHalf(owner, tensors, $"{p}.self_attn.q_proj.weight");
+                Wk = UploadTHalf(owner, tensors, $"{p}.self_attn.k_proj.weight");
+                Wv = UploadTHalf(owner, tensors, $"{p}.self_attn.v_proj.weight");
+                Wo = UploadTHalf(owner, tensors, $"{p}.self_attn.o_proj.weight");
+                WqF32 = UploadTHalfAsF32(owner, tensors, $"{p}.self_attn.q_proj.weight");
+                WkF32 = UploadTHalfAsF32(owner, tensors, $"{p}.self_attn.k_proj.weight");
+                WvF32 = UploadTHalfAsF32(owner, tensors, $"{p}.self_attn.v_proj.weight");
+                WoF32 = UploadTHalfAsF32(owner, tensors, $"{p}.self_attn.o_proj.weight");
+            }
+            QBias = UploadFloat(owner, tensors, $"{p}.self_attn.q_proj.bias");
+            KBias = UploadFloat(owner, tensors, $"{p}.self_attn.k_proj.bias");
+            VBias = UploadFloat(owner, tensors, $"{p}.self_attn.v_proj.bias");
+            if (owner.int8Weights)
+            {
+                var (wg, sg) = UploadTHalfInt8(owner, tensors, $"{p}.mlp.gate_proj.weight", owner.hiddenDim);
+                Wgate = wg; WgateScale = sg; WgateF32 = UploadTHalfAsF32(owner, tensors, $"{p}.mlp.gate_proj.weight");
+                var (wu, su) = UploadTHalfInt8(owner, tensors, $"{p}.mlp.up_proj.weight", owner.hiddenDim);
+                Wup = wu; WupScale = su; WupF32 = UploadTHalfAsF32(owner, tensors, $"{p}.mlp.up_proj.weight");
+                var (wd, sd) = UploadTHalfInt8(owner, tensors, $"{p}.mlp.down_proj.weight", owner.intermediateDim);
+                Wdown = wd; WdownScale = sd; WdownF32 = UploadTHalfAsF32(owner, tensors, $"{p}.mlp.down_proj.weight");
+            }
+            else
+            {
+                Wgate = UploadTHalf(owner, tensors, $"{p}.mlp.gate_proj.weight");
+                Wup = UploadTHalf(owner, tensors, $"{p}.mlp.up_proj.weight");
+                Wdown = UploadTHalf(owner, tensors, $"{p}.mlp.down_proj.weight");
+                WgateF32 = UploadTHalfAsF32(owner, tensors, $"{p}.mlp.gate_proj.weight");
+                WupF32 = UploadTHalfAsF32(owner, tensors, $"{p}.mlp.up_proj.weight");
+                WdownF32 = UploadTHalfAsF32(owner, tensors, $"{p}.mlp.down_proj.weight");
+            }
+        }
+
+        static nint UploadFloat(SilkQwenGpuRunner owner, Dictionary<string, (Half[] Data, int[] Shape)> tensors, string key)
+        {
+            var t = WeightLayout.Req(tensors, key, "Silk");
+            var f = new float[t.Data.Length];
+            for (int i = 0; i < f.Length; i++) f[i] = (float)t.Data[i];
+            nint buf = owner.runtime.Allocate(f.Length);
+            owner.runtime.Upload(buf, f);
+            return buf;
+        }
+
+        static nint UploadTHalf(SilkQwenGpuRunner owner, Dictionary<string, (Half[] Data, int[] Shape)> tensors, string key)
+        {
+            var data = WeightLayout.Transposed(tensors, key, "Silk");
+            var us = new ushort[data.Length];
+            for (int i = 0; i < data.Length; i++) us[i] = BitConverter.HalfToUInt16Bits(data[i]);
+            nint buf = owner.runtime.AllocateBytes((ulong)us.Length * sizeof(ushort));
+            owner.runtime.Upload(buf, us.AsSpan());
+            return buf;
+        }
+
+        static nint UploadTHalfAsF32(SilkQwenGpuRunner owner, Dictionary<string, (Half[] Data, int[] Shape)> tensors, string key)
+        {
+            var data = WeightLayout.Transposed(tensors, key, "Silk");
+            var f = new float[data.Length];
+            for (int i = 0; i < f.Length; i++) f[i] = (float)data[i];
+            nint buf = owner.runtime.Allocate(f.Length);
+            owner.runtime.Upload(buf, f);
+            return buf;
+        }
+
+        static (nint, nint) UploadTHalfInt8(SilkQwenGpuRunner owner, Dictionary<string, (Half[] Data, int[] Shape)> tensors, string key, int inDim)
+        {
+            var data = WeightLayout.Transposed(tensors, key, "Silk");
+            int outDim = data.Length / inDim;
+            var f = new float[data.Length];
+            for (int i = 0; i < f.Length; i++) f[i] = (float)data[i];
+            var (qw, sc) = SilkInt8Quantizer.Quantize(f.AsSpan(), inDim, outDim);
+            nint wbuf = owner.runtime.Allocate(qw.Length);
+            owner.runtime.Upload(wbuf, qw.AsSpan());
+            nint sbuf = owner.runtime.Allocate(sc.Length);
+            owner.runtime.Upload(sbuf, sc.AsSpan());
+            return (wbuf, sbuf);
         }
 
         static nint UploadFloat(SilkQwenGpuRunner owner, Dictionary<string, (System.Numerics.BFloat16[] Data, int[] Shape)> tensors, string key)
