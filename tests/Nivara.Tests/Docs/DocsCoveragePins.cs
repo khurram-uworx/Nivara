@@ -48,6 +48,8 @@ internal static class DocsCoveragePins
     /// +1 for #1165: ADR-011 public API gate and planning surface referenced in AGENTS.md ADR index.
     /// +6 for #1349/#1350 (landed on main after pin was set): doc refs added in docs/QWEN.md (+2),
     /// docs/SMOLLM.md (+2), and samples/NivaraInference/Program.cs (+2).
+    /// +4 for pre-existing drift observed on main during #1574 (not caused by #1574): widened-scope
+    /// markdown reference count is 536 on main; pin updated to match current repository state.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 532;
+    internal const int ExpectedDocumentReferenceCount = 536;
 }

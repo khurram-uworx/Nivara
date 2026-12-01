@@ -880,6 +880,8 @@ committed Qwen gate rows exactly. It is the stable key between baseline and
 compare. Only the `ops/s` leg is relaxed for these rows — `B/op` and `gen0/op`
 stay strict for every row, so the gate still catches allocation regressions.
 
+**Gating vs planning interpretation:** for bandwidth-bound `Qwen ...` rows, a `--compare` ops/s PASS means "no catastrophic regression" (above the 25% floor), not "no meaningful perf change". For release planning, inspect Δops% with machine/runtime comparability warnings, and treat `B/op`/`gen0/op` as the hard allocation/GC signals for all rows.
+
 Per-phase workflow (on an idle machine — see the load caveat below):
 1. **Baseline** before the phase: `--json baseline.json --runs 3`
 2. **Measure** after the phase: `--compare baseline.json --runs 3`
@@ -906,19 +908,47 @@ folder are qwen-only gates).
 
 ### Machine-parsable output (for agents) and deterministic runs
 
-The harness writes JSON with `--json <path>`. Schema (see `HarnessReport` in `Program.cs`): top-level `Runtime`, `Machine`, `Timestamp` (UTC), `Runs` (child-process count), and `Results` (array). Each result: `Name` (scenario id string), `OpsPerSec`, `NsPerOp`, `BytesPerOp`, `Gen0PerOp`. This is the stable input for automated comparisons.
+The harness writes JSON with `--json <path>`. The schema is defined by `HarnessReport`/`ScenarioResult` in `Program.cs` and serialized with `JsonSerializerDefaults.Web` (camelCase).
+
+| Field | Type | Notes |
+|---|---|---|
+| `schemaVersion` | int | Current = `1`. Legacy reports missing this field are treated as schema v0. |
+| `runtime` | string | .NET runtime version (`Environment.Version`). |
+| `machine` | string | Human-readable machine identity string (kept for backward compatibility). |
+| `machineInfo` | object | Structured comparability hints: `cpu`, `logicalProcessors`, `architecture`, `os`. May be missing/empty in legacy reports. |
+| `timestamp` | string | UTC timestamp. |
+| `runs` | int | Child-process runs used for medians. |
+| `results[]` | array | Per-scenario medians. |
+
+Each `results[]` row:
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | string | Stable scenario identifier. Default is a deterministic slug of `name`; pass explicit `id` to `Run(...)` if display `name` changes but identity must remain stable. Legacy rows without `id` fall back to `name` for comparison. |
+| `name` | string | Human display name. |
+| `opsPerSec` | number | Median ops/s. |
+| `nsPerOp` | number | Median ns/op. |
+| `bytesPerOp` | number | Median allocated bytes/op. |
+| `gen0PerOp` | number | Median gen0/op. |
+
+**Compatibility/migration:** adding fields is additive for JSON consumers that ignore unknown properties (e.g. `release/regen_perf_table.py` still reads `name/opsPerSec/bytesPerOp/gen0PerOp`). Compare/diff tooling must accept legacy schema v0 files without `schemaVersion`, `id`, or `machineInfo` and fall back to `name` matching. Do not remove or rename existing fields without a migration note.
 
 Deterministic/low-noise guidance:
 - Always run in **Release** (`-c Release`). Do not compare Debug vs Release.
 - Run on an **idle machine**; prefer `--runs 3` (medians across 3 child processes). More runs reduce noise but cost time.
-- Keep machine identity comparable across releases when you compute deltas (same CPU/class). If machine/runtime differs, report that and do **not** claim a numeric regression/improvement from ops/s alone.
-- Use `--compare <prev-nivara-perf.json>` for gating (ops/s floors + strict `B/op`/`gen0` rules in `GateEvaluator.cs`); use JSON diffs for planning.
+- Keep machine identity comparable across releases when you compute deltas (same CPU/class/OS/runtime). If machine/runtime differs, report that and do **not** claim a numeric regression/improvement from ops/s alone.
+- Use `--compare <prev-nivara-perf.json>` for gating (ops/s floors + strict `B/op`/`gen0` rules in `GateEvaluator.cs`); use `release/perf_diff.py` or equivalent JSON diff for planning.
 
 Agent workflow (compare release A → B):
-1. Load `release/vA/nivara-perf.json` and `release/vB/nivara-perf.json` (or `release/vCurrent/nivara-perf.json`). Match rows by `Name`.
-2. For each matched row compute: `Δops% = (OpsPerSec_B - OpsPerSec_A)/OpsPerSec_A*100`, and note `BytesPerOp`, `Gen0PerOp` changes (regressions if `BytesPerOp_B > BytesPerOp_A*1.01` in effect; flag any `Gen0PerOp` increase beyond noise).
-3. Summarize: top regressions by Δops% (and by absolute ops/s loss for hot paths), top improvements, and any `B/op` or `gen0/op` spikes (allocation/GC risk).
-4. Action items to propose: investigate scenarios with large Δops% drop first (bisect recent changes touching that area), check for unintended allocations if `BytesPerOp`/`gen0` rose, and re-run on idle hardware if results look load-noisy. Record machine/runtime in the release notes/PR when comparing.
+1. Load `release/vA/nivara-perf.json` and `release/vB/nivara-perf.json` (or `release/vCurrent/nivara-perf.json`). Match rows by `id` when present, else fall back to `name`.
+2. Prefer the documented helper:
+   ```powershell
+   python release/perf_diff.py --baseline release/vA/nivara-perf.json --current release/vB/nivara-perf.json
+   ```
+   Use `--format json` for machine-readable output or `--output <file>` to save the summary.
+3. For each matched row compute: `Δops% = (OpsPerSec_B - OpsPerSec_A)/OpsPerSec_A*100`, and note `BytesPerOp`, `Gen0PerOp` changes (B/op regressions if >1%; flag any `Gen0PerOp` increase beyond noise, gate tolerance +0.05).
+4. Summarize: top regressions by Δops%, top improvements, and any `B/op` or `gen0/op` spikes (allocation/GC risk). Report new/missing rows explicitly.
+5. Action items to propose: investigate scenarios with large Δops% drop first (bisect recent changes touching that area), check for unintended allocations if `BytesPerOp`/`gen0` rose, and re-run on idle hardware if results look load-noisy. Record machine/runtime in the release notes/PR when comparing.
 
 ### Baseline policy (release-by-release rolling history)
 
