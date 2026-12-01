@@ -22,8 +22,9 @@ internal static class DocsCoveragePins
     /// Documents in scope: the <c>*.md</c> files at the repository root plus the reader-facing
     /// documents under <c>docs/</c>.
     /// +1 for #1165: ADR-011 public API gate and planning surface.
+    /// +1 for #1556: docs/SILK-PARITY.md single-source-of-truth CPU/Silk parity matrix.
     /// </summary>
-    internal const int ExpectedDocumentCount = 61;
+    internal const int ExpectedDocumentCount = 62;
 
     /// <summary>
     /// Source citations discovered across the narrowed markdown scope, in both forms: the
@@ -50,6 +51,8 @@ internal static class DocsCoveragePins
     /// docs/SMOLLM.md (+2), and samples/NivaraInference/Program.cs (+2).
     /// +4 for pre-existing drift observed on main during #1574 (not caused by #1574): widened-scope
     /// markdown reference count is 536 on main; pin updated to match current repository state.
+    /// +66 for #1556: docs/SILK-PARITY.md parity matrix adds markdown doc references (cross-links,
+    /// table references, and reference section entries).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 536;
+    internal const int ExpectedDocumentReferenceCount = 602;
 }
