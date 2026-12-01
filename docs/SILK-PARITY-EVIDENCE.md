@@ -45,7 +45,9 @@ This plan defines how Silk parity evidence is captured for rows that become `Sup
 - **Publication targets:** publish/refresh claims in [SILK.md](SILK.md), [ACCELERATION.md](ACCELERATION.md), [QWEN.md](QWEN.md), [DISTELBERT.md](DISTELBERT.md), [LORA.md](LORA.md), [HALF-F16.md](HALF-F16.md), [DECISION-MODELS.md](DECISION-MODELS.md), and sample READMEs only when backed by evidence. Update `SILK-PARITY.md` row status/evidence in the same change.
 - **No overclaim:** device-specific evidence is not universal certification. Release-claim rows must state hardware/driver assumptions.
 
-### Release-claim evidence bundle template
+### Release-claim evidence bundle template (canonical)
+
+This is the canonical per-claim metadata schema for Silk GPU parity/release evidence (#1590; coordinated with #1571). #1571 release checklist/support statement should reference this template rather than duplicating fields.
 
 Apply this template to every row or mode promoted to `Supported (release claim)`. Store raw artifacts under `release/vCurrent/<area>/` during active work; promote to `release/vX.Y.Z/<area>/` before release. Do not upgrade a row without a completed bundle.
 
@@ -127,7 +129,7 @@ Issue #1569 acceptance criterion requires follow-up issues for every material mi
 | Vision row-level evidence split (MobileNetV2/ResNet18) and artifact capture | Partial | #1589 split MobileNetV2/ResNet18 rows, documented shared kernel-level Torch fixture provenance (`samples/NivaraTorch/gen_reference.py`, `samples/data/torch-comparison/`) and added release-claim metadata template. **Residual gaps:** no MobileNetV2/ResNet18 end-to-end model-level Silk-vs-Torch parity gate; no device/driver release artifact bundle for vision claims. Track residuals under #1589 or focused follow-ups. |
 | CLI/sample end-to-end parity evidence for NivaraInference/FineTuning/Chat/Classifier/Incident | Partial/Yes depending on claim | #1590 — mode-level automated smoke/gate or explicit human-run evidence checklist per sample. |
 | Device-free tests in `tests/Nivara.Tests/Gpu/` without `[Category("Gpu")]` | Policy/CI clarity | Resolved by #1590: moved device-free CI-safe tests `SilkApiConsistencyTests`, `SilkKernelsCatalogTests`, `SilkLayaHeadKernelRegistrationTests`, `SilkGemvGeometryTests`, `SilkPartialTrainingPolicyTests` to `tests/Nivara.Tests/Silk/` (namespace `Nivara.Tests.Silk`); `tests/README.md` and folder/category rule updated. Helper fixtures without `[Test]` may remain in `Gpu/`. |
-| Release evidence artifact metadata/template for Silk GPU runs | Yes for release claims | #1589 added a release-claim evidence bundle template in `docs/SILK-PARITY-EVIDENCE.md`. Coordinate with #1590/#1571 for wider release checklist/support-statement integration. |
+| Release evidence artifact metadata/template for Silk GPU runs | Yes for release claims | Resolved by #1590: `docs/SILK-PARITY-EVIDENCE.md` “Release-claim evidence bundle template (canonical)” is the per-claim metadata schema; `docs/plan/SILK-CPU-PARITY.md` (SILK-PARITY-09 / #1571) and `RELEASING.md` reference it. #1571 owns the broader release checklist/support statement and should link this template, not duplicate fields. |
 | Real-checkpoint LoRA release certification beyond recorded evidence | Explicitly not claimed today | Keep bounded per #1566/#1569; create evidence-capture issue only when certification is targeted. |
 
 ## References
