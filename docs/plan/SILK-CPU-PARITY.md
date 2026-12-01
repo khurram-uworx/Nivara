@@ -56,7 +56,7 @@ It captures **shared context** that coding agents should read before picking up 
 | SILK-PARITY-06 | [#1568](https://github.com/khurram-uworx/Nivara/issues/1568) | Silk training parity decisions for non-LoRA trainers (evidence or explicit non-parity labels) | `medium` | open | #1556 | DistilBERT/Laya/ModernBERT head trainers, TinyShakespeare trainer, etc. |
 | SILK-PARITY-07 | [#1569](https://github.com/khurram-uworx/Nivara/issues/1569) | Silk parity test/gate completeness and CI/GPU/release-evidence plan | `medium` | open | #1556, #1568 | Map tests to matrix rows; categories; release evidence captures. |
 | SILK-PARITY-08 | [#1570](https://github.com/khurram-uworx/Nivara/issues/1570) | Silk public API guide + docs consistency sweep | `medium` | open | #1556, #1567, #1568 | `docs/SILK.md`, `ACCELERATION.md`, `HALF-F16.md`, `QWEN.md`, `DISTELBERT.md`, `LORA.md`, `DECISION-MODELS.md`, sample READMEs. |
-| SILK-PARITY-09 | [#1571](https://github.com/khurram-uworx/Nivara/issues/1571) | Silk release checklist and release-notes support statement | `low` | open | #1556, #1563, #1548, #1566, #1567, #1568, #1569, #1570 | Final packaging gate before/for release claiming Silk parity scope. |
+| SILK-PARITY-09 | [#1571](https://github.com/khurram-uworx/Nivara/issues/1571) | Silk release checklist and release-notes support statement | `low` | open | #1556, #1563, #1548, #1566, #1567, #1568, #1569, #1570 | Final packaging gate before/for release claiming Silk parity scope. Per-claim metadata schema is canonical in `docs/SILK-PARITY-EVIDENCE.md` (Release-claim evidence bundle template, #1590); #1571 checklist/support statement should reference it, not duplicate fields. |
 
 ## Suggested execution order (high level)
 

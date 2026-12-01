@@ -1,7 +1,7 @@
 using Nivara.Silk;
 using NUnit.Framework;
 
-namespace Nivara.Tests.Gpu;
+namespace Nivara.Tests.Silk;
 
 /// <summary>
 /// Device-free assertions on the fused decode GEMV's geometry: the host launch arithmetic in

@@ -1,7 +1,7 @@
 using Nivara.Silk;
 using NUnit.Framework;
 
-namespace Nivara.Tests.Gpu;
+namespace Nivara.Tests.Silk;
 
 /// <summary>
 /// Pins the reusable partial/frozen training policy that every Silk trainer must share.

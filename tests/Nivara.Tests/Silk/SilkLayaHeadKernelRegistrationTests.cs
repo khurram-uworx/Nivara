@@ -1,7 +1,7 @@
 using Nivara.Silk;
 using NUnit.Framework;
 
-namespace Nivara.Tests.Gpu;
+namespace Nivara.Tests.Silk;
 
 /// <summary>
 /// Device-free pin that the BF16/F16 Laya-head GEMM variants stay registered in
