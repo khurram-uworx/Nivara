@@ -1636,6 +1636,7 @@ Nivara.Silk.SilkTinyShakespeareSession.ForwardCached(int tokenId, int position) 
 Nivara.Silk.SilkTinyShakespeareSession.ForwardPrefill(int[]! tokenIds) -> float[]!
 Nivara.Silk.SilkTinyShakespeareSession.ResetCache() -> void
 Nivara.Silk.SilkTinyShakespeareSession.SilkTinyShakespeareSession(Nivara.Silk.TinyShakespeareConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors) -> void
+Nivara.Silk.SilkTinyShakespeareSession.SilkTinyShakespeareSession(Nivara.Silk.TinyShakespeareConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors) -> void
 Nivara.Silk.SilkTinyShakespeareTrainer
 Nivara.Silk.SilkTinyShakespeareTrainer.AdamUpdateAll(float learningRate, float weightDecay, float beta1 = 0.9, float beta2 = 0.999) -> void
 Nivara.Silk.SilkTinyShakespeareTrainer.Backward(int[]! targetTokens, int seqLen, float scale) -> void
@@ -2404,6 +2405,7 @@ static Nivara.Silk.SilkSmolLMSession.Open(Nivara.Silk.SmolLMConfig! config, Syst
 static Nivara.Silk.SilkSmolLMSession.Open(Nivara.Silk.SmolLMConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling = false) -> Nivara.Silk.SilkSmolLMSession!
 static Nivara.Silk.SilkSmolLMSession.Open(Nivara.Silk.SmolLMConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256) -> Nivara.Silk.SilkSmolLMSession!
 static Nivara.Silk.SilkTinyShakespeareSession.Open(Nivara.Silk.TinyShakespeareConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors) -> Nivara.Silk.SilkTinyShakespeareSession!
+static Nivara.Silk.SilkTinyShakespeareSession.Open(Nivara.Silk.TinyShakespeareConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors) -> Nivara.Silk.SilkTinyShakespeareSession!
 static Nivara.Silk.SilkTrainEpoch.operator !=(Nivara.Silk.SilkTrainEpoch left, Nivara.Silk.SilkTrainEpoch right) -> bool
 static Nivara.Silk.SilkTrainEpoch.operator ==(Nivara.Silk.SilkTrainEpoch left, Nivara.Silk.SilkTrainEpoch right) -> bool
 static Nivara.Silk.SmolLMConfig.operator !=(Nivara.Silk.SmolLMConfig? left, Nivara.Silk.SmolLMConfig? right) -> bool
