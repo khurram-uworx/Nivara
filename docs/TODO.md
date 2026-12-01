@@ -110,7 +110,10 @@ Downstream: doc gates/DocsCoveragePins may be affected by new doc/citations. `AG
 
 > Reminder: as each task executes, if you find deferred work or a concern, create a GitHub issue immediately (`gh issue create --repo khurram-uworx/Nivara`) and record its number in the log — don't rely on memory or wait until the end of the plan, as compaction during execution can lose important items.
 
-- [ ] (populate during execution)
+- [x] #1588 — Silk inference parity evidence for TBD encoder/head rows (BERT-family, ModernBERT, Laya) (created during #1569 execution)
+- [x] #1589 — Silk inference parity evidence for TBD causal LM and vision rows (SmolLM, Qwen, MobileNetV2, ResNet18) (created during #1569 execution)
+- [x] #1590 — Silk GPU text classifier parity boundary and evidence (created during #1569 execution)
+- [x] #1591 — Silk CLI/sample parity gates, Gpu-folder policy cleanup, and release evidence template (created during #1569 execution; cross-links #1571 for release checklist)
 
 ## Grounding / G1 notes (to complete before implementation)
 
