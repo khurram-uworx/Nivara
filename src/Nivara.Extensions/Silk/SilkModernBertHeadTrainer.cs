@@ -107,15 +107,11 @@ public sealed class SilkModernBertHeadTrainer : IDisposable
             dHiddenAct[k] = s;
         }
 
-        // gelu backward: dHiddenPre = dHiddenAct * gelu'(hiddenPre)
-        // NOTE: relu-like GELU derivative approximation; CPU GeluExact parity gap tracked in #1583.
-        var dHiddenPre = new float[hiddenDim];
-        for (int h = 0; h < hiddenDim; h++)
-        {
-            float x = lastHiddenPre[h];
-            float g = x > 0 ? 1f : 0f;
-            dHiddenPre[h] = dHiddenAct[h] * g;
-        }
+        // GELU backward: dHiddenPre = dHiddenAct * gelu_exact'(hiddenPre).
+        // Uses the Silk GELU backward kernel on the cached pre-activation buffer.
+        runtime.Upload(hiddenAct, dHiddenAct);
+        SilkLauncher.GeluBackward(runtime, hiddenAct, hiddenOut, hiddenAct, hiddenDim);
+        var dHiddenPre = runtime.Download(hiddenAct, hiddenDim);
 
         // accumulate classifier grads [K,N]=[hiddenDim,numClasses]
         var classGradW = new float[numClasses * hiddenDim];
