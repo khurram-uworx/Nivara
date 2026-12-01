@@ -76,6 +76,9 @@ internal static class DocsCoveragePins
     /// +9 for #1591: Silk GPU text classifier parity boundary/evidence docs add widened-scope
     /// markdown references (SILK.md cross-links to SILK-PARITY/SILK-PARITY-EVIDENCE; classifier rows
     /// cite SILK-PARITY/SILK/SILK.md/AUTODIFF doc references in evidence/boundary text).
+    /// +22 for #1588: SILK-PARITY inference row clarifications and SILK-PARITY-EVIDENCE inference-row
+    /// expansions add widened-scope markdown references (cross-links between SILK-PARITY and
+    /// SILK-PARITY-EVIDENCE and related doc pointers).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 719;
+    internal const int ExpectedDocumentReferenceCount = 741;
 }
