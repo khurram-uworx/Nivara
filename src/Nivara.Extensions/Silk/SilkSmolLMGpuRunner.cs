@@ -890,10 +890,10 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
 
     void ProjectQkvPrefill(nint normed, LayerWeights w, int seqLen)
     {
-        bool canFuseRope = w.QLora is null && w.KLora is null
-            && headDim == SilkKernels.GemmTileCols
+        bool shapeCanFuseRope = headDim == SilkKernels.GemmTileCols
             && qDim % headDim == 0 && kvDim % headDim == 0;
-        if (canFuseRope)
+        bool noQkLora = w.QLora is null && w.KLora is null;
+        if (shapeCanFuseRope && noQkLora)
         {
             if (bf16Weights)
             {
@@ -923,6 +923,24 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             return;
         }
 
+        if (shapeCanFuseRope)
+        {
+            // LoRA-composed RoPE (#1548): RoPE(base+bias+delta) = RoPE(base+bias) + RoPE(delta).
+            // Fuse base+bias+RoPE, then add RoPE-applied LoRA delta.
+            ProjectQkLoRABiasRope(normed, w, seqLen);
+            if (w.VLora is null && qkvBias)
+            {
+                GemmBias(normed, w.WvPrefill, v.Handle, w.VBias, seqLen, hiddenDim, kvDim);
+            }
+            else
+            {
+                GemmWithLora(normed, w.WvPrefill, w.WvScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.VLora, v.Handle, seqLen, hiddenDim, kvDim);
+                if (qkvBias)
+                    SilkLauncher.AddBias(runtime, v.Handle, w.VBias, v.Handle, seqLen, kvDim);
+            }
+            return;
+        }
+
         GemmWithLora(normed, w.WqPrefill, w.WqScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.QLora, q.Handle, seqLen, hiddenDim, qDim);
         GemmWithLora(normed, w.WkPrefill, w.WkScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.KLora, k.Handle, seqLen, hiddenDim, kvDim);
         if (w.VLora is null && qkvBias)
@@ -936,6 +954,44 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
                 SilkLauncher.AddBias(runtime, v.Handle, w.VBias, v.Handle, seqLen, kvDim);
         }
         SilkLauncher.RotaryQkBias(runtime, q.Handle, k.Handle, w.QBias, w.KBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, numHeads, numKvHeads, headDim, headDim / 2, qkvBias);
+    }
+
+    void ProjectQkLoRABiasRope(nint normed, LayerWeights w, int seqLen)
+    {
+        if ((w.QLora is not null || w.KLora is not null) && (loraTmpBuf == 0 || loraOutBuf == 0))
+            throw new InvalidOperationException("LoRA scratch buffers are not allocated.");
+
+        nint wqBase = f16Weights ? w.Wq : w.WqPrefill;
+        nint wkBase = f16Weights ? w.Wk : w.WkPrefill;
+        if (bf16Weights)
+        {
+            SilkLauncher.GemmBiasRopeBf16(runtime, normed, wqBase, q.Handle, w.QBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, qDim, numHeads, headDim, qkvBias);
+            SilkLauncher.GemmBiasRopeBf16(runtime, normed, wkBase, k.Handle, w.KBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, kvDim, numKvHeads, headDim, qkvBias);
+        }
+        else if (f16Weights)
+        {
+            SilkLauncher.GemmBiasRopeF16(runtime, normed, wqBase, q.Handle, w.QBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, qDim, numHeads, headDim, qkvBias);
+            SilkLauncher.GemmBiasRopeF16(runtime, normed, wkBase, k.Handle, w.KBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, kvDim, numKvHeads, headDim, qkvBias);
+        }
+        else
+        {
+            SilkLauncher.GemmBiasRope(runtime, normed, wqBase, q.Handle, w.QBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, qDim, numHeads, headDim, qkvBias);
+            SilkLauncher.GemmBiasRope(runtime, normed, wkBase, k.Handle, w.KBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, kvDim, numKvHeads, headDim, qkvBias);
+        }
+
+        AddRoPELoraDelta(normed, w.QLora, q.Handle, seqLen, hiddenDim, qDim, numHeads);
+        AddRoPELoraDelta(normed, w.KLora, k.Handle, seqLen, hiddenDim, kvDim, numKvHeads);
+    }
+
+    void AddRoPELoraDelta(nint input, LoraPair? lora, nint output, int seqLen, int inFeatures, int outFeatures, int heads)
+    {
+        if (lora is null) return;
+        int n = seqLen * outFeatures;
+        SilkLauncher.Gemm(runtime, input, lora.A, loraTmpBuf, seqLen, inFeatures, loraRank);
+        SilkLauncher.Fill(runtime, loraOutBuf, 0f, n);
+        SilkLauncher.GemmScaledAdd(runtime, loraTmpBuf, lora.B, loraOutBuf, loraScale, seqLen, loraRank, outFeatures);
+        SilkLauncher.Rotary(runtime, loraOutBuf, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, heads, headDim, headDim / 2);
+        SilkLauncher.Add(runtime, output, loraOutBuf, output, n);
     }
 
     void GemmWithLora(nint input, nint baseWeight, nint baseScale, int baseNumBlocks, LoraPair? lora, nint output, int rows, int inFeatures, int outFeatures)
