@@ -1596,6 +1596,19 @@ internal static class SilkLauncher
         GemmGrid(runtime, SilkKernels.GemmF16, aRows, bCols);
     }
 
+    public static void GemmInt8(SilkRuntime runtime, nint a, nint b, nint bscale, nint c, int aRows, int aCols, int bCols, int numBlocks)
+    {
+        runtime.SetBuffer(SilkKernels.GemmInt8, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmInt8, 1, b);
+        runtime.SetBuffer(SilkKernels.GemmInt8, 2, bscale);
+        runtime.SetBuffer(SilkKernels.GemmInt8, 3, c);
+        runtime.SetUInt32(SilkKernels.GemmInt8, 4, (uint)aRows);
+        runtime.SetUInt32(SilkKernels.GemmInt8, 5, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmInt8, 6, (uint)bCols);
+        runtime.SetUInt32(SilkKernels.GemmInt8, 7, (uint)numBlocks);
+        GemmGrid(runtime, SilkKernels.GemmInt8, aRows, bCols);
+    }
+
     public static void GemmSwiGlu(SilkRuntime runtime, nint a, nint wGate, nint wUp, nint c, int aRows, int aCols, int bCols)
     {
         runtime.SetBuffer(SilkKernels.GemmSwiGlu, 0, a);
@@ -2659,6 +2672,21 @@ internal static class SilkLauncher
         int pairCols1 = numHeadsK * halfDim;
         int tt = SilkKernels.GemvKSplitGlobalCols(pairCols0) + SilkKernels.GemvKSplitGlobalCols(pairCols1) + SilkKernels.GemvKSplitGlobalCols(s2.Cols);
         runtime.Run(SilkKernels.RmsNormGemvSubgroupInt8Rope, [(nuint)tt], [(nuint)SilkKernels.GemvGroupSize]);
+    }
+
+    public static void GemmGemvInt8(SilkRuntime runtime, nint a, nint b, nint bscale, nint c, int aCols, int bCols, int numBlocks)
+    {
+        if (aCols <= 0) throw new ArgumentOutOfRangeException(nameof(aCols));
+        if (bCols <= 0) throw new ArgumentOutOfRangeException(nameof(bCols));
+        runtime.SetBuffer(SilkKernels.GemmGemvInt8, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmGemvInt8, 1, b);
+        runtime.SetBuffer(SilkKernels.GemmGemvInt8, 2, bscale);
+        runtime.SetBuffer(SilkKernels.GemmGemvInt8, 3, c);
+        runtime.SetUInt32(SilkKernels.GemmGemvInt8, 4, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmGemvInt8, 5, (uint)bCols);
+        runtime.SetUInt32(SilkKernels.GemmGemvInt8, 6, (uint)numBlocks);
+        int threads = SilkKernels.GemvGlobalCols(bCols);
+        runtime.Run(SilkKernels.GemmGemvInt8, [(nuint)threads], [(nuint)SilkKernels.GemvGroupSize]);
     }
 
     public static void GemmGemvAddInt8(SilkRuntime runtime, nint a, nint b, nint bscale, nint c, nint residual, int aCols, int bCols, int numBlocks)

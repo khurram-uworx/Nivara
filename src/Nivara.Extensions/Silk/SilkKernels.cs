@@ -170,6 +170,8 @@ internal static class SilkKernels
     public const string RmsNormGemvInt8Rope = "rms_norm_gemv_int8_rope";
     public const string RmsNormGemvSwiGluInt8 = "rms_norm_gemv_swiglu_int8";
     public const string GemmGemvAddInt8 = "gemm_gemv_add_int8";
+    public const string GemmGemvInt8 = "gemm_gemv_int8";
+    public const string GemmInt8 = "gemm_int8";
     public const string RmsNormLmHeadInt8 = "rms_norm_lm_head_int8";
 
     // True single-work-group fused decode attention + O-projection (#691). Only usable
@@ -255,7 +257,7 @@ internal static class SilkKernels
     /// <summary>Every kernel the translation unit defines, in build order.</summary>
     public static readonly string[] KernelNames =
     [
-         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvAddInt8, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8,
+         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvAddInt8, GemmGemvInt8, GemmInt8, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8,
         DecodeGqaAttentionOprojFused,
         Conv2d, Conv2dBf16, Conv2dF16, BatchNormEval, Relu, Relu6, MaxPool2d, AdaptiveAvgPool2d,
         GroupedHashReducePartial, GroupedMultiStatReducePartial, RollingMean, RollingMax, RollingMin,
@@ -880,6 +882,51 @@ internal static class SilkKernels
                 } \
             GEMM_ACCUMULATE_CORE
 
+        #define GEMM_ROW4_ACCUMULATE_INT8 \
+            __local float smem[TILE * ROWSTRIDE]; \
+            uint x = get_local_id(0); \
+            uint y = get_local_id(1); \
+            uint outRow = get_global_id(0); \
+            uint colBase = get_group_id(1) * TILECOLS; \
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f; \
+            for (uint k0 = 0; k0 < aCols; k0 += TILE) { \
+                if (y < 4u) { \
+                    uint aColBase = k0 + y * 4u; \
+                    uint aBase = outRow * aCols + aColBase; \
+                    if (outRow < aRows && (aColBase + 3u) < aCols) { \
+                        float4 av = vload4(0, a + aBase); \
+                        smem[x + (y * 4u + 0u) * TILE] = av.s0; \
+                        smem[x + (y * 4u + 1u) * TILE] = av.s1; \
+                        smem[x + (y * 4u + 2u) * TILE] = av.s2; \
+                        smem[x + (y * 4u + 3u) * TILE] = av.s3; \
+                    } else { \
+                        for (uint aw = 0u; aw < 4u; ++aw) { \
+                            uint aCol = aColBase + aw; \
+                            smem[x + (y * 4u + aw) * TILE] = (outRow < aRows && aCol < aCols) ? a[outRow * aCols + aCol] : 0.0f; \
+                        } \
+                    } \
+                } \
+                uint bRow = k0 + x; \
+                { \
+                    uint outCol0 = colBase + y * BLOCK; \
+                    uint bBase = bRow * bCols + outCol0; \
+                    uint bi = bRow >> 5; \
+                    if (bRow < aCols && (outCol0 + 3u) < bCols) { \
+                        char4 bv = vload4(0, b + bBase); \
+                        smem[x + (TILE + y * BLOCK + 0) * TILE] = (float)bv.s0 * bscale[outCol0 * numBlocks + bi]; \
+                        smem[x + (TILE + y * BLOCK + 1) * TILE] = (float)bv.s1 * bscale[(outCol0 + 1u) * numBlocks + bi]; \
+                        smem[x + (TILE + y * BLOCK + 2) * TILE] = (float)bv.s2 * bscale[(outCol0 + 2u) * numBlocks + bi]; \
+                        smem[x + (TILE + y * BLOCK + 3) * TILE] = (float)bv.s3 * bscale[(outCol0 + 3u) * numBlocks + bi]; \
+                    } else { \
+                        for (uint w = 0; w < BLOCK; ++w) { \
+                            uint outCol = outCol0 + w; \
+                            smem[x + (TILE + y * BLOCK + w) * TILE] = \
+                                (bRow < aCols && outCol < bCols) ? (float)b[bRow * bCols + outCol] * bscale[outCol * numBlocks + bi] : 0.0f; \
+                        } \
+                    } \
+                } \
+            GEMM_ACCUMULATE_CORE
+
         /* Backward GEMM variants. Same `GEMM_ACCUMULATE_CORE` accumulation as the forward
            Row4 GEMMs (ascending-K mul + add, no contraction), so a host replay of the same
            order is byte-identical; only the tile LOADS change. gemm_row4_nt takes B stored row-major [bCols, aCols] and
@@ -1047,6 +1094,27 @@ internal static class SilkKernels
             const uint bCols)
         {
             GEMM_ROW4_ACCUMULATE
+            if (outRow < aRows)
+            {
+                uint rowBase = outRow * bCols + colBase + y * BLOCK;
+                if (c0 < bCols) c[rowBase + 0] = a0;
+                if (c1 < bCols) c[rowBase + 1] = a1;
+                if (c2 < bCols) c[rowBase + 2] = a2;
+                if (c3 < bCols) c[rowBase + 3] = a3;
+            }
+        }
+
+        __kernel void gemm_int8(
+            __global const float* a,
+            __global const char* b,
+            __global const float* bscale,
+            __global float* c,
+            const uint aRows,
+            const uint aCols,
+            const uint bCols,
+            const uint numBlocks)
+        {
+            GEMM_ROW4_ACCUMULATE_INT8
             if (outRow < aRows)
             {
                 uint rowBase = outRow * bCols + colBase + y * BLOCK;
@@ -8303,6 +8371,58 @@ internal static class SilkKernels
         }
 
         /* INT8 gemm_gemv_add: a (F32) x b (INT8, dequanted) + residual. */
+        __kernel void gemm_gemv_int8(
+            __global const float* a,
+            __global const char* b,
+            __global const float* bscale,
+            __global float* c,
+            const uint aCols,
+            const uint bCols,
+            const uint numBlocks)
+        {
+            uint col = get_global_id(0) * BLOCK;
+            if (col >= bCols) return;
+            uint avail = bCols - col;
+
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+            if (avail >= 4u)
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = a[k];
+                    uint bBase = k * bCols + col;
+                    char4 cv4 = vload4(0, b + bBase);
+                    uint bi = k >> 5;
+                    float s0 = bscale[col * numBlocks + bi];
+                    float s1 = bscale[(col + 1u) * numBlocks + bi];
+                    float s2 = bscale[(col + 2u) * numBlocks + bi];
+                    float s3 = bscale[(col + 3u) * numBlocks + bi];
+                    a0 += av * ((float)cv4.s0 * s0);
+                    a1 += av * ((float)cv4.s1 * s1);
+                    a2 += av * ((float)cv4.s2 * s2);
+                    a3 += av * ((float)cv4.s3 * s3);
+                }
+            }
+            else
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = a[k];
+                    uint bBase = k * bCols + col;
+                    uint bi = k >> 5;
+                    a0 += av * ((float)b[bBase] * bscale[col * numBlocks + bi]);
+                    if (avail > 1u) a1 += av * ((float)b[bBase + 1u] * bscale[(col + 1u) * numBlocks + bi]);
+                    if (avail > 2u) a2 += av * ((float)b[bBase + 2u] * bscale[(col + 2u) * numBlocks + bi]);
+                    if (avail > 3u) a3 += av * ((float)b[bBase + 3u] * bscale[(col + 3u) * numBlocks + bi]);
+                }
+            }
+
+            c[col] = a0;
+            if (avail > 1u) c[col + 1u] = a1;
+            if (avail > 2u) c[col + 2u] = a2;
+            if (avail > 3u) c[col + 3u] = a3;
+        }
+
         __kernel void gemm_gemv_add_int8(
             __global const float* a,
             __global const char* b,
