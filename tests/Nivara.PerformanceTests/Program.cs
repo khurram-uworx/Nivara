@@ -201,7 +201,7 @@ static class Program
                 }
             }
 
-            var runsByName = new Dictionary<string, List<ScenarioResult>>();
+            var runsById = new Dictionary<string, (string Name, List<ScenarioResult> List)>();
             foreach (var file in tmpFiles)
             {
                 var report = JsonSerializer.Deserialize<HarnessReport>(File.ReadAllText(file), s_jsonOptions);
@@ -209,21 +209,23 @@ static class Program
                     return null;
                 foreach (var r in report.Results)
                 {
-                    if (!runsByName.TryGetValue(r.Name, out var list))
-                        runsByName[r.Name] = list = new List<ScenarioResult>();
-                    list.Add(r);
+                    var key = r.StableId;
+                    if (!runsById.TryGetValue(key, out var entry))
+                        runsById[key] = (r.Name, [r]);
+                    else
+                        entry.List.Add(r);
                 }
             }
 
             var medians = new List<ScenarioResult>();
-            foreach (var (name, list) in runsByName)
+            foreach (var (id, (name, list)) in runsById)
             {
                 var ops = list.Select(r => r.OpsPerSec).OrderBy(v => v).ToArray();
                 var ns = list.Select(r => r.NsPerOp).OrderBy(v => v).ToArray();
                 var bytes = list.Select(r => r.BytesPerOp).OrderBy(v => v).ToArray();
                 var gen0 = list.Select(r => r.Gen0PerOp).OrderBy(v => v).ToArray();
                 int mid = runs / 2;
-                medians.Add(new ScenarioResult(name, ops[mid], ns[mid], bytes[mid], gen0[mid]));
+                medians.Add(new ScenarioResult(id, name, ops[mid], ns[mid], bytes[mid], gen0[mid]));
             }
             return medians;
         }
@@ -994,8 +996,33 @@ static class Program
         return tensor;
     }
 
-    static void Run(string name, int warmup, int iterations, Func<Action> createOp)
-        => s_scenarios.Add(new ScenarioDefinition(name, warmup, iterations, createOp));
+    static void Run(string name, int warmup, int iterations, Func<Action> createOp, string? id = null)
+        => s_scenarios.Add(new ScenarioDefinition(id ?? SlugifyScenarioId(name), name, warmup, iterations, createOp));
+
+    static string SlugifyScenarioId(string name)
+    {
+        var chars = new char[name.Length];
+        int len = 0;
+        bool lastDash = true;
+        foreach (char c in name)
+        {
+            if (char.IsLetterOrDigit(c))
+            {
+                chars[len++] = char.ToLowerInvariant(c);
+                lastDash = false;
+            }
+            else if (!lastDash)
+            {
+                chars[len++] = '-';
+                lastDash = true;
+            }
+        }
+
+        if (len > 0 && chars[len - 1] == '-')
+            len--;
+
+        return len == 0 ? "scenario" : new string(chars, 0, len);
+    }
 
     static ScenarioResult MeasureScenario(ScenarioDefinition scenario, int runs)
     {
@@ -1019,7 +1046,7 @@ static class Program
         Array.Sort(ns);
         Array.Sort(bytes);
         Array.Sort(gen0);
-        return new ScenarioResult(scenario.Name, ops[runs / 2], ns[runs / 2], bytes[runs / 2], gen0[runs / 2]);
+        return new ScenarioResult(scenario.Id, scenario.Name, ops[runs / 2], ns[runs / 2], bytes[runs / 2], gen0[runs / 2]);
     }
 
     static ScenarioResult MeasureOnce(ScenarioDefinition scenario)
@@ -1043,7 +1070,7 @@ static class Program
         double bytesPerOp = (double)(bytesAfter - bytesBefore) / scenario.Iterations;
         double gen0PerOp = (double)(gen0After - gen0Before) / scenario.Iterations;
 
-        return new ScenarioResult(scenario.Name, opsPerSec, nsPerOp, bytesPerOp, gen0PerOp);
+        return new ScenarioResult(scenario.Id, scenario.Name, opsPerSec, nsPerOp, bytesPerOp, gen0PerOp);
     }
 
     static void PrintRow(ScenarioResult r)
@@ -1139,8 +1166,10 @@ static class Program
     {
         var report = new HarnessReport
         {
+            SchemaVersion = HarnessReport.CurrentSchemaVersion,
             Runtime = Environment.Version.ToString(),
             Machine = MachineIdentityDescription(),
+            MachineInfo = BuildMachineInfo(),
             Timestamp = DateTimeOffset.UtcNow,
             Runs = runs,
             Results = results,
@@ -1148,6 +1177,15 @@ static class Program
         File.WriteAllText(path, JsonSerializer.Serialize(report, s_jsonOptions));
         Console.WriteLine($"Wrote {path}");
     }
+
+    static MachineInfo BuildMachineInfo()
+        => new()
+        {
+            Cpu = CpuIdentifier(),
+            LogicalProcessors = Environment.ProcessorCount,
+            Architecture = RuntimeInformation.ProcessArchitecture.ToString(),
+            Os = RuntimeInformation.OSDescription,
+        };
 
     /// <summary>Self-attesting machine identity for apples-to-apples A/B claims: CPU
     /// identifier, logical processor count, process architecture, and OS. Windows exposes
@@ -1207,14 +1245,20 @@ static class Program
             return 2;
         }
 
-        var baselineByName = baseline.Results.ToDictionary(r => r.Name);
+        var baselineById = baseline.Results
+            .GroupBy(r => r.StableId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var baselineByName = baseline.Results
+            .GroupBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         Console.WriteLine();
         Console.WriteLine($"No-regression gate vs {Path.GetFileName(baselinePath)} (minOps {minOpsFraction:P0}, bandwidth-bound ops/s floor {GateEvaluator.BandwidthBoundMinOpsFraction:P0}, maxAlloc {(1 - GateEvaluator.MaxAllocationFraction):P0} slack, gen0 +{GateEvaluator.Gen0Tolerance:N2}):");
 
         int failures = 0;
         foreach (var r in results)
         {
-            if (!baselineByName.TryGetValue(r.Name, out var b))
+            if (!baselineById.TryGetValue(r.StableId, out var b) &&
+                !baselineByName.TryGetValue(r.Name, out b))
             {
                 Console.WriteLine($"  {r.Name,-46}  NEW   (no baseline row; not gated)");
                 continue;
@@ -1246,14 +1290,49 @@ static class Program
         return 1;
     }
 
-    internal sealed record ScenarioDefinition(string Name, int Warmup, int Iterations, Func<Action> Create);
+    internal sealed record ScenarioDefinition(string Id, string Name, int Warmup, int Iterations, Func<Action> Create);
 
-    internal sealed record ScenarioResult(string Name, double OpsPerSec, double NsPerOp, double BytesPerOp, double Gen0PerOp);
+    internal sealed class ScenarioResult
+    {
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public double OpsPerSec { get; set; }
+        public double NsPerOp { get; set; }
+        public double BytesPerOp { get; set; }
+        public double Gen0PerOp { get; set; }
+
+        public ScenarioResult() { }
+
+        public ScenarioResult(string id, string name, double opsPerSec, double nsPerOp, double bytesPerOp, double gen0PerOp)
+        {
+            Id = id;
+            Name = name;
+            OpsPerSec = opsPerSec;
+            NsPerOp = nsPerOp;
+            BytesPerOp = bytesPerOp;
+            Gen0PerOp = gen0PerOp;
+        }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string StableId => string.IsNullOrWhiteSpace(Id) ? Name : Id;
+    }
+
+    internal sealed class MachineInfo
+    {
+        public string Cpu { get; set; } = "";
+        public int LogicalProcessors { get; set; }
+        public string Architecture { get; set; } = "";
+        public string Os { get; set; } = "";
+    }
 
     internal sealed class HarnessReport
     {
+        public const int CurrentSchemaVersion = 1;
+
+        public int SchemaVersion { get; set; } = CurrentSchemaVersion;
         public string Runtime { get; set; } = "";
         public string Machine { get; set; } = "";
+        public MachineInfo MachineInfo { get; set; } = new();
         public DateTimeOffset Timestamp { get; set; }
         public int Runs { get; set; }
         public List<ScenarioResult> Results { get; set; } = [];
