@@ -120,6 +120,16 @@ per-option probability 0.0000, score 0.0000, `AnswerConfidence` 0.2507; the prob
 deltas are the quantities expected to stay within 1e-3. The command exits non-zero only on a typed
 decision disagreement.
 
+## Laya head training parity (#1568)
+
+Laya head training is a Silk training workflow with a CPU AutoDiff counterpart in
+`samples/NivaraInference/Laya.Train.cs` (`RunTrain` / `RunTrainGpu`) and Silk usage in
+`samples/NivaraChat/Modes/RagAdaptiveEvalMode.cs` (`SilkUpdate`). The parity decision is recorded
+as `Supported (best-effort / documented limits)` in [`docs/SILK-PARITY.md`](SILK-PARITY.md):
+GPU-gated tests exist (`SilkLayaHeadTrainerTests`, BF16 parity/smoke tests), but this is not
+blanket release certification across devices/drivers/precisions. See #1569 for evidence/gate
+enumeration.
+
 ## See also
 
 - [docs/LAYA.md](LAYA.md) — the decision head, its calibration, and the wheel-pinned comparison.
