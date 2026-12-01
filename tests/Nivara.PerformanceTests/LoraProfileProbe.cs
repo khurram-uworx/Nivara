@@ -1,8 +1,7 @@
-using System.Diagnostics;
-using System.Runtime.InteropServices;
-using Nivara.Silk;
 using Nivara.Samples;
+using Nivara.Silk;
 using NivaraInference;
+using System.Runtime.InteropServices;
 
 namespace Nivara.PerformanceTests;
 

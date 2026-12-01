@@ -900,6 +900,22 @@ folder are qwen-only gates).
   in-process repeats are JIT-tiering-skewed (see the `--runs` note above) and
   run-to-run variance is ~±10% for these scenarios under load.
 
+### Machine-parsable output (for agents) and deterministic runs
+
+The harness writes JSON with `--json <path>`. Schema (see `HarnessReport` in `Program.cs`): top-level `Runtime`, `Machine`, `Timestamp` (UTC), `Runs` (child-process count), and `Results` (array). Each result: `Name` (scenario id string), `OpsPerSec`, `NsPerOp`, `BytesPerOp`, `Gen0PerOp`. This is the stable input for automated comparisons.
+
+Deterministic/low-noise guidance:
+- Always run in **Release** (`-c Release`). Do not compare Debug vs Release.
+- Run on an **idle machine**; prefer `--runs 3` (medians across 3 child processes). More runs reduce noise but cost time.
+- Keep machine identity comparable across releases when you compute deltas (same CPU/class). If machine/runtime differs, report that and do **not** claim a numeric regression/improvement from ops/s alone.
+- Use `--compare <prev-nivara-perf.json>` for gating (ops/s floors + strict `B/op`/`gen0` rules in `GateEvaluator.cs`); use JSON diffs for planning.
+
+Agent workflow (compare release A → B):
+1. Load `release/vA/nivara-perf.json` and `release/vB/nivara-perf.json` (or `release/vCurrent/nivara-perf.json`). Match rows by `Name`.
+2. For each matched row compute: `Δops% = (OpsPerSec_B - OpsPerSec_A)/OpsPerSec_A*100`, and note `BytesPerOp`, `Gen0PerOp` changes (regressions if `BytesPerOp_B > BytesPerOp_A*1.01` in effect; flag any `Gen0PerOp` increase beyond noise).
+3. Summarize: top regressions by Δops% (and by absolute ops/s loss for hot paths), top improvements, and any `B/op` or `gen0/op` spikes (allocation/GC risk).
+4. Action items to propose: investigate scenarios with large Δops% drop first (bisect recent changes touching that area), check for unintended allocations if `BytesPerOp`/`gen0` rose, and re-run on idle hardware if results look load-noisy. Record machine/runtime in the release notes/PR when comparing.
+
 ### Baseline policy (release-by-release rolling history)
 
 - The **Results** table is a release-by-release rolling track on one machine:
@@ -1041,13 +1057,13 @@ Machine: Intel Core Ultra 7 255H, 16 logical processors, x64, .NET 11.0.0 (Relea
 ## Release Benchmark
 
 Run this during release prep (step 5 of `RELEASING.md`). No external dependencies
-beyond the .NET SDK.
+beyond the .NET SDK. Always run **Release**, on an **idle machine**, with `--runs 3` for stable medians.
 
 ```powershell
-dotnet run --project tests/Nivara.PerformanceTests -c Release -- --json <path> --runs 3
+dotnet run --project tests/Nivara.PerformanceTests -c Release -- --json release/vX.Y.Z/nivara-perf.json --runs 3
 ```
 
-Save the JSON output (e.g., `baseline-vX.Y.Z.json`) and reference it in the PR.
+Commit `release/vX.Y.Z/nivara-perf.json` (required). Optionally keep a console capture (e.g. `core.txt`) alongside it per `RELEASING.md`.
 
 **Update the Results table:**
 1. Shift existing **Current** ops/s values to the **Prev** column (this is the

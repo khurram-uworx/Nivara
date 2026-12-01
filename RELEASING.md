@@ -111,6 +111,8 @@ For each benchmark: **open the README → follow the `## Release Benchmark` sect
 run the commands → update the tables with fresh Prev/Current numbers.** Do not skip
 any benchmark — if one cannot be run, say so in the PR with the reason.
 
+For the core perf harness (`tests/Nivara.PerformanceTests`), always run with `--json release/vX.Y.Z/nivara-perf.json --runs 3` (Release, idle machine) and **commit** `nivara-perf.json` (and any kept console capture, e.g. `core.txt`) under `release/vX.Y.Z/` as required release evidence. Do not omit this step going forward.
+
 **Cross-machine/cross-session rule:** if the Prev reading was on a different machine, a different session, or a materially different measurement setup, set **Prev to `—`** (or mark the value `(carried)`) and note the difference in the table footer. Do not compute ratios/Δ% across machines/sessions. Run `python release/check-benchmark-rules.py` before publishing; carried rows must not contain computed ratios/Δ%.
 
 **BLAS backend (required, non-skippable):** every model that supports `--blas` (minilm,
@@ -231,7 +233,7 @@ python release/regen_perf_table.py --json release/vX.Y.Z/nivara-perf.json --read
 
 Permanent evidence lives under `release/<version>/`, one folder per release version:
 
-- `release/vX.Y.Z/nivara-perf.json` — core perf harness output.
+- `release/vX.Y.Z/nivara-perf.json` — **required** core perf harness output from `tests/Nivara.PerformanceTests` (`dotnet run -c Release --project tests/Nivara.PerformanceTests -- --json ... --runs 3`). Commit it for every release.
 - `release/vX.Y.Z/<sample>.txt` (and optional `.csv`) — per-benchmark console captures.
 - `release/vX.Y.Z/run-summary.txt` — per-run leg outcomes/exit codes/artefact checks (written on every runner invocation).
 - `release/vX.Y.Z/status.txt` — success marker written **only on full success**; missing marker or non-zero runner exit means failed/incomplete.

@@ -1,0 +1,43 @@
+# Tests (quick guide)
+
+## Projects
+- `tests/Nivara.Tests` (NUnit 4.x): unit/integration + doc/GPU/perf-tagged NUnit tests.
+- `tests/Nivara.PerformanceTests` (console): benchmark harness, run via `dotnet run -c Release --project tests/Nivara.PerformanceTests` (not `dotnet test`). Outputs machine-readable JSON with `--json`.
+- `tests/Nivara.SimdProbe` (console): kernel/SIMD probe, `dotnet run -c Release --project tests/Nivara.SimdProbe -- <mode>`.
+
+Solution: `Nivara.slnx`. Use **Release** for timing.
+
+## NUnit categories (`Nivara.Tests`)
+- `ReleaseReadiness` (Docs/*): release doc/ADR/snippet/citation checks. Run in **Release Readiness** workflow (`workflow_dispatch`) only. Excluded from CI/CD default runs.
+- `Gpu` (e.g. `tests/Nivara.Tests/Gpu/*`): device/OpenCL/Silk tests. **Not run** in CI or CD. Run locally only on suitable hardware: `--filter "Category=Gpu"`.
+- `Performance` (NUnit `[Category("Performance")]`, timing/allocation/slow): **Not run** in CI or CD. Run explicitly when needed: `--filter "Category=Performance"`. Not the same as the `Nivara.PerformanceTests` console harness.
+
+## What runs when (GitHub Actions)
+- **CI** (`.github/workflows/ci.yml`, push to `main`/PR): `dotnet test ... --filter "Category!=Performance&Category!=ReleaseReadiness&Category!=Gpu"`. Uploads TRX (`test-durations`).
+- **CD** (`.github/workflows/cd.yml`, tag `v*` or dispatch): tests before pack/publish with `--filter "Category!=Performance&Category!=Gpu"` (so **ReleaseReadiness runs in CD**, Gpu/Performance excluded).
+- **Release Readiness** (`.github/workflows/release-readiness.yml`, dispatch): only `Category=ReleaseReadiness`, uploads `release-readiness-durations` TRX.
+
+## Performance benchmarks (release evidence) vs NUnit `Performance`
+- NUnit `Performance` tests: excluded from CI/CD; no committed release artefacts from workflows. Run locally only if you choose.
+- Console/sample benchmarks (RELEASING Step 5): `Nivara.PerformanceTests`, NivaraIncident/Inference/FineTuning as documented. **Release Readiness workflow does not run these.**
+- **Artefacts (committed):** `release/vX.Y.Z/` holds canonical evidence (e.g. `nivara-perf.json` from `Nivara.PerformanceTests`, sample `.txt/.csv`, `run-summary.txt`, `status.txt`). `release/vCurrent/` is mutable staging. See `RELEASING.md` “Benchmark artefact policy”.
+
+## Quick commands
+```powershell
+# Default (CI-like)
+dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "Category!=Performance&Category!=ReleaseReadiness&Category!=Gpu"
+
+# ReleaseReadiness only
+dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "Category=ReleaseReadiness"
+
+# Gpu only (hardware)
+dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "Category=Gpu"
+
+# NUnit Performance only
+dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "Category=Performance"
+
+# Core perf harness (JSON for release artefacts)
+dotnet run -c Release --project tests/Nivara.PerformanceTests -- --json release/vX.Y.Z/nivara-perf.json --runs 3
+```
+
+See also: `AGENTS.md`, `RELEASING.md`, `tests/Nivara.PerformanceTests/README.md`.
