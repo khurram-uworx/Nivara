@@ -184,6 +184,22 @@ internal static class SilkLauncher
         GemmBiasRopeImpl(runtime, SilkKernels.GemmBiasRopeBf16, a, b, c, bias, posIds, cos, sin, aRows, aCols, bCols, numHeads, headDim, hasBias);
     }
 
+    /// <summary>F16-weight variant of <see cref="GemmBiasRope"/> (#1548).</summary>
+    public static void GemmBiasRopeF16(
+        SilkRuntime runtime, nint a, nint b, nint c, nint bias, nint posIds, nint cos, nint sin,
+        int aRows, int aCols, int bCols, int numHeads, int headDim, bool hasBias)
+    {
+        GemmBiasRopeImpl(runtime, SilkKernels.GemmBiasRopeF16, a, b, c, bias, posIds, cos, sin, aRows, aCols, bCols, numHeads, headDim, hasBias);
+    }
+
+    /// <summary>Activation-level BF16 variant of <see cref="GemmBiasRope"/> (#1548).</summary>
+    public static void GemmBiasRopeBf16Act(
+        SilkRuntime runtime, nint a, nint b, nint c, nint bias, nint posIds, nint cos, nint sin,
+        int aRows, int aCols, int bCols, int numHeads, int headDim, bool hasBias)
+    {
+        GemmBiasRopeImpl(runtime, SilkKernels.GemmBiasRopeBf16Act, a, b, c, bias, posIds, cos, sin, aRows, aCols, bCols, numHeads, headDim, hasBias);
+    }
+
     static void GemmBiasRopeImpl(
         SilkRuntime runtime, string kernel, nint a, nint b, nint c, nint bias, nint posIds, nint cos, nint sin,
         int aRows, int aCols, int bCols, int numHeads, int headDim, bool hasBias)
