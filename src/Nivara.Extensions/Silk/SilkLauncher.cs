@@ -1119,6 +1119,53 @@ internal static class SilkLauncher
             [(nuint)SilkKernels.GemvGroupSize]);
     }
 
+    /// <summary>True single-kernel base+LoRA decode GEMV fusion (#1546): computes
+    /// <c>c = a*bBase + scale * (a*loraA)*loraB</c> in one launch. LoRA A tmp is computed
+    /// cooperatively in local memory; <paramref name="loraRank"/> must be &lt;=
+    /// <see cref="SilkKernels.MaxLoraRank"/>.</summary>
+    public static void GemmGemvLora(
+        SilkRuntime runtime, nint a, nint bBase, nint loraA, nint loraB, nint c, float scale,
+        int aCols, int bCols, int loraRank)
+    {
+        if (aCols <= 0) throw new ArgumentOutOfRangeException(nameof(aCols));
+        if (bCols <= 0) throw new ArgumentOutOfRangeException(nameof(bCols));
+        if (loraRank <= 0 || loraRank > SilkKernels.MaxLoraRank) throw new ArgumentOutOfRangeException(nameof(loraRank));
+        runtime.SetBuffer(SilkKernels.GemmGemvLora, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmGemvLora, 1, bBase);
+        runtime.SetBuffer(SilkKernels.GemmGemvLora, 2, loraA);
+        runtime.SetBuffer(SilkKernels.GemmGemvLora, 3, loraB);
+        runtime.SetBuffer(SilkKernels.GemmGemvLora, 4, c);
+        runtime.SetFloat32(SilkKernels.GemmGemvLora, 5, scale);
+        runtime.SetUInt32(SilkKernels.GemmGemvLora, 6, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmGemvLora, 7, (uint)bCols);
+        runtime.SetUInt32(SilkKernels.GemmGemvLora, 8, (uint)loraRank);
+        int threads = SilkKernels.GemvGlobalCols(bCols);
+        runtime.Run(SilkKernels.GemmGemvLora, [(nuint)threads], [(nuint)SilkKernels.GemvGroupSize]);
+    }
+
+    /// <summary>True single-kernel base+residual+LoRA decode GEMV fusion (#1546): computes
+    /// <c>c = a*bBase + residual + scale * (a*loraA)*loraB</c> in one launch.</summary>
+    public static void GemmGemvAddLora(
+        SilkRuntime runtime, nint a, nint bBase, nint loraA, nint loraB, nint c, nint residual, float scale,
+        int aCols, int bCols, int loraRank)
+    {
+        if (aCols <= 0) throw new ArgumentOutOfRangeException(nameof(aCols));
+        if (bCols <= 0) throw new ArgumentOutOfRangeException(nameof(bCols));
+        if (loraRank <= 0 || loraRank > SilkKernels.MaxLoraRank) throw new ArgumentOutOfRangeException(nameof(loraRank));
+        runtime.SetBuffer(SilkKernels.GemmGemvAddLora, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddLora, 1, bBase);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddLora, 2, loraA);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddLora, 3, loraB);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddLora, 4, c);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddLora, 5, residual);
+        runtime.SetFloat32(SilkKernels.GemmGemvAddLora, 6, scale);
+        runtime.SetUInt32(SilkKernels.GemmGemvAddLora, 7, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmGemvAddLora, 8, (uint)bCols);
+        runtime.SetUInt32(SilkKernels.GemmGemvAddLora, 9, (uint)loraRank);
+        int threads = SilkKernels.GemvGlobalCols(bCols);
+        runtime.Run(SilkKernels.GemmGemvAddLora, [(nuint)threads], [(nuint)SilkKernels.GemvGroupSize]);
+    }
+
     /// <summary>Capability-gated variant of <see cref="GemmGemvAdd"/> using subgroup reductions
     /// where available; falls back to <see cref="GemmGemvAdd"/> otherwise.</summary>
     public static void GemmGemvAddSubgroup(
@@ -1693,6 +1740,49 @@ internal static class SilkLauncher
             SilkKernels.GemmGemvAddBf16,
             [(nuint)threads],
             [(nuint)SilkKernels.GemvGroupSize]);
+    }
+
+    /// <summary>True single-kernel base+LoRA decode GEMV fusion (#1546) for BF16 base weights.</summary>
+    public static void GemmGemvLoraBf16(
+        SilkRuntime runtime, nint a, nint bBase, nint loraA, nint loraB, nint c, float scale,
+        int aCols, int bCols, int loraRank)
+    {
+        if (aCols <= 0) throw new ArgumentOutOfRangeException(nameof(aCols));
+        if (bCols <= 0) throw new ArgumentOutOfRangeException(nameof(bCols));
+        if (loraRank <= 0 || loraRank > SilkKernels.MaxLoraRank) throw new ArgumentOutOfRangeException(nameof(loraRank));
+        runtime.SetBuffer(SilkKernels.GemmGemvLoraBf16, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmGemvLoraBf16, 1, bBase);
+        runtime.SetBuffer(SilkKernels.GemmGemvLoraBf16, 2, loraA);
+        runtime.SetBuffer(SilkKernels.GemmGemvLoraBf16, 3, loraB);
+        runtime.SetBuffer(SilkKernels.GemmGemvLoraBf16, 4, c);
+        runtime.SetFloat32(SilkKernels.GemmGemvLoraBf16, 5, scale);
+        runtime.SetUInt32(SilkKernels.GemmGemvLoraBf16, 6, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmGemvLoraBf16, 7, (uint)bCols);
+        runtime.SetUInt32(SilkKernels.GemmGemvLoraBf16, 8, (uint)loraRank);
+        int threads = SilkKernels.GemvGlobalCols(bCols);
+        runtime.Run(SilkKernels.GemmGemvLoraBf16, [(nuint)threads], [(nuint)SilkKernels.GemvGroupSize]);
+    }
+
+    /// <summary>True single-kernel base+residual+LoRA decode GEMV fusion (#1546) for BF16 base weights.</summary>
+    public static void GemmGemvAddLoraBf16(
+        SilkRuntime runtime, nint a, nint bBase, nint loraA, nint loraB, nint c, nint residual, float scale,
+        int aCols, int bCols, int loraRank)
+    {
+        if (aCols <= 0) throw new ArgumentOutOfRangeException(nameof(aCols));
+        if (bCols <= 0) throw new ArgumentOutOfRangeException(nameof(bCols));
+        if (loraRank <= 0 || loraRank > SilkKernels.MaxLoraRank) throw new ArgumentOutOfRangeException(nameof(loraRank));
+        runtime.SetBuffer(SilkKernels.GemmGemvAddLoraBf16, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddLoraBf16, 1, bBase);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddLoraBf16, 2, loraA);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddLoraBf16, 3, loraB);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddLoraBf16, 4, c);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddLoraBf16, 5, residual);
+        runtime.SetFloat32(SilkKernels.GemmGemvAddLoraBf16, 6, scale);
+        runtime.SetUInt32(SilkKernels.GemmGemvAddLoraBf16, 7, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmGemvAddLoraBf16, 8, (uint)bCols);
+        runtime.SetUInt32(SilkKernels.GemmGemvAddLoraBf16, 9, (uint)loraRank);
+        int threads = SilkKernels.GemvGlobalCols(bCols);
+        runtime.Run(SilkKernels.GemmGemvAddLoraBf16, [(nuint)threads], [(nuint)SilkKernels.GemvGroupSize]);
     }
 
     /// <summary>Capability-gated variant of <see cref="GemmGemvAddBf16"/> using subgroup reductions
@@ -2719,6 +2809,53 @@ internal static class SilkLauncher
         runtime.SetUInt32(SilkKernels.GemmGemvAddInt8, 7, (uint)numBlocks);
         int threads = SilkKernels.GemvGlobalCols(bCols);
         runtime.Run(SilkKernels.GemmGemvAddInt8, [(nuint)threads], [(nuint)SilkKernels.GemvGroupSize]);
+    }
+
+    /// <summary>True single-kernel base+LoRA decode GEMV fusion (#1546) for INT8 block-quant base weights.</summary>
+    public static void GemmGemvLoraInt8(
+        SilkRuntime runtime, nint a, nint bBase, nint bscale, nint loraA, nint loraB, nint c, float scale,
+        int aCols, int bCols, int loraRank, int numBlocks)
+    {
+        if (aCols <= 0) throw new ArgumentOutOfRangeException(nameof(aCols));
+        if (bCols <= 0) throw new ArgumentOutOfRangeException(nameof(bCols));
+        if (loraRank <= 0 || loraRank > SilkKernels.MaxLoraRank) throw new ArgumentOutOfRangeException(nameof(loraRank));
+        runtime.SetBuffer(SilkKernels.GemmGemvLoraInt8, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmGemvLoraInt8, 1, bBase);
+        runtime.SetBuffer(SilkKernels.GemmGemvLoraInt8, 2, bscale);
+        runtime.SetBuffer(SilkKernels.GemmGemvLoraInt8, 3, loraA);
+        runtime.SetBuffer(SilkKernels.GemmGemvLoraInt8, 4, loraB);
+        runtime.SetBuffer(SilkKernels.GemmGemvLoraInt8, 5, c);
+        runtime.SetFloat32(SilkKernels.GemmGemvLoraInt8, 6, scale);
+        runtime.SetUInt32(SilkKernels.GemmGemvLoraInt8, 7, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmGemvLoraInt8, 8, (uint)bCols);
+        runtime.SetUInt32(SilkKernels.GemmGemvLoraInt8, 9, (uint)loraRank);
+        runtime.SetUInt32(SilkKernels.GemmGemvLoraInt8, 10, (uint)numBlocks);
+        int threads = SilkKernels.GemvGlobalCols(bCols);
+        runtime.Run(SilkKernels.GemmGemvLoraInt8, [(nuint)threads], [(nuint)SilkKernels.GemvGroupSize]);
+    }
+
+    /// <summary>True single-kernel base+residual+LoRA decode GEMV fusion (#1546) for INT8 block-quant base weights.</summary>
+    public static void GemmGemvAddLoraInt8(
+        SilkRuntime runtime, nint a, nint bBase, nint bscale, nint loraA, nint loraB, nint c, nint residual, float scale,
+        int aCols, int bCols, int loraRank, int numBlocks)
+    {
+        if (aCols <= 0) throw new ArgumentOutOfRangeException(nameof(aCols));
+        if (bCols <= 0) throw new ArgumentOutOfRangeException(nameof(bCols));
+        if (loraRank <= 0 || loraRank > SilkKernels.MaxLoraRank) throw new ArgumentOutOfRangeException(nameof(loraRank));
+        runtime.SetBuffer(SilkKernels.GemmGemvAddLoraInt8, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddLoraInt8, 1, bBase);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddLoraInt8, 2, bscale);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddLoraInt8, 3, loraA);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddLoraInt8, 4, loraB);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddLoraInt8, 5, c);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddLoraInt8, 6, residual);
+        runtime.SetFloat32(SilkKernels.GemmGemvAddLoraInt8, 7, scale);
+        runtime.SetUInt32(SilkKernels.GemmGemvAddLoraInt8, 8, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmGemvAddLoraInt8, 9, (uint)bCols);
+        runtime.SetUInt32(SilkKernels.GemmGemvAddLoraInt8, 10, (uint)loraRank);
+        runtime.SetUInt32(SilkKernels.GemmGemvAddLoraInt8, 11, (uint)numBlocks);
+        int threads = SilkKernels.GemvGlobalCols(bCols);
+        runtime.Run(SilkKernels.GemmGemvAddLoraInt8, [(nuint)threads], [(nuint)SilkKernels.GemvGroupSize]);
     }
 
     public static void GemmGemvAddSubgroupInt8(SilkRuntime runtime, nint a, nint b, nint bscale, nint c, nint residual, int aCols, int bCols, int numBlocks)

@@ -71,6 +71,9 @@ internal static class SilkKernels
     /// <summary>Compile-time bound on the attention kernel's per-thread accumulator tile.</summary>
     public const int MaxHeadDim = 64;
 
+    /// <summary>Compile-time upper bound for fused LoRA GEMV local loraTmp array (#1546).</summary>
+    public const int MaxLoraRank = 64;
+
     /// <summary>Band sentinel meaning "attend to every non-suppressed key" (global attention).</summary>
     public const int GlobalAttentionBand = -1;
 
@@ -167,6 +170,13 @@ internal static class SilkKernels
     public const string GemmGemvAdd = "gemm_gemv_add";
     public const string GemmGemvScaledAdd = "gemm_gemv_scaled_add";
     public const string GemmGemvAddBf16 = "gemm_gemv_add_bf16";
+    // True single-kernel base+LoRA GEMV fusion (#1546): base dot + loraA tmp (local) + scaled loraB accumulate in one launch.
+    public const string GemmGemvLora = "gemm_gemv_lora";
+    public const string GemmGemvAddLora = "gemm_gemv_add_lora";
+    public const string GemmGemvLoraBf16 = "gemm_gemv_lora_bf16";
+    public const string GemmGemvAddLoraBf16 = "gemm_gemv_add_lora_bf16";
+    public const string GemmGemvLoraInt8 = "gemm_gemv_lora_int8";
+    public const string GemmGemvAddLoraInt8 = "gemm_gemv_add_lora_int8";
     // INT8 block-32 quantized decode kernels (issue #1469): in-kernel dequant, F32 accumulators.
     public const string RmsNormGemvInt8 = "rms_norm_gemv_int8";
     public const string RmsNormGemvInt8Rope = "rms_norm_gemv_int8_rope";
@@ -259,7 +269,7 @@ internal static class SilkKernels
     /// <summary>Every kernel the translation unit defines, in build order.</summary>
     public static readonly string[] KernelNames =
     [
-         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvAddInt8, GemmGemvInt8, GemmInt8, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8,
+         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvLora, GemmGemvAddLora, GemmGemvLoraBf16, GemmGemvAddLoraBf16, GemmGemvLoraInt8, GemmGemvAddLoraInt8, GemmGemvAddInt8, GemmGemvInt8, GemmInt8, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8,
         DecodeGqaAttentionOprojFused,
         Conv2d, Conv2dBf16, Conv2dF16, BatchNormEval, Relu, Relu6, MaxPool2d, AdaptiveAvgPool2d,
         GroupedHashReducePartial, GroupedMultiStatReducePartial, RollingMean, RollingMax, RollingMin,
@@ -5473,6 +5483,487 @@ internal static class SilkKernels
             if (avail > 1u) c[col + 1u] += scale * a1;
             if (avail > 2u) c[col + 2u] += scale * a2;
             if (avail > 3u) c[col + 3u] += scale * a3;
+        }
+
+        #define MAX_LORA_RANK 64
+
+        /* True single-kernel base+LoRA GEMV fusion (#1546).
+           Computes loraTmp[r] = dot(a, loraA[:,r]) cooperatively in local memory, then
+           output = base(a,bBase) [+ residual] + scale * dot(loraTmp, loraB[:,col]) in one launch.
+           All work-group threads must participate in the barrier, so the early return is after
+           the barrier (same discipline as rms_norm_gemv staged path). MAX_LORA_RANK guards the
+           local array; launcher falls back to unfused path for larger ranks. */
+        __kernel void gemm_gemv_lora(
+            __global const float* a,
+            __global const float* bBase,
+            __global const float* loraA,
+            __global const float* loraB,
+            __global float* c,
+            const float scale,
+            const uint aCols,
+            const uint bCols,
+            const uint loraRank)
+        {
+            __local float loraTmp[MAX_LORA_RANK];
+            uint lid = get_local_id(0);
+            uint lsize = get_local_size(0);
+            uint col = get_global_id(0) * BLOCK;
+
+            for (uint r = lid; r < loraRank; r += lsize)
+            {
+                float acc = 0.0f;
+                for (uint k = 0; k < aCols; ++k)
+                    acc += a[k] * loraA[k * loraRank + r];
+                if (r < MAX_LORA_RANK) loraTmp[r] = acc;
+            }
+            barrier(CLK_LOCAL_MEM_FENCE);
+
+            if (col >= bCols) return;
+            uint avail = bCols - col;
+
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+            float l0 = 0.0f, l1 = 0.0f, l2 = 0.0f, l3 = 0.0f;
+            if (avail >= 4u)
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = a[k];
+                    uint bOff = k * bCols + col;
+                    float4 bv = vload4(0, bBase + bOff);
+                    a0 += av * bv.s0; a1 += av * bv.s1; a2 += av * bv.s2; a3 += av * bv.s3;
+                }
+                for (uint r = 0; r < loraRank && r < MAX_LORA_RANK; ++r)
+                {
+                    float t = loraTmp[r];
+                    uint lb = r * bCols + col;
+                    float4 lv = vload4(0, loraB + lb);
+                    l0 += t * lv.s0; l1 += t * lv.s1; l2 += t * lv.s2; l3 += t * lv.s3;
+                }
+            }
+            else
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = a[k];
+                    uint bOff = k * bCols + col;
+                    a0 += av * bBase[bOff];
+                    if (avail > 1u) a1 += av * bBase[bOff + 1u];
+                    if (avail > 2u) a2 += av * bBase[bOff + 2u];
+                    if (avail > 3u) a3 += av * bBase[bOff + 3u];
+                }
+                for (uint r = 0; r < loraRank && r < MAX_LORA_RANK; ++r)
+                {
+                    float t = loraTmp[r];
+                    uint lb = r * bCols + col;
+                    l0 += t * loraB[lb];
+                    if (avail > 1u) l1 += t * loraB[lb + 1u];
+                    if (avail > 2u) l2 += t * loraB[lb + 2u];
+                    if (avail > 3u) l3 += t * loraB[lb + 3u];
+                }
+            }
+
+            c[col] = a0 + scale * l0;
+            if (avail > 1u) c[col + 1u] = a1 + scale * l1;
+            if (avail > 2u) c[col + 2u] = a2 + scale * l2;
+            if (avail > 3u) c[col + 3u] = a3 + scale * l3;
+        }
+
+        __kernel void gemm_gemv_add_lora(
+            __global const float* a,
+            __global const float* bBase,
+            __global const float* loraA,
+            __global const float* loraB,
+            __global float* c,
+            __global const float* residual,
+            const float scale,
+            const uint aCols,
+            const uint bCols,
+            const uint loraRank)
+        {
+            __local float loraTmp[MAX_LORA_RANK];
+            uint lid = get_local_id(0);
+            uint lsize = get_local_size(0);
+            uint col = get_global_id(0) * BLOCK;
+
+            for (uint r = lid; r < loraRank; r += lsize)
+            {
+                float acc = 0.0f;
+                for (uint k = 0; k < aCols; ++k)
+                    acc += a[k] * loraA[k * loraRank + r];
+                if (r < MAX_LORA_RANK) loraTmp[r] = acc;
+            }
+            barrier(CLK_LOCAL_MEM_FENCE);
+
+            if (col >= bCols) return;
+            uint avail = bCols - col;
+
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+            float l0 = 0.0f, l1 = 0.0f, l2 = 0.0f, l3 = 0.0f;
+            if (avail >= 4u)
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = a[k];
+                    uint bOff = k * bCols + col;
+                    float4 bv = vload4(0, bBase + bOff);
+                    a0 += av * bv.s0; a1 += av * bv.s1; a2 += av * bv.s2; a3 += av * bv.s3;
+                }
+                for (uint r = 0; r < loraRank && r < MAX_LORA_RANK; ++r)
+                {
+                    float t = loraTmp[r];
+                    uint lb = r * bCols + col;
+                    float4 lv = vload4(0, loraB + lb);
+                    l0 += t * lv.s0; l1 += t * lv.s1; l2 += t * lv.s2; l3 += t * lv.s3;
+                }
+            }
+            else
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = a[k];
+                    uint bOff = k * bCols + col;
+                    a0 += av * bBase[bOff];
+                    if (avail > 1u) a1 += av * bBase[bOff + 1u];
+                    if (avail > 2u) a2 += av * bBase[bOff + 2u];
+                    if (avail > 3u) a3 += av * bBase[bOff + 3u];
+                }
+                for (uint r = 0; r < loraRank && r < MAX_LORA_RANK; ++r)
+                {
+                    float t = loraTmp[r];
+                    uint lb = r * bCols + col;
+                    l0 += t * loraB[lb];
+                    if (avail > 1u) l1 += t * loraB[lb + 1u];
+                    if (avail > 2u) l2 += t * loraB[lb + 2u];
+                    if (avail > 3u) l3 += t * loraB[lb + 3u];
+                }
+            }
+
+            c[col] = a0 + residual[col] + scale * l0;
+            if (avail > 1u) c[col + 1u] = a1 + residual[col + 1u] + scale * l1;
+            if (avail > 2u) c[col + 2u] = a2 + residual[col + 2u] + scale * l2;
+            if (avail > 3u) c[col + 3u] = a3 + residual[col + 3u] + scale * l3;
+        }
+
+        __kernel void gemm_gemv_lora_bf16(
+            __global const float* a,
+            __global const ushort* bBase,
+            __global const float* loraA,
+            __global const float* loraB,
+            __global float* c,
+            const float scale,
+            const uint aCols,
+            const uint bCols,
+            const uint loraRank)
+        {
+            __local float loraTmp[MAX_LORA_RANK];
+            uint lid = get_local_id(0);
+            uint lsize = get_local_size(0);
+            uint col = get_global_id(0) * BLOCK;
+
+            for (uint r = lid; r < loraRank; r += lsize)
+            {
+                float acc = 0.0f;
+                for (uint k = 0; k < aCols; ++k)
+                    acc += a[k] * loraA[k * loraRank + r];
+                if (r < MAX_LORA_RANK) loraTmp[r] = acc;
+            }
+            barrier(CLK_LOCAL_MEM_FENCE);
+
+            if (col >= bCols) return;
+            uint avail = bCols - col;
+
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+            float l0 = 0.0f, l1 = 0.0f, l2 = 0.0f, l3 = 0.0f;
+            if (avail >= 4u)
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = a[k];
+                    uint bOff = k * bCols + col;
+                    ushort4 bv4 = vload4(0, bBase + bOff);
+                    a0 += av * BF16_TO_F32(bv4.s0); a1 += av * BF16_TO_F32(bv4.s1);
+                    a2 += av * BF16_TO_F32(bv4.s2); a3 += av * BF16_TO_F32(bv4.s3);
+                }
+                for (uint r = 0; r < loraRank && r < MAX_LORA_RANK; ++r)
+                {
+                    float t = loraTmp[r];
+                    uint lb = r * bCols + col;
+                    float4 lv = vload4(0, loraB + lb);
+                    l0 += t * lv.s0; l1 += t * lv.s1; l2 += t * lv.s2; l3 += t * lv.s3;
+                }
+            }
+            else
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = a[k];
+                    uint bOff = k * bCols + col;
+                    a0 += av * BF16_TO_F32(bBase[bOff]);
+                    if (avail > 1u) a1 += av * BF16_TO_F32(bBase[bOff + 1u]);
+                    if (avail > 2u) a2 += av * BF16_TO_F32(bBase[bOff + 2u]);
+                    if (avail > 3u) a3 += av * BF16_TO_F32(bBase[bOff + 3u]);
+                }
+                for (uint r = 0; r < loraRank && r < MAX_LORA_RANK; ++r)
+                {
+                    float t = loraTmp[r];
+                    uint lb = r * bCols + col;
+                    l0 += t * loraB[lb];
+                    if (avail > 1u) l1 += t * loraB[lb + 1u];
+                    if (avail > 2u) l2 += t * loraB[lb + 2u];
+                    if (avail > 3u) l3 += t * loraB[lb + 3u];
+                }
+            }
+
+            c[col] = a0 + scale * l0;
+            if (avail > 1u) c[col + 1u] = a1 + scale * l1;
+            if (avail > 2u) c[col + 2u] = a2 + scale * l2;
+            if (avail > 3u) c[col + 3u] = a3 + scale * l3;
+        }
+
+        __kernel void gemm_gemv_add_lora_bf16(
+            __global const float* a,
+            __global const ushort* bBase,
+            __global const float* loraA,
+            __global const float* loraB,
+            __global float* c,
+            __global const float* residual,
+            const float scale,
+            const uint aCols,
+            const uint bCols,
+            const uint loraRank)
+        {
+            __local float loraTmp[MAX_LORA_RANK];
+            uint lid = get_local_id(0);
+            uint lsize = get_local_size(0);
+            uint col = get_global_id(0) * BLOCK;
+
+            for (uint r = lid; r < loraRank; r += lsize)
+            {
+                float acc = 0.0f;
+                for (uint k = 0; k < aCols; ++k)
+                    acc += a[k] * loraA[k * loraRank + r];
+                if (r < MAX_LORA_RANK) loraTmp[r] = acc;
+            }
+            barrier(CLK_LOCAL_MEM_FENCE);
+
+            if (col >= bCols) return;
+            uint avail = bCols - col;
+
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+            float l0 = 0.0f, l1 = 0.0f, l2 = 0.0f, l3 = 0.0f;
+            if (avail >= 4u)
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = a[k];
+                    uint bOff = k * bCols + col;
+                    ushort4 bv4 = vload4(0, bBase + bOff);
+                    a0 += av * BF16_TO_F32(bv4.s0); a1 += av * BF16_TO_F32(bv4.s1);
+                    a2 += av * BF16_TO_F32(bv4.s2); a3 += av * BF16_TO_F32(bv4.s3);
+                }
+                for (uint r = 0; r < loraRank && r < MAX_LORA_RANK; ++r)
+                {
+                    float t = loraTmp[r];
+                    uint lb = r * bCols + col;
+                    float4 lv = vload4(0, loraB + lb);
+                    l0 += t * lv.s0; l1 += t * lv.s1; l2 += t * lv.s2; l3 += t * lv.s3;
+                }
+            }
+            else
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = a[k];
+                    uint bOff = k * bCols + col;
+                    a0 += av * BF16_TO_F32(bBase[bOff]);
+                    if (avail > 1u) a1 += av * BF16_TO_F32(bBase[bOff + 1u]);
+                    if (avail > 2u) a2 += av * BF16_TO_F32(bBase[bOff + 2u]);
+                    if (avail > 3u) a3 += av * BF16_TO_F32(bBase[bOff + 3u]);
+                }
+                for (uint r = 0; r < loraRank && r < MAX_LORA_RANK; ++r)
+                {
+                    float t = loraTmp[r];
+                    uint lb = r * bCols + col;
+                    l0 += t * loraB[lb];
+                    if (avail > 1u) l1 += t * loraB[lb + 1u];
+                    if (avail > 2u) l2 += t * loraB[lb + 2u];
+                    if (avail > 3u) l3 += t * loraB[lb + 3u];
+                }
+            }
+
+            c[col] = a0 + residual[col] + scale * l0;
+            if (avail > 1u) c[col + 1u] = a1 + residual[col + 1u] + scale * l1;
+            if (avail > 2u) c[col + 2u] = a2 + residual[col + 2u] + scale * l2;
+            if (avail > 3u) c[col + 3u] = a3 + residual[col + 3u] + scale * l3;
+        }
+
+        __kernel void gemm_gemv_lora_int8(
+            __global const float* a,
+            __global const char* bBase,
+            __global const float* bscale,
+            __global const float* loraA,
+            __global const float* loraB,
+            __global float* c,
+            const float scale,
+            const uint aCols,
+            const uint bCols,
+            const uint loraRank,
+            const uint numBlocks)
+        {
+            __local float loraTmp[MAX_LORA_RANK];
+            uint lid = get_local_id(0);
+            uint lsize = get_local_size(0);
+            uint col = get_global_id(0) * BLOCK;
+
+            for (uint r = lid; r < loraRank; r += lsize)
+            {
+                float acc = 0.0f;
+                for (uint k = 0; k < aCols; ++k)
+                    acc += a[k] * loraA[k * loraRank + r];
+                if (r < MAX_LORA_RANK) loraTmp[r] = acc;
+            }
+            barrier(CLK_LOCAL_MEM_FENCE);
+
+            if (col >= bCols) return;
+            uint avail = bCols - col;
+
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+            float l0 = 0.0f, l1 = 0.0f, l2 = 0.0f, l3 = 0.0f;
+            if (avail >= 4u)
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = a[k];
+                    uint bOff = k * bCols + col;
+                    char4 cv4 = vload4(0, bBase + bOff);
+                    uint bi = k >> 5;
+                    float s0 = bscale[col * numBlocks + bi];
+                    float s1 = bscale[(col + 1u) * numBlocks + bi];
+                    float s2 = bscale[(col + 2u) * numBlocks + bi];
+                    float s3 = bscale[(col + 3u) * numBlocks + bi];
+                    a0 += av * ((float)cv4.s0 * s0); a1 += av * ((float)cv4.s1 * s1);
+                    a2 += av * ((float)cv4.s2 * s2); a3 += av * ((float)cv4.s3 * s3);
+                }
+                for (uint r = 0; r < loraRank && r < MAX_LORA_RANK; ++r)
+                {
+                    float t = loraTmp[r];
+                    uint lb = r * bCols + col;
+                    float4 lv = vload4(0, loraB + lb);
+                    l0 += t * lv.s0; l1 += t * lv.s1; l2 += t * lv.s2; l3 += t * lv.s3;
+                }
+            }
+            else
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = a[k];
+                    uint bOff = k * bCols + col;
+                    uint bi = k >> 5;
+                    a0 += av * ((float)bBase[bOff] * bscale[col * numBlocks + bi]);
+                    if (avail > 1u) a1 += av * ((float)bBase[bOff + 1u] * bscale[(col + 1u) * numBlocks + bi]);
+                    if (avail > 2u) a2 += av * ((float)bBase[bOff + 2u] * bscale[(col + 2u) * numBlocks + bi]);
+                    if (avail > 3u) a3 += av * ((float)bBase[bOff + 3u] * bscale[(col + 3u) * numBlocks + bi]);
+                }
+                for (uint r = 0; r < loraRank && r < MAX_LORA_RANK; ++r)
+                {
+                    float t = loraTmp[r];
+                    uint lb = r * bCols + col;
+                    l0 += t * loraB[lb];
+                    if (avail > 1u) l1 += t * loraB[lb + 1u];
+                    if (avail > 2u) l2 += t * loraB[lb + 2u];
+                    if (avail > 3u) l3 += t * loraB[lb + 3u];
+                }
+            }
+
+            c[col] = a0 + scale * l0;
+            if (avail > 1u) c[col + 1u] = a1 + scale * l1;
+            if (avail > 2u) c[col + 2u] = a2 + scale * l2;
+            if (avail > 3u) c[col + 3u] = a3 + scale * l3;
+        }
+
+        __kernel void gemm_gemv_add_lora_int8(
+            __global const float* a,
+            __global const char* bBase,
+            __global const float* bscale,
+            __global const float* loraA,
+            __global const float* loraB,
+            __global float* c,
+            __global const float* residual,
+            const float scale,
+            const uint aCols,
+            const uint bCols,
+            const uint loraRank,
+            const uint numBlocks)
+        {
+            __local float loraTmp[MAX_LORA_RANK];
+            uint lid = get_local_id(0);
+            uint lsize = get_local_size(0);
+            uint col = get_global_id(0) * BLOCK;
+
+            for (uint r = lid; r < loraRank; r += lsize)
+            {
+                float acc = 0.0f;
+                for (uint k = 0; k < aCols; ++k)
+                    acc += a[k] * loraA[k * loraRank + r];
+                if (r < MAX_LORA_RANK) loraTmp[r] = acc;
+            }
+            barrier(CLK_LOCAL_MEM_FENCE);
+
+            if (col >= bCols) return;
+            uint avail = bCols - col;
+
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+            float l0 = 0.0f, l1 = 0.0f, l2 = 0.0f, l3 = 0.0f;
+            if (avail >= 4u)
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = a[k];
+                    uint bOff = k * bCols + col;
+                    char4 cv4 = vload4(0, bBase + bOff);
+                    uint bi = k >> 5;
+                    float s0 = bscale[col * numBlocks + bi];
+                    float s1 = bscale[(col + 1u) * numBlocks + bi];
+                    float s2 = bscale[(col + 2u) * numBlocks + bi];
+                    float s3 = bscale[(col + 3u) * numBlocks + bi];
+                    a0 += av * ((float)cv4.s0 * s0); a1 += av * ((float)cv4.s1 * s1);
+                    a2 += av * ((float)cv4.s2 * s2); a3 += av * ((float)cv4.s3 * s3);
+                }
+                for (uint r = 0; r < loraRank && r < MAX_LORA_RANK; ++r)
+                {
+                    float t = loraTmp[r];
+                    uint lb = r * bCols + col;
+                    float4 lv = vload4(0, loraB + lb);
+                    l0 += t * lv.s0; l1 += t * lv.s1; l2 += t * lv.s2; l3 += t * lv.s3;
+                }
+            }
+            else
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = a[k];
+                    uint bOff = k * bCols + col;
+                    uint bi = k >> 5;
+                    a0 += av * ((float)bBase[bOff] * bscale[col * numBlocks + bi]);
+                    if (avail > 1u) a1 += av * ((float)bBase[bOff + 1u] * bscale[(col + 1u) * numBlocks + bi]);
+                    if (avail > 2u) a2 += av * ((float)bBase[bOff + 2u] * bscale[(col + 2u) * numBlocks + bi]);
+                    if (avail > 3u) a3 += av * ((float)bBase[bOff + 3u] * bscale[(col + 3u) * numBlocks + bi]);
+                }
+                for (uint r = 0; r < loraRank && r < MAX_LORA_RANK; ++r)
+                {
+                    float t = loraTmp[r];
+                    uint lb = r * bCols + col;
+                    l0 += t * loraB[lb];
+                    if (avail > 1u) l1 += t * loraB[lb + 1u];
+                    if (avail > 2u) l2 += t * loraB[lb + 2u];
+                    if (avail > 3u) l3 += t * loraB[lb + 3u];
+                }
+            }
+
+            c[col] = a0 + residual[col] + scale * l0;
+            if (avail > 1u) c[col + 1u] = a1 + residual[col + 1u] + scale * l1;
+            if (avail > 2u) c[col + 2u] = a2 + residual[col + 2u] + scale * l2;
+            if (avail > 3u) c[col + 3u] = a3 + residual[col + 3u] + scale * l3;
         }
 
         /* Fused single-token MLP block for cached decode (#672, Stage B): RMSNorm(x) feeds
