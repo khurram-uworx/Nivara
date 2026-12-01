@@ -8,6 +8,15 @@ It captures **shared context** that coding agents should read before picking up 
 
 > **Do not treat “Silk exists” as parity.** Parity means explicit, testable agreements across the axes below (see **Parity axes**). Until a published matrix says otherwise, undocumented behavior is a gap.
 
+## Decisions (recorded for next agents)
+
+| Date | Issue | Decision | Rationale / impact |
+|---|---|---|---|
+| 2026-12-01 | #1563 | CLI/sample inventory status uses existing SILK-PARITY labels (`Supported (release claim)`, `Supported (best-effort / documented limits)`, `Not supported (by design)`, `TBD`) with an explicit mapping note for #1563's requested vocabulary (`supported/documented`, `missing`, `experimental`). | Keeps the #1556 matrix contract consistent; avoids two conflicting status vocabularies. Inventory includes the mapping note in `docs/SILK-PARITY.md`. |
+| 2026-12-01 | #1563 | CLI/sample coverage inventory lives as a section in `docs/SILK-PARITY.md` (not a separate subdoc). | Preserves the single-source-of-truth contract from #1556; easy to discover and cross-link. |
+| 2026-12-01 | #1563 | Diagnostic/hidden CLI modes observed in dispatch (e.g. NivaraInference `compare`/`compare_diag`) are inventoried explicitly when they affect parity claims, even if absent from `SupportedModes`. | Prevents “supported by code but invisible in matrix” gaps; status/evidence must be stated honestly. |
+| 2026-12-01 | #1563 | Supporting library helpers (e.g. `samples/Nivara.Samples` Silk helpers) are noted as out-of-scope CLI/sample parity surfaces unless promoted to a shipped CLI/sample; gaps are mapped to existing follow-up issues where possible. | Avoids inflating CLI inventory with library internals while keeping traceability. |
+
 ## Shared context (read first)
 
 - **Repo / product notes (from `AGENTS.md`):**
