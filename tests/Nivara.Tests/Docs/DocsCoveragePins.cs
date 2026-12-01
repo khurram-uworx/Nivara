@@ -56,6 +56,8 @@ internal static class DocsCoveragePins
     /// +36 for #1563: CLI/sample CPU vs Silk coverage inventory in docs/SILK-PARITY.md adds markdown
     /// doc references (docs/SILK.md, DISTELBERT.md, MODERNBERT.md, DECISION-MODELS.md, SMOLLM.md,
     /// QWEN.md, VISION.md, LORA.md, sample README/code paths cited as evidence pointers).
+    /// +1 for #1567: Silk API consistency parity-matrix rows add one widened-scope markdown
+    /// document reference in docs/SILK-PARITY.md.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 638;
+    internal const int ExpectedDocumentReferenceCount = 639;
 }

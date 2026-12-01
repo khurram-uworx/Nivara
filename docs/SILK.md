@@ -718,12 +718,22 @@ explicit `--precision f32` keeps the F32 device path, and `distill` stays F32. `
 `relu`, `relu6`, `maxpool2d`, and `adaptive_avgpool2d`. They share the same runtime and host-side
 geometry helpers, and are the kernels listed in `KernelNames` under the vision family.
 
+**Entrypoints / ownership (#1567):** `SilkMobileNetV2Session` and `SilkResNet18Session` are the
+convenience public entrypoints. They create and own a `SilkRuntime`, expose `Open(...)`,
+`DeviceName`/`DeviceDescription`, `Forward(float[] inputNchw)`, and `Dispose()`. The existing
+runners remain public lower-level APIs for advanced composition where the caller owns/injects a
+`SilkRuntime`; runners do not own the runtime they receive. Vision sessions/runners are
+single-forward image classifiers by design — there is no KV cache, decode loop, LoRA adapter
+loading, quantized decode, or flash-decode surface.
+
 Vision now has a native narrow-precision device path: `SilkMobileNetV2GpuRunner` and
 `SilkResNet18GpuRunner` accept BFloat16/Half (and `ushort`) weight tensors and run `conv2d_bf16` /
 `conv2d_f16` (weights widened in-register during the conv), with the remaining ops (batchnorm,
 relu6, pooling, add, classifier GEMM) on the existing F32/narrow-GEMM paths. The widening shims
 removed in #1282 are not restored; this is a genuine narrow conv lane. `--precision bf16`/`fp16`
-is supported for `mobilenet_v2`/`resnet18` on `--silk`. Measured on Intel Arc (synthetic 224x224, 10 passes):
+is supported for `mobilenet_v2`/`resnet18` on `--silk`. Session wrappers expose float/BF16/Half
+constructors/Open overloads for the common paths; the ushort narrow constructor remains
+runner-level. Measured on Intel Arc (synthetic 224x224, 10 passes):
 mobilenet_v2 f32 69.8 ms / bf16 74.4 ms / fp16 73.8 ms; resnet18 f32 50.0 ms / bf16 48.9 ms / fp16 50.0 ms.
 Throughput is comparable to F32 (conv-dominated); narrow precisions primarily reduce weight memory.
 
@@ -1007,6 +1017,15 @@ medians. The CPU counterpart is `--cpu-distilbert-train-profile` (all layers onl
 the batched causal transformer (`BatchedTransformer<float>`) used by
 `NivaraChat --tinyshakespeare` end to end on the device, so `--tinyshakespeare --silk` now
 trains on the OpenCL device instead of being inference-only:
+
+**Inference session (#1567):** `SilkTinyShakespeareSession` is the public runtime-owning
+entrypoint (`Open`/ctors create and own a `SilkRuntime`; `Dispose()` releases both runner and
+runtime). It exposes `ForwardPrefill`, `ForwardCached`, `ResetCache`, `CachedLength`,
+`DeviceName`, and `DeviceDescription`. BF16 tensor constructors/Open overloads convert inputs to
+float to match the F32-only runner. Intentional exceptions (documented, not implemented):
+quantization, flash-decode, queue/decode profiling, LoRA adapter loading, and extra
+`Forward*`/`*Argmax*` convenience APIs — TinyShakespeare is a small F32 demo/training checkpoint
+surface, not a full causal-LM serving surface.
 
 - **Forward** runs the full causal transformer on device: token + position embeddings, per-layer
   pre-norm (LayerNorm → multi-head causal self-attention → residual, LayerNorm → GELU FC →

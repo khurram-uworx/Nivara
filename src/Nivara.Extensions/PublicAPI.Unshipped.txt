@@ -1324,6 +1324,14 @@ Nivara.Silk.SilkMobileNetV2GpuRunner.SilkMobileNetV2GpuRunner(Nivara.Silk.SilkRu
 Nivara.Silk.SilkMobileNetV2GpuRunner.SilkMobileNetV2GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (ushort[]! Data, int[]! Shape)>! tensors, int numClasses = 1001, bool isBf16 = false, bool isFp16 = false) -> void
 Nivara.Silk.SilkMobileNetV2GpuRunner.SilkMobileNetV2GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> void
 Nivara.Silk.SilkMobileNetV2GpuRunner.SilkMobileNetV2GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> void
+Nivara.Silk.SilkMobileNetV2Session
+Nivara.Silk.SilkMobileNetV2Session.DeviceDescription.get -> string!
+Nivara.Silk.SilkMobileNetV2Session.DeviceName.get -> string!
+Nivara.Silk.SilkMobileNetV2Session.Dispose() -> void
+Nivara.Silk.SilkMobileNetV2Session.Forward(float[]! inputNchw) -> float[]!
+Nivara.Silk.SilkMobileNetV2Session.SilkMobileNetV2Session(System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> void
+Nivara.Silk.SilkMobileNetV2Session.SilkMobileNetV2Session(System.Collections.Generic.Dictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> void
+Nivara.Silk.SilkMobileNetV2Session.SilkMobileNetV2Session(System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> void
 Nivara.Silk.SilkModernBertGpuRunner
 Nivara.Silk.SilkModernBertGpuRunner.Dispose() -> void
 Nivara.Silk.SilkModernBertGpuRunner.Forward(int[]! tokenIds, int validLength) -> float[]!
@@ -1474,6 +1482,14 @@ Nivara.Silk.SilkResNet18GpuRunner.SilkResNet18GpuRunner(Nivara.Silk.SilkRuntime!
 Nivara.Silk.SilkResNet18GpuRunner.SilkResNet18GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (ushort[]! Data, int[]! Shape)>! tensors, int numClasses = 1000, bool isBf16 = false, bool isFp16 = false) -> void
 Nivara.Silk.SilkResNet18GpuRunner.SilkResNet18GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, int numClasses = 1000) -> void
 Nivara.Silk.SilkResNet18GpuRunner.SilkResNet18GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors, int numClasses = 1000) -> void
+Nivara.Silk.SilkResNet18Session
+Nivara.Silk.SilkResNet18Session.DeviceDescription.get -> string!
+Nivara.Silk.SilkResNet18Session.DeviceName.get -> string!
+Nivara.Silk.SilkResNet18Session.Dispose() -> void
+Nivara.Silk.SilkResNet18Session.Forward(float[]! inputNchw) -> float[]!
+Nivara.Silk.SilkResNet18Session.SilkResNet18Session(System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, int numClasses = 1000) -> void
+Nivara.Silk.SilkResNet18Session.SilkResNet18Session(System.Collections.Generic.Dictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors, int numClasses = 1000) -> void
+Nivara.Silk.SilkResNet18Session.SilkResNet18Session(System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, int numClasses = 1000) -> void
 Nivara.Silk.SilkRuntime
 Nivara.Silk.SilkRuntime.Allocate(int floatCount) -> nint
 Nivara.Silk.SilkRuntime.AllocateBFloat16(int count) -> nint
@@ -1636,6 +1652,7 @@ Nivara.Silk.SilkTinyShakespeareSession.ForwardCached(int tokenId, int position) 
 Nivara.Silk.SilkTinyShakespeareSession.ForwardPrefill(int[]! tokenIds) -> float[]!
 Nivara.Silk.SilkTinyShakespeareSession.ResetCache() -> void
 Nivara.Silk.SilkTinyShakespeareSession.SilkTinyShakespeareSession(Nivara.Silk.TinyShakespeareConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors) -> void
+Nivara.Silk.SilkTinyShakespeareSession.SilkTinyShakespeareSession(Nivara.Silk.TinyShakespeareConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors) -> void
 Nivara.Silk.SilkTinyShakespeareTrainer
 Nivara.Silk.SilkTinyShakespeareTrainer.AdamUpdateAll(float learningRate, float weightDecay, float beta1 = 0.9, float beta2 = 0.999) -> void
 Nivara.Silk.SilkTinyShakespeareTrainer.Backward(int[]! targetTokens, int seqLen, float scale) -> void
@@ -2390,10 +2407,16 @@ static Nivara.Silk.SilkLoraAdapterLoader.ParseTargets(string! targets) -> Nivara
 static Nivara.Silk.SilkLoraAdapterLoader.ValidateAndParse(Nivara.Silk.LoraSftAdapterBundle! bundle, System.Collections.Generic.IReadOnlyList<Nivara.Silk.SilkLoraAdapterLoader.ExpectedSlot>! expected) -> Nivara.Silk.SilkLoraAdapterLoader.ParsedAdapter[]!
 static Nivara.Silk.SilkModernBertHeadWeights.Param.operator !=(Nivara.Silk.SilkModernBertHeadWeights.Param? left, Nivara.Silk.SilkModernBertHeadWeights.Param? right) -> bool
 static Nivara.Silk.SilkModernBertHeadWeights.Param.operator ==(Nivara.Silk.SilkModernBertHeadWeights.Param? left, Nivara.Silk.SilkModernBertHeadWeights.Param? right) -> bool
+static Nivara.Silk.SilkMobileNetV2Session.Open(System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> Nivara.Silk.SilkMobileNetV2Session!
+static Nivara.Silk.SilkMobileNetV2Session.Open(System.Collections.Generic.Dictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> Nivara.Silk.SilkMobileNetV2Session!
+static Nivara.Silk.SilkMobileNetV2Session.Open(System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> Nivara.Silk.SilkMobileNetV2Session!
 static Nivara.Silk.SilkQwenSession.Open(Nivara.Silk.QwenSilkConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling = false) -> Nivara.Silk.SilkQwenSession!
 static Nivara.Silk.SilkQwenSession.Open(Nivara.Silk.QwenSilkConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256) -> Nivara.Silk.SilkQwenSession!
 static Nivara.Silk.SilkQwenSession.Open(Nivara.Silk.QwenSilkConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling = false) -> Nivara.Silk.SilkQwenSession!
 static Nivara.Silk.SilkQwenSession.Open(Nivara.Silk.QwenSilkConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256) -> Nivara.Silk.SilkQwenSession!
+static Nivara.Silk.SilkResNet18Session.Open(System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, int numClasses = 1000) -> Nivara.Silk.SilkResNet18Session!
+static Nivara.Silk.SilkResNet18Session.Open(System.Collections.Generic.Dictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors, int numClasses = 1000) -> Nivara.Silk.SilkResNet18Session!
+static Nivara.Silk.SilkResNet18Session.Open(System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, int numClasses = 1000) -> Nivara.Silk.SilkResNet18Session!
 static Nivara.Silk.SilkRuntime.SilkBuffer.Empty.get -> Nivara.Silk.SilkRuntime.SilkBuffer
 static Nivara.Silk.SilkRuntime.SilkBuffer.operator !=(Nivara.Silk.SilkRuntime.SilkBuffer left, Nivara.Silk.SilkRuntime.SilkBuffer right) -> bool
 static Nivara.Silk.SilkRuntime.SilkBuffer.operator ==(Nivara.Silk.SilkRuntime.SilkBuffer left, Nivara.Silk.SilkRuntime.SilkBuffer right) -> bool
@@ -2404,6 +2427,7 @@ static Nivara.Silk.SilkSmolLMSession.Open(Nivara.Silk.SmolLMConfig! config, Syst
 static Nivara.Silk.SilkSmolLMSession.Open(Nivara.Silk.SmolLMConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling = false) -> Nivara.Silk.SilkSmolLMSession!
 static Nivara.Silk.SilkSmolLMSession.Open(Nivara.Silk.SmolLMConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256) -> Nivara.Silk.SilkSmolLMSession!
 static Nivara.Silk.SilkTinyShakespeareSession.Open(Nivara.Silk.TinyShakespeareConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors) -> Nivara.Silk.SilkTinyShakespeareSession!
+static Nivara.Silk.SilkTinyShakespeareSession.Open(Nivara.Silk.TinyShakespeareConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors) -> Nivara.Silk.SilkTinyShakespeareSession!
 static Nivara.Silk.SilkTrainEpoch.operator !=(Nivara.Silk.SilkTrainEpoch left, Nivara.Silk.SilkTrainEpoch right) -> bool
 static Nivara.Silk.SilkTrainEpoch.operator ==(Nivara.Silk.SilkTrainEpoch left, Nivara.Silk.SilkTrainEpoch right) -> bool
 static Nivara.Silk.SmolLMConfig.operator !=(Nivara.Silk.SmolLMConfig? left, Nivara.Silk.SmolLMConfig? right) -> bool
