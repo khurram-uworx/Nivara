@@ -86,9 +86,28 @@ Goal: run the CI-equivalent suite locally, capture TRX, identify the top 10 slow
 
 ## Decision / red-flag log
 
-- [ ] **D1 - Full CI suite run confirmation**: Running CI-equivalent filtered suite takes minutes (>2 min). AGENTS.md requires asking before running whole suite. User gave broad go-ahead; confirm before first full run.
-- [ ] **D2 - Recategorization vs split vs keep**: If a slow test has real CI correctness value, do not move it just to reduce time. Need human decision if tradeoff is ambiguous.
-- [ ] **D3 - New CI-excluded category**: `Integration`/`Stress`/`CliEndToEnd` are not excluded by CI. Introducing a new excluded category changes CI/CD policy and requires workflow+docs+AGENTS alignment; escalate before doing.
+- [x] **D1 - Full CI suite run confirmation**: Confirmed. Local CI-equivalent run executed; aborted at 37m with native OpenCL crash stack and 6 env fixture failures in `QwenInstructParityTests`. Not a clean baseline.
+- [x] **D2 - Recategorization vs split vs keep**: User confirmed weight/fixture-heavy tests that skip on GitHub CI can live as-is ("Github CI doesnt run weight tests so they can live as is they dont hurt us"). No recategorization for CI-skipped weight tests.
+- [ ] **D3 - New CI-excluded category**: Not needed based on current evidence. Avoid unless clear semantic fit and human decision.
+
+## Temporary local setup (MUST restore before concluding)
+
+To simulate GitHub CI (no large model weights present), temporarily move `samples/data` so only tracked files remain. **User offered to do this manually.**
+
+- **Planned moved location**: `samples/data._moved_lean_ci` (sibling of `samples/data`)
+- **Move + restore tracked-only skeleton (PowerShell, repo root)**:
+  ```powershell
+  Move-Item samples/data samples/data._moved_lean_ci
+  git restore --source=HEAD -- samples/data
+  git status --short -- samples/data   # should be clean
+  ```
+- **Restore command (run before G2/delete TODO/push final)**:
+  ```powershell
+  Remove-Item -Recurse -Force samples/data   # removes tracked-only restored skeleton
+  Move-Item samples/data._moved_lean_ci samples/data
+  git status --short -- samples/data   # should be clean
+  ```
+- **Why**: GitHub CI does not have ignored model weights; local weights make weight-gated tests run/skip differently. Moving them gives CI-like local behavior.
 
 ## GitHub issues log
 
