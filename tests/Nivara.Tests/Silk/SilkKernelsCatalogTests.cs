@@ -1,7 +1,7 @@
 using Nivara.Silk;
 using NUnit.Framework;
 
-namespace Nivara.Tests.Gpu;
+namespace Nivara.Tests.Silk;
 
 /// <summary>
 /// Device-free check that the Silk translation unit and <see cref="SilkKernels.KernelNames"/>

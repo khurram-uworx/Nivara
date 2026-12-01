@@ -3,7 +3,7 @@ using NUnit.Framework;
 using System.Numerics;
 using System.Reflection;
 
-namespace Nivara.Tests.Gpu;
+namespace Nivara.Tests.Silk;
 
 [TestFixture]
 public sealed class SilkApiConsistencyTests
