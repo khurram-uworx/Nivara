@@ -1,7 +1,9 @@
 namespace Nivara.Silk;
 
 /// <summary>
-/// Represents silk mobile net v2 gpu runner.
+/// Low-level MobileNetV2 Silk/OpenCL inference runner. The caller owns the supplied
+/// <see cref="SilkRuntime"/>; this runner releases only the GPU buffers it allocates.
+/// For a runtime-owning convenience entrypoint, use <see cref="SilkMobileNetV2Session"/>.
 /// </summary>
 public sealed partial class SilkMobileNetV2GpuRunner : IDisposable
 {

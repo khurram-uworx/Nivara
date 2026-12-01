@@ -1,7 +1,9 @@
 namespace Nivara.Silk;
 
 /// <summary>
-/// Represents silk res net18 gpu runner.
+/// Low-level ResNet18 Silk/OpenCL inference runner. The caller owns the supplied
+/// <see cref="SilkRuntime"/>; this runner releases only the GPU buffers it allocates.
+/// For a runtime-owning convenience entrypoint, use <see cref="SilkResNet18Session"/>.
 /// </summary>
 public sealed partial class SilkResNet18GpuRunner : IDisposable
 {
