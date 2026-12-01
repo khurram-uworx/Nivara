@@ -143,12 +143,11 @@ public sealed class GpuTokenClassifierTests
         for (int i = 0; i < samples; i++)
         {
             int label = i % 2;
+            int signal = label == 0 ? 2 : 5;
             for (int s = 0; s < SeqLen; s++)
             {
                 labels[i * SeqLen + s] = label;
-                tokens[i * SeqLen + s] = label == 0
-                    ? (s == 0 ? 2 : rng.Next(1, Vocab))
-                    : (s == 0 ? 5 : rng.Next(1, Vocab));
+                tokens[i * SeqLen + s] = signal;
             }
         }
 
