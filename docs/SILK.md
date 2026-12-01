@@ -796,11 +796,16 @@ shape without convolutions: gather + mean pool on the host (dX scatter then divi
 backward chain (`gemm_row4_tn` → `gemm_row4_nt` → `relu_backward` → `col_sum`) with the fused
 Adam step.
 
-Parity is pinned in `tests/Nivara.Tests/Gpu/GpuTextConvClassifierTests.cs` and
-`tests/Nivara.Tests/Gpu/GpuTextLinearClassifierTests.cs`: forward logits within 2e-4 and batch
-gradients within 5e-4 against reverse-mode AutoDiff on identical weights (the device GEMMs
-reassociate, so these are tolerance bounds, not bit-identity claims), a loss-decreasing smoke run
-per classifier, and the CPU-layout round trip exact.
+Parity is pinned in `tests/Nivara.Tests/Gpu/GpuTextConvClassifierTests.cs`,
+`tests/Nivara.Tests/Gpu/GpuTextLinearClassifierTests.cs`, and
+`tests/Nivara.Tests/Gpu/GpuTokenClassifierTests.cs` (`[Category("Gpu")]`, OpenCL-gated, excluded
+from CI/CD/Release Readiness): forward logits within 2e-4 and batch gradients within 5e-4 against
+reverse-mode AutoDiff on identical weights (the device GEMMs reassociate, so these are tolerance
+bounds, not bit-identity claims), a loss-decreasing smoke run per classifier, and CPU-layout
+round-trip/export checks. `GpuTokenClassifier` is per-token (no mean-pool; per-token logits/labels).
+This is a best-effort / documented-limits boundary, not a release claim: no device/driver/artifact
+evidence bundle, no end-to-end sample/CLI parity gate, and no trainer-workflow release
+certification. See [SILK-PARITY.md](SILK-PARITY.md) and [SILK-PARITY-EVIDENCE.md](SILK-PARITY-EVIDENCE.md).
 
 - **Precision: f32 only (decision, #1274).** `GpuTextConvClassifier`, `GpuTextLinearClassifier`
   (and `GpuTokenClassifier`) are deliberately f32-only: no bf16/fp16 partial constructors.
