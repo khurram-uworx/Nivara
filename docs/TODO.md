@@ -65,4 +65,4 @@ Current state (from code-memory + repo inspection):
 - Docs checks if docs touched: `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore`, and if any fenced ```csharp blocks added/changed run snippet gate filters for Docs namespace as per AGENTS.md (`dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~Nivara.Tests.Docs"`). (Expect none unless we add fenced code to docs.)
 
 ## GitHub issues log
-- (none yet) — if we create follow-ups (e.g. GELU-backward parity gap), add them here with numbers.
+- [ ] #1583 — SilkModernBertHeadTrainer GELU backward uses relu-like approx (blocks CPU GeluExact training parity); created during #1581 G1/execution.
