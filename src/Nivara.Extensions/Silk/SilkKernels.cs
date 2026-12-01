@@ -87,8 +87,10 @@ internal static class SilkKernels
     public const string GatherRowsF16 = "gather_rows_f16";
     public const string EmbeddingGatherPool = "embedding_gather_pool";
     public const string EmbeddingGatherInput = "embedding_gather_input";
+    public const string EmbeddingGatherTokens = "embedding_gather_tokens";
     public const string EmbeddingBackwardPool = "embedding_backward_pool";
     public const string EmbeddingBackwardInput = "embedding_backward_input";
+    public const string EmbeddingBackwardTokens = "embedding_backward_tokens";
     public const string LayerNormResidual = "layer_norm_residual";
     public const string LayerNorm = "layer_norm";
     public const string Add = "add";
@@ -283,7 +285,7 @@ internal static class SilkKernels
         FusionForward, FusionWgrad,
         AttentionBackwardPrep, CausalAttentionBackwardPrep, CausalGqaAttentionBackwardPrep, CausalGqaAttentionBackwardDq, CausalGqaAttentionBackwardDkv, AttentionBackwardDq, AttentionBackwardDkv,
         Gelu, EmbeddingBackwardRows, ScatterRows,
-        EmbeddingGatherPool, EmbeddingGatherInput, EmbeddingBackwardPool, EmbeddingBackwardInput,
+        EmbeddingGatherPool, EmbeddingGatherInput, EmbeddingGatherTokens, EmbeddingBackwardPool, EmbeddingBackwardInput, EmbeddingBackwardTokens,
     ];
 
     /// <summary>Kernel names that only exist when the device supports OpenCL subgroups
@@ -7280,6 +7282,33 @@ internal static class SilkKernels
                     uint dIdx = b * embedDim * seqLen + e * seqLen + s;
                     gradEmb[tid * embedDim + e] += dX[dIdx];
                 }
+        }
+
+        __kernel void embedding_gather_tokens(
+            __global const int* ids, __global const float* table, __global float* out,
+            const uint batchSize, const uint seqLen, const uint embedDim)
+        {
+            uint idx = get_global_id(0);
+            uint total = batchSize * seqLen * embedDim;
+            if (idx >= total) return;
+            uint t = idx / embedDim;
+            uint e = idx % embedDim;
+            int tid = ids[t];
+            out[idx] = table[(uint)tid * embedDim + e];
+        }
+
+        __kernel void embedding_backward_tokens(
+            __global const int* ids, __global const float* dX, __global float* gradEmb,
+            const uint batchSize, const uint seqLen, const uint embedDim)
+        {
+            uint e = get_global_id(0);
+            if (e >= embedDim) return;
+            uint n = batchSize * seqLen;
+            for (uint t = 0; t < n; ++t)
+            {
+                uint tid = (uint)ids[t];
+                gradEmb[tid * embedDim + e] += dX[t * embedDim + e];
+            }
         }
 
         /* The split half of gemm_row4_gelu: same gelu_exact() text, so running

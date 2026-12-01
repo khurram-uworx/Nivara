@@ -263,7 +263,7 @@ public sealed class GpuTokenClassifier : IDisposable
         EnsureTokenBuffer(n);
         runtime.Upload(tokenIdBuf, tokenIds.AsSpan());
 
-        SilkLauncher.EmbeddingGatherInput(runtime, tokenIdBuf, embBuf, pooledBuf.Handle, batchSize, seqLen, embeddingDim);
+        SilkLauncher.EmbeddingGatherTokens(runtime, tokenIdBuf, embBuf, pooledBuf.Handle, batchSize, seqLen, embeddingDim);
 
         SilkLauncher.GemmEpilogue(runtime, SilkKernels.GemmRelu,
             pooledBuf.Handle, fc1Buf, hBuf.Handle, fc1BiasBuf,
@@ -441,7 +441,7 @@ public sealed class GpuTokenClassifier : IDisposable
         runtime.Upload(tokenIdBuf, tokens.AsSpan());
 
         SilkLauncher.Fill(runtime, dEmbBuf, 0f, embedding.Length);
-        SilkLauncher.EmbeddingBackwardInput(runtime, tokenIdBuf, dPooledBuf.Handle, dEmbBuf,
+        SilkLauncher.EmbeddingBackwardTokens(runtime, tokenIdBuf, dPooledBuf.Handle, dEmbBuf,
             batch, seqLen, embeddingDim);
 
         gradEmb = SilkLoss.Obtain(ref gradEmb, embedding.Length);

@@ -2516,7 +2516,34 @@ internal static class SilkLauncher
         runtime.Run(SilkKernels.EmbeddingBackwardInput, [(nuint)SilkKernels.LinearGlobal(total)], [(nuint)SilkKernels.LinearGroupSize]);
     }
 
-    /// <summary><c>y = gelu_exact(x)</c> elementwise — the split form of the
+    /// <summary>Gathers per-token embeddings into a flat [batch * seqLen, embedDim] row-major buffer.
+    /// Unlike <see cref="EmbeddingGatherInput"/>, which emits [batch, embedDim, seqLen] for conv1d.</summary>
+    public static void EmbeddingGatherTokens(SilkRuntime runtime, nint ids, nint table, nint output, int batchSize, int seqLen, int embedDim)
+    {
+        runtime.SetBuffer(SilkKernels.EmbeddingGatherTokens, 0, ids);
+        runtime.SetBuffer(SilkKernels.EmbeddingGatherTokens, 1, table);
+        runtime.SetBuffer(SilkKernels.EmbeddingGatherTokens, 2, output);
+        runtime.SetUInt32(SilkKernels.EmbeddingGatherTokens, 3, (uint)batchSize);
+        runtime.SetUInt32(SilkKernels.EmbeddingGatherTokens, 4, (uint)seqLen);
+        runtime.SetUInt32(SilkKernels.EmbeddingGatherTokens, 5, (uint)embedDim);
+        int total = batchSize * seqLen * embedDim;
+        runtime.Run(SilkKernels.EmbeddingGatherTokens, [(nuint)SilkKernels.LinearGlobal(total)], [(nuint)SilkKernels.LinearGroupSize]);
+    }
+
+    /// <summary>Scatters gradients from a flat [batch * seqLen, embedDim] dX buffer into the embedding table.</summary>
+    public static void EmbeddingBackwardTokens(SilkRuntime runtime, nint ids, nint dX, nint gradEmb, int batchSize, int seqLen, int embedDim)
+    {
+        runtime.SetBuffer(SilkKernels.EmbeddingBackwardTokens, 0, ids);
+        runtime.SetBuffer(SilkKernels.EmbeddingBackwardTokens, 1, dX);
+        runtime.SetBuffer(SilkKernels.EmbeddingBackwardTokens, 2, gradEmb);
+        runtime.SetUInt32(SilkKernels.EmbeddingBackwardTokens, 3, (uint)batchSize);
+        runtime.SetUInt32(SilkKernels.EmbeddingBackwardTokens, 4, (uint)seqLen);
+        runtime.SetUInt32(SilkKernels.EmbeddingBackwardTokens, 5, (uint)embedDim);
+        int total = embedDim;
+        runtime.Run(SilkKernels.EmbeddingBackwardTokens, [(nuint)SilkKernels.LinearGlobal(total)], [(nuint)SilkKernels.LinearGroupSize]);
+    }
+
+    /// <summary><c>y = gelu_exact(x)</c> elementwise - the split form of the
     /// <c>gemm_row4_gelu</c> epilogue, bit-identical to it.</summary>
     public static void Gelu(SilkRuntime runtime, nint x, nint y, int n)
     {
