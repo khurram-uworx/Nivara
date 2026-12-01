@@ -26,8 +26,9 @@ internal static class DocsCoveragePins
     /// documents under <c>docs/</c>.
     /// +1 for #1165: ADR-011 public API gate and planning surface.
     /// +1 for #1556: docs/SILK-PARITY.md single-source-of-truth CPU/Silk parity matrix.
+    /// +1 for #1569: docs/SILK-PARITY-EVIDENCE.md test/gate/release-evidence map.
     /// </summary>
-    internal const int ExpectedDocumentCount = 62;
+    internal const int ExpectedDocumentCount = 63;
 
     /// <summary>
     /// Source citations discovered across the narrowed markdown scope, in both forms: the
@@ -70,6 +71,8 @@ internal static class DocsCoveragePins
     /// +5 for #1566: LORA.md release certification / claim boundary section, SILK-PARITY LoRA row
     /// updates, and QWEN/SMOLLM/NivaraChat README adapter-boundary cross-links add widened-scope
     /// markdown references.
+    /// +50 for #1569: docs/SILK-PARITY-EVIDENCE.md test/gate/release-evidence map, cross-links from
+    /// docs/SILK-PARITY.md, and plan reference update add widened-scope markdown references.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 660;
+    internal const int ExpectedDocumentReferenceCount = 710;
 }
