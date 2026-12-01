@@ -66,3 +66,4 @@ Current state (from code-memory + repo inspection):
 
 ## GitHub issues log
 - [ ] #1583 — SilkModernBertHeadTrainer GELU backward uses relu-like approx (blocks CPU GeluExact training parity); created during #1581 G1/execution.
+- [x] (fixed in-branch) SilkModernBertHeadWeights.Export labeled [out,in] but downloaded raw [K,N] device buffer without transpose; Backward indexed device buffer as [out,in]. Fixed with human approval: Backward indexes [K,N], Export transposes to [out,in] for LoadLinear compatibility.

@@ -92,50 +92,48 @@ public sealed class SilkModernBertHeadTrainer : IDisposable
         if (dLogits.Length != numClasses) throw new ArgumentException("dLogits length mismatch.");
         if (lastCls is null || lastHiddenPre is null || lastHiddenAct is null) throw new InvalidOperationException("Call Forward first.");
 
-        // download weights
+        // Device weight buffers are [K,N]=[in,out] row-major (GemmEpilogue layout).
         var hiddenW = runtime.Download(weights.HiddenW, hiddenDim * hiddenDim);
         var classW = runtime.Download(weights.ClassW, numClasses * hiddenDim);
 
-        // zero grads
         ZeroGradients();
 
-        // dHiddenAct = ClassW^T * dLogits  (hiddenDim)
+        // dHiddenAct[k] = sum_n ClassW[k,n] * dLogits[n]
         var dHiddenAct = new float[hiddenDim];
-        for (int h = 0; h < hiddenDim; h++)
+        for (int k = 0; k < hiddenDim; k++)
         {
             float s = 0f;
-            for (int c = 0; c < numClasses; c++) s += classW[c * hiddenDim + h] * dLogits[c];
-            dHiddenAct[h] = s;
+            for (int n = 0; n < numClasses; n++) s += classW[k * numClasses + n] * dLogits[n];
+            dHiddenAct[k] = s;
         }
 
         // gelu backward: dHiddenPre = dHiddenAct * gelu'(hiddenPre)
+        // NOTE: relu-like GELU derivative approximation; CPU GeluExact parity gap tracked in #1583.
         var dHiddenPre = new float[hiddenDim];
         for (int h = 0; h < hiddenDim; h++)
         {
             float x = lastHiddenPre[h];
-            float g = x > 0 ? 1f : 0f; // gelu approx derivative (relu-like); acceptable for demo
-            // more accurate gelu derivative not needed for a training step demo
+            float g = x > 0 ? 1f : 0f;
             dHiddenPre[h] = dHiddenAct[h] * g;
         }
 
-        // accumulate classifier grads
+        // accumulate classifier grads [K,N]=[hiddenDim,numClasses]
         var classGradW = new float[numClasses * hiddenDim];
         var classGradB = (float[])dLogits.ToArray();
-        for (int c = 0; c < numClasses; c++)
-            for (int h = 0; h < hiddenDim; h++)
-                classGradW[c * hiddenDim + h] += dLogits[c] * lastHiddenAct[h];
+        for (int k = 0; k < hiddenDim; k++)
+            for (int n = 0; n < numClasses; n++)
+                classGradW[k * numClasses + n] += dLogits[n] * lastHiddenAct[k];
 
-        // accumulate hidden grads
+        // accumulate hidden grads [K,N]=[hiddenDim,hiddenDim]
         var hiddenGradW = new float[hiddenDim * hiddenDim];
         var hiddenGradB = new float[hiddenDim];
-        for (int h = 0; h < hiddenDim; h++)
+        for (int n = 0; n < hiddenDim; n++)
         {
-            hiddenGradB[h] += dHiddenPre[h];
-            for (int i = 0; i < hiddenDim; i++)
-                hiddenGradW[h * hiddenDim + i] += dHiddenPre[h] * lastCls[i];
+            hiddenGradB[n] += dHiddenPre[n];
+            for (int k = 0; k < hiddenDim; k++)
+                hiddenGradW[k * hiddenDim + n] += dHiddenPre[n] * lastCls[k];
         }
 
-        // upload grads
         runtime.Upload(weights.ClassGradW, classGradW);
         runtime.Upload(weights.ClassGradB, classGradB);
         runtime.Upload(weights.HiddenGradW, hiddenGradW);
