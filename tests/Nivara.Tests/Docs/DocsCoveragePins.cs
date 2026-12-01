@@ -67,6 +67,9 @@ internal static class DocsCoveragePins
     /// plan references; TODO.md portion re-adjusted on removal).
     /// +1 for #1581: SILK-PARITY.md and MODERNBERT.md training-evidence updates add one widened-scope
     /// markdown reference.
+    /// +5 for #1566: LORA.md release certification / claim boundary section, SILK-PARITY LoRA row
+    /// updates, and QWEN/SMOLLM/NivaraChat README adapter-boundary cross-links add widened-scope
+    /// markdown references.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 655;
+    internal const int ExpectedDocumentReferenceCount = 660;
 }

@@ -303,13 +303,17 @@ A future `--qwen gguf` sub-mode would load the Qwen checkpoint as GGUF through a
 
 ### LoRA adapter consumption (#1419)
 
-`NivaraChat --qwen` accepts an optional `--adapter <path>` flag (CPU path) that loads a LoRA adapter bundle (`nivara-lora-sft-adapters-v1`, produced by `NivaraFineTuning --mode ft-lora`) into the in-process model before prompting. Rank, alpha, and targets are read from the bundle header. Silk path does not yet consume bundles (throws clearly, no silent fallback — tracked in #1429).
+`NivaraChat --qwen` accepts an optional `--adapter <path>` flag that loads a LoRA adapter bundle (`nivara-lora-sft-adapters-v1`, produced by `NivaraFineTuning --mode ft-lora`) into the in-process model before prompting. Rank, alpha, and targets are read from the bundle header. Silk Qwen inference (`--silk`) supports `--adapter` bundle consumption; `--merge-adapter --silk` is not supported and errors clearly (no silent CPU fallback).
 
 ```bash
 dotnet run --project samples/NivaraChat -- --qwen plain --text "..." --adapter /path/to/lora-adapter.json
+# Silk adapter consumption (OpenCL required; no CPU fallback):
+dotnet run --project samples/NivaraChat -- --qwen plain --silk --text "..." --adapter /path/to/lora-adapter.json
 ```
 
-`--merge-adapter <path>` (issue #1419 follow-up) loads the adapter, calls `MergeAllAdapters()` to bake the LoRA weights into the base projections, and then runs inference on the merged model — useful for deployment.
+`--merge-adapter <path>` (CPU path) loads the adapter, calls `MergeAllAdapters()` to bake the LoRA weights into the base projections, and then runs inference on the merged model — useful for deployment. On Silk, `--merge-adapter` is not supported and throws a clear `NotSupportedException` (no silent CPU fallback).
+
+See `docs/LORA.md` “Release certification / claim boundary” for the supported scope, required evidence, and what remains best-effort vs release-certified.
 
 ## GPU path
 
