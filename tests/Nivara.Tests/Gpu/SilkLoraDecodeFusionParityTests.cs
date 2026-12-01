@@ -716,17 +716,17 @@ public sealed class SilkLoraDecodeFusionParityTests
 
         // Reference: unfused RmsNorm + GemmWithLora Q/K/V + RotaryQk on Q/K.
         SilkLauncher.RmsNorm(silk, sx, sgamma, snormed, rows, hidden, eps);
-        SilkLoraDecodeOps.GemmWithLora(silk, f32, snormed, swq, 0, 0, sqA, sqB, rank, loraScale, stmp, sqRef, rows, hidden, qDim);
-        SilkLoraDecodeOps.GemmWithLora(silk, f32, snormed, swk, 0, 0, skA, skB, rank, loraScale, stmp, skRef, rows, hidden, kvDim);
-        SilkLoraDecodeOps.GemmWithLora(silk, f32, snormed, swv, 0, 0, svA, svB, rank, loraScale, stmp, svRef, rows, hidden, kvDim);
+        SilkLoraDecodeOps.GemmWithLora(silk, f32, snormed, swq, 0, 0, sqA, sqB, rank, loraScale, stmp, sqRef, rows, hidden, qDim, false, false);
+        SilkLoraDecodeOps.GemmWithLora(silk, f32, snormed, swk, 0, 0, skA, skB, rank, loraScale, stmp, skRef, rows, hidden, kvDim, false, false);
+        SilkLoraDecodeOps.GemmWithLora(silk, f32, snormed, swv, 0, 0, svA, svB, rank, loraScale, stmp, svRef, rows, hidden, kvDim, false, false);
         SilkLauncher.RotaryQk(silk, sqRef, skRef, spos, scos, ssin, rows, numHeadsQ, numHeadsK, headDim, half);
         silk.Finish();
 
         // Actual: same composed LoRA-aware path used by runner TryRmsNormGemvQkvRope.
         SilkLauncher.RmsNorm(silk, sx, sgamma, snormed, rows, hidden, eps);
-        SilkLoraDecodeOps.GemmWithLora(silk, f32, snormed, swq, 0, 0, sqA, sqB, rank, loraScale, stmp, sq, rows, hidden, qDim);
-        SilkLoraDecodeOps.GemmWithLora(silk, f32, snormed, swk, 0, 0, skA, skB, rank, loraScale, stmp, sk, rows, hidden, kvDim);
-        SilkLoraDecodeOps.GemmWithLora(silk, f32, snormed, swv, 0, 0, svA, svB, rank, loraScale, stmp, sv, rows, hidden, kvDim);
+        SilkLoraDecodeOps.GemmWithLora(silk, f32, snormed, swq, 0, 0, sqA, sqB, rank, loraScale, stmp, sq, rows, hidden, qDim, false, false);
+        SilkLoraDecodeOps.GemmWithLora(silk, f32, snormed, swk, 0, 0, skA, skB, rank, loraScale, stmp, sk, rows, hidden, kvDim, false, false);
+        SilkLoraDecodeOps.GemmWithLora(silk, f32, snormed, swv, 0, 0, svA, svB, rank, loraScale, stmp, sv, rows, hidden, kvDim, false, false);
         SilkLauncher.RotaryQk(silk, sq, sk, spos, scos, ssin, rows, numHeadsQ, numHeadsK, headDim, half);
         silk.Finish();
 
