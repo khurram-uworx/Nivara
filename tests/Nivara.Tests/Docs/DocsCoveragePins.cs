@@ -83,6 +83,9 @@ internal static class DocsCoveragePins
     /// consistency updates in SILK-PARITY add widened-scope markdown references (SMOLLM/QWEN/VISION/
     /// SILK/LORA/SILK-PARITY-EVIDENCE cross-links, test/probe/sample path refs as backticked doc refs,
     /// and release-evidence template references).
+    /// +3 for #1590: canonical release-evidence template cross-references between
+    /// SILK-PARITY-EVIDENCE, docs/plan/SILK-CPU-PARITY.md (SILK-PARITY-09), and RELEASING.md add
+    /// widened-scope markdown references.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 759;
+    internal const int ExpectedDocumentReferenceCount = 762;
 }
