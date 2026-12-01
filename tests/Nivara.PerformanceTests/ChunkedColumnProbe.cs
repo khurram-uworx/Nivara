@@ -7,7 +7,8 @@ namespace Nivara.PerformanceTests;
 /// <summary>
 /// <c>--chunked-baseline</c> (aliases <c>--chunked</c>, <c>--chunked-vs-flat</c>):
 /// establishes the one-copy cost baseline for chunked-vs-flat column operations
-/// (#1076, follow-up to #862 / PR #1073).
+/// (#1076, follow-up to #862 / PR #1073) and the slice-allocation churn baseline
+/// (#1093).
 ///
 /// <para>Chunked arithmetic materialises one contiguous copy per operand on first
 /// request, then runs the existing flat kernel. This probe measures how that cost
@@ -15,6 +16,12 @@ namespace Nivara.PerformanceTests;
 /// using the <c>TransposeKernelProbe</c> discipline: warm both routes, alternate
 /// which route is measured first, report a distribution (wins + median ratio),
 /// never a single estimate.</para>
+/// <para>Pure-slice cells (#1093) isolate <c>ChunkedColumn&lt;T&gt;.Slice</c>
+/// allocation/structural churn from materialisation: a multi-chunk-spanning slice
+/// allocates a temporary <c>List</c> plus a new <c>ChunkedColumn&lt;T&gt;</c>
+/// (three arrays), while a single-chunk-result slice returns a zero-copy
+/// <c>ColumnStorage&lt;T&gt;</c> view. Repeated-slice cells model streaming-window
+/// churn.</para>
 /// </summary>
 static class ChunkedColumnProbe
 {
@@ -23,6 +30,8 @@ static class ChunkedColumnProbe
     const int Rounds = 30;
     const int Warmups = 5;
     const double NoiseBand = 0.03;
+    const int WindowSlices = 1024;
+    const int WindowLen = 4096;
 
     sealed class Cell
     {
@@ -37,10 +46,10 @@ static class ChunkedColumnProbe
 
     public static int Run()
     {
-        Console.WriteLine("=== #1076 chunked-vs-flat baseline ===");
+        Console.WriteLine("=== #1076/#1093 chunked-vs-flat baseline ===");
         Console.WriteLine($"Runtime: {Environment.Version}  Platform: {RuntimeInformation.OSArchitecture}");
         Console.WriteLine($"Interleaved design: {Rounds} A/B rounds per cell, first route alternates every round,");
-        Console.WriteLine($"{Warmups} untimed warmups per route. A ratio > 1 means CHUNKED is SLOWER (one-copy cost).");
+        Console.WriteLine($"{Warmups} untimed warmups per route. A ratio > 1 means CHUNKED is SLOWER (one-copy/alloc cost).");
         Console.WriteLine($"Noise band: +/-{NoiseBand:P0}.");
         if (IsDebugBuild())
         {
@@ -61,10 +70,13 @@ static class ChunkedColumnProbe
             }
         }
 
-        Console.WriteLine("Legend: ratio = median(chunked ms) / median(flat ms). > 1 means chunked pays the one-copy cost.");
-        Console.WriteLine("  uncached = fresh column each timed call (materialises on first read).");
-        Console.WriteLine("  cached    = instance reused, materialised copy already present (second call).");
-        Console.WriteLine("  slice+op  = Slice() (no copy) followed by op (materialises the slice).");
+        Console.WriteLine("Legend: ratio = median(chunked ms) / median(flat ms). > 1 means chunked pays one-copy/alloc cost.");
+        Console.WriteLine("  uncached                = fresh column each timed call (materialises on first read).");
+        Console.WriteLine("  cached                  = instance reused, materialised copy already present (second call).");
+        Console.WriteLine("  slice+op                = Slice() (no copy) followed by op (materialises the slice).");
+        Console.WriteLine("  pure slice multi-chunk  = Slice() only; multi-chunk span allocates List + 3 arrays + ChunkedColumn (#1093).");
+        Console.WriteLine("  pure slice single-chunk = Slice() only; single-chunk result is a ColumnStorage zero-copy view (#1093).");
+        Console.WriteLine($"  repeated slice window   = {WindowSlices} sliding Slice() calls/round across a chunk boundary (#1093).");
         return 0;
     }
 
@@ -195,6 +207,33 @@ static class ChunkedColumnProbe
             AddCell($"slice+scalar add w/ nulls (uncached)", k, true,
                 flat: () => { var s = flatCachedNullA.Slice(sliceStart, sliceLength); _ = s + 1; },
                 chunked: () => { var s = chunkedCachedNullA.Slice(sliceStart, sliceLength); _ = s + 1; });
+
+            // Pure slice churn (#1093): isolates allocation/structural cost from materialisation.
+            // Multi-chunk span returns a ChunkedColumn<T> (List + 3 arrays + object); flat returns a ColumnStorage view.
+            AddCell($"pure slice multi-chunk (uncached)", k, false,
+                flat: () => { GC.KeepAlive(flatCachedA.Slice(sliceStart, sliceLength)); },
+                chunked: () => { GC.KeepAlive(chunkedCachedA.Slice(sliceStart, sliceLength)); });
+
+            // Single-chunk result: both sides return a ColumnStorage<T> zero-copy view (no ChunkedColumn allocation).
+            int singleChunkLen = Math.Min(4096, chunkLength);
+            AddCell($"pure slice single-chunk (uncached)", k, false,
+                flat: () => { GC.KeepAlive(flatCachedA.Slice(0, singleChunkLen)); },
+                chunked: () => { GC.KeepAlive(chunkedCachedA.Slice(0, singleChunkLen)); });
+
+            // Streaming-window-shaped churn (#1093): repeated sliding slices across a chunk boundary,
+            // modelling StreamingWindowProcessor.sliceRange/takeLastRows patterns.
+            int boundaryStart = chunkLength - WindowLen / 2;
+            AddCell($"repeated slice window ({WindowSlices}/round)", k, false,
+                flat: () =>
+                {
+                    for (int i = 0; i < WindowSlices; i++)
+                        GC.KeepAlive(flatCachedA.Slice(boundaryStart + i, WindowLen));
+                },
+                chunked: () =>
+                {
+                    for (int i = 0; i < WindowSlices; i++)
+                        GC.KeepAlive(chunkedCachedA.Slice(boundaryStart + i, WindowLen));
+                });
         }
     }
 
