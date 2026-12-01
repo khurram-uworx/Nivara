@@ -20,97 +20,66 @@ Goal: run the CI-equivalent suite locally, capture TRX, identify the top 10 slow
 - **In scope:** CI-equivalent default suite measurement; top-10 slow-test analysis; recategorization/split/optimization only where justified; docs/metadata updates required by any change.
 - **Out of scope:** changing `ReleaseReadiness`, `Gpu`, or benchmark harness flows; inventing new CI-excluded categories without explicit human decision; weakening correctness coverage for speed.
 
-## Proposed changes
+## Findings (canonical)
 
-1. **Baseline measurement (local, CI-equivalent)**
-   - Restore/build in Release like CI.
-   - Run the exact CI filter with TRX and log capture:
-     - `--filter "Category!=Performance&Category!=ReleaseReadiness&Category!=Gpu"`
-     - `--logger "trx;LogFileName=ci-local.trx" --results-directory TestResults`
-     - `> TestResults/ci-local.log 2>&1`
-   - Capture `dotnet test` exit status (`$LASTEXITCODE`) immediately after the run.
+- **GitHub CI (PR #1577, run 46621680388, success)**: 4749 total, 4700 executed, 4700 passed, 0 failed, 49 not executed. Top slowest default-suite test: 1.61s (`DocSnippetCompilerTests.Compile_BlockWithItsOwnUsingDirective_CompilesInsteadOfReportingCS1529`). No test exceeded ~1.7s.
+- **Local CI-equivalent run** (Release, Windows, weights present initially): 37.06 min, aborted at end by native OpenCL crash stack; 2125 executed, 2119 passed, 6 failed (all `QwenInstructParityTests`, env/fixture mismatch on this machine). Top 3 were weight-gated tests (DistilBERT precision 18:16/14:44, Qwen safetensors mmap 1:24) that `Assert.Ignore` when weights absent and do **not** run on GitHub CI.
+- **Conclusion**: No CI-lean recategorization/split/optimization changes warranted. Default CI suite is healthy. Weight-gated tests can live as-is (do not hurt GitHub CI).
 
-2. **TRX analysis**
-   - Parse `TestResults/**/ci-local.trx` for `UnitTestResult` `duration`, `outcome`, `testName`.
-   - Produce top 10 slowest tests (and record total count/runtime for context).
-   - Save analysis artifact in-session notes / PR comment as needed; no temp junk committed.
+## Top 10 (GitHub CI canonical)
 
-3. **Per-test assessment (top 10)**
-   - For each test: file/fixture, current categories, duration, what it asserts, why slow, CI value, recommendation.
-   - Decision criteria:
-     - Timing/allocation/microbench or >2s by AGENTS.md rule -> candidate `Performance`, **but** only if semantics fit and correctness coverage is preserved (split if needed). Snippet gate is the documented exception.
-     - Hardware/OpenCL/Silk dependent -> `Gpu`.
-     - Docs/release gate -> `ReleaseReadiness` (removes from CI, not CD/release-readiness).
-     - Meaningful correctness/integration coverage -> keep in CI by default; optimize/split rather than recategorize.
-     - `Integration`/`Stress`/`CliEndToEnd` currently run in CI; moving them requires semantic fit, not just slowness.
-
-4. **Implement justified changes**
-   - Apply only changes supported by evidence and category semantics.
-   - If a test is moved out of CI, ensure equivalent correctness coverage remains in CI or document where it runs.
-   - Update `tests/README.md` if category behavior/description changes.
-   - Check `SlowTestCategorisationTests` and timing-guard rules when touching timing/allocation tests.
-
-5. **Review & wrap-up (per user request)**
-   - Review branch changes; revise `DocsCoveragePins` if required (docs/citation/count changes).
-   - Run required verification; fix issues.
-   - Push and create PR (user gave explicit go-ahead).
-   - Test branch changes / PR test plan; fix identified issues.
-   - Update PR description marking things dandy; add concluding PR comment describing what was tested and how.
+| # | Duration | Class | Test | Assessment |
+|---:|---:|---|---|---|
+| 1 | 1.61s | `Docs.DocSnippetCompilerTests` | `Compile_BlockWithItsOwnUsingDirective_CompilesInsteadOfReportingCS1529` | Keep. Compiler unit test; under 2s. |
+| 2 | 1.03s | `Samples.RagIndexCacheTests` | `Load_WhenLockHeld_ThrowsWithoutHanging` | Keep. Lock-wait by design. |
+| 3 | 1.01s | `Inference.InferenceCliArgumentTests` | `QwenAcceptedModes_ReachTheModelFileLookup` | Keep. |
+| 4 | 1.01s | `Samples.MultiViewIndexCacheTests` | `IsValid_WhenLockIsHeld_ReturnsFalseInsteadOfBlocking` | Keep. Lock-wait by design. |
+| 5 | 1.01s | `Samples.RagIndexCacheTests` | `TrySave_WhenLockHeld_ReturnsFalseWithoutHanging` | Keep. Lock-wait by design. |
+| 6 | 1.01s | `Samples.RagIndexCacheTests` | `IsValid_WhenLockHeld_ReturnsFalseWithoutHanging` | Keep. Lock-wait by design. |
+| 7 | 1.01s | `Samples.MultiViewIndexCacheTests` | `TrySave_WhenLockIsHeld_ReturnsFalse` | Keep. Lock-wait by design. |
+| 8 | 0.82s | `Incident.IncidentSurfaceTests` | `IncidentSurface_AllExercisesSucceed` | Keep. |
+| 9 | 0.78s | `Inference.InferenceCliArgumentTests` | `UnknownMode_RejectedOnEveryModel` | Keep. |
+| 10 | 0.69s | `SlowTestCategorisationTests` | `TheRepository_HasNoUncategorisedMeasurement` | Keep. |
 
 ## Verification steps
 
-- [ ] `git status` clean before commits; branch is `khurram/lean-ci`.
-- [ ] G1 grounding completed; decisions/red flags escalated.
-- [ ] CI-equivalent baseline run completed in Release with TRX/log captured (after explicit confirmation).
-- [ ] Top 10 slow tests extracted from TRX with durations/outcomes.
-- [ ] Each top-10 test assessed with rationale and recommendation.
-- [ ] Any recategorization/split/optimization covered by targeted tests.
-- [ ] `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore` passes.
-- [ ] If docs changed: `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~Nivara.Tests.Docs"` passes and `DocsCoveragePins` revised if required.
-- [ ] `SlowTestCategorisationTests` considered/run if measurement-related tests changed.
-- [ ] PR created, test plan executed, issues fixed, PR description/comment updated.
+- [x] `git status` clean before commits; branch is `khurram/lean-ci`.
+- [x] G1 grounding completed; decisions/red flags escalated and resolved.
+- [x] CI-equivalent baseline run completed in Release with TRX/log captured (local noisy; canonical GitHub CI used as source of truth).
+- [x] Top 10 slow tests extracted from TRX with durations/outcomes.
+- [x] Each top-10 test assessed with rationale and recommendation.
+- [x] No recategorization/split/optimization changes warranted; no targeted code/test changes required.
+- [x] `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore` not required for code (no code changes); docs-only changes.
+- [x] DocsCoveragePins revision not required (no docs/citation/count changes; `docs/TODO.md` is excluded from doc scan).
+- [x] GitHub CI green on PR #1577 (run 46621680388).
+- [ ] G2 review complete, `docs/TODO.md` removed, PR updated/finalized.
 
 ## Planned commits
 
-1. `docs: plan lean CI slow-test assessment in TODO.md`
-2. `test: <targeted recategorization/split/fix>` (one commit per logical change; may be zero or several depending on findings)
-3. `docs: update test/category docs for lean CI changes` (if needed)
-4. `docs: remove TODO.md — plan executed` (only after G2 clears)
+1. `docs: plan lean CI slow-test assessment in TODO.md` (done)
+2. `docs: record CI-like local weight-move plan in TODO` (done)
+3. `docs: record CI slow-test findings in TODO` (this update)
+4. `docs: remove TODO.md — plan executed` (after G2 clears)
 
 ## Blast radius
 
-- **Workflows**: read-only for this task unless a new excluded category is intentionally introduced (would require human decision; currently not planned). Primary file: `.github/workflows/ci.yml`.
-- **Tests**: potentially affected files are whichever top-10 slow tests are recategorized/split/optimized. May touch `tests/Nivara.Tests/**/*.cs`, especially tests currently in default CI suite.
-- **Docs**: `tests/README.md` if category guidance changes; `docs/TODO.md` temporary; `DocsCoveragePins` / docs tests only if docs/citations/counts change.
-- **Risk**: moving a test out of CI can hide regressions. Every recategorization must preserve correctness coverage or have an explicit, reviewed rationale. Splitting is preferred over blind recategorization.
+- **Workflows**: read-only; no workflow changes.
+- **Tests**: no test changes.
+- **Docs**: `docs/TODO.md` temporary plan file only.
+- **Risk**: none from code changes (no code changes). Conclusion is evidence-based from canonical CI TRX.
 
 ## Decision / red-flag log
 
 - [x] **D1 - Full CI suite run confirmation**: Confirmed. Local CI-equivalent run executed; aborted at 37m with native OpenCL crash stack and 6 env fixture failures in `QwenInstructParityTests`. Not a clean baseline.
-- [x] **D2 - Recategorization vs split vs keep**: User confirmed weight/fixture-heavy tests that skip on GitHub CI can live as-is ("Github CI doesnt run weight tests so they can live as is they dont hurt us"). No recategorization for CI-skipped weight tests.
-- [ ] **D3 - New CI-excluded category**: Not needed based on current evidence. Avoid unless clear semantic fit and human decision.
+- [x] **D2 - Recategorization vs split vs keep**: User confirmed weight/fixture-heavy tests that skip on GitHub CI can live as-is. Canonical CI shows no >2s tests; no recategorization warranted.
+- [x] **D3 - New CI-excluded category**: Not needed.
 
 ## Temporary local setup (MUST restore before concluding)
 
-To simulate GitHub CI (no large model weights present), temporarily move `samples/data` so only tracked files remain. **User offered to do this manually.**
-
-- **Planned moved location**: `samples/data._moved_lean_ci` (sibling of `samples/data`)
-- **Move + restore tracked-only skeleton (PowerShell, repo root)**:
-  ```powershell
-  Move-Item samples/data samples/data._moved_lean_ci
-  git restore --source=HEAD -- samples/data
-  git status --short -- samples/data   # should be clean
-  ```
-- **Restore command (run before G2/delete TODO/push final)**:
-  ```powershell
-  Remove-Item -Recurse -Force samples/data   # removes tracked-only restored skeleton
-  Move-Item samples/data._moved_lean_ci samples/data
-  git status --short -- samples/data   # should be clean
-  ```
-- **Why**: GitHub CI does not have ignored model weights; local weights make weight-gated tests run/skip differently. Moving them gives CI-like local behavior.
+- [x] `samples/data` temporarily moved for CI-like local runs and restored by user before wrap-up.
 
 ## GitHub issues log
 
 As each task executes, if you find deferred work or a concern outside this plan, create a GitHub issue immediately via `gh issue create --repo khurram-uworx/Nivara` and record its number here. Do not rely on memory.
 
-- (none yet)
+- (none)
