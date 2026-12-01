@@ -6,10 +6,10 @@ using NUnit.Framework;
 namespace Nivara.Tests.Gpu;
 
 /// <summary>
-/// Parity/smoke gate for <see cref="SilkModernBertHeadTrainer"/> (F32, issue #1581).
+/// Parity/smoke gate for <see cref="SilkModernBertHeadTrainer"/> (F32, issues #1581/#1583).
 /// Forward logits are compared against the CPU AutoDiff <see cref="ModernBertClassificationHead{TModel,TWeight}"/>
-/// on identical weights/inputs. Backward/Adam step is verified as Silk-behavioral (matches Silk's current
-/// relu-like GELU-derivative backward), not CPU <c>GeluExact</c> training parity; see docs/SILK-PARITY.md and #1583.
+/// on identical weights/inputs. Backward/Adam step is compared against a CPU GeluExact training-step
+/// reference with stated tolerance; see docs/SILK-PARITY.md.
 /// </summary>
 [Category("Gpu")]
 public sealed class SilkModernBertHeadTrainerTests
@@ -73,11 +73,10 @@ public sealed class SilkModernBertHeadTrainerTests
     }
 
     [Test]
-    public void TrainingStep_WeightsMatchSilkBehavioralCpuReference()
+    public void TrainingStep_MatchesCpuGeluExactReference()
     {
-        // Silk-behavioral parity: CPU reference intentionally replicates Silk's current backward
-        // (relu-like GELU derivative on hidden pre-activation). This is NOT parity with
-        // ModernBertHeadTraining.Train / ModernBertClassificationHead GeluExact training path.
+        // Parity: CPU reference uses exact GELU derivative (GeluExact training-step semantics).
+        // Tolerance accounts for OpenCL erf/kernel numeric differences vs .NET float math.
         using var rt = CreateRuntime();
         using var trainer = new SilkModernBertHeadTrainer(rt, HiddenDim, NumClasses);
 
@@ -153,7 +152,7 @@ public sealed class SilkModernBertHeadTrainerTests
         float weightDecay,
         int adamStep)
     {
-        // Mirror SilkModernBertHeadTrainer as currently implemented (Silk-behavioral reference).
+        // Mirror SilkModernBertHeadTrainer forward/backward/AdamUpdate with exact GELU derivative.
         // Device weight layout is [K,N]=[in,out]. Exported checkpoints are [N,K]=[out,in].
         var hiddenW = OutInToInOut(initial["head.hidden.weight"].Data, HiddenDim, HiddenDim);
         var hiddenB = (float[])initial["head.hidden.bias"].Data.Clone();
@@ -171,7 +170,7 @@ public sealed class SilkModernBertHeadTrainerTests
         var hiddenAct = new float[HiddenDim];
         for (int n = 0; n < HiddenDim; n++) hiddenAct[n] = Gelu(hiddenPre[n]);
 
-        // Backward (relu-like GELU derivative, matching SilkModernBertHeadTrainer.Backward, #1583 boundary).
+        // Backward with exact GELU derivative (matches GradKernels.GeluExactGradient / Silk gelu_backward intent).
         var dHiddenAct = new float[HiddenDim];
         for (int k = 0; k < HiddenDim; k++)
         {
@@ -181,10 +180,7 @@ public sealed class SilkModernBertHeadTrainerTests
         }
         var dHiddenPre = new float[HiddenDim];
         for (int n = 0; n < HiddenDim; n++)
-        {
-            float g = hiddenPre[n] > 0 ? 1f : 0f;
-            dHiddenPre[n] = dHiddenAct[n] * g;
-        }
+            dHiddenPre[n] = GeluExactDerivative(hiddenPre[n]) * dHiddenAct[n];
 
         var classGradW = new float[NumClasses * HiddenDim];
         var classGradB = (float[])dLogits.Clone();
@@ -255,17 +251,31 @@ public sealed class SilkModernBertHeadTrainerTests
 
     static float Gelu(float x)
     {
-        // Mirrors SilkKernels.gelu_exact (Abramowitz & Stegun erf approximation) so the
-        // Silk-behavioral CPU reference in Test C reproduces Silk forward activations exactly.
+        // Mirrors SilkKernels.gelu_exact (Abramowitz & Stegun erf approximation).
         float z = x * 0.7071067811865475f;
-        float az = MathF.Abs(z);
+        float e = ErfApprox(z);
+        return 0.5f * x * (1f + e);
+    }
+
+    static float GeluExactDerivative(float x)
+    {
+        // Mirrors GradKernels.GeluExactGradient (A&S erf approximation), the CPU GeluExact reference.
+        const float invSqrt2 = 0.7071067811865475f;
+        const float invSqrt2Pi = 0.3989422804014327f;
+        float cdf = 0.5f * (1f + ErfApprox(x * invSqrt2));
+        float pdf = MathF.Exp(-0.5f * x * x) * invSqrt2Pi;
+        return cdf + x * pdf;
+    }
+
+    static float ErfApprox(float x)
+    {
+        float az = MathF.Abs(x);
         float t = 1f / (1f + 0.3275911f * az);
         float p = 1.061405429f * t - 1.453152027f;
         p = p * t + 1.421413741f;
         p = p * t - 0.284496736f;
         p = p * t + 0.254829592f;
         float e = 1f - p * t * MathF.Exp(-az * az);
-        if (z < 0f) e = -e;
-        return 0.5f * x * (1f + e);
+        return x < 0f ? -e : e;
     }
 }
