@@ -79,6 +79,10 @@ internal static class DocsCoveragePins
     /// +22 for #1588: SILK-PARITY inference row clarifications and SILK-PARITY-EVIDENCE inference-row
     /// expansions add widened-scope markdown references (cross-links between SILK-PARITY and
     /// SILK-PARITY-EVIDENCE and related doc pointers).
+    /// +18 for #1589: SmolLM/Qwen/Vision evidence-map expansion in SILK-PARITY-EVIDENCE and
+    /// consistency updates in SILK-PARITY add widened-scope markdown references (SMOLLM/QWEN/VISION/
+    /// SILK/LORA/SILK-PARITY-EVIDENCE cross-links, test/probe/sample path refs as backticked doc refs,
+    /// and release-evidence template references).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 741;
+    internal const int ExpectedDocumentReferenceCount = 759;
 }
