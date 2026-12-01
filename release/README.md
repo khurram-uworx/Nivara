@@ -3,8 +3,9 @@
 This folder holds:
 
 1. **Canonical benchmark runner** — `run-benchmarks.cmd <version>`.
-2. **Helper scripts** — `wrap-table.py` (hidden-tag wrapping) and
-   `regen_perf_table.py` (canonical README perf-table regenerator).
+2. **Helper scripts** — `wrap-table.py` (hidden-tag wrapping),
+   `regen_perf_table.py` (canonical README perf-table regenerator), and
+   `perf_diff.py` (release-to-release perf JSON comparison summary).
 3. **Task templates** — `TASK-TEMPLATE-BENCHMARKS.md` for 1506-like benchmark README refresh issues, and `TASK-TEMPLATE-DOCS.md` for per-release docs refresh issues (Step 2/Step 6, see #1507).
 4. **Committed evidence** — versioned `release/vX.Y.Z/` subfolders with captured benchmark
    output (canonical/permanent), and `release/vCurrent/` for mutable in-repo staging
@@ -100,6 +101,16 @@ a versioned folder yet; promote to `release\vX.Y.Z\` before release.
 
 3. Review the `.bak` diff, update recording/machine lines by hand, then remove the
    `<!--hidden-start-->` / `<!--hidden-end-->` markers before committing.
+
+## Comparing perf JSON reports
+
+Compare two committed `nivara-perf*.json` files (schema v1, with legacy v0 fallback):
+
+```powershell
+python release\perf_diff.py --baseline release\vA\nivara-perf.json --current release\vB\nivara-perf.json
+```
+
+Options: `--format markdown|json`, `--output <file>`. The report includes top Δops% regressions/improvements, B/op and gen0/op spikes, missing/new rows, and machine/runtime comparability warnings. Match key is `id` when present, else `name`.
 
 ## Rules
 

@@ -229,6 +229,14 @@ python release/wrap-table.py --readme tests/Nivara.PerformanceTests/README.md --
 python release/regen_perf_table.py --json release/vX.Y.Z/nivara-perf.json --readme tests/Nivara.PerformanceTests/README.md
 ```
 
+To compare two committed perf JSON reports (release-to-release planning summary, not the `--compare` gate), use:
+
+```powershell
+python release/perf_diff.py --baseline release/vA/nivara-perf.json --current release/vB/nivara-perf.json
+```
+
+Use `--format json` for machine-readable output. The diff report includes top Δops% regressions/improvements, B/op and gen0/op spikes, missing/new rows, and machine/runtime comparability warnings. Do not claim numeric ops/s regressions/improvements across different machines/runtimes.
+
 ### Benchmark artefact policy (issue #988)
 
 Permanent evidence lives under `release/<version>/`, one folder per release version:
