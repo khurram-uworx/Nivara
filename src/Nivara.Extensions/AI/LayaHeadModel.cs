@@ -390,14 +390,21 @@ public class LayaDecisionHead<TModel, TWeight> : Module<TModel> where TModel : s
     /// <summary>
     /// Runs the action path and returns its differentiable logits as a row tensor of shape
     /// <c>[1, ActionClassCount]</c>. Enter <see cref="GradientUtils.Grad"/> when training; inference
-    /// remains the default. The pooled row and the four act-head features are detached, so gradients
-    /// reach only <c>actInput</c> and <c>actOut</c>.
+    /// remains the default.
     /// </summary>
+    /// <param name="detachSharedRepresentation">
+    /// When <see langword="true"/> (default), the pooled row and four act-head features are detached,
+    /// so gradients reach only <c>actInput</c> and <c>actOut</c>. When <see langword="false"/>, the
+    /// pooled row remains attached so action gradients also flow into <c>typeEmb</c> and the head
+    /// layers through the shared representation; features remain host-computed/detached and the
+    /// scorer is not reached through the act path.
+    /// </param>
     public ReverseGradTensor<TModel> ForwardActLogits(
         ReverseGradTensor<TModel> hidden,
         LayaQuestionType type,
         IReadOnlyList<int> markerPositions,
-        int validLength)
+        int validLength,
+        bool detachSharedRepresentation = true)
     {
         var (scored, withType) = ScoreChoices(hidden, type, markerPositions, validLength);
 
@@ -413,10 +420,13 @@ public class LayaDecisionHead<TModel, TWeight> : Module<TModel> where TModel : s
         var probabilities = LayaHeadScoring.Softmax(logits);
         var features = LayaHeadScoring.BuildFeatures(probabilities);
 
-        // The pooled row comes from the shared head stack; detach it so action gradients touch only
-        // the act head. The four features are already detached (they are host-computed from the
-        // marker logits), and featureRow is created without gradient tracking.
-        var pooled = ReverseGradOperations.Gather(withType, [0]).Detach();
+        // The pooled row comes from the shared head stack. By default it is detached so action
+        // gradients touch only the act head. In joint mode it remains attached so action gradients
+        // also flow into typeEmb/head layers through the shared representation. The four features are
+        // always detached (host-computed from marker logits), and featureRow is created without
+        // gradient tracking, so the scorer is not reached through the act path.
+        var pooledRow = ReverseGradOperations.Gather(withType, [0]);
+        var pooled = detachSharedRepresentation ? pooledRow.Detach() : pooledRow;
         var featureRow = ReverseGradTensor<TModel>.FromMatrix(ToTensor(features), 1, LayaHeadOutput.FeatureCount);
         var actInputTensor = ReverseGradOperations.Concat([pooled, featureRow], axis: 1);
 
@@ -429,8 +439,9 @@ public class LayaDecisionHead<TModel, TWeight> : Module<TModel> where TModel : s
         ReverseGradTensor<TModel> hidden,
         LayaQuestionType type,
         IReadOnlyList<int> markerPositions,
-        int validLength)
-        => ForwardActLogits(hidden, type, markerPositions, validLength);
+        int validLength,
+        bool detachSharedRepresentation = true)
+        => ForwardActLogits(hidden, type, markerPositions, validLength, detachSharedRepresentation);
 
     /// <summary>Runs the head over one question's encoder output.</summary>
     /// <param name="hidden">
