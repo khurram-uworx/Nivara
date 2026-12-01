@@ -5,6 +5,7 @@ This document is the **published contract** for Silk/OpenCL parity against CPU p
 - **Not listed => not a release claim.** Any model, workflow, precision path, or feature not listed here is **not** a release claim.
 - **Scope (1.6 target):** 100% CPU/Silk parity across the full claimed surface for **inference, training, supported data types, and native weights**. Delivery is phased through 1.5.x releases; “no rush”, but the target is explicit.
 - **Honesty rule:** do not claim release certification where evidence does not exist. Use the status labels below and `TBD` with follow-up issue links when unknown.
+- **Test & evidence map:** [SILK-PARITY-EVIDENCE.md](SILK-PARITY-EVIDENCE.md) maps matrix rows to tests/gates/categories/CI policy/hardware assumptions/release evidence and records gaps (#1569).
 
 ## Parity axes (contract)
 
@@ -134,6 +135,7 @@ Sources: `samples/NivaraChat/README.md`, `samples/NivaraChat` code symbols (Silk
 ## References
 
 - [`docs/plan/SILK-CPU-PARITY.md`](plan/SILK-CPU-PARITY.md) — coordination plan and issue table
+- [`docs/SILK-PARITY-EVIDENCE.md`](SILK-PARITY-EVIDENCE.md) — test/gate/release-evidence map (#1569)
 - [`docs/SILK.md`](SILK.md), [`docs/ACCELERATION.md`](ACCELERATION.md)
 - [`docs/LORA.md`](LORA.md), [`docs/QWEN.md`](QWEN.md), [`docs/DISTELBERT.md`](DISTELBERT.md), [`docs/HALF-F16.md`](HALF-F16.md), [`docs/DECISION-MODELS.md`](DECISION-MODELS.md), [`docs/VISION.md`](VISION.md), [`docs/MODERNBERT.md`](MODERNBERT.md), [`docs/SMOLLM.md`](SMOLLM.md)
 - GitHub issues: #1556, #1563, #1566, #1567, #1568, #1569, #1570, #1571 (and #1548 history as noted in plan)

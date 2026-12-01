@@ -77,6 +77,7 @@ It captures **shared context** that coding agents should read before picking up 
 
 - `AGENTS.md` (repo rules, Silk pointers, testing/formatting)
 - `docs/SILK.md`, `docs/ACCELERATION.md`
+- `docs/SILK-PARITY.md`, `docs/SILK-PARITY-EVIDENCE.md` (parity contract and test/evidence map)
 - `docs/LORA.md`, `docs/QWEN.md`, `docs/DISTELBERT.md`, `docs/HALF-F16.md`, `docs/DECISION-MODELS.md`
 - `docs/TODO.md` (#1548)
 - `docs/TASKS-TEMPLATE.md` (task breakdown template used when expanding work)
