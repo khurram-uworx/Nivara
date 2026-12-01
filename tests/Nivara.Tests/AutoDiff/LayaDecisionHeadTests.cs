@@ -511,4 +511,57 @@ public class LayaDecisionHeadTests
             Assert.That(head.actOut.Weight!.Tensor.Grad, Is.Not.Null, "the action path is evaluated");
         });
     }
+
+    [Test]
+    public void ForwardActLogits_JointRepresentation_FlowsActionGradientsToSharedHeadLayers()
+    {
+        var head = NewHead(headLayers: 1);
+        var hidden = AsTensor(HiddenState(12), 12, Hidden);
+        var expected = head.Forward(hidden, LayaQuestionType.Choice, [2, 5], 12);
+        float[] detached;
+        float[] joint;
+
+        using (GradientUtils.Grad())
+        {
+            var logits = head.ForwardActLogits(hidden, LayaQuestionType.Choice, [2, 5], 12);
+            logits.Data.TryGetSpan(out var span);
+            detached = span.ToArray();
+            new CrossEntropyLoss<float>().Forward(logits, new[] { 0 }).Backward();
+        }
+
+        var detachedTypeEmbGrad = head.typeEmb.Weight!.Tensor.Grad is not null;
+        var detachedHeadGrad = head.HeadLayers[0].Parameters().Values.Any(parameter => parameter.Grad is not null);
+
+        foreach (var parameter in head.GetParameters().Values)
+            parameter.Tensor.ZeroGrad();
+
+        using (GradientUtils.Grad())
+        {
+            var logits = head.ForwardActLogits(
+                hidden, LayaQuestionType.Choice, [2, 5], 12, detachSharedRepresentation: false);
+            Assert.That(logits.Shape, Is.EqualTo(new[] { 1, 2 }));
+            logits.Data.TryGetSpan(out var span);
+            joint = span.ToArray();
+            new CrossEntropyLoss<float>().Forward(logits, new[] { 0 }).Backward();
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(detachedTypeEmbGrad, Is.False, "default detached mode keeps shared representation isolated");
+            Assert.That(detachedHeadGrad, Is.False, "default detached mode keeps shared representation isolated");
+            Assert.That(joint, Is.EqualTo(detached), "joint mode changes gradient flow, not logits values");
+            var p = LayaCalibration.SoftmaxAtTemperature([joint[0], joint[1]], 2, 1.0);
+            Assert.That(p[0], Is.EqualTo(expected.ActionProbability).Within(1e-5),
+                "joint action logits reproduce the inference action probability");
+            Assert.That(head.typeEmb.Weight!.Tensor.Grad, Is.Not.Null, "joint mode flows into typeEmb");
+            Assert.That(head.HeadLayers[0].Parameters().Values.Any(parameter => parameter.Grad is not null), Is.True,
+                "joint mode flows into head layers");
+            Assert.That(head.scorerHidden.Weight!.Tensor.Grad, Is.Null,
+                "scorer is on marker rows and act features are detached");
+            Assert.That(head.scorerOut.Weight!.Tensor.Grad, Is.Null,
+                "scorer is on marker rows and act features are detached");
+            Assert.That(head.actInput.Weight!.Tensor.Grad, Is.Not.Null, "the action path is evaluated");
+            Assert.That(head.actOut.Weight!.Tensor.Grad, Is.Not.Null, "the action path is evaluated");
+        });
+    }
 }

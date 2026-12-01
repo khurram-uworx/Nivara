@@ -741,7 +741,9 @@ Nivara.AI.LayaDecisionHead<TModel, TWeight>
 Nivara.AI.LayaDecisionHead<TModel, TWeight>.CheckpointTemperature.get -> System.Collections.Generic.IReadOnlyList<TModel>!
 Nivara.AI.LayaDecisionHead<TModel, TWeight>.Forward(Nivara.AutoDiff.ReverseGradTensor<TModel>! hidden, Nivara.AI.LayaQuestionType type, System.Collections.Generic.IReadOnlyList<int>! markerPositions, int validLength) -> Nivara.AI.LayaHeadOutput
 Nivara.AI.LayaDecisionHead<TModel, TWeight>.ForwardActionLogits(Nivara.AutoDiff.ReverseGradTensor<TModel>! hidden, Nivara.AI.LayaQuestionType type, System.Collections.Generic.IReadOnlyList<int>! markerPositions, int validLength) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
+Nivara.AI.LayaDecisionHead<TModel, TWeight>.ForwardActionLogits(Nivara.AutoDiff.ReverseGradTensor<TModel>! hidden, Nivara.AI.LayaQuestionType type, System.Collections.Generic.IReadOnlyList<int>! markerPositions, int validLength, bool detachSharedRepresentation) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
 Nivara.AI.LayaDecisionHead<TModel, TWeight>.ForwardActLogits(Nivara.AutoDiff.ReverseGradTensor<TModel>! hidden, Nivara.AI.LayaQuestionType type, System.Collections.Generic.IReadOnlyList<int>! markerPositions, int validLength) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
+Nivara.AI.LayaDecisionHead<TModel, TWeight>.ForwardActLogits(Nivara.AutoDiff.ReverseGradTensor<TModel>! hidden, Nivara.AI.LayaQuestionType type, System.Collections.Generic.IReadOnlyList<int>! markerPositions, int validLength, bool detachSharedRepresentation) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
 Nivara.AI.LayaDecisionHead<TModel, TWeight>.ForwardChoiceLogits(Nivara.AutoDiff.ReverseGradTensor<TModel>! hidden, Nivara.AI.LayaQuestionType type, System.Collections.Generic.IReadOnlyList<int>! markerPositions, int validLength) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
 Nivara.AI.LayaDecisionHead<TModel, TWeight>.HeadLayerCount.get -> int
 Nivara.AI.LayaDecisionHead<TModel, TWeight>.HeadLayers.get -> System.Collections.Generic.IReadOnlyList<Nivara.AI.LayaHeadLayer<TModel, TWeight>!>!
@@ -1211,6 +1213,7 @@ Nivara.Silk.SilkDistilBertTrainer.TrainableLayerCount.set -> void
 Nivara.Silk.SilkLayaHeadTrainer
 Nivara.Silk.SilkLayaHeadTrainer.AdamUpdateAll(float learningRate, float weightDecay) -> void
 Nivara.Silk.SilkLayaHeadTrainer.Backward(System.ReadOnlySpan<float> dScorerLogits, System.ReadOnlySpan<float> dActLogits) -> void
+Nivara.Silk.SilkLayaHeadTrainer.Backward(System.ReadOnlySpan<float> dScorerLogits, System.ReadOnlySpan<float> dActLogits, bool propagateActToShared) -> void
 Nivara.Silk.SilkLayaHeadTrainer.DeviceDescription.get -> string!
 Nivara.Silk.SilkLayaHeadTrainer.DeviceName.get -> string!
 Nivara.Silk.SilkLayaHeadTrainer.Dispose() -> void

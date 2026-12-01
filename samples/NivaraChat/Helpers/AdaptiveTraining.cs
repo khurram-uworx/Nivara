@@ -29,6 +29,16 @@ public sealed record AdaptiveTrainingReport(
     int TrainingExamples,
     int HoldoutExamples);
 
+public sealed record AdaptiveJointTrainingReport(
+    AdaptiveChoiceMetrics ChoiceBaseline,
+    AdaptiveChoiceMetrics ChoiceTrained,
+    AdaptiveChoiceMetrics ActionBaseline,
+    AdaptiveChoiceMetrics ActionTrained,
+    int ChoiceTrainingExamples,
+    int ActionTrainingExamples,
+    int ChoiceHoldoutExamples,
+    int ActionHoldoutExamples);
+
 public static class AdaptiveTraining
 {
     public const int DefaultEpochs = 5;
@@ -355,6 +365,146 @@ public static class AdaptiveTraining
             precision,
             recall,
             f1);
+    }
+
+    public static void UpdateJoint(
+        LayaDecisionHead<float, float> head,
+        IReadOnlyList<AdaptiveTrainingExample> choiceExamples,
+        IReadOnlyList<AdaptiveTrainingExample> actionExamples,
+        float choiceWeight = 1f,
+        float actionWeight = 1f,
+        int epochs = DefaultEpochs,
+        float learningRate = DefaultLearningRate)
+    {
+        ArgumentNullException.ThrowIfNull(head);
+        ArgumentNullException.ThrowIfNull(choiceExamples);
+        ArgumentNullException.ThrowIfNull(actionExamples);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(epochs);
+        if (!float.IsFinite(learningRate) || learningRate <= 0f)
+            throw new ArgumentOutOfRangeException(nameof(learningRate));
+        if (!float.IsFinite(choiceWeight) || choiceWeight < 0f)
+            throw new ArgumentOutOfRangeException(nameof(choiceWeight));
+        if (!float.IsFinite(actionWeight) || actionWeight < 0f)
+            throw new ArgumentOutOfRangeException(nameof(actionWeight));
+        if (choiceWeight <= 0f && actionWeight <= 0f)
+            throw new ArgumentException("At least one joint loss weight must be positive.");
+        if (choiceWeight > 0f && choiceExamples.Count == 0)
+            throw new ArgumentException("Choice examples are required when choiceWeight is positive.", nameof(choiceExamples));
+        if (actionWeight > 0f && actionExamples.Count == 0)
+            throw new ArgumentException("Action examples are required when actionWeight is positive.", nameof(actionExamples));
+        if (GradientUtils.IsGradEnabled)
+            throw new InvalidOperationException("AdaptiveTraining.UpdateJoint owns its GradientUtils.Grad() scope.");
+
+        foreach (var example in choiceExamples)
+            ValidateExample(head, example);
+        foreach (var example in actionExamples)
+            ValidateExample(head, example);
+
+        var parameters = new List<Parameter<float>>();
+        var seen = new HashSet<Parameter<float>>();
+        foreach (var parameter in ChoiceParameters(head))
+            if (seen.Add(parameter))
+                parameters.Add(parameter);
+        foreach (var parameter in ActParameters(head))
+            if (seen.Add(parameter))
+                parameters.Add(parameter);
+
+        using var optimizer = new Adam<float>(learningRate);
+        optimizer.AddParameterGroup(parameters);
+        var loss = new CrossEntropyLoss<float>();
+
+        for (var epoch = 0; epoch < epochs; epoch++)
+        {
+            optimizer.ZeroGrad();
+            using (GradientUtils.Grad())
+            {
+                ReverseGradTensor<float>? totalLoss = null;
+
+                if (choiceWeight > 0f)
+                {
+                    ReverseGradTensor<float>? choiceLoss = null;
+                    foreach (var example in choiceExamples)
+                    {
+                        var hidden = ReverseGradTensor<float>.FromMatrix(
+                            (float[])example.Features.Clone(), example.SequenceLength, example.HiddenSize);
+                        var logits = head.ForwardChoiceLogits(
+                            hidden, LayaQuestionType.Choice, example.MarkerPositions, example.SequenceLength);
+                        var exampleLoss = loss.Forward(logits, [example.Target]);
+                        choiceLoss = choiceLoss is null
+                            ? exampleLoss
+                            : ReverseGradOperations.Add(choiceLoss, exampleLoss);
+                    }
+
+                    var weightedChoice = ReverseGradOperations.DivideScalar(
+                        ReverseGradOperations.DivideScalar(choiceLoss!, choiceExamples.Count), 1f / choiceWeight);
+                    totalLoss = weightedChoice;
+                }
+
+                if (actionWeight > 0f)
+                {
+                    ReverseGradTensor<float>? actionLoss = null;
+                    foreach (var example in actionExamples)
+                    {
+                        var hidden = ReverseGradTensor<float>.FromMatrix(
+                            (float[])example.Features.Clone(), example.SequenceLength, example.HiddenSize);
+                        var logits = head.ForwardActLogits(
+                            hidden, LayaQuestionType.Choice, example.MarkerPositions, example.SequenceLength,
+                            detachSharedRepresentation: false);
+                        var exampleLoss = loss.Forward(logits, [example.Target]);
+                        actionLoss = actionLoss is null
+                            ? exampleLoss
+                            : ReverseGradOperations.Add(actionLoss, exampleLoss);
+                    }
+
+                    var weightedAction = ReverseGradOperations.DivideScalar(
+                        ReverseGradOperations.DivideScalar(actionLoss!, actionExamples.Count), 1f / actionWeight);
+                    totalLoss = totalLoss is null
+                        ? weightedAction
+                        : ReverseGradOperations.Add(totalLoss, weightedAction);
+                }
+
+                totalLoss!.Backward();
+            }
+
+            optimizer.Step();
+        }
+    }
+
+    public static AdaptiveJointTrainingReport TrainJointAndCompare(
+        LayaDecisionHead<float, float> head,
+        IReadOnlyList<AdaptiveTrainingExample> choiceTrainingExamples,
+        IReadOnlyList<AdaptiveTrainingExample> actionTrainingExamples,
+        IReadOnlyList<AdaptiveTrainingExample> choiceHoldoutExamples,
+        IReadOnlyList<AdaptiveTrainingExample> actionHoldoutExamples,
+        float choiceWeight = 1f,
+        float actionWeight = 1f,
+        int epochs = DefaultEpochs,
+        float learningRate = DefaultLearningRate)
+    {
+        ArgumentNullException.ThrowIfNull(head);
+        ArgumentNullException.ThrowIfNull(choiceTrainingExamples);
+        ArgumentNullException.ThrowIfNull(actionTrainingExamples);
+        ArgumentNullException.ThrowIfNull(choiceHoldoutExamples);
+        ArgumentNullException.ThrowIfNull(actionHoldoutExamples);
+        EnsureQueryDisjoint(choiceTrainingExamples, choiceHoldoutExamples);
+        EnsureQueryDisjoint(actionTrainingExamples, actionHoldoutExamples);
+
+        var choiceBaseline = Evaluate(head, choiceHoldoutExamples);
+        var actionBaseline = EvaluateAction(head, actionHoldoutExamples);
+        UpdateJoint(
+            head, choiceTrainingExamples, actionTrainingExamples, choiceWeight, actionWeight, epochs, learningRate);
+        var choiceTrained = Evaluate(head, choiceHoldoutExamples);
+        var actionTrained = EvaluateAction(head, actionHoldoutExamples);
+
+        return new AdaptiveJointTrainingReport(
+            choiceBaseline,
+            choiceTrained,
+            actionBaseline,
+            actionTrained,
+            choiceTrainingExamples.Count,
+            actionTrainingExamples.Count,
+            choiceHoldoutExamples.Count,
+            actionHoldoutExamples.Count);
     }
 
     static IReadOnlyList<Parameter<float>> ActParameters(LayaDecisionHead<float, float> head)
