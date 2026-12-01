@@ -390,11 +390,24 @@ public class LayaDecisionHead<TModel, TWeight> : Module<TModel> where TModel : s
     /// <summary>
     /// Runs the action path and returns its differentiable logits as a row tensor of shape
     /// <c>[1, ActionClassCount]</c>. Enter <see cref="GradientUtils.Grad"/> when training; inference
+    /// remains the default. The pooled row and the four act-head features are detached, so gradients
+    /// reach only <c>actInput</c> and <c>actOut</c>.
+    /// </summary>
+    public ReverseGradTensor<TModel> ForwardActLogits(
+        ReverseGradTensor<TModel> hidden,
+        LayaQuestionType type,
+        IReadOnlyList<int> markerPositions,
+        int validLength)
+        => ForwardActLogits(hidden, type, markerPositions, validLength, true);
+
+    /// <summary>
+    /// Runs the action path and returns its differentiable logits as a row tensor of shape
+    /// <c>[1, ActionClassCount]</c>. Enter <see cref="GradientUtils.Grad"/> when training; inference
     /// remains the default.
     /// </summary>
     /// <param name="detachSharedRepresentation">
-    /// When <see langword="true"/> (default), the pooled row and four act-head features are detached,
-    /// so gradients reach only <c>actInput</c> and <c>actOut</c>. When <see langword="false"/>, the
+    /// When <see langword="true"/>, the pooled row and four act-head features are detached, so
+    /// gradients reach only <c>actInput</c> and <c>actOut</c>. When <see langword="false"/>, the
     /// pooled row remains attached so action gradients also flow into <c>typeEmb</c> and the head
     /// layers through the shared representation; features remain host-computed/detached and the
     /// scorer is not reached through the act path.
@@ -404,7 +417,7 @@ public class LayaDecisionHead<TModel, TWeight> : Module<TModel> where TModel : s
         LayaQuestionType type,
         IReadOnlyList<int> markerPositions,
         int validLength,
-        bool detachSharedRepresentation = true)
+        bool detachSharedRepresentation)
     {
         var (scored, withType) = ScoreChoices(hidden, type, markerPositions, validLength);
 
@@ -439,8 +452,16 @@ public class LayaDecisionHead<TModel, TWeight> : Module<TModel> where TModel : s
         ReverseGradTensor<TModel> hidden,
         LayaQuestionType type,
         IReadOnlyList<int> markerPositions,
+        int validLength)
+        => ForwardActLogits(hidden, type, markerPositions, validLength, true);
+
+    /// <summary>Alias for <see cref="ForwardActLogits"/> matching the action-head naming.</summary>
+    public ReverseGradTensor<TModel> ForwardActionLogits(
+        ReverseGradTensor<TModel> hidden,
+        LayaQuestionType type,
+        IReadOnlyList<int> markerPositions,
         int validLength,
-        bool detachSharedRepresentation = true)
+        bool detachSharedRepresentation)
         => ForwardActLogits(hidden, type, markerPositions, validLength, detachSharedRepresentation);
 
     /// <summary>Runs the head over one question's encoder output.</summary>

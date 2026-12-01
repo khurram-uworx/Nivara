@@ -300,11 +300,19 @@ public sealed partial class SilkLayaHeadTrainer : IDisposable
     /// </summary>
     /// <param name="dScorerLogits">The d scorer logits.</param>
     /// <param name="dActLogits">The d act logits.</param>
+    public void Backward(ReadOnlySpan<float> dScorerLogits, ReadOnlySpan<float> dActLogits)
+        => Backward(dScorerLogits, dActLogits, false);
+
+    /// <summary>
+    /// Executes backward.
+    /// </summary>
+    /// <param name="dScorerLogits">The d scorer logits.</param>
+    /// <param name="dActLogits">The d act logits.</param>
     /// <param name="propagateActToShared">
     /// When <see langword="true"/>, propagate action gradients through the pooled row into the shared
     /// type embedding/head stack. Feature-row gradients are ignored because features are host-computed.
     /// </param>
-    public void Backward(ReadOnlySpan<float> dScorerLogits, ReadOnlySpan<float> dActLogits, bool propagateActToShared = false)
+    public void Backward(ReadOnlySpan<float> dScorerLogits, ReadOnlySpan<float> dActLogits, bool propagateActToShared)
     {
         ThrowIfDisposed();
         if (dScorerLogits.Length != currentMarkerCount) throw new ArgumentException("dScorerLogits length mismatch.");
