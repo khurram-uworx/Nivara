@@ -1396,6 +1396,7 @@ Nivara.Silk.SilkQwenGpuRunner.LayerWeights.InputNormW -> nint
 Nivara.Silk.SilkQwenGpuRunner.LayerWeights.KBias -> nint
 Nivara.Silk.SilkQwenGpuRunner.LayerWeights.KLora -> Nivara.Silk.SilkQwenGpuRunner.LoraPair?
 Nivara.Silk.SilkQwenGpuRunner.LayerWeights.LayerWeights(Nivara.Silk.SilkQwenGpuRunner! owner, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, int i) -> void
+Nivara.Silk.SilkQwenGpuRunner.LayerWeights.LayerWeights(Nivara.Silk.SilkQwenGpuRunner! owner, System.Collections.Generic.Dictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors, int i) -> void
 Nivara.Silk.SilkQwenGpuRunner.LayerWeights.LayerWeights(Nivara.Silk.SilkQwenGpuRunner! owner, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, int i) -> void
 Nivara.Silk.SilkQwenGpuRunner.LayerWeights.OLora -> Nivara.Silk.SilkQwenGpuRunner.LoraPair?
 Nivara.Silk.SilkQwenGpuRunner.LayerWeights.PostNormW -> nint
@@ -1441,6 +1442,7 @@ Nivara.Silk.SilkQwenGpuRunner.ResetCache() -> void
 Nivara.Silk.SilkQwenGpuRunner.ResetDecodeProfile() -> void
 Nivara.Silk.SilkQwenGpuRunner.SilkQwenGpuRunner(Nivara.Silk.SilkRuntime! runtime, Nivara.Silk.QwenSilkConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, Nivara.Silk.SilkWeightQuantization quantization = Nivara.Silk.SilkWeightQuantization.None) -> void
 Nivara.Silk.SilkQwenGpuRunner.SilkQwenGpuRunner(Nivara.Silk.SilkRuntime! runtime, Nivara.Silk.QwenSilkConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, Nivara.Silk.SilkWeightQuantization quantization, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256) -> void
+Nivara.Silk.SilkQwenGpuRunner.SilkQwenGpuRunner(Nivara.Silk.SilkRuntime! runtime, Nivara.Silk.QwenSilkConfig! config, System.Collections.Generic.Dictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors, Nivara.Silk.SilkWeightQuantization quantization = Nivara.Silk.SilkWeightQuantization.None) -> void
 Nivara.Silk.SilkQwenGpuRunner.SilkQwenGpuRunner(Nivara.Silk.SilkRuntime! runtime, Nivara.Silk.QwenSilkConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, Nivara.Silk.SilkWeightQuantization quantization = Nivara.Silk.SilkWeightQuantization.None) -> void
 Nivara.Silk.SilkQwenSession
 Nivara.Silk.SilkQwenSession.DeviceDescription.get -> string!
@@ -1554,6 +1556,7 @@ Nivara.Silk.SilkSmolLMGpuRunner.LayerWeights.InputNormW -> nint
 Nivara.Silk.SilkSmolLMGpuRunner.LayerWeights.KBias -> nint
 Nivara.Silk.SilkSmolLMGpuRunner.LayerWeights.KLora -> Nivara.Silk.SilkSmolLMGpuRunner.LoraPair?
 Nivara.Silk.SilkSmolLMGpuRunner.LayerWeights.LayerWeights(Nivara.Silk.SilkSmolLMGpuRunner! owner, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, int i) -> void
+Nivara.Silk.SilkSmolLMGpuRunner.LayerWeights.LayerWeights(Nivara.Silk.SilkSmolLMGpuRunner! owner, System.Collections.Generic.Dictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors, int i) -> void
 Nivara.Silk.SilkSmolLMGpuRunner.LayerWeights.LayerWeights(Nivara.Silk.SilkSmolLMGpuRunner! owner, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, int i) -> void
 Nivara.Silk.SilkSmolLMGpuRunner.LayerWeights.OLora -> Nivara.Silk.SilkSmolLMGpuRunner.LoraPair?
 Nivara.Silk.SilkSmolLMGpuRunner.LayerWeights.PostNormW -> nint
@@ -1599,6 +1602,7 @@ Nivara.Silk.SilkSmolLMGpuRunner.ResetCache() -> void
 Nivara.Silk.SilkSmolLMGpuRunner.ResetDecodeProfile() -> void
 Nivara.Silk.SilkSmolLMGpuRunner.SilkSmolLMGpuRunner(Nivara.Silk.SilkRuntime! runtime, Nivara.Silk.SmolLMConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, Nivara.Silk.SilkWeightQuantization quantization = Nivara.Silk.SilkWeightQuantization.None) -> void
 Nivara.Silk.SilkSmolLMGpuRunner.SilkSmolLMGpuRunner(Nivara.Silk.SilkRuntime! runtime, Nivara.Silk.SmolLMConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, Nivara.Silk.SilkWeightQuantization quantization, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256) -> void
+Nivara.Silk.SilkSmolLMGpuRunner.SilkSmolLMGpuRunner(Nivara.Silk.SilkRuntime! runtime, Nivara.Silk.SmolLMConfig! config, System.Collections.Generic.Dictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors, Nivara.Silk.SilkWeightQuantization quantization = Nivara.Silk.SilkWeightQuantization.None) -> void
 Nivara.Silk.SilkSmolLMGpuRunner.SilkSmolLMGpuRunner(Nivara.Silk.SilkRuntime! runtime, Nivara.Silk.SmolLMConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, Nivara.Silk.SilkWeightQuantization quantization = Nivara.Silk.SilkWeightQuantization.None) -> void
 Nivara.Silk.SilkSmolLMSession
 Nivara.Silk.SilkSmolLMSession.DeviceDescription.get -> string!
@@ -2193,7 +2197,9 @@ readonly Nivara.Silk.SilkModernBertHeadWeights.HiddenM2B -> nint
 readonly Nivara.Silk.SilkModernBertHeadWeights.HiddenM2W -> nint
 readonly Nivara.Silk.SilkModernBertHeadWeights.HiddenW -> nint
 readonly Nivara.Silk.SilkModernBertHeadWeights.NumClasses -> int
+readonly Nivara.Silk.SilkQwenGpuRunner.LayerWeights.F16 -> bool
 readonly Nivara.Silk.SilkQwenGpuRunner.LayerWeights.Int8 -> bool
+readonly Nivara.Silk.SilkSmolLMGpuRunner.LayerWeights.F16 -> bool
 readonly Nivara.Silk.SilkSmolLMGpuRunner.LayerWeights.Int8 -> bool
 required Nivara.Silk.SilkLlamaLoRATrainer.LayerWeights.DownW -> nint
 required Nivara.Silk.SilkLlamaLoRATrainer.LayerWeights.GateW -> nint

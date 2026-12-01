@@ -111,6 +111,7 @@ internal static class SilkKernels
     public const string GemmBiasF16 = "gemm_row4_bias_f16";
     public const string GemmBiasRope = "gemm_row4_bias_rope";
     public const string GemmBiasRopeBf16 = "gemm_row4_bias_rope_bf16";
+    public const string GemmBiasRopeF16 = "gemm_row4_bias_rope_f16";
     public const string GemmReluBf16 = "gemm_row4_relu_bf16";
     public const string GemmReluF16 = "gemm_row4_relu_f16";
     public const string GemmGeluBf16 = "gemm_row4_gelu_bf16";
@@ -123,6 +124,7 @@ internal static class SilkKernels
     public const string GemmQkvF16 = "gemm_row4_qkv_f16";
     // Activation-level BF16 (issue #1102): A and C are BF16 storage, B (weights) BF16.
     public const string GemmBiasBf16Act = "gemm_row4_bias_bf16_act";
+    public const string GemmBiasRopeBf16Act = "gemm_row4_bias_rope_bf16_act";
     public const string GemmGeluBf16Act = "gemm_row4_gelu_bf16_act";
     public const string GemmReluBf16Act = "gemm_row4_relu_bf16_act";
     public const string GemmQkvBf16Act = "gemm_row4_qkv_bf16_act";
@@ -257,7 +259,7 @@ internal static class SilkKernels
     /// <summary>Every kernel the translation unit defines, in build order.</summary>
     public static readonly string[] KernelNames =
     [
-         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvAddInt8, GemmGemvInt8, GemmInt8, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8,
+         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvAddInt8, GemmGemvInt8, GemmInt8, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8,
         DecodeGqaAttentionOprojFused,
         Conv2d, Conv2dBf16, Conv2dF16, BatchNormEval, Relu, Relu6, MaxPool2d, AdaptiveAvgPool2d,
         GroupedHashReducePartial, GroupedMultiStatReducePartial, RollingMean, RollingMax, RollingMin,
@@ -1270,6 +1272,56 @@ internal static class SilkKernels
         {
             __local float sout[TILE * TILECOLS];
             GEMM_ROW4_ACCUMULATE_BF16
+            uint ropeHalf = headDim >> 1;
+            uint colInTile0 = y * BLOCK;
+            float v0 = (c0 < bCols) ? a0 + (hasBias != 0u ? bias[c0] : 0.0f) : 0.0f;
+            float v1 = (c1 < bCols) ? a1 + (hasBias != 0u ? bias[c1] : 0.0f) : 0.0f;
+            float v2 = (c2 < bCols) ? a2 + (hasBias != 0u ? bias[c2] : 0.0f) : 0.0f;
+            float v3 = (c3 < bCols) ? a3 + (hasBias != 0u ? bias[c3] : 0.0f) : 0.0f;
+            sout[x + (colInTile0 + 0u) * TILE] = v0;
+            sout[x + (colInTile0 + 1u) * TILE] = v1;
+            sout[x + (colInTile0 + 2u) * TILE] = v2;
+            sout[x + (colInTile0 + 3u) * TILE] = v3;
+            barrier(CLK_LOCAL_MEM_FENCE);
+            if (outRow < aRows && colInTile0 < ropeHalf) {
+                uint pos = (uint)posIds[outRow];
+                uint base = pos * ropeHalf;
+                uint rowBase = outRow * bCols + colBase;
+                for (uint w = 0u; w < 4u; ++w) {
+                    uint ci = colInTile0 + w;
+                    uint loCol = colBase + ci;
+                    uint hiCol = loCol + ropeHalf;
+                    if (loCol < bCols && hiCol < bCols) {
+                        float lo = sout[x + ci * TILE];
+                        float hi = sout[x + (ci + ropeHalf) * TILE];
+                        float co = cosTab[base + ci];
+                        float si = sinTab[base + ci];
+                        c[rowBase + ci] = lo * co - hi * si;
+                        c[rowBase + ci + ropeHalf] = lo * si + hi * co;
+                    } else if (loCol < bCols) {
+                        c[rowBase + ci] = sout[x + ci * TILE];
+                    }
+                }
+            }
+        }
+
+        __kernel void gemm_row4_bias_rope_f16(
+            __global const float* a,
+            __global const ushort* b,
+            __global float* c,
+            __global const float* bias,
+            __global const int* posIds,
+            __global const float* cosTab,
+            __global const float* sinTab,
+            const uint aRows,
+            const uint aCols,
+            const uint bCols,
+            const uint numHeads,
+            const uint headDim,
+            const uint hasBias)
+        {
+            __local float sout[TILE * TILECOLS];
+            GEMM_ROW4_ACCUMULATE_F16
             uint ropeHalf = headDim >> 1;
             uint colInTile0 = y * BLOCK;
             float v0 = (c0 < bCols) ? a0 + (hasBias != 0u ? bias[c0] : 0.0f) : 0.0f;
@@ -6968,6 +7020,56 @@ internal static class SilkKernels
             }
         }
 
+        __kernel void gemm_row4_bias_rope_bf16_act(
+            __global const ushort* a,
+            __global const ushort* b,
+            __global ushort* c,
+            __global const float* bias,
+            __global const int* posIds,
+            __global const float* cosTab,
+            __global const float* sinTab,
+            const uint aRows,
+            const uint aCols,
+            const uint bCols,
+            const uint numHeads,
+            const uint headDim,
+            const uint hasBias)
+        {
+            __local float sout[TILE * TILECOLS];
+            GEMM_ROW4_ACCUMULATE_BF16_ACT
+            uint ropeHalf = headDim >> 1;
+            uint colInTile0 = y * BLOCK;
+            float v0 = (c0 < bCols) ? a0 + (hasBias != 0u ? bias[c0] : 0.0f) : 0.0f;
+            float v1 = (c1 < bCols) ? a1 + (hasBias != 0u ? bias[c1] : 0.0f) : 0.0f;
+            float v2 = (c2 < bCols) ? a2 + (hasBias != 0u ? bias[c2] : 0.0f) : 0.0f;
+            float v3 = (c3 < bCols) ? a3 + (hasBias != 0u ? bias[c3] : 0.0f) : 0.0f;
+            sout[x + (colInTile0 + 0u) * TILE] = v0;
+            sout[x + (colInTile0 + 1u) * TILE] = v1;
+            sout[x + (colInTile0 + 2u) * TILE] = v2;
+            sout[x + (colInTile0 + 3u) * TILE] = v3;
+            barrier(CLK_LOCAL_MEM_FENCE);
+            if (outRow < aRows && colInTile0 < ropeHalf) {
+                uint pos = (uint)posIds[outRow];
+                uint base = pos * ropeHalf;
+                uint rowBase = outRow * bCols + colBase;
+                for (uint w = 0u; w < 4u; ++w) {
+                    uint ci = colInTile0 + w;
+                    uint loCol = colBase + ci;
+                    uint hiCol = loCol + ropeHalf;
+                    if (loCol < bCols && hiCol < bCols) {
+                        float lo = sout[x + ci * TILE];
+                        float hi = sout[x + (ci + ropeHalf) * TILE];
+                        float co = cosTab[base + ci];
+                        float si = sinTab[base + ci];
+                        c[rowBase + ci] = (ushort)(as_uint(lo * co - hi * si) >> 16);
+                        c[rowBase + ci + ropeHalf] = (ushort)(as_uint(lo * si + hi * co) >> 16);
+                    } else if (loCol < bCols) {
+                        c[rowBase + ci] = (ushort)(as_uint(sout[x + ci * TILE]) >> 16);
+                    }
+                }
+            }
+        }
+
         __kernel void gemm_row4_gelu_bf16_act(
             __global const ushort* a,
             __global const ushort* b,
@@ -8190,6 +8292,9 @@ internal static class SilkKernels
                 if (avail > 3u) c[col + 3u] = a3 + residual[col + 3u];
             }
         }
+
+        #endif
+
         /* INT8 block-32 quantized decode kernels (issue #1469). Symmetric, no zero point, one F32
            scale per 32 input rows per output column. Weight storage is char (int8); dequant
            happens in registers: (float)weight * scale. F32 accumulators. */
@@ -8476,6 +8581,7 @@ internal static class SilkKernels
             if (avail > 3u) c[col + 3u] = a3 + residual[col + 3u];
         }
 
+        #ifdef SILK_SUBGROUPS
         /* INT8 subgroup gemm_gemv_add */
         __kernel void gemm_gemv_add_subgroup_int8(
             __global const float* a,
@@ -8540,6 +8646,8 @@ internal static class SilkKernels
                 if (avail > 3u) c[sgCol + 3u] = a3r + residual[sgCol + 3u];
             }
         }
+
+        #endif
 
         /* Fused decode RMSNorm + Q/K/V GEMV + half-split RoPE on Q/K (#1461), INT8 weights. */
         __kernel void rms_norm_gemv_int8_rope(
@@ -8962,6 +9070,7 @@ internal static class SilkKernels
             if (avail > 3u) logits[col+3u] = a3;
         }
 
+        #ifdef SILK_SUBGROUPS
         /* INT8 subgroup rms_norm_gemv */
         __kernel void rms_norm_gemv_subgroup_int8(
             __global const float* x,
