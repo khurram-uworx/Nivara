@@ -999,7 +999,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         if (lora is not null && (loraTmpBuf == 0 || loraOutBuf == 0))
             throw new InvalidOperationException("LoRA scratch buffers are not allocated.");
 
-        SilkLoraDecodeOps.GemmWithLora(runtime, GemmBase, input, baseWeight, baseScale, baseNumBlocks, lora?.A ?? 0, lora?.B ?? 0, loraRank, loraScale, loraTmpBuf, output, rows, inFeatures, outFeatures);
+        SilkLoraDecodeOps.GemmWithLora(runtime, GemmBase, input, baseWeight, baseScale, baseNumBlocks, lora?.A ?? 0, lora?.B ?? 0, loraRank, loraScale, loraTmpBuf, output, rows, inFeatures, outFeatures, bf16Weights, int8Weights);
     }
 
     void GemmWithLora(nint input, nint baseWeight, LoraPair? lora, nint output, int rows, int inFeatures, int outFeatures)
@@ -1049,7 +1049,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         if (loraTmpBuf == 0 || loraOutBuf == 0)
             throw new InvalidOperationException("LoRA scratch buffers are not allocated.");
 
-        SilkLoraDecodeOps.RmsNormGemvWithLora(runtime, GemmBase, normed.Handle, x, gamma, slots, loraA, loraB, hasBias, aRows, aCols, eps, loraRank, loraScale, loraTmpBuf);
+        SilkLoraDecodeOps.RmsNormGemvWithLora(runtime, GemmBase, normed.Handle, x, gamma, slots, loraA, loraB, hasBias, aRows, aCols, eps, loraRank, loraScale, loraTmpBuf, bf16Weights, int8Weights);
     }
 
     bool TryRmsNormGemvQkvRope(

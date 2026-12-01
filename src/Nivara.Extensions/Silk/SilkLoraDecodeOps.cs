@@ -32,10 +32,35 @@ internal static class SilkLoraDecodeOps
         nint output,
         int rows,
         int inFeatures,
-        int outFeatures)
+        int outFeatures,
+        bool bf16Weights,
+        bool int8Weights)
     {
+        if (loraA == 0)
+        {
+            gemm(input, baseWeight, baseScale, output, rows, inFeatures, outFeatures, baseNumBlocks);
+            return;
+        }
+
+        // True single-kernel base+LoRA GEMV fusion (#1546): decode rows==1, rank within local-mem cap.
+        if (rows == 1 && loraRank > 0 && loraRank <= SilkKernels.MaxLoraRank)
+        {
+            if (int8Weights)
+            {
+                SilkLauncher.GemmGemvLoraInt8(runtime, input, baseWeight, baseScale, loraA, loraB, output, loraScale, inFeatures, outFeatures, loraRank, baseNumBlocks);
+                return;
+            }
+            if (bf16Weights)
+            {
+                SilkLauncher.GemmGemvLoraBf16(runtime, input, baseWeight, loraA, loraB, output, loraScale, inFeatures, outFeatures, loraRank);
+                return;
+            }
+
+            SilkLauncher.GemmGemvLora(runtime, input, baseWeight, loraA, loraB, output, loraScale, inFeatures, outFeatures, loraRank);
+            return;
+        }
+
         gemm(input, baseWeight, baseScale, output, rows, inFeatures, outFeatures, baseNumBlocks);
-        if (loraA == 0) return;
         if (loraTmpBuf == 0)
             throw new InvalidOperationException("LoRA scratch buffer is not allocated.");
 
@@ -88,7 +113,9 @@ internal static class SilkLoraDecodeOps
         float eps,
         int loraRank,
         float loraScale,
-        nint loraTmpBuf)
+        nint loraTmpBuf,
+        bool bf16Weights,
+        bool int8Weights)
     {
         SilkLauncher.RmsNorm(runtime, x, gamma, normed, rows, cols, eps);
         int numBlocks = (cols + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
@@ -97,7 +124,7 @@ internal static class SilkLoraDecodeOps
             var s = slots[i];
             nint a = i < loraA.Length ? loraA[i] : 0;
             nint b = i < loraB.Length ? loraB[i] : 0;
-            GemmWithLora(runtime, gemm, normed, s.Weight, s.Scale, numBlocks, a, b, loraRank, loraScale, loraTmpBuf, s.Output, rows, cols, s.Cols);
+            GemmWithLora(runtime, gemm, normed, s.Weight, s.Scale, numBlocks, a, b, loraRank, loraScale, loraTmpBuf, s.Output, rows, cols, s.Cols, bf16Weights, int8Weights);
             if (hasBias && s.Bias != 0)
                 SilkLauncher.AddBias(runtime, s.Output, s.Bias, s.Output, rows, s.Cols);
         }
@@ -194,6 +221,18 @@ internal static class SilkLoraDecodeOps
         else
         {
             SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads, numKvHeads, headDim, scale);
+        }
+
+        // True single-kernel base+residual+LoRA GEMV fusion (#1546).
+        if (loraRank > 0 && loraRank <= SilkKernels.MaxLoraRank)
+        {
+            if (int8Weights)
+                SilkLauncher.GemmGemvAddLoraInt8(runtime, contextScratch, wo, woScale, loraA, loraB, outBuf, residual, loraScale, qDim, hiddenDim, loraRank, woNumBlocks);
+            else if (bf16Weights)
+                SilkLauncher.GemmGemvAddLoraBf16(runtime, contextScratch, wo, loraA, loraB, outBuf, residual, loraScale, qDim, hiddenDim, loraRank);
+            else
+                SilkLauncher.GemmGemvAddLora(runtime, contextScratch, wo, loraA, loraB, outBuf, residual, loraScale, qDim, hiddenDim, loraRank);
+            return;
         }
 
         if (int8Weights)
@@ -296,8 +335,8 @@ internal static class SilkLoraDecodeOps
         {
             // Gate/up LoRA deltas are pre-SwiGLU: silu(gate+Δgate)*(up+Δup).
             SilkLauncher.RmsNorm(runtime, x, gamma, normed, 1, hidden, eps);
-            GemmWithLora(runtime, gemm, normed, wg, wgScale, wgNumBlocks, gateLoraA, gateLoraB, loraRank, loraScale, loraTmpBuf, gate, 1, hidden, inter);
-            GemmWithLora(runtime, gemm, normed, wu, wuScale, wuNumBlocks, upLoraA, upLoraB, loraRank, loraScale, loraTmpBuf, up, 1, hidden, inter);
+            GemmWithLora(runtime, gemm, normed, wg, wgScale, wgNumBlocks, gateLoraA, gateLoraB, loraRank, loraScale, loraTmpBuf, gate, 1, hidden, inter, bf16Weights, int8Weights);
+            GemmWithLora(runtime, gemm, normed, wu, wuScale, wuNumBlocks, upLoraA, upLoraB, loraRank, loraScale, loraTmpBuf, up, 1, hidden, inter, bf16Weights, int8Weights);
             SilkLauncher.SwiGlu(runtime, gate, up, mlp, 1, inter);
         }
 
@@ -309,6 +348,18 @@ internal static class SilkLoraDecodeOps
                 SilkLauncher.GemmGemvAddSubgroupBf16(runtime, mlp, wd, outBuf, residual, inter, hidden);
             else
                 SilkLauncher.GemmGemvAddSubgroup(runtime, mlp, wd, outBuf, residual, inter, hidden);
+            return;
+        }
+
+        // True single-kernel base+residual+LoRA GEMV fusion (#1546).
+        if (loraRank > 0 && loraRank <= SilkKernels.MaxLoraRank)
+        {
+            if (int8Weights)
+                SilkLauncher.GemmGemvAddLoraInt8(runtime, mlp, wd, wdScale, downLoraA, downLoraB, outBuf, residual, loraScale, inter, hidden, loraRank, wdNumBlocks);
+            else if (bf16Weights)
+                SilkLauncher.GemmGemvAddLoraBf16(runtime, mlp, wd, downLoraA, downLoraB, outBuf, residual, loraScale, inter, hidden, loraRank);
+            else
+                SilkLauncher.GemmGemvAddLora(runtime, mlp, wd, downLoraA, downLoraB, outBuf, residual, loraScale, inter, hidden, loraRank);
             return;
         }
 

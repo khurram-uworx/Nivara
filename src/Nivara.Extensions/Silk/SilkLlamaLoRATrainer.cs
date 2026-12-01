@@ -921,9 +921,20 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
 
     void GemmWithLora(nint input, nint baseWeight, LoraPair? lora, nint output, int rows, int inFeatures, int outFeatures)
     {
-        SilkLauncher.Gemm(runtime, input, baseWeight, output, rows, inFeatures, outFeatures);
-        if (lora is null) return;
+        if (lora is null)
+        {
+            SilkLauncher.Gemm(runtime, input, baseWeight, output, rows, inFeatures, outFeatures);
+            return;
+        }
 
+        // True single-kernel base+LoRA GEMV fusion (#1546) for decode rows==1.
+        if (rows == 1 && options.Rank <= SilkKernels.MaxLoraRank)
+        {
+            SilkLauncher.GemmGemvLora(runtime, input, baseWeight, lora.A, lora.B, output, loraScale, inFeatures, outFeatures, options.Rank);
+            return;
+        }
+
+        SilkLauncher.Gemm(runtime, input, baseWeight, output, rows, inFeatures, outFeatures);
         SilkLauncher.Gemm(runtime, input, lora.A, loraTmpBuf, rows, inFeatures, options.Rank);
         if (rows == 1)
             SilkLauncher.GemmGemvScaledAdd(runtime, loraTmpBuf, lora.B, output, loraScale, options.Rank, outFeatures);
