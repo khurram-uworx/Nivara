@@ -49,6 +49,12 @@ Encoder weights stay frozen by construction (only head params are in the optimiz
 the showcase asserts the encoder is byte-identical before/after. Narrow dtypes and
 partial encoder unfreezing are out of scope for now.
 
+**Training parity decision (#1568):** this workflow is recorded as
+`Supported (best-effort / documented limits)` in [`docs/SILK-PARITY.md`](SILK-PARITY.md).
+CPU and Silk sample entrypoints exist, but dedicated `SilkModernBertHeadTrainer` parity/smoke
+tests were not found in the #1568 audit (grep-based). Do not treat this as blanket release
+certification; follow #1569/follow-up issues for evidence/gate enumeration.
+
 ## Library features used
 
 | Capability | Where exercised |

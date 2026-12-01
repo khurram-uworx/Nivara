@@ -68,4 +68,4 @@ Matrix rows tagged #1568: 45 (GPU text classifiers, training-adjacent note), 52-
 ## GitHub issues log
 
 - [ ] #1568 — Silk training parity decisions for non-LoRA trainers (this work)
-- [ ] Follow-ups discovered during execution will be created immediately and recorded here.
+- [ ] #1581 — Silk ModernBERT head trainer: add dedicated CPU↔Silk parity/smoke tests (follow-up, created during #1568)

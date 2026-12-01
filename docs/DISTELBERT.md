@@ -81,6 +81,18 @@ The BERT-family models were the first text models in the sample. They surfaced:
 | SST-2 | compare vs HuggingFace | max abs logit diff 9.5e-7, argmax 8/8 |
 | SST-2 bf16 | compare vs HuggingFace | argmax 8/8, max abs logit diff ~0.33 |
 
+## Training / fine-tuning parity (#1568)
+
+DistilBERT/SST-2 fine-tuning is a claimed Silk training workflow, but the parity claim is
+**bounded** (not blanket release certification). CPU and Silk workflows are exposed through
+`samples/NivaraFineTuning` (`--mode train/eval/predict`, with `--silk` selecting the Silk path).
+The Silk trainer is `SilkDistilBertTrainer` (`src/Nivara.Extensions/Silk/SilkDistilBertTrainer*.cs`).
+
+Evidence currently recorded in [`docs/SILK-PARITY.md`](SILK-PARITY.md): GPU-gated F32/BF16/BF16-true
+parity and smoke tests under `tests/Nivara.Tests/Gpu/SilkDistilBertTrainer*Tests.cs`, plus
+`docs/SILK.md` §13e. Device/driver/precision coverage and release-evidence capture remain bounded;
+see #1569 for gate/evidence enumeration.
+
 ## Narrow-precision inference (BFloat16 / Half)
 
 Every transformer model in this sample is generic over the compute dtype `T : IFloatingPointIeee754<T>`, so it runs in F32, BFloat16, or Half (fp16). See [docs/BFLOAT16.md](BFLOAT16.md) for engine-level details.

@@ -1063,6 +1063,22 @@ reduction over the same causal window, so the subsequent `attention_backward_dq`
 consistent with causal masking. Launched via `SilkLauncher.CausalAttentionBackwardPrep(...)` with
 the same buffer/argument order as the non-causal prep. F32 only.
 
+## 13j. Non-LoRA head/trainer parity decisions (#1568)
+
+#1568 records explicit training parity decisions for Silk trainers outside the Qwen/SmolLM LoRA
+path (#1566). The source-of-truth matrix is [`docs/SILK-PARITY.md`](SILK-PARITY.md); this section
+summarizes the current decisions and evidence boundaries.
+
+| Trainer | CPU workflow | Silk path | Evidence | Status / limits |
+|---|---|---|---|---|
+| `SilkDistilBertTrainer` | `samples/NivaraFineTuning` CPU `train/eval/predict`; CPU AutoDiff/module paths per repo history | `src/Nivara.Extensions/Silk/SilkDistilBertTrainer*.cs` | `SilkDistilBertTrainerTests`, Bf16/Bf16True parity+smoke tests; `docs/SILK.md` §13e | Supported (best-effort / documented limits). GPU-gated; device/driver/precision evidence is bounded; not blanket release certification. |
+| `SilkLayaHeadTrainer` | `samples/NivaraInference/Laya.Train.cs::RunTrain` (CPU AutoDiff counterpart) | `src/Nivara.Extensions/Silk/SilkLayaHeadTrainer*.cs` | `SilkLayaHeadTrainerTests`, Bf16 parity/smoke tests; sample CPU/Silk train paths; `NivaraChat` `RagAdaptiveEvalMode.SilkUpdate` | Supported (best-effort / documented limits). Head-only workflow; GPU-gated evidence; not blanket release certification. |
+| `SilkModernBertHeadTrainer` | `samples/NivaraInference/ModernBert.TrainHead.cs::RunTrainHead` | `src/Nivara.Extensions/Silk/SilkModernBertHeadTrainer.cs` | Sample CPU/Silk head-training paths; `docs/MODERNBERT.md` fine-tuning section. No dedicated `SilkModernBertHeadTrainer*Tests.cs` found in #1568 audit (grep-based) | Supported (best-effort / documented limits). Evidence is currently sample/doc-level; dedicated parity/smoke tests and gate enumeration are follow-up work (#1569/follow-up issue). |
+| `SilkTinyShakespeareTrainer` | `samples/NivaraChat/Transformer/BatchedTransformer.cs` / `TransformerMode` CPU training path | `src/Nivara.Extensions/Silk/SilkTinyShakespeareTrainer.cs` | `SilkTinyShakespeareTrainerTests` (forward/grad/step/save-load parity vs CPU); `docs/SILK.md` §13g | Supported (best-effort / documented limits). Small F32 demo scope; GPU-gated evidence; not blanket release certification. |
+
+Non-*Trainer training-adjacent surfaces (e.g. GPU text classifier train/predict seams) are tracked
+separately in the matrix and are not implicitly covered by the trainer decisions above.
+
 ## 13f. Retrieval fusion (`RagLearnMode`, #915)
 
 `SilkRetrievalTrainer` (`samples/NivaraChat/Helpers/SilkRetrievalTrainer.cs`) trains the
