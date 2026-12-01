@@ -53,6 +53,9 @@ internal static class DocsCoveragePins
     /// markdown reference count is 536 on main; pin updated to match current repository state.
     /// +66 for #1556: docs/SILK-PARITY.md parity matrix adds markdown doc references (cross-links,
     /// table references, and reference section entries).
+    /// +36 for #1563: CLI/sample CPU vs Silk coverage inventory in docs/SILK-PARITY.md adds markdown
+    /// doc references (docs/SILK.md, DISTELBERT.md, MODERNBERT.md, DECISION-MODELS.md, SMOLLM.md,
+    /// QWEN.md, VISION.md, LORA.md, sample README/code paths cited as evidence pointers).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 602;
+    internal const int ExpectedDocumentReferenceCount = 638;
 }
