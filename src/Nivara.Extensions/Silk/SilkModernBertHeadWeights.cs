@@ -145,9 +145,23 @@ public sealed class SilkModernBertHeadWeights : IDisposable
     public Dictionary<string, (float[] Data, int[] Shape)> Export()
     {
         var dict = new Dictionary<string, (float[] Data, int[] Shape)>();
-        dict["head.hidden.weight"] = (runtime.Download(HiddenW, HiddenDim * HiddenDim), new[] { HiddenDim, HiddenDim });
+        // Device Gemm layout is [K,N]=[in,out]; export checkpoints as [N,K]=[out,in] for LoadLinear compatibility.
+        var hwDev = runtime.Download(HiddenW, HiddenDim * HiddenDim);
+        var hw = new float[HiddenDim * HiddenDim];
+        for (int k = 0; k < HiddenDim; k++)
+            for (int n = 0; n < HiddenDim; n++)
+                hw[n * HiddenDim + k] = hwDev[k * HiddenDim + n];
+        dict["head.hidden.weight"] = (hw, new[] { HiddenDim, HiddenDim });
+
         dict["head.hidden.bias"] = (runtime.Download(HiddenB, HiddenDim), new[] { HiddenDim });
-        dict["head.classifier.weight"] = (runtime.Download(ClassW, NumClasses * HiddenDim), new[] { NumClasses, HiddenDim });
+
+        var cwDev = runtime.Download(ClassW, NumClasses * HiddenDim);
+        var cw = new float[NumClasses * HiddenDim];
+        for (int k = 0; k < HiddenDim; k++)
+            for (int n = 0; n < NumClasses; n++)
+                cw[n * HiddenDim + k] = cwDev[k * NumClasses + n];
+        dict["head.classifier.weight"] = (cw, new[] { NumClasses, HiddenDim });
+
         dict["head.classifier.bias"] = (runtime.Download(ClassB, NumClasses), new[] { NumClasses });
         return dict;
     }

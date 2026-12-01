@@ -49,11 +49,14 @@ Encoder weights stay frozen by construction (only head params are in the optimiz
 the showcase asserts the encoder is byte-identical before/after. Narrow dtypes and
 partial encoder unfreezing are out of scope for now.
 
-**Training parity decision (#1568):** this workflow is recorded as
+**Training parity decision (#1568, updated by #1581):** this workflow is recorded as
 `Supported (best-effort / documented limits)` in [`docs/SILK-PARITY.md`](SILK-PARITY.md).
-CPU and Silk sample entrypoints exist, but dedicated `SilkModernBertHeadTrainer` parity/smoke
-tests were not found in the #1568 audit (grep-based). Do not treat this as blanket release
-certification; follow #1569/follow-up issues for evidence/gate enumeration.
+Dedicated GPU-gated tests exist in `tests/Nivara.Tests/Gpu/SilkModernBertHeadTrainerTests.cs`
+(forward logits parity vs CPU `ModernBertClassificationHead`, backward+Adam+export reload smoke,
+and Silk-behavioral one-step weight consistency). Full training-step parity against the CPU
+`GeluExact` path is **not** claimed: `SilkModernBertHeadTrainer.Backward` currently uses a
+relu-like GELU derivative (tracked in #1583). Do not treat this as blanket release certification;
+follow #1569/#1583 for remaining evidence/boundary work.
 
 ## Library features used
 

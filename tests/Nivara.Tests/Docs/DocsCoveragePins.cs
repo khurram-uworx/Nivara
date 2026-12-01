@@ -65,6 +65,8 @@ internal static class DocsCoveragePins
     /// +15 for #1568: training parity decision docs and temporary TODO.md plan add widened-scope
     /// markdown references (SILK-PARITY/SILK/DISTELBERT/DECISION-MODELS/MODERNBERT cross-links and
     /// plan references; TODO.md portion re-adjusted on removal).
+    /// +1 for #1581: SILK-PARITY.md and MODERNBERT.md training-evidence updates add one widened-scope
+    /// markdown reference.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 654;
+    internal const int ExpectedDocumentReferenceCount = 655;
 }
