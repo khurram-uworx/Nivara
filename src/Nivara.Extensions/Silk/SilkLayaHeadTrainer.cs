@@ -68,6 +68,7 @@ public sealed partial class SilkLayaHeadTrainer : IDisposable
     readonly nint dMarkerHidden;
     readonly nint dScorerHidden;
     readonly nint dActTmp;
+    readonly nint dActRow;
 
     // saved metadata
     int currentSeqLen;
@@ -176,6 +177,7 @@ public sealed partial class SilkLayaHeadTrainer : IDisposable
         dMarkerHidden = Alloc(markerCap);
         dScorerHidden = Alloc(markerCap);
         dActTmp = Alloc(actHidden);
+        dActRow = Alloc(hiddenDim + LayaHeadOutput.FeatureCount);
     }
 
     /// <summary>Gets device name.</summary>
@@ -298,7 +300,11 @@ public sealed partial class SilkLayaHeadTrainer : IDisposable
     /// </summary>
     /// <param name="dScorerLogits">The d scorer logits.</param>
     /// <param name="dActLogits">The d act logits.</param>
-    public void Backward(ReadOnlySpan<float> dScorerLogits, ReadOnlySpan<float> dActLogits)
+    /// <param name="propagateActToShared">
+    /// When <see langword="true"/>, propagate action gradients through the pooled row into the shared
+    /// type embedding/head stack. Feature-row gradients are ignored because features are host-computed.
+    /// </param>
+    public void Backward(ReadOnlySpan<float> dScorerLogits, ReadOnlySpan<float> dActLogits, bool propagateActToShared = false)
     {
         ThrowIfDisposed();
         if (dScorerLogits.Length != currentMarkerCount) throw new ArgumentException("dScorerLogits length mismatch.");
@@ -320,6 +326,8 @@ public sealed partial class SilkLayaHeadTrainer : IDisposable
         SilkLauncher.GeluBackward(runtime, dActTmp, actHiddenPre, dActTmp, actHidden);
         SilkLauncher.GemmTn(runtime, actRow, dActTmp, weights.ActInW.Gradient.Handle, actInDim, 1, actHidden);
         SilkLauncher.ColSum(runtime, dActTmp, weights.ActInB.Gradient.Handle, 1, actHidden, 1f);
+        if (propagateActToShared)
+            GemmNtW(dActTmp, weights.ActInW.Handle, dActRow, 1, actHidden, actInDim);
 
         SilkLauncher.GemmTn(runtime, markerScoredOut, scorerLogitsBuf, weights.ScorerOutW.Gradient.Handle, hiddenDim, k, 1);
         SilkLauncher.ColSum(runtime, scorerLogitsBuf, weights.ScorerOutB.Gradient.Handle, k, 1, 1f);
@@ -343,6 +351,12 @@ public sealed partial class SilkLayaHeadTrainer : IDisposable
                 int pos = currentMarkers[i];
                 for (int h = 0; h < hiddenDim; h++)
                     cur[pos * hiddenDim + h] += dh[i * hiddenDim + h];
+            }
+            if (propagateActToShared)
+            {
+                float[] dAct = runtime.Download(dActRow, actInDim);
+                for (int h = 0; h < hiddenDim; h++)
+                    cur[h] += dAct[h];
             }
             runtime.Upload(dCur, cur);
         }
