@@ -10,13 +10,16 @@ internal static class DocsCoveragePins
     /// Count of citations found repository-wide. Pinned deliberately: see the coverage test.
     /// +4 for #1553: SILK.md LoRA-aware decode capability matrix cites SilkLoraDecodeOps
     /// DecodeOproj/MlpBlock/RmsNormGemvWithLora/GemmWithLora.
+    /// +2 for #1568: training parity decision docs add symbol citations in docs/TODO.md plan
+    /// (temporary; re-adjusted when TODO.md is removed at G2).
     /// </summary>
-    internal const int ExpectedCitationCount = 126;
+    internal const int ExpectedCitationCount = 128;
 
     /// <summary>
     /// Count of documents carrying at least one citation. Pinned deliberately.
+    /// +1 for #1568: temporary docs/TODO.md plan carries symbol citations (re-adjusted on removal).
     /// </summary>
-    internal const int ExpectedCitedDocumentCount = 20;
+    internal const int ExpectedCitedDocumentCount = 21;
 
     /// <summary>
     /// Documents in scope: the <c>*.md</c> files at the repository root plus the reader-facing
@@ -30,8 +33,9 @@ internal static class DocsCoveragePins
     /// Source citations discovered across the narrowed markdown scope, in both forms: the
     /// symbol-anchored and the line-number form. Pinned deliberately.
     /// +4 for #1553: SILK.md LoRA-aware decode capability matrix code citations.
+    /// +2 for #1568: temporary docs/TODO.md plan code citations (re-adjusted on removal).
     /// </summary>
-    internal const int ExpectedCodeCitationCount = 57;
+    internal const int ExpectedCodeCitationCount = 59;
 
     /// <summary>
     /// <c>docs/…md</c> references discovered across the widened scope. Pinned deliberately.
@@ -58,6 +62,9 @@ internal static class DocsCoveragePins
     /// QWEN.md, VISION.md, LORA.md, sample README/code paths cited as evidence pointers).
     /// +1 for #1567: Silk API consistency parity-matrix rows add one widened-scope markdown
     /// document reference in docs/SILK-PARITY.md.
+    /// +15 for #1568: training parity decision docs and temporary TODO.md plan add widened-scope
+    /// markdown references (SILK-PARITY/SILK/DISTELBERT/DECISION-MODELS/MODERNBERT cross-links and
+    /// plan references; TODO.md portion re-adjusted on removal).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 639;
+    internal const int ExpectedDocumentReferenceCount = 654;
 }
