@@ -11,7 +11,7 @@
     <PackageValidationBaselineVersion>1.5.4</PackageValidationBaselineVersion>
     <PackageId>Nivara</PackageId>
     <Description>High-performance columnar DataFrame library for .NET</Description>
-    <PackageReleaseNotes>v1.5.4: Silk/OpenCL decode performance (subgroup GEMV, K-split, vload4, Option B MLP fusion, quantized INT8 block-32 decode weights), LoRA/SLM fine-tuning showcase (Qwen2.5/SmolLM causal-LM LoRA training on CPU and Silk iGPU, adapter bundles, ft-eval), autodiff freeze mechanism, Nivara.Samples loading helpers, plus docs consolidation. See CHANGELOG.md.</PackageReleaseNotes>
+    <PackageReleaseNotes>v1.5.5: Silk/OpenCL kernel fusions (RoPE, SwiGLU, RMSNorm+residual, matmul/LoRA epilogues, fused base+LoRA GEMV, LoRA-aware decode, flash-decode KV-split), chunked Llama LoRA CE, CausalGqa backward, vision narrow precision, Laya joint representation, ModernBERT head trainer parity, packaging hygiene (CS1591, package validation, SDK pin, CPM), public API gate (ADR-011) internalizing query-planning types, and release/benchmark tooling hardening. See CHANGELOG.md.</PackageReleaseNotes>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NoWarn>$(NoWarn);SYSLIB5001</NoWarn>
   </PropertyGroup>

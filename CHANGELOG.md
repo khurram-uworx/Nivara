@@ -2,24 +2,52 @@
 
 All notable changes to Nivara are documented here. Released versions are published to NuGet via the tag-triggered CD workflow (`v*` tags on `main`).
 
-## [Unreleased]
+## [1.5.5] - 2026-12-02
 
 ### Added
 
-- Public API compatibility gate (#1165): `Microsoft.CodeAnalysis.PublicApiAnalyzers` with
-  `PublicAPI.Shipped.txt`/`PublicAPI.Unshipped.txt` baselines for `Nivara` and
+- **Public API compatibility gate** (#1165, ADR-011): `Microsoft.CodeAnalysis.PublicApiAnalyzers`
+  with `PublicAPI.Shipped.txt`/`PublicAPI.Unshipped.txt` baselines for `Nivara` and
   `Nivara.Extensions`, alongside existing package validation. Public API additions/removals/changes
   now require explicit baseline updates.
-- ADR-011 records the public API gate and planning-surface decision.
-- Silk Llama LoRA training (#1457): chunked LM-head projection + prompt-masked cross-entropy
-  in `SilkLlamaLoRATrainer` avoids persistent full `[seq, vocab]` device logits/dLogits
-  buffers (Qwen ~152k vocab). Two-pass vocab-chunk CE (max/sumexp merge, then dLogits/dNormed
-  accumulation) with configurable `ChunkVocab` (default 8192) and chunk-boundary parity tests.
-- Silk flash-decode decode attention knob (#1497): `decode_gqa_attention_splitkv_partial` and
-  `decode_gqa_attention_splitkv_reduce` kernels, `SilkFlashDecodeMode` / launcher overloads, and
-  SmolLM/Qwen runner+session plumbing. Default remains split decode; `On` is an explicit knob and
-  fails loudly on impossible/unsound configs. NivaraInference exposes `--flash-decode on|off` and
-  `--flash-decode-kv-chunk N` for Silk smollm/qwen paths.
+- **Packaging hygiene** (#1164, #1176): CS1591 enforced for `src` projects with XML docs shipped
+  in packages, package metadata/validation enabled in CI/CD, `global.json` SDK pin, centralized
+  package versions via CPM, and `src` lock files with locked-mode restore.
+- **Silk flash-decode** (#1497): KV-split decode attention (`decode_gqa_attention_splitkv_partial`
+  / `reduce`) with `SilkFlashDecodeMode`, SmolLM/Qwen runner+session plumbing, and NivaraInference
+  `--flash-decode on|off` / `--flash-decode-kv-chunk N`. Default remains split decode; `On` fails
+  loudly on impossible/unsound configs.
+- **Silk chunked Llama LoRA CE** (#1457): chunked LM-head projection + prompt-masked
+  cross-entropy in `SilkLlamaLoRATrainer` avoids persistent full `[seq, vocab]` device
+  logits/dLogits buffers (Qwen ~152k vocab). Two-pass vocab-chunk CE with configurable
+  `ChunkVocab` (default 8192) and chunk-boundary parity tests.
+- **Silk Lora decode/projection fusions**: fused base+LoRA GEMV for decode projections (#1546);
+  LoRA-aware decode MLP/O-proj fusion re-enabled with unsupported int8 guard (#1545); bf16/int8
+  LoRA-aware decode composition (#1553); LoRA-composed Q/K GemmBiasRope prefill path with
+  F16/Bf16Act kernels/dispatch (#1548).
+- **Silk kernel fusions**: flash-style CausalGqa backward without materializing probs (#1458);
+  fused GemmSwiGlu forward/backward for SmolLM/Qwen prefill and trainer (#1459); fused RMSNorm
+  residual forward/backward in prefill and LoRA trainer (#1460); fused matmul epilogues
+  (BF16 tiled GemmAdd residual) for SmolLM/Qwen prefill (#1463); fused LoRA scale+add and
+  B-GEMM scaled-accumulate epilogues (#1462); fused RoPE into decode QKV GEMV and prefill QKV
+  bias+RoPE, including GemmBiasRope row4 epilogues (#1461, #1542).
+- **Vision narrow precision on Silk** (#1349): native bf16/fp16 conv2d kernels/launchers and
+  vision runner paths wired into NivaraInference (`--silk --precision fp16/bf16` for supported
+  vision models), with measured benchmarks recorded in docs.
+- **Laya joint representation learning** (#1260): opt-in joint representation mode in the Laya
+  act path, joint act-gradient propagation through Silk Laya head trainer, and joint optimizer
+  weighting helpers for adaptive training.
+- **SilkModernBertHeadTrainer** parity/smoke evidence and tests (#1581), with GeluExact backward
+  parity aligned (#1583).
+- **Silk inference API consistency** (#1567): TinyShakespeare session BF16 overloads and disposal
+  guard; Silk vision session wrappers for MobileNetV2 and ResNet18 with documented runtime ownership.
+- **Perf harness workflow** (#1574): schema version and stable scenario IDs in
+  `Nivara.PerformanceTests` JSON, `release/perf_diff.py` for release-to-release comparison, and
+  documented comparison workflow.
+- **Release/benchmark tooling**: leg-aware benchmark runner with recovery (`--only-missing`,
+  `--legs`, `--skip`/`--allow-missing`), smoke check, CRLF/batch hardening, capture metadata and
+  cross-machine comparison rules, OpenCL driver metadata exposure, consolidated `release/regen_perf_table.py`,
+  benchmark/docs refresh task templates, and changelog-review gate before tagging (#1506-#1515, #1507, #1508, #1510-#1514).
 
 ### Changed
 
@@ -30,13 +58,30 @@ All notable changes to Nivara are documented here. Released versions are publish
 - **Breaking:** `ColumnExpression.ResultType` no longer exposes a public or protected setter (#1165).
   Trusted internal subclasses use a private protected setter; `ColumnExpression` remains a public
   expression value type for the QueryFrame DSL, not a supported external subclassing seam.
-- Silk SmolLM/Qwen: fused RoPE into the QKV path (#1461, #1542). Cached decode uses fused
-  `rms_norm_gemv_*_rope` kernels/launchers (f32, bf16, int8, subgroup variants) to apply half-split
-  RoPE to Q/K inside RMSNorm+GEMV, removing the separate `RotaryQk` dispatch and Q/K read-write pass
-  when no LoRA fallback is active. Prefill/full forward fuses Q/K bias+RoPE into
-  `gemm_row4_bias_rope*` GEMM epilogues when no Q/K LoRA is active and head alignment holds,
-  removing the post-GEMM Q/K materialization and separate `rotary_qk_bias` dispatch; V bias remains
-  separate and LoRA/unaligned cases fall back to `RotaryQkBias`.
+- **Breaking:** Internalized query execution/planning helper types not required by in-repo consumers
+  (#1529): `ExecutionEngine`, `IExecutionStrategy`, `QueryDiagnostics`, and `QueryPlanAnalyzer` are
+  no longer public. `ExecutionProgress` remains public.
+- **Packaging/deps**: removed `NU5104` prerelease-dependency suppression (#1509) and moved to
+  `Parquet.Net` 6.1.0 release. Package validation baseline remains `1.5.4`.
+- **Silk SmolLM/Qwen decode/prefill**: RoPE fused into QKV path (#1461, #1542) — cached decode
+  uses fused `rms_norm_gemv_*_rope` kernels/launchers (f32, bf16, int8, subgroup variants) when no
+  LoRA fallback is active; prefill/full forward fuses Q/K bias+RoPE into `gemm_row4_bias_rope*`
+  epilogues when alignment/LoRA conditions hold, with fallback to `RotaryQkBias`.
+- **Documentation**: consolidated Silk/Silk-parity docs and evidence maps; added LoRA certification
+  boundary; clarified Silk precision/parity claims; added CLI/sample CPU vs Silk coverage inventory;
+  refreshed v1.5.4 release docs; moved release retrospectives to `release/vX.Y.Z/RELEASE-REVIEW.md`.
+- **Release process**: RELEASING requires changelog review against `git log <previous-tag>..HEAD`,
+  benchmark runner smoke check, and explicit handling of partial/incomplete benchmark runs.
+
+### Fixed
+
+- `GpuTokenClassifier` embedding gather layout corrected and training smoke made deterministic (#1591).
+- `SilkModernBertHeadTrainer` uses `Silk GeluBackward` for GeluExact backward parity (#1583).
+- `SilkLlamaLoRATrainer` / CausalGqa backward no longer materializes the full probs matrix (flash-style backward, #1458).
+- SmolLM CPU fp16 (Half) generation rejected up front with a clear message (#1350); Silk fp16 rejection reasons clarified for SmolLM/Qwen.
+- Restored binary-compatible overloads for Laya joint API (#1260 follow-up) and baseline ctor/Open overloads for package validation (#1497 follow-up).
+- Base int8 kernels compiled outside subgroup guard (#1548 follow-up); SmolLM `hiddenDim` initialized in runner constructor (#1459 follow-up).
+- Release benchmark runner: clean failed-leg artefacts for `--only-missing` recovery, fail loudly on missing/failed legs, and write `status.txt` only on full success (#1512).
 
 ## [1.5.4] - 2026-11-25
 
