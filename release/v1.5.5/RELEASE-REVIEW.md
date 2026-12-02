@@ -62,7 +62,7 @@ benchmark machine, then refresh tables from `release/v1.5.5/` artefacts.
 - `dotnet build Nivara.slnx -c Release -v minimal` — **passed** (0 warnings, 0 errors).
 - `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore` — **passed**.
 - `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~Nivara.Tests.Docs"` — **passed** (66/66).
-- Full filtered suite (`Category!=Performance&Category!=ReleaseReadiness&Category!=Gpu`) — not run (requires explicit confirmation before launching).
+- Full filtered suite (`Category!=Performance&Category!=ReleaseReadiness&Category!=Gpu`) — **passed** (4766 passed, 0 failed, 0 skipped; 8.26 min). Evidence: `release/v1.5.5/filtered-suite.txt`, `release/v1.5.5/filtered-suite.trx`.
 
 ### 7. Missed steps / process friction
 
@@ -79,6 +79,7 @@ benchmark machine, then refresh tables from `release/v1.5.5/` artefacts.
 - [x] `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore`
 - [x] `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~Nivara.Tests.Docs"`
 - [x] Targeted tests for changed areas (docs namespace; release prep is docs/metadata only)
+- [x] Full filtered suite (`Category!=Performance&Category!=ReleaseReadiness&Category!=Gpu`) — 4766/4766 passed; evidence in `release/v1.5.5/filtered-suite.*`
 - [ ] Benchmarks run and artefacts committed under `release/v1.5.5/`
 - [ ] README benchmark tables refreshed from `release/v1.5.5/` artefacts
 - [ ] Changelog re-reviewed against `git log v1.5.4..HEAD` before tag
