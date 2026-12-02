@@ -78,10 +78,10 @@ jobs:
 
     - name: Push Nivara to NuGet
       run: |
-        dotnet nuget push src/Nivara/bin/Release/Nivara.${{ env.VERSION }}.nupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
-        dotnet nuget push src/Nivara/bin/Release/Nivara.${{ env.VERSION }}.snupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+        dotnet nuget push src/Nivara/bin/Release/Nivara.${{ env.VERSION }}.nupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+        dotnet nuget push src/Nivara/bin/Release/Nivara.${{ env.VERSION }}.snupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
     - name: Push Nivara.Extensions to NuGet
       run: |
-        dotnet nuget push src/Nivara.Extensions/bin/Release/Nivara.Extensions.${{ env.VERSION }}.nupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
-        dotnet nuget push src/Nivara.Extensions/bin/Release/Nivara.Extensions.${{ env.VERSION }}.snupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+        dotnet nuget push src/Nivara.Extensions/bin/Release/Nivara.Extensions.${{ env.VERSION }}.nupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+        dotnet nuget push src/Nivara.Extensions/bin/Release/Nivara.Extensions.${{ env.VERSION }}.snupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate

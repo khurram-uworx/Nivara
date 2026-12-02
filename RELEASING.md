@@ -326,8 +326,8 @@ git push origin vX.Y.Z
 
 Pushing a `v*` tag to `main` triggers the CD workflow, which builds, tests, packs,
 verifies package contents, and publishes `Nivara` and `Nivara.Extensions` to NuGet using
-OIDC trusted publishing (`NuGet/login@v1` → short-lived API key). Duplicate publishes fail
-instead of being skipped.
+OIDC trusted publishing (`NuGet/login@v1` → short-lived API key). Pushes use `--skip-duplicate`
+so reruns and auto-pushed symbol packages do not fail the release publish.
 
 ### Step 9 — Confirm the publish
 
