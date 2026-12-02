@@ -304,9 +304,11 @@ will fail the release. Locally, run `dotnet build Nivara.slnx` (and `dotnet test
 practical) before pushing the tag.
 
 When you want to preserve local test evidence for the release, write `.txt`/`.trx` outputs
-under `release/vX.Y.Z/` (for example `release/v1.5.5/filtered-suite.txt` and
-`release/v1.5.5/filtered-suite.trx`) instead of the gitignored `TestResults/` directory.
-Commit them with the release prep only when they are useful as release evidence; otherwise
+under `release/vX.Y.Z/` instead of the gitignored `TestResults/` directory. The canonical
+helper is `release\run-tests.cmd <version>` (filtered suite) or
+`release\run-tests.cmd <version> --releasereadiness` (ReleaseReadiness only), which writes
+`filtered-suite.txt/.trx` or `releasereadiness.txt/.trx` to `release/v<version>/`. Commit
+these artefacts with the release prep only when they are useful as release evidence; otherwise
 keep them local and summarize the outcome in the PR/review.
 
 ### Step 8 — Tag and push

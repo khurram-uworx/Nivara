@@ -2,14 +2,15 @@
 
 This folder holds:
 
-1. **Canonical benchmark runner** — `run-benchmarks.cmd <version>`.
-2. **Parity evidence capture scripts** — `bert-inference.cmd`, `modernbert-inference.cmd`,
+1. **Canonical benchmark runner** - `run-benchmarks.cmd <version>`.
+2. **Test evidence runner** - `run-tests.cmd <version> [--releasereadiness]`.
+3. **Parity evidence capture scripts** - `bert-inference.cmd`, `modernbert-inference.cmd`,
    `laya-inference.cmd` (human-run, GPU-gated; deterministic output files, curated `.md` manifests).
-3. **Helper scripts** — `wrap-table.py` (hidden-tag wrapping),
+4. **Helper scripts** - `wrap-table.py` (hidden-tag wrapping),
    `regen_perf_table.py` (canonical README perf-table regenerator), and
    `perf_diff.py` (release-to-release perf JSON comparison summary).
-4. **Task templates** — `TASK-TEMPLATE-BENCHMARKS.md` for 1506-like benchmark README refresh issues, and `TASK-TEMPLATE-DOCS.md` for per-release docs refresh issues (Step 2/Step 6, see #1507).
-5. **Committed evidence** — versioned `release/vX.Y.Z/` subfolders with captured benchmark
+5. **Task templates** - `TASK-TEMPLATE-BENCHMARKS.md` for 1506-like benchmark README refresh issues, and `TASK-TEMPLATE-DOCS.md` for per-release docs refresh issues (Step 2/Step 6, see #1507).
+6. **Committed evidence** - versioned `release/vX.Y.Z/` subfolders with captured benchmark
    output (canonical/permanent), and `release/vCurrent/` for mutable in-repo staging
    (see `RELEASING.md` "Benchmark artefact policy").
 
@@ -78,6 +79,24 @@ Recovery rules:
 - **Do not overwrite unrelated existing artefacts.** A selected recovery rerun regenerates only that leg's owned artefact(s).
 - **No blind append duplication.** Aggregate capture files owned by a leg (for example `nivarainference-cpu.txt`) are regenerated for that leg rerun; the runner does not append duplicate benchmark output into an existing aggregate capture.
 - **Record gaps.** If any required leg remains unfetched/failed after recovery, record the gap, reason, owner, and planned follow-up in the release PR/notes. A missing `status.txt` or non-zero exit is not release-grade evidence of a complete run.
+
+## Running test evidence
+
+When you want preserved local test evidence for a release, use the canonical test runner
+instead of gitignored `TestResults/`:
+
+```powershell
+# Full filtered suite (excludes Performance, ReleaseReadiness, Gpu)
+cmd /c release\run-tests.cmd 1.5.5
+
+# ReleaseReadiness only
+cmd /c release\run-tests.cmd 1.5.5 --releasereadiness
+```
+
+Launch in the background with no timeout if needed. Outputs are written to
+`release\v<version>\filtered-suite.txt/.trx` or `release\v<version>\releasereadiness.txt/.trx`.
+Commit them only when useful as release evidence; otherwise keep them local and summarize the
+outcome in the PR/release review.
 
 ## Regenerating README tables
 
