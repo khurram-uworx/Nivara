@@ -81,3 +81,26 @@ It captures **shared context** that coding agents should read before picking up 
 - `docs/LORA.md`, `docs/QWEN.md`, `docs/DISTELBERT.md`, `docs/HALF-F16.md`, `docs/DECISION-MODELS.md`
 - `docs/TODO.md` (#1548)
 - `docs/TASKS-TEMPLATE.md` (task breakdown template used when expanding work)
+
+## Silk release checklist (driver) — #1571
+
+Use this checklist when preparing a release that claims Silk/OpenCL parity scope. Treat `docs/SILK-PARITY.md` as the single source of truth for what is claimed; treat `docs/SILK-PARITY-EVIDENCE.md` as the source of truth for per-claim evidence metadata (the **“Release-claim evidence bundle template (canonical)”**). Do **not** duplicate the evidence bundle field schema here — reference the canonical template.
+
+- [ ] **Parity matrix published/current**: `docs/SILK-PARITY.md` reflects the intended release claims (status labels, non-goals, and “Not listed => not a release claim”). No row is marked **Supported (release claim)** without concrete evidence pointers.
+- [ ] **Claimed rows have evidence**: Every **Supported (release claim)** row/mode has a completed canonical release-claim evidence bundle (per `docs/SILK-PARITY-EVIDENCE.md`) with artifacts promoted to `release/vX.Y.Z/...` (or staged then promoted per `RELEASING.md` / `release/README.md`). Hardware/driver assumptions are stated where applicable.
+- [ ] **#1548 and blocking TODOs resolved or explicitly excluded**: `docs/TODO.md` (#1548) and any blocking TODOs called out in this plan are resolved, or explicitly excluded from this release’s claims (stated in `docs/SILK-PARITY.md` notes/matrix as appropriate).
+- [ ] **Benchmarks/evidence captured per plan**: Evidence captured following `docs/SILK-PARITY-EVIDENCE.md` (human-run rules respected; no polling by agents for long benchmarks). Metadata is complete (command/filter, commit SHA, env, artifacts, pass/fail/limits).
+- [ ] **CLI/sample inventory complete**: `docs/SILK-PARITY.md` “CLI/sample coverage inventory (#1563)” is accurate for shipped surfaces claimed this release; unsupported/by-design entries are explicit.
+- [ ] **No silent CPU fallback for in-scope `--silk` paths**: Verified for in-scope `--silk` entry points that behavior fails loudly or errors clearly (no silent fallback) as documented.
+- [ ] **Docs consistency**: Links verified among `docs/plan/SILK-CPU-PARITY.md`, `docs/SILK-PARITY.md`, `docs/SILK-PARITY-EVIDENCE.md`, `docs/SILK.md`, `docs/ACCELERATION.md`, and relevant model/sample docs referenced by claimed rows. Release-notes draft below matches `docs/SILK-PARITY.md` (no extra claims).
+- [ ] **Sign-off**: Release driver signs off this checklist; draft release-notes text reviewed/approved in #1571 (or the release PR) before publishing.
+
+### Draft release-notes support statement (template)
+
+Use this as a starting point for release notes (replace `vX.Y.Z`). Only list items that are **Supported (release claim)** in `docs/SILK-PARITY.md` at release time.
+
+> **Silk (OpenCL) support in vX.Y.Z**  
+> Nivara’s Silk (`Nivara.Extensions`, namespace `Nivara.Silk`) OpenCL backend is available behind `--silk` (and related sample/CLI flags) for the **claimed surfaces listed in the Silk parity matrix**: see [`docs/SILK-PARITY.md`](SILK-PARITY.md) (single source of truth) and the evidence/test map in [`docs/SILK-PARITY-EVIDENCE.md`](SILK-PARITY-EVIDENCE.md).  
+> **Claimed in this release (from the matrix):** list only models/modes/precisions/training workflows marked **Supported (release claim)** in `docs/SILK-PARITY.md`. Anything not listed there is **not** a release claim.  
+> **Limits and honesty:** entries labeled **Supported (best-effort / documented limits)** or **TBD** in the matrix are not blanket release claims. Device-specific evidence is not universal certification; see matrix notes for hardware/driver assumptions and known constraints (for example, some LoRA flows have documented non-claims). In-scope `--silk` paths do **not** silently fall back to CPU where documented (failures are explicit).  
+> **Learn more:** [`docs/SILK.md`](SILK.md), [`docs/ACCELERATION.md`](ACCELERATION.md), and the model/sample docs linked from `docs/SILK-PARITY.md` (e.g. `QWEN.md`, `SMOLLM.md`, `DISTELBERT.md`, `MODERNBERT.md`, `DECISION-MODELS.md`, `LORA.md`, `VISION.md`).
