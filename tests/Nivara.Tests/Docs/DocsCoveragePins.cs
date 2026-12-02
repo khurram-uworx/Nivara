@@ -86,6 +86,8 @@ internal static class DocsCoveragePins
     /// +3 for #1590: canonical release-evidence template cross-references between
     /// SILK-PARITY-EVIDENCE, docs/plan/SILK-CPU-PARITY.md (SILK-PARITY-09), and RELEASING.md add
     /// widened-scope markdown references.
+    /// +1 for #1598: BERT-family real-checkpoint CPU↔Silk parity evidence/mode checklist updates in
+    /// docs/SILK-PARITY-EVIDENCE.md and docs/SILK-PARITY.md add widened-scope markdown references.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 762;
+    internal const int ExpectedDocumentReferenceCount = 763;
 }

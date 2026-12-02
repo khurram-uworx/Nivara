@@ -1,0 +1,42 @@
+# BERT-family inference CPU↔Silk parity evidence (staging)
+
+**Status:** staging only — not a release claim. Promote to `release/vX.Y.Z/bert-inference/` before any release claim, and only with complete device/driver/metadata and reviewed limits.
+
+Issue: [#1598](https://github.com/khurram-uworx/Nivara/issues/1598)  
+Canonical template: `docs/SILK-PARITY-EVIDENCE.md` § "Release-claim evidence bundle template (canonical)".
+
+## Captured run (local)
+
+| Field | Value |
+|---|---|
+| Matrix row / claim | BERT-family inference (MiniLM / DistilBERT base / DistilBERT+SST-2), F32 CPU reference ↔ Silk F32 runner, real local checkpoints |
+| Evidence type | NUnit GPU-gated local-checkpoint parity tests |
+| Command / filter | `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkBertRealCheckpointParityTests" -v n --logger "trx;LogFileName=SilkBertRealCheckpointParityTests.trx" --results-directory TestResults` |
+| Date / commit / branch | 2026-12-02T09:32:17+05:00 / `3555406930799e9bd598de3770ec0a2a1db6cd4c` / `khurram/1598` (local working branch; update with final PR/merge commit before promotion) |
+| Environment | OS: Microsoft Windows 10.0.26300; .NET SDK: 11.0.100 (global.json pinned); GPU: Intel(R) Graphics; Driver: 32.0.101.8826; OpenCL runtime: not separately captured in this staging note (capture `clinfo`/driver details before release claim) |
+| Model/checkpoint provenance | Local gitignored checkpoints under `samples/data/minilm` (all-MiniLM-L6-v2, BertModel, 384/12/6), `samples/data/distilbert` (DistilBertForMaskedLM base, dim=768, no seq-class head), `samples/data/distilbert_sst` (DistilBertForSequenceClassification, SST-2, classifier/pre_classifier present). Checksums not recorded in this staging pass; record SHA256/hashes before release claim. |
+| Config | F32 tensors; seqLen=16; deterministic fixed token IDs; full attention mask; scaled residual bound `max(|cpu-silk|/(1+|cpu|)) <= 1e-3`; argmax equality for SST-2 logits. No BF16/FP16/native real-checkpoint run captured here. |
+| Artifacts | `release/vCurrent/bert-inference/SilkBertRealCheckpointParityTests.trx`, `release/vCurrent/bert-inference/SilkBertRealCheckpointParityTests.log` |
+| Result | 3 passed, 0 failed, 0 skipped (local machine with OpenCL + checkpoints present). Tests: `MiniLM_RealCheckpoint_CpuVsSilk_ClsEmbeddingParity`, `DistilBertBase_RealCheckpoint_CpuVsSilk_HiddenParity`, `DistilBertSst2_RealCheckpoint_CpuVsSilk_LogitsParity`. |
+| Limits | Device-specific; not universal certification. Local checkpoints required (tests ignore when absent). CI/CD/RR do not run these tests. No BF16/FP16/native real-checkpoint CPU↔Silk release evidence. No NivaraInference CLI end-to-end mode-gated parity smoke. DistilBERT base checkpoint is MLM/headless — hidden parity only, no logits claim. |
+
+## Required human-run / release-claim follow-up commands
+
+Capture with full metadata before any release claim:
+
+```bash
+# Real-checkpoint CPU↔Silk parity (GPU, local checkpoints required)
+dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkBertRealCheckpointParityTests" -v n --logger "trx;LogFileName=SilkBertRealCheckpointParityTests.trx" --results-directory TestResults
+
+# NivaraInference mode smoke/checklist (human-run, GPU where --silk)
+dotnet run --project samples/NivaraInference -c Release -- minilm --silk
+dotnet run --project samples/NivaraInference -c Release -- minilm --silk benchmark
+dotnet run --project samples/NivaraInference -c Release -- minilm --silk similarity
+dotnet run --project samples/NivaraInference -c Release -- distilbert --silk
+dotnet run --project samples/NivaraInference -c Release -- distilbert --silk benchmark
+dotnet run --project samples/NivaraInference -c Release -- distilbert_sst --silk
+dotnet run --project samples/NivaraInference -c Release -- distilbert_sst --silk benchmark
+dotnet run --project samples/NivaraInference -c Release -- distilbert_sst --silk predict --text "This movie was great."
+```
+
+Record for every run: date, commit SHA, branch/tag, OS, .NET SDK (`global.json`), GPU name, OpenCL driver/runtime, checkpoint path/hash/version, precision/native flags, command, raw artifact paths, pass/fail/skip, and explicit limits. Do not upgrade SILK-PARITY rows to "Supported (release claim)" without a complete bundle.
