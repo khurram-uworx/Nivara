@@ -5,7 +5,7 @@ C#, no Python runtime required for inference.
 
 - **Track A — DistilBERT on GLUE SST-2** (sequence classification, full-model fine-tune).
 - **Track B — LoRA SFT for Llama-family SLMs** (Qwen2.5-0.5B headline, SmolLM generic
-  verification; CPU reference + Silk/iGPU path). Silk paths require an OpenCL device and fail clearly when unavailable (no silent CPU fallback); see [docs/SILK-PARITY.md](../../docs/SILK-PARITY.md) and [docs/SILK-API-GUIDE.md](../../docs/SILK-API-GUIDE.md).
+  verification; CPU reference + Silk/iGPU path). Silk paths require an OpenCL device and fail clearly when unavailable (no silent CPU fallback); see [docs/SILK-PARITY.md](../../docs/SILK-PARITY.md) and the [Silk public API guide](../../docs/SILK.md#public-api-guide).
 
 **Target audience:** .NET developers exploring transfer learning and fine-tuning pipelines
 with Nivara.

@@ -15,10 +15,10 @@ For model-specific architecture and usage, see:
 - [VISION.md](VISION.md) — MobileNetV2, ResNet-18
 
 Where the detail lives: the story and measurements are here. Kernels, geometry, design decisions, and durable
-lessons are in [SILK.md Part 2](SILK.md). Probe findings are [SILK.md Part 1](SILK.md). The CPU/Silk parity contract
+lessons are in [SILK.md](SILK.md). Probe findings are in [tests/Nivara.GpuProbe/SILK.md](../tests/Nivara.GpuProbe/SILK.md). The CPU/Silk parity contract
 (axes, status labels, inference/training matrix) is [SILK-PARITY.md](SILK-PARITY.md). The public API/usage guide
 (entrypoints, runtime ownership/disposal, error behavior, unsupported-combination pointers) is
-[SILK-API-GUIDE.md](SILK-API-GUIDE.md). Earlier backend verdicts stay in [ILGPU.md](ILGPU.md) as history. The shipped streaming contract is
+in [SILK.md § Public API guide](SILK.md#public-api-guide). Earlier backend verdicts stay in [ILGPU.md](ILGPU.md) as history. The shipped streaming contract is
 [STREAMING.md](STREAMING.md); the backend case studies are in
 [`tests/Nivara.GpuProbe/`](../tests/Nivara.GpuProbe/README.md).
 
@@ -107,11 +107,11 @@ Cross-host medians on the Arc 140T are dot16 7.0 µs, silu 6.7 µs, gemv 100.6 �
 | Arithmetic | no | yes |
 | Faster at these shapes | not reachable | no — tie, 0.97–1.07× |
 
-BF16 conversion only and FP16 arithmetic are device-side facts from SILK.md §5; on the production route F32 stays
+BF16 conversion only and FP16 arithmetic are device-side facts from [tests/Nivara.GpuProbe/SILK.md](../tests/Nivara.GpuProbe/SILK.md#precision-on-this-igpu-bf16-and-fp16); on the production route F32 stays
 the default, `--precision bf16` stores selected weights as BF16 (ModernBERT/Laya QKV, FFN and tokEmb; Qwen
 and SmolLM tokEmb/tied heads) with f32 activations. On Silk, `--precision fp16` runs a native fp16
 device path for minilm, distilbert, distilbert_sst, modernbert, laya, mobilenet_v2 and resnet18; it is rejected for smollm/qwen
-(Half range). Detail: [SILK.md §5](SILK.md) and
+(Half range). Detail: [GpuProbe SILK.md](../tests/Nivara.GpuProbe/SILK.md#precision-on-this-igpu-bf16-and-fp16) and
 [SILK.md §13](SILK.md).
 
 ## 2. Correctness
@@ -227,8 +227,8 @@ Earlier CPU/GPU divergence notes (cost model, dispatch counts, throughput) are r
 
 | topic | document |
 |---|---|
-| Silk.NET/OpenCL probe, setup, precision deep-dive, eight-way comparison | [SILK.md Part 1](SILK.md) |
-| production `--silk` runtime, kernels, runners, adding a model | [SILK.md Part 2](SILK.md) |
+| Silk.NET/OpenCL probe, setup, precision deep-dive, eight-way comparison | [tests/Nivara.GpuProbe/SILK.md](../tests/Nivara.GpuProbe/SILK.md) |
+| production `--silk` runtime, kernels, runners, adding a model | [SILK.md](SILK.md) |
 | ILGPU implementation, retained as historical reference | [ILGPU.md](ILGPU.md) |
 | model pages for architecture, usage, and gates | [DISTELBERT.md](DISTELBERT.md), [MODERNBERT.md](MODERNBERT.md), [LAYA.md](LAYA.md), [SMOLLM.md](SMOLLM.md), [QWEN.md](QWEN.md), [VISION.md](VISION.md) |
 | shipped streaming contract | [STREAMING.md](STREAMING.md) |
@@ -236,7 +236,8 @@ Earlier CPU/GPU divergence notes (cost model, dispatch counts, throughput) are r
 
 ## References
 
-- [SILK.md](SILK.md) — probe verdicts and production `--silk` backend.
+- [SILK.md](SILK.md) — production `--silk` backend.
+- [tests/Nivara.GpuProbe/SILK.md](../tests/Nivara.GpuProbe/SILK.md) — Silk.NET OpenCL probe verdicts.
 - [ILGPU.md](ILGPU.md) — historical implementation and GEMM reference.
 - [`samples/NivaraInference/README.md`](../samples/NivaraInference/README.md) — usage, quick starts, benchmark
   tables, CPU baselines.
