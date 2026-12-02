@@ -31,9 +31,10 @@ internal static class DocsCoveragePins
     /// +1 for #1165: ADR-011 public API gate and planning surface.
     /// +1 for #1556: docs/SILK-PARITY.md single-source-of-truth CPU/Silk parity matrix.
     /// +1 for #1569: docs/SILK-PARITY-EVIDENCE.md test/gate/release-evidence map.
-    /// +1 for #1570: docs/SILK-API-GUIDE.md Silk public API/usage guide.
+    /// +1 for #1570: Silk public API/usage guide (originally docs/SILK-API-GUIDE.md).
+    /// -1 for Silk doc consolidation: docs/SILK-API-GUIDE.md folded into docs/SILK.md and removed.
     /// </summary>
-    internal const int ExpectedDocumentCount = 64;
+    internal const int ExpectedDocumentCount = 63;
 
     /// <summary>
     /// Source citations discovered across the narrowed markdown scope, in both forms: the
@@ -99,7 +100,7 @@ internal static class DocsCoveragePins
     /// NivaraInference Laya mode mapping, and release artifact layout cross-links add widened-scope
     /// markdown references across docs/SILK-PARITY-EVIDENCE.md, docs/SILK-PARITY.md, and
     /// docs/DECISION-MODELS.md.
-    /// +28 for #1570: docs/SILK-API-GUIDE.md (new guide) plus cross-links from docs/SILK.md,
+    /// +28 for #1570: Silk API guide (originally docs/SILK-API-GUIDE.md, later folded into docs/SILK.md) plus cross-links from docs/SILK.md,
     /// docs/ACCELERATION.md, and samples/NivaraFineTuning/README.md add widened-scope markdown references.
     /// -5 for #1608: SILK-PARITY.md inference rows (BERT-family, ModernBERT, Laya, SmolLM, Qwen)
     /// status labels changed from "TBD (... see docs/SILK-PARITY-EVIDENCE.md)" to "Supported
@@ -108,6 +109,9 @@ internal static class DocsCoveragePins
     /// +17 for Silk parity plan retirement: moved release-notes support statement template from the
     /// retired SILK-CPU-PARITY coordination plan into docs/SILK-PARITY-EVIDENCE.md (template cross-links)
     /// and removed stale plan-file references; net widened-scope markdown references increased.
+    /// -21 for Silk doc consolidation: folded SILK-API-GUIDE into docs/SILK.md, moved probe/spike
+    /// content to tests/Nivara.GpuProbe/SILK.md, removed docs/SILK-API-GUIDE.md, and updated cross-links;
+    /// net widened-scope markdown references decreased.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 811;
+    internal const int ExpectedDocumentReferenceCount = 790;
 }

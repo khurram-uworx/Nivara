@@ -1,6 +1,6 @@
 # ILGPU on the Arc 140T from .NET — Lessons from the GpuProbe
 
-> **Series:** [SPIR-V / Level Zero](../tests/Nivara.GpuProbe/SPIRV.md) · [SYCL / oneAPI](../tests/Nivara.GpuProbe/SYCL.md) · [DX12](../tests/Nivara.GpuProbe/DX12.md) · [OpenVINO](../tests/Nivara.GpuProbe/OPENVINO.md) · [ILGPU](ILGPU.md) · [ComputeSharp](../tests/Nivara.GpuProbe/COMPUTESHARP.md) · [Silk.NET OpenCL](SILK.md)
+> **Series:** [SPIR-V / Level Zero](../tests/Nivara.GpuProbe/SPIRV.md) · [SYCL / oneAPI](../tests/Nivara.GpuProbe/SYCL.md) · [DX12](../tests/Nivara.GpuProbe/DX12.md) · [OpenVINO](../tests/Nivara.GpuProbe/OPENVINO.md) · [ILGPU](ILGPU.md) · [ComputeSharp](../tests/Nivara.GpuProbe/COMPUTESHARP.md) · [Silk.NET OpenCL](../tests/Nivara.GpuProbe/SILK.md)
 
 This is the fifth GPU-backend case-study doc (after [SPIR-V / Level Zero](../tests/Nivara.GpuProbe/SPIRV.md), [SYCL / oneAPI](../tests/Nivara.GpuProbe/SYCL.md),
 [DX12](../tests/Nivara.GpuProbe/DX12.md), [OpenVINO](../tests/Nivara.GpuProbe/OPENVINO.md)) and the deliverable for issue #431 (GPU probe
@@ -30,7 +30,7 @@ This document has two parts:
 - **Part 2 — the production implementation.** The ILGPU code in `samples/Nivara.Samples/Gpu/` built
   on that verdict — the runners, the kernels, the geometry decisions and the lessons found while
   writing them. The Silk backend that was ported from it now lives in `src/Nivara.Extensions/Silk/`
-  ([SILK.md](SILK.md) Part 2). Written from the source, as the map for adding the next model.
+  ([SILK.md](SILK.md)). Written from the source, as the map for adding the next model.
 
 ---
 
@@ -280,7 +280,7 @@ preserved for a real `src/Nivara.Gpu`. Default float IEEE math was kept
 
 Where Part 1 asked *whether* ILGPU's OpenCL path is trustworthy on this device, Part 2 is the code
 built on the answer. The ILGPU half is written from `samples/Nivara.Samples/Gpu/`; the Silk half
-that was ported from it now lives in `src/Nivara.Extensions/Silk/` ([SILK.md](SILK.md) Part 2).
+that was ported from it now lives in `src/Nivara.Extensions/Silk/` ([SILK.md](SILK.md)).
 Read this part as the map for adding a model to the ILGPU path.
 
 ## 8. Layout: what is in `samples/Nivara.Samples/Gpu/`
@@ -296,7 +296,7 @@ Read this part as the map for adding a model to the ILGPU path.
 | `BertEncoderGpuRunner.cs` | BERT-family encoder (MiniLM, DistilBERT) + the optional SST-2 head; `BertGpuNaming`/`BertGpuKeys` make it naming-driven |
 | `ModernBertGpuRunner.cs` | ModernBERT encoder; exposes `HiddenOnDevice`/`HiddenRows`/`ForwardOnDevice` |
 | `LayaHeadGpuRunner.cs` | the Laya typed head, hung off the encoder's on-device hidden state |
-| (Silk) | the second backend moved to `src/Nivara.Extensions/Silk/`; documented in [SILK.md](SILK.md) Part 2 |
+| (Silk) | the second backend moved to `src/Nivara.Extensions/Silk/`; documented in [SILK.md](SILK.md) |
 
 ## 9. Runtime and the no-CPU-fallback contract
 
@@ -604,4 +604,4 @@ a softmax, top-k and entropy kernel) and the assembled `[hidden + 4]` row is upl
 
 ---
 
-**Series:** [SPIR-V / Level Zero](../tests/Nivara.GpuProbe/SPIRV.md) · [SYCL / oneAPI](../tests/Nivara.GpuProbe/SYCL.md) · [DX12](../tests/Nivara.GpuProbe/DX12.md) · [OpenVINO](../tests/Nivara.GpuProbe/OPENVINO.md) · [docs/ILGPU.md](ILGPU.md) · [ComputeSharp](../tests/Nivara.GpuProbe/COMPUTESHARP.md) · [Silk.NET OpenCL](SILK.md) — the GPU-backend case-study series
+**Series:** [SPIR-V / Level Zero](../tests/Nivara.GpuProbe/SPIRV.md) · [SYCL / oneAPI](../tests/Nivara.GpuProbe/SYCL.md) · [DX12](../tests/Nivara.GpuProbe/DX12.md) · [OpenVINO](../tests/Nivara.GpuProbe/OPENVINO.md) · [docs/ILGPU.md](ILGPU.md) · [ComputeSharp](../tests/Nivara.GpuProbe/COMPUTESHARP.md) · [Silk.NET OpenCL](../tests/Nivara.GpuProbe/SILK.md) — the GPU-backend case-study series
