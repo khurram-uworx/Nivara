@@ -13,7 +13,7 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <VersionPrefix>1.5.5</VersionPrefix>
+    <VersionPrefix>1.6.0-preview</VersionPrefix>
     <Authors>Khurram</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/khurram-uworx/nivara</RepositoryUrl>

@@ -8,7 +8,7 @@
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>1.5.4</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>1.5.5</PackageValidationBaselineVersion>
     <PackageId>Nivara.Extensions</PackageId>
     <Description>I/O adapters, Parquet, Apache Arrow, ML.NET, the BERT-family model layer, and the Silk OpenCL GPU backend for Nivara</Description>
     <PackageReleaseNotes>v1.5.5: Silk/OpenCL kernel fusions (RoPE, SwiGLU, RMSNorm+residual, matmul/LoRA epilogues, fused base+LoRA GEMV, LoRA-aware decode, flash-decode KV-split), chunked Llama LoRA CE, CausalGqa backward, vision narrow precision, Laya joint representation, ModernBERT head trainer parity, Silk API consistency/docs, packaging hygiene, public API gate (ADR-011), and release tooling hardening. Full changelog in CHANGELOG.md.</PackageReleaseNotes>

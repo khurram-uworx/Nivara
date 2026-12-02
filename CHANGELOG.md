@@ -2,6 +2,8 @@
 
 All notable changes to Nivara are documented here. Released versions are published to NuGet via the tag-triggered CD workflow (`v*` tags on `main`).
 
+## [Unreleased]
+
 ## [1.5.5] - 2026-12-02
 
 ### Added
