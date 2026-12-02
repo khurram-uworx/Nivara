@@ -225,9 +225,9 @@ dotnet run --project samples/NivaraInference -c Release -- laya --precision fp16
 dotnet run --project samples/NivaraInference -c Release -- smollm --precision fp16
 ```
 
-- Vision models (MobileNetV2/ResNet-18) have no fp16 path.
+- Vision models (MobileNetV2/ResNet-18) have no CPU fp16 narrow-precision path; on Silk/OpenCL they support native BF16/FP16 device paths (see [VISION.md](VISION.md) / [SILK.md](SILK.md)).
 - Qwen does not support fp16 (Half's range/precision is insufficient for Qwen2.5-0.5B; use `f32` or `bf16`).
-- Silk/OpenCL (`--silk`) supports `--precision bf16` (widened on device) and, for minilm, distilbert, distilbert_sst, modernbert and laya, `--precision fp16` (native fp16 device path). `--precision fp16` remains rejected for smollm/qwen (Half range) and the vision models (no narrow path).
+- Silk/OpenCL (`--silk`) supports `--precision bf16` (widened on device) and, for minilm, distilbert, distilbert_sst, modernbert, laya, mobilenet_v2 and resnet18, `--precision fp16` runs a native fp16 device path. `--precision fp16` remains rejected for smollm/qwen (Half range).
 
 ---
 

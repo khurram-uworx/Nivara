@@ -377,8 +377,8 @@ the vision models expose their own mode sets (see §14); the BERT-family models 
 BF16 and widens in-register; activations stay f32. On the Silk device path native and explicit
 `--precision bf16` are the same run for SmolLM/Qwen. MiniLM/DistilBERT/DistilBERT+SST-2 still widen
 BF16 to f32 before upload. On Silk, `--precision fp16` now runs a native fp16 device path for
-minilm, distilbert, distilbert_sst, modernbert and laya (Half storage/compute on device); it
-remains rejected for smollm/qwen (Half range) and the vision models (no narrow path). Laya's
+minilm, distilbert, distilbert_sst, modernbert, laya, mobilenet_v2 and resnet18 (Half storage/compute on device where supported); it
+remains rejected for smollm/qwen (Half range). Laya's
 default is now native (F16 storage, F32 compute) on CPU and on the Silk device path: `laya --silk`
 with default/native precision stores weights as F16 on the device and widens in-register (issue
 #1225); an explicit `--precision bf16` keeps the BF16 Silk path, and `--precision f32` runs the
@@ -832,8 +832,8 @@ certification. See [SILK-PARITY.md](SILK-PARITY.md) and [SILK-PARITY-EVIDENCE.md
   (tokEmb/tied LM head for SmolLM and Qwen; QKV/FFN/tokEmb matrices for ModernBERT and Laya) with
   in-register widening and f32 activations; MiniLM/DistilBERT/DistilBERT+SST-2 widen bf16 to f32
   before upload. `--silk --precision fp16` runs a native fp16 device path for minilm, distilbert,
-  distilbert_sst, modernbert and laya (Half storage/compute on device); it is rejected for
-  smollm/qwen (Half range) and the vision models (no narrow path). F32 remains the default.
+  distilbert_sst, modernbert, laya, mobilenet_v2 and resnet18 (Half storage/compute on device where supported); it is rejected for
+  smollm/qwen (Half range). F32 remains the default.
 - **`--gpu` / `--ilgpu` are rejected, not aliased** to the removed backend, so an old invocation fails
   loudly: neither is a flag any more, so the token falls through to the positional mode slot and the
   mode allow-list refuses it.
