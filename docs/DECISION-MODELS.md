@@ -130,6 +130,10 @@ GPU-gated tests exist (`SilkLayaHeadTrainerTests`, BF16 parity/smoke tests), but
 blanket release certification across devices/drivers/precisions. See #1569 for evidence/gate
 enumeration.
 
+## Laya inference Silk parity evidence (#1597)
+
+Laya inference Silk/CPU parity evidence is mapped in [`docs/SILK-PARITY-EVIDENCE.md`](SILK-PARITY-EVIDENCE.md): synthetic narrow/activation parity (`SilkLayaNarrowParityTests`), checkpointed native CPU↔Silk parity (`SilkLayaNativeParityTests`), and NivaraChat end-to-end Silk integration smoke (`LayaDecisionEngineSilkSmokeTests`, checkpointed, no numeric parity oracle). The evidence doc also defines the Laya checkpoint provenance/redaction/capture checklist and the release artifact layout (`release/vCurrent/laya-inference/` → `release/vX.Y.Z/laya-inference/`). These are **not** release-claim bundles; residual capture gaps are tracked under #1588/#1569.
+
 ## See also
 
 - [docs/LAYA.md](LAYA.md) — the decision head, its calibration, and the wheel-pinned comparison.
