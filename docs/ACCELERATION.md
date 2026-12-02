@@ -16,8 +16,9 @@ For model-specific architecture and usage, see:
 
 Where the detail lives: the story and measurements are here. Kernels, geometry, design decisions, and durable
 lessons are in [SILK.md Part 2](SILK.md). Probe findings are [SILK.md Part 1](SILK.md). The CPU/Silk parity contract
-(axes, status labels, inference/training matrix) is [SILK-PARITY.md](SILK-PARITY.md). Earlier backend
-verdicts stay in [ILGPU.md](ILGPU.md) as history. The shipped streaming contract is
+(axes, status labels, inference/training matrix) is [SILK-PARITY.md](SILK-PARITY.md). The public API/usage guide
+(entrypoints, runtime ownership/disposal, error behavior, unsupported-combination pointers) is
+[SILK-API-GUIDE.md](SILK-API-GUIDE.md). Earlier backend verdicts stay in [ILGPU.md](ILGPU.md) as history. The shipped streaming contract is
 [STREAMING.md](STREAMING.md); the backend case studies are in
 [`tests/Nivara.GpuProbe/`](../tests/Nivara.GpuProbe/README.md).
 
