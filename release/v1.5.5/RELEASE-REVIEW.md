@@ -14,6 +14,7 @@ closed as **no action** unless a future issue is created and linked here.
   `Directory.Build.props`; both csproj `PackageReleaseNotes` updated; `CHANGELOG.md`
   `## [Unreleased]` replaced with `## [1.5.5] - 2026-12-02` after reviewing
   `git log v1.5.4..HEAD`.
+- **Tracking issues created.** Docs refresh: #1613; benchmark README table refresh: #1614.
 - **Breaking API/docs drift caught during prep.** While reviewing docs for ADR-011/#1529,
   stale public claims for `QueryPlan`/`QueryPlanAnalyzer`/`QueryDiagnostics`/`ExecutionEngine`
   were found in README/AGENTS/ARCHITECTURE/STREAMING and corrected. The changelog breaking
