@@ -3,6 +3,8 @@
 > **Series:** [SPIR-V / Level Zero](../tests/Nivara.GpuProbe/SPIRV.md) · [SYCL / oneAPI](../tests/Nivara.GpuProbe/SYCL.md) · [DX12](../tests/Nivara.GpuProbe/DX12.md) · [OpenVINO](../tests/Nivara.GpuProbe/OPENVINO.md) · [ILGPU](ILGPU.md) · [ComputeSharp](../tests/Nivara.GpuProbe/COMPUTESHARP.md) · [Silk.NET OpenCL](SILK.md)
 >
 > **Parity contract:** [SILK-PARITY.md](SILK-PARITY.md) is the single source of truth for CPU/Silk parity claims (axes, status, inference/training matrix).
+>
+> **API guide:** [SILK-API-GUIDE.md](SILK-API-GUIDE.md) for recommended public entrypoints, `SilkRuntime` ownership/disposal, error behavior, and unsupported-combination pointers.
 
 All findings below were verified on an **Intel Arc 140T** (8086:7DD1, 128 EU; the reported driver **1.15.37858** is the Level Zero `driverVersion`, not a Windows GPU driver) running Windows 10.0.26200 and .NET 11.0. The Silk.NET OpenCL leg of `tests/Nivara.GpuProbe` uses **Silk.NET.OpenCL 2.23.0** (thin .NET Foundation bindings to the OpenCL C API) to discover platforms/devices and to run OpenCL C kernels directly on the in-box OpenCL ICD + Intel driver. The goal is a vendor-neutral baseline (especially Intel/AMD iGPUs) for apples-to-apples comparisons with other backends. Whether this device can do native BF16 or FP16 arithmetic — and whether FP16 is faster — is measured in [Precision on this iGPU](#precision-on-this-igpu-bf16-and-fp16), not inferred from the extension string.
 
@@ -375,8 +377,8 @@ the vision models expose their own mode sets (see §14); the BERT-family models 
 BF16 and widens in-register; activations stay f32. On the Silk device path native and explicit
 `--precision bf16` are the same run for SmolLM/Qwen. MiniLM/DistilBERT/DistilBERT+SST-2 still widen
 BF16 to f32 before upload. On Silk, `--precision fp16` now runs a native fp16 device path for
-minilm, distilbert, distilbert_sst, modernbert and laya (Half storage/compute on device); it
-remains rejected for smollm/qwen (Half range) and the vision models (no narrow path). Laya's
+minilm, distilbert, distilbert_sst, modernbert, laya, mobilenet_v2 and resnet18 (Half storage/compute on device where supported); it
+remains rejected for smollm/qwen (Half range). Laya's
 default is now native (F16 storage, F32 compute) on CPU and on the Silk device path: `laya --silk`
 with default/native precision stores weights as F16 on the device and widens in-register (issue
 #1225); an explicit `--precision bf16` keeps the BF16 Silk path, and `--precision f32` runs the
@@ -830,8 +832,8 @@ certification. See [SILK-PARITY.md](SILK-PARITY.md) and [SILK-PARITY-EVIDENCE.md
   (tokEmb/tied LM head for SmolLM and Qwen; QKV/FFN/tokEmb matrices for ModernBERT and Laya) with
   in-register widening and f32 activations; MiniLM/DistilBERT/DistilBERT+SST-2 widen bf16 to f32
   before upload. `--silk --precision fp16` runs a native fp16 device path for minilm, distilbert,
-  distilbert_sst, modernbert and laya (Half storage/compute on device); it is rejected for
-  smollm/qwen (Half range) and the vision models (no narrow path). F32 remains the default.
+  distilbert_sst, modernbert, laya, mobilenet_v2 and resnet18 (Half storage/compute on device where supported); it is rejected for
+  smollm/qwen (Half range). F32 remains the default.
 - **`--gpu` / `--ilgpu` are rejected, not aliased** to the removed backend, so an old invocation fails
   loudly: neither is a flag any more, so the token falls through to the positional mode slot and the
   mode allow-list refuses it.

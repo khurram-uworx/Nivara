@@ -400,15 +400,13 @@ on-disk dtypes to `T` at load.
 | Laya (ModernBERT-large + decision head) | F16 (205 tensors) + 1 F32 (`temperature`) | Yes (#1218, Silk #1225) |
 | ModernBERT-large | F32 | No — already honest |
 | MiniLM / DistilBERT / DistilBERT-SST | F32 | No — already honest |
-| MobileNetV2 / ResNet-18 | F32 (+ int64 indices) | No — no narrow path |
+| MobileNetV2 / ResNet-18 | F32 (+ int64 indices) | CPU path is F32; Silk/OpenCL supports native BF16/FP16 device paths (see [VISION.md](VISION.md), [SILK.md](SILK.md), [SILK-PARITY.md](SILK-PARITY.md)) |
 
 ### What is deliberately NOT expanded
 
 - ModernBERT / MiniLM / DistilBERT are F32 on disk, so "native" == F32. No
   default change; already honest.
-- Vision models are F32 + int64; no narrow path exists, and
-  `--silk --precision fp16` is rejected for them (and for smollm/qwen). It is supported on Silk for
-  minilm, distilbert, distilbert_sst, modernbert and laya.
+- Vision models are F32 + int64 on disk. On CPU paths they have no narrow-precision path; on Silk/OpenCL, `--precision bf16`/`fp16` run native device paths for mobilenet_v2 and resnet18. `--silk --precision fp16` remains rejected for smollm/qwen (Half range).
 - Pure-Half compute (`Laya.Run<Half,Half>`) stays an opt-in `--precision fp16`;
   do not make it the default. The memory win comes from storage, not compute,
   and F32 compute is far better.
