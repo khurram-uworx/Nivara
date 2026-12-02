@@ -1,0 +1,86 @@
+# v1.5.5 Release Retrospective
+
+Observations and improvement ideas from the v1.5.5 release process.
+Items below are recorded as retrospective lessons; unfiled suggestions are explicitly
+closed as **no action** unless a future issue is created and linked here.
+
+## What went well
+
+- **Branch cut cleanly.** `release/v1.5.5` created from `main`.
+- **Last-release review consulted before prep.** The v1.5.4 retrospective was read from
+  git history (`docs/RELEASE1.5.4-REVIEW.md`, removed by 07582e39 when retrospectives moved
+  to `release/vX.Y.Z/RELEASE-REVIEW.md`) and its carried issues were addressed where possible.
+- **Version bump and changelog cut.** `VersionPrefix` moved to `1.5.5` in
+  `Directory.Build.props`; both csproj `PackageReleaseNotes` updated; `CHANGELOG.md`
+  `## [Unreleased]` replaced with `## [1.5.5] - 2026-12-02` after reviewing
+  `git log v1.5.4..HEAD`.
+- **Breaking API/docs drift caught during prep.** While reviewing docs for ADR-011/#1529,
+  stale public claims for `QueryPlan`/`QueryPlanAnalyzer`/`QueryDiagnostics`/`ExecutionEngine`
+  were found in README/AGENTS/ARCHITECTURE/STREAMING and corrected. The changelog breaking
+  section was expanded to include the #1529 internalizations.
+
+## Bugs / Tech Debt carried from v1.5.4
+
+### 1. `docs/` coverage accounting is mechanical (carried from v1.5.0–v1.5.4)
+
+**Status:** Partially addressed. Release retrospectives now live under
+`release/vX.Y.Z/RELEASE-REVIEW.md` (not `docs/`), so the review document no longer moves
+`DocsCoveragePins`. The general mechanical pin churn for other doc/citation changes remains
+deferred.
+
+### 2. Stable package depends on prerelease dependencies (carried)
+
+**Status:** Addressed. `NU5104` prerelease-dependency suppression was removed (#1509) and the
+dependency moved to `Parquet.Net` 6.1.0 release. Verify no new prerelease dependency warnings
+appear in pack/publish.
+
+### 3. Docs refresh step applied unevenly (carried)
+
+**Status:** Addressed for this prep pass. README.md, GETTING-STARTED.md, ARCHITECTURE.md,
+docs/AUTODIFF.md, EXAMPLES.md, samples/README.md, AGENTS.md, RELEASING.md, and docs/adr/ were
+reviewed; stale query-planning/execution public-surface claims were corrected. Confirm final
+per-file owner sign-off in the PR description.
+
+### 4. Changelog completeness (carried)
+
+**Status:** Addressed. `CHANGELOG.md` was drafted from `git log v1.5.4..HEAD` and grouped by
+user-visible impact. Review again before tagging if commits land after this prep.
+
+## Release Process
+
+### 5. Benchmarks
+
+**Status:** Not run in this agent prep pass. RELEASING.md requires every benchmark to be run
+and recorded with actual measured numbers; benchmark runs are long-running and require human
+approval. Do not update README benchmark tables with fabricated or carried-forward-as-fresh
+numbers. Run via `cmd /c release\run-benchmarks.cmd 1.5.5` (or targeted legs) on the approved
+benchmark machine, then refresh tables from `release/v1.5.5/` artefacts.
+
+### 6. CI / local verification during prep
+
+- `dotnet build Nivara.slnx -c Release -v minimal` — **passed** (0 warnings, 0 errors).
+- `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore` — **passed**.
+- `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~Nivara.Tests.Docs"` — **passed** (66/66).
+- Full filtered suite (`Category!=Performance&Category!=ReleaseReadiness&Category!=Gpu`) — not run (requires explicit confirmation before launching).
+
+### 7. Missed steps / process friction
+
+- Benchmark execution remains a human-approved, long-running step; agent prep cannot finalize
+  benchmark tables without real artefacts.
+- `.opencode/command/do-release.md` was updated to point at `release/vX.Y.Z/RELEASE-REVIEW.md`
+  instead of `docs/RELEASE*-REVIEW.md`.
+- Review/confirm `docs/SILK-PARITY.md` and Silk evidence claims against the actual 1.5.5 shipped
+  behavior before tagging; this release contains extensive Silk parity/evidence work.
+
+## Local verification outcome
+
+- [x] `dotnet build Nivara.slnx -c Release -v minimal`
+- [x] `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore`
+- [x] `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~Nivara.Tests.Docs"`
+- [x] Targeted tests for changed areas (docs namespace; release prep is docs/metadata only)
+- [ ] Benchmarks run and artefacts committed under `release/v1.5.5/`
+- [ ] README benchmark tables refreshed from `release/v1.5.5/` artefacts
+- [ ] Changelog re-reviewed against `git log v1.5.4..HEAD` before tag
+
+---
+*Recorded during the v1.5.5 release prep on 2026-12-02.*

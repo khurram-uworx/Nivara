@@ -154,9 +154,9 @@ default with 10,000-row chunks this resolves to `clamp(1,073,741,824 / 1,000,000
 falls below 16,000,000 bytes (~15.3 MiB), and it reaches the floor of 2 at 2,000,000 bytes.
 `StreamingBudgetTracker` warns at twice the budget, i.e. **2 GB** at the default.
 
-`QueryFrame.AsStream` does **not** use this channel: it enumerates
-`IQuerySource.ToAsyncEnumerable` directly, so backpressure on the chunked stream is the
-pull-based `IAsyncEnumerable` semantics, not `CalculateChannelCapacity`. On the `AsStream`
+`QueryFrame.AsStream` does **not** use this channel: it enumerates the underlying query source
+directly, so backpressure on the chunked stream is the pull-based `IAsyncEnumerable` semantics,
+not `CalculateChannelCapacity`. On the `AsStream`
 path the budget's observable effects are the derived chunk size (§"Memory budget → chunk
 size") and the advisory `StreamingBudgetTracker` warning.
 

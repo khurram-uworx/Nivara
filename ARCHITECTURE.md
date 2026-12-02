@@ -510,10 +510,10 @@ foreach (var stat in stats)
 
 ### Operation Implementation Pattern
 
-All DataFrame operations implement the `Nivara.Query.IQueryOperation` interface. Operation types are referenced via `OperationType` constants (`OperationType.Filter`, `OperationType.Select`, etc.) instead of magic strings:
+All DataFrame operations implement the internal `Nivara.Query.IQueryOperation` interface. Operation types are referenced via `OperationType` constants (`OperationType.Filter`, `OperationType.Select`, etc.) instead of magic strings:
 
 ```csharp
-public interface IQueryOperation
+internal interface IQueryOperation
 {
     string OperationType { get; }
     Schema TransformSchema(Schema inputSchema);
@@ -852,7 +852,7 @@ This appendix summarizes key architecture decisions in concise form. See the rel
 
 ### Query Engine & Optimization
 
-- **Query engine**: Expose generic `IQueryOperation<T>` and public `QueryPlan` to enable external extensions; use immutable `Schema` and `QueryPlan` objects.
+- **Query engine**: Keep query-planning types (`IQueryOperation<T>`, `IQuerySource`, `QueryPlan`) internal; expose the supported query contract through `NivaraFrame`/`QueryFrame` and public diagnostics APIs (ADR-011, #1529). Use immutable `Schema` and internal immutable `QueryPlan` objects.
 - **Query optimization**: Rule-based engine with conservative approach.
   - `OptimizationRule` base class with priority system.
   - Operation type strings for dispatch when internal details inaccessible.
@@ -867,7 +867,7 @@ This appendix summarizes key architecture decisions in concise form. See the rel
 
 ### DataFrame Operations
 
-- **Pattern**: Implement as `IQueryOperation` with schema validation in `TransformSchema` phase.
+- **Pattern**: Implement as internal `IQueryOperation` with schema validation in `TransformSchema` phase.
 - **Concatenation**: Configurable mismatch handling (`Error`, `FillWithNulls`) for vertical; always `Error` for horizontal.
 - **Joins**: Hash-based with composite keys, exclude nulls from matching, coalesce join keys for outer joins.
 - **Sorting**: Sort indices first, then reorder columns; explicit null ordering (`NullsFirst`/`NullsLast`).

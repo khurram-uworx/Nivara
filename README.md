@@ -116,7 +116,7 @@ var adults = frame.Query<Person>()
 
 ### Developer Experience
 - Comprehensive error handling with structured exceptions
-- Performance diagnostics, query plan inspection, and execution progress (`QueryPlan`, `QueryPlanAnalyzer`, `QueryDiagnostics`, `ExecutionEngine`, `ExecutionProgress` — all public)
+- Performance diagnostics, query explain output, and execution progress (`ExecutionProgress` is public; query planning/execution helpers are internal)
 - Fluent API with method chaining
 - Early error detection through schema validation
 
