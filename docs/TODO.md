@@ -93,12 +93,12 @@ Sweep rule: make minimal, factual edits; prefer linking to matrix for detailed s
 
 ## Verification steps
 
-- [ ] `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore`
-- [ ] `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~Nivara.Tests.Docs"` (ask before running long/full runs; this namespace is the docs gate target and may take ~25s+)
-- [ ] If any gated C# snippet added/changed: confirm `EveryGatedBlock_CompilesWithoutErrors` passes in Docs run.
-- [ ] If doc/citation counts changed: `DocsCoveragePins` updated with arithmetic in same commit.
-- [ ] Targeted grep/read sanity check: new guide linked from `docs/SILK.md` and `docs/ACCELERATION.md`; no contradictions spotted against `docs/SILK-PARITY.md` for touched claims.
-- [ ] G2 pre-deletion review: branch-as-a-whole + branch-vs-TODO; only then `git rm docs/TODO.md`.
+- [x] `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore` — passed.
+- [x] `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~Nivara.Tests.Docs"` — passed (66/66, docs-1570-r2.trx).
+- [x] No new gated C# snippets added (guide uses no fenced csharp blocks). `EveryGatedBlock_CompilesWithoutErrors` covered by docs namespace run.
+- [x] `DocsCoveragePins.ExpectedDocumentCount` (+1, #1570) and `ExpectedDocumentReferenceCount` (+28, #1570) updated with arithmetic. Citation pins unchanged.
+- [x] Sanity check: guide linked from `docs/SILK.md` and `docs/ACCELERATION.md`; scoped docs reviewed against `docs/SILK-PARITY.md`; stale vision fp16/narrow-path claims aligned.
+- [x] G2 pre-deletion review: branch-as-a-whole + branch-vs-TODO reviewed; no unresolved red flags. Removing TODO in final commit.
 
 ## Planned commits
 
