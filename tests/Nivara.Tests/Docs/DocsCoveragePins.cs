@@ -99,6 +99,8 @@ internal static class DocsCoveragePins
     /// NivaraInference Laya mode mapping, and release artifact layout cross-links add widened-scope
     /// markdown references across docs/SILK-PARITY-EVIDENCE.md, docs/SILK-PARITY.md, and
     /// docs/DECISION-MODELS.md.
+    /// +28 for #1570: docs/SILK-API-GUIDE.md (new guide) plus cross-links from docs/SILK.md,
+    /// docs/ACCELERATION.md, and samples/NivaraFineTuning/README.md add widened-scope markdown references.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 771;
+    internal const int ExpectedDocumentReferenceCount = 799;
 }
