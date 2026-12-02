@@ -94,6 +94,10 @@ internal static class DocsCoveragePins
     /// widened-scope markdown references.
     /// +1 for #1598: BERT-family real-checkpoint CPU↔Silk parity evidence/mode checklist updates in
     /// docs/SILK-PARITY-EVIDENCE.md and docs/SILK-PARITY.md add widened-scope markdown references.
+    /// +8 for #1597: Laya smoke-test classification, checkpoint provenance/redaction/capture checklist,
+    /// NivaraInference Laya mode mapping, and release artifact layout cross-links add widened-scope
+    /// markdown references across docs/SILK-PARITY-EVIDENCE.md, docs/SILK-PARITY.md, and
+    /// docs/DECISION-MODELS.md.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 763;
+    internal const int ExpectedDocumentReferenceCount = 771;
 }
