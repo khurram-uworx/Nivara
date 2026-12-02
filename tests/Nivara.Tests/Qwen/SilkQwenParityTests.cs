@@ -115,6 +115,46 @@ public class SilkQwenParityTests
             $"silk prefill={silk.PrefillMs} ms, silk decode={silk.DecodeMs} ms ({silkDecodeTokS:F2} tok/s)");
     }
 
+    [Test]
+    public void ForwardPrefill_FlashDecodeOn_SyntheticWeights_ProducesFiniteOutputs()
+    {
+        try { using var probe = new SilkRuntime(); }
+        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk parity verification."); }
+
+        var (tensors, config) = QwenTestWeights.Synthesize();
+        using var session = SilkQwenSession.Open(
+            QwenTestWeights.ToSilkConfig(config, 16), tensors, false, SilkFlashDecodeMode.On, 4);
+        int[] prompt = [1, 2, 3, 4];
+        var logits = session.ForwardPrefill(prompt);
+        Assert.That(logits.Length, Is.GreaterThan(0));
+        Assert.That(logits.All(float.IsFinite), Is.True);
+        var cached = session.ForwardCached(1, prompt.Length);
+        Assert.That(cached.All(float.IsFinite), Is.True);
+    }
+
+    [Test]
+    public void ForwardPrefill_Int8EnvOptIn_SyntheticWeights_ProducesFiniteOutputs()
+    {
+        try { using var probe = new SilkRuntime(); }
+        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk parity verification."); }
+
+        var prev = Environment.GetEnvironmentVariable("NIVARA_QUANT_INT8");
+        try
+        {
+            Environment.SetEnvironmentVariable("NIVARA_QUANT_INT8", "1");
+            var (tensors, config) = QwenTestWeights.Synthesize();
+            using var session = SilkQwenSession.Open(QwenTestWeights.ToSilkConfig(config, 16), tensors);
+            int[] prompt = [1, 2, 3, 4];
+            var logits = session.ForwardPrefill(prompt);
+            Assert.That(logits.Length, Is.GreaterThan(0));
+            Assert.That(logits.All(float.IsFinite), Is.True);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("NIVARA_QUANT_INT8", prev);
+        }
+    }
+
     static (List<int> GeneratedIds, float[] LastLogits, long PrefillMs, long DecodeMs) GreedyDecodeCpu(
         LlamaConfig config,
         Dictionary<string, (float[] Data, int[] Shape)> tensors,
