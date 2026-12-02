@@ -3,11 +3,13 @@
 This folder holds:
 
 1. **Canonical benchmark runner** — `run-benchmarks.cmd <version>`.
-2. **Helper scripts** — `wrap-table.py` (hidden-tag wrapping),
+2. **Parity evidence capture scripts** — `bert-inference.cmd`, `modernbert-inference.cmd`,
+   `laya-inference.cmd` (human-run, GPU-gated; deterministic output files, curated `.md` manifests).
+3. **Helper scripts** — `wrap-table.py` (hidden-tag wrapping),
    `regen_perf_table.py` (canonical README perf-table regenerator), and
    `perf_diff.py` (release-to-release perf JSON comparison summary).
-3. **Task templates** — `TASK-TEMPLATE-BENCHMARKS.md` for 1506-like benchmark README refresh issues, and `TASK-TEMPLATE-DOCS.md` for per-release docs refresh issues (Step 2/Step 6, see #1507).
-4. **Committed evidence** — versioned `release/vX.Y.Z/` subfolders with captured benchmark
+4. **Task templates** — `TASK-TEMPLATE-BENCHMARKS.md` for 1506-like benchmark README refresh issues, and `TASK-TEMPLATE-DOCS.md` for per-release docs refresh issues (Step 2/Step 6, see #1507).
+5. **Committed evidence** — versioned `release/vX.Y.Z/` subfolders with captured benchmark
    output (canonical/permanent), and `release/vCurrent/` for mutable in-repo staging
    (see `RELEASING.md` "Benchmark artefact policy").
 
@@ -111,6 +113,24 @@ python release\perf_diff.py --baseline release\vA\nivara-perf.json --current rel
 ```
 
 Options: `--format markdown|json`, `--output <file>`. The report includes top Δops% regressions/improvements, B/op and gen0/op spikes, missing/new rows, and machine/runtime comparability warnings. Match key is `id` when present, else `name`.
+
+## Parity evidence bundles (Silk inference)
+
+Human-run, GPU-gated parity evidence bundles (not CI/release-runner legs) live as flat files in `release/vCurrent/` and promote into `release/vX.Y.Z/`:
+
+- `<bundle>.md` — human-curated manifest (blockers, claim boundaries, metadata, commands). **Not script-generated.**
+- `<bundle>.trx` — canonical NUnit TRX output (script-owned).
+- `<bundle>.log` — console capture (script-owned; gitignored by `*.log`).
+
+Canonical capture scripts (run once, then agents/humans consume outputs):
+
+```powershell
+cmd /c release\bert-inference.cmd Current
+cmd /c release\modernbert-inference.cmd Current
+cmd /c release\laya-inference.cmd Current
+```
+
+Use `--help` for usage; pass a version (e.g. `1.5.5`) to write to `release\v1.5.5\`. Scripts delete/regenerate their owned `.trx`/`.log` outputs before rerun and do not modify the curated `.md`. These captures require local OpenCL hardware and local checkpoints where noted in the corresponding `.md`; ignored/failed prerequisite runs must be recorded honestly (no fabricated evidence).
 
 ## Rules
 

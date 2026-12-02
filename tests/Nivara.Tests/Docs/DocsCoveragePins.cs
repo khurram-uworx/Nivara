@@ -101,6 +101,10 @@ internal static class DocsCoveragePins
     /// docs/DECISION-MODELS.md.
     /// +28 for #1570: docs/SILK-API-GUIDE.md (new guide) plus cross-links from docs/SILK.md,
     /// docs/ACCELERATION.md, and samples/NivaraFineTuning/README.md add widened-scope markdown references.
+    /// -5 for #1608: SILK-PARITY.md inference rows (BERT-family, ModernBERT, Laya, SmolLM, Qwen)
+    /// status labels changed from "TBD (... see docs/SILK-PARITY-EVIDENCE.md)" to "Supported
+    /// (best-effort / documented limits)", removing 5 duplicate in-row references; the same rows
+    /// still cite docs/SILK-PARITY-EVIDENCE.md in evidence/gates columns.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 799;
+    internal const int ExpectedDocumentReferenceCount = 794;
 }

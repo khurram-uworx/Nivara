@@ -253,7 +253,7 @@ Rules:
 - `%TEMP%` files are also acceptable staging during active prep; they may remain in place while the release is in progress and are cleaned up manually afterwards.
 - PR attachments are optional review snapshots and may expire; cite the committed
   `release/vX.Y.Z/` path as authoritative.
-- Silk GPU parity/release claims: use the canonical per-claim metadata template in `docs/SILK-PARITY-EVIDENCE.md` (“Release-claim evidence bundle template (canonical)”, #1590). #1571 owns the broader Silk release checklist/support statement; reference the template, do not duplicate fields.
+- Silk GPU parity/release claims: use the canonical per-claim metadata template in `docs/SILK-PARITY-EVIDENCE.md` (“Release-claim evidence bundle template (canonical)”, #1590). #1571 owns the broader Silk release checklist/support statement; reference the template, do not duplicate fields. For human-run/GPU-gated Silk inference parity bundles, use the canonical capture scripts (`release/bert-inference.cmd`, `release/modernbert-inference.cmd`, `release/laya-inference.cmd`; `--help` for usage). Scripts write deterministic `.trx`/`.log` outputs and do not modify the curated `<bundle>.md` manifest; record ignored/failed prerequisites honestly.
 - File names are stable within the versioned `release/vX.Y.Z/` folder; the folder provides version context. Keep names unambiguous when copied outside the folder by copying the parent folder or preserving the version in the destination name.
 - Machine/recording line format stays as specified in Step 4.
 - Partial-capture recovery must follow the canonical runner recovery procedure above; record any remaining gaps in the release PR/notes.
