@@ -26,7 +26,7 @@ This section makes CI/category guidance unambiguous for contributors and agents.
 
 ## Release evidence plan (Silk)
 
-This plan defines how Silk parity evidence is captured for rows that become `Supported (release claim)`. It complements [#1571](https://github.com/khurram-uworx/Nivara/issues/1571) (release checklist/support statement) and does not replace it.
+This plan defines how Silk parity evidence is captured for rows that become `Supported (release claim)`. It complements [#1571](https://github.com/khurram-uworx/Nivara/issues/1571); the Silk release-notes support statement template is included below.
 
 ### Evidence types
 
@@ -63,6 +63,16 @@ Apply this template to every row or mode promoted to `Supported (release claim)`
 | Artifacts | TRX/log/json/txt paths under `release/vCurrent/` or `release/vX.Y.Z/` |
 | Result | Pass/fail/skip/explicit counts; key parity numbers/tolerances |
 | Limits | Device-specific, best-effort residuals, unsupported modes/flags explicitly not claimed |
+
+### Release-notes support statement template
+
+Use this as a starting point for release notes (replace `vX.Y.Z`). Only list items that are **Supported (release claim)** in `docs/SILK-PARITY.md` at release time.
+
+> **Silk (OpenCL) support in vX.Y.Z**  
+> Nivara’s Silk (`Nivara.Extensions`, namespace `Nivara.Silk`) OpenCL backend is available behind `--silk` (and related sample/CLI flags) for the **claimed surfaces listed in the Silk parity matrix**: see [`docs/SILK-PARITY.md`](SILK-PARITY.md) (single source of truth) and the evidence/test map in [`docs/SILK-PARITY-EVIDENCE.md`](SILK-PARITY-EVIDENCE.md).  
+> **Claimed in this release (from the matrix):** list only models/modes/precisions/training workflows marked **Supported (release claim)** in `docs/SILK-PARITY.md`. Anything not listed there is **not** a release claim.  
+> **Limits and honesty:** entries labeled **Supported (best-effort / documented limits)** or **TBD** in the matrix are not blanket release claims. Device-specific evidence is not universal certification; see matrix notes for hardware/driver assumptions and known constraints (for example, some LoRA flows have documented non-claims). In-scope `--silk` paths do **not** silently fall back to CPU where documented (failures are explicit).  
+> **Learn more:** [`docs/SILK.md`](SILK.md), [`docs/ACCELERATION.md`](ACCELERATION.md), and the model/sample docs linked from `docs/SILK-PARITY.md` (e.g. `QWEN.md`, `SMOLLM.md`, `DISTELBERT.md`, `MODERNBERT.md`, `DECISION-MODELS.md`, `LORA.md`, `VISION.md`).
 
 ### Laya inference evidence bundle checklist (#1597)
 
@@ -220,13 +230,12 @@ Issue #1569 acceptance criterion requires follow-up issues for every material mi
 | Vision row-level evidence split (MobileNetV2/ResNet18) and artifact capture | Partial | #1589 split MobileNetV2/ResNet18 rows, documented shared kernel-level Torch fixture provenance (`samples/NivaraTorch/gen_reference.py`, `samples/data/torch-comparison/`) and added release-claim metadata template. **Residual gaps:** no MobileNetV2/ResNet18 end-to-end model-level Silk-vs-Torch parity gate; no device/driver release artifact bundle for vision claims. Track residuals under #1589 or focused follow-ups. |
 | CLI/sample end-to-end parity evidence for NivaraInference/FineTuning/Chat/Classifier/Incident | Partial/Yes depending on claim | Resolved by #1590: `SILK-PARITY-EVIDENCE.md` § "CLI / sample inventory evidence map (#1590)" adds per-sample mode-level checklists, gate types, existing automated evidence citations, and required human-run metadata for all five samples. Residual release-claim gaps remain tracked by #1588/#1589/#1566/#1567/#1568/#1569; create follow-up issues if a specific sample claim needs new automated smoke/gates. |
 | Device-free tests in `tests/Nivara.Tests/Gpu/` without `[Category("Gpu")]` | Policy/CI clarity | Resolved by #1590: moved device-free CI-safe tests `SilkApiConsistencyTests`, `SilkKernelsCatalogTests`, `SilkLayaHeadKernelRegistrationTests`, `SilkGemvGeometryTests`, `SilkPartialTrainingPolicyTests` to `tests/Nivara.Tests/Silk/` (namespace `Nivara.Tests.Silk`); `tests/README.md` and folder/category rule updated. Helper fixtures without `[Test]` may remain in `Gpu/`. Verified by #1596: scan confirmed no remaining `[Test]`-bearing `Gpu/` file lacks `[Category("Gpu")]`; fixture-only helpers remain the documented exception. |
-| Release evidence artifact metadata/template for Silk GPU runs | Yes for release claims | Resolved by #1590: `docs/SILK-PARITY-EVIDENCE.md` “Release-claim evidence bundle template (canonical)” is the per-claim metadata schema; `docs/plan/SILK-CPU-PARITY.md` (SILK-PARITY-09 / #1571) and `RELEASING.md` reference it. #1571 owns the broader release checklist/support statement and should link this template, not duplicate fields. |
+| Release evidence artifact metadata/template for Silk GPU runs | Yes for release claims | Resolved by #1590: `docs/SILK-PARITY-EVIDENCE.md` “Release-claim evidence bundle template (canonical)” is the per-claim metadata schema; `RELEASING.md` references it. The Silk release-notes support statement template also lives in this document (moved from the retired SILK-CPU-PARITY coordination plan, #1571). |
 | Real-checkpoint LoRA release certification beyond recorded evidence | Explicitly not claimed today | Keep bounded per #1566/#1569; create evidence-capture issue only when certification is targeted. |
 
 ## References
 
 - [SILK-PARITY.md](SILK-PARITY.md)
-- [plan/SILK-CPU-PARITY.md](plan/SILK-CPU-PARITY.md)
 - [SILK.md](SILK.md), [ACCELERATION.md](ACCELERATION.md)
 - [LORA.md](LORA.md), [QWEN.md](QWEN.md), [DISTELBERT.md](DISTELBERT.md), [HALF-F16.md](HALF-F16.md), [DECISION-MODELS.md](DECISION-MODELS.md)
 - [tests/README.md](../tests/README.md), [AGENTS.md](../AGENTS.md), [RELEASING.md](../RELEASING.md)

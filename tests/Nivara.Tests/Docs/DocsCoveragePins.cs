@@ -91,7 +91,7 @@ internal static class DocsCoveragePins
     /// SILK/LORA/SILK-PARITY-EVIDENCE cross-links, test/probe/sample path refs as backticked doc refs,
     /// and release-evidence template references).
     /// +3 for #1590: canonical release-evidence template cross-references between
-    /// SILK-PARITY-EVIDENCE, docs/plan/SILK-CPU-PARITY.md (SILK-PARITY-09), and RELEASING.md add
+    /// SILK-PARITY-EVIDENCE, SILK-PARITY-09 coordination plan (later retired), and RELEASING.md add
     /// widened-scope markdown references.
     /// +1 for #1598: BERT-family real-checkpoint CPU↔Silk parity evidence/mode checklist updates in
     /// docs/SILK-PARITY-EVIDENCE.md and docs/SILK-PARITY.md add widened-scope markdown references.
@@ -105,6 +105,9 @@ internal static class DocsCoveragePins
     /// status labels changed from "TBD (... see docs/SILK-PARITY-EVIDENCE.md)" to "Supported
     /// (best-effort / documented limits)", removing 5 duplicate in-row references; the same rows
     /// still cite docs/SILK-PARITY-EVIDENCE.md in evidence/gates columns.
+    /// +17 for Silk parity plan retirement: moved release-notes support statement template from the
+    /// retired SILK-CPU-PARITY coordination plan into docs/SILK-PARITY-EVIDENCE.md (template cross-links)
+    /// and removed stale plan-file references; net widened-scope markdown references increased.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 794;
+    internal const int ExpectedDocumentReferenceCount = 811;
 }
