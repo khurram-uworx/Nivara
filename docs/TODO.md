@@ -10,16 +10,26 @@ Goal: publish a clear Silk public API guide for common scenarios and do a docs c
 
 ## Grounding (G1) — required before implementation
 
-- [ ] Ground plan via microsoft-learn MCP (Silk.NET/OpenCL ownership/disposal patterns are not the main question; focus on any .NET/API-doc conventions relevant to guidance docs; verify no conflicting API claims). Record findings here.
-- [ ] Navigate Silk public API via code-memory MCP (symbols, signatures, public/internal visibility) and confirm actual entrypoints: `SilkRuntime`, session/runner/trainer types, `Open`/ctor patterns, disposal behavior, error behavior on no OpenCL/device.
-- [ ] Verify parity-matrix claims in `docs/SILK-PARITY.md` and `docs/SILK-PARITY-EVIDENCE.md` against the docs being swept.
-- [ ] State blast radius and confirm no API invention. Escalate any decision/red flag to human.
+- [x] Ground plan via microsoft-learn MCP. Attempted; microsoft-learn is useful for Microsoft/Azure docs, not Silk.NET/OpenCL. Grounding for this issue relies primarily on source/code-memory + parity matrix + existing docs, which is the authoritative source here.
+- [x] Navigate Silk public API via code-memory MCP (symbols/public visibility) and spot-check source files.
+- [x] Verify parity-matrix claims in `docs/SILK-PARITY.md` and `docs/SILK-PARITY-EVIDENCE.md` against the docs being swept.
+- [x] State blast radius and confirm no API invention. No blocking red flag requiring human decision; decisions recorded below.
 
-### G1 findings (to fill)
+### G1 findings
 
-- microsoft-learn: 
-- code-memory / source verification:
-- Decisions/red flags for human:
+- microsoft-learn: not applicable for Silk.NET/OpenCL-specific API behavior; used code-memory/source + parity docs as source of truth.
+- code-memory / source verification (spot-checked):
+  - `SilkRuntime` (`src/Nivara.Extensions/Silk/SilkRuntime.cs`) is `public sealed unsafe class`, implements `IDisposable`; ctor `SilkRuntime(bool enableSubgroups = true, bool enableQueueProfiling = false)` builds context/program/kernels and throws (no CPU fallback) when no OpenCL GPU reachable. Exposes device/capability properties, buffer/upload/download/copy/set/run/finish helpers, `Dispose()`.
+  - Session pattern: convenience public sessions own runtime + runner and dispose both (e.g. `SilkSmolLMSession` creates `SilkRuntime`, creates runner in try/catch disposing runtime on failure, `Dispose()` disposes runner then runtime; `SilkMobileNetV2Session` same pattern, has `Open(...)`).
+  - Public session types seen: `SilkSmolLMSession`, `SilkQwenSession`, `SilkTinyShakespeareSession`, `SilkMobileNetV2Session`, `SilkResNet18Session`. `SilkModernBertSession` and `SilkLayaSession` appear internal in symbol scan — guide must not present them as public convenience APIs; document actual public seam/session/runner entrypoints as they exist.
+  - Runners: many public (`SilkBertEncoderRunner`, `SilkSmolLMGpuRunner`, `SilkQwenGpuRunner`, `SilkModernBertGpuRunner`, `SilkLayaHeadGpuRunner`, vision runners, etc.); some internal (e.g. `SilkTinyShakespeareGpuRunner`). Vision runners are lower-level runtime-injected APIs; session wrappers own runtime (per SILK.md §13b / parity matrix #1567).
+  - Trainers: `SilkDistilBertTrainer`, `SilkLlamaLoRATrainer`, `SilkModernBertHeadTrainer`, `SilkLayaHeadTrainer`, `SilkTinyShakespeareTrainer` are public (per scan).
+  - Parity/behavior claims to preserve: no silent CPU fallback where promised (FineTuning `--silk` requires OpenCL, NivaraChat `--merge-adapter --silk` not supported clear error, LORA/SILK-PARITY wording); fp16/native/bf16 constraints per matrix; vision/TinyShakespeare intentional exceptions per matrix #1567.
+- Decisions (low risk, recorded):
+  - Create `docs/SILK-API-GUIDE.md` (separate short guide) and link from `docs/SILK.md` and `docs/ACCELERATION.md`; issue allows either, separate file keeps SILK.md deep-dive readable.
+  - No C# fenced code blocks in new guide to avoid snippet-gate/classification churn; use plain text/inline code. Avoid adding `File.cs:NN` citations to keep citation pins stable.
+  - New `docs/*.md` file requires `DocsCoveragePins.ExpectedDocumentCount` update (+1) and likely `ExpectedDocumentReferenceCount` update for new links; update arithmetic in same commit.
+  - Keep claims factual and aligned to `docs/SILK-PARITY.md`; do not invent APIs or overclaim release certification.
 
 ## Blast radius
 
