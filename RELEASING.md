@@ -303,6 +303,12 @@ The CD workflow builds and runs the full test suite, so a broken build or failin
 will fail the release. Locally, run `dotnet build Nivara.slnx` (and `dotnet test` when
 practical) before pushing the tag.
 
+When you want to preserve local test evidence for the release, write `.txt`/`.trx` outputs
+under `release/vX.Y.Z/` (for example `release/v1.5.5/filtered-suite.txt` and
+`release/v1.5.5/filtered-suite.trx`) instead of the gitignored `TestResults/` directory.
+Commit them with the release prep only when they are useful as release evidence; otherwise
+keep them local and summarize the outcome in the PR/review.
+
 ### Step 8 — Tag and push
 
 Before tagging, re-check that `CHANGELOG.md` still reflects `git log <previous-tag>..HEAD` (the
