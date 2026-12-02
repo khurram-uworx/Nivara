@@ -1,6 +1,6 @@
 # Laya inference CPU↔Silk parity evidence (staging)
 
-**Status:** staging only — not a release claim. Promote to `release/vX.Y.Z/laya-inference/` before any release claim, and only with a complete device/driver/checkpoint metadata bundle and reviewed limits.
+**Status:** staging only — not a release claim. Promote the `laya-inference.md` bundle (and any captured `.trx`/`.log` artifacts) to `release/vX.Y.Z/` before any release claim, and only with a complete device/driver/checkpoint metadata bundle and reviewed limits.
 
 Issues: [#1608](https://github.com/khurram-uworx/Nivara/issues/1608) (residual release-evidence gaps), [#1597](https://github.com/khurram-uworx/Nivara/issues/1597) (checklist/classification), [#1588](https://github.com/khurram-uworx/Nivara/issues/1588) / [#1569](https://github.com/khurram-uworx/Nivara/issues/1569) (residual release-claim capture).
 Canonical template: `docs/SILK-PARITY-EVIDENCE.md` § "Release-claim evidence bundle template (canonical)".
@@ -31,7 +31,7 @@ This row does **not** have a complete captured release-claim evidence bundle. Do
 | Environment | TBD — OS, .NET SDK (`global.json`), CPU/GPU model, OpenCL driver/runtime version |
 | Model/checkpoint provenance | TBD — `samples/data/laya/model.safetensors`, `encoder/config.json`, `rl_agent_config.json`, `tokenizer/tokenizer.json` (and any other files present). Record source (`convaiinnovations/laya`), revision/tag/download date, hashes/sizes. Local-only/gitignored; do not commit checkpoints. |
 | Config | TBD — precision/native path, seq/valid length, prompt shape, warmup/iters for benchmark, seed where applicable |
-| Artifacts | TBD — TRX/log/json/txt paths under `release/vCurrent/laya-inference/` |
+| Artifacts | TBD — canonical script outputs: `release/vCurrent/laya-inference-narrow.trx`, `laya-inference-native.trx`, `laya-inference-smoke.trx`, `laya-inference.log` (gitignored by `*.log`) |
 | Result | TBD — pass/fail/skip/ignore counts; key parity numbers/tolerances |
 | Limits | Device-specific; not universal certification. Local checkpoints required (tests ignore when absent). CI/CD/RR do not run GPU-gated tests. No consolidated release-claim bundle. CLI coverage is human-run checklist unless automated smoke is added. BF16/FP16/native real-checkpoint boundaries must be named explicitly per claim. |
 
@@ -43,17 +43,23 @@ This row does **not** have a complete captured release-claim evidence bundle. Do
 
 ## Required human-run / release-claim commands
 
-Capture with full canonical metadata before any release claim. Stage raw artifacts under `release/vCurrent/laya-inference/`; promote to `release/vX.Y.Z/laya-inference/` before release.
+Canonical capture (writes deterministic outputs `laya-inference-narrow.trx`, `laya-inference-native.trx`, `laya-inference-smoke.trx`, and `laya-inference.log`; does not modify this `.md`):
+
+```powershell
+cmd /c release\laya-inference.cmd Current
+```
+
+Raw commands (equivalent, for manual runs):
 
 ```bash
 # Synthetic narrow/activation parity (GPU, no checkpoint)
-dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkLayaNarrowParityTests" -v n --logger "trx;LogFileName=SilkLayaNarrowParityTests.trx" --results-directory TestResults
+dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkLayaNarrowParityTests" -v n --logger "trx;LogFileName=laya-inference-narrow.trx" --results-directory release\vCurrent
 
 # Checkpointed native Half CPU↔Silk parity (GPU + local checkpoint required)
-dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkLayaNativeParityTests" -v n --logger "trx;LogFileName=SilkLayaNativeParityTests.trx" --results-directory TestResults
+dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkLayaNativeParityTests" -v n --logger "trx;LogFileName=laya-inference-native.trx" --results-directory release\vCurrent
 
 # NivaraChat Laya Silk integration smoke (GPU + local checkpoint required; no numeric parity oracle)
-dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~LayaDecisionEngineSilkSmokeTests" -v n --logger "trx;LogFileName=LayaDecisionEngineSilkSmokeTests.trx" --results-directory TestResults
+dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~LayaDecisionEngineSilkSmokeTests" -v n --logger "trx;LogFileName=laya-inference-smoke.trx" --results-directory release\vCurrent
 
 # Device-free kernel registration guardrail (CI-eligible)
 dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkLayaHeadKernelRegistrationTests" -v n

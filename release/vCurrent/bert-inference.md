@@ -1,6 +1,6 @@
 # BERT-family inference CPU↔Silk parity evidence (staging)
 
-**Status:** staging only — not a release claim. Promote to `release/vX.Y.Z/bert-inference/` before any release claim, and only with a complete device/driver/checkpoint metadata bundle and reviewed limits.
+**Status:** staging only — not a release claim. Promote the `bert-inference.md`/`.trx`/`.log` bundle to `release/vX.Y.Z/` before any release claim, and only with a complete device/driver/checkpoint metadata bundle and reviewed limits.
 
 Issues: [#1608](https://github.com/khurram-uworx/Nivara/issues/1608) (residual release-evidence gaps), [#1598](https://github.com/khurram-uworx/Nivara/issues/1598) (real-checkpoint parity mapping).
 Canonical template: `docs/SILK-PARITY-EVIDENCE.md` § "Release-claim evidence bundle template (canonical)".
@@ -29,19 +29,28 @@ The run below was captured during #1598 on a local branch. It is **not** a relea
 | Environment | OS: Microsoft Windows 10.0.26300; .NET SDK: 11.0.100 (global.json pinned); GPU: Intel(R) Graphics; Driver: 32.0.101.8826; OpenCL runtime: not separately captured in this staging note (capture `clinfo`/driver details before release claim) |
 | Model/checkpoint provenance | Local gitignored checkpoints under `samples/data/minilm` (all-MiniLM-L6-v2, BertModel, 384/12/6), `samples/data/distilbert` (DistilBertForMaskedLM base, dim=768, no seq-class head), `samples/data/distilbert_sst` (DistilBertForSequenceClassification, SST-2, classifier/pre_classifier present). Checksums not recorded in this staging pass; record SHA256/hashes before release claim. |
 | Config | F32 tensors; seqLen=16; deterministic fixed token IDs; full attention mask; scaled residual bound `max(|cpu-silk|/(1+|cpu|)) <= 1e-3`; argmax equality for SST-2 logits. No BF16/FP16/native real-checkpoint run captured here. |
-| Artifacts | `release/vCurrent/bert-inference/SilkBertRealCheckpointParityTests.trx`, `release/vCurrent/bert-inference/SilkBertRealCheckpointParityTests.log` |
+| Artifacts | `release/vCurrent/bert-inference.trx`, `release/vCurrent/bert-inference.log` |
 | Result | 3 passed, 0 failed, 0 skipped (local machine with OpenCL + checkpoints present). Tests: `MiniLM_RealCheckpoint_CpuVsSilk_ClsEmbeddingParity`, `DistilBertBase_RealCheckpoint_CpuVsSilk_HiddenParity`, `DistilBertSst2_RealCheckpoint_CpuVsSilk_LogitsParity`. |
 | Limits | Device-specific; not universal certification. Local checkpoints required (tests ignore when absent). CI/CD/RR do not run these tests. No BF16/FP16/native real-checkpoint CPU↔Silk release evidence. No automated NivaraInference CLI end-to-end mode-gated parity smoke (human-run checklist documented below). DistilBERT base checkpoint is MLM/headless — hidden parity only, no logits claim. #1608 blocker list above remains open. |
 
 ## Required human-run / release-claim follow-up commands
 
-Capture with full metadata before any release claim:
+Canonical capture (writes deterministic outputs `bert-inference.trx` and `bert-inference.log`; does not modify this `.md`):
+
+```powershell
+cmd /c release\bert-inference.cmd Current
+```
+
+Raw command (equivalent, for manual runs):
 
 ```bash
 # Real-checkpoint CPU↔Silk parity (GPU, local checkpoints required)
-dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkBertRealCheckpointParityTests" -v n --logger "trx;LogFileName=SilkBertRealCheckpointParityTests.trx" --results-directory TestResults
+dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkBertRealCheckpointParityTests" -v n --logger "trx;LogFileName=bert-inference.trx" --results-directory release\vCurrent > release\vCurrent\bert-inference.log 2>&1
+```
 
-# NivaraInference mode smoke/checklist (human-run, GPU where --silk)
+NivaraInference mode smoke/checklist (human-run, GPU where `--silk`; capture metadata per command):
+
+```bash
 dotnet run --project samples/NivaraInference -c Release -- minilm --silk
 dotnet run --project samples/NivaraInference -c Release -- minilm --silk benchmark
 dotnet run --project samples/NivaraInference -c Release -- minilm --silk similarity
