@@ -1,11 +1,24 @@
 # BERT-family inference CPU↔Silk parity evidence (staging)
 
-**Status:** staging only — not a release claim. Promote to `release/vX.Y.Z/bert-inference/` before any release claim, and only with complete device/driver/metadata and reviewed limits.
+**Status:** staging only — not a release claim. Promote to `release/vX.Y.Z/bert-inference/` before any release claim, and only with a complete device/driver/checkpoint metadata bundle and reviewed limits.
 
-Issue: [#1598](https://github.com/khurram-uworx/Nivara/issues/1598)  
+Issues: [#1608](https://github.com/khurram-uworx/Nivara/issues/1608) (residual release-evidence gaps), [#1598](https://github.com/khurram-uworx/Nivara/issues/1598) (real-checkpoint parity mapping).
 Canonical template: `docs/SILK-PARITY-EVIDENCE.md` § "Release-claim evidence bundle template (canonical)".
 
-## Captured run (local)
+## Release-claim blocker list (#1608)
+
+This row does **not** have a complete captured release-claim evidence bundle. Do not upgrade `docs/SILK-PARITY.md` BERT-family row to `Supported (release claim)` until every blocker below is resolved or explicitly accepted in a reviewed release claim.
+
+| Blocker | Status | Required to close |
+|---|---|---|
+| Consolidated device/driver release-evidence bundle | Missing | Capture a complete canonical bundle on a release-candidate commit with device/driver/OpenCL metadata, artifact paths, pass/fail/skip counts, and limits. |
+| Local-checkpoint tests ignored in CI / local-only | Open | GPU-gated tests `Assert.Ignore` when OpenCL/checkpoints absent; CI/CD/RR cannot run them. Capture local/hardware evidence with full metadata; do not claim CI coverage. |
+| Automated NivaraInference CLI end-to-end mode-gated parity smoke | Missing (human-run documented) | Either add automated mode-gated CLI smoke/gates where feasible, or capture explicit human-run CLI evidence with canonical metadata for every claimed mode. Current state: human-run checklist below, no automated CLI smoke. |
+| BF16/FP16/native real-checkpoint CPU↔Silk parity not evidence-bundled | Open | F32 CPU↔Silk real-checkpoint parity is the baseline gate (`SilkBertRealCheckpointParityTests`). BF16/FP16 Silk narrow paths have synthetic coverage (`SilkBertNarrowParityTests`) but no real-checkpoint CPU↔Silk release-evidence bundle. `--precision native` behavior follows NivaraInference/Silk loader semantics; any release claim must name exact storage/compute dtype, checkpoint format, and device/driver. Do not claim real-checkpoint narrow/native parity without captured artifacts. |
+
+## Captured run (local, historical)
+
+The run below was captured during #1598 on a local branch. It is **not** a release-claim bundle. Promotion requires a refreshed capture on a release-candidate commit with complete canonical metadata, including OpenCL runtime details and checkpoint hashes/provenance.
 
 | Field | Value |
 |---|---|
@@ -18,7 +31,7 @@ Canonical template: `docs/SILK-PARITY-EVIDENCE.md` § "Release-claim evidence bu
 | Config | F32 tensors; seqLen=16; deterministic fixed token IDs; full attention mask; scaled residual bound `max(|cpu-silk|/(1+|cpu|)) <= 1e-3`; argmax equality for SST-2 logits. No BF16/FP16/native real-checkpoint run captured here. |
 | Artifacts | `release/vCurrent/bert-inference/SilkBertRealCheckpointParityTests.trx`, `release/vCurrent/bert-inference/SilkBertRealCheckpointParityTests.log` |
 | Result | 3 passed, 0 failed, 0 skipped (local machine with OpenCL + checkpoints present). Tests: `MiniLM_RealCheckpoint_CpuVsSilk_ClsEmbeddingParity`, `DistilBertBase_RealCheckpoint_CpuVsSilk_HiddenParity`, `DistilBertSst2_RealCheckpoint_CpuVsSilk_LogitsParity`. |
-| Limits | Device-specific; not universal certification. Local checkpoints required (tests ignore when absent). CI/CD/RR do not run these tests. No BF16/FP16/native real-checkpoint CPU↔Silk release evidence. No NivaraInference CLI end-to-end mode-gated parity smoke. DistilBERT base checkpoint is MLM/headless — hidden parity only, no logits claim. |
+| Limits | Device-specific; not universal certification. Local checkpoints required (tests ignore when absent). CI/CD/RR do not run these tests. No BF16/FP16/native real-checkpoint CPU↔Silk release evidence. No automated NivaraInference CLI end-to-end mode-gated parity smoke (human-run checklist documented below). DistilBERT base checkpoint is MLM/headless — hidden parity only, no logits claim. #1608 blocker list above remains open. |
 
 ## Required human-run / release-claim follow-up commands
 

@@ -1,11 +1,25 @@
 # ModernBERT inference CPU↔Silk parity evidence (staging)
 
-**Status:** staging only — not a release claim. Promote to `release/vX.Y.Z/modernbert-inference/` before any release claim, and only with complete device/driver/metadata and reviewed limits.
+**Status:** staging only — not a release claim. Promote to `release/vX.Y.Z/modernbert-inference/` before any release claim, and only with a complete device/driver/checkpoint metadata bundle and reviewed limits.
 
-Issue: [#1595](https://github.com/khurram-uworx/Nivara/issues/1595)  
+Issues: [#1608](https://github.com/khurram-uworx/Nivara/issues/1608) (residual release-evidence gaps), [#1595](https://github.com/khurram-uworx/Nivara/issues/1595) (real-checkpoint parity mapping).
 Canonical template: `docs/SILK-PARITY-EVIDENCE.md` § "Release-claim evidence bundle template (canonical)".
 
-## Captured run (local)
+## Release-claim blocker list (#1608)
+
+This row does **not** have a complete captured release-claim evidence bundle. Do not upgrade `docs/SILK-PARITY.md` ModernBERT row to `Supported (release claim)` until every blocker below is resolved or explicitly accepted in a reviewed release claim.
+
+| Blocker | Status | Required to close |
+|---|---|---|
+| Consolidated device/driver release-evidence bundle | Missing | Capture a complete canonical bundle on a release-candidate commit with device/driver/OpenCL metadata, artifact paths, pass/fail/skip counts, and limits. |
+| Local-checkpoint test ignored in CI / local-only | Open | GPU-gated test `Assert.Ignore`s when OpenCL/checkpoint absent; CI/CD/RR cannot run it. Capture local/hardware evidence with full metadata; do not claim CI coverage. |
+| Automated NivaraInference CLI end-to-end mode-gated parity smoke | Missing (human-run documented) | Either add automated mode-gated CLI smoke/gates where feasible, or capture explicit human-run CLI evidence with canonical metadata for every claimed mode. Current state: human-run checklist below, no automated CLI smoke. |
+| BF16/FP16/native real-checkpoint CPU↔Silk parity not evidence-bundled | Open | F32 CPU↔Silk real-checkpoint parity is the baseline gate (`SilkModernBertRealCheckpointParityTests`). BF16/FP16 Silk narrow paths have synthetic coverage (`SilkModernBertNarrowParityTests`) but no real-checkpoint CPU↔Silk release-evidence bundle. `--precision native` behavior follows NivaraInference/Silk loader semantics; any release claim must name exact storage/compute dtype, checkpoint format, and device/driver. Do not claim real-checkpoint narrow/native parity without captured artifacts. |
+| Training-adjacent evidence boundary | Explicit | ModernBERT train-head evidence is training-adjacent, not encoder inference release claim. Do not count it as encoder inference parity. |
+
+## Captured run (local, historical)
+
+The run below was captured during #1595 on a local branch. It is **not** a release-claim bundle. Promotion requires a refreshed capture on a release-candidate commit with complete canonical metadata, including OpenCL runtime details and checkpoint hashes/provenance.
 
 | Field | Value |
 |---|---|
@@ -18,7 +32,7 @@ Canonical template: `docs/SILK-PARITY-EVIDENCE.md` § "Release-claim evidence bu
 | Config | F32 tensors; seqLen=16; validLength=12; deterministic fixed token IDs (no tokenizer dependency); pad token from config; scaled residual bound `max(|cpu-silk|/(1+|cpu|)) <= 1e-3`; non-finite asserted. No BF16/FP16/native real-checkpoint run captured here. |
 | Artifacts | `release/vCurrent/modernbert-inference/SilkModernBertRealCheckpointParityTests.trx`, `release/vCurrent/modernbert-inference/SilkModernBertRealCheckpointParityTests.log` |
 | Result | 1 passed, 0 failed, 0 skipped (local machine with OpenCL + checkpoint present). Test: `ModernBert_RealCheckpoint_CpuVsSilk_HiddenParity`. |
-| Limits | Device-specific; not universal certification. Local checkpoint required (test ignores when absent). CI/CD/RR do not run this test. No BF16/FP16/native real-checkpoint CPU↔Silk release evidence. No NivaraInference CLI end-to-end mode-gated parity smoke. Train-head evidence is training-adjacent, not encoder inference release claim. |
+| Limits | Device-specific; not universal certification. Local checkpoint required (test ignores when absent). CI/CD/RR do not run this test. No BF16/FP16/native real-checkpoint CPU↔Silk release evidence. No automated NivaraInference CLI end-to-end mode-gated parity smoke (human-run checklist documented below). Train-head evidence is training-adjacent, not encoder inference release claim. #1608 blocker list above remains open. |
 
 ## Required human-run / release-claim follow-up commands
 
