@@ -14,7 +14,7 @@ closed as **no action** unless a future issue is created and linked here.
   `Directory.Build.props`; both csproj `PackageReleaseNotes` updated; `CHANGELOG.md`
   `## [Unreleased]` replaced with `## [1.5.5] - 2026-12-02` after reviewing
   `git log v1.5.4..HEAD`.
-- **Tracking issues created.** Docs refresh: #1613; benchmark README table refresh: #1614.
+- **Tracking issues created.** Docs refresh: #1613; benchmark README table refresh: #1614; benchmark burden follow-up: #1615.
 - **Breaking API/docs drift caught during prep.** While reviewing docs for ADR-011/#1529,
   stale public claims for `QueryPlan`/`QueryPlanAnalyzer`/`QueryDiagnostics`/`ExecutionEngine`
   were found in README/AGENTS/ARCHITECTURE/STREAMING and corrected. The changelog breaking
@@ -51,11 +51,13 @@ user-visible impact. Review again before tagging if commits land after this prep
 
 ### 5. Benchmarks
 
-**Status:** Not run in this agent prep pass. RELEASING.md requires every benchmark to be run
-and recorded with actual measured numbers; benchmark runs are long-running and require human
-approval. Do not update README benchmark tables with fabricated or carried-forward-as-fresh
-numbers. Run via `cmd /c release\run-benchmarks.cmd 1.5.5` (or targeted legs) on the approved
-benchmark machine, then refresh tables from `release/v1.5.5/` artefacts.
+**Status:** Partially run; manually terminated by maintainer (explicit approval given; AC power). `release/v1.5.5/run-summary.txt` is present; `release/v1.5.5/status.txt` is **missing** (incomplete run by runner contract).
+
+Completed legs (per `run-summary.txt`): `core` PASS, `incident` PASS, `incident-1m-nivara` PASS, `incident-1m-polars` PASS, `inference-cpu` PASS, `inference-silk` PASS. `inference-blas` commands executed with `rc=0` but leg did not complete before termination; `pytorch-refs` and `finetuning` not run.
+
+README table refresh: core perf and NivaraIncident tables refreshed from committed artefacts. **Inference and fine-tuning README tables intentionally not refreshed for v1.5.5** per explicit maintainer decision ("skip updating inference/fine-tuning tables for this release"); tracked for process improvement in #1615 and #1614.
+
+Artefacts in `release/v1.5.5/`: `nivara-perf.json`, `core.txt`, `nivaraincident.txt`, `nivaraincident-1m-nivara.txt`, `nivaraincident-1m-polars.txt`, `nivarainference-cpu.txt`, `nivarainference-silk.txt`, `nivarainference-blas.txt` (partial), `run-summary.txt`, `filtered-suite.*`, `RELEASE-REVIEW.md`.
 
 ### 6. CI / local verification during prep
 
@@ -66,12 +68,9 @@ benchmark machine, then refresh tables from `release/v1.5.5/` artefacts.
 
 ### 7. Missed steps / process friction
 
-- Benchmark execution remains a human-approved, long-running step; agent prep cannot finalize
-  benchmark tables without real artefacts.
-- `.opencode/command/do-release.md` was updated to point at `release/vX.Y.Z/RELEASE-REVIEW.md`
-  instead of `docs/RELEASE*-REVIEW.md`.
-- Review/confirm `docs/SILK-PARITY.md` and Silk evidence claims against the actual 1.5.5 shipped
-  behavior before tagging; this release contains extensive Silk parity/evidence work.
+- Canonical benchmark run was manually terminated; run is incomplete (no `status.txt`). PyTorch refs and fine-tuning legs did not run; inference-blas leg incomplete in summary. Partial artefacts preserved and recorded.
+- Inference/fine-tuning README table refresh skipped by explicit maintainer decision for v1.5.5; follow-up #1615 opened to define required vs optional benchmark legs / lighter release policy.
+- `.opencode/command/do-release.md` was updated to point at `release/vX.Y.Z/RELEASE-REVIEW.md` instead of `docs/RELEASE*-REVIEW.md`.
 
 ## Local verification outcome
 
@@ -80,9 +79,9 @@ benchmark machine, then refresh tables from `release/v1.5.5/` artefacts.
 - [x] `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~Nivara.Tests.Docs"`
 - [x] Targeted tests for changed areas (docs namespace; release prep is docs/metadata only)
 - [x] Full filtered suite (`Category!=Performance&Category!=ReleaseReadiness&Category!=Gpu`) — 4766/4766 passed; evidence in `release/v1.5.5/filtered-suite.*`
-- [ ] Benchmarks run and artefacts committed under `release/v1.5.5/`
-- [ ] README benchmark tables refreshed from `release/v1.5.5/` artefacts
-- [ ] Changelog re-reviewed against `git log v1.5.4..HEAD` before tag
+- [x] Benchmarks run with approval (AC power) but **manually terminated**; partial artefacts committed under `release/v1.5.5/` with `run-summary.txt` and no `status.txt` (incomplete). See #1614/#1615.
+- [x] Core perf and NivaraIncident README tables refreshed from `release/v1.5.5/` artefacts; inference/fine-tuning table refresh explicitly skipped for this release (maintainer decision).
+- [x] Changelog re-reviewed against `git log v1.5.4..HEAD` before tag (no new commits landed).
 
 ---
 *Recorded during the v1.5.5 release prep on 2026-12-02.*
