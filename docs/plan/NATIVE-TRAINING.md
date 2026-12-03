@@ -1,4 +1,4 @@
-# Native Training — Task Breakdown
+# Native Training - Task Breakdown
 
 ## Purpose
 
@@ -7,6 +7,8 @@ Break the "native training" campaign into execution-ready GitHub issues for codi
 Native training extends Nivara's existing **native-weight inference** story (`TModel` compute / `TWeight` storage, BF16/F16 weights at rest) to training. The goal is a consistent, API-stable training stack where models that already load native weights for inference can also be trained/fine-tuned without forcing everything back to f32-only paths.
 
 This document is the traceability companion for the GitHub issues. Each issue should be pickable in a separate session; this file holds shared context so issues can stay focused.
+
+**ADR:** [ADR-012: Native training mixed-precision contract](../adr/012-native-training-mixed-precision-contract.md) (#1557, Proposed) defines the Tier A/B boundary, master-weight ownership, API shape, mixed-parameter surface, backward/grad semantics, checkpoint compatibility, and proving-ground acceptance gates.
 
 ## Current state (verified)
 
@@ -64,7 +66,7 @@ This document is the traceability companion for the GitHub issues. Each issue sh
 
 | # | Title | Priority | Depends on | Status |
 |---:|---|---|---|---|
-| #1557 | [Decision Gate] Native training ADR and contract | High | - | Planned |
+| #1557 | [Decision Gate] Native training ADR and contract | High | - | ADR-012 proposed (PR #1633) |
 | #1558 | Mixed trainable parameter surface and master-weight contract | High | #1557 | Planned |
 | #1559 | Optimizer master-weight stepping and native sync | High | #1557, #1558 | Planned |
 | #1560 | Mixed Linear/Embedding trainable-native backward path | High | #1557, #1558 | Planned |
@@ -94,13 +96,13 @@ This document is the traceability companion for the GitHub issues. Each issue sh
 - BFloat16/Half comparisons need dtype-appropriate tolerances unless asserting bit-exact structural behavior.
 - New public APIs require XML docs and consistent naming/generic patterns.
 
-## Decision log (to be filled by ADR issue)
+## Decision log
 
-| Decision | Status | Issue | Notes |
+| Decision | Status | Issue / ADR | Notes |
 |---|---|---|---|
-| Tier A/B boundary | Proposed | #1557 | Tier A default; Tier B deferred |
-| Master-weight ownership | Proposed | #1557 | F32 master recommended |
-| Optimizer API shape | Proposed | #1557 | Extend existing `Optimizer<TModel>` flow |
-| Mixed-param public surface | Proposed | #1557, #1558 | Preserve `GetParameters()` behavior |
-| Checkpoint format for mixed/native weights | Proposed | #1557, #1561 | Must load old f32 checkpoints |
-| First proving ground | Proposed | #1557, #1564 | LoRA SFT first, then DistilBERT/full proof |
+| Tier A/B boundary | Proposed | #1557 / ADR-012 | Tier A default (native BF16/F16 storage at rest, F32 compute, F32 master/optimizer for trainable native weights); Tier B (true narrow-compute training) deferred unless explicitly approved |
+| Master-weight ownership | Proposed | #1557 / ADR-012 | F32 master owned by parameter/module trainable-native representation; optimizer owns optimizer state; post-step sync default |
+| Optimizer API shape | Proposed | #1557 / ADR-012 | Extend existing `Optimizer<TModel>` / `Module<TModel>` / `TrainingLoop<TModel>` flow; no parallel mixed-training types |
+| Mixed-param public surface | Proposed | #1557, #1558 / ADR-012 | Separate registered mixed storage from trainable mixed parameter; preserve existing behavior; make trainable-native path explicit |
+| Checkpoint format for mixed/native weights | Proposed | #1557, #1561 / ADR-012 | Additive, versioned, backward-compatible; old f32 `nivara-ss-v2`/`nivara-ckpt-v2` checkpoints must load |
+| First proving ground | Proposed | #1557, #1564 / ADR-012 | LoRA SFT canonical seed first, then one full fine-tune/trainable-native-weight proof (DistilBERT or small Llama) |

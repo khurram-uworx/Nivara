@@ -202,6 +202,7 @@ See `docs/adr/` for recorded decisions:
 - **ADR-009** (`docs/adr/009-metrics-mergeable-accumulator.md`): Metrics gain public mergeable accumulators (`ConfusionMatrixAccumulator<TLabel>`, `RegressionAccumulator`) for streaming, partitioned and cross-epoch use; reduction is by ascending chunk index, regression accepts a stated one-pass precision bound, and diagnostics record once per finalisation rather than per chunk.
 - **ADR-010** (`docs/adr/010-chunk-count-growth-policy-on-concat.md`): Concat coalesces adjacent chunks whose combined length is at or below 10,000 rows (`ColumnFilterHelper.ConcatCoalesceMaxChunkRows`); Arrow import/export is exempt because it uses `FromChunkStorages` and must preserve per-column chunk counts.
 - **ADR-011** (`docs/adr/011-public-api-gate-and-planning-surface.md`): PublicApiAnalyzers plus package validation gate the public surface; the query-planning model (`IQueryOperation`/`IQuerySource`/`QueryPlan`/`ToQueryPlan`) is internal, `ColumnExpression` remains a public expression value type with no public/protected `ResultType` setter, and `AggregationFunction` remains a supported extension seam.
+- **ADR-012** (`docs/adr/012-native-training-mixed-precision-contract.md`): Defines the Tier A mixed-precision native-training contract (native BF16/F16 storage at rest, F32 compute, F32 master/optimizer state for trainable native weights, post-step sync), defers Tier B narrow-compute training, and sets API/checkpoint/proving-ground acceptance gates for #1558-#1565.
 
 ## Agent Framework Workflow Patterns
 

@@ -33,8 +33,9 @@ internal static class DocsCoveragePins
     /// +1 for #1569: docs/SILK-PARITY-EVIDENCE.md test/gate/release-evidence map.
     /// +1 for #1570: Silk public API/usage guide (originally docs/SILK-API-GUIDE.md).
     /// -1 for Silk doc consolidation: docs/SILK-API-GUIDE.md folded into docs/SILK.md and removed.
+    /// +1 for #1557: docs/adr/012-native-training-mixed-precision-contract.md decision-gate ADR.
     /// </summary>
-    internal const int ExpectedDocumentCount = 63;
+    internal const int ExpectedDocumentCount = 64;
 
     /// <summary>
     /// Source citations discovered across the narrowed markdown scope, in both forms: the
@@ -118,6 +119,10 @@ internal static class DocsCoveragePins
     /// BLAS-MKL remains cited at section top; SMOLLM footprint note remains in text without the doc link.
     /// -1 for #1622: widened-scope markdown reference count observed at 786 on both main and this
     /// branch (no markdown reference removals in branch diff); adjusted pin to match actual count.
+    /// +7 for #1557: ADR-012 adds widened-scope markdown references - docs/adr/012 links to
+    /// docs/plan/NATIVE-TRAINING.md (2 refs: header + references section), ADR-001 (1), ADR-002 (1),
+    /// ADR-011 (1); docs/plan/NATIVE-TRAINING.md links to ADR-012 (1); AGENTS.md ADR index links to
+    /// ADR-012 (1).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 786;
+    internal const int ExpectedDocumentReferenceCount = 793;
 }
