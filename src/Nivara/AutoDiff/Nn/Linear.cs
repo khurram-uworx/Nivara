@@ -78,13 +78,17 @@ public class Linear<TModel, TWeight> : Module<TModel>
                 // Native storage is synced from master at PostStepSync boundaries (ADR-012).
                 weight.Tensor.Data.TryGetSpan(out var nativeSpan);
                 var masterData = new TModel[nativeSpan.Length];
-                for (int i = 0; i < masterData.Length; i++)
+                var nativeData = new TWeight[nativeSpan.Length];
+                for (int i = 0; i < nativeSpan.Length; i++)
+                {
                     masterData[i] = TModel.CreateChecked(nativeSpan[i]);
+                    nativeData[i] = nativeSpan[i];
+                }
+
                 var masterTensor = ReverseGradTensor<TModel>.FromMatrix(masterData, outFeatures, inFeatures, requiresGrad: true);
                 var masterParam = new Parameter<TModel>("Weight", masterTensor);
-                var nativeParam = new Parameter<TWeight>("Weight", weightTensor.Data.TryGetSpan(out var ns) ? ns.ToArray() : throw new InvalidOperationException("Weight data unavailable."), requiresGrad: false);
-                // Preserve initialized native values in the native param tensor shape.
-                nativeParam.Tensor = ReverseGradTensor<TWeight>.FromMatrix(ns.ToArray(), outFeatures, inFeatures, requiresGrad: false);
+                var nativeTensor = ReverseGradTensor<TWeight>.FromMatrix(nativeData, outFeatures, inFeatures, requiresGrad: false);
+                var nativeParam = new Parameter<TWeight>("Weight", nativeTensor);
                 trainableWeight = new TrainableMixedParameter<TModel, TWeight>("Weight", masterParam, nativeParam);
                 RegisterTrainableMixedParameters(trainableWeight);
                 weight = nativeParam;

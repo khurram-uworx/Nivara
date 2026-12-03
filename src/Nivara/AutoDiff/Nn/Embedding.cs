@@ -62,14 +62,20 @@ public class Embedding<TModel, TWeight> : Module<TModel>
             else
             {
                 // Tier A: trainable native weight uses F32/TModel master as authoritative parameter.
+                // Native storage is synced from master at PostStepSync boundaries (ADR-012).
                 weight.Tensor.Data.TryGetSpan(out var nativeSpan);
                 var masterData = new TModel[nativeSpan.Length];
-                for (int i = 0; i < masterData.Length; i++)
+                var nativeData = new TWeight[nativeSpan.Length];
+                for (int i = 0; i < nativeSpan.Length; i++)
+                {
                     masterData[i] = TModel.CreateChecked(nativeSpan[i]);
+                    nativeData[i] = nativeSpan[i];
+                }
+
                 var masterTensor = ReverseGradTensor<TModel>.FromMatrix(masterData, numEmbeddings, embeddingDim, requiresGrad: true);
                 var masterParam = new Parameter<TModel>("Weight", masterTensor);
-                var nativeParam = new Parameter<TWeight>("Weight", nativeSpan.ToArray(), requiresGrad: false);
-                nativeParam.Tensor = ReverseGradTensor<TWeight>.FromMatrix(nativeSpan.ToArray(), numEmbeddings, embeddingDim, requiresGrad: false);
+                var nativeTensor = ReverseGradTensor<TWeight>.FromMatrix(nativeData, numEmbeddings, embeddingDim, requiresGrad: false);
+                var nativeParam = new Parameter<TWeight>("Weight", nativeTensor);
                 trainableWeight = new TrainableMixedParameter<TModel, TWeight>("Weight", masterParam, nativeParam);
                 RegisterTrainableMixedParameters(trainableWeight);
                 weight = nativeParam;

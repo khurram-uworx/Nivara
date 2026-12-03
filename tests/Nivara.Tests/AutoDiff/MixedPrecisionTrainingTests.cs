@@ -190,8 +190,8 @@ public class MixedPrecisionTrainingTests
                 var pred = model.Forward(input);
                 var diff = pred - target;
                 var loss = ReverseGradOperations.Sum(diff * diff);
+                Assert.That(loss.RequiresGrad, Is.False);
                 GradientUtils.ZeroGrad(model.Parameters().Values);
-                loss.Backward();
             }
             optimizer.Step();
         }
@@ -220,8 +220,8 @@ public class MixedPrecisionTrainingTests
                 var pred = model.Forward(new[] { 0, 1, 2 });
                 var diff = pred - target;
                 var loss = ReverseGradOperations.Sum(diff * diff);
+                Assert.That(loss.RequiresGrad, Is.False);
                 GradientUtils.ZeroGrad(model.Parameters().Values);
-                loss.Backward();
             }
             optimizer.Step();
         }
