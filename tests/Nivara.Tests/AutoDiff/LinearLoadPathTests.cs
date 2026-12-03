@@ -65,8 +65,10 @@ public class LinearLoadPathTests
     }
 
     [Test]
-    public void LoadStateDict_OnUninitialized_MixedDtype_DefaultsRequiresGradTrue()
+    public void LoadStateDict_OnUninitialized_MixedDtype_DefaultsToTrainableMaster()
     {
+        // ADR-012 Tier A: trainable mixed native weight has an authoritative F32 master.
+        // Native storage is a synced cache and is not gradient-tracked directly.
         var linear = Linear<float, Half>.Uninitialized(4, 3);
         var source = ReverseGradTensor<float>.FromMatrix(new float[4 * 3], 3, 4); // requiresGrad defaults to false
         linear.LoadStateDict(new Dictionary<string, ReverseGradTensor<float>>
@@ -74,7 +76,12 @@ public class LinearLoadPathTests
             ["Weight"] = source,
         });
         Assert.That(linear.Weight, Is.Not.Null);
-        Assert.That(linear.Weight!.Tensor.RequiresGrad, Is.True);
+        Assert.That(linear.Weight!.Tensor.RequiresGrad, Is.False);
+
+        var parameters = linear.GetParameters();
+        Assert.That(parameters.ContainsKey("Weight"), Is.True);
+        Assert.That(parameters["Weight"].Tensor.RequiresGrad, Is.True);
+        Assert.That(linear.GetTrainableMixedParameters().Count, Is.EqualTo(1));
     }
 
     [Test]
