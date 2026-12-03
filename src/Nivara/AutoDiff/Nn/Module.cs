@@ -12,6 +12,7 @@ public abstract class Module<T> : IDisposable where T : struct, IFloatingPointIe
     readonly List<Module<T>> modules = [];
     readonly List<Parameter<T>> parameters = [];
     readonly List<object> mixedParameters = [];
+    readonly List<ITrainableMixedParameter> trainableMixedParameters = [];
     bool disposed;
     bool frozen;
 
@@ -90,6 +91,9 @@ public abstract class Module<T> : IDisposable where T : struct, IFloatingPointIe
         foreach (var param in parameters.ToArray())
             SetParameterRequiresGrad(param, requiresGrad);
 
+        foreach (var mixed in trainableMixedParameters.ToArray())
+            mixed.SetRequiresGrad(requiresGrad);
+
         foreach (var mixed in mixedParameters.ToArray())
             SetMixedParameterRequiresGrad(mixed, requiresGrad);
 
@@ -148,7 +152,9 @@ public abstract class Module<T> : IDisposable where T : struct, IFloatingPointIe
     /// Registers parameters whose element type differs from the module's compute
     /// type <typeparamref name="T"/> (for example BF16/Half weights inside a
     /// <c>Module&lt;float&gt;</c>). They are owned for disposal and enumerated
-    /// separately from <see cref="GetParameters"/>.
+    /// separately from <see cref="GetParameters"/>. These parameters are non-trainable
+    /// mixed storage; for trainable native weights use
+    /// <see cref="RegisterTrainableMixedParameters{TWeight}"/>.
     /// </summary>
     /// <typeparam name="TWeight">The parameter's element type.</typeparam>
     /// <param name="parameters">The mixed-typed parameters to register.</param>
@@ -158,6 +164,26 @@ public abstract class Module<T> : IDisposable where T : struct, IFloatingPointIe
         ArgumentNullException.ThrowIfNull(parameters);
         foreach (var param in parameters)
             mixedParameters.Add(param);
+    }
+
+    /// <summary>
+    /// Registers trainable mixed-dtype parameters. Each parameter owns an authoritative
+    /// <typeparamref name="T"/> master (optimizer-facing) and a synced native
+    /// <typeparamref name="TWeight"/> storage tensor. Masters are included in
+    /// <see cref="GetParameters"/> / <see cref="Parameters"/> so existing optimizers can step
+    /// them as normal <typeparamref name="T"/> parameters.
+    /// </summary>
+    /// <typeparam name="TWeight">The native storage element type.</typeparam>
+    /// <param name="parameters">The trainable mixed parameters to register.</param>
+    public void RegisterTrainableMixedParameters<TWeight>(params TrainableMixedParameter<T, TWeight>[] parameters)
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        foreach (var param in parameters)
+        {
+            ArgumentNullException.ThrowIfNull(param);
+            trainableMixedParameters.Add(param);
+        }
     }
 
     /// <summary>
@@ -176,6 +202,12 @@ public abstract class Module<T> : IDisposable where T : struct, IFloatingPointIe
 
         foreach (var param in parameters)
             result[prefix + param.Name] = param.Tensor;
+
+        foreach (var mixed in trainableMixedParameters)
+        {
+            if (mixed.MasterParameter is Parameter<T> master)
+                result[prefix + mixed.Name] = master.Tensor;
+        }
 
         for (int i = 0; i < modules.Count; i++)
         {
@@ -204,6 +236,12 @@ public abstract class Module<T> : IDisposable where T : struct, IFloatingPointIe
         foreach (var param in parameters)
             result[prefix + param.Name] = param;
 
+        foreach (var mixed in trainableMixedParameters)
+        {
+            if (mixed.MasterParameter is Parameter<T> master)
+                result[prefix + mixed.Name] = master;
+        }
+
         for (int i = 0; i < modules.Count; i++)
         {
             var childParams = modules[i].GetParameters(prefix + $"Module_{i}.");
@@ -217,6 +255,27 @@ public abstract class Module<T> : IDisposable where T : struct, IFloatingPointIe
     /// <summary>Gets the read-only list of registered mixed-typed parameters.</summary>
     internal IReadOnlyList<object> MixedParameterObjects => mixedParameters.AsReadOnly();
 
+    /// <summary>
+    /// Gets the registered trainable mixed-dtype parameters. These parameters have authoritative
+    /// <typeparamref name="T"/> masters (included in <see cref="GetParameters"/>) and synced native
+    /// storage tensors.
+    /// </summary>
+    public IReadOnlyList<ITrainableMixedParameter> GetTrainableMixedParameters()
+        => trainableMixedParameters.AsReadOnly();
+
+    /// <summary>
+    /// Narrows all registered trainable mixed-dtype master parameters into their native storage
+    /// tensors. Call after optimizer steps when using Tier A mixed-storage training.
+    /// </summary>
+    public void SyncTrainableMixedParameters()
+    {
+        foreach (var param in trainableMixedParameters)
+            param.SyncNativeFromMaster();
+
+        foreach (var module in modules)
+            module.SyncTrainableMixedParameters();
+    }
+
     internal void RegisterParameterObject(object parameter)
     {
         parameters.Add((Parameter<T>)parameter);
@@ -225,6 +284,10 @@ public abstract class Module<T> : IDisposable where T : struct, IFloatingPointIe
     /// <summary>
     /// Returns a deep copy of all parameter tensors keyed by dotted path, suitable for
     /// serialization or for loading into another module of the same architecture.
+    /// Trainable mixed-dtype masters are included as normal <typeparamref name="T"/> parameters;
+    /// native storage tensors are not part of this same-T state dictionary and should be
+    /// synchronized via <see cref="SyncTrainableMixedParameters"/> after loading or managed by
+    /// checkpoint integration.
     /// </summary>
     /// <returns>A state dictionary of parameter tensors</returns>
     public virtual Dictionary<string, ReverseGradTensor<T>> StateDict()
@@ -241,6 +304,8 @@ public abstract class Module<T> : IDisposable where T : struct, IFloatingPointIe
     /// Restores parameter values from a state dictionary produced by <see cref="StateDict"/>.
     /// Throws if a dictionary key does not exist in the model; when <paramref name="strict"/> is
     /// true it also throws if the model has parameters absent from the dictionary.
+    /// Trainable mixed-dtype masters are restored as normal <typeparamref name="T"/> parameters and
+    /// their native storage tensors are synchronized after load.
     /// </summary>
     /// <param name="stateDict">The state dictionary to load from</param>
     /// <param name="strict">Whether missing model parameters should throw</param>
@@ -275,6 +340,8 @@ public abstract class Module<T> : IDisposable where T : struct, IFloatingPointIe
                 throw new InvalidOperationException(
                     $"State dictionary is missing model parameters: [{string.Join(", ", missing)}]");
         }
+
+        SyncTrainableMixedParameters();
     }
 
     internal static ReverseGradTensor<T> CloneTensor(
@@ -353,6 +420,9 @@ public abstract class Module<T> : IDisposable where T : struct, IFloatingPointIe
 
             foreach (var parameter in parameters)
                 parameter.Dispose();
+
+            foreach (var mixed in trainableMixedParameters)
+                mixed.Dispose();
 
             foreach (var mixed in mixedParameters)
                 (mixed as IDisposable)?.Dispose();
