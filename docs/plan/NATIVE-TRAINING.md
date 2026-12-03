@@ -66,7 +66,7 @@ This document is the traceability companion for the GitHub issues. Each issue sh
 
 | # | Title | Priority | Depends on | Status |
 |---:|---|---|---|---|
-| #1557 | [Decision Gate] Native training ADR and contract | High | - | ADR-012 proposed (PR #TBD) |
+| #1557 | [Decision Gate] Native training ADR and contract | High | - | ADR-012 proposed (PR #1633) |
 | #1558 | Mixed trainable parameter surface and master-weight contract | High | #1557 | Planned |
 | #1559 | Optimizer master-weight stepping and native sync | High | #1557, #1558 | Planned |
 | #1560 | Mixed Linear/Embedding trainable-native backward path | High | #1557, #1558 | Planned |
