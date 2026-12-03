@@ -1,6 +1,5 @@
 using Nivara.AI;
 using Nivara.AutoDiff.Utilities;
-using NivaraChat.Modes;
 using System.Text.Json;
 
 namespace NivaraChat.Helpers;
@@ -92,7 +91,7 @@ public static class LayaRetrievalDecisionHead
         if (chunks.Count == 0)
             return [];
 
-        var modelDir = Path.Combine(ModeHelpers.GetRepoRoot(), "samples", "data", "laya");
+        var modelDir = Path.Combine(SampleRepoPaths.GetRepoRoot(), "samples", "data", "laya");
         if (!Directory.Exists(modelDir) || !File.Exists(Path.Combine(modelDir, "model.safetensors")))
         {
             return chunks
@@ -236,7 +235,7 @@ public static class LayaRetrievalDecisionHead
                 {
                     AdaptiveHeadPersistence.LoadIfPresent(
                         loadedHead,
-                        adaptiveWeightsPath ?? AdaptiveHeadPersistence.DefaultPath(ModeHelpers.GetRepoRoot()));
+                        adaptiveWeightsPath ?? AdaptiveHeadPersistence.DefaultPath(SampleRepoPaths.GetRepoRoot()));
                 }
 
                 if (useSilk)

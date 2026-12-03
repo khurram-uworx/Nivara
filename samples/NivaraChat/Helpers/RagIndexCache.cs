@@ -70,7 +70,7 @@ public static class RagIndexCache
     public static string DefaultPath(string docsDir, bool useSilk, int chunkSize = 500)
     {
         var hash = ComputeHash(docsDir, useSilk, chunkSize);
-        var dir = Path.Combine(ModeHelpers.GetRepoRoot(), "samples", "data", "nivarachat", "rag_cache");
+        var dir = Path.Combine(SampleRepoPaths.GetRepoRoot(), "samples", "data", "nivarachat", "rag_cache");
         Directory.CreateDirectory(dir);
         return Path.Combine(dir, $"rag_index_{hash}.parquet");
     }

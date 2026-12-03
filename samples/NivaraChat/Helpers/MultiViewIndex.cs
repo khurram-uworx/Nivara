@@ -118,7 +118,7 @@ public sealed class MultiViewIndex : IDisposable
     /// </summary>
     public static async Task<MultiViewIndex?> BuildAsync(ModeContext ctx, CancellationToken ct = default)
     {
-        var minilmDir = Path.Combine(ModeHelpers.GetRepoRoot(), "samples", "data", "minilm");
+        var minilmDir = Path.Combine(SampleRepoPaths.GetRepoRoot(), "samples", "data", "minilm");
         if (!Directory.Exists(minilmDir))
         {
             Console.WriteLine($"MiniLM model not found at: {minilmDir}");
@@ -140,7 +140,7 @@ public sealed class MultiViewIndex : IDisposable
             new ComponentBackend("laya-head-training", "not used", "n/a")));
         Console.WriteLine($"  Loaded in:  {sw.ElapsedMilliseconds} ms\n");
 
-        var repoRoot = ModeHelpers.GetRepoRoot();
+        var repoRoot = SampleRepoPaths.GetRepoRoot();
         var resolvedDocsDir = ctx.DocsDir ?? Path.Combine(repoRoot, "docs");
         var readmePath = Path.Combine(repoRoot, "samples", "NivaraChat", "README.md");
         var mdFiles = MultiViewIndex.DiscoverCorpusFiles(resolvedDocsDir, readmePath).ToArray();

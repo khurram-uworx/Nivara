@@ -69,7 +69,7 @@ public static class MultiViewIndexCache
     public static string DefaultPath(string docsDir, bool useSilk, int chunkSize = 500)
     {
         var hash = ComputeHash(docsDir, useSilk, chunkSize);
-        var dir = Path.Combine(ModeHelpers.GetRepoRoot(), "samples", "data", "nivarachat", "rag_multiview_cache");
+        var dir = Path.Combine(SampleRepoPaths.GetRepoRoot(), "samples", "data", "nivarachat", "rag_multiview_cache");
         Directory.CreateDirectory(dir);
         return Path.Combine(dir, $"rag_multiview_{hash}.parquet");
     }
