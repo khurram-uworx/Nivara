@@ -10,6 +10,7 @@ namespace NivaraChat.Helpers;
 /// </summary>
 public static class RagEvalJudge
 {
+    public const string PromptVersion = "rag-eval-judge-v1";
     const int BatchSize = 8;
     const int DefaultMaxAttempts = 3;
 

@@ -348,7 +348,7 @@ public static class RagLearnMode
                 {
                     var path = JudgePath(repoRoot);
                     var cache = RagEvalLabels.Load(path);
-                    if (cache.Count == 0)
+                    if (cache.Labels.Count == 0)
                     {
                         Console.WriteLine($"No judge labels at {path}.");
                         Console.WriteLine("Generate them with:");
@@ -357,7 +357,7 @@ public static class RagLearnMode
                         return null;
                     }
 
-                    var grades = cache.Select(entry => new KeyValuePair<string, IReadOnlyDictionary<string, int>>(
+                    var grades = cache.Labels.Select(entry => new KeyValuePair<string, IReadOnlyDictionary<string, int>>(
                         entry.Key,
                         entry.Value.ToDictionary(item => item.Key, item => item.Value.Grade, StringComparer.Ordinal)));
                     return RetrievalLabels.Resolve(LabelKind.Judge, index.Chunks, grades);

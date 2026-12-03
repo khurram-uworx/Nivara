@@ -104,10 +104,43 @@ public static class RagEvalMode
             return;
         }
 
-        var labels = RagEvalLabels.Load(labelsPath);
-
         var runs = Math.Max(1, ctx.Runs);
         var topK = ctx.TopK > 0 ? ctx.TopK : 10;
+        var expectedProvenance = RagEvalProvenance.Create(
+            ctx.ModelName,
+            modelDigest: "unavailable",
+            RagEvalJudge.PromptVersion,
+            ctx.Temperature,
+            ctx.Seed,
+            runs,
+            index.CorpusIdentity);
+
+        var cache = RagEvalLabels.Load(labelsPath);
+        if (cache.Labels.Count > 0)
+        {
+            if (cache.Provenance is null)
+            {
+                throw new InvalidOperationException(
+                    $"Label file '{labelsPath}' is missing rag-eval provenance header. " +
+                    "Refusing to load/merge unlabeled-provenance cache. Regenerate labels into a new file with a compatible rag-eval run.");
+            }
+
+            cache.Provenance.ValidateRequired();
+            if (ctx.Offline)
+                cache.Provenance.EnsureCompatible(expectedProvenance);
+            else
+            {
+                // Online mode: never merge into incompatible provenance; require match for the same cache file.
+                cache.Provenance.EnsureCompatible(expectedProvenance);
+            }
+        }
+        else if (ctx.Offline)
+        {
+            throw new InvalidOperationException(
+                $"Offline eval requires cached labels in '{labelsPath}', but the file is empty or missing.");
+        }
+
+        var labels = cache.Labels;
 
         var configs = new (string Name, FusionWeights Weights)[]
         {
@@ -191,8 +224,15 @@ public static class RagEvalMode
                         var graded = await RagEvalJudge.GradeChunksAsync(client!, q.Query, passages, runs, ctx.Temperature, seed: ctx.Seed);
                         foreach (var kv in graded)
                             labelMap[kv.Key] = kv.Value;
-                        var header = $"# corpus={index.CorpusIdentity.ContentHash} chunker={index.CorpusIdentity.ChunkerVersion} chunkSize={index.CorpusIdentity.ChunkSize} backend={index.CorpusIdentity.Backend} dimension={index.CorpusIdentity.Dimension}";
-                        RagEvalLabels.Save(labelsPath, labels, header);
+                        var saveProvenance = RagEvalProvenance.Create(
+                            ctx.ModelName,
+                            modelDigest: "unavailable",
+                            RagEvalJudge.PromptVersion,
+                            ctx.Temperature,
+                            ctx.Seed,
+                            runs,
+                            index.CorpusIdentity);
+                        RagEvalLabels.Save(labelsPath, labels, saveProvenance);
                     }
                 }
             }
