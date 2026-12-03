@@ -187,8 +187,35 @@ public class TrainableMixedParameterTests
         Assert.That(master.Tensor[0], Is.EqualTo(0.9f).Within(1e-6f));
     }
 
+    [Test]
+    public void GetTrainableMixedParameters_RecursesIntoChildModules()
+    {
+        var master = new Parameter<float>("Weight", new float[] { 1f, 2f }, requiresGrad: true);
+        var native = new Parameter<BFloat16>("Weight", new BFloat16[2], requiresGrad: false);
+        var mixed = new TrainableMixedParameter<float, BFloat16>("Weight", master, native);
+
+        using var child = new TestModule();
+        child.RegisterTrainableMixedParameters(mixed);
+
+        using var parent = new ParentModule(child);
+        var trainable = parent.GetTrainableMixedParameters();
+
+        Assert.That(trainable.Count, Is.EqualTo(1));
+        Assert.That(trainable[0].Name, Is.EqualTo("Weight"));
+    }
+
     sealed class TestModule : Module<float>
     {
+        public override ReverseGradTensor<float> Forward(ReverseGradTensor<float> input) => input;
+    }
+
+    sealed class ParentModule : Module<float>
+    {
+        public ParentModule(Module<float> child)
+        {
+            RegisterModules(child);
+        }
+
         public override ReverseGradTensor<float> Forward(ReverseGradTensor<float> input) => input;
     }
 }
