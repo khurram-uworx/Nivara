@@ -323,6 +323,29 @@ public static class RagEvalMode
             Console.WriteLine($"  {name,-14}  {p:0.000}  {r:0.000}  {m:0.000}  {n:0.000}");
         }
 
+        // Per-stratum reporting: auto strata are regression checks, not improvement claims.
+        var strata = queries.Select((q, i) => (q.Stratum, Result: results[i]))
+            .GroupBy(x => x.Stratum, StringComparer.Ordinal)
+            .OrderBy(g => g.Key, StringComparer.Ordinal)
+            .ToList();
+        if (strata.Count > 1 || (strata.Count == 1 && !string.Equals(strata[0].Key, "curated", StringComparison.Ordinal)))
+        {
+            Console.WriteLine();
+            Console.WriteLine("  Per-stratum metrics (auto strata are regression checks, not improvement claims):");
+            foreach (var group in strata)
+            {
+                Console.WriteLine($"    [{group.Key}] n={group.Count()}");
+                foreach (var (name, _) in configs)
+                {
+                    var p = RagEvalMetrics.Mean(group.Select(x => x.Result.Metrics[name].Precision).ToList());
+                    var r = RagEvalMetrics.Mean(group.Select(x => x.Result.Metrics[name].Recall).ToList());
+                    var m = RagEvalMetrics.Mean(group.Select(x => x.Result.Metrics[name].Mrr).ToList());
+                    var n = RagEvalMetrics.Mean(group.Select(x => x.Result.Metrics[name].Ndcg).ToList());
+                    Console.WriteLine($"      {name,-14}  P@k={p:0.000} R@k={r:0.000} MRR={m:0.000} nDCG@k={n:0.000}");
+                }
+            }
+        }
+
         // Win/loss/tie fused vs content-only.
         var fusedScores = results.Select(r => r.Metrics["fused"].Ndcg).ToList();
         var contentScores = results.Select(r => r.Metrics["content-only"].Ndcg).ToList();
