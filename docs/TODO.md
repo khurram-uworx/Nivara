@@ -62,6 +62,13 @@ User confirmed in-session:
    E1 (ChatOptions/seed/temperature/response format, IChatClient determinism expectations) via
    microsoft-learn MCP before implementation. I will record findings here after G1.
 
+## G1 grounding (2026-12-03)
+
+- **Microsoft.Extensions.AI (microsoft-learn):** `ChatOptions` exposes `Seed` (`long?`), `Temperature` (`float?`), `ResponseFormat` (`ChatResponseFormat?`), `ModelId`, and `AdditionalProperties`. `ChatResponseFormat` supports `Text`/`Json`/schema JSON. This confirms E1 can pass deterministic options through the existing `IChatClient` path without rewriting to OllamaSharp directly.
+- **Current implementation:** `RagEvalJudge` uses `IChatClient.GetResponseAsync`, catches transport exceptions and returns zero grades, pads missing parse grades with zeros. `RagEvalLabels.Save` writes an optional comment header and TSV rows; `Load` ignores `#` lines. `RagEvalMode` already writes a simple corpus/chunker header but does not validate it on load/offline.
+- **Corpus identity available:** `CorpusIdentity(ContentHash, FileCount, ChunkCount, ChunkerVersion, ChunkSize, DocsDir, Backend, Dimension)` exists in `samples/NivaraChat/Helpers/MultiViewIndex.cs`. E1 provenance can build on this.
+- **Blast radius (code-memory/grep):** sample-only. Key symbols: `RagEvalJudge` (Helpers), `RagEvalLabels` (Helpers), `RagEvalMode` (Modes), `RagLearnMode` (Modes), `RetrievalLabels`/`RetrievalTrainer`/`RetrievalEvaluation`/`RetrievalTrainingData`/`EvalGroundTruth` (Helpers), `ModeContext` (Modes), `Program.cs` arg parsing. Tests: `tests/Nivara.Tests/Samples/RagEvalMetricsTests.cs`, `RetrievalTrainerTests.cs`, `RetrievalLabelsTests.cs`, `SilkRetrievalTrainerTests.cs`, and nearby sample tests. No `src/Nivara*` changes expected.
+
 ## Proposed changes
 
 ### E1 — Deterministic judge and provenance (GO)
