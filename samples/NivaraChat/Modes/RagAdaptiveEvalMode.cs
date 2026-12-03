@@ -703,12 +703,12 @@ public static class RagAdaptiveEvalMode
                 {
                     var path = JudgePath(repoRoot);
                     var cache = RagEvalLabels.Load(path);
-                    if (cache.Count == 0)
+                    if (cache.Labels.Count == 0)
                     {
                         Console.WriteLine($"No judge labels at {path}.");
                         return null;
                     }
-                    var grades = cache.Select(e => new KeyValuePair<string, IReadOnlyDictionary<string, int>>(
+                    var grades = cache.Labels.Select(e => new KeyValuePair<string, IReadOnlyDictionary<string, int>>(
                         e.Key, e.Value.ToDictionary(i => i.Key, i => i.Value.Grade, StringComparer.Ordinal)));
                     return RetrievalLabels.Resolve(LabelKind.Judge, index.Chunks, grades);
                 }

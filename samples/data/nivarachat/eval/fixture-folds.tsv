@@ -1,0 +1,4 @@
+query	split	fold
+what is column storage?	train	0
+how does null mask work?	test	1
+what is query frame?	validation	2

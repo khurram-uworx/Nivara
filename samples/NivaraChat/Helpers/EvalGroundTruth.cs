@@ -3,7 +3,7 @@ namespace NivaraChat.Helpers;
 /// <summary>
 /// Loads the eval query TSV and can derive heading/title query pairs from a chunked corpus.
 /// </summary>
-public sealed record EvalQuery(string Query, IReadOnlyDictionary<string, int> Relevant, string Notes);
+public sealed record EvalQuery(string Query, IReadOnlyDictionary<string, int> Relevant, string Notes, string Stratum = "curated");
 
 public static class EvalGroundTruth
 {
@@ -45,7 +45,8 @@ public static class EvalGroundTruth
             }
 
             var notes = parts.Length >= 3 ? parts[2].Trim() : string.Empty;
-            queries.Add(new EvalQuery(query, relevant, notes));
+            var stratum = parts.Length >= 4 ? NormalizeStratum(parts[3].Trim(), notes) : DeriveStratum(notes);
+            queries.Add(new EvalQuery(query, relevant, notes, stratum));
         }
 
         return queries;
@@ -66,7 +67,7 @@ public static class EvalGroundTruth
             var relevant = group.ToDictionary(c => c.ChunkId, _ => 1, StringComparer.Ordinal);
             var key = title + "|" + string.Join(",", relevant.Keys.OrderBy(k => k, StringComparer.Ordinal));
             if (seen.Add(key))
-                queries.Add(new EvalQuery(title!, relevant, "auto: title"));
+                queries.Add(new EvalQuery(title!, relevant, "auto: title", "auto-title"));
         }
 
         // Heading-as-query: section tail -> all chunks sharing that section.
@@ -86,7 +87,7 @@ public static class EvalGroundTruth
             var relevant = group.ToDictionary(c => c.ChunkId, _ => 1, StringComparer.Ordinal);
             var key = heading + "|" + string.Join(",", relevant.Keys.OrderBy(k => k, StringComparer.Ordinal));
             if (seen.Add(key))
-                queries.Add(new EvalQuery(heading, relevant, "auto: heading"));
+                queries.Add(new EvalQuery(heading, relevant, "auto: heading", "auto-heading"));
         }
 
         return queries;
@@ -103,12 +104,40 @@ public static class EvalGroundTruth
             .Select(q => new EvalQuery(
                 q.Query,
                 q.Relevant.OrderBy(r => r.Key, StringComparer.Ordinal).ToDictionary(r => r.Key, r => r.Value, StringComparer.Ordinal),
-                q.Notes))
+                q.Notes,
+                NormalizeStratum(q.Stratum, q.Notes)))
             .ToList();
 
         var lines = ordered.Select(q =>
-            q.Query + "\t" + string.Join(",", q.Relevant.Select(r => r.Value == 1 ? r.Key : $"{r.Key}:{r.Value}")) + "\t" + q.Notes);
+            q.Query + "\t" + string.Join(",", q.Relevant.Select(r => r.Value == 1 ? r.Key : $"{r.Key}:{r.Value}")) + "\t" + q.Notes + "\t" + q.Stratum);
 
         File.WriteAllText(path, string.Join("\n", lines) + (lines.Any() ? "\n" : string.Empty), new System.Text.UTF8Encoding(false));
+    }
+
+    public static string DeriveStratum(string? notes)
+    {
+        var n = (notes ?? string.Empty).Trim().ToLowerInvariant();
+        if (n.StartsWith("auto: heading", StringComparison.Ordinal)) return "auto-heading";
+        if (n.StartsWith("auto: title", StringComparison.Ordinal)) return "auto-title";
+        if (n.StartsWith("generated", StringComparison.Ordinal)) return "generated";
+        if (n.StartsWith("auto:", StringComparison.Ordinal)) return "auto";
+        return "curated";
+    }
+
+    static string NormalizeStratum(string? stratum, string? notes)
+    {
+        if (string.IsNullOrWhiteSpace(stratum))
+            return DeriveStratum(notes);
+
+        var s = stratum.Trim().ToLowerInvariant();
+        return s switch
+        {
+            "auto-heading" or "heading" => "auto-heading",
+            "auto-title" or "title" => "auto-title",
+            "generated" => "generated",
+            "curated" => "curated",
+            "auto" => DeriveStratum(notes) is var d && d.StartsWith("auto", StringComparison.Ordinal) ? d : "auto",
+            _ => s
+        };
     }
 }

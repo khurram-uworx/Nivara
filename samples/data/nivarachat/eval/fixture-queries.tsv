@@ -1,0 +1,3 @@
+what is column storage?	doc-a.md#0:2,doc-a.md#1:1	auto: fixture
+how does null mask work?	doc-b.md#0:2,doc-a.md#0:0	auto: fixture
+what is query frame?	doc-c.md#0:2	auto: fixture
