@@ -153,6 +153,16 @@ public sealed class FusionModel : Module<float>, IFusionRanker
         RegisterParameters(logits);
     }
 
+    public static FusionModel FromLogits(IReadOnlyList<float> logitsArray)
+    {
+        ArgumentNullException.ThrowIfNull(logitsArray);
+        if (logitsArray.Count != TrainingSetBuilder.ViewCount)
+            throw new ArgumentException($"Logits must have {TrainingSetBuilder.ViewCount} entries.", nameof(logitsArray));
+        var model = new FusionModel(FusionWeights.Default);
+        model.logits.Tensor = ReverseGradTensor<float>.FromMatrix(logitsArray.ToArray(), TrainingSetBuilder.ViewCount, 1, requiresGrad: true);
+        return model;
+    }
+
     /// <summary>The raw fusion logits, shape <c>[4, 1]</c>.</summary>
     public Parameter<float> Logits => logits;
 
@@ -241,6 +251,27 @@ public sealed class GatedFusionModel : Module<float>, IFusionRanker
             ReverseGradTensor<float>.FromMatrix(biasValues, TrainingSetBuilder.ViewCount, 1, requiresGrad: true));
 
         RegisterParameters(weight, bias);
+    }
+
+    public static GatedFusionModel FromParameters(GateFeatureKind kind, int featureCount, IReadOnlyList<float> weightValues, IReadOnlyList<float> biasValues)
+    {
+        ArgumentNullException.ThrowIfNull(weightValues);
+        ArgumentNullException.ThrowIfNull(biasValues);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(featureCount);
+        if (biasValues.Count != TrainingSetBuilder.ViewCount)
+            throw new ArgumentException($"Bias must have {TrainingSetBuilder.ViewCount} entries.", nameof(biasValues));
+        if (weightValues.Count != TrainingSetBuilder.ViewCount * featureCount)
+            throw new ArgumentException($"Weight must have {TrainingSetBuilder.ViewCount * featureCount} entries.", nameof(weightValues));
+
+        var queryDimension = kind == GateFeatureKind.QueryEmbedding ? featureCount : Math.Max(1, featureCount);
+        var model = new GatedFusionModel(kind, queryDimension);
+        // If ScoreStats, constructor may set features=8 regardless of queryDimension; ensure match.
+        if (model.features != featureCount)
+            throw new ArgumentException($"Feature count {featureCount} does not match gate kind {kind} expected {model.features}.", nameof(featureCount));
+
+        model.weight.Tensor = ReverseGradTensor<float>.FromMatrix(weightValues.ToArray(), TrainingSetBuilder.ViewCount, featureCount, requiresGrad: true);
+        model.bias.Tensor = ReverseGradTensor<float>.FromMatrix(biasValues.ToArray(), TrainingSetBuilder.ViewCount, 1, requiresGrad: true);
+        return model;
     }
 
     public float[] Weights => MaskedFusion.Weights(MaskedFusion.ToArray(bias.Tensor));

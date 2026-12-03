@@ -53,4 +53,6 @@ public sealed record ModeContext(
     int UpdateBatch = 0,
     bool Resume = false,
     bool NoPersist = false,
-    string? ApiKeyEnvVar = null);
+    string? ApiKeyEnvVar = null,
+    string? WeightsFile = null,
+    string? Fold = null);

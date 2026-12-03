@@ -142,6 +142,33 @@ internal sealed class SilkRetrievalTrainer : IDisposable
 
     public int FeatureCount => gate == GateMode.None ? 0 : features;
 
+    public GateFeatureKind? GateKind => gate switch
+    {
+        GateMode.Stats => GateFeatureKind.ScoreStats,
+        GateMode.Embed => GateFeatureKind.QueryEmbedding,
+        _ => null
+    };
+
+    public float[] ExportGlobalLogits()
+    {
+        runtime.Download(thetaBuf, theta.Length).CopyTo(theta, 0);
+        return theta.ToArray();
+    }
+
+    public float[] ExportGateWeight()
+    {
+        if (!hasGate) return [];
+        runtime.Download(gateWBuf, gateWeight.Length).CopyTo(gateWeight, 0);
+        return gateWeight.ToArray();
+    }
+
+    public float[] ExportGateBias()
+    {
+        if (!hasGate) return [];
+        runtime.Download(gateBBuf, gateBias.Length).CopyTo(gateBias, 0);
+        return gateBias.ToArray();
+    }
+
     public float[] FeatureVector(TrainingQuery query) => GateFeatures(gate, features, query);
 
     public float[] Weights

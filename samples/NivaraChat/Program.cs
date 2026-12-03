@@ -32,6 +32,8 @@ if (args.Length > 0)
     bool explore = false;
     string? reportPath = null;
     string? weights = null;
+    string? weightsFile = null;
+    string? fold = null;
     bool offline = false;
     int runs = 3;
     double temperature = 0.2;
@@ -80,7 +82,9 @@ if (args.Length > 0)
         if (args[i] == "--chunk-size" && i + 1 < args.Length) chunkSize = int.Parse(args[++i]);
         if (args[i] == "--explore") explore = true;
         if (args[i] == "--report" && i + 1 < args.Length) reportPath = args[++i];
+        if (args[i] == "--weights-file" && i + 1 < args.Length) weightsFile = args[++i];
         if (args[i] == "--weights" && i + 1 < args.Length) weights = args[++i];
+        if (args[i] == "--fold" && i + 1 < args.Length) fold = args[++i];
         if (args[i] == "--offline") offline = true;
         if (args[i] == "--runs" && i + 1 < args.Length) runs = int.Parse(args[++i]);
         if (args[i] == "--temperature" && i + 1 < args.Length) temperature = double.Parse(args[++i]);
@@ -113,6 +117,8 @@ if (args.Length > 0)
 
     var ctx = new ModeContext(modelsDir, ollamaUrl, modelName, useOllama, workflowText, confidenceThreshold, docsDir, topK, useSilk, aclGroup, roundTrip, store, index, rebuild, noCache, batchSize, chunkSize, explore, reportPath, weights, offline, runs, temperature, gradeAll, verbose, queries)
     {
+        WeightsFile = weightsFile,
+        Fold = fold,
         Labels = labels,
         Epochs = epochs,
         LearningRate = learningRate,

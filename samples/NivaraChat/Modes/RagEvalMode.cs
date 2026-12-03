@@ -29,6 +29,23 @@ public static class RagEvalMode
         if (index is null)
             return;
 
+        LearnedWeightsExport? learnedWeights = null;
+        FusionModel? learnedGlobal = null;
+        GatedFusionModel? learnedGated = null;
+        if (!string.IsNullOrWhiteSpace(ctx.WeightsFile))
+        {
+            var weightsPath = ResolveWeightsPath(ctx.WeightsFile, repoRoot);
+            learnedWeights = LearnedWeightsExport.Load(weightsPath);
+            learnedGlobal = learnedWeights.CreateGlobalRanker();
+            learnedGated = learnedWeights.CreateGatedRanker();
+            Console.WriteLine($"Loaded learned weights from {weightsPath} (schema {learnedWeights.SchemaVersion}, kind {learnedWeights.ModelKind})");
+        }
+
+        if (!string.IsNullOrWhiteSpace(ctx.Fold))
+        {
+            Console.WriteLine($"--fold {ctx.Fold} requested; fold files are not yet supported in this build. Running without fold filter.");
+        }
+
         if (string.Equals(ctx.Regenerate, "queries", StringComparison.OrdinalIgnoreCase))
         {
             var derived = EvalGroundTruth.DeriveFromChunks(index.Chunks).ToList();
@@ -142,7 +159,7 @@ public static class RagEvalMode
 
         var labels = cache.Labels;
 
-        var configs = new (string Name, FusionWeights Weights)[]
+        var configs = new List<(string Name, FusionWeights? Weights)>
         {
             ("fused", FusionWeights.Default),
             ("content-only", new FusionWeights(1f, 0f, 0f, 0f)),
@@ -151,6 +168,8 @@ public static class RagEvalMode
             ("no-section", new FusionWeights(0.5f, 0.2f, 0f, 0.1f)),
             ("no-code", new FusionWeights(0.5f, 0.2f, 0.2f, 0f)),
         };
+        if (learnedGlobal is not null) configs.Add(("learned-global", null));
+        if (learnedGated is not null) configs.Add(("learned-gated", null));
 
         var results = new List<QueryResult>();
 
@@ -165,12 +184,41 @@ public static class RagEvalMode
             long latencySum = 0;
             var latencyCount = 0;
 
+            ViewScores[]? allScores = null;
+            float[]? queryVector = null;
             foreach (var (name, weights) in configs)
             {
-                var (hits, ms) = index.Retrieve(q.Query, weights, topK);
-                retrievedByConfig[name] = hits;
-                latencySum += ms;
-                latencyCount++;
+                if (weights is not null)
+                {
+                    var (hits, ms) = index.Retrieve(q.Query, weights, topK);
+                    retrievedByConfig[name] = hits;
+                    latencySum += ms;
+                    latencyCount++;
+                }
+                else
+                {
+                    var sw = Stopwatch.StartNew();
+                    queryVector ??= index.EmbedQuery(q.Query);
+                    allScores ??= MultiViewScoring.ScoreAll(index.Matrices, index.Chunks.Count, queryVector);
+                    var ranker = name == "learned-gated" ? (IFusionRanker?)learnedGated : learnedGlobal;
+                    if (ranker is null)
+                    {
+                        retrievedByConfig[name] = Array.Empty<MultiViewHit>();
+                        continue;
+                    }
+
+                    var fused = ScoreAllChunks(ranker, q.Query, queryVector, index.Chunks, allScores);
+                    var top = Enumerable.Range(0, fused.Length)
+                        .OrderByDescending(i => fused[i])
+                        .ThenBy(i => i)
+                        .Take(topK)
+                        .Select(i => new MultiViewHit(i, index.Chunks[i], allScores[i], fused[i], null, null, null, null, null, null, null))
+                        .ToList();
+                    sw.Stop();
+                    retrievedByConfig[name] = top;
+                    latencySum += sw.ElapsedMilliseconds;
+                    latencyCount++;
+                }
             }
 
             // Candidate chunks to grade.
@@ -345,7 +393,76 @@ public static class RagEvalMode
     static string Truncate(string text, int max) =>
         text.Length <= max ? text : text[..(max - 3)] + "...";
 
-    static void WriteReport(string path, IReadOnlyList<QueryResult> results, (string Name, FusionWeights Weights)[] configs)
+    static string ResolveWeightsPath(string path, string repoRoot)
+    {
+        if (Path.IsPathRooted(path))
+            return path;
+
+        var candidates = new[]
+        {
+            path,
+            Path.Combine(repoRoot, path),
+            Path.Combine(repoRoot, "samples", "data", "nivarachat", "learn", path),
+            Path.Combine(repoRoot, "samples", "NivaraChat", path),
+        };
+        return candidates.FirstOrDefault(File.Exists) ?? Path.Combine(repoRoot, path);
+    }
+
+    static float[] ScoreAllChunks(IFusionRanker ranker, string query, float[] queryVector, IReadOnlyList<MultiViewChunk> chunks, IReadOnlyList<ViewScores> allScores)
+    {
+        if (ranker.FeatureCount == 0)
+        {
+            var weights = ranker.Weights;
+            var fused = new float[allScores.Count];
+            for (var i = 0; i < allScores.Count; i++)
+            {
+                var s = allScores[i];
+                float sum = 0f, denom = 0f;
+                Accumulate(weights, s.Content, 0, ref sum, ref denom);
+                Accumulate(weights, s.Title, 1, ref sum, ref denom);
+                Accumulate(weights, s.Section, 2, ref sum, ref denom);
+                Accumulate(weights, s.Code, 3, ref sum, ref denom);
+                fused[i] = denom > 0f ? sum / denom : float.NegativeInfinity;
+            }
+            return fused;
+        }
+
+        var candidates = new List<RankedCandidate>(chunks.Count);
+        var scoresBlock = new float[chunks.Count * TrainingSetBuilder.ViewCount];
+        var presentBlock = new bool[chunks.Count * TrainingSetBuilder.ViewCount];
+        for (var row = 0; row < chunks.Count; row++)
+        {
+            candidates.Add(new RankedCandidate(row, chunks[row].ChunkId, 0));
+            var vs = allScores[row];
+            SetView(scoresBlock, presentBlock, row, 0, vs.Content);
+            SetView(scoresBlock, presentBlock, row, 1, vs.Title);
+            SetView(scoresBlock, presentBlock, row, 2, vs.Section);
+            SetView(scoresBlock, presentBlock, row, 3, vs.Code);
+        }
+
+        var tq = new TrainingQuery(query, queryVector, candidates, scoresBlock, presentBlock, Enumerable.Repeat(1f / Math.Max(1, chunks.Count), chunks.Count).ToArray(), 0, "eval");
+        var tensor = ranker.ForwardMasked(tq);
+        var values = new float[tensor.Length];
+        for (var i = 0; i < values.Length; i++)
+            values[i] = tensor.Data[i];
+        return values;
+
+        static void Accumulate(float[] w, float? score, int view, ref float sum, ref float denom)
+        {
+            if (score is null) return;
+            sum += w[view] * score.Value;
+            denom += w[view];
+        }
+
+        static void SetView(float[] scores, bool[] present, int row, int view, float? score)
+        {
+            var idx = row * TrainingSetBuilder.ViewCount + view;
+            present[idx] = score is not null;
+            scores[idx] = score ?? 0f;
+        }
+    }
+
+    static void WriteReport(string path, IReadOnlyList<QueryResult> results, List<(string Name, FusionWeights? Weights)> configs)
     {
         var directory = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(directory))

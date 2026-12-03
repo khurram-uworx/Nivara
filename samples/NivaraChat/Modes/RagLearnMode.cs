@@ -252,9 +252,12 @@ public static class RagLearnMode
         }
 
         var reportPath = ResolveReportPath(ctx.ReportPath, repoRoot);
+        var weightsPath = Path.Combine(Path.GetDirectoryName(reportPath) ?? repoRoot, "learned-weights.json");
+        WriteWeightsExport(weightsPath, ctx, labels, repoRoot, options, split, fusion, fusionReport, gated, gatedReport, gateKind);
         WriteReport(reportPath, labels, options, topK, candidates, split, train.Count, parity, trainingBackend, results, comparisons, learnedWeights, gated, test, gateKind);
         Console.WriteLine();
         Console.WriteLine($"  Report written to {reportPath}");
+        Console.WriteLine($"  Weights written to {weightsPath}");
 
         Console.WriteLine();
         Console.WriteLine("  Acceptance is a fair fixed-vs-learned-vs-gated comparison, not a guaranteed win.");
@@ -554,6 +557,74 @@ public static class RagLearnMode
 
         return Path.Combine(directory, path);
     }
+
+    static void WriteWeightsExport(
+        string path,
+        ModeContext ctx,
+        ResolvedLabels labels,
+        string repoRoot,
+        TrainingOptions options,
+        QuerySplit split,
+        IFusionRanker fusion,
+        TrainingReport fusionReport,
+        IFusionRanker? gated,
+        TrainingReport? gatedReport,
+        GateFeatureKind? gateKind)
+    {
+        var globalLogits = fusion switch
+        {
+            FusionModel fm => MaskedFusion.ToArray(fm.Logits.Tensor),
+            SilkFusionRanker sr => sr.Trainer.ExportGlobalLogits(),
+            _ => MaskedFusion.LogWeights(new FusionWeights(fusion.Weights[0], fusion.Weights[1], fusion.Weights[2], fusion.Weights[3]))
+        };
+
+        float[]? gateWeight = null;
+        float[]? gateBias = null;
+        var gateFeatureCount = 0;
+        if (gated is not null)
+        {
+            switch (gated)
+            {
+                case GatedFusionModel gm:
+                    gateFeatureCount = gm.FeatureCount;
+                    gateWeight = MaskedFusion.ToArray(gm.Weight.Tensor);
+                    gateBias = MaskedFusion.ToArray(gm.Bias.Tensor);
+                    break;
+                case SilkFusionRanker sr when sr.Trainer.IsGate:
+                    gateFeatureCount = sr.Trainer.FeatureCount;
+                    gateWeight = sr.Trainer.ExportGateWeight();
+                    gateBias = sr.Trainer.ExportGateBias();
+                    gateKind ??= sr.Trainer.GateKind;
+                    break;
+            }
+        }
+
+        var labelPath = labels.Kind == LabelKind.Auto ? QueriesPath(ctx, repoRoot) : JudgePath(repoRoot);
+        var export = new LearnedWeightsExport(
+            LearnedWeightsExport.CurrentSchemaVersion,
+            gated is null ? "global" : "global+gated",
+            ctx.Seed,
+            FoldId: null,
+            LabelFileFingerprint: LearnedWeightsExport.ComputeFileFingerprint(labelPath),
+            GlobalLogits: globalLogits,
+            GateKind: gateKind,
+            GateFeatureCount: gateFeatureCount,
+            GateWeight: gateWeight,
+            GateBias: gateBias,
+            Hyperparameters: new LearnedWeightsHyperparameters(options.Epochs, options.LearningRate, options.WeightDecay, options.Patience, options.Seed, options.Loss.ToString().ToLowerInvariant()),
+            GlobalTraining: ToSummary(fusionReport),
+            GatedTraining: gatedReport is null ? null : ToSummary(gatedReport));
+
+        export.Save(path);
+    }
+
+    static LearnedWeightsTrainingSummary ToSummary(TrainingReport report) => new(
+        report.BestEpoch,
+        report.BestValidationNdcg,
+        report.BestTrainLoss,
+        report.OptimizerSteps,
+        report.QueriesUsed,
+        report.StoppedEarly);
 
     static void WriteReport(
         string path,
