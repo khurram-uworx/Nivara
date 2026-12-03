@@ -60,6 +60,14 @@ public sealed class Parameter<T> : IDisposable where T : struct, IFloatingPointI
         version++;
     }
 
+    internal Action? PostStepSync { get; set; }
+
+    internal void OnStepped()
+    {
+        Touch();
+        PostStepSync?.Invoke();
+    }
+
     /// <summary>
     /// Creates a parameter of <paramref name="size"/> zero-filled elements.
     /// </summary>

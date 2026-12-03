@@ -39,6 +39,8 @@ public sealed class TrainableMixedParameter<TModel, TWeight> : ITrainableMixedPa
             throw new ArgumentException(
                 $"Master/native shape mismatch for '{name}': master has [{string.Join(", ", master.Shape)}], native has [{string.Join(", ", native.Shape)}].",
                 nameof(native));
+
+        Master.PostStepSync = SyncNativeFromMaster;
     }
 
     /// <inheritdoc />
@@ -120,6 +122,7 @@ public sealed class TrainableMixedParameter<TModel, TWeight> : ITrainableMixedPa
     public void Dispose()
     {
         if (disposed) return;
+        Master.PostStepSync = null;
         Master.Dispose();
         Native.Dispose();
         disposed = true;

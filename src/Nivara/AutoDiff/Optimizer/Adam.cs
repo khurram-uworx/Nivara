@@ -361,7 +361,7 @@ public sealed class Adam<T> : Optimizer<T> where T : struct, IFloatingPointIeee7
 
                 ensureBuffer(bufIdx, tensor.Length);
                 applyAdam(tensor, expAvgBuffers[bufIdx], expAvgSqBuffers[bufIdx], lr, wd, biasCorr1, biasCorr2);
-                param.Touch();
+                param.OnStepped();
                 bufIdx++;
             }
         }

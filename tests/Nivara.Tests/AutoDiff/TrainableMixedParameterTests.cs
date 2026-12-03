@@ -185,6 +185,126 @@ public class TrainableMixedParameterTests
         optimizer.ZeroGrad();
 
         Assert.That(master.Tensor[0], Is.EqualTo(0.9f).Within(1e-6f));
+        Assert.That(float.CreateChecked(native.Tensor[0]), Is.EqualTo(float.CreateChecked(BFloat16.CreateChecked(0.9f))).Within(1e-3f));
+    }
+
+    [Test]
+    public void SgdStep_SyncsTrainableMixedNativeStorage_BFloat16()
+    {
+        var master = new Parameter<float>("Weight", new float[] { 1f, 2f, 3f, 4f }, requiresGrad: true);
+        var native = new Parameter<BFloat16>("Weight", new BFloat16[4], requiresGrad: false);
+        var mixed = new TrainableMixedParameter<float, BFloat16>("Weight", master, native);
+
+        using var module = new TestModule();
+        module.RegisterTrainableMixedParameters(mixed);
+
+        var optimizer = new SGD<float>(0.1f);
+        optimizer.AddParameterGroup(module.GetParameters().Values);
+
+        master.Tensor.Grad = NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f });
+        optimizer.Step();
+
+        for (int i = 0; i < master.Length; i++)
+        {
+            float expectedMaster = 1f + i - 0.1f * (1f + i);
+            Assert.That(master.Tensor[i], Is.EqualTo(expectedMaster).Within(1e-6f));
+            float expectedNative = float.CreateChecked(BFloat16.CreateChecked(expectedMaster));
+            Assert.That(float.CreateChecked(native.Tensor[i]), Is.EqualTo(expectedNative).Within(1e-3f));
+        }
+    }
+
+    [Test]
+    public void AdamStep_SyncsTrainableMixedNativeStorage_Half()
+    {
+        var master = new Parameter<float>("Weight", new float[] { 1f, 2f, 3f, 4f }, requiresGrad: true);
+        var native = new Parameter<Half>("Weight", new Half[4], requiresGrad: false);
+        var mixed = new TrainableMixedParameter<float, Half>("Weight", master, native);
+
+        using var module = new TestModule();
+        module.RegisterTrainableMixedParameters(mixed);
+
+        var optimizer = new Adam<float>(0.01f);
+        optimizer.AddParameterGroup(module.GetParameters().Values);
+
+        master.Tensor.Grad = NivaraColumn<float>.Create(new float[] { 0.1f, 0.1f, 0.1f, 0.1f });
+        optimizer.Step();
+
+        Assert.That(master.Tensor[0], Is.LessThan(1f));
+        for (int i = 0; i < master.Length; i++)
+        {
+            float expectedNative = float.CreateChecked(Half.CreateChecked(master.Tensor[i]));
+            Assert.That(float.CreateChecked(native.Tensor[i]), Is.EqualTo(expectedNative).Within(1e-3f));
+        }
+    }
+
+    [Test]
+    public void AdamWStep_SyncsTrainableMixedNativeStorage_BFloat16()
+    {
+        var master = new Parameter<float>("Weight", new float[] { 1f, 2f, 3f, 4f }, requiresGrad: true);
+        var native = new Parameter<BFloat16>("Weight", new BFloat16[4], requiresGrad: false);
+        var mixed = new TrainableMixedParameter<float, BFloat16>("Weight", master, native);
+
+        using var module = new TestModule();
+        module.RegisterTrainableMixedParameters(mixed);
+
+        var optimizer = new AdamW<float>(0.01f);
+        optimizer.AddParameterGroup(module.GetParameters().Values);
+
+        master.Tensor.Grad = NivaraColumn<float>.Create(new float[] { 0.1f, 0.1f, 0.1f, 0.1f });
+        optimizer.Step();
+
+        Assert.That(master.Tensor[0], Is.LessThan(1f));
+        for (int i = 0; i < master.Length; i++)
+        {
+            float expectedNative = float.CreateChecked(BFloat16.CreateChecked(master.Tensor[i]));
+            Assert.That(float.CreateChecked(native.Tensor[i]), Is.EqualTo(expectedNative).Within(1e-3f));
+        }
+    }
+
+    [Test]
+    public void Adam_StateDictRoundTrip_MixedNativeTrainingFlow_PreservesSync()
+    {
+        var master = new Parameter<float>("Weight", new float[] { 1f, 2f, 3f, 4f }, requiresGrad: true);
+        var native = new Parameter<BFloat16>("Weight", new BFloat16[4], requiresGrad: false);
+        var mixed = new TrainableMixedParameter<float, BFloat16>("Weight", master, native);
+
+        using var module = new TestModule();
+        module.RegisterTrainableMixedParameters(mixed);
+
+        var optimizer = new Adam<float>(0.01f);
+        optimizer.AddParameterGroup(module.GetParameters().Values);
+
+        master.Tensor.Grad = NivaraColumn<float>.Create(new float[] { 0.1f, 0.2f, 0.3f, 0.4f });
+        optimizer.Step();
+        optimizer.ZeroGrad();
+
+        var state = optimizer.StateDict();
+        var masterAfterStep1 = Enumerable.Range(0, master.Length).Select(i => master.Tensor[i]).ToArray();
+
+        master.Tensor.Grad = NivaraColumn<float>.Create(new float[] { 0.1f, 0.2f, 0.3f, 0.4f });
+        optimizer.Step();
+        optimizer.ZeroGrad();
+        var masterAfterStep2 = Enumerable.Range(0, master.Length).Select(i => master.Tensor[i]).ToArray();
+
+        var restoredMaster = new Parameter<float>("Weight", masterAfterStep1, requiresGrad: true);
+        var restoredNative = new Parameter<BFloat16>("Weight", new BFloat16[4], requiresGrad: false);
+        var restoredMixed = new TrainableMixedParameter<float, BFloat16>("Weight", restoredMaster, restoredNative);
+        using var restoredModule = new TestModule();
+        restoredModule.RegisterTrainableMixedParameters(restoredMixed);
+
+        var restoredOptimizer = new Adam<float>(0.01f);
+        restoredOptimizer.AddParameterGroup(restoredModule.GetParameters().Values);
+        restoredOptimizer.LoadStateDict(state);
+
+        restoredMaster.Tensor.Grad = NivaraColumn<float>.Create(new float[] { 0.1f, 0.2f, 0.3f, 0.4f });
+        restoredOptimizer.Step();
+
+        for (int i = 0; i < restoredMaster.Length; i++)
+        {
+            Assert.That(restoredMaster.Tensor[i], Is.EqualTo(masterAfterStep2[i]).Within(1e-6f));
+            float expectedNative = float.CreateChecked(BFloat16.CreateChecked(restoredMaster.Tensor[i]));
+            Assert.That(float.CreateChecked(restoredNative.Tensor[i]), Is.EqualTo(expectedNative).Within(1e-3f));
+        }
     }
 
     [Test]
