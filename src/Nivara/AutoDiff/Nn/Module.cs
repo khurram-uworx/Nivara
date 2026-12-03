@@ -256,12 +256,17 @@ public abstract class Module<T> : IDisposable where T : struct, IFloatingPointIe
     internal IReadOnlyList<object> MixedParameterObjects => mixedParameters.AsReadOnly();
 
     /// <summary>
-    /// Gets the registered trainable mixed-dtype parameters. These parameters have authoritative
-    /// <typeparamref name="T"/> masters (included in <see cref="GetParameters"/>) and synced native
-    /// storage tensors.
+    /// Gets the registered trainable mixed-dtype parameters in this module tree. These parameters
+    /// have authoritative <typeparamref name="T"/> masters (included in <see cref="GetParameters"/>)
+    /// and synced native storage tensors.
     /// </summary>
     public IReadOnlyList<ITrainableMixedParameter> GetTrainableMixedParameters()
-        => trainableMixedParameters.AsReadOnly();
+    {
+        var result = new List<ITrainableMixedParameter>(trainableMixedParameters);
+        foreach (var module in modules)
+            result.AddRange(module.GetTrainableMixedParameters());
+        return result.AsReadOnly();
+    }
 
     /// <summary>
     /// Narrows all registered trainable mixed-dtype master parameters into their native storage
