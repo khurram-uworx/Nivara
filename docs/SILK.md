@@ -1365,8 +1365,7 @@ Silk BERT-family inference is opt-in narrow precision, never the default:
   the fixture is BERT-shaped and synthetic, not a real MiniLM checkpoint, and the classification
   head is the DistilBERT layout `[CLS] -> pre_classifier -> ReLU -> classifier`, which both
   namings share because the repo's `BertModel` has no pooler. The Laya decision head still trains
-  on CPU via AutoDiff; a Silk trainer for it is #1148, designed in
-  `docs/plan/LAYA-HEAD-TRAINING.md`.
+  on CPU via AutoDiff; a Silk trainer for it is shipped as `SilkLayaHeadTrainer` (#1148).
 - Activation-level BF16 in the Laya head (#1102) is available as an opt-in for inference; full
   activation-traffic halving in training is not yet wired.
 - BF16-storage (activation-level) variants of the three backward kernels are now available as an

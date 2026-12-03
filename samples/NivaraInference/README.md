@@ -263,50 +263,50 @@ dotnet run --project samples/NivaraInference -c Release -- modernbert benchmark 
 dotnet run --project samples/NivaraInference -c Release -- minilm benchmark --blas --threads 1 --blas-threads 4
 ```
 
-Captured settings use `(Nt Nbt)`: `t` is `--threads` (Nivara row-blocks), `bt` is `--blas-threads` (OpenBLAS pool). Both default to 1. The v1.5.4 runner used 2 row-blocks for MiniLM / DistilBERT / SST-2 / Laya and 4 for ModernBERT.
+Captured settings use `(Nt Nbt)`: `t` is `--threads` (Nivara row-blocks), `bt` is `--blas-threads` (OpenBLAS pool). Both default to 1. The v1.5.5 runner used 2 row-blocks for MiniLM / DistilBERT / SST-2 / Laya and 4 for ModernBERT.
 
-| Model | Setting | This session |
-|-------|---------|--------------|
-| MiniLM (128 tok) | (2t 1bt) | 0.88x vs managed (BLAS slower) |
-| DistilBERT / SST-2 | (2t 1bt) | 1.24x / 1.85x vs managed |
-| ModernBERT (seq=128/256) | (4t 1bt) | 2.64x / 1.07x vs managed |
+| Model | Setting | This session (v1.5.5) |
+|-------|---------|-----------------------|
+| MiniLM (128 tok) | (2t 1bt) | 1.37x vs managed |
+| DistilBERT / SST-2 | (2t 1bt) | 1.38x / 1.59x vs managed |
+| ModernBERT (seq=128/256) | (4t 1bt) | 2.01x / 1.16x vs managed |
 | Laya | (2t 1bt) | no managed CPU leg in this capture |
 
-End-to-end, same session, AC, 2026-11-25. MiniLM / DistilBERT / SST-2 are the printed average of 3 warmup + 10 timed. ModernBERT and Laya are the printed median of 1 warmup + 3 timed.
+End-to-end, same v1.5.5 capture session, 2026-12-02/03 UTC, Intel Core Ultra 7 255H (16 logical processors), .NET 11.0.0, Windows 11. MiniLM / DistilBERT / SST-2 are the printed average of 3 warmup + 10 timed. ModernBERT and Laya are the printed median of 1 warmup + 3 timed. The `inference-blas` leg is incomplete in `release/v1.5.5/run-summary.txt` (no final `result=PASS`; Laya capture cut off after choice2/choice13), so Laya BLAS is carried below.
 
 | Model | managed | BLAS | Speedup |
 |-------|---------|------|---------|
-| MiniLM (128 tok) | 80.5 | 92.0 (2t 1bt) | 0.88x |
-| DistilBERT (128 tok) | 212.6 | 172.1 (2t 1bt) | 1.24x |
-| DistilBERT SST-2 (128 tok) | 283.1 | 153.4 (2t 1bt) | 1.85x |
-| ModernBERT (seq=128) | 2255.4 | 854.1 (4t 1bt) | 2.64x |
-| ModernBERT (seq=256) | 2231.5 | 2076.3 (4t 1bt) | 1.07x |
-| Laya (max_len=512) | not captured | 191,154 ms (2t 1bt) | — |
+| MiniLM (128 tok) | 118.6 | 86.5 (2t 1bt) | 1.37x |
+| DistilBERT (128 tok) | 268.3 | 194.0 (2t 1bt) | 1.38x |
+| DistilBERT SST-2 (128 tok) | 278.9 | 175.1 (2t 1bt) | 1.59x |
+| ModernBERT (seq=128) | 2300.0 | 1145.6 (4t 1bt) | 2.01x |
+| ModernBERT (seq=256) | 2243.0 | 1931.4 (4t 1bt) | 1.16x |
+| Laya (max_len=512) | not captured | (carried, v1.5.4; v1.5.5 blas leg incomplete) | — |
 
-Speedup is managed / BLAS. Above 1 means BLAS is faster. MiniLM is slower with BLAS on this capture (0.88x), within run-to-run variance for that small shape; the ~6x GEMM-only win (docs/BLAS-MKL.md §5.1) is the kernel probe, not this end-to-end capture.
+Speedup is managed / BLAS from the same v1.5.5 Nivara capture session. Above 1 means BLAS is faster. The Laya BLAS row is carried from v1.5.4 because `release/v1.5.5/nivarainference-blas.txt` contains only partial choice2/choice13 output and `run-summary.txt` has no `inference-blas` PASS.
 
 ## Performance benchmarks
 
-Nivara CPU / BLAS / Silk and the PyTorch MiniLM / DistilBERT / ModernBERT / SmolLM references are from one AC session on 2026-11-25 (Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11, `Intel(R) Graphics` OpenCL device). The runner did not record the OpenCL driver version, so none is quoted. `(Nt Nbt)` is `--threads` then `--blas-threads`. Values marked `(carried)` are from earlier captures and are not divided into 2026-11-25 numbers. MiniLM / DistilBERT / SST-2 print an average of 3 warmup + 10 timed passes on CPU/BLAS/Silk; ModernBERT, Laya and SmolLM print medians (ModernBERT / Laya: 1 warmup + 3 timed; SmolLM: 3 timed).
+Nivara CPU / BLAS / Silk values below are refreshed from committed `release/v1.5.5/` artefacts (`nivarainference-cpu.txt`, `nivarainference-blas.txt`, `nivarainference-silk.txt`, `run-summary.txt`). The v1.5.5 benchmark run was manually terminated; `status.txt` is missing and the inference-blas leg is incomplete in `run-summary.txt`, but the committed Nivara capture files above are the source of truth for refreshed Nivara values. No `pytorch-*.txt` references exist under `release/v1.5.5/`, so PyTorch and Slowdown columns are **carried from v1.5.4** and marked `(carried, v1.5.4)` with no recomputed cross-session ratio/Δ%. `(Nt Nbt)` is `--threads` then `--blas-threads`. MiniLM / DistilBERT / SST-2 print an average of 3 warmup + 10 timed passes on CPU/BLAS/Silk; ModernBERT, Laya and SmolLM print medians (ModernBERT / Laya: 1 warmup + 3 timed; SmolLM: 3 timed).
 
 | Model | Input | PyTorch | Nivara CPU | Slowdown (CPU) | Nivara BLAS | Slowdown (BLAS) | Nivara GPU | Slowdown (GPU) |
 |-------|-------|---------|------------|----------------|-------------|-----------------|------------|----------------|
-| **MobileNetV2** | 1x3x224x224 | 23.6 ms | 544.1 ms | **~23.1x** | — (conv) | — | — | — |
-| **ResNet-18** | 1x3x224x224 | 14.7 ms | 157.8 ms | **~10.7x** | — (conv) | — | — | — |
-| **MiniLM-L6** | 128 tokens | 11.6 ms | 80.5 ms | **~6.9x** | 92.0 ms (2t 1bt) | **~7.9x** | 13.5 ms | **~1.2x** |
-| **DistilBERT** | 128 tokens | 34.2 ms | 212.6 ms | **~6.2x** | 172.1 ms (2t 1bt) | **~5.0x** | 35.4 ms | **~1.0x** |
-| **DistilBERT SST-2** | 128 tokens | 40.0 ms | 217.2 ms | **~5.4x** | 161.0 ms (2t 1bt) | **~4.0x** | 39.5 ms | **~0.99x** |
-| **SmolLM-135M** (F32 weights, greedy gen) | 5 prompt + 32 new tokens | 1035 ms | 970 ms | **~0.94x** | — | — | — | — |
-| **SmolLM-135M** (native BF16 storage / F32 compute, greedy gen) | 5 prompt + 32 new tokens | 911 ms | 1411 ms | **~1.5x** | — | — | 690 ms | **~0.76x (1.3x faster)** |
-| **SmolLM-135M** (BF16 weights + BF16 compute, greedy gen) | 5 prompt + 32 new tokens | 911 ms | 1387 ms | **~1.5x** | — | — | — | — |
-| **ModernBERT-large** | 128 tokens | 286.2 ms | 2255.4 ms | **~7.9x** | 854.1 ms (4t 1bt) | **~3.0x** | 233.7 ms | **~0.82x (1.2x faster)** |
-| **ModernBERT-large** | 256 tokens | 491.2 ms | 2231.5 ms | **~4.5x** | 2076.3 ms (4t 1bt) | **~4.2x** | — | — |
-| **ModernBERT-large** | 512 tokens | — | — | — | — | — | 953.2 ms | — |
-| **ModernBERT-large** | 2048 tokens | — | — | — | — | — | 9103.1 ms | — |
-| **ModernBERT-large** | 4096 tokens | — | — | — | — | — | 29628.5 ms | — |
-| **Laya** (decision head) | max_len=512 | — | no CPU leg in this capture | — | 191,154 ms (2t 1bt) | — | 1,048–1,093 ms | — |
+| **MobileNetV2** | 1x3x224x224 | (carried, v1.5.4) | 561.1 ms | (carried, v1.5.4) | - (conv) | - | - | - |
+| **ResNet-18** | 1x3x224x224 | (carried, v1.5.4) | 112.9 ms | (carried, v1.5.4) | - (conv) | - | - | - |
+| **MiniLM-L6** | 128 tokens | (carried, v1.5.4) | 118.6 ms | (carried, v1.5.4) | 86.5 ms (2t 1bt) | (carried, v1.5.4) | 13.1 ms | (carried, v1.5.4) |
+| **DistilBERT** | 128 tokens | (carried, v1.5.4) | 268.3 ms | (carried, v1.5.4) | 194.0 ms (2t 1bt) | (carried, v1.5.4) | 34.5 ms | (carried, v1.5.4) |
+| **DistilBERT SST-2** | 128 tokens | (carried, v1.5.4) | 278.9 ms | (carried, v1.5.4) | 175.1 ms (2t 1bt) | (carried, v1.5.4) | 34.3 ms | (carried, v1.5.4) |
+| **SmolLM-135M** (F32 weights, greedy gen) | 5 prompt + 32 new tokens | (carried, v1.5.4) | 804 ms | (carried, v1.5.4) | - | - | - | - |
+| **SmolLM-135M** (native BF16 storage / F32 compute, greedy gen) | 5 prompt + 32 new tokens | (carried, v1.5.4) | 1373 ms | (carried, v1.5.4) | - | - | 1371 ms | (carried, v1.5.4) |
+| **SmolLM-135M** (BF16 weights + BF16 compute, greedy gen) | 5 prompt + 32 new tokens | (carried, v1.5.4) | 1714 ms | (carried, v1.5.4) | - | - | - | - |
+| **ModernBERT-large** | 128 tokens | (carried, v1.5.4) | 2300.0 ms | (carried, v1.5.4) | 1145.6 ms (4t 1bt) | (carried, v1.5.4) | 224.4 ms | (carried, v1.5.4) |
+| **ModernBERT-large** | 256 tokens | (carried, v1.5.4) | 2243.0 ms | (carried, v1.5.4) | 1931.4 ms (4t 1bt) | (carried, v1.5.4) | - | - |
+| **ModernBERT-large** | 512 tokens | - | - | - | - | - | 948.7 ms | - |
+| **ModernBERT-large** | 2048 tokens | - | - | - | - | - | 8689.3 ms | - |
+| **ModernBERT-large** | 4096 tokens | - | - | - | - | - | 27871.8 ms | - |
+| **Laya** (decision head) | max_len=512 | - | no CPU leg in this capture | - | (carried, v1.5.4; v1.5.5 blas leg incomplete) | - | 1035-1103 ms | - |
 
-*2026-11-25 AC capture:* `release/v1.5.4/nivarainference-cpu-v1.5.4.txt`, `nivarainference-blas-v1.5.4.txt`, `nivarainference-silk-v1.5.4.txt`, and the five `pytorch-*-v1.5.4.txt` files under the same folder (Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11, `Intel(R) Graphics`). The runner did not record the OpenCL driver version for that session. *2026-11-29 AC same-machine addendum (#1506 carried gaps):* MobileNetV2, ResNet-18, DistilBERT SST-2 PyTorch refs and SmolLM F32 Nivara/PyTorch pair were rerun same-session (Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.100, Python 3 + PyTorch 2.13.0+cpu, `Intel(R) Graphics` 32.0.101.8826, AC assumed). Sources: `release/v1.5.4/pytorch-mobilenet_v2.txt`, `pytorch-resnet18.txt`, `pytorch-distilbert_sst.txt`, `nivarainference-cpu-smollm-f32.txt`, `pytorch-smollm-f32-rerun.txt`, `nivarainference-cpu-mobilenet_v2-rerun.txt`, `nivarainference-cpu-resnet18-rerun.txt`, `nivarainference-cpu-distilbert_sst-rerun.txt`, `nivarainference-blas-distilbert_sst-rerun.txt`, `nivarainference-silk-distilbert_sst-rerun.txt`. These rows' within-row ratios are same-session; do not compare them against 2026-11-25 rows as cross-session deltas. SmolLM rows report 32 generated tokens; the native default keeps BF16 weights with F32 compute (256.6 MB), while `--precision bf16` uses BF16 compute. Its footprint and CPU figures are in [docs/SMOLLM.md](../../docs/SMOLLM.md). Qwen CPU and Silk captures are also in the release folder. The comparable CPU/Silk pair is the plain-prompt benchmark (`qwen --plain benchmark` on CPU, `qwen --silk benchmark` on Silk) with prompt tokens/decode cap/protocol recorded in capture output; the CPU tool-call benchmark (`qwen benchmark`) is diagnostic and non-comparable to the Silk plain-prompt benchmark, so no cross-profile ratio is reported.
+*2026-12-03 v1.5.5 Nivara capture (same machine/session window, manually terminated run):* `release/v1.5.5/nivarainference-cpu.txt`, `release/v1.5.5/nivarainference-blas.txt`, `release/v1.5.5/nivarainference-silk.txt`, `release/v1.5.5/run-summary.txt` (Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11; `Intel(R) Graphics` OpenCL device reported by Silk captures, driver version not recorded by runner). `release/v1.5.5/status.txt` is missing and `run-summary.txt` records no final `inference-blas` PASS; Laya BLAS is carried because the committed BLAS artefact ends at partial choice2/choice13 output. No `pytorch-*.txt` references exist under `release/v1.5.5/`; PyTorch and Slowdown cells marked `(carried, v1.5.4)` retain v1.5.4 provenance and **must not** be used for cross-session ratios/deltas. Carried v1.5.4 sources: `release/v1.5.4/nivarainference-cpu-v1.5.4.txt`, `nivarainference-blas-v1.5.4.txt`, `nivarainference-silk-v1.5.4.txt`, `pytorch-*-v1.5.4.txt`, and the 2026-11-29 addendum files listed in v1.5.4 README history. SmolLM rows report 32 generated tokens; the native default keeps BF16 weights with F32 compute (256.6 MB), while `--precision bf16` uses BF16 compute. Qwen CPU and Silk plain-prompt captures are present in `release/v1.5.5/nivarainference-cpu.txt` and `release/v1.5.5/nivarainference-silk.txt` (`nivarainference-silk.txt` contains two plain-prompt Qwen blocks: medians 936 ms and 878 ms, same prompt/cap/protocol); the CPU tool-call benchmark is diagnostic and non-comparable to Silk plain-prompt, so no cross-profile ratio is reported.
 
 `--seq N[,N...]` times a chosen subset of the benchmark's lengths (`--warmup N` and `--iters N` set the pass counts) on both C# paths, and the PyTorch script takes the same `--seq N[,N...]` (default `128,256`), so one row can be re-measured on both sides of the CPU comparison; the defaults reproduce the tables above unchanged. The CPU path no longer builds a dense `[L, L]` mask (#476), so `--seq` is not capped at 2048 on the CPU side.
 
@@ -316,14 +316,13 @@ dotnet run --project samples/NivaraInference -c Release -- modernbert --silk ben
 python modernbert_benchmark.py --seq 256
 ```
 
-GPU/OpenCL (`--silk`) rows come from the 2026-11-25 AC capture on `Intel(R) Graphics`. The runner did not record the OpenCL driver version, so no driver string is quoted. Silk rows that were not captured (vision, SmolLM BF16 compute, ModernBERT seq=256) are left as `—`. See `docs/ACCELERATION.md` and `docs/SILK.md` for published iGPU baselines; record the driver version in future captures.
+GPU/OpenCL (`--silk`) rows come from the 2026-12-03 v1.5.5 capture on `Intel(R) Graphics`. The runner did not record the OpenCL driver version, so no driver string is quoted. Silk rows that were not captured in v1.5.5 (vision, SmolLM BF16 compute, ModernBERT seq=256) are left as `-`. See `docs/ACCELERATION.md` and `docs/SILK.md` for published iGPU baselines; record the driver version in future captures.
 
 MiniLM / DistilBERT / SST-2 CPU, BLAS and Silk rows run 3 warmup + 10 timed passes and report an **average**; ModernBERT, Laya and SmolLM report **medians**, so their rows are not directly comparable to them (the runs print this too, and `--warmup 3 --iters 10` adopts their protocol). ModernBERT's own GPU rows are in [docs/ACCELERATION.md](../../docs/ACCELERATION.md) §1.
 
 The 1.5.0-era battery comparison between the removed backend and Silk is historical and is no longer represented in this table; the figures and caveat are in [docs/ACCELERATION.md](../../docs/ACCELERATION.md) §1.
 
 See [docs/ACCELERATION.md](../../docs/ACCELERATION.md) for full GPU details.
-
 
 ## Sample data
 

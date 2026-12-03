@@ -233,9 +233,11 @@ warmup) batch. `--seed 0` fixes the training shuffle. The runner did not record
 the OpenCL driver version, so none is quoted. Run-to-run variance is ~±10% per
 `tests/Nivara.PerformanceTests/README.md`.
 
+**v1.5.5 status (carried, not refreshed):** No `release/v1.5.5/nivarafinetuning.txt`, no v1.5.5 PyTorch reference, and no v1.5.5 paired CPU vs Silk B=2/4/8 capture were produced. The v1.5.5 benchmark run was manually terminated before the finetuning leg (`release/v1.5.5/run-summary.txt` has no finetuning leg; `release/v1.5.5/status.txt` is missing). The tables below are carried forward from v1.5.4 artefacts for provenance; they are **not** v1.5.5 measurements and **must not** be used for cross-session ratios/deltas. Refresh requires capture on the original benchmark machine (see issue #1614).
+
 Recorded **2026-11-25** on Python 3.12.10, PyTorch 2.13.0+cpu,
 `torch_threads=16`, .NET 11.0.0, AC power, `Intel(R) Graphics` OpenCL device.
-All three columns come from the same capture (source:
+All three columns come from the same v1.5.4 capture (source:
 `release/v1.5.4/nivarafinetuning-v1.5.4.txt`): PyTorch **410.2 ms/batch**,
 Nivara CPU **1858.7 ms/batch**, Nivara Silk **253.1 ms/batch**. The Silk path
 is **~1.6x faster than PyTorch CPU** at this shape, while the CPU Nivara path
@@ -243,7 +245,7 @@ remains **~4.5x slower** than PyTorch.
 
 ### Paired CPU vs Silk (issue #1003)
 
-*Refreshed 2026-11-29 on the same benchmark machine for #1506 (AC assumed; verify power state before quoting as AC-definitive). Previous 2026-08-20 battery capture is superseded by this same-machine rerun.*
+*Carried (v1.5.4, not refreshed for v1.5.5; no v1.5.5 paired capture). Refreshed 2026-11-29 on the same benchmark machine for #1506 (AC assumed; verify power state before quoting as AC-definitive). Previous 2026-08-20 battery capture is superseded by this same-machine rerun.*
 
 Measured on Intel Core Ultra 7 255H, 16 logical processors, Windows 11, .NET 11.0.100,
 Release, with `--mode train --epochs 1 --max-len 128 --max-examples 48 --batch-size B`;
@@ -251,11 +253,11 @@ first batch excluded as steady-state. Silk on `Intel(R) Graphics` (OpenCL driver
 
 | B | L | Nivara CPU (ms/batch) | Nivara Silk/OpenCL (ms/batch) | CPU / Silk |
 |---|---|---:|---:|---:|
-| 2 | 128 | 2086.3 | 253.1 | 8.24x |
-| 4 | 128 | 2598.7 | 417.5 | 6.22x |
-| 8 | 128 | 4306.5 | 771.4 | 5.58x |
+| 2 | 128 | 2086.3 (carried, v1.5.4) | 253.1 (carried, v1.5.4) | 8.24x (carried, v1.5.4) |
+| 4 | 128 | 2598.7 (carried, v1.5.4) | 417.5 (carried, v1.5.4) | 6.22x (carried, v1.5.4) |
+| 8 | 128 | 4306.5 (carried, v1.5.4) | 771.4 (carried, v1.5.4) | 5.58x (carried, v1.5.4) |
 
-Source: `release/v1.5.4/nivarafinetuning-paired-b248.txt`. Conclusion: on this laptop the
+Source: `release/v1.5.4/nivarafinetuning-paired-b248.txt`. Conclusion (carried): on this laptop the
 CPU reverse-mode path remains well above the ~1.5x integrated-GPU threshold at B<=8 —
 Silk is 5.6-8.2x faster at these shapes, so the fine-tuning value of Silk starts at B>=2.
 A 48-example run is small, so absolute figures vary ~±10% run-to-run (per
@@ -263,9 +265,9 @@ A 48-example run is small, so absolute figures vary ~±10% run-to-run (per
 
 | Config | PyTorch (CPU) | Nivara (.NET 11) | Nivara (Silk/OpenCL) | Slowdown (CPU) | Slowdown (Silk) |
 |--------|---------------|-------------------|----------------------|----------------|-----------------|
-| Fine-tune B=2, L=128, 100 examples | 410.2 ms/batch | 1858.7 ms/batch | 253.1 ms/batch | **~4.5x** | **0.62x (1.6x faster)** |
+| Fine-tune B=2, L=128, 100 examples | 410.2 ms/batch (carried, v1.5.4) | 1858.7 ms/batch (carried, v1.5.4) | 253.1 ms/batch (carried, v1.5.4) | ~4.5x (carried, v1.5.4) | 0.62x (1.6x faster) (carried, v1.5.4) |
 
-The ~4.5× CPU gap on this v1.5.4 capture is wider than the earlier 100-example measurement on this hardware; run-to-run variance, thermal/load conditions, and runtime/library differences can move the absolute ms/batch. At batch size 2 the per-batch cost is dominated by 38 small Linear matmuls and the backward pass through 67M params, not by BLAS peak throughput.
+The ~4.5x CPU gap on this v1.5.4 capture is wider than the earlier 100-example measurement on this hardware; run-to-run variance, thermal/load conditions, and runtime/library differences can move the absolute ms/batch. At batch size 2 the per-batch cost is dominated by 38 small Linear matmuls and the backward pass through 67M params, not by BLAS peak throughput.
 
 **Caveats (Silk / integrated GPU).** The Silk path is expected to be competitive
 only at larger batch sizes or decode-style workloads. The small-batch (B=2..4)
@@ -280,16 +282,18 @@ ms/batch (first batch excluded, as printed by `RunTrainSilk`).
 > extrapolate the 100-example per-batch numbers from the 2026-11-25 v1.5.4 capture to
 > the full 33,674 batches of a 67,349-example epoch and assume per-batch cost is
 > constant — which is approximate. Real runs drift with machine load, GC
-> pressure, and thermals; treat them as ballpark planning figures (±30%).
+> pressure, and thermals; treat them as ballpark planning figures (±30%). **Carried for v1.5.5 (not refreshed):** no v1.5.5 finetuning artefact exists; these estimates were not recomputed from fresh measurements.
 
 | Config | Framework | 1 epoch (est.) | 3 epochs (est.) |
 |--------|-----------|----------------|-----------------|
-| B=2, L=128 | PyTorch (CPU) | ~3.8 h | ~11.5 h |
-| B=2, L=128 | Nivara (.NET 11) | ~17.4 h | ~52.2 h |
-| B=2, L=128 | Nivara (Silk/OpenCL) | ~2.4 h | ~7.1 h |
+| B=2, L=128 | PyTorch (CPU) | ~3.8 h (carried, v1.5.4) | ~11.5 h (carried, v1.5.4) |
+| B=2, L=128 | Nivara (.NET 11) | ~17.4 h (carried, v1.5.4) | ~52.2 h (carried, v1.5.4) |
+| B=2, L=128 | Nivara (Silk/OpenCL) | ~2.4 h (carried, v1.5.4) | ~7.1 h (carried, v1.5.4) |
 
 B=4 was not captured in the v1.5.4 artefact; its previous derived rows were removed
-rather than carried forward as if they were fresh measurements.
+rather than carried forward as if they were fresh measurements. No v1.5.5 finetuning
+capture was produced (benchmark run manually terminated before finetuning leg); refresh
+requires capture on the original benchmark machine.
 
 ### Re-running
 

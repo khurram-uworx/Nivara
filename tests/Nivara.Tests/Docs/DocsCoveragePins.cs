@@ -112,6 +112,10 @@ internal static class DocsCoveragePins
     /// -21 for Silk doc consolidation: folded SILK-API-GUIDE into docs/SILK.md, moved probe/spike
     /// content to tests/Nivara.GpuProbe/SILK.md, removed docs/SILK-API-GUIDE.md, and updated cross-links;
     /// net widened-scope markdown references decreased.
+    /// -3 for #1614: v1.5.5 inference benchmark refresh rewrote samples/NivaraInference/README.md
+    /// BLAS/end-to-end/performance footnote; intentional coverage reduction removed 3 doc refs
+    /// (1x docs/BLAS-MKL.md, 2x docs/SMOLLM.md) from the replaced carried v1.5.4 footnote text.
+    /// BLAS-MKL remains cited at section top; SMOLLM footprint note remains in text without the doc link.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 790;
+    internal const int ExpectedDocumentReferenceCount = 787;
 }
