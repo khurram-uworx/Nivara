@@ -72,9 +72,15 @@ public class RagEvalJudgeTests
         {
             Assert.That(seenBatches, Has.Count.EqualTo(1));
             Assert.That(seenBatches[0], Is.EqualTo(new[] { "TEXT-A", "TEXT-B", "TEXT-C" }));
-            Assert.That(result.Keys, Is.EquivalentTo(new[] { "a", "b", "c" }));
+            Assert.That(result.Grades.Keys, Is.EquivalentTo(new[] { "a", "b", "c" }));
+            Assert.That(result.Stats.Calls, Is.EqualTo(1));
+            Assert.That(result.Stats.Batches, Is.EqualTo(1));
+            Assert.That(result.Stats.Retries, Is.EqualTo(0));
+            Assert.That(result.Stats.ParseFailures, Is.EqualTo(0));
+            Assert.That(result.Stats.TransportFailures, Is.EqualTo(0));
             Assert.That(client.Calls[0].Options?.Temperature, Is.EqualTo(0f));
             Assert.That(client.Calls[0].Options?.Seed, Is.EqualTo(42));
+            Assert.That(client.Calls[0].Options?.ResponseFormat, Is.EqualTo(ChatResponseFormat.Json));
         });
     }
 
@@ -119,8 +125,12 @@ public class RagEvalJudgeTests
         Assert.Multiple(() =>
         {
             Assert.That(attempts, Is.EqualTo(2));
-            Assert.That(result["a"].Grade, Is.EqualTo(2));
-            Assert.That(result["a"].Runs, Is.EqualTo(1));
+            Assert.That(result.Grades["a"].Grade, Is.EqualTo(2));
+            Assert.That(result.Grades["a"].Runs, Is.EqualTo(1));
+            Assert.That(result.Stats.Calls, Is.EqualTo(2));
+            Assert.That(result.Stats.Retries, Is.EqualTo(1));
+            Assert.That(result.Stats.TransportFailures, Is.EqualTo(1));
+            Assert.That(result.Stats.ParseFailures, Is.EqualTo(0));
         });
     }
 

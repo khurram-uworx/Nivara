@@ -172,6 +172,11 @@ public static class RagEvalMode
         if (learnedGated is not null) configs.Add(("learned-gated", null));
 
         var results = new List<QueryResult>();
+        var judgeCalls = 0;
+        var judgeBatches = 0;
+        var judgeRetries = 0;
+        var judgeParseFailures = 0;
+        var judgeTransportFailures = 0;
 
         for (var qi = 0; qi < queries.Count; qi++)
         {
@@ -270,8 +275,13 @@ public static class RagEvalMode
                     if (passages.Count > 0 && client is not null)
                     {
                         var graded = await RagEvalJudge.GradeChunksAsync(client!, q.Query, passages, runs, ctx.Temperature, seed: ctx.Seed);
-                        foreach (var kv in graded)
+                        foreach (var kv in graded.Grades)
                             labelMap[kv.Key] = kv.Value;
+                        judgeCalls += graded.Stats.Calls;
+                        judgeBatches += graded.Stats.Batches;
+                        judgeRetries += graded.Stats.Retries;
+                        judgeParseFailures += graded.Stats.ParseFailures;
+                        judgeTransportFailures += graded.Stats.TransportFailures;
                         var saveProvenance = RagEvalProvenance.Create(
                             ctx.ModelName,
                             modelDigest: "unavailable",
@@ -389,6 +399,7 @@ public static class RagEvalMode
         Console.WriteLine($"    chunks:        {index.Chunks.Count}");
         Console.WriteLine($"    index size:    {indexSize} bytes");
         Console.WriteLine($"    avg query ms:  {avgLatency:0.0}");
+        Console.WriteLine($"    judge calls:   {judgeCalls} (batches {judgeBatches}, retries {judgeRetries}, parse failures {judgeParseFailures}, transport failures {judgeTransportFailures})");
 
         // Verbose per-query movement.
         if (ctx.Verbose)
