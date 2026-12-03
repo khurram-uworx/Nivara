@@ -69,6 +69,13 @@ User confirmed in-session:
 - **Corpus identity available:** `CorpusIdentity(ContentHash, FileCount, ChunkCount, ChunkerVersion, ChunkSize, DocsDir, Backend, Dimension)` exists in `samples/NivaraChat/Helpers/MultiViewIndex.cs`. E1 provenance can build on this.
 - **Blast radius (code-memory/grep):** sample-only. Key symbols: `RagEvalJudge` (Helpers), `RagEvalLabels` (Helpers), `RagEvalMode` (Modes), `RagLearnMode` (Modes), `RetrievalLabels`/`RetrievalTrainer`/`RetrievalEvaluation`/`RetrievalTrainingData`/`EvalGroundTruth` (Helpers), `ModeContext` (Modes), `Program.cs` arg parsing. Tests: `tests/Nivara.Tests/Samples/RagEvalMetricsTests.cs`, `RetrievalTrainerTests.cs`, `RetrievalLabelsTests.cs`, `SilkRetrievalTrainerTests.cs`, and nearby sample tests. No `src/Nivara*` changes expected.
 
+## G1 decisions (human cleared)
+
+- **E1 scope:** Wave E1 subset (Recommended) — keep `IChatClient`; deterministic ordering/options, bounded retry, no fabricated zeros, provenance header+validation.
+- **Judge failure:** Fail run loudly (Recommended) — throw/abort eval run with clear error; do not persist fabricated zero grades for failed query/batch.
+- **Provenance mismatch:** Strict required fields (Recommended) — offline refuses if header missing or required fields mismatch; new generation writes new file, never merges old.
+- **Minor defaults (proceeding unless corrected):** corpus fingerprint built from `CorpusIdentity` fields (content hash + chunker version/size + backend/dimension + file/chunk count); E3 `.gitignore` re-include narrowly scoped to `samples/data/nivarachat/eval/` fixture files only; E4 stratum derived from query notes/explicit column with backward-compatible loader.
+
 ## Proposed changes
 
 ### E1 — Deterministic judge and provenance (GO)
@@ -171,3 +178,12 @@ judge-model cost/runtime and human query review; docs/blog updates and Docs name
 
 As each task executes, if deferred work or concerns are found outside this plan, create a GitHub
 issue immediately via `gh issue create --repo khurram-uworx/Nivara` and record it here.
+
+## Status (2026-12-03)
+
+- [x] E0 decision recorded (user confirmed E1/E2 go, E3/E4 if chance, E5 bonus only).
+- [x] E1 deterministic judge/fail-loud + provenance validation implemented.
+- [x] E2 learned weights export + rag-eval --weights-file hook implemented.
+- [x] E3 small committed eval fixture + offline regression test implemented.
+- [x] E4 query strata + per-stratum reporting implemented.
+- [ ] E5 deferred (no bonus time used in this PR).

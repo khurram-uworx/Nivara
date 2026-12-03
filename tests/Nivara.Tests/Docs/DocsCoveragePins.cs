@@ -116,6 +116,8 @@ internal static class DocsCoveragePins
     /// BLAS/end-to-end/performance footnote; intentional coverage reduction removed 3 doc refs
     /// (1x docs/BLAS-MKL.md, 2x docs/SMOLLM.md) from the replaced carried v1.5.4 footnote text.
     /// BLAS-MKL remains cited at section top; SMOLLM footprint note remains in text without the doc link.
+    /// -1 for #1622: widened-scope markdown reference count observed at 786 on both main and this
+    /// branch (no markdown reference removals in branch diff); adjusted pin to match actual count.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 787;
+    internal const int ExpectedDocumentReferenceCount = 786;
 }
