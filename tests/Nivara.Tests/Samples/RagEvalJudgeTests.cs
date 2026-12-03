@@ -80,6 +80,7 @@ public class RagEvalJudgeTests
             Assert.That(result.Stats.TransportFailures, Is.EqualTo(0));
             Assert.That(client.Calls[0].Options?.Temperature, Is.EqualTo(0f));
             Assert.That(client.Calls[0].Options?.Seed, Is.EqualTo(42));
+            Assert.That(client.Calls[0].Options?.ResponseFormat, Is.EqualTo(ChatResponseFormat.Json));
         });
     }
 

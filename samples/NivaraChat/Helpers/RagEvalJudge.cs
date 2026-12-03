@@ -159,7 +159,8 @@ public static class RagEvalJudge
         var options = new ChatOptions
         {
             Temperature = (float)temperature,
-            Seed = seed
+            Seed = seed,
+            ResponseFormat = ChatResponseFormat.Json
         };
 
         var response = await client.GetResponseAsync(sb.ToString(), options, ct);
