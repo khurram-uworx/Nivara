@@ -8,7 +8,7 @@ Native training extends Nivara's existing **native-weight inference** story (`TM
 
 This document is the traceability companion for the GitHub issues. Each issue should be pickable in a separate session; this file holds shared context so issues can stay focused.
 
-**ADR:** [ADR-012: Native training mixed-precision contract](../adr/012-native-training-mixed-precision-contract.md) (#1557, Proposed) defines the Tier A/B boundary, master-weight ownership, API shape, mixed-parameter surface, backward/grad semantics, checkpoint compatibility, and proving-ground acceptance gates.
+**ADR:** [ADR-012: Native training mixed-precision contract](../adr/012-native-training-mixed-precision-contract.md) (#1557, Proposed) defines the Tier A/B boundary, master-weight ownership, API shape, mixed-parameter surface, backward/grad semantics, checkpoint format, and proving-ground acceptance gates.
 
 ## Current state (verified)
 
@@ -19,13 +19,14 @@ This document is the traceability companion for the GitHub issues. Each issue sh
 
 ## Scope definition (Tier A default)
 
-**Tier A (this campaign, default):** mixed-precision native-weight training.
+**Tier A (this campaign, default):** mixed-storage / master-weight native training.
 
 - Weights may be stored at rest in native dtype (`TWeight` = BF16/F16/F32).
-- Compute runs in `TModel` (normally F32).
-- Any trainable native-weight parameter uses an F32 master/optimizer state; native storage is synced from master at defined boundaries.
+- Compute runs in `TModel` (normally F32). Tier A is a memory/storage contract, not a narrow-compute throughput contract.
+- Any trainable native-weight parameter uses an F32 master/optimizer state; the F32 master is authoritative and native `TWeight` storage is synced from master at defined boundaries (post-optimizer-step by default; forward must not observe stale native storage).
 - Existing f32 training behavior remains unchanged.
 - Existing inference-native loading paths remain unchanged.
+- BF16 is the preferred narrow storage dtype for Tier A; FP16/Half narrow-compute or loss-scaling policy is Tier B unless explicitly approved.
 
 **Tier B (deferred, separate campaign unless explicitly pulled in):** true end-to-end BF16/Half compute training (forward/backward/optimizer in narrow compute dtype), loss scaling/stability policy, narrow kernel coverage. Do not silently fold Tier B into Tier A issues.
 
@@ -39,7 +40,7 @@ This document is the traceability companion for the GitHub issues. Each issue sh
 ## API consistency rules
 
 - Preserve existing `T`/`TModel,TWeight` patterns; do not introduce a third competing generic pattern without ADR approval.
-- Keep `GetParameters()`, `StateDict()`, `LoadStateDict()`, `Freeze/Unfreeze`, `RegisterParameters`, `RegisterMixedParameters`, optimizer parameter groups, and checkpoint APIs behavior-compatible.
+- Keep `GetParameters()`, `StateDict()`, `LoadStateDict()`, `Freeze/Unfreeze`, `RegisterParameters`, `RegisterMixedParameters`, optimizer parameter groups, and checkpoint APIs behavior-compatible at the API level; checkpoint file-format backward compatibility is not required (ADR-012).
 - New APIs must have XML docs (public supported surface) and follow `.editorconfig` conventions.
 - Prefer extending existing optimizers/training loops over parallel "NativeTrainingLoop" / "MixedPrecisionOptimizer" types unless ADR justifies it.
 
@@ -56,7 +57,7 @@ This document is the traceability companion for the GitHub issues. Each issue sh
 
 ## Coordination notes
 
-- **Decision gate**: #1557 (ADR/contract) must settle master-weight ownership, optimizer API shape, checkpoint format, and Tier A/B boundary before implementation issues merge.
+- **Decision gate**: #1557 (ADR/contract) must settle master-weight ownership, optimizer API shape, checkpoint format (simple, consistent, versioned; legacy checkpoint-format backward compatibility not required), and Tier A/B boundary before implementation issues merge.
 - **Parallel-safe after ADR**: #1562 (optimizer completeness) can run in parallel with #1559/#1560 once the contract is clear; keep it focused on correctness/perf, not new mixed-param semantics.
 - **Shared-file conflict risk**: `Module.cs`, `Parameter.cs`, `Linear.cs`, `Embedding.cs`, `Optimizer.cs`, `Adam*.cs`, `TrainingLoop.cs`, `DataParallelTrainer.cs`, `ModelSerializer.cs`, tests under `tests/Nivara.Tests/AutoDiff/**` are likely hotspots. Coordinate by rebasing frequently and keeping PRs narrow.
 - **Do not start docs/capability-matrix finalization** until implementation behavior is settled; draft notes are fine.
@@ -100,9 +101,9 @@ This document is the traceability companion for the GitHub issues. Each issue sh
 
 | Decision | Status | Issue / ADR | Notes |
 |---|---|---|---|
-| Tier A/B boundary | Proposed | #1557 / ADR-012 | Tier A default (native BF16/F16 storage at rest, F32 compute, F32 master/optimizer for trainable native weights); Tier B (true narrow-compute training) deferred unless explicitly approved |
+| Tier A/B boundary | Proposed | #1557 / ADR-012 | Tier A default (mixed-storage/master-weight: native BF16/F16 storage at rest, F32 compute, F32 master/optimizer for trainable native weights; memory/storage contract, not narrow-compute speedup); Tier B (true narrow-compute training) deferred unless explicitly approved |
 | Master-weight ownership | Proposed | #1557 / ADR-012 | F32 master owned by parameter/module trainable-native representation; optimizer owns optimizer state; post-step sync default |
 | Optimizer API shape | Proposed | #1557 / ADR-012 | Extend existing `Optimizer<TModel>` / `Module<TModel>` / `TrainingLoop<TModel>` flow; no parallel mixed-training types |
 | Mixed-param public surface | Proposed | #1557, #1558 / ADR-012 | Separate registered mixed storage from trainable mixed parameter; preserve existing behavior; make trainable-native path explicit |
-| Checkpoint format for mixed/native weights | Proposed | #1557, #1561 / ADR-012 | Additive, versioned, backward-compatible; old f32 `nivara-ss-v2`/`nivara-ckpt-v2` checkpoints must load |
+| Checkpoint format for mixed/native weights | Proposed | #1557, #1561 / ADR-012 | Simple, consistent, versioned format; legacy checkpoint-format backward compatibility not required; old `nivara-ss-v2`/`nivara-ckpt-v2` layouts may be replaced |
 | First proving ground | Proposed | #1557, #1564 / ADR-012 | LoRA SFT canonical seed first, then one full fine-tune/trainable-native-weight proof (DistilBERT or small Llama) |

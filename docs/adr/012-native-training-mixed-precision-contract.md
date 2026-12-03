@@ -35,20 +35,23 @@ Without a contract, #1558-#1565 would make incompatible choices across modules, 
 
 ### 1. Tier boundary
 
-**Tier A (this campaign, default, approved by this ADR): mixed-precision native-weight training.**
+**Tier A (this campaign, default, approved by this ADR): mixed-storage / master-weight native training.**
 
 - Weights may be stored at rest in native dtype `TWeight` (`BFloat16`, `Half`, or `F32` where applicable).
-- Compute runs in `TModel` (normally F32).
-- Any *trainable* native-weight parameter uses an F32 master weight and F32 optimizer state.
+- Compute runs in `TModel` (normally F32). Tier A is a **memory/storage** contract, not a narrow-compute throughput contract; narrow-compute speedups are Tier B.
+- Any *trainable* native-weight parameter uses an F32 master weight and F32 optimizer state. The F32 master is the authoritative training representation; native `TWeight` storage is a synced storage/compute-cache representation.
 - Native `TWeight` storage is synced from master at defined boundaries; narrowing happens only on sync, never as the grad-accumulation representation for trainable native weights.
 - Existing f32 training behavior remains unchanged.
 - Existing inference-native loading paths remain unchanged.
+- Dtype expectations: `BFloat16` is the preferred narrow storage dtype for Tier A; `Half`/FP16 may be supported where kernels exist, but Tier A does not add loss scaling. Any FP16 narrow-compute or loss-scaling policy belongs to Tier B unless explicitly approved.
 
 **Tier B (deferred, separate campaign unless explicitly approved): true narrow-compute training.**
 
 - Forward/backward/optimizer math executed in narrow dtype (BF16/Half) as the primary compute path.
 - Requires loss scaling/stability policy, narrow kernel coverage/perf validation, and explicit parity gates.
 - Tier B must not be silently folded into Tier A issues/PRs. Any Tier B work requires its own ADR amendment or follow-up ADR.
+
+**Industry alignment (intentional):** Tier A follows the standard master-weight invariant used by mixed-precision training systems: FP32 master weights and FP32 optimizer state are authoritative for trainable low-precision/native weights, while lower-precision storage is synced from master at defined boundaries. Tier A is intentionally conservative on compute: it targets native storage/memory compatibility with F32 compute, not AMP-style narrow-compute throughput. Full narrow-compute training is Tier B.
 
 ### 2. Master-weight ownership and sync boundaries
 
@@ -65,15 +68,16 @@ Rationale:
 | Event | Master (F32) | Native `TWeight` storage | Optimizer state |
 |---|---:|---:|---:|
 | Native weight loaded/bound for inference | Not required unless trainable | Source of truth at rest | None |
-| Parameter becomes trainable native | Materialized/initialized from native weight (or explicit initializer) | Read-only until first sync | Created lazily by optimizer as today |
+| Parameter becomes trainable native | Materialized/initialized from native weight (or explicit initializer) | Synced from master before first trainable forward | Created lazily by optimizer as today |
+| Forward (trainable native) | Authoritative training state | Read synced native storage for `TModel` compute; must already be consistent with master | N/A |
 | Backward/grad accumulation | Receives F32 grads | Not narrowed per micro-grad | N/A |
 | Optimizer step | Updated in F32 | Stale until sync | Updated in F32 |
 | Post-step sync (default) | Source of truth | Overwritten by narrowed copy from master | Unchanged |
-| Checkpoint save | Saved when required by format/option | Saved according to checkpoint contract | Saved as optimizer state |
-| Checkpoint load | Restored before training resumes | Restored or re-synced from master per contract | Restored |
+| Checkpoint save | Saved per checkpoint contract | Saved per checkpoint contract; must be consistent with master when saved as native weights | Saved as optimizer state |
+| Checkpoint load | Restored before training resumes | Restored or re-synced from master per checkpoint contract | Restored |
 | Export/inference handoff | Optional source for sync | Must be synced and consistent | Not exported as model weights |
 
-Tier A default is **post-optimizer-step sync** for trainable native weights. Implementations may add explicit sync APIs, but must not make correctness depend on an undocumented sync point.
+Tier A default is **post-optimizer-step sync** for trainable native weights. Implementations may add explicit sync APIs, but must not make correctness depend on an undocumented sync point. Forward passes for trainable native parameters must not observe stale native storage after a completed optimizer step.
 
 Frozen native weights keep current behavior: no F32 master, no optimizer state, no grad accumulation.
 
@@ -89,7 +93,7 @@ Frozen native weights keep current behavior: no F32 master, no optimizer state, 
 **Compatibility constraints:**
 
 - Existing f32 call sites compile and behave the same.
-- Existing single-T checkpoints load unchanged.
+- Checkpoint format is intentionally simplified; legacy checkpoint-format compatibility is not required. New checkpoints must follow one consistent, versioned, well-documented format.
 - `GetParameters()` remains the canonical trainable parameter surface for optimizers unless a deliberately reviewed additive API is introduced; it must not silently change meaning for existing f32 modules.
 - Any additive mixed-trainable API must be explicit about dtype, trainability, and master/sync semantics.
 
@@ -109,7 +113,7 @@ Frozen native weights keep current behavior: no F32 master, no optimizer state, 
 
 **Decision:** F32 master is the grad-accumulation domain for trainable native weights.
 
-- For trainable native weights, forward may read native `TWeight` storage (or a synced master view) as needed for `TModel` compute, but backward accumulates gradients into F32 master/grad buffers.
+- For trainable native weights, forward reads synced native `TWeight` storage for `TModel` compute, while backward accumulates gradients into F32 master/grad buffers. Native storage must be synchronized with master at the defined sync boundaries.
 - Narrowing to `TWeight` occurs only when syncing native storage from master, or when explicitly exporting/saving native weights per checkpoint contract. No per-micrograd narrowing into trainable native storage.
 - Frozen native weights may keep current backward behavior (no grad accumulation / no trainable master).
 - `TWeight.CreateChecked` narrowing in `Linear`/`Embedding` backward is a known lossy path and must be removed or bypassed for trainable-native parameters by #1560.
@@ -117,13 +121,14 @@ Frozen native weights keep current behavior: no F32 master, no optimizer state, 
 
 ### 6. Checkpoint format
 
-**Decision:** additive, versioned, backward-compatible checkpoint evolution.
+**Decision:** simple, consistent, versioned checkpoint format. Backward compatibility for pre-mixed-trainable checkpoint formats is **not** a requirement for this campaign.
 
-- Existing `nivara-ss-v2` / `nivara-ckpt-v2` f32 checkpoints must remain loadable.
-- Mixed/native-trainable checkpoints must record enough metadata to restore: parameter logical name, shape, compute/storage dtype(s) where applicable, trainable-native/master state, and optimizer state.
-- Preferred direction: additive fields/version bump in `ModelSerializer` formats (or a clearly documented new format version) with explicit loader behavior. The loader must reject ambiguous/incomplete mixed-trainable payloads with actionable errors.
+- `ModelSerializer` checkpoints use one clear format/version that can represent the supported training states: f32/single-dtype training, mixed-storage/native-weight training, trainable-native master state, and optimizer state.
+- Checkpoints must record enough metadata to restore unambiguously: format version, parameter logical name, shape, compute/storage dtype(s) where applicable, trainability/master-state presence, and optimizer state.
+- The loader must reject malformed, incomplete, or ambiguous payloads with actionable errors. It does not need to preserve compatibility with legacy `nivara-ss-v2` / `nivara-ckpt-v2` layouts; those formats may be replaced by the new consistent format.
 - Optimizer state serialization must not assume all state arrays are `TModel` parameter element arrays when trainable-native masters are present; keys/entries must be unambiguous.
 - Model-only export for inference may omit optimizer/master state only when the exported native weights are synced and the omission is explicit.
+- Checkpoint behavior should be easy to explain: save captures the logical training state; load restores the same logical training state.
 
 ### 7. First proving ground
 
@@ -152,17 +157,17 @@ Frozen native weights keep current behavior: no F32 master, no optimizer state, 
 ### Risks / red flags
 
 - **Ambiguous mixed-param semantics**: if `RegisterMixedParameters<TWeight>` is reused for trainable-native params without an explicit contract, frozen and trainable paths will drift. Implementation must make trainability explicit.
-- **Checkpoint ambiguity**: loading old f32 checkpoints into new mixed-aware code must not misinterpret missing dtype/master metadata. Loader behavior must be strict and well-tested.
+- **Checkpoint ambiguity**: the new format must be simple and unambiguous. Loaders must reject malformed/incomplete metadata with actionable errors; no silent defaults for missing dtype/master/trainability/optimizer identity.
 - **Sync bugs**: stale native storage after optimizer step can make inference/export diverge from trained master. Sync boundaries need targeted tests.
-- **BFloat16/Half numeric expectations**: exact equality is rarely valid; parity tests must define tolerances and assert structural invariants exactly.
+- **BFloat16/Half numeric expectations**: exact equality is rarely valid; parity tests must define tolerances and assert structural invariants exactly. BF16 is preferred for Tier A narrow storage; FP16/Half needs extra care because Tier A does not include loss scaling.
 - **Public API surface growth**: new APIs must pass PublicApiAnalyzers/package validation gates and avoid unnecessary broadening.
 
 ## Migration / compatibility
 
-- **Existing f32 training**: no migration. Behavior and checkpoints remain valid.
+- **Existing f32 training**: no migration for runtime behavior. Existing f32 training code paths remain supported.
 - **Existing native inference models**: no migration. Frozen native weights remain supported.
 - **Existing LoRA SFT mixed path**: remains supported; may gain clearer APIs but must not regress.
-- **Old checkpoints**: `nivara-ss-v2` and `nivara-ckpt-v2` files remain loadable. New mixed-trainable checkpoints use additive/versioned metadata; loaders must provide actionable errors for unsupported/malformed payloads.
+- **Checkpoints**: backward compatibility for legacy checkpoint formats is not required. Move to one simple, consistent, versioned checkpoint format. Loaders must fail clearly on malformed/ambiguous payloads; they do not need to read legacy `nivara-ss-v2` / `nivara-ckpt-v2` layouts.
 - **Public API**: no breaking change without explicit approval. Any new public types/members require XML docs and PublicApiAnalyzers/package-validation updates as part of implementation PRs.
 - **Docs/AGENTS**: implementation completion must update capability matrix/docs and stale AGENTS quick-ref notes (for example BFloat16 support statements) only when behavior is actually implemented.
 
@@ -183,11 +188,11 @@ These gates apply to #1558-#1565 and any follow-up PR claiming Tier A progress.
 - Frozen native behavior unchanged.
 - CPU reference is authoritative. Any Silk/native-training claim requires explicit parity gates.
 
-### Checkpoint compatibility
+### Checkpoint format
 
-- Old f32 checkpoints load unchanged.
-- Mixed-trainable checkpoints round-trip model, master/trainable-native state, and optimizer state as specified.
-- Malformed/ambiguous mixed metadata fails with actionable errors.
+- One simple, consistent, versioned checkpoint format covers supported training states; legacy checkpoint-format backward compatibility is not required.
+- Checkpoints round-trip model, master/trainable-native state, and optimizer state as specified.
+- Malformed/ambiguous metadata fails with actionable errors.
 
 ### Performance / diagnostics
 
@@ -199,7 +204,7 @@ These gates apply to #1558-#1565 and any follow-up PR claiming Tier A progress.
 
 - `docs/plan/NATIVE-TRAINING.md` updated as issues land.
 - Capability matrix/docs updated only when implemented behavior exists.
-- ADR amendments required if Tier boundary, master ownership, checkpoint compatibility, or public API shape changes.
+- ADR amendments required if Tier boundary, master ownership, checkpoint contract, or public API shape changes.
 
 ## Current-state inventory (key files/symbols)
 
