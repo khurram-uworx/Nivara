@@ -301,18 +301,11 @@ public static class RagEvalMode
                 id => labelMap.TryGetValue(id, out var r) ? r.Grade : 0,
                 StringComparer.Ordinal);
 
-            var relevantSet = new HashSet<string>(grades.Where(kv => kv.Value > 0).Select(kv => kv.Key), StringComparer.Ordinal);
-
-            var perConfig = new Dictionary<string, ConfigMetrics>(StringComparer.Ordinal);
-            foreach (var (name, weights) in configs)
-            {
-                var retrievedIds = retrievedByConfig[name].Select(h => h.Chunk.ChunkId).ToList();
-                perConfig[name] = new ConfigMetrics(
-                    RagEvalMetrics.PrecisionAtK(retrievedIds, relevantSet, topK),
-                    RagEvalMetrics.RecallAtK(retrievedIds, relevantSet, topK),
-                    RagEvalMetrics.Mrr(retrievedIds, relevantSet),
-                    RagEvalMetrics.NdcgAtK(retrievedIds, grades, topK));
-            }
+            var retrievedIdsByConfig = retrievedByConfig.ToDictionary(
+                kv => kv.Key,
+                kv => (IReadOnlyList<string>)kv.Value.Select(h => h.Chunk.ChunkId).ToList(),
+                StringComparer.Ordinal);
+            var perConfig = ComputeConfigMetrics(retrievedIdsByConfig, grades, labelMap, topK);
 
             results.Add(new QueryResult(q.Query, retrievedByConfig, perConfig, grades, (double)latencySum / Math.Max(1, latencyCount)));
 
@@ -322,15 +315,16 @@ public static class RagEvalMode
 
         // Aggregate.
         Console.WriteLine();
-        Console.WriteLine("  Config          P@k    R@k    MRR    nDCG@k");
-        Console.WriteLine("  ------------    -----  -----  -----  -------");
+        Console.WriteLine("  Config          P@k    R@k    MRR    nDCG@k  Unlab");
+        Console.WriteLine("  ------------    -----  -----  -----  -------  -----");
         foreach (var (name, _) in configs)
         {
             var p = RagEvalMetrics.Mean(results.Select(r => r.Metrics[name].Precision).ToList());
             var r = RagEvalMetrics.Mean(results.Select(r => r.Metrics[name].Recall).ToList());
             var m = RagEvalMetrics.Mean(results.Select(r => r.Metrics[name].Mrr).ToList());
             var n = RagEvalMetrics.Mean(results.Select(r => r.Metrics[name].Ndcg).ToList());
-            Console.WriteLine($"  {name,-14}  {p:0.000}  {r:0.000}  {m:0.000}  {n:0.000}");
+            var u = results.Sum(r => r.Metrics[name].UnlabeledHits);
+            Console.WriteLine($"  {name,-14}  {p:0.000}  {r:0.000}  {m:0.000}  {n:0.000}  {u,5}");
         }
 
         // Per-stratum reporting: auto strata are regression checks, not improvement claims.
@@ -351,7 +345,8 @@ public static class RagEvalMode
                     var r = RagEvalMetrics.Mean(group.Select(x => x.Result.Metrics[name].Recall).ToList());
                     var m = RagEvalMetrics.Mean(group.Select(x => x.Result.Metrics[name].Mrr).ToList());
                     var n = RagEvalMetrics.Mean(group.Select(x => x.Result.Metrics[name].Ndcg).ToList());
-                    Console.WriteLine($"      {name,-14}  P@k={p:0.000} R@k={r:0.000} MRR={m:0.000} nDCG@k={n:0.000}");
+                    var u = group.Sum(x => x.Result.Metrics[name].UnlabeledHits);
+                    Console.WriteLine($"      {name,-14}  P@k={p:0.000} R@k={r:0.000} MRR={m:0.000} nDCG@k={n:0.000} Unlab={u}");
                 }
             }
         }
@@ -496,6 +491,33 @@ public static class RagEvalMode
         }
     }
 
+    internal static Dictionary<string, ConfigMetrics> ComputeConfigMetrics(
+        IReadOnlyDictionary<string, IReadOnlyList<string>> retrievedIdsByConfig,
+        IReadOnlyDictionary<string, int> grades,
+        IReadOnlyDictionary<string, LabelResult> labelMap,
+        int topK)
+    {
+        ArgumentNullException.ThrowIfNull(retrievedIdsByConfig);
+        ArgumentNullException.ThrowIfNull(grades);
+        ArgumentNullException.ThrowIfNull(labelMap);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(topK);
+
+        var relevantSet = new HashSet<string>(grades.Where(kv => kv.Value > 0).Select(kv => kv.Key), StringComparer.Ordinal);
+        var perConfig = new Dictionary<string, ConfigMetrics>(StringComparer.Ordinal);
+        foreach (var (name, retrievedIds) in retrievedIdsByConfig)
+        {
+            var unlabeledHits = retrievedIds.Count(id => !labelMap.ContainsKey(id));
+            perConfig[name] = new ConfigMetrics(
+                RagEvalMetrics.PrecisionAtK(retrievedIds, relevantSet, topK),
+                RagEvalMetrics.RecallAtK(retrievedIds, relevantSet, topK),
+                RagEvalMetrics.Mrr(retrievedIds, relevantSet),
+                RagEvalMetrics.NdcgAtK(retrievedIds, grades, topK),
+                unlabeledHits);
+        }
+
+        return perConfig;
+    }
+
     static void WriteReport(string path, IReadOnlyList<QueryResult> results, List<(string Name, FusionWeights? Weights)> configs)
     {
         var directory = Path.GetDirectoryName(path);
@@ -513,6 +535,7 @@ public static class RagEvalMode
                     v.Value.Recall,
                     v.Value.Mrr,
                     v.Value.Ndcg,
+                    v.Value.UnlabeledHits,
                 }),
                 FusedTop = r.Retrieved["fused"].FirstOrDefault()?.Chunk.ChunkId,
                 ContentTop = r.Retrieved["content-only"].FirstOrDefault()?.Chunk.ChunkId,
@@ -533,7 +556,7 @@ public static class RagEvalMode
     }
 }
 
-sealed record ConfigMetrics(double Precision, double Recall, double Mrr, double Ndcg);
+sealed record ConfigMetrics(double Precision, double Recall, double Mrr, double Ndcg, int UnlabeledHits = 0);
 
 sealed record QueryResult(
     string Query,
