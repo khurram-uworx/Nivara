@@ -188,7 +188,7 @@ public sealed class SGD<T> : Optimizer<T> where T : struct, IFloatingPointIeee75
                 {
                     stepNoMomentumInPlace(tensor.Data, tensor.Grad!, tensor.Data.AsWritableSpan(), lr, wd);
                 }
-                param.Touch();
+                param.OnStepped();
             }
         }
     }
