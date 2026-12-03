@@ -109,4 +109,49 @@ public class RagEvalLabelsTests
             Directory.Delete(dir, true);
         }
     }
+
+    [Test]
+    public void Fixture_RelevanceTsv_LoadsWithProvenanceAndStableShape()
+    {
+        var repoRoot = FindRepoRoot();
+        var path = Path.Combine(repoRoot, "samples", "data", "nivarachat", "eval", "fixture-relevance.tsv");
+        Assert.That(File.Exists(path), Is.True, $"Missing fixture: {path}");
+
+        var cache = RagEvalLabels.Load(path);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(cache.Provenance, Is.Not.Null);
+            Assert.That(cache.Provenance!.SchemaVersion, Is.EqualTo(RagEvalProvenance.CurrentSchemaVersion));
+            Assert.That(cache.Provenance.PromptVersion, Is.EqualTo(RagEvalJudge.PromptVersion));
+            Assert.That(cache.Labels.Count, Is.EqualTo(3));
+            Assert.That(cache.Labels["what is column storage?"]["doc-a.md#0"].Grade, Is.EqualTo(2));
+        });
+
+        cache.Provenance!.ValidateRequired();
+
+        // Golden metric shape: deterministic ranking over fixture labels.
+        var retrieved = new[] { "doc-a.md#0", "doc-a.md#1", "doc-b.md#0" };
+        var relevant = new HashSet<string>(cache.Labels["what is column storage?"].Where(kv => kv.Value.Grade > 0).Select(kv => kv.Key), StringComparer.Ordinal);
+        var grades = cache.Labels["what is column storage?"].ToDictionary(kv => kv.Key, kv => kv.Value.Grade, StringComparer.Ordinal);
+        Assert.Multiple(() =>
+        {
+            Assert.That(RagEvalMetrics.PrecisionAtK(retrieved, relevant, 3), Is.EqualTo(2d / 3d).Within(1e-9));
+            Assert.That(RagEvalMetrics.RecallAtK(retrieved, relevant, 3), Is.EqualTo(1.0).Within(1e-9));
+            Assert.That(RagEvalMetrics.Mrr(retrieved, relevant), Is.EqualTo(1.0).Within(1e-9));
+            Assert.That(RagEvalMetrics.NdcgAtK(retrieved, grades, 3), Is.GreaterThan(0.9));
+        });
+    }
+
+    static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        while (dir is not null)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "Nivara.slnx")))
+                return dir.FullName;
+            dir = dir.Parent;
+        }
+        throw new DirectoryNotFoundException("Could not locate repo root.");
+    }
 }

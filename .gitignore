@@ -387,7 +387,12 @@ samples/NivaraFineTuning/benchmark_results.txt
 samples/data/benchmark-1m
 samples/data/perf-scale1
 samples/data/incident-lab
-samples/data/nivarachat
+# NivaraChat local artifacts: keep caches/models ignored, allow committed eval fixtures.
+samples/data/nivarachat/**
+!samples/data/nivarachat/eval/
+!samples/data/nivarachat/eval/fixture-*.tsv
+!samples/data/nivarachat/eval/fixture-*.json
+!samples/data/nivarachat/eval/fixture-*.md
 
 # Tracked per-release benchmark evidence (lower-case folder; not build output)
 !/release/
