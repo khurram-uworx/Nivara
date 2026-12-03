@@ -18,6 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Remove="BenchStats.cs" />
   </ItemGroup>
 
   <ItemGroup>
