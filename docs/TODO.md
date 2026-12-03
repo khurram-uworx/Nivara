@@ -10,11 +10,11 @@ Nivara has native-weight *inference* (`TModel` compute / `TWeight` storage, BF16
 
 This is a **decision gate**. No behavior/code changes except ADR/docs needed for the decision.
 
-## Grounding (G1) - to complete before implementation
+## Grounding (G1) - completed before implementation
 
-- [ ] Microsoft Learn MCP grounding: `IFloatingPointIeee754<T>`, `BFloat16`/`Half` numeric behavior, `TensorPrimitives` generic support, .NET mixed-precision training patterns where relevant. Record findings and any red flags/decisions for human.
-- [x] Code-memory MCP navigation: located key symbols and relationships (Module/Parameter/Linear/Embedding/Optimizer/Adam/AdamW/SGD/TrainingLoop/DataParallelTrainer/ModelSerializer/TypeConverter/TypeValidator/LoRALinear/StateDictLoader).
-- [ ] State blast radius and confirm no behavior changes.
+- [x] Microsoft Learn MCP grounding: confirmed `BFloat16`/`Half`/`Single`/`Double` implement `IFloatingPointIeee754<T>` and `IBinaryFloatingPointIeee754<T>` in .NET 11; `BitConverter` exposes BFloat16 bit conversions in .NET 11 (`BFloat16ToInt16Bits`, `Int16BitsToBFloat16`, `GetBytes`, `ToBFloat16`) - AGENTS caution about BFloat16/Half API parity remains relevant as a verification habit, but the specific BFloat16 BitConverter example is stale on .NET 11. No Microsoft Learn first-party "mixed precision training" framework pattern for .NET analogous to PyTorch AMP; Nivara contract is library-specific and grounded in existing codebase patterns.
+- [x] Code-memory MCP navigation: located key symbols and relationships (Module/Parameter/Linear/Embedding/Optimizer/Adam/AdamW/SGD/TrainingLoop/DataParallelTrainer/ModelSerializer/TypeConverter/TypeValidator/LoRALinear/StateDictLoader). Confirmed lossy narrowing sites (`Linear.cs:186`, `Embedding.cs:230`) and mixed-param surface gaps (`Module.RegisterMixedParameters`/`MixedParameterObjects` internal, `GetParameters/StateDict/LoadStateDict` single-T).
+- [x] Blast radius: docs-only. New `docs/adr/012-native-training-mixed-precision-contract.md`; update `docs/plan/NATIVE-TRAINING.md`; update `AGENTS.md` ADR index. Possible `DocsCoveragePins` arithmetic update if citation/doc counts change. No `src/` or behavior changes. No red flags requiring human decision beyond the ADR's own decision-gate scope; issue provides recommended defaults (Tier A default, extend existing APIs, F32 master, LoRA SFT first).
 
 ## Proposed changes
 
