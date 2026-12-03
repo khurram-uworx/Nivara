@@ -166,12 +166,18 @@ public static class RagEvalMode
                 labels[q.Query] = labelMap;
             }
 
-            var toGrade = candidateIds.Where(id => !labelMap.ContainsKey(id)).ToList();
+            var toGrade = candidateIds
+                .Where(id => !labelMap.ContainsKey(id))
+                .OrderBy(id => id, StringComparer.Ordinal)
+                .ToList();
             if (toGrade.Count > 0)
             {
                 if (ctx.Offline)
                 {
-                    Console.WriteLine($"  Offline: missing labels for '{q.Query}' ({toGrade.Count}); skipping.");
+                    Console.WriteLine($"  Offline: missing labels for '{q.Query}' ({toGrade.Count}); refusing to continue without judge.");
+                    throw new InvalidOperationException(
+                        $"Offline eval requires cached labels for query '{q.Query}', but {toGrade.Count} candidate(s) are missing. " +
+                        "Run without --offline to grade missing labels, or use a complete label cache.");
                 }
                 else
                 {
@@ -182,7 +188,7 @@ public static class RagEvalMode
 
                     if (passages.Count > 0 && client is not null)
                     {
-                        var graded = await RagEvalJudge.GradeChunksAsync(client!, q.Query, passages, runs, ctx.Temperature);
+                        var graded = await RagEvalJudge.GradeChunksAsync(client!, q.Query, passages, runs, ctx.Temperature, seed: ctx.Seed);
                         foreach (var kv in graded)
                             labelMap[kv.Key] = kv.Value;
                         var header = $"# corpus={index.CorpusIdentity.ContentHash} chunker={index.CorpusIdentity.ChunkerVersion} chunkSize={index.CorpusIdentity.ChunkSize} backend={index.CorpusIdentity.Backend} dimension={index.CorpusIdentity.Dimension}";
