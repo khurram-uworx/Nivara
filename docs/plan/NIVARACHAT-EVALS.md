@@ -1,7 +1,25 @@
 # NivaraChat retrieval evaluations
 
-**Status:** plan, not yet executed. Written 2026-11-08.
+**Status:** plan, reassessed 2026-12-03. Not executed as a run-of-record; partial eval/learn infrastructure exists in `samples/NivaraChat`.
 **Scope:** `samples/NivaraChat` only. No `src/` changes.
+
+## Reassessment (2026-12-03)
+
+**Still needed?** Yes, but not all of it is next-dot-release critical. The core question from #915 remains open: does learned fusion retrieve better than fixed fusion on a reproducible, non-leaky evaluation? The existing code has the building blocks, but the evidence is not reproducible enough to prioritize product claims.
+
+**What already exists (partial, verified in tree):**
+
+| Area | Current state | Gap vs this plan |
+| --- | --- | --- |
+| Judge (`RagEvalJudge`) | Batches 8 passages through `IChatClient`, `temperature` configurable, majority vote over `runs`, JSON array parse with zero-padding. | Not deterministic: no fixed seed, no JSON format/schema enforcement, no stable batch ordering, exceptions/parse gaps become fabricated zeros, no retry budget/failure mode, no provenance. |
+| Labels (`RagEvalLabels`) | TSV load/save, optional `#` header write. | No provenance schema/validation, no mismatch refusal, no corpus-fingerprint enforcement. |
+| Eval mode (`RagEvalMode`) | `--rag-eval` with `--offline`, `--regenerate`, `--grade-all`, `--max-queries`, `--runs`, `--temperature`, `--topk`, `--verbose`, `--report-path`; fixed configs and fused-vs-content stats. | No `--weights-file`, no `--fold`, no per-stratum headline, no learned-config candidate union, no generic paired-comparison table beyond fused/content, candidate ordering can be nondeterministic through `HashSet`. |
+| Learn mode (`RagLearnMode`) | `--rag-learn` trains global/gated fusion, fixed-vs-learned reranking report, parity check, baseline json, sign test/Cohen's d. Uses `QuerySplit` 80/10/10. | No weights export JSON, no 5-fold CV, no end-to-end retrieval comparison, report is reranking-only, no fold persistence. |
+| Training/eval helpers | `RetrievalTrainer`, `RetrievalEvaluation`, `RetrievalLabels`, `RetrievalTrainingData`, `QuerySplit`/split logic, Silk trainers/rankers, tests exist. | Need fold-aware APIs, weights serialization, eval integration for learned weights. |
+| Data/artifacts | `samples/data/nivarachat` is gitignored; local `eval/relevance.tsv` exists untracked; no committed queries/folds/relevance-v2/weights/report. | No committed reproducible run inputs/outputs. |
+| Blog/docs claims | `docs/blog/rag/2-...md` contains unsupported `452 queries, 2,060 chunks, 21,092 rows` and no-run-backed figures. | Must be corrected/qualified when publishing any run-of-record; not a blocker for code-only waves. |
+
+**How much is needed now?** For the next dot release, prioritize a **reproducible evaluation substrate** over a **cloud-graded run-of-record**. The expensive/fragile parts (large judge re-grade, human-reviewed 200-query campaign, blog-grade headline claim) can be deferred unless the release explicitly promises eval evidence.
 
 This document plans the evaluation that was never run: whether the learned fusion from
 issue #915 (`--rag-learn`) actually retrieves better than the fixed fusion from issue #914
@@ -414,3 +432,114 @@ The exact flags are settled during P1-P6; the sequence is not.
   the numbers say.
 - The blog draft's unsupported figures corrected or removed.
 - `dotnet build`, the targeted test filters, the Docs filter and the whitespace gate green.
+
+---
+
+## 11. Prioritization waves (candidate breakdown for next dot release)
+
+These waves slice the plan into discussable increments. They are **not** a commitment to run the full cloud-graded campaign in the next dot release. The intent is to make the eval path reproducible first, then decide whether the label/run-of-record spend is worth scheduling.
+
+### Wave E0 — Scope / decision gate (no code, required before spend)
+
+**Goal:** Decide what "done enough for next dot release" means.
+
+**Scope:**
+
+- Confirm release claim: code-only reproducibility substrate, or publishable run-of-record numbers.
+- Decide label budget owner: who runs Ollama/cloud grading, on what model/digest, and where artifacts land.
+- Decide corpus/version policy: snapshot docs corpus fingerprint for the eval; accept that doc edits invalidate labels.
+- Decide whether blog correction is in-scope for this release or a follow-up doc-only PR.
+
+**Exit criteria:** A short decision recorded in PR/issue comments: "substrate only" vs "substrate + run-of-record".
+
+**Defer if:** No one is available to own judge-model runs; then do Wave E1-E3 only.
+
+### Wave E1 — Deterministic judge and provenance (P1 subset, high value)
+
+**Goal:** Make judge runs fail loudly and make cached labels self-describing.
+
+**Scope:**
+
+- `RagEvalJudge`: deterministic batch composition (stable candidate ordering before batching), explicit temperature/seed/options passed through the actual client path used; retry with bounded backoff; parse/transport failure fails the run or marks query failed — never fabricate zero grades silently.
+- `RagEvalLabels`: provenance header schema (schema version, model, model digest if available, prompt version, temperature, seed, runs, corpus fingerprint, chunker/version fields, date). Load/validate header; offline mode refuses mismatched/incomplete provenance.
+- Keep existing `--runs 3` audit capability optional; default remains pragmatic but documented.
+- Tests: batch ordering stability, malformed response does not produce persisted zeros, header round-trip/mismatch rejection, retry/failure behavior.
+
+**Not in scope:** Full 200-query re-grade, cross-document query generation campaign.
+
+**Verify:** targeted `RagEval` tests, build, whitespace. Docs filter only if docs touched.
+
+**Release value:** High. Removes the biggest trust hole even without a new large run.
+
+### Wave E2 — Weights export + learned-model eval hook (P5 + P6 subset, high value)
+
+**Goal:** Allow a learned model to be scored without retraining and compared on the same eval path.
+
+**Scope:**
+
+- `--rag-learn`: export `learned-weights.json` (schema version, seed, split/fold id, label-file fingerprint, model kind/global/gate params, hyperparameters, training summary). Round-trip test proving exported weights reproduce in-process scores.
+- `--rag-eval`: `--weights-file <path>` loads learned config; optional `--fold <n|all>` if fold files exist; otherwise explicit "no folds" behavior. Add `learned-global`/`learned-gated` row when weights provided.
+- Ensure learned config participates in judged candidate union / unlabelled-hit accounting.
+- Golden test: fixed-weight path unchanged from current implementation.
+
+**Not in scope:** Full 5-fold CV run, blog claim update.
+
+**Verify:** targeted `RetrievalTrainerTests`/`RagEval`/`RagLearn` tests, build, whitespace.
+
+**Release value:** High. Makes learned-vs-fixed comparison mechanically possible.
+
+### Wave E3 — Small committed regression fixture (P3/P4 minimal, medium value)
+
+**Goal:** Commit a tiny, reviewable eval fixture so code changes have a deterministic regression check.
+
+**Scope:**
+
+- Add a small committed fixture under `samples/data/nivarachat/eval/` (adjust `.gitignore` to re-include only eval artifacts). Fixture should be small (e.g., curated + small sampled set, not 200/cloud-graded).
+- Persist split/fold assignment for the fixture.
+- Commit labels with provenance header generated from the deterministic judge path.
+- Add an offline golden/acceptance test that runs `--rag-eval --offline`/equivalent helper path over the fixture and asserts stable metric shape or exact numbers.
+
+**Not in scope:** 200-query campaign, pass-B, cloud spend, headline quality claim.
+
+**Verify:** targeted tests, Docs filter if docs/blog touched, whitespace.
+
+**Release value:** Medium-high. Gives CI-stable coverage; does not prove retrieval quality improvement.
+
+### Wave E4 — Query strata and reporting hygiene (P2/P6 reporting subset, medium)
+
+**Goal:** Prevent pooled easy-query averages from becoming a headline.
+
+**Scope:**
+
+- Add query `stratum` metadata (curated/generated/auto-heading/auto-title) to query TSV schema; keep backward-compatible loader.
+- `--rag-eval` reports per-stratum metrics and states that auto strata are regression checks, not improvement claims.
+- Add `--rag-queries` candidate generation only if there is an owner for human review (Gate G1). Otherwise defer query generation and use existing curated+sampled fixture.
+
+**Defer if:** No reviewer for generated queries.
+
+**Release value:** Medium. Important for honesty; lower urgency if no run-of-record is planned.
+
+### Wave E5 — Run-of-record and public claims (P4/P7, expensive, defer by default)
+
+**Goal:** Produce the defensible answer to "did learned fusion retrieve better?"
+
+**Scope:**
+
+- Human-reviewed 200-query set, 5-fold CV, deterministic judge re-grade, learned weights export per fold/seed, pool comparison + end-to-end retrieval comparison, `915-EVAL.md`.
+- Correct or remove unsupported claims in `docs/blog/rag/2-differentiable-rag-from-fixed-weights-to-learned-fusion.md`.
+- Run Docs namespace tests because blog/docs/corpus-scope changes are involved.
+
+**Gate:** Explicit owner for judge-model cost/runtime and human query review. Do not start without E0 decision.
+
+**Release value:** High for research credibility, low for near-term product delivery unless explicitly promised.
+
+### Suggested next-dot-release cut
+
+| Wave | Include in next dot release? | Rationale |
+| --- | --- | --- |
+| E0 | Yes | Cheap decision gate; avoids accidental spend/scope creep. |
+| E1 | Yes | Core trust fix; small/medium code change with tests. |
+| E2 | Yes, if eval work is picked up | Enables real learned-vs-fixed scoring; prerequisite for any credible follow-up. |
+| E3 | Maybe | Good CI regression value if fixture size is kept tiny and deterministic. |
+| E4 | Maybe | Reporting hygiene; include if E2 lands and we want clearer output. |
+| E5 | No (default) | Expensive, external-model dependent, and easy to over-claim; schedule only with explicit ownership. |
