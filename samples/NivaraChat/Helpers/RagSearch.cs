@@ -123,7 +123,7 @@ public sealed class RagIndex : IDisposable
     /// </summary>
     public static async Task<RagIndex?> BuildAsync(ModeContext ctx, CancellationToken ct = default)
     {
-        var minilmDir = Path.Combine(ModeHelpers.GetRepoRoot(), "samples", "data", "minilm");
+        var minilmDir = Path.Combine(SampleRepoPaths.GetRepoRoot(), "samples", "data", "minilm");
         if (!Directory.Exists(minilmDir))
         {
             Console.WriteLine($"MiniLM model not found at: {minilmDir}");
@@ -145,7 +145,7 @@ public sealed class RagIndex : IDisposable
         Console.WriteLine($"  Dimensions: {embedder.Dimension}");
         Console.WriteLine($"  Loaded in:  {sw.ElapsedMilliseconds} ms\n");
 
-        var repoRoot = ModeHelpers.GetRepoRoot();
+        var repoRoot = SampleRepoPaths.GetRepoRoot();
         var resolvedDocsDir = ctx.DocsDir ?? Path.Combine(repoRoot, "docs");
         var readmePath = Path.Combine(repoRoot, "samples", "NivaraChat", "README.md");
         var mdFiles = MultiViewIndex.DiscoverCorpusFiles(resolvedDocsDir, readmePath).ToArray();

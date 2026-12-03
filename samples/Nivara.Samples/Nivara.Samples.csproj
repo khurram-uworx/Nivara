@@ -12,7 +12,10 @@
     <ProjectReference Include="..\..\src\Nivara.Extensions\Nivara.Extensions.csproj" />
     <PackageReference Include="Microsoft.ML.Tokenizers" />
     <PackageReference Include="Microsoft.Extensions.AI.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.VectorData.Abstractions" />
+    <PackageReference Include="CommunityToolkit.VectorData.InMemory" />
     <PackageReference Include="Streamix" />
+    <PackageReference Include="TypeSafeAI" />
   </ItemGroup>
 
   <ItemGroup>
@@ -22,9 +25,18 @@
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
       <_Parameter1>Nivara.PerformanceTests</_Parameter1>
     </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>NivaraClassifier</_Parameter1>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>NivaraChat</_Parameter1>
+    </AssemblyAttribute>
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\NivaraClassifier\BenchStats.cs" Link="NivaraClassifier\BenchStats.cs" />
+    <Compile Include="..\NivaraChat\Modes\ModeContext.cs" Link="NivaraChat\Modes\ModeContext.cs" />
+    <Compile Include="..\NivaraChat\Helpers\*.cs" Exclude="..\NivaraChat\Helpers\WriterCriticLoop.cs;..\NivaraChat\Helpers\FeedbackCollector.cs" LinkBase="NivaraChat\Helpers" />
   </ItemGroup>
 
 </Project>
