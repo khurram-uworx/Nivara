@@ -19,6 +19,7 @@ public class Linear<TModel, TWeight> : Module<TModel>
     readonly int outFeatures;
     readonly bool useBias;
     Parameter<TWeight>? weight;
+    TrainableMixedParameter<TModel, TWeight>? trainableWeight;
     readonly Parameter<TModel>? bias;
 
     /// <summary>Gets the number of input features.</summary>
@@ -65,12 +66,29 @@ public class Linear<TModel, TWeight> : Module<TModel>
             var weightData = new TWeight[outFeatures * inFeatures];
             var weightTensor = ReverseGradTensor<TWeight>.FromMatrix(weightData, outFeatures, inFeatures, requiresGrad: true);
             weight = new Parameter<TWeight>("Weight", weightTensor);
-            if (typeof(TWeight) == typeof(TModel))
-                RegisterParameterObject(weight);
-            else
-                RegisterMixedParameters(weight);
-
             (weightInitializer ?? KaimingUniformInitializer<TWeight>.Instance).Initialize(weight);
+
+            if (typeof(TWeight) == typeof(TModel))
+            {
+                RegisterParameterObject(weight);
+            }
+            else
+            {
+                // Tier A: trainable native weight uses F32/TModel master as authoritative parameter.
+                // Native storage is synced from master at PostStepSync boundaries (ADR-012).
+                weight.Tensor.Data.TryGetSpan(out var nativeSpan);
+                var masterData = new TModel[nativeSpan.Length];
+                for (int i = 0; i < masterData.Length; i++)
+                    masterData[i] = TModel.CreateChecked(nativeSpan[i]);
+                var masterTensor = ReverseGradTensor<TModel>.FromMatrix(masterData, outFeatures, inFeatures, requiresGrad: true);
+                var masterParam = new Parameter<TModel>("Weight", masterTensor);
+                var nativeParam = new Parameter<TWeight>("Weight", weightTensor.Data.TryGetSpan(out var ns) ? ns.ToArray() : throw new InvalidOperationException("Weight data unavailable."), requiresGrad: false);
+                // Preserve initialized native values in the native param tensor shape.
+                nativeParam.Tensor = ReverseGradTensor<TWeight>.FromMatrix(ns.ToArray(), outFeatures, inFeatures, requiresGrad: false);
+                trainableWeight = new TrainableMixedParameter<TModel, TWeight>("Weight", masterParam, nativeParam);
+                RegisterTrainableMixedParameters(trainableWeight);
+                weight = nativeParam;
+            }
         }
 
         if (bias)
@@ -112,17 +130,43 @@ public class Linear<TModel, TWeight> : Module<TModel>
                 $"Weight shape must be [{outFeatures}, {inFeatures}], but was [{string.Join(", ", weightTensor.Shape)}].",
                 nameof(weightTensor));
 
-        if (weight is null)
+        if (typeof(TWeight) == typeof(TModel))
         {
-            weight = new Parameter<TWeight>("Weight", weightTensor);
-            if (typeof(TWeight) == typeof(TModel))
+            if (weight is null)
+            {
+                weight = new Parameter<TWeight>("Weight", weightTensor);
                 RegisterParameterObject(weight);
+            }
             else
-                RegisterMixedParameters(weight);
+            {
+                weight.Tensor = weightTensor;
+            }
+
+            return;
+        }
+
+        // Tier A trainable mixed: master (TModel) is authoritative; native (TWeight) is synced storage.
+        bool requiresGrad = trainableWeight?.Master.Tensor.RequiresGrad ?? weight?.Tensor.RequiresGrad ?? true;
+        weightTensor.Data.TryGetSpan(out var nativeSpan);
+        var masterData = new TModel[nativeSpan.Length];
+        for (int i = 0; i < masterData.Length; i++)
+            masterData[i] = TModel.CreateChecked(nativeSpan[i]);
+        var masterTensor = ReverseGradTensor<TModel>.FromMatrix(masterData, outFeatures, inFeatures, requiresGrad);
+        var nativeTensor = new ReverseGradTensor<TWeight>(weightTensor.Data, requiresGrad: false, (int[])weightTensor.Shape.Clone());
+
+        if (trainableWeight is null)
+        {
+            var masterParam = new Parameter<TModel>("Weight", masterTensor);
+            var nativeParam = new Parameter<TWeight>("Weight", nativeTensor);
+            trainableWeight = new TrainableMixedParameter<TModel, TWeight>("Weight", masterParam, nativeParam);
+            RegisterTrainableMixedParameters(trainableWeight);
+            weight = nativeParam;
         }
         else
         {
-            weight.Tensor = weightTensor;
+            trainableWeight.Master.Tensor = masterTensor;
+            trainableWeight.Native.Tensor = nativeTensor;
+            weight = trainableWeight.Native;
         }
     }
 
@@ -146,8 +190,9 @@ public class Linear<TModel, TWeight> : Module<TModel>
         var resultArr = new TModel[aRows * bCols];
         MixedMatMulTransposedB(inputSpan, weightSpan, resultArr, aRows, aCols, bCols);
 
+        bool weightRequiresGrad = trainableWeight?.Master.Tensor.RequiresGrad ?? weight!.Tensor.RequiresGrad;
         var shouldTrack = GradientUtils.IsGradEnabled &&
-            (input.RequiresGrad || weight!.Tensor.RequiresGrad || (bias?.Tensor.RequiresGrad ?? false));
+            (input.RequiresGrad || weightRequiresGrad || (bias?.Tensor.RequiresGrad ?? false));
 
         var resultTensor = new ReverseGradTensor<TModel>(
             NivaraColumn<TModel>.CreateFromOwnedArray(resultArr),
@@ -156,9 +201,13 @@ public class Linear<TModel, TWeight> : Module<TModel>
 
         if (shouldTrack)
         {
-            ReverseGradTensor<TModel>[] nodeInputs = typeof(TWeight) == typeof(TModel)
-                ? [input, (ReverseGradTensor<TModel>)(object)weight!.Tensor]
-                : [input];
+            var master = trainableWeight?.Master;
+            List<ReverseGradTensor<TModel>> nodeInputs = [input];
+            if (typeof(TWeight) == typeof(TModel))
+                nodeInputs.Add((ReverseGradTensor<TModel>)(object)weight!.Tensor);
+            else if (master != null && master.Tensor.RequiresGrad)
+                nodeInputs.Add(master.Tensor);
+
             var gradFn = new OpNode<TModel>("LinearMixed", nodeInputs, (typedGradOutput) =>
             {
                 typedGradOutput.TryGetSpan(out var gradSpan);
@@ -172,7 +221,23 @@ public class Linear<TModel, TWeight> : Module<TModel>
                     ReverseGradOperations.AccumulateGradient(input, NivaraColumn<TModel>.CreateFromOwnedArray(aGradArr));
                 }
 
-                if (weight!.Tensor.RequiresGrad)
+                if (master != null && master.Tensor.RequiresGrad)
+                {
+                    // Tier A: accumulate weight grads in TModel master, never narrow per micrograd.
+                    var gTArr = ArrayPool<TModel>.Shared.Rent(Math.Max(bCols * aRows, 1));
+                    try
+                    {
+                        GradKernels.Transpose<TModel>(gradSpan, gTArr.AsSpan(0, bCols * aRows), aRows, bCols);
+                        var bGradArr = new TModel[bCols * aCols];
+                        GradKernels.MatMul<TModel>(gTArr.AsSpan(0, bCols * aRows), inputSpanLocal, bGradArr, bCols, aRows, aCols);
+                        ReverseGradOperations.AccumulateGradient(master.Tensor, NivaraColumn<TModel>.CreateFromOwnedArray(bGradArr));
+                    }
+                    finally
+                    {
+                        ArrayPool<TModel>.Shared.Return(gTArr, clearArray: true);
+                    }
+                }
+                else if (weight!.Tensor.RequiresGrad)
                 {
                     var gTArr = ArrayPool<TModel>.Shared.Rent(Math.Max(bCols * aRows, 1));
                     try
@@ -212,6 +277,9 @@ public class Linear<TModel, TWeight> : Module<TModel>
     public override Dictionary<string, ReverseGradTensor<TModel>> StateDict()
     {
         if (weight is null) throw new InvalidOperationException("Linear weight has not been loaded.");
+        if (trainableWeight != null)
+            return base.StateDict();
+
         var state = base.StateDict();
         var weightTensor = TypeConverter.Convert<TWeight, TModel>(weight.Tensor, weight.Tensor.RequiresGrad);
         state["Weight"] = Module<TModel>.CloneTensor(weightTensor);
@@ -236,13 +304,28 @@ public class Linear<TModel, TWeight> : Module<TModel>
                     var cloned = Module<TModel>.CloneTensor(source, weight?.Tensor.RequiresGrad ?? true);
                     BindWeight((ReverseGradTensor<TWeight>)(object)cloned);
                 }
+                else if (trainableWeight != null)
+                {
+                    // Tier A: restore authoritative master, then sync native storage.
+                    bool requiresGrad = trainableWeight.Master.Tensor.RequiresGrad;
+                    trainableWeight.Master.Tensor = Module<TModel>.CloneTensor(source, requiresGrad);
+                    trainableWeight.SyncNativeFromMaster();
+                    weight = trainableWeight.Native;
+                }
                 else
                 {
-                    var converted = TypeConverter.Convert<TModel, TWeight>(source, weight?.Tensor.RequiresGrad ?? true);
-                    var values = new TWeight[converted.Length];
-                    converted.Data.CopyTo(values, TWeight.Zero);
-                    var data = NivaraColumn<TWeight>.Create(values);
-                    BindWeight(new ReverseGradTensor<TWeight>(data, converted.RequiresGrad, converted.Shape));
+                    // Mixed dtype, no trainable pair yet (e.g. Uninitialized load). Create Tier A trainable pair.
+                    bool requiresGrad = weight?.Tensor.RequiresGrad ?? true;
+                    var masterTensor = Module<TModel>.CloneTensor(source, requiresGrad);
+                    var masterParam = new Parameter<TModel>("Weight", masterTensor);
+                    var nativeValues = new TWeight[source.Length];
+                    masterTensor.Data.TryGetSpan(out var masterSpan);
+                    for (int i = 0; i < nativeValues.Length; i++)
+                        nativeValues[i] = TWeight.CreateChecked(masterSpan[i]);
+                    var nativeParam = new Parameter<TWeight>("Weight", ReverseGradTensor<TWeight>.FromMatrix(nativeValues, outFeatures, inFeatures, requiresGrad: false));
+                    trainableWeight = new TrainableMixedParameter<TModel, TWeight>("Weight", masterParam, nativeParam);
+                    RegisterTrainableMixedParameters(trainableWeight);
+                    weight = nativeParam;
                 }
                 weightSeen = true;
                 continue;
