@@ -157,6 +157,18 @@ Nivara.AutoDiff.Nn.Int8Block32Weight.OutCols.init -> void
 Nivara.AutoDiff.Nn.Int8Block32Weight.Scales.get -> float[]!
 Nivara.AutoDiff.Nn.Int8Block32Weight.Scales.init -> void
 Nivara.AutoDiff.Nn.Int8Block32Weight.Validate() -> void
+Nivara.AutoDiff.Nn.ITrainableMixedParameter
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.Freeze() -> void
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.IsFrozen.get -> bool
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.MasterDType.get -> System.Type!
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.MasterParameter.get -> object!
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.Name.get -> string!
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.NativeDType.get -> System.Type!
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.NativeParameter.get -> object!
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.SetRequiresGrad(bool requiresGrad) -> void
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.Shape.get -> int[]!
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.SyncNativeFromMaster() -> void
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.Unfreeze() -> void
 Nivara.AutoDiff.Nn.IOnnxExportContext<T>
 Nivara.AutoDiff.Nn.IOnnxExportContext<T>.Add(string! left, string! right) -> string!
 Nivara.AutoDiff.Nn.IOnnxExportContext<T>.BatchNorm1d(string! inputName, Nivara.AutoDiff.Nn.BatchNorm1d<T>! module) -> string!
@@ -241,7 +253,9 @@ Nivara.AutoDiff.Nn.Module<T>.GetParameters() -> System.Collections.Generic.Dicti
 Nivara.AutoDiff.Nn.Module<T>.IsTraining.get -> bool
 Nivara.AutoDiff.Nn.Module<T>.Module() -> void
 Nivara.AutoDiff.Nn.Module<T>.Parameters() -> System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>!
+Nivara.AutoDiff.Nn.Module<T>.GetTrainableMixedParameters() -> System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Nn.ITrainableMixedParameter!>!
 Nivara.AutoDiff.Nn.Module<T>.RegisterMixedParameters<TWeight>(params Nivara.AutoDiff.Nn.Parameter<TWeight>![]! parameters) -> void
+Nivara.AutoDiff.Nn.Module<T>.RegisterTrainableMixedParameters<TWeight>(params Nivara.AutoDiff.Nn.TrainableMixedParameter<T, TWeight>![]! parameters) -> void
 Nivara.AutoDiff.Nn.Module<T>.RegisterModules(params Nivara.AutoDiff.Nn.Module<T>![]! modules) -> void
 Nivara.AutoDiff.Nn.Module<T>.RegisterParameters(params Nivara.AutoDiff.Nn.Parameter<T>![]! parameters) -> void
 Nivara.AutoDiff.Nn.Module<T>.SetRequiresGrad(bool requiresGrad) -> void
@@ -312,6 +326,22 @@ Nivara.AutoDiff.Nn.TextTokenizer.PadToken.get -> int
 Nivara.AutoDiff.Nn.TextTokenizer.Save(string! path) -> void
 Nivara.AutoDiff.Nn.TextTokenizer.UnkToken.get -> int
 Nivara.AutoDiff.Nn.TextTokenizer.VocabSize.get -> int
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.Dispose() -> void
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.Freeze() -> void
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.IsFrozen.get -> bool
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.Master.get -> Nivara.AutoDiff.Nn.Parameter<TModel>!
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.MasterDType.get -> System.Type!
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.MasterParameter.get -> object!
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.Name.get -> string!
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.Native.get -> Nivara.AutoDiff.Nn.Parameter<TWeight>!
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.NativeDType.get -> System.Type!
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.NativeParameter.get -> object!
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.SetRequiresGrad(bool requiresGrad) -> void
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.Shape.get -> int[]!
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.SyncNativeFromMaster() -> void
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.TrainableMixedParameter(string! name, Nivara.AutoDiff.Nn.Parameter<TModel>! master, Nivara.AutoDiff.Nn.Parameter<TWeight>! native) -> void
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.Unfreeze() -> void
 Nivara.AutoDiff.Nn.TransformerBlock<T>
 Nivara.AutoDiff.Nn.TransformerBlock<T>.HeadDim.get -> int
 Nivara.AutoDiff.Nn.TransformerBlock<T>.KProj.get -> Nivara.AutoDiff.Nn.Linear<T>!
@@ -1654,6 +1684,7 @@ virtual Nivara.AutoDiff.Nn.Module<T>.Dispose(bool disposing) -> void
 virtual Nivara.AutoDiff.Nn.Module<T>.ExportToOnnx(Nivara.AutoDiff.Nn.IOnnxExportContext<T>! context, string! inputName) -> string!
 virtual Nivara.AutoDiff.Nn.Module<T>.LoadStateDict(System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>! stateDict, bool strict = false) -> void
 virtual Nivara.AutoDiff.Nn.Module<T>.StateDict() -> System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>!
+Nivara.AutoDiff.Nn.Module<T>.SyncTrainableMixedParameters() -> void
 virtual Nivara.AutoDiff.Optimizer.Optimizer<T>.Dispose(bool disposing) -> void
 virtual Nivara.AutoDiff.Optimizer.Optimizer<T>.DisposeManaged() -> void
 virtual Nivara.AutoDiff.Optimizer.Optimizer<T>.ZeroGrad() -> void
