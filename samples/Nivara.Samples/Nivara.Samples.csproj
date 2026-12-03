@@ -15,6 +15,7 @@
     <PackageReference Include="Microsoft.Extensions.VectorData.Abstractions" />
     <PackageReference Include="CommunityToolkit.VectorData.InMemory" />
     <PackageReference Include="Streamix" />
+    <PackageReference Include="TypeSafeAI" />
   </ItemGroup>
 
   <ItemGroup>

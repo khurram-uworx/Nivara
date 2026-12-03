@@ -85,4 +85,9 @@ Commits may be split further if a logical change is large; do not bundle unrelat
 - [ ] #1619 — Refactor Wave 2: transfer BenchStats from NivaraClassifier to Nivara.Samples (existing)
 - [ ] #1620 — Refactor Wave 3: promote test-needed NivaraInference helpers to Nivara.Samples (existing)
 
+## Execution notes
+
+- #1618: `FeedbackCollector.cs` kept in NivaraChat (not test-referenced; depends on `NivaraChat.Training.IntentTrainer`). `ModeHelpers.GetRepoRoot()` dependency resolved via `SampleRepoPaths.GetRepoRoot()` in helpers.
+- #1620: promoted `SynthesizeTensors`, `GenerateSilk`/`GenerateSilkTimed`, `Generate`/`GenerateCore`, and `NivaraTypeSafeLayaMapping` to `Nivara.Samples` via `NivaraInference.QwenHelpers` / extracted mapping file. `Qwen.RunToolsSilk` remains in `NivaraInference` (CLI-heavy; needs QwenChatTemplate/QwenToolParser/Weather tool deps) and tests still reference it through `NivaraInference.Qwen` — follow-up needed for full Wave 5.
+
 <!-- Add newly discovered issues here during execution, with issue number and one-line description. -->
