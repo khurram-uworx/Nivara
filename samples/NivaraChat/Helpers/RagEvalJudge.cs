@@ -15,8 +15,10 @@ public static class RagEvalJudge
     const int DefaultMaxAttempts = 3;
 
     public sealed record GradeBatchResult(IReadOnlyDictionary<string, int> Grades, int Attempts, int ParseFailures, int TransportFailures);
+    public sealed record RagEvalJudgeRunStats(int Calls, int Batches, int Retries, int ParseFailures, int TransportFailures);
+    public sealed record RagEvalGradeReport(IReadOnlyDictionary<string, LabelResult> Grades, RagEvalJudgeRunStats Stats);
 
-    public static async Task<IReadOnlyDictionary<string, LabelResult>> GradeChunksAsync(
+    public static async Task<RagEvalGradeReport> GradeChunksAsync(
         IChatClient client,
         string query,
         IReadOnlyList<(string ChunkId, string Text)> passages,
@@ -37,6 +39,11 @@ public static class RagEvalJudge
             .ToList();
 
         var results = ordered.ToDictionary(p => p.ChunkId, _ => new List<int>(), StringComparer.Ordinal);
+        var totalCalls = 0;
+        var totalBatches = 0;
+        var totalRetries = 0;
+        var totalParseFailures = 0;
+        var totalTransportFailures = 0;
 
         for (var run = 0; run < runs; run++)
         {
@@ -45,6 +52,12 @@ public static class RagEvalJudge
             {
                 var batch = ordered.Skip(start).Take(BatchSize).ToList();
                 var graded = await GradeBatchWithRetryAsync(client, query, batch, temperature, runSeed, maxAttempts, ct);
+
+                totalBatches++;
+                totalCalls += graded.Attempts;
+                totalRetries += Math.Max(0, graded.Attempts - 1);
+                totalParseFailures += graded.ParseFailures;
+                totalTransportFailures += graded.TransportFailures;
 
                 foreach (var (chunkId, grade) in graded.Grades)
                 {
@@ -68,7 +81,9 @@ public static class RagEvalJudge
             output[chunkId] = new LabelResult(majority, grades.Count, stddev);
         }
 
-        return output;
+        return new RagEvalGradeReport(
+            output,
+            new RagEvalJudgeRunStats(totalCalls, totalBatches, totalRetries, totalParseFailures, totalTransportFailures));
     }
 
     internal static async Task<GradeBatchResult> GradeBatchWithRetryAsync(
