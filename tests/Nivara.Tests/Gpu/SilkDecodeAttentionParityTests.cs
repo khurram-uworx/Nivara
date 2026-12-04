@@ -155,6 +155,78 @@ public sealed class SilkDecodeAttentionParityTests
     }
 
     [Test]
+    public void DecodeGqaAttentionOproj_DefaultSelector_MatchesCpu_AcrossKvLens()
+    {
+        using var silk = Device();
+        float scale = 1f / MathF.Sqrt(HeadDim);
+        int kvWidth = NumKvHeads * HeadDim;
+        var rng = new Random(1496);
+
+        foreach (int kvLen in new[] { 1, 2, 64, 512, 1024, 4096 })
+        {
+            var q = new float[NumHeads * HeadDim];
+            var kCache = new float[kvLen * kvWidth];
+            var vCache = new float[kvLen * kvWidth];
+            var Wo = new float[HiddenDim * HiddenDim];
+            var residual = new float[HiddenDim];
+            for (int i = 0; i < q.Length; i++) q[i] = (float)(rng.NextDouble() - 0.5) * 0.1f;
+            for (int i = 0; i < kCache.Length; i++) kCache[i] = (float)(rng.NextDouble() - 0.5) * 0.1f;
+            for (int i = 0; i < vCache.Length; i++) vCache[i] = (float)(rng.NextDouble() - 0.5) * 0.1f;
+            for (int i = 0; i < Wo.Length; i++) Wo[i] = (float)(rng.NextDouble() - 0.5) * 0.1f;
+            for (int i = 0; i < residual.Length; i++) residual[i] = (float)(rng.NextDouble() - 0.5) * 0.1f;
+
+            var context = new float[NumHeads * HeadDim];
+            AttentionKernels<float>.DecodeAttention(q, kCache, vCache, context, kvLen, NumHeads, NumKvHeads, HeadDim, scale);
+
+            var cpuOut = new float[HiddenDim];
+            for (int col = 0; col < HiddenDim; col++)
+            {
+                float acc = 0f;
+                for (int k = 0; k < HiddenDim; k++)
+                    acc += context[k] * Wo[k * HiddenDim + col];
+                cpuOut[col] = acc + residual[col];
+            }
+
+            nint qBuf = silk.Allocate(q.Length);
+            nint kBuf = silk.Allocate(kCache.Length);
+            nint vBuf = silk.Allocate(vCache.Length);
+            nint wBuf = silk.Allocate(Wo.Length);
+            nint resBuf = silk.Allocate(residual.Length);
+            nint contextBuf = silk.Allocate(context.Length);
+            nint outBuf = silk.Allocate(cpuOut.Length);
+            silk.Upload(qBuf, q);
+            silk.Upload(kBuf, kCache);
+            silk.Upload(vBuf, vCache);
+            silk.Upload(wBuf, Wo);
+            silk.Upload(resBuf, residual);
+
+            // Default selector (issue #1496): must remain numerically correct on capable devices.
+            SilkLauncher.DecodeGqaAttentionOproj(silk, qBuf, kBuf, vBuf, contextBuf, wBuf, resBuf, outBuf,
+                kvLen, NumHeads, NumKvHeads, HeadDim, HiddenDim, HiddenDim, scale);
+            silk.Finish();
+            var silkOut = silk.Download(outBuf, cpuOut.Length);
+
+            silk.Release(qBuf);
+            silk.Release(kBuf);
+            silk.Release(vBuf);
+            silk.Release(wBuf);
+            silk.Release(resBuf);
+            silk.Release(contextBuf);
+            silk.Release(outBuf);
+
+            float maxAbs = 0f;
+            float maxCpu = 0f;
+            for (int i = 0; i < cpuOut.Length; i++)
+            {
+                maxAbs = MathF.Max(maxAbs, MathF.Abs(cpuOut[i] - silkOut[i]));
+                maxCpu = MathF.Max(maxCpu, MathF.Abs(cpuOut[i]));
+            }
+            Assert.That(maxAbs, Is.LessThanOrEqualTo(1e-3f * (1f + maxCpu)),
+                $"kvLen={kvLen}: maxAbs={maxAbs}, scale={1f + maxCpu}");
+        }
+    }
+
+    [Test]
     public void DecodeGqaAttention_FlashDecode_MatchesCpu_AcrossKvLensAndChunkSizes()
     {
         using var silk = Device();

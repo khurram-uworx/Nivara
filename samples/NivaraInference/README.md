@@ -78,8 +78,8 @@ dotnet run --project samples/NivaraInference -c Release -- minilm --silk
 
 # BERT-family encoders on the second OpenCL backend: hand-authored OpenCL C via Silk.NET
 # BERT-family encoders on the second OpenCL backend: hand-authored OpenCL C via Silk.NET
-# (MiniLM / DistilBERT / DistilBERT SST-2: --silk supports --precision bf16/fp16 for inference/similarity/predict;
-#  benchmark/compare on these models require f32 (no silent widen) and reject narrow precision loudly.
+# (MiniLM / DistilBERT / DistilBERT SST-2: --silk supports --precision bf16/fp16 for inference/similarity/predict and benchmark natively (no silent widen; #1649).
+#  compare mode is not exposed in the CLI for these models; compare helpers are narrow-native when invoked.
 #  ModernBERT/Laya Silk support native narrow precision where a narrow path exists (e.g. inference/train-head/benchmark;
 #  compare/compare-diag remain F32-only and reject narrow precision). SmolLM/Qwen use true BF16 kernels.
 #  fp16 is rejected for Qwen (Half range/precision insufficient for Qwen2.5-0.5B; use f32 or bf16).

@@ -17,7 +17,7 @@ namespace Nivara.Tests.Inference;
 /// narrow <c>--precision</c> consumed by the selected run (#586), the strict <c>--simd-widen</c>
 /// scope (#591), the <c>native</c> precision's <c>smollm</c>/<c>qwen</c>/<c>laya</c> scope, and the
 /// <c>--plain</c>/<c>--text</c>/<c>--no-kv-cache</c>/<c>--synthetic-weights</c>
-/// scopes (#580), the <c>--flash-decode</c>/<c>--flash-decode-kv-chunk</c> value/scope/silent-ignore rejects (#1497), the <c>--blas</c>/<c>--threads</c>/<c>--blas-threads</c> rejects (#1119), plus the <c>typesafe</c> surface (mode allow-list, GPU scope, F32-only precision,
+/// scopes (#580), the real-weights <c>smollm --profile</c> reject (#1647), the <c>--flash-decode</c>/<c>--flash-decode-kv-chunk</c> value/scope/silent-ignore rejects (#1497), the <c>--blas</c>/<c>--threads</c>/<c>--blas-threads</c> rejects (#1119), plus the <c>typesafe</c> surface (mode allow-list, GPU scope, F32-only precision,
 /// and the <c>--url</c>, <c>--model</c>, engine-positional and benchmark scope). The <c>typesafe</c>
 /// happy path is
 /// deliberately not gated: it needs a live decision-model server. #589 requires each reject to be
@@ -438,6 +438,20 @@ public class InferenceCliArgumentTests
     public void SmolLMCpu_Fp16Generation_Rejected() =>
         AssertRejected(Run("smollm", "--precision", "fp16"), "SmolLM precision error: fp16 (Half) is not supported for SmolLM generation");
 
+    /// <summary>
+    /// Real-weights SmolLM has no dedicated profile path (unlike synthetic). Reject explicitly
+    /// instead of silently routing to benchmark (#1647).
+    /// </summary>
+    [Test]
+    public void SmolLMRealWeights_Profile_Rejected() =>
+        AssertRejected(Run("smollm", "profile"),
+            "--profile is not supported for real-weights smollm runs");
+
+    [Test]
+    public void SmolLMSilkRealWeights_Profile_Rejected() =>
+        AssertRejected(Run("smollm", "--silk", "profile"),
+            "--profile is not supported for real-weights smollm runs");
+
     [Test]
     public void Silk_RejectedBeforeModelFileLookup()
     {
@@ -491,20 +505,25 @@ public class InferenceCliArgumentTests
         Assert.That(Run("distilbert_sst", "--silk", "--precision", "fp16").StdErr, Does.Contain("Model file not found"));
 
     /// <summary>
-    /// #1646: Silk narrow benchmark must not silently widen to F32.
-    /// Unsupported combos reject loudly (named model/mode/device/precision); supported native combos reach model load.
+    /// #1646/#1649: Silk narrow benchmark must not silently widen to F32.
+    /// BERT-family minilm/distilbert/distilbert_sst now have native narrow benchmark paths (reach weight load, no silent widen/reject).
+    /// Other native narrow combos also reach model load.
     /// </summary>
     [Test]
-    public void SilkNarrowBenchmark_RejectsUnsupported_AndAcceptsNative()
+    public void SilkNarrowBenchmark_AcceptsNativePaths()
     {
         Assert.Multiple(() =>
         {
-            // Reject loudly (no narrow benchmark path on Silk for these BERT-family models).
+            // #1649: native narrow benchmark paths supported for BERT-family models (reach weight load, no silent widen/reject).
             foreach (string model in new[] { "minilm", "distilbert", "distilbert_sst" })
                 foreach (string prec in new[] { "bf16", "fp16" })
                 {
                     CliResult result = Run(model, "--silk", "benchmark", "--precision", prec);
-                    AssertRejected(result, $"--precision {prec} is not supported for '{model} benchmark' --silk:");
+                    string label = $"{model} --silk benchmark --precision {prec}";
+                    Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
+                        $"'{label}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
+                    Assert.That(result.StdErr, Does.Not.Contain("no narrow-precision path"),
+                        $"'{label}' should not be rejected; stderr:{Environment.NewLine}{result.StdErr}");
                 }
 
             // Native narrow benchmark paths supported (reach weight load, no silent widen/reject).
@@ -710,13 +729,11 @@ public class InferenceCliArgumentTests
     [
         ["smollm"],
         ["smollm", "generate"],
-        ["smollm", "profile"],
         ["smollm", "--precision", "native"],
         ["smollm", "--precision", "f32"],
         ["smollm", "--precision", "bf16"],
         ["smollm", "benchmark", "--precision", "native"],
         ["smollm", "--silk", "--precision", "native"],
-        ["smollm", "--silk", "profile"],
     ];
 
     static void AssertRejected(CliResult result, string message)

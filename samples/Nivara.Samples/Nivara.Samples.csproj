@@ -31,12 +31,19 @@
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
       <_Parameter1>NivaraChat</_Parameter1>
     </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>NivaraInference</_Parameter1>
+    </AssemblyAttribute>
   </ItemGroup>
 
   <ItemGroup>
     <Compile Include="..\NivaraClassifier\BenchStats.cs" Link="NivaraClassifier\BenchStats.cs" />
     <Compile Include="..\NivaraChat\Modes\ModeContext.cs" Link="NivaraChat\Modes\ModeContext.cs" />
     <Compile Include="..\NivaraChat\Helpers\*.cs" Exclude="..\NivaraChat\Helpers\WriterCriticLoop.cs;..\NivaraChat\Helpers\FeedbackCollector.cs" LinkBase="NivaraChat\Helpers" />
+    <Compile Include="..\NivaraChat\Qwen\QwenToolCallParser.cs" Link="NivaraChat\Qwen\QwenToolCallParser.cs" />
+    <Compile Include="..\NivaraChat\Shared\TokenizePrefixCache.cs" Link="NivaraChat\Shared\TokenizePrefixCache.cs" />
+    <Compile Include="..\NivaraChat\Shared\TokenSampling.cs" Link="NivaraChat\Shared\TokenSampling.cs" />
+    <Compile Include="..\NivaraInference\QwenTooling.cs" Link="Inference\QwenTooling.cs" />
   </ItemGroup>
 
 </Project>

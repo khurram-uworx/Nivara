@@ -222,8 +222,15 @@ public static class DistilBertLoader
     public static BertEncoder<float> LoadEncoder(
         Dictionary<string, (float[] Data, int[] Shape)> tensors, BertConfig config)
     {
-        var encoder = new BertEncoder<float>(config, includeTokenTypeEmbedding: false, true);
-        LoadEncoderWeights<float, float>(encoder, tensors, "distilbert");
+        return LoadEncoder<float>(tensors, config);
+    }
+
+    public static BertEncoder<TWeight> LoadEncoder<TWeight>(
+        Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, BertConfig config)
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
+    {
+        var encoder = new BertEncoder<TWeight>(config, includeTokenTypeEmbedding: false, true);
+        LoadEncoderWeights<TWeight, TWeight>(encoder, tensors, "distilbert");
         encoder.Eval();
         return encoder;
     }
