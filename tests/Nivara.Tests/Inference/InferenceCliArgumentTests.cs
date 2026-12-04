@@ -46,7 +46,26 @@ public class InferenceCliArgumentTests
     static int ProcessTimeoutMs = 30_000;
     const string ModelLookupMessage = "Model file not found";
 
-    static readonly string DllPath = Path.Combine(AppContext.BaseDirectory, "NivaraInference.dll");
+    static readonly string DllPath = ResolveDllPath("NivaraInference.dll");
+
+    static string ResolveDllPath(string dllName)
+    {
+        var inBin = Path.Combine(AppContext.BaseDirectory, dllName);
+        if (File.Exists(inBin)) return inBin;
+
+        // Wave 5 removed the CLI ProjectReference from Nivara.Tests, so the DLL is no longer
+        // copied into the test output. Fall back to the sample's own build output.
+        var sampleName = Path.GetFileNameWithoutExtension(dllName);
+        var baseDir = AppContext.BaseDirectory;
+        foreach (var config in new[] { "Release", "Debug" })
+        {
+            var candidate = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "..",
+                "samples", sampleName, "bin", config, "net11.0", dllName));
+            if (File.Exists(candidate)) return candidate;
+        }
+
+        return inBin; // preserve the original failure message path
+    }
 
     // The sample resolves the model directory against its working directory
     // (samples/data/<model>/model.safetensors), so spawning it with the repository as the working
@@ -60,8 +79,8 @@ public class InferenceCliArgumentTests
     public void TheSampleMustBeBuilt()
     {
         Assert.That(File.Exists(DllPath), Is.True,
-            $"NivaraInference.dll was not found at {DllPath}. Build the solution before testing; "
-            + "this project references samples/NivaraInference so 'dotnet build' produces it.");
+            $"NivaraInference.dll was not found at {DllPath}. Build the solution before testing "
+            + "(e.g. 'dotnet build Nivara.slnx -c Release') so the sample DLL is produced.");
 
         // Calibrate the per-process timeout to this host's cold-start speed: run the usage path once
         // (no model load) and give the real invocations a 10x margin over that, floored at 30 s. This

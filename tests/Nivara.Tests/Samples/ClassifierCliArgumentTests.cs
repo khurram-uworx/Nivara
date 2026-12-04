@@ -15,7 +15,26 @@ public class ClassifierCliArgumentTests
     readonly record struct CliResult(int ExitCode, string StdOut, string StdErr);
 
     static int ProcessTimeoutMs = 30_000;
-    static readonly string DllPath = Path.Combine(AppContext.BaseDirectory, "NivaraClassifier.dll");
+    static readonly string DllPath = ResolveDllPath("NivaraClassifier.dll");
+
+    static string ResolveDllPath(string dllName)
+    {
+        var inBin = Path.Combine(AppContext.BaseDirectory, dllName);
+        if (File.Exists(inBin)) return inBin;
+
+        // Wave 5 removed the CLI ProjectReference from Nivara.Tests, so the DLL is no longer
+        // copied into the test output. Fall back to the sample's own build output.
+        var sampleName = Path.GetFileNameWithoutExtension(dllName);
+        var baseDir = AppContext.BaseDirectory;
+        foreach (var config in new[] { "Release", "Debug" })
+        {
+            var candidate = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "..",
+                "samples", sampleName, "bin", config, "net11.0", dllName));
+            if (File.Exists(candidate)) return candidate;
+        }
+
+        return inBin; // preserve the original failure message path
+    }
 
     static readonly string CliWorkingDirectory = CreateEmptyWorkingDirectory();
 
@@ -23,8 +42,8 @@ public class ClassifierCliArgumentTests
     public void TheSampleMustBeBuilt()
     {
         Assert.That(File.Exists(DllPath), Is.True,
-            $"NivaraClassifier.dll was not found at {DllPath}. Build the solution before testing; "
-            + "this project references samples/NivaraClassifier so 'dotnet build' produces it.");
+            $"NivaraClassifier.dll was not found at {DllPath}. Build the solution before testing "
+            + "(e.g. 'dotnet build Nivara.slnx -c Release') so the sample DLL is produced.");
 
         int canaryMs = MeasureCanary();
         int calibrated = Math.Max(30_000, canaryMs * 10);
