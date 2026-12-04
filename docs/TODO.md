@@ -6,65 +6,77 @@ Waves 1-6 of the CLI-reference removal refactor (#1618, #1619, #1620, #1625, #16
 
 Issue: #1665 (optional follow-up). No behavior change intended.
 
-## Decision (flagged for G1 / human confirmation)
+## Decision (resolved by human at G1)
 
-**Default (recommended, low risk): path cleanup only; keep namespaces stable.**
+**Chosen: path + namespace rename (complete cleanup).** Human confirmed: "Path + namespace rename please; lets do the complete and fine job once and for all."
 
-- *Path cleanup*: move promoted source files physically under `samples/Nivara.Samples/` so compile ownership and physical location agree. Remove the now-unneeded cross-project `<Compile Include ... Link ...>` items from `Nivara.Samples.csproj` and the matching `<Compile Remove ...>` entries from the CLI sample projects. This eliminates the link/remove dance.
-- *Namespace cleanup*: **keep existing namespaces** (`NivaraChat.Helpers`, `NivaraChat.Modes`, `NivaraChat.Qwen`, `NivaraChat.Shared`, `NivaraChat.Transformer`, `NivaraClassifier`, `NivaraInference`). Rationale: the wave precedent already moved 3 NivaraInference files to `samples/Nivara.Samples/Inference/` while keeping the `NivaraInference` namespace; renaming namespaces would touch many `using` directives/call sites across samples + docs with no behavior benefit and higher regression risk. The issue lists namespace/path cleanup as optional; this plan treats "namespace cleanup" as "no misleading namespace/location mismatch introduced by this move" (namespaces remain the original logical names, which is already the established convention for the NivaraInference files).
+- *Path cleanup*: move promoted source files physically under `samples/Nivara.Samples/` so compile ownership and physical location agree. Remove the now-unneeded cross-project `<Compile Include ... Link ...>` items from `Nivara.Samples.csproj` and the matching `<Compile Remove ...>` entries from the CLI sample projects.
+- *Namespace cleanup*: rename namespaces to match the Nivara.Samples ownership/location:
 
-**If the human wants namespace renames too** (e.g. `NivaraInference` -> `Nivara.Samples.Inference`, or `NivaraChat.Helpers` -> something under `Nivara.Samples`), stop and confirm the target naming scheme before executing; that is a higher-blast-radius follow-up.
+| Old namespace | New namespace | New folder |
+|---|---|---|
+| `NivaraChat.Helpers` | `Nivara.Samples.Chat.Helpers` | `samples/Nivara.Samples/Chat/Helpers/` |
+| `NivaraChat.Modes` (ModeContext only) | `Nivara.Samples.Chat.Modes` | `samples/Nivara.Samples/Chat/Modes/` |
+| `NivaraChat.Qwen` | `Nivara.Samples.Chat.Qwen` | `samples/Nivara.Samples/Chat/Qwen/` |
+| `NivaraChat.Shared` | `Nivara.Samples.Chat.Shared` | `samples/Nivara.Samples/Chat/Shared/` |
+| `NivaraChat.Transformer` | `Nivara.Samples.Chat.Transformer` | `samples/Nivara.Samples/Chat/Transformer/` |
+| `NivaraClassifier` (BenchStats only) | `Nivara.Samples.Classification` | `samples/Nivara.Samples/Classification/` |
+| `NivaraInference` | `Nivara.Samples.Inference` | `samples/Nivara.Samples/Inference/` (existing folder; includes QwenTooling.cs move-in) |
 
-## Proposed changes (path-only, namespace-stable)
+Notes: NivaraChat files that remain in the NivaraChat project keep their existing `NivaraChat.*` namespaces; they will gain `using Nivara.Samples.Chat.*` as needed. Existing `Nivara.Samples.Inference/*` files (QwenHelpers/QwenToolLoop/NivaraTypeSafeLayaMapping) also get namespace rename (namespace currently `NivaraInference`).
+
+## Proposed changes (path + namespace rename)
 
 ### Target layout (physical files move under Nivara.Samples)
 
-Mirror the original logical grouping under `samples/Nivara.Samples/` (consistent with existing `Inference/` folder):
+- `samples/NivaraChat/Modes/ModeContext.cs` -> `samples/Nivara.Samples/Chat/Modes/ModeContext.cs` (namespace `Nivara.Samples.Chat.Modes`)
+- `samples/NivaraChat/Helpers/*.cs` (promoted set = all except `WriterCriticLoop.cs`, `FeedbackCollector.cs`) -> `samples/Nivara.Samples/Chat/Helpers/*.cs` (namespace `Nivara.Samples.Chat.Helpers`)
+- `samples/NivaraChat/Transformer/{BatchedTransformer.cs,PositionEncoding.cs,TransformerKVCache.cs}` -> `samples/Nivara.Samples/Chat/Transformer/...` (`Nivara.Samples.Chat.Transformer`)
+- `samples/NivaraChat/Qwen/{QwenChatClient.cs,QwenSampleTools.cs,QwenToolCallParser.cs}` -> `samples/Nivara.Samples/Chat/Qwen/...` (`Nivara.Samples.Chat.Qwen`)
+- `samples/NivaraChat/Shared/{CausalLmChatClientBase.cs,CausalLmGenerator.cs,CausalLmOps.cs,TokenizePrefixCache.cs,TokenSampling.cs}` -> `samples/Nivara.Samples/Chat/Shared/...` (`Nivara.Samples.Chat.Shared`)
+- `samples/NivaraClassifier/BenchStats.cs` -> `samples/Nivara.Samples/Classification/BenchStats.cs` (`Nivara.Samples.Classification`)
+- `samples/NivaraInference/QwenTooling.cs` -> `samples/Nivara.Samples/Inference/QwenTooling.cs` (`Nivara.Samples.Inference`)
+- Existing in place but namespace-renamed: `samples/Nivara.Samples/Inference/{QwenHelpers.cs,QwenToolLoop.cs,NivaraTypeSafeLayaMapping.cs}` (`NivaraInference` -> `Nivara.Samples.Inference`)
 
-- `samples/NivaraChat/Modes/ModeContext.cs` -> `samples/Nivara.Samples/NivaraChat/Modes/ModeContext.cs`
-- `samples/NivaraChat/Helpers/*.cs` (promoted set = all except `WriterCriticLoop.cs`, `FeedbackCollector.cs`) -> `samples/Nivara.Samples/NivaraChat/Helpers/*.cs`
-- `samples/NivaraChat/Transformer/{BatchedTransformer.cs,PositionEncoding.cs,TransformerKVCache.cs}` -> `samples/Nivara.Samples/NivaraChat/Transformer/...`
-- `samples/NivaraChat/Qwen/{QwenChatClient.cs,QwenSampleTools.cs,QwenToolCallParser.cs}` -> `samples/Nivara.Samples/NivaraChat/Qwen/...`
-- `samples/NivaraChat/Shared/{CausalLmChatClientBase.cs,CausalLmGenerator.cs,CausalLmOps.cs,TokenizePrefixCache.cs,TokenSampling.cs}` -> `samples/Nivara.Samples/NivaraChat/Shared/...`
-- `samples/NivaraClassifier/BenchStats.cs` -> `samples/Nivara.Samples/NivaraClassifier/BenchStats.cs`
-- `samples/NivaraInference/QwenTooling.cs` -> `samples/Nivara.Samples/Inference/QwenTooling.cs` (joins existing QwenHelpers/QwenToolLoop/NivaraTypeSafeLayaMapping)
-
-Files that remain in their original CLI projects (not promoted / intentionally local):
-- `samples/NivaraChat/Helpers/WriterCriticLoop.cs` (stays; NivaraChat keeps compiling it)
-- `samples/NivaraChat/Helpers/FeedbackCollector.cs` (stays)
-- all other NivaraChat Modes/Executors/Transformer/Qwen/Shared files not listed above (stay)
+Files that remain in their original CLI projects (not promoted / intentionally local, namespaces unchanged):
+- `samples/NivaraChat/Helpers/WriterCriticLoop.cs`, `samples/NivaraChat/Helpers/FeedbackCollector.cs`
+- all other NivaraChat Modes/Executors/Transformer/Qwen/Shared files not listed above
 - all other NivaraClassifier files (Benchmark.cs, DataGenerator.cs, Program.cs, etc.)
 - all other NivaraInference files (Program.cs, Qwen.cs, NivaraTypeSafeClient.cs, etc.)
 
+### Namespace/reference updates
+
+- Update `namespace` declarations in all moved/renamed files.
+- Update `using` directives / fully-qualified names in consumers across `samples/` and `tests/` (NivaraChat remaining files, NivaraClassifier, NivaraInference, Nivara.Tests, Nivara.Samples internal cross-refs).
+- Keep namespaces of non-promoted NivaraChat/NivaraClassifier/NivaraInference files as-is.
+
 ### Project file updates
 
-- `samples/Nivara.Samples/Nivara.Samples.csproj`: remove the linked `<Compile Include="..\NivaraChat\..." ...>` / `<Compile Include="..\NivaraClassifier\..." ...>` / `<Compile Include="..\NivaraInference\QwenTooling.cs" ...>` entries. The moved files will be picked up by SDK-style default globbing under `samples/Nivara.Samples/`.
-- `samples/NivaraChat/NivaraChat.csproj`: remove stale `<Compile Remove ...>` entries for files that no longer exist under NivaraChat; keep only the real local-only compile shape (`Helpers\WriterCriticLoop.cs`, `Helpers\FeedbackCollector.cs` remain; no need to remove files that are gone, but clean up the dead Remove entries for clarity).
-- `samples/NivaraClassifier/NivaraClassifier.csproj`: remove `<Compile Remove="BenchStats.cs" />` (file no longer there).
-- `samples/NivaraInference/NivaraInference.csproj`: remove `<Compile Remove="QwenTooling.cs" />` (file no longer there).
+- `samples/Nivara.Samples/Nivara.Samples.csproj`: remove cross-project linked `<Compile Include ...>` entries (SDK-style default glob will pick up moved files).
+- `samples/NivaraChat/NivaraChat.csproj`: remove stale `<Compile Remove ...>` entries for files no longer under NivaraChat.
+- `samples/NivaraClassifier/NivaraClassifier.csproj`: remove `<Compile Remove="BenchStats.cs" />`.
+- `samples/NivaraInference/NivaraInference.csproj`: remove `<Compile Remove="QwenTooling.cs" />`.
 
 ### Docs/citations/reference updates
 
-- Update symbol-anchored doc citations that point at old physical paths for moved files (e.g. `samples/NivaraChat/Helpers/...` -> `samples/Nivara.Samples/NivaraChat/Helpers/...`, `samples/NivaraClassifier/BenchStats.cs` -> `samples/Nivara.Samples/NivaraClassifier/BenchStats.cs`, `samples/NivaraInference/QwenTooling.cs` -> `samples/Nivara.Samples/Inference/QwenTooling.cs`).
-- Update any doc prose that names old physical paths (if any). Namespaces stay the same, so namespace-sensitive prose should not need changes.
-- Recalculate `DocsCoveragePins` only if citation counts / cited-document counts / code-citation counts change (G1/G2 rule: count changes require explicit arithmetic).
+- Update symbol-anchored doc citations to new physical paths and new fully-qualified symbol names where namespace changed.
+- Update doc prose mentioning old namespaces/paths where applicable.
+- Recalculate `DocsCoveragePins` only if citation counts / cited-document counts / code-citation counts change (explicit arithmetic required).
 
 ### What NOT to change
 
-- No namespace renames.
 - No behavior changes.
 - No changes to `src/` public API.
-- No new compile-time reference from `Nivara.Tests` to CLI projects (and no existing one to add back).
+- No new compile-time reference from `Nivara.Tests` to CLI projects.
 - Do not touch unrelated untracked/local files (`samples/data/compare_minilm_embeddings_cs.bin` is present in worktree and unrelated).
 
 ## Blast radius
 
-- **Files moved (physical only, content unchanged):** 1 (ModeContext) + 110 helper .cs files (all Helpers except 2) + 3 Transformer + 3 Qwen + 5 Shared + 1 BenchStats + 1 QwenTooling = 124 files moved.
+- **Files moved/renamed:** 1 (ModeContext) + 110 helper .cs files (all Helpers except 2) + 3 Transformer + 3 Qwen + 5 Shared + 1 BenchStats + 1 QwenTooling = 124 files moved; plus 3 existing Nivara.Samples/Inference files namespace-renamed in place.
 - **Project files edited:** `samples/Nivara.Samples/Nivara.Samples.csproj`, `samples/NivaraChat/NivaraChat.csproj`, `samples/NivaraClassifier/NivaraClassifier.csproj`, `samples/NivaraInference/NivaraInference.csproj`.
-- **Code consumers of moved types:** unchanged by path-only move because namespaces and assembly ownership (Nivara.Samples) remain the same; `InternalsVisibleTo` already covers NivaraChat/NivaraInference/NivaraClassifier/Nivara.Tests/Nivara.PerformanceTests.
-- **Docs likely affected (path citations/prose):** grep shows `NivaraChat.Helpers` references in docs (`docs/RAG.md`, `docs/SILK.md`, `docs/EMBEDDINGS.md`, `docs/METRICS.md`, `docs/blog/rag/*`) and possibly other docs citing moved file paths. Must re-scan citations.
-- **Tests:** no test source should need changes for a path-only move; but docs/snippet/coverage gates may need pin updates if citation counts change.
-- **Risk:** low-medium mechanical risk (missed csproj cleanup or missed doc citation path) caught by build + docs gates. No runtime behavior change.
+- **Code consumers to update (namespace/using changes):** NivaraChat remaining sources that referenced promoted `NivaraChat.Helpers/Qwen/Shared/Transformer/Modes` types; NivaraClassifier/Benchmark+DataGenerator if referencing BenchStats namespace; NivaraInference sources (`Qwen.cs`, `NivaraTypeSafeClient.cs`, etc.) referencing `NivaraInference.*`; Nivara.Samples internal refs; tests under `tests/Nivara.Tests` referencing old namespaces/paths. Assembly ownership remains Nivara.Samples; `InternalsVisibleTo` already covers NivaraChat/NivaraInference/NivaraClassifier/Nivara.Tests/Nivara.PerformanceTests.
+- **Docs affected (paths + namespaces):** `docs/RAG.md`, `docs/EMBEDDINGS.md`, `docs/SILK.md`, `docs/SILK-PARITY.md`, `docs/QWEN.md`, `docs/METRICS.md`, `docs/blog/rag/*` (path citations and/or namespace prose). Must rescan.
+- **Risk:** medium mechanical risk (missed using/qualified-name/citation update) caught by build + tests + docs gates. No runtime behavior change intended.
 
 ## Planned commits
 
