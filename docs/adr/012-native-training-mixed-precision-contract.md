@@ -1,10 +1,8 @@
 # ADR-012: Native training mixed-precision contract
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-03
 **Issue:** #1557
-**Plan:** [docs/plan/NATIVE-TRAINING.md](../plan/NATIVE-TRAINING.md)
-
 ## Context
 
 Nivara already supports native-weight *inference* through the `TModel` compute / `TWeight` storage split. Mixed generic forms exist for core NN modules and model families (`Linear<TModel,TWeight>`, `Embedding<TModel,TWeight>`, `LoRALinear<TModel,TWeight>`, BERT/ModernBERT/Laya/Llama-family models). `SafeTensorsLoader` provides memory-mapped, dtype-aware, zero-hop reads for same-dtype F32/F16/BF16 weights, and `StateDictLoader` provides mixed-target bind/slice/widen overloads that preserve `TWeight` storage.
@@ -202,7 +200,6 @@ These gates apply to #1558-#1565 and any follow-up PR claiming Tier A progress.
 
 ### Docs / traceability
 
-- `docs/plan/NATIVE-TRAINING.md` updated as issues land.
 - Capability matrix/docs updated only when implemented behavior exists.
 - ADR amendments required if Tier boundary, master ownership, checkpoint contract, or public API shape changes.
 
@@ -223,7 +220,6 @@ These gates apply to #1558-#1565 and any follow-up PR claiming Tier A progress.
 ## References
 
 - #1557 Native Training ADR / mixed-precision contract
-- [docs/plan/NATIVE-TRAINING.md](../plan/NATIVE-TRAINING.md)
 - [ADR-001: AutoDiff is a Non-Nullable Domain](001-autodiff-nonnullable-domain.md)
 - [ADR-002: AutoDiff uses span-based boundaries](002-autodiff-span-boundary.md)
 - [ADR-011: Public API gate and planning surface](011-public-api-gate-and-planning-surface.md)
