@@ -98,6 +98,18 @@ memory (2 B/param vs `float`'s 4): the sample measures ~91→~45.5 MB (MiniLM) a
 
 ---
 
+## Inference-native vs Tier A native training
+
+BFloat16 appears in two different Nivara stories. They share the dtype, but they are not the same contract:
+
+| Path | What it means | Status |
+|---|---|---|
+| **Native-weight inference** | BF16 weights stored at rest, loaded via `SafeTensorsLoader.Read<BFloat16>()` / mixed `TModel,TWeight` modules; compute often runs in F32 by widening in-register. | Supported (model-dependent; see SMOLLM/QWEN/DISTELBERT/LAYA/MODERNBERT docs) |
+| **Tier A native training** | Trainable BF16 native storage with authoritative F32/TModel master weights and F32 optimizer state. Native BF16 storage is synced from master at defined boundaries (post-step default). | Supported by AutoDiff Tier A contract (ADR-012) |
+| **Tier B narrow-compute training** | Forward/backward/optimizer in BF16 compute dtype, loss scaling/stability policy. | Not supported / deferred |
+
+Tier A is a memory/storage contract, not a narrow-compute throughput contract. For the full cross-dtype capability matrix and API details, see [AUTODIFF.md](AUTODIFF.md#native-training-tier-a-mixed-precision) and [ADR-012](adr/012-native-training-mixed-precision-contract.md).
+
 ## Column / query-analytics layer
 
 ### Typed columns

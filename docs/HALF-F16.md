@@ -97,6 +97,18 @@ memory (2 B/param vs `float`'s 4): the sample measures ~91→~45.5 MB (MiniLM) a
 
 ---
 
+## Inference-native vs Tier A native training
+
+Half/F16 appears in two different Nivara stories. They share the dtype, but they are not the same contract:
+
+| Path | What it means | Status |
+|---|---|---|
+| **Native-weight inference** | F16 weights stored at rest, loaded via `SafeTensorsLoader.Read<Half>()` / mixed `TModel,TWeight` modules; compute often runs in F32 by widening in-register. | Supported (model-dependent; Half range/precision limits apply — see model docs) |
+| **Tier A native training** | Trainable Half native storage with authoritative F32/TModel master weights and F32 optimizer state. Native Half storage is synced from master at defined boundaries (post-step default). | Supported by AutoDiff Tier A contract (ADR-012) |
+| **Tier B narrow-compute training** | Forward/backward/optimizer in Half compute dtype, loss scaling/stability policy. | Not supported / deferred |
+
+Tier A is a memory/storage contract, not a narrow-compute throughput contract. BF16 is generally preferred over Half for Tier A narrow storage where range matters; Half remains supported where its range is acceptable. For the full cross-dtype capability matrix and API details, see [AUTODIFF.md](AUTODIFF.md#native-training-tier-a-mixed-precision) and [ADR-012](adr/012-native-training-mixed-precision-contract.md).
+
 ## Column / query-analytics layer
 
 ### Typed columns
