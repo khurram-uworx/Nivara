@@ -124,7 +124,32 @@ public static class EvalGroundTruth
         return "curated";
     }
 
-    static string NormalizeStratum(string? stratum, string? notes)
+    /// <summary>
+    /// Headline strata are human-curated/generated claim-eligible query sets.
+    /// Auto-derived strata are regression checks and must not be presented as improvement claims.
+    /// </summary>
+    public static bool IsHeadlineStratum(string? stratum) =>
+        NormalizeKnownStratum(stratum) is "curated" or "generated";
+
+    public static bool IsRegressionCheckStratum(string? stratum) => !IsHeadlineStratum(stratum);
+
+    static string NormalizeKnownStratum(string? stratum)
+    {
+        if (string.IsNullOrWhiteSpace(stratum))
+            return "curated";
+
+        return stratum.Trim().ToLowerInvariant() switch
+        {
+            "auto-heading" or "heading" => "auto-heading",
+            "auto-title" or "title" => "auto-title",
+            "generated" => "generated",
+            "curated" => "curated",
+            "auto" => "auto",
+            _ => stratum.Trim().ToLowerInvariant()
+        };
+    }
+
+    public static string NormalizeStratum(string? stratum, string? notes)
     {
         if (string.IsNullOrWhiteSpace(stratum))
             return DeriveStratum(notes);

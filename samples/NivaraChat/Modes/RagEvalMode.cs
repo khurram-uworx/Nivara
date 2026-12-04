@@ -309,38 +309,63 @@ public static class RagEvalMode
                 StringComparer.Ordinal);
             var perConfig = RagEvalMetrics.ComputeConfigMetrics(retrievedIdsByConfig, grades, labelMap, topK);
 
-            results.Add(new QueryResult(q.Query, retrievedByConfig, perConfig, grades, (double)latencySum / Math.Max(1, latencyCount)));
+            results.Add(new QueryResult(q.Query, q.Stratum, retrievedByConfig, perConfig, grades, (double)latencySum / Math.Max(1, latencyCount)));
 
             if (results.Count % 50 == 0 || results.Count == queries.Count)
                 Console.WriteLine($"  Evaluated {results.Count}/{queries.Count} queries...");
         }
 
-        // Aggregate.
-        Console.WriteLine();
-        Console.WriteLine("  Config          P@k    R@k    MRR    nDCG@k  Unlab");
-        Console.WriteLine("  ------------    -----  -----  -----  -------  -----");
-        foreach (var (name, _) in configs)
+        // Aggregate by stratum class. Auto strata are regression checks, not improvement claims.
+        var stratumRows = queries.Select((q, i) => (Stratum: EvalGroundTruth.NormalizeStratum(q.Stratum, q.Notes), Result: results[i])).ToList();
+        var headlineRows = stratumRows.Where(x => EvalGroundTruth.IsHeadlineStratum(x.Stratum)).ToList();
+        var regressionRows = stratumRows.Where(x => EvalGroundTruth.IsRegressionCheckStratum(x.Stratum)).ToList();
+
+        void PrintConfigMetrics(IEnumerable<QueryResult> rows, string indent)
         {
-            var p = RagEvalMetrics.Mean(results.Select(r => r.Metrics[name].Precision).ToList());
-            var r = RagEvalMetrics.Mean(results.Select(r => r.Metrics[name].Recall).ToList());
-            var m = RagEvalMetrics.Mean(results.Select(r => r.Metrics[name].Mrr).ToList());
-            var n = RagEvalMetrics.Mean(results.Select(r => r.Metrics[name].Ndcg).ToList());
-            var u = results.Sum(r => r.Metrics[name].UnlabeledHits);
-            Console.WriteLine($"  {name,-14}  {p:0.000}  {r:0.000}  {m:0.000}  {n:0.000}  {u,5}");
+            var rowList = rows.ToList();
+            Console.WriteLine($"{indent}Config          P@k    R@k    MRR    nDCG@k  Unlab");
+            Console.WriteLine($"{indent}------------    -----  -----  -----  -------  -----");
+            foreach (var (name, _) in configs)
+            {
+                var p = RagEvalMetrics.Mean(rowList.Select(r => r.Metrics[name].Precision).ToList());
+                var r = RagEvalMetrics.Mean(rowList.Select(r => r.Metrics[name].Recall).ToList());
+                var m = RagEvalMetrics.Mean(rowList.Select(r => r.Metrics[name].Mrr).ToList());
+                var n = RagEvalMetrics.Mean(rowList.Select(r => r.Metrics[name].Ndcg).ToList());
+                var u = rowList.Sum(r => r.Metrics[name].UnlabeledHits);
+                Console.WriteLine($"{indent}{name,-14}  {p:0.000}  {r:0.000}  {m:0.000}  {n:0.000}  {u,5}");
+            }
         }
 
-        // Per-stratum reporting: auto strata are regression checks, not improvement claims.
-        var strata = queries.Select((q, i) => (q.Stratum, Result: results[i]))
+        Console.WriteLine();
+        if (headlineRows.Count > 0)
+        {
+            Console.WriteLine($"  Headline metrics (claim-eligible strata: curated/generated; n={headlineRows.Count}):");
+            PrintConfigMetrics(headlineRows.Select(x => x.Result), "  ");
+        }
+        else
+        {
+            Console.WriteLine("  Headline metrics: none (no curated/generated strata present; no improvement claim).");
+        }
+
+        if (regressionRows.Count > 0)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"  Regression-check metrics (auto strata; not improvement claims; n={regressionRows.Count}):");
+            PrintConfigMetrics(regressionRows.Select(x => x.Result), "  ");
+        }
+
+        var strata = stratumRows
             .GroupBy(x => x.Stratum, StringComparer.Ordinal)
             .OrderBy(g => g.Key, StringComparer.Ordinal)
             .ToList();
         if (strata.Count > 1 || (strata.Count == 1 && !string.Equals(strata[0].Key, "curated", StringComparison.Ordinal)))
         {
             Console.WriteLine();
-            Console.WriteLine("  Per-stratum metrics (auto strata are regression checks, not improvement claims):");
+            Console.WriteLine("  Per-stratum detail (auto strata are regression checks, not improvement claims):");
             foreach (var group in strata)
             {
-                Console.WriteLine($"    [{group.Key}] n={group.Count()}");
+                var label = EvalGroundTruth.IsHeadlineStratum(group.Key) ? "headline" : "regression-check";
+                Console.WriteLine($"    [{group.Key}] n={group.Count()} ({label})");
                 foreach (var (name, _) in configs)
                 {
                     var p = RagEvalMetrics.Mean(group.Select(x => x.Result.Metrics[name].Precision).ToList());
@@ -353,12 +378,16 @@ public static class RagEvalMode
             }
         }
 
-        // Win/loss/tie fused vs content-only.
-        var fusedScores = results.Select(r => r.Metrics["fused"].Ndcg).ToList();
-        var contentScores = results.Select(r => r.Metrics["content-only"].Ndcg).ToList();
+        // Win/loss/tie fused vs content-only. Prefer headline strata for claims.
+        var comparisonRows = headlineRows.Count > 0 ? headlineRows : stratumRows;
+        var comparisonLabel = headlineRows.Count > 0
+            ? "headline strata (curated/generated)"
+            : "regression-check strata only (no improvement claim)";
+        var fusedScores = comparisonRows.Select(r => r.Result.Metrics["fused"].Ndcg).ToList();
+        var contentScores = comparisonRows.Select(r => r.Result.Metrics["content-only"].Ndcg).ToList();
         var (wins, losses, ties) = RagEvalMetrics.WinLossTie(fusedScores, contentScores);
         Console.WriteLine();
-        Console.WriteLine($"  fused vs content-only: wins={wins}, losses={losses}, ties={ties}");
+        Console.WriteLine($"  fused vs content-only [{comparisonLabel}]: wins={wins}, losses={losses}, ties={ties}");
         Console.WriteLine($"  sign-test p={RagEvalMetrics.SignTestPValue(wins, losses):0.0000}, Cohen's d={RagEvalMetrics.CohensD(fusedScores, contentScores):0.000}");
 
         // Diagnostics (fused top-k across queries).
@@ -500,11 +529,33 @@ public static class RagEvalMode
         if (!string.IsNullOrEmpty(directory))
             Directory.CreateDirectory(directory);
 
+        var perStratum = results
+            .GroupBy(r => EvalGroundTruth.NormalizeStratum(r.Stratum, string.Empty), StringComparer.Ordinal)
+            .OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => new
+            {
+                Stratum = g.Key,
+                IsHeadline = EvalGroundTruth.IsHeadlineStratum(g.Key),
+                Count = g.Count(),
+                Metrics = configs.ToDictionary(c => c.Name, c => new
+                {
+                    Precision = RagEvalMetrics.Mean(g.Select(r => r.Metrics[c.Name].Precision).ToList()),
+                    Recall = RagEvalMetrics.Mean(g.Select(r => r.Metrics[c.Name].Recall).ToList()),
+                    Mrr = RagEvalMetrics.Mean(g.Select(r => r.Metrics[c.Name].Mrr).ToList()),
+                    Ndcg = RagEvalMetrics.Mean(g.Select(r => r.Metrics[c.Name].Ndcg).ToList()),
+                    UnlabeledHits = g.Sum(r => r.Metrics[c.Name].UnlabeledHits),
+                }),
+            })
+            .ToList();
+
         var payload = new
         {
+            Note = "Auto strata are regression checks, not improvement claims. Headline strata are curated/generated.",
             Results = results.Select(r => new
             {
                 r.Query,
+                Stratum = EvalGroundTruth.NormalizeStratum(r.Stratum, string.Empty),
+                IsHeadlineStratum = EvalGroundTruth.IsHeadlineStratum(EvalGroundTruth.NormalizeStratum(r.Stratum, string.Empty)),
                 Metrics = r.Metrics.ToDictionary(k => k.Key, v => new
                 {
                     v.Value.Precision,
@@ -516,6 +567,7 @@ public static class RagEvalMode
                 FusedTop = r.Retrieved["fused"].FirstOrDefault()?.Chunk.ChunkId,
                 ContentTop = r.Retrieved["content-only"].FirstOrDefault()?.Chunk.ChunkId,
             }),
+            PerStratum = perStratum,
         };
 
         var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
@@ -534,6 +586,7 @@ public static class RagEvalMode
 
 sealed record QueryResult(
     string Query,
+    string Stratum,
     IReadOnlyDictionary<string, IReadOnlyList<MultiViewHit>> Retrieved,
     IReadOnlyDictionary<string, ConfigMetrics> Metrics,
     IReadOnlyDictionary<string, int> Grades,
