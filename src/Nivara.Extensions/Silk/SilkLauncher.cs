@@ -740,20 +740,18 @@ internal static class SilkLauncher
 
     /// <summary>Combined cached-decode attention + O-projection (#672, Stage A2): runs
     /// <c>decode_gqa_attention</c> into <paramref name="contextScratch"/> then the flat O-proj
-    /// GEMV. Device work-group limits prevent true single-buffer fusion, so the scratch buffer
-    /// is retained internally.</summary>
+    /// GEMV. The fused single-WG kernel (<see cref="DecodeGqaAttentionOprojFused"/>) is capability-gated
+    /// by <see cref="SilkRuntime.CanFuseDecodeOproj"/> but is not selected by default: measured
+    /// #1496 sweep on a maxWG 1024 iGPU (Intel(R) Graphics DEV_7DD1) showed fused 3.5x–11.6x
+    /// slower than split across kvLen 128/512/2048/8192 (SmolLM+Qwen shapes). Split is the
+    /// measured default; the fused path remains available for explicit/benchmark use.</summary>
     public static void DecodeGqaAttentionOproj(
         SilkRuntime runtime, nint q, nint kCache, nint vCache, nint contextScratch,
         nint Wo, nint residual, nint outBuf, int kvLen, int numHeads, int numKvHeads,
         int headDim, int qDim, int hiddenDim, float scale)
     {
-        if (runtime.CanFuseDecodeOproj(numHeads, headDim))
-        {
-            DecodeGqaAttentionOprojFused(runtime, q, kCache, vCache, Wo, residual, outBuf,
-                kvLen, numHeads, numKvHeads, headDim, hiddenDim, scale);
-            return;
-        }
-
+        // #1496: prefer split by default. CanFuseDecodeOproj is a capability check (kept for
+        // the fused kernel / benchmarks), not a perf-win signal on current measured targets.
         DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads, numKvHeads, headDim, scale);
         GemmGemvAdd(runtime, contextScratch, Wo, outBuf, residual, qDim, hiddenDim);
     }
