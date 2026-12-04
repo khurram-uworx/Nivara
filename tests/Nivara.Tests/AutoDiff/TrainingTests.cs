@@ -1,10 +1,12 @@
 using Nivara.AutoDiff;
 using Nivara.AutoDiff.Nn;
 using Nivara.AutoDiff.Nn.Functional;
+using Nivara.AutoDiff.Operations;
 using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Training;
 using Nivara.AutoDiff.Utilities;
 using NUnit.Framework;
+using System.Numerics;
 
 namespace Nivara.Tests.AutoDiff;
 
@@ -610,5 +612,76 @@ public class TrainingTests
 
         Assert.That(result.Epochs[^1].Loss, Is.LessThan(result.Epochs[0].Loss),
             "Shuffled minibatch training should converge");
+    }
+
+    [Test]
+    public void TrainingLoop_MixedTrainableNative_CheckpointResume_PreservesState()
+    {
+        var frame = NivaraFrame.Create(
+            ("f1", NivaraColumn<float>.Create([0f, 1f, 2f, 3f, 4f, 5f, 6f, 7f])),
+            ("label", NivaraColumn<float>.Create([1f, 3f, 5f, 7f, 9f, 11f, 13f, 15f])));
+        var dataset = new TensorDataset<float>(frame, ["f1"], "label");
+        var loader = new DataLoader<float>(dataset, 4, shuffle: false);
+
+        var lossFn = (ReverseGradTensor<float> pred, ReverseGradTensor<float> tgt) =>
+            new MSELoss<float>(Reduction.Sum).Forward(pred, tgt);
+        var path = Path.Combine(Path.GetTempPath(), "nivara_mixed_trainingloop_resume.json");
+
+        try
+        {
+            float lossBeforeSave;
+            int epochBeforeSave;
+            float[] masterSnapshot;
+            BFloat16[] nativeSnapshot;
+
+            using (var model = new Linear<float, BFloat16>(1, 1, weightInitializer: new DeterministicInit<BFloat16>()))
+            {
+                var optimizer = new SGD<float>(0.001f);
+                optimizer.AddParameterGroup(model.GetParameters().Values, 0.001f);
+
+                using var loop = new TrainingLoop<float>(model, loader, lossFn, optimizer, epochs: 5);
+                var result = loop.Run();
+
+                Assert.That(result.Epochs[^1].Loss, Is.LessThan(result.Epochs[0].Loss));
+                Assert.That(result.Epochs.All(e => float.IsFinite(e.Loss)), Is.True);
+
+                lossBeforeSave = result.Epochs[^1].Loss;
+                epochBeforeSave = result.Epochs[^1].Epoch;
+
+                var master = model.GetParameters()["Weight"].Tensor;
+                masterSnapshot = new float[master.Length];
+                master.Data.CopyTo(masterSnapshot, 0f);
+
+                var native = model.Weight!.Tensor;
+                nativeSnapshot = new BFloat16[native.Length];
+                native.Data.CopyTo(nativeSnapshot, BFloat16.Zero);
+
+                loop.SaveCheckpoint(path, epochBeforeSave, lossBeforeSave);
+            }
+
+            using var resumedModel = new Linear<float, BFloat16>(1, 1, weightInitializer: new DeterministicInit<BFloat16>());
+            var resumedOptimizer = new SGD<float>(0.001f);
+            resumedOptimizer.AddParameterGroup(resumedModel.GetParameters().Values, 0.001f);
+            using var resumedLoop = new TrainingLoop<float>(resumedModel, loader, lossFn, resumedOptimizer, epochs: 5);
+            resumedLoop.LoadCheckpoint(path);
+
+            var resumedMaster = resumedModel.GetParameters()["Weight"].Tensor;
+            for (int i = 0; i < masterSnapshot.Length; i++)
+                Assert.That(resumedMaster[i], Is.EqualTo(masterSnapshot[i]).Within(1e-6f));
+
+            var resumedNative = resumedModel.Weight!.Tensor;
+            for (int i = 0; i < nativeSnapshot.Length; i++)
+                Assert.That(float.CreateChecked(resumedNative[i]), Is.EqualTo(float.CreateChecked(nativeSnapshot[i])).Within(1e-3f));
+
+            var continued = resumedLoop.Continue(2);
+            Assert.That(continued.Epochs[0].Epoch, Is.EqualTo(epochBeforeSave + 1));
+            Assert.That(continued.Epochs[^1].Epoch, Is.EqualTo(epochBeforeSave + 2));
+            Assert.That(continued.Epochs.All(e => float.IsFinite(e.Loss)), Is.True);
+        }
+        finally
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
     }
 }
