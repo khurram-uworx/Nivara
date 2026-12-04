@@ -1,10 +1,13 @@
 using Nivara.AutoDiff;
 using Nivara.AutoDiff.Nn;
 using Nivara.AutoDiff.Nn.Functional;
+using Nivara.AutoDiff.Operations;
 using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Serialization;
 using Nivara.AutoDiff.Training;
+using Nivara.AutoDiff.Utilities;
 using NUnit.Framework;
+using System.Numerics;
 
 namespace Nivara.Tests.AutoDiff;
 
@@ -330,11 +333,12 @@ public class SerializationTests
         ModelSerializer.Save(model, path);
         var json = File.ReadAllText(path);
 
-        Assert.That(json, Does.Contain("nivara-ss-v2"));
+        Assert.That(json, Does.Contain("nivara-training-v1"));
+        Assert.That(json, Does.Contain("\"Kind\": \"model\""));
         Assert.That(json, Does.Contain("Weight"));
         Assert.That(json, Does.Contain("Bias"));
         Assert.That(json, Does.Contain("Shape"));
-        Assert.That(json, Does.Contain("Values"));
+        Assert.That(json, Does.Contain("Data"));
         Assert.That(json, Does.Not.Contain("HasNulls"));
         Assert.That(json, Does.Not.Contain("NullMask"));
 
@@ -351,7 +355,8 @@ public class SerializationTests
         ModelSerializer.SaveCheckpoint(model, epoch, path);
         var json = File.ReadAllText(path);
 
-        Assert.That(json, Does.Contain("nivara-ckpt-v2"));
+        Assert.That(json, Does.Contain("nivara-training-v1"));
+        Assert.That(json, Does.Contain("checkpoint"));
         Assert.That(json, Does.Contain("Epoch"));
 
         File.Delete(path);
@@ -403,6 +408,166 @@ public class SerializationTests
 
         Assert.That(model.Bias, Is.Null);
         Assert.That(loaded.Bias, Is.Null);
+
+        File.Delete(path);
+    }
+
+    [Test]
+    public void SaveCheckpoint_MixedTrainableLinear_RoundTripsStateAndOptimizer()
+    {
+        var path = Path.Combine(TestDir, "mixed_checkpoint.json");
+
+        using var model = new Linear<float, BFloat16>(2, 3, weightInitializer: new DeterministicInit<BFloat16>());
+        var optimizer = new SGD<float>(0.01f);
+        optimizer.AddParameterGroup(model.GetParameters().Values);
+
+        using (GradientUtils.Grad())
+        {
+            var input = ReverseGradTensor<float>.FromMatrix([1f, 2f, 3f, 4f], 2, 2, requiresGrad: false);
+            var target = ReverseGradTensor<float>.FromMatrix([1f, 0f, 0f, 0f, 1f, 0f], 2, 3, requiresGrad: false);
+            var output = model.Forward(input);
+            var diff = output - target;
+            var loss = ReverseGradOperations.Sum(diff * diff);
+            GradientUtils.ZeroGrad(model.Parameters().Values);
+            loss.Backward();
+        }
+
+        optimizer.Step();
+        optimizer.ZeroGrad();
+
+        var masterBefore = model.GetParameters()["Weight"].Tensor;
+        var masterSnapshot = new float[masterBefore.Length];
+        masterBefore.Data.CopyTo(masterSnapshot, 0f);
+
+        var nativeBefore = model.Weight!.Tensor;
+        var nativeSnapshot = new BFloat16[nativeBefore.Length];
+        nativeBefore.Data.CopyTo(nativeSnapshot, BFloat16.Zero);
+
+        var optimizerState = optimizer.StateDict();
+        var epoch = new EpochResult<float>(7, 1.25f, TimeSpan.FromSeconds(0.5), 3);
+        ModelSerializer.SaveCheckpoint(model, epoch, path, optimizerState);
+
+        var checkpoint = ModelSerializer.LoadCheckpoint<float>(path);
+
+        Assert.That(checkpoint.Epoch, Is.EqualTo(7));
+        Assert.That(checkpoint.Loss, Is.EqualTo(1.25).Within(1e-6));
+        Assert.That(checkpoint.Parameters["Weight"].Role, Is.EqualTo("trainableMixedMaster"));
+        Assert.That(checkpoint.Parameters["Weight"].Native, Is.Not.Null);
+        Assert.That(checkpoint.Parameters["Weight"].Native!.DType, Is.EqualTo(nameof(BFloat16)));
+
+        using var loaded = new Linear<float, BFloat16>(2, 3, weightInitializer: new DeterministicInit<BFloat16>());
+        var loadedOptimizer = new SGD<float>(0.01f);
+        loadedOptimizer.AddParameterGroup(loaded.GetParameters().Values);
+
+        loaded.LoadStateDict(checkpoint.Parameters.ToDictionary(
+            kv => kv.Key,
+            kv => new ReverseGradTensor<float>(
+                NivaraColumn<float>.CreateFromOwnedArray(kv.Value.Values),
+                requiresGrad: kv.Value.RequiresGrad,
+                kv.Value.Shape)));
+        loadedOptimizer.LoadStateDict(new Dictionary<string, float[]>(checkpoint.OptimizerState));
+
+        var loadedMaster = loaded.GetParameters()["Weight"].Tensor;
+        for (int i = 0; i < masterSnapshot.Length; i++)
+            Assert.That(loadedMaster[i], Is.EqualTo(masterSnapshot[i]).Within(1e-6f));
+
+        var loadedNative = loaded.Weight!.Tensor;
+        for (int i = 0; i < nativeSnapshot.Length; i++)
+            Assert.That(float.CreateChecked(loadedNative[i]), Is.EqualTo(float.CreateChecked(nativeSnapshot[i])).Within(1e-3f));
+
+        foreach (var (key, value) in optimizerState)
+        {
+            Assert.That(checkpoint.OptimizerState.ContainsKey(key), Is.True);
+            Assert.That(checkpoint.OptimizerState[key], Is.EqualTo(value));
+        }
+
+        File.Delete(path);
+    }
+
+    [Test]
+    public void LoadCheckpoint_MalformedFormat_ThrowsActionableError()
+    {
+        var path = Path.Combine(TestDir, "malformed_format.json");
+        File.WriteAllText(path, "{\"Format\":\"wrong\",\"Kind\":\"checkpoint\",\"Version\":1,\"ModelDType\":\"Single\",\"Parameters\":{},\"OptimizerState\":{}}");
+
+        var ex = Assert.Throws<InvalidOperationException>(() => ModelSerializer.LoadCheckpoint<float>(path));
+        Assert.That(ex!.Message, Does.Contain("Unsupported checkpoint format").Or.Contain("format"));
+
+        File.Delete(path);
+    }
+
+    [Test]
+    public void LoadCheckpoint_MalformedPayload_ThrowsActionableError()
+    {
+        var path = Path.Combine(TestDir, "malformed_payload.json");
+        File.WriteAllText(path, "{not json");
+
+        var ex = Assert.Throws<InvalidOperationException>(() => ModelSerializer.LoadCheckpoint<float>(path));
+        Assert.That(ex!.Message, Does.Contain("deserialize").IgnoreCase);
+
+        File.Delete(path);
+    }
+
+    [Test]
+    public void LoadCheckpoint_ShapeMismatch_ThrowsActionableError()
+    {
+        var path = Path.Combine(TestDir, "shape_mismatch.json");
+        var json = """
+        {
+          "Format": "nivara-training-v1",
+          "Kind": "checkpoint",
+          "Version": 1,
+          "ModelDType": "Single",
+          "Epoch": 1,
+          "Loss": 0.1,
+          "Parameters": {
+            "Weight": {
+              "Shape": [2, 2],
+              "DType": "Single",
+              "Role": "parameter",
+              "RequiresGrad": true,
+              "Data": "AACAPwAAAEAAAEBAAACAQA=="
+            }
+          },
+          "OptimizerState": {}
+        }
+        """;
+        File.WriteAllText(path, json);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => ModelSerializer.LoadCheckpoint<float>(path));
+        Assert.That(ex!.Message, Does.Contain("Binary data size mismatch").Or.Contain("size mismatch").IgnoreCase);
+
+        File.Delete(path);
+    }
+
+    [Test]
+    public void LoadCheckpoint_MissingMetadata_ThrowsActionableError()
+    {
+        var path = Path.Combine(TestDir, "missing_metadata.json");
+        var json = """
+        {
+          "Format": "nivara-training-v1",
+          "Kind": "checkpoint",
+          "Version": 1,
+          "ModelDType": "Single",
+          "Epoch": 1,
+          "Loss": 0.1,
+          "Parameters": {
+            "Weight": {
+              "Shape": [2],
+              "DType": "Single",
+              "Role": "",
+              "RequiresGrad": true,
+              "Data": "AACAPwAAAEA="
+            }
+          },
+          "OptimizerState": {}
+        }
+        """;
+        File.WriteAllText(path, json);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => ModelSerializer.LoadCheckpoint<float>(path));
+        Assert.That(ex!.Message, Does.Contain("role").IgnoreCase);
 
         File.Delete(path);
     }
