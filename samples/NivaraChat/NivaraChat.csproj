@@ -39,6 +39,9 @@
     <Compile Remove="Helpers\*.cs" />
     <Compile Include="Helpers\WriterCriticLoop.cs" />
     <Compile Include="Helpers\FeedbackCollector.cs" />
+    <Compile Remove="Transformer\BatchedTransformer.cs" />
+    <Compile Remove="Transformer\PositionEncoding.cs" />
+    <Compile Remove="Transformer\TransformerKVCache.cs" />
     <Compile Remove="Qwen\QwenToolCallParser.cs" />
     <Compile Remove="Shared\TokenizePrefixCache.cs" />
     <Compile Remove="Shared\TokenSampling.cs" />
