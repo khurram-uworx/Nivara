@@ -651,6 +651,14 @@ public static partial class Laya
     /// <c>laya/common.py</c> out of the <c>laya==0.3.20</c> wheel rather than transcribing it.
     /// </remarks>
     public static int Compare(Dictionary<string, (float[] Data, int[] Shape)> tensors, string modelDir)
+        => Compare<float, float>(tensors, modelDir, "F32");
+
+    public static int Compare<TModel, TWeight>(
+        Dictionary<string, (TWeight[] Data, int[] Shape)> tensors,
+        string modelDir,
+        string precisionLabel)
+        where TModel : struct, IFloatingPointIeee754<TModel>
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
         string metaPath = Path.Combine(modelDir, "laya_meta.json");
         string promptsPath = Path.Combine(modelDir, "prompts_py.bin");
@@ -666,7 +674,7 @@ public static partial class Laya
         }
 
         Console.WriteLine($"=== {ModelTypeName} Compare ===");
-        Console.WriteLine($"Device: CPU (.NET {Environment.Version})");
+        Console.WriteLine($"Device: CPU (.NET {Environment.Version}), precision {precisionLabel}");
         Console.WriteLine();
 
         using var metaDoc = JsonDocument.Parse(File.ReadAllText(metaPath));
@@ -742,8 +750,10 @@ public static partial class Laya
         Console.WriteLine();
 
         var config = LoadEncoderConfig(modelDir);
-        var (encoder, head, buildMs) = LoadModels<float, float>(tensors, config, agent);
+        var (encoder, head, buildMs) = LoadModels<TModel, TWeight>(tensors, config, agent);
         Console.WriteLine($"Load weights: {buildMs} ms");
+        Console.WriteLine($"Precision: {precisionLabel}");
+        Console.WriteLine(ParameterLine(tensors, precisionLabel.StartsWith("native")));
         Console.WriteLine();
 
         float[] refLogits = ReadFloats(logitsPath);

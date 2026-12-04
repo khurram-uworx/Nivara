@@ -901,11 +901,13 @@ public static partial class ModernBert
         return (padded, ids.Length);
     }
 
-    static float[] ToFloats(ReverseGradTensor<float> tensor)
+    static float[] ToFloats<T>(ReverseGradTensor<T> tensor)
+        where T : struct, IFloatingPointIeee754<T>
     {
         var data = new float[tensor.Length];
         tensor.Data.TryGetSpan(out var span);
-        if (!span.IsEmpty) span.CopyTo(data);
+        for (int i = 0; i < span.Length; i++)
+            data[i] = float.CreateTruncating(span[i]);
         return data;
     }
 
