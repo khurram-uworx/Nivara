@@ -58,13 +58,13 @@ public sealed class AdamW<T> : Optimizer<T> where T : struct, IFloatingPointIeee
         ApplyAdamWToSpan(
             data.AsWritableSpan(), dataSpan, gradSpan, expAvg, expAvgSq, n,
             lr, wd, biasCorr1, biasCorr2,
-            T.CreateChecked(beta1), T.CreateChecked(beta2), T.CreateChecked(eps));
+            beta1, beta2, eps);
     }
 
     static void ApplyAdamWToSpan(
         Span<T> writable, ReadOnlySpan<T> dataSpan, ReadOnlySpan<T> gradSpan,
         T[] expAvg, T[] expAvgSq, int n,
-        T lr, T wd, T biasCorr1, T biasCorr2, T beta1T, T beta2T, T epsT)
+        T lr, T wd, T biasCorr1, T biasCorr2, double beta1, double beta2, double eps)
     {
         if (typeof(T) == typeof(float))
         {
@@ -76,7 +76,7 @@ public sealed class AdamW<T> : Optimizer<T> where T : struct, IFloatingPointIeee
                 MemoryMarshal.Cast<T, float>(gradSpan),
                 n, float.CreateChecked(lr), float.CreateChecked(wd),
                 float.CreateChecked(biasCorr1), float.CreateChecked(biasCorr2),
-                float.CreateChecked(beta1T), float.CreateChecked(beta2T), float.CreateChecked(epsT));
+                (float)beta1, (float)beta2, (float)eps);
             return;
         }
 
@@ -90,7 +90,7 @@ public sealed class AdamW<T> : Optimizer<T> where T : struct, IFloatingPointIeee
                 MemoryMarshal.Cast<T, double>(gradSpan),
                 n, double.CreateChecked(lr), double.CreateChecked(wd),
                 double.CreateChecked(biasCorr1), double.CreateChecked(biasCorr2),
-                double.CreateChecked(beta1T), double.CreateChecked(beta2T), double.CreateChecked(epsT));
+                beta1, beta2, eps);
             return;
         }
 
@@ -104,14 +104,34 @@ public sealed class AdamW<T> : Optimizer<T> where T : struct, IFloatingPointIeee
                 MemoryMarshal.Cast<T, Half>(gradSpan),
                 n, Half.CreateChecked(lr), Half.CreateChecked(wd),
                 Half.CreateChecked(biasCorr1), Half.CreateChecked(biasCorr2),
-                Half.CreateChecked(beta1T), Half.CreateChecked(beta2T), Half.CreateChecked(epsT));
+                (float)beta1, (float)beta2, (float)eps);
             return;
         }
 
+        if (typeof(T) == typeof(BFloat16))
+        {
+            ApplyAdamW_Kernel_BFloat16(
+                MemoryMarshal.Cast<T, BFloat16>(expAvg.AsSpan())[..n],
+                MemoryMarshal.Cast<T, BFloat16>(expAvgSq.AsSpan())[..n],
+                MemoryMarshal.Cast<T, BFloat16>(writable),
+                MemoryMarshal.Cast<T, BFloat16>(dataSpan),
+                MemoryMarshal.Cast<T, BFloat16>(gradSpan),
+                n, BFloat16.CreateChecked(lr), BFloat16.CreateChecked(wd),
+                BFloat16.CreateChecked(biasCorr1), BFloat16.CreateChecked(biasCorr2),
+                (float)beta1, (float)beta2, (float)eps);
+            return;
+        }
+
+        var beta1T = T.CreateChecked(beta1);
+        var beta2T = T.CreateChecked(beta2);
+        var epsT = T.CreateChecked(eps);
+        var oneMinusBeta1 = T.One - beta1T;
+        var oneMinusBeta2 = T.One - beta2T;
+
         for (int i = 0; i < n; i++)
         {
-            expAvg[i] = beta1T * expAvg[i] + (T.One - beta1T) * gradSpan[i];
-            expAvgSq[i] = beta2T * expAvgSq[i] + (T.One - beta2T) * gradSpan[i] * gradSpan[i];
+            expAvg[i] = beta1T * expAvg[i] + oneMinusBeta1 * gradSpan[i];
+            expAvgSq[i] = beta2T * expAvgSq[i] + oneMinusBeta2 * gradSpan[i] * gradSpan[i];
         }
 
         for (int i = 0; i < n; i++)
@@ -166,13 +186,13 @@ public sealed class AdamW<T> : Optimizer<T> where T : struct, IFloatingPointIeee
             () => ApplyAdamWUpdateResult(
                 tensor, expAvg, expAvgSq, n,
                 learningRate, weightDecay, biasCorr1, biasCorr2,
-                T.CreateChecked(beta1), T.CreateChecked(beta2), T.CreateChecked(eps)),
+                beta1, beta2, eps),
             $"AutoDiff=AdamWUpdate;Shape=[{string.Join(", ", tensor.Shape)}];WeightDecay={weightDecay != T.Zero};Step={step}");
     }
 
     static ReverseGradTensor<T> ApplyAdamWUpdateResult(
         ReverseGradTensor<T> tensor, T[] expAvg, T[] expAvgSq, int n,
-        T lr, T wd, T biasCorr1, T biasCorr2, T beta1T, T beta2T, T epsT)
+        T lr, T wd, T biasCorr1, T biasCorr2, double beta1, double beta2, double eps)
     {
         var data = tensor.Data;
         var grad = tensor.Grad!;
@@ -182,7 +202,7 @@ public sealed class AdamW<T> : Optimizer<T> where T : struct, IFloatingPointIeee
         var result = new T[n];
         ApplyAdamWToSpan(
             result, dataSpan, gradSpan, expAvg, expAvgSq, n,
-            lr, wd, biasCorr1, biasCorr2, beta1T, beta2T, epsT);
+            lr, wd, biasCorr1, biasCorr2, beta1, beta2, eps);
         return new ReverseGradTensor<T>(NivaraColumn<T>.CreateFromOwnedArray(result), requiresGrad: false, tensor.shape);
     }
 
@@ -280,10 +300,13 @@ public sealed class AdamW<T> : Optimizer<T> where T : struct, IFloatingPointIeee
         Span<Half> expAvg, Span<Half> expAvgSq, Span<Half> writable,
         ReadOnlySpan<Half> dataSpan, ReadOnlySpan<Half> gradSpan,
         int n, Half lr, Half wd, Half biasCorr1, Half biasCorr2,
-        Half beta1T, Half beta2T, Half epsT)
+        float beta1, float beta2, float eps)
     {
-        Half oneMinusBeta1 = (Half)(1f - (float)beta1T);
-        Half oneMinusBeta2 = (Half)(1f - (float)beta2T);
+        Half beta1T = (Half)beta1;
+        Half beta2T = (Half)beta2;
+        Half oneMinusBeta1 = (Half)(1f - beta1);
+        Half oneMinusBeta2 = (Half)(1f - beta2);
+        Half epsT = (Half)eps;
         var tempArr = ArrayPool<Half>.Shared.Rent(n);
         var updateArr = ArrayPool<Half>.Shared.Rent(n);
         try
@@ -318,6 +341,54 @@ public sealed class AdamW<T> : Optimizer<T> where T : struct, IFloatingPointIeee
         {
             ArrayPool<Half>.Shared.Return(tempArr);
             ArrayPool<Half>.Shared.Return(updateArr);
+        }
+    }
+
+    static void ApplyAdamW_Kernel_BFloat16(
+        Span<BFloat16> expAvg, Span<BFloat16> expAvgSq, Span<BFloat16> writable,
+        ReadOnlySpan<BFloat16> dataSpan, ReadOnlySpan<BFloat16> gradSpan,
+        int n, BFloat16 lr, BFloat16 wd, BFloat16 biasCorr1, BFloat16 biasCorr2,
+        float beta1, float beta2, float eps)
+    {
+        BFloat16 beta1T = (BFloat16)beta1;
+        BFloat16 beta2T = (BFloat16)beta2;
+        BFloat16 oneMinusBeta1 = (BFloat16)(1f - beta1);
+        BFloat16 oneMinusBeta2 = (BFloat16)(1f - beta2);
+        BFloat16 epsT = (BFloat16)eps;
+        var tempArr = ArrayPool<BFloat16>.Shared.Rent(n);
+        var updateArr = ArrayPool<BFloat16>.Shared.Rent(n);
+        try
+        {
+            var temp = tempArr.AsSpan(0, n);
+            var update = updateArr.AsSpan(0, n);
+
+            TensorPrimitives.Multiply(gradSpan, gradSpan, temp);
+            TensorPrimitives.Multiply(temp, oneMinusBeta2, temp);
+            TensorPrimitives.MultiplyAdd(expAvgSq, beta2T, temp, expAvgSq);
+
+            TensorPrimitives.Multiply(gradSpan, oneMinusBeta1, temp);
+            TensorPrimitives.MultiplyAdd(expAvg, beta1T, temp, expAvg);
+
+            TensorPrimitives.Divide(expAvg, biasCorr1, update);
+            TensorPrimitives.Divide(expAvgSq, biasCorr2, temp);
+            TensorPrimitives.Sqrt(temp, temp);
+            TensorPrimitives.Add(temp, epsT, temp);
+            TensorPrimitives.Divide(update, temp, update);
+            TensorPrimitives.Multiply(update, lr, update);
+
+            if ((float)wd != 0f)
+            {
+                TensorPrimitives.Multiply(dataSpan, (BFloat16)((float)lr * (float)wd), temp);
+                TensorPrimitives.Add(update, temp, update);
+            }
+
+            for (int i = 0; i < n; i++)
+                writable[i] = (BFloat16)((float)dataSpan[i] - (float)update[i]);
+        }
+        finally
+        {
+            ArrayPool<BFloat16>.Shared.Return(tempArr);
+            ArrayPool<BFloat16>.Shared.Return(updateArr);
         }
     }
 

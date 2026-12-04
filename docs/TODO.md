@@ -93,11 +93,11 @@ Hotspot coordination: optimizer files shared with #1559/#1564 per issue; keep di
 
 ## Planned commits
 
-1. `docs: plan #1562 BFloat16/Half optimizer and TypeConverter completeness` (this file)
-2. `feat(autodiff): add BFloat16 type converter parity` — TypeConverter.ToBFloat16, ReverseGradTensor.ToBFloat16 (if approved), PublicAPI/docs updates, converter tests.
-3. `test(autodiff): cover BFloat16/Half optimizer correctness` — Adam/AdamW/SGD BF16 parity/smoke tests, stale test-name cleanup as needed.
-4. `feat(autodiff): add BFloat16 Adam/AdamW kernel parity` — only if decision A selected; mirror Half TensorPrimitives kernels; no perf claim. (May merge with 3 depending on review.)
-5. `docs: remove TODO.md — plan executed` (after G2 reviews clear)
+1. [x] `docs: plan #1562 BFloat16/Half optimizer and TypeConverter completeness` (this file)
+2. [x] `feat(autodiff): add BFloat16 type converter parity` — TypeConverter.ToBFloat16, ReverseGradTensor.ToBFloat16, PublicAPI/docs updates, converter tests.
+3. [x] `test(autodiff): cover BFloat16/Half optimizer correctness` — Adam/AdamW BF16 parity/smoke tests, stale test-name cleanup.
+4. [x] `feat(autodiff): add BFloat16 Adam/AdamW kernel parity` — mirrored Half TensorPrimitives kernels; kept beta/eps as float constants to avoid BF16 precision loss (also applied to Half kernel). No perf claim.
+5. [ ] `docs: remove TODO.md — plan executed` (after G2 reviews clear)
 
 ## GitHub issues log
 

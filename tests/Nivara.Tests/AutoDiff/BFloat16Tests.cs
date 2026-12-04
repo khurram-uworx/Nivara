@@ -217,6 +217,36 @@ public class BFloat16Tests
     }
 
     [Test]
+    public void LinearModule_BFloat16AdamWStep_UpdatesParametersWithoutNaN()
+    {
+        using var model = new Linear<BFloat16>(1, 1);
+        var optimizer = new AdamW<BFloat16>(BFloat16.CreateChecked(0.01f));
+        optimizer.AddParameterGroup(model.GetParameters().Values);
+
+        var input = Matrix([0f, 1f, 2f], 3, 1);
+        var target = Matrix([1f, 2f, 3f], 3, 1);
+
+        for (int epoch = 0; epoch < 5; epoch++)
+        {
+            using (GradientUtils.Grad())
+            {
+                var loss = new MSELoss<BFloat16>(Reduction.Sum).Forward(model.Forward(input), target);
+                GradientUtils.ZeroGrad(model.Parameters().Values);
+                loss.Backward();
+            }
+            optimizer.Step();
+        }
+
+        foreach (var parameter in model.Parameters().Values)
+        {
+            Assert.That(parameter.Length, Is.GreaterThan(0));
+            for (int i = 0; i < parameter.Length; i++)
+                Assert.That(float.IsFinite(float.CreateChecked(parameter[i])), Is.True,
+                    "updated parameters must be finite after AdamW steps");
+        }
+    }
+
+    [Test]
     public void InferenceDefault_BFloat16OpsOutsideGradScope_BuildNoGraph()
     {
         var a = Tensor([-1f, 2f], requiresGrad: true);

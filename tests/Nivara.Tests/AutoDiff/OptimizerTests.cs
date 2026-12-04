@@ -4,6 +4,7 @@ using Nivara.AutoDiff.Operations;
 using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Utilities;
 using NUnit.Framework;
+using System.Numerics;
 
 namespace Nivara.Tests.AutoDiff;
 
@@ -867,6 +868,44 @@ public class OptimizerTests
 
         for (int i = 0; i < 3; i++)
             Assert.That((double)paramH.Tensor[i], Is.EqualTo((double)paramF.Tensor[i]).Within(1e-3));
+    }
+
+    [Test]
+    public void Adam_Step_BFloat16_ProducesValuesCloseToFloat()
+    {
+        var paramF = new Parameter<float>("wf", new float[] { 1f, 2f, 3f }, requiresGrad: true);
+        var adamF = new Adam<float>(0.01f, beta1: 0.9, beta2: 0.999, eps: 1e-8);
+        adamF.AddParameterGroup(paramF);
+        ReverseGradOperations.Sum(paramF.Tensor).Backward();
+        adamF.Step();
+
+        var paramB = new Parameter<BFloat16>("wb", new BFloat16[] { (BFloat16)1f, (BFloat16)2f, (BFloat16)3f }, requiresGrad: true);
+        var adamB = new Adam<BFloat16>((BFloat16)0.01f, beta1: 0.9, beta2: 0.999, eps: 1e-8);
+        adamB.AddParameterGroup(paramB);
+        ReverseGradOperations.Sum(paramB.Tensor).Backward();
+        adamB.Step();
+
+        for (int i = 0; i < 3; i++)
+            Assert.That((double)paramB.Tensor[i], Is.EqualTo((double)paramF.Tensor[i]).Within(1e-2));
+    }
+
+    [Test]
+    public void AdamW_Step_BFloat16_ProducesValuesCloseToFloat()
+    {
+        var paramF = new Parameter<float>("wf", new float[] { 1f, 2f, 3f }, requiresGrad: true);
+        var adamwF = new AdamW<float>(0.01f, beta1: 0.9, beta2: 0.999, eps: 1e-8);
+        adamwF.AddParameterGroup(paramF);
+        ReverseGradOperations.Sum(paramF.Tensor).Backward();
+        adamwF.Step();
+
+        var paramB = new Parameter<BFloat16>("wb", new BFloat16[] { (BFloat16)1f, (BFloat16)2f, (BFloat16)3f }, requiresGrad: true);
+        var adamwB = new AdamW<BFloat16>((BFloat16)0.01f, beta1: 0.9, beta2: 0.999, eps: 1e-8);
+        adamwB.AddParameterGroup(paramB);
+        ReverseGradOperations.Sum(paramB.Tensor).Backward();
+        adamwB.Step();
+
+        for (int i = 0; i < 3; i++)
+            Assert.That((double)paramB.Tensor[i], Is.EqualTo((double)paramF.Tensor[i]).Within(1e-2));
     }
 
     [Test]
