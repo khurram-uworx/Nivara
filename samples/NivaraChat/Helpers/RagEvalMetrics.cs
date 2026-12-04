@@ -156,4 +156,33 @@ public static class RagEvalMetrics
 
         return result;
     }
+
+    public static Dictionary<string, ConfigMetrics> ComputeConfigMetrics(
+        IReadOnlyDictionary<string, IReadOnlyList<string>> retrievedIdsByConfig,
+        IReadOnlyDictionary<string, int> grades,
+        IReadOnlyDictionary<string, LabelResult> labelMap,
+        int topK)
+    {
+        ArgumentNullException.ThrowIfNull(retrievedIdsByConfig);
+        ArgumentNullException.ThrowIfNull(grades);
+        ArgumentNullException.ThrowIfNull(labelMap);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(topK);
+
+        var relevantSet = new HashSet<string>(grades.Where(kv => kv.Value > 0).Select(kv => kv.Key), StringComparer.Ordinal);
+        var perConfig = new Dictionary<string, ConfigMetrics>(StringComparer.Ordinal);
+        foreach (var (name, retrievedIds) in retrievedIdsByConfig)
+        {
+            var unlabeledHits = retrievedIds.Count(id => !labelMap.ContainsKey(id));
+            perConfig[name] = new ConfigMetrics(
+                PrecisionAtK(retrievedIds, relevantSet, topK),
+                RecallAtK(retrievedIds, relevantSet, topK),
+                Mrr(retrievedIds, relevantSet),
+                NdcgAtK(retrievedIds, grades, topK),
+                unlabeledHits);
+        }
+
+        return perConfig;
+    }
 }
+
+public sealed record ConfigMetrics(double Precision, double Recall, double Mrr, double Ndcg, int UnlabeledHits = 0);

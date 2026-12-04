@@ -40,7 +40,15 @@
     <Compile Include="..\NivaraClassifier\BenchStats.cs" Link="NivaraClassifier\BenchStats.cs" />
     <Compile Include="..\NivaraChat\Modes\ModeContext.cs" Link="NivaraChat\Modes\ModeContext.cs" />
     <Compile Include="..\NivaraChat\Helpers\*.cs" Exclude="..\NivaraChat\Helpers\WriterCriticLoop.cs;..\NivaraChat\Helpers\FeedbackCollector.cs" LinkBase="NivaraChat\Helpers" />
+    <Compile Include="..\NivaraChat\Transformer\BatchedTransformer.cs" Link="NivaraChat\Transformer\BatchedTransformer.cs" />
+    <Compile Include="..\NivaraChat\Transformer\PositionEncoding.cs" Link="NivaraChat\Transformer\PositionEncoding.cs" />
+    <Compile Include="..\NivaraChat\Transformer\TransformerKVCache.cs" Link="NivaraChat\Transformer\TransformerKVCache.cs" />
+    <Compile Include="..\NivaraChat\Qwen\QwenChatClient.cs" Link="NivaraChat\Qwen\QwenChatClient.cs" />
+    <Compile Include="..\NivaraChat\Qwen\QwenSampleTools.cs" Link="NivaraChat\Qwen\QwenSampleTools.cs" />
     <Compile Include="..\NivaraChat\Qwen\QwenToolCallParser.cs" Link="NivaraChat\Qwen\QwenToolCallParser.cs" />
+    <Compile Include="..\NivaraChat\Shared\CausalLmChatClientBase.cs" Link="NivaraChat\Shared\CausalLmChatClientBase.cs" />
+    <Compile Include="..\NivaraChat\Shared\CausalLmGenerator.cs" Link="NivaraChat\Shared\CausalLmGenerator.cs" />
+    <Compile Include="..\NivaraChat\Shared\CausalLmOps.cs" Link="NivaraChat\Shared\CausalLmOps.cs" />
     <Compile Include="..\NivaraChat\Shared\TokenizePrefixCache.cs" Link="NivaraChat\Shared\TokenizePrefixCache.cs" />
     <Compile Include="..\NivaraChat\Shared\TokenSampling.cs" Link="NivaraChat\Shared\TokenSampling.cs" />
     <Compile Include="..\NivaraInference\QwenTooling.cs" Link="Inference\QwenTooling.cs" />
