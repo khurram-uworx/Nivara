@@ -793,16 +793,14 @@ class Program
 
         // #586/#1646: a narrow --precision is only meaningful where the dispatch selects a narrow runner.
         // The vision models have none on CPU, and laya/modernbert 'compare'/'compare_diag' are F32-only.
-        // Silk BERT-family (minilm/distilbert/distilbert_sst) have native narrow inference/predict/similarity
-        // but no native narrow benchmark/compare path — reject loudly rather than silently widening to F32.
+        // Silk BERT-family (minilm/distilbert/distilbert_sst) now have native narrow inference/similarity/predict
+        // and benchmark/compare paths (#1649), so no reject special-case is needed.
         if (bf16 || fp16)
         {
             bool narrowOk = ConsumesNarrow(modelType, mode, synthetic: syntheticWeights, useSilk: useSilk);
             // Qwen Silk bf16 is native for all modes (dispatch supports it); CPU bf16 remains benchmark/distill only.
             if (useSilk && modelType == "qwen" && bf16)
                 narrowOk = true;
-            if (useSilk && narrowOk && modelType is "minilm" or "distilbert" or "distilbert_sst" && (benchmark || compare))
-                narrowOk = false;
             if (!narrowOk)
             {
                 string device = useSilk ? " --silk" : "";
@@ -1018,13 +1016,15 @@ class Program
                     if (bf16)
                     {
                         if (mode == "similarity") return RunMiniLmSilkSimilarityBf16(tensorsBf16);
-                        // benchmark/compare: rejected by guard (#1646, no narrow path / no silent widen)
+                        if (benchmark) return BenchmarkMiniLmSilkBf16(tensorsBf16);
+                        if (compare) return RunMiniLmSilkCompareBf16(tensorsBf16);
                         return RunMiniLmSilkInferenceBf16(tensorsBf16);
                     }
                     if (fp16)
                     {
                         if (mode == "similarity") return RunMiniLmSilkSimilarityFp16(tensorsHalf);
-                        // benchmark/compare: rejected by guard (#1646)
+                        if (benchmark) return BenchmarkMiniLmSilkFp16(tensorsHalf);
+                        if (compare) return RunMiniLmSilkCompareFp16(tensorsHalf);
                         return RunMiniLmSilkInferenceFp16(tensorsHalf);
                     }
                     var miniSilkTensors = F32();
@@ -1042,12 +1042,14 @@ class Program
                 {
                     if (bf16)
                     {
-                        // benchmark/compare: rejected by guard (#1646, no narrow path / no silent widen)
+                        if (benchmark) return BenchmarkDistilBertSilkBf16(tensorsBf16);
+                        if (compare) return RunDistilBertSilkCompareBf16(tensorsBf16);
                         return RunDistilBertSilkInferenceBf16(tensorsBf16);
                     }
                     if (fp16)
                     {
-                        // benchmark/compare: rejected by guard (#1646)
+                        if (benchmark) return BenchmarkDistilBertSilkFp16(tensorsHalf);
+                        if (compare) return RunDistilBertSilkCompareFp16(tensorsHalf);
                         return RunDistilBertSilkInferenceFp16(tensorsHalf);
                     }
                     var distSilkTensors = F32();
@@ -1064,13 +1066,15 @@ class Program
                     if (bf16)
                     {
                         if (mode == "predict") return RunDistilBertSstSilkPredictBf16(tensorsBf16);
-                        // benchmark/compare: rejected by guard (#1646, no narrow path / no silent widen)
+                        if (benchmark) return BenchmarkDistilBertSstSilkBf16(tensorsBf16);
+                        if (compare) return RunDistilBertSstSilkCompareBf16(tensorsBf16);
                         return RunDistilBertSstSilkInferenceBf16(tensorsBf16);
                     }
                     if (fp16)
                     {
                         if (mode == "predict") return RunDistilBertSstSilkPredictFp16(tensorsHalf);
-                        // benchmark/compare: rejected by guard (#1646)
+                        if (benchmark) return BenchmarkDistilBertSstSilkFp16(tensorsHalf);
+                        if (compare) return RunDistilBertSstSilkCompareFp16(tensorsHalf);
                         return RunDistilBertSstSilkInferenceFp16(tensorsHalf);
                     }
                     var sstSilkTensors = F32();
@@ -2113,7 +2117,8 @@ class Program
     /// <see cref="Nivara.AI.IBertEncoderRunner"/> and pick ILGPU or Silk at construction. <c>naming</c> selects
     /// the checkpoint's weight-key style (MiniLM's BERT-style keys, DistilBERT's <c>distilbert.*</c>),
     /// so the same opener serves every BERT-family model.</summary>
-    delegate BertEncoderBackend OpenEncoder(BertConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, BertGpuNaming naming);
+    delegate BertEncoderBackend OpenEncoder<TWeight>(BertConfig config, Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, BertGpuNaming naming)
+        where TWeight : struct, IFloatingPointIeee754<TWeight>;
 
     /// <summary>
     /// An <see cref="Nivara.AI.IBertEncoderRunner"/> plus the device it borrows. Disposal is runner-then-device
@@ -2138,47 +2143,36 @@ class Program
         }
     }
 
+    static BertEncoderBackend OpenSilkEncoder<TWeight>(BertConfig config, Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, BertGpuNaming naming)
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
+    {
+        var runtime = new Nivara.Silk.SilkRuntime();
+        try
+        {
+            Nivara.AI.IBertEncoderRunner runner = tensors switch
+            {
+                Dictionary<string, (float[] Data, int[] Shape)> f32 => new Nivara.Silk.SilkBertEncoderRunner(runtime, config, f32, naming),
+                Dictionary<string, (BFloat16[] Data, int[] Shape)> bf16 => new Nivara.Silk.SilkBertEncoderRunner(runtime, config, bf16, naming),
+                Dictionary<string, (Half[] Data, int[] Shape)> fp16 => new Nivara.Silk.SilkBertEncoderRunner(runtime, config, fp16, naming),
+                _ => throw new NotSupportedException($"No Silk BERT encoder runner for weight type {typeof(TWeight).Name}.")
+            };
+            return new BertEncoderBackend(runtime, runner);
+        }
+        catch
+        {
+            runtime.Dispose();
+            throw;
+        }
+    }
 
     static BertEncoderBackend OpenSilkEncoder(BertConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, BertGpuNaming naming)
-    {
-        var runtime = new Nivara.Silk.SilkRuntime();
-        try
-        {
-            return new BertEncoderBackend(runtime, new Nivara.Silk.SilkBertEncoderRunner(runtime, config, tensors, naming));
-        }
-        catch
-        {
-            runtime.Dispose();
-            throw;
-        }
-    }
+        => OpenSilkEncoder<float>(config, tensors, naming);
 
     static BertEncoderBackend OpenSilkEncoderBf16(BertConfig config, Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, BertGpuNaming naming)
-    {
-        var runtime = new Nivara.Silk.SilkRuntime();
-        try
-        {
-            return new BertEncoderBackend(runtime, new Nivara.Silk.SilkBertEncoderRunner(runtime, config, tensors, naming));
-        }
-        catch
-        {
-            runtime.Dispose();
-            throw;
-        }
-    }
+        => OpenSilkEncoder<BFloat16>(config, tensors, naming);
+
     static BertEncoderBackend OpenSilkEncoderFp16(BertConfig config, Dictionary<string, (Half[] Data, int[] Shape)> tensors, BertGpuNaming naming)
-    {
-        var runtime = new Nivara.Silk.SilkRuntime();
-        try
-        {
-            return new BertEncoderBackend(runtime, new Nivara.Silk.SilkBertEncoderRunner(runtime, config, tensors, naming));
-        }
-        catch
-        {
-            runtime.Dispose();
-            throw;
-        }
-    }
+        => OpenSilkEncoder<Half>(config, tensors, naming);
 
     static int RunMiniLmSilkInferenceBf16(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors)
     {
@@ -2804,7 +2798,7 @@ class Program
     static int RunMiniLmSilkInference(Dictionary<string, (float[] Data, int[] Shape)> tensors)
         => RunMiniLmInference("Silk", OpenSilkEncoder, tensors);
 
-    static int RunMiniLmInference(string backend, OpenEncoder open, Dictionary<string, (float[] Data, int[] Shape)> tensors)
+    static int RunMiniLmInference(string backend, OpenEncoder<float> open, Dictionary<string, (float[] Data, int[] Shape)> tensors)
     {
         Console.WriteLine($"=== MiniLM {backend} Inference ===");
 
@@ -2856,11 +2850,18 @@ class Program
     }
 
     static int BenchmarkMiniLmSilk(Dictionary<string, (float[] Data, int[] Shape)> tensors)
-        => BenchmarkMiniLm("Silk", OpenSilkEncoder, tensors);
+        => BenchmarkMiniLm<float>("Silk", OpenSilkEncoder, tensors, "F32");
 
-    static int BenchmarkMiniLm(string backend, OpenEncoder open, Dictionary<string, (float[] Data, int[] Shape)> tensors)
+    static int BenchmarkMiniLmSilkBf16(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors)
+        => BenchmarkMiniLm<BFloat16>("Silk", OpenSilkEncoderBf16, tensors, "BF16");
+
+    static int BenchmarkMiniLmSilkFp16(Dictionary<string, (Half[] Data, int[] Shape)> tensors)
+        => BenchmarkMiniLm<Half>("Silk", OpenSilkEncoderFp16, tensors, "FP16");
+
+    static int BenchmarkMiniLm<TWeight>(string backend, OpenEncoder<TWeight> open, Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string precision)
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
-        Console.WriteLine($"=== MiniLM {backend} Benchmark ===");
+        Console.WriteLine($"=== MiniLM {backend} Benchmark ({precision}) ===");
 
         var config = BertConfig.FromJson(File.ReadAllText(Path.Combine("samples", "data", "minilm", "config.json")));
         var buildSw = Stopwatch.StartNew();
@@ -2874,7 +2875,7 @@ class Program
 
         int totalParams = tensors.Values.Sum(t => t.Data.Length);
         Console.WriteLine($"Parameters: {totalParams:N0}");
-        Console.WriteLine($"Weights: {totalParams * 4.0 / (1024.0 * 1024.0):F1} MB");
+        Console.WriteLine($"Weights: {totalParams * (double)Unsafe.SizeOf<TWeight>() / (1024.0 * 1024.0):F1} MB ({precision})");
         Console.WriteLine();
 
         var tokenizer = MiniLMTokenizer.Load(Path.Combine("samples", "data", "minilm", "vocab.txt"));
@@ -2898,11 +2899,18 @@ class Program
     }
 
     internal static int RunMiniLmSilkCompare(Dictionary<string, (float[] Data, int[] Shape)> tensors)
-        => RunMiniLmCompare("Silk", OpenSilkEncoder, tensors);
+        => RunMiniLmCompare<float>("Silk", OpenSilkEncoder, tensors, "F32");
 
-    static int RunMiniLmCompare(string backend, OpenEncoder open, Dictionary<string, (float[] Data, int[] Shape)> tensors)
+    static int RunMiniLmSilkCompareBf16(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors)
+        => RunMiniLmCompare<BFloat16>("Silk", OpenSilkEncoderBf16, tensors, "BF16");
+
+    static int RunMiniLmSilkCompareFp16(Dictionary<string, (Half[] Data, int[] Shape)> tensors)
+        => RunMiniLmCompare<Half>("Silk", OpenSilkEncoderFp16, tensors, "FP16");
+
+    static int RunMiniLmCompare<TWeight>(string backend, OpenEncoder<TWeight> open, Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string precision)
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
-        Console.WriteLine($"=== MiniLM {backend} vs CPU/PyTorch Gate ===");
+        Console.WriteLine($"=== MiniLM {backend} vs CPU/PyTorch Gate ({precision}) ===");
 
         var config = BertConfig.FromJson(File.ReadAllText(Path.Combine("samples", "data", "minilm", "config.json")));
         var tokenizer = MiniLMTokenizer.Load(Path.Combine("samples", "data", "minilm", "vocab.txt"));
@@ -2917,25 +2925,59 @@ class Program
         };
         int n = sentences.Length;
 
+        static float[] ToFloat<T>(ReverseGradTensor<T> tensor) where T : struct, IFloatingPointIeee754<T>
+        {
+            var data = new float[tensor.Length];
+            tensor.Data.TryGetSpan(out var span);
+            if (!span.IsEmpty)
+            {
+                for (int i = 0; i < span.Length; i++) data[i] = float.CreateChecked(span[i]);
+            }
+            else
+            {
+                var tmp = new T[tensor.Length];
+                tensor.Data.CopyTo(tmp.AsSpan(), default(T)!);
+                for (int i = 0; i < tmp.Length; i++) data[i] = float.CreateChecked(tmp[i]);
+            }
+            return data;
+        }
+
+        static ReverseGradTensor<T> ToTensor<T>(ReverseGradTensor<float> tensor) where T : struct, IFloatingPointIeee754<T>
+        {
+            if (typeof(T) == typeof(float))
+                return (ReverseGradTensor<T>)(object)tensor;
+            var data = new T[tensor.Length];
+            tensor.Data.TryGetSpan(out var span);
+            if (!span.IsEmpty)
+            {
+                for (int i = 0; i < span.Length; i++) data[i] = T.CreateChecked(span[i]);
+            }
+            else
+            {
+                var tmp = new float[tensor.Length];
+                tensor.Data.CopyTo(tmp.AsSpan(), 0f);
+                for (int i = 0; i < tmp.Length; i++) data[i] = T.CreateChecked(tmp[i]);
+            }
+            var result = ReverseGradTensor<T>.FromArray(data, requiresGrad: false);
+            result.Reshape(tensor.Shape);
+            return result;
+        }
+
         var cpuSw = Stopwatch.StartNew();
-        var model = MiniLMDistilled<float>.LoadWeights(tensors, config);
+        var model = MiniLMDistilled<TWeight>.LoadWeights(tensors, config);
         model.Eval();
         var cpuHidden = new float[n][];
         var cpuEmbeddings = new float[n][];
         for (int s = 0; s < n; s++)
         {
-            var (input, mask) = MiniLMTokenizer.TokenizeWithMask(tokenizer, sentences[s], maxLen: 128);
+            var (inputF, maskF) = MiniLMTokenizer.TokenizeWithMask(tokenizer, sentences[s], maxLen: 128);
+            var input = ToTensor<TWeight>(inputF);
+            var mask = maskF is null ? null : ToTensor<TWeight>(maskF);
             var outHidden = model.encoder.ForwardWithMask(input, mask);
-            var hiddenData = new float[outHidden.Length];
-            outHidden.Data.TryGetSpan(out var hiddenSpan);
-            if (!hiddenSpan.IsEmpty) hiddenSpan.CopyTo(hiddenData);
-            cpuHidden[s] = hiddenData;
+            cpuHidden[s] = ToFloat(outHidden);
 
             var outEmb = mask != null ? model.ForwardWithMask(input, mask) : model.Forward(input);
-            var embData = new float[outEmb.Length];
-            outEmb.Data.TryGetSpan(out var embSpan);
-            if (!embSpan.IsEmpty) embSpan.CopyTo(embData);
-            cpuEmbeddings[s] = embData;
+            cpuEmbeddings[s] = ToFloat(outEmb);
         }
         cpuSw.Stop();
         Console.WriteLine($"CPU reference ({n} sentences): {cpuSw.ElapsedMilliseconds} ms");
@@ -3256,7 +3298,7 @@ class Program
     static int RunDistilBertSilkInference(Dictionary<string, (float[] Data, int[] Shape)> tensors)
         => RunDistilBertBackendInference("Silk", OpenSilkEncoder, tensors);
 
-    static int RunDistilBertBackendInference(string backend, OpenEncoder open, Dictionary<string, (float[] Data, int[] Shape)> tensors)
+    static int RunDistilBertBackendInference(string backend, OpenEncoder<float> open, Dictionary<string, (float[] Data, int[] Shape)> tensors)
     {
         Console.WriteLine($"=== DistilBERT {backend} Inference ===");
 
@@ -3304,11 +3346,18 @@ class Program
 
 
     static int BenchmarkDistilBertSilk(Dictionary<string, (float[] Data, int[] Shape)> tensors)
-        => BenchmarkDistilBertBackend("Silk", OpenSilkEncoder, tensors);
+        => BenchmarkDistilBertBackend<float>("Silk", OpenSilkEncoder, tensors, "F32");
 
-    static int BenchmarkDistilBertBackend(string backend, OpenEncoder open, Dictionary<string, (float[] Data, int[] Shape)> tensors)
+    static int BenchmarkDistilBertSilkBf16(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors)
+        => BenchmarkDistilBertBackend<BFloat16>("Silk", OpenSilkEncoderBf16, tensors, "BF16");
+
+    static int BenchmarkDistilBertSilkFp16(Dictionary<string, (Half[] Data, int[] Shape)> tensors)
+        => BenchmarkDistilBertBackend<Half>("Silk", OpenSilkEncoderFp16, tensors, "FP16");
+
+    static int BenchmarkDistilBertBackend<TWeight>(string backend, OpenEncoder<TWeight> open, Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string precision)
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
-        Console.WriteLine($"=== DistilBERT {backend} Benchmark ===");
+        Console.WriteLine($"=== DistilBERT {backend} Benchmark ({precision}) ===");
 
         var config = DistilBertConfig.FromJson(File.ReadAllText(Path.Combine("samples", "data", "distilbert", "config.json")));
         var buildSw = Stopwatch.StartNew();
@@ -3320,7 +3369,7 @@ class Program
 
         int totalParams = tensors.Values.Sum(t => t.Data.Length);
         Console.WriteLine($"Parameters: {totalParams:N0}");
-        Console.WriteLine($"Weights: {totalParams * 4.0 / (1024.0 * 1024.0):F1} MB");
+        Console.WriteLine($"Weights: {totalParams * (double)Unsafe.SizeOf<TWeight>() / (1024.0 * 1024.0):F1} MB ({precision})");
         Console.WriteLine();
 
         var tokenizer = MiniLMTokenizer.Load(Path.Combine("samples", "data", "distilbert", "vocab.txt"));
@@ -3380,7 +3429,7 @@ class Program
     static int RunDistilBertSstSilkInference(Dictionary<string, (float[] Data, int[] Shape)> tensors)
         => RunDistilBertSstBackendInference("Silk", OpenSilkEncoder, tensors);
 
-    static int RunDistilBertSstBackendInference(string backend, OpenEncoder open, Dictionary<string, (float[] Data, int[] Shape)> tensors)
+    static int RunDistilBertSstBackendInference(string backend, OpenEncoder<float> open, Dictionary<string, (float[] Data, int[] Shape)> tensors)
     {
         Console.WriteLine($"=== DistilBERT SST-2 {backend} Inference ===");
 
@@ -3424,11 +3473,18 @@ class Program
 
 
     static int BenchmarkDistilBertSstSilk(Dictionary<string, (float[] Data, int[] Shape)> tensors)
-        => BenchmarkDistilBertSstBackend("Silk", OpenSilkEncoder, tensors);
+        => BenchmarkDistilBertSstBackend<float>("Silk", OpenSilkEncoder, tensors, "F32");
 
-    static int BenchmarkDistilBertSstBackend(string backend, OpenEncoder open, Dictionary<string, (float[] Data, int[] Shape)> tensors)
+    static int BenchmarkDistilBertSstSilkBf16(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors)
+        => BenchmarkDistilBertSstBackend<BFloat16>("Silk", OpenSilkEncoderBf16, tensors, "BF16");
+
+    static int BenchmarkDistilBertSstSilkFp16(Dictionary<string, (Half[] Data, int[] Shape)> tensors)
+        => BenchmarkDistilBertSstBackend<Half>("Silk", OpenSilkEncoderFp16, tensors, "FP16");
+
+    static int BenchmarkDistilBertSstBackend<TWeight>(string backend, OpenEncoder<TWeight> open, Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string precision)
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
-        Console.WriteLine($"=== DistilBERT SST-2 {backend} Benchmark ===");
+        Console.WriteLine($"=== DistilBERT SST-2 {backend} Benchmark ({precision}) ===");
 
         string modelDir = Path.Combine("samples", "data", "distilbert_sst");
         var config = DistilBertConfig.FromJson(File.ReadAllText(Path.Combine(modelDir, "config.json")));
@@ -3441,7 +3497,7 @@ class Program
 
         int totalParams = DistilBertSst.CountParameters(tensors);
         Console.WriteLine($"Parameters: {totalParams:N0}");
-        Console.WriteLine($"Weights: {DistilBertSst.WeightMb(tensors):F1} MB");
+        Console.WriteLine($"Weights: {totalParams * (double)Unsafe.SizeOf<TWeight>() / (1024.0 * 1024.0):F1} MB ({precision})");
         Console.WriteLine();
 
         string text = "This is a long test sentence that will be tokenized to demonstrate the performance of the DistilBERT SST-2 model inference across multiple tokens for benchmarking purposes.";
@@ -3511,11 +3567,18 @@ class Program
 
 
     internal static int RunDistilBertSilkCompare(Dictionary<string, (float[] Data, int[] Shape)> tensors)
-        => RunDistilBertBackendCompare("Silk", OpenSilkEncoder, tensors);
+        => RunDistilBertBackendCompare<float>("Silk", OpenSilkEncoder, tensors, "F32");
 
-    static int RunDistilBertBackendCompare(string backend, OpenEncoder open, Dictionary<string, (float[] Data, int[] Shape)> tensors)
+    static int RunDistilBertSilkCompareBf16(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors)
+        => RunDistilBertBackendCompare<BFloat16>("Silk", OpenSilkEncoderBf16, tensors, "BF16");
+
+    static int RunDistilBertSilkCompareFp16(Dictionary<string, (Half[] Data, int[] Shape)> tensors)
+        => RunDistilBertBackendCompare<Half>("Silk", OpenSilkEncoderFp16, tensors, "FP16");
+
+    static int RunDistilBertBackendCompare<TWeight>(string backend, OpenEncoder<TWeight> open, Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string precision)
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
-        Console.WriteLine($"=== DistilBERT {backend} vs CPU/PyTorch Gate ===");
+        Console.WriteLine($"=== DistilBERT {backend} vs CPU/PyTorch Gate ({precision}) ===");
 
         var config = DistilBertConfig.FromJson(File.ReadAllText(Path.Combine("samples", "data", "distilbert", "config.json")));
         var tokenizer = MiniLMTokenizer.Load(Path.Combine("samples", "data", "distilbert", "vocab.txt"));
@@ -3526,14 +3589,52 @@ class Program
         Console.WriteLine($"Input: \"{text}\" (seqLen={intIds.Length})");
         Console.WriteLine();
 
+        static float[] ToFloat<T>(ReverseGradTensor<T> tensor) where T : struct, IFloatingPointIeee754<T>
+        {
+            var data = new float[tensor.Length];
+            tensor.Data.TryGetSpan(out var span);
+            if (!span.IsEmpty)
+            {
+                for (int i = 0; i < span.Length; i++) data[i] = float.CreateChecked(span[i]);
+            }
+            else
+            {
+                var tmp = new T[tensor.Length];
+                tensor.Data.CopyTo(tmp.AsSpan(), default(T)!);
+                for (int i = 0; i < tmp.Length; i++) data[i] = float.CreateChecked(tmp[i]);
+            }
+            return data;
+        }
+
+        static ReverseGradTensor<T> ToTensor<T>(ReverseGradTensor<float> tensor) where T : struct, IFloatingPointIeee754<T>
+        {
+            if (typeof(T) == typeof(float))
+                return (ReverseGradTensor<T>)(object)tensor;
+            var data = new T[tensor.Length];
+            tensor.Data.TryGetSpan(out var span);
+            if (!span.IsEmpty)
+            {
+                for (int i = 0; i < span.Length; i++) data[i] = T.CreateChecked(span[i]);
+            }
+            else
+            {
+                var tmp = new float[tensor.Length];
+                tensor.Data.CopyTo(tmp.AsSpan(), 0f);
+                for (int i = 0; i < tmp.Length; i++) data[i] = T.CreateChecked(tmp[i]);
+            }
+            var result = ReverseGradTensor<T>.FromArray(data, requiresGrad: false);
+            result.Reshape(tensor.Shape);
+            return result;
+        }
+
         var cpuSw = Stopwatch.StartNew();
-        var encoder = DistilBertLoader.LoadEncoder(tensors, config.ToBertConfig());
-        var (input, mask) = MiniLMTokenizer.TokenizeWithMask(tokenizer, text, maxLen: 128);
+        var encoder = DistilBertLoader.LoadEncoder<TWeight>(tensors, config.ToBertConfig());
+        var (inputF, maskF) = MiniLMTokenizer.TokenizeWithMask(tokenizer, text, maxLen: 128);
+        var input = ToTensor<TWeight>(inputF);
+        var mask = maskF is null ? null : ToTensor<TWeight>(maskF);
         encoder.Eval();
         var cpuOutput = mask != null ? encoder.ForwardWithMask(input, mask) : encoder.Forward(input);
-        var cpuHidden = new float[cpuOutput.Length];
-        cpuOutput.Data.TryGetSpan(out var cpuSpan);
-        if (!cpuSpan.IsEmpty) cpuSpan.CopyTo(cpuHidden);
+        var cpuHidden = ToFloat(cpuOutput);
         cpuSw.Stop();
         Console.WriteLine($"CPU reference forward: {cpuSw.ElapsedMilliseconds} ms");
 
@@ -3547,7 +3648,7 @@ class Program
         Console.WriteLine($"{backend} forward: {fwdSw.ElapsedMilliseconds} ms");
         Console.WriteLine();
 
-        ReportParity(result.Hidden, cpuHidden, $"final hidden state ({backend} vs CPU)");
+        ReportParity(result.Hidden, cpuHidden, $"final hidden state ({backend} vs CPU, {precision})");
 
         string refPath = Path.Combine("samples", "data", "distilbert", "last_hidden_state_py.bin");
         if (File.Exists(refPath))
@@ -3569,11 +3670,18 @@ class Program
 
 
     internal static int RunDistilBertSstSilkCompare(Dictionary<string, (float[] Data, int[] Shape)> tensors)
-        => RunDistilBertSstBackendCompare("Silk", OpenSilkEncoder, tensors);
+        => RunDistilBertSstBackendCompare<float>("Silk", OpenSilkEncoder, tensors, "F32");
 
-    static int RunDistilBertSstBackendCompare(string backend, OpenEncoder open, Dictionary<string, (float[] Data, int[] Shape)> tensors)
+    static int RunDistilBertSstSilkCompareBf16(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors)
+        => RunDistilBertSstBackendCompare<BFloat16>("Silk", OpenSilkEncoderBf16, tensors, "BF16");
+
+    static int RunDistilBertSstSilkCompareFp16(Dictionary<string, (Half[] Data, int[] Shape)> tensors)
+        => RunDistilBertSstBackendCompare<Half>("Silk", OpenSilkEncoderFp16, tensors, "FP16");
+
+    static int RunDistilBertSstBackendCompare<TWeight>(string backend, OpenEncoder<TWeight> open, Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string precision)
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
-        Console.WriteLine($"=== DistilBERT SST-2 {backend} vs CPU/PyTorch Gate ===");
+        Console.WriteLine($"=== DistilBERT SST-2 {backend} vs CPU/PyTorch Gate ({precision}) ===");
 
         string modelDir = Path.Combine("samples", "data", "distilbert_sst");
         var config = DistilBertConfig.FromJson(File.ReadAllText(Path.Combine(modelDir, "config.json")));
@@ -3581,17 +3689,17 @@ class Program
         int n = DistilBertSst.CompareSentences.Length;
 
         var cpuSw = Stopwatch.StartNew();
-        var model = DistilBertSst.Load(tensors, modelDir);
+        var model = DistilBertSst.Load<TWeight>(tensors, modelDir);
         model.Eval();
         var cpuLogits = new float[n * 2];
         for (int s = 0; s < n; s++)
         {
-            var output = DistilBertSst.PredictLogits(model, tokenizer, DistilBertSst.CompareSentences[s], maxLen: 128);
-            cpuLogits[s * 2] = output.Data[0];
-            cpuLogits[s * 2 + 1] = output.Data[1];
+            var output = DistilBertSst.PredictLogits<TWeight>(model, tokenizer, DistilBertSst.CompareSentences[s], maxLen: 128);
+            cpuLogits[s * 2] = float.CreateChecked(output.Data[0]);
+            cpuLogits[s * 2 + 1] = float.CreateChecked(output.Data[1]);
         }
         cpuSw.Stop();
-        Console.WriteLine($"CPU reference (8 sentences): {cpuSw.ElapsedMilliseconds} ms");
+        Console.WriteLine($"CPU reference (8 sentences, {precision}): {cpuSw.ElapsedMilliseconds} ms");
 
         using var session = open(config.ToBertConfig(), tensors, BertGpuNaming.DistilBert);
         var runner = session.Runner;
@@ -3620,7 +3728,7 @@ class Program
         Console.WriteLine();
 
         var stats = ParityStats(gpuLogits, cpuLogits);
-        ReportParity(gpuLogits, cpuLogits, $"logits ({backend} vs CPU)");
+        ReportParity(gpuLogits, cpuLogits, $"logits ({backend} vs CPU, {precision})");
         Console.WriteLine($"  argmax agreement {backend}-vs-CPU: {argmaxAgree}/{n}");
         Console.WriteLine();
 

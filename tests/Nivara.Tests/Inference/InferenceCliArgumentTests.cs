@@ -505,20 +505,25 @@ public class InferenceCliArgumentTests
         Assert.That(Run("distilbert_sst", "--silk", "--precision", "fp16").StdErr, Does.Contain("Model file not found"));
 
     /// <summary>
-    /// #1646: Silk narrow benchmark must not silently widen to F32.
-    /// Unsupported combos reject loudly (named model/mode/device/precision); supported native combos reach model load.
+    /// #1646/#1649: Silk narrow benchmark must not silently widen to F32.
+    /// BERT-family minilm/distilbert/distilbert_sst now have native narrow benchmark paths (reach weight load, no silent widen/reject).
+    /// Other native narrow combos also reach model load.
     /// </summary>
     [Test]
-    public void SilkNarrowBenchmark_RejectsUnsupported_AndAcceptsNative()
+    public void SilkNarrowBenchmark_AcceptsNativePaths()
     {
         Assert.Multiple(() =>
         {
-            // Reject loudly (no narrow benchmark path on Silk for these BERT-family models).
+            // #1649: native narrow benchmark paths supported for BERT-family models (reach weight load, no silent widen/reject).
             foreach (string model in new[] { "minilm", "distilbert", "distilbert_sst" })
                 foreach (string prec in new[] { "bf16", "fp16" })
                 {
                     CliResult result = Run(model, "--silk", "benchmark", "--precision", prec);
-                    AssertRejected(result, $"--precision {prec} is not supported for '{model} benchmark' --silk:");
+                    string label = $"{model} --silk benchmark --precision {prec}";
+                    Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
+                        $"'{label}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
+                    Assert.That(result.StdErr, Does.Not.Contain("no narrow-precision path"),
+                        $"'{label}' should not be rejected; stderr:{Environment.NewLine}{result.StdErr}");
                 }
 
             // Native narrow benchmark paths supported (reach weight load, no silent widen/reject).
