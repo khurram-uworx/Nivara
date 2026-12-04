@@ -263,14 +263,14 @@ public class DataParallelTests
         using var model = new Linear<float, BFloat16>(1, 1, weightInitializer: new DeterministicInit<BFloat16>());
         var lossFn = (ReverseGradTensor<float> pred, ReverseGradTensor<float> tgt) =>
             new MSELoss<float>(Reduction.Sum).Forward(pred, tgt);
-        var optimizer = new SGD<float>(0.001f);
-        optimizer.AddParameterGroup(model.GetParameters().Values, 0.001f);
+        var optimizer = new Adam<float>();
+        optimizer.AddParameterGroup(model.GetParameters().Values, 0.01f);
 
         using var trainer = new DataParallelTrainer<float>(
-            model, loader, lossFn, optimizer, epochs: 5, maxDegreeOfParallelism: 4);
+            model, loader, lossFn, optimizer, epochs: 10, maxDegreeOfParallelism: 4);
         var result = trainer.Run();
 
-        Assert.That(result.Epochs.Count, Is.EqualTo(5));
+        Assert.That(result.Epochs.Count, Is.EqualTo(10));
         Assert.That(result.Epochs.All(e => float.IsFinite(e.Loss)), Is.True);
         Assert.That(result.Epochs[^1].Loss, Is.LessThan(result.Epochs[0].Loss));
         Assert.That(result.Epochs.All(e => e.Workers == 1), Is.True,

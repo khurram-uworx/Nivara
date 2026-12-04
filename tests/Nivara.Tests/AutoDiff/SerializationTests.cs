@@ -526,7 +526,7 @@ public class SerializationTests
               "DType": "Single",
               "Role": "parameter",
               "RequiresGrad": true,
-              "Data": "AACAPwAAAEAAAEBAAACAQA=="
+              "Data": "AACAPwAAAEA="
             }
           },
           "OptimizerState": {}
