@@ -82,6 +82,15 @@ static class TypeConverter
     }
 
     /// <summary>
+    /// Converts a ReverseGradTensor to BFloat16 (16-bit brain floating point).
+    /// </summary>
+    public static ReverseGradTensor<BFloat16> ToBFloat16<T>(ReverseGradTensor<T> source, bool? requiresGrad = null)
+        where T : struct, IFloatingPointIeee754<T>
+    {
+        return Convert<T, BFloat16>(source, requiresGrad);
+    }
+
+    /// <summary>
     /// Attempts to convert a ReverseGradTensor from one type to another, returning null on failure.
     /// </summary>
     public static ReverseGradTensor<TTarget>? TryConvert<TSource, TTarget>(

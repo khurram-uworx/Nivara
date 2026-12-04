@@ -103,11 +103,11 @@ Hotspot coordination: optimizer files shared with #1559/#1564 per issue; keep di
 
 - [ ] #1562 — BFloat16/Half optimizer and TypeConverter completeness (this plan)
 
-## G1 grounding notes (to be completed after plan commit)
+## G1 grounding notes
 
-- [ ] microsoft-learn: verify `System.Numerics.BFloat16`, `IFloatingPointIeee754<T>`, `TensorPrimitives` BFloat16/Half behavior on .NET 11.
-- [ ] code-memory: confirm blast radius for `TypeConverter`, `ReverseGradTensor` conversion methods, optimizer kernel dispatch.
-- [ ] Record any decision/red flag; stop and involve human before implementation if found.
+- [x] microsoft-learn: queried BFloat16/Half/IFloatingPointIeee754/TensorPrimitives on .NET 11; results were generic API pages. Grounded key behavior via `docs/BFLOAT16.md` and ADR-012 (Vector<BFloat16/Half>.IsSupported false; TensorPrimitives Half/BF16 scalar in BCL).
+- [x] code-memory: confirmed blast radius — TypeConverter internal static (no indexed downstream deps), ReverseGradTensor.ToHalf has downstream test/Silk parity callers, Adam.ApplyAdamToSpan dispatches Float/Double/Half kernels + generic fallback.
+- [x] Human cleared decisions: (1) add `ReverseGradTensor<T>.ToBFloat16(...)` public parity API + PublicAPI.Unshipped + AUTODIFF docs; (2) mirror Half TensorPrimitives kernels in Adam/AdamW for BF16, no perf claim without probe.
 
 ## Deferred / concerns
 

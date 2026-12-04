@@ -400,6 +400,7 @@ Nivara.AutoDiff.ReverseGradTensor<T>.RequiresGrad.get -> bool
 Nivara.AutoDiff.ReverseGradTensor<T>.ReverseGradTensor(Nivara.NivaraColumn<T>! data, bool requiresGrad = false) -> void
 Nivara.AutoDiff.ReverseGradTensor<T>.ToDouble(bool? requiresGrad = null) -> Nivara.AutoDiff.ReverseGradTensor<double>!
 Nivara.AutoDiff.ReverseGradTensor<T>.ToFloat(bool? requiresGrad = null) -> Nivara.AutoDiff.ReverseGradTensor<float>!
+Nivara.AutoDiff.ReverseGradTensor<T>.ToBFloat16(bool? requiresGrad = null) -> Nivara.AutoDiff.ReverseGradTensor<System.Numerics.BFloat16>!
 Nivara.AutoDiff.ReverseGradTensor<T>.ToHalf(bool? requiresGrad = null) -> Nivara.AutoDiff.ReverseGradTensor<System.Half>!
 Nivara.AutoDiff.ReverseGradTensor<T>.ZeroGrad() -> void
 Nivara.AutoDiff.Serialization.Checkpoint<T>

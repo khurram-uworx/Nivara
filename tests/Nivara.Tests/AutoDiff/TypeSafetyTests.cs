@@ -84,7 +84,7 @@ public class TypeSafetyTests
     }
 
     [Test]
-    public void TypeValidator_GetSupportedTypes_ReturnsFloatDoubleAndHalf()
+    public void TypeValidator_GetSupportedTypes_ReturnsFloatDoubleHalfAndBFloat16()
     {
         // Act
         var supportedTypes = TypeValidator.GetSupportedTypes();
@@ -258,6 +258,60 @@ public class TypeSafetyTests
     }
 
     [Test]
+    public void TypeConverter_ToBFloat16_ConvertsCorrectly()
+    {
+        // Arrange
+        var data = new float[] { 1.5f, 2.5f, 3.5f };
+        var column = NivaraColumn<float>.Create(data);
+        var floatTensor = new ReverseGradTensor<float>(column, requiresGrad: true);
+
+        // Act
+        var bf16Tensor = TypeConverter.ToBFloat16(floatTensor);
+
+        // Assert
+        Assert.That(bf16Tensor, Is.Not.Null);
+        Assert.That(bf16Tensor.Length, Is.EqualTo(3));
+        Assert.That((double)bf16Tensor[0], Is.EqualTo(1.5).Within(0.01));
+        Assert.That((double)bf16Tensor[1], Is.EqualTo(2.5).Within(0.01));
+        Assert.That((double)bf16Tensor[2], Is.EqualTo(3.5).Within(0.01));
+        Assert.That(bf16Tensor.RequiresGrad, Is.True);
+    }
+
+    [Test]
+    public void TypeConverter_ToBFloat16_FromDouble_PreservesRequiresGrad()
+    {
+        // Arrange
+        var data = new double[] { 1.5, 2.5 };
+        var column = NivaraColumn<double>.Create(data);
+        var doubleTensor = new ReverseGradTensor<double>(column, requiresGrad: false);
+
+        // Act
+        var bf16Tensor = TypeConverter.ToBFloat16(doubleTensor);
+
+        // Assert
+        Assert.That(bf16Tensor.RequiresGrad, Is.False);
+        Assert.That((double)bf16Tensor[0], Is.EqualTo(1.5).Within(0.01));
+    }
+
+    [Test]
+    public void ReverseGradTensor_ToBFloat16_ConvertsCorrectly()
+    {
+        // Arrange
+        var data = new double[] { 1.5, 2.5, 3.5 };
+        var column = NivaraColumn<double>.Create(data);
+        var doubleTensor = new ReverseGradTensor<double>(column, requiresGrad: true);
+
+        // Act
+        var bf16Tensor = doubleTensor.ToBFloat16();
+
+        // Assert
+        Assert.That(bf16Tensor, Is.Not.Null);
+        Assert.That(bf16Tensor.Length, Is.EqualTo(3));
+        Assert.That((double)bf16Tensor[0], Is.EqualTo(1.5).Within(0.01));
+        Assert.That(bf16Tensor.RequiresGrad, Is.True);
+    }
+
+    [Test]
     public void NivaraColumn_ToReverseGradTensor_Float_Works()
     {
         // Arrange
@@ -305,6 +359,16 @@ public class TypeSafetyTests
     {
         // Act
         var isSupported = NivaraAutoGradExtensions.IsAutoGradSupported<Half>();
+
+        // Assert
+        Assert.That(isSupported, Is.True);
+    }
+
+    [Test]
+    public void IsAutoGradSupported_BFloat16_ReturnsTrue()
+    {
+        // Act
+        var isSupported = NivaraAutoGradExtensions.IsAutoGradSupported<BFloat16>();
 
         // Assert
         Assert.That(isSupported, Is.True);
