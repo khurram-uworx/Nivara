@@ -123,6 +123,9 @@ internal static class DocsCoveragePins
     /// docs/plan/NATIVE-TRAINING.md (2 refs: header + references section), ADR-001 (1), ADR-002 (1),
     /// ADR-011 (1); docs/plan/NATIVE-TRAINING.md links to ADR-012 (1); AGENTS.md ADR index links to
     /// ADR-012 (1).
+    /// +26 for #1565: native training docs add widened-scope markdown references (AUTODIFF links to
+    /// BFLOAT16/HALF-F16/ADR-012 and native-training section anchors; BFLOAT16/HALF-F16 link to AUTODIFF
+    /// and ADR-012; LORA/FineTuning/SMOLLM/QWEN/DISTELBERT cross-link native-training guidance and docs).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 793;
+    internal const int ExpectedDocumentReferenceCount = 819;
 }
