@@ -115,7 +115,12 @@ class Program
             "train" or "compare_diag" => false,
             _ => true,
         },
-        "modernbert" => mode is not ("compare" or "compare_diag"),
+        "modernbert" => mode switch
+        {
+            "compare" => useSilk,
+            "compare_diag" => false,
+            _ => true,
+        },
         "qwen" => mode is "benchmark" or "distill" || synthetic,
         // Vision narrow compare is supported on Silk; compare_diag runs the F32 diag path.
         "mobilenet_v2" or "resnet18" => useSilk && mode is not "compare_diag",
@@ -803,8 +808,9 @@ class Program
             return 1;
         }
 
-        // #586/#1646: a narrow --precision is only meaningful where the dispatch selects a narrow runner.
-        // The vision models have none on CPU, and laya/modernbert 'compare'/'compare_diag' are F32-only.
+        // #586/#1646/#1651: a narrow --precision is only meaningful where the dispatch selects a narrow runner.
+        // Vision models have no CPU narrow path. Laya/ModernBERT Silk compare supports same-dtype GPU-vs-CPU narrow
+        // compare (#1651 / Laya-style); compare_diag and CPU compare remain F32-only fixture paths (no silent widen).
         // Silk BERT-family (minilm/distilbert/distilbert_sst) now have native narrow inference/similarity/predict
         // and benchmark/compare paths (#1649), so no reject special-case is needed.
         if (bf16 || fp16)
@@ -1135,14 +1141,16 @@ class Program
                     {
                         if (mode == "train-head") return ModernBert.RunTrainHeadGpu(tensorsBf16, modelDir);
                         if (benchmark) return ModernBert.BenchmarkGpu(tensorsBf16, modelDir, seqLengths, warmup, iterations, Nivara.AI.GpuSeamFactories.ModernBertBf16);
-                        // compare/compare-diag are F32-only (reference fixture is float32); guard rejects narrow before dispatch.
+                        if (compare) return ModernBert.CompareGpu(tensorsBf16, modelDir, Nivara.AI.GpuSeamFactories.ModernBertBf16);
+                        // compare_diag is F32-only (reference fixture is float32); guard rejects narrow before dispatch.
                         return ModernBert.RunGpu(tensorsBf16, modelDir);
                     }
                     if (fp16)
                     {
                         if (mode == "train-head") return ModernBert.RunTrainHeadGpu(tensorsHalf, modelDir);
                         if (benchmark) return ModernBert.BenchmarkGpu(tensorsHalf, modelDir, seqLengths, warmup, iterations, Nivara.AI.GpuSeamFactories.ModernBertFp16);
-                        // compare/compare-diag are F32-only (reference fixture is float32); guard rejects narrow before dispatch.
+                        if (compare) return ModernBert.CompareGpu(tensorsHalf, modelDir, Nivara.AI.GpuSeamFactories.ModernBertFp16);
+                        // compare_diag is F32-only (reference fixture is float32); guard rejects narrow before dispatch.
                         return ModernBert.RunGpu(tensorsHalf, modelDir);
                     }
                     OpenModernBertSession open = Nivara.AI.GpuSeamFactories.ModernBert;
