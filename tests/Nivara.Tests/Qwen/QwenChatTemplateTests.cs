@@ -1,6 +1,6 @@
 using Microsoft.Extensions.AI;
 using Nivara.Samples;
-using NivaraChat.Qwen;
+using Nivara.Samples.Chat.Qwen;
 using NUnit.Framework;
 using System.Text;
 

@@ -1,6 +1,6 @@
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
-using NivaraChat.Helpers;
+using Nivara.Samples.Chat.Helpers;
 using System.Text.Json;
 
 namespace NivaraChat.Executors;

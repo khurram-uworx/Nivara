@@ -1,5 +1,5 @@
 using Microsoft.Extensions.AI;
-using NivaraChat.Helpers;
+using Nivara.Samples.Chat.Helpers;
 using NUnit.Framework;
 using System.Runtime.CompilerServices;
 

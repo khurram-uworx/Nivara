@@ -514,7 +514,7 @@ public class LoRALinearTests
             VocabSize = 8,
             AttentionBias = false,
         };
-        var tensors = NivaraInference.QwenHelpers.SynthesizeTensors<System.Numerics.BFloat16>(config);
+        var tensors = Nivara.Samples.Inference.QwenHelpers.SynthesizeTensors<System.Numerics.BFloat16>(config);
         using var model = LlamaLoader.Load<float, BFloat16>(config, tensors, requiresGrad: false);
         var attn = model.layers[0].Attention;
         var qLora = new LoRALinear<float, BFloat16>(attn.QProj, r: 2, alpha: 4f);

@@ -1,4 +1,4 @@
-using NivaraChat.Shared;
+using Nivara.Samples.Chat.Shared;
 using NUnit.Framework;
 
 namespace Nivara.Tests.Qwen;

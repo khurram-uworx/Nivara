@@ -1,6 +1,6 @@
 using Nivara.AutoDiff.Nn;
 using Nivara.AutoDiff.Serialization;
-using NivaraChat.Helpers;
+using Nivara.Samples.Chat.Helpers;
 
 namespace NivaraChat.Models;
 

@@ -2,7 +2,7 @@ using Microsoft.Extensions.AI;
 using Nivara.AI;
 using Nivara.AutoDiff;
 using Nivara.Samples;
-using NivaraChat.Shared;
+using Nivara.Samples.Chat.Shared;
 using System.Numerics;
 
 namespace NivaraChat.SmolLM;

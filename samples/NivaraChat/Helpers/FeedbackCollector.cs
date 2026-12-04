@@ -1,5 +1,6 @@
 using Microsoft.Extensions.AI;
 using Nivara.AutoDiff.Nn;
+using Nivara.Samples.Chat.Helpers;
 using NivaraChat.Training;
 
 namespace NivaraChat.Helpers;

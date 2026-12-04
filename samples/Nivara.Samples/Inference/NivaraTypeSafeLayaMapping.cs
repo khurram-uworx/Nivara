@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using TypeSafeAI;
 
-namespace NivaraInference;
+namespace Nivara.Samples.Inference;
 
 /// <summary>
 /// Pure, dependency-free mapping between the TypeSafe SDK surface and the Laya question/decision types.

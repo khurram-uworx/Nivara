@@ -1,3 +1,4 @@
+using Nivara.Samples.Inference;
 using Nivara.AI;
 using System.Diagnostics;
 using System.Text;

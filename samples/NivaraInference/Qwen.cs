@@ -1,3 +1,6 @@
+using Nivara.Samples.Inference;
+using QwenChatTemplate = Nivara.Samples.Inference.QwenChatTemplate;
+using QwenToolParser = Nivara.Samples.Inference.QwenToolParser;
 using Microsoft.ML.Tokenizers;
 using Nivara.AI;
 using Nivara.AutoDiff;

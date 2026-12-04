@@ -17,8 +17,8 @@ public class SilkQwenKvCacheTests
         int[] prompt = [1, 2, 3];
 
         using var session = SilkQwenSession.Open(QwenTestWeights.ToSilkConfig(config, 16), tensors);
-        var on = NivaraInference.QwenHelpers.GenerateSilk(session, config, prompt, 4, true);
-        var off = NivaraInference.QwenHelpers.GenerateSilk(session, config, prompt, 4, false);
+        var on = Nivara.Samples.Inference.QwenHelpers.GenerateSilk(session, config, prompt, 4, true);
+        var off = Nivara.Samples.Inference.QwenHelpers.GenerateSilk(session, config, prompt, 4, false);
 
         Assert.That(off, Is.EqualTo(on));
     }

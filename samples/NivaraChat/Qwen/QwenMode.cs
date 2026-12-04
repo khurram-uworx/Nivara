@@ -1,9 +1,10 @@
+using Nivara.Samples.Chat.Qwen;
 using Microsoft.Extensions.AI;
 using Nivara.AI;
 using Nivara.AutoDiff.Nn;
 using Nivara.Samples;
 using Nivara.Silk;
-using NivaraChat.Helpers;
+using Nivara.Samples.Chat.Helpers;
 using NivaraChat.Modes;
 using NivaraChat.Tools;
 using System.Diagnostics;

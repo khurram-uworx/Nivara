@@ -1,5 +1,5 @@
 using Nivara.AutoDiff.Nn;
-using NivaraChat.Helpers;
+using Nivara.Samples.Chat.Helpers;
 using System.ComponentModel;
 using System.Text.Json;
 

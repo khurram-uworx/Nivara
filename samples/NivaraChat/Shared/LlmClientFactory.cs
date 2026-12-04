@@ -1,3 +1,4 @@
+using Nivara.Samples.Chat.Modes;
 using Microsoft.Extensions.AI;
 using NivaraChat.Modes;
 using OpenAI;
