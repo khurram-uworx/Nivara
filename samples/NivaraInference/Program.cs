@@ -108,10 +108,10 @@ class Program
         // narrow paths exist on Silk (#1649) but not on CPU, so CPU narrow + compare must reject loudly (no silent misdispatch).
         "minilm" or "distilbert" or "distilbert_sst" => useSilk || mode is "" or "benchmark",
         "smollm" => true,
-        // Laya Silk compare has narrow runners; CPU compare and train (both devices) are F32-only.
+        // Laya compare has narrow runners on CPU and Silk; train (both devices) is F32-only.
         "laya" => mode switch
         {
-            "compare" => useSilk,
+            "compare" => true,
             "train" or "compare_diag" => false,
             _ => true,
         },
@@ -1129,7 +1129,13 @@ class Program
                     return Laya.RunGpu(F32(), modelDir, open);
                 }
                 if (mode == "train") return Laya.RunTrain(F32(), modelDir);
-                if (compare) return Laya.Compare(F32(), modelDir);
+                if (compare)
+                {
+                    if (bf16) return Laya.Compare<BFloat16, BFloat16>(tensorsBf16, modelDir, "BFloat16");
+                    if (layaNativeCpu) return Laya.Compare<float, Half>(tensorsHalf, modelDir, "native (F16 storage, F32 compute)");
+                    if (fp16) return Laya.Compare<Half, Half>(tensorsHalf, modelDir, "Half");
+                    return Laya.Compare<float, float>(F32(), modelDir, "F32");
+                }
                 if (bf16) return Laya.Run<BFloat16, BFloat16>(tensorsBf16, modelDir, mode, "BFloat16");
                 if (layaNativeCpu) return Laya.Run<float, Half>(tensorsHalf, modelDir, mode, "native (F16 storage, F32 compute)");
                 if (fp16) return Laya.Run<Half, Half>(tensorsHalf, modelDir, mode, "Half");
