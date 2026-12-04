@@ -190,6 +190,8 @@ public class QwenNativeCheckpointTests
     [Test]
     public void NativeGeneration_MatchesWidenedF32Path()
     {
+        QwenCheckpoint.RequireCheckpoint();
+
         // Build the widened (F32) model from the same checkpoint, once.
         var f32Tensors = SafeTensorsLoader.Read<float>(QwenCheckpoint.ModelPath);
         var f32Model = LlamaLoader.Load<float, float>(Config, f32Tensors);
@@ -222,6 +224,8 @@ public class QwenNativeCheckpointTests
     [Test]
     public void NativeModel_GreedyToolLoop_MatchesTorchGeneratedIds()
     {
+        QwenCheckpoint.RequireCheckpoint();
+
         var idsPath = Path.Combine(QwenCheckpoint.ModelDir, "qwen_tool_ids_py.bin");
         var promptIdsPath = Path.Combine(QwenCheckpoint.ModelDir, "qwen_tool_prompt_ids.bin");
         if (!File.Exists(idsPath) || !File.Exists(promptIdsPath))
@@ -241,6 +245,8 @@ public class QwenNativeCheckpointTests
     [Test]
     public void NativeModel_GreedyFinalAnswer_SemanticParityAndFinalLogitsWithinTolerance()
     {
+        QwenCheckpoint.RequireCheckpoint();
+
         var idsPath = Path.Combine(QwenCheckpoint.ModelDir, "qwen_tool_ids_py.bin");
         var finalPromptIdsPath = Path.Combine(QwenCheckpoint.ModelDir, "qwen_tool_final_prompt_ids.bin");
         var logitsPath = Path.Combine(QwenCheckpoint.ModelDir, "qwen_tool_logits_py.bin");
