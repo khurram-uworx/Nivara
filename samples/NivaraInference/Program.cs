@@ -108,7 +108,14 @@ class Program
         // narrow paths exist on Silk (#1649) but not on CPU, so CPU narrow + compare must reject loudly (no silent misdispatch).
         "minilm" or "distilbert" or "distilbert_sst" => useSilk || mode is "" or "benchmark",
         "smollm" => true,
-        "laya" or "modernbert" => mode is not ("compare" or "compare_diag"),
+        // Laya Silk compare has narrow runners; CPU compare and train (both devices) are F32-only.
+        "laya" => mode switch
+        {
+            "compare" => useSilk,
+            "train" or "compare_diag" => false,
+            _ => true,
+        },
+        "modernbert" => mode is not ("compare" or "compare_diag"),
         "qwen" => mode is "benchmark" or "distill" || synthetic,
         // Vision narrow compare is supported on Silk; compare_diag runs the F32 diag path.
         "mobilenet_v2" or "resnet18" => useSilk && mode is not "compare_diag",
