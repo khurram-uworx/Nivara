@@ -1,4 +1,4 @@
-using NivaraClassifier;
+using Nivara.Samples.Classification;
 using NUnit.Framework;
 
 namespace Nivara.Tests.Samples;

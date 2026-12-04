@@ -1,5 +1,5 @@
-using NivaraChat.Helpers;
-using NivaraChat.Modes;
+using Nivara.Samples.Chat.Helpers;
+using Nivara.Samples.Chat.Modes;
 using NUnit.Framework;
 using System.Text.Json;
 

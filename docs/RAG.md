@@ -99,7 +99,7 @@ Each chunk carries `ChunkId = "{relativePath}#{ordinal}"` — a positional ident
 ordinal is on purpose: judge labels key on `path#ordinal`, so any docs edit that renumbers
 chunks invalidates labels, and the coverage gate (Section 6) catches it.
 
-Relevant code: `samples/NivaraChat/Helpers/MultiViewChunk.cs`,
+Relevant code: `samples/Nivara.Samples/Chat/Helpers/MultiViewChunk.cs`,
 `MultiViewChunker.ChunkMarkdown`.
 
 ## 3. Multi-view indexing
@@ -112,7 +112,7 @@ The index is cached to Parquet keyed by a content hash + chunker version + chunk
 backend. `MultiViewIndex.DiscoverCorpusFiles` produces a canonical, path-sorted file list
 (README inserted in sort order) so the hash is order-independent and rename-aware.
 
-Relevant code: `samples/NivaraChat/Helpers/MultiViewIndex.cs`,
+Relevant code: `samples/Nivara.Samples/Chat/Helpers/MultiViewIndex.cs`,
 `MultiViewIndexCache.cs`, `RagIndexCache.ComputeContentHash(mdFiles, repoRoot)`.
 
 Nivara APIs used: `NivaraFrame`, `NivaraColumn<T>`, `TensorPrimitives` (via MiniLM),
@@ -138,7 +138,7 @@ pooled row has at least one scored view.
 arithmetic via `MaskedFusion.Apply`, so the number a reader sees in `--rag-multiview` is
 the number the model optimizes.
 
-Relevant code: `samples/NivaraChat/Helpers/MultiViewScoring.cs`,
+Relevant code: `samples/Nivara.Samples/Chat/Helpers/MultiViewScoring.cs`,
 `RetrievalTrainer.MaskedFusion`.
 
 ## 5. Making it differentiable (AutoDiff)
@@ -166,7 +166,7 @@ Nivara APIs used: `Module<T>`, `Parameter<T>`, `ReverseGradTensor`, `GradNode`,
 `Loss<T>` / `BCEWithLogitsLoss`, `SGD`/`Adam`/`AdamW`, `TrainingLoop`,
 `Module<T>.StateDict` / `LoadStateDict`.
 
-Relevant code: `samples/NivaraChat/Helpers/RetrievalTrainer.cs`.
+Relevant code: `samples/Nivara.Samples/Chat/Helpers/RetrievalTrainer.cs`.
 
 ## 6. Training data and labels
 
@@ -199,7 +199,7 @@ silently shrinks the relevant set and lowers every ranker; the gate makes it lou
 Split: 80/10/10 by an FNV-1a hash of the query string with the seed mixed in
 (`QuerySplit`), because `string.GetHashCode()` is randomized per process.
 
-Relevant code: `samples/NivaraChat/Helpers/RetrievalTrainingData.cs`,
+Relevant code: `samples/Nivara.Samples/Chat/Helpers/RetrievalTrainingData.cs`,
 `RetrievalLabels.cs`.
 
 ## 7. Reproducibility and baselines (916-A)
@@ -233,7 +233,7 @@ Regeneration: `--regenerate <queries|judge|all>` rebuilds label artifacts determ
 (sorted rows, LF, no BOM, single trailing newline), with a provenance header on
 `relevance.tsv` and a manifest for `all`. Refuses to overwrite without `--force`.
 
-Relevant code: `samples/NivaraChat/Helpers/RetrievalEvaluation.cs`,
+Relevant code: `samples/Nivara.Samples/Chat/Helpers/RetrievalEvaluation.cs`,
 `MultiViewIndex.cs`, `RagIndexCache.cs`.
 
 ## 8. Evaluation
@@ -302,19 +302,19 @@ Key flags: `--labels`, `--seed`, `--k`, `--max-queries`, `--max-examples`, `--he
 
 ## 11. References
 
-- `samples/NivaraChat/Helpers/MultiViewChunk.cs`, `MultiViewChunker` — chunking.
-- `samples/NivaraChat/Helpers/MultiViewIndex.cs`, `MultiViewIndexCache.cs` — indexing,
+- `samples/Nivara.Samples/Chat/Helpers/MultiViewChunk.cs`, `MultiViewChunker` — chunking.
+- `samples/Nivara.Samples/Chat/Helpers/MultiViewIndex.cs`, `MultiViewIndexCache.cs` — indexing,
   `CorpusIdentity`, `DiscoverCorpusFiles`.
-- `samples/NivaraChat/Helpers/MultiViewScoring.cs` — scoring and fusion.
-- `samples/NivaraChat/Helpers/RetrievalTrainer.cs` — differentiable fusion, losses,
+- `samples/Nivara.Samples/Chat/Helpers/MultiViewScoring.cs` — scoring and fusion.
+- `samples/Nivara.Samples/Chat/Helpers/RetrievalTrainer.cs` — differentiable fusion, losses,
   training loop.
-- `samples/NivaraChat/Helpers/RetrievalTrainingData.cs`, `RetrievalLabels.cs` — data,
+- `samples/Nivara.Samples/Chat/Helpers/RetrievalTrainingData.cs`, `RetrievalLabels.cs` — data,
   labels, split.
-- `samples/NivaraChat/Helpers/RetrievalEvaluation.cs` — metrics, baseline.
-- `samples/NivaraChat/Helpers/RagIndexCache.cs`, `RagEvalLabels.cs`,
+- `samples/Nivara.Samples/Chat/Helpers/RetrievalEvaluation.cs` — metrics, baseline.
+- `samples/Nivara.Samples/Chat/Helpers/RagIndexCache.cs`, `RagEvalLabels.cs`,
   `EvalGroundTruth.cs` — corpus hash, judge labels, auto labels.
 - `samples/NivaraChat/Modes/RagLearnMode.cs`, `RagEvalMode.cs` — mode runners.
-- `samples/NivaraChat/Program.cs`, `Modes/ModeContext.cs` — CLI plumbing.
+- `samples/NivaraChat/Program.cs`, `samples/Nivara.Samples/Chat/Modes/ModeContext.cs` — CLI plumbing.
 
 Nivara core APIs exercised: `NivaraFrame`, `NivaraColumn<T>`, `TensorPrimitives`,
 `Module<T>`, `Parameter<T>`, `ReverseGradTensor`, `ReverseGradOperations`,

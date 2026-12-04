@@ -3,7 +3,7 @@ using Nivara.AutoDiff.Nn.Functional;
 using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Utilities;
 using Nivara.Silk;
-using NivaraChat.Transformer;
+using Nivara.Samples.Chat.Transformer;
 using NUnit.Framework;
 
 namespace Nivara.Tests.Gpu;

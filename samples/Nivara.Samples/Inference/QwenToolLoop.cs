@@ -3,7 +3,7 @@ using Nivara.Samples;
 using Nivara.Silk;
 using System.Numerics;
 
-namespace NivaraInference;
+namespace Nivara.Samples.Inference;
 
 /// <summary>
 /// Result of a single Silk Qwen weather-tool loop (tool-call turn + tool execution + final answer).

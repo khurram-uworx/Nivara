@@ -15,8 +15,5 @@
     <PackageReference Include="TypeSafeAI" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Remove="QwenTooling.cs" />
-  </ItemGroup>
 
 </Project>

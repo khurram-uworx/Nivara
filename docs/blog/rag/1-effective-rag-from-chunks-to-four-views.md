@@ -226,13 +226,13 @@ without assuming anything about the retrieval failure.
 
 ### Source references
 
-- `samples/NivaraChat/Helpers/MultiViewScoring.cs::MultiViewScoring.BuildFrame()` — builds
+- `samples/Nivara.Samples/Chat/Helpers/MultiViewScoring.cs::MultiViewScoring.BuildFrame()` — builds
   the convention frame with 4 view columns + coherence.
-- `samples/NivaraChat/Helpers/MultiViewScoring.cs::MultiViewScoring.Fuse(ViewScores,FusionWeights)` —
+- `samples/Nivara.Samples/Chat/Helpers/MultiViewScoring.cs::MultiViewScoring.Fuse(ViewScores,FusionWeights)` —
   the one fusion arithmetic every reader, trainer and evaluator agree on.
-- `samples/NivaraChat/Helpers/MultiViewChunk.cs::MultiViewChunker.ChunkMarkdown()` —
+- `samples/Nivara.Samples/Chat/Helpers/MultiViewChunk.cs::MultiViewChunker.ChunkMarkdown()` —
   section-scoped, fence-aware chunker.
-- `samples/NivaraChat/Helpers/MultiViewIndex.cs::MultiViewIndex.BuildAsync()` — chunk,
+- `samples/Nivara.Samples/Chat/Helpers/MultiViewIndex.cs::MultiViewIndex.BuildAsync()` — chunk,
   dedup views, embed 4 views, optional cache.
 - `docs/EMBEDDINGS.md` — "Multiple views of the same corpus" (the convention).
 - `samples/NivaraChat/README.md` — the `--rag-multiview` mode spec.

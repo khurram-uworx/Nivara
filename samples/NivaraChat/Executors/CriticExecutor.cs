@@ -1,6 +1,6 @@
 using Microsoft.Agents.AI.Workflows;
 using Nivara.AutoDiff.Nn;
-using NivaraChat.Helpers;
+using Nivara.Samples.Chat.Helpers;
 using System.Text.Json;
 
 namespace NivaraChat.Executors;

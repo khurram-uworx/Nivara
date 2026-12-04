@@ -1,6 +1,6 @@
 using Nivara.AutoDiff;
 using Nivara.Silk;
-using NivaraChat.Transformer;
+using Nivara.Samples.Chat.Transformer;
 using NUnit.Framework;
 
 namespace Nivara.Tests.Gpu;

@@ -1,4 +1,4 @@
-using NivaraChat.Helpers;
+using Nivara.Samples.Chat.Helpers;
 using NUnit.Framework;
 
 namespace Nivara.Tests.Samples;
@@ -140,6 +140,153 @@ public class RagEvalLabelsTests
             Assert.That(RagEvalMetrics.RecallAtK(retrieved, relevant, 3), Is.EqualTo(1.0).Within(1e-9));
             Assert.That(RagEvalMetrics.Mrr(retrieved, relevant), Is.EqualTo(1.0).Within(1e-9));
             Assert.That(RagEvalMetrics.NdcgAtK(retrieved, grades, 3), Is.GreaterThan(0.9));
+        });
+    }
+
+    [Test]
+    public void Fixture_OfflineGoldenAcceptance_EvaluatesWithStableMetrics()
+    {
+        var repoRoot = FindRepoRoot();
+        var evalDir = Path.Combine(repoRoot, "samples", "data", "nivarachat", "eval");
+        var labelsPath = Path.Combine(evalDir, "fixture-relevance.tsv");
+        var queriesPath = Path.Combine(evalDir, "fixture-queries.tsv");
+        var foldsPath = Path.Combine(evalDir, "fixture-folds.tsv");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(File.Exists(labelsPath), Is.True, $"Missing fixture: {labelsPath}");
+            Assert.That(File.Exists(queriesPath), Is.True, $"Missing fixture: {queriesPath}");
+            Assert.That(File.Exists(foldsPath), Is.True, $"Missing fixture: {foldsPath}");
+        });
+
+        // Labels/provenance (deterministic judge-compatible schema).
+        var cache = RagEvalLabels.Load(labelsPath);
+        Assert.That(cache.Provenance, Is.Not.Null);
+        cache.Provenance!.ValidateRequired();
+        Assert.Multiple(() =>
+        {
+            Assert.That(cache.Provenance.SchemaVersion, Is.EqualTo(RagEvalProvenance.CurrentSchemaVersion));
+            Assert.That(cache.Provenance.PromptVersion, Is.EqualTo(RagEvalJudge.PromptVersion));
+            Assert.That(cache.Provenance.Model, Is.EqualTo("fixture-model"));
+            Assert.That(cache.Provenance.Runs, Is.EqualTo(1));
+            Assert.That(cache.Provenance.Seed, Is.EqualTo(42));
+            Assert.That(cache.Provenance.CorpusFingerprint, Is.EqualTo("fixture-corpus-fingerprint"));
+        });
+
+        // Queries (deterministic fixture query set).
+        var queries = EvalGroundTruth.Load(queriesPath);
+        Assert.That(queries.Select(q => q.Query).ToArray(), Is.EqualTo(new[]
+        {
+            "what is column storage?",
+            "how does null mask work?",
+            "what is query frame?",
+        }));
+        Assert.That(queries.All(q => string.Equals(q.Stratum, "auto", StringComparison.Ordinal)), Is.True);
+
+        // Fold/split assignment (persisted deterministic fixture assignment).
+        var foldRows = File.ReadAllLines(foldsPath)
+            .Where(l => !string.IsNullOrWhiteSpace(l))
+            .Select(l => l.TrimEnd('\r'))
+            .ToList();
+        Assert.That(foldRows[0], Is.EqualTo("query\tsplit\tfold"));
+        Assert.That(foldRows.Skip(1).ToArray(), Is.EqualTo(new[]
+        {
+            "what is column storage?\ttrain\t0",
+            "how does null mask work?\ttest\t1",
+            "what is query frame?\tvalidation\t2",
+        }));
+
+        // Offline golden acceptance: equivalent eval helper path over the fixture.
+        // Uses the same deterministic metric helper as RagEvalMode (ComputeConfigMetrics) with
+        // no embedding/index/Ollama dependency.
+        var perQuery = new List<(string Query, string Split, Dictionary<string, ConfigMetrics> Metrics)>();
+        foreach (var query in queries)
+        {
+            var labelMap = cache.Labels[query.Query];
+            var grades = labelMap.ToDictionary(kv => kv.Key, kv => kv.Value.Grade, StringComparer.Ordinal);
+            var best = labelMap
+                .OrderByDescending(kv => kv.Value.Grade)
+                .ThenBy(kv => kv.Key, StringComparer.Ordinal)
+                .Select(kv => kv.Key)
+                .ToList();
+            var worst = ((IEnumerable<string>)best).Reverse().ToList();
+            var withUnlabeled = best.Take(1).Concat(new[] { "missing.md#999" }).Concat(best.Skip(1)).ToList();
+
+            var retrievedByConfig = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+            {
+                ["best"] = best,
+                ["worst"] = worst,
+                ["best+unlabeled"] = withUnlabeled,
+            };
+
+            var metrics = RagEvalMetrics.ComputeConfigMetrics(retrievedByConfig, grades, labelMap, topK: best.Count);
+            var split = foldRows.Skip(1)
+                .Select(line => line.Split('\t'))
+                .Where(parts => parts.Length >= 3 && string.Equals(parts[0], query.Query, StringComparison.Ordinal))
+                .Select(parts => parts[1])
+                .Single();
+            perQuery.Add((query.Query, split, metrics));
+        }
+
+        Assert.That(perQuery.Count, Is.EqualTo(3));
+
+        var q1 = perQuery.Single(r => r.Query == "what is column storage?").Metrics;
+        Assert.Multiple(() =>
+        {
+            Assert.That(q1["best"].Precision, Is.EqualTo(1.0).Within(1e-12));
+            Assert.That(q1["best"].Recall, Is.EqualTo(1.0).Within(1e-12));
+            Assert.That(q1["best"].Mrr, Is.EqualTo(1.0).Within(1e-12));
+            Assert.That(q1["best"].Ndcg, Is.EqualTo(1.0).Within(1e-12));
+            Assert.That(q1["best"].UnlabeledHits, Is.EqualTo(0));
+
+            Assert.That(q1["worst"].Precision, Is.EqualTo(1.0).Within(1e-12));
+            Assert.That(q1["worst"].Recall, Is.EqualTo(1.0).Within(1e-12));
+            Assert.That(q1["worst"].Mrr, Is.EqualTo(1.0).Within(1e-12));
+            Assert.That(q1["worst"].Ndcg, Is.EqualTo(0.7967075809905068).Within(1e-12));
+            Assert.That(q1["worst"].UnlabeledHits, Is.EqualTo(0));
+
+            Assert.That(q1["best+unlabeled"].UnlabeledHits, Is.EqualTo(1));
+            Assert.That(q1["best+unlabeled"].Precision, Is.EqualTo(0.5).Within(1e-12));
+            Assert.That(q1["best+unlabeled"].Recall, Is.EqualTo(0.5).Within(1e-12));
+            Assert.That(q1["best+unlabeled"].Mrr, Is.EqualTo(1.0).Within(1e-12));
+            Assert.That(q1["best+unlabeled"].Ndcg, Is.EqualTo(0.82623465712856003).Within(1e-12));
+        });
+
+        var q2 = perQuery.Single(r => r.Query == "how does null mask work?").Metrics;
+        Assert.Multiple(() =>
+        {
+            Assert.That(q2["best"].Precision, Is.EqualTo(0.5).Within(1e-12));
+            Assert.That(q2["best"].Recall, Is.EqualTo(1.0).Within(1e-12));
+            Assert.That(q2["best"].Mrr, Is.EqualTo(1.0).Within(1e-12));
+            Assert.That(q2["best"].Ndcg, Is.EqualTo(1.0).Within(1e-12));
+
+            Assert.That(q2["worst"].Precision, Is.EqualTo(0.5).Within(1e-12));
+            Assert.That(q2["worst"].Recall, Is.EqualTo(1.0).Within(1e-12));
+            Assert.That(q2["worst"].Mrr, Is.EqualTo(0.5).Within(1e-12));
+            Assert.That(q2["worst"].Ndcg, Is.EqualTo(0.6309297535714575).Within(1e-12));
+        });
+
+        var q3 = perQuery.Single(r => r.Query == "what is query frame?").Metrics;
+        Assert.Multiple(() =>
+        {
+            Assert.That(q3["best"].Precision, Is.EqualTo(1.0).Within(1e-12));
+            Assert.That(q3["best"].Recall, Is.EqualTo(1.0).Within(1e-12));
+            Assert.That(q3["best"].Mrr, Is.EqualTo(1.0).Within(1e-12));
+            Assert.That(q3["best"].Ndcg, Is.EqualTo(1.0).Within(1e-12));
+            Assert.That(q3["worst"].Ndcg, Is.EqualTo(1.0).Within(1e-12));
+        });
+
+        // Aggregate shape over fixture (deterministic, no external dependency).
+        var avgBestNdcg = perQuery.Average(r => r.Metrics["best"].Ndcg);
+        var avgWorstNdcg = perQuery.Average(r => r.Metrics["worst"].Ndcg);
+        Assert.Multiple(() =>
+        {
+            Assert.That(avgBestNdcg, Is.EqualTo(1.0).Within(1e-12));
+            Assert.That(avgWorstNdcg, Is.EqualTo(0.8092124448539881).Within(1e-12));
+            Assert.That(avgBestNdcg, Is.GreaterThan(avgWorstNdcg));
+            Assert.That(perQuery.Single(r => r.Split == "train").Query, Is.EqualTo("what is column storage?"));
+            Assert.That(perQuery.Single(r => r.Split == "test").Query, Is.EqualTo("how does null mask work?"));
+            Assert.That(perQuery.Single(r => r.Split == "validation").Query, Is.EqualTo("what is query frame?"));
         });
     }
 

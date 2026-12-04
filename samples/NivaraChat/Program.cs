@@ -1,7 +1,10 @@
-using NivaraChat.Modes;
 using NivaraChat.Qwen;
-using NivaraChat.SmolLM;
 using NivaraChat.Transformer;
+using Nivara.Samples.Chat.Modes;
+using NivaraChat.Modes;
+using Nivara.Samples.Chat.Qwen;
+using NivaraChat.SmolLM;
+using Nivara.Samples.Chat.Transformer;
 
 const string DefaultOllamaUrl = "http://localhost:11434";
 const string DefaultModel = "llama3.2";

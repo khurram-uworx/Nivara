@@ -1,3 +1,4 @@
+using Nivara.Samples.Classification;
 namespace NivaraClassifier;
 
 public static class DataGenerator

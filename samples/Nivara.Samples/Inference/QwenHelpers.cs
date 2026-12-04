@@ -4,7 +4,7 @@ using Nivara.Samples;
 using Nivara.Silk;
 using System.Numerics;
 
-namespace NivaraInference;
+namespace Nivara.Samples.Inference;
 
 /// <summary>
 /// Narrow reusable Qwen/sample helpers promoted from NivaraInference so Nivara.Tests

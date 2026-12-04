@@ -267,12 +267,12 @@ to remember one number from the whole notebook, it is still the init parity:
 
 - `samples/NivaraChat/Modes/RagAdaptiveMode.cs`
 - `samples/NivaraChat/Modes/RagAdaptiveEvalMode.cs`
-- `samples/NivaraChat/Helpers/RetrievalEvaluation.cs::RetrievalEvaluation.Compare()`
-- `samples/NivaraChat/Helpers/MultiViewIndex.cs::MultiViewIndex.BuildAsync()`
-- `samples/NivaraChat/Helpers/MultiViewScoring.cs::MultiViewScoring.Fuse()`
-- `samples/NivaraChat/Helpers/RetrievalTrainer.cs::RetrievalTrainer.Train()`
-- `samples/NivaraChat/Helpers/RetrievalLabels.cs::RetrievalLabels.Accepts`
-- `samples/NivaraChat/Helpers/RetrievalLabels.cs::RetrievalLabels.MinimumCoverage`
+- `samples/Nivara.Samples/Chat/Helpers/RetrievalEvaluation.cs::RetrievalEvaluation.Compare()`
+- `samples/Nivara.Samples/Chat/Helpers/MultiViewIndex.cs::MultiViewIndex.BuildAsync()`
+- `samples/Nivara.Samples/Chat/Helpers/MultiViewScoring.cs::MultiViewScoring.Fuse()`
+- `samples/Nivara.Samples/Chat/Helpers/RetrievalTrainer.cs::RetrievalTrainer.Train()`
+- `samples/Nivara.Samples/Chat/Helpers/RetrievalLabels.cs::RetrievalLabels.Accepts`
+- `samples/Nivara.Samples/Chat/Helpers/RetrievalLabels.cs::RetrievalLabels.MinimumCoverage`
 - `docs/RAG.md` — Sections 10 (adaptive decision loop) and 7 (reproducibility)
 - `docs/EMBEDDINGS.md` — "Multiple views of the same corpus"
 

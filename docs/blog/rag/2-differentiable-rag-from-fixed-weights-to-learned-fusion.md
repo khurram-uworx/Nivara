@@ -277,14 +277,14 @@ retrieval engineering is the start of more, not the end.
 
 ### Source references
 
-- `samples/NivaraChat/Helpers/MultiViewScoring.cs::MultiViewScoring.Fuse(ViewScores,FusionWeights)`
-- `samples/NivaraChat/Helpers/RetrievalTrainer.cs::RetrievalTrainer.Train()`
-- `samples/NivaraChat/Helpers/RetrievalTrainer.cs::FusionModel`
-- `samples/NivaraChat/Helpers/RetrievalTrainer.cs::GatedFusionModel`
-- `samples/NivaraChat/Helpers/RetrievalTrainingData.cs::CandidatePool.Select()`
-- `samples/NivaraChat/Helpers/RetrievalTrainingData.cs::QuerySplit.Create()`
-- `samples/NivaraChat/Helpers/RetrievalEvaluation.cs::RetrievalEvaluation.Compare()`
-- `samples/NivaraChat/Helpers/MultiViewIndex.cs::MultiViewIndex.BuildAsync()`
+- `samples/Nivara.Samples/Chat/Helpers/MultiViewScoring.cs::MultiViewScoring.Fuse(ViewScores,FusionWeights)`
+- `samples/Nivara.Samples/Chat/Helpers/RetrievalTrainer.cs::RetrievalTrainer.Train()`
+- `samples/Nivara.Samples/Chat/Helpers/RetrievalTrainer.cs::FusionModel`
+- `samples/Nivara.Samples/Chat/Helpers/RetrievalTrainer.cs::GatedFusionModel`
+- `samples/Nivara.Samples/Chat/Helpers/RetrievalTrainingData.cs::CandidatePool.Select()`
+- `samples/Nivara.Samples/Chat/Helpers/RetrievalTrainingData.cs::QuerySplit.Create()`
+- `samples/Nivara.Samples/Chat/Helpers/RetrievalEvaluation.cs::RetrievalEvaluation.Compare()`
+- `samples/Nivara.Samples/Chat/Helpers/MultiViewIndex.cs::MultiViewIndex.BuildAsync()`
 - `docs/EMBEDDINGS.md` (multiple views, fusion, mask, code citation)
 - `samples/data/nivarachat/eval/relevance-fixture.tsv` (generated, gitignored)
 

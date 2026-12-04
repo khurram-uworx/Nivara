@@ -1,6 +1,7 @@
+using Nivara.Samples.Chat.Modes;
 using Microsoft.Extensions.AI;
 using Nivara.Samples;
-using NivaraChat.Helpers;
+using Nivara.Samples.Chat.Helpers;
 using System.Numerics.Tensors;
 
 namespace NivaraChat.Modes;

@@ -245,11 +245,11 @@ say nothing.
 
 Each view lands in the same convention frame as a `float[]` column, so the
 existing kernel does the work:
-`samples/NivaraChat/Helpers/MultiViewScoring.cs::MultiViewScoring.BuildFrame()`
+`samples/Nivara.Samples/Chat/Helpers/MultiViewScoring.cs::MultiViewScoring.BuildFrame()`
 assembles metadata plus the four vector columns plus a Content/Title coherence
 column in one `NivaraFrame.Create(...)` call (a `float[]` column cannot be added
 with `WithColumn`), and
-`samples/NivaraChat/Helpers/MultiViewScoring.cs::MultiViewScoring.Rank()` scores
+`samples/Nivara.Samples/Chat/Helpers/MultiViewScoring.cs::MultiViewScoring.Rank()` scores
 each view with `NivaraFrame.RowCosineSimilarity()`.
 
 Fusion is **late** and **per row**: the four scores are combined with weights
@@ -259,7 +259,7 @@ not penalized for its missing view. A missing view is dropped from fusion, from
 missing — a zero-magnitude vector makes `TensorPrimitives.CosineSimilarity`
 return `NaN`, which must never poison the fused score. Weights default to
 0.5 Content / 0.2 Section / 0.2 Title / 0.1 Code and can be overridden through
-`samples/NivaraChat/Helpers/MultiViewScoring.cs::FusionWeights.TryParse()`.
+`samples/Nivara.Samples/Chat/Helpers/MultiViewScoring.cs::FusionWeights.TryParse()`.
 
 The winning view is named per hit (`BestSpace`, ties broken in declaration order:
 Content, Title, Section, Code), and the widest disagreement between Content and
@@ -268,12 +268,12 @@ measured from the query's top fused score (Near ≤ 0.02, Distinct ≤ 0.08,
 else Weak); agreement bands are the same kind of absolute difference (Agree ≤
 0.05, Mild ≤ 0.15, else Strong). Chunks with fewer than two scored views land
 in an `InsufficientViews` bucket instead of being counted as agreement — see
-`samples/NivaraChat/Helpers/MultiViewExplorer.cs::MultiViewExplorer.Bucketize()`.
+`samples/Nivara.Samples/Chat/Helpers/MultiViewExplorer.cs::MultiViewExplorer.Bucketize()`.
 
 Two practical notes. Titles and sections repeat heavily, so view texts are
 deduplicated before embedding — a full-corpus run embeds roughly 2,000 unique
 texts rather than one per chunk per view, which is what
-`samples/NivaraChat/Helpers/MultiViewIndex.cs::MultiViewIndex.BuildAsync()` does.
+`samples/Nivara.Samples/Chat/Helpers/MultiViewIndex.cs::MultiViewIndex.BuildAsync()` does.
 And MiniLM truncates at 128 tokens on both backends, so a long Content or Code
 view loses its tail; the mode reports retrieval signal only and calls no LLM.
 
@@ -289,9 +289,9 @@ missing views excluded from fusion, BestSpace, and divergence) remain important.
 The multi-view index has its own cache type with its own `SchemaVersion` and a
 `ChunkerVersion` salt in both the file hash and the manifest, so it can never be
 mistaken for the single-view cache described above:
-`samples/NivaraChat/Helpers/MultiViewIndexCache.cs::MultiViewIndexCache.TrySave()`
+`samples/Nivara.Samples/Chat/Helpers/MultiViewIndexCache.cs::MultiViewIndexCache.TrySave()`
 writes metadata plus the four prefixed dimension blocks as one Parquet, and
-`samples/NivaraChat/Helpers/MultiViewIndexCache.cs::MultiViewIndexCache.IsValid()`
+`samples/Nivara.Samples/Chat/Helpers/MultiViewIndexCache.cs::MultiViewIndexCache.IsValid()`
 rejects a cache whose footer does not hold one dimension block per view.
 
 ### Learning the fusion weights
@@ -315,7 +315,7 @@ Initializing `theta = ln(0.5, 0.2, 0.2, 0.1)` makes `softmax(theta)` return the 
 because those four numbers sum to one, so an untrained model is numerically the #914 baseline. That
 parity is the point: it makes a measured delta attributable to learning rather than to a different
 fusion formula, and both the model and the mode assert it
-(`samples/NivaraChat/Helpers/RetrievalTrainer.cs::FusionModel`).
+(`samples/Nivara.Samples/Chat/Helpers/RetrievalTrainer.cs::FusionModel`).
 
 The query gate is a mixture of the four cosine scorers. Its default feature vector is each view's
 mean and max cosine over the candidate pool, 8 features to 4 logits, 36 parameters; the gate weight
@@ -325,14 +325,14 @@ comparison, and 36 parameters is the size expected to survive roughly a hundred 
 
 The loss is listwise softmax cross-entropy against a `2^grade` target, normalized per query, so
 grade 2 outranks 1 outranks 0 and a query contributes one graph
-(`samples/NivaraChat/Helpers/RetrievalTrainer.cs::RetrievalTrainer.Train()`). `--loss pairwise`
+(`samples/Nivara.Samples/Chat/Helpers/RetrievalTrainer.cs::RetrievalTrainer.Train()`). `--loss pairwise`
 selects a logistic loss over ordered pairs instead. Both are gather-free, which is a constraint
 rather than a preference: `ReverseGradOperations` has no row-gather op, so the listwise path uses
 `LogSoftmax` and the pairwise path multiplies a constant ±1 selector matrix.
 
 Candidate generation is deliberately weight-agnostic: the pool is the union of each view's own
 top-K plus every labeled positive
-(`samples/NivaraChat/Helpers/RetrievalTrainingData.cs::CandidatePool.Select()`). Drawing the pool
+(`samples/Nivara.Samples/Chat/Helpers/RetrievalTrainingData.cs::CandidatePool.Select()`). Drawing the pool
 from the fixed baseline's top-K would let the baseline choose its own competitors.
 
 Labels come from three sources, and the difference matters for what the numbers mean. The default is
@@ -346,10 +346,10 @@ label file shrinks the relevant set and lowers every ranker without any of them 
 Checkpoint selection uses validation nDCG@K with patience and the test split is scored once at the
 end; the split itself hashes the query string with FNV-1a because `string.GetHashCode()` is
 randomized per process and would make two reports incomparable
-(`samples/NivaraChat/Helpers/RetrievalTrainingData.cs::QuerySplit.Create()`). The paired comparison
+(`samples/Nivara.Samples/Chat/Helpers/RetrievalTrainingData.cs::QuerySplit.Create()`). The paired comparison
 is the same one `--rag-eval` already reports — per-query nDCG, win/loss/tie, a sign test and Cohen's
 d — so neither a small consistent win nor a large noisy one is mistaken for the other
-(`samples/NivaraChat/Helpers/RetrievalEvaluation.cs::RetrievalEvaluation.Compare()`).
+(`samples/Nivara.Samples/Chat/Helpers/RetrievalEvaluation.cs::RetrievalEvaluation.Compare()`).
 
 Two behaviours are stated rather than implied. A learned model that loses on held-out queries is a
 valid outcome, so the mode prints the comparison and does not claim a win. And a two-sided sign test

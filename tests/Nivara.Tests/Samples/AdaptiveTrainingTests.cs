@@ -1,5 +1,5 @@
 using Nivara.AI;
-using NivaraChat.Helpers;
+using Nivara.Samples.Chat.Helpers;
 using NUnit.Framework;
 
 namespace Nivara.Tests.Samples;

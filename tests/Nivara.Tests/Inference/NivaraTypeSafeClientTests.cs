@@ -1,5 +1,5 @@
 using Nivara.AI;
-using NivaraInference;
+using Nivara.Samples.Inference;
 using NUnit.Framework;
 using TypeSafeAI;
 

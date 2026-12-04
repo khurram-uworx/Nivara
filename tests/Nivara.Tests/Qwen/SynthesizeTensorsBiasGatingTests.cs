@@ -5,7 +5,7 @@ namespace Nivara.Tests.Qwen;
 
 /// <summary>
 /// Regression tests pinning the bias-gating behavior of
-/// <see cref="NivaraInference.QwenHelpers.SynthesizeTensors"/> introduced in #426: q/k/v biases are emitted only
+/// <see cref="Nivara.Samples.Inference.QwenHelpers.SynthesizeTensors"/> introduced in #426: q/k/v biases are emitted only
 /// when <see cref="LlamaConfig.AttentionBias"/> is true (Qwen-style), and absent otherwise
 /// (SmolLM/Llama-style). Both synthesized checkpoints must load via
 /// <see cref="LlamaLoader"/> with the matching <c>qkvBias</c>.
@@ -39,7 +39,7 @@ public class SynthesizeTensorsBiasGatingTests
     [Test]
     public void SynthesizeTensors_SmolLM_EmitsNoQkvBiasKeys()
     {
-        var tensors = NivaraInference.QwenHelpers.SynthesizeTensors(SmolLMConfig());
+        var tensors = Nivara.Samples.Inference.QwenHelpers.SynthesizeTensors(SmolLMConfig());
 
         Assert.That(tensors.Keys.Any(k => k.Contains("self_attn.q_proj.bias")), Is.False,
             "SmolLM synthesis must not emit q_proj.bias");
@@ -52,7 +52,7 @@ public class SynthesizeTensorsBiasGatingTests
     [Test]
     public void SynthesizeTensors_Qwen_EmitsQkvBiasKeys()
     {
-        var tensors = NivaraInference.QwenHelpers.SynthesizeTensors(QwenConfig());
+        var tensors = Nivara.Samples.Inference.QwenHelpers.SynthesizeTensors(QwenConfig());
 
         Assert.That(tensors.ContainsKey("model.layers.0.self_attn.q_proj.bias"), Is.True,
             "Qwen synthesis must emit q_proj.bias");
@@ -65,12 +65,12 @@ public class SynthesizeTensorsBiasGatingTests
     [Test]
     public void SynthesizeTensors_LoadsCorrectQkvBias()
     {
-        var smolTensors = NivaraInference.QwenHelpers.SynthesizeTensors(SmolLMConfig());
+        var smolTensors = Nivara.Samples.Inference.QwenHelpers.SynthesizeTensors(SmolLMConfig());
         var smolModel = LlamaLoader.Load<float, float>(SmolLMConfig(), smolTensors);
         Assert.That(smolModel.layers[0].Attention.QProj.Bias, Is.Null,
             "SmolLM must load with qkvBias == false");
 
-        var qwenTensors = NivaraInference.QwenHelpers.SynthesizeTensors(QwenConfig());
+        var qwenTensors = Nivara.Samples.Inference.QwenHelpers.SynthesizeTensors(QwenConfig());
         var qwenModel = LlamaLoader.Load<float, float>(QwenConfig(), qwenTensors);
         Assert.That(qwenModel.layers[0].Attention.QProj.Bias, Is.Not.Null,
             "Qwen must load with qkvBias == true");

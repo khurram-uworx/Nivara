@@ -1,8 +1,9 @@
+using Nivara.Samples.Chat.Qwen;
 using Microsoft.Extensions.AI;
 using Nivara.AI;
 using Nivara.Samples;
 using Nivara.Silk;
-using NivaraChat.Shared;
+using Nivara.Samples.Chat.Shared;
 
 namespace NivaraChat.Qwen;
 

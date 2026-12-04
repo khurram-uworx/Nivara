@@ -1,4 +1,5 @@
 using Nivara.AI;
+using Nivara.Samples.Inference;
 using NivaraInference;
 
 namespace Nivara.PerformanceTests;

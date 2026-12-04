@@ -1,7 +1,8 @@
+using Nivara.Samples.Chat.Transformer;
 using Microsoft.Extensions.AI;
 using Nivara.AutoDiff.Nn;
 using Nivara.Silk;
-using NivaraChat.Shared;
+using Nivara.Samples.Chat.Shared;
 using System.Text;
 
 namespace NivaraChat.Transformer;

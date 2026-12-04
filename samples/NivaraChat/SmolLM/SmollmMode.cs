@@ -2,7 +2,7 @@ using Microsoft.Extensions.AI;
 using Nivara.AI;
 using Nivara.Samples;
 using Nivara.Silk;
-using NivaraChat.Helpers;
+using Nivara.Samples.Chat.Helpers;
 using System.Diagnostics;
 using System.Numerics;
 

@@ -38,7 +38,7 @@ public class SilkQwenToolsWeatherLoopTests
             Assert.Ignore("No OpenCL GPU available; skipping Silk tool-loop acceptance verification.");
         }
 
-        var result = NivaraInference.QwenToolLoop.RunWeatherToolLoopSilk(CachedTensors!, ModelDir, useKvCache: true, text: string.Empty);
+        var result = Nivara.Samples.Inference.QwenToolLoop.RunWeatherToolLoopSilk(CachedTensors!, ModelDir, useKvCache: true, text: string.Empty);
 
         Assert.That(result.Success, Is.True);
         Assert.That(result.FinalAnswer, Does.Contain("partly cloudy").IgnoreCase);

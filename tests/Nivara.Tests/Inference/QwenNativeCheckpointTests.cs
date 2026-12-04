@@ -203,8 +203,8 @@ public class QwenNativeCheckpointTests
                 tokenizerJsonPath: QwenCheckpoint.TokenizerJsonPath).Encode("What is the capital of France?"));
 
             const int maxNew = 16;
-            var nativeIds = NivaraInference.QwenHelpers.Generate(Model, Config, promptIds, maxNew, useKvCache: true);
-            var f32Ids = NivaraInference.QwenHelpers.Generate(f32Model, Config, promptIds, maxNew, useKvCache: true);
+            var nativeIds = Nivara.Samples.Inference.QwenHelpers.Generate(Model, Config, promptIds, maxNew, useKvCache: true);
+            var f32Ids = Nivara.Samples.Inference.QwenHelpers.Generate(f32Model, Config, promptIds, maxNew, useKvCache: true);
 
             TestContext.Out.WriteLine($"native: {string.Join(",", nativeIds)}");
             TestContext.Out.WriteLine($"f32:    {string.Join(",", f32Ids)}");
@@ -236,7 +236,7 @@ public class QwenNativeCheckpointTests
 
         var promptIds = ReadInt32(promptIdsPath);
 
-        var toolTurn = NivaraInference.QwenHelpers.Generate(Model, Config, promptIds, 160, useKvCache: true);
+        var toolTurn = Nivara.Samples.Inference.QwenHelpers.Generate(Model, Config, promptIds, 160, useKvCache: true);
         Assert.That(toolTurn.Count, Is.EqualTo(19), "tool-call turn must be 19 tokens");
         for (int i = 0; i < toolTurn.Count; i++)
             Assert.That(toolTurn[i], Is.EqualTo(expected[i]), $"tool turn token[{i}] differs (expected {expected[i]}, got {toolTurn[i]})");
@@ -259,7 +259,7 @@ public class QwenNativeCheckpointTests
 
         var finalPromptIds = ReadInt32(finalPromptIdsPath);
 
-        var finalTurn = NivaraInference.QwenHelpers.Generate(Model, Config, finalPromptIds, 160, useKvCache: true);
+        var finalTurn = Nivara.Samples.Inference.QwenHelpers.Generate(Model, Config, finalPromptIds, 160, useKvCache: true);
         TestContext.Out.WriteLine("native final-turn ids: " + string.Join(",", finalTurn));
         TestContext.Out.WriteLine("Py final-turn ids:     " + string.Join(",", torchFinalTurn));
 
