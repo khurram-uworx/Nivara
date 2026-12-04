@@ -67,13 +67,13 @@ class Program
     // whose dispatch gains or loses a path must be updated here, or the gate fails.
     static readonly Dictionary<string, string[]> SupportedModes = new()
     {
-        ["mobilenet_v2"] = ["", "benchmark"],
-        ["resnet18"] = ["", "benchmark"],
-        ["minilm"] = ["", "benchmark", "similarity"],
-        ["distilbert"] = ["", "benchmark"],
-        ["distilbert_sst"] = ["", "benchmark", "predict"],
-        ["laya"] = ["", "benchmark", "train"],
-        ["modernbert"] = ["", "benchmark", "train-head"],
+        ["mobilenet_v2"] = ["", "benchmark", "compare", "compare_diag"],
+        ["resnet18"] = ["", "benchmark", "compare", "compare_diag"],
+        ["minilm"] = ["", "benchmark", "similarity", "compare"],
+        ["distilbert"] = ["", "benchmark", "compare"],
+        ["distilbert_sst"] = ["", "benchmark", "predict", "compare"],
+        ["laya"] = ["", "benchmark", "train", "compare"],
+        ["modernbert"] = ["", "benchmark", "train-head", "compare", "compare_diag"],
         ["smollm"] = ["", "benchmark", "ab", "generate", "profile"],
         ["qwen"] = ["", "tools", "distill", "benchmark", "profile"],
         // The TypeSafe demo is an HTTP client, not a weights-backed model: no sub-modes, no
@@ -86,15 +86,15 @@ class Program
     // trunk. Kept separate from GpuModes because --silk's model scope is still narrower.
     static readonly Dictionary<string, string[]> SilkModes = new()
     {
-        ["minilm"] = ["", "benchmark", "similarity"],
-        ["distilbert"] = ["", "benchmark"],
-        ["distilbert_sst"] = ["", "benchmark", "predict"],
-        ["modernbert"] = ["", "benchmark", "train-head"],
-        ["laya"] = ["", "benchmark", "train"],
+        ["minilm"] = ["", "benchmark", "similarity", "compare"],
+        ["distilbert"] = ["", "benchmark", "compare"],
+        ["distilbert_sst"] = ["", "benchmark", "predict", "compare"],
+        ["modernbert"] = ["", "benchmark", "train-head", "compare", "compare_diag"],
+        ["laya"] = ["", "benchmark", "train", "compare"],
         ["smollm"] = ["", "benchmark", "generate", "profile"],
         ["qwen"] = ["", "benchmark", "tools", "distill", "profile"],
-        ["mobilenet_v2"] = ["", "benchmark"],
-        ["resnet18"] = ["", "benchmark"],
+        ["mobilenet_v2"] = ["", "benchmark", "compare", "compare_diag"],
+        ["resnet18"] = ["", "benchmark", "compare", "compare_diag"],
     };
 
     const string NarrowFloatModels = "minilm, distilbert, distilbert_sst, modernbert, laya, smollm, qwen";
@@ -104,10 +104,14 @@ class Program
     // which reaches a narrow runner without an explicit 'benchmark' token.
     static bool ConsumesNarrow(string model, string mode, bool synthetic, bool useSilk) => model switch
     {
-        "minilm" or "distilbert" or "distilbert_sst" or "smollm" => true,
+        // CPU narrow dispatch for these BERT-family models supports only default/benchmark; compare/similarity/predict
+        // narrow paths exist on Silk (#1649) but not on CPU, so CPU narrow + compare must reject loudly (no silent misdispatch).
+        "minilm" or "distilbert" or "distilbert_sst" => useSilk || mode is "" or "benchmark",
+        "smollm" => true,
         "laya" or "modernbert" => mode is not ("compare" or "compare_diag"),
         "qwen" => mode is "benchmark" or "distill" || synthetic,
-        "mobilenet_v2" or "resnet18" => useSilk, // native narrow device path on Silk
+        // Vision narrow compare is supported on Silk; compare_diag runs the F32 diag path.
+        "mobilenet_v2" or "resnet18" => useSilk && mode is not "compare_diag",
         _ => false,
     };
 
@@ -441,7 +445,7 @@ class Program
             Console.WriteLine("  --silk             Run on the OpenCL GPU through the hand-authored Silk.NET kernel");
             Console.WriteLine("                     stack (src/Nivara.Extensions/Silk/SilkKernels.cs). 'minilm' /");
             Console.WriteLine("                     'distilbert' / 'distilbert_sst' / 'modernbert' / 'laya', F32-only,");
-            Console.WriteLine("                     default/benchmark/compare modes; 'qwen' adds tools/distill. Competing");
+            Console.WriteLine("                     model-supported modes (incl. compare/compare_diag where implemented); 'qwen' adds tools/distill. Competing");
             Console.WriteLine("                     BF16 weights on ModernBERT; fp16 supported there too. (Issue #1019)");
             Console.WriteLine("                     'smollm' / 'qwen' default to BF16 storage / F32 compute on Silk (native).");
             Console.WriteLine();
@@ -727,7 +731,8 @@ class Program
 
         if (useSilk && !SilkModes[modelType].Contains(mode))
         {
-            Console.Error.WriteLine($"--silk does not support mode '{(mode.Length > 0 ? mode : "default")}' for '{modelType}' (Silk modes: default, benchmark).");
+            var silkModes = string.Join(", ", SilkModes[modelType].Select(m => m.Length == 0 ? "default" : m));
+            Console.Error.WriteLine($"--silk does not support mode '{(mode.Length > 0 ? mode : "default")}' for '{modelType}' (Silk modes: {silkModes}).");
             return 1;
         }
 
