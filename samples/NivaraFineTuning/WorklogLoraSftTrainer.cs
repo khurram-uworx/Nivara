@@ -35,6 +35,8 @@ public sealed record WorklogLoraSftOptions
     public bool ComputeWorklogEvalMetrics { get; init; } = false;
     public int EvalMaxNewTokens { get; init; } = 128;
     public int MaxEvalExamples { get; init; } = 0; // 0 = all val examples
+    public string? TrainingCheckpointPath { get; init; }
+    public string? ResumeFromTrainingCheckpoint { get; init; }
 }
 
 public sealed record WorklogLoraSftResult(
@@ -51,7 +53,9 @@ public sealed record WorklogLoraSftResult(
     List<float> ValLossPerEpoch = default!,
     WorklogEvalMetrics? BestValMetrics = null,
     int EvalExamples = 0,
-    long EvalElapsedMs = 0);
+    long EvalElapsedMs = 0,
+    string? TrainingCheckpointPath = null,
+    int ResumedFromEpoch = 0);
 
 public static class WorklogLoraSftTrainer
 {
@@ -150,9 +154,34 @@ public static class WorklogLoraSftTrainer
         List<(string Name, TModel[] Data, int[] Shape)>? bestSnapshot = null;
         var trainLossPerEpoch = new List<float>();
         var valLossPerEpoch = new List<float>();
+        int startEpoch = 1;
+        int resumedFromEpoch = 0;
+
+        if (!string.IsNullOrWhiteSpace(options.ResumeFromTrainingCheckpoint))
+        {
+            var checkpoint = LoadTrainingCheckpoint(options.ResumeFromTrainingCheckpoint!);
+            RestoreTrainingCheckpoint(checkpoint, optimizer, adapters, out var restoredBest);
+            bestSnapshot = restoredBest;
+            initialValLoss = checkpoint.InitialValLoss;
+            bestValLoss = checkpoint.BestValLoss;
+            bestEpoch = checkpoint.BestEpoch;
+            epochsWithoutImprovement = checkpoint.EpochsWithoutImprovement;
+            trainLossPerEpoch = [.. checkpoint.TrainLossPerEpoch];
+            valLossPerEpoch = [.. checkpoint.ValLossPerEpoch];
+            resumedFromEpoch = checkpoint.CompletedEpochs;
+            startEpoch = checkpoint.CompletedEpochs + 1;
+
+            for (int replay = 0; replay < checkpoint.CompletedEpochs; replay++)
+                Shuffle(trainTok, rng);
+
+            Console.WriteLine($"Resumed training checkpoint from {options.ResumeFromTrainingCheckpoint} (completedEpochs={checkpoint.CompletedEpochs}, bestValLoss={bestValLoss:F4}).");
+        }
+
+        int endEpoch = resumedFromEpoch + options.Epochs;
+        int completedEpochsTotal = resumedFromEpoch;
 
         var sw = Stopwatch.StartNew();
-        for (int epoch = 1; epoch <= options.Epochs; epoch++)
+        for (int epoch = startEpoch; epoch <= endEpoch; epoch++)
         {
             Shuffle(trainTok, rng);
             model.Train();
@@ -164,13 +193,13 @@ public static class WorklogLoraSftTrainer
             {
                 var ex = trainTok[i];
                 if (options.LogEvery > 0 && (i + 1) % options.LogEvery == 0)
-                    Console.WriteLine($"  epoch {epoch}/{options.Epochs} step {i + 1}/{trainTok.Count}: forward...");
+                    Console.WriteLine($"  epoch {epoch}/{endEpoch} step {i + 1}/{trainTok.Count}: forward...");
                 using (Nivara.AutoDiff.Utilities.GradientUtils.Grad())
                 {
                     var logits = model.Forward(ex.InputIds); // [L, vocab]
                     var loss = lossFn.Forward(logits, ex.Labels, -100);
                     if (options.LogEvery > 0 && (i + 1) % options.LogEvery == 0)
-                        Console.WriteLine($"  epoch {epoch}/{options.Epochs} step {i + 1}/{trainTok.Count}: backward (loss={float.CreateChecked(loss.Data[0]):F4})...");
+                        Console.WriteLine($"  epoch {epoch}/{endEpoch} step {i + 1}/{trainTok.Count}: backward (loss={float.CreateChecked(loss.Data[0]):F4})...");
                     loss.Backward();
                     epochLoss += float.CreateChecked(loss.Data[0]);
                     steps++;
@@ -184,7 +213,7 @@ public static class WorklogLoraSftTrainer
                 }
 
                 if (options.LogEvery > 0 && (i + 1) % options.LogEvery == 0)
-                    Console.WriteLine($"  epoch {epoch}/{options.Epochs} step {i + 1}/{trainTok.Count} avgLoss={epochLoss / steps:F4}");
+                    Console.WriteLine($"  epoch {epoch}/{endEpoch} step {i + 1}/{trainTok.Count} avgLoss={epochLoss / steps:F4}");
             }
 
             float trainAvg = steps > 0 ? epochLoss / steps : float.NaN;
@@ -206,6 +235,8 @@ public static class WorklogLoraSftTrainer
                 epochsWithoutImprovement++;
             }
 
+            completedEpochsTotal = epoch;
+
             if (options.Patience > 0 && epochsWithoutImprovement >= options.Patience)
             {
                 Console.WriteLine($"Early stopping at epoch {epoch} (patience={options.Patience}).");
@@ -213,6 +244,26 @@ public static class WorklogLoraSftTrainer
             }
         }
         sw.Stop();
+
+        string? trainingCheckpointPath = options.TrainingCheckpointPath ?? options.ResumeFromTrainingCheckpoint;
+        if (!string.IsNullOrWhiteSpace(trainingCheckpointPath))
+        {
+            SaveTrainingCheckpoint(
+                trainingCheckpointPath!,
+                options,
+                epoch: completedEpochsTotal,
+                initialValLoss,
+                bestValLoss,
+                bestEpoch,
+                epochsWithoutImprovement,
+                trainLossPerEpoch,
+                valLossPerEpoch,
+                completedEpochs: completedEpochsTotal,
+                optimizer,
+                adapters,
+                bestSnapshot);
+            Console.WriteLine($"Saved training checkpoint to {trainingCheckpointPath}");
+        }
 
         if (bestSnapshot is not null)
             RestoreAdapters(adapters, bestSnapshot);
@@ -251,7 +302,7 @@ public static class WorklogLoraSftTrainer
         }
 
         if (ownsModel) model.Dispose();
-        return new WorklogLoraSftResult(initialValLoss, bestValLoss, bestEpoch, trainTok.Count, valTok.Count, trainable, baseParams, sw.ElapsedMilliseconds, adapterPath, trainLossPerEpoch, valLossPerEpoch, bestValMetrics, evalExamplesCount, evalElapsedMs);
+        return new WorklogLoraSftResult(initialValLoss, bestValLoss, bestEpoch, trainTok.Count, valTok.Count, trainable, baseParams, sw.ElapsedMilliseconds, adapterPath, trainLossPerEpoch, valLossPerEpoch, bestValMetrics, evalExamplesCount, evalElapsedMs, trainingCheckpointPath, resumedFromEpoch);
     }
 
     static float EvaluateLoss<TModel, TWeight>(
@@ -351,5 +402,165 @@ public static class WorklogLoraSftTrainer
             Adapters = entries,
         };
         LoraSftAdapterBundle.Save(path, bundle);
+    }
+
+    static void SaveTrainingCheckpoint<TModel, TWeight>(
+        string path,
+        WorklogLoraSftOptions options,
+        int epoch,
+        float initialValLoss,
+        float bestValLoss,
+        int bestEpoch,
+        int epochsWithoutImprovement,
+        List<float> trainLossPerEpoch,
+        List<float> valLossPerEpoch,
+        int completedEpochs,
+        AdamW<TModel> optimizer,
+        IReadOnlyList<LoRALinear<TModel, TWeight>> adapters,
+        List<(string Name, TModel[] Data, int[] Shape)>? bestSnapshot)
+        where TModel : struct, IFloatingPointIeee754<TModel>
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
+    {
+        var checkpoint = new WorklogLoraTrainingCheckpoint
+        {
+            Epoch = epoch,
+            InitialValLoss = initialValLoss,
+            BestValLoss = bestValLoss,
+            BestEpoch = bestEpoch,
+            EpochsWithoutImprovement = epochsWithoutImprovement,
+            TrainLossPerEpoch = [.. trainLossPerEpoch],
+            ValLossPerEpoch = [.. valLossPerEpoch],
+            Seed = options.Seed,
+            CompletedEpochs = completedEpochs,
+            OptimizerState = EncodeOptimizerState(optimizer.StateDict()),
+            Adapters = SnapshotAdaptersToCheckpointEntries(adapters),
+            BestAdapters = bestSnapshot is null
+                ? SnapshotAdaptersToCheckpointEntries(adapters)
+                : SnapshotToCheckpointEntries(bestSnapshot),
+        };
+
+        WorklogLoraTrainingCheckpoint.Save(path, checkpoint);
+    }
+
+    static WorklogLoraTrainingCheckpoint LoadTrainingCheckpoint(string path)
+        => WorklogLoraTrainingCheckpoint.Load(path);
+
+    static void RestoreTrainingCheckpoint<TModel, TWeight>(
+        WorklogLoraTrainingCheckpoint checkpoint,
+        AdamW<TModel> optimizer,
+        IReadOnlyList<LoRALinear<TModel, TWeight>> adapters,
+        out List<(string Name, TModel[] Data, int[] Shape)> bestSnapshot)
+        where TModel : struct, IFloatingPointIeee754<TModel>
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
+    {
+        if (checkpoint.Adapters.Length != adapters.Count)
+            throw new InvalidOperationException(
+                $"Training checkpoint adapter count {checkpoint.Adapters.Length} does not match model adapter count {adapters.Count}.");
+
+        RestoreAdaptersFromCheckpointEntries(adapters, checkpoint.Adapters);
+        optimizer.LoadStateDict(DecodeOptimizerState<TModel>(checkpoint.OptimizerState));
+        bestSnapshot = CheckpointEntriesToSnapshot<TModel>(checkpoint.BestAdapters.Length > 0 ? checkpoint.BestAdapters : checkpoint.Adapters);
+    }
+
+    static Dictionary<string, string> EncodeOptimizerState<T>(Dictionary<string, T[]> state)
+        where T : struct, IFloatingPointIeee754<T>
+    {
+        var encoded = new Dictionary<string, string>(state.Count, StringComparer.Ordinal);
+        foreach (var (key, value) in state)
+            encoded[key] = Convert.ToBase64String(System.Runtime.InteropServices.MemoryMarshal.AsBytes(value.AsSpan()));
+        return encoded;
+    }
+
+    static Dictionary<string, T[]> DecodeOptimizerState<T>(Dictionary<string, string> state)
+        where T : struct, IFloatingPointIeee754<T>
+    {
+        var decoded = new Dictionary<string, T[]>(state.Count, StringComparer.Ordinal);
+        foreach (var (key, value) in state)
+        {
+            var bytes = Convert.FromBase64String(value);
+            var arr = new T[bytes.Length / System.Runtime.InteropServices.Marshal.SizeOf<T>()];
+            System.Runtime.InteropServices.MemoryMarshal.Cast<byte, T>(bytes.AsSpan()).CopyTo(arr);
+            decoded[key] = arr;
+        }
+        return decoded;
+    }
+
+    static WorklogLoraTrainingAdapterEntry[] SnapshotAdaptersToCheckpointEntries<TModel, TWeight>(
+        IReadOnlyList<LoRALinear<TModel, TWeight>> adapters)
+        where TModel : struct, IFloatingPointIeee754<TModel>
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
+    {
+        var entries = new WorklogLoraTrainingAdapterEntry[adapters.Count];
+        for (int i = 0; i < adapters.Count; i++)
+        {
+            entries[i] = new WorklogLoraTrainingAdapterEntry
+            {
+                Name = $"adapters.{i}",
+                AShape = adapters[i].A.Tensor.Shape.ToArray(),
+                BShape = adapters[i].B.Tensor.Shape.ToArray(),
+                A = Convert.ToBase64String(System.Runtime.InteropServices.MemoryMarshal.AsBytes(Copy(adapters[i].A.Tensor).AsSpan())),
+                B = Convert.ToBase64String(System.Runtime.InteropServices.MemoryMarshal.AsBytes(Copy(adapters[i].B.Tensor).AsSpan())),
+            };
+        }
+        return entries;
+    }
+
+    static WorklogLoraTrainingAdapterEntry[] SnapshotToCheckpointEntries<TModel>(
+        List<(string Name, TModel[] Data, int[] Shape)> snapshot)
+        where TModel : struct, IFloatingPointIeee754<TModel>
+    {
+        var entries = new WorklogLoraTrainingAdapterEntry[snapshot.Count / 2];
+        for (int i = 0; i < snapshot.Count; i += 2)
+        {
+            var a = snapshot[i];
+            var b = snapshot[i + 1];
+            entries[i / 2] = new WorklogLoraTrainingAdapterEntry
+            {
+                Name = $"adapters.{i / 2}",
+                AShape = a.Shape.ToArray(),
+                BShape = b.Shape.ToArray(),
+                A = Convert.ToBase64String(System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.Data.AsSpan())),
+                B = Convert.ToBase64String(System.Runtime.InteropServices.MemoryMarshal.AsBytes(b.Data.AsSpan())),
+            };
+        }
+        return entries;
+    }
+
+    static void RestoreAdaptersFromCheckpointEntries<TModel, TWeight>(
+        IReadOnlyList<LoRALinear<TModel, TWeight>> adapters,
+        WorklogLoraTrainingAdapterEntry[] entries)
+        where TModel : struct, IFloatingPointIeee754<TModel>
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
+    {
+        for (int i = 0; i < adapters.Count; i++)
+        {
+            var entry = entries[i];
+            var aData = DecodeTensorData<TModel>(entry.A);
+            var bData = DecodeTensorData<TModel>(entry.B);
+            adapters[i].A.Tensor = ReverseGradTensor<TModel>.FromMatrix(aData, entry.AShape[0], entry.AShape[1], requiresGrad: true);
+            adapters[i].B.Tensor = ReverseGradTensor<TModel>.FromMatrix(bData, entry.BShape[0], entry.BShape[1], requiresGrad: true);
+        }
+    }
+
+    static List<(string Name, TModel[] Data, int[] Shape)> CheckpointEntriesToSnapshot<TModel>(
+        WorklogLoraTrainingAdapterEntry[] entries)
+        where TModel : struct, IFloatingPointIeee754<TModel>
+    {
+        var snap = new List<(string, TModel[], int[])>(entries.Length * 2);
+        for (int i = 0; i < entries.Length; i++)
+        {
+            var entry = entries[i];
+            snap.Add(($"adapters.{i}.A", DecodeTensorData<TModel>(entry.A), entry.AShape.ToArray()));
+            snap.Add(($"adapters.{i}.B", DecodeTensorData<TModel>(entry.B), entry.BShape.ToArray()));
+        }
+        return snap;
+    }
+
+    static T[] DecodeTensorData<T>(string base64) where T : struct, IFloatingPointIeee754<T>
+    {
+        var bytes = Convert.FromBase64String(base64);
+        var arr = new T[bytes.Length / System.Runtime.InteropServices.Marshal.SizeOf<T>()];
+        System.Runtime.InteropServices.MemoryMarshal.Cast<byte, T>(bytes.AsSpan()).CopyTo(arr);
+        return arr;
     }
 }

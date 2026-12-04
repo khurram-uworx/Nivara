@@ -82,6 +82,25 @@ dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-lora ^
   --rank 8 --alpha 16 --targets q,v --seed 42 --out-dir out/worklog-lora
 ```
 
+For a Tier A native-training proving-ground smoke (CPU, tiny/synthetic fixtures, no model download), see `tests/Nivara.Tests/AutoDiff/NativeTrainingProvingGroundTests.cs`. The CPU LoRA SFT trainer also supports additive training-checkpoint resume:
+
+```bat
+dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-lora ^
+  --model-dir samples/data/qwen2.5-0.5b-instruct ^
+  --train-data samples/data/worklog/train.jsonl ^
+  --val-data samples/data/worklog/test.jsonl ^
+  --template qwen --epochs 1 --rank 8 --alpha 16 --targets q,v --seed 42 ^
+  --out-dir out/worklog-lora --training-checkpoint out/worklog-lora/training_checkpoint.json
+
+dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-lora ^
+  --model-dir samples/data/qwen2.5-0.5b-instruct ^
+  --train-data samples/data/worklog/train.jsonl ^
+  --val-data samples/data/worklog/test.jsonl ^
+  --template qwen --epochs 1 --rank 8 --alpha 16 --targets q,v --seed 42 ^
+  --out-dir out/worklog-lora --training-checkpoint out/worklog-lora/training_checkpoint.json ^
+  --resume-from-checkpoint out/worklog-lora/training_checkpoint.json
+```
+
 ### Train (Silk/iGPU)
 
 ```bat
@@ -135,6 +154,7 @@ dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-lora ^
 ### Expected artifacts
 
 - Adapter bundle: `lora_adapters.json` / `lora-adapter.json` (`nivara-lora-sft-adapters-v1`).
+- Optional training checkpoint: `training_checkpoint.json` (`nivara-worklog-lora-training-checkpoint-v1`) when `--training-checkpoint` is set; can be resumed with `--resume-from-checkpoint`.
 - Run reports: `ft-lora-report.json` / `ft-eval-report.json` plus Markdown companions, with
   device, params, losses/eval metrics, elapsed, adapter path + SHA256, and parity status.
 

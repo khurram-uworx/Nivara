@@ -52,6 +52,8 @@ sealed record CliArgs
     public bool Eval { get; init; } = true;
     public double ValRatio { get; init; } = 0.0;
     public string BaseDate { get; init; } = "2026-07-19";
+    public string TrainingCheckpointPath { get; init; } = "";
+    public string ResumeFromTrainingCheckpoint { get; init; } = "";
 
     public static CliArgs Parse(string[] args)
     {
@@ -88,6 +90,8 @@ sealed record CliArgs
         bool eval = true;
         double valRatio = 0.0;
         string baseDate = "2026-07-19";
+        string trainingCheckpointPath = "";
+        string resumeFromTrainingCheckpoint = "";
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -181,6 +185,12 @@ sealed record CliArgs
                 case "--max-memory" when i + 1 < args.Length:
                     maxMemory = long.Parse(args[++i]);
                     break;
+                case "--training-checkpoint" when i + 1 < args.Length:
+                    trainingCheckpointPath = args[++i];
+                    break;
+                case "--resume-from-checkpoint" when i + 1 < args.Length:
+                    resumeFromTrainingCheckpoint = args[++i];
+                    break;
                 case "--no-eval":
                     eval = false;
                     break;
@@ -240,7 +250,9 @@ sealed record CliArgs
             MaxMemory = maxMemory,
             Eval = eval,
             ValRatio = valRatio,
-            BaseDate = baseDate
+            BaseDate = baseDate,
+            TrainingCheckpointPath = trainingCheckpointPath,
+            ResumeFromTrainingCheckpoint = resumeFromTrainingCheckpoint
         };
     }
 
@@ -282,6 +294,8 @@ LoRA SFT options:
   --min-delta     Minimum val-loss improvement to reset patience (default: 0)
   --grad-accum    Gradient accumulation steps (default: 1)
   --force         Overwrite outputs
+  --training-checkpoint  Save/load LoRA training checkpoint for resume (CPU ft-lora)
+  --resume-from-checkpoint  Resume ft-lora from a training checkpoint
   --max-new-tokens  Max tokens to generate during ft-eval (default: 128)
   --max-memory    Requested advisory memory budget in bytes reported in the run report (default: 0 = unspecified; not measured runtime footprint; not a hard runtime cap)
   --eval/--no-eval  Run base vs adapted eval during ft-lora and emit before/after metrics (default: --eval)
@@ -972,6 +986,8 @@ static class Program
             ComputeWorklogEvalMetrics = cli.Eval,
             EvalMaxNewTokens = cli.MaxNewTokens,
             MaxEvalExamples = cli.MaxExamples > 0 ? Math.Max(1, cli.MaxExamples / 4) : 0,
+            TrainingCheckpointPath = string.IsNullOrWhiteSpace(cli.TrainingCheckpointPath) ? null : cli.TrainingCheckpointPath,
+            ResumeFromTrainingCheckpoint = string.IsNullOrWhiteSpace(cli.ResumeFromTrainingCheckpoint) ? null : cli.ResumeFromTrainingCheckpoint,
         };
 
         WorklogLoraSftResult result;
@@ -987,8 +1003,12 @@ static class Program
         Console.WriteLine($"Initial val loss: {result.InitialValLoss:F4}");
         Console.WriteLine($"Best val loss:    {result.BestValLoss:F4} (epoch {result.BestEpoch})");
         Console.WriteLine($"Elapsed: {result.ElapsedMs / 1000.0:F1}s");
+        if (result.ResumedFromEpoch > 0)
+            Console.WriteLine($"Resumed from epoch: {result.ResumedFromEpoch}");
         if (result.AdapterPath is not null)
             Console.WriteLine($"Adapter: {result.AdapterPath}");
+        if (result.TrainingCheckpointPath is not null)
+            Console.WriteLine($"Training checkpoint: {result.TrainingCheckpointPath}");
 
         // Eval integration (base vs adapted) when enabled.
         WorklogEvalMetrics? baseMetrics = null;
