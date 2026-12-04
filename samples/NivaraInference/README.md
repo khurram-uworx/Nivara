@@ -81,8 +81,9 @@ dotnet run --project samples/NivaraInference -c Release -- minilm --silk
 # (MiniLM / DistilBERT / DistilBERT SST-2: --silk supports --precision bf16/fp16 for inference/similarity/predict and benchmark natively (no silent widen; #1649).
 #  compare is exposed in the CLI where implemented (minilm/distilbert/distilbert_sst/modernbert/laya/vision; modernbert+vision also expose compare_diag). Unsupported compare/precision/device combos reject loudly (no silent widen).
 #  ModernBERT/Laya Silk support native narrow precision where a narrow path exists (e.g. inference/train-head/benchmark).
-#  ModernBERT/Laya Silk compare supports narrow bf16/fp16 as same-dtype GPU-vs-CPU compare (no silent widen; #1651);
-#  F32 compare keeps the HF fixture reference path; compare_diag and CPU narrow compare remain F32-only and reject loudly.
+#  ModernBERT/Laya Silk compare supports narrow bf16/fp16 as same-dtype GPU-vs-CPU compare (no silent widen; #1651).
+#  Laya CPU compare supports narrow bf16/fp16/native natively (no silent widen; #1652); ModernBERT CPU narrow compare remains F32-only and rejects loudly.
+#  F32 compare keeps the HF fixture reference path; compare_diag remains F32-only and rejects loudly.
 #  SmolLM/Qwen use true BF16 kernels.
 #  fp16 is rejected for Qwen (Half range/precision insufficient for Qwen2.5-0.5B; use f32 or bf16).
 #  --silk is the live GPU flag. see docs/SILK.md Part 2 and docs/ACCELERATION.md for the cross-backend view)
