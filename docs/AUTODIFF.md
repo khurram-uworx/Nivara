@@ -169,10 +169,11 @@ NivaraAutoGradExtensions              ← NivaraColumn/NivaraSeries/NivaraFrame 
 
 ## Key Design Principles
 
-- **`IFloatingPointIeee754<T>` type constraint** — `float`, `double`, `Half`, and `BFloat16` are supported, enforced at compile time by the generic constraint (and at runtime by `TypeValidator.IsSupportedType`). Other numeric types (int, long, etc.) do not satisfy the constraint. For the full BFloat16 capability matrix (AutoDiff **and** the column/query layer), see [`BFLOAT16.md`](BFLOAT16.md).
+- **`IFloatingPointIeee754<T>` type constraint** — `float`, `double`, `Half`, and `BFloat16` are supported, enforced at compile time by the generic constraint (and at runtime by `TypeValidator.IsSupportedType`). Other numeric types (int, long, etc.) do not satisfy the constraint. For BFloat16/Half dtype capabilities and the inference-native vs Tier A training distinction, see [`BFLOAT16.md`](BFLOAT16.md) and [`HALF-F16.md`](HALF-F16.md).
 - **1D storage, shape metadata** — data is always stored as a flat `NivaraColumn<T>`. Shape is metadata (`int[] shape`) with `Reshape()` validation. Default shape is `[Length]`.
 - **Inference is the default** — normal `Forward` and `ReverseGradOperations` calls compute values without building a computation graph. `ComputationGraph.AddNode()` asserts graph construction only occurs inside `GradientUtils.Grad()` scope.
 - **Training is explicit** — wrap manual training code in `using (GradientUtils.Grad())`; inside that scope, operations check trainable inputs and parameters (`requiresGrad`) and attach `OpNode` history to results.
+- **Tier A native training** — trainable native weights use F32/TModel masters and F32 optimizer state; native `TWeight` storage is synced at defined boundaries (post-step default). See [Native Training (Tier A mixed precision)](#native-training-tier-a-mixed-precision) and ADR-012.
 - **Gradient accumulation** — `AccumulateGradient()` either sets or adds to `Grad` (supports fan-in from multiple paths). Uses `ArrayPool<T>.Shared` to minimize GC pressure.
 - **Non-nullable domain (ADR-001)** — AutoDiff operates on non-null data only. The null boundary is enforced at `NivaraColumn<T>` → `ReverseGradTensor<T>` conversion. All AutoDiff ops are span-ified (`Span<T>` + `TensorPrimitives`), with no null-mask branches on hot paths.
 - **IDisposable** — `GradTensor<T>`, `Parameter<T>`, `Module<T>`, `Optimizer<T>`, and `TrainingLoop<T>` all implement `IDisposable`.
@@ -515,16 +516,20 @@ public abstract class Module<T> : IDisposable where T : struct, IFloatingPointIe
 | Member | Description |
 |--------|-------------|
 | `IsTraining` | Current train/eval state |
-| `Forward(input)` | Abstract — define model logic |
-| Multi-input forward | Opt-in via `IMultipleInputModule<T>` — implemented only by `MultiheadAttention<T>` (`Forward(input, paddingMask)`) and `VAE<T>` (`Forward(x, condition)`) |
+| `Forward(input)` | Abstract - define model logic |
+| Multi-input forward | Opt-in via `IMultipleInputModule<T>` - implemented only by `MultiheadAttention<T>` (`Forward(input, paddingMask)`) and `VAE<T>` (`Forward(x, condition)`) |
 | `Train()` | Sets training mode (recursive) |
 | `Eval()` | Sets evaluation mode (recursive) |
 | `RegisterModules(...)` | Register child modules for parameter discovery |
 | `RegisterParameters(...)` | Register standalone parameters |
-| `Parameters()` | Returns flat `Dictionary<string, ReverseGradTensor<T>>` |
-| `GetParameters()` | Returns `Dictionary<string, Parameter<T>>` with metadata |
-| `StateDict()` | Returns a snapshot `Dictionary<string, ReverseGradTensor<T>>` for save/transfer/fine-tune workflows |
-| `LoadStateDict(state, strict: false)` | Loads matching parameter tensors with shape validation; missing keys are allowed unless `strict` is true |
+| `RegisterMixedParameters<TWeight>(...)` | Register frozen/non-trainable mixed-dtype storage parameters owned by the module (not optimizer-facing `Parameter<T>` masters) |
+| `RegisterTrainableMixedParameters<TWeight>(...)` | Register Tier A trainable mixed parameters: authoritative `TModel` master (optimizer-facing) + synced native `TWeight` storage |
+| `Parameters()` | Returns flat `Dictionary<string, ReverseGradTensor<T>>` (includes trainable mixed masters as `T`) |
+| `GetParameters()` | Returns `Dictionary<string, Parameter<T>>` with metadata (includes trainable mixed masters) |
+| `GetTrainableMixedParameters()` | Enumerates registered `ITrainableMixedParameter` pairs in this module tree |
+| `SyncTrainableMixedParameters()` | Narrows all registered trainable mixed masters into native storage; call at explicit sync boundaries when needed |
+| `StateDict()` | Returns a snapshot `Dictionary<string, ReverseGradTensor<T>>`; trainable mixed masters are included as normal `T` parameters, native storage is not part of the same-T state dict |
+| `LoadStateDict(state, strict: false)` | Loads matching parameter tensors with shape validation; missing keys are allowed unless `strict` is true. Trainable mixed masters are restored and native storage is synchronized after load |
 | `NamedModules()` | Returns registered child modules |
 
 ### Linear\<T\>
@@ -1208,6 +1213,63 @@ loaded.LoadStateDict(state);
 
 ---
 
+## Native Training (Tier A mixed precision)
+
+Nivara distinguishes two related but different concepts:
+
+- **Native-weight inference**: model weights are stored in a narrow dtype (`TWeight`, typically BF16/F16) and compute runs in `TModel` (typically F32). This is the `TModel,TWeight` loading/inference path used by Llama/BERT/ModernBERT/Laya-family models and mixed `Linear<TModel,TWeight>`/`Embedding<TModel,TWeight>` modules.
+- **Tier A native training** (ADR-012, [docs/adr/012-native-training-mixed-precision-contract.md](adr/012-native-training-mixed-precision-contract.md)): mixed-storage/master-weight training. Trainable native weights keep **F32/TModel master weights and F32 optimizer state** as the authoritative training representation; native `TWeight` storage is synced from master at defined boundaries. Tier A is a memory/storage contract, not a narrow-compute throughput contract.
+
+> **Tier B is deferred.** True narrow-compute BF16/Half training (forward/backward/optimizer in narrow compute dtype, loss scaling/stability policy, narrow kernel coverage) is not supported by this contract and must not be documented as supported.
+
+### Tier A semantics
+
+| Concept | Meaning |
+|---|---|
+| Master weight | Authoritative training value for a trainable native parameter (`TModel`, normally F32). Optimizers update masters. |
+| Native storage | `TWeight` storage (BF16/F16/F32 as applicable) used for native-weight storage/compute paths; narrowed from master only at sync boundaries. |
+| Sync boundary | Post-optimizer-step sync is the default. `Parameter.OnStepped()` invokes the parameter's internal post-step sync hook; trainable mixed masters wire this to `SyncNativeFromMaster()`. `Module.SyncTrainableMixedParameters()` is available for explicit sync. |
+| Staleness rule | Forward passes for trainable native parameters must not observe stale native storage after a completed optimizer step. |
+| Grad accumulation | Backward accumulates gradients into the F32 master/grad path; no per-micrograd narrowing into trainable native storage. |
+| Checkpoint/export | Saved/exported native weights must be consistent with master per the checkpoint contract. |
+
+### Module API for mixed parameters
+
+| API | Purpose |
+|---|---|
+| `RegisterMixedParameters<TWeight>(params Parameter<TWeight>[])` | Registers frozen/non-trainable mixed-dtype storage owned by the module. Not optimizer-facing masters. |
+| `RegisterTrainableMixedParameters<TWeight>(params TrainableMixedParameter<T,TWeight>[])` | Registers Tier A trainable mixed parameters. Master is included in `GetParameters()`/`Parameters()` as normal `T`. |
+| `GetTrainableMixedParameters()` | Enumerates `ITrainableMixedParameter` pairs in the module tree. |
+| `SyncTrainableMixedParameters()` | Narrows all registered trainable mixed masters into native storage. |
+
+`TrainableMixedParameter<TModel,TWeight>` owns an authoritative master `Parameter<TModel>` and a synced native `Parameter<TWeight>`. `ITrainableMixedParameter` exposes `Name`, `Shape`, `IsFrozen`, `MasterDType`, `NativeDType`, `SyncNativeFromMaster()`, `SetRequiresGrad(...)`, `Freeze()`, and `Unfreeze()`. Freezing leaves native storage consistent with master.
+
+### Capability matrix (inference vs Tier A training)
+
+| Dtype | AutoDiff domain (`IFloatingPointIeee754<T>`) | Native-weight inference (`TModel,TWeight` storage) | Tier A native training (master-weight / mixed storage) | Tier B narrow-compute training |
+|---|---|---|---|---|
+| `float` (F32) | Supported | Supported (baseline compute/storage) | Supported (baseline single-T training) | N/A |
+| `double` (F64) | Supported | Supported where model/module supports F64 | Supported as single-T AutoDiff training; not a native-storage target | N/A |
+| `Half` (F16/FP16) | Supported | Supported (native-weight storage/inference paths; see model docs) | Supported as Tier A native storage with F32 master/optimizer state; sync at defined boundaries | Not supported / deferred |
+| `BFloat16` (BF16) | Supported | Supported (preferred narrow storage for many inference paths) | Supported as Tier A native storage with F32 master/optimizer state; preferred Tier A narrow storage dtype | Not supported / deferred |
+
+Notes:
+
+- “Supported” here means the dtype/path is part of Nivara’s supported contract when used through the documented APIs; model-specific constraints still apply (e.g., Half range limitations for some models, Silk fp16 support boundaries).
+- Tier A gives memory/storage compatibility and correct training semantics; it does not claim narrow-compute speedups.
+- For model-loading and inference memory details, see [BFLOAT16.md](BFLOAT16.md), [HALF-F16.md](HALF-F16.md), [SMOLLM.md](SMOLLM.md), [QWEN.md](QWEN.md), and [DISTELBERT.md](DISTELBERT.md).
+
+### Checkpoint and serialization notes
+
+`ModelSerializer` writes a versioned JSON format (`FormatVersion = 1`) with base64-encoded binary payloads. Checkpoints capture logical training state; loaders validate metadata and fail clearly on malformed/ambiguous payloads. Per ADR-012, legacy checkpoint-format backward compatibility is not required.
+
+- Model/state files: `nivara-ss` kind.
+- Checkpoint files: `nivara-ckpt` kind, including epoch/loss and optimizer state.
+- Parameter roles include `parameter` and `trainableMixedMaster`; trainable mixed masters may include native metadata for synced native storage.
+- Optimizer state entries are serialized with dtype/length/data metadata.
+
+For training-loop/checkpoint integration behavior, use the current `TrainingLoop<T>`, `DataParallelTrainer<T>`, and `ModelSerializer` APIs and tests as the source of truth.
+
 ## Utility Functions (GradientUtils)
 
 ### Gradient Management
@@ -1266,8 +1328,8 @@ null participation, and operation-specific notes such as shape metadata.
 
 **float**, **double**, **Half**, and **BFloat16** are supported for autograd. Enforcement happens at two levels:
 
-1. **Generic constraint**: `where T : struct, IFloatingPointIeee754<T>` — a precise bound matching the supported numeric types exactly
-2. **Runtime check**: `TypeValidator.IsSupportedType(typeof(T))` returns true for `float`, `double`, and `Half`; the legacy `ValidateNumericType<T>()` gatekeeper was removed since the constraint now enforces the boundary at compile time
+1. **Generic constraint**: `where T : struct, IFloatingPointIeee754<T>` - compile-time bound for supported IEEE 754 floating-point types used by AutoDiff
+2. **Runtime check**: `TypeValidator.IsSupportedType(typeof(T))` returns true for `float`, `double`, `Half`, and `BFloat16`; `ValidateNumericType<T>()` remains as a compatibility no-op because the generic constraint enforces the boundary at compile time
 
 ### Type Conversion (TypeConverter)
 

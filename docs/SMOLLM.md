@@ -184,6 +184,12 @@ Produce a documented recommendation (in this file):
 
 - (empty — no issues created yet)
 
+## Native training (Tier A)
+
+SmolLM’s default/native inference path uses **native-weight inference** (BF16 storage, F32 compute) — this is not the same as training. Tier A native training (ADR-012) means trainable native weights use authoritative F32/TModel masters and F32 optimizer state, with native `TWeight` storage synced at defined boundaries; it is a memory/storage contract, not Tier B narrow-compute training.
+
+For canonical LoRA SFT/native-training workflow and constraints, see [docs/LORA.md](LORA.md), [samples/NivaraFineTuning/README.md](../samples/NivaraFineTuning/README.md), and [AUTODIFF.md](AUTODIFF.md#native-training-tier-a-mixed-precision). Model-specific inference precision constraints above still apply.
+
 ## LoRA adapter consumption (#1419)
 
 `NivaraChat --smollm` accepts an optional `--adapter <path>` flag that loads a LoRA adapter bundle (`nivara-lora-sft-adapters-v1`, produced by `NivaraFineTuning --mode ft-lora`) into the in-process model before prompting. Rank, alpha, and targets are read from the bundle header. Silk SmolLM inference (`--silk`) supports `--adapter` bundle consumption; `--merge-adapter --silk` is not supported and errors clearly (no silent CPU fallback).

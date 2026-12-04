@@ -301,6 +301,12 @@ The Qwen inference path started from the pre-Qwen-fast baseline above (two gener
 
 A future `--qwen gguf` sub-mode would load the Qwen checkpoint as GGUF through a .NET GGUF library (candidates: LlamaSharp, TensorSharp — see the issue for the evaluation plan) and reuse the *same* `QwenChatTemplate` renderer, `QwenToolCallParser`, and tool-loop wiring — the format contract is model-loading-agnostic. Tracked in #390.
 
+## Native training (Tier A)
+
+Qwen’s native/default inference path uses **native-weight inference** (BF16 storage, F32 compute) — this is not the same as training. Tier A native training (ADR-012) means trainable native weights use authoritative F32/TModel masters and F32 optimizer state, with native `TWeight` storage synced at defined boundaries; it is a memory/storage contract, not Tier B narrow-compute training.
+
+For canonical LoRA SFT/native-training workflow and constraints, see [docs/LORA.md](LORA.md), [samples/NivaraFineTuning/README.md](../samples/NivaraFineTuning/README.md), and [AUTODIFF.md](AUTODIFF.md#native-training-tier-a-mixed-precision). Qwen-specific inference constraints above still apply (`qwen distill` requires widened F32 weights; Silk fp16 is rejected for Qwen).
+
 ### LoRA adapter consumption (#1419)
 
 `NivaraChat --qwen` accepts an optional `--adapter <path>` flag that loads a LoRA adapter bundle (`nivara-lora-sft-adapters-v1`, produced by `NivaraFineTuning --mode ft-lora`) into the in-process model before prompting. Rank, alpha, and targets are read from the bundle header. Silk Qwen inference (`--silk`) supports `--adapter` bundle consumption; `--merge-adapter --silk` is not supported and errors clearly (no silent CPU fallback).

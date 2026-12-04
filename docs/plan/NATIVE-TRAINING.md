@@ -67,14 +67,14 @@ This document is the traceability companion for the GitHub issues. Each issue sh
 
 | # | Title | Priority | Depends on | Status |
 |---:|---|---|---|---|
-| #1557 | [Decision Gate] Native training ADR and contract | High | - | ADR-012 proposed (PR #1633) |
-| #1558 | Mixed trainable parameter surface and master-weight contract | High | #1557 | Planned |
-| #1559 | Optimizer master-weight stepping and native sync | High | #1557, #1558 | Planned |
-| #1560 | Mixed Linear/Embedding trainable-native backward path | High | #1557, #1558 | In progress (PR #1639) |
-| #1561 | TrainingLoop, DataParallel, and checkpoint integration for mixed training | Medium | #1558, #1559, #1560 | Planned |
-| #1562 | BFloat16/Half optimizer and TypeConverter completeness for training | Medium | #1557 | Planned |
-| #1564 | End-to-end native training proving grounds | Medium | #1561 | Planned |
-| #1565 | Native training docs, capability matrix, and cleanup | Low | #1564 | Planned |
+| #1557 | [Decision Gate] Native training ADR and contract | High | - | Closed (ADR-012 proposed, PR #1633) |
+| #1558 | Mixed trainable parameter surface and master-weight contract | High | #1557 | Closed |
+| #1559 | Optimizer master-weight stepping and native sync | High | #1557, #1558 | Closed |
+| #1560 | Mixed Linear/Embedding trainable-native backward path | High | #1557, #1558 | Closed (PR #1639) |
+| #1561 | TrainingLoop, DataParallel, and checkpoint integration for mixed training | Medium | #1558, #1559, #1560 | Closed |
+| #1562 | BFloat16/Half optimizer and TypeConverter completeness for training | Medium | #1557 | Closed |
+| #1564 | End-to-end native training proving grounds | Medium | #1561 | Closed |
+| #1565 | Native training docs, capability matrix, and cleanup | Low | #1564 | In progress (this branch/PR) |
 
 ## Key files / symbols (starting points)
 
