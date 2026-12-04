@@ -491,6 +491,41 @@ public class InferenceCliArgumentTests
         Assert.That(Run("distilbert_sst", "--silk", "--precision", "fp16").StdErr, Does.Contain("Model file not found"));
 
     /// <summary>
+    /// #1646: Silk narrow benchmark must not silently widen to F32.
+    /// Unsupported combos reject loudly (named model/mode/device/precision); supported native combos reach model load.
+    /// </summary>
+    [Test]
+    public void SilkNarrowBenchmark_RejectsUnsupported_AndAcceptsNative()
+    {
+        Assert.Multiple(() =>
+        {
+            // Reject loudly (no narrow benchmark path on Silk for these BERT-family models).
+            foreach (string model in new[] { "minilm", "distilbert", "distilbert_sst" })
+                foreach (string prec in new[] { "bf16", "fp16" })
+                {
+                    CliResult result = Run(model, "--silk", "benchmark", "--precision", prec);
+                    AssertRejected(result, $"--precision {prec} is not supported for '{model} benchmark' --silk:");
+                }
+
+            // Native narrow benchmark paths supported (reach weight load, no silent widen/reject).
+            foreach (string[] args in new[]
+            {
+                new[] { "modernbert", "--silk", "benchmark", "--precision", "bf16" },
+                new[] { "modernbert", "--silk", "benchmark", "--precision", "fp16" },
+                new[] { "laya", "--silk", "benchmark", "--precision", "bf16" },
+            })
+            {
+                CliResult result = Run(args);
+                string label = string.Join(' ', args);
+                Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
+                    $"'{label}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
+                Assert.That(result.StdErr, Does.Not.Contain("no narrow-precision path"),
+                    $"'{label}' should not be rejected; stderr:{Environment.NewLine}{result.StdErr}");
+            }
+        });
+    }
+
+    /// <summary>
     /// #591: <c>--simd-widen</c> is an A/B lever only where the run reads the toggle. smollm and qwen
     /// enable widen for their narrow runs themselves, so the flag is inert there; an F32 run is
     /// unchanged; and the vision models have no narrow path at all.
