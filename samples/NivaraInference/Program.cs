@@ -808,9 +808,10 @@ class Program
             return 1;
         }
 
-        // #586/#1646/#1651: a narrow --precision is only meaningful where the dispatch selects a narrow runner.
+        // #586/#1646/#1651/#1652: a narrow --precision is only meaningful where the dispatch selects a narrow runner.
         // Vision models have no CPU narrow path. Laya/ModernBERT Silk compare supports same-dtype GPU-vs-CPU narrow
-        // compare (#1651 / Laya-style); compare_diag and CPU compare remain F32-only fixture paths (no silent widen).
+        // compare (#1651 / Laya-style); Laya CPU compare supports narrow bf16/fp16/native (#1652).
+        // compare_diag and ModernBERT CPU compare remain F32-only (no silent widen).
         // Silk BERT-family (minilm/distilbert/distilbert_sst) now have native narrow inference/similarity/predict
         // and benchmark/compare paths (#1649), so no reject special-case is needed.
         if (bf16 || fp16)
