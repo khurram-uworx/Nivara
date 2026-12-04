@@ -437,28 +437,38 @@ runner-level. Measured on Intel Arc (synthetic 224x224, 10 passes):
 mobilenet_v2 f32 69.8 ms / bf16 74.4 ms / fp16 73.8 ms; resnet18 f32 50.0 ms / bf16 48.9 ms / fp16 50.0 ms.
 Throughput is comparable to F32 (conv-dominated); narrow precisions primarily reduce weight memory.
 
-### 13d. Decode attention selection rule (#1467, #1497)
+### 13d. Decode attention selection rule (#1467, #1497, #1496)
 
 `SilkLauncher.DecodeGqaAttentionOproj` selects among decode paths:
 
 - **Fused** (`decode_gqa_attention_oproj_fused`): true single-work-group fused decode attention +
   O-projection. Only available when `SilkRuntime.CanFuseDecodeOproj(numHeads, headDim)` is true,
-  i.e. `MaxWorkGroupSize >= numHeads * AttentionGroupSize` and sufficient local memory. Used by
-  default when flash-decode is `Off` and the device supports it.
+  i.e. `MaxWorkGroupSize >= numHeads * AttentionGroupSize` and sufficient local memory. The fused
+  kernel remains available for explicit/benchmark use (`DecodeGqaAttentionOprojFused`), but is
+  **not** auto-selected by default (see measured evidence below).
 - **Split** (`decode_gqa_attention` + `gemm_gemv_add`): one work-group per query head for attention,
-  then a flat GEMV for O-projection. Default when fused is unavailable and flash-decode is `Off`.
+  then a flat GEMV for O-projection. **Measured default** when flash-decode is `Off`.
 - **Flash-decode** (`decode_gqa_attention_splitkv_partial` + `decode_gqa_attention_splitkv_reduce` +
   `gemm_gemv_add`): splits `kvLen` into kv chunks across multiple work-groups per head, emits
   per-head per-chunk online-softmax partials `(mx, sum, accv[])`, then reduces partials before
   O-projection (#1497). Selected only when explicitly requested.
 
-**Selection:** capability-gated fused by default; flash-decode is an explicit knob. There is no
-silent kvLen-based auto-switch. `SilkFlashDecodeMode.Off` preserves the existing behavior.
+**Selection:** split by default; flash-decode is an explicit knob. `CanFuseDecodeOproj` is a
+capability gate (kept for the fused kernel and benchmarks), not a perf-win signal on current
+measured targets. `SilkFlashDecodeMode.Off` preserves the existing behavior (split).
 `SilkFlashDecodeMode.On` selects flash-decode and fails loudly on impossible or numerically unsound
 configurations (invalid chunk size, kvLen<=0, missing partial buffers, unsupported device local
 memory/work-group limits, or incompatible shape). The NivaraInference testbed exposes this as
 `--flash-decode on|off` and `--flash-decode-kv-chunk N` for Silk smollm/qwen paths; bad gears knock
 (no silent coercion, no invisible fallback, no helpful dtype swap).
+
+**Measured evidence (#1496, Intel(R) Graphics `DEV_7DD1`, OpenCL 3.0 NEO, driver 32.0.101.8826,
+maxWG=1024, 128 CUs, 64 KB local mem; A/C power; `release/vCurrent/silk-kernels-intel-7dd1-maxwg1024.txt`):**
+fused was correct (maxAbsDiff 0.0 vs split) but slower at every measured kvLen on this maxWG>=1024
+iGPU, worsening with kvLen. SmolLM (9,3,64,576) fused/split: 3.46x@128, 5.73x@512, 7.11x@2048,
+7.35x@8192. Qwen (14,2,64,896): 3.95x@128, 7.42x@512, 8.20x@2048, 11.63x@8192. Decision: prefer
+split by default; keep fused capability-gated and parity-tested for explicit/benchmark use. Revisit
+only with measured evidence showing fused wins on a target.
 
 **Parity contract:** flash-decode partial+reduce is tolerance-equivalent to the single-pass decode
 reference because floating-point reduction order differs across kv-chunk boundaries (same class as
