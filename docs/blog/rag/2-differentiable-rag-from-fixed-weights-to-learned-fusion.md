@@ -269,7 +269,7 @@ retrieval engineering is the start of more, not the end.
 - Gradient path cost: 341 queries × ~60 candidates ≈ 2,000 training manual steps per epoch
   user later; one full CPU 200-epoch run: ~2 minutes on MiniLM already encached.
 - Candidate pool default: 10 rows per view.
-- Judge ground truth (run-of-record): pending — no committed 200-query/fold/label run-of-record artifact yet (see issue #1630 and `docs/plan/NIVARACHAT-EVALS.md`); do not cite uncommitted local cache counts as evidence.
+- Judge ground truth (run-of-record): pending — no committed 200-query/fold/label run-of-record artifact yet (see issue #1630); do not cite uncommitted local cache counts as evidence.
 - Fixture: 40 example queries, ~88 rows matched 100% coverage (local fixture sanity check only; not a run-of-record).
 - Sign test declares at 6 non-tied queries; fixture is 2 and does not claim anything.
 - CPU Silk (embedding) and learning (CPU trainer) footprints still the same 3.38GB-ish
