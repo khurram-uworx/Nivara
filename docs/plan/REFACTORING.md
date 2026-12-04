@@ -1,5 +1,7 @@
 # Refactoring plan: stop `Nivara.Tests` referencing CLI projects
 
+**Status (2026-12-04):** Completed through Wave 6. Waves tracked by #1618, #1619, #1620, #1625, #1635, #1636, #1637 (validation/closeout). Namespace/path cleanup remains an optional separate follow-up (not bundled into this refactor).
+
 ## Motivation
 
 `tests/Nivara.Tests/Nivara.Tests.csproj` currently references three executable sample projects:
