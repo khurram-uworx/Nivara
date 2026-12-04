@@ -1138,12 +1138,17 @@ class Program
             case "smollm":
                 if (useSilk)
                 {
+                    if (mode == "profile")
+                    {
+                        Console.Error.WriteLine("Error: --profile is not supported for real-weights smollm runs. Use --benchmark for throughput or omit --benchmark for generation.");
+                        return 1;
+                    }
                     if (bf16 || native)
                     {
-                        if (benchmark || mode == "profile") return BenchmarkSmolLMSilk(tensorsBf16, flashDecodeMode, flashDecodeKvChunkSize);
+                        if (benchmark) return BenchmarkSmolLMSilk(tensorsBf16, flashDecodeMode, flashDecodeKvChunkSize);
                         return RunSmolLMSilk(tensorsBf16, flashDecodeMode, flashDecodeKvChunkSize);
                     }
-                    if (benchmark || mode == "profile") return BenchmarkSmolLMSilk(F32(), flashDecodeMode, flashDecodeKvChunkSize);
+                    if (benchmark) return BenchmarkSmolLMSilk(F32(), flashDecodeMode, flashDecodeKvChunkSize);
                     return RunSmolLMSilk(F32(), flashDecodeMode, flashDecodeKvChunkSize);
                 }
                 if (mode == "ab")
@@ -1152,10 +1157,15 @@ class Program
                     if (fp16) return SmolLMAb(tensorsHalf);
                     return SmolLMAb(F32());
                 }
-                if (native) return (benchmark || mode == "profile") ? BenchmarkSmolLMNative(tensorsBf16) : RunSmolLMNative(tensorsBf16);
-                if (bf16) return (benchmark || mode == "profile") ? BenchmarkSmolLM(tensorsBf16) : RunSmolLM(tensorsBf16);
-                if (fp16) return (benchmark || mode == "profile") ? BenchmarkSmolLM(tensorsHalf) : RunSmolLM(tensorsHalf);
-                return (benchmark || mode == "profile") ? BenchmarkSmolLM(F32()) : RunSmolLM(F32());
+                if (mode == "profile")
+                {
+                    Console.Error.WriteLine("Error: --profile is not supported for real-weights smollm runs. Use --benchmark for throughput or omit --benchmark for generation.");
+                    return 1;
+                }
+                if (native) return benchmark ? BenchmarkSmolLMNative(tensorsBf16) : RunSmolLMNative(tensorsBf16);
+                if (bf16) return benchmark ? BenchmarkSmolLM(tensorsBf16) : RunSmolLM(tensorsBf16);
+                if (fp16) return benchmark ? BenchmarkSmolLM(tensorsHalf) : RunSmolLM(tensorsHalf);
+                return benchmark ? BenchmarkSmolLM(F32()) : RunSmolLM(F32());
             case "qwen":
                 if (useSilk)
                 {
