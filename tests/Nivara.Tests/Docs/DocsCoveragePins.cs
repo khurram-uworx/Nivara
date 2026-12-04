@@ -126,6 +126,9 @@ internal static class DocsCoveragePins
     /// +26 for #1565: native training docs add widened-scope markdown references (AUTODIFF links to
     /// BFLOAT16/HALF-F16/ADR-012 and native-training section anchors; BFLOAT16/HALF-F16 link to AUTODIFF
     /// and ADR-012; LORA/FineTuning/SMOLLM/QWEN/DISTELBERT cross-link native-training guidance and docs).
+    /// -3 for native-training plan retirement: ADR-012 accepted and docs/plan/NATIVE-TRAINING.md deleted
+    /// as a completed traceability artifact; removed 3 dangling markdown references to the plan from
+    /// ADR-012. Net widened-scope markdown references decreased.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 819;
+    internal const int ExpectedDocumentReferenceCount = 816;
 }
