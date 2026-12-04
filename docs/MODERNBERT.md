@@ -35,7 +35,7 @@ trained on top of its frozen `[CLS]` representation without retraining the
 ~395M-parameter backbone:
 
 - `ModernBertClassificationHead<TModel, TWeight>` (`Nivara.Samples`) — `Linear(hidden, hidden) + ReLU + Linear(hidden, numClasses)` on the `[CLS]` row.
-- `ModernBertHeadTraining.Train` (CPU, F32) — precomputes frozen `[CLS]` features via `ModernBertEncoder.Forward`, then trains only the head with Adam + cross-entropy, exporting + reloading the head weights.
+- `ModernBertHeadTraining.Train<TModel,TWeight>` (CPU) — runs frozen encoder inference (honoring encoder dtype/`--precision` when used through NivaraInference), precomputes `[CLS]` features as F32, then trains only the F32 head with Adam + cross-entropy, exporting + reloading the head weights.
 - `SilkModernBertHeadTrainer` (Silk/OpenCL, F32) — device-side counterpart.
 
 CLI entry points (see the [NivaraInference README](../samples/NivaraInference/README.md)):
@@ -46,8 +46,9 @@ dotnet run --project samples/NivaraInference -c Release -- modernbert --silk tra
 ```
 
 Encoder weights stay frozen by construction (only head params are in the optimizer);
-the showcase asserts the encoder is byte-identical before/after. Narrow dtypes and
-partial encoder unfreezing are out of scope for now.
+the showcase asserts the encoder is byte-identical before/after. The trained head
+remains F32; encoder inference can honor the selected NivaraInference precision/device
+switch. Partial encoder unfreezing is out of scope for now.
 
 **Training parity decision (#1568, updated by #1581/#1583):** this workflow is recorded as
 `Supported (best-effort / documented limits)` in [`docs/SILK-PARITY.md`](SILK-PARITY.md).
