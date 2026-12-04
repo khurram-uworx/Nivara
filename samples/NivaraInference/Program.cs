@@ -854,7 +854,7 @@ class Program
             if (mode == "profile")
             {
                 if (useSilk)
-                    return RunSmolLMSyntheticProfileSilk(plain, bf16 || native, flashDecodeMode, flashDecodeKvChunkSize);
+                    return RunSmolLMSyntheticProfileSilk(bf16 || native, flashDecodeMode, flashDecodeKvChunkSize);
 
                 if (native)
                     return RunSmolLMSyntheticProfile<float, BFloat16>();
@@ -864,7 +864,7 @@ class Program
             }
 
             if (useSilk)
-                return RunSmolLMSyntheticBenchmarkSilk(plain, bf16 || native, flashDecodeMode, flashDecodeKvChunkSize);
+                return RunSmolLMSyntheticBenchmarkSilk(bf16 || native, flashDecodeMode, flashDecodeKvChunkSize);
 
             if (native)
                 return RunSmolLMSyntheticBenchmark<float, BFloat16>();
@@ -3908,7 +3908,7 @@ class Program
         return 0;
     }
 
-    static int RunSmolLMSyntheticBenchmarkSilk(bool plain = false, bool bf16 = false, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
+    static int RunSmolLMSyntheticBenchmarkSilk(bool bf16 = false, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
     {
         string precisionName = bf16 ? "BFloat16 storage / F32 compute" : "F32";
         Console.WriteLine("=== SmolLM-135M (synthetic weights): KV-cache decode benchmark -- Silk ===");
@@ -3929,7 +3929,7 @@ class Program
         buildSw.Stop();
         using (session)
         {
-            Console.WriteLine($"Device: session.DeviceDescription  Vocab: {config.VocabSize}");
+            Console.WriteLine($"Device: {session.DeviceDescription}  Vocab: {config.VocabSize}");
             Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
             Console.WriteLine();
 
@@ -3998,7 +3998,7 @@ class Program
         return 0;
     }
 
-    static int RunSmolLMSyntheticProfileSilk(bool plain = false, bool bf16 = false, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
+    static int RunSmolLMSyntheticProfileSilk(bool bf16 = false, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
     {
         string precisionName = bf16 ? "BFloat16 storage / F32 compute" : "F32";
         Console.WriteLine("=== SmolLM-135M (synthetic weights): decode profile -- Silk ===");
@@ -4020,7 +4020,7 @@ class Program
 
         using (session)
         {
-            Console.WriteLine($"Device: session.DeviceDescription  Vocab: {config.VocabSize}");
+            Console.WriteLine($"Device: {session.DeviceDescription}  Vocab: {config.VocabSize}");
             Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
             Console.WriteLine();
 
@@ -4103,10 +4103,11 @@ class Program
         var buildSw = Stopwatch.StartNew();
         using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         buildSw.Stop();
-        Console.WriteLine($"Device: session.DeviceDescription  Precision: F32");
+        Console.WriteLine($"Device: {session.DeviceDescription}  Precision: F32");
         Console.WriteLine($"Config: hidden={config.HiddenSize}, layers={config.NumHiddenLayers}, " +
                           $"heads={config.NumAttentionHeads}, kvHeads={config.NumKeyValueHeads}, " +
                           $"intermediate={config.IntermediateSize}");
+        Console.WriteLine($"FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
 
         ConsumeGeneratedSilk(session, modelDir, tokenizer, config, "F32");
@@ -4122,10 +4123,11 @@ class Program
         var buildSw = Stopwatch.StartNew();
         using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         buildSw.Stop();
-        Console.WriteLine($"Device: session.DeviceDescription  Precision: BFloat16 storage / F32 compute");
+        Console.WriteLine($"Device: {session.DeviceDescription}  Precision: BFloat16 storage / F32 compute");
         Console.WriteLine($"Config: hidden={config.HiddenSize}, layers={config.NumHiddenLayers}, " +
                           $"heads={config.NumAttentionHeads}, kvHeads={config.NumKeyValueHeads}, " +
                           $"intermediate={config.IntermediateSize}");
+        Console.WriteLine($"FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
 
         ConsumeGeneratedSilk(session, modelDir, tokenizer, config, "BFloat16");
@@ -4208,7 +4210,8 @@ class Program
         var buildSw = Stopwatch.StartNew();
         using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         buildSw.Stop();
-        Console.WriteLine($"Device: session.DeviceDescription");
+        Console.WriteLine($"Device: {session.DeviceDescription}  Precision: F32");
+        Console.WriteLine($"FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine();
 
@@ -4249,7 +4252,8 @@ class Program
         var buildSw = Stopwatch.StartNew();
         using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         buildSw.Stop();
-        Console.WriteLine($"Device: session.DeviceDescription");
+        Console.WriteLine($"Device: {session.DeviceDescription}  Precision: BFloat16 storage / F32 compute");
+        Console.WriteLine($"FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine();
 
