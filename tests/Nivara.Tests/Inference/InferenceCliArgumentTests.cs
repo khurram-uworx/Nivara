@@ -275,15 +275,15 @@ public class InferenceCliArgumentTests
     [Test]
     public void QwenPrecision_Rejected()
     {
-        // bf16/fp16 keep their existing (narrow) restrictions; native is now a documented
-        // qwen precision (BF16 storage / F32 compute) and reaches the weight load instead.
+        // bf16 remains restricted to benchmark/distill (teacher inference) on CPU; fp16 is
+        // rejected for Qwen. Default/native qwen paths remain valid.
         AssertRejected(Run("qwen", "--precision", "bf16"),
-            "bf16 supports only the 'benchmark' mode");
+            "bf16 supports only the 'benchmark' and 'distill' modes");
         AssertRejected(Run("qwen", "--precision", "fp16"),
             "fp16 is not supported for the qwen mode - Half's range/precision");
-        // distill builds gradients and cannot run on mixed (inference-only) weights.
-        AssertRejected(Run("qwen", "distill", "--precision", "native"),
-            "requires widened F32 weights");
+        // distill teacher inference honors precision switches; fp16 stays rejected.
+        AssertRejected(Run("qwen", "distill", "--precision", "fp16"),
+            "fp16 is not supported for the qwen mode - Half's range/precision");
     }
 
     /// <summary>
@@ -322,10 +322,30 @@ public class InferenceCliArgumentTests
     }
 
     [Test]
-    public void QwenSilk_Bf16Distill_Rejected()
+    public void QwenDistill_TeacherInferencePrecision_Accepted()
     {
-        AssertRejected(Run("qwen", "--silk", "--precision", "bf16", "distill"),
-            "requires widened F32 weights");
+        Assert.Multiple(() =>
+        {
+            foreach (string[] args in new[]
+            {
+                new[] { "qwen", "distill", "--precision", "f32" },
+                new[] { "qwen", "distill", "--precision", "bf16" },
+                new[] { "qwen", "distill", "--precision", "native" },
+                new[] { "qwen", "--silk", "distill", "--precision", "f32" },
+                new[] { "qwen", "--silk", "distill", "--precision", "bf16" },
+                new[] { "qwen", "--silk", "distill", "--precision", "native" },
+            })
+            {
+                CliResult result = Run(args);
+                string label = string.Join(' ', args);
+                Assert.That(result.StdErr, Does.Contain("Model file not found"),
+                    $"'{label}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
+                Assert.That(result.StdErr, Does.Not.Contain("requires widened F32 weights"),
+                    $"'{label}' should not hit the old distill F32-only guard; stderr:{Environment.NewLine}{result.StdErr}");
+                Assert.That(result.StdErr, Does.Not.Contain("precision error"),
+                    $"'{label}' should not be rejected by a precision guard; stderr:{Environment.NewLine}{result.StdErr}");
+            }
+        });
     }
 
     [Test]
