@@ -4,6 +4,7 @@ using Nivara.AutoDiff.Nn.Functional;
 using Nivara.AutoDiff.Operations;
 using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Utilities;
+using System.Numerics;
 
 namespace Nivara.AI;
 
@@ -16,12 +17,14 @@ public static class ModernBertHeadTraining
 {
     public sealed record Result(int Examples, int Epochs, float FinalLoss, float Accuracy);
 
-    public static Result Train(
-        ModernBertEncoder<float, float> encoder,
+    public static Result Train<TModel, TWeight>(
+        ModernBertEncoder<TModel, TWeight> encoder,
         ModernBertClassificationHead<float, float> head,
         (int[] Ids, int ValidLength, int Label)[] examples,
         int epochs = 5,
         float learningRate = 0.001f)
+        where TModel : struct, IFloatingPointIeee754<TModel>
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
         ArgumentNullException.ThrowIfNull(encoder);
         ArgumentNullException.ThrowIfNull(head);
@@ -41,7 +44,7 @@ public static class ModernBertHeadTraining
             var hidden = encoder.Forward(examples[i].Ids, examples[i].ValidLength);
             hidden.Data.TryGetSpan(out var span);
             var cls = new float[hiddenSize];
-            for (int d = 0; d < hiddenSize; d++) cls[d] = span[d];
+            for (int d = 0; d < hiddenSize; d++) cls[d] = float.CreateChecked(span[d]);
             features[i] = cls;
             labels[i] = examples[i].Label;
         }

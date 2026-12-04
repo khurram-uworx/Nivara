@@ -106,7 +106,7 @@ class Program
     {
         "minilm" or "distilbert" or "distilbert_sst" or "smollm" => true,
         "laya" or "modernbert" => mode is not ("compare" or "compare_diag"),
-        "qwen" => mode == "benchmark" || synthetic,
+        "qwen" => mode is "benchmark" or "distill" || synthetic,
         "mobilenet_v2" or "resnet18" => useSilk, // native narrow device path on Silk
         _ => false,
     };
@@ -746,14 +746,8 @@ class Program
         bool layaNative = native && isLaya;
         bool layaNativeCpu = layaNative && !useSilk;
 
-        // Qwen distill builds gradients (GradientUtils.Grad()); mixed BF16-storage/F32-compute is
-        // inference-only (LlamaForCausalLM.ThrowIfMixedDtypeTraining), so distill requires widened F32.
-        // On the Silk path bf16 and native are the same BF16 device path, so bf16 there is also blocked.
-        if (isQwen && mode == "distill" && (native || (useSilk && bf16)))
-        {
-            Console.Error.WriteLine("Qwen2.5 precision error: 'qwen distill' requires widened F32 weights (--precision f32); mixed BF16-storage/F32-compute is inference-only and cannot build gradients.");
-            return 1;
-        }
+        // Qwen distill trains a small F32 student/baseline; the Qwen teacher is inference-only.
+        // Teacher inference honors f32/bf16/native (Silk and CPU). fp16 remains rejected for Qwen.
 
         // The 'ab' mode compares the scalar and SIMD widen kernels *inside* one narrow dtype, which
         // needs a single dtype for both storage and compute. Native storage has no scalar/widen pair
@@ -783,7 +777,7 @@ class Program
         }
 
         bool silkNarrowModel = modelType is "minilm" or "distilbert" or "distilbert_sst" or "modernbert" or "laya"
-            || (modelType == "qwen" && mode != "distill")
+            || modelType == "qwen"
             || (modelType is "mobilenet_v2" or "resnet18");
         if (useSilk && fp16 && modelType is not ("minilm" or "distilbert" or "distilbert_sst" or "modernbert" or "laya" or "mobilenet_v2" or "resnet18"))
         {
@@ -797,7 +791,7 @@ class Program
         if ((bf16 || fp16) && !(useSilk && silkNarrowModel && (bf16 || fp16)) && !ConsumesNarrow(modelType, mode, synthetic: syntheticWeights, useSilk: useSilk))
         {
             Console.Error.WriteLine(isQwen
-                ? "Qwen2.5 precision error: bf16 supports only the 'benchmark' mode; tools/distill run F32 or native."
+                ? "Qwen2.5 precision error: bf16 supports only the 'benchmark' and 'distill' modes; tools/default run F32 or native."
                 : $"--precision {precision} is not supported for '{got}': the selected run is F32-only. Narrow-float models: {NarrowFloatModels} ('modernbert' / 'laya' compare are F32-only).");
             return 1;
         }
@@ -1101,9 +1095,9 @@ class Program
             case "modernbert":
                 if (useSilk)
                 {
-                    if (mode == "train-head") return ModernBert.RunTrainHeadGpu(F32(), modelDir, Nivara.AI.GpuSeamFactories.ModernBert);
                     if (bf16)
                     {
+                        if (mode == "train-head") return ModernBert.RunTrainHeadGpu(tensorsBf16, modelDir);
                         if (benchmark) return ModernBert.BenchmarkGpu(WidenBFloat16Tensors(tensorsBf16), modelDir, seqLengths, warmup, iterations, Nivara.AI.GpuSeamFactories.ModernBert);
                         if (compare) return ModernBert.CompareGpu(WidenBFloat16Tensors(tensorsBf16), modelDir, Nivara.AI.GpuSeamFactories.ModernBert);
                         if (compareDiag) return ModernBert.CompareDiag(F32(), modelDir);
@@ -1111,6 +1105,7 @@ class Program
                     }
                     if (fp16)
                     {
+                        if (mode == "train-head") return ModernBert.RunTrainHeadGpu(tensorsHalf, modelDir);
                         if (benchmark) return ModernBert.BenchmarkGpu(WidenHalfTensors(tensorsHalf), modelDir, seqLengths, warmup, iterations, Nivara.AI.GpuSeamFactories.ModernBert);
                         if (compare) return ModernBert.CompareGpu(WidenHalfTensors(tensorsHalf), modelDir, Nivara.AI.GpuSeamFactories.ModernBert);
                         if (compareDiag) return ModernBert.CompareDiag(F32(), modelDir);
@@ -1118,12 +1113,18 @@ class Program
                     }
                     OpenModernBertSession open = Nivara.AI.GpuSeamFactories.ModernBert;
                     var mbSilkTensors = F32();
+                    if (mode == "train-head") return ModernBert.RunTrainHeadGpu(mbSilkTensors, modelDir, open);
                     if (benchmark) return ModernBert.BenchmarkGpu(mbSilkTensors, modelDir, seqLengths, warmup, iterations, open);
                     if (compare) return ModernBert.CompareGpu(mbSilkTensors, modelDir, open);
                     if (compareDiag) return ModernBert.CompareDiag(F32(), modelDir);
                     return ModernBert.RunGpu(mbSilkTensors, modelDir, open);
                 }
-                if (mode == "train-head") return ModernBert.RunTrainHead(F32(), modelDir);
+                if (mode == "train-head")
+                {
+                    if (bf16) return ModernBert.RunTrainHead<BFloat16, BFloat16>(tensorsBf16, modelDir, "BFloat16");
+                    if (fp16) return ModernBert.RunTrainHead<Half, Half>(tensorsHalf, modelDir, "Half");
+                    return ModernBert.RunTrainHead<float, float>(F32(), modelDir, "F32");
+                }
                 if (compareDiag) return ModernBert.CompareDiag(F32(), modelDir);
                 if (compare) return ModernBert.Compare(F32(), modelDir);
                 if (bf16) return ModernBert.Run<BFloat16, BFloat16>(tensorsBf16, modelDir, mode, "BFloat16", seqLengths, warmup, iterations);
@@ -1155,9 +1156,14 @@ class Program
                 {
                     // Native (default) and explicit bf16 both keep BF16 weights on the device and
                     // widen in-register (F32 activations) -- the same BF16 device path (#1222).
-                    // Distill builds gradients and needs widened F32 weights (see guard above).
+                    // Distill trains a small F32 student; the Qwen teacher is inference-only and
+                    // honors the selected precision.
                     if (mode == "distill")
+                    {
+                        if (bf16 || native)
+                            return Qwen.RunDistillSilk(tensorsBf16, modelDir, teacherExamples, force, seed, flashDecodeMode, flashDecodeKvChunkSize);
                         return Qwen.RunDistillSilk(F32(), modelDir, teacherExamples, force, seed, flashDecodeMode, flashDecodeKvChunkSize);
+                    }
                     if (bf16 || native)
                     {
                         if (mode == "benchmark" || mode == "profile") return Qwen.RunBenchmarkSilk(tensorsBf16, modelDir, flashDecodeMode, flashDecodeKvChunkSize);
@@ -1169,7 +1175,11 @@ class Program
                     return Qwen.RunToolsSilk(F32(), modelDir, useKvCache: !noKvCache, text, flashDecodeMode, flashDecodeKvChunkSize);
                 }
                 if (mode == "distill")
-                    return Qwen.RunDistill(F32(), modelDir, teacherExamples, force, seed);
+                {
+                    if (native) return Qwen.RunDistill<float, BFloat16>(tensorsBf16, modelDir, teacherExamples, force, seed);
+                    if (bf16) return Qwen.RunDistill<BFloat16, BFloat16>(tensorsBf16, modelDir, teacherExamples, force, seed);
+                    return Qwen.RunDistill<float, float>(F32(), modelDir, teacherExamples, force, seed);
+                }
                 if (mode == "benchmark" || mode == "profile")
                 {
                     if (native) return plain ? Qwen.RunPlainBenchmark<float, BFloat16>(tensorsBf16, modelDir) : Qwen.RunBenchmark<float, BFloat16>(tensorsBf16, modelDir);

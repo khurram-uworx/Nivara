@@ -4,6 +4,16 @@ Load pre-trained HuggingFace models (MobileNetV2, ResNet-18, MiniLM, DistilBERT,
 
 The same architecture is also implemented in PyTorch (`samples/NivaraInference/Python/`) for direct CPU performance comparison.
 
+## Philosophy / Overview
+
+NivaraInference is an **inference showcase**. It demonstrates loading pre-trained HuggingFace checkpoints into Nivara's tensor engine and running forward inference across CPU and Silk/OpenCL, with CLI flags acting as inference knobs.
+
+- **Inference-first.** The primary surface is model loading, precision selection, device selection, benchmarking, and comparison. Knobs such as `--precision`, `--silk`, `--threads`, `--blas`, `--no-kv-cache`, and flash-decode apply to inference paths.
+- **Training demos are narrow showcases.** `modernbert train-head`, `laya train`, and `qwen distill` are close, end-to-end showcases (head adaptation / teacher-student distillation), not a general training framework. New training workflows belong in `samples/NivaraFineTuning/`.
+- **Trained artifacts stay F32; inference honors the switch.** Trained heads and distilled student/baseline networks always run as F32. Model inference used by these demos honors `--precision` and `--silk`, so users can compare different inference precisions/devices while keeping training artifacts F32. `qwen distill` supports teacher inference at `f32|bf16|native` on CPU and Silk; `fp16` is rejected for Qwen. `modernbert train-head` uses the selected precision/device for frozen encoder inference; `laya train` is a synthetic head-smoke demo with no encoder inference path.
+- **`--silk` means inference uses Silk.** When `--silk` is selected, model inference/forward passes in the selected mode use the Silk/OpenCL path. Training demos may keep CPU-side training steps where no Silk training path is needed, but they must not silently fall back to CPU for inference.
+- **No kitchen-sink growth.** Keep NivaraInference focused on inference behavior, parity, and performance; keep training recipes/policy in NivaraFineTuning.
+
 ## Quick start
 
 ```bash
@@ -32,8 +42,9 @@ dotnet run --project samples/NivaraInference -c Release -- smollm               
 dotnet run --project samples/NivaraInference -c Release -- smollm --precision f32   # widened to F32 weights (513.1 MB)
 dotnet run --project samples/NivaraInference -c Release -- smollm --precision bf16  # BF16 weights + BF16 compute
 dotnet run --project samples/NivaraInference -c Release -- qwen tools            # function calling (KV cache on)
-dotnet run --project samples/NivaraInference -c Release -- qwen distill --precision f32 --teacher-examples 12  # teacher distillation (F32-only; gradients)
-dotnet run --project samples/NivaraInference -c Release -- qwen --silk distill --teacher-examples 12  # same, teacher on the OpenCL GPU
+dotnet run --project samples/NivaraInference -c Release -- qwen distill --teacher-examples 12              # teacher distillation (default/native teacher inference)
+dotnet run --project samples/NivaraInference -c Release -- qwen distill --precision bf16 --teacher-examples 12  # teacher inference in BF16
+dotnet run --project samples/NivaraInference -c Release -- qwen --silk distill --teacher-examples 12    # same, teacher inference on the OpenCL GPU
 dotnet run --project samples/NivaraInference -c Release -- qwen benchmark        # KV-cached vs full re-forward
 dotnet run --project samples/NivaraInference -c Release -- modernbert            # ModernBERT-large forward (28-layer hybrid)
 dotnet run --project samples/NivaraInference -c Release -- laya                 # decision head over the fixture questions (CPU reference)
@@ -210,8 +221,8 @@ read exits `1` with a message naming the requirement instead of silently running
 particular:
 
 - Each model accepts a fixed mode set — `minilm` `benchmark`/`similarity`, `qwen` `tools`/`distill`/`benchmark`, and so on; a vision model also accepts the path of an existing image. Anything else (e.g. `minilm garbag`, `qwen garbag`) is rejected rather than falling through to the model's default runner.
-- `--precision f32|bf16|fp16|native` is accepted where the dispatch selects a BFloat16/Half runner (`minilm`, `distilbert`, `distilbert_sst`, `smollm`, `modernbert`, `laya`; `qwen` for `benchmark` and `native` for the default/tools/plain/benchmark paths). `f32` is always accepted. Vision models reject bf16/fp16 on CPU paths (no CPU narrow path), but on Silk/OpenCL they support native BF16/FP16 device paths. On Silk, `--precision fp16` runs the native fp16 device path for minilm, distilbert, distilbert_sst, modernbert, laya, mobilenet_v2 and resnet18; it remains rejected for smollm and qwen (Half range). `native` is SmolLM/Qwen/Laya.
-- `--precision native` is the default for SmolLM, Qwen and Laya: storage stays the checkpoint's own narrow dtype (BF16 for SmolLM/Qwen, F16 for Laya) and compute is F32, so the widened weight array never exists at rest. It is rejected for every other model. `qwen distill` rejects it (gradients need widened F32; use `--precision f32`). `smollm ab` rejects it because the A/B compares the scalar and widen kernels *within* one narrow dtype; use `--precision bf16` for that. `qwen --silk` with native runs the BF16 device path (BF16 storage / F32 compute, issue #1222); `laya --silk` with native runs the F16 device path (F16 storage / F32 compute, issue #1225); use `--precision f32` for the F32 device path.
+- `--precision f32|bf16|fp16|native` is an inference knob. `f32` is always accepted. For inference modes, narrow/native precision is accepted where the dispatch has a corresponding runner (text/vision model support varies by model, device, and mode). `qwen` supports `f32|bf16|native` for inference paths including `distill` teacher inference; `fp16` is rejected for Qwen (Half range/precision). Training showcases keep trained artifacts F32: `qwen distill` trains an F32 student/baseline, `modernbert train-head` trains an F32 head while honoring the selected precision/device for frozen encoder inference, and `laya train` is an F32 head-smoke demo with no encoder inference path. On Silk, `--precision fp16` is supported only where a native fp16 device path exists (minilm, distilbert, distilbert_sst, modernbert, laya, mobilenet_v2, resnet18). `native` is SmolLM/Qwen/Laya.
+- `--precision native` is the default for SmolLM, Qwen and Laya: storage stays the checkpoint's own narrow dtype (BF16 for SmolLM/Qwen, F16 for Laya) and compute is F32, so the widened weight array never exists at rest. It is rejected for every other model. `qwen distill` supports `f32|bf16|native` for teacher inference (the distilled student/baseline remain F32); `fp16` is rejected for Qwen. `smollm ab` rejects it because the A/B compares the scalar and widen kernels *within* one narrow dtype; use `--precision bf16` for that. `qwen --silk` with native runs the BF16 device path (BF16 storage / F32 compute, issue #1222); `laya --silk` with native runs the F16 device path (F16 storage / F32 compute, issue #1225); use `--precision f32` for the F32 device path.
 
 ```bash
 dotnet run --project samples/NivaraInference -c Release -- minilm --precision bf16          # accepted (narrow runner)

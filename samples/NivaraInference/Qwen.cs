@@ -1018,15 +1018,20 @@ public static class Qwen
     // RunDistill — teacher-annotated distillation into a tiny sentiment classifier
     // ----------------------------------------------------------------------------------
 
-    public static int RunDistill(
-        Dictionary<string, (float[] Data, int[] Shape)> tensors,
+    public static int RunDistill<TModel, TWeight>(
+        Dictionary<string, (TWeight[] Data, int[] Shape)> tensors,
         string modelDir,
         int teacherExamples,
         bool force,
         int seed)
+        where TModel : struct, IFloatingPointIeee754<TModel>
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
-        PrintDistillHeader($"Device: CPU ({CpuIdentity()} · {Environment.ProcessorCount} logical processors)  Runtime: .NET {Environment.Version}  Precision: F32 (BF16-upcast)");
-        var (model, config, tokenizer) = LlamaLoader.LoadModel<float, float>(tensors, modelDir);
+        string precision = typeof(TModel) == typeof(float) && typeof(TWeight) == typeof(BFloat16)
+            ? "BF16 storage / F32 compute (native)"
+            : typeof(TModel) == typeof(BFloat16) ? "BFloat16" : "F32";
+        PrintDistillHeader($"Device: CPU ({CpuIdentity()} · {Environment.ProcessorCount} logical processors)  Runtime: .NET {Environment.Version}  Precision: {precision} (teacher inference; student/baseline F32)");
+        var (model, config, tokenizer) = LlamaLoader.LoadModel<TModel, TWeight>(tensors, modelDir);
         MaybeQuantizeToInt8(model);
         return RunDistillCore(config, modelDir, teacherExamples, force, seed,
             sentence => RunTeacherClassify(model, config, tokenizer, sentence));
@@ -1045,8 +1050,8 @@ public static class Qwen
         int flashDecodeKvChunkSize = 256)
         where T : struct, IFloatingPointIeee754<T>
     {
-        string prec = typeof(T) == typeof(BFloat16) ? "BFloat16" : "F32";
-        PrintDistillHeader($"Device: GPU (Silk)  Precision: {(Qwen.IsInt8Env() ? "INT8 block-32" : prec + " (BF16-upcast)")}  KV cache: on  FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
+        string prec = typeof(T) == typeof(BFloat16) ? "BFloat16 storage / F32 compute (native)" : "F32";
+        PrintDistillHeader($"Device: GPU (Silk)  Precision: {(Qwen.IsInt8Env() ? "INT8 block-32" : prec)}  KV cache: on  FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})  (teacher inference; student/baseline F32)");
 
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
         var buildSw = System.Diagnostics.Stopwatch.StartNew();
@@ -1271,8 +1276,10 @@ public static class Qwen
         return lower.Contains("positive") ? "positive" : lower.Contains("negative") ? "negative" : "negative";
     }
 
-    static string RunTeacherClassify(
-        LlamaForCausalLM<float, float> model, LlamaConfig config, Gpt2BpeTokenizer tokenizer, string sentence)
+    static string RunTeacherClassify<TModel, TWeight>(
+        LlamaForCausalLM<TModel, TWeight> model, LlamaConfig config, Gpt2BpeTokenizer tokenizer, string sentence)
+        where TModel : struct, IFloatingPointIeee754<TModel>
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
         var turnIds = Generate(model, config, BuildClassifyTurnIds(tokenizer, sentence), MaxNewTokens, useKvCache: true);
         return ParseClassification(tokenizer.Decode(turnIds));
