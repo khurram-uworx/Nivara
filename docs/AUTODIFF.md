@@ -223,7 +223,7 @@ public sealed class ReverseGradTensor<T> : GradTensor<T> where T : struct, IFloa
 | `Detach()` | Returns new tensor without gradient tracking |
 | `ZeroGrad()` | Clears gradient |
 | `ConvertTo<TTarget>()` | Converts to different numeric type |
-| `ToFloat()` / `ToDouble()` / `ToHalf()` | Convenience conversion methods |
+| `ToFloat()` / `ToDouble()` / `ToHalf()` / `ToBFloat16()` | Convenience conversion methods |
 
 **Factory methods:**
 
@@ -1277,6 +1277,7 @@ null participation, and operation-specific notes such as shape metadata.
 | `ToFloat(source, requiresGrad?)` | Converts to float |
 | `ToDouble(source, requiresGrad?)` | Converts to double |
 | `ToHalf(source, requiresGrad?)` | Converts to Half |
+| `ToBFloat16(source, requiresGrad?)` | Converts to BFloat16 |
 | `TryConvert<TSource, TTarget>(...)` | Returns null on failure |
 | `CanConvert<TSource, TTarget>()` | Checks if both types are supported |
 

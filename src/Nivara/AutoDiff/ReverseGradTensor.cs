@@ -276,6 +276,17 @@ public sealed class ReverseGradTensor<T> : GradTensor<T> where T : struct, IFloa
         return TypeConverter.ToHalf(this, requiresGrad);
     }
 
+    /// <summary>
+    /// Converts this ReverseGradTensor to BFloat16 (16-bit brain floating point).
+    /// </summary>
+    /// <param name="requiresGrad">Optional override for gradient tracking. If null, preserves current setting</param>
+    /// <returns>A new ReverseGradTensor with BFloat16 type</returns>
+    public ReverseGradTensor<BFloat16> ToBFloat16(bool? requiresGrad = null)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        return TypeConverter.ToBFloat16(this, requiresGrad);
+    }
+
     /// <summary>Adds two reverse-mode tensors element-wise.</summary>
     public static ReverseGradTensor<T> operator +(ReverseGradTensor<T> a, ReverseGradTensor<T> b)
         => ReverseGradOperations.Add(a, b);
