@@ -17,7 +17,7 @@ namespace Nivara.Tests.Inference;
 /// narrow <c>--precision</c> consumed by the selected run (#586), the strict <c>--simd-widen</c>
 /// scope (#591), the <c>native</c> precision's <c>smollm</c>/<c>qwen</c>/<c>laya</c> scope, and the
 /// <c>--plain</c>/<c>--text</c>/<c>--no-kv-cache</c>/<c>--synthetic-weights</c>
-/// scopes (#580), the <c>--flash-decode</c>/<c>--flash-decode-kv-chunk</c> value/scope/silent-ignore rejects (#1497), the <c>--blas</c>/<c>--threads</c>/<c>--blas-threads</c> rejects (#1119), plus the <c>typesafe</c> surface (mode allow-list, GPU scope, F32-only precision,
+/// scopes (#580), the real-weights <c>smollm --profile</c> reject (#1647), the <c>--flash-decode</c>/<c>--flash-decode-kv-chunk</c> value/scope/silent-ignore rejects (#1497), the <c>--blas</c>/<c>--threads</c>/<c>--blas-threads</c> rejects (#1119), plus the <c>typesafe</c> surface (mode allow-list, GPU scope, F32-only precision,
 /// and the <c>--url</c>, <c>--model</c>, engine-positional and benchmark scope). The <c>typesafe</c>
 /// happy path is
 /// deliberately not gated: it needs a live decision-model server. #589 requires each reject to be
@@ -438,6 +438,20 @@ public class InferenceCliArgumentTests
     public void SmolLMCpu_Fp16Generation_Rejected() =>
         AssertRejected(Run("smollm", "--precision", "fp16"), "SmolLM precision error: fp16 (Half) is not supported for SmolLM generation");
 
+    /// <summary>
+    /// Real-weights SmolLM has no dedicated profile path (unlike synthetic). Reject explicitly
+    /// instead of silently routing to benchmark (#1647).
+    /// </summary>
+    [Test]
+    public void SmolLMRealWeights_Profile_Rejected() =>
+        AssertRejected(Run("smollm", "profile"),
+            "--profile is not supported for real-weights smollm runs");
+
+    [Test]
+    public void SmolLMSilkRealWeights_Profile_Rejected() =>
+        AssertRejected(Run("smollm", "--silk", "profile"),
+            "--profile is not supported for real-weights smollm runs");
+
     [Test]
     public void Silk_RejectedBeforeModelFileLookup()
     {
@@ -710,13 +724,11 @@ public class InferenceCliArgumentTests
     [
         ["smollm"],
         ["smollm", "generate"],
-        ["smollm", "profile"],
         ["smollm", "--precision", "native"],
         ["smollm", "--precision", "f32"],
         ["smollm", "--precision", "bf16"],
         ["smollm", "benchmark", "--precision", "native"],
         ["smollm", "--silk", "--precision", "native"],
-        ["smollm", "--silk", "profile"],
     ];
 
     static void AssertRejected(CliResult result, string message)

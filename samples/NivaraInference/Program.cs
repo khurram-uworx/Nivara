@@ -656,6 +656,12 @@ class Program
             return 1;
         }
 
+        if (isSmolLM && !syntheticWeights && mode == "profile")
+        {
+            Console.Error.WriteLine("--profile is not supported for real-weights smollm runs. Use --benchmark for throughput or omit --benchmark for generation.");
+            return 1;
+        }
+
         // --text and --no-kv-cache ride the qwen prompt paths: RunPlain / RunTools are reached for
         // 'qwen', 'qwen tools' and any other mode that is not 'distill' / 'benchmark'; RunTools is
         // the only consumer of the KV-cache switch.
@@ -1145,11 +1151,6 @@ class Program
             case "smollm":
                 if (useSilk)
                 {
-                    if (mode == "profile")
-                    {
-                        Console.Error.WriteLine("Error: --profile is not supported for real-weights smollm runs. Use --benchmark for throughput or omit --benchmark for generation.");
-                        return 1;
-                    }
                     if (bf16 || native)
                     {
                         if (benchmark) return BenchmarkSmolLMSilk(tensorsBf16, flashDecodeMode, flashDecodeKvChunkSize);
@@ -1163,11 +1164,6 @@ class Program
                     if (bf16) return SmolLMAb(tensorsBf16);
                     if (fp16) return SmolLMAb(tensorsHalf);
                     return SmolLMAb(F32());
-                }
-                if (mode == "profile")
-                {
-                    Console.Error.WriteLine("Error: --profile is not supported for real-weights smollm runs. Use --benchmark for throughput or omit --benchmark for generation.");
-                    return 1;
                 }
                 if (native) return benchmark ? BenchmarkSmolLMNative(tensorsBf16) : RunSmolLMNative(tensorsBf16);
                 if (bf16) return benchmark ? BenchmarkSmolLM(tensorsBf16) : RunSmolLM(tensorsBf16);
