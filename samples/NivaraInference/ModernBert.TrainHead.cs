@@ -1,25 +1,31 @@
 using Nivara.AI;
 using Nivara.AutoDiff.Nn;
+using System.Numerics;
 
 namespace NivaraInference;
 
 public static partial class ModernBert
 {
     /// <summary>
-    /// Head-only fine-tune showcase for issue #1280: freezes a ModernBERT encoder,
-    /// trains a small classification head on precomputed [CLS] features on CPU (F32),
-    /// exports the head weights and reloads them for inference.
+    /// Head-only fine-tune showcase: freezes a ModernBERT encoder, runs encoder inference in the
+    /// selected precision/device, trains a small F32 classification head on precomputed [CLS]
+    /// features, exports the head weights and reloads them for inference.
     /// </summary>
-    public static int RunTrainHead(Dictionary<string, (float[] Data, int[] Shape)> tensors, string modelDir)
+    public static int RunTrainHead<TModel, TWeight>(
+        Dictionary<string, (TWeight[] Data, int[] Shape)> tensors,
+        string modelDir,
+        string precisionLabel = "F32")
+        where TModel : struct, IFloatingPointIeee754<TModel>
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
-        Console.WriteLine("=== ModernBERT Head-Only Fine-Tune (CPU, F32) ===");
+        Console.WriteLine($"=== ModernBERT Head-Only Fine-Tune (CPU, encoder={precisionLabel}, head=F32) ===");
         Console.WriteLine();
 
         var config = LoadConfig(modelDir);
         PrintConfig(config);
 
         var buildSw = System.Diagnostics.Stopwatch.StartNew();
-        var encoder = ModernBertEncoder<float, float>.LoadWeights(tensors, config);
+        var encoder = ModernBertEncoder<TModel, TWeight>.LoadWeights(tensors, config);
         encoder.Eval();
         buildSw.Stop();
         Console.WriteLine($"Load encoder: {buildSw.ElapsedMilliseconds} ms (frozen)");
@@ -39,7 +45,6 @@ public static partial class ModernBert
             examples[i] = (ids, seqLen, i % 4);
         }
 
-        // Baseline accuracy before training.
         head.Eval();
         Console.WriteLine("Training head for 5 epochs on frozen [CLS] features...");
         var result = ModernBertHeadTraining.Train(encoder, head, examples, epochs: 5, learningRate: 0.01f);
