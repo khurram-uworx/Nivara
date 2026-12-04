@@ -681,6 +681,59 @@ public class InferenceCliArgumentTests
         });
     }
 
+    /// <summary>
+    /// #1650: compare/compare_diag are first-class CLI modes where dispatched. Accepted combos must
+    /// reach the model-file lookup (no checkpoint in temp working dir) rather than being rejected by
+    /// mode/precision guards. Unsupported combos are pinned separately as loud rejects.
+    /// </summary>
+    [Test]
+    public void CompareAcceptedModes_ReachTheModelFileLookup()
+    {
+        Assert.Multiple(() =>
+        {
+            foreach (string[] args in AcceptedCompareCases)
+            {
+                CliResult result = Run(args);
+                string label = string.Join(' ', args);
+                Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
+                    $"'{label}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
+                Assert.That(result.StdErr, Does.Not.Contain("Unsupported mode"));
+                Assert.That(result.StdErr, Does.Not.Contain("no narrow-precision path"));
+            }
+        });
+    }
+
+    static readonly string[][] AcceptedCompareCases =
+    [
+        ["minilm", "compare"],
+        ["distilbert", "compare"],
+        ["distilbert_sst", "compare"],
+        ["modernbert", "compare"],
+        ["modernbert", "compare_diag"],
+        ["laya", "compare"],
+        ["mobilenet_v2", "compare"],
+        ["mobilenet_v2", "compare_diag"],
+        ["resnet18", "compare"],
+        ["resnet18", "compare_diag"],
+        ["minilm", "--silk", "compare"],
+        ["distilbert", "--silk", "compare"],
+        ["distilbert_sst", "--silk", "compare"],
+        ["modernbert", "--silk", "compare"],
+        ["modernbert", "--silk", "compare_diag"],
+        ["laya", "--silk", "compare"],
+        ["mobilenet_v2", "--silk", "compare"],
+        ["mobilenet_v2", "--silk", "compare_diag"],
+        ["resnet18", "--silk", "compare"],
+        ["resnet18", "--silk", "compare_diag"],
+        // Narrow Silk compare is supported where dispatch has native narrow compare paths.
+        ["minilm", "--silk", "--precision", "bf16", "compare"],
+        ["distilbert", "--silk", "--precision", "fp16", "compare"],
+        ["distilbert_sst", "--silk", "--precision", "bf16", "compare"],
+        ["laya", "--silk", "--precision", "fp16", "compare"],
+        ["mobilenet_v2", "--silk", "--precision", "bf16", "compare"],
+        ["resnet18", "--silk", "--precision", "fp16", "compare"],
+    ];
+
     static readonly (string[] Args, string Expected)[] UnknownModeCases =
     [
         (["qwen", "garbag"], "Unsupported mode 'garbag' for 'qwen'"),
@@ -690,6 +743,8 @@ public class InferenceCliArgumentTests
         (["distilbert_sst", "compare_diag"], "Unsupported mode 'compare_diag' for 'distilbert_sst'"),
         (["modernbert", "garbag"], "Unsupported mode 'garbag' for 'modernbert'"),
         (["smollm", "garbag"], "Unsupported mode 'garbag' for 'smollm'"),
+        (["smollm", "compare"], "Unsupported mode 'compare' for 'smollm'"),
+        (["qwen", "compare"], "Unsupported mode 'compare' for 'qwen'"),
         (["laya", "compare_diag"], "Unsupported mode 'compare_diag' for 'laya'"),
         (["laya", "garbag"], "Unsupported mode 'garbag' for 'laya'"),
         (["mobilenet_v2", "garbag"], "Unsupported mode or image 'garbag' for 'mobilenet_v2'"),
@@ -702,9 +757,18 @@ public class InferenceCliArgumentTests
     [
         (["mobilenet_v2", "--precision", "bf16"], "--precision bf16 is not supported for 'mobilenet_v2'"),
         (["mobilenet_v2", "--precision", "fp16", "benchmark"], "--precision fp16 is not supported for 'mobilenet_v2 benchmark'"),
-
-
-
+        // #1650: compare is a first-class mode, but unsupported compare+precision/device combos must reject loudly (no silent widen/misdispatch).
+        (["minilm", "--precision", "bf16", "compare"], "--precision bf16 is not supported for 'minilm compare'"),
+        (["minilm", "--precision", "fp16", "compare"], "--precision fp16 is not supported for 'minilm compare'"),
+        (["distilbert", "--precision", "bf16", "compare"], "--precision bf16 is not supported for 'distilbert compare'"),
+        (["distilbert_sst", "--precision", "fp16", "compare"], "--precision fp16 is not supported for 'distilbert_sst compare'"),
+        (["modernbert", "--precision", "bf16", "compare"], "--precision bf16 is not supported for 'modernbert compare'"),
+        (["modernbert", "--silk", "--precision", "bf16", "compare"], "--precision bf16 is not supported for 'modernbert compare' --silk"),
+        (["modernbert", "--silk", "--precision", "fp16", "compare_diag"], "--precision fp16 is not supported for 'modernbert compare_diag' --silk"),
+        (["laya", "--precision", "bf16", "compare"], "--precision bf16 is not supported for 'laya compare'"),
+        (["mobilenet_v2", "--silk", "--precision", "bf16", "compare_diag"], "--precision bf16 is not supported for 'mobilenet_v2 compare_diag' --silk"),
+        (["resnet18", "--silk", "--precision", "fp16", "compare_diag"], "--precision fp16 is not supported for 'resnet18 compare_diag' --silk"),
+        (["mobilenet_v2", "--precision", "bf16", "compare"], "--precision bf16 is not supported for 'mobilenet_v2 compare'"),
     ];
 
     static readonly string[][] AcceptedQwenCases =
