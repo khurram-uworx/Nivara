@@ -4,12 +4,11 @@
 
 Issue #1564 asks for end-to-end proving grounds for Tier A native training (ADR-012). Unit primitives exist (#1557-#1562, #1561 closed), but we need canonical smoke/proving tests that exercise real flows: LoRA SFT on native-base models and one trainable-native-weight (non-LoRA-only) case with master-weight sync, checkpoint save/load/resume, and sample/docs snippets.
 
-## Grounding (G1) - pending before implementation
+## Grounding (G1) - cleared
 
-- Ground via microsoft-learn MCP (AutoDiff/training/checkpoint patterns as applicable; .NET/BCL only where relevant).
-- Navigate codebase via code-memory MCP (symbols/relationships already inspected; confirm before edits).
-- Confirm blast radius below.
-- **Implementation begins only after human clears the plan (as written or amended).**
+- Grounded via microsoft-learn MCP (BFloat16/Half/IFloatingPointIeee754/CreateChecked semantics in .NET 11) and code-memory MCP (Module trainable mixed APIs, Linear/Embedding, TrainingLoop, ModelSerializer, WorklogLoraSftTrainer, LlamaForCausalLM, existing mixed-training tests).
+- Blast radius confirmed below.
+- **Human clearance received:** A2 selected (minimal additive resume support to WorklogLoraSftTrainer/sample flow for LoRA proving-ground checkpoint save/load/resume), with B1 (explicit proving-ground B smoke test) and tiny synthetic fixtures (no downloads).
 
 ## Proposed changes
 
