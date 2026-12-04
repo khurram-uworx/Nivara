@@ -785,15 +785,26 @@ class Program
             return 1;
         }
 
-        // #586: a narrow --precision is only meaningful where the dispatch selects a narrow runner. The
-        // vision models have none, and laya/modernbert 'compare'/'compare_diag' are F32-only, so the flag
-        // there loaded BF16/Half weights and then ran the F32 path.
-        if ((bf16 || fp16) && !(useSilk && silkNarrowModel && (bf16 || fp16)) && !ConsumesNarrow(modelType, mode, synthetic: syntheticWeights, useSilk: useSilk))
+        // #586/#1646: a narrow --precision is only meaningful where the dispatch selects a narrow runner.
+        // The vision models have none on CPU, and laya/modernbert 'compare'/'compare_diag' are F32-only.
+        // Silk BERT-family (minilm/distilbert/distilbert_sst) have native narrow inference/predict/similarity
+        // but no native narrow benchmark/compare path — reject loudly rather than silently widening to F32.
+        if (bf16 || fp16)
         {
-            Console.Error.WriteLine(isQwen
-                ? "Qwen2.5 precision error: bf16 supports only the 'benchmark' and 'distill' modes; tools/default run F32 or native."
-                : $"--precision {precision} is not supported for '{got}': the selected run is F32-only. Narrow-float models: {NarrowFloatModels} ('modernbert' / 'laya' compare are F32-only).");
-            return 1;
+            bool narrowOk = ConsumesNarrow(modelType, mode, synthetic: syntheticWeights, useSilk: useSilk);
+            // Qwen Silk bf16 is native for all modes (dispatch supports it); CPU bf16 remains benchmark/distill only.
+            if (useSilk && modelType == "qwen" && bf16)
+                narrowOk = true;
+            if (useSilk && narrowOk && modelType is "minilm" or "distilbert" or "distilbert_sst" && (benchmark || compare))
+                narrowOk = false;
+            if (!narrowOk)
+            {
+                string device = useSilk ? " --silk" : "";
+                Console.Error.WriteLine(isQwen
+                    ? "Qwen2.5 precision error: bf16 supports only the 'benchmark' and 'distill' modes; tools/default run F32 or native."
+                    : $"--precision {precision} is not supported for '{got}'{device}: no narrow-precision path for this model/mode/device combination (no silent widen).");
+                return 1;
+            }
         }
 
         // The TypeSafe demo has no checkpoint: it calls a decision-model engine over HTTP, so it
@@ -994,15 +1005,13 @@ class Program
                     if (bf16)
                     {
                         if (mode == "similarity") return RunMiniLmSilkSimilarityBf16(tensorsBf16);
-                        if (benchmark) return BenchmarkMiniLmSilk(WidenBFloat16Tensors(tensorsBf16));
-                        if (compare) return RunMiniLmSilkCompare(WidenBFloat16Tensors(tensorsBf16));
+                        // benchmark/compare: rejected by guard (#1646, no narrow path / no silent widen)
                         return RunMiniLmSilkInferenceBf16(tensorsBf16);
                     }
                     if (fp16)
                     {
                         if (mode == "similarity") return RunMiniLmSilkSimilarityFp16(tensorsHalf);
-                        if (benchmark) return BenchmarkMiniLmSilk(WidenHalfTensors(tensorsHalf));
-                        if (compare) return RunMiniLmSilkCompare(WidenHalfTensors(tensorsHalf));
+                        // benchmark/compare: rejected by guard (#1646)
                         return RunMiniLmSilkInferenceFp16(tensorsHalf);
                     }
                     var miniSilkTensors = F32();
@@ -1020,13 +1029,13 @@ class Program
                 {
                     if (bf16)
                     {
-                        if (compare) return RunDistilBertSilkCompare(WidenBFloat16Tensors(tensorsBf16));
-                        return benchmark ? BenchmarkDistilBertSilk(WidenBFloat16Tensors(tensorsBf16)) : RunDistilBertSilkInferenceBf16(tensorsBf16);
+                        // benchmark/compare: rejected by guard (#1646, no narrow path / no silent widen)
+                        return RunDistilBertSilkInferenceBf16(tensorsBf16);
                     }
                     if (fp16)
                     {
-                        if (compare) return RunDistilBertSilkCompare(WidenHalfTensors(tensorsHalf));
-                        return benchmark ? BenchmarkDistilBertSilk(WidenHalfTensors(tensorsHalf)) : RunDistilBertSilkInferenceFp16(tensorsHalf);
+                        // benchmark/compare: rejected by guard (#1646)
+                        return RunDistilBertSilkInferenceFp16(tensorsHalf);
                     }
                     var distSilkTensors = F32();
                     if (compare) return RunDistilBertSilkCompare(distSilkTensors);
@@ -1042,15 +1051,13 @@ class Program
                     if (bf16)
                     {
                         if (mode == "predict") return RunDistilBertSstSilkPredictBf16(tensorsBf16);
-                        if (benchmark) return BenchmarkDistilBertSstSilk(WidenBFloat16Tensors(tensorsBf16));
-                        if (compare) return RunDistilBertSstSilkCompare(WidenBFloat16Tensors(tensorsBf16));
+                        // benchmark/compare: rejected by guard (#1646, no narrow path / no silent widen)
                         return RunDistilBertSstSilkInferenceBf16(tensorsBf16);
                     }
                     if (fp16)
                     {
                         if (mode == "predict") return RunDistilBertSstSilkPredictFp16(tensorsHalf);
-                        if (benchmark) return BenchmarkDistilBertSstSilk(WidenHalfTensors(tensorsHalf));
-                        if (compare) return RunDistilBertSstSilkCompare(WidenHalfTensors(tensorsHalf));
+                        // benchmark/compare: rejected by guard (#1646)
                         return RunDistilBertSstSilkInferenceFp16(tensorsHalf);
                     }
                     var sstSilkTensors = F32();
@@ -1071,8 +1078,8 @@ class Program
                         return Laya.RunTrainGpu(F32(), modelDir);
                     if (bf16)
                     {
-                        if (benchmark) return Laya.RunBenchmarkGpu(WidenBFloat16Tensors(tensorsBf16), modelDir, Nivara.AI.GpuSeamFactories.Laya);
-                        if (compare) return Laya.CompareGpu(WidenBFloat16Tensors(tensorsBf16), modelDir, Nivara.AI.GpuSeamFactories.Laya);
+                        if (benchmark) return Laya.RunBenchmarkGpu(tensorsBf16, modelDir, Nivara.AI.GpuSeamFactories.LayaBf16);
+                        if (compare) return Laya.CompareGpu(tensorsBf16, modelDir, Nivara.AI.GpuSeamFactories.LayaBf16);
                         return Laya.RunGpu(tensorsBf16, modelDir);
                     }
                     if (native || fp16)
@@ -1098,17 +1105,15 @@ class Program
                     if (bf16)
                     {
                         if (mode == "train-head") return ModernBert.RunTrainHeadGpu(tensorsBf16, modelDir);
-                        if (benchmark) return ModernBert.BenchmarkGpu(WidenBFloat16Tensors(tensorsBf16), modelDir, seqLengths, warmup, iterations, Nivara.AI.GpuSeamFactories.ModernBert);
-                        if (compare) return ModernBert.CompareGpu(WidenBFloat16Tensors(tensorsBf16), modelDir, Nivara.AI.GpuSeamFactories.ModernBert);
-                        if (compareDiag) return ModernBert.CompareDiag(F32(), modelDir);
+                        if (benchmark) return ModernBert.BenchmarkGpu(tensorsBf16, modelDir, seqLengths, warmup, iterations, Nivara.AI.GpuSeamFactories.ModernBertBf16);
+                        // compare/compare-diag are F32-only (reference fixture is float32); guard rejects narrow before dispatch.
                         return ModernBert.RunGpu(tensorsBf16, modelDir);
                     }
                     if (fp16)
                     {
                         if (mode == "train-head") return ModernBert.RunTrainHeadGpu(tensorsHalf, modelDir);
-                        if (benchmark) return ModernBert.BenchmarkGpu(WidenHalfTensors(tensorsHalf), modelDir, seqLengths, warmup, iterations, Nivara.AI.GpuSeamFactories.ModernBert);
-                        if (compare) return ModernBert.CompareGpu(WidenHalfTensors(tensorsHalf), modelDir, Nivara.AI.GpuSeamFactories.ModernBert);
-                        if (compareDiag) return ModernBert.CompareDiag(F32(), modelDir);
+                        if (benchmark) return ModernBert.BenchmarkGpu(tensorsHalf, modelDir, seqLengths, warmup, iterations, Nivara.AI.GpuSeamFactories.ModernBertFp16);
+                        // compare/compare-diag are F32-only (reference fixture is float32); guard rejects narrow before dispatch.
                         return ModernBert.RunGpu(tensorsHalf, modelDir);
                     }
                     OpenModernBertSession open = Nivara.AI.GpuSeamFactories.ModernBert;
