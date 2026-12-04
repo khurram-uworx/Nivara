@@ -38,32 +38,9 @@ public class SilkQwenToolsWeatherLoopTests
             Assert.Ignore("No OpenCL GPU available; skipping Silk tool-loop acceptance verification.");
         }
 
-        var (model, config) = LoadConfig();
-        _ = model;
+        var result = NivaraInference.QwenToolLoop.RunWeatherToolLoopSilk(CachedTensors!, ModelDir, useKvCache: true, text: string.Empty);
 
-        var oldOut = Console.Out;
-        var writer = new StringWriter();
-        Console.SetOut(writer);
-        int code = 2;
-        try
-        {
-            code = NivaraInference.Qwen.RunToolsSilk(CachedTensors!, ModelDir, true, string.Empty);
-        }
-        finally
-        {
-            Console.SetOut(oldOut);
-        }
-
-        var output = writer.ToString();
-        Assert.That(code, Is.EqualTo(0));
-        Assert.That(output, Does.Contain("partly cloudy"));
-    }
-
-    static (LlamaForCausalLM<float, float> Model, LlamaConfig Config) LoadConfig()
-    {
-        var tensors = CachedTensors!;
-        var config = LlamaConfig.FromJson(File.ReadAllText(Path.Combine(ModelDir, "config.json")));
-        var model = LlamaLoader.Load<float, float>(config, tensors);
-        return (model, config);
+        Assert.That(result.Success, Is.True);
+        Assert.That(result.FinalAnswer, Does.Contain("partly cloudy").IgnoreCase);
     }
 }

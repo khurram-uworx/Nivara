@@ -34,143 +34,9 @@ static class QwenIds
     public static readonly int[] StopIds = [ImEnd, EndOfText];
 }
 
-/// <summary>
-/// Renders the Qwen2.5 ChatML tool-calling prompt byte-for-byte identical to HuggingFace's
-/// <c>apply_chat_template</c> for this checkpoint. This is the MEAI-free replica of the
-/// NivaraChat <c>QwenChatTemplate</c> (the sample must not depend on Microsoft.Extensions.AI);
-/// the whitespace/JSON layout is pinned against the ground-truth fixtures
-/// <c>qwen_tool_prompt.txt</c> / <c>qwen_tool_final_prompt.txt</c>.
-/// </summary>
-static class QwenChatTemplate
-{
-    public const string DefaultSystem = "You are Qwen, created by Alibaba Cloud. You are a helpful assistant.";
-
-    static readonly JsonSerializerOptions RelaxedJson = new()
-    {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
-
-    static string JsonStr(string s) => JsonSerializer.Serialize(s, RelaxedJson);
-
-    /// <summary>Bakes the tool-mode system turn, identical to the checkpoint's <c>{%- if tools %}</c> branch.</summary>
-    public static string BuildToolsSystemMessage(string toolJson)
-    {
-        return DefaultSystem +
-            "\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n" +
-            "You are provided with function signatures within <tools></tools> XML tags:\n<tools>\n" +
-            toolJson +
-            "\n</tools>\n\nFor each function call, return a json object with function name and " +
-            "arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n" +
-            "{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call>";
-    }
-
-    /// <summary>Emits a <c>{"type":"function","function":{...}}</c> declaration with Jinja-<c>tojson</c>
-    /// spacing (spaces after <c>:</c>/<c>,</c>, literal non-ASCII and <c>'</c>).</summary>
-    public static string ToolJson(string name, string description, IReadOnlyList<(string Param, string Type, string? Desc, bool Required)> props)
-    {
-        var sb = new StringBuilder();
-        sb.Append("{\"type\": \"function\", \"function\": {");
-        sb.Append("\"name\": ").Append(JsonStr(name)).Append(", ");
-        sb.Append("\"description\": ").Append(JsonStr(description)).Append(", ");
-        sb.Append("\"parameters\": {\"type\": \"object\", \"properties\": {");
-        for (int i = 0; i < props.Count; i++)
-        {
-            if (i > 0) sb.Append(", ");
-            sb.Append(JsonStr(props[i].Param)).Append(": {\"type\": ").Append(JsonStr(props[i].Type));
-            if (props[i].Desc is { } desc)
-                sb.Append(", \"description\": ").Append(JsonStr(desc));
-            sb.Append('}');
-        }
-        sb.Append('}');
-        var required = props.Where(p => p.Required).Select(p => p.Param).ToArray();
-        if (required.Length > 0)
-        {
-            sb.Append(", \"required\": [");
-            for (int i = 0; i < required.Length; i++)
-            {
-                if (i > 0) sb.Append(", ");
-                sb.Append(JsonStr(required[i]));
-            }
-            sb.Append(']');
-        }
-        sb.Append("}}}");
-        return sb.ToString();
-    }
-
-    /// <summary>Renders the full prompt: system (tools) + user + assistant tool-call turn + tool
-    /// result + <c>&lt;|im_start|&gt;assistant\n</c> generation prompt.</summary>
-    public static string RenderToolLoop(
-        string systemMessage,
-        string userText,
-        string? decodedAssistantToolTurn,
-        string? toolResult)
-    {
-        var sb = new StringBuilder();
-        sb.Append("<|im_start|>system\n").Append(systemMessage).Append("<|im_end|>\n");
-        sb.Append("<|im_start|>user\n").Append(userText).Append("<|im_end|>\n");
-        if (decodedAssistantToolTurn != null)
-            sb.Append("<|im_start|>assistant\n").Append(decodedAssistantToolTurn).Append("<|im_end|>\n");
-        if (toolResult != null)
-            sb.Append("<|im_start|>user\n<tool_response>\n").Append(toolResult)
-              .Append("\n</tool_response><|im_end|>\n");
-        sb.Append("<|im_start|>assistant\n");
-        return sb.ToString();
-    }
-
-    /// <summary>First-turn prompt (system + user + generation prompt), used for the tool-call turn.</summary>
-    public static string RenderFirstTurn(string systemMessage, string userText)
-        => RenderToolLoop(systemMessage, userText, null, null);
-
-    /// <summary>Plain (no-tools) single-turn prompt: default Qwen system turn + user + generation
-    /// prompt. Byte-identical to the checkpoint's <c>{%- if tools %}{%- else %}</c> branch (which
-    /// always emits the default system turn) and to NivaraChat's
-    /// <c>QwenChatTemplate.Render([user], addGenerationPrompt: true)</c>.</summary>
-    public static string RenderPlain(string userText)
-        => "<|im_start|>system\n" + DefaultSystem + "<|im_end|>\n" +
-           "<|im_start|>user\n" + userText + "<|im_end|>\n" +
-           "<|im_start|>assistant\n";
-}
-
-/// <summary>Parses a single <c>&lt;tool_call&gt;{json}&lt;/tool_call&gt;</c> block from generated text.</summary>
-static class QwenToolParser
-{
-    static readonly System.Text.RegularExpressions.Regex Block = new(
-        "<tool_call>(.*?)</tool_call>",
-        System.Text.RegularExpressions.RegexOptions.Compiled
-        | System.Text.RegularExpressions.RegexOptions.Singleline
-        | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-
-    /// <summary>Returns the parsed JSON root of the first tool-call block, or null.</summary>
-    public static JsonElement? TryParseToolCall(string text)
-    {
-        var m = Block.Match(text);
-        if (!m.Success) return null;
-        try
-        {
-            using var doc = JsonDocument.Parse(m.Groups[1].Value);
-            return doc.RootElement.Clone();
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
-    public static string? JsonString(JsonElement? root, string property)
-    {
-        if (root is not { } r || r.ValueKind != JsonValueKind.Object) return null;
-        return r.TryGetProperty(property, out var el) && el.ValueKind == JsonValueKind.String ? el.GetString() : null;
-    }
-
-    /// <summary>Extracts <c>arguments.&lt;name&gt;</c> as a string from a parsed tool-call root.</summary>
-    public static string? ArgumentString(JsonElement? root, string argName)
-    {
-        if (root is not { } r || r.ValueKind != JsonValueKind.Object) return null;
-        if (!r.TryGetProperty("arguments", out var args) || args.ValueKind != JsonValueKind.Object) return null;
-        return args.TryGetProperty(argName, out var el) && el.ValueKind == JsonValueKind.String ? el.GetString() : null;
-    }
-}
-
+// QwenChatTemplate and QwenToolParser live in QwenTooling.cs (linked into Nivara.Samples;
+// excluded from NivaraInference compile) so tests can use the tool loop without referencing
+// the NivaraInference CLI project (issue #1625 / Wave 5).
 /// <summary>
 /// The <c>qwen</c> mode: native Qwen2.5 function calling (weather tool loop) + teacher
 /// distillation into a tiny sentiment classifier. Inference-by-default (ADR-001/002): the
@@ -362,64 +228,26 @@ public static class Qwen
         Console.WriteLine($"Device: GPU (Silk)  Precision: {(Qwen.IsInt8Env() ? "INT8 block-32" : prec)}  KV cache: {(useKvCache ? "on" : "off")}  FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
         Console.WriteLine();
 
-        var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
+        var result = QwenToolLoop.RunWeatherToolLoopSilk(tensors, modelDir, useKvCache, text, flashDecodeMode, flashDecodeKvChunkSize);
 
-        var buildSw = System.Diagnostics.Stopwatch.StartNew();
-        using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
-        buildSw.Stop();
-        Console.WriteLine($"Device: session.DeviceDescription");
-        Console.WriteLine($"Config: hidden={config.HiddenSize}, layers={config.NumHiddenLayers}, " +
-                          $"heads={config.NumAttentionHeads}, kvHeads={config.NumKeyValueHeads}, vocab={config.VocabSize}");
-        Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
+        Console.WriteLine($"User: {result.UserText}");
+        Console.WriteLine($"Rendered prompt tokens: {result.PromptTokenCount}");
+        Console.WriteLine($"Tool-call turn: {result.ToolTurnTokenCount} tokens in {result.ToolTurnMs / 1000.0:F1}s " +
+                          $"({result.ToolTurnMs / Math.Max(1, result.ToolTurnTokenCount)} ms/token)");
+        Console.WriteLine(result.ToolTurnText);
         Console.WriteLine();
-
-        string userText = string.IsNullOrWhiteSpace(text) ? "What's the weather in Paris?" : text;
-        string toolJson = QwenChatTemplate.ToolJson(
-            WeatherToolName, WeatherToolDesc,
-            [("city", "string", CityParamDesc, true)]);
-        string systemMessage = QwenChatTemplate.BuildToolsSystemMessage(toolJson);
-
-        string firstPrompt = QwenChatTemplate.RenderFirstTurn(systemMessage, userText);
-        var firstPromptIds = tokenizer.Encode(firstPrompt).ToList();
-        Console.WriteLine($"User: {userText}");
-        Console.WriteLine($"Rendered prompt tokens: {firstPromptIds.Count}");
-
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        var toolTurnIds = GenerateSilk(session, config, firstPromptIds, MaxNewTokens, useKvCache);
-        sw.Stop();
-        string toolTurnText = tokenizer.Decode(toolTurnIds);
-        Console.WriteLine($"Tool-call turn: {toolTurnIds.Count} tokens in {sw.Elapsed.TotalSeconds:F1}s " +
-                          $"({sw.ElapsedMilliseconds / Math.Max(1, toolTurnIds.Count)} ms/token)");
-        Console.WriteLine(toolTurnText);
+        Console.WriteLine($"Parsed tool call: name={result.ToolName}, city={result.City}");
         Console.WriteLine();
-
-        var parsed = QwenToolParser.TryParseToolCall(toolTurnText);
-        string toolName = QwenToolParser.JsonString(parsed, "name") ?? WeatherToolName;
-        string city = QwenToolParser.ArgumentString(parsed, "city") ?? "Paris";
-        Console.WriteLine($"Parsed tool call: name={toolName}, city={city}");
+        Console.WriteLine($"Tool result: {result.WeatherResult}");
         Console.WriteLine();
-
-        string weatherResult = GoGetWeather(city);
-        Console.WriteLine($"Tool result: {weatherResult}");
+        Console.WriteLine($"Final answer turn: {result.FinalTurnTokenCount} tokens in {result.FinalTurnMs / 1000.0:F1}s");
+        Console.WriteLine($"Assistant: {result.FinalAnswer}");
         Console.WriteLine();
-
-        string finalPrompt = QwenChatTemplate.RenderToolLoop(systemMessage, userText, toolTurnText, weatherResult);
-        var finalPromptIds = tokenizer.Encode(finalPrompt).ToList();
-
-        sw.Restart();
-        var finalTurnIds = GenerateSilk(session, config, finalPromptIds, MaxNewTokens, useKvCache);
-        sw.Stop();
-        string finalAnswer = tokenizer.Decode(finalTurnIds);
-        Console.WriteLine($"Final answer turn: {finalTurnIds.Count} tokens in {sw.Elapsed.TotalSeconds:F1}s");
-        Console.WriteLine($"Assistant: {finalAnswer}");
-        Console.WriteLine();
-
-        bool ok = finalAnswer.Contains("partly cloudy", StringComparison.OrdinalIgnoreCase);
-        Console.WriteLine(ok
+        Console.WriteLine(result.Success
             ? "Final answer reflects the tool observation (likely semantic success)."
             : "Note: final answer did not mention the observed weather — inspect above.");
         Console.WriteLine();
-        return ok ? 0 : 2;
+        return result.Success ? 0 : 2;
     }
 
     public static int RunPlainSilk<T>(
@@ -752,7 +580,7 @@ public static class Qwen
         Console.WriteLine($"Parsed tool call: name={toolName}, city={city}");
         Console.WriteLine();
 
-        string weatherResult = GoGetWeather(city);
+        string weatherResult = QwenToolLoop.GoGetWeather(city);
         Console.WriteLine($"Tool result: {weatherResult}");
         Console.WriteLine();
 
@@ -800,12 +628,6 @@ public static class Qwen
         return ok ? 0 : 2;
     }
 
-    static string GoGetWeather(string city)
-    {
-        return city.Trim().Equals("Paris", StringComparison.OrdinalIgnoreCase)
-            ? "Partly cloudy, 18\u00b0C. Light breeze from the northwest."
-            : $"Partly cloudy, {12 + Math.Abs(city.Trim().Length) % 10}\u00b0C. Light breeze from the northwest.";
-    }
 
     // ----------------------------------------------------------------------------------
     // RunBenchmark — KV-cache decode throughput

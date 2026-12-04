@@ -16,6 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Remove="QwenTooling.cs" />
   </ItemGroup>
 
 </Project>
