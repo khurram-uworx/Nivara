@@ -82,7 +82,14 @@ dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-lora ^
   --rank 8 --alpha 16 --targets q,v --seed 42 --out-dir out/worklog-lora
 ```
 
-For a Tier A native-training proving-ground smoke (CPU, tiny/synthetic fixtures, no model download), see `tests/Nivara.Tests/AutoDiff/NativeTrainingProvingGroundTests.cs`. The CPU LoRA SFT trainer also supports additive training-checkpoint resume:
+### Native training (Tier A) vs native-weight inference
+
+- **Native-weight inference** keeps weights in a narrow storage dtype (for example BF16/F16) and runs compute in F32/widened paths. It is an inference/memory path, not training.
+- **Tier A native training** (ADR-012) keeps trainable native weights as authoritative F32/TModel masters with F32 optimizer state; native `TWeight` storage is synced at defined boundaries (post-optimizer-step default). Tier A is a memory/storage contract, not narrow-compute BF16/Half training. **Tier B narrow-compute training is deferred/unsupported.**
+
+For a CPU proving-ground smoke (tiny/synthetic fixtures, no model download), see `tests/Nivara.Tests/AutoDiff/NativeTrainingProvingGroundTests.cs`. For the cross-dtype capability matrix and API semantics, see [AUTODIFF.md](AUTODIFF.md#native-training-tier-a-mixed-precision).
+
+The CPU LoRA SFT trainer also supports additive training-checkpoint resume:
 
 ```bat
 dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-lora ^

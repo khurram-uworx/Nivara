@@ -93,6 +93,10 @@ parity and smoke tests under `tests/Nivara.Tests/Gpu/SilkDistilBertTrainer*Tests
 `docs/SILK.md` §13e. Device/driver/precision coverage and release-evidence capture remain bounded;
 see #1569 for gate/evidence enumeration.
 
+### Native training (Tier A) note
+
+This section covers fine-tuning workflow parity; it is separate from **native-weight inference**. Tier A native training (ADR-012) uses authoritative F32/TModel masters and F32 optimizer state for trainable native weights, with native `TWeight` storage synced at defined boundaries. It is a memory/storage contract, not Tier B narrow-compute training. See [AUTODIFF.md](AUTODIFF.md#native-training-tier-a-mixed-precision) and [docs/LORA.md](LORA.md) for the Tier A contract and canonical LoRA SFT workflow.
+
 ## Narrow-precision inference (BFloat16 / Half)
 
 Every transformer model in this sample is generic over the compute dtype `T : IFloatingPointIeee754<T>`, so it runs in F32, BFloat16, or Half (fp16). See [docs/BFLOAT16.md](BFLOAT16.md) for engine-level details.
