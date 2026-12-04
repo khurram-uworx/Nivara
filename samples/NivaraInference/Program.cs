@@ -936,6 +936,13 @@ class Program
 
         // Exactly one dtype is read per run. The F32 map is loaded on first use, so a run that
         // consumes bf16/Half weights never holds a widened duplicate of the same checkpoint.
+        // Exception: vision Silk narrow paths (mobilenet_v2/resnet18 --silk --bf16/--fp16) load
+        // F32 and down-convert because the vision GPU runners are constructed from the F32 map;
+        // skip the unused narrow-dtype file read in that case to keep one dtype read per run.
+        bool visionSilkNarrow = useSilk
+            && modelType is "mobilenet_v2" or "resnet18"
+            && (bf16 || fp16);
+
         Dictionary<string, (float[] Data, int[] Shape)>? tensorsF32 = null;
         Dictionary<string, (float[] Data, int[] Shape)> F32()
         {
@@ -950,7 +957,7 @@ class Program
         }
 
         Dictionary<string, (BFloat16[] Data, int[] Shape)> tensorsBf16 = null!;
-        if (bf16 || (native && !layaNative))
+        if ((bf16 || (native && !layaNative)) && !visionSilkNarrow)
         {
             var loadSwBf16 = Stopwatch.StartNew();
             tensorsBf16 = SafeTensorsLoader.Read<BFloat16>(modelPath);
@@ -960,7 +967,7 @@ class Program
         }
 
         Dictionary<string, (Half[] Data, int[] Shape)> tensorsHalf = null!;
-        if (fp16 || layaNative)
+        if ((fp16 || layaNative) && !visionSilkNarrow)
         {
             var loadSwFp16 = Stopwatch.StartNew();
             tensorsHalf = SafeTensorsLoader.Read<Half>(modelPath);
