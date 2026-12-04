@@ -1,5 +1,4 @@
 using NivaraChat.Helpers;
-using NivaraChat.Modes;
 using NUnit.Framework;
 
 namespace Nivara.Tests.Samples;
@@ -28,7 +27,7 @@ public class RagEvalModeTests
             ["content-only"] = ["c2", "c3"],
         };
 
-        var metrics = RagEvalMode.ComputeConfigMetrics(retrievedIdsByConfig, grades, labelMap, topK: 2);
+        var metrics = RagEvalMetrics.ComputeConfigMetrics(retrievedIdsByConfig, grades, labelMap, topK: 2);
 
         var fused = metrics["fused"];
         Assert.Multiple(() =>
@@ -70,7 +69,7 @@ public class RagEvalModeTests
             ["learned-global"] = ["c1", "c-unlabeled"],
         };
 
-        var metrics = RagEvalMode.ComputeConfigMetrics(retrievedIdsByConfig, grades, labelMap, topK: 2);
+        var metrics = RagEvalMetrics.ComputeConfigMetrics(retrievedIdsByConfig, grades, labelMap, topK: 2);
 
         Assert.Multiple(() =>
         {
@@ -111,7 +110,7 @@ public class RagEvalModeTests
             id => labelMap.TryGetValue(id, out var r) ? r.Grade : 0,
             StringComparer.Ordinal);
 
-        var metrics = RagEvalMode.ComputeConfigMetrics(retrievedByConfig, grades, labelMap, topK: 2);
+        var metrics = RagEvalMetrics.ComputeConfigMetrics(retrievedByConfig, grades, labelMap, topK: 2);
 
         Assert.Multiple(() =>
         {

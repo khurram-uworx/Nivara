@@ -1,6 +1,7 @@
 using Microsoft.Extensions.AI;
 using Nivara.AI;
 using Nivara.AutoDiff.Nn;
+using Nivara.AutoDiff.Serialization;
 using Nivara.Samples;
 using NivaraChat.Modes;
 using NivaraChat.Qwen;
@@ -46,8 +47,11 @@ public class QwenToolsNivaraLoopTests
         {
             try
             {
-                var (m, t) = ModeHelpers.LoadSentimentModel(NivaraModelsDir);
-                CachedSentiment = (m, t);
+                var tokenizer = TextTokenizer.Load(Path.Combine(NivaraModelsDir, "sentiment_tokenizer.json"));
+                var model = new TextClassifierModel<float>(tokenizer.VocabSize, 32, 64, 3, 20);
+                ModelSerializer.Load(model, Path.Combine(NivaraModelsDir, "sentiment_model.json"));
+                model.Eval();
+                CachedSentiment = (model, tokenizer);
             }
             catch
             {

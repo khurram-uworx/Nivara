@@ -305,7 +305,7 @@ public static class RagEvalMode
                 kv => kv.Key,
                 kv => (IReadOnlyList<string>)kv.Value.Select(h => h.Chunk.ChunkId).ToList(),
                 StringComparer.Ordinal);
-            var perConfig = ComputeConfigMetrics(retrievedIdsByConfig, grades, labelMap, topK);
+            var perConfig = RagEvalMetrics.ComputeConfigMetrics(retrievedIdsByConfig, grades, labelMap, topK);
 
             results.Add(new QueryResult(q.Query, retrievedByConfig, perConfig, grades, (double)latencySum / Math.Max(1, latencyCount)));
 
@@ -491,32 +491,6 @@ public static class RagEvalMode
         }
     }
 
-    internal static Dictionary<string, ConfigMetrics> ComputeConfigMetrics(
-        IReadOnlyDictionary<string, IReadOnlyList<string>> retrievedIdsByConfig,
-        IReadOnlyDictionary<string, int> grades,
-        IReadOnlyDictionary<string, LabelResult> labelMap,
-        int topK)
-    {
-        ArgumentNullException.ThrowIfNull(retrievedIdsByConfig);
-        ArgumentNullException.ThrowIfNull(grades);
-        ArgumentNullException.ThrowIfNull(labelMap);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(topK);
-
-        var relevantSet = new HashSet<string>(grades.Where(kv => kv.Value > 0).Select(kv => kv.Key), StringComparer.Ordinal);
-        var perConfig = new Dictionary<string, ConfigMetrics>(StringComparer.Ordinal);
-        foreach (var (name, retrievedIds) in retrievedIdsByConfig)
-        {
-            var unlabeledHits = retrievedIds.Count(id => !labelMap.ContainsKey(id));
-            perConfig[name] = new ConfigMetrics(
-                RagEvalMetrics.PrecisionAtK(retrievedIds, relevantSet, topK),
-                RagEvalMetrics.RecallAtK(retrievedIds, relevantSet, topK),
-                RagEvalMetrics.Mrr(retrievedIds, relevantSet),
-                RagEvalMetrics.NdcgAtK(retrievedIds, grades, topK),
-                unlabeledHits);
-        }
-
-        return perConfig;
-    }
 
     static void WriteReport(string path, IReadOnlyList<QueryResult> results, List<(string Name, FusionWeights? Weights)> configs)
     {
@@ -555,8 +529,6 @@ public static class RagEvalMode
         return Path.Combine(directory, path);
     }
 }
-
-sealed record ConfigMetrics(double Precision, double Recall, double Mrr, double Ndcg, int UnlabeledHits = 0);
 
 sealed record QueryResult(
     string Query,
