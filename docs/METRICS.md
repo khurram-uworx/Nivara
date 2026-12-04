@@ -151,7 +151,7 @@ The module stops at the table level: one frame per predicted/actual column pair.
 Ranked-retrieval metrics do not fit that shape. `PrecisionAtK`, `RecallAtK`, `Mrr`,
 `NdcgAtK` and the sign-test p-value over paired runs score ordered per-query id lists,
 not a predicted/actual pair, so ranked-retrieval metrics are demonstrated in
-`samples/NivaraChat` and are not part of this module (`samples/NivaraChat/Helpers/RagEvalMetrics.cs`,
+`samples/NivaraChat` and are not part of this module (`samples/Nivara.Samples/Chat/Helpers/RagEvalMetrics.cs`,
 `samples/NivaraChat/Modes/RagEvalMode.cs`). Turning them into frame-producing metrics would
 require a frame convention of its own (a retrieved-ids column of `string[]`, then
 mean/median/quantile over the per-query frame) and is deferred until a second consumer

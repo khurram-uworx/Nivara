@@ -2,7 +2,7 @@
 
 Native function calling with **Qwen2.5-0.5B-Instruct** served as a plain `Microsoft.Extensions.AI.IChatClient` over Nivara's in-process `LlamaForCausalLM` engine — no LLM server, no Python runtime. `--qwen tools-weather` runs the real `<tool_call>` → `GetWeather` → `<tool_response>` → final-answer loop, capped at 3 iterations, and closes with a clean natural-language answer. `--qwen tools-nivara` does the same with real Nivara-backed tools (`analyzeSentiment`, `extractEntities`, `validateResponse` from `Nivara.Samples.NivaraAIFunctions`), subset-selectable via `--nivara-tools`.
 
-The code lives in `samples/NivaraChat/Qwen/`; the tests in `tests/Nivara.Tests/Qwen/`.
+Promoted Qwen sample code lives in `samples/Nivara.Samples/Chat/Qwen/` (`QwenChatClient<T>`, `QwenSampleTools`, `QwenToolCallParser`) and `samples/Nivara.Samples/Inference/` (`QwenChatTemplate`/`QwenToolParser` in `QwenTooling.cs`, `QwenHelpers`, `QwenToolLoop`); the NivaraChat Qwen entrypoints remain in `samples/NivaraChat/Qwen/` (`QwenMode`, `SilkQwenChatClient`). Tests: `tests/Nivara.Tests/Qwen/`.
 
 The chat host (`NivaraChat --qwen`) loads native weights only (BF16 storage / F32 compute) and exposes no `--precision` flag: `SafeTensorsLoader.Read<BFloat16>` then `LlamaLoader.Load<float, BFloat16>`. `--silk` now runs the BF16 device path (BF16 storage / F32 compute) on the same native tensors; there is no separate F32-coercion note anymore (issue #1222).
 
@@ -138,7 +138,7 @@ Semantics:
 | `LlamaForCausalLM<T>`, `LlamaConfig`, `LlamaLoader`, `StateDictLoader` | **sample** `samples/Nivara.Samples/` | Qwen loads via the same route SmolLM uses |
 | `Gpt2BpeTokenizer` Qwen preamble | **sample** `samples/Nivara.Samples/` | `Split`-regex pretokenize + added-token merge |
 | `LlamaKVCache<T>` + `ForwardCached` | **sample** | per-token KV-cached decode |
-| `QwenChatClient<T>`, `QwenChatTemplate`, `QwenToolCallParser`, `QwenSampleTools` | **sample** `samples/NivaraChat/Qwen/` | the `IChatClient` + tool loop |
+| `QwenChatClient<T>`, `QwenChatTemplate`, `QwenToolCallParser`, `QwenSampleTools` | **sample** `samples/Nivara.Samples/Chat/Qwen/` + `samples/Nivara.Samples/Inference/` | the `IChatClient` + tool loop |
 | `TensorsHelper.MultiplyCore` single-row GEMV fast path (`bTransposed && aRows == 1`) | **core** `src/Nivara/Tensors/TensorsHelper.cs` | P0-2 (#398); every decode matmul dots the weight row directly — no rent, no identity `CopyTo`, no clear-on-return |
 | `AttentionKernels<T>.DecodeAttention` | **core** `src/Nivara/AutoDiff/Operations/AttentionKernels.cs` | P0-3 (#400); fused single-query GQA decode attention — zero-copy cache reads, virtual GQA mapping, no `BlockCopy` / `GqaRepeatKV` |
 | `LlamaCausalAttention<T>.ForwardCore` + `AttentionKernels<T>.BatchedAttention` | **core** `src/Nivara/AutoDiff/Nn/LlamaCausalAttention.cs` + `Operations/AttentionKernels.cs` | #403; shared core with per-KV-head K/V capture; fused GQA-aware batched prefill attention (no repeat expansion, no mask alloc) |

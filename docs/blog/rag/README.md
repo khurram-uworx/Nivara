@@ -96,11 +96,11 @@ init parity: `max |learned - fixed| ≈ 1e-7`."* Post 3 closes on the same numbe
 calibration delta as the second number worth remembering.
 ## Source references (series-level)
 
-- `samples/NivaraChat/Helpers/MultiViewScoring.cs::MultiViewScoring.BuildFrame()`
-- `samples/NivaraChat/Helpers/MultiViewScoring.cs::MultiViewScoring.Fuse()`
-- `samples/NivaraChat/Helpers/MultiViewChunk.cs::MultiViewChunker.ChunkMarkdown()`
-- `samples/NivaraChat/Helpers/RetrievalTrainer.cs::RetrievalTrainer.Train()`
-- `samples/NivaraChat/Helpers/RetrievalEvaluation.cs::RetrievalEvaluation.Compare()`
+- `samples/Nivara.Samples/Chat/Helpers/MultiViewScoring.cs::MultiViewScoring.BuildFrame()`
+- `samples/Nivara.Samples/Chat/Helpers/MultiViewScoring.cs::MultiViewScoring.Fuse()`
+- `samples/Nivara.Samples/Chat/Helpers/MultiViewChunk.cs::MultiViewChunker.ChunkMarkdown()`
+- `samples/Nivara.Samples/Chat/Helpers/RetrievalTrainer.cs::RetrievalTrainer.Train()`
+- `samples/Nivara.Samples/Chat/Helpers/RetrievalEvaluation.cs::RetrievalEvaluation.Compare()`
 - `samples/NivaraChat/Modes/RagAdaptiveMode.cs`
 - `samples/NivaraChat/Modes/RagAdaptiveEvalMode.cs`
 - `docs/EMBEDDINGS.md` — "Multiple views of the same corpus"
