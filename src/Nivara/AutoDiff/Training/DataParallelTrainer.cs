@@ -64,8 +64,11 @@ public class DataParallelTrainer<T> : IDisposable where T : struct, IFloatingPoi
         var totalSw = Stopwatch.StartNew();
         var dataset = loader.Dataset;
         int totalRows = dataset.Count;
-        var maxDop = ParallelExecutionHelper.GetRecommendedParallelism(
-            maxDegreeOfParallelism ?? Environment.ProcessorCount);
+        var hasTrainableMixedParameters = model.GetTrainableMixedParameters().Count > 0;
+        var maxDop = hasTrainableMixedParameters
+            ? 1
+            : ParallelExecutionHelper.GetRecommendedParallelism(
+                maxDegreeOfParallelism ?? Environment.ProcessorCount);
         int chunkSize = loader.BatchSize;
 
         for (int epoch = 1; epoch <= epochs; epoch++)
