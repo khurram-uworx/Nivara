@@ -219,7 +219,7 @@ public class TrainingLoop<T> : IDisposable where T : struct, IFloatingPointIeee7
             kv => kv.Key,
             kv => new ReverseGradTensor<T>(
                 NivaraColumn<T>.CreateFromOwnedArray(kv.Value.Values),
-                requiresGrad: true,
+                requiresGrad: kv.Value.RequiresGrad,
                 kv.Value.Shape)));
         optimizer.LoadStateDict(new Dictionary<string, T[]>(checkpoint.OptimizerState));
         maxEpoch = checkpoint.Epoch;

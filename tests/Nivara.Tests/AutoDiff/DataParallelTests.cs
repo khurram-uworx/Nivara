@@ -1,9 +1,12 @@
 using Nivara.AutoDiff;
 using Nivara.AutoDiff.Nn;
 using Nivara.AutoDiff.Nn.Functional;
+using Nivara.AutoDiff.Operations;
 using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Training;
+using Nivara.AutoDiff.Utilities;
 using NUnit.Framework;
+using System.Numerics;
 
 namespace Nivara.Tests.AutoDiff;
 
@@ -250,5 +253,27 @@ public class DataParallelTests
 
         Assert.Throws<ArgumentException>(() =>
             new DataParallelTrainer<float>(model, loader, lossFn, optimizer, 0));
+    }
+
+    [Test]
+    public void Run_MixedTrainableNative_ConvergesWithSequentialFallback()
+    {
+        var loader = CreateLoader(40, 10, shuffle: false);
+
+        using var model = new Linear<float, BFloat16>(1, 1, weightInitializer: new DeterministicInit<BFloat16>());
+        var lossFn = (ReverseGradTensor<float> pred, ReverseGradTensor<float> tgt) =>
+            new MSELoss<float>(Reduction.Sum).Forward(pred, tgt);
+        var optimizer = new Adam<float>();
+        optimizer.AddParameterGroup(model.GetParameters().Values, 0.01f);
+
+        using var trainer = new DataParallelTrainer<float>(
+            model, loader, lossFn, optimizer, epochs: 10, maxDegreeOfParallelism: 4);
+        var result = trainer.Run();
+
+        Assert.That(result.Epochs.Count, Is.EqualTo(10));
+        Assert.That(result.Epochs.All(e => float.IsFinite(e.Loss)), Is.True);
+        Assert.That(result.Epochs[^1].Loss, Is.LessThan(result.Epochs[0].Loss));
+        Assert.That(result.Epochs.All(e => e.Workers == 1), Is.True,
+            "Trainable mixed-native models should use the conservative sequential fallback.");
     }
 }

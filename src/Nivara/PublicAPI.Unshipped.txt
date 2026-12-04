@@ -408,13 +408,35 @@ Nivara.AutoDiff.Serialization.Checkpoint<T>.Epoch.get -> int
 Nivara.AutoDiff.Serialization.Checkpoint<T>.Epoch.init -> void
 Nivara.AutoDiff.Serialization.Checkpoint<T>.Loss.get -> double
 Nivara.AutoDiff.Serialization.Checkpoint<T>.Loss.init -> void
+Nivara.AutoDiff.Serialization.Checkpoint<T>.ModelDType.get -> string!
+Nivara.AutoDiff.Serialization.Checkpoint<T>.ModelDType.init -> void
 Nivara.AutoDiff.Serialization.Checkpoint<T>.OptimizerState.get -> System.Collections.Generic.IReadOnlyDictionary<string!, T[]!>!
 Nivara.AutoDiff.Serialization.Checkpoint<T>.OptimizerState.init -> void
 Nivara.AutoDiff.Serialization.Checkpoint<T>.Parameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.AutoDiff.Serialization.ParameterData<T>!>!
 Nivara.AutoDiff.Serialization.Checkpoint<T>.Parameters.init -> void
+Nivara.AutoDiff.Serialization.Checkpoint<T>.Version.get -> int
+Nivara.AutoDiff.Serialization.Checkpoint<T>.Version.init -> void
 Nivara.AutoDiff.Serialization.ModelSerializer
+Nivara.AutoDiff.Serialization.NativeParameterData
+Nivara.AutoDiff.Serialization.NativeParameterData.DType.get -> string!
+Nivara.AutoDiff.Serialization.NativeParameterData.DType.init -> void
+Nivara.AutoDiff.Serialization.NativeParameterData.Data.get -> string!
+Nivara.AutoDiff.Serialization.NativeParameterData.Data.init -> void
+Nivara.AutoDiff.Serialization.NativeParameterData.NativeParameterData() -> void
+Nivara.AutoDiff.Serialization.NativeParameterData.RequiresGrad.get -> bool
+Nivara.AutoDiff.Serialization.NativeParameterData.RequiresGrad.init -> void
+Nivara.AutoDiff.Serialization.NativeParameterData.Shape.get -> int[]!
+Nivara.AutoDiff.Serialization.NativeParameterData.Shape.init -> void
 Nivara.AutoDiff.Serialization.ParameterData<T>
+Nivara.AutoDiff.Serialization.ParameterData<T>.DType.get -> string!
+Nivara.AutoDiff.Serialization.ParameterData<T>.DType.init -> void
+Nivara.AutoDiff.Serialization.ParameterData<T>.Native.get -> Nivara.AutoDiff.Serialization.NativeParameterData?
+Nivara.AutoDiff.Serialization.ParameterData<T>.Native.init -> void
 Nivara.AutoDiff.Serialization.ParameterData<T>.ParameterData() -> void
+Nivara.AutoDiff.Serialization.ParameterData<T>.RequiresGrad.get -> bool
+Nivara.AutoDiff.Serialization.ParameterData<T>.RequiresGrad.init -> void
+Nivara.AutoDiff.Serialization.ParameterData<T>.Role.get -> string!
+Nivara.AutoDiff.Serialization.ParameterData<T>.Role.init -> void
 Nivara.AutoDiff.Serialization.ParameterData<T>.Shape.get -> int[]!
 Nivara.AutoDiff.Serialization.ParameterData<T>.Shape.init -> void
 Nivara.AutoDiff.Serialization.ParameterData<T>.Values.get -> T[]!
