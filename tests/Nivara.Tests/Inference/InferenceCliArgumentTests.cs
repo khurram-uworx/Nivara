@@ -730,6 +730,10 @@ public class InferenceCliArgumentTests
         ["distilbert", "--silk", "--precision", "fp16", "compare"],
         ["distilbert_sst", "--silk", "--precision", "bf16", "compare"],
         ["laya", "--silk", "--precision", "fp16", "compare"],
+        // #1652: Laya CPU narrow compare is supported natively (no silent widen), mirroring CPU narrow inference/benchmark.
+        ["laya", "--precision", "bf16", "compare"],
+        ["laya", "--precision", "fp16", "compare"],
+        ["laya", "--precision", "native", "compare"],
         ["modernbert", "--silk", "--precision", "bf16", "compare"],
         ["modernbert", "--silk", "--precision", "fp16", "compare"],
         ["mobilenet_v2", "--silk", "--precision", "bf16", "compare"],
@@ -768,7 +772,6 @@ public class InferenceCliArgumentTests
         (["modernbert", "--precision", "fp16", "compare"], "--precision fp16 is not supported for 'modernbert compare'"),
         (["modernbert", "--silk", "--precision", "bf16", "compare_diag"], "--precision bf16 is not supported for 'modernbert compare_diag' --silk"),
         (["modernbert", "--silk", "--precision", "fp16", "compare_diag"], "--precision fp16 is not supported for 'modernbert compare_diag' --silk"),
-        (["laya", "--precision", "bf16", "compare"], "--precision bf16 is not supported for 'laya compare'"),
         (["mobilenet_v2", "--silk", "--precision", "bf16", "compare_diag"], "--precision bf16 is not supported for 'mobilenet_v2 compare_diag' --silk"),
         (["resnet18", "--silk", "--precision", "fp16", "compare_diag"], "--precision fp16 is not supported for 'resnet18 compare_diag' --silk"),
         (["mobilenet_v2", "--precision", "bf16", "compare"], "--precision bf16 is not supported for 'mobilenet_v2 compare'"),
