@@ -63,11 +63,37 @@ public static class RagLearnMode
             return;
         }
 
-        var split = QuerySplit.Create(queries.Select(query => query.Query), ctx.Seed);
+        var foldsPath = Path.Combine(repoRoot, "samples", "data", "nivarachat", "eval", "folds.tsv");
+        QuerySplit split;
+        IReadOnlyList<TrainingQuery> train;
+        IReadOnlyList<TrainingQuery> validation;
+        IReadOnlyList<TrainingQuery> test;
         var byQuery = queries.ToDictionary(query => query.Query, StringComparer.Ordinal);
-        var train = Select(split.Train, byQuery, ctx.TrainQueries);
-        var validation = Select(split.Validation, byQuery, 0);
-        var test = Select(split.Test, byQuery, 0);
+
+        if (!string.IsNullOrWhiteSpace(ctx.Fold) && !string.Equals(ctx.Fold, "all", StringComparison.OrdinalIgnoreCase) && int.TryParse(ctx.Fold, out var foldNumber))
+        {
+            var folds = File.Exists(foldsPath)
+                ? QueryFolds.Load(foldsPath)
+                : QueryFolds.Create(queries.Select(query => query.Query), seed: ctx.Seed);
+
+            if (!File.Exists(foldsPath))
+                Console.WriteLine($"  Fold file not found at {foldsPath}; using deterministic in-memory assignment (seed {folds.Seed}, k={folds.FoldCount}). Commit folds.tsv for run-of-record use.");
+
+            var testNames = folds.QueriesInFold(foldNumber).Where(byQuery.ContainsKey).ToList();
+            var trainNames = folds.QueriesOutsideFold(foldNumber).Where(byQuery.ContainsKey).ToList();
+            split = new QuerySplit(trainNames, [], testNames);
+            train = Select(split.Train, byQuery, ctx.TrainQueries);
+            validation = [];
+            test = Select(split.Test, byQuery, 0);
+            Console.WriteLine($"  Fold:         {foldNumber} (test={test.Count}, train={train.Count}, folds={folds.FoldCount}, seed={folds.Seed})");
+        }
+        else
+        {
+            split = QuerySplit.Create(queries.Select(query => query.Query), ctx.Seed);
+            train = Select(split.Train, byQuery, ctx.TrainQueries);
+            validation = Select(split.Validation, byQuery, 0);
+            test = Select(split.Test, byQuery, 0);
+        }
 
         Console.WriteLine();
         Console.WriteLine($"  Queries:      {queries.Count} usable ({split.Train.Count} train / {split.Validation.Count} validation / {split.Test.Count} test)");
@@ -253,7 +279,10 @@ public static class RagLearnMode
         }
 
         var reportPath = ResolveReportPath(ctx.ReportPath, repoRoot);
-        var weightsPath = Path.Combine(Path.GetDirectoryName(reportPath) ?? repoRoot, "learned-weights.json");
+        var weightsName = !string.IsNullOrWhiteSpace(ctx.Fold) && !string.Equals(ctx.Fold, "all", StringComparison.OrdinalIgnoreCase)
+            ? $"learned-weights.fold-{ctx.Fold}.seed-{ctx.Seed}.json"
+            : "learned-weights.json";
+        var weightsPath = Path.Combine(Path.GetDirectoryName(reportPath) ?? repoRoot, weightsName);
         WriteWeightsExport(weightsPath, ctx, labels, repoRoot, options, split, fusion, fusionReport, gated, gatedReport, gateKind);
         WriteReport(reportPath, labels, options, topK, candidates, split, train.Count, parity, trainingBackend, results, comparisons, learnedWeights, gated, test, gateKind);
         Console.WriteLine();
@@ -601,11 +630,12 @@ public static class RagLearnMode
         }
 
         var labelPath = labels.Kind == LabelKind.Auto ? QueriesPath(ctx, repoRoot) : JudgePath(repoRoot);
+        var foldId = string.IsNullOrWhiteSpace(ctx.Fold) ? null : ctx.Fold;
         var export = new LearnedWeightsExport(
             LearnedWeightsExport.CurrentSchemaVersion,
             gated is null ? "global" : "global+gated",
             ctx.Seed,
-            FoldId: null,
+            FoldId: foldId,
             LabelFileFingerprint: LearnedWeightsExport.ComputeFileFingerprint(labelPath),
             GlobalLogits: globalLogits,
             GateKind: gateKind,

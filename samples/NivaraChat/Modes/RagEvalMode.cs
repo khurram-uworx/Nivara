@@ -43,10 +43,7 @@ public static class RagEvalMode
             Console.WriteLine($"Loaded learned weights from {weightsPath} (schema {learnedWeights.SchemaVersion}, kind {learnedWeights.ModelKind})");
         }
 
-        if (!string.IsNullOrWhiteSpace(ctx.Fold))
-        {
-            Console.WriteLine($"--fold {ctx.Fold} requested; fold files are not yet supported in this build. Running without fold filter.");
-        }
+        var foldsPath = Path.Combine(repoRoot, "samples", "data", "nivarachat", "eval", "folds.tsv");
 
         if (string.Equals(ctx.Regenerate, "queries", StringComparison.OrdinalIgnoreCase))
         {
@@ -101,6 +98,32 @@ public static class RagEvalMode
         {
             queries = queries.Take(ctx.MaxQueries).ToList();
             Console.WriteLine($"Capped to {queries.Count} queries (--max-queries {ctx.MaxQueries}).");
+        }
+
+        if (!string.IsNullOrWhiteSpace(ctx.Fold))
+        {
+            if (string.Equals(ctx.Fold, "all", StringComparison.OrdinalIgnoreCase))
+            {
+                Console.WriteLine($"Fold filter: all ({queries.Count} queries).");
+            }
+            else if (int.TryParse(ctx.Fold, out var foldNumber))
+            {
+                var folds = File.Exists(foldsPath)
+                    ? QueryFolds.Load(foldsPath)
+                    : QueryFolds.Create(queries.Select(q => q.Query), seed: ctx.Seed);
+
+                if (!File.Exists(foldsPath))
+                    Console.WriteLine($"  Fold file not found at {foldsPath}; using deterministic in-memory assignment (seed {folds.Seed}, k={folds.FoldCount}). Commit folds.tsv for run-of-record use.");
+
+                var selected = new HashSet<string>(folds.QueriesInFold(foldNumber), StringComparer.Ordinal);
+                var before = queries.Count;
+                queries = queries.Where(q => selected.Contains(q.Query)).ToList();
+                Console.WriteLine($"Fold filter: {foldNumber} ({queries.Count}/{before} queries; folds={folds.FoldCount}, seed={folds.Seed}).");
+            }
+            else
+            {
+                throw new ArgumentException($"Invalid --fold value '{ctx.Fold}'. Use a fold number or 'all'.");
+            }
         }
 
         Console.WriteLine($"Loaded {queries.Count} queries from {queriesPath}");

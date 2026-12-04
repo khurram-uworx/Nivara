@@ -569,4 +569,54 @@ public class RetrievalTrainerTests
 
         Assert.Throws<ArgumentException>(() => RetrievalEvaluation.Compare(one, two));
     }
+
+    [Test]
+    public void QueryFolds_Create_IsDeterministicAndCoversAllQueries()
+    {
+        var queries = Enumerable.Range(0, 23).Select(i => $"q-{i}").ToList();
+
+        var a = QueryFolds.Create(queries, foldCount: 5, seed: 42);
+        var b = QueryFolds.Create(queries, foldCount: 5, seed: 42);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(a.FoldCount, Is.EqualTo(5));
+            Assert.That(a.Seed, Is.EqualTo(42));
+            Assert.That(a.Assignments.Count, Is.EqualTo(queries.Count));
+            Assert.That(a.Assignments.Keys.OrderBy(x => x, StringComparer.Ordinal),
+                Is.EqualTo(b.Assignments.Keys.OrderBy(x => x, StringComparer.Ordinal)));
+            foreach (var query in queries)
+                Assert.That(a.Assignments[query], Is.EqualTo(b.Assignments[query]));
+            Assert.That(Enumerable.Range(0, 5).SelectMany(f => a.QueriesInFold(f)).Distinct(StringComparer.Ordinal).Count(),
+                Is.EqualTo(queries.Count));
+        });
+    }
+
+    [Test]
+    public void QueryFolds_SaveLoad_RoundTripsAssignments()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "nivara-tests-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var path = Path.Combine(dir, "folds.tsv");
+            var folds = QueryFolds.Create(["b query", "a query", "c query"], foldCount: 5, seed: 42);
+            folds.Save(path);
+
+            var loaded = QueryFolds.Load(path);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(loaded.FoldCount, Is.EqualTo(5));
+                Assert.That(loaded.Seed, Is.EqualTo(42));
+                Assert.That(loaded.Assignments.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => $"{k.Key}:{k.Value}"),
+                    Is.EqualTo(folds.Assignments.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => $"{k.Key}:{k.Value}")));
+            });
+        }
+        finally
+        {
+            if (Directory.Exists(dir))
+                Directory.Delete(dir, recursive: true);
+        }
+    }
 }
