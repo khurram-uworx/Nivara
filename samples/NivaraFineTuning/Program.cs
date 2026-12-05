@@ -1785,10 +1785,11 @@ static class Program
 
     static void PrintWorklogEvalSummary(WorklogEvalMetrics? baseMetrics, WorklogEvalMetrics? adaptedMetrics)
     {
+        static string Pct(double value) => string.Create(CultureInfo.InvariantCulture, $"{value * 100:0.0}%");
         if (baseMetrics is not null)
-            Console.WriteLine($"Tool-call/behavior success (base): {baseMetrics.CaseSuccessCorrect}/{baseMetrics.CaseSuccessTotal} ({baseMetrics.CaseSuccessRate:P1})");
+            Console.WriteLine($"Tool-call/behavior success (base): {baseMetrics.CaseSuccessCorrect}/{baseMetrics.CaseSuccessTotal} ({Pct(baseMetrics.CaseSuccessRate)})");
         if (adaptedMetrics is not null)
-            Console.WriteLine($"Tool-call/behavior success (adapted): {adaptedMetrics.CaseSuccessCorrect}/{adaptedMetrics.CaseSuccessTotal} ({adaptedMetrics.CaseSuccessRate:P1})");
+            Console.WriteLine($"Tool-call/behavior success (adapted): {adaptedMetrics.CaseSuccessCorrect}/{adaptedMetrics.CaseSuccessTotal} ({Pct(adaptedMetrics.CaseSuccessRate)})");
         if (baseMetrics is not null && adaptedMetrics is not null)
             Console.WriteLine(LoraSftRunReport.FormatCaseSuccessDelta(baseMetrics, adaptedMetrics));
     }
@@ -1806,13 +1807,15 @@ static class Program
 
     static string FormatWorklogEvalDeltas(WorklogEvalMetrics baseMetrics, WorklogEvalMetrics adaptedMetrics)
     {
+        static string Pct(double value) => string.Create(CultureInfo.InvariantCulture, $"{value * 100:0.0}%");
+        static string Pp(double delta) => string.Create(CultureInfo.InvariantCulture, $"{delta * 100.0:+0.0;-0.0;0.0}");
         return
-            $"case_success:    {(adaptedMetrics.CaseSuccessRate - baseMetrics.CaseSuccessRate) * 100.0:+0.0;-0.0;0.0} pp ({baseMetrics.CaseSuccessRate:P1} -> {adaptedMetrics.CaseSuccessRate:P1})\n" +
-            $"valid_structure: {adaptedMetrics.ValidStructureRate - baseMetrics.ValidStructureRate:+0.0%;-0.0%;0%}\n" +
-            $"ticket:          {adaptedMetrics.TicketAccuracy - baseMetrics.TicketAccuracy:+0.0%;-0.0%;0%}\n" +
-            $"hours:           {adaptedMetrics.HoursAccuracy - baseMetrics.HoursAccuracy:+0.0%;-0.0%;0%}\n" +
-            $"date:            {adaptedMetrics.DateAccuracy - baseMetrics.DateAccuracy:+0.0%;-0.0%;0%}\n" +
-            $"convention:      {adaptedMetrics.ConventionAccuracy - baseMetrics.ConventionAccuracy:+0.0%;-0.0%;0%}";
+            $"case_success:    {Pp(adaptedMetrics.CaseSuccessRate - baseMetrics.CaseSuccessRate)} pp ({Pct(baseMetrics.CaseSuccessRate)} -> {Pct(adaptedMetrics.CaseSuccessRate)})\n" +
+            $"valid_structure: {Pp(adaptedMetrics.ValidStructureRate - baseMetrics.ValidStructureRate)}%\n" +
+            $"ticket:          {Pp(adaptedMetrics.TicketAccuracy - baseMetrics.TicketAccuracy)}%\n" +
+            $"hours:           {Pp(adaptedMetrics.HoursAccuracy - baseMetrics.HoursAccuracy)}%\n" +
+            $"date:            {Pp(adaptedMetrics.DateAccuracy - baseMetrics.DateAccuracy)}%\n" +
+            $"convention:      {Pp(adaptedMetrics.ConventionAccuracy - baseMetrics.ConventionAccuracy)}%";
     }
 
     static void LoadCpuAdapterBundle(string path, IReadOnlyList<LoRALinear<float, float>> adapters)

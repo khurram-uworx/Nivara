@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -327,7 +328,7 @@ public sealed class LoraSftRunReport
     public static string? FormatCaseSuccessHeadline(string label, WorklogEvalMetrics? metrics)
     {
         if (metrics is null) return null;
-        return $"{label}: {metrics.CaseSuccessCorrect}/{metrics.CaseSuccessTotal} ({metrics.CaseSuccessRate:P1})";
+        return string.Create(CultureInfo.InvariantCulture, $"{label}: {metrics.CaseSuccessCorrect}/{metrics.CaseSuccessTotal} ({metrics.CaseSuccessRate * 100:0.0}%)");
     }
 
     public static string? FormatCaseSuccessDelta(WorklogEvalMetrics? baseMetrics, WorklogEvalMetrics? adaptedMetrics)
@@ -335,7 +336,7 @@ public sealed class LoraSftRunReport
         if (baseMetrics is null || adaptedMetrics is null) return null;
         double deltaPp = (adaptedMetrics.CaseSuccessRate - baseMetrics.CaseSuccessRate) * 100.0;
         string sign = deltaPp > 0 ? "+" : "";
-        return $"Delta: {sign}{deltaPp:0.0} pp ({baseMetrics.CaseSuccessRate:P1} -> {adaptedMetrics.CaseSuccessRate:P1})";
+        return string.Create(CultureInfo.InvariantCulture, $"Delta: {sign}{deltaPp:0.0} pp ({baseMetrics.CaseSuccessRate * 100:0.0}% -> {adaptedMetrics.CaseSuccessRate * 100:0.0}%)");
     }
 }
 

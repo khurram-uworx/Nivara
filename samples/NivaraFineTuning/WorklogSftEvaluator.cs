@@ -47,17 +47,18 @@ public sealed record WorklogEvalMetrics(
 
     public string ToReport(string label)
     {
+        static string Pct(double value) => string.Create(CultureInfo.InvariantCulture, $"{value * 100:0.0}%");
         return $"""
 {label}
-  case_success={CaseSuccessCorrect}/{CaseSuccessTotal} ({CaseSuccessRate:P1})
+  case_success={CaseSuccessCorrect}/{CaseSuccessTotal} ({Pct(CaseSuccessRate)})
   total={Total}
-  valid_structure={ValidStructure}/{Total} ({ValidStructureRate:P1})
-  ticket={TicketCorrect}/{Total} ({TicketAccuracy:P1})
-  hours={HoursCorrect}/{Total} ({HoursAccuracy:P1})
-  date={DateCorrect}/{Total} ({DateAccuracy:P1})
-  multi_ticket={MultiTicketCorrect}/{MultiTicketTotal} ({MultiTicketAccuracy:P1})
-  clarification={ClarificationCorrect}/{ClarificationTotal} ({ClarificationAccuracy:P1})
-  convention={ConventionCorrect}/{ConventionTotal} ({ConventionAccuracy:P1})
+  valid_structure={ValidStructure}/{Total} ({Pct(ValidStructureRate)})
+  ticket={TicketCorrect}/{Total} ({Pct(TicketAccuracy)})
+  hours={HoursCorrect}/{Total} ({Pct(HoursAccuracy)})
+  date={DateCorrect}/{Total} ({Pct(DateAccuracy)})
+  multi_ticket={MultiTicketCorrect}/{MultiTicketTotal} ({Pct(MultiTicketAccuracy)})
+  clarification={ClarificationCorrect}/{ClarificationTotal} ({Pct(ClarificationAccuracy)})
+  convention={ConventionCorrect}/{ConventionTotal} ({Pct(ConventionAccuracy)})
 """;
     }
 }
