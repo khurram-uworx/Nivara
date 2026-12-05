@@ -10,6 +10,16 @@ C#, no Python runtime required for inference.
 **Target audience:** .NET developers exploring transfer learning and fine-tuning pipelines
 with Nivara.
 
+## Philosophy / Overview
+
+NivaraFineTuning is a **fine-tuning showcase**. It demonstrates end-to-end adaptation workflows (full-model fine-tune and LoRA SFT) on Nivara's AutoDiff/tensor engine, with CLI flags acting as training/eval knobs.
+
+- **Training-first.** The primary surface is dataset loading, LoRA/optimizer configuration, training, checkpoint/adapter export, and before/after evaluation. It complements `samples/NivaraInference/` (inference showcase); new training recipes belong here, not in NivaraInference.
+- **Narrow, end-to-end showcases.** Track A (DistilBERT/SST-2) and Track B (Llama-family LoRA SFT on worklog tool-call data) are close, reproducible showcases — not a general training framework.
+- **Precision is explicit.** `--precision` selects the weight-storage/compute path (`native` BF16 storage + F32 compute by default for ft-*; `f32` full float; `bf16` alias of native for qwen/smollm; `fp16` rejected for SmolLM/Qwen). Unsupported combinations fail loudly with clear messages (no silent widen/fallback).
+- **`--silk` means the Silk device path.** When `--silk` is selected, ft-lora/ft-eval use the Silk/OpenCL path and require the native BF16-storage/F32-compute precision; there is no CPU fallback.
+- **Eval is evidence, not a benchmark claim.** The LoRA worklog harness reports case-success before/after with provenance; run-of-record numbers require captured artifacts and are human-run.
+
 ## Guides
 
 - **[BERT-TUNING.md](BERT-TUNING.md)** — DistilBERT/SST-2 track: ML concepts for .NET
@@ -78,7 +88,7 @@ DistilBERT (Track A):
 dotnet run -c Release --project samples/NivaraFineTuning -- --mode train --epochs 1 --batch-size 2 --max-examples 25
 ```
 
-LoRA SFT (Track B, CPU):
+LoRA SFT (Track B, CPU reference):
 
 ```bash
 dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-lora \
@@ -87,6 +97,23 @@ dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-lora \
   --val-data samples/data/worklog/test.jsonl \
   --template qwen --epochs 1 --max-examples 4 --max-len 128 \
   --rank 4 --alpha 8 --lr 2e-4 --out-dir out/worklog-lora
+```
+
+LoRA SFT (Track B, Silk/iGPU, native precision):
+
+```bash
+dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-lora --silk \
+  --model-dir samples/data/qwen2.5-0.5b-instruct \
+  --train-data samples/data/worklog/train.jsonl \
+  --val-data samples/data/worklog/test.jsonl \
+  --template qwen --epochs 1 --max-examples 4 --max-len 128 \
+  --rank 4 --alpha 8 --lr 2e-4 --precision native --out-dir out/worklog-lora-silk
+```
+
+Support matrix:
+
+```bash
+dotnet run -c Release --project samples/NivaraFineTuning -- --mode matrix
 ```
 
 See the guides above for full options, benchmarks, and validation scope.

@@ -316,7 +316,8 @@ sealed record CliArgs
 NivaraFineTuning - DistilBERT fine-tuning and Llama-family LoRA SFT showcase
 
 Usage:
-  NivaraFineTuning --mode <train|eval|predict|ft-lora|ft-eval|ft-generate> [options]
+  NivaraFineTuning --mode <train|eval|predict|ft-lora|ft-eval|ft-generate|matrix> [options]
+  NivaraFineTuning --mode matrix   Print the precision/mode/device support matrix (markdown) to stdout
 
 DistilBERT options:
   --mode          train|eval|predict|ft-lora|ft-eval|ft-generate (default: train)
@@ -380,6 +381,7 @@ static class Program
             "ft-lora" => RunFtLora(cli),
             "ft-eval" => RunFtEval(cli),
             "ft-generate" => RunFtGenerate(cli),
+            "matrix" => RunMatrix(),
             _ => throw new ArgumentException($"Unknown mode '{cli.Mode}'. Use --help for usage.")
         };
     }
@@ -1509,6 +1511,12 @@ static class Program
             int j = rng.Next(i + 1);
             (values[i], values[j]) = (values[j], values[i]);
         }
+    }
+
+    static int RunMatrix()
+    {
+        Console.Write(SupportMatrix.RenderMarkdown());
+        return 0;
     }
 
     static int RunFtGenerate(CliArgs cli)
