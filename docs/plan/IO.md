@@ -1,190 +1,181 @@
 # Nivara I/O & Serialization Plan (frames, weights, models)
 
-**Status:** proposal (discussion captured 2026-12-05) · **Scope:** durable serialization for `NivaraFrame` and for AutoDiff model/weight/checkpoint state; interop formats (NPZ, SafeTensors, Arrow/Parquet) and VectorData integration. **Related:** `docs/ARROW.md` (if present), `docs/SAFETENSORS.md`, `docs/AUTODIFF.md`, `docs/STREAMING.md`, `docs/adr/001-autodiff-nonnullable-domain.md`, `docs/adr/007-byte-wise-null-mask-fast-path.md`, `docs/adr/012-native-training-mixed-precision-contract.md`, AGENTS.md “Known Issues & Follow-ups”.
+**Status:** proposal (updated 2026-12-05) · **Scope:** one cohesive, versioned serialization system for Nivara frame data and for AutoDiff/model/adapter/checkpoint state, plus interop (SafeTensors/Arrow/Parquet/CSV/JSON/optional NPZ). **Related:** `docs/SAFETENSORS.md`, `docs/AUTODIFF.md`, `docs/LORA.md`, `docs/STREAMING.md`, `docs/EMBEDDINGS.md`, `docs/adr/001-autodiff-nonnullable-domain.md`, `docs/adr/007-byte-wise-null-mask-fast-path.md`, `docs/adr/012-native-training-mixed-precision-contract.md`, AGENTS.md “Known Issues & Follow-ups”. **GitHub issues:** #1689 (P0 spec), #1695 (P1 Parquet null fix), #1692 (P2 SafeTensors writer), #1693 (P3 model artifact + LoRA load/merge/save), #1690 (P4 .nvr frame format), #1691/#1694 (P5 optional interop/export).
 
-This plan answers: *how should Nivara persist frames and trained weights/networks with a proper, versioned, compressed format that preserves Nivara semantics?*
+This plan is the single I/O roadmap. It solves two real problems together:
 
-## 1. Problem / current state
+1. **Use a fine-tuned model later in .NET.** A LoRA SFT run produces a `nivara-lora-sft-adapters-v1` adapter bundle (`lora-adapter.json`) that is consumed today by NivaraChat (CPU: apply + optional merge; Silk/iGPU: runtime apply, no merge, no silent CPU fallback). The consumption/load surface is split (Silk loader in `Nivara.Extensions/Silk`; CPU loader is sample-local in `samples/Nivara.Samples.Chat.Helpers.LoraAdapterLoader`) and the artifact is JSON+base64. The plan makes the adapter/model artifact a stable, binary, loadable-by-CPU-and-Silk Nivara artifact, with a merge/save path and an interop export path.
+2. **Persist frames and training state with Nivara semantics.** Frame I/O relies on foreign formats (Parquet has a known nullable-value-type null round-trip bug); training/checkpoint persistence is JSON+base64 (`nivara-training-v1`) with whole-DOM reads and no compression. The plan provides a proper, versioned, compressed, streamable format for frames and for checkpoints.
 
-The type is `NivaraFrame` (`src/Nivara/NivaraFrame.cs`). I/O today is split by the repo rule (core dependency-free; third-party deps in `Nivara.Extensions`):
+## 1. Current state (evidence)
 
-| Surface | What exists | Notes |
+Type is `NivaraFrame` (`src/Nivara/NivaraFrame.cs`). Rule: core dependency-free; third-party deps in `Nivara.Extensions`.
+
+| Surface | What exists | Gap |
 | --- | --- | --- |
-| Frame / tabular | Parquet read/write + lazy scan (`src/Nivara.Extensions/IO/NivaraParquetReader.cs`, `NivaraParquetWriter.cs`, `Parquet*Options.cs`, `NivaraFrameIOExtensions.cs`); Arrow interop (`ArrowInterop.cs`, export-only zero-copy opt-in); CSV (`Csv*`, Extensions); JSON (`src/Nivara/IO/Json*`, core/BCL) | Parquet is ecosystem interop, not Nivara-native. AGENTS tracks: “Parquet round-trip: nullable value type null preservation may degrade — investigate (high priority).” Type mapping/null-mask/row-group semantics are foreign-format constraints. |
-| Weights / training | `ModelSerializer` (`src/Nivara/AutoDiff/Serialization/ModelSerializer.cs`) = versioned JSON + base64 binary payloads (`nivara-training-v1`) for model state, checkpoints, optimizer state, mixed-master/native roles (`Checkpoint.cs`); `LoraAdapterSerializer` similar JSON | Portable but makeshift for large tensors: base64 ~33% expansion, whole JSON DOM in memory, no compression, no mmap/streaming, bespoke per-serializer shape. |
-| Weight interop | `SafeTensorsLoader` (`src/Nivara.Extensions/AI/SafeTensorsLoader.cs`) is read-only (memory-mapped, per-tensor on-demand, dtype translation) | No SafeTensors writer; no general Nivara tensor-bundle writer. |
-| Other | ML.NET `SaveModel` / Silk adapter bundles / custom paths | Ad hoc, not a unified persistence story. |
-
-Gaps: no Nivara-native frame format; no compressed binary round-trip that preserves Nivara null/schema semantics; no efficient binary checkpoint/weight container; no SafeTensors write path.
+| Frame / tabular | Parquet read/write + lazy scan (`src/Nivara.Extensions/IO/*Parquet*`, `NivaraFrameIOExtensions.cs`); Arrow interop (`ArrowInterop.cs`, export-only zero-copy opt-in); CSV (`Csv*`, Extensions); JSON (`src/Nivara/IO/Json*`, core/BCL) | No Nivara-native frame format. Parquet is interop, not Nivara-semantic. AGENTS: “Parquet round-trip: nullable value type null preservation may degrade — investigate (high priority).” |
+| Training/checkpoint | `ModelSerializer` (`src/Nivara/AutoDiff/Serialization/ModelSerializer.cs`) = versioned JSON + base64 (`nivara-training-v1`) for model state, checkpoints, optimizer state, mixed-master/native roles (`Checkpoint.cs`, ADR-012) | Portable but makeshift for large tensors: base64 ~33% expansion, whole JSON DOM in memory, no compression, no mmap/streaming. |
+| LoRA adapter | `LoraAdapterSerializer` (single-adapter `nivara-lora-adapter-v1`); SFT bundle `LoraSftAdapterBundle` (`nivara-lora-sft-adapters-v1`, `src/Nivara.Extensions/Silk/LoraSftAdapterBundle.cs`) | SFT bundle is JSON+base64. Two formats by design; no binary/interop-export story. |
+| LoRA consumption | CPU: `samples/Nivara.Samples/Chat/Helpers/LoraAdapterLoader.cs` (sample-local) + `LlamaForCausalLM.AttachLora/MergeAllAdapters`. Silk: `src/Nivara.Extensions/Silk/SilkLoraAdapterLoader.cs` + `SilkQwenGpuRunner`/`SilkSmolLMGpuRunner`/session `LoadAdapterBundle`. NivaraChat wires both (`--adapter`, CPU `--merge-adapter`, Silk merge rejected) | CPU loader is not a supported app API; load/merge/save contract is not unified across backends. |
+| Weight interop | `SafeTensorsLoader` (`src/Nivara.Extensions/AI/SafeTensorsLoader.cs`) read-only, memory-mapped, on-demand | No SafeTensors writer; no export path for Nivara weights/adapters. |
+| Other | ML.NET `SaveModel`, ad hoc paths | Not a unified persistence story. |
 
 ## 2. Goals / non-goals
 
 ### Goals
-- A **canonical, versioned, self-describing** Nivara frame format with exact round-trip of Nivara semantics (schema, column order, types, null masks, row count).
-- **Columnar, contiguous, zero-copy-friendly** layout aligned with `ColumnStorage<T>` (`T[]` + optional null mask) and unmanaged block copy (`MemoryMarshal`) where safe.
-- **Compression** (per-column/block) with BCL codecs; no mandatory third-party dependency for the canonical format.
-- **Large-data support**: chunked/row-grouped blocks, streaming write/read, and lazy scan (`ScanAsQueryFrame`) consistent with existing lazy I/O.
-- A **proper weight/model persistence** path: binary (no base64 JSON bloat), supports `StateDict`, checkpoints (epoch/loss/optimizer state), and mixed-precision/native-role metadata (ADR-012 / `Checkpoint<T>`).
-- Clear **interop** story: keep Parquet/Arrow/CSV/JSON; add NPZ and SafeTensors where they fit.
+- **One cohesive system:** a shared versioned envelope/manifest used by all Nivara-owned binary artifacts (frames, tensor bundles, checkpoints, adapters).
+- **Solve LoRA “use later in .NET”:** a stable adapter/model artifact that loads on CPU and Silk through a supported (non-sample-local) API; CPU merge + save; optional SafeTensors/PEFT-compatible export.
+- **Canonical frame format:** exact Nivara-semantic round-trip (schema, column order, dtypes, null masks, row count), columnar/contiguous, per-block compression, chunked row-groups, streaming/lazy scan.
+- **Efficient weight/checkpoint format:** binary tensor payload (no base64), versioned, supports state dict, optimizer state, mixed-master/native roles (ADR-012), and LoRA metadata.
+- **Interop preserved:** keep Parquet/Arrow/CSV/JSON; add SafeTensors writer; NPZ as optional numeric interop.
+- **BCL-only canonical path:** no mandatory third-party dependency for Nivara-owned formats (BCL `System.IO.Compression`/`System.Formats` only). Third-party deps remain in Extensions.
 
 ### Non-goals (v1)
 - Pickle-like arbitrary object graph serialization or executable payloads.
 - Replacing Parquet/Arrow for ecosystem interchange.
-- Making VectorData a storage format for frames/weights (see §4.5).
-- Memory-mapped compressed format in v1 (compression and mmap are in tension; pick one per mode).
+- Making VectorData a storage format (it is a vector-store abstraction; at most a separate sink/source integration later).
+- Memory-mapped *compressed* format in v1 (compression and mmap are in tension; offer uncompressed/raw mode as a follow-up).
+- Universal PEFT/llama.cpp/GGUF compatibility guarantee; export is explicitly scoped/mapped.
 
-## 3. Constraints / invariants (from codebase)
+## 3. Constraints / invariants
 
-- **Dependency rule:** core stays dependency-free; third-party dependencies in `Nivara.Extensions` (AGENTS). BCL `System.IO.Compression` (Brotli/Deflate/GZip/ZLib/Zstandard on .NET 11) is acceptable in core.
-- **Null semantics:** Nivara uses explicit null masks (ADR-001/007). Byte-wise `ReadOnlySpan<bool>` is canonical in core; bit-packed validity is a boundary encoding. On-disk format must round-trip nulls exactly (including the known Parquet nullable-value-type case).
-- **Type system:** `ColumnStorageFactory.IsVectorizable<T>()` / `TypeMapper` define supported scalars. Unsupported types must fail with clear errors (same posture as Arrow/Parquet).
-- **Immutability:** deserialized columns/frames follow normal Nivara immutability/ownership rules; no writable view over immutable storage.
-- **Streaming:** align with `NivaraExecutionContext`/chunked execution model (`docs/STREAMING.md`); lazy sources validate schema early and surface scan errors with context (AGENTS I/O guidance).
-- **Public surface:** keep small; add public APIs only for real consumers; XML docs required for public APIs (AGENTS).
+- **Dependency rule:** core dependency-free; third-party in `Nivara.Extensions` (AGENTS). BCL compression is acceptable in core.
+- **Null semantics:** explicit null masks (ADR-001/007). Byte-wise `ReadOnlySpan<bool>` is canonical in core; bit-packed validity is a boundary encoding. On-disk round-trip must be exact (including the Parquet nullable-value-type case).
+- **Type system:** `ColumnStorageFactory.IsVectorizable<T>()` / `TypeMapper` define supported scalars. Unsupported types fail with clear errors.
+- **Immutability:** deserialized columns/frames follow normal ownership/immutability; no writable view over immutable storage.
+- **Streaming:** align with `NivaraExecutionContext`/chunked execution (`docs/STREAMING.md`). Lazy sources validate schema early and surface scan errors with source/operation context.
+- **Public surface:** small; add `public` only for real consumers; XML docs required (AGENTS). Prefer promoting the existing CPU/Silk loader contract over inventing parallel APIs.
+- **No silent fallback:** device-specific paths (Silk) fail clearly; no silent CPU fallback (existing LoRA/Silk rule).
 
-## 4. Options considered
+## 4. Cohesive design: one envelope, three artifact kinds
 
-### 4.1 NumPy `.npz` (suggested)
-- **What it is:** ZIP of `.npy` entries (header + raw typed array bytes). Implementable with BCL `ZipArchive`.
-- **Pros:** simple; Python/NumPy interop; natural for numeric arrays/tensors; ZIP compression available.
-- **Cons as canonical NivaraFrame format:** no standard frame schema (names/order/type-nullability metadata) beyond entry names; null masks are non-standard (needs sidecar convention such as `col.__nullmask`); .NET strings do not map cleanly to NumPy unicode/bytes dtypes; no row-group/chunk semantics; NumPy-dtype-centric, not Nivara-type-centric.
-- **Verdict:** good **interop** format (numeric frames/tensors, “take this to NumPy”); not sufficient as the canonical Nivara frame format.
+All Nivara-owned binary artifacts use the same container contract.
 
-### 4.2 Native Nivara container (proposed canonical) — `.nvr` (name TBD)
-- **What it is:** versioned binary container: magic + header/manifest + column blocks (values + optional validity) + optional footer/checksum.
-- **Pros:** exact Nivara semantics; per-column compression; chunked row groups; fast unmanaged block path; BCL-only; versioned/evolvable.
-- **Cons:** Nivara-specific (no ecosystem reader by itself); requires a small spec and conformance tests.
-- **Verdict:** **primary** frame format.
+### 4.1 Shared envelope (normative for Nivara-owned binary formats)
 
-### 4.3 Arrow IPC / Feather
-- Standardized columnar interop; already adjacent via Arrow. Still a foreign type system and Extension dependency; does not replace a Nivara-semantic native format.
-- **Verdict:** keep as interop (existing). Not canonical.
+- **Header:** magic (`NVR1` for frame, `NVC1` for checkpoint/model artifact — or a single magic + kind byte; decide in P0, but one scheme), format version, kind, flags, endianness marker (little-endian fixed), manifest offset/length, payload offset/length.
+- **Manifest:** small UTF-8 JSON (human-inspectable, versioned) describing kind-specific metadata and payload entries. Manifest is the compatibility surface; unknown optional fields are ignored by newer readers only when safe, breaking changes bump version.
+- **Payload blocks:** typed binary blocks referenced by manifest entries (offset/length/dtype/shape/encoding/compression/checksum). No base64.
+- **Integrity:** CRC32C (or similar BCL-available checksum) per block and/or whole-payload footer checksum (P0 locks choice).
+- **Compression:** per block, BCL codec enum (`None`, `Brotli`, `Zstd`/`Deflate` as available/supported — P0 locks default). Default compressed; `None` allowed for debug/mmap-future.
 
-### 4.4 Parquet
-- Keep for analytics/ecosystem interchange and lazy scan. Fix known nullable-value-type round-trip issue separately.
-- **Verdict:** keep, but not the only durable format.
+### 4.2 Artifact kind A — Frame (`.nvr`, canonical)
 
-### 4.5 Microsoft.Extensions.VectorData (“Vector Data Store”) (considered; confirmed via microsoft-learn MCP)
-- **What it is (per Microsoft Learn):** `Microsoft.Extensions.VectorData.Abstractions` provides a unified abstraction for vector stores (`VectorStore` / `VectorStoreCollection<TKey,TRecord>`) with CRUD + vector/hybrid search over record collections; providers back Qdrant/Redis/InMemory/etc. It is used for semantic search / RAG storage, not as a file serialization format.
-- **Fit:** a **downstream integration/sink** for embedding rows (Nivara already has Microsoft.Extensions.AI embedding glue in `src/Nivara.Extensions/AI/NivaraEmbeddingExtensions.cs` and the `docs/EMBEDDINGS.md` convention). Useful follow-up: map frame rows to a vector-store record collection.
-- **Verdict:** **not** the frame/weight persistence format; track as optional integration (Phase 4).
+- **Purpose:** durable NivaraFrame snapshot with exact Nivara semantics.
+- **Manifest:** row count, row-group/chunk count, ordered columns (name, type code, nullable, logical length, value block ref, validity block ref, encoding).
+- **Values:** contiguous little-endian raw elements for unmanaged scalars; strings as UTF-8 bytes + int32 offsets (plus validity). Decimal/DateTime/DateTimeOffset/Guid/char/Half encodings locked in P0 against `TypeMapper`/existing Arrow/Parquet mappings.
+- **Validity:** bit-packed on disk (1 = valid, 0 = null; P0 locks polarity/bit order) with byte-wise `bool[]` in memory (ADR-007 boundary). Exact round-trip.
+- **Chunking:** row groups (default aligned to streaming/chunk default; configurable). Enables streaming write/read and lazy scan.
+- **API (mirrors existing I/O):** `SaveNivara`/`LoadNivara` (path/stream, sync+async), `ScanNivaraAsQueryFrame` (lazy, schema validated early, contextual scan errors). Options: compression, level, row-group rows, checksum validation.
+- **Placement:** `src/Nivara/IO/` (BCL-only). Convenience extensions in `Nivara.Extensions/IO` only if dependency-based.
 
-### 4.6 SafeTensors (weights interop)
-- Simple, safe, mmap-friendly tensor container widely used by HuggingFace. Nivara already reads it (`SafeTensorsLoader.Read*`).
-- **Fit:** excellent for dense tensor/weight interop; does not model frame null masks/mixed tabular schema/optimizer metadata by itself.
-- **Verdict:** add **SafeTensors writer** and use SafeTensors as the tensor-payload option for checkpoints/weight bundles where appropriate.
+### 4.3 Artifact kind B — Tensor/weight bundle
 
-## 5. Recommendation (layered)
+- **Purpose:** named tensor payload reusable by checkpoints/adapters and by interop.
+- **Native form:** manifest entries {name, dtype, shape, role/flags, block ref}; payload = raw typed arrays (optionally compressed). Used inside model artifacts.
+- **Interop form:** SafeTensors (`.safetensors`) read/write in `Nivara.Extensions/AI` alongside `SafeTensorsLoader`. SafeTensors is the preferred external tensor interchange (HF ecosystem, mmap-friendly).
+- **Rule:** Nivara-owned model artifacts may embed a SafeTensors payload or a native tensor payload; P0 locks one (prefer SafeTensors payload for interop unless a measured blocker exists).
 
-Separate three surfaces (one roadmap, phased delivery):
+### 4.4 Artifact kind C — Model artifact (checkpoint / adapter / merged model)
 
-1. **Canonical frame format (`.nvr`, BCL-only).** Native NivaraFrame persistence with exact semantics.
-2. **Interop formats.** NPZ import/export (numeric/tensor-friendly, documented limits) and SafeTensors write for weights.
-3. **Model/weight/checkpoint format.** Binary, versioned checkpoint built on a tensor payload (SafeTensors or Nivara tensor bundle) + small manifest for metadata/roles/optimizer state; replace JSON+base64 as the default write path while keeping read compatibility.
+One manifest schema with `kind = checkpoint | lora_adapter | merged_model` (extensible).
 
-“Network” structure remains code; persist **config + state dict (+ optimizer state)**, not object graphs.
+- **Checkpoint (replaces JSON+base64 default):** manifest carries format/kind/version, model dtype, epoch, loss, metadata; parameter entries (name, role, requiresGrad, shape, dtype, payload ref); optimizer-state entries (name, dtype, length/shape, payload ref); mixed-master/native linkage per `Checkpoint<T>` / ADR-012 (master/native role, logical parameter name, dtype pair). Payload = tensor bundle.
+- **LoRA adapter:** manifest carries base model id/name, format version, rank, alpha, targets, layer/slot mapping, tensor entries (A/B per slot, shapes, dtype). Payload = tensor bundle. Replaces JSON+base64 as default write; reads `nivara-lora-sft-adapters-v1` and (where applicable) `nivara-lora-adapter-v1`.
+- **Merged model:** manifest carries base/config identity + merged tensor set (or delta-applied result) metadata; payload = weights. Enables CPU merge+save deployment artifact.
+- **Config:** model structure is code/config, not an object graph. Persist config references/values needed to reload (model family/config json path or embedded config blob) as explicit manifest fields.
 
-## 6. Proposed `.nvr` v1 sketch (frame format)
+## 5. The “use later in .NET” contract (problem-solution)
 
-> Name/extension provisional (`.nvr` or `.nivara`); finalize in P0 spec.
+This is a first-class acceptance target, not an afterthought.
 
-### Container layout (logical)
-- **Header:** magic (`NVR1` or similar), format version, flags, row count, column count, chunk/row-group count, manifest offset/length.
-- **Manifest (self-describing):** ordered columns: name, type code, nullable flag, logical length, encoding/compression, value-block offset/length, validity-block offset/length, optional per-column metadata.
-- **Data blocks:** per chunk, per column: compressed (or raw) values buffer; optional validity buffer. Unmanaged numeric/bool types stored as little-endian raw elements; strings as length-prefixed UTF-8 (offsets + bytes) with nulls via validity.
-- **Footer (optional):** checksum/hash, manifest copy for robust reads.
+| Need | Solution |
+| --- | --- |
+| Load fine-tuned adapter in my .NET app (CPU) | Supported public API (core/Extensions as appropriate, not sample-local) to load adapter artifact into `LlamaForCausalLM` (attach A/B by validated targets/rank/alpha/shapes). NivaraChat becomes a consumer. |
+| Load fine-tuned adapter on Silk/iGPU | Same artifact consumed by Silk load path (`SilkLoraAdapterLoader`/session/runner) with identical validation semantics. No silent CPU fallback; merge-on-Silk remains explicitly unsupported until implemented. |
+| Bake for deployment (CPU) | `Merge`/`MergeAllAdapters` + save merged model artifact (and/or SafeTensors weights) so inference needs no adapter. |
+| Evaluate base vs adapted | Existing `ft-eval` path continues; reads both v1 and v2 artifacts. |
+| Use with Microsoft.Extensions.AI / Agent Framework / Semantic Kernel | Load + (optionally merge) + wrap as `IChatClient` (existing NivaraChat pattern). The plan does not invent a new agent API; it makes the model/adapter loading step supported and portable. |
+| Use outside Nivara runtimes | SafeTensors writer (weights) and optional PEFT-compatible adapter export (scoped mapping) provide the escape hatch. Nivara-native artifact remains the canonical lossless format. |
+| Ship artifact | Base checkpoint/config + adapter artifact (or merged artifact). Manifest records base model id, rank/alpha/targets, dtype/storage, and format version. |
 
-### Encoding details
-- **Endianness:** little-endian (explicit).
-- **Null mask on disk:** bit-packed validity (0 = null / 1 = valid, or Arrow-style; pick one and document) with byte-wise materialization in memory (consistent with ADR-007 boundary-packing note). Round-trip must be exact.
-- **Compression:** per-column block; default `Zstd` or `Brotli` (decide in P0; both BCL on .NET 11), option `None` for mmap-friendly mode later. Expose an options enum similar to `ParquetCompression` but BCL-backed.
-- **Chunking:** row groups (default aligned to existing chunk/streaming defaults where sensible) to support streaming read/write and large frames.
-- **Types (v1 target):** primitives supported by `TypeMapper`/storage (`bool`, `sbyte`, `byte`, `short`, `ushort`, `int`, `uint`, `long`, `ulong`, `float`, `double`, `decimal`, `DateTime`/`DateTimeOffset` as decided, `Guid`, `char` as decided, `string`) plus Half/BFloat16 where Nivara scalar support exists. Unknown/unsupported types => clear `UnsupportedTypeException`/IO exception with name and type.
+**Supported documented scope (v1):** Qwen2.5-0.5B-Instruct / SmolLM-135M-Instruct Llama-family paths already covered by NivaraChat/NivaraFineTuning; other configs only when validated.
 
-### API shape (mirrors existing I/O)
-- `frame.SaveNivara(path, options?)` / `NivaraFrame.LoadNivara(path, options?)` (or `ToNivara`/`ReadNivara`; finalize naming with existing conventions).
-- Async + stream overloads; cancellation token for async.
-- `NivaraFrame.ScanNivaraAsQueryFrame(path, options?)` returning lazy `QueryFrame` (schema validated early; data read on collect/stream; scan errors carry context).
-- Options: compression, compression level, chunk/row-group rows, validate schema, checksum.
+## 6. Interop (kept)
 
-### Placement
-- Prefer `src/Nivara/IO/` for the BCL-only format (analogous to JSON). Convenience extension methods in `Nivara.Extensions/IO` only if they add dependency-based behavior. Keep third-party deps out.
+- **Parquet/Arrow/CSV/JSON:** retained. Parquet nullable-value-type null round-trip fixed (P0-work item, high priority).
+- **SafeTensors:** add writer; keep mmap read. Primary weight interop.
+- **NPZ (optional, numeric):** BCL `ZipArchive` of `.npy` entries for numeric frames/tensors. Define sidecar convention for null mask (`<col>.__nullmask__`) and `__schema__.json` (names/order/type codes/nullability). Document lossy/unsupported cases (strings/decimal/complex). Interop only, not canonical.
+- **VectorData:** not a persistence format. Optional follow-up adapter: map embedding frame rows (`docs/EMBEDDINGS.md` convention) to `Microsoft.Extensions.VectorData` collections for RAG/search scenarios. Separate from IO format deliverables.
 
-## 7. Weights / network / checkpoint direction
+## 7. Phased plan (cohesive, ordered by value)
 
-### 7.1 State dict remains the contract
-`Module<T>.StateDict()` / `LoadStateDict()` (and optimizer `StateDict`) remain the in-memory boundary. Serialization formats are representations of that boundary.
+### P0 — Lock decisions (spec, no ambiguous TBDs left) (#1689)
+- Container: single envelope scheme (magic/kind/version), manifest JSON schema v1, checksum, endianness.
+- Compression: default + allowed codecs (BCL-only), per-block.
+- Frame: type-code matrix (from `TypeMapper`/supported scalars), validity bit encoding/polarity, string/decimal/DateTime/Guid encoding, row-group default, API names.
+- Model artifact: checkpoint manifest schema (fields/roles/optimizer/native-master), adapter manifest schema, payload choice (SafeTensors payload vs native tensor bundle; default recommendation = SafeTensors payload for tensor data + JSON manifest envelope, unless blocked).
+- Compatibility: v1-read/v2-write rules, version bump rules.
+- Public API placement/naming (core vs Extensions; promoted loader location).
+- **v1 scope lock (use-later-in-.NET):** v1 success = Nivara-native adapter/model artifact load/apply/merge/save for .NET apps (CPU+Silk) + SafeTensors weight/tensor writer for interop. **PEFT-compatible adapter export is P5 (scoped mapping, not v1 acceptance).**
 
-### 7.2 SafeTensors writer (interop)
-- Add write capability next to `SafeTensorsLoader` (same assembly/namespace area in `Nivara.Extensions/AI`).
-- Support writing named tensors + shapes + dtypes; memory-efficient streaming write where possible.
-- Enables HF/Python interop and gives a standard tensor payload for model weights.
+**Exit criteria:** one short spec section (this doc or ADR) with byte/field-level decisions and API names; no “decide later” for v1 fields.
 
-### 7.3 Binary checkpoint format (canonical for Nivara training)
-Replace JSON+base64 default with a binary, versioned format (proposal: `nivara-checkpoint-v2`):
+### P1 — Fix Parquet nullable round-trip (high priority bug) (#1695)
+- Reproduce nullable value-type null preservation failure; fix; add round-trip tests.
 
-- **Manifest (small JSON or binary):** format/kind/version, model dtype, epoch/loss/metadata, parameter entries (name, role, requiresGrad, shape, dtype, payload ref), optimizer-state entries (name, dtype, length, payload ref), mixed-master/native linkage per `Checkpoint<T>` / ADR-012.
-- **Payload:** tensor bytes stored as SafeTensors blob(s) or an embedded Nivara tensor-bundle section (contiguous typed arrays, optionally compressed). No base64.
-- **Compatibility:** keep reading `nivara-training-v1` JSON; write v2 by default once stable. Validate kind/version/dtype/role/length strictly (existing validation posture).
-- **LoRA:** `LoraAdapterSerializer` uses the same mechanism (adapter A/B tensors + manifest metadata: base model id, targets, rank, alpha).
+**Exit criteria:** Parquet round-trip preserves nullable value-type nulls; no regression.
 
-### 7.4 Network/config
-- No runtime graph serialization. Persist module config/constructor args as explicit config (where needed) plus state dict. For existing model families (BERT/ModernBERT/Laya/Llama/Qwen/SmolLM), keep their established load paths; add write/export where missing.
+### P2 — SafeTensors writer + tensor payload primitives (#1692)
+- Implement SafeTensors write (streaming where possible) next to `SafeTensorsLoader` in `Nivara.Extensions/AI`.
+- Shared tensor manifest/entry validation helpers (name/shape/dtype/length/role).
 
-## 8. Phased plan
+**Exit criteria:** write+read round-trip for supported dtypes/shapes; HF-compatible file readable by existing loader/Python.
 
-### P0 — Spec & decisions
-- Finalize format name/extension, magic/versioning policy, and compatibility rules.
-- Decide v1 type matrix (map to `TypeMapper`/supported Nivara scalars) and null-mask disk encoding.
-- Decide compression default/enum (BCL codecs), chunk/row-group default, checksum policy.
-- Decide placement (`Nivara.IO` core vs Extensions) per dependency rule.
-- Decide checkpoint v2 container (SafeTensors payload + manifest vs native tensor bundle).
+### P3 — Model artifact v2 + supported LoRA load/merge/save (primary ecosystem value) (#1693)
+- Binary checkpoint v2 default write; keep `nivara-training-v1` read.
+- Binary LoRA adapter v2 default write; keep `nivara-lora-sft-adapters-v1` (and relevant v1 adapter) read.
+- Promote CPU adapter load/apply/merge to supported API; keep/align Silk loader over same artifact/validation rules.
+- Add CPU merge+save path for merged model artifact (and/or SafeTensors export of merged weights).
+- NivaraChat/NivaraFineTuning consume the supported API (remove sample-local ownership of the contract).
 
-**Exit criteria:** short spec in this doc (or ADR) with byte-level layout, type codes, and API names.
+**Exit criteria:** base+adapter bundle loads in CPU and Silk via supported APIs; CPU merge+save produces runnable merged model; v1 bundles/checkpoints still load; no base64 in v2 default writes; LoRA “use later in .NET app” documented with one canonical path.
 
-### P1 — Canonical frame format (`.nvr`) v1
-- Implement writer/reader (sync + async + stream), options, and schema validation.
-- Support required v1 types, null masks, strings, chunked blocks, per-column compression.
-- Implement `ScanNivaraAsQueryFrame` lazy source (early schema validation, contextual scan errors).
-- Tests: round-trip per dtype, nulls (including nullable value types), empty frame, sliced columns, chunked columns, large frame streaming, invalid/corrupt header, unsupported type, deterministic schema/order.
-- Docs: new `docs/` page (only if promoted to top-level docs; otherwise keep under plan until implemented) and AGENT-CODE-EXAMPLES entry if API becomes public.
+### P4 — Canonical frame format (`.nvr`) (#1690)
+- Implement writer/reader (sync+async+stream), chunked row-groups, per-column compression, validity packing, string/decimal/datetime encoding.
+- Implement `ScanNivaraAsQueryFrame`.
+- Round-trip tests per dtype, nulls (incl. nullable value types), empty/sliced/chunked/large frames, corrupt input, unsupported type.
 
-**Exit criteria:** exact round-trip beats the Parquet nullable-value-type case; no new deps; passes format/whitespace gates.
+**Exit criteria:** exact semantic round-trip; lazy scan works; no new deps; beats the Parquet nullable-value-type case for Nivara-native persistence.
 
-### P2 — NPZ interop
-- Export/import `.npz` for numeric (and selected non-numeric) columns/tensors via BCL `ZipArchive`.
-- Define null-mask sidecar convention and metadata entry (`__schema__`/manifest JSON) for names/order/types.
-- Document unsupported/lossy cases (strings, nested/complex, non-little-endian inputs).
-- Tests: NumPy-compatible shape/dtype/name round-trip for numeric cases; null-mask convention round-trip.
+### P5 — Export/interop polish (optional but planned) (#1691 NPZ, #1694 VectorData)
+- PEFT-compatible adapter export (scoped mapping, documented limits).
+- NPZ numeric interop (BCL zip, null-mask/schema convention).
+- VectorData sink/source adapter for embedding frames (separate integration, not format).
 
-**Exit criteria:** numeric frame can move Nivara -> NumPy -> Nivara with documented fidelity.
+**Exit criteria:** each deliverable has explicit scope + fidelity contract + tests.
 
-### P3 — Weights/checkpoints
-- Add SafeTensors writer in `Nivara.Extensions/AI` (complement `SafeTensorsLoader`).
-- Implement checkpoint v2 (binary payload + manifest) for `ModelSerializer` / `Checkpoint<T>`; keep v1 JSON read path.
-- Migrate `LoraAdapterSerializer` to same mechanism.
-- Tests: state-dict round-trip, optimizer state round-trip, mixed-master/native-role round-trip (ADR-012 cases), large tensor save/load, backward-read of v1.
+## 8. Testing / acceptance
 
-**Exit criteria:** large-model checkpoint is binary/compressed (no base64), round-trips all existing checkpoint fields.
+- **Frame:** round-trip per dtype, null masks (all-null/all-valid/mixed), nullable value types, empty frame, sliced columns, chunked columns, large streaming, schema/order preservation, invalid magic/version/checksum, unsupported type errors.
+- **Checkpoint/model artifact:** state-dict round-trip, optimizer round-trip, mixed-master/native-role round-trip (ADR-012), v1 JSON read compat, v2 binary no-base64, large tensor save/load, corrupted-manifest rejection.
+- **LoRA:** v1 SFT bundle read compat; v2 round-trip; CPU load/apply; CPU merge+save+reload; Silk load parity/validation; rank/alpha/target/shape/count mismatch errors; base-vs-adapted behavior unchanged.
+- **SafeTensors:** Nivara write -> Nivara read; Nivara write -> existing loader read; dtype/shape fidelity.
+- **Interop:** Parquet nullable-value-type regression test; NPZ numeric round-trip (if implemented).
+- **Gates:** follow repo test/format/snippet rules (AGENTS). Targeted tests during work; full filtered suite only when asked.
 
-### P4 — VectorData integration (optional, separate)
-- Add adapter mapping Nivara embedding-frame rows to `Microsoft.Extensions.VectorData` record collections (using Microsoft.Extensions.AI/VectorData abstractions already relevant to the ecosystem).
-- Treat as integration (sink/source), not persistence format. Depends on `docs/EMBEDDINGS.md` convention.
+## 9. Risks / open questions (to close in P0)
 
-**Exit criteria:** example showing frame -> vector collection upsert/search with no new persistence format invented.
+- **Payload choice for model artifacts:** embed SafeTensors vs native tensor block. (Recommendation: SafeTensors payload for maximum interop; manifest/envelope provides Nivara metadata.)
+- **String/binary encoding:** UTF-8 + int32 offsets; max sizes; empty vs null.
+- **DateTime/decimal/Guid/char/Half canonical encoding:** lock one deterministic representation.
+- **Validity on disk:** bit-packed polarity/bit order; define once.
+- **Compression default:** Brotli vs Zstd availability/perf tradeoff on .NET 11/BCL; expose option.
+- **Checksums:** per-block CRC32C + footer hash (recommended) vs whole-file only.
+- **Schema evolution:** additive optional manifest fields ok; unknown required fields/version mismatch = clear error.
+- **Public API placement:** promoted LoRA loader/merge belongs where both NivaraChat and external apps can use it without taking sample-only deps; confirm assembly boundary (`Nivara.Extensions/AI` or a dedicated model-io type) while respecting dependency rule.
+- **PEFT export fidelity:** limited to Llama-family projection naming/layout Nivara supports; document non-goals.
 
-## 9. Risks / open questions
+## 10. Bottom line
 
-- **Strings/binary payloads:** need an efficient, safe encoding (length-prefixed UTF-8 + offsets) and limits.
-- **DateTime/decimal/Guid semantics:** confirm canonical encoding (ticks/offset/kind, decimal layout, GUID bytes) and cross-platform determinism.
-- **Null-mask encoding:** bit-packed on disk is smaller; byte-wise is simpler. ADR-007 already allows packing at boundary — define one canonical disk encoding.
-- **Compression vs mmap:** compressed blocks are compact but not mmap-friendly; an uncompressed mode may be needed for large read-only datasets (v2).
-- **Checksums:** per-block vs whole-file; balance corruption detection and write cost.
-- **Schema evolution:** additive columns/metadata should be skippable by older readers where safe; version gate breaking changes.
-- **Public API naming:** align with existing `ToParquet/ReadParquet/ScanAsQueryFrame` and AutoDiff `Save/Load` patterns without widening surface unnecessarily.
-- **Parquet bug:** keep tracking/fixing nullable value type null preservation independently; native format must not inherit it.
-- **Back-compat:** v1 JSON checkpoint read path retained until consumers migrate.
-
-## 10. Suggested next step
-
-Start with **P0**: write the `.nvr` v1 byte-level spec (header fields, type codes, null-mask encoding, chunk layout, compression enum) and the checkpoint v2 manifest schema, then implement **P1** (frame format) first because it unblocks the Parquet limitation with a Nivara-semantic path and exercises the core column/null-mask machinery. P3 can proceed in parallel once the tensor-payload decision is made (SafeTensors writer is independently useful).
+The deliverable is not “a new format”. It is a single Nivara serialization system: **fix Parquet nulls + SafeTensors write + binary checkpoint/adapter artifacts with a supported CPU/Silk load-merge-save path + Nivara-native `.nvr` frames + optional numeric interop**. The first milestone that proves value is P1-P3: a fine-tuned adapter saved as a compact v2 artifact that any .NET app can load (CPU or Silk), merge for CPU deployment, or export via SafeTensors — without copying sample-local code.
