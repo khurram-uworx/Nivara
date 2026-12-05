@@ -13,7 +13,7 @@ namespace Nivara.PerformanceTests;
 /// <c>rotary</c>) gate on
 /// <b>byte-identity</b>: they add the same f32 values to the same accumulators in the same
 /// ascending-K order, so a bit difference means the accumulation order or the contraction
-/// changed — a design bug, not rounding (docs/ILGPU.md §10.2,
+/// changed — a design bug, not rounding (tests/Nivara.GpuProbe/ILGPU.md §10.2,
 /// GUIDELINES.md "Assert Exactness When Exactness Is Available").
 /// </para>
 ///

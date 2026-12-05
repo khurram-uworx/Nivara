@@ -148,7 +148,7 @@ ILGPU 1.5.3 on the shared `BertEncoderGpuRunner`. Measured (128 tokens, AC power
 M2 kernel fusion (issue #437) brought MiniLM to 24.3 ms and DistilBERT to 63.1 ms. Dispatches went
 from ~113–119 to **44–48** per forward. All parity gates stayed byte-identical at every step
 (hidden-state `maxRel 3.2e-6`, logits `maxRel 6.7e-7`, SST-2 argmax 8/8, MiniLM hidden
-`maxRel 1.0e-5`). See [docs/ILGPU.md](ILGPU.md) Part 2 for the implementation and lessons, and
+`maxRel 1.0e-5`). See [tests/Nivara.GpuProbe/ILGPU.md](../tests/Nivara.GpuProbe/ILGPU.md) Part 2 for the implementation and lessons, and
 [docs/ACCELERATION.md](ACCELERATION.md) §1 for the cross-backend results.
 
 ### `--silk` (Silk.NET, hand-authored OpenCL C)

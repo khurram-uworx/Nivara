@@ -2,7 +2,7 @@
 
 Draft for review (2026-10-18). This does not replace any existing reference. The acceleration story is
 Silk-only: ILGPU is completed, gated work that is no longer being extended, and its details remain in
-[ILGPU.md](ILGPU.md) as history. Code-level detail for the route we ship lives in [SILK.md](SILK.md). This page
+[ILGPU.md](../tests/Nivara.GpuProbe/ILGPU.md) as history. Code-level detail for the route we ship lives in [SILK.md](SILK.md). This page
 is the story and the index.
 
 For model-specific architecture and usage, see:
@@ -18,7 +18,7 @@ Where the detail lives: the story and measurements are here. Kernels, geometry, 
 lessons are in [SILK.md](SILK.md). Probe findings are in [tests/Nivara.GpuProbe/SILK.md](../tests/Nivara.GpuProbe/SILK.md). The CPU/Silk parity contract
 (axes, status labels, inference/training matrix) is [SILK-PARITY.md](SILK-PARITY.md). The public API/usage guide
 (entrypoints, runtime ownership/disposal, error behavior, unsupported-combination pointers) is
-in [SILK.md § Public API guide](SILK.md#public-api-guide). Earlier backend verdicts stay in [ILGPU.md](ILGPU.md) as history. The shipped streaming contract is
+in [SILK.md § Public API guide](SILK.md#public-api-guide). Earlier backend verdicts stay in [ILGPU.md](../tests/Nivara.GpuProbe/ILGPU.md) as history. The shipped streaming contract is
 [STREAMING.md](STREAMING.md); the backend case studies are in
 [`tests/Nivara.GpuProbe/`](../tests/Nivara.GpuProbe/README.md).
 
@@ -221,7 +221,7 @@ with the ILGPU backend in 1.5.0, so a stale invocation falls through to the mode
 - Promotion of the Nivara GPU path into `src/Nivara.Gpu`: pending, and nothing in core changes until that decision.
 
 Earlier CPU/GPU divergence notes (cost model, dispatch counts, throughput) are retained in
-[ILGPU.md](ILGPU.md) as history.
+[ILGPU.md](../tests/Nivara.GpuProbe/ILGPU.md) as history.
 
 ## 8. Where to read next
 
@@ -229,7 +229,7 @@ Earlier CPU/GPU divergence notes (cost model, dispatch counts, throughput) are r
 |---|---|
 | Silk.NET/OpenCL probe, setup, precision deep-dive, eight-way comparison | [tests/Nivara.GpuProbe/SILK.md](../tests/Nivara.GpuProbe/SILK.md) |
 | production `--silk` runtime, kernels, runners, adding a model | [SILK.md](SILK.md) |
-| ILGPU implementation, retained as historical reference | [ILGPU.md](ILGPU.md) |
+| ILGPU implementation, retained as historical reference | [ILGPU.md](../tests/Nivara.GpuProbe/ILGPU.md) |
 | model pages for architecture, usage, and gates | [DISTELBERT.md](DISTELBERT.md), [MODERNBERT.md](MODERNBERT.md), [LAYA.md](LAYA.md), [SMOLLM.md](SMOLLM.md), [QWEN.md](QWEN.md), [VISION.md](VISION.md) |
 | shipped streaming contract | [STREAMING.md](STREAMING.md) |
 | backend-probe readers guide | [tests/Nivara.GpuProbe/README.md](../tests/Nivara.GpuProbe/README.md) |
@@ -238,7 +238,7 @@ Earlier CPU/GPU divergence notes (cost model, dispatch counts, throughput) are r
 
 - [SILK.md](SILK.md) — production `--silk` backend.
 - [tests/Nivara.GpuProbe/SILK.md](../tests/Nivara.GpuProbe/SILK.md) — Silk.NET OpenCL probe verdicts.
-- [ILGPU.md](ILGPU.md) — historical implementation and GEMM reference.
+- [ILGPU.md](../tests/Nivara.GpuProbe/ILGPU.md) — historical implementation and GEMM reference.
 - [`samples/NivaraInference/README.md`](../samples/NivaraInference/README.md) — usage, quick starts, benchmark
   tables, CPU baselines.
 - Issues: **#435** (GEMM regression harness) · **#447** (banded attention) · **#457** (GPU vision) ·

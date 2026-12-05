@@ -576,7 +576,7 @@ certification. See [SILK-PARITY.md](SILK-PARITY.md) and [SILK-PARITY-EVIDENCE.md
   been run too** — ModernBERT and Laya timing (back-to-back `--silk` runs vs the historical first
   backend, AC, same session, 1 warmup + 3 timed median): the current acceleration results and
   Silk-only scope are in [docs/ACCELERATION.md](ACCELERATION.md), the cross-backend rows are now
-  historical, and earlier backend comparisons remain in [docs/ILGPU.md](ILGPU.md).
+  historical, and earlier backend comparisons remain in [tests/Nivara.GpuProbe/ILGPU.md](../tests/Nivara.GpuProbe/ILGPU.md).
   The compare and the benchmark remain separate verdicts.
 
 ## 13e. SilkDistilBertTrainer (#956)
@@ -1341,7 +1341,7 @@ Throughput is computed from the same `SilkUs` value already stored on the `Leg` 
 - [Silk.NET OpenCL](https://github.com/dotnet/Silk.NET)
 - [OpenCL 1.2 Specification](https://registry.khronos.org/OpenCL/specs/opencl-1.2.pdf)
 - [Khronos OpenCL](https://www.khronos.org/opencl/)
-- Series: [SPIR-V / Level Zero](../tests/Nivara.GpuProbe/SPIRV.md) · [SYCL / oneAPI](../tests/Nivara.GpuProbe/SYCL.md) · [DX12](../tests/Nivara.GpuProbe/DX12.md) · [OpenVINO](../tests/Nivara.GpuProbe/OPENVINO.md) · [ILGPU](ILGPU.md) · [ComputeSharp](../tests/Nivara.GpuProbe/COMPUTESHARP.md) · [Silk.NET OpenCL](SILK.md)
+- Series: [SPIR-V / Level Zero](../tests/Nivara.GpuProbe/SPIRV.md) · [SYCL / oneAPI](../tests/Nivara.GpuProbe/SYCL.md) · [DX12](../tests/Nivara.GpuProbe/DX12.md) · [OpenVINO](../tests/Nivara.GpuProbe/OPENVINO.md) · [ILGPU](../tests/Nivara.GpuProbe/ILGPU.md) · [ComputeSharp](../tests/Nivara.GpuProbe/COMPUTESHARP.md) · [Silk.NET OpenCL](SILK.md)
 
 ## Running device-dependent tests locally
 

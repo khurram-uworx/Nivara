@@ -799,7 +799,7 @@ The `SafeTensorsLoader` (in `samples/Nivara.Samples`) reads Hugging Face `.safet
 
 ### Promoted extension pieces (v1.5)
 
-- **Silk (OpenCL GPU backend)** — `src/Nivara.Extensions/Silk/` (`namespace Nivara.Silk`): `SilkRuntime`, `SilkLauncher` (internal typed dispatch), `SilkKernels` (internal), `WeightLayout` (`Transposed`/`QkvPacked`/`Req`), the three runners and two sessions. Silk is the only shipped GPU path; ILGPU remains historical reference in `tests/Nivara.GpuProbe` and `docs/ILGPU.md`. See [SILK.md](SILK.md).
+- **Silk (OpenCL GPU backend)** — `src/Nivara.Extensions/Silk/` (`namespace Nivara.Silk`): `SilkRuntime`, `SilkLauncher` (internal typed dispatch), `SilkKernels` (internal), `WeightLayout` (`Transposed`/`QkvPacked`/`Req`), the three runners and two sessions. Silk is the only shipped GPU path; ILGPU remains historical reference in `tests/Nivara.GpuProbe` and `tests/Nivara.GpuProbe/ILGPU.md`. See [SILK.md](SILK.md).
 - **AI / model layer (BERT family)** — `src/Nivara.Extensions/AI/` (`namespace Nivara.AI`): `BertModel`, `ModernBertModel`, Laya (`LayaHeadModel`, `LayaHeadScoring`, `LayaPromptBuilder`, `LayaCalibration`), `Gpt2BpeTokenizer`, `SafeTensorsLoader`, `StateDictLoader`, and the GPU seam (`GpuSeam.cs`).
 - **Embeddings convention** — `NivaraEmbeddingExtensions`: `float[]` column ↔ flat `E0..E{n-1}` frame convention, Microsoft.Extensions.AI conversion in both directions, caller-supplied null policies. See [EMBEDDINGS.md](EMBEDDINGS.md).
 - **ONNX interop** — `src/Nivara.Extensions/Onnx/`, consumed by NivaraInference/NivaraClassifier for parity checking.

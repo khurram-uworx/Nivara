@@ -1042,6 +1042,7 @@ static class Program
                 if (adaptedMetrics is not null)
                 {
                     evalDeltas =
+                        $"case_success:    {adaptedMetrics.CaseSuccessRate - baseMetrics.CaseSuccessRate:+0.0%;-0.0%;0%}\n" +
                         $"valid_structure: {adaptedMetrics.ValidStructureRate - baseMetrics.ValidStructureRate:+0.0%;-0.0%;0%}\n" +
                         $"ticket:          {adaptedMetrics.TicketAccuracy - baseMetrics.TicketAccuracy:+0.0%;-0.0%;0%}\n" +
                         $"hours:           {adaptedMetrics.HoursAccuracy - baseMetrics.HoursAccuracy:+0.0%;-0.0%;0%}\n" +
@@ -1513,6 +1514,7 @@ static class Program
             LoadCpuAdapterBundle(cli.AdapterPath, adapters);
             adaptedMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds);
             Console.WriteLine(adaptedMetrics.ToReport("LoRA-adapted"));
+            Console.WriteLine($"Delta case_success:    {adaptedMetrics.CaseSuccessRate - baseMetrics.CaseSuccessRate:+0.0%;-0.0%;0%}");
             Console.WriteLine($"Delta valid_structure: {adaptedMetrics.ValidStructureRate - baseMetrics.ValidStructureRate:+0.0%;-0.0%;0%}");
             Console.WriteLine($"Delta ticket:          {adaptedMetrics.TicketAccuracy - baseMetrics.TicketAccuracy:+0.0%;-0.0%;0%}");
             Console.WriteLine($"Delta hours:           {adaptedMetrics.HoursAccuracy - baseMetrics.HoursAccuracy:+0.0%;-0.0%;0%}");
@@ -1745,6 +1747,7 @@ static class Program
     }
 
     static string FormatWorklogEvalDeltas(WorklogEvalMetrics baseMetrics, WorklogEvalMetrics adaptedMetrics) =>
+        $"case_success:    {adaptedMetrics.CaseSuccessRate - baseMetrics.CaseSuccessRate:+0.0%;-0.0%;0%}\n" +
         $"valid_structure: {adaptedMetrics.ValidStructureRate - baseMetrics.ValidStructureRate:+0.0%;-0.0%;0%}\n" +
         $"ticket:          {adaptedMetrics.TicketAccuracy - baseMetrics.TicketAccuracy:+0.0%;-0.0%;0%}\n" +
         $"hours:           {adaptedMetrics.HoursAccuracy - baseMetrics.HoursAccuracy:+0.0%;-0.0%;0%}\n" +

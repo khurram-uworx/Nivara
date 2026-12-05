@@ -16,7 +16,7 @@ independent GPU paths**, each gated against the production Nivara CPU kernels:
 | **SYCL/oneAPI** | `icpx`-compiled DPC++ (SPIR-V over L0) | **proven PASS** (compiler-produced bytecode is handled correctly by IGC); toolchain no longer installed on this machine → row UNBUILT |
 | **DX12** | hand-rolled HLSL `cs_5_1` via inbox `d3dcompiler_47.dll` | **proven PASS** — FL 12_2 / SM 6.8, no external tooling |
 | **OpenVINO** | pip-installed `openvino_c.dll` + tuned GPU plugin, IR v11 models | **proven PASS** — first-party, zero compiler, ~14–21× CPU on gemv (Arc 140T host only — no OV runtime on the Iris Xe leg); BF16 silu honestly F16-tier |
-| **ILGPU (phase 4a)** | NuGet `ILGPU 1.5.3` — pure-managed JIT of C# kernels to OpenCL C (in-box ICD + Intel driver) | **proven PASS** — all three gates on the real iGPU, no CPU fallback; fastest GPU leg on silu at the time it was measured, now tied there by Silk.NET on both hosts (see [docs/ILGPU.md](../../docs/ILGPU.md)) |
+| **ILGPU (phase 4a)** | NuGet `ILGPU 1.5.3` — pure-managed JIT of C# kernels to OpenCL C (in-box ICD + Intel driver) | **proven PASS** — all three gates on the real iGPU, no CPU fallback; fastest GPU leg on silu at the time it was measured, now tied there by Silk.NET on both hosts (see [ILGPU.md](ILGPU.md)) |
 | **ComputeSharp (phase 4b)** | NuGet `ComputeSharp 3.2.0` + `ComputeSharp.Dxc 3.2.0` — pure-managed C# structs → source-gen HLSL → DXIL via bundled DXC → D3D12 | **proven PASS** — all three gates on the real iGPU, no CPU fallback; the first managed-D3D12 path (see [COMPUTESHARP.md](COMPUTESHARP.md) · [SILK.md](SILK.md)) |
 | **Silk.NET OpenCL** | NuGet `Silk.NET.OpenCL 2.23.0` — hand-authored OpenCL C, compiled **in-process** by the driver (`clCreateProgramWithSource` + `clBuildProgram`), no toolchain | **proven PASS** — all three gates on the real iGPU, `dot16` bit-exact (0.0 ULP), no CPU fallback; fastest hand-authored leg and fastest GPU row on `dot16`; ties OpenVINO's tuned bf16 kernel on `gemv` on the Arc (see [SILK.md](SILK.md)) |
 
@@ -26,7 +26,7 @@ The Level Zero leg got this series started by proving the harness end-to-end
 access-chain ICE) that only affects hand-authored bytecode — the reason real
 math pivoted to the compiler-backed and driver-backed paths above. Full write-ups
 in [SPIRV.md](SPIRV.md) · [SYCL.md](SYCL.md) · [DX12.md](DX12.md) · [OPENVINO.md](OPENVINO.md) ·
-[docs/ILGPU.md](../../docs/ILGPU.md) · [COMPUTESHARP.md](COMPUTESHARP.md) · [SILK.md](SILK.md).
+[ILGPU.md](ILGPU.md) · [COMPUTESHARP.md](COMPUTESHARP.md) · [SILK.md](SILK.md).
 
 Hosts: **Intel Core Ultra 7 255H (Arrow Lake-H)** with the **Arc 140T iGPU**
 (128 EU, PCI 8086:7DD1) and an on-package **Intel AI Boost NPU** (8086:7D1D) —
@@ -46,7 +46,7 @@ oneAPI leg, HLSL for the DX12 leg, hand-emitted OpenVINO IR v11 XML for the
 OpenVINO leg, C# device methods for the ILGPU leg, and C# shader structs
 (source-gen HLSL) for the ComputeSharp leg, per the case-study docs [SPIRV.md](SPIRV.md)
 (L0), [SYCL.md](SYCL.md) (oneAPI/SYCL), [DX12.md](DX12.md) (DX12),
-[OPENVINO.md](OPENVINO.md) (OpenVINO), [docs/ILGPU.md](../../docs/ILGPU.md) (ILGPU phase 4a), and
+[OPENVINO.md](OPENVINO.md) (OpenVINO), [ILGPU.md](ILGPU.md) (ILGPU phase 4a), and
 [COMPUTESHARP.md](COMPUTESHARP.md) · [SILK.md](SILK.md) (ComputeSharp phase 4b):
 
 - `src/Nivara` — `LlamaFusedKernels.MatMulTransposedB<T>` (the production SmolLM
@@ -469,7 +469,7 @@ production native `.dll` with a long-lived queue eliminates it entirely. Full
 notes in [SYCL.md](SYCL.md); the DX12 workflow lives in [DX12.md](DX12.md);
 the L0/hand-authored-SPIR-V verdict and safe subset live in [SPIRV.md](SPIRV.md).
 Together these seven case-study docs — [SPIRV.md](SPIRV.md) · [SYCL.md](SYCL.md) ·
-[DX12.md](DX12.md) · [OPENVINO.md](OPENVINO.md) · [docs/ILGPU.md](../../docs/ILGPU.md) · [COMPUTESHARP.md](COMPUTESHARP.md) · [SILK.md](SILK.md) — are Nivara's GPU-backend
+[DX12.md](DX12.md) · [OPENVINO.md](OPENVINO.md) · [ILGPU.md](ILGPU.md) · [COMPUTESHARP.md](COMPUTESHARP.md) · [SILK.md](SILK.md) — are Nivara's GPU-backend
 decision records.
 
 ## DX12 compute leg (commit 8 — hand-rolled, proven)
@@ -590,7 +590,7 @@ on `gemv` (`Silk.NET < ILGPU` holds on both), while its `gemv` rank against DX12
 flips between hosts — device-dependent. The old single-session figures are
 superseded by the #552/#553 profiles. Native BF16 kernel types don't exist in
 ILGPU 1.5.3 (upstream PR #1221 open), so the packed-widen path is the primary
-one — byte-identical to DX12. Full notes in [docs/ILGPU.md](../../docs/ILGPU.md).
+one — byte-identical to DX12. Full notes in [ILGPU.md](ILGPU.md).
 
 ## ComputeSharp leg (phase 4b — managed C#→HLSL→DXIL/D3D12 JIT, proven)
 

@@ -34,8 +34,9 @@ internal static class DocsCoveragePins
     /// +1 for #1570: Silk public API/usage guide (originally docs/SILK-API-GUIDE.md).
     /// -1 for Silk doc consolidation: docs/SILK-API-GUIDE.md folded into docs/SILK.md and removed.
     /// +1 for #1557: docs/adr/012-native-training-mixed-precision-contract.md decision-gate ADR.
+    /// -1 for GpuProbe doc move: docs/ILGPU.md moved to tests/Nivara.GpuProbe/ILGPU.md (next to other probe case studies), leaving the docs/ scan scope; intentional coverage reduction.
     /// </summary>
-    internal const int ExpectedDocumentCount = 64;
+    internal const int ExpectedDocumentCount = 63;
 
     /// <summary>
     /// Source citations discovered across the narrowed markdown scope, in both forms: the
@@ -129,6 +130,9 @@ internal static class DocsCoveragePins
     /// -3 for native-training plan retirement: ADR-012 accepted and docs/plan/NATIVE-TRAINING.md deleted
     /// as a completed traceability artifact; removed 3 dangling markdown references to the plan from
     /// ADR-012. Net widened-scope markdown references decreased.
+    /// -43 for GpuProbe doc move: docs/ILGPU.md moved to tests/Nivara.GpuProbe/ILGPU.md next to the
+    /// other probe case-study docs, so its in-document markdown references left the widened scan scope;
+    /// intentional coverage reduction.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 816;
+    internal const int ExpectedDocumentReferenceCount = 773;
 }

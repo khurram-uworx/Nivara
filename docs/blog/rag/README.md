@@ -28,7 +28,7 @@ each post.
 
 A tiny company has a `docs/` tree plus `README.md`. The chatbot is grounded on them:
 
-- "How do I implement ILGPU probe kernel?" → should pull `docs/SILK.md` or `docs/ILGPU.md`,
+- "How do I implement ILGPU probe kernel?" → should pull `docs/SILK.md` or `tests/Nivara.GpuProbe/ILGPU.md`,
   not `README.md`.
 - "How do I serve SmolLM as IChatClient?" → `docs/SMOLLM.md`, maybe the README quickstart.
 - "What is the default streaming budget?" → `docs/STREAMING.md`; a heading-only chunk might

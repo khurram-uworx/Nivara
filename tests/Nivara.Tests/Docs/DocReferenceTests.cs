@@ -41,7 +41,7 @@ public class DocReferenceTests
                     "MISSING-ROOT-DOC.md",
                 }));
 
-            Assert.That(faults.Select(f => f.Reference), Does.Not.Contain("docs/ILGPU.md"),
+            Assert.That(faults.Select(f => f.Reference), Does.Not.Contain("tests/Nivara.GpuProbe/ILGPU.md"),
                 "the negative control rejects a reference that resolves; that would prove nothing");
             Assert.That(faults.Select(f => f.Reference), Does.Not.Contain("AGENTS.md"),
                 "the negative control rejects a resolvable root-relative reference; that would prove nothing");
