@@ -12,7 +12,7 @@ namespace Nivara.SimdProbe;
 /// <para>The BLAS leg registers the provider with <c>threadCount = ProcessorCount</c>
 /// and <c>openBlasThreads = 1</c> — the hybrid integration shape (Nivara owns the row
 /// parallelism; OpenBLAS is called single-threaded per chunk) recommended by the
-/// BLAS-MKL probe — so the comparison reflects the candidate wiring rather than a
+/// BLAS probe (see <c>docs/BLAS.md</c>) — so the comparison reflects the candidate wiring rather than a
 /// single-threaded OpenBLAS call.</para>
 ///
 /// <para>Methodology follows the SimdProbe/transpose rules: correctness gate first

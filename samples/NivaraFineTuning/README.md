@@ -91,6 +91,14 @@ dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-lora \
 
 See the guides above for full options, benchmarks, and validation scope.
 
+## Evaluation harness (LoRA worklog, Qwen headline)
+
+The LoRA track includes a before/after evaluation harness for the deterministic worklog `LogTime` SFT domain. The headline metric is **tool-call/behavior case success** (exact expected behavior per case: tool-call cases require a structurally valid `LogTime` call set that exactly matches the expected `(ticket, hours, date)` multiset/count; clarification cases require a clarification with no tool call). Component metrics (structure/ticket/hours/date/multi-ticket/clarification/convention) are diagnostic.
+
+Canonical commands (baseline `ft-eval`, `ft-lora`, base-vs-adapted `ft-eval`), report reading (JSON/MD summary + component/delta + provenance), and honest limits are documented in [LORA-TUNING.md](LORA-TUNING.md#evaluation-harness-qwen-worklog-lora).
+
+Limits (summary): synthetic deterministic worklog split, greedy decode, domain-specific (not general tool-calling), base prompt-sensitivity is part of baseline, slow/human-run. Do not publish x%/y% before/after numbers without a run-of-record artifact with provenance; do not mix CPU and Silk numbers in one claim without labeling backend (`--silk` has no CPU fallback).
+
 ## Native training notes (Tier A)
 
 This sample’s LoRA SFT path is the canonical Tier A native-training seed: frozen/native base weights can remain in narrow storage while trainable LoRA/adapters use F32/TModel master + optimizer state, with native storage synced at defined boundaries (ADR-012). This is **not** Tier B narrow-compute BF16/Half training.

@@ -32,7 +32,7 @@ Markdown, plus a README, and wants a chatbot.
 - 100 pages of markdown, about 2,400 section-scoped chunks of 500 characters each.
 - One sentence model: `all-MiniLM-L6-v2` (MiniLM, 22M parameters, 384-d vector space,
   distilled from a BERT encoder). It converts a sentence to a float array of 384 numbers.
-- RAG asks: *"How do I use BLAS or MKL?"* and expects `docs/BLAS-MKL.md`.
+- RAG asks: *"How do I use BLAS or MKL?"* and expects `docs/BLAS.md`.
 - The baseline: embed each chunk once as an "embedding" of 384 floats, embed the query, take
   cosine similarity, take top-K.
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace NivaraFineTuning;
@@ -10,6 +11,15 @@ public sealed record WorklogEvalCase(
     string ExpectedAssistant,
     IReadOnlyList<WorklogLogTimeCall> ExpectedCalls,
     bool ExpectedClarification);
+
+public sealed record WorklogPerCaseResult(
+    int Index,
+    string CaseKind,
+    string Expected,
+    string Predicted,
+    string ParsedCalls,
+    bool Success,
+    string Reason);
 
 public sealed record WorklogEvalMetrics(
     int Total,
@@ -37,17 +47,18 @@ public sealed record WorklogEvalMetrics(
 
     public string ToReport(string label)
     {
+        static string Pct(double value) => string.Create(CultureInfo.InvariantCulture, $"{value * 100:0.0}%");
         return $"""
 {label}
-  case_success={CaseSuccessCorrect}/{CaseSuccessTotal} ({CaseSuccessRate:P1})
+  case_success={CaseSuccessCorrect}/{CaseSuccessTotal} ({Pct(CaseSuccessRate)})
   total={Total}
-  valid_structure={ValidStructure}/{Total} ({ValidStructureRate:P1})
-  ticket={TicketCorrect}/{Total} ({TicketAccuracy:P1})
-  hours={HoursCorrect}/{Total} ({HoursAccuracy:P1})
-  date={DateCorrect}/{Total} ({DateAccuracy:P1})
-  multi_ticket={MultiTicketCorrect}/{MultiTicketTotal} ({MultiTicketAccuracy:P1})
-  clarification={ClarificationCorrect}/{ClarificationTotal} ({ClarificationAccuracy:P1})
-  convention={ConventionCorrect}/{ConventionTotal} ({ConventionAccuracy:P1})
+  valid_structure={ValidStructure}/{Total} ({Pct(ValidStructureRate)})
+  ticket={TicketCorrect}/{Total} ({Pct(TicketAccuracy)})
+  hours={HoursCorrect}/{Total} ({Pct(HoursAccuracy)})
+  date={DateCorrect}/{Total} ({Pct(DateAccuracy)})
+  multi_ticket={MultiTicketCorrect}/{MultiTicketTotal} ({Pct(MultiTicketAccuracy)})
+  clarification={ClarificationCorrect}/{ClarificationTotal} ({Pct(ClarificationAccuracy)})
+  convention={ConventionCorrect}/{ConventionTotal} ({Pct(ConventionAccuracy)})
 """;
     }
 }
@@ -103,15 +114,22 @@ public static class WorklogSftEvaluator
     }
 
     public static WorklogEvalMetrics Evaluate(IReadOnlyList<WorklogSftExample> examples, Func<WorklogSftExample, string> predict)
+        => EvaluateDetailed(examples, predict).Metrics;
+
+    public static (WorklogEvalMetrics Metrics, IReadOnlyList<WorklogPerCaseResult> Cases) EvaluateDetailed(
+        IReadOnlyList<WorklogSftExample> examples,
+        Func<WorklogSftExample, string> predict)
     {
         ArgumentNullException.ThrowIfNull(examples);
         ArgumentNullException.ThrowIfNull(predict);
 
         int total = examples.Count;
         int valid = 0, ticket = 0, hours = 0, date = 0, multiOk = 0, multiTotal = 0, clarOk = 0, clarTotal = 0, convOk = 0, convTotal = 0, caseSuccess = 0;
+        var cases = new List<WorklogPerCaseResult>(examples.Count);
 
-        foreach (var ex in examples)
+        for (int i = 0; i < examples.Count; i++)
         {
+            var ex = examples[i];
             var expected = FromExample(ex);
             string predText = predict(ex) ?? "";
             var predCalls = ParseLogTimeCalls(predText);
@@ -125,39 +143,61 @@ public static class WorklogSftEvaluator
                 : predCalls.Count > 0 && predCalls.Count == expected.ExpectedCalls.Count && AllTuplesMatch(expected.ExpectedCalls, predCalls);
             if (caseOk) caseSuccess++;
 
+            string caseKind = expected.ExpectedClarification ? "clarification"
+                : expected.ExpectedCalls.Count > 1 ? "multi_ticket"
+                : "tool_call";
+            string reason = caseOk ? "ok"
+                : expected.ExpectedClarification
+                    ? (predCalls.Count > 0 ? "unexpected_tool_call" : "missing_clarification")
+                    : predCalls.Count == 0 ? "missing_tool_call"
+                    : predCalls.Count != expected.ExpectedCalls.Count ? "call_count_mismatch"
+                    : !AllTuplesMatch(expected.ExpectedCalls, predCalls) ? "tuple_mismatch"
+                    : "invalid";
+
             if (expected.ExpectedClarification)
             {
                 clarTotal++;
                 if (predClar) clarOk++;
-                continue;
             }
-
-            // Compare calls as tuple-multisets by ticket+hours+date.
-            bool exactCount = predCalls.Count == expected.ExpectedCalls.Count;
-            bool allTickets = AllFieldMatches(expected.ExpectedCalls, predCalls, static (e, p) => string.Equals(p.Ticket, e.Ticket, StringComparison.OrdinalIgnoreCase));
-            bool allHours = AllFieldMatches(expected.ExpectedCalls, predCalls, static (e, p) => p.Hours == e.Hours);
-            bool allDates = AllFieldMatches(expected.ExpectedCalls, predCalls, static (e, p) => string.Equals(p.Date, e.Date, StringComparison.OrdinalIgnoreCase));
-            bool exactTuples = exactCount && AllTuplesMatch(expected.ExpectedCalls, predCalls);
-
-            if (allTickets && exactCount) ticket++;
-            if (allHours && exactCount) hours++;
-            if (allDates && exactCount) date++;
-
-            if (expected.ExpectedCalls.Count > 1)
+            else
             {
-                multiTotal++;
-                if (exactTuples) multiOk++;
+                bool exactCount = predCalls.Count == expected.ExpectedCalls.Count;
+                bool allTickets = AllFieldMatches(expected.ExpectedCalls, predCalls, static (e, p) => string.Equals(p.Ticket, e.Ticket, StringComparison.OrdinalIgnoreCase));
+                bool allHours = AllFieldMatches(expected.ExpectedCalls, predCalls, static (e, p) => p.Hours == e.Hours);
+                bool allDates = AllFieldMatches(expected.ExpectedCalls, predCalls, static (e, p) => string.Equals(p.Date, e.Date, StringComparison.OrdinalIgnoreCase));
+                bool exactTuples = exactCount && AllTuplesMatch(expected.ExpectedCalls, predCalls);
+
+                if (allTickets && exactCount) ticket++;
+                if (allHours && exactCount) hours++;
+                if (allDates && exactCount) date++;
+
+                if (expected.ExpectedCalls.Count > 1)
+                {
+                    multiTotal++;
+                    if (exactTuples) multiOk++;
+                }
+
+                var convention = DetectConvention(expected.UserText);
+                if (convention is not null)
+                {
+                    convTotal++;
+                    if (ConventionSatisfied(convention, predCalls)) convOk++;
+                    else if (caseKind == "tool_call") caseKind = "convention";
+                }
             }
 
-            var convention = DetectConvention(expected.UserText);
-            if (convention is not null)
-            {
-                convTotal++;
-                if (ConventionSatisfied(convention, predCalls)) convOk++;
-            }
+            cases.Add(new WorklogPerCaseResult(
+                i,
+                caseKind,
+                string.Join(" | ", expected.ExpectedCalls.Select(c => $"{c.Ticket}:{c.Hours.ToString(CultureInfo.InvariantCulture)}:{c.Date}")),
+                predText,
+                string.Join(" | ", predCalls.Select(c => $"{c.Ticket}:{c.Hours.ToString(CultureInfo.InvariantCulture)}:{c.Date}")),
+                caseOk,
+                reason));
         }
 
-        return new WorklogEvalMetrics(total, valid, ticket, hours, date, multiOk, multiTotal, clarOk, clarTotal, convOk, convTotal, caseSuccess, total);
+        var metrics = new WorklogEvalMetrics(total, valid, ticket, hours, date, multiOk, multiTotal, clarOk, clarTotal, convOk, convTotal, caseSuccess, total);
+        return (metrics, cases);
     }
 
     static string? DetectConvention(string userText)
@@ -207,5 +247,29 @@ public static class WorklogSftEvaluator
             remaining.RemoveAt(idx);
         }
         return remaining.Count == 0;
+    }
+
+    public static void WritePerCaseJsonl(string path, IReadOnlyList<WorklogPerCaseResult> cases)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentNullException.ThrowIfNull(cases);
+        var dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+        using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read);
+        using var writer = new StreamWriter(stream);
+        foreach (var c in cases)
+        {
+            writer.WriteLine(JsonSerializer.Serialize(new
+            {
+                index = c.Index,
+                caseKind = c.CaseKind,
+                expected = c.Expected,
+                predicted = c.Predicted,
+                parsedCalls = c.ParsedCalls,
+                success = c.Success,
+                reason = c.Reason
+            }));
+        }
     }
 }

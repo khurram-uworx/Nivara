@@ -116,8 +116,8 @@ internal static class DocsCoveragePins
     /// net widened-scope markdown references decreased.
     /// -3 for #1614: v1.5.5 inference benchmark refresh rewrote samples/NivaraInference/README.md
     /// BLAS/end-to-end/performance footnote; intentional coverage reduction removed 3 doc refs
-    /// (1x docs/BLAS-MKL.md, 2x docs/SMOLLM.md) from the replaced carried v1.5.4 footnote text.
-    /// BLAS-MKL remains cited at section top; SMOLLM footprint note remains in text without the doc link.
+    /// (1x docs/BLAS.md, 2x docs/SMOLLM.md) from the replaced carried v1.5.4 footnote text.
+    /// BLAS remains cited at section top; SMOLLM footprint note remains in text without the doc link.
     /// -1 for #1622: widened-scope markdown reference count observed at 786 on both main and this
     /// branch (no markdown reference removals in branch diff); adjusted pin to match actual count.
     /// +7 for #1557: ADR-012 adds widened-scope markdown references - docs/adr/012 links to
@@ -133,6 +133,8 @@ internal static class DocsCoveragePins
     /// -43 for GpuProbe doc move: docs/ILGPU.md moved to tests/Nivara.GpuProbe/ILGPU.md next to the
     /// other probe case-study docs, so its in-document markdown references left the widened scan scope;
     /// intentional coverage reduction.
+    /// +1 for BLAS doc restructure: renamed docs/BLAS-MKL.md to docs/BLAS.md (MKL overview kept short; probe detail moved to
+    /// tests/Nivara.SimdProbe/BLAS.md) and updated cross-links; net widened-scope markdown reference count increased by 1.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 773;
+    internal const int ExpectedDocumentReferenceCount = 774;
 }

@@ -456,7 +456,7 @@ ADR-001 span-ified design) are `TensorsHelper` (matmul) and `RMSNormKernel`
 Compares the managed `GradKernels.MatMulTransposedB` path against the OpenBLAS-backed
 path (`NivaraBlas.UseBlas`) for both GEMM (`aRows > 1`) and GEMV (`aRows == 1`),
 across square, tall-skinny, and batched shapes. The BLAS leg uses the hybrid shape
-recommended by `docs/BLAS-MKL.md`: Nivara owns the row parallelism
+recommended by `docs/BLAS.md` (probe record: [BLAS.md](BLAS.md) in this folder): Nivara owns the row parallelism
 (`threadCount = ProcessorCount`), OpenBLAS is called single-threaded per chunk
 (`openBlasThreads = 1`).
 
@@ -483,7 +483,7 @@ All legs passed the `maxAbs <= 1e-3` gate.
 OpenBLAS is clearly faster on the larger square/tall GEMM shapes and on most GEMV
 shapes, but the win is shape-dependent and marginal (or negative) on small-batch
 (`batched-8x768`, 0.61x) and large-square-cache (`square-512`, 1.85x) cases, and
-GEMV at `hidden-4096` is within noise (1.03x). Consistent with `docs/BLAS-MKL.md`,
+GEMV at `hidden-4096` is within noise (1.03x). Consistent with `docs/BLAS.md`,
 the recommendation is to **leave BLAS opt-in only** (the existing `NivaraBlas`
 registration seam) rather than wire it into any production path by default; the
 managed path remains the default and bit-identical fallback. A wiring decision

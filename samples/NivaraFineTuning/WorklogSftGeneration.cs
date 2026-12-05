@@ -13,13 +13,14 @@ public static class WorklogSftGeneration
         IReadOnlyList<WorklogSftExample> examples,
         string template,
         int maxNewTokens,
-        int[]? stopIds = null)
+        int[]? stopIds = null,
+        string? perCaseOutPath = null)
         where TModel : struct, IFloatingPointIeee754<TModel>
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
         ArgumentNullException.ThrowIfNull(model);
         stopIds ??= GetStopTokenIds(tokenizer, template);
-        return Evaluate(tokenizer, examples, template, maxNewTokens, promptIds => GenerateGreedy(model, promptIds, maxNewTokens, stopIds), stopIds);
+        return Evaluate(tokenizer, examples, template, maxNewTokens, promptIds => GenerateGreedy(model, promptIds, maxNewTokens, stopIds), stopIds, perCaseOutPath);
     }
 
     public static WorklogEvalMetrics Evaluate(
@@ -28,7 +29,8 @@ public static class WorklogSftGeneration
         string template,
         int maxNewTokens,
         Func<int[], int[]> generateGreedy,
-        int[]? stopIds = null)
+        int[]? stopIds = null,
+        string? perCaseOutPath = null)
     {
         ArgumentNullException.ThrowIfNull(tokenizer);
         ArgumentNullException.ThrowIfNull(examples);
@@ -37,7 +39,7 @@ public static class WorklogSftGeneration
         if (maxNewTokens <= 0) throw new ArgumentOutOfRangeException(nameof(maxNewTokens), "maxNewTokens must be > 0.");
 
         stopIds ??= GetStopTokenIds(tokenizer, template);
-        return WorklogSftEvaluator.Evaluate(examples, ex =>
+        var (metrics, cases) = WorklogSftEvaluator.EvaluateDetailed(examples, ex =>
         {
             var promptMessages = ex.Messages
                 .TakeWhile(m => !string.Equals(m.Role, "assistant", StringComparison.OrdinalIgnoreCase))
@@ -47,6 +49,9 @@ public static class WorklogSftGeneration
             var genIds = generateGreedy(promptIds);
             return tokenizer.Decode(genIds);
         });
+        if (!string.IsNullOrWhiteSpace(perCaseOutPath))
+            WorklogSftEvaluator.WritePerCaseJsonl(perCaseOutPath, cases);
+        return metrics;
     }
 
     public static int[] GenerateGreedy<TModel, TWeight>(
