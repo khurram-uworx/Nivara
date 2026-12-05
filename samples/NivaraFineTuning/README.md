@@ -99,6 +99,41 @@ Canonical commands (baseline `ft-eval`, `ft-lora`, base-vs-adapted `ft-eval`), r
 
 Limits (summary): synthetic deterministic worklog split, greedy decode, domain-specific (not general tool-calling), base prompt-sensitivity is part of baseline, slow/human-run. Do not publish x%/y% before/after numbers without a run-of-record artifact with provenance; do not mix CPU and Silk numbers in one claim without labeling backend (`--silk` has no CPU fallback).
 
+## Precision (LoRA ft-* modes)
+
+`--precision` controls model weight storage/compute for `ft-lora` / `ft-eval` (qwen/smollm):
+
+- `native` (default for `ft-lora`/`ft-eval`): BF16 storage + F32 compute (native-weights path, recommended).
+- `bf16`: alias of `native` for qwen/smollm ft-*.
+- `f32`: full float32 weights + F32 compute.
+- `fp16`: rejected for SmolLM/Qwen (no silent fallback).
+
+DistilBERT modes (`train`/`eval`/`predict`) support `f32` (default) and `bf16`. `--silk` ft-* uses the native BF16-storage/F32-compute device path; `--precision f32` is rejected on Silk ft-* (no silent widen/fallback).
+
+### Precision/mode/device support matrix (authoritative)
+
+This matrix is the single source of truth for `NivaraFineTuning` CLI precision support. It is enforced by `tests/Nivara.Tests/FineTuning/FineTuningCliArgumentTests.cs` and the guards in `samples/NivaraFineTuning/Program.cs`; when behavior changes, update **this matrix and those tests together**.
+
+#### qwen/smollm (LoRA ft)
+
+| Mode | Device | f32 | bf16 | fp16 | native |
+|---|---|---|---|---|---|
+| ft-lora | CPU | OK | OK | reject (SmolLM/Qwen fp16 unsupported) | OK |
+| ft-lora | Silk (`--silk`) | reject (Silk uses native BF16-storage/F32-compute; no silent widen/fallback) | OK | reject (SmolLM/Qwen fp16 unsupported) | OK |
+| ft-eval | CPU | OK | OK | reject (SmolLM/Qwen fp16 unsupported) | OK |
+| ft-eval | Silk (`--silk`) | reject (Silk uses native BF16-storage/F32-compute; no silent widen/fallback) | OK | reject (SmolLM/Qwen fp16 unsupported) | OK |
+| ft-generate | CPU | OK | OK | OK | OK |
+
+#### distilbert (SST-2)
+
+| Mode | Device | f32 | bf16 | fp16 | native |
+|---|---|---|---|---|---|
+| train | CPU | OK | OK | reject (DistilBERT supports only f32/bf16) | reject (DistilBERT supports only f32/bf16) |
+| train | Silk (`--silk`) | OK | OK | reject (DistilBERT supports only f32/bf16) | reject (DistilBERT supports only f32/bf16) |
+| eval | CPU | OK | OK | reject (DistilBERT supports only f32/bf16) | reject (DistilBERT supports only f32/bf16) |
+| eval | Silk (`--silk`) | OK | OK | reject (DistilBERT supports only f32/bf16) | reject (DistilBERT supports only f32/bf16) |
+| predict | CPU | OK | OK | reject (DistilBERT supports only f32/bf16) | reject (DistilBERT supports only f32/bf16) |
+
 ## Native training notes (Tier A)
 
 This sample’s LoRA SFT path is the canonical Tier A native-training seed: frozen/native base weights can remain in narrow storage while trainable LoRA/adapters use F32/TModel master + optimizer state, with native storage synced at defined boundaries (ADR-012). This is **not** Tier B narrow-compute BF16/Half training.

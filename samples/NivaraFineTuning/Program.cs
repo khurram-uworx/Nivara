@@ -56,6 +56,38 @@ sealed record CliArgs
     public string ResumeFromTrainingCheckpoint { get; init; } = "";
     public string PerCaseOut { get; init; } = "";
 
+    static void ValidatePrecision(string mode, string precision, bool silk)
+    {
+        bool isFt = mode is "ft-lora" or "ft-eval" or "ft-generate";
+        if (!isFt)
+        {
+            // DistilBERT modes (train/eval/predict): keep existing f32/bf16 behavior.
+            if (precision is "native" or "fp16")
+            {
+                Console.Error.WriteLine($"--precision {precision} is not supported for DistilBERT mode '{mode}'. Use --precision f32 or bf16.");
+                Environment.Exit(1);
+            }
+            return;
+        }
+
+        // ft-generate does not load a model; precision is accepted but has no effect.
+        if (mode == "ft-generate")
+            return;
+
+        // SmolLM/Qwen LoRA ft modes.
+        if (precision == "fp16")
+        {
+            Console.Error.WriteLine("SmolLM/Qwen precision error: fp16 (Half) is not supported for SmolLM/Qwen fine-tuning/eval. Use --precision native (BF16 storage + F32 compute, recommended), --precision bf16 (alias of native), or --precision f32.");
+            Environment.Exit(1);
+        }
+
+        if (silk && precision == "f32")
+        {
+            Console.Error.WriteLine("--silk ft-lora/ft-eval uses the native BF16-storage/F32-compute device path; --precision f32 is not supported for --silk (no silent widen/fallback). Use --precision native or bf16.");
+            Environment.Exit(1);
+        }
+    }
+
     public static CliArgs Parse(string[] args)
     {
         var dataDir = Program.FindDefaultPath("data");
@@ -71,6 +103,7 @@ sealed record CliArgs
         int trainableLayers = -1;
         bool silk = false;
         string precision = "f32";
+        bool precisionSet = false;
         string trainData = "";
         string valData = "";
         string testData = "";
@@ -135,6 +168,7 @@ sealed record CliArgs
                     break;
                 case "--precision" when i + 1 < args.Length:
                     precision = args[++i].ToLowerInvariant();
+                    precisionSet = true;
                     break;
                 case "--train-data" when i + 1 < args.Length:
                     trainData = args[++i];
@@ -216,11 +250,25 @@ sealed record CliArgs
             }
         }
 
-        if (precision is not ("f32" or "bf16"))
+        precision = precision switch
         {
-            Console.Error.WriteLine($"--precision expects f32 or bf16; got '{precision}'.");
+            "bfloat16" => "bf16",
+            "f16" or "half" => "fp16",
+            _ => precision
+        };
+        if (precision is not ("f32" or "bf16" or "fp16" or "native"))
+        {
+            Console.Error.WriteLine($"--precision expects f32, bf16, fp16 or native; got '{precision}'.");
             Environment.Exit(1);
         }
+
+        // Preserve DistilBERT default (f32). For qwen/smollm ft-* modes default to native
+        // (BF16 storage + F32 compute), which matches the native-weights path and is required
+        // for --silk (no silent f32 fallback).
+        if (!precisionSet && mode is "ft-lora" or "ft-eval")
+            precision = "native";
+
+        ValidatePrecision(mode, precision, silk);
 
         return new CliArgs
         {
@@ -282,7 +330,7 @@ DistilBERT options:
   --model-dir     Path to model directory
   --save-path     Path to save/load fine-tuned model
   --silk          Use OpenCL/Silk path when supported
-  --precision     f32 (default) or bf16
+  --precision     f32|bf16|fp16|native (default: f32). qwen/smollm ft-*: native/bf16 = BF16 storage + F32 compute (recommended for native weights), f32 = full F32. fp16 rejected for qwen/smollm. DistilBERT: f32|bf16.
 
 LoRA SFT options:
   --train-data    JSONL training data path
@@ -943,6 +991,14 @@ static class Program
         return best;
     }
 
+    static (string Resolved, bool NativeWeights) ResolveFtPrecision(string precision)
+        => precision switch
+        {
+            "native" or "bf16" => ("native", true), // BF16 storage + F32 compute (native-weights path)
+            "f32" => ("f32", false),
+            _ => throw new ArgumentException($"Unsupported ft precision '{precision}'.")
+        };
+
     static int RunFtLora(CliArgs cli)
     {
         var modelDir = ResolveModelDir(cli.ModelDir);
@@ -951,6 +1007,7 @@ static class Program
         var outDir = string.IsNullOrWhiteSpace(cli.OutDir)
             ? Path.Combine(FindDefaultPath("data"), "worklog", "lora-output")
             : cli.OutDir;
+        var (resolvedPrecision, nativeWeights) = ResolveFtPrecision(cli.Precision);
 
         Console.WriteLine("=== Nivara LoRA SFT (generic Llama-family) ===");
         Console.WriteLine($"Model: {modelDir}");
@@ -958,6 +1015,7 @@ static class Program
         Console.WriteLine($"Val:   {valData}");
         Console.WriteLine($"Template: {cli.Template}, rank={cli.Rank}, alpha={cli.Alpha}, targets={cli.Targets}");
         Console.WriteLine($"Epochs={cli.Epochs}, lr={cli.Lr}, maxLen={cli.MaxLen}, maxExamples={cli.MaxExamples}, seed={cli.Seed}");
+        Console.WriteLine($"Precision: {resolvedPrecision} ({(nativeWeights ? "BF16 storage + F32 compute" : "F32 storage + F32 compute")})");
         Console.WriteLine($"Silk: {cli.Silk} (D2a parity path; CPU reference implemented, Silk trainer path pending in this branch if unavailable)");
         Console.WriteLine($"MaxMemory (requested advisory budget, not measured): {(cli.MaxMemory > 0 ? cli.MaxMemory.ToString() + " bytes" : "unspecified")}");
         Console.WriteLine($"Eval integration: {(cli.Eval ? "enabled" : "disabled")}");
@@ -998,10 +1056,10 @@ static class Program
         };
 
         WorklogLoraSftResult result;
-        if (qwen)
-            result = WorklogLoraSftTrainer.TrainQwenFloatBf16(options);
+        if (nativeWeights)
+            result = qwen ? WorklogLoraSftTrainer.TrainQwenFloatBf16(options) : WorklogLoraSftTrainer.TrainSmolLMFloatBf16(options);
         else
-            result = WorklogLoraSftTrainer.TrainSmolLMFloatBf16(options);
+            result = WorklogLoraSftTrainer.Train<float, float>(options);
 
         Console.WriteLine();
         Console.WriteLine("=== LoRA SFT Result ===");
@@ -1034,19 +1092,39 @@ static class Program
                     testRows = testRows.Take(Math.Max(1, cli.MaxExamples / 4)).ToList();
                 evalExamples = testRows.Count;
 
-                var (model, _, _) = LlamaLoader.LoadModel<float, float>(modelDir, qwen: qwen, requiresGrad: false);
-                model.Eval();
-                var stopIds = WorklogSftGeneration.GetStopTokenIds(tokenizer, cli.Template);
-                bool hasAdapterPath = !string.IsNullOrWhiteSpace(result.AdapterPath);
-                string? basePerCaseOut = string.IsNullOrWhiteSpace(cli.PerCaseOut) ? null : (hasAdapterPath ? PerCasePath(cli.PerCaseOut, "base") : cli.PerCaseOut);
-                string? adaptedPerCaseOut = string.IsNullOrWhiteSpace(cli.PerCaseOut) ? null : (hasAdapterPath ? PerCasePath(cli.PerCaseOut, "adapted") : null);
-                baseMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds, basePerCaseOut);
-
-                if (adaptedMetrics is null && !string.IsNullOrWhiteSpace(result.AdapterPath))
+                if (nativeWeights)
                 {
-                    var adapters = model.AttachLora(ParseTargets(cli.Targets), cli.Rank, cli.Alpha);
-                    LoadCpuAdapterBundle(result.AdapterPath, adapters);
-                    adaptedMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds, adaptedPerCaseOut);
+                    var (model, _, _) = LlamaLoader.LoadModel<float, BFloat16>(modelDir, qwen: qwen, requiresGrad: false);
+                    model.Eval();
+                    var stopIds = WorklogSftGeneration.GetStopTokenIds(tokenizer, cli.Template);
+                    bool hasAdapterPath = !string.IsNullOrWhiteSpace(result.AdapterPath);
+                    string? basePerCaseOut = string.IsNullOrWhiteSpace(cli.PerCaseOut) ? null : (hasAdapterPath ? PerCasePath(cli.PerCaseOut, "base") : cli.PerCaseOut);
+                    string? adaptedPerCaseOut = string.IsNullOrWhiteSpace(cli.PerCaseOut) ? null : (hasAdapterPath ? PerCasePath(cli.PerCaseOut, "adapted") : null);
+                    baseMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds, basePerCaseOut);
+
+                    if (adaptedMetrics is null && !string.IsNullOrWhiteSpace(result.AdapterPath))
+                    {
+                        var adapters = model.AttachLora(ParseTargets(cli.Targets), cli.Rank, cli.Alpha);
+                        LoadCpuAdapterBundle(result.AdapterPath, adapters);
+                        adaptedMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds, adaptedPerCaseOut);
+                    }
+                }
+                else
+                {
+                    var (model, _, _) = LlamaLoader.LoadModel<float, float>(modelDir, qwen: qwen, requiresGrad: false);
+                    model.Eval();
+                    var stopIds = WorklogSftGeneration.GetStopTokenIds(tokenizer, cli.Template);
+                    bool hasAdapterPath = !string.IsNullOrWhiteSpace(result.AdapterPath);
+                    string? basePerCaseOut = string.IsNullOrWhiteSpace(cli.PerCaseOut) ? null : (hasAdapterPath ? PerCasePath(cli.PerCaseOut, "base") : cli.PerCaseOut);
+                    string? adaptedPerCaseOut = string.IsNullOrWhiteSpace(cli.PerCaseOut) ? null : (hasAdapterPath ? PerCasePath(cli.PerCaseOut, "adapted") : null);
+                    baseMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds, basePerCaseOut);
+
+                    if (adaptedMetrics is null && !string.IsNullOrWhiteSpace(result.AdapterPath))
+                    {
+                        var adapters = model.AttachLora(ParseTargets(cli.Targets), cli.Rank, cli.Alpha);
+                        LoadCpuAdapterBundle(result.AdapterPath, adapters);
+                        adaptedMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds, adaptedPerCaseOut);
+                    }
                 }
 
                 if (adaptedMetrics is not null)
@@ -1083,6 +1161,7 @@ static class Program
         {
             Mode = "ft-lora",
             Backend = "cpu",
+            Precision = resolvedPrecision,
             Device = "cpu",
             Model = qwen ? "qwen2.5-0.5b-instruct" : "smollm",
             Template = cli.Template,
@@ -1136,7 +1215,9 @@ static class Program
     static int RunFtLoraSilk(CliArgs cli, string modelDir, string trainData, string valData, string outDir)
     {
         bool qwen = IsQwenModelDir(modelDir, cli.Template);
+        var (resolvedPrecision, _) = ResolveFtPrecision(cli.Precision);
         Console.WriteLine("Silk D2a parity: CPU/Silk parity confirmed by controlled synthetic GPU-gated tests.");
+        Console.WriteLine($"Precision: {resolvedPrecision} (BF16 storage + F32 compute, Silk device path)");
 
         SilkRuntime runtime;
         try { runtime = new SilkRuntime(); }
@@ -1334,6 +1415,7 @@ static class Program
             {
                 Mode = "ft-lora",
                 Backend = "silk",
+                Precision = resolvedPrecision,
                 Device = deviceName,
                 Model = qwen ? "qwen2.5-0.5b-instruct" : "smollm",
                 Template = cli.Template,
@@ -1502,10 +1584,12 @@ static class Program
         if (cli.Silk)
             return RunFtEvalSilk(cli, modelDir, testData, qwen);
 
+        var (resolvedPrecision, nativeWeights) = ResolveFtPrecision(cli.Precision);
         Console.WriteLine("=== Nivara LoRA SFT Eval ===");
         Console.WriteLine($"Model: {modelDir}");
         Console.WriteLine($"Test:  {testData}");
         Console.WriteLine($"Template: {cli.Template}, maxNewTokens={cli.MaxNewTokens}, maxExamples={cli.MaxExamples}");
+        Console.WriteLine($"Precision: {resolvedPrecision} ({(nativeWeights ? "BF16 storage + F32 compute" : "F32 storage + F32 compute")})");
         if (!string.IsNullOrWhiteSpace(cli.AdapterPath))
             Console.WriteLine($"Adapter: {cli.AdapterPath}");
 
@@ -1517,21 +1601,39 @@ static class Program
             testRows = testRows.Take(cli.MaxExamples).ToList();
 
         Console.WriteLine($"Loading model...");
-        var (model, config, _) = LlamaLoader.LoadModel<float, float>(modelDir, qwen: qwen, requiresGrad: false);
-        model.Eval();
-
-        var stopIds = WorklogSftGeneration.GetStopTokenIds(tokenizer, cli.Template);
-        bool hasAdapter = !string.IsNullOrWhiteSpace(cli.AdapterPath);
-        string? basePerCaseOut = string.IsNullOrWhiteSpace(cli.PerCaseOut) ? null : (hasAdapter ? PerCasePath(cli.PerCaseOut, "base") : cli.PerCaseOut);
-        string? adaptedPerCaseOut = string.IsNullOrWhiteSpace(cli.PerCaseOut) ? null : (hasAdapter ? PerCasePath(cli.PerCaseOut, "adapted") : null);
-        var baseMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds, basePerCaseOut);
-
+        WorklogEvalMetrics baseMetrics;
         WorklogEvalMetrics? adaptedMetrics = null;
-        if (hasAdapter)
+        if (nativeWeights)
         {
-            var adapters = model.AttachLora(ParseTargets(cli.Targets), cli.Rank, cli.Alpha);
-            LoadCpuAdapterBundle(cli.AdapterPath!, adapters);
-            adaptedMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds, adaptedPerCaseOut);
+            var (model, _, _) = LlamaLoader.LoadModel<float, BFloat16>(modelDir, qwen: qwen, requiresGrad: false);
+            model.Eval();
+            var stopIds = WorklogSftGeneration.GetStopTokenIds(tokenizer, cli.Template);
+            bool hasAdapter = !string.IsNullOrWhiteSpace(cli.AdapterPath);
+            string? basePerCaseOut = string.IsNullOrWhiteSpace(cli.PerCaseOut) ? null : (hasAdapter ? PerCasePath(cli.PerCaseOut, "base") : cli.PerCaseOut);
+            string? adaptedPerCaseOut = string.IsNullOrWhiteSpace(cli.PerCaseOut) ? null : (hasAdapter ? PerCasePath(cli.PerCaseOut, "adapted") : null);
+            baseMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds, basePerCaseOut);
+            if (hasAdapter)
+            {
+                var adapters = model.AttachLora(ParseTargets(cli.Targets), cli.Rank, cli.Alpha);
+                LoadCpuAdapterBundle(cli.AdapterPath!, adapters);
+                adaptedMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds, adaptedPerCaseOut);
+            }
+        }
+        else
+        {
+            var (model, _, _) = LlamaLoader.LoadModel<float, float>(modelDir, qwen: qwen, requiresGrad: false);
+            model.Eval();
+            var stopIds = WorklogSftGeneration.GetStopTokenIds(tokenizer, cli.Template);
+            bool hasAdapter = !string.IsNullOrWhiteSpace(cli.AdapterPath);
+            string? basePerCaseOut = string.IsNullOrWhiteSpace(cli.PerCaseOut) ? null : (hasAdapter ? PerCasePath(cli.PerCaseOut, "base") : cli.PerCaseOut);
+            string? adaptedPerCaseOut = string.IsNullOrWhiteSpace(cli.PerCaseOut) ? null : (hasAdapter ? PerCasePath(cli.PerCaseOut, "adapted") : null);
+            baseMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds, basePerCaseOut);
+            if (hasAdapter)
+            {
+                var adapters = model.AttachLora(ParseTargets(cli.Targets), cli.Rank, cli.Alpha);
+                LoadCpuAdapterBundle(cli.AdapterPath!, adapters);
+                adaptedMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds, adaptedPerCaseOut);
+            }
         }
 
         PrintWorklogEvalSummary(baseMetrics, adaptedMetrics);
@@ -1546,6 +1648,7 @@ static class Program
         {
             Mode = "ft-eval",
             Backend = "cpu",
+            Precision = resolvedPrecision,
             Device = "cpu",
             Model = qwen ? "qwen2.5-0.5b-instruct" : "smollm",
             Template = cli.Template,
@@ -1590,10 +1693,12 @@ static class Program
 
     internal static int RunFtEvalSilk(CliArgs cli, string modelDir, string testData, bool qwen)
     {
+        var (resolvedPrecision, _) = ResolveFtPrecision(cli.Precision);
         Console.WriteLine("=== Nivara LoRA SFT Eval (Silk) ===");
         Console.WriteLine($"Model: {modelDir}");
         Console.WriteLine($"Test:  {testData}");
         Console.WriteLine($"Template: {cli.Template}, maxNewTokens={cli.MaxNewTokens}, maxExamples={cli.MaxExamples}");
+        Console.WriteLine($"Precision: {resolvedPrecision} (BF16 storage + F32 compute, Silk device path)");
         if (!string.IsNullOrWhiteSpace(cli.AdapterPath))
             Console.WriteLine($"Adapter: {cli.AdapterPath}");
 
@@ -1699,10 +1804,12 @@ static class Program
             cli, tokenizer, testRows, stopIds, maxSequenceLength,
             prefillArgmax, cachedArgmax, resetCache, loadAdapterBundle, cli.AdapterPath, cli.PerCaseOut);
 
+        var (resolvedPrecision, _) = ResolveFtPrecision(cli.Precision);
         var evalReport = new LoraSftRunReport
         {
             Mode = "ft-eval",
             Backend = "silk",
+            Precision = resolvedPrecision,
             Device = deviceName,
             Model = modelName,
             Template = cli.Template,
@@ -1818,7 +1925,8 @@ static class Program
             $"convention:      {Pp(adaptedMetrics.ConventionAccuracy - baseMetrics.ConventionAccuracy)}%";
     }
 
-    static void LoadCpuAdapterBundle(string path, IReadOnlyList<LoRALinear<float, float>> adapters)
+    static void LoadCpuAdapterBundle<TWeight>(string path, IReadOnlyList<LoRALinear<float, TWeight>> adapters)
+        where TWeight : struct, System.Numerics.IFloatingPointIeee754<TWeight>
     {
         var bundle = LoraSftAdapterBundle.Load(path);
         if (bundle.Rank > 0 && adapters.Count > 0 && bundle.Rank != adapters[0].Rank)
