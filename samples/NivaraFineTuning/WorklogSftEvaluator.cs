@@ -22,7 +22,9 @@ public sealed record WorklogEvalMetrics(
     int ClarificationCorrect,
     int ClarificationTotal,
     int ConventionCorrect,
-    int ConventionTotal)
+    int ConventionTotal,
+    int CaseSuccessCorrect = 0,
+    int CaseSuccessTotal = 0)
 {
     public double ValidStructureRate => Total == 0 ? 0 : (double)ValidStructure / Total;
     public double TicketAccuracy => Total == 0 ? 0 : (double)TicketCorrect / Total;
@@ -31,11 +33,13 @@ public sealed record WorklogEvalMetrics(
     public double MultiTicketAccuracy => MultiTicketTotal == 0 ? 1 : (double)MultiTicketCorrect / MultiTicketTotal;
     public double ClarificationAccuracy => ClarificationTotal == 0 ? 1 : (double)ClarificationCorrect / ClarificationTotal;
     public double ConventionAccuracy => ConventionTotal == 0 ? 1 : (double)ConventionCorrect / ConventionTotal;
+    public double CaseSuccessRate => CaseSuccessTotal == 0 ? 0 : (double)CaseSuccessCorrect / CaseSuccessTotal;
 
     public string ToReport(string label)
     {
         return $"""
 {label}
+  case_success={CaseSuccessCorrect}/{CaseSuccessTotal} ({CaseSuccessRate:P1})
   total={Total}
   valid_structure={ValidStructure}/{Total} ({ValidStructureRate:P1})
   ticket={TicketCorrect}/{Total} ({TicketAccuracy:P1})
@@ -104,7 +108,7 @@ public static class WorklogSftEvaluator
         ArgumentNullException.ThrowIfNull(predict);
 
         int total = examples.Count;
-        int valid = 0, ticket = 0, hours = 0, date = 0, multiOk = 0, multiTotal = 0, clarOk = 0, clarTotal = 0, convOk = 0, convTotal = 0;
+        int valid = 0, ticket = 0, hours = 0, date = 0, multiOk = 0, multiTotal = 0, clarOk = 0, clarTotal = 0, convOk = 0, convTotal = 0, caseSuccess = 0;
 
         foreach (var ex in examples)
         {
@@ -115,6 +119,11 @@ public static class WorklogSftEvaluator
 
             bool structureOk = expected.ExpectedClarification ? predClar : predCalls.Count > 0;
             if (structureOk) valid++;
+
+            bool caseOk = expected.ExpectedClarification
+                ? predClar
+                : predCalls.Count > 0 && predCalls.Count == expected.ExpectedCalls.Count && AllTuplesMatch(expected.ExpectedCalls, predCalls);
+            if (caseOk) caseSuccess++;
 
             if (expected.ExpectedClarification)
             {
@@ -148,7 +157,7 @@ public static class WorklogSftEvaluator
             }
         }
 
-        return new WorklogEvalMetrics(total, valid, ticket, hours, date, multiOk, multiTotal, clarOk, clarTotal, convOk, convTotal);
+        return new WorklogEvalMetrics(total, valid, ticket, hours, date, multiOk, multiTotal, clarOk, clarTotal, convOk, convTotal, caseSuccess, total);
     }
 
     static string? DetectConvention(string userText)
