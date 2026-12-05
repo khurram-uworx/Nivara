@@ -1,50 +1,89 @@
-# Plan: Generate NivaraInference precision/mode/device support matrix (issue #1653)
+# TODO: Issue #1672 — worklog case-success metric (W1)
+
+Branch: `khurram/1672` (off `khurram/1653`)
+Issue: https://github.com/khurram-uworx/Nivara/issues/1672
+Plan source: `docs/plan/FINETUNING-EVALS.md` (W0/W1)
 
 ## Problem
-The NivaraInference README currently describes precision/mode/device support in prose and scattered notes. Issue #1653 asks for a single authoritative support matrix in `samples/NivaraInference/README.md` (model × mode × device CPU/Silk × precision `f32|bf16|fp16|native` => `OK`/`reject (reason)`), plus special-case notes, kept consistent with `Program.cs` guards/dispatch and `tests/Nivara.Tests/Inference/InferenceCliArgumentTests.cs`.
 
-Hand-maintaining this matrix is error-prone. Proposal: generate the matrix deterministically from code and embed it between markers in the README, updated by a script/command.
+`WorklogSftEvaluator` reports component metrics (valid structure, ticket/hours/date, multi-ticket, clarification, convention) but no single headline "case success / successful tool call" metric. `ft-eval` and `ft-lora` compare base vs adapted, but the headline `x% -> y%` is not explicit/testable.
 
-## Proposed approach (implemented in this branch)
-1. **Centralize support logic** in `samples/NivaraInference` (new `SupportMatrix.cs`):
-   - Explicit model ordering and per-model modes aligned with `SupportedModes`/`SilkModes`.
-   - Deterministic computation of support per `(model, mode, device: CPU|Silk, precision: f32|bf16|fp16|native) => Supported|Rejected(reason)`.
-   - Encode rules from `Program.cs`: `native` only for smollm/qwen/laya (and smollm `ab` rejects native); Qwen fp16 always rejected; Qwen CPU bf16 only benchmark/distill/profile contexts as per current rules (Silk override allows bf16 for Qwen modes per current behavior); SmolLM CPU fp16 rejected for non-`ab` generation paths, `ab` allows fp16, native rejected for `ab`; Silk fp16 allowlist excludes smollm/qwen; vision Silk bf16/fp16 allowed except `compare_diag`; ModernBERT CPU narrow compare rejected, Silk compare allows narrow; Laya compare allows narrow on CPU/Silk per current rules, `train` rejects narrow on both; `compare_diag` F32-only; compare mode exposure as in `SupportedModes`/`SilkModes`.
-2. **Add generator command** to NivaraInference:
-   - `dotnet run --project samples/NivaraInference -c Release -- matrix --markdown` prints deterministic Markdown to stdout (no timestamps).
-3. **README embedding via markers** in `samples/NivaraInference/README.md`:
-   - Wrap the generated matrix section with:
-     - `<!-- nivara-inference-matrix:begin -->`
-     - `<!-- nivara-inference-matrix:end -->`
-   - The generated output includes: intro/conventions, special cases, and per-model tables (as designed). Keep the section placement after “### Argument validation” and before “### Python (PyTorch reference)”.
-4. **Updater script** (repo root): e.g. `scripts/UpdateNivaraInferenceMatrix.ps1` (or `.cmd`) that runs the generator and replaces the marker region in the README. Fail if markers missing.
-5. **Migrate and verify**:
-   - Replace the current hand-written matrix/prose in that area with marker-wrapped generated output.
-   - Ensure behavior matches `InferenceCliArgumentTests.cs` expectations.
-6. **DocsCoveragePins**: review after changes; if any pinned counts changed (doc file count/citations related to docs touched), update pins in the same commit(s) as appropriate per AGENTS.md.
+## Agreed metric definition (W0/W1, from issue/plan)
 
-## Blast radius (expected)
-- `samples/NivaraInference/Program.cs` (add `matrix` subcommand routing; possibly refactor to use shared support logic)
-- New: `samples/NivaraInference/SupportMatrix.cs` (or similar)
-- `samples/NivaraInference/README.md` (marker block replacing/containing matrix section)
-- New: `scripts/UpdateNivaraInferenceMatrix.ps1` (or chosen script name)
-- Tests: `tests/Nivara.Tests/Inference/InferenceCliArgumentTests.cs` unchanged unless behavior changes (should not). Any doc-pin tests only if doc counts/citations change.
-- `AGENTS.md` / `docs/*` only if we add guidance about regenerating the matrix (optional).
+- Case success = 1 when output matches expected behavior for that case.
+- Tool-call case (`ExpectedClarification == false`): structurally valid tool-call response AND predicted `LogTime` calls exactly match expected calls as a multiset of `(ticket, hours, date)` with correct count.
+- Clarification case (`ExpectedClarification == true`): clarification AND no `LogTime` tool call.
+- Otherwise 0.
+
+## Proposed changes
+
+1. **`samples/NivaraFineTuning/WorklogSftEvaluator.cs` — `WorklogEvalMetrics`**
+   - Add additive counters/rate: `CaseSuccessCorrect` (int) and `CaseSuccessTotal` (int) as positional params at the end with defaults (`= 0`) to preserve existing positional construction/JSON deserialization.
+   - Add derived `CaseSuccessRate => CaseSuccessTotal == 0 ? 0 : (double)CaseSuccessCorrect / CaseSuccessTotal`.
+   - Preserve all existing JSON fields/semantics unchanged.
+
+2. **`WorklogSftEvaluator.Evaluate`**
+   - Track `caseOk` per example.
+   - Clarification case: success when `predClar` is true (and by definition no parsed tool calls).
+   - Tool-call case: success when `predCalls.Count > 0 && exactCount && AllTuplesMatch(expected.ExpectedCalls, predCalls)` (exact tuple multiset + correct count; structurally valid tool-call response).
+   - `caseTotal = total` (every case scored); increment `caseOk` on success.
+   - Return metrics including case-success counters.
+
+3. **`WorklogEvalMetrics.ToReport()`**
+   - Lead with case success line: `case_success={CaseSuccessCorrect}/{CaseSuccessTotal} ({CaseSuccessRate:P1})`.
+   - Keep existing component breakdown lines after it.
+
+4. **`samples/NivaraFineTuning/Program.cs` (minimal, metric-surfacing only)**
+   - Add `case_success` to `FormatWorklogEvalDeltas` (headline first) so ft-eval/ft-lora delta output includes the new headline.
+   - Add `case_success` delta to the two inline delta blocks (ft-lora CPU eval path, ft-eval CPU path) for consistency.
+   - No provenance/CLI shape changes (out of scope per issue).
+
+5. **Tests — `tests/Nivara.Tests/FineTuning/WorklogSftEvaluatorTests.cs`**
+   - Extend existing perfect-prediction test to assert case-success counters/rate.
+   - Add case-success failure case: wrong field on tool-call case => case success 0.
+   - Add clarification case success/failure (clarification expected but tool call predicted; clarification predicted correctly).
+   - Add multi-ticket case: exact match => success; missing/wrong count/field => failure.
+   - Add malformed tool-call case (missing params / bad hours) => no parsed call => case failure for tool-call expectation.
+   - Do not weaken existing tests.
+
+6. **`tests/Nivara.Tests/FineTuning/LoraSftRunReportTests.cs`**
+   - Update positional constructions only as needed to remain compatible (defaults should keep them compiling) and/or add an assertion that case-success fields round-trip when present. Keep existing assertions intact.
 
 ## Verification steps
-- Build: `dotnet build Nivara.slnx -c Release` (or Debug as convenient) — verify sample + solution build.
-- Run generator locally and confirm deterministic output.
-- Run updater script and confirm README markers updated.
-- Targeted tests: `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~InferenceCliArgumentTests"` (ask before running if long; but this is targeted).
-- Also consider running the docs snippet gate / docs tests if README changes affect them: `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~Nivara.Tests.Docs"` (per AGENTS guidance when docs change). Ask before running.
-- Manual sanity: compare generated matrix against key cases in `InferenceCliArgumentTests.cs`.
 
-## Planned commits (iterative)
-1. `docs: plan NivaraInference matrix generation in TODO.md`
-2. `feat(samples): add deterministic support-matrix generator for NivaraInference`
-3. `docs(samples): embed generated NivaraInference matrix in README via markers`
-4. `chore(scripts): add updater for NivaraInference matrix README block` (if added)
-5. Any fix commits discovered during review/testing
+- `dotnet build Nivara.slnx -c Release`
+- (ask before running) `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~WorklogSftEvaluatorTests"`
+- (ask before running) `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~WorklogSftEvaluatorTests|FullyQualifiedName~LoraSftRunReportTests|FullyQualifiedName~WorklogSftGenerationTests"`
+- `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore`
+- Review branch diff; revise DocsCoveragePins only if required (no docs/citation changes expected).
+
+## Planned commits
+
+1. `docs: plan worklog case-success metric (issue 1672)`
+2. `feat(samples): add worklog case-success eval metric`
+3. `test(finetuning): cover worklog case-success metric`
+4. (if needed) fix/format follow-ups
+5. `docs: remove TODO.md — plan executed` (only after G2 review clears)
+
+## Blast radius
+
+- `samples/NivaraFineTuning/WorklogSftEvaluator.cs` — `WorklogEvalMetrics` record shape (additive) + `Evaluate` + `ToReport`. Directly consumed by `WorklogSftGeneration.Evaluate`, `Program.cs` (ft-eval/ft-lora CPU+Silk paths), `LoraSftRunReport` (typed `BaseWorklogMetrics`/`AdaptedWorklogMetrics`).
+- `samples/NivaraFineTuning/Program.cs` — delta formatting only (small, local).
+- `samples/NivaraFineTuning/LoraSftRunReport.cs` — no code change expected; JSON/markdown already carry the metric object/string.
+- Tests: `WorklogSftEvaluatorTests`, `LoraSftRunReportTests` (compat), `WorklogSftGenerationTests` unaffected.
+- No `src/` library changes. No docs/citations changes. No DocsCoveragePins impact expected.
+
+## Grounding / G1 notes
+
+- Grounded codebase via code-memory MCP (symbol lookup + `Evaluate` dependency/relationship graph): `Evaluate` depends on `FromExample/ParseLogTimeCalls/IsClarification/AllFieldMatches/AllTuplesMatch/DetectConvention/ConventionSatisfied` and constructs `WorklogEvalMetrics`. Consumers: `WorklogSftGeneration.Evaluate`, Program ft-eval/ft-lora paths, report model.
+- Metric definition confirmed against issue #1672 and `docs/plan/FINETUNING-EVALS.md` (W0/W1). No ambiguous product decision remains; definition is explicit.
+- .NET/runtime risk: positional record parameter defaults and System.Text.Json deserialization for additive fields — low risk; defaulted positional params keep source compat, and missing JSON fields deserialize to defaults for value types. Will confirm with build/tests.
+- No new/unstable .NET tensor/half/bfloat16 API usage.
+- Red flags/decisions needing human: none identified. If implementation reveals a compat break in existing positional construction or JSON behavior, stop and escalate.
 
 ## GitHub issues log
-- [ ] (none yet) — will create immediately if deferred work/concerns found during implementation.
+
+- [ ] #1672 — worklog case-success metric (W1) (this task)
+- [ ] (add discoveries here immediately during execution)
+
+Reminder: as each task executes, if you find deferred work or a concern, create a GitHub issue immediately (`gh issue create --repo khurram-uworx/Nivara`) and record its number in the log — don't rely on memory or wait until the end of the plan.
