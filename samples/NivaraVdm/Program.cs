@@ -1,0 +1,195 @@
+using CommunityToolkit.VectorData.InMemory;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.VectorData;
+using Nivara.Samples.Vdm;
+using TypeSafeAI;
+
+Console.WriteLine("=== NivaraVdm — Venn-style Vector Decision Model (MEAI + MEVD + AutoDiff + TypeSafe) ===\n");
+
+// 1) MEAI embedder (pluggable). Default: deterministic hash embedder (no weights).
+//    Swap with MiniLM: MiniLMEmbedder.CreateGenerator(modelDir, useSilk) or any IEmbeddingGenerator.
+const int dimensions = 64;
+IEmbeddingGenerator<string, Embedding<float>> embedder = new HashEmbeddingGenerator(dimensions);
+var profile = new EmbeddingProfile("nivara-hash-v1", "local", dimensions, "text-bag");
+
+// 2) MEVD vector store (app-owned outcome store). InMemory connector here; same MEVD API works with real connectors.
+var vectorStore = new InMemoryVectorStore(new() { EmbeddingGenerator = embedder });
+var collection = vectorStore.GetCollection<string, OutcomeRecord>("outcomes");
+await collection.EnsureCollectionExistsAsync();
+
+var store = new OutcomeStore(collection, embedder, profile);
+await store.EnsureReadyAsync();
+
+// 3) Seed past cases (Venn "historical cases" / outcome store).
+var seeds = new (string key, string option, double outcome, string text)[]
+{
+    ("acct-1", "account", 1.0, "I cannot sign in to my account password reset"),
+    ("acct-2", "account", 1.0, "locked out of account two factor auth"),
+    ("acct-3", "account", 0.8, "username not recognized login issue"),
+    ("bill-1", "billing", 1.0, "charged twice on my invoice payment"),
+    ("bill-2", "billing", 0.9, "refund for duplicate card charge"),
+    ("bill-3", "billing", 0.7, "billing address wrong on receipt"),
+    ("ship-1", "shipping", 1.0, "package not delivered tracking stuck"),
+    ("ship-2", "shipping", 0.9, "wrong item shipped to my address"),
+    ("ship-3", "shipping", 0.8, "delivery delayed missing box"),
+};
+
+foreach (var s in seeds)
+{
+    await collection.UpsertAsync(new OutcomeRecord
+    {
+        Key = s.key,
+        Option = s.option,
+        Outcome = s.outcome,
+        EvidenceId = s.key,
+        Text = s.text,
+        Profile = profile.Tag,
+        Vector = await store.EmbedAsync(s.text)
+    });
+}
+Console.WriteLine($"Seeded {seeds.Length} outcome records into MEVD collection '{collection.Name}'.");
+Console.WriteLine($"Profile/tag: {profile.Tag}\n");
+
+var options = new[] { "account", "billing", "shipping" };
+
+// 4) Nearest-outcome decision (MEVD search + Nivara reduction) — no trained head.
+string query = "I was billed twice and need a refund";
+Console.WriteLine($"Query: \"{query}\"\n");
+var nearest = await store.DecideNearestOutcomeAsync(query, options, k: 3, minSupport: 1, goal: "maximize");
+PrintNearestOutcome(nearest);
+
+// 5) Train a Venn-VDM-like linear choice head with AutoDiff (frozen reader).
+Console.WriteLine("Training VdmLinearChoiceHead (AutoDiff, frozen MEAI reader)...");
+var head = new VdmLinearChoiceHead(dimensions, options, learningRate: 0.05f);
+var examples = new List<LabeledExample>();
+foreach (var s in seeds)
+    examples.Add(new LabeledExample(await store.EmbedAsync(s.text), s.option));
+var summary = head.Train(examples, epochs: 300);
+Console.WriteLine($"  epochs={summary.Epochs} examples={summary.ExampleCount} finalLoss={summary.FinalLoss:F6}\n");
+
+var queryEmbedding = await store.EmbedAsync(query);
+var headDecision = head.Predict(queryEmbedding);
+PrintHeadDecision(headDecision);
+
+if (args.Contains("--no-serve"))
+{
+    Console.WriteLine("--no-serve: demo complete.");
+    return;
+}
+
+// 6) Expose as TypeSafe-compatible /v1/systemone endpoint.
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddSingleton(store);
+builder.Services.AddSingleton(head);
+builder.Services.AddSingleton(options);
+var app = builder.Build();
+
+app.MapGet("/", () => Results.Ok(new { name = "NivaraVdm", endpoint = "POST /v1/systemone", model = "nivara-vdm" }));
+
+app.MapPost("/v1/systemone", async (HttpRequest http) =>
+{
+    // Accept TypeSafe SystemOne-shaped JSON. We parse minimally to stay compatible with the TypeSafe wire contract.
+    using var doc = await System.Text.Json.JsonDocument.ParseAsync(http.Body);
+    var root = doc.RootElement;
+    string stateText = root.TryGetProperty("state", out var stateEl)
+        ? (stateEl.ValueKind == System.Text.Json.JsonValueKind.String ? stateEl.GetString() ?? "" : stateEl.ToString())
+        : "";
+
+    var answers = new Dictionary<string, object?>();
+    if (root.TryGetProperty("questions", out var questionsEl) && questionsEl.ValueKind == System.Text.Json.JsonValueKind.Object)
+    {
+        foreach (var q in questionsEl.EnumerateObject())
+        {
+            var qType = q.Value.TryGetProperty("type", out var t) ? t.GetString() : "choice";
+            if (string.Equals(qType, "choice", StringComparison.OrdinalIgnoreCase))
+            {
+                var qOptions = options.ToList();
+                if (q.Value.TryGetProperty("criteria", out var criteria) && criteria.ValueKind == System.Text.Json.JsonValueKind.Object)
+                {
+                    qOptions = criteria.EnumerateObject().Select(p => p.Name).Where(n => n != "no_match").ToList();
+                    if (qOptions.Count == 0) qOptions = options.ToList();
+                }
+
+                var embedding = await store.EmbedAsync(stateText);
+                VdmChoiceDecision decision;
+                if (qOptions.Count == head.Options.Count && qOptions.All(o => head.Options.Contains(o)))
+                    decision = head.Predict(embedding);
+                else
+                    decision = NearestToChoice(await store.DecideNearestOutcomeAsync(embedding, qOptions, k: 3, minSupport: 1));
+
+                answers[q.Name] = new
+                {
+                    type = "choice",
+                    choice = decision.Choice,
+                    confidence = decision.Confidence,
+                    probabilities = decision.Probabilities,
+                    venn = new { calibrated = decision.Calibrated, none_probability = decision.NoneProbability, abstained = decision.Abstained }
+                };
+            }
+            else
+            {
+                answers[q.Name] = new { type = qType ?? "unknown", error = "unsupported question type in this sample" };
+            }
+        }
+    }
+
+    return Results.Json(new
+    {
+        model = root.TryGetProperty("model", out var m) ? m.GetString() : "nivara-vdm",
+        state = stateText,
+        answers
+    });
+});
+
+Console.WriteLine("TypeSafe endpoint: POST /v1/systemone");
+Console.WriteLine("Starting server on http://localhost:5080 (Ctrl+C to stop).");
+Console.WriteLine("Example:");
+Console.WriteLine("  curl -X POST http://localhost:5080/v1/systemone -H \"Content-Type: application/json\" -d \"{\\\"model\\\":\\\"nivara-vdm\\\",\\\"state\\\":\\\"I cannot sign in\\\",\\\"questions\\\":{\\\"team\\\":{\\\"type\\\":\\\"choice\\\",\\\"criteria\\\":{\\\"account\\\":\\\"login\\\",\\\"billing\\\":\\\"payments\\\",\\\"shipping\\\":\\\"delivery\\\"}}}}\"");
+Console.WriteLine();
+
+app.Urls.Add("http://localhost:5080");
+app.Run();
+
+static void PrintNearestOutcome(NearestOutcomeDecision decision)
+{
+    Console.WriteLine("Nearest-outcome decision (MEVD search + Nivara reduction):");
+    Console.WriteLine($"  answer: {decision.Answer}  goal={decision.Goal}  k={decision.K}  minSupport={decision.MinSupport}");
+    foreach (var (option, summary) in decision.Options)
+    {
+        Console.WriteLine($"  - {option}: mean={summary.MeanOutcome?.ToString("F3") ?? "null"} count={summary.Count} spread={summary.Spread?.ToString("F3") ?? "null"} meanDistance={summary.MeanDistance?.ToString("F3") ?? "null"} supported={summary.Supported} evidence=[{string.Join(", ", summary.EvidenceIds)}]");
+    }
+    Console.WriteLine();
+}
+
+static void PrintHeadDecision(VdmChoiceDecision decision)
+{
+    Console.WriteLine("Trained head decision (AutoDiff linear choice family):");
+    Console.WriteLine($"  choice: {decision.Choice}  confidence={decision.Confidence:F3}  abstained={decision.Abstained}  noneP={decision.NoneProbability:F3}  calibrated={decision.Calibrated}");
+    foreach (var (option, p) in decision.Probabilities)
+        Console.WriteLine($"  - {option}: p={p:F3}");
+    Console.WriteLine();
+}
+
+static VdmChoiceDecision NearestToChoice(NearestOutcomeDecision nearest)
+{
+    var probs = new Dictionary<string, double>(StringComparer.Ordinal);
+    double total = 0;
+    foreach (var (option, s) in nearest.Options)
+    {
+        var score = s.MeanOutcome ?? 0;
+        var v = Math.Max(0, score) * Math.Max(1, s.Count);
+        probs[option] = v;
+        total += v;
+    }
+    if (total <= 0)
+    {
+        var uniform = 1.0 / Math.Max(1, nearest.Options.Count);
+        foreach (var k in nearest.Options.Keys) probs[k] = uniform;
+    }
+    else
+    {
+        foreach (var k in probs.Keys.ToList()) probs[k] /= total;
+    }
+    var best = probs.OrderByDescending(kv => kv.Value).First();
+    return new VdmChoiceDecision(best.Key, best.Value, probs, 0, false, false);
+}
