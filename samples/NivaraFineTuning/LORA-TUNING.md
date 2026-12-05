@@ -47,7 +47,7 @@ dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-lora \
   --rank 8 --alpha 16 --targets q,v --seed 42 --out-dir out/worklog-lora
 ```
 
-Key options: `--template qwen|smollm`, `--rank`, `--alpha`, `--targets q,k,v,o,ffn`, `--patience` (early stopping, 0=disabled), `--min-delta`, `--grad-accum`, `--max-examples`, `--max-len`, `--seed`, `--log-every`, `--max-memory` (advisory memory budget in bytes, reported in the artifact; not a hard cap), `--eval`/`--no-eval` (run base vs adapted eval during ft-lora; default on).
+Key options: `--template qwen|smollm`, `--rank`, `--alpha`, `--targets q,k,v,o,ffn`, `--patience` (early stopping, 0=disabled), `--min-delta`, `--grad-accum`, `--max-examples`, `--max-len`, `--seed`, `--log-every`, `--max-memory` (advisory memory budget in bytes, reported in the artifact; not a hard cap), `--eval`/`--no-eval` (run base vs adapted eval during ft-lora; default on), `--precision native|f32|bf16|fp16` (default for ft-lora/ft-eval: `native` = BF16 storage + F32 compute; `f32` = full float32; `bf16` alias of native for qwen/smollm; `fp16` rejected for SmolLM/Qwen; Silk ft-* requires native/bf16).
 
 ### SmolLM verification path
 
