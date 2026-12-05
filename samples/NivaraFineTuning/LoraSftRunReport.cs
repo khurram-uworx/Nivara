@@ -129,6 +129,27 @@ public sealed class LoraSftRunReport
     [JsonPropertyName("evalElapsedMs")]
     public long EvalElapsedMs { get; set; }
 
+    [JsonPropertyName("datasetPath")]
+    public string? DatasetPath { get; set; }
+
+    [JsonPropertyName("datasetName")]
+    public string? DatasetName { get; set; }
+
+    [JsonPropertyName("datasetProvenanceHash")]
+    public string? DatasetProvenanceHash { get; set; }
+
+    [JsonPropertyName("decodeMode")]
+    public string? DecodeMode { get; set; }
+
+    [JsonPropertyName("evalMaxNewTokens")]
+    public int? EvalMaxNewTokens { get; set; }
+
+    [JsonPropertyName("timestampUtc")]
+    public string? TimestampUtc { get; set; }
+
+    [JsonPropertyName("commandLine")]
+    public string? CommandLine { get; set; }
+
     public static JsonSerializerOptions SerializerOptions { get; } = new() { WriteIndented = true };
 
     public void Save(string path)
@@ -152,6 +173,17 @@ public sealed class LoraSftRunReport
         var sb = new System.Text.StringBuilder();
         sb.AppendLine($"# LoRA SFT Run Report");
         sb.AppendLine();
+        sb.AppendLine("## Summary");
+        sb.AppendLine();
+        var baseHeadline = FormatCaseSuccessHeadline("Tool-call/behavior success (base)", BaseWorklogMetrics);
+        var adaptedHeadline = FormatCaseSuccessHeadline("Tool-call/behavior success (adapted)", AdaptedWorklogMetrics);
+        var deltaHeadline = FormatCaseSuccessDelta(BaseWorklogMetrics, AdaptedWorklogMetrics);
+        if (baseHeadline is not null) sb.AppendLine($"- **{baseHeadline}**");
+        if (adaptedHeadline is not null) sb.AppendLine($"- **{adaptedHeadline}**");
+        if (deltaHeadline is not null) sb.AppendLine($"- **{deltaHeadline}**");
+        if (baseHeadline is null && adaptedHeadline is null)
+            sb.AppendLine("- No eval case-success metrics recorded.");
+        sb.AppendLine();
         sb.AppendLine($"- **Mode:** {Mode}");
         sb.AppendLine($"- **Backend:** {Backend}");
         sb.AppendLine($"- **Device:** {Device}");
@@ -165,6 +197,16 @@ public sealed class LoraSftRunReport
         sb.AppendLine($"- **Seed:** {Seed}");
         sb.AppendLine($"- **Train examples:** {TrainExamples}");
         sb.AppendLine($"- **Val examples:** {ValExamples}");
+        sb.AppendLine();
+        sb.AppendLine("## Provenance");
+        sb.AppendLine();
+        sb.AppendLine($"- **Dataset path:** {DatasetPath ?? "(none)"}");
+        sb.AppendLine($"- **Dataset name:** {DatasetName ?? "(none)"}");
+        sb.AppendLine($"- **Dataset provenance hash:** {DatasetProvenanceHash ?? "(none)"}");
+        sb.AppendLine($"- **Decode mode:** {DecodeMode ?? "(none)"}");
+        sb.AppendLine($"- **Eval max new tokens:** {(EvalMaxNewTokens.HasValue ? EvalMaxNewTokens.Value.ToString() : "(none)")}");
+        sb.AppendLine($"- **Timestamp (UTC):** {TimestampUtc ?? "(none)"}");
+        sb.AppendLine($"- **Command:** {(string.IsNullOrWhiteSpace(CommandLine) ? "(none)" : CommandLine)}");
         sb.AppendLine();
         sb.AppendLine("## Parameters");
         sb.AppendLine();
@@ -251,6 +293,49 @@ public sealed class LoraSftRunReport
         using var sha = SHA256.Create();
         using var stream = File.OpenRead(path);
         return Convert.ToHexString(sha.ComputeHash(stream)).ToLowerInvariant();
+    }
+
+    public static string? TryReadDatasetProvenanceHash(string? datasetPath)
+    {
+        if (string.IsNullOrWhiteSpace(datasetPath)) return null;
+
+        try
+        {
+            string? dir = File.Exists(datasetPath)
+                ? Path.GetDirectoryName(Path.GetFullPath(datasetPath))
+                : (Directory.Exists(datasetPath) ? Path.GetFullPath(datasetPath) : Path.GetDirectoryName(Path.GetFullPath(datasetPath)));
+            if (string.IsNullOrWhiteSpace(dir)) return null;
+
+            var provenancePath = Path.Combine(dir, "provenance.json");
+            if (!File.Exists(provenancePath)) return null;
+
+            using var doc = JsonDocument.Parse(File.ReadAllText(provenancePath));
+            if (doc.RootElement.TryGetProperty("provenanceHash", out var hashProp) && hashProp.ValueKind == JsonValueKind.String)
+            {
+                var value = hashProp.GetString();
+                return string.IsNullOrWhiteSpace(value) ? null : value;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
+        {
+            return null;
+        }
+
+        return null;
+    }
+
+    public static string? FormatCaseSuccessHeadline(string label, WorklogEvalMetrics? metrics)
+    {
+        if (metrics is null) return null;
+        return $"{label}: {metrics.CaseSuccessCorrect}/{metrics.CaseSuccessTotal} ({metrics.CaseSuccessRate:P1})";
+    }
+
+    public static string? FormatCaseSuccessDelta(WorklogEvalMetrics? baseMetrics, WorklogEvalMetrics? adaptedMetrics)
+    {
+        if (baseMetrics is null || adaptedMetrics is null) return null;
+        double deltaPp = (adaptedMetrics.CaseSuccessRate - baseMetrics.CaseSuccessRate) * 100.0;
+        string sign = deltaPp > 0 ? "+" : "";
+        return $"Delta: {sign}{deltaPp:0.0} pp ({baseMetrics.CaseSuccessRate:P1} -> {adaptedMetrics.CaseSuccessRate:P1})";
     }
 }
 

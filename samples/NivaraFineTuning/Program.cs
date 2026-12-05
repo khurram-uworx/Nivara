@@ -54,6 +54,7 @@ sealed record CliArgs
     public string BaseDate { get; init; } = "2026-07-19";
     public string TrainingCheckpointPath { get; init; } = "";
     public string ResumeFromTrainingCheckpoint { get; init; } = "";
+    public string PerCaseOut { get; init; } = "";
 
     public static CliArgs Parse(string[] args)
     {
@@ -92,6 +93,7 @@ sealed record CliArgs
         string baseDate = "2026-07-19";
         string trainingCheckpointPath = "";
         string resumeFromTrainingCheckpoint = "";
+        string perCaseOut = "";
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -203,6 +205,9 @@ sealed record CliArgs
                 case "--base-date" when i + 1 < args.Length:
                     baseDate = args[++i];
                     break;
+                case "--per-case-out" when i + 1 < args.Length:
+                    perCaseOut = args[++i];
+                    break;
                 case "--help":
                 case "-h":
                     PrintHelp();
@@ -252,7 +257,8 @@ sealed record CliArgs
             ValRatio = valRatio,
             BaseDate = baseDate,
             TrainingCheckpointPath = trainingCheckpointPath,
-            ResumeFromTrainingCheckpoint = resumeFromTrainingCheckpoint
+            ResumeFromTrainingCheckpoint = resumeFromTrainingCheckpoint,
+            PerCaseOut = perCaseOut
         };
     }
 
@@ -284,6 +290,7 @@ LoRA SFT options:
   --test-data     JSONL test data path
   --out-dir       Output directory for adapters/reports
   --adapter       Adapter file path
+  --per-case-out  Optional per-case eval JSONL output path
   --template      qwen|smollm (default: qwen)
   --rank          LoRA rank (default: 8)
   --alpha         LoRA alpha (default: 16)
@@ -1030,30 +1037,26 @@ static class Program
                 var (model, _, _) = LlamaLoader.LoadModel<float, float>(modelDir, qwen: qwen, requiresGrad: false);
                 model.Eval();
                 var stopIds = WorklogSftGeneration.GetStopTokenIds(tokenizer, cli.Template);
-                baseMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds);
+                bool hasAdapterPath = !string.IsNullOrWhiteSpace(result.AdapterPath);
+                string? basePerCaseOut = string.IsNullOrWhiteSpace(cli.PerCaseOut) ? null : (hasAdapterPath ? PerCasePath(cli.PerCaseOut, "base") : cli.PerCaseOut);
+                string? adaptedPerCaseOut = string.IsNullOrWhiteSpace(cli.PerCaseOut) ? null : (hasAdapterPath ? PerCasePath(cli.PerCaseOut, "adapted") : null);
+                baseMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds, basePerCaseOut);
 
                 if (adaptedMetrics is null && !string.IsNullOrWhiteSpace(result.AdapterPath))
                 {
                     var adapters = model.AttachLora(ParseTargets(cli.Targets), cli.Rank, cli.Alpha);
                     LoadCpuAdapterBundle(result.AdapterPath, adapters);
-                    adaptedMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds);
+                    adaptedMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds, adaptedPerCaseOut);
                 }
 
                 if (adaptedMetrics is not null)
-                {
-                    evalDeltas =
-                        $"case_success:    {adaptedMetrics.CaseSuccessRate - baseMetrics.CaseSuccessRate:+0.0%;-0.0%;0%}\n" +
-                        $"valid_structure: {adaptedMetrics.ValidStructureRate - baseMetrics.ValidStructureRate:+0.0%;-0.0%;0%}\n" +
-                        $"ticket:          {adaptedMetrics.TicketAccuracy - baseMetrics.TicketAccuracy:+0.0%;-0.0%;0%}\n" +
-                        $"hours:           {adaptedMetrics.HoursAccuracy - baseMetrics.HoursAccuracy:+0.0%;-0.0%;0%}\n" +
-                        $"date:            {adaptedMetrics.DateAccuracy - baseMetrics.DateAccuracy:+0.0%;-0.0%;0%}\n" +
-                        $"convention:      {adaptedMetrics.ConventionAccuracy - baseMetrics.ConventionAccuracy:+0.0%;-0.0%;0%}";
-                }
+                    evalDeltas = FormatWorklogEvalDeltas(baseMetrics, adaptedMetrics);
 
-                Console.WriteLine(baseMetrics.ToReport("Base (ft-lora eval)"));
+                PrintWorklogEvalSummary(baseMetrics, adaptedMetrics);
+                Console.WriteLine(baseMetrics.ToReport("Base (ft-lora eval, component breakdown)"));
                 if (adaptedMetrics is not null)
                 {
-                    Console.WriteLine(adaptedMetrics.ToReport("LoRA-adapted (ft-lora eval)"));
+                    Console.WriteLine(adaptedMetrics.ToReport("LoRA-adapted (ft-lora eval, component breakdown)"));
                     Console.WriteLine(evalDeltas);
                 }
             }
@@ -1114,6 +1117,13 @@ static class Program
             BaseWorklogMetrics = baseMetrics,
             AdaptedWorklogMetrics = adaptedMetrics,
             EvalElapsedMs = result.EvalElapsedMs,
+            DatasetPath = valData,
+            DatasetName = Path.GetFileName(valData),
+            DatasetProvenanceHash = LoraSftRunReport.TryReadDatasetProvenanceHash(valData),
+            DecodeMode = (baseMetrics is not null || adaptedMetrics is not null) ? "greedy" : null,
+            EvalMaxNewTokens = cli.Eval ? cli.MaxNewTokens : null,
+            TimestampUtc = DateTime.UtcNow.ToString("o"),
+            CommandLine = string.Join(' ', Environment.GetCommandLineArgs()),
         };
         var cpuReportPath = Path.Combine(outDir, "ft-lora-report.json");
         cpuReport.Save(cpuReportPath);
@@ -1358,6 +1368,13 @@ static class Program
                 BaseWorklogMetrics = baseMetrics,
                 AdaptedWorklogMetrics = adaptedMetrics,
                 EvalElapsedMs = evalElapsedMs,
+                DatasetPath = valData,
+                DatasetName = Path.GetFileName(valData),
+                DatasetProvenanceHash = LoraSftRunReport.TryReadDatasetProvenanceHash(valData),
+                DecodeMode = (baseMetrics is not null || adaptedMetrics is not null) ? "greedy" : null,
+                EvalMaxNewTokens = cli.Eval ? cli.MaxNewTokens : null,
+                TimestampUtc = DateTime.UtcNow.ToString("o"),
+                CommandLine = string.Join(' ', Environment.GetCommandLineArgs()),
                 ParityStatus = "CPU/Silk parity confirmed by controlled synthetic GPU-gated tests; real-checkpoint forward+loss smoke scaffolded.",
             };
             var silkReportPath = Path.Combine(outDir, "ft-lora-report.json");
@@ -1504,22 +1521,25 @@ static class Program
         model.Eval();
 
         var stopIds = WorklogSftGeneration.GetStopTokenIds(tokenizer, cli.Template);
-        var baseMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds);
-        Console.WriteLine(baseMetrics.ToReport("Base"));
+        bool hasAdapter = !string.IsNullOrWhiteSpace(cli.AdapterPath);
+        string? basePerCaseOut = string.IsNullOrWhiteSpace(cli.PerCaseOut) ? null : (hasAdapter ? PerCasePath(cli.PerCaseOut, "base") : cli.PerCaseOut);
+        string? adaptedPerCaseOut = string.IsNullOrWhiteSpace(cli.PerCaseOut) ? null : (hasAdapter ? PerCasePath(cli.PerCaseOut, "adapted") : null);
+        var baseMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds, basePerCaseOut);
 
         WorklogEvalMetrics? adaptedMetrics = null;
-        if (!string.IsNullOrWhiteSpace(cli.AdapterPath))
+        if (hasAdapter)
         {
             var adapters = model.AttachLora(ParseTargets(cli.Targets), cli.Rank, cli.Alpha);
-            LoadCpuAdapterBundle(cli.AdapterPath, adapters);
-            adaptedMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds);
-            Console.WriteLine(adaptedMetrics.ToReport("LoRA-adapted"));
-            Console.WriteLine($"Delta case_success:    {adaptedMetrics.CaseSuccessRate - baseMetrics.CaseSuccessRate:+0.0%;-0.0%;0%}");
-            Console.WriteLine($"Delta valid_structure: {adaptedMetrics.ValidStructureRate - baseMetrics.ValidStructureRate:+0.0%;-0.0%;0%}");
-            Console.WriteLine($"Delta ticket:          {adaptedMetrics.TicketAccuracy - baseMetrics.TicketAccuracy:+0.0%;-0.0%;0%}");
-            Console.WriteLine($"Delta hours:           {adaptedMetrics.HoursAccuracy - baseMetrics.HoursAccuracy:+0.0%;-0.0%;0%}");
-            Console.WriteLine($"Delta date:            {adaptedMetrics.DateAccuracy - baseMetrics.DateAccuracy:+0.0%;-0.0%;0%}");
-            Console.WriteLine($"Delta convention:      {adaptedMetrics.ConventionAccuracy - baseMetrics.ConventionAccuracy:+0.0%;-0.0%;0%}");
+            LoadCpuAdapterBundle(cli.AdapterPath!, adapters);
+            adaptedMetrics = WorklogSftGeneration.Evaluate(model, tokenizer, testRows, cli.Template, cli.MaxNewTokens, stopIds, adaptedPerCaseOut);
+        }
+
+        PrintWorklogEvalSummary(baseMetrics, adaptedMetrics);
+        Console.WriteLine(baseMetrics.ToReport("Base (component breakdown)"));
+        if (adaptedMetrics is not null)
+        {
+            Console.WriteLine(adaptedMetrics.ToReport("LoRA-adapted (component breakdown)"));
+            Console.WriteLine(FormatWorklogEvalDeltas(baseMetrics, adaptedMetrics));
         }
 
         var evalReport = new LoraSftRunReport
@@ -1549,12 +1569,14 @@ static class Program
             AdaptedMetrics = adaptedMetrics?.ToReport("LoRA-adapted").Trim(),
             BaseWorklogMetrics = baseMetrics,
             AdaptedWorklogMetrics = adaptedMetrics,
-            EvalDeltas = adaptedMetrics is null ? null :
-                $"valid_structure: {adaptedMetrics.ValidStructureRate - baseMetrics.ValidStructureRate:+0.0%;-0.0%;0%}\n" +
-                $"ticket:          {adaptedMetrics.TicketAccuracy - baseMetrics.TicketAccuracy:+0.0%;-0.0%;0%}\n" +
-                $"hours:           {adaptedMetrics.HoursAccuracy - baseMetrics.HoursAccuracy:+0.0%;-0.0%;0%}\n" +
-                $"date:            {adaptedMetrics.DateAccuracy - baseMetrics.DateAccuracy:+0.0%;-0.0%;0%}\n" +
-                $"convention:      {adaptedMetrics.ConventionAccuracy - baseMetrics.ConventionAccuracy:+0.0%;-0.0%;0%}",
+            EvalDeltas = adaptedMetrics is null ? null : FormatWorklogEvalDeltas(baseMetrics, adaptedMetrics),
+            DatasetPath = testData,
+            DatasetName = Path.GetFileName(testData),
+            DatasetProvenanceHash = LoraSftRunReport.TryReadDatasetProvenanceHash(testData),
+            DecodeMode = "greedy",
+            EvalMaxNewTokens = cli.MaxNewTokens,
+            TimestampUtc = DateTime.UtcNow.ToString("o"),
+            CommandLine = string.Join(' ', Environment.GetCommandLineArgs()),
         };
         var evalReportPath = Path.Combine(string.IsNullOrWhiteSpace(cli.OutDir) ? Path.GetDirectoryName(cli.AdapterPath) ?? "." : cli.OutDir, "ft-eval-report.json");
         var evalMdPath = Path.Combine(string.IsNullOrWhiteSpace(cli.OutDir) ? Path.GetDirectoryName(cli.AdapterPath) ?? "." : cli.OutDir, "ft-eval-report.md");
@@ -1620,7 +1642,7 @@ static class Program
                 return RunFtEvalSilkWithSession(cli, tokenizer, testRows, stopIds, config.MaxPositionEmbeddings,
                     session.DeviceDescription, "qwen2.5-0.5b-instruct",
                     session.ForwardPrefillArgmax, session.ForwardCachedArgmax, session.ResetCache,
-                    session.LoadAdapterBundle);
+                    session.LoadAdapterBundle, testData);
             }
         }
         else
@@ -1654,7 +1676,7 @@ static class Program
                 return RunFtEvalSilkWithSession(cli, tokenizer, testRows, stopIds, config.MaxPositionEmbeddings,
                     session.DeviceDescription, "smollm",
                     session.ForwardPrefillArgmax, session.ForwardCachedArgmax, session.ResetCache,
-                    session.LoadAdapterBundle);
+                    session.LoadAdapterBundle, testData);
             }
         }
     }
@@ -1670,11 +1692,12 @@ static class Program
         Func<int[], int> prefillArgmax,
         Func<int, int, int> cachedArgmax,
         Action resetCache,
-        Action<string> loadAdapterBundle)
+        Action<string> loadAdapterBundle,
+        string datasetPath)
     {
         var (baseMetrics, adaptedMetrics, evalDeltas) = EvaluateSilkWorklogGeneration(
             cli, tokenizer, testRows, stopIds, maxSequenceLength,
-            prefillArgmax, cachedArgmax, resetCache, loadAdapterBundle, cli.AdapterPath);
+            prefillArgmax, cachedArgmax, resetCache, loadAdapterBundle, cli.AdapterPath, cli.PerCaseOut);
 
         var evalReport = new LoraSftRunReport
         {
@@ -1704,6 +1727,13 @@ static class Program
             BaseWorklogMetrics = baseMetrics,
             AdaptedWorklogMetrics = adaptedMetrics,
             EvalDeltas = evalDeltas,
+            DatasetPath = datasetPath,
+            DatasetName = Path.GetFileName(datasetPath),
+            DatasetProvenanceHash = LoraSftRunReport.TryReadDatasetProvenanceHash(datasetPath),
+            DecodeMode = "greedy",
+            EvalMaxNewTokens = cli.MaxNewTokens,
+            TimestampUtc = DateTime.UtcNow.ToString("o"),
+            CommandLine = string.Join(' ', Environment.GetCommandLineArgs()),
         };
         var evalReportPath = Path.Combine(string.IsNullOrWhiteSpace(cli.OutDir) ? Path.GetDirectoryName(cli.AdapterPath) ?? "." : cli.OutDir, "ft-eval-report.json");
         var evalMdPath = Path.Combine(string.IsNullOrWhiteSpace(cli.OutDir) ? Path.GetDirectoryName(cli.AdapterPath) ?? "." : cli.OutDir, "ft-eval-report.md");
@@ -1724,35 +1754,66 @@ static class Program
         Func<int, int, int> cachedArgmax,
         Action resetCache,
         Action<string> loadAdapterBundle,
-        string? adapterPath)
+        string? adapterPath,
+        string? perCaseOut = null)
     {
         int[] Generate(int[] promptIds) => WorklogSftGeneration.GenerateGreedyCached(
             prefillArgmax, cachedArgmax, resetCache, promptIds, cli.MaxNewTokens, stopIds, maxSequenceLength);
 
-        var baseMetrics = WorklogSftGeneration.Evaluate(tokenizer, evalRows, cli.Template, cli.MaxNewTokens, Generate, stopIds);
-        Console.WriteLine(baseMetrics.ToReport("Base"));
+        bool hasAdapter = !string.IsNullOrWhiteSpace(adapterPath);
+        string? basePerCaseOut = string.IsNullOrWhiteSpace(perCaseOut) ? null : (hasAdapter ? PerCasePath(perCaseOut, "base") : perCaseOut);
+        string? adaptedPerCaseOut = string.IsNullOrWhiteSpace(perCaseOut) ? null : (hasAdapter ? PerCasePath(perCaseOut, "adapted") : null);
+        var baseMetrics = WorklogSftGeneration.Evaluate(tokenizer, evalRows, cli.Template, cli.MaxNewTokens, Generate, stopIds, basePerCaseOut);
 
         WorklogEvalMetrics? adaptedMetrics = null;
-        if (!string.IsNullOrWhiteSpace(adapterPath))
+        if (hasAdapter)
         {
             Console.WriteLine($"Loading adapter bundle: {adapterPath}");
-            loadAdapterBundle(adapterPath);
-            adaptedMetrics = WorklogSftGeneration.Evaluate(tokenizer, evalRows, cli.Template, cli.MaxNewTokens, Generate, stopIds);
-            Console.WriteLine(adaptedMetrics.ToReport("LoRA-adapted"));
+            loadAdapterBundle(adapterPath!);
+            adaptedMetrics = WorklogSftGeneration.Evaluate(tokenizer, evalRows, cli.Template, cli.MaxNewTokens, Generate, stopIds, adaptedPerCaseOut);
         }
+
+        PrintWorklogEvalSummary(baseMetrics, adaptedMetrics);
+        Console.WriteLine(baseMetrics.ToReport("Base (component breakdown)"));
+        if (adaptedMetrics is not null)
+            Console.WriteLine(adaptedMetrics.ToReport("LoRA-adapted (component breakdown)"));
 
         string? deltas = adaptedMetrics is null ? null : FormatWorklogEvalDeltas(baseMetrics, adaptedMetrics);
         if (deltas is not null) Console.WriteLine(deltas);
         return (baseMetrics, adaptedMetrics, deltas);
     }
 
-    static string FormatWorklogEvalDeltas(WorklogEvalMetrics baseMetrics, WorklogEvalMetrics adaptedMetrics) =>
-        $"case_success:    {adaptedMetrics.CaseSuccessRate - baseMetrics.CaseSuccessRate:+0.0%;-0.0%;0%}\n" +
-        $"valid_structure: {adaptedMetrics.ValidStructureRate - baseMetrics.ValidStructureRate:+0.0%;-0.0%;0%}\n" +
-        $"ticket:          {adaptedMetrics.TicketAccuracy - baseMetrics.TicketAccuracy:+0.0%;-0.0%;0%}\n" +
-        $"hours:           {adaptedMetrics.HoursAccuracy - baseMetrics.HoursAccuracy:+0.0%;-0.0%;0%}\n" +
-        $"date:            {adaptedMetrics.DateAccuracy - baseMetrics.DateAccuracy:+0.0%;-0.0%;0%}\n" +
-        $"convention:      {adaptedMetrics.ConventionAccuracy - baseMetrics.ConventionAccuracy:+0.0%;-0.0%;0%}";
+    static void PrintWorklogEvalSummary(WorklogEvalMetrics? baseMetrics, WorklogEvalMetrics? adaptedMetrics)
+    {
+        if (baseMetrics is not null)
+            Console.WriteLine($"Tool-call/behavior success (base): {baseMetrics.CaseSuccessCorrect}/{baseMetrics.CaseSuccessTotal} ({baseMetrics.CaseSuccessRate:P1})");
+        if (adaptedMetrics is not null)
+            Console.WriteLine($"Tool-call/behavior success (adapted): {adaptedMetrics.CaseSuccessCorrect}/{adaptedMetrics.CaseSuccessTotal} ({adaptedMetrics.CaseSuccessRate:P1})");
+        if (baseMetrics is not null && adaptedMetrics is not null)
+            Console.WriteLine(LoraSftRunReport.FormatCaseSuccessDelta(baseMetrics, adaptedMetrics));
+    }
+
+    static string? PerCasePath(string? perCaseOut, string suffix)
+    {
+        if (string.IsNullOrWhiteSpace(perCaseOut)) return null;
+        var dir = Path.GetDirectoryName(perCaseOut);
+        var name = Path.GetFileNameWithoutExtension(perCaseOut);
+        var ext = Path.GetExtension(perCaseOut);
+        if (string.IsNullOrEmpty(ext)) ext = ".jsonl";
+        var file = $"{name}.{suffix}{ext}";
+        return string.IsNullOrEmpty(dir) ? file : Path.Combine(dir, file);
+    }
+
+    static string FormatWorklogEvalDeltas(WorklogEvalMetrics baseMetrics, WorklogEvalMetrics adaptedMetrics)
+    {
+        return
+            $"case_success:    {(adaptedMetrics.CaseSuccessRate - baseMetrics.CaseSuccessRate) * 100.0:+0.0;-0.0;0.0} pp ({baseMetrics.CaseSuccessRate:P1} -> {adaptedMetrics.CaseSuccessRate:P1})\n" +
+            $"valid_structure: {adaptedMetrics.ValidStructureRate - baseMetrics.ValidStructureRate:+0.0%;-0.0%;0%}\n" +
+            $"ticket:          {adaptedMetrics.TicketAccuracy - baseMetrics.TicketAccuracy:+0.0%;-0.0%;0%}\n" +
+            $"hours:           {adaptedMetrics.HoursAccuracy - baseMetrics.HoursAccuracy:+0.0%;-0.0%;0%}\n" +
+            $"date:            {adaptedMetrics.DateAccuracy - baseMetrics.DateAccuracy:+0.0%;-0.0%;0%}\n" +
+            $"convention:      {adaptedMetrics.ConventionAccuracy - baseMetrics.ConventionAccuracy:+0.0%;-0.0%;0%}";
+    }
 
     static void LoadCpuAdapterBundle(string path, IReadOnlyList<LoRALinear<float, float>> adapters)
     {
