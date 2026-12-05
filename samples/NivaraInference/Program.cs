@@ -65,7 +65,7 @@ class Program
     // The CLI surface, in one place. Every guard below and the dispatch switch read these tables, and
     // tests/Nivara.Tests/Inference/InferenceCliArgumentTests.cs pins the (model, mode) pairs: a model
     // whose dispatch gains or loses a path must be updated here, or the gate fails.
-    static readonly Dictionary<string, string[]> SupportedModes = new()
+    internal static readonly Dictionary<string, string[]> SupportedModes = new()
     {
         ["mobilenet_v2"] = ["", "benchmark", "compare", "compare_diag"],
         ["resnet18"] = ["", "benchmark", "compare", "compare_diag"],
@@ -84,7 +84,7 @@ class Program
     // The Silk.NET OpenCL path is kernels-first. The hand-authored kernels cover the BERT-family
     // encoder, DistilBERT's classifier head, ModernBERT, and the Laya head that hangs off that
     // trunk. Kept separate from GpuModes because --silk's model scope is still narrower.
-    static readonly Dictionary<string, string[]> SilkModes = new()
+    internal static readonly Dictionary<string, string[]> SilkModes = new()
     {
         ["minilm"] = ["", "benchmark", "similarity", "compare"],
         ["distilbert"] = ["", "benchmark", "compare"],
@@ -144,6 +144,13 @@ class Program
 
     static int Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == "matrix")
+        {
+            // Deterministic markdown emission for README embedding.
+            Console.Write(SupportMatrix.RenderMarkdown());
+            return 0;
+        }
+
         Console.WriteLine("=== Nivara HuggingFace Inference ===");
         Console.WriteLine();
 
