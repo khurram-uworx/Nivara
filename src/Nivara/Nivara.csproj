@@ -11,7 +11,7 @@
     <PackageValidationBaselineVersion>1.5.5</PackageValidationBaselineVersion>
     <PackageId>Nivara</PackageId>
     <Description>High-performance columnar DataFrame library for .NET</Description>
-    <PackageReleaseNotes>v1.5.5: Silk/OpenCL kernel fusions (RoPE, SwiGLU, RMSNorm+residual, matmul/LoRA epilogues, fused base+LoRA GEMV, LoRA-aware decode, flash-decode KV-split), chunked Llama LoRA CE, CausalGqa backward, vision narrow precision, Laya joint representation, ModernBERT head trainer parity, packaging hygiene (CS1591, package validation, SDK pin, CPM), public API gate (ADR-011) internalizing query-planning types, and release/benchmark tooling hardening. See CHANGELOG.md.</PackageReleaseNotes>
+    <PackageReleaseNotes>v1.5.6: Native training mixed precision (Tier A, ADR-012) with mixed trainable-native parameters, optimizer master-weight sync, versioned mixed checkpoints, and BFloat16 optimizer/TypeConverter support; NivaraInference narrow/compare CLI and matrix coverage; NivaraFineTuning precision controls; Silk decode split-attention default; sample/helper refactoring; and NivaraChat/RagEval plus fine-tuning eval harness hardening. See CHANGELOG.md.</PackageReleaseNotes>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NoWarn>$(NoWarn);SYSLIB5001</NoWarn>
   </PropertyGroup>
