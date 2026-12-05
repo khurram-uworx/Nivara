@@ -17,6 +17,9 @@ public sealed class LoraSftRunReport
     [JsonPropertyName("backend")]
     public string Backend { get; set; } = ""; // "cpu" | "silk"
 
+    [JsonPropertyName("precision")]
+    public string? Precision { get; set; }
+
     [JsonPropertyName("device")]
     public string Device { get; set; } = "";
 
@@ -187,6 +190,7 @@ public sealed class LoraSftRunReport
         sb.AppendLine();
         sb.AppendLine($"- **Mode:** {Mode}");
         sb.AppendLine($"- **Backend:** {Backend}");
+        sb.AppendLine($"- **Precision:** {Precision ?? "(unspecified)"}");
         sb.AppendLine($"- **Device:** {Device}");
         sb.AppendLine($"- **Model:** {Model}");
         sb.AppendLine($"- **Template:** {Template}");
