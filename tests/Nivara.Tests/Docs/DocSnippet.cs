@@ -70,7 +70,6 @@ static partial class DocSnippetExtractor
         "docs/AUTODIFF.md",
         "docs/BFLOAT16.md",
         "docs/HALF-F16.md",
-        "docs/ILGPU.md",
         "docs/INTEGERS.md",
         "docs/LINQ.md",
         "docs/ONNX.md",

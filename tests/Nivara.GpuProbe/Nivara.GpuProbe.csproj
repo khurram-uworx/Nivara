@@ -20,7 +20,7 @@
   <!-- Phase 4a (issue #431): first GPU-backend package in the probe. ILGPU is a pure-C#
        JIT kernel runtime (NCSA license, no native deps) running C# kernels as OpenCL C on
        the iGPU's in-box OpenCL ICD + Intel driver; ILGPU.Algorithms supplies XMath.Exp for
-       the silu kernel (core IntrinsicMath has no exp). Snapshot pin — see docs/ILGPU.md. -->
+       the silu kernel (core IntrinsicMath has no exp). Snapshot pin — see tests/Nivara.GpuProbe/ILGPU.md. -->
   <ItemGroup>
     <PackageReference Include="ILGPU" />
     <PackageReference Include="ILGPU.Algorithms" />

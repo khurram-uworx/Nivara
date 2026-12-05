@@ -11,7 +11,7 @@ namespace Nivara.GpuProbe.Ilgpu;
 /// in-shader via <see cref="Interop.IntAsFloat"/> (kernel-safe bit reinterpret, the ILGPU
 /// mirror of HLSL <c>asfloat</c>); silu uses <see cref="XMath.Exp"/> from ILGPU.Algorithms
 /// (compiles to the OpenCL <c>exp</c> intrinsic — core IntrinsicMath has no exp, see
-/// docs/ILGPU.md). Every kernel bounds-checks its index because ILGPU's implicit grouping
+/// tests/Nivara.GpuProbe/ILGPU.md). Every kernel bounds-checks its index because ILGPU's implicit grouping
 /// pads the grid to group-size multiples (same reason the HLSL leg guards <c>dt.x &gt;= n</c>).
 /// </summary>
 internal static class IlgpuKernels

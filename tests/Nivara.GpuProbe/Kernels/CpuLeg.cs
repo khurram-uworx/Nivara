@@ -11,7 +11,7 @@ namespace Nivara.GpuProbe.Kernels;
 /// <c>NivaraInference</c> calls them for SmolLM, consumed read-only through public API.
 /// This is the gold target - every GPU leg (L0 hand-authored, SYCL/oneAPI, DX12) is
 /// gated against it, not against a hand-rolled or double-precision oracle; the
-/// per-backend results are tabulated in [docs/ILGPU.md](../../../docs/ILGPU.md).
+/// per-backend results are tabulated in [tests/Nivara.GpuProbe/ILGPU.md](../ILGPU.md).
 /// </summary>
 internal static class CpuLeg
 {

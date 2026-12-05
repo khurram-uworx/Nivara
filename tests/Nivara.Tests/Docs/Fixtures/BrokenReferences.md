@@ -1,6 +1,6 @@
 # Broken references (negative control)
 
-A resolvable document: `docs/ILGPU.md`.
+A resolvable document: `tests/Nivara.GpuProbe/ILGPU.md`.
 A resolvable root-relative document: `AGENTS.md`.
 
 A missing document: `docs/NoSuchDocumentAnywhere.md`.
