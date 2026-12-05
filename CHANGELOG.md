@@ -4,6 +4,35 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 ## [Unreleased]
 
+## [1.5.6] - 2026-12-05
+
+### Breaking
+
+- **Checkpoint format replaced (ADR-012, #1561)**: `ModelSerializer`/`TrainingLoop` checkpoints now use the versioned `nivara-training-v1` mixed-training schema (parameter role/dtype metadata, optional trainable-mixed native payloads, optimizer state). Legacy checkpoint format compatibility is intentionally removed; older checkpoint files must be regenerated.
+
+### Added
+
+- **Native training mixed precision (Tier A, ADR-012 / #1557-#1565)**: trainable mixed parameter contract and enumeration for mixed native modules, optimizer master-weight sync for trainable mixed parameters, mixed trainable-native backward routing, versioned mixed-training checkpoint format with restore, `DataParallelTrainer` mixed-parameter handling, BFloat16 Adam/AdamW kernels, and BFloat16 `TypeConverter` parity. Proving-ground coverage includes Worklog LoRA SFT training/checkpoint resume and native-training smoke tests/docs.
+- **NivaraInference narrow/compare CLI coverage**: native Silk narrow benchmark/compare for supported BERT-family models, compare/compare_diag mode exposure where implemented, ModernBERT Silk narrow compare, and Laya CPU narrow compare (#1646, #1649, #1651, #1652).
+- **NivaraInference matrix output**: matrix generator and embedded CPU/Silk support matrix in `samples/NivaraInference/README.md` and CLI help.
+- **NivaraFineTuning precision controls**: precision knob for LoRA modes with CLI precision guard tests and documented precision matrix/knobs (#1682).
+
+### Changed
+
+- **NivaraInference training showcases honor inference precision**: training showcase paths now follow the selected inference precision contract (native/bf16/fp16) instead of ignoring the switch (#1644/#1645).
+- **Silk decode attention default**: prefer split decode attention+oproj by default after the fused-vs-split sweep on the maxWG 1024 iGPU path (#1496).
+- **Nivara.Samples refactoring**: promoted shared helpers/utilities (BenchStats, NivaraChat helpers, Qwen utilities, minimal inference helpers, `RunToolsSilk`) into `Nivara.Samples` and removed CLI project references from `Nivara.Tests` (#1618-#1620, #1625, #1635, #1636, #1637).
+- **NivaraChat/RagEval evaluation hardening**: deterministic/fail-loud judge with JSON response format, provenance header validation, query strata and per-stratum reporting, learned retrieval weight export/loading, fold-aware eval plumbing, and headline-vs-regression strata reporting (#1622-#1624, #1630, #1631).
+- **Fine-tuning eval harness**: worklog case-success metric, report summary/per-case output and provenance, and eval harness documentation (#1672-#1674).
+- **Documentation**: refreshed native-training guidance (AUTODIFF/model docs/fine-tuning sample), BLAS/ILGPU/SILK/DistilBERT/Laya/ROADMAP doc updates, and stale plan-doc cleanup.
+
+### Fixed
+
+- Reject or natively route unsupported Silk narrow benchmark/compare cases instead of silently falling through (#1646).
+- SmolLM real-weights profile mode made explicit with profile-rejection coverage; vision Silk narrow dtype loading made explicit; SmolLM Silk observability aligned and dead parameter removed (#1647).
+- `NivaraIncident` worklog eval percent formatting made culture-invariant (#1680).
+- Native Qwen checkpoint tests skip cleanly when the checkpoint is absent (#1637).
+
 ## [1.5.5] - 2026-12-02
 
 ### Added
