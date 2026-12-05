@@ -69,29 +69,93 @@ dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-eval \
   --adapter out/worklog-lora-smollm/lora-adapter.json --template smollm
 ```
 
-### Report artifacts
+## Evaluation harness (Qwen worklog LoRA)
 
-Each ft-lora/ft-eval run writes ft-lora-report.json/ft-eval-report.json plus a Markdown companion report (ft-lora-report.md/ft-eval-report.md) with device, params, memory budget, loss curve, eval before/after, adapter hash, and honest parity status. Memory budget is advisory only.
+This is the before/after harness for the worklog `LogTime` SFT story: measure base model case success on a fixed eval set, fine-tune with LoRA, measure again, and compare the delta. It is a domain-specific, reproducible sample harness — not a general tool-calling benchmark.
 
-### Evaluation
+### Metric: tool-call/behavior case success (headline)
+
+The headline metric is **case success** (reported as "Tool-call/behavior success"): the fraction of eval cases whose model output matches the expected behavior for that case.
+
+- **Tool-call case** (`ExpectedClarification == false`): success only when the prediction is a structurally valid tool-call response **and** the predicted `LogTime` calls exactly match the expected calls as a multiset of `(ticket, hours, date)` with the correct count. (This implies ticket/hours/date correctness and correct multi-ticket handling.)
+- **Clarification case** (`ExpectedClarification == true`): success only when the prediction is a clarification **and** contains no `LogTime` tool call.
+- Otherwise the case fails.
+
+Component rates are reported for diagnosis (not as the headline): `valid_structure`, `ticket`, `hours`, `date`, `multi_ticket`, `clarification`, `convention`. "Tool-call success" is shorthand in docs; the case-success definition above is the authoritative meaning.
+
+### Canonical Qwen + worklog commands (human-run)
+
+All commands are slow/model-dependent. Run explicitly with `-c Release`, capture logs/reports to files, and do not poll or run long benchmarks unprompted. The eval set is the deterministic committed split (`samples/data/worklog/test.jsonl`, provenance in `samples/data/worklog/provenance.json`).
+
+1. **Baseline eval (base model, no adapter):**
 
 ```bash
 dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-eval \
   --model-dir samples/data/qwen2.5-0.5b-instruct \
   --test-data samples/data/worklog/test.jsonl \
-  --adapter out/worklog-lora/lora_adapters.json --template qwen
+  --template qwen --max-new-tokens 128 \
+  --out-dir out/worklog-eval-base
 ```
 
-For Silk/OpenCL evaluation, add `--silk` (Qwen/SmolLM causal-LM adapters, no CPU fallback):
+2. **LoRA fine-tune (Qwen headline path, integrated base-vs-adapted eval by default):**
+
+```bash
+dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-lora \
+  --model-dir samples/data/qwen2.5-0.5b-instruct \
+  --train-data samples/data/worklog/train.jsonl \
+  --val-data samples/data/worklog/test.jsonl \
+  --template qwen --epochs 3 --max-len 256 \
+  --rank 8 --alpha 16 --targets q,v --seed 42 \
+  --out-dir out/worklog-lora-qwen
+```
+
+The CPU ft-lora path saves the adapter bundle as `lora_adapters.json` in the output dir (the Silk ft-lora path saves `lora-adapter.json`). The report records the actual adapter path and SHA256.
+
+3. **Before/after eval (base vs adapted, same fixed eval set):**
+
+```bash
+dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-eval \
+  --model-dir samples/data/qwen2.5-0.5b-instruct \
+  --test-data samples/data/worklog/test.jsonl \
+  --template qwen --max-new-tokens 128 \
+  --adapter out/worklog-lora-qwen/lora_adapters.json \
+  --out-dir out/worklog-eval-qwen
+```
+
+For Silk/OpenCL evaluation, add `--silk` (Qwen/SmolLM causal-LM adapters; requires OpenCL and fails clearly when unavailable — no CPU fallback):
 
 ```bash
 dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-eval --silk \
   --model-dir samples/data/qwen2.5-0.5b-instruct \
   --test-data samples/data/worklog/test.jsonl \
-  --adapter out/worklog-lora/lora-adapter.json --template qwen
+  --template qwen --max-new-tokens 128 \
+  --adapter out/worklog-lora-qwen/lora-adapter.json \
+  --out-dir out/worklog-eval-qwen-silk
 ```
 
-Reports base vs LoRA-adapted metrics: valid structure, ticket, hours, date, multi-ticket, clarification, convention accuracy.
+Verify flag names against `--help` before publishing; if flags differ from this guide, prefer the code. Use `--max-examples` only for smoke checks; do not label smoke numbers as a run-of-record.
+
+### How to read the report
+
+`ft-eval` writes `ft-eval-report.json` and `ft-eval-report.md` (in `--out-dir`, or next to the adapter when `--out-dir` is omitted). `ft-lora` writes `ft-lora-report.json` and `ft-lora-report.md` in the output dir.
+
+- **Summary (headline):** `Tool-call/behavior success (base|adapted): X/Y (P%)` and `Delta: +R pp (x% -> y%)`. This is the before/after case-success view.
+- **Component breakdown:** `case_success` plus `valid_structure`, `ticket`, `hours`, `date`, `multi_ticket`, `clarification`, `convention` (from `Base (component breakdown)` / `LoRA-adapted (component breakdown)` and the typed `baseWorklogMetrics` / `adaptedWorklogMetrics` JSON fields). The string fields `baseMetrics` / `adaptedMetrics` and `evalDeltas` capture the same breakdown/delta text.
+- **Provenance:** `datasetPath`, `datasetName`, `datasetProvenanceHash` (read from nearby `provenance.json` when available), `decodeMode` (`greedy`), `evalMaxNewTokens`, `timestampUtc`, `commandLine`, plus model/template/backend/device/adapter path+SHA256. A run without provenance fields is a demo run, not a run-of-record.
+- **Per-case evidence (optional):** `--per-case-out <path>` writes one JSONL record per eval case (index/kind, expected, predicted, parsed calls, success/failure, reason). When comparing base and adapted, outputs are named `<name>.base.jsonl` and `<name>.adapted.jsonl`; a base-only run writes the given path.
+
+### Honest limits / non-goals
+
+- **Domain-specific, not general tool-calling.** Measures the worklog `LogTime` schema (`ticket`, `hours`, `date`) rendered through Qwen/SmolLM chat templates. A gain here does not imply general agent or tool-use improvement.
+- **Synthetic deterministic eval set.** `samples/data/worklog/test.jsonl` is generated deterministically (`WorklogSftDataset.GenerateSynthetic`, provenance in `samples/data/worklog/provenance.json`). Good for regression/showcase; not a real-user distribution.
+- **Small model + greedy decode.** Results depend on model checkpoint, template, max length/new tokens, and greedy decoding. Not a sampling-robustness or multi-model benchmark.
+- **Structure is not semantic/business success.** A parseable tool call can still be wrong for intent outside the schema; case success is defined by the schema/behavior match above.
+- **Base prompt-sensitivity is part of baseline.** A non-SFT base model may emit non-conforming text; that is a real baseline gap and is counted by the same metric.
+- **Controlled in-domain split, not OOD proof.** Train/test are deterministic disjoint splits from the same generator/provenance policy.
+- **Reproducibility is conditional.** Comparable only when dataset+order, model weights, template/decoding, adapter, and code path match. Run-of-record claims require a committed report with provenance (and no model weights).
+- **Slow / human-run.** Qwen inference and LoRA training are slow; capture output to files. Do not label smoke runs as run-of-record.
+- **Silk is a separate backend.** `--silk` requires OpenCL and has no CPU fallback. Do not mix CPU and Silk numbers in one before/after claim without labeling backend.
+- **No x%/y% claims without evidence.** Do not publish before/after numbers without a run-of-record artifact that includes provenance.
 
 ### Adapter format
 
