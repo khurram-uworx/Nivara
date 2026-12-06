@@ -265,6 +265,7 @@ internal static class SilkKernels
     // Training glue (#956): the split GELU (keeps the pre-activation), the row-major embedding
     // scatter, and the gather_rows backward.
     public const string Gelu = "gelu";
+    public const string GeluTanh = "gelu_tanh";
     public const string EmbeddingBackwardRows = "embedding_backward_rows";
     public const string ScatterRows = "scatter_rows";
 
@@ -284,7 +285,7 @@ internal static class SilkKernels
         Conv2dBackwardWeight, Conv2dBackwardInput, Conv2dBackwardBias, AdamUpdate, AdamUpdateBf16,
         FusionForward, FusionWgrad,
         AttentionBackwardPrep, CausalAttentionBackwardPrep, CausalGqaAttentionBackwardPrep, CausalGqaAttentionBackwardDq, CausalGqaAttentionBackwardDkv, AttentionBackwardDq, AttentionBackwardDkv,
-        Gelu, EmbeddingBackwardRows, ScatterRows,
+        Gelu, GeluTanh, EmbeddingBackwardRows, ScatterRows,
         EmbeddingGatherPool, EmbeddingGatherInput, EmbeddingGatherTokens, EmbeddingBackwardPool, EmbeddingBackwardInput, EmbeddingBackwardTokens,
     ];
 
@@ -7319,6 +7320,18 @@ internal static class SilkKernels
             uint idx = get_global_id(0);
             if (idx >= n) return;
             y[idx] = gelu_exact(x[idx]);
+        }
+
+        /* PyTorch tanh-approx GELU used by EmbeddingGemma-2 (gelu_pytorch_tanh):
+           0.5 * x * (1 + tanh(sqrt(2/pi) * (x + 0.044715 * x^3))). */
+        __kernel void gelu_tanh(__global const float* x, __global float* y, const uint n)
+        {
+            uint idx = get_global_id(0);
+            if (idx >= n) return;
+            float v = x[idx];
+            float v3 = v * v * v;
+            float inner = 0.7978845608028654f * (v + 0.044715f * v3);
+            y[idx] = 0.5f * v * (1.0f + tanh(inner));
         }
 
         /* Row-major embedding scatter for a [rows, hidden] activation: ids[row] picks the table

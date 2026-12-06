@@ -2551,6 +2551,15 @@ internal static class SilkLauncher
         Linear(runtime, SilkKernels.Gelu, n);
     }
 
+    /// <summary><c>y = gelu_pytorch_tanh(x)</c> elementwise (EmbeddingGemma-2 activation).</summary>
+    public static void GeluTanh(SilkRuntime runtime, nint x, nint y, int n)
+    {
+        runtime.SetBuffer(SilkKernels.GeluTanh, 0, x);
+        runtime.SetBuffer(SilkKernels.GeluTanh, 1, y);
+        runtime.SetUInt32(SilkKernels.GeluTanh, 2, (uint)n);
+        Linear(runtime, SilkKernels.GeluTanh, n);
+    }
+
     /// <summary>Row-major embedding scatter: <c>gradEmb[ids[r]] += dX[r]</c> for a
     /// <c>[rows, embedDim]</c> activation.</summary>
     public static void EmbeddingBackwardRows(SilkRuntime runtime, nint ids, nint dX, nint gradEmb, int rows, int embedDim)
