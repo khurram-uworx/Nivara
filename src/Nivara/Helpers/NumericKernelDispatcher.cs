@@ -11,7 +11,7 @@ namespace Nivara.Helpers;
 /// <c>T</c> on the entry points is unconstrained, so each (type, operation,
 /// shape) is resolved once via <c>MakeGenericMethod</c> over a constrained generic builder
 /// and cached as a typed delegate. Delegates are built (not invoked) through reflection, so
-/// no <see cref="Span{T}"/> ever crosses a <see cref="MethodInfo.Invoke"/> boundary.
+/// no <see cref="Span{T}"/> ever crosses a <c>MethodInfo.Invoke</c> boundary.
 /// </summary>
 static class NumericKernelDispatcher
 {

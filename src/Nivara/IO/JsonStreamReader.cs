@@ -129,7 +129,7 @@ internal sealed class JsonRecordStreamReader : IDisposable
     /// <summary>
     /// Asynchronous variant of <see cref="LocateRange"/>: the token walk itself stays
     /// synchronous (it is CPU-bound lexing over an already-buffered span), but each buffer
-    /// refill is awaited via <see cref="FileStream.ReadAsync"/> so the lexer never blocks a
+    /// refill is awaited via <see cref="FileStream.ReadAsync(System.Memory{byte}, System.Threading.CancellationToken)"/> so the lexer never blocks a
     /// thread while waiting on disk IO.
     /// </summary>
     public async ValueTask<JsonRecordRange> LocateRangeAsync(int startRecord, int count, bool isArray, CancellationToken cancellationToken = default)

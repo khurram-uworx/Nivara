@@ -395,7 +395,7 @@ sealed class CumulativeOperation : WindowOperationBase
 
 /// <summary>
 /// Shift (lag) operation: <c>output[i] = input[i - periods]</c>, boundary positions null or <c>fillValue</c>.
-/// <see cref="Nivara.Query.QueryFrame.Lead"/> is represented as a <see cref="ShiftOperation"/> with negated periods.
+/// <see cref="Nivara.Query.QueryFrame.Lead(string, string, int, object?)"/> is represented as a <see cref="ShiftOperation"/> with negated periods.
 /// </summary>
 sealed class ShiftOperation : WindowOperationBase
 {

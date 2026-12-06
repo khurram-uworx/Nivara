@@ -1819,7 +1819,7 @@ public static class ForwardGradOperations
     /// dropping its JVP contribution. <c>AttentionKernels.ApplyMask</c> <em>assigns</em> the fill
     /// to a suppressed cell rather than adding to it, so the mask is only piecewise
     /// differentiable and a partial tangent would be misleading. This mirrors the
-    /// reverse-mode guard in <see cref="ReverseGradOperations.MultiHeadAttention{T}"/>.
+    /// reverse-mode guard in <see cref="ReverseGradOperations.MultiHeadAttention{T}(ReverseGradTensor{T}, ReverseGradTensor{T}, ReverseGradTensor{T}, int, T, int, int)"/>.
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="mask"/> requires a tangent.</exception>
     public static ForwardGradTensor<T> MultiHeadAttention<T>(

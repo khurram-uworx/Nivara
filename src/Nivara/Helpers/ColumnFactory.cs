@@ -9,7 +9,7 @@ namespace Nivara.Helpers;
 /// query operations (aggregation, group-by, join coalesce/gather) and the fused evaluator.
 /// </summary>
 /// <remarks>
-/// Dispatch uses cached <see cref="MethodInfo.MakeGenericMethod(Type)"/> over null-safe
+/// Dispatch uses cached <see cref="MethodInfo.MakeGenericMethod(Type[])"/> over null-safe
 /// kernels that handle any element type, so the extended CLR domain (<c>Half</c>,
 /// <c>nint</c>/<c>nuint</c>, <c>Int128</c>/<c>UInt128</c>, <c>DateOnly</c>/<c>TimeOnly</c>,
 /// <c>DateTimeOffset</c>, etc.) never falls through to an object column. Added as part of

@@ -89,7 +89,7 @@ interface IColumn<T> : IColumn
 
 /// <summary>
 /// Internal storage abstraction for column data.
-/// Implemented by the single unified <see cref="ColumnStorage{T}"/> class.
+/// Implemented by the single unified <see cref="Storage.ColumnStorage{T}"/> class.
 /// </summary>
 /// <typeparam name="T">The type of elements stored in the column</typeparam>
 internal interface IColumnStorage<T> : IDisposable
@@ -227,8 +227,8 @@ interface IFrame : IDisposable
     /// <typeparam name="T">The expected type of the column</typeparam>
     /// <param name="name">The name of the column</param>
     /// <returns>The column as a NivaraColumn&lt;T&gt;</returns>
-    /// <exception cref="ColumnNotFoundException">Thrown when the column is not found</exception>
-    /// <exception cref="ColumnTypeMismatchException">Thrown when the column type doesn't match T</exception>
+    /// <exception cref="Exceptions.ColumnNotFoundException">Thrown when the column is not found</exception>
+    /// <exception cref="Exceptions.ColumnTypeMismatchException">Thrown when the column type doesn't match T</exception>
     NivaraColumn<T> GetColumn<T>(string name);
 
     /// <summary>

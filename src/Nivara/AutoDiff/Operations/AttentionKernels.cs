@@ -12,7 +12,7 @@ namespace Nivara.AutoDiff.Operations;
 /// Q/K/V are row-major [rows, D]; each head owns contiguous columns
 /// [h*headDim, (h+1)*headDim). Head matrices are packed once into a
 /// [numHeads, rows, headDim] contiguous layout so every matmul below feeds
-/// the SIMD <see cref="TensorsHelper.MultiplyCore{T}"/> path with zero
+/// the SIMD <c>TensorsHelper.MultiplyCore&lt;T&gt;</c> path with zero
 /// per-head transposes (QK^T uses the transposed-B layout directly).
 /// </summary>
 internal static class AttentionKernels<T> where T : struct, IFloatingPointIeee754<T>
@@ -58,7 +58,7 @@ internal static class AttentionKernels<T> where T : struct, IFloatingPointIeee75
 
     /// <summary>
     /// In-place softmax backward: dS[i,j] = P[i,j] * (dP[i,j] - dot(P_i, dP_i)).
-    /// Delegates to <see cref="GradKernels.SoftmaxGradient{T}"/> with the
+    /// Delegates to <see cref="GradKernels.SoftmaxGradient{T}(System.ReadOnlySpan{T}, System.ReadOnlySpan{T}, System.Span{T}, int, System.ReadOnlySpan{bool})"/> with the
     /// gradient span aliasing the output span (the per-row dot is computed
     /// before any write), so attention and the Softmax op share one kernel.
     /// </summary>
@@ -69,7 +69,7 @@ internal static class AttentionKernels<T> where T : struct, IFloatingPointIeee75
     /// <param name="scoreIndependentRows">
     /// Per-row flag where <c>true</c> means the row's pre-softmax score no longer depends on any
     /// input — the mask fill annihilated it — so its gradient is exactly zero. Recorded by
-    /// <see cref="ApplyMask{T}(Span{T}, ReadOnlySpan{T}, Span{Boolean}, int, int)"/> and required
+    /// <see cref="ApplyMask(System.Span{T}, System.ReadOnlySpan{T}, System.Span{bool}, int, int)"/> and required
     /// to have length <paramref name="rows"/>. Pass <c>default</c> to ignore.
     /// </param>
     /// <remarks>
@@ -633,7 +633,7 @@ internal static class AttentionKernels<T> where T : struct, IFloatingPointIeee75
     /// <em>virtual</em> GQA mapping — the cache is read strided, so no GqaRepeatKV expansion
     /// occurs and only <c>numKvHeads</c> packs of K/V are gathered (not <c>numHeads</c>).
     ///
-    /// Per head the work mirrors <see cref="ReverseGradOperations.MultiHeadAttention{T}"/>
+    /// Per head the work mirrors <see cref="ReverseGradOperations.MultiHeadAttention{T}(ReverseGradTensor{T}, ReverseGradTensor{T}, ReverseGradTensor{T}, int, T, int, int)"/>
     /// exactly: packed heads → <c>GradKernels.MatMulTransposedB</c> QK^T → scale → masked
     /// positions set to −∞ (the causal additive-mask values, folded in place) → full-row
     /// softmax → <c>GradKernels.MatMul</c> with V → scatter. The rows, scores, mask, and

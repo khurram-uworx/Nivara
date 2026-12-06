@@ -5,7 +5,7 @@ namespace Nivara.Operations;
 /// <see cref="NivaraFrameExtensions.Over"/> (or <c>new WindowSpec()</c>) and passed to the
 /// window-function methods on <see cref="Nivara.NivaraFrame"/> and the query pipeline.
 /// <para>
-/// The spec is immutable: the fluent <see cref="PartitionBy"/> and <see cref="OrderBy"/>
+/// The spec is immutable: the fluent <see cref="PartitionBy"/> and <see cref="OrderBy(SortKey[])"/>
 /// methods return a new spec, so a base spec can be reused with different partition or
 /// order keys. Chain order is irrelevant (<c>PartitionBy(...).OrderBy(...)</c> and
 /// <c>OrderBy(...).PartitionBy(...)</c> are equivalent).

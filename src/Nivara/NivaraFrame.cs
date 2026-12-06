@@ -339,7 +339,7 @@ public sealed class NivaraFrame : IFrame, IEquatable<NivaraFrame>, IEnumerable<N
     /// <summary>
     /// Creates a QueryFrame from an existing NivaraFrame for lazy query operations.
     /// The returned frame is backed by a non-chunked in-memory source, so
-    /// <see cref="Query.QueryFrame.AsStream"/> yields a single frame.
+    /// <see cref="Query.QueryFrame.AsStream(int, System.Threading.CancellationToken)"/> yields a single frame.
     /// The QueryFrame is a non-owning view: disposing it (or any collected result)
     /// never disposes this frame's columns. Results share backing storage zero-copy.
     /// </summary>

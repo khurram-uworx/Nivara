@@ -281,7 +281,7 @@ internal static class FusedKernel
 
     /// <summary>
     /// Coerces a boxed literal to the kernel's compute type <typeparamref name="T"/> via a typed
-    /// <c>CreateChecked</c> dispatch per literal runtime type. <see cref="Convert.ChangeType"/>
+    /// <c>CreateChecked</c> dispatch per literal runtime type. <see cref="Convert.ChangeType(object?, System.Type)"/>
     /// cannot convert across the extended numeric domain (int→Half/nint/Int128/UInt128,
     /// decimal→Half/Int128, Half→double all throw); each boxed type converts through its own
     /// checked conversion instead, matching C# binary numeric promotion semantics (issue #250).

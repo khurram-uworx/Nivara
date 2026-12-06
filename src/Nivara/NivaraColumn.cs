@@ -308,7 +308,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     /// <summary>
     /// Creates a column from an array owned by the caller without copying it.
     /// The caller must not mutate the array after this call. Used on hot paths
-    /// (AutoDiff op results) to avoid the extra ToArray copy in <see cref="Create"/>.
+    /// (AutoDiff op results) to avoid the extra ToArray copy in <see cref="Create(T[])"/>.
     /// </summary>
     internal static NivaraColumn<T> CreateFromOwnedArray(T[] values)
     {
@@ -1938,7 +1938,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     /// <summary>
     /// Attempts to get a read-only span over the column data.
     /// Returns true when the column has no null values; false otherwise.
-    /// When false, use <see cref="CopyTo"/> with a fill value instead.
+    /// When false, use <see cref="CopyTo(System.Span{T}, T)"/> with a fill value instead.
     /// </summary>
     /// <remarks>
     /// The span is a genuine zero-copy view over the underlying storage array.

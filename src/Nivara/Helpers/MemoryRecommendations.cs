@@ -21,7 +21,7 @@ public class MemoryRecommendations
     public long EstimatedMemoryUsage { get; init; }
 
     /// <summary>
-    /// Available memory in bytes. Defaults to <see cref="GC.GetGCMemoryInfo"/>'s
+    /// Available memory in bytes. Defaults to <see cref="GC.GetGCMemoryInfo()"/>'s
     /// <c>TotalAvailableMemoryBytes</c> (a process/container-aware figure), or the caller-supplied
     /// budget when <see cref="NivaraFrame.GetMemoryRecommendations(string, long?)"/>
     /// is invoked with one. This is <em>not</em> the managed heap size.

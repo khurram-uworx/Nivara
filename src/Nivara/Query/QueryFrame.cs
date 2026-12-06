@@ -409,7 +409,7 @@ public sealed class QueryFrame : IDisposable, IAsyncDisposable
     /// <summary>
     /// Gets the diagnostics from the most recent execution of this query frame.
     /// Populated by <see cref="Collect"/>, <see cref="CollectAsync"/>, and after the
-    /// enumerable returned by <see cref="AsStream"/> has been fully enumerated.
+    /// enumerable returned by <see cref="AsStream(int, System.Threading.CancellationToken)"/> has been fully enumerated.
     /// Returns null when no execution has completed yet.
     /// </summary>
     public ExecutionDiagnostics? LastExecutionDiagnostics => lastDiagnostics;
@@ -417,7 +417,7 @@ public sealed class QueryFrame : IDisposable, IAsyncDisposable
     /// <summary>
     /// Gets the diagnostics from the most recent execution of this query frame.
     /// Populated by <see cref="Collect"/>, <see cref="CollectAsync"/>, and after the
-    /// enumerable returned by <see cref="AsStream"/> has been fully enumerated.
+    /// enumerable returned by <see cref="AsStream(int, System.Threading.CancellationToken)"/> has been fully enumerated.
     /// Returns null when no execution has completed yet.
     /// </summary>
     public ExecutionDiagnostics? GetExecutionDiagnostics() => lastDiagnostics;
@@ -684,7 +684,7 @@ public sealed class QueryFrame : IDisposable, IAsyncDisposable
     /// methods on this query frame. The spec captures partition-by and order-by keys and can be
     /// reused across multiple window methods.
     /// </summary>
-    /// <returns>An empty window specification to be configured via <see cref="WindowSpec.PartitionBy"/> and <see cref="WindowSpec.OrderBy"/></returns>
+    /// <returns>An empty window specification to be configured via <see cref="WindowSpec.PartitionBy"/> and <see cref="WindowSpec.OrderBy(SortKey[])"/></returns>
     /// <remarks>Added as part of issue #162 Over/WindowSpec builder delivery.</remarks>
     public WindowSpec Over()
     {

@@ -495,7 +495,7 @@ public static class ReverseGradOperations
     ///
     /// The mask is a non-differentiable constant and is deliberately absent from
     /// the node's input list, so no gradient is produced for it. Because
-    /// <see cref="AttentionKernels{T}.ApplyMask"/> <em>assigns</em> -inf to a
+    /// <see cref="AttentionKernels{T}.ApplyMask(System.Span{T}, System.ReadOnlySpan{T})"/> <em>assigns</em> -inf to a
     /// suppressed cell rather than adding to it, the mask is only piecewise
     /// differentiable and a partial gradient would be misleading. Passing a
     /// mask that requires gradients throws.
@@ -737,7 +737,7 @@ public static class ReverseGradOperations
 
     /// <summary>
     /// Batched fused multi-head scaled dot-product attention as a single graph
-    /// node. The batch overload of <see cref="MultiHeadAttention{T}"/>: query is
+    /// node. The batch overload of <see cref="MultiHeadAttention{T}(ReverseGradTensor{T}, ReverseGradTensor{T}, ReverseGradTensor{T}, int, T, int, int)"/>: query is
     /// [B, qLen, D], key/value are [B, kvLen, D], output is [B, qLen, D] with
     /// D = numHeads * headDim. Each batch element runs the identical per-head
     /// fused kernel (pack heads, QK^T via the transposed-B layout, scale/mask,
@@ -751,7 +751,7 @@ public static class ReverseGradOperations
     /// use <c>T.NegativeInfinity</c> to suppress positions (padding/causal),
     /// applied per batch element.
     ///
-    /// As in <see cref="MultiHeadAttention{T}"/>, the mask is a non-differentiable
+    /// As in <see cref="MultiHeadAttention{T}(ReverseGradTensor{T}, ReverseGradTensor{T}, ReverseGradTensor{T}, int, T, int, int)"/>, the mask is a non-differentiable
     /// constant, is absent from the node's input list, and throws if it requires
     /// gradients.
     /// </summary>

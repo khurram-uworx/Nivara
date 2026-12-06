@@ -158,7 +158,7 @@ class LlamaDecoderBlock<TModel, TWeight> : Module<TModel> where TModel : struct,
     /// <summary>
     /// Runs one Llama decoder block over a single new token during cached inference. Mirrors
     /// <see cref="Forward(ReverseGradTensor{TModel})"/> (same residual/FFN structure) but routes the
-    /// attention through <see cref="LlamaCausalAttention{TModel}.ForwardCached"/> so projections are
+    /// attention through <see cref="LlamaCausalAttention{TModel, TWeight}.ForwardCached"/> so projections are
     /// only computed for the one position.
     /// </summary>
     /// <param name="input">The new-token hidden state <c>[1, hiddenSize]</c></param>
@@ -192,7 +192,7 @@ class LlamaDecoderBlock<TModel, TWeight> : Module<TModel> where TModel : struct,
 
     /// <summary>
     /// Runs one Llama decoder block over a batched <c>[L, hiddenSize]</c> prompt during cached
-    /// inference, routing attention through <see cref="LlamaCausalAttention{TModel}.ForwardPrefill"/>
+    /// inference, routing attention through <see cref="LlamaCausalAttention{TModel, TWeight}.ForwardPrefill"/>
     /// so the per-KV-head key/value rows are captured into the caches in a single pass. Mirrors
     /// <see cref="Forward(ReverseGradTensor{TModel})"/> (same residual/FFN structure).
     /// </summary>
