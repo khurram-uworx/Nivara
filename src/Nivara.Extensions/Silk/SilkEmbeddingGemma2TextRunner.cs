@@ -250,9 +250,7 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
 
     static void ScaleInPlaceDevice(SilkRuntime rt, nint x, float scalar, int n)
     {
-        var data = rt.Download(x, n);
-        for (int i = 0; i < n; i++) data[i] *= scalar;
-        rt.Upload(x, data);
+        SilkLauncher.Scale(rt, x, x, scalar, n);
     }
 
     (nint Cos, nint Sin) GetRope(DeviceWeights d, int layer, int rows, int headDim)
