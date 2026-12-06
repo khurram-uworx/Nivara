@@ -114,6 +114,9 @@ internal static class SilkKernels
     public const string GemmQkv = "gemm_row4_qkv";
     public const string GemmBiasBf16 = "gemm_row4_bias_bf16";
     public const string GemmBiasF16 = "gemm_row4_bias_f16";
+    public const string GemmBiasResidualLayerNorm = "gemm_bias_residual_layernorm";
+    public const string GemmBiasResidualLayerNormBf16 = "gemm_bias_residual_layernorm_bf16";
+    public const string GemmBiasResidualLayerNormF16 = "gemm_bias_residual_layernorm_f16";
     public const string GemmBiasRope = "gemm_row4_bias_rope";
     public const string GemmBiasRopeBf16 = "gemm_row4_bias_rope_bf16";
     public const string GemmBiasRopeF16 = "gemm_row4_bias_rope_f16";
@@ -271,7 +274,7 @@ internal static class SilkKernels
     /// <summary>Every kernel the translation unit defines, in build order.</summary>
     public static readonly string[] KernelNames =
     [
-         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvLora, GemmGemvAddLora, GemmGemvLoraBf16, GemmGemvAddLoraBf16, GemmGemvLoraInt8, GemmGemvAddLoraInt8, GemmGemvAddInt8, GemmGemvInt8, GemmInt8, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8,
+         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasResidualLayerNorm, GemmBiasResidualLayerNormBf16, GemmBiasResidualLayerNormF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvLora, GemmGemvAddLora, GemmGemvLoraBf16, GemmGemvAddLoraBf16, GemmGemvLoraInt8, GemmGemvAddLoraInt8, GemmGemvAddInt8, GemmGemvInt8, GemmInt8, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8,
         DecodeGqaAttentionOprojFused,
         Conv2d, Conv2dBf16, Conv2dF16, BatchNormEval, Relu, Relu6, MaxPool2d, AdaptiveAvgPool2d,
         GroupedHashReducePartial, GroupedMultiStatReducePartial, RollingMean, RollingMax, RollingMin,
@@ -488,6 +491,205 @@ internal static class SilkKernels
             float invStd = 1.0f / sqrt(sumSq / (float)cols + eps);
             for (uint c = 0; c < cols; ++c)
                 y[off + c] = (a[off + c] + b[off + c] - mean) * invStd * gamma[c] + beta[c];
+        }
+
+        /* Fused GEMM + bias + residual + LayerNorm for one output row per workgroup.
+           Replaces (gemm_row4_bias -> intermediate) + (layer_norm_residual(intermediate,residual)).
+           b is [bCols, aCols] contiguous (same transposed layout as gemm_row4_*). tmp holds the
+           bCols-wide GEMM+bias result; bCols must be <= 1024 (covers MiniLM 384 / BERT-base 768). */
+        __kernel void gemm_bias_residual_layernorm(
+            __global const float* a,
+            __global const float* b,
+            __global const float* bias,
+            __global const float* residual,
+            __global const float* gamma,
+            __global const float* beta,
+            __global float* y,
+            const uint aRows,
+            const uint aCols,
+            const uint bCols,
+            const float eps)
+        {
+            uint row = get_group_id(0);
+            if (row >= aRows) return;
+            uint lid = get_local_id(0);
+            uint lsize = get_local_size(0);
+
+            __local float tmp[1024];
+            __local float reduce[256];
+
+            uint aBase = row * aCols;
+            uint off = row * bCols;
+            for (uint c = lid; c < bCols; c += lsize)
+            {
+                float acc = bias[c];
+                uint bBase = c * aCols;
+                for (uint k = 0; k < aCols; ++k)
+                    acc += a[aBase + k] * b[bBase + k];
+                tmp[c] = acc;
+            }
+            barrier(CLK_LOCAL_MEM_FENCE);
+
+            float sum = 0.0f;
+            for (uint c = lid; c < bCols; c += lsize)
+                sum += tmp[c] + residual[off + c];
+            reduce[lid] = sum;
+            barrier(CLK_LOCAL_MEM_FENCE);
+            for (uint stride = lsize / 2; stride > 0; stride >>= 1)
+            {
+                if (lid < stride) reduce[lid] += reduce[lid + stride];
+                barrier(CLK_LOCAL_MEM_FENCE);
+            }
+            float mean = reduce[0] / (float)bCols;
+            barrier(CLK_LOCAL_MEM_FENCE);
+
+            float sumSq = 0.0f;
+            for (uint c = lid; c < bCols; c += lsize)
+            {
+                float d = tmp[c] + residual[off + c] - mean;
+                sumSq += d * d;
+            }
+            reduce[lid] = sumSq;
+            barrier(CLK_LOCAL_MEM_FENCE);
+            for (uint stride = lsize / 2; stride > 0; stride >>= 1)
+            {
+                if (lid < stride) reduce[lid] += reduce[lid + stride];
+                barrier(CLK_LOCAL_MEM_FENCE);
+            }
+            float invStd = 1.0f / sqrt(reduce[0] / (float)bCols + eps);
+
+            for (uint c = lid; c < bCols; c += lsize)
+                y[off + c] = (tmp[c] + residual[off + c] - mean) * invStd * gamma[c] + beta[c];
+        }
+
+        __kernel void gemm_bias_residual_layernorm_bf16(
+            __global const float* a,
+            __global const ushort* b,
+            __global const float* bias,
+            __global const float* residual,
+            __global const float* gamma,
+            __global const float* beta,
+            __global float* y,
+            const uint aRows,
+            const uint aCols,
+            const uint bCols,
+            const float eps)
+        {
+            uint row = get_group_id(0);
+            if (row >= aRows) return;
+            uint lid = get_local_id(0);
+            uint lsize = get_local_size(0);
+
+            __local float tmp[1024];
+            __local float reduce[256];
+
+            uint aBase = row * aCols;
+            uint off = row * bCols;
+            for (uint c = lid; c < bCols; c += lsize)
+            {
+                float acc = bias[c];
+                uint bBase = c * aCols;
+                for (uint k = 0; k < aCols; ++k)
+                    acc += a[aBase + k] * BF16_TO_F32(b[bBase + k]);
+                tmp[c] = acc;
+            }
+            barrier(CLK_LOCAL_MEM_FENCE);
+
+            float sum = 0.0f;
+            for (uint c = lid; c < bCols; c += lsize)
+                sum += tmp[c] + residual[off + c];
+            reduce[lid] = sum;
+            barrier(CLK_LOCAL_MEM_FENCE);
+            for (uint stride = lsize / 2; stride > 0; stride >>= 1)
+            {
+                if (lid < stride) reduce[lid] += reduce[lid + stride];
+                barrier(CLK_LOCAL_MEM_FENCE);
+            }
+            float mean = reduce[0] / (float)bCols;
+            barrier(CLK_LOCAL_MEM_FENCE);
+
+            float sumSq = 0.0f;
+            for (uint c = lid; c < bCols; c += lsize)
+            {
+                float d = tmp[c] + residual[off + c] - mean;
+                sumSq += d * d;
+            }
+            reduce[lid] = sumSq;
+            barrier(CLK_LOCAL_MEM_FENCE);
+            for (uint stride = lsize / 2; stride > 0; stride >>= 1)
+            {
+                if (lid < stride) reduce[lid] += reduce[lid + stride];
+                barrier(CLK_LOCAL_MEM_FENCE);
+            }
+            float invStd = 1.0f / sqrt(reduce[0] / (float)bCols + eps);
+
+            for (uint c = lid; c < bCols; c += lsize)
+                y[off + c] = (tmp[c] + residual[off + c] - mean) * invStd * gamma[c] + beta[c];
+        }
+
+        __kernel void gemm_bias_residual_layernorm_f16(
+            __global const float* a,
+            __global const ushort* b,
+            __global const float* bias,
+            __global const float* residual,
+            __global const float* gamma,
+            __global const float* beta,
+            __global float* y,
+            const uint aRows,
+            const uint aCols,
+            const uint bCols,
+            const float eps)
+        {
+            uint row = get_group_id(0);
+            if (row >= aRows) return;
+            uint lid = get_local_id(0);
+            uint lsize = get_local_size(0);
+
+            __local float tmp[1024];
+            __local float reduce[256];
+
+            uint aBase = row * aCols;
+            uint off = row * bCols;
+            for (uint c = lid; c < bCols; c += lsize)
+            {
+                float acc = bias[c];
+                uint bBase = c * aCols;
+                for (uint k = 0; k < aCols; ++k)
+                    acc += a[aBase + k] * F16_TO_F32(b[bBase + k]);
+                tmp[c] = acc;
+            }
+            barrier(CLK_LOCAL_MEM_FENCE);
+
+            float sum = 0.0f;
+            for (uint c = lid; c < bCols; c += lsize)
+                sum += tmp[c] + residual[off + c];
+            reduce[lid] = sum;
+            barrier(CLK_LOCAL_MEM_FENCE);
+            for (uint stride = lsize / 2; stride > 0; stride >>= 1)
+            {
+                if (lid < stride) reduce[lid] += reduce[lid + stride];
+                barrier(CLK_LOCAL_MEM_FENCE);
+            }
+            float mean = reduce[0] / (float)bCols;
+            barrier(CLK_LOCAL_MEM_FENCE);
+
+            float sumSq = 0.0f;
+            for (uint c = lid; c < bCols; c += lsize)
+            {
+                float d = tmp[c] + residual[off + c] - mean;
+                sumSq += d * d;
+            }
+            reduce[lid] = sumSq;
+            barrier(CLK_LOCAL_MEM_FENCE);
+            for (uint stride = lsize / 2; stride > 0; stride >>= 1)
+            {
+                if (lid < stride) reduce[lid] += reduce[lid + stride];
+                barrier(CLK_LOCAL_MEM_FENCE);
+            }
+            float invStd = 1.0f / sqrt(reduce[0] / (float)bCols + eps);
+
+            for (uint c = lid; c < bCols; c += lsize)
+                y[off + c] = (tmp[c] + residual[off + c] - mean) * invStd * gamma[c] + beta[c];
         }
 
         /* LayerNorm over x, not over a+b. A zero partner in layer_norm_residual is a different

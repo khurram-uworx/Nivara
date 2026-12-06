@@ -220,11 +220,9 @@ public sealed partial class SilkBertEncoderRunner : IBertEncoderRunner
             LaunchGemm(SilkKernels.GemmQkv, x, w.Wqkv.Handle, qkv, w.Bqkv.Handle, rows, hiddenDim, 3 * hiddenDim, hiddenDim);
             LaunchAttention(cachedQ, cachedK, cachedV, maskBuf, attn, batch, seqLen);
 
-            LaunchGemm(SilkKernels.GemmBias, attn, w.O.Handle, h, w.Bo.Handle, rows, hiddenDim, hiddenDim);
-            LaunchLayerNormResidual(h, x, w.Ln1W.Handle, w.Ln1B.Handle, h, rows, hiddenDim);
+            LaunchGemmBiasResidualLayerNorm(attn, w.O.Handle, w.Bo.Handle, x, w.Ln1W.Handle, w.Ln1B.Handle, h, rows, hiddenDim, hiddenDim);
             LaunchGemm(SilkKernels.GemmGelu, h, w.W1.Handle, f1, w.B1.Handle, rows, hiddenDim, intermediateDim);
-            LaunchGemm(SilkKernels.GemmBias, f1, w.W2.Handle, attn, w.B2.Handle, rows, intermediateDim, hiddenDim);
-            LaunchLayerNormResidual(attn, h, w.Ln2W.Handle, w.Ln2B.Handle, x, rows, hiddenDim);
+            LaunchGemmBiasResidualLayerNorm(f1, w.W2.Handle, w.B2.Handle, h, w.Ln2W.Handle, w.Ln2B.Handle, x, rows, intermediateDim, hiddenDim);
         }
 
         return rows;
@@ -294,6 +292,9 @@ public sealed partial class SilkBertEncoderRunner : IBertEncoderRunner
     void LaunchLayerNormResidual(nint a, nint b, nint gamma, nint beta, nint y, int rows, int cols)
         => SilkLauncher.LayerNormResidual(runtime, a, b, gamma, beta, y, rows, cols, eps);
 
+    void LaunchGemmBiasResidualLayerNorm(nint a, nint b, nint bias, nint residual, nint gamma, nint beta, nint y, int aRows, int aCols, int bCols)
+        => SilkLauncher.GemmBiasResidualLayerNorm(runtime, ChooseKernel(SilkKernels.GemmBiasResidualLayerNorm), a, b, bias, residual, gamma, beta, y, aRows, aCols, bCols, eps);
+
     /// <summary>
     /// Dispatches a Row4 epilogue GEMM over the <c>(ceil(aRows/16), ceil(bCols/64))</c> grid of
     /// 16×16 groups. <paramref name="qkvBlockWidth"/> is <c>gemm_row4_qkv</c>'s extra argument:
@@ -308,6 +309,7 @@ public sealed partial class SilkBertEncoderRunner : IBertEncoderRunner
         SilkKernels.GemmBias => narrowBf16 ? SilkKernels.GemmBiasBf16 : narrowFp16 ? SilkKernels.GemmBiasF16 : kernel,
         SilkKernels.GemmGelu => narrowBf16 ? SilkKernels.GemmGeluBf16 : narrowFp16 ? SilkKernels.GemmGeluF16 : kernel,
         SilkKernels.GemmRelu => narrowBf16 ? SilkKernels.GemmReluBf16 : narrowFp16 ? SilkKernels.GemmReluF16 : kernel,
+        SilkKernels.GemmBiasResidualLayerNorm => narrowBf16 ? SilkKernels.GemmBiasResidualLayerNormBf16 : narrowFp16 ? SilkKernels.GemmBiasResidualLayerNormF16 : kernel,
         _ => kernel,
     };
 
