@@ -135,6 +135,8 @@ internal static class DocsCoveragePins
     /// intentional coverage reduction.
     /// +1 for BLAS doc restructure: renamed docs/BLAS-MKL.md to docs/BLAS.md (MKL overview kept short; probe detail moved to
     /// tests/Nivara.SimdProbe/BLAS.md) and updated cross-links; net widened-scope markdown reference count increased by 1.
+    /// +6 for #1696: EmbeddingGemma-2 VDM/docs updates add widened-scope markdown references
+    /// (DECISION-MODELS/SILK-PARITY/SILK/VDM README/TODO cross-links for the correctness-first gap and follow-up).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 774;
+    internal const int ExpectedDocumentReferenceCount = 780;
 }
