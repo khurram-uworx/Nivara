@@ -11,7 +11,7 @@ namespace Nivara.SimdProbe;
 /// <see cref="Vector{BFloat16}"/> / <see cref="Vector{Half}"/> report
 /// <c>IsSupported == false</c> on .NET 11, so the BCL TensorPrimitives paths run
 /// scalar loops and matmul is ~26x slower than F32. These kernels recover SIMD by
-/// loading 16-bit values as <see cref="Vector128{ushort}"/>, widening to float
+/// loading 16-bit values as <c>Vector128&lt;ushort&gt;</c>, widening to float
 /// lanes, computing in float, then narrowing back to 16-bit.
 ///
 /// BFloat16 is the top 16 bits of float32, so widen is a pure bit-shift and narrow

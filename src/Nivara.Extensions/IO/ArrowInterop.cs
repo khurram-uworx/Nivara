@@ -1174,7 +1174,7 @@ public static class ArrowInterop
     }
 
     /// <summary>
-    /// Converts an Arrow column to a NivaraColumn<int> with proper null handling
+    /// Converts an Arrow column to a NivaraColumn&lt;int&gt; with proper null handling
     /// </summary>
     private static IColumn ConvertArrowColumnToNivaraColumnInt(Column arrowColumn, ArrowConversionOptions options)
     {

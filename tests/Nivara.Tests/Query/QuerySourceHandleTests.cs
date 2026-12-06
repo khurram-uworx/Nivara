@@ -200,6 +200,8 @@ public class QuerySourceHandleTests
             Assert.That(source.DisposeAsyncCount, Is.EqualTo(1));
         });
     }
+
+    /// <summary>
     /// Kept in its own method so the intermediate is provably unreachable on return.
     /// </summary>
     static QueryFrame BuildTwoStepLeaf(QueryFrame root)
