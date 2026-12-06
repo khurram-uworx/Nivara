@@ -15,16 +15,23 @@ NivaraVdm seeds an app-owned outcome store with past cases (text + option + outc
 ## Quick start
 
 ```bash
-# Run the end-to-end demo (seeds MEVD store, nearest_outcome, trains head, prints decisions)
-dotnet run --project samples/NivaraVdm -c Release -- --no-serve
+# Run the end-to-end demo (requires explicit embedder choice)
+dotnet run --project samples/NivaraVdm -c Release -- --no-serve --embedder minilm
+
+# EmbeddingGemma-2-270m text embedder (requires local weights; see #1696)
+dotnet run --project samples/NivaraVdm -c Release --no-launch-profile -- --no-serve --embedder embeddinggemma2 --model-dir samples/data/embeddinggemma2
+
+# Explicit no-weights demo (deterministic hash, not semantic)
+dotnet run --project samples/NivaraVdm -c Release -- --no-serve --embedder hash
 
 # Run demo + start the TypeSafe-compatible endpoint on http://localhost:5080
-dotnet run --project samples/NivaraVdm -c Release
+dotnet run --project samples/NivaraVdm -c Release -- --embedder minilm
 ```
 
-Embedder selection (printed at startup):
-- If MiniLM weights exist at `samples/data/minilm` (`model.safetensors`), the sample loads **MiniLM CPU/native** and **MiniLM Silk/OpenCL** (via Nivara) and runs the VDM demo with both.
-- If weights are missing or a backend is unavailable, it falls back to the deterministic `HashEmbeddingGenerator` (no weights) and prints the reason.
+Embedder selection is required (`--embedder ...`):
+- `--embedder minilm` : loads MiniLM from `samples/data/minilm` (or `--model-dir`) via `Nivara.Samples.MiniLMEmbedder` (`useSilk: true`). Missing weights fail loudly (no silent fallback).
+- `--embedder embeddinggemma2 --model-dir <path>`: loads EmbeddingGemma-2-270m text via `Nivara.Samples.EmbeddingGemma2Embedder` (`IEmbeddingGenerator<string,Embedding<float>>`, pooled 768-dim vector). Missing weights fail loudly. Uses the Silk/OpenCL hybrid session (GEMM/RMSNorm/RoPE/GQA attention/GELU-tanh on device; small glue/mean-pool/L2 on CPU). Real-device parity/perf evidence is a follow-up (see #1696 / `docs/TODO.md`).
+- `--embedder hash`: deterministic no-weights embedder (explicit opt-in only).
 
 Example request (while server is running):
 

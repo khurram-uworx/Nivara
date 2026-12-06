@@ -21,18 +21,39 @@ var seeds = new (string key, string option, double outcome, string text)[]
     ("ship-3", "shipping", 0.7, "delivery delayed missing box"),
 };
 string query = "I was billed twice and need a refund";
-string modelDir = Path.Combine(FindRepoRoot(), "samples", "data", "minilm");
+string repoRoot = FindRepoRoot();
+string embedderName = SampleArgs.Require(args, "--embedder",
+    "Missing required --embedder. Choose one: --embedder embeddinggemma2 | --embedder minilm | --embedder hash (explicit). Use --model-dir to override the default samples/data/<model> location.");
+string defaultModelDir = embedderName.ToLowerInvariant() switch
+{
+    "embeddinggemma2" or "embeddinggemma" or "gemma" => Path.Combine(repoRoot, "samples", "data", "embeddinggemma2"),
+    "minilm" => Path.Combine(repoRoot, "samples", "data", "minilm"),
+    "hash" => Path.Combine(repoRoot, "samples", "data", "minilm"),
+    _ => throw new ArgumentException($"Unknown embedder '{embedderName}'. Use --embedder embeddinggemma2|minilm|hash.")
+};
+string modelDir = SampleArgs.Get(args, "--model-dir") ?? defaultModelDir;
 
-if (!Directory.Exists(modelDir) || !File.Exists(Path.Combine(modelDir, "model.safetensors")))
-    throw new DirectoryNotFoundException($"MiniLM weights not found at: {modelDir}. NivaraVdm requires local MiniLM weights.");
+if (embedderName.Equals("minilm", StringComparison.OrdinalIgnoreCase))
+{
+    if (!Directory.Exists(modelDir) || !File.Exists(Path.Combine(modelDir, "model.safetensors")))
+        throw new DirectoryNotFoundException($"MiniLM weights not found at: {modelDir}. NivaraVdm does not fall back to hash; provide --model-dir with local MiniLM weights or use --embedder hash explicitly.");
+}
+
+if (embedderName.Equals("embeddinggemma2", StringComparison.OrdinalIgnoreCase) ||
+    embedderName.Equals("embeddinggemma", StringComparison.OrdinalIgnoreCase) ||
+    embedderName.Equals("gemma", StringComparison.OrdinalIgnoreCase))
+{
+    if (!Directory.Exists(modelDir) || !File.Exists(Path.Combine(modelDir, "model.safetensors")))
+        throw new DirectoryNotFoundException($"EmbeddingGemma-2 weights not found at: {modelDir}. NivaraVdm does not fall back to hash; download with: hf download google/embeddinggemma-2 --local-dir \"{modelDir}\" or use --embedder hash explicitly.");
+}
 
 var totalSw = Stopwatch.StartNew();
 
 var loadSw = Stopwatch.StartNew();
-using IEmbeddingGenerator<string, Embedding<float>> generator = MiniLMEmbedder.CreateGenerator(modelDir, useSilk: true);
-int dimensions = 384;
+using IEmbeddingGenerator<string, Embedding<float>> generator = CreateEmbedder(embedderName, modelDir);
+int dimensions = GetGeneratorDimension(generator, embedderName);
 loadSw.Stop();
-Console.WriteLine($"Embedder: MiniLM (Silk/OpenCL, Nivara)  dims={dimensions}");
+Console.WriteLine($"Embedder: {DescribeEmbedder(embedderName)}  dims={dimensions}  modelDir={modelDir}");
 Console.WriteLine($"  load: {loadSw.ElapsedMilliseconds} ms\n");
 
 Console.WriteLine("=== Demo ===");
@@ -40,7 +61,6 @@ var demoSw = Stopwatch.StartNew();
 var store = await BuildStoreAsync(generator, dimensions, options, seeds);
 demoSw.Stop();
 Console.WriteLine($"  store/index ({seeds.Length} seeds): {demoSw.ElapsedMilliseconds} ms");
-
 Console.WriteLine($"Query: \"{query}\"");
 var querySw = Stopwatch.StartNew();
 var queryEmbedding = await store.EmbedAsync(query);
@@ -67,17 +87,15 @@ if (args.Contains("--no-serve"))
     return;
 }
 
-// Serve with the same Silk embedder.
-Console.WriteLine("Serving TypeSafe endpoint using: MiniLM (Silk/OpenCL, Nivara)");
-var serveStore = store;
+// Serve with the same embedder.
+Console.WriteLine($"Serving TypeSafe endpoint using: {DescribeEmbedder(embedderName)}"); var serveStore = store;
 var serveHead = head;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(serveStore);
 builder.Services.AddSingleton(serveHead);
 var app = builder.Build();
-app.MapGet("/", () => Results.Ok(new { name = "NivaraVdm", endpoint = "POST /v1/systemone", model = "nivara-vdm", embedder = "MiniLM (Silk/OpenCL, Nivara)" }));
-app.MapPost("/v1/systemone", async (HttpRequest http) =>
+app.MapGet("/", () => Results.Ok(new { name = "NivaraVdm", endpoint = "POST /v1/systemone", model = "nivara-vdm", embedder = DescribeEmbedder(embedderName) })); app.MapPost("/v1/systemone", async (HttpRequest http) =>
 {
     using var doc = await System.Text.Json.JsonDocument.ParseAsync(http.Body);
     var root = doc.RootElement;
@@ -131,6 +149,37 @@ Console.WriteLine($"total before serve: {totalSw.ElapsedMilliseconds} ms");
 Console.WriteLine("TypeSafe endpoint: POST http://localhost:5080/v1/systemone (Ctrl+C to stop).");
 app.Urls.Add("http://localhost:5080");
 app.Run();
+
+static IEmbeddingGenerator<string, Embedding<float>> CreateEmbedder(string name, string modelDir)
+{
+    return name.ToLowerInvariant() switch
+    {
+        "minilm" => MiniLMEmbedder.CreateGenerator(modelDir, useSilk: true),
+        "embeddinggemma2" or "embeddinggemma" or "gemma" => EmbeddingGemma2Embedder.CreateGenerator(modelDir, useSilk: true),
+        "hash" => new HashEmbeddingGenerator(),
+        _ => throw new ArgumentException($"Unknown embedder '{name}'. Use --embedder minilm|embeddinggemma2|hash.")
+    };
+}
+
+static int GetGeneratorDimension(IEmbeddingGenerator<string, Embedding<float>> generator, string name)
+{
+    if (generator is Nivara.AI.NivaraEmbeddingGenerator<string> nivara)
+        return nivara.EmbeddingDimension;
+    if (name.Equals("hash", StringComparison.OrdinalIgnoreCase))
+        return 384;
+    // Probe once.
+    var emb = generator.GenerateAsync(["probe"]).GetAwaiter().GetResult();
+    return emb[0].Vector.Length;
+}
+
+static string DescribeEmbedder(string name) => name.ToLowerInvariant() switch
+{
+    "minilm" => "MiniLM (Silk/OpenCL, Nivara)",
+    "embeddinggemma2" or "embeddinggemma" or "gemma" => "EmbeddingGemma-2-270m text (Silk/OpenCL, Nivara)",
+    "hash" => "HashEmbeddingGenerator (deterministic, no weights)",
+    _ => name
+};
+
 
 static async Task<OutcomeStore> BuildStoreAsync(IEmbeddingGenerator<string, Embedding<float>> embedder, int dimensions, string[] options, (string key, string option, double outcome, string text)[] seeds)
 {

@@ -1,4 +1,4 @@
-﻿#nullable enable
+#nullable enable
 ~Onnx.AttributeProto.AttributeProto(Onnx.AttributeProto other) -> void
 ~Onnx.AttributeProto.Clone() -> Onnx.AttributeProto
 ~Onnx.AttributeProto.DocString.get -> string
@@ -673,6 +673,90 @@ Nivara.AI.BertSelfAttention<TModel, TWeight>.BertSelfAttention(int embedDim, int
 Nivara.AI.BertSelfAttention<TModel, TWeight>.ForwardBatched(Nivara.AutoDiff.ReverseGradTensor<TModel>! input, Nivara.AutoDiff.ReverseGradTensor<TModel>! attentionMask, int batchSize, int seqLen) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
 Nivara.AI.BertSelfAttention<TModel, TWeight>.ForwardWithMask(Nivara.AutoDiff.ReverseGradTensor<TModel>! input, Nivara.AutoDiff.ReverseGradTensor<TModel>? paddingMask) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
 Nivara.AI.BertSelfAttention<TModel, TWeight>.ForwardWithValidLength(Nivara.AutoDiff.ReverseGradTensor<TModel>! input, int validLength) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
+Nivara.AI.EmbeddingGemma2EmbeddingProfile
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.<Clone>$() -> Nivara.AI.EmbeddingGemma2EmbeddingProfile!
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.Backend.get -> string!
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.Backend.init -> void
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.Dimension.get -> int
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.Dimension.init -> void
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.EmbeddingGemma2EmbeddingProfile() -> void
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.Equals(Nivara.AI.EmbeddingGemma2EmbeddingProfile? other) -> bool
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.FormatPrompt(string! content) -> string!
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.IncludePrompt.get -> bool
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.IncludePrompt.init -> void
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.MaxSequenceLength.get -> int
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.MaxSequenceLength.init -> void
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.ModelId.get -> string!
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.ModelId.init -> void
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.Normalize.get -> bool
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.Normalize.init -> void
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.Pooling.get -> string!
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.Pooling.init -> void
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.PromptName.get -> string!
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.PromptName.init -> void
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.PromptTemplate.get -> string!
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.PromptTemplate.init -> void
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.Revision.get -> string!
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.Revision.init -> void
+Nivara.AI.EmbeddingGemma2EmbeddingProfile.Tag.get -> string!
+Nivara.AI.EmbeddingGemma2TextConfig
+Nivara.AI.EmbeddingGemma2TextConfig.<Clone>$() -> Nivara.AI.EmbeddingGemma2TextConfig!
+Nivara.AI.EmbeddingGemma2TextConfig.BosTokenId.get -> int
+Nivara.AI.EmbeddingGemma2TextConfig.BosTokenId.init -> void
+Nivara.AI.EmbeddingGemma2TextConfig.EmbeddingDim.get -> int
+Nivara.AI.EmbeddingGemma2TextConfig.EmbeddingDim.init -> void
+Nivara.AI.EmbeddingGemma2TextConfig.EmbeddingGemma2TextConfig() -> void
+Nivara.AI.EmbeddingGemma2TextConfig.EosTokenId.get -> int
+Nivara.AI.EmbeddingGemma2TextConfig.EosTokenId.init -> void
+Nivara.AI.EmbeddingGemma2TextConfig.Equals(Nivara.AI.EmbeddingGemma2TextConfig? other) -> bool
+Nivara.AI.EmbeddingGemma2TextConfig.FullRopeTheta.get -> float
+Nivara.AI.EmbeddingGemma2TextConfig.FullRopeTheta.init -> void
+Nivara.AI.EmbeddingGemma2TextConfig.HeadDim.get -> int
+Nivara.AI.EmbeddingGemma2TextConfig.HeadDim.init -> void
+Nivara.AI.EmbeddingGemma2TextConfig.HeadDimForLayer(int layerIndex) -> int
+Nivara.AI.EmbeddingGemma2TextConfig.HiddenSize.get -> int
+Nivara.AI.EmbeddingGemma2TextConfig.HiddenSize.init -> void
+Nivara.AI.EmbeddingGemma2TextConfig.IntermediateSize.get -> int
+Nivara.AI.EmbeddingGemma2TextConfig.IntermediateSize.init -> void
+Nivara.AI.EmbeddingGemma2TextConfig.IsFullAttention(int layerIndex) -> bool
+Nivara.AI.EmbeddingGemma2TextConfig.KvDim(int layerIndex) -> int
+Nivara.AI.EmbeddingGemma2TextConfig.KvHeadsForLayer(int layerIndex) -> int
+Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride
+Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride.<Clone>$() -> Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride!
+Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride.Deconstruct(out int HeadDim, out int NumKeyValueHeads) -> void
+Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride.Equals(Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride? other) -> bool
+Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride.HeadDim.get -> int
+Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride.HeadDim.init -> void
+Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride.LayerOverride(int HeadDim, int NumKeyValueHeads) -> void
+Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride.NumKeyValueHeads.get -> int
+Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride.NumKeyValueHeads.init -> void
+Nivara.AI.EmbeddingGemma2TextConfig.LayerTypes.get -> string![]!
+Nivara.AI.EmbeddingGemma2TextConfig.LayerTypes.init -> void
+Nivara.AI.EmbeddingGemma2TextConfig.MaxPositionEmbeddings.get -> int
+Nivara.AI.EmbeddingGemma2TextConfig.MaxPositionEmbeddings.init -> void
+Nivara.AI.EmbeddingGemma2TextConfig.NumAttentionHeads.get -> int
+Nivara.AI.EmbeddingGemma2TextConfig.NumAttentionHeads.init -> void
+Nivara.AI.EmbeddingGemma2TextConfig.NumHiddenLayers.get -> int
+Nivara.AI.EmbeddingGemma2TextConfig.NumHiddenLayers.init -> void
+Nivara.AI.EmbeddingGemma2TextConfig.NumKeyValueHeads.get -> int
+Nivara.AI.EmbeddingGemma2TextConfig.NumKeyValueHeads.init -> void
+Nivara.AI.EmbeddingGemma2TextConfig.PadTokenId.get -> int
+Nivara.AI.EmbeddingGemma2TextConfig.PadTokenId.init -> void
+Nivara.AI.EmbeddingGemma2TextConfig.PerLayerConfig.get -> System.Collections.Generic.Dictionary<int, Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride!>!
+Nivara.AI.EmbeddingGemma2TextConfig.PerLayerConfig.init -> void
+Nivara.AI.EmbeddingGemma2TextConfig.QueryDim(int layerIndex) -> int
+Nivara.AI.EmbeddingGemma2TextConfig.RmsNormEps.get -> float
+Nivara.AI.EmbeddingGemma2TextConfig.RmsNormEps.init -> void
+Nivara.AI.EmbeddingGemma2TextConfig.RopeTheta(int layerIndex) -> float
+Nivara.AI.EmbeddingGemma2TextConfig.SlidingRopeTheta.get -> float
+Nivara.AI.EmbeddingGemma2TextConfig.SlidingRopeTheta.init -> void
+Nivara.AI.EmbeddingGemma2TextConfig.SlidingWindow.get -> int
+Nivara.AI.EmbeddingGemma2TextConfig.SlidingWindow.init -> void
+Nivara.AI.EmbeddingGemma2TextConfig.VocabSize.get -> int
+Nivara.AI.EmbeddingGemma2TextConfig.VocabSize.init -> void
+Nivara.AI.EmbeddingGemma2Tokenizer
+Nivara.AI.EmbeddingGemma2Tokenizer.Encode(string! text, int maxLength) -> int[]!
+Nivara.AI.EmbeddingGemma2Tokenizer.EncodePadded(string! text, int maxLength, int padTokenId = 0) -> (int[]! InputIds, float[]! AttentionMask, int Length)
 Nivara.AI.Gpt2BpeTokenizer
 Nivara.AI.Gpt2BpeTokenizer.Decode(System.Collections.Generic.IReadOnlyList<int>! ids) -> string!
 Nivara.AI.Gpt2BpeTokenizer.Encode(string! text) -> System.Collections.Generic.IReadOnlyList<int>!
@@ -740,10 +824,10 @@ Nivara.AI.LayaDecisionHead<T>.LayaDecisionHead(int hiddenSize, int headLayerCoun
 Nivara.AI.LayaDecisionHead<TModel, TWeight>
 Nivara.AI.LayaDecisionHead<TModel, TWeight>.CheckpointTemperature.get -> System.Collections.Generic.IReadOnlyList<TModel>!
 Nivara.AI.LayaDecisionHead<TModel, TWeight>.Forward(Nivara.AutoDiff.ReverseGradTensor<TModel>! hidden, Nivara.AI.LayaQuestionType type, System.Collections.Generic.IReadOnlyList<int>! markerPositions, int validLength) -> Nivara.AI.LayaHeadOutput
-Nivara.AI.LayaDecisionHead<TModel, TWeight>.ForwardActionLogits(Nivara.AutoDiff.ReverseGradTensor<TModel>! hidden, Nivara.AI.LayaQuestionType type, System.Collections.Generic.IReadOnlyList<int>! markerPositions, int validLength) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
 Nivara.AI.LayaDecisionHead<TModel, TWeight>.ForwardActionLogits(Nivara.AutoDiff.ReverseGradTensor<TModel>! hidden, Nivara.AI.LayaQuestionType type, System.Collections.Generic.IReadOnlyList<int>! markerPositions, int validLength, bool detachSharedRepresentation) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
-Nivara.AI.LayaDecisionHead<TModel, TWeight>.ForwardActLogits(Nivara.AutoDiff.ReverseGradTensor<TModel>! hidden, Nivara.AI.LayaQuestionType type, System.Collections.Generic.IReadOnlyList<int>! markerPositions, int validLength) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
+Nivara.AI.LayaDecisionHead<TModel, TWeight>.ForwardActionLogits(Nivara.AutoDiff.ReverseGradTensor<TModel>! hidden, Nivara.AI.LayaQuestionType type, System.Collections.Generic.IReadOnlyList<int>! markerPositions, int validLength) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
 Nivara.AI.LayaDecisionHead<TModel, TWeight>.ForwardActLogits(Nivara.AutoDiff.ReverseGradTensor<TModel>! hidden, Nivara.AI.LayaQuestionType type, System.Collections.Generic.IReadOnlyList<int>! markerPositions, int validLength, bool detachSharedRepresentation) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
+Nivara.AI.LayaDecisionHead<TModel, TWeight>.ForwardActLogits(Nivara.AutoDiff.ReverseGradTensor<TModel>! hidden, Nivara.AI.LayaQuestionType type, System.Collections.Generic.IReadOnlyList<int>! markerPositions, int validLength) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
 Nivara.AI.LayaDecisionHead<TModel, TWeight>.ForwardChoiceLogits(Nivara.AutoDiff.ReverseGradTensor<TModel>! hidden, Nivara.AI.LayaQuestionType type, System.Collections.Generic.IReadOnlyList<int>! markerPositions, int validLength) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
 Nivara.AI.LayaDecisionHead<TModel, TWeight>.HeadLayerCount.get -> int
 Nivara.AI.LayaDecisionHead<TModel, TWeight>.HeadLayers.get -> System.Collections.Generic.IReadOnlyList<Nivara.AI.LayaHeadLayer<TModel, TWeight>!>!
@@ -1211,10 +1295,21 @@ Nivara.Silk.SilkDistilBertTrainer.SilkDistilBertTrainer(Nivara.Silk.SilkRuntime!
 Nivara.Silk.SilkDistilBertTrainer.Train(int[]! tokenIds, float[]! attentionMask, int[]! labels, int batchSize, int seqLen, int epochs, float learningRate, float weightDecay, int seed, System.Action<int, int, int, float, System.TimeSpan>? onBatchCompleted = null, System.Action<int, int, float, System.TimeSpan>? onEpochCompleted = null) -> System.Collections.Generic.IReadOnlyList<Nivara.Silk.SilkTrainEpoch>!
 Nivara.Silk.SilkDistilBertTrainer.TrainableLayerCount.get -> int
 Nivara.Silk.SilkDistilBertTrainer.TrainableLayerCount.set -> void
+Nivara.Silk.SilkEmbeddingGemma2Session
+Nivara.Silk.SilkEmbeddingGemma2Session.Config.get -> Nivara.AI.EmbeddingGemma2TextConfig!
+Nivara.Silk.SilkEmbeddingGemma2Session.DeviceDescription.get -> string!
+Nivara.Silk.SilkEmbeddingGemma2Session.DeviceName.get -> string!
+Nivara.Silk.SilkEmbeddingGemma2Session.Dispose() -> void
+Nivara.Silk.SilkEmbeddingGemma2Session.Embed(int[]! inputIds, float[]! attentionMask, int seqLen) -> float[]!
+Nivara.Silk.SilkEmbeddingGemma2Session.EmbedBatch(int[]! inputIds, float[]! attentionMask, int batch, int seqLen) -> float[]!
+Nivara.Silk.SilkEmbeddingGemma2Session.EmbeddingDimension.get -> int
+Nivara.Silk.SilkFlashDecodeMode
+Nivara.Silk.SilkFlashDecodeMode.Off = 0 -> Nivara.Silk.SilkFlashDecodeMode
+Nivara.Silk.SilkFlashDecodeMode.On = 1 -> Nivara.Silk.SilkFlashDecodeMode
 Nivara.Silk.SilkLayaHeadTrainer
 Nivara.Silk.SilkLayaHeadTrainer.AdamUpdateAll(float learningRate, float weightDecay) -> void
-Nivara.Silk.SilkLayaHeadTrainer.Backward(System.ReadOnlySpan<float> dScorerLogits, System.ReadOnlySpan<float> dActLogits) -> void
 Nivara.Silk.SilkLayaHeadTrainer.Backward(System.ReadOnlySpan<float> dScorerLogits, System.ReadOnlySpan<float> dActLogits, bool propagateActToShared) -> void
+Nivara.Silk.SilkLayaHeadTrainer.Backward(System.ReadOnlySpan<float> dScorerLogits, System.ReadOnlySpan<float> dActLogits) -> void
 Nivara.Silk.SilkLayaHeadTrainer.DeviceDescription.get -> string!
 Nivara.Silk.SilkLayaHeadTrainer.DeviceName.get -> string!
 Nivara.Silk.SilkLayaHeadTrainer.Dispose() -> void
@@ -1325,9 +1420,9 @@ Nivara.Silk.SilkMobileNetV2GpuRunner
 Nivara.Silk.SilkMobileNetV2GpuRunner.Dispose() -> void
 Nivara.Silk.SilkMobileNetV2GpuRunner.Forward(float[]! inputNchw) -> float[]!
 Nivara.Silk.SilkMobileNetV2GpuRunner.SilkMobileNetV2GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> void
-Nivara.Silk.SilkMobileNetV2GpuRunner.SilkMobileNetV2GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (ushort[]! Data, int[]! Shape)>! tensors, int numClasses = 1001, bool isBf16 = false, bool isFp16 = false) -> void
-Nivara.Silk.SilkMobileNetV2GpuRunner.SilkMobileNetV2GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> void
 Nivara.Silk.SilkMobileNetV2GpuRunner.SilkMobileNetV2GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> void
+Nivara.Silk.SilkMobileNetV2GpuRunner.SilkMobileNetV2GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> void
+Nivara.Silk.SilkMobileNetV2GpuRunner.SilkMobileNetV2GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (ushort[]! Data, int[]! Shape)>! tensors, int numClasses = 1001, bool isBf16 = false, bool isFp16 = false) -> void
 Nivara.Silk.SilkMobileNetV2Session
 Nivara.Silk.SilkMobileNetV2Session.DeviceDescription.get -> string!
 Nivara.Silk.SilkMobileNetV2Session.DeviceName.get -> string!
@@ -1483,9 +1578,9 @@ Nivara.Silk.SilkResNet18GpuRunner
 Nivara.Silk.SilkResNet18GpuRunner.Dispose() -> void
 Nivara.Silk.SilkResNet18GpuRunner.Forward(float[]! inputNchw) -> float[]!
 Nivara.Silk.SilkResNet18GpuRunner.SilkResNet18GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, int numClasses = 1000) -> void
-Nivara.Silk.SilkResNet18GpuRunner.SilkResNet18GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (ushort[]! Data, int[]! Shape)>! tensors, int numClasses = 1000, bool isBf16 = false, bool isFp16 = false) -> void
-Nivara.Silk.SilkResNet18GpuRunner.SilkResNet18GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, int numClasses = 1000) -> void
 Nivara.Silk.SilkResNet18GpuRunner.SilkResNet18GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors, int numClasses = 1000) -> void
+Nivara.Silk.SilkResNet18GpuRunner.SilkResNet18GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, int numClasses = 1000) -> void
+Nivara.Silk.SilkResNet18GpuRunner.SilkResNet18GpuRunner(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (ushort[]! Data, int[]! Shape)>! tensors, int numClasses = 1000, bool isBf16 = false, bool isFp16 = false) -> void
 Nivara.Silk.SilkResNet18Session
 Nivara.Silk.SilkResNet18Session.DeviceDescription.get -> string!
 Nivara.Silk.SilkResNet18Session.DeviceName.get -> string!
@@ -2076,6 +2171,15 @@ override Nivara.AI.BertEncoderGpuResult.GetHashCode() -> int
 override Nivara.AI.BertEncoderGpuResult.ToString() -> string!
 override Nivara.AI.BertLayer<TModel, TWeight>.Forward(Nivara.AutoDiff.ReverseGradTensor<TModel>! input) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
 override Nivara.AI.BertSelfAttention<TModel, TWeight>.Forward(Nivara.AutoDiff.ReverseGradTensor<TModel>! input) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
+override Nivara.AI.EmbeddingGemma2EmbeddingProfile.Equals(object? obj) -> bool
+override Nivara.AI.EmbeddingGemma2EmbeddingProfile.GetHashCode() -> int
+override Nivara.AI.EmbeddingGemma2EmbeddingProfile.ToString() -> string!
+override Nivara.AI.EmbeddingGemma2TextConfig.Equals(object? obj) -> bool
+override Nivara.AI.EmbeddingGemma2TextConfig.GetHashCode() -> int
+override Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride.Equals(object? obj) -> bool
+override Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride.GetHashCode() -> int
+override Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride.ToString() -> string!
+override Nivara.AI.EmbeddingGemma2TextConfig.ToString() -> string!
 override Nivara.AI.LayaChoiceOption.GetHashCode() -> int
 override Nivara.AI.LayaDecision.Equals(object? obj) -> bool
 override Nivara.AI.LayaDecision.GetHashCode() -> int
@@ -2254,6 +2358,17 @@ static Nivara.AI.BertConfig.operator !=(Nivara.AI.BertConfig? left, Nivara.AI.Be
 static Nivara.AI.BertConfig.operator ==(Nivara.AI.BertConfig? left, Nivara.AI.BertConfig? right) -> bool
 static Nivara.AI.BertEncoderGpuResult.operator !=(Nivara.AI.BertEncoderGpuResult? left, Nivara.AI.BertEncoderGpuResult? right) -> bool
 static Nivara.AI.BertEncoderGpuResult.operator ==(Nivara.AI.BertEncoderGpuResult? left, Nivara.AI.BertEncoderGpuResult? right) -> bool
+static Nivara.AI.EmbeddingGemma2EmbeddingProfile.operator !=(Nivara.AI.EmbeddingGemma2EmbeddingProfile? left, Nivara.AI.EmbeddingGemma2EmbeddingProfile? right) -> bool
+static Nivara.AI.EmbeddingGemma2EmbeddingProfile.operator ==(Nivara.AI.EmbeddingGemma2EmbeddingProfile? left, Nivara.AI.EmbeddingGemma2EmbeddingProfile? right) -> bool
+static Nivara.AI.EmbeddingGemma2EmbeddingProfile.SearchDocument(string! revision = "unknown", int maxSequenceLength = 512, string! backend = "silk-opencl") -> Nivara.AI.EmbeddingGemma2EmbeddingProfile!
+static Nivara.AI.EmbeddingGemma2EmbeddingProfile.SearchQuery(string! revision = "unknown", int maxSequenceLength = 512, string! backend = "silk-opencl") -> Nivara.AI.EmbeddingGemma2EmbeddingProfile!
+static Nivara.AI.EmbeddingGemma2TextConfig.FromJson(string! json) -> Nivara.AI.EmbeddingGemma2TextConfig!
+static Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride.operator !=(Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride? left, Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride? right) -> bool
+static Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride.operator ==(Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride? left, Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride? right) -> bool
+static Nivara.AI.EmbeddingGemma2TextConfig.operator !=(Nivara.AI.EmbeddingGemma2TextConfig? left, Nivara.AI.EmbeddingGemma2TextConfig? right) -> bool
+static Nivara.AI.EmbeddingGemma2TextConfig.operator ==(Nivara.AI.EmbeddingGemma2TextConfig? left, Nivara.AI.EmbeddingGemma2TextConfig? right) -> bool
+static Nivara.AI.EmbeddingGemma2Tokenizer.Load(string! modelPath, bool addBeginOfSentence = true, bool addEndOfSentence = true) -> Nivara.AI.EmbeddingGemma2Tokenizer!
+static Nivara.AI.EmbeddingGemma2Tokenizer.LoadFromDirectory(string! modelDir, bool addBeginOfSentence = true, bool addEndOfSentence = true) -> Nivara.AI.EmbeddingGemma2Tokenizer!
 static Nivara.AI.Gpt2BpeTokenizer.LoadFromTokenizerJson(string! tokenizerJsonPath, string! unkToken = "<|endoftext|>", bool? normalizeNfc = null) -> Nivara.AI.Gpt2BpeTokenizer!
 static Nivara.AI.LayaCalibration.AnswerConfidence(System.Collections.Generic.IReadOnlyList<double>! probabilities, int k) -> double
 static Nivara.AI.LayaCalibration.ClampTemperature(double value, double lo = 0.5, double hi = 5) -> double
@@ -2398,6 +2513,7 @@ static Nivara.Silk.SilkDistilBertTrainer.CreateTrueBf16(Nivara.Silk.SilkRuntime!
 static Nivara.Silk.SilkDistilBertTrainer.CreateTrueBf16(Nivara.Silk.SilkRuntime! runtime, Nivara.AI.BertConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, Nivara.AI.BertGpuNaming naming, int maxBatch, int maxSeqLen, int trainableLayerCount = -1) -> Nivara.Silk.SilkDistilBertTrainer!
 static Nivara.Silk.SilkDistilBertTrainer.CreateTrueBf16(Nivara.Silk.SilkRuntime! runtime, Nivara.AI.BertConfig! config, System.Collections.Generic.Dictionary<string!, (ushort[]! Data, int[]! Shape)>! tensors, Nivara.AI.BertGpuNaming naming, int maxBatch, int maxSeqLen, bool freezeEncoder) -> Nivara.Silk.SilkDistilBertTrainer!
 static Nivara.Silk.SilkDistilBertTrainer.CreateTrueBf16(Nivara.Silk.SilkRuntime! runtime, Nivara.AI.BertConfig! config, System.Collections.Generic.Dictionary<string!, (ushort[]! Data, int[]! Shape)>! tensors, Nivara.AI.BertGpuNaming naming, int maxBatch, int maxSeqLen, int trainableLayerCount = -1) -> Nivara.Silk.SilkDistilBertTrainer!
+static Nivara.Silk.SilkEmbeddingGemma2Session.Open(string! modelDir, int maxSeqLen = 512) -> Nivara.Silk.SilkEmbeddingGemma2Session!
 static Nivara.Silk.SilkLayaHeadTrainer.CreateTrueBf16(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, int headLayerCount = 2, int actClassCount = 2, int maxSeqLen = 64) -> Nivara.Silk.SilkLayaHeadTrainer!
 static Nivara.Silk.SilkLayaHeadTrainer.CreateTrueBf16(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (ushort[]! Data, int[]! Shape)>! tensors, int headLayerCount = 2, int actClassCount = 2, int maxSeqLen = 64) -> Nivara.Silk.SilkLayaHeadTrainer!
 static Nivara.Silk.SilkLlamaLoRATrainer.Options.operator !=(Nivara.Silk.SilkLlamaLoRATrainer.Options? left, Nivara.Silk.SilkLlamaLoRATrainer.Options? right) -> bool
@@ -2409,11 +2525,11 @@ static Nivara.Silk.SilkLoraAdapterLoader.ParsedAdapter.operator !=(Nivara.Silk.S
 static Nivara.Silk.SilkLoraAdapterLoader.ParsedAdapter.operator ==(Nivara.Silk.SilkLoraAdapterLoader.ParsedAdapter left, Nivara.Silk.SilkLoraAdapterLoader.ParsedAdapter right) -> bool
 static Nivara.Silk.SilkLoraAdapterLoader.ParseTargets(string! targets) -> Nivara.Silk.SilkLlamaLoRATarget
 static Nivara.Silk.SilkLoraAdapterLoader.ValidateAndParse(Nivara.Silk.LoraSftAdapterBundle! bundle, System.Collections.Generic.IReadOnlyList<Nivara.Silk.SilkLoraAdapterLoader.ExpectedSlot>! expected) -> Nivara.Silk.SilkLoraAdapterLoader.ParsedAdapter[]!
-static Nivara.Silk.SilkModernBertHeadWeights.Param.operator !=(Nivara.Silk.SilkModernBertHeadWeights.Param? left, Nivara.Silk.SilkModernBertHeadWeights.Param? right) -> bool
-static Nivara.Silk.SilkModernBertHeadWeights.Param.operator ==(Nivara.Silk.SilkModernBertHeadWeights.Param? left, Nivara.Silk.SilkModernBertHeadWeights.Param? right) -> bool
 static Nivara.Silk.SilkMobileNetV2Session.Open(System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> Nivara.Silk.SilkMobileNetV2Session!
 static Nivara.Silk.SilkMobileNetV2Session.Open(System.Collections.Generic.Dictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> Nivara.Silk.SilkMobileNetV2Session!
 static Nivara.Silk.SilkMobileNetV2Session.Open(System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> Nivara.Silk.SilkMobileNetV2Session!
+static Nivara.Silk.SilkModernBertHeadWeights.Param.operator !=(Nivara.Silk.SilkModernBertHeadWeights.Param? left, Nivara.Silk.SilkModernBertHeadWeights.Param? right) -> bool
+static Nivara.Silk.SilkModernBertHeadWeights.Param.operator ==(Nivara.Silk.SilkModernBertHeadWeights.Param? left, Nivara.Silk.SilkModernBertHeadWeights.Param? right) -> bool
 static Nivara.Silk.SilkQwenSession.Open(Nivara.Silk.QwenSilkConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling = false) -> Nivara.Silk.SilkQwenSession!
 static Nivara.Silk.SilkQwenSession.Open(Nivara.Silk.QwenSilkConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256) -> Nivara.Silk.SilkQwenSession!
 static Nivara.Silk.SilkQwenSession.Open(Nivara.Silk.QwenSilkConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling = false) -> Nivara.Silk.SilkQwenSession!
@@ -2474,6 +2590,13 @@ virtual Nivara.AI.OpenModernBertSessionBf16.Invoke(Nivara.AI.ModernBertConfig! c
 virtual Nivara.AI.OpenModernBertSessionFp16.Invoke(Nivara.AI.ModernBertConfig! config, System.Collections.Generic.Dictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors) -> Nivara.AI.IModernBertGpuSession!
 virtual Nivara.AI.PartialEmbeddingRepair.Invoke(int rowIndex, float[]! values, int[]! nullDimensions) -> float[]?
 virtual Nivara.AI.SafeTensorsLoader.MappedFileReader<TResult>.Invoke(System.ReadOnlySpan<byte> buffer) -> TResult
-Nivara.Silk.SilkFlashDecodeMode
-Nivara.Silk.SilkFlashDecodeMode.Off = 0 -> Nivara.Silk.SilkFlashDecodeMode
-Nivara.Silk.SilkFlashDecodeMode.On = 1 -> Nivara.Silk.SilkFlashDecodeMode
+Nivara.AI.EmbeddingGemma2TextConfig.HiddenSizePerLayerInput.get -> int
+Nivara.AI.EmbeddingGemma2TextConfig.HiddenSizePerLayerInput.init -> void
+Nivara.AI.EmbeddingGemma2CpuSession
+Nivara.AI.EmbeddingGemma2CpuSession.Dispose() -> void
+Nivara.AI.EmbeddingGemma2CpuSession.Embed(string! text) -> float[]!
+Nivara.AI.EmbeddingGemma2CpuSession.EmbedBatch(System.Collections.Generic.IReadOnlyList<string!>! texts) -> float[]![]!
+Nivara.AI.EmbeddingGemma2CpuSession.EmbeddingDimension.get -> int
+Nivara.AI.EmbeddingGemma2CpuSession.Profile.get -> Nivara.AI.EmbeddingGemma2EmbeddingProfile!
+static Nivara.AI.EmbeddingGemma2CpuSession.Open(string! modelDir, int maxSeqLen = 512) -> Nivara.AI.EmbeddingGemma2CpuSession!
+Nivara.Silk.SilkEmbeddingGemma2Session.Profile.get -> Nivara.AI.EmbeddingGemma2EmbeddingProfile!

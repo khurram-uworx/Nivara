@@ -444,3 +444,26 @@ dotnet run --project samples/NivaraInference -c Release -- typesafe nivara
 dotnet run --project samples/NivaraInference -c Release -- typesafe nivara benchmark
 dotnet run --project samples/NivaraInference -c Release -- typesafe nivara verify
 ```
+
+## EmbeddingGemma-2 (reference, #1696)
+
+Correctness-first EmbeddingGemma-2-270m text embedder (CPU runner + Silk-session API). Correctness matches HF raw `EmbeddingGemma2Model` forward (mean-pooled, L2-normalized) on a 4-sentence smoke check.
+
+```powershell
+# CPU runner (default)
+dotnet run --project samples/NivaraInference -c Release -- embeddinggemma2
+
+# Silk/OpenCL hybrid session path (GEMM/RMSNorm/RoPE/GQA attention/GELU-tanh on device; small glue on CPU)
+dotnet run --project samples/NivaraInference -c Release -- embeddinggemma2 --silk
+
+# Benchmark
+dotnet run --project samples/NivaraInference -c Release -- embeddinggemma2 benchmark
+dotnet run --project samples/NivaraInference -c Release -- embeddinggemma2 --silk benchmark
+```
+
+Also wired in `samples/NivaraVdm` (`--embedder embeddinggemma2 --model-dir samples/data/embeddinggemma2`) and `samples/NivaraChat` (`--embed --embedder embeddinggemma2`).
+
+Local perf (2026-06-12, same machine, Intel(R) Graphics, 4 short sentences / 13-17 tokens, 3 iters): Python/Torch (HF transformers, float32 CPU) ~46 ms/sentence single (~107 ms batch-of-4); Nivara CPU reference ~6291 ms/sentence; Nivara Silk/OpenCL hybrid (GEMM/RMSNorm/RoPE/GQA attention/GELU-tanh on device, glue on CPU) ~1129 ms/sentence. Correctness parity verified (CPU vs Silk cosine matrix identical to 4dp; first8/norm within 1e-6). Torch-vs-Silk gap remains (CPU glue + no fused embedding/pooled kernels yet).
+
+Python reference: `python samples/NivaraInference/python/embeddinggemma2_compare.py --model-dir samples/data/embeddinggemma2`
+

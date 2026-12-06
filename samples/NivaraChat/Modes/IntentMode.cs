@@ -31,7 +31,7 @@ public static class IntentMode
         SilkTextClassifier? intentSilk = ctx.UseSilk ? SilkTextClassifier.TryCreate(intentModel, 20, 5) : null;
         var silk = ctx.UseSilk ? "Silk (OpenCL)" : "CPU";
         BackendMatrixPrinter.Print(new BackendMatrix(
-            new ComponentBackend("embeddings", Directory.Exists(Path.Combine(ModeHelpers.GetRepoRoot(), "samples", "data", "minilm")) ? silk : "not used", "F32"),
+            new ComponentBackend("embeddings", "selected via --embedder (minilm|embeddinggemma2)", "F32"),
             new ComponentBackend("llm", ctx.UseOllama ? $"Ollama ({ctx.ModelName})" : "not used", "n/a"),
             [new ComponentBackend("intent", intentSilk is not null ? silk : "CPU", "F32")],
             new ComponentBackend("laya-encoder", "not used", "n/a"),
@@ -55,12 +55,11 @@ public static class IntentMode
         }
         Console.WriteLine("Ollama connected.\n");
 
-        var minilmDir = Path.Combine(ModeHelpers.GetRepoRoot(), "samples", "data", "minilm");
         CommunityToolkit.VectorData.InMemory.InMemoryVectorStore? vectorStore = null;
-        if (Directory.Exists(minilmDir))
         {
-            Console.WriteLine("Loading MiniLM embedding model for factual retrieval...");
-            var generator = MiniLMEmbedder.CreateGenerator(minilmDir, ctx.UseSilk);
+            Console.WriteLine("Loading embedding model for factual retrieval...");
+            var (generator, embedderName, _) = EmbedderFactory.Create(ctx.UseSilk);
+            Console.WriteLine($"  Embedder: {embedderName}");
             vectorStore = new CommunityToolkit.VectorData.InMemory.InMemoryVectorStore(
                 new() { EmbeddingGenerator = generator });
             var collection = vectorStore.GetCollection<string, DocumentChunk>("nivaradocs");
@@ -79,10 +78,6 @@ public static class IntentMode
                 await DocumentChunker.IndexMarkdownFiles(collection, mdFiles);
             }
             Console.WriteLine("Factual retrieval ready.\n");
-        }
-        else
-        {
-            Console.WriteLine("MiniLM model not found; factual executor will use LLM without retrieval.\n");
         }
 
         var tools = new AIFunction[]

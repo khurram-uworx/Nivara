@@ -106,22 +106,19 @@ public class InferenceCliArgumentTests
     public void SeqWarmupIters_OnNonModernBertModel_Rejected()
     {
         // --seq names a shape, so it stays modernbert-only; --warmup / --iters parameterize the
-        // sampling protocol, which #676 opened to 'typesafe benchmark' as well.
+        // sampling protocol, which #676 opened to 'typesafe benchmark' and f6874e61 opened to
+        // 'minilm benchmark' as well.
         AssertRejected(Run("minilm", "benchmark", "--seq", "128"),
             "--seq is an option of 'modernbert benchmark' only");
-        AssertRejected(Run("minilm", "benchmark", "--warmup", "2"),
-            "--warmup / --iters are options of 'modernbert benchmark' and 'typesafe benchmark' only");
-        AssertRejected(Run("minilm", "benchmark", "--iters", "2"),
-            "--warmup / --iters are options of 'modernbert benchmark' and 'typesafe benchmark' only");
         AssertRejected(Run("typesafe", "benchmark", "--seq", "128"),
             "--seq is an option of 'modernbert benchmark' only");
     }
 
     /// <summary>
-    /// <c>typesafe benchmark</c> takes <c>--warmup</c>/<c>--iters</c> since #676. The proof that
-    /// they clear the scope guard is a rejection at the *next* guard — value validation, or the
-    /// benchmark-mode gate — which runs before any HTTP dispatch, so the gate needs no live
-    /// decision engine to observe the flags reaching their consumer.
+    /// <c>typesafe benchmark</c> and <c>minilm benchmark</c> take <c>--warmup</c>/<c>--iters</c>
+    /// (#676 / f6874e61). The proof that they clear the scope guard is a rejection at the *next*
+    /// guard — value validation, or the benchmark-mode gate — which runs before any model/HTTP
+    /// dispatch.
     /// </summary>
     [Test]
     public void WarmupIters_OnTypesafeBeyondItsScope_Rejected()
@@ -132,6 +129,18 @@ public class InferenceCliArgumentTests
             AssertRejected(Run("typesafe", "benchmark", "--iters", "0"), "--iters expects a positive integer");
             AssertRejected(Run("typesafe", "--warmup", "2"), "--warmup / --iters need the 'benchmark' mode; got 'typesafe'");
             AssertRejected(Run("typesafe", "--iters", "2"), "--warmup / --iters need the 'benchmark' mode; got 'typesafe'");
+        });
+    }
+
+    [Test]
+    public void WarmupIters_OnMinilmBeyondItsScope_Rejected()
+    {
+        Assert.Multiple(() =>
+        {
+            AssertRejected(Run("minilm", "benchmark", "--warmup", "0"), "--warmup expects a positive integer");
+            AssertRejected(Run("minilm", "benchmark", "--iters", "0"), "--iters expects a positive integer");
+            AssertRejected(Run("minilm", "--warmup", "2"), "--warmup / --iters need the 'benchmark' mode; got 'minilm'");
+            AssertRejected(Run("minilm", "--iters", "2"), "--warmup / --iters need the 'benchmark' mode; got 'minilm'");
         });
     }
 

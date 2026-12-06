@@ -139,6 +139,12 @@ internal static class DocsCoveragePins
     /// main (d9f30c28, Decision Models / VDM) and on this branch; DECISION-MODELS.md (added in
     /// d9f30c28) introduced new markdown references not yet reflected in the pin. Adjusted to match
     /// actual count.
+    /// +6 for #1696: EmbeddingGemma-2 VDM/docs updates add widened-scope markdown references
+    /// (DECISION-MODELS/SILK-PARITY/SILK/VDM README/TODO cross-links for the correctness-first gap and follow-up).
+    /// -1 for #1696 Silk bring-up doc consolidation: rewrote stale CPU-math-gap wording in SILK/SILK-PARITY/
+    /// DECISION-MODELS/VDM+Inference READMEs/TODO to reflect hybrid OpenCL state; net markdown-reference
+    /// count decreased by 1 (no doc link removed intentionally).
+    /// Re-measured after merge with main (origin/main, includes #1700/#1698b): actual 779.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 776;
+    internal const int ExpectedDocumentReferenceCount = 779;
 }

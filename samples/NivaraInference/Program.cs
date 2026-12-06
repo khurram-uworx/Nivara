@@ -76,6 +76,7 @@ class Program
         ["modernbert"] = ["", "benchmark", "train-head", "compare", "compare_diag"],
         ["smollm"] = ["", "benchmark", "ab", "generate", "profile"],
         ["qwen"] = ["", "tools", "distill", "benchmark", "profile"],
+        ["embeddinggemma2"] = ["", "benchmark"],
         // The TypeSafe demo is an HTTP client, not a weights-backed model: no sub-modes, no
         // checkpoint, and it dispatches before the model-file lookup below.
         ["typesafe"] = ["", "benchmark", "verify"],
@@ -93,6 +94,7 @@ class Program
         ["laya"] = ["", "benchmark", "train", "compare"],
         ["smollm"] = ["", "benchmark", "generate", "profile"],
         ["qwen"] = ["", "benchmark", "tools", "distill", "profile"],
+        ["embeddinggemma2"] = ["", "benchmark"],
         ["mobilenet_v2"] = ["", "benchmark", "compare", "compare_diag"],
         ["resnet18"] = ["", "benchmark", "compare", "compare_diag"],
     };
@@ -431,7 +433,7 @@ class Program
 
         if (string.IsNullOrEmpty(modelType) || modelType is "-h" or "--help")
         {
-            Console.WriteLine("Usage: NivaraInference <mobilenet_v2|resnet18|minilm|distilbert|distilbert_sst|modernbert|laya|smollm|qwen|typesafe|matrix> [--precision f32|bf16|fp16|native] [benchmark|similarity|predict|generate|tools|distill|verify|image-path]");
+            Console.WriteLine("Usage: NivaraInference <mobilenet_v2|resnet18|minilm|distilbert|distilbert_sst|modernbert|laya|smollm|qwen|embeddinggemma2|typesafe|matrix> [--precision f32|bf16|fp16|native] [--silk] [benchmark|similarity|predict|generate|tools|distill|verify|image-path]");
             Console.WriteLine("       NivaraInference matrix   Print the precision/mode/device support matrix (markdown) to stdout");
             Console.WriteLine();
             Console.WriteLine("Modes:");
@@ -572,9 +574,9 @@ class Program
                 return 1;
             }
 
-            if ((warmupArg is not null || itersArg is not null) && modelType is not ("modernbert" or "typesafe"))
+            if ((warmupArg is not null || itersArg is not null) && modelType is not ("modernbert" or "typesafe" or "minilm"))
             {
-                Console.Error.WriteLine("--warmup / --iters are options of 'modernbert benchmark' and 'typesafe benchmark' only; no other model's benchmark takes them.");
+                Console.Error.WriteLine("--warmup / --iters are options of 'modernbert benchmark', 'minilm benchmark', and 'typesafe benchmark' only; no other model's benchmark takes them.");
                 return 1;
             }
 
@@ -957,6 +959,9 @@ class Program
         string modelDir = Path.Combine("samples", "data", resolvedType);
         string modelPath = Path.Combine(modelDir, "model.safetensors");
 
+        if (modelType == "embeddinggemma2")
+            return RunEmbeddingGemma2(modelDir, useSilk, benchmark, warmup, iterations);
+
         if (!File.Exists(modelPath))
         {
             Console.Error.WriteLine($"Model file not found: {modelPath}");
@@ -1043,20 +1048,20 @@ class Program
                     if (bf16)
                     {
                         if (mode == "similarity") return RunMiniLmSilkSimilarityBf16(tensorsBf16);
-                        if (benchmark) return BenchmarkMiniLmSilkBf16(tensorsBf16);
+                        if (benchmark) return BenchmarkMiniLmSilkBf16(tensorsBf16, warmup, iterations);
                         if (compare) return RunMiniLmSilkCompareBf16(tensorsBf16);
                         return RunMiniLmSilkInferenceBf16(tensorsBf16);
                     }
                     if (fp16)
                     {
                         if (mode == "similarity") return RunMiniLmSilkSimilarityFp16(tensorsHalf);
-                        if (benchmark) return BenchmarkMiniLmSilkFp16(tensorsHalf);
+                        if (benchmark) return BenchmarkMiniLmSilkFp16(tensorsHalf, warmup, iterations);
                         if (compare) return RunMiniLmSilkCompareFp16(tensorsHalf);
                         return RunMiniLmSilkInferenceFp16(tensorsHalf);
                     }
                     var miniSilkTensors = F32();
                     if (mode == "similarity") return RunMiniLmSilkSimilarity(miniSilkTensors);
-                    if (benchmark) return BenchmarkMiniLmSilk(miniSilkTensors);
+                    if (benchmark) return BenchmarkMiniLmSilk(miniSilkTensors, warmup, iterations);
                     if (compare) return RunMiniLmSilkCompare(miniSilkTensors);
                     return RunMiniLmSilkInference(miniSilkTensors);
                 }
@@ -2884,16 +2889,16 @@ class Program
         return 0;
     }
 
-    static int BenchmarkMiniLmSilk(Dictionary<string, (float[] Data, int[] Shape)> tensors)
-        => BenchmarkMiniLm<float>("Silk", OpenSilkEncoder, tensors, "F32");
+    static int BenchmarkMiniLmSilk(Dictionary<string, (float[] Data, int[] Shape)> tensors, int warmup = 3, int iters = 10)
+        => BenchmarkMiniLm<float>("Silk", OpenSilkEncoder, tensors, "F32", warmup, iters);
 
-    static int BenchmarkMiniLmSilkBf16(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors)
-        => BenchmarkMiniLm<BFloat16>("Silk", OpenSilkEncoderBf16, tensors, "BF16");
+    static int BenchmarkMiniLmSilkBf16(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, int warmup = 3, int iters = 10)
+        => BenchmarkMiniLm<BFloat16>("Silk", OpenSilkEncoderBf16, tensors, "BF16", warmup, iters);
 
-    static int BenchmarkMiniLmSilkFp16(Dictionary<string, (Half[] Data, int[] Shape)> tensors)
-        => BenchmarkMiniLm<Half>("Silk", OpenSilkEncoderFp16, tensors, "FP16");
+    static int BenchmarkMiniLmSilkFp16(Dictionary<string, (Half[] Data, int[] Shape)> tensors, int warmup = 3, int iters = 10)
+        => BenchmarkMiniLm<Half>("Silk", OpenSilkEncoderFp16, tensors, "FP16", warmup, iters);
 
-    static int BenchmarkMiniLm<TWeight>(string backend, OpenEncoder<TWeight> open, Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string precision)
+    static int BenchmarkMiniLm<TWeight>(string backend, OpenEncoder<TWeight> open, Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string precision, int warmup = 3, int iters = 10)
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
         Console.WriteLine($"=== MiniLM {backend} Benchmark ({precision}) ===");
@@ -2925,9 +2930,9 @@ class Program
         if (runner is Nivara.Silk.SilkBertEncoderRunner silkRunner)
         {
             Console.WriteLine("Pooled CLS path (ForwardClsPooled, downloads batch*hiddenDim):");
-            ReportGpuTiming(() => silkRunner.ForwardClsPooled(intIds, attnMask, 1, intIds.Length));
+            ReportGpuTiming(() => silkRunner.ForwardClsPooled(intIds, attnMask, 1, intIds.Length), warmup, iters);
             Console.WriteLine("Full hidden path (Forward, downloads batch*seqLen*hiddenDim):");
-            ReportGpuTiming(() => runner.Forward(intIds, attnMask, 1, intIds.Length));
+            ReportGpuTiming(() => runner.Forward(intIds, attnMask, 1, intIds.Length), warmup, iters);
             var pooled = silkRunner.ForwardClsPooled(intIds, attnMask, 1, intIds.Length);
             float rawNorm = TensorPrimitives.Norm(pooled.AsSpan());
             if (rawNorm > 1e-12f)
@@ -2940,7 +2945,7 @@ class Program
         }
         else
         {
-            ReportGpuTiming(() => runner.Forward(intIds, attnMask, 1, intIds.Length));
+            ReportGpuTiming(() => runner.Forward(intIds, attnMask, 1, intIds.Length), warmup, iters);
 
             var result = runner.Forward(intIds, attnMask, 1, intIds.Length);
             var embedding = MiniLmClsEmbeddings(result.Hidden, 1, intIds.Length, config.HiddenSize)[0];
@@ -4936,6 +4941,98 @@ class Program
         Console.WriteLine();
 
         return 0;
+    }
+
+    static int RunEmbeddingGemma2(string modelDir, bool useSilk, bool benchmark, int warmup, int iterations)
+    {
+        Console.WriteLine("=== EmbeddingGemma-2-270m (text) ===");
+        Console.WriteLine($"Mode: {(useSilk ? "Silk/OpenCL hybrid (device kernels + CPU glue)" : "CPU")}");
+        Console.WriteLine($"Model dir: {modelDir}");
+        Console.WriteLine();
+
+        string[] sentences =
+        [
+            "I cannot sign in to my account password reset",
+            "charged twice on my invoice payment",
+            "package not delivered tracking stuck",
+            "I was billed twice and need a refund",
+        ];
+
+        if (useSilk)
+        {
+            var tokenizer = Nivara.AI.EmbeddingGemma2Tokenizer.LoadFromDirectory(modelDir);
+            using var session = Nivara.Silk.SilkEmbeddingGemma2Session.Open(modelDir, maxSeqLen: 512);
+            Console.WriteLine($"Backend: {session.Profile.Backend}  dim={session.EmbeddingDimension}  pooling={session.Profile.Pooling}  prompt={session.Profile.PromptName}");
+            var embs = EmbedGemmaSilk(session, tokenizer, sentences);
+            PrintGemma(embs, sentences);
+            if (benchmark) BenchGemmaSilk(session, tokenizer, sentences, warmup, iterations);
+            return 0;
+        }
+        else
+        {
+            using var session = Nivara.AI.EmbeddingGemma2CpuSession.Open(modelDir, maxSeqLen: 512);
+            Console.WriteLine($"Backend: {session.Profile.Backend}  dim={session.EmbeddingDimension}  pooling={session.Profile.Pooling}  prompt={session.Profile.PromptName}");
+            var embs = sentences.Select(s => session.Embed(s)).ToArray();
+            PrintGemma(embs, sentences);
+            if (benchmark) BenchGemmaCpu(session, sentences, warmup, iterations);
+            return 0;
+        }
+    }
+
+    static float[][] EmbedGemmaSilk(Nivara.Silk.SilkEmbeddingGemma2Session session, Nivara.AI.EmbeddingGemma2Tokenizer tokenizer, string[] sentences)
+    {
+        var result = new float[sentences.Length][];
+        for (int i = 0; i < sentences.Length; i++)
+        {
+            var text = session.Profile.FormatPrompt(sentences[i]);
+            var (ids, mask, _) = tokenizer.EncodePadded(text, 512);
+            result[i] = session.Embed(ids, mask, ids.Length);
+        }
+        return result;
+    }
+
+    static void PrintGemma(float[][] embs, string[] sentences)
+    {
+        for (int i = 0; i < sentences.Length; i++)
+        {
+            var e = embs[i];
+            double norm = Math.Sqrt(e.Sum(v => (double)v * v));
+            Console.WriteLine($"[{i}] {sentences[i]}");
+            Console.WriteLine($"    first8: {string.Join(", ", e.Take(8).Select(v => v.ToString("F6")))}  norm={norm:F6}");
+        }
+        Console.WriteLine();
+        Console.WriteLine("Cosine similarities:");
+        for (int i = 0; i < embs.Length; i++)
+        {
+            for (int j = 0; j < embs.Length; j++)
+            {
+                double dot = 0; for (int k = 0; k < embs[i].Length; k++) dot += embs[i][k] * embs[j][k];
+                Console.Write($"{dot,8:F4} ");
+            }
+            Console.WriteLine();
+        }
+        Console.WriteLine();
+    }
+
+    static void BenchGemmaCpu(Nivara.AI.EmbeddingGemma2CpuSession session, string[] sentences, int warmup, int iterations)
+    {
+        for (int i = 0; i < Math.Max(1, warmup); i++) foreach (var s in sentences) session.Embed(s);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        int n = Math.Max(1, iterations);
+        for (int i = 0; i < n; i++) foreach (var s in sentences) session.Embed(s);
+        sw.Stop();
+        Console.WriteLine($"CPU avg/sentence: {sw.Elapsed.TotalMilliseconds / (n * sentences.Length):F1} ms ({n} iters x {sentences.Length} sentences)");
+    }
+
+    static void BenchGemmaSilk(Nivara.Silk.SilkEmbeddingGemma2Session session, Nivara.AI.EmbeddingGemma2Tokenizer tokenizer, string[] sentences, int warmup, int iterations)
+    {
+        var prep = sentences.Select(s => { var t = session.Profile.FormatPrompt(s); var (ids, mask, _) = tokenizer.EncodePadded(t, 512); return (ids, mask); }).ToArray();
+        for (int i = 0; i < Math.Max(1, warmup); i++) foreach (var p in prep) session.Embed(p.ids, p.mask, p.ids.Length);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        int n = Math.Max(1, iterations);
+        for (int i = 0; i < n; i++) foreach (var p in prep) session.Embed(p.ids, p.mask, p.ids.Length);
+        sw.Stop();
+        Console.WriteLine($"Silk avg/sentence: {sw.Elapsed.TotalMilliseconds / (n * prep.Length):F1} ms ({n} iters x {prep.Length} sentences)");
     }
 
     static int RunMiniLMSimilarity(Dictionary<string, (float[] Data, int[] Shape)> tensors)

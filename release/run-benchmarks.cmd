@@ -563,3 +563,9 @@ if not "%RC%"=="0" echo [ERROR] finetuning copy failed with rc=%RC% 1>&2
 set "LEG_INNER_RC=%RC%"
 popd
 exit /b %LEG_INNER_RC%
+
+REM EmbeddingGemma-2 (#1696) - correctness verified (CPU ref matches HF raw; Silk/OpenCL hybrid parity on Intel iGPU). Record perf after device parity:
+REM python samples/NivaraInference/python/embeddinggemma2_compare.py --model-dir samples/data/embeddinggemma2
+REM dotnet run --project samples/NivaraInference -c Release --no-launch-profile -- embeddinggemma2 benchmark
+REM dotnet run --project samples/NivaraInference -c Release --no-launch-profile -- embeddinggemma2 benchmark --silk
+REM dotnet run --project samples/NivaraVdm -c Release --no-launch-profile -- --no-serve --embedder embeddinggemma2 --model-dir samples/data/embeddinggemma2

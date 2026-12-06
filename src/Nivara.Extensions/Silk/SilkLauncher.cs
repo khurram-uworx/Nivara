@@ -578,6 +578,30 @@ internal static class SilkLauncher
             [(nuint)SilkKernels.LinearGroupSize]);
     }
 
+    /// <summary>Bidirectional GQA attention for encoder models (supports sliding band and padding mask).</summary>
+    public static void BatchedGqaAttention(
+        SilkRuntime runtime, nint q, nint k, nint v, nint mask, nint output,
+        int batch, int seqLen, int numHeads, int numKvHeads, int headDim, int band, float scale)
+    {
+        runtime.SetBuffer(SilkKernels.BatchedGqaAttention, 0, q);
+        runtime.SetBuffer(SilkKernels.BatchedGqaAttention, 1, k);
+        runtime.SetBuffer(SilkKernels.BatchedGqaAttention, 2, v);
+        runtime.SetBuffer(SilkKernels.BatchedGqaAttention, 3, mask);
+        runtime.SetBuffer(SilkKernels.BatchedGqaAttention, 4, output);
+        runtime.SetUInt32(SilkKernels.BatchedGqaAttention, 5, (uint)batch);
+        runtime.SetUInt32(SilkKernels.BatchedGqaAttention, 6, (uint)seqLen);
+        runtime.SetUInt32(SilkKernels.BatchedGqaAttention, 7, (uint)numHeads);
+        runtime.SetUInt32(SilkKernels.BatchedGqaAttention, 8, (uint)numKvHeads);
+        runtime.SetUInt32(SilkKernels.BatchedGqaAttention, 9, (uint)headDim);
+        runtime.SetInt32(SilkKernels.BatchedGqaAttention, 10, band);
+        runtime.SetFloat32(SilkKernels.BatchedGqaAttention, 11, scale);
+        int total = batch * seqLen * numHeads;
+        runtime.Run(
+            SilkKernels.BatchedGqaAttention,
+            [(nuint)SilkKernels.LinearGlobal(total)],
+            [(nuint)SilkKernels.LinearGroupSize]);
+    }
+
     public static void DecodeGqaAttention(
         SilkRuntime runtime, nint q, nint kCache, nint vCache, nint output,
         int kvLen, int numHeads, int numKvHeads, int headDim, float scale)
@@ -924,6 +948,16 @@ internal static class SilkLauncher
         runtime.SetFloat32(SilkKernels.Scale, 2, s);
         runtime.SetUInt32(SilkKernels.Scale, 3, (uint)n);
         Linear(runtime, SilkKernels.Scale, n);
+    }
+
+    /// <summary>Elementwise multiply: <c>y[i] = a[i] * b[i]</c>.</summary>
+    public static void Mul(SilkRuntime runtime, nint a, nint b, nint y, int n)
+    {
+        runtime.SetBuffer(SilkKernels.Mul, 0, a);
+        runtime.SetBuffer(SilkKernels.Mul, 1, b);
+        runtime.SetBuffer(SilkKernels.Mul, 2, y);
+        runtime.SetUInt32(SilkKernels.Mul, 3, (uint)n);
+        Linear(runtime, SilkKernels.Mul, n);
     }
 
     /// <summary>Fused LoRA epilogue (issue #1462): <c>y[i] += x[i] * scale</c>. Replaces Scale+Add.</summary>
@@ -2551,6 +2585,15 @@ internal static class SilkLauncher
         Linear(runtime, SilkKernels.Gelu, n);
     }
 
+    /// <summary><c>y = gelu_pytorch_tanh(x)</c> elementwise (EmbeddingGemma-2 activation).</summary>
+    public static void GeluTanh(SilkRuntime runtime, nint x, nint y, int n)
+    {
+        runtime.SetBuffer(SilkKernels.GeluTanh, 0, x);
+        runtime.SetBuffer(SilkKernels.GeluTanh, 1, y);
+        runtime.SetUInt32(SilkKernels.GeluTanh, 2, (uint)n);
+        Linear(runtime, SilkKernels.GeluTanh, n);
+    }
+
     /// <summary>Row-major embedding scatter: <c>gradEmb[ids[r]] += dX[r]</c> for a
     /// <c>[rows, embedDim]</c> activation.</summary>
     public static void EmbeddingBackwardRows(SilkRuntime runtime, nint ids, nint dX, nint gradEmb, int rows, int embedDim)
@@ -2573,6 +2616,29 @@ internal static class SilkLauncher
         runtime.SetUInt32(SilkKernels.ScatterRows, 3, (uint)seqLen);
         runtime.SetUInt32(SilkKernels.ScatterRows, 4, (uint)embedDim);
         Linear(runtime, SilkKernels.ScatterRows, embedDim);
+    }
+
+    /// <summary>Extracts one layer's (row,pleDim) slice from a (row,layer,pleDim) contiguous PLE buffer.</summary>
+    public static void ExtractPleLayer(SilkRuntime runtime, nint src, nint dst, int rows, int pleDim, int numLayers, int layer)
+    {
+        runtime.SetBuffer(SilkKernels.ExtractPleLayer, 0, src);
+        runtime.SetBuffer(SilkKernels.ExtractPleLayer, 1, dst);
+        runtime.SetUInt32(SilkKernels.ExtractPleLayer, 2, (uint)rows);
+        runtime.SetUInt32(SilkKernels.ExtractPleLayer, 3, (uint)pleDim);
+        runtime.SetUInt32(SilkKernels.ExtractPleLayer, 4, (uint)numLayers);
+        runtime.SetUInt32(SilkKernels.ExtractPleLayer, 5, (uint)layer);
+        Linear(runtime, SilkKernels.ExtractPleLayer, rows * pleDim);
+    }
+
+    /// <summary>Masked mean pool over rows: <c>pooled[d] = sum_r(hidden[r,H+d]*mask[r]) / sum_r(mask[r])</c>.</summary>
+    public static void MaskedMeanPool(SilkRuntime runtime, nint hidden, nint mask, nint pooled, int rows, int hiddenDim)
+    {
+        runtime.SetBuffer(SilkKernels.MaskedMeanPool, 0, hidden);
+        runtime.SetBuffer(SilkKernels.MaskedMeanPool, 1, mask);
+        runtime.SetBuffer(SilkKernels.MaskedMeanPool, 2, pooled);
+        runtime.SetUInt32(SilkKernels.MaskedMeanPool, 3, (uint)rows);
+        runtime.SetUInt32(SilkKernels.MaskedMeanPool, 4, (uint)hiddenDim);
+        Linear(runtime, SilkKernels.MaskedMeanPool, hiddenDim);
     }
 
     public static void RmsNormGemvInt8(
