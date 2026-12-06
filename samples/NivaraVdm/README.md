@@ -12,6 +12,8 @@ NivaraVdm seeds an app-owned outcome store with past cases (text + option + outc
 - **Trained VDM head (linear choice family)** — trains a small `VdmLinearChoiceHead` with Nivara AutoDiff over frozen embeddings (cross-entropy on named options), then predicts choice probabilities/confidence/abstention.
 - **TypeSafe endpoint** — serves `POST /v1/systemone` (SystemOne-shaped JSON) so the decision model is a drop-in "Chat Completions / Responses API for decision models".
 
+This VDM use case drove EmbeddingGemma-2 embedder support (#1696) and the Silk/OpenCL hybrid Gemma path (GEMM/RMSNorm/RoPE/bidirectional GQA attention/GELU-tanh on device; small glue/mean-pool/L2 on CPU).
+
 ## Quick start
 
 ```bash
@@ -24,6 +26,10 @@ dotnet run --project samples/NivaraVdm -c Release --no-launch-profile -- --no-se
 # Explicit no-weights demo (deterministic hash, not semantic)
 dotnet run --project samples/NivaraVdm -c Release -- --no-serve --embedder hash
 
+# Benchmark (in-process, median/mean/min/max; same workload as demo)
+dotnet run --project samples/NivaraVdm -c Release -- --benchmark --embedder hash --warmup 3 --iters 10
+dotnet run --project samples/NivaraVdm -c Release -- --benchmark --embedder minilm --warmup 3 --iters 10
+
 # Run demo + start the TypeSafe-compatible endpoint on http://localhost:5080
 dotnet run --project samples/NivaraVdm -c Release -- --embedder minilm
 ```
@@ -33,30 +39,54 @@ Embedder selection is required (`--embedder ...`):
 - `--embedder embeddinggemma2 --model-dir <path>`: loads EmbeddingGemma-2-270m text via `Nivara.Samples.EmbeddingGemma2Embedder` (`IEmbeddingGenerator<string,Embedding<float>>`, pooled 768-dim vector). Missing weights fail loudly. Uses the Silk/OpenCL hybrid session (GEMM/RMSNorm/RoPE/GQA attention/GELU-tanh on device; small glue/mean-pool/L2 on CPU). Real-device parity/perf evidence is a follow-up (see #1696).
 - `--embedder hash`: deterministic no-weights embedder (explicit opt-in only).
 
-Example request (while server is running):
+Options:
+- `--no-serve`: run demo/benchmark and exit (no HTTP endpoint).
+- `--benchmark`: run in-process benchmark (warmup + timed iterations, median/mean/min/max). Workload = embed + MEVD store + nearest_outcome + train linear head (9 examples, 300 epochs, lr 0.05) + 1 prediction.
+- `--warmup N` / `--iters N`: benchmark pass counts (defaults: 3 warmup, 10 timed).
+- `--model-dir <path>`: override model directory for `minilm`/`embeddinggemma2`.
 
-```bash
-curl -X POST http://localhost:5080/v1/systemone -H "Content-Type: application/json" -d "{\"model\":\"nivara-vdm\",\"state\":\"I cannot sign in\",\"questions\":{\"team\":{\"type\":\"choice\",\"criteria\":{\"account\":\"login\",\"billing\":\"payments\",\"shipping\":\"delivery\"}}}}"
+Example request (while server is running, PowerShell):
+
+```powershell
+$body = @'
+{
+  "model": "nivara-vdm",
+  "state": "I cannot sign in",
+  "questions": {
+    "team": {
+      "type": "choice",
+      "criteria": {
+        "account": "login",
+        "billing": "payments",
+        "shipping": "delivery"
+      }
+    }
+  }
+}
+'@
+
+curl.exe -X POST http://localhost:5080/v1/systemone `
+  -H "Content-Type: application/json" `
+  --data-binary $body
 ```
 
 ## Architecture
 
-```
-Text state
-  -> MEAI IEmbeddingGenerator<string,Embedding<float>>   (frozen reader; HashEmbeddingGenerator demo / MiniLM / any MEAI)
-  -> MEVD VectorStoreCollection<string,OutcomeRecord>    (app-owned outcome store: vector + option + outcome + evidence)
-       -> nearest_outcome: MEVD SearchAsync + NivaraFrame evidence reduction (mean/count/spread/distance)
-       -> training data: (embedding, option label) rows  (reader frozen)
-            -> Nivara AutoDiff VdmLinearChoiceHead (Linear + CrossEntropyLoss + Adam, GradientUtils.Grad())
-  -> typed decision (choice/probabilities/confidence/abstention or outcome evidence)
-  -> TypeSafe-compatible POST /v1/systemone
+```mermaid
+flowchart LR
+    A["Text state"] --> B["MEAI embedder<br/>(frozen)<br/>MiniLM / Gemma-2 / Hash"] --> C["MEVD outcome store<br/>vector + option + outcome + evidence"]
+    C --> D["nearest_outcome<br/>search + NivaraFrame reduction"]
+    C --> E["Training rows<br/>embedding + label"] --> F["VdmLinearChoiceHead<br/>AutoDiff Linear + CE + Adam"]
+    D --> G["Typed decision<br/>choice / confidence / abstention"]
+    F --> G
+    G --> H["POST /v1/systemone"]
 ```
 
 ## Venn concept mapping
 
 | Venn concept | NivaraVdm |
 |---|---|
-| Reader (frozen embedder) | MEAI `IEmbeddingGenerator<string,Embedding<float>>` (pluggable) |
+| Reader (frozen embedder) | MEAI `IEmbeddingGenerator<string,Embedding<float>>` (pluggable: EmbeddingGemma-2 / MiniLM / explicit hash) |
 | Profile/tag | `EmbeddingProfile` (model/revision/dim/representation) |
 | Outcome store (app-owned) | MEVD `VectorStoreCollection` + `OutcomeRecord` (vector, option, outcome, evidenceId) |
 | `nearest_outcome` | MEVD search per query, NivaraFrame per-option evidence reduction |
@@ -83,10 +113,28 @@ samples/Nivara.Samples/Vdm/
 ├── OutcomeStore.cs           # MEVD store + nearest_outcome reduction (NivaraFrame)
 └── VdmChoiceHead.cs          # AutoDiff linear choice family (Venn-like)
 
+samples/Nivara.Samples/
+├── EmbeddingGemma2Embedder.cs # MEAI embedder for EmbeddingGemma-2 (Silk/OpenCL hybrid)
+└── MiniLMEmbedder.cs          # MEAI embedder for MiniLM
+
 samples/NivaraVdm/
 ├── Program.cs                # End-to-end demo + /v1/systemone endpoint
 ├── README.md                 # This file
-└── NivaraVdm.csproj
+├── NivaraVdm.csproj
+└── Python/
+    ├── vdm_compare.py        # PyTorch reference (hash embed + linear choice head) + benchmark
+    └── requirements.txt
+```
+
+## Python reference (PyTorch vs Nivara)
+
+`Python/vdm_compare.py` mirrors the VDM hash-embedder + linear choice head workload in PyTorch for side-by-side comparison.
+
+```bash
+cd samples/NivaraVdm/Python
+pip install -r requirements.txt
+python vdm_compare.py                 # demo (same seeds/query as C#)
+python vdm_compare.py benchmark --warmup 3 --iters 10
 ```
 
 ## Library gaps this example exposed and resolved
@@ -96,15 +144,19 @@ samples/NivaraVdm/
 | No VDM composition sample | Nivara had MEAI/MEVD/AutoDiff pieces but no end-to-end decision-model flow. | Added `samples/Nivara.Samples/Vdm/*` (MEVD outcome record/store, MEAI hash embedder, AutoDiff linear choice head) + `samples/NivaraVdm` host. |
 | No Venn-like linear choice head recipe | AutoDiff primitives existed, but no small "frozen reader + trained choice head" example. | Added `VdmLinearChoiceHead` (Linear + CrossEntropy + Adam, named options, probabilities, none/abstention, calibrated flag) as a reusable sample-library component. |
 | MEVD+Nivara reduction pattern undocumented | MEVD search results needed a clear Nivara-side evidence reduction pattern. | `OutcomeStore` reduces MEVD hits into per-option evidence (mean/count/spread/mean distance/evidence IDs) with explicit null/no-evidence semantics. |
+| VDM needed a real semantic embedder | Hash demo proved the flow but not semantic quality; Gemma support was missing. | Added EmbeddingGemma-2-270m MEAI embedder (`EmbeddingGemma2Embedder`) backed by Silk/OpenCL hybrid session/runner (`GEMM/RMSNorm/RoPE/bidirectional GQA attention/GELU-tanh` on device; small glue/mean-pool/L2 on CPU). VDM requires explicit `--embedder` selection and fails loudly when weights are missing (#1696). |
 
 ## What this validates / where it can grow (organic library growth)
 
 - Validates the MEAI -> MEVD -> NivaraFrame/AutoDiff -> TypeSafe endpoint composition without custom glue frameworks.
-- Natural next growth (follow-ups, not faked here): a real EmbeddingGemma-2-270m `IEmbeddingGenerator` (MiniLM-like factory), SILK-accelerated head/training path (best-effort per SILK-PARITY), richer Venn families (residual/none-logit head, numeric ridge, compiled outcome head), and MEVD pre-filtered per-option search.
+- Validates a real local semantic embedder path (EmbeddingGemma-2 via Silk hybrid, or MiniLM) alongside an explicit no-weights hash demo.
+- Natural next growth (follow-ups, not faked here): EmbeddingGemma-2 device perf/end-to-end evidence beyond current local parity/smoke checks, SILK-accelerated head/training path (best-effort per SILK-PARITY), richer Venn families (residual/none-logit head, numeric ridge, compiled outcome head), and MEVD pre-filtered per-option search.
 
 ## Limitations
 
-- Default embedder is a deterministic hash embedder (no semantic model weights) so the demo runs anywhere; swap in a real MEAI embedder (e.g. MiniLM via `Nivara.Samples.MiniLMEmbedder.CreateGenerator`) for semantic quality.
+- Embedder selection is required (`--embedder minilm|embeddinggemma2|hash`). `hash` is deterministic/no-weights and not semantic; use MiniLM or EmbeddingGemma-2 for semantic quality.
+- EmbeddingGemma-2 and MiniLM require local model weights (`--model-dir` or the default `samples/data/<model>` location); missing weights fail loudly (no silent fallback).
+- EmbeddingGemma-2 Silk path is hybrid/correctness-first (pooled 768-dim vector). Real-device perf evidence is a follow-up (see #1696 / SILK-PARITY known gap).
 - Nearest-outcome uses MEVD search then in-memory per-option reduction (portable); production should use MEVD pre-filtering and a real connector.
 - Head is a linear choice family (no temperature calibration / no residual none-logit beyond explicit none option). Probabilities are not certified calibrated.
 - No auth/rate limiting on the sample endpoint.
@@ -113,4 +165,4 @@ samples/NivaraVdm/
 
 - .NET 11.0 SDK
 - Nivara core + Nivara.Extensions + Nivara.Samples
-- No model weights required for the default demo
+- No model weights required for `--embedder hash`; `minilm`/`embeddinggemma2` require local model weights

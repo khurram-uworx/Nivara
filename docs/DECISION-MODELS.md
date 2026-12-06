@@ -22,7 +22,7 @@ Three local engines speak the same route today:
 |--------|-------------|---------------|--------------------|
 | **Ollaya** | `http://localhost:11435` | `laya:en` | one model |
 | **Ollama 0.35+** | `http://localhost:11434` | `tev1:0.8b` | `nimble` (9B), `tev1` (4B) — see the [announcement](https://ollama.com/blog/ollama-now-supports-jev-style-decision-models) |
-| **Nivara (in-process)** | in-process (Silk F32) | `convaiinnovations/laya` | no HTTP round trip; one engine forward per question; forwards serialised per request |
+| **Nivara (in-process)** | in-process (Silk, F32 today) | `convaiinnovations/laya` | no HTTP round trip; one engine forward per question; forwards serialised per request. Current implementation loads F32; default should use native Laya weights (F16 storage / F32 compute) and honour `--precision` (follow-up #1719). |
 
 Because the route is identical, the engines are interchangeable from a client's point of view: only
 the base URL and the model name change. That is the shape OpenAI's Chat Completions API gave text
@@ -68,6 +68,7 @@ score deltas are the quantities expected to stay within 1e-3.
 
 - **`engine`** is `ollaya` (the default), `ollama`, or `nivara`. It is a positional because engines
   are a table, not a set of flags: a third engine later is one row, not another boolean to type.
+  (`typesafe nivara` currently loads F32 weights; native F16/F32-compute default + `--precision` is tracked by #1719.)
 - **`mode`** is empty (the news assessment), `benchmark`, or `verify`. The two positional token
   sets are disjoint, which is what lets one slot hold both.
 - **`--url`** takes a *required* absolute http(s) URL. Required rather than optional is a parsing
@@ -171,6 +172,29 @@ Run the demo:
 ```bash
 dotnet run --project samples/NivaraVdm -c Release -- --no-serve
 ```
+
+### PyTorch vs Nivara (VDM linear choice head)
+
+A small PyTorch reference (`samples/NivaraVdm/Python/vdm_compare.py`) mirrors the same VDM workload (deterministic hash embedder, 9 labeled cases, 300 epochs Adam/CE, 1 prediction) for a side-by-side sanity/perf check. This is not a model-quality benchmark; it compares the small AutoDiff-trained head path.
+
+```bash
+# Nivara (in-process .NET, hash embedder)
+dotnet run --project samples/NivaraVdm -c Release -- --benchmark --embedder hash --warmup 3 --iters 10
+
+# PyTorch reference (in-process Python)
+cd samples/NivaraVdm/Python
+pip install -r requirements.txt
+python vdm_compare.py benchmark --warmup 3 --iters 10
+```
+
+Local capture (2026-12, Windows, AC power, .NET 11 Release, Python/PyTorch CPU, same workload: embed 9 labeled cases + train linear head (300 epochs, lr=0.05, Adam, CE) + embed query + predict, hash embedder, dims=384, 3 warmup + 10 timed, median reported):
+
+| Runtime | Median | Mean | Min | Max |
+|---|---:|---:|---:|---:|
+| Nivara (AutoDiff, .NET) | 38.264 ms | 61.582 ms | 28.404 ms | 133.145 ms |
+| PyTorch (Python) | 113.369 ms | 112.784 ms | 106.185 ms | 119.793 ms |
+
+Re-run both commands on the same machine/session for your numbers (warmup/first-run effects can dominate this tiny workload).
 
 ### Why this matters
 

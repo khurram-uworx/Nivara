@@ -56,6 +56,52 @@ loadSw.Stop();
 Console.WriteLine($"Embedder: {DescribeEmbedder(embedderName)}  dims={dimensions}  modelDir={modelDir}");
 Console.WriteLine($"  load: {loadSw.ElapsedMilliseconds} ms\n");
 
+async Task RunBenchmarkAsync(IEmbeddingGenerator<string, Embedding<float>> embedder, int dims, string[] opts, (string key, string option, double outcome, string text)[] seedCases, string q, int warmup, int iters)
+{
+    var store = await BuildStoreAsync(embedder, dims, opts, seedCases);
+    async Task RunOnceAsync()
+    {
+        var examples = new List<LabeledExample>(seedCases.Length);
+        foreach (var s in seedCases)
+        {
+            var emb = await store.EmbedAsync(s.text);
+            examples.Add(new LabeledExample(emb, s.option));
+        }
+        var head = new VdmLinearChoiceHead(dims, opts, learningRate: 0.05f);
+        _ = head.Train(examples, epochs: 300);
+        var qEmb = await store.EmbedAsync(q);
+        _ = head.Predict(qEmb);
+        head.Dispose();
+    }
+
+    for (int i = 0; i < warmup; i++) await RunOnceAsync();
+    var samples = new List<double>(iters);
+    for (int i = 0; i < iters; i++)
+    {
+        var sw = Stopwatch.StartNew();
+        await RunOnceAsync();
+        sw.Stop();
+        samples.Add(sw.Elapsed.TotalMilliseconds);
+    }
+    samples.Sort();
+    double median = samples[samples.Count / 2];
+    double mean = samples.Average();
+    Console.WriteLine("=== NivaraVdm benchmark ===");
+    Console.WriteLine("workload: embed 9 labeled cases + train linear head (300 epochs, lr=0.05, Adam, CE) + embed query + predict");
+    Console.WriteLine($"embedder={DescribeEmbedder(embedderName)} dims={dims} warmup={warmup} iters={iters}");
+    Console.WriteLine($"median={median:F3} ms  mean={mean:F3} ms  min={samples[0]:F3} ms  max={samples[^1]:F3} ms");
+}
+
+if (SampleArgs.HasFlag(args, "--benchmark"))
+{
+    int warmup = SampleArgs.GetInt(args, "--warmup", 3);
+    int iters = SampleArgs.GetInt(args, "--iters", 10);
+    await RunBenchmarkAsync(generator, dimensions, options, seeds, query, warmup, iters);
+    totalSw.Stop();
+    Console.WriteLine($"total={totalSw.ElapsedMilliseconds} ms");
+    return;
+}
+
 Console.WriteLine("=== Demo ===");
 var demoSw = Stopwatch.StartNew();
 var store = await BuildStoreAsync(generator, dimensions, options, seeds);

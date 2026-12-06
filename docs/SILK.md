@@ -67,8 +67,11 @@ Use [SILK-PARITY.md](SILK-PARITY.md) as the authoritative list. Common intention
 `--silk` runs encoders, causal decoders, and vision convolution through hand-authored OpenCL C
 (`Silk.NET.OpenCL` 2.23.0, the same version pin as the probe leg). It is a vendor-neutral route on
 real models. Scope today: **MiniLM, DistilBERT, DistilBERT+SST-2, ModernBERT, Laya, SmolLM,
-Qwen, MobileNetV2, and ResNet-18**. F32 is the default for the BERT-family, Laya and the vision
-models. SmolLM and Qwen default to BF16 storage / F32 compute on the Silk path (native): BF16
+Qwen, MobileNetV2, and ResNet-18**, plus **EmbeddingGemma-2-270m text embedder** as a hybrid
+OpenCL pooled-embedding path (#1696, VDM/MEAI use case; correctness-first, not a full model-parity
+release claim — see the entrypoint table and SILK-PARITY known gap). F32 is the default for the
+BERT-family, Laya and the vision models. SmolLM and Qwen default to BF16 storage / F32 compute on
+the Silk path (native): BF16
 weights stay on device and widen in-register; activations stay f32 (issue #1222 for Qwen). Qwen and
 the vision models expose their own mode sets (see §14); the BERT-family models use `default` /
 `benchmark`. Narrow precision on the silk path: `--precision bf16` stores selected weights
@@ -101,9 +104,10 @@ fallback. See §13e "Paired CPU vs Silk baseline".
 | `SilkLayaHeadGpuRunner.cs` | the Silk counterpart of `LayaHeadGpuRunner` — biased norms, fused biased QKV, host-side act-head features |
 | `SilkSmolLMGpuRunner.cs` | SmolLM causal decode — RMSNorm, SwiGLU, causal GQA attention, cached KV, argmax |
 | `SilkQwenGpuRunner.cs` | Qwen causal decode, benchmark, and tool paths |
-| `SilkMobileNetV2GpuRunner.cs` | vision inference — grouped conv, batchnorm, pooling |
-| `SilkResNet18GpuRunner.cs` | vision inference — grouped conv, batchnorm, pooling |
-| `SilkModernBertSession.cs` / `SilkLayaSession.cs` / `SilkSmolLMSession.cs` / `SilkQwenSession.cs` | the Silk session implementations. The CLI sees `Forward` or the session's `Run`, not a device buffer |
+| `SilkMobileNetV2GpuRunner.cs` | vision inference - grouped conv, batchnorm, pooling |
+| `SilkResNet18GpuRunner.cs` | vision inference - grouped conv, batchnorm, pooling |
+| `SilkEmbeddingGemma2TextRunner.cs` | EmbeddingGemma-2-270m text embedder (hybrid OpenCL, #1696) - GEMM/RMSNorm/RoPE/bidirectional GQA attention/GELU-tanh on device; embedding lookup, PLE slice/norm glue, per-head RMSNorm, elementwise multiply/scale, mean-pool, and L2-norm on CPU; pooled 768-dim vector only |
+| `SilkModernBertSession.cs` / `SilkLayaSession.cs` / `SilkSmolLMSession.cs` / `SilkQwenSession.cs` / `SilkEmbeddingGemma2Session.cs` | the Silk session implementations. The CLI sees `Forward` or the session's `Run`, not a device buffer |
 | `src/Nivara.Extensions/AI/GpuSeam.cs` | `IBertEncoderRunner`, `IModernBertGpuSession`, `ILayaGpuSession` and the open delegates (`namespace Nivara.AI`). The ILGPU session classes stay in `samples/Nivara.Samples/Gpu/` and implement them |
 
 `Nivara.Extensions.csproj` pins `Silk.NET.OpenCL` 2.23.0. `SilkKernels` and `SilkLauncher` are

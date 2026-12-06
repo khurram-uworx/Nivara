@@ -10,8 +10,9 @@ if (!(Test-Path $readmePath)) { throw "README not found: $readmePath" }
 $generated = dotnet run --project (Join-Path $repoRoot "samples\NivaraInference\NivaraInference.csproj") -c Release -- matrix --markdown
 if ($LASTEXITCODE -ne 0) { throw "Matrix generator failed with exit code $LASTEXITCODE" }
 
-# Normalize line endings to LF in memory, then write with the repo's preferred style
-$generated = $generated -replace "`r`n", "`n"
+# PowerShell captures native command output as a line array; join explicitly so newlines
+# are preserved (string interpolation would join with spaces and flatten the table).
+$generated = ($generated -join "`n") -replace "`r`n", "`n"
 $generated = $generated.TrimEnd("`n", "`r")
 
 $content = Get-Content $readmePath -Raw
