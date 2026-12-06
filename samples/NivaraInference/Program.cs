@@ -2929,8 +2929,14 @@ class Program
             Console.WriteLine("Full hidden path (Forward, downloads batch*seqLen*hiddenDim):");
             ReportGpuTiming(() => runner.Forward(intIds, attnMask, 1, intIds.Length));
             var pooled = silkRunner.ForwardClsPooled(intIds, attnMask, 1, intIds.Length);
+            float rawNorm = TensorPrimitives.Norm(pooled.AsSpan());
+            if (rawNorm > 1e-12f)
+            {
+                float inv = 1f / rawNorm;
+                for (int i = 0; i < pooled.Length; i++) pooled[i] *= inv;
+            }
             float norm = TensorPrimitives.Norm(pooled.AsSpan());
-            Console.WriteLine($"Last pass CLS embedding L2 norm: {norm:F6}");
+            Console.WriteLine($"Last pass CLS embedding L2 norm: {norm:F6} (raw {rawNorm:F6})");
         }
         else
         {
