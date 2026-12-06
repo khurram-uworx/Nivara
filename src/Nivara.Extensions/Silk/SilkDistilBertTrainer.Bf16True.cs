@@ -26,11 +26,19 @@ public sealed partial class SilkDistilBertTrainer
     /// <summary>
     /// True BF16/FP16 path: keeps matrix weights narrow (<c>ushort</c>) on device.
     /// </summary>
+    /// <param name="runtime">The Silk runtime.</param>
+    /// <param name="config">BERT model configuration.</param>
+    /// <param name="tensors">Checkpoint tensors keyed by name.</param>
+    /// <param name="naming">Tensor naming convention.</param>
+    /// <param name="maxBatch">Maximum batch size.</param>
+    /// <param name="maxSeqLen">Maximum sequence length.</param>
     /// <param name="isBf16">
     /// How to interpret the <c>ushort</c> payload — BF16 bits when <see langword="true"/> (the
     /// default), FP16 bits when <see langword="false"/>. This is a bit-interpretation flag, not a
     /// precision preference; the <c>BFloat16</c> overload carries the widen-or-keep choice instead.
     /// </param>
+    /// <param name="isFp16">When true, interprets narrow weights as FP16.</param>
+    /// <param name="trainableLayerCount">Number of trailing layers to train, or -1 for all.</param>
     public SilkDistilBertTrainer(
         SilkRuntime runtime,
         BertConfig config,
@@ -68,6 +76,13 @@ public sealed partial class SilkDistilBertTrainer
     /// Ingests a <see cref="BFloat16"/> checkpoint. By default the weights are widened to F32 on
     /// load; pass <paramref name="trueBf16"/> to keep them BF16 on device.
     /// </summary>
+    /// <param name="runtime">The Silk runtime.</param>
+    /// <param name="config">BERT model configuration.</param>
+    /// <param name="tensors">Checkpoint tensors keyed by name.</param>
+    /// <param name="naming">Tensor naming convention.</param>
+    /// <param name="maxBatch">Maximum batch size.</param>
+    /// <param name="maxSeqLen">Maximum sequence length.</param>
+    /// <param name="trainableLayerCount">Number of trailing layers to train, or -1 for all.</param>
     /// <param name="trueBf16">
     /// <see langword="false"/> (the default) widens the checkpoint to F32 and runs the F32 lane;
     /// <see langword="true"/> keeps the weights BF16 and runs the narrow lane. Widening is the

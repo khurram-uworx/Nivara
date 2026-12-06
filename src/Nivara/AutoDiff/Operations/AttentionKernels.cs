@@ -62,6 +62,10 @@ internal static class AttentionKernels<T> where T : struct, IFloatingPointIeee75
     /// gradient span aliasing the output span (the per-row dot is computed
     /// before any write), so attention and the Softmax op share one kernel.
     /// </summary>
+    /// <param name="weights">Row-major softmax weights <c>P</c>.</param>
+    /// <param name="dS">Destination span receiving the score gradient <c>dS</c>.</param>
+    /// <param name="rows">Number of rows.</param>
+    /// <param name="cols">Number of columns per row.</param>
     /// <param name="scoreIndependentRows">
     /// Per-row flag where <c>true</c> means the row's pre-softmax score no longer depends on any
     /// input — the mask fill annihilated it — so its gradient is exactly zero. Recorded by
@@ -341,23 +345,20 @@ internal static class AttentionKernels<T> where T : struct, IFloatingPointIeee75
     }
 
     /// <summary>
-    /// The one authoritative implementation of the mask rule, shared by the tracking and
-    /// non-tracking loops so the two cannot drift apart: a <c>-inf</c> cell is assigned
-    /// <c>-inf</c> rather than summed, every other cell is added.
-    /// </summary>
-    /// <param name="dead">
-    /// <c>true</c> when the mask annihilated the score, i.e. the stored value no longer depends
-    /// on it. Only meaningful when a score-independent row is being tracked; the rule is
-    /// <c>mask != 0 &amp;&amp; (score + mask) == mask</c>, which subsumes <c>-inf</c> without a
-    /// special case and rejects <c>NaN</c> (whose <c>==</c> is always false) so a poisoned row is
-    /// never silently reported as score-independent.
-    /// </param>
-    /// <summary>
     /// Applies the sliding-window band and the padding boundary as computed bounds rather than a
     /// materialised [rows, cols] mask: out-of-range cells become -inf and are marked dead. With
     /// <paramref name="band"/> &lt; 0 and <paramref name="validLength"/> == <paramref name="cols"/>
     /// this is a no-op. <paramref name="deadCells"/> may be empty (no tracking).
     /// </summary>
+    /// <param name="scores">Row-major score matrix to mask in place.</param>
+    /// <param name="deadCells">
+    /// Optional per-cell flags set to <c>true</c> when a mask annihilated the score, i.e. the stored
+    /// value no longer depends on it. May be empty to disable tracking.
+    /// </param>
+    /// <param name="rows">Number of rows.</param>
+    /// <param name="cols">Number of columns.</param>
+    /// <param name="band">Sliding-window band width, or a negative value to disable the band.</param>
+    /// <param name="validLength">Number of valid columns; values outside the range are masked.</param>
     public static void ApplyBounds(Span<T> scores, Span<bool> deadCells, int rows, int cols, int band, int validLength)
     {
         int vl = validLength < 0 ? cols : validLength;
@@ -395,6 +396,21 @@ internal static class AttentionKernels<T> where T : struct, IFloatingPointIeee75
         }
     }
 
+    /// <summary>
+    /// The one authoritative implementation of the mask rule, shared by the tracking and
+    /// non-tracking loops so the two cannot drift apart: a <c>-inf</c> cell is assigned
+    /// <c>-inf</c> rather than summed, every other cell is added.
+    /// </summary>
+    /// <param name="score">The unmasked score value.</param>
+    /// <param name="mask">The additive mask value.</param>
+    /// <param name="dead">
+    /// <c>true</c> when the mask annihilated the score, i.e. the stored value no longer depends
+    /// on it. Only meaningful when a score-independent row is being tracked; the rule is
+    /// <c>mask != 0 &amp;&amp; (score + mask) == mask</c>, which subsumes <c>-inf</c> without a
+    /// special case and rejects <c>NaN</c> (whose <c>==</c> is always false) so a poisoned row is
+    /// never silently reported as score-independent.
+    /// </param>
+    /// <returns>The masked score.</returns>
     static T MaskedCell(T score, T mask, out bool dead)
     {
         if (mask == T.NegativeInfinity)

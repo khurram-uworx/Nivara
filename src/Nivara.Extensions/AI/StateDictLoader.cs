@@ -68,6 +68,9 @@ public static class StateDictLoader
     /// single <c>Wi</c>; each target projection is a row slice of the fused matrix because
     /// <see cref="Linear{T}"/> stores its weight as <c>[outFeatures, inFeatures]</c>.
     /// </summary>
+    /// <param name="linear">Target linear layer.</param>
+    /// <param name="tensors">Source tensor dictionary.</param>
+    /// <param name="prefix">Tensor name prefix.</param>
     /// <param name="rowOffset">Index of the first row of the block within the fused weight.</param>
     /// <param name="rowCount">Number of rows in the block.</param>
     public static void LoadLinearSlice<TModel, TWeight>(
@@ -126,6 +129,10 @@ public static class StateDictLoader
     /// <c>in_proj.weight</c>, find nothing, and throw a message naming a key the checkpoint does not
     /// contain.
     /// </remarks>
+    /// <param name="linear">Target linear layer.</param>
+    /// <param name="tensors">Source tensor dictionary.</param>
+    /// <param name="weightKey">Fused weight tensor key.</param>
+    /// <param name="biasKey">Fused bias tensor key.</param>
     /// <param name="rowOffset">Index of the first row of the weight block within the fused weight.</param>
     /// <param name="rowCount">Number of rows in the block, and of the bias block.</param>
     public static void LoadFusedLinearSlice<TModel, TWeight>(

@@ -345,10 +345,11 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
     }
 
     /// <summary>
-    /// Executes download lora weights.
+    /// Downloads LoRA weights for a target layer.
     /// </summary>
-    /// <param name="A">The a.</param>
-    /// <param name="B">The b.</param>
+    /// <param name="layerIndex">Layer index.</param>
+    /// <param name="target">LoRA target.</param>
+    /// <returns>The LoRA A and B weight arrays.</returns>
     public (float[] A, float[] B) DownloadLoraWeights(int layerIndex, SilkLlamaLoRATarget target)
     {
         ThrowIfDisposed();
@@ -358,10 +359,11 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
     }
 
     /// <summary>
-    /// Executes download lora grads.
+    /// Downloads LoRA gradients for a target layer.
     /// </summary>
-    /// <param name="GradA">The grad a.</param>
-    /// <param name="GradB">The grad b.</param>
+    /// <param name="layerIndex">Layer index.</param>
+    /// <param name="target">LoRA target.</param>
+    /// <returns>The LoRA A and B gradient arrays.</returns>
     public (float[] GradA, float[] GradB) DownloadLoraGrads(int layerIndex, SilkLlamaLoRATarget target)
     {
         ThrowIfDisposed();

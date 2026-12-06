@@ -757,11 +757,12 @@ public static class MiniLMTokenizer
     }
 
     /// <summary>
-    /// Executes encode.
+    /// Encodes text into token IDs, attention mask, and sequence length.
     /// </summary>
-    /// <param name="TokenIds">The token ids.</param>
-    /// <param name="AttentionMask">The attention mask.</param>
-    /// <param name="SeqLen">The seq len.</param>
+    /// <param name="tokenizer">The tokenizer to use.</param>
+    /// <param name="text">The input text.</param>
+    /// <param name="maxLen">Maximum sequence length.</param>
+    /// <returns>The encoded token IDs, attention mask, and sequence length.</returns>
     public static (float[] TokenIds, float[] AttentionMask, int SeqLen) Encode(
         Microsoft.ML.Tokenizers.BertTokenizer tokenizer,
         string text,
@@ -799,10 +800,12 @@ public static class MiniLMTokenizer
     }
 
     /// <summary>
-    /// Executes tokenize with mask.
+    /// Tokenizes text and returns the input tensor and optional attention mask tensor.
     /// </summary>
-    /// <param name="Input">The input.</param>
-    /// <param name="Mask">The mask.</param>
+    /// <param name="tokenizer">The tokenizer to use.</param>
+    /// <param name="text">The input text.</param>
+    /// <param name="maxLen">Maximum sequence length.</param>
+    /// <returns>The input tensor and optional attention mask tensor.</returns>
     public static (ReverseGradTensor<float> Input, ReverseGradTensor<float>? Mask) TokenizeWithMask(
         Microsoft.ML.Tokenizers.BertTokenizer tokenizer,
         string text,

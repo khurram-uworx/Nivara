@@ -119,6 +119,7 @@ public sealed unsafe class SilkRuntime : IDisposable
     /// on devices that advertise it, forcing the scalar/vector fallback paths. Used for testing
     /// and benchmarking both capability paths on one device. Also overridable via the
     /// <c>NIVARA_SILK_SUBGROUPS=0</c> environment variable.</param>
+    /// <param name="enableQueueProfiling">When true, enables OpenCL queue profiling.</param>
     public SilkRuntime(bool enableSubgroups = true, bool enableQueueProfiling = false)
     {
         if (enableSubgroups)

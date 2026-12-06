@@ -8,7 +8,7 @@ namespace Nivara.Helpers;
 /// Centralized numeric kernel dispatch for <see cref="Nivara.NivaraColumn{T}"/> and
 /// <see cref="Nivara.NivaraSeries{T}"/>. Replaces the per-method <c>typeof(T)</c> chains
 /// that repeated the full numeric domain in every arithmetic/comparison helper.
-/// <typeparamref name="T"/> on the entry points is unconstrained, so each (type, operation,
+/// <c>T</c> on the entry points is unconstrained, so each (type, operation,
 /// shape) is resolved once via <c>MakeGenericMethod</c> over a constrained generic builder
 /// and cached as a typed delegate. Delegates are built (not invoked) through reflection, so
 /// no <see cref="Span{T}"/> ever crosses a <see cref="MethodInfo.Invoke"/> boundary.

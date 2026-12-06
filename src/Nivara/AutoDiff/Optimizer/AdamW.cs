@@ -152,7 +152,15 @@ public sealed class AdamW<T> : Optimizer<T> where T : struct, IFloatingPointIeee
     /// = false) while mutating the caller-owned <paramref name="expAvg"/>/<paramref name="expAvgSq"/>
     /// state buffers in place, so consecutive calls accumulate momentum across steps.
     /// </summary>
+    /// <param name="tensor">The parameter tensor to update.</param>
+    /// <param name="learningRate">The learning rate for this update.</param>
+    /// <param name="expAvg">First-moment state buffer, mutated in place.</param>
+    /// <param name="expAvgSq">Second-moment state buffer, mutated in place.</param>
     /// <param name="step">Current training step, 1-based; drives bias correction.</param>
+    /// <param name="beta1">First-moment exponential decay rate.</param>
+    /// <param name="beta2">Second-moment exponential decay rate.</param>
+    /// <param name="eps">Small constant added to the denominator for numerical stability.</param>
+    /// <param name="weightDecay">Optional decoupled weight decay coefficient.</param>
     public static ReverseGradTensor<T> AdamWUpdate(
         ReverseGradTensor<T> tensor, T learningRate, T[] expAvg, T[] expAvgSq, int step,
         double beta1 = 0.9, double beta2 = 0.999, double eps = 1e-8, T weightDecay = default)

@@ -432,7 +432,7 @@ public sealed partial class SilkDistilBertTrainer : IDisposable
 
     /// <summary>
     /// Runs the reverse chain over the activations the last <see cref="Forward"/> left resident and
-    /// leaves every parameter gradient in its device buffer. <paramref name="dLogits"/> is the
+    /// leaves every parameter gradient in its device buffer. <paramref name="dLogitsSpan"/> is the
     /// already batch-averaged <c>[batch, numClasses]</c> softmax-cross-entropy gradient, so no pass
     /// here scales by the batch size.
     /// </summary>

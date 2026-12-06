@@ -138,10 +138,9 @@ public sealed class SilkModernBertHeadWeights : IDisposable
     }
 
     /// <summary>
-    /// Executes export.
+    /// Exports the current weights.
     /// </summary>
-    /// <param name="Data">The data.</param>
-    /// <param name="Shape">The shape.</param>
+    /// <returns>The exported weight tensors keyed by name.</returns>
     public Dictionary<string, (float[] Data, int[] Shape)> Export()
     {
         var dict = new Dictionary<string, (float[] Data, int[] Shape)>();

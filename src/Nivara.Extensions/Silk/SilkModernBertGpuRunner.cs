@@ -6,7 +6,7 @@ namespace Nivara.Silk;
 
 /// <summary>
 /// ModernBERT encoder forward through the hand-authored OpenCL kernels, operation for operation
-/// with <c>ModernBertGpuRunner</c>. <paramref name="prefix"/> is <c>"model"</c> for the
+/// with <c>ModernBertGpuRunner</c>. <c>prefix</c> is <c>"model"</c> for the
 /// stock checkpoint and <c>"encoder"</c> for Laya.
 /// </summary>
 public sealed partial class SilkModernBertGpuRunner : IDisposable

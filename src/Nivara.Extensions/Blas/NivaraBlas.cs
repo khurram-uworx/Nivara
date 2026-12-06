@@ -37,6 +37,7 @@ public static class NivaraBlas
     /// The path is honoured on the process's first OpenBLAS load; a later registration
     /// that names a different file is rejected (the runtime caches the first resolution).
     /// </summary>
+    /// <param name="path">Optional path to the OpenBLAS library to load.</param>
     /// <param name="threadCount">Nivara row-block count. Not the OpenBLAS pool size.</param>
     /// <param name="openBlasThreads"><c>openblas_set_num_threads</c>. Applied once, at
     /// registration; process-wide. Defaults to 1.</param>

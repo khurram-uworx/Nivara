@@ -405,6 +405,10 @@ public class LayaDecisionHead<TModel, TWeight> : Module<TModel> where TModel : s
     /// <c>[1, ActionClassCount]</c>. Enter <see cref="GradientUtils.Grad"/> when training; inference
     /// remains the default.
     /// </summary>
+    /// <param name="hidden">Encoder hidden states.</param>
+    /// <param name="type">Question type.</param>
+    /// <param name="markerPositions">Marker token positions.</param>
+    /// <param name="validLength">Number of valid tokens.</param>
     /// <param name="detachSharedRepresentation">
     /// When <see langword="true"/>, the pooled row and four act-head features are detached, so
     /// gradients reach only <c>actInput</c> and <c>actOut</c>. When <see langword="false"/>, the

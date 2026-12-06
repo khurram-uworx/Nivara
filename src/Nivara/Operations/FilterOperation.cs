@@ -98,6 +98,7 @@ sealed class FilterOperation : IQueryOperation
     /// </summary>
     /// <param name="column">The column to filter</param>
     /// <param name="mask">The boolean mask indicating which rows to keep</param>
+    /// <param name="ct">Cancellation token used to abort the filter.</param>
     /// <returns>A new column with filtered values</returns>
     static IColumn ApplyMask(IColumn column, NivaraColumn<bool> mask, CancellationToken ct = default)
     {

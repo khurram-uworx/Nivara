@@ -4,7 +4,7 @@ namespace Nivara.AutoDiff.Nn;
 
 /// <summary>
 /// Non-generic view of a trainable mixed-dtype parameter pair: an authoritative
-/// <typeparamref name="TModel"/> master and a synced native <c>TWeight</c> storage tensor.
+/// <c>TModel</c> master and a synced native <c>TWeight</c> storage tensor.
 /// Modules use this for enumeration, sync, freeze/unfreeze, and disposal without knowing the
 /// native weight type at compile time.
 /// </summary>

@@ -441,10 +441,9 @@ public sealed partial class SilkLayaHeadTrainer : IDisposable
     }
 
     /// <summary>
-    /// Executes export checkpoint.
+    /// Exports the current checkpoint.
     /// </summary>
-    /// <param name="Data">The data.</param>
-    /// <param name="Shape">The shape.</param>
+    /// <returns>The exported checkpoint tensors keyed by name.</returns>
     public Dictionary<string, (float[] Data, int[] Shape)> ExportCheckpoint() => weights.Export();
 
     /// <summary>
@@ -461,10 +460,9 @@ public sealed partial class SilkLayaHeadTrainer : IDisposable
     }
 
     /// <summary>
-    /// Executes export gradients.
+    /// Exports the current gradients.
     /// </summary>
-    /// <param name="Data">The data.</param>
-    /// <param name="Shape">The shape.</param>
+    /// <returns>The exported gradient tensors keyed by name.</returns>
     public Dictionary<string, (float[] Data, int[] Shape)> ExportGradients() => weights.ExportGradients();
 
     /// <summary>

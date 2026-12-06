@@ -168,10 +168,9 @@ public sealed class SilkModernBertHeadTrainer : IDisposable
     }
 
     /// <summary>
-    /// Executes export checkpoint.
+    /// Exports the current checkpoint.
     /// </summary>
-    /// <param name="Data">The data.</param>
-    /// <param name="Shape">The shape.</param>
+    /// <returns>The exported checkpoint tensors keyed by name.</returns>
     public Dictionary<string, (float[] Data, int[] Shape)> ExportCheckpoint() => weights.Export();
 
     /// <summary>

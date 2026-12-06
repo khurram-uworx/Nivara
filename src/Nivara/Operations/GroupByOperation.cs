@@ -413,6 +413,8 @@ internal sealed class GroupByOperation : IQueryOperation, IParallelGroupByOperat
     /// </summary>
     /// <param name="input">The input columns</param>
     /// <param name="keyColumns">The key column names</param>
+    /// <param name="offset">Row offset added to produced row indices.</param>
+    /// <param name="ct">Cancellation token used to abort grouping.</param>
     /// <returns>The grouped data</returns>
     internal static GroupedData CreateGroupsInternal(IReadOnlyDictionary<string, IColumn> input, string[] keyColumns, int offset = 0, CancellationToken ct = default)
     {
