@@ -3,7 +3,7 @@ namespace Nivara.Extensions.Blas;
 /// <summary>
 /// Registration entry point for the native BLAS providers. Opt-in: nothing is
 /// registered by default and the managed path remains the fallback.
-/// Registration is process-wide: <see cref="MultiplyCore{T}"/> has no execution
+/// Registration is process-wide: <c>MultiplyCore&lt;T&gt;</c> has no execution
 /// context, so a registration applies to every caller in the process. Use
 /// <see cref="EnterBlas(string?, int, int)" /> for a scoped registration that
 /// restores the previous state on dispose, and <see cref="UseManaged" /> to revert.

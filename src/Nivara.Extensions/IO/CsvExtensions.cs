@@ -16,7 +16,7 @@ public static class Csv
     /// <returns>A NivaraFrame containing the CSV data</returns>
     /// <exception cref="ArgumentNullException">Thrown when filePath is null</exception>
     /// <exception cref="FileNotFoundException">Thrown when the CSV file doesn't exist</exception>
-    /// <exception cref="DataSourceException">Thrown when the CSV file cannot be read</exception>
+    /// <exception cref="Nivara.Exceptions.DataSourceException">Thrown when the CSV file cannot be read</exception>
     public static NivaraFrame ReadFrame(string filePath, CsvOptions? options = null)
     {
         if (string.IsNullOrWhiteSpace(filePath))
@@ -51,7 +51,7 @@ public static class Csv
 
     /// <summary>
     /// Creates a lazy query frame that scans a CSV file without immediately reading it.
-    /// The frame supports chunked streaming via <see cref="QueryFrame.AsStream"/> and
+    /// The frame supports chunked streaming via <see cref="QueryFrame.AsStream(int, System.Threading.CancellationToken)"/> and
     /// fluent query chains (Filter/Select/Sort/...). Prefer <see cref="ScanQuery{T}"/> for
     /// typed row queries.
     /// </summary>

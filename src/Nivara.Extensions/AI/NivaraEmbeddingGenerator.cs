@@ -15,7 +15,7 @@ public sealed class NivaraEmbeddingGenerator<TInput> : IEmbeddingGenerator<TInpu
     public int EmbeddingDimension { get; }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="NivaraEmbeddingGenerator"/> class.
+    /// Initializes a new instance of the <see cref="NivaraEmbeddingGenerator{TInput}"/> class.
     /// </summary>
     public NivaraEmbeddingGenerator(
         Func<TInput, float[]> embeddingFactory,
@@ -27,7 +27,7 @@ public sealed class NivaraEmbeddingGenerator<TInput> : IEmbeddingGenerator<TInpu
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="NivaraEmbeddingGenerator"/> class.
+    /// Initializes a new instance of the <see cref="NivaraEmbeddingGenerator{TInput}"/> class.
     /// </summary>
     public NivaraEmbeddingGenerator(
         Func<TInput, float[]> embeddingFactory,

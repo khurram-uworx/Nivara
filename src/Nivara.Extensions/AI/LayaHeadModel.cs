@@ -69,7 +69,7 @@ public class LayaHeadLayer<TModel, TWeight> : Module<TModel> where TModel : stru
     public readonly Linear<TModel, TWeight> linear2;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="LayaHeadLayer"/> class.
+    /// Initializes a new instance of the <see cref="LayaHeadLayer{TModel, TWeight}"/> class.
     /// </summary>
     /// <param name="hiddenSize">The hidden size.</param>
     /// <param name="intermediateSize">The intermediate size.</param>
@@ -288,7 +288,7 @@ public class LayaDecisionHead<TModel, TWeight> : Module<TModel> where TModel : s
     public IReadOnlyList<TModel> CheckpointTemperature => checkpointTemperature;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="LayaDecisionHead"/> class.
+    /// Initializes a new instance of the <see cref="LayaDecisionHead{TModel, TWeight}"/> class.
     /// </summary>
     /// <param name="hiddenSize">The hidden size.</param>
     /// <param name="headLayerCount">The head layer count.</param>
@@ -364,7 +364,7 @@ public class LayaDecisionHead<TModel, TWeight> : Module<TModel> where TModel : s
     /// </summary>
     /// <param name="hidden">
     /// The encoder's last hidden state, shape <c>[seqLen, hiddenSize]</c>, as produced by
-    /// <see cref="ModernBertEncoder{TModel}.Forward"/>.
+    /// <c>ModernBertEncoder&lt;TModel, TWeight&gt;.Forward</c>.
     /// </param>
     /// <param name="type">The question type, selecting the type-embedding row.</param>
     /// <param name="markerPositions">
@@ -451,7 +451,7 @@ public class LayaDecisionHead<TModel, TWeight> : Module<TModel> where TModel : s
         return actLogits;
     }
 
-    /// <summary>Alias for <see cref="ForwardActLogits"/> matching the action-head naming.</summary>
+    /// <summary>Alias for <see cref="ForwardActLogits(ReverseGradTensor{TModel}, LayaQuestionType, System.Collections.Generic.IReadOnlyList{int}, int, bool)"/> matching the action-head naming.</summary>
     public ReverseGradTensor<TModel> ForwardActionLogits(
         ReverseGradTensor<TModel> hidden,
         LayaQuestionType type,
@@ -459,7 +459,7 @@ public class LayaDecisionHead<TModel, TWeight> : Module<TModel> where TModel : s
         int validLength)
         => ForwardActLogits(hidden, type, markerPositions, validLength, true);
 
-    /// <summary>Alias for <see cref="ForwardActLogits"/> matching the action-head naming.</summary>
+    /// <summary>Alias for <see cref="ForwardActLogits(ReverseGradTensor{TModel}, LayaQuestionType, System.Collections.Generic.IReadOnlyList{int}, int, bool)"/> matching the action-head naming.</summary>
     public ReverseGradTensor<TModel> ForwardActionLogits(
         ReverseGradTensor<TModel> hidden,
         LayaQuestionType type,
@@ -471,7 +471,7 @@ public class LayaDecisionHead<TModel, TWeight> : Module<TModel> where TModel : s
     /// <summary>Runs the head over one question's encoder output.</summary>
     /// <param name="hidden">
     /// The encoder's last hidden state, shape <c>[seqLen, hiddenSize]</c>, as produced by
-    /// <see cref="ModernBertEncoder{TModel}.Forward"/>.
+    /// <c>ModernBertEncoder&lt;TModel, TWeight&gt;.Forward</c>.
     /// </param>
     /// <param name="type">The question type, selecting the type-embedding row.</param>
     /// <param name="markerPositions">
@@ -571,7 +571,7 @@ public class LayaDecisionHead<TModel, TWeight> : Module<TModel> where TModel : s
 
     /// <summary>
     /// Loads head weights from a safetensors dictionary. The encoder is not touched: pass the same
-    /// dictionary to <see cref="ModernBertEncoder{TModel}.LoadWeights{TModel, TWeight}"/> with
+    /// dictionary to <see cref="ModernBertEncoder{TModel, TWeight}.LoadWeights"/> with
     /// prefix <c>"encoder"</c>.
     /// </summary>
     public static LayaDecisionHead<TModel, TWeight> LoadWeights(

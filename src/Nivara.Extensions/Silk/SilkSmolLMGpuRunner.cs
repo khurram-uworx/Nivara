@@ -5,7 +5,7 @@ namespace Nivara.Silk;
 
 /// <summary>
 /// SmolLM (Llama-family causal LM) forward through the hand-authored OpenCL kernels, F32 only.
-/// Mirrors <see cref="LlamaForCausalLM{T}"/> / <see cref="LlamaDecoderBlock{T}"/> operation
+/// Mirrors <c>LlamaForCausalLM&lt;T&gt;</c> / <see cref="LlamaDecoderBlock{T}"/> operation
 /// for operation. Prefill-only (no KV cache): generation runs the full forward each step, matching
 /// the CPU cache-free path.
 /// </summary>

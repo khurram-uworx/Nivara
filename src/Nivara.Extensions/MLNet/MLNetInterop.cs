@@ -367,7 +367,7 @@ public static class MLNetInterop
 
 /// <summary>
 /// Data classes for ML.NET compatibility. Internal — implementation detail of
-/// <see cref="ToDataView"/>, not public API.
+/// <see cref="MLNetInterop.ToDataView"/>, not public API.
 /// </summary>
 internal class TwoColumnData
 {

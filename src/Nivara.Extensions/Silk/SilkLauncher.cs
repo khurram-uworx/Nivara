@@ -812,7 +812,7 @@ internal static class SilkLauncher
 
     /// <summary>True single-work-group fused decode attention + O-projection (#691). Requires
     /// <see cref="SilkRuntime.CanFuseDecodeOproj"/> to be true; otherwise use
-    /// <see cref="DecodeGqaAttentionOproj"/>.</summary>
+    /// <c>DecodeGqaAttentionOproj</c>.</summary>
     public static void DecodeGqaAttentionOprojFused(
         SilkRuntime runtime, nint q, nint kCache, nint vCache, nint Wo, nint residual,
         nint outBuf, int kvLen, int numHeads, int numKvHeads, int headDim, int hiddenDim,

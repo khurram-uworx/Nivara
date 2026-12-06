@@ -2,7 +2,7 @@ namespace Nivara.Silk;
 
 /// <summary>
 /// TinyShakespeare (batched causal transformer) forward through the Silk/OpenCL kernels, F32 only.
-/// Mirrors <see cref="BatchedTransformer{T}"/>: token embedding + sinusoidal position table,
+/// Mirrors <c>BatchedTransformer&lt;T&gt;</c>: token embedding + sinusoidal position table,
 /// per-layer LayerNorm (x2), bias-free Q/K/V/O GEMMs, causal GQA attention (numKvHeads == numHeads),
 /// GELU MLP (GemmGelu + Gemm), tied LM head via the transposed token embedding.
 /// </summary>

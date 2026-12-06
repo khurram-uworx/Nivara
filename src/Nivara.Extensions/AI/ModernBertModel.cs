@@ -329,7 +329,7 @@ public class ModernBertAttention<TModel, TWeight> : Module<TModel> where TModel 
     public int HeadDim => rope.HeadDim;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ModernBertAttention"/> class.
+    /// Initializes a new instance of the <see cref="ModernBertAttention{TModel, TWeight}"/> class.
     /// </summary>
     /// <param name="config">The config.</param>
     /// <param name="ropeTheta">The rope theta.</param>
@@ -427,7 +427,7 @@ public class ModernBertMlp<TModel, TWeight> : Module<TModel> where TModel : stru
     public readonly Linear<TModel, TWeight> downProj;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ModernBertMlp"/> class.
+    /// Initializes a new instance of the <see cref="ModernBertMlp{TModel, TWeight}"/> class.
     /// </summary>
     /// <param name="config">The config.</param>
     public ModernBertMlp(ModernBertConfig config)
@@ -492,7 +492,7 @@ public class ModernBertLayer<TModel, TWeight> : Module<TModel> where TModel : st
     public int HiddenSize => hiddenSize;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ModernBertLayer"/> class.
+    /// Initializes a new instance of the <see cref="ModernBertLayer{TModel, TWeight}"/> class.
     /// </summary>
     /// <param name="config">The config.</param>
     /// <param name="layerIndex">The layer index.</param>
@@ -797,7 +797,7 @@ public class ModernBertEncoder<TModel, TWeight> : Module<TModel> where TModel : 
     public readonly LayerNorm<TModel> finalNorm;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ModernBertEncoder"/> class.
+    /// Initializes a new instance of the <see cref="ModernBertEncoder{TModel, TWeight}"/> class.
     /// </summary>
     /// <param name="config">The config.</param>
     public ModernBertEncoder(ModernBertConfig config)

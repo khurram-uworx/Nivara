@@ -86,7 +86,7 @@ public sealed partial class SilkDistilBertTrainer
     /// <param name="trueBf16">
     /// <see langword="false"/> (the default) widens the checkpoint to F32 and runs the F32 lane;
     /// <see langword="true"/> keeps the weights BF16 and runs the narrow lane. Widening is the
-    /// default so that narrow precision is always an explicit choice — <see cref="CreateTrueBf16"/>
+    /// default so that narrow precision is always an explicit choice — <c>CreateTrueBf16</c>
     /// names the same decision at the call site.
     /// </param>
     public SilkDistilBertTrainer(

@@ -116,13 +116,13 @@ public static class StateDictLoader
 
     /// <summary>
     /// Loads one contiguous row block of a fused weight and its matching bias block into a
-    /// <see cref="Linear{T}"/>. The fused-QKV counterpart of <see cref="LoadLinearSlice{TModel, TWeight}"/>
+    /// <see cref="Linear{T}"/>. The fused-QKV counterpart of <c>LoadLinearSlice&lt;TModel, TWeight&gt;</c>
     /// for checkpoints that name the two tensors themselves rather than deriving them from a prefix.
     /// </summary>
     /// <remarks>
     /// The two naming conventions in the wild are genuinely different, which is why this takes keys
     /// and not a prefix. ModernBERT writes <c>…attn.Wqkv.weight</c>, which
-    /// <see cref="LoadLinearSlice{TModel, TWeight}"/>'s prefix-plus-<c>.weight</c> convention
+    /// <c>LoadLinearSlice&lt;TModel, TWeight&gt;</c>'s prefix-plus-<c>.weight</c> convention
     /// already covers, and it has no bias. PyTorch's <c>nn.MultiheadAttention</c> writes
     /// <c>…self_attn.in_proj_weight</c> and <c>…self_attn.in_proj_bias</c> — an underscore before the
     /// role, not a dot — and both exist. A prefix helper would silently look up

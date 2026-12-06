@@ -2,7 +2,7 @@ namespace Nivara.Silk;
 
 /// <summary>
 /// TinyShakespeare (batched causal transformer) trainer on Silk/OpenCL, F32 only.
-/// Mirrors <see cref="BatchedTransformer{T}"/> forward/backward and an Adam step, exporting
+/// Mirrors <c>BatchedTransformer&lt;T&gt;</c> forward/backward and an Adam step, exporting
 /// checkpoints in the same shape as <c>ToSilkWeights()</c>.
 /// </summary>
 public sealed class SilkTinyShakespeareTrainer : IDisposable
