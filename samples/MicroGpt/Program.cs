@@ -4,6 +4,7 @@ using Nivara.AutoDiff;
 using Nivara.AutoDiff.Operations;
 using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Utilities;
+using Nivara.Samples;
 using System.Diagnostics;
 using System.Numerics.Tensors;
 
@@ -23,29 +24,22 @@ int numSamples = 5;
 string? dumpWeightsPath = null;
 bool help = false;
 
-for (int i = 0; i < args.Length; i++)
-{
-    switch (args[i])
-    {
-        case "--n-embd": nEmbd = int.Parse(args[++i]); break;
-        case "--n-layer": nLayer = int.Parse(args[++i]); break;
-        case "--block-size": blockSize = int.Parse(args[++i]); break;
-        case "--n-head": nHead = int.Parse(args[++i]); break;
-        case "--steps": numSteps = int.Parse(args[++i]); break;
-        case "--lr": learningRate = double.Parse(args[++i]); break;
-        case "--beta1": beta1 = double.Parse(args[++i]); break;
-        case "--beta2": beta2 = double.Parse(args[++i]); break;
-        case "--init-std": initStd = double.Parse(args[++i]); break;
-        case "--no-weight-tying": weightTying = false; break;
-        case "--lr-decay": lrDecay = true; break;
-        case "--temperature": temperature = double.Parse(args[++i]); break;
-        case "--seed": rngSeed = int.Parse(args[++i]); break;
-        case "--samples": numSamples = int.Parse(args[++i]); break;
-        case "--dump-weights": dumpWeightsPath = args[++i]; break;
-        case "--help": help = true; break;
-        case "-h": help = true; break;
-    }
-}
+nEmbd = SampleArgs.GetInt(args, "--n-embd", nEmbd);
+nLayer = SampleArgs.GetInt(args, "--n-layer", nLayer);
+blockSize = SampleArgs.GetInt(args, "--block-size", blockSize);
+nHead = SampleArgs.GetInt(args, "--n-head", nHead);
+numSteps = SampleArgs.GetInt(args, "--steps", numSteps);
+learningRate = SampleArgs.GetDouble(args, "--lr", learningRate);
+beta1 = SampleArgs.GetDouble(args, "--beta1", beta1);
+beta2 = SampleArgs.GetDouble(args, "--beta2", beta2);
+initStd = SampleArgs.GetDouble(args, "--init-std", initStd);
+if (SampleArgs.HasFlag(args, "--no-weight-tying")) weightTying = false;
+if (SampleArgs.HasFlag(args, "--lr-decay")) lrDecay = true;
+temperature = SampleArgs.GetDouble(args, "--temperature", temperature);
+rngSeed = SampleArgs.GetInt(args, "--seed", rngSeed);
+numSamples = SampleArgs.GetInt(args, "--samples", numSamples);
+dumpWeightsPath = SampleArgs.Get(args, "--dump-weights") ?? dumpWeightsPath;
+help = SampleArgs.HasFlag(args, "--help") || SampleArgs.HasFlag(args, "-h");
 
 if (help)
 {

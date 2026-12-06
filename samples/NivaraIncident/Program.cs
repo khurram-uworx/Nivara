@@ -1,38 +1,29 @@
 using Nivara;
 using Nivara.Diagnostics;
 using Nivara.Expressions;
+using Nivara.Samples;
 using Nivara.Samples.Incident;
 using System.Diagnostics;
 
 var mode = args.Length > 0 ? args[0] : "";
-string datasetPath = "./samples/data/incident-lab";
-string scenarioId = "A";
-int scale = 1;
-long records = 0;
-int chunkSize = 100_000;
-bool stream = false;
-bool benchmark = false;
-int iterations = 5;
-bool silk = false;
-bool blas = false;
+string datasetPath = SampleArgs.Get(args, "--dataset") ?? "./samples/data/incident-lab";
+string scenarioId = SampleArgs.Get(args, "--scenario") ?? "A";
+int scale = SampleArgs.GetInt(args, "--scale", 1);
+long records = SampleArgs.GetLong(args, "--records", 0);
+int chunkSize = SampleArgs.GetInt(args, "--chunk-size", 100_000);
+int iterations = SampleArgs.GetInt(args, "--iterations", 5);
+bool stream = SampleArgs.HasFlag(args, "--stream");
+bool benchmark = SampleArgs.HasFlag(args, "--benchmark");
+if (SampleArgs.HasFlag(args, "--quick")) { benchmark = true; iterations = 1; }
+bool silk = SampleArgs.HasFlag(args, "--silk");
+bool blas = SampleArgs.HasFlag(args, "--blas");
 int blasThreads = 1;
 bool blasThreadsSet = false;
 int openBlasThreads = 1;
 bool openBlasThreadsSet = false;
 for (int i = 1; i < args.Length; i++)
 {
-    if (args[i] == "--dataset" && i + 1 < args.Length) datasetPath = args[++i];
-    else if (args[i] == "--scenario" && i + 1 < args.Length) scenarioId = args[++i];
-    else if (args[i] == "--scale" && i + 1 < args.Length) scale = int.Parse(args[++i]);
-    else if (args[i] == "--records" && i + 1 < args.Length) records = long.Parse(args[++i]);
-    else if (args[i] == "--chunk-size" && i + 1 < args.Length) chunkSize = int.Parse(args[++i]);
-    else if (args[i] == "--iterations" && i + 1 < args.Length) iterations = int.Parse(args[++i]);
-    else if (args[i] == "--stream") stream = true;
-    else if (args[i] == "--benchmark") benchmark = true;
-    else if (args[i] == "--quick") { benchmark = true; iterations = 1; }
-    else if (args[i] == "--silk") silk = true;
-    else if (args[i] == "--blas") blas = true;
-    else if (args[i] == "--threads")
+    if (args[i] == "--threads")
     {
         if (i + 1 >= args.Length)
         {

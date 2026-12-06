@@ -5,6 +5,7 @@ using Nivara.AutoDiff.Nn.Functional;
 using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Serialization;
 using Nivara.AutoDiff.Utilities;
+using Nivara.Samples;
 using NivaraGpt;
 using System.Diagnostics;
 using System.Numerics.Tensors;
@@ -31,36 +32,29 @@ string? dumpWeightsPath = null;
 string normTypeStr = "rmsnorm";
 bool help = false;
 
-for (int i = 0; i < args.Length; i++)
-{
-    switch (args[i])
-    {
-        case "--n-embd": nEmbd = int.Parse(args[++i]); break;
-        case "--n-layer": nLayer = int.Parse(args[++i]); break;
-        case "--block-size": blockSize = int.Parse(args[++i]); break;
-        case "--n-head": nHead = int.Parse(args[++i]); break;
-        case "--epochs": epochs = int.Parse(args[++i]); break;
-        case "--batch-size": batchSize = int.Parse(args[++i]); break;
-        case "--lr": learningRate = double.Parse(args[++i]); break;
-        case "--beta1": beta1 = double.Parse(args[++i]); break;
-        case "--beta2": beta2 = double.Parse(args[++i]); break;
-        case "--init-std": initStd = double.Parse(args[++i]); break;
-        case "--dropout": dropout = double.Parse(args[++i]); break;
-        case "--no-weight-tying": weightTying = false; break;
-        case "--lr-decay": lrDecay = true; break;
-        case "--temperature": temperature = double.Parse(args[++i]); break;
-        case "--top-k": topK = int.Parse(args[++i]); break;
-        case "--no-dropout": dropout = 0.0; break;
-        case "--seed": rngSeed = int.Parse(args[++i]); break;
-        case "--samples": numSamples = int.Parse(args[++i]); break;
-        case "--save": savePath = args[++i]; break;
-        case "--load": loadPath = args[++i]; break;
-        case "--dump-weights": dumpWeightsPath = args[++i]; break;
-        case "--norm-type": normTypeStr = args[++i].ToLowerInvariant(); break;
-        case "--help": help = true; break;
-        case "-h": help = true; break;
-    }
-}
+nEmbd = SampleArgs.GetInt(args, "--n-embd", nEmbd);
+nLayer = SampleArgs.GetInt(args, "--n-layer", nLayer);
+blockSize = SampleArgs.GetInt(args, "--block-size", blockSize);
+nHead = SampleArgs.GetInt(args, "--n-head", nHead);
+epochs = SampleArgs.GetInt(args, "--epochs", epochs);
+batchSize = SampleArgs.GetInt(args, "--batch-size", batchSize);
+learningRate = SampleArgs.GetDouble(args, "--lr", learningRate);
+beta1 = SampleArgs.GetDouble(args, "--beta1", beta1);
+beta2 = SampleArgs.GetDouble(args, "--beta2", beta2);
+initStd = SampleArgs.GetDouble(args, "--init-std", initStd);
+dropout = SampleArgs.GetDouble(args, "--dropout", dropout);
+if (SampleArgs.HasFlag(args, "--no-weight-tying")) weightTying = false;
+if (SampleArgs.HasFlag(args, "--lr-decay")) lrDecay = true;
+temperature = SampleArgs.GetDouble(args, "--temperature", temperature);
+topK = SampleArgs.GetInt(args, "--top-k", topK);
+if (SampleArgs.HasFlag(args, "--no-dropout")) dropout = 0.0;
+rngSeed = SampleArgs.GetInt(args, "--seed", rngSeed);
+numSamples = SampleArgs.GetInt(args, "--samples", numSamples);
+savePath = SampleArgs.Get(args, "--save") ?? savePath;
+loadPath = SampleArgs.Get(args, "--load") ?? loadPath;
+dumpWeightsPath = SampleArgs.Get(args, "--dump-weights") ?? dumpWeightsPath;
+normTypeStr = (SampleArgs.Get(args, "--norm-type") ?? normTypeStr).ToLowerInvariant();
+help = SampleArgs.HasFlag(args, "--help") || SampleArgs.HasFlag(args, "-h");
 
 if (help)
 {
