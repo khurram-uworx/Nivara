@@ -81,25 +81,12 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
         rt.Upload(d.X, x);
 
         // 2) PLE per-layer inputs: GEMM x(rows,hidden) @ pleProjT(hidden, layers*pleDim) = (rows,layers*pleDim)
-        SilkLauncher.Gemm(rt, d.X, d.PleProjT, d.PleBuf, rows, hidden, config.NumHiddenLayers * config.HiddenSizePerLayerInput);
-        var pleFlat = rt.Download(d.PleBuf, rows * config.NumHiddenLayers * config.HiddenSizePerLayerInput);
-        // normalize per (row,layer) slice on CPU and upload per-layer buffers
         int pleDim = config.HiddenSizePerLayerInput;
+        SilkLauncher.Gemm(rt, d.X, d.PleProjT, d.PleBuf, rows, hidden, config.NumHiddenLayers * pleDim);
+        // Normalize each (row,layer) slice in place, then extract per-layer contiguous buffers.
+        SilkLauncher.RmsNorm(rt, d.PleBuf, d.PleProjectionNorm, d.PleBuf, rows * config.NumHiddenLayers, pleDim, config.RmsNormEps);
         for (int layer = 0; layer < config.NumHiddenLayers; layer++)
-        {
-            var pli = new float[rows * pleDim];
-            for (int r = 0; r < rows; r++)
-            {
-                int src = r * config.NumHiddenLayers * pleDim + layer * pleDim;
-                int dst = r * pleDim;
-                // RMSNorm with weight
-                double ss = 0;
-                for (int i = 0; i < pleDim; i++) { float v = pleFlat[src + i]; ss += (double)v * v; }
-                float inv = 1f / MathF.Sqrt((float)(ss / pleDim) + config.RmsNormEps);
-                for (int i = 0; i < pleDim; i++) pli[dst + i] = pleFlat[src + i] * inv * d.PerLayerProjectionNorm[i];
-            }
-            rt.Upload(d.PerLayerInputs[layer], pli);
-        }
+            SilkLauncher.ExtractPleLayer(rt, d.PleBuf, d.PerLayerInputs[layer], rows, pleDim, config.NumHiddenLayers, layer);
 
         // 3) Transformer layers
         var posIds = new int[rows];
@@ -272,7 +259,6 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
     {
         internal readonly SilkRuntime Rt;
         internal readonly float[] EmbedTokens;
-        internal readonly float[] PerLayerProjectionNorm;
         internal readonly nint X;
         internal readonly nint Tmp;
         internal readonly nint Tmp2;
@@ -287,6 +273,7 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
         internal readonly nint Down;
         internal readonly nint PleBuf;
         internal readonly nint PleProjT;
+        internal readonly nint PleProjectionNorm;
         internal readonly nint PleGate;
         internal readonly nint PleProjected;
         internal readonly nint PoolIn;
@@ -305,7 +292,7 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
         {
             Rt = rt;
             EmbedTokens = Req(tensors, "language_model.embed_tokens.weight").Data;
-            PerLayerProjectionNorm = Req(tensors, "language_model.ple.per_layer_projection_norm.weight").Data;
+            var perLayerProjectionNorm = Req(tensors, "language_model.ple.per_layer_projection_norm.weight").Data;
 
             int hidden = config.HiddenSize;
             int seq = maxSeqLen;
@@ -328,6 +315,7 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
             Down = Alloc(rt, seq * hidden);
             PleBuf = Alloc(rt, seq * config.NumHiddenLayers * ple);
             PleProjT = Upload(rt, Transpose(Req(tensors, "language_model.ple.per_layer_model_projection.weight").Data, config.NumHiddenLayers * ple, hidden), Owned);
+            PleProjectionNorm = Upload(rt, perLayerProjectionNorm, Owned);
             PleGate = Alloc(rt, seq * ple);
             PleProjected = Alloc(rt, seq * hidden);
             PoolIn = Alloc(rt, hidden);

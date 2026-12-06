@@ -270,6 +270,7 @@ internal static class SilkKernels
     public const string GeluTanh = "gelu_tanh";
     public const string EmbeddingBackwardRows = "embedding_backward_rows";
     public const string ScatterRows = "scatter_rows";
+    public const string ExtractPleLayer = "extract_ple_layer";
 
     /// <summary>Every kernel the translation unit defines, in build order.</summary>
     public static readonly string[] KernelNames =
@@ -288,7 +289,7 @@ internal static class SilkKernels
         Conv2dBackwardWeight, Conv2dBackwardInput, Conv2dBackwardBias, AdamUpdate, AdamUpdateBf16,
         FusionForward, FusionWgrad,
         AttentionBackwardPrep, CausalAttentionBackwardPrep, CausalGqaAttentionBackwardPrep, CausalGqaAttentionBackwardDq, CausalGqaAttentionBackwardDkv, AttentionBackwardDq, AttentionBackwardDkv,
-        Gelu, GeluTanh, EmbeddingBackwardRows, ScatterRows,
+        Gelu, GeluTanh, EmbeddingBackwardRows, ScatterRows, ExtractPleLayer,
         EmbeddingGatherPool, EmbeddingGatherInput, EmbeddingGatherTokens, EmbeddingBackwardPool, EmbeddingBackwardInput, EmbeddingBackwardTokens,
     ];
 
@@ -7451,6 +7452,24 @@ internal static class SilkKernels
             if (e >= embedDim) return;
             for (uint b = 0; b < batchSize; ++b)
                 dX[(b * seqLen) * embedDim + e] = dCls[b * embedDim + e];
+        }
+
+        /* Extract one layer slice from a (row, layer, pleDim) contiguous PLE buffer into a
+           (row, pleDim) contiguous per-layer buffer. One work item per output element. */
+        __kernel void extract_ple_layer(
+            __global const float* src,
+            __global float* dst,
+            const uint rows,
+            const uint pleDim,
+            const uint numLayers,
+            const uint layer)
+        {
+            uint idx = get_global_id(0);
+            uint total = rows * pleDim;
+            if (idx >= total) return;
+            uint r = idx / pleDim;
+            uint d = idx % pleDim;
+            dst[idx] = src[r * numLayers * pleDim + layer * pleDim + d];
         }
 
 

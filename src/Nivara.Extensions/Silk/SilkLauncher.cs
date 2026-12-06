@@ -2618,6 +2618,18 @@ internal static class SilkLauncher
         Linear(runtime, SilkKernels.ScatterRows, embedDim);
     }
 
+    /// <summary>Extracts one layer's (row,pleDim) slice from a (row,layer,pleDim) contiguous PLE buffer.</summary>
+    public static void ExtractPleLayer(SilkRuntime runtime, nint src, nint dst, int rows, int pleDim, int numLayers, int layer)
+    {
+        runtime.SetBuffer(SilkKernels.ExtractPleLayer, 0, src);
+        runtime.SetBuffer(SilkKernels.ExtractPleLayer, 1, dst);
+        runtime.SetUInt32(SilkKernels.ExtractPleLayer, 2, (uint)rows);
+        runtime.SetUInt32(SilkKernels.ExtractPleLayer, 3, (uint)pleDim);
+        runtime.SetUInt32(SilkKernels.ExtractPleLayer, 4, (uint)numLayers);
+        runtime.SetUInt32(SilkKernels.ExtractPleLayer, 5, (uint)layer);
+        Linear(runtime, SilkKernels.ExtractPleLayer, rows * pleDim);
+    }
+
     public static void RmsNormGemvInt8(
         SilkRuntime runtime,
         nint x,
