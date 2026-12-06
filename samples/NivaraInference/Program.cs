@@ -2922,12 +2922,25 @@ class Program
         Console.WriteLine($"Input tokens: {intIds.Length}");
         Console.WriteLine();
 
-        ReportGpuTiming(() => runner.Forward(intIds, attnMask, 1, intIds.Length));
+        if (runner is Nivara.Silk.SilkBertEncoderRunner silkRunner)
+        {
+            Console.WriteLine("Pooled CLS path (ForwardClsPooled, downloads batch*hiddenDim):");
+            ReportGpuTiming(() => silkRunner.ForwardClsPooled(intIds, attnMask, 1, intIds.Length));
+            Console.WriteLine("Full hidden path (Forward, downloads batch*seqLen*hiddenDim):");
+            ReportGpuTiming(() => runner.Forward(intIds, attnMask, 1, intIds.Length));
+            var pooled = silkRunner.ForwardClsPooled(intIds, attnMask, 1, intIds.Length);
+            float norm = TensorPrimitives.Norm(pooled.AsSpan());
+            Console.WriteLine($"Last pass CLS embedding L2 norm: {norm:F6}");
+        }
+        else
+        {
+            ReportGpuTiming(() => runner.Forward(intIds, attnMask, 1, intIds.Length));
 
-        var result = runner.Forward(intIds, attnMask, 1, intIds.Length);
-        var embedding = MiniLmClsEmbeddings(result.Hidden, 1, intIds.Length, config.HiddenSize)[0];
-        float norm = TensorPrimitives.Norm(embedding.AsSpan());
-        Console.WriteLine($"Last pass embedding L2 norm: {norm:F6}");
+            var result = runner.Forward(intIds, attnMask, 1, intIds.Length);
+            var embedding = MiniLmClsEmbeddings(result.Hidden, 1, intIds.Length, config.HiddenSize)[0];
+            float norm = TensorPrimitives.Norm(embedding.AsSpan());
+            Console.WriteLine($"Last pass embedding L2 norm: {norm:F6}");
+        }
         Console.WriteLine();
 
         return 0;
