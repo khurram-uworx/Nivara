@@ -176,7 +176,7 @@ dotnet run --project samples/NivaraVdm -c Release -- --no-serve
 
 This makes the "Responses API for decisions" shape concrete in .NET: TypeSafe SystemOne is the contract; Laya is a trained typed head; NivaraVdm is a composable VDM path (MEAI + MEVD + Nivara + AutoDiff) that can also be exposed behind the same contract. The same MEAI embedder can move from CPU to Silk, and the same MEVD record shape can move from InMemory to a real vector store.
 
-Follow-up: EmbeddingGemma-2-270m as a Nivara `IEmbeddingGenerator<string,Embedding<float>>` (MiniLM-like, MEAI-native) is implemented for NivaraVdm behind `Nivara.Silk.SilkEmbeddingGemma2Session` (#1696). CPU reference math matches HF raw `EmbeddingGemma2Model` forward on a 4-sentence smoke check. Silk session now uses a real OpenCL hybrid path (GEMM/RMSNorm/RoPE/bidirectional GQA attention/GELU-tanh on device; small glue/mean-pool/L2 on CPU); CPU reference remains for parity. Real-device parity/perf evidence and remaining small device kernels are follow-ups (see `docs/TODO.md`).
+Follow-up: EmbeddingGemma-2-270m as a Nivara `IEmbeddingGenerator<string,Embedding<float>>` (MiniLM-like, MEAI-native) is implemented for NivaraVdm behind `Nivara.Silk.SilkEmbeddingGemma2Session` (#1696). CPU reference math matches HF raw `EmbeddingGemma2Model` forward on a 4-sentence smoke check. Silk session now uses a real OpenCL hybrid path (GEMM/RMSNorm/RoPE/bidirectional GQA attention/GELU-tanh on device; small glue/mean-pool/L2 on CPU); CPU reference remains for parity. Real-device parity/perf evidence and remaining small device kernels are follow-ups.
 
 ## See also
 

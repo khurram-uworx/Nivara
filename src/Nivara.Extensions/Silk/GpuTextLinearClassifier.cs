@@ -13,9 +13,9 @@ namespace Nivara.Silk;
 ///
 /// Precision: f32 only (decision, issue #1274). No bf16/fp16 partials: text classifiers are
 /// trained and serialized as f32, Silk training is f32-only this release, and the CPU reference
-/// (TextClassifierModel<float>) is f32. Narrow storage would require new device kernels and
+/// (TextClassifierModel&lt;float&gt;) is f32. Narrow storage would require new device kernels and
 /// weight loaders for no benefit at classifier scale and would break the f32 parity gate. The
-/// f32 CPU<->Silk parity tests are the assurance.
+/// f32 CPU&lt;-&gt;Silk parity tests are the assurance.
 /// </summary>
 public sealed class GpuTextLinearClassifier : IDisposable
 {

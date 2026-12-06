@@ -121,10 +121,11 @@ This is a first-class acceptance target, not an afterthought.
 
 **Exit criteria:** one short spec section (this doc or ADR) with byte/field-level decisions and API names; no “decide later” for v1 fields.
 
-### P1 — Fix Parquet nullable round-trip (high priority bug) (#1695)
-- Reproduce nullable value-type null preservation failure; fix; add round-trip tests.
+### P1 — Fix Parquet nullable round-trip (high priority bug) (#1695) — complete
+- Investigated nullable value-type null preservation across `NivaraParquetWriter`/`NivaraParquetReader`/`ParquetLazySource` (same reconstruction path). Basic nullable scalar round-trips (`int?/double?/DateTime?/long?/float?/bool?/decimal?/byte?/short?/uint?/ulong?/ushort?/sbyte?`) preserved null masks and values on the current code; no source fix required.
+- Added regression coverage in `tests/Nivara.Tests/IO/ParquetNullableValueTypeRoundTripTests.cs` (mixed null/non-null, all-null, no-null, reference-type nulls, non-nullable, streaming scan path).
 
-**Exit criteria:** Parquet round-trip preserves nullable value-type nulls; no regression.
+**Exit criteria (met):** Parquet round-trip preserves nullable value-type nulls; no regression (Parquet tests: 101 passed, 0 failed, Release).
 
 ### P2 — SafeTensors writer + tensor payload primitives (#1692)
 - Implement SafeTensors write (streaming where possible) next to `SafeTensorsLoader` in `Nivara.Extensions/AI`.

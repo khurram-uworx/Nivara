@@ -397,7 +397,7 @@ public class QueryOptimizationPropertyTests
     }
 
     /// <summary>
-    /// Property 9 & 16: Comprehensive optimization correctness
+    /// Property 9 &amp; 16: Comprehensive optimization correctness
     /// Tests that complex optimizations preserve correctness across various scenarios
     /// </summary>
     [Test]
