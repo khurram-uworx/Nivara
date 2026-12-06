@@ -23,68 +23,60 @@ var seeds = new (string key, string option, double outcome, string text)[]
 string query = "I was billed twice and need a refund";
 string modelDir = Path.Combine(FindRepoRoot(), "samples", "data", "minilm");
 
-var embedders = new List<(string Name, IEmbeddingGenerator<string, Embedding<float>> Generator, int Dimensions)>();
+if (!Directory.Exists(modelDir) || !File.Exists(Path.Combine(modelDir, "model.safetensors")))
+    throw new DirectoryNotFoundException($"MiniLM weights not found at: {modelDir}. NivaraVdm requires local MiniLM weights.");
 
-if (Directory.Exists(modelDir) && File.Exists(Path.Combine(modelDir, "model.safetensors")))
-{
-    Console.WriteLine($"MiniLM weights found: {modelDir}");
-    try
-    {
-        var cpu = MiniLMEmbedder.CreateGenerator(modelDir, useSilk: false);
-        embedders.Add(("MiniLM (CPU/native, Nivara)", cpu, 384));
-        Console.WriteLine("  Loaded MiniLM CPU/native embedder.");
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine($"  MiniLM CPU/native unavailable: {ex.Message}");
-    }
+var totalSw = Stopwatch.StartNew();
 
-    try
-    {
-        var silk = MiniLMEmbedder.CreateGenerator(modelDir, useSilk: true);
-        embedders.Add(("MiniLM (Silk/OpenCL, Nivara)", silk, 384));
-        Console.WriteLine("  Loaded MiniLM Silk/OpenCL embedder.");
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine($"  MiniLM Silk unavailable: {ex.Message}");
-    }
-}
-else
-{
-    Console.WriteLine($"MiniLM weights not found at: {modelDir}");
-}
+var loadSw = Stopwatch.StartNew();
+using IEmbeddingGenerator<string, Embedding<float>> generator = MiniLMEmbedder.CreateGenerator(modelDir, useSilk: true);
+int dimensions = 384;
+loadSw.Stop();
+Console.WriteLine($"Embedder: MiniLM (Silk/OpenCL, Nivara)  dims={dimensions}");
+Console.WriteLine($"  load: {loadSw.ElapsedMilliseconds} ms\n");
 
-if (embedders.Count == 0)
-{
-    Console.WriteLine("Falling back to HashEmbeddingGenerator (deterministic, no weights).\n");
-    embedders.Add(("HashEmbeddingGenerator (fallback, no weights)", new HashEmbeddingGenerator(384), 384));
-}
+Console.WriteLine("=== Demo ===");
+var demoSw = Stopwatch.StartNew();
+var store = await BuildStoreAsync(generator, dimensions, options, seeds);
+demoSw.Stop();
+Console.WriteLine($"  store/index ({seeds.Length} seeds): {demoSw.ElapsedMilliseconds} ms");
 
-Console.WriteLine();
-foreach (var (name, generator, dimensions) in embedders)
-{
-    Console.WriteLine($"=== Embedder: {name} ===");
-    await RunDemoAsync(name, generator, dimensions, options, seeds, query);
-}
+Console.WriteLine($"Query: \"{query}\"");
+var querySw = Stopwatch.StartNew();
+var queryEmbedding = await store.EmbedAsync(query);
+var embedQueryMs = querySw.ElapsedMilliseconds;
+var nearest = await store.DecideNearestOutcomeAsync(queryEmbedding, options, k: 3, minSupport: 1);
+var decideMs = querySw.ElapsedMilliseconds;
+PrintNearestOutcome(nearest);
+
+var trainSw = Stopwatch.StartNew();
+var head = await TrainHeadAsync(store, dimensions, options, seeds);
+trainSw.Stop();
+Console.WriteLine($"  train head: {trainSw.ElapsedMilliseconds} ms");
+
+var predictSw = Stopwatch.StartNew();
+var decision = head.Predict(queryEmbedding);
+predictSw.Stop();
+PrintHeadDecision(decision);
+Console.WriteLine($"  timing: queryEmbed={embedQueryMs} ms  decide={decideMs - embedQueryMs} ms  predict={predictSw.ElapsedMilliseconds} ms");
 
 if (args.Contains("--no-serve"))
 {
-    Console.WriteLine("--no-serve: demo complete.");
+    totalSw.Stop();
+    Console.WriteLine($"--no-serve: demo complete. total={totalSw.ElapsedMilliseconds} ms");
     return;
 }
 
-// Serve with the preferred embedder (Silk > CPU > Hash).
-var preferred = embedders.Last();
-Console.WriteLine($"Serving TypeSafe endpoint using: {preferred.Name}");
-var serveStore = await BuildStoreAsync(preferred.Generator, preferred.Dimensions, options, seeds);
-var serveHead = await TrainHeadAsync(serveStore, preferred.Dimensions, options, seeds);
+// Serve with the same Silk embedder.
+Console.WriteLine("Serving TypeSafe endpoint using: MiniLM (Silk/OpenCL, Nivara)");
+var serveStore = store;
+var serveHead = head;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(serveStore);
 builder.Services.AddSingleton(serveHead);
 var app = builder.Build();
-app.MapGet("/", () => Results.Ok(new { name = "NivaraVdm", endpoint = "POST /v1/systemone", model = "nivara-vdm", embedder = preferred.Name }));
+app.MapGet("/", () => Results.Ok(new { name = "NivaraVdm", endpoint = "POST /v1/systemone", model = "nivara-vdm", embedder = "MiniLM (Silk/OpenCL, Nivara)" }));
 app.MapPost("/v1/systemone", async (HttpRequest http) =>
 {
     using var doc = await System.Text.Json.JsonDocument.ParseAsync(http.Body);
@@ -109,19 +101,19 @@ app.MapPost("/v1/systemone", async (HttpRequest http) =>
                 }
 
                 var embedding = await serveStore.EmbedAsync(stateText);
-                VdmChoiceDecision decision;
+                VdmChoiceDecision decisionOut;
                 if (qOptions.Count == serveHead.Options.Count && qOptions.All(o => serveHead.Options.Contains(o)))
-                    decision = serveHead.Predict(embedding);
+                    decisionOut = serveHead.Predict(embedding);
                 else
-                    decision = NearestToChoice(await serveStore.DecideNearestOutcomeAsync(embedding, qOptions, k: 3, minSupport: 1));
+                    decisionOut = NearestToChoice(await serveStore.DecideNearestOutcomeAsync(embedding, qOptions, k: 3, minSupport: 1));
 
                 answers[q.Name] = new
                 {
                     type = "choice",
-                    choice = decision.Choice,
-                    confidence = decision.Confidence,
-                    probabilities = decision.Probabilities,
-                    venn = new { calibrated = decision.Calibrated, none_probability = decision.NoneProbability, abstained = decision.Abstained }
+                    choice = decisionOut.Choice,
+                    confidence = decisionOut.Confidence,
+                    probabilities = decisionOut.Probabilities,
+                    venn = new { calibrated = decisionOut.Calibrated, none_probability = decisionOut.NoneProbability, abstained = decisionOut.Abstained }
                 };
             }
             else
@@ -134,21 +126,11 @@ app.MapPost("/v1/systemone", async (HttpRequest http) =>
     return Results.Json(new { model = root.TryGetProperty("model", out var m) ? m.GetString() : "nivara-vdm", state = stateText, answers });
 });
 
+totalSw.Stop();
+Console.WriteLine($"total before serve: {totalSw.ElapsedMilliseconds} ms");
 Console.WriteLine("TypeSafe endpoint: POST http://localhost:5080/v1/systemone (Ctrl+C to stop).");
 app.Urls.Add("http://localhost:5080");
 app.Run();
-
-static async Task RunDemoAsync(string name, IEmbeddingGenerator<string, Embedding<float>> embedder, int dimensions, string[] options, (string key, string option, double outcome, string text)[] seeds, string query)
-{
-    var store = await BuildStoreAsync(embedder, dimensions, options, seeds);
-    Console.WriteLine($"Query: \"{query}\"");
-    var nearest = await store.DecideNearestOutcomeAsync(query, options, k: 3, minSupport: 1, goal: "maximize");
-    PrintNearestOutcome(nearest);
-
-    var head = await TrainHeadAsync(store, dimensions, options, seeds);
-    var decision = head.Predict(await store.EmbedAsync(query));
-    PrintHeadDecision(decision);
-}
 
 static async Task<OutcomeStore> BuildStoreAsync(IEmbeddingGenerator<string, Embedding<float>> embedder, int dimensions, string[] options, (string key, string option, double outcome, string text)[] seeds)
 {
