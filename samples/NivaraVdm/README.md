@@ -30,7 +30,7 @@ dotnet run --project samples/NivaraVdm -c Release -- --embedder minilm
 
 Embedder selection is required (`--embedder ...`):
 - `--embedder minilm` : loads MiniLM from `samples/data/minilm` (or `--model-dir`) via `Nivara.Samples.MiniLMEmbedder` (`useSilk: true`). Missing weights fail loudly (no silent fallback).
-- `--embedder embeddinggemma2 --model-dir <path>`: loads EmbeddingGemma-2-270m text via `Nivara.Samples.EmbeddingGemma2Embedder` (`IEmbeddingGenerator<string,Embedding<float>>`, pooled 768-dim vector). Missing weights fail loudly. Current path is correctness-first CPU math behind the Silk session API (OpenCL kernel acceleration is a follow-up; see #1696 / `docs/TODO.md`).
+- `--embedder embeddinggemma2 --model-dir <path>`: loads EmbeddingGemma-2-270m text via `Nivara.Samples.EmbeddingGemma2Embedder` (`IEmbeddingGenerator<string,Embedding<float>>`, pooled 768-dim vector). Missing weights fail loudly. Uses the Silk/OpenCL hybrid session (GEMM/RMSNorm/RoPE/GQA attention/GELU-tanh on device; small glue/mean-pool/L2 on CPU). Real-device parity/perf evidence is a follow-up (see #1696 / `docs/TODO.md`).
 - `--embedder hash`: deterministic no-weights embedder (explicit opt-in only).
 
 Example request (while server is running):

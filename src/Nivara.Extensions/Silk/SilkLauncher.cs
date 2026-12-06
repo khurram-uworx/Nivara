@@ -578,6 +578,30 @@ internal static class SilkLauncher
             [(nuint)SilkKernels.LinearGroupSize]);
     }
 
+    /// <summary>Bidirectional GQA attention for encoder models (supports sliding band and padding mask).</summary>
+    public static void BatchedGqaAttention(
+        SilkRuntime runtime, nint q, nint k, nint v, nint mask, nint output,
+        int batch, int seqLen, int numHeads, int numKvHeads, int headDim, int band, float scale)
+    {
+        runtime.SetBuffer(SilkKernels.BatchedGqaAttention, 0, q);
+        runtime.SetBuffer(SilkKernels.BatchedGqaAttention, 1, k);
+        runtime.SetBuffer(SilkKernels.BatchedGqaAttention, 2, v);
+        runtime.SetBuffer(SilkKernels.BatchedGqaAttention, 3, mask);
+        runtime.SetBuffer(SilkKernels.BatchedGqaAttention, 4, output);
+        runtime.SetUInt32(SilkKernels.BatchedGqaAttention, 5, (uint)batch);
+        runtime.SetUInt32(SilkKernels.BatchedGqaAttention, 6, (uint)seqLen);
+        runtime.SetUInt32(SilkKernels.BatchedGqaAttention, 7, (uint)numHeads);
+        runtime.SetUInt32(SilkKernels.BatchedGqaAttention, 8, (uint)numKvHeads);
+        runtime.SetUInt32(SilkKernels.BatchedGqaAttention, 9, (uint)headDim);
+        runtime.SetInt32(SilkKernels.BatchedGqaAttention, 10, band);
+        runtime.SetFloat32(SilkKernels.BatchedGqaAttention, 11, scale);
+        int total = batch * seqLen * numHeads;
+        runtime.Run(
+            SilkKernels.BatchedGqaAttention,
+            [(nuint)SilkKernels.LinearGlobal(total)],
+            [(nuint)SilkKernels.LinearGroupSize]);
+    }
+
     public static void DecodeGqaAttention(
         SilkRuntime runtime, nint q, nint kCache, nint vCache, nint output,
         int kvLen, int numHeads, int numKvHeads, int headDim, float scale)

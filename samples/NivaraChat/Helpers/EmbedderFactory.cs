@@ -21,8 +21,8 @@ static class EmbedderFactory
         {
             if (!Directory.Exists(modelDir) || !File.Exists(Path.Combine(modelDir, "model.safetensors")))
                 throw new DirectoryNotFoundException($"EmbeddingGemma-2 weights not found at: {modelDir}. Download with: hf download google/embeddinggemma-2 --local-dir \"{modelDir}\"");
-            var gen = EmbeddingGemma2Embedder.CreateGenerator(modelDir, useSilk: true); // Silk path (currently CPU-math)
-            return (gen, "EmbeddingGemma2-270m (Silk-path)", 768);
+            var gen = EmbeddingGemma2Embedder.CreateGenerator(modelDir, useSilk: useSilk);
+            return (gen, useSilk ? "EmbeddingGemma2-270m (Silk/OpenCL)" : "EmbeddingGemma2-270m (CPU)", 768);
         }
 
         if (embedder.Equals("minilm", StringComparison.OrdinalIgnoreCase))

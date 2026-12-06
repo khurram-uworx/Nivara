@@ -137,6 +137,9 @@ internal static class DocsCoveragePins
     /// tests/Nivara.SimdProbe/BLAS.md) and updated cross-links; net widened-scope markdown reference count increased by 1.
     /// +6 for #1696: EmbeddingGemma-2 VDM/docs updates add widened-scope markdown references
     /// (DECISION-MODELS/SILK-PARITY/SILK/VDM README/TODO cross-links for the correctness-first gap and follow-up).
+    /// -1 for #1696 Silk bring-up doc consolidation: rewrote stale CPU-math-gap wording in SILK/SILK-PARITY/
+    /// DECISION-MODELS/VDM+Inference READMEs/TODO to reflect hybrid OpenCL state; net markdown-reference
+    /// count decreased by 1 (no doc link removed intentionally).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 780;
+    internal const int ExpectedDocumentReferenceCount = 779;
 }

@@ -114,5 +114,13 @@ Source: `google/embeddinggemma-2` (Hugging Face) `config.json` + safetensors hea
 - Perf (local, 2026-06-12, CPU): Torch/HF float32 ~46 ms/sentence single (~107 ms batch-of-4 padded); Nivara CPU-math reference ~1995 ms/sentence (unoptimized scalar loops). Not a Silk-kernel perf claim.
 - CPU runner established: `EmbeddingGemma2CpuSession` (public) + NivaraInference `embeddinggemma2` supports both CPU (default) and `--silk` (same CPU-math behind Silk session API for now). NivaraVdm uses Silk session path (CPU-math).
 - NivaraChat/NivaraVdm require explicit `--embedder minilm|embeddinggemma2` (no silent default). NivaraVdm also supports explicit `--embedder hash`. Missing weights fail loudly. Shared `Nivara.Samples.SampleArgs` added for consistent arg parsing/validation.
-- Follow-ups remain recorded here (open with concrete details after implementation): real OpenCL device kernels for EmbeddingGemma2 (started: `gelu_tanh` kernel added), Silk-vs-CPU-math parity/perf evidence once kernels land, real-checkpoint evidence artifact/gate, broader SampleArgs adoption.
-- Last step before PR: update docs (`docs/DECISION-MODELS.md`, `docs/SILK.md`, `docs/SILK-PARITY.md` gap note if needed, `samples/NivaraInference/README.md`, `samples/NivaraVdm/README.md`) to reflect final state.
+- Silk device-kernel implementation (done for correctness-first bring-up):
+  - [x] `gelu_tanh` kernel + launcher
+  - [x] `batched_gqa_attention` kernel + launcher (bidirectional GQA, sliding band, padding mask)
+  - [x] `SilkEmbeddingGemma2TextRunner` hybrid device runner (weight upload/buffers; GEMM+RMSNorm+RoPE+GQA attention+gelu_tanh on OpenCL; small glue/mean-pool/L2 on CPU)
+  - [x] Session opens real `SilkRuntime` (OpenCL required; CPU runner remains `EmbeddingGemma2CpuSession`)
+  - [x] CPU-vs-Silk parity test added (`tests/Nivara.Tests/Gpu/SilkEmbeddingGemma2ParityTests.cs`, Gpu category; skips when no OpenCL)
+  - [ ] Verify on real OpenCL device/checkpoint and fix any layout/kernel mismatches (not runnable in this environment)
+  - [ ] Record real-device Silk perf after parity verified (correctness gate separate from perf)
+- Follow-ups remain recorded here (open with concrete details after implementation): per-head RMSNorm / mean-pool / L2-norm / elementwise multiply-scale as device kernels (currently CPU glue), real-checkpoint evidence artifact/gate, broader SampleArgs adoption.
+- [x] Last step docs updated (`docs/DECISION-MODELS.md`, `docs/SILK.md`, `docs/SILK-PARITY.md`, `samples/NivaraInference/README.md`, `samples/NivaraVdm/README.md`).

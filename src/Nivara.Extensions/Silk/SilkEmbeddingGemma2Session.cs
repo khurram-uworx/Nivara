@@ -53,10 +53,18 @@ public sealed class SilkEmbeddingGemma2Session : IDisposable
         var config = EmbeddingGemma2TextConfig.FromJson(File.ReadAllText(configPath));
         var tensors = SafeTensorsLoader.Read(modelPath);
 
-        // Correctness-first CPU-math runner (no OpenCL runtime required). Silk kernel path is follow-up.
-        var runner = new SilkEmbeddingGemma2TextRunner(runtime: null!, config, tensors, maxSeqLen);
-        var profile = EmbeddingGemma2EmbeddingProfile.SearchDocument(maxSequenceLength: maxSeqLen, backend: "CPU-math (Silk API)");
-        return new SilkEmbeddingGemma2Session(runtime: null, runner, config, profile);
+        var runtime = new SilkRuntime();
+        try
+        {
+            var runner = new SilkEmbeddingGemma2TextRunner(runtime, config, tensors, maxSeqLen);
+            var profile = EmbeddingGemma2EmbeddingProfile.SearchDocument(maxSequenceLength: maxSeqLen, backend: $"Silk/OpenCL ({runtime.DeviceName})");
+            return new SilkEmbeddingGemma2Session(runtime, runner, config, profile);
+        }
+        catch
+        {
+            runtime.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Embeds one tokenized input and returns a pooled vector (embeddingDim floats).</summary>

@@ -5,8 +5,7 @@ using Nivara.Silk;
 namespace Nivara.Samples;
 
 /// <summary>
-/// EmbeddingGemma-2-270m (text-only) embedding factory. Silk-first (OpenCL).
-/// CPU backport is tracked as a follow-up issue.
+/// EmbeddingGemma-2-270m (text-only) embedding factory. Supports CPU and Silk/OpenCL paths.
 /// </summary>
 public static class EmbeddingGemma2Embedder
 {
@@ -41,15 +40,10 @@ public static class EmbeddingGemma2Embedder
         EmbeddingGemma2EmbeddingProfile? profile = null,
         int maxSeqLen = 512)
     {
-        if (!useSilk)
-        {
-            throw new NotSupportedException(
-                "EmbeddingGemma-2 CPU embedder is not implemented yet (Silk-first). " +
-                "Use useSilk:true, or track the CPU backport follow-up issue in docs/TODO.md / GitHub issues log.");
-        }
-
-        var handle = CreateSilk(modelDir, profile, maxSeqLen);
-        return new SilkEmbeddingGenerator(handle);
+        var handle = useSilk
+            ? CreateSilk(modelDir, profile, maxSeqLen)
+            : CreateCpu(modelDir, profile, maxSeqLen);
+        return new EmbeddingGeneratorHandle(handle, useSilk);
     }
 
     public static Handle CreateSilk(
@@ -58,11 +52,9 @@ public static class EmbeddingGemma2Embedder
         int maxSeqLen = 512)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelDir);
-        profile ??= EmbeddingGemma2EmbeddingProfile.SearchDocument(maxSequenceLength: maxSeqLen, backend: "silk-opencl");
-
         var tokenizer = EmbeddingGemma2Tokenizer.LoadFromDirectory(modelDir);
         var session = SilkEmbeddingGemma2Session.Open(modelDir, maxSeqLen: maxSeqLen);
-        var lifetime = new CompositeDisposable(session);
+        profile ??= session.Profile;
 
         float[] EmbedOne(string text)
         {
@@ -78,32 +70,55 @@ public static class EmbeddingGemma2Embedder
             for (int i = 0; i < input.Count; i++)
             {
                 var text = input[i];
-                if (string.IsNullOrWhiteSpace(text))
-                {
-                    result[i] = [];
-                    continue;
-                }
+                if (string.IsNullOrWhiteSpace(text)) { result[i] = []; continue; }
                 result[i] = EmbedOne(text);
             }
             return result;
         }
 
-        return new Handle(EmbedOne, EmbedMany, session.EmbeddingDimension, profile, lifetime);
+        return new Handle(EmbedOne, EmbedMany, session.EmbeddingDimension, profile, session);
     }
 
-    sealed class SilkEmbeddingGenerator : IEmbeddingGenerator<string, Embedding<float>>, IDisposable
+    public static Handle CreateCpu(
+        string modelDir,
+        EmbeddingGemma2EmbeddingProfile? profile = null,
+        int maxSeqLen = 512)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(modelDir);
+        var session = EmbeddingGemma2CpuSession.Open(modelDir, maxSeqLen);
+        profile ??= session.Profile;
+
+        float[] EmbedOne(string text) => session.Embed(text ?? string.Empty);
+
+        float[][] EmbedMany(IEnumerable<string> texts)
+        {
+            var input = texts?.ToList() ?? [];
+            var result = new float[input.Count][];
+            for (int i = 0; i < input.Count; i++)
+            {
+                var text = input[i];
+                if (string.IsNullOrWhiteSpace(text)) { result[i] = []; continue; }
+                result[i] = session.Embed(text);
+            }
+            return result;
+        }
+
+        return new Handle(EmbedOne, EmbedMany, session.EmbeddingDimension, profile, session);
+    }
+
+    sealed class EmbeddingGeneratorHandle : IEmbeddingGenerator<string, Embedding<float>>, IDisposable
     {
         readonly Handle handle;
         readonly NivaraEmbeddingGenerator<string> inner;
 
-        public SilkEmbeddingGenerator(Handle handle)
+        public EmbeddingGeneratorHandle(Handle handle, bool useSilk)
         {
             this.handle = handle;
             inner = new NivaraEmbeddingGenerator<string>(
                 handle.Embed,
                 handle.EmbedBatch,
                 handle.Dimension,
-                "Nivara-EmbeddingGemma2 (Silk)",
+                useSilk ? "Nivara-EmbeddingGemma2 (Silk/OpenCL)" : "Nivara-EmbeddingGemma2 (CPU)",
                 "google/embeddinggemma-2");
         }
 
@@ -117,12 +132,5 @@ public static class EmbeddingGemma2Embedder
             => inner.GetService(serviceType, serviceKey);
 
         public void Dispose() => handle.Dispose();
-    }
-
-    sealed class CompositeDisposable : IDisposable
-    {
-        readonly IDisposable a;
-        public CompositeDisposable(IDisposable a) { this.a = a; }
-        public void Dispose() => a.Dispose();
     }
 }

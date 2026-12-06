@@ -453,7 +453,7 @@ Correctness-first EmbeddingGemma-2-270m text embedder (CPU runner + Silk-session
 # CPU runner (default)
 dotnet run --project samples/NivaraInference -c Release -- embeddinggemma2
 
-# Silk session path (currently CPU-math behind Silk API; OpenCL kernels follow-up)
+# Silk/OpenCL hybrid session path (GEMM/RMSNorm/RoPE/GQA attention/GELU-tanh on device; small glue on CPU)
 dotnet run --project samples/NivaraInference -c Release -- embeddinggemma2 --silk
 
 # Benchmark
@@ -463,7 +463,7 @@ dotnet run --project samples/NivaraInference -c Release -- embeddinggemma2 --sil
 
 Also wired in `samples/NivaraVdm` (`--embedder embeddinggemma2 --model-dir samples/data/embeddinggemma2`) and `samples/NivaraChat` (`--embed --embedder embeddinggemma2`).
 
-Local reference perf (2026-06-12, CPU, same machine, 4 short sentences / 13-17 tokens): Python/Torch (HF transformers, float32) ~46 ms/sentence single, ~107 ms batch-of-4; Nivara CPU-math reference ~1995 ms/sentence (unoptimized scalar loops). Not a Silk-kernel perf claim.
+Local reference perf (2026-06-12, CPU, same machine, 4 short sentences / 13-17 tokens): Python/Torch (HF transformers, float32) ~46 ms/sentence single, ~107 ms batch-of-4; Nivara CPU-math reference ~1995 ms/sentence (unoptimized scalar loops). Silk/OpenCL hybrid path is implemented but not yet benchmarked on device in this environment; record device perf after CPU-vs-Silk parity is verified.
 
 Python reference: `python samples/NivaraInference/python/embeddinggemma2_compare.py --model-dir samples/data/embeddinggemma2`
 

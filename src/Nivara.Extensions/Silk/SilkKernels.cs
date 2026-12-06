@@ -158,6 +158,7 @@ internal static class SilkKernels
     public const string SwiGlu = "swiglu";
     public const string SwiGluBackward = "swiglu_backward";
     public const string CausalGqaAttention = "causal_gqa_attention";
+    public const string BatchedGqaAttention = "batched_gqa_attention";
     public const string DecodeGqaAttention = "decode_gqa_attention";
     // Flash-decoding (kv-split + reduction) for long-context decode attention (#1497).
     public const string DecodeGqaAttentionSplitKvPartial = "decode_gqa_attention_splitkv_partial";
@@ -272,7 +273,7 @@ internal static class SilkKernels
     /// <summary>Every kernel the translation unit defines, in build order.</summary>
     public static readonly string[] KernelNames =
     [
-         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvLora, GemmGemvAddLora, GemmGemvLoraBf16, GemmGemvAddLoraBf16, GemmGemvLoraInt8, GemmGemvAddLoraInt8, GemmGemvAddInt8, GemmGemvInt8, GemmInt8, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8,
+         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, BatchedGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvLora, GemmGemvAddLora, GemmGemvLoraBf16, GemmGemvAddLoraBf16, GemmGemvLoraInt8, GemmGemvAddLoraInt8, GemmGemvAddInt8, GemmGemvInt8, GemmInt8, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8,
         DecodeGqaAttentionOprojFused,
         Conv2d, Conv2dBf16, Conv2dF16, BatchNormEval, Relu, Relu6, MaxPool2d, AdaptiveAvgPool2d,
         GroupedHashReducePartial, GroupedMultiStatReducePartial, RollingMean, RollingMax, RollingMin,
@@ -2621,6 +2622,84 @@ internal static class SilkKernels
                 return;
             }
 
+            float invSum = 1.0f / sum;
+            for (uint d = 0; d < headDim; ++d)
+                out[qBase + d] = accv[d] * invSum;
+        }
+
+        /* Bidirectional GQA attention (EmbeddingGemma-2 encoder): supports grouped KV heads,
+           optional sliding-window band, and additive/presence mask [batch, seqLen] (>=0.5 keeps). */
+        __kernel void batched_gqa_attention(
+            __global const float* q,
+            __global const float* k,
+            __global const float* v,
+            __global const float* mask,
+            __global float* out,
+            const uint batch,
+            const uint seqLen,
+            const uint numHeads,
+            const uint numKvHeads,
+            const uint headDim,
+            const int band,
+            const float scale)
+        {
+            uint idx = get_global_id(0);
+            uint total = batch * seqLen * numHeads;
+            if (idx >= total) return;
+
+            uint b = idx / (seqLen * numHeads);
+            uint rem = idx - b * (seqLen * numHeads);
+            uint qPos = rem / numHeads;
+            uint h = rem % numHeads;
+            uint repeat = numHeads / numKvHeads;
+            uint kvHead = h / repeat;
+
+            uint Dq = numHeads * headDim;
+            uint Dkv = numKvHeads * headDim;
+            uint qBase = (b * seqLen + qPos) * Dq + h * headDim;
+            uint kBaseHead = kvHead * headDim;
+            uint vBaseHead = kvHead * headDim;
+            uint maskBase = b * seqLen;
+
+            int qp = (int)qPos;
+            int sl = (int)seqLen;
+            int jFirst = band < 0 ? 0 : max(0, qp - band);
+            int jLast = band < 0 ? sl - 1 : min(sl - 1, qp + band);
+
+            float accv[512];
+            for (uint d = 0; d < headDim; ++d) accv[d] = 0.0f;
+            float mx = -INFINITY;
+            float sum = 0.0f;
+            for (int j = jFirst; j <= jLast; ++j)
+            {
+                if (mask[maskBase + (uint)j] < 0.5f) continue;
+                float acc = 0.0f;
+                uint kBase = (b * seqLen + (uint)j) * Dkv + kBaseHead;
+                for (uint d = 0; d < headDim; ++d)
+                    acc += q[qBase + d] * k[kBase + d];
+                float s = acc * scale;
+                if (s > mx)
+                {
+                    if (mx != -INFINITY)
+                    {
+                        float corr = exp(mx - s);
+                        sum *= corr;
+                        for (uint d = 0; d < headDim; ++d) accv[d] *= corr;
+                    }
+                    mx = s;
+                }
+                float w = exp(s - mx);
+                sum += w;
+                uint vBase = (b * seqLen + (uint)j) * Dkv + vBaseHead;
+                for (uint d = 0; d < headDim; ++d)
+                    accv[d] += w * v[vBase + d];
+            }
+
+            if (mx == -INFINITY || sum == 0.0f)
+            {
+                for (uint d = 0; d < headDim; ++d) out[qBase + d] = 0.0f;
+                return;
+            }
             float invSum = 1.0f / sum;
             for (uint d = 0; d < headDim; ++d)
                 out[qBase + d] = accv[d] * invSum;
