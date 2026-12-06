@@ -112,6 +112,12 @@ internal sealed class EmbeddingGemma2CpuTextEncoder
             for (int n = 0; n < x.Length; n++) x[n] = x[n] + postFfn[n];
 
             ApplyPleBlock(x, perLayerInputs, i, rows, pleDim, layer);
+
+            float layerScalar = layer.LayerScalar;
+            if (layerScalar != 1f)
+            {
+                for (int n = 0; n < x.Length; n++) x[n] *= layerScalar;
+            }
         }
 
         x = RmsNorm(x, finalNormW, rows, hidden);
@@ -361,6 +367,7 @@ internal sealed class EmbeddingGemma2CpuTextEncoder
         public float[] PleGateProj { get; }
         public float[] PleProjDown { get; }
         public float[] PlePostNorm { get; }
+        public float LayerScalar { get; }
 
         public LayerWeights(Dictionary<string, (float[] Data, int[] Shape)> tensors, EmbeddingGemma2TextConfig config, int layer)
         {
@@ -381,6 +388,14 @@ internal sealed class EmbeddingGemma2CpuTextEncoder
             PleGateProj = Req(tensors, p + "ple_block.per_layer_input_gate.weight").Data;
             PleProjDown = Req(tensors, p + "ple_block.per_layer_projection.weight").Data;
             PlePostNorm = Req(tensors, p + "ple_block.post_per_layer_input_norm.weight").Data;
+            LayerScalar = ReadScalar(tensors, p + "layer_scalar", 1f);
+        }
+
+        static float ReadScalar(Dictionary<string, (float[] Data, int[] Shape)> tensors, string key, float fallback)
+        {
+            if (tensors.TryGetValue(key, out var t) && t.Data.Length > 0)
+                return t.Data[0];
+            return fallback;
         }
     }
 }
