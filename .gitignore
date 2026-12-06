@@ -405,3 +405,5 @@ samples/data/nivarachat/**
 
 # OpenBLAS probe DLL (downloaded, gitignored; see docs/BLAS-MKL.md section 5.1)
 /lib/
+
+samples/data/embeddinggemma2/
