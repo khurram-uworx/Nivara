@@ -271,6 +271,7 @@ internal static class SilkKernels
     public const string EmbeddingBackwardRows = "embedding_backward_rows";
     public const string ScatterRows = "scatter_rows";
     public const string ExtractPleLayer = "extract_ple_layer";
+    public const string MaskedMeanPool = "masked_mean_pool";
 
     /// <summary>Every kernel the translation unit defines, in build order.</summary>
     public static readonly string[] KernelNames =
@@ -289,7 +290,7 @@ internal static class SilkKernels
         Conv2dBackwardWeight, Conv2dBackwardInput, Conv2dBackwardBias, AdamUpdate, AdamUpdateBf16,
         FusionForward, FusionWgrad,
         AttentionBackwardPrep, CausalAttentionBackwardPrep, CausalGqaAttentionBackwardPrep, CausalGqaAttentionBackwardDq, CausalGqaAttentionBackwardDkv, AttentionBackwardDq, AttentionBackwardDkv,
-        Gelu, GeluTanh, EmbeddingBackwardRows, ScatterRows, ExtractPleLayer,
+        Gelu, GeluTanh, EmbeddingBackwardRows, ScatterRows, ExtractPleLayer, MaskedMeanPool,
         EmbeddingGatherPool, EmbeddingGatherInput, EmbeddingGatherTokens, EmbeddingBackwardPool, EmbeddingBackwardInput, EmbeddingBackwardTokens,
     ];
 
@@ -7470,6 +7471,28 @@ internal static class SilkKernels
             uint r = idx / pleDim;
             uint d = idx % pleDim;
             dst[idx] = src[r * numLayers * pleDim + layer * pleDim + d];
+        }
+
+        /* Masked mean pool over rows: pooled[d] = sum_r(hidden[r,H+d] * mask[r]) / sum_r(mask[r]).
+           One work item per hidden dimension. */
+        __kernel void masked_mean_pool(
+            __global const float* hidden,
+            __global const float* mask,
+            __global float* pooled,
+            const uint rows,
+            const uint hiddenDim)
+        {
+            uint d = get_global_id(0);
+            if (d >= hiddenDim) return;
+            float sum = 0.0f;
+            float denom = 0.0f;
+            for (uint r = 0; r < rows; ++r)
+            {
+                float m = mask[r];
+                sum += hidden[r * hiddenDim + d] * m;
+                denom += m;
+            }
+            pooled[d] = denom > 0.0f ? (sum / denom) : 0.0f;
         }
 
 

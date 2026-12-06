@@ -104,22 +104,10 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
         SilkLauncher.RmsNorm(rt, d.X, d.FinalNorm, d.Tmp, rows, hidden, config.RmsNormEps);
         var finalHiddenBuf = d.Tmp;
 
-        // 5) Mean pool on CPU over non-pad tokens (small download: rows*hidden)
-        var hiddenStates = rt.Download(finalHiddenBuf, rows * hidden);
-        var pooledHidden = new float[hidden];
-        float denom = 0;
-        for (int r = 0; r < rows; r++)
-        {
-            float m = r < attentionMask.Length ? (attentionMask[r] > 0 ? 1f : 0f) : 0f;
-            if (m == 0) continue;
-            denom += m;
-            for (int j = 0; j < hidden; j++) pooledHidden[j] += hiddenStates[r * hidden + j] * m;
-        }
-        if (denom <= 0) denom = 1;
-        for (int j = 0; j < hidden; j++) pooledHidden[j] /= denom;
+        // 5) Mean pool on device over non-pad tokens.
+        SilkLauncher.MaskedMeanPool(rt, finalHiddenBuf, d.Mask, d.PoolIn, rows, hidden);
 
         // 6) Embedding projection on device (1 x hidden) @ (hidden x embedDim)
-        rt.Upload(d.PoolIn, pooledHidden);
         SilkLauncher.Gemm(rt, d.PoolIn, d.EmbeddingProjT, d.PoolOut, 1, hidden, config.EmbeddingDim);
         var projected = rt.Download(d.PoolOut, config.EmbeddingDim);
 

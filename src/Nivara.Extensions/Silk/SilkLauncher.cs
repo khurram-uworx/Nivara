@@ -2630,6 +2630,17 @@ internal static class SilkLauncher
         Linear(runtime, SilkKernels.ExtractPleLayer, rows * pleDim);
     }
 
+    /// <summary>Masked mean pool over rows: <c>pooled[d] = sum_r(hidden[r,H+d]*mask[r]) / sum_r(mask[r])</c>.</summary>
+    public static void MaskedMeanPool(SilkRuntime runtime, nint hidden, nint mask, nint pooled, int rows, int hiddenDim)
+    {
+        runtime.SetBuffer(SilkKernels.MaskedMeanPool, 0, hidden);
+        runtime.SetBuffer(SilkKernels.MaskedMeanPool, 1, mask);
+        runtime.SetBuffer(SilkKernels.MaskedMeanPool, 2, pooled);
+        runtime.SetUInt32(SilkKernels.MaskedMeanPool, 3, (uint)rows);
+        runtime.SetUInt32(SilkKernels.MaskedMeanPool, 4, (uint)hiddenDim);
+        Linear(runtime, SilkKernels.MaskedMeanPool, hiddenDim);
+    }
+
     public static void RmsNormGemvInt8(
         SilkRuntime runtime,
         nint x,
