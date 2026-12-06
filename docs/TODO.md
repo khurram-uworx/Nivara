@@ -106,3 +106,9 @@ Source: `google/embeddinggemma-2` (Hugging Face) `config.json` + safetensors hea
 ## Probe/harness lifecycle
 
 - No temp probe created before planning. If a kernel micro-probe is needed, follow the skill: check existing `Nivara.SimdProbe`/`Nivara.PerformanceTests` modes first, start novel probe in temp, record reuse decision here.
+
+## Implementation notes (2026-06-12)
+- Python reference used: samples/NivaraInference/python/embeddinggemma2_compare.py (sentence-transformers path). Weights downloaded to samples/data/embeddinggemma2 (gitignored).
+- Correctness-first implementation: `SilkEmbeddingGemma2TextRunner` currently uses CPU math (validated/being validated against Python reference) behind the `SilkEmbeddingGemma2Session` API so VDM can consume the pooled-vector embedder now. OpenCL kernel acceleration (GEMM/norm/attention on device) is a follow-up.
+- PLE/embedding scaling/norm details must match Python reference before claiming correctness; perf numbers only after correctness passes.
+- Follow-ups remain recorded here (open with concrete details after implementation): CPU backport/parity/bench, real-checkpoint evidence artifact, device-kernel optimization.

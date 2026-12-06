@@ -132,6 +132,10 @@ Sources: `samples/NivaraChat/README.md`, `samples/NivaraChat` code symbols (Silk
 - Do not add new “release claim” status without pointing to concrete tests/gates/docs.
 - Follow `AGENTS.md` for doc changes (formatting, snippet gates if any fenced C# is added, `DocsCoveragePins` updates when file/reference counts move).
 
+## Known gap (active)
+
+- **EmbeddingGemma-2 text embedder (#1696):** Nivara.Silk.SilkEmbeddingGemma2Session / SilkEmbeddingGemma2TextRunner currently run a correctness-first CPU-math implementation (no OpenCL kernels) behind a Silk-named API to unblock NivaraVdm. This is **not** a Silk device-kernel or perf parity claim. Follow-ups: device kernels, CPU/Silk naming/cleanup, CPU↔device parity, and benchmark evidence (tracked in docs/TODO.md until issues are opened).
+
 ## References
 
 - [`docs/SILK-PARITY-EVIDENCE.md`](SILK-PARITY-EVIDENCE.md) — test/gate/release-evidence map (#1569)
