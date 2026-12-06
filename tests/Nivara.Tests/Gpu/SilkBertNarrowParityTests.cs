@@ -153,6 +153,34 @@ public class SilkBertNarrowParityTests
     }
 
     [Test]
+    public void MiniLM_ForwardClsPooled_MatchesFullForwardClsSlice()
+    {
+        try { using var probe = new SilkRuntime(); }
+        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk parity verification."); }
+
+        var config = TinyBertConfig;
+        var tensors = BuildMini();
+        int[] ids = [0, 1, 2, 3, 4, 5, 6, 7];
+        float[] mask = [1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f];
+
+        using var runtime = new SilkRuntime();
+        using var runner = new SilkBertEncoderRunner(runtime, config, tensors, BertGpuNaming.Bert);
+
+        var full = runner.Forward(ids, mask, 2, 4);
+        var pooled = runner.ForwardClsPooled(ids, mask, 2, 4);
+
+        Assert.That(pooled.Length, Is.EqualTo(2 * Hidden));
+        for (int b = 0; b < 2; b++)
+        {
+            var expected = new float[Hidden];
+            Array.Copy(full.Hidden, b * 4 * Hidden, expected, 0, Hidden);
+            var actual = pooled.AsSpan(b * Hidden, Hidden).ToArray();
+            Assert.That(actual, Is.EqualTo(expected).Within(0f),
+                $"Batch {b} CLS pooled must match full-forward CLS slice exactly.");
+        }
+    }
+
+    [Test]
     public void DistilBert_Bf16_MatchesF32()
     {
         try { using var probe = new SilkRuntime(); }

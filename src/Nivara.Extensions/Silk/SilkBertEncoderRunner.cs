@@ -143,6 +143,38 @@ public sealed partial class SilkBertEncoderRunner : IBertEncoderRunner
     /// <inheritdoc/>
     public BertEncoderGpuResult Forward(int[] tokenIds, float[] attentionMask, int batch, int seqLen)
     {
+        int rows = RunEncoder(tokenIds, attentionMask, batch, seqLen);
+
+        float[]? logitsArr = null;
+        if (weights.HasHead)
+        {
+            // The CLS row of each batch row is row b*seqLen (position 0), matching the CPU/ILGPU
+            // head: gather it, then pre_classifier (ReLU) → classifier (bias only).
+            UploadClsIds(batch, seqLen);
+            LaunchGather(clsOut, x, clsIdsBuf, hiddenDim, batch * hiddenDim);
+            LaunchGemm(SilkKernels.GemmRelu, clsOut, weights.PreW.Handle, h, weights.PreB.Handle, batch, hiddenDim, hiddenDim);
+            LaunchGemm(SilkKernels.GemmBias, h, weights.ClsW.Handle, logits, weights.ClsB.Handle, batch, hiddenDim, NumClasses);
+            logitsArr = runtime.Download(logits, batch * NumClasses);
+        }
+
+        return new BertEncoderGpuResult(runtime.Download(x, rows * hiddenDim), logitsArr);
+    }
+
+    /// <summary>
+    /// Runs the encoder and returns CLS-pooled hidden states ([batch, hiddenDim]) without downloading
+    /// the full [batch*seqLen, hiddenDim] hidden tensor. The CLS row is position 0 of each batch row,
+    /// gathered on device via the existing <c>gather_rows</c> kernel.
+    /// </summary>
+    public float[] ForwardClsPooled(int[] tokenIds, float[] attentionMask, int batch, int seqLen)
+    {
+        RunEncoder(tokenIds, attentionMask, batch, seqLen);
+        UploadClsIds(batch, seqLen);
+        LaunchGather(clsOut, x, clsIdsBuf, hiddenDim, batch * hiddenDim);
+        return runtime.Download(clsOut, batch * hiddenDim);
+    }
+
+    int RunEncoder(int[] tokenIds, float[] attentionMask, int batch, int seqLen)
+    {
         int rows = batch * seqLen;
         if (tokenIds.Length != rows)
             throw new ArgumentException($"tokenIds.Length ({tokenIds.Length}) must equal batch*seqLen ({rows}).", nameof(tokenIds));
@@ -200,23 +232,16 @@ public sealed partial class SilkBertEncoderRunner : IBertEncoderRunner
             runtime.Release(v);
         }
 
-        float[]? logitsArr = null;
-        if (weights.HasHead)
-        {
-            // The CLS row of each batch row is row b*seqLen (position 0), matching the CPU/ILGPU
-            // head: gather it, then pre_classifier (ReLU) → classifier (bias only).
-            var clsIds = new int[batch];
-            for (int b = 0; b < batch; b++)
-                clsIds[b] = b * seqLen;
+        return rows;
+    }
 
-            runtime.Upload(clsIdsBuf, clsIds.AsSpan(0, batch));
-            LaunchGather(clsOut, x, clsIdsBuf, hiddenDim, batch * hiddenDim);
-            LaunchGemm(SilkKernels.GemmRelu, clsOut, weights.PreW.Handle, h, weights.PreB.Handle, batch, hiddenDim, hiddenDim);
-            LaunchGemm(SilkKernels.GemmBias, h, weights.ClsW.Handle, logits, weights.ClsB.Handle, batch, hiddenDim, NumClasses);
-            logitsArr = runtime.Download(logits, batch * NumClasses);
-        }
+    void UploadClsIds(int batch, int seqLen)
+    {
+        var clsIds = new int[batch];
+        for (int b = 0; b < batch; b++)
+            clsIds[b] = b * seqLen;
 
-        return new BertEncoderGpuResult(runtime.Download(x, rows * hiddenDim), logitsArr);
+        runtime.Upload(clsIdsBuf, clsIds.AsSpan(0, batch));
     }
 
     /// <summary>
