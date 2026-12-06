@@ -1,17 +1,20 @@
-# Decision models — the TypeSafe ecosystem and the `typesafe` demo
+# Decision models — TypeSafe ecosystem, Laya, and Venn VDM
 
-A **decision model** is not a text-completion model. The caller declares its questions up front —
+Nivara treats a **decision model** as a first-class model kind: the caller declares typed questions up front and gets typed answers back, instead of prompting for free-form text. This page connects three layers of that story: the TypeSafe wire contract (the ecosystem), Laya (a trained typed head behind that contract), and NivaraVdm (a Venn-style Vector Decision Model composed from MEAI/MEVD/AutoDiff).
+
+## 1. The TypeSafe ecosystem: "Chat Completions" for decisions
+
+A decision model is not a text-completion model. The caller declares its questions up front —
 a choice, a yes/no, a score — and the server returns a typed answer with a confidence for each,
 rather than free-form text. The wire protocol for that is the **TypeSafe "System One"** API: one
 `POST /v1/systemone` contract that a decision model sits behind the way OpenAI Chat Completions
 sits behind text models.
 
-[docs/LAYA.md](LAYA.md) describes the decision head itself — a typed head on ModernBERT-large. This
+[docs/LAYA.md](LAYA.md) describes the Laya decision head itself — a typed head on ModernBERT-large. This
 page is the ecosystem around it: which engines serve decision models, how the `typesafe` demo in
-[`samples/NivaraInference`](../samples/NivaraInference/README.md) talks to them, and how to compare
-one engine against another.
+[`samples/NivaraInference`](../samples/NivaraInference/README.md) talks to them, and how Nivara composes the same contract from platform-native building blocks.
 
-## Engines
+### Engines
 
 Three local engines speak the same route today:
 
@@ -34,7 +37,11 @@ swallowing it, and exits non-zero when every assessment failed. The engine is th
 authority on what is a decision model — which is why `--model` below is a general override rather
 than a checked list on the client.
 
-## The demo
+## 2. Laya in Nivara: a typed decision head behind SystemOne
+
+Laya is the trained typed-head path in Nivara: a decision head on ModernBERT-large, served through the same TypeSafe SystemOne contract. The `typesafe` demo in [`samples/NivaraInference`](../samples/NivaraInference/README.md) is the client; it can call Ollaya/Ollama over HTTP or run Nivara in-process.
+
+### The demo
 
 `typesafe` loads no weights; it is the HTTP client. The command line is:
 
@@ -72,7 +79,7 @@ score deltas are the quantities expected to stay within 1e-3.
 The demo sends six AI/ML news headlines through one typed question set — a category choice, three
 yes/no questions and two score questions — and prints the answer and confidence for each.
 
-## Comparing engines: `typesafe benchmark`
+### Comparing engines: `typesafe benchmark`
 
 ```bash
 dotnet run --project samples/NivaraInference -c Release -- typesafe benchmark
@@ -110,7 +117,7 @@ Absolute latency drifts run to run (Ollaya's overall moved +32% between two back
 Ollama's +12%), so use these to compare engines only by re-running both. Re-running the three
 commands replaces every figure with your machine's numbers in the same shape.
 
-## Correctness check: `typesafe nivara verify`
+### Correctness check: `typesafe nivara verify`
 
 This compares the in-process Nivara (Silk F32, `convaiinnovations/laya`) client against an HTTP Laya engine (Ollaya `laya:en` by default, overridable with `--url`/`--model`). It exits non-zero only on a typed-decision disagreement, and the printed deltas show the model agreement quantitatively.
 
@@ -120,7 +127,7 @@ per-option probability 0.0000, score 0.0000, `AnswerConfidence` 0.2507; the prob
 deltas are the quantities expected to stay within 1e-3. The command exits non-zero only on a typed
 decision disagreement.
 
-## Laya head training parity (#1568)
+### Laya head training parity (#1568)
 
 Laya head training is a Silk training workflow with a CPU AutoDiff counterpart in
 `samples/NivaraInference/Laya.Train.cs` (`RunTrain` / `RunTrainGpu`) and Silk usage in
@@ -130,13 +137,50 @@ GPU-gated tests exist (`SilkLayaHeadTrainerTests`, BF16 parity/smoke tests), but
 blanket release certification across devices/drivers/precisions. See #1569 for evidence/gate
 enumeration.
 
-## Laya inference Silk parity evidence (#1597)
+### Laya inference Silk parity evidence (#1597)
 
 Laya inference Silk/CPU parity evidence is mapped in [`docs/SILK-PARITY-EVIDENCE.md`](SILK-PARITY-EVIDENCE.md): synthetic narrow/activation parity (`SilkLayaNarrowParityTests`), checkpointed native CPU↔Silk parity (`SilkLayaNativeParityTests`), and NivaraChat end-to-end Silk integration smoke (`LayaDecisionEngineSilkSmokeTests`, checkpointed, no numeric parity oracle). The evidence doc also defines the Laya checkpoint provenance/redaction/capture checklist and the release artifact layout (`release/vCurrent/laya-inference.*` → `release/vX.Y.Z/laya-inference.*` flat bundle). These are **not** release-claim bundles; residual capture gaps are tracked under #1588/#1569.
 
+## 3. Venn VDM in .NET: NivaraVdm (MEAI + MEVD + AutoDiff + SystemOne)
+
+Laya is one shape of decision model (a trained typed head). Venn-style Vector Decision Models (VDMs) are a complementary shape: a frozen reader produces reusable vectors, and a small decision layer answers typed questions over those vectors (described options, historical outcomes, or a small fitted family). Nivara composes this the platform-native way instead of fighting the Microsoft.Extensions ecosystem.
+
+### Concept mapping
+
+| Venn concept | .NET / Nivara composition |
+|---|---|
+| Reader (frozen embedder) | MEAI `IEmbeddingGenerator<string,Embedding<float>>` (pluggable) |
+| Profile/tag (compatibility) | embedding profile (model/revision/dim/representation) asserted at boundaries |
+| Outcome store (app-owned) | MEVD `VectorStoreCollection<TKey,TRecord>` (vector + option + outcome + evidence + metadata) |
+| `nearest_outcome` (no head) | MEVD vector search + NivaraFrame evidence reduction (mean/count/spread/mean distance/evidence IDs; null = no evidence) |
+| Fitted family / small head | Nivara AutoDiff `Module<float>` over frozen embeddings (reader never trains) |
+| TypeSafe / SystemOne surface | `POST /v1/systemone` endpoint returning typed decision answers |
+
+### NivaraVdm sample
+
+[`samples/NivaraVdm`](../samples/NivaraVdm/README.md) (with reusable pieces in `Nivara.Samples.Vdm`) is the end-to-end sample:
+
+- **MEAI reader**: auto-detects `samples/data/minilm/model.safetensors`; when present it loads MiniLM **CPU/native** and **Silk/OpenCL** embedders via Nivara and runs the demo with both. When unavailable, it falls back to a deterministic `HashEmbeddingGenerator` (no weights) and prints the reason.
+- **MEVD outcome store**: seeds past cases as `OutcomeRecord` vectors in a MEVD `VectorStoreCollection` (InMemory connector in the demo; real MEVD connectors swap in behind the same abstraction).
+- **`nearest_outcome`**: searches MEVD, then reduces per-option evidence with NivaraFrame/columns (mean outcome, count, spread, mean distance, evidence IDs).
+- **Trained head**: trains a `VdmLinearChoiceHead` (AutoDiff Linear + CrossEntropy + Adam, frozen reader) and returns choice probabilities/confidence/abstention.
+- **TypeSafe endpoint**: serves a SystemOne-shaped `POST /v1/systemone` response, making the VDM a drop-in decision endpoint.
+
+Run the demo:
+
+```bash
+dotnet run --project samples/NivaraVdm -c Release -- --no-serve
+```
+
+### Why this matters
+
+This makes the "Responses API for decisions" shape concrete in .NET: TypeSafe SystemOne is the contract; Laya is a trained typed head; NivaraVdm is a composable VDM path (MEAI + MEVD + Nivara + AutoDiff) that can also be exposed behind the same contract. The same MEAI embedder can move from CPU to Silk, and the same MEVD record shape can move from InMemory to a real vector store.
+
+Follow-up: EmbeddingGemma-2-270m as a Nivara `IEmbeddingGenerator` (MiniLM-like, MEAI-native) is tracked as #1696.
+
 ## See also
 
-- [docs/LAYA.md](LAYA.md) — the decision head, its calibration, and the wheel-pinned comparison.
-- [`samples/NivaraInference/README.md`](../samples/NivaraInference/README.md) — the sample's
-  full usage, including the other models.
-
+- [docs/LAYA.md](LAYA.md) — the Laya decision head, its calibration, and the wheel-pinned comparison.
+- [`samples/NivaraInference/README.md`](../samples/NivaraInference/README.md) — TypeSafe/Laya demo usage.
+- [`samples/NivaraVdm/README.md`](../samples/NivaraVdm/README.md) — Venn-style VDM sample (MEAI + MEVD + AutoDiff + SystemOne).
+- [docs/SILK-PARITY.md](SILK-PARITY.md) — Silk parity contract/status for inference and training paths.
