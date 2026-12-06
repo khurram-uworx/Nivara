@@ -9,6 +9,7 @@ using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Serialization;
 using Nivara.AutoDiff.Utilities;
 using Nivara.Silk;
+using Nivara.Samples;
 using Nivara.Samples.Chat.Helpers;
 using Nivara.Samples.Chat.Shared;
 using System.Diagnostics;
@@ -66,42 +67,33 @@ public static class TransformerMode
     static TransformerOptions ParseArgs(string[] args)
     {
         var options = new TransformerOptions();
-
-        for (int i = 0; i < args.Length; i++)
-        {
-            switch (args[i])
-            {
-                case "--n-embd": options.NEmbd = int.Parse(args[++i]); break;
-                case "--n-layer": options.NLayer = int.Parse(args[++i]); break;
-                case "--block-size": options.BlockSize = int.Parse(args[++i]); break;
-                case "--n-head": options.NHead = int.Parse(args[++i]); break;
-                case "--epochs": options.Epochs = int.Parse(args[++i]); break;
-                case "--batch-size": options.BatchSize = int.Parse(args[++i]); break;
-                case "--max-batch": options.MaxBatch = int.Parse(args[++i]); break;
-                case "--max-seq": options.MaxSeq = int.Parse(args[++i]); break;
-                case "--lr": options.LearningRate = double.Parse(args[++i]); break;
-                case "--beta1": options.Beta1 = double.Parse(args[++i]); break;
-                case "--beta2": options.Beta2 = double.Parse(args[++i]); break;
-                case "--vocab-size": options.MaxVocabSize = int.Parse(args[++i]); break;
-                case "--seed": options.RngSeed = int.Parse(args[++i]); break;
-                case "--temperature": options.Temperature = float.Parse(args[++i]); break;
-                case "--top-p": options.TopP = float.Parse(args[++i]); break;
-                case "--max-new-tokens": options.MaxNewTokens = int.Parse(args[++i]); break;
-                case "--samples": options.SampleCount = int.Parse(args[++i]); break;
-                case "--data": options.DataPath = args[++i]; break;
-                case "--prompt": options.Prompt = args[++i]; break;
-                case "--text": options.Text = args[++i]; break;
-                case "--save": options.SavePath = args[++i]; break;
-                case "--load": options.LoadPath = args[++i]; break;
-                case "--no-di-demo": options.ShowDiDemo = false; break;
-                case "--kv-cache": options.UseKvCache = true; break;
-                case "--no-kv-cache": options.UseKvCache = false; break;
-                case "--silk": options.UseSilk = true; break;
-                case "--help": options.ShowHelp = true; break;
-                case "-h": options.ShowHelp = true; break;
-            }
-        }
-
+        options.NEmbd = SampleArgs.GetInt(args, "--n-embd", options.NEmbd);
+        options.NLayer = SampleArgs.GetInt(args, "--n-layer", options.NLayer);
+        options.BlockSize = SampleArgs.GetInt(args, "--block-size", options.BlockSize);
+        options.NHead = SampleArgs.GetInt(args, "--n-head", options.NHead);
+        options.Epochs = SampleArgs.GetInt(args, "--epochs", options.Epochs);
+        options.BatchSize = SampleArgs.GetInt(args, "--batch-size", options.BatchSize);
+        options.MaxBatch = SampleArgs.GetInt(args, "--max-batch", options.MaxBatch);
+        options.MaxSeq = SampleArgs.GetInt(args, "--max-seq", options.MaxSeq);
+        options.LearningRate = SampleArgs.GetDouble(args, "--lr", options.LearningRate);
+        options.Beta1 = SampleArgs.GetDouble(args, "--beta1", options.Beta1);
+        options.Beta2 = SampleArgs.GetDouble(args, "--beta2", options.Beta2);
+        options.MaxVocabSize = SampleArgs.GetInt(args, "--vocab-size", options.MaxVocabSize);
+        options.RngSeed = SampleArgs.GetInt(args, "--seed", options.RngSeed);
+        options.Temperature = SampleArgs.GetFloat(args, "--temperature", options.Temperature);
+        options.TopP = SampleArgs.GetFloat(args, "--top-p", options.TopP);
+        options.MaxNewTokens = SampleArgs.GetInt(args, "--max-new-tokens", options.MaxNewTokens);
+        options.SampleCount = SampleArgs.GetInt(args, "--samples", options.SampleCount);
+        options.DataPath = SampleArgs.Get(args, "--data") ?? options.DataPath;
+        options.Prompt = SampleArgs.Get(args, "--prompt") ?? options.Prompt;
+        options.Text = SampleArgs.Get(args, "--text") ?? options.Text;
+        options.SavePath = SampleArgs.Get(args, "--save") ?? options.SavePath;
+        options.LoadPath = SampleArgs.Get(args, "--load") ?? options.LoadPath;
+        if (SampleArgs.HasFlag(args, "--no-di-demo")) options.ShowDiDemo = false;
+        if (SampleArgs.HasFlag(args, "--kv-cache")) options.UseKvCache = true;
+        if (SampleArgs.HasFlag(args, "--no-kv-cache")) options.UseKvCache = false;
+        if (SampleArgs.HasFlag(args, "--silk")) options.UseSilk = true;
+        if (SampleArgs.HasFlag(args, "--help") || SampleArgs.HasFlag(args, "-h")) options.ShowHelp = true;
         return options;
     }
 

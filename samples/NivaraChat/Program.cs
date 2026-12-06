@@ -1,3 +1,4 @@
+using Nivara.Samples;
 using NivaraChat.Qwen;
 using NivaraChat.Transformer;
 using Nivara.Samples.Chat.Modes;
@@ -65,58 +66,65 @@ if (args.Length > 0)
     bool noPersist = false;
     string? regenerate = null;
     bool force = false;
+    // --ollama is a flag with an optional URL value (next token only when not another flag).
     for (int i = 1; i < args.Length; i++)
     {
-        if (args[i] == "--ollama") { useOllama = true; if (i + 1 < args.Length && !args[i + 1].StartsWith("-")) ollamaUrl = args[++i]; }
-        if (args[i] == "--model" && i + 1 < args.Length) modelName = args[++i];
-        if (args[i] == "--api-key" && i + 1 < args.Length) apiKey = args[++i];
-        if (args[i] == "--text" && i + 1 < args.Length) workflowText = args[++i];
-        if (args[i] == "--threshold" && i + 1 < args.Length) confidenceThreshold = float.Parse(args[++i]);
-        if (args[i] == "--docs-dir" && i + 1 < args.Length) docsDir = args[++i];
-        if (args[i] == "--top-k" && i + 1 < args.Length) topK = int.Parse(args[++i]);
-        if (args[i] == "--silk") useSilk = true;
-        if (args[i] == "--acl-group" && i + 1 < args.Length) aclGroup = args[++i];
-        if (args[i] == "--roundtrip") roundTrip = true;
-        if (args[i] == "--store" && i + 1 < args.Length) store = args[++i];
-        if (args[i] == "--index" && i + 1 < args.Length) index = args[++i];
-        if (args[i] == "--rebuild") rebuild = true;
-        if (args[i] == "--no-cache") noCache = true;
-        if (args[i] == "--batch-size" && i + 1 < args.Length) batchSize = int.Parse(args[++i]);
-        if (args[i] == "--chunk-size" && i + 1 < args.Length) chunkSize = int.Parse(args[++i]);
-        if (args[i] == "--explore") explore = true;
-        if (args[i] == "--report" && i + 1 < args.Length) reportPath = args[++i];
-        if (args[i] == "--weights-file" && i + 1 < args.Length) weightsFile = args[++i];
-        if (args[i] == "--weights" && i + 1 < args.Length) weights = args[++i];
-        if (args[i] == "--fold" && i + 1 < args.Length) fold = args[++i];
-        if (args[i] == "--offline") offline = true;
-        if (args[i] == "--runs" && i + 1 < args.Length) runs = int.Parse(args[++i]);
-        if (args[i] == "--temperature" && i + 1 < args.Length) temperature = double.Parse(args[++i]);
-        if (args[i] == "--grade-all") gradeAll = true;
-        if (args[i] == "--verbose") verbose = true;
-        if (args[i] == "--queries" && i + 1 < args.Length) queries = args[++i];
-        if (args[i] == "--labels" && i + 1 < args.Length) labels = args[++i];
-        if (args[i] == "--epochs" && i + 1 < args.Length) epochs = int.Parse(args[++i]);
-        if (args[i] == "--lr" && i + 1 < args.Length) learningRate = float.Parse(args[++i]);
-        if (args[i] == "--weight-decay" && i + 1 < args.Length) weightDecay = float.Parse(args[++i]);
-        if (args[i] == "--patience" && i + 1 < args.Length) patience = int.Parse(args[++i]);
-        if (args[i] == "--gate" && i + 1 < args.Length) gate = args[++i];
-        if (args[i] == "--loss" && i + 1 < args.Length) loss = args[++i];
-        if (args[i] == "--candidates" && i + 1 < args.Length) candidates = int.Parse(args[++i]);
-        if (args[i] == "--seed" && i + 1 < args.Length) seed = int.Parse(args[++i]);
-        if (args[i] == "--train-queries" && i + 1 < args.Length) trainQueries = int.Parse(args[++i]);
-        if (args[i] == "--k" && i + 1 < args.Length) evalK = int.Parse(args[++i]);
-        if (args[i] == "--baseline" && i + 1 < args.Length) baselinePath = args[++i];
-        if (args[i] == "--regenerate" && i + 1 < args.Length) regenerate = args[++i];
-        if (args[i] == "--force") force = true;
-        if (args[i] == "--max-queries" && i + 1 < args.Length) maxQueries = int.Parse(args[++i]);
-        if (args[i] == "--max-examples" && i + 1 < args.Length) maxExamples = int.Parse(args[++i]);
-        if (args[i] == "--head-weights" && i + 1 < args.Length) headWeights = args[++i];
-        if (args[i] == "--head-epochs" && i + 1 < args.Length) headEpochs = int.Parse(args[++i]);
-        if (args[i] == "--head-lr" && i + 1 < args.Length) headLearningRate = float.Parse(args[++i]);
-        if (args[i] == "--update-batch" && i + 1 < args.Length) updateBatch = int.Parse(args[++i]);
-        if (args[i] == "--resume") resume = true;
-        if (args[i] == "--no-persist") noPersist = true;
+        if (args[i].Equals("--ollama", StringComparison.OrdinalIgnoreCase))
+        {
+            useOllama = true;
+            if (i + 1 < args.Length && !args[i + 1].StartsWith('-'))
+                ollamaUrl = args[i + 1];
+        }
     }
+
+    modelName = SampleArgs.Get(args, "--model") ?? modelName;
+    apiKey = SampleArgs.Get(args, "--api-key") ?? apiKey;
+    workflowText = SampleArgs.Get(args, "--text") ?? workflowText;
+    confidenceThreshold = SampleArgs.GetFloat(args, "--threshold", confidenceThreshold);
+    docsDir = SampleArgs.Get(args, "--docs-dir") ?? docsDir;
+    topK = SampleArgs.GetInt(args, "--top-k", topK);
+    useSilk = SampleArgs.HasFlag(args, "--silk");
+    aclGroup = SampleArgs.Get(args, "--acl-group") ?? aclGroup;
+    roundTrip = SampleArgs.HasFlag(args, "--roundtrip");
+    store = SampleArgs.Get(args, "--store") ?? store;
+    index = SampleArgs.Get(args, "--index") ?? index;
+    rebuild = SampleArgs.HasFlag(args, "--rebuild");
+    noCache = SampleArgs.HasFlag(args, "--no-cache");
+    batchSize = SampleArgs.GetInt(args, "--batch-size", batchSize);
+    chunkSize = SampleArgs.GetInt(args, "--chunk-size", chunkSize);
+    explore = SampleArgs.HasFlag(args, "--explore");
+    reportPath = SampleArgs.Get(args, "--report") ?? reportPath;
+    weightsFile = SampleArgs.Get(args, "--weights-file") ?? weightsFile;
+    weights = SampleArgs.Get(args, "--weights") ?? weights;
+    fold = SampleArgs.Get(args, "--fold") ?? fold;
+    offline = SampleArgs.HasFlag(args, "--offline");
+    runs = SampleArgs.GetInt(args, "--runs", runs);
+    temperature = SampleArgs.GetDouble(args, "--temperature", temperature);
+    gradeAll = SampleArgs.HasFlag(args, "--grade-all");
+    verbose = SampleArgs.HasFlag(args, "--verbose");
+    queries = SampleArgs.Get(args, "--queries") ?? queries;
+    labels = SampleArgs.Get(args, "--labels") ?? labels;
+    epochs = SampleArgs.GetInt(args, "--epochs", epochs);
+    learningRate = SampleArgs.GetFloat(args, "--lr", learningRate);
+    weightDecay = SampleArgs.GetFloat(args, "--weight-decay", weightDecay);
+    patience = SampleArgs.GetInt(args, "--patience", patience);
+    gate = SampleArgs.Get(args, "--gate") ?? gate;
+    loss = SampleArgs.Get(args, "--loss") ?? loss;
+    candidates = SampleArgs.GetInt(args, "--candidates", candidates);
+    seed = SampleArgs.GetInt(args, "--seed", seed);
+    trainQueries = SampleArgs.GetInt(args, "--train-queries", trainQueries);
+    evalK = SampleArgs.GetInt(args, "--k", evalK ?? -1) is int k && k >= 0 ? k : evalK;
+    baselinePath = SampleArgs.Get(args, "--baseline") ?? baselinePath;
+    regenerate = SampleArgs.Get(args, "--regenerate") ?? regenerate;
+    force = SampleArgs.HasFlag(args, "--force");
+    maxQueries = SampleArgs.GetInt(args, "--max-queries", maxQueries);
+    maxExamples = SampleArgs.GetInt(args, "--max-examples", maxExamples);
+    headWeights = SampleArgs.Get(args, "--head-weights") ?? headWeights;
+    headEpochs = SampleArgs.GetInt(args, "--head-epochs", headEpochs);
+    headLearningRate = SampleArgs.GetFloat(args, "--head-lr", headLearningRate);
+    updateBatch = SampleArgs.GetInt(args, "--update-batch", updateBatch);
+    resume = SampleArgs.HasFlag(args, "--resume");
+    noPersist = SampleArgs.HasFlag(args, "--no-persist");
 
     var ctx = new ModeContext(modelsDir, ollamaUrl, modelName, useOllama, workflowText, confidenceThreshold, docsDir, topK, useSilk, aclGroup, roundTrip, store, index, rebuild, noCache, batchSize, chunkSize, explore, reportPath, weights, offline, runs, temperature, gradeAll, verbose, queries)
     {
