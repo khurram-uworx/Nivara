@@ -572,9 +572,9 @@ class Program
                 return 1;
             }
 
-            if ((warmupArg is not null || itersArg is not null) && modelType is not ("modernbert" or "typesafe"))
+            if ((warmupArg is not null || itersArg is not null) && modelType is not ("modernbert" or "typesafe" or "minilm"))
             {
-                Console.Error.WriteLine("--warmup / --iters are options of 'modernbert benchmark' and 'typesafe benchmark' only; no other model's benchmark takes them.");
+                Console.Error.WriteLine("--warmup / --iters are options of 'modernbert benchmark', 'minilm benchmark', and 'typesafe benchmark' only; no other model's benchmark takes them.");
                 return 1;
             }
 
@@ -1043,20 +1043,20 @@ class Program
                     if (bf16)
                     {
                         if (mode == "similarity") return RunMiniLmSilkSimilarityBf16(tensorsBf16);
-                        if (benchmark) return BenchmarkMiniLmSilkBf16(tensorsBf16);
+                        if (benchmark) return BenchmarkMiniLmSilkBf16(tensorsBf16, warmup, iterations);
                         if (compare) return RunMiniLmSilkCompareBf16(tensorsBf16);
                         return RunMiniLmSilkInferenceBf16(tensorsBf16);
                     }
                     if (fp16)
                     {
                         if (mode == "similarity") return RunMiniLmSilkSimilarityFp16(tensorsHalf);
-                        if (benchmark) return BenchmarkMiniLmSilkFp16(tensorsHalf);
+                        if (benchmark) return BenchmarkMiniLmSilkFp16(tensorsHalf, warmup, iterations);
                         if (compare) return RunMiniLmSilkCompareFp16(tensorsHalf);
                         return RunMiniLmSilkInferenceFp16(tensorsHalf);
                     }
                     var miniSilkTensors = F32();
                     if (mode == "similarity") return RunMiniLmSilkSimilarity(miniSilkTensors);
-                    if (benchmark) return BenchmarkMiniLmSilk(miniSilkTensors);
+                    if (benchmark) return BenchmarkMiniLmSilk(miniSilkTensors, warmup, iterations);
                     if (compare) return RunMiniLmSilkCompare(miniSilkTensors);
                     return RunMiniLmSilkInference(miniSilkTensors);
                 }
@@ -2884,16 +2884,16 @@ class Program
         return 0;
     }
 
-    static int BenchmarkMiniLmSilk(Dictionary<string, (float[] Data, int[] Shape)> tensors)
-        => BenchmarkMiniLm<float>("Silk", OpenSilkEncoder, tensors, "F32");
+    static int BenchmarkMiniLmSilk(Dictionary<string, (float[] Data, int[] Shape)> tensors, int warmup = 3, int iters = 10)
+        => BenchmarkMiniLm<float>("Silk", OpenSilkEncoder, tensors, "F32", warmup, iters);
 
-    static int BenchmarkMiniLmSilkBf16(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors)
-        => BenchmarkMiniLm<BFloat16>("Silk", OpenSilkEncoderBf16, tensors, "BF16");
+    static int BenchmarkMiniLmSilkBf16(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, int warmup = 3, int iters = 10)
+        => BenchmarkMiniLm<BFloat16>("Silk", OpenSilkEncoderBf16, tensors, "BF16", warmup, iters);
 
-    static int BenchmarkMiniLmSilkFp16(Dictionary<string, (Half[] Data, int[] Shape)> tensors)
-        => BenchmarkMiniLm<Half>("Silk", OpenSilkEncoderFp16, tensors, "FP16");
+    static int BenchmarkMiniLmSilkFp16(Dictionary<string, (Half[] Data, int[] Shape)> tensors, int warmup = 3, int iters = 10)
+        => BenchmarkMiniLm<Half>("Silk", OpenSilkEncoderFp16, tensors, "FP16", warmup, iters);
 
-    static int BenchmarkMiniLm<TWeight>(string backend, OpenEncoder<TWeight> open, Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string precision)
+    static int BenchmarkMiniLm<TWeight>(string backend, OpenEncoder<TWeight> open, Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string precision, int warmup = 3, int iters = 10)
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
         Console.WriteLine($"=== MiniLM {backend} Benchmark ({precision}) ===");
@@ -2922,7 +2922,7 @@ class Program
         Console.WriteLine($"Input tokens: {intIds.Length}");
         Console.WriteLine();
 
-        ReportGpuTiming(() => runner.Forward(intIds, attnMask, 1, intIds.Length));
+        ReportGpuTiming(() => runner.Forward(intIds, attnMask, 1, intIds.Length), warmup, iters);
 
         var result = runner.Forward(intIds, attnMask, 1, intIds.Length);
         var embedding = MiniLmClsEmbeddings(result.Hidden, 1, intIds.Length, config.HiddenSize)[0];

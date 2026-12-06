@@ -7,6 +7,14 @@ using System.Diagnostics;
 
 Console.WriteLine("=== NivaraVdm — Venn-style Vector Decision Model (MEAI + MEVD + AutoDiff + TypeSafe) ===\n");
 
+int runs = 1;
+int warmup = 0;
+for (int i = 0; i < args.Length; i++)
+{
+    if (args[i] == "--runs" && i + 1 < args.Length && int.TryParse(args[i + 1], out int r) && r > 0) { runs = r; i++; }
+    else if (args[i] == "--warmup" && i + 1 < args.Length && int.TryParse(args[i + 1], out int w) && w >= 0) { warmup = w; i++; }
+}
+
 var options = new[] { "account", "billing", "shipping" };
 var seeds = new (string key, string option, double outcome, string text)[]
 {
@@ -65,7 +73,7 @@ Console.WriteLine();
 foreach (var (name, generator, dimensions) in embedders)
 {
     Console.WriteLine($"=== Embedder: {name} ===");
-    await RunDemoAsync(name, generator, dimensions, options, seeds, query);
+    await RunDemoAsync(name, generator, dimensions, options, seeds, query, warmup, runs);
 }
 
 if (args.Contains("--no-serve"))
@@ -138,16 +146,61 @@ Console.WriteLine("TypeSafe endpoint: POST http://localhost:5080/v1/systemone (C
 app.Urls.Add("http://localhost:5080");
 app.Run();
 
-static async Task RunDemoAsync(string name, IEmbeddingGenerator<string, Embedding<float>> embedder, int dimensions, string[] options, (string key, string option, double outcome, string text)[] seeds, string query)
+static async Task RunDemoAsync(string name, IEmbeddingGenerator<string, Embedding<float>> embedder, int dimensions, string[] options, (string key, string option, double outcome, string text)[] seeds, string query, int warmup, int runs)
 {
+    var totalSw = Stopwatch.StartNew();
+    var storeSw = Stopwatch.StartNew();
     var store = await BuildStoreAsync(embedder, dimensions, options, seeds);
+    storeSw.Stop();
+    Console.WriteLine($"  store/index ({seeds.Length} seeds): {storeSw.ElapsedMilliseconds} ms");
+
     Console.WriteLine($"Query: \"{query}\"");
-    var nearest = await store.DecideNearestOutcomeAsync(query, options, k: 3, minSupport: 1, goal: "maximize");
+    for (int i = 0; i < warmup; i++)
+    {
+        _ = await store.DecideNearestOutcomeAsync(query, options, k: 3, minSupport: 1, goal: "maximize");
+    }
+
+    var embedTimes = new List<long>();
+    var decideTimes = new List<long>();
+    NearestOutcomeDecision nearest = default!;
+    for (int i = 0; i < runs; i++)
+    {
+        var embedSw = Stopwatch.StartNew();
+        var embedding = await store.EmbedAsync(query);
+        embedSw.Stop();
+
+        var decideSw = Stopwatch.StartNew();
+        nearest = await store.DecideNearestOutcomeAsync(query, options, k: 3, minSupport: 1, goal: "maximize");
+        decideSw.Stop();
+        embedTimes.Add(embedSw.ElapsedMilliseconds);
+        decideTimes.Add(decideSw.ElapsedMilliseconds);
+    }
     PrintNearestOutcome(nearest);
 
+    var trainSw = Stopwatch.StartNew();
     var head = await TrainHeadAsync(store, dimensions, options, seeds);
-    var decision = head.Predict(await store.EmbedAsync(query));
+    trainSw.Stop();
+    Console.WriteLine($"  train head: {trainSw.ElapsedMilliseconds} ms");
+
+    var predictTimes = new List<long>();
+    VdmChoiceDecision decision = default!;
+    var queryEmbedding = await store.EmbedAsync(query);
+    for (int i = 0; i < runs; i++)
+    {
+        var predictSw = Stopwatch.StartNew();
+        decision = head.Predict(queryEmbedding);
+        predictSw.Stop();
+        predictTimes.Add(predictSw.ElapsedMilliseconds);
+    }
     PrintHeadDecision(decision);
+
+    Console.WriteLine($"  runs={runs} warmup={warmup}");
+    Console.WriteLine($"  queryEmbed ms: avg={embedTimes.Average():F1} min={embedTimes.Min()} max={embedTimes.Max()}");
+    Console.WriteLine($"  decide ms:     avg={decideTimes.Average():F1} min={decideTimes.Min()} max={decideTimes.Max()}");
+    Console.WriteLine($"  predict ms:    avg={predictTimes.Average():F1} min={predictTimes.Min()} max={predictTimes.Max()}");
+    totalSw.Stop();
+    Console.WriteLine($"  total: {totalSw.ElapsedMilliseconds} ms");
+    Console.WriteLine();
 }
 
 static async Task<OutcomeStore> BuildStoreAsync(IEmbeddingGenerator<string, Embedding<float>> embedder, int dimensions, string[] options, (string key, string option, double outcome, string text)[] seeds)
