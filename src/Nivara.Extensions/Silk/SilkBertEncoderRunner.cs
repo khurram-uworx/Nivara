@@ -60,6 +60,12 @@ public sealed partial class SilkBertEncoderRunner : IBertEncoderRunner
 
     readonly List<nint> owned = [];
     int cachedPosSeqLen = -1;
+    nint cachedQ;
+    nint cachedK;
+    nint cachedV;
+    int cachedQkvRows = -1;
+    int cachedClsBatch = -1;
+    int cachedClsSeqLen = -1;
 
     /// <summary>
     /// Uploads every weight — GEMM weights transposed once and q/k/v packed through
@@ -205,31 +211,20 @@ public sealed partial class SilkBertEncoderRunner : IBertEncoderRunner
 
         // q/k/v are the three contiguous blocks of the packed qkv result; attention reads them as
         // read-only sub-buffer views (the OpenCL analogue of the ILGPU runner's qkv SubViews).
-        // They depend only on `rows`, so one set covers the whole layer stack.
-        nint q = runtime.CreateSubview(qkv, 0, rows * hiddenDim);
-        nint k = runtime.CreateSubview(qkv, rows * hiddenDim, rows * hiddenDim);
-        nint v = runtime.CreateSubview(qkv, 2 * rows * hiddenDim, rows * hiddenDim);
-        try
+        // They depend only on `rows`, so one set covers the whole layer stack / repeated forwards.
+        EnsureQkvSubviews(rows);
+        for (int i = 0; i < numLayers; i++)
         {
-            for (int i = 0; i < numLayers; i++)
-            {
-                var w = weights.Layers[i];
+            var w = weights.Layers[i];
 
-                LaunchGemm(SilkKernels.GemmQkv, x, w.Wqkv.Handle, qkv, w.Bqkv.Handle, rows, hiddenDim, 3 * hiddenDim, hiddenDim);
-                LaunchAttention(q, k, v, maskBuf, attn, batch, seqLen);
+            LaunchGemm(SilkKernels.GemmQkv, x, w.Wqkv.Handle, qkv, w.Bqkv.Handle, rows, hiddenDim, 3 * hiddenDim, hiddenDim);
+            LaunchAttention(cachedQ, cachedK, cachedV, maskBuf, attn, batch, seqLen);
 
-                LaunchGemm(SilkKernels.GemmBias, attn, w.O.Handle, h, w.Bo.Handle, rows, hiddenDim, hiddenDim);
-                LaunchLayerNormResidual(h, x, w.Ln1W.Handle, w.Ln1B.Handle, h, rows, hiddenDim);
-                LaunchGemm(SilkKernels.GemmGelu, h, w.W1.Handle, f1, w.B1.Handle, rows, hiddenDim, intermediateDim);
-                LaunchGemm(SilkKernels.GemmBias, f1, w.W2.Handle, attn, w.B2.Handle, rows, intermediateDim, hiddenDim);
-                LaunchLayerNormResidual(attn, h, w.Ln2W.Handle, w.Ln2B.Handle, x, rows, hiddenDim);
-            }
-        }
-        finally
-        {
-            runtime.Release(q);
-            runtime.Release(k);
-            runtime.Release(v);
+            LaunchGemm(SilkKernels.GemmBias, attn, w.O.Handle, h, w.Bo.Handle, rows, hiddenDim, hiddenDim);
+            LaunchLayerNormResidual(h, x, w.Ln1W.Handle, w.Ln1B.Handle, h, rows, hiddenDim);
+            LaunchGemm(SilkKernels.GemmGelu, h, w.W1.Handle, f1, w.B1.Handle, rows, hiddenDim, intermediateDim);
+            LaunchGemm(SilkKernels.GemmBias, f1, w.W2.Handle, attn, w.B2.Handle, rows, intermediateDim, hiddenDim);
+            LaunchLayerNormResidual(attn, h, w.Ln2W.Handle, w.Ln2B.Handle, x, rows, hiddenDim);
         }
 
         return rows;
@@ -237,11 +232,34 @@ public sealed partial class SilkBertEncoderRunner : IBertEncoderRunner
 
     void UploadClsIds(int batch, int seqLen)
     {
+        if (cachedClsBatch == batch && cachedClsSeqLen == seqLen)
+            return;
+
         var clsIds = new int[batch];
         for (int b = 0; b < batch; b++)
             clsIds[b] = b * seqLen;
 
         runtime.Upload(clsIdsBuf, clsIds.AsSpan(0, batch));
+        cachedClsBatch = batch;
+        cachedClsSeqLen = seqLen;
+    }
+
+    void EnsureQkvSubviews(int rows)
+    {
+        if (cachedQkvRows == rows && cachedQ != 0)
+            return;
+
+        if (cachedQ != 0)
+        {
+            runtime.Release(cachedQ);
+            runtime.Release(cachedK);
+            runtime.Release(cachedV);
+        }
+
+        cachedQ = runtime.CreateSubview(qkv, 0, rows * hiddenDim);
+        cachedK = runtime.CreateSubview(qkv, rows * hiddenDim, rows * hiddenDim);
+        cachedV = runtime.CreateSubview(qkv, 2 * rows * hiddenDim, rows * hiddenDim);
+        cachedQkvRows = rows;
     }
 
     /// <summary>
@@ -249,6 +267,15 @@ public sealed partial class SilkBertEncoderRunner : IBertEncoderRunner
     /// </summary>
     public void Dispose()
     {
+        if (cachedQ != 0)
+        {
+            runtime.Release(cachedQ);
+            runtime.Release(cachedK);
+            runtime.Release(cachedV);
+            cachedQ = cachedK = cachedV = 0;
+            cachedQkvRows = -1;
+        }
+
         foreach (nint buffer in owned)
             runtime.Release(buffer);
         owned.Clear();
