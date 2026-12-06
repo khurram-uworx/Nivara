@@ -166,8 +166,7 @@ public static class MiniLMEmbedder
         {
             var (tokenIds, attnMask, _) = MiniLMTokenizer.Encode(tokenizer, text, maxLen);
             var intIds = Array.ConvertAll(tokenIds, x => (int)x);
-            var result = runner.Forward(intIds, attnMask, 1, maxLen);
-            var cls = ExtractCls(result.Hidden, config.HiddenSize);
+            var cls = runner.ForwardClsPooled(intIds, attnMask, 1, maxLen);
             L2Normalize(cls);
             return cls;
         };
@@ -204,11 +203,11 @@ public static class MiniLMEmbedder
                     }
                 }
 
-                var forward = runner.Forward(flatIds, flatMask, chunkSize, maxLen);
+                var pooled = runner.ForwardClsPooled(flatIds, flatMask, chunkSize, maxLen);
                 for (int b = 0; b < chunkSize; b++)
                 {
                     var cls = new float[config.HiddenSize];
-                    Array.Copy(forward.Hidden, b * maxLen * config.HiddenSize, cls, 0, config.HiddenSize);
+                    Array.Copy(pooled, b * config.HiddenSize, cls, 0, config.HiddenSize);
                     L2Normalize(cls);
                     result[work[cursor + b].Index] = cls;
                 }
@@ -220,13 +219,6 @@ public static class MiniLMEmbedder
         };
 
         return new Handle(embed, embedBatch, config.HiddenSize, lifetime);
-    }
-
-    static float[] ExtractCls(float[] hidden, int hiddenSize)
-    {
-        var result = new float[hiddenSize];
-        Array.Copy(hidden, 0, result, 0, hiddenSize);
-        return result;
     }
 
     static void L2Normalize(float[] v)
