@@ -111,24 +111,6 @@ internal static class SilkLauncher
         Linear(runtime, SilkKernels.LayerNormResidual, rows);
     }
 
-    public static void GemmBiasResidualLayerNorm(
-        SilkRuntime runtime, string kernel, nint a, nint b, nint bias, nint residual, nint gamma, nint beta, nint y,
-        int aRows, int aCols, int bCols, float eps)
-    {
-        runtime.SetBuffer(kernel, 0, a);
-        runtime.SetBuffer(kernel, 1, b);
-        runtime.SetBuffer(kernel, 2, bias);
-        runtime.SetBuffer(kernel, 3, residual);
-        runtime.SetBuffer(kernel, 4, gamma);
-        runtime.SetBuffer(kernel, 5, beta);
-        runtime.SetBuffer(kernel, 6, y);
-        runtime.SetUInt32(kernel, 7, (uint)aRows);
-        runtime.SetUInt32(kernel, 8, (uint)aCols);
-        runtime.SetUInt32(kernel, 9, (uint)bCols);
-        runtime.SetFloat32(kernel, 10, eps);
-        runtime.Run(kernel, [(nuint)(aRows * 256)], [(nuint)256]);
-    }
-
     public static void AttentionBf16Act(
         SilkRuntime runtime, nint q, nint k, nint v, nint mask, nint output,
         int batch, int seqLen, int numHeads, int headDim, float scale)
