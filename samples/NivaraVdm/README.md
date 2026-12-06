@@ -20,11 +20,15 @@ dotnet run --project samples/NivaraVdm -c Release -- --no-serve
 
 # Run demo + start the TypeSafe-compatible endpoint on http://localhost:5080
 dotnet run --project samples/NivaraVdm -c Release
+
+# EmbeddingGemma-2-270m text embedder (requires local weights; see #1696)
+dotnet run --project samples/NivaraVdm -c Release --no-launch-profile -- --no-serve --embedder embeddinggemma2 --model-dir samples/data/embeddinggemma2
 ```
 
 Embedder selection (printed at startup):
-- If MiniLM weights exist at `samples/data/minilm` (`model.safetensors`), the sample loads **MiniLM CPU/native** and **MiniLM Silk/OpenCL** (via Nivara) and runs the VDM demo with both.
-- If weights are missing or a backend is unavailable, it falls back to the deterministic `HashEmbeddingGenerator` (no weights) and prints the reason.
+- `--embedder minilm` (default): loads MiniLM from `samples/data/minilm` (or `--model-dir`) via `Nivara.Samples.MiniLMEmbedder` (`useSilk: true`). Missing weights fail loudly (no silent fallback to hash).
+- `--embedder embeddinggemma2 --model-dir <path>`: loads EmbeddingGemma-2-270m text via `Nivara.Samples.EmbeddingGemma2Embedder` (`IEmbeddingGenerator<string,Embedding<float>>`, pooled 768-dim vector). Missing weights fail loudly. Current path is correctness-first CPU math behind the Silk session API (OpenCL kernel acceleration is a follow-up; see #1696 / `docs/TODO.md`).
+- `--embedder hash`: deterministic no-weights embedder (explicit opt-in only).
 
 Example request (while server is running):
 

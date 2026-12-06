@@ -34,7 +34,7 @@ string modelDir = GetArg(args, "--model-dir") ?? defaultModelDir;
 if (embedderName.Equals("minilm", StringComparison.OrdinalIgnoreCase))
 {
     if (!Directory.Exists(modelDir) || !File.Exists(Path.Combine(modelDir, "model.safetensors")))
-        throw new DirectoryNotFoundException($"MiniLM weights not found at: {modelDir}. NivaraVdm requires local MiniLM weights (or use --embedder embeddinggemma2 --model-dir <path>). ");
+        throw new DirectoryNotFoundException($"MiniLM weights not found at: {modelDir}. NivaraVdm does not fall back to hash; provide --model-dir with local MiniLM weights or use --embedder hash explicitly.");
 }
 
 if (embedderName.Equals("embeddinggemma2", StringComparison.OrdinalIgnoreCase) ||
@@ -42,7 +42,7 @@ if (embedderName.Equals("embeddinggemma2", StringComparison.OrdinalIgnoreCase) |
     embedderName.Equals("gemma", StringComparison.OrdinalIgnoreCase))
 {
     if (!Directory.Exists(modelDir) || !File.Exists(Path.Combine(modelDir, "model.safetensors")))
-        throw new DirectoryNotFoundException($"EmbeddingGemma-2 weights not found at: {modelDir}. Download with: hf download google/embeddinggemma-2 --local-dir \"{modelDir}\"");
+        throw new DirectoryNotFoundException($"EmbeddingGemma-2 weights not found at: {modelDir}. NivaraVdm does not fall back to hash; download with: hf download google/embeddinggemma-2 --local-dir \"{modelDir}\" or use --embedder hash explicitly.");
 }
 
 var totalSw = Stopwatch.StartNew();
