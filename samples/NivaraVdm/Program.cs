@@ -80,7 +80,7 @@ predictSw.Stop();
 PrintHeadDecision(decision);
 Console.WriteLine($"  timing: queryEmbed={embedQueryMs} ms  decide={decideMs - embedQueryMs} ms  predict={predictSw.ElapsedMilliseconds} ms");
 
-if (args.Contains("--no-serve"))
+if (SampleArgs.HasFlag(args, "--no-serve"))
 {
     totalSw.Stop();
     Console.WriteLine($"--no-serve: demo complete. total={totalSw.ElapsedMilliseconds} ms");

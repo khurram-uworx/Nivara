@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Nivara.Samples;
 
 /// <summary>
@@ -10,7 +12,7 @@ public static class SampleArgs
     {
         ArgumentNullException.ThrowIfNull(args);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        for (int i = 0; i < args.Length - 1; i++)
+        for (int i = args.Length - 2; i >= 0; i--)
             if (args[i].Equals(name, StringComparison.OrdinalIgnoreCase))
                 return args[i + 1];
         return null;
@@ -37,5 +39,45 @@ public static class SampleArgs
         if (!allowed.Any(a => a.Equals(value, StringComparison.OrdinalIgnoreCase)))
             throw new ArgumentException($"Unknown {name} value '{value}'. Allowed: {string.Join(", ", allowed)}.");
         return value;
+    }
+
+    public static int GetInt(string[] args, string name, int defaultValue)
+    {
+        string? value = Get(args, name);
+        if (value is null)
+            return defaultValue;
+        if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
+            throw new ArgumentException($"Invalid value '{value}' for {name}. Expected an integer.");
+        return parsed;
+    }
+
+    public static long GetLong(string[] args, string name, long defaultValue)
+    {
+        string? value = Get(args, name);
+        if (value is null)
+            return defaultValue;
+        if (!long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long parsed))
+            throw new ArgumentException($"Invalid value '{value}' for {name}. Expected an integer.");
+        return parsed;
+    }
+
+    public static float GetFloat(string[] args, string name, float defaultValue)
+    {
+        string? value = Get(args, name);
+        if (value is null)
+            return defaultValue;
+        if (!float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed))
+            throw new ArgumentException($"Invalid value '{value}' for {name}. Expected a number.");
+        return parsed;
+    }
+
+    public static double GetDouble(string[] args, string name, double defaultValue)
+    {
+        string? value = Get(args, name);
+        if (value is null)
+            return defaultValue;
+        if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
+            throw new ArgumentException($"Invalid value '{value}' for {name}. Expected a number.");
+        return parsed;
     }
 }
