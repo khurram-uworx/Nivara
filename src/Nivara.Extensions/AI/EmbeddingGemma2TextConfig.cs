@@ -48,6 +48,9 @@ public sealed record EmbeddingGemma2TextConfig
     /// <summary>Output embedding dimension (projection target).</summary>
     public int EmbeddingDim { get; init; } = 768;
 
+    /// <summary>Per-layer embedding input width used by PLE blocks.</summary>
+    public int HiddenSizePerLayerInput { get; init; } = 512;
+
     /// <summary>BOS token id.</summary>
     public int BosTokenId { get; init; } = 2;
 
@@ -116,6 +119,7 @@ public sealed record EmbeddingGemma2TextConfig
             FullRopeTheta = ReadRopeTheta(text, "full_attention", 1000000f),
             SlidingWindow = ReadInt(text, "sliding_window", 512),
             EmbeddingDim = ReadInt(text, "embedding_dim", 768),
+            HiddenSizePerLayerInput = ReadInt(text, "hidden_size_per_layer_input", 128),
             BosTokenId = ReadInt(text, "bos_token_id", 2),
             EosTokenId = ReadInt(text, "eos_token_id", 1),
             PadTokenId = ReadInt(text, "pad_token_id", 0),

@@ -2366,8 +2366,8 @@ static Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride.operator !=(Nivara.AI.E
 static Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride.operator ==(Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride? left, Nivara.AI.EmbeddingGemma2TextConfig.LayerOverride? right) -> bool
 static Nivara.AI.EmbeddingGemma2TextConfig.operator !=(Nivara.AI.EmbeddingGemma2TextConfig? left, Nivara.AI.EmbeddingGemma2TextConfig? right) -> bool
 static Nivara.AI.EmbeddingGemma2TextConfig.operator ==(Nivara.AI.EmbeddingGemma2TextConfig? left, Nivara.AI.EmbeddingGemma2TextConfig? right) -> bool
-static Nivara.AI.EmbeddingGemma2Tokenizer.Load(string! modelPath, bool addBeginOfSentence = true, bool addEndOfSentence = false) -> Nivara.AI.EmbeddingGemma2Tokenizer!
-static Nivara.AI.EmbeddingGemma2Tokenizer.LoadFromDirectory(string! modelDir, bool addBeginOfSentence = true, bool addEndOfSentence = false) -> Nivara.AI.EmbeddingGemma2Tokenizer!
+static Nivara.AI.EmbeddingGemma2Tokenizer.Load(string! modelPath, bool addBeginOfSentence = true, bool addEndOfSentence = true) -> Nivara.AI.EmbeddingGemma2Tokenizer!
+static Nivara.AI.EmbeddingGemma2Tokenizer.LoadFromDirectory(string! modelDir, bool addBeginOfSentence = true, bool addEndOfSentence = true) -> Nivara.AI.EmbeddingGemma2Tokenizer!
 static Nivara.AI.Gpt2BpeTokenizer.LoadFromTokenizerJson(string! tokenizerJsonPath, string! unkToken = "<|endoftext|>", bool? normalizeNfc = null) -> Nivara.AI.Gpt2BpeTokenizer!
 static Nivara.AI.LayaCalibration.AnswerConfidence(System.Collections.Generic.IReadOnlyList<double>! probabilities, int k) -> double
 static Nivara.AI.LayaCalibration.ClampTemperature(double value, double lo = 0.5, double hi = 5) -> double
@@ -2589,3 +2589,5 @@ virtual Nivara.AI.OpenModernBertSessionBf16.Invoke(Nivara.AI.ModernBertConfig! c
 virtual Nivara.AI.OpenModernBertSessionFp16.Invoke(Nivara.AI.ModernBertConfig! config, System.Collections.Generic.Dictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors) -> Nivara.AI.IModernBertGpuSession!
 virtual Nivara.AI.PartialEmbeddingRepair.Invoke(int rowIndex, float[]! values, int[]! nullDimensions) -> float[]?
 virtual Nivara.AI.SafeTensorsLoader.MappedFileReader<TResult>.Invoke(System.ReadOnlySpan<byte> buffer) -> TResult
+Nivara.AI.EmbeddingGemma2TextConfig.HiddenSizePerLayerInput.get -> int
+Nivara.AI.EmbeddingGemma2TextConfig.HiddenSizePerLayerInput.init -> void

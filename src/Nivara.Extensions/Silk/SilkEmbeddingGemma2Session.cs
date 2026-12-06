@@ -3,12 +3,14 @@ using Nivara.AI;
 namespace Nivara.Silk;
 
 /// <summary>
-/// Owns the Silk.NET OpenCL runtime and the EmbeddingGemma-2 text encoder (text-only, 270M backbone).
+/// EmbeddingGemma-2 text encoder session (text-only, 270M backbone) for the Silk/Nivara sample API.
 /// Primary output is a pooled embedding vector (no full hidden-state download by default).
+/// Current implementation is correctness-first CPU math validated against the Python reference;
+/// device-kernel acceleration is a follow-up (TODO #1696).
 /// </summary>
 public sealed class SilkEmbeddingGemma2Session : IDisposable
 {
-    readonly SilkRuntime runtime;
+    readonly SilkRuntime? runtime;
     readonly SilkEmbeddingGemma2TextRunner runner;
     readonly EmbeddingGemma2TextConfig config;
 
@@ -16,15 +18,15 @@ public sealed class SilkEmbeddingGemma2Session : IDisposable
     public EmbeddingGemma2TextConfig Config => config;
 
     /// <summary>Gets the device name.</summary>
-    public string DeviceName => runtime.DeviceName;
+    public string DeviceName => runtime?.DeviceName ?? "CPU (correctness-first reference path)";
 
     /// <summary>Gets the device description.</summary>
-    public string DeviceDescription => runtime.DeviceDescription;
+    public string DeviceDescription => runtime?.DeviceDescription ?? "CPU math (Silk kernel acceleration follow-up)";
 
     /// <summary>Gets the embedding dimension.</summary>
     public int EmbeddingDimension => config.EmbeddingDim;
 
-    SilkEmbeddingGemma2Session(SilkRuntime runtime, SilkEmbeddingGemma2TextRunner runner, EmbeddingGemma2TextConfig config)
+    SilkEmbeddingGemma2Session(SilkRuntime? runtime, SilkEmbeddingGemma2TextRunner runner, EmbeddingGemma2TextConfig config)
     {
         this.runtime = runtime;
         this.runner = runner;
@@ -46,17 +48,9 @@ public sealed class SilkEmbeddingGemma2Session : IDisposable
         var config = EmbeddingGemma2TextConfig.FromJson(File.ReadAllText(configPath));
         var tensors = SafeTensorsLoader.Read(modelPath);
 
-        var runtime = new SilkRuntime();
-        try
-        {
-            var runner = new SilkEmbeddingGemma2TextRunner(runtime, config, tensors, maxSeqLen);
-            return new SilkEmbeddingGemma2Session(runtime, runner, config);
-        }
-        catch
-        {
-            runtime.Dispose();
-            throw;
-        }
+        // Correctness-first CPU-math runner (no OpenCL runtime required). Silk kernel path is follow-up.
+        var runner = new SilkEmbeddingGemma2TextRunner(runtime: null!, config, tensors, maxSeqLen);
+        return new SilkEmbeddingGemma2Session(runtime: null, runner, config);
     }
 
     /// <summary>Embeds one tokenized input and returns a pooled vector (embeddingDim floats).</summary>
@@ -71,6 +65,6 @@ public sealed class SilkEmbeddingGemma2Session : IDisposable
     public void Dispose()
     {
         runner.Dispose();
-        runtime.Dispose();
+        runtime?.Dispose();
     }
 }

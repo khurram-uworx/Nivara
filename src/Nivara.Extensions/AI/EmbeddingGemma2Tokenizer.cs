@@ -15,7 +15,7 @@ public sealed class EmbeddingGemma2Tokenizer
     }
 
     /// <summary>Loads a Gemma SentencePiece tokenizer from a <c>tokenizer.model</c> file.</summary>
-    public static EmbeddingGemma2Tokenizer Load(string modelPath, bool addBeginOfSentence = true, bool addEndOfSentence = false)
+    public static EmbeddingGemma2Tokenizer Load(string modelPath, bool addBeginOfSentence = true, bool addEndOfSentence = true)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
 
@@ -25,7 +25,7 @@ public sealed class EmbeddingGemma2Tokenizer
     }
 
     /// <summary>Loads from a model directory containing <c>tokenizer.model</c>.</summary>
-    public static EmbeddingGemma2Tokenizer LoadFromDirectory(string modelDir, bool addBeginOfSentence = true, bool addEndOfSentence = false)
+    public static EmbeddingGemma2Tokenizer LoadFromDirectory(string modelDir, bool addBeginOfSentence = true, bool addEndOfSentence = true)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelDir);
         return Load(Path.Combine(modelDir, "tokenizer.model"), addBeginOfSentence, addEndOfSentence);
