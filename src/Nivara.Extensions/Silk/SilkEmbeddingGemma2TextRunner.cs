@@ -165,9 +165,9 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
         SilkLauncher.Gemm(rt, d.Normed, w.VProjT, d.V, rows, hidden, kvDim);
 
         // Per-head RMSNorm for Q and K (with scale). V norm no scale.
-        ApplyPerHeadRmsNorm(rt, d.Q, w.QNormData, rows * qHeads, headDim, config.RmsNormEps, withScale: true);
-        ApplyPerHeadRmsNorm(rt, d.K, w.KNormData, rows * kvHeads, headDim, config.RmsNormEps, withScale: true);
-        ApplyPerHeadRmsNorm(rt, d.V, null, rows * kvHeads, headDim, config.RmsNormEps, withScale: false);
+        ApplyPerHeadRmsNorm(rt, d.Q, w.QNorm, rows * qHeads, headDim, config.RmsNormEps);
+        ApplyPerHeadRmsNorm(rt, d.K, w.KNorm, rows * kvHeads, headDim, config.RmsNormEps);
+        ApplyPerHeadRmsNorm(rt, d.V, d.OnesHeadDim, rows * kvHeads, headDim, config.RmsNormEps);
 
         // RoPE on Q/K
         var (cos, sin) = GetRope(d, layer, rows, headDim);
@@ -217,26 +217,11 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
 
     int pleDim() => config.HiddenSizePerLayerInput;
 
-    static void ApplyPerHeadRmsNorm(SilkRuntime rt, nint buffer, float[]? gamma, int rows, int cols, float eps, bool withScale)
+    static void ApplyPerHeadRmsNorm(SilkRuntime rt, nint buffer, nint gamma, int rows, int cols, float eps)
     {
-        // RmsNorm kernel: y = rmsnorm(src) * gamma. For no-scale, gamma must be ones.
-        float[] g = gamma ?? Enumerable.Repeat(1f, cols).ToArray();
-        // upload gamma per call is small; buffer is per headDim
-        // We need a temp gamma buffer; reuse by uploading to a scratch. Simpler: use CPU for this small op.
-        // CPU fallback for per-head norm (small): download, normalize, upload.
-        var data = rt.Download(buffer, rows * cols);
-        for (int r = 0; r < rows; r++)
-        {
-            double ss = 0;
-            int off = r * cols;
-            for (int i = 0; i < cols; i++) { float v = data[off + i]; ss += (double)v * v; }
-            float inv = 1f / MathF.Sqrt((float)(ss / cols) + eps);
-            if (withScale)
-                for (int i = 0; i < cols; i++) data[off + i] = data[off + i] * inv * g[i];
-            else
-                for (int i = 0; i < cols; i++) data[off + i] = data[off + i] * inv;
-        }
-        rt.Upload(buffer, data);
+        // Per-head norm maps to the existing row-wise RMSNorm kernel: rows*heads rows of width headDim.
+        // gamma is a device buffer of length headDim (ones for no-scale / V).
+        SilkLauncher.RmsNorm(rt, buffer, gamma, buffer, rows, cols, eps);
     }
 
     static void MultiplyInPlaceDevice(SilkRuntime rt, nint a, nint b, nint dst, int n)
@@ -314,6 +299,7 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
         internal readonly nint FinalNorm;
         internal readonly nint Mask;
         internal readonly nint PosIds;
+        internal readonly nint OnesHeadDim;
         internal readonly nint[] PerLayerInputs;
         internal readonly LayerDevice[] Layers;
         internal readonly Dictionary<(int, int, int), (nint Cos, nint Sin)> RopeCache = new();
@@ -354,6 +340,11 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
             FinalNorm = Upload(rt, Req(tensors, "language_model.norm.weight").Data, Owned);
             Mask = Alloc(rt, seq);
             PosIds = AllocInt(rt, seq);
+
+            int maxHeadDim = Enumerable.Range(0, config.NumHiddenLayers).Max(l => config.HeadDimForLayer(l));
+            var ones = new float[maxHeadDim];
+            Array.Fill(ones, 1f);
+            OnesHeadDim = Upload(rt, ones, Owned);
 
             PerLayerInputs = new nint[config.NumHiddenLayers];
             for (int i = 0; i < config.NumHiddenLayers; i++)
@@ -399,8 +390,6 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
         internal readonly nint PostFfnNorm;
         internal readonly nint QNorm;
         internal readonly nint KNorm;
-        internal readonly float[] QNormData;
-        internal readonly float[] KNormData;
         internal readonly nint QProjT;
         internal readonly nint KProjT;
         internal readonly nint VProjT;
@@ -420,8 +409,6 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
             PostAttnNorm = Up(rt, tensors, p + "post_attention_layernorm.weight", owned);
             PreFfnNorm = Up(rt, tensors, p + "pre_feedforward_layernorm.weight", owned);
             PostFfnNorm = Up(rt, tensors, p + "post_feedforward_layernorm.weight", owned);
-            QNormData = Req(tensors, p + "self_attn.q_norm.weight").Data;
-            KNormData = Req(tensors, p + "self_attn.k_norm.weight").Data;
             QNorm = Up(rt, tensors, p + "self_attn.q_norm.weight", owned);
             KNorm = Up(rt, tensors, p + "self_attn.k_norm.weight", owned);
             QProjT = UpT(rt, tensors, p + "self_attn.q_proj.weight", owned);
