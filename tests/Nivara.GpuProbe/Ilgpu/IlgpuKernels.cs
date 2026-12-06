@@ -8,8 +8,8 @@ namespace Nivara.GpuProbe.Ilgpu;
 /// <see cref="Index1D"/>-driven), fed the same byte-identical BF16 fixtures as every other
 /// leg over the packed-2-per-uint transport shared with the D3D12 leg
 /// (<c>D3d12.GemvKernels.PackBf16</c> / its in-shader <c>Widen</c>). BF16→f32 widening happens
-/// in-shader via <see cref="Interop.IntAsFloat"/> (kernel-safe bit reinterpret, the ILGPU
-/// mirror of HLSL <c>asfloat</c>); silu uses <see cref="XMath.Exp"/> from ILGPU.Algorithms
+/// in-shader via <see cref="Interop.IntAsFloat(uint)"/> (kernel-safe bit reinterpret, the ILGPU
+/// mirror of HLSL <c>asfloat</c>); silu uses <see cref="XMath.Exp(float)"/> from ILGPU.Algorithms
 /// (compiles to the OpenCL <c>exp</c> intrinsic — core IntrinsicMath has no exp, see
 /// tests/Nivara.GpuProbe/ILGPU.md). Every kernel bounds-checks its index because ILGPU's implicit grouping
 /// pads the grid to group-size multiples (same reason the HLSL leg guards <c>dt.x &gt;= n</c>).

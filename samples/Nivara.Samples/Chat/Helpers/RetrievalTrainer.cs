@@ -81,7 +81,7 @@ static class MaskedFusion
     }
 
     /// <summary>
-    /// Copies a tensor's storage into an array. <see cref="ReverseGradTensor{T}.AsSpan"/> is internal
+    /// Copies a tensor's storage into an array. <c>AsSpan()</c> is internal
     /// to Nivara, so the sample reads through the public column instead.
     /// </summary>
     internal static float[] ToArray(ReverseGradTensor<float> tensor)

@@ -50,7 +50,7 @@ public static class QwenHelpers
         tensors[name] = (data, shape);
     }
 
-    /// <summary>Fabricates the exact tensor keys <see cref="LlamaLoader.Load{TModel, TWeight}"/>
+    /// <summary>Fabricates the exact tensor keys <c>LlamaLoader.Load&lt;TModel, TWeight&gt;</c>
     /// expects. q/k/v biases are emitted only when <see cref="LlamaConfig.AttentionBias"/>
     /// is true (Qwen-style); SmolLM/Llama checkpoints have none.</summary>
     public static Dictionary<string, (float[] Data, int[] Shape)> SynthesizeTensors(LlamaConfig config)

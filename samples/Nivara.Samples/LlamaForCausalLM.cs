@@ -916,7 +916,7 @@ public static class LlamaLoader
 
 /// <summary>
 /// Minimal structural view of <see cref="LlamaConfig"/> consumed by
-/// <see cref="LlamaLoader.Load{TModel, TWeight}"/> to avoid a hard dependency between the
+/// <c>LlamaLoader.Load&lt;TModel, TWeight&gt;</c> to avoid a hard dependency between the
 /// loader and the record.
 /// </summary>
 public interface LLamaConfigLike

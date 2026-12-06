@@ -54,7 +54,7 @@ public sealed class NivaraTypeSafeClient : ITypeSafeClient, IDisposable
 
     public string DeviceName => session.DeviceName;
 
-    /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
+    /// <summary>Gets the device description.</summary>
     public string DeviceDescription => session.DeviceDescription;
     public long LoadMilliseconds => loadSw.ElapsedMilliseconds;
 

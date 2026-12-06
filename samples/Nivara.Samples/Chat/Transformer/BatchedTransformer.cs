@@ -331,7 +331,7 @@ public sealed class BatchedTransformer<T> : Module<T> where T : struct, IFloatin
 /// <summary>
 /// Pre-norm transformer block operating on rank-3 [B, L, D] tensors. Attention is
 /// computed for the whole batch in a single call to
-/// <see cref="ReverseGradOperations.BatchedMultiHeadAttention{T}"/>.
+/// <see cref="ReverseGradOperations.BatchedMultiHeadAttention{T}(ReverseGradTensor{T}, ReverseGradTensor{T}, ReverseGradTensor{T}, int, T, int, int)"/>.
 /// </summary>
 public sealed class BatchedTransformerBlock<T> : Module<T> where T : struct, IFloatingPointIeee754<T>
 {

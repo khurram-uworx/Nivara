@@ -6,7 +6,7 @@ using System.Numerics.Tensors;
 namespace Nivara.Tests.AutoDiff;
 
 /// <summary>
-/// Tests for <see cref="AttentionKernels{T}.ApplyMask{T}"/>, the additive attention mask that
+/// Tests for <see cref="AttentionKernels{T}.ApplyMask(System.Span{T}, System.ReadOnlySpan{T})"/>, the additive attention mask that
 /// <c>MultiHeadAttention</c> / <c>BatchedMultiHeadAttention</c> apply to the QK^T score buffer.
 ///
 /// <para>

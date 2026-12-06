@@ -7,7 +7,7 @@ namespace Nivara.Tests.Qwen;
 /// <summary>
 /// Test-owned synthetic Qwen smoke weights for Silk/OpenCL parity and future GPU
 /// probe harnesses. Uses a small, deterministic configuration (2 layers, 256 vocab)
-/// so smoke parity tests do not depend on <see cref="NivaraInference.Qwen"/>
+/// so smoke parity tests do not depend on <c>NivaraInference.Qwen</c>
 /// sample internals or a multi-GB checkpoint. Precision/scale choices appropriate
 /// for test scale are owned here.
 /// </summary>

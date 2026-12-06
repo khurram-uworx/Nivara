@@ -3,7 +3,7 @@ namespace Nivara.Samples.Chat.Helpers;
 /// <summary>Which labeling process produced the grades the headline metric is computed on.</summary>
 public enum LabelKind
 {
-    /// <summary>LLM judge cache written by <see cref="RagEvalMode"/>; graded 0/1/2 per chunk.</summary>
+    /// <summary>LLM judge cache written by <c>RagEvalMode</c>; graded 0/1/2 per chunk.</summary>
     Judge,
 
     /// <summary>Deprecated alias for Judge (kept for CLI compatibility).</summary>

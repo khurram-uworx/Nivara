@@ -8,8 +8,6 @@
     <AnalysisLevel>latest</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <!-- CS1591 enforced for src projects (#1164). Remaining XML-doc warnings tracked: #1533. -->
-    <NoWarn>$(NoWarn);CS0419;CS1571;CS1574;CS1587</NoWarn>
   </PropertyGroup>
 
   <PropertyGroup>

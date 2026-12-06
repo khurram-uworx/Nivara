@@ -11,14 +11,14 @@ namespace Nivara.GpuProbe.ComputeSharp;
 /// D3D12. Kernels feed the same byte-identical BF16 fixtures as every other leg over the
 /// packed-2-per-uint transport shared with the D3D12 leg (<c>D3d12.GemvKernels.PackBf16</c> /
 /// its in-shader <c>Widen</c>). BF16→f32 widening happens in-shader via
-/// <see cref="Hlsl.AsFloat"/> (the HLSL <c>asfloat</c> bit-cast, the ComputeSharp mirror of
-/// <c>Interop.IntAsFloat</c>); silu uses <see cref="Hlsl.Exp"/> (HLSL <c>exp</c>). Thread
+/// <see cref="Hlsl.AsFloat(uint)"/> (the HLSL <c>asfloat</c> bit-cast, the ComputeSharp mirror of
+/// <c>Interop.IntAsFloat</c>); silu uses <see cref="Hlsl.Exp(float)"/> (HLSL <c>exp</c>). Thread
 /// group geometry mirrors <c>D3d12.GemvKernels</c> exactly (dot16 1×1×1; silu/gemv 256×1×1),
 /// and every kernel bounds-checks its X index because D3D12 pads the grid to group-size
 /// multiples (same reason the HLSL leg guards <c>dt.x &gt;= n</c>).
 /// </summary>
 /// <remarks>Compiled only on Windows hosts (<c>WINDOWS</c> symbol): the source generator that
-/// emits <see cref="ComputeSharp.Descriptors.IComputeShaderDescriptor{T}"/> requires the
+/// emits <c>IComputeShaderDescriptor&lt;T&gt;</c> requires the
 /// Windows SDK host (DllNotFoundException on Linux). See the csproj gate.</remarks>
 [SupportedOSPlatform("windows6.2")] // D3D12 — the hand-rolled DX12 leg is Windows-only too
 internal static partial class ComputeSharpKernels
