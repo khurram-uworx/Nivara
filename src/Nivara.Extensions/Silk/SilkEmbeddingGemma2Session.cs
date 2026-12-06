@@ -5,8 +5,8 @@ namespace Nivara.Silk;
 /// <summary>
 /// EmbeddingGemma-2 text encoder session (text-only, 270M backbone) for the Silk/Nivara sample API.
 /// Primary output is a pooled embedding vector (no full hidden-state download by default).
-/// Current implementation is correctness-first CPU math validated against the Python reference;
-/// device-kernel acceleration is a follow-up (TODO #1696).
+/// Forward math runs on Silk/OpenCL kernels (GEMM, RMSNorm, RoPE, attention, GELU-tanh, pooling glue)
+/// with CPU reference parity validated by tests.
 /// </summary>
 public sealed class SilkEmbeddingGemma2Session : IDisposable
 {
@@ -25,7 +25,7 @@ public sealed class SilkEmbeddingGemma2Session : IDisposable
     public string DeviceName => runtime?.DeviceName ?? "CPU (correctness-first reference path)";
 
     /// <summary>Gets the device description.</summary>
-    public string DeviceDescription => runtime?.DeviceDescription ?? "CPU math (Silk kernel acceleration follow-up)";
+    public string DeviceDescription => runtime?.DeviceDescription ?? "CPU reference path (no OpenCL runtime)";
 
     /// <summary>Gets the embedding dimension.</summary>
     public int EmbeddingDimension => config.EmbeddingDim;
