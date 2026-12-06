@@ -6,7 +6,7 @@ namespace Nivara.Tests.AutoDiff;
 
 /// <summary>
 /// Covers how ModernBERT's fused weights are read back out of a safetensors dictionary: the
-/// <see cref="StateDictLoader.LoadLinearSlice{TModel, TWeight}"/> row-block extraction, and the
+/// <c>StateDictLoader.LoadLinearSlice&lt;TModel, TWeight&gt;</c> row-block extraction, and the
 /// tensor-prefix parameter that lets one loader serve the stock <c>model.</c> backbone and Laya's
 /// nested <c>encoder.</c> copy of the same architecture.
 /// </summary>

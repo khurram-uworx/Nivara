@@ -234,7 +234,7 @@ sealed class ColumnStorage<T> : IColumnStorage<T>
     /// Gets a lazy zero-copy <see cref="Tensor{T}"/> view over this storage's data.
     /// </summary>
     /// <remarks>
-    /// The view shares the underlying array (verified via <see cref="Tensor{T}.TryGetSpan"/>).
+    /// The view shares the underlying array (verified via <see cref="Tensor{T}.TryGetSpan(System.ReadOnlySpan{nint}, int, out System.Span{T})"/>).
     /// It aliases the sole-owner <c>data</c> and is memoised, so the same view is returned on
     /// every call — see the class remarks for the immutability invariant this depends on.
     /// Callers must check <see cref="HasNulls"/> first; null positions hold <c>default(T)</c>.

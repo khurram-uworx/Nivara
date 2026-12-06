@@ -16,7 +16,7 @@ internal static class MemoryAdvisor
     /// <para>
     /// <paramref name="estimatedDataSize"/> is compared against an available-memory figure and against
     /// absolute thresholds scaled to megabytes. The available-memory figure defaults to
-    /// <see cref="GC.GetGCMemoryInfo"/>'s <c>TotalAvailableMemoryBytes</c> (a process/container-aware value,
+    /// <see cref="GC.GetGCMemoryInfo()"/>'s <c>TotalAvailableMemoryBytes</c> (a process/container-aware value,
     /// <em>not</em> the managed heap size reported by <see cref="GC.GetTotalMemory(bool)"/>); pass an explicit
     /// <paramref name="memoryBudgetBytes"/> to tie the advice to a caller-supplied budget such as
     /// <see cref="Nivara.Execution.NivaraExecutionContext.MemoryBudget"/> (the streaming governor).

@@ -23,7 +23,7 @@ namespace Nivara.Tests.Exceptions;
 /// </para>
 /// <para>
 /// <b>Coverage.</b> Type <i>names</i> in the two shipped assemblies only — <c>Nivara</c>
-/// and <c>Nivara.Extensions</c>. Grouping by <see cref="Type.Name"/> means generic arity
+/// and <c>Nivara.Extensions</c>. Grouping by <c>Type.Name</c> means generic arity
 /// participates, so <c>NivaraColumn</c> and <c>NivaraColumn&lt;T&gt;</c> are correctly
 /// <i>not</i> flagged: arity pairs are legal C# and this gate must not fail on them.
 /// </para>

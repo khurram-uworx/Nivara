@@ -85,7 +85,7 @@ internal sealed class BoxedGroupKeyReader : IGroupKeyReader
 }
 
 /// <summary>
-/// Creates typed <see cref="IGroupKeyReader"/>s via cached <see cref="MethodInfo.MakeGenericMethod(Type)"/>,
+/// Creates typed <see cref="IGroupKeyReader"/>s via cached <see cref="MethodInfo.MakeGenericMethod(Type[])"/>,
 /// falling back to a boxed reader when the column is not a <see cref="NivaraColumn{T}"/>.
 /// </summary>
 internal static class GroupKeyReaderFactory

@@ -23,7 +23,7 @@ public static class LlamaFusedKernels
     /// <summary>
     /// Fused RMS normalization forward over <c>rows</c> rows of <c>cols</c>, in place, followed by
     /// the per-dimension gamma multiply. Runs the same <see cref="RMSNormKernel{T}"/> forward kernel
-    /// and per-row <see cref="TensorPrimitives.Multiply"/> sequence as <see cref="RMSNorm{T}.Forward"/>'s
+    /// and per-row <see cref="System.Numerics.Tensors.TensorPrimitives.Multiply{T}(System.ReadOnlySpan{T}, System.ReadOnlySpan{T}, System.Span{T})"/> sequence as <see cref="RMSNorm{T}.Forward"/>'s
     /// inference path, so the result is bit-identical while allocating nothing on the heap. Exposes
     /// the internal <see cref="RMSNormKernel{T}"/> to callers outside the core assembly (e.g. the
     /// Llama samples).

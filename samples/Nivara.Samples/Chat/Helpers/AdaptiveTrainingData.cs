@@ -114,7 +114,7 @@ public static class AdaptiveTrainingData
     /// <summary>
     /// Single authoritative mapping from a graded (query, chunk) pair and its frozen features to an
     /// adaptive training example. Target 0 means relevant (grade &gt; 0), target 1 means not relevant.
-    /// Shared by <see cref="Build"/> and the retrieval-driven builder in <see cref="AdaptiveFeedback"/>.
+    /// Shared by <c>Build</c> and the retrieval-driven builder in <see cref="AdaptiveFeedback"/>.
     /// </summary>
     public static AdaptiveTrainingExample CreateExample(
         string query,

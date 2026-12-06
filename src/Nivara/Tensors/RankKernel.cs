@@ -36,7 +36,7 @@ enum RankKind
 /// Partitions rows by the partition keys (reusing the hash-based grouping from
 /// <see cref="GroupByOperation"/>), then sorts each partition by the order keys
 /// using <see cref="MultiColumnComparer"/> with a row-index tiebreak (<see cref="RankTieBreakComparer"/>)
-/// so in-place <see cref="Array.Sort(Array, int, int, IComparer?)"/> reproduces the stable ordering of
+/// so in-place <c>Array.Sort</c> reproduces the stable ordering of
 /// LINQ's <c>OrderBy</c>. For rank/dense_rank/percent_rank, rows with any null order key produce a
 /// null output and are excluded from numbering and from the percent_rank denominator. Row_number
 /// instead numbers every partition row in the sorted order (null-key rows placed per the order keys'
@@ -187,7 +187,7 @@ internal static class RankKernel
 }
 
 /// <summary>
-/// Reproduces the stable ordering of LINQ <c>OrderBy</c> for in-place <see cref="Array.Sort(Array, int, int, IComparer?)"/>
+/// Reproduces the stable ordering of LINQ <c>OrderBy</c> for in-place <c>Array.Sort</c>
 /// by breaking ties on the row index. Rows within a partition are stored in ascending row order, so the
 /// row-index tiebreak matches OrderBy's stability (RowNumber tie order and null-key ordering, issue #254).
 /// </summary>

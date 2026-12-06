@@ -12,7 +12,7 @@ namespace Nivara.Expressions;
 /// inserts and are the only operation that takes a lock; lookups are lock-free.
 /// </summary>
 /// <remarks>
-/// The <paramref name="factory"/> passed to <see cref="GetOrAdd"/> may run more than once under
+/// The <c>factory</c> passed to <see cref="GetOrAdd"/> may run more than once under
 /// contention, and a delegate that loses the race is discarded. This is the same contract as
 /// <see cref="ConcurrentDictionary{TKey, TValue}.GetOrAdd(TKey, Func{TKey, TValue})"/> and is
 /// acceptable for caches of compiled delegates, where a duplicate build is wasted work rather

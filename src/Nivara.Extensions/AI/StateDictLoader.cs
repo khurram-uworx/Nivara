@@ -68,6 +68,9 @@ public static class StateDictLoader
     /// single <c>Wi</c>; each target projection is a row slice of the fused matrix because
     /// <see cref="Linear{T}"/> stores its weight as <c>[outFeatures, inFeatures]</c>.
     /// </summary>
+    /// <param name="linear">Target linear layer.</param>
+    /// <param name="tensors">Source tensor dictionary.</param>
+    /// <param name="prefix">Tensor name prefix.</param>
     /// <param name="rowOffset">Index of the first row of the block within the fused weight.</param>
     /// <param name="rowCount">Number of rows in the block.</param>
     public static void LoadLinearSlice<TModel, TWeight>(
@@ -113,19 +116,23 @@ public static class StateDictLoader
 
     /// <summary>
     /// Loads one contiguous row block of a fused weight and its matching bias block into a
-    /// <see cref="Linear{T}"/>. The fused-QKV counterpart of <see cref="LoadLinearSlice{TModel, TWeight}"/>
+    /// <see cref="Linear{T}"/>. The fused-QKV counterpart of <c>LoadLinearSlice&lt;TModel, TWeight&gt;</c>
     /// for checkpoints that name the two tensors themselves rather than deriving them from a prefix.
     /// </summary>
     /// <remarks>
     /// The two naming conventions in the wild are genuinely different, which is why this takes keys
     /// and not a prefix. ModernBERT writes <c>…attn.Wqkv.weight</c>, which
-    /// <see cref="LoadLinearSlice{TModel, TWeight}"/>'s prefix-plus-<c>.weight</c> convention
+    /// <c>LoadLinearSlice&lt;TModel, TWeight&gt;</c>'s prefix-plus-<c>.weight</c> convention
     /// already covers, and it has no bias. PyTorch's <c>nn.MultiheadAttention</c> writes
     /// <c>…self_attn.in_proj_weight</c> and <c>…self_attn.in_proj_bias</c> — an underscore before the
     /// role, not a dot — and both exist. A prefix helper would silently look up
     /// <c>in_proj.weight</c>, find nothing, and throw a message naming a key the checkpoint does not
     /// contain.
     /// </remarks>
+    /// <param name="linear">Target linear layer.</param>
+    /// <param name="tensors">Source tensor dictionary.</param>
+    /// <param name="weightKey">Fused weight tensor key.</param>
+    /// <param name="biasKey">Fused bias tensor key.</param>
     /// <param name="rowOffset">Index of the first row of the weight block within the fused weight.</param>
     /// <param name="rowCount">Number of rows in the block, and of the bias block.</param>
     public static void LoadFusedLinearSlice<TModel, TWeight>(

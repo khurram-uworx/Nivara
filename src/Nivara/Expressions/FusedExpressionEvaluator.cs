@@ -66,7 +66,7 @@ sealed class FusedExpressionEvaluator
     /// <see cref="compiledKernelCache"/>. Two generations are retained, so the cache never holds
     /// more than <c>2 × CompiledKernelCacheCapacity</c> entries; on overflow the older generation
     /// is dropped and a new one started (approximate LRU). Compiled delegates bake in literals as
-    /// <see cref="System.Linq.Expressions.Expression.Constant"/> and carry generated IL, so an
+    /// <see cref="System.Linq.Expressions.Expression.Constant(object?)"/> and carry generated IL, so an
     /// unbounded cache grew forever for a process that evaluates many distinct expressions.
     /// </summary>
     internal const int CompiledKernelCacheCapacity = 1024;
@@ -1202,7 +1202,7 @@ sealed class FusedExpressionEvaluator
     /// Converts a numeric value between the extended numeric domain via
     /// <c>TResult.CreateChecked</c>, mirroring the runtime type-switch in
     /// <see cref="FusedKernel.CoerceLiteral{T}"/>. Only emitted by the compiled target when
-    /// <see cref="Expression.Convert"/> has no built-in conversion for the pair.
+    /// <see cref="Expression.Convert(System.Linq.Expressions.Expression, System.Type)"/> has no built-in conversion for the pair.
     /// </summary>
     static TResult ConvertNumeric<TSource, TResult>(TSource value)
         where TSource : struct, INumber<TSource>

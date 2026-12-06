@@ -153,7 +153,7 @@ public static class Qwen
         tensors[name] = (data, shape);
     }
 
-    /// <summary>Fabricates the exact tensor keys <see cref="LlamaLoader.Load{TModel, TWeight}"/>
+    /// <summary>Fabricates the exact tensor keys <c>LlamaLoader.Load&lt;TModel, TWeight&gt;</c>
     /// expects. q/k/v biases are emitted only when <see cref="LlamaConfig.AttentionBias"/>
     /// is true (Qwen-style); SmolLM/Llama checkpoints have none.</summary>
     public static Dictionary<string, (float[] Data, int[] Shape)> SynthesizeTensors(LlamaConfig config)
@@ -178,7 +178,7 @@ public static class Qwen
         => QwenHelpers.Generate(model, config, promptIds, maxNewTokens, useKvCache);
 
     /// <summary>Shared generate body with per-phase timing (seed/prefill vs decode) — the plan's
-    /// split-timing driver. Pure benchmark-facility change; <see cref="Generate{T}"/> keeps its exact
+    /// split-timing driver. Pure benchmark-facility change; <c>Generate</c> keeps its exact
     /// public behavior.</summary>
     static List<int> GenerateCore<TModel, TWeight>(
         LlamaForCausalLM<TModel, TWeight> model, LlamaConfig config, IReadOnlyList<int> promptIds, int maxNewTokens,
@@ -187,7 +187,7 @@ public static class Qwen
         where TWeight : struct, IFloatingPointIeee754<TWeight>
         => QwenHelpers.GenerateCore(model, config, promptIds, maxNewTokens, useKvCache, cache, out prefillMs, out decodeMs);
 
-    /// <summary>Silk (OpenCL) greedy decode counterpart of <see cref="Generate{T}"/>. Keeps the same
+    /// <summary>Silk (OpenCL) greedy decode counterpart of <c>Generate</c>. Keeps the same
     /// stop-before-append semantics on Qwen stop ids. The CPU and Silk paths use identical sampling.</summary>
     public static List<int> GenerateSilk(
         SilkQwenSession session, LlamaConfig config, IReadOnlyList<int> promptIds, int maxNewTokens, bool useKvCache)
@@ -830,7 +830,7 @@ public static class Qwen
         };
 
     /// <summary>Narrow compute types (BFloat16/Half) only reach the widen-compute-narrow SIMD
-    /// dots while <see cref="NivaraPrimitives.UseWidenSimd"/> is on; without it they fall to the
+    /// dots while <c>NivaraPrimitives.UseWidenSimd</c> is on; without it they fall to the
     /// ~26× slower scalar BCL dot. Enable for the whole measurement, restore afterwards.</summary>
     static int NarrowWidenScope<TModel>(Func<int> body)
         where TModel : struct

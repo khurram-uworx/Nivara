@@ -4,11 +4,11 @@ using System.Numerics;
 
 namespace Nivara.Tests.AutoDiff;
 
-[TestFixture]
 /// <summary>
 /// Kernel correctness for the mixed-precision matmul added in #387:
 /// F32 activations × BF16/Half weights, widening inside the kernel.
 /// </summary>
+[TestFixture]
 public class MixedPrecisionMatmulTests
 {
     [Test]

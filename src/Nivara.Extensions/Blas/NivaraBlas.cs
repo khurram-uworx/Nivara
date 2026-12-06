@@ -3,7 +3,7 @@ namespace Nivara.Extensions.Blas;
 /// <summary>
 /// Registration entry point for the native BLAS providers. Opt-in: nothing is
 /// registered by default and the managed path remains the fallback.
-/// Registration is process-wide: <see cref="MultiplyCore{T}"/> has no execution
+/// Registration is process-wide: <c>MultiplyCore&lt;T&gt;</c> has no execution
 /// context, so a registration applies to every caller in the process. Use
 /// <see cref="EnterBlas(string?, int, int)" /> for a scoped registration that
 /// restores the previous state on dispose, and <see cref="UseManaged" /> to revert.
@@ -37,6 +37,7 @@ public static class NivaraBlas
     /// The path is honoured on the process's first OpenBLAS load; a later registration
     /// that names a different file is rejected (the runtime caches the first resolution).
     /// </summary>
+    /// <param name="path">Optional path to the OpenBLAS library to load.</param>
     /// <param name="threadCount">Nivara row-block count. Not the OpenBLAS pool size.</param>
     /// <param name="openBlasThreads"><c>openblas_set_num_threads</c>. Applied once, at
     /// registration; process-wide. Defaults to 1.</param>

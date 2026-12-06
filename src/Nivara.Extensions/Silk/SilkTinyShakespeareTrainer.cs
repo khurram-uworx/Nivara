@@ -2,7 +2,7 @@ namespace Nivara.Silk;
 
 /// <summary>
 /// TinyShakespeare (batched causal transformer) trainer on Silk/OpenCL, F32 only.
-/// Mirrors <see cref="BatchedTransformer{T}"/> forward/backward and an Adam step, exporting
+/// Mirrors <c>BatchedTransformer&lt;T&gt;</c> forward/backward and an Adam step, exporting
 /// checkpoints in the same shape as <c>ToSilkWeights()</c>.
 /// </summary>
 public sealed class SilkTinyShakespeareTrainer : IDisposable
@@ -666,10 +666,9 @@ public sealed class SilkTinyShakespeareTrainer : IDisposable
     }
 
     /// <summary>
-    /// Executes export checkpoint.
+    /// Exports the current checkpoint.
     /// </summary>
-    /// <param name="Data">The data.</param>
-    /// <param name="Shape">The shape.</param>
+    /// <returns>The exported checkpoint tensors keyed by name.</returns>
     public Dictionary<string, (float[] Data, int[] Shape)> ExportCheckpoint()
     {
         ThrowIfDisposed();
@@ -697,10 +696,9 @@ public sealed class SilkTinyShakespeareTrainer : IDisposable
     }
 
     /// <summary>
-    /// Executes export gradients.
+    /// Exports the current gradients.
     /// </summary>
-    /// <param name="Data">The data.</param>
-    /// <param name="Shape">The shape.</param>
+    /// <returns>The exported gradient tensors keyed by name.</returns>
     public Dictionary<string, (float[] Data, int[] Shape)> ExportGradients()
     {
         ThrowIfDisposed();

@@ -2,7 +2,7 @@ namespace Nivara.Samples.Chat.Helpers;
 
 /// <summary>
 /// Pure, dependency-free evaluation metrics for retrieval. Kept separate from
-/// <see cref="RagEvalMode"/> so they can be unit-tested without MiniLM/Ollama.
+/// <c>RagEvalMode</c> so they can be unit-tested without MiniLM/Ollama.
 /// </summary>
 public static class RagEvalMetrics
 {

@@ -24,8 +24,8 @@ public sealed class OnnxExportOptions
     public string GraphName { get; set; } = "main_graph";
     /// <summary>
     /// Reserved for future use. The exported graph's element type always follows the
-    /// module's element type <typeparamref name="T"/> (float/double/Half/BFloat16); mixed-precision
-    /// weights are widened to <typeparamref name="T"/>. Setting this property has no effect.
+    /// module's element type <c>T</c> (float/double/Half/BFloat16); mixed-precision
+    /// weights are widened to <c>T</c>. Setting this property has no effect.
     /// </summary>
     public bool NativeDtype
     {

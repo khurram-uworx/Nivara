@@ -87,7 +87,7 @@ public class BertSelfAttention<TModel, TWeight> : Module<TModel> where TModel : 
     readonly TModel _scale;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="BertSelfAttention"/> class.
+    /// Initializes a new instance of the <see cref="BertSelfAttention{TModel, TWeight}"/> class.
     /// </summary>
     /// <param name="embedDim">The embed dim.</param>
     /// <param name="numHeads">The num heads.</param>
@@ -250,7 +250,7 @@ public class BertLayer<TModel, TWeight> : Module<TModel> where TModel : struct, 
     public readonly Linear<TModel, TWeight> fc2;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="BertLayer"/> class.
+    /// Initializes a new instance of the <see cref="BertLayer{TModel, TWeight}"/> class.
     /// </summary>
     /// <param name="hiddenSize">The hidden size.</param>
     /// <param name="intermediateSize">The intermediate size.</param>
@@ -364,7 +364,7 @@ public class BertEncoder<TModel, TWeight> : Module<TModel> where TModel : struct
     readonly bool _includeTokenTypeEmbedding;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="BertEncoder"/> class.
+    /// Initializes a new instance of the <see cref="BertEncoder{TModel, TWeight}"/> class.
     /// </summary>
     /// <param name="config">The config.</param>
     /// <param name="includeTokenTypeEmbedding">The include token type embedding.</param>
@@ -374,7 +374,7 @@ public class BertEncoder<TModel, TWeight> : Module<TModel> where TModel : struct
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="BertEncoder"/> class.
+    /// Initializes a new instance of the <see cref="BertEncoder{TModel, TWeight}"/> class.
     /// </summary>
     /// <param name="config">The config.</param>
     /// <param name="includeTokenTypeEmbedding">The include token type embedding.</param>
@@ -587,7 +587,7 @@ public class MiniLMDistilled<TModel, TWeight> : Module<TModel> where TModel : st
     public readonly BertConfig config;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="MiniLMDistilled"/> class.
+    /// Initializes a new instance of the <see cref="MiniLMDistilled{TModel, TWeight}"/> class.
     /// </summary>
     /// <param name="config">The config.</param>
     public MiniLMDistilled(BertConfig config)
@@ -635,7 +635,7 @@ public class MiniLMDistilled<TModel, TWeight> : Module<TModel> where TModel : st
 
     /// <summary>
     /// Exact-integer-index variant of <see cref="Forward(ReverseGradTensor{TModel})"/>. Token IDs
-    /// are passed as <see cref="int"/> (see <see cref="BertEncoder{TModel}.Forward(int[])"/>).
+    /// are passed as <see cref="int"/> (see <see cref="BertEncoder{TModel, TWeight}.Forward(int[])"/>).
     /// </summary>
     public ReverseGradTensor<TModel> Forward(int[] inputIds)
     {
@@ -757,11 +757,12 @@ public static class MiniLMTokenizer
     }
 
     /// <summary>
-    /// Executes encode.
+    /// Encodes text into token IDs, attention mask, and sequence length.
     /// </summary>
-    /// <param name="TokenIds">The token ids.</param>
-    /// <param name="AttentionMask">The attention mask.</param>
-    /// <param name="SeqLen">The seq len.</param>
+    /// <param name="tokenizer">The tokenizer to use.</param>
+    /// <param name="text">The input text.</param>
+    /// <param name="maxLen">Maximum sequence length.</param>
+    /// <returns>The encoded token IDs, attention mask, and sequence length.</returns>
     public static (float[] TokenIds, float[] AttentionMask, int SeqLen) Encode(
         Microsoft.ML.Tokenizers.BertTokenizer tokenizer,
         string text,
@@ -799,10 +800,12 @@ public static class MiniLMTokenizer
     }
 
     /// <summary>
-    /// Executes tokenize with mask.
+    /// Tokenizes text and returns the input tensor and optional attention mask tensor.
     /// </summary>
-    /// <param name="Input">The input.</param>
-    /// <param name="Mask">The mask.</param>
+    /// <param name="tokenizer">The tokenizer to use.</param>
+    /// <param name="text">The input text.</param>
+    /// <param name="maxLen">Maximum sequence length.</param>
+    /// <returns>The input tensor and optional attention mask tensor.</returns>
     public static (ReverseGradTensor<float> Input, ReverseGradTensor<float>? Mask) TokenizeWithMask(
         Microsoft.ML.Tokenizers.BertTokenizer tokenizer,
         string text,
@@ -919,7 +922,7 @@ public static class MiniLMEmbeddingGenerator
 public sealed class BertSelfAttention<T> : BertSelfAttention<T, T> where T : struct, IFloatingPointIeee754<T>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="BertSelfAttention"/> class.
+    /// Initializes a new instance of the <see cref="BertSelfAttention{TModel, TWeight}"/> class.
     /// </summary>
     /// <param name="embedDim">The embed dim.</param>
     /// <param name="numHeads">The num heads.</param>
@@ -933,7 +936,7 @@ public sealed class BertSelfAttention<T> : BertSelfAttention<T, T> where T : str
 public sealed class BertLayer<T> : BertLayer<T, T> where T : struct, IFloatingPointIeee754<T>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="BertLayer"/> class.
+    /// Initializes a new instance of the <see cref="BertLayer{TModel, TWeight}"/> class.
     /// </summary>
     /// <param name="hiddenSize">The hidden size.</param>
     /// <param name="intermediateSize">The intermediate size.</param>
@@ -949,13 +952,13 @@ public sealed class BertLayer<T> : BertLayer<T, T> where T : struct, IFloatingPo
 public sealed class BertEncoder<T> : BertEncoder<T, T> where T : struct, IFloatingPointIeee754<T>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="BertEncoder"/> class.
+    /// Initializes a new instance of the <see cref="BertEncoder{TModel, TWeight}"/> class.
     /// </summary>
     /// <param name="config">The config.</param>
     /// <param name="includeTokenTypeEmbedding">The include token type embedding.</param>
     public BertEncoder(BertConfig config, bool includeTokenTypeEmbedding = true) : base(config, includeTokenTypeEmbedding) { }
     /// <summary>
-    /// Initializes a new instance of the <see cref="BertEncoder"/> class.
+    /// Initializes a new instance of the <see cref="BertEncoder{TModel, TWeight}"/> class.
     /// </summary>
     /// <param name="config">The config.</param>
     /// <param name="includeTokenTypeEmbedding">The include token type embedding.</param>
@@ -969,7 +972,7 @@ public sealed class BertEncoder<T> : BertEncoder<T, T> where T : struct, IFloati
 public sealed class MiniLMDistilled<T> : MiniLMDistilled<T, T> where T : struct, IFloatingPointIeee754<T>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="MiniLMDistilled"/> class.
+    /// Initializes a new instance of the <see cref="MiniLMDistilled{TModel, TWeight}"/> class.
     /// </summary>
     /// <param name="config">The config.</param>
     public MiniLMDistilled(BertConfig config) : base(config) { }

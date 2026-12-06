@@ -8,7 +8,7 @@ public enum BudgetEnforcement
 {
     /// <summary>
     /// Budget is tracked by <see cref="StreamingBudgetTracker"/> and a
-    /// <see cref="PerformanceWarning"/> is emitted when accumulated memory exceeds
+    /// <see cref="Diagnostics.PerformanceWarning"/> is emitted when accumulated memory exceeds
     /// the threshold. Reads are never blocked. Default for backward compatibility.
     /// </summary>
     Advisory = 0,

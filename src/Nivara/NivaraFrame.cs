@@ -339,7 +339,7 @@ public sealed class NivaraFrame : IFrame, IEquatable<NivaraFrame>, IEnumerable<N
     /// <summary>
     /// Creates a QueryFrame from an existing NivaraFrame for lazy query operations.
     /// The returned frame is backed by a non-chunked in-memory source, so
-    /// <see cref="Query.QueryFrame.AsStream"/> yields a single frame.
+    /// <see cref="Query.QueryFrame.AsStream(int, System.Threading.CancellationToken)"/> yields a single frame.
     /// The QueryFrame is a non-owning view: disposing it (or any collected result)
     /// never disposes this frame's columns. Results share backing storage zero-copy.
     /// </summary>
@@ -853,6 +853,7 @@ public sealed class NivaraFrame : IFrame, IEquatable<NivaraFrame>, IEnumerable<N
     /// </summary>
     /// <param name="name">The name of the new column</param>
     /// <param name="column">The column to add</param>
+    /// <param name="ownsColumn">Whether the new frame takes ownership of <paramref name="column"/>.</param>
     /// <returns>A new NivaraFrame with the additional column</returns>
     /// <exception cref="ArgumentException">Thrown when the column name already exists or column length doesn't match</exception>
     public NivaraFrame WithColumn(string name, IColumn column, bool ownsColumn = true)
@@ -1426,14 +1427,11 @@ public sealed class NivaraFrame : IFrame, IEquatable<NivaraFrame>, IEnumerable<N
     }
 
     /// <summary>
-    /// Determines whether the specified object is equal to the current frame
-    /// </summary>
-    /// <param name="obj">The object to compare</param>
-    /// <returns>True if the objects are equal, false otherwise</returns>
-    /// <summary>
     /// Determines whether this frame is structurally equal to another frame
     /// (column names in order, schema including metadata, and per-column contents).
     /// </summary>
+    /// <param name="other">The frame to compare.</param>
+    /// <returns><c>true</c> if the frames are structurally equal; otherwise, <c>false</c>.</returns>
     public bool Equals(NivaraFrame? other)
     {
         if (other is null)

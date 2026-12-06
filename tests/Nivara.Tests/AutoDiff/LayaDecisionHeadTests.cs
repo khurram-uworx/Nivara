@@ -41,7 +41,7 @@ public class LayaDecisionHeadTests
 
     /// <summary>
     /// A synthetic checkpoint laid out exactly as the real one, at a width small enough for a unit
-    /// test. Going through <see cref="LayaDecisionHead{T}.LoadWeights{TModel, TWeight}"/> rather than
+    /// test. Going through <see cref="LayaDecisionHead{TModel, TWeight}.LoadWeights"/> rather than
     /// poking fields means these tests also pin the checkpoint key names and the fused QKV slicing.
     /// </summary>
     static Dictionary<string, (float[], int[])> SyntheticTensors(

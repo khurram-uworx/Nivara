@@ -116,7 +116,7 @@ public static class NivaraParquetReader
     /// <summary>
     /// Creates a lazy query frame that scans a Parquet file without immediately reading it.
     /// The frame supports chunked streaming at row-group boundaries via
-    /// <see cref="QueryFrame.AsStream"/> and fluent query chains (Filter/Select/Sort/...).
+    /// <see cref="QueryFrame.AsStream(int, System.Threading.CancellationToken)"/> and fluent query chains (Filter/Select/Sort/...).
     /// Prefer <see cref="ScanQuery{T}"/> for typed row queries.
     /// </summary>
     /// <remarks>

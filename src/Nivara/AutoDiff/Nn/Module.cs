@@ -152,7 +152,7 @@ public abstract class Module<T> : IDisposable where T : struct, IFloatingPointIe
     /// Registers parameters whose element type differs from the module's compute
     /// type <typeparamref name="T"/> (for example BF16/Half weights inside a
     /// <c>Module&lt;float&gt;</c>). They are owned for disposal and enumerated
-    /// separately from <see cref="GetParameters"/>. These parameters are non-trainable
+    /// separately from <see cref="GetParameters()"/>. These parameters are non-trainable
     /// mixed storage; for trainable native weights use
     /// <see cref="RegisterTrainableMixedParameters{TWeight}"/>.
     /// </summary>
@@ -170,7 +170,7 @@ public abstract class Module<T> : IDisposable where T : struct, IFloatingPointIe
     /// Registers trainable mixed-dtype parameters. Each parameter owns an authoritative
     /// <typeparamref name="T"/> master (optimizer-facing) and a synced native
     /// <typeparamref name="TWeight"/> storage tensor. Masters are included in
-    /// <see cref="GetParameters"/> / <see cref="Parameters"/> so existing optimizers can step
+    /// <see cref="GetParameters()"/> / <see cref="Parameters()"/> so existing optimizers can step
     /// them as normal <typeparamref name="T"/> parameters.
     /// </summary>
     /// <typeparam name="TWeight">The native storage element type.</typeparam>
@@ -257,7 +257,7 @@ public abstract class Module<T> : IDisposable where T : struct, IFloatingPointIe
 
     /// <summary>
     /// Gets the registered trainable mixed-dtype parameters in this module tree. These parameters
-    /// have authoritative <typeparamref name="T"/> masters (included in <see cref="GetParameters"/>)
+    /// have authoritative <typeparamref name="T"/> masters (included in <see cref="GetParameters()"/>)
     /// and synced native storage tensors.
     /// </summary>
     public IReadOnlyList<ITrainableMixedParameter> GetTrainableMixedParameters()

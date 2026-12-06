@@ -77,6 +77,7 @@ public sealed class Gpt2BpeTokenizer
     /// <param name="mergesPath">Path to merges.txt</param>
     /// <param name="unkToken">Unknown-token string (must be a known token); defaults to &lt;|endoftext|&gt;</param>
     /// <param name="tokenizerJsonPath">Optional path to tokenizer.json whose added tokens are merged in</param>
+    /// <param name="normalizeNfc">Optional override for NFC normalization behavior.</param>
     public Gpt2BpeTokenizer(
         string vocabPath,
         string mergesPath,

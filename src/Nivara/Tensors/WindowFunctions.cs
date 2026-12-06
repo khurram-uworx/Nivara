@@ -9,7 +9,7 @@ namespace Nivara.Tensors;
 /// <para>
 /// Nulls follow the project's explicit null-mask model. Rolling and cumulative aggregates
 /// ignore nulls by default and gate output on a minimum valid count; an optional
-/// <paramref name="nullHandler"/> replaces each null so it participates in the computation.
+/// <c>nullHandler</c> replaces each null so it participates in the computation.
 /// </para>
 /// </summary>
 static class WindowFunctions

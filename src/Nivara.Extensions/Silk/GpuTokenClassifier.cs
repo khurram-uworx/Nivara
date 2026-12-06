@@ -213,13 +213,9 @@ public sealed class GpuTokenClassifier : IDisposable
     public float[] ExportFc2Bias() { ThrowIfDisposed(); var a = new float[fc2Bias.Length]; Array.Copy(fc2Bias, a, a.Length); return a; }
 
     /// <summary>
-    /// Executes export cpu layout.
+    /// Exports the classifier weights in CPU layout.
     /// </summary>
-    /// <param name="Embedding">The embedding.</param>
-    /// <param name="Fc1W">The fc1 w.</param>
-    /// <param name="Fc1B">The fc1 b.</param>
-    /// <param name="Fc2W">The fc2 w.</param>
-    /// <param name="Fc2B">The fc2 b.</param>
+    /// <returns>The embedding, fc1 weight/bias, and fc2 weight/bias arrays in CPU layout.</returns>
     public (float[] Embedding, float[] Fc1W, float[] Fc1B, float[] Fc2W, float[] Fc2B) ExportCpuLayout()
     {
         ThrowIfDisposed();

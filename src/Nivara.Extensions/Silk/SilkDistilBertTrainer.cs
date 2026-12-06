@@ -316,7 +316,7 @@ public sealed partial class SilkDistilBertTrainer : IDisposable
 
     /// <summary>
     /// Runs the training forward on a batch and returns the <c>[batch, numClasses]</c> logits. The
-    /// per-layer intermediates stay resident for the matching <see cref="Backward"/> call, so this is
+    /// per-layer intermediates stay resident for the matching <see cref="Backward(int, int, System.ReadOnlySpan{float})"/> call, so this is
     /// the first half of one training step rather than a pure inference entry point — use
     /// <see cref="SilkBertEncoderRunner"/> for inference.
     /// </summary>
@@ -432,7 +432,7 @@ public sealed partial class SilkDistilBertTrainer : IDisposable
 
     /// <summary>
     /// Runs the reverse chain over the activations the last <see cref="Forward"/> left resident and
-    /// leaves every parameter gradient in its device buffer. <paramref name="dLogits"/> is the
+    /// leaves every parameter gradient in its device buffer. <paramref name="dLogitsSpan"/> is the
     /// already batch-averaged <c>[batch, numClasses]</c> softmax-cross-entropy gradient, so no pass
     /// here scales by the batch size.
     /// </summary>

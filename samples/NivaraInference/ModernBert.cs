@@ -66,7 +66,7 @@ public static partial class ModernBert
     /// <summary>
     /// The GPU benchmark's default rows, which run past the CPU path's
     /// <see cref="ModernBertMasks.MaxDenseLength"/> on purpose — see
-    /// <see cref="BenchmarkGpu"/>, where the 4096 row is the evidence that the GPU path carries
+    /// <c>BenchmarkGpu</c>, where the 4096 row is the evidence that the GPU path carries
     /// the band inside the kernel and so has no such allocation to run out of.
     /// </summary>
     static readonly int[] GpuBenchmarkSeqLengths = [128, 512, 2048, 4096];

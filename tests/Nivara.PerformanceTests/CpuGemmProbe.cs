@@ -34,7 +34,7 @@ namespace Nivara.PerformanceTests;
 ///    horizontal reductions of length 1024 instead of holding an output tile in
 ///    registers across the K loop.
 ///
-/// Leg 3 (<see cref="Blocked"/>) is the shape that fact 3 implies: <c>Parallel.For</c>
+/// Leg 3 (<see cref="Leg.Blocked"/>) is the shape that fact 3 implies: <c>Parallel.For</c>
 /// over disjoint output rows, JB output columns accumulated in register-resident
 /// <see cref="Vector{T}"/>s across the whole K loop, storing only at the end. It also
 /// drops the two per-call preps the in-tree path pays — a full <c>RentCopy</c> of A
@@ -90,7 +90,7 @@ internal static class CpuGemmProbe
         BlasNt,
 
         /// <summary>
-        /// The integration candidate: Nivara owns the parallelism (<see cref="Parallel.For{TResult}(int, Func{int, TResult})"/>
+        /// The integration candidate: Nivara owns the parallelism (<c>Parallel.For</c>
         /// over row blocks) and every call into OpenBLAS is single-threaded. Two pools on one machine
         /// oversubscribe, and OpenBLAS's own pool is the one that misbehaves here.
         /// </summary>

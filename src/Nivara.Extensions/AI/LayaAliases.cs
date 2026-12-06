@@ -8,7 +8,7 @@ namespace Nivara.AI;
 public sealed class LayaHeadLayer<T> : LayaHeadLayer<T, T> where T : struct, IFloatingPointIeee754<T>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="LayaHeadLayer"/> class.
+    /// Initializes a new instance of the <see cref="LayaHeadLayer{TModel, TWeight}"/> class.
     /// </summary>
     /// <param name="hiddenSize">The hidden size.</param>
     /// <param name="intermediateSize">The intermediate size.</param>
@@ -24,7 +24,7 @@ public sealed class LayaHeadLayer<T> : LayaHeadLayer<T, T> where T : struct, IFl
 public sealed class LayaDecisionHead<T> : LayaDecisionHead<T, T> where T : struct, IFloatingPointIeee754<T>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="LayaDecisionHead"/> class.
+    /// Initializes a new instance of the <see cref="LayaDecisionHead{TModel, TWeight}"/> class.
     /// </summary>
     /// <param name="hiddenSize">The hidden size.</param>
     /// <param name="headLayerCount">The head layer count.</param>

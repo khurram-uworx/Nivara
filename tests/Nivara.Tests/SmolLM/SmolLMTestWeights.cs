@@ -6,7 +6,7 @@ namespace Nivara.Tests.SmolLM;
 /// <summary>
 /// Test-owned synthetic SmolLM smoke weights for Silk/OpenCL BF16 parity. Uses a
 /// shallow, deterministic configuration (2 layers) so the cached-decode parity test
-/// does not depend on <see cref="NivaraInference.Qwen"/> sample internals or a
+/// does not depend on <c>NivaraInference.Qwen</c> sample internals or a
 /// multi-GB checkpoint. Precision/scale choices are owned here, mirroring
 /// <see cref="Nivara.Tests.Qwen.QwenTestWeights"/>. Geometry keeps the real SmolLM-135M widths
 /// (hidden 576 / 9 heads / 3 kv heads / inter 1536) so the non-whole-group gemv

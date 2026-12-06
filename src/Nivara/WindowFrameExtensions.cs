@@ -24,7 +24,7 @@ public static partial class NivaraFrameExtensions
     /// and can be reused across multiple window methods.
     /// </summary>
     /// <param name="frame">The source frame (unused by the builder; present for API discoverability)</param>
-    /// <returns>An empty window specification to be configured via <see cref="WindowSpec.PartitionBy"/> and <see cref="WindowSpec.OrderBy"/></returns>
+    /// <returns>An empty window specification to be configured via <see cref="WindowSpec.PartitionBy"/> and <see cref="WindowSpec.OrderBy(SortKey[])"/></returns>
     /// <remarks>Added as part of issue #162 Over/WindowSpec builder delivery.</remarks>
     public static WindowSpec Over(this NivaraFrame frame)
     {

@@ -7,7 +7,7 @@ namespace Nivara.Expressions;
 /// <see cref="KernelPlan"/> over a uniform element type in a single fused pass over zero-copy leaf
 /// memory (the backing data holds <c>default(T)</c> at null positions, so no snapshot is needed),
 /// writing values and the OR'd null mask inline — no separate mask pass. JIT-monomorphized per
-/// (plan shape, <typeparamref name="T"/>). The interpreter consumes the flat post-order IR with
+/// (plan shape, <c>T</c>). The interpreter consumes the flat post-order IR with
 /// hoisted literals and leaf indices resolved once (no per-element AST walk or dictionary lookups).
 /// Primary target for null-bearing uniform generic-math plans and fallback when the
 /// expression-tree-compiled target cannot be built. Comparisons, And/Or/Not, and heterogeneous
@@ -281,7 +281,7 @@ internal static class FusedKernel
 
     /// <summary>
     /// Coerces a boxed literal to the kernel's compute type <typeparamref name="T"/> via a typed
-    /// <c>CreateChecked</c> dispatch per literal runtime type. <see cref="Convert.ChangeType"/>
+    /// <c>CreateChecked</c> dispatch per literal runtime type. <see cref="Convert.ChangeType(object?, System.Type)"/>
     /// cannot convert across the extended numeric domain (int→Half/nint/Int128/UInt128,
     /// decimal→Half/Int128, Half→double all throw); each boxed type converts through its own
     /// checked conversion instead, matching C# binary numeric promotion semantics (issue #250).

@@ -412,6 +412,10 @@ internal static class GradKernels
     /// Softmax backward: dS[i,j] = P[i,j] * (dP[i,j] - dot(P_i, dP_i)), over a row-major span with
     /// <paramref name="classCount"/> elements per row.
     /// </summary>
+    /// <param name="softmaxOutput">Row-major softmax output <c>P</c>.</param>
+    /// <param name="gradOutput">Row-major upstream gradient <c>dP</c>.</param>
+    /// <param name="output">Destination span receiving the gradient <c>dS</c>.</param>
+    /// <param name="classCount">Number of elements per row.</param>
     /// <param name="independentRows">
     /// Per-row flag where <c>true</c> means the row's input no longer depends on the original
     /// value, so its gradient is exactly zero. Required to have length

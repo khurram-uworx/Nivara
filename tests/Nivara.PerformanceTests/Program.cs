@@ -1493,7 +1493,7 @@ static class Program
 
 /// <summary>
 /// In-memory chunk-capable source used by the streaming-cancellation scenario. Cancels the
-/// run once <paramref name="cancelAfterChunks"/> chunks have been read so the token fires
+/// run once the configured chunk count has been read so the token fires
 /// deterministically mid-stream.
 /// </summary>
 sealed class PerfChunkedSource : IQuerySource

@@ -12,7 +12,7 @@ namespace Nivara.AutoDiff.Operations;
 /// Q/K/V are row-major [rows, D]; each head owns contiguous columns
 /// [h*headDim, (h+1)*headDim). Head matrices are packed once into a
 /// [numHeads, rows, headDim] contiguous layout so every matmul below feeds
-/// the SIMD <see cref="TensorsHelper.MultiplyCore{T}"/> path with zero
+/// the SIMD <c>TensorsHelper.MultiplyCore&lt;T&gt;</c> path with zero
 /// per-head transposes (QK^T uses the transposed-B layout directly).
 /// </summary>
 internal static class AttentionKernels<T> where T : struct, IFloatingPointIeee754<T>
@@ -58,14 +58,18 @@ internal static class AttentionKernels<T> where T : struct, IFloatingPointIeee75
 
     /// <summary>
     /// In-place softmax backward: dS[i,j] = P[i,j] * (dP[i,j] - dot(P_i, dP_i)).
-    /// Delegates to <see cref="GradKernels.SoftmaxGradient{T}"/> with the
+    /// Delegates to <see cref="GradKernels.SoftmaxGradient{T}(System.ReadOnlySpan{T}, System.ReadOnlySpan{T}, System.Span{T}, int, System.ReadOnlySpan{bool})"/> with the
     /// gradient span aliasing the output span (the per-row dot is computed
     /// before any write), so attention and the Softmax op share one kernel.
     /// </summary>
+    /// <param name="weights">Row-major softmax weights <c>P</c>.</param>
+    /// <param name="dS">Destination span receiving the score gradient <c>dS</c>.</param>
+    /// <param name="rows">Number of rows.</param>
+    /// <param name="cols">Number of columns per row.</param>
     /// <param name="scoreIndependentRows">
     /// Per-row flag where <c>true</c> means the row's pre-softmax score no longer depends on any
     /// input — the mask fill annihilated it — so its gradient is exactly zero. Recorded by
-    /// <see cref="ApplyMask{T}(Span{T}, ReadOnlySpan{T}, Span{Boolean}, int, int)"/> and required
+    /// <see cref="ApplyMask(System.Span{T}, System.ReadOnlySpan{T}, System.Span{bool}, int, int)"/> and required
     /// to have length <paramref name="rows"/>. Pass <c>default</c> to ignore.
     /// </param>
     /// <remarks>
@@ -341,23 +345,20 @@ internal static class AttentionKernels<T> where T : struct, IFloatingPointIeee75
     }
 
     /// <summary>
-    /// The one authoritative implementation of the mask rule, shared by the tracking and
-    /// non-tracking loops so the two cannot drift apart: a <c>-inf</c> cell is assigned
-    /// <c>-inf</c> rather than summed, every other cell is added.
-    /// </summary>
-    /// <param name="dead">
-    /// <c>true</c> when the mask annihilated the score, i.e. the stored value no longer depends
-    /// on it. Only meaningful when a score-independent row is being tracked; the rule is
-    /// <c>mask != 0 &amp;&amp; (score + mask) == mask</c>, which subsumes <c>-inf</c> without a
-    /// special case and rejects <c>NaN</c> (whose <c>==</c> is always false) so a poisoned row is
-    /// never silently reported as score-independent.
-    /// </param>
-    /// <summary>
     /// Applies the sliding-window band and the padding boundary as computed bounds rather than a
     /// materialised [rows, cols] mask: out-of-range cells become -inf and are marked dead. With
     /// <paramref name="band"/> &lt; 0 and <paramref name="validLength"/> == <paramref name="cols"/>
     /// this is a no-op. <paramref name="deadCells"/> may be empty (no tracking).
     /// </summary>
+    /// <param name="scores">Row-major score matrix to mask in place.</param>
+    /// <param name="deadCells">
+    /// Optional per-cell flags set to <c>true</c> when a mask annihilated the score, i.e. the stored
+    /// value no longer depends on it. May be empty to disable tracking.
+    /// </param>
+    /// <param name="rows">Number of rows.</param>
+    /// <param name="cols">Number of columns.</param>
+    /// <param name="band">Sliding-window band width, or a negative value to disable the band.</param>
+    /// <param name="validLength">Number of valid columns; values outside the range are masked.</param>
     public static void ApplyBounds(Span<T> scores, Span<bool> deadCells, int rows, int cols, int band, int validLength)
     {
         int vl = validLength < 0 ? cols : validLength;
@@ -395,6 +396,21 @@ internal static class AttentionKernels<T> where T : struct, IFloatingPointIeee75
         }
     }
 
+    /// <summary>
+    /// The one authoritative implementation of the mask rule, shared by the tracking and
+    /// non-tracking loops so the two cannot drift apart: a <c>-inf</c> cell is assigned
+    /// <c>-inf</c> rather than summed, every other cell is added.
+    /// </summary>
+    /// <param name="score">The unmasked score value.</param>
+    /// <param name="mask">The additive mask value.</param>
+    /// <param name="dead">
+    /// <c>true</c> when the mask annihilated the score, i.e. the stored value no longer depends
+    /// on it. Only meaningful when a score-independent row is being tracked; the rule is
+    /// <c>mask != 0 &amp;&amp; (score + mask) == mask</c>, which subsumes <c>-inf</c> without a
+    /// special case and rejects <c>NaN</c> (whose <c>==</c> is always false) so a poisoned row is
+    /// never silently reported as score-independent.
+    /// </param>
+    /// <returns>The masked score.</returns>
     static T MaskedCell(T score, T mask, out bool dead)
     {
         if (mask == T.NegativeInfinity)
@@ -617,7 +633,7 @@ internal static class AttentionKernels<T> where T : struct, IFloatingPointIeee75
     /// <em>virtual</em> GQA mapping — the cache is read strided, so no GqaRepeatKV expansion
     /// occurs and only <c>numKvHeads</c> packs of K/V are gathered (not <c>numHeads</c>).
     ///
-    /// Per head the work mirrors <see cref="ReverseGradOperations.MultiHeadAttention{T}"/>
+    /// Per head the work mirrors <see cref="ReverseGradOperations.MultiHeadAttention{T}(ReverseGradTensor{T}, ReverseGradTensor{T}, ReverseGradTensor{T}, int, T, int, int)"/>
     /// exactly: packed heads → <c>GradKernels.MatMulTransposedB</c> QK^T → scale → masked
     /// positions set to −∞ (the causal additive-mask values, folded in place) → full-row
     /// softmax → <c>GradKernels.MatMul</c> with V → scatter. The rows, scores, mask, and

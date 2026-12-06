@@ -56,63 +56,34 @@ public enum SilkLlamaLoRATarget
 public sealed class SilkLlamaLoRATrainer : IDisposable
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="Options"/> class.
+    /// Configuration options for <see cref="SilkLlamaLoRATrainer"/>.
     /// </summary>
-    /// <summary>
-    /// Represents options.
-    /// </summary>
+    /// <param name="VocabSize">Vocabulary size.</param>
+    /// <param name="HiddenDim">Hidden dimension.</param>
+    /// <param name="IntermediateDim">Intermediate feed-forward dimension.</param>
+    /// <param name="NumLayers">Number of transformer layers.</param>
+    /// <param name="NumHeads">Number of attention heads.</param>
+    /// <param name="NumKvHeads">Number of key/value heads.</param>
+    /// <param name="MaxSeqLen">Maximum sequence length.</param>
+    /// <param name="RmsNormEps">RMS normalization epsilon.</param>
+    /// <param name="RopeTheta">RoPE theta.</param>
+    /// <param name="Rank">LoRA rank.</param>
+    /// <param name="Alpha">LoRA alpha.</param>
+    /// <param name="Targets">LoRA target modules.</param>
+    /// <param name="ChunkVocab">Vocabulary chunk size.</param>
     public sealed record Options(
-        /// <summary>
-        /// Executes vocab size.
-        /// </summary>
         int VocabSize,
-        /// <summary>
-        /// Executes hidden dim.
-        /// </summary>
         int HiddenDim,
-        /// <summary>
-        /// Executes intermediate dim.
-        /// </summary>
         int IntermediateDim,
-        /// <summary>
-        /// Executes num layers.
-        /// </summary>
         int NumLayers,
-        /// <summary>
-        /// Executes num heads.
-        /// </summary>
         int NumHeads,
-        /// <summary>
-        /// Executes num kv heads.
-        /// </summary>
         int NumKvHeads,
-        /// <summary>
-        /// Executes max seq len.
-        /// </summary>
         int MaxSeqLen,
-        /// <summary>
-        /// Executes rms norm eps.
-        /// </summary>
         float RmsNormEps = 1e-6f,
-        /// <summary>
-        /// Executes rope theta.
-        /// </summary>
         float RopeTheta = 10000f,
-        /// <summary>
-        /// Executes rank.
-        /// </summary>
         int Rank = 8,
-        /// <summary>
-        /// Executes alpha.
-        /// </summary>
         float Alpha = 16f,
-        /// <summary>
-        /// Executes targets.
-        /// </summary>
         SilkLlamaLoRATarget Targets = SilkLlamaLoRATarget.Q | SilkLlamaLoRATarget.V,
-        /// <summary>
-        /// Executes chunk vocab.
-        /// </summary>
         int ChunkVocab = 8192);
 
     /// <summary>
@@ -345,10 +316,11 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
     }
 
     /// <summary>
-    /// Executes download lora weights.
+    /// Downloads LoRA weights for a target layer.
     /// </summary>
-    /// <param name="A">The a.</param>
-    /// <param name="B">The b.</param>
+    /// <param name="layerIndex">Layer index.</param>
+    /// <param name="target">LoRA target.</param>
+    /// <returns>The LoRA A and B weight arrays.</returns>
     public (float[] A, float[] B) DownloadLoraWeights(int layerIndex, SilkLlamaLoRATarget target)
     {
         ThrowIfDisposed();
@@ -358,10 +330,11 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
     }
 
     /// <summary>
-    /// Executes download lora grads.
+    /// Downloads LoRA gradients for a target layer.
     /// </summary>
-    /// <param name="GradA">The grad a.</param>
-    /// <param name="GradB">The grad b.</param>
+    /// <param name="layerIndex">Layer index.</param>
+    /// <param name="target">LoRA target.</param>
+    /// <returns>The LoRA A and B gradient arrays.</returns>
     public (float[] GradA, float[] GradB) DownloadLoraGrads(int layerIndex, SilkLlamaLoRATarget target)
     {
         ThrowIfDisposed();
