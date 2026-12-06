@@ -226,11 +226,7 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
 
     static void MultiplyInPlaceDevice(SilkRuntime rt, nint a, nint b, nint dst, int n)
     {
-        // No dedicated multiply kernel wired; small CPU fallback.
-        var aa = rt.Download(a, n);
-        var bb = rt.Download(b, n);
-        for (int i = 0; i < n; i++) aa[i] *= bb[i];
-        rt.Upload(dst, aa);
+        SilkLauncher.Mul(rt, a, b, dst, n);
     }
 
     static void ScaleInPlaceDevice(SilkRuntime rt, nint x, float scalar, int n)

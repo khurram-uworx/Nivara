@@ -950,6 +950,16 @@ internal static class SilkLauncher
         Linear(runtime, SilkKernels.Scale, n);
     }
 
+    /// <summary>Elementwise multiply: <c>y[i] = a[i] * b[i]</c>.</summary>
+    public static void Mul(SilkRuntime runtime, nint a, nint b, nint y, int n)
+    {
+        runtime.SetBuffer(SilkKernels.Mul, 0, a);
+        runtime.SetBuffer(SilkKernels.Mul, 1, b);
+        runtime.SetBuffer(SilkKernels.Mul, 2, y);
+        runtime.SetUInt32(SilkKernels.Mul, 3, (uint)n);
+        Linear(runtime, SilkKernels.Mul, n);
+    }
+
     /// <summary>Fused LoRA epilogue (issue #1462): <c>y[i] += x[i] * scale</c>. Replaces Scale+Add.</summary>
     public static void AddScaled(SilkRuntime runtime, nint x, nint y, float scale, int n)
     {

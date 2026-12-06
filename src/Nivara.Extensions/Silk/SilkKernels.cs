@@ -247,6 +247,7 @@ internal static class SilkKernels
     public const string ChunkedCrossEntropyMaxSumExp = "chunked_cross_entropy_max_sumexp";
     public const string ChunkedCrossEntropyBackwardChunk = "chunked_cross_entropy_backward_chunk";
     public const string Scale = "scale";
+    public const string Mul = "mul";
     public const string AddScaled = "add_scaled";
 
     // Rag-learn fused late-fusion helpers (#915 follow-up).
@@ -282,6 +283,7 @@ internal static class SilkKernels
         ChunkedCrossEntropyMaxSumExp,
         ChunkedCrossEntropyBackwardChunk,
         Scale,
+        Mul,
         AddScaled,
         Conv2dBackwardWeight, Conv2dBackwardInput, Conv2dBackwardBias, AdamUpdate, AdamUpdateBf16,
         FusionForward, FusionWgrad,
@@ -3938,6 +3940,18 @@ internal static class SilkKernels
             uint idx = get_global_id(0);
             if (idx >= n) return;
             y[idx] = x[idx] * s;
+        }
+
+        /* y[i] = a[i] * b[i]. Elementwise multiply. */
+        __kernel void mul(
+            __global const float* a,
+            __global const float* b,
+            __global float* y,
+            const uint n)
+        {
+            uint idx = get_global_id(0);
+            if (idx >= n) return;
+            y[idx] = a[idx] * b[idx];
         }
 
         /* y[i] += x[i] * scale. Fused LoRA epilogue (issue #1462): replaces Scale+Add. */
