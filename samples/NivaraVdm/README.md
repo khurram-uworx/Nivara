@@ -22,6 +22,10 @@ dotnet run --project samples/NivaraVdm -c Release -- --no-serve
 dotnet run --project samples/NivaraVdm -c Release
 ```
 
+Embedder selection (printed at startup):
+- If MiniLM weights exist at `samples/data/minilm` (`model.safetensors`), the sample loads **MiniLM CPU/native** and **MiniLM Silk/OpenCL** (via Nivara) and runs the VDM demo with both.
+- If weights are missing or a backend is unavailable, it falls back to the deterministic `HashEmbeddingGenerator` (no weights) and prints the reason.
+
 Example request (while server is running):
 
 ```bash

@@ -26,7 +26,7 @@ public sealed class OutcomeRecord
     [VectorStoreData]
     public string Profile { get; set; } = string.Empty;
 
-    [VectorStoreVector(dimensions: 64)]
+    [VectorStoreVector(dimensions: 384)]
     public ReadOnlyMemory<float> Vector { get; set; }
 }
 

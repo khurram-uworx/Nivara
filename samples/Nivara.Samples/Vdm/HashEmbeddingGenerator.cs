@@ -9,7 +9,7 @@ namespace Nivara.Samples.Vdm;
 /// Produces stable unit vectors from text so the sample runs with no model weights.
 /// Replace with MiniLM/Gemma2/any IEmbeddingGenerator&lt;string,Embedding&lt;float&gt;&gt; in real use.
 /// </summary>
-public sealed class HashEmbeddingGenerator(int dimensions = 64, string modelName = "nivara-hash-v1")
+public sealed class HashEmbeddingGenerator(int dimensions = 384, string modelName = "nivara-hash-v1")
     : IEmbeddingGenerator<string, Embedding<float>>
 {
     public EmbeddingGeneratorMetadata Metadata { get; } = new("NivaraVdm.Hash", defaultModelId: modelName, defaultModelDimensions: dimensions);

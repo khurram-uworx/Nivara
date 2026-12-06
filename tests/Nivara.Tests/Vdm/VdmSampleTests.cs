@@ -11,7 +11,7 @@ public class VdmSampleTests
     [Test]
     public async Task HashEmbeddingGenerator_SameText_ProducesDeterministicUnitVector()
     {
-        using var generator = new HashEmbeddingGenerator(dimensions: 64);
+        using var generator = new HashEmbeddingGenerator(dimensions: 384);
 
         var a = (await generator.GenerateAsync(["billing refund payment"])).Single().Vector.ToArray();
         var b = (await generator.GenerateAsync(["billing refund payment"])).Single().Vector.ToArray();
@@ -24,9 +24,9 @@ public class VdmSampleTests
     [Test]
     public void VdmLinearChoiceHead_Train_PredictsLabeledOption()
     {
-        using var generator = new HashEmbeddingGenerator(dimensions: 64);
+        using var generator = new HashEmbeddingGenerator(dimensions: 384);
         var options = new[] { "account", "billing", "shipping" };
-        using var head = new VdmLinearChoiceHead(64, options, learningRate: 0.05f);
+        using var head = new VdmLinearChoiceHead(384, options, learningRate: 0.05f);
 
         var examples = new List<LabeledExample>
         {
@@ -50,7 +50,7 @@ public class VdmSampleTests
     [Test]
     public async Task OutcomeStore_NearestOutcome_ReturnsEvidencePerOption()
     {
-        const int dimensions = 64;
+        const int dimensions = 384;
         using var embedder = new HashEmbeddingGenerator(dimensions);
         var profile = new EmbeddingProfile("nivara-hash-v1", "test", dimensions, "text-bag");
         var vectorStore = new InMemoryVectorStore(new() { EmbeddingGenerator = embedder });
