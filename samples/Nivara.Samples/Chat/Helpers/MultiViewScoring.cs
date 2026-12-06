@@ -198,7 +198,7 @@ public static class MultiViewScoring
     /// <summary>
     /// Lands the chunks, their four vectors and the Content/Title coherence as one frame. All four
     /// vector columns are reference-type <c>float[]</c> columns, so they must arrive in one
-    /// <see cref="NivaraFrame.Create((string, IColumn)[])"/> call: <c>WithColumn</c> rejects
+    /// <c>NivaraFrame.Create((string, IColumn)[])</c> call: <c>WithColumn</c> rejects
     /// <c>float[]</c>.
     /// </summary>
     public static NivaraFrame BuildFrame(

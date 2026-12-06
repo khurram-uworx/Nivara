@@ -7,7 +7,7 @@ namespace Nivara.Tests.Gpu;
 /// <summary>
 /// Parity gate for the true BF16 DistilBERT trainer (#1135): forward logits and parameter
 /// gradients must agree with the F32 trainer on the tiny DistilBERT shape within the documented
-/// narrow bound (maxAbs <= 1e-2 * (1+|reference|)).
+/// narrow bound (<c>maxAbs &lt;= 1e-2 * (1+|reference|)</c>).
 /// </summary>
 [Category("Gpu")]
 public sealed class SilkDistilBertTrainerBf16ParityTests

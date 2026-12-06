@@ -7,7 +7,7 @@ namespace Nivara.Tests.Gpu;
 /// <summary>
 /// Parity gate for the true BF16 Laya head trainer: forward logits and parameter
 /// gradients must agree with the F32 trainer on the tiny seeded fixture within the documented
-/// narrow bound (maxAbs <= 1e-2 * (1+|reference|)).
+/// narrow bound (<c>maxAbs &lt;= 1e-2 * (1+|reference|)</c>).
 /// </summary>
 [Category("Gpu")]
 public sealed class SilkLayaHeadTrainerBf16ParityTests
