@@ -18,6 +18,7 @@
     <Project Path="samples/NivaraInference/NivaraInference.csproj" />
     <Project Path="samples/NivaraTimeSeries/NivaraTimeSeries.csproj" />
     <Project Path="samples/NivaraVAE/NivaraVAE.csproj" />
+    <Project Path="samples/NivaraVdm/NivaraVdm.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">
     <File Path=".editorconfig" />
