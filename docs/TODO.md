@@ -120,7 +120,7 @@ Source: `google/embeddinggemma-2` (Hugging Face) `config.json` + safetensors hea
   - [x] `SilkEmbeddingGemma2TextRunner` hybrid device runner (weight upload/buffers; GEMM+RMSNorm+RoPE+GQA attention+gelu_tanh on OpenCL; small glue/mean-pool/L2 on CPU)
   - [x] Session opens real `SilkRuntime` (OpenCL required; CPU runner remains `EmbeddingGemma2CpuSession`)
   - [x] CPU-vs-Silk parity test added (`tests/Nivara.Tests/Gpu/SilkEmbeddingGemma2ParityTests.cs`, Gpu category; skips when no OpenCL)
-  - [ ] Verify on real OpenCL device/checkpoint and fix any layout/kernel mismatches (not runnable in this environment)
-  - [ ] Record real-device Silk perf after parity verified (correctness gate separate from perf)
+  - [x] Verify on real OpenCL device/checkpoint (Intel(R) Graphics): `SilkEmbeddingGemma2ParityTests` passed; real EmbeddingGemma-2-270m checkpoint Silk/OpenCL hybrid vs CPU pooled output matched (cosine matrix identical to 4dp, first8/norm within 1e-6 on 4-sentence smoke).
+  - [x] Record real-device Silk perf after parity verified (correctness gate separate from perf): 2026-06-12 Intel(R) Graphics, 4 short sentences/13-17 tokens, 3 iters — CPU ~6291 ms/sentence, Silk/OpenCL hybrid ~1129 ms/sentence, Python/Torch float32 CPU ~46 ms/sentence single (~107 ms batch-of-4).
 - Follow-ups remain recorded here (open with concrete details after implementation): per-head RMSNorm / mean-pool / L2-norm / elementwise multiply-scale as device kernels (currently CPU glue), real-checkpoint evidence artifact/gate, broader SampleArgs adoption.
 - [x] Last step docs updated (`docs/DECISION-MODELS.md`, `docs/SILK.md`, `docs/SILK-PARITY.md`, `samples/NivaraInference/README.md`, `samples/NivaraVdm/README.md`).

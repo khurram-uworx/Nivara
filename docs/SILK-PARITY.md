@@ -134,7 +134,7 @@ Sources: `samples/NivaraChat/README.md`, `samples/NivaraChat` code symbols (Silk
 
 ## Known gap (active)
 
-- **EmbeddingGemma-2 text embedder (#1696):** `Nivara.Silk.SilkEmbeddingGemma2Session` / `SilkEmbeddingGemma2TextRunner` now run a hybrid OpenCL path (real `SilkRuntime` required): GEMM/RMSNorm/RoPE/bidirectional GQA attention/GELU-tanh execute via Silk kernels; embedding lookup, PLE slice/norm glue, per-head RMSNorm application, elementwise multiply/scale, masked mean-pool, and L2-norm remain CPU-side for correctness-first bring-up. Pooled 768-dim API only. CPU↔device parity test exists (`SilkEmbeddingGemma2ParityTests`, `Gpu` category); real-device parity/perf evidence remains a follow-up (tracked in `docs/TODO.md` until issue is opened).
+- **EmbeddingGemma-2 text embedder (#1696):** `Nivara.Silk.SilkEmbeddingGemma2Session` / `SilkEmbeddingGemma2TextRunner` now run a hybrid OpenCL path (real `SilkRuntime` required): GEMM/RMSNorm/RoPE/bidirectional GQA attention/GELU-tanh execute via Silk kernels; embedding lookup, PLE slice/norm glue, per-head RMSNorm application, elementwise multiply/scale, masked mean-pool, and L2-norm remain CPU-side for correctness-first bring-up. Pooled 768-dim API only. CPU↔device parity test exists (`SilkEmbeddingGemma2ParityTests`, `Gpu` category) and passed on real OpenCL (Intel iGPU); real-checkpoint smoke parity also matched CPU (cosine matrix identical to 4dp). Initial local perf (2026-06-12, Intel iGPU, 4 short sentences/3 iters): CPU ref ~6291 ms/sentence, Silk hybrid ~1129 ms/sentence, Python/Torch float32 CPU ~46 ms/sentence single — Torch gap remains (CPU glue / no fused pooled kernels). Tracked in `docs/TODO.md` until issue is opened.
 
 ## References
 

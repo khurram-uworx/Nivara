@@ -564,6 +564,8 @@ set "LEG_INNER_RC=%RC%"
 popd
 exit /b %LEG_INNER_RC%
 
-REM Future (post-#1696 correctness): EmbeddingGemma-2 Python-vs-Nivara perf (record only after correctness verified)
+REM EmbeddingGemma-2 (#1696) - correctness verified (CPU ref matches HF raw; Silk/OpenCL hybrid parity on Intel iGPU). Record perf after device parity:
 REM python samples/NivaraInference/python/embeddinggemma2_compare.py --model-dir samples/data/embeddinggemma2
+REM dotnet run --project samples/NivaraInference -c Release --no-launch-profile -- embeddinggemma2 benchmark
+REM dotnet run --project samples/NivaraInference -c Release --no-launch-profile -- embeddinggemma2 benchmark --silk
 REM dotnet run --project samples/NivaraVdm -c Release --no-launch-profile -- --no-serve --embedder embeddinggemma2 --model-dir samples/data/embeddinggemma2

@@ -4927,7 +4927,7 @@ class Program
     static int RunEmbeddingGemma2(string modelDir, bool useSilk, bool benchmark, int warmup, int iterations)
     {
         Console.WriteLine("=== EmbeddingGemma-2-270m (text) ===");
-        Console.WriteLine($"Mode: {(useSilk ? "Silk-path (CPU math; OpenCL kernels follow-up)" : "CPU")}");
+        Console.WriteLine($"Mode: {(useSilk ? "Silk/OpenCL hybrid (device kernels + CPU glue)" : "CPU")}");
         Console.WriteLine($"Model dir: {modelDir}");
         Console.WriteLine();
 
