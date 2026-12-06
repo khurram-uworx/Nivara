@@ -1719,3 +1719,34 @@ virtual Nivara.AutoDiff.Training.TrainingLoop<T>.OnEpochEnd(int epoch, Nivara.Au
 virtual Nivara.AutoDiff.Training.TrainingLoop<T>.OnEpochStart(int epoch) -> void
 virtual Nivara.Exceptions.DataFrameException.GetDetailedContext() -> string!
 virtual Nivara.Expressions.ColumnExpression.ResultType.get -> System.Type!
+Nivara.IO.NivaraFrameNvzExtensions
+Nivara.IO.NivaraNvzReader
+Nivara.IO.NivaraReadOptions
+Nivara.IO.NivaraReadOptions.NivaraReadOptions() -> void
+Nivara.IO.NivaraReadOptions.SelectedColumns.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Nivara.IO.NivaraReadOptions.SelectedColumns.set -> void
+Nivara.IO.NivaraReadOptions.VerifyChecksums.get -> bool
+Nivara.IO.NivaraReadOptions.VerifyChecksums.set -> void
+Nivara.IO.NivaraWriteOptions
+Nivara.IO.NivaraWriteOptions.ChecksumOnWrite.get -> bool
+Nivara.IO.NivaraWriteOptions.ChecksumOnWrite.set -> void
+Nivara.IO.NivaraWriteOptions.Compression.get -> Nivara.IO.NvzCompression
+Nivara.IO.NivaraWriteOptions.Compression.set -> void
+Nivara.IO.NivaraWriteOptions.CompressionLevel.get -> System.IO.Compression.CompressionLevel
+Nivara.IO.NivaraWriteOptions.CompressionLevel.set -> void
+Nivara.IO.NivaraWriteOptions.NivaraWriteOptions() -> void
+Nivara.IO.NivaraWriteOptions.RowGroupRows.get -> int
+Nivara.IO.NivaraWriteOptions.RowGroupRows.set -> void
+Nivara.IO.NvzCompression
+Nivara.IO.NvzCompression.Brotli = 1 -> Nivara.IO.NvzCompression
+Nivara.IO.NvzCompression.None = 0 -> Nivara.IO.NvzCompression
+static Nivara.IO.NivaraFrameNvzExtensions.LoadNivara(string! filePath, Nivara.IO.NivaraReadOptions? options = null) -> Nivara.NivaraFrame!
+static Nivara.IO.NivaraFrameNvzExtensions.LoadNivaraAsync(string! filePath, Nivara.IO.NivaraReadOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Nivara.NivaraFrame!>!
+static Nivara.IO.NivaraFrameNvzExtensions.LoadNivaraFromStream(System.IO.Stream! stream, Nivara.IO.NivaraReadOptions? options = null) -> Nivara.NivaraFrame!
+static Nivara.IO.NivaraFrameNvzExtensions.LoadNivaraFromStreamAsync(System.IO.Stream! stream, Nivara.IO.NivaraReadOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Nivara.NivaraFrame!>!
+static Nivara.IO.NivaraFrameNvzExtensions.SaveNivara(this Nivara.NivaraFrame! frame, string! filePath, Nivara.IO.NivaraWriteOptions? options = null) -> void
+static Nivara.IO.NivaraFrameNvzExtensions.SaveNivaraAsync(this Nivara.NivaraFrame! frame, string! filePath, Nivara.IO.NivaraWriteOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static Nivara.IO.NivaraFrameNvzExtensions.SaveNivaraToStream(this Nivara.NivaraFrame! frame, System.IO.Stream! stream, Nivara.IO.NivaraWriteOptions? options = null) -> void
+static Nivara.IO.NivaraFrameNvzExtensions.SaveNivaraToStreamAsync(this Nivara.NivaraFrame! frame, System.IO.Stream! stream, Nivara.IO.NivaraWriteOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static Nivara.IO.NivaraFrameNvzExtensions.ScanNivaraAsQueryFrame(string! filePath, Nivara.IO.NivaraReadOptions? options = null) -> Nivara.Query.QueryFrame!
+static Nivara.IO.NivaraNvzReader.ScanAsQueryFrame(string! filePath, Nivara.IO.NivaraReadOptions? options = null) -> Nivara.Query.QueryFrame!
