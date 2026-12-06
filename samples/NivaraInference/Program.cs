@@ -5032,7 +5032,7 @@ class Program
         int n = Math.Max(1, iterations);
         for (int i = 0; i < n; i++) foreach (var p in prep) session.Embed(p.ids, p.mask, p.ids.Length);
         sw.Stop();
-        Console.WriteLine($"Silk-path (CPU math) avg/sentence: {sw.Elapsed.TotalMilliseconds / (n * prep.Length):F1} ms ({n} iters x {prep.Length} sentences)");
+        Console.WriteLine($"Silk avg/sentence: {sw.Elapsed.TotalMilliseconds / (n * prep.Length):F1} ms ({n} iters x {prep.Length} sentences)");
     }
 
     static int RunMiniLMSimilarity(Dictionary<string, (float[] Data, int[] Shape)> tensors)
