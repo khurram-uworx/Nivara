@@ -1235,6 +1235,7 @@ Nivara.Silk.SilkBertEncoderRunner.DeviceDescription.get -> string!
 Nivara.Silk.SilkBertEncoderRunner.DeviceName.get -> string!
 Nivara.Silk.SilkBertEncoderRunner.Dispose() -> void
 Nivara.Silk.SilkBertEncoderRunner.Forward(int[]! tokenIds, float[]! attentionMask, int batch, int seqLen) -> Nivara.AI.BertEncoderGpuResult!
+Nivara.Silk.SilkBertEncoderRunner.ForwardClsPooled(int[]! tokenIds, float[]! attentionMask, int batch, int seqLen) -> float[]!
 Nivara.Silk.SilkBertEncoderRunner.SilkBertEncoderRunner(Nivara.Silk.SilkRuntime! runtime, Nivara.AI.BertConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, Nivara.AI.BertGpuNaming naming) -> void
 Nivara.Silk.SilkBertEncoderRunner.SilkBertEncoderRunner(Nivara.Silk.SilkRuntime! runtime, Nivara.AI.BertConfig! config, System.Collections.Generic.Dictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors, Nivara.AI.BertGpuNaming naming) -> void
 Nivara.Silk.SilkBertEncoderRunner.SilkBertEncoderRunner(Nivara.Silk.SilkRuntime! runtime, Nivara.AI.BertConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, Nivara.AI.BertGpuNaming naming) -> void

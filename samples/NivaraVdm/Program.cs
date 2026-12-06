@@ -61,7 +61,6 @@ var demoSw = Stopwatch.StartNew();
 var store = await BuildStoreAsync(generator, dimensions, options, seeds);
 demoSw.Stop();
 Console.WriteLine($"  store/index ({seeds.Length} seeds): {demoSw.ElapsedMilliseconds} ms");
-
 Console.WriteLine($"Query: \"{query}\"");
 var querySw = Stopwatch.StartNew();
 var queryEmbedding = await store.EmbedAsync(query);
@@ -89,16 +88,14 @@ if (args.Contains("--no-serve"))
 }
 
 // Serve with the same embedder.
-Console.WriteLine($"Serving TypeSafe endpoint using: {DescribeEmbedder(embedderName)}");
-var serveStore = store;
+Console.WriteLine($"Serving TypeSafe endpoint using: {DescribeEmbedder(embedderName)}"); var serveStore = store;
 var serveHead = head;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(serveStore);
 builder.Services.AddSingleton(serveHead);
 var app = builder.Build();
-app.MapGet("/", () => Results.Ok(new { name = "NivaraVdm", endpoint = "POST /v1/systemone", model = "nivara-vdm", embedder = DescribeEmbedder(embedderName) }));
-app.MapPost("/v1/systemone", async (HttpRequest http) =>
+app.MapGet("/", () => Results.Ok(new { name = "NivaraVdm", endpoint = "POST /v1/systemone", model = "nivara-vdm", embedder = DescribeEmbedder(embedderName) })); app.MapPost("/v1/systemone", async (HttpRequest http) =>
 {
     using var doc = await System.Text.Json.JsonDocument.ParseAsync(http.Body);
     var root = doc.RootElement;
@@ -182,7 +179,6 @@ static string DescribeEmbedder(string name) => name.ToLowerInvariant() switch
     "hash" => "HashEmbeddingGenerator (deterministic, no weights)",
     _ => name
 };
-
 
 
 static async Task<OutcomeStore> BuildStoreAsync(IEmbeddingGenerator<string, Embedding<float>> embedder, int dimensions, string[] options, (string key, string option, double outcome, string text)[] seeds)
