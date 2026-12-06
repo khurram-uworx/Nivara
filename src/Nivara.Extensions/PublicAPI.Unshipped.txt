@@ -2591,3 +2591,11 @@ virtual Nivara.AI.PartialEmbeddingRepair.Invoke(int rowIndex, float[]! values, i
 virtual Nivara.AI.SafeTensorsLoader.MappedFileReader<TResult>.Invoke(System.ReadOnlySpan<byte> buffer) -> TResult
 Nivara.AI.EmbeddingGemma2TextConfig.HiddenSizePerLayerInput.get -> int
 Nivara.AI.EmbeddingGemma2TextConfig.HiddenSizePerLayerInput.init -> void
+Nivara.AI.EmbeddingGemma2CpuSession
+Nivara.AI.EmbeddingGemma2CpuSession.Dispose() -> void
+Nivara.AI.EmbeddingGemma2CpuSession.Embed(string! text) -> float[]!
+Nivara.AI.EmbeddingGemma2CpuSession.EmbedBatch(System.Collections.Generic.IReadOnlyList<string!>! texts) -> float[]![]!
+Nivara.AI.EmbeddingGemma2CpuSession.EmbeddingDimension.get -> int
+Nivara.AI.EmbeddingGemma2CpuSession.Profile.get -> Nivara.AI.EmbeddingGemma2EmbeddingProfile!
+static Nivara.AI.EmbeddingGemma2CpuSession.Open(string! modelDir, int maxSeqLen = 512) -> Nivara.AI.EmbeddingGemma2CpuSession!
+Nivara.Silk.SilkEmbeddingGemma2Session.Profile.get -> Nivara.AI.EmbeddingGemma2EmbeddingProfile!

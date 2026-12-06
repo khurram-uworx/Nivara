@@ -15,18 +15,21 @@ NivaraVdm seeds an app-owned outcome store with past cases (text + option + outc
 ## Quick start
 
 ```bash
-# Run the end-to-end demo (seeds MEVD store, nearest_outcome, trains head, prints decisions)
-dotnet run --project samples/NivaraVdm -c Release -- --no-serve
-
-# Run demo + start the TypeSafe-compatible endpoint on http://localhost:5080
-dotnet run --project samples/NivaraVdm -c Release
+# Run the end-to-end demo (requires explicit embedder choice)
+dotnet run --project samples/NivaraVdm -c Release -- --no-serve --embedder minilm
 
 # EmbeddingGemma-2-270m text embedder (requires local weights; see #1696)
 dotnet run --project samples/NivaraVdm -c Release --no-launch-profile -- --no-serve --embedder embeddinggemma2 --model-dir samples/data/embeddinggemma2
+
+# Explicit no-weights demo (deterministic hash, not semantic)
+dotnet run --project samples/NivaraVdm -c Release -- --no-serve --embedder hash
+
+# Run demo + start the TypeSafe-compatible endpoint on http://localhost:5080
+dotnet run --project samples/NivaraVdm -c Release -- --embedder minilm
 ```
 
-Embedder selection (printed at startup):
-- `--embedder minilm` (default): loads MiniLM from `samples/data/minilm` (or `--model-dir`) via `Nivara.Samples.MiniLMEmbedder` (`useSilk: true`). Missing weights fail loudly (no silent fallback to hash).
+Embedder selection is required (`--embedder ...`):
+- `--embedder minilm` : loads MiniLM from `samples/data/minilm` (or `--model-dir`) via `Nivara.Samples.MiniLMEmbedder` (`useSilk: true`). Missing weights fail loudly (no silent fallback).
 - `--embedder embeddinggemma2 --model-dir <path>`: loads EmbeddingGemma-2-270m text via `Nivara.Samples.EmbeddingGemma2Embedder` (`IEmbeddingGenerator<string,Embedding<float>>`, pooled 768-dim vector). Missing weights fail loudly. Current path is correctness-first CPU math behind the Silk session API (OpenCL kernel acceleration is a follow-up; see #1696 / `docs/TODO.md`).
 - `--embedder hash`: deterministic no-weights embedder (explicit opt-in only).
 

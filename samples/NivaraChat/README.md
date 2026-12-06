@@ -56,7 +56,8 @@ dotnet run --project samples/NivaraChat -- --tools --ollama --text "John Smith f
 dotnet run --project samples/NivaraChat -- --critic --ollama --text "Explain quantum computing to a 5-year-old"
 
 # Embedding search (index documents, retrieve context via IEmbeddingGenerator)
-dotnet run --project samples/NivaraChat -- --embed
+dotnet run --project samples/NivaraChat -- --embed --embedder minilm
+dotnet run --project samples/NivaraChat -- --embed --embedder embeddinggemma2
 
 # RAG pipeline: chunk docs, retrieve context (Ollama optional for LLM answer)
 dotnet run --project samples/NivaraChat -- --rag --text "How does embedding search work?"
@@ -123,6 +124,8 @@ dotnet run --project samples/NivaraChat -- --qwen plain --text "The capital of F
 | `--tools` | — | Mode: LLM orchestrator calls Nivara models as AIFunction tools |
 | `--critic` | — | Mode: writer-critic loop — LLM writes, Nivara scores, retry if poor |
 | `--embed` | — | Mode: embedding search — index documents, retrieve context via `IEmbeddingGenerator` |
+| `--embedder` | minilm\|embeddinggemma2 | **Required for embedding modes** (`--embed`, `--intent`). Selects embedder backend. Missing weights fail loudly. |
+| `--embedder-model-dir` | `<path>` | Optional model directory override (defaults to `samples/data/minilm` or `samples/data/embeddinggemma2`) |
 | `--rag` | — | Mode: RAG pipeline — chunk markdown docs, retrieve via vector search, LLM generates answer |
 | `--rag-adaptive` | — | Mode: adaptive retrieval (#981) — retrieval-first flow with a local Laya decision layer that accepts or rejects the relevant chunk before answering |
 | `--rag-adaptive-eval` | — | Mode: adaptive evaluation (#983) — end-to-end loop: retrieve, decide, learn, persist, evaluate, report |

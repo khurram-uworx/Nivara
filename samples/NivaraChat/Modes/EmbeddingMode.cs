@@ -18,26 +18,18 @@ public static class EmbeddingMode
     {
         Console.WriteLine("=== NivaraChat — Embedding Search ===\n");
 
-        var minilmDir = Path.Combine(ModeHelpers.GetRepoRoot(), "samples", "data", "minilm");
-        if (!Directory.Exists(minilmDir))
-        {
-            Console.WriteLine($"MiniLM model not found at: {minilmDir}");
-            Console.WriteLine("Download model files (model.safetensors, config.json, vocab.txt) to that directory.");
-            return;
-        }
-
-        Console.WriteLine("Loading MiniLM embedding model...");
+        Console.WriteLine("Loading embedding model...");
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var generator = MiniLMEmbedder.CreateGenerator(minilmDir, ctx.UseSilk);
+        var (generator, embedderName, dims) = EmbedderFactory.Create(ctx.UseSilk);
         var metadata = generator.GetService(typeof(EmbeddingGeneratorMetadata), null) as EmbeddingGeneratorMetadata;
         sw.Stop();
-        Console.WriteLine($"  Provider:     {metadata?.ProviderName ?? "Nivara-MiniLM"}");
-        Console.WriteLine($"  Model:        {metadata?.DefaultModelId ?? "all-minilm-l6-v2"}");
-        var embedMeta = generator.GetService(typeof(EmbeddingGeneratorMetadata), null) as EmbeddingGeneratorMetadata;
-        Console.WriteLine($"  Dimensions:   {embedMeta?.DefaultModelDimensions ?? 0}");
+        Console.WriteLine($"  Embedder:     {embedderName}");
+        Console.WriteLine($"  Provider:     {metadata?.ProviderName ?? embedderName}");
+        Console.WriteLine($"  Model:        {metadata?.DefaultModelId ?? embedderName}");
+        Console.WriteLine($"  Dimensions:   {dims}");
         Console.WriteLine($"  Loaded in:    {sw.ElapsedMilliseconds} ms\n");
         BackendMatrixPrinter.Print(new BackendMatrix(
-            new ComponentBackend("embeddings", ctx.UseSilk ? "Silk (OpenCL)" : "CPU", "F32"),
+            new ComponentBackend("embeddings", embedderName, "F32"),
             new ComponentBackend("llm", "not used", "n/a"),
             [],
             new ComponentBackend("laya-encoder", "not used", "n/a"),

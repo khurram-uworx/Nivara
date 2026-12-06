@@ -13,9 +13,13 @@ public sealed class SilkEmbeddingGemma2Session : IDisposable
     readonly SilkRuntime? runtime;
     readonly SilkEmbeddingGemma2TextRunner runner;
     readonly EmbeddingGemma2TextConfig config;
+    readonly EmbeddingGemma2EmbeddingProfile profile;
 
     /// <summary>Gets the loaded text config.</summary>
     public EmbeddingGemma2TextConfig Config => config;
+
+    /// <summary>Gets the pinned embedding profile.</summary>
+    public EmbeddingGemma2EmbeddingProfile Profile => profile;
 
     /// <summary>Gets the device name.</summary>
     public string DeviceName => runtime?.DeviceName ?? "CPU (correctness-first reference path)";
@@ -26,11 +30,12 @@ public sealed class SilkEmbeddingGemma2Session : IDisposable
     /// <summary>Gets the embedding dimension.</summary>
     public int EmbeddingDimension => config.EmbeddingDim;
 
-    SilkEmbeddingGemma2Session(SilkRuntime? runtime, SilkEmbeddingGemma2TextRunner runner, EmbeddingGemma2TextConfig config)
+    SilkEmbeddingGemma2Session(SilkRuntime? runtime, SilkEmbeddingGemma2TextRunner runner, EmbeddingGemma2TextConfig config, EmbeddingGemma2EmbeddingProfile profile)
     {
         this.runtime = runtime;
         this.runner = runner;
         this.config = config;
+        this.profile = profile;
     }
 
     /// <summary>Opens a text-only session from a model directory containing config.json and model.safetensors.</summary>
@@ -50,7 +55,8 @@ public sealed class SilkEmbeddingGemma2Session : IDisposable
 
         // Correctness-first CPU-math runner (no OpenCL runtime required). Silk kernel path is follow-up.
         var runner = new SilkEmbeddingGemma2TextRunner(runtime: null!, config, tensors, maxSeqLen);
-        return new SilkEmbeddingGemma2Session(runtime: null, runner, config);
+        var profile = EmbeddingGemma2EmbeddingProfile.SearchDocument(maxSequenceLength: maxSeqLen, backend: "CPU-math (Silk API)");
+        return new SilkEmbeddingGemma2Session(runtime: null, runner, config, profile);
     }
 
     /// <summary>Embeds one tokenized input and returns a pooled vector (embeddingDim floats).</summary>

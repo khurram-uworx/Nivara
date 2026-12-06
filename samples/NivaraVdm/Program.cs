@@ -22,14 +22,16 @@ var seeds = new (string key, string option, double outcome, string text)[]
 };
 string query = "I was billed twice and need a refund";
 string repoRoot = FindRepoRoot();
-string embedderName = GetArg(args, "--embedder") ?? "minilm";
+string embedderName = SampleArgs.Require(args, "--embedder",
+    "Missing required --embedder. Choose one: --embedder embeddinggemma2 | --embedder minilm | --embedder hash (explicit). Use --model-dir to override the default samples/data/<model> location.");
 string defaultModelDir = embedderName.ToLowerInvariant() switch
 {
     "embeddinggemma2" or "embeddinggemma" or "gemma" => Path.Combine(repoRoot, "samples", "data", "embeddinggemma2"),
     "minilm" => Path.Combine(repoRoot, "samples", "data", "minilm"),
-    _ => Path.Combine(repoRoot, "samples", "data", "minilm")
+    "hash" => Path.Combine(repoRoot, "samples", "data", "minilm"),
+    _ => throw new ArgumentException($"Unknown embedder '{embedderName}'. Use --embedder embeddinggemma2|minilm|hash.")
 };
-string modelDir = GetArg(args, "--model-dir") ?? defaultModelDir;
+string modelDir = SampleArgs.Get(args, "--model-dir") ?? defaultModelDir;
 
 if (embedderName.Equals("minilm", StringComparison.OrdinalIgnoreCase))
 {
@@ -181,15 +183,7 @@ static string DescribeEmbedder(string name) => name.ToLowerInvariant() switch
     _ => name
 };
 
-static string? GetArg(string[] args, string name)
-{
-    for (int i = 0; i < args.Length - 1; i++)
-    {
-        if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
-            return args[i + 1];
-    }
-    return null;
-}
+
 
 static async Task<OutcomeStore> BuildStoreAsync(IEmbeddingGenerator<string, Embedding<float>> embedder, int dimensions, string[] options, (string key, string option, double outcome, string text)[] seeds)
 {
