@@ -145,6 +145,10 @@ internal static class DocsCoveragePins
     /// DECISION-MODELS/VDM+Inference READMEs/TODO to reflect hybrid OpenCL state; net markdown-reference
     /// count decreased by 1 (no doc link removed intentionally).
     /// Re-measured after merge with main (origin/main, includes #1700/#1698b): actual 779.
+    /// -3 for #1695: removed 3 stale markdown references to docs/TODO.md (DECISION-MODELS.md,
+    /// SILK-PARITY.md, samples/NivaraVdm/README.md); the iterative-work plan file is deleted on
+    /// completion and must not be a permanent doc reference. Net widened-scope markdown references
+    /// decreased (779 - 3 = 776).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 779;
+    internal const int ExpectedDocumentReferenceCount = 776;
 }
