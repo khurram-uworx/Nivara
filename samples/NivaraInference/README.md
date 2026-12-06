@@ -444,3 +444,12 @@ dotnet run --project samples/NivaraInference -c Release -- typesafe nivara
 dotnet run --project samples/NivaraInference -c Release -- typesafe nivara benchmark
 dotnet run --project samples/NivaraInference -c Release -- typesafe nivara verify
 ```
+
+## EmbeddingGemma-2 (reference, #1696)
+
+Correctness-first EmbeddingGemma-2-270m text embedder is wired in `samples/NivaraVdm` (`--embedder embeddinggemma2`). Current implementation is CPU-math behind `Nivara.Silk.SilkEmbeddingGemma2Session` (no OpenCL kernels yet); correctness matches HF raw `EmbeddingGemma2Model` forward (mean-pooled, L2-normalized) on a 4-sentence smoke check.
+
+Local reference perf (2026-06-12, CPU, same machine, 4 short sentences / 13-17 tokens): Python/Torch (HF transformers, float32) ~46 ms/sentence single, ~107 ms batch-of-4; Nivara CPU-math reference ~1995 ms/sentence (unoptimized scalar loops). Silk kernel path is follow-up.
+
+Python reference: `python samples/NivaraInference/python/embeddinggemma2_compare.py --model-dir samples/data/embeddinggemma2`
+

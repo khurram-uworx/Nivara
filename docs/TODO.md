@@ -110,5 +110,6 @@ Source: `google/embeddinggemma-2` (Hugging Face) `config.json` + safetensors hea
 ## Implementation notes (2026-06-12)
 - Python reference used: samples/NivaraInference/python/embeddinggemma2_compare.py (sentence-transformers path). Weights downloaded to samples/data/embeddinggemma2 (gitignored).
 - Correctness-first implementation: `SilkEmbeddingGemma2TextRunner` currently uses CPU math (validated/being validated against Python reference) behind the `SilkEmbeddingGemma2Session` API so VDM can consume the pooled-vector embedder now. OpenCL kernel acceleration (GEMM/norm/attention on device) is a follow-up.
-- PLE/embedding scaling/norm details must match Python reference before claiming correctness; perf numbers only after correctness passes.
-- Follow-ups remain recorded here (open with concrete details after implementation): CPU backport/parity/bench, real-checkpoint evidence artifact, device-kernel optimization.
+- Correctness (CPU reference): matches HF raw `EmbeddingGemma2Model` forward (same token ids, mean-pool over mask, L2-normalized) on 4-sentence smoke check. Key fix: apply per-layer `layer_scalar` after PLE block.
+- Perf (local, 2026-06-12, CPU): Torch/HF float32 ~46 ms/sentence single (~107 ms batch-of-4 padded); Nivara CPU-math reference ~1995 ms/sentence (unoptimized scalar loops). Not a Silk-kernel perf claim.
+- Follow-ups remain recorded here (open with concrete details after implementation): device-kernel Silk path (real OpenCL kernels), CPU backport/parity/bench naming cleanup, real-checkpoint evidence artifact/gate.
