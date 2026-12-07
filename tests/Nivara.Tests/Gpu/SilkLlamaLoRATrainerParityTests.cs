@@ -429,23 +429,13 @@ public sealed class SilkLlamaLoRATrainerParityTests
         {
             silk.SaveAdapterBundle(path, "qwen2.5-0.5b-instruct", "qwen");
 
-            // Load into a CPU model via the shared bundle DTO.
+            // Load into a CPU model via the canonical adapter artifact.
             var cpuModel = LlamaLoader.Load<float, float>(config, tensors);
-            var cpuAdapters = cpuModel.AttachLora(LlamaLoRATarget.Q | LlamaLoRATarget.V, rank, alpha);
-
-            var bundle = Nivara.Silk.LoraSftAdapterBundle.Load(path);
-            Assert.That(bundle.Adapters.Length, Is.EqualTo(cpuAdapters.Count));
-
-            for (int i = 0; i < cpuAdapters.Count; i++)
-            {
-                var entry = bundle.Adapters[i];
-                var aBytes = Convert.FromBase64String(entry.A);
-                var bBytes = Convert.FromBase64String(entry.B);
-                var aData = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(aBytes).ToArray();
-                var bData = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(bBytes).ToArray();
-                cpuAdapters[i].A.Tensor = Nivara.AutoDiff.ReverseGradTensor<float>.FromMatrix(aData, cpuAdapters[i].A.Tensor.Shape[0], cpuAdapters[i].A.Tensor.Shape[1], requiresGrad: true);
-                cpuAdapters[i].B.Tensor = Nivara.AutoDiff.ReverseGradTensor<float>.FromMatrix(bData, cpuAdapters[i].B.Tensor.Shape[0], cpuAdapters[i].B.Tensor.Shape[1], requiresGrad: true);
-            }
+            var artifact = Nivara.AI.LoraAdapterIO.Load(path);
+            var targets = ParseCpuTargets(artifact.Manifest.Targets);
+            var cpuAdapters = cpuModel.AttachLora(targets, artifact.Manifest.Rank, artifact.Manifest.Alpha);
+            Nivara.AI.LoraCpuApplier.Apply(cpuAdapters, artifact);
+            Assert.That(artifact.Slots.Count, Is.EqualTo(cpuAdapters.Count));
 
             // Verify the CPU adapter weights match the original Silk weights for layer 0 Q.
             var (cpuA, cpuB) = (GetTensorData(cpuAdapters[0].A.Tensor), GetTensorData(cpuAdapters[0].B.Tensor));
@@ -645,6 +635,25 @@ public sealed class SilkLlamaLoRATrainerParityTests
         var config = LlamaConfig.FromJson(File.ReadAllText(Path.Combine(modelDir, "config.json")));
         var tensors = SafeTensorsLoader.Read<float>(Path.Combine(modelDir, "model.safetensors"));
         return (config, tensors);
+    }
+
+    static LlamaLoRATarget ParseCpuTargets(IReadOnlyList<string> targets)
+    {
+        var result = LlamaLoRATarget.None;
+        foreach (var name in Nivara.AI.LoraAdapterIO.NormalizeTargets(targets))
+        {
+            result |= name switch
+            {
+                "q" => LlamaLoRATarget.Q,
+                "k" => LlamaLoRATarget.K,
+                "v" => LlamaLoRATarget.V,
+                "o" => LlamaLoRATarget.O,
+                "ffn" or "gate" or "up" or "down" => LlamaLoRATarget.FFN,
+                _ => throw new ArgumentException($"Unknown LoRA target '{name}'.")
+            };
+        }
+        if (result == LlamaLoRATarget.None) result = LlamaLoRATarget.Q | LlamaLoRATarget.V;
+        return result;
     }
 
 }

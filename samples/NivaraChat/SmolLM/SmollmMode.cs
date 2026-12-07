@@ -157,14 +157,14 @@ public static class SmollmMode
         if (!string.IsNullOrWhiteSpace(options.AdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {options.AdapterPath}...");
-            LoraAdapterLoader.Apply(model, options.AdapterPath);
+            ApplyCpuAdapter(model, options.AdapterPath);
             Console.WriteLine("  Adapter applied.");
         }
 
         if (!string.IsNullOrWhiteSpace(options.MergeAdapterPath))
         {
             Console.WriteLine($"Merging LoRA adapter from {options.MergeAdapterPath}...");
-            LoraAdapterLoader.Apply(model, options.MergeAdapterPath);
+            ApplyCpuAdapter(model, options.MergeAdapterPath);
             model.MergeAllAdapters();
             Console.WriteLine("  Adapter merged into base weights.");
         }
@@ -311,6 +311,37 @@ public static class SmollmMode
     static string GetRepoRoot()
         => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
 
+    static void ApplyCpuAdapter<TWeight>(LlamaForCausalLM<float, TWeight> model, string adapterPath)
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
+    {
+        var artifact = Nivara.AI.LoraAdapterIO.Load(adapterPath);
+        var targets = ParseCpuTargets(artifact.Manifest.Targets);
+        var adapters = model.AttachLora(targets, artifact.Manifest.Rank, artifact.Manifest.Alpha);
+        Nivara.AI.LoraCpuApplier.Apply(adapters, artifact);
+    }
+
+    static LlamaLoRATarget ParseCpuTargets(IReadOnlyList<string> targets)
+    {
+        var result = LlamaLoRATarget.None;
+        foreach (var name in Nivara.AI.LoraAdapterIO.NormalizeTargets(targets))
+        {
+            result |= name switch
+            {
+                "q" => LlamaLoRATarget.Q,
+                "k" => LlamaLoRATarget.K,
+                "v" => LlamaLoRATarget.V,
+                "o" => LlamaLoRATarget.O,
+                "ffn" or "gate" or "up" or "down" => LlamaLoRATarget.FFN,
+                _ => throw new ArgumentException($"Unknown LoRA target '{name}'.")
+            };
+        }
+
+        if (result == LlamaLoRATarget.None)
+            result = LlamaLoRATarget.Q | LlamaLoRATarget.V;
+
+        return result;
+    }
+
     static void PrintHelp()
     {
         Console.WriteLine("""
@@ -333,7 +364,7 @@ public static class SmollmMode
               --kv-cache             Use the KV cache for faster generation (default)
               --no-kv-cache          Re-run the full forward per token (no cache)
               --silk                 Use Silk OpenCL backend for SmolLM chat/plain generation
-              --adapter <path>       Optional LoRA adapter bundle (nivara-lora-sft-adapters-v1) to apply
+              --adapter <path>       Optional canonical LoRA adapter artifact to apply
                                      (CPU and Silk paths; FT showcase touchpoint, not RAG-vs-FT)
               --merge-adapter <path> Load adapter then merge into base weights (deployment path, CPU only)
               --text <string>        Single-shot prompt (skips REPL)

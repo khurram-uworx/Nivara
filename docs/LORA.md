@@ -9,10 +9,10 @@ behavioral/domain-adaptation scenario (worklog -> structured `LogTime`).
 ## Status
 
 - **CPU reference path:** implemented and tested (unit tests + trainer tests).
-- **Silk/iGPU path:** implemented (`SilkLlamaLoRATrainer`) for training and evaluation on Qwen2.5-0.5B-Instruct and SmolLM-135M-Instruct workflows (per this guide), with shared `nivara-lora-sft-adapters-v1` bundle semantics.
+- **Silk/iGPU path:** implemented (`SilkLlamaLoRATrainer`) for training and evaluation on Qwen2.5-0.5B-Instruct and SmolLM-135M-Instruct workflows (per this guide), with canonical `lora_adapter` artifact semantics (`Nivara.AI.LoraAdapterIO`).
 - **Silk `ft-eval`:** `--mode ft-eval --silk` evaluates Qwen/SmolLM causal-LM LoRA adapters on Silk/OpenCL with base-vs-adapted reporting; missing OpenCL/device errors clearly with **no silent CPU fallback**.
 - **Silk `ft-lora`:** `--mode ft-lora --silk` runs Silk training; reports include loss/val-loss and generation-eval parity reporting with the CPU path (see release certification section below).
-- **NivaraChat (Qwen/SmolLM, Silk):** `--adapter <path>` loads a bundle into Silk inference sessions; `--merge-adapter --silk` is **not supported** and errors clearly (no silent CPU fallback). CPU paths support `--adapter` and `--merge-adapter`.
+- **NivaraChat (Qwen/SmolLM, Silk):** `--adapter <path>` loads a canonical LoRA adapter artifact into Silk inference sessions; `--merge-adapter --silk` is **not supported** and errors clearly (no silent CPU fallback). CPU paths support `--adapter` and `--merge-adapter`.
 - See [Release certification / claim boundary](#release-certification--claim-boundary) for what is release-certified vs best-effort and required evidence.
 
 ## Release certification / claim boundary
@@ -27,8 +27,8 @@ This section defines **release certification** criteria for Silk Qwen/SmolLM LoR
 - **Checkpoints/configs (documented):** Qwen2.5-0.5B-Instruct (`--template qwen`) and SmolLM-135M-Instruct (`--template smollm`) as exercised in this guide and parity tests. Other Llama-family checkpoints are out of scope unless separately documented.
 - **Workflows in scope:**
   - **Training/eval CLI (Silk):** `ft-lora --silk` (Silk training) and `ft-eval --silk` (Silk evaluation) in `samples/NivaraFineTuning` (Qwen/SmolLM). Silk requires an available OpenCL device; failures are **clear and immediate** (no silent CPU fallback).
-  - **Inference adapter consumption (Silk, NivaraChat):** `--adapter <path>` on `--qwen`/`--smollm` with `--silk` loads a `nivara-lora-sft-adapters-v1` bundle into the Silk session (via `SilkLoraAdapterLoader` / runner integration). `--merge-adapter --silk` is **not supported** and errors clearly (no silent CPU fallback). CPU paths support both `--adapter` and `--merge-adapter`.
-  - **NivaraInference:** Does **not** expose `--adapter`/`--merge-adapter` flags for these LoRA bundle flows; claims here do not cover NivaraInference.
+  - **Inference adapter consumption (Silk, NivaraChat):** `--adapter <path>` on `--qwen`/`--smollm` with `--silk` loads a canonical `lora_adapter` artifact into the Silk session (via `SilkLoraAdapterLoader` / runner integration). `--merge-adapter --silk` is **not supported** and errors clearly (no silent CPU fallback). CPU paths support both `--adapter` and `--merge-adapter`.
+  - **NivaraInference:** Does **not** expose `--adapter`/`--merge-adapter` flags for these LoRA adapter flows; claims here do not cover NivaraInference.
 
 ### Evidence required for a “release-certified parity” claim (Qwen/SmolLM Silk LoRA)
 
@@ -41,18 +41,17 @@ A release-certified claim (per SILK-PARITY **Supported (release claim)**) requir
   - **Device-specific smoke (not portable certification):** `tests/Nivara.Tests/Gpu/SilkLlamaLoRATrainerParityTests.cs` includes real-checkpoint forward+loss smoke tests marked `[Explicit, Category("Gpu")]` (Qwen2.5-0.5B-Instruct, SmolLM-135M-Instruct scenarios as written). These require a local checkpoint and OpenCL device; results are evidence for the recorded device/config only and do **not** constitute portable release certification.
 - **Tolerances/rules (current recorded baselines):** As documented in [Parity, evidence, and guardrails](#parity-evidence-and-guardrails) (synthetic GPU-gated parity tolerances A–E; any widening requires documented rationale). Certification claims must not relax these without an explicit, reviewed rationale.
 - **Hardware/driver assumptions:** OpenCL-capable GPU/iGPU with a working driver/runtime for the test environment. GPU-gated tests are skipped or fail per environment capability; evidence is not universal across vendors/drivers.
-- **Behavioral guardrails (must hold):** No silent CPU fallback for `--silk` paths in FineTuning and no silent CPU fallback for `--merge-adapter --silk` in NivaraChat (clear errors). Adapter bundle format is `nivara-lora-sft-adapters-v1` (shared SFT bundle); CPU↔Silk interop is governed by bundle validation (rank/alpha/count/shapes/target slots) as implemented.
+- **Behavioral guardrails (must hold):** No silent CPU fallback for `--silk` paths in FineTuning and no silent CPU fallback for `--merge-adapter --silk` in NivaraChat (clear errors). Adapter artifact format is canonical `lora_adapter` v1 (`Nivara.AI.LoraAdapterIO`); CPU↔Silk interop is governed by shared validation (rank/alpha/count/shapes/target slots) as implemented.
 
 ### What is “release-certified” vs “device-specific smoke” (explicit)
 
 - **Release-certified (only when criteria above are satisfied):** A documented statement that Qwen/SmolLM Silk LoRA train/eval and Silk inference adapter-load (`--adapter`) behavior meet the listed automated evidence, tolerances, supported configs, and guardrails for the stated scope. This repository **does not** currently assert blanket release certification for real-checkpoint multi-device coverage beyond recorded runs.
 - **Device-specific smoke / best-effort:** Runs on a particular machine/driver (including `[Explicit]` real-checkpoint smokes) demonstrate behavior on that configuration but are **not** portable certification. Ongoing gaps (additional CI/GPU evidence, broader device matrix, formal release evidence capture) are tracked via the parity matrix and linked issues (e.g. `#1569`, `#1566`).
 
-### Bundle format and interop (consistency)
+### Artifact format and interop (consistency)
 
-- **`nivara-lora-sft-adapters-v1`** (`Nivara.Silk.LoraSftAdapterBundle`): multi-adapter bundle used by CPU and Silk trainers and consumed by Silk inference loaders for Qwen/SmolLM where supported. Loaders validate rank/alpha/count/shapes/target expectations; CPU bundle fields may omit layer/target metadata in some paths while Silk populates them (see `docs/LORA.md` “Adapter formats”).
-- **`nivara-lora-adapter-v1`**: distinct single-adapter format (`LoraAdapterSerializer`) — **not** a drop-in replacement for SFT bundles.
-- No automatic format bridge is provided by design.
+- **Canonical `lora_adapter` v1** (`Nivara.AI.LoraAdapterIO` / `LoraAdapterBundle`): single binary artifact format (envelope + manifest + raw tensor blocks) used by CPU and Silk trainers and consumed by CPU/Silk inference loaders for Qwen/SmolLM where supported. Loaders validate format/kind/version, rank/alpha/count/shapes/target expectations; invalid or mismatched artifacts fail fast.
+- Legacy JSON adapter formats (`nivara-lora-sft-adapters-v1`, `nivara-lora-adapter-v1`) are not read by the canonical loader; the canonical format is the supported contract.
 
 ## End-to-end runbook
 
@@ -160,8 +159,8 @@ dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-lora ^
 
 ### Expected artifacts
 
-- Adapter bundle: `lora_adapters.json` / `lora-adapter.json` (`nivara-lora-sft-adapters-v1`).
-- Optional training checkpoint: `training_checkpoint.json` (`nivara-worklog-lora-training-checkpoint-v1`) when `--training-checkpoint` is set; can be resumed with `--resume-from-checkpoint`.
+- Adapter artifact: canonical `lora_adapter` v1 binary (`.nva`), saved/loaded via `Nivara.AI.LoraAdapterIO`.
+- Optional training checkpoint: canonical `checkpoint` v1 binary artifact (`.nva`) when checkpointing is used by the training flow.
 - Run reports: `ft-lora-report.json` / `ft-eval-report.json` plus Markdown companions, with
   device, params, losses/eval metrics, elapsed, adapter path + SHA256, and parity status.
 
@@ -184,17 +183,14 @@ dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-lora ^
 - **D5 - Model scope:** Generic over Llama-family causal LMs (`LlamaForCausalLM<TModel,TWeight>`).
   Headline: Qwen2.5-0.5B-Instruct. SmolLM verifies genericity.
 
-## Adapter formats
+## Adapter format
 
-Two distinct formats, by design - do not conflate:
-
-- **`nivara-lora-adapter-v1`** - single adapter against one frozen base
-  (`Nivara.AutoDiff.Serialization.LoraAdapterSerializer`). Adapter-only A/B tensors + metadata.
-- **`nivara-lora-sft-adapters-v1`** - multi-adapter bundle, one entry per (layer, target)
-  (`Nivara.Silk.LoraSftAdapterBundle`), shared by CPU and Silk trainers. CPU bundle leaves
-  layer/target as defaults; Silk populates them. Loaders validate rank/alpha/count/shapes.
-
-No format bridge is provided; this is intentional.
+- **Canonical `lora_adapter` v1** - multi-slot adapter artifact, one entry per (layer, target)
+  (`Nivara.AI.LoraAdapterIO` / `Nivara.AI.LoraAdapterBundle`), shared by CPU and Silk trainers/loaders.
+  Binary envelope + manifest + raw tensor blocks (no JSON/base64 tensor payloads). Loaders validate
+  rank/alpha/count/shapes/targets and fail fast on mismatch.
+- Legacy JSON formats (`nivara-lora-sft-adapters-v1`, `nivara-lora-adapter-v1`) are superseded by the
+  canonical artifact.
 
 ## Parity, evidence, and guardrails
 
@@ -230,8 +226,8 @@ remains covered by synthetic GPU-gated tests.
   `--max-len` and `--log-every 1` for smoke runs.
 - **Device-specific smoke:** Silk smoke numbers (e.g. val loss, elapsed) are evidence for the
   recorded device/config, not portable release certification.
-- **Shared SFT bundle:** CPU and Silk trainers share `nivara-lora-sft-adapters-v1`
-  (`LoraSftAdapterBundle`) so adapters can round-trip between backends.
+- **Shared adapter artifact:** CPU and Silk trainers share canonical `lora_adapter` v1 artifacts
+  (`Nivara.AI.LoraAdapterIO`) so adapters can round-trip between backends.
 - **Reports:** ft-lora/ft-eval emit JSON + Markdown reports with device, params, loss/eval metrics,
   adapter path + SHA256, and parity status. Memory budget is advisory only.
 
@@ -245,6 +241,6 @@ remains covered by synthetic GPU-gated tests.
 - `samples/NivaraFineTuning/Program.cs` - `ft-generate`/`ft-lora`/`ft-eval` CLI.
 - `samples/NivaraFineTuning/LORA-TUNING.md` - sample-level LoRA SFT guide.
 - `src/Nivara.Extensions/Silk/SilkLlamaLoRATrainer.cs` - Silk D2a trainer.
-- `src/Nivara.Extensions/Silk/LoraSftAdapterBundle.cs` - shared SFT adapter bundle format.
+- `src/Nivara.Extensions/AI/LoraAdapterIO.cs` - canonical LoRA adapter artifact format/validation.
 - `tests/Nivara.Tests/Gpu/SilkLlamaLoRATrainerParityTests.cs` - GPU-gated parity tests.
 - `samples/Nivara.Samples/LlamaForCausalLM.cs` - shared Llama-family model/loading.

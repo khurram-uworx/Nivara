@@ -247,25 +247,6 @@ public sealed class NativeTrainingProvingGroundTests
 
     static void LoadCpuAdapterBundle(string path, IReadOnlyList<LoRALinear<float, BFloat16>> adapters)
     {
-        var bundle = LoraSftAdapterBundle.Load(path);
-        if (bundle.Adapters.Length != adapters.Count)
-            throw new InvalidOperationException($"Adapter count mismatch: bundle {bundle.Adapters.Length}, model {adapters.Count}.");
-
-        for (int i = 0; i < adapters.Count; i++)
-        {
-            var entry = bundle.Adapters[i];
-            var a = Decode<float>(entry.A);
-            var b = Decode<float>(entry.B);
-            adapters[i].A.Tensor = ReverseGradTensor<float>.FromMatrix(a, entry.AShape[0], entry.AShape[1], requiresGrad: true);
-            adapters[i].B.Tensor = ReverseGradTensor<float>.FromMatrix(b, entry.BShape[0], entry.BShape[1], requiresGrad: true);
-        }
-    }
-
-    static T[] Decode<T>(string base64) where T : struct, IFloatingPointIeee754<T>
-    {
-        var bytes = Convert.FromBase64String(base64);
-        var arr = new T[bytes.Length / System.Runtime.InteropServices.Marshal.SizeOf<T>()];
-        System.Runtime.InteropServices.MemoryMarshal.Cast<byte, T>(bytes.AsSpan()).CopyTo(arr);
-        return arr;
+        Nivara.AI.LoraCpuApplier.Apply(adapters, path);
     }
 }

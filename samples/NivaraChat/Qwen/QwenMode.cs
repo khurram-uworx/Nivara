@@ -88,7 +88,7 @@ public static class QwenMode
             if (typeof(TModel) != typeof(float))
                 throw new NotSupportedException("LoRA adapter loading requires float compute type.");
             Console.WriteLine($"Applying LoRA adapter from {options.AdapterPath}...");
-            LoraAdapterLoader.Apply((LlamaForCausalLM<float, TWeight>)(object)model, options.AdapterPath);
+            ApplyCpuAdapter((LlamaForCausalLM<float, TWeight>)(object)model, options.AdapterPath);
             Console.WriteLine("  Adapter applied.");
         }
 
@@ -97,7 +97,7 @@ public static class QwenMode
             if (typeof(TModel) != typeof(float))
                 throw new NotSupportedException("LoRA adapter merging requires float compute type.");
             Console.WriteLine($"Merging LoRA adapter from {options.MergeAdapterPath}...");
-            LoraAdapterLoader.Apply((LlamaForCausalLM<float, TWeight>)(object)model, options.MergeAdapterPath);
+            ApplyCpuAdapter((LlamaForCausalLM<float, TWeight>)(object)model, options.MergeAdapterPath);
             ((LlamaForCausalLM<float, TWeight>)(object)model).MergeAllAdapters();
             Console.WriteLine("  Adapter merged into base weights.");
         }
@@ -548,6 +548,37 @@ public static class QwenMode
         return options;
     }
 
+    static void ApplyCpuAdapter<TWeight>(LlamaForCausalLM<float, TWeight> model, string adapterPath)
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
+    {
+        var artifact = Nivara.AI.LoraAdapterIO.Load(adapterPath);
+        var targets = ParseCpuTargets(artifact.Manifest.Targets);
+        var adapters = model.AttachLora(targets, artifact.Manifest.Rank, artifact.Manifest.Alpha);
+        Nivara.AI.LoraCpuApplier.Apply(adapters, artifact);
+    }
+
+    static LlamaLoRATarget ParseCpuTargets(IReadOnlyList<string> targets)
+    {
+        var result = LlamaLoRATarget.None;
+        foreach (var name in Nivara.AI.LoraAdapterIO.NormalizeTargets(targets))
+        {
+            result |= name switch
+            {
+                "q" => LlamaLoRATarget.Q,
+                "k" => LlamaLoRATarget.K,
+                "v" => LlamaLoRATarget.V,
+                "o" => LlamaLoRATarget.O,
+                "ffn" or "gate" or "up" or "down" => LlamaLoRATarget.FFN,
+                _ => throw new ArgumentException($"Unknown LoRA target '{name}'.")
+            };
+        }
+
+        if (result == LlamaLoRATarget.None)
+            result = LlamaLoRATarget.Q | LlamaLoRATarget.V;
+
+        return result;
+    }
+
     static void PrintHelp()
     {
         Console.WriteLine("""
@@ -577,7 +608,7 @@ public static class QwenMode
               --no-kv-cache          Re-run the full forward per token (no cache)
               --text <string>        Single-shot prompt (skips REPL)
               --silk                 Use Silk/OpenCL backend for generation (plain/chat/tools)
-              --adapter <path>       Optional LoRA adapter bundle (nivara-lora-sft-adapters-v1) to apply
+              --adapter <path>       Optional canonical LoRA adapter artifact to apply
                                      (CPU and Silk paths; FT showcase touchpoint, not RAG-vs-FT)
               --merge-adapter <path> Load adapter then merge into base weights (deployment path, CPU only)
               -h, --help             Show this help

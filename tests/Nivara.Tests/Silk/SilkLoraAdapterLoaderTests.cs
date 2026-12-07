@@ -1,17 +1,18 @@
+using Nivara.AI;
 using Nivara.Silk;
 using NUnit.Framework;
-using System.Runtime.InteropServices;
 
 namespace Nivara.Tests.Silk;
 
 [TestFixture]
 public sealed class SilkLoraAdapterLoaderTests
 {
-    static LoraSftAdapterBundle MakeBundle(int rank = 2, float alpha = 4f, string targets = "Q,V", int hidden = 8, int qDim = 8, int kvDim = 8, int intermediate = 16, int layers = 1)
+    static LoraAdapterArtifact MakeArtifact(int rank = 2, float alpha = 4f, string targets = "q,v", int hidden = 8, int qDim = 8, int kvDim = 8, int intermediate = 16, int layers = 1)
     {
         var targetFlags = SilkLoraAdapterLoader.ParseTargets(targets);
         var slots = SilkLoraAdapterLoader.BuildExpectedSlots(targetFlags, layers, hidden, qDim, kvDim, intermediate);
-        var entries = new LoraSftAdapterEntry[slots.Count];
+        var manifestSlots = new List<LoraAdapterSlot>(slots.Count);
+        var data = new List<LoraAdapterSlotData>(slots.Count);
         for (int i = 0; i < slots.Count; i++)
         {
             var s = slots[i];
@@ -19,36 +20,41 @@ public sealed class SilkLoraAdapterLoaderTests
             var b = new float[rank * s.OutFeatures];
             for (int j = 0; j < a.Length; j++) a[j] = 0.01f * (j + 1);
             for (int j = 0; j < b.Length; j++) b[j] = 0.02f * (j + 1);
-            entries[i] = new LoraSftAdapterEntry
+            var target = s.Target.ToString().ToLowerInvariant();
+            manifestSlots.Add(new LoraAdapterSlot
             {
                 Index = i,
                 Layer = s.Layer,
-                Target = s.Target.ToString(),
-                AShape = [s.InFeatures, rank],
-                BShape = [rank, s.OutFeatures],
-                A = Convert.ToBase64String(MemoryMarshal.AsBytes(a.AsSpan())),
-                B = Convert.ToBase64String(MemoryMarshal.AsBytes(b.AsSpan())),
-            };
+                Target = target,
+                InFeatures = s.InFeatures,
+                OutFeatures = s.OutFeatures,
+                A = new LoraAdapterTensorEntry { DType = "float32", Shape = [s.InFeatures, rank], Block = new LoraAdapterBlockRef { Offset = 0, Length = (ulong)(a.Length * sizeof(float)), Encoding = "float32", Compression = "none", Checksum = "deadbeef" } },
+                B = new LoraAdapterTensorEntry { DType = "float32", Shape = [rank, s.OutFeatures], Block = new LoraAdapterBlockRef { Offset = 0, Length = (ulong)(b.Length * sizeof(float)), Encoding = "float32", Compression = "none", Checksum = "deadbeef" } },
+            });
+            data.Add(new LoraAdapterSlotData(i, s.Layer, target, s.InFeatures, s.OutFeatures, a, b));
         }
 
-        return new LoraSftAdapterBundle
+        return new LoraAdapterArtifact(new LoraAdapterBundle
         {
+            Format = "nivara",
+            Kind = "lora_adapter",
+            Version = 1,
             BaseModelId = "test",
             Template = "qwen",
             Rank = rank,
             Alpha = alpha,
-            Targets = targets,
-            TrainableParams = entries.Sum(e => e.AShape[0] * e.AShape[1] + e.BShape[0] * e.BShape[1]),
-            Adapters = entries,
-        };
+            Targets = targets.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(t => t.Trim().ToLowerInvariant()).ToArray(),
+            TrainableParams = data.Sum(d => d.A.Length + d.B.Length),
+            Slots = manifestSlots,
+        }, data);
     }
 
     [Test]
     public void ValidateAndParse_ValidBundle_ReturnsAdapters()
     {
-        var bundle = MakeBundle();
+        var artifact = MakeArtifact();
         var slots = SilkLoraAdapterLoader.BuildExpectedSlots(SilkLlamaLoRATarget.Q | SilkLlamaLoRATarget.V, 1, 8, 8, 8, 16);
-        var parsed = SilkLoraAdapterLoader.ValidateAndParse(bundle, slots);
+        var parsed = SilkLoraAdapterLoader.ValidateAndParse(artifact, slots);
 
         Assert.That(parsed, Has.Length.EqualTo(2));
         Assert.That(parsed[0].A, Has.Length.EqualTo(8 * 2));
@@ -58,45 +64,48 @@ public sealed class SilkLoraAdapterLoaderTests
     [Test]
     public void ValidateAndParse_RankMismatch_Throws()
     {
-        var bundle = MakeBundle(rank: 2);
+        var artifact = MakeArtifact(rank: 2);
+        artifact.Manifest.Rank = 4; // mismatch: data/shape expect rank 2
         var wrongSlots = SilkLoraAdapterLoader.BuildExpectedSlots(SilkLlamaLoRATarget.Q | SilkLlamaLoRATarget.V, 1, 8, 8, 8, 16);
-        bundle.Rank = 4; // mismatch: data/shape expect rank 2
 
-        var ex = Assert.Throws<InvalidOperationException>(() => SilkLoraAdapterLoader.ValidateAndParse(bundle, wrongSlots));
+        var ex = Assert.Throws<InvalidOperationException>(() => SilkLoraAdapterLoader.ValidateAndParse(artifact, wrongSlots));
         Assert.That(ex!.Message, Does.Contain("shape mismatch").IgnoreCase.Or.Contain("data length mismatch").IgnoreCase.Or.Contain("rank").IgnoreCase);
     }
 
     [Test]
     public void ValidateAndParse_CountMismatch_Throws()
     {
-        var bundle = MakeBundle();
-        bundle.Adapters = bundle.Adapters.Take(1).ToArray();
+        var artifact = MakeArtifact();
+        var truncated = artifact with { Slots = artifact.Slots.Take(1).ToList() };
 
         var slots = SilkLoraAdapterLoader.BuildExpectedSlots(SilkLlamaLoRATarget.Q | SilkLlamaLoRATarget.V, 1, 8, 8, 8, 16);
-        var ex = Assert.Throws<InvalidOperationException>(() => SilkLoraAdapterLoader.ValidateAndParse(bundle, slots));
+        var ex = Assert.Throws<InvalidOperationException>(() => SilkLoraAdapterLoader.ValidateAndParse(truncated, slots));
         Assert.That(ex!.Message, Does.Contain("count mismatch").IgnoreCase);
     }
 
     [Test]
     public void ValidateAndParse_ShapeMismatch_Throws()
     {
-        var bundle = MakeBundle();
-        bundle.Adapters[0].AShape = [999, 999];
+        var artifact = MakeArtifact();
+        var slots = artifact.Slots.ToList();
+        slots[0] = slots[0] with { InFeatures = 999 };
+        artifact = artifact with { Slots = slots };
 
-        var slots = SilkLoraAdapterLoader.BuildExpectedSlots(SilkLlamaLoRATarget.Q | SilkLlamaLoRATarget.V, 1, 8, 8, 8, 16);
-        var ex = Assert.Throws<InvalidOperationException>(() => SilkLoraAdapterLoader.ValidateAndParse(bundle, slots));
-        Assert.That(ex!.Message, Does.Contain("shape mismatch").IgnoreCase);
+        var expected = SilkLoraAdapterLoader.BuildExpectedSlots(SilkLlamaLoRATarget.Q | SilkLlamaLoRATarget.V, 1, 8, 8, 8, 16);
+        var ex = Assert.Throws<InvalidOperationException>(() => SilkLoraAdapterLoader.ValidateAndParse(artifact, expected));
+        Assert.That(ex!.Message, Does.Contain("mismatch").IgnoreCase);
     }
 
     [Test]
     public void ValidateAndParse_DataLengthMismatch_Throws()
     {
-        var bundle = MakeBundle();
-        bundle.Adapters[0].A = Convert.ToBase64String(new byte[4]); // too small
-        bundle.Adapters[0].AShape = [8, 2];
+        var artifact = MakeArtifact();
+        var slots = artifact.Slots.ToList();
+        slots[0] = slots[0] with { A = new float[4] };
+        artifact = artifact with { Slots = slots };
 
-        var slots = SilkLoraAdapterLoader.BuildExpectedSlots(SilkLlamaLoRATarget.Q | SilkLlamaLoRATarget.V, 1, 8, 8, 8, 16);
-        var ex = Assert.Throws<InvalidOperationException>(() => SilkLoraAdapterLoader.ValidateAndParse(bundle, slots));
+        var expected = SilkLoraAdapterLoader.BuildExpectedSlots(SilkLlamaLoRATarget.Q | SilkLlamaLoRATarget.V, 1, 8, 8, 8, 16);
+        var ex = Assert.Throws<InvalidOperationException>(() => SilkLoraAdapterLoader.ValidateAndParse(artifact, expected));
         Assert.That(ex!.Message, Does.Contain("data length mismatch").IgnoreCase);
     }
 
@@ -121,10 +130,10 @@ public sealed class SilkLoraAdapterLoaderTests
     [Test]
     public void ValidateAndParse_InvalidAlpha_Throws()
     {
-        var bundle = MakeBundle();
-        bundle.Alpha = 0f;
+        var artifact = MakeArtifact();
+        artifact.Manifest.Alpha = 0f;
         var slots = SilkLoraAdapterLoader.BuildExpectedSlots(SilkLlamaLoRATarget.Q | SilkLlamaLoRATarget.V, 1, 8, 8, 8, 16);
-        var ex = Assert.Throws<InvalidOperationException>(() => SilkLoraAdapterLoader.ValidateAndParse(bundle, slots));
+        var ex = Assert.Throws<InvalidOperationException>(() => SilkLoraAdapterLoader.ValidateAndParse(artifact, slots));
         Assert.That(ex!.Message, Does.Contain("alpha").IgnoreCase);
     }
 }

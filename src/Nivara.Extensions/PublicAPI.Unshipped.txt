@@ -484,7 +484,6 @@ const Nivara.AI.LayaHeadOutput.FeatureTop1 = 0 -> int
 const Nivara.AI.LayaPromptBuilder.DefaultHeadMaxLen = 192 -> int
 const Nivara.AI.LayaPromptBuilder.DefaultMaxLen = 512 -> int
 const Nivara.AI.LayaPromptBuilder.PadToken = "[PAD]" -> string!
-const Nivara.Silk.LoraSftAdapterBundle.FormatId = "nivara-lora-sft-adapters-v1" -> string!
 const Onnx.AttributeProto.DocStringFieldNumber = 13 -> int
 const Onnx.AttributeProto.FFieldNumber = 2 -> int
 const Onnx.AttributeProto.FloatsFieldNumber = 7 -> int
@@ -1171,40 +1170,6 @@ Nivara.Silk.GpuTokenClassifier.Predict(int[]! tokenIds, int seqLen) -> int[]!
 Nivara.Silk.GpuTokenClassifier.SetWeights(float[]! embeddingWeights, float[]! fc1Weights, float[]! fc1Biases, float[]! fc2Weights, float[]! fc2Biases) -> void
 Nivara.Silk.GpuTokenClassifier.SetWeightsCpuLayout(int vocabSize, int embeddingDim, int maxSeqLen, float[]! embeddingWeights, float[]! fc1WeightsCpu, float[]! fc1Biases, float[]! fc2WeightsCpu, float[]! fc2Biases) -> void
 Nivara.Silk.GpuTokenClassifier.Train(int[]! tokens, int[]! labels, int batchSize, int seqLen, int epochs, float learningRate, int seed) -> System.Collections.Generic.IReadOnlyList<Nivara.Silk.SilkTrainEpoch>!
-Nivara.Silk.LoraSftAdapterBundle
-Nivara.Silk.LoraSftAdapterBundle.Adapters.get -> Nivara.Silk.LoraSftAdapterEntry![]!
-Nivara.Silk.LoraSftAdapterBundle.Adapters.set -> void
-Nivara.Silk.LoraSftAdapterBundle.Alpha.get -> float
-Nivara.Silk.LoraSftAdapterBundle.Alpha.set -> void
-Nivara.Silk.LoraSftAdapterBundle.BaseModelId.get -> string!
-Nivara.Silk.LoraSftAdapterBundle.BaseModelId.set -> void
-Nivara.Silk.LoraSftAdapterBundle.Format.get -> string!
-Nivara.Silk.LoraSftAdapterBundle.Format.set -> void
-Nivara.Silk.LoraSftAdapterBundle.LoraSftAdapterBundle() -> void
-Nivara.Silk.LoraSftAdapterBundle.Rank.get -> int
-Nivara.Silk.LoraSftAdapterBundle.Rank.set -> void
-Nivara.Silk.LoraSftAdapterBundle.Targets.get -> string!
-Nivara.Silk.LoraSftAdapterBundle.Targets.set -> void
-Nivara.Silk.LoraSftAdapterBundle.Template.get -> string!
-Nivara.Silk.LoraSftAdapterBundle.Template.set -> void
-Nivara.Silk.LoraSftAdapterBundle.TrainableParams.get -> int
-Nivara.Silk.LoraSftAdapterBundle.TrainableParams.set -> void
-Nivara.Silk.LoraSftAdapterEntry
-Nivara.Silk.LoraSftAdapterEntry.A.get -> string!
-Nivara.Silk.LoraSftAdapterEntry.A.set -> void
-Nivara.Silk.LoraSftAdapterEntry.AShape.get -> int[]!
-Nivara.Silk.LoraSftAdapterEntry.AShape.set -> void
-Nivara.Silk.LoraSftAdapterEntry.B.get -> string!
-Nivara.Silk.LoraSftAdapterEntry.B.set -> void
-Nivara.Silk.LoraSftAdapterEntry.BShape.get -> int[]!
-Nivara.Silk.LoraSftAdapterEntry.BShape.set -> void
-Nivara.Silk.LoraSftAdapterEntry.Index.get -> int
-Nivara.Silk.LoraSftAdapterEntry.Index.set -> void
-Nivara.Silk.LoraSftAdapterEntry.Layer.get -> int
-Nivara.Silk.LoraSftAdapterEntry.Layer.set -> void
-Nivara.Silk.LoraSftAdapterEntry.LoraSftAdapterEntry() -> void
-Nivara.Silk.LoraSftAdapterEntry.Target.get -> string!
-Nivara.Silk.LoraSftAdapterEntry.Target.set -> void
 Nivara.Silk.QwenSilkConfig
 Nivara.Silk.QwenSilkConfig.<Clone>$() -> Nivara.Silk.QwenSilkConfig!
 Nivara.Silk.QwenSilkConfig.Equals(Nivara.Silk.QwenSilkConfig? other) -> bool
@@ -2487,10 +2452,6 @@ static Nivara.MLNet.TensorConversions.ToDenseTensor(this Nivara.NivaraFrame! fra
 static Nivara.MLNet.TensorConversions.ToMLNetBatchTensors<T>(this System.Collections.Generic.IEnumerable<Nivara.NivaraSeries<T>!>! series) -> Microsoft.ML.Data.VBuffer<T>[]!
 static Nivara.MLNet.TensorConversions.ToSparseTensors(this Nivara.NivaraFrame! frame, float threshold = 1E-06) -> Microsoft.ML.Data.VBuffer<float>[]!
 static Nivara.Onnx.OnnxExporter.Export<T>(Nivara.AutoDiff.Nn.Module<T>! module, System.IO.Stream! stream, Nivara.Onnx.OnnxExportOptions? options = null) -> void
-static Nivara.Silk.LoraSftAdapterBundle.Load(string! path) -> Nivara.Silk.LoraSftAdapterBundle!
-static Nivara.Silk.LoraSftAdapterBundle.Save(string! path, Nivara.Silk.LoraSftAdapterBundle! bundle) -> void
-static Nivara.Silk.LoraSftAdapterBundle.SerializerOptions.get -> System.Text.Json.JsonSerializerOptions!
-static Nivara.Silk.LoraSftAdapterBundle.Sha256(string! path) -> byte[]!
 static Nivara.Silk.QwenSilkConfig.operator !=(Nivara.Silk.QwenSilkConfig? left, Nivara.Silk.QwenSilkConfig? right) -> bool
 static Nivara.Silk.QwenSilkConfig.operator ==(Nivara.Silk.QwenSilkConfig? left, Nivara.Silk.QwenSilkConfig? right) -> bool
 static Nivara.Silk.SilkAnalytics.GroupedHashReduce(Nivara.Silk.SilkRuntime! runtime, int[]! serviceIds, int[]! statusCodes, float[]! durations, int groupCount) -> (int[]! Counts, int[]! Errors, float[]! Sums)
@@ -2515,7 +2476,8 @@ static Nivara.Silk.SilkLoraAdapterLoader.ExpectedSlot.operator ==(Nivara.Silk.Si
 static Nivara.Silk.SilkLoraAdapterLoader.ParsedAdapter.operator !=(Nivara.Silk.SilkLoraAdapterLoader.ParsedAdapter left, Nivara.Silk.SilkLoraAdapterLoader.ParsedAdapter right) -> bool
 static Nivara.Silk.SilkLoraAdapterLoader.ParsedAdapter.operator ==(Nivara.Silk.SilkLoraAdapterLoader.ParsedAdapter left, Nivara.Silk.SilkLoraAdapterLoader.ParsedAdapter right) -> bool
 static Nivara.Silk.SilkLoraAdapterLoader.ParseTargets(string! targets) -> Nivara.Silk.SilkLlamaLoRATarget
-static Nivara.Silk.SilkLoraAdapterLoader.ValidateAndParse(Nivara.Silk.LoraSftAdapterBundle! bundle, System.Collections.Generic.IReadOnlyList<Nivara.Silk.SilkLoraAdapterLoader.ExpectedSlot>! expected) -> Nivara.Silk.SilkLoraAdapterLoader.ParsedAdapter[]!
+static Nivara.Silk.SilkLoraAdapterLoader.ParseTargets(System.Collections.Generic.IReadOnlyList<string!>! targets) -> Nivara.Silk.SilkLlamaLoRATarget
+static Nivara.Silk.SilkLoraAdapterLoader.ValidateAndParse(Nivara.AI.LoraAdapterArtifact! artifact, System.Collections.Generic.IReadOnlyList<Nivara.Silk.SilkLoraAdapterLoader.ExpectedSlot>! expected) -> Nivara.Silk.SilkLoraAdapterLoader.ParsedAdapter[]!
 static Nivara.Silk.SilkMobileNetV2Session.Open(System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> Nivara.Silk.SilkMobileNetV2Session!
 static Nivara.Silk.SilkMobileNetV2Session.Open(System.Collections.Generic.Dictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> Nivara.Silk.SilkMobileNetV2Session!
 static Nivara.Silk.SilkMobileNetV2Session.Open(System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, int numClasses = 1001) -> Nivara.Silk.SilkMobileNetV2Session!

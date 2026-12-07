@@ -1,55 +1,22 @@
+using Nivara.AI;
 using System.Runtime.InteropServices;
 
 namespace Nivara.Silk;
 
 /// <summary>
-/// Represents silk lora adapter loader.
+/// Validates canonical LoRA adapter artifacts against Silk Llama-family layer expectations.
 /// </summary>
 public static class SilkLoraAdapterLoader
 {
-    /// <summary>
-    /// Executes out features.
-    /// </summary>
-    /// <summary>
-    /// Executes in features.
-    /// </summary>
-    /// <summary>
-    /// Executes target.
-    /// </summary>
-    /// <summary>
-    /// Executes layer.
-    /// </summary>
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ExpectedSlot"/> class.
-    /// </summary>
-    /// <summary>
-    /// Represents expected slot.
-    /// </summary>
+    /// <summary>Expected adapter slot shape for one model projection.</summary>
     public readonly record struct ExpectedSlot(int Layer, SilkLlamaLoRATarget Target, int InFeatures, int OutFeatures);
-    /// <summary>
-    /// Executes b.
-    /// </summary>
-    /// <summary>
-    /// Executes a.
-    /// </summary>
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ParsedAdapter"/> class.
-    /// </summary>
-    /// <summary>
-    /// Represents parsed adapter.
-    /// </summary>
+
+    /// <summary>Parsed A/B adapter matrices for one slot.</summary>
     public readonly record struct ParsedAdapter(float[] A, float[] B);
 
     /// <summary>
-    /// Executes build expected slots.
+    /// Builds the expected slot list for the selected targets and model dimensions.
     /// </summary>
-    /// <param name="targets">The targets.</param>
-    /// <param name="numLayers">The num layers.</param>
-    /// <param name="hiddenDim">The hidden dim.</param>
-    /// <param name="qDim">The q dim.</param>
-    /// <param name="kvDim">The kv dim.</param>
-    /// <param name="intermediateDim">The intermediate dim.</param>
-    /// <returns>The result.</returns>
     public static IReadOnlyList<ExpectedSlot> BuildExpectedSlots(SilkLlamaLoRATarget targets, int numLayers, int hiddenDim, int qDim, int kvDim, int intermediateDim)
     {
         var slots = new List<ExpectedSlot>();
@@ -63,22 +30,34 @@ public static class SilkLoraAdapterLoader
             if (targets.HasFlag(SilkLlamaLoRATarget.Up)) slots.Add(new(i, SilkLlamaLoRATarget.Up, hiddenDim, intermediateDim));
             if (targets.HasFlag(SilkLlamaLoRATarget.Down)) slots.Add(new(i, SilkLlamaLoRATarget.Down, intermediateDim, hiddenDim));
         }
+
         return slots;
     }
 
     /// <summary>
-    /// Executes parse targets.
+    /// Parses canonical target names into Silk target flags.
     /// </summary>
-    /// <param name="targets">The targets.</param>
-    /// <returns>The result.</returns>
     public static SilkLlamaLoRATarget ParseTargets(string targets)
     {
+        var normalized = LoraAdapterIO.ParseTargets(targets);
+        return ParseNormalizedTargets(normalized);
+    }
+
+    /// <summary>
+    /// Parses canonical target names into Silk target flags.
+    /// </summary>
+    public static SilkLlamaLoRATarget ParseTargets(IReadOnlyList<string> targets)
+    {
+        var normalized = LoraAdapterIO.NormalizeTargets(targets);
+        return ParseNormalizedTargets(normalized);
+    }
+
+    static SilkLlamaLoRATarget ParseNormalizedTargets(IReadOnlyList<string> normalized)
+    {
         var result = SilkLlamaLoRATarget.None;
-        foreach (var raw in targets.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var part in normalized)
         {
-            var part = raw.Trim();
-            if (part.Contains('.', StringComparison.Ordinal)) part = part[(part.LastIndexOf('.') + 1)..];
-            result |= part.ToLowerInvariant() switch
+            result |= part switch
             {
                 "q" => SilkLlamaLoRATarget.Q,
                 "k" => SilkLlamaLoRATarget.K,
@@ -88,58 +67,64 @@ public static class SilkLoraAdapterLoader
                 "up" => SilkLlamaLoRATarget.Up,
                 "down" => SilkLlamaLoRATarget.Down,
                 "ffn" => SilkLlamaLoRATarget.FFN,
-                _ => throw new ArgumentException($"Unknown LoRA target '{raw}'. Expected q,k,v,o,gate,up,down,ffn.")
+                _ => throw new ArgumentException($"Unknown LoRA target '{part}'. Expected q,k,v,o,gate,up,down,ffn.")
             };
         }
-        if (result == SilkLlamaLoRATarget.None) result = SilkLlamaLoRATarget.Q | SilkLlamaLoRATarget.V;
+
+        if (result == SilkLlamaLoRATarget.None)
+            result = SilkLlamaLoRATarget.Q | SilkLlamaLoRATarget.V;
+
         return result;
     }
 
     /// <summary>
-    /// Executes validate and parse.
+    /// Validates a loaded canonical adapter artifact against expected Silk slots and returns decoded A/B matrices.
     /// </summary>
-    /// <param name="bundle">The bundle.</param>
-    /// <param name="expected">The expected.</param>
-    /// <returns>The result.</returns>
-    public static ParsedAdapter[] ValidateAndParse(LoraSftAdapterBundle bundle, IReadOnlyList<ExpectedSlot> expected)
+    public static ParsedAdapter[] ValidateAndParse(LoraAdapterArtifact artifact, IReadOnlyList<ExpectedSlot> expected)
     {
-        ArgumentNullException.ThrowIfNull(bundle);
+        ArgumentNullException.ThrowIfNull(artifact);
         ArgumentNullException.ThrowIfNull(expected);
+        LoraAdapterIO.Validate(artifact);
 
-        if (bundle.Rank <= 0)
-            throw new InvalidOperationException($"Invalid adapter bundle rank {bundle.Rank}.");
-        if (!float.IsFinite(bundle.Alpha) || bundle.Alpha <= 0f)
-            throw new InvalidOperationException($"Invalid adapter bundle alpha {bundle.Alpha}.");
-        if (bundle.Adapters is null)
-            throw new InvalidOperationException("Adapter bundle is missing the 'adapters' array.");
-
-        if (bundle.Adapters.Length != expected.Count)
-            throw new InvalidOperationException($"Adapter count mismatch: file has {bundle.Adapters.Length}, model has {expected.Count}.");
+        if (artifact.Slots.Count != expected.Count)
+            throw new InvalidOperationException($"Adapter count mismatch: artifact has {artifact.Slots.Count}, model has {expected.Count}.");
 
         var parsed = new ParsedAdapter[expected.Count];
         for (int i = 0; i < expected.Count; i++)
         {
-            var entry = bundle.Adapters[i];
-            var slot = expected[i];
+            var slot = artifact.Slots[i];
+            var exp = expected[i];
 
-            if (entry.Index >= 0 && entry.Index != i)
-                throw new InvalidOperationException($"Adapter index mismatch at position {i}: file index={entry.Index}.");
+            if (slot.Index != i)
+                throw new InvalidOperationException($"Adapter index mismatch at position {i}: file index={slot.Index}.");
 
-            if (entry.AShape is { Length: 2 } && (entry.AShape[0] != slot.InFeatures || entry.AShape[1] != bundle.Rank))
-                throw new InvalidOperationException($"Adapter {i} A shape mismatch.");
-            if (entry.BShape is { Length: 2 } && (entry.BShape[0] != bundle.Rank || entry.BShape[1] != slot.OutFeatures))
-                throw new InvalidOperationException($"Adapter {i} B shape mismatch.");
+            if (slot.Layer != exp.Layer)
+                throw new InvalidOperationException($"Adapter {i} layer mismatch: expected {exp.Layer}, got {slot.Layer}.");
 
-            var aBytes = Convert.FromBase64String(entry.A ?? "");
-            var bBytes = Convert.FromBase64String(entry.B ?? "");
-            var a = MemoryMarshal.Cast<byte, float>(aBytes).ToArray();
-            var b = MemoryMarshal.Cast<byte, float>(bBytes).ToArray();
-            if (a.Length != slot.InFeatures * bundle.Rank || b.Length != bundle.Rank * slot.OutFeatures)
+            if (!string.Equals(slot.Target, TargetName(exp.Target), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"Adapter {i} target mismatch: expected {TargetName(exp.Target)}, got {slot.Target}.");
+
+            if (slot.InFeatures != exp.InFeatures || slot.OutFeatures != exp.OutFeatures)
+                throw new InvalidOperationException($"Adapter {i} shape mismatch.");
+
+            if (slot.A.Length != exp.InFeatures * artifact.Manifest.Rank || slot.B.Length != artifact.Manifest.Rank * exp.OutFeatures)
                 throw new InvalidOperationException($"Adapter {i} data length mismatch.");
 
-            parsed[i] = new ParsedAdapter(a, b);
+            parsed[i] = new ParsedAdapter(slot.A.ToArray(), slot.B.ToArray());
         }
 
         return parsed;
     }
+
+    static string TargetName(SilkLlamaLoRATarget target) => target switch
+    {
+        SilkLlamaLoRATarget.Q => "q",
+        SilkLlamaLoRATarget.K => "k",
+        SilkLlamaLoRATarget.V => "v",
+        SilkLlamaLoRATarget.O => "o",
+        SilkLlamaLoRATarget.Gate => "gate",
+        SilkLlamaLoRATarget.Up => "up",
+        SilkLlamaLoRATarget.Down => "down",
+        _ => throw new ArgumentOutOfRangeException(nameof(target), target, "Unsupported single target.")
+    };
 }

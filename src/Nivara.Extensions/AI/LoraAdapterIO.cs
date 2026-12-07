@@ -203,21 +203,21 @@ public static class LoraAdapterIO
     {
         ArgumentNullException.ThrowIfNull(targets);
         if (targets.Count == 0)
-            throw new InvalidOperationException("Adapter targets must not be empty.");
+            throw new ArgumentException("Adapter targets must not be empty.", nameof(targets));
 
         var result = new string[targets.Count];
         for (int i = 0; i < targets.Count; i++)
         {
             var raw = targets[i]?.Trim() ?? string.Empty;
             if (string.IsNullOrWhiteSpace(raw))
-                throw new InvalidOperationException($"Adapter target at position {i} is empty.");
+                throw new ArgumentException($"Adapter target at position {i} is empty.", nameof(targets));
 
             if (raw.Contains('.', StringComparison.Ordinal))
                 raw = raw[(raw.LastIndexOf('.') + 1)..];
 
             var normalized = raw.ToLowerInvariant();
             if (!KnownTargets.Contains(normalized))
-                throw new InvalidOperationException($"Unknown LoRA target '{targets[i]}'. Expected q,k,v,o,gate,up,down,ffn.");
+                throw new ArgumentException($"Unknown LoRA target '{targets[i]}'. Expected q,k,v,o,gate,up,down,ffn.", nameof(targets));
 
             result[i] = normalized;
         }
@@ -230,7 +230,17 @@ public static class LoraAdapterIO
         NivaraArtifactFormat.ValidateCommonEnvelope(manifest.Format, manifest.Kind, manifest.Version, Kind, source);
         if (string.IsNullOrWhiteSpace(manifest.BaseModelId))
             throw NivaraArtifactFormat.Corrupt(source, "LoRA adapter baseModelId is missing.");
-        var targets = NormalizeTargets(manifest.Targets ?? []);
+
+        string[] targets;
+        try
+        {
+            targets = NormalizeTargets(manifest.Targets ?? []);
+        }
+        catch (ArgumentException ex)
+        {
+            throw NivaraArtifactFormat.Corrupt(source, ex.Message);
+        }
+
         ValidateHeader(manifest.BaseModelId, manifest.Rank, manifest.Alpha, targets, manifest.Slots?.Count ?? -1, source);
 
         if (manifest.Slots is null)
@@ -266,19 +276,15 @@ public static class LoraAdapterIO
             throw NivaraArtifactFormat.Corrupt(source, $"Adapter slot {i} has invalid layer {slot.Layer}.");
         if (string.IsNullOrWhiteSpace(slot.Target))
             throw NivaraArtifactFormat.Corrupt(source, $"Adapter slot {i} is missing target.");
-        var target = NormalizeTargets([slot.Target!])[0];
-        if (!string.Equals(target, slot.Target, StringComparison.Ordinal))
-        {
-            // allow case differences but normalize? better require canonical lowercase
-        }
+        _ = NormalizeTargets([slot.Target!])[0];
         if (slot.InFeatures <= 0 || slot.OutFeatures <= 0)
             throw NivaraArtifactFormat.Corrupt(source, $"Adapter slot {i} has invalid features in={slot.InFeatures} out={slot.OutFeatures}.");
 
-        ValidateTensorEntry(slot.A, i, "a", rank, slot.InFeatures, rank, source);
-        ValidateTensorEntry(slot.B, i, "b", rank, slot.OutFeatures, rank, source, bShape: true);
+        ValidateTensorEntry(slot.A, i, "a", slot.InFeatures, rank, source);
+        ValidateTensorEntry(slot.B, i, "b", rank, slot.OutFeatures, source);
     }
 
-    static void ValidateTensorEntry(LoraAdapterTensorEntry? entry, int slotIndex, string name, int rank, int inFeatures, int outFeatures, string? source, bool bShape = false)
+    static void ValidateTensorEntry(LoraAdapterTensorEntry? entry, int slotIndex, string name, int expectedRows, int expectedCols, string? source)
     {
         if (entry is null)
             throw NivaraArtifactFormat.Corrupt(source, $"Adapter slot {slotIndex} is missing tensor '{name}'.");
@@ -287,8 +293,6 @@ public static class LoraAdapterIO
         if (entry.Shape is null || entry.Shape.Length != 2)
             throw NivaraArtifactFormat.Corrupt(source, $"Adapter slot {slotIndex} tensor '{name}' shape must have rank 2.");
 
-        var expectedRows = bShape ? rank : inFeatures;
-        var expectedCols = bShape ? outFeatures : rank;
         if (entry.Shape[0] != expectedRows || entry.Shape[1] != expectedCols)
             throw NivaraArtifactFormat.Corrupt(source,
                 $"Adapter slot {slotIndex} tensor '{name}' shape mismatch: expected [{expectedRows}, {expectedCols}], got [{string.Join(", ", entry.Shape)}].");
