@@ -5,6 +5,9 @@ REM Usage:
 REM   release\run-benchmarks.cmd <version> [options]
 REM
 REM Options:
+REM   --profile <name>            Leg preset: full (default), smoke (core,incident),
+REM                               inference (cpu/silk/blas/embeddinggemma2/pytorch-refs),
+REM                               heavy (1M incident + finetuning). Ignored when --legs is set.
 REM   --only-missing              Run only legs whose expected artefacts are missing or empty.
 REM   --legs <a,b,c>              Run only the named legs (comma-separated).
 REM   --skip <a,b,c>              Skip named legs (recorded as SKIP in run summary).
@@ -43,11 +46,22 @@ set "ONLY_MISSING=0"
 set "LEGS_FILTER="
 set "SKIP_LEGS="
 set "ALLOW_MISSING_LEGS="
+set "PROFILE=full"
 
 :parse_args
 if "%~1"=="" goto :args_done
 if /I "%~1"=="--only-missing" (
   set "ONLY_MISSING=1"
+  shift
+  goto :parse_args
+)
+if /I "%~1"=="--profile" (
+  if "%~2"=="" (
+    echo Missing value for --profile 1>&2
+    exit /b 2
+  )
+  set "PROFILE=%~2"
+  shift
   shift
   goto :parse_args
 )
@@ -85,6 +99,17 @@ echo Unknown argument: %~1 1>&2
 goto :usage
 
 :args_done
+if "%LEGS_FILTER%"=="" (
+  if /I "%PROFILE%"=="full" set "LEGS_FILTER="
+  if /I "%PROFILE%"=="smoke" set "LEGS_FILTER=core,incident"
+  if /I "%PROFILE%"=="inference" set "LEGS_FILTER=inference-cpu,inference-silk,inference-blas,embeddinggemma2,pytorch-refs"
+  if /I "%PROFILE%"=="heavy" set "LEGS_FILTER=incident-1m-nivara,incident-1m-polars,finetuning"
+)
+if not "%LEGS_FILTER%"=="" goto :profile_ok
+if /I "%PROFILE%"=="full" goto :profile_ok
+echo Unknown profile: %PROFILE% (expected full^|smoke^|inference^|heavy) 1>&2
+exit /b 2
+:profile_ok
 set "ROOT=%SCRIPT_DIR%.."
 for %%I in ("%ROOT%") do set "ROOT=%%~fI"
 cd /d "%ROOT%" || (
@@ -112,6 +137,7 @@ if exist "%STATUS%" del /q "%STATUS%"
 >> "%SUMMARY%" echo processor=%PROCESSOR_IDENTIFIER%
 >> "%SUMMARY%" echo repo_root=%ROOT%
 >> "%SUMMARY%" echo out_dir=%OUT%
+>> "%SUMMARY%" echo profile=%PROFILE%
 >> "%SUMMARY%" echo only_missing=%ONLY_MISSING%
 >> "%SUMMARY%" echo legs_filter=%LEGS_FILTER%
 >> "%SUMMARY%" echo skip_legs=%SKIP_LEGS%
@@ -120,6 +146,7 @@ if exist "%STATUS%" del /q "%STATUS%"
 
 echo === Nivara benchmark runner v%VERSION% ===
 echo Output: %OUT%
+echo Profile: %PROFILE%
 echo Summary: %SUMMARY%
 
 call :maybe_run_leg core required
@@ -157,7 +184,8 @@ endlocal
 exit /b 1
 
 :usage
-echo Usage: %SCRIPT_NAME% ^<version^> [--only-missing] [--legs a,b,c] [--skip a,b,c] [--allow-missing a,b,c] 1>&2
+echo Usage: %SCRIPT_NAME% ^<version^> [--profile full^|smoke^|inference^|heavy] [--only-missing] [--legs a,b,c] [--skip a,b,c] [--allow-missing a,b,c] 1>&2
+echo Profiles: full=all smoke=core,incident inference=cpu/silk/blas/embeddinggemma2/pytorch-refs heavy=1M-incident,finetuning 1>&2
 echo Legs: core incident incident-1m-nivara incident-1m-polars inference-cpu inference-silk inference-blas pytorch-refs finetuning embeddinggemma2 1>&2
 exit /b 2
 

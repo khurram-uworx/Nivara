@@ -86,14 +86,52 @@ but unused, etc.).
 
 ### Step 5 — Run benchmarks and update docs
 
-> **⚠️ You MUST run every benchmark listed below and record actual measured numbers.
-> Do NOT update recording dates, machine info, or table values without first running
-> the corresponding benchmark command and capturing its output.** If a benchmark cannot
-> be run (missing Python, missing model weights, etc.), note it explicitly in the PR
-> description and leave the existing numbers in place — do not fake or carry forward
-> stale numbers as if they were fresh.
+> **⚠️ Record only real measured numbers. Do NOT update recording dates, machine info, or
+> table values without first running the corresponding benchmark command and capturing its
+> output.** If a benchmark is not run, do not fake or carry forward stale numbers as if they
+> were fresh. Use the carry-forward/waiver flow below when a leg is intentionally not rerun.
 
 **Always create a GitHub issue** to track benchmark table refresh work for the release (use `gh issue create --repo khurram-uworx/Nivara`). Use `release/TASK-TEMPLATE-BENCHMARKS.md` as the canonical issue body/checklist template so the scope, artefact inventory, carry-forward rules, and verification are consistent. Title it clearly, e.g. `[release vX.Y.Z] Refresh benchmark README tables from release/vX.Y.Z artefacts`, and include links/paths to the committed evidence under `release/vX.Y.Z/`. If tables are fully refreshed before opening the PR, still create the issue and close it with a note (or reference it in the PR) so the release process always produces this tracking issue.
+
+#### Required vs optional / carry-forward policy (issue #1615)
+
+Benchmark evidence is **leg-based** (same ownership map as `release/run-benchmarks.cmd`).
+
+| Leg | Default class | When to rerun | Carry-forward / waiver |
+|---|---|---|---|
+| `core` | Required (present) | Every release by default; may be carried only with explicit recorded waiver | Allowed only with explicit waiver + baseline provenance |
+| `incident` | Required (present) | Every release by default; may be carried only with explicit recorded waiver | Allowed only with explicit waiver + baseline provenance |
+| `incident-1m-nivara` | Affected-area / waivable | When incident/query/perf path or 1M comparison is affected, or by opt-in | Carry forward from accepted baseline with manifest/provenance + PR note |
+| `incident-1m-polars` | Affected-area / waivable | When 1M comparison is affected and Python/Polars env available, or by opt-in | Carry forward / waive with reason; no cross-basis ratios |
+| `inference-cpu` | Affected-area / waivable | When inference/runtime/model-loading/quant/kernel paths affected, or by opt-in/cadence | Carry forward from accepted baseline with manifest/provenance + PR note |
+| `inference-silk` | Affected-area / waivable | When Silk/OpenCL/GPU inference paths affected, or by opt-in/cadence | Carry forward with waiver; if rerun, Silk comparability rules apply |
+| `inference-blas` | Affected-area / waivable | When BLAS/CPU inference paths affected, or by opt-in/cadence | Carry forward with waiver; if rerun, BLAS comparability rules apply |
+| `pytorch-refs` | Affected-area / waivable | When inference numbers are refreshed and reference comparison is needed | Carry forward with waiver; keep same-model comparability |
+| `finetuning` | Affected-area / waivable | When training/fine-tuning paths affected, or by opt-in/cadence | Carry forward with waiver |
+| `embeddinggemma2` | Affected-area / waivable | When EmbeddingGemma2 path affected, or by opt-in/cadence | Carry forward / waive with reason |
+
+- **Default required:** `core` and `incident` must be present in the final release evidence (fresh or carried). Carrying them forward is allowed only with an explicit maintainer waiver recorded in PR/review.
+- **Heavy legs are opt-in by area/cadence:** run the legs affected by the release; carry forward unaffected legs from an explicit baseline. A full run is still recommended for perf-sensitive releases or periodic cadence.
+- **Waiver record (required):** reason, owner, baseline release, carried/waived legs, affected-area justification, and confirmation that no numbers were fabricated and no cross-session/cross-machine ratios were computed.
+- **Baseline:** explicit versioned folder with canonical artefact names and known provenance (`status.txt` `PASS` or `PASS_COMPOSED`, or maintainer-accepted evidence). Do not assume `N-1`.
+
+#### Accumulate in vCurrent, compose at release time
+
+Run only the affected legs into `release/vCurrent/` during active work (runner appends/owns per-leg artefacts):
+
+```powershell
+cmd /c release\run-benchmarks.cmd Current --profile smoke
+cmd /c release\run-benchmarks.cmd Current --legs inference-silk
+```
+
+Then compose the canonical release folder from fresh + baseline artefacts:
+
+```powershell
+python release\compose-benchmarks.py --target X.Y.Z --from vCurrent --baseline 1.5.5 --dry-run
+python release\compose-benchmarks.py --target X.Y.Z --from vCurrent --baseline 1.5.5 --allow-missing <legs-with-waiver>
+```
+
+The compose step copies artefacts by leg (self-contained), writes `benchmark-manifest.json` (provenance), a composed `run-summary.txt`, and `status.txt` = `PASS_COMPOSED` only when all required/unwaived legs are present. Missing `status.txt` remains incomplete.
 
 Each benchmark has a `## Release Benchmark` section in its README with exact commands,
 prerequisites, and table-update instructions. Run them in order:
@@ -107,30 +145,27 @@ prerequisites, and table-update instructions. Run them in order:
 | 3b | NivaraInference (BLAS) | `samples/NivaraInference/README.md` (OpenBLAS section) | OpenBLAS DLL (`lib/libopenblas.dll`) + model weights |
 | 4 | NivaraFineTuning | `samples/NivaraFineTuning/README.md` | Python + PyTorch + model weights |
 
-For each benchmark: **open the README → follow the `## Release Benchmark` section →
-run the commands → update the tables with fresh Prev/Current numbers.** Do not skip
-any benchmark — if one cannot be run, say so in the PR with the reason.
+For each benchmark selected by the policy above: **open the README → follow the `## Release Benchmark` section →
+run the commands → update the tables with fresh Prev/Current numbers.** For legs not rerun, carry forward from the explicit baseline via `release/compose-benchmarks.py` and record the waiver (no fabricated or cross-session ratios). A full run is opt-in/recommended for perf-sensitive or cadence releases.
 
-For the core perf harness (`tests/Nivara.PerformanceTests`), always run with `--json release/vX.Y.Z/nivara-perf.json --runs 3` (Release, idle machine) and **commit** `nivara-perf.json` (and any kept console capture, e.g. `core.txt`) under `release/vX.Y.Z/` as required release evidence. Do not omit this step going forward.
+For the core perf harness (`tests/Nivara.PerformanceTests`), run with `--json release/vX.Y.Z/nivara-perf.json --runs 3` (Release, idle machine) and **commit** `nivara-perf.json` (and any kept console capture, e.g. `core.txt`) under `release/vX.Y.Z/` as required release evidence (or carry forward with explicit waiver/provenance as above).
 
 **Cross-machine/cross-session rule:** if the Prev reading was on a different machine, a different session, or a materially different measurement setup, set **Prev to `—`** (or mark the value `(carried)`) and note the difference in the table footer. Do not compute ratios/Δ% across machines/sessions. Run `python release/check-benchmark-rules.py` before publishing; carried rows must not contain computed ratios/Δ%.
 
-**BLAS backend (required, non-skippable):** every model that supports `--blas` (minilm,
+**BLAS backend (when inference-blas leg is run):** every model that supports `--blas` (minilm,
 distilbert, modernbert, laya) must run the BLAS variant in the same session and record a
 BLAS column (ms, same units as the CPU column) plus both `--threads` (row-blocks, default 1) and `--blas-threads` (OpenBLAS pool, default 1), following the
 `## OpenBLAS acceleration` section of `samples/NivaraInference/README.md` (recommended
-thread counts per model). Pass both `--threads` and `--blas-threads` explicitly in runner commands/captures (do not rely on defaults). Deviations from recommended settings must be noted in the artefact and PR. BLAS runs are CPU-only and require `lib/libopenblas.dll`. Do not
-skip this line item; if the DLL is unavailable, record the reason in the PR.
+thread counts per model). Pass both `--threads` and `--blas-threads` explicitly in runner commands/captures (do not rely on defaults). Deviations from recommended settings must be noted in the artefact and PR. BLAS runs are CPU-only and require `lib/libopenblas.dll`. If the leg cannot run, carry it forward from an accepted baseline with an explicit waiver (reason/owner) or record the blocker; do not publish fabricated numbers.
 
-**Silk backend (required, non-skippable):** every sample that supports a `--silk`
+**Silk backend (when inference-silk leg is run):** every sample that supports a `--silk`
 variant (`minilm`, `distilbert`, `distilbert_sst`, `laya`, `modernbert` where
 applicable, `embeddinggemma2`, and the Qwen generation paths) must run **both** the CPU and the Silk
 variant in the same session and record a Silk column (ops/s or ms/op, same units
-as the CPU column) plus its ratio. CPU-only numbers are not release-grade once
+as the CPU column) plus its ratio. CPU-only numbers are not release-grade for a rerun once
 the Silk backend ships as a first-class path (see issue #984). Silk runs are
 AC-power-only and require the OpenCL device/vendor and driver version to be recorded alongside the
-machine line **and in the capture output**. If the driver/version cannot be obtained from tooling, record `OpenCL driver: unavailable` explicitly (do not omit). Do not skip this line item; if an OpenCL device is unavailable,
-record the reason in the PR.
+machine line **and in the capture output**. If the driver/version cannot be obtained from tooling, record `OpenCL driver: unavailable` explicitly (do not omit). If the leg cannot run, carry it forward from an accepted baseline with an explicit waiver (reason/owner) or record the blocker; do not publish fabricated numbers.
 
 **Prompt/context comparability:** before publishing comparative ratios, confirm the compared runs use the same prompt/profile, token/context shape, decode cap, and protocol. If they differ (e.g. Qwen tool prompt vs plain prompt, or different decode caps), do not publish a ratio; label the capture/table row as non-comparable and state the mismatch. The canonical comparable Qwen CPU/Silk pair is the plain-prompt benchmark (`qwen --plain benchmark` on CPU, `qwen --silk benchmark` on Silk) with prompt tokens/cap/protocol recorded in capture output.
 
@@ -188,7 +223,8 @@ table-regeneration helper workflow.
 **Runner success/failure contract:**
 
 - `run-summary.txt` is written on every run. It records per-leg PASS/FAIL/SKIP/ALLOWED_MISSING, commands, exit codes, artefact checks, machine/timestamp, and selected flags.
-- `status.txt` is written **only on full success** (`PASS`). The runner deletes stale `status.txt` at run start.
+- `status.txt` is written **only on full success** (`PASS`) by `run-benchmarks.cmd`. The runner deletes stale `status.txt` at run start.
+- `python release/compose-benchmarks.py` writes a composed `run-summary.txt` and a `benchmark-manifest.json`; it writes `status.txt` as `PASS_COMPOSED` only when every required/unwaived leg is present (fresh or carried with provenance). `PASS_COMPOSED` is acceptable release evidence when the manifest/provenance and waiver record are present.
 - **Missing `status.txt` or a non-zero runner exit means the run failed or is incomplete.** Do not treat partial captures as complete release evidence.
 - The runner is leg-aware, checks exit codes after every command, verifies expected artefacts are present/non-empty, continues remaining independent legs after a failure, and exits non-zero if any selected required leg failed.
 
@@ -200,7 +236,7 @@ table-regeneration helper workflow.
    - or target specific legs: `cmd /c release\run-benchmarks.cmd X.Y.Z --legs inference-cpu,pytorch-refs`
 3. For environment-gated legs that cannot run, use `--skip <legs>` or `--allow-missing <legs>` only with an explicit reason recorded in the release PR/notes. Do not silently omit required legs.
 4. Recovery reruns regenerate only the selected leg's owned artefact(s); unrelated existing artefacts are not overwritten. Aggregate capture files owned by a leg are regenerated for that leg rerun (no blind append duplication).
-5. If any required leg remains unfetched/failed, record the gap, reason, owner, and planned follow-up in the release PR/notes before treating the release prep as complete. Missing `status.txt` / non-zero exit remains a failed/incomplete run until resolved or explicitly waived by maintainers.
+5. If any required leg remains unfetched/failed, either carry it forward via `release/compose-benchmarks.py` from an explicit accepted baseline (with manifest + waiver record) or record the gap/reason/owner/planned follow-up in the release PR/notes before treating the release prep as complete. Missing `status.txt` / non-zero exit remains a failed/incomplete run unless replaced by a valid `PASS_COMPOSED` composition.
 
 **Batch-file line endings (CRLF):** `.gitattributes` is the source of truth — `*.cmd` and `*.bat` are forced to `eol=crlf` because `cmd.exe` does not reliably parse LF-only batch files. Do not remove or override that rule. When editing batch files, keep them CRLF and keep any `echo`/`if` text inside parenthesised blocks free of unescaped `)` (escape as `^)`), or the block terminates early. If the smoke check above fails unexpectedly, verify line endings first (`git ls-files --eol -- release/run-benchmarks.cmd`).
 
@@ -243,8 +279,9 @@ Permanent evidence lives under `release/<version>/`, one folder per release vers
 
 - `release/vX.Y.Z/nivara-perf.json` — **required** core perf harness output from `tests/Nivara.PerformanceTests` (`dotnet run -c Release --project tests/Nivara.PerformanceTests -- --json ... --runs 3`). Commit it for every release.
 - `release/vX.Y.Z/<sample>.txt` (and optional `.csv`) — per-benchmark console captures.
-- `release/vX.Y.Z/run-summary.txt` — per-run leg outcomes/exit codes/artefact checks (written on every runner invocation).
-- `release/vX.Y.Z/status.txt` — success marker written **only on full success**; missing marker or non-zero runner exit means failed/incomplete.
+- `release/vX.Y.Z/run-summary.txt` — per-run leg outcomes/exit codes/artefact checks (written on every runner invocation), or a composed summary when produced by `release/compose-benchmarks.py`.
+- `release/vX.Y.Z/benchmark-manifest.json` — required when the folder is composed; records per-leg FRESH/CARRIED/WAIVED provenance and source metadata.
+- `release/vX.Y.Z/status.txt` — success marker (`PASS` for a full runner success, or `PASS_COMPOSED` for a valid composed evidence set). Missing marker or non-zero runner exit means failed/incomplete.
 
 Rules:
 - Never overwrite or repurpose a prior versioned release folder (`release/vX.Y.Z/`); history stays addressable by path.
