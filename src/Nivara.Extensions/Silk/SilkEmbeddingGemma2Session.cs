@@ -6,7 +6,8 @@ namespace Nivara.Silk;
 /// EmbeddingGemma-2 text encoder session (text-only, 270M backbone) for the Silk/Nivara sample API.
 /// Primary output is a pooled embedding vector (no full hidden-state download by default).
 /// Forward math runs on Silk/OpenCL kernels (GEMM, RMSNorm, RoPE, attention, GELU-tanh, pooling glue)
-/// with CPU reference parity validated by tests.
+/// with CPU reference parity validated by tests. Embedding lookup + embed scale and final L2 normalization
+/// remain intentionally CPU-side; RoPE cos/sin tables are CPU-built once at init and cached on device.
 /// </summary>
 public sealed class SilkEmbeddingGemma2Session : IDisposable
 {
