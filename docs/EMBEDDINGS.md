@@ -173,7 +173,7 @@ point of the two modes.
 | Missing embedding | not representable — a null would throw while reading the vector | null row → all-null vector → null score, excluded |
 | Row selection / ACL | none; would need parallel rebuilds | `FilterByMask` before scoring (`--acl-group`) |
 | Round-trip | none | `--roundtrip`: `ToEmbeddingMatrix` → `ToEmbeddingFrame` → `ToGeneratedEmbeddings` |
-| Persistence | re-embeds on every start | `RagIndexCache.cs::Save()` writes the dimension frame to Parquet; `RagIndexCache.cs::ToEmbeddings()` rebuilds the column |
+| Persistence | re-embeds on every start | `RagIndexCache.cs::Save(string, NivaraFrame, string, List<string>, EmbedderInfo, int, string?)` writes the dimension frame to Parquet; `RagIndexCache.cs::ToEmbeddings()` rebuilds the column |
 | Backend | MiniLM CPU only | CPU or Silk (`--silk`), same retrieval |
 | Top-K | fixed at 4 | `--top-k` |
 
