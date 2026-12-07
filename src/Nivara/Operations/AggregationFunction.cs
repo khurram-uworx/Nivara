@@ -1,7 +1,9 @@
 using Nivara.Extensions;
 using Nivara.Helpers;
+using System.Collections.Concurrent;
 using System.Numerics;
 using System.Numerics.Tensors;
+using System.Reflection;
 
 namespace Nivara;
 
@@ -203,6 +205,33 @@ public sealed class RowCountAggregation : AggregationFunction
 /// </summary>
 public sealed class SumAggregation : AggregationFunction
 {
+    static readonly Dictionary<Type, Type> sumResultTypes = new()
+    {
+        [typeof(byte)] = typeof(long),
+        [typeof(sbyte)] = typeof(long),
+        [typeof(short)] = typeof(long),
+        [typeof(ushort)] = typeof(long),
+        [typeof(int)] = typeof(long),
+        [typeof(uint)] = typeof(long),
+        [typeof(char)] = typeof(long),
+        [typeof(bool)] = typeof(long),
+        [typeof(long)] = typeof(long),
+        [typeof(ulong)] = typeof(ulong),
+        [typeof(nint)] = typeof(Int128),
+        [typeof(nuint)] = typeof(UInt128),
+        [typeof(Int128)] = typeof(Int128),
+        [typeof(UInt128)] = typeof(UInt128),
+        [typeof(float)] = typeof(double),
+        [typeof(Half)] = typeof(double),
+        [typeof(BFloat16)] = typeof(double),
+        [typeof(double)] = typeof(double),
+        [typeof(decimal)] = typeof(decimal),
+    };
+
+    static readonly MethodInfo s_sumVectorized = typeof(SumAggregation).GetMethod(nameof(SumVectorized), BindingFlags.NonPublic | BindingFlags.Static)!;
+    static readonly MethodInfo s_sumVectorizedBool = typeof(SumAggregation).GetMethod(nameof(SumVectorizedBool), BindingFlags.NonPublic | BindingFlags.Static)!;
+    static readonly ConcurrentDictionary<Type, Func<IColumn, IReadOnlyList<int>, object?>> sumDispatch = new();
+
     /// <inheritdoc />
     public override string Name => "Sum";
 
@@ -215,29 +244,10 @@ public sealed class SumAggregation : AggregationFunction
         var underlyingType = Nullable.GetUnderlyingType(inputType) ?? inputType;
 
         // Follow NivaraSeries result-type promotion rules for the full numeric domain
-        return underlyingType switch
-        {
-            Type t when t == typeof(byte) => typeof(long),
-            Type t when t == typeof(sbyte) => typeof(long),
-            Type t when t == typeof(short) => typeof(long),
-            Type t when t == typeof(ushort) => typeof(long),
-            Type t when t == typeof(int) => typeof(long),
-            Type t when t == typeof(uint) => typeof(long),
-            Type t when t == typeof(char) => typeof(long),
-            Type t when t == typeof(bool) => typeof(long),
-            Type t when t == typeof(long) => typeof(long),
-            Type t when t == typeof(ulong) => typeof(ulong),
-            Type t when t == typeof(nint) => typeof(Int128),
-            Type t when t == typeof(nuint) => typeof(UInt128),
-            Type t when t == typeof(Int128) => typeof(Int128),
-            Type t when t == typeof(UInt128) => typeof(UInt128),
-            Type t when t == typeof(float) => typeof(double),
-            Type t when t == typeof(Half) => typeof(double),
-            Type t when t == typeof(BFloat16) => typeof(double),
-            Type t when t == typeof(double) => typeof(double),
-            Type t when t == typeof(decimal) => typeof(decimal),
-            _ => throw new ArgumentException($"Sum aggregation not supported for type {inputType.Name}")
-        };
+        if (sumResultTypes.TryGetValue(underlyingType, out var resultType))
+            return resultType;
+
+        throw new ArgumentException($"Sum aggregation not supported for type {inputType.Name}");
     }
 
     /// <inheritdoc />
@@ -252,30 +262,27 @@ public sealed class SumAggregation : AggregationFunction
 
         // Handle nullable types by checking the underlying type
         var elementType = Nullable.GetUnderlyingType(column.ElementType) ?? column.ElementType;
-
-        return elementType switch
+        var dispatcher = sumDispatch.GetOrAdd(elementType, static t =>
         {
-            Type t when t == typeof(int) => SumVectorized<int, long>(column, groupIndices),
-            Type t when t == typeof(byte) => SumVectorized<byte, long>(column, groupIndices),
-            Type t when t == typeof(sbyte) => SumVectorized<sbyte, long>(column, groupIndices),
-            Type t when t == typeof(short) => SumVectorized<short, long>(column, groupIndices),
-            Type t when t == typeof(ushort) => SumVectorized<ushort, long>(column, groupIndices),
-            Type t when t == typeof(uint) => SumVectorized<uint, long>(column, groupIndices),
-            Type t when t == typeof(char) => SumVectorized<char, long>(column, groupIndices),
-            Type t when t == typeof(bool) => SumVectorizedBool<long>(column, groupIndices),
-            Type t when t == typeof(long) => SumVectorized<long, long>(column, groupIndices),
-            Type t when t == typeof(ulong) => SumVectorized<ulong, ulong>(column, groupIndices),
-            Type t when t == typeof(nint) => SumVectorized<nint, Int128>(column, groupIndices),
-            Type t when t == typeof(nuint) => SumVectorized<nuint, UInt128>(column, groupIndices),
-            Type t when t == typeof(Int128) => SumVectorized<Int128, Int128>(column, groupIndices),
-            Type t when t == typeof(UInt128) => SumVectorized<UInt128, UInt128>(column, groupIndices),
-            Type t when t == typeof(float) => SumVectorized<float, double>(column, groupIndices),
-            Type t when t == typeof(Half) => SumVectorized<Half, double>(column, groupIndices),
-            Type t when t == typeof(BFloat16) => SumVectorized<BFloat16, double>(column, groupIndices),
-            Type t when t == typeof(double) => SumVectorized<double, double>(column, groupIndices),
-            Type t when t == typeof(decimal) => SumScalarDecimal(column, groupIndices),
-            _ => throw new ArgumentException($"Sum aggregation not supported for type {column.ElementType.Name}")
-        };
+            if (t == typeof(bool))
+            {
+                var method = s_sumVectorizedBool.MakeGenericMethod(typeof(long));
+                return (Func<IColumn, IReadOnlyList<int>, object?>)Delegate.CreateDelegate(typeof(Func<IColumn, IReadOnlyList<int>, object?>), method);
+            }
+
+            if (t == typeof(decimal))
+                return SumScalarDecimal;
+
+            if (sumResultTypes.TryGetValue(t, out var resultType))
+            {
+                var method = s_sumVectorized.MakeGenericMethod(t, resultType);
+                return (Func<IColumn, IReadOnlyList<int>, object?>)Delegate.CreateDelegate(typeof(Func<IColumn, IReadOnlyList<int>, object?>), method);
+            }
+
+            throw new ArgumentException($"Sum aggregation not supported for type {t.Name}");
+        });
+
+        return dispatcher(column, groupIndices);
     }
 
     /// <inheritdoc />
@@ -342,6 +349,9 @@ public sealed class SumAggregation : AggregationFunction
 /// </summary>
 public sealed class MinAggregation : AggregationFunction
 {
+    static readonly MethodInfo s_minVectorized = typeof(MinAggregation).GetMethod(nameof(MinVectorized), BindingFlags.NonPublic | BindingFlags.Static)!;
+    static readonly ConcurrentDictionary<Type, Func<IColumn, IReadOnlyList<int>, object?>?> minDispatch = new();
+
     /// <inheritdoc />
     public override string Name => "Min";
 
@@ -361,29 +371,21 @@ public sealed class MinAggregation : AggregationFunction
 
         // Vectorized for INumber<T> types; typed scalar for char/bool; boxed fallback for
         // genuinely non-numeric element types (string/DateTime/custom structs).
-        return elementType switch
+        if (elementType == typeof(char))
+            return MinScalar<char>(column, groupIndices);
+        if (elementType == typeof(bool))
+            return MinScalar<bool>(column, groupIndices);
+
+        var dispatcher = minDispatch.GetOrAdd(elementType, static t =>
         {
-            Type t when t == typeof(float) => MinVectorized<float>(column, groupIndices),
-            Type t when t == typeof(double) => MinVectorized<double>(column, groupIndices),
-            Type t when t == typeof(int) => MinVectorized<int>(column, groupIndices),
-            Type t when t == typeof(long) => MinVectorized<long>(column, groupIndices),
-            Type t when t == typeof(short) => MinVectorized<short>(column, groupIndices),
-            Type t when t == typeof(ushort) => MinVectorized<ushort>(column, groupIndices),
-            Type t when t == typeof(uint) => MinVectorized<uint>(column, groupIndices),
-            Type t when t == typeof(ulong) => MinVectorized<ulong>(column, groupIndices),
-            Type t when t == typeof(byte) => MinVectorized<byte>(column, groupIndices),
-            Type t when t == typeof(sbyte) => MinVectorized<sbyte>(column, groupIndices),
-            Type t when t == typeof(decimal) => MinVectorized<decimal>(column, groupIndices),
-            Type t when t == typeof(nint) => MinVectorized<nint>(column, groupIndices),
-            Type t when t == typeof(nuint) => MinVectorized<nuint>(column, groupIndices),
-            Type t when t == typeof(Int128) => MinVectorized<Int128>(column, groupIndices),
-            Type t when t == typeof(UInt128) => MinVectorized<UInt128>(column, groupIndices),
-            Type t when t == typeof(Half) => MinVectorized<Half>(column, groupIndices),
-            Type t when t == typeof(BFloat16) => MinVectorized<BFloat16>(column, groupIndices),
-            Type t when t == typeof(char) => MinScalar<char>(column, groupIndices),
-            Type t when t == typeof(bool) => MinScalar<bool>(column, groupIndices),
-            _ => MinScalarBoxed(column, groupIndices)
-        };
+            if (!Nivara.Helpers.TypeCompatibilityValidator.GetNumericTypes().Contains(t))
+                return null;
+
+            var method = s_minVectorized.MakeGenericMethod(t);
+            return (Func<IColumn, IReadOnlyList<int>, object?>)Delegate.CreateDelegate(typeof(Func<IColumn, IReadOnlyList<int>, object?>), method);
+        });
+
+        return dispatcher is not null ? dispatcher(column, groupIndices) : MinScalarBoxed(column, groupIndices);
     }
 
     /// <summary>
@@ -451,6 +453,9 @@ public sealed class MinAggregation : AggregationFunction
 /// </summary>
 public sealed class MaxAggregation : AggregationFunction
 {
+    static readonly MethodInfo s_maxVectorized = typeof(MaxAggregation).GetMethod(nameof(MaxVectorized), BindingFlags.NonPublic | BindingFlags.Static)!;
+    static readonly ConcurrentDictionary<Type, Func<IColumn, IReadOnlyList<int>, object?>?> maxDispatch = new();
+
     /// <inheritdoc />
     public override string Name => "Max";
 
@@ -470,29 +475,21 @@ public sealed class MaxAggregation : AggregationFunction
 
         // Vectorized for INumber<T> types; typed scalar for char/bool; boxed fallback for
         // genuinely non-numeric element types (string/DateTime/custom structs).
-        return elementType switch
+        if (elementType == typeof(char))
+            return MaxScalar<char>(column, groupIndices);
+        if (elementType == typeof(bool))
+            return MaxScalar<bool>(column, groupIndices);
+
+        var dispatcher = maxDispatch.GetOrAdd(elementType, static t =>
         {
-            Type t when t == typeof(float) => MaxVectorized<float>(column, groupIndices),
-            Type t when t == typeof(double) => MaxVectorized<double>(column, groupIndices),
-            Type t when t == typeof(int) => MaxVectorized<int>(column, groupIndices),
-            Type t when t == typeof(long) => MaxVectorized<long>(column, groupIndices),
-            Type t when t == typeof(short) => MaxVectorized<short>(column, groupIndices),
-            Type t when t == typeof(ushort) => MaxVectorized<ushort>(column, groupIndices),
-            Type t when t == typeof(uint) => MaxVectorized<uint>(column, groupIndices),
-            Type t when t == typeof(ulong) => MaxVectorized<ulong>(column, groupIndices),
-            Type t when t == typeof(byte) => MaxVectorized<byte>(column, groupIndices),
-            Type t when t == typeof(sbyte) => MaxVectorized<sbyte>(column, groupIndices),
-            Type t when t == typeof(decimal) => MaxVectorized<decimal>(column, groupIndices),
-            Type t when t == typeof(nint) => MaxVectorized<nint>(column, groupIndices),
-            Type t when t == typeof(nuint) => MaxVectorized<nuint>(column, groupIndices),
-            Type t when t == typeof(Int128) => MaxVectorized<Int128>(column, groupIndices),
-            Type t when t == typeof(UInt128) => MaxVectorized<UInt128>(column, groupIndices),
-            Type t when t == typeof(Half) => MaxVectorized<Half>(column, groupIndices),
-            Type t when t == typeof(BFloat16) => MaxVectorized<BFloat16>(column, groupIndices),
-            Type t when t == typeof(char) => MaxScalar<char>(column, groupIndices),
-            Type t when t == typeof(bool) => MaxScalar<bool>(column, groupIndices),
-            _ => MaxScalarBoxed(column, groupIndices)
-        };
+            if (!Nivara.Helpers.TypeCompatibilityValidator.GetNumericTypes().Contains(t))
+                return null;
+
+            var method = s_maxVectorized.MakeGenericMethod(t);
+            return (Func<IColumn, IReadOnlyList<int>, object?>)Delegate.CreateDelegate(typeof(Func<IColumn, IReadOnlyList<int>, object?>), method);
+        });
+
+        return dispatcher is not null ? dispatcher(column, groupIndices) : MaxScalarBoxed(column, groupIndices);
     }
 
     /// <summary>
@@ -598,22 +595,26 @@ public sealed class MeanAggregation : AggregationFunction
         return ToDouble(sum) / validCount;
     }
 
+    static readonly Dictionary<Type, Func<object, double>> sumToDouble = new()
+    {
+        [typeof(long)] = static v => (long)v,
+        [typeof(ulong)] = static v => (ulong)v,
+        [typeof(Int128)] = static v => (double)(Int128)v,
+        [typeof(UInt128)] = static v => (double)(UInt128)v,
+        [typeof(double)] = static v => (double)v,
+        [typeof(decimal)] = static v => (double)(decimal)v,
+    };
+
     /// <summary>
     /// Converts a boxed aggregation sum to double. Int128/UInt128 (and thus nint/nuint, whose
     /// sums are Int128/UInt128) do not implement IConvertible, so Convert.ChangeType would throw.
     /// </summary>
     static double ToDouble(object sum)
     {
-        return sum switch
-        {
-            long value => value,
-            ulong value => value,
-            Int128 value => (double)value,
-            UInt128 value => (double)value,
-            double value => value,
-            decimal value => (double)value,
-            _ => throw new ArgumentException($"Cannot convert sum of type {sum.GetType().Name} to double")
-        };
+        if (sumToDouble.TryGetValue(sum.GetType(), out var convert))
+            return convert(sum);
+
+        throw new ArgumentException($"Cannot convert sum of type {sum.GetType().Name} to double");
     }
 
     /// <inheritdoc />
