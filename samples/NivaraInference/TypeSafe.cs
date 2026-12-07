@@ -59,20 +59,20 @@ public static class TypeSafe
         ScoreHandle Relevance,
         NoulHandle Actionable);
 
-    public static async Task<int> Run(string engine, string? urlOverride, string? modelOverride)
+    public static async Task<int> Run(string engine, string? urlOverride, string? modelOverride, string precision = "native")
     {
         var (target, url, model) = Resolve(engine, urlOverride, modelOverride);
 
         Console.WriteLine("=== NivaraInference — TypeSafeAI News Assessment ===\n");
         if (target.InProcess)
-            Console.WriteLine($"Loading {model} in-process (Silk F32)...\n");
+            Console.WriteLine($"Loading {model} in-process (precision {precision})...\n");
         else
             Console.WriteLine($"Connecting to {DisplayName(target)} at {url} (model: {model})...\n");
 
-        var client = CreateClient(target, url, model);
+        var client = CreateClient(target, url, model, precision);
         if (client is NivaraTypeSafeClient ts)
         {
-            Console.WriteLine($"Device: ts.DeviceDescription, load: {ts.LoadMilliseconds} ms");
+            Console.WriteLine($"Device: {ts.DeviceDescription}, precision: {ts.PrecisionLabel}, load: {ts.LoadMilliseconds} ms");
             Console.WriteLine("Note: the first request includes kernel compilation.\n");
         }
         var questions = BuildQuestions();
@@ -133,20 +133,20 @@ public static class TypeSafe
     /// reader line the tables up. The sample count is configurable via <c>--warmup</c>/<c>--iters</c>
     /// (issue #676); defaults keep the 1-warmup-3-timed protocol.
     /// </summary>
-    public static async Task<int> Benchmark(string engine, string? urlOverride, string? modelOverride, int warmup = DefaultWarmupPasses, int iters = DefaultTimedPasses)
+    public static async Task<int> Benchmark(string engine, string? urlOverride, string? modelOverride, int warmup = DefaultWarmupPasses, int iters = DefaultTimedPasses, string precision = "native")
     {
         var (target, url, model) = Resolve(engine, urlOverride, modelOverride);
 
         Console.WriteLine("=== NivaraInference — TypeSafeAI Decision-Model Benchmark ===\n");
         if (target.InProcess)
-            Console.WriteLine($"Loading {model} in-process (Silk F32)...\n");
+            Console.WriteLine($"Loading {model} in-process (precision {precision})...\n");
         else
             Console.WriteLine($"Connecting to {DisplayName(target)} at {url} (model: {model})...\n");
 
-        var client = CreateClient(target, url, model);
+        var client = CreateClient(target, url, model, precision);
         if (client is NivaraTypeSafeClient ts)
         {
-            Console.WriteLine($"Device: ts.DeviceDescription, load: {ts.LoadMilliseconds} ms");
+            Console.WriteLine($"Device: {ts.DeviceDescription}, precision: {ts.PrecisionLabel}, load: {ts.LoadMilliseconds} ms");
             Console.WriteLine("Note: the first request includes kernel compilation.\n");
         }
 
@@ -311,10 +311,10 @@ public static class TypeSafe
     private static string DisplayName(Engine engine) =>
         char.ToUpperInvariant(engine.Name[0]) + engine.Name[1..];
 
-    private static ITypeSafeClient CreateClient(Engine engine, string url, string model)
+    private static ITypeSafeClient CreateClient(Engine engine, string url, string model, string precision)
     {
         if (engine.InProcess)
-            return new NivaraTypeSafeClient(Path.Combine("samples", "data", "laya"));
+            return new NivaraTypeSafeClient(Path.Combine("samples", "data", "laya"), precision);
 
         return new TypeSafeClient(new TypeSafeClientOptions
         {
@@ -330,7 +330,7 @@ public static class TypeSafe
     /// <c>typesafe nivara verify</c>: compares the in-process client against an HTTP engine
     /// (default Ollaya, overridable with <c>--url</c>) on every news item and question.
     /// </summary>
-    public static async Task<int> Verify(string engine, string? urlOverride, string? modelOverride)
+    public static async Task<int> Verify(string engine, string? urlOverride, string? modelOverride, string precision = "native")
     {
         if (engine != "nivara")
             return 1;
@@ -338,7 +338,7 @@ public static class TypeSafe
         string httpUrl = urlOverride ?? "http://localhost:11435";
         string httpModel = modelOverride is null ? "laya:en" : modelOverride;
 
-        using var inProcess = new NivaraTypeSafeClient(Path.Combine("samples", "data", "laya"));
+        using var inProcess = new NivaraTypeSafeClient(Path.Combine("samples", "data", "laya"), precision);
         using var httpClient = new TypeSafeClient(new TypeSafeClientOptions
         {
             ApiKey = "ollaya-local",
@@ -352,7 +352,7 @@ public static class TypeSafe
         var q = questions.Set;
 
         Console.WriteLine("=== NivaraInference - TypeSafe verify (in-process vs HTTP) ===\n");
-        Console.WriteLine($"In-process device: {inProcess.DeviceName}");
+        Console.WriteLine($"In-process device: {inProcess.DeviceName}, precision: {inProcess.PrecisionLabel}");
         Console.WriteLine($"HTTP side: {httpUrl} ({httpModel})\n");
 
         int failures = 0;

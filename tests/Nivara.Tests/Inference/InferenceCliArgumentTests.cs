@@ -17,7 +17,7 @@ namespace Nivara.Tests.Inference;
 /// narrow <c>--precision</c> consumed by the selected run (#586), the strict <c>--simd-widen</c>
 /// scope (#591), the <c>native</c> precision's <c>smollm</c>/<c>qwen</c>/<c>laya</c> scope, and the
 /// <c>--plain</c>/<c>--text</c>/<c>--no-kv-cache</c>/<c>--synthetic-weights</c>
-/// scopes (#580), the real-weights <c>smollm --profile</c> reject (#1647), the <c>--flash-decode</c>/<c>--flash-decode-kv-chunk</c> value/scope/silent-ignore rejects (#1497), the <c>--blas</c>/<c>--threads</c>/<c>--blas-threads</c> rejects (#1119), plus the <c>typesafe</c> surface (mode allow-list, GPU scope, F32-only precision,
+/// scopes (#580), the real-weights <c>smollm --profile</c> reject (#1647), the <c>--flash-decode</c>/<c>--flash-decode-kv-chunk</c> value/scope/silent-ignore rejects (#1497), the <c>--blas</c>/<c>--threads</c>/<c>--blas-threads</c> rejects (#1119), plus the <c>typesafe</c> surface (mode allow-list, GPU scope, explicit-precision-rejected-for-HTTP-engines,
 /// and the <c>--url</c>, <c>--model</c>, engine-positional and benchmark scope). The <c>typesafe</c>
 /// happy path is
 /// deliberately not gated: it needs a live decision-model server. #589 requires each reject to be
@@ -642,7 +642,11 @@ public class InferenceCliArgumentTests
         Assert.Multiple(() =>
         {
             AssertRejected(Run("typesafe", "predict"), "Unsupported mode 'predict' for 'typesafe'");
-            AssertRejected(Run("typesafe", "--silk"), "--silk is not supported for 'typesafe'"); AssertRejected(Run("typesafe", "--precision", "bf16"), "--precision bf16 is not supported for 'typesafe'");
+            AssertRejected(Run("typesafe", "--silk"), "--silk is not supported for 'typesafe'");
+            // HTTP engines do not load local weights; explicit --precision is rejected loudly (#1719).
+            AssertRejected(Run("typesafe", "--precision", "bf16"), "--precision is supported only for the in-process 'typesafe nivara' engine");
+            AssertRejected(Run("typesafe", "ollama", "--precision", "f32"), "--precision is supported only for the in-process 'typesafe nivara' engine");
+            AssertRejected(Run("typesafe", "ollaya", "--precision", "native"), "--precision is supported only for the in-process 'typesafe nivara' engine");
         });
     }
 

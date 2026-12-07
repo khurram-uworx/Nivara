@@ -428,7 +428,8 @@ class Program
         // SmolLM and Qwen default to their snapshot dtype: BF16 weights stay BF16 in memory and the
         // kernels widen them in-register, so a bare run never holds a widened F32 copy of the
         // checkpoint. Qwen distill is the exception (gradients need widened F32; see guard below).
-        if ((isSmolLM || isQwen || isLaya) && !precisionSet)
+        // Laya's in-process typesafe engine uses the same native contract (F16 storage / F32 compute).
+        if ((isSmolLM || isQwen || isLaya || (modelType == "typesafe" && engine == "nivara")) && !precisionSet)
             precision = "native";
 
         if (string.IsNullOrEmpty(modelType) || modelType is "-h" or "--help")
@@ -452,9 +453,10 @@ class Program
             Console.WriteLine("      e.g. 'typesafe'                   news assessment on Ollaya");
             Console.WriteLine("           'typesafe ollama'            news assessment on Ollama");
             Console.WriteLine("           'typesafe ollama benchmark'  timed assessments on Ollama");
-            Console.WriteLine("           'typesafe nivara'            in-process assessment (Silk F32)");
+            Console.WriteLine("           'typesafe nivara'            in-process assessment (native F16 storage / F32 compute)");
             Console.WriteLine("           'typesafe nivara benchmark'  timed in-process assessments");
             Console.WriteLine("           'typesafe nivara verify'     in-process vs an HTTP engine (Ollaya by default)");
+            Console.WriteLine("                    'typesafe nivara' honors --precision f32|bf16|fp16|native (default: native).");
             Console.WriteLine("  typesafe benchmark  1 warmup + 3 timed passes per news item, median reported (--warmup N /");
             Console.WriteLine("                    --iters N raise them; defaults keep the 1 + 3 protocol). A sample is a");
             Console.WriteLine("                    full HTTP round trip, so these numbers are not comparable with 'laya");
@@ -765,14 +767,20 @@ class Program
         bool bf16 = precision == "bf16";
         bool native = precision == "native";
 
+        if (modelType == "typesafe" && engine != "nivara" && precisionSet)
+        {
+            Console.Error.WriteLine($"--precision is supported only for the in-process 'typesafe nivara' engine (same Laya contract: f32|bf16|fp16|native); '{engine}' is an HTTP engine and does not load local weights.");
+            return 1;
+        }
+
         // 'native' names the shape of the whole run (storage dtype == snapshot dtype, F32 compute),
         // not a compute dtype on its own, so it is only meaningful for the checkpoint it was defined
         // against. SmolLM-135M is the model whose snapshot is BF16 and whose default this is; the
         // other narrow-float models either differ (Laya ships F16 weights, Qwen's default is F32
         // compute over widened BF16) or are F32-on-disk.
-        if (native && !(isSmolLM || isQwen || isLaya))
+        if (native && !(isSmolLM || isQwen || isLaya || (modelType == "typesafe" && engine == "nivara")))
         {
-            Console.Error.WriteLine($"--precision native is a 'smollm'/'qwen'/'laya' option only: smollm and qwen keep their BF16 snapshot weights and compute in F32; laya keeps its F16 snapshot weights and computes in F32; got '{got}'.");
+            Console.Error.WriteLine($"--precision native is a 'smollm'/'qwen'/'laya' option only (or 'typesafe nivara' in-process): smollm and qwen keep their BF16 snapshot weights and compute in F32; laya keeps its F16 snapshot weights and computes in F32; got '{got}'.");
             return 1;
         }
 
@@ -830,6 +838,9 @@ class Program
             // Qwen Silk bf16 is native for all modes (dispatch supports it); CPU bf16 remains benchmark/distill only.
             if (useSilk && modelType == "qwen" && bf16)
                 narrowOk = true;
+            // typesafe nivara in-process uses the Laya Silk precision contract.
+            if (modelType == "typesafe" && engine == "nivara")
+                narrowOk = true;
             if (!narrowOk)
             {
                 string device = useSilk ? " --silk" : "";
@@ -853,9 +864,9 @@ class Program
         if (modelType == "typesafe")
             return mode switch
             {
-                "benchmark" => TypeSafe.Benchmark(engine, urlArg, modelArg, warmup, iterations).GetAwaiter().GetResult(),
-                "verify" => TypeSafe.Verify(engine, urlArg, modelArg).GetAwaiter().GetResult(),
-                _ => TypeSafe.Run(engine, urlArg, modelArg).GetAwaiter().GetResult(),
+                "benchmark" => TypeSafe.Benchmark(engine, urlArg, modelArg, warmup, iterations, precision).GetAwaiter().GetResult(),
+                "verify" => TypeSafe.Verify(engine, urlArg, modelArg, precision).GetAwaiter().GetResult(),
+                _ => TypeSafe.Run(engine, urlArg, modelArg, precision).GetAwaiter().GetResult(),
             };
 
         if (isQwen && syntheticWeights)

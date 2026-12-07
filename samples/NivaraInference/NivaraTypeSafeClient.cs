@@ -32,7 +32,7 @@ public sealed class NivaraTypeSafeClient : ITypeSafeClient, IDisposable
 
     public SystemOnePhaseTimings? LastPhaseTimings { get; private set; }
 
-    public NivaraTypeSafeClient(string modelDir)
+    public NivaraTypeSafeClient(string modelDir, string precision = "native")
     {
         this.modelDir = modelDir;
         string path = Path.Combine(modelDir, "model.safetensors");
@@ -44,8 +44,34 @@ public sealed class NivaraTypeSafeClient : ITypeSafeClient, IDisposable
         tokenizer = Laya.LoadTokenizer(modelDir);
         calibration = new LayaCalibration(agent.Temperature, agent.TemperatureByOptions);
 
-        var tensors = SafeTensorsLoader.Read(path);
-        session = Nivara.AI.GpuSeamFactories.Laya(encoderConfig, tensors, agent.HeadLayers);
+        precision = (precision ?? "native").Trim().ToLowerInvariant();
+        switch (precision)
+        {
+            case "f32":
+                {
+                    var tensors = SafeTensorsLoader.Read(path);
+                    session = Nivara.AI.GpuSeamFactories.Laya(encoderConfig, tensors, agent.HeadLayers);
+                    PrecisionLabel = "F32";
+                    break;
+                }
+            case "native":
+            case "fp16":
+                {
+                    var tensors = SafeTensorsLoader.Read<Half>(path);
+                    session = Nivara.AI.GpuSeamFactories.LayaFp16(encoderConfig, tensors, agent.HeadLayers);
+                    PrecisionLabel = precision == "native" ? "native (F16 storage, F32 compute)" : "Half";
+                    break;
+                }
+            case "bf16":
+                {
+                    var tensors = SafeTensorsLoader.Read<System.Numerics.BFloat16>(path);
+                    session = Nivara.AI.GpuSeamFactories.LayaBf16(encoderConfig, tensors, agent.HeadLayers);
+                    PrecisionLabel = "BFloat16";
+                    break;
+                }
+            default:
+                throw new ArgumentException($"--precision expects f32, bf16, fp16 or native; got '{precision}'.", nameof(precision));
+        }
         loadSw.Stop();
     }
 
@@ -54,6 +80,7 @@ public sealed class NivaraTypeSafeClient : ITypeSafeClient, IDisposable
     /// <summary>Gets the device description.</summary>
     public string DeviceDescription => session.DeviceDescription;
     public long LoadMilliseconds => loadSw.ElapsedMilliseconds;
+    public string PrecisionLabel { get; }
 
     public IModelsResource Models { get; } = new ModelsResource();
 
