@@ -168,6 +168,12 @@ public static class NivaraNvzReader
 
     internal static NvzManifest ReadManifest(Stream stream, string? source)
     {
+        // Magic: "NIVARA"
+        var magic = new byte[6];
+        NvzFormat.ReadExactly(stream, magic, source, "magic");
+        if (magic[0] != (byte)'N' || magic[1] != (byte)'I' || magic[2] != (byte)'V' || magic[3] != (byte)'A' || magic[4] != (byte)'R' || magic[5] != (byte)'A')
+            throw NvzFormat.Corrupt(source, "Invalid .nvz magic (expected 'NIVARA').");
+
         var headerLength = NvzFormat.ReadUInt64LE(stream, source, "manifest header length");
         if (headerLength > int.MaxValue)
             throw NvzFormat.Corrupt(source, $"Manifest header length {headerLength} exceeds supported range.");
@@ -189,6 +195,12 @@ public static class NivaraNvzReader
 
     internal static async Task<NvzManifest> ReadManifestAsync(Stream stream, string? source, CancellationToken cancellationToken)
     {
+        // Magic: "NIVARA"
+        var magic = new byte[6];
+        await NvzFormat.ReadExactlyAsync(stream, magic, source, "magic", cancellationToken).ConfigureAwait(false);
+        if (magic[0] != (byte)'N' || magic[1] != (byte)'I' || magic[2] != (byte)'V' || magic[3] != (byte)'A' || magic[4] != (byte)'R' || magic[5] != (byte)'A')
+            throw NvzFormat.Corrupt(source, "Invalid .nvz magic (expected 'NIVARA').");
+
         var headerLenBuf = new byte[8];
         await NvzFormat.ReadExactlyAsync(stream, headerLenBuf, source, "manifest header length", cancellationToken).ConfigureAwait(false);
         var headerLength = BinaryPrimitives.ReadUInt64LittleEndian(headerLenBuf);

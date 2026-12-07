@@ -282,6 +282,8 @@ internal static class NivaraNvzWriter
 
     static void WriteEnvelope(Stream stream, NvzManifest manifest, byte[] payload)
     {
+        // Magic: "NIVARA"
+        stream.Write(Encoding.ASCII.GetBytes("NIVARA"));
         var manifestBytes = JsonSerializer.SerializeToUtf8Bytes(manifest, NvzFormat.ManifestJsonOptions);
         NvzFormat.WriteUInt64LE(stream, (ulong)manifestBytes.Length);
         stream.Write(manifestBytes, 0, manifestBytes.Length);
@@ -290,6 +292,8 @@ internal static class NivaraNvzWriter
 
     static async Task WriteEnvelopeAsync(Stream stream, NvzManifest manifest, byte[] payload, CancellationToken cancellationToken)
     {
+        // Magic: "NIVARA"
+        await stream.WriteAsync(Encoding.ASCII.GetBytes("NIVARA"), cancellationToken).ConfigureAwait(false);
         var manifestBytes = JsonSerializer.SerializeToUtf8Bytes(manifest, NvzFormat.ManifestJsonOptions);
         var lenBuf = new byte[8];
         BinaryPrimitives.WriteUInt64LittleEndian(lenBuf, (ulong)manifestBytes.Length);
