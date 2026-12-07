@@ -606,7 +606,7 @@ dotnet run --project samples/NivaraInference -c Release -- typesafe nivara verif
 
 ## EmbeddingGemma-2 (reference, #1696)
 
-Correctness-first EmbeddingGemma-2-270m text embedder (CPU runner + Silk-session API). The Silk path is a hybrid OpenCL path: GEMM, RMSNorm, RoPE, bidirectional GQA, GELU-tanh, per-head RMSNorm, PLE slice/norm, multiply/scale, and masked mean-pool run on device; embedding lookup, RoPE table build, and final L2 normalization stay on CPU. CPU remains the parity oracle.
+Correctness-first EmbeddingGemma-2-270m text embedder (CPU runner + Silk-session API). The Silk path is a hybrid OpenCL path: GEMM, RMSNorm, RoPE, bidirectional GQA, GELU-tanh, per-head RMSNorm, PLE slice/norm, multiply/scale, and masked mean-pool run on device. CPU-glue decision (#1736): embedding lookup + embed scale and final L2 normalization remain intentionally CPU-side (~512 MB vocab embedding table for the 262k-vocab model makes device residency impractical on shared-memory iGPU targets; final norm is 768 downloaded floats with no device reduce-sumsq kernel). RoPE cos/sin tables are CPU-built once at init for `maxSeqLen` and uploaded/cached as device buffers (no CPU trig in the forward path). CPU remains the parity oracle.
 
 Local Torch cosine-matrix smoke exists (`samples/NivaraInference/Python/embeddinggemma2_benchmark.py`, AutoModel mean-pool + L2 post-process, 4 SearchDocument sentences); it is not an HF raw-`EmbeddingGemma2Model.forward` parity gate.
 
@@ -617,14 +617,16 @@ dotnet run --project samples/NivaraInference -c Release -- embeddinggemma2
 # Silk/OpenCL hybrid session path
 dotnet run --project samples/NivaraInference -c Release -- embeddinggemma2 --silk
 
-# Benchmark
+# Benchmark (human-run; record machine/device/commit metadata)
 dotnet run --project samples/NivaraInference -c Release -- embeddinggemma2 benchmark
 dotnet run --project samples/NivaraInference -c Release -- embeddinggemma2 --silk benchmark
 ```
 
 Also wired in `samples/NivaraVdm` (`--embedder embeddinggemma2 --model-dir samples/data/embeddinggemma2`) and `samples/NivaraChat` (`--embed --embedder embeddinggemma2`).
 
-Real-checkpoint CPU↔Silk parity/perf is recorded in `release/vCurrent/embeddinggemma2-inference.md` (#1703, device-specific staging; Intel Iris Xe, padded 512, 4 sentences / 3 iters): Nivara CPU 3947.9 ms/sentence, Nivara Silk 1095.2 ms/sentence, Torch float32 CPU 1559.2 ms/sentence, cosine 1.000000 CPU↔Silk. A 2026-06-12 short-sequence local note (unpadded 13-17 tokens) reported different absolute numbers; do not compare it with the padded-512 artifact. Remaining CPU-glue/perf and release-artifact promotion are tracked by #1736.
+Real-checkpoint CPU↔Silk parity/perf is recorded in `release/vCurrent/embeddinggemma2-inference.md` (#1703, device-specific staging; Intel Iris Xe, padded 512, 4 sentences / 3 iters): Nivara CPU 3947.9 ms/sentence, Nivara Silk 1095.2 ms/sentence, Torch float32 CPU 1559.2 ms/sentence, cosine 1.000000 CPU↔Silk. The artifact is staged in `vCurrent` and is promoted to a versioned `release/vX.Y.Z/` folder when the relevant release is cut (keep metadata/commands/raw outputs). A 2026-06-12 short-sequence local note (unpadded 13-17 tokens) reported different absolute numbers; do not compare it with the padded-512 artifact.
+
+Gate story: automated synthetic CPU↔Silk parity (`SilkEmbeddingGemma2ParityTests`, GPU-gated), real-checkpoint CPU↔Silk parity (`SilkEmbeddingGemma2RealCheckpointParityTests`, GPU+local-checkpoint gated, ignores cleanly), and CLI dispatch surface (`InferenceCliArgumentTests.EmbeddingGemma2_AcceptedModes_ReachDispatch`). No automated CLI end-to-end parity smoke (manual-only; requires local 1.4 GB checkpoint + OpenCL device) — use the commands above for manual verification.
 
 Python reference: `python samples/NivaraInference/python/embeddinggemma2_compare.py --model-dir samples/data/embeddinggemma2`
 

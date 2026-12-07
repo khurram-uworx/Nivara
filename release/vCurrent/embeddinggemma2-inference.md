@@ -84,9 +84,18 @@ Nivara CPU/Silk cosine matrix (benchmark output, identical):
   0.5804   0.8748   0.5826   1.0000 
 ```
 
+## CPU-glue decision (#1736)
+
+- **Embedding lookup + embed scale:** intentionally CPU-side. The token embedding table is ~512 MB f32 for the 262k-vocab model (`VocabSize*HiddenSize*4`), so device residency is impractical on shared-memory iGPU targets; the per-call copy is only `seqLen*hidden` floats and remains a fused CPU loop.
+- **RoPE cos/sin tables:** CPU-built once at init for `maxSeqLen` and uploaded/cached as device buffers (no CPU trig in the forward path). The rotary kernel indexes by `posId * halfDim`, so the maxSeqLen table is valid for any `seqLen <= maxSeqLen`.
+- **Final L2 normalization:** intentionally CPU-side (768 downloaded floats; no device reduce-sumsq kernel; negligible cost vs forward).
+
+Perf impact: no agent-run before/after benchmark was captured in #1736 (benchmarks are human-run). RoPE precompute moves one-time CPU trig from first forward to init; embedding lookup and final L2 norm are unchanged. Re-measure on the same machine/protocol before claiming any perf delta.
+
 ## Limits / claim boundary
 
 - Device-specific evidence (Intel Iris Xe Graphics, Windows 10.0.26200, .NET 11.0.100). Not a universal performance/certification claim.
 - Correctness gate is CPU↔Silk parity on this real checkpoint; not a bit-identical claim.
 - Torch reference was captured after upgrading local transformers to a version that recognizes `embedding_gemma2`; absolute perf is machine/runtime-dependent (compare only like-for-like on same machine).
 - Perf is not a CI gate; rerun with the same commands and record machine/device/driver/commit metadata.
+- **Release artifact status:** staged in `release/vCurrent/` (mutable). Promote to a versioned `release/vX.Y.Z/` folder when the relevant release is cut, keeping model/revision/hash, device/driver/OS/SDK/commit, commands, and raw outputs.
