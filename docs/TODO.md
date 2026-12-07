@@ -1,37 +1,46 @@
-# TODO: Promote SafeTensorsLoader to Nivara (issue #1692 context)
+# TODO: SafeTensors Reader/Writer refactor (issue #1692, branch khurram/1692b)
 
 ## Problem
-- `SafeTensorsLoader` (read-only SafeTensors support, BCL-only implementation) currently lives in `src/Nivara.Extensions/AI/SafeTensorsLoader.cs` (namespace `Nivara.AI`, project `Nivara.Extensions`).
-- User request: promote `SafeTensorsLoader` to `Nivara` (core) as a "just file move" where practical (do **not** keep `Extensions` in namespaces). Keep writer beside it later (per #1692 intent) in the new home.
-- Branch: `khurram/1692`, created off `khurram/1691`. PR target: `khurram/1691` (per user instruction).
+- Issue #1692: add SafeTensors writer (symmetric to reader) plus shared validation/helpers for tensor bundles; keep interop behavior and API compatibility considerations.
+- Current state (on khurram/1692): `SafeTensorsLoader` lives in `src/Nivara/AI/SafeTensorsLoader.cs` (core, `Nivara.AI`) after promotion.
+- User direction: **SafeTensors Reader/Writer should live in `Nivara.IO`** beside other Reader/Writers (`NivaraNvzReader/Writer`, `NivaraNpzReader/Writer`); **`SafeTensorsLoader` in `Nivara.AI`** remains a thin helper layer for model loaders.
 
 ## Proposed changes (high level)
-1. **Move implementation** from `src/Nivara.Extensions/AI/SafeTensorsLoader.cs` to `src/Nivara/AI/SafeTensorsLoader.cs` (create `AI/` folder in core). Keep namespace `Nivara.AI` (no `Extensions` segment). Preserve all members/APIs and XML docs.
-2. **Public API files (API Analyzers)**: move all `SafeTensorsLoader`-related entries from `src/Nivara.Extensions/PublicAPI.Unshipped.txt` to `src/Nivara/PublicAPI.Unshipped.txt` (remove from Extensions file). No shipped entries found.
-3. **Project files**: no new package refs expected (uses BCL: `System.Text.Json`, `System.IO.MemoryMappedFiles`, etc., all available in core). `AllowUnsafeBlocks` already true in core. Ensure file is compiled (default Compile glob includes `**/*.cs`, so adding under `src/Nivara/AI/` is fine).
-4. **Consumers in Extensions**: `src/Nivara.Extensions/AI/BertModel.cs` and `src/Nivara.Extensions/AI/EmbeddingGemma2CpuSession.cs` call `SafeTensorsLoader.Read(...)` in namespace `Nivara.AI`; after move, type is in Nivara assembly (same namespace) — should compile unchanged (Extensions already references Nivara). No `using` changes expected.
-5. **Tests**: `Nivara.Tests` already references `Nivara.csproj` and `Nivara.Extensions.csproj`. Tests for `SafeTensorsLoader` (`AutoDiff/SafeTensorsLoader*Tests.cs`) use `Nivara.AI.SafeTensorsLoader` — should remain valid (type now in core assembly). `Nivara.PerformanceTests/SafeTensorsLoadBenchmark.cs` also references it; verify after move.
-6. **Docs**: update `docs/SAFETENSORS.md` if it implies the implementation lives in Extensions (scan for `src/Nivara.Extensions/AI/SafeTensorsLoader` or `Nivara.Extensions`). Also consider `AGENTS.md` "Where to look" lines mentioning `Nivara.Extensions/AI/SafeTensorsLoader.cs`.
-7. **`Nivara.Extensions.csproj` / XML**: no explicit compile include for the file; deletion is enough. Rebuild will refresh generated XML; PublicAPI entries removed from Extensions file.
+1. **Move/introduce format I/O in `Nivara.IO`** (`namespace Nivara.IO`):
+   - Add `SafeTensorsReader` (public) with existing read behavior (path/bytes, generic + F32, `ReadDtypes`, memory-mapped file path). Move parsing/mmap/widening logic from current `SafeTensorsLoader`.
+   - Add `SafeTensorsWriter` (public) for `.safetensors` (header JSON + raw data). Define a clear input model and deterministic tensor write order (decide: preserve insertion order vs sort by name; document + test). Implement validation (unique names, non-empty names, shape/length consistency, supported dtypes) with clear errors.
+   - Add shared validation helpers in `Nivara.IO` as needed (reusable for reader/writer and future artifact work).
+2. **Keep `SafeTensorsLoader` as thin helper in `Nivara.AI`**:
+   - Refactor to delegate to `Nivara.IO.SafeTensorsReader/Writer` (and/or provide model-oriented conveniences). Preserve existing `Nivara.AI.SafeTensorsLoader` public surface where practical (or document break if we choose clean break — see open questions).
+3. **Public API files**: move/adjust `PublicAPI.Unshipped.txt` entries (core `Nivara`) so format I/O types live under `Nivara.IO`; adjust `Nivara.AI` entries for the helper.
+4. **Consumers**: update any in-repo call sites if API names change (e.g. `SafeTensorsLoader` → helper still present? or renamed). Also `Nivara.Extensions/AI` code (`BertModel`, `EmbeddingGemma2CpuSession`) currently uses `SafeTensorsLoader` in `Nivara.AI` — decide whether helper remains `SafeTensorsLoader` (delegating) to minimize churn.
+5. **Docs**: update `docs/SAFETENSORS.md`, `AGENTS.md` “Where to look”, and note placement change vs old #1692 text.
+6. **Tests**: cover reader/writer round-trip, dtype/shape/name cases, invalid inputs (duplicates, mismatched lengths, unsupported dtypes), and ensure existing `SafeTensorsLoader*Tests` still behave (via helper or updated expectations).
 
 ## Blast radius (G1)
-- **Files/symbols touched**: move one source file; edit two PublicAPI.Unshipped.txt files; possibly small doc edits (`docs/SAFETENSORS.md`, `AGENTS.md`). No behavior change intended.
-- **Downstream**: `Nivara.Extensions` (AI code calling `SafeTensorsLoader` in same namespace), `Nivara.Tests`, `Nivara.PerformanceTests`. All already reference `Nivara` project; assembly location of the type changes (Extensions -> Nivara). Public API surface moves to Nivara package/assembly for this type.
-- **Tests covering**: `tests/Nivara.Tests/AutoDiff/SafeTensorsLoaderBf16Tests.cs`, `SafeTensorsLoaderDtypeTests.cs`, `SafeTensorsLoaderHalfF16Tests.cs`. Perf benchmark `tests/Nivara.PerformanceTests/SafeTensorsLoadBenchmark.cs`.
+- **Files/symbols touched**: new files under `src/Nivara/IO/` (`SafeTensorsReader.cs`, `SafeTensorsWriter.cs`, validation helpers), refactor `src/Nivara/AI/SafeTensorsLoader.cs`, edits to `src/Nivara/PublicAPI.Unshipped.txt`, possibly `docs/SAFETENSORS.md`, `AGENTS.md`, tests under `tests/Nivara.Tests/AutoDiff/*SafeTensors*` and any benchmarks.
+- **Downstream**: `Nivara.AI` helper consumers (`Nivara.Extensions/AI/BertModel.cs`, `EmbeddingGemma2CpuSession.cs`), tests, perf benchmark `SafeTensorsLoadBenchmark.cs`. Core `Nivara` assembly gains IO types in `Nivara.IO` namespace for SafeTensors.
 
 ## Verification steps (plan)
 - `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore`
-- Build: `dotnet build Nivara.slnx -c Release` (or at least affected projects)
-- Targeted tests: SafeTensors loader tests in `Nivara.Tests` (Release), filter `FullyQualifiedName~SafeTensorsLoader`
+- Build: `dotnet build Nivara.slnx -c Release`
+- Targeted tests: `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SafeTensorsLoader"` (and any new SafeTensors writer tests)
 - Ask human before running longer test suites
 
 ## Planned commits (iterative)
-1. `docs: plan promote SafeTensorsLoader to Nivara (TODO)` (this file)
-2. Move `SafeTensorsLoader.cs` to `src/Nivara/AI/` and adjust PublicAPI files (Extensions + Nivara Unshipped). Keep namespace `Nivara.AI`.
-3. Update docs references (`docs/SAFETENSORS.md`, `AGENTS.md`) if needed.
+1. `docs: plan SafeTensors Reader/Writer in Nivara.IO (TODO)`
+2. Refactor: extract SafeTensors format I/O to `Nivara.IO` (`SafeTensorsReader`/helpers), keep `Nivara.AI.SafeTensorsLoader` as thin wrapper; adjust PublicAPI.
+3. Add `SafeTensorsWriter` in `Nivara.IO` + validation helpers + tests.
+4. Docs updates (`docs/SAFETENSORS.md`, `AGENTS.md`) as needed.
+
+## Open questions (to resolve during G1/implementation)
+- Clean break vs `[Obsolete]` shim for any renamed public API? (Default: prefer minimal churn; keep `SafeTensorsLoader` in `Nivara.AI` as thin wrapper/delegator.)
+- Sync-only first (match current) or add async now?
+- Writer tensor order: preserve input order vs sort by name (pick + document + test).
+- Exact input model for `SafeTensorsWriter.Write(...)` (dictionaries of arrays + shapes + dtype tags; must be memory-conscious).
 
 ## GitHub issues log
-- (none created yet; will add here if any deferred work discovered)
+- #1692 — IO P2: SafeTensors writer and tensor payload primitives (this work)
 
 ## Notes
-- User wants PR to target `khurram/1691`. Will confirm base when creating PR.
+- Branch: `khurram/1692b` off `khurram/1692`. PR target: `khurram/1692`.
