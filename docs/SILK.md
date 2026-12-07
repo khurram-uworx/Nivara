@@ -21,7 +21,7 @@ Short, scenario-oriented guide to the public Silk/OpenCL surface in `Nivara.Exte
 | Causal LM decode/chat (SmolLM) | `SilkSmolLMSession` (`Nivara.Silk`) | Convenience session: creates and owns a `SilkRuntime`; dispose the session. Runners (`SilkSmolLMGpuRunner`) are lower-level/runtime-injected APIs. |
 | Causal LM decode/tools/benchmark/distill (Qwen) | `SilkQwenSession` / `SilkQwenGpuRunner` as applicable | Session owns runtime; runner is advanced/runtime-injected. Check matrix for precision/flash-decode/LoRA boundaries. |
 | TinyShakespeare inference (F32 demo) | `SilkTinyShakespeareSession` | Session owns runtime. Intentional exceptions: no quant/flash-decode/queue-decode profiling/LoRA adapter/argmax convenience surface (see matrix). |
-| EmbeddingGemma-2-270m text embedder (VDM/MEAI, #1696, #1703) | `SilkEmbeddingGemma2Session` / `SilkEmbeddingGemma2TextRunner` | Hybrid OpenCL path (correctness-first): GEMM/RMSNorm/RoPE/bidirectional GQA attention/GELU-tanh run on Silk kernels; embedding lookup, PLE slice/norm glue, per-head RMSNorm application, elementwise multiply/scale, mean-pool, and L2-norm remain CPU-side. Pooled 768-dim vector API only (no full hidden-state download). Synthetic CPU-vs-Silk parity (`Gpu`) plus real-checkpoint CPU-vs-Silk parity gate (`SilkEmbeddingGemma2RealCheckpointParityTests`, `Gpu`, #1703) exist; evidence artifact: `release/vCurrent/embeddinggemma2-inference.md` (device-specific). |
+| EmbeddingGemma-2-270m text embedder (VDM/MEAI, #1696, #1703) | `SilkEmbeddingGemma2Session` / `SilkEmbeddingGemma2TextRunner` | Hybrid OpenCL path (correctness-first): GEMM, RMSNorm, RoPE, bidirectional GQA, GELU-tanh, per-head RMSNorm, PLE slice/norm, multiply/scale, and masked mean-pool run on Silk kernels; embedding lookup, RoPE table build, and final L2 normalization remain CPU-side. Pooled 768-dim vector API only (no full hidden-state download). Synthetic CPU-vs-Silk parity (`Gpu`) plus real-checkpoint CPU-vs-Silk parity gate (`SilkEmbeddingGemma2RealCheckpointParityTests`, `Gpu`, #1703) exist; evidence artifact: `release/vCurrent/embeddinggemma2-inference.md` (device-specific, staged). |
 | Vision single-forward classification (MobileNetV2 / ResNet18) | `SilkMobileNetV2Session`, `SilkResNet18Session` | Canonical convenience entrypoints; sessions own runtime. `SilkMobileNetV2GpuRunner` / `SilkResNet18GpuRunner` are public lower-level runtime-injected APIs for advanced composition. Vision is single-forward image classification by design (no KV cache/decode/LoRA/quant/flash-decode). |
 | BERT-family encoder (MiniLM / DistilBERT / DistilBERT+SST-2) | `SilkBertEncoderRunner` (`Nivara.Silk`) with a caller-owned `SilkRuntime`; higher-level seams may exist in `Nivara.AI` | Runner borrows runtime; caller owns device lifetime. Check matrix/docs for supported modes and precision boundaries. |
 | ModernBERT encoder | `SilkModernBertGpuRunner` / `IModernBertGpuSession` seam (`Nivara.AI.GpuSeam` open delegates) as exposed | Use the public seam/session interfaces exposed by the model layer; do not depend on internal session types. |
@@ -68,8 +68,9 @@ Use [SILK-PARITY.md](SILK-PARITY.md) as the authoritative list. Common intention
 (`Silk.NET.OpenCL` 2.23.0, the same version pin as the probe leg). It is a vendor-neutral route on
 real models. Scope today: **MiniLM, DistilBERT, DistilBERT+SST-2, ModernBERT, Laya, SmolLM,
 Qwen, MobileNetV2, and ResNet-18**, plus **EmbeddingGemma-2-270m text embedder** as a hybrid
-OpenCL pooled-embedding path (#1696, VDM/MEAI use case; correctness-first, not a full model-parity
-release claim — see the entrypoint table and SILK-PARITY known gap). F32 is the default for the
+OpenCL pooled-embedding path (#1696/#1703, VDM/MEAI use case; correctness-first, device-specific
+real-checkpoint parity/perf evidence recorded, not a blanket certification — see the entrypoint
+table and SILK-PARITY known gap). F32 is the default for the
 BERT-family, Laya and the vision models. SmolLM and Qwen default to BF16 storage / F32 compute on
 the Silk path (native): BF16
 weights stay on device and widen in-register; activations stay f32 (issue #1222 for Qwen). Qwen and
@@ -106,7 +107,7 @@ fallback. See §13e "Paired CPU vs Silk baseline".
 | `SilkQwenGpuRunner.cs` | Qwen causal decode, benchmark, and tool paths |
 | `SilkMobileNetV2GpuRunner.cs` | vision inference - grouped conv, batchnorm, pooling |
 | `SilkResNet18GpuRunner.cs` | vision inference - grouped conv, batchnorm, pooling |
-| `SilkEmbeddingGemma2TextRunner.cs` | EmbeddingGemma-2-270m text embedder (hybrid OpenCL, #1696) - GEMM/RMSNorm/RoPE/bidirectional GQA attention/GELU-tanh on device; embedding lookup, PLE slice/norm glue, per-head RMSNorm, elementwise multiply/scale, mean-pool, and L2-norm on CPU; pooled 768-dim vector only |
+| `SilkEmbeddingGemma2TextRunner.cs` | EmbeddingGemma-2-270m text embedder (hybrid OpenCL, #1696) - GEMM, RMSNorm, RoPE, bidirectional GQA, GELU-tanh, per-head RMSNorm, PLE slice/norm, multiply/scale, and masked mean-pool on device; embedding lookup, RoPE table build, and final L2 normalization on CPU; pooled 768-dim vector only |
 | `SilkModernBertSession.cs` / `SilkLayaSession.cs` / `SilkSmolLMSession.cs` / `SilkQwenSession.cs` / `SilkEmbeddingGemma2Session.cs` | the Silk session implementations. The CLI sees `Forward` or the session's `Run`, not a device buffer |
 | `src/Nivara.Extensions/AI/GpuSeam.cs` | `IBertEncoderRunner`, `IModernBertGpuSession`, `ILayaGpuSession` and the open delegates (`namespace Nivara.AI`). The ILGPU session classes stay in `samples/Nivara.Samples/Gpu/` and implement them |
 

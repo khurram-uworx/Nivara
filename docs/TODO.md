@@ -49,7 +49,7 @@ Decision/red flag: none requiring human input. The HF "matches raw forward" clai
 
 ## GitHub issues log
 
-- [ ] None. The 384-vs-768 `OutcomeRecord` vector attribute mismatch for EmbeddingGemma-2 MEVD storage is a pre-existing/sample code gap outside this doc pass; record as follow-up issue only if confirmed worth tracking during execution.
+- [ ] #1736 — EmbeddingGemma2: promote CPU/Silk evidence and fuse remaining CPU glue (created during docs cleanup; covers evidence promotion, CLI smoke, remaining CPU glue, doc updates).
 
 ## Reminder
 
