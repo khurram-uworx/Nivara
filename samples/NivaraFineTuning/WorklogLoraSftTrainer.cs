@@ -392,9 +392,13 @@ public static class WorklogLoraSftTrainer
                 B: ToFloatArray(Copy(a.B.Tensor)));
         }).ToList();
 
+        var baseModelId = string.IsNullOrWhiteSpace(options.BaseModelId)
+            ? (string.IsNullOrWhiteSpace(options.ModelDir) ? "unknown" : options.ModelDir)
+            : options.BaseModelId;
+
         Nivara.AI.LoraAdapterIO.Save(
             path,
-            baseModelId: options.BaseModelId,
+            baseModelId: baseModelId,
             rank: options.Rank,
             alpha: options.Alpha,
             targets: Nivara.AI.LoraAdapterIO.NormalizeTargets(TargetNames(options.Targets)),

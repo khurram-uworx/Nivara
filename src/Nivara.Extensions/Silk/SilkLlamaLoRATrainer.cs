@@ -353,6 +353,8 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
     {
         ThrowIfDisposed();
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (string.IsNullOrWhiteSpace(baseModelId))
+            baseModelId = "unknown";
         var slots = EnumerateLoraPairs().Select((p, i) => new Nivara.AI.LoraAdapterSlotData(
             Index: i,
             Layer: p.LayerIndex,
