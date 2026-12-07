@@ -39,9 +39,10 @@ public sealed class SilkEmbeddingGemma2Session : IDisposable
     }
 
     /// <summary>Opens a text-only session from a model directory containing config.json and model.safetensors.</summary>
-    public static SilkEmbeddingGemma2Session Open(string modelDir, int maxSeqLen = 512)
+    public static SilkEmbeddingGemma2Session Open(string modelDir, int maxSeqLen = 512, string revision = "unknown")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelDir);
+        ArgumentException.ThrowIfNullOrWhiteSpace(revision);
 
         var configPath = Path.Combine(modelDir, "config.json");
         var modelPath = Path.Combine(modelDir, "model.safetensors");
@@ -57,7 +58,7 @@ public sealed class SilkEmbeddingGemma2Session : IDisposable
         try
         {
             var runner = new SilkEmbeddingGemma2TextRunner(runtime, config, tensors, maxSeqLen);
-            var profile = EmbeddingGemma2EmbeddingProfile.SearchDocument(maxSequenceLength: maxSeqLen, backend: $"Silk/OpenCL ({runtime.DeviceName})");
+            var profile = EmbeddingGemma2EmbeddingProfile.SearchDocument(revision: revision, maxSequenceLength: maxSeqLen, backend: $"Silk/OpenCL ({runtime.DeviceName})");
             return new SilkEmbeddingGemma2Session(runtime, runner, config, profile);
         }
         catch

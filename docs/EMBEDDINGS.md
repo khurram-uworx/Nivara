@@ -173,8 +173,8 @@ point of the two modes.
 | Missing embedding | not representable — a null would throw while reading the vector | null row → all-null vector → null score, excluded |
 | Row selection / ACL | none; would need parallel rebuilds | `FilterByMask` before scoring (`--acl-group`) |
 | Round-trip | none | `--roundtrip`: `ToEmbeddingMatrix` → `ToEmbeddingFrame` → `ToGeneratedEmbeddings` |
-| Persistence | re-embeds on every start | `RagIndexCache.cs::Save()` writes the dimension frame to Parquet; `RagIndexCache.cs::ToEmbeddings()` rebuilds the column |
-| Backend | MiniLM CPU only | CPU or Silk (`--silk`), same retrieval |
+| Persistence | re-embeds on every start | `RagIndexCache.cs::Save(string, NivaraFrame, string, List<string>, EmbedderInfo, int, string?)` writes the dimension frame to Parquet; `RagIndexCache.cs::ToEmbeddings()` rebuilds the column |
+| Backend | CPU or Silk (`--silk`), selectable embedder (`--embedder minilm|embeddinggemma2`) | CPU or Silk (`--silk`), selectable embedder (`--embedder minilm|embeddinggemma2`), same retrieval |
 | Top-K | fixed at 4 | `--top-k` |
 
 The primitive loop is this, and it is the whole point of the mode:
@@ -274,8 +274,7 @@ Two practical notes. Titles and sections repeat heavily, so view texts are
 deduplicated before embedding — a full-corpus run embeds roughly 2,000 unique
 texts rather than one per chunk per view, which is what
 `samples/Nivara.Samples/Chat/Helpers/MultiViewIndex.cs::MultiViewIndex.BuildAsync()` does.
-And MiniLM truncates at 128 tokens on both backends, so a long Content or Code
-view loses its tail; the mode reports retrieval signal only and calls no LLM.
+MiniLM truncates at 128 tokens on both backends; EmbeddingGemma2 uses its configured sequence length/profile (see `EmbeddingGemma2Embedder` / `ChatEmbedderFactory`), so long-view truncation behavior is model-specific. The mode reports retrieval signal only and calls no LLM.
 
 Early evaluation (#943, 100-query LLM-as-judge run): fused retrieval beat content-only
 with nDCG@10 0.698 vs 0.596 (68 wins / 31 losses / 1 tie, sign-test p=0.0003,
@@ -354,7 +353,7 @@ d — so neither a small consistent win nor a large noisy one is mistaken for th
 Two behaviours are stated rather than implied. A learned model that loses on held-out queries is a
 valid outcome, so the mode prints the comparison and does not claim a win. And a two-sided sign test
 cannot reach p < 0.05 with fewer than six decisive queries, so the mode says so when the held-out
-split is too small to support a headline. With `--silk` the MiniLM embeddings run on the OpenCL
+split is too small to support a headline. With `--silk` the selected embedder's embeddings (MiniLM or EmbeddingGemma2) run on the OpenCL
 backend; training and scoring stay on CPU, and GPU training is a documented follow-up.
 
 ## What this convention is not

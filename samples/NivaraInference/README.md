@@ -1,6 +1,6 @@
 # Nivara HuggingFace Inference Sample
 
-Load pre-trained HuggingFace models (MobileNetV2, ResNet-18, MiniLM, DistilBERT, DistilBERT SST-2, SmolLM-135M-Instruct, Qwen2.5-0.5B-Instruct, ModernBERT-large, Laya) into Nivara's zero-dependency tensor engine and run forward inference in pure managed .NET — no Python runtime, no CUDA, no third-party ML framework.
+Load pre-trained HuggingFace models (MobileNetV2, ResNet-18, MiniLM, EmbeddingGemma2, DistilBERT, DistilBERT SST-2, SmolLM-135M-Instruct, Qwen2.5-0.5B-Instruct, ModernBERT-large, Laya) into Nivara's zero-dependency tensor engine and run forward inference in pure managed .NET — no Python runtime, no CUDA, no third-party ML framework.
 
 The same architecture is also implemented in PyTorch (`samples/NivaraInference/Python/`) for direct CPU performance comparison.
 
@@ -21,6 +21,8 @@ NivaraInference is an **inference showcase**. It demonstrates loading pre-traine
 hf download google/mobilenet_v2_1.0_224 --local-dir samples/data/mobilenet_v2
 hf download microsoft/resnet-18 model.safetensors config.json --local-dir samples/data/resnet18
 hf download sentence-transformers/all-MiniLM-L6-v2 --local-dir samples/data/minilm
+# EmbeddingGemma-2-270m — 768-dim text embedding (CPU/Silk; F32-only)
+hf download google/embeddinggemma-2 --local-dir samples/data/embeddinggemma2
 # (distilbert-base-uncased already present under samples/data/distilbert)
 hf download distilbert/distilbert-base-uncased-finetuned-sst-2-english config.json model.safetensors vocab.txt tokenizer_config.json --local-dir samples/data/distilbert_sst
 # SmolLM-135M-Instruct — BF16-native Llama-family causal LM (GQA, SiLU, RoPE)
@@ -36,6 +38,7 @@ hf download convaiinnovations/laya model.safetensors encoder/config.json rl_agen
 dotnet run --project samples/NivaraInference -c Release -- mobilenet_v2
 dotnet run --project samples/NivaraInference -c Release -- resnet18
 dotnet run --project samples/NivaraInference -c Release -- minilm
+dotnet run --project samples/NivaraInference -c Release -- embeddinggemma2
 dotnet run --project samples/NivaraInference -c Release -- distilbert
 dotnet run --project samples/NivaraInference -c Release -- distilbert_sst
 dotnet run --project samples/NivaraInference -c Release -- smollm                 # BF16 weights as shipped + F32 compute (native, 256.6 MB)
@@ -103,6 +106,7 @@ dotnet run --project samples/NivaraInference -c Release -- minilm bf16
 | MobileNetV2 | Vision (classification) | 13.5 MB | 262 | 3.4M | 1001 classes |
 | ResNet-18 | Vision (classification) | 44.6 MB | 102 | 11.7M | 1000 classes |
 | MiniLM (L6-v2) | Text (embedding) | 91 MB | 104 | 22.7M | 384-dim embedding |
+| EmbeddingGemma-2-270m | Text (embedding) | 1.4 GB (full checkpoint) | 1376 | 744M total (text-only path used) | 768-dim embedding |
 | DistilBERT (base-uncased) | Text (encoder) | 255.5 MB | 105 | 67.0M | `[seqLen, 768]` hidden states |
 | DistilBERT SST-2 (fine-tuned) | Text (classification) | 255.4 MB | 104 | 66.9M | 2-class sentiment (`NEGATIVE`/`POSITIVE`) |
 | SmolLM-135M-Instruct | Text (causal LM) | 269 MB | 272 | 134.5M | token ids (generation) |
@@ -118,6 +122,7 @@ For architecture, verification, performance, and GPU-path details per model:
 |-------|-----|
 | MobileNetV2, ResNet-18 | [docs/VISION.md](../../docs/VISION.md) |
 | DistilBERT, MiniLM, SST-2 | [docs/DISTELBERT.md](../../docs/DISTELBERT.md) |
+| EmbeddingGemma-2 | [docs/EMBEDDINGS.md](../../docs/EMBEDDINGS.md) (API) / this README §EmbeddingGemma-2 |
 | ModernBERT-large | [docs/MODERNBERT.md](../../docs/MODERNBERT.md) |
 | SmolLM-135M-Instruct | [docs/SMOLLM.md](../../docs/SMOLLM.md) |
 | Qwen2.5-0.5B-Instruct | [docs/QWEN.md](../../docs/QWEN.md) |
@@ -398,6 +403,7 @@ pip install -r requirements.txt
 python mobilenet.py
 python resnet18.py
 python minilm_benchmark.py
+python embeddinggemma2_benchmark.py --model-dir ../../data/embeddinggemma2
 python distilbert_benchmark.py
 python modernbert_compare.py
 python modernbert_benchmark.py   # --seq N[,N...] singles out one length (default 128,256)

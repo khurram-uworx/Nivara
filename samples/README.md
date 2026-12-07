@@ -32,7 +32,7 @@ Trains a neural network to approximate Stockfish's position evaluation via knowl
 
 ## [NivaraChat/README.md](NivaraChat/README.md) — Hybrid Agent Workflow
 
-Demonstrates Nivara-trained domain-specific models as first-class participants in `Microsoft.Agents.AI.Workflows` graphs, mixed with Ollama-backed LLM agents. Includes confidence-based handoff, tool calling, writer-critic loops, RAG pipelines, online learning, and a batched TinyShakespeare transformer served as `IChatClient`.
+Demonstrates Nivara-trained domain-specific models as first-class participants in `Microsoft.Agents.AI.Workflows` graphs, mixed with Ollama-backed LLM agents. Includes confidence-based handoff, tool calling, writer-critic loops, RAG pipelines, online learning, selectable embedders (MiniLM, EmbeddingGemma2), and a batched TinyShakespeare transformer served as `IChatClient`.
 
 ## [NivaraTimeSeries/README.md](NivaraTimeSeries/README.md) — Server Monitoring Anomaly Detection
 
@@ -40,7 +40,7 @@ Trains a Conv1d-based Variational Autoencoder on synthetic server monitoring met
 
 ## [NivaraInference/README.md](NivaraInference/README.md) — HuggingFace Model Inference
 
-Loads pre-trained HuggingFace models and runs forward inference entirely within Nivara's AutoDiff engine — no Python runtime, no CUDA, no third-party ML framework. Covers both vision models (MobileNetV2, ResNet-18) and text/NLP models (MiniLM, DistilBERT, DistilBERT SST-2). Includes a custom zero-dependency SafeTensors reader and PyTorch reference comparisons.
+Loads pre-trained HuggingFace models and runs forward inference entirely within Nivara's AutoDiff engine — no Python runtime, no CUDA, no third-party ML framework. Covers both vision models (MobileNetV2, ResNet-18) and text/NLP models (MiniLM, EmbeddingGemma2, DistilBERT, DistilBERT SST-2). Includes a custom zero-dependency SafeTensors reader and PyTorch reference comparisons.
 
 ## [NivaraVAE/README.md](NivaraVAE/README.md) — Variational Autoencoder for Synthetic Pattern Generation
 

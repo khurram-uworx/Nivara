@@ -669,6 +669,7 @@ Notes:
 | `TokenClassifierModel<T>` | `samples/Nivara.Samples/TokenClassifierModel.cs` | Embedding → MLP per-token classifier for NER and sequence labeling. |
 | `TextTokenizer` | `samples/Nivara.Samples/TextTokenizer.cs` | Word-level tokenizer with vocab, encode/decode, special tokens, save/load. |
 | `MiniLMEmbeddingGenerator` | `src/Nivara.Extensions/AI/BertModel.cs` | Factory wiring MiniLM weights + BertTokenizer into `NivaraEmbeddingGenerator<string>`. |
+| `EmbeddingGemma2Embedder` / `ChatEmbedderFactory` | `samples/Nivara.Samples/EmbeddingGemma2Embedder.cs`, `samples/Nivara.Samples/Chat/Helpers/ChatEmbedderFactory.cs` | EmbeddingGemma2 embedder (CPU/Silk) and shared embedder selection for chat/RAG modes via `IEmbeddingGenerator<string, Embedding<float>>`. |
 
 ## Limitations
 

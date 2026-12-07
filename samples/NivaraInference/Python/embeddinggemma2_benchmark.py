@@ -34,8 +34,8 @@ def main():
     ]
     texts = [args.prompt.replace("{content}", s) for s in sentences]
 
-    tokenizer = AutoTokenizer.from_pretrained(model_dir, local_files_only=True)
-    model = AutoModel.from_pretrained(model_dir, local_files_only=True, dtype=torch.float32).cpu().eval()
+    tokenizer = AutoTokenizer.from_pretrained(model_dir, local_files_only=True, trust_remote_code=True)
+    model = AutoModel.from_pretrained(model_dir, local_files_only=True, dtype=torch.float32, trust_remote_code=True).cpu().eval()
 
     def embed_one(text):
         inp = tokenizer(text, padding="max_length", truncation=True, max_length=args.max_length, return_tensors="pt")

@@ -38,22 +38,24 @@ public static class EmbeddingGemma2Embedder
         string modelDir,
         bool useSilk,
         EmbeddingGemma2EmbeddingProfile? profile = null,
-        int maxSeqLen = 512)
+        int maxSeqLen = 512,
+        string revision = "unknown")
     {
         var handle = useSilk
-            ? CreateSilk(modelDir, profile, maxSeqLen)
-            : CreateCpu(modelDir, profile, maxSeqLen);
+            ? CreateSilk(modelDir, profile, maxSeqLen, revision)
+            : CreateCpu(modelDir, profile, maxSeqLen, revision);
         return new EmbeddingGeneratorHandle(handle, useSilk);
     }
 
     public static Handle CreateSilk(
         string modelDir,
         EmbeddingGemma2EmbeddingProfile? profile = null,
-        int maxSeqLen = 512)
+        int maxSeqLen = 512,
+        string revision = "unknown")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelDir);
         var tokenizer = EmbeddingGemma2Tokenizer.LoadFromDirectory(modelDir);
-        var session = SilkEmbeddingGemma2Session.Open(modelDir, maxSeqLen: maxSeqLen);
+        var session = SilkEmbeddingGemma2Session.Open(modelDir, maxSeqLen: maxSeqLen, revision: revision);
         profile ??= session.Profile;
 
         float[] EmbedOne(string text)
@@ -82,10 +84,11 @@ public static class EmbeddingGemma2Embedder
     public static Handle CreateCpu(
         string modelDir,
         EmbeddingGemma2EmbeddingProfile? profile = null,
-        int maxSeqLen = 512)
+        int maxSeqLen = 512,
+        string revision = "unknown")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelDir);
-        var session = EmbeddingGemma2CpuSession.Open(modelDir, maxSeqLen);
+        var session = EmbeddingGemma2CpuSession.Open(modelDir, maxSeqLen, revision);
         profile ??= session.Profile;
 
         float[] EmbedOne(string text) => session.Embed(text ?? string.Empty);
