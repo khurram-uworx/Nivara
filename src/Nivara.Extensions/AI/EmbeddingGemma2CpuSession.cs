@@ -24,9 +24,10 @@ public sealed class EmbeddingGemma2CpuSession : IDisposable
     public EmbeddingGemma2EmbeddingProfile Profile => profile;
 
     /// <summary>Loads a CPU session from a model directory containing config.json, model.safetensors, tokenizer.model.</summary>
-    public static EmbeddingGemma2CpuSession Open(string modelDir, int maxSeqLen = 512)
+    public static EmbeddingGemma2CpuSession Open(string modelDir, int maxSeqLen = 512, string revision = "unknown")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelDir);
+        ArgumentException.ThrowIfNullOrWhiteSpace(revision);
         var configPath = Path.Combine(modelDir, "config.json");
         var modelPath = Path.Combine(modelDir, "model.safetensors");
         if (!File.Exists(configPath))
@@ -38,7 +39,7 @@ public sealed class EmbeddingGemma2CpuSession : IDisposable
         var tensors = SafeTensorsLoader.Read(modelPath);
         var encoder = new EmbeddingGemma2CpuTextEncoder(config, tensors, maxSeqLen);
         var tokenizer = EmbeddingGemma2Tokenizer.LoadFromDirectory(modelDir);
-        var profile = EmbeddingGemma2EmbeddingProfile.SearchDocument(maxSequenceLength: maxSeqLen, backend: "CPU");
+        var profile = EmbeddingGemma2EmbeddingProfile.SearchDocument(revision: revision, maxSequenceLength: maxSeqLen, backend: "CPU");
         return new EmbeddingGemma2CpuSession(encoder, tokenizer, profile);
     }
 

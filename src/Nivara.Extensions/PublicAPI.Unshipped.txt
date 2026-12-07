@@ -2504,7 +2504,7 @@ static Nivara.Silk.SilkDistilBertTrainer.CreateTrueBf16(Nivara.Silk.SilkRuntime!
 static Nivara.Silk.SilkDistilBertTrainer.CreateTrueBf16(Nivara.Silk.SilkRuntime! runtime, Nivara.AI.BertConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, Nivara.AI.BertGpuNaming naming, int maxBatch, int maxSeqLen, int trainableLayerCount = -1) -> Nivara.Silk.SilkDistilBertTrainer!
 static Nivara.Silk.SilkDistilBertTrainer.CreateTrueBf16(Nivara.Silk.SilkRuntime! runtime, Nivara.AI.BertConfig! config, System.Collections.Generic.Dictionary<string!, (ushort[]! Data, int[]! Shape)>! tensors, Nivara.AI.BertGpuNaming naming, int maxBatch, int maxSeqLen, bool freezeEncoder) -> Nivara.Silk.SilkDistilBertTrainer!
 static Nivara.Silk.SilkDistilBertTrainer.CreateTrueBf16(Nivara.Silk.SilkRuntime! runtime, Nivara.AI.BertConfig! config, System.Collections.Generic.Dictionary<string!, (ushort[]! Data, int[]! Shape)>! tensors, Nivara.AI.BertGpuNaming naming, int maxBatch, int maxSeqLen, int trainableLayerCount = -1) -> Nivara.Silk.SilkDistilBertTrainer!
-static Nivara.Silk.SilkEmbeddingGemma2Session.Open(string! modelDir, int maxSeqLen = 512) -> Nivara.Silk.SilkEmbeddingGemma2Session!
+static Nivara.Silk.SilkEmbeddingGemma2Session.Open(string! modelDir, int maxSeqLen = 512, string! revision = "unknown") -> Nivara.Silk.SilkEmbeddingGemma2Session!
 static Nivara.Silk.SilkLayaHeadTrainer.CreateTrueBf16(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, int headLayerCount = 2, int actClassCount = 2, int maxSeqLen = 64) -> Nivara.Silk.SilkLayaHeadTrainer!
 static Nivara.Silk.SilkLayaHeadTrainer.CreateTrueBf16(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.Dictionary<string!, (ushort[]! Data, int[]! Shape)>! tensors, int headLayerCount = 2, int actClassCount = 2, int maxSeqLen = 64) -> Nivara.Silk.SilkLayaHeadTrainer!
 static Nivara.Silk.SilkLlamaLoRATrainer.Options.operator !=(Nivara.Silk.SilkLlamaLoRATrainer.Options? left, Nivara.Silk.SilkLlamaLoRATrainer.Options? right) -> bool
@@ -2588,5 +2588,5 @@ Nivara.AI.EmbeddingGemma2CpuSession.Embed(string! text) -> float[]!
 Nivara.AI.EmbeddingGemma2CpuSession.EmbedBatch(System.Collections.Generic.IReadOnlyList<string!>! texts) -> float[]![]!
 Nivara.AI.EmbeddingGemma2CpuSession.EmbeddingDimension.get -> int
 Nivara.AI.EmbeddingGemma2CpuSession.Profile.get -> Nivara.AI.EmbeddingGemma2EmbeddingProfile!
-static Nivara.AI.EmbeddingGemma2CpuSession.Open(string! modelDir, int maxSeqLen = 512) -> Nivara.AI.EmbeddingGemma2CpuSession!
+static Nivara.AI.EmbeddingGemma2CpuSession.Open(string! modelDir, int maxSeqLen = 512, string! revision = "unknown") -> Nivara.AI.EmbeddingGemma2CpuSession!
 Nivara.Silk.SilkEmbeddingGemma2Session.Profile.get -> Nivara.AI.EmbeddingGemma2EmbeddingProfile!
