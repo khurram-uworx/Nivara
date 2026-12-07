@@ -79,6 +79,8 @@ Do NOT rely on inline `--body "..."` for anything beyond trivial one-liners.
 
 See [GUIDELINES.md](GUIDELINES.md) for transferable engineering principles (null semantics, lazy execution, zero-copy, testing strategy) and, in its "Verification, Evidence & Claim Discipline" section, the rules that keep a passing result from meaning less than it appears to (gate coverage, one failure reason per catch, exactness over tolerance, commit scope, superseded-measurement propagation, and asserting the exit status of the process you care about).
 
+**Promoting/moving public APIs between packages (e.g. Extensions → core):** this is an intentional breaking change for the source package vs its `PackageValidationBaselineVersion`. Expect `PackageValidation`/APICompat failures (e.g. CP0001 removing a shipped/baselined type). When the move is deliberate: (1) confirm the destination package now owns the API (and update `PublicAPI.*` there), (2) update the source package’s `CompatibilitySuppressions.xml` (e.g. `dotnet pack <src.csproj> --no-build -c Release -p:ApiCompatGenerateSuppressionFile=true` after a local pack attempt, or edit carefully) with a clear suppression tied to the moved symbol, (3) do **not** silently remove suppressions later — document the relocation in PR/release notes. Prefer doing the move in a dedicated change so the suppression is reviewable.
+
 ## Code Style
 
 - `.editorconfig` at repo root is authoritative; follow it over any convention below.
