@@ -123,7 +123,7 @@ public static class SafeTensorsLoader
 
     /// <summary>
     /// Widens raw BF16 bit patterns to float32. BF16 is the high 16 bits of float32, so the
-    /// widening is a pure left-shift by 16 of the bit pattern — SIMD-over
+    /// widening is a pure left-shift by 16 of the bit pattern - SIMD-over
     /// <c>Vector&lt;ushort&gt;</c> (hardware-accelerated) via WidenLower/Upper + shift, with a
     /// scalar tail for the remainder. Element count must match.
     /// </summary>
@@ -203,7 +203,7 @@ public static class SafeTensorsLoader
             int expectedBytes = elementCount * elementSize;
             if (byteLength != expectedBytes)
                 throw new InvalidDataException(
-                    $"Tensor '{name}': expected {expectedBytes} bytes ({elementCount} × {elementSize}), got {byteLength} bytes.");
+                    $"Tensor '{name}': expected {expectedBytes} bytes ({elementCount} x {elementSize}), got {byteLength} bytes.");
 
             entries.Add((name, dtype, shape, begin, end));
         }
