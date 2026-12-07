@@ -224,7 +224,7 @@ function Invoke-Smoke {
     (Join-Path $s1 'ft-eval-report.md'),
     (Join-Path $s1 'eval-cases.jsonl'),
     (Join-Path $s1 'console.log')
-  ) -Args @(
+  ) -DotNetArgs @(
     'run','-c','Release','--no-build','--project',$project,'--','--mode','ft-eval',
     '--model-dir',$modelDir,
     '--test-data',$testData,
@@ -243,7 +243,7 @@ function Invoke-Smoke {
     (Join-Path $s2 'eval-cases.base.jsonl'),
     (Join-Path $s2 'eval-cases.adapted.jsonl'),
     (Join-Path $s2 'console.log')
-  ) -Args @(
+  ) -DotNetArgs @(
     'run','-c','Release','--no-build','--project',$project,'--','--mode','ft-lora',
     '--model-dir',$modelDir,
     '--train-data',$trainData,
@@ -278,7 +278,7 @@ function Invoke-Full {
     (Join-Path $r1 'ft-eval-report.md'),
     (Join-Path $r1 'eval-cases.jsonl'),
     (Join-Path $r1 'console.log')
-  ) -Args @(
+  ) -DotNetArgs @(
     'run','-c','Release','--no-build','--project',$project,'--','--mode','ft-eval',
     '--model-dir',$modelDir,
     '--test-data',$testData,
@@ -297,7 +297,7 @@ function Invoke-Full {
     (Join-Path $r2 'eval-cases.base.jsonl'),
     (Join-Path $r2 'eval-cases.adapted.jsonl'),
     (Join-Path $r2 'console.log')
-  ) -Args @(
+  ) -DotNetArgs @(
     'run','-c','Release','--no-build','--project',$project,'--','--mode','ft-lora',
     '--model-dir',$modelDir,
     '--train-data',$trainData,
