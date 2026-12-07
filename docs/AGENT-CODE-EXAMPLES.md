@@ -52,3 +52,12 @@ public void NullMaskMaintenance_ArithmeticOperations_PreservesNullPositions()
 ```
 
 
+
+## Save and load .nvz frames
+
+```text
+NivaraFrame frame = NivaraFrame.Create(("A", NivaraColumn<int>.Create(new[] { 1, 2, 3 })));
+frame.SaveNivara("data.nvz");
+NivaraFrame loaded = NivaraFrameNvzExtensions.LoadNivara("data.nvz");
+QueryFrame scan = NivaraFrameNvzExtensions.ScanNivaraAsQueryFrame("data.nvz");
+```
