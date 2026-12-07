@@ -846,8 +846,8 @@ The harness doubles as an executable perf gate (`ADR-002` P4). Two modes:
 - `--json <path>` — emit each scenario's `ops/s`, `ns/op`, `B/op`, `gen0/op`
   as JSON (median across `n` separate child-process runs via `--runs n`,
   default 1).
-- `--compare <baseline.json>` — run, compare against a saved `--json` baseline,
-  and exit non-zero when any scenario regresses beyond tolerance.
+- `--compare <baseline.json>` - run, compare against a saved `--json` baseline,
+  and exit non-zero when any scenario hard-regresses (B/op, gen0, or catastrophic ops/s floor). ops/s-only misses below the target floor warn but do not fail when allocation gates pass.
 
 `--runs n` spawns `n` independent child processes (each a single cold pass via
 `--runs 1`) and takes the per-scenario median of their JSON reports. This is
@@ -859,27 +859,27 @@ across processes), so all `--runs > 1` baselines recorded before commit
 | Flag | Default | Meaning |
 |---|---|---|
 | `--json <path>` | — | write results JSON to `<path>` |
-| `--compare <baseline.json>` | — | gate against `<baseline.json>`; exit 1 on regression, 2 on unreadable baseline |
+| `--compare <baseline.json>` | - | gate against `<baseline.json>`; exit 1 on hard regression, 2 on unreadable baseline |
 | `--runs <n>` | 1 | spawn `n` independent single-pass child processes and take the per-scenario median |
-| `--only <substring>` | all | measure only scenarios whose name contains `<substring>` (case-insensitive) — quick targeted gates, e.g. `--only Qwen` |
-| `--tolerance <pct>` | 90 | ops/s floor as a percent of baseline for stable rows only (bandwidth-bound rows use a fixed 25% floor, see below) |
+| `--only <substring>` | all | measure only scenarios whose name contains `<substring>` (case-insensitive) - quick targeted gates, e.g. `--only Qwen` |
+| `--tolerance <pct>` | 90 | ops/s target floor as a percent of baseline for stable rows only (bandwidth-bound rows use a fixed 25% catastrophic floor, see below) |
 
 Gate criteria (tolerance constants in `GateEvaluator.cs`):
-- **Stable rows:** `ops/s` ≥ `--tolerance`% of baseline (default 90%)
-- **Bandwidth-bound rows** (name starts with `"Qwen "` — single-row GEMV /
-  memory-streaming kernels at the ~30 GB/s DRAM ceiling): `ops/s` ≥ 25% of
-  baseline (fixed floor, issue #420). These rows read ~2.5–3× *slower* under
-  machine load while B/op stays byte-stable, which swamped the hard 90% floor
-  and failed every Qwen row spuriously for real perf changes ~10% in size.
-- `B/op` ≤ baseline × 1.01 (all rows — allocation slack absorbs run-to-run jitter)
-- `gen0/op` ≤ baseline + 0.05 (all rows — GC scheduling is not allocation-proportional)
+- **B/op (hard, all rows):** `B/op` <= baseline x 1.01 (allocation slack absorbs run-to-run jitter).
+- **gen0/op (hard, all rows):** `gen0/op` <= baseline + 0.05 (GC scheduling is not allocation-proportional).
+- **Stable-row ops/s (soft target, hard catastrophic floor):** target floor is `--tolerance`% of baseline (default 90%). An ops/s-only miss below the target but at/above the catastrophic floor (`50%` of baseline) prints `WARN` and does **not** fail `--compare` when B/op and gen0 pass (issue #354). An ops/s drop below the catastrophic floor is a hard failure.
+- **Bandwidth-bound rows** (name starts with `"Qwen "` - single-row GEMV /
+  memory-streaming kernels at the ~30 GB/s DRAM ceiling): `ops/s` uses a single
+  catastrophic floor of 25% of baseline (fixed, issue #420), with no separate
+  warn band. These rows read ~2.5-3x *slower* under machine load while B/op
+  stays byte-stable, which swamped the hard 90% floor and failed every Qwen row
+  spuriously for real perf changes ~10% in size.
 
 Bandwidth-bound classification is by name prefix (`"Qwen "`), matching the 16
 committed Qwen gate rows exactly. It is the stable key between baseline and
-compare. Only the `ops/s` leg is relaxed for these rows — `B/op` and `gen0/op`
-stay strict for every row, so the gate still catches allocation regressions.
+compare. `B/op` and `gen0/op` stay strict for every row, so the gate still catches allocation regressions.
 
-**Gating vs planning interpretation:** for bandwidth-bound `Qwen ...` rows, a `--compare` ops/s PASS means "no catastrophic regression" (above the 25% floor), not "no meaningful perf change". For release planning, inspect Δops% with machine/runtime comparability warnings, and treat `B/op`/`gen0/op` as the hard allocation/GC signals for all rows.
+**Gating vs planning interpretation:** for ops/s, a `--compare` PASS/WARN means "no catastrophic throughput regression" (above the catastrophic floor), not "no meaningful perf change". Stable-row ops/s misses below target but above 50% are reported as WARN (non-blocking) when allocation gates pass; bandwidth-bound rows warn only by failing the 25% floor. For release planning, inspect delta-ops% with machine/runtime comparability warnings, and treat `B/op`/`gen0/op` as the hard allocation/GC signals for all rows.
 
 Per-phase workflow (on an idle machine — see the load caveat below):
 1. **Baseline** before the phase: `--json baseline.json --runs 3`
@@ -1064,11 +1064,13 @@ Agent workflow (compare release A → B):
   TransformerBlock +140.7%, Attn per-seq forward −25.3%) reflect the runtime
   retarget, not a code regression; this measurement re-baselines the
   `--compare` gate on the current build.
-- **Frame Slice and AutoDiff RMSNorm fwd+bwd tripped the ops/s floor (90%) on
+- **Frame Slice and AutoDiff RMSNorm fwd+bwd tripped the stable ops/s target (90%) on
   an immediate follow-up `--compare` run** (5,366 vs 7,091 and 356 vs 405
-  ops/s) with **byte-identical B/op and gen0** — throughput-only noise on the
-  preview runtime, not an allocation regression. Issue #354 tracks the
-  flakiness; ops/s on these rows is order-of-magnitude per the guidance above.
+  ops/s) with **byte-identical B/op and gen0** — throughput-only noise on a
+  load-sensitive microbenchmark (GA .NET 11.0.0 baseline), not an allocation
+  regression. Issue #354 tracks the flakiness; the compare gate now treats
+  stable-row ops/s as a soft signal (WARN below target, hard-fail only below the
+  50% catastrophic floor) while B/op and gen0 remain hard gates.
 - **Row.Where nullable-element GetValue 100k** is a new baseline row (no prior
   reading): 116.7 ops/s, **7,316,162 B/op** (~73 B/row) — the FilterByMask
   result-frame construction after the #349 fix removed per-element boxing. It
