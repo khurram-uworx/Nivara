@@ -97,10 +97,20 @@ public sealed class NvzScanAndCorruptionTests
         frame.SaveNivara(path);
 
         var bytes = File.ReadAllBytes(path);
-        var text = System.Text.Encoding.UTF8.GetString(bytes);
+        // Skip magic (6) + length (8)
+        var headerLen = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(6, 8));
+        var manifestStart = 14;
+        var manifestJson = System.Text.Encoding.UTF8.GetString(bytes, manifestStart, (int)headerLen);
         // Replace type code int32 with bad!! (same length to preserve manifest header length).
-        var replaced = text.Replace("\"typeCode\":\"int32\"", "\"typeCode\":\"bad!!\"", StringComparison.Ordinal);
-        File.WriteAllBytes(path, System.Text.Encoding.UTF8.GetBytes(replaced));
+        var replaced = manifestJson.Replace("\"typeCode\":\"int32\"", "\"typeCode\":\"bad!!\"", StringComparison.Ordinal);
+        var replacedBytes = System.Text.Encoding.UTF8.GetBytes(replaced);
+        // Rebuild: magic + length + replaced manifest + payload (payload starts at manifestStart + headerLen)
+        using var ms = new MemoryStream();
+        ms.Write(bytes, 0, 6); // magic
+        ms.Write(bytes, 6, 8); // length (unchanged)
+        ms.Write(replacedBytes, 0, replacedBytes.Length);
+        ms.Write(bytes, manifestStart + (int)headerLen, bytes.Length - manifestStart - (int)headerLen); // payload
+        File.WriteAllBytes(path, ms.ToArray());
 
         var ex = Assert.Throws<NivaraIOException>(() => NivaraFrameNvzExtensions.LoadNivara(path));
         Assert.That(ex!.Message, Does.Contain("typeCode").IgnoreCase);
@@ -134,8 +144,9 @@ public sealed class NvzScanAndCorruptionTests
 
         // Manifest is readable; inspect json to confirm validityBlock is absent/null.
         var bytes = File.ReadAllBytes(path);
-        var headerLen = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(0, 8));
-        var manifestJson = System.Text.Encoding.UTF8.GetString(bytes, 8, (int)headerLen);
+        // Skip 6-byte magic "NIVARA"
+        var headerLen = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(6, 8));
+        var manifestJson = System.Text.Encoding.UTF8.GetString(bytes, 14, (int)headerLen);
         Assert.That(manifestJson, Does.Not.Contain("\"validityBlock\""));
     }
 }
