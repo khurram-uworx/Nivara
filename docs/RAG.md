@@ -18,7 +18,7 @@ Run them in order and watch the system grow from "search" to "self-learning":
 
 | Step | Mode | What it adds | Issue |
 |---|---|---|---|
-| 1 | `--rag` | Basic RAG: chunk docs, MiniLM embeddings, top-K retrieval, optional LLM answer | #912 |
+| 1 | `--rag` | Basic RAG: chunk docs, embedder-based retrieval (MiniLM or EmbeddingGemma2), top-K retrieval, optional LLM answer | #912 |
 | 2 | `--rag-multiview` | Four views per chunk (Content/Title/Section/Code) + late fusion + disagreement report | #914 |
 | 3 | `--rag-eval` | LLM-as-judge labels (`relevance.tsv`) + paired metrics | #912/#914 |
 | 4 | `--rag-learn` | Learn the fusion weights + optional query gate via AutoDiff, vs fixed baseline | #915 |
@@ -104,18 +104,18 @@ Relevant code: `samples/Nivara.Samples/Chat/Helpers/MultiViewChunk.cs`,
 
 ## 3. Multi-view indexing
 
-Each chunk is embedded **four times** in one 384-d MiniLM space, once per view
+Each chunk is embedded **four times** in the selected embedder's vector space (e.g. 384-d for MiniLM, 768-d for EmbeddingGemma2), once per view
 (Content, Title, Section, Code). Views are deduplicated before embedding because titles
 and sections repeat heavily, then expanded back to per-chunk rows.
 
 The index is cached to Parquet keyed by a content hash + chunker version + chunk size +
-backend. `MultiViewIndex.DiscoverCorpusFiles` produces a canonical, path-sorted file list
+backend/embedder identity. `MultiViewIndex.DiscoverCorpusFiles` produces a canonical, path-sorted file list
 (README inserted in sort order) so the hash is order-independent and rename-aware.
 
 Relevant code: `samples/Nivara.Samples/Chat/Helpers/MultiViewIndex.cs`,
 `MultiViewIndexCache.cs`, `RagIndexCache.ComputeContentHash(mdFiles, repoRoot)`.
 
-Nivara APIs used: `NivaraFrame`, `NivaraColumn<T>`, `TensorPrimitives` (via MiniLM),
+Nivara APIs used: `NivaraFrame`, `NivaraColumn<T>`, `TensorPrimitives` (via the selected embedder),
 Parquet I/O (`ToParquet` / `LoadParquet`).
 
 ## 4. Retrieval and scoring
@@ -268,7 +268,7 @@ Reproducibility check: rerun with the same `--seed` and expect weights to agree 
 
 ## 10. Adaptive decision loop (#983)
 
-`--rag-adaptive-eval` runs the full loop: retrieve (multi-view top-K) -> understand (MiniLM
+`--rag-adaptive-eval` runs the full loop: retrieve (multi-view top-K) -> understand (embedder
 views + frozen ModernBERT features) -> decide (Laya choice head) -> learn (online AutoDiff
 updates on train-split simulated feedback) -> persisted update (`laya_head.json`, unless
 `--no-persist`) -> evaluate on the held-out split -> report.
@@ -282,7 +282,7 @@ updates on train-split simulated feedback) -> persisted update (`laya_head.json`
   before and after.
 - Timings split feature extraction (encoder) from head updates (AutoDiff) and persistence;
   index build times are recorded for both CPU and Silk (when `--silk`).
-- Silk scope: MiniLM embedding generation and parity only. Decisions and head training are CPU
+- Silk scope: embedding generation and parity are supported for the selectable embedders (MiniLM, EmbeddingGemma2). Decisions and head training are CPU
   in both backends. Hand-written Silk weight steps are a follow-up.
 - Report + metrics written to `samples/data/nivarachat/adaptive/` (gitignored):
   rag-adaptive-report.md, `metrics-{kind}-s{seed}-k{k}.json`. `laya_head.json` is ~147 MB;
