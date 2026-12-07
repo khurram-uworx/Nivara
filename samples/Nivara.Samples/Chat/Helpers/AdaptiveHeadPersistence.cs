@@ -20,7 +20,7 @@ public static class AdaptiveHeadPersistence
         if (!File.Exists(path))
             return false;
 
-        var state = ModelSerializer.JsonToStateDict<float>(File.ReadAllText(path));
+        var state = ModelSerializer.StateDictFromBytes<float>(File.ReadAllBytes(path));
         var expectedNames = head.Parameters().Keys.ToHashSet(StringComparer.Ordinal);
         if (state.Count != expectedNames.Count || expectedNames.Except(state.Keys).Any())
             throw new InvalidOperationException("Adaptive head file does not contain the complete Laya head state.");

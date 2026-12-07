@@ -163,7 +163,7 @@ public sealed class AdaptiveFeedbackCollectorTests
         var state = head.StateDict();
         state.Remove(state.Keys.First());
         var path = Path.Combine(tempDir, AdaptiveHeadPersistence.FileName);
-        File.WriteAllText(path, ModelSerializer.StateDictToJson(state));
+        File.WriteAllBytes(path, ModelSerializer.StateDictToBytes(state));
 
         Assert.Throws<InvalidOperationException>(() => AdaptiveHeadPersistence.LoadIfPresent(head, path));
     }

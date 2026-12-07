@@ -1,31 +1,24 @@
 using Nivara.AutoDiff.Nn;
 using Nivara.AutoDiff.Training;
+using Nivara.IO;
+using System.IO.Compression;
 using System.Numerics;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Nivara.AutoDiff.Serialization;
 
 /// <summary>
-/// Serializes and deserializes models and checkpoints as versioned JSON files with base64 binary
-/// payloads. The <c>nivara-training-v1</c> format stores model parameters, optional trainable
-/// mixed master/native state, and optimizer state.
+/// Serializes and deserializes models and checkpoints as versioned Nivara binary artifacts
+/// (envelope + manifest + raw tensor blocks). The canonical format stores model parameters,
+/// optional trainable mixed master/native state, and optimizer state (kind <c>checkpoint</c>, version 1).
 /// </summary>
 public static class ModelSerializer
 {
-    const string FormatName = "nivara-training-v1";
-    const int FormatVersion = 1;
-    const string KindModel = "model";
-    const string KindCheckpoint = "checkpoint";
-
-    static readonly JsonSerializerOptions s_options = new()
-    {
-        WriteIndented = true
-    };
+    const string DefaultCompression = "none";
 
     /// <summary>
-    /// Saves a model's state dict to a JSON file.
+    /// Saves a model's state dict to a binary artifact file.
     /// </summary>
     /// <param name="model">The model to save</param>
     /// <param name="path">The destination file path</param>
@@ -36,19 +29,12 @@ public static class ModelSerializer
         ArgumentNullException.ThrowIfNull(model);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        var file = new SerializationFile
-        {
-            Format = FormatName,
-            Kind = KindModel,
-            Version = FormatVersion,
-            ModelDType = typeof(T).Name,
-            Parameters = BuildModuleParameterEntries(model)
-        };
-        File.WriteAllText(path, JsonSerializer.Serialize(file, s_options));
+        var manifest = BuildCheckpointManifest(model, epoch: null, loss: null, optimizerState: null);
+        WriteManifest(path, manifest);
     }
 
     /// <summary>
-    /// Loads a state dict from a JSON file into an existing model.
+    /// Loads a state dict from a binary artifact file into an existing model.
     /// </summary>
     /// <param name="model">The model to populate</param>
     /// <param name="path">The model file path</param>
@@ -63,57 +49,44 @@ public static class ModelSerializer
         if (!File.Exists(path))
             throw new FileNotFoundException($"Model file not found: {path}", path);
 
-        model.LoadStateDict(JsonToStateDict<T>(File.ReadAllText(path)));
+        model.LoadStateDict(ReadStateDict<T>(File.ReadAllBytes(path), path, requiresGrad: false));
     }
 
     /// <summary>
-    /// Serializes a state dict to versioned JSON text.
+    /// Serializes a state dict to a canonical binary artifact payload.
     /// </summary>
     /// <param name="stateDict">The state dict to serialize</param>
-    /// <returns>The JSON representation</returns>
+    /// <returns>The binary artifact bytes</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stateDict"/> is null</exception>
-    public static string StateDictToJson<T>(
+    public static byte[] StateDictToBytes<T>(
         IReadOnlyDictionary<string, ReverseGradTensor<T>> stateDict) where T : struct, IFloatingPointIeee754<T>
     {
         ArgumentNullException.ThrowIfNull(stateDict);
 
-        var file = BuildModelFile(stateDict);
-        return JsonSerializer.Serialize(file, s_options);
+        var (manifest, payload) = BuildStateDictManifest(stateDict);
+        using var ms = new MemoryStream();
+        NivaraArtifactFormat.WriteEnvelope(ms, manifest, payload);
+        return ms.ToArray();
     }
 
     /// <summary>
-    /// Deserializes versioned JSON text into a state dict.
+    /// Deserializes a canonical binary artifact payload into a state dict.
     /// </summary>
-    /// <param name="json">The JSON text</param>
+    /// <param name="data">The binary artifact bytes</param>
     /// <param name="requiresGrad">Whether the deserialized tensors should require gradients</param>
     /// <returns>The deserialized state dict</returns>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="json"/> is null or blank</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the JSON is malformed or uses an unsupported format</exception>
-    public static Dictionary<string, ReverseGradTensor<T>> JsonToStateDict<T>(
-        string json,
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="data"/> is null</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the payload is malformed or uses an unsupported format</exception>
+    public static Dictionary<string, ReverseGradTensor<T>> StateDictFromBytes<T>(
+        byte[] data,
         bool requiresGrad = false) where T : struct, IFloatingPointIeee754<T>
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(json);
-
-        var file = DeserializeFile(json);
-        ValidateFile(file, KindModel, typeof(T).Name);
-
-        var state = new Dictionary<string, ReverseGradTensor<T>>();
-        foreach (var (name, entry) in file.Parameters)
-        {
-            ValidateParameterEntry(name, entry, typeof(T).Name);
-            if (entry.Role is not ("parameter" or "trainableMixedMaster"))
-                throw new InvalidOperationException(
-                    $"Parameter '{name}' has unsupported role '{entry.Role}' for state dict deserialization.");
-
-            state[name] = DeserializeTensor<T>(name, entry, requiresGrad);
-        }
-
-        return state;
+        ArgumentNullException.ThrowIfNull(data);
+        return ReadStateDict<T>(data, source: null, requiresGrad);
     }
 
     /// <summary>
-    /// Saves a model, epoch metadata, and optimizer state as a JSON checkpoint file.
+    /// Saves a model, epoch metadata, and optimizer state as a binary checkpoint artifact.
     /// </summary>
     /// <param name="model">The model to save</param>
     /// <param name="epoch">The epoch result to record</param>
@@ -131,19 +104,18 @@ public static class ModelSerializer
         ArgumentNullException.ThrowIfNull(epoch);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        var file = BuildCheckpointFile(model, epoch, optimizerState);
-        var json = JsonSerializer.Serialize(file, s_options);
-        File.WriteAllText(path, json);
+        var manifest = BuildCheckpointManifest(model, epoch.Epoch, double.CreateChecked(epoch.Loss), optimizerState);
+        WriteManifest(path, manifest);
     }
 
     /// <summary>
-    /// Loads a checkpoint from a JSON checkpoint file.
+    /// Loads a checkpoint from a binary checkpoint artifact file.
     /// </summary>
     /// <param name="path">The checkpoint file path</param>
     /// <returns>The deserialized checkpoint</returns>
     /// <exception cref="ArgumentException">Thrown when <paramref name="path"/> is null or blank</exception>
     /// <exception cref="FileNotFoundException">Thrown when the file does not exist</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the JSON is malformed or uses an unsupported format</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the artifact is malformed or uses an unsupported format</exception>
     public static Checkpoint<T> LoadCheckpoint<T>(string path) where T : struct, IFloatingPointIeee754<T>
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -151,110 +123,80 @@ public static class ModelSerializer
         if (!File.Exists(path))
             throw new FileNotFoundException($"Checkpoint file not found: {path}", path);
 
-        var file = DeserializeFile(File.ReadAllText(path));
-        ValidateFile(file, KindCheckpoint, typeof(T).Name);
+        var bytes = File.ReadAllBytes(path);
+        var (manifest, _, payload) = ReadCheckpointManifest(bytes, path);
+        ValidateManifest(manifest, path, typeof(T).Name);
 
-        var parameters = new Dictionary<string, ParameterData<T>>();
-        foreach (var (name, entry) in file.Parameters)
+        var parameters = new Dictionary<string, ParameterData<T>>(StringComparer.Ordinal);
+        foreach (var entry in manifest.Parameters ?? [])
         {
-            ValidateParameterEntry(name, entry, typeof(T).Name);
-            parameters[name] = DeserializeParameterData<T>(name, entry);
+            ValidateParameterEntry(entry, typeof(T).Name, path);
+            parameters[entry.Name!] = DeserializeParameterData<T>(entry, payload, path);
         }
 
-        var optimizerState = new Dictionary<string, T[]>();
-        foreach (var (name, entry) in file.OptimizerState)
+        var optimizerState = new Dictionary<string, T[]>(StringComparer.Ordinal);
+        foreach (var entry in manifest.OptimizerState ?? [])
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(name);
-            ArgumentNullException.ThrowIfNull(entry);
-            ValidateDType(name, entry.DType, typeof(T).Name, "optimizer state");
-            if (entry.Length < 0)
-                throw new InvalidOperationException(
-                    $"Optimizer state '{name}' has invalid length {entry.Length}; expected a non-negative value.");
-            optimizerState[name] = DeserializeBinary<T>(entry.Data, entry.Length, $"optimizer state '{name}'");
+            ValidateOptimizerEntry(entry, typeof(T).Name, path);
+            optimizerState[entry.Name!] = ReadTensorValues<T>(entry.Name!, entry.DType!, entry.Shape, entry.Block, payload, path, "optimizer state");
         }
 
         return new Checkpoint<T>
         {
-            Version = file.Version,
-            ModelDType = file.ModelDType,
-            Epoch = file.Epoch,
-            Loss = file.Loss,
+            Version = manifest.Version,
+            ModelDType = manifest.ModelDType ?? typeof(T).Name,
+            Epoch = manifest.Epoch ?? 0,
+            Loss = manifest.Loss ?? 0d,
             Parameters = parameters,
             OptimizerState = optimizerState
         };
     }
 
-    static SerializationFile BuildModelFile<T>(
-        IReadOnlyDictionary<string, ReverseGradTensor<T>> stateDict) where T : struct, IFloatingPointIeee754<T>
+    static void WriteManifest(string path, (CheckpointManifest Manifest, byte[] Payload) built)
     {
-        return new SerializationFile
-        {
-            Format = FormatName,
-            Kind = KindModel,
-            Version = FormatVersion,
-            ModelDType = typeof(T).Name,
-            Parameters = BuildParameterEntries(stateDict)
-        };
+        using var ms = new MemoryStream();
+        NivaraArtifactFormat.WriteEnvelope(ms, built.Manifest, built.Payload);
+        File.WriteAllBytes(path, ms.ToArray());
     }
 
-    static SerializationFile BuildCheckpointFile<T>(
-        Module<T> model,
-        EpochResult<T> epoch,
-        Dictionary<string, T[]>? optimizerState) where T : struct, IFloatingPointIeee754<T>
-    {
-        var parameters = BuildModuleParameterEntries(model);
-
-        var optEntries = new Dictionary<string, OptimizerStateEntry>();
-        if (optimizerState != null)
-        {
-            foreach (var (name, values) in optimizerState)
-            {
-                ArgumentException.ThrowIfNullOrWhiteSpace(name);
-                ArgumentNullException.ThrowIfNull(values);
-                optEntries[name] = new OptimizerStateEntry
-                {
-                    DType = typeof(T).Name,
-                    Length = values.Length,
-                    Data = SerializeBinary(values)
-                };
-            }
-        }
-
-        return new SerializationFile
-        {
-            Format = FormatName,
-            Kind = KindCheckpoint,
-            Version = FormatVersion,
-            ModelDType = typeof(T).Name,
-            Epoch = epoch.Epoch,
-            Loss = double.CreateChecked(epoch.Loss),
-            Parameters = parameters,
-            OptimizerState = optEntries
-        };
-    }
-
-    static Dictionary<string, ParameterEntry> BuildParameterEntries<T>(
+    static (CheckpointManifest Manifest, byte[] Payload) BuildStateDictManifest<T>(
         IReadOnlyDictionary<string, ReverseGradTensor<T>> stateDict) where T : struct, IFloatingPointIeee754<T>
     {
-        var entries = new Dictionary<string, ParameterEntry>();
+        var payload = new List<byte>();
+        var parameters = new List<CheckpointParameterManifest>(stateDict.Count);
+
         foreach (var (name, tensor) in stateDict)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(name);
             ArgumentNullException.ThrowIfNull(tensor);
-            entries[name] = CreateParameterEntry(name, tensor, "parameter");
+            parameters.Add(CreateParameterManifest(name, tensor, "parameter", payload));
         }
 
-        return entries;
+        var manifest = new CheckpointManifest
+        {
+            Format = NivaraArtifactFormat.FormatName,
+            Kind = NivaraArtifactFormat.KindCheckpoint,
+            Version = NivaraArtifactFormat.CurrentVersion,
+            ModelDType = typeof(T).Name,
+            Parameters = parameters,
+            OptimizerState = []
+        };
+
+        return (manifest, payload.ToArray());
     }
 
-    static Dictionary<string, ParameterEntry> BuildModuleParameterEntries<T>(Module<T> model)
-        where T : struct, IFloatingPointIeee754<T>
+    static (CheckpointManifest Manifest, byte[] Payload) BuildCheckpointManifest<T>(
+        Module<T> model,
+        int? epoch,
+        double? loss,
+        Dictionary<string, T[]>? optimizerState) where T : struct, IFloatingPointIeee754<T>
     {
         var trainableByMaster = new Dictionary<object, ITrainableMixedParameter>(ReferenceEqualityComparer.Instance);
         foreach (var mixed in model.GetTrainableMixedParameters())
             trainableByMaster[mixed.MasterParameter] = mixed;
 
-        var entries = new Dictionary<string, ParameterEntry>();
+        var payload = new List<byte>();
+        var parameters = new List<CheckpointParameterManifest>();
         foreach (var (name, parameter) in model.GetParameters())
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -262,289 +204,311 @@ public static class ModelSerializer
 
             if (trainableByMaster.TryGetValue(parameter, out var mixed))
             {
-                var entry = CreateParameterEntry(name, parameter.Tensor, "trainableMixedMaster");
-                entry.Native = CreateNativeEntry(name, mixed);
-                entries[name] = entry;
+                var entry = CreateParameterManifest(name, parameter.Tensor, "trainableMixedMaster", payload);
+                entry.Native = CreateNativeManifest(name, mixed, payload);
+                parameters.Add(entry);
             }
             else
             {
-                entries[name] = CreateParameterEntry(name, parameter.Tensor, "parameter");
+                parameters.Add(CreateParameterManifest(name, parameter.Tensor, "parameter", payload));
             }
         }
 
-        return entries;
+        var optimizerEntries = new List<CheckpointOptimizerManifest>();
+        if (optimizerState != null)
+        {
+            foreach (var (name, values) in optimizerState)
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(name);
+                ArgumentNullException.ThrowIfNull(values);
+                optimizerEntries.Add(CreateOptimizerManifest(name, values, payload));
+            }
+        }
+
+        var manifest = new CheckpointManifest
+        {
+            Format = NivaraArtifactFormat.FormatName,
+            Kind = NivaraArtifactFormat.KindCheckpoint,
+            Version = NivaraArtifactFormat.CurrentVersion,
+            ModelDType = typeof(T).Name,
+            Epoch = epoch,
+            Loss = loss,
+            Parameters = parameters,
+            OptimizerState = optimizerEntries
+        };
+
+        return (manifest, payload.ToArray());
     }
 
-    static ParameterEntry CreateParameterEntry<T>(string name, ReverseGradTensor<T> tensor, string role)
+    static CheckpointParameterManifest CreateParameterManifest<T>(string name, ReverseGradTensor<T> tensor, string role, List<byte> payload)
         where T : struct, IFloatingPointIeee754<T>
     {
         var data = tensor.Data;
         var values = new T[data.Length];
         data.CopyTo(values, T.Zero);
 
-        return new ParameterEntry
+        return new CheckpointParameterManifest
         {
-            Shape = (int[])tensor.Shape.Clone(),
-            DType = typeof(T).Name,
+            Name = name,
             Role = role,
             RequiresGrad = tensor.RequiresGrad,
-            Data = SerializeBinary(values)
+            DType = typeof(T).Name,
+            Shape = (int[])tensor.Shape.Clone(),
+            Block = AppendBlock(values, typeof(T).Name, payload)
         };
     }
 
-    static NativeParameterEntry CreateNativeEntry(string name, ITrainableMixedParameter mixed)
+    static CheckpointNativeManifest CreateNativeManifest(string name, ITrainableMixedParameter mixed, List<byte> payload)
     {
         var nativeParameter = mixed.NativeParameter;
         return nativeParameter switch
         {
-            Parameter<float> p => CreateNativeEntry(p),
-            Parameter<double> p => CreateNativeEntry(p),
-            Parameter<Half> p => CreateNativeEntry(p),
-            Parameter<BFloat16> p => CreateNativeEntry(p),
+            Parameter<float> p => CreateNativeManifest(p, payload),
+            Parameter<double> p => CreateNativeManifest(p, payload),
+            Parameter<Half> p => CreateNativeManifest(p, payload),
+            Parameter<BFloat16> p => CreateNativeManifest(p, payload),
             _ => throw new InvalidOperationException(
                 $"Trainable mixed parameter '{name}' has unsupported native parameter type '{nativeParameter?.GetType().FullName ?? "<null>"}'.")
         };
     }
 
-    static NativeParameterEntry CreateNativeEntry<TWeight>(Parameter<TWeight> parameter)
+    static CheckpointNativeManifest CreateNativeManifest<TWeight>(Parameter<TWeight> parameter, List<byte> payload)
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
         var tensor = parameter.Tensor;
         var values = new TWeight[tensor.Length];
         tensor.Data.CopyTo(values, TWeight.Zero);
 
-        return new NativeParameterEntry
+        return new CheckpointNativeManifest
         {
-            Shape = (int[])tensor.Shape.Clone(),
             DType = typeof(TWeight).Name,
+            Shape = (int[])tensor.Shape.Clone(),
             RequiresGrad = tensor.RequiresGrad,
-            Data = SerializeBinary(values)
+            Block = AppendBlock(values, typeof(TWeight).Name, payload)
         };
     }
 
-    static ParameterData<T> DeserializeParameterData<T>(string name, ParameterEntry entry)
+    static CheckpointOptimizerManifest CreateOptimizerManifest<T>(string name, T[] values, List<byte> payload)
         where T : struct, IFloatingPointIeee754<T>
     {
-        var tensor = DeserializeTensor<T>(name, entry, entry.RequiresGrad);
-        var values = new T[tensor.Length];
-        tensor.Data.CopyTo(values, T.Zero);
+        return new CheckpointOptimizerManifest
+        {
+            Name = name,
+            DType = typeof(T).Name,
+            Shape = [values.Length],
+            Block = AppendBlock(values, typeof(T).Name, payload)
+        };
+    }
+
+    static ArtifactBlockRef AppendBlock<T>(T[] values, string dtype, List<byte> payload) where T : struct
+    {
+        var uncompressed = NivaraArtifactFormat.SerializeTensorValues(values);
+        var block = NivaraArtifactFormat.CreateBlock(uncompressed, dtype.ToLowerInvariant(), DefaultCompression, CompressionLevel.Fastest, (ulong)payload.Count);
+        payload.AddRange(block.StoredBytes);
+        // Do not persist StoredBytes in manifest JSON.
+        return new ArtifactBlockRef
+        {
+            Offset = block.Offset,
+            Length = block.Length,
+            Encoding = block.Encoding,
+            Compression = block.Compression,
+            Checksum = block.Checksum
+        };
+    }
+
+    static (CheckpointManifest Manifest, long PayloadStart, byte[] Payload) ReadCheckpointManifest(byte[] bytes, string? source)
+    {
+        using var ms = new MemoryStream(bytes);
+        return NivaraArtifactFormat.ReadEnvelope<CheckpointManifest>(ms, source, "checkpoint");
+    }
+
+    static void ValidateManifest(CheckpointManifest manifest, string? source, string expectedModelDType)
+    {
+        NivaraArtifactFormat.ValidateCommonEnvelope(manifest.Format, manifest.Kind, manifest.Version, NivaraArtifactFormat.KindCheckpoint, source);
+
+        if (string.IsNullOrWhiteSpace(manifest.ModelDType))
+            throw NivaraArtifactFormat.Corrupt(source, "Checkpoint modelDType is missing.");
+
+        if (!string.Equals(manifest.ModelDType, expectedModelDType, StringComparison.Ordinal))
+            throw NivaraArtifactFormat.Corrupt(source,
+                $"Checkpoint model dtype '{manifest.ModelDType}' does not match requested type '{expectedModelDType}'.");
+
+        manifest.Parameters ??= [];
+        manifest.OptimizerState ??= [];
+    }
+
+    static void ValidateParameterEntry(CheckpointParameterManifest? entry, string expectedModelDType, string? source)
+    {
+        if (entry is null)
+            throw NivaraArtifactFormat.Corrupt(source, "Checkpoint contains a null parameter entry.");
+
+        if (string.IsNullOrWhiteSpace(entry.Name))
+            throw NivaraArtifactFormat.Corrupt(source, "Parameter entry is missing a name.");
+
+        NivaraArtifactFormat.ValidateDType(entry.Name, entry.DType, expectedModelDType, "Parameter", source);
+        _ = NivaraArtifactFormat.GetElementCount(entry.Name, entry.Shape, source);
+
+        if (string.IsNullOrWhiteSpace(entry.Role))
+            throw NivaraArtifactFormat.Corrupt(source, $"Parameter '{entry.Name}' is missing role metadata.");
+
+        if (entry.Role is not ("parameter" or "trainableMixedMaster"))
+            throw NivaraArtifactFormat.Corrupt(source,
+                $"Parameter '{entry.Name}' has unsupported role '{entry.Role}'. Expected 'parameter' or 'trainableMixedMaster'.");
+
+        if (entry.Block is null)
+            throw NivaraArtifactFormat.Corrupt(source, $"Parameter '{entry.Name}' is missing data block.");
+
+        NivaraArtifactFormat.ValidateStoredBlockLength(entry.Name, entry.DType!, entry.Shape, entry.Block, source);
+
+        if (entry.Role == "trainableMixedMaster")
+        {
+            if (entry.Native is null)
+                throw NivaraArtifactFormat.Corrupt(source,
+                    $"Parameter '{entry.Name}' is marked as trainableMixedMaster but is missing native metadata.");
+            ValidateNativeEntry(entry.Name, entry.Native, source);
+        }
+        else if (entry.Native is not null)
+        {
+            throw NivaraArtifactFormat.Corrupt(source,
+                $"Parameter '{entry.Name}' has role '{entry.Role}' but includes native metadata; native metadata is only valid for trainableMixedMaster.");
+        }
+    }
+
+    static void ValidateNativeEntry(string name, CheckpointNativeManifest native, string? source)
+    {
+        if (string.IsNullOrWhiteSpace(native.DType))
+            throw NivaraArtifactFormat.Corrupt(source, $"Parameter '{name}' has native metadata with missing dtype.");
+        if (!NivaraArtifactFormat.IsSupportedDType(native.DType))
+            throw NivaraArtifactFormat.Corrupt(source,
+                $"Parameter '{name}' has unsupported native dtype '{native.DType}'.");
+        _ = NivaraArtifactFormat.GetElementCount($"{name}.native", native.Shape, source);
+        if (native.Block is null)
+            throw NivaraArtifactFormat.Corrupt(source, $"Parameter '{name}' has native metadata with missing data block.");
+        NivaraArtifactFormat.ValidateStoredBlockLength($"{name}.native", native.DType!, native.Shape, native.Block, source);
+    }
+
+    static void ValidateOptimizerEntry(CheckpointOptimizerManifest? entry, string expectedModelDType, string? source)
+    {
+        if (entry is null)
+            throw NivaraArtifactFormat.Corrupt(source, "Checkpoint contains a null optimizer state entry.");
+        if (string.IsNullOrWhiteSpace(entry.Name))
+            throw NivaraArtifactFormat.Corrupt(source, "Optimizer state entry is missing a name.");
+        NivaraArtifactFormat.ValidateDType(entry.Name, entry.DType, expectedModelDType, "Optimizer state", source);
+        _ = NivaraArtifactFormat.GetElementCount(entry.Name, entry.Shape, source);
+        if (entry.Block is null)
+            throw NivaraArtifactFormat.Corrupt(source, $"Optimizer state '{entry.Name}' is missing data block.");
+        NivaraArtifactFormat.ValidateStoredBlockLength(entry.Name, entry.DType!, entry.Shape, entry.Block, source);
+    }
+
+    static Dictionary<string, ReverseGradTensor<T>> ReadStateDict<T>(byte[] bytes, string? source, bool requiresGrad)
+        where T : struct, IFloatingPointIeee754<T>
+    {
+        var (manifest, _, payload) = ReadCheckpointManifest(bytes, source);
+        ValidateManifest(manifest, source, typeof(T).Name);
+
+        var state = new Dictionary<string, ReverseGradTensor<T>>(StringComparer.Ordinal);
+        foreach (var entry in manifest.Parameters ?? [])
+        {
+            ValidateParameterEntry(entry, typeof(T).Name, source);
+            if (entry.Role is not ("parameter" or "trainableMixedMaster"))
+                throw NivaraArtifactFormat.Corrupt(source,
+                    $"Parameter '{entry.Name}' has unsupported role '{entry.Role}' for state dict deserialization.");
+
+            state[entry.Name!] = DeserializeTensor<T>(entry.Name!, entry.DType!, entry.Shape, entry.Block!, payload, source, requiresGrad);
+        }
+
+        return state;
+    }
+
+    static ParameterData<T> DeserializeParameterData<T>(CheckpointParameterManifest entry, byte[] payload, string? source)
+        where T : struct, IFloatingPointIeee754<T>
+    {
+        var values = ReadTensorValues<T>(entry.Name!, entry.DType!, entry.Shape, entry.Block!, payload, source, "parameter");
 
         NativeParameterData? native = null;
         if (entry.Native != null)
         {
-            ValidateNativeEntry(name, entry.Native);
+            ValidateNativeEntry(entry.Name!, entry.Native, source);
             native = new NativeParameterData
             {
-                Shape = (int[])entry.Native.Shape.Clone(),
-                DType = entry.Native.DType,
+                Shape = (int[])entry.Native.Shape!.Clone(),
+                DType = entry.Native.DType!,
                 RequiresGrad = entry.Native.RequiresGrad,
-                Data = entry.Native.Data
+                Data = Convert.ToBase64String(NivaraArtifactFormat.ReadBlock(payload, entry.Native.Block!, verifyChecksum: true, source, $"native parameter '{entry.Name}'"))
             };
         }
 
         return new ParameterData<T>
         {
-            Shape = (int[])entry.Shape.Clone(),
+            Shape = (int[])entry.Shape!.Clone(),
             Values = values,
-            DType = entry.DType,
-            Role = entry.Role,
+            DType = entry.DType!,
+            Role = entry.Role!,
             RequiresGrad = entry.RequiresGrad,
             Native = native
         };
     }
 
-    static ReverseGradTensor<T> DeserializeTensor<T>(string name, ParameterEntry entry, bool requiresGrad)
+    static ReverseGradTensor<T> DeserializeTensor<T>(string name, string dtype, int[]? shape, ArtifactBlockRef block, byte[] payload, string? source, bool requiresGrad)
         where T : struct, IFloatingPointIeee754<T>
     {
-        int length = GetElementCount(name, entry.Shape);
-        var values = DeserializeBinary<T>(entry.Data, length, $"parameter '{name}'");
+        var values = ReadTensorValues<T>(name, dtype, shape, block, payload, source, "parameter");
         var column = NivaraColumn<T>.CreateFromOwnedArray(values);
-        return new ReverseGradTensor<T>(column, requiresGrad, (int[])entry.Shape.Clone());
+        return new ReverseGradTensor<T>(column, requiresGrad, (int[])shape!.Clone());
     }
 
-    static SerializationFile DeserializeFile(string json)
+    static T[] ReadTensorValues<T>(string name, string dtype, int[]? shape, ArtifactBlockRef? block, byte[] payload, string? source, string kind)
+        where T : struct
     {
-        SerializationFile? file;
-        try
-        {
-            file = JsonSerializer.Deserialize<SerializationFile>(json, s_options);
-        }
-        catch (JsonException ex)
-        {
-            throw new InvalidOperationException($"Failed to deserialize checkpoint file: {ex.Message}", ex);
-        }
+        if (block is null)
+            throw NivaraArtifactFormat.Corrupt(source, $"{kind} '{name}' is missing data block.");
 
-        return file ?? throw new InvalidOperationException("Failed to deserialize checkpoint file: JSON payload was empty.");
+        int length = NivaraArtifactFormat.GetElementCount(name, shape, source);
+        var bytes = NivaraArtifactFormat.ReadBlock(payload, block, verifyChecksum: true, source, $"{kind} '{name}'");
+        return NivaraArtifactFormat.DeserializeTensorValues<T>(bytes, length, $"{kind} '{name}'", source);
     }
+}
 
-    static void ValidateFile(SerializationFile file, string expectedKind, string expectedModelDType)
-    {
-        if (string.IsNullOrWhiteSpace(file.Format))
-            throw new InvalidOperationException("Checkpoint format is missing. Expected format 'nivara-training-v1'.");
+internal sealed class CheckpointManifest
+{
+    public string? Format { get; set; }
+    public string? Kind { get; set; }
+    public int Version { get; set; }
+    public string? CreatedBy { get; set; }
+    public string? ModelDType { get; set; }
+    public int? Epoch { get; set; }
+    public double? Loss { get; set; }
+    public Dictionary<string, object>? Metadata { get; set; }
+    public List<CheckpointParameterManifest>? Parameters { get; set; }
+    public List<CheckpointOptimizerManifest>? OptimizerState { get; set; }
+}
 
-        if (file.Format != FormatName)
-            throw new InvalidOperationException(
-                $"Unsupported checkpoint format '{file.Format}'. Expected '{FormatName}'.");
+internal sealed class CheckpointParameterManifest
+{
+    public string? Name { get; set; }
+    public string? Role { get; set; }
+    public bool RequiresGrad { get; set; } = true;
+    [JsonPropertyName("dtype")]
+    public string? DType { get; set; }
+    public int[]? Shape { get; set; }
+    public ArtifactBlockRef? Block { get; set; }
+    public CheckpointNativeManifest? Native { get; set; }
+}
 
-        if (file.Version != FormatVersion)
-            throw new InvalidOperationException(
-                $"Unsupported checkpoint version {file.Version}. Expected version {FormatVersion}.");
+internal sealed class CheckpointNativeManifest
+{
+    [JsonPropertyName("dtype")]
+    public string? DType { get; set; }
+    public int[]? Shape { get; set; }
+    public ArtifactBlockRef? Block { get; set; }
+    public bool RequiresGrad { get; set; }
+}
 
-        if (string.IsNullOrWhiteSpace(file.Kind))
-            throw new InvalidOperationException("Checkpoint kind is missing. Expected 'model' or 'checkpoint'.");
-
-        if (file.Kind != expectedKind)
-            throw new InvalidOperationException(
-                $"Unsupported checkpoint kind '{file.Kind}'. Expected '{expectedKind}'.");
-
-        if (string.IsNullOrWhiteSpace(file.ModelDType))
-            throw new InvalidOperationException("Checkpoint modelDType is missing.");
-
-        if (!string.Equals(file.ModelDType, expectedModelDType, StringComparison.Ordinal))
-            throw new InvalidOperationException(
-                $"Checkpoint model dtype '{file.ModelDType}' does not match requested type '{expectedModelDType}'.");
-
-        file.Parameters ??= new Dictionary<string, ParameterEntry>();
-        file.OptimizerState ??= new Dictionary<string, OptimizerStateEntry>();
-    }
-
-    static void ValidateParameterEntry(string name, ParameterEntry entry, string expectedModelDType)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        ArgumentNullException.ThrowIfNull(entry);
-
-        ValidateDType(name, entry.DType, expectedModelDType, "parameter");
-        _ = GetElementCount(name, entry.Shape);
-
-        if (string.IsNullOrWhiteSpace(entry.Role))
-            throw new InvalidOperationException($"Parameter '{name}' is missing role metadata.");
-
-        if (entry.Role is not ("parameter" or "trainableMixedMaster"))
-            throw new InvalidOperationException(
-                $"Parameter '{name}' has unsupported role '{entry.Role}'. Expected 'parameter' or 'trainableMixedMaster'.");
-
-        if (entry.Data is null)
-            throw new InvalidOperationException($"Parameter '{name}' is missing data payload.");
-
-        if (entry.Role == "trainableMixedMaster")
-        {
-            if (entry.Native is null)
-                throw new InvalidOperationException(
-                    $"Parameter '{name}' is marked as trainableMixedMaster but is missing native metadata.");
-            ValidateNativeEntry(name, entry.Native);
-        }
-        else if (entry.Native is not null)
-        {
-            throw new InvalidOperationException(
-                $"Parameter '{name}' has role '{entry.Role}' but includes native metadata; native metadata is only valid for trainableMixedMaster.");
-        }
-    }
-
-    static void ValidateNativeEntry(string name, NativeParameterEntry native)
-    {
-        ArgumentNullException.ThrowIfNull(native);
-
-        if (string.IsNullOrWhiteSpace(native.DType))
-            throw new InvalidOperationException($"Parameter '{name}' has native metadata with missing dtype.");
-        if (!IsSupportedDType(native.DType))
-            throw new InvalidOperationException(
-                $"Parameter '{name}' has unsupported native dtype '{native.DType}'.");
-        _ = GetElementCount($"{name}.native", native.Shape);
-        if (native.Data is null)
-            throw new InvalidOperationException($"Parameter '{name}' has native metadata with missing data payload.");
-    }
-
-    static void ValidateDType(string name, string actual, string expected, string kind)
-    {
-        if (string.IsNullOrWhiteSpace(actual))
-            throw new InvalidOperationException($"{char.ToUpperInvariant(kind[0])}{kind[1..]} '{name}' is missing dtype metadata.");
-        if (!string.Equals(actual, expected, StringComparison.Ordinal))
-            throw new InvalidOperationException(
-                $"{char.ToUpperInvariant(kind[0])}{kind[1..]} '{name}' has dtype '{actual}' but expected '{expected}'.");
-    }
-
-    static bool IsSupportedDType(string dtype) =>
-        dtype is "Single" or "Double" or "Half" or "BFloat16";
-
-    static int GetElementCount(string name, int[]? shape)
-    {
-        if (shape is null || shape.Length == 0)
-            throw new InvalidOperationException($"Parameter '{name}' shape metadata is missing or empty.");
-
-        int length = 1;
-        foreach (var d in shape)
-        {
-            if (d <= 0)
-                throw new InvalidOperationException(
-                    $"Parameter '{name}' has invalid shape dimension {d}; all dimensions must be positive.");
-
-            checked { length *= d; }
-        }
-
-        return length;
-    }
-
-    static string SerializeBinary<T>(T[] data) where T : struct
-    {
-        var bytes = MemoryMarshal.AsBytes(data.AsSpan());
-        return Convert.ToBase64String(bytes);
-    }
-
-    static T[] DeserializeBinary<T>(string base64, int expectedLength, string context) where T : struct
-    {
-        byte[] bytes;
-        try
-        {
-            bytes = Convert.FromBase64String(base64);
-        }
-        catch (FormatException ex)
-        {
-            throw new InvalidOperationException(
-                $"Invalid base64 data for {context}: {ex.Message}", ex);
-        }
-
-        int expectedBytes = checked(expectedLength * Unsafe.SizeOf<T>());
-        if (bytes.Length != expectedBytes)
-            throw new InvalidOperationException(
-                $"Binary data size mismatch for {context}: expected {expectedBytes} bytes ({expectedLength} x {Unsafe.SizeOf<T>()}), got {bytes.Length} bytes.");
-
-        return MemoryMarshal.Cast<byte, T>(bytes).ToArray();
-    }
-
-    sealed class SerializationFile
-    {
-        public string Format { get; set; } = FormatName;
-        public string Kind { get; set; } = KindModel;
-        public int Version { get; set; } = FormatVersion;
-        public string ModelDType { get; set; } = "";
-        public int Epoch { get; set; }
-        public double Loss { get; set; }
-        public Dictionary<string, ParameterEntry> Parameters { get; set; } = new();
-        public Dictionary<string, OptimizerStateEntry> OptimizerState { get; set; } = new();
-    }
-
-    sealed class ParameterEntry
-    {
-        public int[] Shape { get; set; } = [];
-        public string DType { get; set; } = "";
-        public string Role { get; set; } = "parameter";
-        public bool RequiresGrad { get; set; } = true;
-        public string Data { get; set; } = "";
-        public NativeParameterEntry? Native { get; set; }
-    }
-
-    sealed class NativeParameterEntry
-    {
-        public int[] Shape { get; set; } = [];
-        public string DType { get; set; } = "";
-        public bool RequiresGrad { get; set; }
-        public string Data { get; set; } = "";
-    }
-
-    sealed class OptimizerStateEntry
-    {
-        public string DType { get; set; } = "";
-        public int Length { get; set; }
-        public string Data { get; set; } = "";
-    }
+internal sealed class CheckpointOptimizerManifest
+{
+    public string? Name { get; set; }
+    [JsonPropertyName("dtype")]
+    public string? DType { get; set; }
+    public int[]? Shape { get; set; }
+    public ArtifactBlockRef? Block { get; set; }
 }

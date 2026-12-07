@@ -244,14 +244,14 @@ public class SerializationTests
     }
 
     [Test]
-    public void StateDictJson_RoundTrip()
+    public void StateDictBytes_RoundTrip()
     {
         using var model = new Linear<float>(2, 2);
         model.GetParameters()["Weight"].Tensor =
             ReverseGradTensor<float>.FromMatrix([1f, 2f, 3f, 4f], 2, 2, requiresGrad: true);
 
-        var json = ModelSerializer.StateDictToJson(model.StateDict());
-        var restored = ModelSerializer.JsonToStateDict<float>(json, requiresGrad: true);
+        var bytes = ModelSerializer.StateDictToBytes(model.StateDict());
+        var restored = ModelSerializer.StateDictFromBytes<float>(bytes, requiresGrad: true);
 
         Assert.That(restored.Keys, Does.Contain("Weight"));
         Assert.That(restored["Weight"].RequiresGrad, Is.True);
@@ -328,17 +328,20 @@ public class SerializationTests
     public void Save_FileContainsCorrectFormat()
     {
         using var model = new Linear<float>(2, 1);
-        var path = Path.Combine(TestDir, "format_check.json");
+        var path = Path.Combine(TestDir, "format_check.nva");
 
         ModelSerializer.Save(model, path);
-        var json = File.ReadAllText(path);
+        var bytes = File.ReadAllBytes(path);
+        var json = System.Text.Encoding.UTF8.GetString(bytes);
 
-        Assert.That(json, Does.Contain("nivara-training-v1"));
-        Assert.That(json, Does.Contain("\"Kind\": \"model\""));
+        Assert.That(json, Does.Contain("\"format\":\"nivara\""));
+        Assert.That(json, Does.Contain("\"kind\":\"checkpoint\""));
+        Assert.That(json, Does.Contain("\"version\":1"));
         Assert.That(json, Does.Contain("Weight"));
         Assert.That(json, Does.Contain("Bias"));
-        Assert.That(json, Does.Contain("Shape"));
-        Assert.That(json, Does.Contain("Data"));
+        Assert.That(json, Does.Contain("shape"));
+        Assert.That(json, Does.Not.Contain("nivara-training-v1"));
+        Assert.That(json, Does.Not.Contain("\"Data\""));
         Assert.That(json, Does.Not.Contain("HasNulls"));
         Assert.That(json, Does.Not.Contain("NullMask"));
 
@@ -349,15 +352,17 @@ public class SerializationTests
     public void SaveCheckpoint_FileContainsCorrectFormat()
     {
         using var model = new Linear<float>(2, 1);
-        var path = Path.Combine(TestDir, "ckpt_format.json");
+        var path = Path.Combine(TestDir, "ckpt_format.nva");
         var epoch = new EpochResult<float>(3, 0.5f, TimeSpan.FromSeconds(1), 2);
 
         ModelSerializer.SaveCheckpoint(model, epoch, path);
-        var json = File.ReadAllText(path);
+        var bytes = File.ReadAllBytes(path);
+        var json = System.Text.Encoding.UTF8.GetString(bytes);
 
-        Assert.That(json, Does.Contain("nivara-training-v1"));
-        Assert.That(json, Does.Contain("checkpoint"));
-        Assert.That(json, Does.Contain("Epoch"));
+        Assert.That(json, Does.Contain("\"format\":\"nivara\""));
+        Assert.That(json, Does.Contain("\"kind\":\"checkpoint\""));
+        Assert.That(json, Does.Contain("\"epoch\":3"));
+        Assert.That(json, Does.Not.Contain("nivara-training-v1"));
 
         File.Delete(path);
     }
@@ -487,11 +492,11 @@ public class SerializationTests
     [Test]
     public void LoadCheckpoint_MalformedFormat_ThrowsActionableError()
     {
-        var path = Path.Combine(TestDir, "malformed_format.json");
-        File.WriteAllText(path, "{\"Format\":\"wrong\",\"Kind\":\"checkpoint\",\"Version\":1,\"ModelDType\":\"Single\",\"Parameters\":{},\"OptimizerState\":{}}");
+        var path = Path.Combine(TestDir, "malformed_format.nva");
+        File.WriteAllBytes(path, MakeEnvelope("{\"format\":\"wrong\",\"kind\":\"checkpoint\",\"version\":1,\"modelDType\":\"Single\",\"parameters\":[],\"optimizerState\":[]}"));
 
         var ex = Assert.Throws<InvalidOperationException>(() => ModelSerializer.LoadCheckpoint<float>(path));
-        Assert.That(ex!.Message, Does.Contain("Unsupported checkpoint format").Or.Contain("format"));
+        Assert.That(ex!.Message, Does.Contain("Unsupported artifact format").Or.Contain("format"));
 
         File.Delete(path);
     }
@@ -499,11 +504,12 @@ public class SerializationTests
     [Test]
     public void LoadCheckpoint_MalformedPayload_ThrowsActionableError()
     {
-        var path = Path.Combine(TestDir, "malformed_payload.json");
-        File.WriteAllText(path, "{not json");
+        var path = Path.Combine(TestDir, "malformed_payload.nva");
+        // Valid-ish length prefix but invalid JSON manifest payload.
+        File.WriteAllBytes(path, MakeEnvelope("{not json"));
 
         var ex = Assert.Throws<InvalidOperationException>(() => ModelSerializer.LoadCheckpoint<float>(path));
-        Assert.That(ex!.Message, Does.Contain("deserialize").IgnoreCase);
+        Assert.That(ex!.Message, Does.Contain("manifest").IgnoreCase.Or.Contain("Invalid Nivara artifact").IgnoreCase);
 
         File.Delete(path);
     }
@@ -511,31 +517,19 @@ public class SerializationTests
     [Test]
     public void LoadCheckpoint_ShapeMismatch_ThrowsActionableError()
     {
-        var path = Path.Combine(TestDir, "shape_mismatch.json");
-        var json = """
-        {
-          "Format": "nivara-training-v1",
-          "Kind": "checkpoint",
-          "Version": 1,
-          "ModelDType": "Single",
-          "Epoch": 1,
-          "Loss": 0.1,
-          "Parameters": {
-            "Weight": {
-              "Shape": [2, 2],
-              "DType": "Single",
-              "Role": "parameter",
-              "RequiresGrad": true,
-              "Data": "AACAPwAAAEA="
-            }
-          },
-          "OptimizerState": {}
-        }
-        """;
-        File.WriteAllText(path, json);
+        var path = Path.Combine(TestDir, "shape_mismatch.nva");
+        // Shape says [2,2] (4 floats = 16 bytes) but block stores only 2 floats (8 bytes).
+        var payload = new byte[] { 0, 0, 128, 63, 0, 0, 0, 64 };
+        var manifest = "{" +
+            "\"format\":\"nivara\",\"kind\":\"checkpoint\",\"version\":1,\"modelDType\":\"Single\",\"epoch\":1,\"loss\":0.1," +
+            "\"parameters\":[{" +
+            "\"name\":\"Weight\",\"role\":\"parameter\",\"requiresGrad\":true,\"dtype\":\"Single\",\"shape\":[2,2]," +
+            "\"block\":{\"offset\":0,\"length\":8,\"encoding\":\"single\",\"compression\":\"none\",\"checksum\":\"0f0e2d2e\"}" +
+            "}],\"optimizerState\":[]}";
+        File.WriteAllBytes(path, MakeEnvelope(manifest, payload));
 
         var ex = Assert.Throws<InvalidOperationException>(() => ModelSerializer.LoadCheckpoint<float>(path));
-        Assert.That(ex!.Message, Does.Contain("Binary data size mismatch").Or.Contain("size mismatch").IgnoreCase);
+        Assert.That(ex!.Message, Does.Contain("size mismatch").IgnoreCase.Or.Contain("does not match").IgnoreCase);
 
         File.Delete(path);
     }
@@ -543,32 +537,30 @@ public class SerializationTests
     [Test]
     public void LoadCheckpoint_MissingMetadata_ThrowsActionableError()
     {
-        var path = Path.Combine(TestDir, "missing_metadata.json");
-        var json = """
-        {
-          "Format": "nivara-training-v1",
-          "Kind": "checkpoint",
-          "Version": 1,
-          "ModelDType": "Single",
-          "Epoch": 1,
-          "Loss": 0.1,
-          "Parameters": {
-            "Weight": {
-              "Shape": [2],
-              "DType": "Single",
-              "Role": "",
-              "RequiresGrad": true,
-              "Data": "AACAPwAAAEA="
-            }
-          },
-          "OptimizerState": {}
-        }
-        """;
-        File.WriteAllText(path, json);
+        var path = Path.Combine(TestDir, "missing_metadata.nva");
+        var payload = new byte[] { 0, 0, 128, 63, 0, 0, 0, 64 };
+        var manifest = "{" +
+            "\"format\":\"nivara\",\"kind\":\"checkpoint\",\"version\":1,\"modelDType\":\"Single\",\"epoch\":1,\"loss\":0.1," +
+            "\"parameters\":[{" +
+            "\"name\":\"Weight\",\"role\":\"\",\"requiresGrad\":true,\"dtype\":\"Single\",\"shape\":[2]," +
+            "\"block\":{\"offset\":0,\"length\":8,\"encoding\":\"single\",\"compression\":\"none\",\"checksum\":\"0f0e2d2e\"}" +
+            "}],\"optimizerState\":[]}";
+        File.WriteAllBytes(path, MakeEnvelope(manifest, payload));
 
         var ex = Assert.Throws<InvalidOperationException>(() => ModelSerializer.LoadCheckpoint<float>(path));
         Assert.That(ex!.Message, Does.Contain("role").IgnoreCase);
 
         File.Delete(path);
+    }
+
+    static byte[] MakeEnvelope(string manifestJson, byte[]? payload = null)
+    {
+        var manifest = System.Text.Encoding.UTF8.GetBytes(manifestJson);
+        using var ms = new MemoryStream();
+        ms.Write(BitConverter.GetBytes((ulong)manifest.Length));
+        ms.Write(manifest);
+        if (payload != null)
+            ms.Write(payload);
+        return ms.ToArray();
     }
 }
