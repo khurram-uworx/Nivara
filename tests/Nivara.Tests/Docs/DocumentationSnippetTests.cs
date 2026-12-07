@@ -168,15 +168,16 @@ public class DocumentationSnippetTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(gated.Count - excludedCount, Is.EqualTo(112),
+            Assert.That(gated.Count - excludedCount, Is.EqualTo(113),
                 "expected 72 GETTING-STARTED.md + 22 EXAMPLES.md + 9 docs/STREAMING.md "
-                + "+ 3 docs/AGENT-CODE-EXAMPLES.md + 5 docs/EMBEDDINGS.md + 1 docs/METRICS.md blocks");
+                + "+ 3 docs/AGENT-CODE-EXAMPLES.md + 6 docs/EMBEDDINGS.md + 1 docs/METRICS.md blocks "
+                + "(+1 #1694: VectorData upsert/search example in docs/EMBEDDINGS.md)");
             Assert.That(excludedCount, Is.EqualTo(2));
             Assert.That(ungatedCount, Is.EqualTo(147),
                 "+1 for docs/SAFETENSORS.md: SafeTensorsWriter usage example (#1726), ungated");
-            Assert.That(all.Length, Is.EqualTo(261),
+            Assert.That(all.Length, Is.EqualTo(262),
                 "the repository-wide snippet count moved; update this number deliberately. The gate "
-                + "compiles 112 of these blocks (114 gated minus the 2 excluded), leaving 147 ungated "
+                + "compiles 113 of these blocks (115 gated minus the 2 excluded), leaving 147 ungated "
                 + "and therefore unverified; a drop here is reduced coverage, not a neutral event");
         });
     }

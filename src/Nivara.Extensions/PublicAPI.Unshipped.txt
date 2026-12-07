@@ -2665,3 +2665,8 @@ static Nivara.AI.LoraAdapterSlotData.operator ==(Nivara.AI.LoraAdapterSlotData? 
 static Nivara.AI.LoraCpuApplier.Apply<TModel, TWeight>(System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>!>! adapters, Nivara.AI.LoraAdapterArtifact! artifact, string? expectedBaseModelId = null, System.Collections.Generic.IReadOnlyList<string!>? expectedTargets = null) -> void
 static Nivara.AI.LoraCpuApplier.Apply<TModel, TWeight>(System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>!>! adapters, string! artifactPath, string? expectedBaseModelId = null, System.Collections.Generic.IReadOnlyList<string!>? expectedTargets = null) -> Nivara.AI.LoraAdapterArtifact!
 static Nivara.AI.LoraCpuApplier.MergeAll<TModel, TWeight>(System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>!>! adapters) -> void
+Nivara.AI.NivaraVectorDataExtensions
+Nivara.AI.NullEmbeddingRowPolicy
+Nivara.AI.NullEmbeddingRowPolicy.Skip = 0 -> Nivara.AI.NullEmbeddingRowPolicy
+Nivara.AI.NullEmbeddingRowPolicy.Throw = 1 -> Nivara.AI.NullEmbeddingRowPolicy
+static Nivara.AI.NivaraVectorDataExtensions.UpsertEmbeddingFrameAsync<TKey, TRecord>(this Microsoft.Extensions.VectorData.VectorStoreCollection<TKey, TRecord!>! collection, Nivara.NivaraFrame! frame, System.Func<int, TRecord!>! recordFactory, string! embeddingColumnName = "Embedding", int? dimension = null, Nivara.AI.NullEmbeddingRowPolicy nullRowPolicy = Nivara.AI.NullEmbeddingRowPolicy.Skip, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!

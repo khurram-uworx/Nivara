@@ -14,8 +14,10 @@ internal static class DocsCoveragePins
     /// (temporary; re-adjusted when TODO.md is removed at G2).
     /// +1 for #1595: SILK-PARITY-EVIDENCE.md ModernBERT inference row cites
     /// samples/NivaraInference/ModernBert.cs::CompareGpu as a diagnostic compare path.
+    /// +1 for #1694: EMBEDDINGS.md VectorData integration cites
+    /// src/Nivara.Extensions/AI/NivaraVectorDataExtensions.cs::UpsertEmbeddingFrameAsync().
     /// </summary>
-    internal const int ExpectedCitationCount = 129;
+    internal const int ExpectedCitationCount = 130;
 
     /// <summary>
     /// Count of documents carrying at least one citation. Pinned deliberately.
@@ -45,8 +47,10 @@ internal static class DocsCoveragePins
     /// +2 for #1568: temporary docs/TODO.md plan code citations (re-adjusted on removal).
     /// +1 for #1595: SILK-PARITY-EVIDENCE.md ModernBERT inference row code citation for
     /// samples/NivaraInference/ModernBert.cs::CompareGpu.
+    /// +1 for #1694: EMBEDDINGS.md VectorData integration code citation for
+    /// src/Nivara.Extensions/AI/NivaraVectorDataExtensions.cs::UpsertEmbeddingFrameAsync().
     /// </summary>
-    internal const int ExpectedCodeCitationCount = 60;
+    internal const int ExpectedCodeCitationCount = 61;
 
     /// <summary>
     /// <c>docs/…md</c> references discovered across the widened scope. Pinned deliberately.
