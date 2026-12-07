@@ -15,7 +15,7 @@ REM                               reason in the release PR/notes.
 REM
 REM Legs:
 REM   core, incident, incident-1m-nivara, incident-1m-polars,
-REM   inference-cpu, inference-silk, inference-blas, pytorch-refs, finetuning
+REM   inference-cpu, inference-silk, inference-blas, pytorch-refs, finetuning, embeddinggemma2
 REM
 REM Contract:
 REM   - Writes release\v<version>\run-summary.txt on every run.
@@ -131,6 +131,7 @@ call :maybe_run_leg inference-silk required
 call :maybe_run_leg inference-blas required
 call :maybe_run_leg pytorch-refs applicable
 call :maybe_run_leg finetuning required
+call :maybe_run_leg embeddinggemma2 applicable
 
 >> "%SUMMARY%" echo.
 >> "%SUMMARY%" echo totals: passed=%PASSED% failed=%FAILED% skipped=%SKIPPED% allowed=%ALLOWED% ran=%RAN%
@@ -157,7 +158,7 @@ exit /b 1
 
 :usage
 echo Usage: %SCRIPT_NAME% ^<version^> [--only-missing] [--legs a,b,c] [--skip a,b,c] [--allow-missing a,b,c] 1>&2
-echo Legs: core incident incident-1m-nivara incident-1m-polars inference-cpu inference-silk inference-blas pytorch-refs finetuning 1>&2
+echo Legs: core incident incident-1m-nivara incident-1m-polars inference-cpu inference-silk inference-blas pytorch-refs finetuning embeddinggemma2 1>&2
 exit /b 2
 
 REM ---------------------------------------------------------------------------
@@ -279,6 +280,7 @@ if /I "%~1"=="inference-silk" call :del_if_exist "%OUT%\nivarainference-silk.txt
 if /I "%~1"=="inference-blas" call :del_if_exist "%OUT%\nivarainference-blas.txt"
 if /I "%~1"=="pytorch-refs" call :del_if_exist "%OUT%\pytorch-minilm.txt" "%OUT%\pytorch-distilbert.txt" "%OUT%\pytorch-modernbert.txt" "%OUT%\pytorch-smollm-f32.txt" "%OUT%\pytorch-smollm-bf16.txt"
 if /I "%~1"=="finetuning" call :del_if_exist "%OUT%\nivarafinetuning.txt"
+if /I "%~1"=="embeddinggemma2" call :del_if_exist "%OUT%\nivarainference-embeddinggemma2.txt"
 exit /b 0
 
 :del_if_exist
@@ -302,6 +304,7 @@ if /I "%~1"=="inference-silk" call :all_exist_nonempty "%OUT%\nivarainference-si
 if /I "%~1"=="inference-blas" call :all_exist_nonempty "%OUT%\nivarainference-blas.txt"
 if /I "%~1"=="pytorch-refs" call :all_exist_nonempty "%OUT%\pytorch-minilm.txt" "%OUT%\pytorch-distilbert.txt" "%OUT%\pytorch-modernbert.txt" "%OUT%\pytorch-smollm-f32.txt" "%OUT%\pytorch-smollm-bf16.txt"
 if /I "%~1"=="finetuning" call :all_exist_nonempty "%OUT%\nivarafinetuning.txt"
+if /I "%~1"=="embeddinggemma2" call :all_exist_nonempty "%OUT%\nivarainference-embeddinggemma2.txt"
 set "LEG_ARTIFACTS_COMPLETE=%ALL_EXIST_NONEMPTY%"
 exit /b 0
 
@@ -564,8 +567,27 @@ set "LEG_INNER_RC=%RC%"
 popd
 exit /b %LEG_INNER_RC%
 
-REM EmbeddingGemma-2 (#1696) - correctness verified (CPU ref matches HF raw; Silk/OpenCL hybrid parity on Intel iGPU). Record perf after device parity:
-REM python samples/NivaraInference/python/embeddinggemma2_compare.py --model-dir samples/data/embeddinggemma2
-REM dotnet run --project samples/NivaraInference -c Release --no-launch-profile -- embeddinggemma2 benchmark
-REM dotnet run --project samples/NivaraInference -c Release --no-launch-profile -- embeddinggemma2 benchmark --silk
-REM dotnet run --project samples/NivaraVdm -c Release --no-launch-profile -- --no-serve --embedder embeddinggemma2 --model-dir samples/data/embeddinggemma2
+:do_leg_embeddinggemma2
+set "F=%OUT%\nivarainference-embeddinggemma2.txt"
+>> "%SUMMARY%" echo cmd=embeddinggemma2-cpu line=dotnet run --project samples\NivaraInference -c Release -- embeddinggemma2 benchmark
+dotnet run --project samples\NivaraInference -c Release -- embeddinggemma2 benchmark > "%F%" 2>&1
+set "RC=%ERRORLEVEL%"
+call :log_cmd embeddinggemma2-cpu %RC%
+if not "%RC%"=="0" exit /b %RC%
+>> "%SUMMARY%" echo cmd=embeddinggemma2-silk line=dotnet run --project samples\NivaraInference -c Release -- embeddinggemma2 benchmark --silk
+dotnet run --project samples\NivaraInference -c Release -- embeddinggemma2 benchmark --silk >> "%F%" 2>&1
+set "RC=%ERRORLEVEL%"
+call :log_cmd embeddinggemma2-silk %RC%
+if not "%RC%"=="0" exit /b %RC%
+pushd samples\NivaraInference\Python || (
+  >> "%SUMMARY%" echo cmd=embeddinggemma2-pytorch-pushd rc=1
+  echo [ERROR] pushd samples\NivaraInference\Python failed 1>&2
+  exit /b 1
+)
+>> "%SUMMARY%" echo cmd=embeddinggemma2-pytorch line=python embeddinggemma2_benchmark.py --model-dir ..\..\data\embeddinggemma2
+python embeddinggemma2_benchmark.py --model-dir ..\..\data\embeddinggemma2 >> "%ROOT%\%OUT%\nivarainference-embeddinggemma2.txt" 2>&1
+set "RC=%ERRORLEVEL%"
+call :log_cmd embeddinggemma2-pytorch %RC%
+set "LEG_INNER_RC=%RC%"
+popd
+exit /b %LEG_INNER_RC%

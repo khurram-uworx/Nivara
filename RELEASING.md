@@ -124,7 +124,7 @@ skip this line item; if the DLL is unavailable, record the reason in the PR.
 
 **Silk backend (required, non-skippable):** every sample that supports a `--silk`
 variant (`minilm`, `distilbert`, `distilbert_sst`, `laya`, `modernbert` where
-applicable, and the Qwen generation paths) must run **both** the CPU and the Silk
+applicable, `embeddinggemma2`, and the Qwen generation paths) must run **both** the CPU and the Silk
 variant in the same session and record a Silk column (ops/s or ms/op, same units
 as the CPU column) plus its ratio. CPU-only numbers are not release-grade once
 the Silk backend ships as a first-class path (see issue #984). Silk runs are

@@ -375,6 +375,15 @@ This matrix is the single source of truth for `NivaraInference` CLI knob support
 | profile | CPU | OK | reject (Qwen bf16 only for benchmark/distill/profile on CPU) | reject (Qwen fp16 unsupported) | OK |
 | profile | Silk (`--silk`) | OK | OK | reject (Qwen fp16 unsupported) | OK |
 
+#### embeddinggemma2
+
+| Mode | Device | f32 | bf16 | fp16 | native |
+|---|---|---|---|---|---|
+| (default) | CPU | OK | reject (no narrow path for this model/mode/device) | reject (no narrow path for this model/mode/device) | reject (native only for smollm/qwen/laya) |
+| (default) | Silk (`--silk`) | OK | reject (no narrow path for this model/mode/device) | reject (Silk fp16 not supported for this model) | reject (native only for smollm/qwen/laya) |
+| benchmark | CPU | OK | reject (no narrow path for this model/mode/device) | reject (no narrow path for this model/mode/device) | reject (native only for smollm/qwen/laya) |
+| benchmark | Silk (`--silk`) | OK | reject (no narrow path for this model/mode/device) | reject (Silk fp16 not supported for this model) | reject (native only for smollm/qwen/laya) |
+
 #### typesafe (HTTP / in-process demo; not weight-backed inference)
 
 `typesafe` is a decision-model client (`ollama`/`ollaya` over HTTP, or `nivara` in-process). It does not use the same `--precision`/`--silk`/`--blas` weight-backed matrix; see CLI help and `docs/DECISION-MODELS.md`.
@@ -509,6 +518,7 @@ See the per-model docs for full capability tables:
 - [docs/SMOLLM.md](../../docs/SMOLLM.md) — SmolLM-135M-Instruct
 - [docs/QWEN.md](../../docs/QWEN.md) — Qwen2.5-0.5B-Instruct
 - [docs/LAYA.md](../../docs/LAYA.md) — Laya
+- EmbeddingGemma-2 — text embedding (default + benchmark, CPU/Silk, f32-only; see matrix above)
 
 ## Release Benchmark
 
@@ -533,6 +543,7 @@ dotnet run --project samples/NivaraInference -c Release -- smollm --precision bf
 dotnet run --project samples/NivaraInference -c Release -- qwen benchmark                      # KV-cached vs full re-forward (tool-call, diagnostic)
 dotnet run --project samples/NivaraInference -c Release -- qwen --plain benchmark               # KV-cached vs full re-forward (plain prompt; comparable with Silk)
 dotnet run --project samples/NivaraInference -c Release -- modernbert benchmark                 # seq 128 + 256
+dotnet run --project samples/NivaraInference -c Release -- embeddinggemma2 benchmark            # text embedding (f32-only)
 
 # Silk (OpenCL) — required in the same session as the CPU run, on AC power
 dotnet run --project samples/NivaraInference -c Release -- minilm --silk benchmark
@@ -543,6 +554,7 @@ dotnet run --project samples/NivaraInference -c Release -- modernbert --silk ben
 dotnet run --project samples/NivaraInference -c Release -- qwen --silk benchmark                  # KV-cached vs full re-forward (BF16 storage / F32 compute; --precision f32 for F32)
 dotnet run --project samples/NivaraInference -c Release -- qwen --silk --plain benchmark          # plain-prompt decode path
 dotnet run --project samples/NivaraInference -c Release -- smollm --silk benchmark                # BF16 weights on device (native default); --precision f32 for the F32 device path
+dotnet run --project samples/NivaraInference -c Release -- embeddinggemma2 --silk benchmark      # text embedding (f32-only)
 
 # PyTorch (Python) — run immediately after on the same machine
 cd samples/NivaraInference/Python
@@ -551,6 +563,7 @@ python distilbert_benchmark.py
 python modernbert_benchmark.py                 # --seq N[,N...] selects a subset of 128,256
 python smollm_generate_reference.py --dtype float32
 python smollm_generate_reference.py --dtype bfloat16
+python embeddinggemma2_benchmark.py --model-dir ..\..\data\embeddinggemma2
 ```
 
 Keep both sides same-dtype on CPU: `--precision f32` is the leg to compare against `smollm_generate_reference.py --dtype float32`, and both the native default and `--precision bf16` compare against `--dtype bfloat16` (the native default keeps BF16 weights and computes in F32, so it is diffed against the BF16 fixture).

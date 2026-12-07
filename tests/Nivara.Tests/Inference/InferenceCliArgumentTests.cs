@@ -398,6 +398,9 @@ public class InferenceCliArgumentTests
             AssertRejected(Run("minilm", "--precision", "native"), "--precision native is a 'smollm'/'qwen'/'laya' option only");
             AssertRejected(Run("mobilenet_v2", "--precision", "native"), "--precision native is a 'smollm'/'qwen'/'laya' option only");
             AssertRejected(Run("modernbert", "--precision", "native"), "--precision native is a 'smollm'/'qwen'/'laya' option only");
+            // #1714: embeddinggemma2 is f32-only (no native path).
+            AssertRejected(Run("embeddinggemma2", "--precision", "native"), "--precision native is a 'smollm'/'qwen'/'laya' option only");
+            AssertRejected(Run("embeddinggemma2", "--silk", "--precision", "native"), "--precision native is a 'smollm'/'qwen'/'laya' option only");
         });
 
         // laya now accepts native: reaches the weight load.
@@ -441,6 +444,42 @@ public class InferenceCliArgumentTests
                     $"'{label}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
                 Assert.That(result.StdErr, Does.Not.Contain("precision"),
                     $"'{label}' should not be rejected by a precision guard; stderr:{Environment.NewLine}{result.StdErr}");
+            }
+        });
+    }
+
+    /// <summary>
+    /// #1714: embeddinggemma2 supports only default + benchmark on CPU/Silk (f32-only). Accepted
+    /// combinations must pass CLI validation and reach Gemma dispatch (not the common model-file
+    /// lookup path — Gemma opens its own model directory). We assert dispatch was reached by
+    /// checking the Gemma banner and absence of validation-guard rejections.
+    /// </summary>
+    [Test]
+    public void EmbeddingGemma2_AcceptedModes_ReachDispatch()
+    {
+        string[][] accepted =
+        [
+            ["embeddinggemma2"],
+            ["embeddinggemma2", "benchmark"],
+            ["embeddinggemma2", "--silk"],
+            ["embeddinggemma2", "--silk", "benchmark"],
+            ["embeddinggemma2", "benchmark", "--silk"],
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (string[] args in accepted)
+            {
+                CliResult result = Run(args);
+                string label = string.Join(' ', args);
+                Assert.That(result.StdErr, Does.Not.Contain("Unsupported mode"),
+                    $"'{label}' should not be rejected by mode validation; stderr:{Environment.NewLine}{result.StdErr}");
+                Assert.That(result.StdErr, Does.Not.Contain("Unknown model type"),
+                    $"'{label}' should be a known model; stderr:{Environment.NewLine}{result.StdErr}");
+                Assert.That(result.StdOut + result.StdErr, Does.Not.Contain("no narrow-precision path"),
+                    $"'{label}' should not be rejected by precision validation; output:{Environment.NewLine}{result.StdOut}{result.StdErr}");
+                Assert.That(result.StdOut, Does.Contain("EmbeddingGemma-2-270m"),
+                    $"'{label}' should reach embeddinggemma2 dispatch; stdout:{Environment.NewLine}{result.StdOut}{Environment.NewLine}stderr:{Environment.NewLine}{result.StdErr}");
             }
         });
     }
@@ -781,6 +820,9 @@ public class InferenceCliArgumentTests
         (["qwen", "compare"], "Unsupported mode 'compare' for 'qwen'"),
         (["laya", "compare_diag"], "Unsupported mode 'compare_diag' for 'laya'"),
         (["laya", "garbag"], "Unsupported mode 'garbag' for 'laya'"),
+        (["embeddinggemma2", "garbag"], "Unsupported mode 'garbag' for 'embeddinggemma2'"),
+        (["embeddinggemma2", "compare"], "Unsupported mode 'compare' for 'embeddinggemma2'"),
+        (["embeddinggemma2", "similarity"], "Unsupported mode 'similarity' for 'embeddinggemma2'"),
         (["mobilenet_v2", "garbag"], "Unsupported mode or image 'garbag' for 'mobilenet_v2'"),
         (["resnet18", "garbag"], "Unsupported mode or image 'garbag' for 'resnet18'"),
     ];
@@ -803,6 +845,13 @@ public class InferenceCliArgumentTests
         (["mobilenet_v2", "--silk", "--precision", "bf16", "compare_diag"], "--precision bf16 is not supported for 'mobilenet_v2 compare_diag' --silk"),
         (["resnet18", "--silk", "--precision", "fp16", "compare_diag"], "--precision fp16 is not supported for 'resnet18 compare_diag' --silk"),
         (["mobilenet_v2", "--precision", "bf16", "compare"], "--precision bf16 is not supported for 'mobilenet_v2 compare'"),
+        // #1714: embeddinggemma2 is f32-only (no narrow/native path); reject explicitly (no silent ignore).
+        (["embeddinggemma2", "--precision", "bf16"], "--precision bf16 is not supported for 'embeddinggemma2'"),
+        (["embeddinggemma2", "--precision", "fp16"], "--precision fp16 is not supported for 'embeddinggemma2'"),
+        (["embeddinggemma2", "--precision", "bf16", "benchmark"], "--precision bf16 is not supported for 'embeddinggemma2 benchmark'"),
+        // Silk+fp16 hits the Silk fp16 allowlist guard before the generic narrow-path guard.
+        (["embeddinggemma2", "--silk", "--precision", "fp16"], "--silk fp16 is supported only for minilm, distilbert, distilbert_sst, modernbert, laya, mobilenet_v2 and resnet18"),
+        (["embeddinggemma2", "--silk", "--precision", "bf16", "benchmark"], "--precision bf16 is not supported for 'embeddinggemma2 benchmark' --silk"),
     ];
 
     static readonly string[][] AcceptedQwenCases =

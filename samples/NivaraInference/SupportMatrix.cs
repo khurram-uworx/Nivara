@@ -32,6 +32,7 @@ internal static class SupportMatrix
         "laya",
         "smollm",
         "qwen",
+        "embeddinggemma2",
     ];
 
     private static string ModeDisplay(string mode) => mode.Length == 0 ? "(default)" : mode;
