@@ -224,8 +224,8 @@ internal static class LoraProfileProbe
 
     static void WriteAllTargetsAdapter(string path, int rank, float alpha, int numLayers, int hidden, int qDim, int kvDim, int inter, string model)
     {
-        var targets = new[] { "Q", "K", "V", "O", "Gate", "Up", "Down" };
-        var entries = new List<object>();
+        var targets = new[] { "q", "k", "v", "o", "gate", "up", "down" };
+        var slots = new List<Nivara.AI.LoraAdapterSlotData>();
         int index = 0;
         uint rng = 0xC0FFEEu;
         for (int layer = 0; layer < numLayers; layer++)
@@ -234,44 +234,31 @@ internal static class LoraProfileProbe
             {
                 (int inF, int outF) = t switch
                 {
-                    "Q" => (hidden, qDim),
-                    "K" => (hidden, kvDim),
-                    "V" => (hidden, kvDim),
-                    "O" => (qDim, hidden),
-                    "Gate" => (hidden, inter),
-                    "Up" => (hidden, inter),
-                    "Down" => (inter, hidden),
+                    "q" => (hidden, qDim),
+                    "k" => (hidden, kvDim),
+                    "v" => (hidden, kvDim),
+                    "o" => (qDim, hidden),
+                    "gate" => (hidden, inter),
+                    "up" => (hidden, inter),
+                    "down" => (inter, hidden),
                     _ => throw new InvalidOperationException(t)
                 };
                 float[] a = MakeLoraData(inF * rank, ref rng, 0.01f);
                 float[] b = MakeLoraData(rank * outF, ref rng, 0.0f);
-                entries.Add(new
-                {
-                    index,
-                    layer,
-                    target = t,
-                    aShape = new[] { inF, rank },
-                    bShape = new[] { rank, outF },
-                    a = Convert.ToBase64String(MemoryMarshal.AsBytes(a.AsSpan())),
-                    b = Convert.ToBase64String(MemoryMarshal.AsBytes(b.AsSpan())),
-                });
+                slots.Add(new Nivara.AI.LoraAdapterSlotData(index, layer, t, inF, outF, a, b));
                 index++;
             }
         }
 
-        var bundle = new
-        {
-            format = LoraSftAdapterBundle.FormatId,
-            baseModelId = model,
-            template = "synthetic",
-            rank,
-            alpha,
-            targets = "q,k,v,o,gate,up,down",
-            trainableParams = entries.Count * rank * 2,
-            adapters = entries,
-        };
-        var json = System.Text.Json.JsonSerializer.Serialize(bundle, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
-        File.WriteAllText(path, json);
+        Nivara.AI.LoraAdapterIO.Save(
+            path,
+            baseModelId: model,
+            rank: rank,
+            alpha: alpha,
+            targets: targets,
+            slots: slots,
+            template: "synthetic",
+            trainableParams: slots.Sum(s => s.A.Length + s.B.Length));
     }
 
     static float[] MakeLoraData(int len, ref uint rng, float scale)

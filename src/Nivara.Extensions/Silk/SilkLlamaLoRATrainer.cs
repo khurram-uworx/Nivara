@@ -353,28 +353,29 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
     {
         ThrowIfDisposed();
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var entries = EnumerateLoraPairs().Select((p, i) => new LoraSftAdapterEntry
-        {
-            Index = i,
-            Layer = p.LayerIndex,
-            Target = p.Target,
-            AShape = new[] { p.Pair.InFeatures, options.Rank },
-            BShape = new[] { options.Rank, p.Pair.OutFeatures },
-            A = Convert.ToBase64String(MemoryMarshal.AsBytes(runtime.Download(p.Pair.A, p.Pair.InFeatures * options.Rank).AsSpan())),
-            B = Convert.ToBase64String(MemoryMarshal.AsBytes(runtime.Download(p.Pair.B, options.Rank * p.Pair.OutFeatures).AsSpan())),
-        }).ToArray();
+        if (string.IsNullOrWhiteSpace(baseModelId))
+            baseModelId = "unknown";
+        var slots = EnumerateLoraPairs().Select((p, i) => new Nivara.AI.LoraAdapterSlotData(
+            Index: i,
+            Layer: p.LayerIndex,
+            Target: p.Target.ToLowerInvariant(),
+            InFeatures: p.Pair.InFeatures,
+            OutFeatures: p.Pair.OutFeatures,
+            A: runtime.Download(p.Pair.A, p.Pair.InFeatures * options.Rank),
+            B: runtime.Download(p.Pair.B, options.Rank * p.Pair.OutFeatures))).ToList();
 
-        var bundle = new LoraSftAdapterBundle
-        {
-            BaseModelId = baseModelId,
-            Template = template,
-            Rank = options.Rank,
-            Alpha = options.Alpha,
-            Targets = options.Targets.ToString(),
-            TrainableParams = entries.Sum(e => e.AShape.Aggregate(1, (a, b) => a * b) + e.BShape.Aggregate(1, (a, b) => a * b)),
-            Adapters = entries,
-        };
-        LoraSftAdapterBundle.Save(path, bundle);
+        var targets = options.Targets.ToString()
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        Nivara.AI.LoraAdapterIO.Save(
+            path,
+            baseModelId: baseModelId,
+            rank: options.Rank,
+            alpha: options.Alpha,
+            targets: targets,
+            slots: slots,
+            template: template,
+            trainableParams: slots.Sum(s => s.A.Length + s.B.Length));
     }
 
     /// <summary>
@@ -385,29 +386,25 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
     {
         ThrowIfDisposed();
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var bundle = LoraSftAdapterBundle.Load(path);
-        if (bundle.Rank != options.Rank)
+        var artifact = Nivara.AI.LoraAdapterIO.Load(path);
+        if (artifact.Manifest.Rank != options.Rank)
             throw new InvalidOperationException("Rank mismatch.");
-        if (bundle.Alpha != options.Alpha)
+        if (MathF.Abs(artifact.Manifest.Alpha - options.Alpha) > 1e-6f)
             throw new InvalidOperationException("Alpha mismatch.");
 
         var adapters = EnumerateLoraPairs().ToList();
-        var entries = bundle.Adapters;
-        if (entries.Length != adapters.Count)
-            throw new InvalidOperationException($"Adapter count mismatch: file has {entries.Length}, trainer has {adapters.Count}.");
+        var slots = artifact.Slots;
+        if (slots.Count != adapters.Count)
+            throw new InvalidOperationException($"Adapter count mismatch: file has {slots.Count}, trainer has {adapters.Count}.");
 
         for (int i = 0; i < adapters.Count; i++)
         {
-            var entry = entries[i];
+            var slot = slots[i];
             var pair = adapters[i].Pair;
-            var aBytes = Convert.FromBase64String(entry.A);
-            var bBytes = Convert.FromBase64String(entry.B);
-            var a = MemoryMarshal.Cast<byte, float>(aBytes).ToArray();
-            var b = MemoryMarshal.Cast<byte, float>(bBytes).ToArray();
-            if (a.Length != pair.InFeatures * options.Rank || b.Length != options.Rank * pair.OutFeatures)
+            if (slot.A.Length != pair.InFeatures * options.Rank || slot.B.Length != options.Rank * pair.OutFeatures)
                 throw new InvalidOperationException($"Adapter {i} shape mismatch.");
-            runtime.Upload(pair.A, a);
-            runtime.Upload(pair.B, b);
+            runtime.Upload(pair.A, slot.A);
+            runtime.Upload(pair.B, slot.B);
         }
     }
 

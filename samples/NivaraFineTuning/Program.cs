@@ -1319,7 +1319,7 @@ static class Program
             int silkTrainableParams = 0;
             if (!string.IsNullOrWhiteSpace(adapterPath) && File.Exists(adapterPath))
             {
-                try { silkTrainableParams = LoraSftAdapterBundle.Load(adapterPath).TrainableParams; } catch { }
+                try { silkTrainableParams = Nivara.AI.LoraAdapterIO.Load(adapterPath).Manifest.TrainableParams ?? 0; } catch { }
             }
             var silkLossCurve = new List<LoraSftEpochLoss>();
             for (int i = 0; i < silkValLossPerEpoch.Count; i++)
@@ -1936,40 +1936,7 @@ static class Program
     static void LoadCpuAdapterBundle<TWeight>(string path, IReadOnlyList<LoRALinear<float, TWeight>> adapters)
         where TWeight : struct, System.Numerics.IFloatingPointIeee754<TWeight>
     {
-        var bundle = LoraSftAdapterBundle.Load(path);
-        if (bundle.Rank > 0 && adapters.Count > 0 && bundle.Rank != adapters[0].Rank)
-            throw new InvalidOperationException($"Adapter rank mismatch: file rank={bundle.Rank}, model rank={adapters[0].Rank}.");
-        if (adapters.Count > 0 && bundle.Alpha != 0f && MathF.Abs(bundle.Alpha - (float)adapters[0].Alpha) > 1e-6f)
-            throw new InvalidOperationException($"Adapter alpha mismatch: file alpha={bundle.Alpha}, model alpha={adapters[0].Alpha}.");
-        if (bundle.Adapters.Length != adapters.Count)
-            throw new InvalidOperationException($"Adapter count mismatch: file has {bundle.Adapters.Length}, model has {adapters.Count}.");
-
-        for (int i = 0; i < adapters.Count; i++)
-        {
-            var entry = bundle.Adapters[i];
-            if (entry.Index >= 0 && entry.Index != i)
-                throw new InvalidOperationException($"Adapter index mismatch at position {i}: file index={entry.Index}.");
-
-            if (entry.AShape.Length == 2)
-            {
-                if (entry.AShape[0] != adapters[i].A.Tensor.Shape[0] || entry.AShape[1] != adapters[i].A.Tensor.Shape[1])
-                    throw new InvalidOperationException($"Adapter {i} A shape mismatch.");
-            }
-            if (entry.BShape.Length == 2)
-            {
-                if (entry.BShape[0] != adapters[i].B.Tensor.Shape[0] || entry.BShape[1] != adapters[i].B.Tensor.Shape[1])
-                    throw new InvalidOperationException($"Adapter {i} B shape mismatch.");
-            }
-
-            var aBytes = Convert.FromBase64String(entry.A);
-            var bBytes = Convert.FromBase64String(entry.B);
-            var a = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(aBytes).ToArray();
-            var b = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(bBytes).ToArray();
-            if (a.Length != adapters[i].A.Tensor.Length || b.Length != adapters[i].B.Tensor.Length)
-                throw new InvalidOperationException($"Adapter {i} data length mismatch.");
-            adapters[i].A.Tensor = Nivara.AutoDiff.ReverseGradTensor<float>.FromMatrix(a, adapters[i].A.Tensor.Shape[0], adapters[i].A.Tensor.Shape[1], requiresGrad: true);
-            adapters[i].B.Tensor = Nivara.AutoDiff.ReverseGradTensor<float>.FromMatrix(b, adapters[i].B.Tensor.Shape[0], adapters[i].B.Tensor.Shape[1], requiresGrad: true);
-        }
+        Nivara.AI.LoraCpuApplier.Apply(adapters, path);
     }
 
     static string ResolveModelDir(string modelDir)

@@ -1481,12 +1481,12 @@ static Nivara.AutoDiff.ReverseGradTensor<T>.operator -(Nivara.AutoDiff.ReverseGr
 static Nivara.AutoDiff.ReverseGradTensor<T>.operator *(Nivara.AutoDiff.ReverseGradTensor<T>! a, Nivara.AutoDiff.ReverseGradTensor<T>! b) -> Nivara.AutoDiff.ReverseGradTensor<T>!
 static Nivara.AutoDiff.ReverseGradTensor<T>.operator /(Nivara.AutoDiff.ReverseGradTensor<T>! a, Nivara.AutoDiff.ReverseGradTensor<T>! b) -> Nivara.AutoDiff.ReverseGradTensor<T>!
 static Nivara.AutoDiff.ReverseGradTensor<T>.operator +(Nivara.AutoDiff.ReverseGradTensor<T>! a, Nivara.AutoDiff.ReverseGradTensor<T>! b) -> Nivara.AutoDiff.ReverseGradTensor<T>!
-static Nivara.AutoDiff.Serialization.ModelSerializer.JsonToStateDict<T>(string! json, bool requiresGrad = false) -> System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>!
 static Nivara.AutoDiff.Serialization.ModelSerializer.Load<T>(Nivara.AutoDiff.Nn.Module<T>! model, string! path) -> void
 static Nivara.AutoDiff.Serialization.ModelSerializer.LoadCheckpoint<T>(string! path) -> Nivara.AutoDiff.Serialization.Checkpoint<T>!
 static Nivara.AutoDiff.Serialization.ModelSerializer.Save<T>(Nivara.AutoDiff.Nn.Module<T>! model, string! path) -> void
 static Nivara.AutoDiff.Serialization.ModelSerializer.SaveCheckpoint<T>(Nivara.AutoDiff.Nn.Module<T>! model, Nivara.AutoDiff.Training.EpochResult<T>! epoch, string! path, System.Collections.Generic.Dictionary<string!, T[]!>? optimizerState = null) -> void
-static Nivara.AutoDiff.Serialization.ModelSerializer.StateDictToJson<T>(System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>! stateDict) -> string!
+static Nivara.AutoDiff.Serialization.ModelSerializer.StateDictFromBytes<T>(byte[]! data, bool requiresGrad = false) -> System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>!
+static Nivara.AutoDiff.Serialization.ModelSerializer.StateDictToBytes<T>(System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>! stateDict) -> byte[]!
 static Nivara.AutoDiff.Utilities.GradientUtils.CanBackward<T>(Nivara.AutoDiff.ReverseGradTensor<T>! tensor, Nivara.AutoDiff.ReverseGradTensor<T>! gradient) -> bool
 static Nivara.AutoDiff.Utilities.GradientUtils.CanBackward<T>(Nivara.AutoDiff.ReverseGradTensor<T>! tensor) -> bool
 static Nivara.AutoDiff.Utilities.GradientUtils.ClipGradNorm<T>(Nivara.AutoDiff.ReverseGradTensor<T>! tensor, double maxNorm) -> void
@@ -1783,3 +1783,12 @@ static Nivara.IO.SafeTensorsWriter.Write(string! path, System.Collections.Generi
 static Nivara.IO.SafeTensorsWriter.Write(string! path, System.Collections.Generic.IDictionary<string!, (long[]! Data, int[]! Shape)>! tensors) -> void
 static Nivara.IO.SafeTensorsWriter.Write(string! path, System.Collections.Generic.IDictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors) -> void
 static Nivara.IO.SafeTensorsWriter.Write(string! path, System.Collections.Generic.IDictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors) -> void
+Nivara.AutoDiff.Serialization.MergedModelArtifact<T>
+Nivara.AutoDiff.Serialization.MergedModelArtifact<T>.BaseModelId.get -> string!
+Nivara.AutoDiff.Serialization.MergedModelArtifact<T>.MergedModelArtifact(string! baseModelId, string? sourceAdapter, string! modelDType, System.Collections.Generic.Dictionary<string!, object!>? metadata, System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>! stateDict) -> void
+Nivara.AutoDiff.Serialization.MergedModelArtifact<T>.Metadata.get -> System.Collections.Generic.Dictionary<string!, object!>?
+Nivara.AutoDiff.Serialization.MergedModelArtifact<T>.ModelDType.get -> string!
+Nivara.AutoDiff.Serialization.MergedModelArtifact<T>.SourceAdapter.get -> string?
+Nivara.AutoDiff.Serialization.MergedModelArtifact<T>.StateDict.get -> System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>!
+static Nivara.AutoDiff.Serialization.ModelSerializer.LoadMergedModel<T>(string! path) -> Nivara.AutoDiff.Serialization.MergedModelArtifact<T>!
+static Nivara.AutoDiff.Serialization.ModelSerializer.SaveMergedModel<T>(System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>! stateDict, string! path, string! baseModelId, string? sourceAdapter = null, System.Collections.Generic.Dictionary<string!, object!>? metadata = null) -> void

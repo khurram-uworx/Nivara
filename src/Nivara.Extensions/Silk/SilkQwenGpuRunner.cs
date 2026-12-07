@@ -611,16 +611,16 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     public void LoadAdapterBundle(string adapterPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(adapterPath);
-        var bundle = LoraSftAdapterBundle.Load(adapterPath);
+        var artifact = Nivara.AI.LoraAdapterIO.Load(adapterPath);
 
-        var targets = SilkLoraAdapterLoader.ParseTargets(bundle.Targets);
+        var targets = SilkLoraAdapterLoader.ParseTargets(artifact.Manifest.Targets);
         var expected = SilkLoraAdapterLoader.BuildExpectedSlots(targets, layers.Length, hiddenDim, qDim, kvDim, intermediateDim);
-        var parsed = SilkLoraAdapterLoader.ValidateAndParse(bundle, expected);
+        var parsed = SilkLoraAdapterLoader.ValidateAndParse(artifact, expected);
 
         ReleaseAllLora();
 
-        loraRank = bundle.Rank;
-        loraScale = bundle.Alpha / bundle.Rank;
+        loraRank = artifact.Manifest.Rank;
+        loraScale = artifact.Manifest.Alpha / artifact.Manifest.Rank;
         int maxOut = Math.Max(hiddenDim, Math.Max(qDim, Math.Max(kvDim, intermediateDim)));
         loraTmpBuf = runtime.Allocate(seqCap * loraRank);
         loraOutBuf = runtime.Allocate(seqCap * maxOut);

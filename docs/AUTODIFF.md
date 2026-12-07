@@ -1133,7 +1133,7 @@ result.PrintSummary();
 
 ### ModelSerializer
 
-Static class for saving/loading model parameter state dicts:
+Static class for saving/loading model parameter state dicts as canonical Nivara binary artifacts:
 
 ```csharp
 // In-memory state dictionary
@@ -1145,19 +1145,19 @@ state.Remove("Module_1.Weight");
 state.Remove("Module_1.Bias");
 model.LoadStateDict(state);
 
-// State dictionary JSON
-var json = ModelSerializer.StateDictToJson(state);
-var restored = ModelSerializer.JsonToStateDict<float>(json, requiresGrad: true);
+// State dictionary bytes (canonical binary artifact payload)
+var bytes = ModelSerializer.StateDictToBytes(state);
+var restored = ModelSerializer.StateDictFromBytes<float>(bytes, requiresGrad: true);
 
 // Save
-ModelSerializer.Save(model, "model.json");
+ModelSerializer.Save(model, "model.nva");
 
 // Load (mutates model parameters in-place)
-ModelSerializer.Load(model, "model.json");
+ModelSerializer.Load(model, "model.nva");
 
 // Checkpoint
-ModelSerializer.SaveCheckpoint(model, epochResult, "checkpoint.json");
-var checkpoint = ModelSerializer.LoadCheckpoint<float>("checkpoint.json");
+ModelSerializer.SaveCheckpoint(model, epochResult, "checkpoint.nva");
+var checkpoint = ModelSerializer.LoadCheckpoint<float>("checkpoint.nva");
 ```
 
 `StateDict()` returns copied tensors, not live references to the model's

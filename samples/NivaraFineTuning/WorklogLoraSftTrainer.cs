@@ -378,30 +378,71 @@ public static class WorklogLoraSftTrainer
         where TModel : struct, IFloatingPointIeee754<TModel>
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
-        var entries = adapters.Select((a, i) => new LoraSftAdapterEntry
+        var slotMeta = InferSlotMetadata(options.Targets, adapters.Count);
+        var slots = adapters.Select((a, i) =>
         {
-            Index = i,
-            // CPU trainer does not track per-adapter layer/target metadata; Silk
-            // populates these. Left as defaults (-1/"") to keep one shared schema.
-            Layer = -1,
-            Target = "",
-            AShape = a.A.Tensor.Shape.ToArray(),
-            BShape = a.B.Tensor.Shape.ToArray(),
-            A = Convert.ToBase64String(System.Runtime.InteropServices.MemoryMarshal.AsBytes(Copy(a.A.Tensor).AsSpan())),
-            B = Convert.ToBase64String(System.Runtime.InteropServices.MemoryMarshal.AsBytes(Copy(a.B.Tensor).AsSpan())),
-        }).ToArray();
+            var meta = slotMeta[i];
+            return new Nivara.AI.LoraAdapterSlotData(
+                Index: i,
+                Layer: meta.Layer,
+                Target: meta.Target,
+                InFeatures: a.A.Tensor.Shape[0],
+                OutFeatures: a.B.Tensor.Shape[1],
+                A: ToFloatArray(Copy(a.A.Tensor)),
+                B: ToFloatArray(Copy(a.B.Tensor)));
+        }).ToList();
 
-        var bundle = new LoraSftAdapterBundle
+        var baseModelId = string.IsNullOrWhiteSpace(options.BaseModelId)
+            ? (string.IsNullOrWhiteSpace(options.ModelDir) ? "unknown" : options.ModelDir)
+            : options.BaseModelId;
+
+        Nivara.AI.LoraAdapterIO.Save(
+            path,
+            baseModelId: baseModelId,
+            rank: options.Rank,
+            alpha: options.Alpha,
+            targets: Nivara.AI.LoraAdapterIO.NormalizeTargets(TargetNames(options.Targets)),
+            slots: slots,
+            template: options.Template,
+            trainableParams: adapters.Sum(a => a.A.Tensor.Length + a.B.Tensor.Length));
+    }
+
+    static List<(int Layer, string Target)> InferSlotMetadata(LlamaLoRATarget targets, int adapterCount)
+    {
+        var perLayer = TargetNames(targets);
+        if (perLayer.Length == 0 || adapterCount % perLayer.Length != 0)
+            throw new InvalidOperationException($"Cannot infer LoRA slot metadata: adapterCount={adapterCount}, targetsPerLayer={perLayer.Length}.");
+
+        int numLayers = adapterCount / perLayer.Length;
+        var result = new List<(int Layer, string Target)>(adapterCount);
+        for (int layer = 0; layer < numLayers; layer++)
         {
-            BaseModelId = options.BaseModelId,
-            Template = options.Template,
-            Rank = options.Rank,
-            Alpha = options.Alpha,
-            Targets = options.Targets.ToString(),
-            TrainableParams = adapters.Sum(a => a.A.Tensor.Length + a.B.Tensor.Length),
-            Adapters = entries,
-        };
-        LoraSftAdapterBundle.Save(path, bundle);
+            foreach (var target in perLayer)
+                result.Add((layer, target));
+        }
+
+        return result;
+    }
+
+    static string[] TargetNames(LlamaLoRATarget targets)
+    {
+        var names = new List<string>();
+        if (targets.HasFlag(LlamaLoRATarget.Q)) names.Add("q");
+        if (targets.HasFlag(LlamaLoRATarget.K)) names.Add("k");
+        if (targets.HasFlag(LlamaLoRATarget.V)) names.Add("v");
+        if (targets.HasFlag(LlamaLoRATarget.O)) names.Add("o");
+        if (targets.HasFlag(LlamaLoRATarget.FFN)) { names.Add("gate"); names.Add("up"); names.Add("down"); }
+        return names.ToArray();
+    }
+
+    static float[] ToFloatArray<T>(T[] values) where T : struct, IFloatingPointIeee754<T>
+    {
+        if (typeof(T) == typeof(float))
+            return (float[])(object)values;
+        var result = new float[values.Length];
+        for (int i = 0; i < values.Length; i++)
+            result[i] = float.CreateChecked(values[i]);
+        return result;
     }
 
     static void SaveTrainingCheckpoint<TModel, TWeight>(

@@ -8,4 +8,25 @@
     <Right>lib/net11.0/Nivara.Extensions.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:Nivara.Silk.LoraSftAdapterBundle</Target>
+    <Left>lib/net11.0/Nivara.Extensions.dll</Left>
+    <Right>lib/net11.0/Nivara.Extensions.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:Nivara.Silk.LoraSftAdapterEntry</Target>
+    <Left>lib/net11.0/Nivara.Extensions.dll</Left>
+    <Right>lib/net11.0/Nivara.Extensions.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Nivara.Silk.SilkLoraAdapterLoader.ValidateAndParse(Nivara.Silk.LoraSftAdapterBundle,System.Collections.Generic.IReadOnlyList{Nivara.Silk.SilkLoraAdapterLoader.ExpectedSlot})</Target>
+    <Left>lib/net11.0/Nivara.Extensions.dll</Left>
+    <Right>lib/net11.0/Nivara.Extensions.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
 </Suppressions>

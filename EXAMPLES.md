@@ -682,15 +682,15 @@ result.PrintSummary();
 // Epoch  10 | Loss:   0.082300 | Workers:  8 | Chunks:    3 | Grad Norm:   0.012100 | Time: 0.12s
 
 // 4. Save trained model
-ModelSerializer.Save(model, "fraud_model.json");
+ModelSerializer.Save(model, "fraud_model.nva");
 
 // Optional: keep an in-memory snapshot for transfer learning or partial restore
 var state = model.StateDict();
-var stateJson = ModelSerializer.StateDictToJson(state);
+var stateBytes = ModelSerializer.StateDictToBytes(state);
 
 // 5. Inference on new data
 var loaded = new FraudNet();
-ModelSerializer.Load(loaded, "fraud_model.json");
+ModelSerializer.Load(loaded, "fraud_model.nva");
 loaded.Eval();
 
 var newTx = ReverseGradTensor<float>.FromMatrix(
