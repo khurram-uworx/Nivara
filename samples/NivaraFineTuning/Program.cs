@@ -1381,7 +1381,7 @@ static class Program
                         (baseMetrics, adaptedMetrics, evalDeltas) = EvaluateSilkWorklogGeneration(
                             cli, tokenizer, evalRowsForGeneration, stopIds, config.MaxPositionEmbeddings,
                             evalSession.ForwardPrefillArgmax, evalSession.ForwardCachedArgmax, evalSession.ResetCache,
-                            evalSession.LoadAdapterBundle, adapterPath);
+                            evalSession.LoadAdapterBundle, adapterPath, cli.PerCaseOut);
                     }
                 }
                 else
@@ -1412,7 +1412,7 @@ static class Program
                         (baseMetrics, adaptedMetrics, evalDeltas) = EvaluateSilkWorklogGeneration(
                             cli, tokenizer, evalRowsForGeneration, stopIds, config.MaxPositionEmbeddings,
                             evalSession.ForwardPrefillArgmax, evalSession.ForwardCachedArgmax, evalSession.ResetCache,
-                            evalSession.LoadAdapterBundle, adapterPath);
+                            evalSession.LoadAdapterBundle, adapterPath, cli.PerCaseOut);
                     }
                 }
                 evalSw.Stop();
