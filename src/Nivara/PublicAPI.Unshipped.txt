@@ -1750,3 +1750,12 @@ static Nivara.IO.NivaraFrameNvzExtensions.SaveNivaraToStream(this Nivara.NivaraF
 static Nivara.IO.NivaraFrameNvzExtensions.SaveNivaraToStreamAsync(this Nivara.NivaraFrame! frame, System.IO.Stream! stream, Nivara.IO.NivaraWriteOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 static Nivara.IO.NivaraFrameNvzExtensions.ScanNivaraAsQueryFrame(string! filePath, Nivara.IO.NivaraReadOptions? options = null) -> Nivara.Query.QueryFrame!
 static Nivara.IO.NivaraNvzReader.ScanAsQueryFrame(string! filePath, Nivara.IO.NivaraReadOptions? options = null) -> Nivara.Query.QueryFrame!
+Nivara.IO.NivaraFrameNpzExtensions
+static Nivara.IO.NivaraFrameNpzExtensions.LoadNpz(string! filePath) -> Nivara.NivaraFrame!
+static Nivara.IO.NivaraFrameNpzExtensions.LoadNpzAsync(string! filePath, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Nivara.NivaraFrame!>!
+static Nivara.IO.NivaraFrameNpzExtensions.LoadNpzFromStream(System.IO.Stream! stream) -> Nivara.NivaraFrame!
+static Nivara.IO.NivaraFrameNpzExtensions.LoadNpzFromStreamAsync(System.IO.Stream! stream, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Nivara.NivaraFrame!>!
+static Nivara.IO.NivaraFrameNpzExtensions.SaveNpz(this Nivara.NivaraFrame! frame, string! filePath) -> void
+static Nivara.IO.NivaraFrameNpzExtensions.SaveNpzAsync(this Nivara.NivaraFrame! frame, string! filePath, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static Nivara.IO.NivaraFrameNpzExtensions.SaveNpzToStream(this Nivara.NivaraFrame! frame, System.IO.Stream! stream) -> void
+static Nivara.IO.NivaraFrameNpzExtensions.SaveNpzToStreamAsync(this Nivara.NivaraFrame! frame, System.IO.Stream! stream, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
