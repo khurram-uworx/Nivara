@@ -2671,11 +2671,39 @@ public class NivaraColumnTests
     }
 
     [Test]
-    public void TryGetReadOnlyTensorSpan_ChunkedColumn_ReturnsFalse()
+    public void TryGetReadOnlyTensorSpan_MaterializedChunkedColumn_ReturnsTrueWithParity()
     {
-        // Build a chunked column via Slice+Concat? Simpler: use NivaraColumn with many chunks not public.
-        // Instead verify storage-level chunked behavior is covered in ChunkedColumnTests.
-        Assert.Pass();
+        var chunked = new ChunkedColumn<float>(new ColumnStorage<float>[]
+        {
+            new ColumnStorage<float>(new[] { 1f, 2f }),
+            new ColumnStorage<float>(new[] { 3f, 4f, 5f }),
+        });
+        var column = new NivaraColumn<float>(chunked);
+        _ = chunked.Data; // materialise (coalesce)
+
+        var result = column.TryGetReadOnlyTensorSpan(out var span);
+
+        Assert.That(result, Is.True);
+        Assert.That((int)span.FlattenedLength, Is.EqualTo(5));
+        for (int i = 0; i < column.Length; i++)
+            Assert.That(span[i], Is.EqualTo(column[i]));
+    }
+
+    [Test]
+    public void TryGetReadOnlyTensorSpan_NotMaterializedChunkedColumn_ReturnsFalse()
+    {
+        var chunked = new ChunkedColumn<int>(new ColumnStorage<int>[]
+        {
+            new ColumnStorage<int>(new[] { 1, 2 }),
+            new ColumnStorage<int>(new[] { 3, 4 }),
+        });
+        var column = new NivaraColumn<int>(chunked);
+
+        var result = column.TryGetReadOnlyTensorSpan(out var span);
+
+        Assert.That(result, Is.False);
+        Assert.That((int)span.FlattenedLength, Is.EqualTo(0));
+        Assert.That(chunked.IsMaterialized, Is.False);
     }
 
     #endregion

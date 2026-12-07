@@ -1,4 +1,5 @@
 using System.Numerics.Tensors;
+using System.Runtime.CompilerServices;
 
 namespace Nivara.Storage;
 
@@ -225,8 +226,34 @@ sealed class ChunkedColumn<T> : IColumnStorage<T>
     bool IColumnStorage<T>.TryGetReadOnlyTensorSpan(out ReadOnlyTensorSpan<T> span)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
-        span = default;
-        return false;
+
+        if (hasNulls)
+        {
+            span = default;
+            return false;
+        }
+
+        if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
+        {
+            span = default;
+            return false;
+        }
+
+        var data = Volatile.Read(ref materializedData);
+        if (data is null)
+        {
+            span = default;
+            return false;
+        }
+
+        if (data.Length == 0)
+        {
+            span = default;
+            return true;
+        }
+
+        span = Tensor.AsReadOnlyTensorSpan(data);
+        return true;
     }
 
     /// <inheritdoc />
