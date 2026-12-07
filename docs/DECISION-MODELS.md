@@ -22,7 +22,7 @@ Three local engines speak the same route today:
 |--------|-------------|---------------|--------------------|
 | **Ollaya** | `http://localhost:11435` | `laya:en` | one model |
 | **Ollama 0.35+** | `http://localhost:11434` | `tev1:0.8b` | `nimble` (9B), `tev1` (4B) — see the [announcement](https://ollama.com/blog/ollama-now-supports-jev-style-decision-models) |
-| **Nivara (in-process)** | in-process (Silk, F32 today) | `convaiinnovations/laya` | no HTTP round trip; one engine forward per question; forwards serialised per request. Current implementation loads F32; default should use native Laya weights (F16 storage / F32 compute) and honour `--precision` (follow-up #1719). |
+| **Nivara (in-process)** | in-process (Silk, native F16 by default) | `convaiinnovations/laya` | no HTTP round trip; one engine forward per question; forwards serialised per request. Defaults to native Laya weights (F16 storage / F32 compute) and honours `--precision f32|bf16|fp16|native` (same Laya contract). |
 
 Because the route is identical, the engines are interchangeable from a client's point of view: only
 the base URL and the model name change. That is the shape OpenAI's Chat Completions API gave text
@@ -46,17 +46,18 @@ Laya is the trained typed-head path in Nivara: a decision head on ModernBERT-lar
 `typesafe` loads no weights; it is the HTTP client. The command line is:
 
 ```text
-NivaraInference typesafe [engine] [mode] [--url <url>] [--model <name>]
+NivaraInference typesafe [engine] [mode] [--url <url>] [--model <name>] [--precision f32|bf16|fp16|native]
 ```
 
-`engine` may now also be `nivara` (in-process Silk F32, default model `convaiinnovations/laya`); `mode` may now also be `verify`.
+`engine` may now also be `nivara` (in-process Silk, default model `convaiinnovations/laya`, native F16 storage / F32 compute by default); `mode` may now also be `verify`. `--precision` applies only to the in-process `nivara` engine (same Laya contract); HTTP engines reject it loudly.
 
 ```bash
 dotnet run --project samples/NivaraInference -c Release -- typesafe                            # Ollaya, laya:en
 dotnet run --project samples/NivaraInference -c Release -- typesafe ollama                     # Ollama, tev1:0.8b
 dotnet run --project samples/NivaraInference -c Release -- typesafe ollama --model tev1:0.8b   # model made explicit
 dotnet run --project samples/NivaraInference -c Release -- typesafe --url http://host:11434 --model tev1:0.8b
-dotnet run --project samples/NivaraInference -c Release -- typesafe nivara                     # in-process Silk F32
+dotnet run --project samples/NivaraInference -c Release -- typesafe nivara                     # in-process (native F16 storage / F32 compute)
+dotnet run --project samples/NivaraInference -c Release -- typesafe nivara --precision f32      # in-process F32
 dotnet run --project samples/NivaraInference -c Release -- typesafe nivara benchmark           # timed in-process assessments
 dotnet run --project samples/NivaraInference -c Release -- typesafe nivara verify              # compare in-process vs Ollaya
 ```
@@ -68,7 +69,7 @@ score deltas are the quantities expected to stay within 1e-3.
 
 - **`engine`** is `ollaya` (the default), `ollama`, or `nivara`. It is a positional because engines
   are a table, not a set of flags: a third engine later is one row, not another boolean to type.
-  (`typesafe nivara` currently loads F32 weights; native F16/F32-compute default + `--precision` is tracked by #1719.)
+  `typesafe nivara` defaults to native Laya weights (F16 storage / F32 compute) and honours `--precision f32|bf16|fp16|native` (same contract as other Laya modes).
 - **`mode`** is empty (the news assessment), `benchmark`, or `verify`. The two positional token
   sets are disjoint, which is what lets one slot hold both.
 - **`--url`** takes a *required* absolute http(s) URL. Required rather than optional is a parsing
@@ -120,7 +121,7 @@ commands replaces every figure with your machine's numbers in the same shape.
 
 ### Correctness check: `typesafe nivara verify`
 
-This compares the in-process Nivara (Silk F32, `convaiinnovations/laya`) client against an HTTP Laya engine (Ollaya `laya:en` by default, overridable with `--url`/`--model`). It exits non-zero only on a typed-decision disagreement, and the printed deltas show the model agreement quantitatively.
+This compares the in-process Nivara (`convaiinnovations/laya`, native F16 storage / F32 compute by default; selectable via `--precision`) client against an HTTP Laya engine (Ollama/Ollaya, default `laya:en`, overridable with `--url`/`--model`). It exits non-zero only on a typed-decision disagreement, and the printed deltas show the model agreement quantitatively.
 
 `typesafe nivara verify` keeps the typed decision as the hard gate and reports per-item/per-question
 deltas on per-option probability, `AnswerConfidence`, and score. Current run on the six news items:

@@ -230,9 +230,9 @@ internal static class SupportMatrix
             sb.AppendLine();
         }
 
-        sb.AppendLine("#### typesafe (HTTP / in-process demo; not weight-backed inference)");
+        sb.AppendLine("#### typesafe (HTTP / in-process demo)");
         sb.AppendLine();
-        sb.AppendLine("`typesafe` is a decision-model client (`ollama`/`ollaya` over HTTP, or `nivara` in-process). It does not use the same `--precision`/`--silk`/`--blas` weight-backed matrix; see CLI help and `docs/DECISION-MODELS.md`.");
+        sb.AppendLine("`typesafe` is a decision-model client (`ollama`/`ollaya` over HTTP, or `nivara` in-process). The in-process `nivara` engine honours `--precision f32|bf16|fp16|native` (default: native F16 storage / F32 compute, same Laya contract); HTTP engines reject `--precision`. It does not use the `--silk`/`--blas` weight-backed matrix; see CLI help and `docs/DECISION-MODELS.md`.");
         sb.AppendLine();
 
         return sb.ToString().TrimEnd() + "\n";

@@ -389,9 +389,9 @@ This matrix is the single source of truth for `NivaraInference` CLI knob support
 | benchmark | CPU | OK | reject (no narrow path for this model/mode/device) | reject (no narrow path for this model/mode/device) | reject (native only for smollm/qwen/laya) |
 | benchmark | Silk (`--silk`) | OK | reject (no narrow path for this model/mode/device) | reject (Silk fp16 not supported for this model) | reject (native only for smollm/qwen/laya) |
 
-#### typesafe (HTTP / in-process demo; not weight-backed inference)
+#### typesafe (HTTP / in-process demo)
 
-`typesafe` is a decision-model client (`ollama`/`ollaya` over HTTP, or `nivara` in-process). It does not use the same `--precision`/`--silk`/`--blas` weight-backed matrix; see CLI help and `docs/DECISION-MODELS.md`.
+`typesafe` is a decision-model client (`ollama`/`ollaya` over HTTP, or `nivara` in-process). The in-process `nivara` engine honours `--precision f32|bf16|fp16|native` (default: native F16 storage / F32 compute, same Laya contract); HTTP engines reject `--precision`. It does not use the `--silk`/`--blas` weight-backed matrix; see CLI help and `docs/DECISION-MODELS.md`.
 <!-- nivara-inference-matrix:end -->
 
 ### Python (PyTorch reference)
