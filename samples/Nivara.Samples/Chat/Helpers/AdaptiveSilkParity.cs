@@ -1,5 +1,3 @@
-using Nivara;
-
 namespace Nivara.Samples.Chat.Helpers;
 
 /// <summary>Max-abs parity between two backend embeddings for the same corpus.</summary>

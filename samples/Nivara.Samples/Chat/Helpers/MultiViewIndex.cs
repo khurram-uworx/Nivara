@@ -1,7 +1,6 @@
 using Microsoft.Extensions.AI;
 using Nivara;
 using Nivara.AI;
-using Nivara.Samples;
 using Nivara.Samples.Chat.Modes;
 using System.Diagnostics;
 

@@ -1,6 +1,4 @@
-using Nivara.AI;
 using Nivara.AutoDiff;
-using Nivara.Samples;
 using Nivara.Silk;
 using System.Numerics;
 

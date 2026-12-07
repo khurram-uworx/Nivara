@@ -1,12 +1,9 @@
-using Nivara;
 using Nivara.AutoDiff;
 using Nivara.AutoDiff.Nn;
 using Nivara.AutoDiff.Nn.Functional;
 using Nivara.AutoDiff.Operations;
 using Nivara.AutoDiff.Optimizer;
-using Nivara.AutoDiff.Serialization;
 using Nivara.AutoDiff.Training;
-using Nivara.AutoDiff.Utilities;
 using Nivara.Samples;
 using Nivara.Silk;
 using NivaraFineTuning;

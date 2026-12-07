@@ -1,10 +1,10 @@
-using Nivara.Samples.Classification;
 using Nivara.AutoDiff;
 using Nivara.AutoDiff.Nn;
 using Nivara.AutoDiff.Nn.Functional;
 using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Training;
 using Nivara.Samples;
+using Nivara.Samples.Classification;
 using Nivara.Silk;
 using System.Diagnostics;
 using System.Globalization;

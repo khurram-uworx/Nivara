@@ -2,7 +2,6 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.VectorData;
 using Nivara;
 using Nivara.AI;
-using Nivara.Samples;
 using Nivara.Samples.Chat.Modes;
 using System.Diagnostics;
 

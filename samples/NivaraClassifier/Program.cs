@@ -1,4 +1,3 @@
-using Nivara.Samples.Classification;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using Nivara;

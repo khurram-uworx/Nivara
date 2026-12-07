@@ -1,4 +1,3 @@
-using Nivara;
 using Nivara.AutoDiff;
 using System.Numerics;
 

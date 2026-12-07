@@ -1,4 +1,3 @@
-using Nivara.Samples.Chat.Transformer;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Nivara;
@@ -8,10 +7,11 @@ using Nivara.AutoDiff.Nn.Functional;
 using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Serialization;
 using Nivara.AutoDiff.Utilities;
-using Nivara.Silk;
 using Nivara.Samples;
 using Nivara.Samples.Chat.Helpers;
 using Nivara.Samples.Chat.Shared;
+using Nivara.Samples.Chat.Transformer;
+using Nivara.Silk;
 using System.Diagnostics;
 
 namespace NivaraChat.Transformer;

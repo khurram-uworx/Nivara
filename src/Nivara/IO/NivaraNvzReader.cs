@@ -1,7 +1,7 @@
+using Nivara.Query;
 using System.Buffers.Binary;
 using System.Text;
 using System.Text.Json;
-using Nivara.Query;
 
 namespace Nivara.IO;
 

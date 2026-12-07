@@ -1,6 +1,3 @@
-using Nivara.Samples.Inference;
-using QwenChatTemplate = Nivara.Samples.Inference.QwenChatTemplate;
-using QwenToolParser = Nivara.Samples.Inference.QwenToolParser;
 using Microsoft.ML.Tokenizers;
 using Nivara.AI;
 using Nivara.AutoDiff;
@@ -9,14 +6,15 @@ using Nivara.AutoDiff.Nn.Functional;
 using Nivara.AutoDiff.Nn.Initializers;
 using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Utilities;
-using Nivara.Primitives;
 using Nivara.Samples;
+using Nivara.Samples.Inference;
 using Nivara.Silk;
 using System.Numerics;
 using System.Numerics.Tensors;
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
+using QwenChatTemplate = Nivara.Samples.Inference.QwenChatTemplate;
+using QwenToolParser = Nivara.Samples.Inference.QwenToolParser;
 
 namespace NivaraInference;
 

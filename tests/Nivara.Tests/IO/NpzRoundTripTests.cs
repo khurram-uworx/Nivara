@@ -1,6 +1,5 @@
 using Nivara.IO;
 using NUnit.Framework;
-using System.IO.Compression;
 
 namespace Nivara.Tests.IO;
 

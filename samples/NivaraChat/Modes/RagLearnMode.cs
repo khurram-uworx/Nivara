@@ -1,5 +1,5 @@
-using Nivara.Samples.Chat.Modes;
 using Nivara.Samples.Chat.Helpers;
+using Nivara.Samples.Chat.Modes;
 using System.Globalization;
 using System.Text;
 

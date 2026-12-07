@@ -1,6 +1,5 @@
 using Nivara.Samples;
 using Nivara.Silk;
-using Nivara.Samples.Inference;
 using NivaraInference;
 using System.Runtime.InteropServices;
 

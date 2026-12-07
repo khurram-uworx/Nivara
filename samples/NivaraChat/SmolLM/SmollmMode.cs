@@ -1,8 +1,8 @@
 using Microsoft.Extensions.AI;
 using Nivara.AI;
 using Nivara.Samples;
-using Nivara.Silk;
 using Nivara.Samples.Chat.Helpers;
+using Nivara.Silk;
 using System.Diagnostics;
 using System.Numerics;
 

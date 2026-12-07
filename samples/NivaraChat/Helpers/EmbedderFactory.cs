@@ -1,5 +1,4 @@
 using Microsoft.Extensions.AI;
-using Nivara.Samples;
 
 namespace Nivara.Samples.Chat.Helpers;
 

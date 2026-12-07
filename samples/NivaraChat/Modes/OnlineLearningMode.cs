@@ -1,8 +1,7 @@
-using NivaraChat.Shared;
+using Nivara.Samples.Chat.Helpers;
 using Nivara.Samples.Chat.Modes;
 using NivaraChat.Helpers;
-using Nivara.Samples.Chat.Helpers;
-using Nivara.Samples.Chat.Shared;
+using NivaraChat.Shared;
 
 namespace NivaraChat.Modes;
 

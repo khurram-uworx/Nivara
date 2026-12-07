@@ -1,9 +1,6 @@
 using Nivara.IO;
 using NUnit.Framework;
-using System.Buffers.Binary;
 using System.Numerics;
-using System.Text;
-using System.Text.Json;
 
 namespace Nivara.Tests.AutoDiff;
 

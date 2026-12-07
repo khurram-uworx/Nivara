@@ -1,5 +1,4 @@
 using Nivara.AI;
-using Nivara.AutoDiff.Utilities;
 using Nivara.Silk;
 using NUnit.Framework;
 

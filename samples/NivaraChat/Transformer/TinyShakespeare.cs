@@ -1,4 +1,3 @@
-using Nivara.Samples.Chat.Transformer;
 namespace NivaraChat.Transformer;
 
 /// <summary>

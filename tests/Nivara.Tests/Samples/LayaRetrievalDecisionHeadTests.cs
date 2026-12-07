@@ -1,5 +1,5 @@
-using Nivara.Tests.AutoDiff;
 using Nivara.Samples.Chat.Helpers;
+using Nivara.Tests.AutoDiff;
 using NUnit.Framework;
 
 namespace Nivara.Tests.Samples;

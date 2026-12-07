@@ -1,9 +1,6 @@
-using Nivara.Samples.Inference;
 using Nivara.AI;
+using Nivara.Samples.Inference;
 using System.Diagnostics;
-using System.Text;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using TypeSafeAI;
 
 namespace NivaraInference;

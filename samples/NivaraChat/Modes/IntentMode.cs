@@ -1,11 +1,9 @@
-using NivaraChat.Shared;
-using Nivara.Samples.Chat.Modes;
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
-using Nivara.Samples;
-using NivaraChat.Executors;
 using Nivara.Samples.Chat.Helpers;
-using Nivara.Samples.Chat.Shared;
+using Nivara.Samples.Chat.Modes;
+using NivaraChat.Executors;
+using NivaraChat.Shared;
 using NivaraChat.Tools;
 
 namespace NivaraChat.Modes;

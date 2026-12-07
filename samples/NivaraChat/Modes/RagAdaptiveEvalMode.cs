@@ -1,9 +1,9 @@
-using Nivara.Samples.Chat.Modes;
 using Nivara;
 using Nivara.AI;
 using Nivara.AutoDiff;
-using Nivara.Silk;
 using Nivara.Samples.Chat.Helpers;
+using Nivara.Samples.Chat.Modes;
+using Nivara.Silk;
 using System.Diagnostics;
 
 namespace NivaraChat.Modes;

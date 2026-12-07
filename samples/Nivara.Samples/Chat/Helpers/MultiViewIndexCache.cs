@@ -1,5 +1,4 @@
 using Microsoft.Extensions.AI;
-using Nivara;
 using Nivara.AI;
 using Nivara.IO;
 using Nivara.Samples.Chat.Modes;

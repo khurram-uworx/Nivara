@@ -1,8 +1,8 @@
 using Microsoft.Extensions.AI;
 using Nivara.AI;
 using Nivara.Samples;
-using Nivara.Silk;
 using Nivara.Samples.Chat.Shared;
+using Nivara.Silk;
 
 namespace NivaraChat.SmolLM;
 

@@ -1,7 +1,6 @@
 using CommunityToolkit.VectorData.InMemory;
-using Microsoft.Extensions.AI;
-using NUnit.Framework;
 using Nivara.Samples.Vdm;
+using NUnit.Framework;
 
 namespace Nivara.Tests.Vdm;
 

@@ -1,8 +1,8 @@
 using Nivara.AutoDiff;
 using Nivara.AutoDiff.Operations;
 using Nivara.Samples;
-using Nivara.Silk;
 using Nivara.Samples.Chat.Helpers;
+using Nivara.Silk;
 using NUnit.Framework;
 using System.Runtime.InteropServices;
 
