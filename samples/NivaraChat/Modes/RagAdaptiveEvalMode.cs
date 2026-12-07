@@ -71,7 +71,7 @@ public static class RagAdaptiveEvalMode
                 modelDir, loadAdaptiveWeights: ctx.Resume, adaptiveWeightsPath: headWeightsPath, useSilk: false);
 
         bool silkHeadAvailable = false;
-        string headTrainingBackend = ctx.UseSilk ? "cpu (silk unavailable)" : "cpu";
+        string headTrainingBackend = "cpu";
         Action<LayaDecisionHead<float, float>, IReadOnlyList<AdaptiveTrainingExample>, int, float>? silkUpdate = null;
 
         // silk parity
@@ -87,13 +87,12 @@ public static class RagAdaptiveEvalMode
             silkIndex = await MultiViewIndex.BuildAsync(silkCtx);
             silkBuildSw.Stop();
             silkBuildMs = silkBuildSw.ElapsedMilliseconds;
-            if (silkIndex is not null)
-            {
-                silkFromCache = silkIndex.FromCache;
-                silkParity = AdaptiveSilkParity.Compare(
-                    index.Metadata, silkIndex.Metadata,
-                    ["VectorContent", "VectorTitle", "VectorSection", "VectorCode"]);
-            }
+            if (silkIndex is null)
+                throw new InvalidOperationException("--silk requested but Silk/OpenCL multi-view index build failed or was unavailable. No CPU fallback when --silk is selected.");
+            silkFromCache = silkIndex.FromCache;
+            silkParity = AdaptiveSilkParity.Compare(
+                index.Metadata, silkIndex.Metadata,
+                ["VectorContent", "VectorTitle", "VectorSection", "VectorCode"]);
         }
 
         // head-training backend selection (after index builds, to avoid device contention)
@@ -111,11 +110,10 @@ public static class RagAdaptiveEvalMode
             }
             catch (Exception probeError)
             {
-                silkHeadAvailable = false;
-                headTrainingBackend = "cpu (silk unavailable)";
                 silkHeadRuntime?.Dispose();
-                silkHeadRuntime = null;
-                Console.WriteLine($"Silk head training unavailable ({probeError.GetType().Name}: {probeError.Message}); falling back to CPU AutoDiff.");
+                throw new InvalidOperationException(
+                    $"--silk requested but Silk/OpenCL Laya head training backend is unavailable: {probeError.Message}. No CPU fallback when --silk is selected.",
+                    probeError);
             }
         }
 

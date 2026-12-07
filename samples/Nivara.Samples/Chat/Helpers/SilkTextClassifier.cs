@@ -33,7 +33,7 @@ public sealed class SilkTextClassifier : IDisposable
     public float[] ForwardLogits(int[] tokenIds)
         => _gpu.Forward(tokenIds, 1, _maxSeqLen);
 
-    public static SilkTextClassifier? TryCreate(TextClassifierModel<float> cpuModel, int maxSeqLen, int numClasses, int seed = 42)
+    public static SilkTextClassifier Create(TextClassifierModel<float> cpuModel, int maxSeqLen, int numClasses, int seed = 42)
     {
         try
         {
@@ -58,6 +58,20 @@ public sealed class SilkTextClassifier : IDisposable
             var gpu = new GpuTextLinearClassifier(cpuModel.VocabSize, embed, hidden, seed, numClasses);
             gpu.SetWeights(emb, gpuFc1, fc1b, gpuFc2, fc2b);
             return new SilkTextClassifier(gpu, maxSeqLen, numClasses);
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException(
+                $"--silk requested but Silk/OpenCL text classifier backend is unavailable: {ex.Message}. No CPU fallback when --silk is selected.",
+                ex);
+        }
+    }
+
+    public static SilkTextClassifier? TryCreate(TextClassifierModel<float> cpuModel, int maxSeqLen, int numClasses, int seed = 42)
+    {
+        try
+        {
+            return Create(cpuModel, maxSeqLen, numClasses, seed);
         }
         catch
         {

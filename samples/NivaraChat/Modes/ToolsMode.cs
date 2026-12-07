@@ -25,7 +25,8 @@ public static class ToolsMode
 
         if (!ctx.UseOllama)
         {
-            Console.WriteLine("Error: --tools requires --ollama for the LLM orchestrator.");
+            Console.Error.WriteLine("Error: --tools requires --ollama for the LLM orchestrator.");
+            Environment.Exit(1);
             return;
         }
 
@@ -33,9 +34,9 @@ public static class ToolsMode
         var (sentimentModel, sentimentTok) = ModeHelpers.LoadSentimentModel(ctx.ModelsDir);
         var (entityModel, entityTok) = ModeHelpers.LoadEntityModel(ctx.ModelsDir);
         var (validatorModel, validatorTok) = ModeHelpers.LoadValidatorModel(ctx.ModelsDir);
-        SilkTextClassifier? sentimentSilk = ctx.UseSilk ? SilkTextClassifier.TryCreate(sentimentModel, 20, 3) : null;
-        SilkTextClassifier? validatorSilk = ctx.UseSilk ? SilkTextClassifier.TryCreate(validatorModel, 40, 2) : null;
-        SilkTokenClassifier? entitySilk = ctx.UseSilk ? SilkTokenClassifier.TryCreate(entityModel, 20, 5) : null;
+        SilkTextClassifier? sentimentSilk = ctx.UseSilk ? SilkTextClassifier.Create(sentimentModel, 20, 3) : null;
+        SilkTextClassifier? validatorSilk = ctx.UseSilk ? SilkTextClassifier.Create(validatorModel, 40, 2) : null;
+        SilkTokenClassifier? entitySilk = ctx.UseSilk ? SilkTokenClassifier.Create(entityModel, 20, 5) : null;
         var silk = ctx.UseSilk ? "Silk (OpenCL)" : "CPU";
         BackendMatrixPrinter.Print(new BackendMatrix(
             new ComponentBackend("embeddings", "not used", "n/a"),

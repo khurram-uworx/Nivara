@@ -25,13 +25,14 @@ public static class CriticMode
 
         if (!ctx.UseOllama)
         {
-            Console.WriteLine("Error: --critic requires --ollama for the LLM writer.");
+            Console.Error.WriteLine("Error: --critic requires --ollama for the LLM writer.");
+            Environment.Exit(1);
             return;
         }
 
         Console.WriteLine("Loading trained models...");
         var (validatorModel, validatorTok) = ModeHelpers.LoadValidatorModel(ctx.ModelsDir);
-        var validatorSilk = ctx.UseSilk ? SilkTextClassifier.TryCreate(validatorModel, 40, 2) : null;
+        var validatorSilk = ctx.UseSilk ? SilkTextClassifier.Create(validatorModel, 40, 2) : null;
         var silk = ctx.UseSilk ? "Silk (OpenCL)" : "CPU";
         BackendMatrixPrinter.Print(new BackendMatrix(
             new ComponentBackend("embeddings", "not used", "n/a"),

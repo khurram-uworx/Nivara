@@ -126,9 +126,9 @@ public static class QwenMode
             (nivaraSentimentModel, nivaraSentimentTok) = ModeHelpers.LoadSentimentModel(nivaraModelsDir);
             (nivaraEntityModel, nivaraEntityTok) = ModeHelpers.LoadEntityModel(nivaraModelsDir);
             (nivaraValidatorModel, nivaraValidatorTok) = ModeHelpers.LoadValidatorModel(nivaraModelsDir);
-            var sentimentSilk = options.UseSilk ? SilkTextClassifier.TryCreate(nivaraSentimentModel, 20, 3) : null;
-            var validatorSilk = options.UseSilk ? SilkTextClassifier.TryCreate(nivaraValidatorModel, 40, 2) : null;
-            var entitySilk = options.UseSilk ? SilkTokenClassifier.TryCreate(nivaraEntityModel, 20, 5) : null;
+            var sentimentSilk = options.UseSilk ? SilkTextClassifier.Create(nivaraSentimentModel, 20, 3) : null;
+            var validatorSilk = options.UseSilk ? SilkTextClassifier.Create(nivaraValidatorModel, 40, 2) : null;
+            var entitySilk = options.UseSilk ? SilkTokenClassifier.Create(nivaraEntityModel, 20, 5) : null;
             var silk = options.UseSilk ? "Silk (OpenCL)" : "CPU";
             BackendMatrixPrinter.Print(new BackendMatrix(
                 new ComponentBackend("embeddings", "not used", "n/a"),
@@ -458,9 +458,9 @@ public static class QwenMode
             var (sentimentModel, sentimentTok) = ModeHelpers.LoadSentimentModel(nivaraModelsDir);
             var (entityModel, entityTok) = ModeHelpers.LoadEntityModel(nivaraModelsDir);
             var (validatorModel, validatorTok) = ModeHelpers.LoadValidatorModel(nivaraModelsDir);
-            var sentimentSilk = options.UseSilk ? SilkTextClassifier.TryCreate(sentimentModel, 20, 3) : null;
-            var validatorSilk = options.UseSilk ? SilkTextClassifier.TryCreate(validatorModel, 40, 2) : null;
-            var entitySilk = options.UseSilk ? SilkTokenClassifier.TryCreate(entityModel, 20, 5) : null;
+            var sentimentSilk = options.UseSilk ? SilkTextClassifier.Create(sentimentModel, 20, 3) : null;
+            var validatorSilk = options.UseSilk ? SilkTextClassifier.Create(validatorModel, 40, 2) : null;
+            var entitySilk = options.UseSilk ? SilkTokenClassifier.Create(entityModel, 20, 5) : null;
             BackendMatrixPrinter.Print(new BackendMatrix(
                 new ComponentBackend("embeddings", "not used", "n/a"),
                 new ComponentBackend("llm", "Silk (OpenCL)", "BF16 storage / F32"),
@@ -525,27 +525,62 @@ public static class QwenMode
         var options = new QwenOptions();
         for (int i = 1; i < args.Length; i++)
         {
-            if (args[i] == "--model-dir" && i + 1 < args.Length) options.ModelDir = args[++i];
-            else if (args[i] == "--max-new-tokens" && i + 1 < args.Length) options.MaxNewTokens = int.Parse(args[++i]);
-            else if (args[i] == "--temperature" && i + 1 < args.Length) options.Temperature = float.Parse(args[++i]);
-            else if (args[i] == "--top-p" && i + 1 < args.Length) { options.TopP = float.Parse(args[++i]); options.HasTopP = true; }
-            else if (args[i] == "--seed" && i + 1 < args.Length) options.Seed = int.Parse(args[++i]);
+            if (args[i] == "--model-dir") options.ModelDir = NextValue(args, ref i, "--model-dir");
+            else if (args[i] == "--max-new-tokens") options.MaxNewTokens = ParseInt(NextValue(args, ref i, "--max-new-tokens"), "--max-new-tokens");
+            else if (args[i] == "--temperature") options.Temperature = ParseFloat(NextValue(args, ref i, "--temperature"), "--temperature");
+            else if (args[i] == "--top-p") { options.TopP = ParseFloat(NextValue(args, ref i, "--top-p"), "--top-p"); options.HasTopP = true; }
+            else if (args[i] == "--seed") options.Seed = ParseInt(NextValue(args, ref i, "--seed"), "--seed");
             else if (args[i] == "--kv-cache") options.UseKvCache = true;
             else if (args[i] == "--no-kv-cache") options.UseKvCache = false;
-            else if (args[i] == "--text" && i + 1 < args.Length) options.Text = args[++i];
-            else if (args[i] == "--nivara-tools" && i + 1 < args.Length) options.NivaraTools = args[++i];
+            else if (args[i] == "--text") options.Text = NextValue(args, ref i, "--text");
+            else if (args[i] == "--nivara-tools") options.NivaraTools = NextValue(args, ref i, "--nivara-tools");
             else if (args[i] == "--silk") options.UseSilk = true;
-            else if (args[i] == "--adapter" && i + 1 < args.Length) options.AdapterPath = args[++i];
-            else if (args[i] == "--merge-adapter" && i + 1 < args.Length) options.MergeAdapterPath = args[++i];
+            else if (args[i] == "--adapter") options.AdapterPath = NextValue(args, ref i, "--adapter");
+            else if (args[i] == "--merge-adapter") options.MergeAdapterPath = NextValue(args, ref i, "--merge-adapter");
             else if (args[i] is "-h" or "--help") options.ShowHelp = true;
             else if (args[i].StartsWith("-", StringComparison.Ordinal))
             {
-                Console.Error.WriteLine($"Unknown option: {args[i]}");
-                options.ShowHelp = true;
+                Console.Error.WriteLine($"Error: unknown option '{args[i]}' for --qwen.");
+                Environment.Exit(1);
+            }
+            else
+            {
+                Console.Error.WriteLine($"Error: unexpected argument '{args[i]}' for --qwen.");
+                Environment.Exit(1);
             }
         }
         options.Mode = args.Length > 0 ? args[0] : "";
         return options;
+    }
+
+    static string NextValue(string[] args, ref int i, string name)
+    {
+        if (i + 1 >= args.Length || args[i + 1].StartsWith("-", StringComparison.Ordinal))
+        {
+            Console.Error.WriteLine($"Error: missing value for {name}.");
+            Environment.Exit(1);
+        }
+        return args[++i];
+    }
+
+    static int ParseInt(string value, string name)
+    {
+        if (!int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+        {
+            Console.Error.WriteLine($"Error: invalid value '{value}' for {name}. Expected an integer.");
+            Environment.Exit(1);
+        }
+        return parsed;
+    }
+
+    static float ParseFloat(string value, string name)
+    {
+        if (!float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+        {
+            Console.Error.WriteLine($"Error: invalid value '{value}' for {name}. Expected a number.");
+            Environment.Exit(1);
+        }
+        return parsed;
     }
 
     static void ApplyCpuAdapter<TWeight>(LlamaForCausalLM<float, TWeight> model, string adapterPath)

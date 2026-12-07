@@ -27,7 +27,7 @@ public sealed class SilkTokenClassifier : IDisposable
     public float[] ForwardLogits(int[] tokenIds)
         => _gpu.Forward(tokenIds, _maxSeqLen, 1);
 
-    public static SilkTokenClassifier? TryCreate(TokenClassifierModel<float> cpuModel, int maxSeqLen, int numClasses, int seed = 42)
+    public static SilkTokenClassifier Create(TokenClassifierModel<float> cpuModel, int maxSeqLen, int numClasses, int seed = 42)
     {
         try
         {
@@ -52,6 +52,20 @@ public sealed class SilkTokenClassifier : IDisposable
             var gpu = new GpuTokenClassifier(cpuModel.VocabSize, embed, hidden, seed, numClasses);
             gpu.SetWeights(emb, gpuFc1, fc1b, gpuFc2, fc2b);
             return new SilkTokenClassifier(gpu, maxSeqLen, numClasses);
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException(
+                $"--silk requested but Silk/OpenCL token classifier backend is unavailable: {ex.Message}. No CPU fallback when --silk is selected.",
+                ex);
+        }
+    }
+
+    public static SilkTokenClassifier? TryCreate(TokenClassifierModel<float> cpuModel, int maxSeqLen, int numClasses, int seed = 42)
+    {
+        try
+        {
+            return Create(cpuModel, maxSeqLen, numClasses, seed);
         }
         catch
         {

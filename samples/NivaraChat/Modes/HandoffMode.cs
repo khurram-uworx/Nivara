@@ -25,7 +25,7 @@ public static class HandoffMode
         Console.WriteLine("Loading trained models...");
         var (sentimentModel, sentimentTok) = ModeHelpers.LoadSentimentModel(ctx.ModelsDir);
         var (entityModel, entityTok) = ModeHelpers.LoadEntityModel(ctx.ModelsDir);
-        var sentimentSilk = ctx.UseSilk ? SilkTextClassifier.TryCreate(sentimentModel, 20, 3) : null;
+        var sentimentSilk = ctx.UseSilk ? SilkTextClassifier.Create(sentimentModel, 20, 3) : null;
         var silk = ctx.UseSilk ? "Silk (OpenCL)" : "CPU";
         BackendMatrixPrinter.Print(new BackendMatrix(
             new ComponentBackend("embeddings", "not used", "n/a"),
@@ -40,9 +40,10 @@ public static class HandoffMode
 
         if (!ctx.UseOllama)
         {
-            Console.WriteLine("Error: --handoff requires --ollama for the LLM fallback path.");
+            Console.Error.WriteLine("Error: --handoff requires --ollama for the LLM fallback path.");
             sentimentModel.Dispose();
             entityModel.Dispose();
+            Environment.Exit(1);
             return;
         }
 

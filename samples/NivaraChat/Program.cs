@@ -14,6 +14,14 @@ var modelsDir = Path.Combine(ModeHelpers.GetRepoRoot(), ModelsDir);
 if (args.Length > 0)
 {
     var mode = args[0];
+    if (mode.Equals("--help", StringComparison.OrdinalIgnoreCase) || mode.Equals("-h", StringComparison.OrdinalIgnoreCase))
+    {
+        PrintUsage();
+        return;
+    }
+
+    NivaraChat.NivaraChatCli.ValidateOrExit(args);
+
     var ollamaUrl = DefaultOllamaUrl;
     var modelName = DefaultModel;
     string? workflowText = null;
