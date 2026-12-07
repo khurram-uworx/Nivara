@@ -14,7 +14,7 @@ This folder holds:
    output (canonical/permanent), and `release/vCurrent/` for mutable in-repo staging
    (see `RELEASING.md` "Benchmark artefact policy").
 
-## Running all benchmarks
+## Running benchmarks
 
 From the repository root:
 
@@ -23,22 +23,32 @@ cmd /c release\run-benchmarks.cmd 1.5.1
 ```
 
 For mutable in-repo staging during active work, pass `Current` to write to
-`release\vCurrent\` (not canonical release evidence); promote to `release\vX.Y.Z\`
+`release\vCurrent\` (not canonical release evidence); promote/compose to `release\vX.Y.Z\`
 before release.
 
-Launch it **in the background with no timeout** (it takes tens of minutes). It writes
+Profiles (optional; `--legs` overrides profile):
+
+```powershell
+cmd /c release\run-benchmarks.cmd 1.5.1 --profile smoke       # core,incident
+cmd /c release\run-benchmarks.cmd 1.5.1 --profile inference   # inference-cpu/silk/blas + embeddinggemma2 + pytorch-refs
+cmd /c release\run-benchmarks.cmd 1.5.1 --profile heavy       # 1M incident + finetuning
+cmd /c release\run-benchmarks.cmd 1.5.1 --profile full        # all legs (default)
+```
+
+Launch it **in the background with no timeout** (heavy legs take tens of minutes). It writes
 captures to `release\v<version>\` (or `release\vCurrent\` when staging):
 
-- `nivara-perf.json` — core perf harness (canonical evidence).
-- `core.txt` — core perf harness console capture.
+- `nivara-perf.json` - core perf harness (canonical evidence).
+- `core.txt` - core perf harness console capture.
 - `nivaraincident.txt`
-- `nivaraincident-1m-nivara.txt` — Nivara side of the 1M Nivara vs Polars comparison (requires 1M dataset)
-- `nivaraincident-1m-polars.txt` — Polars side of the 1M comparison (requires Python/Polars + 1M dataset)
+- `nivaraincident-1m-nivara.txt` - Nivara side of the 1M Nivara vs Polars comparison (requires 1M dataset)
+- `nivaraincident-1m-polars.txt` - Polars side of the 1M comparison (requires Python/Polars + 1M dataset)
 - `nivarainference-cpu/silk/blas.txt`
+- `nivarainference-embeddinggemma2.txt`
 - `pytorch-*.txt`
 - `nivarafinetuning.txt`
-- `run-summary.txt` — written on every run; per-leg PASS/FAIL/SKIP/ALLOWED_MISSING outcomes, commands, exit codes, and artefact checks.
-- `status.txt` — written **only on full success** (`PASS`). The runner deletes any stale `status.txt` at run start. Missing `status.txt` or a non-zero runner exit means the run failed or is incomplete.
+- `run-summary.txt` - written on every run; per-leg PASS/FAIL/SKIP/ALLOWED_MISSING outcomes, commands, exit codes, and artefact checks.
+- `status.txt` - written **only on full success** (`PASS`). The runner deletes any stale `status.txt` at run start. Missing `status.txt` or a non-zero runner exit means the run failed or is incomplete.
 
 Never run it as a blocking foreground command (tool timeouts will kill it).
 
@@ -56,7 +66,9 @@ Expected result: exit code `2` (usage path). This catches `cmd.exe` parse/syntax
 
 The runner is leg-aware and continues remaining independent legs after a failure, then exits non-zero if any selected required leg failed or produced missing/empty expected artefacts.
 
-Legs: `core`, `incident`, `incident-1m-nivara`, `incident-1m-polars`, `inference-cpu`, `inference-silk`, `inference-blas`, `pytorch-refs`, `finetuning`.
+Legs: `core`, `incident`, `incident-1m-nivara`, `incident-1m-polars`, `inference-cpu`, `inference-silk`, `inference-blas`, `pytorch-refs`, `finetuning`, `embeddinggemma2`.
+
+Profiles: `full` (all), `smoke` (core,incident), `inference` (inference-cpu,inference-silk,inference-blas,embeddinggemma2,pytorch-refs), `heavy` (incident-1m-nivara,incident-1m-polars,finetuning).
 
 Recovery options:
 
@@ -79,6 +91,32 @@ Recovery rules:
 - **Do not overwrite unrelated existing artefacts.** A selected recovery rerun regenerates only that leg's owned artefact(s).
 - **No blind append duplication.** Aggregate capture files owned by a leg (for example `nivarainference-cpu.txt`) are regenerated for that leg rerun; the runner does not append duplicate benchmark output into an existing aggregate capture.
 - **Record gaps.** If any required leg remains unfetched/failed after recovery, record the gap, reason, owner, and planned follow-up in the release PR/notes. A missing `status.txt` or non-zero exit is not release-grade evidence of a complete run.
+
+## Carry-forward composition (optional benchmark burden reduction)
+
+When a release does not need a full rerun, accumulate fresh evidence in `release/vCurrent/` (run only affected legs), then compose the release folder from fresh + baseline artefacts:
+
+```powershell
+# Accumulate only affected legs in vCurrent.
+cmd /c release\run-benchmarks.cmd Current --profile smoke
+cmd /c release\run-benchmarks.cmd Current --legs inference-silk
+
+# Preview composition (no writes).
+python release\compose-benchmarks.py --target 1.5.7 --from vCurrent --baseline 1.5.5 --dry-run
+
+# Compose: fresh legs from vCurrent, missing legs carried from baseline.
+python release\compose-benchmarks.py --target 1.5.7 --from vCurrent --baseline 1.5.5 --allow-missing pytorch-refs,finetuning,embeddinggemma2
+```
+
+Composition rules:
+
+- Unit is a **leg** (same owned-artefact map as the runner). A leg is copied whole; files are never mixed within a leg.
+- **FRESH** = all owned artefacts present/non-empty in `--from`. **CARRIED** = missing in `--from` but present/non-empty in `--baseline`.
+- Required legs default to `core,incident` and must be present (fresh or carried). Use `--require-fresh <legs>` to force rerun; use `--allow-missing <legs>` only with an explicit waiver recorded in PR/review.
+- Baseline must be explicit (`--baseline vX.Y.Z`) and should be a release with canonical artefact names and known provenance.
+- Outputs: `benchmark-manifest.json` (per-leg provenance/source metadata), composed `run-summary.txt` (FRESH/CARRIED/WAIVED_MISSING rows, no fake commands), and `status.txt` containing `PASS_COMPOSED` only when no required/unwaived leg is missing.
+- `PASS_COMPOSED` means the folder is a complete, provenance-tracked composed evidence set. Missing `status.txt` still means incomplete.
+- Carried values keep existing cross-session/cross-machine rules: do not recompute ratios across sessions/machines; mark carried table rows `-`/`(carried)` with caveat.
 
 ## Running test evidence
 
