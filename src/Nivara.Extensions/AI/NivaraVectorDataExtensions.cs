@@ -78,7 +78,6 @@ public static class NivaraVectorDataExtensions
         var column = frame.GetColumn<float[]>(embeddingColumnName);
         var resolvedDimension = ResolveDimension(column, dimension, embeddingColumnName);
 
-        var upserted = 0;
         for (var row = 0; row < column.Length; row++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -103,6 +102,15 @@ public static class NivaraVectorDataExtensions
                     $"Row {row} of column '{embeddingColumnName}' has {vector.Length} dimensions, "
                     + $"but the embedding dimension is {resolvedDimension}. Embeddings in one column must share a dimension.");
             }
+        }
+
+        var upserted = 0;
+        for (var row = 0; row < column.Length; row++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (column.IsNull(row))
+                continue;
 
             var record = recordFactory(row);
             if (record is null)
