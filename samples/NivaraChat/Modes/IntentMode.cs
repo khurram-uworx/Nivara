@@ -26,7 +26,7 @@ public static class IntentMode
 
         Console.WriteLine("Loading intent model...");
         var (intentModel, intentTok) = ModeHelpers.LoadIntentModel(ctx.ModelsDir);
-        SilkTextClassifier? intentSilk = ctx.UseSilk ? SilkTextClassifier.TryCreate(intentModel, 20, 5) : null;
+        SilkTextClassifier? intentSilk = ctx.UseSilk ? SilkTextClassifier.Create(intentModel, 20, 5) : null;
         var silk = ctx.UseSilk ? "Silk (OpenCL)" : "CPU";
         BackendMatrixPrinter.Print(new BackendMatrix(
             new ComponentBackend("embeddings", "selected via --embedder (minilm|embeddinggemma2)", "F32"),
@@ -38,8 +38,9 @@ public static class IntentMode
 
         if (!ctx.UseOllama)
         {
-            Console.WriteLine("Error: --intent requires --ollama for specialist executors.");
+            Console.Error.WriteLine("Error: --intent requires --ollama for specialist executors.");
             intentModel.Dispose();
+            Environment.Exit(1);
             return;
         }
 

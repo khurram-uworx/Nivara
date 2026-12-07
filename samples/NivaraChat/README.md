@@ -5,6 +5,46 @@ A sample project demonstrating Nivara-trained domain-specific models as first-cl
 **Target audience:** .NET developers building AI workflows, integrating ML models into agent pipelines, exploring hybrid deterministic + stochastic architectures.
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for the architecture overview, component map, and design notes.
+
+## Philosophy / Overview
+
+NivaraChat is a **sample/showcase**. It demonstrates Nivara-trained domain models and local inference components participating in Agent Framework workflows and chat-style pipelines.
+
+- **Knobs are explicit.** The CLI exposes mode and runtime knobs (`--silk`, `--embedder`, `--ollama`, RAG/eval options, sub-mode options). Supported defaults are documented; explicit selections are validated.
+- **Fail loudly on wrong knobs.** Unknown modes/flags, flags that do not apply to the selected mode, missing required flags, invalid values, and unsupported combinations fail with a clear error and exit code 1 before model/data work starts.
+- **No silent fallback.** When `--silk` is selected, the Silk/OpenCL path is required for the components that support it in that mode. If Silk/OpenCL is unavailable or cannot be initialized, NivaraChat fails with an actionable error (no CPU fallback). CPU is used only when `--silk` is not selected.
+- **Sub-CLIs keep the same rule.** `--smollm`, `--qwen`, and `--tinyshakespeare` own their sub-options; unknown/wrong sub-options or invalid values fail loudly.
+
+## Argument validation
+
+Every option is validated before work starts:
+
+- Unknown mode or unknown flag => error + exit 1.
+- Flag not valid for the selected mode => error + exit 1 (wrong knob).
+- Missing required flag => error + exit 1 (e.g. `--handoff/--tools/--critic/--intent/--online-learning/--rag-eval` require `--ollama`; `--embed/--intent` require `--embedder`).
+- Invalid value/range/enum => error + exit 1 (e.g. `--top-k` must be a positive integer, `--threshold` must be 0..1, `--store` must be `frame|inmemory`).
+- Conflicting options => error + exit 1 (e.g. `--rebuild` with `--no-cache`).
+- `--silk` requested but unavailable => actionable error + exit 1 (no CPU fallback).
+
+### Mode/knob support (main CLI, authoritative)
+
+`OK` = accepted. `required` = must be provided. `-` = wrong knob for that mode (rejected). Sub-CLIs (`--smollm`, `--qwen`, `--tinyshakespeare`) validate their own options and reject unknown/wrong options.
+
+| Mode family | `--ollama/--model/--api-key` | `--silk` | `--text` | `--embedder/--embedder-model-dir` | RAG/index knobs* | RAG learn/eval knobs* | `--threshold` |
+|---|---|---|---|---|---|---|---|
+| `--train`, `--intent-train` | - | OK | OK | - | - | - | - |
+| `--workflow`, `--agents`, `--interactive` | OK | OK | OK | - | - | - | - |
+| `--handoff`, `--tools`, `--critic`, `--online-learning` | required (`--ollama`) | OK | OK | - | - | - | OK (`--handoff/--online-learning`) |
+| `--intent` | required (`--ollama`) | OK | OK | required (`--embedder`) | - | - | OK |
+| `--embed` | - | OK | OK | required (`--embedder`) | - | - | - |
+| `--rag`, `--rag-adaptive`, `--rag-agent` | OK | OK | OK | OK (default minilm when omitted) | OK | - | - |
+| `--rag-multiview` | - | OK | OK | OK (default minilm when omitted) | OK + explore/report/weights/queries | - | - |
+| `--rag-learn` | - | OK | OK | OK (default minilm when omitted) | OK + explore/report/weights | OK (labels/epochs/lr/gate/loss/...) | - |
+| `--rag-eval` | required (`--ollama`) | OK | OK | OK (default minilm when omitted) | OK + report/queries | OK (runs/temp/grade-all/offline/regenerate/...) | - |
+| `--rag-adaptive-eval` | OK | OK | OK | OK (default minilm when omitted) | OK (docs/index/chunk/batch/top-k) | OK (max-*/head-*/resume/no-persist/...) | - |
+
+\*RAG/index knobs: `--docs-dir --top-k --acl-group --roundtrip --store --index --rebuild --no-cache --batch-size --chunk-size`. Learn/eval/adaptive-eval knobs are mode-specific; see CLI options and validation errors for the exact accepted set.
+
 ## What it does
 
 NivaraChat trains four small domain-specific models (sentiment classifier, entity extractor, workflow validator, agents validator) and wires them into a workflow graph. Two execution paths are available:

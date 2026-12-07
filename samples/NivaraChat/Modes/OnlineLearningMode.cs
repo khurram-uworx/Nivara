@@ -23,13 +23,14 @@ public static class OnlineLearningMode
 
         if (!ctx.UseOllama)
         {
-            Console.WriteLine("Error: --online-learning requires --ollama for LLM feedback.");
+            Console.Error.WriteLine("Error: --online-learning requires --ollama for LLM feedback.");
+            Environment.Exit(1);
             return;
         }
 
         Console.WriteLine("Loading intent model...");
         var (intentModel, intentTok) = ModeHelpers.LoadIntentModel(ctx.ModelsDir);
-        SilkTextClassifier? intentSilk = ctx.UseSilk ? SilkTextClassifier.TryCreate(intentModel, 20, 5) : null;
+        SilkTextClassifier? intentSilk = ctx.UseSilk ? SilkTextClassifier.Create(intentModel, 20, 5) : null;
         var silk = ctx.UseSilk ? "Silk (OpenCL)" : "CPU";
         BackendMatrixPrinter.Print(new BackendMatrix(
             new ComponentBackend("embeddings", "not used", "n/a"),
@@ -78,7 +79,7 @@ public static class OnlineLearningMode
                 intentSilk?.Dispose();
                 intentModel = newModel;
                 intentTok = newTok;
-                intentSilk = ctx.UseSilk ? SilkTextClassifier.TryCreate(newModel, 20, 5) : null;
+                intentSilk = ctx.UseSilk ? SilkTextClassifier.Create(newModel, 20, 5) : null;
                 collector = new FeedbackCollector(
                     newModel, newTok, chatClient, ctx.ModelsDir,
                     threshold: ctx.ConfidenceThreshold, retrainThreshold: 10,

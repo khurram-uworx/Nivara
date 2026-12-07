@@ -76,31 +76,36 @@ public static class SmollmMode
         {
             switch (args[i])
             {
-                case "--model-dir": options.ModelDir = args[++i]; break;
-                case "--max-new-tokens": options.MaxNewTokens = int.Parse(args[++i]); break;
-                case "--temperature": options.Temperature = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
+                case "--model-dir": options.ModelDir = NextValue(args, ref i, "--model-dir"); break;
+                case "--max-new-tokens": options.MaxNewTokens = ParseInt(NextValue(args, ref i, "--max-new-tokens"), "--max-new-tokens"); break;
+                case "--temperature": options.Temperature = ParseFloat(NextValue(args, ref i, "--temperature"), "--temperature"); break;
                 case "--top-p":
-                    options.TopP = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture);
+                    options.TopP = ParseFloat(NextValue(args, ref i, "--top-p"), "--top-p");
                     options.HasTopP = true;
                     break;
-                case "--seed": options.Seed = int.Parse(args[++i]); break;
+                case "--seed": options.Seed = ParseInt(NextValue(args, ref i, "--seed"), "--seed"); break;
                 case "--kv-cache": options.UseKvCache = true; break;
                 case "--no-kv-cache": options.UseKvCache = false; break;
                 case "--silk": options.UseSilk = true; break;
-                case "--adapter": options.AdapterPath = args[++i]; break;
-                case "--merge-adapter": options.MergeAdapterPath = args[++i]; break;
-                case "--text": options.Text = args[++i]; break;
+                case "--adapter": options.AdapterPath = NextValue(args, ref i, "--adapter"); break;
+                case "--merge-adapter": options.MergeAdapterPath = NextValue(args, ref i, "--merge-adapter"); break;
+                case "--text": options.Text = NextValue(args, ref i, "--text"); break;
                 case "--help": options.ShowHelp = true; break;
                 case "-h": options.ShowHelp = true; break;
                 default:
                     if (args[i].StartsWith("-", StringComparison.Ordinal))
                     {
-                        Console.Error.WriteLine($"Unknown option: {args[i]}");
-                        options.ShowHelp = true;
+                        Console.Error.WriteLine($"Error: unknown option '{args[i]}' for --smollm.");
+                        Environment.Exit(1);
                     }
                     else if (options.Mode.Length == 0)
                     {
                         options.Mode = args[i];
+                    }
+                    else
+                    {
+                        Console.Error.WriteLine($"Error: unexpected argument '{args[i]}' for --smollm.");
+                        Environment.Exit(1);
                     }
                     break;
             }
@@ -108,12 +113,43 @@ public static class SmollmMode
         return options;
     }
 
+    static string NextValue(string[] args, ref int i, string name)
+    {
+        if (i + 1 >= args.Length || args[i + 1].StartsWith("-", StringComparison.Ordinal))
+        {
+            Console.Error.WriteLine($"Error: missing value for {name}.");
+            Environment.Exit(1);
+        }
+        return args[++i];
+    }
+
+    static int ParseInt(string value, string name)
+    {
+        if (!int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+        {
+            Console.Error.WriteLine($"Error: invalid value '{value}' for {name}. Expected an integer.");
+            Environment.Exit(1);
+        }
+        return parsed;
+    }
+
+    static float ParseFloat(string value, string name)
+    {
+        if (!float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+        {
+            Console.Error.WriteLine($"Error: invalid value '{value}' for {name}. Expected a number.");
+            Environment.Exit(1);
+        }
+        return parsed;
+    }
+
     static async Task Execute(SmollmOptions options)
     {
         if (options.Mode is not ("chat" or "plain"))
         {
-            Console.WriteLine("Usage: --smollm {chat|plain} [--text \"...\"] [options]");
+            Console.Error.WriteLine("Error: --smollm requires submode 'chat' or 'plain'.");
             PrintHelp();
+            Environment.Exit(1);
             return;
         }
 
