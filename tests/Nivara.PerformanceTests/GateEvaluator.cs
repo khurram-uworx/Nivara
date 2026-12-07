@@ -1,4 +1,4 @@
-﻿namespace Nivara.PerformanceTests;
+namespace Nivara.PerformanceTests;
 
 /// <summary>
 /// The per-row metrics the <c>--compare</c> gate consumes. The harness measures

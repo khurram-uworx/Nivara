@@ -1,4 +1,4 @@
-﻿using Nivara.PerformanceTests;
+using Nivara.PerformanceTests;
 using NUnit.Framework;
 
 namespace Nivara.Tests.PerfGate;
