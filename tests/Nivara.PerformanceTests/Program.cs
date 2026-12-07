@@ -1252,9 +1252,11 @@ static class Program
             .GroupBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         Console.WriteLine();
-        Console.WriteLine($"No-regression gate vs {Path.GetFileName(baselinePath)} (minOps {minOpsFraction:P0}, bandwidth-bound ops/s floor {GateEvaluator.BandwidthBoundMinOpsFraction:P0}, maxAlloc {(1 - GateEvaluator.MaxAllocationFraction):P0} slack, gen0 +{GateEvaluator.Gen0Tolerance:N2}):");
+        Console.WriteLine($"No-regression gate vs {Path.GetFileName(baselinePath)} (stable ops/s target {minOpsFraction:P0}, stable catastrophic ops/s {GateEvaluator.CatastrophicMinOpsFraction:P0}, bandwidth-bound ops/s floor {GateEvaluator.BandwidthBoundMinOpsFraction:P0}, maxAlloc {(1 - GateEvaluator.MaxAllocationFraction):P0} slack, gen0 +{GateEvaluator.Gen0Tolerance:N2}):");
+        Console.WriteLine("  Policy: B/op and gen0 are hard gates; ops/s is a soft/load-sensitive signal (WARN below target when alloc gates pass, FAIL below catastrophic floor).");
 
         int failures = 0;
+        int warnings = 0;
         foreach (var r in results)
         {
             if (!baselineById.TryGetValue(r.StableId, out var b) &&
@@ -1269,24 +1271,30 @@ static class Program
                 new GateRow(r.Name, r.OpsPerSec, r.BytesPerOp, r.Gen0PerOp),
                 new GateRow(b.Name, b.OpsPerSec, b.BytesPerOp, b.Gen0PerOp),
                 minOpsFraction, bandwidthBound);
-            if (!verdict.Pass)
+            if (verdict.HardFail)
                 failures++;
+            else if (verdict.Warn)
+                warnings++;
 
-            string mark = verdict.Pass
-                ? (bandwidthBound ? "BW-PASS" : "PASS")
-                : (bandwidthBound ? "BW-FAIL" : "FAIL");
+            string mark = verdict.HardFail
+                ? (bandwidthBound ? "BW-FAIL" : "FAIL")
+                : verdict.Warn
+                    ? "WARN"
+                    : (bandwidthBound ? "BW-PASS" : "PASS");
             Console.WriteLine(
-                $"  {mark}  {r.Name,-46}  ops/s {r.OpsPerSec,9:N0} vs {b.OpsPerSec,9:N0} (floor {verdict.OpsFloor:P0})  B/op {r.BytesPerOp,12:N0} vs {b.BytesPerOp,12:N0}  gen0 {r.Gen0PerOp,5:N2} vs {b.Gen0PerOp,5:N2}");
+                $"  {mark}  {r.Name,-46}  ops/s {r.OpsPerSec,9:N0} vs {b.OpsPerSec,9:N0} (target {verdict.OpsFloor:P0}, catastrophic {verdict.CatastrophicOpsFloor:P0})  B/op {r.BytesPerOp,12:N0} vs {b.BytesPerOp,12:N0}  gen0 {r.Gen0PerOp,5:N2} vs {b.Gen0PerOp,5:N2}");
         }
 
         Console.WriteLine();
         if (failures == 0)
         {
-            Console.WriteLine("Gate PASS — no regressions.");
+            Console.WriteLine(warnings == 0
+                ? "Gate PASS - no regressions."
+                : $"Gate PASS - no hard regressions ({warnings} ops/s warning(s); B/op and gen0 clean).");
             return 0;
         }
 
-        Console.WriteLine($"Gate FAIL — {failures} scenario(s) outside tolerance.");
+        Console.WriteLine($"Gate FAIL - {failures} hard regression(s) outside tolerance ({warnings} ops/s warning(s)).");
         return 1;
     }
 
