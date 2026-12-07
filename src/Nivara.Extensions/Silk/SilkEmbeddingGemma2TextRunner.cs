@@ -5,8 +5,11 @@ namespace Nivara.Silk;
 /// <summary>
 /// EmbeddingGemma-2 text-only (270M) forward on Silk/OpenCL.
 /// Correctness-first hybrid device path: GEMM, RMSNorm, RoPE, GQA attention, GELU-tanh, PLE slice/norm,
-/// per-head RMSNorm, multiply/scale, and masked mean-pool run on device kernels; embedding lookup, RoPE
-/// table build, and final L2 normalization stay on CPU.
+/// per-head RMSNorm, multiply/scale, and masked mean-pool run on device kernels. Embedding lookup + embed
+/// scale and final L2 normalization remain intentionally CPU-side (embedding table is ~512 MB f32 for the
+/// 262k-vocab model, so device residency is impractical on shared-memory iGPU targets; final norm is 768
+/// downloaded floats with no device reduce-sumsq kernel). RoPE cos/sin tables are built once on CPU at init
+/// for maxSeqLen and uploaded/cached as device buffers (no CPU trig in the forward path).
 /// Returns pooled 768-dim vectors only (no full hidden download API).
 /// </summary>
 internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
@@ -211,31 +214,16 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
 
     (nint Cos, nint Sin) GetRope(DeviceWeights d, int layer, int rows, int headDim)
     {
-        // Build cos/sin tables on CPU and upload (cached per (layer,rows)).
-        var key = (layer, rows, headDim);
-        if (d.RopeCache.TryGetValue(key, out var cached)) return cached;
-        int half = headDim / 2;
-        var cos = new float[rows * half];
-        var sin = new float[rows * half];
-        double theta = config.RopeTheta(layer);
-        for (int pos = 0; pos < rows; pos++)
-        {
-            for (int i = 0; i < half; i++)
-            {
-                float freq = 1f / MathF.Pow((float)theta, (2f * i) / headDim);
-                float angle = pos * freq;
-                cos[pos * half + i] = MathF.Cos(angle);
-                sin[pos * half + i] = MathF.Sin(angle);
-            }
-        }
-        var cosBuf = runtime!.Allocate(cos.Length);
-        var sinBuf = runtime!.Allocate(sin.Length);
-        runtime!.Upload(cosBuf, cos);
-        runtime!.Upload(sinBuf, sin);
-        d.RopeCache[key] = (cosBuf, sinBuf);
-        d.Owned.Add(cosBuf);
-        d.Owned.Add(sinBuf);
-        return (cosBuf, sinBuf);
+        // RoPE tables are precomputed at init for maxSeqLen per (layer,headDim). The kernel indexes by
+        // posIds[row] * (headDim/2) + i, so a maxSeqLen-sized table is valid for any rows <= maxSeqLen.
+        if (rows > maxSeqLen)
+            throw new ArgumentOutOfRangeException(nameof(rows), $"rows must be <= maxSeqLen ({maxSeqLen}).");
+
+        var key = (layer, headDim);
+        if (d.RopeCache.TryGetValue(key, out var cached))
+            return cached;
+
+        throw new InvalidOperationException($"Missing precomputed RoPE table for layer {layer}, headDim {headDim}.");
     }
 
     public void Dispose()
@@ -273,7 +261,7 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
         internal readonly nint OnesHeadDim;
         internal readonly nint[] PerLayerInputs;
         internal readonly LayerDevice[] Layers;
-        internal readonly Dictionary<(int, int, int), (nint Cos, nint Sin)> RopeCache = new();
+        internal readonly Dictionary<(int Layer, int HeadDim), (nint Cos, nint Sin)> RopeCache = new();
         internal readonly List<nint> Owned = new();
 
         public DeviceWeights(SilkRuntime rt, EmbeddingGemma2TextConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, int maxSeqLen)
@@ -325,6 +313,44 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
             Layers = new LayerDevice[config.NumHiddenLayers];
             for (int i = 0; i < config.NumHiddenLayers; i++)
                 Layers[i] = new LayerDevice(rt, config, tensors, i, Owned);
+
+            PrecomputeRope(rt, config, maxSeqLen);
+        }
+
+        void PrecomputeRope(SilkRuntime rt, EmbeddingGemma2TextConfig config, int maxSeqLen)
+        {
+            // Build cos/sin for positions 0..maxSeqLen-1 once per distinct (layer, headDim). The rotary kernel
+            // indexes by posIds[row] * (headDim/2) + i, so this table is valid for any seqLen <= maxSeqLen.
+            for (int layer = 0; layer < config.NumHiddenLayers; layer++)
+            {
+                int headDim = config.HeadDimForLayer(layer);
+                var key = (layer, headDim);
+                if (RopeCache.ContainsKey(key))
+                    continue;
+
+                int half = headDim / 2;
+                var cos = new float[maxSeqLen * half];
+                var sin = new float[maxSeqLen * half];
+                double theta = config.RopeTheta(layer);
+                for (int pos = 0; pos < maxSeqLen; pos++)
+                {
+                    for (int i = 0; i < half; i++)
+                    {
+                        float freq = 1f / MathF.Pow((float)theta, (2f * i) / headDim);
+                        float angle = pos * freq;
+                        cos[pos * half + i] = MathF.Cos(angle);
+                        sin[pos * half + i] = MathF.Sin(angle);
+                    }
+                }
+
+                var cosBuf = rt.Allocate(cos.Length);
+                var sinBuf = rt.Allocate(sin.Length);
+                rt.Upload(cosBuf, cos);
+                rt.Upload(sinBuf, sin);
+                RopeCache[key] = (cosBuf, sinBuf);
+                Owned.Add(cosBuf);
+                Owned.Add(sinBuf);
+            }
         }
 
         nint Alloc(SilkRuntime rt, int floats) { var h = rt.Allocate(floats); Owned.Add(h); return h; }
