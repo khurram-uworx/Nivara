@@ -217,6 +217,67 @@ as the contrast and let `--rag` carry the convention.
 The behaviour above is pinned by
 `tests/Nivara.Tests/AI/NivaraEmbeddingExtensionsTests.cs::EndToEnd_GenerateFilterScoreRetrieve()`.
 
+## VectorData integration (optional)
+
+Nivara's embedding convention is the storage and scoring side; a vector store is
+the retrieval/index side. `NivaraVectorDataExtensions.UpsertEmbeddingFrameAsync`
+(`src/Nivara.Extensions/AI/NivaraVectorDataExtensions.cs::UpsertEmbeddingFrameAsync()`)
+bridges the two by upserting rows from an embedding frame into a
+`Microsoft.Extensions.VectorData` `VectorStoreCollection<TKey, TRecord>`.
+
+The adapter is deliberately small: the caller owns the MEVD-attributed record
+shape and supplies a row mapper, while the adapter owns frame traversal,
+embedding-dimension validation, and null-row policy. It is an integration, not a
+persistence format, and it depends on `Microsoft.Extensions.VectorData.Abstractions`
+in `Nivara.Extensions` (core stays dependency-free).
+
+Null embeddings follow the same rule as the rest of this document: a missing
+embedding is a null row, never a zero vector. The default
+`NullEmbeddingRowPolicy.Skip` omits null rows; `NullEmbeddingRowPolicy.Throw`
+fails with row context so the caller can filter or repair the frame first.
+
+<!-- gate
+-->
+```csharp
+using CommunityToolkit.VectorData.InMemory;
+using Microsoft.Extensions.VectorData;
+using Nivara.AI;
+
+NivaraFrame frame = NivaraFrame.Create(
+    ("Id", (IColumn)NivaraColumn<string>.Create(["doc-1", "doc-2"])),
+    ("Text", (IColumn)NivaraColumn<string>.Create(["first", "second"])),
+    ("Embedding", (IColumn)NivaraColumn<float[]>.Create(new float[][] { [1f, 0f], [0f, 1f] })));
+
+using InMemoryVectorStore store = new();
+VectorStoreCollection<string, DocRecord> collection = store.GetCollection<string, DocRecord>("docs");
+await collection.EnsureCollectionExistsAsync();
+
+int upserted = await collection.UpsertEmbeddingFrameAsync(frame, row => new DocRecord
+{
+    Key = frame.GetColumn<string>("Id")[row],
+    Text = frame.GetColumn<string>("Text")[row],
+    Vector = frame.GetColumn<float[]>("Embedding")[row]
+});
+
+List<VectorSearchResult<DocRecord>> nearest = [];
+await foreach (VectorSearchResult<DocRecord> hit in collection.SearchAsync(new ReadOnlyMemory<float>(new[] { 1f, 0f }), 1))
+    nearest.Add(hit);
+
+Console.WriteLine($"{upserted} {nearest.Count}");
+
+sealed class DocRecord
+{
+    [VectorStoreKey]
+    public string Key { get; set; } = string.Empty;
+
+    [VectorStoreData]
+    public string Text { get; set; } = string.Empty;
+
+    [VectorStoreVector(2)]
+    public ReadOnlyMemory<float> Vector { get; set; }
+}
+```
+
 ## Multiple views of the same corpus
 
 The convention above stores one vector per row. That is enough when the text that
