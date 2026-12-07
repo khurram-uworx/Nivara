@@ -553,6 +553,48 @@ public class SerializationTests
         File.Delete(path);
     }
 
+    [Test]
+    public void SaveMergedModel_LoadMergedModel_RoundTripsStateDict()
+    {
+        var path = Path.Combine(TestDir, "merged.nva");
+
+        var a = ReverseGradTensor<float>.FromArray([1.0f, 2.0f, 3.0f, 4.0f], requiresGrad: false);
+        var b = ReverseGradTensor<float>.FromArray([5.0f, 6.0f], requiresGrad: false);
+        var state = new Dictionary<string, ReverseGradTensor<float>>
+        {
+            ["w0"] = a,
+            ["w1"] = b
+        };
+
+        ModelSerializer.SaveMergedModel(state, path, baseModelId: "test-model", sourceAdapter: "adapter.nva");
+        var loaded = ModelSerializer.LoadMergedModel<float>(path);
+
+        Assert.That(loaded.BaseModelId, Is.EqualTo("test-model"));
+        Assert.That(loaded.SourceAdapter, Is.EqualTo("adapter.nva"));
+        Assert.That(loaded.StateDict.Count, Is.EqualTo(2));
+        Assert.That(System.Linq.Enumerable.ToArray(loaded.StateDict["w0"].Data), Is.EqualTo(new[] { 1.0f, 2.0f, 3.0f, 4.0f }));
+        Assert.That(System.Linq.Enumerable.ToArray(loaded.StateDict["w1"].Data), Is.EqualTo(new[] { 5.0f, 6.0f }));
+
+        File.Delete(path);
+    }
+
+    [Test]
+    public void LoadMergedModel_WrongKind_ThrowsActionableError()
+    {
+        var path = Path.Combine(TestDir, "wrong_kind_merged.nva");
+        var payload = new byte[] { 0, 0, 128, 63 };
+        var manifest = "{" +
+            "\"format\":\"nivara\",\"kind\":\"checkpoint\",\"version\":1,\"baseModelId\":\"m\",\"dtype\":\"Single\",\"tensors\":[" +
+            "{\"name\":\"w\",\"dtype\":\"Single\",\"shape\":[1],\"block\":{\"offset\":0,\"length\":4,\"encoding\":\"float32\",\"compression\":\"none\",\"checksum\":\"0f0e2d2e\"}}" +
+            "]}";
+        File.WriteAllBytes(path, MakeEnvelope(manifest, payload));
+
+        var ex = Assert.Throws<InvalidOperationException>(() => ModelSerializer.LoadMergedModel<float>(path));
+        Assert.That(ex!.Message, Does.Contain("kind").IgnoreCase);
+
+        File.Delete(path);
+    }
+
     static byte[] MakeEnvelope(string manifestJson, byte[]? payload = null)
     {
         var manifest = System.Text.Encoding.UTF8.GetBytes(manifestJson);

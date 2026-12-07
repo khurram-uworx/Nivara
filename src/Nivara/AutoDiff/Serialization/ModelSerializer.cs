@@ -152,10 +152,10 @@ public static class ModelSerializer
         };
     }
 
-    static void WriteManifest(string path, (CheckpointManifest Manifest, byte[] Payload) built)
+    static void WriteManifest<TManifest>(string path, (TManifest Manifest, byte[] Payload) built)
     {
         using var ms = new MemoryStream();
-        NivaraArtifactFormat.WriteEnvelope(ms, built.Manifest, built.Payload);
+        NivaraArtifactFormat.WriteEnvelope(ms, built.Manifest!, built.Payload);
         File.WriteAllBytes(path, ms.ToArray());
     }
 
@@ -467,6 +467,180 @@ public static class ModelSerializer
         var bytes = NivaraArtifactFormat.ReadBlock(payload, block, verifyChecksum: true, source, $"{kind} '{name}'");
         return NivaraArtifactFormat.DeserializeTensorValues<T>(bytes, length, $"{kind} '{name}'", source);
     }
+
+    /// <summary>
+    /// Saves a merged model state dict as a canonical merged-model artifact (kind <c>merged_model</c>, version 1).
+    /// </summary>
+    /// <param name="stateDict">Merged model tensors keyed by parameter name.</param>
+    /// <param name="path">Destination file path.</param>
+    /// <param name="baseModelId">Base model identifier.</param>
+    /// <param name="sourceAdapter">Optional source adapter identifier/path used to produce the merge.</param>
+    /// <param name="metadata">Optional metadata.</param>
+    public static void SaveMergedModel<T>(
+        IReadOnlyDictionary<string, ReverseGradTensor<T>> stateDict,
+        string path,
+        string baseModelId,
+        string? sourceAdapter = null,
+        Dictionary<string, object>? metadata = null) where T : struct, IFloatingPointIeee754<T>
+    {
+        ArgumentNullException.ThrowIfNull(stateDict);
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentException.ThrowIfNullOrWhiteSpace(baseModelId);
+
+        var built = BuildMergedModelManifest(stateDict, baseModelId, sourceAdapter, metadata);
+        WriteManifest(path, built);
+    }
+
+    /// <summary>
+    /// Loads a merged-model artifact (kind <c>merged_model</c>, version 1).
+    /// </summary>
+    /// <param name="path">Artifact file path.</param>
+    /// <returns>The loaded merged model artifact.</returns>
+    public static MergedModelArtifact<T> LoadMergedModel<T>(string path) where T : struct, IFloatingPointIeee754<T>
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (!File.Exists(path))
+            throw new FileNotFoundException($"Merged model file not found: {path}", path);
+
+        var bytes = File.ReadAllBytes(path);
+        using var ms = new MemoryStream(bytes);
+        var envelope = NivaraArtifactFormat.ReadEnvelope<MergedModelManifest>(ms, path, "merged_model");
+        var manifest = envelope.Manifest ?? throw NivaraArtifactFormat.Corrupt(path, "Manifest is missing.");
+        ValidateMergedModelManifest<T>(manifest, path);
+
+        var tensors = new Dictionary<string, ReverseGradTensor<T>>(manifest.Tensors!.Count, StringComparer.Ordinal);
+        foreach (var entry in manifest.Tensors!)
+        {
+            if (entry.Name is null)
+                throw NivaraArtifactFormat.Corrupt(path, "Merged model tensor name is missing.");
+            if (tensors.ContainsKey(entry.Name))
+                throw NivaraArtifactFormat.Corrupt(path, $"Duplicate merged model tensor '{entry.Name}'.");
+
+            tensors[entry.Name] = DeserializeTensor<T>(entry.Name, entry.DType!, entry.Shape, entry.Block!, envelope.Payload, path, requiresGrad: false);
+        }
+
+        return new MergedModelArtifact<T>(
+            baseModelId: manifest.BaseModelId!,
+            sourceAdapter: manifest.SourceAdapter,
+            modelDType: manifest.ModelDType!,
+            metadata: manifest.Metadata,
+            stateDict: tensors);
+    }
+
+    static (MergedModelManifest Manifest, byte[] Payload) BuildMergedModelManifest<T>(
+        IReadOnlyDictionary<string, ReverseGradTensor<T>> stateDict,
+        string baseModelId,
+        string? sourceAdapter,
+        Dictionary<string, object>? metadata) where T : struct, IFloatingPointIeee754<T>
+    {
+        var payload = new List<byte>();
+        var tensors = new List<CheckpointParameterManifest>(stateDict.Count);
+
+        foreach (var (name, tensor) in stateDict)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
+            if (tensor is null)
+                throw new InvalidOperationException($"Merged model tensor '{name}' is null.");
+
+            var entry = CreateParameterManifest(name, tensor, role: "parameter", payload);
+            entry.RequiresGrad = false;
+            tensors.Add(entry);
+        }
+
+        return (new MergedModelManifest
+        {
+            Format = NivaraArtifactFormat.FormatName,
+            Kind = "merged_model",
+            Version = NivaraArtifactFormat.CurrentVersion,
+            CreatedBy = "Nivara.ModelSerializer",
+            BaseModelId = baseModelId,
+            SourceAdapter = sourceAdapter,
+            ModelDType = typeof(T).Name,
+            Metadata = metadata,
+            Tensors = tensors
+        }, payload.ToArray());
+    }
+
+    static void ValidateMergedModelManifest<T>(MergedModelManifest manifest, string source) where T : struct
+    {
+        var expectedDType = typeof(T).Name;
+        NivaraArtifactFormat.ValidateCommonEnvelope(manifest.Format, manifest.Kind, manifest.Version, expectedKind: "merged_model", source);
+        if (string.IsNullOrWhiteSpace(manifest.BaseModelId))
+            throw NivaraArtifactFormat.Corrupt(source, "Merged model baseModelId is missing.");
+        if (string.IsNullOrWhiteSpace(manifest.ModelDType))
+            throw NivaraArtifactFormat.Corrupt(source, "Merged model modelDType is missing.");
+        if (!string.Equals(manifest.ModelDType, expectedDType, StringComparison.Ordinal))
+            throw NivaraArtifactFormat.Corrupt(source, $"Merged model dtype '{manifest.ModelDType}' does not match requested type '{expectedDType}'.");
+
+        if (manifest.Tensors is null)
+            throw NivaraArtifactFormat.Corrupt(source, "Merged model tensors are missing.");
+
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in manifest.Tensors)
+        {
+            if (entry is null)
+                throw NivaraArtifactFormat.Corrupt(source, "Merged model tensor entry is null.");
+            if (string.IsNullOrWhiteSpace(entry.Name))
+                throw NivaraArtifactFormat.Corrupt(source, "Merged model tensor entry is missing a name.");
+            NivaraArtifactFormat.ValidateDType(entry.Name, entry.DType, expectedDType, "Merged model tensor", source);
+            _ = NivaraArtifactFormat.GetElementCount(entry.Name, entry.Shape, source);
+            if (entry.Block is null)
+                throw NivaraArtifactFormat.Corrupt(source, $"Merged model tensor '{entry.Name}' is missing data block.");
+            NivaraArtifactFormat.ValidateStoredBlockLength(entry.Name, entry.DType!, entry.Shape, entry.Block, source);
+            if (!names.Add(entry.Name!))
+                throw NivaraArtifactFormat.Corrupt(source, $"Duplicate merged model tensor '{entry.Name}'.");
+        }
+    }
+}
+
+/// <summary>
+/// A merged-model artifact loaded by <see cref="ModelSerializer.LoadMergedModel{T}"/>.
+/// </summary>
+public sealed class MergedModelArtifact<T> where T : struct, IFloatingPointIeee754<T>
+{
+    /// <summary>Creates a merged model artifact.</summary>
+    public MergedModelArtifact(
+        string baseModelId,
+        string? sourceAdapter,
+        string modelDType,
+        Dictionary<string, object>? metadata,
+        Dictionary<string, ReverseGradTensor<T>> stateDict)
+    {
+        BaseModelId = baseModelId;
+        SourceAdapter = sourceAdapter;
+        ModelDType = modelDType;
+        Metadata = metadata;
+        StateDict = stateDict;
+    }
+
+    /// <summary>Gets the base model identifier.</summary>
+    public string BaseModelId { get; }
+
+    /// <summary>Gets the source adapter identifier/path, when present.</summary>
+    public string? SourceAdapter { get; }
+
+    /// <summary>Gets the recorded model dtype name.</summary>
+    public string ModelDType { get; }
+
+    /// <summary>Gets optional metadata.</summary>
+    public Dictionary<string, object>? Metadata { get; }
+
+    /// <summary>Gets merged model tensors keyed by parameter name.</summary>
+    public Dictionary<string, ReverseGradTensor<T>> StateDict { get; }
+}
+
+internal sealed class MergedModelManifest
+{
+    public string? Format { get; set; }
+    public string? Kind { get; set; }
+    public int Version { get; set; }
+    public string? CreatedBy { get; set; }
+    public string? BaseModelId { get; set; }
+    public string? SourceAdapter { get; set; }
+    [JsonPropertyName("dtype")]
+    public string? ModelDType { get; set; }
+    public Dictionary<string, object>? Metadata { get; set; }
+    public List<CheckpointParameterManifest>? Tensors { get; set; }
 }
 
 internal sealed class CheckpointManifest

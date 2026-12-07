@@ -193,18 +193,26 @@ internal static class NivaraArtifactFormat
 
     internal static string ToDTypeName<T>() where T : struct => typeof(T).Name;
 
-    internal static bool IsSupportedDType(string? dtype) =>
-        dtype is "Single" or "Double" or "Half" or "BFloat16";
+    internal static bool IsSupportedDType(string? dtype) => NormalizeDType(dtype) is not null;
+
+    internal static string? NormalizeDType(string? dtype) => dtype switch
+    {
+        "Single" or "float32" => "float32",
+        "Double" or "float64" => "float64",
+        "Half" or "float16" => "float16",
+        "BFloat16" or "bfloat16" => "bfloat16",
+        _ => null
+    };
 
     internal static int GetElementSize(string dtype, string? source, string context)
     {
-        return dtype switch
+        return NormalizeDType(dtype) switch
         {
-            "Single" => sizeof(float),
-            "Double" => sizeof(double),
-            "Half" => 2,
-            "BFloat16" => 2,
-            _ => throw Corrupt(source, $"Unsupported dtype '{dtype}' for {context}. Supported dtypes: Single, Double, Half, BFloat16.")
+            "float32" => sizeof(float),
+            "float64" => sizeof(double),
+            "float16" => 2,
+            "bfloat16" => 2,
+            _ => throw Corrupt(source, $"Unsupported dtype '{dtype}' for {context}. Supported dtypes: float32, float64, float16, bfloat16.")
         };
     }
 
