@@ -1,6 +1,11 @@
 # Nivara I/O & Serialization Plan (frames, weights, models)
 
-**Status:** P0 spec LOCKED (2026-12-07, #1689; `khurram/1689`) · **Scope:** one cohesive, versioned serialization system for Nivara frame data and for AutoDiff/model/adapter/checkpoint state, plus interop (SafeTensors/Arrow/Parquet/CSV/JSON/optional NPZ). **Related:** `docs/SAFETENSORS.md`, `docs/AUTODIFF.md`, `docs/LORA.md`, `docs/STREAMING.md`, `docs/EMBEDDINGS.md`, `docs/adr/001-autodiff-nonnullable-domain.md`, `docs/adr/007-byte-wise-null-mask-fast-path.md`, `docs/adr/012-native-training-mixed-precision-contract.md`, AGENTS.md “Known Issues & Follow-ups”. **GitHub issues:** #1689 (P0 spec), #1695 (P1 Parquet null fix), #1692 (P2 SafeTensors writer), #1693 (P3 model artifact + LoRA load/merge/save), #1690 (P4 .nvr frame format), #1691/#1694 (P5 optional interop/export).
+**Status:** P0 spec LOCKED (2026-12-07, #1689; `khurram/1689`) · **Scope:** one cohesive, versioned serialization system for Nivara frame data and for AutoDiff/model/adapter/checkpoint state, plus interop (SafeTensors/Arrow/Parquet/CSV/JSON/optional NPZ). **Related:** `docs/SAFETENSORS.md`, `docs/AUTODIFF.md`, `docs/LORA.md`, `docs/STREAMING.md`, `docs/EMBEDDINGS.md`, `docs/adr/001-autodiff-nonnullable-domain.md`, `docs/adr/007-byte-wise-null-mask-fast-path.md`, `docs/adr/012-native-training-mixed-precision-contract.md`, AGENTS.md “Known Issues & Follow-ups”. **GitHub issues:** #1689 (P0 spec), #1695 (P1 Parquet null fix), #1692 (P2 SafeTensors writer), #1693 (P3 model artifact + LoRA load/merge/save), #1690 (P4 .nvz frame format), #1691/#1694 (P5 optional interop/export).
+
+**Implementation amendments (2026-12-07, #1690, owner decision):**
+- **Frame placement:** the `.nvz` frame format is BCL-only (no third-party packages), so it lives in the core `Nivara` package (`src/Nivara/IO/`, namespace `Nivara.IO`) rather than `Nivara.Extensions.IO`. Public method names remain as locked (`SaveNivara`/`LoadNivara`/`ScanNivaraAsQueryFrame`, `NivaraWriteOptions`/`NivaraReadOptions`). This supersedes §4.5's frame placement line for P4; keep Extensions as the home only for third-party-backed formats.
+- **Canonical extension:** `.nvz` (Nivara zipped/compressed block payload; analogy to NumPy `.npz` naming). The envelope is **not** a ZIP archive — it is the locked Nivara manifest+payload envelope with per-block compression. Content is identified by envelope+manifest, not extension.
+- **Compression APIs:** on .NET 11, prefer BCL streamless span APIs where practical (`BrotliEncoder.TryCompress`/`BrotliDecoder.TryDecompress`, `BrotliEncoder.GetMaxCompressedLength`; also Deflate/ZLib/GZip encoder/decoder span APIs exist). `BrotliStream` remains acceptable/correct. Keep compression choice BCL-only (`none|brotli` for v1).
 
 This plan is the single I/O roadmap. It solves two real problems together:
 
@@ -75,9 +80,9 @@ All Nivara-owned binary artifacts use the same envelope (SafeTensors-shaped, .NE
 - **Compression:** per block, BCL-only. `compression` = `none` | `brotli`. Default for persisted artifacts: `brotli` (CompressionLevel configurable; default `SmallestSize` for cold artifacts, `Fastest` allowed). `none` required for debug and for future mmap-friendly payloads. No third-party codecs.
 - **Alignment/padding:** no hidden padding requirements beyond what block offsets/lengths declare; writers may align blocks to 8 bytes for convenience (not required by v1). Readers rely on offsets/lengths, not alignment guesses.
 
-### 4.2 Frame artifact (`.nvr`, `kind="frame"`) (LOCKED)
+### 4.2 Frame artifact (`.nvz`, `kind="frame"`) (LOCKED)
 
-- **File extension:** `.nvr` (canonical). Content is identified by envelope+manifest, not extension.
+- **File extension:** `.nvz` (canonical). Content is identified by envelope+manifest, not extension. The file is not a ZIP archive; it uses the Nivara envelope with per-block compression.
 - **Manifest fields:** `rowCount` (u64), `rowGroups` (array), `columns` (ordered array). Column order is semantic.
   - `columns[]`: `{ "name": string, "typeCode": string, "nullable": bool }`.
   - `rowGroups[]`: `{ "rowCount": u64, "columns": { "<name>": { "valueBlock": <blockRef>, "validityBlock": <blockRef|null>, "offsetsBlock": <blockRef|null>, "valueCount": <u64> } } }`. `valueCount == rowCount` for fixed-width/struct columns; for string columns it equals rowCount (offsets has rowCount+1 entries).
@@ -103,7 +108,7 @@ All Nivara-owned binary artifacts use the same envelope (SafeTensors-shaped, .NE
 | `string_utf8` | `string` | `offsetsBlock` + `valueBlock` (see below) |
 
 - **String encoding:** UTF-8 bytes in `valueBlock`; `offsetsBlock` is `u32` LE (`rowCount + 1` entries) for row groups where total byte length < 4 GiB, else `u64` LE (writer chooses; manifest/entry encoding declares `offsets_u32` or `offsets_u64`). Offsets are monotonically non-decreasing, `offsets[0] == 0`, `offsets[n] == valueBlockLength`. Value for row `i` is bytes `[offsets[i], offsets[i+1])`. **Null is not empty string:** null rows are marked by validity and their span length must be 0.
-- **Validity (LOCKED, industry-aligned):** bit-packed, LSB-first within each byte, one bit per logical value, **`1 = valid, 0 = null`** (Arrow/Parquet polarity). A validity block is present only when the column chunk is nullable AND contains at least one null; otherwise `validityBlock` is `null`/absent (meaning all valid). On read, absent validity => no nulls. Writer must not emit an all-valid validity block. Core in-memory keeps ADR-007 (`true = null`, byte-wise `bool[]`, absent when no nulls); conversion happens at the `.nvr` boundary.
+- **Validity (LOCKED, industry-aligned):** bit-packed, LSB-first within each byte, one bit per logical value, **`1 = valid, 0 = null`** (Arrow/Parquet polarity). A validity block is present only when the column chunk is nullable AND contains at least one null; otherwise `validityBlock` is `null`/absent (meaning all valid). On read, absent validity => no nulls. Writer must not emit an all-valid validity block. Core in-memory keeps ADR-007 (`true = null`, byte-wise `bool[]`, absent when no nulls); conversion happens at the `.nvz` boundary.
 - **Null semantics:** round-trip exact. Null mask membership is preserved independent of data bytes; for fixed-width null slots writer should write zero-filled bytes (deterministic), reader must ignore value bytes where null.
 - **Scan/lazy:** `ScanNivaraAsQueryFrame` reads manifest, validates schema early, then streams row groups/selected columns on demand. Scan errors include source/path and operation context. No full-file materialization required.
 
@@ -142,7 +147,7 @@ Manifest (v1) aligns with ADR-012:
 
 Small, .NET-idiomatic, consistent with existing Nivara I/O. Public APIs require XML docs. No sample-local ownership of supported contracts.
 
-#### Frame (`Nivara.Extensions.IO`, BCL-only)
+#### Frame (core `Nivara` / `Nivara.IO`, BCL-only) *(amended 2026-12-07 for #1690: BCL-only => core; see top amendment)*
 - `NivaraFrameIOExtensions`:
   - `SaveNivara(this NivaraFrame frame, string filePath, NivaraWriteOptions? options = null)`
   - `SaveNivaraAsync(this NivaraFrame frame, string filePath, NivaraWriteOptions? options = null, CancellationToken cancellationToken = default)`
@@ -167,7 +172,7 @@ Small, .NET-idiomatic, consistent with existing Nivara I/O. Public APIs require 
 
 ### 4.6 v1 scope lock (LOCKED)
 
-- **v1 (must):** Nivara-native adapter/model artifact load/apply/merge/save for .NET apps (CPU+Silk) + SafeTensors weight/tensor writer for interop. Frame `.nvr`/scan as P4. Parquet nullable-value-type null fix as P1.
+- **v1 (must):** Nivara-native adapter/model artifact load/apply/merge/save for .NET apps (CPU+Silk) + SafeTensors weight/tensor writer for interop. Frame `.nvz`/scan as P4. Parquet nullable-value-type null fix as P1.
 - **P5 (deferred, not v1 acceptance):** PEFT-compatible adapter export (scoped mapping), NPZ numeric interop, VectorData sink/source integration. PEFT export is limited to Llama-family projection naming/layout Nivara supports; non-goals documented.
 
 ## 5. The “use later in .NET” contract (problem-solution)
@@ -219,7 +224,7 @@ Small, .NET-idiomatic, consistent with existing Nivara I/O. Public APIs require 
 
 **Exit criteria:** base+adapter bundle loads in CPU and Silk via supported APIs; CPU merge+save produces runnable merged model; no base64; LoRA “use later in .NET app” documented with one canonical path.
 
-### P4 — Canonical frame format (`.nvr`) (#1690)
+### P4 — Canonical frame format (`.nvz`) (#1690)
 - Implement writer/reader (sync+async+stream), chunked row-groups, per-column compression, validity packing (`1=valid`), type-code encodings per section 4.2.
 - Implement `ScanNivaraAsQueryFrame`.
 - Round-trip tests per dtype, nulls (incl. nullable value types), empty/sliced/chunked/large frames, corrupt input, unsupported type.
@@ -258,7 +263,7 @@ Small, .NET-idiomatic, consistent with existing Nivara I/O. Public APIs require 
 
 ## 10. Bottom line
 
-The deliverable is not “a new format”. It is a single Nivara serialization system: **fix Parquet nulls + SafeTensors write + binary checkpoint/adapter artifacts with a supported CPU/Silk load-merge-save path + Nivara-native `.nvr` frames + optional numeric interop**. The first milestone that proves value is P1-P3: a fine-tuned adapter saved as a compact canonical artifact that any .NET app can load (CPU or Silk), merge for CPU deployment, or export via SafeTensors — without copying sample-local code. **No legacy JSON+base64 compat** (low adoption, correction first).
+The deliverable is not “a new format”. It is a single Nivara serialization system: **fix Parquet nulls + SafeTensors write + binary checkpoint/adapter artifacts with a supported CPU/Silk load-merge-save path + Nivara-native `.nvz` frames + optional numeric interop**. The first milestone that proves value is P1-P3: a fine-tuned adapter saved as a compact canonical artifact that any .NET app can load (CPU or Silk), merge for CPU deployment, or export via SafeTensors — without copying sample-local code. **No legacy JSON+base64 compat** (low adoption, correction first).
 
 ## References
 
