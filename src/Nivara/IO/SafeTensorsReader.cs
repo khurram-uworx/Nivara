@@ -5,12 +5,12 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 
-namespace Nivara.AI;
+namespace Nivara.IO;
 
 /// <summary>
-/// Represents safe tensors loader.
+/// Reads SafeTensors tensor bundles.
 /// </summary>
-public static class SafeTensorsLoader
+public static class SafeTensorsReader
 {
     /// <summary>
     /// Loads a safetensors file into F32 tensors. The file is memory-mapped and read on demand
@@ -123,7 +123,7 @@ public static class SafeTensorsLoader
 
     /// <summary>
     /// Widens raw BF16 bit patterns to float32. BF16 is the high 16 bits of float32, so the
-    /// widening is a pure left-shift by 16 of the bit pattern — SIMD-over
+    /// widening is a pure left-shift by 16 of the bit pattern - SIMD-over
     /// <c>Vector&lt;ushort&gt;</c> (hardware-accelerated) via WidenLower/Upper + shift, with a
     /// scalar tail for the remainder. Element count must match.
     /// </summary>
@@ -203,7 +203,7 @@ public static class SafeTensorsLoader
             int expectedBytes = elementCount * elementSize;
             if (byteLength != expectedBytes)
                 throw new InvalidDataException(
-                    $"Tensor '{name}': expected {expectedBytes} bytes ({elementCount} × {elementSize}), got {byteLength} bytes.");
+                    $"Tensor '{name}': expected {expectedBytes} bytes ({elementCount} x {elementSize}), got {byteLength} bytes.");
 
             entries.Add((name, dtype, shape, begin, end));
         }
@@ -303,10 +303,6 @@ public static class SafeTensorsLoader
         return result;
     }
 
-    // Zero-hop path for the native BF16 read: when the on-disk dtype is BF16 and
-    // the target is BFloat16, the raw 16-bit patterns already *are* the BFloat16
-    // memory layout, so reinterpret the bytes directly. This avoids the generic
-    // ConvertBF16<T> BF16 -> F32 -> BF16 round-trip (lossless, but redundant work).
     static BFloat16[] ConvertBF16ToBFloat16(ReadOnlySpan<byte> bytes)
     {
         var src = MemoryMarshal.Cast<byte, BFloat16>(bytes);

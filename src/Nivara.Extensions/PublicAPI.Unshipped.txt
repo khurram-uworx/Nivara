@@ -1002,8 +1002,6 @@ Nivara.AI.OpenModernBertSession
 Nivara.AI.OpenModernBertSessionBf16
 Nivara.AI.OpenModernBertSessionFp16
 Nivara.AI.PartialEmbeddingRepair
-Nivara.AI.SafeTensorsLoader
-Nivara.AI.SafeTensorsLoader.MappedFileReader<TResult>
 Nivara.AI.StateDictLoader
 Nivara.Extensions.Blas.BlasOptions
 Nivara.Extensions.Blas.BlasOptions.BlasOptions() -> void
@@ -2412,13 +2410,6 @@ static Nivara.AI.NivaraEmbeddingExtensions.ToEmbeddingFrame(this Nivara.NivaraFr
 static Nivara.AI.NivaraEmbeddingExtensions.ToEmbeddingMatrix(this Nivara.NivaraFrame! frame, string! embeddingColumnName = "Embedding", string! columnPrefix = "E", int? dimension = null) -> Nivara.NivaraFrame!
 static Nivara.AI.NivaraEmbeddingExtensions.ToGeneratedEmbeddings(this Nivara.NivaraFrame! frame, string! embeddingColumnName = "Embedding", Nivara.AI.NullEmbeddingReplacement? nullReplacement = null, int? dimension = null) -> Microsoft.Extensions.AI.GeneratedEmbeddings<Microsoft.Extensions.AI.Embedding<float>!>!
 static Nivara.AI.NivaraEmbeddingExtensions.ToNivaraFrame(this Microsoft.Extensions.AI.GeneratedEmbeddings<Microsoft.Extensions.AI.Embedding<float>!>! generated, string! embeddingColumnName = "Embedding", string? idColumnName = null, System.Collections.Generic.IEnumerable<object!>? ids = null) -> Nivara.NivaraFrame!
-static Nivara.AI.SafeTensorsLoader.Read(byte[]! bytes) -> System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>!
-static Nivara.AI.SafeTensorsLoader.Read(string! path) -> System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>!
-static Nivara.AI.SafeTensorsLoader.Read<T>(byte[]! bytes) -> System.Collections.Generic.Dictionary<string!, (T[]! Data, int[]! Shape)>!
-static Nivara.AI.SafeTensorsLoader.Read<T>(string! path) -> System.Collections.Generic.Dictionary<string!, (T[]! Data, int[]! Shape)>!
-static Nivara.AI.SafeTensorsLoader.ReadDtypes(byte[]! bytes) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
-static Nivara.AI.SafeTensorsLoader.ReadDtypes(string! path) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
-static Nivara.AI.SafeTensorsLoader.WidenBf16ToF32(System.ReadOnlySpan<ushort> source, System.Span<float> destination) -> void
 static Nivara.AI.StateDictLoader.LoadEmbed<TModel, TWeight>(Nivara.AutoDiff.Nn.Embedding<TModel, TWeight>! embed, System.Collections.Generic.Dictionary<string!, (TWeight[]! Data, int[]! Shape)>! tensors, string! key) -> void
 static Nivara.AI.StateDictLoader.LoadEmbed<TModel, TWeight>(Nivara.AutoDiff.Nn.Embedding<TModel>! embed, System.Collections.Generic.Dictionary<string!, (TWeight[]! Data, int[]! Shape)>! tensors, string! key) -> void
 static Nivara.AI.StateDictLoader.LoadEmbedWidened<TModel, TWeight>(Nivara.AutoDiff.Nn.Embedding<TModel, TModel>! embed, System.Collections.Generic.Dictionary<string!, (TWeight[]! Data, int[]! Shape)>! tensors, string! key) -> void
@@ -2589,7 +2580,6 @@ virtual Nivara.AI.OpenModernBertSession.Invoke(Nivara.AI.ModernBertConfig! confi
 virtual Nivara.AI.OpenModernBertSessionBf16.Invoke(Nivara.AI.ModernBertConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors) -> Nivara.AI.IModernBertGpuSession!
 virtual Nivara.AI.OpenModernBertSessionFp16.Invoke(Nivara.AI.ModernBertConfig! config, System.Collections.Generic.Dictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors) -> Nivara.AI.IModernBertGpuSession!
 virtual Nivara.AI.PartialEmbeddingRepair.Invoke(int rowIndex, float[]! values, int[]! nullDimensions) -> float[]?
-virtual Nivara.AI.SafeTensorsLoader.MappedFileReader<TResult>.Invoke(System.ReadOnlySpan<byte> buffer) -> TResult
 Nivara.AI.EmbeddingGemma2TextConfig.HiddenSizePerLayerInput.get -> int
 Nivara.AI.EmbeddingGemma2TextConfig.HiddenSizePerLayerInput.init -> void
 Nivara.AI.EmbeddingGemma2CpuSession

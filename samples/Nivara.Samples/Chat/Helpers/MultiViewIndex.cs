@@ -1,3 +1,4 @@
+using Microsoft.Extensions.AI;
 using Nivara;
 using Nivara.AI;
 using Nivara.Samples;
@@ -22,7 +23,8 @@ public sealed class MultiViewIndex : IDisposable
         (ViewSpace.Code, "VectorCode")
     ];
 
-    readonly MiniLMEmbedder.Handle embedder;
+    readonly IEmbeddingGenerator<string, Embedding<float>> generator;
+    readonly EmbedderInfo embedderInfo;
     readonly List<MultiViewChunk> chunks;
     readonly NivaraFrame metadata;
     readonly MultiViewMatrices matrices;
@@ -32,14 +34,16 @@ public sealed class MultiViewIndex : IDisposable
     public bool FromCache { get; }
 
     MultiViewIndex(
-        MiniLMEmbedder.Handle embedder,
+        IEmbeddingGenerator<string, Embedding<float>> generator,
+        EmbedderInfo embedderInfo,
         List<MultiViewChunk> chunks,
         NivaraFrame metadata,
         MultiViewMatrices matrices,
         CorpusIdentity corpusIdentity,
         bool fromCache = false)
     {
-        this.embedder = embedder;
+        this.generator = generator;
+        this.embedderInfo = embedderInfo;
         this.chunks = chunks;
         this.metadata = metadata;
         this.matrices = matrices;
@@ -51,7 +55,7 @@ public sealed class MultiViewIndex : IDisposable
     public CorpusIdentity Identity => CorpusIdentity;
 
     /// <summary>Embedding dimension of the loaded model.</summary>
-    public int Dimension => embedder.Dimension;
+    public int Dimension => embedderInfo.Dimension;
 
     /// <summary>Whether retrieval runs over the convention frame/matrices (always true for multi-view).</summary>
     public bool UseFrame => true;
@@ -81,64 +85,64 @@ public sealed class MultiViewIndex : IDisposable
     /// Embeds <paramref name="query"/>, throwing instead of returning null when the embedder fails.
     /// </summary>
     /// <remarks>
-    /// <see cref="Retrieve"/> swallows the failure deliberately: an interactive search with no query
+    /// <see cref="RetrieveAsync"/> swallows the failure deliberately: an interactive search with no query
     /// vector is just an empty result. Training and evaluation cannot do that, because scoring nothing
     /// still produces a plausible-looking metric, so they use this method and fail loudly.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     /// The embedder threw, returned null, or returned a vector of the wrong dimension.
     /// </exception>
-    public float[] EmbedQuery(string query)
+    public async Task<float[]> EmbedQueryAsync(string query, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(query);
 
         float[]? vector;
         try
         {
-            vector = embedder.Embed(query);
+            var generated = await generator.GenerateAsync([query], cancellationToken: ct).ConfigureAwait(false);
+            vector = generated.FirstOrDefault()?.Vector.ToArray();
         }
         catch (Exception ex)
         {
             throw new InvalidOperationException($"Failed to embed the query '{query}'.", ex);
         }
 
-        if (vector is null || vector.Length != embedder.Dimension)
+        if (vector is null || vector.Length != embedderInfo.Dimension)
         {
             throw new InvalidOperationException(
                 $"Embedding the query '{query}' returned {(vector is null ? "null" : $"{vector.Length} dimensions")}; " +
-                $"expected {embedder.Dimension}.");
+                $"expected {embedderInfo.Dimension}.");
         }
 
         return vector;
     }
 
     /// <summary>
-    /// Loads MiniLM, chunks the corpus, then loads or builds the multi-view cache. Returns
+    /// Synchronous wrapper for callers that are not yet async. Prefer <see cref="EmbedQueryAsync"/>.
+    /// </summary>
+    public float[] EmbedQuery(string query)
+        => EmbedQueryAsync(query).GetAwaiter().GetResult();
+
+    /// <summary>
+    /// Loads the selected embedder, chunks the corpus, then loads or builds the multi-view cache. Returns
     /// <see langword="null"/> after printing the reason when the model or corpus is missing.
     /// </summary>
     public static async Task<MultiViewIndex?> BuildAsync(ModeContext ctx, CancellationToken ct = default)
     {
-        var minilmDir = Path.Combine(SampleRepoPaths.GetRepoRoot(), "samples", "data", "minilm");
-        if (!Directory.Exists(minilmDir))
-        {
-            Console.WriteLine($"MiniLM model not found at: {minilmDir}");
-            Console.WriteLine("Download model files (model.safetensors, config.json, vocab.txt) to that directory.");
-            return null;
-        }
+        var (generator, embedderInfo) = ResolveEmbedder(ctx);
 
-        Console.WriteLine("Loading MiniLM embedding model...");
+        Console.WriteLine($"Loading embedding model ({embedderInfo.DisplayName})...");
         var sw = Stopwatch.StartNew();
-        var embedder = MiniLMEmbedder.Create(minilmDir, ctx.UseSilk);
         sw.Stop();
-        Console.WriteLine($"  Backend:    {(ctx.UseSilk ? "Silk (OpenCL)" : "CPU")}");
-        Console.WriteLine($"  Dimensions: {embedder.Dimension}");
+        Console.WriteLine($"  Backend:    {embedderInfo.Backend}");
+        Console.WriteLine($"  Dimensions: {embedderInfo.Dimension}");
         BackendMatrixPrinter.Print(new BackendMatrix(
-            new ComponentBackend("embeddings", ctx.UseSilk ? "Silk (OpenCL)" : "CPU", "F32"),
+            new ComponentBackend("embeddings", embedderInfo.DisplayName, "F32"),
             new ComponentBackend("llm", "not used", "n/a"),
             [],
             new ComponentBackend("laya-encoder", "not used", "n/a"),
             new ComponentBackend("laya-head-training", "not used", "n/a")));
-        Console.WriteLine($"  Loaded in:  {sw.ElapsedMilliseconds} ms\n");
+        Console.WriteLine($"  Model dir:  {embedderInfo.ModelDir}\n");
 
         var repoRoot = SampleRepoPaths.GetRepoRoot();
         var resolvedDocsDir = ctx.DocsDir ?? Path.Combine(repoRoot, "docs");
@@ -148,16 +152,16 @@ public sealed class MultiViewIndex : IDisposable
         if (mdFiles.Length == 0)
         {
             Console.WriteLine($"No markdown files found in {resolvedDocsDir}");
-            embedder.Dispose();
+            (generator as IDisposable)?.Dispose();
             return null;
         }
 
         try
         {
-            var indexPath = MultiViewIndexCache.ResolvePath(ctx, resolvedDocsDir);
+            var indexPath = MultiViewIndexCache.ResolvePath(ctx, resolvedDocsDir, embedderInfo);
             var useCache = !ctx.NoCache;
             bool cacheHit = useCache && !ctx.Rebuild &&
-                MultiViewIndexCache.IsValid(indexPath, resolvedDocsDir, mdFiles.ToList(), ctx.UseSilk, ctx.ChunkSize, embedder.Dimension);
+                MultiViewIndexCache.IsValid(indexPath, resolvedDocsDir, mdFiles.ToList(), embedderInfo, ctx.ChunkSize);
 
             List<MultiViewChunk> chunks;
             float[]?[] content;
@@ -191,7 +195,7 @@ public sealed class MultiViewIndex : IDisposable
                 if (chunks.Count == 0)
                 {
                     Console.WriteLine($"No multi-view chunks could be produced from {resolvedDocsDir}");
-                    embedder.Dispose();
+                    (generator as IDisposable)?.Dispose();
                     return null;
                 }
 
@@ -211,7 +215,7 @@ public sealed class MultiViewIndex : IDisposable
 
                 Console.WriteLine($"  {texts.Count} unique view texts after deduplication (from {chunks.Count * 4} slots).");
                 sw.Restart();
-                var vectors = EmbedAll(embedder, texts, Math.Max(1, ctx.BatchSize));
+                var vectors = await EmbedAllAsync(generator, texts, Math.Max(1, ctx.BatchSize), ct).ConfigureAwait(false);
                 content = Expand(vectors, contentIndexes);
                 title = Expand(vectors, titleIndexes);
                 section = Expand(vectors, sectionIndexes);
@@ -221,14 +225,14 @@ public sealed class MultiViewIndex : IDisposable
             }
 
             var metadata = MultiViewScoring.BuildFrame(chunks, content, title, section, code);
-            var matrices = MultiViewMatrices.Create(metadata, embedder.Dimension);
+            var matrices = MultiViewMatrices.Create(metadata, embedderInfo.Dimension);
 
             if (!cacheHit && useCache)
             {
                 try
                 {
                     if (MultiViewIndexCache.TrySave(
-                        indexPath, metadata, matrices, resolvedDocsDir, mdFiles.ToList(), ctx.UseSilk, embedder.Dimension, ctx.ChunkSize))
+                        indexPath, metadata, matrices, resolvedDocsDir, mdFiles.ToList(), embedderInfo, ctx.ChunkSize))
                         Console.WriteLine($"Cached multi-view index to {indexPath}");
                     else
                         Console.WriteLine("Cache save skipped: another process is writing the multi-view index.");
@@ -244,7 +248,7 @@ public sealed class MultiViewIndex : IDisposable
                 var mask = NivaraColumn<bool>.Create(chunks.Select(c => c.AclGroup == ctx.AclGroup).ToArray());
                 metadata = metadata.FilterByMask(mask);
                 chunks = [.. chunks.Where(c => c.AclGroup == ctx.AclGroup)];
-                matrices = MultiViewMatrices.Create(metadata, embedder.Dimension);
+                matrices = MultiViewMatrices.Create(metadata, embedderInfo.Dimension);
             }
 
             var contentHash = RagIndexCache.ComputeContentHash(mdFiles, repoRoot);
@@ -258,33 +262,43 @@ public sealed class MultiViewIndex : IDisposable
                 MultiViewIndexCache.ChunkerVersion,
                 ctx.ChunkSize,
                 docsDirRelative,
-                ctx.UseSilk ? "silk" : "cpu",
-                embedder.Dimension);
+                embedderInfo.Backend,
+                embedderInfo.Dimension,
+                embedderInfo.Kind,
+                embedderInfo.ModelId);
 
             Console.WriteLine($"  Corpus:      {identity.FileCount} files, {identity.ChunkCount} chunks, chunker {identity.ChunkerVersion}, chunk size {identity.ChunkSize}");
-            Console.WriteLine($"  Content hash: {identity.ContentHash}  backend: {identity.Backend}  dimension: {identity.Dimension}");
+            Console.WriteLine($"  Content hash: {identity.ContentHash}  backend: {identity.Backend}  dimension: {identity.Dimension}  embedder: {identity.EmbedderKind}");
 
-            return new MultiViewIndex(embedder, chunks, metadata, matrices, identity, cacheHit);
+            return new MultiViewIndex(generator, embedderInfo, chunks, metadata, matrices, identity, cacheHit);
         }
         catch
         {
-            embedder.Dispose();
+            (generator as IDisposable)?.Dispose();
             throw;
         }
     }
 
     /// <summary>Scores the visible chunks for one query and reports how long retrieval took.</summary>
-    public (IReadOnlyList<MultiViewHit> Hits, long ElapsedMs) Retrieve(string query, FusionWeights weights, int topK)
+    public async Task<(IReadOnlyList<MultiViewHit> Hits, long ElapsedMs)> RetrieveAsync(string query, FusionWeights weights, int topK, CancellationToken ct = default)
     {
         var sw = Stopwatch.StartNew();
         float[]? vector = null;
-        try { vector = embedder.Embed(query); }
+        try
+        {
+            var generated = await generator.GenerateAsync([query], cancellationToken: ct).ConfigureAwait(false);
+            vector = generated.FirstOrDefault()?.Vector.ToArray();
+        }
         catch { vector = null; }
 
         var hits = MultiViewScoring.Rank(metadata, matrices, chunks, vector, weights, topK);
         sw.Stop();
         return (hits, sw.ElapsedMilliseconds);
     }
+
+    /// <summary>Synchronous wrapper for callers that are not yet async. Prefer <see cref="RetrieveAsync"/>.</summary>
+    public (IReadOnlyList<MultiViewHit> Hits, long ElapsedMs) Retrieve(string query, FusionWeights weights, int topK)
+        => RetrieveAsync(query, weights, topK).GetAwaiter().GetResult();
 
     /// <summary>Prints the Content-view frame ↔ matrix ↔ GeneratedEmbeddings round-trip diagnostics.</summary>
     public void PrintRoundTrip()
@@ -372,7 +386,15 @@ public sealed class MultiViewIndex : IDisposable
         return files;
     }
 
-    public void Dispose() => embedder.Dispose();
+    public void Dispose() => (generator as IDisposable)?.Dispose();
+
+    static (IEmbeddingGenerator<string, Embedding<float>> Generator, EmbedderInfo Info) ResolveEmbedder(ModeContext ctx)
+    {
+        var args = Environment.GetCommandLineArgs();
+        var embedder = SampleArgs.Get(args, "--embedder") ?? ChatEmbedderFactory.MiniLmKind;
+        var modelDir = SampleArgs.Get(args, "--embedder-model-dir") ?? SampleArgs.Get(args, "--model-dir");
+        return ChatEmbedderFactory.Create(embedder, modelDir, ctx.UseSilk);
+    }
 
     static int IndexOf(List<string> texts, Dictionary<string, int> lookup, string? text)
     {
@@ -399,18 +421,32 @@ public sealed class MultiViewIndex : IDisposable
         return vectors;
     }
 
-    static float[]?[] EmbedAll(MiniLMEmbedder.Handle embedder, List<string> texts, int batchSize)
+    static async Task<float[]?[]> EmbedAllAsync(
+        IEmbeddingGenerator<string, Embedding<float>> generator,
+        List<string> texts,
+        int batchSize,
+        CancellationToken ct)
     {
         var vectors = new float[]?[texts.Count];
         for (var start = 0; start < texts.Count; start += batchSize)
         {
+            ct.ThrowIfCancellationRequested();
             var count = Math.Min(batchSize, texts.Count - start);
             var batch = new string[count];
             for (var j = 0; j < count; j++)
                 batch[j] = texts[start + j];
 
             float[][]? results = null;
-            try { results = embedder.EmbedBatch(batch); }
+            try
+            {
+                var generated = await generator.GenerateAsync(batch, cancellationToken: ct).ConfigureAwait(false);
+                if (generated.Count == batch.Length)
+                {
+                    results = new float[batch.Length][];
+                    for (int j = 0; j < batch.Length; j++)
+                        results[j] = generated[j].Vector.ToArray();
+                }
+            }
             catch { results = null; }
 
             for (var j = 0; j < count; j++)
@@ -421,7 +457,11 @@ public sealed class MultiViewIndex : IDisposable
                     continue;
                 }
 
-                try { vectors[start + j] = embedder.Embed(batch[j]); }
+                try
+                {
+                    var generated = await generator.GenerateAsync([batch[j]], cancellationToken: ct).ConfigureAwait(false);
+                    vectors[start + j] = generated.FirstOrDefault()?.Vector.ToArray();
+                }
                 catch { vectors[start + j] = null; }
             }
 
@@ -457,4 +497,6 @@ public sealed record CorpusIdentity(
     int ChunkSize,
     string DocsDir,
     string Backend,
-    int Dimension);
+    int Dimension,
+    string EmbedderKind = "",
+    string ModelId = "");

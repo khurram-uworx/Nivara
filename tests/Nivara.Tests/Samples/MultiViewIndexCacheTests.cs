@@ -307,4 +307,44 @@ public class MultiViewIndexCacheTests
             Assert.That(hash, Is.Not.EqualTo(RagIndexCache.ComputeHash(docsDir, useSilk: false, chunkSize: 500)));
         });
     }
+
+    [Test]
+    public void IsValid_DifferentEmbedderIdentity_ReturnsFalse()
+    {
+        var (metadata, matrices, _) = Sample();
+        var mdFiles = new List<string> { Path.Combine(docsDir, "notes.md") };
+        File.WriteAllText(mdFiles[0], "# A\n\nAlpha.");
+        var minilm = new EmbedderInfo("minilm", docsDir, "MiniLM (CPU)", 3, "cpu", "sentence-transformers/all-MiniLM-L6-v2");
+        var gemma = new EmbedderInfo("embeddinggemma2", docsDir, "EmbeddingGemma2-270m (CPU)", 3, "cpu", "google/embeddinggemma-2");
+
+        MultiViewIndexCache.TrySave(indexPath, metadata, matrices, docsDir, mdFiles, minilm);
+
+        Assert.That(MultiViewIndexCache.IsValid(indexPath, docsDir, mdFiles, minilm), Is.True);
+        Assert.That(MultiViewIndexCache.IsValid(indexPath, docsDir, mdFiles, gemma), Is.False);
+    }
+
+    [Test]
+    public void ComputeHash_DifferentEmbedderIdentity_ChangesHash()
+    {
+        var minilm = new EmbedderInfo("minilm", docsDir, "MiniLM (CPU)", 384, "cpu", "sentence-transformers/all-MiniLM-L6-v2");
+        var gemma = new EmbedderInfo("embeddinggemma2", docsDir, "EmbeddingGemma2-270m (CPU)", 768, "cpu", "google/embeddinggemma-2");
+
+        Assert.That(MultiViewIndexCache.ComputeHash(docsDir, minilm, 500), Is.Not.EqualTo(MultiViewIndexCache.ComputeHash(docsDir, gemma, 500)));
+    }
+
+    [Test]
+    public void IsValid_OldManifestWithoutEmbedderIdentity_ReturnsFalse()
+    {
+        var (metadata, matrices, _) = Sample();
+        var mdFiles = new List<string> { Path.Combine(docsDir, "notes.md") };
+        File.WriteAllText(mdFiles[0], "# A\n\nAlpha.");
+        MultiViewIndexCache.TrySave(indexPath, metadata, matrices, docsDir, mdFiles, useSilk: false, dimension: 3);
+
+        var manifestPath = indexPath + ".manifest.json";
+        var manifest = JsonSerializer.Deserialize<MultiViewIndexCache.Manifest>(File.ReadAllText(manifestPath))!;
+        var old = manifest with { SchemaVersion = 1, EmbedderKind = "", ModelId = "" };
+        File.WriteAllText(manifestPath, JsonSerializer.Serialize(old));
+
+        Assert.That(MultiViewIndexCache.IsValid(indexPath, docsDir, mdFiles, useSilk: false, chunkSize: 500, expectedDimension: 3), Is.False);
+    }
 }

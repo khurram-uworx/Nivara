@@ -52,3 +52,29 @@ public void NullMaskMaintenance_ArithmeticOperations_PreservesNullPositions()
 ```
 
 
+
+## Save and load .nvz frames
+
+```text
+NivaraFrame frame = NivaraFrame.Create(("A", NivaraColumn<int>.Create(new[] { 1, 2, 3 })));
+frame.SaveNivara("data.nvz");
+NivaraFrame loaded = NivaraFrameNvzExtensions.LoadNivara("data.nvz");
+QueryFrame scan = NivaraFrameNvzExtensions.ScanNivaraAsQueryFrame("data.nvz");
+```
+
+## Save and load .npz frames (interop)
+
+```text
+NivaraFrame frame = NivaraFrame.Create(
+    ("Id", NivaraColumn<int>.Create(new[] { 1, 2, 3 })),
+    ("Score", NivaraColumnFactory.CreateFromNullable(new double?[] { 1.0, null, 3.0 })));
+
+// Numeric frame/column round-trip (BCL ZipArchive + .npy; no third-party deps).
+frame.SaveNpz("data.npz");
+NivaraFrame loaded = NivaraFrameNpzExtensions.LoadNpz("data.npz");
+
+// Null semantics round-trip via a null-mask sidecar entry (<col>.__nullmask__.npy)
+// and __schema__.json (column names/order/type codes/nullability). Unsupported or
+// lossy cases (non-numeric/string types, big-endian, Fortran order, non-1D shapes)
+// throw clear errors.
+```

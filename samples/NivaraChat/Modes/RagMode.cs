@@ -7,7 +7,7 @@ using Nivara.Samples.Chat.Shared;
 namespace NivaraChat.Modes;
 
 /// <summary>
-/// --rag: RAG pipeline. Chunks docs, embeds via MiniLM (CPU or Silk), stores in a
+/// --rag: RAG pipeline. Chunks docs, embeds via the selected embedder (MiniLM or EmbeddingGemma2, CPU or Silk), stores in a
 /// NivaraFrame (convention from #867) or legacy InMemoryVectorStore, retrieves Top-K
 /// via RowCosineSimilarity, and optionally grounds an Ollama answer.
 /// </summary>

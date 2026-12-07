@@ -172,11 +172,11 @@ public class DocumentationSnippetTests
                 "expected 72 GETTING-STARTED.md + 22 EXAMPLES.md + 9 docs/STREAMING.md "
                 + "+ 3 docs/AGENT-CODE-EXAMPLES.md + 5 docs/EMBEDDINGS.md + 1 docs/METRICS.md blocks");
             Assert.That(excludedCount, Is.EqualTo(2));
-            Assert.That(ungatedCount, Is.EqualTo(146),
-                "+3 for docs/BLAS.md: CPU BLAS production/usage doc (renamed/restructured from docs/BLAS-MKL.md) adds 3 illustrative C# snippets, ungated");
-            Assert.That(all.Length, Is.EqualTo(260),
+            Assert.That(ungatedCount, Is.EqualTo(147),
+                "+1 for docs/SAFETENSORS.md: SafeTensorsWriter usage example (#1726), ungated");
+            Assert.That(all.Length, Is.EqualTo(261),
                 "the repository-wide snippet count moved; update this number deliberately. The gate "
-                + "compiles 112 of these blocks (114 gated minus the 2 excluded), leaving 146 ungated "
+                + "compiles 112 of these blocks (114 gated minus the 2 excluded), leaving 147 ungated "
                 + "and therefore unverified; a drop here is reduced coverage, not a neutral event");
         });
     }

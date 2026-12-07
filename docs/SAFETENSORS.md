@@ -514,6 +514,34 @@ Understanding the mapping between PyTorch state dict keys and Nivara module path
 
 ---
 
+## Writing with Nivara (`Nivara.IO`)
+
+`SafeTensorsWriter` (`Nivara.IO`) writes SafeTensors files with the same format Nivara reads (`SafeTensorsReader`). It supports F32, I32, I64, F16 (`Half`), and BF16 (`BFloat16`) tensor payloads.
+
+```csharp
+using Nivara.IO;
+
+var tensors = new Dictionary<string, (float[] Data, int[] Shape)>
+{
+    ["layer.weight"] = (new float[] { 1.5f, -2.0f, 3.0f, 4.0f }, new[] { 2, 2 }),
+    ["layer.bias"] = (new float[] { 0.1f, 0.2f }, new[] { 2 }),
+};
+
+SafeTensorsWriter.Write("model.safetensors", tensors);
+
+var loaded = SafeTensorsReader.Read("model.safetensors");
+var dtypes = SafeTensorsReader.ReadDtypes("model.safetensors");
+```
+
+Notes:
+
+- **Deterministic order:** tensor entries are written in ordinal-sorted name order (`StringComparer.Ordinal`), regardless of input dictionary enumeration order. This makes file layout stable and reproducible.
+- **Validation:** writer rejects null/whitespace names, duplicate names, null data/shape, negative dimensions, and shape/data-length mismatches with `ArgumentException`.
+- **Format:** header is a UTF-8 JSON object followed by contiguous little-endian tensor payloads; offsets are computed over the sorted entry order.
+- **Scope:** the writer is a tensor-bundle I/O primitive (not a full model-checkpoint format). Use `SafeTensorsReader` for reading/mixed-dtype inspection.
+
+---
+
 ## References
 
 ### SafeTensors

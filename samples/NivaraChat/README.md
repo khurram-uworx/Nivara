@@ -124,7 +124,7 @@ dotnet run --project samples/NivaraChat -- --qwen plain --text "The capital of F
 | `--tools` | — | Mode: LLM orchestrator calls Nivara models as AIFunction tools |
 | `--critic` | — | Mode: writer-critic loop — LLM writes, Nivara scores, retry if poor |
 | `--embed` | — | Mode: embedding search — index documents, retrieve context via `IEmbeddingGenerator` |
-| `--embedder` | minilm\|embeddinggemma2 | **Required for embedding modes** (`--embed`, `--intent`). Selects embedder backend. Missing weights fail loudly. |
+| `--embedder` | minilm\|embeddinggemma2 | **Required for embedding modes** (`--embed`, `--intent`); optional for `--rag`/`--rag-agent`/`--rag-multiview`/`--rag-learn`/`--rag-eval`/`--rag-adaptive*` (defaults to `minilm` when omitted). Selects embedder backend. Missing weights fail loudly. |
 | `--embedder-model-dir` | `<path>` | Optional model directory override (defaults to `samples/data/minilm` or `samples/data/embeddinggemma2`) |
 | `--rag` | — | Mode: RAG pipeline — chunk markdown docs, retrieve via vector search, LLM generates answer |
 | `--rag-adaptive` | — | Mode: adaptive retrieval (#981) — retrieval-first flow with a local Laya decision layer that accepts or rejects the relevant chunk before answering |
@@ -154,7 +154,7 @@ dotnet run --project samples/NivaraChat -- --qwen plain --text "The capital of F
 | `--threshold <float>` | `0.8` | Confidence threshold for `--handoff` mode |
 | `--docs-dir <path>` | `docs/` | Documents directory for `--rag`, `--rag-agent`, `--rag-multiview` and `--rag-learn` modes |
 | `--top-k <int>` | `3` | Number of chunks to retrieve for RAG modes |
-| `--silk` | — | Use Silk OpenCL backend for `--rag`/`--rag-agent`/`--rag-multiview`/`--rag-learn` (MiniLM embeddings plus, with #915 follow-up, the fusion training loop and Adam step via `SilkFusionTrainer`), for `--smollm` / `--qwen` chat/plain/tools generation, and for `--tinyshakespeare` generation (Silk path via `SilkTinyShakespeareSession`) |
+| `--silk` | — | Use Silk OpenCL backend for `--rag`/`--rag-agent`/`--rag-multiview`/`--rag-learn` (embeddings via the selected embedder plus, with #915 follow-up, the fusion training loop and Adam step via `SilkFusionTrainer`), for `--smollm` / `--qwen` chat/plain/tools generation, and for `--tinyshakespeare` generation (Silk path via `SilkTinyShakespeareSession`) |
 | `--acl-group <name>` | — | ACL filter for `--rag`/`--rag-agent`/`--rag-multiview` (e.g. `adr`, `docs`, `plan`) |
 | `--roundtrip` | — | Show embedding round-trip details for `--rag` |
 | `--store <frame\|inmemory>` | `frame` | Retrieval backend for `--rag`/`--rag-agent` |
@@ -179,7 +179,7 @@ dotnet run --project samples/NivaraChat -- --qwen plain --text "The capital of F
 | `--lr <float>` | `0.05` | `--rag-learn`: Adam learning rate |
 | `--weight-decay <float>` | `0.01` | `--rag-learn`: Adam weight decay |
 | `--patience <int>` | `20` | `--rag-learn`: early-stopping patience on validation nDCG |
-| `--gate <stats\|embed\|none>` | `stats` | `--rag-learn`: query-gate features. `stats` is per-view mean/max (36 params), `embed` the raw MiniLM query vector, `none` skips the gated model |
+| `--gate <stats\|embed\|none>` | `stats` | `--rag-learn`: query-gate features. `stats` is per-view mean/max (36 params), `embed` the raw query embedding vector, `none` skips the gated model |
 | `--loss <listwise\|pairwise>` | `listwise` | `--rag-learn`: ranking loss |
 | `--candidates <int>` | `10` | `--rag-learn`: rows each view contributes to the candidate pool, plus every labeled positive |
 | `--seed <int>` | `42` | `--rag-learn`: query-split and shuffle seed |
@@ -256,10 +256,10 @@ The validator model was trained on `"original || response"` format for consisten
 ### Embedding search (`--embed`)
 **This mode is deliberately the primitive path.** It keeps the 8 documents and their vectors in two parallel arrays and ranks them with a hand-written `TensorPrimitives.CosineSimilarity` loop (`OrderByDescending(...).Take(4)`). There are no labels, no null rows, no ACL filter, no round-trip and no cache, and the top-K is fixed at 4. It is the "before" state for the embedding convention documented in [the embedding convention](../../docs/EMBEDDINGS.md): compare `EmbeddingMode.cs` with `RagMode.cs` side by side. Issue #919 originally proposed migrating this mode to the convention; the decision was to keep it as the friction baseline so the cost stays visible, and let `--rag` carry the convention.
 
-Indexes 8 knowledge documents using `IEmbeddingGenerator` backed by a local MiniLM transformer, then runs an interactive REPL. Type a query and the system retrieves the top-4 most relevant documents ranked by cosine similarity. This demonstrates the retrieval step for RAG (Retrieval-Augmented Generation) — in a full pipeline, retrieved context would be injected into the LLM prompt via `TextSearchProvider`. Uses `NivaraEmbeddingGenerator<string>` from `Nivara.Extensions`, the same interface as OpenAI/Ollama embedding providers.
+Indexes 8 knowledge documents using the selected local embedder (`--embedder minilm|embeddinggemma2`) via `IEmbeddingGenerator`, then runs an interactive REPL. Type a query and the system retrieves the top-4 most relevant documents ranked by cosine similarity. This demonstrates the retrieval step for RAG (Retrieval-Augmented Generation) — in a full pipeline, retrieved context would be injected into the LLM prompt via `TextSearchProvider`. Uses `NivaraEmbeddingGenerator<string>` from `Nivara.Extensions`, the same interface as OpenAI/Ollama embedding providers.
 
 ### RAG pipeline (`--rag`)
-Full Retrieval-Augmented Generation pipeline. This is the **convention example**: documents are landed as one `NivaraFrame` carrying metadata columns (`ChunkId`, `Source`, `Title`, `SectionPath`, `AclGroup`, `Content`) plus an `Embedding` column of `float[]`, and retrieval runs through `RowCosineSimilarity` + `TopKDescending` — the #867 convention documented in [the embedding convention](../../docs/EMBEDDINGS.md). The index is cached to Parquet in the dimension-frame form (`--index`, `--rebuild`, `--no-cache`); `--store inmemory` keeps the legacy `InMemoryVectorStore` path for comparison. Loads real Nivara documentation (markdown files from `docs/` + `README.md`), chunks them into paragraphs, embeds with the local MiniLM model (CPU or Silk via `--silk`), then runs an interactive REPL. ACL filtering (`--acl-group`) is a `FilterByMask` row op before scoring. User questions are matched against stored chunks via cosine similarity, top-K chunks are injected into a manually constructed prompt, and the LLM generates a grounded answer when `--ollama` is supplied; without `--ollama` the mode lists the retrieved chunks and their scores. Shows retrieval time and LLM time separately. Ollama is optional.
+Full Retrieval-Augmented Generation pipeline. This is the **convention example**: documents are landed as one `NivaraFrame` carrying metadata columns (`ChunkId`, `Source`, `Title`, `SectionPath`, `AclGroup`, `Content`) plus an `Embedding` column of `float[]`, and retrieval runs through `RowCosineSimilarity` + `TopKDescending` — the #867 convention documented in [the embedding convention](../../docs/EMBEDDINGS.md). The index is cached to Parquet in the dimension-frame form (`--index`, `--rebuild`, `--no-cache`); `--store inmemory` keeps the legacy `InMemoryVectorStore` path for comparison. Loads real Nivara documentation (markdown files from `docs/` + `README.md`), chunks them into paragraphs, embeds with the selected local embedder (`--embedder minilm|embeddinggemma2`, CPU or Silk via `--silk`; defaults to MiniLM when omitted), then runs an interactive REPL. ACL filtering (`--acl-group`) is a `FilterByMask` row op before scoring. User questions are matched against stored chunks via cosine similarity, top-K chunks are injected into a manually constructed prompt, and the LLM generates a grounded answer when `--ollama` is supplied; without `--ollama` the mode lists the retrieved chunks and their scores. Shows retrieval time and LLM time separately. Ollama is optional.
 
 ```
 Documents (docs/*.md, README.md)
@@ -268,7 +268,7 @@ Documents (docs/*.md, README.md)
 ChunkText (paragraph splitting, ~500 chars)
     │
     v
-NivaraFrame (metadata + Embedding) + MiniLMEmbedder
+NivaraFrame (metadata + Embedding) + selected embedder (MiniLM / EmbeddingGemma2)
     │  embeds each chunk; NivaraFrame + RowCosineSimilarity retrieval
     v
 User query
@@ -287,13 +287,13 @@ Tested examples:
 
 | Input | Top-K | Retrieval | LLM | Answer quality |
 |-------|-------|-----------|-----|----------------|
-| `"How does embedding search work?"` | 3 | 371ms | 27.5s | Describes MiniLM → NivaraFrame → RowCosineSimilarity pipeline |
-| `"What is NivaraChat?"` | 3 | 538ms | 17.2s | Correctly identifies RAG pipeline with MiniLM + TextSearchProvider |
+| `"How does embedding search work?"` | 3 | 371ms | 27.5s | Describes selected embedder → NivaraFrame → RowCosineSimilarity pipeline |
+| `"What is NivaraChat?"` | 3 | 538ms | 17.2s | Correctly identifies RAG pipeline with the selected embedder + TextSearchProvider |
 
-Uses: `MiniLMEmbedder.Create()`, `NivaraFrame` (metadata + `Embedding`), `RowCosineSimilarity`, `TopKDescending`, `FilterByMask`, `RagIndexCache` (Parquet dimension-frame cache), `DocumentChunker.ChunkText()`. Legacy comparison: `--store inmemory` (`InMemoryVectorStore`, `collection.SearchAsync()`).
+Uses: `IEmbeddingGenerator<string,Embedding<float>>` (via `ChatEmbedderFactory`/`EmbedderFactory`), `NivaraFrame` (metadata + `Embedding`), `RowCosineSimilarity`, `TopKDescending`, `FilterByMask`, `RagIndexCache` (Parquet dimension-frame cache), `DocumentChunker.ChunkText()`. Legacy comparison: `--store inmemory` (`InMemoryVectorStore`, `collection.SearchAsync()`).
 
 ### Multi-view retrieval (`--rag-multiview`)
-A sample-only demonstration of issue #914. Instead of embedding each chunk once, every chunk is embedded **four times**, once per representation, all in the same 384-d MiniLM space:
+A sample-only demonstration of issue #914. Instead of embedding each chunk once, every chunk is embedded **four times**, once per representation, all in the selected embedder's space (e.g. 384-d MiniLM or 768-d EmbeddingGemma2):
 
 | View | Text | Missing when |
 |------|------|--------------|
@@ -315,7 +315,7 @@ Documents (docs/**/*.md, README.md)
 MultiViewChunker (section-scoped chunks; fence-aware; title in a pre-scan)
     │  Content / Title / Section / Code per chunk
     v
-Deduplicated view texts  →  MiniLMEmbedder  →  MultiViewScoring.BuildFrame
+Deduplicated view texts  →  selected embedder (IEmbeddingGenerator)  →  MultiViewScoring.BuildFrame
     │  one frame: metadata + 4 × float[] + Content/Title coherence
     v
 MultiViewMatrices (4 flat [rows, 384] frames, built once)  →  MultiViewIndexCache
@@ -342,7 +342,7 @@ Interpretation:
 - A `BestSpace` distribution dominated by Content means other views rarely win.
 - A small Strong disagreement bucket means the views largely agree.
 
-Two documented limits: MiniLM truncates at 128 tokens on both backends, so a long Content or Code view loses its tail; and the mode reports retrieval signal only — it does not call an LLM.
+Two documented limits: the selected embedder's token limit applies (MiniLM truncates at 128 tokens on both backends; EmbeddingGemma2 uses its own model limit/profile), so a long Content or Code view can lose its tail; and the mode reports retrieval signal only — it does not call an LLM.
 
 Ranked-retrieval metrics (`RagEvalMetrics`: `PrecisionAtK`, `RecallAtK`, `Mrr`, `NdcgAtK`, sign-test p-value) are sample-local: ranked-retrieval metrics are demonstrated in `samples/NivaraChat` and are not part of the `Nivara.Metrics` module (see `docs/METRICS.md`).
 
@@ -367,7 +367,7 @@ Two models are trained:
 |-------|-----------|----------------|
 | `learned-global` | 4 | Four fusion logits, `w = softmax(theta)` |
 | `learned-gated(stats)` | 36 | A gate from per-view mean/max cosine (8 dims) to the same four logits, per query |
-| `learned-gated(embed)` | 1,540 | `--gate embed`: the gate reads the raw 384-d MiniLM query vector instead |
+| `learned-gated(embed)` | 1,540 | `--gate embed`: the gate reads the raw query embedding vector instead (dimension depends on the selected embedder) |
 
 Both start numerically **equal to the fixed baseline**: `theta = ln(0.5, 0.2, 0.2, 0.1)` reproduces
 the default weights exactly (they sum to 1.0), and the gate's weight matrix starts at zero so it is
@@ -399,7 +399,7 @@ artifacts with `--regenerate <queries|judge<|channel|>all>` (see [`../../docs/RA
 `--report <path>` writes the metric table, the paired comparisons, the learned weights and a
 "reading this report" section as markdown under the gitignored `samples/data/nivarachat/learn/`.
 Acceptance is a fair comparison, not a guarantee: a learned model that loses on held-out queries is
-a valid outcome and the report says so. With `--silk`, the MiniLM embeddings and the fusion training loop and Adam step
+a valid outcome and the report says so. With `--silk`, embeddings from the selected embedder and the fusion training loop and Adam step
 run on the device via `SilkRetrievalTrainer` for both `--loss listwise` and
 `--loss pairwise`; the query gate trains on the device too.
 
@@ -417,7 +417,7 @@ Same retrieval pipeline as `--rag`, but uses `TextSearchProvider` from the Agent
 Documents (same as --rag)
     │
     v
-NivaraFrame (metadata + Embedding) + MiniLMEmbedder
+NivaraFrame (metadata + Embedding) + selected embedder
     │
     v
 TextSearchProvider (SearchTime = BeforeAIInvoke)
@@ -434,7 +434,7 @@ Tested examples:
 
 | Input | Answer quality |
 |-------|----------------|
-| `"How does embedding search work?"` | Describes MiniLM → InMemoryVectorStore → auto-embedding pipeline with code example |
+| `"How does embedding search work?"` | Describes selected embedder → InMemoryVectorStore → auto-embedding pipeline with code example |
 | `"What is NivaraChat?"` | Identifies as Nivara project component for RAG pipeline |
 
 ### Intent routing (`--intent`)
