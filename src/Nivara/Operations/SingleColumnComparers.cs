@@ -1,11 +1,13 @@
+using System.Collections.Concurrent;
 using System.Numerics;
+using System.Reflection;
 
 namespace Nivara.Operations;
 
 /// <summary>
 /// Multi-column comparer that pre-captures all column references once via
 /// <c>Func&lt;int, int, int&gt;</c> delegates, eliminating per-comparison
-/// dictionary lookup and type-switch dispatch.
+/// dictionary lookup and per-type dispatch.
 /// Stable sort via original-index tiebreaker.
 /// </summary>
 internal sealed class PreCapturedMultiColumnComparer : IComparer<int>
@@ -35,69 +37,59 @@ internal sealed class PreCapturedMultiColumnComparer : IComparer<int>
 /// </summary>
 internal static class SortKeyComparerFactory
 {
+    static readonly MethodInfo s_createTyped = typeof(SortKeyComparerFactory).GetMethod(nameof(CreateBoxed), BindingFlags.NonPublic | BindingFlags.Static)!;
+    static readonly ConcurrentDictionary<Type, Func<IColumn, SortKey, Func<int, int, int>?>?> keyComparerDispatch = new();
+
     public static Func<int, int, int>? TryCreateKeyComparer(IColumn column, SortKey sortKey)
     {
-        return column switch
+        var dispatcher = keyComparerDispatch.GetOrAdd(column.GetType(), static columnType =>
         {
-            NivaraColumn<bool> c => Create(c, sortKey),
-            NivaraColumn<char> c => Create(c, sortKey),
-            NivaraColumn<byte> c => Create(c, sortKey),
-            NivaraColumn<sbyte> c => Create(c, sortKey),
-            NivaraColumn<short> c => Create(c, sortKey),
-            NivaraColumn<ushort> c => Create(c, sortKey),
-            NivaraColumn<int> c => Create(c, sortKey),
-            NivaraColumn<uint> c => Create(c, sortKey),
-            NivaraColumn<long> c => Create(c, sortKey),
-            NivaraColumn<ulong> c => Create(c, sortKey),
-            NivaraColumn<nint> c => Create(c, sortKey),
-            NivaraColumn<nuint> c => Create(c, sortKey),
-            NivaraColumn<Int128> c => Create(c, sortKey),
-            NivaraColumn<UInt128> c => Create(c, sortKey),
-            NivaraColumn<float> c => Create(c, sortKey),
-            NivaraColumn<double> c => Create(c, sortKey),
-            NivaraColumn<Half> c => Create(c, sortKey),
-            NivaraColumn<BFloat16> c => Create(c, sortKey),
-            NivaraColumn<decimal> c => Create(c, sortKey),
-            NivaraColumn<string> c => Create(c, sortKey),
-            NivaraColumn<Guid> c => Create(c, sortKey),
-            NivaraColumn<DateTime> c => Create(c, sortKey),
-            NivaraColumn<DateTimeOffset> c => Create(c, sortKey),
-            NivaraColumn<TimeSpan> c => Create(c, sortKey),
-            NivaraColumn<DateOnly> c => Create(c, sortKey),
-            NivaraColumn<TimeOnly> c => Create(c, sortKey),
-            _ => null
-        };
+            if (!columnType.IsGenericType || columnType.GetGenericTypeDefinition() != typeof(NivaraColumn<>))
+                return null;
 
-        static Func<int, int, int> Create<T>(NivaraColumn<T> col, SortKey key) where T : IComparable<T>
+            var elementType = columnType.GetGenericArguments()[0];
+            if (!typeof(IComparable<>).MakeGenericType(elementType).IsAssignableFrom(elementType))
+                return null;
+
+            var method = s_createTyped.MakeGenericMethod(elementType);
+            return (Func<IColumn, SortKey, Func<int, int, int>?>)Delegate.CreateDelegate(typeof(Func<IColumn, SortKey, Func<int, int, int>?>), method);
+        });
+
+        return dispatcher is not null ? dispatcher(column, sortKey) : null;
+    }
+
+    static Func<int, int, int>? CreateBoxed<T>(IColumn column, SortKey key) where T : IComparable<T>
+        => Create((NivaraColumn<T>)column, key);
+
+    static Func<int, int, int> Create<T>(NivaraColumn<T> col, SortKey key) where T : IComparable<T>
+    {
+        bool desc = key.Direction == SortDirection.Descending;
+        NullOrdering nullOrd = key.NullOrdering;
+
+        if (col.TryGetSpan(out _))
         {
-            bool desc = key.Direction == SortDirection.Descending;
-            NullOrdering nullOrd = key.NullOrdering;
-
-            if (col.TryGetSpan(out _))
+            var data = col.ToArray();
+            return (x, y) =>
             {
-                var data = col.ToArray();
-                return (x, y) =>
-                {
-                    int cmp = data[x].CompareTo(data[y]);
-                    if (cmp != 0) return desc ? -cmp : cmp;
-                    return 0;
-                };
-            }
-            else
+                int cmp = data[x].CompareTo(data[y]);
+                if (cmp != 0) return desc ? -cmp : cmp;
+                return 0;
+            };
+        }
+        else
+        {
+            var c = col;
+            return (x, y) =>
             {
-                var c = col;
-                return (x, y) =>
-                {
-                    bool xNull = c.IsNull(x);
-                    bool yNull = c.IsNull(y);
-                    if (xNull && yNull) return 0;
-                    if (xNull) return nullOrd == NullOrdering.NullsFirst ? -1 : 1;
-                    if (yNull) return nullOrd == NullOrdering.NullsFirst ? 1 : -1;
-                    int cmp = c[x].CompareTo(c[y]);
-                    if (cmp != 0) return desc ? -cmp : cmp;
-                    return 0;
-                };
-            }
+                bool xNull = c.IsNull(x);
+                bool yNull = c.IsNull(y);
+                if (xNull && yNull) return 0;
+                if (xNull) return nullOrd == NullOrdering.NullsFirst ? -1 : 1;
+                if (yNull) return nullOrd == NullOrdering.NullsFirst ? 1 : -1;
+                int cmp = c[x].CompareTo(c[y]);
+                if (cmp != 0) return desc ? -cmp : cmp;
+                return 0;
+            };
         }
     }
 
