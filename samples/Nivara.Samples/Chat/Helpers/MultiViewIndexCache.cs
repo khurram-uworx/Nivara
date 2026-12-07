@@ -17,7 +17,7 @@ namespace Nivara.Samples.Chat.Helpers;
 public static class MultiViewIndexCache
 {
     /// <summary>Current cache-format version. Bump on any change to the persisted columns.</summary>
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
 
     /// <summary>
     /// Identifies the chunker's output. Bump whenever <see cref="MultiViewChunker"/> would produce
@@ -48,7 +48,9 @@ public static class MultiViewIndexCache
         string ContentHash = "",
         int SchemaVersion = 0,
         int ChunkSize = 500,
-        string ChunkerVersion = "");
+        string ChunkerVersion = "",
+        string EmbedderKind = "",
+        string ModelId = "");
 
     /// <summary>Chunks and their four view vectors as loaded from the cache.</summary>
     public sealed record IndexData(
@@ -58,20 +60,40 @@ public static class MultiViewIndexCache
         IReadOnlyList<float[]?> Section,
         IReadOnlyList<float[]?> Code);
 
-    public static string ComputeHash(string docsDir, bool useSilk, int chunkSize = 500)
+    public static string ComputeHash(string docsDir, EmbedderInfo embedder, int chunkSize = 500)
     {
+        ArgumentNullException.ThrowIfNull(embedder);
         using var sha = SHA256.Create();
-        var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(
-            docsDir + "|" + (useSilk ? "silk" : "cpu") + "|" + chunkSize + "|" + ChunkerVersion));
+        var identity = string.Join("|",
+            docsDir,
+            embedder.Backend,
+            chunkSize,
+            ChunkerVersion,
+            embedder.Kind,
+            embedder.ModelId,
+            embedder.Dimension);
+        var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(identity));
         return Convert.ToHexString(bytes)[..12].ToLowerInvariant();
     }
 
-    public static string DefaultPath(string docsDir, bool useSilk, int chunkSize = 500)
+    public static string ComputeHash(string docsDir, bool useSilk, int chunkSize = 500)
+        => ComputeHash(docsDir, LegacyEmbedderInfo(useSilk), chunkSize);
+
+    public static string DefaultPath(string docsDir, EmbedderInfo embedder, int chunkSize = 500)
     {
-        var hash = ComputeHash(docsDir, useSilk, chunkSize);
+        var hash = ComputeHash(docsDir, embedder, chunkSize);
         var dir = Path.Combine(SampleRepoPaths.GetRepoRoot(), "samples", "data", "nivarachat", "rag_multiview_cache");
         Directory.CreateDirectory(dir);
         return Path.Combine(dir, $"rag_multiview_{hash}.parquet");
+    }
+
+    public static string DefaultPath(string docsDir, bool useSilk, int chunkSize = 500)
+        => DefaultPath(docsDir, LegacyEmbedderInfo(useSilk), chunkSize);
+
+    public static string ResolvePath(ModeContext ctx, string docsDir, EmbedderInfo embedder)
+    {
+        if (!string.IsNullOrEmpty(ctx.Index)) return ctx.Index!;
+        return DefaultPath(docsDir, embedder, ctx.ChunkSize);
     }
 
     public static string ResolvePath(ModeContext ctx, string docsDir)
@@ -84,10 +106,10 @@ public static class MultiViewIndexCache
         string indexPath,
         string docsDir,
         List<string> mdFiles,
-        bool useSilk,
-        int chunkSize = 500,
-        int? expectedDimension = null)
+        EmbedderInfo embedder,
+        int chunkSize = 500)
     {
+        ArgumentNullException.ThrowIfNull(embedder);
         if (!File.Exists(indexPath)) return false;
         var manifestPath = indexPath + ".manifest.json";
         if (!File.Exists(manifestPath)) return false;
@@ -100,11 +122,13 @@ public static class MultiViewIndexCache
         {
             var m = IndexCacheFile.ReadJson<Manifest>(manifestPath);
             if (m == null) return false;
-            if (m.Backend != (useSilk ? "silk" : "cpu")) return false;
+            if (m.Backend != embedder.Backend) return false;
             if (!string.Equals(m.DocsDir, docsDir, StringComparison.Ordinal)) return false;
             if (m.SchemaVersion != SchemaVersion) return false;
             if (!string.Equals(m.ChunkerVersion, ChunkerVersion, StringComparison.Ordinal)) return false;
-            if (expectedDimension is { } expected && m.Dimension != expected) return false;
+            if (m.Dimension != embedder.Dimension) return false;
+            if (!string.Equals(m.EmbedderKind, embedder.Kind, StringComparison.OrdinalIgnoreCase)) return false;
+            if (!string.Equals(m.ModelId, embedder.ModelId, StringComparison.Ordinal)) return false;
             var manifestChunkSize = m.ChunkSize == 0 ? 500 : m.ChunkSize;
             if (manifestChunkSize != chunkSize) return false;
             var maxMtime = mdFiles.Count > 0 ? mdFiles.Max(f => File.GetLastWriteTimeUtc(f)) : DateTime.MinValue;
@@ -139,6 +163,36 @@ public static class MultiViewIndexCache
         }
     }
 
+    public static bool IsValid(
+        string indexPath,
+        string docsDir,
+        List<string> mdFiles,
+        bool useSilk,
+        int chunkSize = 500,
+        int? expectedDimension = null)
+    {
+        var dimension = expectedDimension ?? 384;
+        if (expectedDimension is null)
+        {
+            var manifestPath = indexPath + ".manifest.json";
+            if (File.Exists(manifestPath))
+            {
+                try
+                {
+                    var manifest = IndexCacheFile.ReadJson<Manifest>(manifestPath);
+                    if (manifest != null && manifest.Dimension > 0)
+                        dimension = manifest.Dimension;
+                }
+                catch
+                {
+                    // Fall through; the full validation will reject invalid manifests.
+                }
+            }
+        }
+
+        return IsValid(indexPath, docsDir, mdFiles, LegacyEmbedderInfo(useSilk, dimension), chunkSize);
+    }
+
     /// <summary>
     /// Writes the metadata columns and the four dimension blocks as one Parquet. Returns
     /// <see langword="false"/> when another process holds the cache lock.
@@ -149,14 +203,14 @@ public static class MultiViewIndexCache
         MultiViewMatrices matrices,
         string docsDir,
         List<string> mdFiles,
-        bool useSilk,
-        int dimension,
+        EmbedderInfo embedder,
         int chunkSize = 500)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(indexPath);
         ArgumentNullException.ThrowIfNull(metadataFrame);
         ArgumentNullException.ThrowIfNull(matrices);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(dimension);
+        ArgumentNullException.ThrowIfNull(embedder);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(embedder.Dimension);
 
         var columns = new List<(string Name, IColumn Column)>();
         foreach (var name in s_metadataColumns)
@@ -170,15 +224,17 @@ public static class MultiViewIndexCache
         var maxMtime = mdFiles.Count > 0 ? mdFiles.Max(f => File.GetLastWriteTimeUtc(f)) : DateTime.MinValue;
         var contentHash = RagIndexCache.ComputeContentHash(mdFiles, Directory.GetParent(docsDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))?.FullName);
         var manifest = new Manifest(
-            useSilk ? "silk" : "cpu",
-            dimension,
+            embedder.Backend,
+            embedder.Dimension,
             metadataFrame.RowCount,
             maxMtime,
             docsDir,
             contentHash,
             SchemaVersion,
             chunkSize,
-            ChunkerVersion);
+            ChunkerVersion,
+            embedder.Kind,
+            embedder.ModelId);
 
         var directory = Path.GetDirectoryName(indexPath);
         if (!string.IsNullOrEmpty(directory))
@@ -191,6 +247,17 @@ public static class MultiViewIndexCache
             IndexCacheFile.WriteJson(tempManifestPath, manifest);
         });
     }
+
+    public static bool TrySave(
+        string indexPath,
+        NivaraFrame metadataFrame,
+        MultiViewMatrices matrices,
+        string docsDir,
+        List<string> mdFiles,
+        bool useSilk,
+        int dimension,
+        int chunkSize = 500)
+        => TrySave(indexPath, metadataFrame, matrices, docsDir, mdFiles, LegacyEmbedderInfo(useSilk, dimension), chunkSize);
 
     /// <summary>
     /// Loads the metadata and all four views. The dimension is counted from the
@@ -303,4 +370,13 @@ public static class MultiViewIndexCache
         var frame = loaded.ToEmbeddingFrame(vectorColumn, prefix, dimension);
         return frame.ToGeneratedEmbeddings(vectorColumn, nullReplacement, dimension);
     }
+
+    static EmbedderInfo LegacyEmbedderInfo(bool useSilk, int dimension = 384)
+        => new(
+            ChatEmbedderFactory.MiniLmKind,
+            ChatEmbedderFactory.ResolveModelDir(ChatEmbedderFactory.MiniLmKind, null),
+            useSilk ? "MiniLM (Silk)" : "MiniLM (CPU)",
+            dimension,
+            useSilk ? "silk" : "cpu",
+            "sentence-transformers/all-MiniLM-L6-v2");
 }

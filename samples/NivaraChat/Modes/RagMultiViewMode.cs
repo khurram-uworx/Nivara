@@ -56,9 +56,9 @@ public static class RagMultiViewMode
             + $"agreement Agree <= {MultiViewExplorer.AgreeBound:0.00}, Mild <= {MultiViewExplorer.MildBound:0.00}");
         report.AppendLine();
 
-        void RunQuery(string query)
+        async Task RunQuery(string query)
         {
-            var (ranked, elapsedMs) = index.Retrieve(query, weights, ctx.Explore ? int.MaxValue : ctx.TopK);
+            var (ranked, elapsedMs) = await index.RetrieveAsync(query, weights, ctx.Explore ? int.MaxValue : ctx.TopK);
             var top = ranked.Take(ctx.TopK).ToArray();
             PrintResults(top, elapsedMs);
 
@@ -84,7 +84,7 @@ public static class RagMultiViewMode
 
         if (ctx.SingleShotText != null)
         {
-            RunQuery(ctx.SingleShotText);
+            await RunQuery(ctx.SingleShotText);
             return;
         }
 
@@ -93,7 +93,7 @@ public static class RagMultiViewMode
             Console.Write("> ");
             var query = Console.ReadLine()?.Trim();
             if (string.IsNullOrEmpty(query) || query == "quit") break;
-            RunQuery(query);
+            await RunQuery(query);
         }
     }
 

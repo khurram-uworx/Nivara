@@ -10,7 +10,7 @@ namespace Nivara.Samples.Chat.Helpers;
 public static class RagIndexCache
 {
     /// <summary>Current manifest schema version. Bump on any cache-format change.</summary>
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
     public const int CurrentSchemaVersion = SchemaVersion;
     public const int ManifestSchemaVersion = SchemaVersion;
 
@@ -22,13 +22,27 @@ public static class RagIndexCache
         string DocsDir,
         string ContentHash = "",
         int SchemaVersion = 0,
-        int ChunkSize = 500);
-    public static string ComputeHash(string docsDir, bool useSilk, int chunkSize = 500)
+        int ChunkSize = 500,
+        string EmbedderKind = "",
+        string ModelId = "");
+
+    public static string ComputeHash(string docsDir, EmbedderInfo embedder, int chunkSize = 500)
     {
+        ArgumentNullException.ThrowIfNull(embedder);
         using var sha = SHA256.Create();
-        var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(docsDir + "|" + (useSilk ? "silk" : "cpu") + "|" + chunkSize));
+        var identity = string.Join("|",
+            docsDir,
+            embedder.Backend,
+            chunkSize,
+            embedder.Kind,
+            embedder.ModelId,
+            embedder.Dimension);
+        var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(identity));
         return Convert.ToHexString(bytes)[..12].ToLowerInvariant();
     }
+
+    public static string ComputeHash(string docsDir, bool useSilk, int chunkSize = 500)
+        => ComputeHash(docsDir, LegacyEmbedderInfo(useSilk), chunkSize);
 
     public static string ComputeContentHash(IEnumerable<string> mdFiles, string? repoRoot = null)
     {
@@ -67,12 +81,21 @@ public static class RagIndexCache
         }
     }
 
-    public static string DefaultPath(string docsDir, bool useSilk, int chunkSize = 500)
+    public static string DefaultPath(string docsDir, EmbedderInfo embedder, int chunkSize = 500)
     {
-        var hash = ComputeHash(docsDir, useSilk, chunkSize);
+        var hash = ComputeHash(docsDir, embedder, chunkSize);
         var dir = Path.Combine(SampleRepoPaths.GetRepoRoot(), "samples", "data", "nivarachat", "rag_cache");
         Directory.CreateDirectory(dir);
         return Path.Combine(dir, $"rag_index_{hash}.parquet");
+    }
+
+    public static string DefaultPath(string docsDir, bool useSilk, int chunkSize = 500)
+        => DefaultPath(docsDir, LegacyEmbedderInfo(useSilk), chunkSize);
+
+    public static string ResolvePath(ModeContext ctx, string docsDir, EmbedderInfo embedder)
+    {
+        if (!string.IsNullOrEmpty(ctx.Index)) return ctx.Index!;
+        return DefaultPath(docsDir, embedder, ctx.ChunkSize);
     }
 
     public static string ResolvePath(ModeContext ctx, string docsDir)
@@ -81,8 +104,9 @@ public static class RagIndexCache
         return DefaultPath(docsDir, ctx.UseSilk, ctx.ChunkSize);
     }
 
-    public static bool IsValid(string indexPath, string docsDir, List<string> mdFiles, bool useSilk, int chunkSize = 500, string? repoRoot = null)
+    public static bool IsValid(string indexPath, string docsDir, List<string> mdFiles, EmbedderInfo embedder, int chunkSize = 500, string? repoRoot = null)
     {
+        ArgumentNullException.ThrowIfNull(embedder);
         if (!File.Exists(indexPath)) return false;
         var manifestPath = indexPath + ".manifest.json";
         if (!File.Exists(manifestPath)) return false;
@@ -94,9 +118,12 @@ public static class RagIndexCache
         {
             var m = IndexCacheFile.ReadJson<Manifest>(manifestPath);
             if (m == null) return false;
-            if (m.Backend != (useSilk ? "silk" : "cpu")) return false;
-            if (!string.Equals(m.DocsDir, docsDir, StringComparison.Ordinal)) return false;
             if (m.SchemaVersion != SchemaVersion) return false;
+            if (!string.Equals(m.Backend, embedder.Backend, StringComparison.OrdinalIgnoreCase)) return false;
+            if (m.Dimension != embedder.Dimension) return false;
+            if (!string.Equals(m.EmbedderKind, embedder.Kind, StringComparison.OrdinalIgnoreCase)) return false;
+            if (!string.Equals(m.ModelId, embedder.ModelId, StringComparison.Ordinal)) return false;
+            if (!string.Equals(m.DocsDir, docsDir, StringComparison.Ordinal)) return false;
             var manifestChunkSize = m.ChunkSize == 0 ? 500 : m.ChunkSize;
             if (manifestChunkSize != chunkSize) return false;
             var maxMtime = mdFiles.Count > 0 ? mdFiles.Max(f => File.GetLastWriteTimeUtc(f)) : DateTime.MinValue;
@@ -123,10 +150,36 @@ public static class RagIndexCache
         }
     }
 
-    public static void Save(string indexPath, NivaraFrame vectorFrame, string docsDir, List<string> mdFiles, bool useSilk, int dimension, int chunkSize = 500, string? repoRoot = null)
-        => TrySave(indexPath, vectorFrame, docsDir, mdFiles, useSilk, dimension, chunkSize, repoRoot);
-    public static bool TrySave(string indexPath, NivaraFrame vectorFrame, string docsDir, List<string> mdFiles, bool useSilk, int dimension, int chunkSize = 500, string? repoRoot = null)
+    public static bool IsValid(string indexPath, string docsDir, List<string> mdFiles, bool useSilk, int chunkSize = 500, string? repoRoot = null)
     {
+        var dimension = 384;
+        var manifestPath = indexPath + ".manifest.json";
+        if (File.Exists(manifestPath))
+        {
+            try
+            {
+                var manifest = IndexCacheFile.ReadJson<Manifest>(manifestPath);
+                if (manifest != null && manifest.Dimension > 0)
+                    dimension = manifest.Dimension;
+            }
+            catch
+            {
+                // Fall through; the full validation will reject invalid manifests.
+            }
+        }
+
+        return IsValid(indexPath, docsDir, mdFiles, LegacyEmbedderInfo(useSilk, dimension), chunkSize, repoRoot);
+    }
+
+    public static void Save(string indexPath, NivaraFrame vectorFrame, string docsDir, List<string> mdFiles, EmbedderInfo embedder, int chunkSize = 500, string? repoRoot = null)
+        => TrySave(indexPath, vectorFrame, docsDir, mdFiles, embedder, chunkSize, repoRoot);
+
+    public static void Save(string indexPath, NivaraFrame vectorFrame, string docsDir, List<string> mdFiles, bool useSilk, int dimension, int chunkSize = 500, string? repoRoot = null)
+        => TrySave(indexPath, vectorFrame, docsDir, mdFiles, LegacyEmbedderInfo(useSilk, dimension), chunkSize, repoRoot);
+
+    public static bool TrySave(string indexPath, NivaraFrame vectorFrame, string docsDir, List<string> mdFiles, EmbedderInfo embedder, int chunkSize = 500, string? repoRoot = null)
+    {
+        ArgumentNullException.ThrowIfNull(embedder);
         var matrix = vectorFrame.ToEmbeddingMatrix("Embedding");
         var cols = new List<(string Name, IColumn)>();
         if (vectorFrame.HasColumn("ChunkId")) cols.Add(("ChunkId", (IColumn)vectorFrame.GetColumn<string>("ChunkId")));
@@ -135,7 +188,7 @@ public static class RagIndexCache
         if (vectorFrame.HasColumn("SectionPath")) cols.Add(("SectionPath", (IColumn)vectorFrame.GetColumn<string>("SectionPath")));
         if (vectorFrame.HasColumn("AclGroup")) cols.Add(("AclGroup", (IColumn)vectorFrame.GetColumn<string>("AclGroup")));
         if (vectorFrame.HasColumn("Content")) cols.Add(("Content", (IColumn)vectorFrame.GetColumn<string>("Content")));
-        for (int d = 0; d < dimension; d++)
+        for (int d = 0; d < embedder.Dimension; d++)
         {
             var name = $"E{d}";
             if (matrix.HasColumn(name))
@@ -144,7 +197,17 @@ public static class RagIndexCache
         var saveFrame = NivaraFrame.Create(cols.ToArray());
         var maxMtime = mdFiles.Count > 0 ? mdFiles.Max(f => File.GetLastWriteTimeUtc(f)) : DateTime.MinValue;
         var contentHash = ComputeContentHash(mdFiles, repoRoot ?? Path.GetDirectoryName(docsDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)));
-        var manifest = new Manifest(useSilk ? "silk" : "cpu", dimension, vectorFrame.RowCount, maxMtime, docsDir, contentHash, SchemaVersion, chunkSize);
+        var manifest = new Manifest(
+            embedder.Backend,
+            embedder.Dimension,
+            vectorFrame.RowCount,
+            maxMtime,
+            docsDir,
+            contentHash,
+            SchemaVersion,
+            chunkSize,
+            embedder.Kind,
+            embedder.ModelId);
         var directory = Path.GetDirectoryName(indexPath);
         if (!string.IsNullOrEmpty(directory))
             Directory.CreateDirectory(directory);
@@ -156,6 +219,9 @@ public static class RagIndexCache
             IndexCacheFile.WriteJson(tempManifestPath, manifest);
         });
     }
+
+    public static bool TrySave(string indexPath, NivaraFrame vectorFrame, string docsDir, List<string> mdFiles, bool useSilk, int dimension, int chunkSize = 500, string? repoRoot = null)
+        => TrySave(indexPath, vectorFrame, docsDir, mdFiles, LegacyEmbedderInfo(useSilk, dimension), chunkSize, repoRoot);
 
     public static NivaraFrame Load(string indexPath, out int dimension)
     {
@@ -203,4 +269,13 @@ public static class RagIndexCache
             result[i] = embCol[i];
         return result;
     }
+
+    static EmbedderInfo LegacyEmbedderInfo(bool useSilk, int dimension = 384)
+        => new(
+            ChatEmbedderFactory.MiniLmKind,
+            ChatEmbedderFactory.ResolveModelDir(ChatEmbedderFactory.MiniLmKind, null),
+            useSilk ? "MiniLM (Silk)" : "MiniLM (CPU)",
+            dimension,
+            useSilk ? "silk" : "cpu",
+            "sentence-transformers/all-MiniLM-L6-v2");
 }

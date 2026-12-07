@@ -1,3 +1,4 @@
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.VectorData;
 using Nivara;
 using Nivara.AI;
@@ -20,7 +21,7 @@ public sealed record RetrievedChunk(
 
 /// <summary>
 /// Pure ranking over the convention frame. Kept separate from <see cref="RagIndex"/> so it can be
-/// tested without MiniLM model files.
+/// tested without model files.
 /// </summary>
 public static class RagSearch
 {
@@ -82,7 +83,8 @@ public static class RagSearch
 /// </summary>
 public sealed class RagIndex : IDisposable
 {
-    readonly MiniLMEmbedder.Handle embedder;
+    readonly IEmbeddingGenerator<string, Embedding<float>> generator;
+    readonly EmbedderInfo embedderInfo;
     readonly List<RagChunk> chunks;
     readonly NivaraFrame? frame;
     readonly VectorStoreCollection<string, DocumentChunk>? collection;
@@ -91,7 +93,8 @@ public sealed class RagIndex : IDisposable
     readonly int topK;
 
     RagIndex(
-        MiniLMEmbedder.Handle embedder,
+        IEmbeddingGenerator<string, Embedding<float>> generator,
+        EmbedderInfo embedderInfo,
         List<RagChunk> chunks,
         NivaraFrame? frame,
         VectorStoreCollection<string, DocumentChunk>? collection,
@@ -99,7 +102,8 @@ public sealed class RagIndex : IDisposable
         string? aclGroup,
         int topK)
     {
-        this.embedder = embedder;
+        this.generator = generator;
+        this.embedderInfo = embedderInfo;
         this.chunks = chunks;
         this.frame = frame;
         this.collection = collection;
@@ -112,38 +116,31 @@ public sealed class RagIndex : IDisposable
     public bool UseFrame => frame != null;
 
     /// <summary>Embedding dimension of the loaded model.</summary>
-    public int Dimension => embedder.Dimension;
+    public int Dimension => embedderInfo.Dimension;
 
     /// <summary>Whether any chunk passes the configured ACL filter. Always true when no group is set.</summary>
     public bool HasVisibleChunks => string.IsNullOrEmpty(aclGroup) || chunks.Any(c => c.AclGroup == aclGroup);
 
     /// <summary>
-    /// Loads MiniLM, chunks the corpus, and either loads the parquet cache or embeds and saves it.
+    /// Loads the selected embedder, chunks the corpus, and either loads the parquet cache or embeds and saves it.
     /// Returns <see langword="null"/> after printing the reason when the model or corpus is missing.
     /// </summary>
     public static async Task<RagIndex?> BuildAsync(ModeContext ctx, CancellationToken ct = default)
     {
-        var minilmDir = Path.Combine(SampleRepoPaths.GetRepoRoot(), "samples", "data", "minilm");
-        if (!Directory.Exists(minilmDir))
-        {
-            Console.WriteLine($"MiniLM model not found at: {minilmDir}");
-            Console.WriteLine("Download model files (model.safetensors, config.json, vocab.txt) to that directory.");
-            return null;
-        }
+        var (generator, embedderInfo) = ResolveEmbedder(ctx);
 
-        Console.WriteLine("Loading MiniLM embedding model...");
+        Console.WriteLine($"Loading embedding model ({embedderInfo.DisplayName})...");
         var sw = Stopwatch.StartNew();
-        var embedder = MiniLMEmbedder.Create(minilmDir, ctx.UseSilk);
         sw.Stop();
-        Console.WriteLine($"  Backend:    {(ctx.UseSilk ? "Silk (OpenCL)" : "CPU")}");
+        Console.WriteLine($"  Backend:    {embedderInfo.Backend}");
         BackendMatrixPrinter.Print(new BackendMatrix(
-            new ComponentBackend("embeddings", ctx.UseSilk ? "Silk (OpenCL)" : "CPU", "F32"),
+            new ComponentBackend("embeddings", embedderInfo.DisplayName, "F32"),
             new ComponentBackend("llm", "not used", "n/a"),
             [],
             new ComponentBackend("laya-encoder", "not used", "n/a"),
             new ComponentBackend("laya-head-training", "not used", "n/a")));
-        Console.WriteLine($"  Dimensions: {embedder.Dimension}");
-        Console.WriteLine($"  Loaded in:  {sw.ElapsedMilliseconds} ms\n");
+        Console.WriteLine($"  Dimensions: {embedderInfo.Dimension}");
+        Console.WriteLine($"  Model dir:  {embedderInfo.ModelDir}\n");
 
         var repoRoot = SampleRepoPaths.GetRepoRoot();
         var resolvedDocsDir = ctx.DocsDir ?? Path.Combine(repoRoot, "docs");
@@ -153,7 +150,7 @@ public sealed class RagIndex : IDisposable
         if (mdFiles.Length == 0)
         {
             Console.WriteLine($"No markdown files found in {resolvedDocsDir}");
-            embedder.Dispose();
+            (generator as IDisposable)?.Dispose();
             return null;
         }
 
@@ -168,16 +165,15 @@ public sealed class RagIndex : IDisposable
         sw.Restart();
 
         bool useFrame = !string.Equals(ctx.Store, "inmemory", StringComparison.OrdinalIgnoreCase);
-        var indexPath = RagIndexCache.ResolvePath(ctx, resolvedDocsDir);
+        var indexPath = RagIndexCache.ResolvePath(ctx, resolvedDocsDir, embedderInfo);
         bool useCache = !ctx.NoCache && useFrame;
-        float[]?[] embeddings = new float[allChunks.Count][];
         NivaraFrame? frame = null;
         CommunityToolkit.VectorData.InMemory.InMemoryVectorStore? vectorStore = null;
         VectorStoreCollection<string, DocumentChunk>? collection = null;
 
         try
         {
-            if (useCache && !ctx.Rebuild && RagIndexCache.IsValid(indexPath, resolvedDocsDir, mdFiles.ToList(), ctx.UseSilk, ctx.ChunkSize))
+            if (useCache && !ctx.Rebuild && RagIndexCache.IsValid(indexPath, resolvedDocsDir, mdFiles.ToList(), embedderInfo))
             {
                 Console.WriteLine($"Loading cached index: {indexPath}");
                 sw.Restart();
@@ -206,40 +202,7 @@ public sealed class RagIndex : IDisposable
                 Console.WriteLine($"Indexing {allChunks.Count} chunks from {mdFiles.Length} files (store={ctx.Store})...");
                 sw.Restart();
 
-                int batchSize = Math.Max(1, ctx.BatchSize);
-                for (int start = 0; start < allChunks.Count; start += batchSize)
-                {
-                    int count = Math.Min(batchSize, allChunks.Count - start);
-                    var texts = new string[count];
-                    for (int j = 0; j < count; j++)
-                        texts[j] = allChunks[start + j].Content;
-
-                    float[][]? batch = null;
-                    try { batch = embedder.EmbedBatch(texts); }
-                    catch { batch = null; }
-
-                    for (int j = 0; j < count; j++)
-                    {
-                        int i = start + j;
-                        if (batch is { } values && j < values.Length && values[j] is { } vector)
-                        {
-                            embeddings[i] = vector;
-                            continue;
-                        }
-
-                        var content = allChunks[i].Content;
-                        if (string.IsNullOrWhiteSpace(content))
-                        {
-                            embeddings[i] = null;
-                            continue;
-                        }
-                        try { embeddings[i] = embedder.Embed(content); }
-                        catch { embeddings[i] = null; }
-                    }
-
-                    if ((start + count) % 50 == 0 || start + count == allChunks.Count)
-                        Console.Write($"\r  Embedded {start + count}/{allChunks.Count} chunks...   ");
-                }
+                var embeddings = await EmbedAllAsync(generator, allChunks, Math.Max(1, ctx.BatchSize), ct).ConfigureAwait(false);
                 Console.WriteLine();
 
                 if (useFrame)
@@ -248,7 +211,6 @@ public sealed class RagIndex : IDisposable
                 }
                 else
                 {
-                    var generator = MiniLMEmbedder.CreateGenerator(minilmDir, ctx.UseSilk);
                     vectorStore = new CommunityToolkit.VectorData.InMemory.InMemoryVectorStore(new() { EmbeddingGenerator = generator });
                     collection = vectorStore.GetCollection<string, DocumentChunk>("nivaradocs");
                     await collection.EnsureCollectionExistsAsync(ct);
@@ -260,7 +222,7 @@ public sealed class RagIndex : IDisposable
                 {
                     try
                     {
-                        if (RagIndexCache.TrySave(indexPath, frame, resolvedDocsDir, mdFiles.ToList(), ctx.UseSilk, embedder.Dimension, ctx.ChunkSize))
+                        if (RagIndexCache.TrySave(indexPath, frame, resolvedDocsDir, mdFiles.ToList(), embedderInfo, ctx.ChunkSize))
                             Console.WriteLine($"  Cached index to {indexPath}");
                         else
                             Console.WriteLine("  Cache save skipped: another process is writing the index.");
@@ -277,11 +239,92 @@ public sealed class RagIndex : IDisposable
         }
         catch
         {
-            embedder.Dispose();
+            (generator as IDisposable)?.Dispose();
             throw;
         }
 
-        return new RagIndex(embedder, allChunks, frame, collection, vectorStore, ctx.AclGroup, ctx.TopK);
+        return new RagIndex(generator, embedderInfo, allChunks, frame, collection, vectorStore, ctx.AclGroup, ctx.TopK);
+    }
+
+    static (IEmbeddingGenerator<string, Embedding<float>> Generator, EmbedderInfo Info) ResolveEmbedder(ModeContext ctx)
+    {
+        var args = Environment.GetCommandLineArgs();
+        var embedder = SampleArgs.Get(args, "--embedder") ?? ChatEmbedderFactory.MiniLmKind;
+        var modelDir = SampleArgs.Get(args, "--embedder-model-dir") ?? SampleArgs.Get(args, "--model-dir");
+        return ChatEmbedderFactory.Create(embedder, modelDir, ctx.UseSilk);
+    }
+
+    static async Task<float[]?[]> EmbedAllAsync(
+        IEmbeddingGenerator<string, Embedding<float>> generator,
+        List<RagChunk> chunks,
+        int batchSize,
+        CancellationToken ct)
+    {
+        var embeddings = new float[]?[chunks.Count];
+        for (int start = 0; start < chunks.Count; start += batchSize)
+        {
+            ct.ThrowIfCancellationRequested();
+            int count = Math.Min(batchSize, chunks.Count - start);
+            var texts = new string[count];
+            for (int j = 0; j < count; j++)
+                texts[j] = chunks[start + j].Content;
+
+            var batch = await EmbedBatchAsync(generator, texts, ct).ConfigureAwait(false);
+            for (int j = 0; j < count; j++)
+                embeddings[start + j] = batch[j];
+
+            if ((start + count) % 50 == 0 || start + count == chunks.Count)
+                Console.Write($"\r  Embedded {start + count}/{chunks.Count} chunks...   ");
+        }
+
+        return embeddings;
+    }
+
+    static async Task<float[]?[]> EmbedBatchAsync(
+        IEmbeddingGenerator<string, Embedding<float>> generator,
+        IReadOnlyList<string> texts,
+        CancellationToken ct)
+    {
+        var result = new float[]?[texts.Count];
+        var toEmbed = new List<(int Index, string Text)>();
+        for (int i = 0; i < texts.Count; i++)
+        {
+            if (string.IsNullOrWhiteSpace(texts[i])) { result[i] = null!; continue; }
+            toEmbed.Add((i, texts[i]));
+        }
+
+        if (toEmbed.Count == 0)
+            return result;
+
+        try
+        {
+            var generated = await generator.GenerateAsync(toEmbed.Select(x => x.Text), cancellationToken: ct).ConfigureAwait(false);
+            if (generated.Count == toEmbed.Count)
+            {
+                for (int k = 0; k < toEmbed.Count; k++)
+                    result[toEmbed[k].Index] = generated[k].Vector.ToArray();
+                return result;
+            }
+        }
+        catch
+        {
+            // Fall back to per-item embedding below.
+        }
+
+        foreach (var (index, text) in toEmbed)
+        {
+            try
+            {
+                var generated = await generator.GenerateAsync([text], cancellationToken: ct).ConfigureAwait(false);
+                result[index] = generated.FirstOrDefault()?.Vector.ToArray();
+            }
+            catch
+            {
+                result[index] = null!;
+            }
+        }
+
+        return result;
     }
 
     /// <summary>Retrieves the top-K chunks for a query and reports how long retrieval took.</summary>
@@ -294,7 +337,11 @@ public sealed class RagIndex : IDisposable
         if (frame != null)
         {
             float[]? queryVector = null;
-            try { queryVector = embedder.Embed(query); }
+            try
+            {
+                var generated = await generator.GenerateAsync([query], cancellationToken: ct).ConfigureAwait(false);
+                queryVector = generated.FirstOrDefault()?.Vector.ToArray();
+            }
             catch { queryVector = null; }
             results = RagSearch.Rank(frame, chunks, queryVector, aclGroup, topK);
         }
@@ -352,7 +399,7 @@ public sealed class RagIndex : IDisposable
 
     public void Dispose()
     {
-        embedder.Dispose();
+        (generator as IDisposable)?.Dispose();
         vectorStore?.Dispose();
     }
 
