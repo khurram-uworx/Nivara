@@ -2590,3 +2590,116 @@ Nivara.AI.EmbeddingGemma2CpuSession.EmbeddingDimension.get -> int
 Nivara.AI.EmbeddingGemma2CpuSession.Profile.get -> Nivara.AI.EmbeddingGemma2EmbeddingProfile!
 static Nivara.AI.EmbeddingGemma2CpuSession.Open(string! modelDir, int maxSeqLen = 512, string! revision = "unknown") -> Nivara.AI.EmbeddingGemma2CpuSession!
 Nivara.Silk.SilkEmbeddingGemma2Session.Profile.get -> Nivara.AI.EmbeddingGemma2EmbeddingProfile!
+const Nivara.AI.LoraAdapterIO.FormatName = "nivara" -> string!
+const Nivara.AI.LoraAdapterIO.Kind = "lora_adapter" -> string!
+const Nivara.AI.LoraAdapterIO.Version = 1 -> int
+Nivara.AI.LoraAdapterArtifact
+Nivara.AI.LoraAdapterArtifact.<Clone>$() -> Nivara.AI.LoraAdapterArtifact!
+Nivara.AI.LoraAdapterArtifact.Deconstruct(out Nivara.AI.LoraAdapterBundle! Manifest, out System.Collections.Generic.IReadOnlyList<Nivara.AI.LoraAdapterSlotData!>! Slots) -> void
+Nivara.AI.LoraAdapterArtifact.Equals(Nivara.AI.LoraAdapterArtifact? other) -> bool
+Nivara.AI.LoraAdapterArtifact.LoraAdapterArtifact(Nivara.AI.LoraAdapterBundle! Manifest, System.Collections.Generic.IReadOnlyList<Nivara.AI.LoraAdapterSlotData!>! Slots) -> void
+Nivara.AI.LoraAdapterArtifact.Manifest.get -> Nivara.AI.LoraAdapterBundle!
+Nivara.AI.LoraAdapterArtifact.Manifest.init -> void
+Nivara.AI.LoraAdapterArtifact.Slots.get -> System.Collections.Generic.IReadOnlyList<Nivara.AI.LoraAdapterSlotData!>!
+Nivara.AI.LoraAdapterArtifact.Slots.init -> void
+Nivara.AI.LoraAdapterBlockRef
+Nivara.AI.LoraAdapterBlockRef.Checksum.get -> string?
+Nivara.AI.LoraAdapterBlockRef.Checksum.set -> void
+Nivara.AI.LoraAdapterBlockRef.Compression.get -> string?
+Nivara.AI.LoraAdapterBlockRef.Compression.set -> void
+Nivara.AI.LoraAdapterBlockRef.Encoding.get -> string?
+Nivara.AI.LoraAdapterBlockRef.Encoding.set -> void
+Nivara.AI.LoraAdapterBlockRef.Length.get -> ulong
+Nivara.AI.LoraAdapterBlockRef.Length.set -> void
+Nivara.AI.LoraAdapterBlockRef.LoraAdapterBlockRef() -> void
+Nivara.AI.LoraAdapterBlockRef.Offset.get -> ulong
+Nivara.AI.LoraAdapterBlockRef.Offset.set -> void
+Nivara.AI.LoraAdapterBundle
+Nivara.AI.LoraAdapterBundle.Alpha.get -> float
+Nivara.AI.LoraAdapterBundle.Alpha.set -> void
+Nivara.AI.LoraAdapterBundle.BaseModelId.get -> string?
+Nivara.AI.LoraAdapterBundle.BaseModelId.set -> void
+Nivara.AI.LoraAdapterBundle.CreatedBy.get -> string?
+Nivara.AI.LoraAdapterBundle.CreatedBy.set -> void
+Nivara.AI.LoraAdapterBundle.Format.get -> string?
+Nivara.AI.LoraAdapterBundle.Format.set -> void
+Nivara.AI.LoraAdapterBundle.Kind.get -> string?
+Nivara.AI.LoraAdapterBundle.Kind.set -> void
+Nivara.AI.LoraAdapterBundle.LoraAdapterBundle() -> void
+Nivara.AI.LoraAdapterBundle.Metadata.get -> System.Collections.Generic.Dictionary<string!, object!>?
+Nivara.AI.LoraAdapterBundle.Metadata.set -> void
+Nivara.AI.LoraAdapterBundle.Rank.get -> int
+Nivara.AI.LoraAdapterBundle.Rank.set -> void
+Nivara.AI.LoraAdapterBundle.Slots.get -> System.Collections.Generic.List<Nivara.AI.LoraAdapterSlot!>!
+Nivara.AI.LoraAdapterBundle.Slots.set -> void
+Nivara.AI.LoraAdapterBundle.Targets.get -> string![]!
+Nivara.AI.LoraAdapterBundle.Targets.set -> void
+Nivara.AI.LoraAdapterBundle.Template.get -> string?
+Nivara.AI.LoraAdapterBundle.Template.set -> void
+Nivara.AI.LoraAdapterBundle.TrainableParams.get -> int?
+Nivara.AI.LoraAdapterBundle.TrainableParams.set -> void
+Nivara.AI.LoraAdapterBundle.Version.get -> int
+Nivara.AI.LoraAdapterBundle.Version.set -> void
+Nivara.AI.LoraAdapterIO
+Nivara.AI.LoraAdapterSlot
+Nivara.AI.LoraAdapterSlot.A.get -> Nivara.AI.LoraAdapterTensorEntry?
+Nivara.AI.LoraAdapterSlot.A.set -> void
+Nivara.AI.LoraAdapterSlot.B.get -> Nivara.AI.LoraAdapterTensorEntry?
+Nivara.AI.LoraAdapterSlot.B.set -> void
+Nivara.AI.LoraAdapterSlot.Index.get -> int
+Nivara.AI.LoraAdapterSlot.Index.set -> void
+Nivara.AI.LoraAdapterSlot.InFeatures.get -> int
+Nivara.AI.LoraAdapterSlot.InFeatures.set -> void
+Nivara.AI.LoraAdapterSlot.Layer.get -> int
+Nivara.AI.LoraAdapterSlot.Layer.set -> void
+Nivara.AI.LoraAdapterSlot.LoraAdapterSlot() -> void
+Nivara.AI.LoraAdapterSlot.OutFeatures.get -> int
+Nivara.AI.LoraAdapterSlot.OutFeatures.set -> void
+Nivara.AI.LoraAdapterSlot.Target.get -> string?
+Nivara.AI.LoraAdapterSlot.Target.set -> void
+Nivara.AI.LoraAdapterSlotData
+Nivara.AI.LoraAdapterSlotData.<Clone>$() -> Nivara.AI.LoraAdapterSlotData!
+Nivara.AI.LoraAdapterSlotData.A.get -> float[]!
+Nivara.AI.LoraAdapterSlotData.A.init -> void
+Nivara.AI.LoraAdapterSlotData.B.get -> float[]!
+Nivara.AI.LoraAdapterSlotData.B.init -> void
+Nivara.AI.LoraAdapterSlotData.Deconstruct(out int Index, out int Layer, out string! Target, out int InFeatures, out int OutFeatures, out float[]! A, out float[]! B) -> void
+Nivara.AI.LoraAdapterSlotData.Equals(Nivara.AI.LoraAdapterSlotData? other) -> bool
+Nivara.AI.LoraAdapterSlotData.Index.get -> int
+Nivara.AI.LoraAdapterSlotData.Index.init -> void
+Nivara.AI.LoraAdapterSlotData.InFeatures.get -> int
+Nivara.AI.LoraAdapterSlotData.InFeatures.init -> void
+Nivara.AI.LoraAdapterSlotData.Layer.get -> int
+Nivara.AI.LoraAdapterSlotData.Layer.init -> void
+Nivara.AI.LoraAdapterSlotData.LoraAdapterSlotData(int Index, int Layer, string! Target, int InFeatures, int OutFeatures, float[]! A, float[]! B) -> void
+Nivara.AI.LoraAdapterSlotData.OutFeatures.get -> int
+Nivara.AI.LoraAdapterSlotData.OutFeatures.init -> void
+Nivara.AI.LoraAdapterSlotData.Target.get -> string!
+Nivara.AI.LoraAdapterSlotData.Target.init -> void
+Nivara.AI.LoraAdapterTensorEntry
+Nivara.AI.LoraAdapterTensorEntry.Block.get -> Nivara.AI.LoraAdapterBlockRef?
+Nivara.AI.LoraAdapterTensorEntry.Block.set -> void
+Nivara.AI.LoraAdapterTensorEntry.DType.get -> string?
+Nivara.AI.LoraAdapterTensorEntry.DType.set -> void
+Nivara.AI.LoraAdapterTensorEntry.LoraAdapterTensorEntry() -> void
+Nivara.AI.LoraAdapterTensorEntry.Shape.get -> int[]?
+Nivara.AI.LoraAdapterTensorEntry.Shape.set -> void
+Nivara.AI.LoraCpuApplier
+override Nivara.AI.LoraAdapterArtifact.Equals(object? obj) -> bool
+override Nivara.AI.LoraAdapterArtifact.GetHashCode() -> int
+override Nivara.AI.LoraAdapterArtifact.ToString() -> string!
+override Nivara.AI.LoraAdapterSlotData.Equals(object? obj) -> bool
+override Nivara.AI.LoraAdapterSlotData.GetHashCode() -> int
+override Nivara.AI.LoraAdapterSlotData.ToString() -> string!
+static Nivara.AI.LoraAdapterArtifact.operator !=(Nivara.AI.LoraAdapterArtifact? left, Nivara.AI.LoraAdapterArtifact? right) -> bool
+static Nivara.AI.LoraAdapterArtifact.operator ==(Nivara.AI.LoraAdapterArtifact? left, Nivara.AI.LoraAdapterArtifact? right) -> bool
+static Nivara.AI.LoraAdapterIO.Load(string! path) -> Nivara.AI.LoraAdapterArtifact!
+static Nivara.AI.LoraAdapterIO.NormalizeTargets(System.Collections.Generic.IReadOnlyList<string!>! targets) -> string![]!
+static Nivara.AI.LoraAdapterIO.ParseTargets(string! targets) -> string![]!
+static Nivara.AI.LoraAdapterIO.Save(string! path, string! baseModelId, int rank, float alpha, System.Collections.Generic.IReadOnlyList<string!>! targets, System.Collections.Generic.IReadOnlyList<Nivara.AI.LoraAdapterSlotData!>! slots, string? template = null, int? trainableParams = null, System.Collections.Generic.Dictionary<string!, object!>? metadata = null) -> void
+static Nivara.AI.LoraAdapterIO.Validate(Nivara.AI.LoraAdapterArtifact! artifact, string? expectedBaseModelId = null, System.Collections.Generic.IReadOnlyList<string!>? expectedTargets = null) -> void
+static Nivara.AI.LoraAdapterSlotData.operator !=(Nivara.AI.LoraAdapterSlotData? left, Nivara.AI.LoraAdapterSlotData? right) -> bool
+static Nivara.AI.LoraAdapterSlotData.operator ==(Nivara.AI.LoraAdapterSlotData? left, Nivara.AI.LoraAdapterSlotData? right) -> bool
+static Nivara.AI.LoraCpuApplier.Apply<TModel, TWeight>(System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>!>! adapters, Nivara.AI.LoraAdapterArtifact! artifact, string? expectedBaseModelId = null, System.Collections.Generic.IReadOnlyList<string!>? expectedTargets = null) -> void
+static Nivara.AI.LoraCpuApplier.Apply<TModel, TWeight>(System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>!>! adapters, string! artifactPath, string? expectedBaseModelId = null, System.Collections.Generic.IReadOnlyList<string!>? expectedTargets = null) -> Nivara.AI.LoraAdapterArtifact!
+static Nivara.AI.LoraCpuApplier.MergeAll<TModel, TWeight>(System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>!>! adapters) -> void
