@@ -335,10 +335,13 @@ Watch the CD run under the repo's Actions tab. The workflow packs with the tag-d
 version (tag name minus the leading `v`) and pushes both the `.nupkg` and `.snupkg` for
 each package.
 
-### Step 10 — Reset the working tree to the next dev line (post-tag)
+### Step 10 — Post-release housekeeping (after NuGet publish)
 
-After the tag is pushed and CI confirms the publish, reset the version on `main` to the
-next development line so local packs do not report the just-released version:
+After the tag is pushed and CI confirms the publish, open a small post-release PR on `main`.
+
+#### 10a — Reset the working tree to the next dev line
+
+Reset the version so local packs do not report the just-released version:
 
 ```powershell
 # On main, after the release tag:
@@ -349,6 +352,30 @@ git commit -m "chore: reset version to next dev line"
 
 Document the chosen preview line in this file's release notes so the next release does
 not have to rediscover it.
+
+#### 10b — Bump package validation baseline and clean suppressions
+
+Once version `X.Y.Z` is published on NuGet, bump `<PackageValidationBaselineVersion>` in both
+`src/Nivara/Nivara.csproj` and `src/Nivara.Extensions/Nivara.Extensions.csproj` to `X.Y.Z`.
+This must happen **after** the package is available on NuGet, because package validation
+downloads the baseline package.
+
+Then regenerate and clean `CompatibilitySuppressions.xml` for each package:
+
+```powershell
+dotnet pack src/Nivara/Nivara.csproj -c Release -o artifacts/packages -p:PackageVersion=<next-dev-version> -p:ApiCompatGenerateSuppressionFile=true
+dotnet pack src/Nivara.Extensions/Nivara.Extensions.csproj -c Release -o artifacts/packages -p:PackageVersion=<next-dev-version> -p:ApiCompatGenerateSuppressionFile=true
+```
+
+**Why:** `CompatibilitySuppressions.xml` entries with `IsBaselineSuppression=true` suppress
+intentional API differences between the current build and the *old* baseline. After the
+baseline is bumped to a release that already contains those intentional breaks, those entries
+become stale. Regenerating against the new baseline keeps only suppressions that are still
+required.
+
+Keep only suppressions that are deliberate and documented (e.g. an intentional API removal/move
+with a PR/issue reference). Do not carry stale suppressions forward silently. An empty
+`<Suppressions ... />` file is fine when there are no active suppressions.
 
 ## Manual publish (fallback)
 
