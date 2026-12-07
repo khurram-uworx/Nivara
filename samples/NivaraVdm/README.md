@@ -12,7 +12,7 @@ NivaraVdm seeds an app-owned outcome store with past cases (text + option + outc
 - **Trained VDM head (linear choice family)** — trains a small `VdmLinearChoiceHead` with Nivara AutoDiff over frozen embeddings (cross-entropy on named options), then predicts choice probabilities/confidence/abstention.
 - **TypeSafe endpoint** — serves `POST /v1/systemone` (SystemOne-shaped JSON) so the decision model is a drop-in "Chat Completions / Responses API for decision models".
 
-This VDM use case drove EmbeddingGemma-2 embedder support (#1696) and the Silk/OpenCL hybrid Gemma path (GEMM/RMSNorm/RoPE/bidirectional GQA attention/GELU-tanh on device; small glue/mean-pool/L2 on CPU).
+This VDM use case drove EmbeddingGemma-2 embedder support (#1696) and the Silk/OpenCL hybrid Gemma path (GEMM, RMSNorm, RoPE, bidirectional GQA, GELU-tanh, per-head RMSNorm, PLE slice/norm, multiply/scale, and masked mean-pool on device; embedding lookup, RoPE table build, and final L2 normalization on CPU).
 
 ## Quick start
 
@@ -36,7 +36,7 @@ dotnet run --project samples/NivaraVdm -c Release -- --embedder minilm
 
 Embedder selection is required (`--embedder ...`):
 - `--embedder minilm` : loads MiniLM from `samples/data/minilm` (or `--model-dir`) via `Nivara.Samples.MiniLMEmbedder` (`useSilk: true`). Missing weights fail loudly (no silent fallback).
-- `--embedder embeddinggemma2 --model-dir <path>`: loads EmbeddingGemma-2-270m text via `Nivara.Samples.EmbeddingGemma2Embedder` (`IEmbeddingGenerator<string,Embedding<float>>`, pooled 768-dim vector). Missing weights fail loudly. Uses the Silk/OpenCL hybrid session (GEMM/RMSNorm/RoPE/GQA attention/GELU-tanh on device; small glue/mean-pool/L2 on CPU). Real-device parity/perf evidence is a follow-up (see #1696).
+- `--embedder embeddinggemma2 --model-dir <path>`: loads EmbeddingGemma-2-270m text via `Nivara.Samples.EmbeddingGemma2Embedder` (`IEmbeddingGenerator<string,Embedding<float>>`, pooled 768-dim vector). Missing weights fail loudly. Uses the Silk/OpenCL hybrid session (GEMM, RMSNorm, RoPE, bidirectional GQA, GELU-tanh, per-head RMSNorm, PLE slice/norm, multiply/scale, and masked mean-pool on device; embedding lookup, RoPE table build, and final L2 normalization on CPU). Real-checkpoint CPU↔Silk parity/perf is recorded in `release/vCurrent/embeddinggemma2-inference.md` (#1703, device-specific).
 - `--embedder hash`: deterministic no-weights embedder (explicit opt-in only).
 
 Options:
@@ -144,19 +144,21 @@ python vdm_compare.py benchmark --warmup 3 --iters 10
 | No VDM composition sample | Nivara had MEAI/MEVD/AutoDiff pieces but no end-to-end decision-model flow. | Added `samples/Nivara.Samples/Vdm/*` (MEVD outcome record/store, MEAI hash embedder, AutoDiff linear choice head) + `samples/NivaraVdm` host. |
 | No Venn-like linear choice head recipe | AutoDiff primitives existed, but no small "frozen reader + trained choice head" example. | Added `VdmLinearChoiceHead` (Linear + CrossEntropy + Adam, named options, probabilities, none/abstention, calibrated flag) as a reusable sample-library component. |
 | MEVD+Nivara reduction pattern undocumented | MEVD search results needed a clear Nivara-side evidence reduction pattern. | `OutcomeStore` reduces MEVD hits into per-option evidence (mean/count/spread/mean distance/evidence IDs) with explicit null/no-evidence semantics. |
-| VDM needed a real semantic embedder | Hash demo proved the flow but not semantic quality; Gemma support was missing. | Added EmbeddingGemma-2-270m MEAI embedder (`EmbeddingGemma2Embedder`) backed by Silk/OpenCL hybrid session/runner (`GEMM/RMSNorm/RoPE/bidirectional GQA attention/GELU-tanh` on device; small glue/mean-pool/L2 on CPU). VDM requires explicit `--embedder` selection and fails loudly when weights are missing (#1696). |
+| VDM needed a real semantic embedder | Hash demo proved the flow but not semantic quality; Gemma support was missing. | Added EmbeddingGemma-2-270m MEAI embedder (`EmbeddingGemma2Embedder`) backed by Silk/OpenCL hybrid session/runner (`GEMM`, `RMSNorm`, `RoPE`, bidirectional GQA, `GELU-tanh`, per-head RMSNorm, PLE slice/norm, multiply/scale, and masked mean-pool on device; embedding lookup, RoPE table build, and final L2 normalization on CPU). VDM requires explicit `--embedder` selection and fails loudly when weights are missing (#1696, #1703). |
 
 ## What this validates / where it can grow (organic library growth)
 
 - Validates the MEAI -> MEVD -> NivaraFrame/AutoDiff -> TypeSafe endpoint composition without custom glue frameworks.
 - Validates a real local semantic embedder path (EmbeddingGemma-2 via Silk hybrid, or MiniLM) alongside an explicit no-weights hash demo.
-- Natural next growth (follow-ups, not faked here): EmbeddingGemma-2 device perf/end-to-end evidence beyond current local parity/smoke checks, SILK-accelerated head/training path (best-effort per SILK-PARITY), richer Venn families (residual/none-logit head, numeric ridge, compiled outcome head), and MEVD pre-filtered per-option search.
+- Natural next growth (follow-ups, not faked here): EmbeddingGemma-2 CPU-glue fusion/perf work and versioned release-evidence promotion (#1736), SILK-accelerated head/training path (best-effort per SILK-PARITY), richer Venn families (residual/none-logit head, numeric ridge, compiled outcome head), and MEVD pre-filtered per-option search.
 
 ## Limitations
 
 - Embedder selection is required (`--embedder minilm|embeddinggemma2|hash`). `hash` is deterministic/no-weights and not semantic; use MiniLM or EmbeddingGemma-2 for semantic quality.
 - EmbeddingGemma-2 and MiniLM require local model weights (`--model-dir` or the default `samples/data/<model>` location); missing weights fail loudly (no silent fallback).
-- EmbeddingGemma-2 Silk path is hybrid/correctness-first (pooled 768-dim vector). Real-device perf evidence is a follow-up (see #1696 / SILK-PARITY known gap).
+- EmbeddingGemma-2 Silk path is hybrid/correctness-first (pooled 768-dim vector). Real-checkpoint CPU↔Silk parity/perf is recorded in `release/vCurrent/embeddinggemma2-inference.md` (#1703, device-specific, staged); remaining CPU-glue/perf and release-artifact promotion are tracked by #1736.
+- The TypeSafe endpoint serves `choice` questions only. `noul`, `score`, and nearest-outcome evidence are not returned in the HTTP response (nearest-outcome evidence is printed by the demo path).
+- There is no endpoint-mapping test for the sample HTTP surface.
 - Nearest-outcome uses MEVD search then in-memory per-option reduction (portable); production should use MEVD pre-filtering and a real connector.
 - Head is a linear choice family (no temperature calibration / no residual none-logit beyond explicit none option). Probabilities are not certified calibrated.
 - No auth/rate limiting on the sample endpoint.

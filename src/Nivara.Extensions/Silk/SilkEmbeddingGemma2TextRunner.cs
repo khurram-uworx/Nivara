@@ -4,8 +4,9 @@ namespace Nivara.Silk;
 
 /// <summary>
 /// EmbeddingGemma-2 text-only (270M) forward on Silk/OpenCL.
-/// Correctness-first device path: heavy ops (GEMM, RMSNorm, RoPE, GQA attention, GELU-tanh) run on
-/// device kernels; small shape glue (embedding lookup, masked mean-pool, L2 norm) stays on CPU.
+/// Correctness-first hybrid device path: GEMM, RMSNorm, RoPE, GQA attention, GELU-tanh, PLE slice/norm,
+/// per-head RMSNorm, multiply/scale, and masked mean-pool run on device kernels; embedding lookup, RoPE
+/// table build, and final L2 normalization stay on CPU.
 /// Returns pooled 768-dim vectors only (no full hidden download API).
 /// </summary>
 internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
@@ -150,8 +151,7 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
 
         // Attention (bidirectional GQA, sliding band for non-full layers)
         int band = config.IsFullAttention(layer) ? -1 : config.SlidingWindow;
-        float attnScale = 1f; // EmbeddingGemma2 query_pre_attn_scalar is 256 but actual scale used is 1? check
-        // CPU reference used scale 1.0 (no /sqrt(headDim) in code) - keep consistent.
+        float attnScale = 1f; // EmbeddingGemma2 uses scaling=1.0 (no /sqrt(headDim) factor).
         SilkLauncher.BatchedGqaAttention(rt, d.Q, d.K, d.V, d.Mask, d.AttnOut, 1, rows, qHeads, kvHeads, headDim, band, attnScale);
 
         // O projection

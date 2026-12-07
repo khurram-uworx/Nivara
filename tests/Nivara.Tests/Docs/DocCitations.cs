@@ -264,10 +264,25 @@ static partial class DocCitationExtractor
         while (pending.Count > 0)
         {
             var directory = pending.Pop();
-            foreach (var file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.TopDirectoryOnly))
+            if (!Directory.Exists(directory))
+                continue;
+
+            IEnumerable<string> files;
+            IEnumerable<string> children;
+            try
+            {
+                files = Directory.EnumerateFiles(directory, "*.cs", SearchOption.TopDirectoryOnly);
+                children = Directory.EnumerateDirectories(directory);
+            }
+            catch (Exception ex) when (ex is DirectoryNotFoundException or IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+
+            foreach (var file in files)
                 index[Path.GetRelativePath(root, file).Replace('\\', '/')] = file;
 
-            foreach (var child in Directory.EnumerateDirectories(directory))
+            foreach (var child in children)
             {
                 var name = Path.GetFileName(child);
                 if (!ExcludedSegments.Contains(name, StringComparer.Ordinal))

@@ -141,16 +141,32 @@ static partial class DocReferenceExtractor
 
     static void CollectAllMarkdown(string directory, List<string> files)
     {
-        foreach (var file in Directory.EnumerateFiles(directory, "*.md", SearchOption.TopDirectoryOnly))
+        if (!Directory.Exists(directory))
+            return;
+
+        IEnumerable<string> entries;
+        IEnumerable<string> children;
+        try
+        {
+            entries = Directory.EnumerateFiles(directory, "*.md", SearchOption.TopDirectoryOnly);
+            children = Directory.EnumerateDirectories(directory);
+        }
+        catch (Exception ex) when (ex is DirectoryNotFoundException or IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
+
+        foreach (var file in entries)
         {
             var relative = NormalizeRelative(DocSnippetExtractor.RepoRoot, file);
             if (!ExcludedSegments.Contains(Path.GetFileName(Path.GetDirectoryName(file) ?? string.Empty), StringComparer.Ordinal))
                 files.Add(relative);
         }
 
-        foreach (var child in Directory.EnumerateDirectories(directory))
+        foreach (var child in children)
         {
-            if (!ExcludedSegments.Contains(Path.GetFileName(child), StringComparer.Ordinal))
+            var name = Path.GetFileName(child);
+            if (!ExcludedSegments.Contains(name, StringComparer.Ordinal))
                 CollectAllMarkdown(child, files);
         }
     }
@@ -226,7 +242,20 @@ static partial class DocReferenceExtractor
 
     static void Collect(string directory, bool recursive, List<string> files, Func<string, bool> includeFile)
     {
-        foreach (var file in Directory.EnumerateFiles(directory, "*.*", SearchOption.TopDirectoryOnly))
+        if (!Directory.Exists(directory))
+            return;
+
+        IEnumerable<string> entries;
+        try
+        {
+            entries = Directory.EnumerateFiles(directory, "*.*", SearchOption.TopDirectoryOnly);
+        }
+        catch (Exception ex) when (ex is DirectoryNotFoundException or IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
+
+        foreach (var file in entries)
         {
             var relative = Path.GetRelativePath(DocSnippetExtractor.RepoRoot, file).Replace('\\', '/');
 
@@ -245,9 +274,20 @@ static partial class DocReferenceExtractor
         if (!recursive)
             return;
 
-        foreach (var child in Directory.EnumerateDirectories(directory))
+        IEnumerable<string> children;
+        try
         {
-            if (!ExcludedSegments.Contains(Path.GetFileName(child), StringComparer.Ordinal))
+            children = Directory.EnumerateDirectories(directory);
+        }
+        catch (Exception ex) when (ex is DirectoryNotFoundException or IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
+
+        foreach (var child in children)
+        {
+            var name = Path.GetFileName(child);
+            if (!ExcludedSegments.Contains(name, StringComparer.Ordinal))
                 Collect(child, recursive: true, files, includeFile);
         }
     }

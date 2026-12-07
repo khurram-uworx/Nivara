@@ -162,7 +162,7 @@ Laya is one shape of decision model (a trained typed head). Venn-style Vector De
 
 [`samples/NivaraVdm`](../samples/NivaraVdm/README.md) (with reusable pieces in `Nivara.Samples.Vdm`) is the end-to-end sample:
 
-- **MEAI reader**: auto-detects `samples/data/minilm/model.safetensors`; when present it loads MiniLM **CPU/native** and **Silk/OpenCL** embedders via Nivara and runs the demo with both. When unavailable, it falls back to a deterministic `HashEmbeddingGenerator` (no weights) and prints the reason.
+- **MEAI reader**: explicit `--embedder` selection (`minilm`, `embeddinggemma2`, or `hash`). `minilm` and `embeddinggemma2` load local weights and fail loudly when missing; `hash` is an explicit no-weights deterministic demo embedder (not semantic). The real embedders use Nivara's Silk/OpenCL paths.
 - **MEVD outcome store**: seeds past cases as `OutcomeRecord` vectors in a MEVD `VectorStoreCollection` (InMemory connector in the demo; real MEVD connectors swap in behind the same abstraction).
 - **`nearest_outcome`**: searches MEVD, then reduces per-option evidence with NivaraFrame/columns (mean outcome, count, spread, mean distance, evidence IDs).
 - **Trained head**: trains a `VdmLinearChoiceHead` (AutoDiff Linear + CrossEntropy + Adam, frozen reader) and returns choice probabilities/confidence/abstention.
@@ -171,7 +171,7 @@ Laya is one shape of decision model (a trained typed head). Venn-style Vector De
 Run the demo:
 
 ```bash
-dotnet run --project samples/NivaraVdm -c Release -- --no-serve
+dotnet run --project samples/NivaraVdm -c Release -- --no-serve --embedder hash
 ```
 
 ### PyTorch vs Nivara (VDM linear choice head)
@@ -201,7 +201,7 @@ Re-run both commands on the same machine/session for your numbers (warmup/first-
 
 This makes the "Responses API for decisions" shape concrete in .NET: TypeSafe SystemOne is the contract; Laya is a trained typed head; NivaraVdm is a composable VDM path (MEAI + MEVD + Nivara + AutoDiff) that can also be exposed behind the same contract. The same MEAI embedder can move from CPU to Silk, and the same MEVD record shape can move from InMemory to a real vector store.
 
-Follow-up: EmbeddingGemma-2-270m as a Nivara `IEmbeddingGenerator<string,Embedding<float>>` (MiniLM-like, MEAI-native) is implemented for NivaraVdm behind `Nivara.Silk.SilkEmbeddingGemma2Session` (#1696). CPU reference math matches HF raw `EmbeddingGemma2Model` forward on a 4-sentence smoke check. Silk session now uses a real OpenCL hybrid path (GEMM/RMSNorm/RoPE/bidirectional GQA attention/GELU-tanh on device; small glue/mean-pool/L2 on CPU); CPU reference remains for parity. Real-device parity/perf evidence and remaining small device kernels are follow-ups.
+EmbeddingGemma-2-270m is a MEAI `IEmbeddingGenerator<string,Embedding<float>>` for NivaraVdm (`EmbeddingGemma2Embedder`, Silk by default) behind `Nivara.Silk.SilkEmbeddingGemma2Session` (#1696, closed). The Silk path is a hybrid OpenCL path: GEMM, RMSNorm, RoPE, bidirectional GQA, GELU-tanh, per-head RMSNorm, PLE slice/norm, multiply/scale, and masked mean-pool run on device; embedding lookup, RoPE table build, and final L2 normalization stay on CPU. The CPU encoder remains the parity oracle, and the Silk session does not fall back to it. Real-checkpoint CPU↔Silk parity and perf are recorded for one device in `release/vCurrent/embeddinggemma2-inference.md` (#1703, closed; Intel Iris Xe, 4 SearchDocument sentences, cosine 1.000000). A local Torch cosine-matrix smoke exists (`samples/NivaraInference/Python/embeddinggemma2_benchmark.py`, AutoModel mean-pool + L2 post-process); it is not an HF raw-forward parity gate. Still open: promote that artifact to a versioned release folder, add a CLI end-to-end parity smoke, and fuse the remaining CPU glue for perf.
 
 ## See also
 
