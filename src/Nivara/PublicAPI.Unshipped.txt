@@ -1760,7 +1760,6 @@ static Nivara.IO.NivaraFrameNpzExtensions.SaveNpzAsync(this Nivara.NivaraFrame! 
 static Nivara.IO.NivaraFrameNpzExtensions.SaveNpzToStream(this Nivara.NivaraFrame! frame, System.IO.Stream! stream) -> void
 static Nivara.IO.NivaraFrameNpzExtensions.SaveNpzToStreamAsync(this Nivara.NivaraFrame! frame, System.IO.Stream! stream, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Nivara.AI.SafeTensorsLoader
-Nivara.AI.SafeTensorsLoader.MappedFileReader<TResult>
 static Nivara.AI.SafeTensorsLoader.Read(byte[]! bytes) -> System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>!
 static Nivara.AI.SafeTensorsLoader.Read(string! path) -> System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>!
 static Nivara.AI.SafeTensorsLoader.Read<T>(byte[]! bytes) -> System.Collections.Generic.Dictionary<string!, (T[]! Data, int[]! Shape)>!
@@ -1768,4 +1767,13 @@ static Nivara.AI.SafeTensorsLoader.Read<T>(string! path) -> System.Collections.G
 static Nivara.AI.SafeTensorsLoader.ReadDtypes(byte[]! bytes) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 static Nivara.AI.SafeTensorsLoader.ReadDtypes(string! path) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 static Nivara.AI.SafeTensorsLoader.WidenBf16ToF32(System.ReadOnlySpan<ushort> source, System.Span<float> destination) -> void
-virtual Nivara.AI.SafeTensorsLoader.MappedFileReader<TResult>.Invoke(System.ReadOnlySpan<byte> buffer) -> TResult
+Nivara.IO.SafeTensorsReader
+Nivara.IO.SafeTensorsReader.MappedFileReader<TResult>
+static Nivara.IO.SafeTensorsReader.Read(byte[]! bytes) -> System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>!
+static Nivara.IO.SafeTensorsReader.Read(string! path) -> System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>!
+static Nivara.IO.SafeTensorsReader.Read<T>(byte[]! bytes) -> System.Collections.Generic.Dictionary<string!, (T[]! Data, int[]! Shape)>!
+static Nivara.IO.SafeTensorsReader.Read<T>(string! path) -> System.Collections.Generic.Dictionary<string!, (T[]! Data, int[]! Shape)>!
+static Nivara.IO.SafeTensorsReader.ReadDtypes(byte[]! bytes) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+static Nivara.IO.SafeTensorsReader.ReadDtypes(string! path) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+static Nivara.IO.SafeTensorsReader.WidenBf16ToF32(System.ReadOnlySpan<ushort> source, System.Span<float> destination) -> void
+virtual Nivara.IO.SafeTensorsReader.MappedFileReader<TResult>.Invoke(System.ReadOnlySpan<byte> buffer) -> TResult

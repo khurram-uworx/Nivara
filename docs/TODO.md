@@ -39,6 +39,11 @@
 - Writer tensor order: preserve input order vs sort by name (pick + document + test).
 - Exact input model for `SafeTensorsWriter.Write(...)` (dictionaries of arrays + shapes + dtype tags; must be memory-conscious).
 
+## Assessment / follow-ups (add to TODO / consider issues)
+- `MappedFileReader<TResult>` (in `Nivara.IO.SafeTensorsReader`): designed for memory-mapped, zero-copy reads of a single contiguous file buffer (SafeTensors layout). **Nvz/Npz are different:** Nvz reads a manifest + block streams (optionally buffered); Npz uses `ZipArchive` over streams. A direct “mapped file reader” API is not an obvious fit for their structured container formats. If we later want memory-mapped optimizations for Nvz/Npz, it would require format-specific design (e.g. memory-map payload sections), not a drop-in reuse of this delegate.
+- `MappedFileWriter`? Not introduced here (SafeTensors writing is header+contiguous payload; can be done via streams/FileStream). A generic mapped writer is generally more complex/error-prone than needed for these formats today.
+- If you want, create follow-up GitHub issues to evaluate: (a) whether any Nvz/Npz hot paths benefit from memory mapping, and (b) whether a shared low-level “file-backed span reader” abstraction is worth it (likely no for Npz/Zip; maybe narrow cases for Nvz). Record outcomes in issues rather than expanding scope in #1692.
+
 ## GitHub issues log
 - #1692 — IO P2: SafeTensors writer and tensor payload primitives (this work)
 
