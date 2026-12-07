@@ -149,6 +149,10 @@ internal static class DocsCoveragePins
     /// SILK-PARITY.md, samples/NivaraVdm/README.md); the iterative-work plan file is deleted on
     /// completion and must not be a permanent doc reference. Net widened-scope markdown references
     /// decreased (779 - 3 = 776).
+    /// +4 for #1712: Gemma embedding docs parity sweep added widened-scope markdown references:
+    /// samples/NivaraInference/README.md model-details row links docs/EMBEDDINGS.md (+1), and
+    /// docs/SILK-PARITY.md embeddinggemma2 CLI row cites samples/NivaraInference/README.md,
+    /// docs/SILK.md, and docs/SILK-PARITY-EVIDENCE.md (+3).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 776;
+    internal const int ExpectedDocumentReferenceCount = 780;
 }
