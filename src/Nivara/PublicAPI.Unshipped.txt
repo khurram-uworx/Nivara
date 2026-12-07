@@ -1777,3 +1777,5 @@ static Nivara.IO.SafeTensorsReader.ReadDtypes(byte[]! bytes) -> System.Collectio
 static Nivara.IO.SafeTensorsReader.ReadDtypes(string! path) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 static Nivara.IO.SafeTensorsReader.WidenBf16ToF32(System.ReadOnlySpan<ushort> source, System.Span<float> destination) -> void
 virtual Nivara.IO.SafeTensorsReader.MappedFileReader<TResult>.Invoke(System.ReadOnlySpan<byte> buffer) -> TResult
+Nivara.IO.SafeTensorsWriter
+static Nivara.IO.SafeTensorsWriter.Write(string! path, System.Collections.Generic.IDictionary<string!, (float[]! Data, int[]! Shape)>! tensors) -> void
