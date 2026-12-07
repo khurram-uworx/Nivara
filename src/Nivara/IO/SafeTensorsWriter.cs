@@ -9,35 +9,44 @@ namespace Nivara.IO;
 /// <summary>
 /// Writes SafeTensors tensor bundles.
 /// </summary>
+/// <remarks>
+/// Tensor entries are written in ordinal-sorted name order (<see cref="StringComparer.Ordinal"/>)
+/// so file layout is deterministic regardless of input dictionary enumeration order.
+/// </remarks>
 public static class SafeTensorsWriter
 {
     /// <summary>
     /// Writes F32 tensors to a safetensors file.
     /// </summary>
+    /// <remarks>Tensors are written in ordinal-sorted name order for deterministic output.</remarks>
     public static void Write(string path, IDictionary<string, (float[] Data, int[] Shape)> tensors)
         => WriteCore(path, tensors, "F32", ToBytesF32);
 
     /// <summary>
     /// Writes I32 tensors to a safetensors file.
     /// </summary>
+    /// <remarks>Tensors are written in ordinal-sorted name order for deterministic output.</remarks>
     public static void Write(string path, IDictionary<string, (int[] Data, int[] Shape)> tensors)
         => WriteCore(path, tensors, "I32", ToBytesI32);
 
     /// <summary>
     /// Writes I64 tensors to a safetensors file.
     /// </summary>
+    /// <remarks>Tensors are written in ordinal-sorted name order for deterministic output.</remarks>
     public static void Write(string path, IDictionary<string, (long[] Data, int[] Shape)> tensors)
         => WriteCore(path, tensors, "I64", ToBytesI64);
 
     /// <summary>
     /// Writes F16 (Half) tensors to a safetensors file.
     /// </summary>
+    /// <remarks>Tensors are written in ordinal-sorted name order for deterministic output.</remarks>
     public static void Write(string path, IDictionary<string, (Half[] Data, int[] Shape)> tensors)
         => WriteCore(path, tensors, "F16", ToBytesF16);
 
     /// <summary>
     /// Writes BF16 tensors to a safetensors file.
     /// </summary>
+    /// <remarks>Tensors are written in ordinal-sorted name order for deterministic output.</remarks>
     public static void Write(string path, IDictionary<string, (BFloat16[] Data, int[] Shape)> tensors)
         => WriteCore(path, tensors, "BF16", ToBytesBF16);
 
@@ -60,6 +69,8 @@ public static class SafeTensorsWriter
             var bytes = toBytes(data);
             entries.Add((kvp.Key, dtype, shape, bytes));
         }
+
+        entries.Sort(static (left, right) => StringComparer.Ordinal.Compare(left.Name, right.Name));
         WriteInternal(path, entries);
     }
 
