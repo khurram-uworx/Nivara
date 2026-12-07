@@ -34,6 +34,11 @@ internal class Program
         if (args.Length > 0 && args[0] == "blas")
             return BlasProbe.Run();
 
+        // nvz-read is an IO baseline for issue #1725 (memory-mapping evaluation), not part of the
+        // BFloat16/Half investigation.
+        if (args.Length > 0 && args[0] == "nvz-read")
+            return NvzReadProbe.Run(args);
+
         Console.WriteLine("=== BFloat16 / Half SIMD Probe ===");
         Console.WriteLine($"Runtime: {Environment.Version}  Platform: {RuntimeInformation.OSArchitecture}");
         Console.WriteLine($"Vector128.IsHardwareAccelerated: {Vector128.IsHardwareAccelerated}");

@@ -33,6 +33,7 @@ dotnet run -c Release --project tests/Nivara.SimdProbe -- tensor-api   # reading
 dotnet run -c Release --project tests/Nivara.SimdProbe -- chunked-arrow # per-column Arrow chunk counts (issue #862)
 dotnet run -c Release --project tests/Nivara.SimdProbe -- metrics       # classification counting: hash vs dense/marginal (issue #1067)
 dotnet run -c Release --project tests/Nivara.SimdProbe -- blas          # managed vs OpenBLAS GEMM/GEMV (issue #1382)
+dotnet run -c Release --project tests/Nivara.SimdProbe -- nvz-read     # Nvz/Npz read baseline for memory-mapping evaluation (issue #1725)
 dotnet run -c Release --project tests/Nivara.SimdProbe                  # both
 ```
 
@@ -488,3 +489,25 @@ the recommendation is to **leave BLAS opt-in only** (the existing `NivaraBlas`
 registration seam) rather than wire it into any production path by default; the
 managed path remains the default and bit-identical fallback. A wiring decision
 should be revisited per call site using this probe, and never silently default-on.
+
+## Nvz/Npz read baseline (`nvz-read` mode, issue #1725)
+
+Evidence harness for [#1725](https://github.com/khurram-uworx/Nivara/issues/1725) (evaluate memory-mapped/file-backed optimizations for Nvz/Npz readers). It generates a representative frame (int + nullable double + string, 16 row groups x 50k rows), writes `.nvz` in `none` and `brotli` compression plus `.npz` (deflate), then measures:
+
+- `LoadNivara` (file path, full read)
+- `ScanNivaraAsQueryFrame(...).Collect()` (lazy source Execute path)
+- `LoadNpz`
+
+Methodology: 5 alternating rounds after JIT warmup; reports per-round ms and managed-heap high-water sampled via `GC.GetTotalMemory`. Baseline only — no memory-mapping is implemented.
+
+```bash
+dotnet run -c Release --project tests/Nivara.SimdProbe -- nvz-read
+dotnet run -c Release --project tests/Nivara.SimdProbe -- nvz-read C:\temp\nvz-bench
+```
+
+Findings (code evidence, to be paired with the measured baseline):
+
+- Nvz is structurally mmap-friendly for file-backed reads (contiguous payload, offset-addressed blocks) but the zero-copy win is conditional: default compression is Brotli, so uncompressed-block slicing helps only when `Compression=None` or for the internal `none` copy path.
+- `NvzLazySource` reopens the file and re-reads/re-validates the manifest on every `Execute`/`ReadChunk` — a real per-access cost a file-backed mapping could remove.
+- Npz is not a drop-in mmap fit: ZIP entries are deflated and read through `ZipArchive` streams; mapping the container does not expose decompressed NPY payloads.
+- SafeTensors-style whole-span mapping has the same >2 GB span limit (`int.MaxValue`) unless block-window mapping is used.
