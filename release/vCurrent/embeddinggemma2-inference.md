@@ -73,7 +73,7 @@ python samples/NivaraInference/Python/embeddinggemma2_benchmark.py --model-dir s
 |---|---:|---:|---|
 | Nivara CPU | 3947.9 ms | 3 iters x 4 sentences | `SearchDocument` prompt, max seq 512, mean pool + L2 norm |
 | Nivara Silk/OpenCL (Intel Iris Xe Graphics) | 1095.2 ms | 3 iters x 4 sentences | Hybrid OpenCL path (device kernels + CPU glue), same prompt/profile |
-| Torch float32 CPU (reference) | not captured on this machine | - | Local Python transformers (KeyError: `embedding_gemma2`) did not support this model type; issue #1703 smoke note (2026-06-12, Intel(R) Graphics): Torch float32 CPU ~46 ms/sentence, Nivara CPU ~6291 ms/sentence, Nivara Silk ~1129 ms/sentence, cosine matrix identical to 4dp. |
+| Torch float32 CPU (reference, sentence-transformers/transformers) | 1559.2 ms | 3 iters x 4 sentences | Same 4 sentences/prompt/max seq 512, float32 CPU, `samples/NivaraInference/Python/embeddinggemma2_benchmark.py` after upgrading transformers to support `embedding_gemma2`. Cosine matrix matched Nivara. |
 
 Nivara CPU/Silk cosine matrix (benchmark output, identical):
 
@@ -88,5 +88,5 @@ Nivara CPU/Silk cosine matrix (benchmark output, identical):
 
 - Device-specific evidence (Intel Iris Xe Graphics, Windows 10.0.26200, .NET 11.0.100). Not a universal performance/certification claim.
 - Correctness gate is CPU↔Silk parity on this real checkpoint; not a bit-identical claim.
-- Torch reference not re-captured on this machine due local transformers model-type support; see issue #1703 smoke note for the prior Torch comparison.
+- Torch reference was captured after upgrading local transformers to a version that recognizes `embedding_gemma2`; absolute perf is machine/runtime-dependent (compare only like-for-like on same machine).
 - Perf is not a CI gate; rerun with the same commands and record machine/device/driver/commit metadata.
