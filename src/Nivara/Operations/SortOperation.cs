@@ -2,7 +2,9 @@ using Nivara.Exceptions;
 using Nivara.Execution;
 using Nivara.Helpers;
 using Nivara.Query;
+using System.Collections.Concurrent;
 using System.Numerics;
+using System.Reflection;
 
 namespace Nivara.Operations;
 
@@ -223,7 +225,7 @@ sealed class SortOperation : IQueryOperation, IParallelSortOperation
     /// <summary>
     /// Computes the sort indices for reordering rows.
     /// Fast path: pre-captures all column references once via delegates,
-    /// eliminating per-comparison dictionary lookup and type-switch dispatch.
+    /// eliminating per-comparison dictionary lookup and per-type dispatch.
     /// </summary>
     private int[] ComputeSortIndices(IReadOnlyDictionary<string, IColumn> input, int rowCount, CancellationToken ct = default)
     {
@@ -294,6 +296,9 @@ sealed class SortOperation : IQueryOperation, IParallelSortOperation
 /// </summary>
 internal sealed class MultiColumnComparer : IComparer<int>
 {
+    static readonly MethodInfo s_compareTypedBoxed = typeof(MultiColumnComparer).GetMethod(nameof(compareTypedBoxed), BindingFlags.NonPublic | BindingFlags.Static)!;
+    static readonly ConcurrentDictionary<Type, Func<IColumn, int, int, SortKey, int>?> compareDispatch = new();
+
     /// <summary>
     /// Compares two values from a column at the specified indices
     /// </summary>
@@ -303,36 +308,28 @@ internal sealed class MultiColumnComparer : IComparer<int>
     /// <param name="sortKey">The sort key defining how to compare</param>
     /// <returns>A comparison result</returns>
     static int compareValues(IColumn column, int indexX, int indexY, SortKey sortKey)
-        => column switch
+    {
+        var dispatcher = compareDispatch.GetOrAdd(column.GetType(), static columnType =>
         {
-            NivaraColumn<bool> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<char> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<byte> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<sbyte> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<short> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<ushort> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<int> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<uint> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<long> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<ulong> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<nint> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<nuint> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<Int128> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<UInt128> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<float> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<double> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<Half> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<BFloat16> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<decimal> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<string> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<Guid> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<DateTime> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<DateTimeOffset> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<TimeSpan> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<DateOnly> c => compareTyped(c, indexX, indexY, sortKey),
-            NivaraColumn<TimeOnly> c => compareTyped(c, indexX, indexY, sortKey),
-            _ => compareBoxed(column, indexX, indexY, sortKey)
-        };
+            if (!columnType.IsGenericType || columnType.GetGenericTypeDefinition() != typeof(NivaraColumn<>))
+                return null;
+
+            var elementType = columnType.GetGenericArguments()[0];
+            if (!typeof(IComparable<>).MakeGenericType(elementType).IsAssignableFrom(elementType))
+                return null;
+
+            var method = s_compareTypedBoxed.MakeGenericMethod(elementType);
+            return (Func<IColumn, int, int, SortKey, int>)Delegate.CreateDelegate(typeof(Func<IColumn, int, int, SortKey, int>), method);
+        });
+
+        return dispatcher is not null
+            ? dispatcher(column, indexX, indexY, sortKey)
+            : compareBoxed(column, indexX, indexY, sortKey);
+    }
+
+    static int compareTypedBoxed<T>(IColumn column, int indexX, int indexY, SortKey sortKey)
+        where T : IComparable<T>
+        => compareTyped((NivaraColumn<T>)column, indexX, indexY, sortKey);
 
     /// <summary>
     /// Compares two values from a typed column without boxing, via <see cref="Comparer{T}.Default"/>.

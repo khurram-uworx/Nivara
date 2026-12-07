@@ -278,106 +278,79 @@ public static partial class NivaraFrameExtensions
     }
 
     internal static IColumn CalculateRolling(IColumn column, int windowSize, int? minPeriods, Func<object?>? nullHandler, RollingKind kind)
-        => column switch
-        {
-            NivaraColumn<int> c => rolling(c, windowSize, minPeriods, nullHandler, kind),
-            NivaraColumn<long> c => rolling(c, windowSize, minPeriods, nullHandler, kind),
-            NivaraColumn<float> c => rolling(c, windowSize, minPeriods, nullHandler, kind),
-            NivaraColumn<double> c => rolling(c, windowSize, minPeriods, nullHandler, kind),
-            NivaraColumn<decimal> c => rolling(c, windowSize, minPeriods, nullHandler, kind),
-            NivaraColumn<byte> c => rolling(c, windowSize, minPeriods, nullHandler, kind),
-            NivaraColumn<sbyte> c => rolling(c, windowSize, minPeriods, nullHandler, kind),
-            NivaraColumn<short> c => rolling(c, windowSize, minPeriods, nullHandler, kind),
-            NivaraColumn<ushort> c => rolling(c, windowSize, minPeriods, nullHandler, kind),
-            NivaraColumn<uint> c => rolling(c, windowSize, minPeriods, nullHandler, kind),
-            NivaraColumn<ulong> c => rolling(c, windowSize, minPeriods, nullHandler, kind),
-            NivaraColumn<char> c => rolling(c, windowSize, minPeriods, nullHandler, kind),
-            NivaraColumn<nint> c => rolling(c, windowSize, minPeriods, nullHandler, kind),
-            NivaraColumn<nuint> c => rolling(c, windowSize, minPeriods, nullHandler, kind),
-            NivaraColumn<Int128> c => rolling(c, windowSize, minPeriods, nullHandler, kind),
-            NivaraColumn<UInt128> c => rolling(c, windowSize, minPeriods, nullHandler, kind),
-            NivaraColumn<Half> c => rolling(c, windowSize, minPeriods, nullHandler, kind),
-            NivaraColumn<BFloat16> c => rolling(c, windowSize, minPeriods, nullHandler, kind),
-            _ => throw new NotSupportedException($"Rolling window requires a numeric column, but {column.ElementType.Name} is not supported")
-        };
+    {
+        if (isNumericColumn(column, out var elementType))
+            return (IColumn)s_rollingTyped.MakeGenericMethod(elementType).Invoke(null, [column, windowSize, minPeriods, nullHandler, kind])!;
+
+        throw new NotSupportedException($"Rolling window requires a numeric column, but {column.ElementType.Name} is not supported");
+    }
 
     internal static IColumn CalculateCumulative(IColumn column, Func<object?>? nullHandler, CumulativeKind kind)
-        => column switch
-        {
-            NivaraColumn<int> c => cumulative(c, nullHandler, kind),
-            NivaraColumn<long> c => cumulative(c, nullHandler, kind),
-            NivaraColumn<float> c => cumulative(c, nullHandler, kind),
-            NivaraColumn<double> c => cumulative(c, nullHandler, kind),
-            NivaraColumn<decimal> c => cumulative(c, nullHandler, kind),
-            NivaraColumn<byte> c => cumulative(c, nullHandler, kind),
-            NivaraColumn<sbyte> c => cumulative(c, nullHandler, kind),
-            NivaraColumn<short> c => cumulative(c, nullHandler, kind),
-            NivaraColumn<ushort> c => cumulative(c, nullHandler, kind),
-            NivaraColumn<uint> c => cumulative(c, nullHandler, kind),
-            NivaraColumn<ulong> c => cumulative(c, nullHandler, kind),
-            NivaraColumn<char> c => cumulative(c, nullHandler, kind),
-            NivaraColumn<nint> c => cumulative(c, nullHandler, kind),
-            NivaraColumn<nuint> c => cumulative(c, nullHandler, kind),
-            NivaraColumn<Int128> c => cumulative(c, nullHandler, kind),
-            NivaraColumn<UInt128> c => cumulative(c, nullHandler, kind),
-            NivaraColumn<Half> c => cumulative(c, nullHandler, kind),
-            NivaraColumn<BFloat16> c => cumulative(c, nullHandler, kind),
-            _ => throw new NotSupportedException($"Cumulative requires a numeric column, but {column.ElementType.Name} is not supported")
-        };
+    {
+        if (isNumericColumn(column, out var elementType))
+            return (IColumn)s_cumulativeTyped.MakeGenericMethod(elementType).Invoke(null, [column, nullHandler, kind])!;
+
+        throw new NotSupportedException($"Cumulative requires a numeric column, but {column.ElementType.Name} is not supported");
+    }
 
     internal static IColumn CalculateCumulativeCount(IColumn column)
-        => column switch
-        {
-            NivaraColumn<int> c => c.CumulativeCount(),
-            NivaraColumn<long> c => c.CumulativeCount(),
-            NivaraColumn<float> c => c.CumulativeCount(),
-            NivaraColumn<double> c => c.CumulativeCount(),
-            NivaraColumn<decimal> c => c.CumulativeCount(),
-            NivaraColumn<byte> c => c.CumulativeCount(),
-            NivaraColumn<sbyte> c => c.CumulativeCount(),
-            NivaraColumn<short> c => c.CumulativeCount(),
-            NivaraColumn<ushort> c => c.CumulativeCount(),
-            NivaraColumn<uint> c => c.CumulativeCount(),
-            NivaraColumn<ulong> c => c.CumulativeCount(),
-            NivaraColumn<char> c => c.CumulativeCount(),
-            NivaraColumn<nint> c => c.CumulativeCount(),
-            NivaraColumn<nuint> c => c.CumulativeCount(),
-            NivaraColumn<Int128> c => c.CumulativeCount(),
-            NivaraColumn<UInt128> c => c.CumulativeCount(),
-            NivaraColumn<Half> c => c.CumulativeCount(),
-            NivaraColumn<BFloat16> c => c.CumulativeCount(),
-            NivaraColumn<string> c => c.CumulativeCount(),
-            NivaraColumn<bool> c => c.CumulativeCount(),
-            _ => throw new NotSupportedException($"CumulativeCount does not support column type {column.ElementType.Name}")
-        };
+    {
+        if (tryGetColumnElementType(column, out var elementType))
+            return (IColumn)s_cumulativeCountTyped.MakeGenericMethod(elementType).Invoke(null, [column])!;
+
+        throw new NotSupportedException($"CumulativeCount does not support column type {column.ElementType.Name}");
+    }
 
     internal static IColumn CalculateShift(IColumn column, int periods, object? fillValue)
-        => column switch
-        {
-            NivaraColumn<int> c => shift(c, periods, fillValue),
-            NivaraColumn<long> c => shift(c, periods, fillValue),
-            NivaraColumn<float> c => shift(c, periods, fillValue),
-            NivaraColumn<double> c => shift(c, periods, fillValue),
-            NivaraColumn<decimal> c => shift(c, periods, fillValue),
-            NivaraColumn<byte> c => shift(c, periods, fillValue),
-            NivaraColumn<sbyte> c => shift(c, periods, fillValue),
-            NivaraColumn<short> c => shift(c, periods, fillValue),
-            NivaraColumn<ushort> c => shift(c, periods, fillValue),
-            NivaraColumn<uint> c => shift(c, periods, fillValue),
-            NivaraColumn<ulong> c => shift(c, periods, fillValue),
-            NivaraColumn<char> c => shift(c, periods, fillValue),
-            NivaraColumn<nint> c => shift(c, periods, fillValue),
-            NivaraColumn<nuint> c => shift(c, periods, fillValue),
-            NivaraColumn<Int128> c => shift(c, periods, fillValue),
-            NivaraColumn<UInt128> c => shift(c, periods, fillValue),
-            NivaraColumn<Half> c => shift(c, periods, fillValue),
-            NivaraColumn<BFloat16> c => shift(c, periods, fillValue),
-            NivaraColumn<string> c => shift(c, periods, fillValue),
-            NivaraColumn<bool> c => shift(c, periods, fillValue),
-            _ => throw new NotSupportedException($"Shift does not support column type {column.ElementType.Name}")
-        };
+    {
+        if (tryGetColumnElementType(column, out var elementType))
+            return (IColumn)s_shiftTyped.MakeGenericMethod(elementType).Invoke(null, [column, periods, fillValue])!;
+
+        throw new NotSupportedException($"Shift does not support column type {column.ElementType.Name}");
+    }
 
     static readonly ConcurrentDictionary<Type, MethodInfo?> parseCache = new();
+    static readonly HashSet<Type> numericColumnTypes = [.. Nivara.Helpers.TypeCompatibilityValidator.GetNumericTypes()];
+    static readonly MethodInfo s_rollingTyped = typeof(NivaraFrameExtensions).GetMethod(nameof(rollingTyped), BindingFlags.NonPublic | BindingFlags.Static)!;
+    static readonly MethodInfo s_cumulativeTyped = typeof(NivaraFrameExtensions).GetMethod(nameof(cumulativeTyped), BindingFlags.NonPublic | BindingFlags.Static)!;
+    static readonly MethodInfo s_cumulativeCountTyped = typeof(NivaraFrameExtensions).GetMethod(nameof(cumulativeCountTyped), BindingFlags.NonPublic | BindingFlags.Static)!;
+    static readonly MethodInfo s_shiftTyped = typeof(NivaraFrameExtensions).GetMethod(nameof(shiftTyped), BindingFlags.NonPublic | BindingFlags.Static)!;
+
+    static bool isNumericColumn(IColumn column, out Type elementType)
+    {
+        if (tryGetColumnElementType(column, out elementType) && numericColumnTypes.Contains(elementType))
+            return true;
+
+        elementType = column.ElementType;
+        return false;
+    }
+
+    static bool tryGetColumnElementType(IColumn column, out Type elementType)
+    {
+        var columnType = column.GetType();
+        if (columnType.IsGenericType && columnType.GetGenericTypeDefinition() == typeof(NivaraColumn<>))
+        {
+            elementType = columnType.GetGenericArguments()[0];
+            return true;
+        }
+
+        elementType = column.ElementType;
+        return false;
+    }
+
+    static IColumn rollingTyped<T>(IColumn column, int windowSize, int? minPeriods, Func<object?>? nullHandler, RollingKind kind)
+        where T : struct, INumber<T>
+        => rolling((NivaraColumn<T>)column, windowSize, minPeriods, nullHandler, kind);
+
+    static IColumn cumulativeTyped<T>(IColumn column, Func<object?>? nullHandler, CumulativeKind kind)
+        where T : struct, INumber<T>
+        => cumulative((NivaraColumn<T>)column, nullHandler, kind);
+
+    static IColumn cumulativeCountTyped<T>(IColumn column)
+        => ((NivaraColumn<T>)column).CumulativeCount();
+
+    static IColumn shiftTyped<T>(IColumn column, int periods, object? fillValue)
+        => shift((NivaraColumn<T>)column, periods, fillValue);
 
     static IColumn rolling<T>(NivaraColumn<T> column, int windowSize, int? minPeriods, Func<object?>? nullHandler, RollingKind kind)
         where T : struct, INumber<T>

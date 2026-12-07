@@ -145,7 +145,7 @@ public class ChunkedColumnTests
     }
 
     [Test]
-    public void TryGetReadOnlyTensorSpan_AlwaysReturnsFalse()
+    public void TryGetReadOnlyTensorSpan_NotMaterialized_ReturnsFalseWithoutMaterializing()
     {
         var storage = Chunked(Flat(1, 2), Flat(3, 4));
 
@@ -153,6 +153,72 @@ public class ChunkedColumnTests
 
         Assert.That(result, Is.False);
         Assert.That((int)span.FlattenedLength, Is.EqualTo(0));
+        Assert.That(storage.IsMaterialized, Is.False);
+    }
+
+    [Test]
+    public void TryGetReadOnlyTensorSpan_MaterializedNullFreeUnmanaged_ReturnsTrueWithParity()
+    {
+        var storage = Chunked(Flat(10, 11, 12), Flat(13, 14));
+        _ = storage.Data; // coalesce/materialise (copy happens here, not in TryGetReadOnlyTensorSpan)
+
+        Assert.That(storage.IsMaterialized, Is.True);
+
+        bool result = ((IColumnStorage<int>)storage).TryGetReadOnlyTensorSpan(out var span);
+
+        Assert.That(result, Is.True);
+        Assert.That((int)span.FlattenedLength, Is.EqualTo(5));
+
+        var expected = new[] { 10, 11, 12, 13, 14 };
+        for (int i = 0; i < expected.Length; i++)
+            Assert.That((int)span[i], Is.EqualTo(expected[i]));
+
+        // Parity with copy path (element-by-element).
+        var copy = storage.Data.ToArray();
+        for (int i = 0; i < copy.Length; i++)
+            Assert.That((int)span[i], Is.EqualTo(copy[i]));
+    }
+
+    [Test]
+    public void TryGetReadOnlyTensorSpan_MaterializedButHasNulls_ReturnsFalse()
+    {
+        var storage = new ChunkedColumn<int>(new[]
+        {
+            Masked(new[] { 1, 2 }, new[] { false, true }),
+            Flat(3, 4),
+        });
+        _ = storage.Data; // materialise
+
+        Assert.That(storage.IsMaterialized, Is.True);
+        Assert.That(storage.HasNulls, Is.True);
+
+        bool result = ((IColumnStorage<int>)storage).TryGetReadOnlyTensorSpan(out var span);
+
+        Assert.That(result, Is.False);
+        Assert.That((int)span.FlattenedLength, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void TryGetReadOnlyTensorSpan_ReferenceType_ReturnsFalse()
+    {
+        var left = new ColumnStorage<string>(new[] { "a", "b" });
+        var right = new ColumnStorage<string>(new[] { "c" });
+        var storage = new ChunkedColumn<string>(new[] { left, right });
+        _ = storage.Data; // materialise
+
+        bool result = ((IColumnStorage<string>)storage).TryGetReadOnlyTensorSpan(out var span);
+
+        Assert.That(result, Is.False);
+        Assert.That((int)span.FlattenedLength, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void TryGetReadOnlyTensorSpan_Disposed_ThrowsObjectDisposedException()
+    {
+        var storage = Chunked(Flat(1, 2), Flat(3, 4));
+        storage.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => ((IColumnStorage<int>)storage).TryGetReadOnlyTensorSpan(out _));
     }
 
     [Test]
