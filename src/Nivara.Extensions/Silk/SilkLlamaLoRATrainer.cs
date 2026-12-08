@@ -71,6 +71,7 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
     /// <param name="Alpha">LoRA alpha.</param>
     /// <param name="Targets">LoRA target modules.</param>
     /// <param name="ChunkVocab">Vocabulary chunk size.</param>
+    /// <param name="Quantization">Base-weight quantization mode. None keeps float weights; Int8Block32 quantizes frozen base projection weights (explicit opt-in; may be slower on some iGPUs).</param>
     public sealed record Options(
         int VocabSize,
         int HiddenDim,
@@ -84,7 +85,8 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         int Rank = 8,
         float Alpha = 16f,
         SilkLlamaLoRATarget Targets = SilkLlamaLoRATarget.Q | SilkLlamaLoRATarget.V,
-        int ChunkVocab = 8192);
+        int ChunkVocab = 8192,
+        SilkWeightQuantization Quantization = SilkWeightQuantization.None);
 
     /// <summary>
     /// Represents lora pair.
@@ -133,6 +135,13 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         public required int OutFeatures;
     }
 
+    internal struct QuantizedMatrix
+    {
+        public nint Int8;
+        public nint Scale;
+        public int NumBlocks;
+    }
+
     /// <summary>
     /// Represents layer weights.
     /// </summary>
@@ -174,6 +183,13 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         /// Executes down w.
         /// </summary>
         public required nint DownW;
+        internal QuantizedMatrix QWQ;
+        internal QuantizedMatrix KWQ;
+        internal QuantizedMatrix VWQ;
+        internal QuantizedMatrix OWQ;
+        internal QuantizedMatrix GateWQ;
+        internal QuantizedMatrix UpWQ;
+        internal QuantizedMatrix DownWQ;
         /// <summary>The q bias.</summary>
         public nint QBias;
         /// <summary>The k bias.</summary>
@@ -226,6 +242,8 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
     readonly LayerWeights[] layers;
     readonly LayerActivations[] activations;
     readonly RotaryEmbedding<float> rotary;
+    readonly SilkWeightQuantization quantization;
+    readonly bool int8Weights;
 
     nint tokEmb;
     nint tokEmbTransposed;
@@ -265,6 +283,9 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
 
     bool disposed;
 
+    /// <summary>Gets the resolved base-weight quantization mode (after env-hook resolution).</summary>
+    public SilkWeightQuantization Quantization => quantization;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="SilkLlamaLoRATrainer"/> class.
     /// </summary>
@@ -276,8 +297,22 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         ArgumentNullException.ThrowIfNull(options);
         if (options.Rank <= 0) throw new ArgumentOutOfRangeException(nameof(options.Rank));
         if (options.ChunkVocab <= 0) throw new ArgumentOutOfRangeException(nameof(options.ChunkVocab));
+
+        var resolvedQuantization = options.Quantization;
+        if (resolvedQuantization == SilkWeightQuantization.None)
+        {
+            string? env = Environment.GetEnvironmentVariable("NIVARA_QUANT_INT8");
+            if (env is not null && (env == "1" || env.Equals("true", StringComparison.OrdinalIgnoreCase)))
+                resolvedQuantization = SilkWeightQuantization.Int8Block32;
+        }
+
+        if (resolvedQuantization is not (SilkWeightQuantization.None or SilkWeightQuantization.Int8Block32))
+            throw new ArgumentOutOfRangeException(nameof(options), options.Quantization, "Unsupported SilkWeightQuantization value.");
+
         this.runtime = runtime;
         this.options = options;
+        quantization = resolvedQuantization;
+        int8Weights = resolvedQuantization == SilkWeightQuantization.Int8Block32;
         headDim = options.HiddenDim / options.NumHeads;
         qDim = options.NumHeads * headDim;
         kvDim = options.NumKvHeads * headDim;
@@ -452,13 +487,26 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
             var layer = layers[i];
             layer.InputNormW = Upload(tensors, $"{p}.input_layernorm.weight");
             layer.PostNormW = Upload(tensors, $"{p}.post_attention_layernorm.weight");
-            layer.QW = UploadTransposed(tensors, $"{p}.self_attn.q_proj.weight");
-            layer.KW = UploadTransposed(tensors, $"{p}.self_attn.k_proj.weight");
-            layer.VW = UploadTransposed(tensors, $"{p}.self_attn.v_proj.weight");
-            layer.OW = UploadTransposed(tensors, $"{p}.self_attn.o_proj.weight");
-            layer.GateW = UploadTransposed(tensors, $"{p}.mlp.gate_proj.weight");
-            layer.UpW = UploadTransposed(tensors, $"{p}.mlp.up_proj.weight");
-            layer.DownW = UploadTransposed(tensors, $"{p}.mlp.down_proj.weight");
+            if (int8Weights)
+            {
+                layer.QWQ = UploadQuantizedTransposed(tensors, $"{p}.self_attn.q_proj.weight", options.HiddenDim, qDim);
+                layer.KWQ = UploadQuantizedTransposed(tensors, $"{p}.self_attn.k_proj.weight", options.HiddenDim, kvDim);
+                layer.VWQ = UploadQuantizedTransposed(tensors, $"{p}.self_attn.v_proj.weight", options.HiddenDim, kvDim);
+                layer.OWQ = UploadQuantizedTransposed(tensors, $"{p}.self_attn.o_proj.weight", qDim, options.HiddenDim);
+                layer.GateWQ = UploadQuantizedTransposed(tensors, $"{p}.mlp.gate_proj.weight", options.HiddenDim, options.IntermediateDim);
+                layer.UpWQ = UploadQuantizedTransposed(tensors, $"{p}.mlp.up_proj.weight", options.HiddenDim, options.IntermediateDim);
+                layer.DownWQ = UploadQuantizedTransposed(tensors, $"{p}.mlp.down_proj.weight", options.IntermediateDim, options.HiddenDim);
+            }
+            else
+            {
+                layer.QW = UploadTransposed(tensors, $"{p}.self_attn.q_proj.weight");
+                layer.KW = UploadTransposed(tensors, $"{p}.self_attn.k_proj.weight");
+                layer.VW = UploadTransposed(tensors, $"{p}.self_attn.v_proj.weight");
+                layer.OW = UploadTransposed(tensors, $"{p}.self_attn.o_proj.weight");
+                layer.GateW = UploadTransposed(tensors, $"{p}.mlp.gate_proj.weight");
+                layer.UpW = UploadTransposed(tensors, $"{p}.mlp.up_proj.weight");
+                layer.DownW = UploadTransposed(tensors, $"{p}.mlp.down_proj.weight");
+            }
 
             if (tensors.TryGetValue($"{p}.self_attn.q_proj.bias", out var qb))
             {
@@ -702,10 +750,11 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
             runtime.CopyBuffer(dCurBuf, dTmpBuf, 0, 0, seqLen * h); // dTmpBuf = dMlpProj/dOut
 
             // Backward through down proj: dMlp = dOut @ DownW^T (+ LoRA)
-            BackwardLinearWithLora(act.Mlp, layer.DownW, layer.DownLora, dTmpBuf, dMlpBuf, seqLen, inter, h, addToDx: false);
+            BackwardLinearWithLora(act.Mlp, layer.DownW, layer.DownWQ, layer.DownLora, dTmpBuf, dMlpBuf, seqLen, inter, h, addToDx: false);
 
             // SwiGLU backward: gate,up -> dGate,dUp
-            if (layer.GateLora is null && layer.UpLora is null)
+            // When INT8 base weights are active, use decomposed path (no fused SwiGLU backward for float weights).
+            if (!int8Weights && layer.GateLora is null && layer.UpLora is null)
             {
                 SilkLauncher.GemmSwiGluBackward(runtime, dMlpBuf, act.Normed2, layer.GateW, layer.UpW, dGateBuf, dUpBuf, seqLen, h, inter);
             }
@@ -715,8 +764,8 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
             }
 
             // Backward through up/gate projs into normed2 grad. Accumulate both into dTmpBuf(normed2-grad).
-            BackwardLinearWithLora(act.Normed2, layer.UpW, layer.UpLora, dUpBuf, dTmpBuf, seqLen, h, inter, addToDx: false);
-            BackwardLinearWithLora(act.Normed2, layer.GateW, layer.GateLora, dGateBuf, dTmpBuf, seqLen, h, inter, addToDx: true);
+            BackwardLinearWithLora(act.Normed2, layer.UpW, layer.UpWQ, layer.UpLora, dUpBuf, dTmpBuf, seqLen, h, inter, addToDx: false);
+            BackwardLinearWithLora(act.Normed2, layer.GateW, layer.GateWQ, layer.GateLora, dGateBuf, dTmpBuf, seqLen, h, inter, addToDx: true);
 
             // RMSNorm backward on post-attention norm + residual dOut
             SilkLauncher.RmsNormBackwardResidual(runtime, dTmpBuf, act.PostAttn, layer.PostNormW, dCurBuf, dMlpBuf, dLnAccBuf, seqLen, h, options.RmsNormEps);
@@ -725,7 +774,7 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
             runtime.CopyBuffer(dMlpBuf, dTmpBuf, 0, 0, seqLen * h); // dTmpBuf = dAttnProj
 
             // Backward through O proj
-            BackwardLinearWithLora(act.AttnOut, layer.OW, layer.OLora, dTmpBuf, dAttnOutBuf, seqLen, qDim, h, addToDx: false);
+            BackwardLinearWithLora(act.AttnOut, layer.OW, layer.OWQ, layer.OLora, dTmpBuf, dAttnOutBuf, seqLen, qDim, h, addToDx: false);
 
             // Attention backward: dAttnOutBuf is [seq,qDim]
             SilkLauncher.CausalGqaAttentionBackwardPrep(runtime, act.Q, act.K, act.V, dAttnOutBuf, attnLseBuf, attnDeltaBuf,
@@ -740,25 +789,31 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
             SilkLauncher.RotaryBackward(runtime, dKBuf, posIdsBuf, cosBuf, sinBuf, dKBuf, seqLen, options.NumKvHeads, headDim, headDim / 2);
 
             // Backward through Q/K/V projs into normed1 grad
-            BackwardLinearWithLora(act.Normed1, layer.QW, layer.QLora, dQBuf, dTmpBuf, seqLen, h, qDim, addToDx: false);
-            BackwardLinearWithLora(act.Normed1, layer.KW, layer.KLora, dKBuf, dTmpBuf, seqLen, h, kvDim, addToDx: true);
-            BackwardLinearWithLora(act.Normed1, layer.VW, layer.VLora, dVBuf, dTmpBuf, seqLen, h, kvDim, addToDx: true);
+            BackwardLinearWithLora(act.Normed1, layer.QW, layer.QWQ, layer.QLora, dQBuf, dTmpBuf, seqLen, h, qDim, addToDx: false);
+            BackwardLinearWithLora(act.Normed1, layer.KW, layer.KWQ, layer.KLora, dKBuf, dTmpBuf, seqLen, h, kvDim, addToDx: true);
+            BackwardLinearWithLora(act.Normed1, layer.VW, layer.VWQ, layer.VLora, dVBuf, dTmpBuf, seqLen, h, kvDim, addToDx: true);
 
             // Input RMSNorm backward + residual from post-attn total
             SilkLauncher.RmsNormBackwardResidual(runtime, dTmpBuf, act.Input, layer.InputNormW, dMlpBuf, dCurBuf, dLnAccBuf, seqLen, h, options.RmsNormEps);
         }
     }
 
-    void BackwardLinearWithLora(nint x, nint baseW, LoraPair? lora, nint dY, nint dX, int rows, int inFeatures, int outFeatures, bool addToDx)
+    void BackwardLinearWithLora(nint x, nint baseW, QuantizedMatrix baseQ, LoraPair? lora, nint dY, nint dX, int rows, int inFeatures, int outFeatures, bool addToDx)
     {
         // Base path dX contribution: dY @ W^T
-        if (addToDx)
+        if (int8Weights)
         {
-            SilkLauncher.GemmNtResidual(runtime, dY, baseW, dX, dX, rows, outFeatures, inFeatures);
+            if (addToDx)
+                SilkLauncher.GemmNtResidualInt8(runtime, dY, baseQ.Int8, baseQ.Scale, dX, dX, rows, outFeatures, inFeatures, baseQ.NumBlocks);
+            else
+                SilkLauncher.GemmNtInt8(runtime, dY, baseQ.Int8, baseQ.Scale, dX, rows, outFeatures, inFeatures, baseQ.NumBlocks);
         }
         else
         {
-            SilkLauncher.GemmNt(runtime, dY, baseW, dX, rows, outFeatures, inFeatures);
+            if (addToDx)
+                SilkLauncher.GemmNtResidual(runtime, dY, baseW, dX, dX, rows, outFeatures, inFeatures);
+            else
+                SilkLauncher.GemmNt(runtime, dY, baseW, dX, rows, outFeatures, inFeatures);
         }
 
         if (lora is null) return;
@@ -850,9 +905,9 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
 
             SilkLauncher.RmsNorm(runtime, xBuf, layer.InputNormW, act.Normed1, seqLen, options.HiddenDim, options.RmsNormEps);
 
-            GemmWithLora(act.Normed1, layer.QW, layer.QLora, act.Q, seqLen, options.HiddenDim, qDim);
-            GemmWithLora(act.Normed1, layer.KW, layer.KLora, act.K, seqLen, options.HiddenDim, kvDim);
-            GemmWithLora(act.Normed1, layer.VW, layer.VLora, act.V, seqLen, options.HiddenDim, kvDim);
+            GemmWithLora(act.Normed1, layer.QW, layer.QWQ, layer.QLora, act.Q, seqLen, options.HiddenDim, qDim);
+            GemmWithLora(act.Normed1, layer.KW, layer.KWQ, layer.KLora, act.K, seqLen, options.HiddenDim, kvDim);
+            GemmWithLora(act.Normed1, layer.VW, layer.VWQ, layer.VLora, act.V, seqLen, options.HiddenDim, kvDim);
             if (layer.HasQkvBias)
             {
                 SilkLauncher.AddBias(runtime, act.Q, layer.QBias, act.Q, seqLen, qDim);
@@ -865,23 +920,25 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
 
             SilkLauncher.CausalGqaAttention(runtime, act.Q, act.K, act.V, act.AttnOut, seqLen, options.NumHeads, options.NumKvHeads, headDim, attnScale);
 
-            GemmWithLora(act.AttnOut, layer.OW, layer.OLora, act.AttnProj, seqLen, qDim, options.HiddenDim);
+            GemmWithLora(act.AttnOut, layer.OW, layer.OWQ, layer.OLora, act.AttnProj, seqLen, qDim, options.HiddenDim);
             SilkLauncher.RmsNormResidual(runtime, xBuf, act.AttnProj, layer.PostNormW, xBuf, act.Normed2, seqLen, options.HiddenDim, options.RmsNormEps);
 
             runtime.CopyBuffer(xBuf, act.PostAttn, 0, 0, seqLen * options.HiddenDim);
 
-            if (layer.GateLora is null && layer.UpLora is null)
+            // When INT8 base weights are active, use decomposed gate/up path (GemmInt8 + SwiGlu)
+            // because batched fused GemmSwiGlu is float-only. This is explicit (no silent fallback).
+            if (!int8Weights && layer.GateLora is null && layer.UpLora is null)
             {
                 SilkLauncher.GemmSwiGlu(runtime, act.Normed2, layer.GateW, layer.UpW, act.Mlp, seqLen, options.HiddenDim, options.IntermediateDim);
             }
             else
             {
-                GemmWithLora(act.Normed2, layer.GateW, layer.GateLora, act.Gate, seqLen, options.HiddenDim, options.IntermediateDim);
-                GemmWithLora(act.Normed2, layer.UpW, layer.UpLora, act.Up, seqLen, options.HiddenDim, options.IntermediateDim);
+                GemmWithLora(act.Normed2, layer.GateW, layer.GateWQ, layer.GateLora, act.Gate, seqLen, options.HiddenDim, options.IntermediateDim);
+                GemmWithLora(act.Normed2, layer.UpW, layer.UpWQ, layer.UpLora, act.Up, seqLen, options.HiddenDim, options.IntermediateDim);
                 SilkLauncher.SwiGlu(runtime, act.Gate, act.Up, act.Mlp, seqLen, options.IntermediateDim);
             }
 
-            GemmWithLora(act.Mlp, layer.DownW, layer.DownLora, act.AttnProj, seqLen, options.IntermediateDim, options.HiddenDim);
+            GemmWithLora(act.Mlp, layer.DownW, layer.DownWQ, layer.DownLora, act.AttnProj, seqLen, options.IntermediateDim, options.HiddenDim);
             SilkLauncher.Add(runtime, xBuf, act.AttnProj, xBuf, seqLen * options.HiddenDim);
         }
 
@@ -889,8 +946,22 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         SilkLauncher.RmsNorm(runtime, xBuf, finalNormW, normedBuf, seqLen, options.HiddenDim, options.RmsNormEps);
     }
 
-    void GemmWithLora(nint input, nint baseWeight, LoraPair? lora, nint output, int rows, int inFeatures, int outFeatures)
+    void GemmWithLora(nint input, nint baseWeight, QuantizedMatrix baseQ, LoraPair? lora, nint output, int rows, int inFeatures, int outFeatures)
     {
+        if (int8Weights)
+        {
+            if (lora is null)
+            {
+                SilkLauncher.GemmInt8(runtime, input, baseQ.Int8, baseQ.Scale, output, rows, inFeatures, outFeatures, baseQ.NumBlocks);
+                return;
+            }
+
+            SilkLoraDecodeOps.GemmWithLora(runtime,
+                (a, b, bScale, c, aRows, aCols, bCols, numBlocks) => SilkLauncher.GemmInt8(runtime, a, b, bScale, c, aRows, aCols, bCols, numBlocks),
+                input, baseQ.Int8, baseQ.Scale, baseQ.NumBlocks, lora.A, lora.B, options.Rank, loraScale, loraTmpBuf, output, rows, inFeatures, outFeatures, bf16Weights: false, int8Weights: true);
+            return;
+        }
+
         if (lora is null)
         {
             SilkLauncher.Gemm(runtime, input, baseWeight, output, rows, inFeatures, outFeatures);
@@ -1085,6 +1156,31 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         var h = Alloc(transposed.Length);
         runtime.Upload(h, transposed);
         return h;
+    }
+
+    QuantizedMatrix UploadQuantizedTransposed(Dictionary<string, (float[] Data, int[] Shape)> tensors, string name, int inDim, int outDim)
+    {
+        if (!tensors.TryGetValue(name, out var t))
+            throw new KeyNotFoundException($"Missing tensor '{name}'.");
+        if (t.Shape.Length != 2) throw new InvalidOperationException($"Tensor '{name}' must be 2D.");
+        int rows = t.Shape[0];
+        int cols = t.Shape[1];
+        if (cols != inDim || rows != outDim)
+            throw new InvalidOperationException($"Tensor '{name}' shape [{rows},{cols}] does not match expected out/in [{outDim},{inDim}].");
+
+        var transposed = new float[rows * cols];
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < cols; c++)
+                transposed[c * rows + r] = t.Data[r * cols + c];
+
+        var (q, scales) = SilkInt8Quantizer.Quantize(transposed, inDim, outDim);
+        int numBlocks = (inDim + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
+
+        var qHandle = Alloc(q.Length);
+        runtime.Upload(qHandle, q.AsSpan());
+        var sHandle = Alloc(scales.Length);
+        runtime.Upload(sHandle, scales.AsSpan());
+        return new QuantizedMatrix { Int8 = qHandle, Scale = sHandle, NumBlocks = numBlocks };
     }
 
     void ThrowIfDisposed()
