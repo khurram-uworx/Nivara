@@ -13,7 +13,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new[] { 1, 2, 3, 4, 5 };
-            var column = NivaraColumn<int>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Count();
 
@@ -29,7 +29,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new int?[] { 1, null, 3, null, 5 };
-            var column = NivaraColumn<int?>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Count();
 
@@ -45,7 +45,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new[] { 1, 2, 3 };
-            var column = NivaraColumn<int>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int>();
             var aggregation = AggregationFunctions.Count();
 
@@ -78,7 +78,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new[] { 1, 2, 3, 4, 5 };
-            var column = NivaraColumn<int>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Sum();
 
@@ -93,8 +93,8 @@ public class AggregationFunctionTests
         public void Apply_WithByteAndShortValues_ReturnsWidenedLongSum()
         {
             // Arrange
-            var byteColumn = NivaraColumn<byte>.Create(new byte[] { 200, 100 });
-            var shortColumn = NivaraColumn<short>.Create(new short[] { -100, 500 });
+            var byteColumn = NivaraColumn.Create(new byte[] { 200, 100 });
+            var shortColumn = NivaraColumn.Create(new short[] { -100, 500 });
             var indices = new List<int> { 0, 1 };
             var aggregation = AggregationFunctions.Sum();
 
@@ -112,7 +112,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new[] { 1.5, 2.5, 3.0 };
-            var column = NivaraColumn<double>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2 };
             var aggregation = AggregationFunctions.Sum();
 
@@ -128,7 +128,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new[] { 1.5f, 2.5f, 3.0f };
-            var column = NivaraColumn<float>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2 };
             var aggregation = AggregationFunctions.Sum();
 
@@ -144,7 +144,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new int?[] { 1, null, 3, null, 5 };
-            var column = NivaraColumn<int?>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Sum();
 
@@ -160,7 +160,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new[] { "a", "b", "c" };
-            var column = NivaraColumn<string>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2 };
             var aggregation = AggregationFunctions.Sum();
 
@@ -199,7 +199,7 @@ public class AggregationFunctionTests
         public void Apply_WithUIntValues_ReturnsWidenedLongSum()
         {
             var values = new uint[] { 4_000_000_000, 1_000_000_000 };
-            var column = NivaraColumn<uint>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1 };
             var aggregation = AggregationFunctions.Sum();
 
@@ -212,7 +212,7 @@ public class AggregationFunctionTests
         public void Apply_WithUShortValues_ReturnsWidenedLongSum()
         {
             var values = new ushort[] { 65535, 1 };
-            var column = NivaraColumn<ushort>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1 };
             var aggregation = AggregationFunctions.Sum();
 
@@ -225,7 +225,7 @@ public class AggregationFunctionTests
         public void Apply_WithSByteValues_ReturnsWidenedLongSum()
         {
             var values = new sbyte[] { -128, 127 };
-            var column = NivaraColumn<sbyte>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1 };
             var aggregation = AggregationFunctions.Sum();
 
@@ -238,7 +238,7 @@ public class AggregationFunctionTests
         public void Apply_WithCharValues_ReturnsWidenedLongSum()
         {
             var values = new char[] { 'a', 'b' };
-            var column = NivaraColumn<char>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1 };
             var aggregation = AggregationFunctions.Sum();
 
@@ -251,7 +251,7 @@ public class AggregationFunctionTests
         public void Apply_WithBoolValues_ReturnsTrueCount()
         {
             var values = new bool[] { true, false, true, true };
-            var column = NivaraColumn<bool>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2, 3 };
             var aggregation = AggregationFunctions.Sum();
 
@@ -264,7 +264,7 @@ public class AggregationFunctionTests
         public void Apply_WithUInt64Values_ReturnsUInt64Sum()
         {
             var values = new ulong[] { 10_000_000_000, 20_000_000_000 };
-            var column = NivaraColumn<ulong>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1 };
             var aggregation = AggregationFunctions.Sum();
 
@@ -277,7 +277,7 @@ public class AggregationFunctionTests
         public void Apply_WithNIntValues_ReturnsInt128Sum()
         {
             var values = new nint[] { 5, 10 };
-            var column = NivaraColumn<nint>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1 };
             var aggregation = AggregationFunctions.Sum();
 
@@ -290,7 +290,7 @@ public class AggregationFunctionTests
         public void Apply_WithNUIntValues_ReturnsUInt128Sum()
         {
             var values = new nuint[] { 5, 10 };
-            var column = NivaraColumn<nuint>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1 };
             var aggregation = AggregationFunctions.Sum();
 
@@ -303,7 +303,7 @@ public class AggregationFunctionTests
         public void Apply_WithInt128Values_ReturnsInt128Sum()
         {
             var values = new Int128[] { 5, 10 };
-            var column = NivaraColumn<Int128>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1 };
             var aggregation = AggregationFunctions.Sum();
 
@@ -316,7 +316,7 @@ public class AggregationFunctionTests
         public void Apply_WithUInt128Values_ReturnsUInt128Sum()
         {
             var values = new UInt128[] { 5, 10 };
-            var column = NivaraColumn<UInt128>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1 };
             var aggregation = AggregationFunctions.Sum();
 
@@ -329,7 +329,7 @@ public class AggregationFunctionTests
         public void Apply_WithHalfValues_ReturnsWidenedDoubleSum()
         {
             var values = new Half[] { (Half)1.5, (Half)2.5, (Half)3.0 };
-            var column = NivaraColumn<Half>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2 };
             var aggregation = AggregationFunctions.Sum();
 
@@ -342,7 +342,7 @@ public class AggregationFunctionTests
         public void Apply_WithNullableUIntValues_IgnoresNulls()
         {
             var values = new uint?[] { 4_000_000_000, null, 1_000_000_000 };
-            var column = NivaraColumn<uint?>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2 };
             var aggregation = AggregationFunctions.Sum();
 
@@ -354,9 +354,9 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithEmptyIndices_ReturnsTypedZeroForNewTypes()
         {
-            var ulongColumn = NivaraColumn<ulong>.Create(new ulong[] { 1, 2 });
-            var int128Column = NivaraColumn<Int128>.Create(new Int128[] { 1, 2 });
-            var uint128Column = NivaraColumn<UInt128>.Create(new UInt128[] { 1, 2 });
+            var ulongColumn = NivaraColumn.Create(new ulong[] { 1, 2 });
+            var int128Column = NivaraColumn.Create(new Int128[] { 1, 2 });
+            var uint128Column = NivaraColumn.Create(new UInt128[] { 1, 2 });
             var aggregation = AggregationFunctions.Sum();
             var indices = new List<int>();
 
@@ -392,7 +392,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new[] { 5, 2, 8, 1, 9 };
-            var column = NivaraColumn<int>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Min();
 
@@ -408,7 +408,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new[] { 5.5, 2.2, 8.8, 1.1, 9.9 };
-            var column = NivaraColumn<double>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Min();
 
@@ -424,7 +424,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new[] { "zebra", "apple", "banana", "cherry" };
-            var column = NivaraColumn<string>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2, 3 };
             var aggregation = AggregationFunctions.Min();
 
@@ -440,7 +440,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new[] { 5.5m, 2.2m, 8.8m, 1.1m, 9.9m };
-            var column = NivaraColumn<decimal>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Min();
 
@@ -456,7 +456,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new int?[] { 5, null, 2, null, 1 };
-            var column = NivaraColumn<int?>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Min();
 
@@ -472,7 +472,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new int?[] { null, null, null };
-            var column = NivaraColumn<int?>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2 };
             var aggregation = AggregationFunctions.Min();
 
@@ -492,7 +492,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new[] { 5, 2, 8, 1, 9 };
-            var column = NivaraColumn<int>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Max();
 
@@ -510,7 +510,7 @@ public class AggregationFunctionTests
             // extraction must read through IColumn<int?>, not IColumn<int>.
             // Arrange
             var values = new int?[] { 5, null, 2, null, 1 };
-            var column = NivaraColumn<int?>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Max();
 
@@ -526,7 +526,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new int?[] { null, null, null };
-            var column = NivaraColumn<int?>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2 };
             var aggregation = AggregationFunctions.Max();
 
@@ -542,7 +542,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new[] { 5.5, 2.2, 8.8, 1.1, 9.9 };
-            var column = NivaraColumn<double>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Max();
 
@@ -558,7 +558,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new[] { "zebra", "apple", "banana", "cherry" };
-            var column = NivaraColumn<string>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2, 3 };
             var aggregation = AggregationFunctions.Max();
 
@@ -574,7 +574,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new[] { 5.5m, 2.2m, 8.8m, 1.1m, 9.9m };
-            var column = NivaraColumn<decimal>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Max();
 
@@ -594,7 +594,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new[] { 1, 2, 3, 4, 5 };
-            var column = NivaraColumn<int>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Mean();
 
@@ -610,7 +610,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new[] { 1.0, 2.0, 3.0, 4.0, 5.0 };
-            var column = NivaraColumn<double>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Mean();
 
@@ -626,7 +626,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new int?[] { 1, null, 3, null, 5 };
-            var column = NivaraColumn<int?>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Mean();
 
@@ -642,7 +642,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new[] { "a", "b", "c" };
-            var column = NivaraColumn<string>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2 };
             var aggregation = AggregationFunctions.Mean();
 
@@ -668,7 +668,7 @@ public class AggregationFunctionTests
         public void Apply_WithUIntValues_ReturnsCorrectMean()
         {
             var values = new uint[] { 2, 4, 6 };
-            var column = NivaraColumn<uint>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2 };
             var aggregation = AggregationFunctions.Mean();
 
@@ -681,7 +681,7 @@ public class AggregationFunctionTests
         public void Apply_WithUInt64Values_ReturnsCorrectMean()
         {
             var values = new ulong[] { 2, 4, 6 };
-            var column = NivaraColumn<ulong>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2 };
             var aggregation = AggregationFunctions.Mean();
 
@@ -694,7 +694,7 @@ public class AggregationFunctionTests
         public void Apply_WithInt128Values_ReturnsCorrectMean()
         {
             var values = new Int128[] { 2, 4, 6 };
-            var column = NivaraColumn<Int128>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2 };
             var aggregation = AggregationFunctions.Mean();
 
@@ -707,7 +707,7 @@ public class AggregationFunctionTests
         public void Apply_WithUInt128Values_ReturnsCorrectMean()
         {
             var values = new UInt128[] { 2, 4, 6 };
-            var column = NivaraColumn<UInt128>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2 };
             var aggregation = AggregationFunctions.Mean();
 
@@ -720,7 +720,7 @@ public class AggregationFunctionTests
         public void Apply_WithHalfValues_ReturnsCorrectMean()
         {
             var values = new Half[] { (Half)1.5, (Half)2.5, (Half)3.5 };
-            var column = NivaraColumn<Half>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2 };
             var aggregation = AggregationFunctions.Mean();
 
@@ -733,7 +733,7 @@ public class AggregationFunctionTests
         public void Apply_WithBoolValues_ReturnsTrueProportion()
         {
             var values = new bool[] { true, false, true };
-            var column = NivaraColumn<bool>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1, 2 };
             var aggregation = AggregationFunctions.Mean();
 
@@ -746,7 +746,7 @@ public class AggregationFunctionTests
         public void Apply_WithCharValues_ReturnsCorrectMean()
         {
             var values = new char[] { 'a', 'c' };
-            var column = NivaraColumn<char>.Create(values);
+            var column = NivaraColumn.Create(values);
             var indices = new List<int> { 0, 1 };
             var aggregation = AggregationFunctions.Mean();
 
@@ -762,7 +762,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithIntegerValues_ReturnsCorrectQuantile()
         {
-            var column = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4 });
+            var column = NivaraColumn.Create(new[] { 1, 2, 3, 4 });
             var indices = new List<int> { 0, 1, 2, 3 };
             var aggregation = AggregationFunctions.Quantile(0.5);
 
@@ -774,7 +774,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithFloatValues_InterpolatesLinearly()
         {
-            var column = NivaraColumn<double>.Create(new[] { 10.0, 20.0, 30.0, 40.0, 50.0 });
+            var column = NivaraColumn.Create(new[] { 10.0, 20.0, 30.0, 40.0, 50.0 });
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Quantile(0.9);
 
@@ -786,7 +786,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithMinQuantile_ReturnsMinimum()
         {
-            var column = NivaraColumn<int>.Create(new[] { 3, 9, 6 });
+            var column = NivaraColumn.Create(new[] { 3, 9, 6 });
             var indices = new List<int> { 0, 1, 2 };
             var aggregation = AggregationFunctions.Quantile(0.0);
 
@@ -796,7 +796,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithMaxQuantile_ReturnsMaximum()
         {
-            var column = NivaraColumn<int>.Create(new[] { 3, 9, 6 });
+            var column = NivaraColumn.Create(new[] { 3, 9, 6 });
             var indices = new List<int> { 0, 1, 2 };
             var aggregation = AggregationFunctions.Quantile(1.0);
 
@@ -806,7 +806,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithNullValues_IgnoresNulls()
         {
-            var column = NivaraColumnFactory.CreateFromNullable(new double?[] { 5, null, 3, 1, 4 });
+            var column = NivaraColumn.CreateFromNullable(new double?[] { 5, null, 3, 1, 4 });
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Quantile(0.25);
 
@@ -820,7 +820,7 @@ public class AggregationFunctionTests
         {
             // Uses the nullable-element column type (NivaraColumn<double?>) so the typed
             // extraction must read through IColumn<double?>, not IColumn<double>.
-            var column = NivaraColumn<double?>.Create(new double?[] { 5, null, 3, 1, 4 });
+            var column = NivaraColumn.Create(new double?[] { 5, null, 3, 1, 4 });
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Quantile(0.25);
 
@@ -832,7 +832,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithAllNullValues_ReturnsNull()
         {
-            var column = NivaraColumnFactory.CreateFromNullable(new double?[] { null, null });
+            var column = NivaraColumn.CreateFromNullable(new double?[] { null, null });
             var indices = new List<int> { 0, 1 };
             var aggregation = AggregationFunctions.Quantile(0.5);
 
@@ -842,7 +842,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithEmptyIndices_ReturnsNull()
         {
-            var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+            var column = NivaraColumn.Create(new[] { 1, 2, 3 });
             var aggregation = AggregationFunctions.Quantile(0.5);
 
             Assert.That(aggregation.Apply(column, new List<int>()), Is.Null);
@@ -851,7 +851,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithInt128Values_ReturnsCorrectQuantile()
         {
-            var column = NivaraColumn<Int128>.Create(new Int128[] { 1, 2, 3, 4 });
+            var column = NivaraColumn.Create(new Int128[] { 1, 2, 3, 4 });
             var indices = new List<int> { 0, 1, 2, 3 };
             var aggregation = AggregationFunctions.Quantile(0.5);
 
@@ -861,7 +861,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithHalfValues_ReturnsCorrectQuantile()
         {
-            var column = NivaraColumn<Half>.Create(new Half[] { (Half)1, (Half)2, (Half)3, (Half)4 });
+            var column = NivaraColumn.Create(new Half[] { (Half)1, (Half)2, (Half)3, (Half)4 });
             var indices = new List<int> { 0, 1, 2, 3 };
             var aggregation = AggregationFunctions.Quantile(0.5);
 
@@ -871,7 +871,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithStringValues_ThrowsArgumentException()
         {
-            var column = NivaraColumn<string>.Create(new[] { "a", "b" });
+            var column = NivaraColumn.Create(new[] { "a", "b" });
             var indices = new List<int> { 0, 1 };
             var aggregation = AggregationFunctions.Quantile(0.5);
 
@@ -906,7 +906,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithOddLengthValues_ReturnsMiddleValue()
         {
-            var column = NivaraColumn<int>.Create(new[] { 3, 1, 2 });
+            var column = NivaraColumn.Create(new[] { 3, 1, 2 });
             var indices = new List<int> { 0, 1, 2 };
             var aggregation = AggregationFunctions.Median();
 
@@ -916,7 +916,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithEvenLengthValues_AveragesMiddleTwo()
         {
-            var column = NivaraColumn<int>.Create(new[] { 1, 3, 2, 4 });
+            var column = NivaraColumn.Create(new[] { 1, 3, 2, 4 });
             var indices = new List<int> { 0, 1, 2, 3 };
             var aggregation = AggregationFunctions.Median();
 
@@ -926,7 +926,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithNullValues_IgnoresNulls()
         {
-            var column = NivaraColumnFactory.CreateFromNullable(new double?[] { 5, null, 3, 1, 4 });
+            var column = NivaraColumn.CreateFromNullable(new double?[] { 5, null, 3, 1, 4 });
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Median();
 
@@ -936,7 +936,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithNullableElementColumn_IgnoresNulls()
         {
-            var column = NivaraColumn<double?>.Create(new double?[] { 5, null, 3, 1, 4 });
+            var column = NivaraColumn.Create(new double?[] { 5, null, 3, 1, 4 });
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Median();
 
@@ -948,7 +948,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithAllNullValues_ReturnsNull()
         {
-            var column = NivaraColumnFactory.CreateFromNullable(new double?[] { null, null });
+            var column = NivaraColumn.CreateFromNullable(new double?[] { null, null });
             var indices = new List<int> { 0, 1 };
             var aggregation = AggregationFunctions.Median();
 
@@ -974,7 +974,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithValues_ReturnsPopulationStdDev()
         {
-            var column = NivaraColumn<int>.Create(new[] { 2, 4, 4, 4, 5, 5, 7, 9 });
+            var column = NivaraColumn.Create(new[] { 2, 4, 4, 4, 5, 5, 7, 9 });
             var indices = new List<int> { 0, 1, 2, 3, 4, 5, 6, 7 };
             var aggregation = AggregationFunctions.StdDev();
 
@@ -984,7 +984,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithSampleDdof_ReturnsSampleStdDev()
         {
-            var column = NivaraColumn<int>.Create(new[] { 2, 4, 4, 4, 5, 5, 7, 9 });
+            var column = NivaraColumn.Create(new[] { 2, 4, 4, 4, 5, 5, 7, 9 });
             var indices = new List<int> { 0, 1, 2, 3, 4, 5, 6, 7 };
             var aggregation = AggregationFunctions.StdDev(1);
 
@@ -994,7 +994,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithNullValues_IgnoresNulls()
         {
-            var column = NivaraColumnFactory.CreateFromNullable(new double?[] { 5, null, 3, 1, 4 });
+            var column = NivaraColumn.CreateFromNullable(new double?[] { 5, null, 3, 1, 4 });
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.StdDev();
 
@@ -1004,7 +1004,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithSingleValuePopulation_ReturnsZero()
         {
-            var column = NivaraColumn<int>.Create(new[] { 7 });
+            var column = NivaraColumn.Create(new[] { 7 });
             var indices = new List<int> { 0 };
             var aggregation = AggregationFunctions.StdDev();
 
@@ -1014,7 +1014,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithAllNullValues_ReturnsNull()
         {
-            var column = NivaraColumnFactory.CreateFromNullable(new double?[] { null, null });
+            var column = NivaraColumn.CreateFromNullable(new double?[] { null, null });
             var indices = new List<int> { 0, 1 };
             var aggregation = AggregationFunctions.StdDev();
 
@@ -1024,7 +1024,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithEmptyIndices_ReturnsNull()
         {
-            var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+            var column = NivaraColumn.Create(new[] { 1, 2, 3 });
             var aggregation = AggregationFunctions.StdDev();
 
             Assert.That(aggregation.Apply(column, new List<int>()), Is.Null);
@@ -1033,7 +1033,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithStringValues_ThrowsArgumentException()
         {
-            var column = NivaraColumn<string>.Create(new[] { "a", "b" });
+            var column = NivaraColumn.Create(new[] { "a", "b" });
             var indices = new List<int> { 0, 1 };
             var aggregation = AggregationFunctions.StdDev();
 
@@ -1049,7 +1049,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_SampleOverSingleValue_ThrowsInvalidOperationException()
         {
-            var column = NivaraColumn<int>.Create(new[] { 7 });
+            var column = NivaraColumn.Create(new[] { 7 });
             var indices = new List<int> { 0 };
             var aggregation = AggregationFunctions.StdDev(1);
 
@@ -1076,7 +1076,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithValues_ReturnsPopulationVariance()
         {
-            var column = NivaraColumn<int>.Create(new[] { 2, 4, 4, 4, 5, 5, 7, 9 });
+            var column = NivaraColumn.Create(new[] { 2, 4, 4, 4, 5, 5, 7, 9 });
             var indices = new List<int> { 0, 1, 2, 3, 4, 5, 6, 7 };
             var aggregation = AggregationFunctions.Variance();
 
@@ -1086,7 +1086,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithSampleDdof_ReturnsSampleVariance()
         {
-            var column = NivaraColumn<int>.Create(new[] { 2, 4, 4, 4, 5, 5, 7, 9 });
+            var column = NivaraColumn.Create(new[] { 2, 4, 4, 4, 5, 5, 7, 9 });
             var indices = new List<int> { 0, 1, 2, 3, 4, 5, 6, 7 };
             var aggregation = AggregationFunctions.Variance(1);
 
@@ -1096,7 +1096,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithNullValues_IgnoresNulls()
         {
-            var column = NivaraColumnFactory.CreateFromNullable(new double?[] { 5, null, 3, 1, 4 });
+            var column = NivaraColumn.CreateFromNullable(new double?[] { 5, null, 3, 1, 4 });
             var indices = new List<int> { 0, 1, 2, 3, 4 };
             var aggregation = AggregationFunctions.Variance();
 
@@ -1106,7 +1106,7 @@ public class AggregationFunctionTests
         [Test]
         public void Apply_WithAllNullValues_ReturnsNull()
         {
-            var column = NivaraColumnFactory.CreateFromNullable(new double?[] { null, null });
+            var column = NivaraColumn.CreateFromNullable(new double?[] { null, null });
             var indices = new List<int> { 0, 1 };
             var aggregation = AggregationFunctions.Variance();
 
@@ -1177,7 +1177,7 @@ public class AggregationFunctionTests
         {
             // Arrange
             var values = new[] { 10, 20, 30, 40, 50, 60 };
-            var column = NivaraColumn<int>.Create(values);
+            var column = NivaraColumn.Create(values);
 
             var groups = new[]
             {
@@ -1199,7 +1199,7 @@ public class AggregationFunctionTests
         [Test]
         public void ApplyToGroups_WithUInt64Values_ReturnsTypedColumn()
         {
-            var column = NivaraColumn<ulong>.Create(new ulong[] { 10, 20, 30 });
+            var column = NivaraColumn.Create(new ulong[] { 10, 20, 30 });
             var groups = new[]
             {
                 (GroupKey.FromValues(new object[] { "A" }), (IReadOnlyList<int>)new List<int> { 0, 1 }),
@@ -1216,7 +1216,7 @@ public class AggregationFunctionTests
         [Test]
         public void ApplyToGroups_WithInt128Values_ReturnsTypedColumn()
         {
-            var column = NivaraColumn<Int128>.Create(new Int128[] { 10, 20, 30 });
+            var column = NivaraColumn.Create(new Int128[] { 10, 20, 30 });
             var groups = new[]
             {
                 (GroupKey.FromValues(new object[] { "A" }), (IReadOnlyList<int>)new List<int> { 0, 1 }),
@@ -1233,7 +1233,7 @@ public class AggregationFunctionTests
         [Test]
         public void ApplyToGroups_WithUInt128Values_ReturnsTypedColumn()
         {
-            var column = NivaraColumn<UInt128>.Create(new UInt128[] { 10, 20, 30 });
+            var column = NivaraColumn.Create(new UInt128[] { 10, 20, 30 });
             var groups = new[]
             {
                 (GroupKey.FromValues(new object[] { "A" }), (IReadOnlyList<int>)new List<int> { 0, 1 }),
@@ -1250,7 +1250,7 @@ public class AggregationFunctionTests
         [Test]
         public void ApplyToGroups_WithHalfValues_ReturnsTypedColumn()
         {
-            var column = NivaraColumn<Half>.Create(new Half[] { (Half)10, (Half)20, (Half)30 });
+            var column = NivaraColumn.Create(new Half[] { (Half)10, (Half)20, (Half)30 });
             var groups = new[]
             {
                 (GroupKey.FromValues(new object[] { "A" }), (IReadOnlyList<int>)new List<int> { 0, 1 }),
@@ -1267,7 +1267,7 @@ public class AggregationFunctionTests
         [Test]
         public void ApplyToGroups_WithNIntValues_ReturnsTypedColumn()
         {
-            var column = NivaraColumn<nint>.Create(new nint[] { 10, 20, 30 });
+            var column = NivaraColumn.Create(new nint[] { 10, 20, 30 });
             var groups = new[]
             {
                 (GroupKey.FromValues(new object[] { "A" }), (IReadOnlyList<int>)new List<int> { 0, 1 }),
@@ -1284,7 +1284,7 @@ public class AggregationFunctionTests
         [Test]
         public void ApplyToGroups_WithCharValues_ReturnsTypedColumn()
         {
-            var column = NivaraColumn<char>.Create(new char[] { 'c', 'a', 'b' });
+            var column = NivaraColumn.Create(new char[] { 'c', 'a', 'b' });
             var groups = new[]
             {
                 (GroupKey.FromValues(new object[] { "A" }), (IReadOnlyList<int>)new List<int> { 0, 1 }),
@@ -1301,7 +1301,7 @@ public class AggregationFunctionTests
         [Test]
         public void ApplyToGroups_WithSByteValues_ReturnsTypedColumn()
         {
-            var column = NivaraColumn<sbyte>.Create(new sbyte[] { -5, 3, 7 });
+            var column = NivaraColumn.Create(new sbyte[] { -5, 3, 7 });
             var groups = new[]
             {
                 (GroupKey.FromValues(new object[] { "A" }), (IReadOnlyList<int>)new List<int> { 0, 1 }),
@@ -1318,7 +1318,7 @@ public class AggregationFunctionTests
         [Test]
         public void ApplyToGroups_WithUShortValues_ReturnsTypedColumn()
         {
-            var column = NivaraColumn<ushort>.Create(new ushort[] { 10, 20, 30 });
+            var column = NivaraColumn.Create(new ushort[] { 10, 20, 30 });
             var groups = new[]
             {
                 (GroupKey.FromValues(new object[] { "A" }), (IReadOnlyList<int>)new List<int> { 0, 1 }),
@@ -1335,7 +1335,7 @@ public class AggregationFunctionTests
         [Test]
         public void ApplyToGroups_WithUIntValues_ReturnsTypedColumn()
         {
-            var column = NivaraColumn<uint>.Create(new uint[] { 10, 20, 30 });
+            var column = NivaraColumn.Create(new uint[] { 10, 20, 30 });
             var groups = new[]
             {
                 (GroupKey.FromValues(new object[] { "A" }), (IReadOnlyList<int>)new List<int> { 0, 1 }),
@@ -1355,7 +1355,7 @@ public class AggregationFunctionTests
             var first = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
             var second = new DateTimeOffset(2024, 1, 2, 0, 0, 0, TimeSpan.Zero);
             var third = new DateTimeOffset(2024, 1, 3, 0, 0, 0, TimeSpan.Zero);
-            var column = NivaraColumn<DateTimeOffset>.Create(new[] { first, second, third });
+            var column = NivaraColumn.Create(new[] { first, second, third });
             var groups = new[]
             {
                 (GroupKey.FromValues(new object[] { "A" }), (IReadOnlyList<int>)new List<int> { 0, 1 }),

@@ -25,7 +25,7 @@ public class ChunkedConcatGrowthTests
         const int iterations = 100;
         for (int i = 0; i < iterations; i++)
         {
-            var slice = NivaraColumn<int>.Create(new[] { 12_000 + i });
+            var slice = NivaraColumn.Create(new[] { 12_000 + i });
             accumulator = (NivaraColumn<int>)ColumnFilterHelper.ConcatenateColumns(new List<IColumn> { accumulator, slice });
         }
 

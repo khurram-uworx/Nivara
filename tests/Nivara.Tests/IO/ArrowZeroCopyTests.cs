@@ -22,7 +22,7 @@ public class ArrowZeroCopyTests
     [Test]
     public void ToArrowTable_ZeroCopyFlatPrimitive_SharesColumnBackingArray()
     {
-        var column = NivaraColumn<int>.Create(new[] { 10, 20, 30, 40 });
+        var column = NivaraColumn.Create(new[] { 10, 20, 30, 40 });
         var frame = NivaraFrame.Create("values", column);
 
         var table = ArrowInterop.ToArrowTable(frame, ZeroCopy);
@@ -42,7 +42,7 @@ public class ArrowZeroCopyTests
     [Test]
     public void ToArrowTable_ZeroCopySlicedColumn_PreservesOffsetAndValues()
     {
-        var source = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
+        var source = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
         var slice = source.Slice(2, 3);
         var frame = NivaraFrame.Create("values", slice);
 
@@ -63,7 +63,7 @@ public class ArrowZeroCopyTests
     [Test]
     public void ToArrowTable_ZeroCopyColumn_AfterColumnDisposed_ArrowArrayStillReads()
     {
-        var column = NivaraColumn<int>.Create(new[] { 7, 8, 9 });
+        var column = NivaraColumn.Create(new[] { 7, 8, 9 });
         var frame = NivaraFrame.Create("values", column);
 
         var table = ArrowInterop.ToArrowTable(frame, ZeroCopy);
@@ -76,7 +76,7 @@ public class ArrowZeroCopyTests
     [Test]
     public void ToArrowTable_ZeroCopyThreeRowIntColumn_IPCRoundTrip()
     {
-        var column = NivaraColumn<int>.Create(new[] { -1, 0, 1234567 });
+        var column = NivaraColumn.Create(new[] { -1, 0, 1234567 });
         var frame = NivaraFrame.Create("values", column);
         var table = ArrowInterop.ToArrowTable(frame, ZeroCopy);
 
@@ -113,7 +113,7 @@ public class ArrowZeroCopyTests
     [Test]
     public void ToArrowArray_ZeroCopySeries_MatchesTablePath()
     {
-        using var series = NivaraSeries<int>.Create(new[] { 11, 12, 13 });
+        using var series = NivaraSeries.Create(new[] { 11, 12, 13 });
 
         var array = (Int32Array)ArrowInterop.ToArrowArray(series, ZeroCopy);
 
@@ -128,7 +128,7 @@ public class ArrowZeroCopyTests
     [Test]
     public unsafe void ToArrowTable_ZeroCopyDataBuffer_PinAtByteOffset_PointsAtThatElement()
     {
-        var column = NivaraColumn<int>.Create(new[] { 10, 20, 30, 40 });
+        var column = NivaraColumn.Create(new[] { 10, 20, 30, 40 });
         var frame = NivaraFrame.Create("values", column);
         var table = ArrowInterop.ToArrowTable(frame, ZeroCopy);
 
@@ -141,7 +141,7 @@ public class ArrowZeroCopyTests
     [Test]
     public unsafe void ToArrowTable_ZeroCopySlicedBuffer_PinAtZero_PointsAtSliceStart()
     {
-        var source = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
+        var source = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
         var slice = source.Slice(2, 3);
         var frame = NivaraFrame.Create("values", slice);
         var table = ArrowInterop.ToArrowTable(frame, ZeroCopy);
@@ -155,7 +155,7 @@ public class ArrowZeroCopyTests
     [Test]
     public void ToArrowTable_ZeroCopyNullBearingColumn_BuildsValidityAndSharesValues()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3, null });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3, null });
         var frame = NivaraFrame.Create("values", column);
 
         var table = ArrowInterop.ToArrowTable(frame, ZeroCopy);
@@ -184,7 +184,7 @@ public class ArrowZeroCopyTests
     [Test]
     public void ToArrowTable_ZeroCopyNullBearingColumn_RoundTripsNulls()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3, null });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3, null });
         var frame = NivaraFrame.Create("values", column);
 
         var table = ArrowInterop.ToArrowTable(frame, ZeroCopy);
@@ -204,7 +204,7 @@ public class ArrowZeroCopyTests
     [Test]
     public void ToArrowTable_ZeroCopySlicedNullBearingColumn_PreservesMaskOffset()
     {
-        var source = NivaraColumnFactory.CreateFromNullable(new int?[] { null, 2, null, 4, 5 });
+        var source = NivaraColumn.CreateFromNullable(new int?[] { null, 2, null, 4, 5 });
         var slice = source.Slice(1, 3);
         var frame = NivaraFrame.Create("values", slice);
 
@@ -226,7 +226,7 @@ public class ArrowZeroCopyTests
     [Test]
     public void ToArrowTable_ZeroCopyEmptyColumn_ProducesEmptyArray()
     {
-        var column = NivaraColumn<int>.Create(System.Array.Empty<int>());
+        var column = NivaraColumn.Create(System.Array.Empty<int>());
         var frame = NivaraFrame.Create("values", column);
 
         var table = ArrowInterop.ToArrowTable(frame, ZeroCopy);
@@ -243,7 +243,7 @@ public class ArrowZeroCopyTests
     [Test]
     public void ToArrowTable_ZeroCopyAllNullColumn_ReportsEveryRowNull()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { null, null, null });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { null, null, null });
         var frame = NivaraFrame.Create("values", column);
 
         var table = ArrowInterop.ToArrowTable(frame, ZeroCopy);
@@ -262,7 +262,7 @@ public class ArrowZeroCopyTests
     [Test]
     public void ToArrowTable_ZeroCopyStringColumn_ThrowsUnsupportedTypeNamingColumn()
     {
-        var column = NivaraColumn<string>.Create(new[] { "alpha", "beta" });
+        var column = NivaraColumn.Create(new[] { "alpha", "beta" });
         var frame = NivaraFrame.Create("labels", column);
 
         var exception = Assert.Throws<UnsupportedTypeException>(
@@ -279,7 +279,7 @@ public class ArrowZeroCopyTests
     [Test]
     public void ToArrowArray_ZeroCopyNullBearingSeries_PreservesNulls()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { 1, null });
         using var series = new NivaraSeries<int>(column);
 
         var array = (Int32Array)ArrowInterop.ToArrowArray(series, ZeroCopy);

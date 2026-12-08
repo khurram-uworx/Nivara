@@ -397,7 +397,7 @@ internal static class NivaraNpzReader
             values[i] = getter(i);
 
         return nullMask is null
-            ? NivaraColumn<T>.Create(values)
+            ? NivaraColumn.Create(values)
             : NivaraColumn<T>.CreateFromOwnedArrays(values, nullMask);
     }
 

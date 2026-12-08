@@ -52,7 +52,7 @@ NivaraFrame table = await generator.GenerateFrameAsync(
     embeddingColumnName: "Embedding");
 
 NivaraFrame matrix = table.ToEmbeddingMatrix("Embedding");
-NivaraSeries<float> scores = matrix.RowCosineSimilarity(NivaraSeries<float>.Create([1f, 0f, 0f]));
+NivaraSeries<float> scores = matrix.RowCosineSimilarity(NivaraSeries.Create([1f, 0f, 0f]));
 
 var top = scores.TopKDescending(2);
 foreach (var (label, score) in top)
@@ -96,7 +96,7 @@ using Microsoft.Extensions.AI;
 using Nivara.AI;
 
 NivaraFrame table = NivaraFrame.Create(
-    ("Embedding", (IColumn)NivaraColumn<float[]>.Create(
+    ("Embedding", (IColumn)NivaraColumn.Create(
         new float[][] { [1f, 2f], null!, [3f, 4f] })));
 
 var generated = table.ToGeneratedEmbeddings(
@@ -114,8 +114,8 @@ A partially null row coming back out of a dimension frame:
 using Nivara.AI;
 
 var matrix = NivaraFrame.Create(
-    ("E0", (IColumn)NivaraColumn<float>.Create([1f])),
-    ("E1", (IColumn)NivaraColumnFactory.CreateFromNullable(new float?[] { null })));
+    ("E0", (IColumn)NivaraColumn.Create([1f])),
+    ("E1", (IColumn)NivaraColumn.CreateFromNullable(new float?[] { null })));
 
 NivaraFrame rebuilt = matrix.ToEmbeddingFrame(
     "Embedding",
@@ -143,12 +143,12 @@ it back to a row index, or use a natural key such as a chunk id.
 using Nivara.AI;
 
 var embeddings = NivaraFrame.Create(
-    ("Embedding", (IColumn)NivaraColumn<float[]>.Create(
+    ("Embedding", (IColumn)NivaraColumn.Create(
         new float[][] { [1f, 0f], [0f, 1f], [1f, 1f] })),
-    ("ChunkId", (IColumn)NivaraColumn<object>.Create(["c0", "c1", "c2"])),
-    ("Group", (IColumn)NivaraColumn<string>.Create(new[] { "eng", "eng", "hr" })));
+    ("ChunkId", (IColumn)NivaraColumn.Create(["c0", "c1", "c2"])),
+    ("Group", (IColumn)NivaraColumn.Create(new[] { "eng", "eng", "hr" })));
 
-var visible = embeddings.FilterByMask(NivaraColumn<bool>.Create(new[] { true, true, false }));
+var visible = embeddings.FilterByMask(NivaraColumn.Create(new[] { true, true, false }));
 
 NivaraSeries<float> scores = visible.RowCosineSimilarity(
     "Embedding",
@@ -244,9 +244,9 @@ using Microsoft.Extensions.VectorData;
 using Nivara.AI;
 
 NivaraFrame frame = NivaraFrame.Create(
-    ("Id", (IColumn)NivaraColumn<string>.Create(["doc-1", "doc-2"])),
-    ("Text", (IColumn)NivaraColumn<string>.Create(["first", "second"])),
-    ("Embedding", (IColumn)NivaraColumn<float[]>.Create(new float[][] { [1f, 0f], [0f, 1f] })));
+    ("Id", (IColumn)NivaraColumn.Create(["doc-1", "doc-2"])),
+    ("Text", (IColumn)NivaraColumn.Create(["first", "second"])),
+    ("Embedding", (IColumn)NivaraColumn.Create(new float[][] { [1f, 0f], [0f, 1f] })));
 
 using InMemoryVectorStore store = new();
 VectorStoreCollection<string, DocRecord> collection = store.GetCollection<string, DocRecord>("docs");

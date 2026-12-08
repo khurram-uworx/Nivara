@@ -117,7 +117,7 @@ public sealed class LayerNorm<T> : Module<T> where T : struct, IFloatingPointIee
         var result = LayerNormKernel<T>.Forward(inputData, rows, normalizedShape, gamma, beta, eps);
 
         var resultTensor = new ReverseGradTensor<T>(
-            NivaraColumn<T>.Create(result.Output),
+            NivaraColumn.Create(result.Output),
             true, input.Shape);
 
         var savedXHat = result.XHat;
@@ -138,20 +138,20 @@ public sealed class LayerNorm<T> : Module<T> where T : struct, IFloatingPointIee
                 savedRows, savedNormShape);
 
             if (input.RequiresGrad)
-                ReverseGradOperations.AccumulateGradient(input, NivaraColumn<T>.Create(gradInputData));
+                ReverseGradOperations.AccumulateGradient(input, NivaraColumn.Create(gradInputData));
 
             if (weight != null && weight.Tensor.RequiresGrad)
             {
                 var gradGammaData = LayerNormKernel<T>.BackwardWeight(
                     gradOutData, savedXHat, savedRows, savedNormShape);
-                ReverseGradOperations.AccumulateGradient(weight.Tensor, NivaraColumn<T>.Create(gradGammaData));
+                ReverseGradOperations.AccumulateGradient(weight.Tensor, NivaraColumn.Create(gradGammaData));
             }
 
             if (bias != null && bias.Tensor.RequiresGrad)
             {
                 var gradBetaData = LayerNormKernel<T>.BackwardBias(
                     gradOutData, savedRows, savedNormShape);
-                ReverseGradOperations.AccumulateGradient(bias.Tensor, NivaraColumn<T>.Create(gradBetaData));
+                ReverseGradOperations.AccumulateGradient(bias.Tensor, NivaraColumn.Create(gradBetaData));
             }
         });
 

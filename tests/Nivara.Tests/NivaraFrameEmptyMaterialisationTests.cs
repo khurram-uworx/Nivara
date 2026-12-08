@@ -9,8 +9,8 @@ public class NivaraFrameEmptyMaterialisationTests
     public void FilterByMask_AllFalse_PreservesRuntimeType_NullableInt()
     {
         using var frame = NivaraFrame.Create(
-            ("A", NivaraColumn<int?>.Create(new int?[] { 1, null, 3 })));
-        using var empty = frame.FilterByMask(NivaraColumn<bool>.Create(new[] { false, false, false }));
+            ("A", NivaraColumn.Create(new int?[] { 1, null, 3 })));
+        using var empty = frame.FilterByMask(NivaraColumn.Create(new[] { false, false, false }));
 
         Assert.That(empty.RowCount, Is.EqualTo(0));
         Assert.That(empty.GetColumn("A").GetType(), Is.EqualTo(frame.GetColumn("A").GetType()));
@@ -22,8 +22,8 @@ public class NivaraFrameEmptyMaterialisationTests
     public void FilterByMask_AllFalse_PreservesRuntimeType_String()
     {
         using var frame = NivaraFrame.Create(
-            ("B", NivaraColumn<string>.Create(new[] { "a", null!, "c" })));
-        using var empty = frame.FilterByMask(NivaraColumn<bool>.Create(new[] { false, false, false }));
+            ("B", NivaraColumn.Create(new[] { "a", null!, "c" })));
+        using var empty = frame.FilterByMask(NivaraColumn.Create(new[] { false, false, false }));
 
         Assert.That(empty.RowCount, Is.EqualTo(0));
         Assert.That(empty.GetColumn("B").GetType(), Is.EqualTo(frame.GetColumn("B").GetType()));
@@ -35,8 +35,8 @@ public class NivaraFrameEmptyMaterialisationTests
     public void FilterByMask_AllFalse_PreservesRuntimeType_ValueType()
     {
         using var frame = NivaraFrame.Create(
-            ("C", NivaraColumn<int>.Create(new[] { 1, 2, 3 })));
-        using var empty = frame.FilterByMask(NivaraColumn<bool>.Create(new[] { false, false, false }));
+            ("C", NivaraColumn.Create(new[] { 1, 2, 3 })));
+        using var empty = frame.FilterByMask(NivaraColumn.Create(new[] { false, false, false }));
 
         Assert.That(empty.RowCount, Is.EqualTo(0));
         Assert.That(empty.GetColumn("C").GetType(), Is.EqualTo(frame.GetColumn("C").GetType()));
@@ -48,7 +48,7 @@ public class NivaraFrameEmptyMaterialisationTests
     public void Take_Zero_PreservesRuntimeType()
     {
         using var frame = NivaraFrame.Create(
-            ("A", NivaraColumn<int?>.Create(new int?[] { 1, null, 3 })));
+            ("A", NivaraColumn.Create(new int?[] { 1, null, 3 })));
         using var empty = frame.Take(0);
 
         Assert.That(empty.RowCount, Is.EqualTo(0));
@@ -60,7 +60,7 @@ public class NivaraFrameEmptyMaterialisationTests
     public void Skip_All_PreservesRuntimeType()
     {
         using var frame = NivaraFrame.Create(
-            ("A", NivaraColumn<int?>.Create(new int?[] { 1, null, 3 })));
+            ("A", NivaraColumn.Create(new int?[] { 1, null, 3 })));
         using var empty = frame.Skip(3);
 
         Assert.That(empty.RowCount, Is.EqualTo(0));
@@ -72,7 +72,7 @@ public class NivaraFrameEmptyMaterialisationTests
     public void Slice_ZeroLength_PreservesRuntimeType()
     {
         using var frame = NivaraFrame.Create(
-            ("A", NivaraColumn<int?>.Create(new int?[] { 1, null, 3 })));
+            ("A", NivaraColumn.Create(new int?[] { 1, null, 3 })));
         using var empty = frame.Slice(0, 0);
 
         Assert.That(empty.RowCount, Is.EqualTo(0));
@@ -84,8 +84,8 @@ public class NivaraFrameEmptyMaterialisationTests
     public void EmptyFrame_SchemaUnchanged()
     {
         using var frame = NivaraFrame.Create(
-            ("A", NivaraColumn<int?>.Create(new int?[] { 1, null, 3 })));
-        using var empty = frame.FilterByMask(NivaraColumn<bool>.Create(new[] { false, false, false }));
+            ("A", NivaraColumn.Create(new int?[] { 1, null, 3 })));
+        using var empty = frame.FilterByMask(NivaraColumn.Create(new[] { false, false, false }));
 
         Assert.That(empty.Schema, Is.EqualTo(frame.Schema));
         Assert.That(empty.ColumnCount, Is.EqualTo(frame.ColumnCount));

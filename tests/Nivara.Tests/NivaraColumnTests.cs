@@ -24,7 +24,7 @@ public class NivaraColumnTests
     {
         // Test with int (vectorizable type)
         var intValues = new[] { 1, 2, 3, 4, 5 };
-        var intColumn = NivaraColumn<int>.Create(intValues);
+        var intColumn = NivaraColumn.Create(intValues);
 
         Assert.That(intColumn, Is.Not.Null, "Int column should be created");
         Assert.That(intColumn.Length, Is.EqualTo(intValues.Length), "Int column should preserve length");
@@ -33,7 +33,7 @@ public class NivaraColumnTests
 
         // Test with float (vectorizable type)
         var floatValues = new[] { 1.0f, 2.5f, -3.14f };
-        var floatColumn = NivaraColumn<float>.Create(floatValues);
+        var floatColumn = NivaraColumn.Create(floatValues);
 
         Assert.That(floatColumn, Is.Not.Null, "Float column should be created");
         Assert.That(floatColumn.Length, Is.EqualTo(floatValues.Length), "Float column should preserve length");
@@ -41,7 +41,7 @@ public class NivaraColumnTests
 
         // Test with double (vectorizable type)
         var doubleValues = new[] { 1.0, 2.5, -3.14159 };
-        var doubleColumn = NivaraColumn<double>.Create(doubleValues);
+        var doubleColumn = NivaraColumn.Create(doubleValues);
 
         Assert.That(doubleColumn, Is.Not.Null, "Double column should be created");
         Assert.That(doubleColumn.Length, Is.EqualTo(doubleValues.Length), "Double column should preserve length");
@@ -49,7 +49,7 @@ public class NivaraColumnTests
 
         // Test with long (vectorizable type)
         var longValues = new[] { 1L, 2L, 3L };
-        var longColumn = NivaraColumn<long>.Create(longValues);
+        var longColumn = NivaraColumn.Create(longValues);
 
         Assert.That(longColumn, Is.Not.Null, "Long column should be created");
         Assert.That(longColumn.Length, Is.EqualTo(longValues.Length), "Long column should preserve length");
@@ -57,19 +57,19 @@ public class NivaraColumnTests
 
         // Test with byte (vectorizable type)
         var byteValues = new byte[] { 1, 2, 3 };
-        var byteColumn = NivaraColumn<byte>.Create(byteValues);
+        var byteColumn = NivaraColumn.Create(byteValues);
 
         Assert.That(byteColumn, Is.Not.Null, "Byte column should be created");
         Assert.That(byteColumn.Length, Is.EqualTo(byteValues.Length), "Byte column should preserve length");
         Assert.That(byteColumn.IsVectorizable, Is.True, "Byte columns should be vectorizable");
 
         // Test with empty arrays
-        var emptyIntColumn = NivaraColumn<int>.Create(Array.Empty<int>());
+        var emptyIntColumn = NivaraColumn.Create(Array.Empty<int>());
         Assert.That(emptyIntColumn, Is.Not.Null, "Empty int column should be created");
         Assert.That(emptyIntColumn.Length, Is.EqualTo(0), "Empty column should have zero length");
 
         // Test with single element arrays
-        var singleIntColumn = NivaraColumn<int>.Create(new[] { 42 });
+        var singleIntColumn = NivaraColumn.Create(new[] { 42 });
         Assert.That(singleIntColumn, Is.Not.Null, "Single element column should be created");
         Assert.That(singleIntColumn.Length, Is.EqualTo(1), "Single element column should have length 1");
         Assert.That(singleIntColumn[0], Is.EqualTo(42), "Single element should be accessible");
@@ -99,7 +99,7 @@ public class NivaraColumnTests
 
         foreach (var values in stringTestCases)
         {
-            var column = NivaraColumn<string>.Create(values);
+            var column = NivaraColumn.Create(values);
 
             Assert.That(column, Is.Not.Null, "String column should be created successfully");
             Assert.That(column.Length, Is.EqualTo(values.Length), "Column length should match input array length");
@@ -108,7 +108,7 @@ public class NivaraColumnTests
 
         // Test with Guid (non-vectorizable value type)
         var guidValues = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.Empty };
-        var guidColumn = NivaraColumn<Guid>.Create(guidValues);
+        var guidColumn = NivaraColumn.Create(guidValues);
 
         Assert.That(guidColumn, Is.Not.Null, "Guid column should be created successfully");
         Assert.That(guidColumn.Length, Is.EqualTo(guidValues.Length), "Guid column length should match input");
@@ -116,7 +116,7 @@ public class NivaraColumnTests
 
         // Test with DateTime (non-vectorizable value type)
         var dateValues = new[] { DateTime.Now, DateTime.MinValue, DateTime.MaxValue };
-        var dateColumn = NivaraColumn<DateTime>.Create(dateValues);
+        var dateColumn = NivaraColumn.Create(dateValues);
 
         Assert.That(dateColumn, Is.Not.Null, "DateTime column should be created successfully");
         Assert.That(dateColumn.Length, Is.EqualTo(dateValues.Length), "DateTime column length should match input");
@@ -151,21 +151,21 @@ public class NivaraColumnTests
         {
             // Test with int arrays
             var intValues = Enumerable.Range(0, length).ToArray();
-            var intColumn = NivaraColumn<int>.Create(intValues);
+            var intColumn = NivaraColumn.Create(intValues);
 
             Assert.That(intColumn.Length, Is.EqualTo(length),
                 $"Int column should preserve length {length}");
 
             // Test with string arrays
             var stringValues = Enumerable.Range(0, length).Select(i => $"item_{i}").ToArray();
-            var stringColumn = NivaraColumn<string>.Create(stringValues);
+            var stringColumn = NivaraColumn.Create(stringValues);
 
             Assert.That(stringColumn.Length, Is.EqualTo(length),
                 $"String column should preserve length {length}");
 
             // Test with double arrays
             var doubleValues = Enumerable.Range(0, length).Select(i => (double)i).ToArray();
-            var doubleColumn = NivaraColumn<double>.Create(doubleValues);
+            var doubleColumn = NivaraColumn.Create(doubleValues);
 
             Assert.That(doubleColumn.Length, Is.EqualTo(length),
                 $"Double column should preserve length {length}");
@@ -187,7 +187,7 @@ public class NivaraColumnTests
     {
         // Test with int column
         var intValues = new[] { 1, 2, 3, 4, 5 };
-        var intColumn = NivaraColumn<int>.Create(intValues);
+        var intColumn = NivaraColumn.Create(intValues);
         var scalar = 3;
 
         var result = intColumn.Multiply(scalar);
@@ -203,7 +203,7 @@ public class NivaraColumnTests
 
         // Test with float column
         var floatValues = new[] { 1.5f, 2.5f, -3.0f, 0.0f };
-        var floatColumn = NivaraColumn<float>.Create(floatValues);
+        var floatColumn = NivaraColumn.Create(floatValues);
         var floatScalar = 2.0f;
 
         var floatResult = floatColumn.Multiply(floatScalar);
@@ -219,7 +219,7 @@ public class NivaraColumnTests
 
         // Test with double column
         var doubleValues = new[] { 1.0, -2.5, 3.14159, 0.0 };
-        var doubleColumn = NivaraColumn<double>.Create(doubleValues);
+        var doubleColumn = NivaraColumn.Create(doubleValues);
         var doubleScalar = 1.5;
 
         var doubleResult = doubleColumn.Multiply(doubleScalar);
@@ -287,8 +287,8 @@ public class NivaraColumnTests
         // Test with int columns
         var leftIntValues = new[] { 1, 2, 3, 4, 5 };
         var rightIntValues = new[] { 10, 20, 30, 40, 50 };
-        var leftIntColumn = NivaraColumn<int>.Create(leftIntValues);
-        var rightIntColumn = NivaraColumn<int>.Create(rightIntValues);
+        var leftIntColumn = NivaraColumn.Create(leftIntValues);
+        var rightIntColumn = NivaraColumn.Create(rightIntValues);
 
         var intResult = leftIntColumn.Add(rightIntColumn);
 
@@ -304,8 +304,8 @@ public class NivaraColumnTests
         // Test with float columns
         var leftFloatValues = new[] { 1.5f, 2.5f, -3.0f, 0.0f };
         var rightFloatValues = new[] { 0.5f, -1.0f, 2.0f, 1.0f };
-        var leftFloatColumn = NivaraColumn<float>.Create(leftFloatValues);
-        var rightFloatColumn = NivaraColumn<float>.Create(rightFloatValues);
+        var leftFloatColumn = NivaraColumn.Create(leftFloatValues);
+        var rightFloatColumn = NivaraColumn.Create(rightFloatValues);
 
         var floatResult = leftFloatColumn.Add(rightFloatColumn);
 
@@ -321,8 +321,8 @@ public class NivaraColumnTests
         // Test with double columns
         var leftDoubleValues = new[] { 1.0, -2.5, 3.14159 };
         var rightDoubleValues = new[] { 2.0, 1.5, -1.14159 };
-        var leftDoubleColumn = NivaraColumn<double>.Create(leftDoubleValues);
-        var rightDoubleColumn = NivaraColumn<double>.Create(rightDoubleValues);
+        var leftDoubleColumn = NivaraColumn.Create(leftDoubleValues);
+        var rightDoubleColumn = NivaraColumn.Create(rightDoubleValues);
 
         var doubleResult = leftDoubleColumn.Add(rightDoubleColumn);
 
@@ -348,7 +348,7 @@ public class NivaraColumnTests
 
         // Test with zero values
         var zeroValues = new[] { 0, 0, 0, 0, 0 };
-        var zeroColumn = NivaraColumn<int>.Create(zeroValues);
+        var zeroColumn = NivaraColumn.Create(zeroValues);
         var zeroResult = leftIntColumn.Add(zeroColumn);
 
         for (int i = 0; i < leftIntValues.Length; i++)
@@ -359,7 +359,7 @@ public class NivaraColumnTests
 
         // Test with negative values
         var negativeValues = leftIntValues.Select(x => -x).ToArray();
-        var negativeColumn = NivaraColumn<int>.Create(negativeValues);
+        var negativeColumn = NivaraColumn.Create(negativeValues);
         var negativeResult = leftIntColumn.Add(negativeColumn);
 
         for (int i = 0; i < leftIntValues.Length; i++)
@@ -380,7 +380,7 @@ public class NivaraColumnTests
     public void ScalarArithmetic_AddMethodAndOperators_MatchColumnAndReverseForms()
     {
         var values = new[] { 1, 2, 3, 4, 5 };
-        var column = NivaraColumn<int>.Create(values);
+        var column = NivaraColumn.Create(values);
         const int scalar = 10;
 
         var methodResult = column.Add(scalar);
@@ -403,9 +403,9 @@ public class NivaraColumnTests
     public void ScalarArithmetic_SubtractAndSubtractFrom_MatchColumnAndReverseForms()
     {
         var values = new[] { 10, 20, 30, 40, 50 };
-        var column = NivaraColumn<int>.Create(values);
+        var column = NivaraColumn.Create(values);
         const int scalar = 15;
-        var rightColumn = NivaraColumn<int>.Create(new[] { 5, 5, 5, 5, 5 });
+        var rightColumn = NivaraColumn.Create(new[] { 5, 5, 5, 5, 5 });
 
         var subtractMethod = column.Subtract(scalar);
         var subtractFromMethod = column.SubtractFrom(scalar);
@@ -431,9 +431,9 @@ public class NivaraColumnTests
     public void ScalarArithmetic_DivideAndDivideBy_MatchColumnAndReverseForms()
     {
         var values = new[] { 10.0, 20.0, 30.0, 40.0, 50.0 };
-        var column = NivaraColumn<double>.Create(values);
+        var column = NivaraColumn.Create(values);
         const double scalar = 2.0;
-        var rightColumn = NivaraColumn<double>.Create(new[] { 2.0, 4.0, 5.0, 10.0, 25.0 });
+        var rightColumn = NivaraColumn.Create(new[] { 2.0, 4.0, 5.0, 10.0, 25.0 });
 
         var divideMethod = column.Divide(scalar);
         var divideByMethod = column.DivideBy(scalar);
@@ -460,7 +460,7 @@ public class NivaraColumnTests
     public void NullMaskMaintenance_ScalarAndReverseArithmetic_PreservesNullPositions()
     {
         var values = new double?[] { 1.0, null, 3.0 };
-        var column = NivaraColumnFactory.CreateFromNullable(values);
+        var column = NivaraColumn.CreateFromNullable(values);
 
         var addResult = column.Add(5.0);
         var subtractResult = column.Subtract(5.0);
@@ -508,7 +508,7 @@ public class NivaraColumnTests
             stringArrayWithNulls[i] = stringValuesWithNulls[i]!; // Suppress null warning for test
         }
 
-        var stringColumnWithNulls = NivaraColumn<string>.Create(stringArrayWithNulls);
+        var stringColumnWithNulls = NivaraColumn.Create(stringArrayWithNulls);
 
         // Verify null detection works
         Assert.That(stringColumnWithNulls.IsNull(0), Is.False, "First position should not be null");
@@ -525,7 +525,7 @@ public class NivaraColumnTests
 
         // Test with int columns (no nulls for now)
         var intValues = new[] { 1, 2, 3 };
-        var intColumn = NivaraColumn<int>.Create(intValues);
+        var intColumn = NivaraColumn.Create(intValues);
 
         // Verify that value type columns don't have nulls
         Assert.That(intColumn.HasNulls, Is.False, "Value type columns should not have nulls");
@@ -554,7 +554,7 @@ public class NivaraColumnTests
     public void ArithmeticOperations_OnNonVectorizableTypes_ShouldThrowWithClearErrors()
     {
         // Test with string column (non-vectorizable type)
-        var stringColumn = NivaraColumn<string>.Create(new[] { "1", "2", "3" });
+        var stringColumn = NivaraColumn.Create(new[] { "1", "2", "3" });
 
         var ex1 = Assert.Throws<InvalidOperationException>(() => stringColumn.Multiply("2"),
             "Multiply on string column should throw InvalidOperationException");
@@ -571,7 +571,7 @@ public class NivaraColumnTests
             "Error message should mention numeric types requirement");
 
         // Test with Guid column (non-vectorizable type)
-        var guidColumn = NivaraColumn<Guid>.Create(new[] { Guid.NewGuid(), Guid.NewGuid() });
+        var guidColumn = NivaraColumn.Create(new[] { Guid.NewGuid(), Guid.NewGuid() });
 
         var ex3 = Assert.Throws<InvalidOperationException>(() => guidColumn.Multiply(Guid.NewGuid()),
             "Multiply on Guid column should throw InvalidOperationException");
@@ -584,7 +584,7 @@ public class NivaraColumnTests
             "Error message should mention Guid type");
 
         // Test with DateTime column (non-vectorizable type)
-        var dateColumn = NivaraColumn<DateTime>.Create(new[] { DateTime.Now, DateTime.MinValue });
+        var dateColumn = NivaraColumn.Create(new[] { DateTime.Now, DateTime.MinValue });
 
         var ex5 = Assert.Throws<InvalidOperationException>(() => dateColumn.Multiply(DateTime.Now),
             "Multiply on DateTime column should throw InvalidOperationException");
@@ -603,8 +603,8 @@ public class NivaraColumnTests
     [Test]
     public void ArithmeticOperations_WithMismatchedLengths_ShouldThrowWithClearErrors()
     {
-        var shortColumn = NivaraColumn<int>.Create(new[] { 1, 2 });
-        var longColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
+        var shortColumn = NivaraColumn.Create(new[] { 1, 2 });
+        var longColumn = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
 
         var ex = Assert.Throws<ArgumentException>(() => shortColumn.Add(longColumn),
             "Adding columns of different lengths should throw ArgumentException");
@@ -620,7 +620,7 @@ public class NivaraColumnTests
     [Test]
     public void ArithmeticOperations_WithNullArguments_ShouldThrowWithClearErrors()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
 
         var ex = Assert.Throws<ArgumentNullException>(() => column.Add(null!),
             "Adding null column should throw ArgumentNullException");
@@ -634,8 +634,8 @@ public class NivaraColumnTests
     [Test]
     public void ArithmeticOperations_OnDisposedColumns_ShouldThrowObjectDisposedException()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var otherColumn = NivaraColumn<int>.Create(new[] { 4, 5, 6 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var otherColumn = NivaraColumn.Create(new[] { 4, 5, 6 });
 
         column.Dispose();
 
@@ -645,7 +645,7 @@ public class NivaraColumnTests
             "Add on disposed column should throw ObjectDisposedException");
 
         // Test with disposed other column
-        var anotherColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var anotherColumn = NivaraColumn.Create(new[] { 1, 2, 3 });
         otherColumn.Dispose();
 
         Assert.Throws<ObjectDisposedException>(() => anotherColumn.Add(otherColumn),
@@ -658,7 +658,7 @@ public class NivaraColumnTests
     [Test]
     public void ArithmeticOperators_WithErrorConditions_ShouldThrowAppropriateExceptions()
     {
-        var stringColumn = NivaraColumn<string>.Create(new[] { "1", "2", "3" });
+        var stringColumn = NivaraColumn.Create(new[] { "1", "2", "3" });
 
         // Test multiplication operators
         Assert.Throws<InvalidOperationException>(() => { var result = stringColumn * "2"; },
@@ -685,8 +685,8 @@ public class NivaraColumnTests
             "Reverse string division operator should throw InvalidOperationException");
 
         // Test with mismatched lengths
-        var shortColumn = NivaraColumn<int>.Create(new[] { 1, 2 });
-        var longColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
+        var shortColumn = NivaraColumn.Create(new[] { 1, 2 });
+        var longColumn = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
 
         Assert.Throws<ArgumentException>(() => { var result = shortColumn + longColumn; },
             "Addition operator with mismatched lengths should throw ArgumentException");
@@ -707,14 +707,14 @@ public class NivaraColumnTests
     [Test]
     public void ArithmeticOperations_OnDecimalColumn_ShouldExecuteScalarAndColumnOps()
     {
-        var column = NivaraColumn<decimal>.Create(new[] { 1.5m, 2.5m, 3.5m });
+        var column = NivaraColumn.Create(new[] { 1.5m, 2.5m, 3.5m });
 
         Assert.That(column.Multiply(2m)[0], Is.EqualTo(3.0m));
         Assert.That(column.Multiply(2m)[2], Is.EqualTo(7.0m));
         Assert.That(column.Divide(2m)[0], Is.EqualTo(0.75m));
         Assert.That(column.Divide(2m)[2], Is.EqualTo(1.75m));
 
-        var other = NivaraColumn<decimal>.Create(new[] { 10m, 20m, 30m });
+        var other = NivaraColumn.Create(new[] { 10m, 20m, 30m });
         Assert.That(column.Add(other)[0], Is.EqualTo(11.5m));
         Assert.That(column.Subtract(other)[0], Is.EqualTo(-8.5m));
         Assert.That(column.Multiply(other)[0], Is.EqualTo(15.0m));
@@ -727,14 +727,14 @@ public class NivaraColumnTests
     [Test]
     public void ArithmeticOperations_OnHalfColumn_ShouldExecuteScalarAndColumnOps()
     {
-        var column = NivaraColumn<Half>.Create(new[] { (Half)1.5f, (Half)2.5f, (Half)3.5f });
+        var column = NivaraColumn.Create(new[] { (Half)1.5f, (Half)2.5f, (Half)3.5f });
 
         Assert.That(column.Multiply((Half)2.0f)[0], Is.EqualTo((Half)3.0f));
         Assert.That(column.Multiply((Half)2.0f)[2], Is.EqualTo((Half)7.0f));
         Assert.That(column.Divide((Half)2.0f)[0], Is.EqualTo((Half)0.75f));
         Assert.That(column.Divide((Half)2.0f)[2], Is.EqualTo((Half)1.75f));
 
-        var other = NivaraColumn<Half>.Create(new[] { (Half)0.5f, (Half)1.0f, (Half)2.0f });
+        var other = NivaraColumn.Create(new[] { (Half)0.5f, (Half)1.0f, (Half)2.0f });
         Assert.That(column.Add(other)[0], Is.EqualTo((Half)2.0f));
         Assert.That(column.Subtract(other)[0], Is.EqualTo((Half)1.0f));
         Assert.That(column.Multiply(other)[2], Is.EqualTo((Half)7.0f));
@@ -748,14 +748,14 @@ public class NivaraColumnTests
     [Test]
     public void ArithmeticOperations_OnBFloat16Column_ShouldExecuteScalarAndColumnOps()
     {
-        var column = NivaraColumn<BFloat16>.Create(new[] { (BFloat16)1.5f, (BFloat16)2.5f, (BFloat16)3.5f });
+        var column = NivaraColumn.Create(new[] { (BFloat16)1.5f, (BFloat16)2.5f, (BFloat16)3.5f });
 
         Assert.That(column.Multiply((BFloat16)2.0f)[0], Is.EqualTo((BFloat16)3.0f));
         Assert.That(column.Multiply((BFloat16)2.0f)[2], Is.EqualTo((BFloat16)7.0f));
         Assert.That(column.Divide((BFloat16)2.0f)[0], Is.EqualTo((BFloat16)0.75f));
         Assert.That(column.Divide((BFloat16)2.0f)[2], Is.EqualTo((BFloat16)1.75f));
 
-        var other = NivaraColumn<BFloat16>.Create(new[] { (BFloat16)0.5f, (BFloat16)1.0f, (BFloat16)2.0f });
+        var other = NivaraColumn.Create(new[] { (BFloat16)0.5f, (BFloat16)1.0f, (BFloat16)2.0f });
         Assert.That(column.Add(other)[0], Is.EqualTo((BFloat16)2.0f));
         Assert.That(column.Subtract(other)[0], Is.EqualTo((BFloat16)1.0f));
         Assert.That(column.Multiply(other)[2], Is.EqualTo((BFloat16)7.0f));
@@ -769,7 +769,7 @@ public class NivaraColumnTests
     public void ArithmeticOperations_OnBFloat16Column_PreservesNullMask()
     {
         var values = new BFloat16?[] { (BFloat16)1.5f, null, (BFloat16)3.5f };
-        var column = NivaraColumnFactory.CreateFromNullable(values);
+        var column = NivaraColumn.CreateFromNullable(values);
 
         var result = column.Multiply((BFloat16)2.0f);
         for (int i = 0; i < values.Length; i++)
@@ -784,14 +784,14 @@ public class NivaraColumnTests
     [Test]
     public void ArithmeticOperations_OnNintColumn_ShouldExecuteScalarAndColumnOps()
     {
-        var column = NivaraColumn<nint>.Create(new nint[] { 10, 15, 20 });
+        var column = NivaraColumn.Create(new nint[] { 10, 15, 20 });
 
         Assert.That(column.Multiply((nint)2)[0], Is.EqualTo((nint)20));
         Assert.That(column.Multiply((nint)2)[2], Is.EqualTo((nint)40));
         Assert.That(column.Divide((nint)2)[0], Is.EqualTo((nint)5));
         Assert.That(column.Divide((nint)2)[1], Is.EqualTo((nint)7));
 
-        var other = NivaraColumn<nint>.Create(new nint[] { 5, 5, 5 });
+        var other = NivaraColumn.Create(new nint[] { 5, 5, 5 });
         Assert.That(column.Add(other)[0], Is.EqualTo((nint)15));
         Assert.That(column.Subtract(other)[0], Is.EqualTo((nint)5));
         Assert.That(column.Multiply(other)[2], Is.EqualTo((nint)100));
@@ -804,14 +804,14 @@ public class NivaraColumnTests
     [Test]
     public void ArithmeticOperations_OnNuintColumn_ShouldExecuteScalarAndColumnOps()
     {
-        var column = NivaraColumn<nuint>.Create(new nuint[] { 10, 15, 20 });
+        var column = NivaraColumn.Create(new nuint[] { 10, 15, 20 });
 
         Assert.That(column.Multiply((nuint)2)[0], Is.EqualTo((nuint)20));
         Assert.That(column.Multiply((nuint)2)[2], Is.EqualTo((nuint)40));
         Assert.That(column.Divide((nuint)2)[0], Is.EqualTo((nuint)5));
         Assert.That(column.Divide((nuint)2)[1], Is.EqualTo((nuint)7));
 
-        var other = NivaraColumn<nuint>.Create(new nuint[] { 5, 5, 5 });
+        var other = NivaraColumn.Create(new nuint[] { 5, 5, 5 });
         Assert.That(column.Add(other)[0], Is.EqualTo((nuint)15));
         Assert.That(column.Subtract(other)[0], Is.EqualTo((nuint)5));
         Assert.That(column.Multiply(other)[2], Is.EqualTo((nuint)100));
@@ -824,14 +824,14 @@ public class NivaraColumnTests
     [Test]
     public void ArithmeticOperations_OnInt128Column_ShouldExecuteScalarAndColumnOps()
     {
-        var column = NivaraColumn<Int128>.Create(new Int128[] { 10, 15, 20 });
+        var column = NivaraColumn.Create(new Int128[] { 10, 15, 20 });
 
         Assert.That(column.Multiply((Int128)2)[0], Is.EqualTo((Int128)20));
         Assert.That(column.Multiply((Int128)2)[2], Is.EqualTo((Int128)40));
         Assert.That(column.Divide((Int128)2)[0], Is.EqualTo((Int128)5));
         Assert.That(column.Divide((Int128)2)[1], Is.EqualTo((Int128)7));
 
-        var other = NivaraColumn<Int128>.Create(new Int128[] { 5, 5, 5 });
+        var other = NivaraColumn.Create(new Int128[] { 5, 5, 5 });
         Assert.That(column.Add(other)[0], Is.EqualTo((Int128)15));
         Assert.That(column.Subtract(other)[0], Is.EqualTo((Int128)5));
         Assert.That(column.Multiply(other)[2], Is.EqualTo((Int128)100));
@@ -844,14 +844,14 @@ public class NivaraColumnTests
     [Test]
     public void ArithmeticOperations_OnUInt128Column_ShouldExecuteScalarAndColumnOps()
     {
-        var column = NivaraColumn<UInt128>.Create(new UInt128[] { 10, 15, 20 });
+        var column = NivaraColumn.Create(new UInt128[] { 10, 15, 20 });
 
         Assert.That(column.Multiply((UInt128)2)[0], Is.EqualTo((UInt128)20));
         Assert.That(column.Multiply((UInt128)2)[2], Is.EqualTo((UInt128)40));
         Assert.That(column.Divide((UInt128)2)[0], Is.EqualTo((UInt128)5));
         Assert.That(column.Divide((UInt128)2)[1], Is.EqualTo((UInt128)7));
 
-        var other = NivaraColumn<UInt128>.Create(new UInt128[] { 5, 5, 5 });
+        var other = NivaraColumn.Create(new UInt128[] { 5, 5, 5 });
         Assert.That(column.Add(other)[0], Is.EqualTo((UInt128)15));
         Assert.That(column.Subtract(other)[0], Is.EqualTo((UInt128)5));
         Assert.That(column.Multiply(other)[2], Is.EqualTo((UInt128)100));
@@ -866,7 +866,7 @@ public class NivaraColumnTests
     public void NullMaskMaintenance_ExtendedDomainArithmetic_PreservesNullPositions()
     {
         var decimalValues = new decimal?[] { 1.5m, null, 3.5m };
-        var decimalColumn = NivaraColumnFactory.CreateFromNullable(decimalValues);
+        var decimalColumn = NivaraColumn.CreateFromNullable(decimalValues);
         var decimalResult = decimalColumn.Multiply(2m);
         for (int i = 0; i < decimalValues.Length; i++)
             Assert.That(decimalResult.IsNull(i), Is.EqualTo(decimalValues[i] == null));
@@ -874,15 +874,15 @@ public class NivaraColumnTests
         Assert.That(decimalResult[2], Is.EqualTo(7.0m));
 
         var halfValues = new Half?[] { (Half)1.5f, null, (Half)3.5f };
-        var halfColumn = NivaraColumnFactory.CreateFromNullable(halfValues);
+        var halfColumn = NivaraColumn.CreateFromNullable(halfValues);
         var halfResult = halfColumn.Multiply((Half)2.0f);
         for (int i = 0; i < halfValues.Length; i++)
             Assert.That(halfResult.IsNull(i), Is.EqualTo(halfValues[i] == null));
 
         var leftValues = new Int128?[] { 5, null, 9 };
         var rightValues = new Int128?[] { null, 3, 4 };
-        var leftColumn = NivaraColumnFactory.CreateFromNullable(leftValues);
-        var rightColumn = NivaraColumnFactory.CreateFromNullable(rightValues);
+        var leftColumn = NivaraColumn.CreateFromNullable(leftValues);
+        var rightColumn = NivaraColumn.CreateFromNullable(rightValues);
         var sumResult = leftColumn.Add(rightColumn);
         for (int i = 0; i < leftValues.Length; i++)
             Assert.That(sumResult.IsNull(i), Is.EqualTo(leftValues[i] == null || rightValues[i] == null));
@@ -904,7 +904,7 @@ public class NivaraColumnTests
     {
         // Test scalar equality comparison with int column
         var intValues = new[] { 1, 2, 3, 4, 5 };
-        var intColumn = NivaraColumn<int>.Create(intValues);
+        var intColumn = NivaraColumn.Create(intValues);
         var targetValue = 3;
 
         var equalsResult = intColumn.EqualTo(targetValue);
@@ -921,7 +921,7 @@ public class NivaraColumnTests
 
         // Test element-wise equality comparison
         var otherIntValues = new[] { 1, 0, 3, 0, 5 };
-        var otherIntColumn = NivaraColumn<int>.Create(otherIntValues);
+        var otherIntColumn = NivaraColumn.Create(otherIntValues);
 
         var elementWiseEquals = intColumn.EqualTo(otherIntColumn);
 
@@ -989,7 +989,7 @@ public class NivaraColumnTests
 
         // Test with float values
         var floatValues = new[] { 1.5f, 2.5f, 3.5f, 4.5f };
-        var floatColumn = NivaraColumn<float>.Create(floatValues);
+        var floatColumn = NivaraColumn.Create(floatValues);
         var floatTarget = 3.0f;
 
         var floatEquals = floatColumn.EqualTo(floatTarget);
@@ -1008,7 +1008,7 @@ public class NivaraColumnTests
 
         // Test with string values (comparable type)
         var stringValues = new[] { "apple", "banana", "cherry", "date" };
-        var stringColumn = NivaraColumn<string>.Create(stringValues);
+        var stringColumn = NivaraColumn.Create(stringValues);
         var stringTarget = "cherry";
 
         var stringEquals = stringColumn.EqualTo(stringTarget);
@@ -1031,7 +1031,7 @@ public class NivaraColumnTests
             new DateTime(2023, 6, 15),
             new DateTime(2023, 12, 31)
         };
-        var dateColumn = NivaraColumn<DateTime>.Create(dateValues);
+        var dateColumn = NivaraColumn.Create(dateValues);
         var dateTarget = new DateTime(2023, 6, 15);
 
         var dateEquals = dateColumn.EqualTo(dateTarget);
@@ -1064,7 +1064,7 @@ public class NivaraColumnTests
             stringArrayWithNulls[i] = stringValuesWithNulls[i]!; // Suppress null warning for test
         }
 
-        var stringColumnWithNulls = NivaraColumn<string>.Create(stringArrayWithNulls);
+        var stringColumnWithNulls = NivaraColumn.Create(stringArrayWithNulls);
         var targetValue = "world";
 
         // Test scalar equality with nulls
@@ -1110,7 +1110,7 @@ public class NivaraColumnTests
             otherStringArray[i] = otherStringValues[i]!; // Suppress null warning for test
         }
 
-        var otherStringColumn = NivaraColumn<string>.Create(otherStringArray);
+        var otherStringColumn = NivaraColumn.Create(otherStringArray);
 
         var elementWiseEquals = stringColumnWithNulls.EqualTo(otherStringColumn);
 
@@ -1134,8 +1134,8 @@ public class NivaraColumnTests
     [Test]
     public void ComparisonOperations_ErrorHandling_ShouldThrowAppropriateExceptions()
     {
-        var intColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var shortColumn = NivaraColumn<int>.Create(new[] { 1, 2 });
+        var intColumn = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var shortColumn = NivaraColumn.Create(new[] { 1, 2 });
 
         // Test mismatched lengths
         Assert.Throws<ArgumentException>(() => intColumn.EqualTo(shortColumn),
@@ -1154,7 +1154,7 @@ public class NivaraColumnTests
             "LessThan with null column should throw ArgumentNullException");
 
         // Test disposed columns
-        var disposedColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var disposedColumn = NivaraColumn.Create(new[] { 1, 2, 3 });
         disposedColumn.Dispose();
 
         Assert.Throws<ObjectDisposedException>(() => disposedColumn.EqualTo(5),
@@ -1165,8 +1165,8 @@ public class NivaraColumnTests
             "LessThan on disposed column should throw ObjectDisposedException");
 
         // Test with disposed other column
-        var anotherColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var otherDisposedColumn = NivaraColumn<int>.Create(new[] { 4, 5, 6 });
+        var anotherColumn = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var otherDisposedColumn = NivaraColumn.Create(new[] { 4, 5, 6 });
         otherDisposedColumn.Dispose();
 
         Assert.Throws<ObjectDisposedException>(() => anotherColumn.EqualTo(otherDisposedColumn),
@@ -1184,7 +1184,7 @@ public class NivaraColumnTests
     public void ComparisonOperations_OnNonComparableTypes_ShouldThrowForOrderComparisons()
     {
         // Create a column of a type that supports equality but not ordering (like Guid)
-        var guidColumn = NivaraColumn<Guid>.Create(new[] { Guid.NewGuid(), Guid.NewGuid() });
+        var guidColumn = NivaraColumn.Create(new[] { Guid.NewGuid(), Guid.NewGuid() });
         var targetGuid = Guid.NewGuid();
 
         // Equals should work for all types
@@ -1219,7 +1219,7 @@ public class NivaraColumnTests
     {
         // Test with integers
         var intValues = new[] { 10, 20, 30, 40, 50 };
-        var intColumn = NivaraColumn<int>.Create(intValues);
+        var intColumn = NivaraColumn.Create(intValues);
 
         for (int i = 0; i < intValues.Length; i++)
         {
@@ -1229,7 +1229,7 @@ public class NivaraColumnTests
 
         // Test with strings
         var stringValues = new[] { "first", "second", "third" };
-        var stringColumn = NivaraColumn<string>.Create(stringValues);
+        var stringColumn = NivaraColumn.Create(stringValues);
 
         for (int i = 0; i < stringValues.Length; i++)
         {
@@ -1245,7 +1245,7 @@ public class NivaraColumnTests
     public void ColumnIndexer_ShouldThrowOnOutOfBounds()
     {
         var values = new[] { 1, 2, 3 };
-        var column = NivaraColumn<int>.Create(values);
+        var column = NivaraColumn.Create(values);
 
         // Test negative index
         Assert.Throws<IndexOutOfRangeException>(() => { var _ = column[-1]; },
@@ -1267,14 +1267,14 @@ public class NivaraColumnTests
     public void NonNullableColumns_ShouldHaveHasNullsFalse()
     {
         // Test with value types (should never have nulls)
-        var intColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var intColumn = NivaraColumn.Create(new[] { 1, 2, 3 });
         Assert.That(intColumn.HasNulls, Is.False, "Int column should not have nulls");
 
-        var doubleColumn = NivaraColumn<double>.Create(new[] { 1.0, 2.0, 3.0 });
+        var doubleColumn = NivaraColumn.Create(new[] { 1.0, 2.0, 3.0 });
         Assert.That(doubleColumn.HasNulls, Is.False, "Double column should not have nulls");
 
         // Test with reference types without nulls
-        var stringColumn = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var stringColumn = NivaraColumn.Create(new[] { "a", "b", "c" });
         Assert.That(stringColumn.HasNulls, Is.False, "String column without nulls should have HasNulls false");
     }
 
@@ -1285,7 +1285,7 @@ public class NivaraColumnTests
     public void ReferenceTypeColumns_ShouldDetectNulls()
     {
         // Test string column with nulls - create array with explicit null handling
-        var stringColumn = NivaraColumn<string>.Create(new[] { "hello", "world" });
+        var stringColumn = NivaraColumn.Create(new[] { "hello", "world" });
 
         // Create a column with nulls using a different approach
         var stringValuesWithNulls = new string?[] { "hello", null, "world", null };
@@ -1295,7 +1295,7 @@ public class NivaraColumnTests
             stringArrayWithNulls[i] = stringValuesWithNulls[i]!; // Suppress null warning for test
         }
 
-        var stringColumnWithNulls = NivaraColumn<string>.Create(stringArrayWithNulls);
+        var stringColumnWithNulls = NivaraColumn.Create(stringArrayWithNulls);
 
         Assert.That(stringColumnWithNulls, Is.Not.Null, "String column with nulls should be created");
         Assert.That(stringColumnWithNulls.Length, Is.EqualTo(4), "Column should have correct length");
@@ -1322,7 +1322,7 @@ public class NivaraColumnTests
     public void ReferenceTypeColumns_ShouldHandleBasicNullDetection()
     {
         // Test string column without nulls
-        var stringColumn = NivaraColumn<string>.Create(new[] { "hello", "world" });
+        var stringColumn = NivaraColumn.Create(new[] { "hello", "world" });
         Assert.That(stringColumn.HasNulls, Is.False, "String column without nulls should have HasNulls false");
 
         // For now, we'll skip the nullable value type test due to generic constraint limitations
@@ -1335,7 +1335,7 @@ public class NivaraColumnTests
     [Test]
     public void DisposedColumn_ShouldThrowObjectDisposedException()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
         column.Dispose();
 
         Assert.Throws<ObjectDisposedException>(() => { var _ = column.Length; },
@@ -1362,7 +1362,7 @@ public class NivaraColumnTests
     {
         // Test arithmetic operations immutability
         var originalValues = new[] { 10, 20, 30, 40, 50 };
-        var originalColumn = NivaraColumn<int>.Create(originalValues);
+        var originalColumn = NivaraColumn.Create(originalValues);
 
         // Test scalar multiplication
         var multiplied = originalColumn.Multiply(2);
@@ -1379,7 +1379,7 @@ public class NivaraColumnTests
         Assert.That(multiplied[4], Is.EqualTo(100), "New column should have multiplied values");
 
         // Test element-wise addition
-        var otherColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
+        var otherColumn = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
         var added = originalColumn.Add(otherColumn);
 
         Assert.That(ReferenceEquals(added, originalColumn), Is.False, "Add should return a new instance");
@@ -1412,7 +1412,7 @@ public class NivaraColumnTests
     public void ComparisonOperations_ShouldPreserveOriginalAndReturnNewInstance()
     {
         var originalValues = new[] { 10, 20, 30, 40, 50 };
-        var originalColumn = NivaraColumn<int>.Create(originalValues);
+        var originalColumn = NivaraColumn.Create(originalValues);
 
         // Test scalar comparison
         var equalsResult = originalColumn.EqualTo(30);
@@ -1437,7 +1437,7 @@ public class NivaraColumnTests
         Assert.That(originalColumn[4], Is.EqualTo(50), "Original column should be unchanged after LessThan");
 
         // Test element-wise comparison
-        var otherColumn = NivaraColumn<int>.Create(new[] { 15, 25, 30, 35, 45 });
+        var otherColumn = NivaraColumn.Create(new[] { 15, 25, 30, 35, 45 });
         var elementEqualsResult = originalColumn.EqualTo(otherColumn);
 
         Assert.That(elementEqualsResult, Is.Not.Null, "Element-wise equals should return new instance");
@@ -1453,7 +1453,7 @@ public class NivaraColumnTests
     public void SlicingOperations_ShouldPreserveOriginalAndReturnNewInstance()
     {
         var originalValues = new[] { 10, 20, 30, 40, 50 };
-        var originalColumn = NivaraColumn<int>.Create(originalValues);
+        var originalColumn = NivaraColumn.Create(originalValues);
 
         // Test slicing
         var sliced = originalColumn.Slice(1, 3);
@@ -1491,7 +1491,7 @@ public class NivaraColumnTests
     {
         if (values.Length == 0) return; // Skip empty arrays for arithmetic operations
 
-        var originalColumn = NivaraColumn<int>.Create(values);
+        var originalColumn = NivaraColumn.Create(values);
         var originalValuesCopy = values.ToArray(); // Keep a copy for verification
 
         // Test scalar multiplication immutability
@@ -1514,7 +1514,7 @@ public class NivaraColumnTests
         if (values.Length > 1)
         {
             var otherValues = values.Select(x => x + 1).ToArray();
-            var otherColumn = NivaraColumn<int>.Create(otherValues);
+            var otherColumn = NivaraColumn.Create(otherValues);
 
             var added = originalColumn.Add(otherColumn);
             var elementMultiplied = originalColumn.Multiply(otherColumn);
@@ -1545,7 +1545,7 @@ public class NivaraColumnTests
     [TestCase(new int[] { 42 })]
     public void ImmutabilityProperty_ComparisonOperations_ShouldPreserveOriginals(int[] values)
     {
-        var originalColumn = NivaraColumn<int>.Create(values);
+        var originalColumn = NivaraColumn.Create(values);
         var originalValuesCopy = values.ToArray();
         var targetValue = values.Length > 0 ? values[values.Length / 2] : 0;
 
@@ -1576,7 +1576,7 @@ public class NivaraColumnTests
         if (values.Length > 1)
         {
             var otherValues = values.Select(x => x % 2 == 0 ? x : x + 1).ToArray();
-            var otherColumn = NivaraColumn<int>.Create(otherValues);
+            var otherColumn = NivaraColumn.Create(otherValues);
 
             var elementEquals = originalColumn.EqualTo(otherColumn);
 
@@ -1613,7 +1613,7 @@ public class NivaraColumnTests
 
         foreach (var values in testCases)
         {
-            var originalColumn = NivaraColumn<string>.Create(values);
+            var originalColumn = NivaraColumn.Create(values);
             var originalValuesCopy = values.ToArray();
             var targetValue = values.Length > 0 ? values[0] : "test";
 
@@ -1655,7 +1655,7 @@ public class NivaraColumnTests
     public void ColumnSlicing_ShouldReturnCorrectSubsetForAllValidRanges()
     {
         var originalValues = new[] { 100, 200, 300, 400, 500, 600, 700 };
-        var originalColumn = NivaraColumn<int>.Create(originalValues);
+        var originalColumn = NivaraColumn.Create(originalValues);
 
         // Test various slice ranges
         var testCases = new[]
@@ -1689,13 +1689,13 @@ public class NivaraColumnTests
     {
         // Test empty slice
         var values = new[] { 1, 2, 3, 4, 5 };
-        var column = NivaraColumn<int>.Create(values);
+        var column = NivaraColumn.Create(values);
 
         var emptySlice = column.Slice(2, 0);
         Assert.That(emptySlice.Length, Is.EqualTo(0), "Empty slice should have length 0");
 
         // Test single element column
-        var singleColumn = NivaraColumn<int>.Create(new[] { 42 });
+        var singleColumn = NivaraColumn.Create(new[] { 42 });
         var singleSlice = singleColumn.Slice(0, 1);
 
         Assert.That(singleSlice.Length, Is.EqualTo(1), "Single element slice should have length 1");
@@ -1703,7 +1703,7 @@ public class NivaraColumnTests
 
         // Test slicing with different data types
         var stringValues = new[] { "apple", "banana", "cherry", "date", "elderberry" };
-        var stringColumn = NivaraColumn<string>.Create(stringValues);
+        var stringColumn = NivaraColumn.Create(stringValues);
         var stringSlice = stringColumn.Slice(1, 3);
 
         Assert.That(stringSlice.Length, Is.EqualTo(3), "String slice should have correct length");
@@ -1716,7 +1716,7 @@ public class NivaraColumnTests
     public void ColumnSlicing_ShouldThrowForInvalidRanges()
     {
         var values = new[] { 1, 2, 3, 4, 5 };
-        var column = NivaraColumn<int>.Create(values);
+        var column = NivaraColumn.Create(values);
 
         // Test invalid start positions
         Assert.Throws<ArgumentOutOfRangeException>(() => column.Slice(-1, 2),
@@ -1738,7 +1738,7 @@ public class NivaraColumnTests
     {
         // Test slicing with reference type nulls
         var stringValues = new[] { "apple", null!, "cherry", null!, "elderberry" };
-        var stringColumn = NivaraColumn<string>.Create(stringValues);
+        var stringColumn = NivaraColumn.Create(stringValues);
 
         var sliced = stringColumn.Slice(1, 3); // Should get [null, "cherry", null]
 
@@ -1782,7 +1782,7 @@ public class NivaraColumnTests
     [TestCase(new int[] { -5, -3, -1, 1, 3, 5 }, 2, 3)]
     public void SlicingProperty_ValidRanges_ShouldReturnCorrectSubset(int[] values, int start, int length)
     {
-        var originalColumn = NivaraColumn<int>.Create(values);
+        var originalColumn = NivaraColumn.Create(values);
         var originalValuesCopy = values.ToArray();
 
         var sliced = originalColumn.Slice(start, length);
@@ -1823,7 +1823,7 @@ public class NivaraColumnTests
     [TestCase(new string[] { "single" }, 0, 1)]
     public void SlicingProperty_StringColumns_ShouldReturnCorrectSubset(string[] values, int start, int length)
     {
-        var originalColumn = NivaraColumn<string>.Create(values);
+        var originalColumn = NivaraColumn.Create(values);
         var originalValuesCopy = values.ToArray();
 
         var sliced = originalColumn.Slice(start, length);
@@ -1861,7 +1861,7 @@ public class NivaraColumnTests
     [TestCase(new double[] { 3.14 }, 1, 0)] // Empty slice from single element
     public void SlicingProperty_EdgeCases_ShouldHandleCorrectly(double[] values, int start, int length)
     {
-        var originalColumn = NivaraColumn<double>.Create(values);
+        var originalColumn = NivaraColumn.Create(values);
         var originalValuesCopy = values.ToArray();
 
         var sliced = originalColumn.Slice(start, length);
@@ -1901,7 +1901,7 @@ public class NivaraColumnTests
     [TestCase(new int[] { 1, 2, 3, 4, 5 }, 2, 4)]  // Start + length > column length
     public void SlicingProperty_InvalidRanges_ShouldThrowArgumentOutOfRangeException(int[] values, int start, int length)
     {
-        var column = NivaraColumn<int>.Create(values);
+        var column = NivaraColumn.Create(values);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => column.Slice(start, length),
             $"Slice with start={start}, length={length} should throw ArgumentOutOfRangeException");
@@ -1924,7 +1924,7 @@ public class NivaraColumnTests
 
         foreach (var testCase in testCases)
         {
-            var originalColumn = NivaraColumn<string>.Create(testCase.Values);
+            var originalColumn = NivaraColumn.Create(testCase.Values);
 
             var sliced = originalColumn.Slice(testCase.Start, testCase.Length);
 
@@ -1977,7 +1977,7 @@ public class NivaraColumnTests
     {
         // Test with nullable integers
         var nullableInts = new int?[] { 1, null, 3, null, 5 };
-        var column = NivaraColumnFactory.CreateFromNullable(nullableInts);
+        var column = NivaraColumn.CreateFromNullable(nullableInts);
 
         Assert.That(column, Is.Not.Null, "Column should be created from nullable array");
         Assert.That(column.Length, Is.EqualTo(5), "Column should have correct length");
@@ -2004,7 +2004,7 @@ public class NivaraColumnTests
     {
         // Test with nullable doubles
         var nullableDoubles = new double?[] { 1.5, null, 3.14 };
-        var doubleColumn = NivaraColumnFactory.CreateFromNullable(nullableDoubles);
+        var doubleColumn = NivaraColumn.CreateFromNullable(nullableDoubles);
 
         Assert.That(doubleColumn.Length, Is.EqualTo(3));
         Assert.That(doubleColumn.HasNulls, Is.True);
@@ -2014,7 +2014,7 @@ public class NivaraColumnTests
 
         // Test with nullable booleans
         var nullableBools = new bool?[] { true, null, false, null };
-        var boolColumn = NivaraColumnFactory.CreateFromNullable(nullableBools);
+        var boolColumn = NivaraColumn.CreateFromNullable(nullableBools);
 
         Assert.That(boolColumn.Length, Is.EqualTo(4));
         Assert.That(boolColumn.HasNulls, Is.True);
@@ -2033,7 +2033,7 @@ public class NivaraColumnTests
     {
         // Test null array
         Assert.Throws<ArgumentNullException>(() =>
-            NivaraColumnFactory.CreateFromNullable<int>(null!));
+            NivaraColumn.CreateFromNullable<int>(null!));
     }
 
     /// <summary>
@@ -2044,7 +2044,7 @@ public class NivaraColumnTests
     public void AdvancedNullHandling_ShouldWorkCorrectly()
     {
         var nullableInts = new int?[] { 1, null, 3, null, 5 };
-        var column = NivaraColumnFactory.CreateFromNullable(nullableInts);
+        var column = NivaraColumn.CreateFromNullable(nullableInts);
 
         // Test FillNull
         var filled = column.FillNull(0);
@@ -2075,28 +2075,28 @@ public class NivaraColumnTests
     public void NullFillOperations_ShouldHandleEdgeCases()
     {
         // Test forward fill with leading null (should throw)
-        var leadingNullColumn = NivaraColumnFactory.CreateFromNullable(new int?[] { null, 2, 3 });
+        var leadingNullColumn = NivaraColumn.CreateFromNullable(new int?[] { null, 2, 3 });
         Assert.Throws<InvalidOperationException>(() => leadingNullColumn.FillNullForward());
 
         // Test backward fill with trailing null (should throw)
-        var trailingNullColumn = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, 2, null });
+        var trailingNullColumn = NivaraColumn.CreateFromNullable(new int?[] { 1, 2, null });
         Assert.Throws<InvalidOperationException>(() => trailingNullColumn.FillNullBackward());
 
         // Test operations on empty column
-        var emptyColumn = NivaraColumn<int>.Create(Array.Empty<int>());
+        var emptyColumn = NivaraColumn.Create(Array.Empty<int>());
         Assert.Throws<InvalidOperationException>(() => emptyColumn.FillNullForward());
         Assert.Throws<InvalidOperationException>(() => emptyColumn.FillNullBackward());
     }
 
     /// <summary>
-    /// The non-generic static factory <see cref="NivaraColumnFactory.CreateFromNullable{T}"/> must
+    /// The non-generic static factory <see cref="NivaraColumn.CreateFromNullable{T}"/> must
     /// produce the expected values and null mask for nullable value-type input.
     /// </summary>
     [Test]
     public void StaticFactory_CreateFromNullable_ProducesExpectedValuesAndMask()
     {
         int?[] intValues = [1, null, 3, null, 5];
-        var factoryColumn = NivaraColumnFactory.CreateFromNullable(intValues);
+        var factoryColumn = NivaraColumn.CreateFromNullable(intValues);
 
         Assert.That(factoryColumn.ToArray(), Is.EqualTo(new[] { 1, 0, 3, 0, 5 }));
         Assert.That(factoryColumn.HasNulls, Is.True);
@@ -2105,7 +2105,7 @@ public class NivaraColumnTests
             Assert.That(factoryColumn.IsNull(i), Is.EqualTo(intValues[i] == null));
 
         double?[] doubleValues = [1.5, null, 3.14];
-        var doubleColumn = NivaraColumnFactory.CreateFromNullable(doubleValues);
+        var doubleColumn = NivaraColumn.CreateFromNullable(doubleValues);
         Assert.That(doubleColumn.Length, Is.EqualTo(3));
         Assert.That(doubleColumn.HasNulls, Is.True);
         Assert.That(doubleColumn[0], Is.EqualTo(1.5));
@@ -2120,11 +2120,11 @@ public class NivaraColumnTests
     [Test]
     public void StaticFactory_CreateFromNullable_HandlesEmptyAndNullArrays()
     {
-        var emptyColumn = NivaraColumnFactory.CreateFromNullable(Array.Empty<int?>());
+        var emptyColumn = NivaraColumn.CreateFromNullable(Array.Empty<int?>());
         Assert.That(emptyColumn.Length, Is.EqualTo(0));
         Assert.That(emptyColumn.HasNulls, Is.False);
 
-        Assert.Throws<ArgumentNullException>(() => NivaraColumnFactory.CreateFromNullable<int>(null!));
+        Assert.Throws<ArgumentNullException>(() => NivaraColumn.CreateFromNullable<int>(null!));
     }
 
     /// <summary>
@@ -2135,22 +2135,22 @@ public class NivaraColumnTests
     public void StaticFactory_CreateFromNullable_SupportsExtendedDomain()
     {
         decimal?[] decimalValues = [1.5m, null, 3.5m];
-        var decimalColumn = NivaraColumnFactory.CreateFromNullable(decimalValues);
+        var decimalColumn = NivaraColumn.CreateFromNullable(decimalValues);
         Assert.That(decimalColumn.HasNulls, Is.True);
         Assert.That(decimalColumn[0], Is.EqualTo(1.5m));
         Assert.That(decimalColumn.IsNull(1), Is.True);
         Assert.That(decimalColumn[2], Is.EqualTo(3.5m));
 
         Half?[] halfValues = [(Half)1.5f, null, (Half)3.5f];
-        var halfColumn = NivaraColumnFactory.CreateFromNullable(halfValues);
+        var halfColumn = NivaraColumn.CreateFromNullable(halfValues);
         Assert.That(halfColumn.HasNulls, Is.True);
         Assert.That(halfColumn[0], Is.EqualTo((Half)1.5f));
         Assert.That(halfColumn.IsNull(1), Is.True);
     }
 
     /// <summary>
-    /// A nullable input through the generic <see cref="NivaraColumn{T}.Create(T[])"/> path must use
-    /// the same mask-based representation as <see cref="NivaraColumnFactory.CreateFromNullable{T}"/>:
+    /// A nullable input through the generic <see cref="NivaraColumn.Create{T}(T[])"/> path must use
+    /// the same mask-based representation as <see cref="NivaraColumn.CreateFromNullable{T}"/>:
     /// nulls live in the mask, IsNull is authoritative, and the element type is the underlying type.
     /// </summary>
     [Test]
@@ -2158,7 +2158,7 @@ public class NivaraColumnTests
     {
         int?[] values = [10, null, 30];
 
-        var column = NivaraColumn<int?>.Create(values);
+        var column = NivaraColumn.Create(values);
 
         Assert.That(column.ElementType, Is.EqualTo(typeof(int)));
         Assert.That(column.HasNulls, Is.True);
@@ -2166,7 +2166,7 @@ public class NivaraColumnTests
         Assert.That(column.IsNull(1), Is.True);
         Assert.That(column.IsNull(2), Is.False);
 
-        var factoryColumn = NivaraColumnFactory.CreateFromNullable(values);
+        var factoryColumn = NivaraColumn.CreateFromNullable(values);
         Assert.That(column.NullCount, Is.EqualTo(factoryColumn.NullCount));
         for (int i = 0; i < values.Length; i++)
         {
@@ -2181,7 +2181,7 @@ public class NivaraColumnTests
     [Test]
     public void Create_NullableValueTypeWithoutNulls_HasNoMask()
     {
-        var column = NivaraColumn<double?>.Create([1.5, 2.5, 3.5]);
+        var column = NivaraColumn.Create([1.5, 2.5, 3.5]);
 
         Assert.That(column.ElementType, Is.EqualTo(typeof(double)));
         Assert.That(column.HasNulls, Is.False);
@@ -2196,7 +2196,7 @@ public class NivaraColumnTests
     [Test]
     public void TryGetSpan_WithoutNulls_ReturnsTrueAndSpan()
     {
-        var column = NivaraColumn<int>.Create(new[] { 10, 20, 30 });
+        var column = NivaraColumn.Create(new[] { 10, 20, 30 });
 
         var result = column.TryGetSpan(out var span);
 
@@ -2210,7 +2210,7 @@ public class NivaraColumnTests
     [Test]
     public void TryGetSpan_WithNulls_ReturnsFalse()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3 });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3 });
 
         var result = column.TryGetSpan(out var span);
 
@@ -2221,7 +2221,7 @@ public class NivaraColumnTests
     [Test]
     public void TryGetSpan_WithEmptyColumn_ReturnsTrue()
     {
-        var column = NivaraColumn<int>.Create(Array.Empty<int>());
+        var column = NivaraColumn.Create(Array.Empty<int>());
 
         var result = column.TryGetSpan(out var span);
 
@@ -2232,7 +2232,7 @@ public class NivaraColumnTests
     [Test]
     public void TryGetSpan_DisposedColumn_ThrowsObjectDisposedException()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
         column.Dispose();
 
         Assert.Throws<ObjectDisposedException>(() => column.TryGetSpan(out _));
@@ -2241,7 +2241,7 @@ public class NivaraColumnTests
     [Test]
     public void CopyTo_FillValue_ReplacesNullsCorrectly()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3, null, 5 });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3, null, 5 });
         var dest = new int[5];
 
         column.CopyTo(dest.AsSpan(), -1);
@@ -2252,7 +2252,7 @@ public class NivaraColumnTests
     [Test]
     public void CopyTo_FillValue_WithoutNulls_CopiesAll()
     {
-        var column = NivaraColumn<int>.Create(new[] { 10, 20, 30 });
+        var column = NivaraColumn.Create(new[] { 10, 20, 30 });
         var dest = new int[3];
 
         column.CopyTo(dest.AsSpan(), -1);
@@ -2263,7 +2263,7 @@ public class NivaraColumnTests
     [Test]
     public void CopyTo_FillValue_ThrowsOnShortDestination()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
         var dest = new int[2];
 
         var ex = Assert.Throws<ArgumentException>(() => column.CopyTo(dest.AsSpan(), -1));
@@ -2273,7 +2273,7 @@ public class NivaraColumnTests
     [Test]
     public void CopyTo_WithMask_OutputsCorrectMaskAndFillValues()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { 10, null, 30, null });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { 10, null, 30, null });
         var dest = new int[4];
         var mask = new bool[4];
 
@@ -2286,7 +2286,7 @@ public class NivaraColumnTests
     [Test]
     public void CopyTo_WithMask_ThrowsOnShortMask()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3 });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3 });
         var dest = new int[3];
         var mask = new bool[2];
 
@@ -2297,7 +2297,7 @@ public class NivaraColumnTests
     [Test]
     public void CopyTo_WithMask_WithoutNulls_ClearsMask()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
         var dest = new int[3];
         var mask = new bool[3] { true, true, true };
 
@@ -2310,7 +2310,7 @@ public class NivaraColumnTests
     [Test]
     public void CopyTo_DisposedColumn_ThrowsObjectDisposedException()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
         column.Dispose();
 
         Assert.Throws<ObjectDisposedException>(() => column.CopyTo(new Span<int>(new int[3]), -1));
@@ -2319,7 +2319,7 @@ public class NivaraColumnTests
     [Test]
     public void TryGetNullMask_WithNulls_ReturnsTrueAndMask()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3, null, 5 });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3, null, 5 });
 
         var result = column.TryGetNullMask(out var mask);
 
@@ -2331,7 +2331,7 @@ public class NivaraColumnTests
     [Test]
     public void TryGetNullMask_WithoutNulls_ReturnsFalse()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
 
         var result = column.TryGetNullMask(out var mask);
 
@@ -2342,7 +2342,7 @@ public class NivaraColumnTests
     [Test]
     public void TryGetNullMask_DisposedColumn_ThrowsObjectDisposedException()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
         column.Dispose();
 
         Assert.Throws<ObjectDisposedException>(() => column.TryGetNullMask(out _));
@@ -2357,7 +2357,7 @@ public class NivaraColumnTests
     [Test]
     public void Select_IdentityTransform_EqualsOriginal()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
         var result = column.Select(x => x);
 
         Assert.That(result.Length, Is.EqualTo(column.Length));
@@ -2368,7 +2368,7 @@ public class NivaraColumnTests
     [Test]
     public void Select_WithNulls_NullsPreserved()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3, null, 5 });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3, null, 5 });
         var result = column.Select(x => x * 10);
 
         Assert.That(result.IsNull(0), Is.False);
@@ -2386,8 +2386,8 @@ public class NivaraColumnTests
     [Test]
     public void Zip_MatchingLengths_CombinesCorrectly()
     {
-        var left = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var right = NivaraColumn<int>.Create(new[] { 10, 20, 30 });
+        var left = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var right = NivaraColumn.Create(new[] { 10, 20, 30 });
         var result = left.Zip(right, (a, b) => a + b);
 
         Assert.That(result.Length, Is.EqualTo(3));
@@ -2399,8 +2399,8 @@ public class NivaraColumnTests
     [Test]
     public void Zip_MismatchedLengths_ThrowsArgumentException()
     {
-        var left = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var right = NivaraColumn<int>.Create(new[] { 1, 2 });
+        var left = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var right = NivaraColumn.Create(new[] { 1, 2 });
 
         Assert.Throws<ArgumentException>(() => left.Zip(right, (a, b) => a + b));
     }
@@ -2408,8 +2408,8 @@ public class NivaraColumnTests
     [Test]
     public void Zip_NullPropagation_NullsPreserved()
     {
-        var left = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3 });
-        var right = NivaraColumnFactory.CreateFromNullable(new int?[] { null, 20, 30 });
+        var left = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3 });
+        var right = NivaraColumn.CreateFromNullable(new int?[] { null, 20, 30 });
         var result = left.Zip(right, (a, b) => a + b);
 
         Assert.That(result.Length, Is.EqualTo(3));
@@ -2422,8 +2422,8 @@ public class NivaraColumnTests
     [Test]
     public void Zip_DifferentTypes_WorksCorrectly()
     {
-        var left = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var right = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var left = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var right = NivaraColumn.Create(new[] { "a", "b", "c" });
         var result = left.Zip(right, (a, b) => $"{a}{b}");
 
         Assert.That(result.Length, Is.EqualTo(3));
@@ -2437,56 +2437,56 @@ public class NivaraColumnTests
     [Test]
     public void Sum_Basic_CorrectResult()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
         Assert.That(column.Sum(), Is.EqualTo(15));
     }
 
     [Test]
     public void Sum_WithNulls_NullsSkipped()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3, null, 5 });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3, null, 5 });
         Assert.That(column.Sum(), Is.EqualTo(9));
     }
 
     [Test]
     public void Sum_AllNull_ReturnsZero()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { null, null, null });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { null, null, null });
         Assert.That(column.Sum(), Is.EqualTo(0));
     }
 
     [Test]
     public void Sum_EmptyColumn_ThrowsInvalidOperationException()
     {
-        var column = NivaraColumn<int>.Create(Array.Empty<int>());
+        var column = NivaraColumn.Create(Array.Empty<int>());
         Assert.Throws<InvalidOperationException>(() => column.Sum());
     }
 
     [Test]
     public void Mean_Basic_CorrectResult()
     {
-        var column = NivaraColumn<double>.Create(new[] { 1.0, 2.0, 3.0, 4.0 });
+        var column = NivaraColumn.Create(new[] { 1.0, 2.0, 3.0, 4.0 });
         Assert.That(column.Mean(), Is.EqualTo(2.5));
     }
 
     [Test]
     public void Mean_WithNulls_NullsSkipped()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new double?[] { 1.0, null, 3.0 });
+        var column = NivaraColumn.CreateFromNullable(new double?[] { 1.0, null, 3.0 });
         Assert.That(column.Mean(), Is.EqualTo(2.0));
     }
 
     [Test]
     public void Mean_AllNull_ReturnsNaN()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { null, null });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { null, null });
         Assert.That(double.IsNaN(column.Mean()), Is.True);
     }
 
     [Test]
     public void Min_Max_Basic_CorrectResult()
     {
-        var column = NivaraColumn<int>.Create(new[] { 3, 1, 4, 1, 5, 9 });
+        var column = NivaraColumn.Create(new[] { 3, 1, 4, 1, 5, 9 });
         Assert.That(column.Min(), Is.EqualTo(1));
         Assert.That(column.Max(), Is.EqualTo(9));
     }
@@ -2494,7 +2494,7 @@ public class NivaraColumnTests
     [Test]
     public void Min_Max_WithNulls_NullsSkipped()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { null, 3, null, 1, null, 5 });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { null, 3, null, 1, null, 5 });
         Assert.That(column.Min(), Is.EqualTo(1));
         Assert.That(column.Max(), Is.EqualTo(5));
     }
@@ -2502,7 +2502,7 @@ public class NivaraColumnTests
     [Test]
     public void Min_Max_AllNull_ThrowsInvalidOperationException()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { null, null });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { null, null });
         Assert.Throws<InvalidOperationException>(() => column.Min());
         Assert.Throws<InvalidOperationException>(() => column.Max());
     }
@@ -2510,14 +2510,14 @@ public class NivaraColumnTests
     [Test]
     public void Sum_FloatColumn_UsesTensorPrimitives()
     {
-        var column = NivaraColumn<float>.Create(new[] { 1.5f, 2.5f, 3.0f });
+        var column = NivaraColumn.Create(new[] { 1.5f, 2.5f, 3.0f });
         Assert.That(column.Sum(), Is.EqualTo(7.0f).Within(1e-6f));
     }
 
     [Test]
     public void Min_Max_FloatColumn_UsesTensorPrimitives()
     {
-        var column = NivaraColumn<float>.Create(new[] { 3.0f, 1.0f, 4.0f });
+        var column = NivaraColumn.Create(new[] { 3.0f, 1.0f, 4.0f });
         Assert.That(column.Min(), Is.EqualTo(1.0f).Within(1e-6f));
         Assert.That(column.Max(), Is.EqualTo(4.0f).Within(1e-6f));
     }
@@ -2540,8 +2540,8 @@ public class NivaraColumnTests
     public void ArithmeticOperations_OnCharColumns_ComputeCorrectly()
     {
         var values = new[] { (char)10, (char)20, (char)30 };
-        var column = NivaraColumn<char>.Create(values);
-        var other = NivaraColumn<char>.Create(new[] { (char)1, (char)2, (char)3 });
+        var column = NivaraColumn.Create(values);
+        var other = NivaraColumn.Create(new[] { (char)1, (char)2, (char)3 });
 
         var subtractEw = column.Subtract(other);
         var divideScalar = column.Divide((char)5);
@@ -2568,14 +2568,14 @@ public class NivaraColumnTests
             IAdditionOperators<T, T, T>, IMultiplyOperators<T, T, T>,
             IEqualityOperators<T, T, bool>, IComparisonOperators<T, T, bool>
     {
-        var column = NivaraColumn<T>.Create(values);
+        var column = NivaraColumn.Create(values);
 
         var shifted = new T[values.Length];
         for (int i = 0; i < values.Length; i++)
         {
             shifted[i] = values[i] + scalar;
         }
-        var otherShift = NivaraColumn<T>.Create(shifted);
+        var otherShift = NivaraColumn.Create(shifted);
 
         var multiplyScalar = column.Multiply(scalar);
         var multiplyEw = column.Multiply(column);
@@ -2613,7 +2613,7 @@ public class NivaraColumnTests
     [Test]
     public void TryGetReadOnlyTensorSpan_NullFree_ReturnsTrueAndSharesBacking()
     {
-        var column = NivaraColumn<float>.Create(new[] { 1f, 2f, 3f });
+        var column = NivaraColumn.Create(new[] { 1f, 2f, 3f });
 
         var result = column.TryGetReadOnlyTensorSpan(out var span);
 
@@ -2632,7 +2632,7 @@ public class NivaraColumnTests
     [Test]
     public void TryGetReadOnlyTensorSpan_WithNulls_ReturnsFalse()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new float?[] { 1f, null, 3f });
+        var column = NivaraColumn.CreateFromNullable(new float?[] { 1f, null, 3f });
 
         var result = column.TryGetReadOnlyTensorSpan(out var span);
 
@@ -2643,7 +2643,7 @@ public class NivaraColumnTests
     [Test]
     public void TryGetReadOnlyTensorSpan_ReferenceType_ReturnsFalse()
     {
-        var column = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var column = NivaraColumn.Create(new[] { "a", "b", "c" });
 
         var result = column.TryGetReadOnlyTensorSpan(out var span);
 
@@ -2653,7 +2653,7 @@ public class NivaraColumnTests
     [Test]
     public void TryGetReadOnlyTensorSpan_Empty_ReturnsTrue()
     {
-        var column = NivaraColumn<int>.Create(Array.Empty<int>());
+        var column = NivaraColumn.Create(Array.Empty<int>());
 
         var result = column.TryGetReadOnlyTensorSpan(out var span);
 
@@ -2664,7 +2664,7 @@ public class NivaraColumnTests
     [Test]
     public void TryGetReadOnlyTensorSpan_DisposedColumn_ThrowsObjectDisposedException()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
         column.Dispose();
 
         Assert.Throws<ObjectDisposedException>(() => column.TryGetReadOnlyTensorSpan(out _));

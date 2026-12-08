@@ -92,7 +92,7 @@ internal sealed class BatchedChatClient : CausalLmChatClientBase
         for (int i = 0; i < window.Length; i++)
             data[i] = window[i];
 
-        var column = NivaraColumn<float>.Create(data);
+        var column = NivaraColumn.Create(data);
         var input = new ReverseGradTensor<float>(column, requiresGrad: false);
         input.Reshape(1, window.Length);
 

@@ -20,7 +20,7 @@ public class BroadcastAggregateExpressionTests
     [Test]
     public void Evaluate_QuantileExpression_BroadcastsSeriesQuantile()
     {
-        var column = NivaraColumn<double>.Create(new[] { 1.0, 2.0, 3.0, 4.0 });
+        var column = NivaraColumn.Create(new[] { 1.0, 2.0, 3.0, 4.0 });
         var input = new Dictionary<string, IColumn> { ["A"] = column };
 
         using var series = new NivaraSeries<double>(column);
@@ -37,7 +37,7 @@ public class BroadcastAggregateExpressionTests
     [Test]
     public void Evaluate_MedianExpression_BroadcastsSeriesMedian()
     {
-        var column = NivaraColumn<double>.Create(new[] { 1.0, 2.0, 3.0, 4.0 });
+        var column = NivaraColumn.Create(new[] { 1.0, 2.0, 3.0, 4.0 });
         var input = new Dictionary<string, IColumn> { ["A"] = column };
 
         using var series = new NivaraSeries<double>(column);
@@ -53,7 +53,7 @@ public class BroadcastAggregateExpressionTests
     [Test]
     public void Evaluate_QuantileExpression_WithNulls_IgnoresNulls()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new double?[] { 1.0, null, 3.0, 4.0 });
+        var column = NivaraColumn.CreateFromNullable(new double?[] { 1.0, null, 3.0, 4.0 });
         var input = new Dictionary<string, IColumn> { ["A"] = column };
 
         using var series = new NivaraSeries<double>(column);
@@ -69,7 +69,7 @@ public class BroadcastAggregateExpressionTests
     [Test]
     public void Evaluate_QuantileExpression_ComposedWithArithmetic_FusesSurroundingExpression()
     {
-        var column = NivaraColumn<double>.Create(new[] { 1.0, 2.0, 3.0, 4.0 });
+        var column = NivaraColumn.Create(new[] { 1.0, 2.0, 3.0, 4.0 });
         var input = new Dictionary<string, IColumn> { ["A"] = column };
 
         using var series = new NivaraSeries<double>(column);
@@ -86,7 +86,7 @@ public class BroadcastAggregateExpressionTests
     [Test]
     public void Evaluate_QuantileExpression_AllNullSource_ProducesAllNullColumn()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new double?[] { null, null, null });
+        var column = NivaraColumn.CreateFromNullable(new double?[] { null, null, null });
         var input = new Dictionary<string, IColumn> { ["A"] = column };
 
         var result = Evaluate(ColumnExpressions.Quantile(ColumnExpressions.Col("A"), 0.5), input);
@@ -156,7 +156,7 @@ public class BroadcastAggregateExpressionTests
                 .Select(e => e.ValueKind == JsonValueKind.Null ? (double?)null : e.GetDouble())
                 .ToArray();
 
-            using var frame = NivaraFrame.Create(("v", NivaraColumnFactory.CreateFromNullable(values)));
+            using var frame = NivaraFrame.Create(("v", NivaraColumn.CreateFromNullable(values)));
 
             if (kind == "quantile")
             {

@@ -793,7 +793,7 @@ public static class ForwardGradOperations
                 if (tan != null)
                     tanCols[i] = tan;
                 else
-                    tanCols[i] = NivaraColumn<T>.Create(new T[tensors[i].Length]);
+                    tanCols[i] = NivaraColumn.Create(new T[tensors[i].Length]);
             }
             var tanData = ConcatColumns(tanCols, shapes, axis, rank);
             tangent = NivaraColumn<T>.CreateFromOwnedArray(tanData);
@@ -815,7 +815,7 @@ public static class ForwardGradOperations
         if (axis != 0) throw new ArgumentOutOfRangeException(nameof(axis), "Only axis 0 is currently supported.");
         if (indices.Length == 0)
             return new ForwardGradTensor<T>(
-                NivaraColumn<T>.Create(Array.Empty<T>()),
+                NivaraColumn.Create(Array.Empty<T>()),
                 tangent: null,
                 new[] { 0 });
 

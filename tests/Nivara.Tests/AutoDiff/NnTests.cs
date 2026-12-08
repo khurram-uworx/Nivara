@@ -65,7 +65,7 @@ public class NnTests
     {
         using var linear = new Linear<float>(2, 3, bias: false);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 2f }), requiresGrad: false);
         input.Reshape(1, 2);
 
         var output = linear.Forward(input);
@@ -97,7 +97,7 @@ public class NnTests
             new Linear<float>(4, 2, bias: false));
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
         input.Reshape(1, 3);
 
         var output = seq.Forward(input);
@@ -115,7 +115,7 @@ public class NnTests
         dropout.Eval();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
 
         var output = dropout.Forward(input);
 
@@ -132,10 +132,10 @@ public class NnTests
         dropout.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f }), requiresGrad: true);
         var output = dropout.Forward(input);
         var gradient = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f, 1f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 1f, 1f, 1f }), requiresGrad: false);
 
         output.Backward(gradient);
 
@@ -150,7 +150,7 @@ public class NnTests
     public void Activation_Relu_Forward()
     {
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { -2f, -1f, 0f, 1f, 2f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { -2f, -1f, 0f, 1f, 2f }), requiresGrad: false);
 
         var result = Activation.Relu(input);
 
@@ -165,7 +165,7 @@ public class NnTests
     public void Activation_Sigmoid_Forward()
     {
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 0f }), requiresGrad: false);
 
         var result = Activation.Sigmoid(input);
 
@@ -176,7 +176,7 @@ public class NnTests
     public void Activation_Tanh_Forward()
     {
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 0f }), requiresGrad: false);
 
         var result = Activation.Tanh(input);
 
@@ -559,7 +559,7 @@ public class NnTests
     {
         using var vae = new VAE<float>(4, 2, 8);
         var data = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f]),
+            NivaraColumn.Create([1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f]),
             requiresGrad: false);
         data.Reshape(2, 4);
 
@@ -575,7 +575,7 @@ public class NnTests
     {
         using var vae = new VAE<float>(4, 2, 8);
         var data = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([1f, 2f, 3f, 4f]),
+            NivaraColumn.Create([1f, 2f, 3f, 4f]),
             requiresGrad: false);
         data.Reshape(1, 4);
 
@@ -599,9 +599,9 @@ public class NnTests
         vae.Eval();
 
         var mu = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([0.5f, -1.2f]), requiresGrad: true);
+            NivaraColumn.Create([0.5f, -1.2f]), requiresGrad: true);
         var logVar = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([0.1f, 0.2f]), requiresGrad: true);
+            NivaraColumn.Create([0.1f, 0.2f]), requiresGrad: true);
 
         var z = vae.Reparameterize(mu, logVar);
 
@@ -615,9 +615,9 @@ public class NnTests
         vae.Train();
 
         var mu = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([0.5f, -1.2f]), requiresGrad: true);
+            NivaraColumn.Create([0.5f, -1.2f]), requiresGrad: true);
         var logVar = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([0.1f, 0.2f]), requiresGrad: true);
+            NivaraColumn.Create([0.1f, 0.2f]), requiresGrad: true);
 
         var z1 = vae.Reparameterize(mu, logVar, seed: 42);
         var z2 = vae.Reparameterize(mu, logVar, seed: 99);
@@ -637,7 +637,7 @@ public class NnTests
     {
         using var vae = new VAE<float>(4, 2, 8);
         var data = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([1f, 2f, 3f, 4f]),
+            NivaraColumn.Create([1f, 2f, 3f, 4f]),
             requiresGrad: false);
         data.Reshape(1, 4);
 
@@ -656,7 +656,7 @@ public class NnTests
     {
         using var vae = new VAE<float>(4, 2, 8);
         var data = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f]),
+            NivaraColumn.Create([1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f]),
             requiresGrad: false);
         data.Reshape(2, 4);
 
@@ -695,7 +695,7 @@ public class NnTests
         for (int i = 0; i < raw.Length; i++)
             raw[i] = (i % 4) + 1;
         var data = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(raw), requiresGrad: false);
+            NivaraColumn.Create(raw), requiresGrad: false);
         data.Reshape(4, 4);
 
         var optimizer = new SGD<float>(0.01f);
@@ -754,7 +754,7 @@ public class NnTests
     {
         using var vae = new VAE<float>(4, 2, 8);
         var data = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f]),
+            NivaraColumn.Create([1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f]),
             requiresGrad: false);
         data.Reshape(2, 4);
 
@@ -827,12 +827,12 @@ public class NnTests
     {
         using var vae = new VAE<float>(4, 2, 8, conditionDim: 3);
         var x = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f]),
+            NivaraColumn.Create([1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f]),
             requiresGrad: false);
         x.Reshape(2, 4);
 
         var condition = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f]),
+            NivaraColumn.Create([0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f]),
             requiresGrad: false);
         condition.Reshape(2, 3);
 
@@ -847,7 +847,7 @@ public class NnTests
     {
         using var vae = new VAE<float>(4, 2, 8, conditionDim: 3);
         var x = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([1f, 2f, 3f, 4f]),
+            NivaraColumn.Create([1f, 2f, 3f, 4f]),
             requiresGrad: false);
         x.Reshape(1, 4);
 
@@ -861,12 +861,12 @@ public class NnTests
     {
         using var vae = new VAE<float>(4, 2, 8, conditionDim: 3);
         var x = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f]),
+            NivaraColumn.Create([1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f]),
             requiresGrad: false);
         x.Reshape(2, 4);
 
         var condition = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f]),
+            NivaraColumn.Create([0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f]),
             requiresGrad: false);
         condition.Reshape(2, 3);
 
@@ -882,12 +882,12 @@ public class NnTests
     {
         using IMultipleInputModule<float> vae = new VAE<float>(4, 2, 8, conditionDim: 3);
         var x = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f]),
+            NivaraColumn.Create([1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f]),
             requiresGrad: false);
         x.Reshape(2, 4);
 
         var condition = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f]),
+            NivaraColumn.Create([0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f]),
             requiresGrad: false);
         condition.Reshape(2, 3);
 
@@ -903,12 +903,12 @@ public class NnTests
     {
         using var vae = new VAE<float>(4, 2, 8, conditionDim: 3);
         var x = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([1f, 2f, 3f, 4f]),
+            NivaraColumn.Create([1f, 2f, 3f, 4f]),
             requiresGrad: false);
         x.Reshape(1, 4);
 
         var condition = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([0.1f, 0.2f, 0.3f]),
+            NivaraColumn.Create([0.1f, 0.2f, 0.3f]),
             requiresGrad: false);
         condition.Reshape(1, 3);
 
@@ -927,12 +927,12 @@ public class NnTests
     {
         using var vae = new VAE<float>(4, 2, 8, conditionDim: 3);
         var z = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([0.5f, -0.3f, 1.2f, 0.8f]),
+            NivaraColumn.Create([0.5f, -0.3f, 1.2f, 0.8f]),
             requiresGrad: false);
         z.Reshape(2, 2);
 
         var condition = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f]),
+            NivaraColumn.Create([0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f]),
             requiresGrad: false);
         condition.Reshape(2, 3);
 
@@ -946,12 +946,12 @@ public class NnTests
     {
         using var vae = new VAE<float>(4, 2, 8, conditionDim: 3);
         var x = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([1f, 2f, 3f, 4f]),
+            NivaraColumn.Create([1f, 2f, 3f, 4f]),
             requiresGrad: false);
         x.Reshape(1, 4);
 
         var condition = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([0.1f, 0.2f, 0.3f]),
+            NivaraColumn.Create([0.1f, 0.2f, 0.3f]),
             requiresGrad: true);
         condition.Reshape(1, 3);
 
@@ -980,7 +980,7 @@ public class NnTests
     {
         using var bn = new BatchNorm1d<float>(4);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
             requiresGrad: false);
         input.Reshape(2, 4);
 
@@ -1000,7 +1000,7 @@ public class NnTests
         Assert.That(bn.IsTraining, Is.True);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f }),
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f }),
             requiresGrad: false);
         input.Reshape(2, 3);
 
@@ -1027,7 +1027,7 @@ public class NnTests
         bn.Train();
 
         var trainInput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f }),
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f }),
             requiresGrad: false);
         trainInput.Reshape(2, 3);
         bn.Forward(trainInput); // Updates running stats
@@ -1036,7 +1036,7 @@ public class NnTests
         Assert.That(bn.IsTraining, Is.False);
 
         var evalInput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 10f, 20f, 30f }),
+            NivaraColumn.Create(new float[] { 10f, 20f, 30f }),
             requiresGrad: false);
         evalInput.Reshape(1, 3);
 
@@ -1054,7 +1054,7 @@ public class NnTests
         bn.Eval();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }),
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }),
             requiresGrad: false);
         input.Reshape(1, 3);
 
@@ -1073,13 +1073,13 @@ public class NnTests
         bn.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f }),
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f }),
             requiresGrad: true);
         input.Reshape(2, 3);
 
         var output = bn.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f, 1f, 1f, 1f }),
+            NivaraColumn.Create(new float[] { 1f, 1f, 1f, 1f, 1f, 1f }),
             requiresGrad: false);
         gradOutput.Reshape(2, 3);
 
@@ -1107,7 +1107,7 @@ public class NnTests
     {
         using var bn = new BatchNorm1d<float>(4);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[2 * 4 * 8]), // B=2, C=4, L=8
+            NivaraColumn.Create(new float[2 * 4 * 8]), // B=2, C=4, L=8
             requiresGrad: false);
         input.Reshape(2, 4, 8);
 
@@ -1132,7 +1132,7 @@ public class NnTests
             1, 2, 3, 4,  10, 20, 30, 40,
         };
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(data), requiresGrad: false);
+            NivaraColumn.Create(data), requiresGrad: false);
         input.Reshape(2, 2, 4);
 
         var output = bn.Forward(input);
@@ -1208,7 +1208,7 @@ public class NnTests
             2, 3, 4, 5, 6,  7, 8, 9, 10, 11,  12, 13, 14, 15, 16,
         };
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(data), requiresGrad: false);
+            NivaraColumn.Create(data), requiresGrad: false);
         input.Reshape(2, 3, 5);
 
         var runningMeanBefore = new float[3];
@@ -1233,13 +1233,13 @@ public class NnTests
         bn.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[2 * 3 * 4]), // B=2, C=3, L=4
+            NivaraColumn.Create(new float[2 * 3 * 4]), // B=2, C=3, L=4
             requiresGrad: true);
         input.Reshape(2, 3, 4);
 
         var output = bn.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[2 * 3 * 4]),
+            NivaraColumn.Create(new float[2 * 3 * 4]),
             requiresGrad: false);
         gradOutput.Reshape(2, 3, 4);
 
@@ -1267,14 +1267,14 @@ public class NnTests
     {
         using var bn = new BatchNorm1d<float>(3);
         var input1d = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[3]),
+            NivaraColumn.Create(new float[3]),
             requiresGrad: false);
         input1d.Reshape(3);
 
         Assert.Throws<ArgumentException>(() => bn.Forward(input1d));
 
         var input4d = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[24]),
+            NivaraColumn.Create(new float[24]),
             requiresGrad: false);
         input4d.Reshape(2, 3, 2, 2);
 
@@ -1286,7 +1286,7 @@ public class NnTests
     {
         using var bn = new BatchNorm2d<float>(3);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[2 * 3 * 4 * 4]), // N=2, C=3, H=4, W=4
+            NivaraColumn.Create(new float[2 * 3 * 4 * 4]), // N=2, C=3, H=4, W=4
             requiresGrad: false);
         input.Reshape(2, 3, 4, 4);
 
@@ -1305,7 +1305,7 @@ public class NnTests
         bn.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
             requiresGrad: false);
         input.Reshape(1, 2, 2, 2);
 
@@ -1331,7 +1331,7 @@ public class NnTests
         bn.Train();
 
         var trainInput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
             requiresGrad: false);
         trainInput.Reshape(1, 2, 2, 2);
         bn.Forward(trainInput);
@@ -1339,7 +1339,7 @@ public class NnTests
         bn.Eval();
 
         var evalInput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 10f, 20f, 30f, 40f, 50f, 60f, 70f, 80f }),
+            NivaraColumn.Create(new float[] { 10f, 20f, 30f, 40f, 50f, 60f, 70f, 80f }),
             requiresGrad: false);
         evalInput.Reshape(1, 2, 2, 2);
 
@@ -1357,7 +1357,7 @@ public class NnTests
         bn.Eval();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f }),
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f }),
             requiresGrad: false);
         input.Reshape(1, 2, 1, 2);
 
@@ -1387,7 +1387,7 @@ public class NnTests
         bn.Eval();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] {
+            NivaraColumn.Create(new[] {
                 0.1f, 0.2f, 0.3f, 0.4f,
                 1.5f, 1.6f, 1.7f, 1.8f,
                 -2.0f, -1.5f, -1.0f, -0.5f,
@@ -1399,7 +1399,7 @@ public class NnTests
 
         var output = bn.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] {
+            NivaraColumn.Create(new[] {
                 0.5f, -0.5f, 1.0f, -1.5f,
                 2.0f, 1.0f, -1.0f, -2.0f,
                 0.25f, 0.75f, -0.25f, -1.25f,
@@ -1441,7 +1441,7 @@ public class NnTests
         bn.Eval();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] {
+            NivaraColumn.Create(new[] {
                 0.1f, 0.2f, 0.3f, 0.4f,
                 1.5f, 1.6f, 1.7f, 1.8f,
                 -2.0f, -1.5f, -1.0f, -0.5f,
@@ -1453,7 +1453,7 @@ public class NnTests
 
         var output = bn.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] {
+            NivaraColumn.Create(new[] {
                 0.5f, -0.5f, 1.0f, -1.5f,
                 2.0f, 1.0f, -1.0f, -2.0f,
                 0.25f, 0.75f, -0.25f, -1.25f,
@@ -1484,13 +1484,13 @@ public class NnTests
         bn.Eval();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] { 1.0f, 2.0f, 3.0f, 4.0f, -1.0f, -2.0f, -3.0f, -4.0f }),
+            NivaraColumn.Create(new[] { 1.0f, 2.0f, 3.0f, 4.0f, -1.0f, -2.0f, -3.0f, -4.0f }),
             requiresGrad: true);
         input.Reshape(1, 2, 2, 2);
 
         var output = bn.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] { 0.5f, 1.5f, -0.5f, -1.5f, 1.0f, -1.0f, 0.25f, -0.25f }),
+            NivaraColumn.Create(new[] { 0.5f, 1.5f, -0.5f, -1.5f, 1.0f, -1.0f, 0.25f, -0.25f }),
             requiresGrad: false);
         gradOutput.Reshape(1, 2, 2, 2);
 
@@ -1528,13 +1528,13 @@ public class NnTests
         bn.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] { 1.0f, 2.0f, 3.0f, 4.0f, -1.0f, -2.0f, -3.0f, -4.0f }),
+            NivaraColumn.Create(new[] { 1.0f, 2.0f, 3.0f, 4.0f, -1.0f, -2.0f, -3.0f, -4.0f }),
             requiresGrad: true);
         input.Reshape(1, 2, 2, 2);
 
         var output = bn.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] { 0.5f, 1.5f, -0.5f, -1.5f, 1.0f, -1.0f, 0.25f, -0.25f }),
+            NivaraColumn.Create(new[] { 0.5f, 1.5f, -0.5f, -1.5f, 1.0f, -1.0f, 0.25f, -0.25f }),
             requiresGrad: false);
         gradOutput.Reshape(1, 2, 2, 2);
 
@@ -1567,13 +1567,13 @@ public class NnTests
         bn.Eval();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] { 1.0f, 2.0f, 3.0f, 4.0f, -1.0f, -2.0f, -3.0f, -4.0f }),
+            NivaraColumn.Create(new[] { 1.0f, 2.0f, 3.0f, 4.0f, -1.0f, -2.0f, -3.0f, -4.0f }),
             requiresGrad: true);
         input.Reshape(1, 2, 2, 2);
 
         var output = bn.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] { 0.5f, 1.5f, -0.5f, -1.5f, 1.0f, -1.0f, 0.25f, -0.25f }),
+            NivaraColumn.Create(new[] { 0.5f, 1.5f, -0.5f, -1.5f, 1.0f, -1.0f, 0.25f, -0.25f }),
             requiresGrad: false);
         gradOutput.Reshape(1, 2, 2, 2);
 
@@ -1591,7 +1591,7 @@ public class NnTests
         bn.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
+            NivaraColumn.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
             requiresGrad: false);
         input.Reshape(2, 2, 2);
 
@@ -1621,7 +1621,7 @@ public class NnTests
         bn.Eval();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
+            NivaraColumn.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
             requiresGrad: false);
         input.Reshape(2, 2, 2);
 
@@ -1644,7 +1644,7 @@ public class NnTests
         bn.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
+            NivaraColumn.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
             requiresGrad: false);
         input.Reshape(1, 2, 2, 2);
 
@@ -1674,7 +1674,7 @@ public class NnTests
         bn.Eval();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
+            NivaraColumn.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
             requiresGrad: false);
         input.Reshape(1, 2, 2, 2);
 
@@ -1702,7 +1702,7 @@ public class NnTests
         bn.Eval();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
+            NivaraColumn.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
             requiresGrad: false);
         input.Reshape(1, 2, 2, 2);
 
@@ -1723,13 +1723,13 @@ public class NnTests
         bn.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
             requiresGrad: true);
         input.Reshape(1, 2, 2, 2);
 
         var output = bn.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f }),
+            NivaraColumn.Create(new float[] { 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f }),
             requiresGrad: false);
         gradOutput.Reshape(1, 2, 2, 2);
 
@@ -1759,7 +1759,7 @@ public class NnTests
         bn1.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
             requiresGrad: false);
         input.Reshape(2, 4);
         bn1.Forward(input);
@@ -1789,7 +1789,7 @@ public class NnTests
         bn1.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[2 * 3 * 4 * 4]),
+            NivaraColumn.Create(new float[2 * 3 * 4 * 4]),
             requiresGrad: false);
         input.Reshape(2, 3, 4, 4);
         bn1.Forward(input);
@@ -2114,7 +2114,7 @@ public class NnTests
     {
         using var conv = new Conv2d<float>(3, 16, kernelSize: 3, padding: 0);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 3 * 8 * 8]),
+            NivaraColumn.Create(new float[1 * 3 * 8 * 8]),
             requiresGrad: false);
         input.Reshape(1, 3, 8, 8);
 
@@ -2131,7 +2131,7 @@ public class NnTests
     {
         using var conv = new Conv2d<float>(1, 4, kernelSize: 3, padding: 1);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 1 * 8 * 8]),
+            NivaraColumn.Create(new float[1 * 1 * 8 * 8]),
             requiresGrad: false);
         input.Reshape(1, 1, 8, 8);
 
@@ -2145,7 +2145,7 @@ public class NnTests
     {
         using var conv = new Conv2d<float>(1, 8, kernelSize: 3, stride: 2, padding: 1);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 1 * 8 * 8]),
+            NivaraColumn.Create(new float[1 * 1 * 8 * 8]),
             requiresGrad: false);
         input.Reshape(1, 1, 8, 8);
 
@@ -2162,7 +2162,7 @@ public class NnTests
         conv.Weight!.Tensor = ReverseGradTensor<float>.FromMatrix(new float[] { 1f }, 1, 1, requiresGrad: true);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 3f }),
+            NivaraColumn.Create(new float[] { 3f }),
             requiresGrad: false);
         input.Reshape(1, 1, 1, 1);
 
@@ -2178,13 +2178,13 @@ public class NnTests
         conv.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 2 * 4 * 4]),
+            NivaraColumn.Create(new float[1 * 2 * 4 * 4]),
             requiresGrad: true);
         input.Reshape(1, 2, 4, 4);
 
         var output = conv.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 3 * 4 * 4]),
+            NivaraColumn.Create(new float[1 * 3 * 4 * 4]),
             requiresGrad: false);
         gradOutput.Reshape(1, 3, 4, 4);
 
@@ -2209,13 +2209,13 @@ public class NnTests
         using var conv = new Conv2d<float>(1, 1, kernelSize: 3, bias: false);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 1 * 4 * 4]),
+            NivaraColumn.Create(new float[1 * 1 * 4 * 4]),
             requiresGrad: true);
         input.Reshape(1, 1, 4, 4);
 
         var output = conv.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 1 * 2 * 2]),
+            NivaraColumn.Create(new float[1 * 1 * 2 * 2]),
             requiresGrad: false);
         gradOutput.Reshape(1, 1, 2, 2);
 
@@ -2234,7 +2234,7 @@ public class NnTests
             3, 2, requiresGrad: true);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f }),
+            NivaraColumn.Create(new float[] { 1f, 2f }),
             requiresGrad: false);
         input.Reshape(1, 2, 1, 1);
 
@@ -2264,7 +2264,7 @@ public class NnTests
     {
         using var convT = new ConvTranspose2d<float>(16, 3, kernelSize: 3, padding: 0);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 16 * 6 * 6]),
+            NivaraColumn.Create(new float[1 * 16 * 6 * 6]),
             requiresGrad: false);
         input.Reshape(1, 16, 6, 6);
 
@@ -2279,7 +2279,7 @@ public class NnTests
     {
         using var convT = new ConvTranspose2d<float>(4, 1, kernelSize: 3, padding: 1);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 4 * 8 * 8]),
+            NivaraColumn.Create(new float[1 * 4 * 8 * 8]),
             requiresGrad: false);
         input.Reshape(1, 4, 8, 8);
 
@@ -2293,7 +2293,7 @@ public class NnTests
     {
         using var convT = new ConvTranspose2d<float>(1, 1, kernelSize: 3, stride: 2, padding: 1);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 1 * 4 * 4]),
+            NivaraColumn.Create(new float[1 * 1 * 4 * 4]),
             requiresGrad: false);
         input.Reshape(1, 1, 4, 4);
 
@@ -2309,13 +2309,13 @@ public class NnTests
         convT.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 3 * 4 * 4]),
+            NivaraColumn.Create(new float[1 * 3 * 4 * 4]),
             requiresGrad: true);
         input.Reshape(1, 3, 4, 4);
 
         var output = convT.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 2 * 4 * 4]),
+            NivaraColumn.Create(new float[1 * 2 * 4 * 4]),
             requiresGrad: false);
         gradOutput.Reshape(1, 2, 4, 4);
 
@@ -2342,7 +2342,7 @@ public class NnTests
         convT.Weight!.Tensor = ReverseGradTensor<float>.FromMatrix(new float[] { 2f }, 1, 1, requiresGrad: true);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 3f }),
+            NivaraColumn.Create(new float[] { 3f }),
             requiresGrad: false);
         input.Reshape(1, 1, 1, 1);
 
@@ -2386,7 +2386,7 @@ public class NnTests
     public void BroadcastMultiply_4D_ScalesPerChannel()
     {
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 2 * 2 * 2]),
+            NivaraColumn.Create(new float[1 * 2 * 2 * 2]),
             requiresGrad: false);
         input.Reshape(1, 2, 2, 2);
 
@@ -2490,7 +2490,7 @@ public class NnTests
     public void BroadcastAdd_4D_AddsPerChannel()
     {
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 3 * 4 * 4]),
+            NivaraColumn.Create(new float[1 * 3 * 4 * 4]),
             requiresGrad: false);
         input.Reshape(1, 3, 4, 4);
 
@@ -2557,7 +2557,7 @@ public class NnTests
         conv.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 2 * 8 * 8]),
+            NivaraColumn.Create(new float[1 * 2 * 8 * 8]),
             requiresGrad: true);
         input.Reshape(1, 2, 8, 8);
 
@@ -2565,7 +2565,7 @@ public class NnTests
         Assert.That(output.Shape, Is.EqualTo(new[] { 1, 4, 4, 4 }));
 
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 4 * 4 * 4]),
+            NivaraColumn.Create(new float[1 * 4 * 4 * 4]),
             requiresGrad: false);
         gradOutput.Reshape(1, 4, 4, 4);
 
@@ -2584,7 +2584,7 @@ public class NnTests
         conv.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[4 * 3 * 16 * 16]),
+            NivaraColumn.Create(new float[4 * 3 * 16 * 16]),
             requiresGrad: true);
         input.Reshape(4, 3, 16, 16);
 
@@ -2592,7 +2592,7 @@ public class NnTests
         Assert.That(output.Shape, Is.EqualTo(new[] { 4, 8, 16, 16 }));
 
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[4 * 8 * 16 * 16]),
+            NivaraColumn.Create(new float[4 * 8 * 16 * 16]),
             requiresGrad: false);
         gradOutput.Reshape(4, 8, 16, 16);
 
@@ -2611,7 +2611,7 @@ public class NnTests
         convT.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 4 * 4 * 4]),
+            NivaraColumn.Create(new float[1 * 4 * 4 * 4]),
             requiresGrad: true);
         input.Reshape(1, 4, 4, 4);
 
@@ -2619,7 +2619,7 @@ public class NnTests
         Assert.That(output.Shape, Is.EqualTo(new[] { 1, 2, 7, 7 }));
 
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 2 * 7 * 7]),
+            NivaraColumn.Create(new float[1 * 2 * 7 * 7]),
             requiresGrad: false);
         gradOutput.Reshape(1, 2, 7, 7);
 
@@ -2637,7 +2637,7 @@ public class NnTests
         using var conv = new Conv2d<float>(64, 128, kernelSize: 3, padding: 1);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[2 * 64 * 32 * 32]),
+            NivaraColumn.Create(new float[2 * 64 * 32 * 32]),
             requiresGrad: false);
         input.Reshape(2, 64, 32, 32);
 
@@ -2654,7 +2654,7 @@ public class NnTests
         using var convT = new ConvTranspose2d<float>(128, 64, kernelSize: 4, stride: 2, padding: 1);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[2 * 128 * 16 * 16]),
+            NivaraColumn.Create(new float[2 * 128 * 16 * 16]),
             requiresGrad: false);
         input.Reshape(2, 128, 16, 16);
 
@@ -2671,7 +2671,7 @@ public class NnTests
         using var conv = new Conv2d<float>(128, 256, kernelSize: 1);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[2 * 128 * 14 * 14]),
+            NivaraColumn.Create(new float[2 * 128 * 14 * 14]),
             requiresGrad: false);
         input.Reshape(2, 128, 14, 14);
 
@@ -2687,7 +2687,7 @@ public class NnTests
     {
         using var ln = new LayerNorm<float>(8);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[4 * 8]),
+            NivaraColumn.Create(new float[4 * 8]),
             requiresGrad: false);
         input.Reshape(4, 8);
 
@@ -2704,7 +2704,7 @@ public class NnTests
     {
         using var ln = new LayerNorm<float>(16);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[2 * 4 * 4 * 16]),
+            NivaraColumn.Create(new float[2 * 4 * 4 * 16]),
             requiresGrad: false);
         input.Reshape(2, 4, 4, 16);
 
@@ -2720,13 +2720,13 @@ public class NnTests
         ln.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f]),
+            NivaraColumn.Create([1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f]),
             requiresGrad: true);
         input.Reshape(2, 4);
 
         var output = ln.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[8]),
+            NivaraColumn.Create(new float[8]),
             requiresGrad: false);
         gradOutput.Reshape(2, 4);
 
@@ -2746,7 +2746,7 @@ public class NnTests
         using var ln = new LayerNorm<float>(4, affine: false, bias: false);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([1f, 2f, 3f, 4f]),
+            NivaraColumn.Create([1f, 2f, 3f, 4f]),
             requiresGrad: false);
         input.Reshape(1, 4);
 
@@ -2763,7 +2763,7 @@ public class NnTests
         using var ln = new LayerNorm<float>(4, affine: false, bias: false);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([1f, 2f, 3f, 4f]),
+            NivaraColumn.Create([1f, 2f, 3f, 4f]),
             requiresGrad: false);
         input.Reshape(1, 4);
 
@@ -2799,7 +2799,7 @@ public class NnTests
     {
         using var conv = new Conv2d<float>(8, 8, kernelSize: 3, padding: 1, groups: 2);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 8 * 4 * 4]),
+            NivaraColumn.Create(new float[1 * 8 * 4 * 4]),
             requiresGrad: false);
         input.Reshape(1, 8, 4, 4);
 
@@ -2815,7 +2815,7 @@ public class NnTests
     {
         using var conv = new Conv2d<float>(6, 6, kernelSize: 3, padding: 1, groups: 3);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[2 * 6 * 5 * 5]),
+            NivaraColumn.Create(new float[2 * 6 * 5 * 5]),
             requiresGrad: false);
         input.Reshape(2, 6, 5, 5);
 
@@ -2841,7 +2841,7 @@ public class NnTests
             inputData[i] = (float)(rng.NextDouble() * 2 - 1);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(inputData), requiresGrad: false);
+            NivaraColumn.Create(inputData), requiresGrad: false);
         input.Reshape(1, 4, 5, 5);
 
         var output = convGrouped.Forward(input);
@@ -2856,13 +2856,13 @@ public class NnTests
     {
         using var conv = new Conv2d<float>(4, 4, kernelSize: 3, padding: 1, groups: 2);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 4 * 4 * 4].Select(_ => 0.1f).ToArray()),
+            NivaraColumn.Create(new float[1 * 4 * 4 * 4].Select(_ => 0.1f).ToArray()),
             requiresGrad: true);
         input.Reshape(1, 4, 4, 4);
 
         var output = conv.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(Enumerable.Repeat(1f, output.Length).ToArray()),
+            NivaraColumn.Create(Enumerable.Repeat(1f, output.Length).ToArray()),
             requiresGrad: false);
         gradOutput.Reshape(output.Shape);
         output.Backward(gradOutput);
@@ -2897,7 +2897,7 @@ public class NnTests
     {
         using var conv = new Conv2d<float>(32, 64, kernelSize: 3, padding: 1, groups: 8);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[2 * 32 * 8 * 8]),
+            NivaraColumn.Create(new float[2 * 32 * 8 * 8]),
             requiresGrad: false);
         input.Reshape(2, 32, 8, 8);
 
@@ -2914,7 +2914,7 @@ public class NnTests
         using var conv = new Conv2d<float>(1, 1, kernelSize: 3, stride: 2,
             paddingTop: 1, paddingBottom: 0, paddingLeft: 1, paddingRight: 0, bias: false);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 1 * 7 * 7]),
+            NivaraColumn.Create(new float[1 * 1 * 7 * 7]),
             requiresGrad: false);
         input.Reshape(1, 1, 7, 7);
 
@@ -2934,7 +2934,7 @@ public class NnTests
             new float[9].Select(_ => 1f).ToArray(), 1, 9, requiresGrad: false);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(Enumerable.Range(0, 49).Select(i => (float)i).ToArray()),
+            NivaraColumn.Create(Enumerable.Range(0, 49).Select(i => (float)i).ToArray()),
             requiresGrad: false);
         input.Reshape(1, 1, 7, 7);
 
@@ -2955,13 +2955,13 @@ public class NnTests
         conv.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 2 * 7 * 7]),
+            NivaraColumn.Create(new float[1 * 2 * 7 * 7]),
             requiresGrad: true);
         input.Reshape(1, 2, 7, 7);
 
         var output = conv.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[output.Length]),
+            NivaraColumn.Create(new float[output.Length]),
             requiresGrad: false);
         gradOutput.Reshape(output.Shape);
 
@@ -2985,13 +2985,13 @@ public class NnTests
         conv.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 4 * 8 * 8]),
+            NivaraColumn.Create(new float[1 * 4 * 8 * 8]),
             requiresGrad: true);
         input.Reshape(1, 4, 8, 8);
 
         var output = conv.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[output.Length]),
+            NivaraColumn.Create(new float[output.Length]),
             requiresGrad: false);
         gradOutput.Reshape(output.Shape);
 
@@ -3022,7 +3022,7 @@ public class NnTests
     {
         using var pool = new MaxPool2d<float>(kernelSize: 2, stride: 2);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 1 * 4 * 4]),
+            NivaraColumn.Create(new float[1 * 1 * 4 * 4]),
             requiresGrad: false);
         input.Reshape(1, 1, 4, 4);
 
@@ -3036,7 +3036,7 @@ public class NnTests
     {
         using var pool = new MaxPool2d<float>(kernelSize: 3, stride: 2, padding: 1);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(Enumerable.Range(0, 16).Select(i => (float)i).ToArray()),
+            NivaraColumn.Create(Enumerable.Range(0, 16).Select(i => (float)i).ToArray()),
             requiresGrad: false);
         input.Reshape(1, 1, 4, 4);
 
@@ -3054,13 +3054,13 @@ public class NnTests
     {
         using var pool = new MaxPool2d<float>(kernelSize: 2, stride: 2);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 }),
+            NivaraColumn.Create(new float[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 }),
             requiresGrad: true);
         input.Reshape(1, 1, 4, 4);
 
         var output = pool.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1, 2, 3, 4 }),
+            NivaraColumn.Create(new float[] { 1, 2, 3, 4 }),
             requiresGrad: false);
         gradOutput.Reshape(1, 1, 2, 2);
 
@@ -3089,7 +3089,7 @@ public class NnTests
     {
         using var pool = new AdaptiveAvgPool2d<float>(outputSize: 1);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 3 * 7 * 7].Select(_ => 1f).ToArray()),
+            NivaraColumn.Create(new float[1 * 3 * 7 * 7].Select(_ => 1f).ToArray()),
             requiresGrad: false);
         input.Reshape(1, 3, 7, 7);
 
@@ -3105,13 +3105,13 @@ public class NnTests
     {
         using var pool = new AdaptiveAvgPool2d<float>(outputSize: 1);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 2 * 4 * 4]),
+            NivaraColumn.Create(new float[1 * 2 * 4 * 4]),
             requiresGrad: true);
         input.Reshape(1, 2, 4, 4);
 
         var output = pool.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1, 1 }),
+            NivaraColumn.Create(new float[] { 1, 1 }),
             requiresGrad: false);
         gradOutput.Reshape(1, 2, 1, 1);
 
@@ -3135,7 +3135,7 @@ public class NnTests
     {
         using var mha = new MultiheadAttention<float>(embedDim: 64, numHeads: 8);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[10 * 64]),
+            NivaraColumn.Create(new float[10 * 64]),
             requiresGrad: false);
         input.Reshape(10, 64);
 
@@ -3151,7 +3151,7 @@ public class NnTests
     {
         using var mha = new MultiheadAttention<float>(embedDim: 32, numHeads: 4, causal: true);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[8 * 32]),
+            NivaraColumn.Create(new float[8 * 32]),
             requiresGrad: false);
         input.Reshape(8, 32);
 
@@ -3167,13 +3167,13 @@ public class NnTests
     {
         using var mha = new MultiheadAttention<float>(embedDim: 32, numHeads: 4);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[6 * 32].Select(_ => 0.1f).ToArray()),
+            NivaraColumn.Create(new float[6 * 32].Select(_ => 0.1f).ToArray()),
             requiresGrad: true);
         input.Reshape(6, 32);
 
         var output = mha.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(Enumerable.Repeat(1f, output.Length).ToArray()),
+            NivaraColumn.Create(Enumerable.Repeat(1f, output.Length).ToArray()),
             requiresGrad: false);
         gradOutput.Reshape(output.Shape);
 
@@ -3202,11 +3202,11 @@ public class NnTests
     {
         using var mha = new MultiheadAttention<float>(embedDim: 32, numHeads: 4);
         var query = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[5 * 32]),
+            NivaraColumn.Create(new float[5 * 32]),
             requiresGrad: false);
         query.Reshape(5, 32);
         var kv = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[8 * 32]),
+            NivaraColumn.Create(new float[8 * 32]),
             requiresGrad: false);
         kv.Reshape(8, 32);
 
@@ -3228,7 +3228,7 @@ public class NnTests
     {
         using var mha = new MultiheadAttention<float>(embedDim: 32, numHeads: 4);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[6 * 32]),
+            NivaraColumn.Create(new float[6 * 32]),
             requiresGrad: false);
         input.Reshape(6, 32);
 
@@ -3247,7 +3247,7 @@ public class NnTests
     {
         using IMultipleInputModule<float> mha = new MultiheadAttention<float>(embedDim: 32, numHeads: 4);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[6 * 32]),
+            NivaraColumn.Create(new float[6 * 32]),
             requiresGrad: false);
         input.Reshape(6, 32);
 
@@ -3266,7 +3266,7 @@ public class NnTests
     {
         using var mha = new MultiheadAttention<float>(embedDim: 32, numHeads: 4);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[4 * 32].Select(_ => 0.1f).ToArray()),
+            NivaraColumn.Create(new float[4 * 32].Select(_ => 0.1f).ToArray()),
             requiresGrad: true);
         input.Reshape(4, 32);
 
@@ -3275,7 +3275,7 @@ public class NnTests
 
         var output = mha.Forward(input, paddingMask);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(Enumerable.Repeat(1f, output.Length).ToArray()),
+            NivaraColumn.Create(Enumerable.Repeat(1f, output.Length).ToArray()),
             requiresGrad: false);
         gradOutput.Reshape(output.Shape);
 
@@ -3304,11 +3304,11 @@ public class NnTests
     {
         using var mha = new MultiheadAttention<float>(embedDim: 32, numHeads: 4);
         var query = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[4 * 32]),
+            NivaraColumn.Create(new float[4 * 32]),
             requiresGrad: false);
         query.Reshape(4, 32);
         var kv = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[6 * 32]),
+            NivaraColumn.Create(new float[6 * 32]),
             requiresGrad: false);
         kv.Reshape(6, 32);
 
@@ -3335,7 +3335,7 @@ public class NnTests
             padding: 1);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[2 * 1 * 28 * 28]),
+            NivaraColumn.Create(new float[2 * 1 * 28 * 28]),
             requiresGrad: false);
         input.Reshape(2, 1, 28, 28);
 
@@ -3359,7 +3359,7 @@ public class NnTests
             padding: 1);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 3 * 32 * 32]),
+            NivaraColumn.Create(new float[1 * 3 * 32 * 32]),
             requiresGrad: false);
         input.Reshape(1, 3, 32, 32);
 
@@ -3382,7 +3382,7 @@ public class NnTests
             padding: 1);
 
         var z = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 8 * 8 * 8]),
+            NivaraColumn.Create(new float[1 * 8 * 8 * 8]),
             requiresGrad: false);
         z.Reshape(1, 8, 8, 8);
 
@@ -3406,22 +3406,22 @@ public class NnTests
             padding: 1);
 
         var recon = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 1 * 8 * 8]),
+            NivaraColumn.Create(new float[1 * 1 * 8 * 8]),
             requiresGrad: false);
         recon.Reshape(1, 1, 8, 8);
 
         var original = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 1 * 8 * 8]),
+            NivaraColumn.Create(new float[1 * 1 * 8 * 8]),
             requiresGrad: false);
         original.Reshape(1, 1, 8, 8);
 
         var mu = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 4 * 4 * 4]),
+            NivaraColumn.Create(new float[1 * 4 * 4 * 4]),
             requiresGrad: false);
         mu.Reshape(1, 4, 4, 4);
 
         var logVar = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 4 * 4 * 4]),
+            NivaraColumn.Create(new float[1 * 4 * 4 * 4]),
             requiresGrad: false);
         logVar.Reshape(1, 4, 4, 4);
 
@@ -3446,7 +3446,7 @@ public class NnTests
         cvae.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 1 * 8 * 8].Select(_ => 0.1f).ToArray()),
+            NivaraColumn.Create(new float[1 * 1 * 8 * 8].Select(_ => 0.1f).ToArray()),
             requiresGrad: true);
         input.Reshape(1, 1, 8, 8);
 
@@ -3456,7 +3456,7 @@ public class NnTests
         var loss = cvae.ElboLoss(recon, input, mu, logVar);
 
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1.0f }),
+            NivaraColumn.Create(new float[] { 1.0f }),
             requiresGrad: false);
         gradOutput.Reshape(1);
 
@@ -3498,7 +3498,7 @@ public class NnTests
             target.CopyTo(inputData, 0);
 
             var input = new ReverseGradTensor<float>(
-                NivaraColumn<float>.Create(inputData),
+                NivaraColumn.Create(inputData),
                 requiresGrad: true);
             input.Reshape(1, 1, 8, 8);
 
@@ -3510,7 +3510,7 @@ public class NnTests
             if (epoch == 0) firstLoss = loss[0];
 
             var gradOutput = new ReverseGradTensor<float>(
-                NivaraColumn<float>.Create(new float[] { 1.0f }),
+                NivaraColumn.Create(new float[] { 1.0f }),
                 requiresGrad: false);
             gradOutput.Reshape(1);
             loss.Backward(gradOutput);
@@ -3519,7 +3519,7 @@ public class NnTests
         }
 
         var finalInput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(target),
+            NivaraColumn.Create(target),
             requiresGrad: true);
         finalInput.Reshape(1, 1, 8, 8);
 
@@ -3720,7 +3720,7 @@ public class NnTests
             padding: 1);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 3 * 32 * 32]),
+            NivaraColumn.Create(new float[1 * 3 * 32 * 32]),
             requiresGrad: false);
         input.Reshape(1, 3, 32, 32);
 
@@ -3741,7 +3741,7 @@ public class NnTests
             padding: 1);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 3 * 8 * 8]),
+            NivaraColumn.Create(new float[1 * 3 * 8 * 8]),
             requiresGrad: false);
         input.Reshape(1, 3, 8, 8);
 
@@ -3763,7 +3763,7 @@ public class NnTests
             padding: 1);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[2 * 16 * 16 * 16]),
+            NivaraColumn.Create(new float[2 * 16 * 16 * 16]),
             requiresGrad: false);
         input.Reshape(2, 16, 16, 16);
 
@@ -3785,13 +3785,13 @@ public class NnTests
         dsc.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 4 * 6 * 6].Select(_ => 0.1f).ToArray()),
+            NivaraColumn.Create(new float[1 * 4 * 6 * 6].Select(_ => 0.1f).ToArray()),
             requiresGrad: true);
         input.Reshape(1, 4, 6, 6);
 
         var output = dsc.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(Enumerable.Repeat(1f, output.Length).ToArray()),
+            NivaraColumn.Create(Enumerable.Repeat(1f, output.Length).ToArray()),
             requiresGrad: false);
         gradOutput.Reshape(output.Shape);
 
@@ -3826,7 +3826,7 @@ public class NnTests
             useBias: false);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 3 * 8 * 8]),
+            NivaraColumn.Create(new float[1 * 3 * 8 * 8]),
             requiresGrad: false);
         input.Reshape(1, 3, 8, 8);
 
@@ -3854,7 +3854,7 @@ public class NnTests
             inputData[i] = (float)(rng.NextDouble() * 2 - 1);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(inputData),
+            NivaraColumn.Create(inputData),
             requiresGrad: false);
         input.Reshape(1, 4, 6, 6);
 
@@ -3955,7 +3955,7 @@ public class NnTests
 
         var output = conv.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[output.Length]),
+            NivaraColumn.Create(new float[output.Length]),
             requiresGrad: false);
         gradOutput.Reshape(output.Shape);
 
@@ -3975,7 +3975,7 @@ public class NnTests
 
         var output = conv.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[output.Length]),
+            NivaraColumn.Create(new float[output.Length]),
             requiresGrad: false);
         gradOutput.Reshape(output.Shape);
 
@@ -4036,7 +4036,7 @@ public class NnTests
 
         var output = conv.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[output.Length]),
+            NivaraColumn.Create(new float[output.Length]),
             requiresGrad: false);
         gradOutput.Reshape(output.Shape);
 
@@ -4365,10 +4365,10 @@ public class NnTests
     {
         using var gradScope = GradientUtils.Grad();
         var predictions = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }),
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }),
             requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f }),
+            NivaraColumn.Create(new float[] { 1f, 1f, 1f }),
             requiresGrad: false);
 
         var loss = new MSELoss<float>(Reduction.Sum).Forward(predictions, targets);
@@ -4383,10 +4383,10 @@ public class NnTests
     {
         using var gradScope = GradientUtils.Grad();
         var predictions = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }),
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }),
             requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f }),
+            NivaraColumn.Create(new float[] { 1f, 1f, 1f }),
             requiresGrad: false);
 
         var loss = new MSELoss<float>().Forward(predictions, targets);
@@ -4401,10 +4401,10 @@ public class NnTests
     {
         using var gradScope = GradientUtils.Grad();
         var predictions = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 4f }),
+            NivaraColumn.Create(new float[] { 2f, 4f }),
             requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 1f }),
+            NivaraColumn.Create(new float[] { 1f, 1f }),
             requiresGrad: false);
 
         var loss = new MSELoss<float>().Forward(predictions, targets);
@@ -4423,9 +4423,9 @@ public class NnTests
         using var gradScope = GradientUtils.Grad();
         var data = new float[] { 1f, 2f, 3f };
         var predictions = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(data), requiresGrad: false);
+            NivaraColumn.Create(data), requiresGrad: false);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create((float[])data.Clone()), requiresGrad: false);
+            NivaraColumn.Create((float[])data.Clone()), requiresGrad: false);
 
         var sumLoss = new MSELoss<float>(Reduction.Sum).Forward(predictions, targets);
         var meanLoss = new MSELoss<float>(Reduction.Mean).Forward(predictions, targets);
@@ -4445,13 +4445,13 @@ public class NnTests
         bn.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 }),
+            NivaraColumn.Create(new float[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 }),
             requiresGrad: true);
         input.Reshape(2, 3, 2);
 
         var output = bn.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0.5f, 1.2f, -0.3f, 0.8f, 1.5f, -0.7f, 0.1f, 0.9f, -1.0f, 0.4f, 0.6f, -0.2f }),
+            NivaraColumn.Create(new float[] { 0.5f, 1.2f, -0.3f, 0.8f, 1.5f, -0.7f, 0.1f, 0.9f, -1.0f, 0.4f, 0.6f, -0.2f }),
             requiresGrad: false);
         gradOutput.Reshape(2, 3, 2);
 
@@ -4475,20 +4475,20 @@ public class NnTests
         using var bn = new BatchNorm1d<float>(3);
         bn.Train();
         var trainInput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[2 * 3 * 4]),
+            NivaraColumn.Create(new float[2 * 3 * 4]),
             requiresGrad: false);
         trainInput.Reshape(2, 3, 4);
         bn.Forward(trainInput);
 
         bn.Eval();
         var evalInput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[2 * 3 * 4]),
+            NivaraColumn.Create(new float[2 * 3 * 4]),
             requiresGrad: true);
         evalInput.Reshape(2, 3, 4);
 
         var output = bn.Forward(evalInput);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[2 * 3 * 4]),
+            NivaraColumn.Create(new float[2 * 3 * 4]),
             requiresGrad: false);
         gradOutput.Reshape(2, 3, 4);
 
@@ -4507,13 +4507,13 @@ public class NnTests
         bn.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[2 * 3 * 2]), // B=2, C=3, L=2 (planeSize=2 < 4, forces scalar path)
+            NivaraColumn.Create(new float[2 * 3 * 2]), // B=2, C=3, L=2 (planeSize=2 < 4, forces scalar path)
             requiresGrad: true);
         input.Reshape(2, 3, 2);
 
         var output = bn.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0.3f, -0.5f, 1.1f, 0.2f, -0.8f, 0.6f, 0.9f, -0.1f, 0.4f, 0.7f, -0.3f, 0.5f }),
+            NivaraColumn.Create(new float[] { 0.3f, -0.5f, 1.1f, 0.2f, -0.8f, 0.6f, 0.9f, -0.1f, 0.4f, 0.7f, -0.3f, 0.5f }),
             requiresGrad: false);
         gradOutput.Reshape(2, 3, 2);
 
@@ -4532,13 +4532,13 @@ public class NnTests
         bn.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[2 * 3 * 2]), // B=2, C=3, L=2 (planeSize=2, scalar path + affine=false)
+            NivaraColumn.Create(new float[2 * 3 * 2]), // B=2, C=3, L=2 (planeSize=2, scalar path + affine=false)
             requiresGrad: true);
         input.Reshape(2, 3, 2);
 
         var output = bn.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0.7f, -0.4f, 1.3f, -0.1f, 0.5f, 0.9f, -0.6f, 0.2f, 0.8f, -0.3f, 1.1f, -0.5f }),
+            NivaraColumn.Create(new float[] { 0.7f, -0.4f, 1.3f, -0.1f, 0.5f, 0.9f, -0.6f, 0.2f, 0.8f, -0.3f, 1.1f, -0.5f }),
             requiresGrad: false);
         gradOutput.Reshape(2, 3, 2);
 
@@ -4563,13 +4563,13 @@ public class NnTests
         bn.Train();
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[2 * 3 * 2 * 2]),
+            NivaraColumn.Create(new float[2 * 3 * 2 * 2]),
             requiresGrad: true);
         input.Reshape(2, 3, 2, 2);
 
         var output = bn.Forward(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0.4f, -0.8f, 1.2f, 0.1f, -0.5f, 0.7f, 0.3f, -0.9f, 0.6f, 1.0f, -0.2f, 0.5f, -0.3f, 0.8f, 0.1f, -0.6f, 0.9f, -0.4f, 1.1f, -0.7f, 0.2f, 0.5f, -0.1f, 0.3f }),
+            NivaraColumn.Create(new float[] { 0.4f, -0.8f, 1.2f, 0.1f, -0.5f, 0.7f, 0.3f, -0.9f, 0.6f, 1.0f, -0.2f, 0.5f, -0.3f, 0.8f, 0.1f, -0.6f, 0.9f, -0.4f, 1.1f, -0.7f, 0.2f, 0.5f, -0.1f, 0.3f }),
             requiresGrad: false);
         gradOutput.Reshape(2, 3, 2, 2);
 
@@ -4591,10 +4591,10 @@ public class NnTests
     {
         using var gradScope = GradientUtils.Grad();
         var predictions = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1, 2, 3, 4 }),
+            NivaraColumn.Create(new float[] { 1, 2, 3, 4 }),
             requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1, 1, 1, 1 }),
+            NivaraColumn.Create(new float[] { 1, 1, 1, 1 }),
             requiresGrad: false);
 
         var loss = new MSELoss<float>().Forward(predictions, targets);

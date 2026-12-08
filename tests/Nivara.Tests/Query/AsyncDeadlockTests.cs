@@ -28,8 +28,8 @@ public class AsyncDeadlockTests
     public void Collect_DoesNotDeadlock_UnderSingleThreadedSynchronizationContext()
     {
         var frame = Nivara.NivaraFrame.Create(
-            ("X", Nivara.NivaraColumn<int>.Create(new[] { 1, 2, 3, 4 })),
-            ("Y", Nivara.NivaraColumn<string>.Create(new[] { "a", "b", "c", "d" })));
+            ("X", Nivara.NivaraColumn.Create(new[] { 1, 2, 3, 4 })),
+            ("Y", Nivara.NivaraColumn.Create(new[] { "a", "b", "c", "d" })));
 
         var query = frame.Query<TestRow>().Where(r => r.X > 1);
 

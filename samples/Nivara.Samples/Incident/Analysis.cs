@@ -130,14 +130,14 @@ public static class Analysis
         deployments.Dispose();
 
         return NivaraFrame.Create(
-            ("Service", NivaraColumn<string>.Create(serviceOut)),
-            ("Endpoint", NivaraColumn<string>.Create(endpointOut)),
-            ("Timestamp", NivaraColumn<long>.Create(timestampOut)),
-            ("StatusCode", NivaraColumn<int>.Create(statusCodeOut)),
-            ("Region", NivaraColumn<string>.Create(regionOut)),
-            ("DeploymentVersion", NivaraColumn<string>.Create(deployVersionOut)),
-            ("TimeSinceDeploySec", NivaraColumn<double>.Create(timeSinceDeployOut)),
-            ("ErrorCategory", NivaraColumn<string>.Create(errorCategoryOut)));
+            ("Service", NivaraColumn.Create(serviceOut)),
+            ("Endpoint", NivaraColumn.Create(endpointOut)),
+            ("Timestamp", NivaraColumn.Create(timestampOut)),
+            ("StatusCode", NivaraColumn.Create(statusCodeOut)),
+            ("Region", NivaraColumn.Create(regionOut)),
+            ("DeploymentVersion", NivaraColumn.Create(deployVersionOut)),
+            ("TimeSinceDeploySec", NivaraColumn.Create(timeSinceDeployOut)),
+            ("ErrorCategory", NivaraColumn.Create(errorCategoryOut)));
     }
 
     public static NivaraFrame AnalyzeSaturationOrdering(string datasetPath, IncidentScenario scenario)
@@ -250,10 +250,10 @@ public static class Analysis
             LastGpuOffloadDecision = new GpuOffloadDecision(
                 false, "empty result", 0, 0, 0, "grouped_hash_reduce_partial");
             return NivaraFrame.Create(
-                ("Service", NivaraColumn<string>.Create(Array.Empty<string>())),
-                ("ErrorRate", NivaraColumn<double>.Create(Array.Empty<double>())),
-                ("AvgDurationMs", NivaraColumn<double>.Create(Array.Empty<double>())),
-                ("TotalRequests", NivaraColumn<int>.Create(Array.Empty<int>())));
+                ("Service", NivaraColumn.Create(Array.Empty<string>())),
+                ("ErrorRate", NivaraColumn.Create(Array.Empty<double>())),
+                ("AvgDurationMs", NivaraColumn.Create(Array.Empty<double>())),
+                ("TotalRequests", NivaraColumn.Create(Array.Empty<int>())));
         }
 
         bool usedGpu = false;
@@ -298,10 +298,10 @@ public static class Analysis
         var avgDurations = svcNames.Select(s => services[s].Total > 0 ? services[s].TotalDuration / services[s].Total : 0).ToArray();
 
         return NivaraFrame.Create(
-            ("Service", NivaraColumn<string>.Create(svcNames)),
-            ("ErrorRate", NivaraColumn<double>.Create(errorRates)),
-            ("AvgDurationMs", NivaraColumn<double>.Create(avgDurations)),
-            ("TotalRequests", NivaraColumn<int>.Create(svcNames.Select(s => services[s].Total).ToArray())));
+            ("Service", NivaraColumn.Create(svcNames)),
+            ("ErrorRate", NivaraColumn.Create(errorRates)),
+            ("AvgDurationMs", NivaraColumn.Create(avgDurations)),
+            ("TotalRequests", NivaraColumn.Create(svcNames.Select(s => services[s].Total).ToArray())));
 
         static (Dictionary<string, (int Errors, int Total, double TotalDuration)> Services, double CpuMs)
             AggregateOnCpu(string[] serviceNames, int[] statusCodes, NivaraColumn<double> durationCol, int rowCount)

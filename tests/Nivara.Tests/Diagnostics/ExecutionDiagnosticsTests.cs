@@ -262,8 +262,8 @@ public class ExecutionDiagnosticsTests
         {
             var values1 = new[] { 1, 2, 3 };
             var values2 = new[] { 2, 3, 4 };
-            var column1 = NivaraColumn<int>.Create(values1);
-            var column2 = NivaraColumn<int>.Create(values2);
+            var column1 = NivaraColumn.Create(values1);
+            var column2 = NivaraColumn.Create(values2);
             column1.Add(column2); // This triggers DiagnosticsTracker recording
 
             var diagnostics = new ExecutionDiagnostics();
@@ -309,8 +309,8 @@ public class ExecutionDiagnosticsTests
         {
             var values1 = new[] { 1, 2, 3 };
             var values2 = new[] { 2, 3, 4 };
-            var column1 = NivaraColumn<int>.Create(values1);
-            var column2 = NivaraColumn<int>.Create(values2);
+            var column1 = NivaraColumn.Create(values1);
+            var column2 = NivaraColumn.Create(values2);
             column1.Add(column2);
 
             var diagnostics = new ExecutionDiagnostics();

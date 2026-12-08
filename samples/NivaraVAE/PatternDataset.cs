@@ -49,7 +49,7 @@ public sealed class PatternDataset
             Array.Copy(pattern, 0, _data, i * NumPixels, NumPixels);
         }
 
-        Frame = NivaraFrame.Create(("pixels", NivaraColumn<float>.Create(_data)));
+        Frame = NivaraFrame.Create(("pixels", NivaraColumn.Create(_data)));
     }
 
     PatternDataset(float[] data, int count, int gridSize)
@@ -58,7 +58,7 @@ public sealed class PatternDataset
         Count = count;
         GridSize = gridSize;
         NumPixels = gridSize * gridSize;
-        Frame = NivaraFrame.Create(("pixels", NivaraColumn<float>.Create(_data)));
+        Frame = NivaraFrame.Create(("pixels", NivaraColumn.Create(_data)));
     }
 
     public void Save(string path)

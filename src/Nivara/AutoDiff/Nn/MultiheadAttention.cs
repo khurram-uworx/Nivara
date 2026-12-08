@@ -186,7 +186,7 @@ public sealed class MultiheadAttention<T> : Module<T>, IMultipleInputModule<T> w
                     maskData[i * kvLen + j] = negInf;
             }
         }
-        var col = NivaraColumn<T>.Create(maskData);
+        var col = NivaraColumn.Create(maskData);
         var tensor = new ReverseGradTensor<T>(col, requiresGrad: false);
         tensor.Reshape(qLen, kvLen);
         return tensor;

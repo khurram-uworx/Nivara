@@ -55,9 +55,9 @@ static class ColumnFactory
                 nullable[i] = (T)value;
         }
 
-        return NivaraColumnFactory.CreateFromNullable(nullable);
+        return NivaraColumn.CreateFromNullable(nullable);
     }
 
     static IColumn createReferenceColumn<T>(object?[] values)
-        => NivaraColumn<T>.Create(values.Cast<T>().ToArray());
+        => NivaraColumn.Create(values.Cast<T>().ToArray());
 }

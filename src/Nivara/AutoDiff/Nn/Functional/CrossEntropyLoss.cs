@@ -78,7 +78,7 @@ public sealed class CrossEntropyLoss<T> : Loss<T> where T : struct, IFloatingPoi
         for (int i = 0; i < batchSize; i++)
             oneHotData[i * numClasses + targets[i]] = T.One;
 
-        var oneHotCol = NivaraColumn<T>.Create(oneHotData);
+        var oneHotCol = NivaraColumn.Create(oneHotData);
         var oneHotTargets = new ReverseGradTensor<T>(oneHotCol, requiresGrad: false);
         oneHotTargets.Reshape(batchSize, numClasses);
 
@@ -154,7 +154,7 @@ public sealed class CrossEntropyLoss<T> : Loss<T> where T : struct, IFloatingPoi
                 $"All targets are ignored (ignoreIndex={ignoreIndex}); at least one active target is required.",
                 nameof(targets));
 
-        var oneHotCol = NivaraColumn<T>.Create(oneHotData);
+        var oneHotCol = NivaraColumn.Create(oneHotData);
         var oneHotTargets = new ReverseGradTensor<T>(oneHotCol, requiresGrad: false);
         oneHotTargets.Reshape(batchSize, numClasses);
 
@@ -162,7 +162,7 @@ public sealed class CrossEntropyLoss<T> : Loss<T> where T : struct, IFloatingPoi
         var nll = ReverseGradOperations.Negate(ReverseGradOperations.Multiply(logSoftmax, oneHotTargets));
         var perRow = PerRowNll(nll, logits);
 
-        var maskCol = NivaraColumn<T>.Create(maskData);
+        var maskCol = NivaraColumn.Create(maskData);
         var mask = new ReverseGradTensor<T>(maskCol, requiresGrad: false);
         mask.Reshape(batchSize);
         var maskedPerRow = ReverseGradOperations.Multiply(perRow, mask);

@@ -72,8 +72,8 @@ result = df["A"] + df["B"]
 
 **Nivara** — automatic null mask propagation:
 ```csharp
-var colA = NivaraColumnFactory.CreateFromNullable(new float?[] { 1.0f, null, 3.0f, null });
-var colB = NivaraColumnFactory.CreateFromNullable(new float?[] { null, 2.0f, 3.0f, null });
+var colA = NivaraColumn.CreateFromNullable(new float?[] { 1.0f, null, 3.0f, null });
+var colB = NivaraColumn.CreateFromNullable(new float?[] { null, 2.0f, 3.0f, null });
 var result = colA.Add(colB);
 // result.IsNull(0) → true, result[2] → 6.0f, result.IsNull(3) → true
 ```
@@ -89,8 +89,8 @@ df["total"] = df["price"] * df["qty"]
 
 **Nivara** — mask-OR semantics:
 ```csharp
-var price = NivaraColumnFactory.CreateFromNullable(new float?[] { 10.0f, 20.0f, null, 40.0f });
-var qty = NivaraColumnFactory.CreateFromNullable(new float?[] { 1.0f, null, 3.0f, 2.0f });
+var price = NivaraColumn.CreateFromNullable(new float?[] { 10.0f, 20.0f, null, 40.0f });
+var qty = NivaraColumn.CreateFromNullable(new float?[] { 1.0f, null, 3.0f, 2.0f });
 var total = price.Multiply(qty);
 // [10.0, null, null, 80.0]
 ```
@@ -101,7 +101,7 @@ var total = price.Multiply(qty);
 ```csharp
 using Nivara.Tensors;
 
-var score = NivaraColumnFactory.CreateFromNullable(new float?[] { 0.9f, null, 0.4f });
+var score = NivaraColumn.CreateFromNullable(new float?[] { 0.9f, null, 0.4f });
 NullableTensor<float> tensor = score.ToNullableTensor();
 
 // Tensor data is available for platform APIs; the mask remains authoritative.
@@ -133,11 +133,11 @@ result = in_stock[["SKU", "PriceWithTax", "Category", "Rating"]]
 **Nivara** — typed schema with named columns:
 ```csharp
 var products = NivaraFrame.Create(
-    ("SKU", NivaraColumn<string>.Create(["A100", "A200", "A300", "A400", "A500"])),
-    ("Price", NivaraColumn<float>.Create([29.99f, 49.99f, 9.99f, 199.99f, 14.99f])),
-    ("Stock", NivaraColumn<int>.Create([150, 0, 42, 8, 200])),
-    ("Category", NivaraColumn<string>.Create(["Electronics", "Books", "Electronics", "Home", "Books"])),
-    ("Rating", NivaraColumn<float>.Create([4.5f, 3.8f, 4.2f, 4.9f, 3.5f]))
+    ("SKU", NivaraColumn.Create(["A100", "A200", "A300", "A400", "A500"])),
+    ("Price", NivaraColumn.Create([29.99f, 49.99f, 9.99f, 199.99f, 14.99f])),
+    ("Stock", NivaraColumn.Create([150, 0, 42, 8, 200])),
+    ("Category", NivaraColumn.Create(["Electronics", "Books", "Electronics", "Home", "Books"])),
+    ("Rating", NivaraColumn.Create([4.5f, 3.8f, 4.2f, 4.9f, 3.5f]))
 );
 
 var result = products
@@ -164,9 +164,9 @@ top = customers.nlargest(2, "LoyaltyScore")[["Name", "LoyaltyScore"]]
 **Nivara** — column-wise, single vectorized pass:
 ```csharp
 var customers = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(["Alice", "Bob", "Charlie", "Diana"])),
-    ("Spend", NivaraColumn<float>.Create([1200f, 300f, 2500f, 800f])),
-    ("Frequency", NivaraColumn<float>.Create([15f, 5f, 30f, 10f]))
+    ("Name", NivaraColumn.Create(["Alice", "Bob", "Charlie", "Diana"])),
+    ("Spend", NivaraColumn.Create([1200f, 300f, 2500f, 800f])),
+    ("Frequency", NivaraColumn.Create([15f, 5f, 30f, 10f]))
 );
 
 var top = customers
@@ -271,10 +271,10 @@ preamble: row-types
 using Nivara.Linq;
 
 var employees = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(["Alice", "Bob", "Charlie", "Diana"])),
-    ("Department", NivaraColumn<string>.Create(["Engineering", "Sales", "Engineering", "Engineering"])),
-    ("Salary", NivaraColumn<int>.Create([120000, 90000, 150000, 110000])),
-    ("IsActive", NivaraColumn<bool>.Create([true, true, false, true]))
+    ("Name", NivaraColumn.Create(["Alice", "Bob", "Charlie", "Diana"])),
+    ("Department", NivaraColumn.Create(["Engineering", "Sales", "Engineering", "Engineering"])),
+    ("Salary", NivaraColumn.Create([120000, 90000, 150000, 110000])),
+    ("IsActive", NivaraColumn.Create([true, true, false, true]))
 );
 
 var query = employees.Query<Employee>()
@@ -319,7 +319,7 @@ public sealed class Employee
 The mismatch is caught when the query binds, not when it runs:
 <!-- gate
 preamble: row-types
-locals: NivaraFrame employees = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(["Alice", "Bob"])), ("Department", NivaraColumn<string>.Create(["Engineering", "Sales"])), ("Salary", NivaraColumn<int>.Create([120000, 90000])), ("IsActive", NivaraColumn<bool>.Create([true, false])));
+locals: NivaraFrame employees = NivaraFrame.Create(("Name", NivaraColumn.Create(["Alice", "Bob"])), ("Department", NivaraColumn.Create(["Engineering", "Sales"])), ("Salary", NivaraColumn.Create([120000, 90000])), ("IsActive", NivaraColumn.Create([true, false])));
 -->
 ```csharp
 using Nivara.Linq;
@@ -365,10 +365,10 @@ preamble: row-types
 using Nivara.Linq;
 
 var employees = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(["Alice", "Bob", "Carol", "Dan", "Eve"])),
-    ("City", NivaraColumn<string>.Create(["NYC", "LA", "NYC", "SF", "LA"])),
-    ("Age", NivaraColumn<int>.Create([34, 28, 41, 25, 33])),
-    ("Salary", NivaraColumn<double>.Create([90000, 65000, 120000, 55000, 78000]))
+    ("Name", NivaraColumn.Create(["Alice", "Bob", "Carol", "Dan", "Eve"])),
+    ("City", NivaraColumn.Create(["NYC", "LA", "NYC", "SF", "LA"])),
+    ("Age", NivaraColumn.Create([34, 28, 41, 25, 33])),
+    ("Salary", NivaraColumn.Create([90000, 65000, 120000, 55000, 78000]))
 );
 
 // Filter → project → materialize. Builds a lazy, inspectable query plan.
@@ -447,7 +447,7 @@ var vectors = NivaraFrame.FromRows(
 
 var customers = vectors.WithColumn(
     "Segment",
-    NivaraColumn<string>.Create(["standard", "vip", "standard"]));
+    NivaraColumn.Create(["standard", "vip", "standard"]));
 
 var embeddings = customers.SelectColumns("e0", "e1", "e2", "e3").ToTensor<float>();
 
@@ -456,7 +456,7 @@ var riskScores = new float[customers.RowCount];
 for (int i = 0; i < customers.RowCount; i++)
     riskScores[i] = TensorPrimitives.CosineSimilarity(embeddings.GetSpan([i, 0], 4), riskPattern);
 
-var withScores = customers.WithColumn("RiskScore", NivaraColumn<float>.Create(riskScores));
+var withScores = customers.WithColumn("RiskScore", NivaraColumn.Create(riskScores));
 
 // Lazy, optimized typed query
 var query = withScores.Query<Customer>()
@@ -499,8 +499,8 @@ using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Utilities;
 
 var df = NivaraFrame.Create(
-    ("x", NivaraColumn<float>.Create([1.0f, 2.0f, 3.0f])),
-    ("y", NivaraColumn<float>.Create([2.0f, 4.0f, 6.0f]))
+    ("x", NivaraColumn.Create([1.0f, 2.0f, 3.0f])),
+    ("y", NivaraColumn.Create([2.0f, 4.0f, 6.0f]))
 );
 
 var tensors = df.ToReverseGradTensors<float>(["x", "y"], requiresGrad: false);
@@ -565,10 +565,10 @@ using Nivara.AutoDiff.Nn.Functional;
 using Nivara.AutoDiff.Training;
 
 var frame = NivaraFrame.Create(
-    ("x0", NivaraColumn<float>.Create([1.0f, 2.0f, 3.0f, 4.0f])),
-    ("x1", NivaraColumn<float>.Create([2.0f, 3.0f, 4.0f, 5.0f])),
-    ("x2", NivaraColumn<float>.Create([3.0f, 4.0f, 5.0f, 6.0f])),
-    ("y", NivaraColumn<float>.Create([6.0f, 9.0f, 12.0f, 15.0f]))
+    ("x0", NivaraColumn.Create([1.0f, 2.0f, 3.0f, 4.0f])),
+    ("x1", NivaraColumn.Create([2.0f, 3.0f, 4.0f, 5.0f])),
+    ("x2", NivaraColumn.Create([3.0f, 4.0f, 5.0f, 6.0f])),
+    ("y", NivaraColumn.Create([6.0f, 9.0f, 12.0f, 15.0f]))
 );
 
 var loader = new DataLoader<float>(
@@ -646,15 +646,15 @@ using Nivara.AutoDiff.Optimizer;
 
 // 2. Load data (from CSV or in-memory)
 var frame = NivaraFrame.Create(
-    ("amount", NivaraColumn<float>.Create([100.0f, 5000.0f, 50.0f, 20000.0f, 75.0f])),
-    ("hour", NivaraColumn<float>.Create([14, 2, 10, 3, 18])),
-    ("distance", NivaraColumn<float>.Create([5.0f, 300.0f, 2.0f, 500.0f, 1.0f])),
-    ("prev_attempts", NivaraColumn<float>.Create([0, 3, 0, 5, 1])),
-    ("country_change", NivaraColumn<float>.Create([0, 1, 0, 1, 0])),
-    ("device_new", NivaraColumn<float>.Create([0, 1, 0, 1, 0])),
-    ("amount_ratio", NivaraColumn<float>.Create([1.0f, 10.0f, 0.5f, 20.0f, 0.8f])),
-    ("velocity", NivaraColumn<float>.Create([0.0f, 4.0f, 0.0f, 6.0f, 0.0f])),
-    ("is_fraud", NivaraColumn<float>.Create([0.0f, 1.0f, 0.0f, 1.0f, 0.0f]))
+    ("amount", NivaraColumn.Create([100.0f, 5000.0f, 50.0f, 20000.0f, 75.0f])),
+    ("hour", NivaraColumn.Create([14, 2, 10, 3, 18])),
+    ("distance", NivaraColumn.Create([5.0f, 300.0f, 2.0f, 500.0f, 1.0f])),
+    ("prev_attempts", NivaraColumn.Create([0, 3, 0, 5, 1])),
+    ("country_change", NivaraColumn.Create([0, 1, 0, 1, 0])),
+    ("device_new", NivaraColumn.Create([0, 1, 0, 1, 0])),
+    ("amount_ratio", NivaraColumn.Create([1.0f, 10.0f, 0.5f, 20.0f, 0.8f])),
+    ("velocity", NivaraColumn.Create([0.0f, 4.0f, 0.0f, 6.0f, 0.0f])),
+    ("is_fraud", NivaraColumn.Create([0.0f, 1.0f, 0.0f, 1.0f, 0.0f]))
 );
 
 var featureCols = new[] { "amount", "hour", "distance", "prev_attempts",
@@ -761,15 +761,15 @@ using Nivara.AutoDiff.Optimizer;
 
 // 1. Original 5 rows from Act 8 + 2 new validated feedback rows (drift correction)
 var frame = NivaraFrame.Create(
-    ("amount", NivaraColumn<float>.Create([100.0f, 5000.0f, 50.0f, 20000.0f, 75.0f,  300.0f, 150.0f])),
-    ("hour", NivaraColumn<float>.Create([14, 2, 10, 3, 18,  22, 9])),
-    ("distance", NivaraColumn<float>.Create([5.0f, 300.0f, 2.0f, 500.0f, 1.0f,  20.0f, 4.0f])),
-    ("prev_attempts", NivaraColumn<float>.Create([0, 3, 0, 5, 1,  2, 0])),
-    ("country_change", NivaraColumn<float>.Create([0, 1, 0, 1, 0,  1, 0])),
-    ("device_new", NivaraColumn<float>.Create([0, 1, 0, 1, 0,  1, 0])),
-    ("amount_ratio", NivaraColumn<float>.Create([1.0f, 10.0f, 0.5f, 20.0f, 0.8f,  2.5f, 1.2f])),
-    ("velocity", NivaraColumn<float>.Create([0.0f, 4.0f, 0.0f, 6.0f, 0.0f,  2.0f, 0.0f])),
-    ("is_fraud", NivaraColumn<float>.Create([0.0f, 1.0f, 0.0f, 1.0f, 0.0f,  1.0f, 0.0f]))
+    ("amount", NivaraColumn.Create([100.0f, 5000.0f, 50.0f, 20000.0f, 75.0f,  300.0f, 150.0f])),
+    ("hour", NivaraColumn.Create([14, 2, 10, 3, 18,  22, 9])),
+    ("distance", NivaraColumn.Create([5.0f, 300.0f, 2.0f, 500.0f, 1.0f,  20.0f, 4.0f])),
+    ("prev_attempts", NivaraColumn.Create([0, 3, 0, 5, 1,  2, 0])),
+    ("country_change", NivaraColumn.Create([0, 1, 0, 1, 0,  1, 0])),
+    ("device_new", NivaraColumn.Create([0, 1, 0, 1, 0,  1, 0])),
+    ("amount_ratio", NivaraColumn.Create([1.0f, 10.0f, 0.5f, 20.0f, 0.8f,  2.5f, 1.2f])),
+    ("velocity", NivaraColumn.Create([0.0f, 4.0f, 0.0f, 6.0f, 0.0f,  2.0f, 0.0f])),
+    ("is_fraud", NivaraColumn.Create([0.0f, 1.0f, 0.0f, 1.0f, 0.0f,  1.0f, 0.0f]))
 );
 
 var featureCols = new[] { "amount", "hour", "distance", "prev_attempts",

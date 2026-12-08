@@ -32,9 +32,9 @@ public static class DiagnosticsExample
         Console.WriteLine("=== Nivara Diagnostics Example ===\n");
 
         // Create different types of columns
-        var intColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 });
-        var stringColumn = NivaraColumn<string>.Create(new[] { "apple", "banana", "cherry" });
-        var doubleColumn = NivaraColumn<double>.Create(new[] { 1.1, 2.2, 3.3, 4.4, 5.5 });
+        var intColumn = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 });
+        var stringColumn = NivaraColumn.Create(new[] { "apple", "banana", "cherry" });
+        var doubleColumn = NivaraColumn.Create(new[] { 1.1, 2.2, 3.3, 4.4, 5.5 });
 
         // Demonstrate column diagnostics
         Console.WriteLine("Column Diagnostics:");

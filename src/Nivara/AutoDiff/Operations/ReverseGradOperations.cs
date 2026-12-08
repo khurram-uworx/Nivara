@@ -2593,7 +2593,7 @@ public static class ReverseGradOperations
         if (axis != 0) throw new ArgumentOutOfRangeException(nameof(axis), "Only axis 0 is currently supported.");
         if (indices.Length == 0)
             return new ReverseGradTensor<T>(
-                NivaraColumn<T>.Create(Array.Empty<T>()),
+                NivaraColumn.Create(Array.Empty<T>()),
                 requiresGrad: false,
                 new[] { 0 });
 
@@ -2655,7 +2655,7 @@ public static class ReverseGradOperations
                                     gradBuf[dstOffset + j] += gradSpan[srcOffset + j];
                             }
 
-                            var sourceGrad = NivaraColumn<T>.Create(gradBuf.AsSpan(0, source.Length));
+                            var sourceGrad = NivaraColumn.Create(gradBuf.AsSpan(0, source.Length));
                             AccumulateGradient(source, sourceGrad);
                         }
                         finally
@@ -2798,7 +2798,7 @@ public static class ReverseGradOperations
             tensor.Grad.CopyTo(resultBuf.AsSpan(0, len), default(T)!);
             gradient.CopyTo(gradBuf.AsSpan(0, len), default(T)!);
             TensorPrimitives.Add(resultBuf.AsSpan(0, len), gradBuf.AsSpan(0, len), resultBuf.AsSpan(0, len));
-            tensor.Grad = NivaraColumn<T>.Create(resultBuf.AsSpan(0, len));
+            tensor.Grad = NivaraColumn.Create(resultBuf.AsSpan(0, len));
         }
         finally
         {

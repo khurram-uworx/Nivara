@@ -133,8 +133,8 @@ public sealed class NativeTrainingProvingGroundTests
     public void TrainableNative_NonLoRA_Smoke_UpdatesMasterSyncsNative_AndResumesCheckpoint()
     {
         var frame = NivaraFrame.Create(
-            ("f1", NivaraColumn<float>.Create([0f, 1f, 2f, 3f, 4f, 5f, 6f, 7f])),
-            ("label", NivaraColumn<float>.Create([1f, 3f, 5f, 7f, 9f, 11f, 13f, 15f])));
+            ("f1", NivaraColumn.Create([0f, 1f, 2f, 3f, 4f, 5f, 6f, 7f])),
+            ("label", NivaraColumn.Create([1f, 3f, 5f, 7f, 9f, 11f, 13f, 15f])));
         var dataset = new TensorDataset<float>(frame, ["f1"], "label");
         var loader = new DataLoader<float>(dataset, 4, shuffle: false);
 

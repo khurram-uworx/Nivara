@@ -14,13 +14,13 @@ public class ConcatenationOperationTests
     {
         // Arrange
         var frame1 = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob" })),
-            ("Age", NivaraColumn<int>.Create(new[] { 25, 30 }))
+            ("Name", NivaraColumn.Create(new[] { "Alice", "Bob" })),
+            ("Age", NivaraColumn.Create(new[] { 25, 30 }))
         );
 
         var frame2 = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "Charlie", "Diana" })),
-            ("Age", NivaraColumn<int>.Create(new[] { 35, 28 }))
+            ("Name", NivaraColumn.Create(new[] { "Charlie", "Diana" })),
+            ("Age", NivaraColumn.Create(new[] { 35, 28 }))
         );
 
         // Act
@@ -49,13 +49,13 @@ public class ConcatenationOperationTests
     {
         // Arrange
         var frame1 = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob" })),
-            ("Age", NivaraColumn<int>.Create(new[] { 25, 30 }))
+            ("Name", NivaraColumn.Create(new[] { "Alice", "Bob" })),
+            ("Age", NivaraColumn.Create(new[] { 25, 30 }))
         );
 
         var frame2 = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "Charlie" })),
-            ("Salary", NivaraColumn<double>.Create(new[] { 50000.0 }))
+            ("Name", NivaraColumn.Create(new[] { "Charlie" })),
+            ("Salary", NivaraColumn.Create(new[] { 50000.0 }))
         );
 
         // Act
@@ -93,13 +93,13 @@ public class ConcatenationOperationTests
     {
         // Arrange
         var frame1 = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "Alice" })),
-            ("Age", NivaraColumn<int>.Create(new[] { 25 }))
+            ("Name", NivaraColumn.Create(new[] { "Alice" })),
+            ("Age", NivaraColumn.Create(new[] { 25 }))
         );
 
         var emptyFrame = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(Array.Empty<string>())),
-            ("Age", NivaraColumn<int>.Create(Array.Empty<int>()))
+            ("Name", NivaraColumn.Create(Array.Empty<string>())),
+            ("Age", NivaraColumn.Create(Array.Empty<int>()))
         );
 
         // Act
@@ -121,13 +121,13 @@ public class ConcatenationOperationTests
     {
         // Arrange
         var frame1 = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob" })),
-            ("Age", NivaraColumn<int>.Create(new[] { 25, 30 }))
+            ("Name", NivaraColumn.Create(new[] { "Alice", "Bob" })),
+            ("Age", NivaraColumn.Create(new[] { 25, 30 }))
         );
 
         var frame2 = NivaraFrame.Create(
-            ("Salary", NivaraColumn<double>.Create(new[] { 50000.0, 60000.0 })),
-            ("Department", NivaraColumn<string>.Create(new[] { "Engineering", "Sales" }))
+            ("Salary", NivaraColumn.Create(new[] { 50000.0, 60000.0 })),
+            ("Department", NivaraColumn.Create(new[] { "Engineering", "Sales" }))
         );
 
         // Act
@@ -161,12 +161,12 @@ public class ConcatenationOperationTests
     {
         // Arrange
         var frame1 = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob" })),
-            ("Age", NivaraColumn<int>.Create(new[] { 25, 30 }))
+            ("Name", NivaraColumn.Create(new[] { "Alice", "Bob" })),
+            ("Age", NivaraColumn.Create(new[] { 25, 30 }))
         );
 
         var frame2 = NivaraFrame.Create(
-            ("Salary", NivaraColumn<double>.Create(new[] { 50000.0 })) // Only one row
+            ("Salary", NivaraColumn.Create(new[] { 50000.0 })) // Only one row
         );
 
         // Act & Assert
@@ -180,13 +180,13 @@ public class ConcatenationOperationTests
     {
         // Arrange
         var frame1 = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob" })),
-            ("Age", NivaraColumn<int>.Create(new[] { 25, 30 }))
+            ("Name", NivaraColumn.Create(new[] { "Alice", "Bob" })),
+            ("Age", NivaraColumn.Create(new[] { 25, 30 }))
         );
 
         var frame2 = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "Charlie", "Diana" })), // Conflicting column name
-            ("Salary", NivaraColumn<double>.Create(new[] { 50000.0, 60000.0 }))
+            ("Name", NivaraColumn.Create(new[] { "Charlie", "Diana" })), // Conflicting column name
+            ("Salary", NivaraColumn.Create(new[] { 50000.0, 60000.0 }))
         );
 
         // Act & Assert
@@ -200,15 +200,15 @@ public class ConcatenationOperationTests
     {
         // Arrange
         var frame1 = NivaraFrame.Create(
-            ("Value", NivaraColumn<int>.Create(new[] { 1, 2 }))
+            ("Value", NivaraColumn.Create(new[] { 1, 2 }))
         );
 
         var frame2 = NivaraFrame.Create(
-            ("Value", NivaraColumn<int>.Create(new[] { 3, 4 }))
+            ("Value", NivaraColumn.Create(new[] { 3, 4 }))
         );
 
         var frame3 = NivaraFrame.Create(
-            ("Value", NivaraColumn<int>.Create(new[] { 5, 6 }))
+            ("Value", NivaraColumn.Create(new[] { 5, 6 }))
         );
 
         // Act
@@ -232,15 +232,15 @@ public class ConcatenationOperationTests
     {
         // Arrange
         var frame1 = NivaraFrame.Create(
-            ("A", NivaraColumn<int>.Create(new[] { 1, 2 }))
+            ("A", NivaraColumn.Create(new[] { 1, 2 }))
         );
 
         var frame2 = NivaraFrame.Create(
-            ("B", NivaraColumn<int>.Create(new[] { 3, 4 }))
+            ("B", NivaraColumn.Create(new[] { 3, 4 }))
         );
 
         var frame3 = NivaraFrame.Create(
-            ("C", NivaraColumn<int>.Create(new[] { 5, 6 }))
+            ("C", NivaraColumn.Create(new[] { 5, 6 }))
         );
 
         // Act
@@ -267,11 +267,11 @@ public class ConcatenationOperationTests
     {
         // Arrange
         var frame1 = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "Alice" }))
+            ("Name", NivaraColumn.Create(new[] { "Alice" }))
         );
 
         var frame2 = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "Bob" }))
+            ("Name", NivaraColumn.Create(new[] { "Bob" }))
         );
 
         // Act
@@ -289,11 +289,11 @@ public class ConcatenationOperationTests
     {
         // Arrange
         var frame1 = NivaraFrame.Create(
-            ("A", NivaraColumn<int>.Create(new[] { 1 }))
+            ("A", NivaraColumn.Create(new[] { 1 }))
         );
 
         var frame2 = NivaraFrame.Create(
-            ("B", NivaraColumn<int>.Create(new[] { 2 }))
+            ("B", NivaraColumn.Create(new[] { 2 }))
         );
 
         // Act
@@ -311,13 +311,13 @@ public class ConcatenationOperationTests
     {
         // Arrange
         var frame1 = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new string?[] { "Alice", null }!)),
-            ("Age", NivaraColumnFactory.CreateFromNullable(new int?[] { 25, null }))
+            ("Name", NivaraColumn.Create(new string?[] { "Alice", null }!)),
+            ("Age", NivaraColumn.CreateFromNullable(new int?[] { 25, null }))
         );
 
         var frame2 = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new string?[] { null, "Bob" }!)),
-            ("Age", NivaraColumnFactory.CreateFromNullable(new int?[] { null, 30 }))
+            ("Name", NivaraColumn.Create(new string?[] { null, "Bob" }!)),
+            ("Age", NivaraColumn.CreateFromNullable(new int?[] { null, 30 }))
         );
 
         // Act
@@ -345,11 +345,11 @@ public class ConcatenationOperationTests
     {
         // Arrange
         var frame1 = NivaraFrame.Create(
-            ("Value", NivaraColumn<int>.Create(new[] { 1, 2 }))
+            ("Value", NivaraColumn.Create(new[] { 1, 2 }))
         );
 
         var frame2 = NivaraFrame.Create(
-            ("Value", NivaraColumn<string>.Create(new[] { "a", "b" }))
+            ("Value", NivaraColumn.Create(new[] { "a", "b" }))
         );
 
         // Act & Assert
@@ -363,7 +363,7 @@ public class ConcatenationOperationTests
     {
         // Arrange
         var frame = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "Alice" }))
+            ("Name", NivaraColumn.Create(new[] { "Alice" }))
         );
 
         // Act
@@ -378,7 +378,7 @@ public class ConcatenationOperationTests
     {
         // Arrange
         var frame = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "Alice" }))
+            ("Name", NivaraColumn.Create(new[] { "Alice" }))
         );
 
         // Act

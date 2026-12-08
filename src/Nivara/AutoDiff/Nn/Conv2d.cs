@@ -295,7 +295,7 @@ public sealed class Conv2d<T> : Module<T> where T : struct, IFloatingPointIeee75
         }
 
         var outShape = new[] { n, outChannels, oH, oW };
-        var result = NivaraColumn<T>.Create(outputData);
+        var result = NivaraColumn.Create(outputData);
         bool shouldTrack = useBias && bias != null
             ? GradientUtils.ShouldTrackGrad(input, weight.Tensor, bias.Tensor)
             : GradientUtils.ShouldTrackGrad(input, weight.Tensor);
@@ -323,7 +323,7 @@ public sealed class Conv2d<T> : Module<T> where T : struct, IFloatingPointIeee75
                         var inputGrad = new T[n * c * h * w];
                         ConvInputGradKernel(gradOutData, capturedWeightData, inputGrad,
                             n, c, h, w, oH, oW, kW, stride, paddingTop, paddingLeft, outChannels, patchSize);
-                        ReverseGradOperations.AccumulateGradient(input, NivaraColumn<T>.Create(inputGrad));
+                        ReverseGradOperations.AccumulateGradient(input, NivaraColumn.Create(inputGrad));
                     }
 
                     if (weight.Tensor.RequiresGrad)
@@ -331,7 +331,7 @@ public sealed class Conv2d<T> : Module<T> where T : struct, IFloatingPointIeee75
                         var weightGrad = new T[outChannels * patchSize];
                         ConvWeightGradKernel(capturedInputData, gradOutData, weightGrad,
                             n, c, h, w, oH, oW, kW, stride, paddingTop, paddingLeft, outChannels, patchSize, totalPatches);
-                        ReverseGradOperations.AccumulateGradient(weight.Tensor, NivaraColumn<T>.Create(weightGrad));
+                        ReverseGradOperations.AccumulateGradient(weight.Tensor, NivaraColumn.Create(weightGrad));
                     }
                 }
                 else
@@ -372,7 +372,7 @@ public sealed class Conv2d<T> : Module<T> where T : struct, IFloatingPointIeee75
                                         .CopyTo(inputGrad.AsSpan((b * c + g * cPerGroupLocal) * spatialInLocal));
                             }
 
-                            ReverseGradOperations.AccumulateGradient(input, NivaraColumn<T>.Create(inputGrad));
+                            ReverseGradOperations.AccumulateGradient(input, NivaraColumn.Create(inputGrad));
                         }
 
                         if (weight.Tensor.RequiresGrad)
@@ -404,7 +404,7 @@ public sealed class Conv2d<T> : Module<T> where T : struct, IFloatingPointIeee75
                                 }
                             }
 
-                            ReverseGradOperations.AccumulateGradient(weight.Tensor, NivaraColumn<T>.Create(weightGrad));
+                            ReverseGradOperations.AccumulateGradient(weight.Tensor, NivaraColumn.Create(weightGrad));
                         }
                     }
                     finally
@@ -418,7 +418,7 @@ public sealed class Conv2d<T> : Module<T> where T : struct, IFloatingPointIeee75
                 {
                     var biasGrad = new T[outChannels];
                     ConvBiasGradKernel(gradOutData, biasGrad, n, outChannels, oH, oW);
-                    ReverseGradOperations.AccumulateGradient(bias.Tensor, NivaraColumn<T>.Create(biasGrad));
+                    ReverseGradOperations.AccumulateGradient(bias.Tensor, NivaraColumn.Create(biasGrad));
                 }
             });
 
@@ -964,7 +964,7 @@ public sealed class ConvTranspose2d<T> : Module<T> where T : struct, IFloatingPo
         }
 
         var outShape = new[] { n, outChannels, oH, oW };
-        var result = NivaraColumn<T>.Create(outputData);
+        var result = NivaraColumn.Create(outputData);
         bool shouldTrack = useBias && bias != null
             ? GradientUtils.ShouldTrackGrad(input, weight.Tensor, bias.Tensor)
             : GradientUtils.ShouldTrackGrad(input, weight.Tensor);
@@ -991,7 +991,7 @@ public sealed class ConvTranspose2d<T> : Module<T> where T : struct, IFloatingPo
                         gradOutData, capturedWeightData, inputGrad,
                         c, outChannels, h, w, oH, oW,
                         kW, stride, padding, n);
-                    ReverseGradOperations.AccumulateGradient(input, NivaraColumn<T>.Create(inputGrad));
+                    ReverseGradOperations.AccumulateGradient(input, NivaraColumn.Create(inputGrad));
                 }
 
                 if (weight.Tensor.RequiresGrad)
@@ -1001,7 +1001,7 @@ public sealed class ConvTranspose2d<T> : Module<T> where T : struct, IFloatingPo
                         capturedInputData, gradOutData, weightGrad,
                         c, outChannels, h, w, oH, oW,
                         kW, stride, padding, n);
-                    ReverseGradOperations.AccumulateGradient(weight.Tensor, NivaraColumn<T>.Create(weightGrad));
+                    ReverseGradOperations.AccumulateGradient(weight.Tensor, NivaraColumn.Create(weightGrad));
                 }
 
                 if (useBias && bias != null && bias.Tensor.RequiresGrad)
@@ -1018,7 +1018,7 @@ public sealed class ConvTranspose2d<T> : Module<T> where T : struct, IFloatingPo
                         }
                         biasGrad[oc] = sum;
                     }
-                    ReverseGradOperations.AccumulateGradient(bias.Tensor, NivaraColumn<T>.Create(biasGrad));
+                    ReverseGradOperations.AccumulateGradient(bias.Tensor, NivaraColumn.Create(biasGrad));
                 }
             });
 

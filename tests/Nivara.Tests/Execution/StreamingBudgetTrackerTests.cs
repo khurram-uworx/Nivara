@@ -11,7 +11,7 @@ public class StreamingBudgetTrackerTests
     public void RecordFrame_AddsToEstimatedUsage()
     {
         var tracker = new StreamingBudgetTracker(long.MaxValue);
-        var frame = NivaraFrame.Create(("A", NivaraColumn<int>.Create(new[] { 1, 2, 3 })));
+        var frame = NivaraFrame.Create(("A", NivaraColumn.Create(new[] { 1, 2, 3 })));
         try
         {
             tracker.RecordFrame(frame);
@@ -24,8 +24,8 @@ public class StreamingBudgetTrackerTests
     public void RecordFrame_AccumulatesMultipleFrames()
     {
         var tracker = new StreamingBudgetTracker(long.MaxValue);
-        var frame1 = NivaraFrame.Create(("A", NivaraColumn<int>.Create(new[] { 1, 2, 3 })));
-        var frame2 = NivaraFrame.Create(("A", NivaraColumn<int>.Create(new[] { 4, 5, 6 })));
+        var frame1 = NivaraFrame.Create(("A", NivaraColumn.Create(new[] { 1, 2, 3 })));
+        var frame2 = NivaraFrame.Create(("A", NivaraColumn.Create(new[] { 4, 5, 6 })));
         try
         {
             tracker.RecordFrame(frame1);
@@ -44,7 +44,7 @@ public class StreamingBudgetTrackerTests
     public void IsMemoryBudgetExceeded_TrueWhenOverBudget()
     {
         var tracker = new StreamingBudgetTracker(memoryBudget: 1, budgetMultiplier: 1.0);
-        var frame = NivaraFrame.Create(("A", NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 })));
+        var frame = NivaraFrame.Create(("A", NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 })));
         try
         {
             tracker.RecordFrame(frame);
@@ -58,7 +58,7 @@ public class StreamingBudgetTrackerTests
     public void IsMemoryBudgetExceeded_FalseWhenUnderBudget()
     {
         var tracker = new StreamingBudgetTracker(memoryBudget: long.MaxValue);
-        var frame = NivaraFrame.Create(("A", NivaraColumn<int>.Create(new[] { 1 })));
+        var frame = NivaraFrame.Create(("A", NivaraColumn.Create(new[] { 1 })));
         try
         {
             tracker.RecordFrame(frame);
@@ -72,7 +72,7 @@ public class StreamingBudgetTrackerTests
     {
         var tracker = new StreamingBudgetTracker(memoryBudget: 1, budgetMultiplier: 1.0);
         var diagnostics = new ExecutionDiagnostics();
-        var frame = NivaraFrame.Create(("A", NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 })));
+        var frame = NivaraFrame.Create(("A", NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 })));
         try
         {
             tracker.RecordFrame(frame);
@@ -93,7 +93,7 @@ public class StreamingBudgetTrackerTests
     {
         var tracker = new StreamingBudgetTracker(memoryBudget: long.MaxValue);
         var diagnostics = new ExecutionDiagnostics();
-        var frame = NivaraFrame.Create(("A", NivaraColumn<int>.Create(new[] { 1 })));
+        var frame = NivaraFrame.Create(("A", NivaraColumn.Create(new[] { 1 })));
         try
         {
             tracker.RecordFrame(frame);
@@ -107,7 +107,7 @@ public class StreamingBudgetTrackerTests
     public void RecordWarning_NoEmissionWhenNoDiagnostics()
     {
         var tracker = new StreamingBudgetTracker(memoryBudget: 1, budgetMultiplier: 1.0);
-        var frame = NivaraFrame.Create(("A", NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 })));
+        var frame = NivaraFrame.Create(("A", NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 })));
         try
         {
             tracker.RecordFrame(frame);
@@ -120,7 +120,7 @@ public class StreamingBudgetTrackerTests
     public void Reset_ClearsState()
     {
         var tracker = new StreamingBudgetTracker(memoryBudget: 1, budgetMultiplier: 1.0);
-        var frame = NivaraFrame.Create(("A", NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 })));
+        var frame = NivaraFrame.Create(("A", NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 })));
         try
         {
             tracker.RecordFrame(frame);

@@ -171,5 +171,5 @@ public class StreamingBackpressureTests
     }
 
     static NivaraFrame CreateFrame(int id)
-        => NivaraFrame.Create(("A", NivaraColumn<int>.Create(new[] { id })));
+        => NivaraFrame.Create(("A", NivaraColumn.Create(new[] { id })));
 }

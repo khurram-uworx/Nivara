@@ -22,7 +22,7 @@ public static class PositionEncoding
         if (embedDim <= 0) throw new ArgumentOutOfRangeException(nameof(embedDim));
 
         var data = GetData<T>(seqLen, embedDim);
-        var column = NivaraColumn<T>.Create(data);
+        var column = NivaraColumn.Create(data);
         var tensor = new ReverseGradTensor<T>(column, requiresGrad: false);
         tensor.Reshape(1, seqLen, embedDim);
         return tensor;
@@ -56,7 +56,7 @@ public static class PositionEncoding
         for (int b = 0; b < batch; b++)
             Array.Copy(data, 0, tiled, b * seqLen * embedDim, seqLen * embedDim);
 
-        var column = NivaraColumn<T>.Create(tiled);
+        var column = NivaraColumn.Create(tiled);
         var tensor = new ReverseGradTensor<T>(column, requiresGrad: false);
         tensor.Reshape(batch, seqLen, embedDim);
         return tensor;

@@ -250,7 +250,7 @@ public class AttentionMaskTests
 
     static ReverseGradTensor<float> Mat3D(float[] data, int b, int l, int d, bool requiresGrad)
     {
-        var tensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad);
+        var tensor = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad);
         tensor.Reshape(b, l, d);
         return tensor;
     }
@@ -261,8 +261,8 @@ public class AttentionMaskTests
     static ForwardGradTensor<float> FwdMat3D(float[] data, int b, int l, int d, bool tangent)
     {
         var tensor = new ForwardGradTensor<float>(
-            NivaraColumn<float>.Create(data),
-            tangent ? NivaraColumn<float>.Create(Ones(data.Length)) : null);
+            NivaraColumn.Create(data),
+            tangent ? NivaraColumn.Create(Ones(data.Length)) : null);
         tensor.Reshape(b, l, d);
         return tensor;
     }

@@ -88,7 +88,7 @@ public static class MLNetInterop
                 {
                     // Handle VBuffer<float> columns (like Features or Score columns) by taking the first element
                     var values = ExtractVBufferFloatColumn(dataView, mlContext, columnName);
-                    columns.Add((columnName, NivaraColumn<float>.Create(values)));
+                    columns.Add((columnName, NivaraColumn.Create(values)));
                 }
                 else
                 {
@@ -109,7 +109,7 @@ public static class MLNetInterop
     static IColumn ExtractScalarColumn(IDataView dataView, MLContext mlContext, string columnName, DataViewType columnType)
     {
         if (columnType is BooleanDataViewType)
-            return NivaraColumn<bool>.Create(ExtractColumnValues<bool>(dataView, columnName));
+            return NivaraColumn.Create(ExtractColumnValues<bool>(dataView, columnName));
         if (columnType is TextDataViewType)
         {
             // ML.NET text getters expose ReadOnlyMemory<char>, not string
@@ -117,12 +117,12 @@ public static class MLNetInterop
             var strings = new string[rawValues.Length];
             for (int i = 0; i < rawValues.Length; i++)
                 strings[i] = rawValues[i].ToString();
-            return NivaraColumn<string>.Create(strings);
+            return NivaraColumn.Create(strings);
         }
         if (columnType is DateTimeDataViewType)
-            return NivaraColumn<DateTime>.Create(ExtractColumnValues<DateTime>(dataView, columnName));
+            return NivaraColumn.Create(ExtractColumnValues<DateTime>(dataView, columnName));
         if (columnType is DateTimeOffsetDataViewType)
-            return NivaraColumn<DateTimeOffset>.Create(ExtractColumnValues<DateTimeOffset>(dataView, columnName));
+            return NivaraColumn.Create(ExtractColumnValues<DateTimeOffset>(dataView, columnName));
         if (columnType is NumberDataViewType or KeyDataViewType)
             return ExtractNumericColumn(dataView, columnName, columnType.RawType);
 
@@ -133,16 +133,16 @@ public static class MLNetInterop
     {
         return rawType switch
         {
-            Type t when t == typeof(float) => NivaraColumn<float>.Create(ExtractColumnValues<float>(dataView, columnName)),
-            Type t when t == typeof(double) => NivaraColumn<double>.Create(ExtractColumnValues<double>(dataView, columnName)),
-            Type t when t == typeof(int) => NivaraColumn<int>.Create(ExtractColumnValues<int>(dataView, columnName)),
-            Type t when t == typeof(uint) => NivaraColumn<uint>.Create(ExtractColumnValues<uint>(dataView, columnName)),
-            Type t when t == typeof(long) => NivaraColumn<long>.Create(ExtractColumnValues<long>(dataView, columnName)),
-            Type t when t == typeof(ulong) => NivaraColumn<ulong>.Create(ExtractColumnValues<ulong>(dataView, columnName)),
-            Type t when t == typeof(short) => NivaraColumn<short>.Create(ExtractColumnValues<short>(dataView, columnName)),
-            Type t when t == typeof(ushort) => NivaraColumn<ushort>.Create(ExtractColumnValues<ushort>(dataView, columnName)),
-            Type t when t == typeof(sbyte) => NivaraColumn<sbyte>.Create(ExtractColumnValues<sbyte>(dataView, columnName)),
-            Type t when t == typeof(byte) => NivaraColumn<byte>.Create(ExtractColumnValues<byte>(dataView, columnName)),
+            Type t when t == typeof(float) => NivaraColumn.Create(ExtractColumnValues<float>(dataView, columnName)),
+            Type t when t == typeof(double) => NivaraColumn.Create(ExtractColumnValues<double>(dataView, columnName)),
+            Type t when t == typeof(int) => NivaraColumn.Create(ExtractColumnValues<int>(dataView, columnName)),
+            Type t when t == typeof(uint) => NivaraColumn.Create(ExtractColumnValues<uint>(dataView, columnName)),
+            Type t when t == typeof(long) => NivaraColumn.Create(ExtractColumnValues<long>(dataView, columnName)),
+            Type t when t == typeof(ulong) => NivaraColumn.Create(ExtractColumnValues<ulong>(dataView, columnName)),
+            Type t when t == typeof(short) => NivaraColumn.Create(ExtractColumnValues<short>(dataView, columnName)),
+            Type t when t == typeof(ushort) => NivaraColumn.Create(ExtractColumnValues<ushort>(dataView, columnName)),
+            Type t when t == typeof(sbyte) => NivaraColumn.Create(ExtractColumnValues<sbyte>(dataView, columnName)),
+            Type t when t == typeof(byte) => NivaraColumn.Create(ExtractColumnValues<byte>(dataView, columnName)),
             _ => throw new NotSupportedException($"Column '{columnName}' has unsupported raw type '{rawType.FullName}'.")
         };
     }
@@ -290,7 +290,7 @@ public static class MLNetInterop
         var values = new T[tensor.Length];
         tensor.CopyTo(values);
 
-        return NivaraSeries<T>.Create(values);
+        return NivaraSeries.Create(values);
     }
 
     /// <summary>
@@ -358,7 +358,7 @@ public static class MLNetInterop
                 columnData[rowIndex] = vector.GetItemOrDefault(featureIndex);
             }
 
-            columns.Add((featureNames[featureIndex], NivaraColumn<float>.Create(columnData)));
+            columns.Add((featureNames[featureIndex], NivaraColumn.Create(columnData)));
         }
 
         return new NivaraFrame(columns);

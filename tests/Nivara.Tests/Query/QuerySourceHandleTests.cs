@@ -217,7 +217,7 @@ public class QuerySourceHandleTests
         {
             ObjectDisposedException.ThrowIf(DisposeCount > 0, this);
 
-            return new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 1, 2, 3 }) };
+            return new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 1, 2, 3 }) };
         }
 
         public void Dispose() => DisposeCount++;
@@ -230,7 +230,7 @@ public class QuerySourceHandleTests
         public int DisposeCount { get; private set; }
 
         public IReadOnlyDictionary<string, IColumn> Execute() =>
-            new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 1, 2, 3 }) };
+            new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 1, 2, 3 }) };
 
         public void Dispose()
         {
@@ -251,7 +251,7 @@ public class QuerySourceHandleTests
         public int DisposeAsyncCount { get; private set; }
 
         public IReadOnlyDictionary<string, IColumn> Execute() =>
-            new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 1, 2, 3 }) };
+            new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 1, 2, 3 }) };
 
         public void Dispose() => DisposeCount++;
 

@@ -276,7 +276,7 @@ public static class NivaraFlux
                 data[i] = values[i]!.Value;
             return new NivaraColumn<T>(new Storage.ColumnStorage<T>(new ReadOnlyMemory<T>(data)));
         }
-        return NivaraColumnFactory.CreateFromNullable(values);
+        return NivaraColumn.CreateFromNullable(values);
     }
 
     static NivaraColumn<T> ReadColumnFastRef<T>(IList<NivaraRow> rows, int colIdx, int count) where T : class
@@ -286,7 +286,7 @@ public static class NivaraFlux
         var values = new T[count];
         for (int i = 0; i < count; i++)
             values[i] = ((IColumn<T>)rows[i].Columns[colIdx])[rows[i].RowIndex];
-        return NivaraColumn<T>.Create(values);
+        return NivaraColumn.Create(values);
     }
 
     static IColumn ReadColumnBoxed(IList<NivaraRow> rows, int colIdx, int count, Type elementType)

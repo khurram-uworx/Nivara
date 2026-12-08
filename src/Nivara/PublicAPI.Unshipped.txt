@@ -914,8 +914,7 @@ Nivara.NivaraColumn<T>.TryGetReadOnlyTensorSpan(out System.Numerics.Tensors.Read
 Nivara.NivaraColumn<T>.TryGetSpan(out System.ReadOnlySpan<T> span) -> bool
 Nivara.NivaraColumn<T>.WithoutNulls() -> Nivara.NivaraColumn<T>!
 Nivara.NivaraColumn<T>.Zip<T2, TResult>(Nivara.NivaraColumn<T2>! other, System.Func<T, T2, TResult>! combine) -> Nivara.NivaraColumn<TResult>!
-Nivara.NivaraColumnBuilder
-Nivara.NivaraColumnFactory
+Nivara.NivaraColumn
 Nivara.NivaraColumnReader<T>
 Nivara.NivaraColumnReader<T>.Column.get -> Nivara.IColumn!
 Nivara.NivaraColumnReader<T>.IsNull(int rowIndex) -> bool
@@ -1031,7 +1030,7 @@ Nivara.NivaraSeries<T>.TryGetByLabel(object! label, out T value) -> bool
 Nivara.NivaraSeries<T>.TryGetReadOnlyTensorSpan(out System.Numerics.Tensors.ReadOnlyTensorSpan<T> span) -> bool
 Nivara.NivaraSeries<T>.Values.get -> Nivara.NivaraColumn<T>!
 Nivara.NivaraSeries<T>.Variance(int ddof = 0) -> double
-Nivara.NivaraSeriesBuilder
+Nivara.NivaraSeries
 Nivara.Operations.ColumnDisambiguationStrategy
 Nivara.Operations.ColumnDisambiguationStrategy.Error = 2 -> Nivara.Operations.ColumnDisambiguationStrategy
 Nivara.Operations.ColumnDisambiguationStrategy.Prefix = 0 -> Nivara.Operations.ColumnDisambiguationStrategy
@@ -1589,8 +1588,9 @@ static Nivara.Linq.NivaraTypedLinqExtensions.Query<T>(this Nivara.NivaraFrame! f
 static Nivara.Metrics.NivaraMetrics.ConfusionMatrixFrame(Nivara.IColumn! predicted, Nivara.IColumn! actual) -> Nivara.NivaraFrame!
 static Nivara.Metrics.NivaraMetrics.PerClassMetricsFrame(Nivara.IColumn! predicted, Nivara.IColumn! actual) -> Nivara.NivaraFrame!
 static Nivara.Metrics.NivaraMetrics.RegressionSummaryFrame(Nivara.IColumn! predicted, Nivara.IColumn! actual) -> Nivara.NivaraFrame!
-static Nivara.NivaraColumn<T>.Create(System.ReadOnlySpan<T> values) -> Nivara.NivaraColumn<T>!
-static Nivara.NivaraColumn<T>.Create(T[]! values) -> Nivara.NivaraColumn<T>!
+static Nivara.NivaraColumn.Create<T>(T[]! values) -> Nivara.NivaraColumn<T>!
+static Nivara.NivaraColumn.Create<T>(System.ReadOnlySpan<T> values) -> Nivara.NivaraColumn<T>!
+static Nivara.NivaraColumn.CreateFromNullable<T>(T?[]! values) -> Nivara.NivaraColumn<T>!
 static Nivara.NivaraColumn<T>.CreateFromSpans(System.ReadOnlySpan<T> values, System.ReadOnlySpan<bool> nullMask) -> Nivara.NivaraColumn<T>!
 static Nivara.NivaraColumn<T>.operator -(Nivara.NivaraColumn<T>! column, T scalar) -> Nivara.NivaraColumn<T>!
 static Nivara.NivaraColumn<T>.operator -(Nivara.NivaraColumn<T>! left, Nivara.NivaraColumn<T>! right) -> Nivara.NivaraColumn<T>!
@@ -1606,8 +1606,6 @@ static Nivara.NivaraColumn<T>.operator +(Nivara.NivaraColumn<T>! column, T scala
 static Nivara.NivaraColumn<T>.operator +(Nivara.NivaraColumn<T>! left, Nivara.NivaraColumn<T>! right) -> Nivara.NivaraColumn<T>!
 static Nivara.NivaraColumn<T>.operator +(T scalar, Nivara.NivaraColumn<T>! column) -> Nivara.NivaraColumn<T>!
 static Nivara.NivaraColumn<T>.operator ==(Nivara.NivaraColumn<T>? left, Nivara.NivaraColumn<T>? right) -> bool
-static Nivara.NivaraColumnBuilder.Create<T>(System.ReadOnlySpan<T> values) -> Nivara.NivaraColumn<T>!
-static Nivara.NivaraColumnFactory.CreateFromNullable<T>(T?[]! values) -> Nivara.NivaraColumn<T>!
 static Nivara.NivaraFrame.Concat(System.Collections.Generic.IEnumerable<Nivara.NivaraFrame!>! frames, Nivara.ConcatenationMismatchHandling mismatchHandling = Nivara.ConcatenationMismatchHandling.Error) -> Nivara.NivaraFrame!
 static Nivara.NivaraFrame.Create(params (string! Name, Nivara.IColumn! Column)[]! namedColumns) -> Nivara.NivaraFrame!
 static Nivara.NivaraFrame.Create(System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.IColumn!>! columnDictionary) -> Nivara.NivaraFrame!
@@ -1681,12 +1679,12 @@ static Nivara.NivaraFrameExtensions.WithTransformedColumn<T, TResult>(this Nivar
 static Nivara.NivaraFrameExtensions.WithTransformedColumns(this Nivara.NivaraFrame! frame, System.Collections.Generic.Dictionary<string!, (System.Func<object!, object!>! Transform, string? ResultColumnName)>! transformations) -> Nivara.NivaraFrame!
 static Nivara.NivaraRow.Create(System.Collections.Generic.IReadOnlyList<Nivara.IColumn!>! columns, System.Collections.Generic.IReadOnlyDictionary<string!, int>! columnIndexMap, int rowIndex) -> Nivara.NivaraRow
 static Nivara.NivaraRow.CreateColumnReader<T>(Nivara.IColumn! column, string? columnName = null) -> System.Func<int, T>!
-static Nivara.NivaraSeries<T>.Create(System.ReadOnlySpan<T> values, object![]? index = null) -> Nivara.NivaraSeries<T>!
-static Nivara.NivaraSeries<T>.Create(T[]! values, object![]? index = null) -> Nivara.NivaraSeries<T>!
-static Nivara.NivaraSeries<T>.Create(T[]! values, string![]! index) -> Nivara.NivaraSeries<T>!
+static Nivara.NivaraSeries.Create<T>(System.ReadOnlySpan<T> values) -> Nivara.NivaraSeries<T>!
+static Nivara.NivaraSeries.Create<T>(System.ReadOnlySpan<T> values, object![]? index) -> Nivara.NivaraSeries<T>!
+static Nivara.NivaraSeries.Create<T>(T[]! values, object![]? index = null) -> Nivara.NivaraSeries<T>!
+static Nivara.NivaraSeries.Create<T>(T[]! values, string![]! index) -> Nivara.NivaraSeries<T>!
 static Nivara.NivaraSeries<T>.operator !=(Nivara.NivaraSeries<T>? left, Nivara.NivaraSeries<T>? right) -> bool
 static Nivara.NivaraSeries<T>.operator ==(Nivara.NivaraSeries<T>? left, Nivara.NivaraSeries<T>? right) -> bool
-static Nivara.NivaraSeriesBuilder.Create<T>(System.ReadOnlySpan<T> values) -> Nivara.NivaraSeries<T>!
 static Nivara.Primitives.NivaraPrimitives.DisableWidenSimd.get -> bool
 static Nivara.Tensors.NullableTensor<T>.operator !=(Nivara.Tensors.NullableTensor<T>? left, Nivara.Tensors.NullableTensor<T>? right) -> bool
 static Nivara.Tensors.NullableTensor<T>.operator ==(Nivara.Tensors.NullableTensor<T>? left, Nivara.Tensors.NullableTensor<T>? right) -> bool

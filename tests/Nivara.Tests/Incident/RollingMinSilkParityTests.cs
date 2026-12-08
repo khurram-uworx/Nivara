@@ -21,7 +21,7 @@ public class RollingMinSilkParityTests
             for (int i = 0; i < n; i++)
                 values[i] = (i * 7 + 3) % 13;
 
-            var cpu = NivaraColumn<float>.Create(values).RollingMin(window);
+            var cpu = NivaraColumn.Create(values).RollingMin(window);
             var silk = SilkAnalytics.RollingMin(runtime, values, window);
 
             Assert.That(cpu.Length, Is.EqualTo(n));

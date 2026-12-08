@@ -61,7 +61,7 @@ public class OnnxExportConvTests
         var model = new Conv1dExportModel(C, 3, 3, padding: 1);
         model.Eval();
 
-        var inTensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(input), false, new[] { B, C, L });
+        var inTensor = new ReverseGradTensor<float>(NivaraColumn.Create(input), false, new[] { B, C, L });
         var expectedTensor = model.Forward(inTensor);
         var expected = new float[expectedTensor.Length];
         expectedTensor.Data.CopyTo(expected, 0f);
@@ -92,7 +92,7 @@ public class OnnxExportConvTests
         var model = new Conv1dExportModel(C, 3, 2, stride: 2, padding: 0, bias: false);
         model.Eval();
 
-        var inTensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(input), false, new[] { B, C, L });
+        var inTensor = new ReverseGradTensor<float>(NivaraColumn.Create(input), false, new[] { B, C, L });
         var expectedTensor = model.Forward(inTensor);
         var expected = new float[expectedTensor.Length];
         expectedTensor.Data.CopyTo(expected, 0f);
@@ -123,7 +123,7 @@ public class OnnxExportConvTests
         var model = new Conv2dExportModel(C, 3, 3, padding: 1);
         model.Eval();
 
-        var inTensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(input), false, new[] { B, C, H, W });
+        var inTensor = new ReverseGradTensor<float>(NivaraColumn.Create(input), false, new[] { B, C, H, W });
         var expectedTensor = model.Forward(inTensor);
         var expected = new float[expectedTensor.Length];
         expectedTensor.Data.CopyTo(expected, 0f);
@@ -154,7 +154,7 @@ public class OnnxExportConvTests
         var model = new Conv2dExportModel(C, 2, 3, stride: 2, padding: 1, bias: false);
         model.Eval();
 
-        var inTensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(input), false, new[] { B, C, H, W });
+        var inTensor = new ReverseGradTensor<float>(NivaraColumn.Create(input), false, new[] { B, C, H, W });
         var expectedTensor = model.Forward(inTensor);
         var expected = new float[expectedTensor.Length];
         expectedTensor.Data.CopyTo(expected, 0f);
@@ -185,7 +185,7 @@ public class OnnxExportConvTests
         var model = new Conv2dExportModel(C, C, 3, stride: 2, padding: 1, groups: 2, bias: true);
         model.Eval();
 
-        var inTensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(input), false);
+        var inTensor = new ReverseGradTensor<float>(NivaraColumn.Create(input), false);
         inTensor.Reshape(B, C, H, W);
         var expectedTensor = model.Forward(inTensor);
         var expected = new float[expectedTensor.Length];
@@ -219,7 +219,7 @@ public class OnnxExportConvTests
             groups: 1, bias: false);
         model.Eval();
 
-        var inTensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(input), false);
+        var inTensor = new ReverseGradTensor<float>(NivaraColumn.Create(input), false);
         inTensor.Reshape(B, C, H, W);
         var expectedTensor = model.Forward(inTensor);
         var expected = new float[expectedTensor.Length];

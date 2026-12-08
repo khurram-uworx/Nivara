@@ -89,7 +89,7 @@ public class ArrowInteropPerfTests
         for (int i = 0; i < size; i++)
             data[i] = typeof(T) == typeof(int) ? (T)(object)(i % 100_000) : (T)(object)(rng.NextDouble());
 
-        var frame = NivaraFrame.Create(("Values", NivaraColumn<T>.Create(data)));
+        var frame = NivaraFrame.Create(("Values", NivaraColumn.Create(data)));
         var copyOptions = new ArrowConversionOptions();
         var zeroCopyOptions = new ArrowConversionOptions { UseZeroCopy = true };
 
@@ -155,7 +155,7 @@ public class ArrowInteropPerfTests
         for (int i = 0; i < size; i++)
             data[i] = typeof(T) == typeof(int) ? (T)(object)(i % 100_000) : (T)(object)(rng.NextDouble());
 
-        var frame = NivaraFrame.Create(("Values", NivaraColumn<T>.Create(data)));
+        var frame = NivaraFrame.Create(("Values", NivaraColumn.Create(data)));
         var table = ArrowInterop.ToArrowTable(frame);
 
         Action action = direction switch

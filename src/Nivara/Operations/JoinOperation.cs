@@ -147,12 +147,29 @@ sealed class JoinOperation : IQueryOperation, IParallelJoinOperation
         .GetMethod(nameof(CreateCoalescedJoinKeyColumnTyped), BindingFlags.Static | BindingFlags.NonPublic)!;
     static readonly MethodInfo gatherKernel = typeof(JoinOperation)
         .GetMethod(nameof(GatherColumnTyped), BindingFlags.Static | BindingFlags.NonPublic)!;
-    static readonly MethodInfo createFromNullableFactory = typeof(NivaraColumnFactory)
-        .GetMethod(nameof(NivaraColumnFactory.CreateFromNullable), BindingFlags.Public | BindingFlags.Static)!;
+    static readonly MethodInfo createFromNullableFactory = typeof(NivaraColumn)
+        .GetMethod(nameof(NivaraColumn.CreateFromNullable), BindingFlags.Public | BindingFlags.Static)!;
+    static readonly MethodInfo createColumnFactory = ResolveCreateColumnFactory();
 
     static readonly ConcurrentDictionary<Type, MethodInfo> coalesceKernelCache = new();
     static readonly ConcurrentDictionary<Type, MethodInfo> gatherKernelCache = new();
     static readonly ConcurrentDictionary<Type, MethodInfo> createFromNullableFactoryCache = new();
+    static readonly ConcurrentDictionary<Type, MethodInfo> createColumnFactoryCache = new();
+
+    static MethodInfo ResolveCreateColumnFactory()
+    {
+        foreach (var m in typeof(NivaraColumn).GetMethods(BindingFlags.Public | BindingFlags.Static))
+        {
+            if (m.Name == nameof(NivaraColumn.Create) && m.IsGenericMethodDefinition)
+            {
+                var p = m.GetParameters();
+                if (p.Length == 1 && p[0].ParameterType.IsArray)
+                    return m;
+            }
+        }
+
+        throw new InvalidOperationException("NivaraColumn.Create<T>(T[]) not found.");
+    }
 
     readonly IReadOnlyDictionary<string, IColumn> leftColumns;
     readonly IReadOnlyDictionary<string, IColumn> rightColumns;
@@ -813,10 +830,8 @@ sealed class JoinOperation : IQueryOperation, IParallelJoinOperation
                 // null values remain null in the array (default for reference types)
             }
 
-            return (IColumn)typeof(NivaraColumn<>)
-                .MakeGenericType(typeof(T))
-                .GetMethod(nameof(NivaraColumn<string>.Create), new[] { typeof(T[]) })!
-                .Invoke(null, new object[] { coalescedArray })!;
+            var factory = createColumnFactoryCache.GetOrAdd(typeof(T), static t => createColumnFactory.MakeGenericMethod(t));
+            return (IColumn)factory.Invoke(null, new object[] { coalescedArray })!;
         }
     }
 
@@ -902,10 +917,8 @@ sealed class JoinOperation : IQueryOperation, IParallelJoinOperation
                 // null values remain null in the array (default for reference types)
             }
 
-            return (IColumn)typeof(NivaraColumn<>)
-                .MakeGenericType(typeof(T))
-                .GetMethod(nameof(NivaraColumn<string>.Create), new[] { typeof(T[]) })!
-                .Invoke(null, new object[] { gatheredArray })!;
+            var factory = createColumnFactoryCache.GetOrAdd(typeof(T), static t => createColumnFactory.MakeGenericMethod(t));
+            return (IColumn)factory.Invoke(null, new object[] { gatheredArray })!;
         }
     }
 

@@ -22,9 +22,9 @@ public class PartitionedWindowEngineTests
     public void Compute_MultiPartitionOrdered_ScattersToOriginalRows()
     {
         var columns = Columns(
-            ("g", NivaraColumn<string>.Create(new[] { "A", "A", "B", "A", "B", "B" })),
-            ("t", NivaraColumn<int>.Create(new[] { 3, 1, 2, 2, 1, 3 })),
-            ("v", NivaraColumn<int>.Create(new[] { 30, 10, 20, 20, 10, 30 })));
+            ("g", NivaraColumn.Create(new[] { "A", "A", "B", "A", "B", "B" })),
+            ("t", NivaraColumn.Create(new[] { 3, 1, 2, 2, 1, 3 })),
+            ("v", NivaraColumn.Create(new[] { 30, 10, 20, 20, 10, 30 })));
         var spec = new WindowSpec().PartitionBy("g").OrderBy("t");
 
         var result = (NivaraColumn<int>)PartitionedWindowEngine.Compute(columns, columns["v"], spec, RollingSum(2, 1));
@@ -43,8 +43,8 @@ public class PartitionedWindowEngineTests
     public void Compute_SinglePartitionOrdered_ScattersToOriginalRows()
     {
         var columns = Columns(
-            ("t", NivaraColumn<int>.Create(new[] { 5, 4, 3, 2, 1 })),
-            ("v", NivaraColumn<int>.Create(new[] { 5, 4, 3, 2, 1 })));
+            ("t", NivaraColumn.Create(new[] { 5, 4, 3, 2, 1 })),
+            ("v", NivaraColumn.Create(new[] { 5, 4, 3, 2, 1 })));
         var spec = new WindowSpec().OrderBy("t");
 
         var result = (NivaraColumn<int>)PartitionedWindowEngine.Compute(columns, columns["v"], spec, RollingSum(2, 1));
@@ -65,7 +65,7 @@ public class PartitionedWindowEngineTests
         for (int i = 0; i < n; i++)
             values[i] = i * 3 % 101;
 
-        var columns = Columns(("v", NivaraColumn<int>.Create(values)));
+        var columns = Columns(("v", NivaraColumn.Create(values)));
         var spec = new WindowSpec();
 
         var result = (NivaraColumn<int>)PartitionedWindowEngine.Compute(columns, columns["v"], spec, RollingSum(1, 1));
@@ -78,8 +78,8 @@ public class PartitionedWindowEngineTests
     public void Compute_TiedOrderKeys_PreserveRowOrder()
     {
         var columns = Columns(
-            ("t", NivaraColumn<int>.Create(new[] { 5, 5, 5, 5 })),
-            ("v", NivaraColumn<int>.Create(new[] { 1, 2, 1, 2 })));
+            ("t", NivaraColumn.Create(new[] { 5, 5, 5, 5 })),
+            ("v", NivaraColumn.Create(new[] { 1, 2, 1, 2 })));
         var spec = new WindowSpec().OrderBy("t");
 
         var result = (NivaraColumn<int>)PartitionedWindowEngine.Compute(columns, columns["v"], spec, RollingSum(2, 1));
@@ -95,7 +95,7 @@ public class PartitionedWindowEngineTests
     {
         var source = NivaraColumn<int>.CreateFromSpans(new[] { 1, 0, 3, 4 }, new[] { false, true, false, false });
         var columns = Columns(
-            ("t", NivaraColumn<int>.Create(new[] { 1, 2, 3, 4 })),
+            ("t", NivaraColumn.Create(new[] { 1, 2, 3, 4 })),
             ("v", source));
         var spec = new WindowSpec().OrderBy("t");
 
@@ -116,7 +116,7 @@ public class PartitionedWindowEngineTests
     [Test]
     public void Compute_EmptySpec_ShortCircuitsToDelegate()
     {
-        var columns = Columns(("v", NivaraColumn<int>.Create(new[] { 1, 2, 3 })));
+        var columns = Columns(("v", NivaraColumn.Create(new[] { 1, 2, 3 })));
         var spec = new WindowSpec();
         bool delegateCalled = false;
 
@@ -186,8 +186,8 @@ public class PartitionedWindowEngineTests
         }
 
         var columns = Columns(
-            ("g", NivaraColumn<int>.Create(group)),
-            ("t", NivaraColumn<int>.Create(order)),
+            ("g", NivaraColumn.Create(group)),
+            ("t", NivaraColumn.Create(order)),
             ("v", NivaraColumn<int>.CreateFromSpans(value, mask)));
         var spec = new WindowSpec().PartitionBy("g").OrderBy("t");
 
@@ -228,8 +228,8 @@ public class PartitionedWindowEngineTests
         }
 
         var columns = Columns(
-            ("g", NivaraColumn<int>.Create(group)),
-            ("t", NivaraColumn<int>.Create(order)),
+            ("g", NivaraColumn.Create(group)),
+            ("t", NivaraColumn.Create(order)),
             ("v", NivaraColumn<int>.CreateFromSpans(value, mask)));
         var spec = new WindowSpec().PartitionBy("g").OrderBy("t");
 

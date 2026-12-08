@@ -9,8 +9,8 @@ public class PerClassMetricsFrameTests
     [Test]
     public void PerClassMetricsFrame_ThreeClasses_ComputesCountsAndDerivedMetrics()
     {
-        var predicted = NivaraColumn<string>.Create(new[] { "a", "a", "b", "b", "c" });
-        var actual = NivaraColumn<string>.Create(new[] { "a", "b", "a", "c", "c" });
+        var predicted = NivaraColumn.Create(new[] { "a", "a", "b", "b", "c" });
+        var actual = NivaraColumn.Create(new[] { "a", "b", "a", "c", "c" });
 
         var frame = NivaraMetrics.PerClassMetricsFrame(predicted, actual);
 
@@ -59,8 +59,8 @@ public class PerClassMetricsFrameTests
     [Test]
     public void PerClassMetricsFrame_ClassNeverPredicted_HasNullPrecisionAndF1ButZeroRecall()
     {
-        var predicted = NivaraColumn<string>.Create(new[] { "a", "a", "a" });
-        var actual = NivaraColumn<string>.Create(new[] { "a", "a", "b" });
+        var predicted = NivaraColumn.Create(new[] { "a", "a", "a" });
+        var actual = NivaraColumn.Create(new[] { "a", "a", "b" });
 
         var frame = NivaraMetrics.PerClassMetricsFrame(predicted, actual);
 
@@ -81,8 +81,8 @@ public class PerClassMetricsFrameTests
     [Test]
     public void PerClassMetricsFrame_ClassNeverActual_HasNullRecallAndF1ButZeroPrecision()
     {
-        var predicted = NivaraColumn<string>.Create(new[] { "a", "b", "a" });
-        var actual = NivaraColumn<string>.Create(new[] { "a", "a", "a" });
+        var predicted = NivaraColumn.Create(new[] { "a", "b", "a" });
+        var actual = NivaraColumn.Create(new[] { "a", "a", "a" });
 
         var frame = NivaraMetrics.PerClassMetricsFrame(predicted, actual);
 
@@ -103,8 +103,8 @@ public class PerClassMetricsFrameTests
     [Test]
     public void PerClassMetricsFrame_CountsAgreeWithConfusionMatrix()
     {
-        var predicted = NivaraColumn<int>.Create(new[] { 0, 1, 2, 2, 1, 0, 1 });
-        var actual = NivaraColumn<int>.Create(new[] { 0, 1, 2, 1, 1, 2, 0 });
+        var predicted = NivaraColumn.Create(new[] { 0, 1, 2, 2, 1, 0, 1 });
+        var actual = NivaraColumn.Create(new[] { 0, 1, 2, 1, 1, 2, 0 });
 
         var matrix = NivaraMetrics.ConfusionMatrixFrame(predicted, actual);
         var perClass = NivaraMetrics.PerClassMetricsFrame(predicted, actual);

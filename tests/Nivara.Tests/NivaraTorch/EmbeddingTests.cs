@@ -60,7 +60,7 @@ public class EmbeddingTests
         var output = emb.Forward(inputTensor);
 
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(Enumerable.Repeat(1f, output.Length).ToArray()),
+            NivaraColumn.Create(Enumerable.Repeat(1f, output.Length).ToArray()),
             requiresGrad: false);
         gradOutput.Reshape(output.Shape);
 
@@ -101,7 +101,7 @@ public class EmbeddingTests
 
         var gradData = new float[1 * 4];
         gradData[0] = 1f; gradData[1] = 2f; gradData[2] = 3f; gradData[3] = 4f;
-        var gradCol = NivaraColumn<float>.Create(gradData);
+        var gradCol = NivaraColumn.Create(gradData);
         var gradOutput = new ReverseGradTensor<float>(gradCol, requiresGrad: false);
         gradOutput.Reshape(1, 4);
 

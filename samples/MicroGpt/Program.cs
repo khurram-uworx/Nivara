@@ -125,12 +125,12 @@ for (int step = 0; step < numSteps; step++)
             var logSm = ReverseGradOperations.LogSoftmax(logits);
             float[] sel = new float[tokenizer.VocabSize];
             sel[tokens[t + 1]] = 1f;
-            var col = NivaraColumn<float>.Create(sel);
+            var col = NivaraColumn.Create(sel);
             var selector = new ReverseGradTensor<float>(col, requiresGrad: false);
             selector.Reshape(tokenizer.VocabSize, 1);
             var picked = ReverseGradOperations.MatMul(logSm, selector);
             var posLoss = ReverseGradOperations.Negate(picked);
-            var scaleCol = NivaraColumn<float>.Create([1f / seqLen]);
+            var scaleCol = NivaraColumn.Create([1f / seqLen]);
             var scaleTensor = new ReverseGradTensor<float>(scaleCol, requiresGrad: false);
             var scaled = ReverseGradOperations.Multiply(posLoss, scaleTensor);
 

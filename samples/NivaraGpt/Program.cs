@@ -217,7 +217,7 @@ static void Train(NivaraGptModel<float> model, Tokenizer tokenizer, List<string>
                 }
             }
 
-            var inputCol = NivaraColumn<float>.Create(inputFloats);
+            var inputCol = NivaraColumn.Create(inputFloats);
             var inputTensor = new ReverseGradTensor<float>(inputCol, requiresGrad: false);
 
             var logits = model.Forward(inputTensor);
@@ -276,7 +276,7 @@ static string Generate(NivaraGptModel<float> model, Tokenizer tokenizer,
         for (int i = 0; i < count; i++)
             data[i] = context[start + i];
 
-        var col = NivaraColumn<float>.Create(data);
+        var col = NivaraColumn.Create(data);
         var input = new ReverseGradTensor<float>(col, requiresGrad: false);
 
         var logits = model.Forward(input);
@@ -288,7 +288,7 @@ static string Generate(NivaraGptModel<float> model, Tokenizer tokenizer,
             lastPosLogits[v] = float.CreateChecked(logits[logitOffset + v]);
 
         var logitsTensor = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(lastPosLogits), requiresGrad: false);
+            NivaraColumn.Create(lastPosLogits), requiresGrad: false);
         logitsTensor.Reshape(tokenizer.VocabSize);
 
         int next = sampler.Sample(logitsTensor, temperature, topK);

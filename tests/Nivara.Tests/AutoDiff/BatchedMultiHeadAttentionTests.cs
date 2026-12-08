@@ -324,7 +324,7 @@ public class BatchedMultiHeadAttentionTests
 
     static ReverseGradTensor<float> Mat3D(float[] data, int b, int l, int d, bool requiresGrad)
     {
-        var tensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad);
+        var tensor = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad);
         tensor.Reshape(b, l, d);
         return tensor;
     }

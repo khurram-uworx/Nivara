@@ -30,7 +30,7 @@ public class SiluTests
     {
         var values = new[] { -3f, -1.5f, 0f, 1f, 2f, 4f };
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(values), requiresGrad: false);
+            NivaraColumn.Create(values), requiresGrad: false);
 
         var output = Activation.Silu(input);
 
@@ -43,7 +43,7 @@ public class SiluTests
     {
         var values = new[] { -2f, -0.5f, 0f, 0.5f, 3f };
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(values), requiresGrad: true);
+            NivaraColumn.Create(values), requiresGrad: true);
 
         var output = Activation.Silu(input);
         var sum = ReverseGradOperations.Sum(output);
@@ -59,7 +59,7 @@ public class SiluTests
     public void InferencePath_BuildsNoGraphNodes()
     {
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] { 1f, 2f, 3f }), requiresGrad: false);
+            NivaraColumn.Create(new[] { 1f, 2f, 3f }), requiresGrad: false);
 
         ReverseGradTensor<float> outside;
         using (GradientUtils.Grad())

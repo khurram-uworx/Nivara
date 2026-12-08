@@ -12,7 +12,7 @@ namespace Nivara.Tests.Query;
 public class WindowOperationTests
 {
     static NivaraColumn<int> IntColumn(params int[] values)
-        => NivaraColumn<int>.Create(values);
+        => NivaraColumn.Create(values);
 
     static NivaraFrame FrameWith(params (string Name, IColumn Column)[] columns)
         => new NivaraFrame(columns);
@@ -76,7 +76,7 @@ public class WindowOperationTests
     [Test]
     public void Rolling_NonNumericColumn_Throws()
     {
-        using var frame = FrameWith(("name", NivaraColumn<string>.Create(new[] { "a", "b", "c" })));
+        using var frame = FrameWith(("name", NivaraColumn.Create(new[] { "a", "b", "c" })));
 
         Assert.Throws<QueryExecutionException>(() => frame.AsQueryFrame().RollingSum("name", "x", 3).Collect());
     }
@@ -199,7 +199,7 @@ public class WindowOperationTests
     public void RollingSum_WithSpec_PartitionsAndOrders()
     {
         using var frame = FrameWith(
-            ("g", NivaraColumn<string>.Create(new[] { "A", "B", "A", "B", "A", "B" })),
+            ("g", NivaraColumn.Create(new[] { "A", "B", "A", "B", "A", "B" })),
             ("t", IntColumn(1, 1, 2, 2, 3, 3)),
             ("v", IntColumn(10, 20, 30, 40, 50, 60)));
         var spec = frame.AsQueryFrame().Over().PartitionBy("g").OrderBy("t");
@@ -219,7 +219,7 @@ public class WindowOperationTests
     public void CumulativeSum_WithSpec_PartitionsAndOrders()
     {
         using var frame = FrameWith(
-            ("g", NivaraColumn<string>.Create(new[] { "A", "B", "A", "B", "A", "B" })),
+            ("g", NivaraColumn.Create(new[] { "A", "B", "A", "B", "A", "B" })),
             ("t", IntColumn(1, 1, 2, 2, 3, 3)),
             ("v", IntColumn(10, 20, 30, 40, 50, 60)));
         var spec = frame.AsQueryFrame().Over().PartitionBy("g").OrderBy("t");
@@ -239,7 +239,7 @@ public class WindowOperationTests
     public void CumulativeCount_WithSpec_Partitions()
     {
         using var frame = FrameWith(
-            ("g", NivaraColumn<string>.Create(new[] { "A", "B", "A", "B", "A", "B" })),
+            ("g", NivaraColumn.Create(new[] { "A", "B", "A", "B", "A", "B" })),
             ("v", IntColumn(10, 20, 30, 40, 50, 60)));
         var spec = frame.AsQueryFrame().Over().PartitionBy("g");
 
@@ -258,7 +258,7 @@ public class WindowOperationTests
     public void Shift_WithSpec_PartitionsAndOrders()
     {
         using var frame = FrameWith(
-            ("g", NivaraColumn<string>.Create(new[] { "A", "B", "A", "B", "A", "B" })),
+            ("g", NivaraColumn.Create(new[] { "A", "B", "A", "B", "A", "B" })),
             ("t", IntColumn(1, 1, 2, 2, 3, 3)),
             ("v", IntColumn(10, 20, 30, 40, 50, 60)));
         var spec = frame.AsQueryFrame().Over().PartitionBy("g").OrderBy("t");
@@ -278,7 +278,7 @@ public class WindowOperationTests
     public void RollingSum_WithSpec_NullOrderKeyRow_Participates()
     {
         using var frame = FrameWith(
-            ("g", NivaraColumn<string>.Create(new[] { "A", "A", "A" })),
+            ("g", NivaraColumn.Create(new[] { "A", "A", "A" })),
             ("t", NivaraColumn<int>.CreateFromSpans(new[] { 3, 0, 1 }, new[] { false, true, false })),
             ("v", IntColumn(30, 20, 10)));
         var spec = frame.AsQueryFrame().Over().PartitionBy("g").OrderBy("t");
@@ -314,7 +314,7 @@ public class WindowOperationTests
     {
         using var frame = FrameWith(
             ("v", IntColumn(1, 2, 3)),
-            ("o", NivaraColumn<object>.Create(new object[] { new object(), new object(), new object() })));
+            ("o", NivaraColumn.Create(new object[] { new object(), new object(), new object() })));
         var spec = frame.AsQueryFrame().Over().OrderBy("o");
 
         Assert.Throws<QueryExecutionException>(() => frame.AsQueryFrame().RollingSum("v", "x", 2, spec).Collect());
@@ -325,7 +325,7 @@ public class WindowOperationTests
     [Test]
     public void Rolling_AllNullColumn_ThroughPipeline_AllMasked()
     {
-        var source = NivaraColumnFactory.CreateFromNullable(new int?[] { null, null, null, null });
+        var source = NivaraColumn.CreateFromNullable(new int?[] { null, null, null, null });
         using var frame = FrameWith(("v", source));
         using var result = frame.AsQueryFrame()
             .RollingSum("v", "sum", 2)
@@ -347,7 +347,7 @@ public class WindowOperationTests
     [Test]
     public void Rolling_AllNullColumn_ThroughPipeline_WithNullHandler_Fills()
     {
-        var source = NivaraColumnFactory.CreateFromNullable(new int?[] { null, null, null, null });
+        var source = NivaraColumn.CreateFromNullable(new int?[] { null, null, null, null });
         using var frame = FrameWith(("v", source));
         using var result = frame.AsQueryFrame()
             .RollingSum("v", "sum", 2, nullHandler: () => 0)
@@ -406,7 +406,7 @@ public class WindowOperationTests
     [Test]
     public void Shift_AllNullColumn_ThroughPipeline_AllMasked()
     {
-        var source = NivaraColumnFactory.CreateFromNullable(new int?[] { null, null, null });
+        var source = NivaraColumn.CreateFromNullable(new int?[] { null, null, null });
         using var frame = FrameWith(("v", source));
         using var result = frame.AsQueryFrame().Shift("v", "lag", 1).Collect();
 

@@ -15,7 +15,7 @@ public class RankFunctionsFrameTests
         => new NivaraFrame(columns);
 
     static NivaraColumn<int> IntColumn(params int[] values)
-        => NivaraColumn<int>.Create(values);
+        => NivaraColumn.Create(values);
 
     // ── Rank family ──
 
@@ -82,7 +82,7 @@ public class RankFunctionsFrameTests
     public void RowNumber_WithPartition_ResetsPerGroup()
     {
         var frame = FrameWith(
-            ("g", NivaraColumn<string>.Create(new[] { "A", "A", "B", "A" })),
+            ("g", NivaraColumn.Create(new[] { "A", "A", "B", "A" })),
             ("v", IntColumn(10, 20, 30, 20)));
 
         var result = frame.RowNumber("rn", new[] { "g" });
@@ -175,7 +175,7 @@ public class RankFunctionsFrameTests
     public void Rank_WithSpec_MatchesMethodArgs()
     {
         var frame = FrameWith(
-            ("g", NivaraColumn<string>.Create(new[] { "A", "A", "B", "B" })),
+            ("g", NivaraColumn.Create(new[] { "A", "A", "B", "B" })),
             ("t", IntColumn(2, 1, 2, 1)),
             ("v", IntColumn(10, 20, 30, 40)));
 
@@ -190,7 +190,7 @@ public class RankFunctionsFrameTests
     public void RowNumber_WithSpec_ResetsPerPartition()
     {
         var frame = FrameWith(
-            ("g", NivaraColumn<string>.Create(new[] { "A", "A", "B", "B" })),
+            ("g", NivaraColumn.Create(new[] { "A", "A", "B", "B" })),
             ("v", IntColumn(10, 20, 30, 40)));
 
         var spec = frame.Over().PartitionBy("g");
@@ -207,7 +207,7 @@ public class RankFunctionsFrameTests
     public void RowNumber_WithSpec_NullOrderKey_NumberedLast()
     {
         var frame = FrameWith(
-            ("t", NivaraColumnFactory.CreateFromNullable(new int?[] { 2, null, 1, null })),
+            ("t", NivaraColumn.CreateFromNullable(new int?[] { 2, null, 1, null })),
             ("v", IntColumn(10, 20, 30, 40)));
 
         var spec = frame.Over().OrderBy("t");

@@ -36,7 +36,7 @@ public class RollingMeanSilkCostGateTests
             var floats = values.Select(v => (float)v).ToArray();
 
             // Warmup
-            using (NivaraColumn<int>.Create(values).RollingMean(Window)) { }
+            using (NivaraColumn.Create(values).RollingMean(Window)) { }
             SilkAnalytics.RollingMean(runtime, floats, Window);
 
             const int Warmup = 3;
@@ -46,7 +46,7 @@ public class RollingMeanSilkCostGateTests
 
             for (int w = 0; w < Warmup; w++)
             {
-                using var c = NivaraColumn<int>.Create(values).RollingMean(Window);
+                using var c = NivaraColumn.Create(values).RollingMean(Window);
                 SilkAnalytics.RollingMean(runtime, floats, Window);
             }
 
@@ -56,7 +56,7 @@ public class RollingMeanSilkCostGateTests
 
                 // Measure CPU
                 var swCpu = Stopwatch.StartNew();
-                using (var c = NivaraColumn<int>.Create(values).RollingMean(Window)) { }
+                using (var c = NivaraColumn.Create(values).RollingMean(Window)) { }
                 swCpu.Stop();
                 cpuTimes[i] = swCpu.Elapsed.TotalMilliseconds;
 

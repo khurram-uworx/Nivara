@@ -154,7 +154,7 @@ public class SilkTinyShakespeareTrainerTests
     {
         var data = new float[ids.Length];
         for (int i = 0; i < ids.Length; i++) data[i] = ids[i];
-        var col = NivaraColumn<float>.Create(data);
+        var col = NivaraColumn.Create(data);
         var t = new ReverseGradTensor<float>(col, requiresGrad: false);
         t.Reshape(1, ids.Length);
         return t;

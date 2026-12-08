@@ -247,7 +247,7 @@ public class DataParallelTrainer<T> : IDisposable where T : struct, IFloatingPoi
                 TensorPrimitives.Add(summed, chunkGrad, summed);
             }
 
-            tensor.Grad = NivaraColumn<T>.Create(summed);
+            tensor.Grad = NivaraColumn.Create(summed);
         }
     }
 

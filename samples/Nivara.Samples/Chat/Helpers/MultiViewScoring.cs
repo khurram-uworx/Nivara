@@ -249,14 +249,14 @@ public static class MultiViewScoring
         }
 
         return NivaraFrame.Create(
-            ("ChunkId", (IColumn)NivaraColumn<string>.Create(chunkId)),
-            ("Source", (IColumn)NivaraColumn<string>.Create(source)),
-            ("SourcePath", (IColumn)NivaraColumn<string>.Create(sourcePath)),
-            ("Title", (IColumn)NivaraColumn<string>.Create(title)),
-            ("Section", (IColumn)NivaraColumn<string>.Create(section)),
-            ("AclGroup", (IColumn)NivaraColumn<string>.Create(aclGroup)),
-            ("Content", (IColumn)NivaraColumn<string>.Create(content)),
-            ("Code", (IColumn)NivaraColumn<string>.Create(code)),
+            ("ChunkId", (IColumn)NivaraColumn.Create(chunkId)),
+            ("Source", (IColumn)NivaraColumn.Create(source)),
+            ("SourcePath", (IColumn)NivaraColumn.Create(sourcePath)),
+            ("Title", (IColumn)NivaraColumn.Create(title)),
+            ("Section", (IColumn)NivaraColumn.Create(section)),
+            ("AclGroup", (IColumn)NivaraColumn.Create(aclGroup)),
+            ("Content", (IColumn)NivaraColumn.Create(content)),
+            ("Code", (IColumn)NivaraColumn.Create(code)),
             ("VectorContent", (IColumn)VectorColumn(contentVectors)),
             ("VectorTitle", (IColumn)VectorColumn(titleVectors)),
             ("VectorSection", (IColumn)VectorColumn(sectionVectors)),
@@ -392,7 +392,7 @@ public static class MultiViewScoring
                 $"Query length ({query.Length}) must match the embedding dimension ({matrices.Content.ColumnCount}).",
                 nameof(query));
 
-        var querySeries = NivaraSeries<float>.Create(query);
+        var querySeries = NivaraSeries.Create(query);
         var scores = new[]
         {
             ReadScores(matrices.Content.RowCosineSimilarity(querySeries), rowCount),
@@ -413,7 +413,7 @@ public static class MultiViewScoring
         var values = new float[vectors.Count][];
         for (var i = 0; i < vectors.Count; i++)
             values[i] = vectors[i]!;
-        return NivaraColumn<float[]>.Create(values);
+        return NivaraColumn.Create(values);
     }
 
     static float?[] ReadScores(NivaraSeries<float> series, int count)

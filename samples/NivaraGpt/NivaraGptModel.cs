@@ -114,7 +114,7 @@ public sealed class NivaraGptModel<T> : Module<T> where T : struct, IFloatingPoi
             for (int l = 0; l < L; l++)
                 data[b * L + l] = T.CreateChecked(l);
 
-        var col = NivaraColumn<T>.Create(data);
+        var col = NivaraColumn.Create(data);
         return new ReverseGradTensor<T>(col, requiresGrad: false);
     }
 

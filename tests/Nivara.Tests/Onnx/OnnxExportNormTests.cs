@@ -83,7 +83,7 @@ public class OnnxExportNormTests
         var model = new BatchNorm1dExportModel(C);
         model.Eval();
 
-        var inTensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(input), false, new[] { N, C });
+        var inTensor = new ReverseGradTensor<float>(NivaraColumn.Create(input), false, new[] { N, C });
         var expectedTensor = model.Forward(inTensor);
         var expected = new float[expectedTensor.Length];
         expectedTensor.Data.CopyTo(expected, 0f);
@@ -114,7 +114,7 @@ public class OnnxExportNormTests
         var model = new BatchNorm1dExportModel(C, affine: false);
         model.Eval();
 
-        var inTensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(input), false, new[] { N, C });
+        var inTensor = new ReverseGradTensor<float>(NivaraColumn.Create(input), false, new[] { N, C });
         var expectedTensor = model.Forward(inTensor);
         var expected = new float[expectedTensor.Length];
         expectedTensor.Data.CopyTo(expected, 0f);
@@ -145,7 +145,7 @@ public class OnnxExportNormTests
         var model = new BatchNorm2dExportModel(C);
         model.Eval();
 
-        var inTensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(input), false, new[] { N, C, H, W });
+        var inTensor = new ReverseGradTensor<float>(NivaraColumn.Create(input), false, new[] { N, C, H, W });
         var expectedTensor = model.Forward(inTensor);
         var expected = new float[expectedTensor.Length];
         expectedTensor.Data.CopyTo(expected, 0f);
@@ -176,7 +176,7 @@ public class OnnxExportNormTests
         var model = new LayerNormExportModel(D);
         model.Eval();
 
-        var inTensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(input), false, new[] { N, D });
+        var inTensor = new ReverseGradTensor<float>(NivaraColumn.Create(input), false, new[] { N, D });
         var expectedTensor = model.Forward(inTensor);
         var expected = new float[expectedTensor.Length];
         expectedTensor.Data.CopyTo(expected, 0f);
@@ -207,7 +207,7 @@ public class OnnxExportNormTests
         var model = new LayerNormExportModel(D, affine: true, bias: false);
         model.Eval();
 
-        var inTensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(input), false, new[] { N, D });
+        var inTensor = new ReverseGradTensor<float>(NivaraColumn.Create(input), false, new[] { N, D });
         var expectedTensor = model.Forward(inTensor);
         var expected = new float[expectedTensor.Length];
         expectedTensor.Data.CopyTo(expected, 0f);
@@ -238,7 +238,7 @@ public class OnnxExportNormTests
         var model = new LayerNormExportModel(D, affine: false, bias: false);
         model.Eval();
 
-        var inTensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(input), false, new[] { N, D });
+        var inTensor = new ReverseGradTensor<float>(NivaraColumn.Create(input), false, new[] { N, D });
         var expectedTensor = model.Forward(inTensor);
         var expected = new float[expectedTensor.Length];
         expectedTensor.Data.CopyTo(expected, 0f);
@@ -269,7 +269,7 @@ public class OnnxExportNormTests
         var model = new RMSNormExportModel(D);
         model.Eval();
 
-        var inTensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(input), false, new[] { N, D });
+        var inTensor = new ReverseGradTensor<float>(NivaraColumn.Create(input), false, new[] { N, D });
         var expectedTensor = model.Forward(inTensor);
         var expected = new float[expectedTensor.Length];
         expectedTensor.Data.CopyTo(expected, 0f);

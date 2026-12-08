@@ -17,10 +17,10 @@ public class MixedTypeIntegrationTests
     public void MixedTypeFrame_WithDifferentVectorizationCharacteristics_WorksCorrectly()
     {
         // Arrange - Create frame with mix of vectorizable and non-vectorizable types
-        var vectorizableInt = NivaraColumn<int>.Create(Enumerable.Range(1, 100).ToArray());
-        var vectorizableDouble = NivaraColumn<double>.Create(Enumerable.Range(1, 100).Select(i => i * 1.5).ToArray());
-        var nonVectorizableString = NivaraColumn<string>.Create(Enumerable.Range(1, 100).Select(i => $"Item{i}").ToArray());
-        var nonVectorizableGuid = NivaraColumn<Guid>.Create(Enumerable.Range(1, 100).Select(_ => Guid.NewGuid()).ToArray());
+        var vectorizableInt = NivaraColumn.Create(Enumerable.Range(1, 100).ToArray());
+        var vectorizableDouble = NivaraColumn.Create(Enumerable.Range(1, 100).Select(i => i * 1.5).ToArray());
+        var nonVectorizableString = NivaraColumn.Create(Enumerable.Range(1, 100).Select(i => $"Item{i}").ToArray());
+        var nonVectorizableGuid = NivaraColumn.Create(Enumerable.Range(1, 100).Select(_ => Guid.NewGuid()).ToArray());
 
         // Act - Create frame with mixed vectorization characteristics
         var frame = NivaraFrame.Create(
@@ -56,8 +56,8 @@ public class MixedTypeIntegrationTests
     public void ArithmeticOperations_OnMixedTypes_HandleErrorsCorrectly()
     {
         // Arrange - Create columns of different types
-        var intColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var stringColumn = NivaraColumn<string>.Create(new[] { "A", "B", "C" });
+        var intColumn = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var stringColumn = NivaraColumn.Create(new[] { "A", "B", "C" });
 
         // Act & Assert - Verify arithmetic operations fail appropriately on non-numeric types
         try
@@ -96,10 +96,10 @@ public class MixedTypeIntegrationTests
     public void QueryEngine_WithMixedTypes_HandlesFiltersCorrectly()
     {
         // Arrange - Create frame with mixed types
-        var ids = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
-        var names = NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie", "David", "Eve" });
-        var scores = NivaraColumn<double>.Create(new[] { 85.5, 92.0, 78.5, 95.0, 88.0 });
-        var active = NivaraColumn<bool>.Create(new[] { true, false, true, true, false });
+        var ids = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
+        var names = NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie", "David", "Eve" });
+        var scores = NivaraColumn.Create(new[] { 85.5, 92.0, 78.5, 95.0, 88.0 });
+        var active = NivaraColumn.Create(new[] { true, false, true, true, false });
 
         var frame = NivaraFrame.Create(
             ("ID", ids),
@@ -142,12 +142,12 @@ public class MixedTypeIntegrationTests
     public void SeriesOperations_WithMixedIndexTypes_WorkCorrectly()
     {
         // Arrange - Create series with different index types
-        var intValues = NivaraColumn<int>.Create(new[] { 10, 20, 30 });
-        var stringIndex = NivaraColumn<object>.Create(new object[] { "first", "second", "third" });
+        var intValues = NivaraColumn.Create(new[] { 10, 20, 30 });
+        var stringIndex = NivaraColumn.Create(new object[] { "first", "second", "third" });
         var stringSeries = new NivaraSeries<int>(intValues, stringIndex);
 
-        var doubleValues = NivaraColumn<double>.Create(new[] { 1.1, 2.2, 3.3 });
-        var intIndex = NivaraColumn<object>.Create(new object[] { 100, 200, 300 });
+        var doubleValues = NivaraColumn.Create(new[] { 1.1, 2.2, 3.3 });
+        var intIndex = NivaraColumn.Create(new object[] { 100, 200, 300 });
         var intIndexSeries = new NivaraSeries<double>(doubleValues, intIndex);
 
         // Act - Perform operations with different index types
@@ -172,7 +172,7 @@ public class MixedTypeIntegrationTests
     public void ErrorHandling_AcrossComponents_ProvidesUsefulMessages()
     {
         // Arrange - Create frame for testing error conditions
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Data", column));
 
         // Act & Assert - Test various error conditions
@@ -213,10 +213,10 @@ public class MixedTypeIntegrationTests
     {
         // Arrange - Create large dataset with mixed types
         var size = 5000; // Reduced size for better performance
-        var ids = NivaraColumn<int>.Create(Enumerable.Range(1, size).ToArray());
-        var names = NivaraColumn<string>.Create(Enumerable.Range(1, size).Select(i => $"User{i:D6}").ToArray());
-        var scores = NivaraColumn<double>.Create(Enumerable.Range(1, size).Select(i => Math.Sin(i) * 100 + 50).ToArray());
-        var timestamps = NivaraColumn<DateTime>.Create(Enumerable.Range(1, size).Select(i => DateTime.Now.AddDays(-i)).ToArray());
+        var ids = NivaraColumn.Create(Enumerable.Range(1, size).ToArray());
+        var names = NivaraColumn.Create(Enumerable.Range(1, size).Select(i => $"User{i:D6}").ToArray());
+        var scores = NivaraColumn.Create(Enumerable.Range(1, size).Select(i => Math.Sin(i) * 100 + 50).ToArray());
+        var timestamps = NivaraColumn.Create(Enumerable.Range(1, size).Select(i => DateTime.Now.AddDays(-i)).ToArray());
 
         var frame = NivaraFrame.Create(
             ("ID", ids),
@@ -256,9 +256,9 @@ public class MixedTypeIntegrationTests
     public void NullHandling_InMixedTypeOperations_WorksCorrectly()
     {
         // Arrange - Create mixed-type data with nulls
-        var intColumn = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3, null, 5 });
-        var stringColumn = NivaraColumn<string>.Create(new string?[] { "A", null, "C", null, "E" }!);
-        var doubleColumn = NivaraColumnFactory.CreateFromNullable(new double?[] { 1.1, 2.2, null, 4.4, null });
+        var intColumn = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3, null, 5 });
+        var stringColumn = NivaraColumn.Create(new string?[] { "A", null, "C", null, "E" }!);
+        var doubleColumn = NivaraColumn.CreateFromNullable(new double?[] { 1.1, 2.2, null, 4.4, null });
 
         var frame = NivaraFrame.Create(
             ("Integers", intColumn),
@@ -310,8 +310,8 @@ public class MixedTypeIntegrationTests
     public void SchemaValidation_AcrossComponents_EnforcesConsistency()
     {
         // Arrange - Create columns with different lengths
-        var shortColumn = NivaraColumn<int>.Create(new[] { 1, 2 });
-        var longColumn = NivaraColumn<string>.Create(new[] { "A", "B", "C" });
+        var shortColumn = NivaraColumn.Create(new[] { 1, 2 });
+        var longColumn = NivaraColumn.Create(new[] { "A", "B", "C" });
 
         // Act & Assert - Test schema validation in different contexts
 
@@ -321,7 +321,7 @@ public class MixedTypeIntegrationTests
         Assert.That(frameEx.Message, Contains.Substring("length"));
 
         // Series creation should validate index length
-        var indexColumn = NivaraColumn<object>.Create(new object[] { "x", "y", "z", "w" }); // Wrong length
+        var indexColumn = NivaraColumn.Create(new object[] { "x", "y", "z", "w" }); // Wrong length
         var seriesEx = Assert.Throws<ArgumentException>(() =>
             new NivaraSeries<int>(shortColumn, indexColumn));
         Assert.That(seriesEx.Message, Contains.Substring("length"));
@@ -347,9 +347,9 @@ public class MixedTypeIntegrationTests
     public void MemoryUsage_WithMixedTypes_IsReasonable()
     {
         // Arrange - Create columns of different types and sizes
-        var intColumn = NivaraColumn<int>.Create(Enumerable.Range(1, 10000).ToArray());
-        var stringColumn = NivaraColumn<string>.Create(Enumerable.Range(1, 1000).Select(i => $"String{i}").ToArray());
-        var doubleColumn = NivaraColumn<double>.Create(Enumerable.Range(1, 5000).Select(i => i * 1.5).ToArray());
+        var intColumn = NivaraColumn.Create(Enumerable.Range(1, 10000).ToArray());
+        var stringColumn = NivaraColumn.Create(Enumerable.Range(1, 1000).Select(i => $"String{i}").ToArray());
+        var doubleColumn = NivaraColumn.Create(Enumerable.Range(1, 5000).Select(i => i * 1.5).ToArray());
 
         // Act - Get memory usage diagnostics
         var intMemory = intColumn.Diagnostics.EstimatedMemoryUsage;

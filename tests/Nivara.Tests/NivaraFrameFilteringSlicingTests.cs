@@ -9,14 +9,14 @@ public class NivaraFrameFilteringSlicingTests
     public void FilterByMask_WithValidMask_ReturnsFilteredFrame()
     {
         // Arrange
-        var intColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
-        var stringColumn = NivaraColumn<string>.Create(new[] { "a", "b", "c", "d", "e" });
+        var intColumn = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
+        var stringColumn = NivaraColumn.Create(new[] { "a", "b", "c", "d", "e" });
         var frame = NivaraFrame.Create(
             ("Numbers", intColumn),
             ("Letters", stringColumn)
         );
 
-        var mask = NivaraColumn<bool>.Create(new[] { true, false, true, false, true });
+        var mask = NivaraColumn.Create(new[] { true, false, true, false, true });
 
         // Act
         var filtered = frame.FilterByMask(mask);
@@ -43,10 +43,10 @@ public class NivaraFrameFilteringSlicingTests
         // Issue #346: a nullable input is stored mask-based and reports the underlying element
         // type, so FilterByMask must round-trip int (not Nullable<int>).
         var frame = NivaraFrame.Create(
-            ("Age", NivaraColumn<int?>.Create(new int?[] { 10, null, 30, null, 50 }))
+            ("Age", NivaraColumn.Create(new int?[] { 10, null, 30, null, 50 }))
         );
 
-        var mask = NivaraColumn<bool>.Create(new[] { true, false, true, false, true });
+        var mask = NivaraColumn.Create(new[] { true, false, true, false, true });
         var filtered = frame.FilterByMask(mask);
 
         var ageColumn = filtered.GetColumn("Age");
@@ -61,9 +61,9 @@ public class NivaraFrameFilteringSlicingTests
     public void FilterByMask_WithAllFalseMask_ReturnsEmptyFrame()
     {
         // Arrange
-        var intColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var intColumn = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", intColumn));
-        var mask = NivaraColumn<bool>.Create(new[] { false, false, false });
+        var mask = NivaraColumn.Create(new[] { false, false, false });
 
         // Act
         var filtered = frame.FilterByMask(mask);
@@ -78,9 +78,9 @@ public class NivaraFrameFilteringSlicingTests
     public void FilterByMask_WithMismatchedLength_ThrowsArgumentException()
     {
         // Arrange
-        var intColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var intColumn = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", intColumn));
-        var mask = NivaraColumn<bool>.Create(new[] { true, false }); // Wrong length
+        var mask = NivaraColumn.Create(new[] { true, false }); // Wrong length
 
         // Act & Assert
         var ex = Assert.Throws<ArgumentException>(() => frame.FilterByMask(mask));
@@ -91,7 +91,7 @@ public class NivaraFrameFilteringSlicingTests
     public void Take_WithValidCount_ReturnsFirstNRows()
     {
         // Arrange
-        var intColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
+        var intColumn = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
         var frame = NivaraFrame.Create(("Numbers", intColumn));
 
         // Act
@@ -109,7 +109,7 @@ public class NivaraFrameFilteringSlicingTests
     public void Take_WithCountGreaterThanRowCount_ReturnsAllRows()
     {
         // Arrange
-        var intColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var intColumn = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", intColumn));
 
         // Act
@@ -123,7 +123,7 @@ public class NivaraFrameFilteringSlicingTests
     public void Take_WithZeroCount_ReturnsEmptyFrame()
     {
         // Arrange
-        var intColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var intColumn = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", intColumn));
 
         // Act
@@ -138,7 +138,7 @@ public class NivaraFrameFilteringSlicingTests
     public void Skip_WithValidCount_ReturnsRemainingRows()
     {
         // Arrange
-        var intColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
+        var intColumn = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
         var frame = NivaraFrame.Create(("Numbers", intColumn));
 
         // Act
@@ -156,7 +156,7 @@ public class NivaraFrameFilteringSlicingTests
     public void Skip_WithCountGreaterThanRowCount_ReturnsEmptyFrame()
     {
         // Arrange
-        var intColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var intColumn = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", intColumn));
 
         // Act
@@ -171,7 +171,7 @@ public class NivaraFrameFilteringSlicingTests
     public void SkipThenTake_AppliesOperationsInCorrectOrder()
     {
         // Arrange
-        var intColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 });
+        var intColumn = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 });
         var frame = NivaraFrame.Create(("Numbers", intColumn));
 
         // Act - Skip first 3, then take next 4
@@ -190,7 +190,7 @@ public class NivaraFrameFilteringSlicingTests
     public void Slice_WithValidParameters_ReturnsCorrectSubset()
     {
         // Arrange
-        var intColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 });
+        var intColumn = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 });
         var frame = NivaraFrame.Create(("Numbers", intColumn));
 
         // Act
@@ -209,7 +209,7 @@ public class NivaraFrameFilteringSlicingTests
     public void Slice_WithInvalidParameters_ThrowsArgumentOutOfRangeException()
     {
         // Arrange
-        var intColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var intColumn = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", intColumn));
 
         // Act & Assert
@@ -223,11 +223,11 @@ public class NivaraFrameFilteringSlicingTests
     {
         // Arrange
         var nullableInts = new int?[] { 1, null, 3, null, 5 };
-        var intColumn = NivaraColumnFactory.CreateFromNullable(nullableInts);
+        var intColumn = NivaraColumn.CreateFromNullable(nullableInts);
         var frame = NivaraFrame.Create(("Numbers", intColumn));
 
         // Act - Filter to keep only non-null values
-        var mask = NivaraColumn<bool>.Create(new[] { true, false, true, false, true });
+        var mask = NivaraColumn.Create(new[] { true, false, true, false, true });
         var filtered = frame.FilterByMask(mask);
 
         // Assert

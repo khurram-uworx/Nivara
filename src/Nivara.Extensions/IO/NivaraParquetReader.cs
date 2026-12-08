@@ -68,7 +68,7 @@ public static class NivaraParquetReader
             if (parquetReader.RowGroupCount == 0)
             {
                 // Create an empty frame with a dummy column
-                var emptyColumn = NivaraColumn<int>.Create(Array.Empty<int>());
+                var emptyColumn = NivaraColumn.Create(Array.Empty<int>());
                 return NivaraFrame.Create(("_empty", emptyColumn));
             }
 
@@ -245,7 +245,7 @@ public static class NivaraParquetReader
             // so callers can rely on at least one frame for schema discovery.
             if (!yieldedAnyFrame)
             {
-                var emptyColumn = NivaraColumn<int>.Create(Array.Empty<int>());
+                var emptyColumn = NivaraColumn.Create(Array.Empty<int>());
                 yield return NivaraFrame.Create(("_empty", emptyColumn));
             }
         }
@@ -267,7 +267,7 @@ public static class NivaraParquetReader
         if (dataFields.Length == 0)
         {
             // Create an empty frame with a dummy column
-            var emptyColumn = NivaraColumn<int>.Create(Array.Empty<int>());
+            var emptyColumn = NivaraColumn.Create(Array.Empty<int>());
             return NivaraFrame.Create(("_empty", emptyColumn));
         }
 
@@ -275,7 +275,7 @@ public static class NivaraParquetReader
         if (dataFields.Length == 1 && dataFields[0].Name == "_empty")
         {
             // Create an empty frame with a dummy column
-            var emptyColumn = NivaraColumn<int>.Create(Array.Empty<int>());
+            var emptyColumn = NivaraColumn.Create(Array.Empty<int>());
             return NivaraFrame.Create(("_empty", emptyColumn));
         }
 
@@ -331,7 +331,7 @@ public static class NivaraParquetReader
         if (frames.Count == 0)
         {
             // Create an empty frame with a dummy column
-            var emptyColumn = NivaraColumn<int>.Create(Array.Empty<int>());
+            var emptyColumn = NivaraColumn.Create(Array.Empty<int>());
             return NivaraFrame.Create(("_empty", emptyColumn));
         }
 
@@ -493,7 +493,7 @@ public static class NivaraParquetReader
         for (int i = 0; i < length; i++)
             nullableArray[i] = convert(columnData.GetValue(i));
 
-        return NivaraColumnFactory.CreateFromNullable(nullableArray);
+        return NivaraColumn.CreateFromNullable(nullableArray);
     }
 
     /// <summary>
@@ -505,10 +505,10 @@ public static class NivaraParquetReader
     private static NivaraColumn<T> CreateNivaraColumn<T>(Array columnData) where T : struct
     {
         if (columnData is T?[] nullableArray)
-            return NivaraColumnFactory.CreateFromNullable(nullableArray);
+            return NivaraColumn.CreateFromNullable(nullableArray);
 
         if (columnData is T[] typedArray)
-            return NivaraColumn<T>.Create(typedArray);
+            return NivaraColumn.Create(typedArray);
 
         var length = columnData.Length;
         nullableArray = new T?[length];
@@ -529,7 +529,7 @@ public static class NivaraParquetReader
             }
         }
 
-        return NivaraColumnFactory.CreateFromNullable(nullableArray);
+        return NivaraColumn.CreateFromNullable(nullableArray);
     }
 
     /// <summary>
@@ -539,7 +539,7 @@ public static class NivaraParquetReader
     private static NivaraColumn<string> CreateStringColumn(Array columnData)
     {
         if (columnData is string[] stringArray)
-            return NivaraColumn<string>.Create(stringArray);
+            return NivaraColumn.Create(stringArray);
 
         var length = columnData.Length;
         var values = new string[length];
@@ -550,6 +550,6 @@ public static class NivaraParquetReader
             values[i] = value?.ToString()!;
         }
 
-        return NivaraColumn<string>.Create(values);
+        return NivaraColumn.Create(values);
     }
 }

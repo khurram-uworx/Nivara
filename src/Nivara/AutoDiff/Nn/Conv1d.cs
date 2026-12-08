@@ -146,7 +146,7 @@ public sealed class Conv1d<T> : Module<T> where T : struct, IFloatingPointIeee75
             n, c, l, kernelSize, stride, padding, oL, patchSize, totalPatches, outChannels);
 
         var outShape = new[] { n, outChannels, oL };
-        var result = NivaraColumn<T>.Create(outputData);
+        var result = NivaraColumn.Create(outputData);
         bool shouldTrack = useBias && bias != null
             ? GradientUtils.ShouldTrackGrad(input, weight.Tensor, bias.Tensor)
             : GradientUtils.ShouldTrackGrad(input, weight.Tensor);
@@ -172,7 +172,7 @@ public sealed class Conv1d<T> : Module<T> where T : struct, IFloatingPointIeee75
                     var inputGrad = new T[n * c * l];
                     Conv1dInputGradKernel(gradOutData, capturedWeightData, inputGrad,
                         n, c, l, kernelSize, stride, padding, oL, outChannels, patchSize);
-                    ReverseGradOperations.AccumulateGradient(input, NivaraColumn<T>.Create(inputGrad));
+                    ReverseGradOperations.AccumulateGradient(input, NivaraColumn.Create(inputGrad));
                 }
 
                 if (weight.Tensor.RequiresGrad)
@@ -180,14 +180,14 @@ public sealed class Conv1d<T> : Module<T> where T : struct, IFloatingPointIeee75
                     var weightGrad = new T[outChannels * patchSize];
                     Conv1dWeightGradKernel(capturedInputData, gradOutData, weightGrad,
                         n, c, l, kernelSize, stride, padding, oL, outChannels, patchSize, totalPatches);
-                    ReverseGradOperations.AccumulateGradient(weight.Tensor, NivaraColumn<T>.Create(weightGrad));
+                    ReverseGradOperations.AccumulateGradient(weight.Tensor, NivaraColumn.Create(weightGrad));
                 }
 
                 if (useBias && bias != null && bias.Tensor.RequiresGrad)
                 {
                     var biasGrad = new T[outChannels];
                     Conv1dBiasGradKernel(gradOutData, biasGrad, n, outChannels, oL);
-                    ReverseGradOperations.AccumulateGradient(bias.Tensor, NivaraColumn<T>.Create(biasGrad));
+                    ReverseGradOperations.AccumulateGradient(bias.Tensor, NivaraColumn.Create(biasGrad));
                 }
             });
 

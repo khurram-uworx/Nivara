@@ -34,7 +34,7 @@ using Nivara;
 
 // Create columns with explicit types
 NivaraColumn<int> ages = [25, 30, 35];
-var names = NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie" });
+var names = NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie" });
 
 Console.WriteLine(ages.Length); // 3
 Console.WriteLine(names[0]);    // "Alice"
@@ -47,7 +47,7 @@ Nulls are tracked explicitly using validity masks, not sentinel values:
 ```csharp
 // Create column with nullable data
 var data = new int?[] { 1, null, 3 };
-var column = NivaraColumnFactory.CreateFromNullable(data);
+var column = NivaraColumn.CreateFromNullable(data);
 
 Console.WriteLine(column.HasNulls);   // True
 Console.WriteLine(column.NullCount);  // 1
@@ -57,7 +57,7 @@ Console.WriteLine(column.IsNull(1));  // True (index 1 is null)
 Null-aware operations behave predictably:
 
 <!-- gate
-locals: NivaraColumn<int> column = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3 });
+locals: NivaraColumn<int> column = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3 });
 -->
 ```csharp
 var filled = column.FillNull(0);  // [1, 0, 3]
@@ -69,7 +69,7 @@ var dropped = column.DropNulls(); // [1, 3]
 For vectorizable types, Nivara uses SIMD-accelerated kernels where semantics are simple and null handling is explicit:
 
 ```csharp
-var a = NivaraColumn<double>.Create(new[] { 1.0, 2.0, 3.0 });
+var a = NivaraColumn.Create(new[] { 1.0, 2.0, 3.0 });
 var b = a * 1.5;  // Vectorized multiplication
 var c = a + b;    // Vectorized addition
 
@@ -88,24 +88,24 @@ Use `System.Numerics.Tensors` directly for tensor math such as dot products, nor
 
 ```csharp
 // From arrays
-var integers = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
-var doubles = NivaraColumn<double>.Create(new[] { 1.1, 2.2, 3.3 });
+var integers = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
+var doubles = NivaraColumn.Create(new[] { 1.1, 2.2, 3.3 });
 
 // From collection expressions
 NivaraColumn<int> ids = [101, 102, 103];
 NivaraSeries<float> scores = [0.8f, 0.5f, 0.9f];
 
 // For reference types (strings, objects)
-var strings = NivaraColumn<string>.Create(new[] { "A", "B", "C" });
+var strings = NivaraColumn.Create(new[] { "A", "B", "C" });
 
 // From nullable arrays
-var nullableInts = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3 });
+var nullableInts = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3 });
 ```
 
 ### Column Operations
 
 ```csharp
-var numbers = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
+var numbers = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
 
 // Arithmetic operations
 var doubled = numbers * 2;           // [2, 4, 6, 8, 10]
@@ -125,7 +125,7 @@ var max = numbers.Max();             // 5
 
 ```csharp
 var data = new int?[] { 1, null, 3, null, 5 };
-var column = NivaraColumnFactory.CreateFromNullable(data);
+var column = NivaraColumn.CreateFromNullable(data);
 
 // Check for nulls
 Console.WriteLine(column.HasNulls);              // True
@@ -150,9 +150,9 @@ var doubled = column * 2;               // [2, null, 6, null, 10]
 ```csharp
 // Create from columns
 var frame = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie" })),
-    ("Age", NivaraColumn<int>.Create(new[] { 25, 30, 35 })),
-    ("Salary", NivaraColumn<double>.Create(new[] { 50000.0, 60000.0, 70000.0 }))
+    ("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie" })),
+    ("Age", NivaraColumn.Create(new[] { 25, 30, 35 })),
+    ("Salary", NivaraColumn.Create(new[] { 50000.0, 60000.0, 70000.0 }))
 );
 
 Console.WriteLine(frame.RowCount);      // 3
@@ -163,7 +163,7 @@ Console.WriteLine(frame.ColumnNames);   // ["Name", "Age", "Salary"]
 ### Accessing Data
 
 <!-- gate
-locals: var frame = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie" })), ("Age", NivaraColumn<int>.Create(new[] { 25, 30, 35 })), ("Salary", NivaraColumn<double>.Create(new[] { 50000.0, 60000.0, 70000.0 })));
+locals: var frame = NivaraFrame.Create(("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie" })), ("Age", NivaraColumn.Create(new[] { 25, 30, 35 })), ("Salary", NivaraColumn.Create(new[] { 50000.0, 60000.0, 70000.0 })));
 -->
 ```csharp
 // Get columns
@@ -186,7 +186,7 @@ Console.WriteLine(schema.GetColumnType("Age")); // System.Int32
 Schemas are immutable and validated on every transformation:
 
 <!-- gate
-locals: var frame = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie" })), ("Age", NivaraColumn<int>.Create(new[] { 25, 30, 35 })));
+locals: var frame = NivaraFrame.Create(("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie" })), ("Age", NivaraColumn.Create(new[] { 25, 30, 35 })));
 -->
 ```csharp
 try
@@ -240,9 +240,9 @@ preamble: row-types
 using Nivara.Linq;
 
 var frame = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie", "Diana" })),
-    ("Age", NivaraColumn<int>.Create(new[] { 25, 30, 35, 40 })),
-    ("Salary", NivaraColumn<double>.Create(new[] { 50000.0, 60000.0, 70000.0, 80000.0 }))
+    ("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie", "Diana" })),
+    ("Age", NivaraColumn.Create(new[] { 25, 30, 35, 40 })),
+    ("Salary", NivaraColumn.Create(new[] { 50000.0, 60000.0, 70000.0, 80000.0 }))
 );
 
 // Filter rows with typed predicates
@@ -269,7 +269,7 @@ var result = frame.Query<Person>()
 
 <!-- gate
 preamble: row-types
-locals: var frame = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie", "Diana" })), ("Age", NivaraColumn<int>.Create(new[] { 25, 30, 35, 40 })), ("Salary", NivaraColumn<double>.Create(new[] { 50000.0, 60000.0, 70000.0, 80000.0 })));
+locals: var frame = NivaraFrame.Create(("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie", "Diana" })), ("Age", NivaraColumn.Create(new[] { 25, 30, 35, 40 })), ("Salary", NivaraColumn.Create(new[] { 50000.0, 60000.0, 70000.0, 80000.0 })));
 -->
 ```csharp
 // Multiple conditions
@@ -309,10 +309,10 @@ preamble: row-types
 -->
 ```csharp
 var people = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie", "Diana" })),
-    ("Department", NivaraColumn<string>.Create(new[] { "IT", "HR", "IT", "Finance" })),
-    ("Age", NivaraColumn<int>.Create(new[] { 25, 30, 35, 40 })),
-    ("Salary", NivaraColumn<double>.Create(new[] { 50000.0, 60000.0, 70000.0, 80000.0 }))
+    ("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie", "Diana" })),
+    ("Department", NivaraColumn.Create(new[] { "IT", "HR", "IT", "Finance" })),
+    ("Age", NivaraColumn.Create(new[] { 25, 30, 35, 40 })),
+    ("Salary", NivaraColumn.Create(new[] { 50000.0, 60000.0, 70000.0, 80000.0 }))
 );
 
 // Typed predicates and projections - validated eagerly at Query<T>()
@@ -348,7 +348,7 @@ Queries are planned and validated before execution:
 
 <!-- gate
 preamble: row-types
-locals: var frame = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie", "Diana" })), ("Age", NivaraColumn<int>.Create(new[] { 25, 30, 35, 40 })), ("Salary", NivaraColumn<double>.Create(new[] { 50000.0, 60000.0, 70000.0, 80000.0 })));
+locals: var frame = NivaraFrame.Create(("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie", "Diana" })), ("Age", NivaraColumn.Create(new[] { 25, 30, 35, 40 })), ("Salary", NivaraColumn.Create(new[] { 50000.0, 60000.0, 70000.0, 80000.0 })));
 -->
 ```csharp
 // Build query (no execution yet) — typed queries are lazy and inspectable
@@ -470,13 +470,13 @@ foreach (var name in query.Schema.ColumnNames)
 
 ```csharp
 var frame = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie", "Diana" })),
-    ("Age", NivaraColumn<int>.Create(new[] { 25, 30, 35, 40 })),
-    ("Active", NivaraColumn<bool>.Create(new[] { true, false, true, false }))
+    ("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie", "Diana" })),
+    ("Age", NivaraColumn.Create(new[] { 25, 30, 35, 40 })),
+    ("Active", NivaraColumn.Create(new[] { true, false, true, false }))
 );
 
 // Create boolean mask
-var mask = NivaraColumn<bool>.Create(new[] { true, false, true, false });
+var mask = NivaraColumn.Create(new[] { true, false, true, false });
 
 // Filter using mask
 var filtered = frame.FilterByMask(mask);
@@ -491,7 +491,7 @@ var activeUsers = frame.FilterByMask(activeMask);
 ### Row Slicing
 
 <!-- gate
-locals: var frame = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie", "Diana" })), ("Age", NivaraColumn<int>.Create(new[] { 25, 30, 35, 40 })), ("Active", NivaraColumn<bool>.Create(new[] { true, false, true, false })));
+locals: var frame = NivaraFrame.Create(("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie", "Diana" })), ("Age", NivaraColumn.Create(new[] { 25, 30, 35, 40 })), ("Active", NivaraColumn.Create(new[] { true, false, true, false })));
 -->
 ```csharp
 // Take first n rows
@@ -515,7 +515,7 @@ var slice = frame.Slice(1, 2); // Start at index 1, take 2 rows
 
 <!-- gate
 preamble: row-types
-locals: var frame = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie", "Diana" })), ("Age", NivaraColumn<int>.Create(new[] { 25, 30, 35, 40 })), ("Salary", NivaraColumn<double>.Create(new[] { 50000.0, 60000.0, 70000.0, 80000.0 })));
+locals: var frame = NivaraFrame.Create(("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie", "Diana" })), ("Age", NivaraColumn.Create(new[] { 25, 30, 35, 40 })), ("Salary", NivaraColumn.Create(new[] { 50000.0, 60000.0, 70000.0, 80000.0 })));
 -->
 ```csharp
 using Nivara.Linq;
@@ -559,8 +559,8 @@ preamble: row-types
 -->
 ```csharp
 var frameWithNulls = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie" })),
-    ("Score", NivaraColumnFactory.CreateFromNullable(new int?[] { 85, null, 92 }))
+    ("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie" })),
+    ("Score", NivaraColumn.CreateFromNullable(new int?[] { 85, null, 92 }))
 );
 
 // Nulls first
@@ -584,9 +584,9 @@ var nullsLast = frameWithNulls.Query<Player>()
 
 ```csharp
 var frame = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie" })),
-    ("Age", NivaraColumn<int>.Create(new[] { 25, 30, 35 })),
-    ("Salary", NivaraColumn<double>.Create(new[] { 50000.0, 60000.0, 70000.0 }))
+    ("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie" })),
+    ("Age", NivaraColumn.Create(new[] { 25, 30, 35 })),
+    ("Salary", NivaraColumn.Create(new[] { 50000.0, 60000.0, 70000.0 }))
 );
 
 // Transform single column (create new column)
@@ -617,7 +617,7 @@ var frameWithBonus = frame.WithComputedColumn<int, double, double>(
 ### Column Selection and Projection
 
 <!-- gate
-locals: var frame = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie" })), ("Age", NivaraColumn<int>.Create(new[] { 25, 30, 35 })), ("Salary", NivaraColumn<double>.Create(new[] { 50000.0, 60000.0, 70000.0 })));
+locals: var frame = NivaraFrame.Create(("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie" })), ("Age", NivaraColumn.Create(new[] { 25, 30, 35 })), ("Salary", NivaraColumn.Create(new[] { 50000.0, 60000.0, 70000.0 })));
 -->
 ```csharp
 // Select specific columns
@@ -640,7 +640,7 @@ var renamedFrame = frame.SelectAndRename(new Dictionary<string, string?>
 ### Column Renaming
 
 <!-- gate
-locals: var frame = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie" })), ("Age", NivaraColumn<int>.Create(new[] { 25, 30, 35 })), ("Salary", NivaraColumn<double>.Create(new[] { 50000.0, 60000.0, 70000.0 })));
+locals: var frame = NivaraFrame.Create(("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie" })), ("Age", NivaraColumn.Create(new[] { 25, 30, 35 })), ("Salary", NivaraColumn.Create(new[] { 50000.0, 60000.0, 70000.0 })));
 -->
 ```csharp
 // Rename single column
@@ -657,7 +657,7 @@ var renamedMultiple = frame.RenameColumns(new Dictionary<string, string>
 ### Column Exclusion
 
 <!-- gate
-locals: var frame = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie" })), ("Age", NivaraColumn<int>.Create(new[] { 25, 30, 35 })), ("Salary", NivaraColumn<double>.Create(new[] { 50000.0, 60000.0, 70000.0 })));
+locals: var frame = NivaraFrame.Create(("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie" })), ("Age", NivaraColumn.Create(new[] { 25, 30, 35 })), ("Salary", NivaraColumn.Create(new[] { 50000.0, 60000.0, 70000.0 })));
 -->
 ```csharp
 // Exclude specific columns
@@ -673,7 +673,7 @@ var nameOnly = frame.Exclude("Age", "Salary");
 
 ```csharp
 var nullableData = new int?[] { 1, null, 3, null, 5 };
-var column = NivaraColumnFactory.CreateFromNullable(nullableData);
+var column = NivaraColumn.CreateFromNullable(nullableData);
 var frame = NivaraFrame.Create(("Numbers", column));
 
 // Transform with null propagation
@@ -687,8 +687,8 @@ var doubled = frame.WithTransformedColumn<int, int>(
 
 // Multi-column with null propagation
 var frameWithNulls = NivaraFrame.Create(
-    ("A", NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3 })),
-    ("B", NivaraColumnFactory.CreateFromNullable(new int?[] { 2, 4, null }))
+    ("A", NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3 })),
+    ("B", NivaraColumn.CreateFromNullable(new int?[] { 2, 4, null }))
 );
 
 var sum = frameWithNulls.WithComputedColumn<int, int, int>(
@@ -708,15 +708,15 @@ var sum = frameWithNulls.WithComputedColumn<int, int, int>(
 
 ```csharp
 var employees = NivaraFrame.Create(
-    ("Id", NivaraColumn<int>.Create(new[] { 1, 2, 3, 4 })),
-    ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie", "David" })),
-    ("Age", NivaraColumn<int>.Create(new[] { 25, 30, 35, 40 }))
+    ("Id", NivaraColumn.Create(new[] { 1, 2, 3, 4 })),
+    ("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie", "David" })),
+    ("Age", NivaraColumn.Create(new[] { 25, 30, 35, 40 }))
 );
 
 var departments = NivaraFrame.Create(
-    ("Id", NivaraColumn<int>.Create(new[] { 2, 3, 4, 5 })),
-    ("Department", NivaraColumn<string>.Create(new[] { "HR", "IT", "Finance", "Marketing" })),
-    ("Salary", NivaraColumn<decimal>.Create(new[] { 50000m, 60000m, 70000m, 80000m }))
+    ("Id", NivaraColumn.Create(new[] { 2, 3, 4, 5 })),
+    ("Department", NivaraColumn.Create(new[] { "HR", "IT", "Finance", "Marketing" })),
+    ("Salary", NivaraColumn.Create(new[] { 50000m, 60000m, 70000m, 80000m }))
 );
 
 // Inner join - only matching rows
@@ -740,14 +740,14 @@ var fullJoin = employees.Join(departments, JoinType.FullOuter, "Id");
 
 ```csharp
 var customers = NivaraFrame.Create(
-    ("CustomerId", NivaraColumn<int>.Create(new[] { 1, 2, 3 })),
-    ("CustomerName", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie" }))
+    ("CustomerId", NivaraColumn.Create(new[] { 1, 2, 3 })),
+    ("CustomerName", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie" }))
 );
 
 var orders = NivaraFrame.Create(
-    ("OrderId", NivaraColumn<int>.Create(new[] { 101, 102, 103 })),
-    ("CustId", NivaraColumn<int>.Create(new[] { 2, 3, 4 })),
-    ("Amount", NivaraColumn<decimal>.Create(new[] { 100m, 200m, 300m }))
+    ("OrderId", NivaraColumn.Create(new[] { 101, 102, 103 })),
+    ("CustId", NivaraColumn.Create(new[] { 2, 3, 4 })),
+    ("Amount", NivaraColumn.Create(new[] { 100m, 200m, 300m }))
 );
 
 // Join using different column names
@@ -759,13 +759,13 @@ var customerOrders = customers.Join(orders, JoinType.Inner, "CustomerId", "CustI
 
 ```csharp
 var leftFrame = NivaraFrame.Create(
-    ("Id", NivaraColumn<int>.Create(new[] { 1, 2 })),
-    ("Value", NivaraColumn<string>.Create(new[] { "A", "B" }))
+    ("Id", NivaraColumn.Create(new[] { 1, 2 })),
+    ("Value", NivaraColumn.Create(new[] { "A", "B" }))
 );
 
 var rightFrame = NivaraFrame.Create(
-    ("Id", NivaraColumn<int>.Create(new[] { 1, 2 })),
-    ("Value", NivaraColumn<string>.Create(new[] { "X", "Y" }))
+    ("Id", NivaraColumn.Create(new[] { 1, 2 })),
+    ("Value", NivaraColumn.Create(new[] { "X", "Y" }))
 );
 
 // Suffix disambiguation (default)
@@ -795,13 +795,13 @@ catch (QuerySchemaValidationException ex)
 
 ```csharp
 var frame1 = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob" })),
-    ("Age", NivaraColumn<int>.Create(new[] { 25, 30 }))
+    ("Name", NivaraColumn.Create(new[] { "Alice", "Bob" })),
+    ("Age", NivaraColumn.Create(new[] { 25, 30 }))
 );
 
 var frame2 = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(new[] { "Charlie", "Diana" })),
-    ("Age", NivaraColumn<int>.Create(new[] { 35, 28 }))
+    ("Name", NivaraColumn.Create(new[] { "Charlie", "Diana" })),
+    ("Age", NivaraColumn.Create(new[] { 35, 28 }))
 );
 
 // Simple vertical concatenation
@@ -816,13 +816,13 @@ var appended = frame1.Append(frame2);
 
 ```csharp
 var employees = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob" })),
-    ("Age", NivaraColumn<int>.Create(new[] { 25, 30 }))
+    ("Name", NivaraColumn.Create(new[] { "Alice", "Bob" })),
+    ("Age", NivaraColumn.Create(new[] { 25, 30 }))
 );
 
 var contractors = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(new[] { "Charlie" })),
-    ("Salary", NivaraColumn<double>.Create(new[] { 50000.0 }))
+    ("Name", NivaraColumn.Create(new[] { "Charlie" })),
+    ("Salary", NivaraColumn.Create(new[] { 50000.0 }))
 );
 
 // Fill missing columns with nulls (default)
@@ -844,13 +844,13 @@ catch (QuerySchemaValidationException ex)
 
 ```csharp
 var names = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob" })),
-    ("Age", NivaraColumn<int>.Create(new[] { 25, 30 }))
+    ("Name", NivaraColumn.Create(new[] { "Alice", "Bob" })),
+    ("Age", NivaraColumn.Create(new[] { 25, 30 }))
 );
 
 var details = NivaraFrame.Create(
-    ("Salary", NivaraColumn<double>.Create(new[] { 50000.0, 60000.0 })),
-    ("Department", NivaraColumn<string>.Create(new[] { "Engineering", "Sales" }))
+    ("Salary", NivaraColumn.Create(new[] { 50000.0, 60000.0 })),
+    ("Department", NivaraColumn.Create(new[] { "Engineering", "Sales" }))
 );
 
 // Horizontal concatenation
@@ -887,9 +887,9 @@ preamble: row-types
 using Nivara.Linq;
 
 var frame = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Alice", "Charlie" })),
-    ("Department", NivaraColumn<string>.Create(new[] { "IT", "HR", "IT", "Finance" })),
-    ("Salary", NivaraColumn<double>.Create(new[] { 75000.0, 65000.0, 78000.0, 85000.0 }))
+    ("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Alice", "Charlie" })),
+    ("Department", NivaraColumn.Create(new[] { "IT", "HR", "IT", "Finance" })),
+    ("Salary", NivaraColumn.Create(new[] { 75000.0, 65000.0, 78000.0, 85000.0 }))
 );
 
 // Group by a single key column — collect the distinct keys
@@ -913,7 +913,7 @@ var byDept = frame.Query<Employee>()
 ### Aggregation Functions
 <!-- gate
 preamble: row-types
-locals: var frame = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Alice", "Charlie" })), ("Department", NivaraColumn<string>.Create(new[] { "IT", "HR", "IT", "Finance" })), ("Salary", NivaraColumn<double>.Create(new[] { 75000.0, 65000.0, 78000.0, 85000.0 })));
+locals: var frame = NivaraFrame.Create(("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Alice", "Charlie" })), ("Department", NivaraColumn.Create(new[] { "IT", "HR", "IT", "Finance" })), ("Salary", NivaraColumn.Create(new[] { 75000.0, 65000.0, 78000.0, 85000.0 })));
 -->
 ```csharp
 // Built-in aggregation functions
@@ -979,7 +979,7 @@ public class MedianAggregation : AggregationFunction
 An aggregation is a plain class, so it can also be called directly against a column:
 
 <!-- gate
-locals: var frame = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie" })), ("Salary", NivaraColumn<double>.Create(new[] { 75000.0, 65000.0, 78000.0 })));
+locals: var frame = NivaraFrame.Create(("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie" })), ("Salary", NivaraColumn.Create(new[] { 75000.0, 65000.0, 78000.0 })));
 -->
 ```csharp
 // Use custom aggregation
@@ -994,12 +994,12 @@ Console.WriteLine($"Median salary: {median:C}");
 
 ```csharp
 // Vectorized operations for float/double types
-var floats = NivaraSeries<float>.Create(new[] { 1.5f, 2.5f, 3.5f, 4.5f });
+var floats = NivaraSeries.Create(new[] { 1.5f, 2.5f, 3.5f, 4.5f });
 var sum = floats.Sum(); // Uses TensorPrimitives.Sum for performance
 
 // Null-aware aggregation
 var nullableData = new int?[] { 1, null, 3, null, 5 };
-var column = NivaraColumnFactory.CreateFromNullable(nullableData);
+var column = NivaraColumn.CreateFromNullable(nullableData);
 var series = new NivaraSeries<int>(column);
 
 Console.WriteLine(series.Sum());     // 9 (ignores nulls)
@@ -1036,9 +1036,9 @@ using Nivara.Linq;
 using Nivara.Operations;
 
 var frame = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie", "Alice" })),
-    ("Age", NivaraColumn<int>.Create(new[] { 25, 30, 35, 28 })),
-    ("Score", NivaraColumn<double>.Create(new[] { 85.5, 92.0, 78.5, 88.0 }))
+    ("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie", "Alice" })),
+    ("Age", NivaraColumn.Create(new[] { 25, 30, 35, 28 })),
+    ("Score", NivaraColumn.Create(new[] { 85.5, 92.0, 78.5, 88.0 }))
 );
 
 // Chain operations fluently — typed predicates and projections
@@ -1091,7 +1091,7 @@ Console.WriteLine(query.ExplainPlan());
 
 <!-- gate
 preamble: row-types
-locals: var frame = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie", "Alice" })), ("Age", NivaraColumn<int>.Create(new[] { 25, 30, 35, 28 })), ("Score", NivaraColumn<double>.Create(new[] { 85.5, 92.0, 78.5, 88.0 })));
+locals: var frame = NivaraFrame.Create(("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie", "Alice" })), ("Age", NivaraColumn.Create(new[] { 25, 30, 35, 28 })), ("Score", NivaraColumn.Create(new[] { 85.5, 92.0, 78.5, 88.0 })));
 -->
 ```csharp
 // Execution is lazy by default. The engine optimizes the plan (predicate
@@ -1110,7 +1110,7 @@ var result = query.Collect();
 
 <!-- gate
 preamble: row-types
-locals: var leftFrame = NivaraFrame.Create(("Id", NivaraColumn<int>.Create(new[] { 1, 2 })), ("Value", NivaraColumn<string>.Create(new[] { "A", "B" }))); var rightFrame = NivaraFrame.Create(("Id", NivaraColumn<int>.Create(new[] { 1, 2 })), ("Value", NivaraColumn<string>.Create(new[] { "X", "Y" }))); var frame = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie", "Alice" })), ("Age", NivaraColumn<int>.Create(new[] { 25, 30, 35, 28 })), ("Score", NivaraColumn<double>.Create(new[] { 85.5, 92.0, 78.5, 88.0 })));
+locals: var leftFrame = NivaraFrame.Create(("Id", NivaraColumn.Create(new[] { 1, 2 })), ("Value", NivaraColumn.Create(new[] { "A", "B" }))); var rightFrame = NivaraFrame.Create(("Id", NivaraColumn.Create(new[] { 1, 2 })), ("Value", NivaraColumn.Create(new[] { "X", "Y" }))); var frame = NivaraFrame.Create(("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie", "Alice" })), ("Age", NivaraColumn.Create(new[] { 25, 30, 35, 28 })), ("Score", NivaraColumn.Create(new[] { 85.5, 92.0, 78.5, 88.0 })));
 -->
 ```csharp
 // Structured exception handling
@@ -1148,7 +1148,7 @@ Nivara provides tensor interop for moving tabular data into platform tensor APIs
 ```csharp
 using Nivara.Tensors;
 
-var column = NivaraColumnFactory.CreateFromNullable(new float?[] { 1.0f, null, 3.0f });
+var column = NivaraColumn.CreateFromNullable(new float?[] { 1.0f, null, 3.0f });
 NullableTensor<float> tensor = column.ToNullableTensor();
 
 Console.WriteLine(tensor.Data.Lengths[0]);       // 3
@@ -1158,7 +1158,7 @@ Console.WriteLine(tensor.NullMask!.AsTensorSpan()[1]); // True
 For null-free data, use `ToTensor()` when you only need tensor data:
 
 ```csharp
-var values = NivaraColumn<float>.Create(new[] { 1.0f, 2.0f, 3.0f });
+var values = NivaraColumn.Create(new[] { 1.0f, 2.0f, 3.0f });
 var tensor = values.ToTensor();
 ```
 
@@ -1219,8 +1219,8 @@ using Nivara.AutoDiff.Operations;
 using Nivara.AutoDiff.Utilities;
 
 var df = NivaraFrame.Create(
-    ("x", NivaraColumn<float>.Create(new[] { 1.0f, 2.0f, 3.0f })),
-    ("y", NivaraColumn<float>.Create(new[] { 2.0f, 4.0f, 6.0f }))
+    ("x", NivaraColumn.Create(new[] { 1.0f, 2.0f, 3.0f })),
+    ("y", NivaraColumn.Create(new[] { 2.0f, 4.0f, 6.0f }))
 );
 
 // Convert to dictionary of ReverseGradTensors.
@@ -1265,7 +1265,7 @@ Console.WriteLine($"b gradient at index 0: {b.Grad![0]:F4}");
 Extract gradients back into a Nivara DataFrame for analysis:
 
 <!-- gate
-locals: var df = NivaraFrame.Create(("x", NivaraColumn<float>.Create(new[] { 1.0f, 2.0f, 3.0f })), ("y", NivaraColumn<float>.Create(new[] { 2.0f, 4.0f, 6.0f }))); var tensors = df.ToReverseGradTensors<float>(new[] { "x", "y" }, requiresGrad: true);
+locals: var df = NivaraFrame.Create(("x", NivaraColumn.Create(new[] { 1.0f, 2.0f, 3.0f })), ("y", NivaraColumn.Create(new[] { 2.0f, 4.0f, 6.0f }))); var tensors = df.ToReverseGradTensors<float>(new[] { "x", "y" }, requiresGrad: true);
 -->
 ```csharp
 // Get a DataFrame containing gradients for all tracking tensors
@@ -1277,7 +1277,7 @@ var gradFrame = tensors.ToGradientFrame();
 When training in a loop, zero out gradients before the next pass:
 
 <!-- gate
-locals: var df = NivaraFrame.Create(("x", NivaraColumn<float>.Create(new[] { 1.0f, 2.0f, 3.0f })), ("y", NivaraColumn<float>.Create(new[] { 2.0f, 4.0f, 6.0f }))); var tensors = df.ToReverseGradTensors<float>(new[] { "x", "y" }, requiresGrad: true);
+locals: var df = NivaraFrame.Create(("x", NivaraColumn.Create(new[] { 1.0f, 2.0f, 3.0f })), ("y", NivaraColumn.Create(new[] { 2.0f, 4.0f, 6.0f }))); var tensors = df.ToReverseGradTensors<float>(new[] { "x", "y" }, requiresGrad: true);
 -->
 ```csharp
 tensors.BatchZeroGrad();
@@ -1539,8 +1539,8 @@ int nextToken = sampler.Sample(logits, temperature: 0.8, topK: 50);
 using Nivara.IO;
 
 var frame = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob" })),
-    ("Age", NivaraColumn<int>.Create(new[] { 25, 30 }))
+    ("Name", NivaraColumn.Create(new[] { "Alice", "Bob" })),
+    ("Age", NivaraColumn.Create(new[] { 25, 30 }))
 );
 
 // Convert NivaraFrame to Arrow Table
@@ -1550,7 +1550,7 @@ var arrowTable = frame.ToArrowTable();
 var restoredFrame = arrowTable.FromArrowTable();
 
 // Series-level conversions
-var series = new NivaraSeries<int>(NivaraColumn<int>.Create(new[] { 1, 2, 3 }));
+var series = new NivaraSeries<int>(NivaraColumn.Create(new[] { 1, 2, 3 }));
 var arrowArray = series.ToArrowArray();
 var restoredSeries = arrowArray.ToNivaraSeries<int>();
 
@@ -1572,8 +1572,8 @@ Export-side zero-copy (v1.5): set `UseZeroCopy = true` on `ArrowConversionOption
 using Nivara.IO;
 
 var frame = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob" })),
-    ("Age", NivaraColumn<int>.Create(new[] { 25, 30 }))
+    ("Name", NivaraColumn.Create(new[] { "Alice", "Bob" })),
+    ("Age", NivaraColumn.Create(new[] { 25, 30 }))
 );
 
 // Write to Parquet file
@@ -1599,9 +1599,9 @@ var parquetOptions = ParquetWriteOptions.Default.With(
 frame.ToParquet("employees_custom.parquet", parquetOptions);
 
 // Batch operations — frames come first
-var frame1 = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(new[] { "Alice" })));
-var frame2 = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(new[] { "Bob" })));
-var frame3 = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(new[] { "Charlie" })));
+var frame1 = NivaraFrame.Create(("Name", NivaraColumn.Create(new[] { "Alice" })));
+var frame2 = NivaraFrame.Create(("Name", NivaraColumn.Create(new[] { "Bob" })));
+var frame3 = NivaraFrame.Create(("Name", NivaraColumn.Create(new[] { "Charlie" })));
 var frames = new[] { frame1, frame2, frame3 };
 NivaraParquetWriter.WriteParquetBatch(frames, "batch.parquet", parquetOptions);
 ```
@@ -1615,10 +1615,10 @@ preamble: row-types
 -->
 ```csharp
 var frame = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob" })),
-    ("Department", NivaraColumn<string>.Create(new[] { "IT", "HR" })),
-    ("Age", NivaraColumn<int>.Create(new[] { 25, 41 })),
-    ("Salary", NivaraColumn<double>.Create(new[] { 75000.0, 82000.0 }))
+    ("Name", NivaraColumn.Create(new[] { "Alice", "Bob" })),
+    ("Department", NivaraColumn.Create(new[] { "IT", "HR" })),
+    ("Age", NivaraColumn.Create(new[] { 25, 41 })),
+    ("Salary", NivaraColumn.Create(new[] { 75000.0, 82000.0 }))
 );
 
 // Queries are lazy and optimized automatically (predicate pushdown,

@@ -30,15 +30,15 @@ public class ForwardParityTests
     {
         // Backward: y = a + b, sum(y).Backward() → grad_a = [1, 1]
         // Forward:  t_a = [1, 1], t_b = none  → JVP = t_a = [1, 1]
-        var aData = NivaraColumn<float>.Create(new float[] { 1f, 2f });
-        var bData = NivaraColumn<float>.Create(new float[] { 3f, 4f });
+        var aData = NivaraColumn.Create(new float[] { 1f, 2f });
+        var bData = NivaraColumn.Create(new float[] { 3f, 4f });
 
         var ra = new ReverseGradTensor<float>(aData, requiresGrad: true);
         var rb = new ReverseGradTensor<float>(bData, requiresGrad: false);
         ReverseGradOperations.Sum(ReverseGradOperations.Add(ra, rb)).Backward();
         var expected = ra.Grad!;
 
-        var fa = new ForwardGradTensor<float>(aData, NivaraColumn<float>.Create(new float[] { 1f, 1f }));
+        var fa = new ForwardGradTensor<float>(aData, NivaraColumn.Create(new float[] { 1f, 1f }));
         var fb = new ForwardGradTensor<float>(bData);
         var result = ForwardGradOperations.Add(fa, fb);
 
@@ -50,15 +50,15 @@ public class ForwardParityTests
     [Test]
     public void Subtract_ForwardTangent_EqualsBackwardGradient()
     {
-        var aData = NivaraColumn<float>.Create(new float[] { 10f, 8f });
-        var bData = NivaraColumn<float>.Create(new float[] { 3f, 2f });
+        var aData = NivaraColumn.Create(new float[] { 10f, 8f });
+        var bData = NivaraColumn.Create(new float[] { 3f, 2f });
 
         var ra = new ReverseGradTensor<float>(aData, requiresGrad: true);
         var rb = new ReverseGradTensor<float>(bData, requiresGrad: false);
         ReverseGradOperations.Sum(ReverseGradOperations.Subtract(ra, rb)).Backward();
         var expected = ra.Grad!;
 
-        var fa = new ForwardGradTensor<float>(aData, NivaraColumn<float>.Create(new float[] { 1f, 1f }));
+        var fa = new ForwardGradTensor<float>(aData, NivaraColumn.Create(new float[] { 1f, 1f }));
         var fb = new ForwardGradTensor<float>(bData);
         var result = ForwardGradOperations.Subtract(fa, fb);
 
@@ -69,15 +69,15 @@ public class ForwardParityTests
     [Test]
     public void Multiply_ForwardTangent_EqualsBackwardGradient()
     {
-        var aData = NivaraColumn<float>.Create(new float[] { 2f, 3f });
-        var bData = NivaraColumn<float>.Create(new float[] { 4f, 5f });
+        var aData = NivaraColumn.Create(new float[] { 2f, 3f });
+        var bData = NivaraColumn.Create(new float[] { 4f, 5f });
 
         var ra = new ReverseGradTensor<float>(aData, requiresGrad: true);
         var rb = new ReverseGradTensor<float>(bData, requiresGrad: false);
         ReverseGradOperations.Sum(ReverseGradOperations.Multiply(ra, rb)).Backward();
         var expected = ra.Grad!;
 
-        var fa = new ForwardGradTensor<float>(aData, NivaraColumn<float>.Create(new float[] { 1f, 1f }));
+        var fa = new ForwardGradTensor<float>(aData, NivaraColumn.Create(new float[] { 1f, 1f }));
         var fb = new ForwardGradTensor<float>(bData);
         var result = ForwardGradOperations.Multiply(fa, fb);
 
@@ -88,15 +88,15 @@ public class ForwardParityTests
     [Test]
     public void Divide_ForwardTangent_EqualsBackwardGradient()
     {
-        var aData = NivaraColumn<float>.Create(new float[] { 12f, 15f });
-        var bData = NivaraColumn<float>.Create(new float[] { 3f, 5f });
+        var aData = NivaraColumn.Create(new float[] { 12f, 15f });
+        var bData = NivaraColumn.Create(new float[] { 3f, 5f });
 
         var ra = new ReverseGradTensor<float>(aData, requiresGrad: true);
         var rb = new ReverseGradTensor<float>(bData, requiresGrad: false);
         ReverseGradOperations.Sum(ReverseGradOperations.Divide(ra, rb)).Backward();
         var expected = ra.Grad!;
 
-        var fa = new ForwardGradTensor<float>(aData, NivaraColumn<float>.Create(new float[] { 1f, 1f }));
+        var fa = new ForwardGradTensor<float>(aData, NivaraColumn.Create(new float[] { 1f, 1f }));
         var fb = new ForwardGradTensor<float>(bData);
         var result = ForwardGradOperations.Divide(fa, fb);
 
@@ -109,13 +109,13 @@ public class ForwardParityTests
     {
         // Backward: y = a / 3, sum(y).Backward() → grad_a = [1/3, 1/3]
         // Forward:  t_a = [1, 1] → JVP = t_a / 3 = [1/3, 1/3]
-        var aData = NivaraColumn<float>.Create(new float[] { 12f, 15f });
+        var aData = NivaraColumn.Create(new float[] { 12f, 15f });
 
         var ra = new ReverseGradTensor<float>(aData, requiresGrad: true);
         ReverseGradOperations.Sum(ReverseGradOperations.DivideScalar(ra, 3f)).Backward();
         var expected = ra.Grad!;
 
-        var fa = new ForwardGradTensor<float>(aData, NivaraColumn<float>.Create(new float[] { 1f, 1f }));
+        var fa = new ForwardGradTensor<float>(aData, NivaraColumn.Create(new float[] { 1f, 1f }));
         var result = ForwardGradOperations.DivideScalar(fa, 3f);
 
         Assert.That(result.RequiresTangent, Is.True);
@@ -126,13 +126,13 @@ public class ForwardParityTests
     [Test]
     public void Relu_ForwardTangent_EqualsBackwardGradient()
     {
-        var xData = NivaraColumn<float>.Create(new float[] { -1f, 0f, 1f, 2f });
+        var xData = NivaraColumn.Create(new float[] { -1f, 0f, 1f, 2f });
 
         var rx = new ReverseGradTensor<float>(xData, requiresGrad: true);
         ReverseGradOperations.Sum(ReverseGradOperations.Relu(rx)).Backward();
         var expected = rx.Grad!;
 
-        var fx = new ForwardGradTensor<float>(xData, NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f, 1f }));
+        var fx = new ForwardGradTensor<float>(xData, NivaraColumn.Create(new float[] { 1f, 1f, 1f, 1f }));
         var result = ForwardGradOperations.Relu(fx);
 
         for (int i = 0; i < expected.Length; i++)
@@ -142,13 +142,13 @@ public class ForwardParityTests
     [Test]
     public void Sigmoid_ForwardTangent_EqualsBackwardGradient()
     {
-        var xData = NivaraColumn<float>.Create(new float[] { -1f, 0f, 1f });
+        var xData = NivaraColumn.Create(new float[] { -1f, 0f, 1f });
 
         var rx = new ReverseGradTensor<float>(xData, requiresGrad: true);
         ReverseGradOperations.Sum(ReverseGradOperations.Sigmoid(rx)).Backward();
         var expected = rx.Grad!;
 
-        var fx = new ForwardGradTensor<float>(xData, NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f }));
+        var fx = new ForwardGradTensor<float>(xData, NivaraColumn.Create(new float[] { 1f, 1f, 1f }));
         var result = ForwardGradOperations.Sigmoid(fx);
 
         for (int i = 0; i < expected.Length; i++)
@@ -158,13 +158,13 @@ public class ForwardParityTests
     [Test]
     public void Tanh_ForwardTangent_EqualsBackwardGradient()
     {
-        var xData = NivaraColumn<float>.Create(new float[] { -1f, 0f, 1f });
+        var xData = NivaraColumn.Create(new float[] { -1f, 0f, 1f });
 
         var rx = new ReverseGradTensor<float>(xData, requiresGrad: true);
         ReverseGradOperations.Sum(ReverseGradOperations.Tanh(rx)).Backward();
         var expected = rx.Grad!;
 
-        var fx = new ForwardGradTensor<float>(xData, NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f }));
+        var fx = new ForwardGradTensor<float>(xData, NivaraColumn.Create(new float[] { 1f, 1f, 1f }));
         var result = ForwardGradOperations.Tanh(fx);
 
         for (int i = 0; i < expected.Length; i++)
@@ -174,13 +174,13 @@ public class ForwardParityTests
     [Test]
     public void Negate_ForwardTangent_EqualsBackwardGradient()
     {
-        var xData = NivaraColumn<float>.Create(new float[] { 1f, -2f, 3f });
+        var xData = NivaraColumn.Create(new float[] { 1f, -2f, 3f });
 
         var rx = new ReverseGradTensor<float>(xData, requiresGrad: true);
         ReverseGradOperations.Sum(ReverseGradOperations.Negate(rx)).Backward();
         var expected = rx.Grad!;
 
-        var fx = new ForwardGradTensor<float>(xData, NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f }));
+        var fx = new ForwardGradTensor<float>(xData, NivaraColumn.Create(new float[] { 1f, 1f, 1f }));
         var result = ForwardGradOperations.Negate(fx);
 
         for (int i = 0; i < expected.Length; i++)
@@ -190,13 +190,13 @@ public class ForwardParityTests
     [Test]
     public void Abs_ForwardTangent_EqualsBackwardGradient()
     {
-        var xData = NivaraColumn<float>.Create(new float[] { -2f, 0f, 3f });
+        var xData = NivaraColumn.Create(new float[] { -2f, 0f, 3f });
 
         var rx = new ReverseGradTensor<float>(xData, requiresGrad: true);
         ReverseGradOperations.Sum(ReverseGradOperations.Abs(rx)).Backward();
         var expected = rx.Grad!;
 
-        var fx = new ForwardGradTensor<float>(xData, NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f }));
+        var fx = new ForwardGradTensor<float>(xData, NivaraColumn.Create(new float[] { 1f, 1f, 1f }));
         var result = ForwardGradOperations.Abs(fx);
 
         for (int i = 0; i < expected.Length; i++)
@@ -206,13 +206,13 @@ public class ForwardParityTests
     [Test]
     public void Exp_ForwardTangent_EqualsBackwardGradient()
     {
-        var xData = NivaraColumn<float>.Create(new float[] { 0f, 1f });
+        var xData = NivaraColumn.Create(new float[] { 0f, 1f });
 
         var rx = new ReverseGradTensor<float>(xData, requiresGrad: true);
         ReverseGradOperations.Sum(ReverseGradOperations.Exp(rx)).Backward();
         var expected = rx.Grad!;
 
-        var fx = new ForwardGradTensor<float>(xData, NivaraColumn<float>.Create(new float[] { 1f, 1f }));
+        var fx = new ForwardGradTensor<float>(xData, NivaraColumn.Create(new float[] { 1f, 1f }));
         var result = ForwardGradOperations.Exp(fx);
 
         for (int i = 0; i < expected.Length; i++)
@@ -222,13 +222,13 @@ public class ForwardParityTests
     [Test]
     public void Log_ForwardTangent_EqualsBackwardGradient()
     {
-        var xData = NivaraColumn<float>.Create(new float[] { 1f, 2f });
+        var xData = NivaraColumn.Create(new float[] { 1f, 2f });
 
         var rx = new ReverseGradTensor<float>(xData, requiresGrad: true);
         ReverseGradOperations.Sum(ReverseGradOperations.Log(rx)).Backward();
         var expected = rx.Grad!;
 
-        var fx = new ForwardGradTensor<float>(xData, NivaraColumn<float>.Create(new float[] { 1f, 1f }));
+        var fx = new ForwardGradTensor<float>(xData, NivaraColumn.Create(new float[] { 1f, 1f }));
         var result = ForwardGradOperations.Log(fx);
 
         for (int i = 0; i < expected.Length; i++)
@@ -240,13 +240,13 @@ public class ForwardParityTests
     {
         // Forward Sum(x) with t_x=[1,...,1]: JVP = sum(t_x) = n
         // Backward Sum(Sum(x)): grad_x = [1,...,1], sum(grad_x) = n
-        var xData = NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f });
+        var xData = NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f });
 
         var rx = new ReverseGradTensor<float>(xData, requiresGrad: true);
         ReverseGradOperations.Sum(ReverseGradOperations.Sum(rx)).Backward();
         var backSum = rx.Grad!.Sum();
 
-        var fx = new ForwardGradTensor<float>(xData, NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f, 1f }));
+        var fx = new ForwardGradTensor<float>(xData, NivaraColumn.Create(new float[] { 1f, 1f, 1f, 1f }));
         var fsum = ForwardGradOperations.Sum(fx);
 
         Assert.That(fsum.Tangent![0], Is.EqualTo(backSum).Within(1e-6f));
@@ -255,13 +255,13 @@ public class ForwardParityTests
     [Test]
     public void Mean_ForwardTangent_MatchesBackwardGradientMagnitude()
     {
-        var xData = NivaraColumn<float>.Create(new float[] { 2f, 4f, 6f, 8f });
+        var xData = NivaraColumn.Create(new float[] { 2f, 4f, 6f, 8f });
 
         var rx = new ReverseGradTensor<float>(xData, requiresGrad: true);
         ReverseGradOperations.Sum(ReverseGradOperations.Mean(rx)).Backward();
         var backSum = rx.Grad!.Sum();
 
-        var fx = new ForwardGradTensor<float>(xData, NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f, 1f }));
+        var fx = new ForwardGradTensor<float>(xData, NivaraColumn.Create(new float[] { 1f, 1f, 1f, 1f }));
         var fmean = ForwardGradOperations.Mean(fx);
 
         // Forward: JVP = sum(t_x) / n  = 4 / 4 = 1
@@ -277,9 +277,9 @@ public class ForwardParityTests
         // JVP at y = relu'(z) * (x * t_w)  where z = w*x + b
         // Backward grad_w = relu'(z) * x (via chain rule of d(sum)/dw)
         // These should match element-wise.
-        var xData = NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f });
-        var wData = NivaraColumn<float>.Create(new float[] { 0.5f, 0.5f, 0.5f });
-        var bData = NivaraColumn<float>.Create(new float[] { -1f, 0f, 1f });
+        var xData = NivaraColumn.Create(new float[] { 1f, 2f, 3f });
+        var wData = NivaraColumn.Create(new float[] { 0.5f, 0.5f, 0.5f });
+        var bData = NivaraColumn.Create(new float[] { -1f, 0f, 1f });
 
         // Backward path: sum(relu(wx + b)).Backward() → grad_w
         var rx = new ReverseGradTensor<float>(xData, requiresGrad: false);
@@ -290,7 +290,7 @@ public class ForwardParityTests
         var expectedW = rw.Grad!;
 
         // Forward path: seed tangent only on w
-        var fw = new ForwardGradTensor<float>(wData, NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f }));
+        var fw = new ForwardGradTensor<float>(wData, NivaraColumn.Create(new float[] { 1f, 1f, 1f }));
         var fx = new ForwardGradTensor<float>(xData);
         var fb = new ForwardGradTensor<float>(bData);
         var fresult = ForwardGradOperations.Relu(ForwardGradOperations.Add(ForwardGradOperations.Multiply(fx, fw), fb));
@@ -307,8 +307,8 @@ public class ForwardParityTests
         // Forward JVP (seed t_A = ones):  t_A @ B
         // Backward grad_A (via Sum backward):  ones(2,2) @ B^T = ones(2,2) @ B
         // With t_A = ones, these are equal element-wise.
-        var aData = NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f });
-        var bData = NivaraColumn<float>.Create(new float[] { 5f, 6f, 6f, 8f }); // symmetric B
+        var aData = NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f });
+        var bData = NivaraColumn.Create(new float[] { 5f, 6f, 6f, 8f }); // symmetric B
 
         // Backward
         var ra = new ReverseGradTensor<float>(aData, requiresGrad: true);
@@ -318,7 +318,7 @@ public class ForwardParityTests
         ReverseGradOperations.Sum(ReverseGradOperations.MatMul(ra, rb)).Backward();
 
         // Forward: tangent on A = ones(2x2), no tangent on B
-        var fa = new ForwardGradTensor<float>(aData, NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f, 1f }));
+        var fa = new ForwardGradTensor<float>(aData, NivaraColumn.Create(new float[] { 1f, 1f, 1f, 1f }));
         var fb = new ForwardGradTensor<float>(bData);
         fa.Reshape(2, 2);
         fb.Reshape(2, 2);
@@ -336,14 +336,14 @@ public class ForwardParityTests
     [Test]
     public void Transpose_ForwardTangent_MatchesBackwardGradient()
     {
-        var xData = NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f });
+        var xData = NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f });
 
         var rx = new ReverseGradTensor<float>(xData, requiresGrad: true);
         rx.Reshape(2, 3);
         ReverseGradOperations.Sum(ReverseGradOperations.Transpose(rx)).Backward();
         var expected = rx.Grad!;
 
-        var fx = new ForwardGradTensor<float>(xData, NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f, 1f, 1f, 1f }));
+        var fx = new ForwardGradTensor<float>(xData, NivaraColumn.Create(new float[] { 1f, 1f, 1f, 1f, 1f, 1f }));
         fx.Reshape(2, 3);
         var fresult = ForwardGradOperations.Transpose(fx);
 
@@ -362,13 +362,13 @@ public class ForwardParityTests
     [Test]
     public void DoubleType_ForwardTangent_EqualsBackwardGradient()
     {
-        var xData = NivaraColumn<double>.Create(new double[] { -2.0, 0.0, 3.0 });
+        var xData = NivaraColumn.Create(new double[] { -2.0, 0.0, 3.0 });
 
         var rx = new ReverseGradTensor<double>(xData, requiresGrad: true);
         ReverseGradOperations.Sum(ReverseGradOperations.Abs(rx)).Backward();
         var expected = rx.Grad!;
 
-        var fx = new ForwardGradTensor<double>(xData, NivaraColumn<double>.Create(new double[] { 1.0, 1.0, 1.0 }));
+        var fx = new ForwardGradTensor<double>(xData, NivaraColumn.Create(new double[] { 1.0, 1.0, 1.0 }));
         var result = ForwardGradOperations.Abs(fx);
 
         for (int i = 0; i < expected.Length; i++)
@@ -376,10 +376,10 @@ public class ForwardParityTests
     }
 
     static ForwardGradTensor<float> Fwd(float[] data, float[]? tangent = null) =>
-        new ForwardGradTensor<float>(NivaraColumn<float>.Create(data), tangent != null ? NivaraColumn<float>.Create(tangent) : null);
+        new ForwardGradTensor<float>(NivaraColumn.Create(data), tangent != null ? NivaraColumn.Create(tangent) : null);
 
     static ReverseGradTensor<float> Rev(float[] data, bool requiresGrad, int[] shape) =>
-        new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad, shape);
+        new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad, shape);
 
     static void AssertTangentEqualsGradient(ForwardGradTensor<float> fwd, NivaraColumn<float> backward, int count, string label)
     {
@@ -427,7 +427,7 @@ public class ForwardParityTests
     [Test]
     public void GeluExact_ForwardTangent_EqualsBackwardGradient()
     {
-        var xData = NivaraColumn<float>.Create(new float[] { -2f, -0.5f, 0f, 0.5f, 2f });
+        var xData = NivaraColumn.Create(new float[] { -2f, -0.5f, 0f, 0.5f, 2f });
 
         var rx = new ReverseGradTensor<float>(xData, requiresGrad: true);
         ReverseGradOperations.Sum(ReverseGradOperations.GeluExact(rx)).Backward();
@@ -442,7 +442,7 @@ public class ForwardParityTests
     [Test]
     public void Pow_ForwardTangent_EqualsBackwardGradient()
     {
-        var xData = NivaraColumn<float>.Create(new float[] { 2f, 3f, 4f });
+        var xData = NivaraColumn.Create(new float[] { 2f, 3f, 4f });
 
         var rx = new ReverseGradTensor<float>(xData, requiresGrad: true);
         ReverseGradOperations.Sum(ReverseGradOperations.Pow(rx, 2.0)).Backward();
@@ -457,7 +457,7 @@ public class ForwardParityTests
     [Test]
     public void RMSNorm_ForwardTangent_EqualsBackwardGradient()
     {
-        var xData = NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f });
+        var xData = NivaraColumn.Create(new float[] { 1f, 2f, 3f });
 
         var rx = new ReverseGradTensor<float>(xData, requiresGrad: true);
         ReverseGradOperations.Sum(ReverseGradOperations.RMSNorm(rx)).Backward();
@@ -474,7 +474,7 @@ public class ForwardParityTests
     {
         var data = new float[] { 1f, 2f, 3f, 4f };
 
-        var rx = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad: true);
+        var rx = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad: true);
         rx.Reshape(2, 2);
         ReverseGradOperations.Sum(ReverseGradOperations.PerRowRMSNorm(rx, 2, 2)).Backward();
         var expected = rx.Grad!;
@@ -491,7 +491,7 @@ public class ForwardParityTests
     {
         var data = new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f, 9f, 10f, 11f, 12f };
 
-        var rx = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad: true);
+        var rx = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad: true);
         ReverseGradOperations.Sum(ReverseGradOperations.MeanPool(rx, 2, 3)).Backward();
         var expected = rx.Grad!;
 
@@ -507,8 +507,8 @@ public class ForwardParityTests
         // f(A,B) = Sum(A @ B^T). With symmetric B and t_A = ones:
         //   Forward JVP = ones @ B^T = ones @ B
         //   Backward grad_A = ones @ B
-        var aData = NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f });
-        var bData = NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 2f, 4f, 5f, 3f, 5f, 6f });
+        var aData = NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f });
+        var bData = NivaraColumn.Create(new float[] { 1f, 2f, 3f, 2f, 4f, 5f, 3f, 5f, 6f });
 
         var ra = new ReverseGradTensor<float>(aData, requiresGrad: true);
         var rb = new ReverseGradTensor<float>(bData, requiresGrad: false);
@@ -532,8 +532,8 @@ public class ForwardParityTests
         var aData = new float[] { 1f, 2f, 3f, 4f, 5f, 6f };
         var biasData = new float[] { 10f, 20f, 30f };
 
-        var ra = new ReverseGradTensor<float>(NivaraColumn<float>.Create(aData), requiresGrad: true);
-        var rb = new ReverseGradTensor<float>(NivaraColumn<float>.Create(biasData), requiresGrad: false);
+        var ra = new ReverseGradTensor<float>(NivaraColumn.Create(aData), requiresGrad: true);
+        var rb = new ReverseGradTensor<float>(NivaraColumn.Create(biasData), requiresGrad: false);
         ra.Reshape(2, 3);
         ReverseGradOperations.Sum(ReverseGradOperations.AddBias(ra, rb)).Backward();
         var expected = ra.Grad!;
@@ -552,8 +552,8 @@ public class ForwardParityTests
         var inputData = new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f };
         var scaleData = new float[] { 2f, 3f };
 
-        var ri = new ReverseGradTensor<float>(NivaraColumn<float>.Create(inputData), true, new[] { 2, 2, 2 });
-        var rs = new ReverseGradTensor<float>(NivaraColumn<float>.Create(scaleData), false);
+        var ri = new ReverseGradTensor<float>(NivaraColumn.Create(inputData), true, new[] { 2, 2, 2 });
+        var rs = new ReverseGradTensor<float>(NivaraColumn.Create(scaleData), false);
         ReverseGradOperations.Sum(ReverseGradOperations.BroadcastMultiply(ri, rs)).Backward();
         var expected = ri.Grad!;
 
@@ -570,8 +570,8 @@ public class ForwardParityTests
         var inputData = new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f };
         var biasData = new float[] { 2f, 3f };
 
-        var ri = new ReverseGradTensor<float>(NivaraColumn<float>.Create(inputData), true, new[] { 2, 2, 2 });
-        var rb = new ReverseGradTensor<float>(NivaraColumn<float>.Create(biasData), false);
+        var ri = new ReverseGradTensor<float>(NivaraColumn.Create(inputData), true, new[] { 2, 2, 2 });
+        var rb = new ReverseGradTensor<float>(NivaraColumn.Create(biasData), false);
         ReverseGradOperations.Sum(ReverseGradOperations.BroadcastAdd(ri, rb)).Backward();
         var expected = ri.Grad!;
 
@@ -587,7 +587,7 @@ public class ForwardParityTests
     {
         var data = new float[] { 1f, 2f, 3f, 4f, 5f, 6f };
 
-        var rx = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad: true);
+        var rx = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad: true);
         rx.Reshape(1, 6);
         ReverseGradOperations.Sum(ReverseGradOperations.Slice(rx, 1, 3)).Backward();
         var expected = rx.Grad!;
@@ -605,8 +605,8 @@ public class ForwardParityTests
         var aData = new float[] { 1f, 2f, 3f };
         var bData = new float[] { 4f, 5f };
 
-        var ra = new ReverseGradTensor<float>(NivaraColumn<float>.Create(aData), requiresGrad: true);
-        var rb = new ReverseGradTensor<float>(NivaraColumn<float>.Create(bData), requiresGrad: true);
+        var ra = new ReverseGradTensor<float>(NivaraColumn.Create(aData), requiresGrad: true);
+        var rb = new ReverseGradTensor<float>(NivaraColumn.Create(bData), requiresGrad: true);
         ReverseGradOperations.Sum(ReverseGradOperations.Concat(new[] { ra, rb })).Backward();
         var gradA = ra.Grad!;
         var gradB = rb.Grad!;
@@ -626,7 +626,7 @@ public class ForwardParityTests
     {
         var data = new float[] { 1f, 2f, 3f, 4f, 5f, 6f };
 
-        var rx = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad: true);
+        var rx = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad: true);
         rx.Reshape(3, 2);
         ReverseGradOperations.Sum(ReverseGradOperations.Gather(rx, new[] { 2, 0 })).Backward();
         var expected = rx.Grad!;
@@ -644,9 +644,9 @@ public class ForwardParityTests
         var weightData = new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f, 9f, 10f, 11f, 12f };
         var indexData = new float[] { 0f, 2f, 3f, 1f };
 
-        var rw = new ReverseGradTensor<float>(NivaraColumn<float>.Create(weightData), requiresGrad: true);
+        var rw = new ReverseGradTensor<float>(NivaraColumn.Create(weightData), requiresGrad: true);
         rw.Reshape(4, 3);
-        var ri = new ReverseGradTensor<float>(NivaraColumn<float>.Create(indexData), requiresGrad: false);
+        var ri = new ReverseGradTensor<float>(NivaraColumn.Create(indexData), requiresGrad: false);
         ri.Reshape(2, 2);
         ReverseGradOperations.Sum(ReverseGradOperations.SparseEmbeddingBag(rw, ri)).Backward();
         var expected = rw.Grad!;
@@ -665,7 +665,7 @@ public class ForwardParityTests
     {
         var xData = new float[] { -2f, -0.5f, 0f, 0.5f, 2f };
 
-        var rx = new ReverseGradTensor<float>(NivaraColumn<float>.Create(xData), requiresGrad: true);
+        var rx = new ReverseGradTensor<float>(NivaraColumn.Create(xData), requiresGrad: true);
         ReverseGradOperations.Sum(ReverseGradOperations.Silu(rx)).Backward();
         var expected = rx.Grad!;
 
@@ -680,7 +680,7 @@ public class ForwardParityTests
     {
         var data = new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f };
 
-        var rx = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad: true);
+        var rx = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad: true);
         rx.Reshape(2, 4);
         ReverseGradOperations.Sum(ReverseGradOperations.GqaRepeatKV(rx, 4, 2)).Backward();
         var expected = rx.Grad!;

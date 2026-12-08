@@ -19,7 +19,7 @@ public class TensorInteropTests
     {
         // Arrange
         var data = new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f };
-        using var series = NivaraSeries<float>.Create(data);
+        using var series = NivaraSeries.Create(data);
 
         // Act
         var tensor = series.ToTensor();
@@ -38,7 +38,7 @@ public class TensorInteropTests
     public void ToTensor_WithEmptySeries_ReturnsEmptyTensor()
     {
         // Arrange
-        using var series = NivaraSeries<int>.Create(Array.Empty<int>());
+        using var series = NivaraSeries.Create(Array.Empty<int>());
 
         // Act
         var tensor = series.ToTensor();
@@ -52,7 +52,7 @@ public class TensorInteropTests
     public void ToTensor_WithNullValues_Throws()
     {
         // Arrange
-        var column = NivaraColumnFactory.CreateFromNullable(new float?[] { 1.0f, null, 3.0f });
+        var column = NivaraColumn.CreateFromNullable(new float?[] { 1.0f, null, 3.0f });
         using var series = new NivaraSeries<float>(column);
 
         // Act & Assert
@@ -64,7 +64,7 @@ public class TensorInteropTests
     public void ToTensor_WithNullReplacement_ReplacesOnlyNullPositions()
     {
         // Arrange
-        var column = NivaraColumnFactory.CreateFromNullable(new float?[] { 1.0f, null, 3.0f });
+        var column = NivaraColumn.CreateFromNullable(new float?[] { 1.0f, null, 3.0f });
         using var series = new NivaraSeries<float>(column);
 
         // Act
@@ -81,7 +81,7 @@ public class TensorInteropTests
     [Test]
     public void ColumnToNullableTensor_WithNoNulls_ReturnsNullMaskAsNull()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
 
         var nullableTensor = column.ToNullableTensor();
 
@@ -95,7 +95,7 @@ public class TensorInteropTests
     [Test]
     public void SeriesToNullableTensor_WithNulls_PreservesMask()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new float?[] { 1.0f, null, 3.0f });
+        var column = NivaraColumn.CreateFromNullable(new float?[] { 1.0f, null, 3.0f });
         using var series = new NivaraSeries<float>(column);
 
         var nullableTensor = series.ToNullableTensor();
@@ -163,7 +163,7 @@ public class TensorInteropTests
     {
         // Arrange
         var data = new int[] { 10, 20, 30, 40 };
-        using var series = NivaraSeries<int>.Create(data);
+        using var series = NivaraSeries.Create(data);
 
         // Act
         var tensorSpan = series.ToTensorSpan();
@@ -182,7 +182,7 @@ public class TensorInteropTests
     public void ToTensorSpan_WithEmptySeries_ReturnsEmptyTensorSpan()
     {
         // Arrange
-        using var series = NivaraSeries<double>.Create(Array.Empty<double>());
+        using var series = NivaraSeries.Create(Array.Empty<double>());
 
         // Act
         var tensorSpan = series.ToTensorSpan();
@@ -239,7 +239,7 @@ public class TensorInteropTests
     {
         // Arrange
         var originalData = new float[] { 1.1f, 2.2f, 3.3f, 4.4f, 5.5f };
-        using var originalSeries = NivaraSeries<float>.Create(originalData);
+        using var originalSeries = NivaraSeries.Create(originalData);
 
         // Act
         var tensor = originalSeries.ToTensor();
@@ -260,7 +260,7 @@ public class TensorInteropTests
     {
         // Arrange
         var originalData = new double[] { 1.0, 2.0, 3.0, 4.0 };
-        using var originalSeries = NivaraSeries<double>.Create(originalData);
+        using var originalSeries = NivaraSeries.Create(originalData);
 
         // Act
         var tensorSpan = originalSeries.ToTensorSpan();
@@ -294,7 +294,7 @@ public class TensorInteropTests
     {
         // Create test data based on type
         var testData = CreateTestData<T>();
-        using var originalSeries = NivaraSeries<T>.Create(testData);
+        using var originalSeries = NivaraSeries.Create(testData);
 
         // Test tensor round-trip
         var tensor = originalSeries.ToTensor();
@@ -336,9 +336,9 @@ public class TensorInteropTests
 
         var columns = new[]
         {
-            ("Col1", (IColumn)NivaraColumn<float>.Create(col1Data)),
-            ("Col2", (IColumn)NivaraColumn<float>.Create(col2Data)),
-            ("Col3", (IColumn)NivaraColumn<float>.Create(col3Data))
+            ("Col1", (IColumn)NivaraColumn.Create(col1Data)),
+            ("Col2", (IColumn)NivaraColumn.Create(col2Data)),
+            ("Col3", (IColumn)NivaraColumn.Create(col3Data))
         };
 
         using var frame = new NivaraFrame(columns);
@@ -423,8 +423,8 @@ public class TensorInteropTests
     {
         using var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<float>.Create(new[] { 1.0f, 3.0f })),
-            ("B", (IColumn)NivaraColumnFactory.CreateFromNullable(new float?[] { null, 4.0f })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 1.0f, 3.0f })),
+            ("B", (IColumn)NivaraColumn.CreateFromNullable(new float?[] { null, 4.0f })),
         });
 
         var nullableTensor = frame.ToNullableTensor<float>();
@@ -447,8 +447,8 @@ public class TensorInteropTests
     {
         using var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<int>.Create(new[] { 1, 3 })),
-            ("B", (IColumn)NivaraColumn<int>.Create(new[] { 2, 4 })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 1, 3 })),
+            ("B", (IColumn)NivaraColumn.Create(new[] { 2, 4 })),
         });
 
         var nullableTensor = frame.ToNullableTensor<int>();
@@ -567,7 +567,7 @@ public class TensorInteropTests
     {
         // Arrange
         var data = new int[] { 1, 2, 3, 4, 5, 6 };
-        using var series = NivaraSeries<int>.Create(data);
+        using var series = NivaraSeries.Create(data);
 
         // Act
         var tensor = series.ReshapeToTensor(2, 3);
@@ -591,7 +591,7 @@ public class TensorInteropTests
     {
         // Arrange
         var data = new float[] { 1.0f, 2.0f, 3.0f };
-        using var series = NivaraSeries<float>.Create(data);
+        using var series = NivaraSeries.Create(data);
 
         // Act & Assert
         var ex = Assert.Throws<ArgumentException>(() => series.ReshapeToTensor(2, 2)); // 4 elements needed, only 3 available
@@ -648,9 +648,9 @@ public class TensorInteropTests
     public void ToBatchTensors_WithMultipleSeries_ReturnsCorrectTensors()
     {
         // Arrange
-        var series1 = NivaraSeries<float>.Create(new float[] { 1.0f, 2.0f });
-        var series2 = NivaraSeries<float>.Create(new float[] { 3.0f, 4.0f });
-        var series3 = NivaraSeries<float>.Create(new float[] { 5.0f, 6.0f });
+        var series1 = NivaraSeries.Create(new float[] { 1.0f, 2.0f });
+        var series2 = NivaraSeries.Create(new float[] { 3.0f, 4.0f });
+        var series3 = NivaraSeries.Create(new float[] { 5.0f, 6.0f });
         var seriesArray = new[] { series1, series2, series3 };
 
         try
@@ -736,7 +736,7 @@ public class TensorInteropTests
     public void ArgSortDescending_ReturnsStableIndicesWithNullsLast()
     {
         // Arrange
-        var column = NivaraColumnFactory.CreateFromNullable(new float?[] { 0.5f, null, 0.9f, 0.9f, 0.1f });
+        var column = NivaraColumn.CreateFromNullable(new float?[] { 0.5f, null, 0.9f, 0.9f, 0.1f });
         using var series = new NivaraSeries<float>(column);
 
         // Act
@@ -755,7 +755,7 @@ public class TensorInteropTests
     {
         var data = new float[] { 0.5f, 0.9f, 0.1f, 0.7f };
         var labels = new[] { "A", "B", "C", "D" };
-        using var series = NivaraSeries<float>.Create(data, labels);
+        using var series = NivaraSeries.Create(data, labels);
 
         var result = series.TopKDescending(2);
 
@@ -770,7 +770,7 @@ public class TensorInteropTests
     public void TopKDescending_WithPositionalIndex_ReturnsStringifiedPositionLabels()
     {
         var data = new float[] { 0.5f, 0.9f, 0.1f, 0.7f };
-        using var series = NivaraSeries<float>.Create(data);
+        using var series = NivaraSeries.Create(data);
 
         var result = series.TopKDescending(2);
 
@@ -784,7 +784,7 @@ public class TensorInteropTests
     [Test]
     public void TopKDescending_WithCountZero_ReturnsEmpty()
     {
-        using var series = NivaraSeries<float>.Create(new[] { 1.0f, 2.0f });
+        using var series = NivaraSeries.Create(new[] { 1.0f, 2.0f });
 
         var result = series.TopKDescending(0);
 
@@ -794,7 +794,7 @@ public class TensorInteropTests
     [Test]
     public void TopKDescending_WithNegativeCount_Throws()
     {
-        using var series = NivaraSeries<float>.Create(new[] { 1.0f, 2.0f });
+        using var series = NivaraSeries.Create(new[] { 1.0f, 2.0f });
 
         Assert.Throws<ArgumentOutOfRangeException>(() => series.TopKDescending(-1));
     }
@@ -803,7 +803,7 @@ public class TensorInteropTests
     public void TopKDescending_WithCountLargerThanLength_ReturnsAll()
     {
         var data = new float[] { 0.5f, 0.9f };
-        using var series = NivaraSeries<float>.Create(data);
+        using var series = NivaraSeries.Create(data);
 
         var result = series.TopKDescending(10);
 
@@ -813,7 +813,7 @@ public class TensorInteropTests
     [Test]
     public void TopKDescending_WithCountLargerThanNonNullCount_ExcludesNulls()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new float?[] { 0.5f, null, 0.9f, null, 0.7f });
+        var column = NivaraColumn.CreateFromNullable(new float?[] { 0.5f, null, 0.9f, null, 0.7f });
         using var series = new NivaraSeries<float>(column);
 
         var result = series.TopKDescending(10);
@@ -825,7 +825,7 @@ public class TensorInteropTests
     [Test]
     public void TopKDescending_HeapPath_ExcludesNullsAndPreservesStableTieOrder()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new float?[]
+        var column = NivaraColumn.CreateFromNullable(new float?[]
         {
             0.1f, 0.2f, 0.3f, 0.4f, 0.95f,
             null, 0.5f, 0.6f, 0.7f, 0.8f,
@@ -833,7 +833,7 @@ public class TensorInteropTests
             0.5f, 0.6f, 0.7f, 0.8f, 0.9f
         });
         var labels = Enumerable.Range(0, 20).Select(i => $"L{i}").Cast<object>().ToArray();
-        using var series = new NivaraSeries<float>(column, NivaraColumn<object>.Create(labels));
+        using var series = new NivaraSeries<float>(column, NivaraColumn.Create(labels));
 
         var result = series.TopKDescending(2);
 
@@ -857,12 +857,12 @@ public class TensorInteropTests
     [Test]
     public void RankingWorkflow_CosineSimilarityThenArgSort_ReturnsCorrectOrder()
     {
-        using var user = NivaraSeries<float>.Create(new[] { 0.8f, 0.1f, 0.6f, 0.3f });
+        using var user = NivaraSeries.Create(new[] { 0.8f, 0.1f, 0.6f, 0.3f });
         using var products = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<float>.Create(new[] { 0.9f, 0.2f, 0.5f, 0.4f })),
-            ("B", (IColumn)NivaraColumn<float>.Create(new[] { 0.1f, 0.9f, 0.2f, 0.7f })),
-            ("C", (IColumn)NivaraColumn<float>.Create(new[] { 0.7f, 0.1f, 0.8f, 0.2f })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 0.9f, 0.2f, 0.5f, 0.4f })),
+            ("B", (IColumn)NivaraColumn.Create(new[] { 0.1f, 0.9f, 0.2f, 0.7f })),
+            ("C", (IColumn)NivaraColumn.Create(new[] { 0.7f, 0.1f, 0.8f, 0.2f })),
         });
 
         var userSpan = user.Values.AsSpan();
@@ -870,7 +870,7 @@ public class TensorInteropTests
         for (int i = 0; i < products.ColumnCount; i++)
             scores[i] = TensorPrimitives.CosineSimilarity(
                 products.GetColumn<float>(products.ColumnNames[i]).AsSpan(), userSpan);
-        using var scoresSeries = NivaraSeries<float>.Create(scores);
+        using var scoresSeries = NivaraSeries.Create(scores);
 
         var ranking = scoresSeries.ArgSortDescending();
 
@@ -883,12 +883,12 @@ public class TensorInteropTests
     [Test]
     public void RankingWorkflow_CosineSimilarityThenTopK_ReturnsLabeledResults()
     {
-        using var user = NivaraSeries<float>.Create(new[] { 0.8f, 0.1f, 0.6f, 0.3f });
+        using var user = NivaraSeries.Create(new[] { 0.8f, 0.1f, 0.6f, 0.3f });
         using var products = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<float>.Create(new[] { 0.9f, 0.2f, 0.5f, 0.4f })),
-            ("B", (IColumn)NivaraColumn<float>.Create(new[] { 0.1f, 0.9f, 0.2f, 0.7f })),
-            ("C", (IColumn)NivaraColumn<float>.Create(new[] { 0.7f, 0.1f, 0.8f, 0.2f })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 0.9f, 0.2f, 0.5f, 0.4f })),
+            ("B", (IColumn)NivaraColumn.Create(new[] { 0.1f, 0.9f, 0.2f, 0.7f })),
+            ("C", (IColumn)NivaraColumn.Create(new[] { 0.7f, 0.1f, 0.8f, 0.2f })),
         });
 
         var userSpan = user.Values.AsSpan();
@@ -896,7 +896,7 @@ public class TensorInteropTests
         for (int i = 0; i < products.ColumnCount; i++)
             scores[i] = TensorPrimitives.CosineSimilarity(
                 products.GetColumn<float>(products.ColumnNames[i]).AsSpan(), userSpan);
-        using var scoresSeries = NivaraSeries<float>.Create(scores, products.ColumnNames.ToArray());
+        using var scoresSeries = NivaraSeries.Create(scores, products.ColumnNames.ToArray());
 
         var top2 = scoresSeries.TopKDescending(2);
 
@@ -924,7 +924,7 @@ public class TensorInteropTests
     {
         // Arrange
         var data = new float[] { 1.0f, 2.0f };
-        using var series = NivaraSeries<float>.Create(data);
+        using var series = NivaraSeries.Create(data);
 
         // Act & Assert
         var ex = Assert.Throws<ArgumentException>(() => series.ReshapeToTensor());
@@ -936,7 +936,7 @@ public class TensorInteropTests
     {
         // Arrange
         var data = new int[] { 1, 2, 3 };
-        var series = NivaraSeries<int>.Create(data);
+        var series = NivaraSeries.Create(data);
         series.Dispose();
 
         // Act & Assert
@@ -959,7 +959,7 @@ public class TensorInteropTests
 
         // Arrange
         var largeData = Enumerable.Range(0, 100000).Select(i => (float)i).ToArray();
-        using var series = NivaraSeries<float>.Create(largeData);
+        using var series = NivaraSeries.Create(largeData);
 
         // Act & Assert - Should complete quickly without throwing
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();

@@ -9,8 +9,8 @@ public class ConfusionMatrixFrameTests
     [Test]
     public void ConfusionMatrixFrame_TwoClasses_BuildsPredictedRowsAndActualColumns()
     {
-        var predicted = NivaraColumn<int>.Create(new[] { 0, 0, 1, 1, 1 });
-        var actual = NivaraColumn<int>.Create(new[] { 0, 1, 0, 1, 1 });
+        var predicted = NivaraColumn.Create(new[] { 0, 0, 1, 1, 1 });
+        var actual = NivaraColumn.Create(new[] { 0, 1, 0, 1, 1 });
 
         var frame = NivaraMetrics.ConfusionMatrixFrame(predicted, actual);
 
@@ -36,8 +36,8 @@ public class ConfusionMatrixFrameTests
     [Test]
     public void ConfusionMatrixFrame_ImbalancedStrings_OrdersClassesOrdinally()
     {
-        var predicted = NivaraColumn<string>.Create(new[] { "b", "b", "b", "b", "b", "b", "b", "b", "b", "b" });
-        var actual = NivaraColumn<string>.Create(new[] { "b", "b", "b", "b", "b", "b", "b", "b", "b", "a" });
+        var predicted = NivaraColumn.Create(new[] { "b", "b", "b", "b", "b", "b", "b", "b", "b", "b" });
+        var actual = NivaraColumn.Create(new[] { "b", "b", "b", "b", "b", "b", "b", "b", "b", "a" });
 
         var frame = NivaraMetrics.ConfusionMatrixFrame(predicted, actual);
 
@@ -58,8 +58,8 @@ public class ConfusionMatrixFrameTests
         var values = new[] { "Correct", "Predicted", "Support", "Correct" };
 
         var frame = NivaraMetrics.ConfusionMatrixFrame(
-            NivaraColumn<string>.Create(values),
-            NivaraColumn<string>.Create(values));
+            NivaraColumn.Create(values),
+            NivaraColumn.Create(values));
 
         Assert.That(frame.ColumnNames, Is.EqualTo(new[]
         {
@@ -81,8 +81,8 @@ public class ConfusionMatrixFrameTests
     [Test]
     public void ConfusionMatrixFrame_LabelsDifferingOnlyByCase_Throws()
     {
-        var predicted = NivaraColumn<string>.Create(new[] { "a", "A" });
-        var actual = NivaraColumn<string>.Create(new[] { "a", "A" });
+        var predicted = NivaraColumn.Create(new[] { "a", "A" });
+        var actual = NivaraColumn.Create(new[] { "a", "A" });
 
         var exception = Assert.Throws<ArgumentException>(() => NivaraMetrics.ConfusionMatrixFrame(predicted, actual));
 
@@ -92,8 +92,8 @@ public class ConfusionMatrixFrameTests
     [Test]
     public void ConfusionMatrixFrame_DifferentElementTypes_Throws()
     {
-        var predicted = NivaraColumn<int>.Create(new[] { 1, 2 });
-        var actual = NivaraColumn<long>.Create(new[] { 1L, 2L });
+        var predicted = NivaraColumn.Create(new[] { 1, 2 });
+        var actual = NivaraColumn.Create(new[] { 1L, 2L });
 
         var exception = Assert.Throws<ArgumentException>(() => NivaraMetrics.ConfusionMatrixFrame(predicted, actual));
 
@@ -103,8 +103,8 @@ public class ConfusionMatrixFrameTests
     [Test]
     public void ConfusionMatrixFrame_NonComparableLabelType_Throws()
     {
-        var predicted = NivaraColumn<object>.Create(new[] { new object(), new object() });
-        var actual = NivaraColumn<object>.Create(new[] { new object(), new object() });
+        var predicted = NivaraColumn.Create(new[] { new object(), new object() });
+        var actual = NivaraColumn.Create(new[] { new object(), new object() });
 
         var exception = Assert.Throws<ArgumentException>(() => NivaraMetrics.ConfusionMatrixFrame(predicted, actual));
 
@@ -114,8 +114,8 @@ public class ConfusionMatrixFrameTests
     [Test]
     public void ConfusionMatrixFrame_LengthMismatch_Throws()
     {
-        var predicted = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var actual = NivaraColumn<int>.Create(new[] { 1, 2 });
+        var predicted = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var actual = NivaraColumn.Create(new[] { 1, 2 });
 
         var exception = Assert.Throws<ArgumentException>(() => NivaraMetrics.ConfusionMatrixFrame(predicted, actual));
 
@@ -125,7 +125,7 @@ public class ConfusionMatrixFrameTests
     [Test]
     public void ConfusionMatrixFrame_NullColumn_Throws()
     {
-        var actual = NivaraColumn<int>.Create(new[] { 1, 2 });
+        var actual = NivaraColumn.Create(new[] { 1, 2 });
 
         Assert.Throws<ArgumentNullException>(() => NivaraMetrics.ConfusionMatrixFrame(null!, actual));
         Assert.Throws<ArgumentNullException>(() => NivaraMetrics.ConfusionMatrixFrame(actual, null!));
@@ -134,8 +134,8 @@ public class ConfusionMatrixFrameTests
     [Test]
     public void ConfusionMatrixFrame_DoubleNaNLabel_BecomesActualNaNClass()
     {
-        var predicted = NivaraColumn<double>.Create(new[] { double.NaN, 1.0 });
-        var actual = NivaraColumn<double>.Create(new[] { double.NaN, 1.0 });
+        var predicted = NivaraColumn.Create(new[] { double.NaN, 1.0 });
+        var actual = NivaraColumn.Create(new[] { double.NaN, 1.0 });
 
         var frame = NivaraMetrics.ConfusionMatrixFrame(predicted, actual);
 

@@ -13,8 +13,8 @@ public class NivaraFrameSortingTests
     public void ReorderByIndices_WithValidIndices_ShouldReorderRows()
     {
         // Arrange
-        var numbers = NivaraColumn<int>.Create(new[] { 10, 20, 30 });
-        var letters = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var numbers = NivaraColumn.Create(new[] { 10, 20, 30 });
+        var letters = NivaraColumn.Create(new[] { "a", "b", "c" });
         var frame = NivaraFrame.Create(("Numbers", numbers), ("Letters", letters));
 
         var indices = new[] { 2, 0, 1 }; // Reorder to: 30,c -> 10,a -> 20,b
@@ -37,8 +37,8 @@ public class NivaraFrameSortingTests
     public void ReorderByIndices_WithIdentityIndices_ShouldReturnEquivalentFrame()
     {
         // Arrange
-        var numbers = NivaraColumn<int>.Create(new[] { 10, 20, 30 });
-        var letters = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var numbers = NivaraColumn.Create(new[] { 10, 20, 30 });
+        var letters = NivaraColumn.Create(new[] { "a", "b", "c" });
         var frame = NivaraFrame.Create(("Numbers", numbers), ("Letters", letters));
 
         var indices = new[] { 0, 1, 2 }; // Identity order
@@ -61,7 +61,7 @@ public class NivaraFrameSortingTests
     public void ReorderByIndices_WithNullIndices_ShouldThrowArgumentNullException()
     {
         // Arrange
-        var numbers = NivaraColumn<int>.Create(new[] { 10, 20, 30 });
+        var numbers = NivaraColumn.Create(new[] { 10, 20, 30 });
         var frame = NivaraFrame.Create(("Numbers", numbers));
 
         // Act & Assert
@@ -72,7 +72,7 @@ public class NivaraFrameSortingTests
     public void ReorderByIndices_WithWrongLength_ShouldThrowArgumentException()
     {
         // Arrange
-        var numbers = NivaraColumn<int>.Create(new[] { 10, 20, 30 });
+        var numbers = NivaraColumn.Create(new[] { 10, 20, 30 });
         var frame = NivaraFrame.Create(("Numbers", numbers));
 
         var wrongLengthIndices = new[] { 0, 1 }; // Should be length 3
@@ -86,7 +86,7 @@ public class NivaraFrameSortingTests
     public void ReorderByIndices_WithOutOfBoundsIndices_ShouldThrowArgumentException()
     {
         // Arrange
-        var numbers = NivaraColumn<int>.Create(new[] { 10, 20, 30 });
+        var numbers = NivaraColumn.Create(new[] { 10, 20, 30 });
         var frame = NivaraFrame.Create(("Numbers", numbers));
 
         var outOfBoundsIndices = new[] { 0, 1, 5 }; // Index 5 is out of bounds
@@ -100,7 +100,7 @@ public class NivaraFrameSortingTests
     public void ReorderByIndices_WithNegativeIndices_ShouldThrowArgumentException()
     {
         // Arrange
-        var numbers = NivaraColumn<int>.Create(new[] { 10, 20, 30 });
+        var numbers = NivaraColumn.Create(new[] { 10, 20, 30 });
         var frame = NivaraFrame.Create(("Numbers", numbers));
 
         var negativeIndices = new[] { 0, -1, 2 }; // Index -1 is invalid
@@ -114,8 +114,8 @@ public class NivaraFrameSortingTests
     public void ReorderByIndices_WithDuplicateIndices_ShouldDuplicateRows()
     {
         // Arrange
-        var numbers = NivaraColumn<int>.Create(new[] { 10, 20, 30 });
-        var letters = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var numbers = NivaraColumn.Create(new[] { 10, 20, 30 });
+        var letters = NivaraColumn.Create(new[] { "a", "b", "c" });
         var frame = NivaraFrame.Create(("Numbers", numbers), ("Letters", letters));
 
         var duplicateIndices = new[] { 0, 0, 1 }; // Duplicate first row
@@ -137,8 +137,8 @@ public class NivaraFrameSortingTests
     public void ReorderByIndices_WithNullableColumns_ShouldPreserveNulls()
     {
         // Arrange
-        var nullableNumbers = NivaraColumnFactory.CreateFromNullable(new int?[] { 10, null, 30 });
-        var letters = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var nullableNumbers = NivaraColumn.CreateFromNullable(new int?[] { 10, null, 30 });
+        var letters = NivaraColumn.Create(new[] { "a", "b", "c" });
         var frame = NivaraFrame.Create(("Numbers", nullableNumbers), ("Letters", letters));
 
         var indices = new[] { 1, 2, 0 }; // Reorder to: null,b -> 30,c -> 10,a
@@ -161,11 +161,11 @@ public class NivaraFrameSortingTests
     public void ReorderByIndices_WithMixedTypes_ShouldHandleAllTypes()
     {
         // Arrange
-        var integers = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var doubles = NivaraColumn<double>.Create(new[] { 1.1, 2.2, 3.3 });
-        var strings = NivaraColumn<string>.Create(new[] { "one", "two", "three" });
-        var booleans = NivaraColumn<bool>.Create(new[] { true, false, true });
-        var dates = NivaraColumn<DateTime>.Create(new[] {
+        var integers = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var doubles = NivaraColumn.Create(new[] { 1.1, 2.2, 3.3 });
+        var strings = NivaraColumn.Create(new[] { "one", "two", "three" });
+        var booleans = NivaraColumn.Create(new[] { true, false, true });
+        var dates = NivaraColumn.Create(new[] {
             new DateTime(2023, 1, 1),
             new DateTime(2023, 2, 1),
             new DateTime(2023, 3, 1)
@@ -200,7 +200,7 @@ public class NivaraFrameSortingTests
     public void ReorderByIndices_WithEmptyFrame_ShouldHandleGracefully()
     {
         // Arrange
-        var emptyNumbers = NivaraColumn<int>.Create(Array.Empty<int>());
+        var emptyNumbers = NivaraColumn.Create(Array.Empty<int>());
         var frame = NivaraFrame.Create(("Numbers", emptyNumbers));
 
         var emptyIndices = Array.Empty<int>();
@@ -218,8 +218,8 @@ public class NivaraFrameSortingTests
     public void ReorderByIndices_WithSingleRow_ShouldReturnSameData()
     {
         // Arrange
-        var numbers = NivaraColumn<int>.Create(new[] { 42 });
-        var letters = NivaraColumn<string>.Create(new[] { "answer" });
+        var numbers = NivaraColumn.Create(new[] { 42 });
+        var letters = NivaraColumn.Create(new[] { "answer" });
         var frame = NivaraFrame.Create(("Numbers", numbers), ("Letters", letters));
 
         var indices = new[] { 0 };
@@ -237,8 +237,8 @@ public class NivaraFrameSortingTests
     public void ThenBy_AfterOrderBy_SortsByPrimaryThenSecondary()
     {
         // Arrange
-        var names = NivaraColumn<string>.Create(new[] { "b", "a", "b", "a", "b" });
-        var ages = NivaraColumn<int>.Create(new[] { 30, 20, 10, 40, 25 });
+        var names = NivaraColumn.Create(new[] { "b", "a", "b", "a", "b" });
+        var ages = NivaraColumn.Create(new[] { 30, 20, 10, 40, 25 });
         var frame = NivaraFrame.Create(("Name", names), ("Age", ages));
 
         // Act
@@ -254,8 +254,8 @@ public class NivaraFrameSortingTests
     public void ThenByDescending_AfterOrderBy_SortsByPrimaryThenSecondaryDescending()
     {
         // Arrange
-        var names = NivaraColumn<string>.Create(new[] { "b", "a", "b", "a", "b" });
-        var ages = NivaraColumn<int>.Create(new[] { 30, 20, 10, 40, 25 });
+        var names = NivaraColumn.Create(new[] { "b", "a", "b", "a", "b" });
+        var ages = NivaraColumn.Create(new[] { 30, 20, 10, 40, 25 });
         var frame = NivaraFrame.Create(("Name", names), ("Age", ages));
 
         // Act
@@ -271,7 +271,7 @@ public class NivaraFrameSortingTests
     public void ThenBy_WithoutPriorOrderBy_SortsBySingleKey()
     {
         // Arrange
-        var values = NivaraColumn<int>.Create(new[] { 2, 1, 3 });
+        var values = NivaraColumn.Create(new[] { 2, 1, 3 });
         var frame = NivaraFrame.Create(("Val", values));
 
         // Act
@@ -285,8 +285,8 @@ public class NivaraFrameSortingTests
     public void ThenBy_AfterOrderBy_MatchesMultiKeySortKeyOrdering()
     {
         // Arrange
-        var names = NivaraColumn<string>.Create(new[] { "b", "a", "b", "a", "b" });
-        var ages = NivaraColumn<int>.Create(new[] { 30, 20, 10, 40, 25 });
+        var names = NivaraColumn.Create(new[] { "b", "a", "b", "a", "b" });
+        var ages = NivaraColumn.Create(new[] { 30, 20, 10, 40, 25 });
         var frame = NivaraFrame.Create(("Name", names), ("Age", ages));
 
         // Act
@@ -302,8 +302,8 @@ public class NivaraFrameSortingTests
     public void ThenBy_AfterOrderBy_WithNulls_PlacesNullsLast()
     {
         // Arrange
-        var names = NivaraColumn<string>.Create(new[] { "a", "a", "b", "b" });
-        var values = NivaraColumnFactory.CreateFromNullable(new int?[] { 2, null, 1, null });
+        var names = NivaraColumn.Create(new[] { "a", "a", "b", "b" });
+        var values = NivaraColumn.CreateFromNullable(new int?[] { 2, null, 1, null });
         var frame = NivaraFrame.Create(("Name", names), ("Val", values));
 
         // Act

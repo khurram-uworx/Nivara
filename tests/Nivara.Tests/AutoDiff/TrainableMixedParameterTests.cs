@@ -177,7 +177,7 @@ public class TrainableMixedParameterTests
         var optimizer = new SGD<float>(0.1f);
         optimizer.AddParameterGroup(module.GetParameters().Values);
 
-        master.Tensor.Grad = NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f, 1f });
+        master.Tensor.Grad = NivaraColumn.Create(new float[] { 1f, 1f, 1f, 1f });
         optimizer.Step();
         optimizer.ZeroGrad();
 
@@ -198,7 +198,7 @@ public class TrainableMixedParameterTests
         var optimizer = new SGD<float>(0.1f);
         optimizer.AddParameterGroup(module.GetParameters().Values);
 
-        master.Tensor.Grad = NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f });
+        master.Tensor.Grad = NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f });
         optimizer.Step();
 
         for (int i = 0; i < master.Length; i++)
@@ -223,7 +223,7 @@ public class TrainableMixedParameterTests
         var optimizer = new Adam<float>(0.01f);
         optimizer.AddParameterGroup(module.GetParameters().Values);
 
-        master.Tensor.Grad = NivaraColumn<float>.Create(new float[] { 0.1f, 0.1f, 0.1f, 0.1f });
+        master.Tensor.Grad = NivaraColumn.Create(new float[] { 0.1f, 0.1f, 0.1f, 0.1f });
         optimizer.Step();
 
         Assert.That(master.Tensor[0], Is.LessThan(1f));
@@ -247,7 +247,7 @@ public class TrainableMixedParameterTests
         var optimizer = new AdamW<float>(0.01f);
         optimizer.AddParameterGroup(module.GetParameters().Values);
 
-        master.Tensor.Grad = NivaraColumn<float>.Create(new float[] { 0.1f, 0.1f, 0.1f, 0.1f });
+        master.Tensor.Grad = NivaraColumn.Create(new float[] { 0.1f, 0.1f, 0.1f, 0.1f });
         optimizer.Step();
 
         Assert.That(master.Tensor[0], Is.LessThan(1f));
@@ -271,14 +271,14 @@ public class TrainableMixedParameterTests
         var optimizer = new Adam<float>(0.01f);
         optimizer.AddParameterGroup(module.GetParameters().Values);
 
-        master.Tensor.Grad = NivaraColumn<float>.Create(new float[] { 0.1f, 0.2f, 0.3f, 0.4f });
+        master.Tensor.Grad = NivaraColumn.Create(new float[] { 0.1f, 0.2f, 0.3f, 0.4f });
         optimizer.Step();
         optimizer.ZeroGrad();
 
         var state = optimizer.StateDict();
         var masterAfterStep1 = Enumerable.Range(0, master.Length).Select(i => master.Tensor[i]).ToArray();
 
-        master.Tensor.Grad = NivaraColumn<float>.Create(new float[] { 0.1f, 0.2f, 0.3f, 0.4f });
+        master.Tensor.Grad = NivaraColumn.Create(new float[] { 0.1f, 0.2f, 0.3f, 0.4f });
         optimizer.Step();
         optimizer.ZeroGrad();
         var masterAfterStep2 = Enumerable.Range(0, master.Length).Select(i => master.Tensor[i]).ToArray();
@@ -293,7 +293,7 @@ public class TrainableMixedParameterTests
         restoredOptimizer.AddParameterGroup(restoredModule.GetParameters().Values);
         restoredOptimizer.LoadStateDict(state);
 
-        restoredMaster.Tensor.Grad = NivaraColumn<float>.Create(new float[] { 0.1f, 0.2f, 0.3f, 0.4f });
+        restoredMaster.Tensor.Grad = NivaraColumn.Create(new float[] { 0.1f, 0.2f, 0.3f, 0.4f });
         restoredOptimizer.Step();
 
         for (int i = 0; i < restoredMaster.Length; i++)

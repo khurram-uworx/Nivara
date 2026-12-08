@@ -45,8 +45,8 @@ public sealed class Person
 }
 
 var frame = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie" })),
-    ("Salary", NivaraColumn<double>.Create(new[] { 70000, 50000, 90000 }))
+    ("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie" })),
+    ("Salary", NivaraColumn.Create(new[] { 70000, 50000, 90000 }))
 );
 
 var query = frame.Query<Person>();   // NivaraQuery<Person> — deferred, nothing executed yet
@@ -504,9 +504,9 @@ public sealed class Product
 }
 
 var frame = NivaraFrame.Create(
-    ("Name", NivaraColumn<string>.Create(new[] { "A", "B", "C", "D" })),
-    ("Price", NivaraColumn<double>.Create(new[] { 10.0, 25.0, 5.0, 30.0 })),
-    ("InStock", NivaraColumn<bool>.Create(new[] { true, false, true, true }))
+    ("Name", NivaraColumn.Create(new[] { "A", "B", "C", "D" })),
+    ("Price", NivaraColumn.Create(new[] { 10.0, 25.0, 5.0, 30.0 })),
+    ("InStock", NivaraColumn.Create(new[] { true, false, true, true }))
 );
 
 var result = frame.Query<Product>()

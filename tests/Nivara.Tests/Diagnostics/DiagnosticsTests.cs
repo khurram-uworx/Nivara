@@ -11,7 +11,7 @@ public class DiagnosticsTests
     {
         // Arrange
         var values = new[] { 1, 2, 3, 4, 5 };
-        var column = NivaraColumn<int>.Create(values);
+        var column = NivaraColumn.Create(values);
 
         // Act
         var diagnostics = column.Diagnostics;
@@ -30,7 +30,7 @@ public class DiagnosticsTests
     {
         // Arrange
         var values = new[] { "apple", "banana", "cherry" };
-        var column = NivaraColumn<string>.Create(values);
+        var column = NivaraColumn.Create(values);
 
         // Act
         var diagnostics = column.Diagnostics;
@@ -48,7 +48,7 @@ public class DiagnosticsTests
     {
         // Arrange
         var values = new string[] { "apple", null!, "cherry" };
-        var column = NivaraColumn<string>.Create(values);
+        var column = NivaraColumn.Create(values);
 
         // Act
         var diagnostics = column.Diagnostics;
@@ -63,7 +63,7 @@ public class DiagnosticsTests
     {
         // Arrange
         var values = new[] { 1, 2, 3, 4, 5 };
-        var column = NivaraColumn<int>.Create(values);
+        var column = NivaraColumn.Create(values);
 
         // Act
         var diagnostics = column.Diagnostics;
@@ -84,8 +84,8 @@ public class DiagnosticsTests
 
         var values1 = new[] { 1, 2, 3, 4, 5 };
         var values2 = new[] { 2, 3, 4, 5, 6 };
-        var column1 = NivaraColumn<int>.Create(values1);
-        var column2 = NivaraColumn<int>.Create(values2);
+        var column1 = NivaraColumn.Create(values1);
+        var column2 = NivaraColumn.Create(values2);
 
         // Act
         var result = column1.Add(column2);
@@ -113,8 +113,8 @@ public class DiagnosticsTests
 
         var values1 = new[] { 1, 2, 3, 4, 5 };
         var values2 = new[] { 2, 3, 4, 5, 6 };
-        var column1 = NivaraColumn<int>.Create(values1);
-        var column2 = NivaraColumn<int>.Create(values2);
+        var column1 = NivaraColumn.Create(values1);
+        var column2 = NivaraColumn.Create(values2);
 
         // Act
         var result = column1.Add(column2);
@@ -133,8 +133,8 @@ public class DiagnosticsTests
 
         var values1 = new[] { 1, 2, 3, 4, 5 };
         var values2 = new[] { 2, 3, 4, 5, 6 };
-        var column1 = NivaraColumn<int>.Create(values1);
-        var column2 = NivaraColumn<int>.Create(values2);
+        var column1 = NivaraColumn.Create(values1);
+        var column2 = NivaraColumn.Create(values2);
 
         // Act - perform multiple operations
         var result1 = column1.Add(column2);
@@ -162,7 +162,7 @@ public class DiagnosticsTests
 
         try
         {
-            var column = NivaraColumn<float>.Create(new[] { 1.0f, 2.0f, 3.0f });
+            var column = NivaraColumn.Create(new[] { 1.0f, 2.0f, 3.0f });
 
             var tensor = column.ToTensor();
 
@@ -186,7 +186,7 @@ public class DiagnosticsTests
 
         try
         {
-            var column = NivaraColumnFactory.CreateFromNullable(new float?[] { 1.0f, null, 3.0f });
+            var column = NivaraColumn.CreateFromNullable(new float?[] { 1.0f, null, 3.0f });
 
             var tensor = column.ToTensor(-1.0f);
 
@@ -210,7 +210,7 @@ public class DiagnosticsTests
 
         try
         {
-            var column = NivaraColumn<float>.Create(new[] { 1.0f, 2.0f, 3.0f });
+            var column = NivaraColumn.Create(new[] { 1.0f, 2.0f, 3.0f });
             var tensor = column.ToTensor();
 
             var summary = DiagnosticsTracker.GetSummary();
@@ -254,7 +254,7 @@ public class DiagnosticsTests
     {
         // Arrange
         var values = new[] { 1, 2, 3, 4, 5 };
-        var column = NivaraColumn<int>.Create(values);
+        var column = NivaraColumn.Create(values);
 
         // Act
         var result = column.Diagnostics.ToString();

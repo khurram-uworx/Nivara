@@ -9,8 +9,8 @@ public class QueryFrameTests
 {
     static NivaraFrame CreateTestFrame()
     {
-        var intColumn = NivaraColumn<int>.Create(new[] { 10, 20, 30, 40, 50 });
-        var strColumn = NivaraColumn<string>.Create(new[] { "a", "b", "c", "d", "e" });
+        var intColumn = NivaraColumn.Create(new[] { 10, 20, 30, 40, 50 });
+        var strColumn = NivaraColumn.Create(new[] { "a", "b", "c", "d", "e" });
         return NivaraFrame.Create(
             ("X", intColumn),
             ("Y", strColumn)
@@ -19,8 +19,8 @@ public class QueryFrameTests
 
     static NivaraFrame CreateTestFrameWithNulls()
     {
-        var intColumn = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3, null, 5 });
-        var strColumn = NivaraColumn<string>.Create(new string[] { "a", null!, "c", null!, "e" });
+        var intColumn = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3, null, 5 });
+        var strColumn = NivaraColumn.Create(new string[] { "a", null!, "c", null!, "e" });
         return NivaraFrame.Create(
             ("X", intColumn),
             ("Y", strColumn)
@@ -232,7 +232,7 @@ public class QueryFrameTests
     [Test]
     public void Distinct_RemovesDuplicateRows()
     {
-        var col = NivaraColumn<int>.Create([1, 2, 2, 3, 3, 3, 4]);
+        var col = NivaraColumn.Create([1, 2, 2, 3, 3, 3, 4]);
         using var frame = NivaraFrame.Create("x", col);
         using var result = frame.AsQueryFrame().Distinct().Collect();
 
@@ -246,7 +246,7 @@ public class QueryFrameTests
     [Test]
     public void Distinct_PreservesFirstOccurrence()
     {
-        var col = NivaraColumn<int>.Create([3, 1, 2, 1, 3]);
+        var col = NivaraColumn.Create([3, 1, 2, 1, 3]);
         using var frame = NivaraFrame.Create("x", col);
         using var result = frame.AsQueryFrame().Distinct().Collect();
 
@@ -259,7 +259,7 @@ public class QueryFrameTests
     [Test]
     public void Distinct_WithNullValues_DeduplicatesNullRows()
     {
-        var col = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 2, null, 3 });
+        var col = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 2, null, 3 });
         using var frame = NivaraFrame.Create("x", col);
         using var result = frame.AsQueryFrame().Distinct().Collect();
 
@@ -274,8 +274,8 @@ public class QueryFrameTests
     [Test]
     public void Distinct_ByColumnNames_DeduplicatesBySubset()
     {
-        var x = NivaraColumn<int>.Create([1, 1, 2, 2]);
-        var y = NivaraColumn<string>.Create(["a", "b", "a", "b"]);
+        var x = NivaraColumn.Create([1, 1, 2, 2]);
+        var y = NivaraColumn.Create(["a", "b", "a", "b"]);
         using var frame = NivaraFrame.Create("x", x).WithColumn("y", y);
 
         // Distinct by "y" only: keeps first row for each unique y value
@@ -291,7 +291,7 @@ public class QueryFrameTests
     [Test]
     public void Distinct_NoDuplicates_ReturnsSameRows()
     {
-        var col = NivaraColumn<int>.Create([1, 2, 3, 4, 5]);
+        var col = NivaraColumn.Create([1, 2, 3, 4, 5]);
         using var frame = NivaraFrame.Create("x", col);
         using var result = frame.AsQueryFrame().Distinct().Collect();
 
@@ -301,8 +301,8 @@ public class QueryFrameTests
     [Test]
     public void Distinct_ChainedWithFilter_WorksCorrectly()
     {
-        var x = NivaraColumn<int>.Create([1, 1, 2, 3, 3, 4, 5]);
-        var y = NivaraColumn<int>.Create([10, 10, 20, 30, 30, 40, 50]);
+        var x = NivaraColumn.Create([1, 1, 2, 3, 3, 4, 5]);
+        var y = NivaraColumn.Create([10, 10, 20, 30, 30, 40, 50]);
         using var frame = NivaraFrame.Create("x", x).WithColumn("y", y);
 
         using var result = frame.AsQueryFrame()
@@ -315,7 +315,7 @@ public class QueryFrameTests
     [Test]
     public void Distinct_Parallel_RoundTripsIdentical()
     {
-        var x = NivaraColumn<int>.Create([1, 1, 2, 2, 3, 3, 4]);
+        var x = NivaraColumn.Create([1, 1, 2, 2, 3, 3, 4]);
         using var frame = NivaraFrame.Create("x", x);
         var queryFrame = frame.AsQueryFrame().Distinct();
 
@@ -332,7 +332,7 @@ public class QueryFrameTests
     [Test]
     public void QueryFrame_Dispose_DoesNotDisposeSourceFrameColumns()
     {
-        var frame = NivaraFrame.Create("A", NivaraColumn<int>.Create([1, 2, 3]));
+        var frame = NivaraFrame.Create("A", NivaraColumn.Create([1, 2, 3]));
 
         var queryFrame = frame.AsQueryFrame();
         queryFrame.Dispose();
@@ -345,7 +345,7 @@ public class QueryFrameTests
     [Test]
     public async Task QueryFrame_DisposeAsync_DoesNotDisposeSourceFrameColumns()
     {
-        var frame = NivaraFrame.Create("A", NivaraColumn<int>.Create([1, 2, 3]));
+        var frame = NivaraFrame.Create("A", NivaraColumn.Create([1, 2, 3]));
 
         var queryFrame = frame.AsQueryFrame();
         await queryFrame.DisposeAsync();
@@ -357,7 +357,7 @@ public class QueryFrameTests
     [Test]
     public void Collect_NoOperations_ResultDisposal_DoesNotAffectSourceFrame()
     {
-        var frame = NivaraFrame.Create("A", NivaraColumn<int>.Create([1, 2, 3]));
+        var frame = NivaraFrame.Create("A", NivaraColumn.Create([1, 2, 3]));
         var queryFrame = frame.AsQueryFrame();
 
         var result = queryFrame.Collect();
@@ -371,8 +371,8 @@ public class QueryFrameTests
     public void Collect_SelectPassthrough_ResultDisposal_DoesNotAffectSourceFrame()
     {
         var frame = NivaraFrame.Create(
-            ("A", NivaraColumn<int>.Create([1, 2, 3])),
-            ("B", NivaraColumn<int>.Create([4, 5, 6])));
+            ("A", NivaraColumn.Create([1, 2, 3])),
+            ("B", NivaraColumn.Create([4, 5, 6])));
         var queryFrame = frame.AsQueryFrame().Select("A");
 
         var result = queryFrame.Collect();
@@ -388,7 +388,7 @@ public class QueryFrameTests
     [Test]
     public void Collect_RepeatedResults_AreMutuallyIndependent()
     {
-        var frame = NivaraFrame.Create("A", NivaraColumn<int>.Create([1, 2, 3]));
+        var frame = NivaraFrame.Create("A", NivaraColumn.Create([1, 2, 3]));
         var queryFrame = frame.AsQueryFrame();
 
         var first = queryFrame.Collect();
@@ -405,7 +405,7 @@ public class QueryFrameTests
     [Test]
     public async Task CollectAsync_ResultDisposal_DoesNotAffectSourceFrame()
     {
-        var frame = NivaraFrame.Create("A", NivaraColumn<int>.Create([1, 2, 3]));
+        var frame = NivaraFrame.Create("A", NivaraColumn.Create([1, 2, 3]));
         var queryFrame = frame.AsQueryFrame();
 
         var result = await queryFrame.CollectAsync();

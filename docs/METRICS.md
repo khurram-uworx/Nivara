@@ -24,7 +24,7 @@ Every method requires an `IColumn` that realises as `NivaraColumn<T>` - the only
 implementation, and what `Slice` returns - because the kernels work from the column's stored
 values and null mask rather than from the `IColumn` surface. The element type `T` must itself
 be non-nullable (`NivaraColumn<int>`, `NivaraColumn<double>`, and so on); null positions are
-carried in the separate null mask produced by `NivaraColumnFactory.CreateFromNullable<T>(...)`.
+carried in the separate null mask produced by `NivaraColumn.CreateFromNullable<T>(...)`.
 A `NivaraColumn<T?>` whose nulls live inside its values is rejected with `ArgumentException`
 naming the parameter and `CreateFromNullable`.
 
@@ -125,8 +125,8 @@ the exclusion came from a mask.
 ## Using it
 
 ```csharp
-var predicted = NivaraColumn<string>.Create(new[] { "spam", "ham", "spam", "spam" });
-var actual = NivaraColumn<string>.Create(new[] { "spam", "spam", "spam", "ham" });
+var predicted = NivaraColumn.Create(new[] { "spam", "ham", "spam", "spam" });
+var actual = NivaraColumn.Create(new[] { "spam", "spam", "spam", "ham" });
 
 NivaraFrame matrix = NivaraMetrics.ConfusionMatrixFrame(predicted, actual);
 NivaraFrame perClass = NivaraMetrics.PerClassMetricsFrame(predicted, actual);

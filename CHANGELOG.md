@@ -332,8 +332,8 @@ deprecation window. Migrate as follows:
   `catch (DataSchemaValidationException)`.
 - `SchemaValidationException` (ambiguous, removed) → `QuerySchemaValidationException` (query
   engine, ~60 call sites) or `DataSchemaValidationException` (Parquet reader/writer).
-- `NivaraColumn` (non-generic factory, renamed) → `NivaraColumnFactory`.
-  `NivaraColumn.CreateFromNullable<T>(values)` → `NivaraColumnFactory.CreateFromNullable<T>(values)`.
+- `NivaraColumn` (non-generic factory, renamed) → `NivaraColumn`.
+  `NivaraColumn.CreateFromNullable<T>(values)` → `NivaraColumn.CreateFromNullable<T>(values)`.
 - Legacy `ExpressionEvaluator` (removed) → `FusedExpressionEvaluator`.
   `new ExpressionEvaluator()` → `new FusedExpressionEvaluator()`.
 - Dead AutoDiff exceptions removed (`GradientComputationException`, `CircularDependencyException`,
@@ -360,7 +360,7 @@ deprecation window. Migrate as follows:
 - **Nullable columns are always mask-based** — `NivaraColumn<T>.Create` extracts a null mask and reports the underlying `ElementType`; null-nullable type checks removed.
 - **Silk cached decode fuses projection norms** — Q/K/V and gate/up in one RMSNorm launch; no normalized-row materialization.
 - **Conv defaults standardized** to He-uniform `sqrt(6/fanIn)` and fan-in aligned to weight shape.
-- **Type-name disambiguation** — `SchemaValidationException` split into `QuerySchemaValidationException`/`DataSchemaValidationException`; `NivaraColumn` factory renamed `NivaraColumnFactory`.
+- **Type-name disambiguation** — `SchemaValidationException` split into `QuerySchemaValidationException`/`DataSchemaValidationException`; `NivaraColumn` factory renamed `NivaraColumn`.
 - **Rename: `DataFrameSchemaValidationException` removed** — never thrown; dead public surface.
 - **BFloat16 and integer math** — BFloat16 admitted to AutoDiff types; mixed-type numerics use typed promotion.
 

@@ -18,7 +18,7 @@ public class GroupedDataTests
         var keyColumnNames = new[] { "Name" };
         var sourceColumns = new Dictionary<string, IColumn>
         {
-            ["Name"] = NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Alice", "Bob" })
+            ["Name"] = NivaraColumn.Create(new[] { "Alice", "Bob", "Alice", "Bob" })
         };
 
         // Act
@@ -47,7 +47,7 @@ public class GroupedDataTests
         var keyColumnNames = new[] { "Name" };
         var sourceColumns = new Dictionary<string, IColumn>
         {
-            ["Name"] = NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Alice", "Bob", "Alice" })
+            ["Name"] = NivaraColumn.Create(new[] { "Alice", "Bob", "Alice", "Bob", "Alice" })
         };
 
         var groupedData = new GroupedData(groups, keyColumnNames, sourceColumns);
@@ -75,7 +75,7 @@ public class GroupedDataTests
         var keyColumnNames = new[] { "Name" };
         var sourceColumns = new Dictionary<string, IColumn>
         {
-            ["Name"] = NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Alice" })
+            ["Name"] = NivaraColumn.Create(new[] { "Alice", "Bob", "Alice" })
         };
 
         var groupedData = new GroupedData(groups, keyColumnNames, sourceColumns);
@@ -104,7 +104,7 @@ public class GroupedDataTests
         var keyColumnNames = new[] { "Name" };
         var sourceColumns = new Dictionary<string, IColumn>
         {
-            ["Name"] = NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Alice", "Bob" })
+            ["Name"] = NivaraColumn.Create(new[] { "Alice", "Bob", "Alice", "Bob" })
         };
 
         var groupedData = new GroupedData(groups, keyColumnNames, sourceColumns);
@@ -141,7 +141,7 @@ public class GroupedDataTests
         var keyColumnNames = new[] { "Name" };
         var sourceColumns = new Dictionary<string, IColumn>
         {
-            ["Name"] = NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Alice", "Bob" })
+            ["Name"] = NivaraColumn.Create(new[] { "Alice", "Bob", "Alice", "Bob" })
         };
 
         var groupedData = new GroupedData(groups, keyColumnNames, sourceColumns);
@@ -288,9 +288,9 @@ public class TypedGroupKeyTests
     {
         var columns = new Dictionary<string, IColumn>
         {
-            ["Name"] = NivaraColumn<string>.Create(new[] { "A", "A", "B", "B", "A", "C" }),
-            ["Score"] = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 2, 2, 1, null }),
-            ["Weight"] = NivaraColumn<double>.Create(new[] { 1.0, 2.0, 3.0, 3.0, 1.0, 2.0 })
+            ["Name"] = NivaraColumn.Create(new[] { "A", "A", "B", "B", "A", "C" }),
+            ["Score"] = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 2, 2, 1, null }),
+            ["Weight"] = NivaraColumn.Create(new[] { 1.0, 2.0, 3.0, 3.0, 1.0, 2.0 })
         };
 
         var grouped = GroupByOperation.CreateGroupsInternal(columns, new[] { "Name", "Score", "Weight" }, offset: 0);
@@ -307,7 +307,7 @@ public class TypedGroupKeyTests
     {
         var columns = new Dictionary<string, IColumn>
         {
-            ["K"] = NivaraColumn<string>.Create(new[] { "X", "Y", "X" })
+            ["K"] = NivaraColumn.Create(new[] { "X", "Y", "X" })
         };
 
         var grouped = GroupByOperation.CreateGroupsInternal(columns, new[] { "K" }, offset: 10);
@@ -319,8 +319,8 @@ public class TypedGroupKeyTests
     [Test]
     public void TypedKey_FromDifferentColumnInstances_AreEqual()
     {
-        var columnA = NivaraColumn<int>.Create(new[] { 42, 7 });
-        var columnB = NivaraColumn<int>.Create(new[] { 42, 8 });
+        var columnA = NivaraColumn.Create(new[] { 42, 7 });
+        var columnB = NivaraColumn.Create(new[] { 42, 8 });
         var readersA = new IGroupKeyReader[] { GroupKeyReaderFactory.Create(columnA) };
         var readersB = new IGroupKeyReader[] { GroupKeyReaderFactory.Create(columnB) };
 
@@ -334,8 +334,8 @@ public class TypedGroupKeyTests
     [Test]
     public void TypedKey_NullVsNonNullValue_AreNotEqual()
     {
-        var columnA = NivaraColumnFactory.CreateFromNullable(new int?[] { null, 5 });
-        var columnB = NivaraColumnFactory.CreateFromNullable(new int?[] { 5, 5 });
+        var columnA = NivaraColumn.CreateFromNullable(new int?[] { null, 5 });
+        var columnB = NivaraColumn.CreateFromNullable(new int?[] { 5, 5 });
         var readersA = new IGroupKeyReader[] { GroupKeyReaderFactory.Create(columnA) };
         var readersB = new IGroupKeyReader[] { GroupKeyReaderFactory.Create(columnB) };
 
@@ -348,8 +348,8 @@ public class TypedGroupKeyTests
     [Test]
     public void TypedKey_HashCollisionDifferentRows_ResolvesCorrectly()
     {
-        var columnA = NivaraColumn<int>.Create(new[] { 0, 1 });
-        var columnB = NivaraColumn<int>.Create(new[] { 31, 0 });
+        var columnA = NivaraColumn.Create(new[] { 0, 1 });
+        var columnB = NivaraColumn.Create(new[] { 31, 0 });
 
         var grouped = GroupByOperation.CreateGroupsInternal(
             new Dictionary<string, IColumn> { ["A"] = columnA, ["B"] = columnB }, new[] { "A", "B" });
@@ -368,7 +368,7 @@ public class TypedGroupKeyTests
     [Test]
     public void TypedKey_Values_BoxesLazily()
     {
-        var column = NivaraColumn<string>.Create(new[] { "Alpha" });
+        var column = NivaraColumn.Create(new[] { "Alpha" });
         var readers = new IGroupKeyReader[] { GroupKeyReaderFactory.Create(column) };
 
         var key = new GroupKey(readers, 0);

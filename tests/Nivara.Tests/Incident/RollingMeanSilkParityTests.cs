@@ -21,7 +21,7 @@ public class RollingMeanSilkParityTests
             for (int i = 0; i < n; i++)
                 values[i] = (i * 7 + 3) % 13;
 
-            var cpu = NivaraColumn<int>.Create(values).RollingMean(window);
+            var cpu = NivaraColumn.Create(values).RollingMean(window);
             var silk = SilkAnalytics.RollingMean(runtime, values.Select(v => (float)v).ToArray(), window);
 
             Assert.That(cpu.Length, Is.EqualTo(n));

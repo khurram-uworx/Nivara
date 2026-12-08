@@ -106,8 +106,8 @@ static class ChunkedColumnProbe
             ColumnStorage<int> flatStoreNull = new ColumnStorage<int>(new ReadOnlyMemory<int>(flatDataNull), new ReadOnlyMemory<bool>(flatMaskNull));
 
             // Cached instances: distinct objects so a two-operand op materialises both.
-            NivaraColumn<int> flatCachedA = NivaraColumn<int>.Create(flatDataNN);
-            NivaraColumn<int> flatCachedB = NivaraColumn<int>.Create(flatDataNN);
+            NivaraColumn<int> flatCachedA = NivaraColumn.Create(flatDataNN);
+            NivaraColumn<int> flatCachedB = NivaraColumn.Create(flatDataNN);
             NivaraColumn<int> flatCachedNullA = NivaraColumn<int>.CreateFromSpans(flatDataNull, flatMaskNull);
             NivaraColumn<int> flatCachedNullB = NivaraColumn<int>.CreateFromSpans(flatDataNull, flatMaskNull);
 

@@ -89,14 +89,14 @@ public sealed class ChessDataGenerator
             for (int row = 0; row < examples.Count; row++)
                 values[row] = examples[row].Features[feature];
 
-            columns.Add((featureNames[feature], NivaraColumn<float>.Create(values)));
+            columns.Add((featureNames[feature], NivaraColumn.Create(values)));
         }
 
         var labels = new float[examples.Count];
         for (int row = 0; row < examples.Count; row++)
             labels[row] = examples[row].ScoreCentipawns;
 
-        columns.Add(("score", NivaraColumn<float>.Create(labels)));
+        columns.Add(("score", NivaraColumn.Create(labels)));
         return new NivaraFrame(columns);
     }
 

@@ -819,7 +819,7 @@ public class StreamingExecutionStrategyTests
         var source = ExecutionTestHelpers.CreateLargeChunkedSource(rowCount: 100);
         var joinData = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<int>.Create(Enumerable.Range(0, 100).ToArray()),
+            ["A"] = NivaraColumn.Create(Enumerable.Range(0, 100).ToArray()),
         };
         var plan = new QueryPlan(source, new IQueryOperation[]
         {
@@ -2544,7 +2544,7 @@ public class StreamingExecutionStrategyTests
             for (int i = 0; i < col.Length; i++)
                 allValues.Add((int)col.GetValue(i)!);
         }
-        return NivaraColumn<int>.Create(allValues.ToArray());
+        return NivaraColumn.Create(allValues.ToArray());
     }
 }
 
@@ -2569,7 +2569,7 @@ sealed class DoubleChunkedSource : IQuerySource
     {
         var data = new double[totalRowCount];
         for (int i = 0; i < totalRowCount; i++) data[i] = ValueAt(i);
-        return new Dictionary<string, IColumn> { ["V"] = NivaraColumn<double>.Create(data) };
+        return new Dictionary<string, IColumn> { ["V"] = NivaraColumn.Create(data) };
     }
 
     public IReadOnlyDictionary<string, IColumn> ReadChunk(int chunkIndex, int chunkSize)
@@ -2581,7 +2581,7 @@ sealed class DoubleChunkedSource : IQuerySource
         var length = Math.Min(chunkSize, totalRowCount - start);
         var data = new double[length];
         for (int i = 0; i < length; i++) data[i] = ValueAt(start + i);
-        return new Dictionary<string, IColumn> { ["V"] = NivaraColumn<double>.Create(data) };
+        return new Dictionary<string, IColumn> { ["V"] = NivaraColumn.Create(data) };
     }
 
     public async ValueTask<IReadOnlyDictionary<string, IColumn>> ReadChunkAsync(
@@ -2619,7 +2619,7 @@ sealed class IntBoundedChunkedSource : IQuerySource
     {
         var data = new int[totalRowCount];
         for (int i = 0; i < totalRowCount; i++) data[i] = ValueAt(i);
-        return new Dictionary<string, IColumn> { ["V"] = NivaraColumn<int>.Create(data) };
+        return new Dictionary<string, IColumn> { ["V"] = NivaraColumn.Create(data) };
     }
 
     public IReadOnlyDictionary<string, IColumn> ReadChunk(int chunkIndex, int chunkSize)
@@ -2631,7 +2631,7 @@ sealed class IntBoundedChunkedSource : IQuerySource
         var length = Math.Min(chunkSize, totalRowCount - start);
         var data = new int[length];
         for (int i = 0; i < length; i++) data[i] = ValueAt(start + i);
-        return new Dictionary<string, IColumn> { ["V"] = NivaraColumn<int>.Create(data) };
+        return new Dictionary<string, IColumn> { ["V"] = NivaraColumn.Create(data) };
     }
 
     public async ValueTask<IReadOnlyDictionary<string, IColumn>> ReadChunkAsync(
@@ -2664,7 +2664,7 @@ sealed class DecimalChunkedSource : IQuerySource
     {
         var data = new decimal[totalRowCount];
         for (int i = 0; i < totalRowCount; i++) data[i] = i + 0.5m;
-        return new Dictionary<string, IColumn> { ["A"] = NivaraColumn<decimal>.Create(data) };
+        return new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(data) };
     }
 
     public IReadOnlyDictionary<string, IColumn> ReadChunk(int chunkIndex, int chunkSize)
@@ -2676,7 +2676,7 @@ sealed class DecimalChunkedSource : IQuerySource
         var length = Math.Min(chunkSize, totalRowCount - start);
         var data = new decimal[length];
         for (int i = 0; i < length; i++) data[i] = start + i + 0.5m;
-        return new Dictionary<string, IColumn> { ["A"] = NivaraColumn<decimal>.Create(data) };
+        return new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(data) };
     }
 
     public async ValueTask<IReadOnlyDictionary<string, IColumn>> ReadChunkAsync(
@@ -2717,7 +2717,7 @@ sealed class PartitionedChunkedSource : IQuerySource
         {
             var keys = new int[count];
             for (int i = 0; i < count; i++) keys[i] = KeyAt(start + i, cardinality);
-            return NivaraColumn<int>.Create(keys);
+            return NivaraColumn.Create(keys);
         }
 
         var nullableKeys_ = new int?[count];
@@ -2726,7 +2726,7 @@ sealed class PartitionedChunkedSource : IQuerySource
             var global = start + i;
             nullableKeys_[i] = global % 7 == 0 ? null : KeyAt(global, cardinality);
         }
-        return NivaraColumnFactory.CreateFromNullable(nullableKeys_);
+        return NivaraColumn.CreateFromNullable(nullableKeys_);
     }
 
     IReadOnlyDictionary<string, IColumn> Build(int start, int count)
@@ -2735,7 +2735,7 @@ sealed class PartitionedChunkedSource : IQuerySource
         for (int i = 0; i < count; i++) data[i] = start + i;
         return new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<int>.Create(data),
+            ["A"] = NivaraColumn.Create(data),
             ["K"] = buildKeyColumn(start, count),
         };
     }

@@ -33,7 +33,7 @@ public class NullHandlingPropertyTests
         {
             if (values.Length == 0) continue; // Skip empty arrays
 
-            var column = NivaraColumnFactory.CreateFromNullable(values);
+            var column = NivaraColumn.CreateFromNullable(values);
             var scalar = 5;
 
             // Test scalar multiplication
@@ -71,8 +71,8 @@ public class NullHandlingPropertyTests
 
         foreach (var (leftValues, rightValues) in testCases)
         {
-            var leftColumn = NivaraColumnFactory.CreateFromNullable(leftValues);
-            var rightColumn = NivaraColumnFactory.CreateFromNullable(rightValues);
+            var leftColumn = NivaraColumn.CreateFromNullable(leftValues);
+            var rightColumn = NivaraColumn.CreateFromNullable(rightValues);
 
             // Test element-wise addition
             var result = leftColumn.Add(rightColumn);
@@ -112,7 +112,7 @@ public class NullHandlingPropertyTests
         {
             if (values.Length == 0) continue; // Skip empty arrays
 
-            var column = NivaraColumnFactory.CreateFromNullable(values);
+            var column = NivaraColumn.CreateFromNullable(values);
             var compareValue = 2;
 
             // Test scalar comparison
@@ -161,7 +161,7 @@ public class NullHandlingPropertyTests
 
         foreach (var (values, expectedNullCount) in testCases)
         {
-            var column = NivaraColumnFactory.CreateFromNullable(values);
+            var column = NivaraColumn.CreateFromNullable(values);
 
             // Test HasNulls property
             bool expectedHasNulls = expectedNullCount > 0;
@@ -192,7 +192,7 @@ public class NullHandlingPropertyTests
 
         foreach (var values in testCases)
         {
-            var column = NivaraColumn<string>.Create(values!); // Use null-forgiving operator
+            var column = NivaraColumn.Create(values!); // Use null-forgiving operator
 
             int expectedNullCount = values.Count(v => v == null);
             bool expectedHasNulls = expectedNullCount > 0;
@@ -233,7 +233,7 @@ public class NullHandlingPropertyTests
 
         foreach (var (values, fillValue) in testCases)
         {
-            var column = NivaraColumnFactory.CreateFromNullable(values);
+            var column = NivaraColumn.CreateFromNullable(values);
 
             // Test FillNull method
             var filled = column.FillNull(fillValue);
@@ -274,7 +274,7 @@ public class NullHandlingPropertyTests
 
         foreach (var (values, fillValue) in testCases)
         {
-            var column = NivaraColumn<string>.Create(values!); // Use null-forgiving operator
+            var column = NivaraColumn.Create(values!); // Use null-forgiving operator
 
             var filled = column.FillNull(fillValue);
 
@@ -297,7 +297,7 @@ public class NullHandlingPropertyTests
     public void NullValueFilling_EmptyColumn_ReturnsEmptyColumn()
     {
         // Feature: core-column-types, Property 19: Null value filling
-        var emptyColumn = NivaraColumn<int>.Create(new int[0]);
+        var emptyColumn = NivaraColumn.Create(new int[0]);
         var filled = emptyColumn.FillNull(42);
 
         Assert.That(filled.Length, Is.EqualTo(0), "Filled empty column should remain empty");

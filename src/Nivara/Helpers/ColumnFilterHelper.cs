@@ -189,7 +189,7 @@ static class ColumnFilterHelper
                 filteredArray[i] = (T)value!;
             }
 
-            return NivaraColumn<T>.Create(filteredArray);
+            return NivaraColumn.Create(filteredArray);
         }
     }
 
@@ -274,16 +274,16 @@ static class ColumnFilterHelper
                 reorderedArray[i] = (T)value!;
             }
 
-            return NivaraColumn<T>.Create(reorderedArray);
+            return NivaraColumn.Create(reorderedArray);
         }
     }
 
     static IColumn createEmptyColumnTyped<T>()
     {
         if (typeof(T).IsValueType)
-            return NivaraColumn<T>.Create(Array.Empty<T>());
+            return NivaraColumn.Create(Array.Empty<T>());
 
-        return NivaraColumn<T>.Create(Array.Empty<T>());
+        return NivaraColumn.Create(Array.Empty<T>());
     }
 
     static List<ColumnStorage<T>> CoalesceConcatChunks<T>(List<ColumnStorage<T>> chunks)
@@ -473,7 +473,7 @@ static class ColumnFilterHelper
                 }
             }
 
-            return NivaraColumn<T>.Create(concatenatedArray);
+            return NivaraColumn.Create(concatenatedArray);
         }
     }
 
@@ -488,7 +488,7 @@ static class ColumnFilterHelper
         else
         {
             var nullArray = new T[length];
-            return NivaraColumn<T>.Create(nullArray);
+            return NivaraColumn.Create(nullArray);
         }
     }
 
@@ -589,7 +589,7 @@ static class ColumnFilterHelper
                 }
             }
 
-            return NivaraColumn<T>.Create(result);
+            return NivaraColumn.Create(result);
         }
     }
 }

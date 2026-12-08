@@ -11,9 +11,9 @@ namespace Nivara.Tests;
 [TestFixture]
 public class HalfBFloat16ColumnParityTests
 {
-    static NivaraColumn<Half> HalfColumn(params Half[] values) => NivaraColumn<Half>.Create(values);
+    static NivaraColumn<Half> HalfColumn(params Half[] values) => NivaraColumn.Create(values);
 
-    static NivaraColumn<BFloat16> BFloat16Column(params BFloat16[] values) => NivaraColumn<BFloat16>.Create(values);
+    static NivaraColumn<BFloat16> BFloat16Column(params BFloat16[] values) => NivaraColumn.Create(values);
 
     static NivaraFrame FrameWith(params (string Name, IColumn Column)[] columns) => new NivaraFrame(columns);
 
@@ -21,7 +21,7 @@ public class HalfBFloat16ColumnParityTests
     public void Arithmetic_NullMaskPropagation_Half()
     {
         var values = new Half?[] { (Half)1.5f, null, (Half)3.5f };
-        var column = NivaraColumnFactory.CreateFromNullable(values);
+        var column = NivaraColumn.CreateFromNullable(values);
         var result = column.Multiply((Half)2.0f);
 
         for (int i = 0; i < values.Length; i++)
@@ -34,7 +34,7 @@ public class HalfBFloat16ColumnParityTests
     public void Arithmetic_NullMaskPropagation_BFloat16()
     {
         var values = new BFloat16?[] { (BFloat16)1.5f, null, (BFloat16)3.5f };
-        var column = NivaraColumnFactory.CreateFromNullable(values);
+        var column = NivaraColumn.CreateFromNullable(values);
         var result = column.Multiply((BFloat16)2.0f);
 
         for (int i = 0; i < values.Length; i++)
@@ -46,8 +46,8 @@ public class HalfBFloat16ColumnParityTests
     [Test]
     public void Comparison_SqlLikeNullMask_Half()
     {
-        var left = NivaraColumnFactory.CreateFromNullable(new Half?[] { (Half)1f, null, (Half)3f });
-        var right = NivaraColumnFactory.CreateFromNullable(new Half?[] { (Half)2f, (Half)2f, null });
+        var left = NivaraColumn.CreateFromNullable(new Half?[] { (Half)1f, null, (Half)3f });
+        var right = NivaraColumn.CreateFromNullable(new Half?[] { (Half)2f, (Half)2f, null });
 
         var greater = left.GreaterThan(right);
         Assert.That(greater.IsNull(0), Is.False);
@@ -59,8 +59,8 @@ public class HalfBFloat16ColumnParityTests
     [Test]
     public void Comparison_SqlLikeNullMask_BFloat16()
     {
-        var left = NivaraColumnFactory.CreateFromNullable(new BFloat16?[] { (BFloat16)1f, null, (BFloat16)3f });
-        var right = NivaraColumnFactory.CreateFromNullable(new BFloat16?[] { (BFloat16)2f, (BFloat16)2f, null });
+        var left = NivaraColumn.CreateFromNullable(new BFloat16?[] { (BFloat16)1f, null, (BFloat16)3f });
+        var right = NivaraColumn.CreateFromNullable(new BFloat16?[] { (BFloat16)2f, (BFloat16)2f, null });
 
         var greater = left.GreaterThan(right);
         Assert.That(greater.IsNull(0), Is.False);
@@ -116,7 +116,7 @@ public class HalfBFloat16ColumnParityTests
     [Test]
     public void FusedExpressions_HalfSameType()
     {
-        var column = NivaraColumn<Half>.Create(new[] { (Half)1.5f, (Half)2.5f, (Half)3.5f });
+        var column = NivaraColumn.Create(new[] { (Half)1.5f, (Half)2.5f, (Half)3.5f });
         var input = new Dictionary<string, IColumn> { ["A"] = column };
         var fused = new FusedExpressionEvaluator();
 
@@ -128,7 +128,7 @@ public class HalfBFloat16ColumnParityTests
     [Test]
     public void FusedExpressions_BFloat16SameType()
     {
-        var column = NivaraColumn<BFloat16>.Create(new[] { (BFloat16)1.5f, (BFloat16)2.5f, (BFloat16)3.5f });
+        var column = NivaraColumn.Create(new[] { (BFloat16)1.5f, (BFloat16)2.5f, (BFloat16)3.5f });
         var input = new Dictionary<string, IColumn> { ["A"] = column };
         var fused = new FusedExpressionEvaluator();
 

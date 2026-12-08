@@ -23,8 +23,8 @@ public class FusedExpressionEvaluatorTests
     {
         var input = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<double>.Create(new[] { 1.0, 2.0, 3.0 }),
-            ["B"] = NivaraColumn<double>.Create(new[] { 10.0, 20.0, 30.0 })
+            ["A"] = NivaraColumn.Create(new[] { 1.0, 2.0, 3.0 }),
+            ["B"] = NivaraColumn.Create(new[] { 10.0, 20.0, 30.0 })
         };
         var expression = ColumnExpressions.Col("A") * 1.1 + 1000 - ColumnExpressions.Col("B");
 
@@ -42,7 +42,7 @@ public class FusedExpressionEvaluatorTests
     {
         var input = new Dictionary<string, IColumn>
         {
-            ["O"] = NivaraColumn<object?>.Create(new object?[] { "a", 1, null })
+            ["O"] = NivaraColumn.Create(new object?[] { "a", 1, null })
         };
         var expression = ColumnExpressions.Col("O") + ColumnExpressions.Col("O");
 
@@ -54,8 +54,8 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_ChainedArithmetic_ComputesCorrectValues_WithNullMasks()
     {
-        var left = NivaraColumnFactory.CreateFromNullable(new double?[] { 1.5, 2.5, null, 4.0 });
-        var right = NivaraColumnFactory.CreateFromNullable(new double?[] { null, 10.0, 30.0, 40.0 });
+        var left = NivaraColumn.CreateFromNullable(new double?[] { 1.5, 2.5, null, 4.0 });
+        var right = NivaraColumn.CreateFromNullable(new double?[] { null, 10.0, 30.0, 40.0 });
         var input = new Dictionary<string, IColumn>
         {
             ["A"] = left,
@@ -74,7 +74,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_Comparison_WithNullsMaskedFalse()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new double?[] { 50.0, 250.0, null, 400.0 });
+        var column = NivaraColumn.CreateFromNullable(new double?[] { 50.0, 250.0, null, 400.0 });
         var input = new Dictionary<string, IColumn> { ["A"] = column };
         var expression = ColumnExpressions.Col("A") > 100;
 
@@ -94,8 +94,8 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_MixedIntDouble_PromotesToDouble()
     {
-        var ints = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3, 4 });
-        var doubles = NivaraColumnFactory.CreateFromNullable(new double?[] { 10.5, 20.5, null, 40.5 });
+        var ints = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3, 4 });
+        var doubles = NivaraColumn.CreateFromNullable(new double?[] { 10.5, 20.5, null, 40.5 });
         var input = new Dictionary<string, IColumn>
         {
             ["I"] = ints,
@@ -113,8 +113,8 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_AndOrNot_PropagatesNullMasks()
     {
-        var a = NivaraColumnFactory.CreateFromNullable(new bool?[] { true, false, null, true });
-        var b = NivaraColumnFactory.CreateFromNullable(new bool?[] { false, false, true, null });
+        var a = NivaraColumn.CreateFromNullable(new bool?[] { true, false, null, true });
+        var b = NivaraColumn.CreateFromNullable(new bool?[] { false, false, true, null });
         var input = new Dictionary<string, IColumn>
         {
             ["A"] = a,
@@ -133,7 +133,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_DirectColumnReference_ReturnsTheColumnItself()
     {
-        var column = NivaraColumn<double>.Create(new[] { 1.0, 2.0 });
+        var column = NivaraColumn.Create(new[] { 1.0, 2.0 });
         var input = new Dictionary<string, IColumn> { ["A"] = column };
         var fused = new FusedExpressionEvaluator();
 
@@ -146,7 +146,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_DecimalColumn_RunsThroughFusedPath()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new decimal?[] { 1.5m, null, 3.5m });
+        var column = NivaraColumn.CreateFromNullable(new decimal?[] { 1.5m, null, 3.5m });
         var input = new Dictionary<string, IColumn> { ["A"] = column };
         var expression = ColumnExpressions.Col("A") * 2;
         var fused = new FusedExpressionEvaluator();
@@ -160,7 +160,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_HalfSameType_RunsThroughFusedPath()
     {
-        var column = NivaraColumn<Half>.Create(new[] { (Half)1.5f, (Half)2.5f, (Half)3.5f });
+        var column = NivaraColumn.Create(new[] { (Half)1.5f, (Half)2.5f, (Half)3.5f });
         var input = new Dictionary<string, IColumn> { ["A"] = column };
         var expression = ColumnExpressions.Col("A") + ColumnExpressions.Col("A");
         var fused = new FusedExpressionEvaluator();
@@ -175,7 +175,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_BFloat16SameType_RunsThroughFusedPath()
     {
-        var column = NivaraColumn<BFloat16>.Create(new[] { (BFloat16)1.5f, (BFloat16)2.5f, (BFloat16)3.5f });
+        var column = NivaraColumn.Create(new[] { (BFloat16)1.5f, (BFloat16)2.5f, (BFloat16)3.5f });
         var input = new Dictionary<string, IColumn> { ["A"] = column };
         var expression = ColumnExpressions.Col("A") + ColumnExpressions.Col("A");
         var fused = new FusedExpressionEvaluator();
@@ -192,8 +192,8 @@ public class FusedExpressionEvaluatorTests
     {
         var input = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<byte>.Create(new byte[] { 1, 2, 3 }),
-            ["B"] = NivaraColumn<byte>.Create(new byte[] { 4, 5, 6 })
+            ["A"] = NivaraColumn.Create(new byte[] { 1, 2, 3 }),
+            ["B"] = NivaraColumn.Create(new byte[] { 4, 5, 6 })
         };
         var plan = ExpressionTypeInferer.TryInfer(ColumnExpressions.Col("A") + ColumnExpressions.Col("B"), input);
 
@@ -204,8 +204,8 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_ByteSameType_PromotesToInt()
     {
-        var left = NivaraColumn<byte>.Create(new byte[] { 10, 20, 30 });
-        var right = NivaraColumn<byte>.Create(new byte[] { 1, 2, 3 });
+        var left = NivaraColumn.Create(new byte[] { 10, 20, 30 });
+        var right = NivaraColumn.Create(new byte[] { 1, 2, 3 });
         var input = new Dictionary<string, IColumn> { ["A"] = left, ["B"] = right };
         var expression = ColumnExpressions.Col("A") + ColumnExpressions.Col("B");
 
@@ -220,7 +220,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_ByteScalar_PromotesToInt()
     {
-        var column = NivaraColumn<byte>.Create(new byte[] { 10, 20, 30 });
+        var column = NivaraColumn.Create(new byte[] { 10, 20, 30 });
         var input = new Dictionary<string, IColumn> { ["A"] = column };
         var expression = ColumnExpressions.Col("A") * 2;
 
@@ -236,8 +236,8 @@ public class FusedExpressionEvaluatorTests
     {
         var input = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<char>.Create(new char[] { (char)1, (char)2, (char)3 }),
-            ["B"] = NivaraColumn<char>.Create(new char[] { (char)4, (char)5, (char)6 })
+            ["A"] = NivaraColumn.Create(new char[] { (char)1, (char)2, (char)3 }),
+            ["B"] = NivaraColumn.Create(new char[] { (char)4, (char)5, (char)6 })
         };
         var plan = ExpressionTypeInferer.TryInfer(ColumnExpressions.Col("A") + ColumnExpressions.Col("B"), input);
 
@@ -248,8 +248,8 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_CharSameType_PromotesToInt()
     {
-        var left = NivaraColumn<char>.Create(new char[] { (char)10, (char)20, (char)30 });
-        var right = NivaraColumn<char>.Create(new char[] { (char)1, (char)2, (char)3 });
+        var left = NivaraColumn.Create(new char[] { (char)10, (char)20, (char)30 });
+        var right = NivaraColumn.Create(new char[] { (char)1, (char)2, (char)3 });
         var input = new Dictionary<string, IColumn> { ["A"] = left, ["B"] = right };
         var expression = ColumnExpressions.Col("A") + ColumnExpressions.Col("B");
 
@@ -264,7 +264,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_CharScalar_PromotesToInt()
     {
-        var column = NivaraColumn<char>.Create(new char[] { (char)10, (char)20, (char)30 });
+        var column = NivaraColumn.Create(new char[] { (char)10, (char)20, (char)30 });
         var input = new Dictionary<string, IColumn> { ["A"] = column };
         var expression = ColumnExpressions.Col("A") * 2;
 
@@ -278,8 +278,8 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_UintByte_PromotesToUint()
     {
-        var left = NivaraColumn<uint>.Create(new uint[] { 1u, 2u, 3u });
-        var right = NivaraColumn<byte>.Create(new byte[] { 10, 20, 30 });
+        var left = NivaraColumn.Create(new uint[] { 1u, 2u, 3u });
+        var right = NivaraColumn.Create(new byte[] { 10, 20, 30 });
         var input = new Dictionary<string, IColumn> { ["A"] = left, ["B"] = right };
         var expression = ColumnExpressions.Col("A") + ColumnExpressions.Col("B");
 
@@ -295,8 +295,8 @@ public class FusedExpressionEvaluatorTests
     {
         var input = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<uint>.Create(new uint[] { 1u, 2u }),
-            ["B"] = NivaraColumn<uint>.Create(new uint[] { 3u, 4u })
+            ["A"] = NivaraColumn.Create(new uint[] { 1u, 2u }),
+            ["B"] = NivaraColumn.Create(new uint[] { 3u, 4u })
         };
         var plan = ExpressionTypeInferer.TryInfer(ColumnExpressions.Col("A") + ColumnExpressions.Col("B"), input);
 
@@ -307,8 +307,8 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_UintSameType_StaysUint()
     {
-        var left = NivaraColumn<uint>.Create(new uint[] { 1u, 2u, 3u });
-        var right = NivaraColumn<uint>.Create(new uint[] { 10u, 20u, 30u });
+        var left = NivaraColumn.Create(new uint[] { 1u, 2u, 3u });
+        var right = NivaraColumn.Create(new uint[] { 10u, 20u, 30u });
         var input = new Dictionary<string, IColumn> { ["A"] = left, ["B"] = right };
         var expression = ColumnExpressions.Col("A") + ColumnExpressions.Col("B");
 
@@ -322,8 +322,8 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_DecimalBinary_StaysDecimal()
     {
-        var left = NivaraColumn<decimal>.Create(new decimal[] { 1.5m, 2.5m });
-        var right = NivaraColumn<decimal>.Create(new decimal[] { 0.5m, 0.25m });
+        var left = NivaraColumn.Create(new decimal[] { 1.5m, 2.5m });
+        var right = NivaraColumn.Create(new decimal[] { 0.5m, 0.25m });
         var input = new Dictionary<string, IColumn> { ["A"] = left, ["B"] = right };
         var expression = ColumnExpressions.Col("A") + ColumnExpressions.Col("B");
 
@@ -337,8 +337,8 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_ModuloBinary_ComputesRemainder_WithNullMasks()
     {
-        var left = NivaraColumnFactory.CreateFromNullable(new int?[] { 10, null, 25, 30 });
-        var right = NivaraColumnFactory.CreateFromNullable(new int?[] { 3, 4, 7, 9 });
+        var left = NivaraColumn.CreateFromNullable(new int?[] { 10, null, 25, 30 });
+        var right = NivaraColumn.CreateFromNullable(new int?[] { 3, 4, 7, 9 });
         var input = new Dictionary<string, IColumn> { ["A"] = left, ["B"] = right };
         var expression = ColumnExpressions.Col("A") % ColumnExpressions.Col("B");
 
@@ -354,7 +354,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_ModuloScalar_ComputesRemainder()
     {
-        var column = NivaraColumn<double>.Create(new[] { 5.5, 10.0, 3.25 });
+        var column = NivaraColumn.Create(new[] { 5.5, 10.0, 3.25 });
         var input = new Dictionary<string, IColumn> { ["A"] = column };
         var expression = ColumnExpressions.Col("A") % 2.0;
 
@@ -368,8 +368,8 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_UnsupportedMixedComparison_Throws()
     {
-        var strings = NivaraColumn<string>.Create(new[] { "a", "b" });
-        var dates = NivaraColumn<DateTime>.Create(new[] { DateTime.UtcNow, DateTime.UtcNow.AddDays(1) });
+        var strings = NivaraColumn.Create(new[] { "a", "b" });
+        var dates = NivaraColumn.Create(new[] { DateTime.UtcNow, DateTime.UtcNow.AddDays(1) });
         var input = new Dictionary<string, IColumn>
         {
             ["S"] = strings,
@@ -384,7 +384,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_ObjectTypedArithmetic_Throws()
     {
-        var column = NivaraColumn<object?>.Create(new object?[] { "a", 1, null });
+        var column = NivaraColumn.Create(new object?[] { "a", 1, null });
         var input = new Dictionary<string, IColumn> { ["O"] = column };
         var expression = ColumnExpressions.Col("O") + ColumnExpressions.Col("O");
 
@@ -395,7 +395,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void NodeTreeKernel_UniformGenericMath_MatchesReference_WithMask()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new double?[] { 2.0, null, 6.0 });
+        var column = NivaraColumn.CreateFromNullable(new double?[] { 2.0, null, 6.0 });
         var columnRef = new ColumnReference("A");
         var binding = new FusedColumnBinding(columnRef, column);
         var expression = columnRef * 2 + 3;
@@ -412,8 +412,8 @@ public class FusedExpressionEvaluatorTests
     {
         var leftRef = new ColumnReference("A");
         var rightRef = new ColumnReference("B");
-        var left = NivaraColumnFactory.CreateFromNullable(new double?[] { 2.0, null, 6.0 });
-        var right = NivaraColumnFactory.CreateFromNullable(new double?[] { null, 5.0, 7.0 });
+        var left = NivaraColumn.CreateFromNullable(new double?[] { 2.0, null, 6.0 });
+        var right = NivaraColumn.CreateFromNullable(new double?[] { null, 5.0, 7.0 });
         var expression = leftRef + rightRef;
         var leaves = new[]
         {
@@ -442,7 +442,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_NullBearingUniformPlan_RoutesToSpanKernel()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new double?[] { 1.0, null, 3.0 });
+        var column = NivaraColumn.CreateFromNullable(new double?[] { 1.0, null, 3.0 });
         var input = new Dictionary<string, IColumn> { ["A"] = column };
         var expression = ColumnExpressions.Col("A") * 2.0;
 
@@ -457,7 +457,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_NullFreeSingleOp_DispatchesToTensorPrimitives()
     {
-        var column = NivaraColumn<double>.Create(new[] { 1.0, 2.0, 3.0 });
+        var column = NivaraColumn.Create(new[] { 1.0, 2.0, 3.0 });
         var input = new Dictionary<string, IColumn> { ["A"] = column };
         var expression = ColumnExpressions.Col("A") * 2.0;
 
@@ -473,7 +473,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_NullFreeSingleOpModulo_StaysOnCompiledPath()
     {
-        var column = NivaraColumn<double>.Create(new[] { 5.5, 10.0, 3.25 });
+        var column = NivaraColumn.Create(new[] { 5.5, 10.0, 3.25 });
         var input = new Dictionary<string, IColumn> { ["A"] = column };
         var expression = ColumnExpressions.Col("A") % 2.0;
 
@@ -490,8 +490,8 @@ public class FusedExpressionEvaluatorTests
     {
         var input = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<double>.Create(Enumerable.Range(0, 2000).Select(i => (double)i).ToArray()),
-            ["B"] = NivaraColumn<double>.Create(Enumerable.Range(0, 2000).Select(i => (double)(i * 3)).ToArray())
+            ["A"] = NivaraColumn.Create(Enumerable.Range(0, 2000).Select(i => (double)i).ToArray()),
+            ["B"] = NivaraColumn.Create(Enumerable.Range(0, 2000).Select(i => (double)(i * 3)).ToArray())
         };
         var expression = ColumnExpressions.Col("A") * 1.1 + 1000 - ColumnExpressions.Col("B");
 
@@ -507,7 +507,7 @@ public class FusedExpressionEvaluatorTests
     {
         var input = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<double>.Create(Enumerable.Range(0, 2000).Select(i => (double)i).ToArray())
+            ["A"] = NivaraColumn.Create(Enumerable.Range(0, 2000).Select(i => (double)i).ToArray())
         };
         var expression = ColumnExpressions.Col("A") * 2.0;
 
@@ -526,8 +526,8 @@ public class FusedExpressionEvaluatorTests
             values[i] = i % 97 == 0 ? null : (double)i;
         var input = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumnFactory.CreateFromNullable(values),
-            ["B"] = NivaraColumn<double>.Create(Enumerable.Range(0, 2000).Select(i => (double)(i * 3)).ToArray())
+            ["A"] = NivaraColumn.CreateFromNullable(values),
+            ["B"] = NivaraColumn.Create(Enumerable.Range(0, 2000).Select(i => (double)(i * 3)).ToArray())
         };
         var expression = ColumnExpressions.Col("A") * 1.1 + 1000 - ColumnExpressions.Col("B");
 
@@ -543,7 +543,7 @@ public class FusedExpressionEvaluatorTests
     {
         // Junk sits before the slice offset: if the compiled path ignored the per-leaf base offset it
         // would read 999 instead of the logical slice values (issue #155 regression).
-        var full = NivaraColumn<double>.Create(new[] { 999.0, 999.0, 1.0, 2.0, 3.0, 999.0 });
+        var full = NivaraColumn.Create(new[] { 999.0, 999.0, 1.0, 2.0, 3.0, 999.0 });
         var sliced = full.Slice(2, 3); // logical {1, 2, 3}, backing offset 2
         var input = new Dictionary<string, IColumn> { ["A"] = sliced };
         var expression = ColumnExpressions.Col("A") * 1.1 + 1000;
@@ -559,8 +559,8 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void EvaluateChunked_SlicedLeaves_CompiledChain_MatchesWholeColumn()
     {
-        var fullA = NivaraColumn<double>.Create(Enumerable.Range(0, 2000).Select(i => (double)i).ToArray());
-        var fullB = NivaraColumn<double>.Create(Enumerable.Range(0, 2000).Select(i => (double)(i * 3)).ToArray());
+        var fullA = NivaraColumn.Create(Enumerable.Range(0, 2000).Select(i => (double)i).ToArray());
+        var fullB = NivaraColumn.Create(Enumerable.Range(0, 2000).Select(i => (double)(i * 3)).ToArray());
         var input = new Dictionary<string, IColumn>
         {
             // Distinct offsets per leaf to exercise per-leaf base-offset slicing (issue #155).
@@ -579,7 +579,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_SlicedLeaf_BooleanComparison_ReadsAtBaseOffset()
     {
-        var full = NivaraColumn<double>.Create(new[] { 999.0, 5.0, 250.0, 400.0, 999.0 });
+        var full = NivaraColumn.Create(new[] { 999.0, 5.0, 250.0, 400.0, 999.0 });
         var sliced = full.Slice(1, 3); // logical {5, 250, 400}, backing offset 1
         var input = new Dictionary<string, IColumn> { ["A"] = sliced };
         var expression = ColumnExpressions.Col("A") > 100;
@@ -651,7 +651,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_LitHalfConstant_ProducesTypedColumn()
     {
-        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 1, 2, 3 }) };
+        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 1, 2, 3 }) };
         var fused = new FusedExpressionEvaluator();
 
         var result = fused.Evaluate(ColumnExpressions.Lit((Half)1.5f), input);
@@ -663,7 +663,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_LitNIntConstant_ProducesTypedColumn()
     {
-        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 1, 2 }) };
+        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 1, 2 }) };
         var fused = new FusedExpressionEvaluator();
 
         var result = fused.Evaluate(ColumnExpressions.Lit((nint)7), input);
@@ -675,7 +675,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_LitUIntConstant_ProducesTypedColumn()
     {
-        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 1, 2, 3 }) };
+        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 1, 2, 3 }) };
         var fused = new FusedExpressionEvaluator();
 
         var result = fused.Evaluate(ColumnExpressions.Lit(7u), input);
@@ -691,7 +691,7 @@ public class FusedExpressionEvaluatorTests
     {
         var input = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<nint>.Create(new nint[] { 10, 15, 20 })
+            ["A"] = NivaraColumn.Create(new nint[] { 10, 15, 20 })
         };
         var fused = new FusedExpressionEvaluator();
 
@@ -706,7 +706,7 @@ public class FusedExpressionEvaluatorTests
     {
         var input = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<nint>.Create(new nint[] { 10, 15, 20 })
+            ["A"] = NivaraColumn.Create(new nint[] { 10, 15, 20 })
         };
         var fused = new FusedExpressionEvaluator();
 
@@ -721,7 +721,7 @@ public class FusedExpressionEvaluatorTests
     {
         var input = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<nint>.Create(new nint[] { 10, 15, 20 })
+            ["A"] = NivaraColumn.Create(new nint[] { 10, 15, 20 })
         };
         var fused = new FusedExpressionEvaluator();
 
@@ -736,7 +736,7 @@ public class FusedExpressionEvaluatorTests
     {
         var input = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<nint>.Create(new nint[] { 10, 15, 20 })
+            ["A"] = NivaraColumn.Create(new nint[] { 10, 15, 20 })
         };
         var fused = new FusedExpressionEvaluator();
 
@@ -751,7 +751,7 @@ public class FusedExpressionEvaluatorTests
     {
         var input = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<Int128>.Create(new Int128[] { 10, 15, 20 })
+            ["A"] = NivaraColumn.Create(new Int128[] { 10, 15, 20 })
         };
         var fused = new FusedExpressionEvaluator();
 
@@ -766,7 +766,7 @@ public class FusedExpressionEvaluatorTests
     {
         var input = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<UInt128>.Create(new UInt128[] { 10, 15, 20 })
+            ["A"] = NivaraColumn.Create(new UInt128[] { 10, 15, 20 })
         };
         var fused = new FusedExpressionEvaluator();
 
@@ -781,7 +781,7 @@ public class FusedExpressionEvaluatorTests
     {
         var input = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<Half>.Create(new Half[] { (Half)1, (Half)2, (Half)3 })
+            ["A"] = NivaraColumn.Create(new Half[] { (Half)1, (Half)2, (Half)3 })
         };
         var fused = new FusedExpressionEvaluator();
 
@@ -796,7 +796,7 @@ public class FusedExpressionEvaluatorTests
     {
         var input = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<BFloat16>.Create(new BFloat16[] { (BFloat16)1, (BFloat16)2, (BFloat16)3 })
+            ["A"] = NivaraColumn.Create(new BFloat16[] { (BFloat16)1, (BFloat16)2, (BFloat16)3 })
         };
         var fused = new FusedExpressionEvaluator();
 
@@ -811,7 +811,7 @@ public class FusedExpressionEvaluatorTests
     {
         var input = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumnFactory.CreateFromNullable(new nint?[] { 10, null, 20 })
+            ["A"] = NivaraColumn.CreateFromNullable(new nint?[] { 10, null, 20 })
         };
         var fused = new FusedExpressionEvaluator();
 
@@ -825,7 +825,7 @@ public class FusedExpressionEvaluatorTests
     public void Evaluate_LitDateOnlyConstant_ProducesTypedColumn()
     {
         var date = new DateOnly(2024, 5, 1);
-        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 1, 2 }) };
+        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 1, 2 }) };
         var fused = new FusedExpressionEvaluator();
 
         var result = fused.Evaluate(ColumnExpressions.Lit(date), input);
@@ -841,7 +841,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_LiteralOnlyArithmetic_ProducesConstantColumn()
     {
-        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 1, 2, 3 }) };
+        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 1, 2, 3 }) };
         var fused = new FusedExpressionEvaluator();
 
         var result = fused.Evaluate(ColumnExpressions.Lit(2) * 2, input);
@@ -855,7 +855,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_LiteralOnlyMixedNumeric_PromotesCorrectly()
     {
-        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 1, 2 }) };
+        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 1, 2 }) };
         var fused = new FusedExpressionEvaluator();
 
         var result = fused.Evaluate(ColumnExpressions.Lit(2.5) * 2, input);
@@ -867,7 +867,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_LiteralOnlyComparison_ProducesConstantBoolColumn()
     {
-        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 1, 2 }) };
+        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 1, 2 }) };
         var fused = new FusedExpressionEvaluator();
 
         var strings = fused.Evaluate(ColumnExpressions.Lit("a") == ColumnExpressions.Lit("b"), input);
@@ -893,7 +893,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Infer_LiteralTypesWithSameText_HaveDistinctSignatures()
     {
-        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 1, 2 }) };
+        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 1, 2 }) };
 
         var floatSig = ExpressionTypeInferer.TryInfer(ColumnExpressions.Col("A") + 0.1f, input)!.Signature;
         var doubleSig = ExpressionTypeInferer.TryInfer(ColumnExpressions.Col("A") + 0.1, input)!.Signature;
@@ -911,7 +911,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_FloatAndDoubleLiterals_ProduceTypedResults()
     {
-        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 1, 2, 3 }) };
+        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 1, 2, 3 }) };
         var fused = new FusedExpressionEvaluator();
 
         var floatResult = fused.Evaluate(ColumnExpressions.Col("A") + 0.1f, input);
@@ -926,7 +926,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Evaluate_DecimalAndDoubleLiterals_ProduceTypedResults()
     {
-        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 1, 2 }) };
+        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 1, 2 }) };
         var fused = new FusedExpressionEvaluator();
 
         var decimalResult = fused.Evaluate(ColumnExpressions.Col("A") + 1.1m, input);
@@ -946,8 +946,8 @@ public class FusedExpressionEvaluatorTests
         // decimal is not generic math, so this plan routes to the compiled delegate. The right
         // leaf carries a null, whose backing storage is default(int) = 0 — dividing by it must
         // not throw, and masked positions must hold default(decimal), not a computed value.
-        var left = NivaraColumn<decimal>.Create(new decimal[] { 10m, 20m, 30m, 40m });
-        var right = NivaraColumnFactory.CreateFromNullable(new int?[] { 2, null, 4, null });
+        var left = NivaraColumn.Create(new decimal[] { 10m, 20m, 30m, 40m });
+        var right = NivaraColumn.CreateFromNullable(new int?[] { 2, null, 4, null });
         var input = new Dictionary<string, IColumn> { ["A"] = left, ["B"] = right };
         var expression = ColumnExpressions.Col("A") / ColumnExpressions.Col("B");
 
@@ -963,8 +963,8 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void EvaluateChunked_CompiledMaskedDivide_MatchesWholeColumn()
     {
-        var left = NivaraColumn<decimal>.Create(new decimal[] { 10m, 20m, 30m, 40m, 50m, 60m, 70m, 80m });
-        var right = NivaraColumnFactory.CreateFromNullable(new int?[] { 2, null, 4, null, 5, null, 7, 8 });
+        var left = NivaraColumn.Create(new decimal[] { 10m, 20m, 30m, 40m, 50m, 60m, 70m, 80m });
+        var right = NivaraColumn.CreateFromNullable(new int?[] { 2, null, 4, null, 5, null, 7, 8 });
         var input = new Dictionary<string, IColumn> { ["A"] = left, ["B"] = right };
         var expression = ColumnExpressions.Col("A") / ColumnExpressions.Col("B");
 
@@ -980,15 +980,15 @@ public class FusedExpressionEvaluatorTests
         // The span kernel (uniform generic math, null-bearing) already short-circuits masked
         // positions to default(T). The compiled path (decimal, not generic math) must now agree
         // on both the null mask and the raw masked backing values.
-        var spanLeft = NivaraColumnFactory.CreateFromNullable(new double?[] { 10.0, 20.0, 30.0, 40.0 });
-        var spanRight = NivaraColumnFactory.CreateFromNullable(new double?[] { 2.0, null, 4.0, null });
+        var spanLeft = NivaraColumn.CreateFromNullable(new double?[] { 10.0, 20.0, 30.0, 40.0 });
+        var spanRight = NivaraColumn.CreateFromNullable(new double?[] { 2.0, null, 4.0, null });
         var spanInput = new Dictionary<string, IColumn> { ["A"] = spanLeft, ["B"] = spanRight };
         var spanFused = new FusedExpressionEvaluator();
         var spanResult = spanFused.Evaluate(ColumnExpressions.Col("A") / ColumnExpressions.Col("B"), spanInput);
         Assert.That(spanFused.SpanKernelPathEvaluationCount, Is.EqualTo(1), "double plans with nulls must route to the span kernel");
 
-        var compiledLeft = NivaraColumn<decimal>.Create(new decimal[] { 10m, 20m, 30m, 40m });
-        var compiledRight = NivaraColumnFactory.CreateFromNullable(new int?[] { 2, null, 4, null });
+        var compiledLeft = NivaraColumn.Create(new decimal[] { 10m, 20m, 30m, 40m });
+        var compiledRight = NivaraColumn.CreateFromNullable(new int?[] { 2, null, 4, null });
         var compiledInput = new Dictionary<string, IColumn> { ["A"] = compiledLeft, ["B"] = compiledRight };
         var compiledFused = new FusedExpressionEvaluator();
         var compiledResult = compiledFused.Evaluate(ColumnExpressions.Col("A") / ColumnExpressions.Col("B"), compiledInput);
@@ -1007,7 +1007,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Signature_TemporalLiteralsDifferingBelowOneSecond_AreDistinct()
     {
-        var input = new Dictionary<string, IColumn> { ["D"] = NivaraColumn<DateTime>.Create(new[] { DateTime.UtcNow }) };
+        var input = new Dictionary<string, IColumn> { ["D"] = NivaraColumn.Create(new[] { DateTime.UtcNow }) };
 
         var t0 = new DateTime(2026, 11, 12, 10, 0, 0, 100);
         var t1 = new DateTime(2026, 11, 12, 10, 0, 0, 900);
@@ -1016,7 +1016,7 @@ public class FusedExpressionEvaluatorTests
         Assert.That(sameSecondDifferentMs, Is.Not.EqualTo(sameSecondDifferentMs2));
 
         // TimeOnly: default formatting dropped seconds AND sub-second ticks (worse than filed).
-        var toInput = new Dictionary<string, IColumn> { ["T"] = NivaraColumn<TimeOnly>.Create(new[] { new TimeOnly(10, 0, 0) }) };
+        var toInput = new Dictionary<string, IColumn> { ["T"] = NivaraColumn.Create(new[] { new TimeOnly(10, 0, 0) }) };
         var to0 = new TimeOnly(10, 0, 0, 100);
         var to1 = new TimeOnly(10, 0, 5, 900);
         Assert.That(
@@ -1024,7 +1024,7 @@ public class FusedExpressionEvaluatorTests
             Is.Not.EqualTo(ExpressionTypeInferer.TryInfer(ColumnExpressions.Col("T") > ColumnExpressions.Lit(to1), toInput)!.Signature));
 
         // DateTimeOffset: sub-second precision and offset both matter.
-        var dtoInput = new Dictionary<string, IColumn> { ["O"] = NivaraColumn<DateTimeOffset>.Create(new[] { DateTimeOffset.UtcNow }) };
+        var dtoInput = new Dictionary<string, IColumn> { ["O"] = NivaraColumn.Create(new[] { DateTimeOffset.UtcNow }) };
         var dto0 = new DateTimeOffset(2026, 11, 12, 10, 0, 0, 100, TimeSpan.FromHours(2));
         var dto1 = new DateTimeOffset(2026, 11, 12, 10, 0, 0, 900, TimeSpan.FromHours(5));
         Assert.That(
@@ -1045,7 +1045,7 @@ public class FusedExpressionEvaluatorTests
             new DateTime(2026, 11, 12, 10, 0, 0, 500),  // between
             new DateTime(2026, 11, 12, 10, 0, 0, 950),  // above both
         };
-        var input = new Dictionary<string, IColumn> { ["D"] = NivaraColumn<DateTime>.Create(rows) };
+        var input = new Dictionary<string, IColumn> { ["D"] = NivaraColumn.Create(rows) };
         var fused = new FusedExpressionEvaluator();
 
         // Warm the cache with t0.
@@ -1068,7 +1068,7 @@ public class FusedExpressionEvaluatorTests
             new TimeOnly(10, 0, 2, 500),
             new TimeOnly(10, 0, 10, 0),
         };
-        var input = new Dictionary<string, IColumn> { ["T"] = NivaraColumn<TimeOnly>.Create(rows) };
+        var input = new Dictionary<string, IColumn> { ["T"] = NivaraColumn.Create(rows) };
         var fused = new FusedExpressionEvaluator();
 
         var r0 = (NivaraColumn<bool>)fused.Evaluate(ColumnExpressions.Col("T") > ColumnExpressions.Lit(t0), input);
@@ -1081,7 +1081,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Signature_FloatingPointLiteralsDifferingByOneUlp_AreDistinct()
     {
-        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn<double>.Create(new[] { 1.0, 2.0 }) };
+        var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 1.0, 2.0 }) };
 
         // double, one ULP apart
         var d0 = 0.1;
@@ -1091,7 +1091,7 @@ public class FusedExpressionEvaluatorTests
             Is.Not.EqualTo(ExpressionTypeInferer.TryInfer(ColumnExpressions.Col("A") + d1, input)!.Signature));
 
         // float, one ULP apart
-        var fInput = new Dictionary<string, IColumn> { ["A"] = NivaraColumn<float>.Create(new[] { 1f, 2f }) };
+        var fInput = new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 1f, 2f }) };
         var f0 = 0.1f;
         var f1 = BitConverter.Int32BitsToSingle(BitConverter.SingleToInt32Bits(f0) + 1);
         Assert.That(
@@ -1099,7 +1099,7 @@ public class FusedExpressionEvaluatorTests
             Is.Not.EqualTo(ExpressionTypeInferer.TryInfer(ColumnExpressions.Col("A") + f1, fInput)!.Signature));
 
         // Half, one ULP apart
-        var hInput = new Dictionary<string, IColumn> { ["A"] = NivaraColumn<Half>.Create(new[] { (Half)1f, (Half)2f }) };
+        var hInput = new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { (Half)1f, (Half)2f }) };
         var h0 = (Half)0.1f;
         var h1 = BitConverter.HalfToInt16Bits(h0) is var hb ? BitConverter.Int16BitsToHalf((short)(hb + 1)) : h0;
         Assert.That(
@@ -1108,7 +1108,7 @@ public class FusedExpressionEvaluatorTests
 
         // BFloat16, one ULP apart (BFloat16 has no BitConverter; cast through float, whose ULP spacing
         // is 2^16 times finer, so adjacent BFloat16 values differ in the float bits).
-        var bfInput = new Dictionary<string, IColumn> { ["A"] = NivaraColumn<System.Numerics.BFloat16>.Create(new[] { (System.Numerics.BFloat16)1f, (System.Numerics.BFloat16)2f }) };
+        var bfInput = new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { (System.Numerics.BFloat16)1f, (System.Numerics.BFloat16)2f }) };
         var bf0 = (System.Numerics.BFloat16)0.1f;
         var bf1 = (System.Numerics.BFloat16)BitConverter.Int32BitsToSingle(BitConverter.SingleToInt32Bits((float)bf0) + (1 << 16));
         Assert.That(
@@ -1119,7 +1119,7 @@ public class FusedExpressionEvaluatorTests
     [Test]
     public void Signature_StringLiteralContainingSignatureDelimiters_DoesNotCollide()
     {
-        var input = new Dictionary<string, IColumn> { ["S"] = NivaraColumn<string>.Create(new[] { "a", "b" }) };
+        var input = new Dictionary<string, IColumn> { ["S"] = NivaraColumn.Create(new[] { "a", "b" }) };
 
         // A string literal whose value contains the signature's own delimiters and a type suffix.
         var forged = "x) > 1:System.Int32";
@@ -1136,7 +1136,7 @@ public class FusedExpressionEvaluatorTests
         FusedExpressionEvaluator.ClearCompiledKernelCache();
         try
         {
-            var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 1 }) };
+            var input = new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 1 }) };
             var fused = new FusedExpressionEvaluator();
 
             // Each literal is distinct -> distinct signature -> distinct compiled delegate.

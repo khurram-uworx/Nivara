@@ -21,7 +21,7 @@ public class OnnxExportTransformerTests
         var input = new float[L * D];
         for (int i = 0; i < input.Length; i++) input[i] = (i + 1) * 0.05f - 0.1f;
 
-        var inTensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(input), false, new[] { L, D });
+        var inTensor = new ReverseGradTensor<float>(NivaraColumn.Create(input), false, new[] { L, D });
         var expectedTensor = block.Forward(inTensor);
         var expected = new float[expectedTensor.Length];
         expectedTensor.Data.CopyTo(expected, 0f);

@@ -249,12 +249,12 @@ internal static class ClassificationMetrics
             actualNames[c] = name;
         }
 
-        columns.Add(("Predicted", (IColumn)NivaraColumn<T>.Create(counts.Labels)));
+        columns.Add(("Predicted", (IColumn)NivaraColumn.Create(counts.Labels)));
         for (int c = 0; c < classes; c++)
-            columns.Add((actualNames[c], (IColumn)NivaraColumn<long>.Create(perActual[c])));
+            columns.Add((actualNames[c], (IColumn)NivaraColumn.Create(perActual[c])));
 
-        columns.Add(("Correct", (IColumn)NivaraColumn<long>.Create(correct)));
-        columns.Add(("Support", (IColumn)NivaraColumn<long>.Create(support)));
+        columns.Add(("Correct", (IColumn)NivaraColumn.Create(correct)));
+        columns.Add(("Support", (IColumn)NivaraColumn.Create(support)));
         return NivaraFrame.Create(columns.ToArray());
     }
 
@@ -295,13 +295,13 @@ internal static class ClassificationMetrics
         }
 
         return NivaraFrame.Create(
-            ("Class", (IColumn)NivaraColumn<T>.Create(counts.Labels)),
-            ("Tp", (IColumn)NivaraColumn<long>.Create(tp)),
-            ("Fp", (IColumn)NivaraColumn<long>.Create(fp)),
-            ("Fn", (IColumn)NivaraColumn<long>.Create(fn)),
-            ("Precision", (IColumn)NivaraColumnFactory.CreateFromNullable<double>(precision)),
-            ("Recall", (IColumn)NivaraColumnFactory.CreateFromNullable<double>(recall)),
-            ("F1", (IColumn)NivaraColumnFactory.CreateFromNullable<double>(f1)));
+            ("Class", (IColumn)NivaraColumn.Create(counts.Labels)),
+            ("Tp", (IColumn)NivaraColumn.Create(tp)),
+            ("Fp", (IColumn)NivaraColumn.Create(fp)),
+            ("Fn", (IColumn)NivaraColumn.Create(fn)),
+            ("Precision", (IColumn)NivaraColumn.CreateFromNullable<double>(precision)),
+            ("Recall", (IColumn)NivaraColumn.CreateFromNullable<double>(recall)),
+            ("F1", (IColumn)NivaraColumn.CreateFromNullable<double>(f1)));
     }
 
     static string labelText<T>(T label) where T : notnull => label.ToString() ?? string.Empty;

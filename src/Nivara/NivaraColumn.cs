@@ -14,7 +14,7 @@ namespace Nivara;
 /// Provides the main public API for columnar data processing in Nivara.
 /// </summary>
 /// <typeparam name="T">The type of elements in the column</typeparam>
-[CollectionBuilder(typeof(NivaraColumnBuilder), nameof(NivaraColumnBuilder.Create))]
+[CollectionBuilder(typeof(NivaraColumn), nameof(NivaraColumn.Create))]
 public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, IEquatable<NivaraColumn<T>>
 {
     /// <summary>
@@ -291,24 +291,9 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     }
 
     /// <summary>
-    /// Creates a new column from the specified array of values.
-    /// Automatically selects appropriate storage based on type characteristics.
-    /// </summary>
-    /// <param name="values">The values to store in the column</param>
-    /// <returns>A new NivaraColumn instance</returns>
-    /// <exception cref="ArgumentNullException">Thrown when values is null</exception>
-    public static NivaraColumn<T> Create(T[] values)
-    {
-        if (values == null)
-            throw new ArgumentNullException(nameof(values));
-
-        return Create(values.AsSpan());
-    }
-
-    /// <summary>
     /// Creates a column from an array owned by the caller without copying it.
     /// The caller must not mutate the array after this call. Used on hot paths
-    /// (AutoDiff op results) to avoid the extra ToArray copy in <see cref="Create(T[])"/>.
+    /// (AutoDiff op results) to avoid the extra ToArray copy in <see cref="NivaraColumn.Create{T}(T[])"/>.
     /// </summary>
     internal static NivaraColumn<T> CreateFromOwnedArray(T[] values)
     {
@@ -320,9 +305,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     /// Creates a new column from the specified span of values.
     /// Automatically selects appropriate storage based on type characteristics.
     /// </summary>
-    /// <param name="values">The values to store in the column</param>
-    /// <returns>A new NivaraColumn instance</returns>
-    public static NivaraColumn<T> Create(ReadOnlySpan<T> values)
+    internal static NivaraColumn<T> CreateFromSpan(ReadOnlySpan<T> values)
     {
         var storage = createStorage(values);
         return new NivaraColumn<T>(storage);
@@ -331,7 +314,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     /// <summary>
     /// Creates a new column from separate value and null-mask spans.
     /// Provided for interop and internal use, especially from AutoDiff and tensor-aware paths.
-    /// When the null mask contains no true values, delegates to <see cref="Create(ReadOnlySpan{T})"/>.
+    /// When the null mask contains no true values, delegates to <see cref="CreateFromSpan(ReadOnlySpan{T})"/>.
     /// </summary>
     /// <param name="values">The data values (null positions must still contain a value; it will be ignored via the mask)</param>
     /// <param name="nullMask">Span of booleans where true = null at that position. Must have same length as values.</param>
@@ -353,7 +336,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
         }
 
         if (!hasNulls)
-            return Create(values);
+            return CreateFromSpan(values);
 
         var dataArray = values.ToArray();
         var maskArray = nullMask.ToArray();
@@ -1613,7 +1596,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     IColumn IColumn.CreateEmpty()
     {
         ObjectDisposedException.ThrowIf(disposed, this);
-        return NivaraColumn<T>.Create(Array.Empty<T>());
+        return CreateFromSpan(ReadOnlySpan<T>.Empty);
     }
 
     bool IColumn.ContentEquals(IColumn other)
@@ -2821,13 +2804,13 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
             }
             else
             {
-                return NivaraColumn<TResult>.Create(result);
+                return NivaraColumn.Create(result);
             }
         }
         else
         {
             // For reference types, use Create
-            return NivaraColumn<TResult>.Create(result);
+            return NivaraColumn.Create(result);
         }
     }
 
@@ -2899,13 +2882,13 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
             }
             else
             {
-                return NivaraColumn<TResult>.Create(result);
+                return NivaraColumn.Create(result);
             }
         }
         else
         {
             // For reference types, use Create
-            return NivaraColumn<TResult>.Create(result);
+            return NivaraColumn.Create(result);
         }
     }
 
@@ -2976,7 +2959,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
 
             var result = new TResult[Length];
             Array.Copy(resultBuffer, result, Length);
-            return NivaraColumn<TResult>.Create(result);
+            return NivaraColumn.Create(result);
         }
         finally
         {

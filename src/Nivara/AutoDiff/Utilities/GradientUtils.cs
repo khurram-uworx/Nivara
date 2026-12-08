@@ -165,7 +165,7 @@ public static class GradientUtils
         grad.TryGetSpan(out var span);
         var clipped = new T[n];
         TensorPrimitives.Clamp(span, minValue, maxValue, clipped);
-        tensor.Grad = NivaraColumn<T>.Create(clipped);
+        tensor.Grad = NivaraColumn.Create(clipped);
     }
 
     /// <summary>
@@ -195,7 +195,7 @@ public static class GradientUtils
             var scale = T.CreateChecked(maxNorm / norm);
             var clipped = new T[n];
             TensorPrimitives.Multiply(span, scale, clipped);
-            tensor.Grad = NivaraColumn<T>.Create(clipped);
+            tensor.Grad = NivaraColumn.Create(clipped);
         }
     }
 
@@ -234,7 +234,7 @@ public static class GradientUtils
                 grad.TryGetSpan(out var span);
                 var clipped = new T[grad.Length];
                 TensorPrimitives.Multiply(span, scale, clipped);
-                tensor.Grad = NivaraColumn<T>.Create(clipped);
+                tensor.Grad = NivaraColumn.Create(clipped);
             }
         }
     }

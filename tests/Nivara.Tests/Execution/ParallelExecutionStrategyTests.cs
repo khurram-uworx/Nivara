@@ -194,7 +194,7 @@ public class ParallelExecutionStrategyTests
             var filtered = new List<int>();
             for (int i = 0; i < col.Length; i++)
                 if (col[i] > 500) filtered.Add(col[i]);
-            return new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(filtered.ToArray()) };
+            return new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(filtered.ToArray()) };
         };
 
         var plan = ExecutionTestHelpers.CreateTestPlan(source: source, operations: new[] { filterOp });
@@ -302,7 +302,7 @@ public class ParallelExecutionStrategyTests
 
         var extraSource = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<int>.Create(new[] { 1, 2, 3 })
+            ["A"] = NivaraColumn.Create(new[] { 1, 2, 3 })
         };
 
         var schema = new Schema(new[] { ("A", typeof(int)) });
@@ -341,8 +341,8 @@ public class ParallelExecutionStrategyTests
             for (int i = 0; i < 2000; i++) data[i] = i;
             return new Dictionary<string, IColumn>
             {
-                ["Key"] = NivaraColumn<int>.Create(data),
-                ["Value"] = NivaraColumn<int>.Create(data),
+                ["Key"] = NivaraColumn.Create(data),
+                ["Value"] = NivaraColumn.Create(data),
             };
         };
 
@@ -385,7 +385,7 @@ public class ParallelExecutionStrategyTests
         var source = new StubQuerySource(schema: schema);
         source.ExecuteFn = () => new Dictionary<string, IColumn>
         {
-            ["Key"] = NivaraColumn<int>.Create(Array.Empty<int>()),
+            ["Key"] = NivaraColumn.Create(Array.Empty<int>()),
         };
 
         var groupByOp = new GroupByOperation(
@@ -411,8 +411,8 @@ public class ParallelExecutionStrategyTests
         for (int i = 0; i < rowCount; i++) data[i] = i % (rowCount / 2);
         return new Dictionary<string, IColumn>
         {
-            [columnName] = NivaraColumn<int>.Create(data),
-            ["Value"] = NivaraColumn<int>.Create(Enumerable.Range(0, rowCount).ToArray()),
+            [columnName] = NivaraColumn.Create(data),
+            ["Value"] = NivaraColumn.Create(Enumerable.Range(0, rowCount).ToArray()),
         };
     }
 
@@ -558,7 +558,7 @@ public class ParallelExecutionStrategyTests
             var filtered = new List<int>();
             for (int i = 0; i < col.Length; i++)
                 if (col[i] > 500) filtered.Add(col[i]);
-            return new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(filtered.ToArray()) };
+            return new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(filtered.ToArray()) };
         };
 
         var plan = ExecutionTestHelpers.CreateTestPlan(source: source, operations: new[] { filterOp });
@@ -628,7 +628,7 @@ public class ParallelExecutionStrategyTests
             var filtered = new List<int>();
             for (int i = 0; i < col.Length; i++)
                 if (col[i] < 100) filtered.Add(col[i]);
-            return new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(filtered.ToArray()) };
+            return new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(filtered.ToArray()) };
         };
 
         var selectOp = new StubQueryOperation("Select");
@@ -700,8 +700,8 @@ public class ParallelExecutionStrategyTests
     [Test]
     public void SortByExpressionOperation_UnderParallelStrategy_MatchesLazyAndStripsSyntheticKeys()
     {
-        var ids = NivaraColumn<int>.Create(Enumerable.Range(0, 1200).ToArray());
-        var vals = NivaraColumn<int>.Create(Enumerable.Range(0, 1200).Select(i => (i * 7919) % 1200).ToArray());
+        var ids = NivaraColumn.Create(Enumerable.Range(0, 1200).ToArray());
+        var vals = NivaraColumn.Create(Enumerable.Range(0, 1200).Select(i => (i * 7919) % 1200).ToArray());
         using var frame = NivaraFrame.Create(("ID", ids), ("Val", vals));
 
         var plan = frame.AsQueryFrame()
@@ -725,8 +725,8 @@ public class ParallelExecutionStrategyTests
     [Test]
     public void ThenBy_WithComputedSecondaryKey_UnderParallelStrategy_MatchesLazy()
     {
-        var ids = NivaraColumn<int>.Create(Enumerable.Range(0, 1200).Select(i => i % 3).ToArray());
-        var vals = NivaraColumn<int>.Create(Enumerable.Range(0, 1200).Select(i => (i * 7919) % 1200).ToArray());
+        var ids = NivaraColumn.Create(Enumerable.Range(0, 1200).Select(i => i % 3).ToArray());
+        var vals = NivaraColumn.Create(Enumerable.Range(0, 1200).Select(i => (i * 7919) % 1200).ToArray());
         using var frame = NivaraFrame.Create(("ID", ids), ("Val", vals));
 
         var plan = frame.AsQueryFrame()

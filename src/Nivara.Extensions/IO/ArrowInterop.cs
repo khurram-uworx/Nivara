@@ -164,7 +164,7 @@ public static class ArrowInterop
             if (arrowTable.ColumnCount == 0)
             {
                 // Create a frame with a single empty column to satisfy NivaraFrame requirements
-                var emptyColumn = NivaraColumn<object>.Create(System.Array.Empty<object>());
+                var emptyColumn = NivaraColumn.Create(System.Array.Empty<object>());
                 return NivaraFrame.Create(("EmptyColumn", emptyColumn));
             }
 
@@ -290,7 +290,7 @@ public static class ArrowInterop
             // Handle empty arrays
             if (arrowArray.Length == 0)
             {
-                return NivaraSeries<T>.Create(System.Array.Empty<T>());
+                return NivaraSeries.Create(System.Array.Empty<T>());
             }
 
             // Extract data directly from the Arrow array, preserving null positions via a mask
@@ -1182,7 +1182,7 @@ public static class ArrowInterop
 
         if (totalLength == 0)
         {
-            return NivaraColumn<int>.Create(System.Array.Empty<int>());
+            return NivaraColumn.Create(System.Array.Empty<int>());
         }
 
         var chunkedArray = arrowColumn.Data;
@@ -1217,7 +1217,7 @@ public static class ArrowInterop
             if (!nullMask[i])
                 nullable[i] = values[i];
 
-        return NivaraColumnFactory.CreateFromNullable(nullable);
+        return NivaraColumn.CreateFromNullable(nullable);
     }
 
     /// <summary>
@@ -1244,7 +1244,7 @@ public static class ArrowInterop
 
         if (totalLength == 0)
         {
-            return NivaraColumn<T>.Create(System.Array.Empty<T>());
+            return NivaraColumn.Create(System.Array.Empty<T>());
         }
 
         var chunkedArray = arrowColumn.Data;
@@ -1252,7 +1252,7 @@ public static class ArrowInterop
 
         if (chunkCount == 0)
         {
-            return NivaraColumn<T>.Create(System.Array.Empty<T>());
+            return NivaraColumn.Create(System.Array.Empty<T>());
         }
 
         if (options.PreserveChunkStructure && chunkCount > 1)
@@ -1351,7 +1351,7 @@ public static class ArrowInterop
             {
                 referenceValues[i] = nullMask[i] ? default(T)! : values[i];
             }
-            return NivaraColumn<T>.Create(referenceValues);
+            return NivaraColumn.Create(referenceValues);
         }
     }
 
@@ -1365,7 +1365,7 @@ public static class ArrowInterop
         {
             nullableArray[i] = nullMask[i] ? null : values[i];
         }
-        return NivaraColumnFactory.CreateFromNullable(nullableArray);
+        return NivaraColumn.CreateFromNullable(nullableArray);
     }
 
     /// <summary>

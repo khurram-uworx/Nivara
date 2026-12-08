@@ -25,8 +25,8 @@ public class MetricsDiagnosticsTests
     [Test]
     public void ConfusionMatrixFrame_RecordsScalarKernelAndUsedPairs()
     {
-        var predicted = NivaraColumn<int>.Create(Enumerable.Range(0, 200).Select(i => i % 3).ToArray());
-        var actual = NivaraColumn<int>.Create(Enumerable.Range(0, 200).Select(i => (i + 1) % 3).ToArray());
+        var predicted = NivaraColumn.Create(Enumerable.Range(0, 200).Select(i => i % 3).ToArray());
+        var actual = NivaraColumn.Create(Enumerable.Range(0, 200).Select(i => (i + 1) % 3).ToArray());
 
         NivaraMetrics.ConfusionMatrixFrame(predicted, actual);
 
@@ -42,8 +42,8 @@ public class MetricsDiagnosticsTests
     [Test]
     public void PerClassMetricsFrame_RecordsScalarKernelAndUsedPairs()
     {
-        var predicted = NivaraColumn<string>.Create(new[] { "a", "b", "a" });
-        var actual = NivaraColumn<string>.Create(new[] { "a", "a", "b" });
+        var predicted = NivaraColumn.Create(new[] { "a", "b", "a" });
+        var actual = NivaraColumn.Create(new[] { "a", "a", "b" });
 
         NivaraMetrics.PerClassMetricsFrame(predicted, actual);
 
@@ -57,8 +57,8 @@ public class MetricsDiagnosticsTests
     public void RegressionSummaryFrame_RecordsKernelSelectorVerdictForConvertedLength()
     {
         int length = 2048;
-        var predicted = NivaraColumn<double>.Create(Enumerable.Repeat(1.0, length).ToArray());
-        var actual = NivaraColumn<double>.Create(Enumerable.Repeat(2.0, length).ToArray());
+        var predicted = NivaraColumn.Create(Enumerable.Repeat(1.0, length).ToArray());
+        var actual = NivaraColumn.Create(Enumerable.Repeat(2.0, length).ToArray());
 
         NivaraMetrics.RegressionSummaryFrame(predicted, actual);
 
@@ -76,8 +76,8 @@ public class MetricsDiagnosticsTests
     [Test]
     public void RegressionSummaryFrame_NullExclusion_IsReportedInNotesAndHadNulls()
     {
-        var predicted = NivaraColumnFactory.CreateFromNullable(new double?[] { 1.0, 2.0, null, 4.0, 5.0 });
-        var actual = NivaraColumnFactory.CreateFromNullable(new double?[] { 1.0, null, 3.0, 4.0, 5.0 });
+        var predicted = NivaraColumn.CreateFromNullable(new double?[] { 1.0, 2.0, null, 4.0, 5.0 });
+        var actual = NivaraColumn.CreateFromNullable(new double?[] { 1.0, null, 3.0, 4.0, 5.0 });
 
         NivaraMetrics.RegressionSummaryFrame(predicted, actual);
 

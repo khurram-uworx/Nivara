@@ -37,7 +37,7 @@ internal sealed class ComputationGraph
         {
             if (tensor.Length == 1)
             {
-                gradient = NivaraColumn<T>.Create(new T[] { T.One });
+                gradient = NivaraColumn.Create(new T[] { T.One });
             }
             else
             {

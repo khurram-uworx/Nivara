@@ -107,7 +107,7 @@ public abstract class Module<T> : IDisposable where T : struct, IFloatingPointIe
         var tensor = parameter.Tensor;
         var values = new TParam[tensor.Length];
         tensor.Data.CopyTo(values, TParam.Zero);
-        var data = NivaraColumn<TParam>.Create(values);
+        var data = NivaraColumn.Create(values);
         parameter.Tensor = new ReverseGradTensor<TParam>(data, requiresGrad, tensor.Shape);
     }
 
@@ -358,7 +358,7 @@ public abstract class Module<T> : IDisposable where T : struct, IFloatingPointIe
         var values = new T[tensor.Length];
         tensor.Data.CopyTo(values, T.Zero);
 
-        var data = NivaraColumn<T>.Create(values);
+        var data = NivaraColumn.Create(values);
 
         return new ReverseGradTensor<T>(
             data,

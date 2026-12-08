@@ -18,12 +18,12 @@ public class ComplexScenarioIntegrationTests
     public void ComplexQueryChaining_WithMultipleFiltersAndSelections_WorksCorrectly()
     {
         // Arrange - Create a realistic dataset
-        var employeeIds = NivaraColumn<int>.Create(Enumerable.Range(1, 500).ToArray());
-        var names = NivaraColumn<string>.Create(Enumerable.Range(1, 500).Select(i => $"Employee{i:D3}").ToArray());
-        var departments = NivaraColumn<string>.Create(Enumerable.Range(1, 500).Select(i => $"Dept{(i % 5) + 1}").ToArray());
-        var salaries = NivaraColumn<double>.Create(Enumerable.Range(1, 500).Select(i => (double)(30000 + (i * 100) + (i % 10) * 1000)).ToArray());
-        var isActive = NivaraColumn<bool>.Create(Enumerable.Range(1, 500).Select(i => i % 7 != 0).ToArray());
-        var hireDate = NivaraColumn<DateTime>.Create(Enumerable.Range(1, 500).Select(i => DateTime.Now.AddDays(-i * 30)).ToArray());
+        var employeeIds = NivaraColumn.Create(Enumerable.Range(1, 500).ToArray());
+        var names = NivaraColumn.Create(Enumerable.Range(1, 500).Select(i => $"Employee{i:D3}").ToArray());
+        var departments = NivaraColumn.Create(Enumerable.Range(1, 500).Select(i => $"Dept{(i % 5) + 1}").ToArray());
+        var salaries = NivaraColumn.Create(Enumerable.Range(1, 500).Select(i => (double)(30000 + (i * 100) + (i % 10) * 1000)).ToArray());
+        var isActive = NivaraColumn.Create(Enumerable.Range(1, 500).Select(i => i % 7 != 0).ToArray());
+        var hireDate = NivaraColumn.Create(Enumerable.Range(1, 500).Select(i => DateTime.Now.AddDays(-i * 30)).ToArray());
 
         var frame = NivaraFrame.Create(
             ("EmployeeID", employeeIds),
@@ -73,18 +73,18 @@ public class ComplexScenarioIntegrationTests
         // Arrange - Create series with various alignment scenarios
 
         // Series 1: Sequential labels
-        var series1Values = NivaraColumn<double>.Create(new[] { 10.0, 20.0, 30.0, 40.0, 50.0 });
-        var series1Index = NivaraColumn<object>.Create(new object[] { "A", "B", "C", "D", "E" });
+        var series1Values = NivaraColumn.Create(new[] { 10.0, 20.0, 30.0, 40.0, 50.0 });
+        var series1Index = NivaraColumn.Create(new object[] { "A", "B", "C", "D", "E" });
         var series1 = new NivaraSeries<double>(series1Values, series1Index);
 
         // Series 2: Overlapping labels with gaps
-        var series2Values = NivaraColumn<double>.Create(new[] { 100.0, 200.0, 300.0 });
-        var series2Index = NivaraColumn<object>.Create(new object[] { "B", "D", "F" });
+        var series2Values = NivaraColumn.Create(new[] { 100.0, 200.0, 300.0 });
+        var series2Index = NivaraColumn.Create(new object[] { "B", "D", "F" });
         var series2 = new NivaraSeries<double>(series2Values, series2Index);
 
         // Series 3: No overlapping labels
-        var series3Values = NivaraColumn<double>.Create(new[] { 1000.0, 2000.0 });
-        var series3Index = NivaraColumn<object>.Create(new object[] { "X", "Y" });
+        var series3Values = NivaraColumn.Create(new[] { 1000.0, 2000.0 });
+        var series3Index = NivaraColumn.Create(new object[] { "X", "Y" });
         var series3 = new NivaraSeries<double>(series3Values, series3Index);
 
         // Act & Assert - Test various alignment scenarios
@@ -123,9 +123,9 @@ public class ComplexScenarioIntegrationTests
     public void MixedTypeArithmetic_WithVectorizedAndScalar_WorksCorrectly()
     {
         // Arrange - Create columns with different vectorization characteristics
-        var vectorizedInts = NivaraColumn<int>.Create(Enumerable.Range(1, 1000).ToArray());
-        var vectorizedDoubles = NivaraColumn<double>.Create(Enumerable.Range(1, 1000).Select(i => i * 1.5).ToArray());
-        var scalarStrings = NivaraColumn<string>.Create(Enumerable.Range(1, 1000).Select(i => $"Item{i}").ToArray());
+        var vectorizedInts = NivaraColumn.Create(Enumerable.Range(1, 1000).ToArray());
+        var vectorizedDoubles = NivaraColumn.Create(Enumerable.Range(1, 1000).Select(i => i * 1.5).ToArray());
+        var scalarStrings = NivaraColumn.Create(Enumerable.Range(1, 1000).Select(i => $"Item{i}").ToArray());
 
         // Verify diagnostics
         Assert.That(vectorizedInts.Diagnostics.IsVectorizable, Is.True, "Ints should be vectorizable");
@@ -182,8 +182,8 @@ public class ComplexScenarioIntegrationTests
     public void ErrorRecovery_AcrossMultipleOperations_ProvidesUsefulContext()
     {
         // Arrange - Create frame for testing error scenarios
-        var ids = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
-        var names = NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie", "David", "Eve" });
+        var ids = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
+        var names = NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie", "David", "Eve" });
         var frame = NivaraFrame.Create(("ID", ids), ("Name", names));
 
         // Test 1: Column not found in query
@@ -214,7 +214,7 @@ public class ComplexScenarioIntegrationTests
         Assert.That(ex3.Message, Contains.Substring("5"), "Error should mention actual length");
 
         // Test 4: Series label not found
-        var series = new NivaraSeries<int>(ids, NivaraColumn<object>.Create(new object[] { "a", "b", "c", "d", "e" }));
+        var series = new NivaraSeries<int>(ids, NivaraColumn.Create(new object[] { "a", "b", "c", "d", "e" }));
         var ex4 = Assert.Throws<KeyNotFoundException>(() =>
         {
             var value = series.GetByLabel("z"); // Label doesn't exist
@@ -242,9 +242,9 @@ public class ComplexScenarioIntegrationTests
     public void PerformanceCharacteristics_UnderDifferentWorkloads_BehaveConsistently()
     {
         // Arrange - Create columns of different sizes to test performance scaling
-        var smallColumn = NivaraColumn<int>.Create(Enumerable.Range(1, 100).ToArray());
-        var mediumColumn = NivaraColumn<int>.Create(Enumerable.Range(1, 1000).ToArray());
-        var largeColumn = NivaraColumn<int>.Create(Enumerable.Range(1, 10000).ToArray());
+        var smallColumn = NivaraColumn.Create(Enumerable.Range(1, 100).ToArray());
+        var mediumColumn = NivaraColumn.Create(Enumerable.Range(1, 1000).ToArray());
+        var largeColumn = NivaraColumn.Create(Enumerable.Range(1, 10000).ToArray());
 
         // Act - Measure performance characteristics
         var smallDiag = smallColumn.Diagnostics;
@@ -321,14 +321,14 @@ public class ComplexScenarioIntegrationTests
             for (int i = 0; i < 10; i++)
             {
                 var data = Enumerable.Range(1, 10000).Select(x => (double)(x + i * 10000)).ToArray();
-                var column = NivaraColumn<double>.Create(data);
+                var column = NivaraColumn.Create(data);
                 columns.Add(column);
 
-                var seriesData = NivaraColumn<double>.Create(data);
+                var seriesData = NivaraColumn.Create(data);
                 var seriesInstance = new NivaraSeries<double>(seriesData);
                 series.Add(seriesInstance);
 
-                var frameColumn = NivaraColumn<double>.Create(data);
+                var frameColumn = NivaraColumn.Create(data);
                 var frame = NivaraFrame.Create(($"Data{i}", frameColumn));
                 frames.Add(frame);
             }
@@ -393,7 +393,7 @@ public class ComplexScenarioIntegrationTests
     public void ConcurrentOperations_OnSharedData_MaintainDataIntegrity()
     {
         // Arrange - Create shared data structures
-        var sharedColumn = NivaraColumn<int>.Create(Enumerable.Range(1, 1000).ToArray());
+        var sharedColumn = NivaraColumn.Create(Enumerable.Range(1, 1000).ToArray());
         var results = new List<NivaraColumn<int>>();
         var exceptions = new List<Exception>();
 

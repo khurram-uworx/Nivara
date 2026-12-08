@@ -39,13 +39,13 @@ public class RagIndexCacheTests
         var contents = Enumerable.Range(0, count).Select(i => $"content {i}").ToArray();
 
         return NivaraFrame.Create(
-            ("ChunkId", (IColumn)NivaraColumn<string>.Create(ids)),
-            ("Source", (IColumn)NivaraColumn<string>.Create(sources)),
-            ("Title", (IColumn)NivaraColumn<string>.Create(titles)),
-            ("SectionPath", (IColumn)NivaraColumn<string>.Create(titles)),
-            ("AclGroup", (IColumn)NivaraColumn<string>.Create(ids.Select(_ => "docs").ToArray())),
-            ("Content", (IColumn)NivaraColumn<string>.Create(contents)),
-            ("Embedding", (IColumn)NivaraColumn<float[]>.Create(embeddings)));
+            ("ChunkId", (IColumn)NivaraColumn.Create(ids)),
+            ("Source", (IColumn)NivaraColumn.Create(sources)),
+            ("Title", (IColumn)NivaraColumn.Create(titles)),
+            ("SectionPath", (IColumn)NivaraColumn.Create(titles)),
+            ("AclGroup", (IColumn)NivaraColumn.Create(ids.Select(_ => "docs").ToArray())),
+            ("Content", (IColumn)NivaraColumn.Create(contents)),
+            ("Embedding", (IColumn)NivaraColumn.Create(embeddings)));
     }
 
     [Test]

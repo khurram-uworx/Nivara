@@ -207,8 +207,8 @@ public class NivaraFrameExtensionsTests
 
     private static NivaraFrame CreateTestFrame()
     {
-        var intColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var stringColumn = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var intColumn = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var stringColumn = NivaraColumn.Create(new[] { "a", "b", "c" });
 
         return NivaraFrame.Create(
             ("IntColumn", intColumn),

@@ -28,7 +28,7 @@ public class NivaraIntegrationTests
     {
         // Arrange
         var data = new float[] { 1.0f, 2.0f, 3.0f, 4.0f };
-        var column = NivaraColumn<float>.Create(data);
+        var column = NivaraColumn.Create(data);
 
         // Act
         var gradTensor = column.ToReverseGradTensor(requiresGrad: true);
@@ -47,7 +47,7 @@ public class NivaraIntegrationTests
     {
         // Arrange
         var data = new double[] { 1.0, 2.0, 3.0 };
-        var series = NivaraSeries<double>.Create(data);
+        var series = NivaraSeries.Create(data);
 
         // Act
         var gradTensor = series.ToReverseGradTensor(requiresGrad: false);
@@ -118,8 +118,8 @@ public class NivaraIntegrationTests
     public void ToReverseGradTensors_FromFrame_ConvertsMultipleColumns()
     {
         // Arrange
-        var col1 = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f });
-        var col2 = NivaraColumn<float>.Create(new float[] { 4.0f, 5.0f, 6.0f });
+        var col1 = NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f });
+        var col2 = NivaraColumn.Create(new float[] { 4.0f, 5.0f, 6.0f });
         var frame = NivaraFrame.Create(("A", col1), ("B", col2));
 
         // Act
@@ -150,7 +150,7 @@ public class NivaraIntegrationTests
     public void ToReverseGradTensors_WithNullColumnNames_ThrowsArgumentNullException()
     {
         // Arrange
-        var col = NivaraColumn<float>.Create(new float[] { 1.0f });
+        var col = NivaraColumn.Create(new float[] { 1.0f });
         var frame = NivaraFrame.Create(("A", col));
 
         // Act & Assert
@@ -162,7 +162,7 @@ public class NivaraIntegrationTests
     public void ToReverseGradTensors_WithEmptyColumnNames_ThrowsArgumentException()
     {
         // Arrange
-        var col = NivaraColumn<float>.Create(new float[] { 1.0f });
+        var col = NivaraColumn.Create(new float[] { 1.0f });
         var frame = NivaraFrame.Create(("A", col));
 
         // Act & Assert
@@ -174,9 +174,9 @@ public class NivaraIntegrationTests
     public void ToReverseGradTensorsAuto_ConvertsOnlySupportedTypes()
     {
         // Arrange
-        var floatCol = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f });
-        var doubleCol = NivaraColumn<double>.Create(new double[] { 3.0, 4.0 });
-        var intCol = NivaraColumn<int>.Create(new int[] { 5, 6 });
+        var floatCol = NivaraColumn.Create(new float[] { 1.0f, 2.0f });
+        var doubleCol = NivaraColumn.Create(new double[] { 3.0, 4.0 });
+        var intCol = NivaraColumn.Create(new int[] { 5, 6 });
         var frame = NivaraFrame.Create(
             ("Float", floatCol),
             ("Double", doubleCol),
@@ -200,8 +200,8 @@ public class NivaraIntegrationTests
         var tensor2 = ReverseGradTensor<float>.FromArray(new float[] { 2.0f }, requiresGrad: true);
 
         // Set some gradients
-        tensor1.Grad = NivaraColumn<float>.Create(new float[] { 0.5f });
-        tensor2.Grad = NivaraColumn<float>.Create(new float[] { 0.3f });
+        tensor1.Grad = NivaraColumn.Create(new float[] { 0.5f });
+        tensor2.Grad = NivaraColumn.Create(new float[] { 0.3f });
 
         var tensors = new Dictionary<string, ReverseGradTensor<float>>
         {
@@ -285,8 +285,8 @@ public class NivaraIntegrationTests
         var tensor2 = ReverseGradTensor<float>.FromArray(new float[] { 3.0f, 4.0f }, requiresGrad: true);
 
         // Set gradients
-        tensor1.Grad = NivaraColumn<float>.Create(new float[] { 0.1f, 0.2f });
-        tensor2.Grad = NivaraColumn<float>.Create(new float[] { 0.3f, 0.4f });
+        tensor1.Grad = NivaraColumn.Create(new float[] { 0.1f, 0.2f });
+        tensor2.Grad = NivaraColumn.Create(new float[] { 0.3f, 0.4f });
 
         var tensors = new Dictionary<string, ReverseGradTensor<float>>
         {
@@ -354,8 +354,8 @@ public class NivaraIntegrationTests
     public void BatchBackward_ConnectedTensors_ComputesAllGradients()
     {
         // Arrange
-        var a = new ReverseGradTensor<float>(NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f }), requiresGrad: true);
-        var b = new ReverseGradTensor<float>(NivaraColumn<float>.Create(new float[] { 3.0f, 4.0f }), requiresGrad: true);
+        var a = new ReverseGradTensor<float>(NivaraColumn.Create(new float[] { 1.0f, 2.0f }), requiresGrad: true);
+        var b = new ReverseGradTensor<float>(NivaraColumn.Create(new float[] { 3.0f, 4.0f }), requiresGrad: true);
         var loss = ReverseGradOperations.Sum(ReverseGradOperations.Multiply(a, b));
         var tensors = new Dictionary<string, ReverseGradTensor<float>>
         {
@@ -379,8 +379,8 @@ public class NivaraIntegrationTests
     public void BatchBackward_DisconnectedTensor_ThrowsListingKey()
     {
         // Arrange
-        var a = new ReverseGradTensor<float>(NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f }), requiresGrad: true);
-        var b = new ReverseGradTensor<float>(NivaraColumn<float>.Create(new float[] { 3.0f, 4.0f }), requiresGrad: true);
+        var a = new ReverseGradTensor<float>(NivaraColumn.Create(new float[] { 1.0f, 2.0f }), requiresGrad: true);
+        var b = new ReverseGradTensor<float>(NivaraColumn.Create(new float[] { 3.0f, 4.0f }), requiresGrad: true);
         var loss = ReverseGradOperations.Sum(a);
         var tensors = new Dictionary<string, ReverseGradTensor<float>>
         {
@@ -397,8 +397,8 @@ public class NivaraIntegrationTests
     public void BatchBackward_ConstantTensors_AreExemptFromGradientCheck()
     {
         // Arrange
-        var a = new ReverseGradTensor<float>(NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f }), requiresGrad: true);
-        var constant = new ReverseGradTensor<float>(NivaraColumn<float>.Create(new float[] { 5.0f, 6.0f }), requiresGrad: false);
+        var a = new ReverseGradTensor<float>(NivaraColumn.Create(new float[] { 1.0f, 2.0f }), requiresGrad: true);
+        var constant = new ReverseGradTensor<float>(NivaraColumn.Create(new float[] { 5.0f, 6.0f }), requiresGrad: false);
         var loss = ReverseGradOperations.Sum(ReverseGradOperations.Multiply(a, constant));
         var tensors = new Dictionary<string, ReverseGradTensor<float>>
         {
@@ -432,7 +432,7 @@ public class NivaraIntegrationTests
     {
         // Arrange
         var originalData = new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f };
-        var originalColumn = NivaraColumn<float>.Create(originalData);
+        var originalColumn = NivaraColumn.Create(originalData);
 
         // Act
         var gradTensor = originalColumn.ToReverseGradTensor(requiresGrad: true);
@@ -451,7 +451,7 @@ public class NivaraIntegrationTests
     {
         // Arrange
         var originalData = new double[] { 1.0, 2.0, 3.0 };
-        var originalSeries = NivaraSeries<double>.Create(originalData);
+        var originalSeries = NivaraSeries.Create(originalData);
 
         // Act
         var gradTensor = originalSeries.ToReverseGradTensor(requiresGrad: false);
@@ -469,8 +469,8 @@ public class NivaraIntegrationTests
     public void RoundTrip_FrameToReverseGradTensorsToFrame_PreservesData()
     {
         // Arrange
-        var col1 = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f });
-        var col2 = NivaraColumn<float>.Create(new float[] { 4.0f, 5.0f, 6.0f });
+        var col1 = NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f });
+        var col2 = NivaraColumn.Create(new float[] { 4.0f, 5.0f, 6.0f });
         var originalFrame = NivaraFrame.Create(("A", col1), ("B", col2));
 
         // Act

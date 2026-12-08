@@ -39,7 +39,7 @@ public static class AutoDiffExample
         Console.WriteLine("1. Reduction Operations (Sum and Mean)");
         Console.WriteLine("--------------------------------------");
 
-        var data = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f, 4.0f });
+        var data = NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f, 4.0f });
         var x = new ReverseGradTensor<float>(data, requiresGrad: true);
 
         using (GradientUtils.Grad())
@@ -72,7 +72,7 @@ public static class AutoDiffExample
         Console.WriteLine("2. Activation Functions (ReLU, Sigmoid, Tanh)");
         Console.WriteLine("---------------------------------------------");
 
-        var activationData = NivaraColumn<float>.Create(new float[] { -2.0f, -1.0f, 0.0f, 1.0f, 2.0f });
+        var activationData = NivaraColumn.Create(new float[] { -2.0f, -1.0f, 0.0f, 1.0f, 2.0f });
         var a = new ReverseGradTensor<float>(activationData, requiresGrad: true);
 
         Console.WriteLine($"Input: [-2, -1, 0, 1, 2]");
@@ -101,9 +101,9 @@ public static class AutoDiffExample
         Console.WriteLine("3. Neural Network-like Computation");
         Console.WriteLine("----------------------------------");
 
-        var inputData = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f });
-        var weightData = NivaraColumn<float>.Create(new float[] { 0.5f, 0.5f, 0.5f });
-        var biasData = NivaraColumn<float>.Create(new float[] { -1.0f, 0.0f, 1.0f });
+        var inputData = NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f });
+        var weightData = NivaraColumn.Create(new float[] { 0.5f, 0.5f, 0.5f });
+        var biasData = NivaraColumn.Create(new float[] { -1.0f, 0.0f, 1.0f });
 
         var input = new ReverseGradTensor<float>(inputData, requiresGrad: false);
         var weight = new ReverseGradTensor<float>(weightData, requiresGrad: true);
@@ -151,10 +151,10 @@ public static class AutoDiffExample
 
         // Create parameters for a simple model
         var weights = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0.5f, 0.5f, 0.5f }),
+            NivaraColumn.Create(new float[] { 0.5f, 0.5f, 0.5f }),
             requiresGrad: true);
         var bias = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0.1f }),
+            NivaraColumn.Create(new float[] { 0.1f }),
             requiresGrad: true);
 
         Console.WriteLine("Simulating a training loop with gradient utilities:");
@@ -205,8 +205,8 @@ public static class AutoDiffExample
 
         // Demonstrate graph inspection
         Console.WriteLine("Computation graph inspection:");
-        var a = new ReverseGradTensor<float>(NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f }), requiresGrad: true);
-        var b = new ReverseGradTensor<float>(NivaraColumn<float>.Create(new float[] { 3.0f, 4.0f }), requiresGrad: true);
+        var a = new ReverseGradTensor<float>(NivaraColumn.Create(new float[] { 1.0f, 2.0f }), requiresGrad: true);
+        var b = new ReverseGradTensor<float>(NivaraColumn.Create(new float[] { 3.0f, 4.0f }), requiresGrad: true);
         using var graphScope = GradientUtils.Grad();
         var result = a + b;
         result = result * a;
@@ -256,7 +256,7 @@ public static class AutoDiffExample
         using (GradientUtils.Grad())
         {
             var bx = new ReverseGradTensor<float>(
-                NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f }),
+                NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f }),
                 requiresGrad: true);
             var bSquared = ReverseGradOperations.Multiply(bx, bx);
             var bSummed = ReverseGradOperations.Sum(bSquared);

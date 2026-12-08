@@ -146,11 +146,11 @@ internal static class RegressionMetrics
                 : 1.0 - (residualSumOfSquares / totalSumOfSquares);
 
             var frame = NivaraFrame.Create(
-                ("Count", (IColumn)NivaraColumn<long>.Create(new long[] { validPairs })),
-                ("Mae", (IColumn)NivaraColumn<double>.Create(new double[] { mae })),
-                ("Mse", (IColumn)NivaraColumn<double>.Create(new double[] { mse })),
-                ("Rmse", (IColumn)NivaraColumn<double>.Create(new double[] { rmse })),
-                ("R2", (IColumn)NivaraColumn<double>.Create(new double[] { r2 })));
+                ("Count", (IColumn)NivaraColumn.Create(new long[] { validPairs })),
+                ("Mae", (IColumn)NivaraColumn.Create(new double[] { mae })),
+                ("Mse", (IColumn)NivaraColumn.Create(new double[] { mse })),
+                ("Rmse", (IColumn)NivaraColumn.Create(new double[] { rmse })),
+                ("R2", (IColumn)NivaraColumn.Create(new double[] { r2 })));
 
             return new MetricsResult(frame, validPairs);
         }

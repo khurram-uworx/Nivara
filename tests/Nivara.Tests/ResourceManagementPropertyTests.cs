@@ -30,7 +30,7 @@ public class ResourceManagementPropertyTests
         for (int i = 0; i < columnCount; i++)
         {
             var data = Enumerable.Range(0, rowCount).Select(x => x * (i + 1)).ToArray();
-            var column = NivaraColumn<int>.Create(data);
+            var column = NivaraColumn.Create(data);
             columns.Add(($"Column{i}", (IColumn)column));
         }
 
@@ -158,7 +158,7 @@ public class ResourceManagementPropertyTests
         // Verify multiple calls to Dispose are safe (idempotent)
         if (resourceType == typeof(NivaraFrame))
         {
-            var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+            var column = NivaraColumn.Create(new[] { 1, 2, 3 });
             var frame = new NivaraFrame(new[] { ("test", (IColumn)column) });
 
             // Multiple dispose calls should not throw
@@ -183,7 +183,7 @@ public class ResourceManagementPropertyTests
     public void ColumnDisposablePattern_ShouldBeProperlyImplemented(int[] data)
     {
         // Arrange
-        var column = NivaraColumn<int>.Create(data);
+        var column = NivaraColumn.Create(data);
 
         // Act & Assert - Verify multiple dispose calls are safe
         Assert.DoesNotThrow(() => column.Dispose(),
@@ -215,7 +215,7 @@ public class ResourceManagementPropertyTests
     {
         // Arrange - Create a large frame
         var data = Enumerable.Range(0, rowCount).ToArray();
-        var column = NivaraColumn<int>.Create(data);
+        var column = NivaraColumn.Create(data);
         var frame = new NivaraFrame(new[] { ("data", (IColumn)column) });
 
         try

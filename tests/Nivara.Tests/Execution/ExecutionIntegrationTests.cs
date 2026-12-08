@@ -24,13 +24,13 @@ public class ExecutionIntegrationTests
             var intData = new int[count];
             for (int i = 0; i < count; i++) intData[i] = i;
             if (schemaType == "int")
-                return new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(intData) };
+                return new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(intData) };
             var strData = new string[count];
             for (int i = 0; i < count; i++) strData[i] = $"v{i}";
             return new Dictionary<string, IColumn>
             {
-                ["A"] = NivaraColumn<int>.Create(intData),
-                ["B"] = NivaraColumn<string>.Create(strData),
+                ["A"] = NivaraColumn.Create(intData),
+                ["B"] = NivaraColumn.Create(strData),
             };
         };
         return source;
@@ -137,13 +137,13 @@ public class ExecutionIntegrationTests
     {
         var left = new Dictionary<string, IColumn>
         {
-            ["Key"] = NivaraColumn<int>.Create(new[] { 1, 2, 3 }),
-            ["ValL"] = NivaraColumn<string>.Create(new[] { "a", "b", "c" }),
+            ["Key"] = NivaraColumn.Create(new[] { 1, 2, 3 }),
+            ["ValL"] = NivaraColumn.Create(new[] { "a", "b", "c" }),
         };
         var right = new Dictionary<string, IColumn>
         {
-            ["Key"] = NivaraColumn<int>.Create(new[] { 1, 2, 4 }),
-            ["ValR"] = NivaraColumn<string>.Create(new[] { "x", "y", "z" }),
+            ["Key"] = NivaraColumn.Create(new[] { 1, 2, 4 }),
+            ["ValR"] = NivaraColumn.Create(new[] { "x", "y", "z" }),
         };
 
         var joinOp = new JoinOperation(left, right, JoinType.Inner, new[] { new JoinKey("Key") });

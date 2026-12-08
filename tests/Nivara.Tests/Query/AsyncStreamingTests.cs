@@ -21,8 +21,8 @@ public class AsyncStreamingTests
             strData[i] = $"val{i}";
         }
         return NivaraFrame.Create(
-            ("X", NivaraColumn<int>.Create(intData)),
-            ("Y", NivaraColumn<string>.Create(strData)));
+            ("X", NivaraColumn.Create(intData)),
+            ("Y", NivaraColumn.Create(strData)));
     }
 
     sealed class Person
@@ -48,7 +48,7 @@ public class AsyncStreamingTests
         public bool Disposed { get; private set; }
 
         public IReadOnlyDictionary<string, IColumn> Execute() =>
-            new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 1, 2, 3 }) };
+            new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 1, 2, 3 }) };
 
         public void Dispose()
         {
@@ -84,7 +84,7 @@ public class AsyncStreamingTests
         }
 
         public IReadOnlyDictionary<string, IColumn> Execute() =>
-            new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(BuildData(0, totalRowCount)) };
+            new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(BuildData(0, totalRowCount)) };
 
         public IReadOnlyDictionary<string, IColumn> ReadChunk(int chunkIndex, int chunkSize)
         {
@@ -92,7 +92,7 @@ public class AsyncStreamingTests
             var length = Math.Min(chunkSize, totalRowCount - start);
             if (length <= 0)
                 return new Dictionary<string, IColumn>(0);
-            return new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(BuildData(start, length)) };
+            return new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(BuildData(start, length)) };
         }
 
         public async ValueTask<IReadOnlyDictionary<string, IColumn>> ReadChunkAsync(
@@ -110,7 +110,7 @@ public class AsyncStreamingTests
             var length = Math.Min(chunkSize, totalRowCount - start);
             if (length <= 0)
                 return new Dictionary<string, IColumn>(0);
-            return new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(BuildData(start, length)) };
+            return new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(BuildData(start, length)) };
         }
 
         static int[] BuildData(int start, int count)
@@ -321,7 +321,7 @@ public class AsyncStreamingTests
         try
         {
             var values = Enumerable.Range(0, 2500).Select(i => i * 2).ToArray();
-            var frame = NivaraFrame.Create(("Index", NivaraColumn<int>.Create(values)));
+            var frame = NivaraFrame.Create(("Index", NivaraColumn.Create(values)));
 
             NivaraParquetWriter.WriteParquet(frame, tempFile,
                 ParquetWriteOptions.Default.With(rowGroupSize: 1000));
@@ -356,7 +356,7 @@ public class AsyncStreamingTests
         try
         {
             var values = Enumerable.Range(0, 2500).Select(i => i * 2).ToArray();
-            var frame = NivaraFrame.Create(("Index", NivaraColumn<int>.Create(values)));
+            var frame = NivaraFrame.Create(("Index", NivaraColumn.Create(values)));
 
             NivaraParquetWriter.WriteParquet(frame, tempFile,
                 ParquetWriteOptions.Default.With(rowGroupSize: 1000));
@@ -394,7 +394,7 @@ public class AsyncStreamingTests
         try
         {
             var values = Enumerable.Range(0, 2500).Select(i => i * 2).ToArray();
-            var frame = NivaraFrame.Create(("Index", NivaraColumn<int>.Create(values)));
+            var frame = NivaraFrame.Create(("Index", NivaraColumn.Create(values)));
 
             NivaraParquetWriter.WriteParquet(frame, tempFile,
                 ParquetWriteOptions.Default.With(rowGroupSize: 1000));
@@ -426,8 +426,8 @@ public class AsyncStreamingTests
             var values = Enumerable.Range(0, 500).Select(i => i + 1).ToArray();
             var strings = Enumerable.Range(0, 500).Select(i => $"row-{i}").ToArray();
             var frame = NivaraFrame.Create(
-                ("Num", NivaraColumn<int>.Create(values)),
-                ("Str", NivaraColumn<string>.Create(strings)));
+                ("Num", NivaraColumn.Create(values)),
+                ("Str", NivaraColumn.Create(strings)));
 
             NivaraParquetWriter.WriteParquet(frame, tempFile,
                 ParquetWriteOptions.Default.With(rowGroupSize: 200));
@@ -473,9 +473,9 @@ public class AsyncStreamingTests
             var ages = new[] { 30, 25, 35 };
             var salaries = new[] { 75000.0, 65000.0, 85000.0 };
             var frame = NivaraFrame.Create(
-                ("Name", NivaraColumn<string>.Create(names)),
-                ("Age", NivaraColumn<int>.Create(ages)),
-                ("Salary", NivaraColumn<double>.Create(salaries)));
+                ("Name", NivaraColumn.Create(names)),
+                ("Age", NivaraColumn.Create(ages)),
+                ("Salary", NivaraColumn.Create(salaries)));
 
             NivaraParquetWriter.WriteParquet(frame, tempFile,
                 ParquetWriteOptions.Default.With(rowGroupSize: 1));
@@ -503,7 +503,7 @@ public class AsyncStreamingTests
     [Test]
     public async Task CollectAsync_EmptyDataFrame_ReturnsEmpty()
     {
-        var frame = NivaraFrame.Create(("Empty", NivaraColumn<int>.Create(Array.Empty<int>()))
+        var frame = NivaraFrame.Create(("Empty", NivaraColumn.Create(Array.Empty<int>()))
 );
         try
         {
@@ -953,7 +953,7 @@ public class AsyncStreamingTests
         try
         {
             var values = Enumerable.Range(0, 500).Select(i => i + 1).ToArray();
-            var frame = NivaraFrame.Create(("Num", NivaraColumn<int>.Create(values)));
+            var frame = NivaraFrame.Create(("Num", NivaraColumn.Create(values)));
             NivaraParquetWriter.WriteParquet(frame, tempFile,
                 ParquetWriteOptions.Default.With(rowGroupSize: 200));
             frame.Dispose();

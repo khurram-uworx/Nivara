@@ -30,8 +30,8 @@ public class MLNetMetricsCrossCheckTests
                     actualList.Add(a);
                 }
 
-        var predicted = NivaraColumn<int>.Create(predictedList.ToArray());
-        var actual = NivaraColumn<int>.Create(actualList.ToArray());
+        var predicted = NivaraColumn.Create(predictedList.ToArray());
+        var actual = NivaraColumn.Create(actualList.ToArray());
 
         NivaraFrame frame = NivaraMetrics.ConfusionMatrixFrame(predicted, actual);
 

@@ -20,7 +20,7 @@ public class ConvInferenceTests
     {
         using var conv = new Conv2d<float>(2, 4, kernelSize: 3, padding: 1, bias: true);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 2 * 4 * 4]),
+            NivaraColumn.Create(new float[1 * 2 * 4 * 4]),
             requiresGrad: false);
         input.Reshape(1, 2, 4, 4);
 
@@ -36,7 +36,7 @@ public class ConvInferenceTests
     {
         using var conv = new Conv2d<float>(2, 4, kernelSize: 3, padding: 1, bias: false);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 2 * 4 * 4]),
+            NivaraColumn.Create(new float[1 * 2 * 4 * 4]),
             requiresGrad: false);
         input.Reshape(1, 2, 4, 4);
 
@@ -50,7 +50,7 @@ public class ConvInferenceTests
     {
         using var conv = new Conv1d<float>(2, 4, kernelSize: 3, padding: 1, bias: true);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 2 * 8]),
+            NivaraColumn.Create(new float[1 * 2 * 8]),
             requiresGrad: false);
         input.Reshape(1, 2, 8);
 
@@ -66,7 +66,7 @@ public class ConvInferenceTests
     {
         using var conv = new Conv1d<float>(2, 4, kernelSize: 3, padding: 1, bias: false);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 2 * 8]),
+            NivaraColumn.Create(new float[1 * 2 * 8]),
             requiresGrad: false);
         input.Reshape(1, 2, 8);
 
@@ -80,7 +80,7 @@ public class ConvInferenceTests
     {
         using var conv = new ConvTranspose2d<float>(2, 4, kernelSize: 3, padding: 1, bias: true);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 2 * 4 * 4]),
+            NivaraColumn.Create(new float[1 * 2 * 4 * 4]),
             requiresGrad: false);
         input.Reshape(1, 2, 4, 4);
 
@@ -96,7 +96,7 @@ public class ConvInferenceTests
     {
         using var conv = new ConvTranspose2d<float>(2, 4, kernelSize: 3, padding: 1, bias: false);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 2 * 4 * 4]),
+            NivaraColumn.Create(new float[1 * 2 * 4 * 4]),
             requiresGrad: false);
         input.Reshape(1, 2, 4, 4);
 
@@ -110,7 +110,7 @@ public class ConvInferenceTests
     {
         using var conv = new Conv2d<float>(2, 4, kernelSize: 3, padding: 1, bias: true);
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[1 * 2 * 4 * 4]),
+            NivaraColumn.Create(new float[1 * 2 * 4 * 4]),
             requiresGrad: false);
         input.Reshape(1, 2, 4, 4);
 
@@ -132,7 +132,7 @@ public class ConvInferenceTests
         conv.Weight!.Tensor = ReverseGradTensor<float>.FromMatrix(new float[] { 1f }, 1, 1, requiresGrad: true);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 3f }),
+            NivaraColumn.Create(new float[] { 3f }),
             requiresGrad: false);
         input.Reshape(1, 1, 1, 1);
 

@@ -303,7 +303,7 @@ public class ChunkedColumnTests
         var second = Flat(3);
         var third = Chunked(Flat(4), Flat(5));
 
-        var result = ChunkedColumn<int>.Create(new IColumnStorage<int>[] { first, second, third });
+        var result = ChunkedColumn.Create(new IColumnStorage<int>[] { first, second, third });
 
         Assert.That(result, Is.TypeOf<ChunkedColumn<int>>());
         Assert.That(((ChunkedColumn<int>)result).ChunkStorages.Length, Is.EqualTo(5));

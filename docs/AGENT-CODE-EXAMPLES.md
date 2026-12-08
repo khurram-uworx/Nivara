@@ -5,7 +5,7 @@ Code patterns for AI agents when generating tensor-aware code in Nivara.
 ## Zero-copy tensor kernel (safe path)
 
 <!-- gate
-locals: NivaraColumn<float> column = NivaraColumn<float>.Create(new[] { 1f, 2f, 3f }); Span<float> otherSpan = new[] { 1f, 1f, 1f }; Span<float> destinationSpan = new float[3];
+locals: NivaraColumn<float> column = NivaraColumn.Create(new[] { 1f, 2f, 3f }); Span<float> otherSpan = new[] { 1f, 1f, 1f }; Span<float> destinationSpan = new float[3];
 -->
 ```csharp
 // Precondition: column.HasNulls == false - TryGetSpan returns false otherwise.
@@ -43,7 +43,7 @@ public void NullMaskMaintenance_ArithmeticOperations_PreservesNullPositions()
     var testCases = new[] { new int?[] { 1, null, 3 } };
     foreach (var values in testCases)
     {
-        var column = NivaraColumnFactory.CreateFromNullable(values);
+        var column = NivaraColumn.CreateFromNullable(values);
         var result = column.Multiply(5);
         for (int i = 0; i < values.Length; i++)
             Assert.That(result.IsNull(i), Is.EqualTo(values[i] == null));
@@ -56,7 +56,7 @@ public void NullMaskMaintenance_ArithmeticOperations_PreservesNullPositions()
 ## Save and load .nvz frames
 
 ```text
-NivaraFrame frame = NivaraFrame.Create(("A", NivaraColumn<int>.Create(new[] { 1, 2, 3 })));
+NivaraFrame frame = NivaraFrame.Create(("A", NivaraColumn.Create(new[] { 1, 2, 3 })));
 frame.SaveNivara("data.nvz");
 NivaraFrame loaded = NivaraFrameNvzExtensions.LoadNivara("data.nvz");
 QueryFrame scan = NivaraFrameNvzExtensions.ScanNivaraAsQueryFrame("data.nvz");
@@ -66,8 +66,8 @@ QueryFrame scan = NivaraFrameNvzExtensions.ScanNivaraAsQueryFrame("data.nvz");
 
 ```text
 NivaraFrame frame = NivaraFrame.Create(
-    ("Id", NivaraColumn<int>.Create(new[] { 1, 2, 3 })),
-    ("Score", NivaraColumnFactory.CreateFromNullable(new double?[] { 1.0, null, 3.0 })));
+    ("Id", NivaraColumn.Create(new[] { 1, 2, 3 })),
+    ("Score", NivaraColumn.CreateFromNullable(new double?[] { 1.0, null, 3.0 })));
 
 // Numeric frame/column round-trip (BCL ZipArchive + .npy; no third-party deps).
 frame.SaveNpz("data.npz");

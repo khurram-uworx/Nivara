@@ -22,8 +22,8 @@ public class ChunkedConcatTests
     [Test]
     public void Concatenate_FlatPlusFlat_KeepsFlatStorage()
     {
-        var left = NivaraColumn<int>.Create(new[] { 1, 2 });
-        var right = NivaraColumn<int>.Create(new[] { 3, 4 });
+        var left = NivaraColumn.Create(new[] { 1, 2 });
+        var right = NivaraColumn.Create(new[] { 3, 4 });
 
         var result = ColumnFilterHelper.ConcatenateColumns([left, right]);
 
@@ -36,7 +36,7 @@ public class ChunkedConcatTests
     public void Concatenate_ChunkedPlusFlat_PreservesChunkBoundaries()
     {
         var left = Chunked([1, 2], [3, 4]);
-        var right = NivaraColumn<int>.Create(new[] { 5, 6 });
+        var right = NivaraColumn.Create(new[] { 5, 6 });
 
         var result = (NivaraColumn<int>)ColumnFilterHelper.ConcatenateColumns([left, right]);
 
@@ -63,7 +63,7 @@ public class ChunkedConcatTests
             new ReadOnlyMemory<int>(new[] { 1, 2 }),
             new ReadOnlyMemory<bool>(new[] { false, true }));
         var chunked = new NivaraColumn<int>(new ChunkedColumn<int>([new ColumnStorage<int>(new[] { 0 }), masked]));
-        var flat = NivaraColumn<int>.Create(new[] { 3 });
+        var flat = NivaraColumn.Create(new[] { 3 });
 
         var result = (NivaraColumn<int>)ColumnFilterHelper.ConcatenateColumns([chunked, flat]);
 
@@ -81,7 +81,7 @@ public class ChunkedConcatTests
     public void Concatenate_ChunkedPlusEmptyFlat_DropsEmptyChunk()
     {
         var left = Chunked([1, 2], [3, 4]);
-        var empty = NivaraColumn<int>.Create(Array.Empty<int>());
+        var empty = NivaraColumn.Create(Array.Empty<int>());
 
         var result = (NivaraColumn<int>)ColumnFilterHelper.ConcatenateColumns([left, empty]);
 

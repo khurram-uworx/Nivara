@@ -111,7 +111,7 @@ public sealed class TransformerBlock<T> : Module<T> where T : struct, IFloatingP
         for (int i = 0; i < L; i++)
             for (int j = 0; j < L; j++)
                 data[i * L + j] = srcData[i * maxSeqLen + j];
-        var col = NivaraColumn<T>.Create(data);
+        var col = NivaraColumn.Create(data);
         var tensor = new ReverseGradTensor<T>(col, requiresGrad: false);
         tensor.Reshape(L, L);
         return tensor;
@@ -208,7 +208,7 @@ public sealed class TransformerBlock<T> : Module<T> where T : struct, IFloatingP
                     ReadOnlySpan<T>.Empty, result.InvStd,
                     rows, cols);
 
-                var gradCol = NivaraColumn<T>.Create(gradInput);
+                var gradCol = NivaraColumn.Create(gradInput);
                 ReverseGradOperations.AccumulateGradient(x, gradCol);
             });
 
@@ -227,7 +227,7 @@ public sealed class TransformerBlock<T> : Module<T> where T : struct, IFloatingP
 
         RMSNormKernel<T>.PerRowRMSNormForwardKernel(srcData, resultData, rows, cols, eps);
 
-        var resultCol = NivaraColumn<T>.Create(resultData);
+        var resultCol = NivaraColumn.Create(resultData);
         var result = new ReverseGradTensor<T>(resultCol, x.RequiresGrad, x.Shape);
 
         if (x.RequiresGrad)
@@ -245,7 +245,7 @@ public sealed class TransformerBlock<T> : Module<T> where T : struct, IFloatingP
                 RMSNormKernel<T>.PerRowRMSNormBackwardKernel(
                     savedInput, gradOut, gradResult, rows, cols, eps);
 
-                var gradCol = NivaraColumn<T>.Create(gradResult);
+                var gradCol = NivaraColumn.Create(gradResult);
                 ReverseGradOperations.AccumulateGradient(x, gradCol);
             });
 

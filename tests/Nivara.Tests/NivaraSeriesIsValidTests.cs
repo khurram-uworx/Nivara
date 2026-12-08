@@ -10,7 +10,7 @@ public class NivaraSeriesIsValidTests
     {
         // Arrange
         var data = new int[] { 1, 2, 3, 4, 5 };
-        var series = NivaraSeries<int>.Create(data);
+        var series = NivaraSeries.Create(data);
 
         // Act & Assert
         for (int i = 0; i < series.Length; i++)
@@ -25,7 +25,7 @@ public class NivaraSeriesIsValidTests
     {
         // Arrange
         var nullableData = new int?[] { 1, null, 3, null, 5 };
-        var column = NivaraColumnFactory.CreateFromNullable(nullableData);
+        var column = NivaraColumn.CreateFromNullable(nullableData);
         var series = new NivaraSeries<int>(column);
 
         // Act & Assert
@@ -50,7 +50,7 @@ public class NivaraSeriesIsValidTests
     {
         // Arrange
         var data = new int[] { 1, 2, 3 };
-        var series = NivaraSeries<int>.Create(data);
+        var series = NivaraSeries.Create(data);
 
         // Act & Assert
         Assert.Throws<IndexOutOfRangeException>(() => series.IsValid(-1));

@@ -13,8 +13,8 @@ public class NivaraFrameTests
     public void Create_WithValidColumns_ShouldCreateFrame()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var col2 = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var col2 = NivaraColumn.Create(new[] { "a", "b", "c" });
 
         // Act
         var frame = NivaraFrame.Create(("Numbers", col1), ("Letters", col2));
@@ -31,8 +31,8 @@ public class NivaraFrameTests
         // Arrange
         var columns = new Dictionary<string, IColumn>
         {
-            ["Numbers"] = NivaraColumn<int>.Create(new[] { 1, 2, 3 }),
-            ["Letters"] = NivaraColumn<string>.Create(new[] { "a", "b", "c" })
+            ["Numbers"] = NivaraColumn.Create(new[] { 1, 2, 3 }),
+            ["Letters"] = NivaraColumn.Create(new[] { "a", "b", "c" })
         };
 
         // Act
@@ -67,7 +67,7 @@ public class NivaraFrameTests
     public void Constructor_WithNullColumnName_ShouldThrowArgumentException()
     {
         // Arrange
-        var col = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col = NivaraColumn.Create(new[] { 1, 2, 3 });
         var columns = new (string, IColumn)[] { (null!, col) };
 
         // Act & Assert
@@ -79,7 +79,7 @@ public class NivaraFrameTests
     public void Constructor_WithWhitespaceColumnName_ShouldThrowArgumentException()
     {
         // Arrange
-        var col = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col = NivaraColumn.Create(new[] { 1, 2, 3 });
         var columns = new[] { ("   ", (IColumn)col) };
 
         // Act & Assert
@@ -102,8 +102,8 @@ public class NivaraFrameTests
     public void Constructor_WithDuplicateColumnNames_ShouldThrowArgumentException()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var col2 = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var col2 = NivaraColumn.Create(new[] { "a", "b", "c" });
         var columns = new[] { ("Test", (IColumn)col1), ("test", (IColumn)col2) }; // Case-insensitive duplicate
 
         // Act & Assert
@@ -115,8 +115,8 @@ public class NivaraFrameTests
     public void Constructor_WithDifferentColumnLengths_ShouldThrowArgumentException()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var col2 = NivaraColumn<string>.Create(new[] { "a", "b" }); // Different length
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var col2 = NivaraColumn.Create(new[] { "a", "b" }); // Different length
         var columns = new[] { ("Numbers", (IColumn)col1), ("Letters", (IColumn)col2) };
 
         // Act & Assert
@@ -129,8 +129,8 @@ public class NivaraFrameTests
     public void GetColumn_WithValidName_ShouldReturnTypedColumn()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var col2 = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var col2 = NivaraColumn.Create(new[] { "a", "b", "c" });
         var frame = NivaraFrame.Create(("Numbers", col1), ("Letters", col2));
 
         // Act
@@ -147,7 +147,7 @@ public class NivaraFrameTests
     public void GetColumn_WithCaseInsensitiveName_ShouldReturnColumn()
     {
         // Arrange
-        var col = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", col));
 
         // Act
@@ -162,7 +162,7 @@ public class NivaraFrameTests
     public void GetColumn_WithNonExistentName_ShouldThrowColumnNotFoundException()
     {
         // Arrange
-        var col = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", col));
 
         // Act & Assert
@@ -175,7 +175,7 @@ public class NivaraFrameTests
     public void GetColumn_WithWrongType_ShouldThrowColumnTypeMismatchException()
     {
         // Arrange
-        var col = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", col));
 
         // Act & Assert
@@ -189,7 +189,7 @@ public class NivaraFrameTests
     public void GetColumn_WithNullOrWhitespaceName_ShouldThrowArgumentException()
     {
         // Arrange
-        var col = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", col));
 
         // Act & Assert
@@ -201,7 +201,7 @@ public class NivaraFrameTests
     public void GetColumn_Untyped_WithValidName_ShouldReturnColumn()
     {
         // Arrange
-        var col = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", col));
 
         // Act
@@ -217,7 +217,7 @@ public class NivaraFrameTests
     public void HasColumn_WithExistingName_ShouldReturnTrue()
     {
         // Arrange
-        var col = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", col));
 
         // Act & Assert
@@ -229,7 +229,7 @@ public class NivaraFrameTests
     public void HasColumn_WithNonExistentName_ShouldReturnFalse()
     {
         // Arrange
-        var col = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", col));
 
         // Act & Assert
@@ -240,7 +240,7 @@ public class NivaraFrameTests
     public void HasColumn_WithNullOrWhitespaceName_ShouldReturnFalse()
     {
         // Arrange
-        var col = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", col));
 
         // Act & Assert
@@ -252,8 +252,8 @@ public class NivaraFrameTests
     public void Schema_ShouldReturnCorrectSchema()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var col2 = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var col2 = NivaraColumn.Create(new[] { "a", "b", "c" });
         var frame = NivaraFrame.Create(("Numbers", col1), ("Letters", col2));
 
         // Act
@@ -269,9 +269,9 @@ public class NivaraFrameTests
     public void WithColumn_WithValidColumn_ShouldReturnNewFrame()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", col1));
-        var newCol = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var newCol = NivaraColumn.Create(new[] { "a", "b", "c" });
 
         // Act
         var newFrame = frame.WithColumn("Letters", newCol);
@@ -289,9 +289,9 @@ public class NivaraFrameTests
     public void WithColumn_WithExistingName_ShouldThrowArgumentException()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", col1));
-        var newCol = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var newCol = NivaraColumn.Create(new[] { "a", "b", "c" });
 
         // Act & Assert
         var ex = Assert.Throws<ArgumentException>(() => frame.WithColumn("Numbers", newCol));
@@ -302,9 +302,9 @@ public class NivaraFrameTests
     public void WithColumn_WithDifferentLength_ShouldThrowArgumentException()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", col1));
-        var newCol = NivaraColumn<string>.Create(new[] { "a", "b" }); // Different length
+        var newCol = NivaraColumn.Create(new[] { "a", "b" }); // Different length
 
         // Act & Assert
         var ex = Assert.Throws<ArgumentException>(() => frame.WithColumn("Letters", newCol));
@@ -315,8 +315,8 @@ public class NivaraFrameTests
     public void WithoutColumn_WithValidName_ShouldReturnNewFrame()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var col2 = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var col2 = NivaraColumn.Create(new[] { "a", "b", "c" });
         var frame = NivaraFrame.Create(("Numbers", col1), ("Letters", col2));
 
         // Act
@@ -335,7 +335,7 @@ public class NivaraFrameTests
     public void WithoutColumn_WithNonExistentName_ShouldThrowColumnNotFoundException()
     {
         // Arrange
-        var col = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", col));
 
         // Act & Assert
@@ -347,7 +347,7 @@ public class NivaraFrameTests
     public void WithoutColumn_WithLastColumn_ShouldThrowInvalidOperationException()
     {
         // Arrange
-        var col = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", col));
 
         // Act & Assert
@@ -359,9 +359,9 @@ public class NivaraFrameTests
     public void SelectColumns_WithValidNames_ShouldReturnNewFrame()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var col2 = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
-        var col3 = NivaraColumn<double>.Create(new[] { 1.1, 2.2, 3.3 });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var col2 = NivaraColumn.Create(new[] { "a", "b", "c" });
+        var col3 = NivaraColumn.Create(new[] { 1.1, 2.2, 3.3 });
         var frame = NivaraFrame.Create(("Numbers", col1), ("Letters", col2), ("Decimals", col3));
 
         // Act
@@ -377,8 +377,8 @@ public class NivaraFrameTests
     public void SelectColumns_WithArray_ShouldReturnNewFrame()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var col2 = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var col2 = NivaraColumn.Create(new[] { "a", "b", "c" });
         var frame = NivaraFrame.Create(("Numbers", col1), ("Letters", col2));
 
         // Act
@@ -394,7 +394,7 @@ public class NivaraFrameTests
     public void SelectColumns_WithEmptyList_ShouldThrowArgumentException()
     {
         // Arrange
-        var col = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", col));
 
         // Act & Assert
@@ -406,7 +406,7 @@ public class NivaraFrameTests
     public void SelectColumns_WithNonExistentName_ShouldThrowColumnNotFoundException()
     {
         // Arrange
-        var col = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", col));
 
         // Act & Assert
@@ -418,8 +418,8 @@ public class NivaraFrameTests
     public void ToString_ShouldReturnFormattedString()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var col2 = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var col2 = NivaraColumn.Create(new[] { "a", "b", "c" });
         var frame = NivaraFrame.Create(("Numbers", col1), ("Letters", col2));
 
         // Act
@@ -437,8 +437,8 @@ public class NivaraFrameTests
     public void Dispose_ShouldDisposeAllColumns()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var col2 = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var col2 = NivaraColumn.Create(new[] { "a", "b", "c" });
         var frame = NivaraFrame.Create(("Numbers", col1), ("Letters", col2));
 
         // Act
@@ -457,7 +457,7 @@ public class NivaraFrameTests
     public void ToString_AfterDispose_ShouldReturnDisposedMessage()
     {
         // Arrange
-        var col = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", col));
 
         // Act
@@ -472,7 +472,7 @@ public class NivaraFrameTests
     public void EmptyFrame_WithSingleEmptyColumn_ShouldWork()
     {
         // Arrange
-        var emptyCol = NivaraColumn<int>.Create(Array.Empty<int>());
+        var emptyCol = NivaraColumn.Create(Array.Empty<int>());
 
         // Act
         var frame = NivaraFrame.Create(("Empty", emptyCol));
@@ -487,8 +487,8 @@ public class NivaraFrameTests
     public void SingleRowFrame_ShouldWork()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 42 });
-        var col2 = NivaraColumn<string>.Create(new[] { "test" });
+        var col1 = NivaraColumn.Create(new[] { 42 });
+        var col2 = NivaraColumn.Create(new[] { "test" });
 
         // Act
         var frame = NivaraFrame.Create(("Number", col1), ("Text", col2));
@@ -508,8 +508,8 @@ public class NivaraFrameTests
         var numbers = Enumerable.Range(1, size).ToArray();
         var strings = Enumerable.Range(1, size).Select(i => $"item_{i}").ToArray();
 
-        var col1 = NivaraColumn<int>.Create(numbers);
-        var col2 = NivaraColumn<string>.Create(strings);
+        var col1 = NivaraColumn.Create(numbers);
+        var col2 = NivaraColumn.Create(strings);
 
         // Act
         var frame = NivaraFrame.Create(("Numbers", col1), ("Strings", col2));
@@ -530,9 +530,9 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<int>.Create(new[] { 1, 4 })),
-            ("B", (IColumn)NivaraColumn<int>.Create(new[] { 2, 5 })),
-            ("C", (IColumn)NivaraColumn<int>.Create(new[] { 3, 6 })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 1, 4 })),
+            ("B", (IColumn)NivaraColumn.Create(new[] { 2, 5 })),
+            ("C", (IColumn)NivaraColumn.Create(new[] { 3, 6 })),
         });
 
         var result = frame.TryGetRowMajorSpan<int>(out var span);
@@ -546,8 +546,8 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<int>.Create(new[] { 1, 4 })),
-            ("B", (IColumn)NivaraColumnFactory.CreateFromNullable(new int?[] { 2, null })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 1, 4 })),
+            ("B", (IColumn)NivaraColumn.CreateFromNullable(new int?[] { 2, null })),
         });
 
         var result = frame.TryGetRowMajorSpan<int>(out var span);
@@ -561,7 +561,7 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<int>.Create(Array.Empty<int>())),
+            ("A", (IColumn)NivaraColumn.Create(Array.Empty<int>())),
         });
 
         var result = frame.TryGetRowMajorSpan<int>(out var span);
@@ -574,8 +574,8 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("X", (IColumn)NivaraColumn<int>.Create(new[] { 42 })),
-            ("Y", (IColumn)NivaraColumn<int>.Create(new[] { 99 })),
+            ("X", (IColumn)NivaraColumn.Create(new[] { 42 })),
+            ("Y", (IColumn)NivaraColumn.Create(new[] { 99 })),
         });
 
         var result = frame.TryGetRowMajorSpan<int>(out var span);
@@ -589,7 +589,7 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("X", (IColumn)NivaraColumn<int>.Create(new[] { 10, 20, 30 })),
+            ("X", (IColumn)NivaraColumn.Create(new[] { 10, 20, 30 })),
         });
 
         var result = frame.TryGetRowMajorSpan<int>(out var span);
@@ -604,7 +604,7 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<int>.Create(new[] { 1 })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 1 })),
         });
         frame.Dispose();
 
@@ -616,9 +616,9 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<int>.Create(new[] { 1, 4 })),
-            ("B", (IColumn)NivaraColumn<int>.Create(new[] { 2, 5 })),
-            ("C", (IColumn)NivaraColumn<int>.Create(new[] { 3, 6 })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 1, 4 })),
+            ("B", (IColumn)NivaraColumn.Create(new[] { 2, 5 })),
+            ("C", (IColumn)NivaraColumn.Create(new[] { 3, 6 })),
         });
         var dest = new int[6];
 
@@ -632,8 +632,8 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<int>.Create(new[] { 10, 40 })),
-            ("B", (IColumn)NivaraColumnFactory.CreateFromNullable(new int?[] { null, 50 })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 10, 40 })),
+            ("B", (IColumn)NivaraColumn.CreateFromNullable(new int?[] { null, 50 })),
         });
         var dest = new int[4];
 
@@ -647,8 +647,8 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<int>.Create(new[] { 10, 40 })),
-            ("B", (IColumn)NivaraColumnFactory.CreateFromNullable(new int?[] { null, 50 })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 10, 40 })),
+            ("B", (IColumn)NivaraColumn.CreateFromNullable(new int?[] { null, 50 })),
         });
         var dest = new int[4];
 
@@ -662,7 +662,7 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<int>.Create(new[] { 1, 2 })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 1, 2 })),
         });
         var dest = new int[1];
 
@@ -675,7 +675,7 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<int>.Create(new[] { 1 })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 1 })),
         });
         frame.Dispose();
 
@@ -691,11 +691,11 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<float>.Create(new[] { 1f, 4f })),
-            ("B", (IColumn)NivaraColumn<float>.Create(new[] { 2f, 5f })),
-            ("C", (IColumn)NivaraColumn<float>.Create(new[] { 3f, 6f })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 1f, 4f })),
+            ("B", (IColumn)NivaraColumn.Create(new[] { 2f, 5f })),
+            ("C", (IColumn)NivaraColumn.Create(new[] { 3f, 6f })),
         });
-        var query = NivaraSeries<float>.Create([10f, 20f, 30f]);
+        var query = NivaraSeries.Create([10f, 20f, 30f]);
 
         var result = frame.RowDot(query);
 
@@ -710,10 +710,10 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<int>.Create(new[] { 1, 3 })),
-            ("B", (IColumn)NivaraColumn<int>.Create(new[] { 2, 4 })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 1, 3 })),
+            ("B", (IColumn)NivaraColumn.Create(new[] { 2, 4 })),
         });
-        var query = NivaraSeries<int>.Create([10, 100]);
+        var query = NivaraSeries.Create([10, 100]);
 
         var result = frame.RowDot(query);
 
@@ -727,11 +727,11 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<float>.Create(new[] { 1f, 4f })),
-            ("B", (IColumn)NivaraColumnFactory.CreateFromNullable(new float?[] { null, 5f })),
-            ("C", (IColumn)NivaraColumn<float>.Create(new[] { 3f, 6f })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 1f, 4f })),
+            ("B", (IColumn)NivaraColumn.CreateFromNullable(new float?[] { null, 5f })),
+            ("C", (IColumn)NivaraColumn.Create(new[] { 3f, 6f })),
         });
-        var query = NivaraSeries<float>.Create([10f, 20f, 30f]);
+        var query = NivaraSeries.Create([10f, 20f, 30f]);
 
         var result = frame.RowDot(query);
 
@@ -747,10 +747,10 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<float>.Create(new[] { 1f, 4f })),
-            ("B", (IColumn)NivaraColumn<float>.Create(new[] { 2f, 5f })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 1f, 4f })),
+            ("B", (IColumn)NivaraColumn.Create(new[] { 2f, 5f })),
         });
-        var query = new NivaraSeries<float>(NivaraColumnFactory.CreateFromNullable(new float?[] { 10f, null }));
+        var query = new NivaraSeries<float>(NivaraColumn.CreateFromNullable(new float?[] { 10f, null }));
 
         var result = frame.RowDot(query);
 
@@ -765,10 +765,10 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<float>.Create(new[] { 1f, 0f })),
-            ("B", (IColumn)NivaraColumn<float>.Create(new[] { 0f, 1f })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 1f, 0f })),
+            ("B", (IColumn)NivaraColumn.Create(new[] { 0f, 1f })),
         });
-        var query = NivaraSeries<float>.Create([1f, 0f]);
+        var query = NivaraSeries.Create([1f, 0f]);
 
         var result = frame.RowCosineSimilarity(query);
 
@@ -783,10 +783,10 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<float>.Create(new[] { 1f, 0f })),
-            ("B", (IColumn)NivaraColumnFactory.CreateFromNullable(new float?[] { null, 1f })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 1f, 0f })),
+            ("B", (IColumn)NivaraColumn.CreateFromNullable(new float?[] { null, 1f })),
         });
-        var query = NivaraSeries<float>.Create([1f, 0f]);
+        var query = NivaraSeries.Create([1f, 0f]);
 
         var result = frame.RowCosineSimilarity(query);
 
@@ -801,10 +801,10 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<float>.Create(new[] { 1f, 4f })),
-            ("B", (IColumn)NivaraColumn<float>.Create(new[] { 2f, 5f })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 1f, 4f })),
+            ("B", (IColumn)NivaraColumn.Create(new[] { 2f, 5f })),
         });
-        var query = NivaraSeries<float>.Create([1f, 2f, 3f]);
+        var query = NivaraSeries.Create([1f, 2f, 3f]);
 
         var ex = Assert.Throws<ArgumentException>(() => frame.RowDot(query));
         Assert.That(ex.Message, Does.Contain("must match the frame column count"));
@@ -815,10 +815,10 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<float>.Create(new[] { 1f, 4f })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 1f, 4f })),
         });
-        var query = NivaraSeries<float>.Create([1f]);
-        var labels = NivaraColumn<string>.Create(new[] { "one" });
+        var query = NivaraSeries.Create([1f]);
+        var labels = NivaraColumn.Create(new[] { "one" });
 
         var ex = Assert.Throws<ArgumentException>(() => frame.RowDot(query, labels));
         Assert.That(ex.Message, Does.Contain("must match the frame row count"));
@@ -829,7 +829,7 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<float>.Create(new[] { 1f, 2f })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 1f, 2f })),
         });
 
         Assert.Throws<ArgumentNullException>(() => frame.RowDot<float>(null!));
@@ -840,11 +840,11 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<float>.Create(new[] { 1f, 4f })),
-            ("B", (IColumn)NivaraColumn<float>.Create(new[] { 2f, 5f })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 1f, 4f })),
+            ("B", (IColumn)NivaraColumn.Create(new[] { 2f, 5f })),
         });
-        var query = NivaraSeries<float>.Create([10f, 20f]);
-        var labels = NivaraColumn<string>.Create(new[] { "first", "second" });
+        var query = NivaraSeries.Create([10f, 20f]);
+        var labels = NivaraColumn.Create(new[] { "first", "second" });
 
         var result = frame.RowDot(query, labels);
 
@@ -859,10 +859,10 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<float>.Create(Array.Empty<float>())),
-            ("B", (IColumn)NivaraColumn<float>.Create(Array.Empty<float>())),
+            ("A", (IColumn)NivaraColumn.Create(Array.Empty<float>())),
+            ("B", (IColumn)NivaraColumn.Create(Array.Empty<float>())),
         });
-        var query = NivaraSeries<float>.Create([1f, 2f]);
+        var query = NivaraSeries.Create([1f, 2f]);
 
         var result = frame.RowDot(query);
 
@@ -875,10 +875,10 @@ public class NivaraFrameTests
     {
         var frame = new NivaraFrame(new[]
         {
-            ("A", (IColumn)NivaraColumn<float>.Create(new[] { 1f, 2f })),
+            ("A", (IColumn)NivaraColumn.Create(new[] { 1f, 2f })),
         });
         frame.Dispose();
-        var query = NivaraSeries<float>.Create([1f]);
+        var query = NivaraSeries.Create([1f]);
 
         Assert.Throws<ObjectDisposedException>(() => frame.RowDot(query));
     }
@@ -890,7 +890,7 @@ public class NivaraFrameTests
     [Test]
     public void Create_GenericTypedColumn_CreatesSingleColumnFrame()
     {
-        var col = NivaraColumn<float>.Create([1f, 2f, 3f]);
+        var col = NivaraColumn.Create([1f, 2f, 3f]);
         var frame = NivaraFrame.Create("x", col);
 
         Assert.That(frame.RowCount, Is.EqualTo(3));
@@ -902,14 +902,14 @@ public class NivaraFrameTests
     [Test]
     public void Create_GenericTypedColumn_NullName_ThrowsArgumentNullException()
     {
-        var col = NivaraColumn<int>.Create([1, 2]);
+        var col = NivaraColumn.Create([1, 2]);
         Assert.Throws<ArgumentNullException>(() => NivaraFrame.Create<int>(null!, col));
     }
 
     [Test]
     public void ToFrame_Extension_CreatesFrameWithCorrectColumn()
     {
-        var col = NivaraColumn<double>.Create([10.5, 20.5]);
+        var col = NivaraColumn.Create([10.5, 20.5]);
         var frame = col.ToFrame("y");
 
         Assert.That(frame.RowCount, Is.EqualTo(2));
@@ -920,8 +920,8 @@ public class NivaraFrameTests
     [Test]
     public void Create_Generic_WorksWithDifferentTypes()
     {
-        var intCol = NivaraColumn<int>.Create([1, 2, 3]);
-        var strCol = NivaraColumn<string>.Create(["a", "b", "c"]);
+        var intCol = NivaraColumn.Create([1, 2, 3]);
+        var strCol = NivaraColumn.Create(["a", "b", "c"]);
 
         var frame = NivaraFrame.Create("int", intCol).WithColumn("str", strCol);
 

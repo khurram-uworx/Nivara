@@ -154,11 +154,11 @@ static void TrainLinear(VaeModel<float> model, Adam<float> optimizer, PatternDat
                 var bce = bceLoss.Forward(reconLogits, targets);
                 var kl = ReverseGradOperations.KlDivergence(mu, logVar);
                 var klMean = ReverseGradOperations.Divide(kl, new ReverseGradTensor<float>(
-                    NivaraColumn<float>.Create(new float[] { (float)size }),
+                    NivaraColumn.Create(new float[] { (float)size }),
                     requiresGrad: false));
                 var loss = ReverseGradOperations.Add(bce, ReverseGradOperations.Multiply(klMean,
                     new ReverseGradTensor<float>(
-                        NivaraColumn<float>.Create(new float[] { opts.Beta }),
+                        NivaraColumn.Create(new float[] { opts.Beta }),
                         requiresGrad: false)));
 
                 loss.Backward();
@@ -412,12 +412,12 @@ static void TrainConv(ConvVAE<float> model, Adam<float> optimizer, PatternDatase
                 inputFlat.Reshape(size, numPixels);
                 var kl = ReverseGradOperations.KlDivergence(mu, logVar);
                 var klMean = ReverseGradOperations.Divide(kl, new ReverseGradTensor<float>(
-                    NivaraColumn<float>.Create(new float[] { (float)size }), requiresGrad: false));
+                    NivaraColumn.Create(new float[] { (float)size }), requiresGrad: false));
                 var bceLoss = new BCEWithLogitsLoss<float>();
                 var reconLoss = bceLoss.Forward(reconFlat, inputFlat);
                 var loss = ReverseGradOperations.Add(reconLoss, ReverseGradOperations.Multiply(klMean,
                     new ReverseGradTensor<float>(
-                        NivaraColumn<float>.Create(new float[] { opts.Beta }), requiresGrad: false)));
+                        NivaraColumn.Create(new float[] { opts.Beta }), requiresGrad: false)));
 
                 loss.Backward();
                 GradientUtils.ClipGradNorm(model.Parameters().Values, 1.0);

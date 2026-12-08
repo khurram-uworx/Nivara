@@ -41,7 +41,7 @@ public class WindowAllocationTests
         return best;
     }
 
-    static NivaraColumn<int> CreateInt(int[] values) => NivaraColumn<int>.Create(values);
+    static NivaraColumn<int> CreateInt(int[] values) => NivaraColumn.Create(values);
 
     static NivaraColumn<int> FillInt(int[] values)
     {
@@ -124,7 +124,7 @@ public class WindowAllocationTests
 
         var columns = new Dictionary<string, IColumn>
         {
-            ["g"] = NivaraColumn<string>.Create(groups),
+            ["g"] = NivaraColumn.Create(groups),
             ["v"] = CreateInt(data),
         };
         var spec = new WindowSpec().PartitionBy("g");

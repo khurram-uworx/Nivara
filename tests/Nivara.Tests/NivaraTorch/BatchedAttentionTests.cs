@@ -82,7 +82,7 @@ public class BatchedAttentionTests
     {
         var data = TestHelpers.LoadBin(name);
         Assert.That(data.Length, Is.EqualTo(b * l * d), $"Unexpected {name} length {data.Length}");
-        var tensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad);
+        var tensor = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad);
         tensor.Reshape(b, l, d);
         return tensor;
     }

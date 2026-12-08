@@ -48,10 +48,10 @@ public class PolarsWindowCrossValidationTests
 
             var columns = new Dictionary<string, IColumn>(StringComparer.OrdinalIgnoreCase)
             {
-                ["v"] = NivaraColumnFactory.CreateFromNullable(order),
+                ["v"] = NivaraColumn.CreateFromNullable(order),
             };
             if (partition is not null)
-                columns["g"] = NivaraColumn<string>.Create(partition!);
+                columns["g"] = NivaraColumn.Create(partition!);
 
             var partitionBy = partition is null ? [] : new[] { "g" };
             var orderBy = new List<SortKey> { new("v") };

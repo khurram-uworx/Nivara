@@ -179,7 +179,7 @@ public sealed class NivaraFrame : IFrame, IEquatable<NivaraFrame>, IEnumerable<N
 
         var columns = new List<(string Name, IColumn Column)>
         {
-            (labelColumnName, NivaraColumn<string>.Create(rowList.Select(row => row.Label).ToArray()))
+            (labelColumnName, NivaraColumn.Create(rowList.Select(row => row.Label).ToArray()))
         };
 
         for (int col = 0; col < width; col++)
@@ -188,7 +188,7 @@ public sealed class NivaraFrame : IFrame, IEquatable<NivaraFrame>, IEnumerable<N
             for (int row = 0; row < rowList.Count; row++)
                 values[row] = rowList[row].Vector[col];
 
-            columns.Add((columnNames[col], NivaraColumn<T>.Create(values)));
+            columns.Add((columnNames[col], NivaraColumn.Create(values)));
         }
 
         return new NivaraFrame(columns);

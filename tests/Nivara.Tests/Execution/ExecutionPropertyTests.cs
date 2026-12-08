@@ -24,7 +24,7 @@ public class ExecutionPropertyTests
             var filtered = new List<int>();
             for (int i = 0; i < col.Length; i++)
                 if (col[i] > 500) filtered.Add(col[i]);
-            return new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(filtered.ToArray()) };
+            return new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(filtered.ToArray()) };
         };
         return op;
     }

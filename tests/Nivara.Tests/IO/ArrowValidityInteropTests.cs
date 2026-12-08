@@ -22,13 +22,13 @@ namespace Nivara.Tests.IO;
 public class ArrowValidityInteropTests
 {
     private static NivaraSeries<int> MakeIntSeries(params int?[] values) =>
-        new NivaraSeries<int>(NivaraColumnFactory.CreateFromNullable(values));
+        new NivaraSeries<int>(NivaraColumn.CreateFromNullable(values));
 
     private static NivaraSeries<bool> MakeBoolSeries(params bool?[] values) =>
-        new NivaraSeries<bool>(NivaraColumnFactory.CreateFromNullable(values));
+        new NivaraSeries<bool>(NivaraColumn.CreateFromNullable(values));
 
     private static NivaraSeries<string> MakeStringSeries(params string?[] values) =>
-        new NivaraSeries<string>(NivaraColumn<string>.Create(values.Select(v => v!).ToArray()));
+        new NivaraSeries<string>(NivaraColumn.Create(values.Select(v => v!).ToArray()));
 
     private static void AssertExportValidityMatchesHelper(IArrowArray array, ReadOnlySpan<bool> nivaraMask)
     {
@@ -85,7 +85,7 @@ public class ArrowValidityInteropTests
     [Test]
     public void ToArrowArray_EmptyColumn_NullBufferMatchesHelper()
     {
-        var series = new NivaraSeries<int>(NivaraColumn<int>.Create(System.Array.Empty<int>()));
+        var series = new NivaraSeries<int>(NivaraColumn.Create(System.Array.Empty<int>()));
         var array = ArrowInterop.ToArrowArray(series);
         Assert.That(array.Length, Is.EqualTo(0));
 
@@ -148,8 +148,8 @@ public class ArrowValidityInteropTests
     [Test]
     public void ToArrowTable_MultiColumn_MixedNulls_EachColumnValidityMatchesHelper()
     {
-        var intColumn = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3 });
-        var stringColumn = NivaraColumn<string>.Create(new string?[] { "a", null, "c" }.Select(v => v!).ToArray());
+        var intColumn = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3 });
+        var stringColumn = NivaraColumn.Create(new string?[] { "a", null, "c" }.Select(v => v!).ToArray());
 
         var frame = NivaraFrame.Create(("Ints", intColumn), ("Strs", stringColumn));
         var table = ArrowInterop.ToArrowTable(frame);
@@ -309,7 +309,7 @@ public class ArrowValidityInteropTests
     [Test]
     public void RoundTrip_EmptyIntColumn_PreservesNullMask()
     {
-        var original = new NivaraSeries<int>(NivaraColumn<int>.Create(System.Array.Empty<int>()));
+        var original = new NivaraSeries<int>(NivaraColumn.Create(System.Array.Empty<int>()));
         var arrow = ArrowInterop.ToArrowArray(original);
         var roundTrip = ArrowInterop.FromArrowArray<int>(arrow);
 

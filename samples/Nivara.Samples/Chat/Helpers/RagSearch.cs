@@ -53,7 +53,7 @@ public static class RagSearch
         IReadOnlyList<RagChunk> visible = chunks;
         if (!string.IsNullOrEmpty(aclGroup))
         {
-            var mask = NivaraColumn<bool>.Create(chunks.Select(c => c.AclGroup == aclGroup).ToArray());
+            var mask = NivaraColumn.Create(chunks.Select(c => c.AclGroup == aclGroup).ToArray());
             workFrame = frame.FilterByMask(mask);
             visible = chunks.Where(c => c.AclGroup == aclGroup).ToArray();
         }
@@ -406,13 +406,13 @@ public sealed class RagIndex : IDisposable
     {
         var cols = new List<(string Name, IColumn)>
         {
-            ("ChunkId", (IColumn)NivaraColumn<string>.Create(chunks.Select(c => c.ChunkId).ToArray())),
-            ("Source", (IColumn)NivaraColumn<string>.Create(chunks.Select(c => c.Source).ToArray())),
-            ("Title", (IColumn)NivaraColumn<string>.Create(chunks.Select(c => c.Title).ToArray())),
-            ("SectionPath", (IColumn)NivaraColumn<string>.Create(chunks.Select(c => c.SectionPath).ToArray())),
-            ("AclGroup", (IColumn)NivaraColumn<string>.Create(chunks.Select(c => c.AclGroup).ToArray())),
-            ("Content", (IColumn)NivaraColumn<string>.Create(chunks.Select(c => c.Content).ToArray())),
-            ("Embedding", (IColumn)NivaraColumn<float[]>.Create(embeddings.Select(e => e).ToArray()!)),
+            ("ChunkId", (IColumn)NivaraColumn.Create(chunks.Select(c => c.ChunkId).ToArray())),
+            ("Source", (IColumn)NivaraColumn.Create(chunks.Select(c => c.Source).ToArray())),
+            ("Title", (IColumn)NivaraColumn.Create(chunks.Select(c => c.Title).ToArray())),
+            ("SectionPath", (IColumn)NivaraColumn.Create(chunks.Select(c => c.SectionPath).ToArray())),
+            ("AclGroup", (IColumn)NivaraColumn.Create(chunks.Select(c => c.AclGroup).ToArray())),
+            ("Content", (IColumn)NivaraColumn.Create(chunks.Select(c => c.Content).ToArray())),
+            ("Embedding", (IColumn)NivaraColumn.Create(embeddings.Select(e => e).ToArray()!)),
         };
         return NivaraFrame.Create(cols.ToArray());
     }

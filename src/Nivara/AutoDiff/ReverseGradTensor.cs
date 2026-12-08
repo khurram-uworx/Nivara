@@ -186,7 +186,7 @@ public sealed class ReverseGradTensor<T> : GradTensor<T> where T : struct, IFloa
                 Length,
                 () =>
                 {
-                    var gradientData = gradient?.Data ?? NivaraColumn<T>.Create(new T[] { T.One });
+                    var gradientData = gradient?.Data ?? NivaraColumn.Create(new T[] { T.One });
                     ComputationGraph.Backward(this, gradientData);
                 },
                 notes);

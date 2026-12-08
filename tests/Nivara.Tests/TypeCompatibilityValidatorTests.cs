@@ -165,21 +165,21 @@ public class TypeCompatibilityValidatorTests
     {
         // Create test frames with different type combinations
         var allNumericFrame = NivaraFrame.Create(
-            ("IntCol", NivaraColumn<int>.Create(new[] { 1, 2, 3 })),
-            ("DoubleCol", NivaraColumn<double>.Create(new[] { 1.0, 2.0, 3.0 })),
-            ("FloatCol", NivaraColumn<float>.Create(new[] { 1.0f, 2.0f, 3.0f }))
+            ("IntCol", NivaraColumn.Create(new[] { 1, 2, 3 })),
+            ("DoubleCol", NivaraColumn.Create(new[] { 1.0, 2.0, 3.0 })),
+            ("FloatCol", NivaraColumn.Create(new[] { 1.0f, 2.0f, 3.0f }))
         );
 
         var mixedTypeFrame = NivaraFrame.Create(
-            ("IntCol", NivaraColumn<int>.Create(new[] { 1, 2, 3 })),
-            ("StringCol", NivaraColumn<string>.Create(new[] { "a", "b", "c" })),
-            ("BoolCol", NivaraColumn<bool>.Create(new[] { true, false, true }))
+            ("IntCol", NivaraColumn.Create(new[] { 1, 2, 3 })),
+            ("StringCol", NivaraColumn.Create(new[] { "a", "b", "c" })),
+            ("BoolCol", NivaraColumn.Create(new[] { true, false, true }))
         );
 
         var sameTypeFrame = NivaraFrame.Create(
-            ("IntCol1", NivaraColumn<int>.Create(new[] { 1, 2, 3 })),
-            ("IntCol2", NivaraColumn<int>.Create(new[] { 4, 5, 6 })),
-            ("IntCol3", NivaraColumn<int>.Create(new[] { 7, 8, 9 }))
+            ("IntCol1", NivaraColumn.Create(new[] { 1, 2, 3 })),
+            ("IntCol2", NivaraColumn.Create(new[] { 4, 5, 6 })),
+            ("IntCol3", NivaraColumn.Create(new[] { 7, 8, 9 }))
         );
 
         try

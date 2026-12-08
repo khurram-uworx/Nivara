@@ -38,13 +38,13 @@ public class HalfTests
     }
 
     static ReverseGradTensor<Half> Tensor(float[] values, bool requiresGrad = false) =>
-        new(NivaraColumn<Half>.Create(ToHalf(values)), requiresGrad);
+        new(NivaraColumn.Create(ToHalf(values)), requiresGrad);
 
     static ReverseGradTensor<Half> Matrix(float[] values, int rows, int cols, bool requiresGrad = false) =>
         ReverseGradTensor<Half>.FromMatrix(ToHalf(values), rows, cols, requiresGrad);
 
     static ReverseGradTensor<float> FloatTensor(float[] values, bool requiresGrad = false) =>
-        new(NivaraColumn<float>.Create(values), requiresGrad);
+        new(NivaraColumn.Create(values), requiresGrad);
 
     static ReverseGradTensor<float> FloatMatrix(float[] values, int rows, int cols, bool requiresGrad = false) =>
         ReverseGradTensor<float>.FromMatrix(values, rows, cols, requiresGrad);
@@ -235,8 +235,8 @@ public class HalfTests
     public void ToReverseGradTensorsAuto_HalfColumn_ConvertsToGradTensor()
     {
         var frame = NivaraFrame.Create(
-            ("x", NivaraColumn<Half>.Create(ToHalf([1f, 2f, 3f]))),
-            ("y", NivaraColumn<float>.Create([1f, 2f, 3f])));
+            ("x", NivaraColumn.Create(ToHalf([1f, 2f, 3f]))),
+            ("y", NivaraColumn.Create([1f, 2f, 3f])));
 
         var tensors = frame.ToReverseGradTensorsAuto();
 

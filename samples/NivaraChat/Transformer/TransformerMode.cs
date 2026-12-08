@@ -226,7 +226,7 @@ public static class TransformerMode
                     }
                 }
 
-                var inputCol = NivaraColumn<float>.Create(inputFloats);
+                var inputCol = NivaraColumn.Create(inputFloats);
                 var inputTensor = new ReverseGradTensor<float>(inputCol, requiresGrad: false);
                 inputTensor.Reshape(options.BatchSize, options.BlockSize);
 
