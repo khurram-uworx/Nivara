@@ -29,7 +29,7 @@ public class NivaraEmbeddingExtensionsTests
         for (var i = 0; i < vectors.Length; i++)
             values[i] = vectors[i]!;
 
-        return NivaraFrame.Create((Embedding, (IColumn)NivaraColumn<float[]>.Create(values)));
+        return NivaraFrame.Create((Embedding, (IColumn)NivaraColumn.Create(values)));
     }
 
     static NivaraColumn<float[]> Vectors(NivaraFrame frame) => frame.GetColumn<float[]>(Embedding);
@@ -205,8 +205,8 @@ public class NivaraEmbeddingExtensionsTests
     public void ToEmbeddingFrame_FullyNullRow_NeedsNoRepair()
     {
         var matrix = NivaraFrame.Create(
-            ("E0", (IColumn)NivaraColumnFactory.CreateFromNullable(new float?[] { null })),
-            ("E1", (IColumn)NivaraColumnFactory.CreateFromNullable(new float?[] { null })));
+            ("E0", (IColumn)NivaraColumn.CreateFromNullable(new float?[] { null })),
+            ("E1", (IColumn)NivaraColumn.CreateFromNullable(new float?[] { null })));
 
         var rebuilt = matrix.ToEmbeddingFrame(Embedding);
 
@@ -217,8 +217,8 @@ public class NivaraEmbeddingExtensionsTests
     public void ToEmbeddingFrame_PartialNullWithoutRepair_Throws()
     {
         var matrix = NivaraFrame.Create(
-            ("E0", (IColumn)NivaraColumn<float>.Create(new[] { 1f })),
-            ("E1", (IColumn)NivaraColumnFactory.CreateFromNullable(new float?[] { null })));
+            ("E0", (IColumn)NivaraColumn.Create(new[] { 1f })),
+            ("E1", (IColumn)NivaraColumn.CreateFromNullable(new float?[] { null })));
 
         var ex = Assert.Throws<InvalidOperationException>(() => matrix.ToEmbeddingFrame(Embedding));
 
@@ -230,8 +230,8 @@ public class NivaraEmbeddingExtensionsTests
     public void ToEmbeddingFrame_PartialNullWithRepair_FillsNullDimensions()
     {
         var matrix = NivaraFrame.Create(
-            ("E0", (IColumn)NivaraColumn<float>.Create(new[] { 1f })),
-            ("E1", (IColumn)NivaraColumnFactory.CreateFromNullable(new float?[] { null })));
+            ("E0", (IColumn)NivaraColumn.Create(new[] { 1f })),
+            ("E1", (IColumn)NivaraColumn.CreateFromNullable(new float?[] { null })));
 
         float[]? seenValues = null;
         int[]? seenNulls = null;
@@ -257,8 +257,8 @@ public class NivaraEmbeddingExtensionsTests
     public void ToEmbeddingFrame_RepairReturnsNull_CollapsesRowToNullEmbedding()
     {
         var matrix = NivaraFrame.Create(
-            ("E0", (IColumn)NivaraColumn<float>.Create(new[] { 1f })),
-            ("E1", (IColumn)NivaraColumnFactory.CreateFromNullable(new float?[] { null })));
+            ("E0", (IColumn)NivaraColumn.Create(new[] { 1f })),
+            ("E1", (IColumn)NivaraColumn.CreateFromNullable(new float?[] { null })));
 
         var rebuilt = matrix.ToEmbeddingFrame(Embedding, repair: (_, _, _) => null);
 
@@ -269,8 +269,8 @@ public class NivaraEmbeddingExtensionsTests
     public void ToEmbeddingFrame_RepairReturnsWrongLength_Throws()
     {
         var matrix = NivaraFrame.Create(
-            ("E0", (IColumn)NivaraColumn<float>.Create(new[] { 1f })),
-            ("E1", (IColumn)NivaraColumnFactory.CreateFromNullable(new float?[] { null })));
+            ("E0", (IColumn)NivaraColumn.Create(new[] { 1f })),
+            ("E1", (IColumn)NivaraColumn.CreateFromNullable(new float?[] { null })));
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
             matrix.ToEmbeddingFrame(Embedding, repair: (_, _, _) => new[] { 1f, 2f, 3f }));
@@ -282,7 +282,7 @@ public class NivaraEmbeddingExtensionsTests
     public void ToEmbeddingFrame_MissingDimensionColumn_Throws()
     {
         var matrix = NivaraFrame.Create(
-            ("E0", (IColumn)NivaraColumn<float>.Create(new[] { 1f })));
+            ("E0", (IColumn)NivaraColumn.Create(new[] { 1f })));
 
         var ex = Assert.Throws<ArgumentException>(() =>
             matrix.ToEmbeddingFrame(Embedding, dimension: 2));
@@ -294,7 +294,7 @@ public class NivaraEmbeddingExtensionsTests
     public void ToEmbeddingFrame_NoDimensionColumns_Throws()
     {
         var matrix = NivaraFrame.Create(
-            ("A", (IColumn)NivaraColumn<float>.Create(new[] { 1f })));
+            ("A", (IColumn)NivaraColumn.Create(new[] { 1f })));
 
         var ex = Assert.Throws<ArgumentException>(() => matrix.ToEmbeddingFrame(Embedding));
 
@@ -436,8 +436,8 @@ public class NivaraEmbeddingExtensionsTests
     public void RowCosineSimilarity_SeriesQuery_DelegatesWithLabels()
     {
         var frame = VectorFrame([1f, 0f], [0f, 1f]);
-        var query = NivaraSeries<float>.Create([1f, 0f]);
-        var labels = NivaraColumn<object>.Create(["chunk-0", "chunk-1"]);
+        var query = NivaraSeries.Create([1f, 0f]);
+        var labels = NivaraColumn.Create(["chunk-0", "chunk-1"]);
 
         var scores = frame.RowCosineSimilarity(Embedding, query, labels);
 
@@ -477,7 +477,7 @@ public class NivaraEmbeddingExtensionsTests
     public void RowCosineSimilarity_NullQueryElement_ScoresAllNull()
     {
         var frame = VectorFrame([1f, 0f], [0f, 1f]);
-        var query = new NivaraSeries<float>(NivaraColumnFactory.CreateFromNullable(new float?[] { 1f, null }));
+        var query = new NivaraSeries<float>(NivaraColumn.CreateFromNullable(new float?[] { 1f, null }));
 
         var scores = frame.RowCosineSimilarity(Embedding, query);
 
@@ -559,7 +559,7 @@ public class NivaraEmbeddingExtensionsTests
     public void FilterByMask_OnEmbeddingFrame_PreservesVectorsAndNulls()
     {
         var frame = VectorFrame([1f, 2f], null, [5f, 6f]);
-        var mask = NivaraColumn<bool>.Create([false, true, true]);
+        var mask = NivaraColumn.Create([false, true, true]);
 
         var filtered = frame.FilterByMask(mask);
 
@@ -577,7 +577,7 @@ public class NivaraEmbeddingExtensionsTests
     public void FilterByMask_EmptyAllowedSet_ScoresToEmptySeries()
     {
         var frame = VectorFrame([1f, 2f], [3f, 4f]);
-        var mask = NivaraColumn<bool>.Create([false, false]);
+        var mask = NivaraColumn.Create([false, false]);
 
         var filtered = frame.FilterByMask(mask);
         var scores = filtered.RowCosineSimilarity(Embedding, new[] { 1f, 0f });
@@ -596,9 +596,9 @@ public class NivaraEmbeddingExtensionsTests
             embeddingDimension: 3);
 
         var frame = (await generator.GenerateFrameAsync(["a", "bb", "ccc"]))
-            .WithColumn("ChunkId", NivaraColumn<object>.Create(["c0", "c1", "c2"]));
+            .WithColumn("ChunkId", NivaraColumn.Create(["c0", "c1", "c2"]));
 
-        var visible = frame.FilterByMask(NivaraColumn<bool>.Create([true, false, true]));
+        var visible = frame.FilterByMask(NivaraColumn.Create([true, false, true]));
 
         var scores = visible.RowCosineSimilarity(
             Embedding,

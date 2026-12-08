@@ -20,13 +20,13 @@ public class ComprehensiveIntegrationTest
         // === PHASE 1: Column Creation and Storage Selection ===
 
         // Create vectorizable columns (unified ColumnStorage, kernel selected at runtime)
-        var ids = NivaraColumn<int>.Create(Enumerable.Range(1, 1000).ToArray());
-        var scores = NivaraColumn<double>.Create(Enumerable.Range(1, 1000).Select(i => i * 0.75 + 25).ToArray());
-        var active = NivaraColumn<bool>.Create(Enumerable.Range(1, 1000).Select(i => i % 3 != 0).ToArray());
+        var ids = NivaraColumn.Create(Enumerable.Range(1, 1000).ToArray());
+        var scores = NivaraColumn.Create(Enumerable.Range(1, 1000).Select(i => i * 0.75 + 25).ToArray());
+        var active = NivaraColumn.Create(Enumerable.Range(1, 1000).Select(i => i % 3 != 0).ToArray());
 
         // Create non-vectorizable columns
-        var names = NivaraColumn<string>.Create(Enumerable.Range(1, 1000).Select(i => $"User{i:D4}").ToArray());
-        var timestamps = NivaraColumn<DateTime>.Create(Enumerable.Range(1, 1000).Select(i => DateTime.Now.AddDays(-i)).ToArray());
+        var names = NivaraColumn.Create(Enumerable.Range(1, 1000).Select(i => $"User{i:D4}").ToArray());
+        var timestamps = NivaraColumn.Create(Enumerable.Range(1, 1000).Select(i => DateTime.Now.AddDays(-i)).ToArray());
 
         // Verify automatic vectorization selection
         Assert.That(ids.Diagnostics.IsVectorizable, Is.True, "Integer columns should be vectorizable");
@@ -71,7 +71,7 @@ public class ComprehensiveIntegrationTest
         // === PHASE 4: Series Creation and Label-based Access ===
 
         // Create series with custom labels
-        var userLabels = NivaraColumn<object>.Create(names.ToArray().Cast<object>().ToArray());
+        var userLabels = NivaraColumn.Create(names.ToArray().Cast<object>().ToArray());
         var scoreSeries = new NivaraSeries<double>(scores, userLabels);
         var idSeries = new NivaraSeries<int>(ids); // Default integer indexing
 
@@ -137,12 +137,12 @@ public class ComprehensiveIntegrationTest
         // === PHASE 7: Series Alignment and Operations ===
 
         // Create two series with overlapping indices for alignment testing
-        var series1Values = NivaraColumn<int>.Create(new[] { 10, 20, 30, 40 });
-        var series1Index = NivaraColumn<object>.Create(new object[] { "A", "B", "C", "D" });
+        var series1Values = NivaraColumn.Create(new[] { 10, 20, 30, 40 });
+        var series1Index = NivaraColumn.Create(new object[] { "A", "B", "C", "D" });
         var series1 = new NivaraSeries<int>(series1Values, series1Index);
 
-        var series2Values = NivaraColumn<int>.Create(new[] { 100, 200, 300 });
-        var series2Index = NivaraColumn<object>.Create(new object[] { "B", "C", "E" });
+        var series2Values = NivaraColumn.Create(new[] { 100, 200, 300 });
+        var series2Index = NivaraColumn.Create(new object[] { "B", "C", "E" });
         var series2 = new NivaraSeries<int>(series2Values, series2Index);
 
         // Perform alignment
@@ -220,13 +220,13 @@ public class ComprehensiveIntegrationTest
         var vectorSize = Vector<int>.Count;
 
         // Small column (below threshold)
-        var smallColumn = NivaraColumn<int>.Create(Enumerable.Range(1, vectorSize).ToArray());
+        var smallColumn = NivaraColumn.Create(Enumerable.Range(1, vectorSize).ToArray());
 
         // Large column (above threshold)
-        var largeColumn = NivaraColumn<int>.Create(Enumerable.Range(1, vectorSize * 20).ToArray());
+        var largeColumn = NivaraColumn.Create(Enumerable.Range(1, vectorSize * 20).ToArray());
 
         // Very large column (well above threshold)
-        var veryLargeColumn = NivaraColumn<int>.Create(Enumerable.Range(1, vectorSize * 100).ToArray());
+        var veryLargeColumn = NivaraColumn.Create(Enumerable.Range(1, vectorSize * 100).ToArray());
 
         // Verify threshold behavior
         var smallDiag = smallColumn.Diagnostics;

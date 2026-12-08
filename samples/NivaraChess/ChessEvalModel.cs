@@ -60,7 +60,7 @@ public sealed class ChessEvalModel : ChessEvalModelBase
         ArgumentNullException.ThrowIfNull(board);
 
         var tensor = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(board.ToFeatureVector()),
+            NivaraColumn.Create(board.ToFeatureVector()),
             requiresGrad: false);
         tensor.Reshape(1, ChessFeatures.FeatureCount);
 
@@ -72,7 +72,7 @@ public sealed class ChessEvalModel : ChessEvalModelBase
         ArgumentNullException.ThrowIfNull(board);
 
         var tensor = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(board.ToFeatureVector()),
+            NivaraColumn.Create(board.ToFeatureVector()),
             requiresGrad: false);
         tensor.Reshape(1, ChessFeatures.FeatureCount);
 
@@ -128,7 +128,7 @@ public sealed class NnueChessEvalModel : ChessEvalModelBase
         ArgumentNullException.ThrowIfNull(board);
 
         var tensor = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(board.ToHalfKpFeatureVector()),
+            NivaraColumn.Create(board.ToHalfKpFeatureVector()),
             requiresGrad: false);
         tensor.Reshape(1, ChessFeatures.MaxActiveFeatures);
 
@@ -140,7 +140,7 @@ public sealed class NnueChessEvalModel : ChessEvalModelBase
         ArgumentNullException.ThrowIfNull(board);
 
         var tensor = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(board.ToHalfKpFeatureVector()),
+            NivaraColumn.Create(board.ToHalfKpFeatureVector()),
             requiresGrad: false);
         tensor.Reshape(1, ChessFeatures.MaxActiveFeatures);
 

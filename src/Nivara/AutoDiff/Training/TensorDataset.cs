@@ -105,7 +105,7 @@ public sealed class TensorDataset<T> where T : struct, IFloatingPointIeee754<T>
                     data[i * numCols + j] = colSpan[indices[i]];
             }
 
-            var column = NivaraColumn<T>.Create(data.AsSpan(0, totalLength));
+            var column = NivaraColumn.Create(data.AsSpan(0, totalLength));
             var tensor = new ReverseGradTensor<T>(column, requiresGrad);
             tensor.Reshape(batchSize, numCols);
 

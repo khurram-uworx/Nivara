@@ -280,7 +280,7 @@ public class MicroGptModel<T> : IDisposable where T : struct, IFloatingPointIeee
         for (int i = 0; i < dim; i++)
             mData[i * totalDim + i] = T.One;
 
-        var mCol = NivaraColumn<T>.Create(mData);
+        var mCol = NivaraColumn.Create(mData);
         var mTensor = new ReverseGradTensor<T>(mCol, requiresGrad: false);
         mTensor.Reshape(dim, totalDim);
 
@@ -302,7 +302,7 @@ public class MicroGptModel<T> : IDisposable where T : struct, IFloatingPointIeee
         for (int i = 0; i < dim; i++)
             mData[i * totalDim + offset + i] = T.One;
 
-        var mCol = NivaraColumn<T>.Create(mData);
+        var mCol = NivaraColumn.Create(mData);
         var mTensor = new ReverseGradTensor<T>(mCol, requiresGrad: false);
         mTensor.Reshape(dim, totalDim);
 
@@ -333,7 +333,7 @@ public class MicroGptModel<T> : IDisposable where T : struct, IFloatingPointIeee
     /// </summary>
     static ReverseGradTensor<T> Scalar(T value)
     {
-        var col = NivaraColumn<T>.Create([value]);
+        var col = NivaraColumn.Create([value]);
         return new ReverseGradTensor<T>(col, requiresGrad: false);
     }
 

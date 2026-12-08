@@ -16,8 +16,8 @@ public class FrameDatasetTests
             label[i] = i % 3;
         }
         return NivaraFrame.Create(
-            ("f1", NivaraColumn<int>.Create(f1)),
-            ("label", NivaraColumn<int>.Create(label)));
+            ("f1", NivaraColumn.Create(f1)),
+            ("label", NivaraColumn.Create(label)));
     }
 
     [Test]

@@ -145,7 +145,7 @@ public sealed class BatchedTransformer<T> : Module<T> where T : struct, IFloatin
         if (tokenIds == null) throw new ArgumentNullException(nameof(tokenIds));
         var data = new T[tokenIds.Length];
         for (int i = 0; i < tokenIds.Length; i++) data[i] = T.CreateChecked(tokenIds[i]);
-        var column = NivaraColumn<T>.Create(data);
+        var column = NivaraColumn.Create(data);
         var t = new ReverseGradTensor<T>(column, requiresGrad: false);
         t.Reshape(1, tokenIds.Length);
         return ForwardPrefill(t, cache);
@@ -156,7 +156,7 @@ public sealed class BatchedTransformer<T> : Module<T> where T : struct, IFloatin
         if (tokenIds == null) throw new ArgumentNullException(nameof(tokenIds));
         var data = new T[tokenIds.Length];
         for (int i = 0; i < tokenIds.Length; i++) data[i] = T.CreateChecked(tokenIds[i]);
-        var column = NivaraColumn<T>.Create(data);
+        var column = NivaraColumn.Create(data);
         var t = new ReverseGradTensor<T>(column, requiresGrad: false);
         t.Reshape(1, tokenIds.Length);
         return ForwardPrefill(t, cache);
@@ -179,7 +179,7 @@ public sealed class BatchedTransformer<T> : Module<T> where T : struct, IFloatin
         cache.Ensure(position + 1);
 
         var data = new T[] { T.CreateChecked(tokenId) };
-        var column = NivaraColumn<T>.Create(data);
+        var column = NivaraColumn.Create(data);
         var input = new ReverseGradTensor<T>(column, requiresGrad: false);
         input.Reshape(1, 1);
 
@@ -217,7 +217,7 @@ public sealed class BatchedTransformer<T> : Module<T> where T : struct, IFloatin
             }
         }
 
-        var column = NivaraColumn<T>.Create(data);
+        var column = NivaraColumn.Create(data);
         var tensor = new ReverseGradTensor<T>(column, requiresGrad: false);
         tensor.Reshape(batch, length, length);
         return tensor;
@@ -264,7 +264,7 @@ public sealed class BatchedTransformer<T> : Module<T> where T : struct, IFloatin
             var (data, shape) = weights[key];
             var arr = new T[data.Length];
             for (int i = 0; i < data.Length; i++) arr[i] = T.CreateChecked(data[i]);
-            var col = NivaraColumn<T>.Create(arr);
+            var col = NivaraColumn.Create(arr);
             var t = new ReverseGradTensor<T>(col, param.Tensor.RequiresGrad);
             t.Reshape(shape);
             param.Tensor = t;
@@ -548,7 +548,7 @@ public sealed class BatchedTransformerBlock<T> : Module<T> where T : struct, IFl
             var (data, shape) = weights[key];
             var arr = new T[data.Length];
             for (int i = 0; i < data.Length; i++) arr[i] = T.CreateChecked(data[i]);
-            var col = NivaraColumn<T>.Create(arr);
+            var col = NivaraColumn.Create(arr);
             var t = new ReverseGradTensor<T>(col, param.Tensor.RequiresGrad);
             t.Reshape(shape);
             param.Tensor = t;

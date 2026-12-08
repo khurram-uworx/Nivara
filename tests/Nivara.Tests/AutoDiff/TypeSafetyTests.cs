@@ -19,7 +19,7 @@ public class TypeSafetyTests
     {
         // Arrange
         var data = new float[] { 1.0f, 2.0f, 3.0f };
-        var column = NivaraColumn<float>.Create(data);
+        var column = NivaraColumn.Create(data);
 
         // Act & Assert - Should not throw
         var tensor = new ReverseGradTensor<float>(column, requiresGrad: true);
@@ -32,7 +32,7 @@ public class TypeSafetyTests
     {
         // Arrange
         var data = new double[] { 1.0, 2.0, 3.0 };
-        var column = NivaraColumn<double>.Create(data);
+        var column = NivaraColumn.Create(data);
 
         // Act & Assert - Should not throw
         var tensor = new ReverseGradTensor<double>(column, requiresGrad: true);
@@ -45,7 +45,7 @@ public class TypeSafetyTests
     {
         // Arrange
         var data = new Half[] { (Half)1.0, (Half)2.0, (Half)3.0 };
-        var column = NivaraColumn<Half>.Create(data);
+        var column = NivaraColumn.Create(data);
 
         // Act & Assert - Should not throw
         var tensor = new ReverseGradTensor<Half>(column, requiresGrad: true);
@@ -102,7 +102,7 @@ public class TypeSafetyTests
     {
         // Arrange
         var data = new float[] { 1.5f, 2.5f, 3.5f };
-        var column = NivaraColumn<float>.Create(data);
+        var column = NivaraColumn.Create(data);
         var floatTensor = new ReverseGradTensor<float>(column, requiresGrad: true);
 
         // Act
@@ -122,7 +122,7 @@ public class TypeSafetyTests
     {
         // Arrange
         var data = new double[] { 1.5, 2.5, 3.5 };
-        var column = NivaraColumn<double>.Create(data);
+        var column = NivaraColumn.Create(data);
         var doubleTensor = new ReverseGradTensor<double>(column, requiresGrad: true);
 
         // Act
@@ -142,7 +142,7 @@ public class TypeSafetyTests
     {
         // Arrange
         var data = new float[] { 1.0f, 2.0f };
-        var column = NivaraColumn<float>.Create(data);
+        var column = NivaraColumn.Create(data);
         var floatTensor = new ReverseGradTensor<float>(column, requiresGrad: false);
 
         // Act
@@ -157,7 +157,7 @@ public class TypeSafetyTests
     {
         // Arrange
         var data = new float[] { 1.0f, 2.0f };
-        var column = NivaraColumn<float>.Create(data);
+        var column = NivaraColumn.Create(data);
         var floatTensor = new ReverseGradTensor<float>(column, requiresGrad: false);
 
         // Act
@@ -172,7 +172,7 @@ public class TypeSafetyTests
     {
         // Arrange
         var data = new double[] { 1.5, 2.5, 3.5 };
-        var column = NivaraColumn<double>.Create(data);
+        var column = NivaraColumn.Create(data);
         var doubleTensor = new ReverseGradTensor<double>(column, requiresGrad: true);
 
         // Act
@@ -190,7 +190,7 @@ public class TypeSafetyTests
     {
         // Arrange
         var data = new float[] { 1.5f, 2.5f, 3.5f };
-        var column = NivaraColumn<float>.Create(data);
+        var column = NivaraColumn.Create(data);
         var floatTensor = new ReverseGradTensor<float>(column, requiresGrad: true);
 
         // Act
@@ -208,7 +208,7 @@ public class TypeSafetyTests
     {
         // Arrange
         var data = new float[] { 1.5f, 2.5f, 3.5f };
-        var column = NivaraColumn<float>.Create(data);
+        var column = NivaraColumn.Create(data);
         var floatTensor = new ReverseGradTensor<float>(column, requiresGrad: true);
 
         // Act
@@ -228,7 +228,7 @@ public class TypeSafetyTests
     {
         // Arrange
         var data = new double[] { 1.5, 2.5 };
-        var column = NivaraColumn<double>.Create(data);
+        var column = NivaraColumn.Create(data);
         var doubleTensor = new ReverseGradTensor<double>(column, requiresGrad: false);
 
         // Act
@@ -244,7 +244,7 @@ public class TypeSafetyTests
     {
         // Arrange
         var data = new double[] { 1.5, 2.5, 3.5 };
-        var column = NivaraColumn<double>.Create(data);
+        var column = NivaraColumn.Create(data);
         var doubleTensor = new ReverseGradTensor<double>(column, requiresGrad: true);
 
         // Act
@@ -262,7 +262,7 @@ public class TypeSafetyTests
     {
         // Arrange
         var data = new float[] { 1.5f, 2.5f, 3.5f };
-        var column = NivaraColumn<float>.Create(data);
+        var column = NivaraColumn.Create(data);
         var floatTensor = new ReverseGradTensor<float>(column, requiresGrad: true);
 
         // Act
@@ -282,7 +282,7 @@ public class TypeSafetyTests
     {
         // Arrange
         var data = new double[] { 1.5, 2.5 };
-        var column = NivaraColumn<double>.Create(data);
+        var column = NivaraColumn.Create(data);
         var doubleTensor = new ReverseGradTensor<double>(column, requiresGrad: false);
 
         // Act
@@ -298,7 +298,7 @@ public class TypeSafetyTests
     {
         // Arrange
         var data = new double[] { 1.5, 2.5, 3.5 };
-        var column = NivaraColumn<double>.Create(data);
+        var column = NivaraColumn.Create(data);
         var doubleTensor = new ReverseGradTensor<double>(column, requiresGrad: true);
 
         // Act
@@ -316,7 +316,7 @@ public class TypeSafetyTests
     {
         // Arrange
         var data = new float[] { 1.0f, 2.0f, 3.0f };
-        var column = NivaraColumn<float>.Create(data);
+        var column = NivaraColumn.Create(data);
 
         // Act
         var tensor = column.ToReverseGradTensor(requiresGrad: true);
@@ -332,7 +332,7 @@ public class TypeSafetyTests
     {
         // Arrange
         var data = new double[] { 1.0, 2.0, 3.0 };
-        var column = NivaraColumn<double>.Create(data);
+        var column = NivaraColumn.Create(data);
         var series = new NivaraSeries<double>(column);
 
         // Act
@@ -443,7 +443,7 @@ public class TypeSafetyTests
     public void ReverseGradTensor_FromColumn_Nullable_ThrowsRuntime()
     {
         // Arrange
-        var nullableCol = NivaraColumnFactory.CreateFromNullable(new float?[] { 1f, null, 3f });
+        var nullableCol = NivaraColumn.CreateFromNullable(new float?[] { 1f, null, 3f });
 
         // Act & Assert
         var ex = Assert.Throws<AutoGradException>(() => ReverseGradTensor<float>.FromColumn(nullableCol));
@@ -454,7 +454,7 @@ public class TypeSafetyTests
     public void ReverseGradTensor_Constructor_Nullable_ThrowsRuntime()
     {
         // Arrange
-        var nullableCol = NivaraColumnFactory.CreateFromNullable(new float?[] { 1f, null, 3f });
+        var nullableCol = NivaraColumn.CreateFromNullable(new float?[] { 1f, null, 3f });
 
         // Act & Assert
         var ex = Assert.Throws<AutoGradException>(() => new ReverseGradTensor<float>(nullableCol));
@@ -465,7 +465,7 @@ public class TypeSafetyTests
     public void ForwardGradTensor_FromColumn_Nullable_ThrowsRuntime()
     {
         // Arrange
-        var nullableCol = NivaraColumnFactory.CreateFromNullable(new float?[] { 1f, null, 3f });
+        var nullableCol = NivaraColumn.CreateFromNullable(new float?[] { 1f, null, 3f });
 
         // Act & Assert
         var ex = Assert.Throws<AutoGradException>(() => ForwardGradTensor<float>.FromColumn(nullableCol));
@@ -476,8 +476,8 @@ public class TypeSafetyTests
     public void ForwardGradTensor_FromColumn_NullableTangent_ThrowsRuntime()
     {
         // Arrange
-        var col = NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f });
-        var nullableTangent = NivaraColumnFactory.CreateFromNullable(new float?[] { 1f, null, 3f });
+        var col = NivaraColumn.Create(new float[] { 1f, 2f, 3f });
+        var nullableTangent = NivaraColumn.CreateFromNullable(new float?[] { 1f, null, 3f });
 
         // Act & Assert
         var ex = Assert.Throws<AutoGradException>(() =>
@@ -489,7 +489,7 @@ public class TypeSafetyTests
     public void ReverseGradTensor_FromColumn_NonNullable_IsZeroCopy()
     {
         // Arrange
-        var column = NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f });
+        var column = NivaraColumn.Create(new float[] { 1f, 2f, 3f });
 
         // Act
         var tensor = ReverseGradTensor<float>.FromColumn(column);
@@ -536,7 +536,7 @@ public class TypeSafetyTests
     public void GradTensor_AsTensor_IsZeroCopyView()
     {
         // Arrange
-        var column = NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f });
+        var column = NivaraColumn.Create(new float[] { 1f, 2f, 3f });
         var tensor = ReverseGradTensor<float>.FromColumn(column);
 
         // Act
@@ -553,7 +553,7 @@ public class TypeSafetyTests
     public void NivaraColumn_AsTensorView_IsZeroCopyView()
     {
         // Arrange
-        var column = NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f });
+        var column = NivaraColumn.Create(new float[] { 1f, 2f, 3f });
 
         // Act
         var tensorView = column.AsTensorView();
@@ -569,7 +569,7 @@ public class TypeSafetyTests
     public void NivaraColumn_AsTensorView_ThrowsOnNulls()
     {
         // Arrange
-        var column = NivaraColumnFactory.CreateFromNullable(new float?[] { 1f, null, 3f });
+        var column = NivaraColumn.CreateFromNullable(new float?[] { 1f, null, 3f });
 
         // Act + Assert
         var ex = Assert.Throws<InvalidOperationException>(() => column.AsTensorView());
@@ -580,7 +580,7 @@ public class TypeSafetyTests
     public void NivaraColumn_AsTensorView_ThrowsForReferenceTypes()
     {
         // Arrange
-        var column = NivaraColumn<string>.Create(new string[] { "a", "b", "c" });
+        var column = NivaraColumn.Create(new string[] { "a", "b", "c" });
 
         // Act + Assert
         Assert.Throws<InvalidOperationException>(() => column.AsTensorView());
@@ -591,7 +591,7 @@ public class TypeSafetyTests
     {
         // Arrange
         var series = new NivaraSeries<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }));
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }));
 
         // Act
         var tensorView = series.AsTensorView();
@@ -607,7 +607,7 @@ public class TypeSafetyTests
     public void NivaraSeries_TryGetReadOnlyTensorSpan_NullFree_ReturnsTrue()
     {
         var series = new NivaraSeries<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }));
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }));
 
         var result = series.TryGetReadOnlyTensorSpan(out var span);
 
@@ -620,7 +620,7 @@ public class TypeSafetyTests
     public void NivaraSeries_TryGetReadOnlyTensorSpan_WithNulls_ReturnsFalse()
     {
         var series = new NivaraSeries<float>(
-            NivaraColumnFactory.CreateFromNullable(new float?[] { 1f, null, 3f }));
+            NivaraColumn.CreateFromNullable(new float?[] { 1f, null, 3f }));
 
         var result = series.TryGetReadOnlyTensorSpan(out var span);
 

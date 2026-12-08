@@ -14,7 +14,7 @@ public class RowGroupFilterEvaluatorIntegrationTests
         try
         {
             var values = Enumerable.Range(0, 3000).Select(i => i).ToArray();
-            var frame = NivaraFrame.Create(("Value", NivaraColumn<int>.Create(values)));
+            var frame = NivaraFrame.Create(("Value", NivaraColumn.Create(values)));
             NivaraParquetWriter.WriteParquet(frame, tempFile,
                 ParquetWriteOptions.Default.With(rowGroupSize: 1000));
             frame.Dispose();
@@ -53,7 +53,7 @@ public class RowGroupFilterEvaluatorIntegrationTests
         try
         {
             var values = Enumerable.Range(0, 3000).Select(i => i).ToArray();
-            var frame = NivaraFrame.Create(("Value", NivaraColumn<int>.Create(values)));
+            var frame = NivaraFrame.Create(("Value", NivaraColumn.Create(values)));
             NivaraParquetWriter.WriteParquet(frame, tempFile,
                 ParquetWriteOptions.Default.With(rowGroupSize: 1000));
             frame.Dispose();
@@ -88,7 +88,7 @@ public class RowGroupFilterEvaluatorIntegrationTests
         try
         {
             var values = Enumerable.Range(0, 3000).Select(i => i).ToArray();
-            var frame = NivaraFrame.Create(("Value", NivaraColumn<int>.Create(values)));
+            var frame = NivaraFrame.Create(("Value", NivaraColumn.Create(values)));
             NivaraParquetWriter.WriteParquet(frame, tempFile,
                 ParquetWriteOptions.Default.With(rowGroupSize: 1000));
             frame.Dispose();
@@ -125,7 +125,7 @@ public class RowGroupFilterEvaluatorIntegrationTests
         try
         {
             var values = Enumerable.Range(0, 3000).Select(i => i).ToArray();
-            var frame = NivaraFrame.Create(("Value", NivaraColumn<int>.Create(values)));
+            var frame = NivaraFrame.Create(("Value", NivaraColumn.Create(values)));
             NivaraParquetWriter.WriteParquet(frame, tempFile,
                 ParquetWriteOptions.Default.With(rowGroupSize: 1000));
             frame.Dispose();
@@ -166,7 +166,7 @@ public class RowGroupFilterEvaluatorIntegrationTests
         var tempFile = Path.GetTempFileName();
         try
         {
-            var frame = NivaraFrame.Create(("Value", NivaraColumn<int>.Create(new[] { 1, 2, 3 })));
+            var frame = NivaraFrame.Create(("Value", NivaraColumn.Create(new[] { 1, 2, 3 })));
             NivaraParquetWriter.WriteParquet(frame, tempFile);
             frame.Dispose();
 
@@ -201,7 +201,7 @@ public class RowGroupFilterEvaluatorIntegrationTests
         try
         {
             var values = Enumerable.Range(0, 3000).Select(i => i).ToArray();
-            var frame = NivaraFrame.Create(("Value", NivaraColumn<int>.Create(values)));
+            var frame = NivaraFrame.Create(("Value", NivaraColumn.Create(values)));
             NivaraParquetWriter.WriteParquet(frame, tempFile,
                 ParquetWriteOptions.Default.With(rowGroupSize: 1000));
             frame.Dispose();
@@ -240,8 +240,8 @@ public class RowGroupFilterEvaluatorIntegrationTests
         {
             var values = Enumerable.Range(0, 3000).Select(i => i).ToArray();
             var frame = NivaraFrame.Create(
-                ("Value", NivaraColumn<int>.Create(values)),
-                ("Name", NivaraColumn<string>.Create(values.Select(i => $"item{i}").ToArray())));
+                ("Value", NivaraColumn.Create(values)),
+                ("Name", NivaraColumn.Create(values.Select(i => $"item{i}").ToArray())));
             NivaraParquetWriter.WriteParquet(frame, tempFile,
                 ParquetWriteOptions.Default.With(rowGroupSize: 1000));
             frame.Dispose();

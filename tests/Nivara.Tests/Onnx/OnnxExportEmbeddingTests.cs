@@ -38,7 +38,7 @@ public class OnnxExportEmbeddingTests
         var model = new EmbeddingExportModel(Vocab, Dim);
         model.Eval();
 
-        var inTensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(input), false, new[] { Rows, Cols });
+        var inTensor = new ReverseGradTensor<float>(NivaraColumn.Create(input), false, new[] { Rows, Cols });
         var expectedTensor = model.Forward(inTensor);
         var expected = new float[expectedTensor.Length];
         expectedTensor.Data.CopyTo(expected, 0f);

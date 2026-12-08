@@ -25,7 +25,7 @@ public class CancellationMidOperationTests
         var data = new int[n];
         for (int i = 0; i < n; i++) data[i] = i;
         var frame = Nivara.NivaraFrame.Create(
-            ("X", Nivara.NivaraColumn<int>.Create(data)));
+            ("X", Nivara.NivaraColumn.Create(data)));
         var query = frame.Query<FilterRow>().Where(r => r.X >= 0);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(10));
@@ -41,7 +41,7 @@ public class CancellationMidOperationTests
         for (int i = 0; i < n; i++) data[i] = i % 1000;
         var columns = new Dictionary<string, Nivara.IColumn>(StringComparer.OrdinalIgnoreCase)
         {
-            ["Key"] = Nivara.NivaraColumn<int>.Create(data)
+            ["Key"] = Nivara.NivaraColumn.Create(data)
         };
 
         var groupByOp = new GroupByOperation(new[] { Nivara.Expressions.ColumnExpressions.Col("Key") });
@@ -59,11 +59,11 @@ public class CancellationMidOperationTests
         for (int i = 0; i < n; i++) keys[i] = i % 1000;
         var left = new Dictionary<string, Nivara.IColumn>(StringComparer.OrdinalIgnoreCase)
         {
-            ["Key"] = Nivara.NivaraColumn<int>.Create(keys)
+            ["Key"] = Nivara.NivaraColumn.Create(keys)
         };
         var right = new Dictionary<string, Nivara.IColumn>(StringComparer.OrdinalIgnoreCase)
         {
-            ["Key"] = Nivara.NivaraColumn<int>.Create(keys)
+            ["Key"] = Nivara.NivaraColumn.Create(keys)
         };
 
         var joinOp = new JoinOperation(left, right, JoinType.Inner, new[] { new JoinKey("Key") });

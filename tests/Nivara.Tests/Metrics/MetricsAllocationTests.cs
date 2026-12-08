@@ -46,10 +46,10 @@ public class MetricsAllocationTests
     [Test]
     public void RegressionSummaryFrame_NullFreeDoublePath_AllocatesAtMostOneBufferLessThanConvertedFloatPath()
     {
-        var doublePredicted = NivaraColumn<double>.Create(BuildValues(Length, i => (double)i));
-        var doubleActual = NivaraColumn<double>.Create(BuildValues(Length, i => (double)(i + 1)));
-        var floatPredicted = NivaraColumn<float>.Create(BuildValues(Length, i => (float)i));
-        var floatActual = NivaraColumn<float>.Create(BuildValues(Length, i => (float)(i + 1)));
+        var doublePredicted = NivaraColumn.Create(BuildValues(Length, i => (double)i));
+        var doubleActual = NivaraColumn.Create(BuildValues(Length, i => (double)(i + 1)));
+        var floatPredicted = NivaraColumn.Create(BuildValues(Length, i => (float)i));
+        var floatActual = NivaraColumn.Create(BuildValues(Length, i => (float)(i + 1)));
 
         long doubleAlloc = MeasureBestOf(() => _ = NivaraMetrics.RegressionSummaryFrame(doublePredicted, doubleActual));
         long floatAlloc = MeasureBestOf(() => _ = NivaraMetrics.RegressionSummaryFrame(floatPredicted, floatActual));

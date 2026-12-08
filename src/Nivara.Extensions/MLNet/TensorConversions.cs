@@ -64,7 +64,7 @@ public static class TensorConversions
                 columnData[row] = tensor[row, col];
             }
 
-            columns.Add((columnNames[col], NivaraColumn<float>.Create(columnData)));
+            columns.Add((columnNames[col], NivaraColumn.Create(columnData)));
         }
 
         return new NivaraFrame(columns);
@@ -149,7 +149,7 @@ public static class TensorConversions
             }
 
             // Series default to a virtual positional index; no boxed object array needed
-            seriesArray[i] = NivaraSeries<T>.Create(values);
+            seriesArray[i] = NivaraSeries.Create(values);
         }
 
         return seriesArray;
@@ -236,7 +236,7 @@ public static class TensorConversions
                 columnData[row] = tensor.GetItemOrDefault(col);
             }
 
-            columns.Add((columnNames[col], NivaraColumn<float>.Create(columnData)));
+            columns.Add((columnNames[col], NivaraColumn.Create(columnData)));
         }
 
         return new NivaraFrame(columns);

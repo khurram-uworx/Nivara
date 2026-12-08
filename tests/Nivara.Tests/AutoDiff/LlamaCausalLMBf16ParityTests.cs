@@ -53,7 +53,7 @@ public class LlamaCausalLMBf16ParityTests
             }
             pool[name] = source.Shape.Length == 2
                 ? ReverseGradTensor<float>.FromMatrix(values, (int)source.Shape[0], (int)source.Shape[1], requiresGrad: false)
-                : new ReverseGradTensor<float>(NivaraColumn<float>.Create(values), requiresGrad: false);
+                : new ReverseGradTensor<float>(NivaraColumn.Create(values), requiresGrad: false);
         }
         f32.LoadStateDict(pool);
         bf16.LoadStateDict(pool.ToDictionary(

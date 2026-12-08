@@ -39,8 +39,8 @@ public class TrainingTests
         }
 
         return NivaraFrame.Create(
-            ("f1", NivaraColumn<float>.Create(f1)),
-            ("label", NivaraColumn<float>.Create(label)));
+            ("f1", NivaraColumn.Create(f1)),
+            ("label", NivaraColumn.Create(label)));
     }
 
     static List<float> FlattenBatches(DataLoader<float> loader)
@@ -60,9 +60,9 @@ public class TrainingTests
     public void Batch_Creation_StoresFeaturesAndLabels()
     {
         var features = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([1f, 2f, 3f]));
+            NivaraColumn.Create([1f, 2f, 3f]));
         var labels = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([4f, 5f, 6f]));
+            NivaraColumn.Create([4f, 5f, 6f]));
 
         var batch = new Batch<float>(features, labels);
 
@@ -75,7 +75,7 @@ public class TrainingTests
     public void Batch_NullFeatures_Throws()
     {
         var labels = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([1f]));
+            NivaraColumn.Create([1f]));
         Assert.That(() => new Batch<float>(null!, labels), Throws.ArgumentNullException);
     }
 
@@ -83,7 +83,7 @@ public class TrainingTests
     public void Batch_NullLabels_Throws()
     {
         var features = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create([1f]));
+            NivaraColumn.Create([1f]));
         Assert.That(() => new Batch<float>(features, null!), Throws.ArgumentNullException);
     }
 
@@ -118,9 +118,9 @@ public class TrainingTests
     public void TensorDataset_MultipleFeatures_CombinesColumns()
     {
         var frame = NivaraFrame.Create(
-            ("f1", NivaraColumn<float>.Create([1f, 2f, 3f])),
-            ("f2", NivaraColumn<float>.Create([10f, 20f, 30f])),
-            ("label", NivaraColumn<float>.Create([100f, 200f, 300f])));
+            ("f1", NivaraColumn.Create([1f, 2f, 3f])),
+            ("f2", NivaraColumn.Create([10f, 20f, 30f])),
+            ("label", NivaraColumn.Create([100f, 200f, 300f])));
 
         var dataset = new TensorDataset<float>(frame, ["f1", "f2"], "label");
         var batch = dataset.GetBatch([0, 1]);
@@ -165,8 +165,8 @@ public class TrainingTests
     public void TensorDataset_EmptyFrame_Throws()
     {
         var frame = NivaraFrame.Create(
-            ("f1", NivaraColumn<float>.Create([])),
-            ("label", NivaraColumn<float>.Create([])));
+            ("f1", NivaraColumn.Create(Array.Empty<float>())),
+            ("label", NivaraColumn.Create(Array.Empty<float>())));
 
         Assert.That(() => new TensorDataset<float>(frame, ["f1"], "label"),
             Throws.ArgumentException);
@@ -296,9 +296,9 @@ public class TrainingTests
     public void DataLoader_MultipleLabelColumns_CombinesCorrectly()
     {
         var frame = NivaraFrame.Create(
-            ("f1", NivaraColumn<float>.Create([1f, 2f, 3f])),
-            ("l1", NivaraColumn<float>.Create([10f, 20f, 30f])),
-            ("l2", NivaraColumn<float>.Create([100f, 200f, 300f])));
+            ("f1", NivaraColumn.Create([1f, 2f, 3f])),
+            ("l1", NivaraColumn.Create([10f, 20f, 30f])),
+            ("l2", NivaraColumn.Create([100f, 200f, 300f])));
 
         var dataset = new TensorDataset<float>(frame, ["f1"], ["l1", "l2"]);
         var batch = dataset.GetBatch([0, 1]);
@@ -412,9 +412,9 @@ public class TrainingTests
     public void TrainingLoop_MultiLayer_Converges()
     {
         var frame = NivaraFrame.Create(
-            ("f1", NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f })),
-            ("f2", NivaraColumn<float>.Create(new float[] { 5f, 6f, 7f, 8f, 1f, 2f, 3f, 4f })),
-            ("label", NivaraColumn<float>.Create(new float[] { 11f, 17f, 25f, 35f, 11f, 17f, 25f, 35f })));
+            ("f1", NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f })),
+            ("f2", NivaraColumn.Create(new float[] { 5f, 6f, 7f, 8f, 1f, 2f, 3f, 4f })),
+            ("label", NivaraColumn.Create(new float[] { 11f, 17f, 25f, 35f, 11f, 17f, 25f, 35f })));
         var dataset = new TensorDataset<float>(frame, ["f1", "f2"], "label");
         var loader = new DataLoader<float>(dataset, 8, shuffle: false);
 
@@ -617,8 +617,8 @@ public class TrainingTests
     public void TrainingLoop_MixedTrainableNative_CheckpointResume_PreservesState()
     {
         var frame = NivaraFrame.Create(
-            ("f1", NivaraColumn<float>.Create([0f, 1f, 2f, 3f, 4f, 5f, 6f, 7f])),
-            ("label", NivaraColumn<float>.Create([1f, 3f, 5f, 7f, 9f, 11f, 13f, 15f])));
+            ("f1", NivaraColumn.Create([0f, 1f, 2f, 3f, 4f, 5f, 6f, 7f])),
+            ("label", NivaraColumn.Create([1f, 3f, 5f, 7f, 9f, 11f, 13f, 15f])));
         var dataset = new TensorDataset<float>(frame, ["f1"], "label");
         var loader = new DataLoader<float>(dataset, 4, shuffle: false);
 

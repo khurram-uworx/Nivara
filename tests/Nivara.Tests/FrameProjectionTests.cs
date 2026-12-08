@@ -12,9 +12,9 @@ public class FrameProjectionTests
     public void SetUp()
     {
         // Create a test frame with multiple columns
-        var intColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
-        var stringColumn = NivaraColumn<string>.Create(new[] { "a", "b", "c", "d", "e" });
-        var doubleColumn = NivaraColumn<double>.Create(new[] { 1.1, 2.2, 3.3, 4.4, 5.5 });
+        var intColumn = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
+        var stringColumn = NivaraColumn.Create(new[] { "a", "b", "c", "d", "e" });
+        var doubleColumn = NivaraColumn.Create(new[] { 1.1, 2.2, 3.3, 4.4, 5.5 });
 
         testFrame = NivaraFrame.Create(
             ("IntCol", intColumn),

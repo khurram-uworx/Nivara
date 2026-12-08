@@ -18,8 +18,8 @@ public class StreamixBridgeTests
             y[i] = $"val{i}";
         }
         return NivaraFrame.Create(
-            ("X", NivaraColumn<int>.Create(x)),
-            ("Y", NivaraColumn<string>.Create(y)));
+            ("X", NivaraColumn.Create(x)),
+            ("Y", NivaraColumn.Create(y)));
     }
 
     [Test]
@@ -299,8 +299,8 @@ public class StreamixBridgeTests
         {
             await Task.CompletedTask;
             yield return NivaraFrame.Create(
-                ("X", NivaraColumn<int>.Create(x)),
-                ("Y", NivaraColumn<string>.Create(y)));
+                ("X", NivaraColumn.Create(x)),
+                ("Y", NivaraColumn.Create(y)));
         }
     }
 
@@ -324,8 +324,8 @@ public class StreamixBridgeTests
             ct.ThrowIfCancellationRequested();
             await Task.Delay(10, ct);
             yield return NivaraFrame.Create(
-                ("X", NivaraColumn<int>.Create(x)),
-                ("Y", NivaraColumn<string>.Create(y)));
+                ("X", NivaraColumn.Create(x)),
+                ("Y", NivaraColumn.Create(y)));
         }
     }
 
@@ -362,8 +362,8 @@ public class StreamixBridgeTests
     public async Task ToNivaraFrameAsync_FromRows_NullableElementColumn_RoundTrips()
     {
         using var frame = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "a", "b", "c" })),
-            ("Age", NivaraColumn<int?>.Create(new int?[] { 10, null, 30 })));
+            ("Name", NivaraColumn.Create(new[] { "a", "b", "c" })),
+            ("Age", NivaraColumn.Create(new int?[] { 10, null, 30 })));
 
         try
         {
@@ -457,8 +457,8 @@ public class StreamixBridgeTests
         var timestamps = Enumerable.Range(0, 5).Select(i => baseTime.AddMinutes(i)).ToArray();
         var x = new int[] { 10, 20, 30, 40, 50 };
         var frame = NivaraFrame.Create(
-            ("X", NivaraColumn<int>.Create(x)),
-            ("Timestamp", NivaraColumn<DateTimeOffset>.Create(timestamps)));
+            ("X", NivaraColumn.Create(x)),
+            ("Timestamp", NivaraColumn.Create(timestamps)));
         try
         {
             var flux = frame.ToFluxWithTimestamp("Timestamp");

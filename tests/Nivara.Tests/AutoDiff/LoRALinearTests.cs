@@ -24,7 +24,7 @@ public class LoRALinearTests
     {
         var data = new float[batch * inFeatures];
         for (int i = 0; i < data.Length; i++) data[i] = (i + 1) * 0.1f;
-        var t = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad: false);
+        var t = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad: false);
         t.Reshape(batch, inFeatures);
         return t;
     }
@@ -51,7 +51,7 @@ public class LoRALinearTests
 
         var y = lora.Forward(x);
         var grad = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(Enumerable.Repeat(1f, y.Length).ToArray()), requiresGrad: false);
+            NivaraColumn.Create(Enumerable.Repeat(1f, y.Length).ToArray()), requiresGrad: false);
         grad.Reshape(y.Shape[0], y.Shape[1]);
         y.Backward(grad);
 
@@ -76,7 +76,7 @@ public class LoRALinearTests
         {
             var y = lora.Forward(x);
             var ones = new ReverseGradTensor<float>(
-                NivaraColumn<float>.Create(Enumerable.Repeat(1f, y.Length).ToArray()), requiresGrad: false);
+                NivaraColumn.Create(Enumerable.Repeat(1f, y.Length).ToArray()), requiresGrad: false);
             ones.Reshape(y.Shape[0], y.Shape[1]);
             y.Backward(ones);
 
@@ -100,7 +100,7 @@ public class LoRALinearTests
             var data = new float[t.Length];
             for (int i = 0; i < data.Length; i++) data[i] = t[i];
             data[idx] = val;
-            var col = NivaraColumn<float>.Create(data);
+            var col = NivaraColumn.Create(data);
             var ten = new ReverseGradTensor<float>(col, requiresGrad: true);
             ten.Reshape(t.Shape[0], t.Shape[1]);
             p.Tensor = ten;
@@ -401,7 +401,7 @@ public class LoRALinearTests
 
         var y = lora.Forward(x);
         var grad = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(Enumerable.Repeat(1f, y.Length).ToArray()), requiresGrad: false);
+            NivaraColumn.Create(Enumerable.Repeat(1f, y.Length).ToArray()), requiresGrad: false);
         grad.Reshape(y.Shape[0], y.Shape[1]);
         y.Backward(grad);
 
@@ -423,7 +423,7 @@ public class LoRALinearTests
         {
             var y = lora.Forward(x);
             var ones = new ReverseGradTensor<float>(
-                NivaraColumn<float>.Create(Enumerable.Repeat(1f, y.Length).ToArray()), requiresGrad: false);
+                NivaraColumn.Create(Enumerable.Repeat(1f, y.Length).ToArray()), requiresGrad: false);
             ones.Reshape(y.Shape[0], y.Shape[1]);
             y.Backward(ones);
 
@@ -447,7 +447,7 @@ public class LoRALinearTests
             var data = new float[t.Length];
             for (int i = 0; i < data.Length; i++) data[i] = t[i];
             data[idx] = val;
-            var col = NivaraColumn<float>.Create(data);
+            var col = NivaraColumn.Create(data);
             var ten = new ReverseGradTensor<float>(col, requiresGrad: true);
             ten.Reshape(t.Shape[0], t.Shape[1]);
             p.Tensor = ten;
@@ -524,7 +524,7 @@ public class LoRALinearTests
 
         var logits = model.Forward(new[] { 0, 1, 2, 3 });
         var grad = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(Enumerable.Repeat(1f, logits.Length).ToArray()), requiresGrad: false);
+            NivaraColumn.Create(Enumerable.Repeat(1f, logits.Length).ToArray()), requiresGrad: false);
         grad.Reshape(logits.Shape[0], logits.Shape[1]);
         logits.Backward(grad);
 

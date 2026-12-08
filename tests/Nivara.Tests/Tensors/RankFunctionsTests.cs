@@ -28,7 +28,7 @@ public class RankFunctionsTests
     [Test]
     public void RowNumber_NoPartition_Sequential()
     {
-        var columns = Columns(("v", NivaraColumn<int>.Create(new[] { 10, 20, 30 })));
+        var columns = Columns(("v", NivaraColumn.Create(new[] { 10, 20, 30 })));
 
         var result = Rank<long>(RankKernel.Compute(columns, [], [], RankKind.RowNumber), RankKind.RowNumber);
 
@@ -42,8 +42,8 @@ public class RankFunctionsTests
     public void RowNumber_WithPartition_ResetsPerGroup()
     {
         var columns = Columns(
-            ("g", NivaraColumn<string>.Create(new[] { "A", "A", "B", "A" })),
-            ("v", NivaraColumn<int>.Create(new[] { 10, 20, 30, 20 })));
+            ("g", NivaraColumn.Create(new[] { "A", "A", "B", "A" })),
+            ("v", NivaraColumn.Create(new[] { 10, 20, 30, 20 })));
 
         var result = Rank<long>(RankKernel.Compute(columns, ["g"], [], RankKind.RowNumber), RankKind.RowNumber);
 
@@ -58,7 +58,7 @@ public class RankFunctionsTests
     [Test]
     public void Rank_WithTies_LeavesGaps()
     {
-        var columns = Columns(("v", NivaraColumn<int>.Create(new[] { 10, 20, 20, 30 })));
+        var columns = Columns(("v", NivaraColumn.Create(new[] { 10, 20, 20, 30 })));
 
         var result = Rank<long>(RankKernel.Compute(columns, [], [new SortKey("v")], RankKind.Rank), RankKind.Rank);
 
@@ -71,7 +71,7 @@ public class RankFunctionsTests
     [Test]
     public void DenseRank_WithTies_NoGaps()
     {
-        var columns = Columns(("v", NivaraColumn<int>.Create(new[] { 10, 20, 20, 30, 20 })));
+        var columns = Columns(("v", NivaraColumn.Create(new[] { 10, 20, 20, 30, 20 })));
 
         var result = Rank<long>(RankKernel.Compute(columns, [], [new SortKey("v")], RankKind.DenseRank), RankKind.DenseRank);
 
@@ -85,7 +85,7 @@ public class RankFunctionsTests
     [Test]
     public void PercentRank_WithTies_RelativePosition()
     {
-        var columns = Columns(("v", NivaraColumn<int>.Create(new[] { 10, 20, 20, 30 })));
+        var columns = Columns(("v", NivaraColumn.Create(new[] { 10, 20, 20, 30 })));
 
         var result = Rank<double>(RankKernel.Compute(columns, [], [new SortKey("v")], RankKind.PercentRank), RankKind.PercentRank);
 
@@ -99,7 +99,7 @@ public class RankFunctionsTests
     [Test]
     public void PercentRank_SingleRowPartition_Zero()
     {
-        var columns = Columns(("v", NivaraColumn<int>.Create(new[] { 5 })));
+        var columns = Columns(("v", NivaraColumn.Create(new[] { 5 })));
 
         var result = Rank<double>(RankKernel.Compute(columns, [], [new SortKey("v")], RankKind.PercentRank), RankKind.PercentRank);
 
@@ -111,7 +111,7 @@ public class RankFunctionsTests
     [Test]
     public void Rank_Descending_OrdersHighToLow()
     {
-        var columns = Columns(("v", NivaraColumn<int>.Create(new[] { 30, 20, 20, 10 })));
+        var columns = Columns(("v", NivaraColumn.Create(new[] { 30, 20, 20, 10 })));
 
         var result = Rank<long>(RankKernel.Compute(columns, [], [new SortKey("v", SortDirection.Descending)], RankKind.Rank), RankKind.Rank);
 
@@ -125,8 +125,8 @@ public class RankFunctionsTests
     public void Rank_MultipleOrderKeys_TieBrokenBySecondKey()
     {
         var columns = Columns(
-            ("a", NivaraColumn<int>.Create(new[] { 1, 1, 1, 2 })),
-            ("b", NivaraColumn<int>.Create(new[] { 3, 1, 3, 1 })));
+            ("a", NivaraColumn.Create(new[] { 1, 1, 1, 2 })),
+            ("b", NivaraColumn.Create(new[] { 3, 1, 3, 1 })));
 
         var result = Rank<long>(RankKernel.Compute(columns, [], [new SortKey("a"), new SortKey("b")], RankKind.Rank), RankKind.Rank);
 
@@ -170,7 +170,7 @@ public class RankFunctionsTests
     {
         var columns = Columns(
             ("a", NivaraColumn<int>.CreateFromSpans(new[] { 1, 0, 0, 2 }, new[] { false, true, true, false })),
-            ("b", NivaraColumn<int>.Create(new[] { 9, 5, 2, 1 })));
+            ("b", NivaraColumn.Create(new[] { 9, 5, 2, 1 })));
 
         var result = Rank<long>(RankKernel.Compute(columns, [], [new SortKey("a"), new SortKey("b")], RankKind.RowNumber), RankKind.RowNumber);
 
@@ -196,7 +196,7 @@ public class RankFunctionsTests
     public void PercentRank_NullOrderKey_ExcludedFromDenominator()
     {
         var columns = Columns(
-            ("g", NivaraColumn<string>.Create(new[] { "A", "A", "A" })),
+            ("g", NivaraColumn.Create(new[] { "A", "A", "A" })),
             ("v", NivaraColumn<int>.CreateFromSpans(new[] { 1, 0, 2 }, new[] { false, true, false })));
 
         var result = Rank<double>(RankKernel.Compute(columns, ["g"], [new SortKey("v")], RankKind.PercentRank), RankKind.PercentRank);
@@ -223,7 +223,7 @@ public class RankFunctionsTests
     [Test]
     public void Rank_EmptyColumns_ReturnsEmpty()
     {
-        var columns = Columns(("v", NivaraColumn<int>.Create(Array.Empty<int>())));
+        var columns = Columns(("v", NivaraColumn.Create(Array.Empty<int>())));
 
         var result = RankKernel.Compute(columns, [], [new SortKey("v")], RankKind.Rank);
 
@@ -249,7 +249,7 @@ public class RankFunctionsTests
         }
 
         var columns = Columns(
-            ("g", NivaraColumn<int>.Create(groups)),
+            ("g", NivaraColumn.Create(groups)),
             ("v", NivaraColumn<int>.CreateFromSpans(values, mask)));
 
         var rowNumber = Rank<long>(RankKernel.Compute(columns, ["g"], [new SortKey("v")], RankKind.RowNumber), RankKind.RowNumber);
@@ -310,7 +310,7 @@ public class RankFunctionsTests
         for (int i = 0; i < n; i++)
             values[i] = (i / 8) % 3;
 
-        var columns = Columns(("v", NivaraColumn<int>.Create(values)));
+        var columns = Columns(("v", NivaraColumn.Create(values)));
         var orderBy = new[] { new SortKey("v", SortDirection.Ascending) };
 
         var result = Rank<long>(RankKernel.Compute(columns, [], orderBy, RankKind.RowNumber), RankKind.RowNumber);
@@ -334,7 +334,7 @@ public class RankFunctionsTests
         for (int i = 0; i < n; i++)
             values[i] = (i * 7919) % 10;
 
-        var columns = Columns(("v", NivaraColumn<int>.Create(values)));
+        var columns = Columns(("v", NivaraColumn.Create(values)));
         var orderBy = new[] { new SortKey("v", SortDirection.Ascending) };
 
         var rank = Rank<long>(RankKernel.Compute(columns, [], orderBy, RankKind.Rank), RankKind.Rank);

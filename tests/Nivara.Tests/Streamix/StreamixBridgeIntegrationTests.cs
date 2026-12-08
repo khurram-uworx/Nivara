@@ -252,9 +252,9 @@ public class StreamixBridgeIntegrationTests
         var names = Enumerable.Range(0, rowCount).Select(i => $"item{i}").ToArray();
         var values = Enumerable.Range(0, rowCount).Select(i => i * 1.5).ToArray();
         var frame = NivaraFrame.Create(
-            ("Id", NivaraColumn<int>.Create(ids)),
-            ("Name", NivaraColumn<string>.Create(names)),
-            ("Value", NivaraColumn<double>.Create(values)));
+            ("Id", NivaraColumn.Create(ids)),
+            ("Name", NivaraColumn.Create(names)),
+            ("Value", NivaraColumn.Create(values)));
         try
         {
             NivaraParquetWriter.WriteParquet(frame, path, ParquetWriteOptions.Default.With(rowGroupSize: rowGroupSize));

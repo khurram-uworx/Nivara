@@ -112,9 +112,9 @@ static class NvzReadProbe
         }
 
         return NivaraFrame.Create(
-            ("Id", NivaraColumn<int>.Create(ints)),
-            ("Score", NivaraColumnFactory.CreateFromNullable(doubles)),
-            ("Label", NivaraColumn<string>.Create(strings)));
+            ("Id", NivaraColumn.Create(ints)),
+            ("Score", NivaraColumn.CreateFromNullable(doubles)),
+            ("Label", NivaraColumn.Create(strings)));
     }
 
     static NivaraFrame BuildNumericFrame()
@@ -132,9 +132,9 @@ static class NvzReadProbe
         }
 
         return NivaraFrame.Create(
-            ("Id", NivaraColumn<int>.Create(ints)),
-            ("Score", NivaraColumnFactory.CreateFromNullable(doubles)),
-            ("Big", NivaraColumn<long>.Create(longs)));
+            ("Id", NivaraColumn.Create(ints)),
+            ("Score", NivaraColumn.CreateFromNullable(doubles)),
+            ("Big", NivaraColumn.Create(longs)));
     }
 
     static (long Ms, long PeakManaged) Measure(Func<NivaraFrame> action)

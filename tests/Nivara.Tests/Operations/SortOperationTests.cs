@@ -129,8 +129,8 @@ public class SortOperationTests
     public void Execute_WithSingleColumnAscending_ShouldSortCorrectly()
     {
         // Arrange
-        var numbers = NivaraColumn<int>.Create(new[] { 3, 1, 4, 1, 5 });
-        var names = NivaraColumn<string>.Create(new[] { "c", "a", "d", "a", "e" });
+        var numbers = NivaraColumn.Create(new[] { 3, 1, 4, 1, 5 });
+        var names = NivaraColumn.Create(new[] { "c", "a", "d", "a", "e" });
         var input = new Dictionary<string, IColumn>
         {
             ["Numbers"] = numbers,
@@ -154,8 +154,8 @@ public class SortOperationTests
     public void Execute_WithSingleColumnDescending_ShouldSortCorrectly()
     {
         // Arrange
-        var numbers = NivaraColumn<int>.Create(new[] { 3, 1, 4, 1, 5 });
-        var names = NivaraColumn<string>.Create(new[] { "c", "a", "d", "a", "e" });
+        var numbers = NivaraColumn.Create(new[] { 3, 1, 4, 1, 5 });
+        var names = NivaraColumn.Create(new[] { "c", "a", "d", "a", "e" });
         var input = new Dictionary<string, IColumn>
         {
             ["Numbers"] = numbers,
@@ -179,9 +179,9 @@ public class SortOperationTests
     public void Execute_WithMultipleColumns_ShouldSortByPriority()
     {
         // Arrange
-        var category = NivaraColumn<string>.Create(new[] { "A", "B", "A", "B", "A" });
-        var priority = NivaraColumn<int>.Create(new[] { 2, 1, 1, 2, 3 });
-        var names = NivaraColumn<string>.Create(new[] { "item1", "item2", "item3", "item4", "item5" });
+        var category = NivaraColumn.Create(new[] { "A", "B", "A", "B", "A" });
+        var priority = NivaraColumn.Create(new[] { 2, 1, 1, 2, 3 });
+        var names = NivaraColumn.Create(new[] { "item1", "item2", "item3", "item4", "item5" });
         var input = new Dictionary<string, IColumn>
         {
             ["Category"] = category,
@@ -214,8 +214,8 @@ public class SortOperationTests
     public void Execute_WithNullValues_ShouldHandleNullsCorrectly()
     {
         // Arrange
-        var nullableNumbers = NivaraColumnFactory.CreateFromNullable(new int?[] { 3, null, 1, null, 2 });
-        var names = NivaraColumn<string>.Create(new[] { "c", "null1", "a", "null2", "b" });
+        var nullableNumbers = NivaraColumn.CreateFromNullable(new int?[] { 3, null, 1, null, 2 });
+        var names = NivaraColumn.Create(new[] { "c", "null1", "a", "null2", "b" });
         var input = new Dictionary<string, IColumn>
         {
             ["Numbers"] = nullableNumbers,
@@ -245,8 +245,8 @@ public class SortOperationTests
     public void Execute_WithNullsLast_ShouldPlaceNullsAtEnd()
     {
         // Arrange
-        var nullableNumbers = NivaraColumnFactory.CreateFromNullable(new int?[] { 3, null, 1, null, 2 });
-        var names = NivaraColumn<string>.Create(new[] { "c", "null1", "a", "null2", "b" });
+        var nullableNumbers = NivaraColumn.CreateFromNullable(new int?[] { 3, null, 1, null, 2 });
+        var names = NivaraColumn.Create(new[] { "c", "null1", "a", "null2", "b" });
         var input = new Dictionary<string, IColumn>
         {
             ["Numbers"] = nullableNumbers,
@@ -290,8 +290,8 @@ public class SortOperationTests
     public void Execute_WithSingleRow_ShouldReturnSameData()
     {
         // Arrange
-        var numbers = NivaraColumn<int>.Create(new[] { 42 });
-        var names = NivaraColumn<string>.Create(new[] { "single" });
+        var numbers = NivaraColumn.Create(new[] { 42 });
+        var names = NivaraColumn.Create(new[] { "single" });
         var input = new Dictionary<string, IColumn>
         {
             ["Numbers"] = numbers,
@@ -334,8 +334,8 @@ public class SortOperationTests
     [Test]
     public void Execute_SingleColumnNoNulls_FastPath_SortCorrectly()
     {
-        var numbers = NivaraColumn<int>.Create(new[] { 5, 3, 1, 4, 2 });
-        var names = NivaraColumn<string>.Create(new[] { "e", "c", "a", "d", "b" });
+        var numbers = NivaraColumn.Create(new[] { 5, 3, 1, 4, 2 });
+        var names = NivaraColumn.Create(new[] { "e", "c", "a", "d", "b" });
         var input = new Dictionary<string, IColumn>
         {
             ["Numbers"] = numbers,
@@ -354,8 +354,8 @@ public class SortOperationTests
     [Test]
     public void Execute_SingleColumnNoNulls_Descending_FastPath()
     {
-        var numbers = NivaraColumn<int>.Create(new[] { 5, 3, 1, 4, 2 });
-        var names = NivaraColumn<string>.Create(new[] { "e", "c", "a", "d", "b" });
+        var numbers = NivaraColumn.Create(new[] { 5, 3, 1, 4, 2 });
+        var names = NivaraColumn.Create(new[] { "e", "c", "a", "d", "b" });
         var input = new Dictionary<string, IColumn>
         {
             ["Numbers"] = numbers,
@@ -372,9 +372,9 @@ public class SortOperationTests
     [Test]
     public void Execute_MultiColumnNoNulls_FastPath()
     {
-        var category = NivaraColumn<string>.Create(new[] { "B", "A", "B", "A" });
-        var priority = NivaraColumn<int>.Create(new[] { 1, 2, 2, 1 });
-        var names = NivaraColumn<string>.Create(new[] { "d", "b", "c", "a" });
+        var category = NivaraColumn.Create(new[] { "B", "A", "B", "A" });
+        var priority = NivaraColumn.Create(new[] { 1, 2, 2, 1 });
+        var names = NivaraColumn.Create(new[] { "d", "b", "c", "a" });
         var input = new Dictionary<string, IColumn>
         {
             ["Category"] = category,
@@ -409,8 +409,8 @@ public class SortOperationTests
             (shuffled[i], shuffled[j]) = (shuffled[j], shuffled[i]);
         }
 
-        var col = NivaraColumn<int>.Create(shuffled);
-        var originalIndices = NivaraColumn<int>.Create(Enumerable.Range(0, size).ToArray());
+        var col = NivaraColumn.Create(shuffled);
+        var originalIndices = NivaraColumn.Create(Enumerable.Range(0, size).ToArray());
         var input = new Dictionary<string, IColumn>
         {
             ["Value"] = col,

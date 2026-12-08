@@ -17,13 +17,13 @@ public class IntegrationTests
     public void EndToEnd_ColumnToSeriestoFrame_WorksSeamlessly()
     {
         // Arrange - Create columns with different types and null values
-        var intColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
-        var stringColumn = NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie", "David", "Eve" });
-        var doubleColumn = NivaraColumnFactory.CreateFromNullable(new double?[] { 1.1, null, 3.3, 4.4, 5.5 });
+        var intColumn = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
+        var stringColumn = NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie", "David", "Eve" });
+        var doubleColumn = NivaraColumn.CreateFromNullable(new double?[] { 1.1, null, 3.3, 4.4, 5.5 });
 
         // Act - Create series with custom indices
         var intSeries = new NivaraSeries<int>(intColumn);
-        var stringSeries = new NivaraSeries<string>(stringColumn, NivaraColumn<object>.Create(new object[] { "a", "b", "c", "d", "e" }));
+        var stringSeries = new NivaraSeries<string>(stringColumn, NivaraColumn.Create(new object[] { "a", "b", "c", "d", "e" }));
         var doubleSeries = new NivaraSeries<double>(doubleColumn);
 
         // Create frame from mixed columns
@@ -65,8 +65,8 @@ public class IntegrationTests
         var data1 = Enumerable.Range(1, size).ToArray();
         var data2 = Enumerable.Range(size + 1, size).ToArray();
 
-        var column1 = NivaraColumn<int>.Create(data1);
-        var column2 = NivaraColumn<int>.Create(data2);
+        var column1 = NivaraColumn.Create(data1);
+        var column2 = NivaraColumn.Create(data2);
 
         // Act - Perform operations that should use vectorization
         var sum = column1 + column2;
@@ -97,8 +97,8 @@ public class IntegrationTests
     public void NonVectorizable_UsesColumnStorage()
     {
         // Arrange - Create columns with non-vectorizable types
-        var stringColumn = NivaraColumn<string>.Create(new[] { "Hello", "World", "Test" });
-        var guidColumn = NivaraColumn<Guid>.Create(new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() });
+        var stringColumn = NivaraColumn.Create(new[] { "Hello", "World", "Test" });
+        var guidColumn = NivaraColumn.Create(new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() });
 
         // Act & Assert - Verify non-vectorizable types use memory storage
         var stringDiagnostics = stringColumn.Diagnostics;
@@ -119,9 +119,9 @@ public class IntegrationTests
     public void QueryEngine_WithVectorizedOperations_WorksCorrectly()
     {
         // Arrange - Create frame with vectorizable data
-        var ids = NivaraColumn<int>.Create(Enumerable.Range(1, 1000).ToArray());
-        var scores = NivaraColumn<double>.Create(Enumerable.Range(1, 1000).Select(i => i * 1.5).ToArray());
-        var names = NivaraColumn<string>.Create(Enumerable.Range(1, 1000).Select(i => $"User{i}").ToArray());
+        var ids = NivaraColumn.Create(Enumerable.Range(1, 1000).ToArray());
+        var scores = NivaraColumn.Create(Enumerable.Range(1, 1000).Select(i => i * 1.5).ToArray());
+        var names = NivaraColumn.Create(Enumerable.Range(1, 1000).Select(i => $"User{i}").ToArray());
 
         var frame = NivaraFrame.Create(
             ("ID", ids),
@@ -162,12 +162,12 @@ public class IntegrationTests
     public void SeriesAlignment_WithDifferentIndices_WorksCorrectly()
     {
         // Arrange - Create series with different indices
-        var values1 = NivaraColumn<int>.Create(new[] { 10, 20, 30 });
-        var index1 = NivaraColumn<object>.Create(new object[] { "a", "b", "c" });
+        var values1 = NivaraColumn.Create(new[] { 10, 20, 30 });
+        var index1 = NivaraColumn.Create(new object[] { "a", "b", "c" });
         var series1 = new NivaraSeries<int>(values1, index1);
 
-        var values2 = NivaraColumn<int>.Create(new[] { 100, 200, 300 });
-        var index2 = NivaraColumn<object>.Create(new object[] { "b", "c", "d" });
+        var values2 = NivaraColumn.Create(new[] { 100, 200, 300 });
+        var index2 = NivaraColumn.Create(new object[] { "b", "c", "d" });
         var series2 = new NivaraSeries<int>(values2, index2);
 
         // Act - Perform alignment operation
@@ -197,8 +197,8 @@ public class IntegrationTests
         var intValues = new int?[] { 1, null, 3, null, 5 };
         var stringValues = new string?[] { "A", null, "C", "D", null };
 
-        var intColumn = NivaraColumnFactory.CreateFromNullable(intValues);
-        var stringColumn = NivaraColumn<string>.Create(stringValues!);
+        var intColumn = NivaraColumn.CreateFromNullable(intValues);
+        var stringColumn = NivaraColumn.Create(stringValues!);
 
         // Act - Create series and frame with null data
         var intSeries = new NivaraSeries<int>(intColumn);
@@ -247,9 +247,9 @@ public class IntegrationTests
     public void PerformanceCharacteristics_ReflectActualConfiguration()
     {
         // Arrange - Create columns with different performance characteristics
-        var smallIntColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3 }); // Small, should use scalar
-        var largeIntColumn = NivaraColumn<int>.Create(Enumerable.Range(1, 10000).ToArray()); // Large, should use vectorized
-        var stringColumn = NivaraColumn<string>.Create(new[] { "A", "B", "C" }); // Non-vectorizable
+        var smallIntColumn = NivaraColumn.Create(new[] { 1, 2, 3 }); // Small, should use scalar
+        var largeIntColumn = NivaraColumn.Create(Enumerable.Range(1, 10000).ToArray()); // Large, should use vectorized
+        var stringColumn = NivaraColumn.Create(new[] { "A", "B", "C" }); // Non-vectorizable
 
         // Act & Assert - Verify performance characteristics match expectations
         var smallDiagnostics = smallIntColumn.Diagnostics;
@@ -297,8 +297,8 @@ public class IntegrationTests
     public void MemoryManagement_DisposalWorks_Correctly()
     {
         // Arrange - Create column and series with separate columns to avoid ownership issues
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
-        var seriesValues = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 }); // Separate column for series
+        var column = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
+        var seriesValues = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 }); // Separate column for series
         var series = new NivaraSeries<int>(seriesValues);
 
         // Act - Dispose series first
@@ -321,10 +321,10 @@ public class IntegrationTests
     {
         // Arrange - Create complex dataset with mixed types
         var count = 1000;
-        var ids = NivaraColumn<int>.Create(Enumerable.Range(1, count).ToArray());
-        var names = NivaraColumn<string>.Create(Enumerable.Range(1, count).Select(i => $"User{i}").ToArray());
-        var scores = NivaraColumn<double>.Create(Enumerable.Range(1, count).Select(i => i * 0.5 + 10).ToArray());
-        var active = NivaraColumn<bool>.Create(Enumerable.Range(1, count).Select(i => i % 3 != 0).ToArray());
+        var ids = NivaraColumn.Create(Enumerable.Range(1, count).ToArray());
+        var names = NivaraColumn.Create(Enumerable.Range(1, count).Select(i => $"User{i}").ToArray());
+        var scores = NivaraColumn.Create(Enumerable.Range(1, count).Select(i => i * 0.5 + 10).ToArray());
+        var active = NivaraColumn.Create(Enumerable.Range(1, count).Select(i => i % 3 != 0).ToArray());
 
         var frame = NivaraFrame.Create(
             ("ID", ids),

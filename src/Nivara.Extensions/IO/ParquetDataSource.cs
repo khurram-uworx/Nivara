@@ -370,18 +370,18 @@ sealed class ParquetLazySource : IQuerySource, IPredicatePushdownSource
 
     static IColumn CreateZeroLengthColumn(Type type)
     {
-        if (type == typeof(int)) return NivaraColumn<int>.Create(Array.Empty<int>());
-        if (type == typeof(long)) return NivaraColumn<long>.Create(Array.Empty<long>());
-        if (type == typeof(float)) return NivaraColumn<float>.Create(Array.Empty<float>());
-        if (type == typeof(double)) return NivaraColumn<double>.Create(Array.Empty<double>());
-        if (type == typeof(string)) return NivaraColumn<string>.Create(Array.Empty<string>());
-        if (type == typeof(bool)) return NivaraColumn<bool>.Create(Array.Empty<bool>());
-        if (type == typeof(short)) return NivaraColumn<short>.Create(Array.Empty<short>());
-        if (type == typeof(byte)) return NivaraColumn<byte>.Create(Array.Empty<byte>());
-        if (type == typeof(decimal)) return NivaraColumn<decimal>.Create(Array.Empty<decimal>());
-        if (type == typeof(DateTime)) return NivaraColumn<DateTime>.Create(Array.Empty<DateTime>());
-        if (type == typeof(Guid)) return NivaraColumn<Guid>.Create(Array.Empty<Guid>());
-        return NivaraColumn<int>.Create(Array.Empty<int>());
+        if (type == typeof(int)) return NivaraColumn.Create(Array.Empty<int>());
+        if (type == typeof(long)) return NivaraColumn.Create(Array.Empty<long>());
+        if (type == typeof(float)) return NivaraColumn.Create(Array.Empty<float>());
+        if (type == typeof(double)) return NivaraColumn.Create(Array.Empty<double>());
+        if (type == typeof(string)) return NivaraColumn.Create(Array.Empty<string>());
+        if (type == typeof(bool)) return NivaraColumn.Create(Array.Empty<bool>());
+        if (type == typeof(short)) return NivaraColumn.Create(Array.Empty<short>());
+        if (type == typeof(byte)) return NivaraColumn.Create(Array.Empty<byte>());
+        if (type == typeof(decimal)) return NivaraColumn.Create(Array.Empty<decimal>());
+        if (type == typeof(DateTime)) return NivaraColumn.Create(Array.Empty<DateTime>());
+        if (type == typeof(Guid)) return NivaraColumn.Create(Array.Empty<Guid>());
+        return NivaraColumn.Create(Array.Empty<int>());
     }
 
     private Parquet.ParquetReader CreateReader()

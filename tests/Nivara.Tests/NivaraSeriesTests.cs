@@ -21,7 +21,7 @@ public class NivaraSeriesTests
     {
         // Test series creation without explicit index (should use default integer index)
         var values1 = new[] { 10, 20, 30 };
-        var series1 = NivaraSeries<int>.Create(values1);
+        var series1 = NivaraSeries.Create(values1);
 
         Assert.That(series1, Is.Not.Null, "Series should be created without explicit index");
         Assert.That(series1.Length, Is.EqualTo(values1.Length), "Series should preserve length");
@@ -37,7 +37,7 @@ public class NivaraSeriesTests
         // Test series creation with explicit string index
         var values2 = new[] { "apple", "banana", "cherry" };
         var index2 = new[] { "a", "b", "c" };
-        var series2 = NivaraSeries<string>.Create(values2, index2);
+        var series2 = NivaraSeries.Create(values2, index2);
 
         Assert.That(series2, Is.Not.Null, "Series should be created with explicit index");
         Assert.That(series2.Length, Is.EqualTo(values2.Length), "Series should preserve length");
@@ -49,7 +49,7 @@ public class NivaraSeriesTests
         // Test series creation with mixed object index
         var values3 = new[] { 1.0, 2.0, 3.0 };
         var index3 = new object[] { "first", 42, DateTime.Today };
-        var series3 = NivaraSeries<double>.Create(values3, index3);
+        var series3 = NivaraSeries.Create(values3, index3);
 
         Assert.That(series3, Is.Not.Null, "Series should be created with mixed object index");
         Assert.That(series3.Length, Is.EqualTo(values3.Length), "Series should preserve length");
@@ -64,14 +64,14 @@ public class NivaraSeriesTests
         var values = new[] { 1, 2, 3 };
         var index = new[] { "a", "b" }; // Different length
 
-        Assert.Throws<ArgumentException>(() => NivaraSeries<int>.Create(values, index),
+        Assert.Throws<ArgumentException>(() => NivaraSeries.Create(values, index),
             "Should throw when index length doesn't match values length");
     }
 
     [Test]
     public void SeriesCreation_WithNullValues_ShouldThrowException()
     {
-        Assert.Throws<ArgumentNullException>(() => NivaraSeries<int>.Create(null!),
+        Assert.Throws<ArgumentNullException>(() => NivaraSeries.Create<int>((int[])null!),
             "Should throw when values array is null");
     }
 
@@ -90,7 +90,7 @@ public class NivaraSeriesTests
     {
         var values = new[] { 100, 200, 300, 400 };
         var index = new[] { "first", "second", "third", "fourth" };
-        var series = NivaraSeries<int>.Create(values, index);
+        var series = NivaraSeries.Create(values, index);
 
         // Test direct label access
         Assert.That(series["first"], Is.EqualTo(100), "Should return correct value for first label");
@@ -116,7 +116,7 @@ public class NivaraSeriesTests
     {
         var values = new[] { 100, 200, 300 };
         var index = new[] { "a", "b", "c" };
-        var series = NivaraSeries<int>.Create(values, index);
+        var series = NivaraSeries.Create(values, index);
 
         // Test direct access with non-existent label should throw
         Assert.Throws<KeyNotFoundException>(() => { var _ = series["nonexistent"]; },
@@ -140,7 +140,7 @@ public class NivaraSeriesTests
     {
         var values = new[] { "value1", "value2", "value3" };
         var index = new object[] { 1, "string", DateTime.Today };
-        var series = NivaraSeries<string>.Create(values, index);
+        var series = NivaraSeries.Create(values, index);
 
         Assert.That(series.GetByLabel(1), Is.EqualTo("value1"), "Should access by integer label using GetByLabel");
         Assert.That(series.GetByLabel("string"), Is.EqualTo("value2"), "Should access by string label using GetByLabel");
@@ -156,7 +156,7 @@ public class NivaraSeriesTests
     public void SeriesIndexer_IntIsPosition_StringIsLabel()
     {
         // Default-index series: this[int] is a position, this[string] is a label lookup
-        using var series = NivaraSeries<int>.Create(new[] { 10, 20, 30 });
+        using var series = NivaraSeries.Create(new[] { 10, 20, 30 });
 
         Assert.That(series[1], Is.EqualTo(20), "Integer indexer should address positions");
         Assert.That(series.GetLabel(1), Is.EqualTo(1), "Default index label at position 1 is the position itself");
@@ -164,7 +164,7 @@ public class NivaraSeriesTests
             "String label '1' does not exist on a positional series");
 
         // Custom string-index series: this[string] resolves labels, this[int] stays positional
-        using var labeled = NivaraSeries<int>.Create(new[] { 10, 20, 30 }, new[] { "one", "two", "three" });
+        using var labeled = NivaraSeries.Create(new[] { 10, 20, 30 }, new[] { "one", "two", "three" });
         Assert.That(labeled[1], Is.EqualTo(20), "Integer indexer stays positional on labeled series");
         Assert.That(labeled["two"], Is.EqualTo(20), "String indexer resolves labels");
     }
@@ -184,7 +184,7 @@ public class NivaraSeriesTests
     {
         // Test with different value types
         var intValues = new[] { 10, 20, 30, 40, 50 };
-        var intSeries = NivaraSeries<int>.Create(intValues);
+        var intSeries = NivaraSeries.Create(intValues);
 
         // Verify default integer indexing
         for (int i = 0; i < intValues.Length; i++)
@@ -197,7 +197,7 @@ public class NivaraSeriesTests
 
         // Test with string values
         var stringValues = new[] { "a", "b", "c" };
-        var stringSeries = NivaraSeries<string>.Create(stringValues);
+        var stringSeries = NivaraSeries.Create(stringValues);
 
         for (int i = 0; i < stringValues.Length; i++)
         {
@@ -216,7 +216,7 @@ public class NivaraSeriesTests
     [Test]
     public void SeriesDefaultIndexing_EmptySeries_ShouldWork()
     {
-        var emptySeries = NivaraSeries<int>.Create(Array.Empty<int>());
+        var emptySeries = NivaraSeries.Create(Array.Empty<int>());
 
         Assert.That(emptySeries.Length, Is.EqualTo(0), "Empty series should have length 0");
         Assert.That(emptySeries.Index.Length, Is.EqualTo(0), "Empty series index should have length 0");
@@ -225,7 +225,7 @@ public class NivaraSeriesTests
     [Test]
     public void SeriesDefaultIndexing_SingleElement_ShouldWork()
     {
-        var singleSeries = NivaraSeries<string>.Create(new[] { "single" });
+        var singleSeries = NivaraSeries.Create(new[] { "single" });
 
         Assert.That(singleSeries.Length, Is.EqualTo(1), "Single element series should have length 1");
         Assert.That(singleSeries.GetLabel(0), Is.EqualTo(0), "Single element should have index 0");
@@ -249,11 +249,11 @@ public class NivaraSeriesTests
         // Test basic alignment with some matching indices
         var values1 = new[] { 10, 20, 30, 40 };
         var index1 = new[] { "a", "b", "c", "d" };
-        var series1 = NivaraSeries<int>.Create(values1, index1);
+        var series1 = NivaraSeries.Create(values1, index1);
 
         var values2 = new[] { 100, 200, 300 };
         var index2 = new[] { "b", "d", "e" }; // "b" and "d" match, "e" doesn't
-        var series2 = NivaraSeries<int>.Create(values2, index2);
+        var series2 = NivaraSeries.Create(values2, index2);
 
         // Test Align method (returns aligned version of first series)
         var aligned = series1.Align(series2);
@@ -287,11 +287,11 @@ public class NivaraSeriesTests
     {
         var values1 = new[] { 10, 20, 30 };
         var index1 = new[] { "a", "b", "c" };
-        var series1 = NivaraSeries<int>.Create(values1, index1);
+        var series1 = NivaraSeries.Create(values1, index1);
 
         var values2 = new[] { 100, 200 };
         var index2 = new[] { "x", "y" }; // No matching indices
-        var series2 = NivaraSeries<int>.Create(values2, index2);
+        var series2 = NivaraSeries.Create(values2, index2);
 
         var aligned = series1.Align(series2);
         Assert.That(aligned.Length, Is.EqualTo(0), "Alignment with no matching indices should return empty series");
@@ -306,11 +306,11 @@ public class NivaraSeriesTests
     {
         var values1 = new[] { 10, 20, 30 };
         var index1 = new[] { "a", "b", "c" };
-        var series1 = NivaraSeries<int>.Create(values1, index1);
+        var series1 = NivaraSeries.Create(values1, index1);
 
         var values2 = new[] { 100, 200, 300 };
         var index2 = new[] { "a", "b", "c" }; // Identical indices
-        var series2 = NivaraSeries<int>.Create(values2, index2);
+        var series2 = NivaraSeries.Create(values2, index2);
 
         var aligned = series1.Align(series2);
         Assert.That(aligned.Length, Is.EqualTo(3), "Alignment with identical indices should preserve all elements");
@@ -324,11 +324,11 @@ public class NivaraSeriesTests
     {
         var values1 = new[] { 10, 20, 30 };
         var index1 = new object[] { 1, "b", DateTime.Today };
-        var series1 = NivaraSeries<int>.Create(values1, index1);
+        var series1 = NivaraSeries.Create(values1, index1);
 
         var values2 = new[] { 100, 200 };
         var index2 = new object[] { "b", DateTime.Today }; // Mixed types, some matching
-        var series2 = NivaraSeries<int>.Create(values2, index2);
+        var series2 = NivaraSeries.Create(values2, index2);
 
         var aligned = series1.Align(series2);
         Assert.That(aligned.Length, Is.EqualTo(2), "Should align based on object equality regardless of type");
@@ -352,7 +352,7 @@ public class NivaraSeriesTests
         // Test scalar multiplication preserves relationships
         var values = new[] { 10, 20, 30 };
         var index = new[] { "first", "second", "third" };
-        var series = NivaraSeries<int>.Create(values, index);
+        var series = NivaraSeries.Create(values, index);
 
         var multiplied = series.Multiply(2);
 
@@ -369,7 +369,7 @@ public class NivaraSeriesTests
         // Test element-wise operations preserve relationships
         var values2 = new[] { 1, 2, 3 };
         var index2 = new[] { "first", "second", "third" }; // Same indices
-        var series2 = NivaraSeries<int>.Create(values2, index2);
+        var series2 = NivaraSeries.Create(values2, index2);
 
         var added = series.Add(series2);
 
@@ -391,11 +391,11 @@ public class NivaraSeriesTests
     {
         var values1 = new[] { 10, 20, 30, 40 };
         var index1 = new[] { "a", "b", "c", "d" };
-        var series1 = NivaraSeries<int>.Create(values1, index1);
+        var series1 = NivaraSeries.Create(values1, index1);
 
         var values2 = new[] { 1, 2 };
         var index2 = new[] { "b", "d" }; // Only partial overlap
-        var series2 = NivaraSeries<int>.Create(values2, index2);
+        var series2 = NivaraSeries.Create(values2, index2);
 
         var added = series1.Add(series2);
 
@@ -411,7 +411,7 @@ public class NivaraSeriesTests
     {
         var values = new[] { 10, 20, 30, 40, 50 };
         var index = new[] { "a", "b", "c", "d", "e" };
-        var series = NivaraSeries<int>.Create(values, index);
+        var series = NivaraSeries.Create(values, index);
 
         var sliced = series.Slice(1, 3); // Get elements at positions 1, 2, 3
 
@@ -436,7 +436,7 @@ public class NivaraSeriesTests
         // Test with nullable reference type
         var values = new[] { "apple", null!, "cherry" };
         var index = new[] { "a", "b", "c" };
-        var series = NivaraSeries<string>.Create(values, index);
+        var series = NivaraSeries.Create(values, index);
 
         var sliced = series.Slice(0, 3);
 
@@ -456,7 +456,7 @@ public class NivaraSeriesTests
         // Create series with null values (using reference type)
         var values = new[] { "apple", null!, "cherry" };
         var index = new[] { "a", "b", "c" };
-        var series = NivaraSeries<string>.Create(values, index);
+        var series = NivaraSeries.Create(values, index);
 
         Assert.That(series.HasNulls, Is.True, "Series should report having nulls");
         Assert.That(series.IsNull(1), Is.True, "Second element should be null");
@@ -472,7 +472,7 @@ public class NivaraSeriesTests
     public void SeriesDisposal_ShouldDisposeUnderlyingColumns()
     {
         var values = new[] { 1, 2, 3 };
-        var series = NivaraSeries<int>.Create(values);
+        var series = NivaraSeries.Create(values);
 
         // Verify series works before disposal
         Assert.That(series.Length, Is.EqualTo(3), "Series should work before disposal");
@@ -492,7 +492,7 @@ public class NivaraSeriesTests
     [Test]
     public void SeriesIndexBounds_ShouldThrowForInvalidPositions()
     {
-        var series = NivaraSeries<int>.Create(new[] { 1, 2, 3 });
+        var series = NivaraSeries.Create(new[] { 1, 2, 3 });
 
         Assert.Throws<IndexOutOfRangeException>(() => { var _ = series[-1]; },
             "Should throw for negative index");

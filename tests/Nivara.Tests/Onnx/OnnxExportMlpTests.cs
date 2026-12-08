@@ -47,7 +47,7 @@ public class OnnxExportMlpTests
         var input = new float[rows * features];
         for (int i = 0; i < input.Length; i++) input[i] = (i + 1) * 0.1f - 0.5f;
 
-        var inTensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(input), false, new[] { rows, features });
+        var inTensor = new ReverseGradTensor<float>(NivaraColumn.Create(input), false, new[] { rows, features });
         var expectedTensor = model.Forward(inTensor);
         var expected = new float[expectedTensor.Length];
         expectedTensor.Data.CopyTo(expected, 0f);

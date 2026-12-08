@@ -8,16 +8,16 @@ public sealed class NivaraFrameRowEnumerationTests
     static NivaraFrame CreateFrame()
     {
         return NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie" })),
-            ("Age", NivaraColumn<int>.Create(new[] { 25, 30, 35 })));
+            ("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie" })),
+            ("Age", NivaraColumn.Create(new[] { 25, 30, 35 })));
     }
 
     [Test]
     public void Enumerate_ZeroRows_YieldsNoRows()
     {
         using var frame = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(Array.Empty<string>())),
-            ("Age", NivaraColumn<int>.Create(Array.Empty<int>())));
+            ("Name", NivaraColumn.Create(Array.Empty<string>())),
+            ("Age", NivaraColumn.Create(Array.Empty<int>())));
 
         var count = 0;
         foreach (var row in frame)
@@ -34,8 +34,8 @@ public sealed class NivaraFrameRowEnumerationTests
     public void Enumerate_OneRow_YieldsSingleRowInOrder()
     {
         using var frame = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "Solo" })),
-            ("Age", NivaraColumn<int>.Create(new[] { 42 })));
+            ("Name", NivaraColumn.Create(new[] { "Solo" })),
+            ("Age", NivaraColumn.Create(new[] { 42 })));
 
         var rows = new List<(int Index, string Name, int Age)>();
         foreach (var row in frame)
@@ -122,8 +122,8 @@ public sealed class NivaraFrameRowEnumerationTests
     [Test]
     public void NivaraRow_Create_AllowsPredicateUnitTestingWithoutFrame()
     {
-        var nameColumn = NivaraColumn<string>.Create(new[] { "Alice", "Bob" });
-        var ageColumn = NivaraColumn<int>.Create(new[] { 25, 40 });
+        var nameColumn = NivaraColumn.Create(new[] { "Alice", "Bob" });
+        var ageColumn = NivaraColumn.Create(new[] { 25, 40 });
         IColumn[] columns = [nameColumn, ageColumn];
         var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
         {
@@ -180,8 +180,8 @@ public sealed class NivaraFrameRowEnumerationTests
         var names = Enumerable.Repeat("x", rowCount).ToArray();
         var ages = Enumerable.Range(0, rowCount).ToArray();
         using var frame = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(names)),
-            ("Age", NivaraColumn<int>.Create(ages)));
+            ("Name", NivaraColumn.Create(names)),
+            ("Age", NivaraColumn.Create(ages)));
 
         // Warm up and stabilize
         for (int i = 0; i < 5; i++)

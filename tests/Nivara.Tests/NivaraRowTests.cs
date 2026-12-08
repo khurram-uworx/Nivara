@@ -9,9 +9,9 @@ public class NivaraRowTests
     static NivaraFrame CreateFrame()
     {
         return NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie" })),
-            ("Age", NivaraColumn<int>.Create(new[] { 25, 30, 35 })),
-            ("Score", NivaraColumn<double>.Create(new[] { 85.5, 92.0, 78.5 })));
+            ("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie" })),
+            ("Age", NivaraColumn.Create(new[] { 25, 30, 35 })),
+            ("Score", NivaraColumn.Create(new[] { 85.5, 92.0, 78.5 })));
     }
 
     [Test]
@@ -49,8 +49,8 @@ public class NivaraRowTests
     [Test]
     public void Where_IsNull_SelectsOnlyNullRows()
     {
-        var ages = NivaraColumnFactory.CreateFromNullable(new int?[] { 30, null, 35 });
-        using var frame = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(new[] { "a", "b", "c" })), ("Age", ages));
+        var ages = NivaraColumn.CreateFromNullable(new int?[] { 30, null, 35 });
+        using var frame = NivaraFrame.Create(("Name", NivaraColumn.Create(new[] { "a", "b", "c" })), ("Age", ages));
 
         var result = frame.Where(row => row.IsNull("Age"));
 
@@ -61,8 +61,8 @@ public class NivaraRowTests
     [Test]
     public void Where_IsNullAndTypedValue_ComposeCorrectly()
     {
-        var ages = NivaraColumnFactory.CreateFromNullable(new int?[] { 30, null, 35 });
-        using var frame = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(new[] { "a", "b", "c" })), ("Age", ages));
+        var ages = NivaraColumn.CreateFromNullable(new int?[] { 30, null, 35 });
+        using var frame = NivaraFrame.Create(("Name", NivaraColumn.Create(new[] { "a", "b", "c" })), ("Age", ages));
 
         var result = frame.Where(row => !row.IsNull("Age") && row.GetValue<int>("Age") > 30);
 
@@ -73,8 +73,8 @@ public class NivaraRowTests
     [Test]
     public void Indexer_NullCell_ReturnsNull()
     {
-        var ages = NivaraColumnFactory.CreateFromNullable(new int?[] { 30, null, 35 });
-        using var frame = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(new[] { "a", "b", "c" })), ("Age", ages));
+        var ages = NivaraColumn.CreateFromNullable(new int?[] { 30, null, 35 });
+        using var frame = NivaraFrame.Create(("Name", NivaraColumn.Create(new[] { "a", "b", "c" })), ("Age", ages));
 
         var result = frame.Where(row => row["Age"] == null);
 
@@ -112,9 +112,9 @@ public class NivaraRowTests
     [Test]
     public void GetValue_NullableElementColumn_TypeMismatch_ThrowsColumnTypeMismatchException()
     {
-        var ages = NivaraColumn<int?>.Create(new int?[] { 10, null, 30 });
+        var ages = NivaraColumn.Create(new int?[] { 10, null, 30 });
         using var frame = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "a", "b", "c" })),
+            ("Name", NivaraColumn.Create(new[] { "a", "b", "c" })),
             ("Age", ages));
 
         Assert.Throws<ColumnTypeMismatchException>(() => frame.Where(row => row.GetValue<long>("Age") > 0));
@@ -131,9 +131,9 @@ public class NivaraRowTests
     [Test]
     public void GetValue_NullableElementColumn_ReadsUnderlyingValue()
     {
-        var ages = NivaraColumn<int?>.Create(new int?[] { 10, null, 30 });
+        var ages = NivaraColumn.Create(new int?[] { 10, null, 30 });
         using var frame = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "a", "b", "c" })),
+            ("Name", NivaraColumn.Create(new[] { "a", "b", "c" })),
             ("Age", ages));
 
         var result = frame.Where(row => !row.IsNull("Age") && row.GetValue<int>("Age") > 15);
@@ -145,9 +145,9 @@ public class NivaraRowTests
     [Test]
     public void GetValue_NullableElementColumn_NullCell_ReturnsDefault()
     {
-        var ages = NivaraColumn<int?>.Create(new int?[] { 10, null, 30 });
+        var ages = NivaraColumn.Create(new int?[] { 10, null, 30 });
         using var frame = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "a", "b", "c" })),
+            ("Name", NivaraColumn.Create(new[] { "a", "b", "c" })),
             ("Age", ages));
 
         var result = frame.Where(row =>
@@ -162,9 +162,9 @@ public class NivaraRowTests
     [Test]
     public void GetValue_NullableElementType_ReadsNullableValue()
     {
-        var ages = NivaraColumn<int?>.Create(new int?[] { 10, null, 30 });
+        var ages = NivaraColumn.Create(new int?[] { 10, null, 30 });
         using var frame = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "a", "b", "c" })),
+            ("Name", NivaraColumn.Create(new[] { "a", "b", "c" })),
             ("Age", ages));
 
         var result = frame.Where(row => row.GetValue<int?>("Age") is null);
@@ -176,9 +176,9 @@ public class NivaraRowTests
     [Test]
     public void TryGetValue_NullableElementColumn_ReturnsTrueWithValue()
     {
-        var ages = NivaraColumn<int?>.Create(new int?[] { 10, null, 30 });
+        var ages = NivaraColumn.Create(new int?[] { 10, null, 30 });
         using var frame = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "a", "b", "c" })),
+            ("Name", NivaraColumn.Create(new[] { "a", "b", "c" })),
             ("Age", ages));
 
         var result = frame.Where(row => row.TryGetValue<int>("Age", out var age) && !row.IsNull("Age") && age > 15);
@@ -190,9 +190,9 @@ public class NivaraRowTests
     [Test]
     public void TryGetValue_NullableElementColumn_NullCell_ReturnsDefault()
     {
-        var ages = NivaraColumn<int?>.Create(new int?[] { 10, null, 30 });
+        var ages = NivaraColumn.Create(new int?[] { 10, null, 30 });
         using var frame = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "a", "b", "c" })),
+            ("Name", NivaraColumn.Create(new[] { "a", "b", "c" })),
             ("Age", ages));
 
         var result = frame.Where(row =>
@@ -277,8 +277,8 @@ public class NivaraRowTests
             values[i] = i % 100 == 0 ? null : i;
 
         using var frame = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(Enumerable.Repeat("x", values.Length).ToArray())),
-            ("Age", NivaraColumn<int?>.Create(values)));
+            ("Name", NivaraColumn.Create(Enumerable.Repeat("x", values.Length).ToArray())),
+            ("Age", NivaraColumn.Create(values)));
 
         Func<NivaraRow, bool> readPredicate = static row => row.GetValue<int>("Age") > 15;
         Func<NivaraRow, bool> baselinePredicate = static row => row.RowIndex >= 0;

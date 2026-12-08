@@ -281,7 +281,7 @@ public static class MLNetExtensions
             }
         }
 
-        return NivaraColumn<T>.Create(selectedValues);
+        return NivaraColumn.Create(selectedValues);
     }
 
     /// <summary>
@@ -294,6 +294,6 @@ public static class MLNetExtensions
         {
             selectedValues[i] = column.GetValue(indices[i])!;
         }
-        return NivaraColumn<object>.Create(selectedValues);
+        return NivaraColumn.Create(selectedValues);
     }
 }

@@ -57,8 +57,8 @@ public static class ValidatorTrainer
                     silkPredicted[i] = preds[0];
                 }
                 var silkMatrix = NivaraMetrics.ConfusionMatrixFrame(
-                    NivaraColumn<int>.Create(silkPredicted),
-                    NivaraColumn<int>.Create(silkActual));
+                    NivaraColumn.Create(silkPredicted),
+                    NivaraColumn.Create(silkActual));
                 long silkCorrect = 0;
                 for (int r = 0; r < silkMatrix.RowCount; r++) silkCorrect += silkMatrix.GetColumn<long>("Correct")[r];
                 Console.WriteLine($"  Test accuracy: {(double)silkCorrect / testLabels.Length:P1}");
@@ -108,8 +108,8 @@ public static class ValidatorTrainer
         }
 
         var accuracyMatrix = NivaraMetrics.ConfusionMatrixFrame(
-            NivaraColumn<int>.Create(predictedLabels),
-            NivaraColumn<int>.Create(actualLabels));
+            NivaraColumn.Create(predictedLabels),
+            NivaraColumn.Create(actualLabels));
         long correct = 0;
         for (int r = 0; r < accuracyMatrix.RowCount; r++)
             correct += accuracyMatrix.GetColumn<long>("Correct")[r];

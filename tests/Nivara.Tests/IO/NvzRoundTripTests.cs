@@ -32,25 +32,25 @@ public sealed class NvzRoundTripTests
         var guid = Guid.Parse("00112233-4455-6677-8899-aabbccddeeff");
 
         var frame = NivaraFrame.Create(
-            ("Bool", NivaraColumn<bool>.Create([true, false, true])),
-            ("Int8", NivaraColumn<sbyte>.Create([sbyte.MinValue, 0, sbyte.MaxValue])),
-            ("UInt8", NivaraColumn<byte>.Create([byte.MinValue, 1, byte.MaxValue])),
-            ("Int16", NivaraColumn<short>.Create([short.MinValue, 0, short.MaxValue])),
-            ("UInt16", NivaraColumn<ushort>.Create([ushort.MinValue, 1, ushort.MaxValue])),
-            ("Int32", NivaraColumn<int>.Create([int.MinValue, 0, int.MaxValue])),
-            ("UInt32", NivaraColumn<uint>.Create([uint.MinValue, 1u, uint.MaxValue])),
-            ("Int64", NivaraColumn<long>.Create([long.MinValue, 0L, long.MaxValue])),
-            ("UInt64", NivaraColumn<ulong>.Create([ulong.MinValue, 1UL, ulong.MaxValue])),
-            ("Float16", NivaraColumn<Half>.Create([(Half)1.5, Half.Zero, (Half)(-2.25)])),
-            ("Float32", NivaraColumn<float>.Create([-1.5f, 0f, 42.25f])),
-            ("Float64", NivaraColumn<double>.Create([-1.5d, 0d, 42.25d])),
-            ("Decimal", NivaraColumn<decimal>.Create([123.456m, 0m, -9.99m])),
-            ("DateTimeUtc", NivaraColumn<DateTime>.Create([dt, dt.AddMinutes(1), dt.AddMinutes(2)])),
-            ("DateTimeOffset", NivaraColumn<DateTimeOffset>.Create([dto, dto.AddHours(1), dto.AddHours(-2)])),
-            ("Duration", NivaraColumn<TimeSpan>.Create([TimeSpan.Zero, TimeSpan.FromSeconds(5), TimeSpan.FromDays(-1)])),
-            ("Guid", NivaraColumn<Guid>.Create([guid, Guid.Empty, guid])),
-            ("Char", NivaraColumn<char>.Create(['a', 'Ж', '\u0000'])),
-            ("String", NivaraColumn<string>.Create(["hello", "привет", string.Empty]))
+            ("Bool", NivaraColumn.Create([true, false, true])),
+            ("Int8", NivaraColumn.Create([sbyte.MinValue, 0, sbyte.MaxValue])),
+            ("UInt8", NivaraColumn.Create([byte.MinValue, 1, byte.MaxValue])),
+            ("Int16", NivaraColumn.Create([short.MinValue, 0, short.MaxValue])),
+            ("UInt16", NivaraColumn.Create([ushort.MinValue, 1, ushort.MaxValue])),
+            ("Int32", NivaraColumn.Create([int.MinValue, 0, int.MaxValue])),
+            ("UInt32", NivaraColumn.Create([uint.MinValue, 1u, uint.MaxValue])),
+            ("Int64", NivaraColumn.Create([long.MinValue, 0L, long.MaxValue])),
+            ("UInt64", NivaraColumn.Create([ulong.MinValue, 1UL, ulong.MaxValue])),
+            ("Float16", NivaraColumn.Create([(Half)1.5, Half.Zero, (Half)(-2.25)])),
+            ("Float32", NivaraColumn.Create([-1.5f, 0f, 42.25f])),
+            ("Float64", NivaraColumn.Create([-1.5d, 0d, 42.25d])),
+            ("Decimal", NivaraColumn.Create([123.456m, 0m, -9.99m])),
+            ("DateTimeUtc", NivaraColumn.Create([dt, dt.AddMinutes(1), dt.AddMinutes(2)])),
+            ("DateTimeOffset", NivaraColumn.Create([dto, dto.AddHours(1), dto.AddHours(-2)])),
+            ("Duration", NivaraColumn.Create([TimeSpan.Zero, TimeSpan.FromSeconds(5), TimeSpan.FromDays(-1)])),
+            ("Guid", NivaraColumn.Create([guid, Guid.Empty, guid])),
+            ("Char", NivaraColumn.Create(['a', 'Ж', '\u0000'])),
+            ("String", NivaraColumn.Create(["hello", "привет", string.Empty]))
         );
 
         frame.SaveNivara(path);
@@ -86,10 +86,10 @@ public sealed class NvzRoundTripTests
     {
         var path = Path.Combine(tempDirectory, "nulls.nvz");
         var frame = NivaraFrame.Create(
-            ("Int", NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3, null })),
-            ("Double", NivaraColumnFactory.CreateFromNullable(new double?[] { null, 2.5, null, 4.0 })),
-            ("DateTime", NivaraColumnFactory.CreateFromNullable(new DateTime?[] { new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), null, null, new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc) })),
-            ("Decimal", NivaraColumnFactory.CreateFromNullable(new decimal?[] { 1.1m, null, 2.2m, null })),
+            ("Int", NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3, null })),
+            ("Double", NivaraColumn.CreateFromNullable(new double?[] { null, 2.5, null, 4.0 })),
+            ("DateTime", NivaraColumn.CreateFromNullable(new DateTime?[] { new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), null, null, new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc) })),
+            ("Decimal", NivaraColumn.CreateFromNullable(new decimal?[] { 1.1m, null, 2.2m, null })),
             ("String", NivaraColumn<string>.CreateFromOwnedArrays(["a", string.Empty, "c", string.Empty], [false, true, false, true]))
         );
 
@@ -114,7 +114,7 @@ public sealed class NvzRoundTripTests
     public void RoundTrip_SlicedColumn_PreservesVisibleValues()
     {
         var path = Path.Combine(tempDirectory, "sliced.nvz");
-        var source = NivaraColumn<int>.Create([10, 20, 30, 40, 50]);
+        var source = NivaraColumn.Create([10, 20, 30, 40, 50]);
         var sliced = (NivaraColumn<int>)source.Slice(1, 3);
         var frame = NivaraFrame.Create(("A", sliced));
 
@@ -129,7 +129,7 @@ public sealed class NvzRoundTripTests
     {
         var path = Path.Combine(tempDirectory, "chunked.nvz");
         var values = Enumerable.Range(0, 25).ToArray();
-        var frame = NivaraFrame.Create(("Id", NivaraColumn<int>.Create(values)));
+        var frame = NivaraFrame.Create(("Id", NivaraColumn.Create(values)));
         frame.SaveNivara(path, new NivaraWriteOptions { RowGroupRows = 10 });
 
         using var loaded = NivaraFrameNvzExtensions.LoadNivara(path);
@@ -145,8 +145,8 @@ public sealed class NvzRoundTripTests
     {
         var path = Path.Combine(tempDirectory, "empty.nvz");
         var frame = NivaraFrame.Create(
-            ("A", NivaraColumn<int>.Create(Array.Empty<int>())),
-            ("B", NivaraColumn<string>.Create(Array.Empty<string>())));
+            ("A", NivaraColumn.Create(Array.Empty<int>())),
+            ("B", NivaraColumn.Create(Array.Empty<string>())));
 
         frame.SaveNivara(path);
         using var loaded = NivaraFrameNvzExtensions.LoadNivara(path);
@@ -159,7 +159,7 @@ public sealed class NvzRoundTripTests
     public void AsyncAndStreamOverloads_RoundTrip()
     {
         var path = Path.Combine(tempDirectory, "async.nvz");
-        var frame = NivaraFrame.Create(("A", NivaraColumn<int>.Create([1, 2, 3])));
+        var frame = NivaraFrame.Create(("A", NivaraColumn.Create([1, 2, 3])));
 
         frame.SaveNivaraAsync(path).GetAwaiter().GetResult();
         using (var loaded = NivaraFrameNvzExtensions.LoadNivaraAsync(path).GetAwaiter().GetResult())
@@ -176,7 +176,7 @@ public sealed class NvzRoundTripTests
     public async Task SaveNivaraAsync_CanceledToken_Throws()
     {
         var path = Path.Combine(tempDirectory, "cancel.nvz");
-        var frame = NivaraFrame.Create(("A", NivaraColumn<int>.Create([1, 2, 3])));
+        var frame = NivaraFrame.Create(("A", NivaraColumn.Create([1, 2, 3])));
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
@@ -188,7 +188,7 @@ public sealed class NvzRoundTripTests
     {
         var path = Path.Combine(tempDirectory, "localdt.nvz");
         var local = new DateTime(2026, 12, 7, 12, 0, 0, DateTimeKind.Local);
-        var frame = NivaraFrame.Create(("Dt", NivaraColumn<DateTime>.Create([local])));
+        var frame = NivaraFrame.Create(("Dt", NivaraColumn.Create([local])));
 
         var ex = Assert.Throws<NivaraIOException>(() => frame.SaveNivara(path));
         Assert.That(ex!.Message, Does.Contain("UTC"));
@@ -198,7 +198,7 @@ public sealed class NvzRoundTripTests
     public void LoadNivara_CorruptChecksum_ThrowsActionableError()
     {
         var path = Path.Combine(tempDirectory, "corrupt.nvz");
-        var frame = NivaraFrame.Create(("A", NivaraColumn<int>.Create([1, 2, 3, 4, 5])));
+        var frame = NivaraFrame.Create(("A", NivaraColumn.Create([1, 2, 3, 4, 5])));
         frame.SaveNivara(path, new NivaraWriteOptions { Compression = NvzCompression.None });
 
         var bytes = File.ReadAllBytes(path);
@@ -213,7 +213,7 @@ public sealed class NvzRoundTripTests
     public void LoadNivara_UnsupportedVersion_FailsFast()
     {
         var path = Path.Combine(tempDirectory, "version.nvz");
-        var frame = NivaraFrame.Create(("A", NivaraColumn<int>.Create([1])));
+        var frame = NivaraFrame.Create(("A", NivaraColumn.Create([1])));
         frame.SaveNivara(path);
 
         // Corrupt manifest version by a simple targeted rewrite: replace "version":1

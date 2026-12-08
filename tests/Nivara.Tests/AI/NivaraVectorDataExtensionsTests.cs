@@ -32,9 +32,9 @@ public class NivaraVectorDataExtensionsTests
             rows[i] = vectors[i]!;
 
         return NivaraFrame.Create(
-            ("Id", (IColumn)NivaraColumn<string>.Create(Enumerable.Range(0, vectors.Length).Select(i => $"id-{i}").ToArray())),
-            ("Text", (IColumn)NivaraColumn<string>.Create(Enumerable.Range(0, vectors.Length).Select(i => $"text-{i}").ToArray())),
-            (Embedding, (IColumn)NivaraColumn<float[]>.Create(rows)));
+            ("Id", (IColumn)NivaraColumn.Create(Enumerable.Range(0, vectors.Length).Select(i => $"id-{i}").ToArray())),
+            ("Text", (IColumn)NivaraColumn.Create(Enumerable.Range(0, vectors.Length).Select(i => $"text-{i}").ToArray())),
+            (Embedding, (IColumn)NivaraColumn.Create(rows)));
     }
 
     static (InMemoryVectorStore Store, VectorStoreCollection<string, TestRecord> Collection) CreateCollection(string name = "docs")
@@ -241,9 +241,9 @@ public class NivaraVectorDataExtensionsTests
     public async Task UpsertEmbeddingFrameAsync_ThenSearch_FindsNearestRecord()
     {
         var frame = NivaraFrame.Create(
-            ("Id", (IColumn)NivaraColumn<string>.Create(["a", "b", "c"])),
-            ("Text", (IColumn)NivaraColumn<string>.Create(["alpha", "beta", "gamma"])),
-            (Embedding, (IColumn)NivaraColumn<float[]>.Create(new float[][] { [1f, 0f], [0f, 1f], [0.9f, 0.1f] })));
+            ("Id", (IColumn)NivaraColumn.Create(["a", "b", "c"])),
+            ("Text", (IColumn)NivaraColumn.Create(["alpha", "beta", "gamma"])),
+            (Embedding, (IColumn)NivaraColumn.Create(new float[][] { [1f, 0f], [0f, 1f], [0.9f, 0.1f] })));
 
         var (store, collection) = CreateCollection("search-docs");
         await collection.EnsureCollectionExistsAsync();

@@ -10,11 +10,11 @@ public class ExpressionEvaluatorTypedFastPathTests
 {
     static NivaraFrame CreateFrame()
     {
-        var ids = NivaraColumn<int>.Create(new[] { 100, 200, 300, 400, 500 });
-        var names = NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie", "David", "Eve" });
-        var scores = NivaraColumn<double>.Create(new[] { 85.5, 92.0, 78.5, 95.0, 88.0 });
-        var active = NivaraColumn<bool>.Create(new[] { true, false, true, true, false });
-        var bonus = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
+        var ids = NivaraColumn.Create(new[] { 100, 200, 300, 400, 500 });
+        var names = NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie", "David", "Eve" });
+        var scores = NivaraColumn.Create(new[] { 85.5, 92.0, 78.5, 95.0, 88.0 });
+        var active = NivaraColumn.Create(new[] { true, false, true, true, false });
+        var bonus = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
 
         return NivaraFrame.Create(
             ("ID", ids),
@@ -78,7 +78,7 @@ public class ExpressionEvaluatorTypedFastPathTests
     [Test]
     public void NotEqual_WithNulls_ExcludesNullRowsUsingSqlSemantics()
     {
-        var names = NivaraColumn<string>.Create(new[] { "Alice", null!, "Charlie", "David", "Eve" });
+        var names = NivaraColumn.Create(new[] { "Alice", null!, "Charlie", "David", "Eve" });
         using var frame = NivaraFrame.Create(("Name", names));
 
         using var filtered = frame.AsQueryFrame()
@@ -91,7 +91,7 @@ public class ExpressionEvaluatorTypedFastPathTests
     [Test]
     public void ComparisonSelect_WithNulls_CarriesNullMask()
     {
-        var names = NivaraColumn<string>.Create(new[] { "Alice", null!, "Charlie", "David", "Eve" });
+        var names = NivaraColumn.Create(new[] { "Alice", null!, "Charlie", "David", "Eve" });
         using var frame = NivaraFrame.Create(("Name", names));
 
         using var selected = frame.AsQueryFrame()
@@ -190,7 +190,7 @@ public class ExpressionEvaluatorTypedFastPathTests
     {
         var g1 = Guid.NewGuid();
         var g2 = Guid.NewGuid();
-        var guids = NivaraColumn<Guid>.Create(new[] { g1, g2, g1, g2, g1 });
+        var guids = NivaraColumn.Create(new[] { g1, g2, g1, g2, g1 });
         using var frame = NivaraFrame.Create(("G", guids));
 
         using var filtered = frame.AsQueryFrame()
@@ -203,7 +203,7 @@ public class ExpressionEvaluatorTypedFastPathTests
     [Test]
     public void ColumnStorageColumn_Comparison_EngagesTypedKernel_FiltersCorrectly()
     {
-        var ids = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3, 4, 5 });
+        var ids = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3, 4, 5 });
         using var frame = NivaraFrame.Create(("ID", ids));
 
         using var filtered = frame.AsQueryFrame()
@@ -216,7 +216,7 @@ public class ExpressionEvaluatorTypedFastPathTests
     [Test]
     public void MixedStorage_SelectComparison_WithNulls_CarriesNullMask()
     {
-        var ids = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3, 4, 5 });
+        var ids = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3, 4, 5 });
         using var frame = NivaraFrame.Create(("ID", ids));
 
         using var selected = frame.AsQueryFrame()
@@ -235,8 +235,8 @@ public class ExpressionEvaluatorTypedFastPathTests
     [Test]
     public void MixedStorage_TensorLeftMemoryRight_Comparison_CarriesNullMask()
     {
-        var ids = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3, 4, 5 });
-        var bonus = NivaraColumn<int>.Create(new[] { 10, 20, 30, 40, 50 });
+        var ids = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3, 4, 5 });
+        var bonus = NivaraColumn.Create(new[] { 10, 20, 30, 40, 50 });
         using var frame = NivaraFrame.Create(("ID", ids), ("Bonus", bonus));
 
         using var selected = frame.AsQueryFrame()
@@ -254,8 +254,8 @@ public class ExpressionEvaluatorTypedFastPathTests
     [Test]
     public void MixedStorage_NullableColumnAddition_MatchesBoxedSemantics()
     {
-        var ids = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3, 4, 5 });
-        var bonus = NivaraColumn<int>.Create(new[] { 10, 20, 30, 40, 50 });
+        var ids = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3, 4, 5 });
+        var bonus = NivaraColumn.Create(new[] { 10, 20, 30, 40, 50 });
         using var frame = NivaraFrame.Create(("ID", ids), ("Bonus", bonus));
 
         using var selected = frame.AsQueryFrame()
@@ -274,7 +274,7 @@ public class ExpressionEvaluatorTypedFastPathTests
     [Test]
     public void MixedStorage_NullableColumnComparison_RecordsFusedKernelDiagnostics()
     {
-        var ids = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3, 4, 5 });
+        var ids = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3, 4, 5 });
         using var frame = NivaraFrame.Create(("ID", ids));
         var queryFrame = frame.AsQueryFrame().Where(ColumnExpressions.Col("ID") > 2);
         var plan = queryFrame.ToQueryPlan();
@@ -370,7 +370,7 @@ public class ExpressionEvaluatorTypedFastPathTests
         // the fused compiled comparer kernel (no boxing) and records scalar diagnostics.
         var g1 = Guid.NewGuid();
         var g2 = Guid.NewGuid();
-        var guids = NivaraColumn<Guid>.Create(new[] { g1, g2, g1, g2, g1 });
+        var guids = NivaraColumn.Create(new[] { g1, g2, g1, g2, g1 });
         using var frame = NivaraFrame.Create(("G", guids));
         var queryFrame = frame.AsQueryFrame().Select(ColumnExpressions.Col("G") == g1);
         var plan = queryFrame.ToQueryPlan();

@@ -22,9 +22,9 @@ public class LossTests
     public void MSELoss_Forward_ComputesCorrectValue()
     {
         var predictions = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
 
         var mse = new MSELoss<float>(Reduction.Sum);
         var loss = mse.Forward(predictions, targets);
@@ -37,9 +37,9 @@ public class LossTests
     public void MSELoss_Mean_ComputesCorrectValue()
     {
         var predictions = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
 
         var mse = new MSELoss<float>();
         var loss = mse.Forward(predictions, targets);
@@ -52,9 +52,9 @@ public class LossTests
     public void MSELoss_Mean_Backward_DividesGradientByN()
     {
         var predictions = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
 
         var mse = new MSELoss<float>();
         var loss = mse.Forward(predictions, targets);
@@ -70,9 +70,9 @@ public class LossTests
     public void MSELoss_Mean_GraphUsesDivideScalar_NotDivisorTensor()
     {
         var predictions = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
 
         var mse = new MSELoss<float>();
         var loss = mse.Forward(predictions, targets);
@@ -89,9 +89,9 @@ public class LossTests
     public void MSELoss_Backward_ProducesGradients()
     {
         var predictions = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
 
         var mse = new MSELoss<float>(Reduction.Sum);
         var loss = mse.Forward(predictions, targets);
@@ -108,9 +108,9 @@ public class LossTests
     public void L1Loss_Forward_ComputesCorrectValue()
     {
         var predictions = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
 
         var l1 = new L1Loss<float>(Reduction.Sum);
         var loss = l1.Forward(predictions, targets);
@@ -122,9 +122,9 @@ public class LossTests
     public void L1Loss_Mean_ComputesCorrectValue()
     {
         var predictions = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
 
         var l1 = new L1Loss<float>();
         var loss = l1.Forward(predictions, targets);
@@ -136,9 +136,9 @@ public class LossTests
     public void BCELoss_Forward_RequiresInputsInZeroOne()
     {
         var predictions = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0.8f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0.8f }), requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f }), requiresGrad: false);
 
         var bce = new BCELoss<float>(Reduction.Sum, eps: 1e-7);
         var loss = bce.Forward(predictions, targets);
@@ -152,9 +152,9 @@ public class LossTests
     public void BCELoss_MultiElement_ComputesCorrectMean()
     {
         var predictions = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0.8f, 0.2f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0.8f, 0.2f }), requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 0f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 0f }), requiresGrad: false);
 
         var bce = new BCELoss<float>();
         var loss = bce.Forward(predictions, targets);
@@ -171,9 +171,9 @@ public class LossTests
     public void BCEWithLogitsLoss_Forward_WiderInputRange()
     {
         var logits = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0f }), requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f }), requiresGrad: false);
 
         var bceLogits = new BCEWithLogitsLoss<float>();
         var loss = bceLogits.Forward(logits, targets);
@@ -188,7 +188,7 @@ public class LossTests
     public void Activation_LeakyRelu_DefaultSlope_IsNotZero()
     {
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { -2f, -1f, 0f, 1f, 2f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { -2f, -1f, 0f, 1f, 2f }), requiresGrad: true);
 
         var output = Activation.LeakyRelu(input);
         Assert.That(output[0], Is.EqualTo(-0.02f).Within(1e-6f));
@@ -209,9 +209,9 @@ public class LossTests
     public void BCEWithLogitsLoss_Backward_AtZeroInput_ComputesCorrectGradient()
     {
         var logits = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0f }), requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f }), requiresGrad: false);
 
         var bceLogits = new BCEWithLogitsLoss<float>();
         var loss = bceLogits.Forward(logits, targets);
@@ -226,9 +226,9 @@ public class LossTests
     public void BCEWithLogitsLoss_Backward_AtNonZeroInput_ComputesCorrectGradient()
     {
         var logits = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 2f }), requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 0f }), requiresGrad: false);
 
         var bceLogits = new BCEWithLogitsLoss<float>();
         var loss = bceLogits.Forward(logits, targets);
@@ -243,9 +243,9 @@ public class LossTests
     public void BCEWithLogitsLoss_Backward_ProducesGradients()
     {
         var logits = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0.5f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0.5f }), requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f }), requiresGrad: false);
 
         var bceLogits = new BCEWithLogitsLoss<float>();
         var loss = bceLogits.Forward(logits, targets);
@@ -261,9 +261,9 @@ public class LossTests
     {
         int n = 4;
         var logitsSum = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f, 0f, 0f, 0f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0f, 0f, 0f, 0f }), requiresGrad: true);
         var targetsSum = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f, 1f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 1f, 1f, 1f }), requiresGrad: false);
 
         var bceLogits = new BCEWithLogitsLoss<float>();
         var sumLoss = bceLogits.Forward(logitsSum, targetsSum, Reduction.Sum);
@@ -271,9 +271,9 @@ public class LossTests
         float gradSum = logitsSum.Grad![0];
 
         var logitsMean = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f, 0f, 0f, 0f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0f, 0f, 0f, 0f }), requiresGrad: true);
         var targetsMean = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f, 1f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 1f, 1f, 1f }), requiresGrad: false);
 
         var meanLoss = bceLogits.Forward(logitsMean, targetsMean, Reduction.Mean);
         meanLoss.Backward();
@@ -286,9 +286,9 @@ public class LossTests
     public void BCEWithLogitsLoss_ReduceToMean_ReturnsMeanOfElementLosses()
     {
         var logits = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f, 0f, 0f, 0f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0f, 0f, 0f, 0f }), requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f, 1f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 1f, 1f, 1f }), requiresGrad: false);
 
         var bceLogits = new BCEWithLogitsLoss<float>();
         var sumLoss = bceLogits.Forward(logits, targets, Reduction.Sum);
@@ -304,9 +304,9 @@ public class LossTests
     public void CrossEntropyLoss_Forward_OneHotTargets()
     {
         var logits = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 1f, 0.1f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 2f, 1f, 0.1f }), requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 0f, 0f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 0f, 0f }), requiresGrad: false);
 
         var logSoftmax = ReverseGradOperations.LogSoftmax(logits);
         var nll = ReverseGradOperations.Negate(ReverseGradOperations.Sum(ReverseGradOperations.Multiply(logSoftmax, targets)));
@@ -319,9 +319,9 @@ public class LossTests
     public void CrossEntropyLoss_Backward_ProducesGradients()
     {
         var logits = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 1f, 0.1f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 2f, 1f, 0.1f }), requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 0f, 0f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 0f, 0f }), requiresGrad: false);
 
         var logSoftmax = ReverseGradOperations.LogSoftmax(logits);
         var nll = ReverseGradOperations.Negate(ReverseGradOperations.Sum(ReverseGradOperations.Multiply(logSoftmax, targets)));
@@ -337,7 +337,7 @@ public class LossTests
     public void MSELoss_Backward_NonNullGradientsOnParameters()
     {
         var weight = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0.5f, 1f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0.5f, 1f }), requiresGrad: true);
         var targets = GradientUtils.Constant(new float[] { 1f, 1f });
 
         var mse = new MSELoss<float>();
@@ -352,9 +352,9 @@ public class LossTests
     public void L1Loss_Backward_ProducesGradients()
     {
         var pred = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0f }), requiresGrad: true);
         var target = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f }), requiresGrad: false);
 
         var l1 = new L1Loss<float>();
         var loss = l1.Forward(pred, target);
@@ -368,7 +368,7 @@ public class LossTests
     public void Softmax_Forward_OutputSumToOne()
     {
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
 
         var output = Activation.Softmax(input);
 
@@ -386,7 +386,7 @@ public class LossTests
     public void LogSoftmax_Forward_CorrectShape()
     {
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
 
         var output = Activation.LogSoftmax(input);
 
@@ -402,7 +402,7 @@ public class LossTests
     public void Softmax_DimZero_On2D_SoftmaxesOverRows()
     {
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 1.5f, 0.5f, 2.5f, 3.5f, -1f, 0f, 1f, 2f }),
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 1.5f, 0.5f, 2.5f, 3.5f, -1f, 0f, 1f, 2f }),
             requiresGrad: false);
         input.Reshape(3, 4);
 
@@ -419,7 +419,7 @@ public class LossTests
     public void LogSoftmax_DimZero_On2D_MatchesColumnWise()
     {
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 1.5f, 0.5f, 2.5f, 3.5f, -1f, 0f, 1f, 2f }),
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 1.5f, 0.5f, 2.5f, 3.5f, -1f, 0f, 1f, 2f }),
             requiresGrad: false);
         input.Reshape(3, 4);
 
@@ -439,14 +439,14 @@ public class LossTests
     public void Softmax_DimZero_Backward_FlowsGradients()
     {
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 1.5f, 0.5f, 2.5f, 3.5f, -1f, 0f, 1f, 2f }),
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 1.5f, 0.5f, 2.5f, 3.5f, -1f, 0f, 1f, 2f }),
             requiresGrad: true);
         input.Reshape(3, 4);
 
         var output = Activation.Softmax(input, dim: 0);
 
         var seed = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0.1f, -0.2f, 0.3f, 0.4f, -0.5f, 0.6f, 0.7f, -0.8f, 0.9f, 1.1f, 1.2f, 1.3f }),
+            NivaraColumn.Create(new float[] { 0.1f, -0.2f, 0.3f, 0.4f, -0.5f, 0.6f, 0.7f, -0.8f, 0.9f, 1.1f, 1.2f, 1.3f }),
             requiresGrad: false);
         seed.Reshape(3, 4);
         output.Backward(seed);
@@ -461,7 +461,7 @@ public class LossTests
     public void Softmax_DimOutOfRange_Throws()
     {
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f }), requiresGrad: false);
         input.Reshape(2, 2);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => Activation.Softmax(input, dim: 2));
@@ -473,10 +473,10 @@ public class LossTests
     public void MSELoss_BatchInput_ComputesCorrectShape()
     {
         var predictions = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 3f, 4f, 5f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 2f, 3f, 4f, 5f }), requiresGrad: true);
         predictions.Reshape(2, 2);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f }), requiresGrad: false);
         targets.Reshape(2, 2);
 
         var mse = new MSELoss<float>(Reduction.Sum);
@@ -490,9 +490,9 @@ public class LossTests
     public void CrossEntropyLoss_LogSoftmaxNll_BackwardFlows()
     {
         var logits = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }), requiresGrad: true);
         var labels = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f, 1f, 0f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 0f, 1f, 0f }), requiresGrad: false);
 
         var lsm = ReverseGradOperations.LogSoftmax(logits);
         var loss = ReverseGradOperations.Negate(ReverseGradOperations.Sum(ReverseGradOperations.Multiply(lsm, labels)));
@@ -508,9 +508,9 @@ public class LossTests
     public void MSELoss_None_ReturnsElementwiseLoss()
     {
         var predictions = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
 
         var mse = new MSELoss<float>(Reduction.None);
         var loss = mse.Forward(predictions, targets);
@@ -520,7 +520,7 @@ public class LossTests
             Assert.That(loss[i], Is.EqualTo(1f).Within(1e-6f));
 
         var seed = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 1f, 1f }), requiresGrad: false);
         loss.Backward(seed);
 
         Assert.That(predictions.Grad, Is.Not.Null);
@@ -533,9 +533,9 @@ public class LossTests
     public void MSELoss_PerCallReduction_OverridesConstructorDefault()
     {
         var predictions = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }), requiresGrad: false);
 
         var mse = new MSELoss<float>(Reduction.Mean);
         var sumLoss = mse.Forward(predictions, targets, Reduction.Sum);
@@ -549,10 +549,10 @@ public class LossTests
     public void CrossEntropyLoss_None_ReturnsPerSampleNll()
     {
         var logits = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 1f, 0.1f, 2f, 1f, 0.1f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 2f, 1f, 0.1f, 2f, 1f, 0.1f }), requiresGrad: true);
         logits.Reshape(2, 3);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 0f, 0f, 0f, 1f, 0f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 0f, 0f, 0f, 1f, 0f }), requiresGrad: false);
         targets.Reshape(2, 3);
 
         var ce = new CrossEntropyLoss<float>(Reduction.None);
@@ -576,9 +576,9 @@ public class LossTests
         };
 
         var predictions = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0.6f, 0.7f, 0.8f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0.6f, 0.7f, 0.8f }), requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 0f, 1f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 0f, 1f }), requiresGrad: false);
 
         foreach (var loss in losses)
         {
@@ -604,11 +604,11 @@ public class LossTests
             };
 
             var predictions = new ReverseGradTensor<float>(
-                NivaraColumn<float>.Create(new float[] { 0.6f, 0.7f, 0.8f, 0.2f, 0.4f, 0.9f }),
+                NivaraColumn.Create(new float[] { 0.6f, 0.7f, 0.8f, 0.2f, 0.4f, 0.9f }),
                 requiresGrad: false);
             predictions.Reshape(2, 3);
             var targets = new ReverseGradTensor<float>(
-                NivaraColumn<float>.Create(new float[] { 1f, 0f, 0f, 0f, 1f, 0f }), requiresGrad: false);
+                NivaraColumn.Create(new float[] { 1f, 0f, 0f, 0f, 1f, 0f }), requiresGrad: false);
             targets.Reshape(2, 3);
 
             foreach (var loss in losses)
@@ -628,10 +628,10 @@ public class LossTests
     public void CrossEntropyLoss_Mean_UsesBatchSizeDivisor()
     {
         var logits = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 1f, 0.1f, 1f, 2f, 0.5f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 2f, 1f, 0.1f, 1f, 2f, 0.5f }), requiresGrad: false);
         logits.Reshape(2, 3);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 0f, 0f, 0f, 1f, 0f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 0f, 0f, 0f, 1f, 0f }), requiresGrad: false);
         targets.Reshape(2, 3);
 
         var ce = new CrossEntropyLoss<float>();
@@ -645,7 +645,7 @@ public class LossTests
     public void CrossEntropyLoss_IntArrayTargets_MatchesOneHotTensorPath()
     {
         var logits = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 1f, 0.1f, 1f, 2f, 0.5f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 2f, 1f, 0.1f, 1f, 2f, 0.5f }), requiresGrad: false);
         logits.Reshape(2, 3);
         int[] labels = { 0, 1 };
 
@@ -653,7 +653,7 @@ public class LossTests
 
         var oneHotData = new float[] { 1f, 0f, 0f, 0f, 1f, 0f };
         var oneHot = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(oneHotData), requiresGrad: false);
+            NivaraColumn.Create(oneHotData), requiresGrad: false);
         oneHot.Reshape(2, 3);
         var viaTensor = new CrossEntropyLoss<float>().Forward(logits, oneHot);
 
@@ -664,9 +664,9 @@ public class LossTests
     public void Loss_InvalidReduction_Throws()
     {
         var predictions = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 3f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 2f, 3f }), requiresGrad: true);
         var targets = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 2f }), requiresGrad: false);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => new MSELoss<float>((Reduction)99));
         Assert.Throws<ArgumentOutOfRangeException>(
@@ -684,7 +684,7 @@ public class LossTests
             3f, 4f, 7f     // masked prompt position
         };
         var logits = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(logitsData), requiresGrad: true);
+            NivaraColumn.Create(logitsData), requiresGrad: true);
         logits.Reshape(4, 3);
         int[] targets = { 0, -100, 1, -100 };
 
@@ -698,7 +698,7 @@ public class LossTests
         Assert.That(loss[3], Is.EqualTo(0f).Within(1e-7f));
 
         var seed = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f, 1f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 1f, 1f, 1f }), requiresGrad: false);
         seed.Reshape(4);
         loss.Backward(seed);
 
@@ -721,7 +721,7 @@ public class LossTests
             3f, 4f, 7f
         };
         var maskedLogits = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(logitsData), requiresGrad: true);
+            NivaraColumn.Create(logitsData), requiresGrad: true);
         maskedLogits.Reshape(4, 3);
         int[] maskedTargets = { 0, -100, 1, -100 };
 
@@ -729,7 +729,7 @@ public class LossTests
         maskedLoss.Backward();
 
         var activeLogits = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 1f, 0.1f, 1f, 2f, 0.5f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 2f, 1f, 0.1f, 1f, 2f, 0.5f }), requiresGrad: true);
         activeLogits.Reshape(2, 3);
         int[] activeTargets = { 0, 1 };
 
@@ -753,7 +753,7 @@ public class LossTests
     public void CrossEntropyLoss_IgnoreIndex_Mean_DividesByActiveCount()
     {
         var logits = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[]
+            NivaraColumn.Create(new float[]
             {
                 2f, 1f, 0.1f,
                 5f, 9f, 1f,
@@ -774,7 +774,7 @@ public class LossTests
     public void CrossEntropyLoss_IgnoreIndex_None_ReturnsMaskedPerRowNll()
     {
         var logits = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[]
+            NivaraColumn.Create(new float[]
             {
                 2f, 1f, 0.1f,
                 5f, 9f, 1f,
@@ -795,7 +795,7 @@ public class LossTests
     public void CrossEntropyLoss_IgnoreIndex_InvalidActiveLabel_Throws()
     {
         var logits = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f }), requiresGrad: false);
         logits.Reshape(2, 3);
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -806,7 +806,7 @@ public class LossTests
     public void CrossEntropyLoss_IgnoreIndex_AllMasked_Throws()
     {
         var logits = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f }), requiresGrad: false);
         logits.Reshape(2, 3);
 
         var ex = Assert.Throws<ArgumentException>(() =>
@@ -826,7 +826,7 @@ public class LossTests
             logitsData[i] = (float)(rng.NextDouble() * 0.2 - 0.1);
 
         var logits = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(logitsData), requiresGrad: true);
+            NivaraColumn.Create(logitsData), requiresGrad: true);
         logits.Reshape(n, classes);
 
         int[] targets = { 1, -100, 2, 0, -100, 3, 1, -100, 2, 0 };
@@ -840,7 +840,7 @@ public class LossTests
         {
             using var gradScope = GradientUtils.Grad();
             var logitsStep = new ReverseGradTensor<float>(
-                NivaraColumn<float>.Create((float[])logitsData.Clone()), requiresGrad: true);
+                NivaraColumn.Create((float[])logitsData.Clone()), requiresGrad: true);
             logitsStep.Reshape(n, classes);
 
             var loss = ce.Forward(logitsStep, targets, ignoreIndex);

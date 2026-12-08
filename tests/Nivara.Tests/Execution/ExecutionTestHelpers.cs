@@ -83,8 +83,8 @@ sealed class AsyncOnlyQuerySource : IQuerySource
         return Task.FromResult<IReadOnlyDictionary<string, IColumn>>(
             new Dictionary<string, IColumn>
             {
-                ["A"] = NivaraColumn<int>.Create(new[] { 1, 2, 3 }),
-                ["B"] = NivaraColumn<string>.Create(new[] { "x", "y", "z" }),
+                ["A"] = NivaraColumn.Create(new[] { 1, 2, 3 }),
+                ["B"] = NivaraColumn.Create(new[] { "x", "y", "z" }),
             });
     }
 
@@ -159,7 +159,7 @@ sealed class StubChunkedQuerySource : IQuerySource
     {
         var data = new int[totalRowCount];
         for (int i = 0; i < totalRowCount; i++) data[i] = i;
-        var result = new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(data) };
+        var result = new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(data) };
         if (includeNullableColumn) result["B"] = buildNullableColumn(0, totalRowCount);
         return result;
     }
@@ -173,7 +173,7 @@ sealed class StubChunkedQuerySource : IQuerySource
         var length = Math.Min(chunkSize, totalRowCount - start);
         var data = new int[length];
         for (int i = 0; i < length; i++) data[i] = start + i;
-        var result = new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(data) };
+        var result = new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(data) };
         if (includeNullableColumn) result["B"] = buildNullableColumn(start, length);
         return result;
     }
@@ -186,7 +186,7 @@ sealed class StubChunkedQuerySource : IQuerySource
             var global = start + i;
             values[i] = global % 5 == 0 ? null : global * 10;
         }
-        return NivaraColumnFactory.CreateFromNullable(values);
+        return NivaraColumn.CreateFromNullable(values);
     }
 
     public async ValueTask<IReadOnlyDictionary<string, IColumn>> ReadChunkAsync(
@@ -208,15 +208,15 @@ static class ExecutionTestHelpers
         for (int i = 0; i < rowCount; i++) data[i] = i;
         return new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<int>.Create(data),
+            ["A"] = NivaraColumn.Create(data),
         };
     }
 
     public static IReadOnlyDictionary<string, IColumn> DefaultExecuteFn() =>
         new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<int>.Create(new[] { 1, 2, 3 }),
-            ["B"] = NivaraColumn<string>.Create(new[] { "x", "y", "z" }),
+            ["A"] = NivaraColumn.Create(new[] { 1, 2, 3 }),
+            ["B"] = NivaraColumn.Create(new[] { "x", "y", "z" }),
         };
 
     public static QueryPlan CreateTestPlan(
@@ -238,7 +238,7 @@ static class ExecutionTestHelpers
     {
         return new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<int>.Create(new[] { 10, 20, 30 }),
+            ["A"] = NivaraColumn.Create(new[] { 10, 20, 30 }),
         };
     }
 
@@ -251,8 +251,8 @@ static class ExecutionTestHelpers
     {
         return new Dictionary<string, IColumn>
         {
-            ["X"] = NivaraColumn<int>.Create(new[] { 1, 2 }),
-            ["Y"] = NivaraColumn<double>.Create(new[] { 1.5, 2.5 }),
+            ["X"] = NivaraColumn.Create(new[] { 1, 2 }),
+            ["Y"] = NivaraColumn.Create(new[] { 1.5, 2.5 }),
         };
     }
 
@@ -326,8 +326,8 @@ static class ExecutionTestHelpers
         }
         return new NivaraFrame(new[]
         {
-            ("X", (IColumn)NivaraColumn<int>.Create(intData)),
-            ("Y", (IColumn)NivaraColumn<string>.Create(strData)),
+            ("X", (IColumn)NivaraColumn.Create(intData)),
+            ("Y", (IColumn)NivaraColumn.Create(strData)),
         });
     }
 }

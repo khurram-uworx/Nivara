@@ -28,11 +28,11 @@ public class ArrowParquetIntegrationTests
     public void CompleteWorkflow_NivaraFrame_To_Parquet_To_Arrow_To_NivaraFrame()
     {
         // Arrange - Create original NivaraFrame with various data types
-        var intColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
-        var stringColumn = NivaraColumn<string>.Create(new[] { "apple", "banana", "cherry", "date", "elderberry" });
-        var doubleColumn = NivaraColumn<double>.Create(new[] { 1.1, 2.2, 3.3, 4.4, 5.5 });
-        var boolColumn = NivaraColumn<bool>.Create(new[] { true, false, true, false, true });
-        var dateTimeColumn = NivaraColumn<DateTime>.Create(new[]
+        var intColumn = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
+        var stringColumn = NivaraColumn.Create(new[] { "apple", "banana", "cherry", "date", "elderberry" });
+        var doubleColumn = NivaraColumn.Create(new[] { 1.1, 2.2, 3.3, 4.4, 5.5 });
+        var boolColumn = NivaraColumn.Create(new[] { true, false, true, false, true });
+        var dateTimeColumn = NivaraColumn.Create(new[]
         {
             new DateTime(2023, 1, 1),
             new DateTime(2023, 2, 15),
@@ -98,10 +98,10 @@ public class ArrowParquetIntegrationTests
     {
         // Arrange - Create frame with null values
         var nullableIntArray = new int?[] { 1, null, 3, null, 5 };
-        var intColumn = NivaraColumnFactory.CreateFromNullable(nullableIntArray);
+        var intColumn = NivaraColumn.CreateFromNullable(nullableIntArray);
 
         var stringArray = new string[] { "a", null!, "c", null!, "e" };
-        var stringColumn = NivaraColumn<string>.Create(stringArray);
+        var stringColumn = NivaraColumn.Create(stringArray);
 
         var originalFrame = NivaraFrame.Create(
             ("NullableInts", intColumn),
@@ -179,7 +179,7 @@ public class ArrowParquetIntegrationTests
     {
         // Arrange
         var data = Enumerable.Range(1, 1000).ToArray(); // Larger dataset for async testing
-        var intColumn = NivaraColumn<int>.Create(data);
+        var intColumn = NivaraColumn.Create(data);
         var originalFrame = NivaraFrame.Create(("LargeDataset", intColumn));
 
         var parquetFile = Path.Combine(_tempDirectory, "async_test.parquet");
@@ -213,18 +213,18 @@ public class ArrowParquetIntegrationTests
     {
         // Arrange - Create multiple frames with compatible schemas
         var frame1 = NivaraFrame.Create(
-            ("ID", NivaraColumn<int>.Create(new[] { 1, 2, 3 })),
-            ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie" }))
+            ("ID", NivaraColumn.Create(new[] { 1, 2, 3 })),
+            ("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie" }))
         );
 
         var frame2 = NivaraFrame.Create(
-            ("ID", NivaraColumn<int>.Create(new[] { 4, 5, 6 })),
-            ("Name", NivaraColumn<string>.Create(new[] { "David", "Eve", "Frank" }))
+            ("ID", NivaraColumn.Create(new[] { 4, 5, 6 })),
+            ("Name", NivaraColumn.Create(new[] { "David", "Eve", "Frank" }))
         );
 
         var frame3 = NivaraFrame.Create(
-            ("ID", NivaraColumn<int>.Create(new[] { 7, 8, 9 })),
-            ("Name", NivaraColumn<string>.Create(new[] { "Grace", "Henry", "Iris" }))
+            ("ID", NivaraColumn.Create(new[] { 7, 8, 9 })),
+            ("Name", NivaraColumn.Create(new[] { "Grace", "Henry", "Iris" }))
         );
 
         var frames = new[] { frame1, frame2, frame3 };
@@ -274,7 +274,7 @@ public class ArrowParquetIntegrationTests
     {
         // Arrange
         var originalFrame = NivaraFrame.Create(
-            ("StreamTest", NivaraColumn<double>.Create(new[] { 3.14, 2.71, 1.41, 1.73 }))
+            ("StreamTest", NivaraColumn.Create(new[] { 3.14, 2.71, 1.41, 1.73 }))
         );
 
         try
@@ -317,7 +317,7 @@ public class ArrowParquetIntegrationTests
     {
         // Arrange
         var originalFrame = NivaraFrame.Create(
-            ("ConfigTest", NivaraColumn<int>.Create(new[] { 100, 200, 300 }))
+            ("ConfigTest", NivaraColumn.Create(new[] { 100, 200, 300 }))
         );
 
         var parquetFile = Path.Combine(_tempDirectory, "config_test.parquet");
@@ -360,7 +360,7 @@ public class ArrowParquetIntegrationTests
     public void EmptyFrame_CompleteWorkflow_HandledCorrectly()
     {
         // Arrange
-        var emptyColumn = NivaraColumn<int>.Create(System.Array.Empty<int>());
+        var emptyColumn = NivaraColumn.Create(System.Array.Empty<int>());
         var originalFrame = NivaraFrame.Create(("EmptyColumn", emptyColumn));
 
         var parquetFile = Path.Combine(_tempDirectory, "empty_test.parquet");
@@ -397,9 +397,9 @@ public class ArrowParquetIntegrationTests
         var doubleData = Enumerable.Range(1, rowCount).Select(i => i * 1.5).ToArray();
 
         var originalFrame = NivaraFrame.Create(
-            ("Integers", NivaraColumn<int>.Create(intData)),
-            ("Strings", NivaraColumn<string>.Create(stringData)),
-            ("Doubles", NivaraColumn<double>.Create(doubleData))
+            ("Integers", NivaraColumn.Create(intData)),
+            ("Strings", NivaraColumn.Create(stringData)),
+            ("Doubles", NivaraColumn.Create(doubleData))
         );
 
         var parquetFile = Path.Combine(_tempDirectory, "large_dataset.parquet");

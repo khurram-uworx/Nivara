@@ -102,7 +102,7 @@ public class AsStreamBudgetTests
             var data = new int[length];
             for (int i = 0; i < length; i++)
                 data[i] = start + i;
-            return new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(data) };
+            return new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(data) };
         }
 
         public ValueTask<IReadOnlyDictionary<string, IColumn>> ReadChunkAsync(

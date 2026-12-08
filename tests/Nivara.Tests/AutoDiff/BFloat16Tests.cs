@@ -39,13 +39,13 @@ public class BFloat16Tests
     }
 
     static ReverseGradTensor<BFloat16> Tensor(float[] values, bool requiresGrad = false) =>
-        new(NivaraColumn<BFloat16>.Create(ToBFloat16(values)), requiresGrad);
+        new(NivaraColumn.Create(ToBFloat16(values)), requiresGrad);
 
     static ReverseGradTensor<BFloat16> Matrix(float[] values, int rows, int cols, bool requiresGrad = false) =>
         ReverseGradTensor<BFloat16>.FromMatrix(ToBFloat16(values), rows, cols, requiresGrad);
 
     static ReverseGradTensor<float> FloatTensor(float[] values, bool requiresGrad = false) =>
-        new(NivaraColumn<float>.Create(values), requiresGrad);
+        new(NivaraColumn.Create(values), requiresGrad);
 
     static void AssertClose(float expected, float actual, string label)
     {
@@ -263,8 +263,8 @@ public class BFloat16Tests
     public void ToReverseGradTensorsAuto_BFloat16Column_ConvertsToGradTensor()
     {
         var frame = NivaraFrame.Create(
-            ("x", NivaraColumn<BFloat16>.Create(ToBFloat16([1f, 2f, 3f]))),
-            ("y", NivaraColumn<float>.Create([1f, 2f, 3f])));
+            ("x", NivaraColumn.Create(ToBFloat16([1f, 2f, 3f]))),
+            ("y", NivaraColumn.Create([1f, 2f, 3f])));
 
         var tensors = frame.ToReverseGradTensorsAuto();
 

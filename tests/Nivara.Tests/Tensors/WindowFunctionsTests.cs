@@ -15,7 +15,7 @@ public class WindowFunctionsTests
     [Test]
     public void CumulativeSum_NoNulls_MatchesNaive()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3, 4 });
 
         var result = column.CumulativeSum();
 
@@ -100,7 +100,7 @@ public class WindowFunctionsTests
     [Test]
     public void Cumulative_EmptyColumn_ReturnsEmpty()
     {
-        var column = NivaraColumn<int>.Create(Array.Empty<int>());
+        var column = NivaraColumn.Create(Array.Empty<int>());
 
         Assert.That(column.CumulativeSum().Length, Is.EqualTo(0));
         Assert.That(column.CumulativeCount().Length, Is.EqualTo(0));
@@ -111,7 +111,7 @@ public class WindowFunctionsTests
     [Test]
     public void RollingSum_FullWindow_NullUntilWindowFilled()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
 
         var result = column.RollingSum(3);
 
@@ -126,7 +126,7 @@ public class WindowFunctionsTests
     [Test]
     public void RollingSum_MinPeriods2_NullOnlyUntilTwoValid()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
 
         var result = column.RollingSum(3, minPeriods: 2);
 
@@ -166,7 +166,7 @@ public class WindowFunctionsTests
     [Test]
     public void RollingMean_ReturnsDouble_NullUntilWindowFilled()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
 
         var result = column.RollingMean(3);
 
@@ -181,7 +181,7 @@ public class WindowFunctionsTests
     [Test]
     public void RollingMaxMin_MonotonicDeque_MatchesNaive()
     {
-        var column = NivaraColumn<int>.Create(new[] { 3, 1, 4, 1, 5, 9, 2, 6 });
+        var column = NivaraColumn.Create(new[] { 3, 1, 4, 1, 5, 9, 2, 6 });
 
         var max = column.RollingMax(3);
         var min = column.RollingMin(3);
@@ -205,7 +205,7 @@ public class WindowFunctionsTests
     [Test]
     public void Rolling_NullArguments_Throw()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
 
         Assert.Throws<ArgumentOutOfRangeException>(() => column.RollingSum(0));
         Assert.Throws<ArgumentOutOfRangeException>(() => column.RollingSum(3, minPeriods: 0));
@@ -217,7 +217,7 @@ public class WindowFunctionsTests
     [Test]
     public void Shift_PositivePeriods_LagsValues_NullBoundaries()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
 
         var result = column.Shift(1);
 
@@ -230,7 +230,7 @@ public class WindowFunctionsTests
     [Test]
     public void Shift_NegativePeriods_LeadsValues_NullBoundaries()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
 
         var result = column.Shift(-1);
 
@@ -242,7 +242,7 @@ public class WindowFunctionsTests
     [Test]
     public void Shift_FillValue_FillsBoundariesOnly()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
 
         var result = column.Shift(1, 0);
 
@@ -267,7 +267,7 @@ public class WindowFunctionsTests
     [Test]
     public void Lead_EqualsShiftNegative()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3, 4 });
 
         var lead = column.Lead(1);
         var shifted = column.Shift(-1);
@@ -280,7 +280,7 @@ public class WindowFunctionsTests
     [Test]
     public void Shift_StringColumn_WorksForAnyType()
     {
-        var column = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var column = NivaraColumn.Create(new[] { "a", "b", "c" });
 
         var result = column.Shift(1);
 
@@ -512,7 +512,7 @@ public class WindowFunctionsTests
     public void RollingSum_IntPrefixOverflow_PerWindowSumsStayCorrect()
     {
         // Prefix accumulates in int: p2 = MaxValue + MaxValue wraps. Per-window sums fit in long.
-        var column = NivaraColumn<int>.Create(new[] { int.MaxValue, 0, int.MaxValue, 0 });
+        var column = NivaraColumn.Create(new[] { int.MaxValue, 0, int.MaxValue, 0 });
 
         var result = column.RollingSum(windowSize: 2);
 
@@ -526,7 +526,7 @@ public class WindowFunctionsTests
     [Test]
     public void RollingMean_IntPrefixOverflow_PerWindowMeansStayCorrect()
     {
-        var column = NivaraColumn<int>.Create(new[] { int.MaxValue, int.MaxValue, 0 });
+        var column = NivaraColumn.Create(new[] { int.MaxValue, int.MaxValue, 0 });
 
         var result = column.RollingMean(windowSize: 2);
 
@@ -539,7 +539,7 @@ public class WindowFunctionsTests
     [Test]
     public void CumulativeSum_IntGenuineOverflow_ThrowsOverflowException()
     {
-        var column = NivaraColumn<int>.Create(new[] { int.MaxValue, 1 });
+        var column = NivaraColumn.Create(new[] { int.MaxValue, 1 });
 
         Assert.Throws<OverflowException>(() => column.CumulativeSum());
     }
@@ -547,7 +547,7 @@ public class WindowFunctionsTests
     [Test]
     public void CumulativeSum_IntGenuineOverflow_UintLargestStaysCorrect()
     {
-        var column = NivaraColumn<uint>.Create(new[] { uint.MaxValue, 0u });
+        var column = NivaraColumn.Create(new[] { uint.MaxValue, 0u });
 
         var result = column.CumulativeSum();
 
@@ -558,7 +558,7 @@ public class WindowFunctionsTests
     [Test]
     public void CumulativeProduct_IntWidened_MatchesLongReference()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1000, 2000 });
+        var column = NivaraColumn.Create(new[] { 1000, 2000 });
 
         var result = column.CumulativeProduct();
 
@@ -570,7 +570,7 @@ public class WindowFunctionsTests
     [Test]
     public void CumulativeProduct_IntGenuineOverflow_ThrowsOverflowException()
     {
-        var column = NivaraColumn<int>.Create(new[] { int.MaxValue, 2 });
+        var column = NivaraColumn.Create(new[] { int.MaxValue, 2 });
 
         Assert.Throws<OverflowException>(() => column.CumulativeProduct());
     }
@@ -580,7 +580,7 @@ public class WindowFunctionsTests
     {
         // The true product (2^93 range) overflows even the widened long accumulator. Without
         // checked arithmetic the wrap lands inside int range (~2^29) and is silently returned.
-        var column = NivaraColumn<int>.Create(new[] { int.MaxValue, int.MaxValue, int.MaxValue });
+        var column = NivaraColumn.Create(new[] { int.MaxValue, int.MaxValue, int.MaxValue });
 
         Assert.Throws<OverflowException>(() => column.CumulativeProduct());
     }
@@ -590,7 +590,7 @@ public class WindowFunctionsTests
     {
         // Prefix overflows short at p2 (30000+1000+30000 = 61000), but each 2-element
         // window sum fits in short. Widened accumulator must keep them correct.
-        var column = NivaraColumn<short>.Create(new[] { (short)30000, (short)1000, (short)30000 });
+        var column = NivaraColumn.Create(new[] { (short)30000, (short)1000, (short)30000 });
 
         var result = column.RollingSum(windowSize: 2);
 
@@ -604,7 +604,7 @@ public class WindowFunctionsTests
     public void RollingSum_IntWindowSumsExceedingIntRange_ThrowsOverflowException()
     {
         // A single 2-element window sums to 4,294,967,294 which does not fit int.
-        var column = NivaraColumn<int>.Create(new[] { int.MaxValue, int.MaxValue });
+        var column = NivaraColumn.Create(new[] { int.MaxValue, int.MaxValue });
 
         Assert.Throws<OverflowException>(() => column.RollingSum(windowSize: 2));
     }
@@ -614,7 +614,7 @@ public class WindowFunctionsTests
     [Test]
     public void Rolling_AllNullColumn_AllPositionsMasked()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { null, null, null, null });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { null, null, null, null });
 
         var sum = column.RollingSum(2);
         var mean = column.RollingMean(2);
@@ -632,7 +632,7 @@ public class WindowFunctionsTests
     [Test]
     public void Rolling_AllNullColumn_WithNullHandler_FillsEveryPosition()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { null, null, null, null });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { null, null, null, null });
 
         var sum = column.RollingSum(2, nullHandler: () => 0);
         var mean = column.RollingMean(2, nullHandler: () => 10);
@@ -652,7 +652,7 @@ public class WindowFunctionsTests
     [Test]
     public void Cumulative_AllNullColumn_AllPositionsMasked()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { null, null, null });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { null, null, null });
 
         var sum = column.CumulativeSum();
         var min = column.CumulativeMin();
@@ -669,7 +669,7 @@ public class WindowFunctionsTests
     [Test]
     public void Cumulative_AllNullColumn_WithNullHandler_FillsEveryPosition()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { null, null, null });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { null, null, null });
 
         var sum = column.CumulativeSum(() => 2);
         var max = column.CumulativeMax(() => 2);
@@ -683,7 +683,7 @@ public class WindowFunctionsTests
     [Test]
     public void Shift_AllNullColumn_AllPositionsMasked()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { null, null, null });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { null, null, null });
 
         var shifted = column.Shift(1);
         var filled = column.Shift(1, 0);
@@ -702,7 +702,7 @@ public class WindowFunctionsTests
     [Test]
     public void Rolling_WindowLargerThanColumn_AllPositionsMasked()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
 
         var sum = column.RollingSum(5);
         var mean = column.RollingMean(5);
@@ -720,7 +720,7 @@ public class WindowFunctionsTests
     [Test]
     public void Rolling_WindowLargerThanColumn_MinPeriodsRelaxed_Computes()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
 
         var sum = column.RollingSum(5, minPeriods: 1);
         var max = column.RollingMax(5, minPeriods: 1);
@@ -736,7 +736,7 @@ public class WindowFunctionsTests
     [Test]
     public void Rolling_WindowEqualsColumnLength_FirstOutputAtLastRow()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
 
         var sum = column.RollingSum(3);
         var mean = column.RollingMean(3);
@@ -767,7 +767,7 @@ public class WindowFunctionsTests
     [Test]
     public void Shift_PeriodEqualToLength_AllBoundaryMasked()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
 
         var shifted = column.Shift(3);
         var lead = column.Lead(3);
@@ -784,7 +784,7 @@ public class WindowFunctionsTests
     [Test]
     public void Shift_PeriodEqualToLength_WithFillValue_FillsAllBoundaries()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
 
         var shifted = column.Shift(3, 7);
         var lead = column.Lead(3, 7);

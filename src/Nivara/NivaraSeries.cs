@@ -11,7 +11,7 @@ namespace Nivara;
 /// Provides label-based access and maintains index-value relationships during operations.
 /// </summary>
 /// <typeparam name="T">The type of values in the series</typeparam>
-[CollectionBuilder(typeof(NivaraSeriesBuilder), nameof(NivaraSeriesBuilder.Create))]
+[CollectionBuilder(typeof(NivaraSeries), nameof(NivaraSeries.Create))]
 public sealed class NivaraSeries<T> : IEnumerable<T>, IDisposable, IEquatable<NivaraSeries<T>>
 {
     readonly struct TopKPriority
@@ -53,7 +53,7 @@ public sealed class NivaraSeries<T> : IEnumerable<T>, IDisposable, IEquatable<Ni
             indexValues[i] = i;
         }
 
-        return NivaraColumn<object>.Create(indexValues);
+        return NivaraColumn.Create(indexValues);
     }
 
     /// <summary>
@@ -74,36 +74,16 @@ public sealed class NivaraSeries<T> : IEnumerable<T>, IDisposable, IEquatable<Ni
     /// <returns>An empty NivaraSeries instance</returns>
     internal static NivaraSeries<T> Empty()
     {
-        var emptyValues = NivaraColumn<T>.Create(ReadOnlySpan<T>.Empty);
+        var emptyValues = NivaraColumn.Create<T>(ReadOnlySpan<T>.Empty);
         return new NivaraSeries<T>(emptyValues);
     }
 
     /// <summary>
-    /// Creates a new series from the specified values with optional index labels
+    /// Creates a new series from the specified values with optional index labels.
     /// </summary>
-    /// <param name="values">The values for the series</param>
-    /// <param name="index">Optional index labels. If null, integer positions will be used</param>
-    /// <returns>A new NivaraSeries instance</returns>
-    /// <exception cref="ArgumentNullException">Thrown when values is null</exception>
-    /// <exception cref="ArgumentException">Thrown when index length doesn't match values length</exception>
-    public static NivaraSeries<T> Create(T[] values, object[]? index = null)
+    internal static NivaraSeries<T> CreateFromSpan(ReadOnlySpan<T> values, object[]? index = null)
     {
-        if (values == null)
-            throw new ArgumentNullException(nameof(values));
-
-        return Create(values.AsSpan(), index);
-    }
-
-    /// <summary>
-    /// Creates a new series from the specified values with optional index labels
-    /// </summary>
-    /// <param name="values">The values for the series</param>
-    /// <param name="index">Optional index labels. If null, integer positions will be used</param>
-    /// <returns>A new NivaraSeries instance</returns>
-    /// <exception cref="ArgumentException">Thrown when index length doesn't match values length</exception>
-    public static NivaraSeries<T> Create(ReadOnlySpan<T> values, object[]? index = null)
-    {
-        var valuesColumn = NivaraColumn<T>.Create(values);
+        var valuesColumn = NivaraColumn.Create(values);
 
         NivaraColumn<object>? indexColumn = null;
         if (index != null)
@@ -111,30 +91,10 @@ public sealed class NivaraSeries<T> : IEnumerable<T>, IDisposable, IEquatable<Ni
             if (index.Length != values.Length)
                 throw new ArgumentException($"Index length ({index.Length}) must match values length ({values.Length})", nameof(index));
 
-            indexColumn = NivaraColumn<object>.Create(index);
+            indexColumn = NivaraColumn.Create<object>(index);
         }
 
         return new NivaraSeries<T>(valuesColumn, indexColumn);
-    }
-
-    /// <summary>
-    /// Creates a new series from the specified values with string index labels
-    /// </summary>
-    /// <param name="values">The values for the series</param>
-    /// <param name="index">String index labels</param>
-    /// <returns>A new NivaraSeries instance</returns>
-    /// <exception cref="ArgumentNullException">Thrown when values or index is null</exception>
-    /// <exception cref="ArgumentException">Thrown when index length doesn't match values length</exception>
-    public static NivaraSeries<T> Create(T[] values, string[] index)
-    {
-        if (values == null)
-            throw new ArgumentNullException(nameof(values));
-        if (index == null)
-            throw new ArgumentNullException(nameof(index));
-
-        // Convert string array to object array
-        var objectIndex = index.Cast<object>().ToArray();
-        return Create(values, objectIndex);
     }
 
     readonly NivaraColumn<T> values;
@@ -147,7 +107,7 @@ public sealed class NivaraSeries<T> : IEnumerable<T>, IDisposable, IEquatable<Ni
     /// </summary>
     internal NivaraSeries()
     {
-        this.values = NivaraColumn<T>.Create(ReadOnlySpan<T>.Empty);
+        this.values = NivaraColumn.Create(ReadOnlySpan<T>.Empty);
     }
 
     /// <summary>
@@ -491,7 +451,7 @@ public sealed class NivaraSeries<T> : IEnumerable<T>, IDisposable, IEquatable<Ni
         if (alignedPairs.Count == 0)
         {
             // No matching indices, return empty series
-            return NivaraSeries<T>.Create(Array.Empty<T>());
+            return NivaraSeries.Create(Array.Empty<T>());
         }
 
         var alignedValues = new T[alignedPairs.Count];
@@ -506,8 +466,8 @@ public sealed class NivaraSeries<T> : IEnumerable<T>, IDisposable, IEquatable<Ni
         }
 
         return alignedIndex != null
-            ? NivaraSeries<T>.Create(alignedValues, alignedIndex)
-            : NivaraSeries<T>.Create(alignedValues);
+            ? NivaraSeries.Create(alignedValues, alignedIndex)
+            : NivaraSeries.Create(alignedValues);
     }
 
     /// <summary>
@@ -530,8 +490,8 @@ public sealed class NivaraSeries<T> : IEnumerable<T>, IDisposable, IEquatable<Ni
         {
             // No matching indices, return empty series
             var empty = Array.Empty<T>();
-            return (NivaraSeries<T>.Create(empty),
-                    NivaraSeries<T>.Create(empty));
+            return (NivaraSeries.Create(empty),
+                    NivaraSeries.Create(empty));
         }
 
         var leftValues = new T[alignedPairs.Count];
@@ -548,11 +508,11 @@ public sealed class NivaraSeries<T> : IEnumerable<T>, IDisposable, IEquatable<Ni
         }
 
         if (alignedIndex == null)
-            return (NivaraSeries<T>.Create(leftValues),
-                    NivaraSeries<T>.Create(rightValues));
+            return (NivaraSeries.Create(leftValues),
+                    NivaraSeries.Create(rightValues));
 
-        return (NivaraSeries<T>.Create(leftValues, alignedIndex),
-                NivaraSeries<T>.Create(rightValues, alignedIndex));
+        return (NivaraSeries.Create(leftValues, alignedIndex),
+                NivaraSeries.Create(rightValues, alignedIndex));
     }
 
     /// <summary>
@@ -574,7 +534,7 @@ public sealed class NivaraSeries<T> : IEnumerable<T>, IDisposable, IEquatable<Ni
         if (alignedLeft.Length == 0)
         {
             // No matching indices, return empty series
-            return NivaraSeries<T>.Create(Array.Empty<T>());
+            return NivaraSeries.Create(Array.Empty<T>());
         }
 
         var resultValues = alignedLeft.values + alignedRight.values;
@@ -600,7 +560,7 @@ public sealed class NivaraSeries<T> : IEnumerable<T>, IDisposable, IEquatable<Ni
         if (alignedLeft.Length == 0)
         {
             // No matching indices, return empty series
-            return NivaraSeries<T>.Create(Array.Empty<T>());
+            return NivaraSeries.Create(Array.Empty<T>());
         }
 
         var resultValues = alignedLeft.values * alignedRight.values;

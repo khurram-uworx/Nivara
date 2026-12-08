@@ -70,9 +70,9 @@ public class SerializationTests
     public void SaveLoad_MultiLayerModel_RoundTrip()
     {
         var frame = NivaraFrame.Create(
-            ("f1", NivaraColumn<float>.Create([1f, 2f, 3f, 4f])),
-            ("f2", NivaraColumn<float>.Create([5f, 6f, 7f, 8f])),
-            ("label", NivaraColumn<float>.Create([10f, 20f, 30f, 40f])));
+            ("f1", NivaraColumn.Create([1f, 2f, 3f, 4f])),
+            ("f2", NivaraColumn.Create([5f, 6f, 7f, 8f])),
+            ("label", NivaraColumn.Create([10f, 20f, 30f, 40f])));
 
         using var model = new Linear<float>(2, 1);
         var lossFn = (ReverseGradTensor<float> pred, ReverseGradTensor<float> tgt) => new MSELoss<float>(Reduction.Sum).Forward(pred, tgt);
@@ -138,9 +138,9 @@ public class SerializationTests
     public void LoadCheckpoint_Continue_ResumesEpochNumbering()
     {
         var frame = NivaraFrame.Create(
-            ("f1", NivaraColumn<float>.Create([1f, 2f, 3f, 4f])),
-            ("f2", NivaraColumn<float>.Create([5f, 6f, 7f, 8f])),
-            ("label", NivaraColumn<float>.Create([10f, 20f, 30f, 40f])));
+            ("f1", NivaraColumn.Create([1f, 2f, 3f, 4f])),
+            ("f2", NivaraColumn.Create([5f, 6f, 7f, 8f])),
+            ("label", NivaraColumn.Create([10f, 20f, 30f, 40f])));
 
         var lossFn = (ReverseGradTensor<float> pred, ReverseGradTensor<float> tgt) => new MSELoss<float>(Reduction.Sum).Forward(pred, tgt);
 

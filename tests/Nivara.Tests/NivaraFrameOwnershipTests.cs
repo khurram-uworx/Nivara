@@ -10,7 +10,7 @@ namespace Nivara.Tests;
 public class NivaraFrameOwnershipTests
 {
     static NivaraFrame MakeSource()
-        => NivaraFrame.Create(("A", NivaraColumn<int>.Create(new[] { 1, 2, 3 })));
+        => NivaraFrame.Create(("A", NivaraColumn.Create(new[] { 1, 2, 3 })));
 
     // ---------- WithColumn ----------
 
@@ -18,7 +18,7 @@ public class NivaraFrameOwnershipTests
     public void WithColumn_DisposeDerived_SourceRemainsUsable()
     {
         using var source = MakeSource();
-        var derived = source.WithColumn("B", NivaraColumn<int>.Create(new[] { 4, 5, 6 }));
+        var derived = source.WithColumn("B", NivaraColumn.Create(new[] { 4, 5, 6 }));
 
         derived.Dispose();
 
@@ -30,7 +30,7 @@ public class NivaraFrameOwnershipTests
     public void WithColumn_DisposeSource_DerivedBecomesInvalid()
     {
         var source = MakeSource();
-        var derived = source.WithColumn("B", NivaraColumn<int>.Create(new[] { 4, 5, 6 }));
+        var derived = source.WithColumn("B", NivaraColumn.Create(new[] { 4, 5, 6 }));
 
         source.Dispose();
 
@@ -42,8 +42,8 @@ public class NivaraFrameOwnershipTests
     [Test]
     public void WithColumn_DisposeDerived_DisposesOnlyAddedColumn()
     {
-        var sourceColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var addedColumn = NivaraColumn<int>.Create(new[] { 4, 5, 6 });
+        var sourceColumn = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var addedColumn = NivaraColumn.Create(new[] { 4, 5, 6 });
         using var source = NivaraFrame.Create(("A", sourceColumn));
         var derived = source.WithColumn("B", addedColumn);
 
@@ -98,8 +98,8 @@ public class NivaraFrameOwnershipTests
     public void WithoutColumn_DisposeDerived_SourceRemainsUsable()
     {
         using var source = NivaraFrame.Create(
-            ("A", NivaraColumn<int>.Create(new[] { 1, 2, 3 })),
-            ("B", NivaraColumn<int>.Create(new[] { 4, 5, 6 })));
+            ("A", NivaraColumn.Create(new[] { 1, 2, 3 })),
+            ("B", NivaraColumn.Create(new[] { 4, 5, 6 })));
         var derived = source.WithoutColumn("B");
 
         derived.Dispose();
@@ -112,8 +112,8 @@ public class NivaraFrameOwnershipTests
     public void WithoutColumn_DisposeSource_DerivedBecomesInvalid()
     {
         var source = NivaraFrame.Create(
-            ("A", NivaraColumn<int>.Create(new[] { 1, 2, 3 })),
-            ("B", NivaraColumn<int>.Create(new[] { 4, 5, 6 })));
+            ("A", NivaraColumn.Create(new[] { 1, 2, 3 })),
+            ("B", NivaraColumn.Create(new[] { 4, 5, 6 })));
         var derived = source.WithoutColumn("B");
 
         source.Dispose();
@@ -127,8 +127,8 @@ public class NivaraFrameOwnershipTests
 
     static NivaraFrame MakeTwoColumnSource()
         => NivaraFrame.Create(
-            ("A", NivaraColumn<int>.Create(new[] { 1, 2, 3 })),
-            ("B", NivaraColumn<int>.Create(new[] { 4, 5, 6 })));
+            ("A", NivaraColumn.Create(new[] { 1, 2, 3 })),
+            ("B", NivaraColumn.Create(new[] { 4, 5, 6 })));
 
     [Test]
     public void RenameColumn_DisposeDerived_SourceRemainsUsable()
@@ -215,7 +215,7 @@ public class NivaraFrameOwnershipTests
     [Test]
     public void DisposeSource_ReleasesOwnedColumns()
     {
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("A", column));
 
         frame.Dispose();
@@ -250,7 +250,7 @@ public class NivaraFrameOwnershipTests
     [Test]
     public void Normalize_DisposeDerived_DisposesOnlyNormalizedColumns()
     {
-        var sourceColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var sourceColumn = NivaraColumn.Create(new[] { 1, 2, 3 });
         using var source = NivaraFrame.Create(("A", sourceColumn));
         var derived = source.Normalize();
 

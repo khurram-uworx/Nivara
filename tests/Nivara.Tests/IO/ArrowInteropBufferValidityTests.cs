@@ -12,7 +12,7 @@ public class ArrowInteropBufferValidityTests
     public void RoundTrip_IntColumn_AllNull_PreservesNulls()
     {
         var data = new int?[] { null, null, null };
-        var column = NivaraColumnFactory.CreateFromNullable(data);
+        var column = NivaraColumn.CreateFromNullable(data);
         var frame = NivaraFrame.Create(("Vals", column));
 
         var table = ArrowInterop.ToArrowTable(frame);
@@ -28,7 +28,7 @@ public class ArrowInteropBufferValidityTests
     public void RoundTrip_IntColumn_AllValid_PreservesValues()
     {
         var data = new[] { 10, 20, 30 };
-        var column = NivaraColumn<int>.Create(data);
+        var column = NivaraColumn.Create(data);
         var frame = NivaraFrame.Create(("Vals", column));
 
         var table = ArrowInterop.ToArrowTable(frame);
@@ -46,7 +46,7 @@ public class ArrowInteropBufferValidityTests
     public void RoundTrip_IntColumn_Mixed_PreservesNullsAndValues()
     {
         var data = new int?[] { 1, null, 3, null, 5 };
-        var column = NivaraColumnFactory.CreateFromNullable(data);
+        var column = NivaraColumn.CreateFromNullable(data);
         var frame = NivaraFrame.Create(("Vals", column));
 
         var table = ArrowInterop.ToArrowTable(frame);

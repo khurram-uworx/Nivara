@@ -763,8 +763,8 @@ static class Program
         if (predictedLabels.Count > 0)
         {
             var accuracyMatrix = NivaraMetrics.ConfusionMatrixFrame(
-                NivaraColumn<int>.Create(predictedLabels.ToArray()),
-                NivaraColumn<int>.Create(actualLabels.ToArray()));
+                NivaraColumn.Create(predictedLabels.ToArray()),
+                NivaraColumn.Create(actualLabels.ToArray()));
             for (int r = 0; r < accuracyMatrix.RowCount; r++)
                 correct += accuracyMatrix.GetColumn<long>("Correct")[r];
         }
@@ -921,8 +921,8 @@ static class Program
         if (predictedLabels.Count > 0)
         {
             var accuracyMatrix = NivaraMetrics.ConfusionMatrixFrame(
-                NivaraColumn<int>.Create(predictedLabels.ToArray()),
-                NivaraColumn<int>.Create(actualLabels.ToArray()));
+                NivaraColumn.Create(predictedLabels.ToArray()),
+                NivaraColumn.Create(actualLabels.ToArray()));
             for (int r = 0; r < accuracyMatrix.RowCount; r++)
                 correct += accuracyMatrix.GetColumn<long>("Correct")[r];
         }
@@ -972,8 +972,8 @@ static class Program
         if (predictedLabels.Count > 0)
         {
             var accuracyMatrix = NivaraMetrics.ConfusionMatrixFrame(
-                NivaraColumn<int>.Create(predictedLabels.ToArray()),
-                NivaraColumn<int>.Create(actualLabels.ToArray()));
+                NivaraColumn.Create(predictedLabels.ToArray()),
+                NivaraColumn.Create(actualLabels.ToArray()));
             for (int r = 0; r < accuracyMatrix.RowCount; r++)
                 correct += accuracyMatrix.GetColumn<long>("Correct")[r];
         }

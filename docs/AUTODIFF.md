@@ -398,7 +398,7 @@ once with `NivaraColumn<T>.CreateFromOwnedArray`. Outside
 
 ### Vectorization Strategy
 
-All AutoDiff operations are span-ified: they extract `ReadOnlySpan<T>` via `TryGetSpan()` and call `TensorPrimitives` kernels directly, then return `NivaraColumn<T>.Create(result)`. No `NivaraColumn.Data` access and no null-mask branches remain on hot paths (per ADR-001 non-nullable domain), so each operation is a single-path SIMD kernel.
+All AutoDiff operations are span-ified: they extract `ReadOnlySpan<T>` via `TryGetSpan()` and call `TensorPrimitives` kernels directly, then return `NivaraColumn.Create(result)`. No `NivaraColumn.Data` access and no null-mask branches remain on hot paths (per ADR-001 non-nullable domain), so each operation is a single-path SIMD kernel.
 
 Operations that lack `TensorPrimitives` support (e.g., Sigmoid, Tanh, Exp, Log) use manual span loops in the same single-path style. MatMul uses `NivaraColumn<T>.MatMul()` with `TensorPrimitives.Dot` + `Parallel.For`.
 
@@ -1415,9 +1415,9 @@ computation graph.
 using (GradientUtils.Grad())
 {
     var a = new ReverseGradTensor<float>(
-        NivaraColumn<float>.Create(new float[] { 3.0f }), requiresGrad: true);
+        NivaraColumn.Create(new float[] { 3.0f }), requiresGrad: true);
     var b = new ReverseGradTensor<float>(
-        NivaraColumn<float>.Create(new float[] { 4.0f }), requiresGrad: true);
+        NivaraColumn.Create(new float[] { 4.0f }), requiresGrad: true);
 
     var result = ReverseGradOperations.Add(a, b);  // 7.0
     result.Backward();
@@ -1431,14 +1431,14 @@ using (GradientUtils.Grad())
 
 ```csharp
 var x = new ReverseGradTensor<float>(
-    NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f }), requiresGrad: true);
+    NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f }), requiresGrad: true);
 using (GradientUtils.Grad())
 {
     var relu = ReverseGradOperations.Relu(ReverseGradOperations.Negate(x));
     // relu = max(-x, 0) = [0, 0, 0]
 
     var gradInput = new ReverseGradTensor<float>(
-        NivaraColumn<float>.Create(new float[] { 1.0f, 1.0f, 1.0f }), requiresGrad: false);
+        NivaraColumn.Create(new float[] { 1.0f, 1.0f, 1.0f }), requiresGrad: false);
     relu.Backward(gradInput);
 }
 
@@ -1452,11 +1452,11 @@ Console.WriteLine(x.Grad[2]);  // 0.0
 ```csharp
 // y = mean(relu(x * w + b))
 var x = new ReverseGradTensor<float>(
-    NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f }), requiresGrad: false);
+    NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f }), requiresGrad: false);
 var w = new ReverseGradTensor<float>(
-    NivaraColumn<float>.Create(new float[] { 0.5f, 0.5f, 0.5f }), requiresGrad: true);
+    NivaraColumn.Create(new float[] { 0.5f, 0.5f, 0.5f }), requiresGrad: true);
 var b = new ReverseGradTensor<float>(
-    NivaraColumn<float>.Create(new float[] { -1.0f, 0.0f, 1.0f }), requiresGrad: true);
+    NivaraColumn.Create(new float[] { -1.0f, 0.0f, 1.0f }), requiresGrad: true);
 
 using (GradientUtils.Grad())
 {
@@ -1499,7 +1499,7 @@ Console.WriteLine(a.Grad[3]);  // 8
 
 ```csharp
 var param = new ReverseGradTensor<float>(
-    NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f }), requiresGrad: true);
+    NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f }), requiresGrad: true);
 
 using (GradientUtils.Grad())
 {
@@ -1518,8 +1518,8 @@ var updated = SGD<float>.SgdUpdate(param, 0.1f);
 using Nivara.AutoDiff.Extensions;
 
 var frame = NivaraFrame.Create(
-    ("Age", NivaraColumn<float>.Create(new float[] { 25, 30, 35 })),
-    ("Income", NivaraColumn<float>.Create(new float[] { 50000, 70000, 90000 }))
+    ("Age", NivaraColumn.Create(new float[] { 25, 30, 35 })),
+    ("Income", NivaraColumn.Create(new float[] { 50000, 70000, 90000 }))
 );
 
 // Convert to tensors
@@ -1567,10 +1567,10 @@ class LinearModel : Module<float>
 
 // Data
 var frame = NivaraFrame.Create(
-    ("x0", NivaraColumn<float>.Create([1.0f, 2.0f, 3.0f, 4.0f])),
-    ("x1", NivaraColumn<float>.Create([2.0f, 3.0f, 4.0f, 5.0f])),
-    ("x2", NivaraColumn<float>.Create([3.0f, 4.0f, 5.0f, 6.0f])),
-    ("y", NivaraColumn<float>.Create([6.0f, 9.0f, 12.0f, 15.0f]))
+    ("x0", NivaraColumn.Create([1.0f, 2.0f, 3.0f, 4.0f])),
+    ("x1", NivaraColumn.Create([2.0f, 3.0f, 4.0f, 5.0f])),
+    ("x2", NivaraColumn.Create([3.0f, 4.0f, 5.0f, 6.0f])),
+    ("y", NivaraColumn.Create([6.0f, 9.0f, 12.0f, 15.0f]))
 ));
 
 var loader = new DataLoader<float>(
@@ -1645,7 +1645,7 @@ GradientUtils.ClipGradNorm(new[] { w, b }, maxNorm: 5.0);
 
 ```csharp
 var floatTensor = new ReverseGradTensor<float>(
-    NivaraColumn<float>.Create(new float[] { 1.5f, 2.5f }), requiresGrad: true);
+    NivaraColumn.Create(new float[] { 1.5f, 2.5f }), requiresGrad: true);
 
 var doubleTensor = floatTensor.ToDouble();
 // ReverseGradTensor<double> with values [1.5, 2.5], requiresGrad: true
@@ -1661,7 +1661,7 @@ AutoDiff is a non-nullable domain. Resolve nulls before crossing the
 nulls via `Debug.Assert`):
 
 ```csharp
-var raw = NivaraColumnFactory.CreateFromNullable(new float?[] { 1.0f, null, 3.0f });
+var raw = NivaraColumn.CreateFromNullable(new float?[] { 1.0f, null, 3.0f });
 
 // Option 1: fill nulls with a sentinel value
 var filled = raw.FillNull(0.0f);

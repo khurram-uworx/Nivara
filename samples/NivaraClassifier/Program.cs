@@ -143,8 +143,8 @@ void RunTraining(Options opt)
                 convActual[i] = testLabels[i];
             }
             var convMatrix = NivaraMetrics.ConfusionMatrixFrame(
-                NivaraColumn<int>.Create(convPredicted),
-                NivaraColumn<int>.Create(convActual));
+                NivaraColumn.Create(convPredicted),
+                NivaraColumn.Create(convActual));
             long convCorrect = 0;
             for (int r = 0; r < convMatrix.RowCount; r++)
                 convCorrect += convMatrix.GetColumn<long>("Correct")[r];
@@ -202,8 +202,8 @@ void RunTraining(Options opt)
                 gpuActual[i] = testLabels[i];
             }
             var gpuMatrix = NivaraMetrics.ConfusionMatrixFrame(
-                NivaraColumn<int>.Create(gpuPredicted),
-                NivaraColumn<int>.Create(gpuActual));
+                NivaraColumn.Create(gpuPredicted),
+                NivaraColumn.Create(gpuActual));
             long gpuCorrect = 0;
             for (int r = 0; r < gpuMatrix.RowCount; r++)
                 gpuCorrect += gpuMatrix.GetColumn<long>("Correct")[r];
@@ -283,8 +283,8 @@ void RunTraining(Options opt)
     }
 
     var accuracyMatrix = NivaraMetrics.ConfusionMatrixFrame(
-        NivaraColumn<int>.Create(predictedLabels),
-        NivaraColumn<int>.Create(actualLabels));
+        NivaraColumn.Create(predictedLabels),
+        NivaraColumn.Create(actualLabels));
     long correct = 0;
     for (int r = 0; r < accuracyMatrix.RowCount; r++)
         correct += accuracyMatrix.GetColumn<long>("Correct")[r];

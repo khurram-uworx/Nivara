@@ -66,8 +66,8 @@ internal static class RankKernel
         var rowCount = columns.Values.FirstOrDefault()?.Length ?? 0;
         if (rowCount == 0)
             return kind == RankKind.PercentRank
-                ? NivaraColumn<double>.Create(Array.Empty<double>())
-                : NivaraColumn<long>.Create(Array.Empty<long>());
+                ? NivaraColumn.Create(Array.Empty<double>())
+                : NivaraColumn.Create(Array.Empty<long>());
 
         var rankResult = new long[rowCount];
         var percentResult = new double[rowCount];

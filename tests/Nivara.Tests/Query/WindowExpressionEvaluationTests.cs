@@ -32,7 +32,7 @@ public class WindowExpressionEvaluationTests
     [Test]
     public void Evaluate_StandaloneRollingSum_ReturnsMaterializedWindow()
     {
-        var input = Input(("A", NivaraColumn<int>.Create(new[] { 1, 2, 3, 4 })));
+        var input = Input(("A", NivaraColumn.Create(new[] { 1, 2, 3, 4 })));
         var fused = new FusedExpressionEvaluator();
 
         var result = fused.Evaluate(ColumnExpressions.RollingSum(ColumnExpressions.Col("A"), 2), input);
@@ -44,7 +44,7 @@ public class WindowExpressionEvaluationTests
     [Test]
     public void Evaluate_WindowFusedIntoElementwise_SingleOuterPass()
     {
-        var input = Input(("A", NivaraColumn<int>.Create(new[] { 1, 2, 3, 4 })));
+        var input = Input(("A", NivaraColumn.Create(new[] { 1, 2, 3, 4 })));
         var fused = new FusedExpressionEvaluator();
 
         var result = fused.Evaluate(ColumnExpressions.RollingSum(ColumnExpressions.Col("A"), 2) * 2, input);
@@ -58,8 +58,8 @@ public class WindowExpressionEvaluationTests
     public void Evaluate_ComposedWindow_MixedOperandTypes_Promote()
     {
         var input = Input(
-            ("A", NivaraColumn<int>.Create(new[] { 1, 2, 3, 4 })),
-            ("B", NivaraColumn<double>.Create(new[] { 10.0, 20.0, 30.0, 40.0 })));
+            ("A", NivaraColumn.Create(new[] { 1, 2, 3, 4 })),
+            ("B", NivaraColumn.Create(new[] { 10.0, 20.0, 30.0, 40.0 })));
         var fused = new FusedExpressionEvaluator();
 
         var result = fused.Evaluate(
@@ -73,7 +73,7 @@ public class WindowExpressionEvaluationTests
     [Test]
     public void Evaluate_NestedWindows_Compose()
     {
-        var input = Input(("A", NivaraColumn<int>.Create(new[] { 1, 2, 3, 4 })));
+        var input = Input(("A", NivaraColumn.Create(new[] { 1, 2, 3, 4 })));
         var fused = new FusedExpressionEvaluator();
 
         var result = fused.Evaluate(
@@ -88,8 +88,8 @@ public class WindowExpressionEvaluationTests
     public void Evaluate_StandaloneRank_OverExpressionKeys()
     {
         var input = Input(
-            ("Dept", NivaraColumn<string>.Create(new[] { "X", "Y", "X", "Z" })),
-            ("Score", NivaraColumn<int>.Create(new[] { 1, 2, 3, 4 })));
+            ("Dept", NivaraColumn.Create(new[] { "X", "Y", "X", "Z" })),
+            ("Score", NivaraColumn.Create(new[] { 1, 2, 3, 4 })));
         var fused = new FusedExpressionEvaluator();
 
         var result = fused.Evaluate(
@@ -105,7 +105,7 @@ public class WindowExpressionEvaluationTests
     [Test]
     public void Evaluate_RowNumber_NullOrderKey_NumberedLast()
     {
-        var input = Input(("v", NivaraColumnFactory.CreateFromNullable(new int?[] { 2, null, 1, null })));
+        var input = Input(("v", NivaraColumn.CreateFromNullable(new int?[] { 2, null, 1, null })));
         var fused = new FusedExpressionEvaluator();
 
         var result = fused.Evaluate(
@@ -119,7 +119,7 @@ public class WindowExpressionEvaluationTests
     [Test]
     public void Evaluate_Shift_WithFillValue_AppliesAtBoundary()
     {
-        var input = Input(("A", NivaraColumn<int>.Create(new[] { 1, 2, 3, 4 })));
+        var input = Input(("A", NivaraColumn.Create(new[] { 1, 2, 3, 4 })));
         var fused = new FusedExpressionEvaluator();
 
         var result = fused.Evaluate(ColumnExpressions.Shift(ColumnExpressions.Col("A"), 1, -1), input);
@@ -130,7 +130,7 @@ public class WindowExpressionEvaluationTests
     [Test]
     public void Evaluate_Lead_NegatesPeriods()
     {
-        var input = Input(("A", NivaraColumn<int>.Create(new[] { 1, 2, 3, 4 })));
+        var input = Input(("A", NivaraColumn.Create(new[] { 1, 2, 3, 4 })));
         var fused = new FusedExpressionEvaluator();
 
         var result = fused.Evaluate(ColumnExpressions.Lead(ColumnExpressions.Col("A"), 2, 0), input);
@@ -141,7 +141,7 @@ public class WindowExpressionEvaluationTests
     [Test]
     public void Evaluate_RollingSum_OverNulls_PropagatesWindowSemantics()
     {
-        var input = Input(("A", NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3, 4 })));
+        var input = Input(("A", NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3, 4 })));
         var fused = new FusedExpressionEvaluator();
 
         var result = fused.Evaluate(ColumnExpressions.RollingSum(ColumnExpressions.Col("A"), 2), input);
@@ -152,7 +152,7 @@ public class WindowExpressionEvaluationTests
     [Test]
     public void Evaluate_CumulativeCount_OverSourceWithNulls_CountsValidOnly()
     {
-        var input = Input(("A", NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3, 4 })));
+        var input = Input(("A", NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3, 4 })));
         var fused = new FusedExpressionEvaluator();
 
         var result = fused.Evaluate(ColumnExpressions.CumulativeCount(ColumnExpressions.Col("A")), input);
@@ -163,7 +163,7 @@ public class WindowExpressionEvaluationTests
     [Test]
     public void Evaluate_WindowInComparison_FiltersThroughFusedPath()
     {
-        var input = Input(("A", NivaraColumn<int>.Create(new[] { 1, 2, 3, 4 })));
+        var input = Input(("A", NivaraColumn.Create(new[] { 1, 2, 3, 4 })));
         var fused = new FusedExpressionEvaluator();
 
         var result = fused.EvaluateBoolean(ColumnExpressions.RollingSum(ColumnExpressions.Col("A"), 2) > 4, input);
@@ -178,8 +178,8 @@ public class WindowExpressionEvaluationTests
     public void Evaluate_WindowNameCollidesWithUserColumn_DoesNotShadowUserColumn()
     {
         var input = Input(
-            ("A", NivaraColumn<int>.Create(new[] { 1, 2, 3, 4 })),
-            ("__window_0", NivaraColumn<int>.Create(new[] { 100, 200, 300, 400 })));
+            ("A", NivaraColumn.Create(new[] { 1, 2, 3, 4 })),
+            ("__window_0", NivaraColumn.Create(new[] { 100, 200, 300, 400 })));
         var fused = new FusedExpressionEvaluator();
 
         var result = fused.Evaluate(
@@ -193,8 +193,8 @@ public class WindowExpressionEvaluationTests
     public void Evaluate_StandaloneWindow_WithCollidingUserColumn_UsesNextName()
     {
         var input = Input(
-            ("A", NivaraColumn<int>.Create(new[] { 1, 2, 3, 4 })),
-            ("__window_0", NivaraColumn<int>.Create(new[] { 100, 200, 300, 400 })));
+            ("A", NivaraColumn.Create(new[] { 1, 2, 3, 4 })),
+            ("__window_0", NivaraColumn.Create(new[] { 100, 200, 300, 400 })));
         var fused = new FusedExpressionEvaluator();
 
         var result = fused.Evaluate(ColumnExpressions.RollingSum(ColumnExpressions.Col("A"), 2), input);
@@ -206,10 +206,10 @@ public class WindowExpressionEvaluationTests
     public void Evaluate_MultipleWindows_SkipAllCollidingSyntheticNames()
     {
         var input = Input(
-            ("A", NivaraColumn<int>.Create(new[] { 1, 2, 3, 4 })),
-            ("B", NivaraColumn<int>.Create(new[] { 10, 20, 30, 40 })),
-            ("__window_0", NivaraColumn<int>.Create(new[] { 1, 1, 1, 1 })),
-            ("__window_1", NivaraColumn<int>.Create(new[] { 2, 2, 2, 2 })));
+            ("A", NivaraColumn.Create(new[] { 1, 2, 3, 4 })),
+            ("B", NivaraColumn.Create(new[] { 10, 20, 30, 40 })),
+            ("__window_0", NivaraColumn.Create(new[] { 1, 1, 1, 1 })),
+            ("__window_1", NivaraColumn.Create(new[] { 2, 2, 2, 2 })));
         var fused = new FusedExpressionEvaluator();
 
         var result = fused.Evaluate(

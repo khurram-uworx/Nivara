@@ -10,34 +10,34 @@ public class JoinOperationTests
     private NivaraFrame CreateLeftFrame()
     {
         return NivaraFrame.Create(
-            ("Id", NivaraColumn<int>.Create(new int[] { 1, 2, 3, 4 })),
-            ("Name", NivaraColumn<string>.Create(new string[] { "Alice", "Bob", "Charlie", "David" })),
-            ("Age", NivaraColumn<int>.Create(new int[] { 25, 30, 35, 40 }))
+            ("Id", NivaraColumn.Create(new int[] { 1, 2, 3, 4 })),
+            ("Name", NivaraColumn.Create(new string[] { "Alice", "Bob", "Charlie", "David" })),
+            ("Age", NivaraColumn.Create(new int[] { 25, 30, 35, 40 }))
         );
     }
 
     private NivaraFrame CreateRightFrame()
     {
         return NivaraFrame.Create(
-            ("Id", NivaraColumn<int>.Create(new int[] { 2, 3, 4, 5 })),
-            ("Department", NivaraColumn<string>.Create(new string[] { "HR", "IT", "Finance", "Marketing" })),
-            ("Salary", NivaraColumn<decimal>.Create(new decimal[] { 50000m, 60000m, 70000m, 80000m }))
+            ("Id", NivaraColumn.Create(new int[] { 2, 3, 4, 5 })),
+            ("Department", NivaraColumn.Create(new string[] { "HR", "IT", "Finance", "Marketing" })),
+            ("Salary", NivaraColumn.Create(new decimal[] { 50000m, 60000m, 70000m, 80000m }))
         );
     }
 
     private NivaraFrame CreateLeftFrameWithNulls()
     {
         return NivaraFrame.Create(
-            ("Id", NivaraColumnFactory.CreateFromNullable(new int?[] { 1, 2, null, 4 })),
-            ("Name", NivaraColumn<string>.Create(new string?[] { "Alice", "Bob", null, "David" }!))
+            ("Id", NivaraColumn.CreateFromNullable(new int?[] { 1, 2, null, 4 })),
+            ("Name", NivaraColumn.Create(new string?[] { "Alice", "Bob", null, "David" }!))
         );
     }
 
     private NivaraFrame CreateRightFrameWithNulls()
     {
         return NivaraFrame.Create(
-            ("Id", NivaraColumnFactory.CreateFromNullable(new int?[] { 2, null, 4, 5 })),
-            ("Department", NivaraColumn<string>.Create(new string?[] { "HR", null, "Finance", "Marketing" }!))
+            ("Id", NivaraColumn.CreateFromNullable(new int?[] { 2, null, 4, 5 })),
+            ("Department", NivaraColumn.Create(new string?[] { "HR", null, "Finance", "Marketing" }!))
         );
     }
 
@@ -160,13 +160,13 @@ public class JoinOperationTests
     {
         // Arrange
         var left = NivaraFrame.Create(
-            ("LeftId", NivaraColumn<int>.Create(new int[] { 1, 2, 3 })),
-            ("Name", NivaraColumn<string>.Create(new string[] { "Alice", "Bob", "Charlie" }))
+            ("LeftId", NivaraColumn.Create(new int[] { 1, 2, 3 })),
+            ("Name", NivaraColumn.Create(new string[] { "Alice", "Bob", "Charlie" }))
         );
 
         var right = NivaraFrame.Create(
-            ("RightId", NivaraColumn<int>.Create(new int[] { 2, 3, 4 })),
-            ("Department", NivaraColumn<string>.Create(new string[] { "HR", "IT", "Finance" }))
+            ("RightId", NivaraColumn.Create(new int[] { 2, 3, 4 })),
+            ("Department", NivaraColumn.Create(new string[] { "HR", "IT", "Finance" }))
         );
 
         // Act
@@ -190,13 +190,13 @@ public class JoinOperationTests
     {
         // Arrange
         var left = NivaraFrame.Create(
-            ("Id", NivaraColumn<int>.Create(new int[] { 1, 2 })),
-            ("Value", NivaraColumn<string>.Create(new string[] { "A", "B" }))
+            ("Id", NivaraColumn.Create(new int[] { 1, 2 })),
+            ("Value", NivaraColumn.Create(new string[] { "A", "B" }))
         );
 
         var right = NivaraFrame.Create(
-            ("Id", NivaraColumn<int>.Create(new int[] { 1, 2 })),
-            ("Value", NivaraColumn<string>.Create(new string[] { "X", "Y" }))
+            ("Id", NivaraColumn.Create(new int[] { 1, 2 })),
+            ("Value", NivaraColumn.Create(new string[] { "X", "Y" }))
         );
 
         // Act - using suffix disambiguation (default)
@@ -249,8 +249,8 @@ public class JoinOperationTests
         // Arrange
         var left = CreateLeftFrame();
         var right = NivaraFrame.Create(
-            ("Id", NivaraColumn<int>.Create(Array.Empty<int>())),
-            ("Department", NivaraColumn<string>.Create(Array.Empty<string>()))
+            ("Id", NivaraColumn.Create(Array.Empty<int>())),
+            ("Department", NivaraColumn.Create(Array.Empty<string>()))
         );
 
         // Act
@@ -266,13 +266,13 @@ public class JoinOperationTests
     {
         // Arrange
         var left = NivaraFrame.Create(
-            ("Id", NivaraColumn<int>.Create(new int[] { 1, 2, 3 })),
-            ("Name", NivaraColumn<string>.Create(new string[] { "Alice", "Bob", "Charlie" }))
+            ("Id", NivaraColumn.Create(new int[] { 1, 2, 3 })),
+            ("Name", NivaraColumn.Create(new string[] { "Alice", "Bob", "Charlie" }))
         );
 
         var right = NivaraFrame.Create(
-            ("Id", NivaraColumn<string>.Create(new string[] { "A", "B", "C" })),
-            ("Department", NivaraColumn<string>.Create(new string[] { "HR", "IT", "Finance" }))
+            ("Id", NivaraColumn.Create(new string[] { "A", "B", "C" })),
+            ("Department", NivaraColumn.Create(new string[] { "HR", "IT", "Finance" }))
         );
 
         // Act & Assert
@@ -297,13 +297,13 @@ public class JoinOperationTests
     {
         // Arrange
         var left = NivaraFrame.Create(
-            ("Id", NivaraColumn<int>.Create(new int[] { 1, 2 })),
-            ("Value", NivaraColumn<string>.Create(new string[] { "A", "B" }))
+            ("Id", NivaraColumn.Create(new int[] { 1, 2 })),
+            ("Value", NivaraColumn.Create(new string[] { "A", "B" }))
         );
 
         var right = NivaraFrame.Create(
-            ("Id", NivaraColumn<int>.Create(new int[] { 1, 2 })),
-            ("Value", NivaraColumn<string>.Create(new string[] { "X", "Y" }))
+            ("Id", NivaraColumn.Create(new int[] { 1, 2 })),
+            ("Value", NivaraColumn.Create(new string[] { "X", "Y" }))
         );
 
         // Act
@@ -321,13 +321,13 @@ public class JoinOperationTests
     {
         // Arrange
         var left = NivaraFrame.Create(
-            ("Id", NivaraColumn<int>.Create(new int[] { 1, 2 })),
-            ("Value", NivaraColumn<string>.Create(new string[] { "A", "B" }))
+            ("Id", NivaraColumn.Create(new int[] { 1, 2 })),
+            ("Value", NivaraColumn.Create(new string[] { "A", "B" }))
         );
 
         var right = NivaraFrame.Create(
-            ("Id", NivaraColumn<int>.Create(new int[] { 1, 2 })),
-            ("Value", NivaraColumn<string>.Create(new string[] { "X", "Y" }))
+            ("Id", NivaraColumn.Create(new int[] { 1, 2 })),
+            ("Value", NivaraColumn.Create(new string[] { "X", "Y" }))
         );
 
         // Act & Assert
@@ -340,13 +340,13 @@ public class JoinOperationTests
     public void FullOuterJoin_WithHalfKeyColumn_ProducesTypedCoalescedKey()
     {
         var left = NivaraFrame.Create(
-            ("Id", NivaraColumn<Half>.Create(new Half[] { (Half)1.5, (Half)2.5 })),
-            ("Value", NivaraColumn<string>.Create(new string[] { "A", "B" }))
+            ("Id", NivaraColumn.Create(new Half[] { (Half)1.5, (Half)2.5 })),
+            ("Value", NivaraColumn.Create(new string[] { "A", "B" }))
         );
 
         var right = NivaraFrame.Create(
-            ("Id", NivaraColumn<Half>.Create(new Half[] { (Half)2.5, (Half)3.5 })),
-            ("Value", NivaraColumn<string>.Create(new string[] { "X", "Y" }))
+            ("Id", NivaraColumn.Create(new Half[] { (Half)2.5, (Half)3.5 })),
+            ("Value", NivaraColumn.Create(new string[] { "X", "Y" }))
         );
 
         var result = left.Join(right, JoinType.FullOuter, "Id");
@@ -364,13 +364,13 @@ public class JoinOperationTests
     public void FullOuterJoin_WithNIntKeyColumn_ProducesTypedCoalescedKey()
     {
         var left = NivaraFrame.Create(
-            ("Id", NivaraColumn<nint>.Create(new nint[] { 1, 2 })),
-            ("Value", NivaraColumn<string>.Create(new string[] { "A", "B" }))
+            ("Id", NivaraColumn.Create(new nint[] { 1, 2 })),
+            ("Value", NivaraColumn.Create(new string[] { "A", "B" }))
         );
 
         var right = NivaraFrame.Create(
-            ("Id", NivaraColumn<nint>.Create(new nint[] { 2, 3 })),
-            ("Value", NivaraColumn<string>.Create(new string[] { "X", "Y" }))
+            ("Id", NivaraColumn.Create(new nint[] { 2, 3 })),
+            ("Value", NivaraColumn.Create(new string[] { "X", "Y" }))
         );
 
         var result = left.Join(right, JoinType.FullOuter, "Id");
@@ -384,13 +384,13 @@ public class JoinOperationTests
     public void LeftJoin_WithUIntRightValueColumn_ProducesTypedGatheredColumn()
     {
         var left = NivaraFrame.Create(
-            ("Id", NivaraColumn<int>.Create(new int[] { 1, 2, 3 })),
-            ("Name", NivaraColumn<string>.Create(new string[] { "A", "B", "C" }))
+            ("Id", NivaraColumn.Create(new int[] { 1, 2, 3 })),
+            ("Name", NivaraColumn.Create(new string[] { "A", "B", "C" }))
         );
 
         var right = NivaraFrame.Create(
-            ("Id", NivaraColumn<int>.Create(new int[] { 1, 3 })),
-            ("Score", NivaraColumn<uint>.Create(new uint[] { 10, 30 }))
+            ("Id", NivaraColumn.Create(new int[] { 1, 3 })),
+            ("Score", NivaraColumn.Create(new uint[] { 10, 30 }))
         );
 
         var result = left.Join(right, JoinType.Left, "Id");
@@ -407,13 +407,13 @@ public class JoinOperationTests
     public void LeftJoin_WithHalfRightValueColumn_ProducesTypedGatheredColumn()
     {
         var left = NivaraFrame.Create(
-            ("Id", NivaraColumn<int>.Create(new int[] { 1, 2, 3 })),
-            ("Name", NivaraColumn<string>.Create(new string[] { "A", "B", "C" }))
+            ("Id", NivaraColumn.Create(new int[] { 1, 2, 3 })),
+            ("Name", NivaraColumn.Create(new string[] { "A", "B", "C" }))
         );
 
         var right = NivaraFrame.Create(
-            ("Id", NivaraColumn<int>.Create(new int[] { 1, 3 })),
-            ("Score", NivaraColumn<Half>.Create(new Half[] { (Half)1.5, (Half)3.5 }))
+            ("Id", NivaraColumn.Create(new int[] { 1, 3 })),
+            ("Score", NivaraColumn.Create(new Half[] { (Half)1.5, (Half)3.5 }))
         );
 
         var result = left.Join(right, JoinType.Left, "Id");

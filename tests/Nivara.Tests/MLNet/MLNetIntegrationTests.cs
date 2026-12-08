@@ -85,7 +85,7 @@ public class MLNetIntegrationTests
         var testData = new[] { 1.0f, 2.5f, -3.7f, 0.0f, 42.1f };
 
         // Create a NivaraSeries from the data
-        var originalSeries = NivaraSeries<float>.Create(testData);
+        var originalSeries = NivaraSeries.Create(testData);
 
         // Convert to ML.NET tensor
         var mlNetTensor = originalSeries.ToMLNetTensor();
@@ -111,8 +111,8 @@ public class MLNetIntegrationTests
         var col2Data = new[] { 10.0f, 20.0f, 30.0f, 40.0f, 50.0f };
 
         // Create NivaraFrame
-        var col1 = NivaraColumn<float>.Create(col1Data);
-        var col2 = NivaraColumn<float>.Create(col2Data);
+        var col1 = NivaraColumn.Create(col1Data);
+        var col2 = NivaraColumn.Create(col2Data);
         var originalFrame = NivaraFrame.Create(
             ("Col1", col1),
             ("Col2", col2)
@@ -150,8 +150,8 @@ public class MLNetIntegrationTests
         var data2 = new[] { 4.0f, 5.0f, 6.0f };
 
         // Create NivaraFrame with feature columns
-        var col1 = NivaraColumn<float>.Create(data1);
-        var col2 = NivaraColumn<float>.Create(data2);
+        var col1 = NivaraColumn.Create(data1);
+        var col2 = NivaraColumn.Create(data2);
         var frame = NivaraFrame.Create(
             ("Feature1", col1),
             ("Feature2", col2)
@@ -214,7 +214,7 @@ public class MLNetIntegrationTests
         var columns = new List<(string Name, IColumn Column)>();
         for (int i = 0; i < rowData.Length; i++)
         {
-            var col = NivaraColumn<float>.Create(new[] { rowData[i] });
+            var col = NivaraColumn.Create(new[] { rowData[i] });
             columns.Add(($"Col_{i}", col));
         }
         var frame = new NivaraFrame(columns);
@@ -253,7 +253,7 @@ public class MLNetIntegrationTests
     {
         // Create test data
         var data = Enumerable.Range(1, 100).Select(i => (float)i).ToArray();
-        var col = NivaraColumn<float>.Create(data);
+        var col = NivaraColumn.Create(data);
         var frame = NivaraFrame.Create(("Values", col));
 
         // Split the data
@@ -297,9 +297,9 @@ public class MLNetIntegrationTests
     public void ToMLNetBatchTensors_ConvertsSeriesToVBuffers()
     {
         // Create test series
-        var series1 = NivaraSeries<float>.Create(new float[] { 1.0f, 2.0f, 3.0f });
-        var series2 = NivaraSeries<float>.Create(new float[] { 4.0f, 5.0f, 6.0f });
-        var series3 = NivaraSeries<float>.Create(new float[] { 7.0f, 8.0f, 9.0f });
+        var series1 = NivaraSeries.Create(new float[] { 1.0f, 2.0f, 3.0f });
+        var series2 = NivaraSeries.Create(new float[] { 4.0f, 5.0f, 6.0f });
+        var series3 = NivaraSeries.Create(new float[] { 7.0f, 8.0f, 9.0f });
         var seriesList = new[] { series1, series2, series3 };
 
         // Convert to VBuffers
@@ -419,8 +419,8 @@ public class MLNetIntegrationTests
     public void VBufferRoundTrip_PreservesData()
     {
         // Create original series with various numeric types
-        var floatSeries1 = NivaraSeries<float>.Create(new float[] { 1.1f, 2.2f, 3.3f });
-        var floatSeries2 = NivaraSeries<float>.Create(new float[] { -1.5f, 0.0f, 42.7f });
+        var floatSeries1 = NivaraSeries.Create(new float[] { 1.1f, 2.2f, 3.3f });
+        var floatSeries2 = NivaraSeries.Create(new float[] { -1.5f, 0.0f, 42.7f });
         var originalSeries = new[] { floatSeries1, floatSeries2 };
 
         // Round trip: Series -> VBuffer -> Series
@@ -448,7 +448,7 @@ public class MLNetIntegrationTests
     public void VBufferRoundTrip_WorksWithDifferentNumericTypes()
     {
         // Test with double type
-        var doubleSeries = NivaraSeries<double>.Create(new double[] { 1.123456789, -2.987654321, 0.0 });
+        var doubleSeries = NivaraSeries.Create(new double[] { 1.123456789, -2.987654321, 0.0 });
         var doubleSeriesArray = new[] { doubleSeries };
 
         var doubleVBuffers = doubleSeriesArray.ToMLNetBatchTensors();
@@ -463,7 +463,7 @@ public class MLNetIntegrationTests
         }
 
         // Test with int type
-        var intSeries = NivaraSeries<int>.Create(new int[] { -100, 0, 42, 1000 });
+        var intSeries = NivaraSeries.Create(new int[] { -100, 0, 42, 1000 });
         var intSeriesArray = new[] { intSeries };
 
         var intVBuffers = intSeriesArray.ToMLNetBatchTensors();
@@ -483,7 +483,7 @@ public class MLNetIntegrationTests
     {
         // Create a series with 12 elements
         var data = Enumerable.Range(1, 12).Select(i => (float)i).ToArray();
-        using var series = NivaraSeries<float>.Create(data);
+        using var series = NivaraSeries.Create(data);
 
         // Reshape to 3x4 tensor
         var tensor = series.ReshapeToTensor(3, 4);
@@ -513,7 +513,7 @@ public class MLNetIntegrationTests
     [Test]
     public void ReshapeToTensor_ThrowsOnDimensionMismatch()
     {
-        using var series = NivaraSeries<float>.Create(new float[] { 1f, 2f, 3f, 4f, 5f });
+        using var series = NivaraSeries.Create(new float[] { 1f, 2f, 3f, 4f, 5f });
 
         // Try to reshape 5 elements into 2x3 (6 elements) - should fail
         Assert.Throws<ArgumentException>(() => series.ReshapeToTensor(2, 3));
@@ -546,7 +546,7 @@ public class MLNetIntegrationTests
     {
         // Create original series
         var originalData = new double[] { 1.1, 2.2, 3.3, 4.4, 5.5, 6.6, 7.7, 8.8 };
-        using var originalSeries = NivaraSeries<double>.Create(originalData);
+        using var originalSeries = NivaraSeries.Create(originalData);
 
         // Round trip: Series -> Tensor -> Series
         var tensor = originalSeries.ReshapeToTensor(2, 4);

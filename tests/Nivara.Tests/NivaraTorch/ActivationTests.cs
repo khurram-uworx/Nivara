@@ -182,7 +182,7 @@ public class ActivationTests
 
         var output = ReverseGradOperations.Gelu(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(Enumerable.Repeat(1f, output.Length).ToArray()),
+            NivaraColumn.Create(Enumerable.Repeat(1f, output.Length).ToArray()),
             requiresGrad: false);
         gradOutput.Reshape(output.Shape);
 
@@ -221,7 +221,7 @@ public class ActivationTests
 
         var output = ReverseGradOperations.GeluExact(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(Enumerable.Repeat(1f, output.Length).ToArray()),
+            NivaraColumn.Create(Enumerable.Repeat(1f, output.Length).ToArray()),
             requiresGrad: false);
         gradOutput.Reshape(output.Shape);
 
@@ -264,7 +264,7 @@ public class ActivationTests
         var input = ReverseGradTensor<float>.FromArray(testValues, requiresGrad: true);
         var output = ReverseGradOperations.GeluExact(input);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(Enumerable.Repeat(1f, output.Length).ToArray()),
+            NivaraColumn.Create(Enumerable.Repeat(1f, output.Length).ToArray()),
             requiresGrad: false);
         gradOutput.Reshape(output.Shape);
 

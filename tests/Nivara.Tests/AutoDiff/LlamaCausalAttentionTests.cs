@@ -275,7 +275,7 @@ public class LlamaCausalAttentionTests
         var rnd = new Random(4);
         for (int i = 0; i < kvLen * kvWidth; i++) { kCache[i] = (float)(rnd.NextDouble() * 2 - 1); vCache[i] = (float)(rnd.NextDouble() * 2 - 1); }
 
-        var input = new ReverseGradTensor<float>(NivaraColumn<float>.Create(new float[hidden]), requiresGrad: false);
+        var input = new ReverseGradTensor<float>(NivaraColumn.Create(new float[hidden]), requiresGrad: false);
         input.Reshape(1, hidden);
         var output = attn.ForwardCached(input, kvLen, kCache, vCache, kvLen);
 

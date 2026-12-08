@@ -28,7 +28,7 @@ public class NivaraSeriesAggregateTests
     public void Sum_IntegerValues_ReturnsCorrectSum(int[] values, int expected)
     {
         // Arrange
-        var column = NivaraColumn<int>.Create(values);
+        var column = NivaraColumn.Create(values);
 
         // Act
         var result = column.Sum();
@@ -49,7 +49,7 @@ public class NivaraSeriesAggregateTests
     public void Sum_FloatValues_ReturnsCorrectSum(float[] values, float expected)
     {
         // Arrange
-        var column = NivaraColumn<float>.Create(values);
+        var column = NivaraColumn.Create(values);
 
         // Act
         var result = column.Sum();
@@ -70,7 +70,7 @@ public class NivaraSeriesAggregateTests
     public void Sum_DoubleValues_ReturnsCorrectSum(double[] values, double expected)
     {
         // Arrange
-        var column = NivaraColumn<double>.Create(values);
+        var column = NivaraColumn.Create(values);
 
         // Act
         var result = column.Sum();
@@ -90,7 +90,7 @@ public class NivaraSeriesAggregateTests
     {
         // Arrange
         var nullableData = new int?[] { 1, null, 3, null, 5 };
-        var column = NivaraColumnFactory.CreateFromNullable(nullableData);
+        var column = NivaraColumn.CreateFromNullable(nullableData);
 
         // Act
         var result = column.Sum();
@@ -109,7 +109,7 @@ public class NivaraSeriesAggregateTests
     public void Sum_EmptyColumn_ThrowsInvalidOperationException()
     {
         // Arrange
-        var column = NivaraColumn<int>.Create(Array.Empty<int>());
+        var column = NivaraColumn.Create(Array.Empty<int>());
 
         // Act & Assert
         var ex = Assert.Throws<InvalidOperationException>(() => column.Sum());
@@ -127,7 +127,7 @@ public class NivaraSeriesAggregateTests
     {
         // Arrange
         var nullableData = new int?[] { null, null, null };
-        var column = NivaraColumnFactory.CreateFromNullable(nullableData);
+        var column = NivaraColumn.CreateFromNullable(nullableData);
 
         // Act
         var result = column.Sum();
@@ -153,7 +153,7 @@ public class NivaraSeriesAggregateTests
     public void Average_IntegerValues_ReturnsCorrectAverage(int[] values, int expected)
     {
         // Arrange
-        var series = NivaraSeries<int>.Create(values);
+        var series = NivaraSeries.Create(values);
 
         // Act
         var result = series.Average();
@@ -173,7 +173,7 @@ public class NivaraSeriesAggregateTests
     public void Average_FloatValues_ReturnsCorrectAverage(float[] values, float expected)
     {
         // Arrange
-        var series = NivaraSeries<float>.Create(values);
+        var series = NivaraSeries.Create(values);
 
         // Act
         var result = series.Average();
@@ -193,7 +193,7 @@ public class NivaraSeriesAggregateTests
     {
         // Arrange
         var nullableData = new int?[] { 2, null, 4, null, 6 };
-        var column = NivaraColumnFactory.CreateFromNullable(nullableData);
+        var column = NivaraColumn.CreateFromNullable(nullableData);
         var series = new NivaraSeries<int>(column);
 
         // Act
@@ -213,7 +213,7 @@ public class NivaraSeriesAggregateTests
     public void Average_CharValues_ReturnsCorrectAverage()
     {
         // Arrange
-        var series = NivaraSeries<char>.Create(new[] { (char)2, (char)4, (char)6 });
+        var series = NivaraSeries.Create(new[] { (char)2, (char)4, (char)6 });
 
         // Act
         var result = series.Average();
@@ -233,7 +233,7 @@ public class NivaraSeriesAggregateTests
     public void Average_HalfValues_ReturnsCorrectAverage()
     {
         // Arrange
-        var series = NivaraSeries<Half>.Create(new[] { (Half)1.5, (Half)2.5, (Half)3.5 });
+        var series = NivaraSeries.Create(new[] { (Half)1.5, (Half)2.5, (Half)3.5 });
 
         // Act
         var result = series.Average();
@@ -247,7 +247,7 @@ public class NivaraSeriesAggregateTests
     public void Average_NIntValues_ReturnsCorrectAverage()
     {
         // Arrange
-        var series = NivaraSeries<nint>.Create(new nint[] { 2, 4, 6 });
+        var series = NivaraSeries.Create(new nint[] { 2, 4, 6 });
 
         // Act
         var result = series.Average();
@@ -261,7 +261,7 @@ public class NivaraSeriesAggregateTests
     public void Average_NUIntValues_ReturnsCorrectAverage()
     {
         // Arrange
-        var series = NivaraSeries<nuint>.Create(new nuint[] { 2, 4, 6 });
+        var series = NivaraSeries.Create(new nuint[] { 2, 4, 6 });
 
         // Act
         var result = series.Average();
@@ -275,7 +275,7 @@ public class NivaraSeriesAggregateTests
     public void Average_Int128Values_ReturnsCorrectAverage()
     {
         // Arrange
-        var series = NivaraSeries<Int128>.Create(new Int128[] { 2, 4, 6 });
+        var series = NivaraSeries.Create(new Int128[] { 2, 4, 6 });
 
         // Act
         var result = series.Average();
@@ -289,7 +289,7 @@ public class NivaraSeriesAggregateTests
     public void Average_UInt128Values_ReturnsCorrectAverage()
     {
         // Arrange
-        var series = NivaraSeries<UInt128>.Create(new UInt128[] { 2, 4, 6 });
+        var series = NivaraSeries.Create(new UInt128[] { 2, 4, 6 });
 
         // Act
         var result = series.Average();
@@ -303,7 +303,7 @@ public class NivaraSeriesAggregateTests
     public void Average_Int128WithNulls_ReturnsValidAverage()
     {
         // Arrange
-        var column = NivaraColumnFactory.CreateFromNullable(new Int128?[] { 2, null, 4, null, 6 });
+        var column = NivaraColumn.CreateFromNullable(new Int128?[] { 2, null, 4, null, 6 });
         var series = new NivaraSeries<Int128>(column);
 
         // Act
@@ -330,7 +330,7 @@ public class NivaraSeriesAggregateTests
     public void Min_IntegerValues_ReturnsCorrectMin(int[] values, int expected)
     {
         // Arrange
-        var column = NivaraColumn<int>.Create(values);
+        var column = NivaraColumn.Create(values);
 
         // Act
         var result = column.Min();
@@ -350,7 +350,7 @@ public class NivaraSeriesAggregateTests
     public void Min_FloatValues_ReturnsCorrectMin(float[] values, float expected)
     {
         // Arrange
-        var column = NivaraColumn<float>.Create(values);
+        var column = NivaraColumn.Create(values);
 
         // Act
         var result = column.Min();
@@ -376,7 +376,7 @@ public class NivaraSeriesAggregateTests
     public void Max_IntegerValues_ReturnsCorrectMax(int[] values, int expected)
     {
         // Arrange
-        var column = NivaraColumn<int>.Create(values);
+        var column = NivaraColumn.Create(values);
 
         // Act
         var result = column.Max();
@@ -396,7 +396,7 @@ public class NivaraSeriesAggregateTests
     public void Max_DoubleValues_ReturnsCorrectMax(double[] values, double expected)
     {
         // Arrange
-        var column = NivaraColumn<double>.Create(values);
+        var column = NivaraColumn.Create(values);
 
         // Act
         var result = column.Max();
@@ -416,7 +416,7 @@ public class NivaraSeriesAggregateTests
     {
         // Arrange
         var nullableData = new int?[] { 2, null, 8, null, 5 };
-        var column = NivaraColumnFactory.CreateFromNullable(nullableData);
+        var column = NivaraColumn.CreateFromNullable(nullableData);
 
         // Act
         var result = column.Max();
@@ -452,9 +452,9 @@ public class NivaraSeriesAggregateTests
     static void verifyIntegerAggregate<T>(T[] values, T expectedSum, T expectedMin, T expectedMax)
         where T : unmanaged, INumber<T>
     {
-        Assert.That(NivaraColumn<T>.Create(values).Sum(), Is.EqualTo(expectedSum));
-        Assert.That(NivaraColumn<T>.Create(values).Min(), Is.EqualTo(expectedMin));
-        Assert.That(NivaraColumn<T>.Create(values).Max(), Is.EqualTo(expectedMax));
+        Assert.That(NivaraColumn.Create(values).Sum(), Is.EqualTo(expectedSum));
+        Assert.That(NivaraColumn.Create(values).Min(), Is.EqualTo(expectedMin));
+        Assert.That(NivaraColumn.Create(values).Max(), Is.EqualTo(expectedMax));
     }
 
     #endregion
@@ -469,7 +469,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Sum computation")]
     public void Sum_IntegerSeries_ReturnsCorrectSum()
     {
-        var series = NivaraSeries<int>.Create(new[] { 1, 2, 3, 4, 5 });
+        var series = NivaraSeries.Create(new[] { 1, 2, 3, 4, 5 });
         Assert.That(series.Sum(), Is.EqualTo(15));
     }
 
@@ -477,7 +477,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Sum computation with vectorization")]
     public void Sum_FloatSeries_ReturnsCorrectSum()
     {
-        var series = NivaraSeries<float>.Create(new[] { 1.5f, 2.5f, 3.0f });
+        var series = NivaraSeries.Create(new[] { 1.5f, 2.5f, 3.0f });
         Assert.That(series.Sum(), Is.EqualTo(7.0f).Within(0.0001f));
     }
 
@@ -485,7 +485,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Sum with null handling")]
     public void Sum_Series_WithNullValues_ReturnsValidSum()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3, null, 5 });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3, null, 5 });
         using var series = new NivaraSeries<int>(column);
 
         Assert.That(series.Sum(), Is.EqualTo(9)); // 1 + 3 + 5
@@ -495,7 +495,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Sum error handling")]
     public void Sum_EmptySeries_ThrowsInvalidOperationException()
     {
-        using var series = NivaraSeries<int>.Create(Array.Empty<int>());
+        using var series = NivaraSeries.Create(Array.Empty<int>());
 
         var ex = Assert.Throws<InvalidOperationException>(() => series.Sum());
         Assert.That(ex.Message, Does.Contain("Cannot compute Sum of empty series"));
@@ -505,7 +505,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Sum with null handling")]
     public void Sum_AllNullSeries_ReturnsZero()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { null, null, null });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { null, null, null });
         using var series = new NivaraSeries<int>(column);
 
         Assert.That(series.Sum(), Is.EqualTo(0));
@@ -520,11 +520,11 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Sum on extended numeric domain")]
     public void Sum_ExtendedDomain_ReturnsCorrectSum()
     {
-        Assert.That(NivaraSeries<Half>.Create(new[] { (Half)1.5, (Half)2.5 }).Sum(), Is.EqualTo((Half)4.0));
-        Assert.That(NivaraSeries<nint>.Create(new nint[] { 2, 4, 6 }).Sum(), Is.EqualTo((nint)12));
-        Assert.That(NivaraSeries<nuint>.Create(new nuint[] { 2, 4, 6 }).Sum(), Is.EqualTo((nuint)12));
-        Assert.That(NivaraSeries<Int128>.Create(new Int128[] { 2, 4, 6 }).Sum(), Is.EqualTo((Int128)12));
-        Assert.That(NivaraSeries<UInt128>.Create(new UInt128[] { 2, 4, 6 }).Sum(), Is.EqualTo((UInt128)12));
+        Assert.That(NivaraSeries.Create(new[] { (Half)1.5, (Half)2.5 }).Sum(), Is.EqualTo((Half)4.0));
+        Assert.That(NivaraSeries.Create(new nint[] { 2, 4, 6 }).Sum(), Is.EqualTo((nint)12));
+        Assert.That(NivaraSeries.Create(new nuint[] { 2, 4, 6 }).Sum(), Is.EqualTo((nuint)12));
+        Assert.That(NivaraSeries.Create(new Int128[] { 2, 4, 6 }).Sum(), Is.EqualTo((Int128)12));
+        Assert.That(NivaraSeries.Create(new UInt128[] { 2, 4, 6 }).Sum(), Is.EqualTo((UInt128)12));
     }
 
     /// <summary>
@@ -535,7 +535,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Min computation")]
     public void Min_IntegerSeries_ReturnsCorrectMin()
     {
-        var series = NivaraSeries<int>.Create(new[] { 5, 2, 8, 1, 9 });
+        var series = NivaraSeries.Create(new[] { 5, 2, 8, 1, 9 });
         Assert.That(series.Min(), Is.EqualTo(1));
     }
 
@@ -543,7 +543,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Max computation")]
     public void Max_IntegerSeries_ReturnsCorrectMax()
     {
-        var series = NivaraSeries<int>.Create(new[] { 5, 2, 8, 1, 9 });
+        var series = NivaraSeries.Create(new[] { 5, 2, 8, 1, 9 });
         Assert.That(series.Max(), Is.EqualTo(9));
     }
 
@@ -551,7 +551,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Min/Max with null handling")]
     public void MinMax_Series_WithNullValues_ReturnsValidExtremes()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { 2, null, 8, null, 5 });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { 2, null, 8, null, 5 });
         using var series = new NivaraSeries<int>(column);
 
         Assert.That(series.Min(), Is.EqualTo(2));
@@ -562,7 +562,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Min/Max error handling")]
     public void MinMax_EmptySeries_ThrowsInvalidOperationException()
     {
-        using var series = NivaraSeries<int>.Create(Array.Empty<int>());
+        using var series = NivaraSeries.Create(Array.Empty<int>());
 
         var minEx = Assert.Throws<InvalidOperationException>(() => series.Min());
         var maxEx = Assert.Throws<InvalidOperationException>(() => series.Max());
@@ -574,7 +574,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Min/Max error handling")]
     public void MinMax_AllNullSeries_ThrowsInvalidOperationException()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { null, null, null });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { null, null, null });
         using var series = new NivaraSeries<int>(column);
 
         var minEx = Assert.Throws<InvalidOperationException>(() => series.Min());
@@ -587,10 +587,10 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Sum/Min/Max on extended numeric domain")]
     public void MinMax_ExtendedDomain_ReturnsCorrectExtremes()
     {
-        Assert.That(NivaraSeries<Half>.Create(new[] { (Half)3.5, (Half)1.5 }).Min(), Is.EqualTo((Half)1.5));
-        Assert.That(NivaraSeries<Half>.Create(new[] { (Half)3.5, (Half)1.5 }).Max(), Is.EqualTo((Half)3.5));
-        Assert.That(NivaraSeries<Int128>.Create(new Int128[] { 3, 1, 2 }).Min(), Is.EqualTo((Int128)1));
-        Assert.That(NivaraSeries<UInt128>.Create(new UInt128[] { 3, 1, 2 }).Max(), Is.EqualTo((UInt128)3));
+        Assert.That(NivaraSeries.Create(new[] { (Half)3.5, (Half)1.5 }).Min(), Is.EqualTo((Half)1.5));
+        Assert.That(NivaraSeries.Create(new[] { (Half)3.5, (Half)1.5 }).Max(), Is.EqualTo((Half)3.5));
+        Assert.That(NivaraSeries.Create(new Int128[] { 3, 1, 2 }).Min(), Is.EqualTo((Int128)1));
+        Assert.That(NivaraSeries.Create(new UInt128[] { 3, 1, 2 }).Max(), Is.EqualTo((UInt128)3));
     }
 
     /// <summary>
@@ -601,7 +601,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Aggregate type validation")]
     public void Aggregates_NonNumericSeries_ThrowsInvalidOperationException()
     {
-        using var series = NivaraSeries<string>.Create(new[] { "a", "b" });
+        using var series = NivaraSeries.Create(new[] { "a", "b" });
 
         var sumEx = Assert.Throws<InvalidOperationException>(() => series.Sum());
         var minEx = Assert.Throws<InvalidOperationException>(() => series.Min());
@@ -625,7 +625,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Quantile computation")]
     public void Quantile_IntegerSeries_ReturnsCorrectQuantile()
     {
-        using var series = NivaraSeries<int>.Create(new[] { 1, 2, 3, 4 });
+        using var series = NivaraSeries.Create(new[] { 1, 2, 3, 4 });
 
         Assert.That(series.Quantile(0.5), Is.EqualTo(2.5).Within(1e-9));
     }
@@ -634,7 +634,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Quantile computation")]
     public void Quantile_HighQuantile_InterpolatesLinearly()
     {
-        using var series = NivaraSeries<int>.Create(new[] { 10, 20, 30, 40, 50 });
+        using var series = NivaraSeries.Create(new[] { 10, 20, 30, 40, 50 });
 
         Assert.That(series.Quantile(0.9), Is.EqualTo(46.0).Within(1e-9));
     }
@@ -643,7 +643,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Quantile computation")]
     public void Quantile_MinMaxQuantile_ReturnsExtremes()
     {
-        using var series = NivaraSeries<int>.Create(new[] { 3, 9, 6 });
+        using var series = NivaraSeries.Create(new[] { 3, 9, 6 });
 
         Assert.That(series.Quantile(0.0), Is.EqualTo(3.0));
         Assert.That(series.Quantile(1.0), Is.EqualTo(9.0));
@@ -653,7 +653,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Quantile with null handling")]
     public void Quantile_WithNullValues_IgnoresNulls()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new double?[] { 5, null, 3, 1, 4 });
+        var column = NivaraColumn.CreateFromNullable(new double?[] { 5, null, 3, 1, 4 });
         using var series = new NivaraSeries<double>(column);
 
         Assert.That(series.Quantile(0.25), Is.EqualTo(2.5).Within(1e-9));
@@ -663,7 +663,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Quantile error handling")]
     public void Quantile_InvalidQuantile_ThrowsArgumentOutOfRangeException()
     {
-        using var series = NivaraSeries<int>.Create(new[] { 1, 2, 3 });
+        using var series = NivaraSeries.Create(new[] { 1, 2, 3 });
 
         Assert.Throws<ArgumentOutOfRangeException>(() => series.Quantile(-0.1));
         Assert.Throws<ArgumentOutOfRangeException>(() => series.Quantile(1.5));
@@ -674,7 +674,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Quantile error handling")]
     public void Quantile_EmptySeries_ThrowsInvalidOperationException()
     {
-        using var series = NivaraSeries<int>.Create(Array.Empty<int>());
+        using var series = NivaraSeries.Create(Array.Empty<int>());
 
         var ex = Assert.Throws<InvalidOperationException>(() => series.Quantile(0.5));
         Assert.That(ex.Message, Does.Contain("Cannot compute Quantile of empty series"));
@@ -684,7 +684,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Quantile error handling")]
     public void Quantile_AllNullSeries_ThrowsInvalidOperationException()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { null, null });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { null, null });
         using var series = new NivaraSeries<int>(column);
 
         var ex = Assert.Throws<InvalidOperationException>(() => series.Quantile(0.5));
@@ -695,13 +695,13 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Quantile on extended numeric domain")]
     public void Quantile_ExtendedDomain_ReturnsCorrectQuantile()
     {
-        using var halfSeries = NivaraSeries<Half>.Create(new[] { (Half)1, (Half)2, (Half)3, (Half)4 });
+        using var halfSeries = NivaraSeries.Create(new[] { (Half)1, (Half)2, (Half)3, (Half)4 });
         Assert.That(halfSeries.Quantile(0.5), Is.EqualTo(2.5).Within(1e-3));
 
-        using var int128Series = NivaraSeries<Int128>.Create(new Int128[] { 1, 2, 3, 4 });
+        using var int128Series = NivaraSeries.Create(new Int128[] { 1, 2, 3, 4 });
         Assert.That(int128Series.Quantile(0.5), Is.EqualTo(2.5).Within(1e-9));
 
-        using var decimalSeries = NivaraSeries<decimal>.Create(new decimal[] { 1, 2, 3, 4 });
+        using var decimalSeries = NivaraSeries.Create(new decimal[] { 1, 2, 3, 4 });
         Assert.That(decimalSeries.Quantile(0.5), Is.EqualTo(2.5).Within(1e-9));
     }
 
@@ -709,7 +709,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Quantile type validation")]
     public void Quantile_NonNumericSeries_ThrowsInvalidOperationException()
     {
-        using var series = NivaraSeries<string>.Create(new[] { "a", "b" });
+        using var series = NivaraSeries.Create(new[] { "a", "b" });
 
         var ex = Assert.Throws<InvalidOperationException>(() => series.Quantile(0.5));
         Assert.That(ex.Message, Does.Contain("Quantile operation is not supported"));
@@ -723,7 +723,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Median computation")]
     public void Median_OddLengthSeries_ReturnsMiddleValue()
     {
-        using var series = NivaraSeries<int>.Create(new[] { 3, 1, 2 });
+        using var series = NivaraSeries.Create(new[] { 3, 1, 2 });
 
         Assert.That(series.Median(), Is.EqualTo(2.0));
     }
@@ -732,7 +732,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Median computation")]
     public void Median_EvenLengthSeries_AveragesMiddleTwo()
     {
-        using var series = NivaraSeries<int>.Create(new[] { 1, 3, 2, 4 });
+        using var series = NivaraSeries.Create(new[] { 1, 3, 2, 4 });
 
         Assert.That(series.Median(), Is.EqualTo(2.5).Within(1e-9));
     }
@@ -741,7 +741,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Median computation")]
     public void Median_SingleElementSeries_ReturnsThatElement()
     {
-        using var series = NivaraSeries<int>.Create(new[] { 7 });
+        using var series = NivaraSeries.Create(new[] { 7 });
 
         Assert.That(series.Median(), Is.EqualTo(7.0));
     }
@@ -750,7 +750,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Median with null handling")]
     public void Median_WithNullValues_IgnoresNulls()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new double?[] { 5, null, 3, 1, 4 });
+        var column = NivaraColumn.CreateFromNullable(new double?[] { 5, null, 3, 1, 4 });
         using var series = new NivaraSeries<double>(column);
 
         Assert.That(series.Median(), Is.EqualTo(3.5).Within(1e-9));
@@ -760,7 +760,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Median error handling")]
     public void Median_EmptySeries_ThrowsInvalidOperationException()
     {
-        using var series = NivaraSeries<int>.Create(Array.Empty<int>());
+        using var series = NivaraSeries.Create(Array.Empty<int>());
 
         var ex = Assert.Throws<InvalidOperationException>(() => series.Median());
         Assert.That(ex.Message, Does.Contain("Cannot compute Median of empty series"));
@@ -770,7 +770,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Median error handling")]
     public void Median_AllNullSeries_ThrowsInvalidOperationException()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new int?[] { null, null });
+        var column = NivaraColumn.CreateFromNullable(new int?[] { null, null });
         using var series = new NivaraSeries<int>(column);
 
         var ex = Assert.Throws<InvalidOperationException>(() => series.Median());
@@ -781,7 +781,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Median type validation")]
     public void Median_NonNumericSeries_ThrowsInvalidOperationException()
     {
-        using var series = NivaraSeries<string>.Create(new[] { "a", "b" });
+        using var series = NivaraSeries.Create(new[] { "a", "b" });
 
         var ex = Assert.Throws<InvalidOperationException>(() => series.Median());
         Assert.That(ex.Message, Does.Contain("Median operation is not supported"));
@@ -795,7 +795,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: StdDev computation")]
     public void StdDev_Population_ReturnsCorrectStdDev()
     {
-        using var series = NivaraSeries<int>.Create(new[] { 2, 4, 4, 4, 5, 5, 7, 9 });
+        using var series = NivaraSeries.Create(new[] { 2, 4, 4, 4, 5, 5, 7, 9 });
 
         Assert.That(series.StdDev(), Is.EqualTo(2.0).Within(1e-9));
     }
@@ -804,7 +804,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: StdDev computation")]
     public void StdDev_Sample_ReturnsCorrectStdDev()
     {
-        using var series = NivaraSeries<int>.Create(new[] { 2, 4, 4, 4, 5, 5, 7, 9 });
+        using var series = NivaraSeries.Create(new[] { 2, 4, 4, 4, 5, 5, 7, 9 });
 
         Assert.That(series.StdDev(1), Is.EqualTo(2.138089935299395).Within(1e-9));
     }
@@ -813,7 +813,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: StdDev with null handling")]
     public void StdDev_WithNullValues_IgnoresNulls()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new double?[] { 5, null, 3, 1, 4 });
+        var column = NivaraColumn.CreateFromNullable(new double?[] { 5, null, 3, 1, 4 });
         using var series = new NivaraSeries<double>(column);
 
         Assert.That(series.StdDev(), Is.EqualTo(1.479019945774904).Within(1e-9));
@@ -823,7 +823,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: StdDev computation")]
     public void StdDev_ConstantSeries_ReturnsZero()
     {
-        using var series = NivaraSeries<int>.Create(new[] { 3, 3, 3 });
+        using var series = NivaraSeries.Create(new[] { 3, 3, 3 });
 
         Assert.That(series.StdDev(), Is.EqualTo(0.0));
     }
@@ -832,7 +832,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: StdDev error handling")]
     public void StdDev_NegativeDdof_ThrowsArgumentOutOfRangeException()
     {
-        using var series = NivaraSeries<int>.Create(new[] { 1, 2, 3 });
+        using var series = NivaraSeries.Create(new[] { 1, 2, 3 });
 
         Assert.Throws<ArgumentOutOfRangeException>(() => series.StdDev(-1));
     }
@@ -841,7 +841,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: StdDev error handling")]
     public void StdDev_EmptySeries_ThrowsInvalidOperationException()
     {
-        using var series = NivaraSeries<int>.Create(Array.Empty<int>());
+        using var series = NivaraSeries.Create(Array.Empty<int>());
 
         var ex = Assert.Throws<InvalidOperationException>(() => series.StdDev());
         Assert.That(ex.Message, Does.Contain("Cannot compute StdDev of empty series"));
@@ -851,7 +851,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: StdDev error handling")]
     public void StdDev_SampleOverSingleValue_ThrowsInvalidOperationException()
     {
-        using var series = NivaraSeries<int>.Create(new[] { 7 });
+        using var series = NivaraSeries.Create(new[] { 7 });
 
         Assert.Throws<InvalidOperationException>(() => series.StdDev(1));
     }
@@ -860,7 +860,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: StdDev type validation")]
     public void StdDev_NonNumericSeries_ThrowsInvalidOperationException()
     {
-        using var series = NivaraSeries<string>.Create(new[] { "a", "b" });
+        using var series = NivaraSeries.Create(new[] { "a", "b" });
 
         var ex = Assert.Throws<InvalidOperationException>(() => series.StdDev());
         Assert.That(ex.Message, Does.Contain("StdDev operation is not supported"));
@@ -874,7 +874,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Variance computation")]
     public void Variance_Population_ReturnsCorrectVariance()
     {
-        using var series = NivaraSeries<int>.Create(new[] { 2, 4, 4, 4, 5, 5, 7, 9 });
+        using var series = NivaraSeries.Create(new[] { 2, 4, 4, 4, 5, 5, 7, 9 });
 
         Assert.That(series.Variance(), Is.EqualTo(4.0).Within(1e-9));
     }
@@ -883,7 +883,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Variance computation")]
     public void Variance_Sample_ReturnsCorrectVariance()
     {
-        using var series = NivaraSeries<int>.Create(new[] { 2, 4, 4, 4, 5, 5, 7, 9 });
+        using var series = NivaraSeries.Create(new[] { 2, 4, 4, 4, 5, 5, 7, 9 });
 
         Assert.That(series.Variance(1), Is.EqualTo(4.571428571428571).Within(1e-9));
     }
@@ -892,7 +892,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Variance with null handling")]
     public void Variance_WithNullValues_IgnoresNulls()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new double?[] { 5, null, 3, 1, 4 });
+        var column = NivaraColumn.CreateFromNullable(new double?[] { 5, null, 3, 1, 4 });
         using var series = new NivaraSeries<double>(column);
 
         Assert.That(series.Variance(), Is.EqualTo(2.1875).Within(1e-9));
@@ -902,7 +902,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Variance error handling")]
     public void Variance_NegativeDdof_ThrowsArgumentOutOfRangeException()
     {
-        using var series = NivaraSeries<int>.Create(new[] { 1, 2, 3 });
+        using var series = NivaraSeries.Create(new[] { 1, 2, 3 });
 
         Assert.Throws<ArgumentOutOfRangeException>(() => series.Variance(-1));
     }
@@ -911,7 +911,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Variance error handling")]
     public void Variance_EmptySeries_ThrowsInvalidOperationException()
     {
-        using var series = NivaraSeries<int>.Create(Array.Empty<int>());
+        using var series = NivaraSeries.Create(Array.Empty<int>());
 
         var ex = Assert.Throws<InvalidOperationException>(() => series.Variance());
         Assert.That(ex.Message, Does.Contain("Cannot compute Variance of empty series"));
@@ -921,7 +921,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Variance error handling")]
     public void Variance_SampleOverSingleValue_ThrowsInvalidOperationException()
     {
-        using var series = NivaraSeries<int>.Create(new[] { 7 });
+        using var series = NivaraSeries.Create(new[] { 7 });
 
         Assert.Throws<InvalidOperationException>(() => series.Variance(1));
     }
@@ -930,7 +930,7 @@ public class NivaraSeriesAggregateTests
     [Category("Feature: nivara-series, Property: Variance type validation")]
     public void Variance_NonNumericSeries_ThrowsInvalidOperationException()
     {
-        using var series = NivaraSeries<string>.Create(new[] { "a", "b" });
+        using var series = NivaraSeries.Create(new[] { "a", "b" });
 
         var ex = Assert.Throws<InvalidOperationException>(() => series.Variance());
         Assert.That(ex.Message, Does.Contain("Variance operation is not supported"));
@@ -950,7 +950,7 @@ public class NivaraSeriesAggregateTests
     public void AggregateFunction_Disposed_ThrowsObjectDisposedException()
     {
         // Arrange
-        var series = NivaraSeries<int>.Create(new[] { 1, 2, 3 });
+        var series = NivaraSeries.Create(new[] { 1, 2, 3 });
         series.Dispose();
 
         // Act & Assert
@@ -959,7 +959,7 @@ public class NivaraSeriesAggregateTests
         Assert.Throws<ObjectDisposedException>(() => series.Min());
         Assert.Throws<ObjectDisposedException>(() => series.Max());
 
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
         column.Dispose();
         Assert.Throws<ObjectDisposedException>(() => column.Sum());
         Assert.Throws<ObjectDisposedException>(() => column.Min());
@@ -977,7 +977,7 @@ public class NivaraSeriesAggregateTests
     {
         // Arrange
         var nullableData = new int?[] { null, null, null };
-        var column = NivaraColumnFactory.CreateFromNullable(nullableData);
+        var column = NivaraColumn.CreateFromNullable(nullableData);
 
         // Act & Assert
         var minEx = Assert.Throws<InvalidOperationException>(() => column.Min());

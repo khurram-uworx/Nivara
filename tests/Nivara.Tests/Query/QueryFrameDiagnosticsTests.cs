@@ -19,8 +19,8 @@ public class QueryFrameDiagnosticsTests
             strData[i] = $"val{i}";
         }
         return NivaraFrame.Create(
-            ("X", NivaraColumn<int>.Create(intData)),
-            ("Y", NivaraColumn<string>.Create(strData)));
+            ("X", NivaraColumn.Create(intData)),
+            ("Y", NivaraColumn.Create(strData)));
     }
 
     // ── Collect / CollectAsync ──
@@ -221,7 +221,7 @@ public class QueryFrameDiagnosticsTests
         public int? EstimatedRowCount => totalRows;
 
         public IReadOnlyDictionary<string, IColumn> Execute()
-            => new Dictionary<string, IColumn> { ["V"] = NivaraColumn<int>.Create(BuildData(0, totalRows)) };
+            => new Dictionary<string, IColumn> { ["V"] = NivaraColumn.Create(BuildData(0, totalRows)) };
 
         public IReadOnlyDictionary<string, IColumn> ReadChunk(int chunkIndex, int chunkSize)
         {
@@ -229,7 +229,7 @@ public class QueryFrameDiagnosticsTests
             var length = Math.Min(this.chunkSize, totalRows - start);
             if (length <= 0)
                 return new Dictionary<string, IColumn>(0);
-            return new Dictionary<string, IColumn> { ["V"] = NivaraColumn<int>.Create(BuildData(start, length)) };
+            return new Dictionary<string, IColumn> { ["V"] = NivaraColumn.Create(BuildData(start, length)) };
         }
 
         public async ValueTask<IReadOnlyDictionary<string, IColumn>> ReadChunkAsync(

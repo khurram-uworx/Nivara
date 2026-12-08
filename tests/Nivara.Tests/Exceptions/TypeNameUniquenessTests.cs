@@ -30,7 +30,7 @@ namespace Nivara.Tests.Exceptions;
 /// <para>
 /// That is a real limit rather than an oversight. The non-generic <c>NivaraColumn</c>
 /// factory once shared a name with <c>NivaraColumn&lt;T&gt;</c> in the same namespace and
-/// was renamed to <c>NivaraColumnFactory</c> by hand — this gate would not have caught
+/// was renamed to <c>NivaraColumn</c> by hand — this gate would not have caught
 /// it, because the collision was within one namespace. Not covered: member and method
 /// names, and the <c>samples/</c> assemblies (not shipped, and sample-local helpers would
 /// produce false positives).
@@ -106,7 +106,7 @@ public class TypeNameUniquenessTests
     [Test]
     public void NegativeControl_TheScanIgnoresDistinctNames()
     {
-        var distinct = new[] { typeof(NivaraFrame), typeof(NivaraColumn<int>), typeof(NivaraColumnFactory) };
+        var distinct = new[] { typeof(NivaraFrame), typeof(NivaraColumn<int>), typeof(NivaraColumn) };
 
         Assert.That(FindCollisions(distinct), Is.Empty,
             "differently-named types must not be reported as colliding");

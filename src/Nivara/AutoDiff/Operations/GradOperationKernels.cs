@@ -27,7 +27,7 @@ internal static class GradOperationKernels
             for (int i = 0; i < n; i++)
                 resultBuf[i] = keepMask[i] ? span[i] * scale : T.Zero;
 
-            return NivaraColumn<T>.Create(resultBuf.AsSpan(0, n));
+            return NivaraColumn.Create(resultBuf.AsSpan(0, n));
         }
         finally
         {
@@ -56,7 +56,7 @@ internal static class GradOperationKernels
             for (int i = 0; i < n; i++)
                 resultBuf[i] = keepMask[i] ? gradBuf[i] * scale : T.Zero;
 
-            return NivaraColumn<T>.Create(resultBuf.AsSpan(0, n));
+            return NivaraColumn.Create(resultBuf.AsSpan(0, n));
         }
         finally
         {

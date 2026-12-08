@@ -34,7 +34,7 @@ This adds ~40% code volume to every operation and creates two execution paths th
 
 - `ReverseGradTensor<T>` constructor should assert `!data.HasNulls` (debug-only, fast-path).
 - `AccumulateGradient` strips nulls defensively once at the boundary, never per-operation.
-- `NivaraColumn<T>.Create(T[])` and `Create(ReadOnlySpan<T>)` are already null-free by construction — these are the natural entry points.
+- `NivaraColumn.Create(T[])` and `Create(ReadOnlySpan<T>)` are already null-free by construction — these are the natural entry points.
 
 ### What stays nullable
 

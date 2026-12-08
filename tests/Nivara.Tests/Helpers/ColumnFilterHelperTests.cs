@@ -14,7 +14,7 @@ public class ColumnFilterHelperTests
     public void CreateFilteredColumn_GuidColumn_PreservesElementTypeAndNulls()
     {
         var target = Guid.NewGuid();
-        var ids = NivaraColumnFactory.CreateFromNullable(new Guid?[] { target, null, Guid.NewGuid() });
+        var ids = NivaraColumn.CreateFromNullable(new Guid?[] { target, null, Guid.NewGuid() });
         var indices = new List<int> { 0, 2 };
 
         var filtered = ColumnFilterHelper.CreateFilteredColumn(ids, indices);
@@ -29,7 +29,7 @@ public class ColumnFilterHelperTests
     public void CreateFilteredColumn_GuidColumnWithNullIndex_PreservesNullMask()
     {
         var target = Guid.NewGuid();
-        var ids = NivaraColumnFactory.CreateFromNullable(new Guid?[] { target, null, Guid.NewGuid() });
+        var ids = NivaraColumn.CreateFromNullable(new Guid?[] { target, null, Guid.NewGuid() });
         var indices = new List<int> { 0, 1 };
 
         var filtered = ColumnFilterHelper.CreateFilteredColumn(ids, indices);
@@ -43,7 +43,7 @@ public class ColumnFilterHelperTests
     public void CreateFilteredColumn_TimeSpanColumn_PreservesElementType()
     {
         var ts = new[] { TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(3) };
-        var column = NivaraColumn<TimeSpan>.Create(ts);
+        var column = NivaraColumn.Create(ts);
         var indices = new List<int> { 2, 0 };
 
         var filtered = ColumnFilterHelper.CreateFilteredColumn(column, indices);
@@ -56,7 +56,7 @@ public class ColumnFilterHelperTests
     [Test]
     public void CreateFilteredColumn_ReferenceType_PreservesElementType()
     {
-        var column = NivaraColumn<Uri>.Create(new Uri[]
+        var column = NivaraColumn.Create(new Uri[]
         {
             new("https://example.com/a"),
             null!,
@@ -76,7 +76,7 @@ public class ColumnFilterHelperTests
     public void CreateFilteredColumn_EnumColumn_PreservesElementType()
     {
         var values = new[] { DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday };
-        var column = NivaraColumn<DayOfWeek>.Create(values);
+        var column = NivaraColumn.Create(values);
         var indices = new List<int> { 1 };
 
         var filtered = ColumnFilterHelper.CreateFilteredColumn(column, indices);
@@ -108,7 +108,7 @@ public class ColumnFilterHelperTests
     {
         var g1 = Guid.NewGuid();
         var g2 = Guid.NewGuid();
-        var column = NivaraColumn<Guid>.Create(new[] { g1, g2 });
+        var column = NivaraColumn.Create(new[] { g1, g2 });
         var indices = new[] { 1, 0 };
 
         var reordered = ColumnFilterHelper.ReorderColumn(column, indices);
@@ -123,8 +123,8 @@ public class ColumnFilterHelperTests
     {
         var g1 = Guid.NewGuid();
         var g2 = Guid.NewGuid();
-        var left = NivaraColumn<Guid>.Create(new[] { g1 });
-        var right = NivaraColumn<Guid>.Create(new[] { g2 });
+        var left = NivaraColumn.Create(new[] { g1 });
+        var right = NivaraColumn.Create(new[] { g2 });
 
         var concatenated = ColumnFilterHelper.ConcatenateColumns(new List<IColumn> { left, right });
 
@@ -137,8 +137,8 @@ public class ColumnFilterHelperTests
     [Test]
     public void ConcatenateColumns_NullableGuid_ThrowsOnTypeMismatch()
     {
-        var left = NivaraColumn<Guid>.Create(new[] { Guid.NewGuid() });
-        var right = NivaraColumn<int>.Create(new[] { 1 });
+        var left = NivaraColumn.Create(new[] { Guid.NewGuid() });
+        var right = NivaraColumn.Create(new[] { 1 });
 
         var ex = Assert.Throws<ArgumentException>(() =>
             ColumnFilterHelper.ConcatenateColumns(new List<IColumn> { left, right }));
@@ -165,7 +165,7 @@ public class ColumnFilterHelperTests
     [Test]
     public void CreateFilteredColumn_NullableElementInt_PreservesNullableElementTypeAndNulls()
     {
-        var column = NivaraColumn<int?>.Create(new int?[] { 10, null, 30, 40 });
+        var column = NivaraColumn.Create(new int?[] { 10, null, 30, 40 });
         var indices = new List<int> { 3, 1, 0 };
 
         var filtered = ColumnFilterHelper.CreateFilteredColumn(column, indices);
@@ -182,7 +182,7 @@ public class ColumnFilterHelperTests
     [Test]
     public void CreateFilteredColumn_NullableElementIntWithoutNulls_PreservesNullableElementType()
     {
-        var column = NivaraColumn<int?>.Create(new int?[] { 10, 20, 30 });
+        var column = NivaraColumn.Create(new int?[] { 10, 20, 30 });
         var indices = new List<int> { 2, 0 };
 
         var filtered = ColumnFilterHelper.CreateFilteredColumn(column, indices);
@@ -196,7 +196,7 @@ public class ColumnFilterHelperTests
     [Test]
     public void ReorderColumn_NullableElementInt_PreservesNullableElementTypeAndNulls()
     {
-        var column = NivaraColumn<int?>.Create(new int?[] { 10, null, 30 });
+        var column = NivaraColumn.Create(new int?[] { 10, null, 30 });
         var indices = new[] { 2, 0, 1 };
 
         var reordered = ColumnFilterHelper.ReorderColumn(column, indices);
@@ -210,8 +210,8 @@ public class ColumnFilterHelperTests
     [Test]
     public void ConcatenateColumns_NullableElementInt_PreservesNullableElementType()
     {
-        var left = NivaraColumn<int?>.Create(new int?[] { 1, null });
-        var right = NivaraColumn<int?>.Create(new int?[] { null, 4 });
+        var left = NivaraColumn.Create(new int?[] { 1, null });
+        var right = NivaraColumn.Create(new int?[] { null, 4 });
 
         var concatenated = ColumnFilterHelper.ConcatenateColumns(new List<IColumn> { left, right });
 
@@ -226,8 +226,8 @@ public class ColumnFilterHelperTests
     [Test]
     public void ScatterPartsColumn_NullableElementInt_PreservesNullableElementType()
     {
-        var partA = NivaraColumn<int?>.Create(new int?[] { 10, null });
-        var partB = NivaraColumn<int?>.Create(new int?[] { 30 });
+        var partA = NivaraColumn.Create(new int?[] { 10, null });
+        var partB = NivaraColumn.Create(new int?[] { 30 });
         // concatenated = [10, null, 30]; positions {2,0,1} -> result[2]=10, result[0]=null, result[1]=30
         var positions = new[] { 2, 0, 1 };
 

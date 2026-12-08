@@ -50,10 +50,10 @@ public class RollingWindowCrossValidationTests
 
             var columns = new Dictionary<string, IColumn>(StringComparer.OrdinalIgnoreCase)
             {
-                ["v"] = NivaraColumnFactory.CreateFromNullable(values),
+                ["v"] = NivaraColumn.CreateFromNullable(values),
             };
             if (partition is not null)
-                columns["g"] = NivaraColumn<string>.Create(partition!);
+                columns["g"] = NivaraColumn.Create(partition!);
 
             AssertIntegerColumn(name, "rolling_sum", caseEl,
                 ComputeRolling(columns, partitionBy, windowSize, minSamples, c => c.RollingSum(windowSize, minSamples)));

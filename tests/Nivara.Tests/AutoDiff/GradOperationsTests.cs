@@ -24,8 +24,8 @@ public class GradOperationsTests
     public void Add_SimpleCase_ComputesCorrectResult()
     {
         // Arrange
-        var aData = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f });
-        var bData = NivaraColumn<float>.Create(new float[] { 4.0f, 5.0f, 6.0f });
+        var aData = NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f });
+        var bData = NivaraColumn.Create(new float[] { 4.0f, 5.0f, 6.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
         var b = new ReverseGradTensor<float>(bData, requiresGrad: true);
 
@@ -44,8 +44,8 @@ public class GradOperationsTests
     public void Multiply_SimpleCase_ComputesCorrectResult()
     {
         // Arrange
-        var aData = NivaraColumn<float>.Create(new float[] { 2.0f, 3.0f, 4.0f });
-        var bData = NivaraColumn<float>.Create(new float[] { 5.0f, 6.0f, 7.0f });
+        var aData = NivaraColumn.Create(new float[] { 2.0f, 3.0f, 4.0f });
+        var bData = NivaraColumn.Create(new float[] { 5.0f, 6.0f, 7.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
         var b = new ReverseGradTensor<float>(bData, requiresGrad: true);
 
@@ -64,8 +64,8 @@ public class GradOperationsTests
     public void Subtract_SimpleCase_ComputesCorrectResult()
     {
         // Arrange
-        var aData = NivaraColumn<float>.Create(new float[] { 10.0f, 8.0f, 6.0f });
-        var bData = NivaraColumn<float>.Create(new float[] { 3.0f, 2.0f, 1.0f });
+        var aData = NivaraColumn.Create(new float[] { 10.0f, 8.0f, 6.0f });
+        var bData = NivaraColumn.Create(new float[] { 3.0f, 2.0f, 1.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
         var b = new ReverseGradTensor<float>(bData, requiresGrad: true);
 
@@ -84,8 +84,8 @@ public class GradOperationsTests
     public void Divide_SimpleCase_ComputesCorrectResult()
     {
         // Arrange
-        var aData = NivaraColumn<float>.Create(new float[] { 12.0f, 15.0f, 18.0f });
-        var bData = NivaraColumn<float>.Create(new float[] { 3.0f, 5.0f, 6.0f });
+        var aData = NivaraColumn.Create(new float[] { 12.0f, 15.0f, 18.0f });
+        var bData = NivaraColumn.Create(new float[] { 3.0f, 5.0f, 6.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
         var b = new ReverseGradTensor<float>(bData, requiresGrad: true);
 
@@ -107,8 +107,8 @@ public class GradOperationsTests
         // A = [[1, 2], [3, 4]] (flattened: [1, 2, 3, 4])
         // B = [[5, 6], [7, 8]] (flattened: [5, 6, 7, 8])
         // Expected result: [[19, 22], [43, 50]] (flattened: [19, 22, 43, 50])
-        var aData = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f, 4.0f });
-        var bData = NivaraColumn<float>.Create(new float[] { 5.0f, 6.0f, 7.0f, 8.0f });
+        var aData = NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f, 4.0f });
+        var bData = NivaraColumn.Create(new float[] { 5.0f, 6.0f, 7.0f, 8.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
         var b = new ReverseGradTensor<float>(bData, requiresGrad: true);
         a.Reshape(2, 2);
@@ -132,7 +132,7 @@ public class GradOperationsTests
         // Arrange: 2x3 matrix transpose
         // A = [[1, 2, 3], [4, 5, 6]] (flattened: [1, 2, 3, 4, 5, 6])
         // Expected result: [[1, 4], [2, 5], [3, 6]] (flattened: [1, 4, 2, 5, 3, 6])
-        var aData = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f });
+        var aData = NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
         a.Reshape(2, 3);
 
@@ -208,8 +208,8 @@ public class GradOperationsTests
     public void MatMul_ShapeAwareOverload_ComputesCorrectResult()
     {
         // Arrange: 2x2 matrix multiplication using shape inference
-        var aData = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f, 4.0f });
-        var bData = NivaraColumn<float>.Create(new float[] { 5.0f, 6.0f, 7.0f, 8.0f });
+        var aData = NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f, 4.0f });
+        var bData = NivaraColumn.Create(new float[] { 5.0f, 6.0f, 7.0f, 8.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
         var b = new ReverseGradTensor<float>(bData, requiresGrad: true);
         a.Reshape(2, 2);
@@ -228,8 +228,8 @@ public class GradOperationsTests
     public void MatMul_ShapeAware_IncorrectRank_Throws()
     {
         // Arrange: 1D shape (should fail — MatMul requires rank 2)
-        var aData = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f });
-        var bData = NivaraColumn<float>.Create(new float[] { 3.0f, 4.0f });
+        var aData = NivaraColumn.Create(new float[] { 1.0f, 2.0f });
+        var bData = NivaraColumn.Create(new float[] { 3.0f, 4.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true); // shape [2]
         var b = new ReverseGradTensor<float>(bData, requiresGrad: true); // shape [2]
 
@@ -242,7 +242,7 @@ public class GradOperationsTests
     public void Transpose_ShapeAwareOverload_ComputesCorrectResult()
     {
         // Arrange: 2x3 matrix transpose using shape inference
-        var aData = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f });
+        var aData = NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
         a.Reshape(2, 3);
 
@@ -261,7 +261,7 @@ public class GradOperationsTests
     public void ReverseGradTensor_DefaultShape_IsOneDimensional()
     {
         // Arrange
-        var data = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f });
+        var data = NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f });
 
         // Act
         var tensor = new ReverseGradTensor<float>(data, requiresGrad: true);
@@ -275,7 +275,7 @@ public class GradOperationsTests
     public void ReverseGradTensor_Reshape_ChangesShape()
     {
         // Arrange
-        var data = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f });
+        var data = NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f });
         var tensor = new ReverseGradTensor<float>(data, requiresGrad: true);
 
         // Act
@@ -290,7 +290,7 @@ public class GradOperationsTests
     public void ReverseGradTensor_Reshape_WrongSize_Throws()
     {
         // Arrange
-        var data = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f, 4.0f });
+        var data = NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f, 4.0f });
         var tensor = new ReverseGradTensor<float>(data, requiresGrad: true);
 
         // Act & Assert
@@ -302,7 +302,7 @@ public class GradOperationsTests
     [Test]
     public void ReverseGradTensor_Reshape_NegativeOne_InfersDimension()
     {
-        var data = NivaraColumn<float>.Create(new float[] { 1, 2, 3, 4, 5, 6 });
+        var data = NivaraColumn.Create(new float[] { 1, 2, 3, 4, 5, 6 });
         var tensor = new ReverseGradTensor<float>(data, requiresGrad: false);
 
         tensor.Reshape(-1, 3);
@@ -316,7 +316,7 @@ public class GradOperationsTests
     [Test]
     public void ReverseGradTensor_Reshape_FirstDimNegativeOne_InfersCorrectly()
     {
-        var data = NivaraColumn<float>.Create(new float[] { 1, 2, 3, 4, 5, 6 });
+        var data = NivaraColumn.Create(new float[] { 1, 2, 3, 4, 5, 6 });
         var tensor = new ReverseGradTensor<float>(data, requiresGrad: false);
 
         tensor.Reshape(3, -1);
@@ -327,7 +327,7 @@ public class GradOperationsTests
     [Test]
     public void ReverseGradTensor_Reshape_MultipleNegativeOnes_Throws()
     {
-        var data = NivaraColumn<float>.Create(new float[] { 1, 2, 3, 4 });
+        var data = NivaraColumn.Create(new float[] { 1, 2, 3, 4 });
         var tensor = new ReverseGradTensor<float>(data, requiresGrad: false);
 
         Assert.Throws<ArgumentException>(() => tensor.Reshape(-1, -1));
@@ -336,7 +336,7 @@ public class GradOperationsTests
     [Test]
     public void ReverseGradTensor_Reshape_NegativeOne_Incompatible_Throws()
     {
-        var data = NivaraColumn<float>.Create(new float[] { 1, 2, 3, 4, 5 });
+        var data = NivaraColumn.Create(new float[] { 1, 2, 3, 4, 5 });
         var tensor = new ReverseGradTensor<float>(data, requiresGrad: false);
 
         var ex = Assert.Throws<ArgumentException>(() => tensor.Reshape(-1, 3));
@@ -347,8 +347,8 @@ public class GradOperationsTests
     public void Add_PreservesInputShape()
     {
         // Arrange
-        var aData = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f });
-        var bData = NivaraColumn<float>.Create(new float[] { 4.0f, 5.0f, 6.0f });
+        var aData = NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f });
+        var bData = NivaraColumn.Create(new float[] { 4.0f, 5.0f, 6.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
         var b = new ReverseGradTensor<float>(bData, requiresGrad: true);
 
@@ -363,8 +363,8 @@ public class GradOperationsTests
     public void MatMul_ResultHasCorrectShape()
     {
         // Arrange: 2x3 @ 3x4 = 2x4
-        var aData = NivaraColumn<float>.Create(new float[6]);
-        var bData = NivaraColumn<float>.Create(new float[12]);
+        var aData = NivaraColumn.Create(new float[6]);
+        var bData = NivaraColumn.Create(new float[12]);
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
         var b = new ReverseGradTensor<float>(bData, requiresGrad: true);
         a.Reshape(2, 3);
@@ -381,7 +381,7 @@ public class GradOperationsTests
     public void Transpose_ResultHasCorrectShape()
     {
         // Arrange: 2x3 -> 3x2
-        var aData = NivaraColumn<float>.Create(new float[6]);
+        var aData = NivaraColumn.Create(new float[6]);
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
         a.Reshape(2, 3);
 
@@ -395,7 +395,7 @@ public class GradOperationsTests
     [Test]
     public void TransposeAxes_Rank2_SameAsTranspose()
     {
-        var aData = NivaraColumn<float>.Create(new float[] { 1, 2, 3, 4, 5, 6 });
+        var aData = NivaraColumn.Create(new float[] { 1, 2, 3, 4, 5, 6 });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
         a.Reshape(2, 3);
 
@@ -416,7 +416,7 @@ public class GradOperationsTests
         // Input shape [1, 2, 3] -> [1, 3, 2]
         // Data: [[[1,2,3],[4,5,6]]]
         // After transpose axes 1,2: [[[1,4],[2,5],[3,6]]]
-        var aData = NivaraColumn<float>.Create(new float[] { 1, 2, 3, 4, 5, 6 });
+        var aData = NivaraColumn.Create(new float[] { 1, 2, 3, 4, 5, 6 });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
         a.Reshape(1, 2, 3);
 
@@ -439,7 +439,7 @@ public class GradOperationsTests
         // [2, 2, 2] -> swap axes 1,2 -> [2, 2, 2]
         // batch 0: [[1,2],[3,4]] -> [[1,3],[2,4]]
         // batch 1: [[5,6],[7,8]] -> [[5,7],[6,8]]
-        var aData = NivaraColumn<float>.Create(new float[] { 1, 2, 3, 4, 5, 6, 7, 8 });
+        var aData = NivaraColumn.Create(new float[] { 1, 2, 3, 4, 5, 6, 7, 8 });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
         a.Reshape(2, 2, 2);
 
@@ -461,13 +461,13 @@ public class GradOperationsTests
     [Test]
     public void TransposeAxes_Backward_Rank2_GradientsFlow()
     {
-        var aData = NivaraColumn<float>.Create(new float[] { 1, 2, 3, 4 });
+        var aData = NivaraColumn.Create(new float[] { 1, 2, 3, 4 });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
         a.Reshape(2, 2);
 
         var result = ReverseGradOperations.TransposeAxes(a, 0, 1);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 10, 20, 30, 40 }),
+            NivaraColumn.Create(new float[] { 10, 20, 30, 40 }),
             requiresGrad: false);
         gradOutput.Reshape(2, 2);
 
@@ -486,13 +486,13 @@ public class GradOperationsTests
     public void TransposeAxes_Backward_Rank3_GradientsFlow()
     {
         // [1, 2, 2] input, swap axes 1,2 -> [1, 2, 2]
-        var aData = NivaraColumn<float>.Create(new float[] { 1, 2, 3, 4 });
+        var aData = NivaraColumn.Create(new float[] { 1, 2, 3, 4 });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
         a.Reshape(1, 2, 2);
 
         var result = ReverseGradOperations.TransposeAxes(a, 1, 2);
         var gradOutput = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 10, 20, 30, 40 }),
+            NivaraColumn.Create(new float[] { 10, 20, 30, 40 }),
             requiresGrad: false);
         gradOutput.Reshape(1, 2, 2);
 
@@ -511,7 +511,7 @@ public class GradOperationsTests
     [Test]
     public void TransposeAxes_Roundtrip_RestoresOriginal()
     {
-        var aData = NivaraColumn<float>.Create(new float[] { 1, 2, 3, 4, 5, 6 });
+        var aData = NivaraColumn.Create(new float[] { 1, 2, 3, 4, 5, 6 });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
         a.Reshape(1, 2, 3);
 
@@ -527,7 +527,7 @@ public class GradOperationsTests
     [Test]
     public void TransposeAxes_InvalidRank_Throws()
     {
-        var aData = NivaraColumn<float>.Create(new float[] { 1, 2, 3, 4 });
+        var aData = NivaraColumn.Create(new float[] { 1, 2, 3, 4 });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: false);
         a.Reshape(4);
 
@@ -537,7 +537,7 @@ public class GradOperationsTests
     [Test]
     public void TransposeAxes_SameAxis_Throws()
     {
-        var aData = NivaraColumn<float>.Create(new float[] { 1, 2, 3, 4, 5, 6 });
+        var aData = NivaraColumn.Create(new float[] { 1, 2, 3, 4, 5, 6 });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: false);
         a.Reshape(2, 3);
 
@@ -547,7 +547,7 @@ public class GradOperationsTests
     [Test]
     public void TransposeAxes_OutOfRange_Throws()
     {
-        var aData = NivaraColumn<float>.Create(new float[] { 1, 2, 3, 4 });
+        var aData = NivaraColumn.Create(new float[] { 1, 2, 3, 4 });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: false);
         a.Reshape(2, 2);
 
@@ -560,8 +560,8 @@ public class GradOperationsTests
     public void Operations_WithoutGradients_DoNotRequireGrad()
     {
         // Arrange
-        var aData = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f });
-        var bData = NivaraColumn<float>.Create(new float[] { 3.0f, 4.0f });
+        var aData = NivaraColumn.Create(new float[] { 1.0f, 2.0f });
+        var bData = NivaraColumn.Create(new float[] { 3.0f, 4.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: false);
         var b = new ReverseGradTensor<float>(bData, requiresGrad: false);
 
@@ -576,8 +576,8 @@ public class GradOperationsTests
     public void Divide_ByZero_ThrowsException()
     {
         // Arrange
-        var aData = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f });
-        var bData = NivaraColumn<float>.Create(new float[] { 0.0f, 1.0f });
+        var aData = NivaraColumn.Create(new float[] { 1.0f, 2.0f });
+        var bData = NivaraColumn.Create(new float[] { 0.0f, 1.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
         var b = new ReverseGradTensor<float>(bData, requiresGrad: true);
 
@@ -589,7 +589,7 @@ public class GradOperationsTests
     public void DivideScalar_SimpleCase_ComputesCorrectResult()
     {
         var a = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 12f, 15f, 18f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 12f, 15f, 18f }), requiresGrad: true);
 
         var result = ReverseGradOperations.DivideScalar(a, 3f);
 
@@ -604,7 +604,7 @@ public class GradOperationsTests
     public void DivideScalar_Backward_ScalesGradientByScalar()
     {
         var a = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 9f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 9f }), requiresGrad: true);
 
         var result = ReverseGradOperations.DivideScalar(a, 3f);
         result.Backward();
@@ -618,7 +618,7 @@ public class GradOperationsTests
     public void DivideScalar_ByZero_ThrowsException()
     {
         var a = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 1f }), requiresGrad: true);
 
         Assert.Throws<DivideByZeroException>(() => ReverseGradOperations.DivideScalar(a, 0f));
     }
@@ -627,11 +627,11 @@ public class GradOperationsTests
     public void DivideScalar_MatchesDivideWithDivisorTensor_ForwardAndBackward()
     {
         var a = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
         var a2 = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
         var ones = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 1f, 1f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f, 1f, 1f }), requiresGrad: false);
 
         var direct = ReverseGradOperations.DivideScalar(a, 2f);
         var viaTensor = ReverseGradOperations.Divide(a2, GradientUtils.Full(3, 2f));
@@ -656,7 +656,7 @@ public class GradOperationsTests
     public void DivideByScalar_Wrapper_MatchesDivideScalar()
     {
         var a = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 12f, 15f, 18f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 12f, 15f, 18f }), requiresGrad: true);
 
         var result = a.DivideByScalar(3f);
 
@@ -672,7 +672,7 @@ public class GradOperationsTests
     public void Sum_SimpleCase_ComputesCorrectResult()
     {
         // Arrange
-        var aData = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f, 4.0f });
+        var aData = NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f, 4.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
 
         // Act
@@ -688,7 +688,7 @@ public class GradOperationsTests
     public void Sum_EmptyTensor_ThrowsException()
     {
         // Arrange
-        var aData = NivaraColumn<float>.Create(Array.Empty<float>());
+        var aData = NivaraColumn.Create(Array.Empty<float>());
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
 
         // Act & Assert
@@ -699,7 +699,7 @@ public class GradOperationsTests
     public void Mean_SimpleCase_ComputesCorrectResult()
     {
         // Arrange
-        var aData = NivaraColumn<float>.Create(new float[] { 2.0f, 4.0f, 6.0f, 8.0f });
+        var aData = NivaraColumn.Create(new float[] { 2.0f, 4.0f, 6.0f, 8.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
 
         // Act
@@ -715,7 +715,7 @@ public class GradOperationsTests
     public void Mean_EmptyTensor_ThrowsException()
     {
         // Arrange
-        var aData = NivaraColumn<float>.Create(Array.Empty<float>());
+        var aData = NivaraColumn.Create(Array.Empty<float>());
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
 
         // Act & Assert
@@ -726,7 +726,7 @@ public class GradOperationsTests
     public void Sum_WithBackward_ComputesCorrectGradients()
     {
         // Arrange
-        var aData = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f });
+        var aData = NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
 
         // Act
@@ -745,7 +745,7 @@ public class GradOperationsTests
     public void Mean_WithBackward_ComputesCorrectGradients()
     {
         // Arrange
-        var aData = NivaraColumn<float>.Create(new float[] { 2.0f, 4.0f, 6.0f, 8.0f });
+        var aData = NivaraColumn.Create(new float[] { 2.0f, 4.0f, 6.0f, 8.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
 
         // Act
@@ -769,7 +769,7 @@ public class GradOperationsTests
     public void Relu_SimpleCase_ComputesCorrectResult()
     {
         // Arrange
-        var aData = NivaraColumn<float>.Create(new float[] { -2.0f, -1.0f, 0.0f, 1.0f, 2.0f });
+        var aData = NivaraColumn.Create(new float[] { -2.0f, -1.0f, 0.0f, 1.0f, 2.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
 
         // Act
@@ -789,14 +789,14 @@ public class GradOperationsTests
     public void Relu_WithBackward_ComputesCorrectGradients()
     {
         // Arrange
-        var aData = NivaraColumn<float>.Create(new float[] { -1.0f, 0.0f, 1.0f, 2.0f });
+        var aData = NivaraColumn.Create(new float[] { -1.0f, 0.0f, 1.0f, 2.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
 
         // Act
         var result = ReverseGradOperations.Relu(a);
 
         // Create gradient output (all ones)
-        var gradData = NivaraColumn<float>.Create(new float[] { 1.0f, 1.0f, 1.0f, 1.0f });
+        var gradData = NivaraColumn.Create(new float[] { 1.0f, 1.0f, 1.0f, 1.0f });
         var grad = new ReverseGradTensor<float>(gradData, requiresGrad: false);
         result.Backward(grad);
 
@@ -813,7 +813,7 @@ public class GradOperationsTests
     public void Sigmoid_SimpleCase_ComputesCorrectResult()
     {
         // Arrange
-        var aData = NivaraColumn<float>.Create(new float[] { 0.0f, 1.0f, -1.0f });
+        var aData = NivaraColumn.Create(new float[] { 0.0f, 1.0f, -1.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
 
         // Act
@@ -831,7 +831,7 @@ public class GradOperationsTests
     public void Sigmoid_WithBackward_ComputesCorrectGradients()
     {
         // Arrange
-        var aData = NivaraColumn<float>.Create(new float[] { 0.0f });
+        var aData = NivaraColumn.Create(new float[] { 0.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
 
         // Act
@@ -848,7 +848,7 @@ public class GradOperationsTests
     public void Tanh_SimpleCase_ComputesCorrectResult()
     {
         // Arrange
-        var aData = NivaraColumn<float>.Create(new float[] { 0.0f, 1.0f, -1.0f });
+        var aData = NivaraColumn.Create(new float[] { 0.0f, 1.0f, -1.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
 
         // Act
@@ -866,7 +866,7 @@ public class GradOperationsTests
     public void Tanh_WithBackward_ComputesCorrectGradients()
     {
         // Arrange
-        var aData = NivaraColumn<float>.Create(new float[] { 0.0f });
+        var aData = NivaraColumn.Create(new float[] { 0.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
 
         // Act
@@ -883,7 +883,7 @@ public class GradOperationsTests
     public void ActivationFunctions_WithoutGradients_DoNotRequireGrad()
     {
         // Arrange
-        var aData = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f });
+        var aData = NivaraColumn.Create(new float[] { 1.0f, 2.0f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: false);
 
         // Act
@@ -901,7 +901,7 @@ public class GradOperationsTests
     public void Pow_Backward_MatchesHandComputedGradient()
     {
         // d/dx x^2 = 2x
-        var aData = NivaraColumn<float>.Create(new float[] { 2f, 3f, 4f });
+        var aData = NivaraColumn.Create(new float[] { 2f, 3f, 4f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
 
         var result = ReverseGradOperations.Sum(ReverseGradOperations.Pow(a, 2.0));
@@ -918,7 +918,7 @@ public class GradOperationsTests
     public void Pow_Backward_FractionalExponent_PositiveInput()
     {
         // d/dx x^0.5 = 0.5 * x^-0.5 (valid for x > 0)
-        var aData = NivaraColumn<float>.Create(new float[] { 1f, 4f, 9f });
+        var aData = NivaraColumn.Create(new float[] { 1f, 4f, 9f });
         var a = new ReverseGradTensor<float>(aData, requiresGrad: true);
 
         var result = ReverseGradOperations.Sum(ReverseGradOperations.Pow(a, 0.5));
@@ -940,9 +940,9 @@ public class GradOperationsTests
     {
         // Arrange: Test a simple neural network-like computation
         // y = mean(relu(x * w + b))
-        var xData = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f });
-        var wData = NivaraColumn<float>.Create(new float[] { 0.5f, 0.5f, 0.5f });
-        var bData = NivaraColumn<float>.Create(new float[] { -1.0f, 0.0f, 1.0f });
+        var xData = NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f });
+        var wData = NivaraColumn.Create(new float[] { 0.5f, 0.5f, 0.5f });
+        var bData = NivaraColumn.Create(new float[] { -1.0f, 0.0f, 1.0f });
 
         var x = new ReverseGradTensor<float>(xData, requiresGrad: false);
         var w = new ReverseGradTensor<float>(wData, requiresGrad: true);
@@ -975,7 +975,7 @@ public class GradOperationsTests
     public void SigmoidAndSum_ComputesCorrectGradients()
     {
         // Arrange: Test sigmoid followed by sum
-        var xData = NivaraColumn<float>.Create(new float[] { -1.0f, 0.0f, 1.0f });
+        var xData = NivaraColumn.Create(new float[] { -1.0f, 0.0f, 1.0f });
         var x = new ReverseGradTensor<float>(xData, requiresGrad: true);
 
         // Act: Forward pass
@@ -1005,7 +1005,7 @@ public class GradOperationsTests
     [Test]
     public void Negate_SimpleValues_NegatesCorrectly()
     {
-        var a = new ReverseGradTensor<float>(NivaraColumn<float>.Create(new float[] { 1.0f, -2.0f, 3.0f }), requiresGrad: true);
+        var a = new ReverseGradTensor<float>(NivaraColumn.Create(new float[] { 1.0f, -2.0f, 3.0f }), requiresGrad: true);
         var result = ReverseGradOperations.Negate(a);
 
         Assert.That(result[0], Is.EqualTo(-1.0f));
@@ -1016,7 +1016,7 @@ public class GradOperationsTests
     [Test]
     public void Negate_Backward_CorrectGradient()
     {
-        var a = new ReverseGradTensor<float>(NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f }), requiresGrad: true);
+        var a = new ReverseGradTensor<float>(NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f }), requiresGrad: true);
         var n = ReverseGradOperations.Negate(a);
         var sum = ReverseGradOperations.Sum(n);
         sum.Backward();
@@ -1030,7 +1030,7 @@ public class GradOperationsTests
     [Test]
     public void Negate_RequiresGradFalse_ReturnsNoGrad()
     {
-        var a = new ReverseGradTensor<float>(NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f }), requiresGrad: false);
+        var a = new ReverseGradTensor<float>(NivaraColumn.Create(new float[] { 1.0f, 2.0f }), requiresGrad: false);
         var result = ReverseGradOperations.Negate(a);
 
         Assert.That(result.RequiresGrad, Is.False);
@@ -1043,7 +1043,7 @@ public class GradOperationsTests
     [Test]
     public void Abs_SimpleValues_ComputesCorrectly()
     {
-        var a = new ReverseGradTensor<float>(NivaraColumn<float>.Create(new float[] { -2.0f, -1.0f, 0.0f, 1.0f, 2.0f }), requiresGrad: true);
+        var a = new ReverseGradTensor<float>(NivaraColumn.Create(new float[] { -2.0f, -1.0f, 0.0f, 1.0f, 2.0f }), requiresGrad: true);
         var result = ReverseGradOperations.Abs(a);
 
         Assert.That(result[0], Is.EqualTo(2.0f));
@@ -1057,7 +1057,7 @@ public class GradOperationsTests
     public void Abs_Backward_CorrectGradient()
     {
         // d/dx |x| = sign(x), sign(0) = 0
-        var a = new ReverseGradTensor<float>(NivaraColumn<float>.Create(new float[] { -2.0f, 0.0f, 3.0f }), requiresGrad: true);
+        var a = new ReverseGradTensor<float>(NivaraColumn.Create(new float[] { -2.0f, 0.0f, 3.0f }), requiresGrad: true);
         var abs = ReverseGradOperations.Abs(a);
         var sum = ReverseGradOperations.Sum(abs);
         sum.Backward();
@@ -1070,7 +1070,7 @@ public class GradOperationsTests
     [Test]
     public void Abs_DoubleType_ComputesCorrectly()
     {
-        var a = new ReverseGradTensor<double>(NivaraColumn<double>.Create(new double[] { -3.0, 0.0, 5.0 }), requiresGrad: true);
+        var a = new ReverseGradTensor<double>(NivaraColumn.Create(new double[] { -3.0, 0.0, 5.0 }), requiresGrad: true);
         var result = ReverseGradOperations.Abs(a);
 
         Assert.That(result[0], Is.EqualTo(3.0));
@@ -1086,7 +1086,7 @@ public class GradOperationsTests
     [Test]
     public void Abs_RequiresGradFalse_ReturnsNoGrad()
     {
-        var a = new ReverseGradTensor<float>(NivaraColumn<float>.Create(new float[] { -1.0f, 2.0f }), requiresGrad: false);
+        var a = new ReverseGradTensor<float>(NivaraColumn.Create(new float[] { -1.0f, 2.0f }), requiresGrad: false);
         var result = ReverseGradOperations.Abs(a);
 
         Assert.That(result.RequiresGrad, Is.False);
@@ -1100,9 +1100,9 @@ public class GradOperationsTests
     public void KlDivergence_ZeroMeanUnitVar_ReturnsZero()
     {
         var mean = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f, 0f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0f, 0f }), requiresGrad: true);
         var logVar = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f, 0f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0f, 0f }), requiresGrad: true);
 
         var kl = ReverseGradOperations.KlDivergence(mean, logVar);
 
@@ -1116,9 +1116,9 @@ public class GradOperationsTests
         // KL = -0.5 * Σ(1 + logVar - μ² - exp(logVar))
         // μ=[1], logVar=[0]: -0.5 * (1 + 0 - 1 - 1) = -0.5 * (-1) = 0.5
         var mean = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 1f }), requiresGrad: true);
         var logVar = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0f }), requiresGrad: true);
 
         var kl = ReverseGradOperations.KlDivergence(mean, logVar);
 
@@ -1131,9 +1131,9 @@ public class GradOperationsTests
         // ∂KL/∂μ = μ, ∂KL/∂logVar = -0.5*(1 - exp(logVar))
         // μ=[1,2], logVar=[0,1]
         var mean = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 1f, 2f }), requiresGrad: true);
         var logVar = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f, 1f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0f, 1f }), requiresGrad: true);
 
         var kl = ReverseGradOperations.KlDivergence(mean, logVar);
         kl.Backward();
@@ -1155,9 +1155,9 @@ public class GradOperationsTests
     public void KlDivergence_NoGradRequired_SkipsGradientTracking()
     {
         var mean = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f }), requiresGrad: false);
         var logVar = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 0f }), requiresGrad: false);
 
         var kl = ReverseGradOperations.KlDivergence(mean, logVar);
 
@@ -1168,9 +1168,9 @@ public class GradOperationsTests
     public void KlDivergence_OnlyMeanRequiresGrad_StillTracks()
     {
         var mean = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 1f }), requiresGrad: true);
         var logVar = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 0f }), requiresGrad: false);
 
         var kl = ReverseGradOperations.KlDivergence(mean, logVar);
         kl.Backward();
@@ -1186,8 +1186,8 @@ public class GradOperationsTests
         var meanValues = new float?[] { 1f, null, 3f };
         var logVarValues = new float?[] { 0f, 1f, null };
 
-        var meanCol = NivaraColumnFactory.CreateFromNullable(meanValues).WithoutNulls();
-        var logVarCol = NivaraColumnFactory.CreateFromNullable(logVarValues).WithoutNulls();
+        var meanCol = NivaraColumn.CreateFromNullable(meanValues).WithoutNulls();
+        var logVarCol = NivaraColumn.CreateFromNullable(logVarValues).WithoutNulls();
 
         var mean = new ReverseGradTensor<float>(meanCol, requiresGrad: true);
         var logVar = new ReverseGradTensor<float>(logVarCol, requiresGrad: true);
@@ -1205,9 +1205,9 @@ public class GradOperationsTests
     public void KlDivergence_DoubleType_ComputesCorrectly()
     {
         var mean = new ReverseGradTensor<double>(
-            NivaraColumn<double>.Create(new double[] { 1.0 }), requiresGrad: true);
+            NivaraColumn.Create(new double[] { 1.0 }), requiresGrad: true);
         var logVar = new ReverseGradTensor<double>(
-            NivaraColumn<double>.Create(new double[] { 0.0 }), requiresGrad: true);
+            NivaraColumn.Create(new double[] { 0.0 }), requiresGrad: true);
 
         var kl = ReverseGradOperations.KlDivergence(mean, logVar);
 
@@ -1220,9 +1220,9 @@ public class GradOperationsTests
     public void KlDivergence_DifferentLengths_Throws()
     {
         var mean = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 1f, 2f }), requiresGrad: true);
         var logVar = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0f }), requiresGrad: true);
 
         Assert.That(() => ReverseGradOperations.KlDivergence(mean, logVar), Throws.ArgumentException);
     }
@@ -1235,9 +1235,9 @@ public class GradOperationsTests
     public void SampleNormal_Forward_ProducesCorrectShape()
     {
         var mean = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }), requiresGrad: true);
         var logVar = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f, 0f, 0f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0f, 0f, 0f }), requiresGrad: true);
 
         var z = ReverseGradOperations.SampleNormal(mean, logVar, seed: 42);
 
@@ -1252,9 +1252,9 @@ public class GradOperationsTests
     {
         // ∂z/∂μ = 1 (identity)
         var mean = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 1f, 2f }), requiresGrad: true);
         var logVar = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f, 0f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0f, 0f }), requiresGrad: true);
 
         var z = ReverseGradOperations.SampleNormal(mean, logVar, seed: 42);
         var sum = ReverseGradOperations.Sum(z);
@@ -1272,9 +1272,9 @@ public class GradOperationsTests
     {
         // ∂z/∂logVar = 0.5 * exp(0.5 * logVar) * ε
         var mean = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0f }), requiresGrad: true);
         var logVar = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0f }), requiresGrad: true);
 
         var z = ReverseGradOperations.SampleNormal(mean, logVar, seed: 42);
         var sum = ReverseGradOperations.Sum(z);
@@ -1293,9 +1293,9 @@ public class GradOperationsTests
     public void SampleNormal_NoGradRequired_SkipsTracking()
     {
         var mean = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 1f }), requiresGrad: false);
         var logVar = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 0f }), requiresGrad: false);
 
         var z = ReverseGradOperations.SampleNormal(mean, logVar);
 
@@ -1306,9 +1306,9 @@ public class GradOperationsTests
     public void SampleNormal_DifferentSeeds_DifferentResults()
     {
         var mean = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 0f }), requiresGrad: false);
         var logVar = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 0f }), requiresGrad: false);
 
         var z1 = ReverseGradOperations.SampleNormal(mean, logVar, seed: 42);
         var z2 = ReverseGradOperations.SampleNormal(mean, logVar, seed: 99);
@@ -1321,9 +1321,9 @@ public class GradOperationsTests
     public void SampleNormal_SameSeed_Deterministic()
     {
         var mean = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 0f }), requiresGrad: false);
         var logVar = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f }), requiresGrad: false);
+            NivaraColumn.Create(new float[] { 0f }), requiresGrad: false);
 
         var z1 = ReverseGradOperations.SampleNormal(mean, logVar, seed: 42);
         var z2 = ReverseGradOperations.SampleNormal(mean, logVar, seed: 42);
@@ -1338,8 +1338,8 @@ public class GradOperationsTests
         var meanValues = new float?[] { 1f, null };
         var logVarValues = new float?[] { 0f, 0f };
 
-        var meanCol = NivaraColumnFactory.CreateFromNullable(meanValues).WithoutNulls();
-        var logVarCol = NivaraColumnFactory.CreateFromNullable(logVarValues).WithoutNulls();
+        var meanCol = NivaraColumn.CreateFromNullable(meanValues).WithoutNulls();
+        var logVarCol = NivaraColumn.CreateFromNullable(logVarValues).WithoutNulls();
 
         var mean = new ReverseGradTensor<float>(meanCol, requiresGrad: true);
         var logVar = new ReverseGradTensor<float>(logVarCol, requiresGrad: true);
@@ -1352,9 +1352,9 @@ public class GradOperationsTests
     public void SampleNormal_DifferentLengths_Throws()
     {
         var mean = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 1f }), requiresGrad: true);
         var logVar = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 0f, 1f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 0f, 1f }), requiresGrad: true);
 
         Assert.That(() => ReverseGradOperations.SampleNormal(mean, logVar), Throws.ArgumentException);
     }
@@ -1363,9 +1363,9 @@ public class GradOperationsTests
     public void SampleNormal_DoubleType_BackwardFlows()
     {
         var mean = new ReverseGradTensor<double>(
-            NivaraColumn<double>.Create(new double[] { 0.5 }), requiresGrad: true);
+            NivaraColumn.Create(new double[] { 0.5 }), requiresGrad: true);
         var logVar = new ReverseGradTensor<double>(
-            NivaraColumn<double>.Create(new double[] { 0.0 }), requiresGrad: true);
+            NivaraColumn.Create(new double[] { 0.0 }), requiresGrad: true);
 
         var z = ReverseGradOperations.SampleNormal(mean, logVar, seed: 42);
         var sum = ReverseGradOperations.Sum(z);
@@ -1385,7 +1385,7 @@ public class GradOperationsTests
     public void Gather_1DSource_SelectsCorrectElements()
     {
         var source = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 10f, 20f, 30f, 40f, 50f }),
+            NivaraColumn.Create(new float[] { 10f, 20f, 30f, 40f, 50f }),
             requiresGrad: true);
 
         var result = ReverseGradOperations.Gather(source, new[] { 0, 2, 4 });
@@ -1420,7 +1420,7 @@ public class GradOperationsTests
     public void Gather_Backward_AccumulatesGradientsCorrectly()
     {
         var source = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f }),
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f }),
             requiresGrad: true);
         source.Reshape(3, 2); // [3 rows, 2 cols]
 
@@ -1442,13 +1442,13 @@ public class GradOperationsTests
     public void Gather_DuplicateIndices_AccumulatesGradients()
     {
         var source = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f }),
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f }),
             requiresGrad: true);
 
         // Index 0 appears twice
         var result = ReverseGradOperations.Gather(source, new[] { 0, 0, 1 });
         var grad = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 10f, 20f, 30f }),
+            NivaraColumn.Create(new float[] { 10f, 20f, 30f }),
             requiresGrad: false);
         result.Backward(grad);
 
@@ -1461,7 +1461,7 @@ public class GradOperationsTests
     public void Gather_OutOfRangeIndex_Throws()
     {
         var source = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }),
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }),
             requiresGrad: true);
 
         Assert.That(
@@ -1473,7 +1473,7 @@ public class GradOperationsTests
     public void Gather_EmptyIndices_ReturnsEmptyTensor()
     {
         var source = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }),
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }),
             requiresGrad: true);
 
         var result = ReverseGradOperations.Gather(source, Array.Empty<int>());
@@ -1486,7 +1486,7 @@ public class GradOperationsTests
     public void Gather_SumThenBackward_GradientFlowsToSource()
     {
         var source = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 10f, 20f, 30f, 40f, 50f, 60f }),
+            NivaraColumn.Create(new float[] { 10f, 20f, 30f, 40f, 50f, 60f }),
             requiresGrad: true);
         source.Reshape(3, 2); // [[10,20],[30,40],[50,60]]
 
@@ -1511,7 +1511,7 @@ public class GradOperationsTests
     {
         // Input: 1 batch, poolSize=2, embedDim=3 → data: [1,2,3, 4,5,6]
         // Output: [(1+4)/2, (2+5)/2, (3+6)/2] = [2.5, 3.5, 4.5]
-        var data = NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f });
+        var data = NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f });
         var input = new ReverseGradTensor<float>(data, requiresGrad: true);
 
         var result = ReverseGradOperations.MeanPool(input, poolSize: 2, embedDim: 3);
@@ -1530,7 +1530,7 @@ public class GradOperationsTests
         // 2 batches, poolSize=2, embedDim=2
         // batch 0: [1,2, 3,4] → [(1+3)/2, (2+4)/2] = [2, 3]
         // batch 1: [5,6, 7,8] → [(5+7)/2, (6+8)/2] = [6, 7]
-        var data = NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f });
+        var data = NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f });
         var input = new ReverseGradTensor<float>(data, requiresGrad: true);
 
         var result = ReverseGradOperations.MeanPool(input, poolSize: 2, embedDim: 2);
@@ -1546,7 +1546,7 @@ public class GradOperationsTests
     public void MeanPool_PoolSize1_ReturnsSameValues()
     {
         // poolSize=1 means no averaging — each position passes through
-        var data = NivaraColumn<float>.Create(new float[] { 10f, 20f, 30f });
+        var data = NivaraColumn.Create(new float[] { 10f, 20f, 30f });
         var input = new ReverseGradTensor<float>(data, requiresGrad: true);
 
         var result = ReverseGradOperations.MeanPool(input, poolSize: 1, embedDim: 3);
@@ -1565,7 +1565,7 @@ public class GradOperationsTests
         // Backward: grad of Sum is 1.0 for each output position
         // MeanPool backward: grad_in[d] = grad_out[d] / poolSize for each pool position
         // So each input element gets grad = 1.0 / 2 = 0.5
-        var data = NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f });
+        var data = NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f });
         var input = new ReverseGradTensor<float>(data, requiresGrad: true);
 
         var pooled = ReverseGradOperations.MeanPool(input, poolSize: 2, embedDim: 3);
@@ -1584,7 +1584,7 @@ public class GradOperationsTests
         // 2 batches, poolSize=2, embedDim=2: [[1,2,3,4], [5,6,7,8]]
         // MeanPool → [[2,3], [6,7]], Sum → 18
         // Backward: each element gets 1.0 / 2 = 0.5
-        var data = NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f });
+        var data = NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f });
         var input = new ReverseGradTensor<float>(data, requiresGrad: true);
 
         var pooled = ReverseGradOperations.MeanPool(input, poolSize: 2, embedDim: 2);
@@ -1606,7 +1606,7 @@ public class GradOperationsTests
     [Test]
     public void MeanPool_ZeroPoolSize_ThrowsArgumentOutOfRange()
     {
-        var data = NivaraColumn<float>.Create(new float[] { 1f, 2f });
+        var data = NivaraColumn.Create(new float[] { 1f, 2f });
         var input = new ReverseGradTensor<float>(data, requiresGrad: false);
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -1616,7 +1616,7 @@ public class GradOperationsTests
     [Test]
     public void MeanPool_ZeroEmbedDim_ThrowsArgumentOutOfRange()
     {
-        var data = NivaraColumn<float>.Create(new float[] { 1f, 2f });
+        var data = NivaraColumn.Create(new float[] { 1f, 2f });
         var input = new ReverseGradTensor<float>(data, requiresGrad: false);
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -1626,7 +1626,7 @@ public class GradOperationsTests
     [Test]
     public void MeanPool_EmptyTensor_ThrowsInvalidOperation()
     {
-        var data = NivaraColumn<float>.Create(Array.Empty<float>());
+        var data = NivaraColumn.Create(Array.Empty<float>());
         var input = new ReverseGradTensor<float>(data, requiresGrad: false);
 
         Assert.Throws<InvalidOperationException>(() =>
@@ -1637,7 +1637,7 @@ public class GradOperationsTests
     public void MeanPool_LengthNotDivisible_ThrowsArgumentException()
     {
         // Length 5 is not divisible by poolSize*embedDim = 2*3 = 6
-        var data = NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f, 5f });
+        var data = NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f, 5f });
         var input = new ReverseGradTensor<float>(data, requiresGrad: false);
 
         Assert.Throws<ArgumentException>(() =>
@@ -1647,7 +1647,7 @@ public class GradOperationsTests
     [Test]
     public void MeanPool_NoGradRequired_ReturnsNoGradTensor()
     {
-        var data = NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f, 4f });
+        var data = NivaraColumn.Create(new float[] { 1f, 2f, 3f, 4f });
         var input = new ReverseGradTensor<float>(data, requiresGrad: false);
 
         var result = ReverseGradOperations.MeanPool(input, poolSize: 2, embedDim: 2);

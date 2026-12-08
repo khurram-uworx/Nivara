@@ -7,7 +7,7 @@ must reject it. If the block below ever compiles, the gate has stopped gating.
 
 <!-- gate
 preamble: streaming-as-stream
-locals: NivaraColumn<int> column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+locals: NivaraColumn<int> column = NivaraColumn.Create(new[] { 1, 2, 3 });
 -->
 ```csharp
 var total = column.NoSuchMethod();

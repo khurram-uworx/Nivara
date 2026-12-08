@@ -70,7 +70,7 @@ public sealed class MaxPool2d<T> : Module<T> where T : struct, IFloatingPointIee
             n, c, h, w, oH, oW, kernelSize, stride, padding);
 
         var outShape = new[] { n, c, oH, oW };
-        var result = NivaraColumn<T>.Create(outputData);
+        var result = NivaraColumn.Create(outputData);
         bool shouldTrack = GradientUtils.ShouldTrackGrad(input);
         var resultTensor = new ReverseGradTensor<T>(result, shouldTrack, outShape);
 
@@ -87,7 +87,7 @@ public sealed class MaxPool2d<T> : Module<T> where T : struct, IFloatingPointIee
                 MaxPoolBackwardKernel(gradOutData, inputGrad, capturedArgmax,
                     n, c, h, w, oH, oW, kernelSize, stride, padding);
 
-                ReverseGradOperations.AccumulateGradient(input, NivaraColumn<T>.Create(inputGrad));
+                ReverseGradOperations.AccumulateGradient(input, NivaraColumn.Create(inputGrad));
             });
 
             ComputationGraph.AddNode(resultTensor, gradFn);

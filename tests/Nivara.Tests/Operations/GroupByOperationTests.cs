@@ -46,8 +46,8 @@ public class GroupByOperationTests
         var names = new[] { "Alice", "Bob", "Alice", "Charlie", "Bob" };
         var ages = new[] { 25, 30, 25, 35, 30 };
 
-        var nameColumn = NivaraColumn<string>.Create(names);
-        var ageColumn = NivaraColumn<int>.Create(ages);
+        var nameColumn = NivaraColumn.Create(names);
+        var ageColumn = NivaraColumn.Create(ages);
 
         var input = new Dictionary<string, IColumn>
         {
@@ -85,8 +85,8 @@ public class GroupByOperationTests
         var names = new[] { "Alice", "Bob", "Alice", "Alice", "Bob" };
         var departments = new[] { "IT", "HR", "IT", "Finance", "HR" };
 
-        var nameColumn = NivaraColumn<string>.Create(names);
-        var deptColumn = NivaraColumn<string>.Create(departments);
+        var nameColumn = NivaraColumn.Create(names);
+        var deptColumn = NivaraColumn.Create(departments);
 
         var input = new Dictionary<string, IColumn>
         {
@@ -120,7 +120,7 @@ public class GroupByOperationTests
     {
         // Arrange
         var names = new string?[] { "Alice", null, "Alice", "Bob", null };
-        var nameColumn = NivaraColumn<string?>.Create(names);
+        var nameColumn = NivaraColumn.Create(names);
 
         var input = new Dictionary<string, IColumn>
         {
@@ -144,7 +144,7 @@ public class GroupByOperationTests
     public void Execute_WithEmptyInput_ReturnsEmptyResult()
     {
         // Arrange
-        var emptyColumn = NivaraColumn<string>.Create(Array.Empty<string>());
+        var emptyColumn = NivaraColumn.Create(Array.Empty<string>());
         var input = new Dictionary<string, IColumn>
         {
             ["Name"] = emptyColumn
@@ -163,7 +163,7 @@ public class GroupByOperationTests
     [Test]
     public void Execute_WithHalfKeyColumn_ReturnsTypedDistinctColumn()
     {
-        var column = NivaraColumn<Half>.Create(new Half[] { (Half)1.5, (Half)2.5, (Half)1.5 });
+        var column = NivaraColumn.Create(new Half[] { (Half)1.5, (Half)2.5, (Half)1.5 });
         var input = new Dictionary<string, IColumn> { ["Rate"] = column };
         var operation = new GroupByOperation(new[] { ColumnExpressions.Col("Rate") });
 
@@ -180,7 +180,7 @@ public class GroupByOperationTests
     [Test]
     public void Execute_WithNIntKeyColumn_ReturnsTypedDistinctColumn()
     {
-        var column = NivaraColumn<nint>.Create(new nint[] { 10, 20, 10, 30 });
+        var column = NivaraColumn.Create(new nint[] { 10, 20, 10, 30 });
         var input = new Dictionary<string, IColumn> { ["Id"] = column };
         var operation = new GroupByOperation(new[] { ColumnExpressions.Col("Id") });
 
@@ -194,7 +194,7 @@ public class GroupByOperationTests
     [Test]
     public void Execute_WithUIntKeyColumn_ReturnsTypedDistinctColumn()
     {
-        var column = NivaraColumn<uint>.Create(new uint[] { 1u, 2u, 1u });
+        var column = NivaraColumn.Create(new uint[] { 1u, 2u, 1u });
         var input = new Dictionary<string, IColumn> { ["Id"] = column };
         var operation = new GroupByOperation(new[] { ColumnExpressions.Col("Id") });
 
@@ -208,7 +208,7 @@ public class GroupByOperationTests
     [Test]
     public void Execute_WithCharKeyColumn_ReturnsTypedDistinctColumn()
     {
-        var column = NivaraColumn<char>.Create(new char[] { 'a', 'b', 'a' });
+        var column = NivaraColumn.Create(new char[] { 'a', 'b', 'a' });
         var input = new Dictionary<string, IColumn> { ["Code"] = column };
         var operation = new GroupByOperation(new[] { ColumnExpressions.Col("Code") });
 
@@ -268,8 +268,8 @@ public class GroupByOperationTests
         var names = new[] { "Alice", "Bob", "Alice", "Charlie", "Bob" };
         var salaries = new[] { 100.0, 200.0, 150.0, 300.0, 250.0 };
 
-        var nameColumn = NivaraColumn<string>.Create(names);
-        var salaryColumn = NivaraColumn<double>.Create(salaries);
+        var nameColumn = NivaraColumn.Create(names);
+        var salaryColumn = NivaraColumn.Create(salaries);
 
         var input = new Dictionary<string, IColumn>
         {
@@ -305,8 +305,8 @@ public class GroupByOperationTests
         var groups = new[] { "A", "B", "A", "B", "A" };
         var values = new[] { 10, 20, 30, 40, 50 };
 
-        var groupColumn = NivaraColumn<string>.Create(groups);
-        var valueColumn = NivaraColumn<int>.Create(values);
+        var groupColumn = NivaraColumn.Create(groups);
+        var valueColumn = NivaraColumn.Create(values);
 
         var input = new Dictionary<string, IColumn>
         {
@@ -339,8 +339,8 @@ public class GroupByOperationTests
     public void GroupByExtension_WithAggregations_IncludesAggregatedColumns()
     {
         var frame = NivaraFrame.Create(
-            ("City", NivaraColumn<string>.Create(new[] { "NYC", "LA", "NYC", "LA", "NYC" })),
-            ("Pop", NivaraColumn<int>.Create(new[] { 100, 200, 150, 250, 300 }))
+            ("City", NivaraColumn.Create(new[] { "NYC", "LA", "NYC", "LA", "NYC" })),
+            ("Pop", NivaraColumn.Create(new[] { 100, 200, 150, 250, 300 }))
         );
 
         var aggregations = new Dictionary<string, AggregationFunction>
@@ -360,8 +360,8 @@ public class GroupByOperationTests
     public void GroupByExtension_WithAggregations_ResultValuesCorrect()
     {
         var frame = NivaraFrame.Create(
-            ("Dept", NivaraColumn<string>.Create(new[] { "Eng", "HR", "Eng", "HR", "Eng" })),
-            ("Salary", NivaraColumn<int>.Create(new[] { 100, 200, 150, 250, 300 }))
+            ("Dept", NivaraColumn.Create(new[] { "Eng", "HR", "Eng", "HR", "Eng" })),
+            ("Salary", NivaraColumn.Create(new[] { 100, 200, 150, 250, 300 }))
         );
 
         var aggregations = new Dictionary<string, AggregationFunction>

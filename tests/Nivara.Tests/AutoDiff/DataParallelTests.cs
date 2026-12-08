@@ -23,8 +23,8 @@ public class DataParallelTests
         }
 
         return NivaraFrame.Create(
-            ("f1", NivaraColumn<float>.Create(f1)),
-            ("label", NivaraColumn<float>.Create(label)));
+            ("f1", NivaraColumn.Create(f1)),
+            ("label", NivaraColumn.Create(label)));
     }
 
     static DataLoader<float> CreateLoader(int numRows, int batchSize, bool shuffle, int? seed = null)

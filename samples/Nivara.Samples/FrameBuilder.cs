@@ -16,8 +16,8 @@ public static class FrameBuilder
                 tokData[i] = tokens[i * seqLen + d];
                 lblData[i] = labels[i * seqLen + d];
             }
-            columns.Add(($"tok_{d}", NivaraColumn<float>.Create(tokData)));
-            columns.Add(($"lbl_{d}", NivaraColumn<float>.Create(lblData)));
+            columns.Add(($"tok_{d}", NivaraColumn.Create(tokData)));
+            columns.Add(($"lbl_{d}", NivaraColumn.Create(lblData)));
         }
 
         return NivaraFrame.Create(columns.ToArray());
@@ -33,13 +33,13 @@ public static class FrameBuilder
             var colData = new float[count];
             for (int i = 0; i < count; i++)
                 colData[i] = tokens[i * seqLen + d];
-            columns.Add(($"tok_{d}", NivaraColumn<float>.Create(colData)));
+            columns.Add(($"tok_{d}", NivaraColumn.Create(colData)));
         }
 
         var labelData = new float[count];
         for (int i = 0; i < count; i++)
             labelData[i] = labels[i];
-        columns.Add(("label", NivaraColumn<float>.Create(labelData)));
+        columns.Add(("label", NivaraColumn.Create(labelData)));
 
         return NivaraFrame.Create(columns.ToArray());
     }
@@ -54,13 +54,13 @@ public static class FrameBuilder
             var colData = new double[count];
             for (int i = 0; i < count; i++)
                 colData[i] = tokens[i * seqLen + d];
-            columns.Add(($"tok_{d}", NivaraColumn<double>.Create(colData)));
+            columns.Add(($"tok_{d}", NivaraColumn.Create(colData)));
         }
 
         var labelData = new double[count];
         for (int i = 0; i < count; i++)
             labelData[i] = labels[i];
-        columns.Add(("label", NivaraColumn<double>.Create(labelData)));
+        columns.Add(("label", NivaraColumn.Create(labelData)));
 
         return NivaraFrame.Create(columns.ToArray());
     }

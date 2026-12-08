@@ -13,19 +13,19 @@ public class SortingIntegrationTests
     public void SortingWorkflow_CompleteExample_ShouldWorkEndToEnd()
     {
         // Arrange - Create a sample employee dataset
-        var names = NivaraColumn<string>.Create(new[]
+        var names = NivaraColumn.Create(new[]
         {
             "Alice Johnson", "Bob Smith", "Charlie Brown", "Diana Prince", "Eve Adams"
         });
-        var departments = NivaraColumn<string>.Create(new[]
+        var departments = NivaraColumn.Create(new[]
         {
             "Engineering", "Sales", "Engineering", "Marketing", "Sales"
         });
-        var salaries = NivaraColumn<double>.Create(new[]
+        var salaries = NivaraColumn.Create(new[]
         {
             75000.0, 65000.0, 85000.0, 70000.0, 68000.0
         });
-        var ages = NivaraColumn<int>.Create(new[]
+        var ages = NivaraColumn.Create(new[]
         {
             28, 35, 42, 31, 29
         });
@@ -71,7 +71,7 @@ public class SortingIntegrationTests
         Assert.That(multiSortedNames.ToArray(), Is.EqualTo(new[] { "Charlie Brown", "Alice Johnson", "Diana Prince", "Eve Adams", "Bob Smith" }));
 
         // Act 3: Test with null values
-        var scoresWithNulls = NivaraColumnFactory.CreateFromNullable(new int?[] { 85, null, 92, 78, null });
+        var scoresWithNulls = NivaraColumn.CreateFromNullable(new int?[] { 85, null, 92, 78, null });
         var frameWithNulls = frame.WithColumn("Score", scoresWithNulls);
 
         var sortedWithNullsFirst = frameWithNulls.AsQueryFrame()
@@ -96,12 +96,12 @@ public class SortingIntegrationTests
     public void SortingWithFiltering_CombinedOperations_ShouldWorkCorrectly()
     {
         // Arrange
-        var names = NivaraColumn<string>.Create(new[]
+        var names = NivaraColumn.Create(new[]
         {
             "Alice", "Bob", "Charlie", "Diana", "Eve", "Frank"
         });
-        var ages = NivaraColumn<int>.Create(new[] { 25, 35, 45, 30, 28, 50 });
-        var salaries = NivaraColumn<double>.Create(new[] { 50000.0, 60000.0, 80000.0, 55000.0, 52000.0, 90000.0 });
+        var ages = NivaraColumn.Create(new[] { 25, 35, 45, 30, 28, 50 });
+        var salaries = NivaraColumn.Create(new[] { 50000.0, 60000.0, 80000.0, 55000.0, 52000.0, 90000.0 });
 
         var frame = NivaraFrame.Create(
             ("Name", names),
@@ -110,7 +110,7 @@ public class SortingIntegrationTests
         );
 
         // Act: Filter employees over 30, then sort by salary descending
-        var mask = NivaraColumn<bool>.Create(new[] { false, true, true, false, false, true }); // Bob, Charlie, Frank
+        var mask = NivaraColumn.Create(new[] { false, true, true, false, false, true }); // Bob, Charlie, Frank
 
         var result = frame.FilterByMask(mask)
             .AsQueryFrame()
@@ -130,8 +130,8 @@ public class SortingIntegrationTests
     public void SortingWithSlicing_CombinedOperations_ShouldWorkCorrectly()
     {
         // Arrange
-        var numbers = NivaraColumn<int>.Create(new[] { 5, 2, 8, 1, 9, 3, 7, 4, 6 });
-        var letters = NivaraColumn<string>.Create(new[] { "e", "b", "h", "a", "i", "c", "g", "d", "f" });
+        var numbers = NivaraColumn.Create(new[] { 5, 2, 8, 1, 9, 3, 7, 4, 6 });
+        var letters = NivaraColumn.Create(new[] { "e", "b", "h", "a", "i", "c", "g", "d", "f" });
 
         var frame = NivaraFrame.Create(
             ("Numbers", numbers),
@@ -161,8 +161,8 @@ public class SortingIntegrationTests
     {
         // Arrange
         var data = NivaraFrame.Create(
-            ("ID", NivaraColumn<int>.Create(new[] { 100, 200, 300, 400 })),
-            ("Value", NivaraColumn<string>.Create(new[] { "A", "B", "C", "D" }))
+            ("ID", NivaraColumn.Create(new[] { 100, 200, 300, 400 })),
+            ("Value", NivaraColumn.Create(new[] { "A", "B", "C", "D" }))
         );
 
         // Act: Reverse the order using indices
@@ -187,11 +187,11 @@ public class SortingIntegrationTests
         const int rowCount = 10000;
         var random = new Random(42); // Fixed seed for reproducible results
 
-        var ids = NivaraColumn<int>.Create(Enumerable.Range(0, rowCount).ToArray());
-        var randomValues = NivaraColumn<double>.Create(
+        var ids = NivaraColumn.Create(Enumerable.Range(0, rowCount).ToArray());
+        var randomValues = NivaraColumn.Create(
             Enumerable.Range(0, rowCount).Select(_ => random.NextDouble() * 1000).ToArray()
         );
-        var categories = NivaraColumn<string>.Create(
+        var categories = NivaraColumn.Create(
             Enumerable.Range(0, rowCount).Select(i => $"Category{i % 10}").ToArray()
         );
 

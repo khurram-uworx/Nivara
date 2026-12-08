@@ -10,7 +10,7 @@ public static class AggregateExample
         // Test with integer data
         Console.WriteLine("Integer Series:");
         var intData = new[] { 1, 2, 3, 4, 5 };
-        var intSeries = NivaraSeries<int>.Create(intData);
+        var intSeries = NivaraSeries.Create(intData);
 
         Console.WriteLine($"Data: [{string.Join(", ", intData)}]");
         Console.WriteLine($"Sum: {intSeries.Sum()}");
@@ -22,7 +22,7 @@ public static class AggregateExample
         // Test with floating point data (should use TensorPrimitives)
         Console.WriteLine("Float Series (Vectorized):");
         var floatData = new[] { 1.5f, 2.5f, 3.5f, 4.5f };
-        var floatSeries = NivaraSeries<float>.Create(floatData);
+        var floatSeries = NivaraSeries.Create(floatData);
 
         Console.WriteLine($"Data: [{string.Join(", ", floatData)}]");
         Console.WriteLine($"Sum: {floatSeries.Sum():F1}");
@@ -34,7 +34,7 @@ public static class AggregateExample
         // Test with double data (should use TensorPrimitives)
         Console.WriteLine("Double Series (Vectorized):");
         var doubleData = new[] { Math.PI, Math.E, 1.0, 10.0 };
-        var doubleSeries = NivaraSeries<double>.Create(doubleData);
+        var doubleSeries = NivaraSeries.Create(doubleData);
 
         Console.WriteLine($"Data: [π, e, 1.0, 10.0]");
         Console.WriteLine($"Sum: {doubleSeries.Sum():F3}");
@@ -46,7 +46,7 @@ public static class AggregateExample
         // Test with null values
         Console.WriteLine("Series with Null Values:");
         var nullableData = new int?[] { 1, null, 3, null, 5 };
-        var column = NivaraColumnFactory.CreateFromNullable(nullableData);
+        var column = NivaraColumn.CreateFromNullable(nullableData);
         var nullableSeries = new NivaraSeries<int>(column);
 
         Console.WriteLine($"Data: [1, null, 3, null, 5]");

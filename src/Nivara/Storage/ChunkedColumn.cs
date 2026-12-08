@@ -17,7 +17,7 @@ namespace Nivara.Storage;
 /// <typeparam name="T">The element type</typeparam>
 sealed class ChunkedColumn<T> : IColumnStorage<T>
 {
-    readonly ColumnStorage<T>[] chunkStorages;
+    internal readonly ColumnStorage<T>[] chunkStorages;
     readonly Chunk<T>[] chunks;
     readonly int[] starts;
     readonly int length;
@@ -303,31 +303,6 @@ sealed class ChunkedColumn<T> : IColumnStorage<T>
         };
     }
 
-    /// <summary>
-    /// Flattens a list of storages (flat or chunked) into one chunk-structured storage,
-    /// preserving existing chunk boundaries without copying.
-    /// </summary>
-    internal static IColumnStorage<T> Create(IEnumerable<IColumnStorage<T>> storages)
-    {
-        var flattened = new List<ColumnStorage<T>>();
-        foreach (var storage in storages)
-        {
-            switch (storage)
-            {
-                case ChunkedColumn<T> chunked:
-                    flattened.AddRange(chunked.chunkStorages);
-                    break;
-                case ColumnStorage<T> flat:
-                    flattened.Add(flat);
-                    break;
-                default:
-                    throw new InvalidOperationException($"Unsupported storage type {storage.GetType().Name} for chunked concatenation.");
-            }
-        }
-
-        return FromChunkStorages(flattened);
-    }
-
     void EnsureMaterialized()
     {
         if (Volatile.Read(ref materializedData) is not null)
@@ -377,5 +352,33 @@ sealed class ChunkedColumn<T> : IColumnStorage<T>
         }
 
         return lo;
+    }
+}
+
+internal static class ChunkedColumn
+{
+    /// <summary>
+    /// Flattens a list of storages (flat or chunked) into one chunk-structured storage,
+    /// preserving existing chunk boundaries without copying.
+    /// </summary>
+    internal static IColumnStorage<T> Create<T>(IEnumerable<IColumnStorage<T>> storages)
+    {
+        var flattened = new List<ColumnStorage<T>>();
+        foreach (var storage in storages)
+        {
+            switch (storage)
+            {
+                case ChunkedColumn<T> chunked:
+                    flattened.AddRange(chunked.chunkStorages);
+                    break;
+                case ColumnStorage<T> flat:
+                    flattened.Add(flat);
+                    break;
+                default:
+                    throw new InvalidOperationException($"Unsupported storage type {storage.GetType().Name} for chunked concatenation.");
+            }
+        }
+
+        return ChunkedColumn<T>.FromChunkStorages(flattened);
     }
 }

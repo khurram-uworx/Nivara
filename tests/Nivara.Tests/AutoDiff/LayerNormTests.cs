@@ -59,7 +59,7 @@ public class LayerNormTests
 
     static ReverseGradTensor<float> Shaped(float[] data, int rows, int cols, bool requiresGrad)
     {
-        var tensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad);
+        var tensor = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad);
         tensor.Reshape(rows, cols);
         return tensor;
     }

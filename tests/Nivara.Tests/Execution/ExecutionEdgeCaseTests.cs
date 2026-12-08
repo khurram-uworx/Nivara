@@ -37,7 +37,7 @@ public class ExecutionEdgeCaseTests
         var source = new StubQuerySource();
         source.ExecuteFn = () => new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<int>.Create(Array.Empty<int>())
+            ["A"] = NivaraColumn.Create(Array.Empty<int>())
         };
         var plan = new QueryPlan(source, Array.Empty<IQueryOperation>());
 
@@ -56,7 +56,7 @@ public class ExecutionEdgeCaseTests
         var source = new StubQuerySource();
         source.ExecuteFn = () => new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<int>.Create(new[] { 42 })
+            ["A"] = NivaraColumn.Create(new[] { 42 })
         };
         var plan = new QueryPlan(source, Array.Empty<IQueryOperation>());
 
@@ -340,7 +340,7 @@ public class ExecutionEdgeCaseTests
         var source = new StubQuerySource();
         source.ExecuteFn = () => new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumnFactory.CreateFromNullable(new int?[] { null, null, null })
+            ["A"] = NivaraColumn.CreateFromNullable(new int?[] { null, null, null })
         };
         var plan = new QueryPlan(source, Array.Empty<IQueryOperation>());
 

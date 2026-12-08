@@ -27,12 +27,12 @@ static class MetricsProbe
 
         foreach (int n in RowCounts)
         {
-            var regressionPredicted = NivaraColumn<double>.Create(RegressionValues(n));
-            var regressionActual = NivaraColumn<double>.Create(RegressionValues(n, 1.0));
+            var regressionPredicted = NivaraColumn.Create(RegressionValues(n));
+            var regressionActual = NivaraColumn.Create(RegressionValues(n, 1.0));
             foreach (int k in ClassCounts)
             {
-                var classesPredicted = NivaraColumn<int>.Create(ClassValues(n, k));
-                var classesActual = NivaraColumn<int>.Create(ClassValues(n, k));
+                var classesPredicted = NivaraColumn.Create(ClassValues(n, k));
+                var classesActual = NivaraColumn.Create(ClassValues(n, k));
 
                 var reg = Measure(() => _ = NivaraMetrics.RegressionSummaryFrame(regressionPredicted, regressionActual));
                 var confusion = Measure(() => _ = NivaraMetrics.ConfusionMatrixFrame(classesPredicted, classesActual));
@@ -50,8 +50,8 @@ static class MetricsProbe
 
         foreach (int k in ClassCounts)
         {
-            var p = NivaraColumn<int>.Create(ClassValues(CurveRows, k));
-            var a = NivaraColumn<int>.Create(ClassValues(CurveRows, Math.Max(1, k - 1)));
+            var p = NivaraColumn.Create(ClassValues(CurveRows, k));
+            var a = NivaraColumn.Create(ClassValues(CurveRows, Math.Max(1, k - 1)));
             var m = Measure(() => _ = NivaraMetrics.ConfusionMatrixFrame(p, a));
             Console.WriteLine(
                 $"{k,6} {(long)k * k,12} {m.MedianMs,10:F3} {m.Bytes,12} {(m.Bytes / (double)((long)k * k)):12:F2}");

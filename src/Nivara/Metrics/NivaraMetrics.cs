@@ -179,7 +179,7 @@ public static class NivaraMetrics
 
         throw new ArgumentException(
             $"Metrics require a NivaraColumn<T> with a non-nullable element type, but "
-            + $"'{elementType}' is Nullable. Use NivaraColumnFactory.CreateFromNullable<{nullableUnderlying.Name}>(...) "
+            + $"'{elementType}' is Nullable. Use NivaraColumn.CreateFromNullable<{nullableUnderlying.Name}>(...) "
             + $"to build a NivaraColumn<{nullableUnderlying.Name}> with a null mask.",
             parameterName);
     }

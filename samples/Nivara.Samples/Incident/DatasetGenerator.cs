@@ -225,14 +225,14 @@ public static class DatasetGenerator
         }
 
         var requestFrame = NivaraFrame.Create(
-            ("Timestamp", NivaraColumn<long>.Create(timestampData)),
-            ("Service", NivaraColumn<string>.Create(serviceData)),
-            ("Endpoint", NivaraColumn<string>.Create(endpointData)),
-            ("DurationMs", NivaraColumn<double>.Create(durationMsData)),
-            ("StatusCode", NivaraColumn<int>.Create(statusCodeData)),
-            ("Region", NivaraColumn<string>.Create(regionData)),
-            ("TraceId", NivaraColumn<string>.Create(traceIdData)),
-            ("IsRetry", NivaraColumn<bool>.Create(isRetryData)));
+            ("Timestamp", NivaraColumn.Create(timestampData)),
+            ("Service", NivaraColumn.Create(serviceData)),
+            ("Endpoint", NivaraColumn.Create(endpointData)),
+            ("DurationMs", NivaraColumn.Create(durationMsData)),
+            ("StatusCode", NivaraColumn.Create(statusCodeData)),
+            ("Region", NivaraColumn.Create(regionData)),
+            ("TraceId", NivaraColumn.Create(traceIdData)),
+            ("IsRetry", NivaraColumn.Create(isRetryData)));
 
         var parquetOptions = ParquetWriteOptions.Default.With(rowGroupSize: rowGroupSize);
         requestFrame.ToParquet(Path.Combine(datasetPath, "requests.parquet"), parquetOptions);
@@ -242,24 +242,24 @@ public static class DatasetGenerator
             statusCodeData, regionData, traceIdData, isRetryData, totalRequests);
 
         var deployFrame = NivaraFrame.Create(
-            ("Timestamp", NivaraColumn<long>.Create(deployTimestamps)),
-            ("Service", NivaraColumn<string>.Create(deployServices)),
-            ("Version", NivaraColumn<string>.Create(deployVersions)),
-            ("Region", NivaraColumn<string>.Create(deployRegions)));
+            ("Timestamp", NivaraColumn.Create(deployTimestamps)),
+            ("Service", NivaraColumn.Create(deployServices)),
+            ("Version", NivaraColumn.Create(deployVersions)),
+            ("Region", NivaraColumn.Create(deployRegions)));
         deployFrame.ToParquet(Path.Combine(datasetPath, "deployments.parquet"), parquetOptions);
 
         var dependencyFrame = NivaraFrame.Create(
-            ("Parent", NivaraColumn<string>.Create(dependencyParent.ToArray())),
-            ("Child", NivaraColumn<string>.Create(dependencyChild.ToArray())));
+            ("Parent", NivaraColumn.Create(dependencyParent.ToArray())),
+            ("Child", NivaraColumn.Create(dependencyChild.ToArray())));
         dependencyFrame.ToParquet(Path.Combine(datasetPath, "dependencies.parquet"), parquetOptions);
 
         var instanceFrame = NivaraFrame.Create(
-            ("Timestamp", NivaraColumn<long>.Create(instTimestamps)),
-            ("Service", NivaraColumn<string>.Create(instServices)),
-            ("InstanceId", NivaraColumn<string>.Create(instIds)),
-            ("Region", NivaraColumn<string>.Create(instRegions)),
-            ("ActiveRequests", NivaraColumn<int>.Create(instActiveReqs)),
-            ("QueueDepth", NivaraColumn<int>.Create(instQueueDepth)));
+            ("Timestamp", NivaraColumn.Create(instTimestamps)),
+            ("Service", NivaraColumn.Create(instServices)),
+            ("InstanceId", NivaraColumn.Create(instIds)),
+            ("Region", NivaraColumn.Create(instRegions)),
+            ("ActiveRequests", NivaraColumn.Create(instActiveReqs)),
+            ("QueueDepth", NivaraColumn.Create(instQueueDepth)));
         instanceFrame.ToParquet(Path.Combine(datasetPath, "instances.parquet"), parquetOptions);
     }
 

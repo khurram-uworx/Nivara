@@ -34,7 +34,7 @@ public class RMSNormTests
         using var rmsnorm = new RMSNorm<float>(4, eps);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
+            NivaraColumn.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
             requiresGrad: false);
         input.Reshape(2, 4);
 
@@ -58,7 +58,7 @@ public class RMSNormTests
             ReverseGradTensor<float>.FromArray(gamma, requiresGrad: true));
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
+            NivaraColumn.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
             requiresGrad: false);
         input.Reshape(2, 4);
 
@@ -83,7 +83,7 @@ public class RMSNormTests
             ReverseGradTensor<float>.FromArray(new float[4], requiresGrad: false));
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
+            NivaraColumn.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
             requiresGrad: false);
         input.Reshape(2, 4);
 
@@ -105,7 +105,7 @@ public class RMSNormTests
         using var rmsnorm = new RMSNorm<float>(4, eps);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
+            NivaraColumn.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
             requiresGrad: false);
         input.Reshape(2, 4);
 
@@ -129,7 +129,7 @@ public class RMSNormTests
             ReverseGradTensor<float>.FromArray(new float[4], requiresGrad: false));
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
+            NivaraColumn.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
             requiresGrad: false);
         input.Reshape(2, 4);
 
@@ -145,7 +145,7 @@ public class RMSNormTests
         using var rmsnorm = new RMSNorm<float>(4, eps);
 
         var input = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
+            NivaraColumn.Create(new[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f }),
             requiresGrad: true);
         input.Reshape(2, 4);
 

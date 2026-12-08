@@ -3,12 +3,35 @@ using Nivara.Storage;
 namespace Nivara;
 
 /// <summary>
-/// Non-generic factory entry points for <see cref="NivaraColumn{T}"/>. The generic
-/// <see cref="CreateFromNullable{T}(T?[])"/> overload builds columns from nullable value-type
-/// arrays without boxing each element.
+/// Non-generic factory entry points for <see cref="NivaraColumn{T}"/>.
+/// Provides idiomatic, type-inferable creation (the <c>Task</c>/<c>Task&lt;T&gt;</c> pattern).
 /// </summary>
-public static class NivaraColumnFactory
+public static class NivaraColumn
 {
+    /// <summary>
+    /// Creates a new column from the specified array of values.
+    /// Automatically selects appropriate storage based on type characteristics.
+    /// </summary>
+    /// <typeparam name="T">The type of elements in the column</typeparam>
+    /// <param name="values">The values to store in the column</param>
+    /// <returns>A new NivaraColumn instance</returns>
+    /// <exception cref="ArgumentNullException">Thrown when values is null</exception>
+    public static NivaraColumn<T> Create<T>(T[] values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        return Create(values.AsSpan());
+    }
+
+    /// <summary>
+    /// Creates a new column from the specified span of values.
+    /// Automatically selects appropriate storage based on type characteristics.
+    /// </summary>
+    /// <typeparam name="T">The type of elements in the column</typeparam>
+    /// <param name="values">The values to store in the column</param>
+    /// <returns>A new NivaraColumn instance</returns>
+    public static NivaraColumn<T> Create<T>(ReadOnlySpan<T> values)
+        => NivaraColumn<T>.CreateFromSpan(values);
+
     /// <summary>
     /// Creates a new column from a nullable value-type array without boxing each element.
     /// </summary>

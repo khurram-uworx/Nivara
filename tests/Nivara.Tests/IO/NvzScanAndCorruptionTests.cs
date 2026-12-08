@@ -38,8 +38,8 @@ public sealed class NvzScanAndCorruptionTests
     {
         var path = Path.Combine(tempDirectory, "project.nvz");
         var frame = NivaraFrame.Create(
-            ("A", NivaraColumn<int>.Create([1, 2, 3])),
-            ("B", NivaraColumn<string>.Create(["x", "y", "z"])));
+            ("A", NivaraColumn.Create([1, 2, 3])),
+            ("B", NivaraColumn.Create(["x", "y", "z"])));
         frame.SaveNivara(path);
 
         var scan = NivaraFrameNvzExtensions.ScanNivaraAsQueryFrame(path, new NivaraReadOptions { SelectedColumns = ["B"] });
@@ -53,7 +53,7 @@ public sealed class NvzScanAndCorruptionTests
     public void ScanNivaraAsQueryFrame_ReleasesHandleAfterCollect()
     {
         var path = Path.Combine(tempDirectory, "handle.nvz");
-        var frame = NivaraFrame.Create(("A", NivaraColumn<int>.Create([1, 2, 3])));
+        var frame = NivaraFrame.Create(("A", NivaraColumn.Create([1, 2, 3])));
         frame.SaveNivara(path);
 
         var scan = NivaraFrameNvzExtensions.ScanNivaraAsQueryFrame(path);
@@ -79,7 +79,7 @@ public sealed class NvzScanAndCorruptionTests
     public void ReadNivara_TruncatedPayload_ThrowsActionableError()
     {
         var path = Path.Combine(tempDirectory, "trunc.nvz");
-        var frame = NivaraFrame.Create(("A", NivaraColumn<int>.Create([1, 2, 3, 4])));
+        var frame = NivaraFrame.Create(("A", NivaraColumn.Create([1, 2, 3, 4])));
         frame.SaveNivara(path, new NivaraWriteOptions { Compression = NvzCompression.None });
 
         var bytes = File.ReadAllBytes(path);
@@ -93,7 +93,7 @@ public sealed class NvzScanAndCorruptionTests
     public void ReadNivara_UnknownTypeCode_ThrowsActionableError()
     {
         var path = Path.Combine(tempDirectory, "badtype.nvz");
-        var frame = NivaraFrame.Create(("A", NivaraColumn<int>.Create([1])));
+        var frame = NivaraFrame.Create(("A", NivaraColumn.Create([1])));
         frame.SaveNivara(path);
 
         var bytes = File.ReadAllBytes(path);
@@ -120,7 +120,7 @@ public sealed class NvzScanAndCorruptionTests
     public void ScanNivaraAsQueryFrame_ReadError_ContainsSourceContext()
     {
         var path = Path.Combine(tempDirectory, "ctx.nvz");
-        var frame = NivaraFrame.Create(("A", NivaraColumn<int>.Create([1, 2, 3])));
+        var frame = NivaraFrame.Create(("A", NivaraColumn.Create([1, 2, 3])));
         frame.SaveNivara(path, new NivaraWriteOptions { Compression = NvzCompression.None });
 
         var bytes = File.ReadAllBytes(path);
@@ -139,7 +139,7 @@ public sealed class NvzScanAndCorruptionTests
     public void SaveNivara_DoesNotEmitAllValidValidityBlock_ForNonNullColumn()
     {
         var path = Path.Combine(tempDirectory, "novalid.nvz");
-        var frame = NivaraFrame.Create(("A", NivaraColumn<int>.Create([1, 2, 3])));
+        var frame = NivaraFrame.Create(("A", NivaraColumn.Create([1, 2, 3])));
         frame.SaveNivara(path, new NivaraWriteOptions { Compression = NvzCompression.None });
 
         // Manifest is readable; inspect json to confirm validityBlock is absent/null.

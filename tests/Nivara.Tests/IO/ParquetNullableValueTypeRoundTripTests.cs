@@ -10,7 +10,7 @@ public sealed class ParquetNullableValueTypeRoundTripTests
     public void RoundTrip_NullableIntColumn_PreservesNullMaskAndValues()
     {
         var values = new int?[] { 1, null, 3, null, 5, int.MinValue, int.MaxValue };
-        var frame = NivaraFrame.Create(("Values", NivaraColumnFactory.CreateFromNullable(values)));
+        var frame = NivaraFrame.Create(("Values", NivaraColumn.CreateFromNullable(values)));
 
         using var result = WriteThenRead(frame);
 
@@ -21,7 +21,7 @@ public sealed class ParquetNullableValueTypeRoundTripTests
     public void RoundTrip_NullableDoubleColumn_PreservesNullMaskAndValues()
     {
         var values = new double?[] { 1.5, null, -3.25, null, double.Epsilon, double.MaxValue };
-        var frame = NivaraFrame.Create(("Values", NivaraColumnFactory.CreateFromNullable(values)));
+        var frame = NivaraFrame.Create(("Values", NivaraColumn.CreateFromNullable(values)));
 
         using var result = WriteThenRead(frame);
 
@@ -39,7 +39,7 @@ public sealed class ParquetNullableValueTypeRoundTripTests
             null,
             new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)
         };
-        var frame = NivaraFrame.Create(("Values", NivaraColumnFactory.CreateFromNullable(values)));
+        var frame = NivaraFrame.Create(("Values", NivaraColumn.CreateFromNullable(values)));
 
         using var result = WriteThenRead(frame);
 
@@ -50,7 +50,7 @@ public sealed class ParquetNullableValueTypeRoundTripTests
     public void RoundTrip_NullableLongColumn_PreservesNullMaskAndValues()
     {
         var values = new long?[] { 10L, null, -20L, long.MinValue, null, long.MaxValue };
-        var frame = NivaraFrame.Create(("Values", NivaraColumnFactory.CreateFromNullable(values)));
+        var frame = NivaraFrame.Create(("Values", NivaraColumn.CreateFromNullable(values)));
 
         using var result = WriteThenRead(frame);
 
@@ -61,7 +61,7 @@ public sealed class ParquetNullableValueTypeRoundTripTests
     public void RoundTrip_NullableFloatColumn_PreservesNullMaskAndValues()
     {
         var values = new float?[] { 1.0f, null, -2.5f, float.MinValue, null };
-        var frame = NivaraFrame.Create(("Values", NivaraColumnFactory.CreateFromNullable(values)));
+        var frame = NivaraFrame.Create(("Values", NivaraColumn.CreateFromNullable(values)));
 
         using var result = WriteThenRead(frame);
 
@@ -72,7 +72,7 @@ public sealed class ParquetNullableValueTypeRoundTripTests
     public void RoundTrip_NullableBoolColumn_PreservesNullMaskAndValues()
     {
         var values = new bool?[] { true, null, false, null, true };
-        var frame = NivaraFrame.Create(("Values", NivaraColumnFactory.CreateFromNullable(values)));
+        var frame = NivaraFrame.Create(("Values", NivaraColumn.CreateFromNullable(values)));
 
         using var result = WriteThenRead(frame);
 
@@ -83,7 +83,7 @@ public sealed class ParquetNullableValueTypeRoundTripTests
     public void RoundTrip_NullableDecimalColumn_PreservesNullMaskAndValues()
     {
         var values = new decimal?[] { 1.10m, null, -2.20m, 123456789.123456789m, null };
-        var frame = NivaraFrame.Create(("Values", NivaraColumnFactory.CreateFromNullable(values)));
+        var frame = NivaraFrame.Create(("Values", NivaraColumn.CreateFromNullable(values)));
 
         using var result = WriteThenRead(frame);
 
@@ -94,7 +94,7 @@ public sealed class ParquetNullableValueTypeRoundTripTests
     public void RoundTrip_NullableByteColumn_PreservesNullMaskAndValues()
     {
         var values = new byte?[] { 0, null, 255, 42, null };
-        var frame = NivaraFrame.Create(("Values", NivaraColumnFactory.CreateFromNullable(values)));
+        var frame = NivaraFrame.Create(("Values", NivaraColumn.CreateFromNullable(values)));
 
         using var result = WriteThenRead(frame);
 
@@ -105,7 +105,7 @@ public sealed class ParquetNullableValueTypeRoundTripTests
     public void RoundTrip_NullableShortColumn_PreservesNullMaskAndValues()
     {
         var values = new short?[] { short.MinValue, null, 0, short.MaxValue, null };
-        var frame = NivaraFrame.Create(("Values", NivaraColumnFactory.CreateFromNullable(values)));
+        var frame = NivaraFrame.Create(("Values", NivaraColumn.CreateFromNullable(values)));
 
         using var result = WriteThenRead(frame);
 
@@ -116,7 +116,7 @@ public sealed class ParquetNullableValueTypeRoundTripTests
     public void RoundTrip_NullableUIntColumn_PreservesNullMaskAndValues()
     {
         var values = new uint?[] { 0u, null, 42u, uint.MaxValue, null };
-        var frame = NivaraFrame.Create(("Values", NivaraColumnFactory.CreateFromNullable(values)));
+        var frame = NivaraFrame.Create(("Values", NivaraColumn.CreateFromNullable(values)));
 
         using var result = WriteThenRead(frame);
 
@@ -127,7 +127,7 @@ public sealed class ParquetNullableValueTypeRoundTripTests
     public void RoundTrip_NullableULongColumn_PreservesNullMaskAndValues()
     {
         var values = new ulong?[] { 0UL, null, 42UL, ulong.MaxValue, null };
-        var frame = NivaraFrame.Create(("Values", NivaraColumnFactory.CreateFromNullable(values)));
+        var frame = NivaraFrame.Create(("Values", NivaraColumn.CreateFromNullable(values)));
 
         using var result = WriteThenRead(frame);
 
@@ -138,7 +138,7 @@ public sealed class ParquetNullableValueTypeRoundTripTests
     public void RoundTrip_NullableUShortColumn_PreservesNullMaskAndValues()
     {
         var values = new ushort?[] { 0, null, 42, ushort.MaxValue, null };
-        var frame = NivaraFrame.Create(("Values", NivaraColumnFactory.CreateFromNullable(values)));
+        var frame = NivaraFrame.Create(("Values", NivaraColumn.CreateFromNullable(values)));
 
         using var result = WriteThenRead(frame);
 
@@ -149,7 +149,7 @@ public sealed class ParquetNullableValueTypeRoundTripTests
     public void RoundTrip_NullableSByteColumn_PreservesNullMaskAndValues()
     {
         var values = new sbyte?[] { sbyte.MinValue, null, 0, sbyte.MaxValue, null };
-        var frame = NivaraFrame.Create(("Values", NivaraColumnFactory.CreateFromNullable(values)));
+        var frame = NivaraFrame.Create(("Values", NivaraColumn.CreateFromNullable(values)));
 
         using var result = WriteThenRead(frame);
 
@@ -160,7 +160,7 @@ public sealed class ParquetNullableValueTypeRoundTripTests
     public void RoundTrip_AllNullNullableIntColumn_PreservesNullMask()
     {
         var values = new int?[] { null, null, null, null };
-        var frame = NivaraFrame.Create(("Values", NivaraColumnFactory.CreateFromNullable(values)));
+        var frame = NivaraFrame.Create(("Values", NivaraColumn.CreateFromNullable(values)));
 
         using var result = WriteThenRead(frame);
 
@@ -170,7 +170,7 @@ public sealed class ParquetNullableValueTypeRoundTripTests
     [Test]
     public void RoundTrip_NonNullValueTypeColumn_StaysNonNull()
     {
-        var frame = NivaraFrame.Create(("Values", NivaraColumn<int>.Create([1, 2, 3, 4])));
+        var frame = NivaraFrame.Create(("Values", NivaraColumn.Create([1, 2, 3, 4])));
         var tempFile = Path.GetTempFileName();
         try
         {
@@ -196,7 +196,7 @@ public sealed class ParquetNullableValueTypeRoundTripTests
     public void RoundTrip_NullableStringColumn_PreservesNulls()
     {
         var values = new string[] { "a", null!, "c", null!, "e" };
-        var frame = NivaraFrame.Create(("Values", NivaraColumn<string>.Create(values)));
+        var frame = NivaraFrame.Create(("Values", NivaraColumn.Create(values)));
 
         using var result = WriteThenRead(frame);
 
@@ -215,7 +215,7 @@ public sealed class ParquetNullableValueTypeRoundTripTests
     public void RoundTrip_NullableIntColumn_ScanPath_PreservesNullMaskAndValues()
     {
         var values = new int?[] { 10, null, 30, null, 50 };
-        var frame = NivaraFrame.Create(("Values", NivaraColumnFactory.CreateFromNullable(values)));
+        var frame = NivaraFrame.Create(("Values", NivaraColumn.CreateFromNullable(values)));
         var tempFile = Path.GetTempFileName();
 
         try

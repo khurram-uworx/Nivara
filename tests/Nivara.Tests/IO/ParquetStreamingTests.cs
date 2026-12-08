@@ -197,7 +197,7 @@ public class ParquetStreamingTests
         var tempDir = CreateTempDir();
         try
         {
-            var emptyColumn = NivaraColumn<int>.Create(Array.Empty<int>());
+            var emptyColumn = NivaraColumn.Create(Array.Empty<int>());
             var frame = NivaraFrame.Create(("EmptyColumn", emptyColumn));
             var file = Path.Combine(tempDir, "empty.parquet");
             NivaraParquetWriter.WriteParquet(frame, file);
@@ -292,7 +292,7 @@ public class ParquetStreamingTests
     {
         var file = Path.Combine(tempDir, "data.parquet");
         var values = Enumerable.Range(0, count).Select(i => i * 2).ToArray();
-        var frame = NivaraFrame.Create(("Index", NivaraColumn<int>.Create(values)));
+        var frame = NivaraFrame.Create(("Index", NivaraColumn.Create(values)));
         try
         {
             NivaraParquetWriter.WriteParquet(frame, file, ParquetWriteOptions.Default.With(rowGroupSize: rowGroupSize));

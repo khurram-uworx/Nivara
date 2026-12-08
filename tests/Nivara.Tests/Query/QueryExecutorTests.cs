@@ -329,7 +329,7 @@ sealed class MarkerColumnRule : OptimizationRule
         {
             var data = plan.Source.Execute();
             var count = data.Values.FirstOrDefault()?.Length ?? 0;
-            var marker = NivaraColumn<int>.Create(Enumerable.Range(0, count).ToArray());
+            var marker = NivaraColumn.Create(Enumerable.Range(0, count).ToArray());
             var extended = new Dictionary<string, IColumn>(data, StringComparer.OrdinalIgnoreCase)
             {
                 ["_marker"] = marker

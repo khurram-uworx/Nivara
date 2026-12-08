@@ -12,8 +12,8 @@ public class LinqQueryTests
     public void Where_WithFilterExpression_FiltersCorrectly()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
-        var col2 = NivaraColumn<string>.Create(new[] { "a", "b", "c", "d", "e" });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
+        var col2 = NivaraColumn.Create(new[] { "a", "b", "c", "d", "e" });
         var frame = NivaraFrame.Create(("Numbers", col1), ("Letters", col2));
 
         // Act
@@ -32,8 +32,8 @@ public class LinqQueryTests
     public void Select_WithExpression_ProjectsCorrectly()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
-        var col2 = NivaraColumn<string>.Create(new[] { "a", "b", "c", "d", "e" });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
+        var col2 = NivaraColumn.Create(new[] { "a", "b", "c", "d", "e" });
         var frame = NivaraFrame.Create(("Numbers", col1), ("Letters", col2));
 
         // Act
@@ -51,8 +51,8 @@ public class LinqQueryTests
     public void Select_WithMultipleExpressions_ProjectsCorrectly()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var col2 = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var col2 = NivaraColumn.Create(new[] { "a", "b", "c" });
         var frame = NivaraFrame.Create(("Numbers", col1), ("Letters", col2));
 
         // Act
@@ -69,7 +69,7 @@ public class LinqQueryTests
     public void OrderBy_WithColumnReference_SortsCorrectly()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 3, 1, 2 });
+        var col1 = NivaraColumn.Create(new[] { 3, 1, 2 });
         var frame = NivaraFrame.Create(("Numbers", col1));
 
         // Act
@@ -88,7 +88,7 @@ public class LinqQueryTests
     public void OrderByDescending_WithColumnReference_SortsCorrectly()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 3, 2 });
+        var col1 = NivaraColumn.Create(new[] { 1, 3, 2 });
         var frame = NivaraFrame.Create(("Numbers", col1));
 
         // Act
@@ -107,8 +107,8 @@ public class LinqQueryTests
     public void ChainedOperations_RunCorrectly()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 5, 1, 4, 2, 3 });
-        var col2 = NivaraColumn<string>.Create(new[] { "e", "a", "d", "b", "c" });
+        var col1 = NivaraColumn.Create(new[] { 5, 1, 4, 2, 3 });
+        var col2 = NivaraColumn.Create(new[] { "e", "a", "d", "b", "c" });
         var frame = NivaraFrame.Create(("Numbers", col1), ("Letters", col2));
 
         // Act
@@ -133,8 +133,8 @@ public class LinqQueryTests
     public void Filter_WithNullableColumn_PreservesNullPositions()
     {
         // Arrange
-        var numbers = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var scores = NivaraColumnFactory.CreateFromNullable(new int?[] { 10, null, 30 });
+        var numbers = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var scores = NivaraColumn.CreateFromNullable(new int?[] { 10, null, 30 });
         var frame = NivaraFrame.Create(("Numbers", numbers), ("Scores", scores));
 
         // Act
@@ -157,8 +157,8 @@ public class LinqQueryTests
     public void OrderBy_WithComputedKey_SortsByMaterializedColumn()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 3, 1, 2 });
-        var col2 = NivaraColumn<int>.Create(new[] { 30, 10, 20 });
+        var col1 = NivaraColumn.Create(new[] { 3, 1, 2 });
+        var col2 = NivaraColumn.Create(new[] { 30, 10, 20 });
         var frame = NivaraFrame.Create(("Numbers", col1), ("Twice", col2));
 
         // Act
@@ -177,8 +177,8 @@ public class LinqQueryTests
     public void OrderBy_WithColumnSumExpression_SortsByResult()
     {
         // Arrange
-        var left = NivaraColumn<int>.Create(new[] { 1, 5, 3 });
-        var right = NivaraColumn<int>.Create(new[] { 10, 2, 3 });
+        var left = NivaraColumn.Create(new[] { 1, 5, 3 });
+        var right = NivaraColumn.Create(new[] { 10, 2, 3 });
         var frame = NivaraFrame.Create(("A", left), ("B", right));
 
         // Act
@@ -197,8 +197,8 @@ public class LinqQueryTests
     public void OrderBy_WithMixedTypeComputedKey_UsesFallbackPath()
     {
         // Arrange
-        var ids = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var scores = NivaraColumn<double>.Create(new[] { 85.5, 92.0, 78.5 });
+        var ids = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var scores = NivaraColumn.Create(new[] { 85.5, 92.0, 78.5 });
         var frame = NivaraFrame.Create(("ID", ids), ("Score", scores));
 
         // Act
@@ -217,7 +217,7 @@ public class LinqQueryTests
     public void OrderByDescending_WithComputedKey_SortsDescending()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 3, 2 });
+        var col1 = NivaraColumn.Create(new[] { 1, 3, 2 });
         var frame = NivaraFrame.Create(("Numbers", col1));
 
         // Act
@@ -236,8 +236,8 @@ public class LinqQueryTests
     public void OrderBy_WithComputedKey_NullsPlacement_MatchSortSemantics()
     {
         // Arrange
-        var ages = NivaraColumnFactory.CreateFromNullable(new int?[] { 30, null, 20, 40, null });
-        var names = NivaraColumn<string>.Create(new[] { "a", "b", "c", "d", "e" });
+        var ages = NivaraColumn.CreateFromNullable(new int?[] { 30, null, 20, 40, null });
+        var names = NivaraColumn.Create(new[] { "a", "b", "c", "d", "e" });
         var frame = NivaraFrame.Create(("Age", ages), ("Name", names));
 
         // Act
@@ -259,8 +259,8 @@ public class LinqQueryTests
     public void OrderBy_WithComputedKey_AfterFilter_SortsFilteredRows()
     {
         // Arrange
-        var ids = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
-        var vals = NivaraColumn<int>.Create(new[] { 10, 50, 20, 40, 30 });
+        var ids = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
+        var vals = NivaraColumn.Create(new[] { 10, 50, 20, 40, 30 });
         var frame = NivaraFrame.Create(("ID", ids), ("Val", vals));
 
         // Act
@@ -281,7 +281,7 @@ public class LinqQueryTests
     public void OrderBy_WithLiteralKey_DoesNotThrow()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 3, 1, 2 });
+        var col1 = NivaraColumn.Create(new[] { 3, 1, 2 });
         var frame = NivaraFrame.Create(("Numbers", col1));
 
         // Act
@@ -300,8 +300,8 @@ public class LinqQueryTests
     public void SortByExpression_OnQueryFrame_SortsByComputedColumn()
     {
         // Arrange
-        var ids = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var vals = NivaraColumn<int>.Create(new[] { 100, 300, 200 });
+        var ids = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var vals = NivaraColumn.Create(new[] { 100, 300, 200 });
         var frame = NivaraFrame.Create(("ID", ids), ("Val", vals));
 
         // Act
@@ -320,8 +320,8 @@ public class LinqQueryTests
     public void OrderBy_WithComputedKey_UnderParallelStrategy_MatchesLazy()
     {
         // Arrange
-        var ids = NivaraColumn<int>.Create(new[] { 5, 3, 1, 4, 2 });
-        var vals = NivaraColumn<int>.Create(new[] { 50, 30, 10, 40, 20 });
+        var ids = NivaraColumn.Create(new[] { 5, 3, 1, 4, 2 });
+        var vals = NivaraColumn.Create(new[] { 50, 30, 10, 40, 20 });
         var frame = NivaraFrame.Create(("ID", ids), ("Val", vals));
 
         var queryFrame = frame.AsQueryFrame().SortByExpression(ColumnExpressions.Col("Val") * 2);
@@ -344,8 +344,8 @@ public class LinqQueryTests
     public void OrderBy_WithComputedKey_UnderStreamingStrategy_FallsBackToLazy()
     {
         // Arrange
-        var ids = NivaraColumn<int>.Create(new[] { 5, 3, 1, 4, 2 });
-        var vals = NivaraColumn<int>.Create(new[] { 50, 30, 10, 40, 20 });
+        var ids = NivaraColumn.Create(new[] { 5, 3, 1, 4, 2 });
+        var vals = NivaraColumn.Create(new[] { 50, 30, 10, 40, 20 });
         var frame = NivaraFrame.Create(("ID", ids), ("Val", vals));
 
         var queryFrame = frame.AsQueryFrame().SortByExpression(ColumnExpressions.Col("Val") + ColumnExpressions.Col("ID"));
@@ -369,8 +369,8 @@ public class LinqQueryTests
     public void ThenBy_WithColumnReference_PreservesPrimaryOrderWithinTies()
     {
         // Arrange
-        var names = NivaraColumn<string>.Create(new[] { "b", "a", "b", "a", "b" });
-        var ages = NivaraColumn<int>.Create(new[] { 30, 20, 10, 40, 25 });
+        var names = NivaraColumn.Create(new[] { "b", "a", "b", "a", "b" });
+        var ages = NivaraColumn.Create(new[] { 30, 20, 10, 40, 25 });
         var frame = NivaraFrame.Create(("Name", names), ("Age", ages));
 
         // Act
@@ -389,8 +389,8 @@ public class LinqQueryTests
     public void ThenBy_WithComputedKey_SortsByMaterializedColumn()
     {
         // Arrange
-        var ids = NivaraColumn<int>.Create(new[] { 1, 1, 2, 2 });
-        var vals = NivaraColumn<int>.Create(new[] { 10, 30, 20, 40 });
+        var ids = NivaraColumn.Create(new[] { 1, 1, 2, 2 });
+        var vals = NivaraColumn.Create(new[] { 10, 30, 20, 40 });
         var frame = NivaraFrame.Create(("ID", ids), ("Val", vals));
 
         // Act
@@ -409,8 +409,8 @@ public class LinqQueryTests
     public void OrderBy_WithComputedKey_ThenBy_WithColumnReference_SortsLexicographically()
     {
         // Arrange
-        var ids = NivaraColumn<int>.Create(new[] { 3, 1, 3, 1 });
-        var vals = NivaraColumn<int>.Create(new[] { 2, 4, 1, 3 });
+        var ids = NivaraColumn.Create(new[] { 3, 1, 3, 1 });
+        var vals = NivaraColumn.Create(new[] { 2, 4, 1, 3 });
         var frame = NivaraFrame.Create(("ID", ids), ("Val", vals));
 
         // Act
@@ -429,8 +429,8 @@ public class LinqQueryTests
     public void ThenByDescending_WithComputedKey_SortsDescendingWithinPrimaryGroups()
     {
         // Arrange
-        var ids = NivaraColumn<int>.Create(new[] { 1, 1, 2, 2 });
-        var vals = NivaraColumn<int>.Create(new[] { 10, 30, 20, 40 });
+        var ids = NivaraColumn.Create(new[] { 1, 1, 2, 2 });
+        var vals = NivaraColumn.Create(new[] { 10, 30, 20, 40 });
         var frame = NivaraFrame.Create(("ID", ids), ("Val", vals));
 
         // Act
@@ -449,8 +449,8 @@ public class LinqQueryTests
     public void ThenBy_WithColumnReferences_DoesNotThrow()
     {
         // Arrange
-        var ids = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
-        var vals = NivaraColumn<int>.Create(new[] { 30, 10, 20 });
+        var ids = NivaraColumn.Create(new[] { 1, 2, 3 });
+        var vals = NivaraColumn.Create(new[] { 30, 10, 20 });
         var frame = NivaraFrame.Create(("ID", ids), ("Val", vals));
 
         // Act & Assert
@@ -463,8 +463,8 @@ public class LinqQueryTests
     public void ThenBy_WithComputedKey_UnderParallelStrategy_MatchesLazy()
     {
         // Arrange
-        var ids = NivaraColumn<int>.Create(new[] { 1, 1, 2, 2 });
-        var vals = NivaraColumn<int>.Create(new[] { 10, 30, 20, 40 });
+        var ids = NivaraColumn.Create(new[] { 1, 1, 2, 2 });
+        var vals = NivaraColumn.Create(new[] { 10, 30, 20, 40 });
         var frame = NivaraFrame.Create(("ID", ids), ("Val", vals));
 
         var queryFrame = frame.AsQueryFrame().Sort("ID").ThenBy(ColumnExpressions.Col("Val") * 2);
@@ -483,8 +483,8 @@ public class LinqQueryTests
     public void ThenBy_WithComputedKey_UnderStreamingStrategy_FallsBackToLazy()
     {
         // Arrange
-        var ids = NivaraColumn<int>.Create(new[] { 1, 1, 2, 2 });
-        var vals = NivaraColumn<int>.Create(new[] { 10, 30, 20, 40 });
+        var ids = NivaraColumn.Create(new[] { 1, 1, 2, 2 });
+        var vals = NivaraColumn.Create(new[] { 10, 30, 20, 40 });
         var frame = NivaraFrame.Create(("ID", ids), ("Val", vals));
 
         var queryFrame = frame.AsQueryFrame().Sort("ID").ThenBy(ColumnExpressions.Col("Val") + ColumnExpressions.Col("ID"));

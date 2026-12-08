@@ -402,7 +402,7 @@ public static class NivaraNvzReader
         }
 
         if (nullMask is null)
-            return NivaraColumn<string>.Create(values);
+            return NivaraColumn.Create(values);
 
         return NivaraColumn<string>.CreateFromOwnedArrays(values, nullMask);
     }
@@ -465,7 +465,7 @@ public static class NivaraNvzReader
             values[i] = getter(i);
 
         if (nullMask is null)
-            return NivaraColumn<T>.Create(values);
+            return NivaraColumn.Create(values);
 
         return NivaraColumn<T>.CreateFromOwnedArrays(values, nullMask);
     }
@@ -540,25 +540,25 @@ internal static class NivaraNvzReaderTypeHelper
 
     internal static IColumn CreateEmpty(Type type)
     {
-        if (type == typeof(bool)) return NivaraColumn<bool>.Create(Array.Empty<bool>());
-        if (type == typeof(sbyte)) return NivaraColumn<sbyte>.Create(Array.Empty<sbyte>());
-        if (type == typeof(byte)) return NivaraColumn<byte>.Create(Array.Empty<byte>());
-        if (type == typeof(short)) return NivaraColumn<short>.Create(Array.Empty<short>());
-        if (type == typeof(ushort)) return NivaraColumn<ushort>.Create(Array.Empty<ushort>());
-        if (type == typeof(int)) return NivaraColumn<int>.Create(Array.Empty<int>());
-        if (type == typeof(uint)) return NivaraColumn<uint>.Create(Array.Empty<uint>());
-        if (type == typeof(long)) return NivaraColumn<long>.Create(Array.Empty<long>());
-        if (type == typeof(ulong)) return NivaraColumn<ulong>.Create(Array.Empty<ulong>());
-        if (type == typeof(Half)) return NivaraColumn<Half>.Create(Array.Empty<Half>());
-        if (type == typeof(float)) return NivaraColumn<float>.Create(Array.Empty<float>());
-        if (type == typeof(double)) return NivaraColumn<double>.Create(Array.Empty<double>());
-        if (type == typeof(decimal)) return NivaraColumn<decimal>.Create(Array.Empty<decimal>());
-        if (type == typeof(DateTime)) return NivaraColumn<DateTime>.Create(Array.Empty<DateTime>());
-        if (type == typeof(DateTimeOffset)) return NivaraColumn<DateTimeOffset>.Create(Array.Empty<DateTimeOffset>());
-        if (type == typeof(TimeSpan)) return NivaraColumn<TimeSpan>.Create(Array.Empty<TimeSpan>());
-        if (type == typeof(Guid)) return NivaraColumn<Guid>.Create(Array.Empty<Guid>());
-        if (type == typeof(char)) return NivaraColumn<char>.Create(Array.Empty<char>());
-        if (type == typeof(string)) return NivaraColumn<string>.Create(Array.Empty<string>());
+        if (type == typeof(bool)) return NivaraColumn.Create(Array.Empty<bool>());
+        if (type == typeof(sbyte)) return NivaraColumn.Create(Array.Empty<sbyte>());
+        if (type == typeof(byte)) return NivaraColumn.Create(Array.Empty<byte>());
+        if (type == typeof(short)) return NivaraColumn.Create(Array.Empty<short>());
+        if (type == typeof(ushort)) return NivaraColumn.Create(Array.Empty<ushort>());
+        if (type == typeof(int)) return NivaraColumn.Create(Array.Empty<int>());
+        if (type == typeof(uint)) return NivaraColumn.Create(Array.Empty<uint>());
+        if (type == typeof(long)) return NivaraColumn.Create(Array.Empty<long>());
+        if (type == typeof(ulong)) return NivaraColumn.Create(Array.Empty<ulong>());
+        if (type == typeof(Half)) return NivaraColumn.Create(Array.Empty<Half>());
+        if (type == typeof(float)) return NivaraColumn.Create(Array.Empty<float>());
+        if (type == typeof(double)) return NivaraColumn.Create(Array.Empty<double>());
+        if (type == typeof(decimal)) return NivaraColumn.Create(Array.Empty<decimal>());
+        if (type == typeof(DateTime)) return NivaraColumn.Create(Array.Empty<DateTime>());
+        if (type == typeof(DateTimeOffset)) return NivaraColumn.Create(Array.Empty<DateTimeOffset>());
+        if (type == typeof(TimeSpan)) return NivaraColumn.Create(Array.Empty<TimeSpan>());
+        if (type == typeof(Guid)) return NivaraColumn.Create(Array.Empty<Guid>());
+        if (type == typeof(char)) return NivaraColumn.Create(Array.Empty<char>());
+        if (type == typeof(string)) return NivaraColumn.Create(Array.Empty<string>());
         throw new UnsupportedTypeException(type);
     }
 
@@ -612,7 +612,7 @@ internal static class NivaraNvzReaderTypeHelper
             offset += col.Length;
         }
 
-        return mask is null ? NivaraColumn<T>.Create(values) : NivaraColumn<T>.CreateFromOwnedArrays(values, mask);
+        return mask is null ? NivaraColumn.Create(values) : NivaraColumn<T>.CreateFromOwnedArrays(values, mask);
     }
 
     static IColumn ConcatString(List<IColumn> chunks)
@@ -641,6 +641,6 @@ internal static class NivaraNvzReaderTypeHelper
             offset += col.Length;
         }
 
-        return mask is null ? NivaraColumn<string>.Create(values) : NivaraColumn<string>.CreateFromOwnedArrays(values, mask);
+        return mask is null ? NivaraColumn.Create(values) : NivaraColumn<string>.CreateFromOwnedArrays(values, mask);
     }
 }

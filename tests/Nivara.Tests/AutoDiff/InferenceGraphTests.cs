@@ -43,7 +43,7 @@ public class InferenceGraphTests
     public void DivideScalar_OutsideGrad_ProducesNoGraphNode()
     {
         var a = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
 
         var result = ReverseGradOperations.DivideScalar(a, 2f);
 
@@ -56,7 +56,7 @@ public class InferenceGraphTests
     public void DivideScalar_InsideGrad_ProducesGraphNode()
     {
         var a = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 2f, 3f, 4f }), requiresGrad: true);
 
         ReverseGradTensor<float> result;
         using (GradientUtils.Grad())

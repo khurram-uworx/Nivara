@@ -34,7 +34,7 @@ public class RollingMinSilkCostGateTests
             for (int i = 0; i < N; i++)
                 values[i] = (i * 7 + 3) % 13;
 
-            using (NivaraColumn<float>.Create(values).RollingMin(Window)) { }
+            using (NivaraColumn.Create(values).RollingMin(Window)) { }
             SilkAnalytics.RollingMin(runtime, values, Window);
 
             const int Warmup = 3;
@@ -44,14 +44,14 @@ public class RollingMinSilkCostGateTests
 
             for (int w = 0; w < Warmup; w++)
             {
-                using var c = NivaraColumn<float>.Create(values).RollingMin(Window);
+                using var c = NivaraColumn.Create(values).RollingMin(Window);
                 SilkAnalytics.RollingMin(runtime, values, Window);
             }
 
             for (int i = 0; i < Iterations; i++)
             {
                 var swCpu = Stopwatch.StartNew();
-                using (var c = NivaraColumn<float>.Create(values).RollingMin(Window)) { }
+                using (var c = NivaraColumn.Create(values).RollingMin(Window)) { }
                 swCpu.Stop();
                 cpuTimes[i] = swCpu.Elapsed.TotalMilliseconds;
 

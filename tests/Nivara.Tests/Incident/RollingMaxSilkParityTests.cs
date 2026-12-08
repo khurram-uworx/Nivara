@@ -21,7 +21,7 @@ public class RollingMaxSilkParityTests
             for (int i = 0; i < n; i++)
                 values[i] = (i * 7 + 3) % 13;
 
-            var cpu = NivaraColumn<float>.Create(values).RollingMax(window);
+            var cpu = NivaraColumn.Create(values).RollingMax(window);
             var silk = SilkAnalytics.RollingMax(runtime, values, window);
 
             Assert.That(cpu.Length, Is.EqualTo(n));

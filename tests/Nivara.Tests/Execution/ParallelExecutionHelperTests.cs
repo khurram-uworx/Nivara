@@ -119,7 +119,7 @@ public class ParallelExecutionHelperTests
     public void ConcatenateColumnDictionaries_SingleChunk_ReturnsAsIs()
     {
         var chunk = new Dictionary<string, IColumn>
-        { ["A"] = NivaraColumn<int>.Create(new[] { 1, 2 }) };
+        { ["A"] = NivaraColumn.Create(new[] { 1, 2 }) };
 
         var result = ParallelExecutionHelper.ConcatenateColumnDictionaries(
             new[] { chunk });
@@ -132,8 +132,8 @@ public class ParallelExecutionHelperTests
     {
         var chunks = new[]
         {
-            new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 1, 2 }) },
-            new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 3, 4 }) },
+            new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 1, 2 }) },
+            new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 3, 4 }) },
         };
 
         var result = ParallelExecutionHelper.ConcatenateColumnDictionaries(chunks);
@@ -146,8 +146,8 @@ public class ParallelExecutionHelperTests
     {
         var chunks = new[]
         {
-            new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 1 }) },
-            new Dictionary<string, IColumn> { ["B"] = NivaraColumn<int>.Create(new[] { 2 }) },
+            new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 1 }) },
+            new Dictionary<string, IColumn> { ["B"] = NivaraColumn.Create(new[] { 2 }) },
         };
 
         var result = ParallelExecutionHelper.ConcatenateColumnDictionaries(chunks);
@@ -161,8 +161,8 @@ public class ParallelExecutionHelperTests
     {
         var chunks = new[]
         {
-            new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(Array.Empty<int>()) },
-            new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(Array.Empty<int>()) },
+            new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(Array.Empty<int>()) },
+            new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(Array.Empty<int>()) },
         };
 
         var result = ParallelExecutionHelper.ConcatenateColumnDictionaries(chunks);
@@ -175,9 +175,9 @@ public class ParallelExecutionHelperTests
     {
         var chunks = new[]
         {
-            new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 1 }) },
-            new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 2 }) },
-            new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(new[] { 3 }) },
+            new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 1 }) },
+            new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 2 }) },
+            new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(new[] { 3 }) },
         };
 
         var result = ParallelExecutionHelper.ConcatenateColumnDictionaries(chunks);
@@ -230,7 +230,7 @@ public class ParallelExecutionHelperTests
     {
         var key = new CompositeKey(new IColumn[]
         {
-            NivaraColumn<int>.Create(new[] { 1 })
+            NivaraColumn.Create(new[] { 1 })
         });
         var partial = new Dictionary<CompositeKey, List<int>>
         {
@@ -248,7 +248,7 @@ public class ParallelExecutionHelperTests
     {
         var key = new CompositeKey(new IColumn[]
         {
-            NivaraColumn<int>.Create(new[] { 1 })
+            NivaraColumn.Create(new[] { 1 })
         });
         var partials = new[]
         {
@@ -276,7 +276,7 @@ public class ParallelExecutionHelperTests
         var values = new[] { 3, 1, 2 };
         var input = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<int>.Create(values)
+            ["A"] = NivaraColumn.Create(values)
         };
         var ranges = new List<(int, int)> { (0, 3) };
         var sortedLocal = new[] { new[] { 1, 2, 0 } };
@@ -297,7 +297,7 @@ public class ParallelExecutionHelperTests
         var values = new[] { 1, 4, 2, 3 };
         var input = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<int>.Create(values)
+            ["A"] = NivaraColumn.Create(values)
         };
         var ranges = new List<(int, int)> { (0, 2), (2, 2) };
         var sortedLocal = new[] { new[] { 0, 1 }, new[] { 0, 1 } };
@@ -318,7 +318,7 @@ public class ParallelExecutionHelperTests
         var values = new[] { 1, 1, 2, 2 };
         var input = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<int>.Create(values)
+            ["A"] = NivaraColumn.Create(values)
         };
         var ranges = new List<(int, int)> { (0, 2), (2, 2) };
         var sortedLocal = new[] { new[] { 0, 1 }, new[] { 0, 1 } };
@@ -369,7 +369,7 @@ public class ParallelExecutionHelperTests
     {
         var source = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<int>.Create(new[] { 0, 1, 2, 3, 4 })
+            ["A"] = NivaraColumn.Create(new[] { 0, 1, 2, 3, 4 })
         };
 
         var subset = ParallelExecutionHelper.CreateRowSubset(source, 1, 3);
@@ -383,7 +383,7 @@ public class ParallelExecutionHelperTests
     [Test]
     public void SliceColumn_DelegatesToColumnSlice()
     {
-        var col = NivaraColumn<int>.Create(new[] { 0, 1, 2, 3, 4 });
+        var col = NivaraColumn.Create(new[] { 0, 1, 2, 3, 4 });
 
         var sliced = ParallelExecutionHelper.SliceColumn(col, 2, 2);
 
@@ -395,7 +395,7 @@ public class ParallelExecutionHelperTests
     {
         var source = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<int>.Create(new[] { 0, 1, 2, 3, 4 })
+            ["A"] = NivaraColumn.Create(new[] { 0, 1, 2, 3, 4 })
         };
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -407,7 +407,7 @@ public class ParallelExecutionHelperTests
     {
         var source = new Dictionary<string, IColumn>
         {
-            ["A"] = NivaraColumn<int>.Create(new[] { 0, 1, 2, 3, 4 })
+            ["A"] = NivaraColumn.Create(new[] { 0, 1, 2, 3, 4 })
         };
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -417,7 +417,7 @@ public class ParallelExecutionHelperTests
     [Test]
     public void SliceColumn_NegativeStartRow_ThrowsArgumentOutOfRangeException()
     {
-        var col = NivaraColumn<int>.Create(new[] { 0, 1, 2, 3, 4 });
+        var col = NivaraColumn.Create(new[] { 0, 1, 2, 3, 4 });
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             ParallelExecutionHelper.SliceColumn(col, -1, 2));
@@ -426,7 +426,7 @@ public class ParallelExecutionHelperTests
     [Test]
     public void SliceColumn_LengthExceedsData_ThrowsArgumentOutOfRangeException()
     {
-        var col = NivaraColumn<int>.Create(new[] { 0, 1, 2, 3, 4 });
+        var col = NivaraColumn.Create(new[] { 0, 1, 2, 3, 4 });
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             ParallelExecutionHelper.SliceColumn(col, 3, 10));

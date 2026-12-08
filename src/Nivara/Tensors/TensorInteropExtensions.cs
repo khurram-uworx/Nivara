@@ -55,7 +55,7 @@ public static class TensorInteropExtensions
         for (int i = 0; i < length; i++)
             data[i] = tensorSpan[i];
 
-        return NivaraSeries<T>.Create(data);
+        return NivaraSeries.Create(data);
     }
 
     /// <summary>
@@ -125,7 +125,7 @@ public static class TensorInteropExtensions
         for (int i = 0; i < length; i++)
             data[i] = tensorSpan[i];
 
-        return NivaraSeries<T>.Create(data);
+        return NivaraSeries.Create(data);
     }
 
     /// <summary>
@@ -233,12 +233,12 @@ public static class TensorInteropExtensions
         var columns = new List<(string Name, IColumn Column)>();
 
         if (rowLabels != null)
-            columns.Add((rowLabelColumnName, NivaraColumn<object>.Create(rowLabels)));
+            columns.Add((rowLabelColumnName, NivaraColumn.Create(rowLabels)));
 
         if (rows == 0)
         {
             foreach (var columnName in columnNames)
-                columns.Add((columnName, NivaraColumn<T>.Create(Array.Empty<T>())));
+                columns.Add((columnName, NivaraColumn.Create(Array.Empty<T>())));
 
             return new NivaraFrame(columns);
         }
@@ -253,7 +253,7 @@ public static class TensorInteropExtensions
             for (int row = 0; row < rows; row++)
                 columnData[row] = tensorSpan[row, col];
 
-            var series = NivaraSeries<T>.Create(columnData);
+            var series = NivaraSeries.Create(columnData);
             columns.Add((columnNames[col], series.Values));
         }
 
@@ -285,7 +285,7 @@ public static class TensorInteropExtensions
         var index = 0;
         flattenTensorRecursive(tensorSpan, new nint[tensor.Rank], 0, data, ref index);
 
-        return NivaraSeries<T>.Create(data);
+        return NivaraSeries.Create(data);
     }
 
     /// <summary>
@@ -307,7 +307,7 @@ public static class TensorInteropExtensions
         var index = 0;
         flattenTensorRecursive(tensorSpan, new nint[tensorSpan.Rank], 0, data, ref index);
 
-        return NivaraSeries<T>.Create(data);
+        return NivaraSeries.Create(data);
     }
 
     /// <summary>

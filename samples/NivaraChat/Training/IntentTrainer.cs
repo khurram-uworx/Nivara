@@ -57,8 +57,8 @@ public static class IntentTrainer
                     silkPredicted[i] = preds[0];
                 }
                 var silkPerClass = NivaraMetrics.PerClassMetricsFrame(
-                    NivaraColumn<int>.Create(silkPredicted),
-                    NivaraColumn<int>.Create(silkActual));
+                    NivaraColumn.Create(silkPredicted),
+                    NivaraColumn.Create(silkActual));
                 long silkCorrect = 0;
                 for (int r = 0; r < silkPerClass.RowCount; r++) silkCorrect += silkPerClass.GetColumn<long>("Tp")[r];
                 Console.WriteLine($"  Test accuracy: {(double)silkCorrect / testLabels.Length:P1}");
@@ -108,8 +108,8 @@ public static class IntentTrainer
         }
 
         var perClassFrame = NivaraMetrics.PerClassMetricsFrame(
-            NivaraColumn<int>.Create(predictedLabels),
-            NivaraColumn<int>.Create(actualLabels));
+            NivaraColumn.Create(predictedLabels),
+            NivaraColumn.Create(actualLabels));
 
         long correct = 0;
         for (int r = 0; r < perClassFrame.RowCount; r++)

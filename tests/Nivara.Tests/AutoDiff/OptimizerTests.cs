@@ -452,7 +452,7 @@ public class OptimizerTests
     [Test]
     public void SgdUpdate_SimpleCase_UpdatesCorrectly()
     {
-        var data = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f });
+        var data = NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f });
         var param = new ReverseGradTensor<float>(data, requiresGrad: true);
         var loss = ReverseGradOperations.Sum(param);
         loss.Backward();
@@ -469,7 +469,7 @@ public class OptimizerTests
     [Test]
     public void SgdUpdate_MultipleSteps_AccumulatesCorrectly()
     {
-        var data = NivaraColumn<float>.Create(new float[] { 10.0f, 20.0f });
+        var data = NivaraColumn.Create(new float[] { 10.0f, 20.0f });
         var param = new ReverseGradTensor<float>(data, requiresGrad: true);
 
         float lr = 0.01f;
@@ -497,10 +497,10 @@ public class OptimizerTests
     [Test]
     public void SgdUpdate_PreservesShape()
     {
-        var data = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f, 3.0f, 4.0f });
+        var data = NivaraColumn.Create(new float[] { 1.0f, 2.0f, 3.0f, 4.0f });
         var param = new ReverseGradTensor<float>(data, requiresGrad: true);
         param.Reshape(2, 2);
-        param.Grad = NivaraColumn<float>.Create(new float[] { 1.0f, 1.0f, 1.0f, 1.0f });
+        param.Grad = NivaraColumn.Create(new float[] { 1.0f, 1.0f, 1.0f, 1.0f });
 
         var updated = SGD<float>.SgdUpdate(param, 0.1f);
 
@@ -510,7 +510,7 @@ public class OptimizerTests
     [Test]
     public void SgdUpdate_DoubleType_UpdatesCorrectly()
     {
-        var data = NivaraColumn<double>.Create(new double[] { 5.0, 10.0 });
+        var data = NivaraColumn.Create(new double[] { 5.0, 10.0 });
         var param = new ReverseGradTensor<double>(data, requiresGrad: true);
         var loss = ReverseGradOperations.Sum(param);
         loss.Backward();
@@ -524,7 +524,7 @@ public class OptimizerTests
     [Test]
     public void SgdUpdate_NoGradient_Throws()
     {
-        var data = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f });
+        var data = NivaraColumn.Create(new float[] { 1.0f, 2.0f });
         var param = new ReverseGradTensor<float>(data, requiresGrad: true);
 
         Assert.That(() => SGD<float>.SgdUpdate(param, 0.1f),
@@ -534,7 +534,7 @@ public class OptimizerTests
     [Test]
     public void SgdUpdate_NegativeLearningRate_Throws()
     {
-        var data = NivaraColumn<float>.Create(new float[] { 1.0f, 2.0f });
+        var data = NivaraColumn.Create(new float[] { 1.0f, 2.0f });
         var param = new ReverseGradTensor<float>(data, requiresGrad: true);
         var loss = ReverseGradOperations.Sum(param);
         loss.Backward();
@@ -546,7 +546,7 @@ public class OptimizerTests
     [Test]
     public void AdamUpdate_SimpleCase_MatchesHandComputedReference()
     {
-        var data = NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f });
+        var data = NivaraColumn.Create(new float[] { 1f, 2f, 3f });
         var param = new ReverseGradTensor<float>(data, requiresGrad: true);
         ReverseGradOperations.Sum(param).Backward();
 
@@ -573,7 +573,7 @@ public class OptimizerTests
         }
 
         var current = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }), requiresGrad: true);
         var expAvg = new float[3];
         var expAvgSq = new float[3];
         for (int step = 1; step <= 2; step++)
@@ -582,7 +582,7 @@ public class OptimizerTests
             using var updated = Adam<float>.AdamUpdate(current, 0.01f, expAvg, expAvgSq, step);
             current.Dispose();
             current = new ReverseGradTensor<float>(
-                NivaraColumn<float>.Create(updated.ToColumn().ToArray()), requiresGrad: true);
+                NivaraColumn.Create(updated.ToColumn().ToArray()), requiresGrad: true);
         }
 
         for (int i = 0; i < 3; i++)
@@ -593,7 +593,7 @@ public class OptimizerTests
     public void AdamUpdate_NoGradient_Throws()
     {
         var param = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 1f, 2f }), requiresGrad: true);
 
         Assert.That(() => Adam<float>.AdamUpdate(param, 0.1f, new float[2], new float[2], 1),
             Throws.InvalidOperationException.With.Message.Contains("no gradient"));
@@ -602,7 +602,7 @@ public class OptimizerTests
     [Test]
     public void AdamUpdate_NegativeLearningRate_Throws()
     {
-        var data = NivaraColumn<float>.Create(new float[] { 1f, 2f });
+        var data = NivaraColumn.Create(new float[] { 1f, 2f });
         var param = new ReverseGradTensor<float>(data, requiresGrad: true);
         ReverseGradOperations.Sum(param).Backward();
 
@@ -613,7 +613,7 @@ public class OptimizerTests
     [Test]
     public void AdamWUpdate_SimpleCase_MatchesHandComputedReference()
     {
-        var data = NivaraColumn<float>.Create(new float[] { 1f, 2f });
+        var data = NivaraColumn.Create(new float[] { 1f, 2f });
         var param = new ReverseGradTensor<float>(data, requiresGrad: true);
         ReverseGradOperations.Sum(param).Backward();
 
@@ -639,7 +639,7 @@ public class OptimizerTests
         }
 
         var current = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 1f, 2f }), requiresGrad: true);
         var expAvg = new float[2];
         var expAvgSq = new float[2];
         for (int step = 1; step <= 2; step++)
@@ -648,7 +648,7 @@ public class OptimizerTests
             using var updated = AdamW<float>.AdamWUpdate(current, 0.01f, expAvg, expAvgSq, step, weightDecay: 0.01f);
             current.Dispose();
             current = new ReverseGradTensor<float>(
-                NivaraColumn<float>.Create(updated.ToColumn().ToArray()), requiresGrad: true);
+                NivaraColumn.Create(updated.ToColumn().ToArray()), requiresGrad: true);
         }
 
         for (int i = 0; i < 2; i++)
@@ -659,7 +659,7 @@ public class OptimizerTests
     public void AdamWUpdate_NoGradient_Throws()
     {
         var param = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f }), requiresGrad: true);
+            NivaraColumn.Create(new float[] { 1f, 2f }), requiresGrad: true);
 
         Assert.That(() => AdamW<float>.AdamWUpdate(param, 0.1f, new float[2], new float[2], 1),
             Throws.InvalidOperationException.With.Message.Contains("no gradient"));
@@ -668,7 +668,7 @@ public class OptimizerTests
     [Test]
     public void AdamWUpdate_NegativeLearningRate_Throws()
     {
-        var data = NivaraColumn<float>.Create(new float[] { 1f, 2f });
+        var data = NivaraColumn.Create(new float[] { 1f, 2f });
         var param = new ReverseGradTensor<float>(data, requiresGrad: true);
         ReverseGradOperations.Sum(param).Backward();
 

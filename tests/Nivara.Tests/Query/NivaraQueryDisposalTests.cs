@@ -322,7 +322,7 @@ public class NivaraQueryDisposalTests
     const int GroupCount = 10;
 
     static NivaraFrame CreatePersonFrame()
-        => NivaraFrame.Create("Age", NivaraColumn<int>.Create([1, 2, 3]));
+        => NivaraFrame.Create("Age", NivaraColumn.Create([1, 2, 3]));
 
     string CreateCsvFile(int rowCount)
     {
@@ -341,8 +341,8 @@ public class NivaraQueryDisposalTests
         var groups = Enumerable.Range(0, rowCount).Select(i => $"g{i % GroupCount}").ToArray();
 
         var frame = NivaraFrame.Create(
-            ("Index", NivaraColumn<int>.Create(indices)),
-            ("Group", NivaraColumn<string>.Create(groups)));
+            ("Index", NivaraColumn.Create(indices)),
+            ("Group", NivaraColumn.Create(groups)));
         try
         {
             NivaraParquetWriter.WriteParquet(frame, path, ParquetWriteOptions.Default.With(rowGroupSize: rowGroupSize));

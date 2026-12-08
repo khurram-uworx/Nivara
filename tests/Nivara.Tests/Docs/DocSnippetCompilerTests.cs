@@ -17,7 +17,7 @@ public class DocSnippetCompilerTests
     {
         var errors = Compile(Block(
             """
-            NivaraColumn<int> c = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+            NivaraColumn<int> c = NivaraColumn.Create(new[] { 1, 2, 3 });
             var sum = c.Sum();
             var masked = ColumnExpressions.Col("sum") > 2;
             """));
@@ -38,7 +38,7 @@ public class DocSnippetCompilerTests
     {
         var errors = Compile(Block(
             """
-            NivaraColumn<int> c = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+            NivaraColumn<int> c = NivaraColumn.Create(new[] { 1, 2, 3 });
             var total = c.NoSuchMethod();
             """));
 
@@ -116,7 +116,7 @@ public class DocSnippetCompilerTests
         var errors = Compile(Block(
             """
             using Nivara.Linq;
-            NivaraColumn<int> c = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+            NivaraColumn<int> c = NivaraColumn.Create(new[] { 1, 2, 3 });
             var sum = c.Sum();
             """));
 
@@ -130,7 +130,7 @@ public class DocSnippetCompilerTests
     {
         var errors = Compile(Block(
             """
-            using var disposable = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+            using var disposable = NivaraColumn.Create(new[] { 1, 2, 3 });
             var sum = disposable.Sum();
             """));
 
@@ -145,9 +145,9 @@ public class DocSnippetCompilerTests
         var errors = Compile(Block(
             """
             using var frame = NivaraFrame.Create(
-                ("A", NivaraColumn<int>.Create(new[] { 1, 2 })));
+                ("A", NivaraColumn.Create(new[] { 1, 2 })));
             using var other = NivaraFrame.Create(
-                ("A", NivaraColumn<int>.Create(new[] { 3, 4 })));
+                ("A", NivaraColumn.Create(new[] { 3, 4 })));
             var total = frame.RowCount + other.RowCount;
             """));
 

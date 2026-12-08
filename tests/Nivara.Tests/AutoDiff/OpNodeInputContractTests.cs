@@ -821,7 +821,7 @@ public class OpNodeInputContractTests
     {
         var arr = new float[count];
         Array.Fill(arr, 1f);
-        return NivaraColumn<float>.Create(arr);
+        return NivaraColumn.Create(arr);
     }
 
     static ReverseGradTensor<float> Vec(float[] data, bool requiresGrad)
@@ -831,10 +831,10 @@ public class OpNodeInputContractTests
         => ReverseGradTensor<float>.FromMatrix(data, rows, cols, requiresGrad);
 
     static ReverseGradTensor<float> Tensor3D(float[] data, int b, int l, int d, bool requiresGrad)
-        => Reshape(new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad), b, l, d);
+        => Reshape(new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad), b, l, d);
 
     static ReverseGradTensor<float> Tensor4D(float[] data, int b, int c, int h, int w, bool requiresGrad)
-        => Reshape(new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad), b, c, h, w);
+        => Reshape(new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad), b, c, h, w);
 
     static ReverseGradTensor<float> Reshape(ReverseGradTensor<float> tensor, params int[] shape)
     {
@@ -854,8 +854,8 @@ public class OpNodeInputContractTests
     static ForwardGradTensor<float> FwdTensor3D(float[] data, int b, int l, int d, bool tangent)
     {
         var tensor = new ForwardGradTensor<float>(
-            NivaraColumn<float>.Create(data),
-            tangent ? NivaraColumn<float>.Create(TangentOf(data.Length)) : null);
+            NivaraColumn.Create(data),
+            tangent ? NivaraColumn.Create(TangentOf(data.Length)) : null);
         tensor.Reshape(b, l, d);
         return tensor;
     }

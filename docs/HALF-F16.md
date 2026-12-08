@@ -114,8 +114,8 @@ Tier A is a memory/storage contract, not a narrow-compute throughput contract. B
 ### Typed columns
 
 ```csharp
-var col  = NivaraColumn<Half>.Create(new Half[] { (Half)1.5f, (Half)2.5f, (Half)3.5f });
-var ncol = NivaraColumnFactory.CreateFromNullable(new Half?[] { (Half)1.5f, null, (Half)3.5f });
+var col  = NivaraColumn.Create(new Half[] { (Half)1.5f, (Half)2.5f, (Half)3.5f });
+var ncol = NivaraColumn.CreateFromNullable(new Half?[] { (Half)1.5f, null, (Half)3.5f });
 ```
 
 `Half` is recognized as a numeric type wherever the type system dispatches:

@@ -10,8 +10,8 @@ public class ParquetWriterTests
     public void WriteParquet_WithValidFrame_CreatesFile()
     {
         // Arrange
-        var intColumn = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
-        var stringColumn = NivaraColumn<string>.Create(new[] { "a", "b", "c", "d", "e" });
+        var intColumn = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
+        var stringColumn = NivaraColumn.Create(new[] { "a", "b", "c", "d", "e" });
         var frame = NivaraFrame.Create(
             ("IntColumn", intColumn),
             ("StringColumn", stringColumn)
@@ -42,8 +42,8 @@ public class ParquetWriterTests
     public async Task WriteParquetAsync_WithValidFrame_CreatesFile()
     {
         // Arrange
-        var doubleColumn = NivaraColumn<double>.Create(new[] { 1.1, 2.2, 3.3 });
-        var boolColumn = NivaraColumn<bool>.Create(new[] { true, false, true });
+        var doubleColumn = NivaraColumn.Create(new[] { 1.1, 2.2, 3.3 });
+        var boolColumn = NivaraColumn.Create(new[] { true, false, true });
         var frame = NivaraFrame.Create(
             ("DoubleColumn", doubleColumn),
             ("BoolColumn", boolColumn)
@@ -73,7 +73,7 @@ public class ParquetWriterTests
     public void WriteParquet_WithEmptyFrame_CreatesValidFile()
     {
         // Arrange
-        var emptyColumn = NivaraColumn<int>.Create(Array.Empty<int>());
+        var emptyColumn = NivaraColumn.Create(Array.Empty<int>());
         var frame = NivaraFrame.Create(("EmptyColumn", emptyColumn));
 
         var tempFile = Path.GetTempFileName();
@@ -119,7 +119,7 @@ public class ParquetWriterTests
     public void WriteParquet_WithNullFilePath_ThrowsArgumentNullException()
     {
         // Arrange
-        var column = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var column = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("TestColumn", column));
 
         try
@@ -138,7 +138,7 @@ public class ParquetWriterTests
     public void WriteParquet_WithStream_WritesSuccessfully()
     {
         // Arrange
-        var longColumn = NivaraColumn<long>.Create(new[] { 100L, 200L, 300L });
+        var longColumn = NivaraColumn.Create(new[] { 100L, 200L, 300L });
         var frame = NivaraFrame.Create(("LongColumn", longColumn));
 
         using var stream = new MemoryStream();
@@ -164,13 +164,13 @@ public class ParquetWriterTests
     {
         // Arrange
         var frame1 = NivaraFrame.Create(
-            ("IntColumn", NivaraColumn<int>.Create(new[] { 1, 2 })),
-            ("StringColumn", NivaraColumn<string>.Create(new[] { "a", "b" }))
+            ("IntColumn", NivaraColumn.Create(new[] { 1, 2 })),
+            ("StringColumn", NivaraColumn.Create(new[] { "a", "b" }))
         );
 
         var frame2 = NivaraFrame.Create(
-            ("IntColumn", NivaraColumn<int>.Create(new[] { 3, 4 })),
-            ("StringColumn", NivaraColumn<string>.Create(new[] { "c", "d" }))
+            ("IntColumn", NivaraColumn.Create(new[] { 3, 4 })),
+            ("StringColumn", NivaraColumn.Create(new[] { "c", "d" }))
         );
 
         var frames = new[] { frame1, frame2 };
@@ -200,11 +200,11 @@ public class ParquetWriterTests
     {
         // Arrange
         var frame1 = NivaraFrame.Create(
-            ("IntColumn", NivaraColumn<int>.Create(new[] { 1, 2 }))
+            ("IntColumn", NivaraColumn.Create(new[] { 1, 2 }))
         );
 
         var frame2 = NivaraFrame.Create(
-            ("StringColumn", NivaraColumn<string>.Create(new[] { "a", "b" }))
+            ("StringColumn", NivaraColumn.Create(new[] { "a", "b" }))
         );
 
         var frames = new[] { frame1, frame2 };
@@ -230,10 +230,10 @@ public class ParquetWriterTests
     {
         // Arrange
         var nullableIntArray = new int?[] { 1, null, 3, null, 5 };
-        var intColumn = NivaraColumnFactory.CreateFromNullable(nullableIntArray);
+        var intColumn = NivaraColumn.CreateFromNullable(nullableIntArray);
 
         var stringArray = new string[] { "a", null!, "c", null!, "e" };
-        var stringColumn = NivaraColumn<string>.Create(stringArray);
+        var stringColumn = NivaraColumn.Create(stringArray);
 
         var frame = NivaraFrame.Create(
             ("NullableIntColumn", intColumn),
@@ -264,7 +264,7 @@ public class ParquetWriterTests
     public void WriteParquet_WithDateTimeColumn_WritesSuccessfully()
     {
         // Arrange
-        var dateTimeColumn = NivaraColumn<DateTime>.Create(new[]
+        var dateTimeColumn = NivaraColumn.Create(new[]
         {
             new DateTime(2023, 1, 1),
             new DateTime(2023, 6, 15),
@@ -297,7 +297,7 @@ public class ParquetWriterTests
     {
         // Arrange
         var values = Enumerable.Range(0, 2500).Select(i => i * 2).ToArray();
-        var frame = NivaraFrame.Create(("Index", NivaraColumn<int>.Create(values)));
+        var frame = NivaraFrame.Create(("Index", NivaraColumn.Create(values)));
         var tempFile = Path.GetTempFileName();
 
         try
@@ -330,7 +330,7 @@ public class ParquetWriterTests
     {
         // Arrange
         var strings = Enumerable.Range(0, 5000).Select(i => $"row-{i % 50}").ToArray();
-        var frame = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(strings)));
+        var frame = NivaraFrame.Create(("Name", NivaraColumn.Create(strings)));
         var gzipFile = Path.GetTempFileName();
         var noneFile = Path.GetTempFileName();
 
@@ -364,7 +364,7 @@ public class ParquetWriterTests
     {
         // Arrange
         var halfValues = new Half[] { (Half)1.5f, (Half)2.5f, (Half)3.5f };
-        var frame = NivaraFrame.Create(("Measurement", NivaraColumn<Half>.Create(halfValues)));
+        var frame = NivaraFrame.Create(("Measurement", NivaraColumn.Create(halfValues)));
         var noMetadataFile = Path.GetTempFileName();
         var withMetadataFile = Path.GetTempFileName();
 

@@ -28,18 +28,18 @@ public sealed class NpzRoundTripTests
         // Arrange
         var path = Path.Combine(testDirectory, "all-numeric.npz");
         using var frame = NivaraFrame.Create(
-            ("Bool", NivaraColumn<bool>.Create([true, false, true])),
-            ("Int8", NivaraColumn<sbyte>.Create([sbyte.MinValue, 0, sbyte.MaxValue])),
-            ("UInt8", NivaraColumn<byte>.Create([byte.MinValue, 1, byte.MaxValue])),
-            ("Int16", NivaraColumn<short>.Create([short.MinValue, 0, short.MaxValue])),
-            ("UInt16", NivaraColumn<ushort>.Create([ushort.MinValue, 1, ushort.MaxValue])),
-            ("Int32", NivaraColumn<int>.Create([int.MinValue, 0, int.MaxValue])),
-            ("UInt32", NivaraColumn<uint>.Create([uint.MinValue, 1u, uint.MaxValue])),
-            ("Int64", NivaraColumn<long>.Create([long.MinValue, 0L, long.MaxValue])),
-            ("UInt64", NivaraColumn<ulong>.Create([ulong.MinValue, 1UL, ulong.MaxValue])),
-            ("Float16", NivaraColumn<Half>.Create([(Half)1.5, (Half)(-2.0), Half.MaxValue])),
-            ("Float32", NivaraColumn<float>.Create([-1.5f, 0f, 42.25f])),
-            ("Float64", NivaraColumn<double>.Create([double.MinValue, 0d, Math.PI])));
+            ("Bool", NivaraColumn.Create([true, false, true])),
+            ("Int8", NivaraColumn.Create([sbyte.MinValue, 0, sbyte.MaxValue])),
+            ("UInt8", NivaraColumn.Create([byte.MinValue, 1, byte.MaxValue])),
+            ("Int16", NivaraColumn.Create([short.MinValue, 0, short.MaxValue])),
+            ("UInt16", NivaraColumn.Create([ushort.MinValue, 1, ushort.MaxValue])),
+            ("Int32", NivaraColumn.Create([int.MinValue, 0, int.MaxValue])),
+            ("UInt32", NivaraColumn.Create([uint.MinValue, 1u, uint.MaxValue])),
+            ("Int64", NivaraColumn.Create([long.MinValue, 0L, long.MaxValue])),
+            ("UInt64", NivaraColumn.Create([ulong.MinValue, 1UL, ulong.MaxValue])),
+            ("Float16", NivaraColumn.Create([(Half)1.5, (Half)(-2.0), Half.MaxValue])),
+            ("Float32", NivaraColumn.Create([-1.5f, 0f, 42.25f])),
+            ("Float64", NivaraColumn.Create([double.MinValue, 0d, Math.PI])));
 
         // Act
         frame.SaveNpz(path);
@@ -72,10 +72,10 @@ public sealed class NpzRoundTripTests
         // Arrange
         var path = Path.Combine(testDirectory, "nulls.npz");
         using var frame = NivaraFrame.Create(
-            ("I32", NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3, null })),
-            ("F64", NivaraColumnFactory.CreateFromNullable(new double?[] { 1.5, null, null, 4.0 })),
-            ("AllNull", NivaraColumnFactory.CreateFromNullable(new int?[] { null, null, null, null })),
-            ("NoNull", NivaraColumn<int>.Create([10, 20, 30, 40])));
+            ("I32", NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3, null })),
+            ("F64", NivaraColumn.CreateFromNullable(new double?[] { 1.5, null, null, 4.0 })),
+            ("AllNull", NivaraColumn.CreateFromNullable(new int?[] { null, null, null, null })),
+            ("NoNull", NivaraColumn.Create([10, 20, 30, 40])));
 
         // Act
         frame.SaveNpz(path);
@@ -95,8 +95,8 @@ public sealed class NpzRoundTripTests
         // Arrange
         var path = Path.Combine(testDirectory, "empty.npz");
         using var frame = NivaraFrame.Create(
-            ("A", NivaraColumn<int>.Create(Array.Empty<int>())),
-            ("B", NivaraColumn<double>.Create(Array.Empty<double>())));
+            ("A", NivaraColumn.Create(Array.Empty<int>())),
+            ("B", NivaraColumn.Create(Array.Empty<double>())));
 
         // Act
         frame.SaveNpz(path);
@@ -116,8 +116,8 @@ public sealed class NpzRoundTripTests
         var filePath = Path.Combine(testDirectory, "async-file.npz");
         var streamPath = Path.Combine(testDirectory, "async-stream.npz");
         using var frame = NivaraFrame.Create(
-            ("Id", NivaraColumn<int>.Create([1, 2, 3])),
-            ("Value", NivaraColumnFactory.CreateFromNullable(new double?[] { 1.0, null, 3.0 })));
+            ("Id", NivaraColumn.Create([1, 2, 3])),
+            ("Value", NivaraColumn.CreateFromNullable(new double?[] { 1.0, null, 3.0 })));
 
         // Act
         await frame.SaveNpzAsync(filePath);
@@ -148,7 +148,7 @@ public sealed class NpzRoundTripTests
     {
         // Arrange
         var path = Path.Combine(testDirectory, "unsupported.npz");
-        using var frame = NivaraFrame.Create(("Name", NivaraColumn<string>.Create(["a", "b"])));
+        using var frame = NivaraFrame.Create(("Name", NivaraColumn.Create(["a", "b"])));
 
         // Act / Assert
         var ex = Assert.Throws<UnsupportedTypeException>(() => frame.SaveNpz(path));
@@ -225,7 +225,7 @@ public sealed class NpzRoundTripTests
     {
         // Arrange
         var path = Path.Combine(testDirectory, "cancelled.npz");
-        using var frame = NivaraFrame.Create(("A", NivaraColumn<int>.Create([1, 2, 3])));
+        using var frame = NivaraFrame.Create(("A", NivaraColumn.Create([1, 2, 3])));
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 

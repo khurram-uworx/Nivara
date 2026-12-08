@@ -33,7 +33,7 @@ public class ChunkedColumnPerformanceTests
     [Test]
     public void FlatSlice_StillReturnsColumnStorageAndAliasesParent()
     {
-        var column = NivaraColumn<int>.Create(Enumerable.Range(0, ChunkCount * ChunkLength).ToArray());
+        var column = NivaraColumn.Create(Enumerable.Range(0, ChunkCount * ChunkLength).ToArray());
 
         var slice = column.Slice(100, 10);
 
@@ -65,7 +65,7 @@ public class ChunkedColumnPerformanceTests
     {
         TimingGuards.RequireOptimizedBuildForTiming();
 
-        var flat = NivaraColumn<int>.Create(Enumerable.Range(0, ChunkCount * ChunkLength).ToArray());
+        var flat = NivaraColumn.Create(Enumerable.Range(0, ChunkCount * ChunkLength).ToArray());
         var chunked = CreateChunked();
 
         Action flatAdd = () => _ = flat + 1;

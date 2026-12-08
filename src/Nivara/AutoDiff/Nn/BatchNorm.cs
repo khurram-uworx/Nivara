@@ -139,7 +139,7 @@ public sealed class BatchNorm1d<T> : Module<T> where T : struct, IFloatingPointI
                 gamma, beta, rmSpan, rvSpan, eps, affine);
 
             var evalTensor = new ReverseGradTensor<T>(
-                NivaraColumn<T>.Create(evalResult.Output),
+                NivaraColumn.Create(evalResult.Output),
                 shouldTrack, input.Shape);
 
             if (shouldTrack)
@@ -165,7 +165,7 @@ public sealed class BatchNorm1d<T> : Module<T> where T : struct, IFloatingPointI
                             gradOutData, savedXHat, savedGamma, savedInvStd,
                             savedN, savedC, savedPlaneSize, savedGamma.Length > 0);
 
-                        ReverseGradOperations.AccumulateGradient(input, NivaraColumn<T>.Create(gradInputData));
+                        ReverseGradOperations.AccumulateGradient(input, NivaraColumn.Create(gradInputData));
                     }
 
                     if (useAffine)
@@ -174,13 +174,13 @@ public sealed class BatchNorm1d<T> : Module<T> where T : struct, IFloatingPointI
                         {
                             var gradGammaData = BatchNormKernel<T>.BackwardWeight(
                                 gradOutData, savedXHat, savedN, savedC, savedPlaneSize);
-                            ReverseGradOperations.AccumulateGradient(weight.Tensor, NivaraColumn<T>.Create(gradGammaData));
+                            ReverseGradOperations.AccumulateGradient(weight.Tensor, NivaraColumn.Create(gradGammaData));
                         }
                         if (bias != null && bias.Tensor.RequiresGrad)
                         {
                             var gradBetaData = BatchNormKernel<T>.BackwardBias(
                                 gradOutData, savedN, savedC, savedPlaneSize);
-                            ReverseGradOperations.AccumulateGradient(bias.Tensor, NivaraColumn<T>.Create(gradBetaData));
+                            ReverseGradOperations.AccumulateGradient(bias.Tensor, NivaraColumn.Create(gradBetaData));
                         }
                     }
                 });
@@ -198,7 +198,7 @@ public sealed class BatchNorm1d<T> : Module<T> where T : struct, IFloatingPointI
             UpdateRunningStatsDirect(result.Mean, result.InvStd, n * planeSize);
 
         var resultTensor = new ReverseGradTensor<T>(
-            NivaraColumn<T>.Create(result.Output),
+            NivaraColumn.Create(result.Output),
             shouldTrack, input.Shape);
 
         if (shouldTrack)
@@ -224,7 +224,7 @@ public sealed class BatchNorm1d<T> : Module<T> where T : struct, IFloatingPointI
                         gradOutData, savedXHat, savedGamma, savedInvStd,
                         savedN, savedC, savedPlaneSize, useAffine);
 
-                    ReverseGradOperations.AccumulateGradient(input, NivaraColumn<T>.Create(gradInputData));
+                    ReverseGradOperations.AccumulateGradient(input, NivaraColumn.Create(gradInputData));
                 }
 
                 if (useAffine)
@@ -233,13 +233,13 @@ public sealed class BatchNorm1d<T> : Module<T> where T : struct, IFloatingPointI
                     {
                         var gradGammaData = BatchNormKernel<T>.BackwardWeight(
                             gradOutData, savedXHat, savedN, savedC, savedPlaneSize);
-                        ReverseGradOperations.AccumulateGradient(weight.Tensor, NivaraColumn<T>.Create(gradGammaData));
+                        ReverseGradOperations.AccumulateGradient(weight.Tensor, NivaraColumn.Create(gradGammaData));
                     }
                     if (bias != null && bias.Tensor.RequiresGrad)
                     {
                         var gradBetaData = BatchNormKernel<T>.BackwardBias(
                             gradOutData, savedN, savedC, savedPlaneSize);
-                        ReverseGradOperations.AccumulateGradient(bias.Tensor, NivaraColumn<T>.Create(gradBetaData));
+                        ReverseGradOperations.AccumulateGradient(bias.Tensor, NivaraColumn.Create(gradBetaData));
                     }
                 }
             });
@@ -433,7 +433,7 @@ public sealed class BatchNorm2d<T> : Module<T> where T : struct, IFloatingPointI
                 gamma, beta, rmSpan, rvSpan, eps, affine);
 
             var evalTensor = new ReverseGradTensor<T>(
-                NivaraColumn<T>.Create(evalResult.Output),
+                NivaraColumn.Create(evalResult.Output),
                 shouldTrack, input.Shape);
 
             if (shouldTrack)
@@ -459,7 +459,7 @@ public sealed class BatchNorm2d<T> : Module<T> where T : struct, IFloatingPointI
                             gradOutData, savedXHat, savedGamma, savedInvStd,
                             savedN, savedC, hw, useAffine);
 
-                        ReverseGradOperations.AccumulateGradient(input, NivaraColumn<T>.Create(gradInputData));
+                        ReverseGradOperations.AccumulateGradient(input, NivaraColumn.Create(gradInputData));
                     }
 
                     if (useAffine)
@@ -468,13 +468,13 @@ public sealed class BatchNorm2d<T> : Module<T> where T : struct, IFloatingPointI
                         {
                             var gradGammaData = BatchNormKernel<T>.BackwardWeight(
                                 gradOutData, savedXHat, savedN, savedC, hw);
-                            ReverseGradOperations.AccumulateGradient(weight.Tensor, NivaraColumn<T>.Create(gradGammaData));
+                            ReverseGradOperations.AccumulateGradient(weight.Tensor, NivaraColumn.Create(gradGammaData));
                         }
                         if (bias != null && bias.Tensor.RequiresGrad)
                         {
                             var gradBetaData = BatchNormKernel<T>.BackwardBias(
                                 gradOutData, savedN, savedC, hw);
-                            ReverseGradOperations.AccumulateGradient(bias.Tensor, NivaraColumn<T>.Create(gradBetaData));
+                            ReverseGradOperations.AccumulateGradient(bias.Tensor, NivaraColumn.Create(gradBetaData));
                         }
                     }
                 });
@@ -493,7 +493,7 @@ public sealed class BatchNorm2d<T> : Module<T> where T : struct, IFloatingPointI
             UpdateRunningStatsDirect(result.Mean, result.InvStd, n * hw);
 
         var resultTensor = new ReverseGradTensor<T>(
-            NivaraColumn<T>.Create(result.Output),
+            NivaraColumn.Create(result.Output),
             shouldTrack, input.Shape);
 
         if (shouldTrack)
@@ -519,7 +519,7 @@ public sealed class BatchNorm2d<T> : Module<T> where T : struct, IFloatingPointI
                         gradOutData, savedXHat, savedGamma, savedInvStd,
                         savedN, savedC, hw, useAffine);
 
-                    ReverseGradOperations.AccumulateGradient(input, NivaraColumn<T>.Create(gradInputData));
+                    ReverseGradOperations.AccumulateGradient(input, NivaraColumn.Create(gradInputData));
                 }
 
                 if (useAffine)
@@ -528,13 +528,13 @@ public sealed class BatchNorm2d<T> : Module<T> where T : struct, IFloatingPointI
                     {
                         var gradGammaData = BatchNormKernel<T>.BackwardWeight(
                             gradOutData, savedXHat, savedN, savedC, hw);
-                        ReverseGradOperations.AccumulateGradient(weight.Tensor, NivaraColumn<T>.Create(gradGammaData));
+                        ReverseGradOperations.AccumulateGradient(weight.Tensor, NivaraColumn.Create(gradGammaData));
                     }
                     if (bias != null && bias.Tensor.RequiresGrad)
                     {
                         var gradBetaData = BatchNormKernel<T>.BackwardBias(
                             gradOutData, savedN, savedC, hw);
-                        ReverseGradOperations.AccumulateGradient(bias.Tensor, NivaraColumn<T>.Create(gradBetaData));
+                        ReverseGradOperations.AccumulateGradient(bias.Tensor, NivaraColumn.Create(gradBetaData));
                     }
                 }
             });

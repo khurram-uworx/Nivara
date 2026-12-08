@@ -36,7 +36,7 @@ public class AutoDiffDiagnosticsTests
         for (int i = 0; i < 2; i++)
         {
             var x = new ReverseGradTensor<float>(
-                NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }),
+                NivaraColumn.Create(new float[] { 1f, 2f, 3f }),
                 requiresGrad: true);
             var y = ReverseGradOperations.Sum(ReverseGradOperations.Multiply(x, x));
 
@@ -58,9 +58,9 @@ public class AutoDiffDiagnosticsTests
     public void SgdUpdate_RecordsAllocationDiagnosticsAndWeightDecay()
     {
         var tensor = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f, 3f }),
+            NivaraColumn.Create(new float[] { 1f, 2f, 3f }),
             requiresGrad: true);
-        tensor.Grad = NivaraColumn<float>.Create(new float[] { 0.1f, 0.2f, 0.3f });
+        tensor.Grad = NivaraColumn.Create(new float[] { 0.1f, 0.2f, 0.3f });
 
         var updated = SGD<float>.SgdUpdate(tensor, 0.5f, weightDecay: 0.1f);
 
@@ -97,7 +97,7 @@ public class AutoDiffDiagnosticsTests
         DiagnosticsTracker.ClearRecordedOperations();
 
         var x = new ReverseGradTensor<float>(
-            NivaraColumn<float>.Create(new float[] { 1f, 2f }),
+            NivaraColumn.Create(new float[] { 1f, 2f }),
             requiresGrad: true);
         var y = ReverseGradOperations.Sum(ReverseGradOperations.Relu(x));
 

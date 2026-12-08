@@ -147,7 +147,7 @@ public sealed class MetricsGenerator
     {
         get
         {
-            var column = NivaraColumn<float>.Create(_data);
+            var column = NivaraColumn.Create(_data);
             return NivaraFrame.Create(("metrics", column));
         }
     }

@@ -72,7 +72,7 @@ static class WindowFunctions
         ArgumentNullException.ThrowIfNull(column);
         var length = column.Length;
         if (length == 0)
-            return NivaraColumn<long>.Create(Array.Empty<long>());
+            return NivaraColumn.Create(Array.Empty<long>());
 
         var result = new long[length];
         var resultMask = new bool[length];
@@ -109,7 +109,7 @@ static class WindowFunctions
         var min = resolveWindowArgs(windowSize, minPeriods, relaxWhenHandler: nullHandler != null);
         var length = column.Length;
         if (length == 0)
-            return NivaraColumn<T>.Create(Array.Empty<T>());
+            return NivaraColumn.Create(Array.Empty<T>());
 
         var result = new T[length];
         var resultMask = new bool[length];
@@ -172,7 +172,7 @@ static class WindowFunctions
         var min = resolveWindowArgs(windowSize, minPeriods, relaxWhenHandler: nullHandler != null);
         var length = column.Length;
         if (length == 0)
-            return NivaraColumn<double>.Create(Array.Empty<double>());
+            return NivaraColumn.Create(Array.Empty<double>());
 
         var result = new double[length];
         var resultMask = new bool[length];
@@ -235,7 +235,7 @@ static class WindowFunctions
         var min = resolveWindowArgs(windowSize, minPeriods, relaxWhenHandler: nullHandler != null);
         var length = column.Length;
         if (length == 0)
-            return NivaraColumn<T>.Create(Array.Empty<T>());
+            return NivaraColumn.Create(Array.Empty<T>());
 
         if (!column.HasNulls && column.TryGetSpan(out var span))
             return rollingExtremeFromSpan(span, windowSize, min, takeMax: true);
@@ -258,7 +258,7 @@ static class WindowFunctions
         var min = resolveWindowArgs(windowSize, minPeriods, relaxWhenHandler: nullHandler != null);
         var length = column.Length;
         if (length == 0)
-            return NivaraColumn<T>.Create(Array.Empty<T>());
+            return NivaraColumn.Create(Array.Empty<T>());
 
         if (!column.HasNulls && column.TryGetSpan(out var span))
             return rollingExtremeFromSpan(span, windowSize, min, takeMax: false);
@@ -378,7 +378,7 @@ static class WindowFunctions
     {
         var length = column.Length;
         if (length == 0)
-            return NivaraColumn<T>.Create(Array.Empty<T>());
+            return NivaraColumn.Create(Array.Empty<T>());
 
         var result = new T[length];
         var resultMask = new bool[length];
@@ -775,7 +775,7 @@ static class WindowFunctions
     {
         var length = column.Length;
         if (length == 0)
-            return NivaraColumn<T>.Create(Array.Empty<T>());
+            return NivaraColumn.Create(Array.Empty<T>());
 
         var hasInputNulls = column.HasNulls;
         var result = new T[length];

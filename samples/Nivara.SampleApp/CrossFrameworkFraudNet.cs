@@ -190,7 +190,7 @@ public static class CrossFrameworkFraudNet
         for (int i = 0; i < header.Length; i++)
         {
             var data = rows.Select(r => float.Parse(r[i])).ToArray();
-            columns.Add((header[i].Trim(), NivaraColumn<float>.Create(data)));
+            columns.Add((header[i].Trim(), NivaraColumn.Create(data)));
         }
         return NivaraFrame.Create(columns.ToArray());
     }
@@ -220,7 +220,7 @@ public static class CrossFrameworkFraudNet
                 float mean = norm.Means[idx], std = norm.Stds[idx];
                 for (int i = 0; i < data.Length; i++)
                     data[i] = (data[i] - mean) / std;
-                columns.Add((name, NivaraColumn<float>.Create(data)));
+                columns.Add((name, NivaraColumn.Create(data)));
             }
             else
             {

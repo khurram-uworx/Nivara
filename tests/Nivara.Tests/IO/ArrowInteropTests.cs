@@ -12,7 +12,7 @@ public class ArrowInteropTests
     public void ToArrowTable_EmptyFrame_ReturnsEmptyTable()
     {
         // Arrange
-        var emptyColumn = NivaraColumn<int>.Create(System.Array.Empty<int>());
+        var emptyColumn = NivaraColumn.Create(System.Array.Empty<int>());
         var frame = NivaraFrame.Create(("TestColumn", emptyColumn));
 
         // Act
@@ -29,7 +29,7 @@ public class ArrowInteropTests
     {
         // Arrange
         var data = new[] { 1, 2, 3, 4, 5 };
-        var column = NivaraColumn<int>.Create(data);
+        var column = NivaraColumn.Create(data);
         var frame = NivaraFrame.Create(("Numbers", column));
 
         // Act
@@ -53,9 +53,9 @@ public class ArrowInteropTests
         var stringData = new[] { "a", "b", "c" };
         var boolData = new[] { true, false, true };
 
-        var intColumn = NivaraColumn<int>.Create(intData);
-        var stringColumn = NivaraColumn<string>.Create(stringData);
-        var boolColumn = NivaraColumn<bool>.Create(boolData);
+        var intColumn = NivaraColumn.Create(intData);
+        var stringColumn = NivaraColumn.Create(stringData);
+        var boolColumn = NivaraColumn.Create(boolData);
 
         var frame = NivaraFrame.Create(
             ("Integers", intColumn),
@@ -116,7 +116,7 @@ public class ArrowInteropTests
     {
         // Arrange
         var data = new int?[] { 1, null, 3, null, 5 };
-        var column = NivaraColumnFactory.CreateFromNullable(data);
+        var column = NivaraColumn.CreateFromNullable(data);
         var frame = NivaraFrame.Create(("NullableNumbers", column));
 
         // Act
@@ -144,7 +144,7 @@ public class ArrowInteropTests
     {
         // Arrange
         var originalData = new[] { 10, 20, 30, 40, 50 };
-        var originalColumn = NivaraColumn<int>.Create(originalData);
+        var originalColumn = NivaraColumn.Create(originalData);
         var originalFrame = NivaraFrame.Create(("Data", originalColumn));
 
         // Act - Convert to Arrow and back
@@ -188,7 +188,7 @@ public class ArrowInteropTests
     {
         // Arrange
         var data = new[] { 10, 20, 30 };
-        var series = NivaraSeries<int>.Create(data);
+        var series = NivaraSeries.Create(data);
 
         // Act
         var result = ArrowInterop.ToArrowArray(series);
@@ -230,7 +230,7 @@ public class ArrowInteropTests
     {
         // Arrange
         var originalData = new[] { 5, 15, 25, 35 };
-        var originalSeries = NivaraSeries<int>.Create(originalData);
+        var originalSeries = NivaraSeries.Create(originalData);
 
         // Act - Convert to Arrow and back
         var arrowArray = ArrowInterop.ToArrowArray(originalSeries);
@@ -249,7 +249,7 @@ public class ArrowInteropTests
     public void ToArrowArray_EmptySeries_ReturnsEmptyArray()
     {
         // Arrange
-        var emptySeries = NivaraSeries<int>.Create(System.Array.Empty<int>());
+        var emptySeries = NivaraSeries.Create(System.Array.Empty<int>());
 
         // Act
         var result = ArrowInterop.ToArrowArray(emptySeries);
@@ -279,7 +279,7 @@ public class ArrowInteropTests
     {
         // Arrange
         var data = new[] { 1, 2, 3 };
-        var column = NivaraColumn<int>.Create(data);
+        var column = NivaraColumn.Create(data);
         var frame = NivaraFrame.Create(("Numbers", column));
         var options = new ArrowConversionOptions { ValidateTypes = true };
 
@@ -292,7 +292,7 @@ public class ArrowInteropTests
     {
         // Arrange
         var data = new[] { 1, 2, 3 };
-        var column = NivaraColumn<int>.Create(data);
+        var column = NivaraColumn.Create(data);
         var frame = NivaraFrame.Create(("Numbers", column));
         var options = new ArrowConversionOptions { ValidateTypes = false };
 
@@ -349,7 +349,7 @@ public class ArrowInteropTests
     {
         // Arrange
         var data = new[] { 1, 2, 3 };
-        var series = NivaraSeries<int>.Create(data);
+        var series = NivaraSeries.Create(data);
         var options = new ArrowConversionOptions { ValidateTypes = true };
 
         // Act & Assert - Should not throw for supported types
@@ -375,7 +375,7 @@ public class ArrowInteropTests
     {
         // Arrange
         var data = new[] { 1, 2, 3, 4, 5 };
-        var column = NivaraColumn<int>.Create(data);
+        var column = NivaraColumn.Create(data);
         var frame = NivaraFrame.Create(("Numbers", column));
         var options = new ArrowConversionOptions();
 
@@ -405,7 +405,7 @@ public class ArrowInteropTests
     {
         // Arrange
         var data = new[] { DateTime.UtcNow, DateTime.UtcNow.AddHours(1) };
-        var column = NivaraColumn<DateTime>.Create(data);
+        var column = NivaraColumn.Create(data);
         var frame = NivaraFrame.Create(("Timestamps", column));
 
         // Use UTC timezone to avoid Arrow type mismatch issues
@@ -427,7 +427,7 @@ public class ArrowInteropTests
     {
         // Arrange
         var data = new[] { "Hello", "World", "Test" };
-        var column = NivaraColumn<string>.Create(data);
+        var column = NivaraColumn.Create(data);
         var frame = NivaraFrame.Create(("Strings", column));
         var options = new ArrowConversionOptions { StringEncoding = System.Text.Encoding.ASCII };
 
@@ -477,7 +477,7 @@ public class ArrowInteropTests
     {
         // Arrange - Create a series with an unsupported type (Int128)
         var int128Data = new[] { (Int128)1, (Int128)2, (Int128)3 };
-        var int128Series = NivaraSeries<Int128>.Create(int128Data);
+        var int128Series = NivaraSeries.Create(int128Data);
 
         // Act & Assert
         var ex = Assert.Throws<UnsupportedTypeException>(() => ArrowInterop.ToArrowArray(int128Series));
@@ -506,7 +506,7 @@ public class ArrowInteropTests
     {
         // Arrange - Int128 has no Arrow representation, so type validation collects it
         var unsupportedFrame = NivaraFrame.Create(
-            ("UnsupportedColumn", NivaraColumn<Int128>.Create(new[] { (Int128)1, (Int128)2 })));
+            ("UnsupportedColumn", NivaraColumn.Create(new[] { (Int128)1, (Int128)2 })));
         var options = new ArrowConversionOptions { ValidateTypes = true };
 
         // Act & Assert
@@ -542,7 +542,7 @@ public class ArrowInteropTests
     public void ToArrowArray_ValidationEnabled_ValidatesSeriesType()
     {
         // Arrange
-        var int128Series = NivaraSeries<Int128>.Create(new[] { (Int128)1 });
+        var int128Series = NivaraSeries.Create(new[] { (Int128)1 });
         var options = new ArrowConversionOptions { ValidateTypes = true };
 
         // Act & Assert
@@ -600,7 +600,7 @@ public class ArrowInteropTests
         // Test that error messages contain helpful information for debugging
 
         // Test unsupported type error message
-        var int128Series = NivaraSeries<Int128>.Create(new[] { (Int128)1 });
+        var int128Series = NivaraSeries.Create(new[] { (Int128)1 });
         var ex = Assert.Throws<UnsupportedTypeException>(() => ArrowInterop.ToArrowArray(int128Series));
 
         Assert.That(ex!.Message, Does.Contain("Int128"));
@@ -612,7 +612,7 @@ public class ArrowInteropTests
     public void ErrorMessages_PreserveInnerExceptionContext()
     {
         // Arrange - Create a scenario that will cause a wrapped exception
-        var int128Series = NivaraSeries<Int128>.Create(new[] { (Int128)1 });
+        var int128Series = NivaraSeries.Create(new[] { (Int128)1 });
 
         // Act & Assert
         var ex = Assert.Throws<UnsupportedTypeException>(() => ArrowInterop.ToArrowArray(int128Series));
@@ -785,7 +785,7 @@ public class ArrowInteropTests
             }),
             
             // Empty frame (single empty column to satisfy NivaraFrame requirements)
-            NivaraFrame.Create(("EmptyColumn", NivaraColumn<int>.Create(System.Array.Empty<int>()))),
+            NivaraFrame.Create(("EmptyColumn", NivaraColumn.Create(System.Array.Empty<int>()))),
             
             // Single value frames
             CreateMultiColumnFrame(new Dictionary<string, object>
@@ -928,7 +928,7 @@ public class ArrowInteropTests
         // Test series-level round-trip preservation for specific types
         // Test int series
         var intData = new[] { 1, 2, 3, 4, 5 };
-        var intSeries = NivaraSeries<int>.Create(intData);
+        var intSeries = NivaraSeries.Create(intData);
         var intArrowArray = ArrowInterop.ToArrowArray(intSeries);
         var intRoundTripSeries = ArrowInterop.FromArrowArray<int>(intArrowArray);
 
@@ -940,7 +940,7 @@ public class ArrowInteropTests
 
         // Test string series
         var stringData = new[] { "hello", "world", "", "test", "unicode: 🌟" };
-        var stringSeries = NivaraSeries<string>.Create(stringData);
+        var stringSeries = NivaraSeries.Create(stringData);
         var stringArrowArray = ArrowInterop.ToArrowArray(stringSeries);
         var stringRoundTripSeries = ArrowInterop.FromArrowArray<string>(stringArrowArray);
 
@@ -952,7 +952,7 @@ public class ArrowInteropTests
 
         // Test bool series
         var boolData = new[] { true, false, true, false, true };
-        var boolSeries = NivaraSeries<bool>.Create(boolData);
+        var boolSeries = NivaraSeries.Create(boolData);
         var boolArrowArray = ArrowInterop.ToArrowArray(boolSeries);
         var boolRoundTripSeries = ArrowInterop.FromArrowArray<bool>(boolArrowArray);
 
@@ -964,7 +964,7 @@ public class ArrowInteropTests
 
         // Test double series with special values
         var doubleData = new[] { 1.1, 2.2, 3.3, double.NaN, double.PositiveInfinity };
-        var doubleSeries = NivaraSeries<double>.Create(doubleData);
+        var doubleSeries = NivaraSeries.Create(doubleData);
         var doubleArrowArray = ArrowInterop.ToArrowArray(doubleSeries);
         var doubleRoundTripSeries = ArrowInterop.FromArrowArray<double>(doubleArrowArray);
 
@@ -1131,7 +1131,7 @@ public class ArrowInteropTests
     /// </summary>
     private static NivaraFrame CreateTestFrame<T>(string columnName, T?[] data) where T : struct
     {
-        var column = NivaraColumnFactory.CreateFromNullable(data);
+        var column = NivaraColumn.CreateFromNullable(data);
         return NivaraFrame.Create((columnName, column));
     }
 
@@ -1140,7 +1140,7 @@ public class ArrowInteropTests
     /// </summary>
     private static NivaraFrame CreateTestFrame(string columnName, string?[] data)
     {
-        var column = NivaraColumn<string>.Create(data!); // Use null-forgiving operator
+        var column = NivaraColumn.Create(data!); // Use null-forgiving operator
         return NivaraFrame.Create((columnName, column));
     }
 
@@ -1158,15 +1158,15 @@ public class ArrowInteropTests
 
             IColumn column = data switch
             {
-                int?[] intData => NivaraColumnFactory.CreateFromNullable(intData),
-                long?[] longData => NivaraColumnFactory.CreateFromNullable(longData),
-                float?[] floatData => NivaraColumnFactory.CreateFromNullable(floatData),
-                double?[] doubleData => NivaraColumnFactory.CreateFromNullable(doubleData),
-                bool?[] boolData => NivaraColumnFactory.CreateFromNullable(boolData),
-                DateTime?[] dateTimeData => NivaraColumnFactory.CreateFromNullable(dateTimeData),
-                byte?[] byteData => NivaraColumnFactory.CreateFromNullable(byteData),
-                short?[] shortData => NivaraColumnFactory.CreateFromNullable(shortData),
-                string?[] stringData => NivaraColumn<string>.Create(stringData!), // Use null-forgiving operator
+                int?[] intData => NivaraColumn.CreateFromNullable(intData),
+                long?[] longData => NivaraColumn.CreateFromNullable(longData),
+                float?[] floatData => NivaraColumn.CreateFromNullable(floatData),
+                double?[] doubleData => NivaraColumn.CreateFromNullable(doubleData),
+                bool?[] boolData => NivaraColumn.CreateFromNullable(boolData),
+                DateTime?[] dateTimeData => NivaraColumn.CreateFromNullable(dateTimeData),
+                byte?[] byteData => NivaraColumn.CreateFromNullable(byteData),
+                short?[] shortData => NivaraColumn.CreateFromNullable(shortData),
+                string?[] stringData => NivaraColumn.Create(stringData!), // Use null-forgiving operator
                 _ => throw new ArgumentException($"Unsupported data type: {data.GetType()}")
             };
 
@@ -1216,28 +1216,28 @@ public class ArrowInteropTests
     {
         return type switch
         {
-            Type t when t == typeof(bool) => NivaraFrame.Create((columnName, NivaraColumn<bool>.Create((bool[])data))),
-            Type t when t == typeof(int) => NivaraFrame.Create((columnName, NivaraColumn<int>.Create((int[])data))),
-            Type t when t == typeof(long) => NivaraFrame.Create((columnName, NivaraColumn<long>.Create((long[])data))),
-            Type t when t == typeof(float) => NivaraFrame.Create((columnName, NivaraColumn<float>.Create((float[])data))),
-            Type t when t == typeof(double) => NivaraFrame.Create((columnName, NivaraColumn<double>.Create((double[])data))),
-            Type t when t == typeof(DateTime) => NivaraFrame.Create((columnName, NivaraColumn<DateTime>.Create((DateTime[])data))),
-            Type t when t == typeof(string) => NivaraFrame.Create((columnName, NivaraColumn<string>.Create((string[])data))),
-            Type t when t == typeof(byte) => NivaraFrame.Create((columnName, NivaraColumn<byte>.Create((byte[])data))),
-            Type t when t == typeof(short) => NivaraFrame.Create((columnName, NivaraColumn<short>.Create((short[])data))),
-            Type t when t == typeof(uint) => NivaraFrame.Create((columnName, NivaraColumn<uint>.Create((uint[])data))),
-            Type t when t == typeof(ulong) => NivaraFrame.Create((columnName, NivaraColumn<ulong>.Create((ulong[])data))),
-            Type t when t == typeof(ushort) => NivaraFrame.Create((columnName, NivaraColumn<ushort>.Create((ushort[])data))),
-            Type t when t == typeof(sbyte) => NivaraFrame.Create((columnName, NivaraColumn<sbyte>.Create((sbyte[])data))),
-            Type t when t == typeof(Half) => NivaraFrame.Create((columnName, NivaraColumn<Half>.Create((Half[])data))),
-            Type t when t == typeof(nint) => NivaraFrame.Create((columnName, NivaraColumn<nint>.Create((nint[])data))),
-            Type t when t == typeof(nuint) => NivaraFrame.Create((columnName, NivaraColumn<nuint>.Create((nuint[])data))),
-            Type t when t == typeof(char) => NivaraFrame.Create((columnName, NivaraColumn<char>.Create((char[])data))),
-            Type t when t == typeof(DateOnly) => NivaraFrame.Create((columnName, NivaraColumn<DateOnly>.Create((DateOnly[])data))),
-            Type t when t == typeof(TimeOnly) => NivaraFrame.Create((columnName, NivaraColumn<TimeOnly>.Create((TimeOnly[])data))),
-            Type t when t == typeof(Guid) => NivaraFrame.Create((columnName, NivaraColumn<Guid>.Create((Guid[])data))),
-            Type t when t == typeof(DateTimeOffset) => NivaraFrame.Create((columnName, NivaraColumn<DateTimeOffset>.Create((DateTimeOffset[])data))),
-            Type t when t == typeof(TimeSpan) => NivaraFrame.Create((columnName, NivaraColumn<TimeSpan>.Create((TimeSpan[])data))),
+            Type t when t == typeof(bool) => NivaraFrame.Create((columnName, NivaraColumn.Create((bool[])data))),
+            Type t when t == typeof(int) => NivaraFrame.Create((columnName, NivaraColumn.Create((int[])data))),
+            Type t when t == typeof(long) => NivaraFrame.Create((columnName, NivaraColumn.Create((long[])data))),
+            Type t when t == typeof(float) => NivaraFrame.Create((columnName, NivaraColumn.Create((float[])data))),
+            Type t when t == typeof(double) => NivaraFrame.Create((columnName, NivaraColumn.Create((double[])data))),
+            Type t when t == typeof(DateTime) => NivaraFrame.Create((columnName, NivaraColumn.Create((DateTime[])data))),
+            Type t when t == typeof(string) => NivaraFrame.Create((columnName, NivaraColumn.Create((string[])data))),
+            Type t when t == typeof(byte) => NivaraFrame.Create((columnName, NivaraColumn.Create((byte[])data))),
+            Type t when t == typeof(short) => NivaraFrame.Create((columnName, NivaraColumn.Create((short[])data))),
+            Type t when t == typeof(uint) => NivaraFrame.Create((columnName, NivaraColumn.Create((uint[])data))),
+            Type t when t == typeof(ulong) => NivaraFrame.Create((columnName, NivaraColumn.Create((ulong[])data))),
+            Type t when t == typeof(ushort) => NivaraFrame.Create((columnName, NivaraColumn.Create((ushort[])data))),
+            Type t when t == typeof(sbyte) => NivaraFrame.Create((columnName, NivaraColumn.Create((sbyte[])data))),
+            Type t when t == typeof(Half) => NivaraFrame.Create((columnName, NivaraColumn.Create((Half[])data))),
+            Type t when t == typeof(nint) => NivaraFrame.Create((columnName, NivaraColumn.Create((nint[])data))),
+            Type t when t == typeof(nuint) => NivaraFrame.Create((columnName, NivaraColumn.Create((nuint[])data))),
+            Type t when t == typeof(char) => NivaraFrame.Create((columnName, NivaraColumn.Create((char[])data))),
+            Type t when t == typeof(DateOnly) => NivaraFrame.Create((columnName, NivaraColumn.Create((DateOnly[])data))),
+            Type t when t == typeof(TimeOnly) => NivaraFrame.Create((columnName, NivaraColumn.Create((TimeOnly[])data))),
+            Type t when t == typeof(Guid) => NivaraFrame.Create((columnName, NivaraColumn.Create((Guid[])data))),
+            Type t when t == typeof(DateTimeOffset) => NivaraFrame.Create((columnName, NivaraColumn.Create((DateTimeOffset[])data))),
+            Type t when t == typeof(TimeSpan) => NivaraFrame.Create((columnName, NivaraColumn.Create((TimeSpan[])data))),
             _ => throw new ArgumentException($"Unsupported type for frame creation: {type.Name}")
         };
     }
@@ -1249,28 +1249,28 @@ public class ArrowInteropTests
     {
         return type switch
         {
-            Type t when t == typeof(bool) => NivaraSeries<bool>.Create((bool[])data),
-            Type t when t == typeof(int) => NivaraSeries<int>.Create((int[])data),
-            Type t when t == typeof(long) => NivaraSeries<long>.Create((long[])data),
-            Type t when t == typeof(float) => NivaraSeries<float>.Create((float[])data),
-            Type t when t == typeof(double) => NivaraSeries<double>.Create((double[])data),
-            Type t when t == typeof(DateTime) => NivaraSeries<DateTime>.Create((DateTime[])data),
-            Type t when t == typeof(string) => NivaraSeries<string>.Create((string[])data),
-            Type t when t == typeof(byte) => NivaraSeries<byte>.Create((byte[])data),
-            Type t when t == typeof(short) => NivaraSeries<short>.Create((short[])data),
-            Type t when t == typeof(uint) => NivaraSeries<uint>.Create((uint[])data),
-            Type t when t == typeof(ulong) => NivaraSeries<ulong>.Create((ulong[])data),
-            Type t when t == typeof(ushort) => NivaraSeries<ushort>.Create((ushort[])data),
-            Type t when t == typeof(sbyte) => NivaraSeries<sbyte>.Create((sbyte[])data),
-            Type t when t == typeof(Half) => NivaraSeries<Half>.Create((Half[])data),
-            Type t when t == typeof(nint) => NivaraSeries<nint>.Create((nint[])data),
-            Type t when t == typeof(nuint) => NivaraSeries<nuint>.Create((nuint[])data),
-            Type t when t == typeof(char) => NivaraSeries<char>.Create((char[])data),
-            Type t when t == typeof(DateOnly) => NivaraSeries<DateOnly>.Create((DateOnly[])data),
-            Type t when t == typeof(TimeOnly) => NivaraSeries<TimeOnly>.Create((TimeOnly[])data),
-            Type t when t == typeof(Guid) => NivaraSeries<Guid>.Create((Guid[])data),
-            Type t when t == typeof(DateTimeOffset) => NivaraSeries<DateTimeOffset>.Create((DateTimeOffset[])data),
-            Type t when t == typeof(TimeSpan) => NivaraSeries<TimeSpan>.Create((TimeSpan[])data),
+            Type t when t == typeof(bool) => NivaraSeries.Create((bool[])data),
+            Type t when t == typeof(int) => NivaraSeries.Create((int[])data),
+            Type t when t == typeof(long) => NivaraSeries.Create((long[])data),
+            Type t when t == typeof(float) => NivaraSeries.Create((float[])data),
+            Type t when t == typeof(double) => NivaraSeries.Create((double[])data),
+            Type t when t == typeof(DateTime) => NivaraSeries.Create((DateTime[])data),
+            Type t when t == typeof(string) => NivaraSeries.Create((string[])data),
+            Type t when t == typeof(byte) => NivaraSeries.Create((byte[])data),
+            Type t when t == typeof(short) => NivaraSeries.Create((short[])data),
+            Type t when t == typeof(uint) => NivaraSeries.Create((uint[])data),
+            Type t when t == typeof(ulong) => NivaraSeries.Create((ulong[])data),
+            Type t when t == typeof(ushort) => NivaraSeries.Create((ushort[])data),
+            Type t when t == typeof(sbyte) => NivaraSeries.Create((sbyte[])data),
+            Type t when t == typeof(Half) => NivaraSeries.Create((Half[])data),
+            Type t when t == typeof(nint) => NivaraSeries.Create((nint[])data),
+            Type t when t == typeof(nuint) => NivaraSeries.Create((nuint[])data),
+            Type t when t == typeof(char) => NivaraSeries.Create((char[])data),
+            Type t when t == typeof(DateOnly) => NivaraSeries.Create((DateOnly[])data),
+            Type t when t == typeof(TimeOnly) => NivaraSeries.Create((TimeOnly[])data),
+            Type t when t == typeof(Guid) => NivaraSeries.Create((Guid[])data),
+            Type t when t == typeof(DateTimeOffset) => NivaraSeries.Create((DateTimeOffset[])data),
+            Type t when t == typeof(TimeSpan) => NivaraSeries.Create((TimeSpan[])data),
             _ => throw new ArgumentException($"Unsupported type for series creation: {type.Name}")
         };
     }
@@ -1300,7 +1300,7 @@ public class ArrowInteropTests
     {
         // Create a frame with an Int128 column, which has no Arrow representation
         var int128Data = new[] { (Int128)1, (Int128)2, (Int128)3 };
-        var int128Column = NivaraColumn<Int128>.Create(int128Data);
+        var int128Column = NivaraColumn.Create(int128Data);
         return NivaraFrame.Create(("UnsupportedInt128Column", int128Column));
     }
 

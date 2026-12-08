@@ -37,8 +37,8 @@ public class NivaraSeriesExtensionsTests
     public void ExtensionMethods_ShouldSupportGenericTypeConstraints()
     {
         // Arrange
-        var intSeries = NivaraSeries<int>.Create(new[] { 1, 2, 3 });
-        var stringSeries = NivaraSeries<string>.Create(new[] { "a", "b", "c" });
+        var intSeries = NivaraSeries.Create(new[] { 1, 2, 3 });
+        var stringSeries = NivaraSeries.Create(new[] { "a", "b", "c" });
 
         // Act & Assert - should work with different types
         Assert.DoesNotThrow(() => intSeries.ToArrowArray());
@@ -83,7 +83,7 @@ public class NivaraSeriesExtensionsTests
     public void ExtensionMethods_ShouldHandleEmptySeries()
     {
         // Arrange
-        var emptySeries = NivaraSeries<int>.Create(Array.Empty<int>());
+        var emptySeries = NivaraSeries.Create(Array.Empty<int>());
 
         // Act & Assert - should handle empty series gracefully
         Assert.DoesNotThrow(() => emptySeries.ToArrowArray());
@@ -94,6 +94,6 @@ public class NivaraSeriesExtensionsTests
 
     private static NivaraSeries<int> CreateTestSeries()
     {
-        return NivaraSeries<int>.Create(new[] { 1, 2, 3, 4, 5 });
+        return NivaraSeries.Create(new[] { 1, 2, 3, 4, 5 });
     }
 }

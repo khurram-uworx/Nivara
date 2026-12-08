@@ -111,8 +111,8 @@ public sealed class OutcomeStore
         var outcomes = hits.Select(h => h.Record.Outcome).ToArray();
         var distances = hits.Select(h => h.Distance).ToArray();
         var frame = NivaraFrame.Create(
-            ("outcome", NivaraColumn<double>.Create(outcomes)),
-            ("distance", NivaraColumn<double>.Create(distances)));
+            ("outcome", NivaraColumn.Create(outcomes)),
+            ("distance", NivaraColumn.Create(distances)));
 
         double? meanOutcome = outcomes.Length == 0 ? null : outcomes.Average();
         double? meanDistance = distances.Length == 0 ? null : distances.Average();
@@ -176,10 +176,10 @@ public sealed class OutcomeStore
         // Embedding column + metadata columns (Nivara embedding convention).
         var vectors = list.Select(r => r.Vector.ToArray()).ToArray();
         return await Task.FromResult(NivaraFrame.Create(
-            ("evidence_id", NivaraColumn<string>.Create(list.Select(r => r.EvidenceId).ToArray())),
-            ("option", NivaraColumn<string>.Create(list.Select(r => r.Option).ToArray())),
-            ("outcome", NivaraColumn<double>.Create(list.Select(r => r.Outcome).ToArray())),
-            ("text", NivaraColumn<string>.Create(list.Select(r => r.Text).ToArray())),
-            ("embedding", NivaraColumn<float[]>.Create(vectors))));
+            ("evidence_id", NivaraColumn.Create(list.Select(r => r.EvidenceId).ToArray())),
+            ("option", NivaraColumn.Create(list.Select(r => r.Option).ToArray())),
+            ("outcome", NivaraColumn.Create(list.Select(r => r.Outcome).ToArray())),
+            ("text", NivaraColumn.Create(list.Select(r => r.Text).ToArray())),
+            ("embedding", NivaraColumn.Create(vectors))));
     }
 }

@@ -413,12 +413,12 @@ public static partial class NivaraFrameExtensions
             }
             else
             {
-                resultColumn = NivaraColumn<TResult>.Create(result);
+                resultColumn = NivaraColumn.Create(result);
             }
         }
         else
         {
-            resultColumn = NivaraColumn<TResult>.Create(result);
+            resultColumn = NivaraColumn.Create(result);
         }
 
         return frame.WithColumn(resultColumnName, resultColumn);
@@ -803,7 +803,7 @@ public static partial class NivaraFrameExtensions
         for (int i = 0; i < frame.RowCount; i++)
             mask[i] = predicate(new NivaraRow(columns, columnNames, map, i));
 
-        return frame.FilterByMask(NivaraColumn<bool>.Create(mask));
+        return frame.FilterByMask(NivaraColumn.Create(mask));
     }
 
     /// <summary>
@@ -1171,7 +1171,7 @@ public static partial class NivaraFrameExtensions
         {
             var normalized = new T[span.Length];
             span.CopyTo(normalized);
-            return TensorsHelper.TryNormalizeInPlace(normalized) ? NivaraColumn<T>.Create(normalized) : column;
+            return TensorsHelper.TryNormalizeInPlace(normalized) ? NivaraColumn.Create(normalized) : column;
         }
 
         var length = column.Length;
@@ -1210,7 +1210,7 @@ public static partial class NivaraFrameExtensions
         if (column.TryGetSpan(out var span))
         {
             var normalized = new double[span.Length];
-            return TensorsHelper.TryNormalizeToDouble(span, normalized) ? NivaraColumn<double>.Create(normalized) : column;
+            return TensorsHelper.TryNormalizeToDouble(span, normalized) ? NivaraColumn.Create(normalized) : column;
         }
 
         var length = column.Length;

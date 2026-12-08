@@ -186,7 +186,7 @@ sealed class FusedExpressionEvaluator
     public NivaraColumn<bool> EvaluateBoolean(ColumnExpression expression, IReadOnlyDictionary<string, IColumn> input)
     {
         if (IsVacuousOverEmptyColumns(expression, input))
-            return NivaraColumn<bool>.Create(Array.Empty<bool>());
+            return NivaraColumn.Create(Array.Empty<bool>());
 
         var result = Evaluate(expression, input);
 
@@ -626,7 +626,7 @@ sealed class FusedExpressionEvaluator
             result[i] = negate ? !isNull : isNull;
         }
 
-        return NivaraColumn<bool>.Create(result);
+        return NivaraColumn.Create(result);
     }
 
     /// <summary>
@@ -711,7 +711,7 @@ sealed class FusedExpressionEvaluator
         {
             var values = new double[source.Length];
             Array.Fill(values, value.Value);
-            return NivaraColumn<double>.Create(values);
+            return NivaraColumn.Create(values);
         }
 
         var mask = new bool[source.Length];
@@ -962,7 +962,7 @@ sealed class FusedExpressionEvaluator
         return (IColumn)spansKernel.Invoke(null, new object?[] { data, mask })!;
     }
 
-    static NivaraColumn<T> CreateColumn<T>(T[] data) => NivaraColumn<T>.Create(data);
+    static NivaraColumn<T> CreateColumn<T>(T[] data) => NivaraColumn.Create(data);
 
     static NivaraColumn<T> CreateColumnFromSpans<T>(T[] data, bool[] mask) => NivaraColumn<T>.CreateFromSpans(data, mask);
 
@@ -974,14 +974,14 @@ sealed class FusedExpressionEvaluator
         if (value == null)
         {
             var nullArray = new object?[length];
-            return NivaraColumn<object?>.Create(nullArray);
+            return NivaraColumn.Create(nullArray);
         }
 
         if (value is string stringValue)
         {
             var array = new string[length];
             Array.Fill(array, stringValue);
-            return NivaraColumn<string>.Create(array);
+            return NivaraColumn.Create(array);
         }
 
         var constantValues = new object[length];

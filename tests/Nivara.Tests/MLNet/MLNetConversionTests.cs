@@ -172,8 +172,8 @@ public class MLNetConversionTests
     public void ToDataView_UnsupportedColumnType_Throws()
     {
         var frame = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "a", "b" })),
-            ("Value", NivaraColumn<float>.Create(new[] { 1f, 2f }))
+            ("Name", NivaraColumn.Create(new[] { "a", "b" })),
+            ("Value", NivaraColumn.Create(new[] { 1f, 2f }))
         );
 
         // LoadFromEnumerable is lazy; the ConvertToFloat error surfaces only on materialization
@@ -186,10 +186,10 @@ public class MLNetConversionTests
     public void ToFeatureVectors_ExtendedNumericTypes_ConvertToFloat()
     {
         var frame = NivaraFrame.Create(
-            ("UIntValue", NivaraColumn<uint>.Create(new[] { 1u, 2u })),
-            ("UShortValue", NivaraColumn<ushort>.Create(new[] { (ushort)3, (ushort)4 })),
-            ("SByteValue", NivaraColumn<sbyte>.Create(new[] { (sbyte)(-1), (sbyte)5 })),
-            ("HalfValue", NivaraColumn<Half>.Create(new[] { (Half)1.5f, (Half)2.5f }))
+            ("UIntValue", NivaraColumn.Create(new[] { 1u, 2u })),
+            ("UShortValue", NivaraColumn.Create(new[] { (ushort)3, (ushort)4 })),
+            ("SByteValue", NivaraColumn.Create(new[] { (sbyte)(-1), (sbyte)5 })),
+            ("HalfValue", NivaraColumn.Create(new[] { (Half)1.5f, (Half)2.5f }))
         );
 
         var vectors = frame.ToFeatureVectors("UIntValue", "UShortValue", "SByteValue", "HalfValue");
@@ -205,7 +205,7 @@ public class MLNetConversionTests
     [Test]
     public void ToDataView_NullNumericValue_BecomesZero()
     {
-        var column = NivaraColumnFactory.CreateFromNullable(new float?[] { 1.5f, null, 3.5f });
+        var column = NivaraColumn.CreateFromNullable(new float?[] { 1.5f, null, 3.5f });
         var frame = NivaraFrame.Create(("Value", column));
 
         var dataView = frame.ToDataView(mlContext);

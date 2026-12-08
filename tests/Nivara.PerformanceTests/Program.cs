@@ -244,8 +244,8 @@ static class Program
         Run("ColumnAdd 1M x float", 5, 200,
             () =>
             {
-                var a = NivaraColumn<float>.Create(Fill(new float[1_000_000]));
-                var b = NivaraColumn<float>.Create(Fill(new float[1_000_000]));
+                var a = NivaraColumn.Create(Fill(new float[1_000_000]));
+                var b = NivaraColumn.Create(Fill(new float[1_000_000]));
                 return () => a.Add(b);
             });
 
@@ -278,10 +278,10 @@ static class Program
         Run("Column chain 1M x 3 ops (wrapper)", 5, 100,
             () =>
             {
-                var a = NivaraColumn<float>.Create(Fill(new float[1_000_000]));
-                var b = NivaraColumn<float>.Create(Fill(new float[1_000_000]));
-                var c = NivaraColumn<float>.Create(Fill(new float[1_000_000]));
-                var d = NivaraColumn<float>.Create(Fill(new float[1_000_000]));
+                var a = NivaraColumn.Create(Fill(new float[1_000_000]));
+                var b = NivaraColumn.Create(Fill(new float[1_000_000]));
+                var c = NivaraColumn.Create(Fill(new float[1_000_000]));
+                var d = NivaraColumn.Create(Fill(new float[1_000_000]));
                 return () =>
                 {
                     var t1 = a.Add(b);
@@ -306,7 +306,7 @@ static class Program
             () =>
             {
                 var linear = new Linear<float>(256, 256);
-                var inputColumn = NivaraColumn<float>.Create(Fill(new float[32 * 256]));
+                var inputColumn = NivaraColumn.Create(Fill(new float[32 * 256]));
                 return () =>
                 {
                     var input = new ReverseGradTensor<float>(inputColumn, requiresGrad: false);
@@ -319,7 +319,7 @@ static class Program
             () =>
             {
                 var linear = new Linear<float>(256, 256);
-                var inputColumn = NivaraColumn<float>.Create(Fill(new float[32 * 256]));
+                var inputColumn = NivaraColumn.Create(Fill(new float[32 * 256]));
                 var ones = Fill(new float[32 * 256]);
                 return () =>
                 {
@@ -328,7 +328,7 @@ static class Program
                         var input = new ReverseGradTensor<float>(inputColumn, requiresGrad: true);
                         input.Reshape(32, 256);
                         var output = linear.Forward(input);
-                        var gradient = new ReverseGradTensor<float>(NivaraColumn<float>.Create(ones), requiresGrad: false);
+                        var gradient = new ReverseGradTensor<float>(NivaraColumn.Create(ones), requiresGrad: false);
                         gradient.Reshape(32, 256);
                         output.Backward(gradient);
                     }
@@ -339,7 +339,7 @@ static class Program
             () =>
             {
                 var block = new TransformerBlock<float>(64, 4, dropout: 0.0, maxSeqLen: 32, normType: NormType.RMSNorm);
-                var inputColumn = NivaraColumn<float>.Create(Fill(new float[32 * 64]));
+                var inputColumn = NivaraColumn.Create(Fill(new float[32 * 64]));
                 return () =>
                 {
                     var input = new ReverseGradTensor<float>(inputColumn, requiresGrad: false);
@@ -375,8 +375,8 @@ static class Program
                 for (int i = 0; i < values.Length; i++)
                     values[i] = i % 100 == 0 ? null : i;
                 var frame = NivaraFrame.Create(
-                    ("Name", NivaraColumn<string>.Create(Enumerable.Repeat("x", values.Length).ToArray())),
-                    ("Age", NivaraColumn<int?>.Create(values)));
+                    ("Name", NivaraColumn.Create(Enumerable.Repeat("x", values.Length).ToArray())),
+                    ("Age", NivaraColumn.Create(values)));
                 return () => frame.Where(row => row.GetValue<int>("Age") > 15_000);
             });
     }
@@ -386,7 +386,7 @@ static class Program
         Run("RollingSum null-free 1M x int (w10)", 5, 50,
             () =>
             {
-                var data = NivaraColumn<int>.Create(FillInt(new int[1_000_000]));
+                var data = NivaraColumn.Create(FillInt(new int[1_000_000]));
                 return () => data.RollingSum(10);
             });
 
@@ -404,7 +404,7 @@ static class Program
         Run("RankKernel RowNumber 100k x int", 5, 50,
             () =>
             {
-                var columns = new Dictionary<string, IColumn> { ["v"] = NivaraColumn<int>.Create(FillInt(new int[100_000])) };
+                var columns = new Dictionary<string, IColumn> { ["v"] = NivaraColumn.Create(FillInt(new int[100_000])) };
                 var orderBy = new[] { new SortKey("v", SortDirection.Ascending) };
                 return () => RankKernel.Compute(columns, [], orderBy, RankKind.RowNumber);
             });
@@ -415,7 +415,7 @@ static class Program
                 var keys = new int[1_000_000];
                 for (int i = 0; i < keys.Length; i++)
                     keys[i] = i % 1000;
-                var columns = new Dictionary<string, IColumn> { ["k"] = NivaraColumn<int>.Create(keys) };
+                var columns = new Dictionary<string, IColumn> { ["k"] = NivaraColumn.Create(keys) };
                 return () => GroupByOperation.CreateGroupsInternal(columns, new[] { "k" });
             });
 
@@ -425,7 +425,7 @@ static class Program
                 var groups = new string[1_000_000];
                 for (int i = 0; i < groups.Length; i++)
                     groups[i] = (i % 100).ToString();
-                var columns = new Dictionary<string, IColumn> { ["g"] = NivaraColumn<string>.Create(groups) };
+                var columns = new Dictionary<string, IColumn> { ["g"] = NivaraColumn.Create(groups) };
                 return () => GroupByOperation.CreateGroupsInternal(columns, new[] { "g" });
             });
 
@@ -442,8 +442,8 @@ static class Program
 
                 var columns = new Dictionary<string, IColumn>
                 {
-                    ["g"] = NivaraColumn<string>.Create(groups),
-                    ["v"] = NivaraColumn<int>.Create(data),
+                    ["g"] = NivaraColumn.Create(groups),
+                    ["v"] = NivaraColumn.Create(data),
                 };
                 var spec = new WindowSpec().PartitionBy("g");
                 return () => PartitionedWindowEngine.Compute(
@@ -465,8 +465,8 @@ static class Program
         Run("AutoDiff Pow(2.5) fwd+bwd 1M x float", 5, 20,
             () =>
             {
-                var data = NivaraColumn<float>.Create(Fill(new float[n]));
-                var gradOnesCol = NivaraColumn<float>.Create(Fill(new float[n]));
+                var data = NivaraColumn.Create(Fill(new float[n]));
+                var gradOnesCol = NivaraColumn.Create(Fill(new float[n]));
                 return () =>
                 {
                     using (GradientUtils.Grad())
@@ -498,8 +498,8 @@ static class Program
         Run("AutoDiff RMSNorm fwd+bwd 1M x float", 5, 20,
             () =>
             {
-                var data = NivaraColumn<float>.Create(Fill(new float[n]));
-                var gradOnesCol = NivaraColumn<float>.Create(Fill(new float[n]));
+                var data = NivaraColumn.Create(Fill(new float[n]));
+                var gradOnesCol = NivaraColumn.Create(Fill(new float[n]));
                 return () =>
                 {
                     using (GradientUtils.Grad())
@@ -539,7 +539,7 @@ static class Program
             {
                 const int rows = 256, cols = 4096;
                 var rms = new RMSNorm<float>(cols, eps: 1e-5f);
-                var inputColumn = NivaraColumn<float>.Create(Fill(new float[rows * cols]));
+                var inputColumn = NivaraColumn.Create(Fill(new float[rows * cols]));
                 var ones = Fill(new float[rows * cols]);
                 return () =>
                 {
@@ -548,7 +548,7 @@ static class Program
                         var input = new ReverseGradTensor<float>(inputColumn, requiresGrad: true);
                         input.Reshape(rows, cols);
                         var output = rms.Forward(input);
-                        var gradient = new ReverseGradTensor<float>(NivaraColumn<float>.Create(ones), requiresGrad: false);
+                        var gradient = new ReverseGradTensor<float>(NivaraColumn.Create(ones), requiresGrad: false);
                         gradient.Reshape(rows, cols);
                         output.Backward(gradient);
                     }
@@ -618,7 +618,7 @@ static class Program
             () =>
             {
                 var linear = new Linear<float>(896, 2688);
-                var inputColumn = NivaraColumn<float>.Create(Fill(new float[896]));
+                var inputColumn = NivaraColumn.Create(Fill(new float[896]));
                 return () =>
                 {
                     var input = new ReverseGradTensor<float>(inputColumn, requiresGrad: false);
@@ -631,7 +631,7 @@ static class Program
             () =>
             {
                 var head = new Linear<float>(896, 151_936, bias: false);
-                var inputColumn = NivaraColumn<float>.Create(Fill(new float[896]));
+                var inputColumn = NivaraColumn.Create(Fill(new float[896]));
                 return () =>
                 {
                     var input = new ReverseGradTensor<float>(inputColumn, requiresGrad: false);
@@ -680,13 +680,13 @@ static class Program
 
         // A single throwaway decode warms the RoPE tables (cached lazily) so the timed op is
         // purely the decode attention, not first-use table construction.
-        var warmToken = new ReverseGradTensor<float>(NivaraColumn<float>.Create(Fill(new float[hidden])), requiresGrad: false);
+        var warmToken = new ReverseGradTensor<float>(NivaraColumn.Create(Fill(new float[hidden])), requiresGrad: false);
         warmToken.Reshape(1, hidden);
         attn.ForwardCached(warmToken, kvLen, kCache, vCache, kvLen);
 
         return () =>
         {
-            var input = new ReverseGradTensor<float>(NivaraColumn<float>.Create(Fill(new float[hidden])), requiresGrad: false);
+            var input = new ReverseGradTensor<float>(NivaraColumn.Create(Fill(new float[hidden])), requiresGrad: false);
             input.Reshape(1, hidden);
             attn.ForwardCached(input, kvLen, kCache, vCache, kvLen);
         };
@@ -831,7 +831,7 @@ static class Program
             () =>
             {
                 var frame = BuildScoreFrame(rows, cols);
-                var query = NivaraSeries<float>.Create(Fill(new float[cols]));
+                var query = NivaraSeries.Create(Fill(new float[cols]));
                 return () => frame.RowDot(query);
             });
 
@@ -878,7 +878,7 @@ static class Program
             var data = new float[rows];
             for (int r = 0; r < rows; r++)
                 data[r] = (r * cols + c) * 0.001f;
-            columns[c] = ($"C{c}", NivaraColumn<float>.Create(data));
+            columns[c] = ($"C{c}", NivaraColumn.Create(data));
         }
         return new NivaraFrame(columns);
     }
@@ -991,7 +991,7 @@ static class Program
 
     static ReverseGradTensor<float> Mat3D(float[] data, int b, int l, int d, bool requiresGrad)
     {
-        var tensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad);
+        var tensor = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad);
         tensor.Reshape(b, l, d);
         return tensor;
     }
@@ -1353,8 +1353,8 @@ static class Program
     /// </summary>
     static Action CreateFusedChainScenario(int length)
     {
-        var salary = NivaraColumn<double>.Create(Fill(new double[length]));
-        var tax = NivaraColumn<double>.Create(Fill(new double[length]));
+        var salary = NivaraColumn.Create(Fill(new double[length]));
+        var tax = NivaraColumn.Create(Fill(new double[length]));
         var input = new Dictionary<string, IColumn> { ["Salary"] = salary, ["Tax"] = tax };
         var expression = ColumnExpressions.Col("Salary") * 1.1 + 1000 - ColumnExpressions.Col("Tax");
 
@@ -1381,8 +1381,8 @@ static class Program
     /// </summary>
     static Action CreateFusedChunkedChainScenario(int length, int chunkSize)
     {
-        var salary = NivaraColumn<double>.Create(Fill(new double[length]));
-        var tax = NivaraColumn<double>.Create(Fill(new double[length]));
+        var salary = NivaraColumn.Create(Fill(new double[length]));
+        var tax = NivaraColumn.Create(Fill(new double[length]));
         var input = new Dictionary<string, IColumn> { ["Salary"] = salary, ["Tax"] = tax };
         var expression = ColumnExpressions.Col("Salary") * 1.1 + 1000 - ColumnExpressions.Col("Tax");
 
@@ -1408,7 +1408,7 @@ static class Program
     /// </summary>
     static Action CreateFusedSingleOpScenario(int length)
     {
-        var salary = NivaraColumn<double>.Create(Fill(new double[length]));
+        var salary = NivaraColumn.Create(Fill(new double[length]));
         var input = new Dictionary<string, IColumn> { ["Salary"] = salary };
         var expression = ColumnExpressions.Col("Salary") * 1.1;
 
@@ -1434,7 +1434,7 @@ static class Program
     /// </summary>
     static Action CreateColumnMulScalarScenario(int length)
     {
-        var salary = NivaraColumn<double>.Create(Fill(new double[length]));
+        var salary = NivaraColumn.Create(Fill(new double[length]));
         return () => salary.Multiply(1.1);
     }
 
@@ -1532,7 +1532,7 @@ sealed class PerfChunkedSource : IQuerySource
 
     public IReadOnlyDictionary<string, IColumn> Execute()
     {
-        return new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(BuildData(0, totalRowCount)) };
+        return new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(BuildData(0, totalRowCount)) };
     }
 
     public IReadOnlyDictionary<string, IColumn> ReadChunk(int chunkIndex, int chunkSize)
@@ -1541,7 +1541,7 @@ sealed class PerfChunkedSource : IQuerySource
         var length = Math.Min(chunkSize, totalRowCount - start);
         if (length <= 0)
             return new Dictionary<string, IColumn>(0);
-        return new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(BuildData(start, length)) };
+        return new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(BuildData(start, length)) };
     }
 
     public async ValueTask<IReadOnlyDictionary<string, IColumn>> ReadChunkAsync(
@@ -1559,7 +1559,7 @@ sealed class PerfChunkedSource : IQuerySource
         var length = Math.Min(chunkSize, totalRowCount - start);
         if (length <= 0)
             return new Dictionary<string, IColumn>(0);
-        return new Dictionary<string, IColumn> { ["A"] = NivaraColumn<int>.Create(BuildData(start, length)) };
+        return new Dictionary<string, IColumn> { ["A"] = NivaraColumn.Create(BuildData(start, length)) };
     }
 
     static int[] BuildData(int start, int count)

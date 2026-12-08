@@ -37,10 +37,10 @@ public class NivaraQueryFeatureTests
 
     static NivaraFrame CreatePeopleFrame()
     {
-        var names = NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Carol", "Dan", "Eve" });
-        var cities = NivaraColumn<string>.Create(new[] { "NYC", "LA", "NYC", "LA", "NYC" });
-        var ages = NivaraColumn<int>.Create(new[] { 25, 40, 35, 20, 50 });
-        var salaries = NivaraColumn<double>.Create(new[] { 80000.0, 120000.0, 95000.0, 50000.0, 110000.0 });
+        var names = NivaraColumn.Create(new[] { "Alice", "Bob", "Carol", "Dan", "Eve" });
+        var cities = NivaraColumn.Create(new[] { "NYC", "LA", "NYC", "LA", "NYC" });
+        var ages = NivaraColumn.Create(new[] { 25, 40, 35, 20, 50 });
+        var salaries = NivaraColumn.Create(new[] { 80000.0, 120000.0, 95000.0, 50000.0, 110000.0 });
 
         return NivaraFrame.Create(
             ("Name", names),
@@ -52,8 +52,8 @@ public class NivaraQueryFeatureTests
 
     static NivaraFrame CreateNullableFrame()
     {
-        var names = NivaraColumn<string>.Create(new[] { "a", "b", "c", "d" });
-        var ages = NivaraColumnFactory.CreateFromNullable(new int?[] { 30, null, 20, null });
+        var names = NivaraColumn.Create(new[] { "a", "b", "c", "d" });
+        var ages = NivaraColumn.CreateFromNullable(new int?[] { 30, null, 20, null });
         return NivaraFrame.Create(("Name", names), ("Age", ages));
     }
 
@@ -62,8 +62,8 @@ public class NivaraQueryFeatureTests
     [Test]
     public void Distinct_DedupsAllColumns_KeepsFirstOccurrence()
     {
-        var names = NivaraColumn<string>.Create(new[] { "a", "b", "a", "c", "b" });
-        var cities = NivaraColumn<string>.Create(new[] { "NYC", "LA", "NYC", "LA", "LA" });
+        var names = NivaraColumn.Create(new[] { "a", "b", "a", "c", "b" });
+        var cities = NivaraColumn.Create(new[] { "NYC", "LA", "NYC", "LA", "LA" });
         using var frame = NivaraFrame.Create(("Name", names), ("City", cities));
 
         var rows = frame.Query<NameCityRow>().Distinct().ToList();
@@ -151,8 +151,8 @@ public class NivaraQueryFeatureTests
     [Test]
     public void OrderBy_ThenBy_ComposeLexicographically()
     {
-        var names = NivaraColumn<string>.Create(new[] { "b", "a", "b", "a" });
-        var ages = NivaraColumn<int>.Create(new[] { 30, 20, 10, 40 });
+        var names = NivaraColumn.Create(new[] { "b", "a", "b", "a" });
+        var ages = NivaraColumn.Create(new[] { 30, 20, 10, 40 });
         using var frame = NivaraFrame.Create(("Name", names), ("Age", ages));
 
         var rows = frame.Query<NameAgeRow>()
@@ -167,8 +167,8 @@ public class NivaraQueryFeatureTests
     [Test]
     public void OrderBy_ThenByDescending_SortsWithinPrimaryGroups()
     {
-        var names = NivaraColumn<string>.Create(new[] { "b", "a", "b", "a" });
-        var ages = NivaraColumn<int>.Create(new[] { 30, 20, 10, 40 });
+        var names = NivaraColumn.Create(new[] { "b", "a", "b", "a" });
+        var ages = NivaraColumn.Create(new[] { 30, 20, 10, 40 });
         using var frame = NivaraFrame.Create(("Name", names), ("Age", ages));
 
         var rows = frame.Query<NameAgeRow>()

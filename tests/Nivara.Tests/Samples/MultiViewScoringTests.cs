@@ -314,7 +314,7 @@ public class MultiViewScoringTests
     public void Frame_FilterByMask_KeepsFourVectorColumnsAligned()
     {
         var (frame, _) = Sample();
-        var mask = NivaraColumn<bool>.Create([true, false, true, false, false]);
+        var mask = NivaraColumn.Create([true, false, true, false, false]);
 
         var filtered = frame.FilterByMask(mask);
 

@@ -30,7 +30,7 @@ public class OnnxExportClassifierTests
         for (int i = 0; i < tokenIds.Length; i++)
             inputData[i] = tokenIds[i];
 
-        var inTensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(inputData), false, new[] { batchSize, maxSeqLen });
+        var inTensor = new ReverseGradTensor<float>(NivaraColumn.Create(inputData), false, new[] { batchSize, maxSeqLen });
         var expectedTensor = model.Forward(inTensor);
         var expected = new float[expectedTensor.Length];
         expectedTensor.Data.CopyTo(expected, 0f);
@@ -73,7 +73,7 @@ public class OnnxExportClassifierTests
         for (int i = 0; i < tokenIds.Length; i++)
             inputData[i] = tokenIds[i];
 
-        var inTensor = new ReverseGradTensor<float>(NivaraColumn<float>.Create(inputData), false, new[] { batchSize, maxSeqLen });
+        var inTensor = new ReverseGradTensor<float>(NivaraColumn.Create(inputData), false, new[] { batchSize, maxSeqLen });
         var expectedTensor = model.Forward(inTensor);
         var expected = new float[expectedTensor.Length];
         expectedTensor.Data.CopyTo(expected, 0f);

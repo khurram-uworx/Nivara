@@ -149,7 +149,7 @@ public class AddBiasTests
     [Test]
     public void AddBias_NonMatrixInput_Throws()
     {
-        var a = new ReverseGradTensor<float>(NivaraColumn<float>.Create(new float[] { 1, 2, 3 }), requiresGrad: true);
+        var a = new ReverseGradTensor<float>(NivaraColumn.Create(new float[] { 1, 2, 3 }), requiresGrad: true);
         var bias = ReverseGradTensor<float>.FromMatrix(new float[] { 1, 2, 3 }, rows: 1, cols: 3, requiresGrad: true);
 
         Assert.That(() => ReverseGradOperations.AddBias(a, bias), Throws.ArgumentException);

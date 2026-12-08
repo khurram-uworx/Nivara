@@ -31,8 +31,8 @@ public static class SequenceDataset
             }
         }
 
-        var inputCol = NivaraColumn<float>.Create(allInputs);
-        var targetCol = NivaraColumn<float>.Create(allTargets);
+        var inputCol = NivaraColumn.Create(allInputs);
+        var targetCol = NivaraColumn.Create(allTargets);
         return NivaraFrame.Create(("input_ids", inputCol), ("target_ids", targetCol));
     }
 }

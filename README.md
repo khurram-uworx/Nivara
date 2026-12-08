@@ -46,7 +46,7 @@ using Nivara.Linq;
 
 // Create typed columns
 NivaraColumn<int> ages = [25, 30, 35];
-var names = NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie" });
+var names = NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie" });
 
 // Combine into a DataFrame
 var frame = NivaraFrame.Create(

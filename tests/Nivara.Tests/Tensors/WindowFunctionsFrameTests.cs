@@ -16,7 +16,7 @@ public class WindowFunctionsFrameTests
         => new NivaraFrame(columns);
 
     static NivaraColumn<int> IntColumn(params int[] values)
-        => NivaraColumn<int>.Create(values);
+        => NivaraColumn.Create(values);
 
     // ── Rolling ──
 
@@ -78,7 +78,7 @@ public class WindowFunctionsFrameTests
     [Test]
     public void Rolling_NonNumericColumn_ThrowsNotSupported()
     {
-        var frame = FrameWith(("name", NivaraColumn<string>.Create(new[] { "a", "b", "c" })));
+        var frame = FrameWith(("name", NivaraColumn.Create(new[] { "a", "b", "c" })));
 
         Assert.Throws<NotSupportedException>(() => frame.RollingSum("name", "x", 3));
     }
@@ -155,7 +155,7 @@ public class WindowFunctionsFrameTests
     [Test]
     public void Shift_StringColumn_Works()
     {
-        var frame = FrameWith(("s", NivaraColumn<string>.Create(new[] { "a", "b", "c" })));
+        var frame = FrameWith(("s", NivaraColumn.Create(new[] { "a", "b", "c" })));
 
         var result = frame.Shift("s", "lag", 1);
 
@@ -167,7 +167,7 @@ public class WindowFunctionsFrameTests
     [Test]
     public void RollingSum_HalfColumn_ProducesTypedColumn()
     {
-        var frame = FrameWith(("v", NivaraColumn<Half>.Create(new Half[] { (Half)1, (Half)2, (Half)3 })));
+        var frame = FrameWith(("v", NivaraColumn.Create(new Half[] { (Half)1, (Half)2, (Half)3 })));
 
         var result = frame.RollingSum("v", "sum", 3);
 
@@ -178,7 +178,7 @@ public class WindowFunctionsFrameTests
     [Test]
     public void RollingSum_BFloat16Column_ProducesTypedColumn()
     {
-        var frame = FrameWith(("v", NivaraColumn<BFloat16>.Create(new BFloat16[] { (BFloat16)1, (BFloat16)2, (BFloat16)3 })));
+        var frame = FrameWith(("v", NivaraColumn.Create(new BFloat16[] { (BFloat16)1, (BFloat16)2, (BFloat16)3 })));
 
         var result = frame.RollingSum("v", "sum", 3);
 
@@ -189,7 +189,7 @@ public class WindowFunctionsFrameTests
     [Test]
     public void RollingMean_HalfColumn_ProducesDoubleColumn()
     {
-        var frame = FrameWith(("v", NivaraColumn<Half>.Create(new Half[] { (Half)1, (Half)2, (Half)3 })));
+        var frame = FrameWith(("v", NivaraColumn.Create(new Half[] { (Half)1, (Half)2, (Half)3 })));
 
         var result = frame.RollingMean("v", "mean", 3);
 
@@ -200,7 +200,7 @@ public class WindowFunctionsFrameTests
     [Test]
     public void CumulativeSum_NIntColumn_ProducesTypedColumn()
     {
-        var frame = FrameWith(("v", NivaraColumn<nint>.Create(new nint[] { 1, 2, 3 })));
+        var frame = FrameWith(("v", NivaraColumn.Create(new nint[] { 1, 2, 3 })));
 
         var result = frame.CumulativeSum("v", "cum");
 
@@ -211,7 +211,7 @@ public class WindowFunctionsFrameTests
     [Test]
     public void CumulativeProduct_Int128Column_ProducesTypedColumn()
     {
-        var frame = FrameWith(("v", NivaraColumn<Int128>.Create(new Int128[] { 1, 2, 3 })));
+        var frame = FrameWith(("v", NivaraColumn.Create(new Int128[] { 1, 2, 3 })));
 
         var result = frame.CumulativeProduct("v", "prod");
 
@@ -222,7 +222,7 @@ public class WindowFunctionsFrameTests
     [Test]
     public void CumulativeCount_HalfColumn_ProducesLongColumn()
     {
-        var frame = FrameWith(("v", NivaraColumn<Half>.Create(new Half[] { (Half)1, (Half)2, (Half)3 })));
+        var frame = FrameWith(("v", NivaraColumn.Create(new Half[] { (Half)1, (Half)2, (Half)3 })));
 
         var result = frame.CumulativeCount("v", "n");
 
@@ -233,7 +233,7 @@ public class WindowFunctionsFrameTests
     [Test]
     public void Shift_HalfColumn_WithTypedFillValue_FillsBoundary()
     {
-        var frame = FrameWith(("v", NivaraColumn<Half>.Create(new Half[] { (Half)1, (Half)2, (Half)3 })));
+        var frame = FrameWith(("v", NivaraColumn.Create(new Half[] { (Half)1, (Half)2, (Half)3 })));
 
         var result = frame.Shift("v", "lag", 1, fillValue: (Half)0);
 
@@ -246,7 +246,7 @@ public class WindowFunctionsFrameTests
     [Test]
     public void Shift_Int128Column_WithStringFillValue_UsesTryParse()
     {
-        var frame = FrameWith(("v", NivaraColumn<Int128>.Create(new Int128[] { 1, 2, 3 })));
+        var frame = FrameWith(("v", NivaraColumn.Create(new Int128[] { 1, 2, 3 })));
 
         var result = frame.Shift("v", "lag", 1, fillValue: "7");
 
@@ -279,7 +279,7 @@ public class WindowFunctionsFrameTests
     public void RollingSum_WithSpec_PartitionsAndOrders()
     {
         var frame = FrameWith(
-            ("g", NivaraColumn<string>.Create(new[] { "A", "B", "A", "B", "A", "B" })),
+            ("g", NivaraColumn.Create(new[] { "A", "B", "A", "B", "A", "B" })),
             ("t", IntColumn(1, 1, 2, 2, 3, 3)),
             ("v", IntColumn(10, 20, 30, 40, 50, 60)));
 
@@ -299,7 +299,7 @@ public class WindowFunctionsFrameTests
     public void CumulativeSum_WithSpec_PartitionsAndOrders()
     {
         var frame = FrameWith(
-            ("g", NivaraColumn<string>.Create(new[] { "A", "B", "A", "B", "A", "B" })),
+            ("g", NivaraColumn.Create(new[] { "A", "B", "A", "B", "A", "B" })),
             ("t", IntColumn(1, 1, 2, 2, 3, 3)),
             ("v", IntColumn(10, 20, 30, 40, 50, 60)));
 
@@ -319,7 +319,7 @@ public class WindowFunctionsFrameTests
     public void CumulativeCount_WithSpec_Partitions()
     {
         var frame = FrameWith(
-            ("g", NivaraColumn<string>.Create(new[] { "A", "B", "A", "B", "A", "B" })),
+            ("g", NivaraColumn.Create(new[] { "A", "B", "A", "B", "A", "B" })),
             ("v", IntColumn(10, 20, 30, 40, 50, 60)));
 
         var spec = frame.Over().PartitionBy("g");
@@ -338,7 +338,7 @@ public class WindowFunctionsFrameTests
     public void Shift_WithSpec_PartitionsAndOrders()
     {
         var frame = FrameWith(
-            ("g", NivaraColumn<string>.Create(new[] { "A", "B", "A", "B", "A", "B" })),
+            ("g", NivaraColumn.Create(new[] { "A", "B", "A", "B", "A", "B" })),
             ("t", IntColumn(1, 1, 2, 2, 3, 3)),
             ("v", IntColumn(10, 20, 30, 40, 50, 60)));
 
@@ -358,7 +358,7 @@ public class WindowFunctionsFrameTests
     public void RollingSum_WithSpec_NullOrderKeyRow_Participates()
     {
         var frame = FrameWith(
-            ("g", NivaraColumn<string>.Create(new[] { "A", "A", "A" })),
+            ("g", NivaraColumn.Create(new[] { "A", "A", "A" })),
             ("t", NivaraColumn<int>.CreateFromSpans(new[] { 3, 0, 1 }, new[] { false, true, false })),
             ("v", IntColumn(30, 20, 10)));
 
@@ -405,7 +405,7 @@ public class WindowFunctionsFrameTests
     {
         var frame = FrameWith(
             ("v", IntColumn(1, 2, 3)),
-            ("o", NivaraColumn<object>.Create(new object[] { new object(), new object(), new object() })));
+            ("o", NivaraColumn.Create(new object[] { new object(), new object(), new object() })));
 
         var spec = frame.Over().OrderBy("o");
         Assert.Throws<ArgumentException>(() => frame.RollingSum("v", "x", 2, spec));

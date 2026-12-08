@@ -10,7 +10,7 @@ public class ColumnTransformationTests
     {
         // Arrange
         var data = new[] { 1, 2, 3, 4, 5 };
-        var column = NivaraColumn<int>.Create(data);
+        var column = NivaraColumn.Create(data);
 
         // Act
         var transformed = column.Transform(x => x * 2);
@@ -30,7 +30,7 @@ public class ColumnTransformationTests
     {
         // Arrange
         var nullableData = new int?[] { 1, null, 3, null, 5 };
-        var column = NivaraColumnFactory.CreateFromNullable(nullableData);
+        var column = NivaraColumn.CreateFromNullable(nullableData);
 
         // Act
         var transformed = column.Transform(x => x * 2);
@@ -51,7 +51,7 @@ public class ColumnTransformationTests
     {
         // Arrange
         var data = new[] { 1, 2, 3 };
-        var column = NivaraColumn<int>.Create(data);
+        var column = NivaraColumn.Create(data);
 
         // Act
         var transformed = column.Transform(x => x.ToString());
@@ -69,7 +69,7 @@ public class ColumnTransformationTests
     {
         // Arrange
         var nullableData = new int?[] { 1, null, 3, null, 5 };
-        var column = NivaraColumnFactory.CreateFromNullable(nullableData);
+        var column = NivaraColumn.CreateFromNullable(nullableData);
 
         // Act
         var transformed = column.TransformNonNull(x => x * 2);
@@ -90,7 +90,7 @@ public class ColumnTransformationTests
     {
         // Arrange
         var data = new[] { 1, 0, 3 }; // 0 will cause division by zero
-        var column = NivaraColumn<int>.Create(data);
+        var column = NivaraColumn.Create(data);
 
         // Act & Assert
         var ex = Assert.Throws<InvalidOperationException>(() =>

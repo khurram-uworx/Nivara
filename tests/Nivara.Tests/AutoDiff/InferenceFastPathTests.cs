@@ -31,7 +31,7 @@ public class InferenceFastPathTests
                                  3.5f, -0.8f, 1.2f, -2.1f, 0.4f, 1.9f, -1.6f, 2.8f,
                                  0.3f, -2.9f, 1.4f, 2.6f, -0.5f, 1.7f, -3.0f, 0.8f };
 
-        var trainInput = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad: true);
+        var trainInput = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad: true);
         trainInput.Reshape(4, 8);
 
         float[] expected;
@@ -40,7 +40,7 @@ public class InferenceFastPathTests
             expected = Values(ln.Forward(trainInput));
         }
 
-        var inferenceInput = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad: false);
+        var inferenceInput = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad: false);
         inferenceInput.Reshape(4, 8);
         var actual = ln.Forward(inferenceInput);
 
@@ -57,7 +57,7 @@ public class InferenceFastPathTests
                                  0.7f, 0.8f, -0.9f, 1.2f, -1.3f, 1.4f,
                                  2.5f, -2.6f, 2.7f, -2.8f, 2.9f, -3.0f };
 
-        var trainInput = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad: true);
+        var trainInput = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad: true);
         trainInput.Reshape(3, 6);
 
         float[] expected;
@@ -66,7 +66,7 @@ public class InferenceFastPathTests
             expected = Values(ln.Forward(trainInput));
         }
 
-        var inferenceInput = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad: false);
+        var inferenceInput = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad: false);
         inferenceInput.Reshape(3, 6);
         var actual = ln.Forward(inferenceInput);
 
@@ -84,7 +84,7 @@ public class InferenceFastPathTests
                                  0.7f, 0.8f, -0.9f, 1.2f, -1.3f, 1.4f,
                                  2.5f, -2.6f, 2.7f, -2.8f, 2.9f, -3.0f };
 
-        var trainInput = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad: true);
+        var trainInput = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad: true);
         trainInput.Reshape(3, 6);
 
         float[] expected;
@@ -93,7 +93,7 @@ public class InferenceFastPathTests
             expected = Values(ln.Forward(trainInput));
         }
 
-        var inferenceInput = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad: false);
+        var inferenceInput = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad: false);
         inferenceInput.Reshape(3, 6);
         var actual = ln.Forward(inferenceInput);
 
@@ -106,14 +106,14 @@ public class InferenceFastPathTests
     {
         var data = new float[] { -3.5f, -1.0f, 0.0f, 0.5f, 1.0f, 2.5f, 3.0f, -0.25f };
 
-        var trainInput = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad: true);
+        var trainInput = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad: true);
         float[] expected;
         using (GradientUtils.Grad())
         {
             expected = Values(Activation.Gelu(trainInput));
         }
 
-        var inferenceInput = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad: false);
+        var inferenceInput = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad: false);
         var actual = Activation.Gelu(inferenceInput);
 
         Assert.That(actual.IsLeaf, Is.True);
@@ -125,14 +125,14 @@ public class InferenceFastPathTests
     {
         var data = new float[] { -3.5f, -1.0f, 0.0f, 0.5f, 1.0f, 2.5f, 3.0f, -0.25f };
 
-        var trainInput = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad: true);
+        var trainInput = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad: true);
         float[] expected;
         using (GradientUtils.Grad())
         {
             expected = Values(Activation.GeluExact(trainInput));
         }
 
-        var inferenceInput = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad: false);
+        var inferenceInput = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad: false);
         var actual = Activation.GeluExact(inferenceInput);
 
         Assert.That(actual.IsLeaf, Is.True);
@@ -147,7 +147,7 @@ public class InferenceFastPathTests
         for (int i = 0; i < data.Length; i++)
             data[i] = ((i * 7) % 13 - 6) * 0.5f;
 
-        var trainInput = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad: true);
+        var trainInput = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad: true);
         trainInput.Reshape(4, 16);
 
         float[] expected;
@@ -156,7 +156,7 @@ public class InferenceFastPathTests
             expected = Values(block.Forward(trainInput));
         }
 
-        var inferenceInput = new ReverseGradTensor<float>(NivaraColumn<float>.Create(data), requiresGrad: false);
+        var inferenceInput = new ReverseGradTensor<float>(NivaraColumn.Create(data), requiresGrad: false);
         inferenceInput.Reshape(4, 16);
         var actual = block.Forward(inferenceInput);
 

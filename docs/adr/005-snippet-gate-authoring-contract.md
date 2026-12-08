@@ -85,7 +85,7 @@ runtime closure, wrapped by a per-block mode, and annotated only by an adjacent
    ```text
    <!-- gate
    mode: File
-   locals: NivaraFrame f = NivaraFrame.Create(("A", NivaraColumn<int>.Create([1])));
+   locals: NivaraFrame f = NivaraFrame.Create(("A", NivaraColumn.Create([1])));
    -->
    ```
 

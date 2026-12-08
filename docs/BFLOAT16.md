@@ -115,8 +115,8 @@ Tier A is a memory/storage contract, not a narrow-compute throughput contract. F
 ### Typed columns
 
 ```csharp
-var col  = NivaraColumn<BFloat16>.Create(new BFloat16[] { (BFloat16)1.5f, (BFloat16)2.5f, (BFloat16)3.5f });
-var ncol = NivaraColumnFactory.CreateFromNullable(new BFloat16?[] { (BFloat16)1.5f, null, (BFloat16)3.5f });
+var col  = NivaraColumn.Create(new BFloat16[] { (BFloat16)1.5f, (BFloat16)2.5f, (BFloat16)3.5f });
+var ncol = NivaraColumn.CreateFromNullable(new BFloat16?[] { (BFloat16)1.5f, null, (BFloat16)3.5f });
 ```
 
 `BFloat16` is recognized as a numeric type everywhere the type system dispatches:
@@ -142,7 +142,7 @@ yields a null output, like every other numeric type).
 ### Window functions
 
 ```csharp
-var frame  = NivaraFrame.Create(("v", NivaraColumn<BFloat16>.Create(new BFloat16[] { (BFloat16)1, (BFloat16)2, (BFloat16)3 })));
+var frame  = NivaraFrame.Create(("v", NivaraColumn.Create(new BFloat16[] { (BFloat16)1, (BFloat16)2, (BFloat16)3 })));
 var rolled = frame.RollingSum("v", "sum", 3);   // typed BFloat16 output column
 var cum    = frame.CumulativeSum("v", "cum");
 ```
@@ -324,7 +324,7 @@ NivaraAutoGradExtensions.IsAutoGradSupported<BFloat16>(); // true
 
 // Trainable weights in BFloat16
 var w = new ReverseGradTensor<BFloat16>(
-    NivaraColumn<BFloat16>.Create(new BFloat16[] { (BFloat16)0.5f, (BFloat16)0.5f }),
+    NivaraColumn.Create(new BFloat16[] { (BFloat16)0.5f, (BFloat16)0.5f }),
     requiresGrad: true);
 
 var x = ReverseGradTensor<BFloat16>.FromArray(new BFloat16[] { (BFloat16)1.0f, (BFloat16)2.0f });

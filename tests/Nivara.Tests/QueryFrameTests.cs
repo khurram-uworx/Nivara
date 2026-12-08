@@ -10,8 +10,8 @@ public class QueryFrameTests
     public void QueryFrame_Filter_BuildsQueryPlan()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
-        var col2 = NivaraColumn<string>.Create(new[] { "a", "b", "c", "d", "e" });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
+        var col2 = NivaraColumn.Create(new[] { "a", "b", "c", "d", "e" });
         var frame = NivaraFrame.Create(("Numbers", col1), ("Letters", col2));
 
         // Act
@@ -28,8 +28,8 @@ public class QueryFrameTests
     public void QueryFrame_Select_BuildsQueryPlan()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
-        var col2 = NivaraColumn<string>.Create(new[] { "a", "b", "c", "d", "e" });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
+        var col2 = NivaraColumn.Create(new[] { "a", "b", "c", "d", "e" });
         var frame = NivaraFrame.Create(("Numbers", col1), ("Letters", col2));
 
         // Act
@@ -46,8 +46,8 @@ public class QueryFrameTests
     public void QueryFrame_GroupBy_BuildsQueryPlan()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 1, 2, 3 });
-        var col2 = NivaraColumn<string>.Create(new[] { "a", "b", "a", "b", "c" });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 1, 2, 3 });
+        var col2 = NivaraColumn.Create(new[] { "a", "b", "a", "b", "c" });
         var frame = NivaraFrame.Create(("Numbers", col1), ("Letters", col2));
 
         // Act
@@ -63,8 +63,8 @@ public class QueryFrameTests
     public void QueryFrame_ChainedOperations_BuildsQueryPlan()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
-        var col2 = NivaraColumn<string>.Create(new[] { "a", "b", "c", "d", "e" });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
+        var col2 = NivaraColumn.Create(new[] { "a", "b", "c", "d", "e" });
         var frame = NivaraFrame.Create(("Numbers", col1), ("Letters", col2));
 
         // Act
@@ -83,8 +83,8 @@ public class QueryFrameTests
     public void QueryFrame_Collect_ExecutesQuery()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
-        var col2 = NivaraColumn<string>.Create(new[] { "a", "b", "c", "d", "e" });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
+        var col2 = NivaraColumn.Create(new[] { "a", "b", "c", "d", "e" });
         var frame = NivaraFrame.Create(("Numbers", col1), ("Letters", col2));
 
         // Act
@@ -106,8 +106,8 @@ public class QueryFrameTests
     public void QueryFrame_SelectColumns_ExecutesQuery()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
-        var col2 = NivaraColumn<string>.Create(new[] { "a", "b", "c", "d", "e" });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
+        var col2 = NivaraColumn.Create(new[] { "a", "b", "c", "d", "e" });
         var frame = NivaraFrame.Create(("Numbers", col1), ("Letters", col2));
 
         // Act
@@ -130,8 +130,8 @@ public class QueryFrameTests
     public void QueryFrame_GroupByDistinct_ExecutesQuery()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 1, 2, 3 });
-        var col2 = NivaraColumn<string>.Create(new[] { "a", "b", "a", "b", "c" });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 1, 2, 3 });
+        var col2 = NivaraColumn.Create(new[] { "a", "b", "a", "b", "c" });
         var frame = NivaraFrame.Create(("Numbers", col1), ("Letters", col2));
 
         // Act
@@ -158,7 +158,7 @@ public class QueryFrameTests
     public void QueryFrame_ExplainPlan_ReturnsDescription()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
         var frame = NivaraFrame.Create(("Numbers", col1));
 
         // Act
@@ -176,7 +176,7 @@ public class QueryFrameTests
     public void QueryFrame_AnalyzeOptimizations_ReturnsOptimizations()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3, 4, 5 });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3, 4, 5 });
         var frame = NivaraFrame.Create(("Numbers", col1));
 
         // Act
@@ -195,7 +195,7 @@ public class QueryFrameTests
     public void QueryFrame_NullCondition_ThrowsArgumentNullException()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", col1));
         var queryFrame = frame.AsQueryFrame();
 
@@ -207,7 +207,7 @@ public class QueryFrameTests
     public void QueryFrame_EmptySelect_ThrowsArgumentException()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", col1));
         var queryFrame = frame.AsQueryFrame();
 
@@ -219,7 +219,7 @@ public class QueryFrameTests
     public void QueryFrame_EmptyGroupBy_ThrowsArgumentException()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", col1));
         var queryFrame = frame.AsQueryFrame();
 
@@ -231,7 +231,7 @@ public class QueryFrameTests
     public void QueryFrame_ToString_ReturnsDescription()
     {
         // Arrange
-        var col1 = NivaraColumn<int>.Create(new[] { 1, 2, 3 });
+        var col1 = NivaraColumn.Create(new[] { 1, 2, 3 });
         var frame = NivaraFrame.Create(("Numbers", col1));
 
         // Act

@@ -18,11 +18,11 @@ public class TypedLinqTests
 
     static NivaraFrame CreatePeopleFrame()
     {
-        var names = NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Carol", "Dan", "Eve" });
-        var cities = NivaraColumn<string>.Create(new[] { "NYC", "LA", "NYC", "LA", "NYC" });
-        var ages = NivaraColumn<int>.Create(new[] { 25, 40, 35, 20, 50 });
-        var salaries = NivaraColumn<double>.Create(new[] { 80000.0, 120000.0, 95000.0, 50000.0, 110000.0 });
-        var active = NivaraColumn<bool>.Create(new[] { true, true, false, false, true });
+        var names = NivaraColumn.Create(new[] { "Alice", "Bob", "Carol", "Dan", "Eve" });
+        var cities = NivaraColumn.Create(new[] { "NYC", "LA", "NYC", "LA", "NYC" });
+        var ages = NivaraColumn.Create(new[] { 25, 40, 35, 20, 50 });
+        var salaries = NivaraColumn.Create(new[] { 80000.0, 120000.0, 95000.0, 50000.0, 110000.0 });
+        var active = NivaraColumn.Create(new[] { true, true, false, false, true });
 
         return NivaraFrame.Create(
             ("Name", names),
@@ -35,8 +35,8 @@ public class TypedLinqTests
 
     static NivaraFrame CreateNullableFrame()
     {
-        var values = NivaraColumnFactory.CreateFromNullable(new int?[] { 1, null, 3 });
-        var labels = NivaraColumn<string>.Create(new[] { "a", "b", "c" });
+        var values = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3 });
+        var labels = NivaraColumn.Create(new[] { "a", "b", "c" });
         return NivaraFrame.Create(("Value", values), ("Label", labels));
     }
 
@@ -151,7 +151,7 @@ public class TypedLinqTests
     public void Where_NullComparison_String_FiltersNullRows()
     {
         using var frame = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new string[] { "a", null!, "b" })));
+            ("Name", NivaraColumn.Create(new string[] { "a", null!, "b" })));
 
         var rows = frame.Query<NullableStringRow>().Where(r => r.Name == null).ToList();
 
@@ -163,7 +163,7 @@ public class TypedLinqTests
     public void Where_NotNullComparison_String_FiltersNonNullRows()
     {
         using var frame = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new string[] { "a", null!, "b" })));
+            ("Name", NivaraColumn.Create(new string[] { "a", null!, "b" })));
 
         var rows = frame.Query<NullableStringRow>().Where(r => r.Name != null).ToList();
 
@@ -196,7 +196,7 @@ public class TypedLinqTests
     public void Where_NullComparison_AllNullColumn_ReturnsAllRows()
     {
         using var frame = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new string[] { null!, null! })));
+            ("Name", NivaraColumn.Create(new string[] { null!, null! })));
 
         var rows = frame.Query<NullableStringRow>().Where(r => r.Name == null).ToList();
 
@@ -207,7 +207,7 @@ public class TypedLinqTests
     public void Where_NullComparison_NoNullColumn_ReturnsNoRows()
     {
         using var frame = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new string[] { "a", "b" })));
+            ("Name", NivaraColumn.Create(new string[] { "a", "b" })));
 
         var rows = frame.Query<NullableStringRow>().Where(r => r.Name == null).ToList();
 
@@ -218,8 +218,8 @@ public class TypedLinqTests
     public void Where_NullComparison_ComposedWithAnd_Works()
     {
         using var frame = NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new string[] { "a", null!, "b" })),
-            ("Age", NivaraColumnFactory.CreateFromNullable(new int?[] { 10, 20, null })));
+            ("Name", NivaraColumn.Create(new string[] { "a", null!, "b" })),
+            ("Age", NivaraColumn.CreateFromNullable(new int?[] { 10, 20, null })));
 
         var rows = frame.Query<NullableMixedRow>()
             .Where(r => r.Name == null || r.Age == null)

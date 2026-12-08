@@ -12,8 +12,8 @@ public class MetricsNullHandlingTests
     [Test]
     public void ConfusionMatrixFrame_NullCells_AreExcludedFromEveryTotal()
     {
-        var predicted = NivaraColumnFactory.CreateFromNullable(predictedValues);
-        var actual = NivaraColumnFactory.CreateFromNullable(actualValues);
+        var predicted = NivaraColumn.CreateFromNullable(predictedValues);
+        var actual = NivaraColumn.CreateFromNullable(actualValues);
 
         var frame = NivaraMetrics.ConfusionMatrixFrame(predicted, actual);
 
@@ -38,8 +38,8 @@ public class MetricsNullHandlingTests
     [Test]
     public void ConfusionMatrixFrame_LabelOnlyInExcludedRows_IsNotAClass()
     {
-        var predicted = NivaraColumnFactory.CreateFromNullable(new double?[] { 1.0, null, 2.0 });
-        var actual = NivaraColumnFactory.CreateFromNullable(new double?[] { 1.0, 3.0, 2.0 });
+        var predicted = NivaraColumn.CreateFromNullable(new double?[] { 1.0, null, 2.0 });
+        var actual = NivaraColumn.CreateFromNullable(new double?[] { 1.0, 3.0, 2.0 });
 
         var frame = NivaraMetrics.ConfusionMatrixFrame(predicted, actual);
 
@@ -50,8 +50,8 @@ public class MetricsNullHandlingTests
     [Test]
     public void PerClassMetricsFrame_NullCells_KeepCountsConsistentWithValidPairs()
     {
-        var predicted = NivaraColumnFactory.CreateFromNullable(predictedValues);
-        var actual = NivaraColumnFactory.CreateFromNullable(actualValues);
+        var predicted = NivaraColumn.CreateFromNullable(predictedValues);
+        var actual = NivaraColumn.CreateFromNullable(actualValues);
 
         var frame = NivaraMetrics.PerClassMetricsFrame(predicted, actual);
 
@@ -73,8 +73,8 @@ public class MetricsNullHandlingTests
     [Test]
     public void PerClassMetricsFrame_AllPairsNull_Throws()
     {
-        var predicted = NivaraColumnFactory.CreateFromNullable(new double?[] { null, null });
-        var actual = NivaraColumnFactory.CreateFromNullable(new double?[] { null, null });
+        var predicted = NivaraColumn.CreateFromNullable(new double?[] { null, null });
+        var actual = NivaraColumn.CreateFromNullable(new double?[] { null, null });
 
         var exception = Assert.Throws<ArgumentException>(
             () => NivaraMetrics.PerClassMetricsFrame(predicted, actual));
@@ -85,8 +85,8 @@ public class MetricsNullHandlingTests
     [Test]
     public void RegressionSummaryFrame_NullCells_ReduceCountToValidPairs()
     {
-        var predicted = NivaraColumnFactory.CreateFromNullable(new double?[] { 1.0, null, 3.0, 4.0 });
-        var actual = NivaraColumnFactory.CreateFromNullable(new double?[] { 1.0, 2.0, null, 4.0 });
+        var predicted = NivaraColumn.CreateFromNullable(new double?[] { 1.0, null, 3.0, 4.0 });
+        var actual = NivaraColumn.CreateFromNullable(new double?[] { 1.0, 2.0, null, 4.0 });
 
         var frame = NivaraMetrics.RegressionSummaryFrame(predicted, actual);
 
@@ -98,8 +98,8 @@ public class MetricsNullHandlingTests
     [Test]
     public void ConfusionMatrixFrame_NullOnlyPredicted_Throws()
     {
-        var predicted = NivaraColumnFactory.CreateFromNullable(new double?[] { null, null });
-        var actual = NivaraColumnFactory.CreateFromNullable(new double?[] { 1.0, 2.0 });
+        var predicted = NivaraColumn.CreateFromNullable(new double?[] { null, null });
+        var actual = NivaraColumn.CreateFromNullable(new double?[] { 1.0, 2.0 });
 
         var exception = Assert.Throws<ArgumentException>(
             () => NivaraMetrics.ConfusionMatrixFrame(predicted, actual));

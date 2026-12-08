@@ -244,7 +244,7 @@ public sealed class MultiViewIndex : IDisposable
 
             if (!string.IsNullOrEmpty(ctx.AclGroup))
             {
-                var mask = NivaraColumn<bool>.Create(chunks.Select(c => c.AclGroup == ctx.AclGroup).ToArray());
+                var mask = NivaraColumn.Create(chunks.Select(c => c.AclGroup == ctx.AclGroup).ToArray());
                 metadata = metadata.FilterByMask(mask);
                 chunks = [.. chunks.Where(c => c.AclGroup == ctx.AclGroup)];
                 matrices = MultiViewMatrices.Create(metadata, embedderInfo.Dimension);

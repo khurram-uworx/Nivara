@@ -796,7 +796,7 @@ public static class NivaraParquetWriter
             }
         }
 
-        return NivaraColumnFactory.CreateFromNullable(nullableArray);
+        return NivaraColumn.CreateFromNullable(nullableArray);
     }
 
     /// <summary>
@@ -845,6 +845,6 @@ public static class NivaraParquetWriter
             }
         }
 
-        return NivaraColumn<string>.Create(values);
+        return NivaraColumn.Create(values);
     }
 }

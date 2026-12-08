@@ -23,15 +23,15 @@ public class RagSearchTests
         for (int i = 0; i < rows.Length; i++)
             embeddingArray[i] = rows[i].Embedding!;
 
-        var embeddings = NivaraColumn<float[]>.Create(embeddingArray);
+        var embeddings = NivaraColumn.Create(embeddingArray);
 
         return NivaraFrame.Create(
-            ("ChunkId", (IColumn)NivaraColumn<string>.Create(chunkIds)),
-            ("Source", (IColumn)NivaraColumn<string>.Create(sources)),
-            ("Title", (IColumn)NivaraColumn<string>.Create(titles)),
-            ("SectionPath", (IColumn)NivaraColumn<string>.Create(sections)),
-            ("AclGroup", (IColumn)NivaraColumn<string>.Create(acls)),
-            ("Content", (IColumn)NivaraColumn<string>.Create(contents)),
+            ("ChunkId", (IColumn)NivaraColumn.Create(chunkIds)),
+            ("Source", (IColumn)NivaraColumn.Create(sources)),
+            ("Title", (IColumn)NivaraColumn.Create(titles)),
+            ("SectionPath", (IColumn)NivaraColumn.Create(sections)),
+            ("AclGroup", (IColumn)NivaraColumn.Create(acls)),
+            ("Content", (IColumn)NivaraColumn.Create(contents)),
             ("Embedding", (IColumn)embeddings));
     }
 

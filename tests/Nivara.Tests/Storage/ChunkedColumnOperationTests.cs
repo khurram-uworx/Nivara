@@ -43,7 +43,7 @@ public class ChunkedColumnOperationTests
     public void ColumnAddition_WithChunkedOperand_ReturnsValues()
     {
         var left = ChunkedColumn([1, 2], [3, 4]);
-        var right = NivaraColumn<int>.Create(new[] { 10, 20, 30, 40 });
+        var right = NivaraColumn.Create(new[] { 10, 20, 30, 40 });
 
         var result = left + right;
 
@@ -77,7 +77,7 @@ public class ChunkedColumnOperationTests
     public void ColumnEquality_WithChunkedOperand_ReturnsValues()
     {
         var left = ChunkedColumn([1, 2], [3, 4]);
-        var right = NivaraColumn<int>.Create(new[] { 1, 0, 3, 0 });
+        var right = NivaraColumn.Create(new[] { 1, 0, 3, 0 });
 
         var result = left.EqualTo(right);
 
@@ -98,7 +98,7 @@ public class ChunkedColumnOperationTests
     public void ColumnGreaterThan_WithChunkedOperand_ReturnsValues()
     {
         var left = ChunkedColumn([1, 2], [3, 4]);
-        var right = NivaraColumn<int>.Create(new[] { 2, 2, 2, 2 });
+        var right = NivaraColumn.Create(new[] { 2, 2, 2, 2 });
 
         var result = left.GreaterThan(right);
 
@@ -119,7 +119,7 @@ public class ChunkedColumnOperationTests
     public void ColumnLessThan_WithChunkedOperand_ReturnsValues()
     {
         var left = ChunkedColumn([1, 2], [3, 4]);
-        var right = NivaraColumn<int>.Create(new[] { 2, 2, 2, 2 });
+        var right = NivaraColumn.Create(new[] { 2, 2, 2, 2 });
 
         var result = left.LessThan(right);
 

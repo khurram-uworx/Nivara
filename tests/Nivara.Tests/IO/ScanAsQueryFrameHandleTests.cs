@@ -401,10 +401,10 @@ public class ScanAsQueryFrameHandleTests
         var salaries = Enumerable.Range(0, rowCount).Select(i => 50000 + i).ToArray();
 
         var frame = NivaraFrame.Create(
-            ("Index", NivaraColumn<int>.Create(indices)),
-            ("Name", NivaraColumn<string>.Create(names)),
-            ("Age", NivaraColumn<int>.Create(ages)),
-            ("Salary", NivaraColumn<int>.Create(salaries)));
+            ("Index", NivaraColumn.Create(indices)),
+            ("Name", NivaraColumn.Create(names)),
+            ("Age", NivaraColumn.Create(ages)),
+            ("Salary", NivaraColumn.Create(salaries)));
         try
         {
             NivaraParquetWriter.WriteParquet(frame, path, ParquetWriteOptions.Default.With(rowGroupSize: rowGroupSize));
