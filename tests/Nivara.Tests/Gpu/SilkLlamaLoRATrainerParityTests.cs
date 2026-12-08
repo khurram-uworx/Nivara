@@ -143,7 +143,7 @@ public sealed class SilkLlamaLoRATrainerParityTests
         AssertLoraGradsMatch(cpuModel, silk, config.NumHiddenLayers);
     }
 
-    static SilkLlamaLoRATrainer CreateSilkTrainer(SilkRuntime runtime, LlamaConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, int rank, float alpha, SilkLlamaLoRATarget targets, int maxSeqLen = 16, int chunkVocab = 8192)
+    static SilkLlamaLoRATrainer CreateSilkTrainer(SilkRuntime runtime, LlamaConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, int rank, float alpha, SilkLlamaLoRATarget targets, int maxSeqLen = 16, int chunkVocab = 8192, SilkWeightQuantization quantization = SilkWeightQuantization.None)
     {
         var silk = new SilkLlamaLoRATrainer(runtime, new SilkLlamaLoRATrainer.Options(
             VocabSize: config.VocabSize,
@@ -158,7 +158,8 @@ public sealed class SilkLlamaLoRATrainerParityTests
             Rank: rank,
             Alpha: alpha,
             Targets: targets,
-            ChunkVocab: chunkVocab));
+            ChunkVocab: chunkVocab,
+            Quantization: quantization));
         silk.UploadBaseWeights(tensors);
         return silk;
     }
@@ -654,6 +655,37 @@ public sealed class SilkLlamaLoRATrainerParityTests
         }
         if (result == LlamaLoRATarget.None) result = LlamaLoRATarget.Q | LlamaLoRATarget.V;
         return result;
+    }
+
+    [Test]
+    public void ForwardAndTrainStep_SyntheticWeights_Int8Quantized_LossFinite()
+    {
+        try { using var probe = new SilkRuntime(); }
+        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk Llama LoRA INT8 quantization smoke."); }
+
+        var (tensors, config) = Nivara.Tests.Qwen.QwenTestWeights.Synthesize(seed: 1234);
+        int[] input = [1, 2, 3, 4, 5, 6];
+        int[] labels = [-100, -100, -100, 4, 5, 6];
+        const int rank = 4;
+        const float alpha = 8f;
+
+        using var runtime = new SilkRuntime();
+        using var silk = CreateSilkTrainer(runtime, config, tensors, rank, alpha, SilkLlamaLoRATarget.Q | SilkLlamaLoRATarget.V, quantization: SilkWeightQuantization.Int8Block32);
+
+        Assert.That(silk.Quantization, Is.EqualTo(SilkWeightQuantization.Int8Block32));
+
+        var logits = silk.Forward(input);
+        Assert.That(logits.Length, Is.EqualTo(input.Length * config.VocabSize));
+        Assert.That(logits.Any(float.IsNaN), Is.False, "INT8 forward produced NaN logits");
+        Assert.That(logits.Any(float.IsInfinity), Is.False, "INT8 forward produced Inf logits");
+
+        var (loss, valid) = silk.BackwardPromptMaskedCrossEntropy(labels, input.Length);
+        Assert.That(valid, Is.EqualTo(3));
+        Assert.That(float.IsFinite(loss), Is.True, $"INT8 loss not finite: {loss}");
+        Assert.That(loss, Is.GreaterThan(0f));
+
+        float stepLoss = silk.TrainStep(input, labels, 1e-3f);
+        Assert.That(float.IsFinite(stepLoss), Is.True, $"INT8 train-step loss not finite: {stepLoss}");
     }
 
 }
