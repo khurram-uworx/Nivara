@@ -1507,8 +1507,7 @@ static class Program
         for (int i = 0; i < examples.Count; i++)
         {
             var ex = examples[i];
-            trainer.Forward(ex.InputIds);
-            var (loss, _) = trainer.BackwardPromptMaskedCrossEntropy(ex.Labels, ex.InputIds.Length);
+            var (loss, _) = trainer.EvaluatePromptMaskedCrossEntropyLoss(ex.InputIds, ex.Labels);
             sum += loss;
         }
         return sum / examples.Count;

@@ -941,6 +941,28 @@ internal static class SilkLauncher
             [(nuint)SilkKernels.LinearGroupSize]);
     }
 
+    public static void ChunkedCrossEntropyLossChunk(
+        SilkRuntime runtime, nint logitsChunk, nint labels, nint rowMax, nint rowSumExp, nint rowLoss,
+        int n, int chunkStart, int chunkSize, int ignoreIndex = -1)
+    {
+        if (n <= 0) throw new ArgumentOutOfRangeException(nameof(n));
+        if (chunkStart < 0) throw new ArgumentOutOfRangeException(nameof(chunkStart));
+        if (chunkSize <= 0) throw new ArgumentOutOfRangeException(nameof(chunkSize));
+        runtime.SetBuffer(SilkKernels.ChunkedCrossEntropyLossChunk, 0, logitsChunk);
+        runtime.SetBuffer(SilkKernels.ChunkedCrossEntropyLossChunk, 1, labels);
+        runtime.SetBuffer(SilkKernels.ChunkedCrossEntropyLossChunk, 2, rowMax);
+        runtime.SetBuffer(SilkKernels.ChunkedCrossEntropyLossChunk, 3, rowSumExp);
+        runtime.SetBuffer(SilkKernels.ChunkedCrossEntropyLossChunk, 4, rowLoss);
+        runtime.SetUInt32(SilkKernels.ChunkedCrossEntropyLossChunk, 5, (uint)n);
+        runtime.SetUInt32(SilkKernels.ChunkedCrossEntropyLossChunk, 6, (uint)chunkStart);
+        runtime.SetUInt32(SilkKernels.ChunkedCrossEntropyLossChunk, 7, (uint)chunkSize);
+        runtime.SetInt32(SilkKernels.ChunkedCrossEntropyLossChunk, 8, ignoreIndex);
+        runtime.Run(
+            SilkKernels.ChunkedCrossEntropyLossChunk,
+            [(nuint)SilkKernels.LinearGlobal(n)],
+            [(nuint)SilkKernels.LinearGroupSize]);
+    }
+
     public static void Scale(SilkRuntime runtime, nint x, nint y, float s, int n)
     {
         runtime.SetBuffer(SilkKernels.Scale, 0, x);

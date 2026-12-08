@@ -658,6 +658,47 @@ public sealed class SilkLlamaLoRATrainerParityTests
     }
 
     [Test]
+    public void EvaluatePromptMaskedCrossEntropyLoss_MatchesBackwardPath_AndLeavesLoraGradsZero()
+    {
+        try { using var probe = new SilkRuntime(); }
+        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk Llama LoRA eval-loss verification."); }
+
+        var (tensors, config) = Nivara.Tests.Qwen.QwenTestWeights.Synthesize(seed: 1234);
+        int[] input = [1, 2, 3, 4, 5, 6];
+        int[] labels = [-100, -100, -100, 4, 5, 6];
+        const int rank = 4;
+        const float alpha = 8f;
+
+        var cpuModel = LlamaLoader.Load<float, float>(config, tensors);
+        cpuModel.AttachLora(LlamaLoRATarget.Q | LlamaLoRATarget.V, rank, alpha);
+
+        using var runtime = new SilkRuntime();
+        using var silk = CreateSilkTrainer(runtime, config, tensors, rank, alpha, SilkLlamaLoRATarget.Q | SilkLlamaLoRATarget.V);
+        CopyCpuLoraToSilk(cpuModel, silk, config.NumHiddenLayers);
+        silk.ZeroLoraGradients();
+
+        silk.Forward(input);
+        var (refLoss, refValid) = silk.BackwardPromptMaskedCrossEntropy(labels, input.Length);
+
+        var (evalLoss, evalValid) = silk.EvaluatePromptMaskedCrossEntropyLoss(input, labels);
+
+        Assert.That(evalValid, Is.EqualTo(refValid));
+        Assert.That(evalLoss, Is.EqualTo(refLoss).Within(1e-5f * (MathF.Abs(refLoss) + 1f)));
+
+        for (int layer = 0; layer < config.NumHiddenLayers; layer++)
+        {
+            foreach (var target in new[] { SilkLlamaLoRATarget.Q, SilkLlamaLoRATarget.V })
+            {
+                var (gA, gB) = silk.DownloadLoraGrads(layer, target);
+                Assert.That(MaxAbs(gA), Is.EqualTo(0f), $"Layer {layer} {target} GradA should remain zero after eval loss");
+                Assert.That(MaxAbs(gB), Is.EqualTo(0f), $"Layer {layer} {target} GradB should remain zero after eval loss");
+            }
+        }
+
+        cpuModel.Dispose();
+    }
+
+    [Test]
     public void ForwardAndTrainStep_SyntheticWeights_Int8Quantized_LossFinite()
     {
         try { using var probe = new SilkRuntime(); }
