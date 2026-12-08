@@ -1,0 +1,80 @@
+using Nivara.Samples;
+using NUnit.Framework;
+
+namespace Nivara.Tests.AutoDiff;
+
+public class LlamaInt8QuantizationTests
+{
+    [Test]
+    public void QuantizeWeightsToInt8_SetsEmbeddingWeightAndKeepsPrefillDecodeClose()
+    {
+        var model = CreateTinyModel();
+        int[] prompt = [1, 3, 5, 7];
+
+        var f32Prefill = LastRowLogits(model.ForwardPrefill(prompt, CreateCache()));
+        var f32Decode = LastRowLogits(model.ForwardCached(9, prompt.Length, CreateCache(prompt, model)));
+
+        model.QuantizeWeightsToInt8();
+
+        Assert.That(model.EmbedInt8, Is.Not.Null);
+
+        var q8Prefill = LastRowLogits(model.ForwardPrefill(prompt, CreateCache()));
+        var q8Decode = LastRowLogits(model.ForwardCached(9, prompt.Length, CreateCache(prompt, model)));
+
+        AssertMaxAbsDiff(f32Prefill, q8Prefill, tolerance: 0.35f, label: "prefill");
+        AssertMaxAbsDiff(f32Decode, q8Decode, tolerance: 0.35f, label: "decode");
+    }
+
+    static LlamaForCausalLM<float, float> CreateTinyModel()
+    {
+        return new LlamaForCausalLM<float, float>(
+            vocabSize: 32,
+            hiddenSize: 16,
+            numHiddenLayers: 2,
+            numHeads: 4,
+            numKeyValueHeads: 2,
+            intermediateSize: 32,
+            rmsNormEps: 1e-5f,
+            maxPositionEmbeddings: 16,
+            ropeTheta: 10000f,
+            tieWordEmbeddings: true,
+            qkvBias: false);
+    }
+
+    static LlamaKVCache<float> CreateCache(int[]? prefill = null, LlamaForCausalLM<float, float>? model = null)
+    {
+        const int numLayers = 2;
+        const int kvWidth = 8; // numKeyValueHeads * (hiddenSize / numHeads)
+        var cache = new LlamaKVCache<float>(numLayers, kvWidth, initialCapacity: 16);
+        if (prefill != null)
+        {
+            Assert.That(model, Is.Not.Null);
+            // Seed cache with F32 prefill so decode comparison isolates the decode step.
+            model!.ForwardPrefill(prefill, cache);
+        }
+        return cache;
+    }
+
+    static float[] LastRowLogits(Nivara.AutoDiff.ReverseGradTensor<float> logits)
+    {
+        Assert.That(logits.Data.TryGetSpan(out var span), Is.True, "logits should be span-backed");
+        var copy = new float[span.Length];
+        span.CopyTo(copy);
+        return copy;
+    }
+
+    static void AssertMaxAbsDiff(float[] expected, float[] actual, float tolerance, string label)
+    {
+        Assert.That(actual.Length, Is.EqualTo(expected.Length), $"{label} length");
+        float maxAbs = 0f;
+        for (int i = 0; i < expected.Length; i++)
+        {
+            float diff = MathF.Abs(expected[i] - actual[i]);
+            if (diff > maxAbs) maxAbs = diff;
+        }
+        Assert.That(maxAbs, Is.LessThanOrEqualTo(tolerance),
+            $"{label} max abs diff {maxAbs} exceeded tolerance {tolerance}");
+    }
+}
+
+
