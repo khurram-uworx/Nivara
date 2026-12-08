@@ -1,0 +1,25 @@
+RUN=ft-eval-runofrecord START_UTC=2026-12-07T19:46:41.3010592Z REPO=E:\khurram-uworx\NivaraSTEP=preflight STATUS=PASS UTC=2026-12-07T19:46:43.6260493Z commit=747c88edfd99eb87d9d6dd2719b57d41462a4a8b modelBytes=988097824 train=351 test=99 provenance=45ee448ee413a6e17fbf3887dc2e62c7ef02694ab1e5cf9b41e57be1f5b29a6d build=PASS
+STEP=smoke-ft-eval STATUS=START UTC=2026-12-07T19:47:27.1315750Z log=E:\khurram-uworx\Nivara\release\vCurrent\ft-eval-runofrecord\smoke\ft-eval-smoke\console.log
+STEP=smoke-ft-eval STATUS=FAIL UTC=2026-12-07T19:47:27.1790661Z exit=-2147450751 elapsedMs=31 log=E:\khurram-uworx\Nivara\release\vCurrent\ft-eval-runofrecord\smoke\ft-eval-smoke\console.log
+STEP=smoke-ft-eval STATUS=START UTC=2026-12-07T19:49:33.4223166Z log=E:\khurram-uworx\Nivara\release\vCurrent\ft-eval-runofrecord\smoke\ft-eval-smoke\console.log
+STEP=smoke-ft-eval STATUS=PASS UTC=2026-12-07T19:49:45.5048072Z exit=0 elapsedMs=12054 log=E:\khurram-uworx\Nivara\release\vCurrent\ft-eval-runofrecord\smoke\ft-eval-smoke\console.log
+STEP=smoke-ft-lora STATUS=START UTC=2026-12-07T19:49:45.5316913Z log=E:\khurram-uworx\Nivara\release\vCurrent\ft-eval-runofrecord\smoke\ft-lora-smoke\console.log
+STEP=smoke-ft-lora STATUS=FAIL UTC=2026-12-07T19:50:08.2101355Z exit=0 missing_or_empty=E:\khurram-uworx\Nivara\release\vCurrent\ft-eval-runofrecord\smoke\ft-lora-smoke\eval-cases.base.jsonl log=E:\khurram-uworx\Nivara\release\vCurrent\ft-eval-runofrecord\smoke\ft-lora-smoke\console.log
+STEP=smoke-ft-lora STATUS=START UTC=2026-12-07T19:51:24.5118247Z log=E:\khurram-uworx\Nivara\release\vCurrent\ft-eval-runofrecord\smoke\ft-lora-smoke\console.log
+STEP=smoke-ft-lora STATUS=PASS UTC=2026-12-07T19:51:48.4839120Z exit=0 elapsedMs=23949 log=E:\khurram-uworx\Nivara\release\vCurrent\ft-eval-runofrecord\smoke\ft-lora-smoke\console.log
+SMOKE=PASS UTC=2026-12-07T19:51:48.4904067Z
+STEP=full-baseline-eval STATUS=START UTC=2026-12-07T19:53:00.4968927Z log=E:\khurram-uworx\Nivara\release\vCurrent\ft-eval-runofrecord\run\01-baseline-eval\console.log
+STEP=full-baseline-eval STATUS=PASS UTC=2026-12-07T19:58:04.9207698Z exit=0 elapsedMs=304405 log=E:\khurram-uworx\Nivara\release\vCurrent\ft-eval-runofrecord\run\01-baseline-eval\console.log
+STEP=full-lora-train-eval STATUS=START UTC=2026-12-07T19:58:04.9484620Z log=E:\khurram-uworx\Nivara\release\vCurrent\ft-eval-runofrecord\run\02-lora-train-eval\console.log
+STEP=full-lora-train-eval STATUS=PASS UTC=2026-12-07T21:45:40.6599017Z exit=0 elapsedMs=6454350 log=E:\khurram-uworx\Nivara\release\vCurrent\ft-eval-runofrecord\run\02-lora-train-eval\console.log
+RESULT=PASS
+UTC=2026-12-07T21:45:40.6862867Z
+GIT_COMMIT=5dc64d5dd83a3215e86e1526e4668ad7e6d27ac7
+DATASET_PROVENANCE_HASH=45ee448ee413a6e17fbf3887dc2e62c7ef02694ab1e5cf9b41e57be1f5b29a6d
+BASELINE_CASE_SUCCESS=0/99
+BASELINE_CASE_SUCCESS_RATE=0
+ADAPTED_CASE_SUCCESS=0/99
+ADAPTED_CASE_SUCCESS_RATE=0
+ADAPTER_SHA256=f4a46e9f1c2abfe3d6550c20a4f08ad7ee5e1d2ba32812857df98d607a8ffd51
+BASELINE_REPORT=E:\khurram-uworx\Nivara\release\vCurrent\ft-eval-runofrecord\run\01-baseline-eval\ft-eval-report.json
+LORA_REPORT=E:\khurram-uworx\Nivara\release\vCurrent\ft-eval-runofrecord\run\02-lora-train-eval\ft-lora-report.json

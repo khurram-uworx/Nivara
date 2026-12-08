@@ -1,0 +1,1 @@
+{"index":0,"caseKind":"multi_ticket","expected":"UI-77:4:2026-07-11 | PAY-12:4:2026-07-11","predicted":"LogTime call with:\n- ticket: UI-77\n- hours: 4.0\n- date: 2026-07-11","parsedCalls":"","success":false,"reason":"missing_tool_call"}
