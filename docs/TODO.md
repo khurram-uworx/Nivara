@@ -30,9 +30,10 @@ Separately, human decisions on the IO plan review need to be recorded in the pla
      - canonical binary `lora_adapter` v1 artifact (manifest + raw tensor blocks, CRC32C-checked blocks, Nivara envelope), not JSON/base64.
      - rank/alpha/targets/template/baseModelId metadata preserved; validated by `Nivara.AI.LoraAdapterIO` on load.
 
-4. **Remove dead legacy serializer** (`src/Nivara/AutoDiff/Serialization/LoraAdapterSerializer.cs`)
-   - Delete file (internal, no code references; superseded by canonical `LoraAdapterIO` per IO plan P3).
-   - Confirm `rg "LoraAdapterSerializer"` has no source references before/after (docs/historical mentions in IO plan are historical record; README will be updated).
+4. **Legacy serializer (`LoraAdapterSerializer`) — G1 red flag / scoped out**
+   - `src/Nivara/AutoDiff/Serialization/LoraAdapterSerializer.cs` is still referenced by tests (`tests/Nivara.Tests/AutoDiff/LoRALinearTests.cs`) and mentioned in `docs/plan/IO-LORA-LENS.md`. It is NOT dead code.
+   - Deleting it requires migrating/removing those tests (and deciding the intended contract). This is outside "stale sample formats" cleanup and needs an explicit decision.
+   - **Action for this branch:** do not delete; leave as tracked follow-up (do not silently remove tests).
 
 5. **IO plan spec amendment** (`docs/plan/IO.md`)
    - Add an amendment note (do not rewrite locked P0 text) recording human decisions:
@@ -49,10 +50,10 @@ Separately, human decisions on the IO plan review need to be recorded in the pla
 
 - `samples/NivaraFineTuning/Program.cs` — string label only in report objects; no runtime behavior / serialization / model loading.
 - `samples/NivaraFineTuning/README.md`, `samples/NivaraChat/README.md` — docs only.
-- `src/Nivara/AutoDiff/Serialization/LoraAdapterSerializer.cs` — internal, no code references (verified by rg); deletion removes dead code only.
+- `src/Nivara/AutoDiff/Serialization/LoraAdapterSerializer.cs` — **NOT removed** (has test references). No change.
 - `docs/plan/IO.md` — plan doc amendment; no runtime code.
 - No public API changes, no package/compat suppression changes, no storage/kernel/query behavior changes.
-- Downstream risk: none (samples/docs/dead code). Existing LoRA tests (`NivaraChat`/AutoDiff/IO) must remain green.
+- Downstream risk: none (samples/docs only). Existing LoRA tests must remain green.
 
 ## Verification
 
@@ -67,12 +68,11 @@ Separately, human decisions on the IO plan review need to be recorded in the pla
 1. `docs: plan stale LoRA format cleanup in TODO.md`
 2. `docs: align IO plan with NVZ magic and core SafeTensors decisions`
 3. `fix: remove stale legacy LoRA format references from samples`
-4. `refactor: remove dead legacy LoraAdapterSerializer` (may be folded with 3 if small; keep single logical change)
-5. `docs: remove TODO.md — plan executed` (only after G2 reviews clear)
+4. `docs: remove TODO.md — plan executed` (only after G2 reviews clear)
 
 ## GitHub issues log
 
-- (none yet) — create issues immediately if deferred work/concerns are discovered during execution.
+- [ ] #1757 — legacy `LoraAdapterSerializer` (`nivara-lora-adapter-v1`, JSON+base64) still exists and is pinned by `tests/Nivara.Tests/AutoDiff/LoRALinearTests.cs`; P3 says superseded/no compat. Decide migrate-tests-to-canonical + remove, or explicitly retain as internal legacy. Discovered during G1 grounding.
 
 ## Reminder
 
