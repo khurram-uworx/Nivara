@@ -166,6 +166,66 @@ internal static class ColumnExpressionRewriter
         }
     }
 
+    /// <summary>
+    /// Collects all column names referenced by an expression tree.
+    /// </summary>
+    public static HashSet<string> GetReferencedColumns(ColumnExpression expression)
+    {
+        ArgumentNullException.ThrowIfNull(expression);
+        var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        CollectReferencedColumns(expression, columns);
+        return columns;
+    }
+
+    static void CollectReferencedColumns(ColumnExpression expression, HashSet<string> columns)
+    {
+        switch (expression)
+        {
+            case ColumnReference colRef:
+                columns.Add(colRef.ColumnName);
+                break;
+            case LiteralExpression:
+                break;
+            case BinaryExpression binary:
+                CollectReferencedColumns(binary.Left, columns);
+                CollectReferencedColumns(binary.Right, columns);
+                break;
+            case ComparisonExpression comparison:
+                CollectReferencedColumns(comparison.Left, columns);
+                CollectReferencedColumns(comparison.Right, columns);
+                break;
+            case ScalarExpression scalar:
+                CollectReferencedColumns(scalar.Column, columns);
+                break;
+            case NotExpression notExpr:
+                CollectReferencedColumns(notExpr.Operand, columns);
+                break;
+            case ConditionalExpression conditional:
+                CollectReferencedColumns(conditional.Test, columns);
+                CollectReferencedColumns(conditional.TrueValue, columns);
+                CollectReferencedColumns(conditional.FalseValue, columns);
+                break;
+            case IsNullExpression isNull:
+                CollectReferencedColumns(isNull.Operand, columns);
+                break;
+            case IsNotNullExpression isNotNull:
+                CollectReferencedColumns(isNotNull.Operand, columns);
+                break;
+            case WindowExpression window:
+                if (window.Source is not null)
+                    CollectReferencedColumns(window.Source, columns);
+                foreach (var p in window.PartitionBy)
+                    CollectReferencedColumns(p, columns);
+                foreach (var o in window.OrderBy)
+                    CollectReferencedColumns(o.Key, columns);
+                break;
+            default:
+                throw new NotSupportedException(
+                    $"ColumnExpressionRewriter does not support expression node type '{expression.GetType().Name}'. " +
+                    "Add explicit handling to avoid silent mis-rewrite.");
+        }
+    }
+
     static ColumnExpression RewriteWindow(
         WindowExpression window,
         Func<ColumnReference, ColumnExpression> columnReferenceRewriter,
