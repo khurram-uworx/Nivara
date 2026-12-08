@@ -12,18 +12,18 @@ public sealed class OperationFusionTests
     static NivaraFrame CreateFrame()
     {
         return NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie", "Dave" })),
-            ("Age", NivaraColumn<int>.Create(new[] { 30, 25, 35, 20 })),
-            ("Salary", NivaraColumn<int>.Create(new[] { 50000, 40000, 60000, 30000 })),
-            ("Dept", NivaraColumn<string>.Create(new[] { "Eng", "Sales", "Eng", "Sales" })));
+            ("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie", "Dave" })),
+            ("Age", NivaraColumn.Create(new[] { 30, 25, 35, 20 })),
+            ("Salary", NivaraColumn.Create(new[] { 50000, 40000, 60000, 30000 })),
+            ("Dept", NivaraColumn.Create(new[] { "Eng", "Sales", "Eng", "Sales" })));
     }
 
     static NivaraFrame CreateFrameWithNulls()
     {
         return NivaraFrame.Create(
-            ("Name", NivaraColumn<string>.Create(new[] { "Alice", "Bob", "Charlie", "Dave" })),
-            ("Age", NivaraColumnFactory.CreateFromNullable(new int?[] { 30, null, 35, 20 })),
-            ("Salary", NivaraColumn<int>.Create(new[] { 50000, 40000, 60000, 30000 })));
+            ("Name", NivaraColumn.Create(new[] { "Alice", "Bob", "Charlie", "Dave" })),
+            ("Age", NivaraColumn.CreateFromNullable(new int?[] { 30, null, 35, 20 })),
+            ("Salary", NivaraColumn.Create(new[] { 50000, 40000, 60000, 30000 })));
     }
 
     static QueryPlan PlanFor(NivaraFrame frame, params IQueryOperation[] operations)
