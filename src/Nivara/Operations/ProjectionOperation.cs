@@ -24,8 +24,8 @@ sealed class ProjectionOperation : IQueryOperation
             throw new ArgumentException("Must specify at least one column mapping", nameof(columnMappings));
 
         // Validate that result column names are unique
-        var resultNames = columnMappings.Values
-            .Select(newName => newName ?? columnMappings.First(kvp => kvp.Value == newName).Key)
+        var resultNames = columnMappings
+            .Select(kvp => kvp.Value ?? kvp.Key)
             .ToList();
 
         var duplicates = resultNames
