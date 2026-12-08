@@ -596,7 +596,7 @@ public class NivaraEmbeddingExtensionsTests
             embeddingDimension: 3);
 
         var frame = (await generator.GenerateFrameAsync(["a", "bb", "ccc"]))
-            .WithColumn("ChunkId", NivaraColumn.Create(["c0", "c1", "c2"]));
+            .WithColumn("ChunkId", NivaraColumn.Create<object>(["c0", "c1", "c2"]));
 
         var visible = frame.FilterByMask(NivaraColumn.Create([true, false, true]));
 

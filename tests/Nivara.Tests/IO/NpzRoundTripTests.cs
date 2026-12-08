@@ -29,10 +29,10 @@ public sealed class NpzRoundTripTests
         var path = Path.Combine(testDirectory, "all-numeric.npz");
         using var frame = NivaraFrame.Create(
             ("Bool", NivaraColumn.Create([true, false, true])),
-            ("Int8", NivaraColumn.Create([sbyte.MinValue, 0, sbyte.MaxValue])),
-            ("UInt8", NivaraColumn.Create([byte.MinValue, 1, byte.MaxValue])),
-            ("Int16", NivaraColumn.Create([short.MinValue, 0, short.MaxValue])),
-            ("UInt16", NivaraColumn.Create([ushort.MinValue, 1, ushort.MaxValue])),
+            ("Int8", NivaraColumn.Create<sbyte>([sbyte.MinValue, 0, sbyte.MaxValue])),
+            ("UInt8", NivaraColumn.Create<byte>([byte.MinValue, 1, byte.MaxValue])),
+            ("Int16", NivaraColumn.Create<short>([short.MinValue, 0, short.MaxValue])),
+            ("UInt16", NivaraColumn.Create<ushort>([ushort.MinValue, 1, ushort.MaxValue])),
             ("Int32", NivaraColumn.Create([int.MinValue, 0, int.MaxValue])),
             ("UInt32", NivaraColumn.Create([uint.MinValue, 1u, uint.MaxValue])),
             ("Int64", NivaraColumn.Create([long.MinValue, 0L, long.MaxValue])),
