@@ -239,7 +239,7 @@ function Invoke-Smoke {
   Invoke-DotNetRunStep -Name 'smoke-ft-lora' -WorkDir $s2 -ExpectedFiles @(
     (Join-Path $s2 'ft-lora-report.json'),
     (Join-Path $s2 'ft-lora-report.md'),
-    (Join-Path $s2 'lora-adapter.json'),
+    (Join-Path $s2 'lora-adapter.nva'),
     (Join-Path $s2 'eval-cases.base.jsonl'),
     (Join-Path $s2 'eval-cases.adapted.jsonl'),
     (Join-Path $s2 'console.log')
@@ -293,7 +293,7 @@ function Invoke-Full {
   Invoke-DotNetRunStep -Name 'full-lora-train-eval' -WorkDir $r2 -ExpectedFiles @(
     (Join-Path $r2 'ft-lora-report.json'),
     (Join-Path $r2 'ft-lora-report.md'),
-    (Join-Path $r2 'lora-adapter.json'),
+    (Join-Path $r2 'lora-adapter.nva'),
     (Join-Path $r2 'eval-cases.base.jsonl'),
     (Join-Path $r2 'eval-cases.adapted.jsonl'),
     (Join-Path $r2 'console.log')
@@ -313,7 +313,7 @@ function Invoke-Full {
   # Final validation summary
   $baseline = Read-Json (Join-Path $r1 'ft-eval-report.json')
   $lora = Read-Json (Join-Path $r2 'ft-lora-report.json')
-  $adapter = Join-Path $r2 'lora-adapter.json'
+  $adapter = Join-Path $r2 'lora-adapter.nva'
   $adapterSha = Get-Sha256 $adapter
   if ($adapterSha -ne [string]$lora.adapterSha256) { throw "Adapter SHA256 mismatch: file=$adapterSha report=$($lora.adapterSha256)" }
   if ([int]$baseline.baseWorklogMetrics.caseSuccessTotal -ne 99) { throw "Baseline caseSuccessTotal expected 99" }
