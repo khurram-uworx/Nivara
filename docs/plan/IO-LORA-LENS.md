@@ -10,7 +10,7 @@
   - `nivara-lora-sft-adapters-v1` (`src/Nivara.Extensions/Silk/LoraSftAdapterBundle.cs`, `public`): multi-adapter bundle (one entry per layer×target), JSON+base64 per entry (`a`/`b`, `aShape`/`bShape`, index/layer/target), shared by CPU+Silk SFT/train/eval and by NivaraChat `--adapter`.
 - **Consumption is split:** CPU load/apply is sample-local (`samples/Nivara.Samples/Chat/Helpers/LoraAdapterLoader.cs` → `LlamaForCausalLM.AttachLora` + copy A/B); Silk has its own loader/validation (`src/Nivara.Extensions/Silk/SilkLoraAdapterLoader.cs`) and runtime apply; NivaraChat wires both (`--adapter`; CPU also `--merge-adapter`; Silk merge is explicitly unsupported/no fallback). NivaraInference does not expose adapter flags.
 - **Model/target mapping (Llama-family):** `LlamaForCausalLM.AttachLora` (`samples/Nivara.Samples/LlamaForCausalLM.cs`) targets `Q/K/V/O` -> `self_attn.{q,k,v,o}_proj` and `FFN` -> `mlp.{gate,up,down}_proj` per layer; loader reads HF-style keys `model.layers.{i}.self_attn.q_proj.weight` etc. (so the base model is already HF-Llama-family-aligned).
-- **Ecosystem hooks that already exist:** SafeTensors *reader* (memory-mapped, `src/Nivara.Extensions/AI/SafeTensorsLoader.cs`); `docs/plan/IO.md` already defines the roadmap (P2 SafeTensors writer, P3 supported binary adapter/model artifact + promoted load/merge/save, P5 “PEFT-compatible adapter export (scoped mapping, documented limits)”). No SafeTensors writer, no PEFT import/export, no promoted (non-sample-local) CPU loader API today.
+- **Ecosystem hooks that already exist:** SafeTensors *reader* (memory-mapped, `src/Nivara.Extensions/AI/SafeTensorsLoader.cs`); the IO roadmap covered P2 SafeTensors writer, P3 supported binary adapter/model artifact + promoted load/merge/save, and P5 PEFT-compatible adapter export (scoped mapping, documented limits). No SafeTensors writer, no PEFT import/export, no promoted (non-sample-local) CPU loader API today.
 
 ## What “industrial LoRA ecosystem” alignment means (de facto)
 
@@ -35,7 +35,7 @@ The lingua franca is Hugging Face PEFT adapter format (consumed by PEFT/Transfor
 5. **Metadata insufficient for round-tripping interop:** SFT bundle lacks full base-model identity/config linkage and per-entry module-path provenance beyond index/target/layer (and CPU bundle sometimes omits layer/target); no explicit `task_type`, `bias`, dropout/rsLoRA/DoRA semantics (we only support the plain case).
 6. **Scope boundary not expressed as a contract:** only Llama-family (Qwen/SmolLM proven) is real; `fan_in_fan_out`, modules_to_save, embedding/adaption-prompt, quantized/adapters variants, and non-Llama naming are not supported—but that’s fine if declared.
 
-## What we should do (recommended, prioritized; aligns with `docs/plan/IO.md`)
+## What we should do (recommended, prioritized; aligned with the IO roadmap)
 
 **P0/A — Define the LoRA interop contract (small, decision-closing).**
 - Declare supported scope: *plain LoRA, bias=none, no dropout/rsLoRA/DoRA/VeRA, no modules_to_save, Llama-family modules (`q_proj,k_proj,v_proj,o_proj,gate_proj,up_proj,down_proj`) for Qwen2.5/SmolLM-shaped configs we test*. Everything else = clear “not supported” error.
@@ -73,4 +73,4 @@ The lingua franca is Hugging Face PEFT adapter format (consumed by PEFT/Transfor
 
 ## Net recommendation
 
-The practical “industrial alignment” slice is **SafeTensors writer + PEFT adapter export/import (scoped, well-mapped) + promoted native load/merge/save**. That makes Nivara-trained adapters usable in the HF/PEFT/vLLM world and makes external PEFT adapters usable in .NET/Nivara, which is the real ecosystem participation point. This aligns with `docs/plan/IO.md` (P2/P3/P5) and should be executed with the IO plan's contract-first discipline (no ambiguous v1 fields; clear supported scope; read-compat for existing bundles).
+The practical “industrial alignment” slice is **SafeTensors writer + PEFT adapter export/import (scoped, well-mapped) + promoted native load/merge/save**. That makes Nivara-trained adapters usable in the HF/PEFT/vLLM world and makes external PEFT adapters usable in .NET/Nivara, which is the real ecosystem participation point. This should be executed with contract-first discipline (no ambiguous v1 fields; clear supported scope; read-compat for existing bundles).
