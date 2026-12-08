@@ -200,12 +200,15 @@ public static class WorklogSftDataset
         promptCount = prefix == promptCount ? promptCount : prefix;
 
         int answerCount = fullIds.Count - promptCount;
-        if (answerCount <= 0) return null;
+        if (answerCount <= 0 || promptCount <= 0) return null;
 
         var inputIds = fullIds.ToArray();
         var labels = new int[inputIds.Length];
-        for (int i = 0; i < labels.Length; i++)
-            labels[i] = i < promptCount ? IgnoreIndex : inputIds[i];
+        Array.Fill(labels, IgnoreIndex);
+        // Next-token SFT: logits[i] predicts token i+1, so supervise position i-1 with inputIds[i].
+        // Only answer-region targets are supervised; prompt and the final position remain ignored.
+        for (int i = promptCount; i < inputIds.Length; i++)
+            labels[i - 1] = inputIds[i];
 
         return new WorklogTokenizedExample(inputIds, labels, promptCount, answerCount);
     }

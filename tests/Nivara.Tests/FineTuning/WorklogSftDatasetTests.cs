@@ -206,8 +206,23 @@ public sealed class WorklogSftDatasetTests
         Assert.That(tokenized!.PromptTokenCount, Is.GreaterThan(0));
         Assert.That(tokenized.AnswerTokenCount, Is.GreaterThan(0));
         Assert.That(tokenized.InputIds.Length, Is.EqualTo(tokenized.Labels.Length));
-        Assert.That(tokenized.Labels.Take(tokenized.PromptTokenCount), Is.All.EqualTo(-100));
-        Assert.That(tokenized.Labels.Skip(tokenized.PromptTokenCount).Any(l => l != -100), Is.True);
+
+        // Next-token SFT alignment: logits[i] predicts inputIds[i+1].
+        // Prompt positions before the last prompt token are ignored.
+        Assert.That(tokenized.Labels.Take(tokenized.PromptTokenCount - 1), Is.All.EqualTo(-100));
+
+        // The last prompt position predicts the first answer token.
+        Assert.That(tokenized.Labels[tokenized.PromptTokenCount - 1], Is.EqualTo(tokenized.InputIds[tokenized.PromptTokenCount]));
+
+        // Each answer position (except the final sequence position) predicts the following token.
+        for (int i = tokenized.PromptTokenCount; i < tokenized.InputIds.Length - 1; i++)
+            Assert.That(tokenized.Labels[i], Is.EqualTo(tokenized.InputIds[i + 1]), $"label mismatch at {i}");
+
+        // No next token exists for the final position.
+        Assert.That(tokenized.Labels[^1], Is.EqualTo(-100));
+
+        // Supervised label count equals answer token count (one label per answer token, shifted by 1).
+        Assert.That(tokenized.Labels.Count(l => l != -100), Is.EqualTo(tokenized.AnswerTokenCount));
     }
 
     static string UserText(WorklogSftExample ex) => ex.Messages.Last(m => m.Role == "user").Content;
