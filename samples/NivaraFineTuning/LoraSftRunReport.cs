@@ -20,6 +20,9 @@ public sealed class LoraSftRunReport
     [JsonPropertyName("precision")]
     public string? Precision { get; set; }
 
+    [JsonPropertyName("quantization")]
+    public string? Quantization { get; set; }
+
     [JsonPropertyName("device")]
     public string Device { get; set; } = "";
 
@@ -191,6 +194,7 @@ public sealed class LoraSftRunReport
         sb.AppendLine($"- **Mode:** {Mode}");
         sb.AppendLine($"- **Backend:** {Backend}");
         sb.AppendLine($"- **Precision:** {Precision ?? "(unspecified)"}");
+        sb.AppendLine($"- **Quantization:** {Quantization ?? "(unspecified)"}");
         sb.AppendLine($"- **Device:** {Device}");
         sb.AppendLine($"- **Model:** {Model}");
         sb.AppendLine($"- **Template:** {Template}");

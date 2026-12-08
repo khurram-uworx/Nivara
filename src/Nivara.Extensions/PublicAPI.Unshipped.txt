@@ -1325,7 +1325,7 @@ Nivara.Silk.SilkLlamaLoRATrainer.Options.Alpha.get -> float
 Nivara.Silk.SilkLlamaLoRATrainer.Options.Alpha.init -> void
 Nivara.Silk.SilkLlamaLoRATrainer.Options.ChunkVocab.get -> int
 Nivara.Silk.SilkLlamaLoRATrainer.Options.ChunkVocab.init -> void
-Nivara.Silk.SilkLlamaLoRATrainer.Options.Deconstruct(out int VocabSize, out int HiddenDim, out int IntermediateDim, out int NumLayers, out int NumHeads, out int NumKvHeads, out int MaxSeqLen, out float RmsNormEps, out float RopeTheta, out int Rank, out float Alpha, out Nivara.Silk.SilkLlamaLoRATarget Targets, out int ChunkVocab) -> void
+Nivara.Silk.SilkLlamaLoRATrainer.Options.Deconstruct(out int VocabSize, out int HiddenDim, out int IntermediateDim, out int NumLayers, out int NumHeads, out int NumKvHeads, out int MaxSeqLen, out float RmsNormEps, out float RopeTheta, out int Rank, out float Alpha, out Nivara.Silk.SilkLlamaLoRATarget Targets, out int ChunkVocab, out Nivara.Silk.SilkWeightQuantization Quantization) -> void
 Nivara.Silk.SilkLlamaLoRATrainer.Options.Equals(Nivara.Silk.SilkLlamaLoRATrainer.Options? other) -> bool
 Nivara.Silk.SilkLlamaLoRATrainer.Options.HiddenDim.get -> int
 Nivara.Silk.SilkLlamaLoRATrainer.Options.HiddenDim.init -> void
@@ -1339,7 +1339,9 @@ Nivara.Silk.SilkLlamaLoRATrainer.Options.NumKvHeads.get -> int
 Nivara.Silk.SilkLlamaLoRATrainer.Options.NumKvHeads.init -> void
 Nivara.Silk.SilkLlamaLoRATrainer.Options.NumLayers.get -> int
 Nivara.Silk.SilkLlamaLoRATrainer.Options.NumLayers.init -> void
-Nivara.Silk.SilkLlamaLoRATrainer.Options.Options(int VocabSize, int HiddenDim, int IntermediateDim, int NumLayers, int NumHeads, int NumKvHeads, int MaxSeqLen, float RmsNormEps = 1E-06, float RopeTheta = 10000, int Rank = 8, float Alpha = 16, Nivara.Silk.SilkLlamaLoRATarget Targets = Nivara.Silk.SilkLlamaLoRATarget.Q | Nivara.Silk.SilkLlamaLoRATarget.V, int ChunkVocab = 8192) -> void
+Nivara.Silk.SilkLlamaLoRATrainer.Options.Options(int VocabSize, int HiddenDim, int IntermediateDim, int NumLayers, int NumHeads, int NumKvHeads, int MaxSeqLen, float RmsNormEps = 1E-06, float RopeTheta = 10000, int Rank = 8, float Alpha = 16, Nivara.Silk.SilkLlamaLoRATarget Targets = Nivara.Silk.SilkLlamaLoRATarget.Q | Nivara.Silk.SilkLlamaLoRATarget.V, int ChunkVocab = 8192, Nivara.Silk.SilkWeightQuantization Quantization = Nivara.Silk.SilkWeightQuantization.None) -> void
+Nivara.Silk.SilkLlamaLoRATrainer.Options.Quantization.get -> Nivara.Silk.SilkWeightQuantization
+Nivara.Silk.SilkLlamaLoRATrainer.Options.Quantization.init -> void
 Nivara.Silk.SilkLlamaLoRATrainer.Options.Rank.get -> int
 Nivara.Silk.SilkLlamaLoRATrainer.Options.Rank.init -> void
 Nivara.Silk.SilkLlamaLoRATrainer.Options.RmsNormEps.get -> float
@@ -1350,6 +1352,7 @@ Nivara.Silk.SilkLlamaLoRATrainer.Options.Targets.get -> Nivara.Silk.SilkLlamaLoR
 Nivara.Silk.SilkLlamaLoRATrainer.Options.Targets.init -> void
 Nivara.Silk.SilkLlamaLoRATrainer.Options.VocabSize.get -> int
 Nivara.Silk.SilkLlamaLoRATrainer.Options.VocabSize.init -> void
+Nivara.Silk.SilkLlamaLoRATrainer.Quantization.get -> Nivara.Silk.SilkWeightQuantization
 Nivara.Silk.SilkLlamaLoRATrainer.SaveAdapterBundle(string! path, string! baseModelId, string! template) -> void
 Nivara.Silk.SilkLlamaLoRATrainer.SetLoraWeights(int layerIndex, Nivara.Silk.SilkLlamaLoRATarget target, float[]! aData, float[]! bData) -> void
 Nivara.Silk.SilkLlamaLoRATrainer.SilkLlamaLoRATrainer(Nivara.Silk.SilkRuntime! runtime, Nivara.Silk.SilkLlamaLoRATrainer.Options! options) -> void

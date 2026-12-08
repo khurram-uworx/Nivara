@@ -55,6 +55,7 @@ sealed record CliArgs
     public string TrainingCheckpointPath { get; init; } = "";
     public string ResumeFromTrainingCheckpoint { get; init; } = "";
     public string PerCaseOut { get; init; } = "";
+    public bool QuantInt8 { get; init; }
 
     static void ValidatePrecision(string mode, string precision, bool silk)
     {
@@ -104,6 +105,7 @@ sealed record CliArgs
         bool silk = false;
         string precision = "f32";
         bool precisionSet = false;
+        bool quantInt8 = false;
         string trainData = "";
         string valData = "";
         string testData = "";
@@ -165,6 +167,12 @@ sealed record CliArgs
                     break;
                 case "--silk":
                     silk = true;
+                    break;
+                case "--quant-int8":
+                    quantInt8 = true;
+                    break;
+                case "--no-quant-int8":
+                    quantInt8 = false;
                     break;
                 case "--precision" when i + 1 < args.Length:
                     precision = args[++i].ToLowerInvariant();
@@ -306,7 +314,8 @@ sealed record CliArgs
             BaseDate = baseDate,
             TrainingCheckpointPath = trainingCheckpointPath,
             ResumeFromTrainingCheckpoint = resumeFromTrainingCheckpoint,
-            PerCaseOut = perCaseOut
+            PerCaseOut = perCaseOut,
+            QuantInt8 = quantInt8
         };
     }
 
@@ -331,6 +340,7 @@ DistilBERT options:
   --model-dir     Path to model directory
   --save-path     Path to save/load fine-tuned model
   --silk          Use OpenCL/Silk path when supported
+  --quant-int8    Silk ft-lora: quantize frozen base projection weights to INT8 block-32 (explicit opt-in; env NIVARA_QUANT_INT8=1 also honored; may be slower on some iGPUs)
   --precision     f32|bf16|fp16|native (default: f32). qwen/smollm ft-*: native/bf16 = BF16 storage + F32 compute (recommended for native weights), f32 = full F32. fp16 rejected for qwen/smollm. DistilBERT: f32|bf16.
 
 LoRA SFT options:
@@ -1022,6 +1032,14 @@ static class Program
         Console.WriteLine($"MaxMemory (requested advisory budget, not measured): {(cli.MaxMemory > 0 ? cli.MaxMemory.ToString() + " bytes" : "unspecified")}");
         Console.WriteLine($"Eval integration: {(cli.Eval ? "enabled" : "disabled")}");
 
+        bool quantRequested = cli.QuantInt8 || string.Equals(Environment.GetEnvironmentVariable("NIVARA_QUANT_INT8"), "1", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(Environment.GetEnvironmentVariable("NIVARA_QUANT_INT8"), "true", StringComparison.OrdinalIgnoreCase);
+        if (quantRequested && !cli.Silk)
+        {
+            Console.Error.WriteLine("ERROR: --quant-int8 / NIVARA_QUANT_INT8 is supported only for --silk ft-lora in this path. No silent fallback to float or CPU quantization.");
+            return 1;
+        }
+
         if (cli.Silk)
         {
             return RunFtLoraSilk(cli, modelDir, trainData, valData, outDir);
@@ -1164,6 +1182,7 @@ static class Program
             Mode = "ft-lora",
             Backend = "cpu",
             Precision = resolvedPrecision,
+            Quantization = "None",
             Device = "cpu",
             Model = qwen ? "qwen2.5-0.5b-instruct" : "smollm",
             Template = cli.Template,
@@ -1258,6 +1277,7 @@ static class Program
                 throw new ArgumentOutOfRangeException(nameof(cli.MaxLen), $"MaxLen {cli.MaxLen} exceeds model MaxPositionEmbeddings {config.MaxPositionEmbeddings}.");
             var tensors = SafeTensorsLoader.Read<float>(Path.Combine(modelDir, "model.safetensors"));
             var targets = ParseSilkTargets(cli.Targets);
+            var quantization = cli.QuantInt8 ? SilkWeightQuantization.Int8Block32 : SilkWeightQuantization.None;
             using var trainer = new SilkLlamaLoRATrainer(runtime, new SilkLlamaLoRATrainer.Options(
                 VocabSize: config.VocabSize,
                 HiddenDim: config.HiddenSize,
@@ -1270,7 +1290,10 @@ static class Program
                 RopeTheta: config.RopeTheta,
                 Rank: cli.Rank,
                 Alpha: cli.Alpha,
-                Targets: targets));
+                Targets: targets,
+                Quantization: quantization));
+            var resolvedQuantization = trainer.Quantization.ToString();
+            Console.WriteLine($"Quantization: {resolvedQuantization} (explicit; base projection weights INT8 block-32 when enabled; may be slower on some iGPUs)");
             trainer.UploadBaseWeights(tensors);
 
             float initialValLoss = EvaluateSilk(trainer, valExamples);
@@ -1424,6 +1447,7 @@ static class Program
                 Mode = "ft-lora",
                 Backend = "silk",
                 Precision = resolvedPrecision,
+                Quantization = resolvedQuantization,
                 Device = deviceName,
                 Model = qwen ? "qwen2.5-0.5b-instruct" : "smollm",
                 Template = cli.Template,

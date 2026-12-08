@@ -24,6 +24,20 @@
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Nivara.Silk.SilkLlamaLoRATrainer.Options.#ctor(System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Single,System.Single,System.Int32,System.Single,Nivara.Silk.SilkLlamaLoRATarget,System.Int32)</Target>
+    <Left>lib/net11.0/Nivara.Extensions.dll</Left>
+    <Right>lib/net11.0/Nivara.Extensions.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Nivara.Silk.SilkLlamaLoRATrainer.Options.Deconstruct(System.Int32@,System.Int32@,System.Int32@,System.Int32@,System.Int32@,System.Int32@,System.Int32@,System.Single@,System.Single@,System.Int32@,System.Single@,Nivara.Silk.SilkLlamaLoRATarget@,System.Int32@)</Target>
+    <Left>lib/net11.0/Nivara.Extensions.dll</Left>
+    <Right>lib/net11.0/Nivara.Extensions.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
     <Target>M:Nivara.Silk.SilkLoraAdapterLoader.ValidateAndParse(Nivara.Silk.LoraSftAdapterBundle,System.Collections.Generic.IReadOnlyList{Nivara.Silk.SilkLoraAdapterLoader.ExpectedSlot})</Target>
     <Left>lib/net11.0/Nivara.Extensions.dll</Left>
     <Right>lib/net11.0/Nivara.Extensions.dll</Right>

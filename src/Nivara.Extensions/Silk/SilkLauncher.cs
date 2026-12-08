@@ -2229,6 +2229,35 @@ internal static class SilkLauncher
         GemmGrid(runtime, SilkKernels.GemmNtResidual, aRows, bCols);
     }
 
+    /// <summary><c>C[M,N] = A·Bᵀ</c> where B is INT8 block-32 quantized and stored row-major <c>[N,K]</c> ([in,out] physical layout).</summary>
+    public static void GemmNtInt8(SilkRuntime runtime, nint a, nint b, nint bscale, nint c, int aRows, int aCols, int bCols, int numBlocks)
+    {
+        runtime.SetBuffer(SilkKernels.GemmNtInt8, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmNtInt8, 1, b);
+        runtime.SetBuffer(SilkKernels.GemmNtInt8, 2, bscale);
+        runtime.SetBuffer(SilkKernels.GemmNtInt8, 3, c);
+        runtime.SetUInt32(SilkKernels.GemmNtInt8, 4, (uint)aRows);
+        runtime.SetUInt32(SilkKernels.GemmNtInt8, 5, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmNtInt8, 6, (uint)bCols);
+        runtime.SetUInt32(SilkKernels.GemmNtInt8, 7, (uint)numBlocks);
+        GemmGrid(runtime, SilkKernels.GemmNtInt8, aRows, bCols);
+    }
+
+    /// <summary><c>C[M,N] = A·Bᵀ + residual</c> where B is INT8 block-32 quantized and stored row-major <c>[N,K]</c>.</summary>
+    public static void GemmNtResidualInt8(SilkRuntime runtime, nint a, nint b, nint bscale, nint c, nint residual, int aRows, int aCols, int bCols, int numBlocks)
+    {
+        runtime.SetBuffer(SilkKernels.GemmNtResidualInt8, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmNtResidualInt8, 1, b);
+        runtime.SetBuffer(SilkKernels.GemmNtResidualInt8, 2, bscale);
+        runtime.SetBuffer(SilkKernels.GemmNtResidualInt8, 3, c);
+        runtime.SetBuffer(SilkKernels.GemmNtResidualInt8, 4, residual);
+        runtime.SetUInt32(SilkKernels.GemmNtResidualInt8, 5, (uint)aRows);
+        runtime.SetUInt32(SilkKernels.GemmNtResidualInt8, 6, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmNtResidualInt8, 7, (uint)bCols);
+        runtime.SetUInt32(SilkKernels.GemmNtResidualInt8, 8, (uint)numBlocks);
+        GemmGrid(runtime, SilkKernels.GemmNtResidualInt8, aRows, bCols);
+    }
+
     /// <summary><c>C[M,N] = Aᵀ·B</c> where A is stored row-major <c>[K,M]</c> — the transposed-A
     /// backward GEMM (<c>dW2 = hᵀ·dZ</c>, <c>dW1 = pooledᵀ·dH</c>).</summary>
     public static void GemmTn(SilkRuntime runtime, nint a, nint b, nint c, int aRows, int aCols, int bCols)
