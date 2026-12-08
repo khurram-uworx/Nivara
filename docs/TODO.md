@@ -83,3 +83,7 @@ Constraint (user/issue): expose all knobs, good or bad; implementation may not b
 - Public API change to `SilkLlamaLoRATrainer.Options` (defaulted record param) — needs PublicAPI/pack validation handling.
 - CPU ft-lora quant request: plan is to fail loudly (unsupported) to honor "no silent fallback".
 - INT8 may be slower on some iGPUs (known from issue) — documented, not blocked.
+
+## G1 decision (human confirmed)
+- User chose: "add that" (add missing INT8 kernels) rather than dequant-scratch-only.
+- Concrete: add GemmNtInt8 / GemmNtResidualInt8 kernels + launcher methods for backward base-weight dx path; keep explicit dequant-scratch for batched fused GemmSwiGlu/GemmSwiGluBackward (no batched INT8 SwiGLU kernel exists) — documented, no silent fallback.
