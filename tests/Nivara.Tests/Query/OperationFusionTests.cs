@@ -26,7 +26,7 @@ public sealed class OperationFusionTests
             ("Salary", NivaraColumn<int>.Create(new[] { 50000, 40000, 60000, 30000 })));
     }
 
-        static QueryPlan PlanFor(NivaraFrame frame, params IQueryOperation[] operations)
+    static QueryPlan PlanFor(NivaraFrame frame, params IQueryOperation[] operations)
     {
         var cols = new Dictionary<string, IColumn>(StringComparer.OrdinalIgnoreCase);
         foreach (var name in frame.ColumnNames)

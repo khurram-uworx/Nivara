@@ -92,69 +92,69 @@ internal static class ColumnExpressionRewriter
                 return expression;
 
             case BinaryExpression binary:
-            {
-                var left = Rewrite(binary.Left, columnReferenceRewriter, custom);
-                var right = Rewrite(binary.Right, columnReferenceRewriter, custom);
-                if (ReferenceEquals(left, binary.Left) && ReferenceEquals(right, binary.Right))
-                    return binary;
-                return new BinaryExpression(binary.Operator, left, right);
-            }
-
-            case ComparisonExpression comparison:
-            {
-                var left = Rewrite(comparison.Left, columnReferenceRewriter, custom);
-                var right = Rewrite(comparison.Right, columnReferenceRewriter, custom);
-                if (ReferenceEquals(left, comparison.Left) && ReferenceEquals(right, comparison.Right))
-                    return comparison;
-                return new ComparisonExpression(comparison.Operator, left, right);
-            }
-
-            case ScalarExpression scalar:
-            {
-                var column = Rewrite(scalar.Column, columnReferenceRewriter, custom);
-                if (ReferenceEquals(column, scalar.Column))
-                    return scalar;
-                return new ScalarExpression(scalar.Operator, column, scalar.Scalar);
-            }
-
-            case NotExpression notExpr:
-            {
-                var operand = Rewrite(notExpr.Operand, columnReferenceRewriter, custom);
-                if (ReferenceEquals(operand, notExpr.Operand))
-                    return notExpr;
-                return new NotExpression(operand);
-            }
-
-            case ConditionalExpression conditional:
-            {
-                var test = Rewrite(conditional.Test, columnReferenceRewriter, custom);
-                var trueValue = Rewrite(conditional.TrueValue, columnReferenceRewriter, custom);
-                var falseValue = Rewrite(conditional.FalseValue, columnReferenceRewriter, custom);
-                if (ReferenceEquals(test, conditional.Test)
-                    && ReferenceEquals(trueValue, conditional.TrueValue)
-                    && ReferenceEquals(falseValue, conditional.FalseValue))
                 {
-                    return conditional;
+                    var left = Rewrite(binary.Left, columnReferenceRewriter, custom);
+                    var right = Rewrite(binary.Right, columnReferenceRewriter, custom);
+                    if (ReferenceEquals(left, binary.Left) && ReferenceEquals(right, binary.Right))
+                        return binary;
+                    return new BinaryExpression(binary.Operator, left, right);
                 }
 
-                return new ConditionalExpression(test, trueValue, falseValue);
-            }
+            case ComparisonExpression comparison:
+                {
+                    var left = Rewrite(comparison.Left, columnReferenceRewriter, custom);
+                    var right = Rewrite(comparison.Right, columnReferenceRewriter, custom);
+                    if (ReferenceEquals(left, comparison.Left) && ReferenceEquals(right, comparison.Right))
+                        return comparison;
+                    return new ComparisonExpression(comparison.Operator, left, right);
+                }
+
+            case ScalarExpression scalar:
+                {
+                    var column = Rewrite(scalar.Column, columnReferenceRewriter, custom);
+                    if (ReferenceEquals(column, scalar.Column))
+                        return scalar;
+                    return new ScalarExpression(scalar.Operator, column, scalar.Scalar);
+                }
+
+            case NotExpression notExpr:
+                {
+                    var operand = Rewrite(notExpr.Operand, columnReferenceRewriter, custom);
+                    if (ReferenceEquals(operand, notExpr.Operand))
+                        return notExpr;
+                    return new NotExpression(operand);
+                }
+
+            case ConditionalExpression conditional:
+                {
+                    var test = Rewrite(conditional.Test, columnReferenceRewriter, custom);
+                    var trueValue = Rewrite(conditional.TrueValue, columnReferenceRewriter, custom);
+                    var falseValue = Rewrite(conditional.FalseValue, columnReferenceRewriter, custom);
+                    if (ReferenceEquals(test, conditional.Test)
+                        && ReferenceEquals(trueValue, conditional.TrueValue)
+                        && ReferenceEquals(falseValue, conditional.FalseValue))
+                    {
+                        return conditional;
+                    }
+
+                    return new ConditionalExpression(test, trueValue, falseValue);
+                }
 
             case IsNullExpression isNull:
-            {
-                var operand = Rewrite(isNull.Operand, columnReferenceRewriter, custom);
-                if (ReferenceEquals(operand, isNull.Operand))
-                    return isNull;
-                return new IsNullExpression(operand);
-            }
+                {
+                    var operand = Rewrite(isNull.Operand, columnReferenceRewriter, custom);
+                    if (ReferenceEquals(operand, isNull.Operand))
+                        return isNull;
+                    return new IsNullExpression(operand);
+                }
 
             case IsNotNullExpression isNotNull:
-            {
-                var operand = Rewrite(isNotNull.Operand, columnReferenceRewriter, custom);
-                if (ReferenceEquals(operand, isNotNull.Operand))
-                    return isNotNull;
-                return new IsNotNullExpression(operand);
-            }
+                {
+                    var operand = Rewrite(isNotNull.Operand, columnReferenceRewriter, custom);
+                    if (ReferenceEquals(operand, isNotNull.Operand))
+                        return isNotNull;
+                    return new IsNotNullExpression(operand);
+                }
 
             case WindowExpression window:
                 return RewriteWindow(window, columnReferenceRewriter, custom);
