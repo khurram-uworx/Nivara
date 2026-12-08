@@ -86,7 +86,7 @@ The harness compares two configurations on the same fixed eval set:
 | Configuration | Meaning |
 | --- | --- |
 | `base` | Base Qwen/SmolLM model, no adapter, greedy decode, worklog eval prompt template. |
-| `adapted` | Same base model + LoRA adapter bundle (`nivara-lora-sft-adapters-v1`) loaded, greedy decode. |
+| `adapted` | Same base model + canonical LoRA adapter artifact (`lora_adapter` v1) loaded, greedy decode. |
 
 Primary claim is **paired by dataset** (same cases, same order): report per-case success and aggregate delta. No statistical test is required for the 99-case synthetic showcase unless a larger real eval set is introduced later.
 
@@ -192,7 +192,7 @@ dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-eval `
   --model-dir samples/data/qwen2.5-0.5b-instruct `
   --test-data samples/data/worklog/test.jsonl `
   --template qwen --max-new-tokens 128 `
-  --adapter out/worklog-lora-qwen/lora_adapters.json `
+  --adapter out/worklog-lora-qwen/lora-adapter.nva `
   --out-dir out/worklog-eval-qwen
 ```
 
@@ -236,7 +236,7 @@ Do not run the full test suite unprompted.
 | Plan | `docs/plan/FINETUNING-EVALS.md` | Yes (this file) |
 | Eval report (JSON/MD) | `out/...` (local) or agreed `samples/`/`release/` path | Local by default; commit only as run-of-record with provenance |
 | Per-case JSONL (optional) | `out/...` | No (debug artifact) |
-| Adapter bundle | `out/worklog-lora-qwen/lora_adapters.json` (local) | No by default (large/generated; hash recorded in report) |
+| Adapter bundle | `out/worklog-lora-qwen/lora-adapter.nva` (local) | No by default (large/generated; hash recorded in report) |
 | Dataset + provenance | `samples/data/worklog/*` | Already committed |
 
 If a run-of-record report is committed, it must include: model id/dir, dataset provenance hash, eval count, template, decode settings, base/adapted case success + components, delta, adapter SHA256, command, timestamp, commit.

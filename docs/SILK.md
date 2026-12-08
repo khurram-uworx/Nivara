@@ -28,7 +28,7 @@ Short, scenario-oriented guide to the public Silk/OpenCL surface in `Nivara.Exte
 | Laya decision head | `SilkLayaHeadGpuRunner` / `ILayaGpuSession` seam (`Nivara.AI.GpuSeam` open delegates) as exposed | Use the public seam/session interfaces exposed by the model layer; check DECISION-MODELS/SILK-PARITY for training/inference boundaries. |
 | GPU text classifiers (F32, best-effort) | `GpuTextConvClassifier`, `GpuTextLinearClassifier`, `GpuTokenClassifier` | Public classifier APIs; F32 only; best-effort/documented limits (see matrix row and SILK.md §13b notes). |
 | DistilBERT sequence-classification training | `SilkDistilBertTrainer` | Public trainer; GPU/OpenCL required; best-effort/documented limits per matrix. |
-| Llama-family causal LM LoRA training (Qwen/SmolLM workflows) | `SilkLlamaLoRATrainer` (+ `LoraSftAdapterBundle` / loader helpers as applicable) | GPU/OpenCL required; shared `nivara-lora-sft-adapters-v1` bundle semantics; see LORA.md and matrix for certification boundaries. |
+| Llama-family causal LM LoRA training (Qwen/SmolLM workflows) | `SilkLlamaLoRATrainer` (+ `Nivara.AI.LoraAdapterIO`/`LoraAdapterBundle` canonical artifact) | GPU/OpenCL required; shared canonical `lora_adapter` v1 artifact semantics; see LORA.md and matrix for certification boundaries. |
 | ModernBERT head training | `SilkModernBertHeadTrainer` | Best-effort/documented limits; see matrix. |
 | Laya head training | `SilkLayaHeadTrainer` | Best-effort/documented limits; see matrix/DECISION-MODELS. |
 | TinyShakespeare training | `SilkTinyShakespeareTrainer` | F32 demo scope; best-effort/documented limits. |

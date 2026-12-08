@@ -51,7 +51,7 @@ A release-certified claim (per SILK-PARITY **Supported (release claim)**) requir
 ### Artifact format and interop (consistency)
 
 - **Canonical `lora_adapter` v1** (`Nivara.AI.LoraAdapterIO` / `LoraAdapterBundle`): single binary artifact format (envelope + manifest + raw tensor blocks) used by CPU and Silk trainers and consumed by CPU/Silk inference loaders for Qwen/SmolLM where supported. Loaders validate format/kind/version, rank/alpha/count/shapes/target expectations; invalid or mismatched artifacts fail fast.
-- Legacy JSON adapter formats (`nivara-lora-sft-adapters-v1`, `nivara-lora-adapter-v1`) are not read by the canonical loader; the canonical format is the supported contract.
+- Legacy JSON adapter formats (`nivara-lora-sft-adapters-v1`, `nivara-lora-adapter-v1`) are superseded; they are not read by the canonical loader. Use the canonical `lora_adapter` v1 artifact.
 
 ## End-to-end runbook
 
@@ -127,7 +127,7 @@ does not fall back to CPU.
 dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-eval ^
   --model-dir samples/data/qwen2.5-0.5b-instruct ^
   --test-data samples/data/worklog/test.jsonl ^
-  --adapter out/worklog-lora/lora_adapters.json --template qwen
+  --adapter out/worklog-lora/lora-adapter.nva --template qwen
 ```
 
 For Silk evaluation, add `--silk` (no CPU fallback):
@@ -136,7 +136,7 @@ For Silk evaluation, add `--silk` (no CPU fallback):
 dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-eval --silk ^
   --model-dir samples/data/qwen2.5-0.5b-instruct ^
   --test-data samples/data/worklog/test.jsonl ^
-  --adapter out/worklog-lora/lora-adapter.json --template qwen
+  --adapter out/worklog-lora/lora-adapter.nva --template qwen
 ```
 
 ### Generic SmolLM verification
@@ -189,8 +189,7 @@ dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-lora ^
   (`Nivara.AI.LoraAdapterIO` / `Nivara.AI.LoraAdapterBundle`), shared by CPU and Silk trainers/loaders.
   Binary envelope + manifest + raw tensor blocks (no JSON/base64 tensor payloads). Loaders validate
   rank/alpha/count/shapes/targets and fail fast on mismatch.
-- Legacy JSON formats (`nivara-lora-sft-adapters-v1`, `nivara-lora-adapter-v1`) are superseded by the
-  canonical artifact.
+- Legacy JSON formats (`nivara-lora-sft-adapters-v1`, `nivara-lora-adapter-v1`) are superseded; they are not read by the canonical loader. Use the canonical `lora_adapter` v1 artifact.
 
 ## Parity, evidence, and guardrails
 
