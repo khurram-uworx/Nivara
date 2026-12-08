@@ -1,5 +1,6 @@
 using Nivara.Samples;
 using NUnit.Framework;
+using System.Reflection;
 
 namespace Nivara.Tests.AutoDiff;
 
@@ -17,6 +18,7 @@ public class LlamaInt8QuantizationTests
         model.QuantizeWeightsToInt8();
 
         Assert.That(model.EmbedInt8, Is.Not.Null);
+        AssertProjectionInt8WeightsAttached(model);
 
         var q8Prefill = LastRowLogits(model.ForwardPrefill(prompt, CreateCache()));
         var q8Decode = LastRowLogits(model.ForwardCached(9, prompt.Length, CreateCache(prompt, model)));
@@ -74,6 +76,27 @@ public class LlamaInt8QuantizationTests
         }
         Assert.That(maxAbs, Is.LessThanOrEqualTo(tolerance),
             $"{label} max abs diff {maxAbs} exceeded tolerance {tolerance}");
+    }
+
+    static void AssertProjectionInt8WeightsAttached(LlamaForCausalLM<float, float> model)
+    {
+        var layersField = typeof(LlamaForCausalLM<float, float>).GetField("layers", BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.That(layersField, Is.Not.Null, "layers field");
+        var layers = (Array)layersField!.GetValue(model)!;
+        Assert.That(layers.Length, Is.GreaterThan(0));
+
+        for (int i = 0; i < layers.Length; i++)
+        {
+            var layer = layers.GetValue(i)!;
+            var attention = layer.GetType().GetProperty("Attention")!.GetValue(layer)!;
+            Assert.That(attention.GetType().GetProperty("QProjInt8")!.GetValue(attention), Is.Not.Null, $"layer {i} qProj");
+            Assert.That(attention.GetType().GetProperty("KProjInt8")!.GetValue(attention), Is.Not.Null, $"layer {i} kProj");
+            Assert.That(attention.GetType().GetProperty("VProjInt8")!.GetValue(attention), Is.Not.Null, $"layer {i} vProj");
+            Assert.That(attention.GetType().GetProperty("OProjInt8")!.GetValue(attention), Is.Not.Null, $"layer {i} oProj");
+            Assert.That(layer.GetType().GetProperty("GateProjInt8")!.GetValue(layer), Is.Not.Null, $"layer {i} gateProj");
+            Assert.That(layer.GetType().GetProperty("UpProjInt8")!.GetValue(layer), Is.Not.Null, $"layer {i} upProj");
+            Assert.That(layer.GetType().GetProperty("DownProjInt8")!.GetValue(layer), Is.Not.Null, $"layer {i} downProj");
+        }
     }
 }
 
