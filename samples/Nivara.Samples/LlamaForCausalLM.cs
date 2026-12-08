@@ -433,9 +433,8 @@ public class LlamaForCausalLM<TModel, TWeight> : Module<TModel>
         if (typeof(TWeight) == typeof(BFloat16))
         {
             var bspan = MemoryMarshal.Cast<TWeight, BFloat16>(span);
-            var f = new float[bspan.Length];
-            for (int i = 0; i < f.Length; i++) f[i] = (float)bspan[i];
-            var (w, s) = Int8Block32Quantizer.QuantizeFromCheckpoint(f, outF, inF);
+            var bits = MemoryMarshal.Cast<BFloat16, ushort>(bspan);
+            var (w, s) = Int8Block32Quantizer.QuantizeFromBf16(bits, outF, inF);
             return Int8Block32Quantizer.ToWeight(w, s, inF, outF);
         }
         return null;
@@ -456,9 +455,8 @@ public class LlamaForCausalLM<TModel, TWeight> : Module<TModel>
         if (typeof(TWeight) == typeof(BFloat16))
         {
             var bspan = MemoryMarshal.Cast<TWeight, BFloat16>(span);
-            var f = new float[bspan.Length];
-            for (int i = 0; i < f.Length; i++) f[i] = (float)bspan[i];
-            var (w, s) = Int8Block32Quantizer.QuantizeFromCheckpoint(f, vocab, hidden);
+            var bits = MemoryMarshal.Cast<BFloat16, ushort>(bspan);
+            var (w, s) = Int8Block32Quantizer.QuantizeFromBf16(bits, vocab, hidden);
             return Int8Block32Quantizer.ToWeight(w, s, hidden, vocab);
         }
         return null;
