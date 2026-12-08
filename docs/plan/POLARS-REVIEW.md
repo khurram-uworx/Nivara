@@ -2,7 +2,7 @@
 
 **Status:** architecture reference · **Scope:** the columnar engine (`src/Nivara`) · **Companion:** `docs/plan/POLARS-ROADMAP.md`
 
-**Reassessed 2026-10-23:** Phases 1–4 delivered on `main`; only Phase 5 (source generators) and post-roadmap items remain. Operator-level fusion (§5.1) is still an open scope decision.
+**Reassessed 2026-10-23:** Phases 1–4 delivered on `main`; only Phase 5 (source generators) and post-roadmap items remain. Operator-level fusion (issue #1301) is implemented as an optimizer rule fusing adjacent Select/Filter/Projection/Sort operators.
 
 This document records a specific lens for evaluating Nivara's columnar engine: **"What if Polars had been conceived in .NET instead of Rust?"** It is deliberately *not* "how close are we to a Polars port." A port copies a foreign architecture. A lens derives a native one.
 
