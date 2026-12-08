@@ -1273,11 +1273,13 @@ static class Program
                 Targets: targets));
             trainer.UploadBaseWeights(tensors);
 
-            float bestVal = EvaluateSilk(trainer, valExamples);
-            Console.WriteLine($"Initial val loss: {bestVal:F4}");
+            float initialValLoss = EvaluateSilk(trainer, valExamples);
+            float bestVal = initialValLoss;
+            Console.WriteLine($"Initial val loss: {initialValLoss:F4}");
             int bestEpoch = 0;
             string? adapterPath = null;
             var sw = System.Diagnostics.Stopwatch.StartNew();
+            var silkTrainLossPerEpoch = new List<float>();
             var silkValLossPerEpoch = new List<float>();
 
             for (int epoch = 1; epoch <= cli.Epochs; epoch++)
@@ -1295,6 +1297,7 @@ static class Program
                 }
                 epochLoss /= order.Length;
                 float valLoss = EvaluateSilk(trainer, valExamples);
+                silkTrainLossPerEpoch.Add(epochLoss);
                 silkValLossPerEpoch.Add(valLoss);
                 Console.WriteLine($"epoch {epoch} train_loss={epochLoss:F4} val_loss={valLoss:F4}");
                 if (valLoss <= bestVal)
@@ -1323,7 +1326,10 @@ static class Program
             }
             var silkLossCurve = new List<LoraSftEpochLoss>();
             for (int i = 0; i < silkValLossPerEpoch.Count; i++)
-                silkLossCurve.Add(new LoraSftEpochLoss(i + 1, null, silkValLossPerEpoch[i]));
+            {
+                float? trainLoss = i < silkTrainLossPerEpoch.Count ? silkTrainLossPerEpoch[i] : null;
+                silkLossCurve.Add(new LoraSftEpochLoss(i + 1, trainLoss, silkValLossPerEpoch[i]));
+            }
 
             string deviceName = runtime.DeviceDescription;
             WorklogEvalMetrics? baseMetrics = null;
@@ -1375,7 +1381,7 @@ static class Program
                         (baseMetrics, adaptedMetrics, evalDeltas) = EvaluateSilkWorklogGeneration(
                             cli, tokenizer, evalRowsForGeneration, stopIds, config.MaxPositionEmbeddings,
                             evalSession.ForwardPrefillArgmax, evalSession.ForwardCachedArgmax, evalSession.ResetCache,
-                            evalSession.LoadAdapterBundle, adapterPath);
+                            evalSession.LoadAdapterBundle, adapterPath, cli.PerCaseOut);
                     }
                 }
                 else
@@ -1406,7 +1412,7 @@ static class Program
                         (baseMetrics, adaptedMetrics, evalDeltas) = EvaluateSilkWorklogGeneration(
                             cli, tokenizer, evalRowsForGeneration, stopIds, config.MaxPositionEmbeddings,
                             evalSession.ForwardPrefillArgmax, evalSession.ForwardCachedArgmax, evalSession.ResetCache,
-                            evalSession.LoadAdapterBundle, adapterPath);
+                            evalSession.LoadAdapterBundle, adapterPath, cli.PerCaseOut);
                     }
                 }
                 evalSw.Stop();
@@ -1433,7 +1439,7 @@ static class Program
                 AdapterParams = silkTrainableParams,
                 TrainableParams = silkTrainableParams,
                 TotalParams = silkBaseParams + silkTrainableParams,
-                InitialValLoss = bestVal,
+                InitialValLoss = initialValLoss,
                 BestValLoss = bestVal,
                 BestEpoch = bestEpoch,
                 ElapsedMs = sw.ElapsedMilliseconds,
