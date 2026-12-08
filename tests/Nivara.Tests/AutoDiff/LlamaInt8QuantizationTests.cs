@@ -1,5 +1,6 @@
 using Nivara.Samples;
 using NUnit.Framework;
+using System.Numerics;
 using System.Reflection;
 
 namespace Nivara.Tests.AutoDiff;
@@ -10,6 +11,38 @@ public class LlamaInt8QuantizationTests
     public void QuantizeWeightsToInt8_SetsEmbeddingWeightAndKeepsPrefillDecodeClose()
     {
         var model = CreateTinyModel();
+        int[] prompt = [1, 3, 5, 7];
+
+        var f32Prefill = LastRowLogits(model.ForwardPrefill(prompt, CreateCache()));
+        var f32Decode = LastRowLogits(model.ForwardCached(9, prompt.Length, CreateCache(prompt, model)));
+
+        model.QuantizeWeightsToInt8();
+
+        Assert.That(model.EmbedInt8, Is.Not.Null);
+        AssertProjectionInt8WeightsAttached(model);
+
+        var q8Prefill = LastRowLogits(model.ForwardPrefill(prompt, CreateCache()));
+        var q8Decode = LastRowLogits(model.ForwardCached(9, prompt.Length, CreateCache(prompt, model)));
+
+        AssertMaxAbsDiff(f32Prefill, q8Prefill, tolerance: 0.35f, label: "prefill");
+        AssertMaxAbsDiff(f32Decode, q8Decode, tolerance: 0.35f, label: "decode");
+    }
+
+    [Test]
+    public void QuantizeWeightsToInt8_Bf16Weights_PrefillAndDecodeStayClose()
+    {
+        var model = new LlamaForCausalLM<float, BFloat16>(
+            vocabSize: 32,
+            hiddenSize: 16,
+            numHiddenLayers: 2,
+            numHeads: 4,
+            numKeyValueHeads: 2,
+            intermediateSize: 32,
+            rmsNormEps: 1e-5f,
+            maxPositionEmbeddings: 16,
+            ropeTheta: 10000f,
+            tieWordEmbeddings: true,
+            qkvBias: false);
         int[] prompt = [1, 3, 5, 7];
 
         var f32Prefill = LastRowLogits(model.ForwardPrefill(prompt, CreateCache()));
@@ -43,17 +76,19 @@ public class LlamaInt8QuantizationTests
             qkvBias: false);
     }
 
-    static LlamaKVCache<float> CreateCache(int[]? prefill = null, LlamaForCausalLM<float, float>? model = null)
+    static LlamaKVCache<float> CreateCache() => new(2, 8, initialCapacity: 16);
+
+    static LlamaKVCache<float> CreateCache(int[] prefill, LlamaForCausalLM<float, float> model)
     {
-        const int numLayers = 2;
-        const int kvWidth = 8; // numKeyValueHeads * (hiddenSize / numHeads)
-        var cache = new LlamaKVCache<float>(numLayers, kvWidth, initialCapacity: 16);
-        if (prefill != null)
-        {
-            Assert.That(model, Is.Not.Null);
-            // Seed cache with F32 prefill so decode comparison isolates the decode step.
-            model!.ForwardPrefill(prefill, cache);
-        }
+        var cache = CreateCache();
+        model.ForwardPrefill(prefill, cache);
+        return cache;
+    }
+
+    static LlamaKVCache<float> CreateCache(int[] prefill, LlamaForCausalLM<float, BFloat16> model)
+    {
+        var cache = CreateCache();
+        model.ForwardPrefill(prefill, cache);
         return cache;
     }
 
@@ -78,9 +113,10 @@ public class LlamaInt8QuantizationTests
             $"{label} max abs diff {maxAbs} exceeded tolerance {tolerance}");
     }
 
-    static void AssertProjectionInt8WeightsAttached(LlamaForCausalLM<float, float> model)
+    static void AssertProjectionInt8WeightsAttached<TWeight>(LlamaForCausalLM<float, TWeight> model)
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
-        var layersField = typeof(LlamaForCausalLM<float, float>).GetField("layers", BindingFlags.Instance | BindingFlags.NonPublic);
+        var layersField = typeof(LlamaForCausalLM<float, TWeight>).GetField("layers", BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.That(layersField, Is.Not.Null, "layers field");
         var layers = (Array)layersField!.GetValue(model)!;
         Assert.That(layers.Length, Is.GreaterThan(0));
