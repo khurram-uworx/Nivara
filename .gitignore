@@ -407,3 +407,5 @@ samples/data/nivarachat/**
 /lib/
 
 samples/data/embeddinggemma2/
+
+samples/data/hf-adapters/

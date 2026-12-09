@@ -636,6 +636,41 @@ in `docs/QWEN.md`.
 
 Uses: `LlamaForCausalLM<T>`, `LlamaLoader.Load`, `LlamaKVCache<T>`, `SafeTensorsLoader.Read<T>` (`Read<float>` fused BF16→F32 at load), `Gpt2BpeTokenizer` (Qwen Split-regex pretokenization), `QwenChatClient<T>` (`IChatClient`), `QwenChatTemplate` (byte-exact renderer), `QwenToolCallParser` (`<tool_call>` → `FunctionCallContent`), `FunctionInvokingChatClient` (MEAI tool loop), `AIFunctionFactory` (`GetWeather`).
 
+### PEFT Showcase (Silk-only): ecommerce extraction LoRA
+
+Silk-only NivaraChat showcase for consuming a Hugging Face PEFT LoRA adapter directly (no Python runtime, no conversion step).
+
+- Adapter: `Ionio-ai/Qwen2.5-0.5B-Instruct-Ecommerce-Extraction-LoRA` (PEFT LoRA, safetensors)
+- Base model: `Qwen/Qwen2.5-0.5B-Instruct` (must match the adapter base)
+- Task: schema-conditioned ecommerce query -> structured JSON extraction
+- Runtime: Silk/OpenCL required (`--silk`), no CPU fallback
+
+Download the base model and adapter into gitignored folders under `samples/data/`:
+
+```bash
+hf download Qwen/Qwen2.5-0.5B-Instruct config.json model.safetensors tokenizer.json tokenizer_config.json vocab.json merges.txt --local-dir samples/data/qwen2.5-0.5b-instruct
+hf download Ionio-ai/Qwen2.5-0.5B-Instruct-Ecommerce-Extraction-LoRA --local-dir samples/data/hf-adapters/ionio-ecommerce-extraction-lora
+```
+
+Run the showcase (greedy, Silk-only):
+
+```bash
+dotnet run -c Release --project samples/NivaraChat -- --qwen ecommerce-extract --silk --model-dir samples/data/qwen2.5-0.5b-instruct --adapter samples/data/hf-adapters/ionio-ecommerce-extraction-lora --text "men's Nike running shoes in red under $100"
+```
+
+Expected shape (values depend on model output):
+
+```json
+{"product_type":"running shoes","brand":"Nike","color":"red","price_max":100}
+```
+
+Notes:
+- `--adapter` accepts a canonical Nivara `.nva` adapter artifact or a Hugging Face PEFT adapter directory containing `adapter_config.json` + `adapter_model.safetensors`.
+- Supported PEFT subset: Llama-family LoRA, `bias=none`, supported projection targets (`q/k/v/o/gate/up/down`), safetensors weights. Unsupported configs fail loudly.
+- PyTorch `.bin` PEFT weights are not supported (convert to safetensors).
+- `--merge-adapter --silk` is not supported (clear error, no silent CPU fallback).
+- The selected model/adapter must match. NivaraChat does not guess or swap base models.
+
 ### LoRA-adapted Qwen (FT showcase touchpoint)
 
 Optional, additive demo path: load a LoRA adapter bundle produced by `NivaraFineTuning --mode ft-lora` into the in-process Qwen (or SmolLM) model and prompt it. This is a fine-tuning showcase touchpoint — it does not change or replace any RAG mode.
