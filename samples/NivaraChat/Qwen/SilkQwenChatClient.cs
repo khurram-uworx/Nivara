@@ -68,16 +68,6 @@ internal sealed class SilkQwenChatClient : CausalLmChatClientBase, IDisposable
         return Task.FromResult(new ChatResponse(responseMessage));
     }
 
-    public override async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
-        IEnumerable<ChatMessage> messages,
-        ChatOptions? options = null,
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
-    {
-        var ids = GenerateIds(messages, cancellationToken).ToList();
-        foreach (var id in ids)
-            yield return new ChatResponseUpdate(ChatRole.Assistant, tokenizer.Decode(new[] { id }));
-    }
-
     protected override string RenderPrompt(IEnumerable<ChatMessage> messages)
         => Nivara.Samples.QwenChatTemplate.Render(messages, addGenerationPrompt: true);
 
