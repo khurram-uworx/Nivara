@@ -611,7 +611,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     public void LoadAdapterBundle(string adapterPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(adapterPath);
-        var artifact = Nivara.AI.LoraAdapterIO.Load(adapterPath);
+        var artifact = Nivara.AI.LoraAdapterIO.LoadAuto(adapterPath);
 
         var targets = SilkLoraAdapterLoader.ParseTargets(artifact.Manifest.Targets);
         var expected = SilkLoraAdapterLoader.BuildExpectedSlots(targets, layers.Length, hiddenDim, qDim, kvDim, intermediateDim);
