@@ -34,20 +34,42 @@ public static class QwenMode
             return;
         }
 
-        if (options.Mode is not ("tools-weather" or "tools-nivara" or "chat" or "plain"))
+        if (options.Mode is not ("tools-weather" or "tools-nivara" or "chat" or "plain" or "ecommerce-extract"))
         {
-            Console.WriteLine("Usage: --qwen {tools-weather|tools-nivara|chat|plain} [--text \"...\"] [options]");
+            Console.WriteLine("Usage: --qwen {tools-weather|tools-nivara|chat|plain|ecommerce-extract} [--text \"...\"] [options]");
             PrintHelp();
             return;
         }
 
-        var modelDir = options.ModelDir ?? Path.Combine(GetRepoRoot(), "samples", "data", "qwen2.5-0.5b-instruct");
-        if (!File.Exists(Path.Combine(modelDir, "model.safetensors"))
-            || !File.Exists(Path.Combine(modelDir, "tokenizer.json")))
+        if (options.Mode == "ecommerce-extract")
         {
-            Console.WriteLine($"Qwen model files not found in '{modelDir}'. Download Qwen2.5-0.5B-Instruct first:");
-            Console.WriteLine("  hf download Qwen/Qwen2.5-0.5B-Instruct config.json model.safetensors tokenizer.json tokenizer_config.json vocab.json merges.txt generation_config.json special_tokens_map.json --local-dir samples/data/qwen2.5-0.5b-instruct");
-            return;
+            if (!options.UseSilk)
+            {
+                Console.Error.WriteLine("Error: --qwen ecommerce-extract is a Silk-only showcase. Add --silk.");
+                Environment.Exit(1);
+            }
+
+            if (string.IsNullOrWhiteSpace(options.AdapterPath))
+            {
+                Console.Error.WriteLine("Error: --qwen ecommerce-extract requires --adapter <peft-dir|.nva>.");
+                Environment.Exit(1);
+            }
+
+            if (string.IsNullOrWhiteSpace(options.Text))
+            {
+                Console.Error.WriteLine("Error: --qwen ecommerce-extract requires --text \"<e-commerce query>\".");
+                Environment.Exit(1);
+            }
+        }
+
+        var modelDir = options.ModelDir ?? Path.Combine(GetRepoRoot(), "samples", "data", "qwen2.5-0.5b-instruct");
+        var missing = MissingModelFiles(modelDir);
+        if (missing.Count > 0)
+        {
+            Console.Error.WriteLine($"Qwen model files not found in '{modelDir}'. Missing: {string.Join(", ", missing)}.");
+            Console.Error.WriteLine("Download the base model first, for example:");
+            Console.Error.WriteLine("  hf download Qwen/Qwen2.5-0.5B-Instruct config.json model.safetensors tokenizer.json tokenizer_config.json vocab.json merges.txt --local-dir samples/data/qwen2.5-0.5b-instruct");
+            Environment.Exit(1);
         }
 
         var config = LlamaConfig.FromJson(File.ReadAllText(Path.Combine(modelDir, "config.json")));
@@ -120,8 +142,8 @@ public static class QwenMode
             var nivaraModelsDir = Path.Combine(GetRepoRoot(), "samples", "data", "nivarachat");
             if (!File.Exists(Path.Combine(nivaraModelsDir, "sentiment_model.json")))
             {
-                Console.WriteLine($"Nivara models not found in '{nivaraModelsDir}'. Run --train first.");
-                return;
+                Console.Error.WriteLine($"Nivara models not found in '{nivaraModelsDir}'. Run --train first.");
+                Environment.Exit(1);
             }
             (nivaraSentimentModel, nivaraSentimentTok) = ModeHelpers.LoadSentimentModel(nivaraModelsDir);
             (nivaraEntityModel, nivaraEntityTok) = ModeHelpers.LoadEntityModel(nivaraModelsDir);
@@ -379,6 +401,39 @@ public static class QwenMode
         }
     }
 
+
+    static async Task RunEcommerceExtract(IChatClient client, string query, string? schemaOverride)
+    {
+        var schema = string.IsNullOrWhiteSpace(schemaOverride)
+            ? DefaultEcommerceSchema
+            : schemaOverride;
+        const string system = "You extract structured filters from e-commerce search queries.\nReturn only one valid JSON object, with no markdown or explanation.\nYour output must validate against the supplied JSON Schema: include every required key, preserve nesting, do not add keys, and keep arrays as arrays.\nFill values only when stated or clearly implied by the query. Use JSON null for a required scalar field whose value is not available in the query.\nPreserve the exact spelling and capitalization of every JSON key.";
+        var user = $"E-commerce query:\n{query}\n\nJSON Schema:\n{schema}";
+        var messages = new List<ChatMessage>
+        {
+            new(ChatRole.System, system),
+            new(ChatRole.User, user)
+        };
+
+        Console.WriteLine($"Query: {query}");
+        Console.Write("Extraction: ");
+        var sw = Stopwatch.StartNew();
+        int tokens = 0;
+        await foreach (var update in client.GetStreamingResponseAsync(messages))
+        {
+            if (update.Text is not null)
+            {
+                Console.Write(update.Text);
+                tokens++;
+            }
+        }
+        sw.Stop();
+        Console.WriteLine();
+        Console.WriteLine($"[{tokens} tokens in {sw.ElapsedMilliseconds} ms - {TokensPerSecond(tokens, sw.Elapsed)}]");
+    }
+
+    const string DefaultEcommerceSchema = "{\"type\":\"object\",\"properties\":{\"product_type\":{\"type\":[\"string\",\"null\"]},\"brand\":{\"type\":[\"string\",\"null\"]},\"color\":{\"type\":[\"string\",\"null\"]},\"price_max\":{\"type\":[\"number\",\"null\"]}},\"required\":[\"product_type\",\"brand\",\"color\",\"price_max\"],\"additionalProperties\":false}";
+
     static string TokensPerSecond(int tokens, TimeSpan elapsed)
     {
         if (tokens <= 0 || elapsed.TotalSeconds <= 0) return "0 tok/s";
@@ -430,6 +485,23 @@ public static class QwenMode
             throw;
         }
 
+        if (options.Mode == "ecommerce-extract")
+        {
+            using var client = new SilkQwenChatClient(
+                session,
+                tokenizer,
+                config,
+                maxNewTokens: options.MaxNewTokens,
+                temperature: options.Temperature,
+                topP: options.HasTopP ? options.TopP : null,
+                seed: options.Seed,
+                useKvCache: options.UseKvCache,
+                knownToolNames: null);
+
+            await RunEcommerceExtract(client, options.Text ?? string.Empty, options.Schema);
+            return;
+        }
+
         if (options.Mode == "tools-weather")
         {
             using var client = new SilkQwenChatClient(
@@ -452,8 +524,8 @@ public static class QwenMode
             var nivaraModelsDir = Path.Combine(GetRepoRoot(), "samples", "data", "nivarachat");
             if (!File.Exists(Path.Combine(nivaraModelsDir, "sentiment_model.json")))
             {
-                Console.WriteLine($"Nivara models not found in '{nivaraModelsDir}'. Run --train first.");
-                return;
+                Console.Error.WriteLine($"Nivara models not found in '{nivaraModelsDir}'. Run --train first.");
+                Environment.Exit(1);
             }
             var (sentimentModel, sentimentTok) = ModeHelpers.LoadSentimentModel(nivaraModelsDir);
             var (entityModel, entityTok) = ModeHelpers.LoadEntityModel(nivaraModelsDir);
@@ -520,6 +592,19 @@ public static class QwenMode
         }
     }
 
+    static List<string> MissingModelFiles(string modelDir)
+    {
+        var required = new[] { "model.safetensors", "tokenizer.json", "config.json", "vocab.json", "merges.txt" };
+        var missing = new List<string>();
+        foreach (var name in required)
+        {
+            if (!File.Exists(Path.Combine(modelDir, name)))
+                missing.Add(name);
+        }
+
+        return missing;
+    }
+
     static QwenOptions ParseArgs(string[] args)
     {
         var options = new QwenOptions();
@@ -533,6 +618,7 @@ public static class QwenMode
             else if (args[i] == "--kv-cache") options.UseKvCache = true;
             else if (args[i] == "--no-kv-cache") options.UseKvCache = false;
             else if (args[i] == "--text") options.Text = NextValue(args, ref i, "--text");
+            else if (args[i] == "--schema") options.Schema = NextValue(args, ref i, "--schema");
             else if (args[i] == "--nivara-tools") options.NivaraTools = NextValue(args, ref i, "--nivara-tools");
             else if (args[i] == "--silk") options.UseSilk = true;
             else if (args[i] == "--adapter") options.AdapterPath = NextValue(args, ref i, "--adapter");
@@ -550,6 +636,8 @@ public static class QwenMode
             }
         }
         options.Mode = args.Length > 0 ? args[0] : "";
+        if (options.Mode == "ecommerce-extract" && options.MaxNewTokens == 128)
+            options.MaxNewTokens = 256;
         return options;
     }
 
@@ -586,7 +674,7 @@ public static class QwenMode
     static void ApplyCpuAdapter<TWeight>(LlamaForCausalLM<float, TWeight> model, string adapterPath)
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
-        var artifact = Nivara.AI.LoraAdapterIO.Load(adapterPath);
+        var artifact = Nivara.AI.LoraAdapterIO.LoadAuto(adapterPath);
         var targets = ParseCpuTargets(artifact.Manifest.Targets);
         var adapters = model.AttachLora(targets, artifact.Manifest.Rank, artifact.Manifest.Alpha);
         Nivara.AI.LoraCpuApplier.Apply(adapters, artifact);
@@ -620,12 +708,15 @@ public static class QwenMode
             NivaraChat --qwen — native function calling with Qwen2.5-0.5B-Instruct (issue #382)
 
             Usage:
+              dotnet run --project samples/NivaraChat -- --qwen ecommerce-extract --silk --adapter <peft-dir> --text "men's Nike running shoes in red under $100"
               dotnet run --project samples/NivaraChat -- --qwen tools-weather [--text "prompt"]
               dotnet run --project samples/NivaraChat -- --qwen tools-nivara [--text "prompt"] [--nivara-tools sentiment,entities,validate]
               dotnet run --project samples/NivaraChat -- --qwen chat         [--text "prompt"]
               dotnet run --project samples/NivaraChat -- --qwen plain        [--text "prompt"]
 
             Sub-modes:
+              ecommerce-extract  Silk-only PEFT showcase: load a HF PEFT LoRA adapter and
+                             extract structured ecommerce filters as JSON (greedy, --silk required).
               tools-weather  Native <tool_call> → GetWeather → <tool_response> → final answer,
                              loop capped at 3 iterations
               tools-nivara   Native <tool_call> → Nivara tools (analyzeSentiment, extractEntities,
@@ -643,9 +734,10 @@ public static class QwenMode
               --no-kv-cache          Re-run the full forward per token (no cache)
               --text <string>        Single-shot prompt (skips REPL)
               --silk                 Use Silk/OpenCL backend for generation (plain/chat/tools)
-              --adapter <path>       Optional canonical LoRA adapter artifact to apply
-                                     (CPU and Silk paths; FT showcase touchpoint, not RAG-vs-FT)
+              --adapter <path>       LoRA adapter: canonical .nva artifact or Hugging Face PEFT
+                                     adapter directory (adapter_config.json + adapter_model.safetensors)
               --merge-adapter <path> Load adapter then merge into base weights (deployment path, CPU only)
+              --schema <json>        JSON Schema for ecommerce-extract (default: card example schema)
               -h, --help             Show this help
             """);
     }
@@ -662,6 +754,7 @@ public static class QwenMode
         public bool UseKvCache { get; set; } = true;
         public bool UseSilk { get; set; }
         public string? Text { get; set; }
+        public string? Schema { get; set; }
         public string? NivaraTools { get; set; }
         public string? AdapterPath { get; set; }
         public string? MergeAdapterPath { get; set; }
