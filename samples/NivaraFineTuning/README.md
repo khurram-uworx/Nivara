@@ -122,7 +122,9 @@ The LoRA track includes a before/after evaluation harness for the deterministic 
 
 Canonical commands (baseline `ft-eval`, `ft-lora`, base-vs-adapted `ft-eval`), report reading (JSON/MD summary + component/delta + provenance), and honest limits are documented in [LORA-TUNING.md](LORA-TUNING.md#evaluation-harness-qwen-worklog-lora).
 
-Limits (summary): synthetic deterministic worklog split, greedy decode, domain-specific (not general tool-calling), base prompt-sensitivity is part of baseline, slow/human-run. Do not publish x%/y% before/after numbers without a run-of-record artifact with provenance; do not mix CPU and Silk numbers in one claim without labeling backend (`--silk` has no CPU fallback).
+Measured run-of-record (2026-12-09, Silk iGPU, Qwen2.5-0.5B, 99-case worklog eval, post-#1749/#1757): **0/99 (0.0%) -> 96/99 (97.0%)** case success (+97.0 pp; valid_structure 0/99 -> 99/99). Single-machine/device evidence, not a general tool-calling claim — see [LORA-TUNING.md](LORA-TUNING.md#measured-run-of-record-2026-12-09-silk-igpu) for config, loss curve, caveats, and provenance. The committed adapter from that run is `release/vCurrent/ft-eval-runofrecord/run/02-lora-train-eval/lora-adapter.nva` (use with `--mode ft-eval --adapter <path> --template qwen --model-dir samples/data/qwen2.5-0.5b-instruct`; see LORA-TUNING.md for exact commands).
+
+Limits (summary): synthetic deterministic worklog split, greedy decode, domain-specific (not general tool-calling), base prompt-sensitivity is part of baseline, slow/human-run. Do not publish before/after numbers without a run-of-record artifact with provenance; do not mix CPU and Silk numbers in one claim without labeling backend (`--silk` has no CPU fallback).
 
 ## Precision (LoRA ft-* modes)
 

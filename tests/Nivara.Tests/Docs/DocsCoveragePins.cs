@@ -157,6 +157,8 @@ internal static class DocsCoveragePins
     /// samples/NivaraInference/README.md model-details row links docs/EMBEDDINGS.md (+1), and
     /// docs/SILK-PARITY.md embeddinggemma2 CLI row cites samples/NivaraInference/README.md,
     /// docs/SILK.md, and docs/SILK-PARITY-EVIDENCE.md (+3).
+    /// +1 for #1675 post-#1749/#1757 LoRA run-of-record refresh: README/LORA-TUNING add
+    /// measured 2026-12-09 run-of-record cross-links and committed adapter artifact path.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 780;
+    internal const int ExpectedDocumentReferenceCount = 781;
 }

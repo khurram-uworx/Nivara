@@ -55,8 +55,6 @@ A release-certified claim (per SILK-PARITY **Supported (release claim)**) requir
 
 ## End-to-end runbook
 
-## End-to-end runbook
-
 ### Prerequisites
 
 - .NET 11 SDK (repo-pinned; see `Directory.Build.props` / csproj files).
