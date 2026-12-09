@@ -1,0 +1,126 @@
+using Nivara.AI;
+using Nivara.IO;
+using NUnit.Framework;
+using System.Text.Json;
+
+namespace Nivara.Tests.AutoDiff;
+
+[TestFixture]
+public class LoraAdapterIOAutoLoadTests
+{
+    [Test]
+    public void LoadAuto_CanonicalArtifactFile_LoadsArtifact()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "adapter.nva");
+            SaveMinimalCanonicalArtifact(path);
+
+            var artifact = LoraAdapterIO.LoadAuto(path);
+
+            Assert.That(artifact.Manifest.BaseModelId, Is.EqualTo("base/model"));
+            Assert.That(artifact.Manifest.Rank, Is.EqualTo(2));
+            Assert.That(artifact.Manifest.Alpha, Is.EqualTo(4f));
+            Assert.That(artifact.Slots.Count, Is.EqualTo(1));
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void LoadAuto_PeftDirectory_LoadsArtifact()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            WritePeftAdapter(dir);
+
+            var artifact = LoraAdapterIO.LoadAuto(dir);
+
+            Assert.That(artifact.Manifest.BaseModelId, Is.EqualTo("Qwen/Qwen2.5-0.5B-Instruct"));
+            Assert.That(artifact.Manifest.Rank, Is.EqualTo(2));
+            Assert.That(artifact.Manifest.Alpha, Is.EqualTo(4f));
+            Assert.That(artifact.Manifest.Targets, Is.EqualTo(new[] { "q" }));
+            Assert.That(artifact.Slots.Single().A, Is.EqualTo(new float[] { 1, 5, 2, 6, 3, 7, 4, 8 }));
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void LoadAuto_PeftConfigFile_LoadsArtifact()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            WritePeftAdapter(dir);
+            var configPath = Path.Combine(dir, "adapter_config.json");
+
+            var artifact = LoraAdapterIO.LoadAuto(configPath);
+
+            Assert.That(artifact.Manifest.Rank, Is.EqualTo(2));
+            Assert.That(artifact.Slots.Count, Is.EqualTo(1));
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void LoadAuto_MissingPath_ThrowsActionableFileNotFound()
+    {
+        var missing = Path.Combine(Path.GetTempPath(), "nivara-missing-adapter-" + Guid.NewGuid().ToString("N"));
+
+        var ex = Assert.Throws<FileNotFoundException>(() => LoraAdapterIO.LoadAuto(missing));
+
+        Assert.That(ex!.Message, Does.Contain("canonical Nivara adapter artifact"));
+        Assert.That(ex.Message, Does.Contain("adapter_config.json"));
+        Assert.That(ex.Message, Does.Contain("adapter_model.safetensors"));
+    }
+
+    static void SaveMinimalCanonicalArtifact(string path)
+    {
+        LoraAdapterIO.Save(
+            path,
+            "base/model",
+            rank: 2,
+            alpha: 4f,
+            targets: new[] { "q" },
+            slots: new[]
+            {
+                new LoraAdapterSlotData(0, 0, "q", 4, 3,
+                    new float[] { 1, 5, 2, 6, 3, 7, 4, 8 },
+                    new float[] { 1, 3, 5, 2, 4, 6 })
+            });
+    }
+
+    static void WritePeftAdapter(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "adapter_config.json"),
+            JsonSerializer.Serialize(new
+            {
+                peft_type = "LORA",
+                r = 2,
+                lora_alpha = 4,
+                bias = "none",
+                base_model_name_or_path = "Qwen/Qwen2.5-0.5B-Instruct",
+                target_modules = new[] { "q_proj" }
+            }));
+
+        SafeTensorsWriter.Write(Path.Combine(dir, "adapter_model.safetensors"), new Dictionary<string, (float[] Data, int[] Shape)>
+        {
+            ["base_model.model.model.layers.0.self_attn.q_proj.lora_A.weight"] = (new float[] { 1, 2, 3, 4, 5, 6, 7, 8 }, new[] { 2, 4 }),
+            ["base_model.model.model.layers.0.self_attn.q_proj.lora_B.weight"] = (new float[] { 1, 2, 3, 4, 5, 6 }, new[] { 3, 2 }),
+        });
+    }
+
+    static string MakeTempDir()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "nivara-lora-auto-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+
+    static void TryDelete(string dir)
+    {
+        try { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); } catch { }
+    }
+}
