@@ -2669,6 +2669,30 @@ static Nivara.AI.LoraAdapterSlotData.operator ==(Nivara.AI.LoraAdapterSlotData? 
 static Nivara.AI.LoraCpuApplier.Apply<TModel, TWeight>(System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>!>! adapters, Nivara.AI.LoraAdapterArtifact! artifact, string? expectedBaseModelId = null, System.Collections.Generic.IReadOnlyList<string!>? expectedTargets = null) -> void
 static Nivara.AI.LoraCpuApplier.Apply<TModel, TWeight>(System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>!>! adapters, string! artifactPath, string? expectedBaseModelId = null, System.Collections.Generic.IReadOnlyList<string!>? expectedTargets = null) -> Nivara.AI.LoraAdapterArtifact!
 static Nivara.AI.LoraCpuApplier.MergeAll<TModel, TWeight>(System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>!>! adapters) -> void
+Nivara.AI.PeftLoraAdapterConfig
+Nivara.AI.PeftLoraAdapterConfig.Alpha.get -> float?
+Nivara.AI.PeftLoraAdapterConfig.Alpha.set -> void
+Nivara.AI.PeftLoraAdapterConfig.BaseModelNameOrPath.get -> string?
+Nivara.AI.PeftLoraAdapterConfig.BaseModelNameOrPath.set -> void
+Nivara.AI.PeftLoraAdapterConfig.Bias.get -> string?
+Nivara.AI.PeftLoraAdapterConfig.Bias.set -> void
+Nivara.AI.PeftLoraAdapterConfig.LoraAlpha.get -> float?
+Nivara.AI.PeftLoraAdapterConfig.LoraAlpha.set -> void
+Nivara.AI.PeftLoraAdapterConfig.ModulesToSave.get -> System.Collections.Generic.List<string!>?
+Nivara.AI.PeftLoraAdapterConfig.ModulesToSave.set -> void
+Nivara.AI.PeftLoraAdapterConfig.PeftLoraAdapterConfig() -> void
+Nivara.AI.PeftLoraAdapterConfig.PeftType.get -> string?
+Nivara.AI.PeftLoraAdapterConfig.PeftType.set -> void
+Nivara.AI.PeftLoraAdapterConfig.Rank.get -> int?
+Nivara.AI.PeftLoraAdapterConfig.Rank.set -> void
+Nivara.AI.PeftLoraAdapterConfig.TargetModules.get -> System.Collections.Generic.List<string!>?
+Nivara.AI.PeftLoraAdapterConfig.TargetModules.set -> void
+Nivara.AI.PeftLoraAdapterConfig.TaskType.get -> string?
+Nivara.AI.PeftLoraAdapterConfig.TaskType.set -> void
+Nivara.AI.PeftLoraAdapterIO
+static Nivara.AI.PeftLoraAdapterIO.Load(string! adapterDirectory) -> Nivara.AI.LoraAdapterArtifact!
+static Nivara.AI.PeftLoraAdapterIO.Load(string! configPath, string! weightsPath) -> Nivara.AI.LoraAdapterArtifact!
+static Nivara.AI.PeftLoraAdapterIO.Save(Nivara.AI.LoraAdapterArtifact! artifact, string! adapterDirectory) -> void
 Nivara.AI.NivaraVectorDataExtensions
 Nivara.AI.NullEmbeddingRowPolicy
 Nivara.AI.NullEmbeddingRowPolicy.Skip = 0 -> Nivara.AI.NullEmbeddingRowPolicy
