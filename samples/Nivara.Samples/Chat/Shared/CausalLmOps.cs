@@ -13,4 +13,7 @@ internal readonly record struct CausalLmOps(
     Func<int, bool> IsStopToken,
     int VocabSize,
     int EosTokenId,
-    int MaxSequenceLength);
+    int MaxSequenceLength,
+    Func<int[], int>? PrefillArgmax = null,
+    Func<int, int, int>? CachedArgmax = null,
+    Func<int[], int>? LastLogitsArgmax = null);
