@@ -154,11 +154,13 @@ public static class SmollmMode
         }
 
         var modelDir = options.ModelDir ?? Path.Combine(GetRepoRoot(), "samples", "data", "smollm-135m");
-        if (!File.Exists(Path.Combine(modelDir, "model.safetensors")))
+        var missing = MissingModelFiles(modelDir);
+        if (missing.Count > 0)
         {
-            Console.WriteLine($"Model files not found in '{modelDir}'. Download SmolLM-135M-Instruct first:");
-            Console.WriteLine("  hf download HuggingFaceTB/SmolLM-135M-Instruct config.json model.safetensors tokenizer.json tokenizer_config.json vocab.json merges.txt generation_config.json special_tokens_map.json --local-dir samples/data/smollm-135m");
-            return;
+            Console.Error.WriteLine($"SmolLM model files not found in '{modelDir}'. Missing: {string.Join(", ", missing)}.");
+            Console.Error.WriteLine("Download SmolLM-135M-Instruct first:");
+            Console.Error.WriteLine("  hf download HuggingFaceTB/SmolLM-135M-Instruct config.json model.safetensors tokenizer.json tokenizer_config.json vocab.json merges.txt --local-dir samples/data/smollm-135m");
+            Environment.Exit(1);
         }
 
         var config = LlamaConfig.FromJson(File.ReadAllText(Path.Combine(modelDir, "config.json")));
@@ -179,6 +181,19 @@ public static class SmollmMode
             await Run(config, tokenizer, modelDir, options);
         loadSw.Stop();
         Console.WriteLine($"Model ready in {loadSw.ElapsedMilliseconds} ms.");
+    }
+
+    static List<string> MissingModelFiles(string modelDir)
+    {
+        var required = new[] { "model.safetensors", "tokenizer.json", "config.json", "vocab.json", "merges.txt" };
+        var missing = new List<string>();
+        foreach (var name in required)
+        {
+            if (!File.Exists(Path.Combine(modelDir, name)))
+                missing.Add(name);
+        }
+
+        return missing;
     }
 
     static async Task Run(
@@ -350,7 +365,7 @@ public static class SmollmMode
     static void ApplyCpuAdapter<TWeight>(LlamaForCausalLM<float, TWeight> model, string adapterPath)
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
-        var artifact = Nivara.AI.LoraAdapterIO.Load(adapterPath);
+        var artifact = Nivara.AI.LoraAdapterIO.LoadAuto(adapterPath);
         var targets = ParseCpuTargets(artifact.Manifest.Targets);
         var adapters = model.AttachLora(targets, artifact.Manifest.Rank, artifact.Manifest.Alpha);
         Nivara.AI.LoraCpuApplier.Apply(adapters, artifact);

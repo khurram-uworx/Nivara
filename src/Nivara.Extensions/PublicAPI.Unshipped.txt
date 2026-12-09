@@ -2698,3 +2698,4 @@ Nivara.AI.NullEmbeddingRowPolicy
 Nivara.AI.NullEmbeddingRowPolicy.Skip = 0 -> Nivara.AI.NullEmbeddingRowPolicy
 Nivara.AI.NullEmbeddingRowPolicy.Throw = 1 -> Nivara.AI.NullEmbeddingRowPolicy
 static Nivara.AI.NivaraVectorDataExtensions.UpsertEmbeddingFrameAsync<TKey, TRecord>(this Microsoft.Extensions.VectorData.VectorStoreCollection<TKey, TRecord!>! collection, Nivara.NivaraFrame! frame, System.Func<int, TRecord!>! recordFactory, string! embeddingColumnName = "Embedding", int? dimension = null, Nivara.AI.NullEmbeddingRowPolicy nullRowPolicy = Nivara.AI.NullEmbeddingRowPolicy.Skip, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+static Nivara.AI.LoraAdapterIO.LoadAuto(string! path) -> Nivara.AI.LoraAdapterArtifact!

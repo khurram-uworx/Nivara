@@ -111,6 +111,41 @@ public static class LoraAdapterIO
     }
 
     /// <summary>
+    /// Loads a LoRA adapter from a canonical Nivara <c>.nva</c> artifact or a Hugging Face PEFT adapter directory.
+    /// </summary>
+    /// <param name="path">Path to a canonical <c>.nva</c> adapter file, a PEFT adapter directory
+    /// (<c>adapter_config.json</c> + <c>adapter_model.safetensors</c>), or a PEFT <c>adapter_config.json</c> file.</param>
+    /// <returns>The loaded adapter artifact.</returns>
+    /// <exception cref="FileNotFoundException">The path does not exist.</exception>
+    /// <exception cref="DirectoryNotFoundException">A PEFT adapter directory was expected but not found.</exception>
+    /// <exception cref="InvalidOperationException">The adapter format is invalid or unsupported.</exception>
+    public static LoraAdapterArtifact LoadAuto(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        if (Directory.Exists(path))
+            return PeftLoraAdapterIO.Load(path);
+
+        if (File.Exists(path))
+        {
+            if (string.Equals(Path.GetFileName(path), "adapter_config.json", StringComparison.OrdinalIgnoreCase))
+            {
+                var dir = Path.GetDirectoryName(path);
+                if (string.IsNullOrEmpty(dir))
+                    dir = ".";
+                return PeftLoraAdapterIO.Load(path, Path.Combine(dir, "adapter_model.safetensors"));
+            }
+
+            return Load(path);
+        }
+
+        throw new FileNotFoundException(
+            $"LoRA adapter not found: '{path}'. Expected a canonical Nivara adapter artifact (.nva) " +
+            "or a Hugging Face PEFT adapter directory containing adapter_config.json and adapter_model.safetensors.",
+            path);
+    }
+
+    /// <summary>
     /// Loads a canonical LoRA adapter artifact and decodes slot tensors.
     /// </summary>
     /// <param name="path">Artifact file path.</param>
