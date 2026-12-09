@@ -66,7 +66,7 @@ Follow with eval:
 dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-eval \
   --model-dir samples/data/smollm-135m-instruct \
   --test-data samples/data/worklog/test.jsonl \
-  --adapter out/worklog-lora-smollm/lora-adapter.json --template smollm
+  --adapter out/worklog-lora-smollm/lora-adapter.nva --template smollm
 ```
 
 ## Evaluation harness (Qwen worklog LoRA)
@@ -109,7 +109,7 @@ dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-lora \
   --out-dir out/worklog-lora-qwen
 ```
 
-The CPU ft-lora path saves the adapter bundle as `lora_adapters.json` in the output dir (the Silk ft-lora path saves `lora-adapter.json`). The report records the actual adapter path and SHA256.
+Both CPU and Silk `ft-lora` paths save the canonical adapter artifact as `lora-adapter.nva` in the output dir. The report records the actual adapter path and SHA256.
 
 3. **Before/after eval (base vs adapted, same fixed eval set):**
 
@@ -118,7 +118,7 @@ dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-eval \
   --model-dir samples/data/qwen2.5-0.5b-instruct \
   --test-data samples/data/worklog/test.jsonl \
   --template qwen --max-new-tokens 128 \
-  --adapter out/worklog-lora-qwen/lora_adapters.json \
+  --adapter out/worklog-lora-qwen/lora-adapter.nva \
   --out-dir out/worklog-eval-qwen
 ```
 
@@ -129,7 +129,7 @@ dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-eval --sil
   --model-dir samples/data/qwen2.5-0.5b-instruct \
   --test-data samples/data/worklog/test.jsonl \
   --template qwen --max-new-tokens 128 \
-  --adapter out/worklog-lora-qwen/lora-adapter.json \
+  --adapter out/worklog-lora-qwen/lora-adapter.nva \
   --out-dir out/worklog-eval-qwen-silk
 ```
 

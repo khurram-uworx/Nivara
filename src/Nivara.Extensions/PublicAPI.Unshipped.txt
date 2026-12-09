@@ -1300,6 +1300,7 @@ Nivara.Silk.SilkLlamaLoRATrainer.BackwardTransformerBlocks(int seqLen) -> void
 Nivara.Silk.SilkLlamaLoRATrainer.Dispose() -> void
 Nivara.Silk.SilkLlamaLoRATrainer.DownloadLoraGrads(int layerIndex, Nivara.Silk.SilkLlamaLoRATarget target) -> (float[]! GradA, float[]! GradB)
 Nivara.Silk.SilkLlamaLoRATrainer.DownloadLoraWeights(int layerIndex, Nivara.Silk.SilkLlamaLoRATarget target) -> (float[]! A, float[]! B)
+Nivara.Silk.SilkLlamaLoRATrainer.EvaluatePromptMaskedCrossEntropyLoss(int[]! inputIds, int[]! labels) -> (float Loss, int ValidCount)
 Nivara.Silk.SilkLlamaLoRATrainer.Forward(int[]! tokenIds) -> float[]!
 Nivara.Silk.SilkLlamaLoRATrainer.ForwardLastLogits(int[]! tokenIds) -> float[]!
 Nivara.Silk.SilkLlamaLoRATrainer.LayerWeights

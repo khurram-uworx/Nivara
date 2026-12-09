@@ -50,14 +50,12 @@ DistilBERT track (core improvements in `src/Nivara`):
 - Shared `DistilBertForSequenceClassification<T>` promoted to `Nivara.Samples`.
 - No token-type embeddings for DistilBERT (`includeTokenTypeEmbedding: false`).
 
-LoRA track (core additions in `src/Nivara`):
+LoRA track (core additions in `src/Nivara` / `src/Nivara.Extensions`):
 
 - `LoRALinear<T>` / `LoRALinear<TModel, TWeight>`: frozen base, Kaiming A / zero B,
   merge, adapter-only gradients.
-- `LoraAdapterSerializer` (`nivara-lora-adapter-v1`): single-adapter save/load with
-  rank/alpha/base-model/targets/shape validation.
-- Multi-adapter SFT bundle (`nivara-lora-sft-adapters-v1`) shared by CPU and Silk
-  trainers, with shape/rank/count validation on load.
+- `Nivara.AI.LoraAdapterIO` + `Nivara.AI.LoraAdapterBundle` (`kind=lora_adapter`, version 1): canonical binary adapter artifact (Nivara envelope + manifest + raw tensor blocks, CRC32C-checked; no base64/JSON). Shared by CPU and Silk paths with rank/alpha/targets/slot/shape/count validation on load.
+- `Nivara.AI.LoraCpuApplier`: CPU apply/merge for attached `LoRALinear<TModel,TWeight>` adapters.
 
 ## Key Nivara APIs exercised
 

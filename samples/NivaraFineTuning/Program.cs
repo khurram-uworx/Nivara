@@ -1203,7 +1203,7 @@ static class Program
             BestEpoch = result.BestEpoch,
             ElapsedMs = result.ElapsedMs,
             AdapterPath = result.AdapterPath,
-            AdapterFormat = result.AdapterPath is null ? null : "nivara-lora-sft-adapters-v1",
+            AdapterFormat = result.AdapterPath is null ? null : $"{Nivara.AI.LoraAdapterIO.FormatName}/{Nivara.AI.LoraAdapterIO.Kind}-v{Nivara.AI.LoraAdapterIO.Version}",
             AdapterSha256 = LoraSftRunReport.Sha256File(result.AdapterPath),
             MemoryBudgetBytes = cli.MaxMemory > 0 ? cli.MaxMemory : null,
             MemoryBudgetMode = cli.MaxMemory > 0 ? "advisory" : "unspecified",
@@ -1327,7 +1327,7 @@ static class Program
                 {
                     bestVal = valLoss;
                     bestEpoch = epoch;
-                    adapterPath = Path.Combine(outDir, "lora-adapter.json");
+                    adapterPath = Path.Combine(outDir, "lora-adapter.nva");
                     trainer.SaveAdapterBundle(adapterPath, qwen ? "qwen2.5-0.5b-instruct" : "smollm-135m-instruct", cli.Template);
                 }
             }
@@ -1468,7 +1468,7 @@ static class Program
                 BestEpoch = bestEpoch,
                 ElapsedMs = sw.ElapsedMilliseconds,
                 AdapterPath = adapterPath,
-                AdapterFormat = adapterPath is null ? null : "nivara-lora-sft-adapters-v1",
+                AdapterFormat = adapterPath is null ? null : $"{Nivara.AI.LoraAdapterIO.FormatName}/{Nivara.AI.LoraAdapterIO.Kind}-v{Nivara.AI.LoraAdapterIO.Version}",
                 AdapterSha256 = LoraSftRunReport.Sha256File(adapterPath),
                 MemoryBudgetBytes = cli.MaxMemory > 0 ? cli.MaxMemory : null,
                 MemoryBudgetMode = cli.MaxMemory > 0 ? "advisory" : "unspecified",
@@ -1507,8 +1507,7 @@ static class Program
         for (int i = 0; i < examples.Count; i++)
         {
             var ex = examples[i];
-            trainer.Forward(ex.InputIds);
-            var (loss, _) = trainer.BackwardPromptMaskedCrossEntropy(ex.Labels, ex.InputIds.Length);
+            var (loss, _) = trainer.EvaluatePromptMaskedCrossEntropyLoss(ex.InputIds, ex.Labels);
             sum += loss;
         }
         return sum / examples.Count;
@@ -1699,7 +1698,7 @@ static class Program
             TrainExamples = 0,
             ValExamples = testRows.Count,
             AdapterPath = string.IsNullOrWhiteSpace(cli.AdapterPath) ? null : cli.AdapterPath,
-            AdapterFormat = string.IsNullOrWhiteSpace(cli.AdapterPath) ? null : "nivara-lora-sft-adapters-v1",
+            AdapterFormat = string.IsNullOrWhiteSpace(cli.AdapterPath) ? null : $"{Nivara.AI.LoraAdapterIO.FormatName}/{Nivara.AI.LoraAdapterIO.Kind}-v{Nivara.AI.LoraAdapterIO.Version}",
             AdapterSha256 = LoraSftRunReport.Sha256File(string.IsNullOrWhiteSpace(cli.AdapterPath) ? null : cli.AdapterPath),
             MemoryBudgetBytes = cli.MaxMemory > 0 ? cli.MaxMemory : null,
             MemoryBudgetMode = cli.MaxMemory > 0 ? "advisory" : "unspecified",
@@ -1860,7 +1859,7 @@ static class Program
             TrainExamples = 0,
             ValExamples = testRows.Count,
             AdapterPath = string.IsNullOrWhiteSpace(cli.AdapterPath) ? null : cli.AdapterPath,
-            AdapterFormat = string.IsNullOrWhiteSpace(cli.AdapterPath) ? null : "nivara-lora-sft-adapters-v1",
+            AdapterFormat = string.IsNullOrWhiteSpace(cli.AdapterPath) ? null : $"{Nivara.AI.LoraAdapterIO.FormatName}/{Nivara.AI.LoraAdapterIO.Kind}-v{Nivara.AI.LoraAdapterIO.Version}",
             AdapterSha256 = LoraSftRunReport.Sha256File(string.IsNullOrWhiteSpace(cli.AdapterPath) ? null : cli.AdapterPath),
             MemoryBudgetBytes = cli.MaxMemory > 0 ? cli.MaxMemory : null,
             MemoryBudgetMode = cli.MaxMemory > 0 ? "advisory" : "unspecified",

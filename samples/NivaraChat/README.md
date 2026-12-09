@@ -645,13 +645,13 @@ Optional, additive demo path: load a LoRA adapter bundle produced by `NivaraFine
 dotnet run --project samples/NivaraFineTuning -- --mode ft-lora --model-dir samples/data/qwen2.5-0.5b-instruct --train-data samples/data/worklog/train.jsonl --val-data samples/data/worklog/test.jsonl --template qwen --epochs 1 --max-examples 4 --max-len 128 --rank 4 --alpha 8 --lr 2e-4 --out-dir /tmp/qwen-lora
 
 # Consume it in NivaraChat (CPU or Silk; Silk requires OpenCL)
-dotnet run --project samples/NivaraChat -- --qwen plain --text "Log time for ticket 123, 4 hours today" --adapter /tmp/qwen-lora/lora-adapter.json
-dotnet run --project samples/NivaraChat -- --qwen plain --silk --text "Log time for ticket 123, 4 hours today" --adapter /tmp/qwen-lora/lora-adapter.json
-dotnet run --project samples/NivaraChat -- --smollm plain --text "Log time for ticket 123, 4 hours today" --adapter /tmp/qwen-lora/lora-adapter.json
+dotnet run --project samples/NivaraChat -- --qwen plain --text "Log time for ticket 123, 4 hours today" --adapter /tmp/qwen-lora/lora-adapter.nva
+dotnet run --project samples/NivaraChat -- --qwen plain --silk --text "Log time for ticket 123, 4 hours today" --adapter /tmp/qwen-lora/lora-adapter.nva
+dotnet run --project samples/NivaraChat -- --smollm plain --text "Log time for ticket 123, 4 hours today" --adapter /tmp/qwen-lora/lora-adapter.nva
 ```
 
 Notes:
-- Adapter bundle format: `nivara-lora-sft-adapters-v1` (rank/alpha/targets/template/baseModelId metadata + base64 A/B matrices). Rank, alpha, and targets are read from the bundle header.
+- Adapter bundle format: canonical Nivara `lora_adapter` v1 binary artifact (`.nva`; Nivara envelope + manifest + raw tensor blocks, CRC32C-checked). Rank, alpha, targets, template, and baseModelId metadata are validated by `Nivara.AI.LoraAdapterIO` on load.
 - Silk Qwen/SmolLM inference supports `--adapter <path>` for bundle consumption. `--merge-adapter --silk` is **not supported** and errors clearly (no silent CPU fallback).
 - `--merge-adapter <path>` (CPU path) loads the adapter then calls `MergeAllAdapters()` to bake LoRA weights into base projections (deployment path).
 - Release certification / claim boundary: see `docs/LORA.md` (Release certification / claim boundary). Current status is implemented/best-effort; real-checkpoint release-certified parity beyond recorded evidence is not claimed.

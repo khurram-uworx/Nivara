@@ -296,7 +296,7 @@ public static class WorklogLoraSftTrainer
         if (options.SaveAdapter && !string.IsNullOrWhiteSpace(options.OutputDir))
         {
             Directory.CreateDirectory(options.OutputDir!);
-            adapterPath = Path.Combine(options.OutputDir!, "lora_adapters.json");
+            adapterPath = Path.Combine(options.OutputDir!, "lora-adapter.nva");
             SaveAdapters(adapters, adapterPath, options);
             Console.WriteLine($"Saved adapters to {adapterPath}");
         }

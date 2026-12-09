@@ -689,6 +689,81 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
     }
 
     /// <summary>
+    /// Runs the forward pass and computes prompt-masked cross-entropy loss without backward/gradient side effects.
+    /// </summary>
+    /// <param name="inputIds">Token ids for the sequence.</param>
+    /// <param name="labels">Per-token labels aligned to <paramref name="inputIds"/>; use -100 for masked positions.</param>
+    /// <returns>The averaged loss over valid labels and the valid label count.</returns>
+    public (float Loss, int ValidCount) EvaluatePromptMaskedCrossEntropyLoss(int[] inputIds, int[] labels)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(inputIds);
+        ArgumentNullException.ThrowIfNull(labels);
+        int seqLen = inputIds.Length;
+        if (seqLen <= 0 || seqLen > options.MaxSeqLen) throw new ArgumentOutOfRangeException(nameof(inputIds));
+        if (labels.Length < seqLen) throw new ArgumentException("labels too short.", nameof(labels));
+
+        ForwardDevice(inputIds, seqLen);
+        return ComputePromptMaskedCrossEntropyLoss(labels, seqLen);
+    }
+
+    (float Loss, int ValidCount) ComputePromptMaskedCrossEntropyLoss(int[] labels, int seqLen)
+    {
+        int valid = 0;
+        for (int i = 0; i < seqLen; i++)
+            if (labels[i] != -100) valid++;
+        if (valid == 0) throw new ArgumentException("No valid labels (all -100).", nameof(labels));
+
+        runtime.Upload(targetIdsBuf, labels.AsSpan(0, seqLen));
+        SilkLauncher.Fill(runtime, ceRowMaxBuf, float.NegativeInfinity, seqLen);
+        SilkLauncher.Fill(runtime, ceRowSumBuf, 0f, seqLen);
+        SilkLauncher.Fill(runtime, ceRowLossBuf, 0f, seqLen);
+
+        int vocab = options.VocabSize;
+        int hidden = options.HiddenDim;
+
+        // Pass 1: global max/sumexp over vocab chunks (online merge).
+        for (int vStart = 0; vStart < vocab; vStart += effectiveChunkVocab)
+        {
+            int chunkSize = Math.Min(effectiveChunkVocab, vocab - vStart);
+            nint tokEmbChunk = runtime.CreateSubview(tokEmb, vStart * hidden, chunkSize * hidden, readOnly: true);
+            try
+            {
+                SilkLauncher.GemmNt(runtime, normedBuf, tokEmbChunk, logitsChunkBuf, seqLen, hidden, chunkSize);
+                SilkLauncher.ChunkedCrossEntropyMaxSumExp(runtime, logitsChunkBuf, targetIdsBuf, ceRowMaxBuf, ceRowSumBuf, seqLen, chunkSize, -100);
+            }
+            finally
+            {
+                runtime.Release(tokEmbChunk);
+            }
+        }
+
+        // Pass 2: loss-only (no dLogits, no dNormed, no RMSNorm backward).
+        for (int vStart = 0; vStart < vocab; vStart += effectiveChunkVocab)
+        {
+            int chunkSize = Math.Min(effectiveChunkVocab, vocab - vStart);
+            nint tokEmbChunk = runtime.CreateSubview(tokEmb, vStart * hidden, chunkSize * hidden, readOnly: true);
+            try
+            {
+                SilkLauncher.GemmNt(runtime, normedBuf, tokEmbChunk, logitsChunkBuf, seqLen, hidden, chunkSize);
+                SilkLauncher.ChunkedCrossEntropyLossChunk(runtime, logitsChunkBuf, targetIdsBuf,
+                    ceRowMaxBuf, ceRowSumBuf, ceRowLossBuf, seqLen, vStart, chunkSize, -100);
+            }
+            finally
+            {
+                runtime.Release(tokEmbChunk);
+            }
+        }
+
+        var rowLoss = runtime.Download(ceRowLossBuf, seqLen);
+        float loss = 0f;
+        for (int i = 0; i < seqLen; i++)
+            loss += rowLoss[i];
+        loss /= valid;
+        return (loss, valid);
+    }
+
+    /// <summary>
     /// Executes zero lora gradients.
     /// </summary>
     public void ZeroLoraGradients()

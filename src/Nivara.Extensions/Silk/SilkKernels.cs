@@ -248,6 +248,7 @@ internal static class SilkKernels
     public const string SoftmaxCrossEntropyBackward = "softmax_cross_entropy_backward";
     public const string ChunkedCrossEntropyMaxSumExp = "chunked_cross_entropy_max_sumexp";
     public const string ChunkedCrossEntropyBackwardChunk = "chunked_cross_entropy_backward_chunk";
+    public const string ChunkedCrossEntropyLossChunk = "chunked_cross_entropy_loss_chunk";
     public const string Scale = "scale";
     public const string Mul = "mul";
     public const string AddScaled = "add_scaled";
@@ -286,6 +287,7 @@ internal static class SilkKernels
         SoftmaxCrossEntropyBackward,
         ChunkedCrossEntropyMaxSumExp,
         ChunkedCrossEntropyBackwardChunk,
+        ChunkedCrossEntropyLossChunk,
         Scale,
         Mul,
         AddScaled,
@@ -4161,6 +4163,41 @@ internal static class SilkKernels
 
             if (labelInChunk == 1)
                 rowLoss[i] = -(logitsChunk[base + labelOffset] - mx - log(sum));
+        }
+
+        /* Chunked cross-entropy loss-only pass 2: accumulates per-row loss for the chunk
+           containing the label using finalized global max/sumexp. Unlike the backward-chunk
+           kernel, this does not write dZ/dLogits and does no softmax-gradient work. Caller
+           initializes rowMax/rowSumExp via pass 1 and rowLoss to 0 before the first chunk.
+           One work item per sample row. */
+        __kernel void chunked_cross_entropy_loss_chunk(
+            __global const float* logitsChunk,
+            __global const int* labels,
+            __global const float* rowMax,
+            __global const float* rowSumExp,
+            __global float* rowLoss,
+            const uint n,
+            const uint chunkStart,
+            const uint chunkSize,
+            const int ignoreIndex)
+        {
+            uint i = get_global_id(0);
+            if (i >= n) return;
+            int label = labels[i];
+            if (label == ignoreIndex)
+            {
+                rowLoss[i] = 0.0f;
+                return;
+            }
+
+            int labelInChunk = (label >= (int)chunkStart && label < (int)(chunkStart + chunkSize)) ? 1 : 0;
+            if (labelInChunk == 0) return;
+
+            uint base = i * chunkSize;
+            uint labelOffset = (uint)(label - (int)chunkStart);
+            float mx = rowMax[i];
+            float sum = rowSumExp[i];
+            rowLoss[i] = -(logitsChunk[base + labelOffset] - mx - log(sum));
         }
 
         /* dW[oc, ic, kh, kw] = sum over (n, oh, ow) of dA[n, oc, oh, ow] * X[n, ic, ih, iw],
