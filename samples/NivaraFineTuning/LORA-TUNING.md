@@ -157,41 +157,57 @@ Verify flag names against `--help` before publishing; if flags differ from this 
 - **Silk is a separate backend.** `--silk` requires OpenCL and has no CPU fallback. Do not mix CPU and Silk numbers in one before/after claim without labeling backend.
 - **No x%/y% claims without evidence.** Do not publish before/after numbers without a run-of-record artifact that includes provenance.
 
-### Measured run-of-record (2026-12-07, Silk iGPU)
+### Measured run-of-record (2026-12-09, Silk iGPU)
 
-Measured on Intel(R) Graphics (OpenCL driver 32.0.101.8826, Intel(R) Corporation), Windows, .NET 11.0.3, Release, Silk backend with `--precision native` (BF16 storage + F32 compute). Model: Qwen2.5-0.5B-Instruct (`samples/data/qwen2.5-0.5b-instruct`, 494,032,768 base params). Dataset: deterministic worklog split (`train.jsonl` 351 / `test.jsonl` 99, provenance hash `45ee448e...5b29a6d`). Greedy decode, `maxNewTokens=128`, seed 42. Source: `release/vCurrent/ft-eval-runofrecord/` (PASS; reports/per-case/summary committed, adapter JSON committed separately, SHA256 `f4a46e9f...`).
+Measured on Intel(R) Graphics (OpenCL driver 32.0.101.8826, Intel(R) Corporation), Windows, .NET 11.0.3, Release, Silk backend with `--precision native` (BF16 storage + F32 compute). Model: Qwen2.5-0.5B-Instruct (`samples/data/qwen2.5-0.5b-instruct`, 494,032,768 base params). Dataset: deterministic worklog split (`train.jsonl` 351 / `test.jsonl` 99, provenance hash `45ee448e...5b29a6d`). Greedy decode, `maxNewTokens=128`, seed 42, rank 8, alpha 16, targets `q,v`, maxLen 256, 3 epochs. Source: `release/vCurrent/ft-eval-runofrecord/` (PASS, commit `6a545596`); reports/per-case JSONL/summary included, adapter `lora-adapter.nva` committed (SHA256 `7522dff1...a9e2d6`).
+
+This run supersedes the 2026-12-07 Silk iGPU record (same machine/dataset/config), which measured 0/99 -> 0/99 with degenerate adapted outputs before the #1749 training fix and the #1757 canonical adapter-format migration.
 
 **Time/effort (sequential, one machine):**
 
 | Step | Config | Wall time | Notes |
 | --- | --- | ---: | --- |
-| Baseline eval (`ft-eval`, base only) | 99 cases, maxNewTokens 128 | 304 s (~5.1 min) | ~3.1 s/example incl. model load |
-| LoRA training (`ft-lora --silk`) | 351 train / 99 val, 3 epochs, maxLen 256, rank 8, alpha 16, targets q,v | 4378 s (~73.0 min) | 1053 train steps; ~4.16 s/step incl. epoch val-loss eval |
-| Integrated base-vs-adapted eval | 99x2 generations, greedy, maxNewTokens 128 | 1930 s (~32.2 min) | ~9.7 s/generation |
-| **Total (baseline + train + eval)** | sequential, no reruns | **~110 min (~1h 50m)** | excludes preflight/build/smoke |
+| Baseline eval (`ft-eval`, base only) | 99 cases, maxNewTokens 128 | 292 s (~4.9 min) | ~3.0 s/example incl. model load |
+| LoRA training (`ft-lora --silk`) | 351 train / 99 val, 3 epochs, maxLen 256, rank 8, alpha 16, targets q,v | 4322 s (~72.0 min) | incl. epoch val-loss eval; best epoch 3 |
+| Integrated base-vs-adapted eval | 99x2 generations, greedy, maxNewTokens 128 | 1003 s (~16.7 min) | ~5.1 s/generation |
+| **Total (baseline + train + eval)** | sequential, no reruns | **~94 min (~1h 34m)** | excludes preflight/build/smoke |
 
 **Training loss (measured):**
 
 | Epoch | Train loss | Val loss |
 | ---: | ---: | ---: |
-| initial | - | 18.2411 |
-| 1 | 6.1951 | 0.8736 |
-| 2 | 0.3272 | 0.0428 |
-| 3 | 0.02525 | 0.01271 (best) |
+| initial | - | 1.8900 |
+| 1 | 0.4551 | 0.08857 |
+| 2 | 0.04272 | 0.005607 |
+| 3 | 0.004415 | 0.002641 (best) |
 
 **Case-success (measured, headline):**
 
 | Config | Case success | Valid structure | Ticket | Hours | Date | Multi-ticket | Clarification | Convention |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Base (no adapter) | 0/99 (0.0%) | 0/99 | 0/99 | 0/99 | 0/99 | 0/12 | 0/10 | 0/36 |
-| LoRA-adapted | 0/99 (0.0%) | 0/99 | 0/99 | 0/99 | 0/99 | 0/12 | 0/10 | 0/36 |
-| Delta | 0.0 pp | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
+| LoRA-adapted | 96/99 (97.0%) | 99/99 | 87/99 | 86/99 | 87/99 | 9/12 | 10/10 | 35/36 |
+| Delta | +97.0 pp | +100.0% | +87.9% | +86.9% | +87.9% | +75.0% | +100.0% | +97.2% |
 
-**Caveats.** This is a provenance-backed run-of-record, but **not a positive quality claim**. Training loss collapsed sharply, yet generation case success remained 0% -> 0% and adapted outputs were degenerate/repetitive (no valid `LogTime` tool-call/clarification structure; `valid_structure` 0/99, `missing_tool_call`). The loss/eval mismatch needs follow-up investigation (training-vs-eval prompt/rendering, decode/generation path, adapter application at eval, objective/label masking, or similar) before publishing a before/after improvement claim. Timing is a single AC-session iGPU measurement (no run-to-run variance study); expect machine/thermal/driver variance.
+**Caveats.** This is a provenance-backed run-of-record showing a clear domain-adaptation lift on the deterministic worklog eval (0/99 -> 96/99 case success) after #1749/#1757. It is **not a general tool-calling claim**. The 3 failures are case 0 (multi-ticket, dropped one of two expected calls), case 65 (multi-ticket, dropped one of two expected calls), and case 71 (multi-ticket, wrong hours on one call: expected `OPS-19:4:2026-07-12 | UI-77:4:2026-07-12`, predicted `OPS-19:2:2026-07-12 | UI-77:4:2026-07-12`). Timing is a single AC-session iGPU measurement (no run-to-run variance study); expect machine/thermal/driver variance. Results are scoped to this synthetic schema/model/template/decoding/backend; reproduce via the commands above and the committed report fields (provenance hash, command line, adapter SHA256).
 
-### Adapter format
+### Adapter format and how to use it
 
 Saved as a canonical `lora_adapter` v1 binary artifact (`.nva`) containing manifest + raw A/B tensor blocks (rank/alpha/targets/template/baseModelId metadata). Loaded with shape/rank/count/target validation via `Nivara.AI.LoraAdapterIO`. Both CPU and Silk (`--silk`) paths share this artifact contract, and each `ft-lora`/`ft-eval` run writes a structured JSON report (`ft-lora-report.json` / `ft-eval-report.json`) with device, params, losses, elapsed, adapter path + SHA256, and D2a parity status.
+
+The committed run-of-record adapter is `release/vCurrent/ft-eval-runofrecord/run/02-lora-train-eval/lora-adapter.nva` (SHA256 `7522dff1...a9e2d6`; base `qwen2.5-0.5b-instruct`, rank 8, alpha 16, targets `q,v`, template `qwen`). Use it against the matching base model + template:
+
+```bash
+# Evaluate base vs adapted on the worklog eval set (Silk/iGPU; drop --silk for CPU)
+dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-eval --silk \
+  --model-dir samples/data/qwen2.5-0.5b-instruct \
+  --test-data samples/data/worklog/test.jsonl \
+  --template qwen --max-new-tokens 128 \
+  --adapter release/vCurrent/ft-eval-runofrecord/run/02-lora-train-eval/lora-adapter.nva \
+  --out-dir out/worklog-eval-qwen-ror
+```
+
+For interactive use, load the same adapter in NivaraChat (CPU: `--adapter <path>` / `--merge-adapter <path>`; Silk inference: `--adapter <path>` only, `--merge-adapter --silk` is not supported and errors clearly). Rank/alpha/targets are read from the adapter manifest; the loader validates shape/rank/count/targets and fails fast on mismatch.
 
 ### Defaults / memory guard
 

@@ -1,0 +1,3 @@
+UTC=2026-12-09T06:30:56.0207831Z
+CWD=E:\khurram-uworx\Nivara
+dotnet run -c Release --no-build --project samples/NivaraFineTuning/NivaraFineTuning.csproj -- --mode ft-eval --model-dir samples/data/qwen2.5-0.5b-instruct --test-data samples/data/worklog/test.jsonl --template qwen --max-new-tokens 128 --silk --precision native --per-case-out E:\khurram-uworx\Nivara\release\vCurrent\ft-eval-runofrecord\run\01-baseline-eval\eval-cases.jsonl --out-dir E:\khurram-uworx\Nivara\release\vCurrent\ft-eval-runofrecord\run\01-baseline-eval
