@@ -10,6 +10,7 @@ behavioral/domain-adaptation scenario (worklog -> structured `LogTime`).
 
 - **CPU reference path:** implemented and tested (unit tests + trainer tests).
 - **Silk/iGPU path:** implemented (`SilkLlamaLoRATrainer`) for training and evaluation on Qwen2.5-0.5B-Instruct and SmolLM-135M-Instruct workflows (per this guide), with canonical `lora_adapter` artifact semantics (`Nivara.AI.LoraAdapterIO`).
+- **PEFT interop:** import/export of Hugging Face PEFT LoRA adapters (`adapter_config.json` + `adapter_model.safetensors`) for supported Llama-family targets via `Nivara.AI.PeftLoraAdapterIO` (converts to/from the canonical `lora_adapter` artifact). See [PEFT (Hugging Face) adapter interop](#peft-hugging-face-adapter-interop).
 - **Silk `ft-eval`:** `--mode ft-eval --silk` evaluates Qwen/SmolLM causal-LM LoRA adapters on Silk/OpenCL with base-vs-adapted reporting; missing OpenCL/device errors clearly with **no silent CPU fallback**.
 - **Silk `ft-lora`:** `--mode ft-lora --silk` runs Silk training; reports include loss/val-loss and generation-eval parity reporting with the CPU path (see release certification section below).
 - **NivaraChat (Qwen/SmolLM, Silk):** `--adapter <path>` loads a canonical LoRA adapter artifact into Silk inference sessions; `--merge-adapter --silk` is **not supported** and errors clearly (no silent CPU fallback). CPU paths support `--adapter` and `--merge-adapter`.
@@ -188,6 +189,61 @@ dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-lora ^
   Binary envelope + manifest + raw tensor blocks (no JSON/base64 tensor payloads). Loaders validate
   rank/alpha/count/shapes/targets and fail fast on mismatch.
 - Legacy JSON formats (`nivara-lora-sft-adapters-v1`, `nivara-lora-adapter-v1`) are superseded; they are not read by the canonical loader. Use the canonical `lora_adapter` v1 artifact.
+
+## PEFT (Hugging Face) adapter interop
+
+Nivara can import (and export) the common Hugging Face PEFT LoRA adapter layout for supported
+Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
+
+- Input/export files: `adapter_config.json` + `adapter_model.safetensors` (same directory). `adapter_model.bin` is not supported.
+
+**Supported subset (fail-fast):**
+
+- `peft_type`: `LORA` (or absent). `bias`: `none` (or absent). `modules_to_save` must be empty/absent.
+- Required config fields: `r` (> 0), `lora_alpha` (or `alpha`, > 0, finite), `target_modules`.
+- Target modules (Llama-family): `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`
+  (canonical `q/k/v/o/gate/up/down` also accepted). Unknown/ambiguous targets are rejected.
+- Tensor keys (Llama-family PEFT): `...layers.{L}.{self_attn|mlp}.{proj}.lora_{A|B}.weight`.
+  Layers must be contiguous starting at 0; every selected target must be present per layer; extra/unmapped
+  LoRA tensors are rejected (no silent partial load).
+- Dtypes readable by `Nivara.IO.SafeTensorsReader` (F32/F16/BF16); imported tensors are stored as float32 in the canonical artifact.
+
+**Mapping / orientation:**
+
+- PEFT A is `[r, in]` and PEFT B is `[out, r]` (delta follows the PEFT LoRA convention). Nivara stores
+  A as `[in, r]` and B as `[r, out]` (`delta = (alpha/r) * x @ A @ B`). Import transposes both; export
+  transposes back.
+- Slot order is deterministic: layer ascending, then `q, k, v, o, gate, up, down` filtered to selected targets
+  (matches `LlamaForCausalLM.AttachLora` / Silk expected slots).
+
+**CPU apply (imported artifact):**
+
+    // using Nivara.AI;
+    var artifact = PeftLoraAdapterIO.Load(adapterDirectory);
+    // adapters must match artifact slot order/count/shapes (e.g. from model.AttachLora).
+    LoraCpuApplier.Apply(adapters, artifact);
+
+**Import PEFT -> canonical Nivara artifact (`.nva`):**
+
+    var artifact = PeftLoraAdapterIO.Load(adapterDirectory);
+    LoraAdapterIO.Save(
+        "lora-adapter.nva",
+        artifact.Manifest.BaseModelId ?? "unknown",
+        artifact.Manifest.Rank,
+        artifact.Manifest.Alpha,
+        artifact.Manifest.Targets ?? [],
+        artifact.Slots.ToList());
+
+**Silk:** load the imported canonical artifact through the existing Silk adapter load path (the artifact
+validates against `SilkLoraAdapterLoader` expected slots; `SilkLlamaLoRATrainer`/runner bundle loaders
+consume canonical `LoraAdapterArtifact`s). Silk `--merge-adapter --silk` remains unsupported (clear error).
+
+**Export (canonical -> PEFT):**
+
+    PeftLoraAdapterIO.Save(artifact, outputDirectory); // writes adapter_config.json + adapter_model.safetensors
+
+Unsupported/out of scope: `.bin` weights, non-Llama key layouts, bias/modules-to-save, rank-pattern/adapter
+composition features, and NivaraInference adapter CLI flags.
 
 ## Parity, evidence, and guardrails
 
