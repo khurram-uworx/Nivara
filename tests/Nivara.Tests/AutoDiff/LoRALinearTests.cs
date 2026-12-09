@@ -1,5 +1,8 @@
+using Nivara;
+using Nivara.AI;
 using Nivara.AutoDiff;
 using Nivara.AutoDiff.Nn;
+using Nivara.AutoDiff.Operations;
 using Nivara.AutoDiff.Serialization;
 using Nivara.AutoDiff.Utilities;
 using Nivara.Samples;
@@ -165,7 +168,7 @@ public class LoRALinearTests
     }
 
     [Test]
-    public void LoRALinear_AdapterSerializer_RoundTrip_IdenticalLogitsOnFreshBase()
+    public void LoRALinear_CanonicalAdapter_RoundTrip_IdenticalLogitsOnFreshBase()
     {
         const int inF = 4, outF = 3, r = 2;
         float[] weightData = new float[outF * inF];
@@ -174,13 +177,13 @@ public class LoRALinearTests
         using var source = MakeLoRALinear(weightData, inF, outF, r, alpha: 4f);
         SetAdapterValues(source.A, source.B, inF, outF, r);
 
-        var path = Path.Combine(Path.GetTempPath(), $"lora_adapter_{Guid.NewGuid()}.json");
+        var path = Path.Combine(Path.GetTempPath(), $"lora_adapter_{Guid.NewGuid()}.nva");
         try
         {
-            LoraAdapterSerializer.Save(source, path, "qwen2.5-0.5b-instruct", new[] { "q_proj" });
+            SaveSingleAdapter(source, path, "qwen2.5-0.5b-instruct", "q");
 
             using var fresh = MakeLoRALinear(weightData, inF, outF, r, alpha: 4f);
-            LoraAdapterSerializer.Load(fresh, path, "qwen2.5-0.5b-instruct");
+            LoadSingleAdapter(fresh, path, "qwen2.5-0.5b-instruct", "q");
 
             var x = MakeInput(2, inF);
             var sourceOut = source.Forward(x);
@@ -196,7 +199,7 @@ public class LoRALinearTests
     }
 
     [Test]
-    public void LoRALinear_AdapterSerializer_Mixed_RoundTrip_IdenticalLogitsOnFreshBase()
+    public void LoRALinear_CanonicalAdapter_Mixed_RoundTrip_IdenticalLogitsOnFreshBase()
     {
         const int inF = 4, outF = 3, r = 2;
         var sourceBase = Linear<float, BFloat16>.Uninitialized(inF, outF);
@@ -208,19 +211,16 @@ public class LoRALinearTests
         using var source = new LoRALinear<float, BFloat16>(sourceBase, r, alpha: 4f);
         SetAdapterValues(source.A, source.B, inF, outF, r);
 
-        var path = Path.Combine(Path.GetTempPath(), $"lora_adapter_{Guid.NewGuid()}.json");
+        var path = Path.Combine(Path.GetTempPath(), $"lora_adapter_{Guid.NewGuid()}.nva");
         try
         {
-            LoraAdapterSerializer.Save(source, path, "qwen2.5-0.5b-instruct", new[] { "q_proj" });
+            SaveSingleAdapter(source, path, "qwen2.5-0.5b-instruct", "q");
 
             var freshBase = Linear<float, BFloat16>.Uninitialized(inF, outF);
-            var freshWeights = new BFloat16[outF * inF];
-            for (int i = 0; i < freshWeights.Length; i++)
-                freshWeights[i] = BFloat16.CreateChecked((float)(0.05 * (i + 1)));
-            freshBase.BindWeight(ReverseGradTensor<BFloat16>.FromMatrix(freshWeights, outF, inF, requiresGrad: true));
-
+            freshBase.BindWeight(ReverseGradTensor<BFloat16>.FromMatrix(sourceWeights, outF, inF, requiresGrad: true));
             using var fresh = new LoRALinear<float, BFloat16>(freshBase, r, alpha: 4f);
-            LoraAdapterSerializer.Load(fresh, path, "qwen2.5-0.5b-instruct");
+            var artifact = LoraAdapterIO.Load(path);
+            LoraCpuApplier.Apply([fresh], artifact, "qwen2.5-0.5b-instruct", ["q"]);
 
             var x = MakeInput(2, inF);
             var sourceOut = source.Forward(x);
@@ -236,39 +236,32 @@ public class LoRALinearTests
     }
 
     [Test]
-    public void LoRALinear_AdapterSerializer_File_ContainsAdapterOnly_TensorsAndMetadata()
+    public void LoRALinear_CanonicalAdapter_Save_ContainsAdapterOnlySlotAndMetadata()
     {
         using var lora = new LoRALinear<float>(4, 3, r: 2, alpha: 4f);
-        var path = Path.Combine(Path.GetTempPath(), $"lora_adapter_{Guid.NewGuid()}.json");
+        var path = Path.Combine(Path.GetTempPath(), $"lora_adapter_{Guid.NewGuid()}.nva");
         try
         {
-            LoraAdapterSerializer.Save(lora, path, "qwen2.5-0.5b-instruct", new[] { "q_proj" });
+            SaveSingleAdapter(lora, path, "qwen2.5-0.5b-instruct", "q");
 
-            var json = File.ReadAllText(path);
-            using var document = JsonDocument.Parse(json);
-            var root = document.RootElement;
+            var artifact = LoraAdapterIO.Load(path);
+            Assert.That(artifact.Manifest.Format, Is.EqualTo(LoraAdapterIO.FormatName));
+            Assert.That(artifact.Manifest.Kind, Is.EqualTo(LoraAdapterIO.Kind));
+            Assert.That(artifact.Manifest.Version, Is.EqualTo(LoraAdapterIO.Version));
+            Assert.That(artifact.Manifest.BaseModelId, Is.EqualTo("qwen2.5-0.5b-instruct"));
+            Assert.That(artifact.Manifest.Rank, Is.EqualTo(lora.Rank));
+            Assert.That(artifact.Manifest.Alpha, Is.EqualTo((float)lora.Alpha));
+            Assert.That(artifact.Manifest.Targets, Is.EqualTo(new[] { "q" }));
+            Assert.That(artifact.Slots.Count, Is.EqualTo(1));
 
-            Assert.That(root.TryGetProperty("Format", out var format), Is.True);
-            Assert.That(format.GetString(), Is.EqualTo(LoraAdapterSerializer.AdapterFormat));
-            Assert.That(root.TryGetProperty("BaseModelId", out var baseModelId), Is.True);
-            Assert.That(baseModelId.GetString(), Is.EqualTo("qwen2.5-0.5b-instruct"));
-            Assert.That(root.TryGetProperty("Rank", out var rank), Is.True);
-            Assert.That(rank.GetInt32(), Is.EqualTo(lora.Rank));
-            Assert.That(root.TryGetProperty("Version", out var version), Is.True);
-            Assert.That(version.GetInt32(), Is.EqualTo(1));
-
-            var parameters = root.GetProperty("Parameters");
-            var parameterNames = parameters.EnumerateObject().Select(p => p.Name).OrderBy(n => n).ToArray();
-            Assert.That(parameterNames, Is.EqualTo(new[] { "A", "B" }));
-
-            var a = parameters.GetProperty("A");
-            var b = parameters.GetProperty("B");
-            Assert.That(a.TryGetProperty("Shape", out _), Is.True);
-            Assert.That(a.TryGetProperty("Values", out _), Is.True);
-            Assert.That(b.TryGetProperty("Shape", out _), Is.True);
-            Assert.That(b.TryGetProperty("Values", out _), Is.True);
-
-            Assert.That(root.TryGetProperty("Targets", out var targets), Is.True);
+            var slot = artifact.Slots[0];
+            Assert.That(slot.Index, Is.EqualTo(0));
+            Assert.That(slot.Layer, Is.EqualTo(0));
+            Assert.That(slot.Target, Is.EqualTo("q"));
+            Assert.That(slot.InFeatures, Is.EqualTo(4));
+            Assert.That(slot.OutFeatures, Is.EqualTo(3));
+            Assert.That(slot.A.Length, Is.EqualTo(4 * 2));
+            Assert.That(slot.B.Length, Is.EqualTo(2 * 3));
         }
         finally
         {
@@ -277,16 +270,17 @@ public class LoRALinearTests
     }
 
     [Test]
-    public void LoRALinear_AdapterSerializer_Load_RejectsMismatchedRank()
+    public void LoRALinear_CanonicalAdapter_Load_RejectsMismatchedRank()
     {
-        using var lora = new LoRALinear<float>(4, 3, r: 2, alpha: 4f);
-        var path = Path.Combine(Path.GetTempPath(), $"lora_adapter_{Guid.NewGuid()}.json");
+        using var lora = new LoRALinear<float, float>(4, 3, r: 2, alpha: 4f);
+        var path = Path.Combine(Path.GetTempPath(), $"lora_adapter_{Guid.NewGuid()}.nva");
         try
         {
-            LoraAdapterSerializer.Save(lora, path, "qwen2.5-0.5b-instruct");
+            SaveSingleAdapter(lora, path, "qwen2.5-0.5b-instruct", "q");
 
-            using var mismatched = new LoRALinear<float>(4, 3, r: 4, alpha: 4f);
-            Assert.That(() => LoraAdapterSerializer.Load(mismatched, path, "qwen2.5-0.5b-instruct"),
+            using var mismatched = new LoRALinear<float, float>(4, 3, r: 4, alpha: 4f);
+            var artifact = LoraAdapterIO.Load(path);
+            Assert.That(() => LoraCpuApplier.Apply([mismatched], artifact, "qwen2.5-0.5b-instruct", ["q"]),
                 Throws.InvalidOperationException);
         }
         finally
@@ -296,16 +290,17 @@ public class LoRALinearTests
     }
 
     [Test]
-    public void LoRALinear_AdapterSerializer_Load_RejectsMismatchedBaseModel()
+    public void LoRALinear_CanonicalAdapter_Load_RejectsMismatchedBaseModel()
     {
-        using var lora = new LoRALinear<float>(4, 3, r: 2, alpha: 4f);
-        var path = Path.Combine(Path.GetTempPath(), $"lora_adapter_{Guid.NewGuid()}.json");
+        using var lora = new LoRALinear<float, float>(4, 3, r: 2, alpha: 4f);
+        var path = Path.Combine(Path.GetTempPath(), $"lora_adapter_{Guid.NewGuid()}.nva");
         try
         {
-            LoraAdapterSerializer.Save(lora, path, "qwen2.5-0.5b-instruct");
+            SaveSingleAdapter(lora, path, "qwen2.5-0.5b-instruct", "q");
 
-            using var otherBase = new LoRALinear<float>(4, 3, r: 2, alpha: 4f);
-            Assert.That(() => LoraAdapterSerializer.Load(otherBase, path, "smollm3b-causal"),
+            using var otherBase = new LoRALinear<float, float>(4, 3, r: 2, alpha: 4f);
+            var artifact = LoraAdapterIO.Load(path);
+            Assert.That(() => LoraCpuApplier.Apply([otherBase], artifact, "smollm3b-causal", ["q"]),
                 Throws.InvalidOperationException);
         }
         finally
@@ -315,16 +310,17 @@ public class LoRALinearTests
     }
 
     [Test]
-    public void LoRALinear_AdapterSerializer_Load_RejectsMismatchedAlpha()
+    public void LoRALinear_CanonicalAdapter_Load_RejectsMismatchedAlpha()
     {
-        using var lora = new LoRALinear<float>(4, 3, r: 2, alpha: 4f);
-        var path = Path.Combine(Path.GetTempPath(), $"lora_adapter_{Guid.NewGuid()}.json");
+        using var lora = new LoRALinear<float, float>(4, 3, r: 2, alpha: 4f);
+        var path = Path.Combine(Path.GetTempPath(), $"lora_adapter_{Guid.NewGuid()}.nva");
         try
         {
-            LoraAdapterSerializer.Save(lora, path, "qwen2.5-0.5b-instruct");
+            SaveSingleAdapter(lora, path, "qwen2.5-0.5b-instruct", "q");
 
-            using var mismatchedAlpha = new LoRALinear<float>(4, 3, r: 2, alpha: 8f);
-            Assert.That(() => LoraAdapterSerializer.Load(mismatchedAlpha, path, "qwen2.5-0.5b-instruct"),
+            using var mismatchedAlpha = new LoRALinear<float, float>(4, 3, r: 2, alpha: 8f);
+            var artifact = LoraAdapterIO.Load(path);
+            Assert.That(() => LoraCpuApplier.Apply([mismatchedAlpha], artifact, "qwen2.5-0.5b-instruct", ["q"]),
                 Throws.InvalidOperationException);
         }
         finally
@@ -334,32 +330,20 @@ public class LoRALinearTests
     }
 
     [Test]
-    public void LoRALinear_AdapterSerializer_Load_RejectsUnsupportedFormat()
+    public void LoRALinear_CanonicalAdapter_Load_RejectsUnsupportedFormat()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"lora_adapter_{Guid.NewGuid()}.json");
+        var path = Path.Combine(Path.GetTempPath(), $"lora_adapter_{Guid.NewGuid()}.bin");
         try
         {
-            File.WriteAllText(path, "{\"Format\":\"nivara-lora-adapter-v2\",\"Type\":\"Float\",\"Version\":1,\"BaseModelId\":\"qwen2.5-0.5b-instruct\",\"Rank\":2,\"Alpha\":4.0,\"Targets\":[],\"Parameters\":{\"A\":{\"Shape\":[4,2],\"Values\":\"\"},\"B\":{\"Shape\":[2,3],\"Values\":\"\"}}}");
+            File.WriteAllBytes(path, [0x00, 0x01, 0x02, 0x03, 0x04, 0x05]);
 
-            using var lora = new LoRALinear<float>(4, 3, r: 2, alpha: 4f);
-            Assert.That(() => LoraAdapterSerializer.Load(lora, path, "qwen2.5-0.5b-instruct"),
-                Throws.InvalidOperationException);
+            Assert.That(() => LoraAdapterIO.Load(path),
+                Throws.Exception);
         }
         finally
         {
             if (File.Exists(path)) File.Delete(path);
         }
-    }
-
-    [Test]
-    public void LoRALinear_AdapterSerializer_Save_RejectsMergedAdapter()
-    {
-        using var lora = new LoRALinear<float>(4, 3, r: 2, alpha: 4f);
-        lora.Merge();
-
-        var path = Path.Combine(Path.GetTempPath(), $"lora_adapter_{Guid.NewGuid()}.json");
-        Assert.That(() => LoraAdapterSerializer.Save(lora, path, "qwen2.5-0.5b-instruct"),
-            Throws.InvalidOperationException);
     }
 
     [Test]
@@ -534,6 +518,53 @@ public class LoRALinearTests
         Assert.That(vLora.B.Tensor.Grad, Is.Not.Null);
         Assert.That(attn.QProj.Weight!.Tensor.Grad, Is.Null,
             "Frozen mixed base weight should have no gradient");
+    }
+
+    static void SaveSingleAdapter(LoRALinear<float> lora, string path, string baseModelId, string target)
+    {
+        var a = new float[lora.A.Tensor.Length];
+        for (int i = 0; i < a.Length; i++) a[i] = lora.A.Tensor[i];
+        var b = new float[lora.B.Tensor.Length];
+        for (int i = 0; i < b.Length; i++) b[i] = lora.B.Tensor[i];
+        var slot = new LoraAdapterSlotData(0, 0, target, lora.Base.InFeatures, lora.Base.OutFeatures, a, b);
+        LoraAdapterIO.Save(path, baseModelId, lora.Rank, (float)lora.Alpha, [target], [slot]);
+    }
+
+    static void SaveSingleAdapter(LoRALinear<float, BFloat16> lora, string path, string baseModelId, string target)
+    {
+        var a = new float[lora.A.Tensor.Length];
+        for (int i = 0; i < a.Length; i++) a[i] = lora.A.Tensor[i];
+        var b = new float[lora.B.Tensor.Length];
+        for (int i = 0; i < b.Length; i++) b[i] = lora.B.Tensor[i];
+        var slot = new LoraAdapterSlotData(0, 0, target, lora.Base.InFeatures, lora.Base.OutFeatures, a, b);
+        LoraAdapterIO.Save(path, baseModelId, lora.Rank, (float)lora.Alpha, [target], [slot]);
+    }
+
+    static void SaveSingleAdapter(LoRALinear<float, float> lora, string path, string baseModelId, string target)
+    {
+        var a = new float[lora.A.Tensor.Length];
+        for (int i = 0; i < a.Length; i++) a[i] = lora.A.Tensor[i];
+        var b = new float[lora.B.Tensor.Length];
+        for (int i = 0; i < b.Length; i++) b[i] = lora.B.Tensor[i];
+        var slot = new LoraAdapterSlotData(0, 0, target, lora.Base.InFeatures, lora.Base.OutFeatures, a, b);
+        LoraAdapterIO.Save(path, baseModelId, lora.Rank, (float)lora.Alpha, [target], [slot]);
+    }
+
+    static void LoadSingleAdapter(LoRALinear<float> lora, string path, string expectedBaseModelId, string expectedTarget)
+    {
+        var artifact = LoraAdapterIO.Load(path);
+        LoraAdapterIO.Validate(artifact, expectedBaseModelId, [expectedTarget]);
+        Assert.That(artifact.Slots.Count, Is.EqualTo(1));
+        var slot = artifact.Slots[0];
+        if (slot.InFeatures != lora.Base.InFeatures || slot.OutFeatures != lora.Base.OutFeatures)
+            throw new InvalidOperationException($"Adapter feature mismatch: artifact in/out={slot.InFeatures}/{slot.OutFeatures}, model in/out={lora.Base.InFeatures}/{lora.Base.OutFeatures}.");
+        if (artifact.Manifest.Rank != lora.Rank)
+            throw new InvalidOperationException($"Adapter rank mismatch: artifact rank={artifact.Manifest.Rank}, model rank={lora.Rank}.");
+        var expectedAlpha = (float)lora.Alpha;
+        if (MathF.Abs(artifact.Manifest.Alpha - expectedAlpha) > 1e-6f)
+            throw new InvalidOperationException($"Adapter alpha mismatch: artifact alpha={artifact.Manifest.Alpha}, model alpha={expectedAlpha}.");
+        lora.A.Tensor = ReverseGradTensor<float>.FromMatrix(slot.A, lora.A.Tensor.Shape[0], lora.A.Tensor.Shape[1], requiresGrad: true);
+        lora.B.Tensor = ReverseGradTensor<float>.FromMatrix(slot.B, lora.B.Tensor.Shape[0], lora.B.Tensor.Shape[1], requiresGrad: true);
     }
 
     static LoRALinear<float> MakeLoRALinear(float[] weightData, int inFeatures, int outFeatures, int r, float alpha)

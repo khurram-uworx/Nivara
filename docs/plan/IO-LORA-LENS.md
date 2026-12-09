@@ -5,8 +5,8 @@
 ## Current state (grounded)
 
 - **Core adapter math** is standard LoRA: `LoRALinear<T>` / `LoRALinear<TModel,TWeight>` (`src/Nivara/AutoDiff/Nn/LoRALinear.cs`) wraps a frozen `Linear` as `y = base(x) + (alpha/r) * ((x @ A) @ B)`, with `A: [in, r]` (Kaiming) and `B: [r, out]` (zero) so step-0 == base; `Merge()` folds `scale * A@B` into the base weight. Aliases `A/B/LoraA/LoraB/AdapterA/AdapterB` exist.
-- **Two Nivara-native formats (intentional, not interchangeable):**
-  - `nivara-lora-adapter-v1` (`src/Nivara/AutoDiff/Serialization/LoraAdapterSerializer.cs`, `internal`): single adapter, JSON+base64, tensors named `A`/`B` with shapes `[in,r]`/`[r,out]`, metadata `{format,type,version,baseModelId,rank,alpha,targets}`.
+- **Nivara-native formats (historical/current):**
+  - `nivara-lora-adapter-v1` (retired, #1757; former internal `LoraAdapterSerializer`, single-adapter JSON+base64, tensors named `A`/`B` with shapes `[in,r]`/`[r,out]`, metadata `{format,type,version,baseModelId,rank,alpha,targets}`) — superseded by canonical `LoraAdapterIO` (`lora_adapter` v1).
   - `nivara-lora-sft-adapters-v1` (`src/Nivara.Extensions/Silk/LoraSftAdapterBundle.cs`, `public`): multi-adapter bundle (one entry per layer×target), JSON+base64 per entry (`a`/`b`, `aShape`/`bShape`, index/layer/target), shared by CPU+Silk SFT/train/eval and by NivaraChat `--adapter`.
 - **Consumption is split:** CPU load/apply is sample-local (`samples/Nivara.Samples/Chat/Helpers/LoraAdapterLoader.cs` → `LlamaForCausalLM.AttachLora` + copy A/B); Silk has its own loader/validation (`src/Nivara.Extensions/Silk/SilkLoraAdapterLoader.cs`) and runtime apply; NivaraChat wires both (`--adapter`; CPU also `--merge-adapter`; Silk merge is explicitly unsupported/no fallback). NivaraInference does not expose adapter flags.
 - **Model/target mapping (Llama-family):** `LlamaForCausalLM.AttachLora` (`samples/Nivara.Samples/LlamaForCausalLM.cs`) targets `Q/K/V/O` -> `self_attn.{q,k,v,o}_proj` and `FFN` -> `mlp.{gate,up,down}_proj` per layer; loader reads HF-style keys `model.layers.{i}.self_attn.q_proj.weight` etc. (so the base model is already HF-Llama-family-aligned).
