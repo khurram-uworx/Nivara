@@ -10,6 +10,7 @@ behavioral/domain-adaptation scenario (worklog -> structured `LogTime`).
 
 - **CPU reference path:** implemented and tested (unit tests + trainer tests).
 - **Silk/iGPU path:** implemented (`SilkLlamaLoRATrainer`) for training and evaluation on Qwen2.5-0.5B-Instruct and SmolLM-135M-Instruct workflows (per this guide), with canonical `lora_adapter` artifact semantics (`Nivara.AI.LoraAdapterIO`).
+- **PEFT interop:** import/export of Hugging Face PEFT LoRA adapters (`adapter_config.json` + `adapter_model.safetensors`) for supported Llama-family targets via `Nivara.AI.PeftLoraAdapterIO` (converts to/from the canonical `lora_adapter` artifact). See [PEFT (Hugging Face) adapter interop](#peft-hugging-face-adapter-interop).
 - **Silk `ft-eval`:** `--mode ft-eval --silk` evaluates Qwen/SmolLM causal-LM LoRA adapters on Silk/OpenCL with base-vs-adapted reporting; missing OpenCL/device errors clearly with **no silent CPU fallback**.
 - **Silk `ft-lora`:** `--mode ft-lora --silk` runs Silk training; reports include loss/val-loss and generation-eval parity reporting with the CPU path (see release certification section below).
 - **NivaraChat (Qwen/SmolLM, Silk):** `--adapter <path>` loads a canonical LoRA adapter artifact into Silk inference sessions; `--merge-adapter --silk` is **not supported** and errors clearly (no silent CPU fallback). CPU paths support `--adapter` and `--merge-adapter`.
@@ -221,6 +222,17 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
     var artifact = PeftLoraAdapterIO.Load(adapterDirectory);
     // adapters must match artifact slot order/count/shapes (e.g. from model.AttachLora).
     LoraCpuApplier.Apply(adapters, artifact);
+
+**Import PEFT -> canonical Nivara artifact (`.nva`):**
+
+    var artifact = PeftLoraAdapterIO.Load(adapterDirectory);
+    LoraAdapterIO.Save(
+        "lora-adapter.nva",
+        artifact.Manifest.BaseModelId ?? "unknown",
+        artifact.Manifest.Rank,
+        artifact.Manifest.Alpha,
+        artifact.Manifest.Targets ?? [],
+        artifact.Slots.ToList());
 
 **Silk:** load the imported canonical artifact through the existing Silk adapter load path (the artifact
 validates against `SilkLoraAdapterLoader` expected slots; `SilkLlamaLoRATrainer`/runner bundle loaders
