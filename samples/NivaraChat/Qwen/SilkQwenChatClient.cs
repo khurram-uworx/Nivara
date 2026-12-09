@@ -98,7 +98,10 @@ internal sealed class SilkQwenChatClient : CausalLmChatClientBase, IDisposable
         IsStopToken: id => Nivara.Samples.QwenIds.StopIds.Contains(id),
         VocabSize: config.VocabSize,
         EosTokenId: config.EosTokenId,
-        MaxSequenceLength: config.MaxPositionEmbeddings);
+        MaxSequenceLength: config.MaxPositionEmbeddings,
+        PrefillArgmax: w => session.ForwardPrefillArgmax(w),
+        CachedArgmax: (t, p) => session.ForwardCachedArgmax(t, p),
+        LastLogitsArgmax: w => session.ForwardLastArgmax(w));
 
     protected override bool BreakOnContextLimit => true;
 
