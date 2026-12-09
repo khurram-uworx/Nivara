@@ -47,6 +47,7 @@
 #*.gif   binary
 *.bin     binary
 *.gguf    binary
+*.nva     binary
 
 ###############################################################################
 # diff behavior for common document formats
