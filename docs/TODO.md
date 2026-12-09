@@ -1,119 +1,99 @@
-# TODO: NivaraChat PEFT Silk-only showcase (Ionio ecommerce extraction LoRA)
+# Plan: Silk chat greedy decode uses device argmax (issue #1768)
 
 ## Problem
 
-- NivaraChat can load LoRA adapters only as canonical Nivara `.nva` artifacts (`LoraAdapterIO.Load`).
-  The selected Hugging Face adapter is a PEFT directory
-  (`Ionio-ai/Qwen2.5-0.5B-Instruct-Ecommerce-Extraction-LoRA`, `adapter_config.json` +
-  `adapter_model.safetensors`, base `Qwen/Qwen2.5-0.5B-Instruct`, r=32 alpha=64 q/k/v/o/gate/up/down,
-  bias=none, LoRA). NivaraChat cannot consume it directly.
-- There is no NivaraChat PEFT showcase for this adapter.
-- Qwen/SmolLM modes currently report missing model files by printing and returning (soft failure);
-  showcase/mode should fail loudly when required model files are missing.
+Issue #1768 (`khurram-uworx/Nivara`, Open, Nice-to-Haves): the NivaraChat Silk-only PEFT showcase (`--qwen ecommerce-extract`, PR #1767) runs Qwen2.5-0.5B-Instruct + an Ionio PEFT LoRA adapter on Silk/OpenCL and produced ~2.3 tok/s for a short greedy extraction (20 tokens, 8676 ms; model ready 41103 ms). Correctness is fine; the perf issue is greedy decode overhead.
 
-Constraints (user): Silk-only showcase; download adapter/model with `hf` CLI into a gitignored
-subfolder of `samples/data`; README gets a PEFT Showcase section with clear download/location
-instructions; fail loudly if model/needed files are missing.
+For greedy generation (`temperature == 0`, showcase default) the Silk Qwen path still computes/selects tokens via full-logits download:
 
-## Grounding (G1)
+- `samples/NivaraChat/Qwen/SilkQwenChatClient.cs` builds `CausalLmOps` with `ForwardPrefill`/`ForwardCached` and copies the last vocab slice into a new array (`LastVocab()` -> `ToArray()`).
+- `samples/Nivara.Samples/Chat/Shared/CausalLmGenerator.cs` / `CausalLmChatClientBase` consume logits for sampling/selection.
+- But `src/Nivara.Extensions/Silk/SilkQwenSession.cs` / `SilkQwenGpuRunner.cs` already expose device argmax APIs (`ForwardPrefillArgmax`, `ForwardCachedArgmax`) and the runner has a reused logits/argmax path for cached argmax (downloads only partial argmax buffers, not vocab logits).
 
-- Codebase (code-memory / source): `Nivara.AI.PeftLoraAdapterIO.Load(dir)` imports supported PEFT
-  Llama-family LoRA adapters (safetensors) into canonical `LoraAdapterArtifact` (`src/Nivara.Extensions/AI/PeftLoraAdapterIO.cs`).
-  `Nivara.AI.LoraAdapterIO.Load(path)` loads canonical `.nva` only (`src/Nivara.Extensions/AI/LoraAdapterIO.cs`).
-  Silk consumption: `SilkQwenGpuRunner.LoadAdapterBundle` / `SilkSmolLMGpuRunner.LoadAdapterBundle` call
-  `LoraAdapterIO.Load` then `SilkLoraAdapterLoader.ValidateAndParse` (shape/target validation, fail-fast).
-  CPU consumption: `QwenMode.ApplyCpuAdapter` / `SmolLMMode.ApplyCpuAdapter` call `LoraAdapterIO.Load`.
-- Adapter config is inside supported PEFT subset (LoRA, bias=none, no modules_to_save, 7 proj targets,
-  safetensors, r=32 alpha=64). Base is `Qwen/Qwen2.5-0.5B-Instruct`, which matches NivaraChat's default
-  Qwen model dir / ChatML template.
-- Prompt format (HF card): Qwen chat template with exactly 2 messages (system + user). System is the
-  extraction instruction; user is `E-commerce query:\n{query}\n\nJSON Schema:\n{compact_json_schema}`.
-  Greedy decoding (temp 0). This fits existing Qwen ChatML rendering (no raw prompt hack).
-- Existing rule: `--merge-adapter --silk` is intentionally unsupported and errors clearly; keep.
-  No silent CPU fallback when Silk is selected.
+Same shape exists for `samples/NivaraChat/SmolLM/SilkSmolLMChatClient.cs` (session/runner also expose argmax APIs).
 
-Decision/red flag check: no unresolved decision. Behavior tightening: missing model files in Qwen/SmolLM
-mode entrypoints becomes loud failure (stderr + `Environment.Exit(1)`) instead of print+return. This is
-consistent with "fail loudly / no silent failure" and has small blast radius (mode entrypoints only).
+Net cost on greedy cached decode (per token): full forward logits materialized/downloaded as `float[]` + per-token last-vocab slice/copy + CPU argmax, despite `temperature <= 0` meaning argmax-only selection (`TokenSampling.Sample` already returns ArgMax at temp<=0).
 
-## Blast radius
+## Acceptance criteria (from issue)
 
-- `src/Nivara.Extensions/AI/LoraAdapterIO.cs` - add additive `LoadAuto(path)` dispatch (canonical `.nva`
-  or PEFT dir/config). Existing `Load` unchanged.
-- `src/Nivara.Extensions/Silk/SilkQwenGpuRunner.cs`, `SilkSmolLMGpuRunner.cs` - use `LoadAuto` for
-  adapter bundle loading (enables `--silk --adapter <peft-dir>`). Validation unchanged.
-- `samples/NivaraChat/Qwen/QwenMode.cs`, `samples/NivaraChat/SmolLM/SmollmMode.cs` - use `LoadAuto`;
-  make missing-model-file path fail loudly. Add Silk-only `ecommerce-extract` Qwen submode that builds
-  the card's system+user prompt and runs greedy generation.
-- `samples/NivaraChat/Program.cs` - help text mention PEFT/ecommerce showcase (small).
-- `samples/NivaraChat/README.md` - add PEFT Showcase (Silk-only) section with download/run instructions.
-- `.gitignore` - ignore downloaded model/adapter showcase folders under `samples/data/`.
-- `tests/Nivara.Tests` - targeted LoRA adapter IO tests for `LoadAuto`. CLI argument tests only if CLI
-  surface contract requires update.
-- No public NuGet API break (additive static method). No silent fallback.
+- [ ] Greedy Silk Qwen decode uses device argmax/token-id path (no full-vocab logits download per token).
+- [ ] Non-greedy/sampling behavior unchanged.
+- [ ] Existing Silk Qwen/SmolLM tests pass; add/adjust targeted test or micro-benchmark evidence as appropriate.
+- [ ] Record before/after tok/s on the NivaraChat ecommerce-extract showcase (same machine/model/adapter).
 
-## Planned changes
+## Proposed changes
 
-1. **`LoraAdapterIO.LoadAuto(string path)`** (additive)
-   - `Directory.Exists(path)` => `PeftLoraAdapterIO.Load(path)`.
-   - `File.Exists(path)` && filename is `adapter_config.json` => `PeftLoraAdapterIO.Load(configPath, sibling weights path)`.
-   - `File.Exists(path)` => `LoraAdapterIO.Load(path)` (canonical `.nva`).
-   - else throw `FileNotFoundException` with actionable message naming canonical `.nva` or PEFT dir
-     (`adapter_config.json` + `adapter_model.safetensors`). No guessing.
+### 1. Extend the shared generation seam with optional argmax delegates (recommended)
 
-2. **Silk runners**: `LoadAdapterBundle` calls `LoraAdapterIO.LoadAuto(adapterPath)`.
+**Files:** `samples/Nivara.Samples/Chat/Shared/CausalLmOps.cs`, `samples/Nivara.Samples/Chat/Shared/CausalLmGenerator.cs`
 
-3. **NivaraChat Qwen/SmolLM**: CPU adapter apply/merge uses `LoadAuto`; missing model files -> stderr +
-   `Environment.Exit(1)` with clear missing-file name and download hint. Keep `--merge-adapter --silk`
-   unsupported.
+- Extend `CausalLmOps` (internal record struct, positional) with optional trailing delegates (default `null`) for token-id selection:
+  - `Func<int[], int>? PrefillArgmax = null`
+  - `Func<int, int, int>? CachedArgmax = null`
+  - (optional) `Func<int[], int>? LastLogitsArgmax = null` for the non-cached branch
+  Keep existing logits delegates required so non-greedy/sampling and existing call sites remain source-compatible (positional args keep working; new params have defaults).
+- In `CausalLmGenerator.Generate(...)`, when `temperature <= 0f` and argmax delegates are available, take the greedy token-id path:
+  - cached: `ResetCache(); prefill window; first = PrefillArgmax(window)` (or fallback to logits+ArgMax when no delegate); yield/stop checks; loop `next = CachedArgmax(last, position++)` with existing overflow/window/stop/maxNew logic preserved.
+  - non-cached: use `LastLogitsArgmax`/`ForwardLastArgmax` equivalent when available; otherwise keep current logits+ArgMax behavior.
+- When `temperature > 0f` (or no argmax delegates), keep the existing logits + `TokenSampling.Sample` path unchanged (sampling/top-p unchanged).
 
-4. **`--qwen ecommerce-extract` (Silk-only)**:
-   - Requires `--silk` and `--adapter <peft-dir|.nva>`; `--model-dir` optional (defaults to qwen instruct dir).
-   - Builds messages per card: system prompt constant + user `E-commerce query:\n{text}\n\nJSON Schema:\n{schema}`.
-   - Default schema = small example schema from card (overridable by `--schema`).
-   - Greedy by default, `--max-new-tokens` default 256 (overridable). Reuses existing generation options.
-   - Fails loudly on missing model files / missing adapter / missing `--silk` / unknown options.
+Rationale: one generation loop keeps stop/overflow/window/max-seq/cancellation semantics in one place; only the "produce next token id" step differs. This is the smallest change that satisfies "no full-vocab logits download per token" for greedy decode.
 
-5. **README**: add "PEFT Showcase (Silk-only)" with:
-   - what/why (HF PEFT LoRA adapter consumed by NivaraChat Silk Qwen path)
-   - download commands (`hf download ...`) into gitignored `samples/data/` subfolders
-   - run command for ecommerce-extract
-   - notes: Silk/OpenCL required, no CPU fallback, no `--merge-adapter --silk`, adapter must match base model,
-     PEFT subset supported (safetensors, LoRA, bias=none, q/k/v/o/gate/up/down); `.bin` PEFT not supported.
+### 2. Wire Silk Qwen greedy path
 
-6. **.gitignore**: ignore downloaded showcase dirs (qwen model dir if needed and adapter dir), e.g.
-   `samples/data/qwen2.5-0.5b-instruct/` (already common local) only if not already ignored? check; and
-   `samples/data/hf-adapters/` / specific adapter folder used by README.
+**File:** `samples/NivaraChat/Qwen/SilkQwenChatClient.cs`
 
-7. **Tests** (targeted): `LoadAuto` accepts PEFT dir, accepts canonical `.nva`, throws actionable error for
-   missing path; PEFT config-path input resolves.
+- `BuildOps()` supplies argmax delegates backed by existing session APIs:
+  - `PrefillArgmax: w => session.ForwardPrefillArgmax(w)`
+  - `CachedArgmax: (t, p) => session.ForwardCachedArgmax(t, p)`
+- Keep logits delegates for non-greedy mode. For the greedy cached path this removes `LastVocab()` slicing + `ToArray()` allocation and avoids full-vocab logits download (runner returns token id; argmax uses partial buffers).
+
+### 3. Wire Silk SmolLM greedy path (same pattern)
+
+**File:** `samples/NivaraChat/SmolLM/SilkSmolLMChatClient.cs`
+
+- Same wiring: `ForwardPrefillArgmax` / `ForwardCachedArgmax` for greedy.
+- Keep logits delegates unchanged for non-greedy.
+
+### 4. Not in scope (confirm)
+
+- `samples/NivaraChat/Transformer/SilkBatchedChatClient.cs` / `SmolLMChatClient.cs` / `samples/Nivara.Samples/Chat/Qwen/QwenChatClient.cs`: no device argmax session API / not the reported Silk Qwen/SmolLM path; leave unchanged (they continue to use logits path; generator fallback covers them).
+- No change to `TokenSampling` behavior.
+- No new public Nivara API; changes are in sample/shared sample code.
 
 ## Verification
 
-- `dotnet build Nivara.slnx -c Release` (targeted projects at minimum) before committing.
-- Ask before running tests. Targeted: `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~LoraAdapterIOTests|FullyQualifiedName~PeftLoraAdapterIOTests"`
-- `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore` before push/PR.
-- Manual smoke (human-run, Silk + model files required):
-  - `hf download Qwen/Qwen2.5-0.5B-Instruct config.json model.safetensors tokenizer.json tokenizer_config.json vocab.json merges.txt --local-dir samples/data/qwen2.5-0.5b-instruct`
-  - `hf download Ionio-ai/Qwen2.5-0.5B-Instruct-Ecommerce-Extraction-LoRA --local-dir samples/data/hf-adapters/ionio-ecommerce-extraction-lora`
-  - `dotnet run -c Release --project samples/NivaraChat -- --qwen ecommerce-extract --silk --adapter samples/data/hf-adapters/ionio-ecommerce-extraction-lora --text "men's Nike running shoes in red under $100"`
+- Ask before running `dotnet test` (per AGENTS / skill).
+- Targeted tests (autonomous after confirmation / as appropriate): add a unit test for `CausalLmGenerator` greedy branch (fake `CausalLmOps`): verifies argmax delegates used when `temperature==0`, logits delegates not used for selection, stop-token/overflow/cached sequencing preserved; and verifies non-greedy (`temperature>0`) still uses logits sampling path.
+- Build: `dotnet build Nivara.slnx -c Release` (or targeted projects) locally before committing.
+- Formatting: `dotnet format Nivara.slnx whitespace` / verify before PR as needed.
+- Existing Silk Qwen/SmolLM tests: run targeted Silk/Qwen/SmolLM tests if present/gated; confirm environment limits (GPU) explicitly.
+- Benchmark evidence (AC #4, HUMAN-RUN ONLY — do not run/poll myself): ask human to run before/after on same machine/model/adapter:
+  - `dotnet run -c Release --project samples/NivaraChat -- --qwen ecommerce-extract --silk --model-dir samples/data/qwen2.5-0.5b-instruct --adapter samples/data/hf-adapters/ionio-ecommerce-extraction-lora --text "men's Nike running shoes in red under $100"`
+  - capture tok/s + decode timing; optionally enable Silk decode profiling (`ProfilingEnabled`/`ResetDecodeProfile`/`GetDecodeProfile`) for confirmation. Record results in PR comment.
 
 ## Planned commits
 
-1. `docs: plan NivaraChat PEFT Silk showcase in TODO.md` (exists; update plan)
-2. `feat: load PEFT LoRA adapters in NivaraChat Silk path`
-3. `feat: add Silk-only Qwen ecommerce extraction PEFT showcase`
-4. `docs: add NivaraChat PEFT Silk-only showcase instructions`
-5. `test: cover LoRA adapter auto-load path resolution` (or fold into feat if tight)
-6. `docs: remove TODO.md — plan executed` (only after G2 reviews clear)
+1. `docs: plan greedy Silk argmax decode for #1768` (this file)
+2. `feat: add greedy argmax path to causal LM generator` (CausalLmOps + CausalLmGenerator + targeted test)
+3. `perf: use Silk device argmax for greedy Qwen/SmolLM decode` (SilkQwenChatClient + SilkSmolLMChatClient wiring)
+4. (if needed) doc/test fixups from review
+5. `docs: remove TODO.md — plan executed` (only after G2 reviews clear)
+
+## Blast radius
+
+- `samples/Nivara.Samples/Chat/Shared/CausalLmOps.cs` (record shape; new optional trailing params defaulted) — affects all `CausalLmOps` construction sites (6 source call sites across NivaraChat + Nivara.Samples.Chat; build confirms). No public API.
+- `samples/Nivara.Samples/Chat/Shared/CausalLmGenerator.cs` — central generation loop used by all causal-LM chat clients in samples (Qwen, SmolLM CPU/Silk, transformer batched/silk). Behavior change gated to `temperature <= 0f && argmax delegates present`; fallback preserves existing behavior.
+- `samples/NivaraChat/Qwen/SilkQwenChatClient.cs` — only Silk Qwen chat client; used by `QwenMode` Silk paths incl. `ecommerce-extract`.
+- `samples/NivaraChat/SmolLM/SilkSmolLMChatClient.cs` — only Silk SmolLM chat client.
+- No `src/Nivara`/`src/Nivara.Extensions` runtime changes required (argmax APIs already exist). No docs/ADR changes expected; no DocsCoveragePins impact expected.
+
+Risk: generator control-flow change could affect stop/overflow/window semantics if mishandled. Mitigated by keeping one loop structure, gating on temp<=0 + delegate presence, and adding targeted generator unit tests.
 
 ## GitHub issues log
 
-- (none yet - create immediately if deferred work/concern found during execution)
+- [ ] #1768 — Silk chat: use device argmax path for greedy Qwen/SmolLM decode (this plan)
 
-## Notes
+## Probe/harness lifecycle
 
-- `--merge-adapter --silk` remains unsupported (clear error, no fallback) - out of scope.
-- Pickle `.bin` PEFT adapters remain unsupported (existing actionable error) - by design.
-- No claim that arbitrary HF PEFT adapters work; only supported Llama-family PEFT safetensors subset.
-- Do not guess base model / do not silently swap model dirs.
+- No new perf harness/probe added by agent. AC #4 benchmark is human-run on real hardware/model/adapter; agent will provide exact command and will not run/poll it.
