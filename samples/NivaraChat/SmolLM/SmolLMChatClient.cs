@@ -4,6 +4,7 @@ using Nivara.AutoDiff;
 using Nivara.Samples;
 using Nivara.Samples.Chat.Shared;
 using System.Numerics;
+using Nivara.AutoDiff.Nn;
 
 namespace NivaraChat.SmolLM;
 

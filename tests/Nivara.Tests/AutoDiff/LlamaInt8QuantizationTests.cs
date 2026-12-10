@@ -2,6 +2,7 @@ using Nivara.Samples;
 using NUnit.Framework;
 using System.Numerics;
 using System.Reflection;
+using Nivara.AutoDiff.Nn;
 
 namespace Nivara.Tests.AutoDiff;
 
