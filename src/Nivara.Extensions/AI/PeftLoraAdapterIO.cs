@@ -26,8 +26,6 @@ public static class PeftLoraAdapterIO
         AllowTrailingCommas = true
     };
 
-    static readonly string[] CanonicalTargetOrder = ["q", "k", "v", "o", "gate", "up", "down"];
-
     /// <summary>
     /// Loads a PEFT LoRA adapter directory into a canonical Nivara LoRA adapter artifact.
     /// </summary>
@@ -253,49 +251,10 @@ public static class PeftLoraAdapterIO
     }
 
     static string[] NormalizeTargets(IReadOnlyList<string> targets, string source)
-    {
-        var normalized = new List<string>(targets.Count);
-        foreach (var target in targets)
-        {
-            if (string.IsNullOrWhiteSpace(target))
-                throw new InvalidOperationException($"PEFT LoRA adapter '{source}' contains an empty target_modules entry.");
-
-            var canonical = NormalizeTargetName(target);
-            if (!normalized.Contains(canonical, StringComparer.Ordinal))
-                normalized.Add(canonical);
-        }
-
-        if (normalized.Count == 0)
-            throw new InvalidOperationException($"PEFT LoRA adapter '{source}' does not contain any supported target_modules.");
-
-        // Preserve canonical order for deterministic artifact layout.
-        return CanonicalTargetOrder.Where(normalized.Contains).ToArray();
-    }
+        => LoraTargetMapping.NormalizePeftTargets(targets, source);
 
     static string NormalizeTargetName(string target)
-    {
-        var raw = target.Trim();
-        if (raw.Contains('.', StringComparison.Ordinal))
-            raw = raw[(raw.LastIndexOf('.') + 1)..];
-
-        var canonical = raw.ToLowerInvariant() switch
-        {
-            "q" or "q_proj" => "q",
-            "k" or "k_proj" => "k",
-            "v" or "v_proj" => "v",
-            "o" or "o_proj" => "o",
-            "gate" or "gate_proj" => "gate",
-            "up" or "up_proj" => "up",
-            "down" or "down_proj" => "down",
-            "ffn" => "ffn",
-            _ => throw new InvalidOperationException($"Unsupported PEFT LoRA target module '{target}'. Supported targets: q_proj,k_proj,v_proj,o_proj,gate_proj,up_proj,down_proj.")
-        };
-
-        if (canonical == "ffn")
-            throw new InvalidOperationException("PEFT LoRA target 'ffn' is ambiguous for PEFT import/export. Use explicit gate_proj,up_proj,down_proj targets.");
-
-        return canonical;
-    }
+        => LoraTargetMapping.NormalizePeftTargetName(target);
 
     static List<LoraAdapterSlotData> BuildSlots(Dictionary<string, (float[] Data, int[] Shape)> tensors, string[] targets, int rank, string source)
     {
@@ -424,19 +383,7 @@ public static class PeftLoraAdapterIO
         if (!string.Equals(parts[^6], "layers", StringComparison.OrdinalIgnoreCase))
             return false;
 
-        var canonical = proj.ToLowerInvariant() switch
-        {
-            "q_proj" when string.Equals(moduleGroup, "self_attn", StringComparison.OrdinalIgnoreCase) => "q",
-            "k_proj" when string.Equals(moduleGroup, "self_attn", StringComparison.OrdinalIgnoreCase) => "k",
-            "v_proj" when string.Equals(moduleGroup, "self_attn", StringComparison.OrdinalIgnoreCase) => "v",
-            "o_proj" when string.Equals(moduleGroup, "self_attn", StringComparison.OrdinalIgnoreCase) => "o",
-            "gate_proj" when string.Equals(moduleGroup, "mlp", StringComparison.OrdinalIgnoreCase) => "gate",
-            "up_proj" when string.Equals(moduleGroup, "mlp", StringComparison.OrdinalIgnoreCase) => "up",
-            "down_proj" when string.Equals(moduleGroup, "mlp", StringComparison.OrdinalIgnoreCase) => "down",
-            _ => null
-        };
-
-        if (canonical is null)
+        if (!LoraTargetMapping.TryParsePeftTensorTarget(proj, moduleGroup, out var canonical))
             return false;
 
         // Accept common prefixes (base_model.model.model.layers..., model.layers..., layers...).
@@ -461,29 +408,9 @@ public static class PeftLoraAdapterIO
         return result;
     }
 
-    static string ToPeftTargetName(string canonical) => canonical switch
-    {
-        "q" => "q_proj",
-        "k" => "k_proj",
-        "v" => "v_proj",
-        "o" => "o_proj",
-        "gate" => "gate_proj",
-        "up" => "up_proj",
-        "down" => "down_proj",
-        _ => throw new InvalidOperationException($"Unsupported canonical LoRA target '{canonical}'.")
-    };
+    static string ToPeftTargetName(string canonical) => LoraTargetMapping.ToPeftTargetName(canonical);
 
-    static string ToPeftModuleName(string canonical) => canonical switch
-    {
-        "q" => "self_attn.q_proj",
-        "k" => "self_attn.k_proj",
-        "v" => "self_attn.v_proj",
-        "o" => "self_attn.o_proj",
-        "gate" => "mlp.gate_proj",
-        "up" => "mlp.up_proj",
-        "down" => "mlp.down_proj",
-        _ => throw new InvalidOperationException($"Unsupported canonical LoRA target '{canonical}'.")
-    };
+    static string ToPeftModuleName(string canonical) => LoraTargetMapping.ToPeftModuleName(canonical);
 
     static void ValidateArtifactForExport(LoraAdapterArtifact artifact)
     {

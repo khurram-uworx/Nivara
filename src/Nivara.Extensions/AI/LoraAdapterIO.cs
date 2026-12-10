@@ -18,11 +18,6 @@ public static class LoraAdapterIO
     /// <summary>The canonical artifact version.</summary>
     public const int Version = 1;
 
-    static readonly HashSet<string> KnownTargets = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "q", "k", "v", "o", "gate", "up", "down", "ffn"
-    };
-
     /// <summary>
     /// Saves a canonical LoRA adapter artifact.
     /// </summary>
@@ -226,39 +221,13 @@ public static class LoraAdapterIO
     /// <param name="targets">Target string (e.g. <c>q,v</c> or <c>Q,K,V,O,Gate,Up,Down</c>).</param>
     /// <returns>Canonical normalized target names in order.</returns>
     public static string[] ParseTargets(string targets)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(targets);
-        return NormalizeTargets(targets.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-    }
+        => LoraTargetMapping.ParseCanonicalTargets(targets);
 
     /// <summary>
     /// Normalizes target names to canonical lowercase form and validates them.
     /// </summary>
     public static string[] NormalizeTargets(IReadOnlyList<string> targets)
-    {
-        ArgumentNullException.ThrowIfNull(targets);
-        if (targets.Count == 0)
-            throw new ArgumentException("Adapter targets must not be empty.", nameof(targets));
-
-        var result = new string[targets.Count];
-        for (int i = 0; i < targets.Count; i++)
-        {
-            var raw = targets[i]?.Trim() ?? string.Empty;
-            if (string.IsNullOrWhiteSpace(raw))
-                throw new ArgumentException($"Adapter target at position {i} is empty.", nameof(targets));
-
-            if (raw.Contains('.', StringComparison.Ordinal))
-                raw = raw[(raw.LastIndexOf('.') + 1)..];
-
-            var normalized = raw.ToLowerInvariant();
-            if (!KnownTargets.Contains(normalized))
-                throw new ArgumentException($"Unknown LoRA target '{targets[i]}'. Expected q,k,v,o,gate,up,down,ffn.", nameof(targets));
-
-            result[i] = normalized;
-        }
-
-        return result;
-    }
+        => LoraTargetMapping.NormalizeCanonicalTargets(targets);
 
     static void ValidateManifest(LoraAdapterBundle manifest, string? source)
     {
