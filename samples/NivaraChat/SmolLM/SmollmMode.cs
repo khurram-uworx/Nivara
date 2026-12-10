@@ -434,7 +434,7 @@ public static class SmollmMode
               --kv-cache             Use the KV cache for faster generation (default)
               --no-kv-cache          Re-run the full forward per token (no cache)
               --silk                 Use Silk OpenCL backend for SmolLM chat/plain generation
-              --adapter <path>       Optional canonical LoRA adapter artifact to apply
+              --adapter <path>       Optional LoRA adapter to apply (canonical .nva, GGUF .gguf, or PEFT directory)
                                      (CPU and Silk paths; FT showcase touchpoint, not RAG-vs-FT)
               --merge-adapter <path> Load adapter then merge into base weights (deployment path). With --silk, this uses CPU materialization (load+apply+merge on CPU, then run on Silk); no runtime adapter buffers are loaded into Silk.
               --text <string>        Single-shot prompt (skips REPL)
