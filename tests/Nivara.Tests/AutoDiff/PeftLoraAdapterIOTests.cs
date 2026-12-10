@@ -4,6 +4,7 @@ using Nivara.AutoDiff;
 using Nivara.AutoDiff.Nn;
 using Nivara.IO;
 using NUnit.Framework;
+using System.Numerics;
 using System.Text.Json;
 
 namespace Nivara.Tests.AutoDiff;
@@ -319,6 +320,203 @@ public class PeftLoraAdapterIOTests
             Assert.That(ex!.Message, Does.Contain("non-contiguous").IgnoreCase);
         }
         finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void Load_F16Weights_ImportsAndRoundTripsWithinDtypePrecision()
+    {
+        var dir = MakeTempDir();
+        var outDir = Path.Combine(dir, "exported");
+        try
+        {
+            WriteConfig(dir, new { peft_type = "LORA", r = 2, lora_alpha = 4, bias = "none", base_model_name_or_path = "llama", target_modules = new[] { "q_proj" } });
+            var a = new Half[] { (Half)1f, (Half)2f, (Half)3f, (Half)4f, (Half)5f, (Half)6f, (Half)7f, (Half)8f };
+            var b = new Half[] { (Half)1f, (Half)2f, (Half)3f, (Half)4f, (Half)5f, (Half)6f };
+            SafeTensorsWriter.Write(Path.Combine(dir, "adapter_model.safetensors"), new Dictionary<string, (Half[] Data, int[] Shape)>
+            {
+                ["model.layers.0.self_attn.q_proj.lora_A.weight"] = (a, new[] { 2, 4 }),
+                ["model.layers.0.self_attn.q_proj.lora_B.weight"] = (b, new[] { 3, 2 }),
+            });
+
+            var artifact = PeftLoraAdapterIO.Load(dir);
+            Assert.That(artifact.Slots.Single().A, Is.EqualTo(new float[] { 1, 5, 2, 6, 3, 7, 4, 8 }));
+            Assert.That(artifact.Slots.Single().B, Is.EqualTo(new float[] { 1, 3, 5, 2, 4, 6 }));
+
+            PeftLoraAdapterIO.Save(artifact, outDir, PeftLoraWeightDType.Float16);
+            Assert.That(SafeTensorsReader.ReadDtypes(Path.Combine(outDir, "adapter_model.safetensors")).Values.Distinct().Single(), Is.EqualTo("F16"));
+
+            var roundTripped = PeftLoraAdapterIO.Load(outDir);
+            Assert.That(roundTripped.Slots.Single().A, Is.EqualTo(artifact.Slots.Single().A));
+            Assert.That(roundTripped.Slots.Single().B, Is.EqualTo(artifact.Slots.Single().B));
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
+    [Test]
+    public void Load_BF16Weights_ImportsAndRoundTripsWithinDtypePrecision()
+    {
+        var dir = MakeTempDir();
+        var outDir = Path.Combine(dir, "exported");
+        try
+        {
+            WriteConfig(dir, new { peft_type = "LORA", r = 2, lora_alpha = 4, bias = "none", base_model_name_or_path = "llama", target_modules = new[] { "q_proj" } });
+            var a = new BFloat16[] { (BFloat16)1f, (BFloat16)2f, (BFloat16)3f, (BFloat16)4f, (BFloat16)5f, (BFloat16)6f, (BFloat16)7f, (BFloat16)8f };
+            var b = new BFloat16[] { (BFloat16)1f, (BFloat16)2f, (BFloat16)3f, (BFloat16)4f, (BFloat16)5f, (BFloat16)6f };
+            SafeTensorsWriter.Write(Path.Combine(dir, "adapter_model.safetensors"), new Dictionary<string, (BFloat16[] Data, int[] Shape)>
+            {
+                ["model.layers.0.self_attn.q_proj.lora_A.weight"] = (a, new[] { 2, 4 }),
+                ["model.layers.0.self_attn.q_proj.lora_B.weight"] = (b, new[] { 3, 2 }),
+            });
+
+            var artifact = PeftLoraAdapterIO.Load(dir);
+            Assert.That(artifact.Slots.Single().A, Is.EqualTo(new float[] { 1, 5, 2, 6, 3, 7, 4, 8 }));
+            Assert.That(artifact.Slots.Single().B, Is.EqualTo(new float[] { 1, 3, 5, 2, 4, 6 }));
+
+            PeftLoraAdapterIO.Save(artifact, outDir, PeftLoraWeightDType.BFloat16);
+            Assert.That(SafeTensorsReader.ReadDtypes(Path.Combine(outDir, "adapter_model.safetensors")).Values.Distinct().Single(), Is.EqualTo("BF16"));
+
+            var roundTripped = PeftLoraAdapterIO.Load(outDir);
+            Assert.That(roundTripped.Slots.Single().A, Is.EqualTo(artifact.Slots.Single().A));
+            Assert.That(roundTripped.Slots.Single().B, Is.EqualTo(artifact.Slots.Single().B));
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
+    [Test]
+    public void Load_RejectsFanInFanOutTrue()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            WriteConfig(dir, new { peft_type = "LORA", r = 2, lora_alpha = 4, target_modules = new[] { "q_proj" }, fan_in_fan_out = true });
+            WriteMinimalWeights(dir, "q");
+
+            var ex = Assert.Throws<InvalidOperationException>(() => PeftLoraAdapterIO.Load(dir));
+            Assert.That(ex!.Message, Does.Contain("fan_in_fan_out").IgnoreCase);
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void Load_RejectsUseRsLoraTrue()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            WriteConfig(dir, new { peft_type = "LORA", r = 2, lora_alpha = 4, target_modules = new[] { "q_proj" }, use_rslora = true });
+            WriteMinimalWeights(dir, "q");
+
+            var ex = Assert.Throws<InvalidOperationException>(() => PeftLoraAdapterIO.Load(dir));
+            Assert.That(ex!.Message, Does.Contain("use_rslora").IgnoreCase);
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void Load_RejectsNonZeroLoraDropout()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            WriteConfig(dir, new { peft_type = "LORA", r = 2, lora_alpha = 4, target_modules = new[] { "q_proj" }, lora_dropout = 0.1 });
+            WriteMinimalWeights(dir, "q");
+
+            var ex = Assert.Throws<InvalidOperationException>(() => PeftLoraAdapterIO.Load(dir));
+            Assert.That(ex!.Message, Does.Contain("lora_dropout").IgnoreCase);
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void Save_WritesExpectedConfigFields_AndDtypeOptionRoundTrips()
+    {
+        var dir = MakeTempDir();
+        var outDir = Path.Combine(dir, "exported");
+        try
+        {
+            var artifact = new LoraAdapterArtifact(
+                new LoraAdapterBundle
+                {
+                    Format = LoraAdapterIO.FormatName,
+                    Kind = LoraAdapterIO.Kind,
+                    Version = LoraAdapterIO.Version,
+                    BaseModelId = "meta-llama/Llama-3.2-1B",
+                    Rank = 2,
+                    Alpha = 4f,
+                    Targets = ["q", "v"],
+                    Slots =
+                    [
+                        new LoraAdapterSlot { Index = 0, Layer = 0, Target = "q", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2] }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3] } },
+                        new LoraAdapterSlot { Index = 1, Layer = 0, Target = "v", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2] }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3] } },
+                    ]
+                },
+                [
+                    new LoraAdapterSlotData(0, 0, "q", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6]),
+                    new LoraAdapterSlotData(1, 0, "v", 4, 3, [10, 50, 20, 60, 30, 70, 40, 80], [7, 9, 11, 8, 10, 12]),
+                ]);
+
+            PeftLoraAdapterIO.Save(artifact, outDir, PeftLoraWeightDType.Float16);
+
+            using var configDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(outDir, "adapter_config.json")));
+            var root = configDoc.RootElement;
+            Assert.That(root.GetProperty("peft_type").GetString(), Is.EqualTo("LORA"));
+            Assert.That(root.GetProperty("inference_mode").GetBoolean(), Is.True);
+            Assert.That(root.GetProperty("use_rslora").GetBoolean(), Is.False);
+            Assert.That(root.GetProperty("fan_in_fan_out").GetBoolean(), Is.False);
+            Assert.That(root.GetProperty("lora_dropout").GetDouble(), Is.EqualTo(0.0));
+            Assert.That(root.GetProperty("revision").ValueKind, Is.EqualTo(JsonValueKind.Null));
+
+            Assert.That(SafeTensorsReader.ReadDtypes(Path.Combine(outDir, "adapter_model.safetensors")).Values.Distinct().Single(), Is.EqualTo("F16"));
+
+            var roundTripped = PeftLoraAdapterIO.Load(outDir);
+            Assert.That(roundTripped.Manifest.Targets, Is.EqualTo(artifact.Manifest.Targets));
+            for (int i = 0; i < artifact.Slots.Count; i++)
+            {
+                Assert.That(roundTripped.Slots[i].A, Is.EqualTo(artifact.Slots[i].A));
+                Assert.That(roundTripped.Slots[i].B, Is.EqualTo(artifact.Slots[i].B));
+            }
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
+    [Test]
+    public void Save_DefaultOverload_WritesFloat32Weights()
+    {
+        var dir = MakeTempDir();
+        var outDir = Path.Combine(dir, "exported");
+        try
+        {
+            var artifact = new LoraAdapterArtifact(
+                new LoraAdapterBundle
+                {
+                    Format = LoraAdapterIO.FormatName,
+                    Kind = LoraAdapterIO.Kind,
+                    Version = LoraAdapterIO.Version,
+                    BaseModelId = "llama",
+                    Rank = 2,
+                    Alpha = 4f,
+                    Targets = ["q"],
+                    Slots = [new LoraAdapterSlot { Index = 0, Layer = 0, Target = "q", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2] }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3] } }]
+                },
+                [new LoraAdapterSlotData(0, 0, "q", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6])]);
+
+            PeftLoraAdapterIO.Save(artifact, outDir);
+
+            Assert.That(SafeTensorsReader.ReadDtypes(Path.Combine(outDir, "adapter_model.safetensors")).Values.Distinct().Single(), Is.EqualTo("F32"));
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
     }
 
     static ReverseGradTensor<float> MakeInput(int batch, int inFeatures)

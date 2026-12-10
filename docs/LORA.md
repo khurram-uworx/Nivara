@@ -207,6 +207,7 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
   Layers must be contiguous starting at 0; every selected target must be present per layer; extra/unmapped
   LoRA tensors are rejected (no silent partial load).
 - Dtypes readable by `Nivara.IO.SafeTensorsReader` (F32/F16/BF16); imported tensors are stored as float32 in the canonical artifact.
+- Unsafe/unsupported config values are rejected (no silent misapply): `fan_in_fan_out=true`, `use_rslora=true`, and non-zero `lora_dropout` (train-time only). `lora_dropout=0`/omitted, `fan_in_fan_out=false`/omitted, `use_rslora=false`/omitted are accepted.
 
 **Mapping / orientation:**
 
@@ -240,7 +241,12 @@ consume canonical `LoraAdapterArtifact`s). Silk `--merge-adapter --silk` uses CP
 
 **Export (canonical -> PEFT):**
 
-    PeftLoraAdapterIO.Save(artifact, outputDirectory); // writes adapter_config.json + adapter_model.safetensors
+    PeftLoraAdapterIO.Save(artifact, outputDirectory); // writes adapter_config.json + adapter_model.safetensors (float32 weights)
+
+    // Optional: choose weight dtype (float16 is ecosystem-friendly; float32 is the default/back-compat)
+    PeftLoraAdapterIO.Save(artifact, outputDirectory, PeftLoraWeightDType.Float16);
+
+Export writes `inference_mode=true`, `use_rslora=false`, `revision=null`, `lora_dropout=0.0`, `fan_in_fan_out=false`, and `modules_to_save=[]` for explicit, round-trippable config. Weight export supports `Float32` (default), `Float16`, and `BFloat16` (`PeftLoraWeightDType`); F16/BF16 exports are representation-lossy compared to float32 values.
 
 Unsupported/out of scope: `.bin` weights, non-Llama key layouts, bias/modules-to-save, rank-pattern/adapter
 composition features, and NivaraInference adapter CLI flags.

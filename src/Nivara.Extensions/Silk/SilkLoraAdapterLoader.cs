@@ -38,44 +38,13 @@ public static class SilkLoraAdapterLoader
     /// Parses canonical target names into Silk target flags.
     /// </summary>
     public static SilkLlamaLoRATarget ParseTargets(string targets)
-    {
-        var normalized = LoraAdapterIO.ParseTargets(targets);
-        return ParseNormalizedTargets(normalized);
-    }
+        => LoraTargetMapping.ParseSilkTargets(targets);
 
     /// <summary>
     /// Parses canonical target names into Silk target flags.
     /// </summary>
     public static SilkLlamaLoRATarget ParseTargets(IReadOnlyList<string> targets)
-    {
-        var normalized = LoraAdapterIO.NormalizeTargets(targets);
-        return ParseNormalizedTargets(normalized);
-    }
-
-    static SilkLlamaLoRATarget ParseNormalizedTargets(IReadOnlyList<string> normalized)
-    {
-        var result = SilkLlamaLoRATarget.None;
-        foreach (var part in normalized)
-        {
-            result |= part switch
-            {
-                "q" => SilkLlamaLoRATarget.Q,
-                "k" => SilkLlamaLoRATarget.K,
-                "v" => SilkLlamaLoRATarget.V,
-                "o" => SilkLlamaLoRATarget.O,
-                "gate" => SilkLlamaLoRATarget.Gate,
-                "up" => SilkLlamaLoRATarget.Up,
-                "down" => SilkLlamaLoRATarget.Down,
-                "ffn" => SilkLlamaLoRATarget.FFN,
-                _ => throw new ArgumentException($"Unknown LoRA target '{part}'. Expected q,k,v,o,gate,up,down,ffn.")
-            };
-        }
-
-        if (result == SilkLlamaLoRATarget.None)
-            result = SilkLlamaLoRATarget.Q | SilkLlamaLoRATarget.V;
-
-        return result;
-    }
+        => LoraTargetMapping.ParseSilkTargets(targets);
 
     /// <summary>
     /// Validates a loaded canonical adapter artifact against expected Silk slots and returns decoded A/B matrices.
@@ -116,15 +85,6 @@ public static class SilkLoraAdapterLoader
         return parsed;
     }
 
-    static string TargetName(SilkLlamaLoRATarget target) => target switch
-    {
-        SilkLlamaLoRATarget.Q => "q",
-        SilkLlamaLoRATarget.K => "k",
-        SilkLlamaLoRATarget.V => "v",
-        SilkLlamaLoRATarget.O => "o",
-        SilkLlamaLoRATarget.Gate => "gate",
-        SilkLlamaLoRATarget.Up => "up",
-        SilkLlamaLoRATarget.Down => "down",
-        _ => throw new ArgumentOutOfRangeException(nameof(target), target, "Unsupported single target.")
-    };
+    static string TargetName(SilkLlamaLoRATarget target)
+        => LoraTargetMapping.ToCanonicalTargetName(target);
 }

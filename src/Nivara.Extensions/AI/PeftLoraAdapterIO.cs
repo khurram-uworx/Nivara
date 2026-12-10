@@ -1,5 +1,6 @@
 using Nivara.IO;
 using System.Globalization;
+using System.Numerics;
 using System.Text.Json;
 
 namespace Nivara.AI;
@@ -24,8 +25,6 @@ public static class PeftLoraAdapterIO
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true
     };
-
-    static readonly string[] CanonicalTargetOrder = ["q", "k", "v", "o", "gate", "up", "down"];
 
     /// <summary>
     /// Loads a PEFT LoRA adapter directory into a canonical Nivara LoRA adapter artifact.
@@ -105,11 +104,20 @@ public static class PeftLoraAdapterIO
     }
 
     /// <summary>
-    /// Exports a canonical Nivara LoRA adapter artifact to a PEFT adapter directory.
+    /// Exports a canonical Nivara LoRA adapter artifact to a PEFT adapter directory (float32 weights).
     /// </summary>
     /// <param name="artifact">The canonical adapter artifact.</param>
     /// <param name="adapterDirectory">Destination directory (created if missing).</param>
     public static void Save(LoraAdapterArtifact artifact, string adapterDirectory)
+        => Save(artifact, adapterDirectory, PeftLoraWeightDType.Float32);
+
+    /// <summary>
+    /// Exports a canonical Nivara LoRA adapter artifact to a PEFT adapter directory.
+    /// </summary>
+    /// <param name="artifact">The canonical adapter artifact.</param>
+    /// <param name="adapterDirectory">Destination directory (created if missing).</param>
+    /// <param name="weightDType">Weight dtype for <c>adapter_model.safetensors</c>. Float16 is ecosystem-friendly; Float32 is lossless for Nivara float32 adapters.</param>
+    public static void Save(LoraAdapterArtifact artifact, string adapterDirectory, PeftLoraWeightDType weightDType)
     {
         ArgumentNullException.ThrowIfNull(artifact);
         ArgumentException.ThrowIfNullOrWhiteSpace(adapterDirectory);
@@ -129,24 +137,57 @@ public static class PeftLoraAdapterIO
             ["bias"] = "none",
             ["target_modules"] = targets.Select(ToPeftTargetName).ToArray(),
             ["fan_in_fan_out"] = false,
-            ["modules_to_save"] = Array.Empty<string>()
+            ["modules_to_save"] = Array.Empty<string>(),
+            ["inference_mode"] = true,
+            ["use_rslora"] = false,
+            ["revision"] = null
         };
 
         var configPath = Path.Combine(adapterDirectory, ConfigFileName);
         var configJson = JsonSerializer.Serialize(config, new JsonSerializerOptions { WriteIndented = true });
         File.WriteAllText(configPath, configJson);
 
-        var tensors = new Dictionary<string, (float[] Data, int[] Shape)>(StringComparer.Ordinal);
+        var weightsPath = Path.Combine(adapterDirectory, WeightsFileName);
+        switch (weightDType)
+        {
+            case PeftLoraWeightDType.Float32:
+                SafeTensorsWriter.Write(weightsPath, BuildExportTensors(artifact, static values => values));
+                break;
+            case PeftLoraWeightDType.Float16:
+                SafeTensorsWriter.Write(weightsPath, BuildExportTensors(artifact, static values =>
+                {
+                    var converted = new Half[values.Length];
+                    for (int i = 0; i < values.Length; i++)
+                        converted[i] = (Half)values[i];
+                    return converted;
+                }));
+                break;
+            case PeftLoraWeightDType.BFloat16:
+                SafeTensorsWriter.Write(weightsPath, BuildExportTensors(artifact, static values =>
+                {
+                    var converted = new BFloat16[values.Length];
+                    for (int i = 0; i < values.Length; i++)
+                        converted[i] = (BFloat16)values[i];
+                    return converted;
+                }));
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(weightDType), weightDType, "Unsupported PEFT LoRA weight dtype.");
+        }
+    }
+
+    static Dictionary<string, (T[] Data, int[] Shape)> BuildExportTensors<T>(LoraAdapterArtifact artifact, Func<float[], T[]> convert)
+    {
+        var tensors = new Dictionary<string, (T[] Data, int[] Shape)>(StringComparer.Ordinal);
         foreach (var slot in artifact.Slots.OrderBy(s => s.Index))
         {
             var module = ToPeftModuleName(slot.Target);
             var prefix = $"base_model.model.model.layers.{slot.Layer}.{module}";
-            tensors[$"{prefix}.lora_A.weight"] = (Transpose(slot.A, slot.InFeatures, artifact.Manifest.Rank), [artifact.Manifest.Rank, slot.InFeatures]);
-            tensors[$"{prefix}.lora_B.weight"] = (Transpose(slot.B, artifact.Manifest.Rank, slot.OutFeatures), [slot.OutFeatures, artifact.Manifest.Rank]);
+            tensors[$"{prefix}.lora_A.weight"] = (convert(Transpose(slot.A, slot.InFeatures, artifact.Manifest.Rank)), [artifact.Manifest.Rank, slot.InFeatures]);
+            tensors[$"{prefix}.lora_B.weight"] = (convert(Transpose(slot.B, artifact.Manifest.Rank, slot.OutFeatures)), [slot.OutFeatures, artifact.Manifest.Rank]);
         }
 
-        var weightsPath = Path.Combine(adapterDirectory, WeightsFileName);
-        SafeTensorsWriter.Write(weightsPath, tensors);
+        return tensors;
     }
 
     static PeftLoraAdapterConfig ReadConfig(string configPath)
@@ -185,6 +226,15 @@ public static class PeftLoraAdapterIO
         if (config.ModulesToSave is { Count: > 0 } modulesToSave && modulesToSave.Any(m => !string.IsNullOrWhiteSpace(m)))
             throw new InvalidOperationException($"PEFT LoRA adapter '{source}' contains modules_to_save, which is not supported.");
 
+        if (config.FanInFanOut == true)
+            throw new InvalidOperationException($"PEFT LoRA adapter '{source}' sets fan_in_fan_out=true, which is not supported.");
+
+        if (config.UseRsLora == true)
+            throw new InvalidOperationException($"PEFT LoRA adapter '{source}' sets use_rslora=true, which is not supported.");
+
+        if (config.LoraDropout is { } loraDropout && loraDropout != 0f)
+            throw new InvalidOperationException($"PEFT LoRA adapter '{source}' has lora_dropout={loraDropout.ToString(CultureInfo.InvariantCulture)}, which is not supported. Only lora_dropout=0 (or omitted) is supported for inference adapters.");
+
         if (config.Rank is null || config.Rank.Value <= 0)
             throw new InvalidOperationException($"PEFT LoRA adapter '{source}' has invalid rank '{config.Rank?.ToString(CultureInfo.InvariantCulture) ?? "<missing>"}'. Rank must be > 0.");
 
@@ -201,49 +251,10 @@ public static class PeftLoraAdapterIO
     }
 
     static string[] NormalizeTargets(IReadOnlyList<string> targets, string source)
-    {
-        var normalized = new List<string>(targets.Count);
-        foreach (var target in targets)
-        {
-            if (string.IsNullOrWhiteSpace(target))
-                throw new InvalidOperationException($"PEFT LoRA adapter '{source}' contains an empty target_modules entry.");
-
-            var canonical = NormalizeTargetName(target);
-            if (!normalized.Contains(canonical, StringComparer.Ordinal))
-                normalized.Add(canonical);
-        }
-
-        if (normalized.Count == 0)
-            throw new InvalidOperationException($"PEFT LoRA adapter '{source}' does not contain any supported target_modules.");
-
-        // Preserve canonical order for deterministic artifact layout.
-        return CanonicalTargetOrder.Where(normalized.Contains).ToArray();
-    }
+        => LoraTargetMapping.NormalizePeftTargets(targets, source);
 
     static string NormalizeTargetName(string target)
-    {
-        var raw = target.Trim();
-        if (raw.Contains('.', StringComparison.Ordinal))
-            raw = raw[(raw.LastIndexOf('.') + 1)..];
-
-        var canonical = raw.ToLowerInvariant() switch
-        {
-            "q" or "q_proj" => "q",
-            "k" or "k_proj" => "k",
-            "v" or "v_proj" => "v",
-            "o" or "o_proj" => "o",
-            "gate" or "gate_proj" => "gate",
-            "up" or "up_proj" => "up",
-            "down" or "down_proj" => "down",
-            "ffn" => "ffn",
-            _ => throw new InvalidOperationException($"Unsupported PEFT LoRA target module '{target}'. Supported targets: q_proj,k_proj,v_proj,o_proj,gate_proj,up_proj,down_proj.")
-        };
-
-        if (canonical == "ffn")
-            throw new InvalidOperationException("PEFT LoRA target 'ffn' is ambiguous for PEFT import/export. Use explicit gate_proj,up_proj,down_proj targets.");
-
-        return canonical;
-    }
+        => LoraTargetMapping.NormalizePeftTargetName(target);
 
     static List<LoraAdapterSlotData> BuildSlots(Dictionary<string, (float[] Data, int[] Shape)> tensors, string[] targets, int rank, string source)
     {
@@ -372,19 +383,7 @@ public static class PeftLoraAdapterIO
         if (!string.Equals(parts[^6], "layers", StringComparison.OrdinalIgnoreCase))
             return false;
 
-        var canonical = proj.ToLowerInvariant() switch
-        {
-            "q_proj" when string.Equals(moduleGroup, "self_attn", StringComparison.OrdinalIgnoreCase) => "q",
-            "k_proj" when string.Equals(moduleGroup, "self_attn", StringComparison.OrdinalIgnoreCase) => "k",
-            "v_proj" when string.Equals(moduleGroup, "self_attn", StringComparison.OrdinalIgnoreCase) => "v",
-            "o_proj" when string.Equals(moduleGroup, "self_attn", StringComparison.OrdinalIgnoreCase) => "o",
-            "gate_proj" when string.Equals(moduleGroup, "mlp", StringComparison.OrdinalIgnoreCase) => "gate",
-            "up_proj" when string.Equals(moduleGroup, "mlp", StringComparison.OrdinalIgnoreCase) => "up",
-            "down_proj" when string.Equals(moduleGroup, "mlp", StringComparison.OrdinalIgnoreCase) => "down",
-            _ => null
-        };
-
-        if (canonical is null)
+        if (!LoraTargetMapping.TryParsePeftTensorTarget(proj, moduleGroup, out var canonical))
             return false;
 
         // Accept common prefixes (base_model.model.model.layers..., model.layers..., layers...).
@@ -409,29 +408,9 @@ public static class PeftLoraAdapterIO
         return result;
     }
 
-    static string ToPeftTargetName(string canonical) => canonical switch
-    {
-        "q" => "q_proj",
-        "k" => "k_proj",
-        "v" => "v_proj",
-        "o" => "o_proj",
-        "gate" => "gate_proj",
-        "up" => "up_proj",
-        "down" => "down_proj",
-        _ => throw new InvalidOperationException($"Unsupported canonical LoRA target '{canonical}'.")
-    };
+    static string ToPeftTargetName(string canonical) => LoraTargetMapping.ToPeftTargetName(canonical);
 
-    static string ToPeftModuleName(string canonical) => canonical switch
-    {
-        "q" => "self_attn.q_proj",
-        "k" => "self_attn.k_proj",
-        "v" => "self_attn.v_proj",
-        "o" => "self_attn.o_proj",
-        "gate" => "mlp.gate_proj",
-        "up" => "mlp.up_proj",
-        "down" => "mlp.down_proj",
-        _ => throw new InvalidOperationException($"Unsupported canonical LoRA target '{canonical}'.")
-    };
+    static string ToPeftModuleName(string canonical) => LoraTargetMapping.ToPeftModuleName(canonical);
 
     static void ValidateArtifactForExport(LoraAdapterArtifact artifact)
     {
