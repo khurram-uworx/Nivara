@@ -1790,3 +1790,38 @@ Nivara.AutoDiff.Serialization.MergedModelArtifact<T>.SourceAdapter.get -> string
 Nivara.AutoDiff.Serialization.MergedModelArtifact<T>.StateDict.get -> System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>!
 static Nivara.AutoDiff.Serialization.ModelSerializer.LoadMergedModel<T>(string! path) -> Nivara.AutoDiff.Serialization.MergedModelArtifact<T>!
 static Nivara.AutoDiff.Serialization.ModelSerializer.SaveMergedModel<T>(System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>! stateDict, string! path, string! baseModelId, string? sourceAdapter = null, System.Collections.Generic.Dictionary<string!, object!>? metadata = null) -> void
+Nivara.AutoDiff.Nn.LlamaForCausalLM<T>
+Nivara.AutoDiff.Nn.LlamaForCausalLM<T>.LlamaForCausalLM(int vocabSize, int hiddenSize, int numHiddenLayers, int numHeads, int numKeyValueHeads, int intermediateSize, float rmsNormEps = 1E-05, int maxPositionEmbeddings = 2048, float ropeTheta = 10000, bool tieWordEmbeddings = true, bool qkvBias = false) -> void
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.AdapterParameterCount(int rank = 8, Nivara.AutoDiff.Nn.LlamaLoRATarget targets = Nivara.AutoDiff.Nn.LlamaLoRATarget.Q | Nivara.AutoDiff.Nn.LlamaLoRATarget.V) -> int
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.AttachLora(Nivara.AutoDiff.Nn.LlamaLoRATarget targets = Nivara.AutoDiff.Nn.LlamaLoRATarget.Q | Nivara.AutoDiff.Nn.LlamaLoRATarget.V, int rank = 8, TModel? alpha = null) -> System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>!>!
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.Embed.get -> Nivara.AutoDiff.Nn.Embedding<TModel, TWeight>!
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.EmbedInt8.get -> Nivara.AutoDiff.Nn.Int8Block32Weight?
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.EmbedInt8.set -> void
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.ExportToTensorDict(System.Collections.Generic.Dictionary<string!, (TWeight[]! Data, int[]! Shape)>! template) -> System.Collections.Generic.Dictionary<string!, (TWeight[]! Data, int[]! Shape)>!
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.Forward(int[]! inputIds) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.ForwardCached(int tokenId, int positionOffset, Nivara.AutoDiff.Nn.LlamaKVCache<TModel>! cache) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.ForwardPrefill(int[]! inputIds, Nivara.AutoDiff.Nn.LlamaKVCache<TModel>! cache) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.LlamaForCausalLM(int vocabSize, int hiddenSize, int numHiddenLayers, int numHeads, int numKeyValueHeads, int intermediateSize, float rmsNormEps = 1E-05, int maxPositionEmbeddings = 2048, float ropeTheta = 10000, bool tieWordEmbeddings = true, bool qkvBias = false) -> void
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.MaxPositionEmbeddings.get -> int
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.MergeAllAdapters() -> void
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.PrepareCache(Nivara.AutoDiff.Nn.LlamaKVCache<TModel>! cache) -> void
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.QkvBias.get -> bool
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.QuantizeWeightsToInt8() -> void
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.TieWordEmbeddings.get -> bool
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.VocabSize.get -> int
+Nivara.AutoDiff.Nn.LlamaKVCache<T>
+Nivara.AutoDiff.Nn.LlamaKVCache<T>.Capacity.get -> int
+Nivara.AutoDiff.Nn.LlamaKVCache<T>.Dispose() -> void
+Nivara.AutoDiff.Nn.LlamaKVCache<T>.KvWidth.get -> int
+Nivara.AutoDiff.Nn.LlamaKVCache<T>.LlamaKVCache(int numLayers, int kvWidth, int initialCapacity = 16, int maxCapacity = 0) -> void
+Nivara.AutoDiff.Nn.LlamaKVCache<T>.MaxCapacity.get -> int
+Nivara.AutoDiff.Nn.LlamaKVCache<T>.Reset() -> void
+Nivara.AutoDiff.Nn.LlamaLoRATarget
+Nivara.AutoDiff.Nn.LlamaLoRATarget.FFN = 16 -> Nivara.AutoDiff.Nn.LlamaLoRATarget
+Nivara.AutoDiff.Nn.LlamaLoRATarget.K = 2 -> Nivara.AutoDiff.Nn.LlamaLoRATarget
+Nivara.AutoDiff.Nn.LlamaLoRATarget.None = 0 -> Nivara.AutoDiff.Nn.LlamaLoRATarget
+Nivara.AutoDiff.Nn.LlamaLoRATarget.O = 8 -> Nivara.AutoDiff.Nn.LlamaLoRATarget
+Nivara.AutoDiff.Nn.LlamaLoRATarget.Q = 1 -> Nivara.AutoDiff.Nn.LlamaLoRATarget
+Nivara.AutoDiff.Nn.LlamaLoRATarget.V = 4 -> Nivara.AutoDiff.Nn.LlamaLoRATarget
+override Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.Forward(Nivara.AutoDiff.ReverseGradTensor<TModel>! input) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!

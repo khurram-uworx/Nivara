@@ -6,6 +6,7 @@ using Nivara.Silk;
 using NUnit.Framework;
 using System.Collections;
 using System.Reflection;
+using Nivara.AutoDiff.Nn;
 
 namespace Nivara.Tests.Gpu;
 

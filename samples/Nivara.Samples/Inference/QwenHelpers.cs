@@ -1,6 +1,7 @@
 using Nivara.AutoDiff;
 using Nivara.Silk;
 using System.Numerics;
+using Nivara.AutoDiff.Nn;
 
 namespace Nivara.Samples.Inference;
 

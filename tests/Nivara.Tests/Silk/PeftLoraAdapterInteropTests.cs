@@ -3,6 +3,7 @@ using Nivara.IO;
 using Nivara.Silk;
 using NUnit.Framework;
 using System.Text.Json;
+using Nivara.AutoDiff.Nn;
 
 namespace Nivara.Tests.Silk;
 

@@ -3,6 +3,7 @@ using Nivara.AI;
 using Nivara.AutoDiff;
 using Nivara.Samples.Chat.Shared;
 using System.Numerics;
+using Nivara.AutoDiff.Nn;
 
 namespace Nivara.Samples.Chat.Qwen;
 

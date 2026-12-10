@@ -3,6 +3,7 @@ using Nivara.AutoDiff.Operations;
 using Nivara.AutoDiff.Utilities;
 using Nivara.Samples;
 using NUnit.Framework;
+using Nivara.AutoDiff.Nn;
 
 namespace Nivara.Tests.AutoDiff;
 

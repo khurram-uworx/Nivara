@@ -3,6 +3,7 @@ using Nivara.AI;
 using Nivara.Samples;
 using Nivara.Samples.Chat.Qwen;
 using NUnit.Framework;
+using Nivara.AutoDiff.Nn;
 
 namespace Nivara.Tests.Qwen;
 

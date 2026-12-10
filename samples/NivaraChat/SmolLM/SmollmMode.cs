@@ -5,6 +5,7 @@ using Nivara.Samples.Chat.Helpers;
 using Nivara.Silk;
 using System.Diagnostics;
 using System.Numerics;
+using Nivara.AutoDiff.Nn;
 
 namespace NivaraChat.SmolLM;
 
