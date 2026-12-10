@@ -174,7 +174,7 @@ dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-lora ^
 - **D2a - Silk/CPU parity, no compromise:** Real Silk causal-LM LoRA training for Qwen2.5-0.5B on
   iGPU with CPU/Silk parity required for release readiness. CPU-first or Silk-first execution is
   allowed; end state requires parity. No false iGPU claim.
-- **D3 - Layering:** `LoRALinear`/adapter serializer stay in core; SFT dataset/training CLI in
+- **D3 - Layering:** `LoRALinear`/adapter serializer and the reference Llama-family model (`LlamaForCausalLM`) stay in core; artifact/string attach extensions and adapter I/O stay in `Nivara.Extensions`; SFT dataset/training CLI in
   `samples/NivaraFineTuning`; shared helpers only when clearly reusable in `samples/Nivara.Samples`.
 - **D4 - Data provenance:** Deterministic synthetic generator, no LLM required, seeded, provenance
   metadata/hash, refuse overwrite without `--force`. Maintainer-owned seed data lives under
@@ -219,8 +219,8 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
 
 ### Supported .NET consumption boundary
 
-- **Supported (documented recipe):** consume a canonical Nivara `lora_adapter` v1 artifact (`.nva`) or a Hugging Face PEFT LoRA adapter directory (`adapter_config.json` + `adapter_model.safetensors`, supported subset above) on the **reference** Llama-family model `LlamaForCausalLM<TModel,TWeight>` (`samples/Nivara.Samples`). Proven scope: Qwen2.5-0.5B / SmolLM-135M (this guide and tests). The adapter is attached to the reference model, applied with `LoraCpuApplier`, then run on CPU; Silk consumption follows the existing Silk adapter-load/materialization path for supported Qwen/SmolLM runners.
-- **Not a general model framework:** model adapter attachment is reference-model-owned (`LlamaForCausalLM.AttachLora`). Nivara does not expose a promoted generic "attach adapters to any model" framework API in this scope.
+- **Supported (documented recipe):** consume a canonical Nivara `lora_adapter` v1 artifact (`.nva`) or a Hugging Face PEFT LoRA adapter directory (`adapter_config.json` + `adapter_model.safetensors`, supported subset above) on the **reference** Llama-family model `LlamaForCausalLM<TModel,TWeight>` (`Nivara.AutoDiff.Nn`, core). Proven scope: Qwen2.5-0.5B / SmolLM-135M (this guide and tests). Attach via the `Nivara.AI` extension methods (`AttachLora`), apply with `LoraCpuApplier`, then run on CPU; Silk consumption follows the existing Silk adapter-load/materialization path for supported Qwen/SmolLM runners.
+- **Not a general model framework:** attachment is supported for the reference `LlamaForCausalLM` model only. Nivara does not expose a promoted generic "attach adapters to any model" framework API in this scope.
 - **Out of scope:** NivaraInference adapter CLI flags (`--adapter`/`--merge-adapter`) are not part of this consumption contract. Unsupported PEFT features/configs fail fast (see supported subset above).
 
 ### End-to-end consumption recipe (CPU, reference model)
@@ -234,7 +234,7 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
 
        var artifact = PeftLoraAdapterIO.Load(adapterDirectory);
 
-2. **Attach** adapters on the supported reference model (`LlamaForCausalLM<TModel,TWeight>`). Attachment creates adapter modules (it does not load weights). The overload reads canonical targets, rank, and alpha from the artifact:
+2. **Attach** adapters on the supported reference model (`Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel,TWeight>`). Attachment creates adapter modules (it does not load weights). The `Nivara.AI` extension overload reads canonical targets, rank, and alpha from the artifact:
 
        var adapters = model.AttachLora(artifact);
 
@@ -331,4 +331,6 @@ remains covered by synthetic GPU-gated tests.
 - `src/Nivara.Extensions/Silk/SilkLlamaLoRATrainer.cs` - Silk D2a trainer.
 - `src/Nivara.Extensions/AI/LoraAdapterIO.cs` - canonical LoRA adapter artifact format/validation.
 - `tests/Nivara.Tests/Gpu/SilkLlamaLoRATrainerParityTests.cs` - GPU-gated parity tests.
-- `samples/Nivara.Samples/LlamaForCausalLM.cs` - shared Llama-family model/loading.
+- `src/Nivara/AutoDiff/Nn/LlamaForCausalLM.cs` - supported Llama-family reference model (LoRA attach/merge).
+- `src/Nivara.Extensions/AI/LlamaLoraExtensions.cs` - artifact/string-target attach extensions for the reference model.
+- `samples/Nivara.Samples/LlamaForCausalLM.cs` - Llama-family config/loading helpers.

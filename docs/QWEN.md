@@ -135,15 +135,16 @@ Semantics:
 |---|---|---|
 | `qkvBias` flag on `LlamaCausalAttention<T>` / `LlamaDecoderBlock<T>` | **core** `src/Nivara/AutoDiff/Nn/` | the one additive core change (#384); default `false`, SmolLM unchanged |
 | `SafeTensorsLoader.Read<float>` fused BF16→F32 (SIMD `WidenBf16ToF32`) | **sample** `samples/Nivara.Samples/` | #388; BF16 widen fused into the read, no interim `ushort[]`, ~1 GB less peak memory |
-| `LlamaForCausalLM<T>`, `LlamaConfig`, `LlamaLoader`, `StateDictLoader` | **sample** `samples/Nivara.Samples/` | Qwen loads via the same route SmolLM uses |
+| `LlamaForCausalLM<T>` | **core** `src/Nivara/AutoDiff/Nn/` | reference Llama-family causal-LM model |
+| `LlamaConfig`, `LlamaLoader`, `StateDictLoader` | **sample** `samples/Nivara.Samples/` | Qwen loads via the same route SmolLM uses |
 | `Gpt2BpeTokenizer` Qwen preamble | **sample** `samples/Nivara.Samples/` | `Split`-regex pretokenize + added-token merge |
 | `LlamaKVCache<T>` + `ForwardCached` | **sample** | per-token KV-cached decode |
 | `QwenChatClient<T>`, `QwenChatTemplate`, `QwenToolCallParser`, `QwenSampleTools` | **sample** `samples/Nivara.Samples/Chat/Qwen/` + `samples/Nivara.Samples/Inference/` | the `IChatClient` + tool loop |
 | `TensorsHelper.MultiplyCore` single-row GEMV fast path (`bTransposed && aRows == 1`) | **core** `src/Nivara/Tensors/TensorsHelper.cs` | P0-2 (#398); every decode matmul dots the weight row directly — no rent, no identity `CopyTo`, no clear-on-return |
 | `AttentionKernels<T>.DecodeAttention` | **core** `src/Nivara/AutoDiff/Operations/AttentionKernels.cs` | P0-3 (#400); fused single-query GQA decode attention — zero-copy cache reads, virtual GQA mapping, no `BlockCopy` / `GqaRepeatKV` |
 | `LlamaCausalAttention<T>.ForwardCore` + `AttentionKernels<T>.BatchedAttention` | **core** `src/Nivara/AutoDiff/Nn/LlamaCausalAttention.cs` + `Operations/AttentionKernels.cs` | #403; shared core with per-KV-head K/V capture; fused GQA-aware batched prefill attention (no repeat expansion, no mask alloc) |
-| `LlamaForCausalLM<T>.ForwardPrefill(int[] ids, LlamaKVCache<T> cache)` | **sample** `samples/Nivara.Samples/` | P0-1; batched `[L, hidden]` prompt prefill with K/V capture — one weight read for the whole prompt instead of L full-model walks |
-| `ForwardCachedFused` / `ForwardPrefillFused` + `LlamaFusedKernels.DecoderBlockFused` | **sample** `samples/Nivara.Samples/` | #404; whole per-token block over span/scratch buffers, zero steady-state allocs; public opt-out toggle, default `true` |
+| `LlamaForCausalLM<T>.ForwardPrefill(int[] ids, LlamaKVCache<T> cache)` | **core** `src/Nivara/AutoDiff/Nn/` | P0-1; batched `[L, hidden]` prompt prefill with K/V capture — one weight read for the whole prompt instead of L full-model walks |
+| `ForwardCachedFused` / `ForwardPrefillFused` + `LlamaFusedKernels.DecoderBlockFused` | **core** `src/Nivara/AutoDiff/Nn/` | #404; whole per-token block over span/scratch buffers, zero steady-state allocs; public opt-out toggle, default `true` |
 | bf16 benchmark/synthetic (`--precision bf16`, `SafeTensorsLoader.Read<BFloat16>`, widen on by default via `NivaraPrimitives.DisableWidenSimd`) | **sample** `samples/Nivara.Samples/` + `samples/NivaraChat/` | #407; weights stay `BFloat16` and widen in-register per dot (F32 FMA math); benchmark/synthetic modes only — tools/distill stay float |
 
 ### What was not reusable from Phase B (and why)

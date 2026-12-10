@@ -30,7 +30,9 @@ Adding a causal-LM path surfaced capabilities the Nivara core library did not ye
 - **New core module — `LlamaCausalAttention<T>`** (`src/Nivara/AutoDiff/Nn/LlamaCausalAttention.cs`): **GQA** (9 Q / 3 KV heads) via KV-repeat — `ReverseGradOperations.GqaRepeatKV` (VJP with `GradKernels.HeadRepeat`/`HeadRepeatBackward`) and `ForwardGradOperations.GqaRepeatKV` (JVP) — feeding a fused, causal-masked per-head attention loop.
 - **New core module — `LlamaDecoderBlock<T>`** (`src/Nivara/AutoDiff/Nn/LlamaDecoderBlock.cs`): pre-norm self-attention + residual, then pre-norm **gated SiLU FFN** (`down(silu(gate)⊙up)`) + residual.
 
-**Sample-scoped additions** (not core library — `samples/Nivara.Samples` / `Program.cs`): `LlamaForCausalLM<TModel, TWeight>` (embed → 30 blocks → final RMSNorm → tied-embedding LM head, with storage and compute dtypes carried separately and `LlamaForCausalLM<T> : LlamaForCausalLM<T, T>` keeping the same-dtype call sites), `LlamaConfig : LLamaConfigLike`, `LlamaLoader.Load<TModel,TWeight>`, the `StateDictLoader.LoadRMSNorm/LoadLinear` binding helpers (the mixed overloads reference the checkpoint array in place), the `Gpt2BpeTokenizer` byte-level BPE reader (see the tokenizer-correction note above), and the mid-kernel widen path used by the narrow compute modes (see the BF16 section above).
+**Core model:** `LlamaForCausalLM<TModel, TWeight>` (`src/Nivara/AutoDiff/Nn/LlamaForCausalLM.cs`, embed → 30 blocks → final RMSNorm → tied-embedding LM head, with storage and compute dtypes carried separately and `LlamaForCausalLM<T> : LlamaForCausalLM<T, T>` keeping the same-dtype call sites).
+
+**Sample-scoped additions** (`samples/Nivara.Samples` / `Program.cs`): `LlamaConfig : LLamaConfigLike`, `LlamaLoader.Load<TModel,TWeight>`, the `StateDictLoader.LoadRMSNorm/LoadLinear` binding helpers (the mixed overloads reference the checkpoint array in place), the `Gpt2BpeTokenizer` byte-level BPE reader (see the tokenizer-correction note above), and the mid-kernel widen path used by the narrow compute modes (see the BF16 section above).
 
 ## Library features used
 
