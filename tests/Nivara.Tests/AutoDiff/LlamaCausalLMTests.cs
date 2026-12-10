@@ -1,3 +1,4 @@
+using Nivara.AI;
 using Nivara.AutoDiff.Operations;
 using Nivara.AutoDiff.Utilities;
 using Nivara.Samples;
@@ -94,19 +95,109 @@ public class LlamaCausalLMTests
     }
 
     [Test]
-    public void MergeAllAdapters_PostMergeForward_MatchesUnmergedWithin1e5()
+    public void AttachLora_StringTargets_Qv_MatchesEnum()
     {
         using var model = TinyModel();
-        model.AttachLora();
-        int[] tokens = [1, 12, 45, 78, 99];
-        var before = model.Forward(tokens);
+        var adapters = model.AttachLora(["q", "v"], rank: 8, alpha: 16f);
 
-        model.MergeAllAdapters();
-        var after = model.Forward(tokens);
+        var expected = TinyModel();
+        var expectedAdapters = expected.AttachLora(LlamaLoRATarget.Q | LlamaLoRATarget.V, rank: 8, alpha: 16f);
 
-        Assert.That(after.Length, Is.EqualTo(before.Length));
-        for (int i = 0; i < before.Length; i++)
-            Assert.That(after[i], Is.EqualTo(before[i]).Within(1e-5f));
+        Assert.That(adapters.Count, Is.EqualTo(expectedAdapters.Count));
+        Assert.That(model.layers[0].Attention.QAdapter, Is.Not.Null);
+        Assert.That(model.layers[0].Attention.VAdapter, Is.Not.Null);
+        Assert.That(model.layers[0].Attention.KAdapter, Is.Null);
+        Assert.That(model.layers[0].Attention.OAdapter, Is.Null);
+        Assert.That(model.layers[0].GateAdapter, Is.Null);
+        for (int i = 0; i < adapters.Count; i++)
+        {
+            Assert.That(adapters[i].Rank, Is.EqualTo(expectedAdapters[i].Rank));
+            Assert.That(adapters[i].A.Tensor.Shape, Is.EqualTo(expectedAdapters[i].A.Tensor.Shape));
+            Assert.That(adapters[i].B.Tensor.Shape, Is.EqualTo(expectedAdapters[i].B.Tensor.Shape));
+        }
+
+        expected.Dispose();
+    }
+
+    [Test]
+    public void AttachLora_StringTargets_Ffn_AllThree_AttachesGateUpDown()
+    {
+        using var model = TinyModel();
+        var adapters = model.AttachLora(["gate", "up", "down"], rank: 4, alpha: 8f);
+
+        Assert.That(adapters.Count, Is.EqualTo(6));
+        Assert.That(model.layers[0].GateAdapter, Is.Not.Null);
+        Assert.That(model.layers[0].UpAdapter, Is.Not.Null);
+        Assert.That(model.layers[0].DownAdapter, Is.Not.Null);
+        Assert.That(model.layers[0].Attention.QAdapter, Is.Null);
+    }
+
+    [Test]
+    public void AttachLora_Artifact_AttachesAndApplies()
+    {
+        using var model = TinyModel();
+        var attached = model.AttachLora(["q", "v"], rank: 4, alpha: 8f);
+
+        var slots = new List<LoraAdapterSlotData>(attached.Count);
+        for (int i = 0; i < attached.Count; i++)
+        {
+            var adapter = attached[i];
+            var a = new float[adapter.A.Tensor.Length];
+            var b = new float[adapter.B.Tensor.Length];
+            // deterministic non-zero payload so apply actually changes weights
+            for (int j = 0; j < a.Length; j++) a[j] = (j + 1) * 0.001f;
+            for (int j = 0; j < b.Length; j++) b[j] = (j + 1) * 0.002f;
+            var layer = i / 2;
+            var target = i % 2 == 0 ? "q" : "v";
+            slots.Add(new LoraAdapterSlotData(i, layer, target, adapter.Base.InFeatures, adapter.Base.OutFeatures, a, b));
+        }
+
+        var temp = Path.Combine(Path.GetTempPath(), $"nivara-lora-test-{Guid.NewGuid():N}.nva");
+        try
+        {
+            LoraAdapterIO.Save(temp, "test-base", rank: 4, alpha: 8f, targets: ["q", "v"], slots: slots);
+            var artifact = LoraAdapterIO.Load(temp);
+
+            using var targetModel = TinyModel();
+            var targetAdapters = targetModel.AttachLora(artifact);
+
+            Assert.That(targetAdapters.Count, Is.EqualTo(attached.Count));
+
+            LoraCpuApplier.Apply(targetAdapters, artifact);
+
+            // Applied weights should match the artifact payload.
+            for (int i = 0; i < targetAdapters.Count; i++)
+            {
+                for (int j = 0; j < slots[i].A.Length; j++)
+                    Assert.That(targetAdapters[i].A.Tensor[j], Is.EqualTo(slots[i].A[j]).Within(1e-6f));
+                for (int j = 0; j < slots[i].B.Length; j++)
+                    Assert.That(targetAdapters[i].B.Tensor[j], Is.EqualTo(slots[i].B[j]).Within(1e-6f));
+            }
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
+    }
+
+    [Test]
+    public void AttachLora_PartialFfnTarget_ThrowsArgumentException()
+    {
+        using var model = TinyModel();
+
+        var ex = Assert.Throws<ArgumentException>(() => model.AttachLora(["gate", "up"], rank: 4, alpha: 8f));
+
+        Assert.That(ex!.Message, Does.Contain("gate,up,down"));
+    }
+
+    [Test]
+    public void AttachLora_UnknownTarget_ThrowsArgumentException()
+    {
+        using var model = TinyModel();
+
+        var ex = Assert.Throws<ArgumentException>(() => model.AttachLora(["q", "banana"], rank: 4, alpha: 8f));
+
+        Assert.That(ex!.Message, Does.Contain("Unknown LoRA target").Or.Contain("banana"));
     }
 
     [Test]

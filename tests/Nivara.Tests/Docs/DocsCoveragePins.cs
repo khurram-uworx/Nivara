@@ -159,6 +159,7 @@ internal static class DocsCoveragePins
     /// docs/SILK.md, and docs/SILK-PARITY-EVIDENCE.md (+3).
     /// +1 for #1675 post-#1749/#1757 LoRA run-of-record refresh: README/LORA-TUNING add
     /// measured 2026-12-09 run-of-record cross-links and committed adapter artifact path.
+    /// +1 for #1778: NivaraChat README points to docs/LORA.md consumption boundary/recipe section.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 781;
+    internal const int ExpectedDocumentReferenceCount = 782;
 }

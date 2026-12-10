@@ -673,7 +673,7 @@ Notes:
 
 ### LoRA-adapted Qwen (FT showcase touchpoint)
 
-Optional, additive demo path: load a LoRA adapter bundle produced by `NivaraFineTuning --mode ft-lora` into the in-process Qwen (or SmolLM) model and prompt it. This is a fine-tuning showcase touchpoint — it does not change or replace any RAG mode.
+Optional, additive demo path: load a LoRA adapter bundle produced by `NivaraFineTuning --mode ft-lora` into the in-process Qwen (or SmolLM) model and prompt it. This is a fine-tuning showcase touchpoint — it does not change or replace any RAG mode. For the programmatic .NET consumption recipe and supported boundary (load/attach/apply/run), see `docs/LORA.md` ("Supported .NET consumption boundary" / "End-to-end consumption recipe (CPU, reference model)").
 
 ```bash
 # Train an adapter (CPU path shown; Silk path also supported by NivaraFineTuning)

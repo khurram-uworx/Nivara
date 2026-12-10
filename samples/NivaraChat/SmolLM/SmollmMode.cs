@@ -385,8 +385,7 @@ public static class SmollmMode
     static void ApplyCpuAdapterFromArtifact<TWeight>(LlamaForCausalLM<float, TWeight> model, LoraAdapterArtifact artifact)
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
-        var targets = ParseCpuTargets(artifact.Manifest.Targets);
-        var adapters = model.AttachLora(targets, artifact.Manifest.Rank, artifact.Manifest.Alpha);
+        var adapters = model.AttachLora(artifact);
         Nivara.AI.LoraCpuApplier.Apply(adapters, artifact);
     }
 
@@ -410,27 +409,7 @@ public static class SmollmMode
         return dst;
     }
 
-    static LlamaLoRATarget ParseCpuTargets(IReadOnlyList<string> targets)
-    {
-        var result = LlamaLoRATarget.None;
-        foreach (var name in Nivara.AI.LoraAdapterIO.NormalizeTargets(targets))
-        {
-            result |= name switch
-            {
-                "q" => LlamaLoRATarget.Q,
-                "k" => LlamaLoRATarget.K,
-                "v" => LlamaLoRATarget.V,
-                "o" => LlamaLoRATarget.O,
-                "ffn" or "gate" or "up" or "down" => LlamaLoRATarget.FFN,
-                _ => throw new ArgumentException($"Unknown LoRA target '{name}'.")
-            };
-        }
 
-        if (result == LlamaLoRATarget.None)
-            result = LlamaLoRATarget.Q | LlamaLoRATarget.V;
-
-        return result;
-    }
 
     static void PrintHelp()
     {
