@@ -451,9 +451,6 @@ public static class QwenMode
         QwenOptions options)
         where T : struct, IFloatingPointIeee754<T>
     {
-        if (!string.IsNullOrWhiteSpace(options.MergeAdapterPath))
-            throw new NotSupportedException("Silk Qwen inference does not yet support --merge-adapter; use --adapter on Silk, or use the CPU path for merge-adapter.");
-
         var silkConfig = new QwenSilkConfig
         {
             HiddenSize = config.HiddenSize,
@@ -469,14 +466,33 @@ public static class QwenMode
 
         if (typeof(T) != typeof(float) && typeof(T) != typeof(BFloat16))
             throw new NotSupportedException($"Silk Qwen chat does not support compute type {typeof(T).Name}.");
-        SilkQwenSession session = SilkQwenSession.Open(silkConfig, (dynamic)tensors);
+
+        Dictionary<string, (float[] Data, int[] Shape)> sessionTensors;
+        if (!string.IsNullOrWhiteSpace(options.MergeAdapterPath))
+        {
+            Console.WriteLine($"Materializing merged adapter from {options.MergeAdapterPath} (CPU merge) for Silk...");
+            var bf16Tensors = SafeTensorsLoader.Read<BFloat16>(Path.Combine(modelDir, "model.safetensors"));
+            var mergedBf16 = MaterializeMergedQwenBf16(config, bf16Tensors, options.MergeAdapterPath);
+            sessionTensors = ToFloatTensorDict(mergedBf16);
+            Console.WriteLine("  Merged weights ready; loading into Silk session.");
+        }
+        else
+        {
+            sessionTensors = ToFloatTensorDict((dynamic)tensors);
+        }
+
+        SilkQwenSession session = SilkQwenSession.Open(silkConfig, sessionTensors);
         try
         {
-            if (!string.IsNullOrWhiteSpace(options.AdapterPath))
+            if (!string.IsNullOrWhiteSpace(options.AdapterPath) && string.IsNullOrWhiteSpace(options.MergeAdapterPath))
             {
                 Console.WriteLine($"Applying LoRA adapter from {options.AdapterPath}...");
                 session.LoadAdapterBundle(options.AdapterPath);
                 Console.WriteLine("  Adapter applied.");
+            }
+            else if (!string.IsNullOrWhiteSpace(options.AdapterPath) && !string.IsNullOrWhiteSpace(options.MergeAdapterPath))
+            {
+                Console.Error.WriteLine("Warning: both --adapter and --merge-adapter were set; using merged path from --merge-adapter (runtime --adapter skipped).");
             }
         }
         catch
@@ -675,6 +691,12 @@ public static class QwenMode
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
         var artifact = Nivara.AI.LoraAdapterIO.LoadAuto(adapterPath);
+        ApplyCpuAdapterFromArtifact(model, artifact);
+    }
+
+    static void ApplyCpuAdapterFromArtifact<TWeight>(LlamaForCausalLM<float, TWeight> model, LoraAdapterArtifact artifact)
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
+    {
         var targets = ParseCpuTargets(artifact.Manifest.Targets);
         var adapters = model.AttachLora(targets, artifact.Manifest.Rank, artifact.Manifest.Alpha);
         Nivara.AI.LoraCpuApplier.Apply(adapters, artifact);
@@ -700,6 +722,52 @@ public static class QwenMode
             result = LlamaLoRATarget.Q | LlamaLoRATarget.V;
 
         return result;
+    }
+
+    static Dictionary<string, (float[] Data, int[] Shape)> ToFloatTensorDict(Dictionary<string, (BFloat16[] Data, int[] Shape)> src)
+    {
+        var dst = new Dictionary<string, (float[] Data, int[] Shape)>(src.Count, StringComparer.Ordinal);
+        foreach (var (key, value) in src)
+        {
+            var data = new float[value.Data.Length];
+            for (int i = 0; i < data.Length; i++)
+                data[i] = (float)value.Data[i];
+            dst[key] = (data, value.Shape);
+        }
+        return dst;
+    }
+
+    static Dictionary<string, (BFloat16[] Data, int[] Shape)> ToBf16TensorDict(Dictionary<string, (float[] Data, int[] Shape)> src)
+    {
+        var dst = new Dictionary<string, (BFloat16[] Data, int[] Shape)>(src.Count, StringComparer.Ordinal);
+        foreach (var (key, value) in src)
+        {
+            var data = new BFloat16[value.Data.Length];
+            for (int i = 0; i < data.Length; i++)
+                data[i] = (BFloat16)value.Data[i];
+            dst[key] = (data, value.Shape);
+        }
+        return dst;
+    }
+
+    static Dictionary<string, (BFloat16[] Data, int[] Shape)> MaterializeMergedQwenBf16(
+        LlamaConfig config,
+        Dictionary<string, (BFloat16[] Data, int[] Shape)> baseTensors,
+        string adapterPath)
+    {
+        var artifact = LoraAdapterIO.LoadAuto(adapterPath);
+        var cpuModel = LlamaLoader.Load<float, BFloat16>(config, CloneBf16TensorDict(baseTensors));
+        ApplyCpuAdapterFromArtifact(cpuModel, artifact);
+        cpuModel.MergeAllAdapters();
+        return cpuModel.ExportToTensorDict(baseTensors);
+    }
+
+    static Dictionary<string, (BFloat16[] Data, int[] Shape)> CloneBf16TensorDict(Dictionary<string, (BFloat16[] Data, int[] Shape)> src)
+    {
+        var dst = new Dictionary<string, (BFloat16[] Data, int[] Shape)>(src.Count, StringComparer.Ordinal);
+        foreach (var (key, value) in src)
+            dst[key] = ((BFloat16[])value.Data.Clone(), (int[])value.Shape.Clone());
+        return dst;
     }
 
     static void PrintHelp()
@@ -736,7 +804,7 @@ public static class QwenMode
               --silk                 Use Silk/OpenCL backend for generation (plain/chat/tools)
               --adapter <path>       LoRA adapter: canonical .nva artifact or Hugging Face PEFT
                                      adapter directory (adapter_config.json + adapter_model.safetensors)
-              --merge-adapter <path> Load adapter then merge into base weights (deployment path, CPU only)
+              --merge-adapter <path> Load adapter then merge into base weights (deployment path). With --silk, this uses CPU materialization (load+apply+merge on CPU, then run on Silk); no runtime adapter buffers are loaded into Silk.
               --schema <json>        JSON Schema for ecommerce-extract (default: card example schema)
               -h, --help             Show this help
             """);

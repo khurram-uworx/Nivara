@@ -417,6 +417,122 @@ public class LlamaForCausalLM<TModel, TWeight> : Module<TModel>
         EmbedInt8 = QuantizeEmbedding();
     }
 
+    /// <summary>
+    /// Exports current (possibly merged) weights into a tensor dictionary matching the provided template's keys and shapes.
+    /// </summary>
+    public Dictionary<string, (TWeight[] Data, int[] Shape)> ExportToTensorDict(Dictionary<string, (TWeight[] Data, int[] Shape)> template)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+        var dst = new Dictionary<string, (TWeight[] Data, int[] Shape)>(template.Count, StringComparer.Ordinal);
+
+        if (template.TryGetValue("model.embed_tokens.weight", out var embT) && Embed.Weight is not null && Embed.Weight.Tensor.Data.TryGetSpan(out var embSpan))
+        {
+            var arr = new TWeight[embSpan.Length];
+            embSpan.CopyTo(arr);
+            dst["model.embed_tokens.weight"] = (arr, (int[])embT.Shape.Clone());
+        }
+
+        if (template.TryGetValue("model.norm.weight", out var fnT) && finalNorm.Weight is not null && finalNorm.Weight.Tensor.Data.TryGetSpan(out var fnSpan))
+        {
+            var arr = new TWeight[fnSpan.Length];
+            if (typeof(TWeight) == typeof(TModel))
+            {
+                fnSpan.CopyTo(MemoryMarshal.Cast<TWeight, TModel>(arr.AsSpan()));
+            }
+            else
+            {
+                for (int i = 0; i < fnSpan.Length; i++)
+                    arr[i] = TWeight.CreateChecked(fnSpan[i]);
+            }
+            dst["model.norm.weight"] = (arr, (int[])fnT.Shape.Clone());
+        }
+
+        for (int i = 0; i < layers.Length; i++)
+        {
+            var layer = layers[i];
+            string pfx = $"model.layers.{i}";
+
+            ExportLinearWeight(dst, template, $"{pfx}.self_attn.q_proj.weight", layer.Attention.QProj);
+            ExportLinearWeight(dst, template, $"{pfx}.self_attn.k_proj.weight", layer.Attention.KProj);
+            ExportLinearWeight(dst, template, $"{pfx}.self_attn.v_proj.weight", layer.Attention.VProj);
+            ExportLinearWeight(dst, template, $"{pfx}.self_attn.o_proj.weight", layer.Attention.OProj);
+            ExportLinearWeight(dst, template, $"{pfx}.mlp.gate_proj.weight", layer.GateProj);
+            ExportLinearWeight(dst, template, $"{pfx}.mlp.up_proj.weight", layer.UpProj);
+            ExportLinearWeight(dst, template, $"{pfx}.mlp.down_proj.weight", layer.DownProj);
+
+            ExportLinearBias(dst, template, $"{pfx}.self_attn.q_proj.bias", layer.Attention.QProj);
+            ExportLinearBias(dst, template, $"{pfx}.self_attn.k_proj.bias", layer.Attention.KProj);
+            ExportLinearBias(dst, template, $"{pfx}.self_attn.v_proj.bias", layer.Attention.VProj);
+            ExportLinearBias(dst, template, $"{pfx}.self_attn.o_proj.bias", layer.Attention.OProj);
+
+            ExportRmsNormWeight(dst, template, $"{pfx}.input_layernorm.weight", layer.InputNorm);
+            ExportRmsNormWeight(dst, template, $"{pfx}.post_attention_layernorm.weight", layer.PostNorm);
+        }
+
+        foreach (var (key, value) in template)
+        {
+            if (!dst.ContainsKey(key))
+                dst[key] = ((TWeight[])value.Data.Clone(), (int[])value.Shape.Clone());
+        }
+
+        return dst;
+    }
+
+    void ExportLinearWeight(
+        Dictionary<string, (TWeight[] Data, int[] Shape)> dst,
+        Dictionary<string, (TWeight[] Data, int[] Shape)> template,
+        string key,
+        Nivara.AutoDiff.Nn.Linear<TModel, TWeight> linear)
+    {
+        if (!template.TryGetValue(key, out var t)) return;
+        if (linear.Weight is null || !linear.Weight.Tensor.Data.TryGetSpan(out var span)) return;
+        var arr = new TWeight[span.Length];
+        span.CopyTo(arr);
+        dst[key] = (arr, (int[])t.Shape.Clone());
+    }
+
+    void ExportLinearBias(
+        Dictionary<string, (TWeight[] Data, int[] Shape)> dst,
+        Dictionary<string, (TWeight[] Data, int[] Shape)> template,
+        string key,
+        Nivara.AutoDiff.Nn.Linear<TModel, TWeight> linear)
+    {
+        if (!template.TryGetValue(key, out var t)) return;
+        if (linear.Bias is null || !linear.Bias.Tensor.Data.TryGetSpan(out var span)) return;
+        var arr = new TWeight[span.Length];
+        if (typeof(TWeight) == typeof(TModel))
+        {
+            span.CopyTo(MemoryMarshal.Cast<TWeight, TModel>(arr.AsSpan()));
+        }
+        else
+        {
+            for (int i = 0; i < span.Length; i++)
+                arr[i] = TWeight.CreateChecked(span[i]);
+        }
+        dst[key] = (arr, (int[])t.Shape.Clone());
+    }
+
+    void ExportRmsNormWeight(
+        Dictionary<string, (TWeight[] Data, int[] Shape)> dst,
+        Dictionary<string, (TWeight[] Data, int[] Shape)> template,
+        string key,
+        Nivara.AutoDiff.Nn.RMSNorm<TModel> norm)
+    {
+        if (!template.TryGetValue(key, out var t)) return;
+        if (norm.Weight is null || !norm.Weight.Tensor.Data.TryGetSpan(out var span)) return;
+        var arr = new TWeight[span.Length];
+        if (typeof(TWeight) == typeof(TModel))
+        {
+            span.CopyTo(MemoryMarshal.Cast<TWeight, TModel>(arr.AsSpan()));
+        }
+        else
+        {
+            for (int i = 0; i < span.Length; i++)
+                arr[i] = TWeight.CreateChecked(span[i]);
+        }
+        dst[key] = (arr, (int[])t.Shape.Clone());
+    }
+
     Int8Block32Weight? QuantizeLinear(Linear<TModel, TWeight> linear)
     {
         if (linear.Weight is null) return null;
