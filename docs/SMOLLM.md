@@ -192,7 +192,7 @@ For canonical LoRA SFT/native-training workflow and constraints, see [docs/LORA.
 
 ## LoRA adapter consumption (#1419)
 
-`NivaraChat --smollm` accepts an optional `--adapter <path>` flag that loads a canonical LoRA adapter artifact (`lora_adapter` v1, produced by `NivaraFineTuning --mode ft-lora`) into the in-process model before prompting. Rank, alpha, and targets are read from the artifact manifest. Silk SmolLM inference (`--silk`) supports `--adapter` bundle consumption; `--merge-adapter --silk` is not supported and errors clearly (no silent CPU fallback).
+`NivaraChat --smollm` accepts an optional `--adapter <path>` flag that loads a canonical LoRA adapter artifact (`lora_adapter` v1, produced by `NivaraFineTuning --mode ft-lora`) into the in-process model before prompting. Rank, alpha, and targets are read from the artifact manifest. Silk SmolLM inference (`--silk`) supports `--adapter` bundle consumption for runtime (unmerged) LoRA; `--merge-adapter --silk` uses CPU materialization (load/apply/merge on CPU, then run merged weights on Silk).
 
 ```bash
 dotnet run --project samples/NivaraChat -- --smollm plain --text "..." --adapter /path/to/lora-adapter.nva

@@ -13,7 +13,7 @@ behavioral/domain-adaptation scenario (worklog -> structured `LogTime`).
 - **PEFT interop:** import/export of Hugging Face PEFT LoRA adapters (`adapter_config.json` + `adapter_model.safetensors`) for supported Llama-family targets via `Nivara.AI.PeftLoraAdapterIO` (converts to/from the canonical `lora_adapter` artifact). See [PEFT (Hugging Face) adapter interop](#peft-hugging-face-adapter-interop).
 - **Silk `ft-eval`:** `--mode ft-eval --silk` evaluates Qwen/SmolLM causal-LM LoRA adapters on Silk/OpenCL with base-vs-adapted reporting; missing OpenCL/device errors clearly with **no silent CPU fallback**.
 - **Silk `ft-lora`:** `--mode ft-lora --silk` runs Silk training; reports include loss/val-loss and generation-eval parity reporting with the CPU path (see release certification section below).
-- **NivaraChat (Qwen/SmolLM, Silk):** `--adapter <path>` loads a canonical LoRA adapter artifact into Silk inference sessions; `--merge-adapter --silk` is **not supported** and errors clearly (no silent CPU fallback). CPU paths support `--adapter` and `--merge-adapter`.
+- **NivaraChat (Qwen/SmolLM, Silk):** `--adapter <path>` loads a canonical LoRA adapter artifact into Silk inference sessions; `--merge-adapter --silk` is supported via **CPU materialization** (loads/applies/merges the adapter on CPU, then runs the merged weights on Silk; no runtime adapter buffers are loaded into Silk). This is an explicit materialization step (not a silent inference-time fallback). CPU paths support `--adapter` and `--merge-adapter`.
 - See [Release certification / claim boundary](#release-certification--claim-boundary) for what is release-certified vs best-effort and required evidence.
 
 ## Release certification / claim boundary
@@ -28,7 +28,7 @@ This section defines **release certification** criteria for Silk Qwen/SmolLM LoR
 - **Checkpoints/configs (documented):** Qwen2.5-0.5B-Instruct (`--template qwen`) and SmolLM-135M-Instruct (`--template smollm`) as exercised in this guide and parity tests. Other Llama-family checkpoints are out of scope unless separately documented.
 - **Workflows in scope:**
   - **Training/eval CLI (Silk):** `ft-lora --silk` (Silk training) and `ft-eval --silk` (Silk evaluation) in `samples/NivaraFineTuning` (Qwen/SmolLM). Silk requires an available OpenCL device; failures are **clear and immediate** (no silent CPU fallback).
-  - **Inference adapter consumption (Silk, NivaraChat):** `--adapter <path>` on `--qwen`/`--smollm` with `--silk` loads a canonical `lora_adapter` artifact into the Silk session (via `SilkLoraAdapterLoader` / runner integration). `--merge-adapter --silk` is **not supported** and errors clearly (no silent CPU fallback). CPU paths support both `--adapter` and `--merge-adapter`.
+  - **Inference adapter consumption (Silk, NivaraChat):** `--adapter <path>` on `--qwen`/`--smollm` with `--silk` loads a canonical `lora_adapter` artifact into the Silk session (via `SilkLoraAdapterLoader` / runner integration). `--merge-adapter --silk` uses **CPU materialization**: the adapter is applied and merged in a temporary CPU model, then merged weights are loaded into the Silk session (one-way merge; no runtime adapter buffers in Silk). CPU paths support both `--adapter` and `--merge-adapter`.
   - **NivaraInference:** Does **not** expose `--adapter`/`--merge-adapter` flags for these LoRA adapter flows; claims here do not cover NivaraInference.
 
 ### Evidence required for a “release-certified parity” claim (Qwen/SmolLM Silk LoRA)
@@ -42,7 +42,7 @@ A release-certified claim (per SILK-PARITY **Supported (release claim)**) requir
   - **Device-specific smoke (not portable certification):** `tests/Nivara.Tests/Gpu/SilkLlamaLoRATrainerParityTests.cs` includes real-checkpoint forward+loss smoke tests marked `[Explicit, Category("Gpu")]` (Qwen2.5-0.5B-Instruct, SmolLM-135M-Instruct scenarios as written). These require a local checkpoint and OpenCL device; results are evidence for the recorded device/config only and do **not** constitute portable release certification.
 - **Tolerances/rules (current recorded baselines):** As documented in [Parity, evidence, and guardrails](#parity-evidence-and-guardrails) (synthetic GPU-gated parity tolerances A–E; any widening requires documented rationale). Certification claims must not relax these without an explicit, reviewed rationale.
 - **Hardware/driver assumptions:** OpenCL-capable GPU/iGPU with a working driver/runtime for the test environment. GPU-gated tests are skipped or fail per environment capability; evidence is not universal across vendors/drivers.
-- **Behavioral guardrails (must hold):** No silent CPU fallback for `--silk` paths in FineTuning and no silent CPU fallback for `--merge-adapter --silk` in NivaraChat (clear errors). Adapter artifact format is canonical `lora_adapter` v1 (`Nivara.AI.LoraAdapterIO`); CPU↔Silk interop is governed by shared validation (rank/alpha/count/shapes/target slots) as implemented.
+- **Behavioral guardrails (must hold):** No silent CPU fallback for `--silk` paths in FineTuning (OpenCL required or clear error). For `--merge-adapter --silk` in NivaraChat, merge is performed explicitly via CPU materialization (load/apply/merge on CPU, then run merged weights on Silk) — this is not a runtime CPU fallback during inference. Adapter artifact format is canonical `lora_adapter` v1 (`Nivara.AI.LoraAdapterIO`); CPU↔Silk interop is governed by shared validation (rank/alpha/count/shapes/target slots) as implemented.
 
 ### What is “release-certified” vs “device-specific smoke” (explicit)
 
@@ -236,7 +236,7 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
 
 **Silk:** load the imported canonical artifact through the existing Silk adapter load path (the artifact
 validates against `SilkLoraAdapterLoader` expected slots; `SilkLlamaLoRATrainer`/runner bundle loaders
-consume canonical `LoraAdapterArtifact`s). Silk `--merge-adapter --silk` remains unsupported (clear error).
+consume canonical `LoraAdapterArtifact`s). Silk `--merge-adapter --silk` uses CPU materialization (merged weights loaded into Silk); errors remain clear for unsupported artifact/config cases.
 
 **Export (canonical -> PEFT):**
 
