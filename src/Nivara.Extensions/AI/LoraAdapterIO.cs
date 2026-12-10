@@ -1,4 +1,5 @@
 using Nivara.AutoDiff.Serialization;
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text.Json;
 
@@ -106,10 +107,12 @@ public static class LoraAdapterIO
     }
 
     /// <summary>
-    /// Loads a LoRA adapter from a canonical Nivara <c>.nva</c> artifact or a Hugging Face PEFT adapter directory.
+    /// Loads a LoRA adapter from a canonical Nivara <c>.nva</c> artifact, a Hugging Face PEFT adapter directory,
+    /// or a GGUF LoRA adapter file.
     /// </summary>
     /// <param name="path">Path to a canonical <c>.nva</c> adapter file, a PEFT adapter directory
-    /// (<c>adapter_config.json</c> + <c>adapter_model.safetensors</c>), or a PEFT <c>adapter_config.json</c> file.</param>
+    /// (<c>adapter_config.json</c> + <c>adapter_model.safetensors</c>), a PEFT <c>adapter_config.json</c> file,
+    /// or a GGUF LoRA adapter file (<c>.gguf</c>).</param>
     /// <returns>The loaded adapter artifact.</returns>
     /// <exception cref="FileNotFoundException">The path does not exist.</exception>
     /// <exception cref="DirectoryNotFoundException">A PEFT adapter directory was expected but not found.</exception>
@@ -131,13 +134,40 @@ public static class LoraAdapterIO
                 return PeftLoraAdapterIO.Load(path, Path.Combine(dir, "adapter_model.safetensors"));
             }
 
+            if (LooksLikeGguf(path))
+                return GgufLoraAdapterIO.Load(path);
+
             return Load(path);
         }
 
         throw new FileNotFoundException(
-            $"LoRA adapter not found: '{path}'. Expected a canonical Nivara adapter artifact (.nva) " +
-            "or a Hugging Face PEFT adapter directory containing adapter_config.json and adapter_model.safetensors.",
+            $"LoRA adapter not found: '{path}'. Expected a canonical Nivara adapter artifact (.nva), " +
+            "a Hugging Face PEFT adapter directory containing adapter_config.json and adapter_model.safetensors, " +
+            "or a GGUF LoRA adapter file (.gguf).",
             path);
+    }
+
+    static bool LooksLikeGguf(string path)
+    {
+        if (string.Equals(Path.GetExtension(path), ".gguf", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        try
+        {
+            using var stream = File.OpenRead(path);
+            Span<byte> magic = stackalloc byte[4];
+            if (stream.Read(magic) != 4)
+                return false;
+            return BinaryPrimitives.ReadUInt32LittleEndian(magic) == 0x46554747; // "GGUF"
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
