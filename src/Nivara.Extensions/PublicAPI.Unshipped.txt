@@ -2689,10 +2689,25 @@ Nivara.AI.PeftLoraAdapterConfig.TargetModules.get -> System.Collections.Generic.
 Nivara.AI.PeftLoraAdapterConfig.TargetModules.set -> void
 Nivara.AI.PeftLoraAdapterConfig.TaskType.get -> string?
 Nivara.AI.PeftLoraAdapterConfig.TaskType.set -> void
+Nivara.AI.PeftLoraAdapterConfig.FanInFanOut.get -> bool?
+Nivara.AI.PeftLoraAdapterConfig.FanInFanOut.set -> void
+Nivara.AI.PeftLoraAdapterConfig.InferenceMode.get -> bool?
+Nivara.AI.PeftLoraAdapterConfig.InferenceMode.set -> void
+Nivara.AI.PeftLoraAdapterConfig.LoraDropout.get -> float?
+Nivara.AI.PeftLoraAdapterConfig.LoraDropout.set -> void
+Nivara.AI.PeftLoraAdapterConfig.Revision.get -> string?
+Nivara.AI.PeftLoraAdapterConfig.Revision.set -> void
+Nivara.AI.PeftLoraAdapterConfig.UseRsLora.get -> bool?
+Nivara.AI.PeftLoraAdapterConfig.UseRsLora.set -> void
 Nivara.AI.PeftLoraAdapterIO
+Nivara.AI.PeftLoraWeightDType
+Nivara.AI.PeftLoraWeightDType.BFloat16 = 2 -> Nivara.AI.PeftLoraWeightDType
+Nivara.AI.PeftLoraWeightDType.Float16 = 1 -> Nivara.AI.PeftLoraWeightDType
+Nivara.AI.PeftLoraWeightDType.Float32 = 0 -> Nivara.AI.PeftLoraWeightDType
 static Nivara.AI.PeftLoraAdapterIO.Load(string! adapterDirectory) -> Nivara.AI.LoraAdapterArtifact!
 static Nivara.AI.PeftLoraAdapterIO.Load(string! configPath, string! weightsPath) -> Nivara.AI.LoraAdapterArtifact!
 static Nivara.AI.PeftLoraAdapterIO.Save(Nivara.AI.LoraAdapterArtifact! artifact, string! adapterDirectory) -> void
+static Nivara.AI.PeftLoraAdapterIO.Save(Nivara.AI.LoraAdapterArtifact! artifact, string! adapterDirectory, Nivara.AI.PeftLoraWeightDType weightDType) -> void
 Nivara.AI.NivaraVectorDataExtensions
 Nivara.AI.NullEmbeddingRowPolicy
 Nivara.AI.NullEmbeddingRowPolicy.Skip = 0 -> Nivara.AI.NullEmbeddingRowPolicy
