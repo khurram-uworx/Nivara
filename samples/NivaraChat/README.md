@@ -668,7 +668,7 @@ Notes:
 - `--adapter` accepts a canonical Nivara `.nva` adapter artifact or a Hugging Face PEFT adapter directory containing `adapter_config.json` + `adapter_model.safetensors`.
 - Supported PEFT subset: Llama-family LoRA, `bias=none`, supported projection targets (`q/k/v/o/gate/up/down`), safetensors weights. Unsupported configs fail loudly.
 - PyTorch `.bin` PEFT weights are not supported (convert to safetensors).
-- `--merge-adapter --silk` is not supported (clear error, no silent CPU fallback).
+- `--merge-adapter --silk` performs CPU materialization (load/apply/merge on CPU, then runs merged weights on Silk). It is an explicit materialization step (one-way merge); no runtime adapter buffers are loaded into Silk.
 - The selected model/adapter must match. NivaraChat does not guess or swap base models.
 
 ### LoRA-adapted Qwen (FT showcase touchpoint)
@@ -687,8 +687,8 @@ dotnet run --project samples/NivaraChat -- --smollm plain --text "Log time for t
 
 Notes:
 - Adapter bundle format: canonical Nivara `lora_adapter` v1 binary artifact (`.nva`; Nivara envelope + manifest + raw tensor blocks, CRC32C-checked). Rank, alpha, targets, template, and baseModelId metadata are validated by `Nivara.AI.LoraAdapterIO` on load.
-- Silk Qwen/SmolLM inference supports `--adapter <path>` for bundle consumption. `--merge-adapter --silk` is **not supported** and errors clearly (no silent CPU fallback).
-- `--merge-adapter <path>` (CPU path) loads the adapter then calls `MergeAllAdapters()` to bake LoRA weights into base projections (deployment path).
+- Silk Qwen/SmolLM inference supports `--adapter <path>` for runtime bundle consumption (unmerged). `--merge-adapter --silk` uses CPU materialization: the adapter is applied and merged on CPU, then the merged base weights are loaded into the Silk session (deployment-style merged run).
+- `--merge-adapter <path>` loads the adapter then calls `MergeAllAdapters()` to bake LoRA weights into base projections (CPU path; for Silk this is done via CPU materialization before opening the Silk session).
 - Release certification / claim boundary: see `docs/LORA.md` (Release certification / claim boundary). Current status is implemented/best-effort; real-checkpoint release-certified parity beyond recorded evidence is not claimed.
 - RAG modes (`--rag*`) are unchanged.
 

@@ -306,18 +306,31 @@ public static class SmollmMode
         string modelDir,
         SmollmOptions options)
     {
-        if (!string.IsNullOrWhiteSpace(options.MergeAdapterPath))
-            throw new NotSupportedException("Silk SmolLM inference does not yet support --merge-adapter; use --adapter on Silk, or use the CPU path for merge-adapter.");
-
         var tensors = SafeTensorsLoader.Read<BFloat16>(Path.Combine(modelDir, "model.safetensors"));
-        var session = SilkSmolLMSession.Open(ToSilkConfig(config), tensors);
+        Dictionary<string, (BFloat16[] Data, int[] Shape)> sessionTensors;
+        if (!string.IsNullOrWhiteSpace(options.MergeAdapterPath))
+        {
+            Console.WriteLine($"Materializing merged adapter from {options.MergeAdapterPath} (CPU merge) for Silk...");
+            sessionTensors = MaterializeMergedSmolLmBf16(config, tensors, options.MergeAdapterPath);
+            Console.WriteLine("  Merged weights ready; loading into Silk session.");
+        }
+        else
+        {
+            sessionTensors = tensors;
+        }
+
+        var session = SilkSmolLMSession.Open(ToSilkConfig(config), sessionTensors);
         try
         {
-            if (!string.IsNullOrWhiteSpace(options.AdapterPath))
+            if (!string.IsNullOrWhiteSpace(options.AdapterPath) && string.IsNullOrWhiteSpace(options.MergeAdapterPath))
             {
                 Console.WriteLine($"Applying LoRA adapter from {options.AdapterPath}...");
                 session.LoadAdapterBundle(options.AdapterPath);
                 Console.WriteLine("  Adapter applied.");
+            }
+            else if (!string.IsNullOrWhiteSpace(options.AdapterPath) && !string.IsNullOrWhiteSpace(options.MergeAdapterPath))
+            {
+                Console.Error.WriteLine("Warning: both --adapter and --merge-adapter were set; using merged path from --merge-adapter (runtime --adapter skipped).");
             }
         }
         catch
@@ -366,9 +379,35 @@ public static class SmollmMode
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
         var artifact = Nivara.AI.LoraAdapterIO.LoadAuto(adapterPath);
+        ApplyCpuAdapterFromArtifact(model, artifact);
+    }
+
+    static void ApplyCpuAdapterFromArtifact<TWeight>(LlamaForCausalLM<float, TWeight> model, LoraAdapterArtifact artifact)
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
+    {
         var targets = ParseCpuTargets(artifact.Manifest.Targets);
         var adapters = model.AttachLora(targets, artifact.Manifest.Rank, artifact.Manifest.Alpha);
         Nivara.AI.LoraCpuApplier.Apply(adapters, artifact);
+    }
+
+    static Dictionary<string, (BFloat16[] Data, int[] Shape)> MaterializeMergedSmolLmBf16(
+        LlamaConfig config,
+        Dictionary<string, (BFloat16[] Data, int[] Shape)> baseTensors,
+        string adapterPath)
+    {
+        var artifact = Nivara.AI.LoraAdapterIO.LoadAuto(adapterPath);
+        var cpuModel = LlamaLoader.Load<float, BFloat16>(config, CloneBf16TensorDict(baseTensors));
+        ApplyCpuAdapterFromArtifact(cpuModel, artifact);
+        cpuModel.MergeAllAdapters();
+        return cpuModel.ExportToTensorDict(baseTensors);
+    }
+
+    static Dictionary<string, (BFloat16[] Data, int[] Shape)> CloneBf16TensorDict(Dictionary<string, (BFloat16[] Data, int[] Shape)> src)
+    {
+        var dst = new Dictionary<string, (BFloat16[] Data, int[] Shape)>(src.Count, StringComparer.Ordinal);
+        foreach (var (key, value) in src)
+            dst[key] = ((BFloat16[])value.Data.Clone(), (int[])value.Shape.Clone());
+        return dst;
     }
 
     static LlamaLoRATarget ParseCpuTargets(IReadOnlyList<string> targets)
@@ -417,7 +456,7 @@ public static class SmollmMode
               --silk                 Use Silk OpenCL backend for SmolLM chat/plain generation
               --adapter <path>       Optional canonical LoRA adapter artifact to apply
                                      (CPU and Silk paths; FT showcase touchpoint, not RAG-vs-FT)
-              --merge-adapter <path> Load adapter then merge into base weights (deployment path, CPU only)
+              --merge-adapter <path> Load adapter then merge into base weights (deployment path). With --silk, this uses CPU materialization (load+apply+merge on CPU, then run on Silk); no runtime adapter buffers are loaded into Silk.
               --text <string>        Single-shot prompt (skips REPL)
               -h, --help             Show this help
             """);
