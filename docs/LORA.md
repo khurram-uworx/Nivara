@@ -217,12 +217,45 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
 - Slot order is deterministic: layer ascending, then `q, k, v, o, gate, up, down` filtered to selected targets
   (matches `LlamaForCausalLM.AttachLora` / Silk expected slots).
 
-**CPU apply (imported artifact):**
+### Supported .NET consumption boundary
 
-    // using Nivara.AI;
-    var artifact = PeftLoraAdapterIO.Load(adapterDirectory);
-    // adapters must match artifact slot order/count/shapes (e.g. from model.AttachLora).
-    LoraCpuApplier.Apply(adapters, artifact);
+- **Supported (documented recipe):** consume a canonical Nivara `lora_adapter` v1 artifact (`.nva`) or a Hugging Face PEFT LoRA adapter directory (`adapter_config.json` + `adapter_model.safetensors`, supported subset above) on the **reference** Llama-family model `LlamaForCausalLM<TModel,TWeight>` (`samples/Nivara.Samples`). Proven scope: Qwen2.5-0.5B / SmolLM-135M (this guide and tests). The adapter is attached to the reference model, applied with `LoraCpuApplier`, then run on CPU; Silk consumption follows the existing Silk adapter-load/materialization path for supported Qwen/SmolLM runners.
+- **Not a general model framework:** model adapter attachment is reference-model-owned (`LlamaForCausalLM.AttachLora`). Nivara does not expose a promoted generic "attach adapters to any model" framework API in this scope.
+- **Out of scope:** NivaraInference adapter CLI flags (`--adapter`/`--merge-adapter`) are not part of this consumption contract. Unsupported PEFT features/configs fail fast (see supported subset above).
+
+### End-to-end consumption recipe (CPU, reference model)
+
+1. **Load** the adapter (canonical `.nva` or PEFT directory/config auto-detected):
+
+       // using Nivara.AI;
+       var artifact = LoraAdapterIO.LoadAuto(adapterPath);
+
+   To load a PEFT directory explicitly:
+
+       var artifact = PeftLoraAdapterIO.Load(adapterDirectory);
+
+2. **Attach** adapters on the supported reference model (`LlamaForCausalLM<TModel,TWeight>`). Attachment creates adapter modules (it does not load weights). The overload reads canonical targets, rank, and alpha from the artifact:
+
+       var adapters = model.AttachLora(artifact);
+
+   Equivalent explicit form (same canonical target names as `artifact.Manifest.Targets`):
+
+       var adapters = model.AttachLora(artifact.Manifest.Targets ?? [], artifact.Manifest.Rank, artifact.Manifest.Alpha);
+
+3. **Apply** adapter weights (validates rank/alpha/count/shapes/targets; fails fast on mismatch):
+
+       LoraCpuApplier.Apply(adapters, artifact);
+
+   Optional validation inputs when you want an explicit base-model/target check:
+
+       LoraCpuApplier.Apply(adapters, artifact, expectedBaseModelId: "Qwen/Qwen2.5-0.5B-Instruct", expectedTargets: artifact.Manifest.Targets);
+
+4. **Run** on CPU using the normal `LlamaForCausalLM` forward/generation path. To bake the adapter into base weights (one-way merge):
+
+       model.MergeAllAdapters();
+       // or: LoraCpuApplier.MergeAll(adapters);
+
+**Silk consumption note:** for supported Qwen/SmolLM Silk runners, load a canonical/PEFT adapter through the existing Silk adapter-load path (`--adapter` in NivaraChat, or `SilkLoraAdapterLoader` / runner integration). `--merge-adapter --silk` uses **CPU materialization** (load/apply/merge on CPU, then load merged weights into Silk) — explicit, not a silent runtime fallback. Unsupported artifact/config cases fail clearly.
 
 **Import PEFT -> canonical Nivara artifact (`.nva`):**
 
@@ -234,10 +267,6 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
         artifact.Manifest.Alpha,
         artifact.Manifest.Targets ?? [],
         artifact.Slots.ToList());
-
-**Silk:** load the imported canonical artifact through the existing Silk adapter load path (the artifact
-validates against `SilkLoraAdapterLoader` expected slots; `SilkLlamaLoRATrainer`/runner bundle loaders
-consume canonical `LoraAdapterArtifact`s). Silk `--merge-adapter --silk` uses CPU materialization (merged weights loaded into Silk); errors remain clear for unsupported artifact/config cases.
 
 **Export (canonical -> PEFT):**
 
