@@ -51,7 +51,7 @@ public static class QwenMode
 
             if (string.IsNullOrWhiteSpace(options.AdapterPath))
             {
-                Console.Error.WriteLine("Error: --qwen ecommerce-extract requires --adapter <peft-dir|.nva>.");
+                Console.Error.WriteLine("Error: --qwen ecommerce-extract requires --adapter <peft-dir|.nva|.gguf>.");
                 Environment.Exit(1);
             }
 
@@ -753,7 +753,7 @@ public static class QwenMode
             NivaraChat --qwen — native function calling with Qwen2.5-0.5B-Instruct (issue #382)
 
             Usage:
-              dotnet run --project samples/NivaraChat -- --qwen ecommerce-extract --silk --adapter <peft-dir> --text "men's Nike running shoes in red under $100"
+              dotnet run --project samples/NivaraChat -- --qwen ecommerce-extract --silk --adapter <peft-dir|.nva|.gguf> --text "men's Nike running shoes in red under $100"
               dotnet run --project samples/NivaraChat -- --qwen tools-weather [--text "prompt"]
               dotnet run --project samples/NivaraChat -- --qwen tools-nivara [--text "prompt"] [--nivara-tools sentiment,entities,validate]
               dotnet run --project samples/NivaraChat -- --qwen chat         [--text "prompt"]
@@ -779,7 +779,7 @@ public static class QwenMode
               --no-kv-cache          Re-run the full forward per token (no cache)
               --text <string>        Single-shot prompt (skips REPL)
               --silk                 Use Silk/OpenCL backend for generation (plain/chat/tools)
-              --adapter <path>       LoRA adapter: canonical .nva artifact or Hugging Face PEFT
+              --adapter <path>       LoRA adapter: canonical .nva, GGUF (.gguf), or Hugging Face PEFT
                                      adapter directory (adapter_config.json + adapter_model.safetensors)
               --merge-adapter <path> Load adapter then merge into base weights (deployment path). With --silk, this uses CPU materialization (load+apply+merge on CPU, then run on Silk); no runtime adapter buffers are loaded into Silk.
               --schema <json>        JSON Schema for ecommerce-extract (default: card example schema)
