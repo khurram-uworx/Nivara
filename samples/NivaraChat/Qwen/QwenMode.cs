@@ -49,9 +49,9 @@ public static class QwenMode
                 Environment.Exit(1);
             }
 
-            if (string.IsNullOrWhiteSpace(options.AdapterPath))
+            if (string.IsNullOrWhiteSpace(options.AdapterPath) && string.IsNullOrWhiteSpace(options.MergeAdapterPath))
             {
-                Console.Error.WriteLine("Error: --qwen ecommerce-extract requires --adapter <peft-dir|.nva|.gguf>.");
+                Console.Error.WriteLine("Error: --qwen ecommerce-extract requires --adapter or --merge-adapter <peft-dir|.nva|.gguf>.");
                 Environment.Exit(1);
             }
 
@@ -754,6 +754,7 @@ public static class QwenMode
 
             Usage:
               dotnet run --project samples/NivaraChat -- --qwen ecommerce-extract --silk --adapter <peft-dir|.nva|.gguf> --text "men's Nike running shoes in red under $100"
+              dotnet run --project samples/NivaraChat -- --qwen ecommerce-extract --silk --merge-adapter <peft-dir|.nva|.gguf> --text "men's Nike running shoes in red under $100"
               dotnet run --project samples/NivaraChat -- --qwen tools-weather [--text "prompt"]
               dotnet run --project samples/NivaraChat -- --qwen tools-nivara [--text "prompt"] [--nivara-tools sentiment,entities,validate]
               dotnet run --project samples/NivaraChat -- --qwen chat         [--text "prompt"]
