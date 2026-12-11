@@ -2953,6 +2953,34 @@ internal static class SilkLauncher
         runtime.Run(SilkKernels.GemmGemvAddInt8, [(nuint)threads], [(nuint)SilkKernels.GemvGroupSize]);
     }
 
+    public static void GemmGemvInt4(SilkRuntime runtime, nint a, nint b, nint bscale, nint c, int aCols, int bCols, int numBlocks)
+    {
+        if (aCols <= 0) throw new ArgumentOutOfRangeException(nameof(aCols));
+        if (bCols <= 0) throw new ArgumentOutOfRangeException(nameof(bCols));
+        runtime.SetBuffer(SilkKernels.GemmGemvInt4, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmGemvInt4, 1, b);
+        runtime.SetBuffer(SilkKernels.GemmGemvInt4, 2, bscale);
+        runtime.SetBuffer(SilkKernels.GemmGemvInt4, 3, c);
+        runtime.SetUInt32(SilkKernels.GemmGemvInt4, 4, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmGemvInt4, 5, (uint)bCols);
+        runtime.SetUInt32(SilkKernels.GemmGemvInt4, 6, (uint)numBlocks);
+        int threads = SilkKernels.GemvGlobalCols(bCols);
+        runtime.Run(SilkKernels.GemmGemvInt4, [(nuint)threads], [(nuint)SilkKernels.GemvGroupSize]);
+    }
+
+    public static void GemmInt4(SilkRuntime runtime, nint a, nint b, nint bscale, nint c, int aRows, int aCols, int bCols, int numBlocks)
+    {
+        runtime.SetBuffer(SilkKernels.GemmInt4, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmInt4, 1, b);
+        runtime.SetBuffer(SilkKernels.GemmInt4, 2, bscale);
+        runtime.SetBuffer(SilkKernels.GemmInt4, 3, c);
+        runtime.SetUInt32(SilkKernels.GemmInt4, 4, (uint)aRows);
+        runtime.SetUInt32(SilkKernels.GemmInt4, 5, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmInt4, 6, (uint)bCols);
+        runtime.SetUInt32(SilkKernels.GemmInt4, 7, (uint)numBlocks);
+        GemmGrid(runtime, SilkKernels.GemmInt4, aRows, bCols);
+    }
+
     /// <summary>True single-kernel base+LoRA decode GEMV fusion (#1546) for INT8 block-quant base weights.</summary>
     public static void GemmGemvLoraInt8(
         SilkRuntime runtime, nint a, nint bBase, nint bscale, nint loraA, nint loraB, nint c, float scale,
@@ -3073,5 +3101,124 @@ internal static class SilkLauncher
         runtime.SetFloat32(SilkKernels.RmsNormLmHeadInt8, 8, eps);
         int threads = SilkKernels.GemvGlobalCols(bCols);
         runtime.Run(SilkKernels.RmsNormLmHeadInt8, [(nuint)threads], [(nuint)SilkKernels.GemvGroupSize]);
+    }
+
+    public static void RmsNormLmHeadInt4(SilkRuntime runtime, nint x, nint gamma, nint w, nint wscale, nint logits, int aCols, int bCols, int numBlocks, float eps)
+    {
+        runtime.SetBuffer(SilkKernels.RmsNormLmHeadInt4, 0, x);
+        runtime.SetBuffer(SilkKernels.RmsNormLmHeadInt4, 1, gamma);
+        runtime.SetBuffer(SilkKernels.RmsNormLmHeadInt4, 2, w);
+        runtime.SetBuffer(SilkKernels.RmsNormLmHeadInt4, 3, wscale);
+        runtime.SetBuffer(SilkKernels.RmsNormLmHeadInt4, 4, logits);
+        runtime.SetUInt32(SilkKernels.RmsNormLmHeadInt4, 5, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.RmsNormLmHeadInt4, 6, (uint)bCols);
+        runtime.SetUInt32(SilkKernels.RmsNormLmHeadInt4, 7, (uint)numBlocks);
+        runtime.SetFloat32(SilkKernels.RmsNormLmHeadInt4, 8, eps);
+        int threads = SilkKernels.GemvGlobalCols(bCols);
+        runtime.Run(SilkKernels.RmsNormLmHeadInt4, [(nuint)threads], [(nuint)SilkKernels.GemvGroupSize]);
+    }
+
+    public static void RmsNormGemvInt4(
+        SilkRuntime runtime,
+        nint x,
+        nint gamma,
+        ReadOnlySpan<GemvSlot> slots,
+        bool hasBias,
+        int aRows,
+        int aCols,
+        int numBlocks,
+        float eps)
+    {
+        if (slots.Length > 3) throw new ArgumentOutOfRangeException(nameof(slots), "RmsNormGemvInt4 supports up to 3 slots.");
+        GemvSlot s0 = slots.Length > 0 ? slots[0] : default;
+        GemvSlot s1 = slots.Length > 1 ? slots[1] : default;
+        GemvSlot s2 = slots.Length > 2 ? slots[2] : default;
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4, 0, x);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4, 1, gamma);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4, 2, s0.Weight);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4, 3, s0.Scale);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4, 4, s0.Bias);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4, 5, s0.Output);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4, 6, s1.Weight);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4, 7, s1.Scale);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4, 8, s1.Bias);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4, 9, s1.Output);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4, 10, s2.Weight);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4, 11, s2.Scale);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4, 12, s2.Bias);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4, 13, s2.Output);
+        runtime.SetUInt32(SilkKernels.RmsNormGemvInt4, 14, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.RmsNormGemvInt4, 15, (uint)s0.Cols);
+        runtime.SetUInt32(SilkKernels.RmsNormGemvInt4, 16, (uint)s1.Cols);
+        runtime.SetUInt32(SilkKernels.RmsNormGemvInt4, 17, (uint)s2.Cols);
+        runtime.SetUInt32(SilkKernels.RmsNormGemvInt4, 18, hasBias ? 1u : 0u);
+        runtime.SetUInt32(SilkKernels.RmsNormGemvInt4, 19, (uint)numBlocks);
+        runtime.SetFloat32(SilkKernels.RmsNormGemvInt4, 20, eps);
+        int threads = SilkKernels.GemvGlobalCols(s0.Cols) + SilkKernels.GemvGlobalCols(s1.Cols) + SilkKernels.GemvGlobalCols(s2.Cols);
+        runtime.Run(SilkKernels.RmsNormGemvInt4, [(nuint)threads], [(nuint)SilkKernels.GemvGroupSize]);
+    }
+
+    public static void RmsNormGemvInt4Rope(
+        SilkRuntime runtime,
+        nint x,
+        nint gamma,
+        ReadOnlySpan<GemvSlot> slots,
+        bool hasBias,
+        int aRows,
+        int aCols,
+        int numBlocks,
+        float eps,
+        nint posIds,
+        nint cosTab,
+        nint sinTab,
+        int nHeadsQ,
+        int nHeadsK,
+        int hDim)
+    {
+        if (slots.Length > 3) throw new ArgumentOutOfRangeException(nameof(slots), "RmsNormGemvInt4Rope supports up to 3 slots.");
+        GemvSlot s0 = slots.Length > 0 ? slots[0] : default;
+        GemvSlot s1 = slots.Length > 1 ? slots[1] : default;
+        GemvSlot s2 = slots.Length > 2 ? slots[2] : default;
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4Rope, 0, x);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4Rope, 1, gamma);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4Rope, 2, s0.Weight);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4Rope, 3, s0.Scale);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4Rope, 4, s0.Bias);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4Rope, 5, s0.Output);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4Rope, 6, s1.Weight);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4Rope, 7, s1.Scale);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4Rope, 8, s1.Bias);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4Rope, 9, s1.Output);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4Rope, 10, s2.Weight);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4Rope, 11, s2.Scale);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4Rope, 12, s2.Bias);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4Rope, 13, s2.Output);
+        runtime.SetUInt32(SilkKernels.RmsNormGemvInt4Rope, 14, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.RmsNormGemvInt4Rope, 15, (uint)s0.Cols);
+        runtime.SetUInt32(SilkKernels.RmsNormGemvInt4Rope, 16, (uint)s1.Cols);
+        runtime.SetUInt32(SilkKernels.RmsNormGemvInt4Rope, 17, (uint)s2.Cols);
+        runtime.SetUInt32(SilkKernels.RmsNormGemvInt4Rope, 18, hasBias ? 1u : 0u);
+        runtime.SetUInt32(SilkKernels.RmsNormGemvInt4Rope, 19, (uint)numBlocks);
+        runtime.SetFloat32(SilkKernels.RmsNormGemvInt4Rope, 20, eps);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4Rope, 21, posIds);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4Rope, 22, cosTab);
+        runtime.SetBuffer(SilkKernels.RmsNormGemvInt4Rope, 23, sinTab);
+        runtime.SetUInt32(SilkKernels.RmsNormGemvInt4Rope, 24, (uint)nHeadsQ);
+        runtime.SetUInt32(SilkKernels.RmsNormGemvInt4Rope, 25, (uint)nHeadsK);
+        runtime.SetUInt32(SilkKernels.RmsNormGemvInt4Rope, 26, (uint)hDim);
+        int threads = SilkKernels.GemvGlobalCols(s0.Cols) + SilkKernels.GemvGlobalCols(s1.Cols) + SilkKernels.GemvGlobalCols(s2.Cols);
+        runtime.Run(SilkKernels.RmsNormGemvInt4Rope, [(nuint)threads], [(nuint)SilkKernels.GemvGroupSize]);
+    }
+
+    public static void RmsNormGemvSubgroupInt4(SilkRuntime runtime, nint x, nint gamma, ReadOnlySpan<GemvSlot> slots, bool hasBias, int aRows, int aCols, int numBlocks, float eps)
+    {
+        // No subgroup INT4 kernel yet; fall back to non-subgroup.
+        RmsNormGemvInt4(runtime, x, gamma, slots, hasBias, aRows, aCols, numBlocks, eps);
+    }
+
+    public static void RmsNormGemvSubgroupInt4Rope(SilkRuntime runtime, nint x, nint gamma, ReadOnlySpan<GemvSlot> slots, bool hasBias, int aRows, int aCols, int numBlocks, float eps, nint posIds, nint cosTab, nint sinTab, int nHeadsQ, int nHeadsK, int hDim)
+    {
+        // No subgroup INT4 kernel yet; fall back to non-subgroup.
+        RmsNormGemvInt4Rope(runtime, x, gamma, slots, hasBias, aRows, aCols, numBlocks, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
     }
 }
