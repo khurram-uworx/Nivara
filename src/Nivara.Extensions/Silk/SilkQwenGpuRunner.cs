@@ -34,6 +34,10 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     nint tokEmbInt8Scale;
     int tokEmbInt8NumBlocks;
     readonly bool int8Weights;
+    nint tokEmbInt4;
+    nint tokEmbInt4Scale;
+    int tokEmbInt4NumBlocks;
+    readonly bool int4Weights;
     readonly nint finalNormW;
     readonly LayerWeights[] layers;
 
@@ -169,7 +173,10 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         else if (flashDecodeMode != SilkFlashDecodeMode.Off)
             throw new ArgumentOutOfRangeException(nameof(flashDecodeMode), flashDecodeMode, "Unsupported flash-decode mode.");
         int8Weights = quantization == SilkWeightQuantization.Int8Block32;
-        this.bf16Weights = false && !int8Weights;
+        int4Weights = quantization == SilkWeightQuantization.Int4Block32;
+        if (quantization != SilkWeightQuantization.None && !int8Weights && !int4Weights)
+            throw new NotSupportedException($"Quantization '{quantization}' is not supported by SilkQwenGpuRunner yet.");
+        this.bf16Weights = false && !int8Weights && !int4Weights;
         hiddenDim = config.HiddenSize;
         intermediateDim = config.IntermediateSize;
         numHeads = config.NumAttentionHeads;
@@ -199,6 +206,15 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 tokEmbInt8Scale = runtime.Allocate(sc.Length);
                 runtime.Upload(tokEmbInt8Scale, sc.AsSpan());
                 tokEmbInt8NumBlocks = (hiddenDim + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
+            }
+            if (int4Weights)
+            {
+                var (qw, sc) = SilkInt4Quantizer.Quantize(tokEmbT.AsSpan(), hiddenDim, vocabSize);
+                tokEmbInt4 = runtime.AllocateBytes((ulong)qw.Length);
+                runtime.Upload(tokEmbInt4, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(qw.AsSpan()));
+                tokEmbInt4Scale = runtime.Allocate(sc.Length);
+                runtime.Upload(tokEmbInt4Scale, sc.AsSpan());
+                tokEmbInt4NumBlocks = (hiddenDim + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
             }
             finalNormW = UploadPlain(tensors, "model.norm.weight");
 
@@ -562,6 +578,11 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             int nbH = (hiddenDim + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
             SilkLauncher.RmsNormLmHeadInt8(runtime, x.Handle, finalNormW, tokEmbInt8, tokEmbInt8Scale, logitsBuf.Handle, hiddenDim, vocabSize, nbH, eps);
         }
+        else if (int4Weights)
+        {
+            int nbH = (hiddenDim + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
+            SilkLauncher.RmsNormLmHeadInt4(runtime, x.Handle, finalNormW, tokEmbInt4, tokEmbInt4Scale, logitsBuf.Handle, hiddenDim, vocabSize, nbH, eps);
+        }
         else
         {
             RmsNormGemv(x.Handle, finalNormW,
@@ -825,6 +846,11 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             int nbH = (hiddenDim + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
             SilkLauncher.RmsNormLmHeadInt8(runtime, x.Handle, finalNormW, tokEmbInt8, tokEmbInt8Scale, logitsBuf, hiddenDim, vocabSize, nbH, eps);
         }
+        else if (int4Weights)
+        {
+            int nbH = (hiddenDim + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
+            SilkLauncher.RmsNormLmHeadInt4(runtime, x.Handle, finalNormW, tokEmbInt4, tokEmbInt4Scale, logitsBuf, hiddenDim, vocabSize, nbH, eps);
+        }
         else
         {
             RmsNormGemv(x.Handle, finalNormW,
@@ -890,6 +916,14 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 SilkLauncher.GemmGemvInt8(runtime, a, b, bScale, c, aCols, bCols, numBlocks);
             else
                 SilkLauncher.GemmInt8(runtime, a, b, bScale, c, aRows, aCols, bCols, numBlocks);
+            return;
+        }
+        if (int4Weights)
+        {
+            if (aRows == 1)
+                SilkLauncher.GemmGemvInt4(runtime, a, b, bScale, c, aCols, bCols, numBlocks);
+            else
+                SilkLauncher.GemmInt4(runtime, a, b, bScale, c, aRows, aCols, bCols, numBlocks);
             return;
         }
         if (bf16Weights) SilkLauncher.GemmBf16(runtime, a, b, c, aRows, aCols, bCols);
@@ -1027,7 +1061,13 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         if (lora is not null && (loraTmpBuf == 0 || loraOutBuf == 0))
             throw new InvalidOperationException("LoRA scratch buffers are not allocated.");
 
-        SilkLoraDecodeOps.GemmWithLora(runtime, GemmBase, input, baseWeight, baseScale, baseNumBlocks, lora?.A ?? 0, lora?.B ?? 0, loraRank, loraScale, loraTmpBuf, output, rows, inFeatures, outFeatures, bf16Weights, int8Weights);
+        if (int4Weights && lora is null)
+        {
+            GemmBase(input, baseWeight, baseScale, output, rows, inFeatures, outFeatures, baseNumBlocks);
+            return;
+        }
+
+        SilkLoraDecodeOps.GemmWithLora(runtime, GemmBase, input, baseWeight, baseScale, baseNumBlocks, lora?.A ?? 0, lora?.B ?? 0, loraRank, loraScale, loraTmpBuf, output, rows, inFeatures, outFeatures, bf16Weights, int8Weights, int4Weights);
     }
 
     void GemmWithLora(nint input, nint baseWeight, LoraPair? lora, nint output, int rows, int inFeatures, int outFeatures)
@@ -1056,6 +1096,12 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             SilkLauncher.RmsNormGemvSubgroupInt8(runtime, x, gamma, slots, hasBias, aRows, aCols, numBlocks, eps);
             return;
         }
+        if (int4Weights)
+        {
+            int numBlocks = (aCols + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
+            SilkLauncher.RmsNormGemvInt4(runtime, x, gamma, slots, hasBias, aRows, aCols, numBlocks, eps);
+            return;
+        }
         if (bf16Weights) SilkLauncher.RmsNormGemvSubgroupBf16(runtime, x, gamma, slots, hasBias, aRows, aCols, eps);
         else SilkLauncher.RmsNormGemvSubgroup(runtime, x, gamma, slots, hasBias, aRows, aCols, eps);
     }
@@ -1080,7 +1126,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         if (loraTmpBuf == 0 || loraOutBuf == 0)
             throw new InvalidOperationException("LoRA scratch buffers are not allocated.");
 
-        SilkLoraDecodeOps.RmsNormGemvWithLora(runtime, GemmBase, normed.Handle, x, gamma, slots, loraA, loraB, hasBias, aRows, aCols, eps, loraRank, loraScale, loraTmpBuf, bf16Weights, int8Weights);
+        SilkLoraDecodeOps.RmsNormGemvWithLora(runtime, GemmBase, normed.Handle, x, gamma, slots, loraA, loraB, hasBias, aRows, aCols, eps, loraRank, loraScale, loraTmpBuf, bf16Weights, int8Weights, int4Weights);
     }
 
     bool TryRmsNormGemvQkvRope(
@@ -1115,6 +1161,16 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 else
                     return false;
                 return true;
+            }
+            if (int4Weights)
+            {
+                int numBlocks = (aCols + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
+                if (runtime.HasKernel(SilkKernels.RmsNormGemvInt4Rope))
+                {
+                    SilkLauncher.RmsNormGemvInt4Rope(runtime, x, gamma, slots, hasBias, aRows, aCols, numBlocks, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+                    return true;
+                }
+                return false;
             }
 
             if (bf16Weights)
@@ -1151,8 +1207,23 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
     void MlpBlock(nint x, nint gamma, nint wg, nint wgScale, LoraPair? gateLora, nint wu, nint wuScale, LoraPair? upLora, nint wd, nint wdScale, LoraPair? downLora, nint outBuf, nint residual, int hidden, int inter, float eps2)
     {
-        int wgNumBlocks = (hidden + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
-        int wdNumBlocks = (inter + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
+        int blockSize = int4Weights ? SilkInt4Quantizer.BlockSize : SilkInt8Quantizer.BlockSize;
+        int wgNumBlocks = (hidden + blockSize - 1) / blockSize;
+        int wdNumBlocks = (inter + blockSize - 1) / blockSize;
+
+        if (int4Weights)
+        {
+            if (gateLora is not null || upLora is not null || downLora is not null)
+                throw new NotSupportedException("INT4 LoRA decode is not implemented (probe path is no-LoRA).");
+            SilkLauncher.RmsNorm(runtime, x, gamma, normed.Handle, 1, hidden, eps2);
+            GemmBase(normed.Handle, wg, wgScale, gate.Handle, 1, hidden, inter, wgNumBlocks);
+            GemmBase(normed.Handle, wu, wuScale, up.Handle, 1, hidden, inter, wgNumBlocks);
+            SilkLauncher.SwiGlu(runtime, gate.Handle, up.Handle, mlp.Handle, 1, inter);
+            GemmBase(mlp.Handle, wd, wdScale, projected.Handle, 1, inter, hidden, wdNumBlocks);
+            SilkLauncher.Add(runtime, residual, projected.Handle, outBuf, 1 * hidden);
+            return;
+        }
+
         SilkLoraDecodeOps.MlpBlock(runtime, GemmBase, x, gamma, wg, wgScale, wgNumBlocks,
             gateLora?.A ?? 0, gateLora?.B ?? 0,
             wu, wuScale, wgNumBlocks,
@@ -1170,7 +1241,29 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         if (flashDecodeMode == SilkFlashDecodeMode.On)
             EnsureFlashDecodePartials(numHeads2, kvLen);
 
-        int woNumBlocks = (qDim2 + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
+        int blockSize = int4Weights ? SilkInt4Quantizer.BlockSize : SilkInt8Quantizer.BlockSize;
+        int woNumBlocks = (qDim2 + blockSize - 1) / blockSize;
+
+        if (int4Weights)
+        {
+            if (oLora is not null)
+                throw new NotSupportedException("INT4 LoRA decode is not implemented (probe path is no-LoRA).");
+            if (flashDecodeMode == SilkFlashDecodeMode.On)
+            {
+                SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch,
+                    kvLen, numHeads2, numKvHeads2, headDim2, scale2,
+                    flashDecodeMode, flashDecodeKvChunkSize,
+                    flashPartialMx.Handle, flashPartialSum.Handle, flashPartialAccv.Handle);
+            }
+            else
+            {
+                SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads2, numKvHeads2, headDim2, scale2);
+            }
+            GemmBase(contextScratch, wo, woScale, projected.Handle, 1, qDim2, hiddenDim2, woNumBlocks);
+            SilkLauncher.Add(runtime, residual, projected.Handle, outBuf, 1 * hiddenDim2);
+            return;
+        }
+
         SilkLoraDecodeOps.DecodeOproj(runtime, GemmBase, q, kCache, vCache, contextScratch, wo, woScale, woNumBlocks,
             oLora?.A ?? 0, oLora?.B ?? 0, residual, outBuf,
             kvLen, numHeads2, numKvHeads2, headDim2, qDim2, hiddenDim2, scale2,
@@ -1252,6 +1345,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     {
         /// <summary>The int8.</summary>
         public readonly bool Int8;
+        /// <summary>The int4.</summary>
+        internal readonly bool Int4;
         /// <summary>The f16.</summary>
         public readonly bool F16;
         /// <summary>The input norm w.</summary>
@@ -1338,19 +1433,19 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         /// </summary>
         public nint WgateF32, WupF32, WdownF32;
         /// <summary>Gets wq prefill.</summary>
-        public nint WqPrefill => (Int8 || F16) ? WqF32 : Wq;
+        public nint WqPrefill => (Int8 || Int4 || F16) ? WqF32 : Wq;
         /// <summary>Gets wk prefill.</summary>
-        public nint WkPrefill => (Int8 || F16) ? WkF32 : Wk;
+        public nint WkPrefill => (Int8 || Int4 || F16) ? WkF32 : Wk;
         /// <summary>Gets wv prefill.</summary>
-        public nint WvPrefill => (Int8 || F16) ? WvF32 : Wv;
+        public nint WvPrefill => (Int8 || Int4 || F16) ? WvF32 : Wv;
         /// <summary>Gets wo prefill.</summary>
-        public nint WoPrefill => (Int8 || F16) ? WoF32 : Wo;
+        public nint WoPrefill => (Int8 || Int4 || F16) ? WoF32 : Wo;
         /// <summary>Gets wgate prefill.</summary>
-        public nint WgatePrefill => (Int8 || F16) ? WgateF32 : Wgate;
+        public nint WgatePrefill => (Int8 || Int4 || F16) ? WgateF32 : Wgate;
         /// <summary>Gets wup prefill.</summary>
-        public nint WupPrefill => (Int8 || F16) ? WupF32 : Wup;
+        public nint WupPrefill => (Int8 || Int4 || F16) ? WupF32 : Wup;
         /// <summary>Gets wdown prefill.</summary>
-        public nint WdownPrefill => (Int8 || F16) ? WdownF32 : Wdown;
+        public nint WdownPrefill => (Int8 || Int4 || F16) ? WdownF32 : Wdown;
         /// <summary>
         /// Executes down lora.
         /// </summary>
@@ -1383,6 +1478,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         public LayerWeights(SilkQwenGpuRunner owner, Dictionary<string, (float[] Data, int[] Shape)> tensors, int i)
         {
             Int8 = owner.int8Weights;
+            Int4 = owner.int4Weights;
             string p = $"model.layers.{i}";
             InputNormW = Upload(owner, tensors, $"{p}.input_layernorm.weight");
             PostNormW = Upload(owner, tensors, $"{p}.post_attention_layernorm.weight");
@@ -1395,6 +1491,17 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 var (wv, sv) = UploadTInt8(owner, tensors, $"{p}.self_attn.v_proj.weight", owner.hiddenDim);
                 Wv = wv; WvScale = sv; WvF32 = UploadT(owner, tensors, $"{p}.self_attn.v_proj.weight");
                 var (wo, so) = UploadTInt8(owner, tensors, $"{p}.self_attn.o_proj.weight", owner.hiddenDim);
+                Wo = wo; WoScale = so; WoF32 = UploadT(owner, tensors, $"{p}.self_attn.o_proj.weight");
+            }
+            else if (owner.int4Weights)
+            {
+                var (wq, sq) = UploadTInt4(owner, tensors, $"{p}.self_attn.q_proj.weight", owner.hiddenDim);
+                Wq = wq; WqScale = sq; WqF32 = UploadT(owner, tensors, $"{p}.self_attn.q_proj.weight");
+                var (wk, sk) = UploadTInt4(owner, tensors, $"{p}.self_attn.k_proj.weight", owner.hiddenDim);
+                Wk = wk; WkScale = sk; WkF32 = UploadT(owner, tensors, $"{p}.self_attn.k_proj.weight");
+                var (wv, sv) = UploadTInt4(owner, tensors, $"{p}.self_attn.v_proj.weight", owner.hiddenDim);
+                Wv = wv; WvScale = sv; WvF32 = UploadT(owner, tensors, $"{p}.self_attn.v_proj.weight");
+                var (wo, so) = UploadTInt4(owner, tensors, $"{p}.self_attn.o_proj.weight", owner.hiddenDim);
                 Wo = wo; WoScale = so; WoF32 = UploadT(owner, tensors, $"{p}.self_attn.o_proj.weight");
             }
             else
@@ -1414,6 +1521,15 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 var (wu, su) = UploadTInt8(owner, tensors, $"{p}.mlp.up_proj.weight", owner.hiddenDim);
                 Wup = wu; WupScale = su; WupF32 = UploadT(owner, tensors, $"{p}.mlp.up_proj.weight");
                 var (wd, sd) = UploadTInt8(owner, tensors, $"{p}.mlp.down_proj.weight", owner.intermediateDim);
+                Wdown = wd; WdownScale = sd; WdownF32 = UploadT(owner, tensors, $"{p}.mlp.down_proj.weight");
+            }
+            else if (owner.int4Weights)
+            {
+                var (wg, sg) = UploadTInt4(owner, tensors, $"{p}.mlp.gate_proj.weight", owner.hiddenDim);
+                Wgate = wg; WgateScale = sg; WgateF32 = UploadT(owner, tensors, $"{p}.mlp.gate_proj.weight");
+                var (wu, su) = UploadTInt4(owner, tensors, $"{p}.mlp.up_proj.weight", owner.hiddenDim);
+                Wup = wu; WupScale = su; WupF32 = UploadT(owner, tensors, $"{p}.mlp.up_proj.weight");
+                var (wd, sd) = UploadTInt4(owner, tensors, $"{p}.mlp.down_proj.weight", owner.intermediateDim);
                 Wdown = wd; WdownScale = sd; WdownF32 = UploadT(owner, tensors, $"{p}.mlp.down_proj.weight");
             }
             else
@@ -1455,6 +1571,18 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             var (qw, sc) = SilkInt8Quantizer.Quantize(data.AsSpan(), inDim, outDim);
             nint wbuf = owner.runtime.Allocate(qw.Length);
             owner.runtime.Upload(wbuf, qw.AsSpan());
+            nint sbuf = owner.runtime.Allocate(sc.Length);
+            owner.runtime.Upload(sbuf, sc.AsSpan());
+            return (wbuf, sbuf);
+        }
+
+        static (nint, nint) UploadTInt4(SilkQwenGpuRunner owner, Dictionary<string, (float[] Data, int[] Shape)> tensors, string key, int inDim)
+        {
+            var data = WeightLayout.Transposed(tensors, key, "Silk");
+            int outDim = data.Length / inDim;
+            var (qw, sc) = SilkInt4Quantizer.Quantize(data.AsSpan(), inDim, outDim);
+            nint wbuf = owner.runtime.AllocateBytes((ulong)qw.Length);
+            owner.runtime.Upload(wbuf, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(qw.AsSpan()));
             nint sbuf = owner.runtime.Allocate(sc.Length);
             owner.runtime.Upload(sbuf, sc.AsSpan());
             return (wbuf, sbuf);

@@ -222,6 +222,7 @@ dotnet run -c Release --project tests/Nivara.GpuProbe -- computesharp # ComputeS
 dotnet run -c Release --project tests/Nivara.GpuProbe -- kernels # eight-way gate harness: CPU gold + SYCL + DX12 + OV-bf16 + OV-f32 + ILGPU + Silk.NET + ComputeSharp (exit = unexpected cells; diagnosed-honest rows reported, not counted; each leg swept 5× → median [min–max], see --rounds below)
 dotnet run -c Release --project tests/Nivara.GpuProbe -- silk    # Silk.NET OpenCL leg alone (exit 0 = all three gates pass)
 dotnet run -c Release --project tests/Nivara.GpuProbe -- smollm-quant --rounds 3  # end-to-end SmolLM synthetic-weights decode A/B: F32(None) vs INT8 vs INT4 (Silk/OpenCL)
+dotnet run -c Release --project tests/Nivara.GpuProbe -- qwen-quant --rounds 3    # end-to-end Qwen 0.5B-shape synthetic-weights decode A/B: F32(None) vs INT8 vs INT4 (Silk/OpenCL)
 dotnet run -c Release --project tests/Nivara.GpuProbe # default: l0 + run + dx12 + openvino + computesharp
 ```
 

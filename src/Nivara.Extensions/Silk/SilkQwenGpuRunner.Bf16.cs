@@ -21,6 +21,9 @@ public sealed partial class SilkQwenGpuRunner
         this.runtime = runtime;
         this.config = config;
         int8Weights = quantization == SilkWeightQuantization.Int8Block32;
+        int4Weights = quantization == SilkWeightQuantization.Int4Block32;
+        if (quantization != SilkWeightQuantization.None && !int8Weights && !int4Weights)
+            throw new NotSupportedException($"Quantization '{quantization}' is not supported by SilkQwenGpuRunner yet.");
         hiddenDim = config.HiddenSize;
         intermediateDim = config.IntermediateSize;
         numHeads = config.NumAttentionHeads;
