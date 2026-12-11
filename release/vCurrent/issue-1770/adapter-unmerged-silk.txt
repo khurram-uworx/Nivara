@@ -1,0 +1,7 @@
+Loading Qwen2.5-0.5B-Instruct (BFloat16 storage / F32 compute) via Silk/OpenCL...
+Applying LoRA adapter from samples/data/hf-adapters/ionio-ecommerce-extraction-lora...
+  Adapter applied.
+Query: men's Nike running shoes in red under 
+Extraction: {"product_type":"running shoes","brand":"Nike","color":"red","price_max":null}
+[20 tokens in 17627 ms - 1.1 tok/s]
+Model ready in 32212 ms.

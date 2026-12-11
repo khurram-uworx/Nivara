@@ -1,0 +1,7 @@
+Loading Qwen2.5-0.5B-Instruct (BFloat16 storage / F32 compute) via Silk/OpenCL...
+Materializing merged adapter from samples/data/hf-adapters/ionio-ecommerce-extraction-lora (CPU merge) for Silk...
+  Merged weights ready; loading into Silk session.
+Query: men's Nike running shoes in red under 
+Extraction: {"product_type":"running shoes","brand":"Nike","color":"red","price_max":null}
+[20 tokens in 5150 ms - 3.9 tok/s]
+Model ready in 76927 ms.
