@@ -284,12 +284,21 @@ internal static class SilkLoraDecodeOps
         bool useSubgroupSwiGlu,
         int loraRank,
         float loraScale,
-        nint loraTmpBuf)
+        nint loraTmpBuf,
+        bool int4Weights = false)
     {
         bool anyLora = gateLoraA != 0 || upLoraA != 0 || downLoraA != 0;
         if (!anyLora)
         {
-            if (int8Weights)
+            if (int4Weights)
+            {
+                if (useSubgroupSwiGlu)
+                    SilkLauncher.RmsNormGemvSwiGluSubgroupInt4(runtime, x, gamma, wg, wgScale, wu, wuScale, mlp, hidden, inter, wgNumBlocks, eps);
+                else
+                    SilkLauncher.RmsNormGemvSwiGluInt4(runtime, x, gamma, wg, wgScale, wu, wuScale, mlp, hidden, inter, wgNumBlocks, eps);
+                SilkLauncher.GemmGemvAddSubgroupInt4(runtime, mlp, wd, wdScale, outBuf, residual, inter, hidden, wdNumBlocks);
+            }
+            else if (int8Weights)
             {
                 SilkLauncher.RmsNormGemvSwiGluSubgroupInt8(runtime, x, gamma, wg, wgScale, wu, wuScale, mlp, hidden, inter, wgNumBlocks, eps);
                 SilkLauncher.GemmGemvAddSubgroupInt8(runtime, mlp, wd, wdScale, outBuf, residual, inter, hidden, wdNumBlocks);
@@ -312,6 +321,9 @@ internal static class SilkLoraDecodeOps
             }
             return;
         }
+
+        if (int4Weights)
+            throw new NotSupportedException("INT4 LoRA decode is not implemented (probe path is no-LoRA).");
 
         if (gateLoraA == 0 && upLoraA == 0)
         {
