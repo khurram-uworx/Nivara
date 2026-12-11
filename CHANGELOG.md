@@ -4,6 +4,10 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 ## [Unreleased]
 
+### Breaking
+
+- **Nivara.Extensions LoRA SFT adapter API replaced (#1693)**: removed public `Nivara.Silk.LoraSftAdapterBundle` / `LoraSftAdapterEntry` and `SilkLoraAdapterLoader.ValidateAndParse(LoraSftAdapterBundle, ...)` from `Nivara.Extensions`. Use the canonical `Nivara.AI.LoraAdapterBundle` / `LoraAdapterIO` / `LoraAdapterArtifact` API for LoRA adapter load/save/validation. Package-validation baseline suppressions for the removed 1.5.5 API remain until the post-release baseline bump (RELEASING.md Step 10b).
+
 ## [1.5.6] - 2026-12-05
 
 ### Breaking

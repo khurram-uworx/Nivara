@@ -137,7 +137,10 @@ public static class LoraAdapterIO
             if (LooksLikeGguf(path))
                 return GgufLoraAdapterIO.Load(path);
 
-            return Load(path);
+            if (LooksLikeNivaraArtifact(path))
+                return Load(path);
+
+            throw new InvalidOperationException(BuildUnsupportedAdapterFormatMessage(path));
         }
 
         throw new FileNotFoundException(
@@ -168,6 +171,110 @@ public static class LoraAdapterIO
         {
             return false;
         }
+    }
+
+    static bool LooksLikeNivaraArtifact(string path)
+    {
+        try
+        {
+            using var stream = File.OpenRead(path);
+            Span<byte> header = stackalloc byte[8];
+            stream.ReadExactly(header);
+
+            var manifestLength = BinaryPrimitives.ReadUInt64LittleEndian(header);
+            var remaining = stream.Length - stream.Position;
+            if (manifestLength == 0 || manifestLength > (ulong)remaining || manifestLength > 16 * 1024 * 1024)
+                return false;
+
+            var manifestBytes = new byte[(int)manifestLength];
+            stream.ReadExactly(manifestBytes);
+
+            using var document = JsonDocument.Parse(manifestBytes);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                return false;
+
+            if (TryGetStringProperty(document.RootElement, "format", out var format)
+                && string.Equals(format, FormatName, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (TryGetStringProperty(document.RootElement, "kind", out var kind)
+                && IsKnownArtifactKind(kind))
+            {
+                return true;
+            }
+
+            return false;
+        }
+        catch (EndOfStreamException)
+        {
+            return false;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+        catch (NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    static bool TryGetStringProperty(JsonElement element, string propertyName, out string? value)
+    {
+        foreach (var property in element.EnumerateObject())
+        {
+            if (string.Equals(property.Name, propertyName, StringComparison.OrdinalIgnoreCase))
+            {
+                if (property.Value.ValueKind == JsonValueKind.String)
+                {
+                    value = property.Value.GetString();
+                    return true;
+                }
+
+                value = null;
+                return false;
+            }
+        }
+
+        value = null;
+        return false;
+    }
+
+    static bool IsKnownArtifactKind(string? kind)
+        => string.Equals(kind, Kind, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(kind, "checkpoint", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(kind, "merged_model", StringComparison.OrdinalIgnoreCase);
+
+    static string BuildUnsupportedAdapterFormatMessage(string path)
+    {
+        var fileName = Path.GetFileName(path);
+        var extension = Path.GetExtension(path);
+
+        var hint = string.Empty;
+        if (string.Equals(extension, ".safetensors", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(extension, ".bin", StringComparison.OrdinalIgnoreCase))
+        {
+            hint = " For a Hugging Face PEFT adapter, pass the adapter directory containing adapter_config.json and adapter_model.safetensors (or pass the adapter_config.json file path), not a raw weights file.";
+        }
+        else if (string.Equals(extension, ".json", StringComparison.OrdinalIgnoreCase))
+        {
+            hint = " For a Hugging Face PEFT adapter, pass the adapter_config.json file path or the adapter directory containing adapter_config.json and adapter_model.safetensors.";
+        }
+
+        return $"Unsupported LoRA adapter format: '{fileName}'. Expected a canonical Nivara adapter artifact (.nva, lora_adapter v1), " +
+            "a Hugging Face PEFT adapter directory containing adapter_config.json and adapter_model.safetensors, " +
+            "a PEFT adapter_config.json file path, or a GGUF LoRA adapter file (.gguf)." +
+            hint;
     }
 
     /// <summary>

@@ -75,6 +75,82 @@ public class LoraAdapterIOAutoLoadTests
         Assert.That(ex.Message, Does.Contain("adapter_model.safetensors"));
     }
 
+    [Test]
+    public void LoadAuto_UnknownFile_ThrowsUnsupportedFormatMessage()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "notes.txt");
+            File.WriteAllText(path, "this is not an adapter");
+
+            var ex = Assert.Throws<InvalidOperationException>(() => LoraAdapterIO.LoadAuto(path));
+
+            Assert.That(ex!.Message, Does.Contain("Unsupported LoRA adapter format"));
+            Assert.That(ex.Message, Does.Contain("canonical Nivara adapter artifact"));
+            Assert.That(ex.Message, Does.Contain("adapter_config.json"));
+            Assert.That(ex.Message, Does.Contain(".gguf"));
+            Assert.That(ex.Message, Does.Not.Contain("manifest JSON").IgnoreCase);
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void LoadAuto_RawSafeTensorsWeightsFile_ThrowsActionableUnsupportedFormatMessage()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "adapter_model.safetensors");
+            SafeTensorsWriter.Write(path, new Dictionary<string, (float[] Data, int[] Shape)>
+            {
+                ["some.tensor"] = (new float[] { 1, 2, 3, 4 }, new[] { 2, 2 }),
+            });
+
+            var ex = Assert.Throws<InvalidOperationException>(() => LoraAdapterIO.LoadAuto(path));
+
+            Assert.That(ex!.Message, Does.Contain("Unsupported LoRA adapter format"));
+            Assert.That(ex.Message, Does.Contain("not a raw weights file"));
+            Assert.That(ex.Message, Does.Contain("PEFT adapter directory"));
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void LoadAuto_RawBinWeightsFile_ThrowsActionableUnsupportedFormatMessage()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "adapter_model.bin");
+            File.WriteAllBytes(path, [0x00, 0x01, 0x02, 0x03]);
+
+            var ex = Assert.Throws<InvalidOperationException>(() => LoraAdapterIO.LoadAuto(path));
+
+            Assert.That(ex!.Message, Does.Contain("Unsupported LoRA adapter format"));
+            Assert.That(ex.Message, Does.Contain("not a raw weights file"));
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void LoadAuto_CanonicalArtifactWithNonNvaExtension_LoadsArtifact()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "adapter.bin");
+            SaveMinimalCanonicalArtifact(path);
+
+            var artifact = LoraAdapterIO.LoadAuto(path);
+
+            Assert.That(artifact.Manifest.BaseModelId, Is.EqualTo("base/model"));
+            Assert.That(artifact.Manifest.Kind, Is.EqualTo(LoraAdapterIO.Kind));
+            Assert.That(artifact.Slots.Count, Is.EqualTo(1));
+        }
+        finally { TryDelete(dir); }
+    }
+
     static void SaveMinimalCanonicalArtifact(string path)
     {
         LoraAdapterIO.Save(
