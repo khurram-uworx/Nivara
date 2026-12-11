@@ -664,12 +664,27 @@ Expected shape (values depend on model output):
 {"product_type":"running shoes","brand":"Nike","color":"red","price_max":100}
 ```
 
+You can also run the merged (CPU-materialized) Silk path on the same showcase:
+
+```bash
+dotnet run -c Release --project samples/NivaraChat -- --qwen ecommerce-extract --silk --model-dir samples/data/qwen2.5-0.5b-instruct --merge-adapter samples/data/hf-adapters/ionio-ecommerce-extraction-lora --text "men's Nike running shoes in red under $100"
+```
+
 Notes:
 - `--adapter` accepts a canonical Nivara `.nva` adapter artifact or a Hugging Face PEFT adapter directory containing `adapter_config.json` + `adapter_model.safetensors`.
-- Supported PEFT subset: Llama-family LoRA, `bias=none`, supported projection targets (`q/k/v/o/gate/up/down`), safetensors weights. Unsupported configs fail loudly.
+- Supported PEFT subset: Llama-family LoRA, `bias=none`, supported projection targets (`q/k/v/o/gate/up/down`), safetensors weights. `lora_dropout` is training-time only and is ignored for inference. Unsupported configs fail loudly.
 - PyTorch `.bin` PEFT weights are not supported (convert to safetensors).
 - `--merge-adapter --silk` performs CPU materialization (load/apply/merge on CPU, then runs merged weights on Silk). It is an explicit materialization step (one-way merge); no runtime adapter buffers are loaded into Silk.
 - The selected model/adapter must match. NivaraChat does not guess or swap base models.
+
+Measured perf (reference, issue #1770, Intel(R) Graphics iGPU, Qwen2.5-0.5B-Instruct BF16 + Ionio ecommerce LoRA r=32/alpha=64, 7 targets, 24 layers, greedy, same prompt, Silk/OpenCL):
+
+| Mode | Model ready | Generation | Tok/s | Output |
+| --- | ---: | ---: | ---: | --- |
+| `--adapter --silk` (runtime LoRA, unmerged) | 32212 ms | 20 tokens / 17627 ms | 1.1 | `{"product_type":"running shoes","brand":"Nike","color":"red","price_max":null}` |
+| `--merge-adapter --silk` (CPU-materialized merge, then plain Silk) | 76927 ms | 20 tokens / 5150 ms | 3.9 | `{"product_type":"running shoes","brand":"Nike","color":"red","price_max":null}` |
+
+Tradeoff (this config): unmerged keeps adapter buffers and applies LoRA at runtime (extra dispatch/fusion loss on decode), so it loads faster but generates slower. Merged pays CPU materialization/load time once, then runs as plain merged Silk inference with no runtime LoRA overhead. Numbers are device/model/config-specific; try both knobs on your hardware.
 
 ### LoRA-adapted Qwen (FT showcase touchpoint)
 
