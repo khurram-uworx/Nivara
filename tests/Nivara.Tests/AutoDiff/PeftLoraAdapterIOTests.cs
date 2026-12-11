@@ -419,7 +419,7 @@ public class PeftLoraAdapterIOTests
     }
 
     [Test]
-    public void Load_RejectsNonZeroLoraDropout()
+    public void Load_IgnoresNonZeroLoraDropout_ForInference()
     {
         var dir = MakeTempDir();
         try
@@ -427,8 +427,11 @@ public class PeftLoraAdapterIOTests
             WriteConfig(dir, new { peft_type = "LORA", r = 2, lora_alpha = 4, target_modules = new[] { "q_proj" }, lora_dropout = 0.1 });
             WriteMinimalWeights(dir, "q");
 
-            var ex = Assert.Throws<InvalidOperationException>(() => PeftLoraAdapterIO.Load(dir));
-            Assert.That(ex!.Message, Does.Contain("lora_dropout").IgnoreCase);
+            var artifact = PeftLoraAdapterIO.Load(dir);
+
+            Assert.That(artifact.Manifest.Rank, Is.EqualTo(2));
+            Assert.That(artifact.Manifest.Alpha, Is.EqualTo(4f));
+            Assert.That(artifact.Manifest.Targets, Is.EqualTo(new[] { "q" }));
         }
         finally { TryDelete(dir); }
     }

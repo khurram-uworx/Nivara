@@ -232,8 +232,8 @@ public static class PeftLoraAdapterIO
         if (config.UseRsLora == true)
             throw new InvalidOperationException($"PEFT LoRA adapter '{source}' sets use_rslora=true, which is not supported.");
 
-        if (config.LoraDropout is { } loraDropout && loraDropout != 0f)
-            throw new InvalidOperationException($"PEFT LoRA adapter '{source}' has lora_dropout={loraDropout.ToString(CultureInfo.InvariantCulture)}, which is not supported. Only lora_dropout=0 (or omitted) is supported for inference adapters.");
+        // lora_dropout is a training-time regularization parameter; it has no effect during inference.
+        // Real PEFT adapters (e.g. Ionio ecommerce-extraction, r=32) may carry non-zero dropout, so accept and ignore it.
 
         if (config.Rank is null || config.Rank.Value <= 0)
             throw new InvalidOperationException($"PEFT LoRA adapter '{source}' has invalid rank '{config.Rank?.ToString(CultureInfo.InvariantCulture) ?? "<missing>"}'. Rank must be > 0.");
