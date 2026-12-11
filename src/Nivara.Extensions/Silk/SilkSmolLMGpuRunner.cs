@@ -1184,19 +1184,6 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         int wgNumBlocks = (hidden + blockSize - 1) / blockSize;
         int wdNumBlocks = (inter + blockSize - 1) / blockSize;
 
-        if (int4Weights)
-        {
-            if (gateLora is not null || upLora is not null || downLora is not null)
-                throw new NotSupportedException("INT4 LoRA decode is not implemented (probe path is no-LoRA).");
-            SilkLauncher.RmsNorm(runtime, x, gamma, normed.Handle, 1, hidden, eps2);
-            GemmBase(normed.Handle, wg, wgScale, gate.Handle, 1, hidden, inter, wgNumBlocks);
-            GemmBase(normed.Handle, wu, wuScale, up.Handle, 1, hidden, inter, wgNumBlocks);
-            SilkLauncher.SwiGlu(runtime, gate.Handle, up.Handle, mlp.Handle, 1, inter);
-            GemmBase(mlp.Handle, wd, wdScale, projected.Handle, 1, inter, hidden, wdNumBlocks);
-            SilkLauncher.Add(runtime, residual, projected.Handle, outBuf, 1 * hidden);
-            return;
-        }
-
         SilkLoraDecodeOps.MlpBlock(runtime, GemmBase, x, gamma, wg, wgScale, wgNumBlocks,
             gateLora?.A ?? 0, gateLora?.B ?? 0,
             wu, wuScale, wgNumBlocks,
@@ -1206,7 +1193,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             normed.Handle, gate.Handle, up.Handle, mlp.Handle, projected.Handle,
             outBuf, residual, hidden, inter, eps2,
             bf16Weights, int8Weights, useSubgroupSwiGlu: false,
-            loraRank, loraScale, loraTmpBuf);
+            loraRank, loraScale, loraTmpBuf, int4Weights);
     }
 
     void DecodeOproj(nint q, nint kCache, nint vCache, nint contextScratch, nint wo, nint woScale, LoraPair? oLora, nint residual, nint outBuf, int kvLen, int numHeads2, int numKvHeads2, int headDim2, int qDim2, int hiddenDim2, float scale2)
@@ -1232,8 +1219,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             {
                 SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads2, numKvHeads2, headDim2, scale2);
             }
-            GemmBase(contextScratch, wo, woScale, projected.Handle, 1, qDim2, hiddenDim2, woNumBlocks);
-            SilkLauncher.Add(runtime, residual, projected.Handle, outBuf, 1 * hiddenDim2);
+            SilkLauncher.GemmGemvAddSubgroupInt4(runtime, contextScratch, wo, woScale, outBuf, residual, qDim2, hiddenDim2, woNumBlocks);
             return;
         }
 

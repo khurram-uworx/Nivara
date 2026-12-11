@@ -188,7 +188,9 @@ internal static class SilkKernels
     public const string RmsNormGemvSubgroupInt4 = "rms_norm_gemv_subgroup_int4";
     public const string RmsNormGemvSubgroupInt4Rope = "rms_norm_gemv_subgroup_int4_rope";
     public const string RmsNormGemvSwiGluInt8 = "rms_norm_gemv_swiglu_int8";
+    public const string RmsNormGemvSwiGluInt4 = "rms_norm_gemv_swiglu_int4";
     public const string GemmGemvAddInt8 = "gemm_gemv_add_int8";
+    public const string GemmGemvAddInt4 = "gemm_gemv_add_int4";
     public const string GemmGemvInt8 = "gemm_gemv_int8";
     public const string GemmInt8 = "gemm_int8";
     public const string RmsNormLmHeadInt8 = "rms_norm_lm_head_int8";
@@ -286,7 +288,7 @@ internal static class SilkKernels
     /// <summary>Every kernel the translation unit defines, in build order.</summary>
     public static readonly string[] KernelNames =
     [
-         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, BatchedGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvLora, GemmGemvAddLora, GemmGemvLoraBf16, GemmGemvAddLoraBf16, GemmGemvLoraInt8, GemmGemvAddLoraInt8, GemmGemvAddInt8, GemmGemvInt8, GemmInt8, GemmGemvInt4, GemmInt4, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvInt4, RmsNormGemvInt4Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8, RmsNormLmHeadInt4,
+         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, BatchedGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvLora, GemmGemvAddLora, GemmGemvLoraBf16, GemmGemvAddLoraBf16, GemmGemvLoraInt8, GemmGemvAddLoraInt8, GemmGemvAddInt8, GemmGemvAddInt4, GemmGemvInt8, GemmInt8, GemmGemvInt4, GemmInt4, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvInt4, RmsNormGemvInt4Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, RmsNormGemvSwiGluInt4, GemmBf16, RmsNormLmHeadInt8, RmsNormLmHeadInt4,
         DecodeGqaAttentionOprojFused,
         Conv2d, Conv2dBf16, Conv2dF16, BatchNormEval, Relu, Relu6, MaxPool2d, AdaptiveAvgPool2d,
         GroupedHashReducePartial, GroupedMultiStatReducePartial, RollingMean, RollingMax, RollingMin,
@@ -322,6 +324,7 @@ internal static class SilkKernels
         GemmGemvAddSubgroup,
         GemmGemvAddSubgroupBf16,
         GemmGemvAddSubgroupInt8,
+        GemmGemvAddSubgroupInt4,
     ];
 
     public const string RmsNormGemvSubgroup = "rms_norm_gemv_subgroup";
@@ -336,6 +339,8 @@ internal static class SilkKernels
     public const string RmsNormGemvSubgroupInt8Rope = "rms_norm_gemv_subgroup_int8_rope";
     public const string RmsNormGemvSwiGluSubgroupInt8 = "rms_norm_gemv_swiglu_subgroup_int8";
     public const string GemmGemvAddSubgroupInt8 = "gemm_gemv_add_subgroup_int8";
+    public const string RmsNormGemvSwiGluSubgroupInt4 = "rms_norm_gemv_swiglu_subgroup_int4";
+    public const string GemmGemvAddSubgroupInt4 = "gemm_gemv_add_subgroup_int4";
 
     /// <summary>Global work size (dim 0) for a GEMM producing <paramref name="aRows"/> rows.</summary>
     public static int GemmGlobalRows(int aRows) => RoundUp(aRows, GemmTileSize);
@@ -9656,6 +9661,139 @@ internal static class SilkKernels
             }
         }
 
+        __kernel void gemm_gemv_add_int4(
+            __global const float* a,
+            __global const uchar* b,
+            __global const float* bScale,
+            __global float* c,
+            __global const float* residual,
+            const uint aCols,
+            const uint bCols,
+            const uint numBlocks)
+        {
+            uint col = get_global_id(0) * BLOCK;
+            if (col >= bCols) return;
+            uint avail = bCols - col;
+            if (avail >= 4u)
+            {
+                float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = a[k];
+                    float wv0,wv1,wv2,wv3;
+                    read_int4x4_scaled(b, bScale, k, col, bCols, numBlocks, &wv0,&wv1,&wv2,&wv3);
+                    a0 += av * wv0; a1 += av * wv1; a2 += av * wv2; a3 += av * wv3;
+                }
+                c[col] = a0 + residual[col];
+                c[col + 1u] = a1 + residual[col + 1u];
+                c[col + 2u] = a2 + residual[col + 2u];
+                c[col + 3u] = a3 + residual[col + 3u];
+            }
+            else
+            {
+                for (uint i = 0; i < avail; ++i)
+                {
+                    float acc = 0.0f;
+                    for (uint k = 0; k < aCols; ++k) acc += a[k] * read_int4_scaled(b, bScale, k, col + i, bCols, numBlocks);
+                    c[col + i] = acc + residual[col + i];
+                }
+            }
+        }
+
+        __kernel void rms_norm_gemv_swiglu_int4(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* wGate,
+            __global const float* scaleGate,
+            __global const uchar* wUp,
+            __global const float* scaleUp,
+            __global float* outInter,
+            const uint aCols,
+            const uint interCols,
+            const uint numBlocks,
+            const float eps)
+        {
+            uint colBase = get_group_id(0) * GEMVCOLS;
+            uint col = colBase + get_local_id(0) * BLOCK;
+            uint lid = get_local_id(0);
+
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v * v; }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+
+            __local float normed[STAGED_NORM_MAX];
+            if (aCols <= STAGED_NORM_MAX)
+            {
+                for (uint k = lid; k < aCols; k += GEMVLANES) normed[k] = x[k] * normScale * gamma[k];
+                barrier(CLK_LOCAL_MEM_FENCE);
+            }
+
+            if (col >= interCols) return;
+            uint avail = interCols - col;
+
+            float g0 = 0.0f, g1 = 0.0f, g2 = 0.0f, g3 = 0.0f;
+            float u0 = 0.0f, u1 = 0.0f, u2 = 0.0f, u3 = 0.0f;
+            if (aCols <= STAGED_NORM_MAX)
+            {
+                if (avail >= 4u)
+                {
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = normed[k];
+                        float gv0,gv1,gv2,gv3, uv0,uv1,uv2,uv3;
+                        read_int4x4_scaled(wGate, scaleGate, k, col, interCols, numBlocks, &gv0,&gv1,&gv2,&gv3);
+                        read_int4x4_scaled(wUp, scaleUp, k, col, interCols, numBlocks, &uv0,&uv1,&uv2,&uv3);
+                        g0 += av * gv0; g1 += av * gv1; g2 += av * gv2; g3 += av * gv3;
+                        u0 += av * uv0; u1 += av * uv1; u2 += av * uv2; u3 += av * uv3;
+                    }
+                }
+                else
+                {
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = normed[k];
+                        g0 += av * read_int4_scaled(wGate, scaleGate, k, col, interCols, numBlocks);
+                        u0 += av * read_int4_scaled(wUp, scaleUp, k, col, interCols, numBlocks);
+                        if (avail > 1u) { g1 += av * read_int4_scaled(wGate, scaleGate, k, col + 1u, interCols, numBlocks); u1 += av * read_int4_scaled(wUp, scaleUp, k, col + 1u, interCols, numBlocks); }
+                        if (avail > 2u) { g2 += av * read_int4_scaled(wGate, scaleGate, k, col + 2u, interCols, numBlocks); u2 += av * read_int4_scaled(wUp, scaleUp, k, col + 2u, interCols, numBlocks); }
+                        if (avail > 3u) { g3 += av * read_int4_scaled(wGate, scaleGate, k, col + 3u, interCols, numBlocks); u3 += av * read_int4_scaled(wUp, scaleUp, k, col + 3u, interCols, numBlocks); }
+                    }
+                }
+            }
+            else
+            {
+                if (avail >= 4u)
+                {
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = x[k] * normScale * gamma[k];
+                        float gv0,gv1,gv2,gv3, uv0,uv1,uv2,uv3;
+                        read_int4x4_scaled(wGate, scaleGate, k, col, interCols, numBlocks, &gv0,&gv1,&gv2,&gv3);
+                        read_int4x4_scaled(wUp, scaleUp, k, col, interCols, numBlocks, &uv0,&uv1,&uv2,&uv3);
+                        g0 += av * gv0; g1 += av * gv1; g2 += av * gv2; g3 += av * gv3;
+                        u0 += av * uv0; u1 += av * uv1; u2 += av * uv2; u3 += av * uv3;
+                    }
+                }
+                else
+                {
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = x[k] * normScale * gamma[k];
+                        g0 += av * read_int4_scaled(wGate, scaleGate, k, col, interCols, numBlocks);
+                        u0 += av * read_int4_scaled(wUp, scaleUp, k, col, interCols, numBlocks);
+                        if (avail > 1u) { g1 += av * read_int4_scaled(wGate, scaleGate, k, col + 1u, interCols, numBlocks); u1 += av * read_int4_scaled(wUp, scaleUp, k, col + 1u, interCols, numBlocks); }
+                        if (avail > 2u) { g2 += av * read_int4_scaled(wGate, scaleGate, k, col + 2u, interCols, numBlocks); u2 += av * read_int4_scaled(wUp, scaleUp, k, col + 2u, interCols, numBlocks); }
+                        if (avail > 3u) { g3 += av * read_int4_scaled(wGate, scaleGate, k, col + 3u, interCols, numBlocks); u3 += av * read_int4_scaled(wUp, scaleUp, k, col + 3u, interCols, numBlocks); }
+                    }
+                }
+            }
+
+            outInter[col] = (g0 / (1.0f + exp(-g0))) * u0;
+            if (avail > 1u) outInter[col + 1u] = (g1 / (1.0f + exp(-g1))) * u1;
+            if (avail > 2u) outInter[col + 2u] = (g2 / (1.0f + exp(-g2))) * u2;
+            if (avail > 3u) outInter[col + 3u] = (g3 / (1.0f + exp(-g3))) * u3;
+        }
+
         /* INT8 block-32 quantized decode kernels (issue #1469). Symmetric, no zero point, one F32
            scale per 32 input rows per output column. Weight storage is char (int8); dequant
            happens in registers: (float)weight * scale. F32 accumulators. */
@@ -9992,6 +10130,58 @@ internal static class SilkKernels
                     if (avail > 1u) pa1 += av * ((float)b[bBase + 1u] * bscale[(sgCol + 1u) * numBlocks + bi]);
                     if (avail > 2u) pa2 += av * ((float)b[bBase + 2u] * bscale[(sgCol + 2u) * numBlocks + bi]);
                     if (avail > 3u) pa3 += av * ((float)b[bBase + 3u] * bscale[(sgCol + 3u) * numBlocks + bi]);
+                }
+            }
+            float a0r = sub_group_reduce_add(pa0);
+            float a1r = sub_group_reduce_add(pa1);
+            float a2r = sub_group_reduce_add(pa2);
+            float a3r = sub_group_reduce_add(pa3);
+
+            if (sgLocal == 0u)
+            {
+                c[sgCol] = a0r + residual[sgCol];
+                if (avail > 1u) c[sgCol + 1u] = a1r + residual[sgCol + 1u];
+                if (avail > 2u) c[sgCol + 2u] = a2r + residual[sgCol + 2u];
+                if (avail > 3u) c[sgCol + 3u] = a3r + residual[sgCol + 3u];
+            }
+        }
+
+        __kernel void gemm_gemv_add_subgroup_int4(
+            __global const float* a,
+            __global const uchar* b,
+            __global const float* bScale,
+            __global float* c,
+            __global const float* residual,
+            const uint aCols,
+            const uint bCols,
+            const uint numBlocks)
+        {
+            uint sgCol = (get_group_id(0)) * 4u;
+            if (sgCol >= bCols) return;
+            uint avail = bCols - sgCol;
+            uint sgLocal = get_sub_group_local_id();
+            uint sgSize = get_sub_group_size();
+
+            float pa0 = 0.0f, pa1 = 0.0f, pa2 = 0.0f, pa3 = 0.0f;
+            if (avail >= 4u)
+            {
+                for (uint k = sgLocal; k < aCols; k += sgSize)
+                {
+                    float av = a[k];
+                    float wv0,wv1,wv2,wv3;
+                    read_int4x4_scaled(b, bScale, k, sgCol, bCols, numBlocks, &wv0,&wv1,&wv2,&wv3);
+                    pa0 += av * wv0; pa1 += av * wv1; pa2 += av * wv2; pa3 += av * wv3;
+                }
+            }
+            else
+            {
+                for (uint k = sgLocal; k < aCols; k += sgSize)
+                {
+                    float av = a[k];
+                    pa0 += av * read_int4_scaled(b, bScale, k, sgCol, bCols, numBlocks);
+                    if (avail > 1u) pa1 += av * read_int4_scaled(b, bScale, k, sgCol + 1u, bCols, numBlocks);
+                    if (avail > 2u) pa2 += av * read_int4_scaled(b, bScale, k, sgCol + 2u, bCols, numBlocks);
+                    if (avail > 3u) pa3 += av * read_int4_scaled(b, bScale, k, sgCol + 3u, bCols, numBlocks);
                 }
             }
             float a0r = sub_group_reduce_add(pa0);
