@@ -56,9 +56,10 @@ internal static class Int4Block32Quantizer
                     int q = (int)MathF.Round(v * inv);
                     if (q > 7) q = 7;
                     if (q < -8) q = -8;
-                    int packedIndex = (k * outDim + col) / 2;
+                    int linearIndex = k * outDim + col;
+                    int packedIndex = linearIndex / 2;
                     int nibble = q & 0xF;
-                    if ((k & 1) == 0)
+                    if ((linearIndex & 1) == 0)
                         weights[packedIndex] = (byte)((weights[packedIndex] & 0xF0) | nibble);
                     else
                         weights[packedIndex] = (byte)((weights[packedIndex] & 0x0F) | (nibble << 4));
@@ -116,12 +117,13 @@ internal static class Int4Block32Quantizer
         {
             for (int k = 0; k < inDim; k++)
             {
-                int packedIndex = (k * outDim + col) / 2;
+                int linearIndex = k * outDim + col;
+                int packedIndex = linearIndex / 2;
                 byte b = packedWeights[packedIndex];
-                int nibble = (k & 1) == 0 ? (b & 0xF) : ((b >> 4) & 0xF);
+                int nibble = (linearIndex & 1) == 0 ? (b & 0xF) : ((b >> 4) & 0xF);
                 int q = (nibble >= 8) ? (nibble - 16) : nibble;
                 float scale = scales[col * numBlocks + (k / BlockSize)];
-                values[k * outDim + col] = q * scale;
+                values[linearIndex] = q * scale;
             }
         }
 
