@@ -286,7 +286,7 @@ internal static class SilkKernels
     /// <summary>Every kernel the translation unit defines, in build order.</summary>
     public static readonly string[] KernelNames =
     [
-         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, BatchedGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvLora, GemmGemvAddLora, GemmGemvLoraBf16, GemmGemvAddLoraBf16, GemmGemvLoraInt8, GemmGemvAddLoraInt8, GemmGemvAddInt8, GemmGemvInt8, GemmInt8, GemmGemvInt4, GemmInt4, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvInt4, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8, RmsNormLmHeadInt4,
+         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, BatchedGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvLora, GemmGemvAddLora, GemmGemvLoraBf16, GemmGemvAddLoraBf16, GemmGemvLoraInt8, GemmGemvAddLoraInt8, GemmGemvAddInt8, GemmGemvInt8, GemmInt8, GemmGemvInt4, GemmInt4, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvInt4, RmsNormGemvInt4Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, GemmBf16, RmsNormLmHeadInt8, RmsNormLmHeadInt4,
         DecodeGqaAttentionOprojFused,
         Conv2d, Conv2dBf16, Conv2dF16, BatchNormEval, Relu, Relu6, MaxPool2d, AdaptiveAvgPool2d,
         GroupedHashReducePartial, GroupedMultiStatReducePartial, RollingMean, RollingMax, RollingMin,
@@ -9101,6 +9101,47 @@ internal static class SilkKernels
             return (float)q * sc[col * numBlocks + block];
         }
 
+        inline void read_int4x4_scaled(
+            __global const uchar* b,
+            __global const float* sc,
+            uint row,
+            uint col,
+            uint bCols,
+            uint numBlocks,
+            float* o0,
+            float* o1,
+            float* o2,
+            float* o3)
+        {
+            uint base = row * bCols + col;
+            uint block = row / 32u;
+            float s0 = sc[col * numBlocks + block];
+            float s1 = sc[(col + 1u) * numBlocks + block];
+            float s2 = sc[(col + 2u) * numBlocks + block];
+            float s3 = sc[(col + 3u) * numBlocks + block];
+
+            if ((base & 1u) == 0u)
+            {
+                uchar b0 = b[base >> 1];
+                uchar b1 = b[(base >> 1) + 1u];
+                int q0 = (int)(b0 & 0xFu); q0 = (q0 >= 8) ? (q0 - 16) : q0;
+                int q1 = (int)((b0 >> 4) & 0xFu); q1 = (q1 >= 8) ? (q1 - 16) : q1;
+                int q2 = (int)(b1 & 0xFu); q2 = (q2 >= 8) ? (q2 - 16) : q2;
+                int q3 = (int)((b1 >> 4) & 0xFu); q3 = (q3 >= 8) ? (q3 - 16) : q3;
+                *o0 = (float)q0 * s0;
+                *o1 = (float)q1 * s1;
+                *o2 = (float)q2 * s2;
+                *o3 = (float)q3 * s3;
+            }
+            else
+            {
+                *o0 = read_int4_scaled(b, sc, row, col, bCols, numBlocks);
+                *o1 = read_int4_scaled(b, sc, row, col + 1u, bCols, numBlocks);
+                *o2 = read_int4_scaled(b, sc, row, col + 2u, bCols, numBlocks);
+                *o3 = read_int4_scaled(b, sc, row, col + 3u, bCols, numBlocks);
+            }
+        }
+
         __kernel void rms_norm_gemv_int4(
             __global const float* x,
             __global const float* gamma,
@@ -9127,34 +9168,126 @@ internal static class SilkKernels
             uint g = get_group_id(0);
             uint groups0 = (cols0 + GEMVCOLS - 1) / GEMVCOLS;
             uint groups1 = (cols1 + GEMVCOLS - 1) / GEMVCOLS;
-            __global const uchar* b; __global const float* sc; __global const float* bias; __global float* c; uint bCols; uint colBase;
-            if (g < groups0) { b=w0; sc=scale0; bias=bias0; c=out0; bCols=cols0; colBase=g*GEMVCOLS; }
-            else if (g < groups0 + groups1) { b=w1; sc=scale1; bias=bias1; c=out1; bCols=cols1; colBase=(g-groups0)*GEMVCOLS; }
-            else { b=w2; sc=scale2; bias=bias2; c=out2; bCols=cols2; colBase=(g-groups0-groups1)*GEMVCOLS; }
+
+            __global const uchar* b;
+            __global const float* sc;
+            __global const float* bias;
+            __global float* c;
+            uint bCols;
+            uint colBase;
+            if (g < groups0)
+            {
+                b = w0; sc = scale0; bias = bias0; c = out0; bCols = cols0; colBase = g * GEMVCOLS;
+            }
+            else if (g < groups0 + groups1)
+            {
+                b = w1; sc = scale1; bias = bias1; c = out1; bCols = cols1; colBase = (g - groups0) * GEMVCOLS;
+            }
+            else
+            {
+                b = w2; sc = scale2; bias = bias2; c = out2; bCols = cols2; colBase = (g - groups0 - groups1) * GEMVCOLS;
+            }
+
             uint col = colBase + get_local_id(0) * BLOCK;
-            if (col >= bCols) return;
+            uint lid = get_local_id(0);
+
             float ssq = 0.0f;
-            for (uint k = 0; k < aCols; ++k) { float v=x[k]; ssq += v*v; }
+            for (uint k = 0; k < aCols; ++k)
+            {
+                float v = x[k];
+                ssq += v * v;
+            }
             float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
-            uint avail = bCols - col;
-            if (avail >= 4u) {
-                float a0=0, a1=0, a2=0, a3=0;
-                for (uint k=0; k<aCols; ++k) { float av = x[k]*normScale*gamma[k];
-                    a0 += av * read_int4_scaled(b,sc,k,col,bCols,numBlocks);
-                    a1 += av * read_int4_scaled(b,sc,k,col+1,bCols,numBlocks);
-                    a2 += av * read_int4_scaled(b,sc,k,col+2,bCols,numBlocks);
-                    a3 += av * read_int4_scaled(b,sc,k,col+3,bCols,numBlocks);
+
+            __local float normed[STAGED_NORM_MAX];
+            if (aCols <= STAGED_NORM_MAX)
+            {
+                for (uint k = lid; k < aCols; k += GEMVLANES)
+                    normed[k] = x[k] * normScale * gamma[k];
+                barrier(CLK_LOCAL_MEM_FENCE);
+
+                if (col >= bCols)
+                    return;
+
+                uint avail = bCols - col;
+                float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+                if (avail >= 4u)
+                {
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = normed[k];
+                        float wv0,wv1,wv2,wv3;
+                        read_int4x4_scaled(b, sc, k, col, bCols, numBlocks, &wv0,&wv1,&wv2,&wv3);
+                        a0 += av * wv0; a1 += av * wv1; a2 += av * wv2; a3 += av * wv3;
+                    }
                 }
-                c[col]=a0 + ((hasBias!=0u && bias!=0)?bias[col]:0.0f);
-                c[col+1]=a1 + ((hasBias!=0u && bias!=0)?bias[col+1]:0.0f);
-                c[col+2]=a2 + ((hasBias!=0u && bias!=0)?bias[col+2]:0.0f);
-                c[col+3]=a3 + ((hasBias!=0u && bias!=0)?bias[col+3]:0.0f);
-            } else {
-                for (uint i=0; i<avail; ++i) {
-                    float acc=0.0f;
-                    for (uint k=0; k<aCols; ++k) { float av=x[k]*normScale*gamma[k]; acc += av * read_int4_scaled(b,sc,k,col+i,bCols,numBlocks); }
-                    c[col+i]=acc + ((hasBias!=0u && bias!=0)?bias[col+i]:0.0f);
+                else
+                {
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = normed[k];
+                        a0 += av * read_int4_scaled(b, sc, k, col, bCols, numBlocks);
+                        if (avail > 1u) a1 += av * read_int4_scaled(b, sc, k, col + 1u, bCols, numBlocks);
+                        if (avail > 2u) a2 += av * read_int4_scaled(b, sc, k, col + 2u, bCols, numBlocks);
+                        if (avail > 3u) a3 += av * read_int4_scaled(b, sc, k, col + 3u, bCols, numBlocks);
+                    }
                 }
+
+                if (hasBias != 0u)
+                {
+                    c[col] = a0 + bias[col];
+                    if (avail > 1u) c[col + 1u] = a1 + bias[col + 1u];
+                    if (avail > 2u) c[col + 2u] = a2 + bias[col + 2u];
+                    if (avail > 3u) c[col + 3u] = a3 + bias[col + 3u];
+                }
+                else
+                {
+                    c[col] = a0;
+                    if (avail > 1u) c[col + 1u] = a1;
+                    if (avail > 2u) c[col + 2u] = a2;
+                    if (avail > 3u) c[col + 3u] = a3;
+                }
+                return;
+            }
+
+            if (col >= bCols)
+                return;
+            uint avail2 = bCols - col;
+            float b0 = 0.0f, b1 = 0.0f, b2 = 0.0f, b3 = 0.0f;
+            if (avail2 >= 4u)
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = x[k] * normScale * gamma[k];
+                    float wv0,wv1,wv2,wv3;
+                    read_int4x4_scaled(b, sc, k, col, bCols, numBlocks, &wv0,&wv1,&wv2,&wv3);
+                    b0 += av * wv0; b1 += av * wv1; b2 += av * wv2; b3 += av * wv3;
+                }
+            }
+            else
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = x[k] * normScale * gamma[k];
+                    b0 += av * read_int4_scaled(b, sc, k, col, bCols, numBlocks);
+                    if (avail2 > 1u) b1 += av * read_int4_scaled(b, sc, k, col + 1u, bCols, numBlocks);
+                    if (avail2 > 2u) b2 += av * read_int4_scaled(b, sc, k, col + 2u, bCols, numBlocks);
+                    if (avail2 > 3u) b3 += av * read_int4_scaled(b, sc, k, col + 3u, bCols, numBlocks);
+                }
+            }
+            if (hasBias != 0u)
+            {
+                c[col] = b0 + bias[col];
+                if (avail2 > 1u) c[col + 1u] = b1 + bias[col + 1u];
+                if (avail2 > 2u) c[col + 2u] = b2 + bias[col + 2u];
+                if (avail2 > 3u) c[col + 3u] = b3 + bias[col + 3u];
+            }
+            else
+            {
+                c[col] = b0;
+                if (avail2 > 1u) c[col + 1u] = b1;
+                if (avail2 > 2u) c[col + 2u] = b2;
+                if (avail2 > 3u) c[col + 3u] = b3;
             }
         }
 
@@ -9183,62 +9316,243 @@ internal static class SilkKernels
             __global const int* posIds,
             __global const float* cosTab,
             __global const float* sinTab,
-            const uint nHeadsQ,
-            const uint nHeadsK,
-            const uint hDim)
+            const uint numHeadsQ,
+            const uint numHeadsK,
+            const uint headDim)
         {
+            uint halfDim = headDim / 2u;
+            uint pairCols0 = (headDim > 0u) ? (numHeadsQ * halfDim) : cols0;
+            uint pairCols1 = (headDim > 0u) ? (numHeadsK * halfDim) : cols1;
+            uint groups0 = (pairCols0 + GEMVCOLS - 1u) / GEMVCOLS;
+            uint groups1 = (pairCols1 + GEMVCOLS - 1u) / GEMVCOLS;
+
             uint g = get_group_id(0);
-            uint groups0 = (cols0 + GEMVCOLS - 1) / GEMVCOLS;
-            uint groups1 = (cols1 + GEMVCOLS - 1) / GEMVCOLS;
-            __global const uchar* b; __global const float* sc; __global const float* bias; __global float* c; uint bCols; uint colBase;
-            if (g < groups0) { b=w0; sc=scale0; bias=bias0; c=out0; bCols=cols0; colBase=g*GEMVCOLS; }
-            else if (g < groups0 + groups1) { b=w1; sc=scale1; bias=bias1; c=out1; bCols=cols1; colBase=(g-groups0)*GEMVCOLS; }
-            else { b=w2; sc=scale2; bias=bias2; c=out2; bCols=cols2; colBase=(g-groups0-groups1)*GEMVCOLS; }
-            uint col = colBase + get_local_id(0) * BLOCK;
-            if (col >= bCols) return;
+            __global const uchar* b;
+            __global const float* sc;
+            __global const float* bias;
+            __global float* c;
+            uint bCols;
+            uint pairBase;
+            uint slot;
+            if (g < groups0) { b = w0; sc = scale0; bias = bias0; c = out0; bCols = cols0; pairBase = g * GEMVCOLS; slot = 0u; }
+            else if (g < groups0 + groups1) { b = w1; sc = scale1; bias = bias1; c = out1; bCols = cols1; pairBase = (g - groups0) * GEMVCOLS; slot = 1u; }
+            else { b = w2; sc = scale2; bias = bias2; c = out2; bCols = cols2; pairBase = (g - groups0 - groups1) * GEMVCOLS; slot = 2u; }
+
+            uint lid = get_local_id(0);
+            int doRope = (headDim > 0u && slot < 2u) ? 1 : 0;
+            uint nHeads = (slot == 0u) ? numHeadsQ : numHeadsK;
+
             float ssq = 0.0f;
-            for (uint k = 0; k < aCols; ++k) { float v=x[k]; ssq += v*v; }
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v * v; }
             float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
-            uint avail = bCols - col;
-            if (avail >= 4u) {
-                float a0=0, a1=0, a2=0, a3=0;
-                for (uint k=0; k<aCols; ++k) { float av = x[k]*normScale*gamma[k];
-                    a0 += av * read_int4_scaled(b,sc,k,col,bCols,numBlocks);
-                    a1 += av * read_int4_scaled(b,sc,k,col+1,bCols,numBlocks);
-                    a2 += av * read_int4_scaled(b,sc,k,col+2,bCols,numBlocks);
-                    a3 += av * read_int4_scaled(b,sc,k,col+3,bCols,numBlocks);
+
+            __local float normed[STAGED_NORM_MAX];
+            if (aCols <= STAGED_NORM_MAX)
+            {
+                for (uint k = lid; k < aCols; k += GEMVLANES) normed[k] = x[k] * normScale * gamma[k];
+                barrier(CLK_LOCAL_MEM_FENCE);
+
+                if (doRope)
+                {
+                    uint pairCol = pairBase + lid * BLOCK;
+                    uint pairCount = nHeads * halfDim;
+                    if (pairCol >= pairCount) return;
+                    uint avail = pairCount - pairCol;
+                    if (avail >= 4u)
+                    {
+                        uint h0 = pairCol / halfDim; uint i0 = pairCol - h0 * halfDim;
+                        uint h1 = (pairCol + 1u) / halfDim; uint i1 = (pairCol + 1u) - h1 * halfDim;
+                        uint h2 = (pairCol + 2u) / halfDim; uint i2 = (pairCol + 2u) - h2 * halfDim;
+                        uint h3 = (pairCol + 3u) / halfDim; uint i3 = (pairCol + 3u) - h3 * halfDim;
+                        uint ac0 = h0 * headDim + i0; uint uc0 = ac0 + halfDim;
+                        uint ac1 = h1 * headDim + i1; uint uc1 = ac1 + halfDim;
+                        uint ac2 = h2 * headDim + i2; uint uc2 = ac2 + halfDim;
+                        uint ac3 = h3 * headDim + i3; uint uc3 = ac3 + halfDim;
+                        float lo0 = 0.0f, lo1 = 0.0f, lo2 = 0.0f, lo3 = 0.0f;
+                        float hi0 = 0.0f, hi1 = 0.0f, hi2 = 0.0f, hi3 = 0.0f;
+                        for (uint k = 0; k < aCols; ++k)
+                        {
+                            float av = normed[k];
+                            lo0 += av * read_int4_scaled(b, sc, k, ac0, bCols, numBlocks); hi0 += av * read_int4_scaled(b, sc, k, uc0, bCols, numBlocks);
+                            lo1 += av * read_int4_scaled(b, sc, k, ac1, bCols, numBlocks); hi1 += av * read_int4_scaled(b, sc, k, uc1, bCols, numBlocks);
+                            lo2 += av * read_int4_scaled(b, sc, k, ac2, bCols, numBlocks); hi2 += av * read_int4_scaled(b, sc, k, uc2, bCols, numBlocks);
+                            lo3 += av * read_int4_scaled(b, sc, k, ac3, bCols, numBlocks); hi3 += av * read_int4_scaled(b, sc, k, uc3, bCols, numBlocks);
+                        }
+                        if (hasBias != 0u) { lo0+=bias[ac0]; hi0+=bias[uc0]; lo1+=bias[ac1]; hi1+=bias[uc1]; lo2+=bias[ac2]; hi2+=bias[uc2]; lo3+=bias[ac3]; hi3+=bias[uc3]; }
+                        uint pos = (uint)posIds[0] * halfDim;
+                        float c0c = cosTab[pos + i0]; float s0s = sinTab[pos + i0];
+                        float c1c = cosTab[pos + i1]; float s1s = sinTab[pos + i1];
+                        float c2c = cosTab[pos + i2]; float s2s = sinTab[pos + i2];
+                        float c3c = cosTab[pos + i3]; float s3s = sinTab[pos + i3];
+                        c[ac0] = lo0 * c0c - hi0 * s0s; c[uc0] = lo0 * s0s + hi0 * c0c;
+                        c[ac1] = lo1 * c1c - hi1 * s1s; c[uc1] = lo1 * s1s + hi1 * c1c;
+                        c[ac2] = lo2 * c2c - hi2 * s2s; c[uc2] = lo2 * s2s + hi2 * c2c;
+                        c[ac3] = lo3 * c3c - hi3 * s3s; c[uc3] = lo3 * s3s + hi3 * c3c;
+                    }
+                    else
+                    {
+                        for (uint j = 0; j < avail; ++j)
+                        {
+                            uint pCol = pairCol + j;
+                            uint h = pCol / halfDim; uint i = pCol - h * halfDim;
+                            uint ac = h * headDim + i; uint uc = ac + halfDim;
+                            float lo = 0.0f, hi = 0.0f;
+                            for (uint k = 0; k < aCols; ++k)
+                            {
+                                float av = normed[k];
+                                lo += av * read_int4_scaled(b, sc, k, ac, bCols, numBlocks);
+                                hi += av * read_int4_scaled(b, sc, k, uc, bCols, numBlocks);
+                            }
+                            if (hasBias != 0u) { lo += bias[ac]; hi += bias[uc]; }
+                            uint t = (uint)posIds[0] * halfDim + i;
+                            float cc = cosTab[t]; float ss = sinTab[t];
+                            c[ac] = lo * cc - hi * ss; c[uc] = lo * ss + hi * cc;
+                        }
+                    }
+                    return;
                 }
-                c[col]=a0 + ((hasBias!=0u && bias!=0)?bias[col]:0.0f);
-                c[col+1]=a1 + ((hasBias!=0u && bias!=0)?bias[col+1]:0.0f);
-                c[col+2]=a2 + ((hasBias!=0u && bias!=0)?bias[col+2]:0.0f);
-                c[col+3]=a3 + ((hasBias!=0u && bias!=0)?bias[col+3]:0.0f);
-            } else {
-                for (uint i=0; i<avail; ++i) {
-                    float acc=0.0f;
-                    for (uint k=0; k<aCols; ++k) { float av=x[k]*normScale*gamma[k]; acc += av * read_int4_scaled(b,sc,k,col+i,bCols,numBlocks); }
-                    c[col+i]=acc + ((hasBias!=0u && bias!=0)?bias[col+i]:0.0f);
+
+                uint col = pairBase + lid * BLOCK;
+                if (col >= bCols) return;
+                uint colAvail = bCols - col;
+                float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+                if (colAvail >= 4u)
+                {
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = normed[k];
+                        float wv0,wv1,wv2,wv3;
+                        read_int4x4_scaled(b, sc, k, col, bCols, numBlocks, &wv0,&wv1,&wv2,&wv3);
+                        a0 += av * wv0; a1 += av * wv1; a2 += av * wv2; a3 += av * wv3;
+                    }
                 }
+                else
+                {
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = normed[k];
+                        a0 += av * read_int4_scaled(b, sc, k, col, bCols, numBlocks);
+                        if (colAvail > 1u) a1 += av * read_int4_scaled(b, sc, k, col + 1u, bCols, numBlocks);
+                        if (colAvail > 2u) a2 += av * read_int4_scaled(b, sc, k, col + 2u, bCols, numBlocks);
+                        if (colAvail > 3u) a3 += av * read_int4_scaled(b, sc, k, col + 3u, bCols, numBlocks);
+                    }
+                }
+                if (hasBias != 0u)
+                {
+                    c[col] = a0 + bias[col];
+                    if (colAvail > 1u) c[col + 1u] = a1 + bias[col + 1u];
+                    if (colAvail > 2u) c[col + 2u] = a2 + bias[col + 2u];
+                    if (colAvail > 3u) c[col + 3u] = a3 + bias[col + 3u];
+                }
+                else
+                {
+                    c[col] = a0;
+                    if (colAvail > 1u) c[col + 1u] = a1;
+                    if (colAvail > 2u) c[col + 2u] = a2;
+                    if (colAvail > 3u) c[col + 3u] = a3;
+                }
+                return;
             }
 
-            // RoPE on Q and K outputs (slot0 and slot1) for the current position.
-            // Only one work item per pair is needed; keep it simple/correct for probe.
-            // Apply for columns owned by this thread block only when they form a pair.
-            barrier(CLK_GLOBAL_MEM_FENCE);
-            if (g < groups0 + groups1) {
-                uint headCols = (g < groups0) ? cols0 : cols1;
-                uint h = col % hDim;
-                uint pair = h % (hDim / 2);
-                uint base = col - pair;
-                // apply only once per pair
-                if (h == pair && (col + (hDim/2)) < headCols + colBase && (col + (hDim/2)) < (colBase + bCols)) {
-                    int pos = posIds[0];
-                    float cosv = cosTab[pos * (hDim/2) + pair];
-                    float sinv = sinTab[pos * (hDim/2) + pair];
-                    float x1 = c[col];
-                    float x2 = c[col + (hDim/2)];
-                    c[col] = x1 * cosv - x2 * sinv;
-                    c[col + (hDim/2)] = x2 * cosv + x1 * sinv;
+            if (doRope)
+            {
+                uint pairCol = pairBase + lid * BLOCK;
+                uint pairCount = nHeads * halfDim;
+                if (pairCol >= pairCount) return;
+                uint avail = pairCount - pairCol;
+                if (avail >= 4u)
+                {
+                    uint h0 = pairCol / halfDim; uint i0 = pairCol - h0 * halfDim;
+                    uint h1 = (pairCol + 1u) / halfDim; uint i1 = (pairCol + 1u) - h1 * halfDim;
+                    uint h2 = (pairCol + 2u) / halfDim; uint i2 = (pairCol + 2u) - h2 * halfDim;
+                    uint h3 = (pairCol + 3u) / halfDim; uint i3 = (pairCol + 3u) - h3 * halfDim;
+                    uint ac0 = h0 * headDim + i0; uint uc0 = ac0 + halfDim;
+                    uint ac1 = h1 * headDim + i1; uint uc1 = ac1 + halfDim;
+                    uint ac2 = h2 * headDim + i2; uint uc2 = ac2 + halfDim;
+                    uint ac3 = h3 * headDim + i3; uint uc3 = ac3 + halfDim;
+                    float lo0 = 0.0f, lo1 = 0.0f, lo2 = 0.0f, lo3 = 0.0f;
+                    float hi0 = 0.0f, hi1 = 0.0f, hi2 = 0.0f, hi3 = 0.0f;
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = x[k] * normScale * gamma[k];
+                        lo0 += av * read_int4_scaled(b, sc, k, ac0, bCols, numBlocks); hi0 += av * read_int4_scaled(b, sc, k, uc0, bCols, numBlocks);
+                        lo1 += av * read_int4_scaled(b, sc, k, ac1, bCols, numBlocks); hi1 += av * read_int4_scaled(b, sc, k, uc1, bCols, numBlocks);
+                        lo2 += av * read_int4_scaled(b, sc, k, ac2, bCols, numBlocks); hi2 += av * read_int4_scaled(b, sc, k, uc2, bCols, numBlocks);
+                        lo3 += av * read_int4_scaled(b, sc, k, ac3, bCols, numBlocks); hi3 += av * read_int4_scaled(b, sc, k, uc3, bCols, numBlocks);
+                    }
+                    if (hasBias != 0u) { lo0+=bias[ac0]; hi0+=bias[uc0]; lo1+=bias[ac1]; hi1+=bias[uc1]; lo2+=bias[ac2]; hi2+=bias[uc2]; lo3+=bias[ac3]; hi3+=bias[uc3]; }
+                    uint pos = (uint)posIds[0] * halfDim;
+                    float c0c = cosTab[pos + i0]; float s0s = sinTab[pos + i0];
+                    float c1c = cosTab[pos + i1]; float s1s = sinTab[pos + i1];
+                    float c2c = cosTab[pos + i2]; float s2s = sinTab[pos + i2];
+                    float c3c = cosTab[pos + i3]; float s3s = sinTab[pos + i3];
+                    c[ac0] = lo0 * c0c - hi0 * s0s; c[uc0] = lo0 * s0s + hi0 * c0c;
+                    c[ac1] = lo1 * c1c - hi1 * s1s; c[uc1] = lo1 * s1s + hi1 * c1c;
+                    c[ac2] = lo2 * c2c - hi2 * s2s; c[uc2] = lo2 * s2s + hi2 * c2c;
+                    c[ac3] = lo3 * c3c - hi3 * s3s; c[uc3] = lo3 * s3s + hi3 * c3c;
                 }
+                else
+                {
+                    for (uint j = 0; j < avail; ++j)
+                    {
+                        uint pCol = pairCol + j;
+                        uint h = pCol / halfDim; uint i = pCol - h * halfDim;
+                        uint ac = h * headDim + i; uint uc = ac + halfDim;
+                        float lo = 0.0f, hi = 0.0f;
+                        for (uint k = 0; k < aCols; ++k)
+                        {
+                            float av = x[k] * normScale * gamma[k];
+                            lo += av * read_int4_scaled(b, sc, k, ac, bCols, numBlocks);
+                            hi += av * read_int4_scaled(b, sc, k, uc, bCols, numBlocks);
+                        }
+                        if (hasBias != 0u) { lo += bias[ac]; hi += bias[uc]; }
+                        uint t = (uint)posIds[0] * halfDim + i;
+                        float cc = cosTab[t]; float ss = sinTab[t];
+                        c[ac] = lo * cc - hi * ss; c[uc] = lo * ss + hi * cc;
+                    }
+                }
+                return;
+            }
+
+            uint col = pairBase + lid * BLOCK;
+            if (col >= bCols) return;
+            uint colAvail = bCols - col;
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+            if (colAvail >= 4u)
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = x[k] * normScale * gamma[k];
+                    a0 += av * read_int4_scaled(b, sc, k, col, bCols, numBlocks);
+                    a1 += av * read_int4_scaled(b, sc, k, col + 1u, bCols, numBlocks);
+                    a2 += av * read_int4_scaled(b, sc, k, col + 2u, bCols, numBlocks);
+                    a3 += av * read_int4_scaled(b, sc, k, col + 3u, bCols, numBlocks);
+                }
+            }
+            else
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = x[k] * normScale * gamma[k];
+                    a0 += av * read_int4_scaled(b, sc, k, col, bCols, numBlocks);
+                    if (colAvail > 1u) a1 += av * read_int4_scaled(b, sc, k, col + 1u, bCols, numBlocks);
+                    if (colAvail > 2u) a2 += av * read_int4_scaled(b, sc, k, col + 2u, bCols, numBlocks);
+                    if (colAvail > 3u) a3 += av * read_int4_scaled(b, sc, k, col + 3u, bCols, numBlocks);
+                }
+            }
+            if (hasBias != 0u)
+            {
+                c[col] = a0 + bias[col];
+                if (colAvail > 1u) c[col + 1u] = a1 + bias[col + 1u];
+                if (colAvail > 2u) c[col + 2u] = a2 + bias[col + 2u];
+                if (colAvail > 3u) c[col + 3u] = a3 + bias[col + 3u];
+            }
+            else
+            {
+                c[col] = a0;
+                if (colAvail > 1u) c[col + 1u] = a1;
+                if (colAvail > 2u) c[col + 2u] = a2;
+                if (colAvail > 3u) c[col + 3u] = a3;
             }
         }
 
@@ -9254,17 +9568,26 @@ internal static class SilkKernels
             uint col = get_group_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
             if (col >= bCols) return;
             uint avail = bCols - col;
-            if (avail >= 4u) {
-                float a0=0, a1=0, a2=0, a3=0;
-                for (uint k=0; k<aCols; ++k) { float av=a[k];
-                    a0 += av * read_int4_scaled(b,bScale,k,col,bCols,numBlocks);
-                    a1 += av * read_int4_scaled(b,bScale,k,col+1,bCols,numBlocks);
-                    a2 += av * read_int4_scaled(b,bScale,k,col+2,bCols,numBlocks);
-                    a3 += av * read_int4_scaled(b,bScale,k,col+3,bCols,numBlocks);
+            if (avail >= 4u)
+            {
+                float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = a[k];
+                    float wv0,wv1,wv2,wv3;
+                    read_int4x4_scaled(b, bScale, k, col, bCols, numBlocks, &wv0,&wv1,&wv2,&wv3);
+                    a0 += av * wv0; a1 += av * wv1; a2 += av * wv2; a3 += av * wv3;
                 }
-                c[col]=a0; c[col+1]=a1; c[col+2]=a2; c[col+3]=a3;
-            } else {
-                for (uint i=0;i<avail;++i){ float acc=0.0f; for(uint k=0;k<aCols;++k){ acc += a[k]*read_int4_scaled(b,bScale,k,col+i,bCols,numBlocks);} c[col+i]=acc; }
+                c[col] = a0; c[col + 1u] = a1; c[col + 2u] = a2; c[col + 3u] = a3;
+            }
+            else
+            {
+                for (uint i = 0; i < avail; ++i)
+                {
+                    float acc = 0.0f;
+                    for (uint k = 0; k < aCols; ++k) acc += a[k] * read_int4_scaled(b, bScale, k, col + i, bCols, numBlocks);
+                    c[col + i] = acc;
+                }
             }
         }
 
@@ -9283,8 +9606,8 @@ internal static class SilkKernels
             if (row >= aRows || col >= bCols) return;
             float acc = 0.0f;
             uint aBase = row * aCols;
-            for (uint k=0; k<aCols; ++k) acc += a[aBase + k] * read_int4_scaled(b,bScale,k,col,bCols,numBlocks);
-            c[row*bCols + col] = acc;
+            for (uint k = 0; k < aCols; ++k) acc += a[aBase + k] * read_int4_scaled(b, bScale, k, col, bCols, numBlocks);
+            c[row * bCols + col] = acc;
         }
 
         __kernel void rms_norm_lm_head_int4(
@@ -9298,25 +9621,41 @@ internal static class SilkKernels
             const uint numBlocks,
             const float eps)
         {
-            uint col = get_group_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
+            uint col = get_global_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
             if (col >= bCols) return;
-            float ssq = 0.0f;
-            for (uint k = 0; k < aCols; ++k) { float v=x[k]; ssq += v*v; }
-            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
             uint avail = bCols - col;
-            if (avail >= 4u) {
-                float a0=0,a1=0,a2=0,a3=0;
-                for (uint k=0; k<aCols; ++k) { float av=x[k]*normScale*gamma[k];
-                    a0 += av * read_int4_scaled(w,wScale,k,col,bCols,numBlocks);
-                    a1 += av * read_int4_scaled(w,wScale,k,col+1,bCols,numBlocks);
-                    a2 += av * read_int4_scaled(w,wScale,k,col+2,bCols,numBlocks);
-                    a3 += av * read_int4_scaled(w,wScale,k,col+3,bCols,numBlocks);
+
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v * v; }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+            if (avail >= 4u)
+            {
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = x[k] * normScale * gamma[k];
+                    float wv0,wv1,wv2,wv3;
+                    read_int4x4_scaled(w, wScale, k, col, bCols, numBlocks, &wv0,&wv1,&wv2,&wv3);
+                    a0 += av * wv0; a1 += av * wv1; a2 += av * wv2; a3 += av * wv3;
                 }
-                logits[col]=a0; logits[col+1]=a1; logits[col+2]=a2; logits[col+3]=a3;
-            } else {
-                for (uint i=0;i<avail;++i){ float acc=0.0f; for(uint k=0;k<aCols;++k){ float av=x[k]*normScale*gamma[k]; acc += av * read_int4_scaled(w,wScale,k,col+i,bCols,numBlocks);} logits[col+i]=acc; }
+                logits[col] = a0; logits[col + 1u] = a1; logits[col + 2u] = a2; logits[col + 3u] = a3;
+            }
+            else
+            {
+                for (uint i = 0; i < avail; ++i)
+                {
+                    float acc = 0.0f;
+                    for (uint k = 0; k < aCols; ++k)
+                    {
+                        float av = x[k] * normScale * gamma[k];
+                        acc += av * read_int4_scaled(w, wScale, k, col + i, bCols, numBlocks);
+                    }
+                    logits[col + i] = acc;
+                }
             }
         }
+
         /* INT8 block-32 quantized decode kernels (issue #1469). Symmetric, no zero point, one F32
            scale per 32 input rows per output column. Weight storage is char (int8); dequant
            happens in registers: (float)weight * scale. F32 accumulators. */

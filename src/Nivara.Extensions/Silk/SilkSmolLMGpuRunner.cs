@@ -1137,7 +1137,12 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             }
             if (int4Weights)
             {
-                // INT4 fused QKV+RoPE kernel is not implemented yet; use unfused path (RmsNormGemvInt4 + RotaryQk).
+                int numBlocks = (aCols + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
+                if (runtime.HasKernel(SilkKernels.RmsNormGemvInt4Rope))
+                {
+                    SilkLauncher.RmsNormGemvInt4Rope(runtime, x, gamma, slots, hasBias, aRows, aCols, numBlocks, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+                    return true;
+                }
                 return false;
             }
 
