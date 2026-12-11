@@ -7,4 +7,6 @@ public enum SilkWeightQuantization
     None = 0,
     /// <summary>Quantize decode weights to INT8 block-32 with in-kernel dequant (issue #1469).</summary>
     Int8Block32 = 1,
+    /// <summary>Experimental: quantize decode weights to INT4 block-32 with in-kernel dequant (synthetic probe / perf viability).</summary>
+    Int4Block32 = 2,
 }

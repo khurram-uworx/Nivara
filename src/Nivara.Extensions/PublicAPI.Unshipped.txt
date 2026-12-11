@@ -1753,6 +1753,7 @@ Nivara.Silk.SilkTrainEpoch.Loss.init -> void
 Nivara.Silk.SilkTrainEpoch.SilkTrainEpoch() -> void
 Nivara.Silk.SilkTrainEpoch.SilkTrainEpoch(int Epoch, float Loss, System.TimeSpan Elapsed) -> void
 Nivara.Silk.SilkWeightQuantization
+Nivara.Silk.SilkWeightQuantization.Int4Block32 = 2 -> Nivara.Silk.SilkWeightQuantization
 Nivara.Silk.SilkWeightQuantization.Int8Block32 = 1 -> Nivara.Silk.SilkWeightQuantization
 Nivara.Silk.SilkWeightQuantization.None = 0 -> Nivara.Silk.SilkWeightQuantization
 Nivara.Silk.SmolLMConfig

@@ -33,13 +33,17 @@ internal static class SilkLoraDecodeOps
         int inFeatures,
         int outFeatures,
         bool bf16Weights,
-        bool int8Weights)
+        bool int8Weights,
+        bool int4Weights = false)
     {
         if (loraA == 0)
         {
             gemm(input, baseWeight, baseScale, output, rows, inFeatures, outFeatures, baseNumBlocks);
             return;
         }
+
+        if (int4Weights)
+            throw new NotSupportedException("INT4 LoRA decode fusion is not implemented (probe path is no-LoRA). Use BF16/INT8 for LoRA or no-LoRA for INT4.");
 
         // True single-kernel base+LoRA GEMV fusion (#1546): decode rows==1, rank within local-mem cap.
         if (rows == 1 && loraRank > 0 && loraRank <= SilkKernels.MaxLoraRank)
@@ -114,16 +118,17 @@ internal static class SilkLoraDecodeOps
         float loraScale,
         nint loraTmpBuf,
         bool bf16Weights,
-        bool int8Weights)
+        bool int8Weights,
+        bool int4Weights = false)
     {
         SilkLauncher.RmsNorm(runtime, x, gamma, normed, rows, cols, eps);
-        int numBlocks = (cols + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
+        int numBlocks = (cols + (int4Weights ? SilkInt4Quantizer.BlockSize : SilkInt8Quantizer.BlockSize) - 1) / (int4Weights ? SilkInt4Quantizer.BlockSize : SilkInt8Quantizer.BlockSize);
         for (int i = 0; i < slots.Length; i++)
         {
             var s = slots[i];
             nint a = i < loraA.Length ? loraA[i] : 0;
             nint b = i < loraB.Length ? loraB[i] : 0;
-            GemmWithLora(runtime, gemm, normed, s.Weight, s.Scale, numBlocks, a, b, loraRank, loraScale, loraTmpBuf, s.Output, rows, cols, s.Cols, bf16Weights, int8Weights);
+            GemmWithLora(runtime, gemm, normed, s.Weight, s.Scale, numBlocks, a, b, loraRank, loraScale, loraTmpBuf, s.Output, rows, cols, s.Cols, bf16Weights, int8Weights, int4Weights);
             if (hasBias && s.Bias != 0)
                 SilkLauncher.AddBias(runtime, s.Output, s.Bias, s.Output, rows, s.Cols);
         }

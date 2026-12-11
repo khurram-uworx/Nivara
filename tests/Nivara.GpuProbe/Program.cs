@@ -71,6 +71,8 @@ internal class Program
             "sycl" => Kernels.KernelGate.Run(Kernels.KernelFixtures.Generate(), "SYCL (oneAPI)", Sycl.SyclLeg.RunLeg, rounds),
             "ov" => OpenVino.Availability.Run() + OVRun(),
             "ilgpu" => Ilgpu.Availability.Run() + Kernels.KernelGate.Run(Kernels.KernelFixtures.Generate(), "ILGPU (OpenCL)", Ilgpu.IlgpuLeg.RunLeg, rounds),
+            "smollm-quant" => OpenCl.SmolLMQuantProbe.Run(new OpenCl.SmolLMQuantProbe.Options(WarmupTokens: 4, DecodeTokens: 32, Rounds: rounds, Seed: 12345)),
+            "qwen-quant" => OpenCl.QwenQuantProbe.Run(new OpenCl.QwenQuantProbe.Options(WarmupTokens: 2, DecodeTokens: 16, Rounds: rounds, Seed: 12345)),
 #if WINDOWS
             "computesharp" => ComputeSharp.Availability.Run() + Kernels.KernelGate.Run(Kernels.KernelFixtures.Generate(), "ComputeSharp (DXIL)", ComputeSharp.ComputeSharpLeg.RunLeg, rounds),
 #endif
