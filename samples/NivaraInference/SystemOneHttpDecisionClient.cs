@@ -32,47 +32,46 @@ sealed class SystemOneHttpDecisionClient : IDecisionClient
             ? el.GetString() ?? string.Empty
             : request.State is JsonElement el2 ? el2.GetRawText() : string.Empty;
 
-        var questions = new JsonArray();
+        // SystemOne wire format: questions is an object keyed by question name.
+        var questions = new JsonObject();
         foreach (var q in request.Questions)
         {
             switch (q)
             {
                 case ChoiceDecisionQuestion choice:
                     {
-                        var opts = new JsonArray();
+                        var criteria = new JsonObject();
                         foreach (var c in choice.Candidates)
-                            opts.Add(new JsonObject { ["name"] = c.Id, ["description"] = ContentText(c.Description) });
-                        questions.Add(new JsonObject
+                            criteria[c.Id] = ContentText(c.Description) ?? c.Id;
+                        questions[choice.Id] = new JsonObject
                         {
-                            ["name"] = choice.Id,
                             ["type"] = "choice",
                             ["instructions"] = ContentText(choice.Instructions),
-                            ["options"] = opts,
-                        });
+                            ["criteria"] = criteria,
+                        };
                         break;
                     }
                 case BinaryDecisionQuestion binary:
-                    questions.Add(new JsonObject
+                    questions[binary.Id] = new JsonObject
                     {
-                        ["name"] = binary.Id,
                         ["type"] = "noul",
                         ["instructions"] = ContentText(binary.Instructions),
-                        ["criterion_true"] = ContentText(binary.TrueDescription),
-                        ["criterion_false"] = ContentText(binary.FalseDescription),
-                    });
+                        ["criterion_true"] = ContentText(binary.TrueDescription) ?? "true",
+                        ["criterion_false"] = ContentText(binary.FalseDescription) ?? "false",
+                    };
                     break;
                 case ScoreDecisionQuestion score:
                     {
+                        // SystemOne expects score criteria as an array of levels.
                         var criteria = new JsonArray();
                         foreach (var level in score.Levels)
-                            criteria.Add(new JsonObject { ["label"] = level.Id, ["description"] = ContentText(level.Description) ?? level.Id });
-                        questions.Add(new JsonObject
+                            criteria.Add(new JsonObject { ["name"] = level.Id, ["description"] = ContentText(level.Description) ?? level.Id });
+                        questions[score.Id] = new JsonObject
                         {
-                            ["name"] = score.Id,
                             ["type"] = "score",
                             ["instructions"] = ContentText(score.Instructions),
                             ["criteria"] = criteria,
-                        });
+                        };
                         break;
                     }
                 default:
@@ -122,7 +121,10 @@ sealed class SystemOneHttpDecisionClient : IDecisionClient
         {
             case BinaryDecisionQuestion:
                 {
-                    double p = a.TryGetProperty("probability", out var prob) ? prob.GetDouble() : 0d;
+                    // SystemOne noul answer: {"type":"noul","noul":<probability>}
+                    double p = a.TryGetProperty("noul", out var noul) ? noul.GetDouble()
+                        : a.TryGetProperty("probability", out var prob) ? prob.GetDouble()
+                        : 0d;
                     return new BinaryDecisionAnswer(question.Id, p);
                 }
             case ChoiceDecisionQuestion choice:
@@ -134,6 +136,12 @@ sealed class SystemOneHttpDecisionClient : IDecisionClient
                         foreach (var cand in choice.Candidates)
                             probs.Add(new DecisionProbability(cand.Id, pmap.TryGetProperty(cand.Id, out var pv) ? pv.GetDouble() : 0d));
                     }
+                    else
+                    {
+                        foreach (var cand in choice.Candidates)
+                            probs.Add(new DecisionProbability(cand.Id, string.Equals(cand.Id, selected, StringComparison.Ordinal) ? 1d : 0d));
+                    }
+
                     var ans = new ChoiceDecisionAnswer(question.Id, selected, probs);
                     if (a.TryGetProperty("confidence", out var conf))
                     {
@@ -146,7 +154,26 @@ sealed class SystemOneHttpDecisionClient : IDecisionClient
                 {
                     double val = a.TryGetProperty("score", out var s) ? s.GetDouble() : 0d;
                     var probs = new List<DecisionProbability>(score.Levels.Count);
-                    foreach (var level in score.Levels) probs.Add(new DecisionProbability(level.Id, 0d));
+                    if (a.TryGetProperty("probabilities", out var pmap) && pmap.ValueKind == JsonValueKind.Object)
+                    {
+                        // probabilities may be keyed by index ("0","1",...) or by level name
+                        for (int i = 0; i < score.Levels.Count; i++)
+                        {
+                            var level = score.Levels[i];
+                            double pv = 0d;
+                            if (pmap.TryGetProperty(level.Id, out var byName))
+                                pv = byName.GetDouble();
+                            else if (pmap.TryGetProperty(i.ToString(), out var byIndex))
+                                pv = byIndex.GetDouble();
+                            probs.Add(new DecisionProbability(level.Id, pv));
+                        }
+                    }
+                    else
+                    {
+                        foreach (var level in score.Levels)
+                            probs.Add(new DecisionProbability(level.Id, 0d));
+                    }
+
                     var ans = new ScoreDecisionAnswer(question.Id, val, probs);
                     if (a.TryGetProperty("confidence", out var conf))
                     {
