@@ -165,4 +165,72 @@ public sealed class SilkQwenGgufQ4KPlumbingTests
         writer.Write((ulong)bytes.Length);
         writer.Write(bytes);
     }
+
+    [Test]
+    [Category("Gpu")]
+    public void Q4K_GemmGemv_MatchesCpuReference_WhenOpenClAvailable()
+    {
+        SilkRuntime? runtime;
+        try
+        {
+            runtime = new SilkRuntime(enableQueueProfiling: false);
+        }
+        catch (Exception ex)
+        {
+            Assert.Ignore($"OpenCL/Silk runtime unavailable: {ex.Message}");
+            return;
+        }
+
+        using (runtime)
+        {
+            const int inDim = 256;
+            const int outDim = 2;
+            // Build two Q4_K super-blocks (one per output row), GGUF native [outDim,inDim].
+            byte[] raw = new byte[outDim * 144];
+            FillQ4KBlock(raw.AsSpan(0, 144), d: 0.5f, dmin: 0.1f);
+            FillQ4KBlock(raw.AsSpan(144, 144), d: 0.25f, dmin: 0.05f);
+
+            var info = new GgufTensorInfo("w", [(ulong)inDim, (ulong)outDim], GgmlType.Q4_K, 0);
+            float[] dequant = GgufTensorDecoder.Decode(info, raw, "test").Data; // [outDim,inDim]
+            float[] x = new float[inDim];
+            for (int i = 0; i < inDim; i++) x[i] = (i - 128) / 128.0f;
+
+            float[] expected = new float[outDim];
+            for (int o = 0; o < outDim; o++)
+                for (int i = 0; i < inDim; i++)
+                    expected[o] += x[i] * dequant[o * inDim + i];
+
+            nint xBuf = runtime.Allocate(inDim);
+            nint wBuf = runtime.AllocateBytes((ulong)raw.Length);
+            nint outBuf = runtime.Allocate(outDim);
+            try
+            {
+                runtime.Upload(xBuf, x);
+                runtime.Upload(wBuf, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(raw.AsSpan()));
+                SilkLauncher.GemmGemvQ4K(runtime, xBuf, wBuf, outBuf, inDim, outDim);
+                float[] actual = runtime.Download(outBuf, outDim);
+
+                for (int o = 0; o < outDim; o++)
+                    Assert.That(actual[o], Is.EqualTo(expected[o]).Within(1e-2f), $"out[{o}]");
+            }
+            finally
+            {
+                runtime.Release(xBuf);
+                runtime.Release(wBuf);
+                runtime.Release(outBuf);
+            }
+        }
+    }
+
+    static void FillQ4KBlock(Span<byte> block, float d, float dmin)
+    {
+        // block_q4_K: [d(fp16), dmin(fp16), scales(12), qs(128)]
+        BitConverter.GetBytes((Half)d).CopyTo(block);
+        BitConverter.GetBytes((Half)dmin).CopyTo(block.Slice(2));
+        // scales/mins for 8 subblocks: sc=1, m=2 encoded
+        // for i<4: sc[i]=d&0x3F=1, m[i]=mm&0x3F=2 => d=1,mm=2,md=0
+        for (int i = 0; i < 4; i++) { block[4 + i] = 1; block[8 + i] = 2; block[12 + i] = 0; }
+        // qs: 128 bytes, set to 0x21 so low nibble=1, high nibble=2
+        for (int i = 0; i < 128; i++) block[16 + i] = 0x21;
+    }
 }
