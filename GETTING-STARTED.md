@@ -1289,8 +1289,8 @@ AutoDiff correctness is validated against PyTorch: the `NivaraTorch` suite runs 
 
 Module models expose `StateDict()` and `LoadStateDict()` for in-memory
 save/restore, transfer learning, and partial loading. Use
-`ModelSerializer.StateDictToJson(state)` / `JsonToStateDict<T>(json)` when you
-want the same state dictionary on disk or over the wire.
+`ModelSerializer.StateDictToBytes(state)` / `StateDictFromBytes<T>(data)` when you
+want the same state dictionary as a canonical binary artifact on disk or over the wire.
 
 ### Embedding Layers
 

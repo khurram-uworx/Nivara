@@ -11,7 +11,7 @@
     <PackageValidationBaselineVersion>1.5.5</PackageValidationBaselineVersion>
     <PackageId>Nivara</PackageId>
     <Description>High-performance columnar DataFrame library for .NET</Description>
-    <PackageReleaseNotes>v1.5.6: Native training mixed precision (Tier A, ADR-012) with mixed trainable-native parameters, optimizer master-weight sync, versioned mixed checkpoints, and BFloat16 optimizer/TypeConverter support; NivaraInference narrow/compare CLI and matrix coverage; NivaraFineTuning precision controls; Silk decode split-attention default; sample/helper refactoring; and NivaraChat/RagEval plus fine-tuning eval harness hardening. See CHANGELOG.md.</PackageReleaseNotes>
+    <PackageReleaseNotes>v1.5.7: Canonical LoRA adapter/PEFT/GGUF interop and promoted AttachLora API; binary model artifact/checkpoint format and SafeTensors/IO additions (NVZ/NPZ/SafeTensorsWriter); EmbeddingGemma2 embedder (CPU+Silk) and NivaraVdm sample; INT4/INT8 decode+training quantization paths; query/column fusion and span improvements; SampleArgs/NivaraChat fail-loud CLI hardening; and Parquet nullable round-trip/XML-doc/perf-gate fixes. See CHANGELOG.md.</PackageReleaseNotes>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NoWarn>$(NoWarn);SYSLIB5001</NoWarn>
   </PropertyGroup>
