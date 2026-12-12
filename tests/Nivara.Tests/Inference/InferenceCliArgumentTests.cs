@@ -709,6 +709,60 @@ public class InferenceCliArgumentTests
         AssertRejected(Run("qwen", "--text"), "--text needs a value.");
 
     [Test]
+    public void Adapter_MissingValue_Rejected()
+    {
+        AssertRejected(Run("smollm", "--adapter"), "--adapter needs a value");
+        AssertRejected(Run("smollm", "--merge-adapter"), "--merge-adapter needs a value");
+    }
+
+    [Test]
+    public void Adapter_OnUnsupportedModelOrMode_Rejected()
+    {
+        AssertRejected(Run("minilm", "--adapter", "x.nva"), "are supported only for 'smollm' and 'qwen'");
+        AssertRejected(Run("smollm", "ab", "--adapter", "x.nva"), "not supported for 'smollm ab'");
+        AssertRejected(Run("smollm", "benchmark", "--synthetic-weights", "--adapter", "x.nva"), "not supported with --synthetic-weights");
+        AssertRejected(Run("qwen", "distill", "--adapter", "x.nva"), "not supported for 'qwen distill'");
+        AssertRejected(Run("qwen", "benchmark", "--synthetic-weights", "--adapter", "x.nva"), "not supported with --synthetic-weights");
+    }
+
+    [Test]
+    public void Adapter_CpuNarrowCompute_Rejected()
+    {
+        AssertRejected(Run("smollm", "--precision", "bf16", "--adapter", "x.nva"), "require float compute on CPU");
+        AssertRejected(Run("qwen", "--precision", "bf16", "--merge-adapter", "x.nva"), "require float compute on CPU");
+    }
+
+    [Test]
+    public void Adapter_AcceptedCases_ReachModelFileLookup()
+    {
+        Assert.Multiple(() =>
+        {
+            foreach (string[] args in new[]
+            {
+                new[] { "smollm", "--adapter", "x.nva" },
+                new[] { "smollm", "--merge-adapter", "x.nva" },
+                new[] { "smollm", "--precision", "native", "--adapter", "x.nva" },
+                new[] { "smollm", "--silk", "--adapter", "x.nva" },
+                new[] { "smollm", "--silk", "--merge-adapter", "x.nva" },
+                new[] { "qwen", "--adapter", "x.nva" },
+                new[] { "qwen", "tools", "--merge-adapter", "x.nva" },
+                new[] { "qwen", "--plain", "--adapter", "x.nva" },
+                new[] { "qwen", "benchmark", "--adapter", "x.nva" },
+                new[] { "qwen", "--silk", "--adapter", "x.nva" },
+                new[] { "qwen", "--silk", "--merge-adapter", "x.nva" },
+            })
+            {
+                CliResult result = Run(args);
+                string label = string.Join(' ', args);
+                Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
+                    $"'{label}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
+                Assert.That(result.StdErr, Does.Not.Contain("--adapter/--merge-adapter are supported only for"));
+                Assert.That(result.StdErr, Does.Not.Contain("require float compute on CPU"));
+            }
+        });
+    }
+
+    [Test]
     public void SyntheticWeights_OnNonQwenModel_Rejected() =>
         AssertRejected(Run("minilm", "--synthetic-weights"), "is a 'qwen'/'smollm'/'laya' option only");
 
