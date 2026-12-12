@@ -67,7 +67,8 @@ public static class GgufLoraAdapterIO
     /// </summary>
     /// <param name="artifact">The canonical adapter artifact.</param>
     /// <param name="ggufPath">Destination <c>.gguf</c> file path.</param>
-    /// <param name="weightDType">Weight dtype for adapter tensors. Quantized GGUF types are not supported.</param>
+    /// <param name="weightDType">Weight dtype for adapter tensors: F32/F16/BF16 or the quantized Q4_0/Q8_0
+    /// (quantized types are lossy and require 32-element block alignment).</param>
     /// <param name="architecture">GGUF <c>general.architecture</c> value. Defaults to metadata <c>gguf.architecture</c> or <c>llama</c>.</param>
     public static void Save(LoraAdapterArtifact artifact, string ggufPath, GgufLoraWeightDType weightDType, string? architecture = null)
     {
@@ -203,6 +204,7 @@ public static class GgufLoraAdapterIO
         {
             var (aNe0, aNe1, aData) = ToGgufMatrixA(slot.A, slot.InFeatures, artifact.Manifest.Rank);
             var (bNe0, bNe1, bData) = ToGgufMatrixB(slot.B, artifact.Manifest.Rank, slot.OutFeatures);
+            ValidateQuantizedDimensions(weightDType, slot, aNe0, bNe0);
             var (type, aBytes) = EncodeTensor(aData, weightDType);
             var (_, bBytes) = EncodeTensor(bData, weightDType);
 
@@ -214,6 +216,23 @@ public static class GgufLoraAdapterIO
         specs.Sort(static (left, right) => StringComparer.Ordinal.Compare(left.Name, right.Name));
         // Recompute offsets after sort in WriteCore; offsets are assigned sequentially there.
         return specs;
+    }
+
+    static void ValidateQuantizedDimensions(GgufLoraWeightDType weightDType, LoraAdapterSlotData slot, int aNe0, int bNe0)
+    {
+        int blockElements = weightDType switch
+        {
+            GgufLoraWeightDType.Q4_0 => Q4_0BlockElements,
+            GgufLoraWeightDType.Q8_0 => Q8_0BlockElements,
+            _ => 0
+        };
+        if (blockElements == 0)
+            return;
+
+        if (aNe0 % blockElements != 0)
+            throw new NotSupportedException($"GGUF {weightDType} export requires lora_a ne0 (inFeatures={aNe0}) to be a multiple of the {blockElements}-element block for layer {slot.Layer} target '{slot.Target}'.");
+        if (bNe0 % blockElements != 0)
+            throw new NotSupportedException($"GGUF {weightDType} export requires lora_b ne0 (rank={bNe0}) to be a multiple of the {blockElements}-element block for layer {slot.Layer} target '{slot.Target}'.");
     }
 
     static List<KeyValuePair<string, object>> BuildExportMetadata(LoraAdapterArtifact artifact, string architecture)
@@ -559,6 +578,8 @@ public static class GgufLoraAdapterIO
             GgufLoraWeightDType.Float32 => (GgmlType.F32, ToF32Bytes(data)),
             GgufLoraWeightDType.Float16 => (GgmlType.F16, ToF16Bytes(data)),
             GgufLoraWeightDType.BFloat16 => (GgmlType.BF16, ToBF16Bytes(data)),
+            GgufLoraWeightDType.Q4_0 => (GgmlType.Q4_0, ToQ4_0Bytes(data)),
+            GgufLoraWeightDType.Q8_0 => (GgmlType.Q8_0, ToQ8_0Bytes(data)),
             _ => throw new ArgumentOutOfRangeException(nameof(dtype), dtype, "Unsupported GGUF LoRA weight dtype.")
         };
     }
@@ -661,6 +682,83 @@ public static class GgufLoraAdapterIO
 
         var bytes = new byte[data.Length * 2];
         System.Runtime.InteropServices.MemoryMarshal.AsBytes(bf16.AsSpan()).CopyTo(bytes);
+        return bytes;
+    }
+
+    static byte[] ToQ4_0Bytes(float[] data)
+    {
+        if (data.Length % Q4_0BlockElements != 0)
+            throw new InvalidOperationException($"Q4_0 quantization requires an element count divisible by {Q4_0BlockElements}, got {data.Length}.");
+
+        int blockCount = data.Length / Q4_0BlockElements;
+        var bytes = new byte[blockCount * Q4_0BlockBytes];
+        for (int b = 0; b < blockCount; b++)
+        {
+            int valueOffset = b * Q4_0BlockElements;
+            float amax = 0f;
+            float max = 0f;
+            for (int j = 0; j < Q4_0BlockElements; j++)
+            {
+                float v = data[valueOffset + j];
+                float a = v < 0 ? -v : v;
+                if (a > amax)
+                {
+                    amax = a;
+                    max = v;
+                }
+            }
+
+            float d = max / -8f;
+            float id = d != 0f ? 1f / d : 0f;
+            int blockOffset = b * Q4_0BlockBytes;
+            BinaryPrimitives.WriteHalfLittleEndian(bytes.AsSpan(blockOffset, 2), (Half)d);
+            for (int j = 0; j < Q4_0BlockElements / 2; j++)
+            {
+                int q0 = (int)((data[valueOffset + j] * id) + 8.5f);
+                int q1 = (int)((data[valueOffset + j + (Q4_0BlockElements / 2)] * id) + 8.5f);
+                if (q0 > 15) q0 = 15;
+                if (q0 < 0) q0 = 0;
+                if (q1 > 15) q1 = 15;
+                if (q1 < 0) q1 = 0;
+                bytes[blockOffset + 2 + j] = (byte)(q0 | (q1 << 4));
+            }
+        }
+
+        return bytes;
+    }
+
+    static byte[] ToQ8_0Bytes(float[] data)
+    {
+        if (data.Length % Q8_0BlockElements != 0)
+            throw new InvalidOperationException($"Q8_0 quantization requires an element count divisible by {Q8_0BlockElements}, got {data.Length}.");
+
+        int blockCount = data.Length / Q8_0BlockElements;
+        var bytes = new byte[blockCount * Q8_0BlockBytes];
+        for (int b = 0; b < blockCount; b++)
+        {
+            int valueOffset = b * Q8_0BlockElements;
+            float amax = 0f;
+            for (int j = 0; j < Q8_0BlockElements; j++)
+            {
+                float v = data[valueOffset + j];
+                float a = v < 0 ? -v : v;
+                if (a > amax)
+                    amax = a;
+            }
+
+            float d = amax / 127f;
+            float id = d != 0f ? 1f / d : 0f;
+            int blockOffset = b * Q8_0BlockBytes;
+            BinaryPrimitives.WriteHalfLittleEndian(bytes.AsSpan(blockOffset, 2), (Half)d);
+            for (int j = 0; j < Q8_0BlockElements; j++)
+            {
+                int q = (int)MathF.Round(data[valueOffset + j] * id, MidpointRounding.AwayFromZero);
+                if (q > 127) q = 127;
+                if (q < -127) q = -127;
+                bytes[blockOffset + 2 + j] = unchecked((byte)(sbyte)q);
+            }
+        }
+
         return bytes;
     }
 

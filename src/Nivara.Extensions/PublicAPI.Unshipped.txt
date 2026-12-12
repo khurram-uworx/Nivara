@@ -2714,6 +2714,8 @@ Nivara.AI.GgufLoraWeightDType
 Nivara.AI.GgufLoraWeightDType.BFloat16 = 2 -> Nivara.AI.GgufLoraWeightDType
 Nivara.AI.GgufLoraWeightDType.Float16 = 1 -> Nivara.AI.GgufLoraWeightDType
 Nivara.AI.GgufLoraWeightDType.Float32 = 0 -> Nivara.AI.GgufLoraWeightDType
+Nivara.AI.GgufLoraWeightDType.Q4_0 = 3 -> Nivara.AI.GgufLoraWeightDType
+Nivara.AI.GgufLoraWeightDType.Q8_0 = 4 -> Nivara.AI.GgufLoraWeightDType
 static Nivara.AI.GgufLoraAdapterIO.Load(string! ggufPath) -> Nivara.AI.LoraAdapterArtifact!
 static Nivara.AI.GgufLoraAdapterIO.Save(Nivara.AI.LoraAdapterArtifact! artifact, string! ggufPath, Nivara.AI.GgufLoraWeightDType weightDType, string? architecture = null) -> void
 static Nivara.AI.GgufLoraAdapterIO.Save(Nivara.AI.LoraAdapterArtifact! artifact, string! ggufPath, string? architecture = null) -> void
