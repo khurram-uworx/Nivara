@@ -5,7 +5,6 @@ using Nivara.AutoDiff.Nn;
 /// <summary>
 /// Host-side conversion from F32/BF16 weight tensors to the Silk INT4 block-32 quantized format.
 /// Delegates to <see cref="Int4Block32Quantizer"/> (single source of truth).
-/// See docs/TODO.md (khurram/silk-int4 probe).
 /// </summary>
 internal static class SilkInt4Quantizer
 {
