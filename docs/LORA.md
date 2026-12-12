@@ -29,7 +29,7 @@ This section defines **release certification** criteria for Silk Qwen/SmolLM LoR
 - **Workflows in scope:**
   - **Training/eval CLI (Silk):** `ft-lora --silk` (Silk training) and `ft-eval --silk` (Silk evaluation) in `samples/NivaraFineTuning` (Qwen/SmolLM). Silk requires an available OpenCL device; failures are **clear and immediate** (no silent CPU fallback).
   - **Inference adapter consumption (Silk, NivaraChat):** `--adapter <path>` on `--qwen`/`--smollm` with `--silk` loads a canonical `lora_adapter` artifact into the Silk session (via `SilkLoraAdapterLoader` / runner integration). `--merge-adapter --silk` uses **CPU materialization**: the adapter is applied and merged in a temporary CPU model, then merged weights are loaded into the Silk session (one-way merge; no runtime adapter buffers in Silk). CPU paths support both `--adapter` and `--merge-adapter`.
-  - **NivaraInference:** Does **not** expose `--adapter`/`--merge-adapter` flags for these LoRA adapter flows; claims here do not cover NivaraInference.
+  - **NivaraInference (smollm/qwen, parity scope):** Exposes `--adapter <path>` / `--merge-adapter <path>` for supported `smollm`/`qwen` inference modes (same artifact inputs as NivaraChat: canonical `.nva`, PEFT adapter directory, or `.gguf` via `LoraAdapterIO.LoadAuto`). Supported modes: smollm default/benchmark/generate/profile; qwen default/tools/benchmark/profile/`--plain`. Rejected with clear errors: other models, `smollm ab`, `--synthetic-weights`, and `qwen distill`. CPU apply/merge requires float compute (`--precision f32` or `native`); bf16/fp16 CPU compute is rejected. `--merge-adapter --silk` uses explicit CPU materialization (load+apply+merge on CPU, then run merged weights on Silk) — no runtime adapter buffers loaded into Silk, no silent CPU fallback during inference. If both flags are set, `--merge-adapter` wins (warning).
 
 ### Evidence required for a “release-certified parity” claim (Qwen/SmolLM Silk LoRA)
 
@@ -221,7 +221,7 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
 
 - **Supported (documented recipe):** consume a canonical Nivara `lora_adapter` v1 artifact (`.nva`) or a Hugging Face PEFT LoRA adapter directory (`adapter_config.json` + `adapter_model.safetensors`, supported subset above) on the **reference** Llama-family model `LlamaForCausalLM<TModel,TWeight>` (`Nivara.AutoDiff.Nn`, core). Proven scope: Qwen2.5-0.5B / SmolLM-135M (this guide and tests). Attach via the `Nivara.AI` extension methods (`AttachLora`), apply with `LoraCpuApplier`, then run on CPU; Silk consumption follows the existing Silk adapter-load/materialization path for supported Qwen/SmolLM runners.
 - **Not a general model framework:** attachment is supported for the reference `LlamaForCausalLM` model only. Nivara does not expose a promoted generic "attach adapters to any model" framework API in this scope.
-- **Out of scope:** NivaraInference adapter CLI flags (`--adapter`/`--merge-adapter`) are not part of this consumption contract. Unsupported PEFT features/configs fail fast (see supported subset above).
+- **NivaraInference CLI parity:** `samples/NivaraInference` exposes `--adapter`/`--merge-adapter` for the same supported smollm/qwen Llama-family/PEFT/canonical scope as NivaraChat (see guardrails above). Unsupported PEFT features/configs fail fast (see supported subset above).
 
 ### End-to-end consumption recipe (CPU, reference model)
 
@@ -278,7 +278,7 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
 Export writes `inference_mode=true`, `use_rslora=false`, `revision=null`, `lora_dropout=0.0`, `fan_in_fan_out=false`, and `modules_to_save=[]` for explicit, round-trippable config. Weight export supports `Float32` (default), `Float16`, and `BFloat16` (`PeftLoraWeightDType`); F16/BF16 exports are representation-lossy compared to float32 values.
 
 Unsupported/out of scope: `.bin` weights, non-Llama key layouts, bias/modules-to-save, rank-pattern/adapter
-composition features, and NivaraInference adapter CLI flags.
+composition features.
 
 ## GGUF LoRA adapter interop
 
