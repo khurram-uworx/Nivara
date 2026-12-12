@@ -67,6 +67,7 @@ Resolution: implement native decode GEMV kernels for Q4_K, Q5_0, Q6_K, Q8_0 and 
 ## GitHub issues log
 
 - [ ] #1816 — Silk Q4_K decode GEMV kernels (this task)
-- [ ] (create if deferred) native Q5_0/Q6_K/Q8_0 Silk GEMV kernels for Q4_K_M mixed artifact hot path
+- [x] #1825 — Silk GGUF: fused QKV+RoPE GEMV kernels for Q4_K/Q5_0/Q6_K/Q8_0 (deferred from #1816; separate-GEMV+RotaryQk fallback used)
+- Note: GPU end-to-end decode/profile on locked Q4_K_M artifact not run in this session (no GPU). Kernel parity test is GPU-gated.
 
 Reminder: as each task executes, if deferred work or a concern is found outside this plan, create a GitHub issue immediately (`gh issue create --repo khurram-uworx/Nivara`) and record its number here.
