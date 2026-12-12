@@ -170,7 +170,10 @@ def build(stem: str, qtype: GGMLQuantizationType, out_dir: Path) -> tuple[Path, 
     }
 
     json_path = out_dir / f"{stem}.json"
-    json_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    # newline="\n" keeps the manifest byte-identical across platforms: the committed blob is LF
+    # (see .gitattributes), so a CRLF working-tree copy would make --check fail on Windows.
+    with json_path.open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(json.dumps(manifest, indent=2) + "\n")
     return gguf_path, json_path
 
 
