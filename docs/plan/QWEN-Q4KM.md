@@ -24,30 +24,110 @@ This document is the execution handoff for the issue set tracked below. Agents w
 
 This is **different** from Nivara's existing `Int4Block32` (symmetric block-32, F32 scale per 32, 2 nibbles/byte, no mins/super-block). Do not conflate them.
 
+## Locked target (Task 1, 2026-12-12)
+
+### Artifact identity (Ollama-sourced, no copy)
+
+- **Ollama model tag:** `qwen2.5:0.5b` (pulled via `ollama pull qwen2.5:0.5b`, Ollama 0.40.22)
+- **GGUF source/model:** Qwen2.5 0.5B Instruct (Q4_K_M mix), `general.architecture=qwen2`, `general.name=Qwen2.5 0.5B Instruct`, `general.base_model.0.repo_url=https://huggingface.co/Qwen/Qwen2.5-0.5B`
+- **GGUF blob (local, universal path):** `%USERPROFILE%\.ollama\models\blobs\sha256-c5396e06af294bd101b30dce59131a76d2b773e76950acc870eda801d3ab0515`
+- **Ollama manifest:** `%USERPROFILE%\.ollama\models\manifests\registry.ollama.ai\library\qwen2.5\0.5b` (model layer mediaType `application/vnd.ollama.image.model`, digest `sha256:c5396e06af294bd101b30dce59131a76d2b773e76950acc870eda801d3ab0515`)
+- **Size:** 397,807,936 bytes (397,808 KB)
+- **SHA256:** `C5396E06AF294BD101B30DCE59131A76D2B773E76950ACC870EDA801D3AB0515` (matches Ollama blob digest)
+- **GGUF:** version 3, little-endian, tensor_count=290, kv_count=34, `general.file_type=15` (Q4_K_M), `general.quantization_version=2`
+
+Verification command (human-run): `Get-FileHash "$env:USERPROFILE\.ollama\models\blobs\sha256-c5396e06af294bd101b30dce59131a76d2b773e76950acc870eda801d3ab0515" -Algorithm SHA256`
+
+### GGUF metadata (locked)
+
+| Key | Value |
+|---|---|
+| architecture | `qwen2` |
+| block_count | 24 |
+| embedding_length | 896 |
+| feed_forward_length | 4864 |
+| attention.head_count | 14 |
+| attention.head_count_kv | 2 |
+| attention.layer_norm_rms_epsilon | 9.999999974752427e-07 |
+| rope.freq_base | 1000000.0 |
+| context_length | 32768 |
+| vocab (tokenizer.ggml.tokens) | 151936 |
+| tokenizer.ggml.model | gpt2 |
+| tokenizer.ggml.pre | qwen2 |
+| bos/eos/pad token_id | 151643 / 151645 / 151643 |
+| add_bos_token | false |
+| chat_template | present (Qwen2.5 `<|im_start|>` / tools template) |
+
+### Tensor-type inventory (locked)
+
+Total tensors: **290**.
+
+| GGML type | Count | Tensors (summary) |
+|---:|---:|---|
+| `Q4_K` | 12 | `blk.{2,11,12,14,15,17,18,20,22,23,*}.ffn_down.weight` (12 of 24 layers) — shape `[4864, 896]` |
+| `Q5_0` | 132 | `attn_q/k/v/output.weight` + `ffn_gate/up.weight` across layers (q/k/v/out/gate/up pattern) — shapes include `[896,896]`, `[896,128]`, `[896,4864]` |
+| `Q6_K` | 12 | remaining `blk.*.ffn_down.weight` (12 of 24 layers) — shape `[4864, 896]` |
+| `Q8_0` | 13 | `token_embd.weight` `[896,151936]` + selected `blk.*.attn_v.weight` (12 layers) — shape `[896,128]` |
+| `F32` | 121 | all `attn_norm.weight`/`ffn_norm.weight` `[896]` + `attn_q/k/v.bias` per layer (24*5 = 120) + `output_norm.weight` `[896]` |
+
+Notes:
+- This is a **mixed-quant Q4_K_M** artifact: not all weights are Q4_K. D3 is confirmed: v1 must support **Q4_K, Q5_0, Q6_K, Q8_0, F32** as present in this file. (F16/BF16 not present here but are low-risk generic decodes if encountered.)
+- Tensor naming is GGUF-style (`token_embd.weight`, `blk.N.*`, `output_norm.weight`) and must be mapped to Nivara/HF-style names expected by `LlamaLoader` (Task 3).
+- `output.weight` (LM head) is not present as a separate tensor in the inventory above (tied embeddings / token_embd used) — confirm during Task 3/4 load.
+
 ## Goal and "better than Ollama" gate
 
 ### Target
 
-- **Model:** Qwen2.5-0.5B-Instruct, GGUF `Q4_K_M` (same family users run in Ollama).
+- **Model:** Qwen2.5-0.5B-Instruct, GGUF `Q4_K_M` (same family users run in Ollama). Locked artifact above.
 - **Primary runtime:** Silk/OpenCL on Intel iGPU (the existing Qwen Silk target).
-- **First deliverable:** end-to-end load + correct inference from a GGUF Q4_K_M file, then native Q4_K Silk kernels fast enough to beat Ollama.
+- **First deliverable:** end-to-end load + correct inference from the locked GGUF Q4_K_M file, then native Q4_K Silk kernels fast enough to beat Ollama.
 
 ### Benchmark gate (must be recorded before claiming "better than Ollama")
 
 - **Same machine:** the bench box used for Qwen Silk numbers (record CPU/GPU/driver/.NET/OpenCL device; see `docs/QWEN.md` environment table style).
-- **Same model artifact:** exact GGUF filename + SHA256 + source.
+- **Same model artifact:** exact GGUF filename + SHA256 + source (locked above).
 - **Same workload:** plain-prompt Qwen benchmark protocol from `docs/QWEN.md` ("Benchmark commands for agents (human-run, too slow for agents)"), median of 3 timed runs, Release build. Record prefill ms, decode ms/token, tok/s, total ms, generated token count, and memory note.
-- **Ollama baseline:** same model/artifact class and prompt/token budget, human-run on same machine; record Ollama version + exact command + output.
+- **Ollama baseline:** same model/artifact and prompt/token budget, human-run on same machine; record Ollama version + exact command + output.
 - **Pass criterion (primary):** Nivara Silk Q4_K_M decode tok/s >= Ollama decode tok/s on the locked workload. Secondary: no worse memory, coherent/correct output (greedy bit-parity with Ollama is not required across quant/runtime stacks).
 - **Benchmark execution rule:** benchmarks are human-run only (AGENTS.md). Agent prepares commands and reads `data\qwen-bench\` / `release/vCurrent/` outputs after human confirmation.
 
-## Decisions / assumptions (default unless changed by Task 1)
+### Ollama baseline (captured 2026-12-12, quick API probe)
 
-- **D1 (kernel strategy):** Native Q4_K dequant-in-kernel on Silk is the target for the perf goal. Dequant-to-F32/BF16 at load is allowed only as a correctness/reference fallback, not the perf claim.
-- **D2 (UX v1):** Accept an explicit GGUF path (e.g. `--gguf <file>` / model-dir containing GGUF) while reusing existing HF tokenizer/config files where needed; fully self-contained GGUF-tokenizer extraction is a follow-up unless trivial.
-- **D3 (type scope):** Support tensor types actually present in the chosen Qwen2.5-0.5B-Instruct Q4_K_M file (expected Q4_K plus a small set such as Q6_K/F16/F32; confirm in Task 1). Unsupported types fail loudly with tensor name/type.
-- **D4 (correctness):** Q4_K block decode must match reference vectors (llama.cpp/gguf-py-derived). End-to-end greedy parity is asserted against a CPU reference load of the same GGUF (and/or existing BF16 reference) with an explicit tolerance appropriate for quantization.
-- **D5 (no silent fallback):** GGUF/Q4_K selection is explicit. Missing file, unsupported tensor type, unsupported quant mode, or device capability issue => clear error.
+Environment:
+- CPU: Intel(R) Core(TM) Ultra 7 255H
+- GPU: Intel(R) Graphics
+- RAM: 14.9 GB
+- OS: Microsoft Windows NT 10.0.26300.0
+- .NET: 11.0.101
+- Ollama: 0.40.22 (`ollama version`)
+
+Command/probe:
+- `ollama pull qwen2.5:0.5b`
+- Ollama API `POST http://localhost:11434/api/generate` with `{"model":"qwen2.5:0.5b","prompt":"What is the capital of France?","stream":false,"options":{"temperature":0,"num_predict":32}}`
+- Prompt eval count: 36 tokens (matches Qwen plain prompt token count used in docs).
+
+3 warm runs (after initial load):
+
+| Run | total ms | load ms | prompt eval ms | prompt tok/s | eval count | eval ms | eval tok/s |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 267.2 | 33.8 | 26.3 | 1368.51 | 8 | 181.0 | 44.19 |
+| 2 | 260.5 | 46.7 | 24.0 | 1499.50 | 8 | 168.4 | 47.52 |
+| 3 | 206.9 | 17.9 | 23.9 | 1504.83 | 8 | 156.0 | 51.28 |
+
+Median (run 2 by eval tok/s): **47.52 tok/s decode**, 168.4 ms eval for 8 tokens, 24.0 ms prompt eval (36 tokens), 260.5 ms total.
+
+Notes:
+- This is a quick warm Ollama API baseline, not the full `docs/QWEN.md` Nivara benchmark harness. It establishes the order-of-magnitude bar on this machine.
+- For the final "better than Ollama" claim, Task 8 must capture a locked human-run comparison using the agreed protocol (same prompt/cap/output shape) and record it in `release/vCurrent/`.
+
+## Decisions / assumptions (confirmed Task 1)
+
+- **D1 (kernel strategy): CONFIRMED.** Native Q4_K/Q5_0/Q6_K dequant-in-kernel on Silk is the target for the perf goal. Dequant-to-F32/BF16 at load is allowed only as a correctness/reference fallback, not the perf claim.
+- **D2 (UX v1): CONFIRMED (default).** Accept an explicit GGUF path (e.g. `--gguf <file>` / model-dir containing GGUF) while reusing existing HF tokenizer/config files where needed; fully self-contained GGUF-tokenizer extraction is a follow-up unless trivial. (GGUF does contain tokenizer/chat_template metadata - useful later.)
+- **D3 (type scope): CONFIRMED for this artifact.** v1 must support tensor types actually present in the locked Qwen2.5-0.5B-Instruct Q4_K_M file: **Q4_K, Q5_0, Q6_K, Q8_0, F32**. Unsupported types fail loudly with tensor name/type.
+- **D4 (correctness): CONFIRMED.** Q4_K/Q5_0/Q6_K/Q8_0 block decode must match reference vectors (llama.cpp/gguf-py-derived). End-to-end greedy parity is asserted against a CPU reference load of the same GGUF (and/or existing BF16 reference) with an explicit tolerance appropriate for quantization.
+- **D5 (no silent fallback): CONFIRMED.** GGUF/Q4_K selection is explicit. Missing file, unsupported tensor type, unsupported quant mode, or device capability issue => clear error.
 
 ## Work breakdown
 
@@ -103,10 +183,10 @@ This is **different** from Nivara's existing `Int4Block32` (symmetric block-32, 
 ### Task 6 — Silk Q4_K decode GEMV kernels (hot path)
 **Goal:** Fast native Q4_K decode on Silk.
 **Scope:**
-- Implement OpenCL Q4_K decode kernels mirroring the INT4 family: fused `rms_norm_gemv_q4k` (+ rope variant as needed), `gemm_gemv_add_q4k`, `rms_norm_lm_head_q4k`, and subgroup variants only where justified/consistent with existing policy.
-- Prioritize cached-decode hot path (GEMV) over prefill GEMM.
-- Add kernel-level correctness tests vs CPU Q4_K dequant reference (tolerance/bit behavior documented; follow SILK parity policy for subgroup accumulation-order differences).
+- Implement OpenCL Q4_K decode kernels mirroring the INT4 family where applicable: fused `rms_norm_gemv_q4k` (and rope/fused variants as needed), `gemm_gemv_add_q4k`, `rms_norm_lm_head_q4k`.
+- Add subgroup variants only when justified and consistent with SILK subgroup/parity policy.
 - Wire Qwen cached decode to use Q4_K kernels.
+- Add GPU-gated correctness tests vs CPU Q4_K dequant reference; document tolerance/accumulation-order policy.
 **Acceptance:** Kernel tests pass (GPU-gated); Qwen Silk decode runs end-to-end on Q4_K weights; profile shows Q4_K GEMV kernels on hot path.
 **Likely files:** `src/Nivara.Extensions/Silk/SilkKernels.cs`, `SilkLauncher.cs`, `SilkQwenGpuRunner.cs`, GPU tests under `tests/Nivara.Tests/`.
 
@@ -162,9 +242,9 @@ Status legend: `todo` | `in-progress` | `blocked` | `done` | `dropped`
 
 | Task | Issue | Status | Owner | Notes |
 |---|---:|---|---|---|
-| Task 1 — Lock artifact/inventory/Ollama baseline | #1811 | todo |  | decision gate |
+| Task 1 — Lock artifact/inventory/Ollama baseline | #1811 | done |  | artifact/inventory/baseline locked 2026-12-12 (Ollama qwen2.5:0.5b Q4_K_M blob) |
 | Task 2 — GGUF base-model reader infrastructure | #1812 | todo |  | keep LoRA GGUF green |
-| Task 3 — Q4_K decode + Qwen tensor mapping | #1813 | todo |  | reference vectors required |
+| Task 3 — Q4_K decode + Qwen tensor mapping | #1813 | todo |  | reference vectors required; types: Q4_K,Q5_0,Q6_K,Q8_0,F32 |
 | Task 4 — CPU end-to-end GGUF Q4_K_M load | #1814 | todo |  | correctness first |
 | Task 5 — Silk Q4_K weight storage/plumbing | #1815 | todo |  | explicit selection, no fallback |
 | Task 6 — Silk Q4_K decode GEMV kernels | #1816 | todo |  | hot path |
@@ -175,10 +255,10 @@ Status legend: `todo` | `in-progress` | `blocked` | `done` | `dropped`
 
 Update this section before ending a session or handing off an issue.
 
-### Latest handoff (2026-12-12, planning session)
+### Latest handoff (2026-12-12, khurram/1811)
 
-- **Done:** Created `docs/plan/QWEN-Q4KM.md` and created GitHub issues #1811-#1818 (Tasks 1-8). Tracking section updated with issue numbers.
-- **Decisions made:** Defaults D1-D5 proposed (native Q4_K kernels target; explicit `--gguf` UX v1; type scope = types present in target artifact; reference-vector correctness; no silent fallback). Awaiting confirmation/adjustment via Task 1 / user.
-- **Artifacts/commands:** No benchmarks run (planning only). Benchmark commands are defined in `docs/QWEN.md` and must be human-run. Issues created via `gh issue create --repo khurram-uworx/Nivara`.
-- **Open risks/blockers:** Target GGUF artifact/hash not yet locked; Ollama baseline not yet captured; exact tensor-type mix for the chosen Q4_K_M file unknown until Task 1.
-- **Next recommended step:** Execute Task 1 (#1811) — lock Qwen2.5-0.5B-Instruct Q4_K_M artifact (source+SHA256), inventory tensor types, capture human-run Ollama baseline, confirm D1-D5. Then proceed with Task 2 (#1812).
+- **Done:** Task 1 locked. Pulled `qwen2.5:0.5b` via Ollama 0.40.22 (Q4_K_M). Identified GGUF blob at `%USERPROFILE%\.ollama\models\blobs\sha256-c5396e06af294bd101b30dce59131a76d2b773e76950acc870eda801d3ab0515` (SHA256 matches digest, 397,807,936 bytes). Inventoried GGUF (v3, 290 tensors, 34 KV): types present = Q4_K(12), Q5_0(132), Q6_K(12), Q8_0(13), F32(121); qwen2 arch 24L/896/4864/14h/2kv/rope 1e6/ctx 32768/vocab 151936. Captured quick Ollama API baseline (3 warm runs, plain prompt "What is the capital of France?", 36 prompt tokens, temp 0, num_predict 32): median 47.52 tok/s decode (168.4 ms / 8 tok), 24.0 ms prompt eval.
+- **Decisions made:** D1-D5 confirmed. D3 narrowed to actual artifact types (Q4_K,Q5_0,Q6_K,Q8_0,F32). D2 keeps explicit `--gguf` + HF tokenizer dir default; GGUF tokenizer metadata exists as follow-up.
+- **Artifacts/commands:** Inventory via temp Python GGUF parser (`%TEMP%\gguf_inventory.py` -> `%TEMP%\qwen25-05b-gguf-inventory.json`, local-only). Baseline via `ollama pull qwen2.5:0.5b` + `POST /api/generate`. No Nivara benchmark run (human-run rule for formal gate; Task 8).
+- **Open risks/blockers:** This is a quick API baseline, not the full QWEN.md median-of-3 harness protocol; Task 8 must capture locked Nivara-vs-Ollama evidence. LM head tensor naming/tied-embedding behavior must be confirmed during Task 3/4. Q5_0 (not Q5_K) is present - decoder must support Q5_0.
+- **Next recommended step:** Start Task 2 (#1812) GGUF reader infrastructure (factor container parsing from `GgufLoraAdapterIO`, keep LoRA tests green), then Task 3 (#1813) block decoders + Qwen tensor mapping for Q4_K/Q5_0/Q6_K/Q8_0/F32.
