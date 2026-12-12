@@ -20,7 +20,6 @@ public sealed record SystemOnePhaseTimings(
 
 /// <summary>
 /// In-process MEAI <see cref="IDecisionClient"/> backed by Nivara's Laya model.
-/// Replaces the previous TypeSafeAI <c>ITypeSafeClient</c> wrapper.
 /// </summary>
 public sealed class NivaraLayaDecisionClient : IDecisionClient
 {

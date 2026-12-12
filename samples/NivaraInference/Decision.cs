@@ -9,7 +9,7 @@ namespace NivaraInference;
 /// <see cref="IDecisionClient"/> (MEAI001). Remote Ollaya/Ollama SystemOne endpoints are still
 /// supported via HTTP through a small raw client (kept for continuity).
 /// </summary>
-public static class TypeSafe
+public static class Decision
 {
     private sealed record Engine(string Name, string Url, string Model, bool InProcess = false);
 
@@ -222,7 +222,7 @@ public static class TypeSafe
     }
 
     /// <summary>
-    /// <c>typesafe nivara verify</c>: compares the in-process client against an HTTP engine
+    /// <c>decision nivara verify</c>: compares the in-process client against an HTTP engine
     /// (default Ollaya, overridable with <c>--url</c>) on every news item and question.
     /// </summary>
     public static async Task<int> Verify(string engine, string? urlOverride, string? modelOverride, string precision = "native")

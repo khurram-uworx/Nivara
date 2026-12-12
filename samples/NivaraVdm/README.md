@@ -102,7 +102,7 @@ flowchart LR
 | `NivaraFrame` / `NivaraColumn<T>` | `OutcomeStore` | Evidence table / per-option reduction container |
 | `ReverseGradTensor<T>` / `GradientUtils.Grad()` | `VdmLinearChoiceHead` | Manual AutoDiff training scope |
 | `Linear<float>` / `CrossEntropyLoss<float>` / `Adam<float>` | `VdmLinearChoiceHead` | Linear choice head training (frozen reader) |
-| SystemOne-shaped JSON | `Program.cs` | Hand-rolled decision endpoint (no TypeSafeAI SDK) |
+| SystemOne-shaped JSON | `Program.cs` | Hand-rolled decision endpoint |
 
 ## Files
 
@@ -157,7 +157,7 @@ python vdm_compare.py benchmark --warmup 3 --iters 10
 - Embedder selection is required (`--embedder minilm|embeddinggemma2|hash`). `hash` is deterministic/no-weights and not semantic; use MiniLM or EmbeddingGemma-2 for semantic quality.
 - EmbeddingGemma-2 and MiniLM require local model weights (`--model-dir` or the default `samples/data/<model>` location); missing weights fail loudly (no silent fallback).
 - EmbeddingGemma-2 Silk path is hybrid/correctness-first (pooled 768-dim vector). CPU-glue decision (#1736): embedding lookup + embed scale and final L2 normalization intentionally CPU-side; RoPE cos/sin tables CPU-built once at init and cached on device. Real-checkpoint CPU↔Silk parity/perf is recorded in `release/vCurrent/embeddinggemma2-inference.md` (#1703, device-specific, staged; promote to versioned `release/vX.Y.Z/` at release cut). No automated CLI end-to-end parity smoke (manual-only; requires local checkpoint + OpenCL device).
-- The TypeSafe endpoint serves `choice` questions only. `noul`, `score`, and nearest-outcome evidence are not returned in the HTTP response (nearest-outcome evidence is printed by the demo path).
+- The Decision endpoint serves `choice` questions only. `noul`, `score`, and nearest-outcome evidence are not returned in the HTTP response (nearest-outcome evidence is printed by the demo path).
 - There is no endpoint-mapping test for the sample HTTP surface.
 - Nearest-outcome uses MEVD search then in-memory per-option reduction (portable); production should use MEVD pre-filtering and a real connector.
 - Head is a linear choice family (no temperature calibration / no residual none-logit beyond explicit none option). Probabilities are not certified calibrated.

@@ -15,10 +15,10 @@ confidence for each, rather than free-form text. In .NET this maps to Microsoft.
 plays for text models. (The same problem space is also served by the TypeSafe "System One" wire
 protocol and Azure OpenAI Decisions.)
 
-The engines, the `typesafe` demo's command line, and how to time one engine against another are in
+The engines, the `decision` demo's command line, and how to time one engine against another are in
 [docs/DECISION-MODELS.md](DECISION-MODELS.md).
 
-The sample exposes Laya in-process through the `typesafe nivara` engine (see
+The sample exposes Laya in-process through the `decision nivara` engine (see
 [docs/DECISION-MODELS.md](DECISION-MODELS.md)): `NivaraLayaDecisionClient` implements
 `IDecisionClient` and reuses `LayaPromptBuilder`, `SilkLayaSession`/`ILayaGpuSession`, and
 `LayaCalibration` instead of an HTTP hop.

@@ -53,8 +53,8 @@ dotnet run --project samples/NivaraInference -c Release -- modernbert           
 dotnet run --project samples/NivaraInference -c Release -- laya                 # decision head over the fixture questions (CPU reference)
 
 # MEAI decision-model demo — nivara in-process (Laya); ollaya/ollama via SystemOne HTTP
-dotnet run --project samples/NivaraInference -c Release -- typesafe nivara       # in-process Laya (MEAI IDecisionClient)
-dotnet run --project samples/NivaraInference -c Release -- typesafe ollama      # Ollama (tev1:0.8b) via SystemOne HTTP
+dotnet run --project samples/NivaraInference -c Release -- decision nivara       # in-process Laya (MEAI IDecisionClient)
+dotnet run --project samples/NivaraInference -c Release -- decision ollama      # Ollama (tev1:0.8b) via SystemOne HTTP
 
 # Benchmark (10 passes each)
 dotnet run --project samples/NivaraInference -c Release -- mobilenet_v2 benchmark
@@ -158,11 +158,11 @@ Bad gears knock: impossible/unsound configs fail loudly and specifically (no sil
 invisible fallback, no helpful dtype swap). `--flash-decode-kv-chunk` requires explicit
 `--flash-decode on|off`; setting a chunk while off is rejected as silent ignore.
 
-## MEAI decision-model demo (`typesafe`)
+## MEAI decision-model demo (`decision`)
 
-`typesafe` is a MEAI `IDecisionClient` demo. The `nivara` engine runs Laya in-process via
+`decision` is a MEAI `IDecisionClient` demo. The `nivara` engine runs Laya in-process via
 `NivaraLayaDecisionClient` (MEAI001). The `ollaya`/`ollama` engines call a remote SystemOne
-(`POST /v1/systemone`) endpoint through a small HTTP `IDecisionClient` adapter (no TypeSafeAI SDK).
+(`POST /v1/systemone`) endpoint through a small HTTP `IDecisionClient` adapter.
 
 | Engine | Default URL | Default model | How to select |
 |--------|-------------|---------------|---------------|
@@ -171,12 +171,12 @@ invisible fallback, no helpful dtype swap). `--flash-decode-kv-chunk` requires e
 | Nivara (in-process) | n/a | `convaiinnovations/laya` | `nivara` |
 
 ```bash
-dotnet run --project samples/NivaraInference -c Release -- typesafe nivara                     # in-process Laya (MEAI)
-dotnet run --project samples/NivaraInference -c Release -- typesafe ollama                     # Ollama, tev1:0.8b (SystemOne HTTP)
-dotnet run --project samples/NivaraInference -c Release -- typesafe ollama --model tev1:0.8b   # model made explicit
-dotnet run --project samples/NivaraInference -c Release -- typesafe nivara benchmark           # time in-process
-dotnet run --project samples/NivaraInference -c Release -- typesafe ollama benchmark
-dotnet run --project samples/NivaraInference -c Release -- typesafe benchmark --warmup 2 --iters 10  # more samples (#676)
+dotnet run --project samples/NivaraInference -c Release -- decision nivara                     # in-process Laya (MEAI)
+dotnet run --project samples/NivaraInference -c Release -- decision ollama                     # Ollama, tev1:0.8b (SystemOne HTTP)
+dotnet run --project samples/NivaraInference -c Release -- decision ollama --model tev1:0.8b   # model made explicit
+dotnet run --project samples/NivaraInference -c Release -- decision nivara benchmark           # time in-process
+dotnet run --project samples/NivaraInference -c Release -- decision ollama benchmark
+dotnet run --project samples/NivaraInference -c Release -- decision benchmark --warmup 2 --iters 10  # more samples (#676)
 ```
 
 It sends six AI/ML news headlines through one typed MEAI question set — a category choice, binary
@@ -184,11 +184,11 @@ It sends six AI/ML news headlines through one typed MEAI question set — a cate
 non-zero when every assessment failed.
 `--url` and `--model` apply to remote engines; `--precision` applies to `nivara`.
 
-`--warmup N` and `--iters N` on `typesafe benchmark` raise the sample count above the default
+`--warmup N` and `--iters N` on `decision benchmark` raise the sample count above the default
 1 warmup + 3 timed passes (the defaults are unchanged); `--seq` remains `modernbert benchmark`-only,
 since it names a sequence shape, not a sample count.
 
-The engines, what a decision model is, `typesafe benchmark`'s protocol and its measured numbers
+The engines, what a decision model is, `decision benchmark`'s protocol and its measured numbers
 are in **[docs/DECISION-MODELS.md](../../docs/DECISION-MODELS.md)**.
 
 ## Usage
@@ -391,9 +391,9 @@ This matrix is the single source of truth for `NivaraInference` CLI knob support
 | benchmark | CPU | OK | reject (no narrow path for this model/mode/device) | reject (no narrow path for this model/mode/device) | reject (native only for smollm/qwen/laya) |
 | benchmark | Silk (`--silk`) | OK | reject (no narrow path for this model/mode/device) | reject (Silk fp16 not supported for this model) | reject (native only for smollm/qwen/laya) |
 
-#### typesafe (HTTP / in-process demo)
+#### decision (HTTP / in-process demo)
 
-`typesafe` is a decision-model client (`ollama`/`ollaya` over HTTP, or `nivara` in-process). The in-process `nivara` engine honours `--precision f32|bf16|fp16|native` (default: native F16 storage / F32 compute, same Laya contract); HTTP engines reject `--precision`. It does not use the `--silk`/`--blas` weight-backed matrix; see CLI help and `docs/DECISION-MODELS.md`.
+`decision` is a decision-model client (`ollama`/`ollaya` over HTTP, or `nivara` in-process). The in-process `nivara` engine honours `--precision f32|bf16|fp16|native` (default: native F16 storage / F32 compute, same Laya contract); HTTP engines reject `--precision`. It does not use the `--silk`/`--blas` weight-backed matrix; see CLI help and `docs/DECISION-MODELS.md`.
 
 #### LoRA adapter knobs (smollm / qwen)
 
@@ -611,13 +611,13 @@ See `RELEASING.md` and `release/README.md`.
 
 ## MEAI decision (in-process, Laya)
 
-`typesafe nivara` answers the same news question set as the remote engines, but runs the Laya head
+`decision nivara` answers the same news question set as the remote engines, but runs the Laya head
 in-process via `NivaraLayaDecisionClient : IDecisionClient` (MEAI001).
 
 ```powershell
-dotnet run --project samples/NivaraInference -c Release -- typesafe nivara                     # native F16 storage / F32 compute (default)
-dotnet run --project samples/NivaraInference -c Release -- typesafe nivara --precision f32      # F32
-dotnet run --project samples/NivaraInference -c Release -- typesafe nivara benchmark
+dotnet run --project samples/NivaraInference -c Release -- decision nivara                     # native F16 storage / F32 compute (default)
+dotnet run --project samples/NivaraInference -c Release -- decision nivara --precision f32      # F32
+dotnet run --project samples/NivaraInference -c Release -- decision nivara benchmark
 ```
 
 ## EmbeddingGemma-2 (reference, #1696)

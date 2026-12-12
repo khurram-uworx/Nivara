@@ -6,9 +6,8 @@ using System.Text.Json.Nodes;
 namespace NivaraInference;
 
 /// <summary>
-/// Minimal MEAI <see cref="IDecisionClient"/> over the TypeSafe SystemOne HTTP wire protocol
-/// (<c>POST /v1/systemone</c>) used by Ollaya/Ollama decision-model engines. Keeps remote
-/// engine support without the TypeSafeAI SDK.
+/// Minimal MEAI <see cref="IDecisionClient"/> over the SystemOne HTTP wire protocol
+/// (<c>POST /v1/systemone</c>) used by Ollaya/Ollama decision-model engines.
 /// </summary>
 sealed class SystemOneHttpDecisionClient : IDecisionClient
 {

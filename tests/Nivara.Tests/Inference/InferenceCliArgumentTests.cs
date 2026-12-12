@@ -17,8 +17,8 @@ namespace Nivara.Tests.Inference;
 /// narrow <c>--precision</c> consumed by the selected run (#586), the strict <c>--simd-widen</c>
 /// scope (#591), the <c>native</c> precision's <c>smollm</c>/<c>qwen</c>/<c>laya</c> scope, and the
 /// <c>--plain</c>/<c>--text</c>/<c>--no-kv-cache</c>/<c>--synthetic-weights</c>
-/// scopes (#580), the real-weights <c>smollm --profile</c> reject (#1647), the <c>--flash-decode</c>/<c>--flash-decode-kv-chunk</c> value/scope/silent-ignore rejects (#1497), the <c>--blas</c>/<c>--threads</c>/<c>--blas-threads</c> rejects (#1119), plus the <c>typesafe</c> surface (mode allow-list, GPU scope, explicit-precision-rejected-for-HTTP-engines,
-/// and the <c>--url</c>, <c>--model</c>, engine-positional and benchmark scope). The <c>typesafe</c>
+/// scopes (#580), the real-weights <c>smollm --profile</c> reject (#1647), the <c>--flash-decode</c>/<c>--flash-decode-kv-chunk</c> value/scope/silent-ignore rejects (#1497), the <c>--blas</c>/<c>--threads</c>/<c>--blas-threads</c> rejects (#1119), plus the <c>decision</c> surface (mode allow-list, GPU scope, explicit-precision-rejected-for-HTTP-engines,
+/// and the <c>--url</c>, <c>--model</c>, engine-positional and benchmark scope). The <c>decision</c>
 /// happy path is
 /// deliberately not gated: it needs a live decision-model server. #589 requires each reject to be
 /// observable before the first disk touch, so the ordering cases and the <c>qwen</c> happy paths use
@@ -106,16 +106,16 @@ public class InferenceCliArgumentTests
     public void SeqWarmupIters_OnNonModernBertModel_Rejected()
     {
         // --seq names a shape, so it stays modernbert-only; --warmup / --iters parameterize the
-        // sampling protocol, which #676 opened to 'typesafe benchmark' and f6874e61 opened to
+        // sampling protocol, which #676 opened to 'decision benchmark' and f6874e61 opened to
         // 'minilm benchmark' as well.
         AssertRejected(Run("minilm", "benchmark", "--seq", "128"),
             "--seq is an option of 'modernbert benchmark' only");
-        AssertRejected(Run("typesafe", "benchmark", "--seq", "128"),
+        AssertRejected(Run("decision", "benchmark", "--seq", "128"),
             "--seq is an option of 'modernbert benchmark' only");
     }
 
     /// <summary>
-    /// <c>typesafe benchmark</c> and <c>minilm benchmark</c> take <c>--warmup</c>/<c>--iters</c>
+    /// <c>decision benchmark</c> and <c>minilm benchmark</c> take <c>--warmup</c>/<c>--iters</c>
     /// (#676 / f6874e61). The proof that they clear the scope guard is a rejection at the *next*
     /// guard — value validation, or the benchmark-mode gate — which runs before any model/HTTP
     /// dispatch.
@@ -125,10 +125,10 @@ public class InferenceCliArgumentTests
     {
         Assert.Multiple(() =>
         {
-            AssertRejected(Run("typesafe", "benchmark", "--warmup", "0"), "--warmup expects a positive integer");
-            AssertRejected(Run("typesafe", "benchmark", "--iters", "0"), "--iters expects a positive integer");
-            AssertRejected(Run("typesafe", "--warmup", "2"), "--warmup / --iters need the 'benchmark' mode; got 'typesafe'");
-            AssertRejected(Run("typesafe", "--iters", "2"), "--warmup / --iters need the 'benchmark' mode; got 'typesafe'");
+            AssertRejected(Run("decision", "benchmark", "--warmup", "0"), "--warmup expects a positive integer");
+            AssertRejected(Run("decision", "benchmark", "--iters", "0"), "--iters expects a positive integer");
+            AssertRejected(Run("decision", "--warmup", "2"), "--warmup / --iters need the 'benchmark' mode; got 'decision'");
+            AssertRejected(Run("decision", "--iters", "2"), "--warmup / --iters need the 'benchmark' mode; got 'decision'");
         });
     }
 
@@ -628,7 +628,7 @@ public class InferenceCliArgumentTests
 
 
     /// <summary>
-    /// The TypeSafe demo is a model key whose run is an HTTP client, not a checkpoint, so its
+    /// The Decision demo is a model key whose run is an HTTP client, not a checkpoint, so its
     /// dispatch sits before the model-file lookup. Each reject therefore has to name its own guard
     /// rather than fall through to "Model file not found". The happy path is deliberately absent:
     /// it needs a live decision engine, which a CI runner does not have — and neither does it
@@ -641,19 +641,19 @@ public class InferenceCliArgumentTests
     {
         Assert.Multiple(() =>
         {
-            AssertRejected(Run("typesafe", "predict"), "Unsupported mode 'predict' for 'typesafe'");
-            AssertRejected(Run("typesafe", "--silk"), "--silk is not supported for 'typesafe'");
+            AssertRejected(Run("decision", "predict"), "Unsupported mode 'predict' for 'decision'");
+            AssertRejected(Run("decision", "--silk"), "--silk is not supported for 'decision'");
             // HTTP engines do not load local weights; explicit --precision is rejected loudly (#1719).
-            AssertRejected(Run("typesafe", "--precision", "bf16"), "--precision is supported only for the in-process 'typesafe nivara' engine");
-            AssertRejected(Run("typesafe", "ollama", "--precision", "f32"), "--precision is supported only for the in-process 'typesafe nivara' engine");
-            AssertRejected(Run("typesafe", "ollaya", "--precision", "native"), "--precision is supported only for the in-process 'typesafe nivara' engine");
+            AssertRejected(Run("decision", "--precision", "bf16"), "--precision is supported only for the in-process 'decision nivara' engine");
+            AssertRejected(Run("decision", "ollama", "--precision", "f32"), "--precision is supported only for the in-process 'decision nivara' engine");
+            AssertRejected(Run("decision", "ollaya", "--precision", "native"), "--precision is supported only for the in-process 'decision nivara' engine");
         });
     }
 
     /// <summary>
-    /// <c>--url</c> points the <c>typesafe</c> demo at an engine and is read by no other run. Its
+    /// <c>--url</c> points the <c>decision</c> demo at an engine and is read by no other run. Its
     /// value is required — unlike an optional-value flag it can never be confused with the mode
-    /// that follows it, which is how a well-formed <c>typesafe ollama benchmark</c> used to be
+    /// that follows it, which is how a well-formed <c>decision ollama benchmark</c> used to be
     /// rejected as a bad URL.
     /// </summary>
     [Test]
@@ -661,14 +661,14 @@ public class InferenceCliArgumentTests
     {
         Assert.Multiple(() =>
         {
-            AssertRejected(Run("minilm", "--url", "http://localhost:11434"), "--url is a 'typesafe' option only");
-            AssertRejected(Run("typesafe", "--url"), "--url needs a value.");
-            AssertRejected(Run("typesafe", "--url", "not-a-url"), "--url expects an absolute http(s) URL");
+            AssertRejected(Run("minilm", "--url", "http://localhost:11434"), "--url is a 'decision' option only");
+            AssertRejected(Run("decision", "--url"), "--url needs a value.");
+            AssertRejected(Run("decision", "--url", "not-a-url"), "--url expects an absolute http(s) URL");
         });
     }
 
     /// <summary>
-    /// The first positional of a <c>typesafe</c> run is the engine when it names one, and the mode
+    /// The first positional of a <c>decision</c> run is the engine when it names one, and the mode
     /// otherwise; the two token sets are disjoint, which is what lets one slot hold both. Asserted
     /// through the allow-list rather than a connection attempt, so the gate needs no engine: an
     /// engine token that is not a mode still parses (no URL error), a second engine token is read
@@ -679,16 +679,16 @@ public class InferenceCliArgumentTests
     {
         Assert.Multiple(() =>
         {
-            AssertRejected(Run("typesafe", "bogus"), "Unsupported mode 'bogus' for 'typesafe'");
-            AssertRejected(Run("typesafe", "ollama", "bogus"), "Unsupported mode 'bogus' for 'typesafe'");
-            AssertRejected(Run("typesafe", "ollama", "ollaya"), "Unsupported mode 'ollaya' for 'typesafe'");
+            AssertRejected(Run("decision", "bogus"), "Unsupported mode 'bogus' for 'decision'");
+            AssertRejected(Run("decision", "ollama", "bogus"), "Unsupported mode 'bogus' for 'decision'");
+            AssertRejected(Run("decision", "ollama", "ollaya"), "Unsupported mode 'ollaya' for 'decision'");
             AssertRejected(Run("minilm", "ollama"), "Unsupported mode 'ollama' for 'minilm'");
         });
     }
 
     /// <summary>
     /// <c>--model</c> names the model to load on the selected decision-model server and is read only
-    /// by the <c>typesafe</c> run, so it is rejected elsewhere; the value is consumed even when it is
+    /// by the <c>decision</c> run, so it is rejected elsewhere; the value is consumed even when it is
     /// the last token, so it cannot fall through to the positional-mode branch and be read as a mode
     /// name. The happy path (an override that the live server accepts) is deliberately not gated: it
     /// needs a decision-model server, which a CI runner does not have.
@@ -698,9 +698,9 @@ public class InferenceCliArgumentTests
     {
         Assert.Multiple(() =>
         {
-            AssertRejected(Run("minilm", "--model", "laya:en"), "--model is a 'typesafe' option only");
-            AssertRejected(Run("typesafe", "--model"), "--model needs a value.");
-            AssertRejected(Run("typesafe", "--model", "   "), "--model expects a non-empty model name");
+            AssertRejected(Run("minilm", "--model", "laya:en"), "--model is a 'decision' option only");
+            AssertRejected(Run("decision", "--model"), "--model needs a value.");
+            AssertRejected(Run("decision", "--model", "   "), "--model expects a non-empty model name");
         });
     }
 
@@ -1030,14 +1030,14 @@ public class InferenceCliArgumentTests
     {
         Assert.Multiple(() =>
         {
-            AssertRejected(Run("typesafe", "ollama", "verify"), "'verify' requires the 'nivara' engine.");
-            AssertRejected(Run("typesafe", "nivara", "--url", "http://localhost:11435"),
+            AssertRejected(Run("decision", "ollama", "verify"), "'verify' requires the 'nivara' engine.");
+            AssertRejected(Run("decision", "nivara", "--url", "http://localhost:11435"),
                 "--url is not supported for the in-process 'nivara' engine.");
-            AssertRejected(Run("typesafe", "nivara", "--model", "tev1:0.8b"),
+            AssertRejected(Run("decision", "nivara", "--model", "tev1:0.8b"),
                 "--model must name 'convaiinnovations/laya' for the 'nivara' engine.");
-            AssertRejected(Run("typesafe", "nivara", "verify", "--model", "laya"),
-                "--model is not supported for 'typesafe nivara verify'.");
-            AssertRejected(Run("typesafe", "nivara", "bogus"), "Unsupported mode 'bogus' for 'typesafe'");
+            AssertRejected(Run("decision", "nivara", "verify", "--model", "laya"),
+                "--model is not supported for 'decision nivara verify'.");
+            AssertRejected(Run("decision", "nivara", "bogus"), "Unsupported mode 'bogus' for 'decision'");
         });
     }
 

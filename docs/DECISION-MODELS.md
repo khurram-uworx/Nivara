@@ -14,28 +14,28 @@ This is the same problem space as the TypeSafe "System One" wire protocol (`POST
 
 ## 2. Laya in Nivara: a typed decision head behind `IDecisionClient`
 
-Laya is the trained typed-head path in Nivara: a decision head on ModernBERT-large. The in-process engine is exposed as `NivaraLayaDecisionClient : IDecisionClient` (`samples/NivaraInference/NivaraLayaDecisionClient.cs`), mapping MEAI questions to Laya prompts and decoding Laya outputs back to MEAI decision answers. The `typesafe` demo in [`samples/NivaraInference`](../samples/NivaraInference/README.md) is the client.
+Laya is the trained typed-head path in Nivara: a decision head on ModernBERT-large. The in-process engine is exposed as `NivaraLayaDecisionClient : IDecisionClient` (`samples/NivaraInference/NivaraLayaDecisionClient.cs`), mapping MEAI questions to Laya prompts and decoding Laya outputs back to MEAI decision answers. The `decision` demo in [`samples/NivaraInference`](../samples/NivaraInference/README.md) is the client.
 
 ### The demo
 
 ```text
-NivaraInference typesafe [engine] [mode] [--url <url>] [--model <name>] [--precision f32|bf16|fp16|native]
+NivaraInference decision [engine] [mode] [--url <url>] [--model <name>] [--precision f32|bf16|fp16|native]
 ```
 
 `engine` may be `nivara` (in-process Silk, default model `convaiinnovations/laya`, native F16 by default). `mode` may be empty (news assessment), `benchmark`, or `verify` (verify currently applies to the in-process path noted in the sample). `--precision` applies only to the in-process `nivara` engine.
 
 ```bash
-dotnet run --project samples/NivaraInference -c Release -- typesafe nivara                     # in-process (native F16 storage / F32 compute)
-dotnet run --project samples/NivaraInference -c Release -- typesafe nivara --precision f32      # in-process F32
-dotnet run --project samples/NivaraInference -c Release -- typesafe nivara benchmark           # timed in-process assessments
+dotnet run --project samples/NivaraInference -c Release -- decision nivara                     # in-process (native F16 storage / F32 compute)
+dotnet run --project samples/NivaraInference -c Release -- decision nivara --precision f32      # in-process F32
+dotnet run --project samples/NivaraInference -c Release -- decision nivara benchmark           # timed in-process assessments
 ```
 
 The demo sends six AI/ML news headlines through one typed MEAI question set — a category choice, binary (yes/no) questions and score questions — and prints the answer and confidence for each.
 
-### Comparing engines: `typesafe benchmark`
+### Comparing engines: `decision benchmark`
 
 ```bash
-dotnet run --project samples/NivaraInference -c Release -- typesafe nivara benchmark
+dotnet run --project samples/NivaraInference -c Release -- decision nivara benchmark
 ```
 
 The protocol is the repo's existing one: **1 warmup + 3 timed passes per news item, median reported**, with a whole `GetDecisionAsync` request as the unit of work.
