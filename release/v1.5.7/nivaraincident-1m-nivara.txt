@@ -4,13 +4,13 @@ Dataset: samples\data\benchmark-1m
 === Benchmark: Nivara (5 iterations, median) ===
 
   Degradation Ordering:
-    Rows: 666,660 returned
-    Diagnostics: 840,000 read, 6 cols, 1064.9ms exec, 364.50 MB allocated
-    GC peak: 365.46 MB
-    Median: 1523.0 ms  (666,660 rows)
+    Rows: 666,665 returned
+    Diagnostics: 840,000 read, 6 cols, 1086.5ms exec, 374.41 MB allocated
+    GC peak: 375.36 MB
+    Median: 791.7 ms  (666,665 rows)
 
-  Deployment Correlation    1778.1 ms  (666,660 rows)
-  Saturation Ordering          1.3 ms  (0 rows)
-  Regional Partitioning     2768.6 ms  (10 rows)
-  Grouped Aggregation       1307.7 ms  (8 rows)
-  Typed LINQ Grouped Agg    2537.8 ms  (8 rows)
+  Deployment Correlation     805.5 ms  (666,665 rows)
+  Saturation Ordering         31.4 ms  (8 rows)
+  Regional Partitioning     1094.3 ms  (10 rows)
+  Grouped Aggregation        596.2 ms  (8 rows)
+  Typed LINQ Grouped Agg     992.4 ms  (8 rows)

@@ -379,14 +379,14 @@ python benchmark.py --dataset ../../../samples/data/benchmark-1m
 
 | Analysis | Nivara (C#) | Polars (Python) | Ratio |
 |----------|-------------|-----------------|-------|
-| Degradation Ordering | 1523.0 ms | 40.4 ms | ~37.7x |
-| Deployment Correlation | 1778.1 ms | 61.8 ms | ~28.8x |
-| Saturation Ordering | 1.3 ms | 3.2 ms | ~0.41x |
-| Regional Partitioning | 2768.6 ms | 44.2 ms | ~62.6x |
-| Grouped Aggregation | 1307.7 ms | 14.7 ms | ~89.0x |
-| **Total** | **7378.7 ms** | **164.8 ms** | **~44.8x** |
+| Degradation Ordering | 791.7 ms | 37.7 ms | ~21.0x |
+| Deployment Correlation | 805.5 ms | 64.3 ms | ~12.5x |
+| Saturation Ordering | 31.4 ms | 7.7 ms | ~4.1x |
+| Regional Partitioning | 1094.3 ms | 45.4 ms | ~24.1x |
+| Grouped Aggregation | 596.2 ms | 15.2 ms | ~39.2x |
+| **Total** | **3319.1 ms** | **170.7 ms** | **~19.4x** |
 
-*Recorded 2026-12-03 - Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Polars 1.43.2, 1M records, scenario A (5 iterations, median). Same-session Nivara/Polars capture. Source: `release/v1.5.5/nivaraincident-1m-nivara.txt`, `release/v1.5.5/nivaraincident-1m-polars.txt`.*
+*Recorded 2026-12-12 - Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Polars 1.43.2, 1M records, scenario A (5 iterations, median). Sequential same-machine captures (Nivara and Polars run separately, same session). Source: `release/v1.5.7/nivaraincident-1m-nivara.txt`, `release/v1.5.7/nivaraincident-1m-polars.txt`.*
 
 This table covers the five analyses that were benchmarked on that date. `analyze` now also runs a
 sixth — the typed LINQ grouped aggregation — which is **not** in this table: `Python/benchmark.py`

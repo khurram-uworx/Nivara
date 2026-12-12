@@ -4,7 +4,7 @@
   "target_version": "1.5.7",
   "from": "E:\\khurram-uworx\\Nivara\\release\\vCurrent",
   "baseline": "E:\\khurram-uworx\\Nivara\\release\\v1.5.5",
-  "created_utc": "2026-12-12T08:56:41.858445+00:00",
+  "created_utc": "2026-12-12T13:56:41.858445+05:00",
   "host": "Thinkpad",
   "required_legs": [
     "core",
@@ -177,9 +177,12 @@
     }
   },
   "totals": {
-    "fresh": 7,
-    "carried": 2,
+    "fresh": 10,
+    "carried": 0,
     "missing": 0,
-    "waived_missing": 1
-  }
+    "waived_missing": 0
+  },
+  "notes": [
+    "Promoted fresh sequential numbers from release/vCurrent on 2026-12-12 (same v1.5.7 shipped code). Replaces waived/carried entries for pytorch-refs and incident-1m legs. distilbert_sst cpu/silk/blas captured separately as nivarainference-sst-*.txt."
+  ]
 }
