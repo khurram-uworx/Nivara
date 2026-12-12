@@ -1,5 +1,4 @@
 using Nivara.Expressions;
-using Nivara.Operations;
 using NUnit.Framework;
 
 namespace Nivara.Tests.Expressions;

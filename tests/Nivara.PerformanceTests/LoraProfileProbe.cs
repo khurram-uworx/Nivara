@@ -1,7 +1,6 @@
 using Nivara.Samples;
 using Nivara.Silk;
 using NivaraInference;
-using System.Runtime.InteropServices;
 
 namespace Nivara.PerformanceTests;
 

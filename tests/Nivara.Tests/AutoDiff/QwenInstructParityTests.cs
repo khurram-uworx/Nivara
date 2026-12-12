@@ -1,9 +1,9 @@
 using Nivara.AI;
 using Nivara.AutoDiff;
+using Nivara.AutoDiff.Nn;
 using Nivara.Samples;
 using NUnit.Framework;
 using System.Buffers.Binary;
-using Nivara.AutoDiff.Nn;
 
 namespace Nivara.Tests.AutoDiff;
 

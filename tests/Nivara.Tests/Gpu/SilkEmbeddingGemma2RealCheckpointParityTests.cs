@@ -1,7 +1,7 @@
-using System.Security.Cryptography;
 using Nivara.AI;
 using Nivara.Silk;
 using NUnit.Framework;
+using System.Security.Cryptography;
 
 namespace Nivara.Tests.Gpu;
 

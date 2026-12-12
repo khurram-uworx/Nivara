@@ -1,7 +1,6 @@
-using Nivara.Samples;
+using Nivara.AutoDiff.Nn;
 using NivaraFineTuning;
 using NUnit.Framework;
-using Nivara.AutoDiff.Nn;
 
 namespace Nivara.Tests.FineTuning;
 

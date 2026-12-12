@@ -3,7 +3,6 @@ using Nivara.Execution;
 using Nivara.Helpers;
 using Nivara.Query;
 using System.Collections.Concurrent;
-using System.Numerics;
 using System.Reflection;
 
 namespace Nivara.Operations;

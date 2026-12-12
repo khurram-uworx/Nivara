@@ -1,11 +1,11 @@
 using Microsoft.Extensions.AI;
 using Nivara.AI;
+using Nivara.AutoDiff.Nn;
 using Nivara.Samples;
 using Nivara.Samples.Chat.Helpers;
 using Nivara.Silk;
 using System.Diagnostics;
 using System.Numerics;
-using Nivara.AutoDiff.Nn;
 
 namespace NivaraChat.SmolLM;
 

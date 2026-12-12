@@ -1,9 +1,9 @@
 using Microsoft.Extensions.AI;
 using Nivara.AI;
 using Nivara.AutoDiff;
+using Nivara.AutoDiff.Nn;
 using Nivara.Samples.Chat.Shared;
 using System.Numerics;
-using Nivara.AutoDiff.Nn;
 
 namespace Nivara.Samples.Chat.Qwen;
 

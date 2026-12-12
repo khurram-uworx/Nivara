@@ -1,9 +1,7 @@
 using Nivara.AI;
 using Nivara.AutoDiff;
-using Nivara.AutoDiff.Operations;
-using Nivara.Samples;
-using NUnit.Framework;
 using Nivara.AutoDiff.Nn;
+using NUnit.Framework;
 
 namespace Nivara.Tests.NivaraChat;
 

@@ -1,8 +1,8 @@
 using Microsoft.Extensions.AI;
 using Nivara.AI;
+using Nivara.AutoDiff.Nn;
 using Nivara.Samples;
 using System.Numerics;
-using Nivara.AutoDiff.Nn;
 
 namespace NivaraFineTuning;
 

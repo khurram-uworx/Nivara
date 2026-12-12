@@ -7,7 +7,6 @@ using Nivara.Execution;
 using Nivara.Expressions;
 using Nivara.Operations;
 using Nivara.Query;
-using Nivara.Samples;
 using Nivara.Storage;
 using Nivara.Tensors;
 using System.Diagnostics;

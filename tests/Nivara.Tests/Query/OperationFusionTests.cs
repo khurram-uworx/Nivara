@@ -1,6 +1,6 @@
 using Nivara.Expressions;
-using Nivara.Optimization;
 using Nivara.Operations;
+using Nivara.Optimization;
 using Nivara.Query;
 using NUnit.Framework;
 

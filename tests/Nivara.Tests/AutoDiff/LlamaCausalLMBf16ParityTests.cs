@@ -1,9 +1,8 @@
 using Nivara.AutoDiff;
+using Nivara.AutoDiff.Nn;
 using Nivara.AutoDiff.Utilities;
-using Nivara.Samples;
 using NUnit.Framework;
 using System.Numerics;
-using Nivara.AutoDiff.Nn;
 
 namespace Nivara.Tests.AutoDiff;
 

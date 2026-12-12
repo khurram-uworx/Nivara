@@ -1,5 +1,4 @@
 using Nivara.AutoDiff.Nn;
-using System.Runtime.InteropServices;
 
 namespace Nivara.Silk;
 

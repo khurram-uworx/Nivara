@@ -1,4 +1,5 @@
 using Nivara.AI;
+using Nivara.AutoDiff.Nn;
 using Nivara.AutoDiff.Nn.Functional;
 using Nivara.AutoDiff.Utilities;
 using Nivara.Samples;
@@ -6,7 +7,6 @@ using Nivara.Silk;
 using NUnit.Framework;
 using System.Collections;
 using System.Reflection;
-using Nivara.AutoDiff.Nn;
 
 namespace Nivara.Tests.Gpu;
 

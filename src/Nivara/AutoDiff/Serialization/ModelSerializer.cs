@@ -1,9 +1,7 @@
 using Nivara.AutoDiff.Nn;
 using Nivara.AutoDiff.Training;
-using Nivara.IO;
 using System.IO.Compression;
 using System.Numerics;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Nivara.AutoDiff.Serialization;
