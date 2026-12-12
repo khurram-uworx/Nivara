@@ -11,14 +11,17 @@ Issue #1827: GGUF+Silk end-to-end decode on locked Qwen2.5 0.5B Q4_K_M artifact 
 - Prime suspect: OpenCL plain `char` signedness is implementation-defined. `read_q8_0` uses `(int)((char)w[boff + 2u + within])` and `read_q6_k` uses `(float)((char)w[boff + 192u + g])`. If `char` is unsigned on Intel OpenCL compiler, signed Q8_0 quants / Q6_K scales are corrupted. Q8_0 is token_embd (tied LM head) in locked artifact -> corrupted LM head explains gibberish. Q4_K helper has no char cast (matches passing parity test).
 - Q5_0/Q4_K helpers use bit math only.
 
+## Root cause (confirmed)
+
+1. **GGUF prefill used F32 LM head with null weight handle.** `SilkQwenGpuRunner` GGUF ctor sets `tokEmbTransposed = 0` when embedding is quantized (Q8_0 in locked artifact) and expects `RmsNormLmHeadQuant` via `tokEmbQuantBuf`. `ForwardCached` handled this, but `ForwardPrefillArgmax`/`Forward`/prefill paths called `RmsNormLmHead(... tokEmbTransposed ...)` unconditionally, producing garbage first-token logits and a poisoned KV cache. Fixed by making `RmsNormLmHead` dispatch to quantized LM head when `q4kWeights && tokEmbQuantBuf != 0`.
+2. **OpenCL `char` signedness (defensive correctness fix).** `read_q8_0`/`read_q6_k` used `(char)` casts for signed GGUF bytes; OpenCL `char` signedness is implementation-defined. Replaced with explicit sign-extension. GPU-gated Q8_0/Q6_K parity tests pass after fix.
+
 ## Planned changes
 
-1. **Fix OpenCL signedness** in `SilkKernels.cs`:
-   - Q8_0: sign-extend byte explicitly (`int q = (int)w[idx]; q = (q & 0x80) != 0 ? q - 256 : q;`).
-   - Q6_K: same for scale byte.
-2. **Add GPU-gated parity tests** in `tests/Nivara.Tests/AutoDiff/SilkQwenGgufQ4KPlumbingTests.cs` for Q5_0, Q6_K, Q8_0 GEMV kernels vs CPU `GgufTensorDecoder` reference (skips when no OpenCL). Covers acceptance criterion.
-3. **Run targeted tests** and real OpenCL GGUF+Silk command on locked artifact.
-4. **If still broken**, bisect: compare first-token/prefill logits against CPU GGUF path; add/inspect parity for the failing type.
+1. **Fix OpenCL signedness** in `SilkKernels.cs` (done).
+2. **Add GPU-gated parity tests** for Q5_0, Q6_K, Q8_0 GEMV kernels vs CPU `GgufTensorDecoder` reference (done).
+3. **Fix GGUF prefill LM head dispatch** (done, root cause).
+4. **Run targeted tests** and real OpenCL GGUF+Silk command on locked artifact (done).
 
 ## Verification
 
@@ -44,6 +47,6 @@ Issue #1827: GGUF+Silk end-to-end decode on locked Qwen2.5 0.5B Q4_K_M artifact 
 
 ## GitHub issues log
 
-- [ ] #1827 — GGUF+Silk end-to-end gibberish on OpenCL (this task)
+- [x] #1827 — fixed (prefill LM head dispatch + Q8_0/Q6_K sign-extension); GPU parity + end-to-end verified
 
 Reminder: as each task executes, if deferred work or a concern is found outside this plan, create a GitHub issue immediately (`gh issue create --repo khurram-uworx/Nivara`) and record its number here.
