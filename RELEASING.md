@@ -200,6 +200,8 @@ kill them. The required procedure is:
 5. Parse the resulting files and update the README tables from them.
 6. Delete `release.cmd` before committing.
 
+**Run benchmarks sequentially (never in parallel).** Benchmark runs take considerable time and contend for CPU/GPU/memory; parallel invocations skew results and waste the runs. Run one benchmark command/leg at a time, in order, and only start the next after the previous completes. When using the canonical runner, run one runner invocation at a time; when capturing commands manually, do not launch multiple benchmark commands concurrently. If a leg fails, debug/fix and rerun that leg sequentially.
+
 **Runner smoke check (Windows, agent-run, required before benchmarks):** before launching the canonical runner or any recovery run, validate that `release/run-benchmarks.cmd` parses and its argument/help path executes. Run from the repo root on Windows:
 
 ```powershell
