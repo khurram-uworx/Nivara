@@ -430,6 +430,97 @@ public class GgufLoraAdapterIOTests
         }
     }
 
+    [Test]
+    public void Save_Q8_0_Fp16BlockScaleUnderflow_WarnsAndZeroesAffectedBlocks()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            const int dim = 32;
+            // A is representable (no warning). B is entirely tiny non-zero values whose per-block max
+            // underflows fp16 scale for Q8_0 (amax 1e-6 => d=amax/127 rounds to fp16 zero).
+            var a = MakeQuantValues(dim * dim, GgufLoraWeightDType.Q8_0);
+            var b = Enumerable.Repeat(1e-6f, dim * dim).ToArray();
+
+            var artifact = MakeSingleSlotArtifact(dim, dim, dim, a, b, alpha: 8f, baseModelId: "quant/model");
+            var path = Path.Combine(dir, "underflow-q8.gguf");
+            var warnings = new List<string>();
+
+            GgufLoraAdapterIO.Save(artifact, path, GgufLoraWeightDType.Q8_0, architecture: "llama", onWarning: warnings.Add);
+
+            Assert.That(warnings, Has.Count.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("blk.0.attn_q.weight.lora_b"));
+            Assert.That(warnings[0], Does.Contain("Q8_0"));
+            Assert.That(warnings[0], Does.Contain("32/32"));
+            Assert.That(warnings[0], Does.Contain("fp16 block scale underflowed to zero"));
+            Assert.That(warnings[0], Does.Contain("ggml-compatible"));
+
+            var loaded = GgufLoraAdapterIO.Load(path).Slots.Single();
+            // Underflowed blocks decode as zeros (ggml-compatible stored scale is fp16 zero).
+            Assert.That(loaded.B, Is.All.EqualTo(0f));
+
+            // Sanity: unaffected tensor had no underflow and preserved fixture values.
+            Assert.That(loaded.A, Is.EqualTo(artifact.Slots.Single().A));
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
+    [Test]
+    public void Save_Q4_0_Fp16BlockScaleUnderflow_WarnsAndZeroesAffectedBlocks()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            const int dim = 32;
+            // Q4_0 scale is max/-8: max magnitude 1e-7 underflows fp16.
+            var a = MakeQuantValues(dim * dim, GgufLoraWeightDType.Q4_0);
+            var b = Enumerable.Repeat(1e-7f, dim * dim).ToArray();
+
+            var artifact = MakeSingleSlotArtifact(dim, dim, dim, a, b, alpha: 8f, baseModelId: "quant/model");
+            var path = Path.Combine(dir, "underflow-q4.gguf");
+            var warnings = new List<string>();
+
+            GgufLoraAdapterIO.Save(artifact, path, GgufLoraWeightDType.Q4_0, architecture: "llama", onWarning: warnings.Add);
+
+            Assert.That(warnings, Has.Count.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("blk.0.attn_q.weight.lora_b"));
+            Assert.That(warnings[0], Does.Contain("Q4_0"));
+            Assert.That(warnings[0], Does.Contain("32/32"));
+            Assert.That(warnings[0], Does.Contain("fp16 block scale underflowed to zero"));
+
+            var loaded = GgufLoraAdapterIO.Load(path).Slots.Single();
+            Assert.That(loaded.B, Is.All.EqualTo(0f));
+            Assert.That(loaded.A, Is.EqualTo(artifact.Slots.Single().A));
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
+    [Test]
+    public void Save_Quantized_RepresentableValues_DoNotWarn()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var artifact = MakeQuantizableArtifact(GgufLoraWeightDType.Q8_0);
+            var path = Path.Combine(dir, "no-warn.gguf");
+            var warnings = new List<string>();
+
+            GgufLoraAdapterIO.Save(artifact, path, GgufLoraWeightDType.Q8_0, architecture: "llama", onWarning: warnings.Add);
+
+            Assert.That(warnings, Is.Empty);
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
     static LoraAdapterArtifact MakeArtifact()
     {
         var manifest = new LoraAdapterBundle

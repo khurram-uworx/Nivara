@@ -294,6 +294,11 @@ Nivara can import (and export) LoRA adapters stored as a GGUF file using the Lla
   float32 in the canonical artifact, and export quantizes float32 weights with the ggml reference
   quantizers, so a save/load cycle only round-trips exactly when the source values are representable
   in the format.
+- **fp16 block-scale underflow (ggml-compatible):** Q4_0/Q8_0 store the per-block scale as fp16. If a
+  non-zero block's scale rounds to fp16 zero (tiny LoRA deltas / very small per-block max), export stores
+  scale `0` and that block decodes as zeros — same as ggml. `GgufLoraAdapterIO.Save(..., onWarning: ...)`
+  can report affected tensors (`underflowBlocks/totalBlocks`); prefer `float32`/`float16`/`bf16` export or
+  ensure per-block maxima are representable when fidelity matters.
 
 **Orientation and metadata:**
 
