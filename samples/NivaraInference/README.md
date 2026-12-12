@@ -215,9 +215,11 @@ dotnet run --project samples/NivaraInference -- distilbert_sst
 dotnet run --project samples/NivaraInference -- smollm
 dotnet run --project samples/NivaraInference -- smollm --precision f32
 dotnet run --project samples/NivaraInference -- smollm --precision bf16
+dotnet run --project samples/NivaraInference -- smollm --adapter path/to/adapter.nva
 dotnet run --project samples/NivaraInference -- qwen tools
 dotnet run --project samples/NivaraInference -- qwen distill --teacher-examples 12
 dotnet run --project samples/NivaraInference -- qwen benchmark
+dotnet run --project samples/NivaraInference -- qwen --silk --merge-adapter path/to/peft-adapter-dir
 dotnet run --project samples/NivaraInference -- modernbert
 dotnet run --project samples/NivaraInference -- modernbert benchmark
 dotnet run --project samples/NivaraInference -- laya
@@ -233,6 +235,7 @@ particular:
 - Each model accepts a fixed mode set — `minilm` `benchmark`/`similarity`, `qwen` `tools`/`distill`/`benchmark`, and so on; a vision model also accepts the path of an existing image. Anything else (e.g. `minilm garbag`, `qwen garbag`) is rejected rather than falling through to the model's default runner.
 - `--precision f32|bf16|fp16|native` is an inference knob. `f32` is always accepted. For inference modes, narrow/native precision is accepted where the dispatch has a corresponding runner (text/vision model support varies by model, device, and mode). `qwen` supports `f32|bf16|native` for inference paths including `distill` teacher inference; `fp16` is rejected for Qwen (Half range/precision). Training showcases keep trained artifacts F32: `qwen distill` trains an F32 student/baseline, `modernbert train-head` trains an F32 head while honoring the selected precision/device for frozen encoder inference, and `laya train` is an F32 head-smoke demo with no encoder inference path. On Silk, `--precision fp16` is supported only where a native fp16 device path exists (minilm, distilbert, distilbert_sst, modernbert, laya, mobilenet_v2, resnet18). `native` is SmolLM/Qwen/Laya.
 - `--precision native` is the default for SmolLM, Qwen and Laya: storage stays the checkpoint's own narrow dtype (BF16 for SmolLM/Qwen, F16 for Laya) and compute is F32, so the widened weight array never exists at rest. It is rejected for every other model. `qwen distill` supports `f32|bf16|native` for teacher inference (the distilled student/baseline remain F32); `fp16` is rejected for Qwen. `smollm ab` rejects it because the A/B compares the scalar and widen kernels *within* one narrow dtype; use `--precision bf16` for that. `qwen --silk` with native runs the BF16 device path (BF16 storage / F32 compute, issue #1222); `laya --silk` with native runs the F16 device path (F16 storage / F32 compute, issue #1225); use `--precision f32` for the F32 device path.
+- `--adapter <path>` / `--merge-adapter <path>` are LoRA adapter inference knobs for `smollm` and `qwen` only (Llama-family; canonical `.nva`, PEFT adapter directory, or `.gguf` via `LoraAdapterIO.LoadAuto`; unsupported configs fail loudly). Supported modes: `smollm` default/`benchmark`/`generate`/`profile`; `qwen` default/`tools`/`benchmark`/`profile`/`--plain`. Rejected: other models, `smollm ab`, `--synthetic-weights`, and `qwen distill`. CPU apply/merge requires float compute (`--precision f32` or `native`); narrow bf16/fp16 compute on CPU is rejected. `--merge-adapter --silk` uses explicit CPU materialization (load+apply+merge on CPU, then run merged weights on Silk) — no runtime adapter buffers loaded into Silk and no silent CPU fallback during inference. If both flags are set, `--merge-adapter` wins (warning).
 
 ```bash
 dotnet run --project samples/NivaraInference -c Release -- minilm --precision bf16          # accepted (narrow runner)
@@ -251,7 +254,7 @@ This matrix is the single source of truth for `NivaraInference` CLI knob support
 - `OK` = accepted by the CLI and dispatched to the corresponding precision path (where implemented).
 - `reject (...)` = rejected before model load with a clear message (no silent widen/fallback).
 - `native` = checkpoint/storage dtype retained, compute in F32 where defined: SmolLM keeps BF16 weights with F32 compute (default); Qwen keeps BF16 weights with F32 compute (default); Laya keeps F16 weights with F32 compute (default). `native` is only for those three models.
-- ΓÇ£(default) modeΓÇ¥ means no mode token (for vision, a non-mode token may be an image path for the default inference path).
+- “(default) mode” means no mode token (for vision, a non-mode token may be an image path for the default inference path).
 - `compare`/`compare_diag` are compare modes where listed. `compare_diag` is F32-only across exposed cases.
 
 **Special cases (must read)**
@@ -392,6 +395,20 @@ This matrix is the single source of truth for `NivaraInference` CLI knob support
 #### typesafe (HTTP / in-process demo)
 
 `typesafe` is a decision-model client (`ollama`/`ollaya` over HTTP, or `nivara` in-process). The in-process `nivara` engine honours `--precision f32|bf16|fp16|native` (default: native F16 storage / F32 compute, same Laya contract); HTTP engines reject `--precision`. It does not use the `--silk`/`--blas` weight-backed matrix; see CLI help and `docs/DECISION-MODELS.md`.
+
+#### LoRA adapter knobs (smollm / qwen)
+
+`--adapter <path>` and `--merge-adapter <path>` are inference knobs for Llama-family `smollm` and `qwen` only (canonical `.nva`, PEFT adapter directory, or `.gguf`; unsupported configs fail loudly).
+
+| Model | Modes (CPU/Silk where supported) | `--adapter` | `--merge-adapter` | Notes |
+|---|---|---|---|---|
+| smollm | default, benchmark, generate, profile | OK | OK | Reject on `ab` and `--synthetic-weights`. CPU requires float compute (`f32`/`native`); bf16/fp16 compute rejected. |
+| smollm | ab, synthetic | reject | reject | Microbenchmark/synthetic path, no checkpoint-backed adapter application. |
+| qwen | default/tools, benchmark, profile, `--plain` | OK | OK | Reject on `distill` and `--synthetic-weights`. CPU requires float compute (`f32`/`native`). |
+| qwen | distill, synthetic | reject | reject | Distill teacher adaptation is out of scope; synthetic has no checkpoint base. |
+| other models | all | reject | reject | Llama-family only. |
+
+`--merge-adapter --silk` uses explicit CPU materialization (load+apply+merge on CPU, then run merged weights on Silk); no runtime adapter buffers are loaded into Silk and there is no silent CPU fallback during inference. If both flags are set, `--merge-adapter` wins (warning).
 <!-- nivara-inference-matrix:end -->
 
 ### Python (PyTorch reference)

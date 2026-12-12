@@ -46,12 +46,19 @@ internal static class QwenToolLoop
         bool useKvCache,
         string text,
         SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
-        int flashDecodeKvChunkSize = 256)
+        int flashDecodeKvChunkSize = 256,
+        string? adapterPath = null)
         where T : struct, IFloatingPointIeee754<T>
     {
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
 
         using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        if (!string.IsNullOrWhiteSpace(adapterPath))
+        {
+            Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
+            session.LoadAdapterBundle(adapterPath);
+            Console.WriteLine("  Adapter applied.");
+        }
 
         string userText = string.IsNullOrWhiteSpace(text) ? "What's the weather in Paris?" : text;
         string toolJson = QwenChatTemplate.ToolJson(

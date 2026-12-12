@@ -193,6 +193,10 @@ class Program
         bool forceSet = false;
         string text = "";
         bool textSet = false;
+        string? adapterPath = null;
+        bool adapterSet = false;
+        string? mergeAdapterPath = null;
+        bool mergeAdapterSet = false;
         string? seqArg = null;
         string? warmupArg = null;
         string? itersArg = null;
@@ -410,6 +414,28 @@ class Program
                 textSet = true;
                 i++;
             }
+            else if (args[i] == "--adapter")
+            {
+                if (i + 1 >= args.Length)
+                {
+                    Console.Error.WriteLine("--adapter needs a value (path to a .nva adapter, PEFT adapter directory, or .gguf).");
+                    return 1;
+                }
+                adapterPath = args[i + 1];
+                adapterSet = true;
+                i++;
+            }
+            else if (args[i] == "--merge-adapter")
+            {
+                if (i + 1 >= args.Length)
+                {
+                    Console.Error.WriteLine("--merge-adapter needs a value (path to a .nva adapter, PEFT adapter directory, or .gguf).");
+                    return 1;
+                }
+                mergeAdapterPath = args[i + 1];
+                mergeAdapterSet = true;
+                i++;
+            }
             else if (modelType == "typesafe" && !engineSet && TypeSafe.IsEngine(args[i]))
             {
                 // The first positional of a 'typesafe' run names the engine. A token that is not an
@@ -503,6 +529,14 @@ class Program
             Console.WriteLine("  --seed N           Distill: init seed, default 42 (same seed reproduces the run)");
             Console.WriteLine("  (--teacher-examples / --seed / --force are 'qwen distill' only; any other model or mode rejects them)");
             Console.WriteLine("  (--plain / --text / --no-kv-cache are 'qwen' options only; --no-kv-cache is the 'qwen tools' path only)");
+            Console.WriteLine();
+            Console.WriteLine("LoRA adapter options (smollm / qwen):");
+            Console.WriteLine("  --adapter <path>       Apply a LoRA adapter before inference (canonical .nva, PEFT adapter directory, or .gguf).");
+            Console.WriteLine("  --merge-adapter <path> Load adapter then merge into base weights (deployment path).");
+            Console.WriteLine("                         With --silk this uses explicit CPU materialization (load+apply+merge on CPU, then run on Silk);");
+            Console.WriteLine("                         no runtime adapter buffers are loaded into Silk. No silent CPU fallback during inference.");
+            Console.WriteLine("  Supported: smollm (default/benchmark/generate/profile), qwen (default/tools/benchmark/profile/plain).");
+            Console.WriteLine("  Not supported: smollm ab, --synthetic-weights, qwen distill. Unsupported adapter configs fail loudly.");
             Console.WriteLine();
             Console.WriteLine("Precision (narrow-float models only — the vision models have no bf16/fp16 path):");
             Console.WriteLine("  --precision native  The checkpoint's own dtype with F32 compute: the weights stay exactly as");
@@ -786,6 +820,49 @@ class Program
 
         bool layaNative = native && isLaya;
         bool layaNativeCpu = layaNative && !useSilk;
+
+        if (adapterSet || mergeAdapterSet)
+        {
+            if (modelType is not ("smollm" or "qwen"))
+            {
+                Console.Error.WriteLine($"--adapter/--merge-adapter are supported only for 'smollm' and 'qwen' (Llama-family LoRA); got '{modelType}'.");
+                return 1;
+            }
+            if (syntheticWeights)
+            {
+                Console.Error.WriteLine("--adapter/--merge-adapter are not supported with --synthetic-weights (no checkpoint-backed base model to adapt).");
+                return 1;
+            }
+            if (isSmolLM && mode == "ab")
+            {
+                Console.Error.WriteLine("--adapter/--merge-adapter are not supported for 'smollm ab' (kernel microbenchmark, not a generation path).");
+                return 1;
+            }
+            if (isQwen && mode == "distill")
+            {
+                Console.Error.WriteLine("--adapter/--merge-adapter are not supported for 'qwen distill' (distill trains an F32 student from a base teacher; adapting the teacher is out of scope).");
+                return 1;
+            }
+            // CPU adapter apply/merge requires float compute type (same as NivaraChat).
+            // Silk runtime adapter load is supported; Silk merge-adapter uses CPU float materialization.
+            if (!useSilk && (bf16 || fp16))
+            {
+                Console.Error.WriteLine($"--adapter/--merge-adapter require float compute on CPU (use --precision f32 or --precision native for smollm/qwen); got --precision {precision}.");
+                return 1;
+            }
+            if (adapterSet && !File.Exists(adapterPath) && !Directory.Exists(adapterPath))
+            {
+                Console.Error.WriteLine($"Adapter not found: '{adapterPath}'. Expected a .nva adapter file, a PEFT adapter directory, or a .gguf file.");
+                return 1;
+            }
+            if (mergeAdapterSet && !File.Exists(mergeAdapterPath) && !Directory.Exists(mergeAdapterPath))
+            {
+                Console.Error.WriteLine($"Adapter not found: '{mergeAdapterPath}'. Expected a .nva adapter file, a PEFT adapter directory, or a .gguf file.");
+                return 1;
+            }
+            if (adapterSet && mergeAdapterSet)
+                Console.Error.WriteLine("Warning: both --adapter and --merge-adapter were set; using --merge-adapter (merged path wins).");
+        }
 
         // Qwen distill trains a small F32 student/baseline; the Qwen teacher is inference-only.
         // Teacher inference honors f32/bf16/native (Silk and CPU). fp16 remains rejected for Qwen.
@@ -1208,11 +1285,11 @@ class Program
                 {
                     if (bf16 || native)
                     {
-                        if (benchmark) return BenchmarkSmolLMSilk(tensorsBf16, flashDecodeMode, flashDecodeKvChunkSize);
-                        return RunSmolLMSilk(tensorsBf16, flashDecodeMode, flashDecodeKvChunkSize);
+                        if (benchmark) return BenchmarkSmolLMSilk(tensorsBf16, flashDecodeMode, flashDecodeKvChunkSize, adapterPath, mergeAdapterPath);
+                        return RunSmolLMSilk(tensorsBf16, flashDecodeMode, flashDecodeKvChunkSize, adapterPath, mergeAdapterPath);
                     }
-                    if (benchmark) return BenchmarkSmolLMSilk(F32(), flashDecodeMode, flashDecodeKvChunkSize);
-                    return RunSmolLMSilk(F32(), flashDecodeMode, flashDecodeKvChunkSize);
+                    if (benchmark) return BenchmarkSmolLMSilk(F32(), flashDecodeMode, flashDecodeKvChunkSize, adapterPath, mergeAdapterPath);
+                    return RunSmolLMSilk(F32(), flashDecodeMode, flashDecodeKvChunkSize, adapterPath, mergeAdapterPath);
                 }
                 if (mode == "ab")
                 {
@@ -1220,17 +1297,17 @@ class Program
                     if (fp16) return SmolLMAb(tensorsHalf);
                     return SmolLMAb(F32());
                 }
-                if (native) return benchmark ? BenchmarkSmolLMNative(tensorsBf16) : RunSmolLMNative(tensorsBf16);
-                if (bf16) return benchmark ? BenchmarkSmolLM(tensorsBf16) : RunSmolLM(tensorsBf16);
-                if (fp16) return benchmark ? BenchmarkSmolLM(tensorsHalf) : RunSmolLM(tensorsHalf);
-                return benchmark ? BenchmarkSmolLM(F32()) : RunSmolLM(F32());
+                if (native) return benchmark ? BenchmarkSmolLMNative(tensorsBf16, adapterPath, mergeAdapterPath) : RunSmolLMNative(tensorsBf16, adapterPath, mergeAdapterPath);
+                if (bf16) return benchmark ? BenchmarkSmolLM(tensorsBf16, adapterPath, mergeAdapterPath) : RunSmolLM(tensorsBf16, adapterPath, mergeAdapterPath);
+                if (fp16) return benchmark ? BenchmarkSmolLM(tensorsHalf, adapterPath, mergeAdapterPath) : RunSmolLM(tensorsHalf, adapterPath, mergeAdapterPath);
+                return benchmark ? BenchmarkSmolLM(F32(), adapterPath, mergeAdapterPath) : RunSmolLM(F32(), adapterPath, mergeAdapterPath);
             case "qwen":
                 if (useSilk)
                 {
                     // Native (default) and explicit bf16 both keep BF16 weights on the device and
                     // widen in-register (F32 activations) -- the same BF16 device path (#1222).
                     // Distill trains a small F32 student; the Qwen teacher is inference-only and
-                    // honors the selected precision.
+                    // honors the selected precision. Adapter/merge-adapter not supported for distill (validated above).
                     if (mode == "distill")
                     {
                         if (bf16 || native)
@@ -1239,13 +1316,13 @@ class Program
                     }
                     if (bf16 || native)
                     {
-                        if (mode == "benchmark" || mode == "profile") return Qwen.RunBenchmarkSilk(tensorsBf16, modelDir, flashDecodeMode, flashDecodeKvChunkSize);
-                        if (plain) return Qwen.RunPlainSilk(tensorsBf16, modelDir, text, flashDecodeMode, flashDecodeKvChunkSize);
-                        return Qwen.RunToolsSilk(tensorsBf16, modelDir, useKvCache: !noKvCache, text, flashDecodeMode, flashDecodeKvChunkSize);
+                        if (mode == "benchmark" || mode == "profile") return Qwen.RunBenchmarkSilk(tensorsBf16, modelDir, flashDecodeMode, flashDecodeKvChunkSize, adapterPath, mergeAdapterPath);
+                        if (plain) return Qwen.RunPlainSilk(tensorsBf16, modelDir, text, flashDecodeMode, flashDecodeKvChunkSize, adapterPath, mergeAdapterPath);
+                        return Qwen.RunToolsSilk(tensorsBf16, modelDir, useKvCache: !noKvCache, text, flashDecodeMode, flashDecodeKvChunkSize, adapterPath, mergeAdapterPath);
                     }
-                    if (mode == "benchmark" || mode == "profile") return Qwen.RunBenchmarkSilk(F32(), modelDir, flashDecodeMode, flashDecodeKvChunkSize);
-                    if (plain) return Qwen.RunPlainSilk(F32(), modelDir, text, flashDecodeMode, flashDecodeKvChunkSize);
-                    return Qwen.RunToolsSilk(F32(), modelDir, useKvCache: !noKvCache, text, flashDecodeMode, flashDecodeKvChunkSize);
+                    if (mode == "benchmark" || mode == "profile") return Qwen.RunBenchmarkSilk(F32(), modelDir, flashDecodeMode, flashDecodeKvChunkSize, adapterPath, mergeAdapterPath);
+                    if (plain) return Qwen.RunPlainSilk(F32(), modelDir, text, flashDecodeMode, flashDecodeKvChunkSize, adapterPath, mergeAdapterPath);
+                    return Qwen.RunToolsSilk(F32(), modelDir, useKvCache: !noKvCache, text, flashDecodeMode, flashDecodeKvChunkSize, adapterPath, mergeAdapterPath);
                 }
                 if (mode == "distill")
                 {
@@ -1255,19 +1332,19 @@ class Program
                 }
                 if (mode == "benchmark" || mode == "profile")
                 {
-                    if (native) return plain ? Qwen.RunPlainBenchmark<float, BFloat16>(tensorsBf16, modelDir) : Qwen.RunBenchmark<float, BFloat16>(tensorsBf16, modelDir);
-                    if (bf16) return plain ? Qwen.RunPlainBenchmark<BFloat16, BFloat16>(tensorsBf16, modelDir) : Qwen.RunBenchmark<BFloat16, BFloat16>(tensorsBf16, modelDir);
-                    return plain ? Qwen.RunPlainBenchmark<float, float>(F32(), modelDir) : Qwen.RunBenchmark<float, float>(F32(), modelDir);
+                    if (native) return plain ? Qwen.RunPlainBenchmark<float, BFloat16>(tensorsBf16, modelDir, adapterPath, mergeAdapterPath) : Qwen.RunBenchmark<float, BFloat16>(tensorsBf16, modelDir, adapterPath, mergeAdapterPath);
+                    if (bf16) return plain ? Qwen.RunPlainBenchmark<BFloat16, BFloat16>(tensorsBf16, modelDir, adapterPath, mergeAdapterPath) : Qwen.RunBenchmark<BFloat16, BFloat16>(tensorsBf16, modelDir, adapterPath, mergeAdapterPath);
+                    return plain ? Qwen.RunPlainBenchmark<float, float>(F32(), modelDir, adapterPath, mergeAdapterPath) : Qwen.RunBenchmark<float, float>(F32(), modelDir, adapterPath, mergeAdapterPath);
                 }
                 if (plain)
                 {
-                    if (native) return Qwen.RunPlain<float, BFloat16>(tensorsBf16, modelDir, text);
-                    if (bf16) return Qwen.RunPlain<BFloat16, BFloat16>(tensorsBf16, modelDir, text);
-                    return Qwen.RunPlain<float, float>(F32(), modelDir, text);
+                    if (native) return Qwen.RunPlain<float, BFloat16>(tensorsBf16, modelDir, text, adapterPath, mergeAdapterPath);
+                    if (bf16) return Qwen.RunPlain<BFloat16, BFloat16>(tensorsBf16, modelDir, text, adapterPath, mergeAdapterPath);
+                    return Qwen.RunPlain<float, float>(F32(), modelDir, text, adapterPath, mergeAdapterPath);
                 }
-                if (native) return Qwen.RunTools<float, BFloat16>(tensorsBf16, modelDir, useKvCache: !noKvCache, text);
-                if (bf16) return Qwen.RunTools<BFloat16, BFloat16>(tensorsBf16, modelDir, useKvCache: !noKvCache, text);
-                return Qwen.RunTools<float, float>(F32(), modelDir, useKvCache: !noKvCache, text);
+                if (native) return Qwen.RunTools<float, BFloat16>(tensorsBf16, modelDir, useKvCache: !noKvCache, text, adapterPath, mergeAdapterPath);
+                if (bf16) return Qwen.RunTools<BFloat16, BFloat16>(tensorsBf16, modelDir, useKvCache: !noKvCache, text, adapterPath, mergeAdapterPath);
+                return Qwen.RunTools<float, float>(F32(), modelDir, useKvCache: !noKvCache, text, adapterPath, mergeAdapterPath);
             default:
                 Console.Error.WriteLine($"Unknown model type: {modelType}");
                 return 1;
@@ -3926,18 +4003,18 @@ class Program
         return 0;
     }
 
-    static int RunSmolLM(Dictionary<string, (float[] Data, int[] Shape)> tensors)
-        => RunSmolLMCore<float, float>(tensors, PrecisionName(typeof(float)));
+    static int RunSmolLM(Dictionary<string, (float[] Data, int[] Shape)> tensors, string? adapterPath = null, string? mergeAdapterPath = null)
+        => RunSmolLMCore<float, float>(tensors, PrecisionName(typeof(float)), adapterPath, mergeAdapterPath);
 
-    static int RunSmolLM(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors)
-        => RunSmolLMCore<BFloat16, BFloat16>(tensors, PrecisionName(typeof(BFloat16)));
+    static int RunSmolLM(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, string? adapterPath = null, string? mergeAdapterPath = null)
+        => RunSmolLMCore<BFloat16, BFloat16>(tensors, PrecisionName(typeof(BFloat16)), adapterPath, mergeAdapterPath);
 
-    static int RunSmolLM(Dictionary<string, (Half[] Data, int[] Shape)> tensors)
-        => RunSmolLMCore<Half, Half>(tensors, PrecisionName(typeof(Half)));
+    static int RunSmolLM(Dictionary<string, (Half[] Data, int[] Shape)> tensors, string? adapterPath = null, string? mergeAdapterPath = null)
+        => RunSmolLMCore<Half, Half>(tensors, PrecisionName(typeof(Half)), adapterPath, mergeAdapterPath);
 
     /// <summary>SmolLM's default run: BF16 weights exactly as shipped, F32 activations.</summary>
-    static int RunSmolLMNative(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors)
-        => RunSmolLMCore<float, BFloat16>(tensors, NativeSmolLMPrecision);
+    static int RunSmolLMNative(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, string? adapterPath = null, string? mergeAdapterPath = null)
+        => RunSmolLMCore<float, BFloat16>(tensors, NativeSmolLMPrecision, adapterPath, mergeAdapterPath);
 
     /// <summary>Display name for a native SmolLM run: the storage dtype and the compute dtype both appear.</summary>
     const string NativeSmolLMPrecision = "BFloat16 storage / F32 compute";
@@ -3947,14 +4024,87 @@ class Program
          : t == typeof(Half) ? "Half"
          : "F32";
 
-    static int RunSmolLMCore<TModel, TWeight>(Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string precisionName)
+    static int RunSmolLMCore<TModel, TWeight>(Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string precisionName,
+        string? adapterPath = null, string? mergeAdapterPath = null)
         where TModel : struct, IFloatingPointIeee754<TModel>
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
         // The narrow 16-bit paths (BFloat16/Half) run through the Phase-1 SIMD widen-compute-narrow
         // kernels by default; the scalar A/B is the 'ab' mode's own business, not this run's.
-        RunSmolLMGenerate<TModel, TWeight>(tensors, precisionName);
+        RunSmolLMGenerate<TModel, TWeight>(tensors, precisionName, adapterPath, mergeAdapterPath);
         return 0;
+    }
+
+    static void ApplySmolLmAdapter<TModel, TWeight>(LlamaForCausalLM<TModel, TWeight> model, string? adapterPath, string? mergeAdapterPath)
+        where TModel : struct, IFloatingPointIeee754<TModel>
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
+    {
+        if (string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
+            return;
+        if (typeof(TModel) != typeof(float))
+            throw new NotSupportedException("LoRA adapter loading requires float compute type (use --precision f32 or --precision native).");
+
+        if (!string.IsNullOrWhiteSpace(adapterPath))
+        {
+            Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
+            var artifact = LoraAdapterIO.LoadAuto(adapterPath);
+            var adapters = ((LlamaForCausalLM<float, TWeight>)(object)model).AttachLora(artifact);
+            LoraCpuApplier.Apply(adapters, artifact);
+            Console.WriteLine("  Adapter applied.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.WriteLine($"Merging LoRA adapter from {mergeAdapterPath}...");
+            var artifact = LoraAdapterIO.LoadAuto(mergeAdapterPath);
+            var floatModel = (LlamaForCausalLM<float, TWeight>)(object)model;
+            var adapters = floatModel.AttachLora(artifact);
+            LoraCpuApplier.Apply(adapters, artifact);
+            floatModel.MergeAllAdapters();
+            Console.WriteLine("  Adapter merged into base weights.");
+        }
+    }
+
+    static Dictionary<string, (BFloat16[] Data, int[] Shape)> MaterializeMergedSmolLmBf16(
+        LlamaConfig config,
+        Dictionary<string, (BFloat16[] Data, int[] Shape)> baseTensors,
+        string adapterPath)
+    {
+        var artifact = LoraAdapterIO.LoadAuto(adapterPath);
+        var cpuModel = LlamaLoader.Load<float, BFloat16>(config, CloneBf16TensorDict(baseTensors));
+        var adapters = cpuModel.AttachLora(artifact);
+        LoraCpuApplier.Apply(adapters, artifact);
+        cpuModel.MergeAllAdapters();
+        return cpuModel.ExportToTensorDict(baseTensors);
+    }
+
+    static Dictionary<string, (float[] Data, int[] Shape)> MaterializeMergedSmolLmF32(
+        LlamaConfig config,
+        Dictionary<string, (float[] Data, int[] Shape)> baseTensors,
+        string adapterPath)
+    {
+        var artifact = LoraAdapterIO.LoadAuto(adapterPath);
+        var cpuModel = LlamaLoader.Load<float, float>(config, CloneF32TensorDict(baseTensors));
+        var adapters = cpuModel.AttachLora(artifact);
+        LoraCpuApplier.Apply(adapters, artifact);
+        cpuModel.MergeAllAdapters();
+        return cpuModel.ExportToTensorDict(baseTensors);
+    }
+
+    static Dictionary<string, (BFloat16[] Data, int[] Shape)> CloneBf16TensorDict(Dictionary<string, (BFloat16[] Data, int[] Shape)> src)
+    {
+        var dst = new Dictionary<string, (BFloat16[] Data, int[] Shape)>(src.Count, StringComparer.Ordinal);
+        foreach (var (key, value) in src)
+            dst[key] = ((BFloat16[])value.Data.Clone(), (int[])value.Shape.Clone());
+        return dst;
+    }
+
+    static Dictionary<string, (float[] Data, int[] Shape)> CloneF32TensorDict(Dictionary<string, (float[] Data, int[] Shape)> src)
+    {
+        var dst = new Dictionary<string, (float[] Data, int[] Shape)>(src.Count, StringComparer.Ordinal);
+        foreach (var (key, value) in src)
+            dst[key] = ((float[])value.Data.Clone(), (int[])value.Shape.Clone());
+        return dst;
     }
 
     // ----------------------------------------------------------------------------------
@@ -4275,14 +4425,29 @@ class Program
         AttentionBias = config.AttentionBias,
     };
 
-    static int RunSmolLMSilk(Dictionary<string, (float[] Data, int[] Shape)> tensors, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
+    static int RunSmolLMSilk(Dictionary<string, (float[] Data, int[] Shape)> tensors, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256,
+        string? adapterPath = null, string? mergeAdapterPath = null)
     {
         Console.WriteLine("=== SmolLM-135M Causal LM (F32, Silk) ===");
         var modelDir = Path.Combine("samples", "data", "smollm-135m");
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
 
+        var sessionTensors = tensors;
+        if (!string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.WriteLine($"Materializing merged adapter from {mergeAdapterPath} (CPU merge) for Silk...");
+            sessionTensors = MaterializeMergedSmolLmF32(config, tensors, mergeAdapterPath);
+            Console.WriteLine("  Merged weights ready; loading into Silk session.");
+        }
+
         var buildSw = Stopwatch.StartNew();
-        using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
+            session.LoadAdapterBundle(adapterPath);
+            Console.WriteLine("  Adapter applied.");
+        }
         buildSw.Stop();
         Console.WriteLine($"Device: {session.DeviceDescription}  Precision: F32");
         Console.WriteLine($"Config: hidden={config.HiddenSize}, layers={config.NumHiddenLayers}, " +
@@ -4295,14 +4460,29 @@ class Program
         return 0;
     }
 
-    static int RunSmolLMSilk(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
+    static int RunSmolLMSilk(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256,
+        string? adapterPath = null, string? mergeAdapterPath = null)
     {
         Console.WriteLine("=== SmolLM-135M Causal LM (BFloat16, Silk) ===");
         var modelDir = Path.Combine("samples", "data", "smollm-135m");
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
 
+        var sessionTensors = tensors;
+        if (!string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.WriteLine($"Materializing merged adapter from {mergeAdapterPath} (CPU merge) for Silk...");
+            sessionTensors = MaterializeMergedSmolLmBf16(config, tensors, mergeAdapterPath);
+            Console.WriteLine("  Merged weights ready; loading into Silk session.");
+        }
+
         var buildSw = Stopwatch.StartNew();
-        using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
+            session.LoadAdapterBundle(adapterPath);
+            Console.WriteLine("  Adapter applied.");
+        }
         buildSw.Stop();
         Console.WriteLine($"Device: {session.DeviceDescription}  Precision: BFloat16 storage / F32 compute");
         Console.WriteLine($"Config: hidden={config.HiddenSize}, layers={config.NumHiddenLayers}, " +
@@ -4382,14 +4562,29 @@ class Program
         CompareSmolLmFixtures(modelDir, promptIds.Count, sequence, lastLogits, precisionName);
     }
 
-    static int BenchmarkSmolLMSilk(Dictionary<string, (float[] Data, int[] Shape)> tensors, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
+    static int BenchmarkSmolLMSilk(Dictionary<string, (float[] Data, int[] Shape)> tensors, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256,
+        string? adapterPath = null, string? mergeAdapterPath = null)
     {
         Console.WriteLine("=== SmolLM-135M Benchmark (F32, Silk) ===");
         var modelDir = Path.Combine("samples", "data", "smollm-135m");
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
 
+        var sessionTensors = tensors;
+        if (!string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.WriteLine($"Materializing merged adapter from {mergeAdapterPath} (CPU merge) for Silk...");
+            sessionTensors = MaterializeMergedSmolLmF32(config, tensors, mergeAdapterPath);
+            Console.WriteLine("  Merged weights ready; loading into Silk session.");
+        }
+
         var buildSw = Stopwatch.StartNew();
-        using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
+            session.LoadAdapterBundle(adapterPath);
+            Console.WriteLine("  Adapter applied.");
+        }
         buildSw.Stop();
         Console.WriteLine($"Device: {session.DeviceDescription}  Precision: F32");
         Console.WriteLine($"FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
@@ -4424,14 +4619,29 @@ class Program
         return 0;
     }
 
-    static int BenchmarkSmolLMSilk(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
+    static int BenchmarkSmolLMSilk(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256,
+        string? adapterPath = null, string? mergeAdapterPath = null)
     {
         Console.WriteLine("=== SmolLM-135M Benchmark (BFloat16, Silk) ===");
         var modelDir = Path.Combine("samples", "data", "smollm-135m");
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
 
+        var sessionTensors = tensors;
+        if (!string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.WriteLine($"Materializing merged adapter from {mergeAdapterPath} (CPU merge) for Silk...");
+            sessionTensors = MaterializeMergedSmolLmBf16(config, tensors, mergeAdapterPath);
+            Console.WriteLine("  Merged weights ready; loading into Silk session.");
+        }
+
         var buildSw = Stopwatch.StartNew();
-        using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
+            session.LoadAdapterBundle(adapterPath);
+            Console.WriteLine("  Adapter applied.");
+        }
         buildSw.Stop();
         Console.WriteLine($"Device: {session.DeviceDescription}  Precision: BFloat16 storage / F32 compute");
         Console.WriteLine($"FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
@@ -4466,15 +4676,16 @@ class Program
         return 0;
     }
 
-    static int BenchmarkSmolLM<T>(Dictionary<string, (T[] Data, int[] Shape)> tensors)
+    static int BenchmarkSmolLM<T>(Dictionary<string, (T[] Data, int[] Shape)> tensors, string? adapterPath = null, string? mergeAdapterPath = null)
         where T : struct, IFloatingPointIeee754<T>
-        => BenchmarkSmolLMCore<T, T>(tensors, PrecisionName(typeof(T)));
+        => BenchmarkSmolLMCore<T, T>(tensors, PrecisionName(typeof(T)), adapterPath, mergeAdapterPath);
 
     /// <summary>SmolLM's default benchmark: BF16 weights exactly as shipped, F32 activations.</summary>
-    static int BenchmarkSmolLMNative(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors)
-        => BenchmarkSmolLMCore<float, BFloat16>(tensors, NativeSmolLMPrecision);
+    static int BenchmarkSmolLMNative(Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, string? adapterPath = null, string? mergeAdapterPath = null)
+        => BenchmarkSmolLMCore<float, BFloat16>(tensors, NativeSmolLMPrecision, adapterPath, mergeAdapterPath);
 
-    static int BenchmarkSmolLMCore<TModel, TWeight>(Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string precisionName)
+    static int BenchmarkSmolLMCore<TModel, TWeight>(Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string precisionName,
+        string? adapterPath = null, string? mergeAdapterPath = null)
         where TModel : struct, IFloatingPointIeee754<TModel>
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
@@ -4488,6 +4699,7 @@ class Program
 
         var buildSw = Stopwatch.StartNew();
         var model = LlamaLoader.Load<TModel, TWeight>(config, tensors);
+        ApplySmolLmAdapter(model, adapterPath, mergeAdapterPath);
         Qwen.MaybeQuantizeToInt8(model);
         buildSw.Stop();
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
@@ -4679,7 +4891,8 @@ class Program
         return (generated, prefillMs + decodeMs, sequence, prefillMs, decodeMs);
     }
 
-    static void RunSmolLMGenerate<TModel, TWeight>(Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string precisionName)
+    static void RunSmolLMGenerate<TModel, TWeight>(Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string precisionName,
+        string? adapterPath = null, string? mergeAdapterPath = null)
         where TModel : struct, IFloatingPointIeee754<TModel>
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
@@ -4692,6 +4905,7 @@ class Program
 
         var buildSw = Stopwatch.StartNew();
         var model = LlamaLoader.Load<TModel, TWeight>(config, tensors);
+        ApplySmolLmAdapter(model, adapterPath, mergeAdapterPath);
         Qwen.MaybeQuantizeToInt8(model);
         buildSw.Stop();
         Console.WriteLine($"Config: hidden={config.HiddenSize}, layers={config.NumHiddenLayers}, " +

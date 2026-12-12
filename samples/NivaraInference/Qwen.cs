@@ -59,6 +59,74 @@ public static class Qwen
         if (typeof(TModel) != typeof(float)) return;
         model.QuantizeWeightsToInt8();
     }
+
+    static void ApplyCpuAdapter<TModel, TWeight>(LlamaForCausalLM<TModel, TWeight> model, string? adapterPath, string? mergeAdapterPath)
+        where TModel : struct, IFloatingPointIeee754<TModel>
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
+    {
+        if (string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath)) return;
+        if (typeof(TModel) != typeof(float))
+            throw new NotSupportedException("LoRA adapter loading requires float compute type (use --precision f32 or --precision native).");
+        var floatModel = (LlamaForCausalLM<float, TWeight>)(object)model;
+        if (!string.IsNullOrWhiteSpace(adapterPath))
+        {
+            Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
+            var artifact = Nivara.AI.LoraAdapterIO.LoadAuto(adapterPath);
+            var adapters = floatModel.AttachLora(artifact);
+            Nivara.AI.LoraCpuApplier.Apply(adapters, artifact);
+            Console.WriteLine("  Adapter applied.");
+        }
+        if (!string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.WriteLine($"Merging LoRA adapter from {mergeAdapterPath}...");
+            var artifact = Nivara.AI.LoraAdapterIO.LoadAuto(mergeAdapterPath);
+            var adapters = floatModel.AttachLora(artifact);
+            Nivara.AI.LoraCpuApplier.Apply(adapters, artifact);
+            floatModel.MergeAllAdapters();
+            Console.WriteLine("  Adapter merged into base weights.");
+        }
+    }
+
+    static Dictionary<string, (BFloat16[] Data, int[] Shape)> MaterializeMergedQwenBf16(
+        LlamaConfig config,
+        Dictionary<string, (BFloat16[] Data, int[] Shape)> baseTensors,
+        string adapterPath)
+    {
+        var artifact = Nivara.AI.LoraAdapterIO.LoadAuto(adapterPath);
+        var cpuModel = LlamaLoader.Load<float, BFloat16>(config, CloneBf16TensorDict(baseTensors));
+        var adapters = cpuModel.AttachLora(artifact);
+        Nivara.AI.LoraCpuApplier.Apply(adapters, artifact);
+        cpuModel.MergeAllAdapters();
+        return cpuModel.ExportToTensorDict(baseTensors);
+    }
+
+    static Dictionary<string, (float[] Data, int[] Shape)> MaterializeMergedQwenF32(
+        LlamaConfig config,
+        Dictionary<string, (float[] Data, int[] Shape)> baseTensors,
+        string adapterPath)
+    {
+        var artifact = Nivara.AI.LoraAdapterIO.LoadAuto(adapterPath);
+        var cpuModel = LlamaLoader.Load<float, float>(config, CloneF32TensorDict(baseTensors));
+        var adapters = cpuModel.AttachLora(artifact);
+        Nivara.AI.LoraCpuApplier.Apply(adapters, artifact);
+        cpuModel.MergeAllAdapters();
+        return cpuModel.ExportToTensorDict(baseTensors);
+    }
+
+    static Dictionary<string, (BFloat16[] Data, int[] Shape)> CloneBf16TensorDict(Dictionary<string, (BFloat16[] Data, int[] Shape)> src)
+    {
+        var dst = new Dictionary<string, (BFloat16[] Data, int[] Shape)>(src.Count, StringComparer.Ordinal);
+        foreach (var (key, value) in src)
+            dst[key] = ((BFloat16[])value.Data.Clone(), (int[])value.Shape.Clone());
+        return dst;
+    }
+    static Dictionary<string, (float[] Data, int[] Shape)> CloneF32TensorDict(Dictionary<string, (float[] Data, int[] Shape)> src)
+    {
+        var dst = new Dictionary<string, (float[] Data, int[] Shape)>(src.Count, StringComparer.Ordinal);
+        foreach (var (key, value) in src)
+            dst[key] = ((float[])value.Data.Clone(), (int[])value.Shape.Clone());
+        return dst;
+    }
     const int FeatureDim = 4096;
     const int MaxNewTokens = 160;
     /// <summary>Decode cap for the synthetic benchmark: with random weights the argmax never hits
@@ -221,7 +289,9 @@ public static class Qwen
         bool useKvCache,
         string text,
         SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
-        int flashDecodeKvChunkSize = 256)
+        int flashDecodeKvChunkSize = 256,
+        string? adapterPath = null,
+        string? mergeAdapterPath = null)
         where T : struct, IFloatingPointIeee754<T>
     {
         string prec = typeof(T) == typeof(BFloat16) ? "BFloat16 storage / F32 compute" : "F32";
@@ -229,7 +299,22 @@ public static class Qwen
         Console.WriteLine($"Device: GPU (Silk)  Precision: {(Qwen.IsInt8Env() ? "INT8 block-32" : prec)}  KV cache: {(useKvCache ? "on" : "off")}  FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
         Console.WriteLine();
 
-        var result = QwenToolLoop.RunWeatherToolLoopSilk(tensors, modelDir, useKvCache, text, flashDecodeMode, flashDecodeKvChunkSize);
+        Dictionary<string, (T[] Data, int[] Shape)> sessionTensors = tensors;
+        if (!string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            var (config, _) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
+            Console.WriteLine($"Materializing merged adapter from {mergeAdapterPath} (CPU merge) for Silk...");
+            if (typeof(T) == typeof(BFloat16))
+                sessionTensors = (Dictionary<string, (T[] Data, int[] Shape)>)(object)MaterializeMergedQwenBf16(config, (Dictionary<string, (BFloat16[] Data, int[] Shape)>)(object)tensors, mergeAdapterPath);
+            else if (typeof(T) == typeof(float))
+                sessionTensors = (Dictionary<string, (T[] Data, int[] Shape)>)(object)MaterializeMergedQwenF32(config, (Dictionary<string, (float[] Data, int[] Shape)>)(object)tensors, mergeAdapterPath);
+            else
+                throw new NotSupportedException($"LoRA merge materialization for Silk is not supported for weight type {typeof(T).Name}.");
+            Console.WriteLine("  Merged weights ready; loading into Silk session.");
+        }
+
+        var result = QwenToolLoop.RunWeatherToolLoopSilk(sessionTensors, modelDir, useKvCache, text, flashDecodeMode, flashDecodeKvChunkSize,
+            string.IsNullOrWhiteSpace(mergeAdapterPath) ? adapterPath : null);
 
         Console.WriteLine($"User: {result.UserText}");
         Console.WriteLine($"Rendered prompt tokens: {result.PromptTokenCount}");
@@ -254,7 +339,9 @@ public static class Qwen
     public static int RunPlainSilk<T>(
         Dictionary<string, (T[] Data, int[] Shape)> tensors, string modelDir, string? userText,
         SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
-        int flashDecodeKvChunkSize = 256)
+        int flashDecodeKvChunkSize = 256,
+        string? adapterPath = null,
+        string? mergeAdapterPath = null)
         where T : struct, IFloatingPointIeee754<T>
     {
         Console.WriteLine("=== Qwen2.5-0.5B-Instruct: plain chat (no tools) -- Silk ===");
@@ -265,10 +352,29 @@ public static class Qwen
         var promptIds = tokenizer.Encode(prompt).ToList();
         Console.WriteLine($"Prompt ({promptIds.Count} tokens): {prompt.Replace("\\n", "\\\\n")}");
 
+        Dictionary<string, (T[] Data, int[] Shape)> sessionTensors = tensors;
+        if (!string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.WriteLine($"Materializing merged adapter from {mergeAdapterPath} (CPU merge) for Silk...");
+            if (typeof(T) == typeof(BFloat16))
+                sessionTensors = (Dictionary<string, (T[] Data, int[] Shape)>)(object)MaterializeMergedQwenBf16(config, (Dictionary<string, (BFloat16[] Data, int[] Shape)>)(object)tensors, mergeAdapterPath);
+            else if (typeof(T) == typeof(float))
+                sessionTensors = (Dictionary<string, (T[] Data, int[] Shape)>)(object)MaterializeMergedQwenF32(config, (Dictionary<string, (float[] Data, int[] Shape)>)(object)tensors, mergeAdapterPath);
+            else
+                throw new NotSupportedException($"LoRA merge materialization for Silk is not supported for weight type {typeof(T).Name}.");
+            Console.WriteLine("  Merged weights ready; loading into Silk session.");
+        }
+
         var buildSw = System.Diagnostics.Stopwatch.StartNew();
-        using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)sessionTensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
+            session.LoadAdapterBundle(adapterPath);
+            Console.WriteLine("  Adapter applied.");
+        }
         buildSw.Stop();
-        Console.WriteLine($"Device: session.DeviceDescription  Model build: {buildSw.ElapsedMilliseconds} ms");
+        Console.WriteLine($"Device: {session.DeviceDescription}  Model build: {buildSw.ElapsedMilliseconds} ms");
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var ids = GenerateSilk(session, config, promptIds, MaxNewTokens, useKvCache: true);
@@ -282,7 +388,9 @@ public static class Qwen
     public static int RunBenchmarkSilk<T>(
         Dictionary<string, (T[] Data, int[] Shape)> tensors, string modelDir,
         SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
-        int flashDecodeKvChunkSize = 256)
+        int flashDecodeKvChunkSize = 256,
+        string? adapterPath = null,
+        string? mergeAdapterPath = null)
         where T : struct, IFloatingPointIeee754<T>
     {
         Console.WriteLine("=== Qwen2.5-0.5B-Instruct: KV-cache decode benchmark -- Silk ===");
@@ -291,8 +399,27 @@ public static class Qwen
         var prompt = QwenChatTemplate.RenderPlain(PlainPrompt);
         var promptIds = tokenizer.Encode(prompt).ToList();
 
+        Dictionary<string, (T[] Data, int[] Shape)> sessionTensors = tensors;
+        if (!string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.WriteLine($"Materializing merged adapter from {mergeAdapterPath} (CPU merge) for Silk...");
+            if (typeof(T) == typeof(BFloat16))
+                sessionTensors = (Dictionary<string, (T[] Data, int[] Shape)>)(object)MaterializeMergedQwenBf16(config, (Dictionary<string, (BFloat16[] Data, int[] Shape)>)(object)tensors, mergeAdapterPath);
+            else if (typeof(T) == typeof(float))
+                sessionTensors = (Dictionary<string, (T[] Data, int[] Shape)>)(object)MaterializeMergedQwenF32(config, (Dictionary<string, (float[] Data, int[] Shape)>)(object)tensors, mergeAdapterPath);
+            else
+                throw new NotSupportedException($"LoRA merge materialization for Silk is not supported for weight type {typeof(T).Name}.");
+            Console.WriteLine("  Merged weights ready; loading into Silk session.");
+        }
+
         var buildSw = System.Diagnostics.Stopwatch.StartNew();
-        using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)sessionTensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
+            session.LoadAdapterBundle(adapterPath);
+            Console.WriteLine("  Adapter applied.");
+        }
         buildSw.Stop();
         Console.WriteLine($"Device: session.DeviceDescription  Vocab: {config.VocabSize}");
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
@@ -535,7 +662,9 @@ public static class Qwen
         Dictionary<string, (TWeight[] Data, int[] Shape)> tensors,
         string modelDir,
         bool useKvCache,
-        string text)
+        string text,
+        string? adapterPath = null,
+        string? mergeAdapterPath = null)
         where TModel : struct, IFloatingPointIeee754<TModel>
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
@@ -544,6 +673,7 @@ public static class Qwen
         Console.WriteLine();
 
         var (model, config, tokenizer) = LlamaLoader.LoadModel<TModel, TWeight>(tensors, modelDir);
+        ApplyCpuAdapter(model, adapterPath, mergeAdapterPath);
         MaybeQuantizeToInt8(model);
         Console.WriteLine($"Config: hidden={config.HiddenSize}, layers={config.NumHiddenLayers}, " +
                           $"heads={config.NumAttentionHeads}, kvHeads={config.NumKeyValueHeads}, vocab={config.VocabSize}");
@@ -659,7 +789,8 @@ public static class Qwen
     }
 
     public static int RunBenchmark<TModel, TWeight>(
-        Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string modelDir)
+        Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string modelDir,
+        string? adapterPath = null, string? mergeAdapterPath = null)
         where TModel : struct, IFloatingPointIeee754<TModel>
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
@@ -667,6 +798,7 @@ public static class Qwen
         Console.WriteLine("Prompt profile: tool-call (tools turn); diagnostic/non-comparable to plain-prompt Silk benchmark.");
         Console.WriteLine($"Device: CPU ({CpuIdentity()} · {Environment.ProcessorCount} logical processors)  Runtime: .NET {Environment.Version}  Precision: {PrecisionLabel<TModel, TWeight>()}");
         var (model, config, tokenizer) = LlamaLoader.LoadModel<TModel, TWeight>(tensors, modelDir);
+        ApplyCpuAdapter(model, adapterPath, mergeAdapterPath);
         MaybeQuantizeToInt8(model);
 
         string toolJson = QwenChatTemplate.ToolJson(
@@ -681,7 +813,8 @@ public static class Qwen
     /// France). Same cached-vs-full split as the tools benchmark; shares the batched prefill path
     /// so the #403 fused attention gates this surface too.</summary>
     public static int RunPlainBenchmark<TModel, TWeight>(
-        Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string modelDir)
+        Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string modelDir,
+        string? adapterPath = null, string? mergeAdapterPath = null)
         where TModel : struct, IFloatingPointIeee754<TModel>
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
@@ -689,6 +822,7 @@ public static class Qwen
         Console.WriteLine("Prompt profile: plain (no tools, same prompt text as Silk benchmark); compare only same-prompt/cap/protocol rows.");
         Console.WriteLine($"Device: CPU ({CpuIdentity()} · {Environment.ProcessorCount} logical processors)  Runtime: .NET {Environment.Version}  Precision: {PrecisionLabel<TModel, TWeight>()}");
         var (model, config, tokenizer) = LlamaLoader.LoadModel<TModel, TWeight>(tensors, modelDir);
+        ApplyCpuAdapter(model, adapterPath, mergeAdapterPath);
         MaybeQuantizeToInt8(model);
 
         var promptIds = tokenizer.Encode(QwenChatTemplate.RenderPlain(PlainPrompt));
@@ -698,13 +832,15 @@ public static class Qwen
     /// <summary>Plain (no-tools) single-shot demo: renders the no-tools prompt, generates with the
     /// KV cache, prints the reply and timing. Returns 0 on success.</summary>
     public static int RunPlain<TModel, TWeight>(
-        Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string modelDir, string? userText)
+        Dictionary<string, (TWeight[] Data, int[] Shape)> tensors, string modelDir, string? userText,
+        string? adapterPath = null, string? mergeAdapterPath = null)
         where TModel : struct, IFloatingPointIeee754<TModel>
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
         Console.WriteLine("=== Qwen2.5-0.5B-Instruct: plain chat (no tools) ===");
         Console.WriteLine($"Device: CPU ({CpuIdentity()} · {Environment.ProcessorCount} logical processors)  Runtime: .NET {Environment.Version}  Precision: {PrecisionLabel<TModel, TWeight>()}");
         var (model, config, tokenizer) = LlamaLoader.LoadModel<TModel, TWeight>(tensors, modelDir);
+        ApplyCpuAdapter(model, adapterPath, mergeAdapterPath);
         MaybeQuantizeToInt8(model);
 
         var prompt = QwenChatTemplate.RenderPlain(userText ?? PlainPrompt);
