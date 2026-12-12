@@ -169,3 +169,8 @@ static Nivara.AI.TrainingSummary.operator !=(Nivara.AI.TrainingSummary? left, Ni
 static Nivara.AI.TrainingSummary.operator ==(Nivara.AI.TrainingSummary? left, Nivara.AI.TrainingSummary? right) -> bool
 static Nivara.AI.VdmChoiceDecision.operator !=(Nivara.AI.VdmChoiceDecision? left, Nivara.AI.VdmChoiceDecision? right) -> bool
 static Nivara.AI.VdmChoiceDecision.operator ==(Nivara.AI.VdmChoiceDecision? left, Nivara.AI.VdmChoiceDecision? right) -> bool
+Nivara.AI.VdmDecisionClient
+Nivara.AI.VdmDecisionClient.VdmDecisionClient(Nivara.AI.OutcomeStore! store, Nivara.AI.VdmLinearChoiceHead? head = null, string? defaultModelId = null) -> void
+Nivara.AI.VdmDecisionClient.GetDecisionAsync(Microsoft.Extensions.AI.DecisionRequest! request, Microsoft.Extensions.AI.DecisionOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.Extensions.AI.DecisionResponse!>!
+Nivara.AI.VdmDecisionClient.GetService(System.Type! serviceType, object? serviceKey = null) -> object?
+Nivara.AI.VdmDecisionClient.Dispose() -> void
