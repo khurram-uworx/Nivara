@@ -234,6 +234,20 @@ internal static class SupportMatrix
         sb.AppendLine();
         sb.AppendLine("`typesafe` is a decision-model client (`ollama`/`ollaya` over HTTP, or `nivara` in-process). The in-process `nivara` engine honours `--precision f32|bf16|fp16|native` (default: native F16 storage / F32 compute, same Laya contract); HTTP engines reject `--precision`. It does not use the `--silk`/`--blas` weight-backed matrix; see CLI help and `docs/DECISION-MODELS.md`.");
         sb.AppendLine();
+        sb.AppendLine("#### LoRA adapter knobs (smollm / qwen)");
+        sb.AppendLine();
+        sb.AppendLine("`--adapter <path>` and `--merge-adapter <path>` are inference knobs for Llama-family `smollm` and `qwen` only (canonical `.nva`, PEFT adapter directory, or `.gguf`; unsupported configs fail loudly).");
+        sb.AppendLine();
+        sb.AppendLine("| Model | Modes (CPU/Silk where supported) | `--adapter` | `--merge-adapter` | Notes |");
+        sb.AppendLine("|---|---|---|---|---|");
+        sb.AppendLine("| smollm | default, benchmark, generate, profile | OK | OK | Reject on `ab` and `--synthetic-weights`. CPU requires float compute (`f32`/`native`); bf16/fp16 compute rejected. |");
+        sb.AppendLine("| smollm | ab, synthetic | reject | reject | Microbenchmark/synthetic path, no checkpoint-backed adapter application. |");
+        sb.AppendLine("| qwen | default/tools, benchmark, profile, `--plain` | OK | OK | Reject on `distill` and `--synthetic-weights`. CPU requires float compute (`f32`/`native`). |");
+        sb.AppendLine("| qwen | distill, synthetic | reject | reject | Distill teacher adaptation is out of scope; synthetic has no checkpoint base. |");
+        sb.AppendLine("| other models | all | reject | reject | Llama-family only. |");
+        sb.AppendLine();
+        sb.AppendLine("`--merge-adapter --silk` uses explicit CPU materialization (load+apply+merge on CPU, then run merged weights on Silk); no runtime adapter buffers are loaded into Silk and there is no silent CPU fallback during inference. If both flags are set, `--merge-adapter` wins (warning).");
+        sb.AppendLine();
 
         return sb.ToString().TrimEnd() + "\n";
     }
