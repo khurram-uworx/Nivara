@@ -151,6 +151,47 @@ public class LoraAdapterIOAutoLoadTests
         finally { TryDelete(dir); }
     }
 
+    [Test]
+    public void LoadAuto_QuantizedGgufFile_LoadsAdapter()
+    {
+        var fixture = GgufReferenceFixtures.Load("q4_0-adapter");
+
+        var artifact = LoraAdapterIO.LoadAuto(fixture.GgufPath);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(artifact.Manifest.BaseModelId, Is.EqualTo("unknown"));
+            Assert.That(artifact.Manifest.Rank, Is.EqualTo(fixture.Rank));
+            Assert.That(artifact.Manifest.Alpha, Is.EqualTo(fixture.Alpha));
+            Assert.That(GgufReferenceFixtures.Bits(artifact.Slots.Single().A),
+                Is.EqualTo(GgufReferenceFixtures.Bits(fixture.A.NivaraExpected)));
+            Assert.That(GgufReferenceFixtures.Bits(artifact.Slots.Single().B),
+                Is.EqualTo(GgufReferenceFixtures.Bits(fixture.B.NivaraExpected)));
+        });
+    }
+
+    [Test]
+    public void LoadAuto_GgufMagicWithNonGgufExtension_RoutesToGgufLoader()
+    {
+        var fixture = GgufReferenceFixtures.Load("q8_0-adapter");
+        var dir = MakeTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "adapter_model.bin");
+            File.Copy(fixture.GgufPath, path);
+
+            var artifact = LoraAdapterIO.LoadAuto(path);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(artifact.Manifest.BaseModelId, Is.EqualTo("unknown"));
+                Assert.That(GgufReferenceFixtures.Bits(artifact.Slots.Single().B),
+                    Is.EqualTo(GgufReferenceFixtures.Bits(fixture.B.NivaraExpected)));
+            });
+        }
+        finally { TryDelete(dir); }
+    }
+
     static void SaveMinimalCanonicalArtifact(string path)
     {
         LoraAdapterIO.Save(
