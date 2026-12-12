@@ -1,0 +1,25 @@
+Nivara benchmark composed summary
+schema=nivara.benchmark-compose/v1
+target=1.5.7
+created_utc=2026-12-12T08:56:41.858445+00:00
+host=Thinkpad
+from=E:\khurram-uworx\Nivara\release\vCurrent
+baseline=E:\khurram-uworx\Nivara\release\v1.5.5
+required_legs=core,incident
+allow_missing=pytorch-refs
+require_fresh=
+manifest=E:\khurram-uworx\Nivara\release\v1.5.7\benchmark-manifest.json
+
+leg=core class=required result=FRESH source=E:\khurram-uworx\Nivara\release\vCurrent
+leg=incident class=required result=FRESH source=E:\khurram-uworx\Nivara\release\vCurrent
+leg=incident-1m-nivara class=waivable result=CARRIED source=E:\khurram-uworx\Nivara\release\v1.5.5
+leg=incident-1m-polars class=waivable result=CARRIED source=E:\khurram-uworx\Nivara\release\v1.5.5
+leg=inference-cpu class=waivable result=FRESH source=E:\khurram-uworx\Nivara\release\vCurrent
+leg=inference-silk class=waivable result=FRESH source=E:\khurram-uworx\Nivara\release\vCurrent
+leg=inference-blas class=waivable result=FRESH source=E:\khurram-uworx\Nivara\release\vCurrent
+leg=pytorch-refs class=waivable result=WAIVED_MISSING reason=missing in --from and --baseline; explicitly allowed via --allow-missing
+leg=finetuning class=waivable result=FRESH source=E:\khurram-uworx\Nivara\release\vCurrent
+leg=embeddinggemma2 class=waivable result=FRESH source=E:\khurram-uworx\Nivara\release\vCurrent
+
+totals: fresh=7 carried=2 missing=0 waived_missing=1
+overall=PASS_COMPOSED

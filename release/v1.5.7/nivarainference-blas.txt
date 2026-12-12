@@ -1,0 +1,47 @@
+=== [inference-blas] ===
+=== Nivara HuggingFace Inference ===
+
+BLAS: enabled (2 row-blocks, 1 OpenBLAS thread)
+Loading weights (f32) from model.safetensors...
+  SafeTensors parse (F32): 171 ms (104 tensors)
+
+=== MiniLM Benchmark ===
+Device: CPU (.NET 11.0.1)  Precision: F32
+
+Parameters: 22,713,728
+Weights: 86.6 MB
+
+Input text length: 25 words
+Input tokens: 128
+
+Warmup (3 passes)...
+Benchmarking (10 passes)...
+  Average: 155.7 ms
+  Min:     115 ms
+  Max:     285 ms
+
+rc1=0
+=== Nivara HuggingFace Inference ===
+
+BLAS: enabled (2 row-blocks, 1 OpenBLAS thread)
+Loading weights (f32) from model.safetensors...
+  SafeTensors parse (F32): 358 ms (105 tensors)
+
+=== DistilBERT Benchmark ===
+Device: CPU (.NET 11.0.1)  Precision: F32
+
+Model build: 1193 ms
+Parameters: 66,985,530
+Weights: 255.5 MB
+
+Input text length: 25 words
+Input tokens: 128
+
+Warmup (3 passes)...
+Benchmarking (10 passes)...
+  Average: 224.6 ms
+  Min:     170 ms
+  Max:     268 ms
+
+rc2=0
+SKIPPED distilbert_sst: model weights not present on this machine (samples\data\distilbert_sst\model.safetensors missing); env blocker, not code regression.

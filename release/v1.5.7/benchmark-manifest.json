@@ -1,0 +1,185 @@
+{
+  "schema": "nivara.benchmark-compose/v1",
+  "target": "E:\\khurram-uworx\\Nivara\\release\\v1.5.7",
+  "target_version": "1.5.7",
+  "from": "E:\\khurram-uworx\\Nivara\\release\\vCurrent",
+  "baseline": "E:\\khurram-uworx\\Nivara\\release\\v1.5.5",
+  "created_utc": "2026-12-12T08:56:41.858445+00:00",
+  "host": "Thinkpad",
+  "required_legs": [
+    "core",
+    "incident"
+  ],
+  "allow_missing": [
+    "pytorch-refs"
+  ],
+  "require_fresh": [],
+  "from_run_summary": {},
+  "baseline_run_summary": {
+    "version": "1.5.5",
+    "started_utc": "Wed 12/02/2026 23:06:32.11",
+    "machine": "THINKPAD",
+    "processor": "Intel64 Family 6 Model 197 Stepping 2, GenuineIntel",
+    "only_missing": "0",
+    "legs_filter": ""
+  },
+  "legs": {
+    "core": {
+      "leg": "core",
+      "required": true,
+      "artifacts": [
+        "core.txt",
+        "nivara-perf.json"
+      ],
+      "status": "FRESH",
+      "source": "E:\\khurram-uworx\\Nivara\\release\\vCurrent",
+      "copied_from": "E:\\khurram-uworx\\Nivara\\release\\vCurrent",
+      "source_run_summary": {},
+      "source_status_marker": null
+    },
+    "incident": {
+      "leg": "incident",
+      "required": true,
+      "artifacts": [
+        "nivaraincident.txt"
+      ],
+      "status": "FRESH",
+      "source": "E:\\khurram-uworx\\Nivara\\release\\vCurrent",
+      "copied_from": "E:\\khurram-uworx\\Nivara\\release\\vCurrent",
+      "source_run_summary": {},
+      "source_status_marker": null
+    },
+    "incident-1m-nivara": {
+      "leg": "incident-1m-nivara",
+      "required": false,
+      "artifacts": [
+        "nivaraincident-1m-nivara.txt"
+      ],
+      "status": "CARRIED",
+      "source": "E:\\khurram-uworx\\Nivara\\release\\v1.5.5",
+      "copied_from": "E:\\khurram-uworx\\Nivara\\release\\v1.5.5",
+      "source_run_summary": {
+        "version": "1.5.5",
+        "started_utc": "Wed 12/02/2026 23:06:32.11",
+        "machine": "THINKPAD",
+        "processor": "Intel64 Family 6 Model 197 Stepping 2, GenuineIntel",
+        "only_missing": "0",
+        "legs_filter": ""
+      },
+      "source_status_marker": null
+    },
+    "incident-1m-polars": {
+      "leg": "incident-1m-polars",
+      "required": false,
+      "artifacts": [
+        "nivaraincident-1m-polars.txt"
+      ],
+      "status": "CARRIED",
+      "source": "E:\\khurram-uworx\\Nivara\\release\\v1.5.5",
+      "copied_from": "E:\\khurram-uworx\\Nivara\\release\\v1.5.5",
+      "source_run_summary": {
+        "version": "1.5.5",
+        "started_utc": "Wed 12/02/2026 23:06:32.11",
+        "machine": "THINKPAD",
+        "processor": "Intel64 Family 6 Model 197 Stepping 2, GenuineIntel",
+        "only_missing": "0",
+        "legs_filter": ""
+      },
+      "source_status_marker": null
+    },
+    "inference-cpu": {
+      "leg": "inference-cpu",
+      "required": false,
+      "artifacts": [
+        "nivarainference-cpu.txt"
+      ],
+      "status": "FRESH",
+      "source": "E:\\khurram-uworx\\Nivara\\release\\vCurrent",
+      "copied_from": "E:\\khurram-uworx\\Nivara\\release\\vCurrent",
+      "source_run_summary": {},
+      "source_status_marker": null
+    },
+    "inference-silk": {
+      "leg": "inference-silk",
+      "required": false,
+      "artifacts": [
+        "nivarainference-silk.txt"
+      ],
+      "status": "FRESH",
+      "source": "E:\\khurram-uworx\\Nivara\\release\\vCurrent",
+      "copied_from": "E:\\khurram-uworx\\Nivara\\release\\vCurrent",
+      "source_run_summary": {},
+      "source_status_marker": null
+    },
+    "inference-blas": {
+      "leg": "inference-blas",
+      "required": false,
+      "artifacts": [
+        "nivarainference-blas.txt"
+      ],
+      "status": "FRESH",
+      "source": "E:\\khurram-uworx\\Nivara\\release\\vCurrent",
+      "copied_from": "E:\\khurram-uworx\\Nivara\\release\\vCurrent",
+      "source_run_summary": {},
+      "source_status_marker": null
+    },
+    "pytorch-refs": {
+      "leg": "pytorch-refs",
+      "required": false,
+      "artifacts": [
+        "pytorch-minilm.txt",
+        "pytorch-distilbert.txt",
+        "pytorch-modernbert.txt",
+        "pytorch-smollm-f32.txt",
+        "pytorch-smollm-bf16.txt"
+      ],
+      "status": "WAIVED_MISSING",
+      "source": null,
+      "reason": "missing in --from and --baseline; explicitly allowed via --allow-missing",
+      "from_missing": [
+        "pytorch-minilm.txt",
+        "pytorch-distilbert.txt",
+        "pytorch-modernbert.txt",
+        "pytorch-smollm-f32.txt",
+        "pytorch-smollm-bf16.txt"
+      ],
+      "baseline_missing": [
+        "pytorch-minilm.txt",
+        "pytorch-distilbert.txt",
+        "pytorch-modernbert.txt",
+        "pytorch-smollm-f32.txt",
+        "pytorch-smollm-bf16.txt"
+      ]
+    },
+    "finetuning": {
+      "leg": "finetuning",
+      "required": false,
+      "artifacts": [
+        "nivarafinetuning.txt"
+      ],
+      "status": "FRESH",
+      "source": "E:\\khurram-uworx\\Nivara\\release\\vCurrent",
+      "copied_from": "E:\\khurram-uworx\\Nivara\\release\\vCurrent",
+      "source_run_summary": {},
+      "source_status_marker": null
+    },
+    "embeddinggemma2": {
+      "leg": "embeddinggemma2",
+      "required": false,
+      "artifacts": [
+        "nivarainference-embeddinggemma2.txt"
+      ],
+      "status": "FRESH",
+      "source": "E:\\khurram-uworx\\Nivara\\release\\vCurrent",
+      "copied_from": "E:\\khurram-uworx\\Nivara\\release\\vCurrent",
+      "source_run_summary": {},
+      "source_status_marker": null
+    }
+  },
+  "totals": {
+    "fresh": 7,
+    "carried": 2,
+    "missing": 0,
+    "waived_missing": 1
+  }
+}
