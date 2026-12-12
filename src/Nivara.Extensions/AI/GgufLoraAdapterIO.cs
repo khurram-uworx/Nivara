@@ -112,57 +112,22 @@ public static class GgufLoraAdapterIO
 
     static LoraAdapterArtifact ReadCore(BinaryReader reader, string source)
     {
-        var magic = reader.ReadUInt32();
-        if (magic != GgufMagic)
-            throw new InvalidOperationException($"Not a GGUF file: '{source}' (bad magic 0x{magic:X8}).");
+        var container = GgufReader.ReadContainer(reader, source);
 
-        var version = reader.ReadUInt32();
-        if (version is not (GgufVersion2 or GgufVersion3))
-            throw new NotSupportedException($"Unsupported GGUF version {version} in '{source}'. Only GGUF v2/v3 little-endian is supported.");
+        ValidateMetadata(container.Metadata, source, out var alpha, out var baseModelId);
 
-        var tensorCount = checked((long)reader.ReadUInt64());
-        var kvCount = checked((long)reader.ReadUInt64());
-        if (tensorCount < 0 || kvCount < 0)
-            throw new InvalidOperationException($"Invalid GGUF header counts in '{source}'.");
-
-        var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);
-        for (long i = 0; i < kvCount; i++)
+        foreach (var info in container.TensorInfos)
         {
-            var key = ReadGgufString(reader, source, $"metadata[{i}].key");
-            var valueType = (GgufValueType)reader.ReadUInt32();
-            metadata[key] = ReadMetadataValue(reader, valueType, source, key);
+            if (info.Dims.Length is 0 or > 4)
+                throw new NotSupportedException($"Unsupported GGUF tensor rank {info.Dims.Length} for '{info.Name}' in '{source}'. Only 2D LoRA tensors are supported.");
         }
 
-        ValidateMetadata(metadata, source, out var alpha, out var baseModelId);
-
-        var infos = new List<GgufTensorInfo>((int)Math.Min(tensorCount, int.MaxValue));
-        for (long i = 0; i < tensorCount; i++)
-        {
-            var name = ReadGgufString(reader, source, $"tensor[{i}].name");
-            var nDims = reader.ReadUInt32();
-            if (nDims is 0 or > 4)
-                throw new NotSupportedException($"Unsupported GGUF tensor rank {nDims} for '{name}' in '{source}'. Only 2D LoRA tensors are supported.");
-
-            var dims = new ulong[nDims];
-            for (uint d = 0; d < nDims; d++)
-                dims[d] = reader.ReadUInt64();
-
-            var type = (GgmlType)reader.ReadUInt32();
-            var offset = reader.ReadUInt64();
-            infos.Add(new GgufTensorInfo(name, dims, type, offset));
-        }
-
-        var alignment = GetAlignment(metadata);
-        var dataStart = AlignUp((ulong)reader.BaseStream.Position, alignment);
-        if ((ulong)reader.BaseStream.Length < dataStart)
-            throw new InvalidOperationException($"GGUF file '{source}' is truncated before tensor data.");
-
-        var tensors = ReadTensors(reader, infos, dataStart, source);
+        var tensors = ReadTensors(reader, container.TensorInfos, container.DataStart, source);
         var slots = BuildSlots(tensors, source);
 
         var presentTargets = LoraTargetMapping.NormalizeCanonicalTargets(slots.Select(s => s.Target).ToArray());
         var rank = InferRank(slots, source);
-        var importMetadata = BuildImportMetadata(metadata);
+        var importMetadata = BuildImportMetadata(container.Metadata);
 
         var tempPath = Path.Combine(Path.GetTempPath(), $"nivara-gguf-import-{Guid.NewGuid():N}.nva");
         try
@@ -192,18 +157,18 @@ public static class GgufLoraAdapterIO
         ulong offset = 0;
         foreach (var tensor in tensorSpecs)
         {
-            WriteGgufString(writer, tensor.Name);
+            GgufReader.WriteGgufString(writer, tensor.Name);
             writer.Write((uint)2);
             writer.Write((ulong)tensor.Ne0);
             writer.Write((ulong)tensor.Ne1);
             writer.Write((uint)tensor.Type);
             writer.Write(offset);
             offset += (ulong)tensor.Bytes.Length;
-            offset = AlignUp(offset, DefaultAlignment);
+            offset = GgufReader.AlignUp(offset, DefaultAlignment);
         }
 
-        var dataStart = AlignUp((ulong)writer.BaseStream.Position, DefaultAlignment);
-        WritePadding(writer, (long)dataStart - writer.BaseStream.Position);
+        var dataStart = GgufReader.AlignUp((ulong)writer.BaseStream.Position, DefaultAlignment);
+        GgufReader.WritePadding(writer, (long)dataStart - writer.BaseStream.Position);
 
         ulong written = 0;
         for (int i = 0; i < tensorSpecs.Count; i++)
@@ -213,8 +178,8 @@ public static class GgufLoraAdapterIO
             written += (ulong)bytes.Length;
             if (i < tensorSpecs.Count - 1)
             {
-                var aligned = AlignUp(written, DefaultAlignment);
-                WritePadding(writer, (long)(aligned - written));
+                var aligned = GgufReader.AlignUp(written, DefaultAlignment);
+                GgufReader.WritePadding(writer, (long)(aligned - written));
                 written = aligned;
             }
         }
@@ -312,7 +277,7 @@ public static class GgufLoraAdapterIO
 
     static Dictionary<string, (float[] Data, int[] Shape, GgmlType Type)> ReadTensors(
         BinaryReader reader,
-        List<GgufTensorInfo> infos,
+        IReadOnlyList<GgufTensorInfo> infos,
         ulong dataStart,
         string source)
     {
@@ -329,14 +294,7 @@ public static class GgufLoraAdapterIO
 
             long elementCount = (long)ne0 * ne1;
             long byteCount = GetTensorByteLength(info.Type, ne0, ne1, source, info.Name);
-            ulong abs = checked(dataStart + info.Offset);
-            if (abs + (ulong)byteCount > (ulong)reader.BaseStream.Length)
-                throw new InvalidOperationException($"GGUF tensor '{info.Name}' in '{source}' is truncated or out of bounds.");
-
-            reader.BaseStream.Position = checked((long)abs);
-            var bytes = reader.ReadBytes(checked((int)byteCount));
-            if (bytes.Length != byteCount)
-                throw new InvalidOperationException($"GGUF tensor '{info.Name}' in '{source}' could not be fully read.");
+            var bytes = GgufReader.ReadTensorBytes(reader, info, dataStart, source, byteCount);
 
             var data = DecodeTensor(bytes, info.Type, elementCount, source, info.Name);
             // Store GGUF logical shape as [rows, cols] = [ne1, ne0] for transpose logic.
@@ -840,12 +798,12 @@ public static class GgufLoraAdapterIO
 
     static void WriteMetadataKv(BinaryWriter writer, string key, object value)
     {
-        WriteGgufString(writer, key);
+        GgufReader.WriteGgufString(writer, key);
         switch (value)
         {
             case string s:
                 writer.Write((uint)GgufValueType.String);
-                WriteGgufString(writer, s);
+                GgufReader.WriteGgufString(writer, s);
                 break;
             case float f:
                 writer.Write((uint)GgufValueType.Float32);
@@ -867,130 +825,6 @@ public static class GgufLoraAdapterIO
                 throw new NotSupportedException($"Unsupported GGUF metadata value type '{value.GetType().Name}' for key '{key}'.");
         }
     }
-
-    static object? ReadMetadataValue(BinaryReader reader, GgufValueType valueType, string source, string key)
-    {
-        return valueType switch
-        {
-            GgufValueType.Uint8 => reader.ReadByte(),
-            GgufValueType.Int8 => reader.ReadSByte(),
-            GgufValueType.Uint16 => reader.ReadUInt16(),
-            GgufValueType.Int16 => reader.ReadInt16(),
-            GgufValueType.Uint32 => reader.ReadUInt32(),
-            GgufValueType.Int32 => reader.ReadInt32(),
-            GgufValueType.Float32 => reader.ReadSingle(),
-            GgufValueType.Bool => ReadBool(reader, source, key),
-            GgufValueType.String => ReadGgufString(reader, source, key),
-            GgufValueType.Array => ReadArray(reader, source, key),
-            GgufValueType.Uint64 => reader.ReadUInt64(),
-            GgufValueType.Int64 => reader.ReadInt64(),
-            GgufValueType.Float64 => reader.ReadDouble(),
-            _ => throw new NotSupportedException($"GGUF metadata key '{key}' in '{source}' has unsupported value type {(uint)valueType}.")
-        };
-    }
-
-    static bool ReadBool(BinaryReader reader, string source, string key)
-    {
-        var value = reader.ReadByte();
-        return value switch
-        {
-            0 => false,
-            1 => true,
-            _ => throw new InvalidOperationException($"GGUF metadata key '{key}' in '{source}' has invalid bool value {value}.")
-        };
-    }
-
-    static object ReadArray(BinaryReader reader, string source, string key)
-    {
-        var elementType = (GgufValueType)reader.ReadUInt32();
-        var len = checked((long)reader.ReadUInt64());
-        if (len < 0)
-            throw new InvalidOperationException($"GGUF metadata key '{key}' in '{source}' has negative array length.");
-        var values = new object?[len];
-        for (long i = 0; i < len; i++)
-            values[i] = ReadMetadataValue(reader, elementType, source, $"{key}[{i}]");
-        return values;
-    }
-
-    static string ReadGgufString(BinaryReader reader, string source, string context)
-    {
-        var len = reader.ReadUInt64();
-        if (len > int.MaxValue)
-            throw new NotSupportedException($"GGUF string '{context}' in '{source}' is too large ({len} bytes).");
-        var bytes = reader.ReadBytes(checked((int)len));
-        if (bytes.Length != (int)len)
-            throw new InvalidOperationException($"GGUF string '{context}' in '{source}' is truncated.");
-        return Encoding.UTF8.GetString(bytes);
-    }
-
-    static void WriteGgufString(BinaryWriter writer, string value)
-    {
-        var bytes = Encoding.UTF8.GetBytes(value);
-        writer.Write((ulong)bytes.Length);
-        writer.Write(bytes);
-    }
-
-    static ulong GetAlignment(Dictionary<string, object?> metadata)
-    {
-        if (!metadata.TryGetValue("general.alignment", out var value) || value is null)
-            return DefaultAlignment;
-
-        ulong alignment = value switch
-        {
-            uint u => u,
-            int i when i > 0 => (ulong)i,
-            ulong ul => ul,
-            long l when l > 0 => (ulong)l,
-            _ => throw new InvalidOperationException("GGUF metadata 'general.alignment' has unsupported/invalid type.")
-        };
-
-        if (alignment == 0 || (alignment & (alignment - 1)) != 0)
-            throw new InvalidOperationException($"GGUF metadata 'general.alignment' must be a power of two, got {alignment}.");
-
-        return alignment;
-    }
-
-    static ulong AlignUp(ulong offset, ulong alignment)
-    {
-        var rem = offset % alignment;
-        return rem == 0 ? offset : checked(offset + (alignment - rem));
-    }
-
-    static void WritePadding(BinaryWriter writer, long count)
-    {
-        if (count < 0)
-            throw new InvalidOperationException("Negative GGUF padding.");
-        for (long i = 0; i < count; i++)
-            writer.Write((byte)0);
-    }
-
-    enum GgufValueType : uint
-    {
-        Uint8 = 0,
-        Int8 = 1,
-        Uint16 = 2,
-        Int16 = 3,
-        Uint32 = 4,
-        Int32 = 5,
-        Float32 = 6,
-        Bool = 7,
-        String = 8,
-        Array = 9,
-        Uint64 = 10,
-        Int64 = 11,
-        Float64 = 12,
-    }
-
-    enum GgmlType : uint
-    {
-        F32 = 0,
-        F16 = 1,
-        Q4_0 = 2,
-        Q8_0 = 8,
-        BF16 = 30,
-    }
-
-    sealed record GgufTensorInfo(string Name, ulong[] Dims, GgmlType Type, ulong Offset);
 
     sealed record GgufTensorSpec(string Name, int Ne0, int Ne1, GgmlType Type, byte[] Bytes);
 }

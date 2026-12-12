@@ -198,6 +198,31 @@ internal static class SilkKernels
     public const string GemmInt4 = "gemm_int4";
     public const string RmsNormLmHeadInt4 = "rms_norm_lm_head_int4";
 
+    // GGUF native quantized decode kernels (issue #1816)
+    public const string RmsNormGemvQ8_0 = "rms_norm_gemv_q8_0";
+    public const string GemmGemvQ8_0 = "gemm_gemv_q8_0";
+    public const string GemmGemvAddQ8_0 = "gemm_gemv_add_q8_0";
+    public const string RmsNormGemvSwiGluQ8_0 = "rms_norm_gemv_swiglu_q8_0";
+    public const string RmsNormLmHeadQ8_0 = "rms_norm_lm_head_q8_0";
+
+    public const string RmsNormGemvQ5_0 = "rms_norm_gemv_q5_0";
+    public const string GemmGemvQ5_0 = "gemm_gemv_q5_0";
+    public const string GemmGemvAddQ5_0 = "gemm_gemv_add_q5_0";
+    public const string RmsNormGemvSwiGluQ5_0 = "rms_norm_gemv_swiglu_q5_0";
+    public const string RmsNormLmHeadQ5_0 = "rms_norm_lm_head_q5_0";
+
+    public const string RmsNormGemvQ4K = "rms_norm_gemv_q4_k";
+    public const string GemmGemvQ4K = "gemm_gemv_q4_k";
+    public const string GemmGemvAddQ4K = "gemm_gemv_add_q4_k";
+    public const string RmsNormGemvSwiGluQ4K = "rms_norm_gemv_swiglu_q4_k";
+    public const string RmsNormLmHeadQ4K = "rms_norm_lm_head_q4_k";
+
+    public const string RmsNormGemvQ6K = "rms_norm_gemv_q6_k";
+    public const string GemmGemvQ6K = "gemm_gemv_q6_k";
+    public const string GemmGemvAddQ6K = "gemm_gemv_add_q6_k";
+    public const string RmsNormGemvSwiGluQ6K = "rms_norm_gemv_swiglu_q6_k";
+    public const string RmsNormLmHeadQ6K = "rms_norm_lm_head_q6_k";
+
     // True single-work-group fused decode attention + O-projection (#691). Only usable
     // when the device exposes at least numHeads * AttentionGroupSize work-items per group.
     public const string DecodeGqaAttentionOprojFused = "decode_gqa_attention_oproj_fused";
@@ -288,7 +313,7 @@ internal static class SilkKernels
     /// <summary>Every kernel the translation unit defines, in build order.</summary>
     public static readonly string[] KernelNames =
     [
-         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, BatchedGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvLora, GemmGemvAddLora, GemmGemvLoraBf16, GemmGemvAddLoraBf16, GemmGemvLoraInt8, GemmGemvAddLoraInt8, GemmGemvAddInt8, GemmGemvAddInt4, GemmGemvInt8, GemmInt8, GemmGemvInt4, GemmInt4, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvInt4, RmsNormGemvInt4Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, RmsNormGemvSwiGluInt4, GemmBf16, RmsNormLmHeadInt8, RmsNormLmHeadInt4,
+         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, BatchedGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvLora, GemmGemvAddLora, GemmGemvLoraBf16, GemmGemvAddLoraBf16, GemmGemvLoraInt8, GemmGemvAddLoraInt8, GemmGemvAddInt8, GemmGemvAddInt4, GemmGemvInt8, GemmInt8, GemmGemvInt4, GemmInt4, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvInt4, RmsNormGemvInt4Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, RmsNormGemvSwiGluInt4, GemmBf16, RmsNormLmHeadInt8, RmsNormLmHeadInt4, RmsNormGemvQ8_0, GemmGemvQ8_0, GemmGemvAddQ8_0, RmsNormGemvSwiGluQ8_0, RmsNormLmHeadQ8_0, RmsNormGemvQ5_0, GemmGemvQ5_0, GemmGemvAddQ5_0, RmsNormGemvSwiGluQ5_0, RmsNormLmHeadQ5_0, RmsNormGemvQ4K, GemmGemvQ4K, GemmGemvAddQ4K, RmsNormGemvSwiGluQ4K, RmsNormLmHeadQ4K, RmsNormGemvQ6K, GemmGemvQ6K, GemmGemvAddQ6K, RmsNormGemvSwiGluQ6K, RmsNormLmHeadQ6K,
         DecodeGqaAttentionOprojFused,
         Conv2d, Conv2dBf16, Conv2dF16, BatchNormEval, Relu, Relu6, MaxPool2d, AdaptiveAvgPool2d,
         GroupedHashReducePartial, GroupedMultiStatReducePartial, RollingMean, RollingMax, RollingMin,
@@ -9094,6 +9119,747 @@ internal static class SilkKernels
         #endif
 
 
+        /* GGUF native quantized decode kernels (Q4_K/Q5_0/Q6_K/Q8_0, issue #1816).
+           Weights are stored in GGUF-native [outDim,inDim] row-major layout (ne0=inDim contiguous).
+           No dequant-to-F32 / requantization; dequant happens in-kernel per access. */
+
+        inline float half_from_uchar(__global const uchar* p) {
+            ushort bits = (ushort)p[0] | ((ushort)p[1] << 8);
+            return (float)as_half(bits);
+        }
+
+        inline float read_q8_0(__global const uchar* w, uint outRow, uint inCol, uint inDim) {
+            uint linear = outRow * inDim + inCol;
+            uint block = linear / 32u;
+            uint within = linear % 32u;
+            uint boff = block * 34u;
+            float d = half_from_uchar(w + boff);
+            int q = (int)((char)w[boff + 2u + within]);
+            return d * (float)q;
+        }
+
+        inline float read_q5_0(__global const uchar* w, uint outRow, uint inCol, uint inDim) {
+            uint linear = outRow * inDim + inCol;
+            uint block = linear / 32u;
+            uint within = linear % 32u;
+            uint boff = block * 22u;
+            float d = half_from_uchar(w + boff);
+            uint qh = (uint)w[boff+2] | ((uint)w[boff+3] << 8) | ((uint)w[boff+4] << 16) | ((uint)w[boff+5] << 24);
+            uint j = within & 15u;
+            uchar packed = w[boff + 6u + j];
+            uint nib = (within < 16u) ? ((uint)packed & 0x0Fu) : ((uint)packed >> 4);
+            uint bit = (within < 16u) ? j : (j + 16u);
+            uint qv = nib | (((qh >> bit) & 1u) << 4);
+            return d * (float)((int)qv - 16);
+        }
+
+        inline float read_q4_k(__global const uchar* w, uint outRow, uint inCol, uint inDim) {
+            uint linear = outRow * inDim + inCol;
+            uint sb = linear / 256u;
+            uint within = linear % 256u;
+            uint boff = sb * 144u;
+            float d = half_from_uchar(w + boff);
+            float dmin = half_from_uchar(w + boff + 2u);
+            uint sb8 = within / 32u;
+            uint l = within % 32u;
+            __global const uchar* s = w + boff + 4u;
+            uint scv, mv;
+            if (sb8 < 4u) {
+                scv = (uint)(s[sb8] & 0x3Fu);
+                mv = (uint)(s[sb8 + 4u] & 0x3Fu);
+            } else {
+                uint i = sb8 - 4u;
+                scv = (uint)((s[i + 8u] & 0x0Fu) | ((s[i] >> 2) & 0x30u));
+                mv = (uint)(((s[i + 8u] >> 4) & 0x0Fu) | ((s[i + 4u] >> 2) & 0x30u));
+            }
+            float dl = d * (float)scv;
+            float ml = dmin * (float)mv;
+            uint chunk = sb8 / 2u;
+            uint hi = sb8 % 2u;
+            uint qoff = boff + 16u + chunk * 32u + l;
+            uint qv = (hi == 0u) ? ((uint)(w[qoff] & 0x0Fu)) : ((uint)(w[qoff] >> 4));
+            return dl * (float)qv - ml;
+        }
+
+        inline float read_q6_k(__global const uchar* w, uint outRow, uint inCol, uint inDim) {
+            uint linear = outRow * inDim + inCol;
+            uint block = linear / 256u;
+            uint within = linear % 256u;
+            uint boff = block * 210u;
+            uint q8row = within / 32u;
+            uint q8col = within % 32u;
+            uint chunk = q8row / 4u;
+            uint sh = q8row % 4u;
+            uint nibble = sh / 2u;
+            uint b64High = sh % 2u;
+            uint b64 = b64High * 32u + q8col;
+            uint qlByteBase = boff + chunk * 64u;
+            uint qhByteBase = boff + 128u + chunk * 32u;
+            uint qlVal = ((uint)w[qlByteBase + b64] >> (nibble * 4u)) & 0x0Fu;
+            uint qhVal = ((uint)w[qhByteBase + q8col] >> (sh * 2u)) & 0x03u;
+            int qv = (int)(qlVal | (qhVal << 4)) - 32;
+            uint g = within / 16u;
+            float d = half_from_uchar(w + boff + 208u);
+            float dl = d * (float)((char)w[boff + 192u + g]);
+            return dl * (float)qv;
+        }
+
+
+        // ---- q8_0 native GGUF decode kernels ----
+        __kernel void rms_norm_gemv_q8_0(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* w0,
+            __global const float* bias0,
+            __global float* out0,
+            __global const uchar* w1,
+            __global const float* bias1,
+            __global float* out1,
+            __global const uchar* w2,
+            __global const float* bias2,
+            __global float* out2,
+            const uint aCols,
+            const uint cols0,
+            const uint cols1,
+            const uint cols2,
+            const uint hasBias,
+            const float eps)
+        {
+            uint g = get_group_id(0);
+            uint groups0 = (cols0 + GEMVCOLS - 1) / GEMVCOLS;
+            uint groups1 = (cols1 + GEMVCOLS - 1) / GEMVCOLS;
+            __global const uchar* b; __global const float* bias; __global float* c; uint bCols; uint colBase;
+            if (g < groups0) { b=w0; bias=bias0; c=out0; bCols=cols0; colBase=g*GEMVCOLS; }
+            else if (g < groups0 + groups1) { b=w1; bias=bias1; c=out1; bCols=cols1; colBase=(g-groups0)*GEMVCOLS; }
+            else { b=w2; bias=bias2; c=out2; bCols=cols2; colBase=(g-groups0-groups1)*GEMVCOLS; }
+            uint col = colBase + get_local_id(0) * BLOCK;
+            uint lid = get_local_id(0);
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v*v; }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+            __local float normed[STAGED_NORM_MAX];
+            if (aCols <= STAGED_NORM_MAX) {
+                for (uint k = lid; k < aCols; k += GEMVLANES) normed[k] = x[k] * normScale * gamma[k];
+                barrier(CLK_LOCAL_MEM_FENCE);
+                if (col >= bCols) return;
+                uint avail = bCols - col;
+                float a0=0, a1=0, a2=0, a3=0;
+                for (uint k = 0; k < aCols; ++k) {
+                    float av = normed[k];
+                    a0 += av * read_q8_0(b, col, k, aCols);
+                    if (avail > 1u) a1 += av * read_q8_0(b, col + 1u, k, aCols);
+                    if (avail > 2u) a2 += av * read_q8_0(b, col + 2u, k, aCols);
+                    if (avail > 3u) a3 += av * read_q8_0(b, col + 3u, k, aCols);
+                }
+                if (hasBias != 0u) { c[col]=a0+bias[col]; if(avail>1u)c[col+1]=a1+bias[col+1]; if(avail>2u)c[col+2]=a2+bias[col+2]; if(avail>3u)c[col+3]=a3+bias[col+3]; }
+                else { c[col]=a0; if(avail>1u)c[col+1]=a1; if(avail>2u)c[col+2]=a2; if(avail>3u)c[col+3]=a3; }
+                return;
+            }
+            if (col >= bCols) return;
+            uint avail2 = bCols - col;
+            float b0=0,b1=0,b2=0,b3=0;
+            for (uint k = 0; k < aCols; ++k) {
+                float av = x[k] * normScale * gamma[k];
+                b0 += av * read_q8_0(b, col, k, aCols);
+                if (avail2 > 1u) b1 += av * read_q8_0(b, col + 1u, k, aCols);
+                if (avail2 > 2u) b2 += av * read_q8_0(b, col + 2u, k, aCols);
+                if (avail2 > 3u) b3 += av * read_q8_0(b, col + 3u, k, aCols);
+            }
+            if (hasBias != 0u) { c[col]=b0+bias[col]; if(avail2>1u)c[col+1]=b1+bias[col+1]; if(avail2>2u)c[col+2]=b2+bias[col+2]; if(avail2>3u)c[col+3]=b3+bias[col+3]; }
+            else { c[col]=b0; if(avail2>1u)c[col+1]=b1; if(avail2>2u)c[col+2]=b2; if(avail2>3u)c[col+3]=b3; }
+        }
+
+        __kernel void gemm_gemv_q8_0(
+            __global const float* a,
+            __global const uchar* b,
+            __global float* c,
+            const uint aCols,
+            const uint bCols)
+        {
+            uint col = get_group_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
+            if (col >= bCols) return;
+            uint avail = bCols - col;
+            float a0=0,a1=0,a2=0,a3=0;
+            for (uint k = 0; k < aCols; ++k) {
+                float av = a[k];
+                a0 += av * read_q8_0(b, col, k, aCols);
+                if (avail > 1u) a1 += av * read_q8_0(b, col + 1u, k, aCols);
+                if (avail > 2u) a2 += av * read_q8_0(b, col + 2u, k, aCols);
+                if (avail > 3u) a3 += av * read_q8_0(b, col + 3u, k, aCols);
+            }
+            c[col]=a0; if(avail>1u)c[col+1]=a1; if(avail>2u)c[col+2]=a2; if(avail>3u)c[col+3]=a3;
+        }
+
+        __kernel void gemm_gemv_add_q8_0(
+            __global const float* a,
+            __global const uchar* b,
+            __global float* c,
+            __global const float* residual,
+            const uint aCols,
+            const uint bCols)
+        {
+            uint col = get_group_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
+            if (col >= bCols) return;
+            uint avail = bCols - col;
+            float a0=0,a1=0,a2=0,a3=0;
+            for (uint k = 0; k < aCols; ++k) {
+                float av = a[k];
+                a0 += av * read_q8_0(b, col, k, aCols);
+                if (avail > 1u) a1 += av * read_q8_0(b, col + 1u, k, aCols);
+                if (avail > 2u) a2 += av * read_q8_0(b, col + 2u, k, aCols);
+                if (avail > 3u) a3 += av * read_q8_0(b, col + 3u, k, aCols);
+            }
+            c[col]=a0+residual[col]; if(avail>1u)c[col+1]=a1+residual[col+1]; if(avail>2u)c[col+2]=a2+residual[col+2]; if(avail>3u)c[col+3]=a3+residual[col+3];
+        }
+
+        __kernel void rms_norm_gemv_swiglu_q8_0(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* wGate,
+            __global const uchar* wUp,
+            __global float* outInter,
+            const uint aCols,
+            const uint interCols,
+            const float eps)
+        {
+            uint col = get_group_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
+            if (col >= interCols) return;
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v*v; }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+            uint avail = interCols - col;
+            float g0=0,g1=0,g2=0,g3=0,u0=0,u1=0,u2=0,u3=0;
+            for (uint k = 0; k < aCols; ++k) {
+                float av = x[k] * normScale * gamma[k];
+                g0 += av * read_q8_0(wGate, col, k, aCols);
+                u0 += av * read_q8_0(wUp, col, k, aCols);
+                if (avail > 1u) { g1 += av * read_q8_0(wGate, col+1u, k, aCols); u1 += av * read_q8_0(wUp, col+1u, k, aCols); }
+                if (avail > 2u) { g2 += av * read_q8_0(wGate, col+2u, k, aCols); u2 += av * read_q8_0(wUp, col+2u, k, aCols); }
+                if (avail > 3u) { g3 += av * read_q8_0(wGate, col+3u, k, aCols); u3 += av * read_q8_0(wUp, col+3u, k, aCols); }
+            }
+            outInter[col] = g0 / (1.0f + exp(-g0)) * u0;
+            if (avail>1u) outInter[col+1]=g1/(1.0f+exp(-g1))*u1;
+            if (avail>2u) outInter[col+2]=g2/(1.0f+exp(-g2))*u2;
+            if (avail>3u) outInter[col+3]=g3/(1.0f+exp(-g3))*u3;
+        }
+
+        __kernel void rms_norm_lm_head_q8_0(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* w,
+            __global float* logits,
+            const uint aCols,
+            const uint bCols,
+            const float eps)
+        {
+            uint col = get_group_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
+            if (col >= bCols) return;
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v*v; }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+            uint avail = bCols - col;
+            float a0=0,a1=0,a2=0,a3=0;
+            for (uint k = 0; k < aCols; ++k) {
+                float av = x[k] * normScale * gamma[k];
+                a0 += av * read_q8_0(w, col, k, aCols);
+                if (avail > 1u) a1 += av * read_q8_0(w, col + 1u, k, aCols);
+                if (avail > 2u) a2 += av * read_q8_0(w, col + 2u, k, aCols);
+                if (avail > 3u) a3 += av * read_q8_0(w, col + 3u, k, aCols);
+            }
+            logits[col]=a0; if(avail>1u)logits[col+1]=a1; if(avail>2u)logits[col+2]=a2; if(avail>3u)logits[col+3]=a3;
+        }
+
+        // ---- q5_0 native GGUF decode kernels ----
+        __kernel void rms_norm_gemv_q5_0(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* w0,
+            __global const float* bias0,
+            __global float* out0,
+            __global const uchar* w1,
+            __global const float* bias1,
+            __global float* out1,
+            __global const uchar* w2,
+            __global const float* bias2,
+            __global float* out2,
+            const uint aCols,
+            const uint cols0,
+            const uint cols1,
+            const uint cols2,
+            const uint hasBias,
+            const float eps)
+        {
+            uint g = get_group_id(0);
+            uint groups0 = (cols0 + GEMVCOLS - 1) / GEMVCOLS;
+            uint groups1 = (cols1 + GEMVCOLS - 1) / GEMVCOLS;
+            __global const uchar* b; __global const float* bias; __global float* c; uint bCols; uint colBase;
+            if (g < groups0) { b=w0; bias=bias0; c=out0; bCols=cols0; colBase=g*GEMVCOLS; }
+            else if (g < groups0 + groups1) { b=w1; bias=bias1; c=out1; bCols=cols1; colBase=(g-groups0)*GEMVCOLS; }
+            else { b=w2; bias=bias2; c=out2; bCols=cols2; colBase=(g-groups0-groups1)*GEMVCOLS; }
+            uint col = colBase + get_local_id(0) * BLOCK;
+            uint lid = get_local_id(0);
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v*v; }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+            __local float normed[STAGED_NORM_MAX];
+            if (aCols <= STAGED_NORM_MAX) {
+                for (uint k = lid; k < aCols; k += GEMVLANES) normed[k] = x[k] * normScale * gamma[k];
+                barrier(CLK_LOCAL_MEM_FENCE);
+                if (col >= bCols) return;
+                uint avail = bCols - col;
+                float a0=0, a1=0, a2=0, a3=0;
+                for (uint k = 0; k < aCols; ++k) {
+                    float av = normed[k];
+                    a0 += av * read_q5_0(b, col, k, aCols);
+                    if (avail > 1u) a1 += av * read_q5_0(b, col + 1u, k, aCols);
+                    if (avail > 2u) a2 += av * read_q5_0(b, col + 2u, k, aCols);
+                    if (avail > 3u) a3 += av * read_q5_0(b, col + 3u, k, aCols);
+                }
+                if (hasBias != 0u) { c[col]=a0+bias[col]; if(avail>1u)c[col+1]=a1+bias[col+1]; if(avail>2u)c[col+2]=a2+bias[col+2]; if(avail>3u)c[col+3]=a3+bias[col+3]; }
+                else { c[col]=a0; if(avail>1u)c[col+1]=a1; if(avail>2u)c[col+2]=a2; if(avail>3u)c[col+3]=a3; }
+                return;
+            }
+            if (col >= bCols) return;
+            uint avail2 = bCols - col;
+            float b0=0,b1=0,b2=0,b3=0;
+            for (uint k = 0; k < aCols; ++k) {
+                float av = x[k] * normScale * gamma[k];
+                b0 += av * read_q5_0(b, col, k, aCols);
+                if (avail2 > 1u) b1 += av * read_q5_0(b, col + 1u, k, aCols);
+                if (avail2 > 2u) b2 += av * read_q5_0(b, col + 2u, k, aCols);
+                if (avail2 > 3u) b3 += av * read_q5_0(b, col + 3u, k, aCols);
+            }
+            if (hasBias != 0u) { c[col]=b0+bias[col]; if(avail2>1u)c[col+1]=b1+bias[col+1]; if(avail2>2u)c[col+2]=b2+bias[col+2]; if(avail2>3u)c[col+3]=b3+bias[col+3]; }
+            else { c[col]=b0; if(avail2>1u)c[col+1]=b1; if(avail2>2u)c[col+2]=b2; if(avail2>3u)c[col+3]=b3; }
+        }
+
+        __kernel void gemm_gemv_q5_0(
+            __global const float* a,
+            __global const uchar* b,
+            __global float* c,
+            const uint aCols,
+            const uint bCols)
+        {
+            uint col = get_group_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
+            if (col >= bCols) return;
+            uint avail = bCols - col;
+            float a0=0,a1=0,a2=0,a3=0;
+            for (uint k = 0; k < aCols; ++k) {
+                float av = a[k];
+                a0 += av * read_q5_0(b, col, k, aCols);
+                if (avail > 1u) a1 += av * read_q5_0(b, col + 1u, k, aCols);
+                if (avail > 2u) a2 += av * read_q5_0(b, col + 2u, k, aCols);
+                if (avail > 3u) a3 += av * read_q5_0(b, col + 3u, k, aCols);
+            }
+            c[col]=a0; if(avail>1u)c[col+1]=a1; if(avail>2u)c[col+2]=a2; if(avail>3u)c[col+3]=a3;
+        }
+
+        __kernel void gemm_gemv_add_q5_0(
+            __global const float* a,
+            __global const uchar* b,
+            __global float* c,
+            __global const float* residual,
+            const uint aCols,
+            const uint bCols)
+        {
+            uint col = get_group_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
+            if (col >= bCols) return;
+            uint avail = bCols - col;
+            float a0=0,a1=0,a2=0,a3=0;
+            for (uint k = 0; k < aCols; ++k) {
+                float av = a[k];
+                a0 += av * read_q5_0(b, col, k, aCols);
+                if (avail > 1u) a1 += av * read_q5_0(b, col + 1u, k, aCols);
+                if (avail > 2u) a2 += av * read_q5_0(b, col + 2u, k, aCols);
+                if (avail > 3u) a3 += av * read_q5_0(b, col + 3u, k, aCols);
+            }
+            c[col]=a0+residual[col]; if(avail>1u)c[col+1]=a1+residual[col+1]; if(avail>2u)c[col+2]=a2+residual[col+2]; if(avail>3u)c[col+3]=a3+residual[col+3];
+        }
+
+        __kernel void rms_norm_gemv_swiglu_q5_0(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* wGate,
+            __global const uchar* wUp,
+            __global float* outInter,
+            const uint aCols,
+            const uint interCols,
+            const float eps)
+        {
+            uint col = get_group_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
+            if (col >= interCols) return;
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v*v; }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+            uint avail = interCols - col;
+            float g0=0,g1=0,g2=0,g3=0,u0=0,u1=0,u2=0,u3=0;
+            for (uint k = 0; k < aCols; ++k) {
+                float av = x[k] * normScale * gamma[k];
+                g0 += av * read_q5_0(wGate, col, k, aCols);
+                u0 += av * read_q5_0(wUp, col, k, aCols);
+                if (avail > 1u) { g1 += av * read_q5_0(wGate, col+1u, k, aCols); u1 += av * read_q5_0(wUp, col+1u, k, aCols); }
+                if (avail > 2u) { g2 += av * read_q5_0(wGate, col+2u, k, aCols); u2 += av * read_q5_0(wUp, col+2u, k, aCols); }
+                if (avail > 3u) { g3 += av * read_q5_0(wGate, col+3u, k, aCols); u3 += av * read_q5_0(wUp, col+3u, k, aCols); }
+            }
+            outInter[col] = g0 / (1.0f + exp(-g0)) * u0;
+            if (avail>1u) outInter[col+1]=g1/(1.0f+exp(-g1))*u1;
+            if (avail>2u) outInter[col+2]=g2/(1.0f+exp(-g2))*u2;
+            if (avail>3u) outInter[col+3]=g3/(1.0f+exp(-g3))*u3;
+        }
+
+        __kernel void rms_norm_lm_head_q5_0(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* w,
+            __global float* logits,
+            const uint aCols,
+            const uint bCols,
+            const float eps)
+        {
+            uint col = get_group_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
+            if (col >= bCols) return;
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v*v; }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+            uint avail = bCols - col;
+            float a0=0,a1=0,a2=0,a3=0;
+            for (uint k = 0; k < aCols; ++k) {
+                float av = x[k] * normScale * gamma[k];
+                a0 += av * read_q5_0(w, col, k, aCols);
+                if (avail > 1u) a1 += av * read_q5_0(w, col + 1u, k, aCols);
+                if (avail > 2u) a2 += av * read_q5_0(w, col + 2u, k, aCols);
+                if (avail > 3u) a3 += av * read_q5_0(w, col + 3u, k, aCols);
+            }
+            logits[col]=a0; if(avail>1u)logits[col+1]=a1; if(avail>2u)logits[col+2]=a2; if(avail>3u)logits[col+3]=a3;
+        }
+
+        // ---- q4_k native GGUF decode kernels ----
+        __kernel void rms_norm_gemv_q4_k(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* w0,
+            __global const float* bias0,
+            __global float* out0,
+            __global const uchar* w1,
+            __global const float* bias1,
+            __global float* out1,
+            __global const uchar* w2,
+            __global const float* bias2,
+            __global float* out2,
+            const uint aCols,
+            const uint cols0,
+            const uint cols1,
+            const uint cols2,
+            const uint hasBias,
+            const float eps)
+        {
+            uint g = get_group_id(0);
+            uint groups0 = (cols0 + GEMVCOLS - 1) / GEMVCOLS;
+            uint groups1 = (cols1 + GEMVCOLS - 1) / GEMVCOLS;
+            __global const uchar* b; __global const float* bias; __global float* c; uint bCols; uint colBase;
+            if (g < groups0) { b=w0; bias=bias0; c=out0; bCols=cols0; colBase=g*GEMVCOLS; }
+            else if (g < groups0 + groups1) { b=w1; bias=bias1; c=out1; bCols=cols1; colBase=(g-groups0)*GEMVCOLS; }
+            else { b=w2; bias=bias2; c=out2; bCols=cols2; colBase=(g-groups0-groups1)*GEMVCOLS; }
+            uint col = colBase + get_local_id(0) * BLOCK;
+            uint lid = get_local_id(0);
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v*v; }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+            __local float normed[STAGED_NORM_MAX];
+            if (aCols <= STAGED_NORM_MAX) {
+                for (uint k = lid; k < aCols; k += GEMVLANES) normed[k] = x[k] * normScale * gamma[k];
+                barrier(CLK_LOCAL_MEM_FENCE);
+                if (col >= bCols) return;
+                uint avail = bCols - col;
+                float a0=0, a1=0, a2=0, a3=0;
+                for (uint k = 0; k < aCols; ++k) {
+                    float av = normed[k];
+                    a0 += av * read_q4_k(b, col, k, aCols);
+                    if (avail > 1u) a1 += av * read_q4_k(b, col + 1u, k, aCols);
+                    if (avail > 2u) a2 += av * read_q4_k(b, col + 2u, k, aCols);
+                    if (avail > 3u) a3 += av * read_q4_k(b, col + 3u, k, aCols);
+                }
+                if (hasBias != 0u) { c[col]=a0+bias[col]; if(avail>1u)c[col+1]=a1+bias[col+1]; if(avail>2u)c[col+2]=a2+bias[col+2]; if(avail>3u)c[col+3]=a3+bias[col+3]; }
+                else { c[col]=a0; if(avail>1u)c[col+1]=a1; if(avail>2u)c[col+2]=a2; if(avail>3u)c[col+3]=a3; }
+                return;
+            }
+            if (col >= bCols) return;
+            uint avail2 = bCols - col;
+            float b0=0,b1=0,b2=0,b3=0;
+            for (uint k = 0; k < aCols; ++k) {
+                float av = x[k] * normScale * gamma[k];
+                b0 += av * read_q4_k(b, col, k, aCols);
+                if (avail2 > 1u) b1 += av * read_q4_k(b, col + 1u, k, aCols);
+                if (avail2 > 2u) b2 += av * read_q4_k(b, col + 2u, k, aCols);
+                if (avail2 > 3u) b3 += av * read_q4_k(b, col + 3u, k, aCols);
+            }
+            if (hasBias != 0u) { c[col]=b0+bias[col]; if(avail2>1u)c[col+1]=b1+bias[col+1]; if(avail2>2u)c[col+2]=b2+bias[col+2]; if(avail2>3u)c[col+3]=b3+bias[col+3]; }
+            else { c[col]=b0; if(avail2>1u)c[col+1]=b1; if(avail2>2u)c[col+2]=b2; if(avail2>3u)c[col+3]=b3; }
+        }
+
+        __kernel void gemm_gemv_q4_k(
+            __global const float* a,
+            __global const uchar* b,
+            __global float* c,
+            const uint aCols,
+            const uint bCols)
+        {
+            uint col = get_group_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
+            if (col >= bCols) return;
+            uint avail = bCols - col;
+            float a0=0,a1=0,a2=0,a3=0;
+            for (uint k = 0; k < aCols; ++k) {
+                float av = a[k];
+                a0 += av * read_q4_k(b, col, k, aCols);
+                if (avail > 1u) a1 += av * read_q4_k(b, col + 1u, k, aCols);
+                if (avail > 2u) a2 += av * read_q4_k(b, col + 2u, k, aCols);
+                if (avail > 3u) a3 += av * read_q4_k(b, col + 3u, k, aCols);
+            }
+            c[col]=a0; if(avail>1u)c[col+1]=a1; if(avail>2u)c[col+2]=a2; if(avail>3u)c[col+3]=a3;
+        }
+
+        __kernel void gemm_gemv_add_q4_k(
+            __global const float* a,
+            __global const uchar* b,
+            __global float* c,
+            __global const float* residual,
+            const uint aCols,
+            const uint bCols)
+        {
+            uint col = get_group_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
+            if (col >= bCols) return;
+            uint avail = bCols - col;
+            float a0=0,a1=0,a2=0,a3=0;
+            for (uint k = 0; k < aCols; ++k) {
+                float av = a[k];
+                a0 += av * read_q4_k(b, col, k, aCols);
+                if (avail > 1u) a1 += av * read_q4_k(b, col + 1u, k, aCols);
+                if (avail > 2u) a2 += av * read_q4_k(b, col + 2u, k, aCols);
+                if (avail > 3u) a3 += av * read_q4_k(b, col + 3u, k, aCols);
+            }
+            c[col]=a0+residual[col]; if(avail>1u)c[col+1]=a1+residual[col+1]; if(avail>2u)c[col+2]=a2+residual[col+2]; if(avail>3u)c[col+3]=a3+residual[col+3];
+        }
+
+        __kernel void rms_norm_gemv_swiglu_q4_k(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* wGate,
+            __global const uchar* wUp,
+            __global float* outInter,
+            const uint aCols,
+            const uint interCols,
+            const float eps)
+        {
+            uint col = get_group_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
+            if (col >= interCols) return;
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v*v; }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+            uint avail = interCols - col;
+            float g0=0,g1=0,g2=0,g3=0,u0=0,u1=0,u2=0,u3=0;
+            for (uint k = 0; k < aCols; ++k) {
+                float av = x[k] * normScale * gamma[k];
+                g0 += av * read_q4_k(wGate, col, k, aCols);
+                u0 += av * read_q4_k(wUp, col, k, aCols);
+                if (avail > 1u) { g1 += av * read_q4_k(wGate, col+1u, k, aCols); u1 += av * read_q4_k(wUp, col+1u, k, aCols); }
+                if (avail > 2u) { g2 += av * read_q4_k(wGate, col+2u, k, aCols); u2 += av * read_q4_k(wUp, col+2u, k, aCols); }
+                if (avail > 3u) { g3 += av * read_q4_k(wGate, col+3u, k, aCols); u3 += av * read_q4_k(wUp, col+3u, k, aCols); }
+            }
+            outInter[col] = g0 / (1.0f + exp(-g0)) * u0;
+            if (avail>1u) outInter[col+1]=g1/(1.0f+exp(-g1))*u1;
+            if (avail>2u) outInter[col+2]=g2/(1.0f+exp(-g2))*u2;
+            if (avail>3u) outInter[col+3]=g3/(1.0f+exp(-g3))*u3;
+        }
+
+        __kernel void rms_norm_lm_head_q4_k(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* w,
+            __global float* logits,
+            const uint aCols,
+            const uint bCols,
+            const float eps)
+        {
+            uint col = get_group_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
+            if (col >= bCols) return;
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v*v; }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+            uint avail = bCols - col;
+            float a0=0,a1=0,a2=0,a3=0;
+            for (uint k = 0; k < aCols; ++k) {
+                float av = x[k] * normScale * gamma[k];
+                a0 += av * read_q4_k(w, col, k, aCols);
+                if (avail > 1u) a1 += av * read_q4_k(w, col + 1u, k, aCols);
+                if (avail > 2u) a2 += av * read_q4_k(w, col + 2u, k, aCols);
+                if (avail > 3u) a3 += av * read_q4_k(w, col + 3u, k, aCols);
+            }
+            logits[col]=a0; if(avail>1u)logits[col+1]=a1; if(avail>2u)logits[col+2]=a2; if(avail>3u)logits[col+3]=a3;
+        }
+
+        // ---- q6_k native GGUF decode kernels ----
+        __kernel void rms_norm_gemv_q6_k(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* w0,
+            __global const float* bias0,
+            __global float* out0,
+            __global const uchar* w1,
+            __global const float* bias1,
+            __global float* out1,
+            __global const uchar* w2,
+            __global const float* bias2,
+            __global float* out2,
+            const uint aCols,
+            const uint cols0,
+            const uint cols1,
+            const uint cols2,
+            const uint hasBias,
+            const float eps)
+        {
+            uint g = get_group_id(0);
+            uint groups0 = (cols0 + GEMVCOLS - 1) / GEMVCOLS;
+            uint groups1 = (cols1 + GEMVCOLS - 1) / GEMVCOLS;
+            __global const uchar* b; __global const float* bias; __global float* c; uint bCols; uint colBase;
+            if (g < groups0) { b=w0; bias=bias0; c=out0; bCols=cols0; colBase=g*GEMVCOLS; }
+            else if (g < groups0 + groups1) { b=w1; bias=bias1; c=out1; bCols=cols1; colBase=(g-groups0)*GEMVCOLS; }
+            else { b=w2; bias=bias2; c=out2; bCols=cols2; colBase=(g-groups0-groups1)*GEMVCOLS; }
+            uint col = colBase + get_local_id(0) * BLOCK;
+            uint lid = get_local_id(0);
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v*v; }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+            __local float normed[STAGED_NORM_MAX];
+            if (aCols <= STAGED_NORM_MAX) {
+                for (uint k = lid; k < aCols; k += GEMVLANES) normed[k] = x[k] * normScale * gamma[k];
+                barrier(CLK_LOCAL_MEM_FENCE);
+                if (col >= bCols) return;
+                uint avail = bCols - col;
+                float a0=0, a1=0, a2=0, a3=0;
+                for (uint k = 0; k < aCols; ++k) {
+                    float av = normed[k];
+                    a0 += av * read_q6_k(b, col, k, aCols);
+                    if (avail > 1u) a1 += av * read_q6_k(b, col + 1u, k, aCols);
+                    if (avail > 2u) a2 += av * read_q6_k(b, col + 2u, k, aCols);
+                    if (avail > 3u) a3 += av * read_q6_k(b, col + 3u, k, aCols);
+                }
+                if (hasBias != 0u) { c[col]=a0+bias[col]; if(avail>1u)c[col+1]=a1+bias[col+1]; if(avail>2u)c[col+2]=a2+bias[col+2]; if(avail>3u)c[col+3]=a3+bias[col+3]; }
+                else { c[col]=a0; if(avail>1u)c[col+1]=a1; if(avail>2u)c[col+2]=a2; if(avail>3u)c[col+3]=a3; }
+                return;
+            }
+            if (col >= bCols) return;
+            uint avail2 = bCols - col;
+            float b0=0,b1=0,b2=0,b3=0;
+            for (uint k = 0; k < aCols; ++k) {
+                float av = x[k] * normScale * gamma[k];
+                b0 += av * read_q6_k(b, col, k, aCols);
+                if (avail2 > 1u) b1 += av * read_q6_k(b, col + 1u, k, aCols);
+                if (avail2 > 2u) b2 += av * read_q6_k(b, col + 2u, k, aCols);
+                if (avail2 > 3u) b3 += av * read_q6_k(b, col + 3u, k, aCols);
+            }
+            if (hasBias != 0u) { c[col]=b0+bias[col]; if(avail2>1u)c[col+1]=b1+bias[col+1]; if(avail2>2u)c[col+2]=b2+bias[col+2]; if(avail2>3u)c[col+3]=b3+bias[col+3]; }
+            else { c[col]=b0; if(avail2>1u)c[col+1]=b1; if(avail2>2u)c[col+2]=b2; if(avail2>3u)c[col+3]=b3; }
+        }
+
+        __kernel void gemm_gemv_q6_k(
+            __global const float* a,
+            __global const uchar* b,
+            __global float* c,
+            const uint aCols,
+            const uint bCols)
+        {
+            uint col = get_group_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
+            if (col >= bCols) return;
+            uint avail = bCols - col;
+            float a0=0,a1=0,a2=0,a3=0;
+            for (uint k = 0; k < aCols; ++k) {
+                float av = a[k];
+                a0 += av * read_q6_k(b, col, k, aCols);
+                if (avail > 1u) a1 += av * read_q6_k(b, col + 1u, k, aCols);
+                if (avail > 2u) a2 += av * read_q6_k(b, col + 2u, k, aCols);
+                if (avail > 3u) a3 += av * read_q6_k(b, col + 3u, k, aCols);
+            }
+            c[col]=a0; if(avail>1u)c[col+1]=a1; if(avail>2u)c[col+2]=a2; if(avail>3u)c[col+3]=a3;
+        }
+
+        __kernel void gemm_gemv_add_q6_k(
+            __global const float* a,
+            __global const uchar* b,
+            __global float* c,
+            __global const float* residual,
+            const uint aCols,
+            const uint bCols)
+        {
+            uint col = get_group_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
+            if (col >= bCols) return;
+            uint avail = bCols - col;
+            float a0=0,a1=0,a2=0,a3=0;
+            for (uint k = 0; k < aCols; ++k) {
+                float av = a[k];
+                a0 += av * read_q6_k(b, col, k, aCols);
+                if (avail > 1u) a1 += av * read_q6_k(b, col + 1u, k, aCols);
+                if (avail > 2u) a2 += av * read_q6_k(b, col + 2u, k, aCols);
+                if (avail > 3u) a3 += av * read_q6_k(b, col + 3u, k, aCols);
+            }
+            c[col]=a0+residual[col]; if(avail>1u)c[col+1]=a1+residual[col+1]; if(avail>2u)c[col+2]=a2+residual[col+2]; if(avail>3u)c[col+3]=a3+residual[col+3];
+        }
+
+        __kernel void rms_norm_gemv_swiglu_q6_k(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* wGate,
+            __global const uchar* wUp,
+            __global float* outInter,
+            const uint aCols,
+            const uint interCols,
+            const float eps)
+        {
+            uint col = get_group_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
+            if (col >= interCols) return;
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v*v; }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+            uint avail = interCols - col;
+            float g0=0,g1=0,g2=0,g3=0,u0=0,u1=0,u2=0,u3=0;
+            for (uint k = 0; k < aCols; ++k) {
+                float av = x[k] * normScale * gamma[k];
+                g0 += av * read_q6_k(wGate, col, k, aCols);
+                u0 += av * read_q6_k(wUp, col, k, aCols);
+                if (avail > 1u) { g1 += av * read_q6_k(wGate, col+1u, k, aCols); u1 += av * read_q6_k(wUp, col+1u, k, aCols); }
+                if (avail > 2u) { g2 += av * read_q6_k(wGate, col+2u, k, aCols); u2 += av * read_q6_k(wUp, col+2u, k, aCols); }
+                if (avail > 3u) { g3 += av * read_q6_k(wGate, col+3u, k, aCols); u3 += av * read_q6_k(wUp, col+3u, k, aCols); }
+            }
+            outInter[col] = g0 / (1.0f + exp(-g0)) * u0;
+            if (avail>1u) outInter[col+1]=g1/(1.0f+exp(-g1))*u1;
+            if (avail>2u) outInter[col+2]=g2/(1.0f+exp(-g2))*u2;
+            if (avail>3u) outInter[col+3]=g3/(1.0f+exp(-g3))*u3;
+        }
+
+        __kernel void rms_norm_lm_head_q6_k(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* w,
+            __global float* logits,
+            const uint aCols,
+            const uint bCols,
+            const float eps)
+        {
+            uint col = get_group_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
+            if (col >= bCols) return;
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v*v; }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+            uint avail = bCols - col;
+            float a0=0,a1=0,a2=0,a3=0;
+            for (uint k = 0; k < aCols; ++k) {
+                float av = x[k] * normScale * gamma[k];
+                a0 += av * read_q6_k(w, col, k, aCols);
+                if (avail > 1u) a1 += av * read_q6_k(w, col + 1u, k, aCols);
+                if (avail > 2u) a2 += av * read_q6_k(w, col + 2u, k, aCols);
+                if (avail > 3u) a3 += av * read_q6_k(w, col + 3u, k, aCols);
+            }
+            logits[col]=a0; if(avail>1u)logits[col+1]=a1; if(avail>2u)logits[col+2]=a2; if(avail>3u)logits[col+3]=a3;
+        }
         /* INT4 block-32 quantized decode kernels (smollm-quant probe). Symmetric, no zero point,
            one F32 scale per 32 input rows per output column. Packed nibbles (low=even, high=odd). */
 

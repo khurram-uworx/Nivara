@@ -38,6 +38,11 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     nint tokEmbInt4Scale;
     int tokEmbInt4NumBlocks;
     readonly bool int4Weights;
+    readonly bool q4kWeights;
+    readonly Dictionary<string, (nint Buffer, long ByteLength)>? q4kRawBuffers;
+    nint tokEmbQuantBuf;
+    Nivara.AI.GgmlType tokEmbQuantType;
+    Nivara.AI.GgmlType lastLayerWoType;
     readonly nint finalNormW;
     readonly LayerWeights[] layers;
 
@@ -138,6 +143,182 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     bool disposed;
 
     /// <summary>
+    /// Initializes a new instance of the <see cref="SilkQwenGpuRunner"/> class for native GGUF quantized weights.
+    /// </summary>
+    /// <remarks>
+    /// Stores native GGUF quantized super-block/block bytes on device for Q4_K/Q5_0/Q6_K/Q8_0 projections (no dequant-to-F32/requantization).
+    /// F32 tensors are uploaded as F32. Prefill uses dequantized F32 copies for quantized projections.
+    /// </remarks>
+    internal SilkQwenGpuRunner(
+        SilkRuntime runtime,
+        QwenSilkConfig config,
+        Dictionary<string, (Nivara.AI.GgufTensorInfo Info, byte[] RawBytes, int[] Shape)> tensors,
+        string sourcePath,
+        SilkWeightQuantization quantization,
+        SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
+        int flashDecodeKvChunkSize = 256)
+    {
+        ArgumentNullException.ThrowIfNull(runtime);
+        ArgumentNullException.ThrowIfNull(config);
+        ArgumentNullException.ThrowIfNull(tensors);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
+
+        this.runtime = runtime;
+        this.config = config;
+        this.flashDecodeMode = flashDecodeMode;
+        this.flashDecodeKvChunkSize = flashDecodeKvChunkSize;
+        int8Weights = false;
+        int4Weights = false;
+        q4kWeights = quantization == SilkWeightQuantization.Q4K;
+        if (!q4kWeights)
+            throw new NotSupportedException($"GGUF raw-tensor constructor requires {nameof(SilkWeightQuantization.Q4K)} quantization. Got '{quantization}'.");
+        this.bf16Weights = false;
+
+        hiddenDim = config.HiddenSize;
+        intermediateDim = config.IntermediateSize;
+        numHeads = config.NumAttentionHeads;
+        numKvHeads = config.NumKeyValueHeads;
+        headDim = hiddenDim / numHeads;
+        qDim = numHeads * headDim;
+        kvDim = numKvHeads * headDim;
+        eps = config.RmsNormEps;
+        scale = 1f / MathF.Sqrt(headDim);
+        maxPos = config.MaxPositionEmbeddings;
+        ropeTheta = config.RopeTheta;
+        seqCap = maxPos;
+        vocabSize = config.VocabSize;
+        runtime.EnsureAttentionLocalMemory(headDim);
+
+        try
+        {
+            // Token embedding: keep raw quantized buffer for native LM head GEMV and also upload F32 for GatherRows.
+            if (!tensors.TryGetValue("model.embed_tokens.weight", out var emb))
+                throw new InvalidOperationException($"GGUF tensor 'model.embed_tokens.weight' not found in '{sourcePath}'.");
+            var embDecoded = Nivara.AI.GgufTensorDecoder.Decode(emb.Info, emb.RawBytes, sourcePath);
+            tokEmb = runtime.Allocate(embDecoded.Data.Length);
+            runtime.Upload(tokEmb, embDecoded.Data);
+            // Transposed F32 embedding not used for quantized LM head; keep 0.
+            tokEmbTransposed = 0;
+            tokEmbInt8 = 0; tokEmbInt8Scale = 0; tokEmbInt8NumBlocks = 0;
+            tokEmbInt4 = 0; tokEmbInt4Scale = 0; tokEmbInt4NumBlocks = 0;
+
+            // Store native embedding buffer for LM head when quantized.
+            if (emb.Info.Type is Nivara.AI.GgmlType.Q4_K or Nivara.AI.GgmlType.Q5_0 or Nivara.AI.GgmlType.Q6_K or Nivara.AI.GgmlType.Q8_0)
+            {
+                tokEmbQuantBuf = runtime.AllocateBytes((ulong)emb.RawBytes.Length);
+                runtime.Upload(tokEmbQuantBuf, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(emb.RawBytes.AsSpan()));
+                tokEmbQuantType = emb.Info.Type;
+            }
+            else
+            {
+                // F32/BF16/F16 embedding: dequantized F32 already in tokEmb; use F32 LM head path.
+                tokEmbQuantBuf = 0;
+                tokEmbQuantType = Nivara.AI.GgmlType.F32;
+                // Need transposed F32 for F32 lm head path.
+                var transposed = Transpose2D(embDecoded.Data, embDecoded.Shape);
+                tokEmbTransposed = runtime.Allocate(transposed.Length);
+                runtime.Upload(tokEmbTransposed, transposed);
+            }
+
+            finalNormW = UploadF32TensorStatic(runtime, tensors, "model.norm.weight", sourcePath);
+
+            layers = new LayerWeights[config.NumHiddenLayers];
+            for (int i = 0; i < config.NumHiddenLayers; i++)
+                layers[i] = new LayerWeights(this, tensors, i, sourcePath);
+
+            rotary = new RotaryEmbedding<float>(headDim, maxPos, ropeTheta);
+            kCache = new nint[config.NumHiddenLayers];
+            vCache = new nint[config.NumHiddenLayers];
+            for (int i = 0; i < config.NumHiddenLayers; i++)
+            {
+                kCache[i] = runtime.Allocate(seqCap * kvDim);
+                vCache[i] = runtime.Allocate(seqCap * kvDim);
+            }
+
+            cosBuf = new SilkRuntime.SilkBuffer();
+            sinBuf = new SilkRuntime.SilkBuffer();
+            x = new SilkRuntime.SilkBuffer();
+            normed = new SilkRuntime.SilkBuffer();
+            q = new SilkRuntime.SilkBuffer();
+            k = new SilkRuntime.SilkBuffer();
+            v = new SilkRuntime.SilkBuffer();
+            context = new SilkRuntime.SilkBuffer();
+            projected = new SilkRuntime.SilkBuffer();
+            gate = new SilkRuntime.SilkBuffer();
+            up = new SilkRuntime.SilkBuffer();
+            mlp = new SilkRuntime.SilkBuffer();
+            idsBuf = new SilkRuntime.SilkBuffer();
+            posIdsBuf = new SilkRuntime.SilkBuffer();
+            logitsBuf = new SilkRuntime.SilkBuffer();
+            flashPartialMx = new SilkRuntime.SilkBuffer();
+            flashPartialSum = new SilkRuntime.SilkBuffer();
+            flashPartialAccv = new SilkRuntime.SilkBuffer();
+            q4kRawBuffers = null;
+
+            argmaxGroups = (vocabSize + 255) / 256;
+            partialArgmaxIdx = runtime.Allocate(argmaxGroups);
+            partialArgmaxVal = runtime.Allocate(argmaxGroups);
+            loraRank = 0;
+            loraScale = 1f;
+            loraTmpBuf = 0;
+            loraOutBuf = 0;
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
+
+    static nint UploadF32TensorStatic(SilkRuntime runtime, Dictionary<string, (Nivara.AI.GgufTensorInfo Info, byte[] RawBytes, int[] Shape)> tensors, string key, string sourcePath)
+    {
+        if (!tensors.TryGetValue(key, out var t))
+            throw new InvalidOperationException($"GGUF tensor '{key}' not found in '{sourcePath}'.");
+        float[] data = t.Info.Type == Nivara.AI.GgmlType.F32
+            ? (t.RawBytes.Length / sizeof(float)) == 0 ? Array.Empty<float>() : BytesToF32Static(t.RawBytes)
+            : Nivara.AI.GgufTensorDecoder.Decode(t.Info, t.RawBytes, sourcePath).Data;
+        nint buf = runtime.Allocate(data.Length);
+        runtime.Upload(buf, data);
+        return buf;
+    }
+
+    static float[] BytesToF32Static(byte[] bytes)
+    {
+        var data = new float[bytes.Length / sizeof(float)];
+        System.Buffer.BlockCopy(bytes, 0, data, 0, bytes.Length);
+        return data;
+    }
+
+    static float[] Transpose2D(float[] data, int[] shape)
+    {
+        if (shape.Length != 2)
+            throw new InvalidOperationException($"Expected 2D tensor shape, got [{string.Join(",", shape)}].");
+        int rows = shape[0];
+        int cols = shape[1];
+        if (data.Length != rows * cols)
+            throw new InvalidOperationException($"Tensor data length {data.Length} does not match shape [{rows},{cols}].");
+        var transposed = new float[data.Length];
+        for (int r = 0; r < rows; r++)
+        {
+            int rowOffset = r * cols;
+            for (int c = 0; c < cols; c++)
+                transposed[c * rows + r] = data[rowOffset + c];
+        }
+        return transposed;
+    }
+
+    internal static SilkQwenGpuRunner FromGgufQ4K(
+        SilkRuntime runtime,
+        QwenSilkConfig config,
+        string ggufPath,
+        SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
+        int flashDecodeKvChunkSize = 256)
+    {
+        var (_, tensors) = Nivara.AI.GgufQwenModelReader.LoadRawMapped(ggufPath);
+        return new SilkQwenGpuRunner(runtime, config, tensors, ggufPath, SilkWeightQuantization.Q4K, flashDecodeMode, flashDecodeKvChunkSize);
+    }
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="SilkQwenGpuRunner"/> class.
     /// </summary>
     public SilkQwenGpuRunner(
@@ -174,9 +355,11 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             throw new ArgumentOutOfRangeException(nameof(flashDecodeMode), flashDecodeMode, "Unsupported flash-decode mode.");
         int8Weights = quantization == SilkWeightQuantization.Int8Block32;
         int4Weights = quantization == SilkWeightQuantization.Int4Block32;
-        if (quantization != SilkWeightQuantization.None && !int8Weights && !int4Weights)
+        q4kWeights = quantization == SilkWeightQuantization.Q4K;
+        if (quantization != SilkWeightQuantization.None && !int8Weights && !int4Weights && !q4kWeights)
             throw new NotSupportedException($"Quantization '{quantization}' is not supported by SilkQwenGpuRunner yet.");
-        this.bf16Weights = false && !int8Weights && !int4Weights;
+        this.bf16Weights = false && !int8Weights && !int4Weights && !q4kWeights;
+        q4kRawBuffers = null;
         hiddenDim = config.HiddenSize;
         intermediateDim = config.IntermediateSize;
         numHeads = config.NumAttentionHeads;
@@ -248,6 +431,12 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
     /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
     public string DeviceDescription => runtime.DeviceDescription;
+
+    void ThrowIfQ4KExecutionNotImplemented()
+    {
+        if (q4kWeights)
+            throw new NotSupportedException("Native GGUF Q4_K execution kernels are not implemented yet (storage/plumbing only; see #1816).");
+    }
 
     /// <summary>
     /// Runs the forward pass.
@@ -503,6 +692,13 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     /// </summary>
     public int ForwardCachedArgmax(int tokenId, int position)
     {
+        if (q4kWeights)
+        {
+            var logits = ForwardCached(tokenId, position);
+            int best = 0; float bestV = logits[0];
+            for (int i = 1; i < logits.Length; i++) if (logits[i] > bestV) { bestV = logits[i]; best = i; }
+            return best;
+        }
         if (position < 0) throw new ArgumentOutOfRangeException(nameof(position));
         if (position + 1 > seqCap) throw new ArgumentOutOfRangeException(nameof(position));
 
@@ -806,25 +1002,36 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             LayerWeights w = layers[li];
 
             EnsureRopeTables(position + 1);
-            bool fusedRope = TryRmsNormGemvQkvRope(x.Handle, w.InputNormW,
-                [
-                    new(w.Wq, w.QBias, q.Handle, qDim, w.WqScale),
-                    new(w.Wk, w.KBias, k.Handle, kvDim, w.WkScale),
-                    new(w.Wv, w.VBias, v.Handle, kvDim, w.WvScale),
-                ],
-                [w.QLora, w.KLora, w.VLora],
-                hasBias: true, aRows: 1, aCols: hiddenDim, eps: eps,
-                posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, numHeads, numKvHeads, headDim);
-            if (!fusedRope)
+            bool fusedRope = false;
+            if (!q4kWeights)
             {
-                RmsNormGemv(x.Handle, w.InputNormW,
+                fusedRope = TryRmsNormGemvQkvRope(x.Handle, w.InputNormW,
                     [
                         new(w.Wq, w.QBias, q.Handle, qDim, w.WqScale),
                         new(w.Wk, w.KBias, k.Handle, kvDim, w.WkScale),
                         new(w.Wv, w.VBias, v.Handle, kvDim, w.WvScale),
                     ],
                     [w.QLora, w.KLora, w.VLora],
-                    hasBias: true, aRows: 1, aCols: hiddenDim, eps: eps);
+                    hasBias: true, aRows: 1, aCols: hiddenDim, eps: eps,
+                    posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, numHeads, numKvHeads, headDim);
+            }
+            if (!fusedRope)
+            {
+                if (q4kWeights)
+                {
+                    RmsNormGemvQuant(x.Handle, w.InputNormW, [new(w.Wq, w.QBias, q.Handle, qDim, 0), new(w.Wk, w.KBias, k.Handle, kvDim, 0), new(w.Wv, w.VBias, v.Handle, kvDim, 0)], [w.WqType, w.WkType, w.WvType], hasBias: true, aCols: hiddenDim, eps: eps);
+                }
+                else
+                {
+                    RmsNormGemv(x.Handle, w.InputNormW,
+                        [
+                            new(w.Wq, w.QBias, q.Handle, qDim, w.WqScale),
+                            new(w.Wk, w.KBias, k.Handle, kvDim, w.WkScale),
+                            new(w.Wv, w.VBias, v.Handle, kvDim, w.WvScale),
+                        ],
+                        [w.QLora, w.KLora, w.VLora],
+                        hasBias: true, aRows: 1, aCols: hiddenDim, eps: eps);
+                }
                 SilkLauncher.RotaryQk(runtime, q.Handle, k.Handle, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, 1, numHeads, numKvHeads, headDim, headDim / 2);
             }
 
@@ -833,15 +1040,35 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             runtime.CopyBuffer(v.Handle, vCache[li], 0, position * kvDim, kvDim);
 
             int kvLen = position + 1;
+            lastLayerWoType = w.WoType;
             DecodeOproj(q.Handle, kCache[li], vCache[li], context.Handle,
                 w.Wo, w.WoScale, w.OLora, x.Handle, x.Handle, kvLen, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale);
 
-            MlpBlock(x.Handle, w.PostNormW, w.Wgate, w.WgateScale, w.GateLora, w.Wup, w.WupScale, w.UpLora, w.Wdown, w.WdownScale, w.DownLora,
-                x.Handle, x.Handle, hiddenDim, intermediateDim, eps);
+            if (q4kWeights)
+            {
+                if (w.GateLora is not null || w.UpLora is not null || w.DownLora is not null)
+                    throw new NotSupportedException("GGUF quantized decode LoRA path is not supported yet.");
+                // norm + gate/up SwiGLU -> mlp
+                RmsNormGemvSwiGluQuant(x.Handle, w.PostNormW, w.Wgate, w.Wup, mlp.Handle, hiddenDim, intermediateDim, eps, w.WgateType, w.WupType);
+                // down proj + residual -> x
+                GemmGemvAddQuant(mlp.Handle, w.Wdown, x.Handle, x.Handle, intermediateDim, hiddenDim, w.WdownType);
+            }
+            else
+            {
+                MlpBlock(x.Handle, w.PostNormW, w.Wgate, w.WgateScale, w.GateLora, w.Wup, w.WupScale, w.UpLora, w.Wdown, w.WdownScale, w.DownLora,
+                    x.Handle, x.Handle, hiddenDim, intermediateDim, eps);
+            }
         }
 
         nint logitsBuf = runtime.Allocate(vocabSize);
-        if (int8Weights)
+        if (q4kWeights)
+        {
+            if (tokEmbQuantBuf != 0)
+                RmsNormLmHeadQuant(x.Handle, finalNormW, tokEmbQuantBuf, logitsBuf, hiddenDim, vocabSize, eps, tokEmbQuantType);
+            else
+                SilkLauncher.RmsNormLmHead(runtime, x.Handle, finalNormW, tokEmbTransposed, logitsBuf, 1, hiddenDim, vocabSize, eps);
+        }
+        else if (int8Weights)
         {
             int nbH = (hiddenDim + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
             SilkLauncher.RmsNormLmHeadInt8(runtime, x.Handle, finalNormW, tokEmbInt8, tokEmbInt8Scale, logitsBuf, hiddenDim, vocabSize, nbH, eps);
@@ -1088,8 +1315,89 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         if (bf16Weights) SilkLauncher.RmsNormLmHeadBf16(runtime, x, gamma, weight, logits, aRows, aCols, bCols, eps);
         else SilkLauncher.RmsNormLmHead(runtime, x, gamma, weight, logits, aRows, aCols, bCols, eps);
     }
+    void RmsNormGemvQuant(nint x, nint gamma, ReadOnlySpan<SilkLauncher.GemvSlot> slots, ReadOnlySpan<Nivara.AI.GgmlType> types, bool hasBias, int aCols, float eps)
+    {
+        if (slots.Length != types.Length) throw new ArgumentException("slots/types length mismatch");
+        // Fast path: all same type and 3 slots => fused kernel.
+        if (slots.Length == 3 && types[0] == types[1] && types[1] == types[2])
+        {
+            switch (types[0])
+            {
+                case Nivara.AI.GgmlType.Q8_0: SilkLauncher.RmsNormGemvQ8_0(runtime, x, gamma, slots, hasBias, 1, aCols, eps); return;
+                case Nivara.AI.GgmlType.Q5_0: SilkLauncher.RmsNormGemvQ5_0(runtime, x, gamma, slots, hasBias, 1, aCols, eps); return;
+                case Nivara.AI.GgmlType.Q4_K: SilkLauncher.RmsNormGemvQ4K(runtime, x, gamma, slots, hasBias, 1, aCols, eps); return;
+                case Nivara.AI.GgmlType.Q6_K: SilkLauncher.RmsNormGemvQ6K(runtime, x, gamma, slots, hasBias, 1, aCols, eps); return;
+                case Nivara.AI.GgmlType.F32: SilkLauncher.RmsNormGemv(runtime, x, gamma, slots, hasBias, 1, aCols, eps); return;
+                default: throw new NotSupportedException($"Unsupported GGUF quant type for GEMV: {types[0]}");
+            }
+        }
+        // Mixed types: run one slot at a time.
+        for (int i = 0; i < slots.Length; i++)
+        {
+            ReadOnlySpan<SilkLauncher.GemvSlot> one = slots.Slice(i, 1);
+            switch (types[i])
+            {
+                case Nivara.AI.GgmlType.Q8_0: SilkLauncher.RmsNormGemvQ8_0(runtime, x, gamma, one, hasBias, 1, aCols, eps); break;
+                case Nivara.AI.GgmlType.Q5_0: SilkLauncher.RmsNormGemvQ5_0(runtime, x, gamma, one, hasBias, 1, aCols, eps); break;
+                case Nivara.AI.GgmlType.Q4_K: SilkLauncher.RmsNormGemvQ4K(runtime, x, gamma, one, hasBias, 1, aCols, eps); break;
+                case Nivara.AI.GgmlType.Q6_K: SilkLauncher.RmsNormGemvQ6K(runtime, x, gamma, one, hasBias, 1, aCols, eps); break;
+                case Nivara.AI.GgmlType.F32: SilkLauncher.RmsNormGemv(runtime, x, gamma, one, hasBias, 1, aCols, eps); break;
+                default: throw new NotSupportedException($"Unsupported GGUF quant type for GEMV: {types[i]}");
+            }
+        }
+    }
+
+    void GemmGemvAddQuant(nint a, nint b, nint c, nint residual, int aCols, int bCols, Nivara.AI.GgmlType type)
+    {
+        switch (type)
+        {
+            case Nivara.AI.GgmlType.Q8_0: SilkLauncher.GemmGemvAddQ8_0(runtime, a, b, c, residual, aCols, bCols); break;
+            case Nivara.AI.GgmlType.Q5_0: SilkLauncher.GemmGemvAddQ5_0(runtime, a, b, c, residual, aCols, bCols); break;
+            case Nivara.AI.GgmlType.Q4_K: SilkLauncher.GemmGemvAddQ4K(runtime, a, b, c, residual, aCols, bCols); break;
+            case Nivara.AI.GgmlType.Q6_K: SilkLauncher.GemmGemvAddQ6K(runtime, a, b, c, residual, aCols, bCols); break;
+            case Nivara.AI.GgmlType.F32: SilkLauncher.GemmGemvAdd(runtime, a, b, c, residual, aCols, bCols); break;
+            default: throw new NotSupportedException($"Unsupported GGUF quant type for GEMV add: {type}");
+        }
+    }
+
+    void RmsNormGemvSwiGluQuant(nint x, nint gamma, nint wGate, nint wUp, nint outInter, int aCols, int interCols, float eps, Nivara.AI.GgmlType gateType, Nivara.AI.GgmlType upType)
+    {
+        if (gateType != upType)
+        {
+            // Fallback: run gate and up as separate GEMVs then SwiGlu? not implemented.
+            throw new NotSupportedException($"Mixed gate/up GGUF quant types are not supported yet ({gateType}/{upType}).");
+        }
+        switch (gateType)
+        {
+            case Nivara.AI.GgmlType.Q8_0: SilkLauncher.RmsNormGemvSwiGluQ8_0(runtime, x, gamma, wGate, wUp, outInter, aCols, interCols, eps); break;
+            case Nivara.AI.GgmlType.Q5_0: SilkLauncher.RmsNormGemvSwiGluQ5_0(runtime, x, gamma, wGate, wUp, outInter, aCols, interCols, eps); break;
+            case Nivara.AI.GgmlType.Q4_K: SilkLauncher.RmsNormGemvSwiGluQ4K(runtime, x, gamma, wGate, wUp, outInter, aCols, interCols, eps); break;
+            case Nivara.AI.GgmlType.Q6_K: SilkLauncher.RmsNormGemvSwiGluQ6K(runtime, x, gamma, wGate, wUp, outInter, aCols, interCols, eps); break;
+            case Nivara.AI.GgmlType.F32: SilkLauncher.RmsNormGemvSwiGlu(runtime, x, gamma, wGate, wUp, outInter, aCols, interCols, eps); break;
+            default: throw new NotSupportedException($"Unsupported GGUF quant type for SwiGLU GEMV: {gateType}");
+        }
+    }
+
+    void RmsNormLmHeadQuant(nint x, nint gamma, nint weight, nint logits, int aCols, int bCols, float eps, Nivara.AI.GgmlType type)
+    {
+        switch (type)
+        {
+            case Nivara.AI.GgmlType.Q8_0: SilkLauncher.RmsNormLmHeadQ8_0(runtime, x, gamma, weight, logits, aCols, bCols, eps); break;
+            case Nivara.AI.GgmlType.Q5_0: SilkLauncher.RmsNormLmHeadQ5_0(runtime, x, gamma, weight, logits, aCols, bCols, eps); break;
+            case Nivara.AI.GgmlType.Q4_K: SilkLauncher.RmsNormLmHeadQ4K(runtime, x, gamma, weight, logits, aCols, bCols, eps); break;
+            case Nivara.AI.GgmlType.Q6_K: SilkLauncher.RmsNormLmHeadQ6K(runtime, x, gamma, weight, logits, aCols, bCols, eps); break;
+            case Nivara.AI.GgmlType.F32: SilkLauncher.RmsNormLmHead(runtime, x, gamma, weight, logits, 1, aCols, bCols, eps); break;
+            default: throw new NotSupportedException($"Unsupported GGUF quant type for LM head: {type}");
+        }
+    }
+
     void RmsNormGemv(nint x, nint gamma, ReadOnlySpan<SilkLauncher.GemvSlot> slots, bool hasBias, int aRows, int aCols, float eps)
     {
+        if (q4kWeights)
+        {
+            // Mixed GGUF mode should dispatch per slot type via RmsNormGemvQuant.
+            throw new InvalidOperationException("Mixed GGUF quantized runner requires typed dispatch (RmsNormGemvQuant).");
+        }
         if (int8Weights)
         {
             int numBlocks = (aCols + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
@@ -1231,6 +1539,16 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         int blockSize = int4Weights ? SilkInt4Quantizer.BlockSize : SilkInt8Quantizer.BlockSize;
         int woNumBlocks = (qDim2 + blockSize - 1) / blockSize;
 
+        if (q4kWeights)
+        {
+            if (oLora is not null)
+                throw new NotSupportedException("GGUF quantized decode LoRA path is not supported yet.");
+            SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads2, numKvHeads2, headDim2, scale2);
+            // wo type is carried by caller; use WoType from layer context via lastLayerWoType.
+            GemmGemvAddQuant(contextScratch, wo, outBuf, residual, qDim2, hiddenDim2, lastLayerWoType);
+            return;
+        }
+
         if (int4Weights)
         {
             if (oLora is not null)
@@ -1280,13 +1598,21 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         disposed = true;
 
         foreach (var l in layers ?? Array.Empty<LayerWeights>()) l.Dispose(runtime);
-        if (kCache != null) foreach (var b in kCache) runtime.Release(b);
-        if (vCache != null) foreach (var b in vCache) runtime.Release(b);
-        runtime.Release(tokEmb);
-        runtime.Release(finalNormW);
+        if (kCache != null) foreach (var b in kCache) if (b != 0) runtime.Release(b);
+        if (vCache != null) foreach (var b in vCache) if (b != 0) runtime.Release(b);
+        if (q4kRawBuffers != null)
+        {
+            foreach (var b in q4kRawBuffers.Values)
+                if (b.Buffer != 0) runtime.Release(b.Buffer);
+        }
+        if (tokEmb != 0) runtime.Release(tokEmb);
+        if (finalNormW != 0) runtime.Release(finalNormW);
         if (tokEmbTransposed != 0) runtime.Release(tokEmbTransposed);
+        if (tokEmbQuantBuf != 0) runtime.Release(tokEmbQuantBuf);
         if (tokEmbInt8 != 0) runtime.Release(tokEmbInt8);
         if (tokEmbInt8Scale != 0) runtime.Release(tokEmbInt8Scale);
+        if (tokEmbInt4 != 0) runtime.Release(tokEmbInt4);
+        if (tokEmbInt4Scale != 0) runtime.Release(tokEmbInt4Scale);
         if (partialArgmaxIdx != 0) runtime.Release(partialArgmaxIdx);
         if (partialArgmaxVal != 0) runtime.Release(partialArgmaxVal);
         if (logitsBuf.Handle != 0) runtime.Release(logitsBuf.Handle);
@@ -1295,7 +1621,6 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         if (flashPartialMx.Handle != 0) runtime.Release(flashPartialMx.Handle);
         if (flashPartialSum.Handle != 0) runtime.Release(flashPartialSum.Handle);
         if (flashPartialAccv.Handle != 0) runtime.Release(flashPartialAccv.Handle);
-        // workspace buffers released by runtime dispose (owned by runner? they are allocated via Ensure -> Allocate, not tracked). Release best-effort:
     }
 
     // Need to upload tokEmb transposed for LM head. Do in constructor after tokEmb.
@@ -1335,6 +1660,13 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         internal readonly bool Int4;
         /// <summary>The f16.</summary>
         public readonly bool F16;
+        internal readonly Nivara.AI.GgmlType WqType;
+        internal readonly Nivara.AI.GgmlType WkType;
+        internal readonly Nivara.AI.GgmlType WvType;
+        internal readonly Nivara.AI.GgmlType WoType;
+        internal readonly Nivara.AI.GgmlType WgateType;
+        internal readonly Nivara.AI.GgmlType WupType;
+        internal readonly Nivara.AI.GgmlType WdownType;
         /// <summary>The input norm w.</summary>
         public nint InputNormW;
         /// <summary>The post norm w.</summary>
@@ -1419,19 +1751,19 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         /// </summary>
         public nint WgateF32, WupF32, WdownF32;
         /// <summary>Gets wq prefill.</summary>
-        public nint WqPrefill => (Int8 || Int4 || F16) ? WqF32 : Wq;
+        public nint WqPrefill => WqF32 != 0 ? WqF32 : Wq;
         /// <summary>Gets wk prefill.</summary>
-        public nint WkPrefill => (Int8 || Int4 || F16) ? WkF32 : Wk;
+        public nint WkPrefill => WkF32 != 0 ? WkF32 : Wk;
         /// <summary>Gets wv prefill.</summary>
-        public nint WvPrefill => (Int8 || Int4 || F16) ? WvF32 : Wv;
+        public nint WvPrefill => WvF32 != 0 ? WvF32 : Wv;
         /// <summary>Gets wo prefill.</summary>
-        public nint WoPrefill => (Int8 || Int4 || F16) ? WoF32 : Wo;
+        public nint WoPrefill => WoF32 != 0 ? WoF32 : Wo;
         /// <summary>Gets wgate prefill.</summary>
-        public nint WgatePrefill => (Int8 || Int4 || F16) ? WgateF32 : Wgate;
+        public nint WgatePrefill => WgateF32 != 0 ? WgateF32 : Wgate;
         /// <summary>Gets wup prefill.</summary>
-        public nint WupPrefill => (Int8 || Int4 || F16) ? WupF32 : Wup;
+        public nint WupPrefill => WupF32 != 0 ? WupF32 : Wup;
         /// <summary>Gets wdown prefill.</summary>
-        public nint WdownPrefill => (Int8 || Int4 || F16) ? WdownF32 : Wdown;
+        public nint WdownPrefill => WdownF32 != 0 ? WdownF32 : Wdown;
         /// <summary>
         /// Executes down lora.
         /// </summary>
@@ -1777,9 +2109,111 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         }
 
         /// <summary>
-        /// Releases resources used by this instance.
+        /// Initializes a new instance of the <see cref="LayerWeights"/> class from GGUF raw tensors.
         /// </summary>
-        /// <param name="rt">The rt.</param>
+        internal LayerWeights(SilkQwenGpuRunner owner, Dictionary<string, (Nivara.AI.GgufTensorInfo Info, byte[] RawBytes, int[] Shape)> tensors, int i, string sourcePath)
+        {
+            Int8 = false;
+            Int4 = false;
+            F16 = false;
+            string pfx = $"model.layers.{i}";
+            InputNormW = UploadF32Tensor(owner, tensors, $"{pfx}.input_layernorm.weight", sourcePath);
+            PostNormW = UploadF32Tensor(owner, tensors, $"{pfx}.post_attention_layernorm.weight", sourcePath);
+
+            (Wq, WqType, WqF32) = UploadQuantizedProjection(owner, tensors, $"{pfx}.self_attn.q_proj.weight", sourcePath);
+            (Wk, WkType, WkF32) = UploadQuantizedProjection(owner, tensors, $"{pfx}.self_attn.k_proj.weight", sourcePath);
+            (Wv, WvType, WvF32) = UploadQuantizedProjection(owner, tensors, $"{pfx}.self_attn.v_proj.weight", sourcePath);
+            (Wo, WoType, WoF32) = UploadQuantizedProjection(owner, tensors, $"{pfx}.self_attn.o_proj.weight", sourcePath);
+
+            QBias = UploadF32Tensor(owner, tensors, $"{pfx}.self_attn.q_proj.bias", sourcePath);
+            KBias = UploadF32Tensor(owner, tensors, $"{pfx}.self_attn.k_proj.bias", sourcePath);
+            VBias = UploadF32Tensor(owner, tensors, $"{pfx}.self_attn.v_proj.bias", sourcePath);
+
+            (Wgate, WgateType, WgateF32) = UploadQuantizedProjection(owner, tensors, $"{pfx}.mlp.gate_proj.weight", sourcePath);
+            (Wup, WupType, WupF32) = UploadQuantizedProjection(owner, tensors, $"{pfx}.mlp.up_proj.weight", sourcePath);
+            (Wdown, WdownType, WdownF32) = UploadQuantizedProjection(owner, tensors, $"{pfx}.mlp.down_proj.weight", sourcePath);
+        }
+
+        static nint UploadF32Tensor(SilkQwenGpuRunner owner, Dictionary<string, (Nivara.AI.GgufTensorInfo Info, byte[] RawBytes, int[] Shape)> tensors, string key, string sourcePath)
+        {
+            if (!tensors.TryGetValue(key, out var t))
+                throw new InvalidOperationException($"GGUF tensor '{key}' not found in '{sourcePath}'.");
+            float[] data = t.Info.Type == Nivara.AI.GgmlType.F32
+                ? BytesToF32(t.RawBytes)
+                : Nivara.AI.GgufTensorDecoder.Decode(t.Info, t.RawBytes, sourcePath).Data;
+            nint buf = owner.runtime.Allocate(data.Length);
+            owner.runtime.Upload(buf, data);
+            return buf;
+        }
+
+        static float[] BytesToF32(byte[] bytes)
+        {
+            var data = new float[bytes.Length / sizeof(float)];
+            System.Buffer.BlockCopy(bytes, 0, data, 0, bytes.Length);
+            return data;
+        }
+
+        static (nint QuantBuf, Nivara.AI.GgmlType Type, nint F32Prefill) UploadQuantizedProjection(
+            SilkQwenGpuRunner owner,
+            Dictionary<string, (Nivara.AI.GgufTensorInfo Info, byte[] RawBytes, int[] Shape)> tensors,
+            string key,
+            string sourcePath)
+        {
+            if (!tensors.TryGetValue(key, out var t))
+                throw new InvalidOperationException($"GGUF tensor '{key}' not found in '{sourcePath}'.");
+
+            if (t.Info.Type == Nivara.AI.GgmlType.F32)
+            {
+                float[] data = BytesToF32(t.RawBytes);
+                float[] transposed = Transpose2D(data, t.Shape);
+                nint f32 = owner.runtime.Allocate(transposed.Length);
+                owner.runtime.Upload(f32, transposed);
+                return (f32, Nivara.AI.GgmlType.F32, 0);
+            }
+
+            if (t.Info.Type is Nivara.AI.GgmlType.Q4_K or Nivara.AI.GgmlType.Q5_0 or Nivara.AI.GgmlType.Q6_K or Nivara.AI.GgmlType.Q8_0)
+            {
+                // Native quantized buffer (GGUF raw bytes) for decode GEMV kernels.
+                nint qbuf = owner.runtime.AllocateBytes((ulong)t.RawBytes.Length);
+                owner.runtime.Upload(qbuf, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(t.RawBytes.AsSpan()));
+
+                // F32 prefill copy (dequantized + transposed) for prefill matmul path.
+                var decoded = Nivara.AI.GgufTensorDecoder.Decode(t.Info, t.RawBytes, sourcePath);
+                float[] transposed = Transpose2D(decoded.Data, decoded.Shape);
+                nint f32 = owner.runtime.Allocate(transposed.Length);
+                owner.runtime.Upload(f32, transposed);
+                return (qbuf, t.Info.Type, f32);
+            }
+
+            // Other supported GGUF types (BF16/F16/Q4_0): explicit dequant to F32.
+            {
+                var decoded = Nivara.AI.GgufTensorDecoder.Decode(t.Info, t.RawBytes, sourcePath);
+                float[] transposed = Transpose2D(decoded.Data, decoded.Shape);
+                nint f32 = owner.runtime.Allocate(transposed.Length);
+                owner.runtime.Upload(f32, transposed);
+                return (f32, Nivara.AI.GgmlType.F32, f32);
+            }
+        }
+
+        static float[] Transpose2D(float[] data, int[] shape)
+        {
+            if (shape.Length != 2)
+                throw new InvalidOperationException($"Expected 2D tensor shape, got [{string.Join(",", shape)}].");
+            int rows = shape[0];
+            int cols = shape[1];
+            if (data.Length != rows * cols)
+                throw new InvalidOperationException($"Tensor data length {data.Length} does not match shape [{rows},{cols}].");
+            var transposed = new float[data.Length];
+            for (int r = 0; r < rows; r++)
+            {
+                int rowOffset = r * cols;
+                for (int c = 0; c < cols; c++)
+                    transposed[c * rows + r] = data[rowOffset + c];
+            }
+            return transposed;
+        }
+
+        /// <summary>Releases device buffers owned by this layer.</summary>
         public void Dispose(SilkRuntime rt)
         {
             rt.Release(InputNormW); rt.Release(PostNormW);
