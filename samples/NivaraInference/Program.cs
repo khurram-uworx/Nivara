@@ -850,6 +850,16 @@ class Program
                 Console.Error.WriteLine($"--adapter/--merge-adapter require float compute on CPU (use --precision f32 or --precision native for smollm/qwen); got --precision {precision}.");
                 return 1;
             }
+            if (adapterSet && !File.Exists(adapterPath) && !Directory.Exists(adapterPath))
+            {
+                Console.Error.WriteLine($"Adapter not found: '{adapterPath}'. Expected a .nva adapter file, a PEFT adapter directory, or a .gguf file.");
+                return 1;
+            }
+            if (mergeAdapterSet && !File.Exists(mergeAdapterPath) && !Directory.Exists(mergeAdapterPath))
+            {
+                Console.Error.WriteLine($"Adapter not found: '{mergeAdapterPath}'. Expected a .nva adapter file, a PEFT adapter directory, or a .gguf file.");
+                return 1;
+            }
             if (adapterSet && mergeAdapterSet)
                 Console.Error.WriteLine("Warning: both --adapter and --merge-adapter were set; using --merge-adapter (merged path wins).");
         }

@@ -716,40 +716,50 @@ public class InferenceCliArgumentTests
     }
 
     [Test]
+    public void Adapter_PathNotFound_Rejected()
+    {
+        AssertRejected(Run("smollm", "--adapter", "x.nva"), "Adapter not found");
+        AssertRejected(Run("qwen", "--merge-adapter", "missing-dir"), "Adapter not found");
+    }
+
+    [Test]
     public void Adapter_OnUnsupportedModelOrMode_Rejected()
     {
-        AssertRejected(Run("minilm", "--adapter", "x.nva"), "are supported only for 'smollm' and 'qwen'");
-        AssertRejected(Run("smollm", "ab", "--adapter", "x.nva"), "not supported for 'smollm ab'");
-        AssertRejected(Run("smollm", "benchmark", "--synthetic-weights", "--adapter", "x.nva"), "not supported with --synthetic-weights");
-        AssertRejected(Run("qwen", "distill", "--adapter", "x.nva"), "not supported for 'qwen distill'");
-        AssertRejected(Run("qwen", "benchmark", "--synthetic-weights", "--adapter", "x.nva"), "not supported with --synthetic-weights");
+        string adapter = DllPath; // existing file to pass existence check; scope guard must reject first.
+        AssertRejected(Run("minilm", "--adapter", adapter), "are supported only for 'smollm' and 'qwen'");
+        AssertRejected(Run("smollm", "ab", "--adapter", adapter), "not supported for 'smollm ab'");
+        AssertRejected(Run("smollm", "benchmark", "--synthetic-weights", "--adapter", adapter), "not supported with --synthetic-weights");
+        AssertRejected(Run("qwen", "distill", "--adapter", adapter), "not supported for 'qwen distill'");
+        AssertRejected(Run("qwen", "benchmark", "--synthetic-weights", "--adapter", adapter), "not supported with --synthetic-weights");
     }
 
     [Test]
     public void Adapter_CpuNarrowCompute_Rejected()
     {
-        AssertRejected(Run("smollm", "--precision", "bf16", "--adapter", "x.nva"), "require float compute on CPU");
-        AssertRejected(Run("qwen", "--precision", "bf16", "--merge-adapter", "x.nva"), "require float compute on CPU");
+        string adapter = DllPath;
+        AssertRejected(Run("smollm", "--precision", "bf16", "--adapter", adapter), "require float compute on CPU");
+        AssertRejected(Run("qwen", "--precision", "bf16", "--merge-adapter", adapter), "require float compute on CPU");
     }
 
     [Test]
     public void Adapter_AcceptedCases_ReachModelFileLookup()
     {
+        string adapter = DllPath; // existing file to pass existence check; no real checkpoint in temp dir.
         Assert.Multiple(() =>
         {
             foreach (string[] args in new[]
             {
-                new[] { "smollm", "--adapter", "x.nva" },
-                new[] { "smollm", "--merge-adapter", "x.nva" },
-                new[] { "smollm", "--precision", "native", "--adapter", "x.nva" },
-                new[] { "smollm", "--silk", "--adapter", "x.nva" },
-                new[] { "smollm", "--silk", "--merge-adapter", "x.nva" },
-                new[] { "qwen", "--adapter", "x.nva" },
-                new[] { "qwen", "tools", "--merge-adapter", "x.nva" },
-                new[] { "qwen", "--plain", "--adapter", "x.nva" },
-                new[] { "qwen", "benchmark", "--adapter", "x.nva" },
-                new[] { "qwen", "--silk", "--adapter", "x.nva" },
-                new[] { "qwen", "--silk", "--merge-adapter", "x.nva" },
+                new[] { "smollm", "--adapter", adapter },
+                new[] { "smollm", "--merge-adapter", adapter },
+                new[] { "smollm", "--precision", "native", "--adapter", adapter },
+                new[] { "smollm", "--silk", "--adapter", adapter },
+                new[] { "smollm", "--silk", "--merge-adapter", adapter },
+                new[] { "qwen", "--adapter", adapter },
+                new[] { "qwen", "tools", "--merge-adapter", adapter },
+                new[] { "qwen", "--plain", "--adapter", adapter },
+                new[] { "qwen", "benchmark", "--adapter", adapter },
+                new[] { "qwen", "--silk", "--adapter", adapter },
+                new[] { "qwen", "--silk", "--merge-adapter", adapter },
             })
             {
                 CliResult result = Run(args);
@@ -758,6 +768,7 @@ public class InferenceCliArgumentTests
                     $"'{label}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
                 Assert.That(result.StdErr, Does.Not.Contain("--adapter/--merge-adapter are supported only for"));
                 Assert.That(result.StdErr, Does.Not.Contain("require float compute on CPU"));
+                Assert.That(result.StdErr, Does.Not.Contain("Adapter not found"));
             }
         });
     }
