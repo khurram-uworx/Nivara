@@ -8,7 +8,7 @@
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>1.5.5</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>1.5.7</PackageValidationBaselineVersion>
     <PackageId>Nivara</PackageId>
     <Description>High-performance columnar DataFrame library for .NET</Description>
     <PackageReleaseNotes>v1.5.7: Canonical LoRA adapter/PEFT/GGUF interop and promoted AttachLora API; binary model artifact/checkpoint format and SafeTensors/IO additions (NVZ/NPZ/SafeTensorsWriter); EmbeddingGemma2 embedder (CPU+Silk) and NivaraVdm sample; INT4/INT8 decode+training quantization paths; query/column fusion and span improvements; SampleArgs/NivaraChat fail-loud CLI hardening; and Parquet nullable round-trip/XML-doc/perf-gate fixes. See CHANGELOG.md.</PackageReleaseNotes>

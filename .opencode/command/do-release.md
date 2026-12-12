@@ -11,3 +11,5 @@ We are now ready to do the next release
 Lets do what we can to address last release issues so we dont face them for $1 release
 
 Lets prepare and finalize release $1 and create release/$1/RELEASE-REVIEW.md on same pattern
+
+$2

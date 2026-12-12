@@ -1,1 +1,1827 @@
 #nullable enable
+~override Nivara.AutoDiff.Utilities.GraphInfo.Equals(object obj) -> bool
+~override Nivara.AutoDiff.Utilities.GraphInfo.ToString() -> string
+abstract Nivara.AggregationFunction.Apply(Nivara.IColumn! column, System.Collections.Generic.IReadOnlyList<int>! groupIndices) -> object?
+abstract Nivara.AggregationFunction.GetResultType(System.Type! inputType) -> System.Type!
+abstract Nivara.AggregationFunction.Name.get -> string!
+abstract Nivara.AutoDiff.Nn.Functional.Loss<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! predictions, Nivara.AutoDiff.ReverseGradTensor<T>! targets, Nivara.AutoDiff.Nn.Functional.Reduction reduction) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+abstract Nivara.AutoDiff.Nn.Module<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+abstract Nivara.AutoDiff.Optimizer.Optimizer<T>.LoadStateDict(System.Collections.Generic.Dictionary<string!, T[]!>! state) -> void
+abstract Nivara.AutoDiff.Optimizer.Optimizer<T>.StateDict() -> System.Collections.Generic.Dictionary<string!, T[]!>!
+abstract Nivara.AutoDiff.Optimizer.Optimizer<T>.Step() -> void
+abstract Nivara.Expressions.ColumnExpression.Name.get -> string!
+abstract Nivara.Expressions.ColumnExpression.Validate(Nivara.Schema! schema) -> void
+const Nivara.AutoDiff.Nn.Int8Block32Weight.BlockSize = 32 -> int
+Nivara.AggregationFunction
+Nivara.AggregationFunction.AggregationFunction() -> void
+Nivara.AggregationFunctions
+Nivara.AutoDiff.Extensions.NivaraAutoGradExtensions
+Nivara.AutoDiff.ForwardGradTensor<T>
+Nivara.AutoDiff.ForwardGradTensor<T>.ForwardGradTensor(Nivara.NivaraColumn<T>! data, Nivara.NivaraColumn<T>? tangent = null) -> void
+Nivara.AutoDiff.ForwardGradTensor<T>.RequiresTangent.get -> bool
+Nivara.AutoDiff.ForwardGradTensor<T>.Tangent.get -> Nivara.NivaraColumn<T>?
+Nivara.AutoDiff.GradTensor<T>
+Nivara.AutoDiff.GradTensor<T>.AsTensor() -> System.Numerics.Tensors.Tensor<T>!
+Nivara.AutoDiff.GradTensor<T>.Data.get -> Nivara.NivaraColumn<T>!
+Nivara.AutoDiff.GradTensor<T>.Dispose() -> void
+Nivara.AutoDiff.GradTensor<T>.GradTensor(Nivara.NivaraColumn<T>! data) -> void
+Nivara.AutoDiff.GradTensor<T>.Length.get -> int
+Nivara.AutoDiff.GradTensor<T>.Rank.get -> int
+Nivara.AutoDiff.GradTensor<T>.Reshape(params int[]! dims) -> void
+Nivara.AutoDiff.GradTensor<T>.Shape.get -> int[]!
+Nivara.AutoDiff.GradTensor<T>.this[int index].get -> T
+Nivara.AutoDiff.GradTensor<T>.ToColumn() -> Nivara.NivaraColumn<T>!
+Nivara.AutoDiff.GradTensor<T>.ToSeries() -> Nivara.NivaraSeries<T>!
+Nivara.AutoDiff.Nn.Activation
+Nivara.AutoDiff.Nn.AdaptiveAvgPool2d<T>
+Nivara.AutoDiff.Nn.AdaptiveAvgPool2d<T>.AdaptiveAvgPool2d(int outputSize) -> void
+Nivara.AutoDiff.Nn.AdaptiveAvgPool2d<T>.OutputSize.get -> int
+Nivara.AutoDiff.Nn.BatchNorm1d<T>
+Nivara.AutoDiff.Nn.BatchNorm1d<T>.BatchNorm1d(int numFeatures, float eps = 1E-05, float momentum = 0.1, bool affine = true, bool trackRunningStats = true) -> void
+Nivara.AutoDiff.Nn.BatchNorm1d<T>.Bias.get -> Nivara.AutoDiff.Nn.Parameter<T>?
+Nivara.AutoDiff.Nn.BatchNorm1d<T>.Eps.get -> T
+Nivara.AutoDiff.Nn.BatchNorm1d<T>.NumBatchesTracked.get -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.BatchNorm1d<T>.NumFeatures.get -> int
+Nivara.AutoDiff.Nn.BatchNorm1d<T>.RunningMean.get -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.BatchNorm1d<T>.RunningVar.get -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.BatchNorm1d<T>.TrackRunningStats.get -> bool
+Nivara.AutoDiff.Nn.BatchNorm1d<T>.Weight.get -> Nivara.AutoDiff.Nn.Parameter<T>?
+Nivara.AutoDiff.Nn.BatchNorm2d<T>
+Nivara.AutoDiff.Nn.BatchNorm2d<T>.BatchNorm2d(int numFeatures, float eps = 1E-05, float momentum = 0.1, bool affine = true, bool trackRunningStats = true) -> void
+Nivara.AutoDiff.Nn.BatchNorm2d<T>.Bias.get -> Nivara.AutoDiff.Nn.Parameter<T>?
+Nivara.AutoDiff.Nn.BatchNorm2d<T>.Eps.get -> T
+Nivara.AutoDiff.Nn.BatchNorm2d<T>.NumBatchesTracked.get -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.BatchNorm2d<T>.NumFeatures.get -> int
+Nivara.AutoDiff.Nn.BatchNorm2d<T>.RunningMean.get -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.BatchNorm2d<T>.RunningVar.get -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.BatchNorm2d<T>.TrackRunningStats.get -> bool
+Nivara.AutoDiff.Nn.BatchNorm2d<T>.Weight.get -> Nivara.AutoDiff.Nn.Parameter<T>?
+Nivara.AutoDiff.Nn.Conv1d<T>
+Nivara.AutoDiff.Nn.Conv1d<T>.Bias.get -> Nivara.AutoDiff.Nn.Parameter<T>?
+Nivara.AutoDiff.Nn.Conv1d<T>.Conv1d(int inChannels, int outChannels, int kernelSize, int stride = 1, int padding = 0, bool bias = true, Nivara.AutoDiff.Nn.Initializers.IInitializer<T>? weightInitializer = null) -> void
+Nivara.AutoDiff.Nn.Conv1d<T>.InChannels.get -> int
+Nivara.AutoDiff.Nn.Conv1d<T>.KernelSize.get -> int
+Nivara.AutoDiff.Nn.Conv1d<T>.OutChannels.get -> int
+Nivara.AutoDiff.Nn.Conv1d<T>.Padding.get -> int
+Nivara.AutoDiff.Nn.Conv1d<T>.Stride.get -> int
+Nivara.AutoDiff.Nn.Conv1d<T>.Weight.get -> Nivara.AutoDiff.Nn.Parameter<T>?
+Nivara.AutoDiff.Nn.Conv2d<T>
+Nivara.AutoDiff.Nn.Conv2d<T>.Bias.get -> Nivara.AutoDiff.Nn.Parameter<T>?
+Nivara.AutoDiff.Nn.Conv2d<T>.Conv2d(int inChannels, int outChannels, int kernelSize, int stride = 1, int padding = 0, bool bias = true, int groups = 1, Nivara.AutoDiff.Nn.Initializers.IInitializer<T>? weightInitializer = null) -> void
+Nivara.AutoDiff.Nn.Conv2d<T>.Conv2d(int inChannels, int outChannels, int kernelSize, int stride, int paddingTop, int paddingBottom, int paddingLeft, int paddingRight, bool bias, int groups = 1, Nivara.AutoDiff.Nn.Initializers.IInitializer<T>? weightInitializer = null) -> void
+Nivara.AutoDiff.Nn.Conv2d<T>.Groups.get -> int
+Nivara.AutoDiff.Nn.Conv2d<T>.InChannels.get -> int
+Nivara.AutoDiff.Nn.Conv2d<T>.KernelSize.get -> int
+Nivara.AutoDiff.Nn.Conv2d<T>.OutChannels.get -> int
+Nivara.AutoDiff.Nn.Conv2d<T>.PaddingBottom.get -> int
+Nivara.AutoDiff.Nn.Conv2d<T>.PaddingLeft.get -> int
+Nivara.AutoDiff.Nn.Conv2d<T>.PaddingRight.get -> int
+Nivara.AutoDiff.Nn.Conv2d<T>.PaddingTop.get -> int
+Nivara.AutoDiff.Nn.Conv2d<T>.Stride.get -> int
+Nivara.AutoDiff.Nn.Conv2d<T>.Weight.get -> Nivara.AutoDiff.Nn.Parameter<T>?
+Nivara.AutoDiff.Nn.ConvTranspose2d<T>
+Nivara.AutoDiff.Nn.ConvTranspose2d<T>.Bias.get -> Nivara.AutoDiff.Nn.Parameter<T>?
+Nivara.AutoDiff.Nn.ConvTranspose2d<T>.ConvTranspose2d(int inChannels, int outChannels, int kernelSize, int stride = 1, int padding = 0, bool bias = true, Nivara.AutoDiff.Nn.Initializers.IInitializer<T>? weightInitializer = null) -> void
+Nivara.AutoDiff.Nn.ConvTranspose2d<T>.InChannels.get -> int
+Nivara.AutoDiff.Nn.ConvTranspose2d<T>.KernelSize.get -> int
+Nivara.AutoDiff.Nn.ConvTranspose2d<T>.OutChannels.get -> int
+Nivara.AutoDiff.Nn.ConvTranspose2d<T>.Padding.get -> int
+Nivara.AutoDiff.Nn.ConvTranspose2d<T>.Stride.get -> int
+Nivara.AutoDiff.Nn.ConvTranspose2d<T>.Weight.get -> Nivara.AutoDiff.Nn.Parameter<T>?
+Nivara.AutoDiff.Nn.ConvVAE<T>
+Nivara.AutoDiff.Nn.ConvVAE<T>.ConvVAE(int inputChannels, int[]! encoderChannels, int latentChannels, int spatialSize, int kernelSize = 3, int stride = 2, int padding = 1, Nivara.AutoDiff.Nn.Initializers.IInitializer<T>? weightInitializer = null) -> void
+Nivara.AutoDiff.Nn.ConvVAE<T>.Decode(Nivara.AutoDiff.ReverseGradTensor<T>! z) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.ConvVAE<T>.ElboLoss(Nivara.AutoDiff.ReverseGradTensor<T>! recon, Nivara.AutoDiff.ReverseGradTensor<T>! original, Nivara.AutoDiff.ReverseGradTensor<T>! mu, Nivara.AutoDiff.ReverseGradTensor<T>! logVar) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.ConvVAE<T>.Encode(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> (Nivara.AutoDiff.ReverseGradTensor<T>! Mu, Nivara.AutoDiff.ReverseGradTensor<T>! LogVar)
+Nivara.AutoDiff.Nn.ConvVAE<T>.LatentChannels.get -> int
+Nivara.AutoDiff.Nn.ConvVAE<T>.Reparameterize(Nivara.AutoDiff.ReverseGradTensor<T>! mu, Nivara.AutoDiff.ReverseGradTensor<T>! logVar, int? seed = null) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.ConvVAE<T>.SpatialSize.get -> int
+Nivara.AutoDiff.Nn.DepthwiseSeparableConv2d<T>
+Nivara.AutoDiff.Nn.DepthwiseSeparableConv2d<T>.DepthwiseConv.get -> Nivara.AutoDiff.Nn.Conv2d<T>!
+Nivara.AutoDiff.Nn.DepthwiseSeparableConv2d<T>.DepthwiseSeparableConv2d(int inChannels, int outChannels, int kernelSize, int stride = 1, int padding = 0, bool useBias = true, Nivara.AutoDiff.Nn.Initializers.IInitializer<T>? weightInitializer = null) -> void
+Nivara.AutoDiff.Nn.DepthwiseSeparableConv2d<T>.PointwiseConv.get -> Nivara.AutoDiff.Nn.Conv2d<T>!
+Nivara.AutoDiff.Nn.Dropout<T>
+Nivara.AutoDiff.Nn.Dropout<T>.Dropout(double probability = 0.5) -> void
+Nivara.AutoDiff.Nn.Dropout<T>.Probability.get -> double
+Nivara.AutoDiff.Nn.ElboLossType
+Nivara.AutoDiff.Nn.ElboLossType.KldAnnealing = 1 -> Nivara.AutoDiff.Nn.ElboLossType
+Nivara.AutoDiff.Nn.ElboLossType.KldBeta = 0 -> Nivara.AutoDiff.Nn.ElboLossType
+Nivara.AutoDiff.Nn.Embedding<T>
+Nivara.AutoDiff.Nn.Embedding<T>.Embedding(int numEmbeddings, int embeddingDim) -> void
+Nivara.AutoDiff.Nn.Embedding<TModel, TWeight>
+Nivara.AutoDiff.Nn.Embedding<TModel, TWeight>.BindWeight(Nivara.AutoDiff.ReverseGradTensor<TWeight>! weightTensor) -> void
+Nivara.AutoDiff.Nn.Embedding<TModel, TWeight>.Embedding(int numEmbeddings, int embeddingDim) -> void
+Nivara.AutoDiff.Nn.Embedding<TModel, TWeight>.EmbeddingDim.get -> int
+Nivara.AutoDiff.Nn.Embedding<TModel, TWeight>.Forward(int tokenId) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
+Nivara.AutoDiff.Nn.Embedding<TModel, TWeight>.Forward(int[]! tokenIds) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
+Nivara.AutoDiff.Nn.Embedding<TModel, TWeight>.NumEmbeddings.get -> int
+Nivara.AutoDiff.Nn.Embedding<TModel, TWeight>.Weight.get -> Nivara.AutoDiff.Nn.Parameter<TWeight>?
+Nivara.AutoDiff.Nn.Functional.BCEWithLogitsLoss<T>
+Nivara.AutoDiff.Nn.Functional.BCEWithLogitsLoss<T>.BCEWithLogitsLoss(Nivara.AutoDiff.Nn.Functional.Reduction reduction = Nivara.AutoDiff.Nn.Functional.Reduction.Mean) -> void
+Nivara.AutoDiff.Nn.Functional.CrossEntropyLoss<T>
+Nivara.AutoDiff.Nn.Functional.CrossEntropyLoss<T>.CrossEntropyLoss(Nivara.AutoDiff.Nn.Functional.Reduction reduction = Nivara.AutoDiff.Nn.Functional.Reduction.Mean) -> void
+Nivara.AutoDiff.Nn.Functional.CrossEntropyLoss<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! logits, int[]! targets, int ignoreIndex, Nivara.AutoDiff.Nn.Functional.Reduction reduction) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.Functional.CrossEntropyLoss<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! logits, int[]! targets, int ignoreIndex) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.Functional.CrossEntropyLoss<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! logits, int[]! targets) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.Functional.Loss<T>
+Nivara.AutoDiff.Nn.Functional.Loss<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! predictions, Nivara.AutoDiff.ReverseGradTensor<T>! targets) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.Functional.Loss<T>.Loss(Nivara.AutoDiff.Nn.Functional.Reduction reduction) -> void
+Nivara.AutoDiff.Nn.Functional.Loss<T>.Reduction.get -> Nivara.AutoDiff.Nn.Functional.Reduction
+Nivara.AutoDiff.Nn.Functional.MSELoss<T>
+Nivara.AutoDiff.Nn.Functional.MSELoss<T>.MSELoss(Nivara.AutoDiff.Nn.Functional.Reduction reduction = Nivara.AutoDiff.Nn.Functional.Reduction.Mean) -> void
+Nivara.AutoDiff.Nn.Functional.Reduction
+Nivara.AutoDiff.Nn.Functional.Reduction.Mean = 1 -> Nivara.AutoDiff.Nn.Functional.Reduction
+Nivara.AutoDiff.Nn.Functional.Reduction.None = 2 -> Nivara.AutoDiff.Nn.Functional.Reduction
+Nivara.AutoDiff.Nn.Functional.Reduction.Sum = 0 -> Nivara.AutoDiff.Nn.Functional.Reduction
+Nivara.AutoDiff.Nn.Initializers.IInitializer<T>
+Nivara.AutoDiff.Nn.Initializers.IInitializer<T>.Initialize(Nivara.AutoDiff.Nn.Parameter<T>! parameter) -> void
+Nivara.AutoDiff.Nn.Initializers.KaimingUniformInitializer<T>
+Nivara.AutoDiff.Nn.Initializers.KaimingUniformInitializer<T>.Initialize(Nivara.AutoDiff.Nn.Parameter<T>! parameter) -> void
+Nivara.AutoDiff.Nn.Initializers.KaimingUniformInitializer<T>.KaimingUniformInitializer(int? seed = null) -> void
+Nivara.AutoDiff.Nn.Initializers.KaimingUniformInitializer<T>.KaimingUniformInitializer(System.Random! random) -> void
+Nivara.AutoDiff.Nn.Initializers.NormalInitializer<T>
+Nivara.AutoDiff.Nn.Initializers.NormalInitializer<T>.Initialize(Nivara.AutoDiff.Nn.Parameter<T>! parameter) -> void
+Nivara.AutoDiff.Nn.Initializers.NormalInitializer<T>.NormalInitializer(int? seed = null) -> void
+Nivara.AutoDiff.Nn.Initializers.NormalInitializer<T>.NormalInitializer(System.Random! random) -> void
+Nivara.AutoDiff.Nn.Initializers.NormalInitializer<T>.NormalInitializer(T mean, T std, int? seed = null) -> void
+Nivara.AutoDiff.Nn.Initializers.NormalInitializer<T>.NormalInitializer(T mean, T std, System.Random! random) -> void
+Nivara.AutoDiff.Nn.Int8Block32Weight
+Nivara.AutoDiff.Nn.Int8Block32Weight.Data.get -> sbyte[]!
+Nivara.AutoDiff.Nn.Int8Block32Weight.Data.init -> void
+Nivara.AutoDiff.Nn.Int8Block32Weight.InCols.get -> int
+Nivara.AutoDiff.Nn.Int8Block32Weight.InCols.init -> void
+Nivara.AutoDiff.Nn.Int8Block32Weight.Int8Block32Weight() -> void
+Nivara.AutoDiff.Nn.Int8Block32Weight.NumBlocks.get -> int
+Nivara.AutoDiff.Nn.Int8Block32Weight.OutCols.get -> int
+Nivara.AutoDiff.Nn.Int8Block32Weight.OutCols.init -> void
+Nivara.AutoDiff.Nn.Int8Block32Weight.Scales.get -> float[]!
+Nivara.AutoDiff.Nn.Int8Block32Weight.Scales.init -> void
+Nivara.AutoDiff.Nn.Int8Block32Weight.Validate() -> void
+Nivara.AutoDiff.Nn.ITrainableMixedParameter
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.Freeze() -> void
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.IsFrozen.get -> bool
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.MasterDType.get -> System.Type!
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.MasterParameter.get -> object!
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.Name.get -> string!
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.NativeDType.get -> System.Type!
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.NativeParameter.get -> object!
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.SetRequiresGrad(bool requiresGrad) -> void
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.Shape.get -> int[]!
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.SyncNativeFromMaster() -> void
+Nivara.AutoDiff.Nn.ITrainableMixedParameter.Unfreeze() -> void
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.Add(string! left, string! right) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.BatchNorm1d(string! inputName, Nivara.AutoDiff.Nn.BatchNorm1d<T>! module) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.BatchNorm2d(string! inputName, Nivara.AutoDiff.Nn.BatchNorm2d<T>! module, int? n = null, int? h = null, int? w = null) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.Concat(string![]! inputNames, int axis) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.Conv1d(string! inputName, Nivara.AutoDiff.Nn.Conv1d<T>! module) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.Conv2d(string! inputName, Nivara.AutoDiff.Nn.Conv2d<T>! module) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.Embedding(string! inputName, Nivara.AutoDiff.Nn.Embedding<T>! module) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.Embedding<TWeight>(string! inputName, Nivara.AutoDiff.Nn.Embedding<T, TWeight>! module) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.Gelu(string! inputName) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.LayerNorm(string! inputName, Nivara.AutoDiff.Nn.LayerNorm<T>! module) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.Linear(string! inputName, Nivara.AutoDiff.Nn.Linear<T>! module) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.Linear<TWeight>(string! inputName, Nivara.AutoDiff.Nn.Linear<T, TWeight>! module) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.MultiheadAttention(string! inputName, Nivara.AutoDiff.Nn.MultiheadAttention<T>! module) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.ReduceMean(string! inputName, int[]! axes, bool keepDims = false) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.Relu(string! inputName) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.Reshape(string! inputName, int[]! newShape) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.RMSNorm(string! inputName, Nivara.AutoDiff.Nn.RMSNorm<T>! module) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.Sequential(string! inputName, Nivara.AutoDiff.Nn.Sequential<T>! module) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.Sigmoid(string! inputName) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.Tanh(string! inputName) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.TransformerBlock(string! inputName, Nivara.AutoDiff.Nn.TransformerBlock<T>! module, int sequenceLength) -> string!
+Nivara.AutoDiff.Nn.IOnnxExportContext<T>.TransposeAxes(string! inputName, int[]! perm) -> string!
+Nivara.AutoDiff.Nn.LayerNorm<T>
+Nivara.AutoDiff.Nn.LayerNorm<T>.Affine.get -> bool
+Nivara.AutoDiff.Nn.LayerNorm<T>.Bias.get -> Nivara.AutoDiff.Nn.Parameter<T>?
+Nivara.AutoDiff.Nn.LayerNorm<T>.Eps.get -> T
+Nivara.AutoDiff.Nn.LayerNorm<T>.LayerNorm(int normalizedShape, float eps = 1E-05, bool affine = true, bool bias = true) -> void
+Nivara.AutoDiff.Nn.LayerNorm<T>.NormalizedShape.get -> int
+Nivara.AutoDiff.Nn.LayerNorm<T>.Weight.get -> Nivara.AutoDiff.Nn.Parameter<T>?
+Nivara.AutoDiff.Nn.Linear<T>
+Nivara.AutoDiff.Nn.Linear<T>.Linear(int inFeatures, int outFeatures, bool bias = true, Nivara.AutoDiff.Nn.Initializers.IInitializer<T>? weightInitializer = null, Nivara.AutoDiff.Nn.Initializers.IInitializer<T>? biasInitializer = null) -> void
+Nivara.AutoDiff.Nn.Linear<TModel, TWeight>
+Nivara.AutoDiff.Nn.Linear<TModel, TWeight>.Bias.get -> Nivara.AutoDiff.Nn.Parameter<TModel>?
+Nivara.AutoDiff.Nn.Linear<TModel, TWeight>.BindWeight(Nivara.AutoDiff.ReverseGradTensor<TWeight>! weightTensor) -> void
+Nivara.AutoDiff.Nn.Linear<TModel, TWeight>.InFeatures.get -> int
+Nivara.AutoDiff.Nn.Linear<TModel, TWeight>.Linear(int inFeatures, int outFeatures, bool bias = true, Nivara.AutoDiff.Nn.Initializers.IInitializer<TWeight>? weightInitializer = null, Nivara.AutoDiff.Nn.Initializers.IInitializer<TModel>? biasInitializer = null) -> void
+Nivara.AutoDiff.Nn.Linear<TModel, TWeight>.OutFeatures.get -> int
+Nivara.AutoDiff.Nn.Linear<TModel, TWeight>.Weight.get -> Nivara.AutoDiff.Nn.Parameter<TWeight>?
+Nivara.AutoDiff.Nn.LlamaFusedKernels
+Nivara.AutoDiff.Nn.LoRALinear<T>
+Nivara.AutoDiff.Nn.LoRALinear<T>.A.get -> Nivara.AutoDiff.Nn.Parameter<T>!
+Nivara.AutoDiff.Nn.LoRALinear<T>.AdapterA.get -> Nivara.AutoDiff.Nn.Parameter<T>!
+Nivara.AutoDiff.Nn.LoRALinear<T>.AdapterB.get -> Nivara.AutoDiff.Nn.Parameter<T>!
+Nivara.AutoDiff.Nn.LoRALinear<T>.Alpha.get -> T
+Nivara.AutoDiff.Nn.LoRALinear<T>.B.get -> Nivara.AutoDiff.Nn.Parameter<T>!
+Nivara.AutoDiff.Nn.LoRALinear<T>.Base.get -> Nivara.AutoDiff.Nn.Linear<T>!
+Nivara.AutoDiff.Nn.LoRALinear<T>.BaseLinear.get -> Nivara.AutoDiff.Nn.Linear<T>!
+Nivara.AutoDiff.Nn.LoRALinear<T>.IsMerged.get -> bool
+Nivara.AutoDiff.Nn.LoRALinear<T>.LoraA.get -> Nivara.AutoDiff.Nn.Parameter<T>!
+Nivara.AutoDiff.Nn.LoRALinear<T>.LoraB.get -> Nivara.AutoDiff.Nn.Parameter<T>!
+Nivara.AutoDiff.Nn.LoRALinear<T>.LoRALinear(int inFeatures, int outFeatures, int r = 8, T? alpha = null, bool useBias = true) -> void
+Nivara.AutoDiff.Nn.LoRALinear<T>.LoRALinear(Nivara.AutoDiff.Nn.Linear<T>! baseLinear, int r = 8, T? alpha = null) -> void
+Nivara.AutoDiff.Nn.LoRALinear<T>.Merge() -> void
+Nivara.AutoDiff.Nn.LoRALinear<T>.Rank.get -> int
+Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>
+Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>.A.get -> Nivara.AutoDiff.Nn.Parameter<TModel>!
+Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>.AdapterA.get -> Nivara.AutoDiff.Nn.Parameter<TModel>!
+Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>.AdapterB.get -> Nivara.AutoDiff.Nn.Parameter<TModel>!
+Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>.AdapterParameterCount.get -> int
+Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>.Alpha.get -> TModel
+Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>.B.get -> Nivara.AutoDiff.Nn.Parameter<TModel>!
+Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>.Base.get -> Nivara.AutoDiff.Nn.Linear<TModel, TWeight>!
+Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>.BaseLinear.get -> Nivara.AutoDiff.Nn.Linear<TModel, TWeight>!
+Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>.IsMerged.get -> bool
+Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>.LoraA.get -> Nivara.AutoDiff.Nn.Parameter<TModel>!
+Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>.LoraB.get -> Nivara.AutoDiff.Nn.Parameter<TModel>!
+Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>.LoRALinear(int inFeatures, int outFeatures, int r = 8, TModel? alpha = null, bool useBias = true) -> void
+Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>.LoRALinear(Nivara.AutoDiff.Nn.Linear<TModel, TWeight>! baseLinear, int r = 8, TModel? alpha = null) -> void
+Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>.Merge() -> void
+Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>.Rank.get -> int
+Nivara.AutoDiff.Nn.MaxPool2d<T>
+Nivara.AutoDiff.Nn.MaxPool2d<T>.KernelSize.get -> int
+Nivara.AutoDiff.Nn.MaxPool2d<T>.MaxPool2d(int kernelSize, int stride = 0, int padding = 0) -> void
+Nivara.AutoDiff.Nn.MaxPool2d<T>.Padding.get -> int
+Nivara.AutoDiff.Nn.MaxPool2d<T>.Stride.get -> int
+Nivara.AutoDiff.Nn.Module<T>
+Nivara.AutoDiff.Nn.Module<T>.Dispose() -> void
+Nivara.AutoDiff.Nn.Module<T>.Eval() -> void
+Nivara.AutoDiff.Nn.Module<T>.Freeze() -> void
+Nivara.AutoDiff.Nn.Module<T>.GetParameters() -> System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.Nn.Parameter<T>!>!
+Nivara.AutoDiff.Nn.Module<T>.IsTraining.get -> bool
+Nivara.AutoDiff.Nn.Module<T>.Module() -> void
+Nivara.AutoDiff.Nn.Module<T>.Parameters() -> System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>!
+Nivara.AutoDiff.Nn.Module<T>.GetTrainableMixedParameters() -> System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Nn.ITrainableMixedParameter!>!
+Nivara.AutoDiff.Nn.Module<T>.RegisterMixedParameters<TWeight>(params Nivara.AutoDiff.Nn.Parameter<TWeight>![]! parameters) -> void
+Nivara.AutoDiff.Nn.Module<T>.RegisterTrainableMixedParameters<TWeight>(params Nivara.AutoDiff.Nn.TrainableMixedParameter<T, TWeight>![]! parameters) -> void
+Nivara.AutoDiff.Nn.Module<T>.RegisterModules(params Nivara.AutoDiff.Nn.Module<T>![]! modules) -> void
+Nivara.AutoDiff.Nn.Module<T>.RegisterParameters(params Nivara.AutoDiff.Nn.Parameter<T>![]! parameters) -> void
+Nivara.AutoDiff.Nn.Module<T>.SetRequiresGrad(bool requiresGrad) -> void
+Nivara.AutoDiff.Nn.Module<T>.Train() -> void
+Nivara.AutoDiff.Nn.Module<T>.Unfreeze() -> void
+Nivara.AutoDiff.Nn.MultiheadAttention<T>
+Nivara.AutoDiff.Nn.MultiheadAttention<T>.EmbedDim.get -> int
+Nivara.AutoDiff.Nn.MultiheadAttention<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input, Nivara.AutoDiff.ReverseGradTensor<T>! paddingMask) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.MultiheadAttention<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! query, Nivara.AutoDiff.ReverseGradTensor<T>! key, Nivara.AutoDiff.ReverseGradTensor<T>! value, bool causal = false, Nivara.AutoDiff.ReverseGradTensor<T>? paddingMask = null) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.MultiheadAttention<T>.HeadDim.get -> int
+Nivara.AutoDiff.Nn.MultiheadAttention<T>.MultiheadAttention(int embedDim, int numHeads, bool causal = false, double dropout = 0, double initStd = 0.02) -> void
+Nivara.AutoDiff.Nn.MultiheadAttention<T>.NumHeads.get -> int
+Nivara.AutoDiff.Nn.NormType
+Nivara.AutoDiff.Nn.NormType.LayerNorm = 1 -> Nivara.AutoDiff.Nn.NormType
+Nivara.AutoDiff.Nn.NormType.RMSNorm = 0 -> Nivara.AutoDiff.Nn.NormType
+Nivara.AutoDiff.Nn.Parameter<T>
+Nivara.AutoDiff.Nn.Parameter<T>.Dispose() -> void
+Nivara.AutoDiff.Nn.Parameter<T>.Length.get -> int
+Nivara.AutoDiff.Nn.Parameter<T>.Name.get -> string!
+Nivara.AutoDiff.Nn.Parameter<T>.Parameter(string! name, int size, bool requiresGrad = true) -> void
+Nivara.AutoDiff.Nn.Parameter<T>.Parameter(string! name, Nivara.AutoDiff.ReverseGradTensor<T>! tensor) -> void
+Nivara.AutoDiff.Nn.Parameter<T>.Parameter(string! name, T[]! data, bool requiresGrad = true) -> void
+Nivara.AutoDiff.Nn.Parameter<T>.Rank.get -> int
+Nivara.AutoDiff.Nn.Parameter<T>.Shape.get -> int[]!
+Nivara.AutoDiff.Nn.Parameter<T>.Tensor.get -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.Parameter<T>.Tensor.set -> void
+Nivara.AutoDiff.Nn.Parameter<T>.Touch() -> void
+Nivara.AutoDiff.Nn.Parameter<T>.Version.get -> long
+Nivara.AutoDiff.Nn.RMSNorm<T>
+Nivara.AutoDiff.Nn.RMSNorm<T>.Eps.get -> T
+Nivara.AutoDiff.Nn.RMSNorm<T>.NormalizedShape.get -> int
+Nivara.AutoDiff.Nn.RMSNorm<T>.RMSNorm(int normalizedShape, float eps = 1E-05) -> void
+Nivara.AutoDiff.Nn.RMSNorm<T>.Weight.get -> Nivara.AutoDiff.Nn.Parameter<T>?
+Nivara.AutoDiff.Nn.RotaryEmbedding<T>
+Nivara.AutoDiff.Nn.RotaryEmbedding<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input, int positionOffset) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.RotaryEmbedding<T>.GetPositionTables(int startPosition, int count, out System.ReadOnlySpan<T> cos, out System.ReadOnlySpan<T> sin) -> void
+Nivara.AutoDiff.Nn.RotaryEmbedding<T>.HeadDim.get -> int
+Nivara.AutoDiff.Nn.RotaryEmbedding<T>.MaxPositionEmbeddings.get -> int
+Nivara.AutoDiff.Nn.RotaryEmbedding<T>.RopeTheta.get -> T
+Nivara.AutoDiff.Nn.RotaryEmbedding<T>.RotaryEmbedding(int headDim, int maxPositionEmbeddings = 2048, float ropeTheta = 10000) -> void
+Nivara.AutoDiff.Nn.Sampler<T>
+Nivara.AutoDiff.Nn.Sampler<T>.Sample(Nivara.AutoDiff.ReverseGradTensor<T>! logits, double temperature = 1, int topK = 0) -> int
+Nivara.AutoDiff.Nn.Sampler<T>.Sampler(int? seed = null) -> void
+Nivara.AutoDiff.Nn.Sequential<T>
+Nivara.AutoDiff.Nn.Sequential<T>.Append(Nivara.AutoDiff.Nn.Module<T>! module) -> void
+Nivara.AutoDiff.Nn.Sequential<T>.Modules.get -> System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Nn.Module<T>!>!
+Nivara.AutoDiff.Nn.Sequential<T>.Sequential(params Nivara.AutoDiff.Nn.Module<T>![]! modules) -> void
+Nivara.AutoDiff.Nn.SparseEmbedding<T>
+Nivara.AutoDiff.Nn.SparseEmbedding<T>.EmbeddingDim.get -> int
+Nivara.AutoDiff.Nn.SparseEmbedding<T>.NumEmbeddings.get -> int
+Nivara.AutoDiff.Nn.SparseEmbedding<T>.PaddingIndex.get -> int
+Nivara.AutoDiff.Nn.SparseEmbedding<T>.SparseEmbedding(int numEmbeddings, int embeddingDim, int paddingIndex = -1) -> void
+Nivara.AutoDiff.Nn.SparseEmbedding<T>.Weight.get -> Nivara.AutoDiff.Nn.Parameter<T>?
+Nivara.AutoDiff.Nn.TextClassifierModel<T>
+Nivara.AutoDiff.Nn.TextClassifierModel<T>.EmbeddingDim.get -> int
+Nivara.AutoDiff.Nn.TextClassifierModel<T>.MaxSeqLen.get -> int
+Nivara.AutoDiff.Nn.TextClassifierModel<T>.NumClasses.get -> int
+Nivara.AutoDiff.Nn.TextClassifierModel<T>.Predict(int[]! tokenIds) -> int[]!
+Nivara.AutoDiff.Nn.TextClassifierModel<T>.SetWeights(T[]! embeddingWeights, T[]! fc1WeightsCpuLayout, T[]! fc1Biases, T[]! fc2WeightsCpuLayout, T[]! fc2Biases) -> void
+Nivara.AutoDiff.Nn.TextClassifierModel<T>.TextClassifierModel(int vocabSize, int embeddingDim, int hiddenDim, int numClasses, int maxSeqLen) -> void
+Nivara.AutoDiff.Nn.TextClassifierModel<T>.VocabSize.get -> int
+Nivara.AutoDiff.Nn.TextTokenizer
+Nivara.AutoDiff.Nn.TextTokenizer.BosToken.get -> int
+Nivara.AutoDiff.Nn.TextTokenizer.Decode(System.ReadOnlySpan<int> tokens) -> string!
+Nivara.AutoDiff.Nn.TextTokenizer.Encode(string! text, int? fixedLength = null, bool addBosEos = true) -> int[]!
+Nivara.AutoDiff.Nn.TextTokenizer.EosToken.get -> int
+Nivara.AutoDiff.Nn.TextTokenizer.PadToken.get -> int
+Nivara.AutoDiff.Nn.TextTokenizer.Save(string! path) -> void
+Nivara.AutoDiff.Nn.TextTokenizer.UnkToken.get -> int
+Nivara.AutoDiff.Nn.TextTokenizer.VocabSize.get -> int
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.Dispose() -> void
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.Freeze() -> void
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.IsFrozen.get -> bool
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.Master.get -> Nivara.AutoDiff.Nn.Parameter<TModel>!
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.MasterDType.get -> System.Type!
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.MasterParameter.get -> object!
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.Name.get -> string!
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.Native.get -> Nivara.AutoDiff.Nn.Parameter<TWeight>!
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.NativeDType.get -> System.Type!
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.NativeParameter.get -> object!
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.SetRequiresGrad(bool requiresGrad) -> void
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.Shape.get -> int[]!
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.SyncNativeFromMaster() -> void
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.TrainableMixedParameter(string! name, Nivara.AutoDiff.Nn.Parameter<TModel>! master, Nivara.AutoDiff.Nn.Parameter<TWeight>! native) -> void
+Nivara.AutoDiff.Nn.TrainableMixedParameter<TModel, TWeight>.Unfreeze() -> void
+Nivara.AutoDiff.Nn.TransformerBlock<T>
+Nivara.AutoDiff.Nn.TransformerBlock<T>.HeadDim.get -> int
+Nivara.AutoDiff.Nn.TransformerBlock<T>.KProj.get -> Nivara.AutoDiff.Nn.Linear<T>!
+Nivara.AutoDiff.Nn.TransformerBlock<T>.MlpFc1.get -> Nivara.AutoDiff.Nn.Linear<T>!
+Nivara.AutoDiff.Nn.TransformerBlock<T>.MlpFc2.get -> Nivara.AutoDiff.Nn.Linear<T>!
+Nivara.AutoDiff.Nn.TransformerBlock<T>.NEmbd.get -> int
+Nivara.AutoDiff.Nn.TransformerBlock<T>.NHead.get -> int
+Nivara.AutoDiff.Nn.TransformerBlock<T>.NormType.get -> Nivara.AutoDiff.Nn.NormType
+Nivara.AutoDiff.Nn.TransformerBlock<T>.OProj.get -> Nivara.AutoDiff.Nn.Linear<T>!
+Nivara.AutoDiff.Nn.TransformerBlock<T>.QProj.get -> Nivara.AutoDiff.Nn.Linear<T>!
+Nivara.AutoDiff.Nn.TransformerBlock<T>.TransformerBlock(int nEmbd, int nHead, double dropout = 0, int maxSeqLen = 256, double initStd = 0.02, Nivara.AutoDiff.Nn.NormType normType = Nivara.AutoDiff.Nn.NormType.RMSNorm) -> void
+Nivara.AutoDiff.Nn.TransformerBlock<T>.VProj.get -> Nivara.AutoDiff.Nn.Linear<T>!
+Nivara.AutoDiff.Nn.VAE<T>
+Nivara.AutoDiff.Nn.VAE<T>.Decode(Nivara.AutoDiff.ReverseGradTensor<T>! z, Nivara.AutoDiff.ReverseGradTensor<T>? condition = null) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.VAE<T>.Decode(Nivara.AutoDiff.ReverseGradTensor<T>! z) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.VAE<T>.ElboLoss(Nivara.AutoDiff.ReverseGradTensor<T>! recon, Nivara.AutoDiff.ReverseGradTensor<T>! original, Nivara.AutoDiff.ReverseGradTensor<T>! mu, Nivara.AutoDiff.ReverseGradTensor<T>! logVar, Nivara.AutoDiff.Nn.ElboLossType lossType = Nivara.AutoDiff.Nn.ElboLossType.KldBeta) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.VAE<T>.Encode(Nivara.AutoDiff.ReverseGradTensor<T>! x, Nivara.AutoDiff.ReverseGradTensor<T>? condition = null) -> (Nivara.AutoDiff.ReverseGradTensor<T>! Mu, Nivara.AutoDiff.ReverseGradTensor<T>! LogVar)
+Nivara.AutoDiff.Nn.VAE<T>.Encode(Nivara.AutoDiff.ReverseGradTensor<T>! x) -> (Nivara.AutoDiff.ReverseGradTensor<T>! Mu, Nivara.AutoDiff.ReverseGradTensor<T>! LogVar)
+Nivara.AutoDiff.Nn.VAE<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! x, Nivara.AutoDiff.ReverseGradTensor<T>? condition) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.VAE<T>.Reparameterize(Nivara.AutoDiff.ReverseGradTensor<T>! mu, Nivara.AutoDiff.ReverseGradTensor<T>! logVar, int? seed = null) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Nn.VAE<T>.VAE(int inputDim, int latentDim, int hiddenDim, int? decoderHiddenDim = null, System.Func<Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!>? activation = null, float beta = 1, int conditionDim = 0, Nivara.AutoDiff.Nn.Initializers.IInitializer<T>? weightInitializer = null, Nivara.AutoDiff.Nn.Initializers.IInitializer<T>? biasInitializer = null) -> void
+Nivara.AutoDiff.Operations.ForwardGradOperations
+Nivara.AutoDiff.Operations.ReverseGradOperations
+Nivara.AutoDiff.Optimizer.Adam<T>
+Nivara.AutoDiff.Optimizer.Adam<T>.Adam(double beta1 = 0.9, double beta2 = 0.999, double eps = 1E-08) -> void
+Nivara.AutoDiff.Optimizer.Adam<T>.Adam(T learningRate, double beta1 = 0.9, double beta2 = 0.999, double eps = 1E-08) -> void
+Nivara.AutoDiff.Optimizer.AdamW<T>
+Nivara.AutoDiff.Optimizer.AdamW<T>.AdamW(double beta1 = 0.9, double beta2 = 0.999, double eps = 1E-08) -> void
+Nivara.AutoDiff.Optimizer.AdamW<T>.AdamW(T learningRate, double beta1 = 0.9, double beta2 = 0.999, double eps = 1E-08) -> void
+Nivara.AutoDiff.Optimizer.Optimizer<T>
+Nivara.AutoDiff.Optimizer.Optimizer<T>.AddParameterGroup(Nivara.AutoDiff.Nn.Parameter<T>! parameter, T learningRate, T weightDecay = default(T)) -> void
+Nivara.AutoDiff.Optimizer.Optimizer<T>.AddParameterGroup(Nivara.AutoDiff.Nn.Parameter<T>! parameter) -> void
+Nivara.AutoDiff.Optimizer.Optimizer<T>.AddParameterGroup(System.Collections.Generic.IEnumerable<Nivara.AutoDiff.Nn.Parameter<T>!>! parameters, T learningRate, T weightDecay = default(T)) -> void
+Nivara.AutoDiff.Optimizer.Optimizer<T>.AddParameterGroup(System.Collections.Generic.IEnumerable<Nivara.AutoDiff.Nn.Parameter<T>!>! parameters) -> void
+Nivara.AutoDiff.Optimizer.Optimizer<T>.Dispose() -> void
+Nivara.AutoDiff.Optimizer.Optimizer<T>.LearningRate.get -> T
+Nivara.AutoDiff.Optimizer.Optimizer<T>.LearningRate.set -> void
+Nivara.AutoDiff.Optimizer.Optimizer<T>.Optimizer(T learningRate) -> void
+Nivara.AutoDiff.Optimizer.Optimizer<T>.ParameterGroup
+Nivara.AutoDiff.Optimizer.Optimizer<T>.ParameterGroup.LearningRate.get -> T
+Nivara.AutoDiff.Optimizer.Optimizer<T>.ParameterGroup.ParameterGroup(System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Nn.Parameter<T>!>! parameters, T learningRate, T weightDecay) -> void
+Nivara.AutoDiff.Optimizer.Optimizer<T>.ParameterGroup.Parameters.get -> System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Nn.Parameter<T>!>!
+Nivara.AutoDiff.Optimizer.Optimizer<T>.ParameterGroup.WeightDecay.get -> T
+Nivara.AutoDiff.Optimizer.Optimizer<T>.SetGroupLearningRate(int groupIndex, T learningRate) -> void
+Nivara.AutoDiff.Optimizer.Optimizer<T>.SetGroupWeightDecay(int groupIndex, T weightDecay) -> void
+Nivara.AutoDiff.Optimizer.SGD<T>
+Nivara.AutoDiff.Optimizer.SGD<T>.SGD(T learningRate, double momentum = 0) -> void
+Nivara.AutoDiff.ReverseGradTensor<T>
+Nivara.AutoDiff.ReverseGradTensor<T>.Backward(Nivara.AutoDiff.ReverseGradTensor<T>? gradient = null) -> void
+Nivara.AutoDiff.ReverseGradTensor<T>.ConvertTo<TTarget>(bool? requiresGrad = null) -> Nivara.AutoDiff.ReverseGradTensor<TTarget>!
+Nivara.AutoDiff.ReverseGradTensor<T>.Detach() -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.ReverseGradTensor<T>.DivideByScalar(T scalar) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.ReverseGradTensor<T>.Grad.get -> Nivara.NivaraColumn<T>?
+Nivara.AutoDiff.ReverseGradTensor<T>.Grad.set -> void
+Nivara.AutoDiff.ReverseGradTensor<T>.RequiresGrad.get -> bool
+Nivara.AutoDiff.ReverseGradTensor<T>.ReverseGradTensor(Nivara.NivaraColumn<T>! data, bool requiresGrad = false) -> void
+Nivara.AutoDiff.ReverseGradTensor<T>.ToBFloat16(bool? requiresGrad = null) -> Nivara.AutoDiff.ReverseGradTensor<System.Numerics.BFloat16>!
+Nivara.AutoDiff.ReverseGradTensor<T>.ToDouble(bool? requiresGrad = null) -> Nivara.AutoDiff.ReverseGradTensor<double>!
+Nivara.AutoDiff.ReverseGradTensor<T>.ToFloat(bool? requiresGrad = null) -> Nivara.AutoDiff.ReverseGradTensor<float>!
+Nivara.AutoDiff.ReverseGradTensor<T>.ToHalf(bool? requiresGrad = null) -> Nivara.AutoDiff.ReverseGradTensor<System.Half>!
+Nivara.AutoDiff.ReverseGradTensor<T>.ZeroGrad() -> void
+Nivara.AutoDiff.Serialization.Checkpoint<T>
+Nivara.AutoDiff.Serialization.Checkpoint<T>.Checkpoint() -> void
+Nivara.AutoDiff.Serialization.Checkpoint<T>.Epoch.get -> int
+Nivara.AutoDiff.Serialization.Checkpoint<T>.Epoch.init -> void
+Nivara.AutoDiff.Serialization.Checkpoint<T>.Loss.get -> double
+Nivara.AutoDiff.Serialization.Checkpoint<T>.Loss.init -> void
+Nivara.AutoDiff.Serialization.Checkpoint<T>.ModelDType.get -> string!
+Nivara.AutoDiff.Serialization.Checkpoint<T>.ModelDType.init -> void
+Nivara.AutoDiff.Serialization.Checkpoint<T>.OptimizerState.get -> System.Collections.Generic.IReadOnlyDictionary<string!, T[]!>!
+Nivara.AutoDiff.Serialization.Checkpoint<T>.OptimizerState.init -> void
+Nivara.AutoDiff.Serialization.Checkpoint<T>.Parameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.AutoDiff.Serialization.ParameterData<T>!>!
+Nivara.AutoDiff.Serialization.Checkpoint<T>.Parameters.init -> void
+Nivara.AutoDiff.Serialization.Checkpoint<T>.Version.get -> int
+Nivara.AutoDiff.Serialization.Checkpoint<T>.Version.init -> void
+Nivara.AutoDiff.Serialization.ModelSerializer
+Nivara.AutoDiff.Serialization.NativeParameterData
+Nivara.AutoDiff.Serialization.NativeParameterData.DType.get -> string!
+Nivara.AutoDiff.Serialization.NativeParameterData.DType.init -> void
+Nivara.AutoDiff.Serialization.NativeParameterData.Data.get -> string!
+Nivara.AutoDiff.Serialization.NativeParameterData.Data.init -> void
+Nivara.AutoDiff.Serialization.NativeParameterData.NativeParameterData() -> void
+Nivara.AutoDiff.Serialization.NativeParameterData.RequiresGrad.get -> bool
+Nivara.AutoDiff.Serialization.NativeParameterData.RequiresGrad.init -> void
+Nivara.AutoDiff.Serialization.NativeParameterData.Shape.get -> int[]!
+Nivara.AutoDiff.Serialization.NativeParameterData.Shape.init -> void
+Nivara.AutoDiff.Serialization.ParameterData<T>
+Nivara.AutoDiff.Serialization.ParameterData<T>.DType.get -> string!
+Nivara.AutoDiff.Serialization.ParameterData<T>.DType.init -> void
+Nivara.AutoDiff.Serialization.ParameterData<T>.Native.get -> Nivara.AutoDiff.Serialization.NativeParameterData?
+Nivara.AutoDiff.Serialization.ParameterData<T>.Native.init -> void
+Nivara.AutoDiff.Serialization.ParameterData<T>.ParameterData() -> void
+Nivara.AutoDiff.Serialization.ParameterData<T>.RequiresGrad.get -> bool
+Nivara.AutoDiff.Serialization.ParameterData<T>.RequiresGrad.init -> void
+Nivara.AutoDiff.Serialization.ParameterData<T>.Role.get -> string!
+Nivara.AutoDiff.Serialization.ParameterData<T>.Role.init -> void
+Nivara.AutoDiff.Serialization.ParameterData<T>.Shape.get -> int[]!
+Nivara.AutoDiff.Serialization.ParameterData<T>.Shape.init -> void
+Nivara.AutoDiff.Serialization.ParameterData<T>.Values.get -> T[]!
+Nivara.AutoDiff.Serialization.ParameterData<T>.Values.init -> void
+Nivara.AutoDiff.Training.Batch<T>
+Nivara.AutoDiff.Training.Batch<T>.Batch(Nivara.AutoDiff.ReverseGradTensor<T>! features, Nivara.AutoDiff.ReverseGradTensor<T>! labels) -> void
+Nivara.AutoDiff.Training.Batch<T>.Features.get -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Training.Batch<T>.Labels.get -> Nivara.AutoDiff.ReverseGradTensor<T>!
+Nivara.AutoDiff.Training.Batch<T>.Size.get -> int
+Nivara.AutoDiff.Training.DataLoader<T>
+Nivara.AutoDiff.Training.DataLoader<T>.BatchSize.get -> int
+Nivara.AutoDiff.Training.DataLoader<T>.Count.get -> int
+Nivara.AutoDiff.Training.DataLoader<T>.DataLoader(Nivara.AutoDiff.Training.TensorDataset<T>! dataset, int batchSize, bool shuffle = true, int? seed = null) -> void
+Nivara.AutoDiff.Training.DataLoader<T>.Dataset.get -> Nivara.AutoDiff.Training.TensorDataset<T>!
+Nivara.AutoDiff.Training.DataLoader<T>.GetBatches(int epoch = 0, int skipBatches = 0) -> System.Collections.Generic.IEnumerable<Nivara.AutoDiff.Training.Batch<T>!>!
+Nivara.AutoDiff.Training.DataLoader<T>.GetEnumerator() -> System.Collections.Generic.IEnumerator<Nivara.AutoDiff.Training.Batch<T>!>!
+Nivara.AutoDiff.Training.DataLoader<T>.Seed.get -> int?
+Nivara.AutoDiff.Training.DataLoader<T>.Shuffle.get -> bool
+Nivara.AutoDiff.Training.DataParallelEpochResult<T>
+Nivara.AutoDiff.Training.DataParallelEpochResult<T>.Chunks.get -> int
+Nivara.AutoDiff.Training.DataParallelEpochResult<T>.Chunks.init -> void
+Nivara.AutoDiff.Training.DataParallelEpochResult<T>.DataParallelEpochResult() -> void
+Nivara.AutoDiff.Training.DataParallelEpochResult<T>.Elapsed.get -> System.TimeSpan
+Nivara.AutoDiff.Training.DataParallelEpochResult<T>.Elapsed.init -> void
+Nivara.AutoDiff.Training.DataParallelEpochResult<T>.Epoch.get -> int
+Nivara.AutoDiff.Training.DataParallelEpochResult<T>.Epoch.init -> void
+Nivara.AutoDiff.Training.DataParallelEpochResult<T>.GradientNorm.get -> double
+Nivara.AutoDiff.Training.DataParallelEpochResult<T>.GradientNorm.init -> void
+Nivara.AutoDiff.Training.DataParallelEpochResult<T>.Loss.get -> T
+Nivara.AutoDiff.Training.DataParallelEpochResult<T>.Loss.init -> void
+Nivara.AutoDiff.Training.DataParallelEpochResult<T>.Workers.get -> int
+Nivara.AutoDiff.Training.DataParallelEpochResult<T>.Workers.init -> void
+Nivara.AutoDiff.Training.DataParallelTrainer<T>
+Nivara.AutoDiff.Training.DataParallelTrainer<T>.DataParallelTrainer(Nivara.AutoDiff.Nn.Module<T>! model, Nivara.AutoDiff.Training.DataLoader<T>! loader, System.Func<Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!>! lossFn, Nivara.AutoDiff.Optimizer.Optimizer<T>! optimizer, int epochs, int? maxDegreeOfParallelism = null) -> void
+Nivara.AutoDiff.Training.DataParallelTrainer<T>.Dispose() -> void
+Nivara.AutoDiff.Training.DataParallelTrainer<T>.Run() -> Nivara.AutoDiff.Training.DataParallelTrainingResult<T>!
+Nivara.AutoDiff.Training.DataParallelTrainingResult<T>
+Nivara.AutoDiff.Training.DataParallelTrainingResult<T>.DataParallelTrainingResult(System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Training.DataParallelEpochResult<T>!>! epochs, System.TimeSpan totalElapsed) -> void
+Nivara.AutoDiff.Training.DataParallelTrainingResult<T>.Epochs.get -> System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Training.DataParallelEpochResult<T>!>!
+Nivara.AutoDiff.Training.DataParallelTrainingResult<T>.PrintSummary(System.IO.TextWriter? writer = null) -> void
+Nivara.AutoDiff.Training.DataParallelTrainingResult<T>.TotalElapsed.get -> System.TimeSpan
+Nivara.AutoDiff.Training.EpochResult<T>
+Nivara.AutoDiff.Training.EpochResult<T>.Batches.get -> int
+Nivara.AutoDiff.Training.EpochResult<T>.Elapsed.get -> System.TimeSpan
+Nivara.AutoDiff.Training.EpochResult<T>.Epoch.get -> int
+Nivara.AutoDiff.Training.EpochResult<T>.EpochResult(int epoch, T loss, System.TimeSpan elapsed, int batches) -> void
+Nivara.AutoDiff.Training.EpochResult<T>.Loss.get -> T
+Nivara.AutoDiff.Training.TensorDataset<T>
+Nivara.AutoDiff.Training.TensorDataset<T>.Count.get -> int
+Nivara.AutoDiff.Training.TensorDataset<T>.FeatureColumns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.AutoDiff.Training.TensorDataset<T>.Frame.get -> Nivara.NivaraFrame!
+Nivara.AutoDiff.Training.TensorDataset<T>.GetBatch(System.ReadOnlySpan<int> indices) -> Nivara.AutoDiff.Training.Batch<T>!
+Nivara.AutoDiff.Training.TensorDataset<T>.LabelColumns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.AutoDiff.Training.TensorDataset<T>.TensorDataset(Nivara.NivaraFrame! frame, string![]! featureColumns, string! labelColumn) -> void
+Nivara.AutoDiff.Training.TensorDataset<T>.TensorDataset(Nivara.NivaraFrame! frame, string![]! featureColumns, string![]! labelColumns) -> void
+Nivara.AutoDiff.Training.TrainingLoop<T>
+Nivara.AutoDiff.Training.TrainingLoop<T>.Continue(int additionalEpochs) -> Nivara.AutoDiff.Training.TrainingResult<T>!
+Nivara.AutoDiff.Training.TrainingLoop<T>.Dispose() -> void
+Nivara.AutoDiff.Training.TrainingLoop<T>.LoadCheckpoint(string! path) -> void
+Nivara.AutoDiff.Training.TrainingLoop<T>.Loader.get -> Nivara.AutoDiff.Training.DataLoader<T>!
+Nivara.AutoDiff.Training.TrainingLoop<T>.MaxEpoch.get -> int
+Nivara.AutoDiff.Training.TrainingLoop<T>.Model.get -> Nivara.AutoDiff.Nn.Module<T>!
+Nivara.AutoDiff.Training.TrainingLoop<T>.Run(int startEpoch = 1) -> Nivara.AutoDiff.Training.TrainingResult<T>!
+Nivara.AutoDiff.Training.TrainingLoop<T>.SaveCheckpoint(string! path, int epoch, T loss) -> void
+Nivara.AutoDiff.Training.TrainingLoop<T>.TrainingLoop(Nivara.AutoDiff.Nn.Module<T>! model, Nivara.AutoDiff.Training.DataLoader<T>! loader, System.Func<Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!>! lossFn, Nivara.AutoDiff.Optimizer.Optimizer<T>! optimizer, int epochs) -> void
+Nivara.AutoDiff.Training.TrainingResult<T>
+Nivara.AutoDiff.Training.TrainingResult<T>.Epochs.get -> System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Training.EpochResult<T>!>!
+Nivara.AutoDiff.Training.TrainingResult<T>.PrintSummary(System.IO.TextWriter? writer = null) -> void
+Nivara.AutoDiff.Training.TrainingResult<T>.TotalElapsed.get -> System.TimeSpan
+Nivara.AutoDiff.Training.TrainingResult<T>.TrainingResult(System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Training.EpochResult<T>!>! epochs, System.TimeSpan totalElapsed) -> void
+Nivara.AutoDiff.Utilities.GradientUtils
+Nivara.AutoDiff.Utilities.GraphInfo
+Nivara.AutoDiff.Utilities.GraphInfo.Deconstruct(out int TotalNodes, out bool IsLeaf, out bool RequiresGrad, out System.Collections.Generic.IReadOnlyDictionary<string!, int>! OperationCounts) -> void
+Nivara.AutoDiff.Utilities.GraphInfo.Equals(Nivara.AutoDiff.Utilities.GraphInfo other) -> bool
+Nivara.AutoDiff.Utilities.GraphInfo.GraphInfo() -> void
+Nivara.AutoDiff.Utilities.GraphInfo.GraphInfo(int TotalNodes, bool IsLeaf, bool RequiresGrad, System.Collections.Generic.IReadOnlyDictionary<string!, int>! OperationCounts) -> void
+Nivara.AutoDiff.Utilities.GraphInfo.IsLeaf.get -> bool
+Nivara.AutoDiff.Utilities.GraphInfo.IsLeaf.init -> void
+Nivara.AutoDiff.Utilities.GraphInfo.OperationCounts.get -> System.Collections.Generic.IReadOnlyDictionary<string!, int>!
+Nivara.AutoDiff.Utilities.GraphInfo.OperationCounts.init -> void
+Nivara.AutoDiff.Utilities.GraphInfo.RequiresGrad.get -> bool
+Nivara.AutoDiff.Utilities.GraphInfo.RequiresGrad.init -> void
+Nivara.AutoDiff.Utilities.GraphInfo.TotalNodes.get -> int
+Nivara.AutoDiff.Utilities.GraphInfo.TotalNodes.init -> void
+Nivara.ColumnMetadata
+Nivara.ColumnMetadata.ClearDefaultValue() -> Nivara.ColumnMetadata!
+Nivara.ColumnMetadata.ClearDescription() -> Nivara.ColumnMetadata!
+Nivara.ColumnMetadata.ClearProperties() -> Nivara.ColumnMetadata!
+Nivara.ColumnMetadata.ColumnMetadata() -> void
+Nivara.ColumnMetadata.ColumnMetadata(bool isNullable = true, object? defaultValue = null, string? description = null, System.Collections.Generic.IReadOnlyDictionary<string!, object!>? properties = null) -> void
+Nivara.ColumnMetadata.DefaultValue.get -> object?
+Nivara.ColumnMetadata.Description.get -> string?
+Nivara.ColumnMetadata.Equals(Nivara.ColumnMetadata? other) -> bool
+Nivara.ColumnMetadata.IsNullable.get -> bool
+Nivara.ColumnMetadata.Properties.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
+Nivara.ColumnMetadata.With(bool? isNullable = null, object? defaultValue = null, string? description = null, System.Collections.Generic.IReadOnlyDictionary<string!, object!>? properties = null) -> Nivara.ColumnMetadata!
+Nivara.ConcatenationMismatchHandling
+Nivara.ConcatenationMismatchHandling.Error = 0 -> Nivara.ConcatenationMismatchHandling
+Nivara.ConcatenationMismatchHandling.FillWithNulls = 1 -> Nivara.ConcatenationMismatchHandling
+Nivara.CountAggregation
+Nivara.CountAggregation.CountAggregation() -> void
+Nivara.Diagnostics.ColumnDiagnostics
+Nivara.Diagnostics.ColumnDiagnostics.ElementType.get -> System.Type!
+Nivara.Diagnostics.ColumnDiagnostics.EstimatedMemoryUsage.get -> long
+Nivara.Diagnostics.ColumnDiagnostics.HasNulls.get -> bool
+Nivara.Diagnostics.ColumnDiagnostics.IsHardwareAccelerated.get -> bool
+Nivara.Diagnostics.ColumnDiagnostics.IsVectorizable.get -> bool
+Nivara.Diagnostics.ColumnDiagnostics.Length.get -> int
+Nivara.Diagnostics.ColumnDiagnostics.Performance.get -> Nivara.Diagnostics.PerformanceCharacteristics!
+Nivara.Diagnostics.ColumnDiagnostics.RecommendedKernel.get -> Nivara.Diagnostics.KernelType
+Nivara.Diagnostics.ColumnDiagnostics.VectorSize.get -> int
+Nivara.Diagnostics.DiagnosticsTracker
+Nivara.Diagnostics.ExecutionDiagnostics
+Nivara.Diagnostics.ExecutionDiagnostics.ClearRecordedOperations() -> void
+Nivara.Diagnostics.ExecutionDiagnostics.EndTime.get -> System.DateTime?
+Nivara.Diagnostics.ExecutionDiagnostics.ExecutionDiagnostics() -> void
+Nivara.Diagnostics.ExecutionDiagnostics.ExecutionStrategy.get -> Nivara.Execution.ExecutionStrategy
+Nivara.Diagnostics.ExecutionDiagnostics.GenerateReport() -> string!
+Nivara.Diagnostics.ExecutionDiagnostics.GetOperationSummary() -> Nivara.Diagnostics.OperationSummary!
+Nivara.Diagnostics.ExecutionDiagnostics.GetRecordedOperations() -> Nivara.Diagnostics.OperationDiagnostics![]!
+Nivara.Diagnostics.ExecutionDiagnostics.GetSummary() -> Nivara.Diagnostics.ExecutionSummary!
+Nivara.Diagnostics.ExecutionDiagnostics.ImportFromDiagnosticsTracker() -> void
+Nivara.Diagnostics.ExecutionDiagnostics.IsExecuting.get -> bool
+Nivara.Diagnostics.ExecutionDiagnostics.KernelOperations.get -> System.Collections.Generic.IReadOnlyList<Nivara.Diagnostics.OperationDiagnostics!>!
+Nivara.Diagnostics.ExecutionDiagnostics.MaterializedColumns.get -> int
+Nivara.Diagnostics.ExecutionDiagnostics.MemoryAllocated.get -> long
+Nivara.Diagnostics.ExecutionDiagnostics.OperationTimings.get -> System.Collections.Generic.IReadOnlyList<Nivara.Diagnostics.OperationTiming!>!
+Nivara.Diagnostics.ExecutionDiagnostics.OptimizationsApplied.get -> System.Collections.Generic.IReadOnlyList<Nivara.Diagnostics.OptimizationApplied!>!
+Nivara.Diagnostics.ExecutionDiagnostics.ParallelismDegree.get -> int
+Nivara.Diagnostics.ExecutionDiagnostics.PeakMemoryUsage.get -> long
+Nivara.Diagnostics.ExecutionDiagnostics.RowsMaterializedAtBoundaries.get -> long
+Nivara.Diagnostics.ExecutionDiagnostics.RowsRead.get -> long
+Nivara.Diagnostics.ExecutionDiagnostics.RowsReturned.get -> long
+Nivara.Diagnostics.ExecutionDiagnostics.StartTime.get -> System.DateTime
+Nivara.Diagnostics.ExecutionDiagnostics.StreamMaterializationCount.get -> int
+Nivara.Diagnostics.ExecutionDiagnostics.TotalExecutionTime.get -> System.TimeSpan
+Nivara.Diagnostics.ExecutionDiagnostics.Warnings.get -> System.Collections.Generic.IReadOnlyList<Nivara.Diagnostics.PerformanceWarning!>!
+Nivara.Diagnostics.ExecutionSummary
+Nivara.Diagnostics.ExecutionSummary.AverageThroughput.get -> double
+Nivara.Diagnostics.ExecutionSummary.ExecutionStrategy.get -> Nivara.Execution.ExecutionStrategy
+Nivara.Diagnostics.ExecutionSummary.MaterializedColumns.get -> int
+Nivara.Diagnostics.ExecutionSummary.MemoryAllocated.get -> long
+Nivara.Diagnostics.ExecutionSummary.OperationCount.get -> int
+Nivara.Diagnostics.ExecutionSummary.OptimizationCount.get -> int
+Nivara.Diagnostics.ExecutionSummary.ParallelismDegree.get -> int
+Nivara.Diagnostics.ExecutionSummary.PeakMemoryUsage.get -> long
+Nivara.Diagnostics.ExecutionSummary.RowsRead.get -> long
+Nivara.Diagnostics.ExecutionSummary.RowsReturned.get -> long
+Nivara.Diagnostics.ExecutionSummary.TotalExecutionTime.get -> System.TimeSpan
+Nivara.Diagnostics.ExecutionSummary.TotalRowsProcessed.get -> long
+Nivara.Diagnostics.ExecutionSummary.WarningCount.get -> int
+Nivara.Diagnostics.IOperationDiagnosticsSink
+Nivara.Diagnostics.IOperationDiagnosticsSink.IsEnabled.get -> bool
+Nivara.Diagnostics.IOperationDiagnosticsSink.RecordOperation(Nivara.Diagnostics.OperationDiagnostics! diagnostic) -> void
+Nivara.Diagnostics.KernelType
+Nivara.Diagnostics.KernelType.Scalar = 0 -> Nivara.Diagnostics.KernelType
+Nivara.Diagnostics.KernelType.Vectorized = 1 -> Nivara.Diagnostics.KernelType
+Nivara.Diagnostics.KernelType.WidenToFloatSimd = 2 -> Nivara.Diagnostics.KernelType
+Nivara.Diagnostics.OperationDiagnostics
+Nivara.Diagnostics.OperationDiagnostics.AllocatedBytes.get -> long
+Nivara.Diagnostics.OperationDiagnostics.Elapsed.get -> System.TimeSpan
+Nivara.Diagnostics.OperationDiagnostics.ElementType.get -> System.Type!
+Nivara.Diagnostics.OperationDiagnostics.HadNulls.get -> bool
+Nivara.Diagnostics.OperationDiagnostics.InputLength.get -> int
+Nivara.Diagnostics.OperationDiagnostics.KernelSelectionReason.get -> string!
+Nivara.Diagnostics.OperationDiagnostics.KernelUsed.get -> Nivara.Diagnostics.KernelType
+Nivara.Diagnostics.OperationDiagnostics.Notes.get -> string?
+Nivara.Diagnostics.OperationDiagnostics.OperationType.get -> string!
+Nivara.Diagnostics.OperationDiagnostics.Timestamp.get -> System.DateTime
+Nivara.Diagnostics.OperationDiagnosticsCollector
+Nivara.Diagnostics.OperationDiagnosticsCollector.Capacity.get -> int
+Nivara.Diagnostics.OperationDiagnosticsCollector.ClearRecordedOperations() -> void
+Nivara.Diagnostics.OperationDiagnosticsCollector.DroppedCount.get -> long
+Nivara.Diagnostics.OperationDiagnosticsCollector.DroppedEntries.get -> long
+Nivara.Diagnostics.OperationDiagnosticsCollector.DroppedOperations.get -> long
+Nivara.Diagnostics.OperationDiagnosticsCollector.GetRecordedOperations() -> Nivara.Diagnostics.OperationDiagnostics![]!
+Nivara.Diagnostics.OperationDiagnosticsCollector.GetSummary() -> Nivara.Diagnostics.OperationSummary!
+Nivara.Diagnostics.OperationDiagnosticsCollector.IsEnabled.get -> bool
+Nivara.Diagnostics.OperationDiagnosticsCollector.IsEnabled.set -> void
+Nivara.Diagnostics.OperationDiagnosticsCollector.MaxEntries.get -> int
+Nivara.Diagnostics.OperationDiagnosticsCollector.OperationDiagnosticsCollector() -> void
+Nivara.Diagnostics.OperationDiagnosticsCollector.OperationDiagnosticsCollector(bool isEnabled, int capacity) -> void
+Nivara.Diagnostics.OperationDiagnosticsCollector.OperationDiagnosticsCollector(bool isEnabled) -> void
+Nivara.Diagnostics.OperationDiagnosticsCollector.OperationDiagnosticsCollector(int capacity, bool isEnabled) -> void
+Nivara.Diagnostics.OperationDiagnosticsCollector.OperationDiagnosticsCollector(int capacity) -> void
+Nivara.Diagnostics.OperationDiagnosticsCollector.OverflowCount.get -> long
+Nivara.Diagnostics.OperationDiagnosticsCollector.Overflowed.get -> long
+Nivara.Diagnostics.OperationDiagnosticsCollector.RecordOperation(Nivara.Diagnostics.OperationDiagnostics! diagnostic) -> void
+Nivara.Diagnostics.OperationSummary
+Nivara.Diagnostics.OperationSummary.AllocatedBytesByOperationType.get -> System.Collections.Generic.Dictionary<string!, long>!
+Nivara.Diagnostics.OperationSummary.AverageAllocatedBytes.get -> double
+Nivara.Diagnostics.OperationSummary.KernelTypes.get -> System.Collections.Generic.Dictionary<Nivara.Diagnostics.KernelType, int>!
+Nivara.Diagnostics.OperationSummary.OperationsWithNulls.get -> int
+Nivara.Diagnostics.OperationSummary.OperationTypes.get -> System.Collections.Generic.Dictionary<string!, int>!
+Nivara.Diagnostics.OperationSummary.ScalarOperations.get -> int
+Nivara.Diagnostics.OperationSummary.TotalAllocatedBytes.get -> long
+Nivara.Diagnostics.OperationSummary.TotalOperations.get -> int
+Nivara.Diagnostics.OperationSummary.VectorizationRate.get -> double
+Nivara.Diagnostics.OperationSummary.VectorizedOperations.get -> int
+Nivara.Diagnostics.OperationTiming
+Nivara.Diagnostics.OperationTiming.Duration.get -> System.TimeSpan
+Nivara.Diagnostics.OperationTiming.MemoryUsed.get -> long
+Nivara.Diagnostics.OperationTiming.OperationTiming(string! operationType, System.TimeSpan duration, long rowsProcessed, long memoryUsed) -> void
+Nivara.Diagnostics.OperationTiming.OperationType.get -> string!
+Nivara.Diagnostics.OperationTiming.RowsProcessed.get -> long
+Nivara.Diagnostics.OperationTiming.Throughput.get -> double
+Nivara.Diagnostics.OperationTiming.Timestamp.get -> System.DateTime
+Nivara.Diagnostics.OptimizationApplied
+Nivara.Diagnostics.OptimizationApplied.Description.get -> string!
+Nivara.Diagnostics.OptimizationApplied.EstimatedImprovement.get -> double?
+Nivara.Diagnostics.OptimizationApplied.OptimizationApplied(string! optimizationName, string! description, double? estimatedImprovement = null) -> void
+Nivara.Diagnostics.OptimizationApplied.OptimizationName.get -> string!
+Nivara.Diagnostics.OptimizationApplied.Timestamp.get -> System.DateTime
+Nivara.Diagnostics.PerformanceCharacteristics
+Nivara.Diagnostics.PerformanceCharacteristics.MemoryEfficiency.get -> double
+Nivara.Diagnostics.PerformanceCharacteristics.SupportsVectorization.get -> bool
+Nivara.Diagnostics.PerformanceCharacteristics.ThroughputMultiplier.get -> double
+Nivara.Diagnostics.PerformanceWarning
+Nivara.Diagnostics.PerformanceWarning.Message.get -> string!
+Nivara.Diagnostics.PerformanceWarning.PerformanceWarning(Nivara.Diagnostics.PerformanceWarningSeverity severity, string! message, string? suggestion = null) -> void
+Nivara.Diagnostics.PerformanceWarning.Severity.get -> Nivara.Diagnostics.PerformanceWarningSeverity
+Nivara.Diagnostics.PerformanceWarning.Suggestion.get -> string?
+Nivara.Diagnostics.PerformanceWarning.Timestamp.get -> System.DateTime
+Nivara.Diagnostics.PerformanceWarningSeverity
+Nivara.Diagnostics.PerformanceWarningSeverity.Critical = 2 -> Nivara.Diagnostics.PerformanceWarningSeverity
+Nivara.Diagnostics.PerformanceWarningSeverity.Info = 0 -> Nivara.Diagnostics.PerformanceWarningSeverity
+Nivara.Diagnostics.PerformanceWarningSeverity.Warning = 1 -> Nivara.Diagnostics.PerformanceWarningSeverity
+Nivara.Exceptions.DataFrameException
+Nivara.Exceptions.DataFrameException.DataFrameException(string! message, System.Exception! innerException) -> void
+Nivara.Exceptions.DataFrameException.DataFrameException(string! message) -> void
+Nivara.Exceptions.JoinException
+Nivara.Exceptions.JoinException.AttemptedJoinType.get -> Nivara.Operations.JoinType
+Nivara.Exceptions.JoinException.ConflictReason.get -> string?
+Nivara.Exceptions.JoinException.JoinException(string! message, Nivara.Operations.JoinType joinType, string![]! leftKeys, string![]! rightKeys, string! conflictReason) -> void
+Nivara.Exceptions.JoinException.JoinException(string! message) -> void
+Nivara.Exceptions.JoinException.LeftKeys.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.Exceptions.JoinException.RightKeys.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.Exceptions.QuerySchemaValidationException
+Nivara.Exceptions.QuerySchemaValidationException.ActualSchema.get -> Nivara.Schema?
+Nivara.Exceptions.QuerySchemaValidationException.ExpectedSchema.get -> Nivara.Schema?
+Nivara.Exceptions.QuerySchemaValidationException.QuerySchemaValidationException(string! message, Nivara.Schema! expectedSchema, Nivara.Schema! actualSchema) -> void
+Nivara.Exceptions.QuerySchemaValidationException.QuerySchemaValidationException(string! message) -> void
+Nivara.Execution.BudgetEnforcement
+Nivara.Execution.BudgetEnforcement.Advisory = 0 -> Nivara.Execution.BudgetEnforcement
+Nivara.Execution.BudgetEnforcement.Enforced = 1 -> Nivara.Execution.BudgetEnforcement
+Nivara.Execution.ExecutionProgress
+Nivara.Execution.ExecutionProgress.CompletedWork.get -> long
+Nivara.Execution.ExecutionProgress.ExecutionProgress(string! operationName, long completedWork, long totalWork) -> void
+Nivara.Execution.ExecutionProgress.IsComplete.get -> bool
+Nivara.Execution.ExecutionProgress.OperationName.get -> string!
+Nivara.Execution.ExecutionProgress.PercentComplete.get -> double
+Nivara.Execution.ExecutionProgress.TotalWork.get -> long
+Nivara.Execution.ExecutionStrategy
+Nivara.Execution.ExecutionStrategy.Eager = 1 -> Nivara.Execution.ExecutionStrategy
+Nivara.Execution.ExecutionStrategy.Lazy = 0 -> Nivara.Execution.ExecutionStrategy
+Nivara.Execution.ExecutionStrategy.Parallel = 3 -> Nivara.Execution.ExecutionStrategy
+Nivara.Execution.ExecutionStrategy.Streaming = 2 -> Nivara.Execution.ExecutionStrategy
+Nivara.Execution.NivaraExecutionContext
+Nivara.Execution.NivaraExecutionContext.BudgetEnforcement.get -> Nivara.Execution.BudgetEnforcement
+Nivara.Execution.NivaraExecutionContext.BudgetEnforcement.set -> void
+Nivara.Execution.NivaraExecutionContext.CancellationToken.get -> System.Threading.CancellationToken
+Nivara.Execution.NivaraExecutionContext.CancellationToken.set -> void
+Nivara.Execution.NivaraExecutionContext.ChunkSize.get -> int?
+Nivara.Execution.NivaraExecutionContext.ChunkSize.set -> void
+Nivara.Execution.NivaraExecutionContext.Clone() -> Nivara.Execution.NivaraExecutionContext!
+Nivara.Execution.NivaraExecutionContext.ExecutionDiagnostics.get -> Nivara.Diagnostics.ExecutionDiagnostics?
+Nivara.Execution.NivaraExecutionContext.ExecutionDiagnostics.set -> void
+Nivara.Execution.NivaraExecutionContext.MaxDegreeOfParallelism.get -> int
+Nivara.Execution.NivaraExecutionContext.MaxDegreeOfParallelism.set -> void
+Nivara.Execution.NivaraExecutionContext.MemoryBudget.get -> long
+Nivara.Execution.NivaraExecutionContext.MemoryBudget.set -> void
+Nivara.Execution.NivaraExecutionContext.NivaraExecutionContext() -> void
+Nivara.Execution.NivaraExecutionContext.NivaraExecutionContext(Nivara.Execution.ExecutionStrategy strategy) -> void
+Nivara.Execution.NivaraExecutionContext.Progress.get -> System.IProgress<Nivara.Execution.ExecutionProgress!>?
+Nivara.Execution.NivaraExecutionContext.Progress.set -> void
+Nivara.Execution.NivaraExecutionContext.Strategy.get -> Nivara.Execution.ExecutionStrategy
+Nivara.Execution.NivaraExecutionContext.Strategy.set -> void
+Nivara.Expressions.ColumnExpression
+Nivara.Expressions.ColumnExpression.ColumnExpression() -> void
+Nivara.Expressions.ColumnExpressions
+Nivara.Helpers.MemoryRecommendations
+Nivara.Helpers.MemoryRecommendations.AvailableMemory.get -> long
+Nivara.Helpers.MemoryRecommendations.AvailableMemory.init -> void
+Nivara.Helpers.MemoryRecommendations.EstimatedMemoryUsage.get -> long
+Nivara.Helpers.MemoryRecommendations.EstimatedMemoryUsage.init -> void
+Nivara.Helpers.MemoryRecommendations.MemoryRecommendations() -> void
+Nivara.Helpers.MemoryRecommendations.Recommendations.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.Helpers.MemoryRecommendations.Recommendations.init -> void
+Nivara.Helpers.MemoryRecommendations.WarningLevel.get -> Nivara.Helpers.MemoryWarningLevel
+Nivara.Helpers.MemoryRecommendations.WarningLevel.init -> void
+Nivara.Helpers.MemoryWarningLevel
+Nivara.Helpers.MemoryWarningLevel.High = 2 -> Nivara.Helpers.MemoryWarningLevel
+Nivara.Helpers.MemoryWarningLevel.Medium = 1 -> Nivara.Helpers.MemoryWarningLevel
+Nivara.Helpers.MemoryWarningLevel.None = 0 -> Nivara.Helpers.MemoryWarningLevel
+Nivara.IColumn
+Nivara.IColumn.ElementType.get -> System.Type!
+Nivara.IColumn.GetValue(int index) -> object?
+Nivara.IColumn.HasNulls.get -> bool
+Nivara.IColumn.IsDisposed.get -> bool
+Nivara.IColumn.IsNull(int index) -> bool
+Nivara.IColumn.Length.get -> int
+Nivara.IColumn.Slice(int start, int length) -> Nivara.IColumn!
+Nivara.IO.Json
+Nivara.IO.JsonOptions
+Nivara.IO.JsonOptions.IsArray.get -> bool
+Nivara.IO.JsonOptions.JsonOptions() -> void
+Nivara.IO.JsonOptions.SchemaInferenceRecords.get -> int
+Nivara.IO.JsonOptions.SerializerOptions.get -> System.Text.Json.JsonSerializerOptions!
+Nivara.IO.JsonOptions.With(System.Text.Json.JsonSerializerOptions? serializerOptions = null, int? schemaInferenceRecords = null, bool? isArray = null) -> Nivara.IO.JsonOptions!
+Nivara.Linq.Grouping<TKey, T>
+Nivara.Linq.Grouping<TKey, T>.Average(System.Func<T, byte>! selector) -> double
+Nivara.Linq.Grouping<TKey, T>.Average(System.Func<T, decimal>! selector) -> double
+Nivara.Linq.Grouping<TKey, T>.Average(System.Func<T, double>! selector) -> double
+Nivara.Linq.Grouping<TKey, T>.Average(System.Func<T, float>! selector) -> double
+Nivara.Linq.Grouping<TKey, T>.Average(System.Func<T, int>! selector) -> double
+Nivara.Linq.Grouping<TKey, T>.Average(System.Func<T, long>! selector) -> double
+Nivara.Linq.Grouping<TKey, T>.Average(System.Func<T, short>! selector) -> double
+Nivara.Linq.Grouping<TKey, T>.Count() -> long
+Nivara.Linq.Grouping<TKey, T>.Grouping() -> void
+Nivara.Linq.Grouping<TKey, T>.Key.get -> TKey
+Nivara.Linq.Grouping<TKey, T>.Max(System.Func<T, byte>! selector) -> byte
+Nivara.Linq.Grouping<TKey, T>.Max(System.Func<T, decimal>! selector) -> decimal
+Nivara.Linq.Grouping<TKey, T>.Max(System.Func<T, double>! selector) -> double
+Nivara.Linq.Grouping<TKey, T>.Max(System.Func<T, float>! selector) -> float
+Nivara.Linq.Grouping<TKey, T>.Max(System.Func<T, int>! selector) -> int
+Nivara.Linq.Grouping<TKey, T>.Max(System.Func<T, long>! selector) -> long
+Nivara.Linq.Grouping<TKey, T>.Max(System.Func<T, short>! selector) -> short
+Nivara.Linq.Grouping<TKey, T>.Median(System.Func<T, byte>! selector) -> double
+Nivara.Linq.Grouping<TKey, T>.Median(System.Func<T, decimal>! selector) -> double
+Nivara.Linq.Grouping<TKey, T>.Median(System.Func<T, double>! selector) -> double
+Nivara.Linq.Grouping<TKey, T>.Median(System.Func<T, float>! selector) -> double
+Nivara.Linq.Grouping<TKey, T>.Median(System.Func<T, int>! selector) -> double
+Nivara.Linq.Grouping<TKey, T>.Median(System.Func<T, long>! selector) -> double
+Nivara.Linq.Grouping<TKey, T>.Median(System.Func<T, short>! selector) -> double
+Nivara.Linq.Grouping<TKey, T>.Min(System.Func<T, byte>! selector) -> byte
+Nivara.Linq.Grouping<TKey, T>.Min(System.Func<T, decimal>! selector) -> decimal
+Nivara.Linq.Grouping<TKey, T>.Min(System.Func<T, double>! selector) -> double
+Nivara.Linq.Grouping<TKey, T>.Min(System.Func<T, float>! selector) -> float
+Nivara.Linq.Grouping<TKey, T>.Min(System.Func<T, int>! selector) -> int
+Nivara.Linq.Grouping<TKey, T>.Min(System.Func<T, long>! selector) -> long
+Nivara.Linq.Grouping<TKey, T>.Min(System.Func<T, short>! selector) -> short
+Nivara.Linq.Grouping<TKey, T>.Quantile(System.Func<T, byte>! selector, double q) -> double
+Nivara.Linq.Grouping<TKey, T>.Quantile(System.Func<T, decimal>! selector, double q) -> double
+Nivara.Linq.Grouping<TKey, T>.Quantile(System.Func<T, double>! selector, double q) -> double
+Nivara.Linq.Grouping<TKey, T>.Quantile(System.Func<T, float>! selector, double q) -> double
+Nivara.Linq.Grouping<TKey, T>.Quantile(System.Func<T, int>! selector, double q) -> double
+Nivara.Linq.Grouping<TKey, T>.Quantile(System.Func<T, long>! selector, double q) -> double
+Nivara.Linq.Grouping<TKey, T>.Quantile(System.Func<T, short>! selector, double q) -> double
+Nivara.Linq.Grouping<TKey, T>.StdDev(System.Func<T, byte>! selector, int ddof = 0) -> double
+Nivara.Linq.Grouping<TKey, T>.StdDev(System.Func<T, decimal>! selector, int ddof = 0) -> double
+Nivara.Linq.Grouping<TKey, T>.StdDev(System.Func<T, double>! selector, int ddof = 0) -> double
+Nivara.Linq.Grouping<TKey, T>.StdDev(System.Func<T, float>! selector, int ddof = 0) -> double
+Nivara.Linq.Grouping<TKey, T>.StdDev(System.Func<T, int>! selector, int ddof = 0) -> double
+Nivara.Linq.Grouping<TKey, T>.StdDev(System.Func<T, long>! selector, int ddof = 0) -> double
+Nivara.Linq.Grouping<TKey, T>.StdDev(System.Func<T, short>! selector, int ddof = 0) -> double
+Nivara.Linq.Grouping<TKey, T>.Sum(System.Func<T, byte>! selector) -> long
+Nivara.Linq.Grouping<TKey, T>.Sum(System.Func<T, decimal>! selector) -> decimal
+Nivara.Linq.Grouping<TKey, T>.Sum(System.Func<T, double>! selector) -> double
+Nivara.Linq.Grouping<TKey, T>.Sum(System.Func<T, float>! selector) -> double
+Nivara.Linq.Grouping<TKey, T>.Sum(System.Func<T, int>! selector) -> long
+Nivara.Linq.Grouping<TKey, T>.Sum(System.Func<T, long>! selector) -> long
+Nivara.Linq.Grouping<TKey, T>.Sum(System.Func<T, short>! selector) -> long
+Nivara.Linq.Grouping<TKey, T>.Variance(System.Func<T, byte>! selector, int ddof = 0) -> double
+Nivara.Linq.Grouping<TKey, T>.Variance(System.Func<T, decimal>! selector, int ddof = 0) -> double
+Nivara.Linq.Grouping<TKey, T>.Variance(System.Func<T, double>! selector, int ddof = 0) -> double
+Nivara.Linq.Grouping<TKey, T>.Variance(System.Func<T, float>! selector, int ddof = 0) -> double
+Nivara.Linq.Grouping<TKey, T>.Variance(System.Func<T, int>! selector, int ddof = 0) -> double
+Nivara.Linq.Grouping<TKey, T>.Variance(System.Func<T, long>! selector, int ddof = 0) -> double
+Nivara.Linq.Grouping<TKey, T>.Variance(System.Func<T, short>! selector, int ddof = 0) -> double
+Nivara.Linq.NivaraGroupedQuery<TKey, T>
+Nivara.Linq.NivaraGroupedQuery<TKey, T>.Collect() -> Nivara.NivaraFrame!
+Nivara.Linq.NivaraGroupedQuery<TKey, T>.Dispose() -> void
+Nivara.Linq.NivaraGroupedQuery<TKey, T>.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Nivara.Linq.NivaraGroupedQuery<TKey, T>.Select<TResult>(System.Linq.Expressions.Expression<System.Func<Nivara.Linq.Grouping<TKey, T>!, TResult>!>! selector) -> Nivara.Linq.NivaraQuery<TResult>!
+Nivara.Linq.NivaraQuery<T>
+Nivara.Linq.NivaraQuery<T>.AsQueryFrame() -> Nivara.Query.QueryFrame!
+Nivara.Linq.NivaraQuery<T>.Collect() -> Nivara.NivaraFrame!
+Nivara.Linq.NivaraQuery<T>.CollectAsync(System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Nivara.NivaraFrame!>!
+Nivara.Linq.NivaraQuery<T>.DenseRank(string! resultColumn, Nivara.Operations.WindowSpec! spec) -> Nivara.Linq.NivaraQuery<T>!
+Nivara.Linq.NivaraQuery<T>.DenseRank(string! resultColumn, System.Collections.Generic.IReadOnlyList<Nivara.Operations.SortKey!>! orderBy, params string![]! partitionBy) -> Nivara.Linq.NivaraQuery<T>!
+Nivara.Linq.NivaraQuery<T>.Dispose() -> void
+Nivara.Linq.NivaraQuery<T>.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Nivara.Linq.NivaraQuery<T>.Distinct() -> Nivara.Linq.NivaraQuery<T>!
+Nivara.Linq.NivaraQuery<T>.DistinctBy(System.Linq.Expressions.Expression<System.Func<T, object?>!>! keySelector) -> Nivara.Linq.NivaraQuery<T>!
+Nivara.Linq.NivaraQuery<T>.ExplainPlan() -> string!
+Nivara.Linq.NivaraQuery<T>.GroupBy<TKey>(System.Linq.Expressions.Expression<System.Func<T, TKey>!>! keySelector) -> Nivara.Linq.NivaraGroupedQuery<TKey, T>!
+Nivara.Linq.NivaraQuery<T>.IsLazy.get -> bool
+Nivara.Linq.NivaraQuery<T>.OrderBy(System.Linq.Expressions.Expression<System.Func<T, object?>!>! keySelector, Nivara.Operations.SortDirection direction = Nivara.Operations.SortDirection.Ascending, Nivara.Operations.NullOrdering nullOrdering = Nivara.Operations.NullOrdering.NullsLast) -> Nivara.Linq.NivaraQuery<T>!
+Nivara.Linq.NivaraQuery<T>.OrderByDescending(System.Linq.Expressions.Expression<System.Func<T, object?>!>! keySelector, Nivara.Operations.NullOrdering nullOrdering = Nivara.Operations.NullOrdering.NullsLast) -> Nivara.Linq.NivaraQuery<T>!
+Nivara.Linq.NivaraQuery<T>.PercentRank(string! resultColumn, Nivara.Operations.WindowSpec! spec) -> Nivara.Linq.NivaraQuery<T>!
+Nivara.Linq.NivaraQuery<T>.PercentRank(string! resultColumn, System.Collections.Generic.IReadOnlyList<Nivara.Operations.SortKey!>! orderBy, params string![]! partitionBy) -> Nivara.Linq.NivaraQuery<T>!
+Nivara.Linq.NivaraQuery<T>.Rank(string! resultColumn, Nivara.Operations.WindowSpec! spec) -> Nivara.Linq.NivaraQuery<T>!
+Nivara.Linq.NivaraQuery<T>.Rank(string! resultColumn, System.Collections.Generic.IReadOnlyList<Nivara.Operations.SortKey!>! orderBy, params string![]! partitionBy) -> Nivara.Linq.NivaraQuery<T>!
+Nivara.Linq.NivaraQuery<T>.RowNumber(string! resultColumn, Nivara.Operations.WindowSpec! spec) -> Nivara.Linq.NivaraQuery<T>!
+Nivara.Linq.NivaraQuery<T>.RowNumber(string! resultColumn, string![]? partitionBy = null, System.Collections.Generic.IReadOnlyList<Nivara.Operations.SortKey!>? orderBy = null) -> Nivara.Linq.NivaraQuery<T>!
+Nivara.Linq.NivaraQuery<T>.Schema.get -> Nivara.Schema!
+Nivara.Linq.NivaraQuery<T>.Select<TResult>(System.Linq.Expressions.Expression<System.Func<T, TResult>!>! selector) -> Nivara.Linq.NivaraQuery<TResult>!
+Nivara.Linq.NivaraQuery<T>.SelectRows(params int[]! indices) -> Nivara.Linq.NivaraQuery<T>!
+Nivara.Linq.NivaraQuery<T>.Skip(int count) -> Nivara.Linq.NivaraQuery<T>!
+Nivara.Linq.NivaraQuery<T>.Slice(int skip, int take) -> Nivara.Linq.NivaraQuery<T>!
+Nivara.Linq.NivaraQuery<T>.Take(int count) -> Nivara.Linq.NivaraQuery<T>!
+Nivara.Linq.NivaraQuery<T>.ThenBy(System.Linq.Expressions.Expression<System.Func<T, object?>!>! keySelector, Nivara.Operations.SortDirection direction = Nivara.Operations.SortDirection.Ascending, Nivara.Operations.NullOrdering nullOrdering = Nivara.Operations.NullOrdering.NullsLast) -> Nivara.Linq.NivaraQuery<T>!
+Nivara.Linq.NivaraQuery<T>.ThenByDescending(System.Linq.Expressions.Expression<System.Func<T, object?>!>! keySelector, Nivara.Operations.NullOrdering nullOrdering = Nivara.Operations.NullOrdering.NullsLast) -> Nivara.Linq.NivaraQuery<T>!
+Nivara.Linq.NivaraQuery<T>.ToList() -> System.Collections.Generic.List<T>!
+Nivara.Linq.NivaraQuery<T>.ToListAsync(System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.List<T>!>!
+Nivara.Linq.NivaraQuery<T>.ToObjectsAsync(int chunkSize = 10000, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<T>!
+Nivara.Linq.NivaraQuery<T>.Where(System.Linq.Expressions.Expression<System.Func<T, bool>!>! predicate) -> Nivara.Linq.NivaraQuery<T>!
+Nivara.Linq.NivaraTypedLinqExtensions
+Nivara.MaxAggregation
+Nivara.MaxAggregation.MaxAggregation() -> void
+Nivara.MeanAggregation
+Nivara.MeanAggregation.MeanAggregation() -> void
+Nivara.MedianAggregation
+Nivara.MedianAggregation.MedianAggregation() -> void
+Nivara.Metrics.NivaraMetrics
+Nivara.MinAggregation
+Nivara.MinAggregation.MinAggregation() -> void
+Nivara.NivaraColumn<T>
+Nivara.NivaraColumn<T>.Add(Nivara.NivaraColumn<T>! other) -> Nivara.NivaraColumn<T>!
+Nivara.NivaraColumn<T>.Add(T scalar) -> Nivara.NivaraColumn<T>!
+Nivara.NivaraColumn<T>.AsTensorView() -> System.Numerics.Tensors.Tensor<T>!
+Nivara.NivaraColumn<T>.ContentEquals(Nivara.NivaraColumn<T>! other) -> bool
+Nivara.NivaraColumn<T>.ContentHashCode() -> int
+Nivara.NivaraColumn<T>.CopyTo(System.Span<T> destination, T fillValue, System.Span<bool> maskDestination) -> void
+Nivara.NivaraColumn<T>.CopyTo(System.Span<T> destination, T fillValue) -> void
+Nivara.NivaraColumn<T>.Diagnostics.get -> Nivara.Diagnostics.ColumnDiagnostics!
+Nivara.NivaraColumn<T>.Dispose() -> void
+Nivara.NivaraColumn<T>.Divide(Nivara.NivaraColumn<T>! other) -> Nivara.NivaraColumn<T>!
+Nivara.NivaraColumn<T>.Divide(T divisor) -> Nivara.NivaraColumn<T>!
+Nivara.NivaraColumn<T>.DivideBy(T divisor) -> Nivara.NivaraColumn<T>!
+Nivara.NivaraColumn<T>.DropNulls() -> Nivara.NivaraColumn<T>!
+Nivara.NivaraColumn<T>.ElementType.get -> System.Type!
+Nivara.NivaraColumn<T>.Equals(Nivara.NivaraColumn<T>? other) -> bool
+Nivara.NivaraColumn<T>.EqualTo(Nivara.NivaraColumn<T>! other) -> Nivara.NivaraColumn<bool>!
+Nivara.NivaraColumn<T>.EqualTo(T value) -> Nivara.NivaraColumn<bool>!
+Nivara.NivaraColumn<T>.FillNull(T fillValue) -> Nivara.NivaraColumn<T>!
+Nivara.NivaraColumn<T>.FillNullBackward() -> Nivara.NivaraColumn<T>!
+Nivara.NivaraColumn<T>.FillNullForward() -> Nivara.NivaraColumn<T>!
+Nivara.NivaraColumn<T>.GetEnumerator() -> System.Collections.Generic.IEnumerator<T>!
+Nivara.NivaraColumn<T>.GetNullIndices() -> int[]!
+Nivara.NivaraColumn<T>.GetValue(int index) -> object?
+Nivara.NivaraColumn<T>.GreaterThan(Nivara.NivaraColumn<T>! other) -> Nivara.NivaraColumn<bool>!
+Nivara.NivaraColumn<T>.GreaterThan(T value) -> Nivara.NivaraColumn<bool>!
+Nivara.NivaraColumn<T>.GreaterThanOrEqual(Nivara.NivaraColumn<T>! other) -> Nivara.NivaraColumn<bool>!
+Nivara.NivaraColumn<T>.GreaterThanOrEqual(T value) -> Nivara.NivaraColumn<bool>!
+Nivara.NivaraColumn<T>.HasNulls.get -> bool
+Nivara.NivaraColumn<T>.IsDisposed.get -> bool
+Nivara.NivaraColumn<T>.IsNull(int index) -> bool
+Nivara.NivaraColumn<T>.IsVectorizable.get -> bool
+Nivara.NivaraColumn<T>.Length.get -> int
+Nivara.NivaraColumn<T>.LessThan(Nivara.NivaraColumn<T>! other) -> Nivara.NivaraColumn<bool>!
+Nivara.NivaraColumn<T>.LessThan(T value) -> Nivara.NivaraColumn<bool>!
+Nivara.NivaraColumn<T>.LessThanOrEqual(Nivara.NivaraColumn<T>! other) -> Nivara.NivaraColumn<bool>!
+Nivara.NivaraColumn<T>.LessThanOrEqual(T value) -> Nivara.NivaraColumn<bool>!
+Nivara.NivaraColumn<T>.Multiply(Nivara.NivaraColumn<T>! other) -> Nivara.NivaraColumn<T>!
+Nivara.NivaraColumn<T>.Multiply(T scalar) -> Nivara.NivaraColumn<T>!
+Nivara.NivaraColumn<T>.NotEqualTo(Nivara.NivaraColumn<T>! other) -> Nivara.NivaraColumn<bool>!
+Nivara.NivaraColumn<T>.NotEqualTo(T value) -> Nivara.NivaraColumn<bool>!
+Nivara.NivaraColumn<T>.NullCount.get -> int
+Nivara.NivaraColumn<T>.Select<TResult>(System.Func<T, TResult>! selector) -> Nivara.NivaraColumn<TResult>!
+Nivara.NivaraColumn<T>.Slice(int start, int length) -> Nivara.NivaraColumn<T>!
+Nivara.NivaraColumn<T>.Subtract(Nivara.NivaraColumn<T>! other) -> Nivara.NivaraColumn<T>!
+Nivara.NivaraColumn<T>.Subtract(T scalar) -> Nivara.NivaraColumn<T>!
+Nivara.NivaraColumn<T>.SubtractFrom(T scalar) -> Nivara.NivaraColumn<T>!
+Nivara.NivaraColumn<T>.this[int index].get -> T
+Nivara.NivaraColumn<T>.ToArray() -> T[]!
+Nivara.NivaraColumn<T>.ToNullableTensor() -> Nivara.Tensors.NullableTensor<T>!
+Nivara.NivaraColumn<T>.ToTensor() -> System.Numerics.Tensors.Tensor<T>!
+Nivara.NivaraColumn<T>.ToTensor(T defaultValue) -> System.Numerics.Tensors.Tensor<T>!
+Nivara.NivaraColumn<T>.Transform<TResult>(System.Func<T, TResult>! transform) -> Nivara.NivaraColumn<TResult>!
+Nivara.NivaraColumn<T>.TransformNonNull<TResult>(System.Func<T, TResult>! transform) -> Nivara.NivaraColumn<TResult>!
+Nivara.NivaraColumn<T>.TryGetNullMask(out System.ReadOnlySpan<bool> mask) -> bool
+Nivara.NivaraColumn<T>.TryGetReadOnlyTensorSpan(out System.Numerics.Tensors.ReadOnlyTensorSpan<T> span) -> bool
+Nivara.NivaraColumn<T>.TryGetSpan(out System.ReadOnlySpan<T> span) -> bool
+Nivara.NivaraColumn<T>.WithoutNulls() -> Nivara.NivaraColumn<T>!
+Nivara.NivaraColumn<T>.Zip<T2, TResult>(Nivara.NivaraColumn<T2>! other, System.Func<T, T2, TResult>! combine) -> Nivara.NivaraColumn<TResult>!
+Nivara.NivaraColumn
+Nivara.NivaraColumnReader<T>
+Nivara.NivaraColumnReader<T>.Column.get -> Nivara.IColumn!
+Nivara.NivaraColumnReader<T>.IsNull(int rowIndex) -> bool
+Nivara.NivaraColumnReader<T>.NivaraColumnReader() -> void
+Nivara.NivaraColumnReader<T>.NivaraColumnReader(Nivara.IColumn! column, string? columnName = null) -> void
+Nivara.NivaraColumnReader<T>.Read(int rowIndex) -> T
+Nivara.NivaraColumnReader<T>.this[int rowIndex].get -> T
+Nivara.NivaraFrame
+Nivara.NivaraFrame.AsQueryFrame() -> Nivara.Query.QueryFrame!
+Nivara.NivaraFrame.ColumnCount.get -> int
+Nivara.NivaraFrame.ColumnNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.NivaraFrame.Concat(Nivara.NivaraFrame! other, Nivara.ConcatenationMismatchHandling mismatchHandling = Nivara.ConcatenationMismatchHandling.Error) -> Nivara.NivaraFrame!
+Nivara.NivaraFrame.CopyToRowMajor<T>(System.Span<T> destination, T fillValue = default(T)) -> void
+Nivara.NivaraFrame.Dispose() -> void
+Nivara.NivaraFrame.Enumerator
+Nivara.NivaraFrame.Enumerator.Current.get -> Nivara.NivaraRow
+Nivara.NivaraFrame.Enumerator.Dispose() -> void
+Nivara.NivaraFrame.Enumerator.Enumerator() -> void
+Nivara.NivaraFrame.Enumerator.MoveNext() -> bool
+Nivara.NivaraFrame.Enumerator.Reset() -> void
+Nivara.NivaraFrame.Equals(Nivara.NivaraFrame? other) -> bool
+Nivara.NivaraFrame.FilterByMask(Nivara.NivaraColumn<bool>! mask) -> Nivara.NivaraFrame!
+Nivara.NivaraFrame.GetColumn(string! name) -> Nivara.IColumn!
+Nivara.NivaraFrame.GetColumn<T>(string! name) -> Nivara.NivaraColumn<T>!
+Nivara.NivaraFrame.GetEnumerator() -> Nivara.NivaraFrame.Enumerator
+Nivara.NivaraFrame.GetMemoryRecommendations(string! operationType = "general", long? memoryBudgetBytes = null) -> Nivara.Helpers.MemoryRecommendations!
+Nivara.NivaraFrame.GetRow(int rowIndex) -> Nivara.NivaraRow
+Nivara.NivaraFrame.HasColumn(string! name) -> bool
+Nivara.NivaraFrame.NivaraFrame(System.Collections.Generic.IEnumerable<(string! Name, Nivara.IColumn! Column)>! namedColumns, bool ownsColumns) -> void
+Nivara.NivaraFrame.NivaraFrame(System.Collections.Generic.IEnumerable<(string! Name, Nivara.IColumn! Column)>! namedColumns) -> void
+Nivara.NivaraFrame.ReorderByIndices(int[]! indices) -> Nivara.NivaraFrame!
+Nivara.NivaraFrame.RowCosineSimilarity<T>(Nivara.NivaraSeries<T>! query, Nivara.IColumn? labels = null) -> Nivara.NivaraSeries<T>!
+Nivara.NivaraFrame.RowCount.get -> int
+Nivara.NivaraFrame.RowDot<T>(Nivara.NivaraSeries<T>! query, Nivara.IColumn? labels = null) -> Nivara.NivaraSeries<T>!
+Nivara.NivaraFrame.Schema.get -> Nivara.Schema!
+Nivara.NivaraFrame.SelectColumns(params string![]! columnNames) -> Nivara.NivaraFrame!
+Nivara.NivaraFrame.SelectColumns(System.Collections.Generic.IEnumerable<string!>! columnNames) -> Nivara.NivaraFrame!
+Nivara.NivaraFrame.Skip(int count) -> Nivara.NivaraFrame!
+Nivara.NivaraFrame.Slice(int start, int length) -> Nivara.NivaraFrame!
+Nivara.NivaraFrame.Take(int count) -> Nivara.NivaraFrame!
+Nivara.NivaraFrame.ToNullableTensor<T>() -> Nivara.Tensors.NullableTensor<T>!
+Nivara.NivaraFrame.ToTensors<T>() -> System.Numerics.Tensors.Tensor<T>![]!
+Nivara.NivaraFrame.TryGetRowMajorSpan<T>(out System.ReadOnlySpan<T> span) -> bool
+Nivara.NivaraFrame.ValidateSchemaCompatibility(Nivara.NivaraFrame! other, string! operationName) -> void
+Nivara.NivaraFrame.WithColumn(string! name, Nivara.IColumn! column, bool ownsColumn = true) -> Nivara.NivaraFrame!
+Nivara.NivaraFrame.WithoutColumn(string! name) -> Nivara.NivaraFrame!
+Nivara.NivaraFrameExtensions
+Nivara.NivaraRow
+Nivara.NivaraRow.AsReader() -> Nivara.NivaraRowReader!
+Nivara.NivaraRow.ColumnNames.get -> string![]!
+Nivara.NivaraRow.GetColumn(int columnIndex) -> Nivara.IColumn!
+Nivara.NivaraRow.GetColumn(string! columnName) -> Nivara.IColumn!
+Nivara.NivaraRow.GetColumnIndex(string! columnName) -> int
+Nivara.NivaraRow.GetValue<T>(string! columnName) -> T
+Nivara.NivaraRow.IsNull(string! columnName) -> bool
+Nivara.NivaraRow.NivaraRow() -> void
+Nivara.NivaraRow.RowIndex.get -> int
+Nivara.NivaraRow.this[string! columnName].get -> object?
+Nivara.NivaraRow.TryGetColumn(string! columnName, out Nivara.IColumn? column) -> bool
+Nivara.NivaraRow.TryGetColumnIndex(string! columnName, out int index) -> bool
+Nivara.NivaraRow.TryGetValue<T>(string! columnName, out T value) -> bool
+Nivara.NivaraRowReader
+Nivara.NivaraRowReader.Column<T>(int columnIndex) -> Nivara.NivaraColumnReader<T>
+Nivara.NivaraRowReader.Column<T>(string! columnName) -> Nivara.NivaraColumnReader<T>
+Nivara.NivaraRowReader.ColumnCount.get -> int
+Nivara.NivaraRowReader.ColumnNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.NivaraRowReader.GetColumn(int columnIndex) -> Nivara.IColumn!
+Nivara.NivaraRowReader.GetColumn(string! columnName) -> Nivara.IColumn!
+Nivara.NivaraRowReader.GetColumn<T>(int columnIndex) -> Nivara.NivaraColumnReader<T>
+Nivara.NivaraRowReader.GetColumn<T>(string! columnName) -> Nivara.NivaraColumnReader<T>
+Nivara.NivaraRowReader.GetColumnIndex(string! columnName) -> int
+Nivara.NivaraRowReader.NivaraRowReader(Nivara.IColumn![]! columns, string![]! columnNames) -> void
+Nivara.NivaraRowReader.NivaraRowReader(Nivara.NivaraFrame! frame) -> void
+Nivara.NivaraRowReader.NivaraRowReader(string![]! columnNames, Nivara.IColumn![]! columns) -> void
+Nivara.NivaraRowReader.TryGetColumn(string! columnName, out Nivara.IColumn? column) -> bool
+Nivara.NivaraRowReader.TryGetColumnIndex(string! columnName, out int index) -> bool
+Nivara.NivaraSeries<T>
+Nivara.NivaraSeries<T>.Add(Nivara.NivaraSeries<T>! other) -> Nivara.NivaraSeries<T>!
+Nivara.NivaraSeries<T>.Align(Nivara.NivaraSeries<T>! other) -> Nivara.NivaraSeries<T>!
+Nivara.NivaraSeries<T>.AlignBoth(Nivara.NivaraSeries<T>! other) -> (Nivara.NivaraSeries<T>! Left, Nivara.NivaraSeries<T>! Right)
+Nivara.NivaraSeries<T>.ArgSort(bool descending = false) -> int[]!
+Nivara.NivaraSeries<T>.ArgSortDescending() -> int[]!
+Nivara.NivaraSeries<T>.AsTensorView() -> System.Numerics.Tensors.Tensor<T>!
+Nivara.NivaraSeries<T>.Average() -> T
+Nivara.NivaraSeries<T>.ContainsLabel(object! label) -> bool
+Nivara.NivaraSeries<T>.Dispose() -> void
+Nivara.NivaraSeries<T>.Equals(Nivara.NivaraSeries<T>? other) -> bool
+Nivara.NivaraSeries<T>.GetByLabel(object! label) -> T
+Nivara.NivaraSeries<T>.GetEnumerator() -> System.Collections.Generic.IEnumerator<T>!
+Nivara.NivaraSeries<T>.GetLabel(int position) -> object!
+Nivara.NivaraSeries<T>.HasNulls.get -> bool
+Nivara.NivaraSeries<T>.Index.get -> Nivara.NivaraColumn<object!>!
+Nivara.NivaraSeries<T>.IsNull(int position) -> bool
+Nivara.NivaraSeries<T>.IsValid(int position) -> bool
+Nivara.NivaraSeries<T>.Length.get -> int
+Nivara.NivaraSeries<T>.Max() -> T
+Nivara.NivaraSeries<T>.Median() -> double
+Nivara.NivaraSeries<T>.Min() -> T
+Nivara.NivaraSeries<T>.Multiply(Nivara.NivaraSeries<T>! other) -> Nivara.NivaraSeries<T>!
+Nivara.NivaraSeries<T>.Multiply(T scalar) -> Nivara.NivaraSeries<T>!
+Nivara.NivaraSeries<T>.NivaraSeries(Nivara.NivaraColumn<T>! values, Nivara.NivaraColumn<object!>? index = null) -> void
+Nivara.NivaraSeries<T>.Quantile(double q) -> double
+Nivara.NivaraSeries<T>.Slice(int start, int length) -> Nivara.NivaraSeries<T>!
+Nivara.NivaraSeries<T>.StdDev(int ddof = 0) -> double
+Nivara.NivaraSeries<T>.Sum() -> T
+Nivara.NivaraSeries<T>.this[int position].get -> T
+Nivara.NivaraSeries<T>.this[string! label].get -> T
+Nivara.NivaraSeries<T>.ToNullableTensor() -> Nivara.Tensors.NullableTensor<T>!
+Nivara.NivaraSeries<T>.TopKDescending(int count) -> (string? Label, T Score)[]!
+Nivara.NivaraSeries<T>.ToTensor() -> System.Numerics.Tensors.Tensor<T>!
+Nivara.NivaraSeries<T>.ToTensor(T defaultValue) -> System.Numerics.Tensors.Tensor<T>!
+Nivara.NivaraSeries<T>.TryGetByLabel(object! label, out T value) -> bool
+Nivara.NivaraSeries<T>.TryGetReadOnlyTensorSpan(out System.Numerics.Tensors.ReadOnlyTensorSpan<T> span) -> bool
+Nivara.NivaraSeries<T>.Values.get -> Nivara.NivaraColumn<T>!
+Nivara.NivaraSeries<T>.Variance(int ddof = 0) -> double
+Nivara.NivaraSeries
+Nivara.Operations.ColumnDisambiguationStrategy
+Nivara.Operations.ColumnDisambiguationStrategy.Error = 2 -> Nivara.Operations.ColumnDisambiguationStrategy
+Nivara.Operations.ColumnDisambiguationStrategy.Prefix = 0 -> Nivara.Operations.ColumnDisambiguationStrategy
+Nivara.Operations.ColumnDisambiguationStrategy.Suffix = 1 -> Nivara.Operations.ColumnDisambiguationStrategy
+Nivara.Operations.JoinKey
+Nivara.Operations.JoinKey.JoinKey(string! columnName) -> void
+Nivara.Operations.JoinKey.JoinKey(string! leftColumn, string! rightColumn) -> void
+Nivara.Operations.JoinKey.LeftColumn.get -> string!
+Nivara.Operations.JoinKey.RightColumn.get -> string!
+Nivara.Operations.JoinType
+Nivara.Operations.JoinType.FullOuter = 3 -> Nivara.Operations.JoinType
+Nivara.Operations.JoinType.Inner = 0 -> Nivara.Operations.JoinType
+Nivara.Operations.JoinType.Left = 1 -> Nivara.Operations.JoinType
+Nivara.Operations.JoinType.Right = 2 -> Nivara.Operations.JoinType
+Nivara.Operations.NullOrdering
+Nivara.Operations.NullOrdering.NullsFirst = 0 -> Nivara.Operations.NullOrdering
+Nivara.Operations.NullOrdering.NullsLast = 1 -> Nivara.Operations.NullOrdering
+Nivara.Operations.SortDirection
+Nivara.Operations.SortDirection.Ascending = 0 -> Nivara.Operations.SortDirection
+Nivara.Operations.SortDirection.Descending = 1 -> Nivara.Operations.SortDirection
+Nivara.Operations.SortExpressionKey
+Nivara.Operations.SortExpressionKey.Direction.get -> Nivara.Operations.SortDirection
+Nivara.Operations.SortExpressionKey.Key.get -> Nivara.Expressions.ColumnExpression!
+Nivara.Operations.SortExpressionKey.NullOrdering.get -> Nivara.Operations.NullOrdering
+Nivara.Operations.SortExpressionKey.SortExpressionKey() -> void
+Nivara.Operations.SortExpressionKey.SortExpressionKey(Nivara.Expressions.ColumnExpression! key, Nivara.Operations.SortDirection direction = Nivara.Operations.SortDirection.Ascending, Nivara.Operations.NullOrdering nullOrdering = Nivara.Operations.NullOrdering.NullsLast) -> void
+Nivara.Operations.SortKey
+Nivara.Operations.SortKey.ColumnName.get -> string!
+Nivara.Operations.SortKey.Direction.get -> Nivara.Operations.SortDirection
+Nivara.Operations.SortKey.NullOrdering.get -> Nivara.Operations.NullOrdering
+Nivara.Operations.SortKey.SortKey(string! columnName, Nivara.Operations.SortDirection direction = Nivara.Operations.SortDirection.Ascending, Nivara.Operations.NullOrdering nullOrdering = Nivara.Operations.NullOrdering.NullsLast) -> void
+Nivara.Operations.WindowSpec
+Nivara.Operations.WindowSpec.IsEmpty.get -> bool
+Nivara.Operations.WindowSpec.OrderBy(params Nivara.Operations.SortKey![]! orderBy) -> Nivara.Operations.WindowSpec!
+Nivara.Operations.WindowSpec.OrderBy(params string![]! columns) -> Nivara.Operations.WindowSpec!
+Nivara.Operations.WindowSpec.OrderBy(string! column, Nivara.Operations.SortDirection direction, Nivara.Operations.NullOrdering nullOrdering = Nivara.Operations.NullOrdering.NullsLast) -> Nivara.Operations.WindowSpec!
+Nivara.Operations.WindowSpec.OrderKeys.get -> System.Collections.Generic.IReadOnlyList<Nivara.Operations.SortKey!>!
+Nivara.Operations.WindowSpec.PartitionBy(params string![]! partitionBy) -> Nivara.Operations.WindowSpec!
+Nivara.Operations.WindowSpec.PartitionColumns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.Operations.WindowSpec.WindowSpec() -> void
+Nivara.Primitives.NivaraPrimitives
+Nivara.QuantileAggregation
+Nivara.QuantileAggregation.Q.get -> double
+Nivara.QuantileAggregation.QuantileAggregation(double q) -> void
+Nivara.Query.QueryDiagnosticMode
+Nivara.Query.QueryDiagnosticMode.Basic = 1 -> Nivara.Query.QueryDiagnosticMode
+Nivara.Query.QueryDiagnosticMode.Comprehensive = 4 -> Nivara.Query.QueryDiagnosticMode
+Nivara.Query.QueryDiagnosticMode.Detailed = 2 -> Nivara.Query.QueryDiagnosticMode
+Nivara.Query.QueryDiagnosticMode.None = 0 -> Nivara.Query.QueryDiagnosticMode
+Nivara.Query.QueryDiagnosticMode.Performance = 3 -> Nivara.Query.QueryDiagnosticMode
+Nivara.Query.QueryFrame
+Nivara.Query.QueryFrame.AnalyzeOptimizations() -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.Query.QueryFrame.AnalyzeQueryPlan() -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.Query.QueryFrame.AsStream(int chunkSize = 10000, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Nivara.NivaraFrame!>!
+Nivara.Query.QueryFrame.AsStream(Nivara.Execution.NivaraExecutionContext! context, int chunkSize, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Nivara.NivaraFrame!>!
+Nivara.Query.QueryFrame.AsStream(Nivara.Execution.NivaraExecutionContext! context, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Nivara.NivaraFrame!>!
+Nivara.Query.QueryFrame.Collect() -> Nivara.NivaraFrame!
+Nivara.Query.QueryFrame.CollectAsync(System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Nivara.NivaraFrame!>!
+Nivara.Query.QueryFrame.CumulativeCount(Nivara.Expressions.ColumnExpression! source, string! resultColumn) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.CumulativeCount(string! source, string! resultColumn, Nivara.Operations.WindowSpec! spec) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.CumulativeCount(string! source, string! resultColumn) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.CumulativeMax(Nivara.Expressions.ColumnExpression! source, string! resultColumn, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.CumulativeMax(string! source, string! resultColumn, Nivara.Operations.WindowSpec! spec, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.CumulativeMax(string! source, string! resultColumn, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.CumulativeMin(Nivara.Expressions.ColumnExpression! source, string! resultColumn, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.CumulativeMin(string! source, string! resultColumn, Nivara.Operations.WindowSpec! spec, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.CumulativeMin(string! source, string! resultColumn, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.CumulativeProduct(Nivara.Expressions.ColumnExpression! source, string! resultColumn, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.CumulativeProduct(string! source, string! resultColumn, Nivara.Operations.WindowSpec! spec, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.CumulativeProduct(string! source, string! resultColumn, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.CumulativeSum(Nivara.Expressions.ColumnExpression! source, string! resultColumn, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.CumulativeSum(string! source, string! resultColumn, Nivara.Operations.WindowSpec! spec, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.CumulativeSum(string! source, string! resultColumn, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.DenseRank(string! resultColumn, Nivara.Operations.WindowSpec! spec) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.DenseRank(string! resultColumn, System.Collections.Generic.IReadOnlyList<Nivara.Operations.SortExpressionKey>! orderBy, params Nivara.Expressions.ColumnExpression![]! partitionBy) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.DenseRank(string! resultColumn, System.Collections.Generic.IReadOnlyList<Nivara.Operations.SortKey!>! orderBy, params string![]! partitionBy) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.Dispose() -> void
+Nivara.Query.QueryFrame.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Nivara.Query.QueryFrame.Distinct() -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.Distinct(params string![]! columnNames) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.ExplainPlan() -> string!
+Nivara.Query.QueryFrame.GetDiagnosticInfo(Nivara.Query.QueryDiagnosticMode mode = Nivara.Query.QueryDiagnosticMode.Basic) -> string!
+Nivara.Query.QueryFrame.GetExecutionDiagnostics() -> Nivara.Diagnostics.ExecutionDiagnostics?
+Nivara.Query.QueryFrame.GroupBy(params Nivara.Expressions.ColumnExpression![]! columns) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.GroupBy(params string![]! columnNames) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.IsLazy.get -> bool
+Nivara.Query.QueryFrame.LastExecutionDiagnostics.get -> Nivara.Diagnostics.ExecutionDiagnostics?
+Nivara.Query.QueryFrame.Lead(Nivara.Expressions.ColumnExpression! source, string! resultColumn, int periods, object? fillValue = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.Lead(string! source, string! resultColumn, int periods, Nivara.Operations.WindowSpec! spec, object? fillValue = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.Lead(string! source, string! resultColumn, int periods, object? fillValue = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.Over() -> Nivara.Operations.WindowSpec!
+Nivara.Query.QueryFrame.PercentRank(string! resultColumn, Nivara.Operations.WindowSpec! spec) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.PercentRank(string! resultColumn, System.Collections.Generic.IReadOnlyList<Nivara.Operations.SortExpressionKey>! orderBy, params Nivara.Expressions.ColumnExpression![]! partitionBy) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.PercentRank(string! resultColumn, System.Collections.Generic.IReadOnlyList<Nivara.Operations.SortKey!>! orderBy, params string![]! partitionBy) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.Rank(string! resultColumn, Nivara.Operations.WindowSpec! spec) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.Rank(string! resultColumn, System.Collections.Generic.IReadOnlyList<Nivara.Operations.SortExpressionKey>! orderBy, params Nivara.Expressions.ColumnExpression![]! partitionBy) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.Rank(string! resultColumn, System.Collections.Generic.IReadOnlyList<Nivara.Operations.SortKey!>! orderBy, params string![]! partitionBy) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.RollingMax(Nivara.Expressions.ColumnExpression! source, string! resultColumn, int windowSize, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.RollingMax(string! source, string! resultColumn, int windowSize, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.RollingMax(string! source, string! resultColumn, int windowSize, Nivara.Operations.WindowSpec! spec, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.RollingMean(Nivara.Expressions.ColumnExpression! source, string! resultColumn, int windowSize, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.RollingMean(string! source, string! resultColumn, int windowSize, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.RollingMean(string! source, string! resultColumn, int windowSize, Nivara.Operations.WindowSpec! spec, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.RollingMin(Nivara.Expressions.ColumnExpression! source, string! resultColumn, int windowSize, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.RollingMin(string! source, string! resultColumn, int windowSize, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.RollingMin(string! source, string! resultColumn, int windowSize, Nivara.Operations.WindowSpec! spec, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.RollingSum(Nivara.Expressions.ColumnExpression! source, string! resultColumn, int windowSize, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.RollingSum(string! source, string! resultColumn, int windowSize, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.RollingSum(string! source, string! resultColumn, int windowSize, Nivara.Operations.WindowSpec! spec, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.RowNumber(string! resultColumn, Nivara.Operations.WindowSpec! spec) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.RowNumber(string! resultColumn, string![]? partitionBy = null, System.Collections.Generic.IReadOnlyList<Nivara.Operations.SortKey!>? orderBy = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.Schema.get -> Nivara.Schema!
+Nivara.Query.QueryFrame.Select(params Nivara.Expressions.ColumnExpression![]! columns) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.Select(params string![]! columnNames) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.SelectRows(params int[]! indices) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.Shift(Nivara.Expressions.ColumnExpression! source, string! resultColumn, int periods, object? fillValue = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.Shift(string! source, string! resultColumn, int periods, Nivara.Operations.WindowSpec! spec, object? fillValue = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.Shift(string! source, string! resultColumn, int periods, object? fillValue = null) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.Skip(int count) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.Slice(int skip, int take) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.Sort(params Nivara.Operations.SortKey![]! sortKeys) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.Sort(string! columnName, Nivara.Operations.SortDirection direction = Nivara.Operations.SortDirection.Ascending, Nivara.Operations.NullOrdering nullOrdering = Nivara.Operations.NullOrdering.NullsLast, bool stable = true) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.Sort(System.Collections.Generic.IEnumerable<Nivara.Operations.SortKey!>! sortKeys, bool stable = true) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.SortByExpression(Nivara.Expressions.ColumnExpression! keyExpression, Nivara.Operations.SortDirection direction = Nivara.Operations.SortDirection.Ascending, Nivara.Operations.NullOrdering nullOrdering = Nivara.Operations.NullOrdering.NullsLast, bool stable = true) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.Take(int count) -> Nivara.Query.QueryFrame!
+Nivara.Query.QueryFrame.Where(Nivara.Expressions.ColumnExpression! condition) -> Nivara.Query.QueryFrame!
+Nivara.RowCountAggregation
+Nivara.RowCountAggregation.RowCountAggregation() -> void
+Nivara.Schema
+Nivara.Schema.ColumnNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.Schema.ColumnTypes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Type!>!
+Nivara.Schema.Equals(Nivara.Schema? other) -> bool
+Nivara.Schema.GetColumnMetadata(string! name) -> Nivara.ColumnMetadata!
+Nivara.Schema.GetColumnType(string! name) -> System.Type!
+Nivara.Schema.HasColumn(string! name) -> bool
+Nivara.Schema.IsCompatibleWith(Nivara.Schema! other, bool requireExactMatch = true, bool requireMetadataMatch = false) -> bool
+Nivara.Schema.Metadata.get -> System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.ColumnMetadata!>!
+Nivara.Schema.Schema(System.Collections.Generic.IEnumerable<(string! Name, System.Type! Type)>! columns) -> void
+Nivara.Schema.SelectColumns(System.Collections.Generic.IEnumerable<string!>! columnNames) -> Nivara.Schema!
+Nivara.Schema.WithColumn(string! name, System.Type! type, Nivara.ColumnMetadata? columnMetadata = null) -> Nivara.Schema!
+Nivara.Schema.WithoutColumn(string! name) -> Nivara.Schema!
+Nivara.StdDevAggregation
+Nivara.StdDevAggregation.Ddof.get -> int
+Nivara.StdDevAggregation.StdDevAggregation(int ddof = 0) -> void
+Nivara.SumAggregation
+Nivara.SumAggregation.SumAggregation() -> void
+Nivara.Tensors.NullableTensor<T>
+Nivara.Tensors.NullableTensor<T>.<Clone>$() -> Nivara.Tensors.NullableTensor<T>!
+Nivara.Tensors.NullableTensor<T>.Data.get -> System.Numerics.Tensors.Tensor<T>!
+Nivara.Tensors.NullableTensor<T>.Data.init -> void
+Nivara.Tensors.NullableTensor<T>.Deconstruct(out System.Numerics.Tensors.Tensor<T>! Data, out System.Numerics.Tensors.Tensor<bool>? NullMask) -> void
+Nivara.Tensors.NullableTensor<T>.Equals(Nivara.Tensors.NullableTensor<T>? other) -> bool
+Nivara.Tensors.NullableTensor<T>.NullableTensor(System.Numerics.Tensors.Tensor<T>! Data, System.Numerics.Tensors.Tensor<bool>? NullMask) -> void
+Nivara.Tensors.NullableTensor<T>.NullMask.get -> System.Numerics.Tensors.Tensor<bool>?
+Nivara.Tensors.NullableTensor<T>.NullMask.init -> void
+Nivara.Tensors.TensorInteropExtensions
+Nivara.VarianceAggregation
+Nivara.VarianceAggregation.Ddof.get -> int
+Nivara.VarianceAggregation.VarianceAggregation(int ddof = 0) -> void
+override Nivara.AggregationFunction.ToString() -> string!
+override Nivara.AutoDiff.ForwardGradTensor<T>.ToString() -> string!
+override Nivara.AutoDiff.GradTensor<T>.ToString() -> string!
+override Nivara.AutoDiff.Nn.AdaptiveAvgPool2d<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.BatchNorm1d<T>.ExportToOnnx(Nivara.AutoDiff.Nn.IOnnxExportContext<T>! context, string! inputName) -> string!
+override Nivara.AutoDiff.Nn.BatchNorm1d<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.BatchNorm1d<T>.LoadStateDict(System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>! stateDict, bool strict = false) -> void
+override Nivara.AutoDiff.Nn.BatchNorm1d<T>.StateDict() -> System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>!
+override Nivara.AutoDiff.Nn.BatchNorm2d<T>.ExportToOnnx(Nivara.AutoDiff.Nn.IOnnxExportContext<T>! context, string! inputName) -> string!
+override Nivara.AutoDiff.Nn.BatchNorm2d<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.BatchNorm2d<T>.LoadStateDict(System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>! stateDict, bool strict = false) -> void
+override Nivara.AutoDiff.Nn.BatchNorm2d<T>.StateDict() -> System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>!
+override Nivara.AutoDiff.Nn.Conv1d<T>.ExportToOnnx(Nivara.AutoDiff.Nn.IOnnxExportContext<T>! context, string! inputName) -> string!
+override Nivara.AutoDiff.Nn.Conv1d<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.Conv2d<T>.ExportToOnnx(Nivara.AutoDiff.Nn.IOnnxExportContext<T>! context, string! inputName) -> string!
+override Nivara.AutoDiff.Nn.Conv2d<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.ConvTranspose2d<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.ConvVAE<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.DepthwiseSeparableConv2d<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.Dropout<T>.ExportToOnnx(Nivara.AutoDiff.Nn.IOnnxExportContext<T>! context, string! inputName) -> string!
+override Nivara.AutoDiff.Nn.Dropout<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.Embedding<T>.ExportToOnnx(Nivara.AutoDiff.Nn.IOnnxExportContext<T>! context, string! inputName) -> string!
+override Nivara.AutoDiff.Nn.Embedding<TModel, TWeight>.ExportToOnnx(Nivara.AutoDiff.Nn.IOnnxExportContext<TModel>! context, string! inputName) -> string!
+override Nivara.AutoDiff.Nn.Embedding<TModel, TWeight>.Forward(Nivara.AutoDiff.ReverseGradTensor<TModel>! input) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
+override Nivara.AutoDiff.Nn.Embedding<TModel, TWeight>.LoadStateDict(System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.AutoDiff.ReverseGradTensor<TModel>!>! stateDict, bool strict = false) -> void
+override Nivara.AutoDiff.Nn.Embedding<TModel, TWeight>.StateDict() -> System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<TModel>!>!
+override Nivara.AutoDiff.Nn.Functional.BCEWithLogitsLoss<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! logits, Nivara.AutoDiff.ReverseGradTensor<T>! targets, Nivara.AutoDiff.Nn.Functional.Reduction reduction) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.Functional.CrossEntropyLoss<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! logits, Nivara.AutoDiff.ReverseGradTensor<T>! targets, Nivara.AutoDiff.Nn.Functional.Reduction reduction) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.Functional.MSELoss<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! predictions, Nivara.AutoDiff.ReverseGradTensor<T>! targets, Nivara.AutoDiff.Nn.Functional.Reduction reduction) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.LayerNorm<T>.ExportToOnnx(Nivara.AutoDiff.Nn.IOnnxExportContext<T>! context, string! inputName) -> string!
+override Nivara.AutoDiff.Nn.LayerNorm<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.Linear<T>.ExportToOnnx(Nivara.AutoDiff.Nn.IOnnxExportContext<T>! context, string! inputName) -> string!
+override Nivara.AutoDiff.Nn.Linear<TModel, TWeight>.ExportToOnnx(Nivara.AutoDiff.Nn.IOnnxExportContext<TModel>! context, string! inputName) -> string!
+override Nivara.AutoDiff.Nn.Linear<TModel, TWeight>.Forward(Nivara.AutoDiff.ReverseGradTensor<TModel>! input) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
+override Nivara.AutoDiff.Nn.Linear<TModel, TWeight>.LoadStateDict(System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.AutoDiff.ReverseGradTensor<TModel>!>! stateDict, bool strict = false) -> void
+override Nivara.AutoDiff.Nn.Linear<TModel, TWeight>.StateDict() -> System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<TModel>!>!
+override Nivara.AutoDiff.Nn.LoRALinear<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>.Forward(Nivara.AutoDiff.ReverseGradTensor<TModel>! input) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
+override Nivara.AutoDiff.Nn.MaxPool2d<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.MultiheadAttention<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.Parameter<T>.ToString() -> string!
+override Nivara.AutoDiff.Nn.RMSNorm<T>.ExportToOnnx(Nivara.AutoDiff.Nn.IOnnxExportContext<T>! context, string! inputName) -> string!
+override Nivara.AutoDiff.Nn.RMSNorm<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.RotaryEmbedding<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.Sequential<T>.ExportToOnnx(Nivara.AutoDiff.Nn.IOnnxExportContext<T>! context, string! inputName) -> string!
+override Nivara.AutoDiff.Nn.Sequential<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.SparseEmbedding<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.TextClassifierModel<T>.ExportToOnnx(Nivara.AutoDiff.Nn.IOnnxExportContext<T>! context, string! inputName) -> string!
+override Nivara.AutoDiff.Nn.TextClassifierModel<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.TransformerBlock<T>.ExportToOnnx(Nivara.AutoDiff.Nn.IOnnxExportContext<T>! context, string! inputName) -> string!
+override Nivara.AutoDiff.Nn.TransformerBlock<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Nn.VAE<T>.Forward(Nivara.AutoDiff.ReverseGradTensor<T>! x) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+override Nivara.AutoDiff.Optimizer.Adam<T>.LoadStateDict(System.Collections.Generic.Dictionary<string!, T[]!>! state) -> void
+override Nivara.AutoDiff.Optimizer.Adam<T>.StateDict() -> System.Collections.Generic.Dictionary<string!, T[]!>!
+override Nivara.AutoDiff.Optimizer.Adam<T>.Step() -> void
+override Nivara.AutoDiff.Optimizer.AdamW<T>.LoadStateDict(System.Collections.Generic.Dictionary<string!, T[]!>! state) -> void
+override Nivara.AutoDiff.Optimizer.AdamW<T>.StateDict() -> System.Collections.Generic.Dictionary<string!, T[]!>!
+override Nivara.AutoDiff.Optimizer.AdamW<T>.Step() -> void
+override Nivara.AutoDiff.Optimizer.SGD<T>.LoadStateDict(System.Collections.Generic.Dictionary<string!, T[]!>! state) -> void
+override Nivara.AutoDiff.Optimizer.SGD<T>.StateDict() -> System.Collections.Generic.Dictionary<string!, T[]!>!
+override Nivara.AutoDiff.Optimizer.SGD<T>.Step() -> void
+override Nivara.AutoDiff.ReverseGradTensor<T>.ToString() -> string!
+override Nivara.AutoDiff.Utilities.GraphInfo.GetHashCode() -> int
+override Nivara.ColumnMetadata.Equals(object? obj) -> bool
+override Nivara.ColumnMetadata.GetHashCode() -> int
+override Nivara.ColumnMetadata.ToString() -> string!
+override Nivara.CountAggregation.Apply(Nivara.IColumn! column, System.Collections.Generic.IReadOnlyList<int>! groupIndices) -> object?
+override Nivara.CountAggregation.GetResultType(System.Type! inputType) -> System.Type!
+override Nivara.CountAggregation.Name.get -> string!
+override Nivara.Diagnostics.ColumnDiagnostics.ToString() -> string!
+override Nivara.Diagnostics.ExecutionSummary.ToString() -> string!
+override Nivara.Diagnostics.OperationDiagnostics.ToString() -> string!
+override Nivara.Diagnostics.OperationSummary.ToString() -> string!
+override Nivara.Diagnostics.PerformanceCharacteristics.ToString() -> string!
+override Nivara.Exceptions.JoinException.GetDetailedContext() -> string!
+override Nivara.Execution.ExecutionProgress.ToString() -> string!
+override Nivara.Execution.NivaraExecutionContext.ToString() -> string!
+override Nivara.Expressions.ColumnExpression.Equals(object? obj) -> bool
+override Nivara.Expressions.ColumnExpression.GetHashCode() -> int
+override Nivara.Expressions.ColumnExpression.ToString() -> string!
+override Nivara.MaxAggregation.Apply(Nivara.IColumn! column, System.Collections.Generic.IReadOnlyList<int>! groupIndices) -> object?
+override Nivara.MaxAggregation.GetResultType(System.Type! inputType) -> System.Type!
+override Nivara.MaxAggregation.Name.get -> string!
+override Nivara.MeanAggregation.Apply(Nivara.IColumn! column, System.Collections.Generic.IReadOnlyList<int>! groupIndices) -> object?
+override Nivara.MeanAggregation.GetResultType(System.Type! inputType) -> System.Type!
+override Nivara.MeanAggregation.Name.get -> string!
+override Nivara.MedianAggregation.Apply(Nivara.IColumn! column, System.Collections.Generic.IReadOnlyList<int>! groupIndices) -> object?
+override Nivara.MedianAggregation.GetResultType(System.Type! inputType) -> System.Type!
+override Nivara.MedianAggregation.Name.get -> string!
+override Nivara.MinAggregation.Apply(Nivara.IColumn! column, System.Collections.Generic.IReadOnlyList<int>! groupIndices) -> object?
+override Nivara.MinAggregation.GetResultType(System.Type! inputType) -> System.Type!
+override Nivara.MinAggregation.Name.get -> string!
+override Nivara.NivaraColumn<T>.Equals(object? obj) -> bool
+override Nivara.NivaraColumn<T>.GetHashCode() -> int
+override Nivara.NivaraFrame.Equals(object? obj) -> bool
+override Nivara.NivaraFrame.GetHashCode() -> int
+override Nivara.NivaraFrame.ToString() -> string!
+override Nivara.NivaraSeries<T>.Equals(object? obj) -> bool
+override Nivara.NivaraSeries<T>.GetHashCode() -> int
+override Nivara.Operations.JoinKey.ToString() -> string!
+override Nivara.Operations.SortKey.ToString() -> string!
+override Nivara.Operations.WindowSpec.ToString() -> string!
+override Nivara.QuantileAggregation.Apply(Nivara.IColumn! column, System.Collections.Generic.IReadOnlyList<int>! groupIndices) -> object?
+override Nivara.QuantileAggregation.GetResultType(System.Type! inputType) -> System.Type!
+override Nivara.QuantileAggregation.Name.get -> string!
+override Nivara.Query.QueryFrame.ToString() -> string!
+override Nivara.RowCountAggregation.Apply(Nivara.IColumn! column, System.Collections.Generic.IReadOnlyList<int>! groupIndices) -> object?
+override Nivara.RowCountAggregation.GetResultType(System.Type! inputType) -> System.Type!
+override Nivara.RowCountAggregation.Name.get -> string!
+override Nivara.Schema.Equals(object? obj) -> bool
+override Nivara.Schema.GetHashCode() -> int
+override Nivara.Schema.ToString() -> string!
+override Nivara.StdDevAggregation.Apply(Nivara.IColumn! column, System.Collections.Generic.IReadOnlyList<int>! groupIndices) -> object?
+override Nivara.StdDevAggregation.GetResultType(System.Type! inputType) -> System.Type!
+override Nivara.StdDevAggregation.Name.get -> string!
+override Nivara.SumAggregation.Apply(Nivara.IColumn! column, System.Collections.Generic.IReadOnlyList<int>! groupIndices) -> object?
+override Nivara.SumAggregation.GetResultType(System.Type! inputType) -> System.Type!
+override Nivara.SumAggregation.Name.get -> string!
+override Nivara.Tensors.NullableTensor<T>.Equals(object? obj) -> bool
+override Nivara.Tensors.NullableTensor<T>.GetHashCode() -> int
+override Nivara.Tensors.NullableTensor<T>.ToString() -> string!
+override Nivara.VarianceAggregation.Apply(Nivara.IColumn! column, System.Collections.Generic.IReadOnlyList<int>! groupIndices) -> object?
+override Nivara.VarianceAggregation.GetResultType(System.Type! inputType) -> System.Type!
+override Nivara.VarianceAggregation.Name.get -> string!
+readonly Nivara.AutoDiff.Optimizer.Optimizer<T>.ParameterGroups -> System.Collections.Generic.List<Nivara.AutoDiff.Optimizer.Optimizer<T>.ParameterGroup!>!
+static Nivara.AggregationFunction.CreateColumnFromValues(System.Type! elementType, object?[]! values) -> Nivara.IColumn!
+static Nivara.AggregationFunction.ExtractValidTyped<T>(Nivara.IColumn! column, System.Collections.Generic.IReadOnlyList<int>! groupIndices) -> T[]!
+static Nivara.AggregationFunction.IsComparableType(System.Type! type) -> bool
+static Nivara.AggregationFunctions.Count() -> Nivara.CountAggregation!
+static Nivara.AggregationFunctions.GetStandardFunctions() -> System.Collections.Generic.IReadOnlyList<Nivara.AggregationFunction!>!
+static Nivara.AggregationFunctions.Max() -> Nivara.MaxAggregation!
+static Nivara.AggregationFunctions.Mean() -> Nivara.MeanAggregation!
+static Nivara.AggregationFunctions.Median() -> Nivara.MedianAggregation!
+static Nivara.AggregationFunctions.Min() -> Nivara.MinAggregation!
+static Nivara.AggregationFunctions.Quantile(double q) -> Nivara.QuantileAggregation!
+static Nivara.AggregationFunctions.RowCount() -> Nivara.RowCountAggregation!
+static Nivara.AggregationFunctions.StdDev(int ddof = 0) -> Nivara.StdDevAggregation!
+static Nivara.AggregationFunctions.Sum() -> Nivara.SumAggregation!
+static Nivara.AggregationFunctions.Variance(int ddof = 0) -> Nivara.VarianceAggregation!
+static Nivara.AutoDiff.Extensions.NivaraAutoGradExtensions.BatchBackward<T>(this System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>! tensors, Nivara.AutoDiff.ReverseGradTensor<T>! loss) -> void
+static Nivara.AutoDiff.Extensions.NivaraAutoGradExtensions.BatchZeroGrad<T>(this System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>! tensors) -> void
+static Nivara.AutoDiff.Extensions.NivaraAutoGradExtensions.GetSupportedAutoGradTypes() -> System.Type![]!
+static Nivara.AutoDiff.Extensions.NivaraAutoGradExtensions.IsAutoGradSupported<T>() -> bool
+static Nivara.AutoDiff.Extensions.NivaraAutoGradExtensions.ToColumn<T>(this Nivara.AutoDiff.ReverseGradTensor<T>! gradTensor) -> Nivara.NivaraColumn<T>!
+static Nivara.AutoDiff.Extensions.NivaraAutoGradExtensions.ToFrame<T>(this System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>! tensors) -> Nivara.NivaraFrame!
+static Nivara.AutoDiff.Extensions.NivaraAutoGradExtensions.ToGradientFrame<T>(this System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>! tensors) -> Nivara.NivaraFrame?
+static Nivara.AutoDiff.Extensions.NivaraAutoGradExtensions.ToReverseGradTensor<T>(this Nivara.NivaraColumn<T>! column, bool requiresGrad = false) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Extensions.NivaraAutoGradExtensions.ToReverseGradTensor<T>(this Nivara.NivaraSeries<T>! series, bool requiresGrad = false) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Extensions.NivaraAutoGradExtensions.ToReverseGradTensors<T>(this Nivara.NivaraFrame! frame, string![]! columnNames, bool requiresGrad = false) -> System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>!
+static Nivara.AutoDiff.Extensions.NivaraAutoGradExtensions.ToReverseGradTensorsAuto(this Nivara.NivaraFrame! frame, bool requiresGrad = false) -> System.Collections.Generic.Dictionary<string!, object!>!
+static Nivara.AutoDiff.Extensions.NivaraAutoGradExtensions.ToSeries<T>(this Nivara.AutoDiff.ReverseGradTensor<T>! gradTensor) -> Nivara.NivaraSeries<T>!
+static Nivara.AutoDiff.ForwardGradTensor<T>.FromArray(T[]! array, T[]? tangent = null) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.ForwardGradTensor<T>.FromColumn(Nivara.NivaraColumn<T>! column, Nivara.NivaraColumn<T>? tangent = null) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.ForwardGradTensor<T>.FromMatrix(T[]! rowMajorData, int rows, int cols, T[]? tangent = null) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.ForwardGradTensor<T>.FromSeries(Nivara.NivaraSeries<T>! series, Nivara.NivaraSeries<T>? tangent = null) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.ForwardGradTensor<T>.operator -(Nivara.AutoDiff.ForwardGradTensor<T>! a, Nivara.AutoDiff.ForwardGradTensor<T>! b) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.ForwardGradTensor<T>.operator -(Nivara.AutoDiff.ForwardGradTensor<T>! a) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.ForwardGradTensor<T>.operator *(Nivara.AutoDiff.ForwardGradTensor<T>! a, Nivara.AutoDiff.ForwardGradTensor<T>! b) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.ForwardGradTensor<T>.operator /(Nivara.AutoDiff.ForwardGradTensor<T>! a, Nivara.AutoDiff.ForwardGradTensor<T>! b) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.ForwardGradTensor<T>.operator +(Nivara.AutoDiff.ForwardGradTensor<T>! a, Nivara.AutoDiff.ForwardGradTensor<T>! b) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Nn.Activation.Exp<T>(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Nn.Activation.Gelu<T>(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Nn.Activation.GeluExact<T>(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Nn.Activation.LeakyRelu<T>(Nivara.AutoDiff.ReverseGradTensor<T>! input, T negativeSlope = default(T)) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Nn.Activation.Log<T>(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Nn.Activation.LogSoftmax<T>(Nivara.AutoDiff.ReverseGradTensor<T>! input, int dim = -1) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Nn.Activation.Relu<T>(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Nn.Activation.Sigmoid<T>(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Nn.Activation.Silu<T>(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Nn.Activation.Softmax<T>(Nivara.AutoDiff.ReverseGradTensor<T>! input, int dim = -1) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Nn.Activation.Tanh<T>(Nivara.AutoDiff.ReverseGradTensor<T>! input) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Nn.Embedding<T>.Uninitialized(int numEmbeddings, int embeddingDim) -> Nivara.AutoDiff.Nn.Embedding<T>!
+static Nivara.AutoDiff.Nn.Embedding<TModel, TWeight>.Uninitialized(int numEmbeddings, int embeddingDim) -> Nivara.AutoDiff.Nn.Embedding<TModel, TWeight>!
+static Nivara.AutoDiff.Nn.Functional.Loss<T>.Reduce(Nivara.AutoDiff.ReverseGradTensor<T>! elementwiseLoss, Nivara.AutoDiff.Nn.Functional.Reduction reduction, int? divisor = null) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Nn.Linear<T>.Uninitialized(int inFeatures, int outFeatures, bool bias = true) -> Nivara.AutoDiff.Nn.Linear<T>!
+static Nivara.AutoDiff.Nn.Linear<TModel, TWeight>.Uninitialized(int inFeatures, int outFeatures, bool bias = true) -> Nivara.AutoDiff.Nn.Linear<TModel, TWeight>!
+static Nivara.AutoDiff.Nn.LlamaFusedKernels.DecoderBlockFused.get -> bool
+static Nivara.AutoDiff.Nn.LlamaFusedKernels.DecoderBlockFused.set -> void
+static Nivara.AutoDiff.Nn.LlamaFusedKernels.MatMulTransposedB(System.ReadOnlySpan<float> a, System.ReadOnlySpan<System.Half> b, float[]! output, int aRows, int aCols, int bCols) -> void
+static Nivara.AutoDiff.Nn.LlamaFusedKernels.MatMulTransposedB(System.ReadOnlySpan<float> a, System.ReadOnlySpan<System.Numerics.BFloat16> b, float[]! output, int aRows, int aCols, int bCols) -> void
+static Nivara.AutoDiff.Nn.LlamaFusedKernels.MatMulTransposedB<T>(System.ReadOnlySpan<T> a, System.ReadOnlySpan<T> b, T[]! output, int aRows, int aCols, int bCols) -> void
+static Nivara.AutoDiff.Nn.LlamaFusedKernels.MixedMatMulTransposedB<TModel, TWeight>(System.ReadOnlySpan<TModel> a, System.ReadOnlySpan<TWeight> b, TModel[]! output, int aRows, int aCols, int bCols) -> void
+static Nivara.AutoDiff.Nn.LlamaFusedKernels.RMSNormForwardInPlace<T>(T[]! buffer, System.ReadOnlySpan<T> gamma, int rows, int cols, double eps) -> void
+static Nivara.AutoDiff.Nn.Module<T>.ArgMax(Nivara.AutoDiff.ReverseGradTensor<T>! logits, int row, int numClasses) -> int
+static Nivara.AutoDiff.Nn.TextTokenizer.FromDocuments(System.Collections.Generic.IEnumerable<string!>! documents, int maxVocabSize = 10000, int minFreq = 1) -> Nivara.AutoDiff.Nn.TextTokenizer!
+static Nivara.AutoDiff.Nn.TextTokenizer.Load(string! path) -> Nivara.AutoDiff.Nn.TextTokenizer!
+static Nivara.AutoDiff.Nn.TextTokenizer.Tokenize(string! text) -> System.Collections.Generic.List<string!>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Abs<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Add<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a, Nivara.AutoDiff.ForwardGradTensor<T>! b) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.AddBias<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a, Nivara.AutoDiff.ForwardGradTensor<T>! bias) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.BatchedMultiHeadAttention<T>(Nivara.AutoDiff.ForwardGradTensor<T>! query, Nivara.AutoDiff.ForwardGradTensor<T>! key, Nivara.AutoDiff.ForwardGradTensor<T>! value, int numHeads, T scale, Nivara.AutoDiff.ForwardGradTensor<T>? mask = null) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.BroadcastAdd<T>(Nivara.AutoDiff.ForwardGradTensor<T>! input, Nivara.AutoDiff.ForwardGradTensor<T>! bias) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.BroadcastMultiply<T>(Nivara.AutoDiff.ForwardGradTensor<T>! input, Nivara.AutoDiff.ForwardGradTensor<T>! scale) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Clip<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a, T min, T max) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Concat<T>(Nivara.AutoDiff.ForwardGradTensor<T>![]! tensors, int axis = 0) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Divide<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a, Nivara.AutoDiff.ForwardGradTensor<T>! b) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.DivideScalar<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a, T scalar) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Dropout<T>(Nivara.AutoDiff.ForwardGradTensor<T>! input, double probability, bool isTraining) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Exp<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Gather<T>(Nivara.AutoDiff.ForwardGradTensor<T>! source, int[]! indices, int axis = 0) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Gelu<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.GeluExact<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.GqaRepeatKV<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a, int numHeads, int numKvHeads) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.KlDivergence<T>(Nivara.AutoDiff.ForwardGradTensor<T>! mean, Nivara.AutoDiff.ForwardGradTensor<T>! logVar) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.LeakyRelu<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a, T negativeSlope = default(T)) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Log<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.LogSoftmax<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.MatMul(Nivara.AutoDiff.ForwardGradTensor<float>! a, Nivara.AutoDiff.ForwardGradTensor<System.Half>! b) -> Nivara.AutoDiff.ForwardGradTensor<float>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.MatMul(Nivara.AutoDiff.ForwardGradTensor<float>! a, Nivara.AutoDiff.ForwardGradTensor<System.Numerics.BFloat16>! b) -> Nivara.AutoDiff.ForwardGradTensor<float>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.MatMul<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a, Nivara.AutoDiff.ForwardGradTensor<T>! b) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.MatMulTransposedB(Nivara.AutoDiff.ForwardGradTensor<float>! a, Nivara.AutoDiff.ForwardGradTensor<System.Half>! b) -> Nivara.AutoDiff.ForwardGradTensor<float>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.MatMulTransposedB(Nivara.AutoDiff.ForwardGradTensor<float>! a, Nivara.AutoDiff.ForwardGradTensor<System.Numerics.BFloat16>! b) -> Nivara.AutoDiff.ForwardGradTensor<float>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.MatMulTransposedB<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a, Nivara.AutoDiff.ForwardGradTensor<T>! b) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Mean<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.MeanPool<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a, int poolSize, int embedDim) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.MultiHeadAttention<T>(Nivara.AutoDiff.ForwardGradTensor<T>! query, Nivara.AutoDiff.ForwardGradTensor<T>! key, Nivara.AutoDiff.ForwardGradTensor<T>! value, int numHeads, T scale, Nivara.AutoDiff.ForwardGradTensor<T>? mask = null) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Multiply<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a, Nivara.AutoDiff.ForwardGradTensor<T>! b) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Negate<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.PerRowRMSNorm<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a, int rows, int cols, double eps = 1E-05) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Pow<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a, double exponent) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Relu<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.RMSNorm<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a, double eps = 1E-05) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.SampleNormal<T>(Nivara.AutoDiff.ForwardGradTensor<T>! mean, Nivara.AutoDiff.ForwardGradTensor<T>! logVar, int? seed = null) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Sigmoid<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Silu<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Slice<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a, int start, int length) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Softmax<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.SparseEmbeddingBag<T>(Nivara.AutoDiff.ForwardGradTensor<T>! weight, Nivara.AutoDiff.ForwardGradTensor<T>! indices, int paddingIndex = -1) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Subtract<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a, Nivara.AutoDiff.ForwardGradTensor<T>! b) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Sum<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Tanh<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.Transpose<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ForwardGradOperations.TransposeAxes<T>(Nivara.AutoDiff.ForwardGradTensor<T>! a, int axis1, int axis2) -> Nivara.AutoDiff.ForwardGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Abs<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Add<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a, Nivara.AutoDiff.ReverseGradTensor<T>! b) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.AddBias<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a, Nivara.AutoDiff.ReverseGradTensor<T>! bias) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.BatchedMultiHeadAttention<T>(Nivara.AutoDiff.ReverseGradTensor<T>! query, Nivara.AutoDiff.ReverseGradTensor<T>! key, Nivara.AutoDiff.ReverseGradTensor<T>! value, int numHeads, T scale, int band, int validLength = -1) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.BatchedMultiHeadAttention<T>(Nivara.AutoDiff.ReverseGradTensor<T>! query, Nivara.AutoDiff.ReverseGradTensor<T>! key, Nivara.AutoDiff.ReverseGradTensor<T>! value, int numHeads, T scale, Nivara.AutoDiff.ReverseGradTensor<T>? mask = null, int band = -1, int validLength = -1) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.BroadcastAdd<T>(Nivara.AutoDiff.ReverseGradTensor<T>! input, Nivara.AutoDiff.ReverseGradTensor<T>! bias) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.BroadcastMultiply<T>(Nivara.AutoDiff.ReverseGradTensor<T>! input, Nivara.AutoDiff.ReverseGradTensor<T>! scale) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Clip<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a, T min, T max) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Concat<T>(Nivara.AutoDiff.ReverseGradTensor<T>![]! tensors, int axis = 0) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Divide<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a, Nivara.AutoDiff.ReverseGradTensor<T>! b) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.DivideScalar<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a, T scalar) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Dropout<T>(Nivara.AutoDiff.ReverseGradTensor<T>! input, double probability, bool isTraining) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Exp<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Gather<T>(Nivara.AutoDiff.ReverseGradTensor<T>! source, int[]! indices, int axis = 0) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Gelu<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.GeluExact<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.GqaRepeatKV<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a, int numHeads, int numKvHeads) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.KlDivergence<T>(Nivara.AutoDiff.ReverseGradTensor<T>! mean, Nivara.AutoDiff.ReverseGradTensor<T>! logVar) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.LeakyRelu<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a, T negativeSlope = default(T)) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Log<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.LogSoftmax<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a, int dim = -1) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.MatMul<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a, Nivara.AutoDiff.ReverseGradTensor<T>! b) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.MatMulTransposedB<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a, Nivara.AutoDiff.ReverseGradTensor<T>! b) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Mean<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.MeanPool<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a, int poolSize, int embedDim) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.MultiHeadAttention<T>(Nivara.AutoDiff.ReverseGradTensor<T>! query, Nivara.AutoDiff.ReverseGradTensor<T>! key, Nivara.AutoDiff.ReverseGradTensor<T>! value, int numHeads, T scale, int band, int validLength = -1) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.MultiHeadAttention<T>(Nivara.AutoDiff.ReverseGradTensor<T>! query, Nivara.AutoDiff.ReverseGradTensor<T>! key, Nivara.AutoDiff.ReverseGradTensor<T>! value, int numHeads, T scale, Nivara.AutoDiff.ReverseGradTensor<T>? mask = null, int band = -1, int validLength = -1) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Multiply<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a, Nivara.AutoDiff.ReverseGradTensor<T>! b) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Negate<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.PerRowRMSNorm<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a, int rows, int cols, double eps = 1E-05) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Pow<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a, double exponent) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Relu<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.RMSNorm<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a, double eps = 1E-05) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.SampleNormal<T>(Nivara.AutoDiff.ReverseGradTensor<T>! mean, Nivara.AutoDiff.ReverseGradTensor<T>! logVar, int? seed = null) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Sigmoid<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Silu<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Slice<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a, int start, int length) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Softmax<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a, int dim = -1) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.SparseEmbeddingBag<T>(Nivara.AutoDiff.ReverseGradTensor<T>! weight, Nivara.AutoDiff.ReverseGradTensor<T>! indices, int paddingIndex = -1) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Subtract<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a, Nivara.AutoDiff.ReverseGradTensor<T>! b) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Sum<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Tanh<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.Transpose<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Operations.ReverseGradOperations.TransposeAxes<T>(Nivara.AutoDiff.ReverseGradTensor<T>! a, int axis1, int axis2) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Optimizer.Adam<T>.AdamUpdate(Nivara.AutoDiff.ReverseGradTensor<T>! tensor, T learningRate, T[]! expAvg, T[]! expAvgSq, int step, double beta1 = 0.9, double beta2 = 0.999, double eps = 1E-08, T weightDecay = default(T)) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Optimizer.AdamW<T>.AdamWUpdate(Nivara.AutoDiff.ReverseGradTensor<T>! tensor, T learningRate, T[]! expAvg, T[]! expAvgSq, int step, double beta1 = 0.9, double beta2 = 0.999, double eps = 1E-08, T weightDecay = default(T)) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Optimizer.Optimizer<T>.ValidateLearningRate(T learningRate) -> void
+static Nivara.AutoDiff.Optimizer.SGD<T>.SgdUpdate(Nivara.AutoDiff.ReverseGradTensor<T>! tensor, T learningRate, T weightDecay = default(T)) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.ReverseGradTensor<T>.FromArray(T[]! array, bool requiresGrad = false) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.ReverseGradTensor<T>.FromColumn(Nivara.NivaraColumn<T>! column, bool requiresGrad = false) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.ReverseGradTensor<T>.FromMatrix(T[]! rowMajorData, int rows, int cols, bool requiresGrad = false) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.ReverseGradTensor<T>.FromSeries(Nivara.NivaraSeries<T>! series, bool requiresGrad = false) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.ReverseGradTensor<T>.operator -(Nivara.AutoDiff.ReverseGradTensor<T>! a, Nivara.AutoDiff.ReverseGradTensor<T>! b) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.ReverseGradTensor<T>.operator -(Nivara.AutoDiff.ReverseGradTensor<T>! a) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.ReverseGradTensor<T>.operator *(Nivara.AutoDiff.ReverseGradTensor<T>! a, Nivara.AutoDiff.ReverseGradTensor<T>! b) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.ReverseGradTensor<T>.operator /(Nivara.AutoDiff.ReverseGradTensor<T>! a, Nivara.AutoDiff.ReverseGradTensor<T>! b) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.ReverseGradTensor<T>.operator +(Nivara.AutoDiff.ReverseGradTensor<T>! a, Nivara.AutoDiff.ReverseGradTensor<T>! b) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Serialization.ModelSerializer.Load<T>(Nivara.AutoDiff.Nn.Module<T>! model, string! path) -> void
+static Nivara.AutoDiff.Serialization.ModelSerializer.LoadCheckpoint<T>(string! path) -> Nivara.AutoDiff.Serialization.Checkpoint<T>!
+static Nivara.AutoDiff.Serialization.ModelSerializer.Save<T>(Nivara.AutoDiff.Nn.Module<T>! model, string! path) -> void
+static Nivara.AutoDiff.Serialization.ModelSerializer.SaveCheckpoint<T>(Nivara.AutoDiff.Nn.Module<T>! model, Nivara.AutoDiff.Training.EpochResult<T>! epoch, string! path, System.Collections.Generic.Dictionary<string!, T[]!>? optimizerState = null) -> void
+static Nivara.AutoDiff.Serialization.ModelSerializer.StateDictFromBytes<T>(byte[]! data, bool requiresGrad = false) -> System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>!
+static Nivara.AutoDiff.Serialization.ModelSerializer.StateDictToBytes<T>(System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>! stateDict) -> byte[]!
+static Nivara.AutoDiff.Utilities.GradientUtils.CanBackward<T>(Nivara.AutoDiff.ReverseGradTensor<T>! tensor, Nivara.AutoDiff.ReverseGradTensor<T>! gradient) -> bool
+static Nivara.AutoDiff.Utilities.GradientUtils.CanBackward<T>(Nivara.AutoDiff.ReverseGradTensor<T>! tensor) -> bool
+static Nivara.AutoDiff.Utilities.GradientUtils.ClipGradNorm<T>(Nivara.AutoDiff.ReverseGradTensor<T>! tensor, double maxNorm) -> void
+static Nivara.AutoDiff.Utilities.GradientUtils.ClipGradNorm<T>(System.Collections.Generic.IEnumerable<Nivara.AutoDiff.ReverseGradTensor<T>!>! tensors, double maxNorm) -> void
+static Nivara.AutoDiff.Utilities.GradientUtils.ClipGradValue<T>(Nivara.AutoDiff.ReverseGradTensor<T>! tensor, T maxValue) -> void
+static Nivara.AutoDiff.Utilities.GradientUtils.Constant<T>(Nivara.NivaraColumn<T>! column) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Utilities.GradientUtils.Constant<T>(T[]! data) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Utilities.GradientUtils.DescribeTensor<T>(Nivara.AutoDiff.ReverseGradTensor<T>! tensor) -> string!
+static Nivara.AutoDiff.Utilities.GradientUtils.Detach<T>(Nivara.AutoDiff.ReverseGradTensor<T>! tensor) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Utilities.GradientUtils.Detach<T>(System.Collections.Generic.IEnumerable<Nivara.AutoDiff.ReverseGradTensor<T>!>! tensors) -> System.Collections.Generic.IEnumerable<Nivara.AutoDiff.ReverseGradTensor<T>!>!
+static Nivara.AutoDiff.Utilities.GradientUtils.Full<T>(int length, T value) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Utilities.GradientUtils.GetGlobalGradientNorm<T>(System.Collections.Generic.IEnumerable<Nivara.AutoDiff.ReverseGradTensor<T>!>! tensors) -> double
+static Nivara.AutoDiff.Utilities.GradientUtils.GetGradientNorm<T>(Nivara.AutoDiff.ReverseGradTensor<T>! tensor) -> double
+static Nivara.AutoDiff.Utilities.GradientUtils.GetGraphInfo<T>(Nivara.AutoDiff.ReverseGradTensor<T>! tensor) -> Nivara.AutoDiff.Utilities.GraphInfo
+static Nivara.AutoDiff.Utilities.GradientUtils.Grad() -> System.IDisposable!
+static Nivara.AutoDiff.Utilities.GradientUtils.HasGradient<T>(Nivara.AutoDiff.ReverseGradTensor<T>! tensor) -> bool
+static Nivara.AutoDiff.Utilities.GradientUtils.IsGradEnabled.get -> bool
+static Nivara.AutoDiff.Utilities.GradientUtils.Ones<T>(int length) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Utilities.GradientUtils.PrintGraphSummary<T>(Nivara.AutoDiff.ReverseGradTensor<T>! tensor) -> string!
+static Nivara.AutoDiff.Utilities.GradientUtils.ZeroGrad<T>(Nivara.AutoDiff.ReverseGradTensor<T>! tensor) -> void
+static Nivara.AutoDiff.Utilities.GradientUtils.ZeroGrad<T>(System.Collections.Generic.IEnumerable<Nivara.AutoDiff.ReverseGradTensor<T>!>! tensors) -> void
+static Nivara.AutoDiff.Utilities.GradientUtils.Zeros<T>(int length) -> Nivara.AutoDiff.ReverseGradTensor<T>!
+static Nivara.AutoDiff.Utilities.GraphInfo.operator !=(Nivara.AutoDiff.Utilities.GraphInfo left, Nivara.AutoDiff.Utilities.GraphInfo right) -> bool
+static Nivara.AutoDiff.Utilities.GraphInfo.operator ==(Nivara.AutoDiff.Utilities.GraphInfo left, Nivara.AutoDiff.Utilities.GraphInfo right) -> bool
+static Nivara.Diagnostics.DiagnosticsTracker.BeginScope(Nivara.Diagnostics.ExecutionDiagnostics! diagnostics) -> System.IDisposable!
+static Nivara.Diagnostics.DiagnosticsTracker.BeginScope(Nivara.Diagnostics.IOperationDiagnosticsSink! sink) -> System.IDisposable!
+static Nivara.Diagnostics.DiagnosticsTracker.BeginScope(Nivara.Diagnostics.OperationDiagnosticsCollector! collector) -> System.IDisposable!
+static Nivara.Diagnostics.DiagnosticsTracker.Capacity.get -> int
+static Nivara.Diagnostics.DiagnosticsTracker.Capacity.set -> void
+static Nivara.Diagnostics.DiagnosticsTracker.ClearRecordedOperations() -> void
+static Nivara.Diagnostics.DiagnosticsTracker.CurrentSink.get -> Nivara.Diagnostics.IOperationDiagnosticsSink?
+static Nivara.Diagnostics.DiagnosticsTracker.DroppedCount.get -> long
+static Nivara.Diagnostics.DiagnosticsTracker.DroppedEntries.get -> long
+static Nivara.Diagnostics.DiagnosticsTracker.DroppedOperations.get -> long
+static Nivara.Diagnostics.DiagnosticsTracker.GetRecordedOperations() -> Nivara.Diagnostics.OperationDiagnostics![]!
+static Nivara.Diagnostics.DiagnosticsTracker.GetSummary() -> Nivara.Diagnostics.OperationSummary!
+static Nivara.Diagnostics.DiagnosticsTracker.IsEnabled.get -> bool
+static Nivara.Diagnostics.DiagnosticsTracker.IsEnabled.set -> void
+static Nivara.Diagnostics.DiagnosticsTracker.MaxEntries.get -> int
+static Nivara.Diagnostics.DiagnosticsTracker.MaxEntries.set -> void
+static Nivara.Diagnostics.DiagnosticsTracker.OverflowCount.get -> long
+static Nivara.Diagnostics.DiagnosticsTracker.Overflowed.get -> long
+static Nivara.Execution.NivaraExecutionContext.WithBudgetEnforcement(Nivara.Execution.BudgetEnforcement budgetEnforcement) -> Nivara.Execution.NivaraExecutionContext!
+static Nivara.Execution.NivaraExecutionContext.WithCancellation(System.Threading.CancellationToken cancellationToken) -> Nivara.Execution.NivaraExecutionContext!
+static Nivara.Execution.NivaraExecutionContext.WithChunkSize(int chunkSize) -> Nivara.Execution.NivaraExecutionContext!
+static Nivara.Execution.NivaraExecutionContext.WithMemoryBudget(long memoryBudgetBytes) -> Nivara.Execution.NivaraExecutionContext!
+static Nivara.Execution.NivaraExecutionContext.WithParallelism(int maxDegreeOfParallelism) -> Nivara.Execution.NivaraExecutionContext!
+static Nivara.Execution.NivaraExecutionContext.WithStrategy(Nivara.Execution.ExecutionStrategy strategy) -> Nivara.Execution.NivaraExecutionContext!
+static Nivara.Expressions.ColumnExpression.operator -(Nivara.Expressions.ColumnExpression! left, Nivara.Expressions.ColumnExpression! right) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator -(Nivara.Expressions.ColumnExpression! left, object! scalar) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator !=(Nivara.Expressions.ColumnExpression! left, Nivara.Expressions.ColumnExpression! right) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator !=(Nivara.Expressions.ColumnExpression! left, object! value) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator *(Nivara.Expressions.ColumnExpression! left, Nivara.Expressions.ColumnExpression! right) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator *(Nivara.Expressions.ColumnExpression! left, object! scalar) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator /(Nivara.Expressions.ColumnExpression! left, Nivara.Expressions.ColumnExpression! right) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator /(Nivara.Expressions.ColumnExpression! left, object! scalar) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator %(Nivara.Expressions.ColumnExpression! left, Nivara.Expressions.ColumnExpression! right) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator %(Nivara.Expressions.ColumnExpression! left, object! scalar) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator +(Nivara.Expressions.ColumnExpression! left, Nivara.Expressions.ColumnExpression! right) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator +(Nivara.Expressions.ColumnExpression! left, object! scalar) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator <(Nivara.Expressions.ColumnExpression! left, Nivara.Expressions.ColumnExpression! right) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator <(Nivara.Expressions.ColumnExpression! left, object! value) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator <=(Nivara.Expressions.ColumnExpression! left, Nivara.Expressions.ColumnExpression! right) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator <=(Nivara.Expressions.ColumnExpression! left, object! value) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator ==(Nivara.Expressions.ColumnExpression! left, Nivara.Expressions.ColumnExpression! right) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator ==(Nivara.Expressions.ColumnExpression! left, object! value) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator >(Nivara.Expressions.ColumnExpression! left, Nivara.Expressions.ColumnExpression! right) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator >(Nivara.Expressions.ColumnExpression! left, object! value) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator >=(Nivara.Expressions.ColumnExpression! left, Nivara.Expressions.ColumnExpression! right) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpression.operator >=(Nivara.Expressions.ColumnExpression! left, object! value) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.Col(string! name) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.Col<T>(string! name) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.Conditional(Nivara.Expressions.ColumnExpression! test, Nivara.Expressions.ColumnExpression! trueValue, Nivara.Expressions.ColumnExpression! falseValue) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.CumulativeCount(Nivara.Expressions.ColumnExpression! source) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.CumulativeMax(Nivara.Expressions.ColumnExpression! source, System.Func<object?>? nullHandler = null) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.CumulativeMin(Nivara.Expressions.ColumnExpression! source, System.Func<object?>? nullHandler = null) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.CumulativeProduct(Nivara.Expressions.ColumnExpression! source, System.Func<object?>? nullHandler = null) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.CumulativeSum(Nivara.Expressions.ColumnExpression! source, System.Func<object?>? nullHandler = null) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.DenseRank(System.Collections.Generic.IReadOnlyList<Nivara.Operations.SortExpressionKey>! orderBy, System.Collections.Generic.IReadOnlyList<Nivara.Expressions.ColumnExpression!>? partitionBy = null) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.IsNotNull(Nivara.Expressions.ColumnExpression! operand) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.IsNull(Nivara.Expressions.ColumnExpression! operand) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.Lead(Nivara.Expressions.ColumnExpression! source, int periods, object? fillValue = null) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.Lit(object? value) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.Median(Nivara.Expressions.ColumnExpression! source) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.Not(Nivara.Expressions.ColumnExpression! operand) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.PercentRank(System.Collections.Generic.IReadOnlyList<Nivara.Operations.SortExpressionKey>! orderBy, System.Collections.Generic.IReadOnlyList<Nivara.Expressions.ColumnExpression!>? partitionBy = null) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.Quantile(Nivara.Expressions.ColumnExpression! source, double q) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.Rank(System.Collections.Generic.IReadOnlyList<Nivara.Operations.SortExpressionKey>! orderBy, System.Collections.Generic.IReadOnlyList<Nivara.Expressions.ColumnExpression!>? partitionBy = null) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.RollingMax(Nivara.Expressions.ColumnExpression! source, int windowSize, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.RollingMean(Nivara.Expressions.ColumnExpression! source, int windowSize, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.RollingMin(Nivara.Expressions.ColumnExpression! source, int windowSize, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.RollingSum(Nivara.Expressions.ColumnExpression! source, int windowSize, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.RowNumber(System.Collections.Generic.IReadOnlyList<Nivara.Expressions.ColumnExpression!>? partitionBy = null, System.Collections.Generic.IReadOnlyList<Nivara.Operations.SortExpressionKey>? orderBy = null) -> Nivara.Expressions.ColumnExpression!
+static Nivara.Expressions.ColumnExpressions.Shift(Nivara.Expressions.ColumnExpression! source, int periods, object? fillValue = null) -> Nivara.Expressions.ColumnExpression!
+static Nivara.IO.Json.ReadFrame(string! filePath, Nivara.IO.JsonOptions? options = null) -> Nivara.NivaraFrame!
+static Nivara.IO.Json.ScanAsQueryFrame(string! filePath, Nivara.IO.JsonOptions? options = null) -> Nivara.Query.QueryFrame!
+static Nivara.IO.Json.ScanQuery<T>(string! filePath, Nivara.IO.JsonOptions? options = null) -> Nivara.Linq.NivaraQuery<T!>!
+static Nivara.IO.JsonOptions.Default.get -> Nivara.IO.JsonOptions!
+static Nivara.Linq.NivaraTypedLinqExtensions.Query<T>(this Nivara.NivaraFrame! frame) -> Nivara.Linq.NivaraQuery<T!>!
+static Nivara.Metrics.NivaraMetrics.ConfusionMatrixFrame(Nivara.IColumn! predicted, Nivara.IColumn! actual) -> Nivara.NivaraFrame!
+static Nivara.Metrics.NivaraMetrics.PerClassMetricsFrame(Nivara.IColumn! predicted, Nivara.IColumn! actual) -> Nivara.NivaraFrame!
+static Nivara.Metrics.NivaraMetrics.RegressionSummaryFrame(Nivara.IColumn! predicted, Nivara.IColumn! actual) -> Nivara.NivaraFrame!
+static Nivara.NivaraColumn.Create<T>(T[]! values) -> Nivara.NivaraColumn<T>!
+static Nivara.NivaraColumn.Create<T>(System.ReadOnlySpan<T> values) -> Nivara.NivaraColumn<T>!
+static Nivara.NivaraColumn.CreateFromNullable<T>(T?[]! values) -> Nivara.NivaraColumn<T>!
+static Nivara.NivaraColumn<T>.CreateFromSpans(System.ReadOnlySpan<T> values, System.ReadOnlySpan<bool> nullMask) -> Nivara.NivaraColumn<T>!
+static Nivara.NivaraColumn<T>.operator -(Nivara.NivaraColumn<T>! column, T scalar) -> Nivara.NivaraColumn<T>!
+static Nivara.NivaraColumn<T>.operator -(Nivara.NivaraColumn<T>! left, Nivara.NivaraColumn<T>! right) -> Nivara.NivaraColumn<T>!
+static Nivara.NivaraColumn<T>.operator -(T scalar, Nivara.NivaraColumn<T>! column) -> Nivara.NivaraColumn<T>!
+static Nivara.NivaraColumn<T>.operator !=(Nivara.NivaraColumn<T>? left, Nivara.NivaraColumn<T>? right) -> bool
+static Nivara.NivaraColumn<T>.operator *(Nivara.NivaraColumn<T>! column, T scalar) -> Nivara.NivaraColumn<T>!
+static Nivara.NivaraColumn<T>.operator *(Nivara.NivaraColumn<T>! left, Nivara.NivaraColumn<T>! right) -> Nivara.NivaraColumn<T>!
+static Nivara.NivaraColumn<T>.operator *(T scalar, Nivara.NivaraColumn<T>! column) -> Nivara.NivaraColumn<T>!
+static Nivara.NivaraColumn<T>.operator /(Nivara.NivaraColumn<T>! column, T scalar) -> Nivara.NivaraColumn<T>!
+static Nivara.NivaraColumn<T>.operator /(Nivara.NivaraColumn<T>! left, Nivara.NivaraColumn<T>! right) -> Nivara.NivaraColumn<T>!
+static Nivara.NivaraColumn<T>.operator /(T scalar, Nivara.NivaraColumn<T>! column) -> Nivara.NivaraColumn<T>!
+static Nivara.NivaraColumn<T>.operator +(Nivara.NivaraColumn<T>! column, T scalar) -> Nivara.NivaraColumn<T>!
+static Nivara.NivaraColumn<T>.operator +(Nivara.NivaraColumn<T>! left, Nivara.NivaraColumn<T>! right) -> Nivara.NivaraColumn<T>!
+static Nivara.NivaraColumn<T>.operator +(T scalar, Nivara.NivaraColumn<T>! column) -> Nivara.NivaraColumn<T>!
+static Nivara.NivaraColumn<T>.operator ==(Nivara.NivaraColumn<T>? left, Nivara.NivaraColumn<T>? right) -> bool
+static Nivara.NivaraFrame.Concat(System.Collections.Generic.IEnumerable<Nivara.NivaraFrame!>! frames, Nivara.ConcatenationMismatchHandling mismatchHandling = Nivara.ConcatenationMismatchHandling.Error) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrame.Create(params (string! Name, Nivara.IColumn! Column)[]! namedColumns) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrame.Create(System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.IColumn!>! columnDictionary) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrame.Create<T>(string! name, Nivara.NivaraColumn<T>! column) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrame.FromMatrix<T>(System.Numerics.Tensors.Tensor<T>! matrix, string![]? columnNames = null, object![]? rowLabels = null, string! rowLabelColumnName = "Label") -> Nivara.NivaraFrame!
+static Nivara.NivaraFrame.FromRows<T>(System.Collections.Generic.IEnumerable<(string! Label, T[]! Vector)>! rows, string![]? columnNames = null, string! labelColumnName = "Label") -> Nivara.NivaraFrame!
+static Nivara.NivaraFrame.operator !=(Nivara.NivaraFrame? left, Nivara.NivaraFrame? right) -> bool
+static Nivara.NivaraFrame.operator ==(Nivara.NivaraFrame? left, Nivara.NivaraFrame? right) -> bool
+static Nivara.NivaraFrameExtensions.Append(this Nivara.NivaraFrame! first, Nivara.NivaraFrame! second, Nivara.ConcatenationMismatchHandling mismatchHandling = Nivara.ConcatenationMismatchHandling.FillWithNulls) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.Collect(this Nivara.NivaraFrame! frame) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.CollectAsync(this Nivara.NivaraFrame! frame, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Nivara.NivaraFrame!>!
+static Nivara.NivaraFrameExtensions.Combine(this Nivara.NivaraFrame! first, Nivara.NivaraFrame! second) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.ConcatenateHorizontal(System.Collections.Generic.IEnumerable<Nivara.NivaraFrame!>! frames) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.ConcatenateHorizontal(this Nivara.NivaraFrame! first, Nivara.NivaraFrame! second) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.ConcatenateVertical(System.Collections.Generic.IEnumerable<Nivara.NivaraFrame!>! frames, Nivara.ConcatenationMismatchHandling mismatchHandling = Nivara.ConcatenationMismatchHandling.FillWithNulls) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.ConcatenateVertical(this Nivara.NivaraFrame! first, Nivara.NivaraFrame! second, Nivara.ConcatenationMismatchHandling mismatchHandling = Nivara.ConcatenationMismatchHandling.FillWithNulls) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.CumulativeCount(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, Nivara.Operations.WindowSpec! spec) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.CumulativeCount(this Nivara.NivaraFrame! frame, string! source, string! resultColumn) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.CumulativeMax(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, Nivara.Operations.WindowSpec! spec, System.Func<object?>? nullHandler = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.CumulativeMax(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, System.Func<object?>? nullHandler = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.CumulativeMin(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, Nivara.Operations.WindowSpec! spec, System.Func<object?>? nullHandler = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.CumulativeMin(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, System.Func<object?>? nullHandler = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.CumulativeProduct(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, Nivara.Operations.WindowSpec! spec, System.Func<object?>? nullHandler = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.CumulativeProduct(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, System.Func<object?>? nullHandler = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.CumulativeSum(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, Nivara.Operations.WindowSpec! spec, System.Func<object?>? nullHandler = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.CumulativeSum(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, System.Func<object?>? nullHandler = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.DenseRank(this Nivara.NivaraFrame! frame, string! resultColumn, Nivara.Operations.WindowSpec! spec) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.DenseRank(this Nivara.NivaraFrame! frame, string! resultColumn, System.Collections.Generic.IReadOnlyList<Nivara.Operations.SortKey!>! orderBy, params string![]! partitionBy) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.Exclude(this Nivara.NivaraFrame! frame, params string![]! columnsToExclude) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.Exclude(this Nivara.NivaraFrame! frame, System.Collections.Generic.IEnumerable<string!>! columnsToExclude) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.GetRowReader(this Nivara.NivaraFrame! frame) -> Nivara.NivaraRowReader!
+static Nivara.NivaraFrameExtensions.GroupBy(this Nivara.NivaraFrame! frame, params string![]! keyColumns) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.GroupBy(this Nivara.NivaraFrame! frame, string![]! keyColumns, System.Collections.Generic.Dictionary<string!, Nivara.AggregationFunction!>! aggregations) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.Join(this Nivara.NivaraFrame! left, Nivara.NivaraFrame! right, Nivara.Operations.JoinType joinType, Nivara.Operations.JoinKey![]! joinKeys, Nivara.Operations.ColumnDisambiguationStrategy disambiguationStrategy = Nivara.Operations.ColumnDisambiguationStrategy.Suffix, string! leftPrefix = "left", string! rightPrefix = "right") -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.Join(this Nivara.NivaraFrame! left, Nivara.NivaraFrame! right, Nivara.Operations.JoinType joinType, string! joinKey, Nivara.Operations.ColumnDisambiguationStrategy disambiguationStrategy = Nivara.Operations.ColumnDisambiguationStrategy.Suffix, string! leftPrefix = "left", string! rightPrefix = "right") -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.Join(this Nivara.NivaraFrame! left, Nivara.NivaraFrame! right, Nivara.Operations.JoinType joinType, string! leftKey, string! rightKey, Nivara.Operations.ColumnDisambiguationStrategy disambiguationStrategy = Nivara.Operations.ColumnDisambiguationStrategy.Suffix, string! leftPrefix = "left", string! rightPrefix = "right") -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.Lead(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, int periods, Nivara.Operations.WindowSpec! spec, object? fillValue = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.Lead(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, int periods, object? fillValue = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.Normalize(this Nivara.NivaraFrame! frame, params string![]? columns) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.OrderBy(this Nivara.NivaraFrame! frame, params Nivara.Operations.SortKey![]! sortKeys) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.OrderBy(this Nivara.NivaraFrame! frame, string! columnName, bool ascending = true) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.Over(this Nivara.NivaraFrame! frame) -> Nivara.Operations.WindowSpec!
+static Nivara.NivaraFrameExtensions.PercentRank(this Nivara.NivaraFrame! frame, string! resultColumn, Nivara.Operations.WindowSpec! spec) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.PercentRank(this Nivara.NivaraFrame! frame, string! resultColumn, System.Collections.Generic.IReadOnlyList<Nivara.Operations.SortKey!>! orderBy, params string![]! partitionBy) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.Rank(this Nivara.NivaraFrame! frame, string! resultColumn, Nivara.Operations.WindowSpec! spec) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.Rank(this Nivara.NivaraFrame! frame, string! resultColumn, System.Collections.Generic.IReadOnlyList<Nivara.Operations.SortKey!>! orderBy, params string![]! partitionBy) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.RenameColumn(this Nivara.NivaraFrame! frame, string! oldName, string! newName) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.RenameColumns(this Nivara.NivaraFrame! frame, System.Collections.Generic.Dictionary<string!, string!>! columnRenames) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.RollingMax(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, int windowSize, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.RollingMax(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, int windowSize, Nivara.Operations.WindowSpec! spec, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.RollingMean(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, int windowSize, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.RollingMean(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, int windowSize, Nivara.Operations.WindowSpec! spec, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.RollingMin(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, int windowSize, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.RollingMin(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, int windowSize, Nivara.Operations.WindowSpec! spec, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.RollingSum(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, int windowSize, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.RollingSum(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, int windowSize, Nivara.Operations.WindowSpec! spec, int? minPeriods = null, System.Func<object?>? nullHandler = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.RowNumber(this Nivara.NivaraFrame! frame, string! resultColumn, Nivara.Operations.WindowSpec! spec) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.RowNumber(this Nivara.NivaraFrame! frame, string! resultColumn, string![]? partitionBy = null, System.Collections.Generic.IReadOnlyList<Nivara.Operations.SortKey!>? orderBy = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.RowReader(this Nivara.NivaraFrame! frame) -> Nivara.NivaraRowReader!
+static Nivara.NivaraFrameExtensions.SelectAndRename(this Nivara.NivaraFrame! frame, System.Collections.Generic.Dictionary<string!, string?>! columnSelections) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.Shift(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, int periods, Nivara.Operations.WindowSpec! spec, object? fillValue = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.Shift(this Nivara.NivaraFrame! frame, string! source, string! resultColumn, int periods, object? fillValue = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.Standardize(this Nivara.NivaraFrame! frame, params string![]? columns) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.ThenBy(this Nivara.NivaraFrame! frame, string! columnName, bool ascending = true) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.ThenByDescending(this Nivara.NivaraFrame! frame, string! columnName) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.ToFrame<T>(this Nivara.NivaraColumn<T>! column, string! name) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.Where(this Nivara.NivaraFrame! frame, System.Func<Nivara.NivaraRow, bool>! predicate) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.WithComputedColumn<T1, T2, TResult>(this Nivara.NivaraFrame! frame, string! sourceColumn1, string! sourceColumn2, System.Func<T1, T2, TResult>! computation, string! resultColumnName) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.WithComputedColumn<T1, TResult>(this Nivara.NivaraFrame! frame, string! sourceColumn1, System.Func<T1, TResult>! computation, string! resultColumnName) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.WithTransformedColumn<T, TResult>(this Nivara.NivaraFrame! frame, string! columnName, System.Func<T, TResult>! transform, string? resultColumnName = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraFrameExtensions.WithTransformedColumns(this Nivara.NivaraFrame! frame, System.Collections.Generic.Dictionary<string!, (System.Func<object!, object!>! Transform, string? ResultColumnName)>! transformations) -> Nivara.NivaraFrame!
+static Nivara.NivaraRow.Create(System.Collections.Generic.IReadOnlyList<Nivara.IColumn!>! columns, System.Collections.Generic.IReadOnlyDictionary<string!, int>! columnIndexMap, int rowIndex) -> Nivara.NivaraRow
+static Nivara.NivaraRow.CreateColumnReader<T>(Nivara.IColumn! column, string? columnName = null) -> System.Func<int, T>!
+static Nivara.NivaraSeries.Create<T>(System.ReadOnlySpan<T> values) -> Nivara.NivaraSeries<T>!
+static Nivara.NivaraSeries.Create<T>(System.ReadOnlySpan<T> values, object![]? index) -> Nivara.NivaraSeries<T>!
+static Nivara.NivaraSeries.Create<T>(T[]! values, object![]? index = null) -> Nivara.NivaraSeries<T>!
+static Nivara.NivaraSeries.Create<T>(T[]! values, string![]! index) -> Nivara.NivaraSeries<T>!
+static Nivara.NivaraSeries<T>.operator !=(Nivara.NivaraSeries<T>? left, Nivara.NivaraSeries<T>? right) -> bool
+static Nivara.NivaraSeries<T>.operator ==(Nivara.NivaraSeries<T>? left, Nivara.NivaraSeries<T>? right) -> bool
+static Nivara.Primitives.NivaraPrimitives.DisableWidenSimd.get -> bool
+static Nivara.Tensors.NullableTensor<T>.operator !=(Nivara.Tensors.NullableTensor<T>? left, Nivara.Tensors.NullableTensor<T>? right) -> bool
+static Nivara.Tensors.NullableTensor<T>.operator ==(Nivara.Tensors.NullableTensor<T>? left, Nivara.Tensors.NullableTensor<T>? right) -> bool
+static Nivara.Tensors.TensorInteropExtensions.FlattenFromTensor<T>(System.Numerics.Tensors.Tensor<T>! tensor) -> Nivara.NivaraSeries<T>!
+static Nivara.Tensors.TensorInteropExtensions.FlattenFromTensorSpan<T>(System.Numerics.Tensors.ReadOnlyTensorSpan<T> tensorSpan) -> Nivara.NivaraSeries<T>!
+static Nivara.Tensors.TensorInteropExtensions.FromBatchTensors<T>(System.Numerics.Tensors.Tensor<T>![]! tensors) -> Nivara.NivaraSeries<T>![]!
+static Nivara.Tensors.TensorInteropExtensions.FromTensor<T>(System.Numerics.Tensors.Tensor<T>! tensor, string![]? columnNames = null, object![]? rowLabels = null, string! rowLabelColumnName = "Label") -> Nivara.NivaraFrame!
+static Nivara.Tensors.TensorInteropExtensions.FromTensor<T>(System.Numerics.Tensors.Tensor<T>! tensor) -> Nivara.NivaraSeries<T>!
+static Nivara.Tensors.TensorInteropExtensions.FromTensorSpan<T>(System.Numerics.Tensors.ReadOnlyTensorSpan<T> tensorSpan) -> Nivara.NivaraSeries<T>!
+static Nivara.Tensors.TensorInteropExtensions.ReshapeToTensor<T>(this Nivara.NivaraSeries<T>! series, params int[]! dimensions) -> System.Numerics.Tensors.Tensor<T>!
+static Nivara.Tensors.TensorInteropExtensions.ToBatchTensors<T>(this System.Collections.Generic.IEnumerable<Nivara.NivaraSeries<T>!>! series) -> System.Numerics.Tensors.Tensor<T>![]!
+static Nivara.Tensors.TensorInteropExtensions.ToTensor<T>(this Nivara.NivaraFrame! frame) -> System.Numerics.Tensors.Tensor<T>!
+static Nivara.Tensors.TensorInteropExtensions.ToTensorSpan<T>(this Nivara.NivaraSeries<T>! series) -> System.Numerics.Tensors.ReadOnlyTensorSpan<T>
+static Nivara.Tensors.TensorInteropExtensions.TryGetReadOnlyTensorSpan<T>(this Nivara.NivaraSeries<T>! series, out System.Numerics.Tensors.ReadOnlyTensorSpan<T> span) -> bool
+static readonly Nivara.AutoDiff.Nn.Initializers.KaimingUniformInitializer<T>.Instance -> Nivara.AutoDiff.Nn.Initializers.KaimingUniformInitializer<T>!
+virtual Nivara.AggregationFunction.ValidateInputType(System.Type! inputType) -> void
+virtual Nivara.AutoDiff.Nn.Module<T>.Dispose(bool disposing) -> void
+virtual Nivara.AutoDiff.Nn.Module<T>.ExportToOnnx(Nivara.AutoDiff.Nn.IOnnxExportContext<T>! context, string! inputName) -> string!
+virtual Nivara.AutoDiff.Nn.Module<T>.LoadStateDict(System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>! stateDict, bool strict = false) -> void
+virtual Nivara.AutoDiff.Nn.Module<T>.StateDict() -> System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>!
+Nivara.AutoDiff.Nn.Module<T>.SyncTrainableMixedParameters() -> void
+virtual Nivara.AutoDiff.Optimizer.Optimizer<T>.Dispose(bool disposing) -> void
+virtual Nivara.AutoDiff.Optimizer.Optimizer<T>.DisposeManaged() -> void
+virtual Nivara.AutoDiff.Optimizer.Optimizer<T>.ZeroGrad() -> void
+virtual Nivara.AutoDiff.Training.DataParallelTrainer<T>.OnEpochEnd(int epoch, Nivara.AutoDiff.Training.DataParallelEpochResult<T>! result) -> void
+virtual Nivara.AutoDiff.Training.DataParallelTrainer<T>.OnEpochStart(int epoch) -> void
+virtual Nivara.AutoDiff.Training.TrainingLoop<T>.Dispose(bool disposing) -> void
+virtual Nivara.AutoDiff.Training.TrainingLoop<T>.OnBatchEnd(int epoch, int batch, T lossValue) -> void
+virtual Nivara.AutoDiff.Training.TrainingLoop<T>.OnEpochEnd(int epoch, Nivara.AutoDiff.Training.EpochResult<T>! result) -> void
+virtual Nivara.AutoDiff.Training.TrainingLoop<T>.OnEpochStart(int epoch) -> void
+virtual Nivara.Exceptions.DataFrameException.GetDetailedContext() -> string!
+virtual Nivara.Expressions.ColumnExpression.ResultType.get -> System.Type!
+Nivara.IO.NivaraFrameNvzExtensions
+Nivara.IO.NivaraNvzReader
+Nivara.IO.NivaraReadOptions
+Nivara.IO.NivaraReadOptions.NivaraReadOptions() -> void
+Nivara.IO.NivaraReadOptions.SelectedColumns.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Nivara.IO.NivaraReadOptions.SelectedColumns.set -> void
+Nivara.IO.NivaraReadOptions.VerifyChecksums.get -> bool
+Nivara.IO.NivaraReadOptions.VerifyChecksums.set -> void
+Nivara.IO.NivaraWriteOptions
+Nivara.IO.NivaraWriteOptions.ChecksumOnWrite.get -> bool
+Nivara.IO.NivaraWriteOptions.ChecksumOnWrite.set -> void
+Nivara.IO.NivaraWriteOptions.Compression.get -> Nivara.IO.NvzCompression
+Nivara.IO.NivaraWriteOptions.Compression.set -> void
+Nivara.IO.NivaraWriteOptions.CompressionLevel.get -> System.IO.Compression.CompressionLevel
+Nivara.IO.NivaraWriteOptions.CompressionLevel.set -> void
+Nivara.IO.NivaraWriteOptions.NivaraWriteOptions() -> void
+Nivara.IO.NivaraWriteOptions.RowGroupRows.get -> int
+Nivara.IO.NivaraWriteOptions.RowGroupRows.set -> void
+Nivara.IO.NvzCompression
+Nivara.IO.NvzCompression.Brotli = 1 -> Nivara.IO.NvzCompression
+Nivara.IO.NvzCompression.None = 0 -> Nivara.IO.NvzCompression
+static Nivara.IO.NivaraFrameNvzExtensions.LoadNivara(string! filePath, Nivara.IO.NivaraReadOptions? options = null) -> Nivara.NivaraFrame!
+static Nivara.IO.NivaraFrameNvzExtensions.LoadNivaraAsync(string! filePath, Nivara.IO.NivaraReadOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Nivara.NivaraFrame!>!
+static Nivara.IO.NivaraFrameNvzExtensions.LoadNivaraFromStream(System.IO.Stream! stream, Nivara.IO.NivaraReadOptions? options = null) -> Nivara.NivaraFrame!
+static Nivara.IO.NivaraFrameNvzExtensions.LoadNivaraFromStreamAsync(System.IO.Stream! stream, Nivara.IO.NivaraReadOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Nivara.NivaraFrame!>!
+static Nivara.IO.NivaraFrameNvzExtensions.SaveNivara(this Nivara.NivaraFrame! frame, string! filePath, Nivara.IO.NivaraWriteOptions? options = null) -> void
+static Nivara.IO.NivaraFrameNvzExtensions.SaveNivaraAsync(this Nivara.NivaraFrame! frame, string! filePath, Nivara.IO.NivaraWriteOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static Nivara.IO.NivaraFrameNvzExtensions.SaveNivaraToStream(this Nivara.NivaraFrame! frame, System.IO.Stream! stream, Nivara.IO.NivaraWriteOptions? options = null) -> void
+static Nivara.IO.NivaraFrameNvzExtensions.SaveNivaraToStreamAsync(this Nivara.NivaraFrame! frame, System.IO.Stream! stream, Nivara.IO.NivaraWriteOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static Nivara.IO.NivaraFrameNvzExtensions.ScanNivaraAsQueryFrame(string! filePath, Nivara.IO.NivaraReadOptions? options = null) -> Nivara.Query.QueryFrame!
+static Nivara.IO.NivaraNvzReader.ScanAsQueryFrame(string! filePath, Nivara.IO.NivaraReadOptions? options = null) -> Nivara.Query.QueryFrame!
+Nivara.IO.NivaraFrameNpzExtensions
+static Nivara.IO.NivaraFrameNpzExtensions.LoadNpz(string! filePath) -> Nivara.NivaraFrame!
+static Nivara.IO.NivaraFrameNpzExtensions.LoadNpzAsync(string! filePath, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Nivara.NivaraFrame!>!
+static Nivara.IO.NivaraFrameNpzExtensions.LoadNpzFromStream(System.IO.Stream! stream) -> Nivara.NivaraFrame!
+static Nivara.IO.NivaraFrameNpzExtensions.LoadNpzFromStreamAsync(System.IO.Stream! stream, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Nivara.NivaraFrame!>!
+static Nivara.IO.NivaraFrameNpzExtensions.SaveNpz(this Nivara.NivaraFrame! frame, string! filePath) -> void
+static Nivara.IO.NivaraFrameNpzExtensions.SaveNpzAsync(this Nivara.NivaraFrame! frame, string! filePath, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static Nivara.IO.NivaraFrameNpzExtensions.SaveNpzToStream(this Nivara.NivaraFrame! frame, System.IO.Stream! stream) -> void
+static Nivara.IO.NivaraFrameNpzExtensions.SaveNpzToStreamAsync(this Nivara.NivaraFrame! frame, System.IO.Stream! stream, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Nivara.AI.SafeTensorsLoader
+static Nivara.AI.SafeTensorsLoader.Read(byte[]! bytes) -> System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>!
+static Nivara.AI.SafeTensorsLoader.Read(string! path) -> System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>!
+static Nivara.AI.SafeTensorsLoader.Read<T>(byte[]! bytes) -> System.Collections.Generic.Dictionary<string!, (T[]! Data, int[]! Shape)>!
+static Nivara.AI.SafeTensorsLoader.Read<T>(string! path) -> System.Collections.Generic.Dictionary<string!, (T[]! Data, int[]! Shape)>!
+static Nivara.AI.SafeTensorsLoader.ReadDtypes(byte[]! bytes) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+static Nivara.AI.SafeTensorsLoader.ReadDtypes(string! path) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+static Nivara.AI.SafeTensorsLoader.WidenBf16ToF32(System.ReadOnlySpan<ushort> source, System.Span<float> destination) -> void
+Nivara.IO.SafeTensorsReader
+Nivara.IO.SafeTensorsReader.MappedFileReader<TResult>
+static Nivara.IO.SafeTensorsReader.Read(byte[]! bytes) -> System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>!
+static Nivara.IO.SafeTensorsReader.Read(string! path) -> System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>!
+static Nivara.IO.SafeTensorsReader.Read<T>(byte[]! bytes) -> System.Collections.Generic.Dictionary<string!, (T[]! Data, int[]! Shape)>!
+static Nivara.IO.SafeTensorsReader.Read<T>(string! path) -> System.Collections.Generic.Dictionary<string!, (T[]! Data, int[]! Shape)>!
+static Nivara.IO.SafeTensorsReader.ReadDtypes(byte[]! bytes) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+static Nivara.IO.SafeTensorsReader.ReadDtypes(string! path) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+static Nivara.IO.SafeTensorsReader.WidenBf16ToF32(System.ReadOnlySpan<ushort> source, System.Span<float> destination) -> void
+virtual Nivara.IO.SafeTensorsReader.MappedFileReader<TResult>.Invoke(System.ReadOnlySpan<byte> buffer) -> TResult
+Nivara.IO.SafeTensorsWriter
+static Nivara.IO.SafeTensorsWriter.Write(string! path, System.Collections.Generic.IDictionary<string!, (float[]! Data, int[]! Shape)>! tensors) -> void
+static Nivara.IO.SafeTensorsWriter.Write(string! path, System.Collections.Generic.IDictionary<string!, (int[]! Data, int[]! Shape)>! tensors) -> void
+static Nivara.IO.SafeTensorsWriter.Write(string! path, System.Collections.Generic.IDictionary<string!, (long[]! Data, int[]! Shape)>! tensors) -> void
+static Nivara.IO.SafeTensorsWriter.Write(string! path, System.Collections.Generic.IDictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors) -> void
+static Nivara.IO.SafeTensorsWriter.Write(string! path, System.Collections.Generic.IDictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors) -> void
+Nivara.AutoDiff.Serialization.MergedModelArtifact<T>
+Nivara.AutoDiff.Serialization.MergedModelArtifact<T>.BaseModelId.get -> string!
+Nivara.AutoDiff.Serialization.MergedModelArtifact<T>.MergedModelArtifact(string! baseModelId, string? sourceAdapter, string! modelDType, System.Collections.Generic.Dictionary<string!, object!>? metadata, System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>! stateDict) -> void
+Nivara.AutoDiff.Serialization.MergedModelArtifact<T>.Metadata.get -> System.Collections.Generic.Dictionary<string!, object!>?
+Nivara.AutoDiff.Serialization.MergedModelArtifact<T>.ModelDType.get -> string!
+Nivara.AutoDiff.Serialization.MergedModelArtifact<T>.SourceAdapter.get -> string?
+Nivara.AutoDiff.Serialization.MergedModelArtifact<T>.StateDict.get -> System.Collections.Generic.Dictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>!
+static Nivara.AutoDiff.Serialization.ModelSerializer.LoadMergedModel<T>(string! path) -> Nivara.AutoDiff.Serialization.MergedModelArtifact<T>!
+static Nivara.AutoDiff.Serialization.ModelSerializer.SaveMergedModel<T>(System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.AutoDiff.ReverseGradTensor<T>!>! stateDict, string! path, string! baseModelId, string? sourceAdapter = null, System.Collections.Generic.Dictionary<string!, object!>? metadata = null) -> void
+Nivara.AutoDiff.Nn.LlamaForCausalLM<T>
+Nivara.AutoDiff.Nn.LlamaForCausalLM<T>.LlamaForCausalLM(int vocabSize, int hiddenSize, int numHiddenLayers, int numHeads, int numKeyValueHeads, int intermediateSize, float rmsNormEps = 1E-05, int maxPositionEmbeddings = 2048, float ropeTheta = 10000, bool tieWordEmbeddings = true, bool qkvBias = false) -> void
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.AdapterParameterCount(int rank = 8, Nivara.AutoDiff.Nn.LlamaLoRATarget targets = Nivara.AutoDiff.Nn.LlamaLoRATarget.Q | Nivara.AutoDiff.Nn.LlamaLoRATarget.V) -> int
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.AttachLora(Nivara.AutoDiff.Nn.LlamaLoRATarget targets = Nivara.AutoDiff.Nn.LlamaLoRATarget.Q | Nivara.AutoDiff.Nn.LlamaLoRATarget.V, int rank = 8, TModel? alpha = null) -> System.Collections.Generic.IReadOnlyList<Nivara.AutoDiff.Nn.LoRALinear<TModel, TWeight>!>!
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.Embed.get -> Nivara.AutoDiff.Nn.Embedding<TModel, TWeight>!
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.EmbedInt8.get -> Nivara.AutoDiff.Nn.Int8Block32Weight?
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.EmbedInt8.set -> void
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.ExportToTensorDict(System.Collections.Generic.Dictionary<string!, (TWeight[]! Data, int[]! Shape)>! template) -> System.Collections.Generic.Dictionary<string!, (TWeight[]! Data, int[]! Shape)>!
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.Forward(int[]! inputIds) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.ForwardCached(int tokenId, int positionOffset, Nivara.AutoDiff.Nn.LlamaKVCache<TModel>! cache) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.ForwardPrefill(int[]! inputIds, Nivara.AutoDiff.Nn.LlamaKVCache<TModel>! cache) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.LlamaForCausalLM(int vocabSize, int hiddenSize, int numHiddenLayers, int numHeads, int numKeyValueHeads, int intermediateSize, float rmsNormEps = 1E-05, int maxPositionEmbeddings = 2048, float ropeTheta = 10000, bool tieWordEmbeddings = true, bool qkvBias = false) -> void
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.MaxPositionEmbeddings.get -> int
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.MergeAllAdapters() -> void
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.PrepareCache(Nivara.AutoDiff.Nn.LlamaKVCache<TModel>! cache) -> void
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.QkvBias.get -> bool
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.QuantizeWeightsToInt8() -> void
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.TieWordEmbeddings.get -> bool
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.VocabSize.get -> int
+Nivara.AutoDiff.Nn.LlamaKVCache<T>
+Nivara.AutoDiff.Nn.LlamaKVCache<T>.Capacity.get -> int
+Nivara.AutoDiff.Nn.LlamaKVCache<T>.Dispose() -> void
+Nivara.AutoDiff.Nn.LlamaKVCache<T>.KvWidth.get -> int
+Nivara.AutoDiff.Nn.LlamaKVCache<T>.LlamaKVCache(int numLayers, int kvWidth, int initialCapacity = 16, int maxCapacity = 0) -> void
+Nivara.AutoDiff.Nn.LlamaKVCache<T>.MaxCapacity.get -> int
+Nivara.AutoDiff.Nn.LlamaKVCache<T>.Reset() -> void
+Nivara.AutoDiff.Nn.LlamaLoRATarget
+Nivara.AutoDiff.Nn.LlamaLoRATarget.FFN = 16 -> Nivara.AutoDiff.Nn.LlamaLoRATarget
+Nivara.AutoDiff.Nn.LlamaLoRATarget.K = 2 -> Nivara.AutoDiff.Nn.LlamaLoRATarget
+Nivara.AutoDiff.Nn.LlamaLoRATarget.None = 0 -> Nivara.AutoDiff.Nn.LlamaLoRATarget
+Nivara.AutoDiff.Nn.LlamaLoRATarget.O = 8 -> Nivara.AutoDiff.Nn.LlamaLoRATarget
+Nivara.AutoDiff.Nn.LlamaLoRATarget.Q = 1 -> Nivara.AutoDiff.Nn.LlamaLoRATarget
+Nivara.AutoDiff.Nn.LlamaLoRATarget.V = 4 -> Nivara.AutoDiff.Nn.LlamaLoRATarget
+override Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.Forward(Nivara.AutoDiff.ReverseGradTensor<TModel>! input) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!

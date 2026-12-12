@@ -159,7 +159,7 @@ Verify flag names against `--help` before publishing; if flags differ from this 
 
 ### Measured run-of-record (2026-12-09, Silk iGPU)
 
-Measured on Intel(R) Graphics (OpenCL driver 32.0.101.8826, Intel(R) Corporation), Windows, .NET 11.0.3, Release, Silk backend with `--precision native` (BF16 storage + F32 compute). Model: Qwen2.5-0.5B-Instruct (`samples/data/qwen2.5-0.5b-instruct`, 494,032,768 base params). Dataset: deterministic worklog split (`train.jsonl` 351 / `test.jsonl` 99, provenance hash `45ee448e...5b29a6d`). Greedy decode, `maxNewTokens=128`, seed 42, rank 8, alpha 16, targets `q,v`, maxLen 256, 3 epochs. Source: `release/vCurrent/ft-eval-runofrecord/` (PASS, commit `6a545596`); reports/per-case JSONL/summary included, adapter `lora-adapter.nva` committed (SHA256 `7522dff1...a9e2d6`).
+Measured on Intel(R) Graphics (OpenCL driver 32.0.101.8826, Intel(R) Corporation), Windows, .NET 11.0.3, Release, Silk backend with `--precision native` (BF16 storage + F32 compute). Model: Qwen2.5-0.5B-Instruct (`samples/data/qwen2.5-0.5b-instruct`, 494,032,768 base params). Dataset: deterministic worklog split (`train.jsonl` 351 / `test.jsonl` 99, provenance hash `45ee448e...5b29a6d`). Greedy decode, `maxNewTokens=128`, seed 42, rank 8, alpha 16, targets `q,v`, maxLen 256, 3 epochs. Source: `samples/NivaraFineTuning/run-of-records/lora/` (PASS, commit `6a545596`); reports/per-case JSONL/summary included, adapter `lora-adapter.nva` committed (SHA256 `7522dff1...a9e2d6`).
 
 This run supersedes the 2026-12-07 Silk iGPU record (same machine/dataset/config), which measured 0/99 -> 0/99 with degenerate adapted outputs before the #1749 training fix and the #1757 canonical adapter-format migration.
 
@@ -195,7 +195,7 @@ This run supersedes the 2026-12-07 Silk iGPU record (same machine/dataset/config
 
 Saved as a canonical `lora_adapter` v1 binary artifact (`.nva`) containing manifest + raw A/B tensor blocks (rank/alpha/targets/template/baseModelId metadata). Loaded with shape/rank/count/target validation via `Nivara.AI.LoraAdapterIO`. Both CPU and Silk (`--silk`) paths share this artifact contract, and each `ft-lora`/`ft-eval` run writes a structured JSON report (`ft-lora-report.json` / `ft-eval-report.json`) with device, params, losses, elapsed, adapter path + SHA256, and D2a parity status.
 
-The committed run-of-record adapter is `release/vCurrent/ft-eval-runofrecord/run/02-lora-train-eval/lora-adapter.nva` (SHA256 `7522dff1...a9e2d6`; base `qwen2.5-0.5b-instruct`, rank 8, alpha 16, targets `q,v`, template `qwen`). Use it against the matching base model + template:
+The committed run-of-record adapter is `samples/NivaraFineTuning/run-of-records/lora/run/02-lora-train-eval/lora-adapter.nva` (SHA256 `7522dff1...a9e2d6`; base `qwen2.5-0.5b-instruct`, rank 8, alpha 16, targets `q,v`, template `qwen`). Use it against the matching base model + template:
 
 ```bash
 # Evaluate base vs adapted on the worklog eval set (Silk/iGPU; drop --silk for CPU)
@@ -203,7 +203,7 @@ dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-eval --sil
   --model-dir samples/data/qwen2.5-0.5b-instruct \
   --test-data samples/data/worklog/test.jsonl \
   --template qwen --max-new-tokens 128 \
-  --adapter release/vCurrent/ft-eval-runofrecord/run/02-lora-train-eval/lora-adapter.nva \
+  --adapter samples/NivaraFineTuning/run-of-records/lora/run/02-lora-train-eval/lora-adapter.nva \
   --out-dir out/worklog-eval-qwen-ror
 ```
 

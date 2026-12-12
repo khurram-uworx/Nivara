@@ -730,7 +730,7 @@ dotnet run -c Release --project samples/NivaraChat -- --qwen worklog --adapter /
 The committed artifact is `samples/data/worklog/lora-adapter.nva` (SHA256
 `7522dff145b59f7dbb0c8822c3ff457e69e4bcdba9c0d02fd9f2fbc315a9e2d6`; base `qwen2.5-0.5b-instruct`, template
 `qwen`, rank 8, alpha 16, targets `q,v`) — the same adapter as
-`release/vCurrent/ft-eval-runofrecord/run/02-lora-train-eval/lora-adapter.nva`. See
+`samples/NivaraFineTuning/run-of-records/lora/run/02-lora-train-eval/lora-adapter.nva`. See
 [`samples/data/worklog/README.md`](../data/worklog/README.md) for provenance.
 
 What it does, per case:

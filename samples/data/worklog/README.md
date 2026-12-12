@@ -13,7 +13,7 @@ Synthetic worklog fine-tuning seed data for the Nivara LoRA SLM showcase.
 
 `lora-adapter.nva` is the adapter from the measured 2026-12-09 Qwen2.5-0.5B worklog run-of-record
 (base 0/99 → adapted 96/99 case success; Silk/iGPU). It is the same artifact as
-`release/vCurrent/ft-eval-runofrecord/run/02-lora-train-eval/lora-adapter.nva`:
+`samples/NivaraFineTuning/run-of-records/lora/run/02-lora-train-eval/lora-adapter.nva`:
 
 - SHA256: `7522dff145b59f7dbb0c8822c3ff457e69e4bcdba9c0d02fd9f2fbc315a9e2d6`
 - Base model: `qwen2.5-0.5b-instruct`, template `qwen`

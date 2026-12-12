@@ -8,7 +8,7 @@
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>1.5.5</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>1.5.7</PackageValidationBaselineVersion>
     <PackageId>Nivara.Extensions</PackageId>
     <Description>I/O adapters, Parquet, Apache Arrow, ML.NET, the BERT-family model layer, and the Silk OpenCL GPU backend for Nivara</Description>
     <PackageReleaseNotes>v1.5.7: Canonical LoRA adapter/PEFT/GGUF interop and promoted AttachLora API; EmbeddingGemma2 embedder (CPU+Silk) and VDM wiring; INT4/INT8 decode+training quantization paths; NivaraInference/NivaraChat adapter and fail-loud CLI hardening; and Silk/SafeTensors IO support updates. Full changelog in CHANGELOG.md.</PackageReleaseNotes>

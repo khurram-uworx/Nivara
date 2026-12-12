@@ -405,6 +405,11 @@ Once version `X.Y.Z` is published on NuGet, bump `<PackageValidationBaselineVers
 This must happen **after** the package is available on NuGet, because package validation
 downloads the baseline package.
 
+Promote the Public API files for both packages: move the contents of
+`PublicAPI.Unshipped.txt` into `PublicAPI.Shipped.txt` (keep a single `#nullable enable` header)
+and reset `PublicAPI.Unshipped.txt` to just `#nullable enable`. The unshipped surface is now the
+shipped `X.Y.Z` surface.
+
 Then regenerate and clean `CompatibilitySuppressions.xml` for each package:
 
 ```powershell
