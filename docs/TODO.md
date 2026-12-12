@@ -61,11 +61,13 @@
 5. `docs: document VDM decision client surface`
 6. `docs: remove TODO.md — plan executed` (only after G2 clears)
 
-## Grounding (G1) — to complete before implementation
+## Grounding (G1) — completed
 
-- Confirm MEAI decision contract from shipped `Microsoft.Extensions.AI.Abstractions` 11.1.0 (local package XML) and dotnet/extensions #7795: one answer per question in request order; abstention is in-band `UnansweredDecisionAnswer(questionId, kind)` with `Reason=Refusal`; probabilities reported as observed (not renormalized, may be partial); `BinaryDecisionAnswer(questionId,trueProbability)`; `ScoreDecisionAnswer(questionId, score?, probabilities)` + `GetExpectedScore`; request must provide state or contents; unsupported content -> `NotSupportedException`; provider-output-mapping failure -> `InvalidOperationException`; transport/provider exceptions propagate.
-- Confirm no new NuGet dependency (Extensions already references Microsoft.Extensions.AI.Abstractions). Confirm `Nivara.AI` namespace is the established Extensions AI namespace.
-- Confirm blast radius by code-memory/grep: VDM types referenced only by samples/Nivara.Samples/Vdm, samples/NivaraVdm, tests/Nivara.Tests/Vdm.
+- MEAI decision contract confirmed from shipped `Microsoft.Extensions.AI.Abstractions` 11.1.0 local package XML (`.../lib/net11.0/Microsoft.Extensions.AI.Abstractions.xml`) and dotnet/extensions PR #7795 (merged 2026-12-05): one answer per question in request order; each answer keeps the question's `Kind`; abstention is in-band `UnansweredDecisionAnswer(questionId, kind)` with `Reason=Refusal`; probabilities reported as observed (not renormalized, may be partial/any order); `BinaryDecisionAnswer(questionId,trueProbability)`; `ScoreDecisionAnswer(questionId, score?, probabilities)` + `GetExpectedScore(question)` (weights by level position, ignores unknown ids, order-independent); request must provide state or contents; unsupported content -> `NotSupportedException`; provider-output-mapping failure -> `InvalidOperationException`; transport/provider exceptions propagate. Microsoft Learn has no .NET IDecisionClient doc yet (search confirmed), so package XML + PR + in-repo usage are the authoritative sources.
+- No new NuGet dependency: `src/Nivara.Extensions/Nivara.Extensions.csproj` already references `Microsoft.Extensions.AI.Abstractions`; `Directory.Packages.props` pins 11.1.0.
+- `Nivara.AI` is the established Extensions AI namespace (all existing files under `src/Nivara.Extensions/AI/`).
+- Blast radius (grep, excluding obj): VDM engine types referenced only by `samples/Nivara.Samples/Vdm/{OutcomeRecord,OutcomeStore,VdmChoiceHead}.cs`, `samples/NivaraVdm/Program.cs`, `tests/Nivara.Tests/Vdm/VdmSampleTests.cs`. `HashEmbeddingGenerator` stays in samples and is referenced by sample/tests. `EmbeddingProfile` name collides in text search only with `EmbeddingGemma2EmbeddingProfile` (different type) — no symbol collision.
+- G1 decision/red-flag check: no unresolved design decision or red flag remains; the binary/score mapping and abstention semantics are grounded in the MEAI contract above. Implementation may proceed.
 
 ## GitHub issues log
 
