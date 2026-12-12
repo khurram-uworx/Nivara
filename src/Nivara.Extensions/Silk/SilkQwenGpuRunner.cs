@@ -1312,6 +1312,11 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
     void RmsNormLmHead(nint x, nint gamma, nint weight, nint logits, int aRows, int aCols, int bCols, float eps)
     {
+        if (q4kWeights && tokEmbQuantBuf != 0)
+        {
+            RmsNormLmHeadQuant(x, gamma, tokEmbQuantBuf, logits, aCols, bCols, eps, tokEmbQuantType);
+            return;
+        }
         if (bf16Weights) SilkLauncher.RmsNormLmHeadBf16(runtime, x, gamma, weight, logits, aRows, aCols, bCols, eps);
         else SilkLauncher.RmsNormLmHead(runtime, x, gamma, weight, logits, aRows, aCols, bCols, eps);
     }

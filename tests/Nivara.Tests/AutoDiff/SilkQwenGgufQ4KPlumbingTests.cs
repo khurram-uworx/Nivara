@@ -233,4 +233,202 @@ public sealed class SilkQwenGgufQ4KPlumbingTests
         // qs: 128 bytes, set to 0x21 so low nibble=1, high nibble=2
         for (int i = 0; i < 128; i++) block[16 + i] = 0x21;
     }
+
+    [Test]
+    [Category("Gpu")]
+    public void Q8_0_GemmGemv_MatchesCpuReference_WhenOpenClAvailable()
+    {
+        SilkRuntime? runtime;
+        try { runtime = new SilkRuntime(enableQueueProfiling: false); }
+        catch (Exception ex) { Assert.Ignore($"OpenCL/Silk runtime unavailable: {ex.Message}"); return; }
+
+        using (runtime)
+        {
+            const int inDim = 64; // 2 blocks
+            const int outDim = 2;
+            byte[] raw = new byte[outDim * (inDim / 32) * 34];
+            // row 0
+            FillQ8_0Block(raw.AsSpan(0, 34), 0.25f, start: -10);
+            FillQ8_0Block(raw.AsSpan(34, 34), 0.5f, start: 5);
+            // row 1
+            FillQ8_0Block(raw.AsSpan(68, 34), -0.125f, start: 3);
+            FillQ8_0Block(raw.AsSpan(102, 34), 0.75f, start: -7);
+
+            var info = new GgufTensorInfo("w", [(ulong)inDim, (ulong)outDim], GgmlType.Q8_0, 0);
+            float[] dequant = GgufTensorDecoder.Decode(info, raw, "test").Data;
+            float[] x = new float[inDim];
+            for (int i = 0; i < inDim; i++) x[i] = (i - 32) / 32.0f;
+
+            float[] expected = MatVec(dequant, x, outDim, inDim);
+            float[] actual = RunGemv(runtime, SilkLauncher.GemmGemvQ8_0, raw, x, inDim, outDim);
+            AssertVecClose(actual, expected, 1e-3f);
+        }
+    }
+
+    [Test]
+    [Category("Gpu")]
+    public void Q5_0_GemmGemv_MatchesCpuReference_WhenOpenClAvailable()
+    {
+        SilkRuntime? runtime;
+        try { runtime = new SilkRuntime(enableQueueProfiling: false); }
+        catch (Exception ex) { Assert.Ignore($"OpenCL/Silk runtime unavailable: {ex.Message}"); return; }
+
+        using (runtime)
+        {
+            const int inDim = 64; // 2 blocks
+            const int outDim = 2;
+            byte[] raw = new byte[outDim * (inDim / 32) * 22];
+            FillQ5_0Block(raw.AsSpan(0, 22), 0.5f);
+            FillQ5_0Block(raw.AsSpan(22, 22), -0.25f);
+            FillQ5_0Block(raw.AsSpan(44, 22), 0.125f);
+            FillQ5_0Block(raw.AsSpan(66, 22), 0.75f);
+
+            var info = new GgufTensorInfo("w", [(ulong)inDim, (ulong)outDim], GgmlType.Q5_0, 0);
+            float[] dequant = GgufTensorDecoder.Decode(info, raw, "test").Data;
+            float[] x = new float[inDim];
+            for (int i = 0; i < inDim; i++) x[i] = (i - 32) / 32.0f;
+
+            float[] expected = MatVec(dequant, x, outDim, inDim);
+            float[] actual = RunGemv(runtime, SilkLauncher.GemmGemvQ5_0, raw, x, inDim, outDim);
+            AssertVecClose(actual, expected, 1e-2f);
+        }
+    }
+
+    [Test]
+    [Category("Gpu")]
+    public void Q6_K_GemmGemv_MatchesCpuReference_WhenOpenClAvailable()
+    {
+        SilkRuntime? runtime;
+        try { runtime = new SilkRuntime(enableQueueProfiling: false); }
+        catch (Exception ex) { Assert.Ignore($"OpenCL/Silk runtime unavailable: {ex.Message}"); return; }
+
+        using (runtime)
+        {
+            const int inDim = 256; // 1 super-block
+            const int outDim = 2;
+            byte[] raw = new byte[outDim * 210];
+            FillQ6KBlock(raw.AsSpan(0, 210), 0.5f);
+            FillQ6KBlock(raw.AsSpan(210, 210), -0.25f);
+
+            var info = new GgufTensorInfo("w", [(ulong)inDim, (ulong)outDim], GgmlType.Q6_K, 0);
+            float[] dequant = GgufTensorDecoder.Decode(info, raw, "test").Data;
+            float[] x = new float[inDim];
+            for (int i = 0; i < inDim; i++) x[i] = (i - 128) / 128.0f;
+
+            float[] expected = MatVec(dequant, x, outDim, inDim);
+            float[] actual = RunGemv(runtime, SilkLauncher.GemmGemvQ6K, raw, x, inDim, outDim);
+            AssertVecClose(actual, expected, 1e-2f);
+        }
+    }
+
+    static float[] MatVec(float[] matrix, float[] x, int outDim, int inDim)
+    {
+        var y = new float[outDim];
+        for (int o = 0; o < outDim; o++)
+            for (int i = 0; i < inDim; i++)
+                y[o] += x[i] * matrix[o * inDim + i];
+        return y;
+    }
+
+    static float[] RunGemv(SilkRuntime runtime, Action<SilkRuntime, nint, nint, nint, int, int> gemv, byte[] raw, float[] x, int inDim, int outDim)
+    {
+        nint xBuf = runtime.Allocate(inDim);
+        nint wBuf = runtime.AllocateBytes((ulong)raw.Length);
+        nint outBuf = runtime.Allocate(outDim);
+        try
+        {
+            runtime.Upload(xBuf, x);
+            runtime.Upload(wBuf, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(raw.AsSpan()));
+            gemv(runtime, xBuf, wBuf, outBuf, inDim, outDim);
+            return runtime.Download(outBuf, outDim);
+        }
+        finally
+        {
+            runtime.Release(xBuf);
+            runtime.Release(wBuf);
+            runtime.Release(outBuf);
+        }
+    }
+
+    static void AssertVecClose(float[] actual, float[] expected, float tol)
+    {
+        for (int i = 0; i < expected.Length; i++)
+            Assert.That(actual[i], Is.EqualTo(expected[i]).Within(tol), $"index {i}");
+    }
+
+    static void FillQ8_0Block(Span<byte> block, float d, int start)
+    {
+        BitConverter.GetBytes((Half)d).CopyTo(block);
+        for (int i = 0; i < 32; i++)
+            block[2 + i] = unchecked((byte)(sbyte)(start + i));
+    }
+
+    static void FillQ5_0Block(Span<byte> block, float d)
+    {
+        BitConverter.GetBytes((Half)d).CopyTo(block);
+        // qh: set some high bits to exercise sign/extra-bit path
+        uint qh = 0b1010_1010_1010_1010_0101_0101_0101_0101u;
+        BitConverter.GetBytes(qh).CopyTo(block.Slice(2));
+        // 16 bytes, two nibbles each => 32 values. low nibble is j, high is j+16
+        for (int j = 0; j < 16; j++)
+            block[6 + j] = (byte)((j & 0xF) | (((j + 1) & 0xF) << 4));
+    }
+
+    static void FillQ6KBlock(Span<byte> block, float d)
+    {
+        block.Clear();
+        // ql: 128 bytes, qh: 64 bytes, scales: 16 bytes, d: fp16
+        for (int i = 0; i < 128; i++) block[i] = (byte)(i & 0xFF);
+        for (int i = 0; i < 64; i++) block[128 + i] = (byte)((i * 3) & 0xFF);
+        for (int i = 0; i < 16; i++) block[192 + i] = unchecked((byte)(sbyte)(i - 8)); // signed scales
+        BitConverter.GetBytes((Half)d).CopyTo(block.Slice(208));
+    }
+
+    [Test]
+    [Category("Gpu")]
+    public void Q5_0_RmsNormGemv_MatchesCpuReference_WhenOpenClAvailable()
+    {
+        SilkRuntime? runtime;
+        try { runtime = new SilkRuntime(enableQueueProfiling: false); }
+        catch (Exception ex) { Assert.Ignore($"OpenCL/Silk runtime unavailable: {ex.Message}"); return; }
+
+        using (runtime)
+        {
+            const int inDim = 64;
+            const int outDim = 2;
+            byte[] raw = new byte[outDim * (inDim / 32) * 22];
+            FillQ5_0Block(raw.AsSpan(0, 22), 0.5f);
+            FillQ5_0Block(raw.AsSpan(22, 22), -0.25f);
+            FillQ5_0Block(raw.AsSpan(44, 22), 0.125f);
+            FillQ5_0Block(raw.AsSpan(66, 22), 0.75f);
+            var info = new GgufTensorInfo("w", [(ulong)inDim, (ulong)outDim], GgmlType.Q5_0, 0);
+            float[] dequant = GgufTensorDecoder.Decode(info, raw, "test").Data;
+
+            float[] x = new float[inDim];
+            float[] gamma = new float[inDim];
+            for (int i = 0; i < inDim; i++) { x[i] = (i - 32) / 32.0f; gamma[i] = 1.0f + i * 0.001f; }
+
+            // CPU reference: rmsnorm then matvec
+            float ssq = 0; for (int i = 0; i < inDim; i++) ssq += x[i] * x[i];
+            float scale = 1.0f / MathF.Sqrt(ssq / inDim + 1e-6f);
+            float[] normed = new float[inDim];
+            for (int i = 0; i < inDim; i++) normed[i] = x[i] * scale * gamma[i];
+            float[] expected = MatVec(dequant, normed, outDim, inDim);
+
+            nint xBuf = runtime.Allocate(inDim);
+            nint gBuf = runtime.Allocate(inDim);
+            nint wBuf = runtime.AllocateBytes((ulong)raw.Length);
+            nint outBuf = runtime.Allocate(outDim);
+            try
+            {
+                runtime.Upload(xBuf, x);
+                runtime.Upload(gBuf, gamma);
+                runtime.Upload(wBuf, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(raw.AsSpan()));
+                SilkLauncher.RmsNormGemvQ5_0(runtime, xBuf, gBuf, [new SilkLauncher.GemvSlot(wBuf, 0, outBuf, outDim)], hasBias: false, aRows: 1, aCols: inDim, eps: 1e-6f);
+                float[] actual = runtime.Download(outBuf, outDim);
+                AssertVecClose(actual, expected, 1e-2f);
+            }
+            finally { runtime.Release(xBuf); runtime.Release(gBuf); runtime.Release(wBuf); runtime.Release(outBuf); }
+        }
+    }
 }
