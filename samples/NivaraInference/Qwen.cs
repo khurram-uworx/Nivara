@@ -761,6 +761,202 @@ public static class Qwen
 
 
     // ----------------------------------------------------------------------------------
+    // GGUF load (CPU path, #1814 / D2)
+    // ----------------------------------------------------------------------------------
+
+    static LlamaConfig ToLlamaConfig(Nivara.AI.GgufLlamaModelConfig gguf)
+        => new()
+        {
+            HiddenSize = gguf.HiddenSize,
+            NumHiddenLayers = gguf.NumHiddenLayers,
+            NumAttentionHeads = gguf.NumAttentionHeads,
+            NumKeyValueHeads = gguf.NumKeyValueHeads,
+            IntermediateSize = gguf.IntermediateSize,
+            VocabSize = gguf.VocabSize,
+            MaxPositionEmbeddings = gguf.MaxPositionEmbeddings,
+            RmsNormEps = gguf.RmsNormEps,
+            RopeTheta = gguf.RopeTheta,
+            TieWordEmbeddings = gguf.TieWordEmbeddings,
+            AttentionBias = gguf.AttentionBias,
+            BosTokenId = gguf.BosTokenId,
+            EosTokenId = gguf.EosTokenId,
+            PadTokenId = gguf.PadTokenId,
+        };
+
+    static (LlamaConfig Config, Gpt2BpeTokenizer Tokenizer, Dictionary<string, (float[] Data, int[] Shape)> Tensors) LoadGgufF32(string ggufPath, string modelDir)
+    {
+        if (string.IsNullOrWhiteSpace(ggufPath))
+            throw new ArgumentException("GGUF path is required.", nameof(ggufPath));
+        if (!File.Exists(ggufPath))
+            throw new FileNotFoundException($"GGUF model file not found: {ggufPath}", ggufPath);
+        if (string.IsNullOrWhiteSpace(modelDir) || !Directory.Exists(modelDir))
+            throw new DirectoryNotFoundException($"Tokenizer/config directory not found: '{modelDir}'. GGUF load reuses the HF tokenizer/config dir (D2).");
+
+        Console.WriteLine($"Loading GGUF weights from {Path.GetFileName(ggufPath)}...");
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var (ggufConfig, tensors) = Nivara.AI.GgufQwenModelReader.Load(ggufPath);
+        sw.Stop();
+        Console.WriteLine($"  GGUF parse+decode: {sw.ElapsedMilliseconds} ms ({tensors.Count} tensors)");
+        Console.WriteLine();
+
+        var (_, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
+        var config = ToLlamaConfig(ggufConfig);
+        return (config, tokenizer, tensors);
+    }
+
+    static Dictionary<string, (BFloat16[] Data, int[] Shape)> NarrowF32ToBf16(Dictionary<string, (float[] Data, int[] Shape)> source)
+    {
+        var dst = new Dictionary<string, (BFloat16[] Data, int[] Shape)>(source.Count, StringComparer.Ordinal);
+        foreach (var (key, value) in source)
+        {
+            var narrowed = new BFloat16[value.Data.Length];
+            for (int i = 0; i < value.Data.Length; i++)
+                narrowed[i] = (BFloat16)value.Data[i];
+            dst[key] = (narrowed, (int[])value.Shape.Clone());
+        }
+        return dst;
+    }
+
+    static (LlamaForCausalLM<TModel, TWeight> Model, LlamaConfig Config, Gpt2BpeTokenizer Tokenizer) LoadModelFromGguf<TModel, TWeight>(string ggufPath, string modelDir)
+        where TModel : struct, IFloatingPointIeee754<TModel>
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
+    {
+        var (config, tokenizer, f32) = LoadGgufF32(ggufPath, modelDir);
+
+        Dictionary<string, (TWeight[] Data, int[] Shape)> tensors;
+        if (typeof(TWeight) == typeof(float))
+            tensors = (Dictionary<string, (TWeight[] Data, int[] Shape)>)(object)f32;
+        else if (typeof(TWeight) == typeof(BFloat16))
+            tensors = (Dictionary<string, (TWeight[] Data, int[] Shape)>)(object)NarrowF32ToBf16(f32);
+        else
+            throw new NotSupportedException($"GGUF load does not support weight type {typeof(TWeight).Name}. Supported: float, BFloat16.");
+
+        var model = LlamaLoader.Load<TModel, TWeight>(config, tensors, requiresGrad: false);
+        return (model, config, tokenizer);
+    }
+
+    public static int RunToolsFromGguf<TModel, TWeight>(
+        string ggufPath, string modelDir, bool useKvCache = true, string? userText = null,
+        string? adapterPath = null, string? mergeAdapterPath = null)
+        where TModel : struct, IFloatingPointIeee754<TModel>
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
+    {
+        Console.WriteLine("=== Qwen2.5-0.5B-Instruct: Native Function Calling (getWeather, GGUF) ===");
+        Console.WriteLine($"Device: CPU ({CpuIdentity()} · {Environment.ProcessorCount} logical processors)  Runtime: .NET {Environment.Version}  Precision: {PrecisionLabel<TModel, TWeight>()}  KV cache: {(useKvCache ? "on" : "off")}");
+        Console.WriteLine();
+
+        var (model, config, tokenizer) = LoadModelFromGguf<TModel, TWeight>(ggufPath, modelDir);
+        ApplyCpuAdapter(model, adapterPath, mergeAdapterPath);
+        MaybeQuantizeToInt8(model);
+        Console.WriteLine($"Config: hidden={config.HiddenSize}, layers={config.NumHiddenLayers}, heads={config.NumAttentionHeads}, kvHeads={config.NumKeyValueHeads}, vocab={config.VocabSize}");
+        Console.WriteLine();
+
+        string resolvedUserText = string.IsNullOrWhiteSpace(userText) ? "What's the weather in Paris?" : userText;
+        string toolJson = QwenChatTemplate.ToolJson(
+            WeatherToolName, WeatherToolDesc,
+            [("city", "string", CityParamDesc, true)]);
+        string systemMessage = QwenChatTemplate.BuildToolsSystemMessage(toolJson);
+
+        string firstPrompt = QwenChatTemplate.RenderFirstTurn(systemMessage, resolvedUserText);
+        var firstPromptIds = tokenizer.Encode(firstPrompt).ToList();
+        Console.WriteLine($"User: {resolvedUserText}");
+        Console.WriteLine($"Rendered prompt tokens: {firstPromptIds.Count}");
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var toolTurnIds = Generate(model, config, firstPromptIds, MaxNewTokens, useKvCache);
+        sw.Stop();
+        string toolTurnText = tokenizer.Decode(toolTurnIds);
+        Console.WriteLine($"Tool-call turn: {toolTurnIds.Count} tokens in {sw.Elapsed.TotalSeconds:F1}s ({sw.ElapsedMilliseconds / Math.Max(1, toolTurnIds.Count)} ms/token)");
+        Console.WriteLine(toolTurnText);
+        Console.WriteLine();
+
+        var parsed = QwenToolParser.TryParseToolCall(toolTurnText);
+        string toolName = QwenToolParser.JsonString(parsed, "name") ?? WeatherToolName;
+        string city = QwenToolParser.ArgumentString(parsed, "city") ?? "Paris";
+        Console.WriteLine($"Parsed tool call: name={toolName}, city={city}");
+        Console.WriteLine();
+
+        string weatherResult = QwenToolLoop.GoGetWeather(city);
+        Console.WriteLine($"Tool result: {weatherResult}");
+        Console.WriteLine();
+
+        string finalPrompt = QwenChatTemplate.RenderToolLoop(systemMessage, resolvedUserText, toolTurnText, weatherResult);
+        var finalPromptIds = tokenizer.Encode(finalPrompt).ToList();
+
+        sw.Restart();
+        var finalTurnIds = Generate(model, config, finalPromptIds, MaxNewTokens, useKvCache);
+        sw.Stop();
+        string finalAnswer = tokenizer.Decode(finalTurnIds);
+        Console.WriteLine($"Final answer turn: {finalTurnIds.Count} tokens in {sw.Elapsed.TotalSeconds:F1}s");
+        Console.WriteLine($"Assistant: {finalAnswer}");
+        Console.WriteLine();
+        return 0;
+    }
+
+    public static int RunPlainFromGguf<TModel, TWeight>(
+        string ggufPath, string modelDir, string? userText,
+        string? adapterPath = null, string? mergeAdapterPath = null)
+        where TModel : struct, IFloatingPointIeee754<TModel>
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
+    {
+        Console.WriteLine("=== Qwen2.5-0.5B-Instruct: plain chat (no tools, GGUF) ===");
+        Console.WriteLine($"Device: CPU ({CpuIdentity()} · {Environment.ProcessorCount} logical processors)  Runtime: .NET {Environment.Version}  Precision: {PrecisionLabel<TModel, TWeight>()}");
+        var (model, config, tokenizer) = LoadModelFromGguf<TModel, TWeight>(ggufPath, modelDir);
+        ApplyCpuAdapter(model, adapterPath, mergeAdapterPath);
+        MaybeQuantizeToInt8(model);
+
+        var prompt = QwenChatTemplate.RenderPlain(userText ?? PlainPrompt);
+        var promptIds = tokenizer.Encode(prompt).ToList();
+        Console.WriteLine($"Prompt ({promptIds.Count} tokens): {prompt.Replace("\n", "\\n")}");
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var ids = Generate(model, config, promptIds, MaxNewTokens, useKvCache: true);
+        sw.Stop();
+        Console.WriteLine();
+        Console.WriteLine($"Assistant: {tokenizer.Decode(ids)}");
+        Console.WriteLine($"{ids.Count} tokens in {sw.Elapsed.TotalSeconds:F1}s");
+        return 0;
+    }
+
+    public static int RunPlainBenchmarkFromGguf<TModel, TWeight>(
+        string ggufPath, string modelDir,
+        string? adapterPath = null, string? mergeAdapterPath = null)
+        where TModel : struct, IFloatingPointIeee754<TModel>
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
+    {
+        Console.WriteLine("=== Qwen2.5-0.5B-Instruct: plain-prompt KV-cache decode benchmark (GGUF) ===");
+        Console.WriteLine("Prompt profile: plain (no tools, same prompt text as Silk benchmark); compare only same-prompt/cap/protocol rows.");
+        Console.WriteLine($"Device: CPU ({CpuIdentity()} · {Environment.ProcessorCount} logical processors)  Runtime: .NET {Environment.Version}  Precision: {PrecisionLabel<TModel, TWeight>()}");
+        var (model, config, tokenizer) = LoadModelFromGguf<TModel, TWeight>(ggufPath, modelDir);
+        ApplyCpuAdapter(model, adapterPath, mergeAdapterPath);
+        MaybeQuantizeToInt8(model);
+
+        var promptIds = tokenizer.Encode(QwenChatTemplate.RenderPlain(PlainPrompt));
+        return NarrowWidenScope<TModel>(() => RunDecodeBenchmark(model, config, promptIds, MaxNewTokens, "the plain prompt"));
+    }
+
+    public static int RunBenchmarkFromGguf<TModel, TWeight>(
+        string ggufPath, string modelDir,
+        string? adapterPath = null, string? mergeAdapterPath = null)
+        where TModel : struct, IFloatingPointIeee754<TModel>
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
+    {
+        Console.WriteLine("=== Qwen2.5-0.5B-Instruct: KV-cache decode benchmark (GGUF) ===");
+        Console.WriteLine("Prompt profile: tool-call (tools turn); diagnostic/non-comparable to plain-prompt Silk benchmark.");
+        Console.WriteLine($"Device: CPU ({CpuIdentity()} · {Environment.ProcessorCount} logical processors)  Runtime: .NET {Environment.Version}  Precision: {PrecisionLabel<TModel, TWeight>()}");
+        var (model, config, tokenizer) = LoadModelFromGguf<TModel, TWeight>(ggufPath, modelDir);
+        ApplyCpuAdapter(model, adapterPath, mergeAdapterPath);
+        MaybeQuantizeToInt8(model);
+
+        string toolJson = QwenChatTemplate.ToolJson(
+            WeatherToolName, WeatherToolDesc, [("city", "string", CityParamDesc, true)]);
+        string systemMessage = QwenChatTemplate.BuildToolsSystemMessage(toolJson);
+        var promptIds = tokenizer.Encode(QwenChatTemplate.RenderFirstTurn(systemMessage, "What's the weather in Paris?"));
+
+        return NarrowWidenScope<TModel>(() => RunDecodeBenchmark(model, config, promptIds, MaxNewTokens));
+    }
+
+    // ----------------------------------------------------------------------------------
     // RunBenchmark — KV-cache decode throughput
     // ----------------------------------------------------------------------------------
 

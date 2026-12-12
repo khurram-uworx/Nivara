@@ -197,6 +197,8 @@ class Program
         bool adapterSet = false;
         string? mergeAdapterPath = null;
         bool mergeAdapterSet = false;
+        string? ggufPath = null;
+        bool ggufSet = false;
         string? seqArg = null;
         string? warmupArg = null;
         string? itersArg = null;
@@ -436,6 +438,22 @@ class Program
                 mergeAdapterSet = true;
                 i++;
             }
+            else if (args[i] == "--gguf")
+            {
+                if (i + 1 >= args.Length)
+                {
+                    Console.Error.WriteLine("--gguf needs a value (path to a .gguf model file).");
+                    return 1;
+                }
+                ggufPath = args[i + 1];
+                if (string.IsNullOrWhiteSpace(ggufPath))
+                {
+                    Console.Error.WriteLine("--gguf expects a non-empty .gguf path.");
+                    return 1;
+                }
+                ggufSet = true;
+                i++;
+            }
             else if (modelType == "decision" && !engineSet && Decision.IsEngine(args[i]))
             {
                 // The first positional of a 'decision' run names the engine. A token that is not an
@@ -529,6 +547,9 @@ class Program
             Console.WriteLine("  --seed N           Distill: init seed, default 42 (same seed reproduces the run)");
             Console.WriteLine("  (--teacher-examples / --seed / --force are 'qwen distill' only; any other model or mode rejects them)");
             Console.WriteLine("  (--plain / --text / --no-kv-cache are 'qwen' options only; --no-kv-cache is the 'qwen tools' path only)");
+            Console.WriteLine();
+            Console.WriteLine("GGUF options (qwen, CPU only):");
+            Console.WriteLine("  --gguf <path>         Load Qwen weights from a GGUF model file (Q4_K_M/Qwen2.5 GGUF). Reuses HF tokenizer/config from samples/data/qwen2.5-0.5b-instruct (D2). No silent fallback.");
             Console.WriteLine();
             Console.WriteLine("LoRA adapter options (smollm / qwen):");
             Console.WriteLine("  --adapter <path>       Apply a LoRA adapter before inference (canonical .nva, PEFT adapter directory, or .gguf).");
@@ -821,6 +842,35 @@ class Program
         bool layaNative = native && isLaya;
         bool layaNativeCpu = layaNative && !useSilk;
 
+        if (ggufSet)
+        {
+            if (!isQwen)
+            {
+                Console.Error.WriteLine($"--gguf is a 'qwen' option only; got '{got}'.");
+                return 1;
+            }
+            if (syntheticWeights)
+            {
+                Console.Error.WriteLine("--gguf cannot be combined with --synthetic-weights (choose one weight source).");
+                return 1;
+            }
+            if (useSilk)
+            {
+                Console.Error.WriteLine("--gguf with --silk is not implemented yet (CPU GGUF path only; see #1816).");
+                return 1;
+            }
+            if (mode == "distill")
+            {
+                Console.Error.WriteLine("--gguf is not supported for 'qwen distill' yet (distill expects the safetensors teacher path).");
+                return 1;
+            }
+            if (!File.Exists(ggufPath))
+            {
+                Console.Error.WriteLine($"GGUF model file not found: '{ggufPath}'.");
+                return 1;
+            }
+        }
+
         if (adapterSet || mergeAdapterSet)
         {
             if (modelType is not ("smollm" or "qwen"))
@@ -1050,13 +1100,16 @@ class Program
         if (modelType == "embeddinggemma2")
             return RunEmbeddingGemma2(modelDir, useSilk, benchmark, warmup, iterations);
 
-        if (!File.Exists(modelPath))
+        if (!ggufSet)
         {
-            Console.Error.WriteLine($"Model file not found: {modelPath}");
-            return 1;
-        }
+            if (!File.Exists(modelPath))
+            {
+                Console.Error.WriteLine($"Model file not found: {modelPath}");
+                return 1;
+            }
 
-        Console.WriteLine($"Loading weights ({precision}) from {Path.GetFileName(modelPath)}...");
+            Console.WriteLine($"Loading weights ({precision}) from {Path.GetFileName(modelPath)}...");
+        }
 
         // Exactly one dtype is read per run. The F32 map is loaded on first use, so a run that
         // consumes bf16/Half weights never holds a widened duplicate of the same checkpoint.
@@ -1081,7 +1134,7 @@ class Program
         }
 
         Dictionary<string, (BFloat16[] Data, int[] Shape)> tensorsBf16 = null!;
-        if ((bf16 || (native && !layaNative)) && !visionSilkNarrow)
+        if (!ggufSet && (bf16 || (native && !layaNative)) && !visionSilkNarrow)
         {
             var loadSwBf16 = Stopwatch.StartNew();
             tensorsBf16 = SafeTensorsLoader.Read<BFloat16>(modelPath);
@@ -1091,7 +1144,7 @@ class Program
         }
 
         Dictionary<string, (Half[] Data, int[] Shape)> tensorsHalf = null!;
-        if ((fp16 || layaNative) && !visionSilkNarrow)
+        if (!ggufSet && (fp16 || layaNative) && !visionSilkNarrow)
         {
             var loadSwFp16 = Stopwatch.StartNew();
             tensorsHalf = SafeTensorsLoader.Read<Half>(modelPath);
@@ -1302,6 +1355,30 @@ class Program
                 if (fp16) return benchmark ? BenchmarkSmolLM(tensorsHalf, adapterPath, mergeAdapterPath) : RunSmolLM(tensorsHalf, adapterPath, mergeAdapterPath);
                 return benchmark ? BenchmarkSmolLM(F32(), adapterPath, mergeAdapterPath) : RunSmolLM(F32(), adapterPath, mergeAdapterPath);
             case "qwen":
+                if (ggufSet)
+                {
+                    // GGUF CPU path (D2): weights from GGUF, tokenizer/config dir reused from HF model dir.
+                    // Silk+GGUF is rejected by guards above (#1816).
+                    if (mode == "benchmark" || mode == "profile")
+                    {
+                        if (native || bf16)
+                            return plain
+                                ? Qwen.RunPlainBenchmarkFromGguf<float, BFloat16>(ggufPath!, modelDir, adapterPath, mergeAdapterPath)
+                                : Qwen.RunBenchmarkFromGguf<float, BFloat16>(ggufPath!, modelDir, adapterPath, mergeAdapterPath);
+                        return plain
+                            ? Qwen.RunPlainBenchmarkFromGguf<float, float>(ggufPath!, modelDir, adapterPath, mergeAdapterPath)
+                            : Qwen.RunBenchmarkFromGguf<float, float>(ggufPath!, modelDir, adapterPath, mergeAdapterPath);
+                    }
+                    if (plain)
+                    {
+                        if (native || bf16)
+                            return Qwen.RunPlainFromGguf<float, BFloat16>(ggufPath!, modelDir, text, adapterPath, mergeAdapterPath);
+                        return Qwen.RunPlainFromGguf<float, float>(ggufPath!, modelDir, text, adapterPath, mergeAdapterPath);
+                    }
+                    if (native || bf16)
+                        return Qwen.RunToolsFromGguf<float, BFloat16>(ggufPath!, modelDir, useKvCache: !noKvCache, text, adapterPath, mergeAdapterPath);
+                    return Qwen.RunToolsFromGguf<float, float>(ggufPath!, modelDir, useKvCache: !noKvCache, text, adapterPath, mergeAdapterPath);
+                }
                 if (useSilk)
                 {
                     // Native (default) and explicit bf16 both keep BF16 weights on the device and
