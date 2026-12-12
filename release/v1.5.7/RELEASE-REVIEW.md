@@ -46,6 +46,8 @@ Final evidence (`release/v1.5.7/`): `status.txt` = `PASS_COMPOSED`, `benchmark-m
 
 Waiver record (required): owner=release prep (agent, explicit human approval), baseline=`release/v1.5.5`, waived=`pytorch-refs` (python not on PATH; not present in baseline), carried=`incident-1m-nivara`,`incident-1m-polars` (1M dataset/polars env not available on this machine), partial=`inference-cpu/silk/blas` missing distilbert_sst only (model weights missing). Justification: env/prereq blockers only; no code regression indicated. Confirmation: no numbers fabricated, no cross-session/cross-machine ratios computed.
 
+**Post-release evidence promotion (2026-12-12, same v1.5.7 shipped code):** fresh sequential numbers promoted from `release/vCurrent/` to `release/v1.5.7/` (per maintainer direction; 1.5.7 already tagged/published, numbers apply to same code). Added fresh: `pytorch-minilm.txt`, `pytorch-distilbert.txt`, `pytorch-modernbert.txt`, `pytorch-smollm-f32.txt`, `pytorch-smollm-bf16.txt`, `nivaraincident-1m-nivara.txt`, `nivaraincident-1m-polars.txt`, and distilbert_sst captures (`nivarainference-sst-cpu/silk/blas.txt`). Manifest updated to FRESH for these legs. `release/vCurrent/` cleaned.
+
 ### 6. CI / local verification during prep
 
 - `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore` - **passed**.
