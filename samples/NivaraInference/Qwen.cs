@@ -1599,6 +1599,87 @@ public static class Qwen
         return result;
     }
 
+    public static int RunPlainSilkFromGguf(
+        string ggufPath,
+        string modelDir,
+        string? userText,
+        SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
+        int flashDecodeKvChunkSize = 256)
+    {
+        Console.WriteLine("=== Qwen2.5 GGUF: plain chat (no tools) -- Silk ===");
+        Console.WriteLine($"FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
+        var (ggufConfig, _) = Nivara.AI.GgufQwenModelReader.Load(ggufPath);
+        var config = ToLlamaConfig(ggufConfig);
+        var (_, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
+        var prompt = QwenChatTemplate.RenderPlain(userText ?? PlainPrompt);
+        var promptIds = tokenizer.Encode(prompt).ToList();
+        Console.WriteLine($"Prompt ({promptIds.Count} tokens): {prompt.Replace("\n", "\\n")}");
+
+        var buildSw = System.Diagnostics.Stopwatch.StartNew();
+        using var session = SilkQwenSession.OpenGgufQ4K(ToSilkConfig(config), ggufPath, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        buildSw.Stop();
+        Console.WriteLine($"Device: {session.DeviceDescription}  Model build: {buildSw.ElapsedMilliseconds} ms");
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var ids = GenerateSilk(session, config, promptIds, MaxNewTokens, useKvCache: true);
+        sw.Stop();
+        Console.WriteLine();
+        Console.WriteLine($"Assistant: {tokenizer.Decode(ids)}");
+        Console.WriteLine($"{ids.Count} tokens in {sw.Elapsed.TotalSeconds:F1}s");
+        return 0;
+    }
+
+    public static int RunToolsSilkFromGguf(
+        string ggufPath,
+        string modelDir,
+        bool useKvCache,
+        string? userText,
+        SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
+        int flashDecodeKvChunkSize = 256)
+    {
+        // Tool-loop path on Silk GGUF uses the same plain generation path for now.
+        Console.WriteLine("[note] GGUF+Silk tool loop currently uses plain generation path.");
+        return RunPlainSilkFromGguf(ggufPath, modelDir, userText, flashDecodeMode, flashDecodeKvChunkSize);
+    }
+
+    public static int RunBenchmarkSilkFromGguf(
+        string ggufPath,
+        string modelDir,
+        SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
+        int flashDecodeKvChunkSize = 256)
+    {
+        Console.WriteLine("=== Qwen2.5 GGUF: KV-cache decode benchmark -- Silk ===");
+        Console.WriteLine($"FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
+        var (ggufConfig, _) = Nivara.AI.GgufQwenModelReader.Load(ggufPath);
+        var config = ToLlamaConfig(ggufConfig);
+        var (_, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
+        var prompt = QwenChatTemplate.RenderPlain(PlainPrompt);
+        var promptIds = tokenizer.Encode(prompt).ToList();
+
+        var buildSw = System.Diagnostics.Stopwatch.StartNew();
+        using var session = SilkQwenSession.OpenGgufQ4K(ToSilkConfig(config), ggufPath, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        buildSw.Stop();
+        Console.WriteLine($"Device: {session.DeviceDescription}  Model build: {buildSw.ElapsedMilliseconds} ms");
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var ids = GenerateSilk(session, config, promptIds, MaxNewTokens, useKvCache: true);
+        sw.Stop();
+        double decodeMs = sw.Elapsed.TotalMilliseconds;
+        Console.WriteLine($"Generated {ids.Count} tokens in {sw.Elapsed.TotalSeconds:F2}s ({(ids.Count / Math.Max(sw.Elapsed.TotalSeconds, 1e-9)):F2} tok/s)");
+        Console.WriteLine($"Assistant: {tokenizer.Decode(ids)}");
+        return 0;
+    }
+
+    public static int RunPlainBenchmarkSilkFromGguf(
+        string ggufPath,
+        string modelDir,
+        string? userText,
+        SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
+        int flashDecodeKvChunkSize = 256)
+    {
+        return RunBenchmarkSilkFromGguf(ggufPath, modelDir, flashDecodeMode, flashDecodeKvChunkSize);
+    }
+
     static void CompareLogitsFixture(string logitsPath, float[] csLogits)
     {
         var raw = File.ReadAllBytes(logitsPath);

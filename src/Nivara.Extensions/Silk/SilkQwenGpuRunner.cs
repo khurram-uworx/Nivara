@@ -254,6 +254,14 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             flashPartialSum = new SilkRuntime.SilkBuffer();
             flashPartialAccv = new SilkRuntime.SilkBuffer();
             q4kRawBuffers = null;
+
+            argmaxGroups = (vocabSize + 255) / 256;
+            partialArgmaxIdx = runtime.Allocate(argmaxGroups);
+            partialArgmaxVal = runtime.Allocate(argmaxGroups);
+            loraRank = 0;
+            loraScale = 1f;
+            loraTmpBuf = 0;
+            loraOutBuf = 0;
         }
         catch
         {

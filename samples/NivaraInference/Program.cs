@@ -854,11 +854,6 @@ class Program
                 Console.Error.WriteLine("--gguf cannot be combined with --synthetic-weights (choose one weight source).");
                 return 1;
             }
-            if (useSilk)
-            {
-                Console.Error.WriteLine("--gguf with --silk is not supported yet (native Q4_K Silk kernels pending #1816; GGUF CPU path is available).");
-                return 1;
-            }
             if (mode == "distill")
             {
                 Console.Error.WriteLine("--gguf is not supported for 'qwen distill' yet (distill expects the safetensors teacher path).");
@@ -1357,8 +1352,22 @@ class Program
             case "qwen":
                 if (ggufSet)
                 {
-                    // GGUF CPU path (D2): weights from GGUF, tokenizer/config dir reused from HF model dir.
-                    // Silk+GGUF is rejected by guards above (#1816).
+                    // GGUF path (D2): weights from GGUF, tokenizer/config dir reused from HF model dir.
+                    if (useSilk)
+                    {
+                        if (adapterPath is not null || mergeAdapterPath is not null)
+                        {
+                            Console.Error.WriteLine("--adapter/--merge-adapter are not supported for GGUF+Silk yet.");
+                            return 1;
+                        }
+                        if (mode == "benchmark" || mode == "profile")
+                            return plain
+                                ? Qwen.RunPlainBenchmarkSilkFromGguf(ggufPath!, modelDir, text, flashDecodeMode, flashDecodeKvChunkSize)
+                                : Qwen.RunBenchmarkSilkFromGguf(ggufPath!, modelDir, flashDecodeMode, flashDecodeKvChunkSize);
+                        if (plain)
+                            return Qwen.RunPlainSilkFromGguf(ggufPath!, modelDir, text, flashDecodeMode, flashDecodeKvChunkSize);
+                        return Qwen.RunToolsSilkFromGguf(ggufPath!, modelDir, useKvCache: !noKvCache, text, flashDecodeMode, flashDecodeKvChunkSize);
+                    }
                     if (mode == "benchmark" || mode == "profile")
                     {
                         if (native || bf16)

@@ -1184,18 +1184,10 @@ public class InferenceCliArgumentTests
     }
 
     [Test]
-    public void Gguf_WithSilk_Rejected()
+    public void Gguf_WithSilk_MissingFile_RejectedByFileGuard()
     {
-        string path = Path.GetTempFileName();
-        try
-        {
-            AssertRejected(Run("qwen", "--silk", "--gguf", path),
-                "--gguf with --silk is not supported yet (native Q4_K Silk kernels pending #1816; GGUF CPU path is available).");
-        }
-        finally
-        {
-            File.Delete(path);
-        }
+        AssertRejected(Run("qwen", "--silk", "--gguf", "Z:/definitely-missing-qwen.gguf"),
+            "GGUF model file not found: 'Z:/definitely-missing-qwen.gguf'.");
     }
 
     [Test]
