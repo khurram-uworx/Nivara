@@ -174,4 +174,148 @@ public class GgufQwenModelReaderTests
         for (int i = 0; i < values.Length; i++) BitConverter.GetBytes(values[i]).CopyTo(bytes, i * 4);
         return bytes;
     }
+
+    [Test]
+    public void Load_TinyQwen2Gguf_ConstructsCpuModelAndRunsForward()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"nivara-gguf-smoke-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var path = Path.Combine(dir, "tiny-qwen.gguf");
+            WriteTinyQwen2ModelGguf(path);
+
+            var (config, tensors) = GgufQwenModelReader.Load(path);
+
+            Assert.That(config.HiddenSize, Is.EqualTo(8));
+            Assert.That(config.NumHiddenLayers, Is.EqualTo(1));
+            Assert.That(config.NumAttentionHeads, Is.EqualTo(2));
+            Assert.That(config.NumKeyValueHeads, Is.EqualTo(2));
+            Assert.That(config.IntermediateSize, Is.EqualTo(16));
+            Assert.That(config.VocabSize, Is.EqualTo(16));
+            Assert.That(config.TieWordEmbeddings, Is.True);
+            Assert.That(config.AttentionBias, Is.True);
+            Assert.That(tensors.ContainsKey("model.layers.0.self_attn.q_proj.weight"), Is.True);
+
+            var llamaConfig = new Nivara.Samples.LlamaConfig
+            {
+                HiddenSize = config.HiddenSize,
+                NumHiddenLayers = config.NumHiddenLayers,
+                NumAttentionHeads = config.NumAttentionHeads,
+                NumKeyValueHeads = config.NumKeyValueHeads,
+                IntermediateSize = config.IntermediateSize,
+                VocabSize = config.VocabSize,
+                MaxPositionEmbeddings = config.MaxPositionEmbeddings,
+                RmsNormEps = config.RmsNormEps,
+                RopeTheta = config.RopeTheta,
+                TieWordEmbeddings = config.TieWordEmbeddings,
+                AttentionBias = config.AttentionBias,
+                BosTokenId = config.BosTokenId,
+                EosTokenId = config.EosTokenId,
+                PadTokenId = config.PadTokenId,
+            };
+
+            var model = Nivara.Samples.LlamaLoader.Load<float, float>(llamaConfig, tensors, requiresGrad: false);
+            var logits = model.Forward([1, 2, 3]);
+            Assert.That(logits.Shape[0], Is.EqualTo(3));
+            Assert.That(logits.Shape[1], Is.EqualTo(llamaConfig.VocabSize));
+        }
+        finally
+        {
+            try { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Test]
+    public void Load_RealLockedQwen25Gguf_WhenPresent_LoadsMetadataAndMappedTensors()
+    {
+        var path = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            ".ollama", "models", "blobs",
+            "sha256-c5396e06af294bd101b30dce59131a76d2b773e76950acc870eda801d3ab0515");
+        if (!File.Exists(path))
+            Assert.Ignore($"Locked GGUF artifact not present at '{path}'.");
+
+        var (config, tensors) = GgufQwenModelReader.Load(path);
+
+        Assert.That(config.HiddenSize, Is.EqualTo(896));
+        Assert.That(config.NumHiddenLayers, Is.EqualTo(24));
+        Assert.That(config.NumAttentionHeads, Is.EqualTo(14));
+        Assert.That(config.NumKeyValueHeads, Is.EqualTo(2));
+        Assert.That(config.IntermediateSize, Is.EqualTo(4864));
+        Assert.That(config.VocabSize, Is.EqualTo(151936));
+        Assert.That(config.AttentionBias, Is.True);
+        Assert.That(config.TieWordEmbeddings, Is.True);
+        Assert.That(tensors.Count, Is.EqualTo(290));
+        Assert.That(tensors.ContainsKey("model.embed_tokens.weight"), Is.True);
+        Assert.That(tensors.ContainsKey("model.norm.weight"), Is.True);
+        Assert.That(tensors.ContainsKey("model.layers.0.self_attn.q_proj.bias"), Is.True);
+    }
+
+    static void WriteTinyQwen2ModelGguf(string path)
+    {
+        // Tiny qwen2 model: hidden=8, heads=2, kv=2, layers=1, intermediate=16, vocab=16, ctx=32
+        using var stream = File.Create(path);
+        using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: false);
+        writer.Write(0x46554747u);
+        writer.Write(3u);
+        // tensors: embed + norm + 9 layer tensors (q,k,v,o,gate,up,down,attn_norm,ffn_norm) + 3 biases = 14
+        writer.Write((ulong)14);
+        writer.Write((ulong)9); // kv
+
+        void WString(string s) { var b = System.Text.Encoding.UTF8.GetBytes(s); writer.Write((ulong)b.Length); writer.Write(b); }
+        void WkvString(string k, string v) { WString(k); writer.Write((uint)GgufValueType.String); WString(v); }
+        void WkvU32(string k, uint v) { WString(k); writer.Write((uint)GgufValueType.Uint32); writer.Write(v); }
+        void WkvF32(string k, float v) { WString(k); writer.Write((uint)GgufValueType.Float32); writer.Write(v); }
+
+        WkvString("general.architecture", "qwen2");
+        WkvU32("qwen2.embedding_length", 8);
+        WkvU32("qwen2.block_count", 1);
+        WkvU32("qwen2.attention.head_count", 2);
+        WkvU32("qwen2.attention.head_count_kv", 2);
+        WkvU32("qwen2.feed_forward_length", 16);
+        WkvU32("qwen2.context_length", 32);
+        WkvF32("qwen2.attention.layer_norm_rms_epsilon", 1e-6f);
+        WkvF32("qwen2.rope.freq_base", 10000f);
+
+        var tensors = new List<(string Name, ulong[] Dims, float[] Values)>();
+        void Add(string name, ulong[] dims, int count)
+        {
+            var v = new float[count];
+            for (int i = 0; i < count; i++) v[i] = (i % 7 - 3) * 0.01f;
+            tensors.Add((name, dims, v));
+        }
+
+        Add("token_embd.weight", [8ul, 16ul], 16 * 8);
+        Add("blk.0.attn_norm.weight", [8ul], 8);
+        Add("blk.0.attn_q.weight", [8ul, 8ul], 8 * 8);
+        Add("blk.0.attn_k.weight", [8ul, 8ul], 8 * 8);
+        Add("blk.0.attn_v.weight", [8ul, 8ul], 8 * 8);
+        Add("blk.0.attn_output.weight", [8ul, 8ul], 8 * 8);
+        Add("blk.0.attn_q.bias", [8ul], 8);
+        Add("blk.0.attn_k.bias", [8ul], 8);
+        Add("blk.0.attn_v.bias", [8ul], 8);
+        Add("blk.0.ffn_norm.weight", [8ul], 8);
+        Add("blk.0.ffn_gate.weight", [8ul, 16ul], 16 * 8);
+        Add("blk.0.ffn_up.weight", [8ul, 16ul], 16 * 8);
+        Add("blk.0.ffn_down.weight", [16ul, 8ul], 8 * 16);
+        Add("output_norm.weight", [8ul], 8);
+
+        ulong offset = 0;
+        foreach (var t in tensors)
+        {
+            WString(t.Name);
+            writer.Write((uint)t.Dims.Length);
+            foreach (var d in t.Dims) writer.Write(d);
+            writer.Write((uint)GgmlType.F32);
+            writer.Write(offset);
+            offset += (ulong)(t.Values.Length * 4);
+        }
+
+        var dataStart = GgufReader.AlignUp((ulong)stream.Position, 32);
+        while ((ulong)stream.Position < dataStart) writer.Write((byte)0);
+        foreach (var t in tensors)
+            foreach (var v in t.Values)
+                writer.Write(v);
+    }
 }

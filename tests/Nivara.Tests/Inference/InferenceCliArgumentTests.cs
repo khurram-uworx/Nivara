@@ -1148,4 +1148,69 @@ public class InferenceCliArgumentTests
         });
     }
 
+    [Test]
+    public void Gguf_NonQwenModel_Rejected() =>
+        AssertRejected(Run("smollm", "--gguf", "missing.gguf"),
+            "--gguf is a 'qwen' option only; got 'smollm'.");
+
+    [Test]
+    public void Gguf_MissingValue_Rejected() =>
+        AssertRejected(Run("qwen", "--gguf"),
+            "--gguf needs a value (path to a .gguf model file).");
+
+    [Test]
+    public void Gguf_EmptyValue_Rejected() =>
+        AssertRejected(Run("qwen", "--gguf", "   "),
+            "--gguf expects a non-empty .gguf path.");
+
+    [Test]
+    public void Gguf_MissingFile_Rejected() =>
+        AssertRejected(Run("qwen", "--gguf", "no-such-model.gguf"),
+            "GGUF model file not found: 'no-such-model.gguf'.");
+
+    [Test]
+    public void Gguf_WithSyntheticWeights_Rejected()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            AssertRejected(Run("qwen", "--gguf", path, "--synthetic-weights"),
+                "--gguf cannot be combined with --synthetic-weights (choose one weight source).");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Test]
+    public void Gguf_WithSilk_Rejected()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            AssertRejected(Run("qwen", "--silk", "--gguf", path),
+                "--gguf with --silk is not implemented yet (CPU GGUF path only; see #1816).");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Test]
+    public void Gguf_DistillMode_Rejected()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            AssertRejected(Run("qwen", "distill", "--gguf", path),
+                "--gguf is not supported for 'qwen distill' yet (distill expects the safetensors teacher path).");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
 }
