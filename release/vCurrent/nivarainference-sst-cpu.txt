@@ -1,0 +1,23 @@
+=== Nivara HuggingFace Inference ===
+
+Loading weights (f32) from model.safetensors...
+  SafeTensors parse (F32): 187 ms (104 tensors)
+
+=== DistilBERT SST-2 Benchmark ===
+Device: CPU (.NET 11.0.1)  Precision: F32
+
+Model build: 790 ms
+Parameters: 66,955,010
+Weights: 255.4 MB
+
+Input text length: 26 words
+Input tokens: 128
+
+Warmup (3 passes)...
+Benchmarking (10 passes)...
+  Average: 166.4 ms
+  Min:     163 ms
+  Max:     171 ms
+
+Last pass sentiment: NEGATIVE (99.3%)
+

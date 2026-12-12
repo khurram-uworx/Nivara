@@ -1,0 +1,22 @@
+=== Nivara HuggingFace Inference ===
+
+Loading weights (f32) from model.safetensors...
+  SafeTensors parse (F32): 183 ms (104 tensors)
+
+=== DistilBERT SST-2 Silk Benchmark (F32) ===
+Device: Intel(R) Graphics | OpenCL driver 32.0.101.8991 | Intel(R) Corporation
+Model build: 476 ms
+Parameters: 66,955,010
+Weights: 255.4 MB (F32)
+
+Input text length: 26 words
+Input tokens: 128
+
+Warmup (3 passes)...
+Benchmarking (10 passes)...
+  Average: 35.8 ms
+  Min:     34 ms
+  Max:     38 ms
+
+Last pass sentiment: NEGATIVE (99.3%)
+

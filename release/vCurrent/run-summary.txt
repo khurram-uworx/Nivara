@@ -1,0 +1,22 @@
+Nivara benchmark run summary
+version=Current
+started_utc=Sat 12/12/2026 15:09:05.04
+machine=THINKPAD
+processor=Intel64 Family 6 Model 197 Stepping 2, GenuineIntel
+repo_root=E:\khurram-uworx\Nivara
+out_dir=release\vCurrent
+profile=full
+only_missing=0
+legs_filter=incident-1m-nivara
+skip_legs=
+allow_missing_legs=
+
+
+leg=incident-1m-nivara class=applicable allowed_missing=0
+cmd=incident-1m-nivara line=dotnet run --project samples\NivaraIncident -c Release -- analyze --benchmark --dataset samples\data\benchmark-1m --scenario A
+cmd=incident-1m-nivara rc=1
+result=FAIL rc=1
+
+totals: passed=0 failed=1 skipped=0 allowed=0 ran=1
+finished_utc=Sat 12/12/2026 15:09:05.81
+overall=FAIL
