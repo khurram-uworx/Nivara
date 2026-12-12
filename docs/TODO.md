@@ -12,17 +12,13 @@ Plan: `docs/plan/QWEN-Q4KM.md` (D1 native Q4_K dequant-in-kernel, D3 support ten
 - Q4_K reference layout confirmed in `GgufTensorDecoder.DequantizeQ4_K` / `ReadQ4KScalesMins` (`src/Nivara.Extensions/AI/GgufTensorDecoder.cs:185+`): GGUF block_q4_K = 256 values / 144 bytes; fp16 d (0-1), fp16 dmin (2-3), 12-byte packed scales/mins sc[8]/m[8] (4-15), 128-byte qs (16-143) = 4 chunks*32 bytes, each chunk => 2 subblocks (low/high nibbles) = 8 subblocks*32 values. Dequant: `val = (d * sc[sb]) * qnibble - (dmin * m[sb])`.
 - **Real artifact inspection (locked Qwen2.5 0.5B Q4_K_M GGUF, 290 tensors):** types present Q4_K(12)=type12, Q5_0(132)=type6, Q6_K(12)=type14, Q8_0(13)=type8, F32(121)=type0. Role mapping: `attn_q/k/v/o` and `ffn_gate/up` are Q5_0; `ffn_down` is mixed Q6_K/Q4_K (12 Q4_K, 12 Q6_K); `token_embd.weight` is Q8_0; some `attn_v` are Q8_0; norms/biases F32; no `output.weight` (tied embeddings). Only 12 tensors are Q4_K.
 
-## Decision / red flag (needs human confirmation before implementation)
+## Decision / red flag (RESOLVED by human)
 
-**Scope mismatch:** issue #1816 acceptance says "Qwen Silk cached decode runs end-to-end using Q4_K kernels" and "profiling shows Q4_K GEMV kernels on the decode hot path". The locked Q4_K_M artifact contains only 12 Q4_K tensors (some `ffn_down` only); most hot-path projections are Q5_0 and embeddings/LM head are Q8_0. D3 requires supporting tensor types actually present in the selected artifact; D5 forbids silent fallback.
+Human chose **Option 2**: expand #1816 to also implement native Q5_0/Q6_K/Q8_0 kernels now.
 
-**Proposed resolution (default unless human overrides):**
-- Implement native Q4_K decode GEMV kernels and wire them for tensors whose GGUF type is Q4_K (real native dequant-in-kernel, no fallback for Q4K tensors). This satisfies D1 for Q4K.
-- Make the GGUF Silk runner runnable end-to-end for the real mixed Q4_K_M artifact by handling all present types explicitly: Q4_K native; Q8_0/Q5_0/Q6_K dequantized to F32 at load time (explicit, one-time load cost) and executed via existing F32 decode path; F32 uploaded directly. No silent fallback — non-Q4K quantized types are explicitly dequantized because no native kernel exists for them yet (not a Q4K perf-path fallback).
-- Mark Q5_0/Q6_K/Q8_0 native-kernel support as follow-up issues (created immediately) so the hot path can become fully native later.
-- Acceptance interpreted as: Q4_K kernels exist, are correct vs CPU reference, are used on the decode hot path for Q4_K tensors, and cached decode runs end-to-end for the real Q4_K_M artifact.
+Scope mismatch (recorded): locked Q4_K_M artifact is mixed (Q4_K 12, Q5_0 132, Q6_K 12, Q8_0 13, F32 121). Q5_0 dominates hot-path projections (q/k/v/o/gate/up); Q8_0 includes token_embd (tied LM head) and some attn_v; Q4_K/Q6_K appear on ffn_down. Therefore end-to-end native decode requires kernels for all present quant types.
 
-**Alternative B (larger, riskier):** implement native kernels for Q5_0/Q6_K/Q8_0 too in this same issue. Higher scope/risk; may delay #1816.
+Resolution: implement native decode GEMV kernels for Q4_K, Q5_0, Q6_K, Q8_0 and wire per-tensor by GGUF type. No silent fallback to dequantized F32/BF16 on the quantized perf path. F32 tensors (norms/biases) remain F32.
 
 ## Planned changes (assuming proposed resolution)
 
