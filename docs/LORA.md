@@ -280,6 +280,45 @@ Export writes `inference_mode=true`, `use_rslora=false`, `revision=null`, `lora_
 Unsupported/out of scope: `.bin` weights, non-Llama key layouts, bias/modules-to-save, rank-pattern/adapter
 composition features, and NivaraInference adapter CLI flags.
 
+## GGUF LoRA adapter interop
+
+Nivara can import (and export) LoRA adapters stored as a GGUF file using the Llama-family tensor naming
+(`blk.{L}.attn_q.weight.lora_{a|b}`, `k`/`v`/`o`/`gate`/`up`/`down`) through
+`Nivara.AI.GgufLoraAdapterIO`.
+
+**Supported tensor dtypes (`GgufLoraWeightDType`):**
+
+- `Float32` (default), `Float16`, `BFloat16` - the same lossless/lossy behaviour as PEFT export.
+- `Q4_0` and `Q8_0` - GGUF-native block quantization with a 32-element block and an fp16 block scale
+  (18 bytes/block for Q4_0, 34 bytes/block for Q8_0). These are lossy: import dequantizes blocks to
+  float32 in the canonical artifact, and export quantizes float32 weights with the ggml reference
+  quantizers, so a save/load cycle only round-trips exactly when the source values are representable
+  in the format.
+
+**Orientation and metadata:**
+
+- GGUF A is logical `[r, in]` and GGUF B is `[out, r]`, matching PEFT. Import transposes both to Nivara's
+  `A = [in, r]`, `B = [r, out]`; export transposes back.
+- Import validates `general.type=adapter`, `adapter.type=lora`, `adapter.lora.alpha`, and reads
+  `general.architecture` (plus `nivara.base_model_id` when present) into manifest metadata.
+
+**Block-alignment constraint (quantized dtypes only):**
+
+- Both adapter dimensions along `ne0` must be multiples of 32: `inFeatures` for `lora_a` and `rank` for
+  `lora_b`. In practice this means a quantized GGUF adapter needs `inFeatures` and `rank` divisible by 32
+  (16 is rejected, 32/64/... is accepted).
+- The rejection is explicit on both paths: export names the offending matrix and layer/target, and import
+  reports `ne0` versus the block size.
+
+**Supported subset (fail-fast):**
+
+- Only 2D q/k/v/o/gate/up/down LoRA tensor pairs. Token-embedding, norm, unknown, or unpaired tensors are
+  rejected (no silent partial load).
+- Other quantized types (`Q4_1`, `Q5_*`, `Q8_1`, K-quants, IQ-quants, ...) are rejected with a message
+  naming the type and the supported set.
+- Missing/invalid metadata, rank or shape mismatches, and truncated/out-of-bounds tensor payloads are
+  rejected.
+
 ## Parity, evidence, and guardrails
 
 ### Parity matrix

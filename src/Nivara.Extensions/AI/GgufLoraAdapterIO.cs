@@ -16,6 +16,9 @@ namespace Nivara.AI;
 /// <para>GGUF tensor shapes follow ggml ne layout (lora_a ne=[in,rank], lora_b ne=[rank,out], logical
 /// [rank,in]/[out,rank]) and are transposed on import to Nivara layout A [in,rank], B [rank,out] (same
 /// transpose rule as PEFT).</para>
+/// <para>Tensor dtypes: F32/F16/BF16 and the GGUF block-quantized Q4_0/Q8_0 (32-element blocks, fp16 block
+/// scale; import dequantizes, export quantizes). Quantized tensors require both ne0 dimensions to be
+/// multiples of 32.</para>
 /// <para>Unsupported cases fail loudly: other quantized tensor types (Q4_1/Q5_*/Q6_K/…), token-embedding/norm/unknown
 /// tensors, missing/invalid metadata, shape mismatches, or non-little-endian files.</para>
 /// </remarks>
