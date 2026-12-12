@@ -1190,7 +1190,7 @@ public class InferenceCliArgumentTests
         try
         {
             AssertRejected(Run("qwen", "--silk", "--gguf", path),
-                "--gguf with --silk is not implemented yet (CPU GGUF path only; see #1816).");
+                "--gguf with --silk is not supported yet (native Q4_K Silk kernels pending #1816; GGUF CPU path is available).");
         }
         finally
         {

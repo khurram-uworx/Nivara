@@ -43,6 +43,32 @@ internal static class GgufQwenModelReader
         return (config, tensors);
     }
 
+    internal static (GgufLlamaModelConfig Config, Dictionary<string, (GgufTensorInfo Info, byte[] RawBytes, int[] Shape)> Tensors) LoadRawMapped(string ggufPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ggufPath);
+        if (!File.Exists(ggufPath))
+            throw new FileNotFoundException($"GGUF model file not found: {ggufPath}", ggufPath);
+
+        using var stream = File.OpenRead(ggufPath);
+        using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: false);
+        var container = GgufReader.ReadContainer(reader, ggufPath);
+
+        var result = new Dictionary<string, (GgufTensorInfo Info, byte[] RawBytes, int[] Shape)>(StringComparer.Ordinal);
+        var shapeOnly = new Dictionary<string, (float[] Data, int[] Shape)>(StringComparer.Ordinal);
+        foreach (var info in container.TensorInfos)
+        {
+            string mappedName = MapTensorName(info.Name, ggufPath);
+            long byteCount = GgufTensorDecoder.GetTensorByteLength(info, ggufPath);
+            var bytes = GgufReader.ReadTensorBytes(reader, info, container.DataStart, ggufPath, byteCount);
+            var shape = GgufTensorDecoder.ToLogicalShape(info);
+            result[mappedName] = (info, bytes, shape);
+            shapeOnly[mappedName] = (Array.Empty<float>(), shape);
+        }
+
+        var config = BuildConfig(container, shapeOnly, ggufPath);
+        return (config, result);
+    }
+
     internal static Dictionary<string, (float[] Data, int[] Shape)> ReadAndMapTensors(
         BinaryReader reader,
         GgufContainer container,

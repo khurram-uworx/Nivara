@@ -38,6 +38,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     nint tokEmbInt4Scale;
     int tokEmbInt4NumBlocks;
     readonly bool int4Weights;
+    readonly bool q4kWeights;
+    readonly Dictionary<string, (nint Buffer, long ByteLength)>? q4kRawBuffers;
     readonly nint finalNormW;
     readonly LayerWeights[] layers;
 
@@ -138,6 +140,126 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     bool disposed;
 
     /// <summary>
+    /// Initializes a new instance of the <see cref="SilkQwenGpuRunner"/> class for native GGUF Q4_K weights.
+    /// </summary>
+    /// <remarks>
+    /// Stores native Q4_K super-block bytes on device (no dequant-to-F32 requantization). Mixed GGUF artifacts are supported:
+    /// Q4_K tensors are stored native; F32 tensors are uploaded as F32; other quantized tensor types are dequantized to F32 for upload
+    /// (explicit mixed-artifact support, not native Q4_K execution). Execution kernels for Q4_K land in #1816.
+    /// </remarks>
+    internal SilkQwenGpuRunner(
+        SilkRuntime runtime,
+        QwenSilkConfig config,
+        Dictionary<string, (Nivara.AI.GgufTensorInfo Info, byte[] RawBytes, int[] Shape)> tensors,
+        string sourcePath,
+        SilkWeightQuantization quantization,
+        SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
+        int flashDecodeKvChunkSize = 256)
+    {
+        ArgumentNullException.ThrowIfNull(runtime);
+        ArgumentNullException.ThrowIfNull(config);
+        ArgumentNullException.ThrowIfNull(tensors);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
+
+        this.runtime = runtime;
+        this.config = config;
+        this.flashDecodeMode = flashDecodeMode;
+        this.flashDecodeKvChunkSize = flashDecodeKvChunkSize;
+        int8Weights = false;
+        int4Weights = false;
+        q4kWeights = quantization == SilkWeightQuantization.Q4K;
+        if (!q4kWeights)
+            throw new NotSupportedException($"GGUF raw-tensor constructor requires {nameof(SilkWeightQuantization.Q4K)} quantization. Got '{quantization}'.");
+        this.bf16Weights = false;
+
+        hiddenDim = config.HiddenSize;
+        intermediateDim = config.IntermediateSize;
+        numHeads = config.NumAttentionHeads;
+        numKvHeads = config.NumKeyValueHeads;
+        headDim = hiddenDim / numHeads;
+        qDim = numHeads * headDim;
+        kvDim = numKvHeads * headDim;
+        eps = config.RmsNormEps;
+        scale = 1f / MathF.Sqrt(headDim);
+        maxPos = config.MaxPositionEmbeddings;
+        ropeTheta = config.RopeTheta;
+        seqCap = maxPos;
+        vocabSize = config.VocabSize;
+
+        var buffers = new Dictionary<string, (nint Buffer, long ByteLength)>(StringComparer.Ordinal);
+        try
+        {
+            foreach (var (name, tensor) in tensors)
+            {
+                var info = tensor.Info;
+                if (info.Type == Nivara.AI.GgmlType.Q4_K)
+                {
+                    long expected = Nivara.AI.GgufTensorDecoder.GetTensorByteLength(info, sourcePath);
+                    if (tensor.RawBytes.LongLength != expected)
+                        throw new InvalidOperationException($"GGUF tensor '{name}' in '{sourcePath}' has raw byte length {tensor.RawBytes.LongLength} but expected {expected} for Q4_K.");
+                    nint buf = runtime.AllocateBytes((ulong)tensor.RawBytes.Length);
+                    runtime.Upload(buf, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(tensor.RawBytes.AsSpan()));
+                    buffers[name] = (buf, tensor.RawBytes.LongLength);
+                }
+                else if (info.Type == Nivara.AI.GgmlType.F32)
+                {
+                    if (tensor.RawBytes.Length % sizeof(float) != 0)
+                        throw new InvalidOperationException($"GGUF tensor '{name}' in '{sourcePath}' has invalid F32 byte length {tensor.RawBytes.Length}.");
+                    var floats = new float[tensor.RawBytes.Length / sizeof(float)];
+                    System.Buffer.BlockCopy(tensor.RawBytes, 0, floats, 0, tensor.RawBytes.Length);
+                    nint buf = runtime.Allocate(floats.Length);
+                    runtime.Upload(buf, floats);
+                    buffers[name] = (buf, tensor.RawBytes.LongLength);
+                }
+                else
+                {
+                    // Mixed artifact support (D3/Q4_K_M): non-Q4_K quantized tensors are dequantized to F32 for upload.
+                    // This keeps Q4_K native while making mixed artifacts constructible.
+                    var decoded = Nivara.AI.GgufTensorDecoder.Decode(info, tensor.RawBytes, sourcePath);
+                    nint buf = runtime.Allocate(decoded.Data.Length);
+                    runtime.Upload(buf, decoded.Data);
+                    buffers[name] = (buf, (long)decoded.Data.Length * sizeof(float));
+                }
+            }
+        }
+        catch
+        {
+            foreach (var b in buffers.Values)
+            {
+                try { runtime.Release(b.Buffer); } catch { }
+            }
+            throw;
+        }
+
+        q4kRawBuffers = buffers;
+        // Buffers are stored for #1816 kernel wiring. Execution is explicitly guarded.
+        tokEmb = 0;
+        tokEmbTransposed = 0;
+        tokEmbInt8 = 0;
+        tokEmbInt8Scale = 0;
+        tokEmbInt8NumBlocks = 0;
+        tokEmbInt4 = 0;
+        tokEmbInt4Scale = 0;
+        tokEmbInt4NumBlocks = 0;
+        finalNormW = 0;
+        layers = Array.Empty<LayerWeights>();
+        rotary = new RotaryEmbedding<float>(headDim, maxPos, ropeTheta);
+        kCache = Array.Empty<nint>();
+        vCache = Array.Empty<nint>();
+    }
+
+    internal static SilkQwenGpuRunner FromGgufQ4K(
+        SilkRuntime runtime,
+        QwenSilkConfig config,
+        string ggufPath,
+        SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
+        int flashDecodeKvChunkSize = 256)
+    {
+        var (_, tensors) = Nivara.AI.GgufQwenModelReader.LoadRawMapped(ggufPath);
+        return new SilkQwenGpuRunner(runtime, config, tensors, ggufPath, SilkWeightQuantization.Q4K, flashDecodeMode, flashDecodeKvChunkSize);
+    }
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="SilkQwenGpuRunner"/> class.
     /// </summary>
     public SilkQwenGpuRunner(
@@ -174,9 +296,11 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             throw new ArgumentOutOfRangeException(nameof(flashDecodeMode), flashDecodeMode, "Unsupported flash-decode mode.");
         int8Weights = quantization == SilkWeightQuantization.Int8Block32;
         int4Weights = quantization == SilkWeightQuantization.Int4Block32;
-        if (quantization != SilkWeightQuantization.None && !int8Weights && !int4Weights)
+        q4kWeights = quantization == SilkWeightQuantization.Q4K;
+        if (quantization != SilkWeightQuantization.None && !int8Weights && !int4Weights && !q4kWeights)
             throw new NotSupportedException($"Quantization '{quantization}' is not supported by SilkQwenGpuRunner yet.");
-        this.bf16Weights = false && !int8Weights && !int4Weights;
+        this.bf16Weights = false && !int8Weights && !int4Weights && !q4kWeights;
+        q4kRawBuffers = null;
         hiddenDim = config.HiddenSize;
         intermediateDim = config.IntermediateSize;
         numHeads = config.NumAttentionHeads;
@@ -249,6 +373,12 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
     public string DeviceDescription => runtime.DeviceDescription;
 
+    void ThrowIfQ4KExecutionNotImplemented()
+    {
+        if (q4kWeights)
+            throw new NotSupportedException("Native GGUF Q4_K execution kernels are not implemented yet (storage/plumbing only; see #1816).");
+    }
+
     /// <summary>
     /// Runs the forward pass.
     /// </summary>
@@ -256,6 +386,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     /// <returns>The result.</returns>
     public float[] Forward(int[] tokenIds)
     {
+        ThrowIfQ4KExecutionNotImplemented();
         int seqLen = tokenIds.Length;
         if (seqLen <= 0) throw new ArgumentOutOfRangeException(nameof(tokenIds));
         if (seqLen > seqCap) throw new ArgumentOutOfRangeException(nameof(tokenIds), $"seqLen {seqLen} exceeds {seqCap}.");
@@ -344,6 +475,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     /// <returns>The result.</returns>
     public float[] ForwardLastLogits(int[] tokenIds)
     {
+        ThrowIfQ4KExecutionNotImplemented();
         var all = Forward(tokenIds);
         int seqLen = tokenIds.Length;
         var last = new float[vocabSize];
@@ -361,6 +493,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     /// <returns>The result.</returns>
     public int ForwardArgmax(int[] tokenIds)
     {
+        ThrowIfQ4KExecutionNotImplemented();
         int seqLen = tokenIds.Length;
         if (seqLen <= 0) throw new ArgumentOutOfRangeException(nameof(tokenIds));
         if (seqLen > seqCap) throw new ArgumentOutOfRangeException(nameof(tokenIds));
@@ -429,6 +562,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     /// <returns>The result.</returns>
     public int ForwardPrefillArgmax(int[] tokenIds)
     {
+        ThrowIfQ4KExecutionNotImplemented();
         int seqLen = tokenIds.Length;
         if (seqLen <= 0) throw new ArgumentOutOfRangeException(nameof(tokenIds));
         if (seqLen > seqCap) throw new ArgumentOutOfRangeException(nameof(tokenIds));
@@ -503,6 +637,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     /// </summary>
     public int ForwardCachedArgmax(int tokenId, int position)
     {
+        ThrowIfQ4KExecutionNotImplemented();
         if (position < 0) throw new ArgumentOutOfRangeException(nameof(position));
         if (position + 1 > seqCap) throw new ArgumentOutOfRangeException(nameof(position));
 
@@ -709,6 +844,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     /// <summary>Prefills the cache with <paramref name="tokenIds"/> and returns last-row logits.</summary>
     public float[] ForwardPrefill(int[] tokenIds)
     {
+        ThrowIfQ4KExecutionNotImplemented();
         int seqLen = tokenIds.Length;
         if (seqLen <= 0) throw new ArgumentOutOfRangeException(nameof(tokenIds));
         if (seqLen > seqCap) throw new ArgumentOutOfRangeException(nameof(tokenIds));
@@ -782,6 +918,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     /// <summary>Decodes one token at <paramref name="position"/>, appending to cache, returns logits.</summary>
     public float[] ForwardCached(int tokenId, int position)
     {
+        ThrowIfQ4KExecutionNotImplemented();
         if (position < 0) throw new ArgumentOutOfRangeException(nameof(position));
         if (position + 1 > seqCap) throw new ArgumentOutOfRangeException(nameof(position));
 
@@ -1280,13 +1417,20 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         disposed = true;
 
         foreach (var l in layers ?? Array.Empty<LayerWeights>()) l.Dispose(runtime);
-        if (kCache != null) foreach (var b in kCache) runtime.Release(b);
-        if (vCache != null) foreach (var b in vCache) runtime.Release(b);
-        runtime.Release(tokEmb);
-        runtime.Release(finalNormW);
+        if (kCache != null) foreach (var b in kCache) if (b != 0) runtime.Release(b);
+        if (vCache != null) foreach (var b in vCache) if (b != 0) runtime.Release(b);
+        if (q4kRawBuffers != null)
+        {
+            foreach (var b in q4kRawBuffers.Values)
+                if (b.Buffer != 0) runtime.Release(b.Buffer);
+        }
+        if (tokEmb != 0) runtime.Release(tokEmb);
+        if (finalNormW != 0) runtime.Release(finalNormW);
         if (tokEmbTransposed != 0) runtime.Release(tokEmbTransposed);
         if (tokEmbInt8 != 0) runtime.Release(tokEmbInt8);
         if (tokEmbInt8Scale != 0) runtime.Release(tokEmbInt8Scale);
+        if (tokEmbInt4 != 0) runtime.Release(tokEmbInt4);
+        if (tokEmbInt4Scale != 0) runtime.Release(tokEmbInt4Scale);
         if (partialArgmaxIdx != 0) runtime.Release(partialArgmaxIdx);
         if (partialArgmaxVal != 0) runtime.Release(partialArgmaxVal);
         if (logitsBuf.Handle != 0) runtime.Release(logitsBuf.Handle);
@@ -1295,7 +1439,6 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         if (flashPartialMx.Handle != 0) runtime.Release(flashPartialMx.Handle);
         if (flashPartialSum.Handle != 0) runtime.Release(flashPartialSum.Handle);
         if (flashPartialAccv.Handle != 0) runtime.Release(flashPartialAccv.Handle);
-        // workspace buffers released by runtime dispose (owned by runner? they are allocated via Ensure -> Allocate, not tracked). Release best-effort:
     }
 
     // Need to upload tokEmb transposed for LM head. Do in constructor after tokEmb.

@@ -1,1 +1,4 @@
 #nullable enable
+Nivara.Silk.SilkWeightQuantization.Q4K = 3 -> Nivara.Silk.SilkWeightQuantization
+static Nivara.Silk.SilkQwenSession.OpenGgufQ4K(Nivara.Silk.QwenSilkConfig! config, string! ggufPath, bool enableQueueProfiling = false, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256) -> Nivara.Silk.SilkQwenSession!
+Nivara.Silk.SilkQwenSession.SilkQwenSession(Nivara.Silk.QwenSilkConfig! config, string! ggufPath, Nivara.Silk.SilkWeightQuantization quantization, bool enableQueueProfiling = false, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256) -> void

@@ -23,6 +23,21 @@ public sealed class SilkQwenSession : IDisposable
     }
 
     /// <summary>
+    /// Initializes a new instance of the <see cref="SilkQwenSession"/> class from a GGUF file with native Q4_K weight storage.
+    /// </summary>
+    /// <remarks>Stores native GGUF Q4_K super-blocks on device (no dequant-to-F32 requantization). Execution kernels land in #1816.</remarks>
+    public SilkQwenSession(QwenSilkConfig config, string ggufPath, SilkWeightQuantization quantization, bool enableQueueProfiling = false, SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        ArgumentException.ThrowIfNullOrWhiteSpace(ggufPath);
+        if (quantization != SilkWeightQuantization.Q4K)
+            throw new NotSupportedException($"GGUF path constructor requires {nameof(SilkWeightQuantization.Q4K)} quantization. Got '{quantization}'.");
+
+        this.runtime = new SilkRuntime(enableQueueProfiling);
+        this.runner = SilkQwenGpuRunner.FromGgufQ4K(runtime, config, ggufPath, flashDecodeMode, flashDecodeKvChunkSize);
+    }
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="SilkQwenSession"/> class.
     /// </summary>
     /// <param name="config">The config.</param>
@@ -133,6 +148,13 @@ public sealed class SilkQwenSession : IDisposable
     /// <returns>The result.</returns>
     public static SilkQwenSession Open(QwenSilkConfig config, Dictionary<string, (System.Numerics.BFloat16[] Data, int[] Shape)> tensors, bool enableQueueProfiling, SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256)
         => new SilkQwenSession(config, tensors, enableQueueProfiling, SilkWeightQuantization.None, flashDecodeMode, flashDecodeKvChunkSize);
+
+    /// <summary>
+    /// Opens a Qwen Silk session backed by native GGUF Q4_K weights.
+    /// </summary>
+    /// <remarks>Stores native GGUF Q4_K super-blocks on device (no dequant-to-F32 requantization). Execution kernels land in #1816.</remarks>
+    public static SilkQwenSession OpenGgufQ4K(QwenSilkConfig config, string ggufPath, bool enableQueueProfiling = false, SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
+        => new(config, ggufPath, SilkWeightQuantization.Q4K, enableQueueProfiling, flashDecodeMode, flashDecodeKvChunkSize);
 
     /// <summary>Gets device name.</summary>
     public string DeviceName => runtime.DeviceName;

@@ -856,7 +856,7 @@ class Program
             }
             if (useSilk)
             {
-                Console.Error.WriteLine("--gguf with --silk is not implemented yet (CPU GGUF path only; see #1816).");
+                Console.Error.WriteLine("--gguf with --silk is not supported yet (native Q4_K Silk kernels pending #1816; GGUF CPU path is available).");
                 return 1;
             }
             if (mode == "distill")

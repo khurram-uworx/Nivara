@@ -21,8 +21,12 @@ public sealed partial class SilkQwenGpuRunner
         this.config = config;
         int8Weights = quantization == SilkWeightQuantization.Int8Block32;
         int4Weights = quantization == SilkWeightQuantization.Int4Block32;
-        if (quantization != SilkWeightQuantization.None && !int8Weights && !int4Weights)
+        q4kWeights = quantization == SilkWeightQuantization.Q4K;
+        if (quantization != SilkWeightQuantization.None && !int8Weights && !int4Weights && !q4kWeights)
             throw new NotSupportedException($"Quantization '{quantization}' is not supported by SilkQwenGpuRunner yet.");
+        q4kRawBuffers = null;
+        if (q4kWeights)
+            throw new NotSupportedException("Native GGUF Q4_K runner construction is supported only through the GGUF tensor constructor (see #1815/#1816).");
         hiddenDim = config.HiddenSize;
         intermediateDim = config.IntermediateSize;
         numHeads = config.NumAttentionHeads;
