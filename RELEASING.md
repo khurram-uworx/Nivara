@@ -15,9 +15,15 @@ creating the tag.
   `python -c "import torch; print(torch.__version__)"`.
 - **Model weights** — download HuggingFace weights before running inference benchmarks
   (see `samples/NivaraInference/README.md` Quick start for `hf download` commands).
-- **NivaraIncident dataset** — generate with
-  `dotnet run --project samples/NivaraIncident/NivaraIncident.Cli -- generate --dataset ./samples/data/incident-lab --scenario A --scale 1`
-  before running NivaraIncident benchmarks.
+- **NivaraIncident dataset** — generate before running incident benchmarks, then delete after benchmarks complete (the generated data is large and not needed once captured). Use the `NivaraIncident` project (not a `.Cli` suffix):
+  ```powershell
+  dotnet run --project samples/NivaraIncident -c Release -- generate --dataset ./samples/data/incident-lab --scenario A --scale 1
+  dotnet run --project samples/NivaraIncident -c Release -- generate --records 1000000 --dataset ./samples/data/benchmark-1m --scenario A
+  ```
+  Cleanup after benchmarks:
+  ```powershell
+  Remove-Item -Recurse -Force samples/data/incident-lab, samples/data/benchmark-1m
+  ```
 
 ## Release checklist
 
