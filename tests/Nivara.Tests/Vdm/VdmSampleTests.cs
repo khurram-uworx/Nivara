@@ -1,4 +1,5 @@
 using CommunityToolkit.VectorData.InMemory;
+using Nivara.AI;
 using Nivara.Samples.Vdm;
 using NUnit.Framework;
 

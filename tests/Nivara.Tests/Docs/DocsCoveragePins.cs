@@ -166,6 +166,8 @@ internal static class DocsCoveragePins
     /// (`../data/worklog/README.md`, `../NivaraFineTuning/LORA-TUNING.md`) and the LORA-TUNING
     /// backtick of `samples/NivaraChat/README.md` carry slashes, which the widened extractor's
     /// document-name alternative does not count.
+    /// +2 for VDM MEAI decision client (khurram/vdm): GETTING-STARTED.md VDM section adds widened-scope
+    /// markdown references (TOC anchor/reference accounting + DECISION-MODELS.md cross-link).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 784;
+    internal const int ExpectedDocumentReferenceCount = 786;
 }

@@ -1,0 +1,231 @@
+using CommunityToolkit.VectorData.InMemory;
+using Microsoft.Extensions.AI;
+using Nivara.AI;
+using Nivara.Samples.Vdm;
+using NUnit.Framework;
+using System.Text.Json;
+
+namespace Nivara.Tests.Vdm;
+
+[TestFixture]
+public class VdmDecisionClientTests
+{
+    [Test]
+    public async Task GetDecisionAsync_ChoiceQuestionWithHead_ReturnsChoiceAnswer()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var options = new[] { "account", "billing", "shipping" };
+        using var head = new VdmLinearChoiceHead(384, options, learningRate: 0.05f);
+        head.Train(
+        [
+            new LabeledExample(embedder.Embed("sign in password reset account"), "account"),
+            new LabeledExample(embedder.Embed("locked out account login"), "account"),
+            new LabeledExample(embedder.Embed("invoice payment refund charge billed"), "billing"),
+            new LabeledExample(embedder.Embed("duplicate card charge billing"), "billing"),
+            new LabeledExample(embedder.Embed("package delivered tracking shipping"), "shipping"),
+            new LabeledExample(embedder.Embed("missing box delivery address shipped"), "shipping")
+        ], epochs: 300);
+
+        var store = await CreateStoreAsync(embedder);
+        using var client = new VdmDecisionClient(store, head);
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("account", "login"),
+                new DecisionCandidate("billing", "payments"),
+                new DecisionCandidate("shipping", "delivery")
+            ], "Route the issue")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+
+        Assert.That(response.Answers, Has.Count.EqualTo(1));
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+        Assert.That(answer.QuestionId, Is.EqualTo("team"));
+        Assert.That(answer.SelectedCandidateId, Is.EqualTo("billing"));
+        Assert.That(answer.Probabilities.Select(p => p.Id), Is.EqualTo(new[] { "account", "billing", "shipping" }));
+        Assert.That(answer.Probabilities.Single(p => p.Id == "billing").Value, Is.GreaterThan(0.33));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_ChoiceSubsetRestriction_UsesHeadSubsetWithoutRenormalizing()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var options = new[] { "account", "billing", "shipping" };
+        using var head = new VdmLinearChoiceHead(384, options, learningRate: 0.05f);
+        head.Train(
+        [
+            new LabeledExample(embedder.Embed("sign in password reset account"), "account"),
+            new LabeledExample(embedder.Embed("locked out account login"), "account"),
+            new LabeledExample(embedder.Embed("invoice payment refund charge billed"), "billing"),
+            new LabeledExample(embedder.Embed("duplicate card charge billing"), "billing"),
+            new LabeledExample(embedder.Embed("package delivered tracking shipping"), "shipping"),
+            new LabeledExample(embedder.Embed("missing box delivery address shipped"), "shipping")
+        ], epochs: 300);
+
+        var store = await CreateStoreAsync(embedder);
+        using var client = new VdmDecisionClient(store, head);
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("account", "login"),
+                new DecisionCandidate("billing", "payments")
+            ], "Route the issue")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+        var headDecision = head.Predict(embedder.Embed("refund duplicate charge billing"));
+
+        Assert.That(answer.Probabilities.Select(p => p.Id), Is.EqualTo(new[] { "account", "billing" }));
+        Assert.That(answer.Probabilities.Single(p => p.Id == "billing").Value,
+            Is.EqualTo(headDecision.Probabilities["billing"]).Within(0.0001));
+        Assert.That(answer.Probabilities.Single(p => p.Id == "account").Value,
+            Is.EqualTo(headDecision.Probabilities["account"]).Within(0.0001));
+        Assert.That(answer.SelectedCandidateId, Is.EqualTo("billing"));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_BinaryQuestion_MapsTrueProbability()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateSeededStoreAsync(embedder);
+        using var head = new VdmLinearChoiceHead(384, ["true", "false"], learningRate: 0.05f);
+        head.Train(
+        [
+            new LabeledExample(embedder.Embed("billing refund duplicate charge"), "true"),
+            new LabeledExample(embedder.Embed("charged twice invoice"), "true"),
+            new LabeledExample(embedder.Embed("account login password"), "false"),
+            new LabeledExample(embedder.Embed("shipping delivery tracking"), "false")
+        ], epochs: 300);
+
+        using var client = new VdmDecisionClient(store, head);
+        var request = new DecisionRequest([
+            new BinaryDecisionQuestion("refund", "Is this a billing refund issue?", "billing refund", "not billing refund")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("duplicate charge refund")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+        var answer = (BinaryDecisionAnswer)response.Answers[0];
+
+        Assert.That(answer.QuestionId, Is.EqualTo("refund"));
+        Assert.That(answer.TrueProbability, Is.GreaterThan(0.5).And.LessThanOrEqualTo(1.0));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_ScoreQuestion_ReturnsLevelProbabilitiesAndExpectedScore()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateSeededStoreAsync(embedder);
+        using var head = new VdmLinearChoiceHead(384, ["low", "high"], learningRate: 0.05f);
+        head.Train(
+        [
+            new LabeledExample(embedder.Embed("minor typo cosmetic"), "low"),
+            new LabeledExample(embedder.Embed("small visual glitch"), "low"),
+            new LabeledExample(embedder.Embed("outage data loss security breach"), "high"),
+            new LabeledExample(embedder.Embed("production down urgent"), "high")
+        ], epochs: 300);
+
+        using var client = new VdmDecisionClient(store, head);
+        var request = new DecisionRequest([
+            new ScoreDecisionQuestion("severity",
+            [
+                new DecisionScoreLevel("low", "minor"),
+                new DecisionScoreLevel("high", "critical")
+            ], "How severe is this?")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("production outage data loss")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+        var answer = (ScoreDecisionAnswer)response.Answers[0];
+
+        Assert.That(answer.QuestionId, Is.EqualTo("severity"));
+        Assert.That(answer.Probabilities.Select(p => p.Id), Is.EqualTo(new[] { "low", "high" }));
+        Assert.That(answer.Score, Is.Not.Null);
+        Assert.That(answer.Score!.Value, Is.GreaterThan(0.5).And.LessThanOrEqualTo(1.0));
+        Assert.That(answer.GetExpectedScore((ScoreDecisionQuestion)request.Questions[0]), Is.EqualTo(answer.Score).Within(0.0001));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_NoEvidence_ReturnsUnansweredRefusal()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateStoreAsync(embedder); // empty store
+        using var client = new VdmDecisionClient(store);
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("account", "login"),
+                new DecisionCandidate("billing", "payments")
+            ], "Route the issue")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+
+        Assert.That(response.Answers, Has.Count.EqualTo(1));
+        var answer = (UnansweredDecisionAnswer)response.Answers[0];
+        Assert.That(answer.QuestionId, Is.EqualTo("team"));
+        Assert.That(answer.Kind, Is.EqualTo(DecisionKind.Choice));
+        Assert.That(answer.Reason, Is.EqualTo(DecisionUnansweredReason.Refusal));
+    }
+
+    [Test]
+    public void GetDecisionAsync_MissingStateAndContents_ThrowsArgumentException()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = CreateStoreAsync(embedder).GetAwaiter().GetResult();
+        using var client = new VdmDecisionClient(store);
+
+        var request = new DecisionRequest([new BinaryDecisionQuestion("q1", "ok?")]);
+
+        Assert.That(async () => await client.GetDecisionAsync(request), Throws.ArgumentException);
+    }
+
+    [Test]
+    public void GetDecisionAsync_UnsupportedContent_ThrowsNotSupportedException()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = CreateStoreAsync(embedder).GetAwaiter().GetResult();
+        using var client = new VdmDecisionClient(store);
+
+        var request = new DecisionRequest([new BinaryDecisionQuestion("q1", "ok?")])
+        {
+            Contents = [new DataContent(new byte[] { 1, 2, 3 }, "image/png")]
+        };
+
+        Assert.That(async () => await client.GetDecisionAsync(request), Throws.InstanceOf<NotSupportedException>());
+    }
+
+    static async Task<OutcomeStore> CreateStoreAsync(HashEmbeddingGenerator embedder)
+    {
+        var profile = new EmbeddingProfile("nivara-hash-v1", "test", 384, "text-bag");
+        var vectorStore = new InMemoryVectorStore(new() { EmbeddingGenerator = embedder });
+        var collection = vectorStore.GetCollection<string, OutcomeRecord>("outcomes-" + Guid.NewGuid().ToString("N"));
+        await collection.EnsureCollectionExistsAsync();
+        return new OutcomeStore(collection, embedder, profile);
+    }
+
+    static async Task<OutcomeStore> CreateSeededStoreAsync(HashEmbeddingGenerator embedder)
+    {
+        var store = await CreateStoreAsync(embedder);
+        await store.UpsertAsync(new OutcomeRecord { Key = "b1", Option = "billing", Outcome = 1.0, EvidenceId = "b1", Text = "billing refund duplicate charge", Profile = store.Profile.Tag, Vector = embedder.Embed("billing refund duplicate charge") });
+        await store.UpsertAsync(new OutcomeRecord { Key = "a1", Option = "account", Outcome = 0.8, EvidenceId = "a1", Text = "account login password reset", Profile = store.Profile.Tag, Vector = embedder.Embed("account login password reset") });
+        return store;
+    }
+}

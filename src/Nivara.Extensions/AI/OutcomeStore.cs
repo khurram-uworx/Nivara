@@ -2,7 +2,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.VectorData;
 using Nivara;
 
-namespace Nivara.Samples.Vdm;
+namespace Nivara.AI;
 
 /// <summary>
 /// MEVD-backed outcome store + Nivara reduction.
@@ -14,6 +14,9 @@ public sealed class OutcomeStore
     readonly IEmbeddingGenerator<string, Embedding<float>> embedder;
     readonly EmbeddingProfile profile;
 
+    /// <summary>
+    /// Initializes a new outcome store.
+    /// </summary>
     public OutcomeStore(
         VectorStoreCollection<string, OutcomeRecord> collection,
         IEmbeddingGenerator<string, Embedding<float>> embedder,
@@ -24,17 +27,21 @@ public sealed class OutcomeStore
         this.profile = profile ?? throw new ArgumentNullException(nameof(profile));
     }
 
+    /// <summary>Gets the embedding profile used by this store.</summary>
     public EmbeddingProfile Profile => profile;
 
+    /// <summary>Ensures the underlying MEVD collection exists.</summary>
     public async Task EnsureReadyAsync(CancellationToken ct = default)
         => await collection.EnsureCollectionExistsAsync(ct);
 
+    /// <summary>Upserts an outcome record using this store's profile tag.</summary>
     public async Task UpsertAsync(OutcomeRecord record, CancellationToken ct = default)
     {
         record.Profile = profile.Tag;
         await collection.UpsertAsync(record, ct);
     }
 
+    /// <summary>Upserts outcome records using this store's profile tag.</summary>
     public async Task UpsertAsync(IEnumerable<OutcomeRecord> records, CancellationToken ct = default)
     {
         foreach (var record in records)
@@ -44,6 +51,9 @@ public sealed class OutcomeStore
         }
     }
 
+    /// <summary>
+    /// Embeds state text and decides by nearest-outcome evidence.
+    /// </summary>
     public async Task<NearestOutcomeDecision> DecideNearestOutcomeAsync(
         string stateText,
         IReadOnlyList<string> options,
@@ -60,6 +70,9 @@ public sealed class OutcomeStore
         return await DecideNearestOutcomeAsync(embedding, options, k, minSupport, goal, ct);
     }
 
+    /// <summary>
+    /// Decides by nearest-outcome evidence for a precomputed query vector.
+    /// </summary>
     public async Task<NearestOutcomeDecision> DecideNearestOutcomeAsync(
         ReadOnlyMemory<float> queryVector,
         IReadOnlyList<string> options,
@@ -161,6 +174,7 @@ public sealed class OutcomeStore
         return best.Option;
     }
 
+    /// <summary>Embeds text using the configured MEAI embedding generator.</summary>
     public async Task<ReadOnlyMemory<float>> EmbedAsync(string text, CancellationToken ct = default)
     {
         var generated = await embedder.GenerateAsync([text], cancellationToken: ct);
@@ -170,6 +184,7 @@ public sealed class OutcomeStore
         return embedding.Vector;
     }
 
+    /// <summary>Exports outcome records as a NivaraFrame.</summary>
     public async Task<NivaraFrame> ExportAsFrameAsync(IEnumerable<OutcomeRecord> records)
     {
         var list = records.ToList();

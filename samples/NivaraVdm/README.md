@@ -107,11 +107,14 @@ flowchart LR
 ## Files
 
 ```
-samples/Nivara.Samples/Vdm/
-├── OutcomeRecord.cs          # MEVD record + profile/evidence/decision models
-├── HashEmbeddingGenerator.cs # Deterministic MEAI embedder (no weights, demo)
+src/Nivara.Extensions/AI/
+├── OutcomeRecord.cs          # MEVD record + profile/evidence/decision models (Nivara.AI)
 ├── OutcomeStore.cs           # MEVD store + nearest_outcome reduction (NivaraFrame)
-└── VdmChoiceHead.cs          # AutoDiff linear choice family (Venn-like)
+├── VdmChoiceHead.cs          # AutoDiff linear choice family (Venn-like)
+└── VdmDecisionClient.cs      # MEAI IDecisionClient adapter (choice/binary/score)
+
+samples/Nivara.Samples/Vdm/
+└── HashEmbeddingGenerator.cs # Deterministic MEAI embedder (no weights, demo)
 
 samples/Nivara.Samples/
 ├── EmbeddingGemma2Embedder.cs # MEAI embedder for EmbeddingGemma-2 (Silk/OpenCL hybrid)
@@ -141,7 +144,7 @@ python vdm_compare.py benchmark --warmup 3 --iters 10
 
 | Gap | Problem | Resolution |
 |---|---|---|
-| No VDM composition sample | Nivara had MEAI/MEVD/AutoDiff pieces but no end-to-end decision-model flow. | Added `samples/Nivara.Samples/Vdm/*` (MEVD outcome record/store, MEAI hash embedder, AutoDiff linear choice head) + `samples/NivaraVdm` host. |
+| No VDM composition sample | Nivara had MEAI/MEVD/AutoDiff pieces but no end-to-end decision-model flow. | Added VDM composition (`Nivara.AI` engine pieces + `samples/Nivara.Samples/Vdm/HashEmbeddingGenerator` + `samples/NivaraVdm` host). |
 | No Venn-like linear choice head recipe | AutoDiff primitives existed, but no small "frozen reader + trained choice head" example. | Added `VdmLinearChoiceHead` (Linear + CrossEntropy + Adam, named options, probabilities, none/abstention, calibrated flag) as a reusable sample-library component. |
 | MEVD+Nivara reduction pattern undocumented | MEVD search results needed a clear Nivara-side evidence reduction pattern. | `OutcomeStore` reduces MEVD hits into per-option evidence (mean/count/spread/mean distance/evidence IDs) with explicit null/no-evidence semantics. |
 | VDM needed a real semantic embedder | Hash demo proved the flow but not semantic quality; Gemma support was missing. | Added EmbeddingGemma-2-270m MEAI embedder (`EmbeddingGemma2Embedder`) backed by Silk/OpenCL hybrid session/runner (`GEMM`, `RMSNorm`, `RoPE`, bidirectional GQA, `GELU-tanh`, per-head RMSNorm, PLE slice/norm, multiply/scale, and masked mean-pool on device; embedding lookup + embed scale and final L2 normalization intentionally CPU-side; RoPE cos/sin tables CPU-built once at init and cached on device). VDM requires explicit `--embedder` selection and fails loudly when weights are missing (#1696, #1703, #1736). |

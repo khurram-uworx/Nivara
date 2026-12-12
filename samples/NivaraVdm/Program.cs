@@ -1,5 +1,6 @@
 using CommunityToolkit.VectorData.InMemory;
 using Microsoft.Extensions.AI;
+using Nivara.AI;
 using Nivara.Samples;
 using Nivara.Samples.Vdm;
 using System.Diagnostics;

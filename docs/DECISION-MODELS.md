@@ -68,15 +68,17 @@ Laya is one shape of decision model (a trained typed head). Venn-style Vector De
 | `nearest_outcome` (no head) | MEVD vector search + NivaraFrame evidence reduction (mean/count/spread/mean distance/evidence IDs; null = no evidence) |
 | Fitted family / small head | Nivara AutoDiff `Module<float>` over frozen embeddings (reader never trains) |
 | Decision endpoint surface | SystemOne-shaped `POST /v1/systemone` endpoint returning typed decision answers (hand-rolled JSON in the sample) |
+| In-process MEAI decision client | `VdmDecisionClient : IDecisionClient` (`Nivara.AI`) over `OutcomeStore` + optional `VdmLinearChoiceHead` (choice/binary/score, per-question option restriction, abstention as `UnansweredDecisionAnswer`) |
 
 ### NivaraVdm sample
 
-[`samples/NivaraVdm`](../samples/NivaraVdm/README.md) (with reusable pieces in `Nivara.Samples.Vdm`) is the end-to-end sample:
+[`samples/NivaraVdm`](../samples/NivaraVdm/README.md) (with reusable engine pieces in `Nivara.AI`: `OutcomeStore`, `VdmLinearChoiceHead`, `VdmDecisionClient`) is the end-to-end sample:
 
 - **MEAI reader**: explicit `--embedder` selection (`minilm`, `embeddinggemma2`, or `hash`).
 - **MEVD outcome store**: seeds past cases as `OutcomeRecord` vectors in a MEVD `VectorStoreCollection`.
 - **`nearest_outcome`**: searches MEVD, then reduces per-option evidence with NivaraFrame/columns.
 - **Trained head**: trains a `VdmLinearChoiceHead` (AutoDiff Linear + CrossEntropy + Adam, frozen reader) and returns choice probabilities/confidence/abstention.
+- **In-process decision client**: `VdmDecisionClient` exposes the same VDM decision path as a MEAI `IDecisionClient` (choice/binary/score, per-question option restriction, refusal on insufficient evidence).
 - **Decision endpoint**: serves a SystemOne-shaped `POST /v1/systemone` response.
 
 Run the demo:

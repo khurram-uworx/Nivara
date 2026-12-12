@@ -1,6 +1,6 @@
 # MEAI Decision APIs (dotnet/extensions #7795/#7796/#7999/#7957)
 
-Captured 2026-12-12 while evaluating how Nivara should align with the upcoming Microsoft.Extensions.AI (MEAI) decision ecosystem. Sources were the merged dotnet/extensions PRs (via `gh`); Microsoft Learn does not yet document these APIs and the carrying MEAI package version is not yet on nuget.org (latest `Microsoft.Extensions.AI.Abstractions` on nuget.org remains 11.1.0 as of this note).
+Captured 2026-12-12 while evaluating how Nivara should align with the Microsoft.Extensions.AI (MEAI) decision ecosystem. Sources were the merged dotnet/extensions PRs (via `gh`) and the shipped `Microsoft.Extensions.AI.Abstractions` 11.1.0 package XML (local NuGet cache). Microsoft Learn does not yet document the .NET `IDecisionClient` surface; the Azure OpenAI Decisions docs describe the same problem space from the service side.
 
 ## Status / provenance
 
@@ -65,26 +65,35 @@ Mirrors chat: `DelegatingDecisionClient` (Abstractions); `DecisionClientBuilder`
 ## Contract rules that matter for Nivara
 
 - One answer per question, in request order; preserve per-question refusal in-band (`UnansweredDecisionAnswer`).
+- Each answer keeps the question's `Kind` (including `UnansweredDecisionAnswer`).
 - Do not threshold, calibrate, renormalize, or retry inside the abstraction/client; report provider-observed probabilities.
+- Probabilities may be partial, in any order, or not sum to one; `BinaryDecisionAnswer` carries only `trueProbability`; `ScoreDecisionAnswer.Score` is a provider-reported zero-based level position (or `null`) and `GetExpectedScore(question)` computes the expected position from probabilities (weights by level position, ignores unknown IDs, order-independent).
 - Map supported inputs faithfully; throw `NotSupportedException` for unsupported input/content; never silently drop input.
 - Provider-output-that-cannot-be-mapped -> `InvalidOperationException`; transport/provider exceptions propagate unchanged.
 - `AIContent.RawRepresentation` may carry provider-native parts; `RawRepresentationFactory` / `AdditionalProperties` carry provider options.
 
+## Learnings applied in Nivara (from #7795/#7796/#7999/#7957)
+
+- **#7795 (contract):** Nivara clients return one answer per question in request order and keep abstention in-band as `UnansweredDecisionAnswer(questionId, question.Kind)` with `Reason=Refusal`; they do not renormalize provider/engine probabilities (VDM subset-restriction reports the selected candidate probabilities as observed). Binary maps to `trueProbability` only; score reports per-level probabilities and sets `Score` from expected-position semantics.
+- **#7796 (typed interop):** `DecisionDefinition<TResult>` / `AsAIFunction<TState>` are the natural next ergonomics layer over Nivara decision clients (typed result binding, tool exposure) once a stable MEAI package is consumed; no Nivara-specific parallel type system is needed.
+- **#7999 (middleware/DI):** `DecisionClientBuilder`/`DelegatingDecisionClient`/`AddDecisionClient` are the composition path for logging, options, telemetry, and registration; Nivara clients should remain plain `IDecisionClient` implementations so they compose.
+- **#7957 (adapter reference):** confirms the mapping discipline used by Nivara adapters: validate request has state or contents; map supported inputs, throw for unsupported; map answers by question id; unknown/unreturned -> unanswered; refusal preserved; do not silently drop input.
+
 ## Mapping to Nivara (implemented)
 
-Nivara's decision *engine* is Laya (`src/Nivara.Extensions/AI/` — `LayaPromptBuilder`/`LayaQuestion`/`LayaDecision`/`LayaCalibration`/head, Silk runtime). TypeSafeAI was the former wire/client contract used by samples; it has been replaced by MEAI decision abstractions.
+Nivara's decision engines sit behind MEAI `IDecisionClient`:
 
-- `samples/Nivara.Samples/Inference/NivaraLayaDecisionMapping.cs` — MEAI decision (binary/choice/score, `AIContent` state) <-> Laya mapping.
-- `samples/NivaraInference/NivaraLayaDecisionClient.cs` — in-process Laya exposed as `IDecisionClient` (MEAI001).
-- `samples/NivaraInference/TypeSafe.cs` / `Program.cs` — CLI demo/benchmark/verify over `IDecisionClient`.
-- `tests/Nivara.Tests/Inference/NivaraLayaDecisionMappingTests.cs` — mapping tests.
-- `samples/NivaraVdm` — MEAI+MEVD+AutoDiff composition; hand-rolled SystemOne-shaped `/v1/systemone` JSON endpoint (no TypeSafeAI package).
+- **Laya (trained typed head, samples):** `samples/Nivara.Samples/Inference/NivaraLayaDecisionMapping.cs` maps MEAI decision (binary/choice/score, `AIContent` state) <-> Laya; `samples/NivaraInference/NivaraLayaDecisionClient.cs` exposes in-process Laya as `IDecisionClient`; `samples/NivaraInference/SystemOneHttpDecisionClient.cs` is the SystemOne HTTP adapter; tests in `tests/Nivara.Tests/Inference/NivaraLayaDecisionMappingTests.cs`.
+- **VDM (vector decision model, Extensions):** `src/Nivara.Extensions/AI/VdmDecisionClient.cs` exposes VDM as in-process `IDecisionClient` over `OutcomeStore` + optional `VdmLinearChoiceHead` (`Nivara.AI`). It uses MEAI abstraction types only (no new engine-side decision types), supports choice/binary/score, honors per-question option restriction, reports observed probabilities, and returns in-band refusal when evidence is insufficient. `samples/NivaraVdm` composes the same engine for the end-to-end MEAI+MEVD+AutoDiff demo/endpoint.
 
-Semantic mapping is direct:
-- MEAI `BinaryDecisionQuestion/Answer` (true-probability) <-> `LayaQuestionType.Noul` / `LayaDecision.NoulProbability` (formerly TypeSafe "noul").
-- MEAI `ChoiceDecisionQuestion/Answer` <-> `LayaQuestionType.Choice`.
-- MEAI `ScoreDecisionQuestion/Answer` (ordered levels) <-> `LayaQuestionType.Score`.
+Semantic mapping:
+- MEAI `BinaryDecisionQuestion/Answer` (true-probability) <-> Laya `LayaQuestionType.Noul` / `LayaDecision.NoulProbability`; VDM maps binary to fixed `true`/`false` option ids.
+- MEAI `ChoiceDecisionQuestion/Answer` <-> Laya/VDM choice options/candidates.
+- MEAI `ScoreDecisionQuestion/Answer` (ordered levels) <-> Laya score / VDM ordered level ids.
 
-## Decision (direction)
+## What's next
 
-Align Nivara to the MEAI decision shape (7795/7796/7999; 7957 as implementation reference) and remove the `TypeSafeAI` dependency. Implement a Laya-backed `IDecisionClient` (in-process engine adapter) and move samples/tests/docs to the MEAI decision API (Layer 2 `DecisionDefinition<T>`/`AsAIFunction` for ergonomics, DI builder for ecosystem fit). Because the carrying MEAI package is not on nuget.org yet, the implementation must either consume a nightly/feed build carrying these APIs or stage behind a temporary MEAI001-compatible shim that is removed once the package lands.
+- Exercise `DecisionDefinition<TResult>` / `AsAIFunction` over `VdmDecisionClient` and the Laya client (typed binding + tool exposure) on the pinned MEAI 11.1.0 package.
+- Add DI/middleware composition examples (`DecisionClientBuilder`/`AddDecisionClient`) once a consumer needs logging/telemetry/options layering.
+- Consider exposing knobs for VDM nearest-outcome (`k`/`minSupport`/`goal`) and routing `samples/NivaraVdm` endpoint through `VdmDecisionClient` (tracked as follow-ups).
+- Revisit when newer MEAI decision packages land (AOT/source-gen shape, OpenAI adapter behavior) and keep Nivara adapters aligned with the contract rules above.

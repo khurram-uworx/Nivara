@@ -17,6 +17,8 @@ This guide provides comprehensive examples and tutorials for using Nivara's Data
 - [Grouping and Aggregation](#grouping-and-aggregation)
 - [Advanced Features](#advanced-features)
 - [Tensor Interop](#tensor-interop)
+- [Embeddings and Microsoft.Extensions.AI](#embeddings-and-microsoftextensionsai)
+- [Vector Decision Models (MEAI)](#vector-decision-models-meai)
 - [Automatic Differentiation](#automatic-differentiation)
 - [Extensions and I/O](#extensions-and-io)
 - [Real World Examples](EXAMPLES.md)
@@ -1198,6 +1200,45 @@ Nivara does not compete with `Microsoft.Extensions.AI` for embeddings abstractio
 
 - Store vectors as a label column + `E0..E{n-1}` columns (or as `float[]` cells in a single column) and use Nivara for filtering, joining, grouping, and schema validation.
 - Extract spans/tensors with `ToTensor<float>()`, then call `TensorPrimitives` (Dot, Norm, CosineSimilarity) for the numeric work.
+
+## Vector Decision Models (MEAI)
+
+Nivara can act as an in-process decision maker behind the Microsoft.Extensions.AI decision abstraction (`IDecisionClient`, MEAI001). The VDM (Venn-style Vector Decision Model) path composes MEAI embeddings, a MEVD outcome vector store, and an optional Nivara AutoDiff head into typed decisions.
+
+Core types (in `Nivara.AI`, `Nivara.Extensions`):
+
+- `OutcomeStore` — MEVD-backed outcome store; searches nearest evidence and reduces per-option outcomes with NivaraFrame (mean/count/spread/distance, explicit no-evidence).
+- `VdmLinearChoiceHead` — small AutoDiff linear choice head over frozen embeddings (softmax probabilities, optional none/abstention).
+- `VdmDecisionClient` — in-process `IDecisionClient` over `OutcomeStore` + optional head. Supports `Choice`, `Binary` (fixed `true`/`false` option ids, reports `trueProbability`), and `Score` (ordered levels, reports per-level probabilities and expected-position score). Honors per-question option restriction, reports observed probabilities (no renormalization), and returns `UnansweredDecisionAnswer` with `Reason=Refusal` when evidence is insufficient.
+
+<!-- gate
+exclude: vdm-client-illustrative
+reason: requires MEVD collection + embedding generator setup; see samples/NivaraVdm and VdmDecisionClientTests for runnable usage
+-->
+```csharp
+using Microsoft.Extensions.AI;
+using Nivara.AI;
+
+// store: OutcomeStore (MEVD collection + IEmbeddingGenerator)
+// head: optional VdmLinearChoiceHead trained over frozen embeddings
+using var client = new VdmDecisionClient(store, head);
+
+var request = new DecisionRequest([
+    new ChoiceDecisionQuestion("team",
+    [
+        new DecisionCandidate("account", "login"),
+        new DecisionCandidate("billing", "payments"),
+        new DecisionCandidate("shipping", "delivery")
+    ], "Route the issue")
+])
+{
+    State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+};
+
+DecisionResponse response = await client.GetDecisionAsync(request);
+```
+
+See [docs/DECISION-MODELS.md](docs/DECISION-MODELS.md) and `samples/NivaraVdm` for the end-to-end composition (MEAI + MEVD + Nivara + AutoDiff + decision endpoint).
 
 ## Automatic Differentiation
 

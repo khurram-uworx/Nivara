@@ -4,7 +4,7 @@ using Nivara.AutoDiff.Nn.Functional;
 using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Utilities;
 
-namespace Nivara.Samples.Vdm;
+namespace Nivara.AI;
 
 /// <summary>
 /// Venn-VDM-like linear choice family: multinomial logistic regression over frozen embedding vectors.
@@ -18,6 +18,9 @@ public sealed class VdmLinearChoiceHead : IDisposable
     readonly Adam<float> optimizer;
     readonly CrossEntropyLoss<float> lossFn = new(Reduction.Mean);
 
+    /// <summary>
+    /// Initializes a new linear choice head.
+    /// </summary>
     public VdmLinearChoiceHead(int dimensions, IReadOnlyList<string> options, float learningRate = 0.01f, bool includeNone = false)
     {
         if (dimensions <= 0) throw new ArgumentOutOfRangeException(nameof(dimensions));
@@ -34,7 +37,9 @@ public sealed class VdmLinearChoiceHead : IDisposable
         optimizer.AddParameterGroup(linear.GetParameters().Values);
     }
 
+    /// <summary>Gets the embedding dimension.</summary>
     public int Dimensions { get; }
+    /// <summary>Gets the named options.</summary>
     public IReadOnlyList<string> Options { get; }
 
     /// <summary>Predicts a Venn-like choice answer (probabilities conditioned on listed options).</summary>
@@ -65,6 +70,7 @@ public sealed class VdmLinearChoiceHead : IDisposable
             Calibrated: false);
     }
 
+    /// <summary>Computes logits for an embedding.</summary>
     public float[] ForwardLogits(ReadOnlyMemory<float> embedding)
     {
         if (embedding.Length != Dimensions)
@@ -154,6 +160,7 @@ public sealed class VdmLinearChoiceHead : IDisposable
         => string.Equals(option, "none", StringComparison.OrdinalIgnoreCase)
         || string.Equals(option, "no_match", StringComparison.OrdinalIgnoreCase);
 
+    /// <inheritdoc />
     public void Dispose()
     {
         optimizer.Dispose();
@@ -161,8 +168,10 @@ public sealed class VdmLinearChoiceHead : IDisposable
     }
 }
 
+/// <summary>A labeled embedding example for training a VDM choice head.</summary>
 public sealed record LabeledExample(ReadOnlyMemory<float> Embedding, string Option);
 
+/// <summary>A choice decision produced by a VDM choice head.</summary>
 public sealed record VdmChoiceDecision(
     string Choice,
     double Confidence,
@@ -171,4 +180,5 @@ public sealed record VdmChoiceDecision(
     bool Abstained,
     bool Calibrated);
 
+/// <summary>Summary of a VDM head training run.</summary>
 public sealed record TrainingSummary(int Epochs, int ExampleCount, float FinalLoss);
