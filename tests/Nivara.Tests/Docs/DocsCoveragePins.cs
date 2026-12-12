@@ -160,6 +160,11 @@ internal static class DocsCoveragePins
     /// +1 for #1675 post-#1749/#1757 LoRA run-of-record refresh: README/LORA-TUNING add
     /// measured 2026-12-09 run-of-record cross-links and committed adapter artifact path.
     /// +1 for #1778: NivaraChat README points to docs/LORA.md consumption boundary/recipe section.
+    /// +2 for #1764: the NivaraChat README "Worklog LoRA showcase" section adds backticked
+    /// `docs/LORA.md` and `docs/QWEN.md` references (+2). The relative sample links
+    /// (`../data/worklog/README.md`, `../NivaraFineTuning/LORA-TUNING.md`) and the LORA-TUNING
+    /// backtick of `samples/NivaraChat/README.md` carry slashes, which the widened extractor's
+    /// document-name alternative does not count.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 782;
+    internal const int ExpectedDocumentReferenceCount = 784;
 }
