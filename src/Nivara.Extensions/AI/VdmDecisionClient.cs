@@ -34,6 +34,15 @@ public sealed class VdmDecisionClient : IDecisionClient
         this.defaultModelId = string.IsNullOrWhiteSpace(defaultModelId) ? "nivara-vdm" : defaultModelId;
     }
 
+    /// <summary>Gets or sets the number of nearest neighbors requested per option for nearest-outcome fallback.</summary>
+    public int NearestK { get; init; } = 5;
+
+    /// <summary>Gets or sets the minimum evidence count required for a nearest-outcome option to be supported.</summary>
+    public int MinSupport { get; init; } = 1;
+
+    /// <summary>Gets or sets the nearest-outcome optimization goal (<c>maximize</c> or <c>minimize</c>).</summary>
+    public string Goal { get; init; } = "maximize";
+
     /// <inheritdoc />
     public async Task<DecisionResponse> GetDecisionAsync(
         DecisionRequest request,
@@ -80,20 +89,22 @@ public sealed class VdmDecisionClient : IDecisionClient
     async Task<DecisionAnswer> AnswerBinaryAsync(BinaryDecisionQuestion question, ReadOnlyMemory<float> embedding, CancellationToken cancellationToken)
     {
         var optionIds = new[] { "true", "false" };
-        var distribution = await DecideDistributionAsync(optionIds, embedding, cancellationToken).ConfigureAwait(false);
-        if (distribution is null)
-            return Refused(question);
+        var decision = await DecideDistributionAsync(optionIds, embedding, cancellationToken).ConfigureAwait(false);
+        if (decision.Probabilities is null)
+            return Refused(question, decision.Metadata);
 
-        double trueProbability = distribution.TryGetValue("true", out var p) ? p : 0d;
-        return new BinaryDecisionAnswer(question.Id, trueProbability);
+        double trueProbability = decision.Probabilities.TryGetValue("true", out var p) ? p : 0d;
+        var answer = new BinaryDecisionAnswer(question.Id, trueProbability);
+        decision.Metadata.AttachTo(answer);
+        return answer;
     }
 
     async Task<DecisionAnswer> AnswerChoiceAsync(ChoiceDecisionQuestion question, ReadOnlyMemory<float> embedding, CancellationToken cancellationToken)
     {
         var optionIds = question.Candidates.Select(c => c.Id).ToArray();
-        var distribution = await DecideDistributionAsync(optionIds, embedding, cancellationToken).ConfigureAwait(false);
-        if (distribution is null)
-            return Refused(question);
+        var decision = await DecideDistributionAsync(optionIds, embedding, cancellationToken).ConfigureAwait(false);
+        if (decision.Probabilities is null)
+            return Refused(question, decision.Metadata);
 
         var probabilities = new List<DecisionProbability>(optionIds.Length);
         string selected = optionIds[0];
@@ -101,7 +112,7 @@ public sealed class VdmDecisionClient : IDecisionClient
         for (int i = 0; i < optionIds.Length; i++)
         {
             string id = optionIds[i];
-            double value = distribution.TryGetValue(id, out var p) ? p : 0d;
+            double value = decision.Probabilities.TryGetValue(id, out var p) ? p : 0d;
             probabilities.Add(new DecisionProbability(id, value));
             if (value > best)
             {
@@ -110,54 +121,74 @@ public sealed class VdmDecisionClient : IDecisionClient
             }
         }
 
-        return new ChoiceDecisionAnswer(question.Id, selected, probabilities);
+        var answer = new ChoiceDecisionAnswer(question.Id, selected, probabilities);
+        (decision.Metadata with { Confidence = best }).AttachTo(answer);
+        return answer;
     }
 
     async Task<DecisionAnswer> AnswerScoreAsync(ScoreDecisionQuestion question, ReadOnlyMemory<float> embedding, CancellationToken cancellationToken)
     {
         var levelIds = question.Levels.Select(l => l.Id).ToArray();
-        var distribution = await DecideDistributionAsync(levelIds, embedding, cancellationToken).ConfigureAwait(false);
-        if (distribution is null)
-            return Refused(question);
+        var decision = await DecideDistributionAsync(levelIds, embedding, cancellationToken).ConfigureAwait(false);
+        if (decision.Probabilities is null)
+            return Refused(question, decision.Metadata);
 
         var probabilities = new List<DecisionProbability>(levelIds.Length);
+        double best = double.NegativeInfinity;
         for (int i = 0; i < levelIds.Length; i++)
         {
             string id = levelIds[i];
-            double value = distribution.TryGetValue(id, out var p) ? p : 0d;
+            double value = decision.Probabilities.TryGetValue(id, out var p) ? p : 0d;
             probabilities.Add(new DecisionProbability(id, value));
+            if (value > best)
+                best = value;
         }
 
-        var answer = new ScoreDecisionAnswer(question.Id, score: null, probabilities);
-        double? expected = answer.GetExpectedScore(question);
+        var provisional = new ScoreDecisionAnswer(question.Id, score: null, probabilities);
+        double? expected = provisional.GetExpectedScore(question);
         // Recreate with the computed score so the answer carries the provider-reported score.
-        return new ScoreDecisionAnswer(question.Id, expected, probabilities);
+        var answer = new ScoreDecisionAnswer(question.Id, expected, probabilities);
+        (decision.Metadata with { Confidence = best < 0 ? 0d : best }).AttachTo(answer);
+        return answer;
     }
 
-    async Task<IReadOnlyDictionary<string, double>?> DecideDistributionAsync(
+    async Task<DistributionResult> DecideDistributionAsync(
         IReadOnlyList<string> optionIds,
         ReadOnlyMemory<float> embedding,
         CancellationToken cancellationToken)
     {
         if (optionIds.Count == 0)
-            return null;
+            return DistributionResult.Refused("nearest_outcome");
 
         if (head is not null && optionIds.All(id => head.Options.Contains(id, StringComparer.Ordinal)))
         {
             var headDecision = head.Predict(embedding);
             if (headDecision.Abstained || VdmDecisionMapping.IsNone(headDecision.Choice))
-                return null;
+            {
+                return DistributionResult.Refused("head", calibrated: headDecision.Calibrated, noneProbability: headDecision.NoneProbability);
+            }
 
             // Report head probabilities for the requested candidate ids as observed (not renormalized).
             var result = new Dictionary<string, double>(StringComparer.Ordinal);
+            double max = double.NegativeInfinity;
             foreach (var id in optionIds)
-                result[id] = headDecision.Probabilities.TryGetValue(id, out var p) ? p : 0d;
-            return result;
+            {
+                double value = headDecision.Probabilities.TryGetValue(id, out var p) ? p : 0d;
+                result[id] = value;
+                if (value > max) max = value;
+            }
+
+            return DistributionResult.Success(result, new VdmDecisionMetadata(
+                Calibrated: headDecision.Calibrated,
+                NoneProbability: headDecision.NoneProbability,
+                Abstained: false,
+                Confidence: max < 0 ? 0d : max,
+                Source: "head"));
         }
 
-        var nearest = await store.DecideNearestOutcomeAsync(embedding, optionIds, ct: cancellationToken).ConfigureAwait(false);
+        var nearest = await store.DecideNearestOutcomeAsync(embedding, optionIds, k: NearestK, minSupport: MinSupport, goal: Goal, ct: cancellationToken).ConfigureAwait(false);
         if (string.Equals(nearest.Answer, "none", StringComparison.OrdinalIgnoreCase))
-            return null;
+            return DistributionResult.Refused("nearest_outcome");
 
         // Evidence-derived distribution (same formula as VDM nearest-outcome sample): score = max(0, meanOutcome) * max(1, count).
         var scores = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -179,7 +210,7 @@ public sealed class VdmDecisionClient : IDecisionClient
         }
 
         if (!anySupported)
-            return null;
+            return DistributionResult.Refused("nearest_outcome");
 
         var distribution = new Dictionary<string, double>(StringComparer.Ordinal);
         if (total <= 0d)
@@ -194,14 +225,33 @@ public sealed class VdmDecisionClient : IDecisionClient
                 distribution[optionId] = scores[optionId] / total;
         }
 
-        return distribution;
+        double nearestMax = distribution.Count == 0 ? 0d : distribution.Values.Max();
+        return DistributionResult.Success(distribution, new VdmDecisionMetadata(
+            Calibrated: false,
+            NoneProbability: 0d,
+            Abstained: false,
+            Confidence: nearestMax,
+            Source: "nearest_outcome"));
     }
 
-    static DecisionAnswer Refused(DecisionQuestion question) =>
-        new UnansweredDecisionAnswer(question.Id, question.Kind)
+    static DecisionAnswer Refused(DecisionQuestion question, VdmDecisionMetadata metadata)
+    {
+        var answer = new UnansweredDecisionAnswer(question.Id, question.Kind)
         {
             Reason = DecisionUnansweredReason.Refusal,
         };
+        metadata.AttachTo(answer);
+        return answer;
+    }
+
+    sealed record DistributionResult(IReadOnlyDictionary<string, double>? Probabilities, VdmDecisionMetadata Metadata)
+    {
+        public static DistributionResult Success(IReadOnlyDictionary<string, double> probabilities, VdmDecisionMetadata metadata)
+            => new(probabilities, metadata);
+
+        public static DistributionResult Refused(string source, bool calibrated = false, double noneProbability = 0d)
+            => new(null, new VdmDecisionMetadata(calibrated, noneProbability, Abstained: true, Confidence: 0d, Source: source));
+    }
 
     /// <inheritdoc />
     public object? GetService(Type serviceType, object? serviceKey = null)

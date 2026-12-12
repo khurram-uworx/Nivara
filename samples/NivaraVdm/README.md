@@ -45,7 +45,7 @@ Options:
 - `--warmup N` / `--iters N`: benchmark pass counts (defaults: 3 warmup, 10 timed).
 - `--model-dir <path>`: override model directory for `minilm`/`embeddinggemma2`.
 
-Example request (while server is running, PowerShell):
+Example request (while server is running, PowerShell) — SystemOne/Ollama wire protocol:
 
 ```powershell
 $body = @'
@@ -55,6 +55,7 @@ $body = @'
   "questions": {
     "team": {
       "type": "choice",
+      "instructions": "Which team should handle this issue?",
       "criteria": {
         "account": "login",
         "billing": "payments",
@@ -102,7 +103,7 @@ flowchart LR
 | `NivaraFrame` / `NivaraColumn<T>` | `OutcomeStore` | Evidence table / per-option reduction container |
 | `ReverseGradTensor<T>` / `GradientUtils.Grad()` | `VdmLinearChoiceHead` | Manual AutoDiff training scope |
 | `Linear<float>` / `CrossEntropyLoss<float>` / `Adam<float>` | `VdmLinearChoiceHead` | Linear choice head training (frozen reader) |
-| SystemOne-shaped JSON | `Program.cs` | Hand-rolled decision endpoint |
+| `VdmDecisionClient` / MEAI `IDecisionClient` | `Program.cs` | `/v1/systemone` SystemOne/Ollama wire endpoint mapped to MEAI `DecisionRequest`/`DecisionResponse` internally |
 
 ## Files
 
@@ -160,7 +161,7 @@ python vdm_compare.py benchmark --warmup 3 --iters 10
 - Embedder selection is required (`--embedder minilm|embeddinggemma2|hash`). `hash` is deterministic/no-weights and not semantic; use MiniLM or EmbeddingGemma-2 for semantic quality.
 - EmbeddingGemma-2 and MiniLM require local model weights (`--model-dir` or the default `samples/data/<model>` location); missing weights fail loudly (no silent fallback).
 - EmbeddingGemma-2 Silk path is hybrid/correctness-first (pooled 768-dim vector). CPU-glue decision (#1736): embedding lookup + embed scale and final L2 normalization intentionally CPU-side; RoPE cos/sin tables CPU-built once at init and cached on device. Real-checkpoint CPU↔Silk parity/perf is recorded in `release/vCurrent/embeddinggemma2-inference.md` (#1703, device-specific, staged; promote to versioned `release/vX.Y.Z/` at release cut). No automated CLI end-to-end parity smoke (manual-only; requires local checkpoint + OpenCL device).
-- The Decision endpoint serves `choice` questions only. `noul`, `score`, and nearest-outcome evidence are not returned in the HTTP response (nearest-outcome evidence is printed by the demo path).
+- The `/v1/systemone` endpoint uses the SystemOne/Ollama wire protocol (request: `model/state/questions` object; response: `model/answers` object) and maps to MEAI abstractions internally (`DecisionRequest` -> `VdmDecisionClient` -> `DecisionResponse` -> wire). Supports `choice`, `noul`/`binary`, and `score` question mappings; refusal/abstention is returned as a wire answer with `error` (SystemOne-compatible).
 - There is no endpoint-mapping test for the sample HTTP surface.
 - Nearest-outcome uses MEVD search then in-memory per-option reduction (portable); production should use MEVD pre-filtering and a real connector.
 - Head is a linear choice family (no temperature calibration / no residual none-logit beyond explicit none option). Probabilities are not certified calibrated.

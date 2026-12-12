@@ -169,8 +169,36 @@ static Nivara.AI.TrainingSummary.operator !=(Nivara.AI.TrainingSummary? left, Ni
 static Nivara.AI.TrainingSummary.operator ==(Nivara.AI.TrainingSummary? left, Nivara.AI.TrainingSummary? right) -> bool
 static Nivara.AI.VdmChoiceDecision.operator !=(Nivara.AI.VdmChoiceDecision? left, Nivara.AI.VdmChoiceDecision? right) -> bool
 static Nivara.AI.VdmChoiceDecision.operator ==(Nivara.AI.VdmChoiceDecision? left, Nivara.AI.VdmChoiceDecision? right) -> bool
+Nivara.AI.VdmDecisionMetadata
+Nivara.AI.VdmDecisionMetadata.<Clone>$() -> Nivara.AI.VdmDecisionMetadata!
+Nivara.AI.VdmDecisionMetadata.Abstained.get -> bool
+Nivara.AI.VdmDecisionMetadata.Abstained.init -> void
+Nivara.AI.VdmDecisionMetadata.Calibrated.get -> bool
+Nivara.AI.VdmDecisionMetadata.Calibrated.init -> void
+Nivara.AI.VdmDecisionMetadata.Confidence.get -> double
+Nivara.AI.VdmDecisionMetadata.Confidence.init -> void
+Nivara.AI.VdmDecisionMetadata.Deconstruct(out bool Calibrated, out double NoneProbability, out bool Abstained, out double Confidence, out string! Source) -> void
+Nivara.AI.VdmDecisionMetadata.Equals(Nivara.AI.VdmDecisionMetadata? other) -> bool
+Nivara.AI.VdmDecisionMetadata.NoneProbability.get -> double
+Nivara.AI.VdmDecisionMetadata.NoneProbability.init -> void
+Nivara.AI.VdmDecisionMetadata.Source.get -> string!
+Nivara.AI.VdmDecisionMetadata.Source.init -> void
+Nivara.AI.VdmDecisionMetadata.VdmDecisionMetadata(bool Calibrated, double NoneProbability, bool Abstained, double Confidence, string! Source) -> void
+const Nivara.AI.VdmDecisionMetadata.AdditionalPropertiesKey = "nivara.vdm" -> string!
+static Nivara.AI.VdmDecisionMetadata.TryGet(Microsoft.Extensions.AI.DecisionAnswer! answer, out Nivara.AI.VdmDecisionMetadata? metadata) -> bool
 Nivara.AI.VdmDecisionClient
-Nivara.AI.VdmDecisionClient.VdmDecisionClient(Nivara.AI.OutcomeStore! store, Nivara.AI.VdmLinearChoiceHead? head = null, string? defaultModelId = null) -> void
+Nivara.AI.VdmDecisionClient.Dispose() -> void
 Nivara.AI.VdmDecisionClient.GetDecisionAsync(Microsoft.Extensions.AI.DecisionRequest! request, Microsoft.Extensions.AI.DecisionOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.Extensions.AI.DecisionResponse!>!
 Nivara.AI.VdmDecisionClient.GetService(System.Type! serviceType, object? serviceKey = null) -> object?
-Nivara.AI.VdmDecisionClient.Dispose() -> void
+Nivara.AI.VdmDecisionClient.Goal.get -> string!
+Nivara.AI.VdmDecisionClient.Goal.init -> void
+Nivara.AI.VdmDecisionClient.MinSupport.get -> int
+Nivara.AI.VdmDecisionClient.MinSupport.init -> void
+Nivara.AI.VdmDecisionClient.NearestK.get -> int
+Nivara.AI.VdmDecisionClient.NearestK.init -> void
+Nivara.AI.VdmDecisionClient.VdmDecisionClient(Nivara.AI.OutcomeStore! store, Nivara.AI.VdmLinearChoiceHead? head = null, string? defaultModelId = null) -> void
+override Nivara.AI.VdmDecisionMetadata.Equals(object? obj) -> bool
+override Nivara.AI.VdmDecisionMetadata.GetHashCode() -> int
+override Nivara.AI.VdmDecisionMetadata.ToString() -> string!
+static Nivara.AI.VdmDecisionMetadata.operator !=(Nivara.AI.VdmDecisionMetadata? left, Nivara.AI.VdmDecisionMetadata? right) -> bool
+static Nivara.AI.VdmDecisionMetadata.operator ==(Nivara.AI.VdmDecisionMetadata? left, Nivara.AI.VdmDecisionMetadata? right) -> bool

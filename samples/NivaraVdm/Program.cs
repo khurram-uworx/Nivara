@@ -134,60 +134,112 @@ if (SampleArgs.HasFlag(args, "--no-serve"))
 }
 
 // Serve with the same embedder.
-Console.WriteLine($"Serving decision endpoint using: {DescribeEmbedder(embedderName)}"); var serveStore = store;
+Console.WriteLine($"Serving decision endpoint using: {DescribeEmbedder(embedderName)}");
+var serveStore = store;
 var serveHead = head;
+var decisionClient = new VdmDecisionClient(serveStore, serveHead)
+{
+    NearestK = 3,
+    MinSupport = 1,
+    Goal = "maximize"
+};
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(serveStore);
 builder.Services.AddSingleton(serveHead);
+builder.Services.AddSingleton(decisionClient);
 var app = builder.Build();
-app.MapGet("/", () => Results.Ok(new { name = "NivaraVdm", endpoint = "POST /v1/systemone", model = "nivara-vdm", embedder = DescribeEmbedder(embedderName) })); app.MapPost("/v1/systemone", async (HttpRequest http) =>
+app.MapGet("/", () => Results.Ok(new { name = "NivaraVdm", endpoint = "POST /v1/systemone", model = "nivara-vdm", embedder = DescribeEmbedder(embedderName) }));
+app.MapPost("/v1/systemone", async (HttpRequest http) =>
 {
     using var doc = await System.Text.Json.JsonDocument.ParseAsync(http.Body);
     var root = doc.RootElement;
     string stateText = root.TryGetProperty("state", out var stateEl)
-        ? (stateEl.ValueKind == System.Text.Json.JsonValueKind.String ? stateEl.GetString() ?? "" : stateEl.ToString())
-        : "";
+        ? (stateEl.ValueKind == System.Text.Json.JsonValueKind.String ? stateEl.GetString() ?? string.Empty : stateEl.ToString())
+        : string.Empty;
+    string model = root.TryGetProperty("model", out var modelEl) && modelEl.ValueKind == System.Text.Json.JsonValueKind.String
+        ? modelEl.GetString() ?? "nivara-vdm"
+        : "nivara-vdm";
 
-    var answers = new Dictionary<string, object?>();
+    var meaiQuestions = new List<DecisionQuestion>();
+    var wireAnswers = new Dictionary<string, object?>(StringComparer.Ordinal);
+
     if (root.TryGetProperty("questions", out var questionsEl) && questionsEl.ValueKind == System.Text.Json.JsonValueKind.Object)
     {
         foreach (var q in questionsEl.EnumerateObject())
         {
-            var qType = q.Value.TryGetProperty("type", out var t) ? t.GetString() : "choice";
-            if (string.Equals(qType, "choice", StringComparison.OrdinalIgnoreCase))
-            {
-                var qOptions = options.ToList();
-                if (q.Value.TryGetProperty("criteria", out var criteria) && criteria.ValueKind == System.Text.Json.JsonValueKind.Object)
-                {
-                    qOptions = criteria.EnumerateObject().Select(p => p.Name).Where(n => n != "no_match").ToList();
-                    if (qOptions.Count == 0) qOptions = options.ToList();
-                }
+            string qType = q.Value.TryGetProperty("type", out var t) && t.ValueKind == System.Text.Json.JsonValueKind.String ? t.GetString() ?? "choice" : "choice";
+            string instructions = q.Value.TryGetProperty("instructions", out var inst) && inst.ValueKind == System.Text.Json.JsonValueKind.String
+                ? inst.GetString() ?? string.Empty
+                : string.Empty;
 
-                var embedding = await serveStore.EmbedAsync(stateText);
-                VdmChoiceDecision decisionOut;
-                if (qOptions.Count == serveHead.Options.Count && qOptions.All(o => serveHead.Options.Contains(o)))
-                    decisionOut = serveHead.Predict(embedding);
-                else
-                    decisionOut = NearestToChoice(await serveStore.DecideNearestOutcomeAsync(embedding, qOptions, k: 3, minSupport: 1));
-
-                answers[q.Name] = new
-                {
-                    type = "choice",
-                    choice = decisionOut.Choice,
-                    confidence = decisionOut.Confidence,
-                    probabilities = decisionOut.Probabilities,
-                    venn = new { calibrated = decisionOut.Calibrated, none_probability = decisionOut.NoneProbability, abstained = decisionOut.Abstained }
-                };
-            }
-            else
+            switch (qType.ToLowerInvariant())
             {
-                answers[q.Name] = new { type = qType ?? "unknown", error = "unsupported question type in this sample" };
+                case "choice":
+                    {
+                        var candidates = new List<DecisionCandidate>();
+                        if (q.Value.TryGetProperty("criteria", out var criteria) && criteria.ValueKind == System.Text.Json.JsonValueKind.Object)
+                        {
+                            foreach (var c in criteria.EnumerateObject())
+                            {
+                                if (string.Equals(c.Name, "no_match", StringComparison.OrdinalIgnoreCase))
+                                    continue;
+                                string description = c.Value.ValueKind == System.Text.Json.JsonValueKind.String ? c.Value.GetString() ?? c.Name : c.Name;
+                                candidates.Add(new DecisionCandidate(c.Name, description));
+                            }
+                        }
+                        if (candidates.Count == 0)
+                            candidates = options.Select(o => new DecisionCandidate(o, o)).ToList();
+
+                        meaiQuestions.Add(new ChoiceDecisionQuestion(q.Name, candidates, instructions));
+                        break;
+                    }
+                case "noul":
+                case "binary":
+                    {
+                        string trueDesc = q.Value.TryGetProperty("criterion_true", out var ct) && ct.ValueKind == System.Text.Json.JsonValueKind.String ? ct.GetString() ?? "true" : "true";
+                        string falseDesc = q.Value.TryGetProperty("criterion_false", out var cf) && cf.ValueKind == System.Text.Json.JsonValueKind.String ? cf.GetString() ?? "false" : "false";
+                        meaiQuestions.Add(new BinaryDecisionQuestion(q.Name, instructions, trueDesc, falseDesc));
+                        break;
+                    }
+                case "score":
+                    {
+                        var levels = new List<DecisionScoreLevel>();
+                        if (q.Value.TryGetProperty("criteria", out var criteria) && criteria.ValueKind == System.Text.Json.JsonValueKind.Array)
+                        {
+                            foreach (var level in criteria.EnumerateArray())
+                            {
+                                string name = level.TryGetProperty("name", out var n) && n.ValueKind == System.Text.Json.JsonValueKind.String ? n.GetString() ?? string.Empty : string.Empty;
+                                string desc = level.TryGetProperty("description", out var d) && d.ValueKind == System.Text.Json.JsonValueKind.String ? d.GetString() ?? name : name;
+                                if (!string.IsNullOrWhiteSpace(name))
+                                    levels.Add(new DecisionScoreLevel(name, desc));
+                            }
+                        }
+                        meaiQuestions.Add(new ScoreDecisionQuestion(q.Name, levels, instructions));
+                        break;
+                    }
+                default:
+                    wireAnswers[q.Name] = new { type = qType, error = "unsupported question type in this sample" };
+                    break;
             }
         }
     }
 
-    return Results.Json(new { model = root.TryGetProperty("model", out var m) ? m.GetString() : "nivara-vdm", state = stateText, answers });
+    string responseModel = model;
+    if (meaiQuestions.Count > 0)
+    {
+        var request = new DecisionRequest(meaiQuestions)
+        {
+            State = System.Text.Json.JsonSerializer.SerializeToElement(stateText)
+        };
+
+        var response = await decisionClient.GetDecisionAsync(request, cancellationToken: http.HttpContext.RequestAborted);
+        responseModel = response.ModelId ?? model;
+        foreach (var answer in response.Answers)
+            wireAnswers[answer.QuestionId] = MapWireAnswer(answer);
+    }
+
+    return Results.Json(new { model = responseModel, answers = wireAnswers });
 });
 
 totalSw.Stop();
@@ -291,26 +343,49 @@ static void PrintHeadDecision(VdmChoiceDecision decision)
     Console.WriteLine();
 }
 
-static VdmChoiceDecision NearestToChoice(NearestOutcomeDecision nearest)
+static object MapWireAnswer(DecisionAnswer answer)
 {
-    var probs = new Dictionary<string, double>(StringComparer.Ordinal);
-    double total = 0;
-    foreach (var (option, s) in nearest.Options)
+    if (answer is UnansweredDecisionAnswer unanswered)
     {
-        var score = s.MeanOutcome ?? 0;
-        var v = Math.Max(0, score) * Math.Max(1, s.Count);
-        probs[option] = v;
-        total += v;
+        return new
+        {
+            type = WireType(answer.Kind),
+            error = unanswered.Reason?.ToString()?.ToLowerInvariant() ?? "refusal"
+        };
     }
-    if (total <= 0)
+
+    VdmDecisionMetadata.TryGet(answer, out var metadata);
+
+    return answer switch
     {
-        var uniform = 1.0 / Math.Max(1, nearest.Options.Count);
-        foreach (var k in nearest.Options.Keys) probs[k] = uniform;
-    }
-    else
-    {
-        foreach (var k in probs.Keys.ToList()) probs[k] /= total;
-    }
-    var best = probs.OrderByDescending(kv => kv.Value).First();
-    return new VdmChoiceDecision(best.Key, best.Value, probs, 0, false, false);
+        ChoiceDecisionAnswer choice => new
+        {
+            type = "choice",
+            choice = choice.SelectedCandidateId,
+            probabilities = choice.Probabilities.ToDictionary(p => p.Id, p => p.Value, StringComparer.Ordinal),
+            confidence = metadata?.Confidence ?? choice.Probabilities.FirstOrDefault(p => string.Equals(p.Id, choice.SelectedCandidateId, StringComparison.Ordinal))?.Value ?? 0.0
+        },
+        BinaryDecisionAnswer binary => new
+        {
+            type = "noul",
+            noul = binary.TrueProbability,
+            confidence = metadata?.Confidence ?? Math.Max(binary.TrueProbability, 1.0 - binary.TrueProbability)
+        },
+        ScoreDecisionAnswer score => new
+        {
+            type = "score",
+            score = score.Score ?? 0.0,
+            probabilities = score.Probabilities.ToDictionary(p => p.Id, p => p.Value, StringComparer.Ordinal),
+            confidence = metadata?.Confidence ?? 0.0
+        },
+        _ => new { type = WireType(answer.Kind), error = "unsupported answer type" }
+    };
 }
+
+static string WireType(DecisionKind kind) => kind switch
+{
+    DecisionKind.Choice => "choice",
+    DecisionKind.Binary => "noul",
+    DecisionKind.Score => "score",
+    _ => "unknown"
+};
