@@ -228,4 +228,98 @@ public class VdmDecisionClientTests
         await store.UpsertAsync(new OutcomeRecord { Key = "a1", Option = "account", Outcome = 0.8, EvidenceId = "a1", Text = "account login password reset", Profile = store.Profile.Tag, Vector = embedder.Embed("account login password reset") });
         return store;
     }
+
+    [Test]
+    public async Task GetDecisionAsync_ChoiceQuestion_AttachesVdmMetadata()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var options = new[] { "account", "billing", "shipping" };
+        using var head = new VdmLinearChoiceHead(384, options, learningRate: 0.05f);
+        head.Train(
+        [
+            new LabeledExample(embedder.Embed("sign in password reset account"), "account"),
+            new LabeledExample(embedder.Embed("locked out account login"), "account"),
+            new LabeledExample(embedder.Embed("invoice payment refund charge billed"), "billing"),
+            new LabeledExample(embedder.Embed("duplicate card charge billing"), "billing"),
+            new LabeledExample(embedder.Embed("package delivered tracking shipping"), "shipping"),
+            new LabeledExample(embedder.Embed("missing box delivery address shipped"), "shipping")
+        ], epochs: 300);
+
+        var store = await CreateStoreAsync(embedder);
+        using var client = new VdmDecisionClient(store, head);
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("account", "login"),
+                new DecisionCandidate("billing", "payments"),
+                new DecisionCandidate("shipping", "delivery")
+            ])
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata, Is.Not.Null);
+        Assert.That(metadata!.Source, Is.EqualTo("head"));
+        Assert.That(metadata.Abstained, Is.False);
+        Assert.That(metadata.Calibrated, Is.False);
+        Assert.That(metadata.Confidence, Is.GreaterThan(0.33).And.LessThanOrEqualTo(1.0));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_NoEvidence_AttachesRefusalMetadata()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateStoreAsync(embedder);
+        using var client = new VdmDecisionClient(store);
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("account", "login"),
+                new DecisionCandidate("billing", "payments")
+            ])
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+        var answer = (UnansweredDecisionAnswer)response.Answers[0];
+
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata, Is.Not.Null);
+        Assert.That(metadata!.Abstained, Is.True);
+        Assert.That(metadata.Confidence, Is.EqualTo(0.0));
+        Assert.That(metadata.Source, Is.EqualTo("nearest_outcome"));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_NearestMinSupportKnob_RefusesWhenEvidenceInsufficient()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateSeededStoreAsync(embedder);
+        using var client = new VdmDecisionClient(store) { NearestK = 1, MinSupport = 2 };
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("account", "login"),
+                new DecisionCandidate("billing", "payments")
+            ])
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+
+        var answer = (UnansweredDecisionAnswer)response.Answers[0];
+        Assert.That(answer.Reason, Is.EqualTo(DecisionUnansweredReason.Refusal));
+    }
 }
