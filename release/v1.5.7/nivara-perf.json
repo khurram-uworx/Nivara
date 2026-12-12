@@ -1,0 +1,407 @@
+{
+  "schemaVersion": 1,
+  "runtime": "11.0.1",
+  "machine": "Intel64 Family 6 Model 197 Stepping 2, GenuineIntel · 16 logical processors · X64 · Microsoft Windows 10.0.26300",
+  "machineInfo": {
+    "cpu": "Intel64 Family 6 Model 197 Stepping 2, GenuineIntel",
+    "logicalProcessors": 16,
+    "architecture": "X64",
+    "os": "Microsoft Windows 10.0.26300"
+  },
+  "timestamp": "2026-12-12T08:40:11.6612086+00:00",
+  "runs": 3,
+  "results": [
+    {
+      "id": "columnadd-1m-x-float",
+      "name": "ColumnAdd 1M x float",
+      "opsPerSec": 1500.0543769711653,
+      "nsPerOp": 666642.5,
+      "bytesPerOp": 4000200.2,
+      "gen0PerOp": 0.24
+    },
+    {
+      "id": "columnsigmoid-1m-x-float",
+      "name": "ColumnSigmoid 1M x float",
+      "opsPerSec": 1075.5938084518011,
+      "nsPerOp": 929719,
+      "bytesPerOp": 0.2,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "span-chain-1m-x-3-ops-raw",
+      "name": "Span chain 1M x 3 ops (raw)",
+      "opsPerSec": 1020.6508282071145,
+      "nsPerOp": 979767,
+      "bytesPerOp": 0.4,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "column-chain-1m-x-3-ops-wrapper",
+      "name": "Column chain 1M x 3 ops (wrapper)",
+      "opsPerSec": 342.62087150415357,
+      "nsPerOp": 2918678,
+      "bytesPerOp": 12000440.4,
+      "gen0PerOp": 0.34
+    },
+    {
+      "id": "fused-chain-1m-x-salary-1-1-1000-tax",
+      "name": "Fused chain 1M x (Salary*1.1)+1000-Tax",
+      "opsPerSec": 260.0205416227882,
+      "nsPerOp": 3845850,
+      "bytesPerOp": 16005615.52,
+      "gen0PerOp": 0.34
+    },
+    {
+      "id": "fused-chain-chunked-1m-x-64k-rows",
+      "name": "Fused chain chunked 1M x 64k rows",
+      "opsPerSec": 250.40904317202148,
+      "nsPerOp": 3993466,
+      "bytesPerOp": 16005615.52,
+      "gen0PerOp": 0.34
+    },
+    {
+      "id": "fused-single-op-tp-1m-x-salary-1-1",
+      "name": "Fused single-op TP 1M x (Salary*1.1)",
+      "opsPerSec": 742.9751697698263,
+      "nsPerOp": 1345940,
+      "bytesPerOp": 8003106.4,
+      "gen0PerOp": 0.24
+    },
+    {
+      "id": "column-mul-scalar-1m-wrapper",
+      "name": "Column mul-scalar 1M (wrapper)",
+      "opsPerSec": 671.9152204251476,
+      "nsPerOp": 1488283,
+      "bytesPerOp": 8000280.4,
+      "gen0PerOp": 0.22
+    },
+    {
+      "id": "linear-forward-32x256-32x256",
+      "name": "Linear forward [32x256] -> [32x256]",
+      "opsPerSec": 494.91156672669945,
+      "nsPerOp": 2020563,
+      "bytesPerOp": 68018.72,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "linear-forward-backward-32x256",
+      "name": "Linear forward+backward [32x256]",
+      "opsPerSec": 135.2415007478855,
+      "nsPerOp": 7394180,
+      "bytesPerOp": 929012,
+      "gen0PerOp": 0.1
+    },
+    {
+      "id": "transformerblock-forward-32x64-4-heads",
+      "name": "TransformerBlock forward [32x64, 4 heads]",
+      "opsPerSec": 265.3634373410584,
+      "nsPerOp": 3768416.6666666665,
+      "bytesPerOp": 184825.33333333334,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "attn-per-seq-forward-b16-l128-d64-h4",
+      "name": "Attn per-seq forward [B16 L128 D64 H4]",
+      "opsPerSec": 90.75556274877422,
+      "nsPerOp": 11018608.333333334,
+      "bytesPerOp": 2128003.3333333335,
+      "gen0PerOp": 0.16666666666666666
+    },
+    {
+      "id": "attn-batched-forward-b16-l128-d64-h4",
+      "name": "Attn batched forward [B16 L128 D64 H4]",
+      "opsPerSec": 411.2433944029774,
+      "nsPerOp": 2431650,
+      "bytesPerOp": 528872.6666666666,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "attn-per-seq-fwd-bwd-b16-l128-d64-h4",
+      "name": "Attn per-seq fwd+bwd [B16 L128 D64 H4]",
+      "opsPerSec": 28.97909544651473,
+      "nsPerOp": 34507633.333333336,
+      "bytesPerOp": 8988531.333333334,
+      "gen0PerOp": 0.5833333333333334
+    },
+    {
+      "id": "attn-batched-fwd-bwd-b16-l128-d64-h4",
+      "name": "Attn batched fwd+bwd [B16 L128 D64 H4]",
+      "opsPerSec": 125.9944373455912,
+      "nsPerOp": 7936858.333333333,
+      "bytesPerOp": 8925249.333333334,
+      "gen0PerOp": 0.25
+    },
+    {
+      "id": "rowscore-per-row-copy-dot-10k-x-128",
+      "name": "RowScore per-row copy+dot [10k x 128]",
+      "opsPerSec": 164.8979982207506,
+      "nsPerOp": 6064355,
+      "bytesPerOp": 2,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "frame-rowdot-10k-x-128",
+      "name": "Frame RowDot [10k x 128]",
+      "opsPerSec": 482.15542762364873,
+      "nsPerOp": 2074020,
+      "bytesPerOp": 51714,
+      "gen0PerOp": 0.05
+    },
+    {
+      "id": "frame-slice-10k-x-128",
+      "name": "Frame Slice [10k x 128]",
+      "opsPerSec": 21882.316899713343,
+      "nsPerOp": 45699,
+      "bytesPerOp": 98368.4,
+      "gen0PerOp": 0.01
+    },
+    {
+      "id": "rowdot-kernel-raw-10k-x-128",
+      "name": "RowDot kernel raw [10k x 128]",
+      "opsPerSec": 1304.1108181208806,
+      "nsPerOp": 766806,
+      "bytesPerOp": 0.8,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "rowcosinesimilarity-kernel-raw-10k-x-128",
+      "name": "RowCosineSimilarity kernel raw [10k x 128]",
+      "opsPerSec": 452.52431639414147,
+      "nsPerOp": 2209826,
+      "bytesPerOp": 0.8,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "rollingsum-null-free-1m-x-int-w10",
+      "name": "RollingSum null-free 1M x int (w10)",
+      "opsPerSec": 645.4177918450171,
+      "nsPerOp": 1549384,
+      "bytesPerOp": 5000144.8,
+      "gen0PerOp": 0.12
+    },
+    {
+      "id": "rollingsum-nulls-1m-x-int-w10",
+      "name": "RollingSum nulls 1M x int (w10)",
+      "opsPerSec": 99.94077509667771,
+      "nsPerOp": 10005926,
+      "bytesPerOp": 22000240.8,
+      "gen0PerOp": 0.24
+    },
+    {
+      "id": "rankkernel-rownumber-100k-x-int",
+      "name": "RankKernel RowNumber 100k x int",
+      "opsPerSec": 34.637567046206655,
+      "nsPerOp": 28870388,
+      "bytesPerOp": 1700320.8,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "groupby-1m-rows-x-1000-keys-typed",
+      "name": "GroupBy 1M rows x 1000 keys (typed)",
+      "opsPerSec": 34.187151750442,
+      "nsPerOp": 29250755,
+      "bytesPerOp": 8906942,
+      "gen0PerOp": 0.7
+    },
+    {
+      "id": "groupby-1m-rows-x-100-string-keys-typed",
+      "name": "GroupBy 1M rows x 100 string keys (typed)",
+      "opsPerSec": 25.227100666979315,
+      "nsPerOp": 39639910,
+      "bytesPerOp": 69188492,
+      "gen0PerOp": 5.5
+    },
+    {
+      "id": "partitionedwindow-rollingsum-1m-x-100-parts",
+      "name": "PartitionedWindow RollingSum 1M x 100 parts",
+      "opsPerSec": 18.317391859842644,
+      "nsPerOp": 54592925,
+      "bytesPerOp": 92218186.4,
+      "gen0PerOp": 6.65
+    },
+    {
+      "id": "row-where-nullable-element-getvalue-100k",
+      "name": "Row.Where nullable-element GetValue 100k",
+      "opsPerSec": 98.22941479826135,
+      "nsPerOp": 10180250,
+      "bytesPerOp": 9336034,
+      "gen0PerOp": 0.55
+    },
+    {
+      "id": "streaming-cancel-mid-stream-200k-rows-x-10k-chunk",
+      "name": "Streaming cancel mid-stream 200k rows x 10k chunk",
+      "opsPerSec": 6727.3624254384,
+      "nsPerOp": 148646.66666666666,
+      "bytesPerOp": 5722.133333333333,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "autodiff-pow-2-5-fwd-bwd-1m-x-float",
+      "name": "AutoDiff Pow(2.5) fwd+bwd 1M x float",
+      "opsPerSec": 98.13403047748585,
+      "nsPerOp": 10190145,
+      "bytesPerOp": 8001866,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "autodiff-pow-2-5-scalar-baseline-1m-x-float",
+      "name": "AutoDiff Pow(2.5) scalar baseline 1M x float",
+      "opsPerSec": 39.43015539424241,
+      "nsPerOp": 25361300,
+      "bytesPerOp": 2,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "autodiff-rmsnorm-fwd-bwd-1m-x-float",
+      "name": "AutoDiff RMSNorm fwd+bwd 1M x float",
+      "opsPerSec": 626.5507130147114,
+      "nsPerOp": 1596040,
+      "bytesPerOp": 8002186,
+      "gen0PerOp": 0.1
+    },
+    {
+      "id": "autodiff-rmsnorm-scalar-baseline-1m-x-float",
+      "name": "AutoDiff RMSNorm scalar baseline 1M x float",
+      "opsPerSec": 784.4121615261523,
+      "nsPerOp": 1274840,
+      "bytesPerOp": 2,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "autodiff-rmsnormmodule-fwd-bwd-1m-x-float",
+      "name": "AutoDiff RMSNormModule fwd+bwd 1M x float",
+      "opsPerSec": 117.65536390804057,
+      "nsPerOp": 8499400,
+      "bytesPerOp": 29428266,
+      "gen0PerOp": 0.4
+    },
+    {
+      "id": "qwen-lm-head-matmul-1x896-151936x896",
+      "name": "Qwen LM head matmul [1x896 @ 151936x896]",
+      "opsPerSec": 37.16522264291189,
+      "nsPerOp": 26906875,
+      "bytesPerOp": 5,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "qwen-ffn-gate-up-down-x3",
+      "name": "Qwen FFN gate/up/down x3",
+      "opsPerSec": 548.567416192613,
+      "nsPerOp": 1822930,
+      "bytesPerOp": 1.3333333333333333,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "qwen-attn-q-k-v-o-proj",
+      "name": "Qwen attn Q/K/V/O proj",
+      "opsPerSec": 6385.016494625945,
+      "nsPerOp": 156616.66666666666,
+      "bytesPerOp": 1.3333333333333333,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "qwen-linear-fwd-1x896-2688",
+      "name": "Qwen Linear fwd [1x896 -> 2688]",
+      "opsPerSec": 4476.275738585497,
+      "nsPerOp": 223400,
+      "bytesPerOp": 22377.333333333332,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "qwen-lm-head-fwd-1x896-151936",
+      "name": "Qwen LM head fwd [1x896 -> 151936]",
+      "opsPerSec": 44.95574107291372,
+      "nsPerOp": 22244100,
+      "bytesPerOp": 608165,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "qwen-decode-attn-fwd-1x896-kvlen-64",
+      "name": "Qwen decode-attn fwd [1x896 @ kvLen=64]",
+      "opsPerSec": 4848.719937936385,
+      "nsPerOp": 206240,
+      "bytesPerOp": 25161.333333333332,
+      "gen0PerOp": 0.03333333333333333
+    },
+    {
+      "id": "qwen-decode-attn-fwd-1x896-kvlen-128",
+      "name": "Qwen decode-attn fwd [1x896 @ kvLen=128]",
+      "opsPerSec": 3558.97216883764,
+      "nsPerOp": 280980,
+      "bytesPerOp": 25161.333333333332,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "qwen-decode-attn-fwd-1x896-kvlen-256",
+      "name": "Qwen decode-attn fwd [1x896 @ kvLen=256]",
+      "opsPerSec": 4733.839854197732,
+      "nsPerOp": 211245,
+      "bytesPerOp": 25162,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "qwen-decode-block-1x896-kvlen-64",
+      "name": "Qwen decode block [1x896 @ kvLen=64]",
+      "opsPerSec": 459.9682008650468,
+      "nsPerOp": 2174063.3333333335,
+      "bytesPerOp": 1.3333333333333333,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "qwen-decode-fwd-1-step",
+      "name": "Qwen decode fwd [1 step]",
+      "opsPerSec": 12.333601726210897,
+      "nsPerOp": 81079316.66666667,
+      "bytesPerOp": 608022.6666666666,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "qwen-prefill-seed-8-tok",
+      "name": "Qwen prefill seed [8 tok]",
+      "opsPerSec": 1.8930077688092328,
+      "nsPerOp": 528259850,
+      "bytesPerOp": 860502.6666666666,
+      "gen0PerOp": 0.16666666666666666
+    },
+    {
+      "id": "qwen-prefill-seed-16-tok",
+      "name": "Qwen prefill seed [16 tok]",
+      "opsPerSec": 1.2985264192341888,
+      "nsPerOp": 770103700,
+      "bytesPerOp": 860502.6666666666,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "qwen-prefill-seed-64-tok",
+      "name": "Qwen prefill seed [64 tok]",
+      "opsPerSec": 0.7938761032496207,
+      "nsPerOp": 1259642400,
+      "bytesPerOp": 958900,
+      "gen0PerOp": 0
+    },
+    {
+      "id": "qwen-prefill-seed-256-tok",
+      "name": "Qwen prefill seed [256 tok]",
+      "opsPerSec": 0.5304172407880781,
+      "nsPerOp": 1885308250,
+      "bytesPerOp": 2452960,
+      "gen0PerOp": 0.16666666666666666
+    },
+    {
+      "id": "qwen-full-fwd-64-tok",
+      "name": "Qwen full fwd [64 tok]",
+      "opsPerSec": 0.4266413397197939,
+      "nsPerOp": 2343889133.3333335,
+      "bytesPerOp": 233930778.66666666,
+      "gen0PerOp": 0.5
+    },
+    {
+      "id": "qwen-full-fwd-256-tok",
+      "name": "Qwen full fwd [256 tok]",
+      "opsPerSec": 0.25687463745355854,
+      "nsPerOp": 3892949533.3333335,
+      "bytesPerOp": 1313424856,
+      "gen0PerOp": 0.6666666666666666
+    }
+  ]
+}

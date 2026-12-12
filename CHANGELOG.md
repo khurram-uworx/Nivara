@@ -2,11 +2,48 @@
 
 All notable changes to Nivara are documented here. Released versions are published to NuGet via the tag-triggered CD workflow (`v*` tags on `main`).
 
-## [Unreleased]
+## [1.5.7] - 2026-12-12
 
 ### Breaking
 
-- **Nivara.Extensions LoRA SFT adapter API replaced (#1693)**: removed public `Nivara.Silk.LoraSftAdapterBundle` / `LoraSftAdapterEntry` and `SilkLoraAdapterLoader.ValidateAndParse(LoraSftAdapterBundle, ...)` from `Nivara.Extensions`. Use the canonical `Nivara.AI.LoraAdapterBundle` / `LoraAdapterIO` / `LoraAdapterArtifact` API for LoRA adapter load/save/validation. Package-validation baseline suppressions for the removed 1.5.5 API remain until the post-release baseline bump (RELEASING.md Step 10b).
+- **LoRA SFT adapter API replaced (#1693)**: removed public `Nivara.Silk.LoraSftAdapterBundle` / `LoraSftAdapterEntry` and `SilkLoraAdapterLoader.ValidateAndParse(LoraSftAdapterBundle, ...)` from `Nivara.Extensions`. Use the canonical `Nivara.AI.LoraAdapterBundle` / `LoraAdapterIO` / `LoraAdapterArtifact` API for LoRA adapter load/save/validation.
+- **Column/series factory API cleanup**: replaced builder/factory types with non-generic static siblings following the `Task`/`Task<T>` pattern. `NivaraColumn.Create<T>(...)` / `NivaraSeries.Create<T>(...)` are the canonical, type-inferable entry points; `NivaraColumnFactory.CreateFromNullable<T>` folded into `NivaraColumn`; `NivaraColumnBuilder`/`NivaraSeriesBuilder` removed. Call sites and collection-builder attributes updated; APICompat suppressions record the intentional break.
+- **Checkpoint serialization format replaced (#1693, IO P3)**: `ModelSerializer` JSON+base64 checkpoint/state-dict serialization replaced with the canonical Nivara binary artifact envelope (`nivara-artifact-v1`, kind=checkpoint, version=1) with raw tensor blocks and CRC32C checksums. `StateDictToJson`/`JsonToStateDict` replaced by `StateDictToBytes`/`StateDictFromBytes`. Legacy JSON checkpoint compatibility is not retained.
+- **`LoraAdapterSerializer` retired (#1757)**: legacy LoRA adapter serializer removed; use the canonical `LoraAdapterIO` / `LoraAdapterArtifact` path.
+
+### Added
+
+- **Canonical LoRA adapter artifact IO and CPU applier (#1693)**: canonical `LoraAdapterArtifact`/`LoraAdapterIO` load/save/validation, merged-model artifact and dtype alias support, and migration of LoRA consumers to the canonical adapter path.
+- **PEFT LoRA adapter interop (#1763)**: import/export PEFT LoRA adapters for Llama-family models with config validation/export fidelity, mapping coverage, and documented interop workflow.
+- **GGUF LoRA adapter interop (#1777, #1787)**: GGUF LoRA adapter import/export, `LoadAuto` routing/format detection (including quantized adapters), Q4_0/Q8_0 LoRA tensor support with gguf-py reference fixtures, and fp16 block-scale underflow warning during quantized export.
+- **LoRA consumption recipe and boundary (#1778, #1776, #1775)**: canonical-target `AttachLora` overloads and promoted `LlamaForCausalLM`/LoRA attach public API; consolidated LoRA target mapping across PEFT, canonical, and Silk; documented .NET consumption boundary and end-to-end recipe.
+- **NivaraInference adapter CLI parity (#1780/#1801 follow-up)**: `--adapter` and `--merge-adapter` CLI flags for SmolLM/Qwen, adapter CLI validation, and rejection of missing adapter paths before model load.
+- **NivaraChat LoRA adapter showcase (#1764, #1765/#1767, #1766, #1768, #1769)**: Qwen worklog LoRA showcase with MEAI tool dispatch, committed worklog LoRA adapter artifact, PEFT auto-load/path resolution and Silk-only ecommerce extraction showcase, Silk merge-adapter via CPU materialization for Qwen/SmolLM, greedy Silk argmax decode, and incremental Silk Qwen chat token streaming.
+- **INT4 decode and quantization (#1501, silk-int4, #416, #1684)**: INT4 block-32 quantizer/enum, SmolLM INT4 decode path and probe, staged-norm/fused QKV+RoPE INT4 kernels, Qwen INT4 wiring, fused INT4 decode kernels/launchers wired into runners, CPU INT8 quantized Llama decode parity (including BF16-stored path), and Silk trainer INT8 quantization knob surfaced in `ft-lora` CLI/report.
+- **EmbeddingGemma2 embedder (#1696, #1702, #1703, #1711-#1714, #1736)**: EmbeddingGemma2 text config/tokenizer/profile, CPU reference runner, MEAI embedder, Silk hybrid OpenCL runner with CPU-glue reduction (device PLE slice/norm, per-head RMSNorm, layer scalar/elementwise products, masked mean-pool), real-checkpoint CPU vs Silk parity gate/evidence, NivaraInference CLI/matrix/release wiring, and RAG/MultiView embedder-agnostic selection.
+- **NivaraVdm sample (#1697, #1698, #1700)**: Venn-style decision model sample with embedder head and outcome store, Silk-only MiniLM path with pooled CLS forward and timing baseline, plus warmup/iters benchmark runs.
+- **Frame/column IO formats (#1691, NVZ, SafeTensors writer, #1725)**: NVZ frame format writer/reader/lazy scan with `NIVARA` magic header, NPZ frame round-trip support, minimal `SafeTensorsWriter` (F32 plus I32/I64/F16/BF16 overloads) with deterministic ordinal-name order, and nvz/npz read-baseline probe.
+- **VectorData embedding-frame adapter (#1694)**: `VectorData` embedding-frame upsert adapter with row validation before upsert and integration/usage docs.
+- **Query/column capabilities (#1300, #1301, #1302)**: `TryGetReadOnlyTensorSpan` expanded for materialized chunked columns; operator-level fusion rule for select/filter/project/sort with expression AST rewriter and equivalence/plan-rewrite coverage; generic-math dispatch collapsed for aggregation, sort comparer, and window frame paths.
+- **Samples/CLI hardening (#1704, #924, #1719)**: `SampleArgs` typed explicit parsing helpers adopted across samples; NivaraChat fails loudly on wrong knobs with argument-validation coverage and knob matrix; typesafe `nivara` in-process Laya honors `--precision`.
+- **Benchmark/release tooling (#1615, #354)**: leg-aware benchmark runner profiles/recovery plus benchmark compose tool/manifest and required/waiver carry-forward policy; perf gate treats stable-row ops/s misses as warn.
+
+### Changed
+
+- **SafeTensors/IO layout**: moved SafeTensors format I/O to `Nivara.IO` and kept AI helper as thin `Nivara.AI.SafeTensorsLoader`; promoted/extended SafeTensors writer; documented usage and deterministic ordering.
+- **LoRA/fine-tuning workflow**: NivaraChat/NivaraInference adapter flows migrated to canonical artifacts; worklog SFT next-token label alignment fixed (#1749); Silk eval loss-only prompt-masked CE path added (#1755); ft-eval run-of-record scripts/provenance and LoRA run-of-record numbers refreshed (#1675).
+- **NivaraChat/RAG samples**: RAG/MultiView made embedder-agnostic via `IEmbeddingGenerator` with cache identity/selection coverage; shared causal-LM generator and per-component backend reporting retained while adapter/precision paths hardened.
+- **Documentation**: refreshed LoRA/IO/EmbeddingGemma/VDM/SILK/DECISION-MODELS docs, added NPZ/NVZ/SafeTensors/VectorData/LoRA consumption docs, and retired stale plan/TODO artifacts.
+
+### Fixed
+
+- Parquet nullable value-type null round-trip preserves nulls (#1695).
+- `LoraAdapterIO.LoadAuto` rejects unsupported formats clearly and routes quantized GGUF adapters correctly.
+- Missing adapter path rejected before model load in NivaraInference (#1780) and adapter CLI validation/merge-adapter guard fixes applied.
+- NivaraChat wrong-knob handling now fails loudly (#924); typesafe `nivara` in-process Laya honors precision (#1719); VDM fails loudly when requested embedder weights are missing.
+- Silk/Qwen/SmolLM adapter+decode fixes: ignore non-zero PEFT `lora_dropout` for inference, Qwen ecommerce-extract `--merge-adapter` guard fix, stale Qwen placeholder parity fixtures skipped, and INT4/LoRA kernel/guard correctness fixes.
+- XML doc cref/param/malformed-comment warnings burned down and suppressions removed (#1531, #1532, #1533).
+- Perf gate soft-gates stable-row ops/s misses to reduce noisy false failures (#354).
 
 ## [1.5.6] - 2026-12-05
 

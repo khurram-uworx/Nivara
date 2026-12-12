@@ -11,7 +11,7 @@
     <PackageValidationBaselineVersion>1.5.5</PackageValidationBaselineVersion>
     <PackageId>Nivara.Extensions</PackageId>
     <Description>I/O adapters, Parquet, Apache Arrow, ML.NET, the BERT-family model layer, and the Silk OpenCL GPU backend for Nivara</Description>
-    <PackageReleaseNotes>v1.5.6: Native training mixed precision (Tier A, ADR-012) with mixed trainable-native parameters, optimizer master-weight sync, versioned mixed checkpoints, and BFloat16 optimizer/TypeConverter support; Silk narrow/compare CLI and split-decode default; sample/helper refactoring; and eval/training harness hardening. Full changelog in CHANGELOG.md.</PackageReleaseNotes>
+    <PackageReleaseNotes>v1.5.7: Canonical LoRA adapter/PEFT/GGUF interop and promoted AttachLora API; EmbeddingGemma2 embedder (CPU+Silk) and VDM wiring; INT4/INT8 decode+training quantization paths; NivaraInference/NivaraChat adapter and fail-loud CLI hardening; and Silk/SafeTensors IO support updates. Full changelog in CHANGELOG.md.</PackageReleaseNotes>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NoWarn>$(NoWarn);SYSLIB5001</NoWarn>
   </PropertyGroup>
