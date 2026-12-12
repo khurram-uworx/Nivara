@@ -12,6 +12,7 @@ namespace Nivara.Tests.Docs;
 public class DocumentationSnippetTests
 {
     const string ExcludedSlug = "streamix-aspnetcore";
+    const string VdmIllustrativeExcludedSlug = "vdm-client-illustrative";
 
     static IReadOnlyList<DocBlock> GatedBlocks() =>
         [.. DocSnippetExtractor.GatedDocuments.SelectMany(DocSnippetExtractor.Extract)];
@@ -169,16 +170,17 @@ public class DocumentationSnippetTests
         Assert.Multiple(() =>
         {
             Assert.That(gated.Count - excludedCount, Is.EqualTo(113),
-                "expected 72 GETTING-STARTED.md + 22 EXAMPLES.md + 9 docs/STREAMING.md "
+                "expected 73 GETTING-STARTED.md + 22 EXAMPLES.md + 9 docs/STREAMING.md "
                 + "+ 3 docs/AGENT-CODE-EXAMPLES.md + 6 docs/EMBEDDINGS.md + 1 docs/METRICS.md blocks "
-                + "(+1 #1694: VectorData upsert/search example in docs/EMBEDDINGS.md)");
-            Assert.That(excludedCount, Is.EqualTo(2));
+                + "(+1 #1694: VectorData upsert/search example in docs/EMBEDDINGS.md; "
+                + "+1 VDM MEAI IDecisionClient section in GETTING-STARTED.md, excluded/illustrative)");
+            Assert.That(excludedCount, Is.EqualTo(3));
             Assert.That(ungatedCount, Is.EqualTo(148),
                 "+1 for docs/SAFETENSORS.md: SafeTensorsWriter usage example (#1726), ungated; "
                 + "+1 for docs/research/MEAI-DECISION.md: MEAI decision API sketch (ungated)");
-            Assert.That(all.Length, Is.EqualTo(263),
+            Assert.That(all.Length, Is.EqualTo(264),
                 "the repository-wide snippet count moved; update this number deliberately. The gate "
-                + "compiles 113 of these blocks (115 gated minus the 2 excluded), leaving 148 ungated "
+                + "compiles 113 of these blocks (116 gated minus the 3 excluded), leaving 148 ungated "
                 + "and therefore unverified; a drop here is reduced coverage, not a neutral event");
         });
     }
@@ -231,17 +233,29 @@ public class DocumentationSnippetTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(excluded.Select(b => b.DocumentPath).Distinct(), Is.EqualTo(new[] { "docs/STREAMING.md" }));
-            Assert.That(excluded.Select(b => b.ExcludeSlug).Distinct(), Is.EqualTo(new[] { ExcludedSlug }));
-            Assert.That(excluded.Select(b => b.ExcludeReason), Has.All.Contain("ASP.NET Core"));
+            Assert.That(excluded.Select(b => (b.DocumentPath, b.ExcludeSlug)).OrderBy(x => x.DocumentPath, StringComparer.Ordinal).ThenBy(x => x.ExcludeSlug, StringComparer.Ordinal),
+                Is.EqualTo(new[]
+                {
+                    ("GETTING-STARTED.md", VdmIllustrativeExcludedSlug),
+                    ("docs/STREAMING.md", ExcludedSlug),
+                    ("docs/STREAMING.md", ExcludedSlug),
+                }));
+            Assert.That(excluded.Select(b => b.ExcludeReason ?? string.Empty), Has.All.Not.Empty);
+            Assert.That(excluded.Where(b => b.ExcludeSlug == ExcludedSlug).Select(b => b.ExcludeReason ?? string.Empty),
+                Has.All.Contain("ASP.NET Core"));
+            Assert.That(excluded.Where(b => b.ExcludeSlug == VdmIllustrativeExcludedSlug).Select(b => b.ExcludeReason ?? string.Empty),
+                Has.All.Contain("MEVD"));
         });
     }
 
     [Test]
-    public void ExcludedBlocks_AreTheOnesThatGenuinelyNeedAspNetCore()
+    public void ExcludedBlocks_MatchTheirDeclaredReason()
     {
-        foreach (var block in GatedBlocks().Where(b => b.IsExcluded))
+        foreach (var block in GatedBlocks().Where(b => b.ExcludeSlug == ExcludedSlug))
             Assert.That(block.Code, Does.Contain("Streamix.AspNetCore").Or.Contain("ToSseAsync"));
+
+        foreach (var block in GatedBlocks().Where(b => b.ExcludeSlug == VdmIllustrativeExcludedSlug))
+            Assert.That(block.Code, Does.Contain("VdmDecisionClient"));
     }
 
     [Test]
