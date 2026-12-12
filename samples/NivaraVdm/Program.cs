@@ -134,14 +134,23 @@ if (SampleArgs.HasFlag(args, "--no-serve"))
 }
 
 // Serve with the same embedder.
-Console.WriteLine($"Serving decision endpoint using: {DescribeEmbedder(embedderName)}"); var serveStore = store;
+Console.WriteLine($"Serving decision endpoint using: {DescribeEmbedder(embedderName)}");
+var serveStore = store;
 var serveHead = head;
+var decisionClient = new VdmDecisionClient(serveStore, serveHead)
+{
+    NearestK = 3,
+    MinSupport = 1,
+    Goal = "maximize"
+};
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(serveStore);
 builder.Services.AddSingleton(serveHead);
+builder.Services.AddSingleton(decisionClient);
 var app = builder.Build();
-app.MapGet("/", () => Results.Ok(new { name = "NivaraVdm", endpoint = "POST /v1/systemone", model = "nivara-vdm", embedder = DescribeEmbedder(embedderName) })); app.MapPost("/v1/systemone", async (HttpRequest http) =>
+app.MapGet("/", () => Results.Ok(new { name = "NivaraVdm", endpoint = "POST /v1/systemone", model = "nivara-vdm", embedder = DescribeEmbedder(embedderName) }));
+app.MapPost("/v1/systemone", async (HttpRequest http) =>
 {
     using var doc = await System.Text.Json.JsonDocument.ParseAsync(http.Body);
     var root = doc.RootElement;
@@ -158,27 +167,25 @@ app.MapGet("/", () => Results.Ok(new { name = "NivaraVdm", endpoint = "POST /v1/
             if (string.Equals(qType, "choice", StringComparison.OrdinalIgnoreCase))
             {
                 var qOptions = options.ToList();
-                if (q.Value.TryGetProperty("criteria", out var criteria) && criteria.ValueKind == System.Text.Json.JsonValueKind.Object)
+                System.Text.Json.JsonElement criteria = default;
+                bool hasCriteria = q.Value.TryGetProperty("criteria", out criteria) && criteria.ValueKind == System.Text.Json.JsonValueKind.Object;
+                if (hasCriteria)
                 {
                     qOptions = criteria.EnumerateObject().Select(p => p.Name).Where(n => n != "no_match").ToList();
                     if (qOptions.Count == 0) qOptions = options.ToList();
                 }
 
-                var embedding = await serveStore.EmbedAsync(stateText);
-                VdmChoiceDecision decisionOut;
-                if (qOptions.Count == serveHead.Options.Count && qOptions.All(o => serveHead.Options.Contains(o)))
-                    decisionOut = serveHead.Predict(embedding);
-                else
-                    decisionOut = NearestToChoice(await serveStore.DecideNearestOutcomeAsync(embedding, qOptions, k: 3, minSupport: 1));
-
-                answers[q.Name] = new
+                var candidates = qOptions
+                    .Select(id => new DecisionCandidate(id, GetCriteriaDescription(hasCriteria ? criteria : default, hasCriteria, id) ?? id))
+                    .ToList();
+                var question = new ChoiceDecisionQuestion(q.Name, candidates);
+                var request = new DecisionRequest([question])
                 {
-                    type = "choice",
-                    choice = decisionOut.Choice,
-                    confidence = decisionOut.Confidence,
-                    probabilities = decisionOut.Probabilities,
-                    venn = new { calibrated = decisionOut.Calibrated, none_probability = decisionOut.NoneProbability, abstained = decisionOut.Abstained }
+                    State = System.Text.Json.JsonSerializer.SerializeToElement(stateText)
                 };
+
+                var response = await decisionClient.GetDecisionAsync(request, cancellationToken: http.HttpContext.RequestAborted);
+                answers[q.Name] = MapChoiceAnswer(response.Answers[0], qOptions);
             }
             else
             {
@@ -291,26 +298,65 @@ static void PrintHeadDecision(VdmChoiceDecision decision)
     Console.WriteLine();
 }
 
-static VdmChoiceDecision NearestToChoice(NearestOutcomeDecision nearest)
+static string? GetCriteriaDescription(System.Text.Json.JsonElement criteria, bool hasCriteria, string optionId)
 {
-    var probs = new Dictionary<string, double>(StringComparer.Ordinal);
-    double total = 0;
-    foreach (var (option, s) in nearest.Options)
+    if (!hasCriteria || criteria.ValueKind != System.Text.Json.JsonValueKind.Object)
+        return null;
+    if (criteria.TryGetProperty(optionId, out var value) && value.ValueKind == System.Text.Json.JsonValueKind.String)
+        return value.GetString();
+    return null;
+}
+
+static object MapChoiceAnswer(DecisionAnswer answer, IReadOnlyList<string> requestedOptions)
+{
+    if (answer is UnansweredDecisionAnswer unanswered)
     {
-        var score = s.MeanOutcome ?? 0;
-        var v = Math.Max(0, score) * Math.Max(1, s.Count);
-        probs[option] = v;
-        total += v;
+        var refusalMetadata = VdmDecisionMetadata.TryGet(unanswered, out var meta) ? meta : null;
+        var zeroProbabilities = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var option in requestedOptions)
+            zeroProbabilities[option] = 0.0;
+
+        return new
+        {
+            type = "choice",
+            choice = (string?)null,
+            confidence = 0.0,
+            probabilities = zeroProbabilities,
+            venn = new
+            {
+                calibrated = refusalMetadata?.Calibrated ?? false,
+                none_probability = refusalMetadata?.NoneProbability ?? 0.0,
+                abstained = refusalMetadata?.Abstained ?? true
+            },
+            error = "refused",
+            refusalReason = unanswered.Reason?.ToString()?.ToLowerInvariant() ?? "refusal"
+        };
     }
-    if (total <= 0)
+
+    if (answer is not ChoiceDecisionAnswer choice)
     {
-        var uniform = 1.0 / Math.Max(1, nearest.Options.Count);
-        foreach (var k in nearest.Options.Keys) probs[k] = uniform;
+        return new
+        {
+            type = answer.Kind.ToString().ToLowerInvariant(),
+            error = "unexpected answer type from VdmDecisionClient"
+        };
     }
-    else
+
+    var probabilities = choice.Probabilities.ToDictionary(p => p.Id, p => p.Value, StringComparer.Ordinal);
+    VdmDecisionMetadata.TryGet(choice, out var metadata);
+    double confidence = metadata?.Confidence ?? (probabilities.TryGetValue(choice.SelectedCandidateId, out var selected) ? selected : 0.0);
+
+    return new
     {
-        foreach (var k in probs.Keys.ToList()) probs[k] /= total;
-    }
-    var best = probs.OrderByDescending(kv => kv.Value).First();
-    return new VdmChoiceDecision(best.Key, best.Value, probs, 0, false, false);
+        type = "choice",
+        choice = choice.SelectedCandidateId,
+        confidence,
+        probabilities,
+        venn = new
+        {
+            calibrated = metadata?.Calibrated ?? false,
+            none_probability = metadata?.NoneProbability ?? 0.0,
+            abstained = metadata?.Abstained ?? false
+        }
+    };
 }
