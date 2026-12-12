@@ -102,7 +102,8 @@ reusing the committed fixtures rather than building a third copy of the writer:
 
 - `src/Nivara.Extensions/AI/GgufLoraAdapterIO.cs` — visibility only (`private` → `internal` on two
   static helpers). No behaviour change; no public API; no package-validation impact.
-- `tests/Nivara.Tests/AutoDiff/` — two new files (+ fixtures, roughly 40 KB each) and an extended
+- `tests/Nivara.Tests/AutoDiff/` — two new files (+ fixtures: ~2.6 KB / ~4.7 KB `.gguf`, and a ~55 KB
+  JSON manifest each, which carries the base64 input/expected float arrays) and an extended
   existing fixture. New tests only.
 - `.gitattributes` — one binary rule; no existing `*.gguf` files in the tree.
 - `docs/LORA.md` — one provenance line pointing at the generator. No `.md` reference and no
