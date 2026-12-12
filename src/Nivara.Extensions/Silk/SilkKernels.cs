@@ -9134,7 +9134,8 @@ internal static class SilkKernels
             uint within = linear % 32u;
             uint boff = block * 34u;
             float d = half_from_uchar(w + boff);
-            int q = (int)((char)w[boff + 2u + within]);
+            int q = (int)w[boff + 2u + within];
+            q = (q >= 128) ? (q - 256) : q;
             return d * (float)q;
         }
 
@@ -9200,7 +9201,9 @@ internal static class SilkKernels
             int qv = (int)(qlVal | (qhVal << 4)) - 32;
             uint g = within / 16u;
             float d = half_from_uchar(w + boff + 208u);
-            float dl = d * (float)((char)w[boff + 192u + g]);
+            int sc = (int)w[boff + 192u + g];
+            sc = (sc >= 128) ? (sc - 256) : sc;
+            float dl = d * (float)sc;
             return dl * (float)qv;
         }
 
