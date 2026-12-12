@@ -319,6 +319,12 @@ Nivara can import (and export) LoRA adapters stored as a GGUF file using the Lla
 - Missing/invalid metadata, rank or shape mismatches, and truncated/out-of-bounds tensor payloads are
   rejected.
 
+**Reference fixtures:** the Q4_0/Q8_0 codecs are pinned against adapters produced by `gguf-py` - the
+package llama.cpp's conversion scripts use - so encode and decode are each compared with a third-party
+implementation rather than only with each other. The fixtures and their generator live under
+`tests/Nivara.Tests/AutoDiff/Fixtures/Gguf/`; regenerate them with
+`python tests/Nivara.Tests/AutoDiff/Fixtures/Gguf/generate_reference_adapter.py`.
+
 ## Parity, evidence, and guardrails
 
 ### Parity matrix
