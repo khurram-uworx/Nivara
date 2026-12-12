@@ -49,8 +49,8 @@ public class GgufLoraAdapterReferenceInteropTests
 
                 foreach (var tensor in new[] { fixture.A, fixture.B })
                 {
-                    Assert.That(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(tensor.Payload)).ToLowerInvariant(),
-                        Is.EqualTo(tensor.PayloadSha256), $"{stem}: manifest payload for {tensor.Name} is self-inconsistent");
+                    Assert.That(GgufReferenceFixtures.Sha256(tensor.Payload), Is.EqualTo(tensor.PayloadSha256),
+                        $"{stem}: manifest payload for {tensor.Name} is self-inconsistent");
                 }
             }
         });
@@ -120,30 +120,6 @@ public class GgufLoraAdapterReferenceInteropTests
 
     static LoraAdapterArtifact BuildArtifact(GgufReferenceFixtures.ReferenceFixture fixture)
     {
-        var manifest = new LoraAdapterBundle
-        {
-            Format = LoraAdapterIO.FormatName,
-            Kind = LoraAdapterIO.Kind,
-            Version = LoraAdapterIO.Version,
-            BaseModelId = "reference/base",
-            Rank = fixture.Rank,
-            Alpha = fixture.Alpha,
-            Targets = [fixture.Target],
-            Slots =
-            [
-                new LoraAdapterSlot
-                {
-                    Index = 0,
-                    Layer = fixture.Layer,
-                    Target = fixture.Target,
-                    InFeatures = fixture.InFeatures,
-                    OutFeatures = fixture.OutFeatures,
-                    A = new LoraAdapterTensorEntry { DType = "float32", Shape = [fixture.InFeatures, fixture.Rank] },
-                    B = new LoraAdapterTensorEntry { DType = "float32", Shape = [fixture.Rank, fixture.OutFeatures] },
-                }
-            ]
-        };
-
         var slots = new List<LoraAdapterSlotData>
         {
             new(0, fixture.Layer, fixture.Target, fixture.InFeatures, fixture.OutFeatures, fixture.A.NivaraInput, fixture.B.NivaraInput),
@@ -154,7 +130,7 @@ public class GgufLoraAdapterReferenceInteropTests
         try
         {
             var path = Path.Combine(dir, "reference.nva");
-            LoraAdapterIO.Save(path, manifest.BaseModelId!, manifest.Rank, manifest.Alpha, manifest.Targets, slots);
+            LoraAdapterIO.Save(path, "reference/base", fixture.Rank, fixture.Alpha, [fixture.Target], slots);
             return LoraAdapterIO.Load(path);
         }
         finally

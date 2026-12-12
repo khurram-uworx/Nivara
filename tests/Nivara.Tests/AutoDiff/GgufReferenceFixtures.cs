@@ -29,19 +29,23 @@ static class GgufReferenceFixtures
             .Select(ToTensor)
             .ToDictionary(t => t.Name, StringComparer.Ordinal);
 
+        var layer = slot.GetProperty("layer").GetInt32();
+        var target = slot.GetProperty("target").GetString()!;
+        var baseName = $"blk.{layer}.attn_{target}.weight";
+
         return new ReferenceFixture
         {
             GgufPath = ggufPath,
             GgufSha256 = root.GetProperty("file_sha256").GetString()!,
             Alpha = root.GetProperty("alpha").GetSingle(),
             Architecture = root.GetProperty("architecture").GetString()!,
-            Layer = slot.GetProperty("layer").GetInt32(),
-            Target = slot.GetProperty("target").GetString()!,
+            Layer = layer,
+            Target = target,
             InFeatures = slot.GetProperty("in_features").GetInt32(),
             Rank = slot.GetProperty("rank").GetInt32(),
             OutFeatures = slot.GetProperty("out_features").GetInt32(),
-            A = tensors[$"blk.{slot.GetProperty("layer").GetInt32()}.attn_{slot.GetProperty("target").GetString()}.weight.lora_a"],
-            B = tensors[$"blk.{slot.GetProperty("layer").GetInt32()}.attn_{slot.GetProperty("target").GetString()}.weight.lora_b"],
+            A = tensors[baseName + ".lora_a"],
+            B = tensors[baseName + ".lora_b"],
         };
     }
 
@@ -66,7 +70,9 @@ static class GgufReferenceFixtures
         return values;
     }
 
-    internal static string Sha256(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant();
+    internal static string Sha256(string path) => Sha256(File.ReadAllBytes(path));
+
+    internal static string Sha256(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 
     /// <summary>Bit patterns, so an assertion on these is exact by construction rather than by tolerance.</summary>
     internal static int[] Bits(IEnumerable<float> values) => values.Select(BitConverter.SingleToInt32Bits).ToArray();
