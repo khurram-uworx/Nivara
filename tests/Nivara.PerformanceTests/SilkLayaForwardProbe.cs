@@ -8,7 +8,7 @@ namespace Nivara.PerformanceTests;
 /// <summary>
 /// <c>--silk-laya-forward</c>: dispatch guard only for now. A full profile needs the Laya checkpoint
 /// and uses the same forward contract as `tests/Nivara.PerformanceTests/LayaForwardProbe`, but
-/// through `SilkLayaSession` (the in-process TypeSafe -> Nivara route). When run without weights it
+/// through `SilkLayaSession` (the in-process SystemOne -> Nivara route). When run without weights it
 /// exits 0 after printing the missing-checkpoint condition. It is evidence for one kernel family at
 /// a time only if all structural guards pass.
 /// </summary>

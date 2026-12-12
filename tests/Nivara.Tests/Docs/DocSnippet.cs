@@ -85,6 +85,7 @@ static partial class DocSnippetExtractor
         "docs/blog/bert/3-self-attention-implemented-the-dirty-details.md",
         "docs/blog/bert/4-the-bypass-wire-the-rectifier-and-what-i-learned.md",
         "docs/research/AGENT-FRAMEWORK.md",
+        "docs/research/MEAI-DECISION.md",
     ];
 
     /// <summary>

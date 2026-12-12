@@ -16,7 +16,6 @@
     <PackageReference Include="CommunityToolkit.VectorData.InMemory" />
     <PackageReference Include="Microsoft.Extensions.AI" />
     <PackageReference Include="Microsoft.Extensions.VectorData.Abstractions" />
-    <PackageReference Include="TypeSafeAI" />
   </ItemGroup>
 
   <ItemGroup>

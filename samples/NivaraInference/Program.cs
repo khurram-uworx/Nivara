@@ -77,9 +77,9 @@ class Program
         ["smollm"] = ["", "benchmark", "ab", "generate", "profile"],
         ["qwen"] = ["", "tools", "distill", "benchmark", "profile"],
         ["embeddinggemma2"] = ["", "benchmark"],
-        // The TypeSafe demo is an HTTP client, not a weights-backed model: no sub-modes, no
+        // The decision demo is an HTTP/in-process client, not a weights-backed model: no sub-modes, no
         // checkpoint, and it dispatches before the model-file lookup below.
-        ["typesafe"] = ["", "benchmark", "verify"],
+        ["decision"] = ["", "benchmark", "verify"],
     };
 
     // The Silk.NET OpenCL path is kernels-first. The hand-authored kernels cover the BERT-family
@@ -180,7 +180,7 @@ class Program
         bool blasThreadsSet = false;
         int openBlasThreads = 1;
         bool openBlasThreadsSet = false;
-        string engine = TypeSafe.DefaultEngine;
+        string engine = Decision.DefaultEngine;
         bool engineSet = false;
         string? urlArg = null;
         bool urlSet = false;
@@ -347,7 +347,7 @@ class Program
                 // A required value, validated here because every other value-taking flag in this CLI
                 // validates its own. Required rather than optional matters for parsing: an optional
                 // value is a non-flag token that can be mistaken for the mode, which is how a
-                // well-formed 'typesafe ollama benchmark' ends up rejected as a bad URL. A flag that
+                // well-formed 'decision ollama benchmark' ends up rejected as a bad URL. A flag that
                 // names its own value leaves the mode slot to the mode alone.
                 if (i + 1 >= args.Length)
                 {
@@ -436,13 +436,13 @@ class Program
                 mergeAdapterSet = true;
                 i++;
             }
-            else if (modelType == "typesafe" && !engineSet && TypeSafe.IsEngine(args[i]))
+            else if (modelType == "decision" && !engineSet && Decision.IsEngine(args[i]))
             {
-                // The first positional of a 'typesafe' run names the engine. A token that is not an
-                // engine name falls through to the mode below, so 'typesafe benchmark' and
-                // 'typesafe ollama benchmark' both parse — the two token sets are disjoint, which
+                // The first positional of a 'decision' run names the engine. A token that is not an
+                // engine name falls through to the mode below, so 'decision benchmark' and
+                // 'decision ollama benchmark' both parse — the two token sets are disjoint, which
                 // is what makes one positional slot safe for both. engineSet keeps a *second* engine
-                // token from being re-read as an engine, so 'typesafe ollama ollaya' reaches the
+                // token from being re-read as an engine, so 'decision ollama ollaya' reaches the
                 // mode allow-list and is rejected there instead of silently keeping the first one.
                 engine = args[i];
                 engineSet = true;
@@ -454,13 +454,13 @@ class Program
         // SmolLM and Qwen default to their snapshot dtype: BF16 weights stay BF16 in memory and the
         // kernels widen them in-register, so a bare run never holds a widened F32 copy of the
         // checkpoint. Qwen distill is the exception (gradients need widened F32; see guard below).
-        // Laya's in-process typesafe engine uses the same native contract (F16 storage / F32 compute).
-        if ((isSmolLM || isQwen || isLaya || (modelType == "typesafe" && engine == "nivara")) && !precisionSet)
+        // Laya's in-process decision engine uses the same native contract (F16 storage / F32 compute).
+        if ((isSmolLM || isQwen || isLaya || (modelType == "decision" && engine == "nivara")) && !precisionSet)
             precision = "native";
 
         if (string.IsNullOrEmpty(modelType) || modelType is "-h" or "--help")
         {
-            Console.WriteLine("Usage: NivaraInference <mobilenet_v2|resnet18|minilm|distilbert|distilbert_sst|modernbert|laya|smollm|qwen|embeddinggemma2|typesafe|matrix> [--precision f32|bf16|fp16|native] [--silk] [benchmark|similarity|predict|generate|tools|distill|verify|image-path]");
+            Console.WriteLine("Usage: NivaraInference <mobilenet_v2|resnet18|minilm|distilbert|distilbert_sst|modernbert|laya|smollm|qwen|embeddinggemma2|decision|matrix> [--precision f32|bf16|fp16|native] [--silk] [benchmark|similarity|predict|generate|tools|distill|verify|image-path]");
             Console.WriteLine("       NivaraInference matrix   Print the precision/mode/device support matrix (markdown) to stdout");
             Console.WriteLine();
             Console.WriteLine("Modes:");
@@ -472,23 +472,23 @@ class Program
             Console.WriteLine("  distill           Teacher distillation into a tiny sentiment classifier");
             Console.WriteLine("  <image-path>      Run inference on a single image");
             Console.WriteLine();
-            Console.WriteLine("TypeSafe (no checkpoint; calls a decision-model engine over HTTP):");
-            Console.WriteLine("  typesafe [engine] [mode]   engine: ollaya (default) | ollama | nivara (in-process); mode: default | benchmark | verify. Both");
-            Console.WriteLine("                    engines expose the TypeSafe /v1/systemone API. Defaults per engine:");
+            Console.WriteLine("Decision (no checkpoint; calls a decision-model engine over HTTP or in-process):");
+            Console.WriteLine("  decision [engine] [mode]   engine: ollaya (default) | ollama | nivara (in-process); mode: default | benchmark | verify.");
+            Console.WriteLine("                    Remote engines expose the SystemOne /v1/systemone API. Defaults per engine:");
             Console.WriteLine("                    Ollaya http://localhost:11435 laya:en, Ollama http://localhost:11434 tev1:0.8b.");
-            Console.WriteLine("      e.g. 'typesafe'                   news assessment on Ollaya");
-            Console.WriteLine("           'typesafe ollama'            news assessment on Ollama");
-            Console.WriteLine("           'typesafe ollama benchmark'  timed assessments on Ollama");
-            Console.WriteLine("           'typesafe nivara'            in-process assessment (native F16 storage / F32 compute)");
-            Console.WriteLine("           'typesafe nivara benchmark'  timed in-process assessments");
-            Console.WriteLine("           'typesafe nivara verify'     in-process vs an HTTP engine (Ollaya by default)");
-            Console.WriteLine("                    'typesafe nivara' honors --precision f32|bf16|fp16|native (default: native).");
-            Console.WriteLine("  typesafe benchmark  1 warmup + 3 timed passes per news item, median reported (--warmup N /");
+            Console.WriteLine("      e.g. 'decision'                   news assessment on Ollaya");
+            Console.WriteLine("           'decision ollama'            news assessment on Ollama");
+            Console.WriteLine("           'decision ollama benchmark'  timed assessments on Ollama");
+            Console.WriteLine("           'decision nivara'            in-process assessment (native F16 storage / F32 compute)");
+            Console.WriteLine("           'decision nivara benchmark'  timed in-process assessments");
+            Console.WriteLine("           'decision nivara verify'     in-process vs an HTTP engine (Ollaya by default)");
+            Console.WriteLine("                    'decision nivara' honors --precision f32|bf16|fp16|native (default: native).");
+            Console.WriteLine("  decision benchmark  1 warmup + 3 timed passes per news item, median reported (--warmup N /");
             Console.WriteLine("                    --iters N raise them; defaults keep the 1 + 3 protocol). A sample is a");
             Console.WriteLine("                    full HTTP round trip, so these numbers are not comparable with 'laya");
             Console.WriteLine("                    benchmark' (in-process forward passes).");
             Console.WriteLine("  --url <url>       Engine endpoint instead of the default; must be an absolute http(s) URL.");
-            Console.WriteLine("  --model <name>    Decision model to load on that engine; e.g. 'typesafe ollama --model tev1:0.8b'.");
+            Console.WriteLine("  --model <name>    Decision model to load on that engine; e.g. 'decision ollama --model tev1:0.8b'.");
             Console.WriteLine("                    Not every model an engine holds is a decision model; the engine rejects the others.");
             Console.WriteLine();
             Console.WriteLine("GPU (modernbert / laya):");
@@ -511,7 +511,7 @@ class Program
             Console.WriteLine("                   longer builds a dense [L, L] mask (#476), so it has no dense-mask cap; a");
             Console.WriteLine("                   length above max_position_embeddings is skipped. A length below the");
             Console.WriteLine("                   sentence truncates it. (--seq is modernbert-only; --warmup / --iters");
-            Console.WriteLine("                   below also take 'typesafe benchmark' — #676).");
+            Console.WriteLine("                   below also take 'decision benchmark' — #676).");
             Console.WriteLine("  --warmup N       Untimed passes before timing (default 1)");
             Console.WriteLine("  --iters N        Timed passes; the median is reported (default 3)");
             Console.WriteLine();
@@ -603,24 +603,24 @@ class Program
         {
             // Model scope: --seq is a shape parameter and stays modernbert-only; --warmup/--iters
             // parameterize the sampling protocol of both 'modernbert benchmark' (in-process passes)
-            // and 'typesafe benchmark' (HTTP round trips), which is what #676 opens up.
+            // and 'decision benchmark' (HTTP round trips), which is what #676 opens up.
             if (seqArg is not null && modelType != "modernbert")
             {
                 Console.Error.WriteLine("--seq is an option of 'modernbert benchmark' only; no other model's benchmark takes it.");
                 return 1;
             }
 
-            if ((warmupArg is not null || itersArg is not null) && modelType is not ("modernbert" or "typesafe" or "minilm"))
+            if ((warmupArg is not null || itersArg is not null) && modelType is not ("modernbert" or "decision" or "minilm"))
             {
-                Console.Error.WriteLine("--warmup / --iters are options of 'modernbert benchmark', 'minilm benchmark', and 'typesafe benchmark' only; no other model's benchmark takes them.");
+                Console.Error.WriteLine("--warmup / --iters are options of 'modernbert benchmark', 'minilm benchmark', and 'decision benchmark' only; no other model's benchmark takes them.");
                 return 1;
             }
 
             // Mode scope: whichever of the flags above the run takes, it needs the benchmark mode
-            // — a warmup count means nothing for a one-shot 'modernbert' or 'typesafe' run.
+            // — a warmup count means nothing for a one-shot 'modernbert' or 'decision' run.
             if (mode != "benchmark")
             {
-                string flags = modelType == "typesafe" ? "--warmup / --iters" : "--seq / --warmup / --iters";
+                string flags = modelType == "decision" ? "--warmup / --iters" : "--seq / --warmup / --iters";
                 Console.Error.WriteLine($"{flags} need the 'benchmark' mode; got '{got}'. Drop the flag or add 'benchmark'.");
                 return 1;
             }
@@ -741,36 +741,36 @@ class Program
             return 1;
         }
 
-        // --url and --model parameterize the engine the 'typesafe' demo talks to; no other run
+        // --url and --model parameterize the engine the 'decision' demo talks to; no other run
         // reads them, so reject them loudly rather than let an invocation look like it did
         // something. The engine positional needs no guard of its own: for any other model it is
         // simply a mode, and the allow-list below rejects it.
-        if (urlSet && modelType != "typesafe")
+        if (urlSet && modelType != "decision")
         {
-            Console.Error.WriteLine($"--url is a 'typesafe' option only; got '{got}'.");
+            Console.Error.WriteLine($"--url is a 'decision' option only; got '{got}'.");
             return 1;
         }
 
-        if (urlSet && modelType == "typesafe" && engine == "nivara")
+        if (urlSet && modelType == "decision" && engine == "nivara")
         {
             Console.Error.WriteLine("--url is not supported for the in-process 'nivara' engine.");
             return 1;
         }
 
         // --model picks which model on that engine to load; same reasoning as --url.
-        if (modelSet && modelType != "typesafe")
+        if (modelSet && modelType != "decision")
         {
-            Console.Error.WriteLine($"--model is a 'typesafe' option only; got '{got}'.");
+            Console.Error.WriteLine($"--model is a 'decision' option only; got '{got}'.");
             return 1;
         }
 
-        if (modelSet && modelType == "typesafe" && engine == "nivara" && mode == "verify")
+        if (modelSet && modelType == "decision" && engine == "nivara" && mode == "verify")
         {
-            Console.Error.WriteLine("--model is not supported for 'typesafe nivara verify'.");
+            Console.Error.WriteLine("--model is not supported for 'decision nivara verify'.");
             return 1;
         }
 
-        if (modelSet && modelType == "typesafe" && engine == "nivara" && mode != "verify"
+        if (modelSet && modelType == "decision" && engine == "nivara" && mode != "verify"
             && modelArg != "convaiinnovations/laya")
         {
             Console.Error.WriteLine("--model must name 'convaiinnovations/laya' for the 'nivara' engine.");
@@ -801,9 +801,9 @@ class Program
         bool bf16 = precision == "bf16";
         bool native = precision == "native";
 
-        if (modelType == "typesafe" && engine != "nivara" && precisionSet)
+        if (modelType == "decision" && engine != "nivara" && precisionSet)
         {
-            Console.Error.WriteLine($"--precision is supported only for the in-process 'typesafe nivara' engine (same Laya contract: f32|bf16|fp16|native); '{engine}' is an HTTP engine and does not load local weights.");
+            Console.Error.WriteLine($"--precision is supported only for the in-process 'decision nivara' engine (same Laya contract: f32|bf16|fp16|native); '{engine}' is an HTTP engine and does not load local weights.");
             return 1;
         }
 
@@ -812,9 +812,9 @@ class Program
         // against. SmolLM-135M is the model whose snapshot is BF16 and whose default this is; the
         // other narrow-float models either differ (Laya ships F16 weights, Qwen's default is F32
         // compute over widened BF16) or are F32-on-disk.
-        if (native && !(isSmolLM || isQwen || isLaya || (modelType == "typesafe" && engine == "nivara")))
+        if (native && !(isSmolLM || isQwen || isLaya || (modelType == "decision" && engine == "nivara")))
         {
-            Console.Error.WriteLine($"--precision native is a 'smollm'/'qwen'/'laya' option only (or 'typesafe nivara' in-process): smollm and qwen keep their BF16 snapshot weights and compute in F32; laya keeps its F16 snapshot weights and computes in F32; got '{got}'.");
+            Console.Error.WriteLine($"--precision native is a 'smollm'/'qwen'/'laya' option only (or 'decision nivara' in-process): smollm and qwen keep their BF16 snapshot weights and compute in F32; laya keeps its F16 snapshot weights and computes in F32; got '{got}'.");
             return 1;
         }
 
@@ -915,8 +915,8 @@ class Program
             // Qwen Silk bf16 is native for all modes (dispatch supports it); CPU bf16 remains benchmark/distill only.
             if (useSilk && modelType == "qwen" && bf16)
                 narrowOk = true;
-            // typesafe nivara in-process uses the Laya Silk precision contract.
-            if (modelType == "typesafe" && engine == "nivara")
+            // decision nivara in-process uses the Laya Silk precision contract.
+            if (modelType == "decision" && engine == "nivara")
                 narrowOk = true;
             if (!narrowOk)
             {
@@ -928,22 +928,22 @@ class Program
             }
         }
 
-        // The TypeSafe demo has no checkpoint: it calls a decision-model engine over HTTP, so it
+        // The decision demo has no checkpoint: it calls a decision-model engine over HTTP, so it
         // dispatches here, before the model-file lookup below (which assumes a safetensors file).
         // warmup/iterations default to the same 1 + 3 the benchmark used before #676, so an
         // invocation that does not ask for more samples sees no change.
-        if (modelType == "typesafe" && mode == "verify" && engine != "nivara")
+        if (modelType == "decision" && mode == "verify" && engine != "nivara")
         {
             Console.Error.WriteLine("'verify' requires the 'nivara' engine.");
             return 1;
         }
 
-        if (modelType == "typesafe")
+        if (modelType == "decision")
             return mode switch
             {
-                "benchmark" => TypeSafe.Benchmark(engine, urlArg, modelArg, warmup, iterations, precision).GetAwaiter().GetResult(),
-                "verify" => TypeSafe.Verify(engine, urlArg, modelArg, precision).GetAwaiter().GetResult(),
-                _ => TypeSafe.Run(engine, urlArg, modelArg, precision).GetAwaiter().GetResult(),
+                "benchmark" => Decision.Benchmark(engine, urlArg, modelArg, warmup, iterations, precision).GetAwaiter().GetResult(),
+                "verify" => Decision.Verify(engine, urlArg, modelArg, precision).GetAwaiter().GetResult(),
+                _ => Decision.Run(engine, urlArg, modelArg, precision).GetAwaiter().GetResult(),
             };
 
         if (isQwen && syntheticWeights)

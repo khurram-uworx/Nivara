@@ -5,7 +5,7 @@
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <NoWarn>$(NoWarn);CA1416;MEAI001</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
@@ -13,7 +13,6 @@
     <ProjectReference Include="..\..\src\Nivara.Extensions\Nivara.Extensions.csproj" />
     <ProjectReference Include="..\Nivara.Samples\Nivara.Samples.csproj" />
     <PackageReference Include="System.Drawing.Common" />
-    <PackageReference Include="TypeSafeAI" />
   </ItemGroup>
 
   <ItemGroup>

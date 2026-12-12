@@ -37,8 +37,9 @@ internal static class DocsCoveragePins
     /// -1 for Silk doc consolidation: docs/SILK-API-GUIDE.md folded into docs/SILK.md and removed.
     /// +1 for #1557: docs/adr/012-native-training-mixed-precision-contract.md decision-gate ADR.
     /// -1 for GpuProbe doc move: docs/ILGPU.md moved to tests/Nivara.GpuProbe/ILGPU.md (next to other probe case studies), leaving the docs/ scan scope; intentional coverage reduction.
+    /// +1 for MEAI decision alignment: docs/research/MEAI-DECISION.md research note.
     /// </summary>
-    internal const int ExpectedDocumentCount = 63;
+    internal const int ExpectedDocumentCount = 64;
 
     /// <summary>
     /// Source citations discovered across the narrowed markdown scope, in both forms: the

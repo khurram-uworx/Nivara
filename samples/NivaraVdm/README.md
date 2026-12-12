@@ -1,6 +1,6 @@
-# NivaraVdm — Venn-style Vector Decision Model (MEAI + MEVD + AutoDiff + TypeSafe)
+# NivaraVdm — Venn-style Vector Decision Model (MEAI + MEVD + AutoDiff)
 
-A sample showing a Venn/VDM-style decision flow on .NET, composed the platform-native way: **MEAI** for embeddings, **MEVD** for the outcome vector store, **Nivara AutoDiff** for a small trained decision head, and a **TypeSafe-compatible** `/v1/systemone` endpoint.
+A sample showing a Venn/VDM-style decision flow on .NET, composed the platform-native way: **MEAI** for embeddings, **MEVD** for the outcome vector store, **Nivara AutoDiff** for a small trained decision head, and a SystemOne-shaped `/v1/systemone` decision endpoint.
 
 **Target audience:** developers evaluating how Nivara composes with Microsoft.Extensions.AI / Microsoft.Extensions.VectorData to build typed decision systems (not chat/text generation).
 
@@ -10,7 +10,7 @@ NivaraVdm seeds an app-owned outcome store with past cases (text + option + outc
 
 - **`nearest_outcome` (no trained head)** — embeds the query via MEAI, searches the MEVD vector collection, reduces per-option evidence in a NivaraFrame (mean outcome, count, spread, mean distance, evidence IDs), and picks the option with the best supported outcome.
 - **Trained VDM head (linear choice family)** — trains a small `VdmLinearChoiceHead` with Nivara AutoDiff over frozen embeddings (cross-entropy on named options), then predicts choice probabilities/confidence/abstention.
-- **TypeSafe endpoint** — serves `POST /v1/systemone` (SystemOne-shaped JSON) so the decision model is a drop-in "Chat Completions / Responses API for decision models".
+- **Decision endpoint** — serves `POST /v1/systemone` (SystemOne-shaped JSON) as a decision-model endpoint surface.
 
 This VDM use case drove EmbeddingGemma-2 embedder support (#1696) and the Silk/OpenCL hybrid Gemma path (GEMM, RMSNorm, RoPE, bidirectional GQA, GELU-tanh, per-head RMSNorm, PLE slice/norm, multiply/scale, and masked mean-pool on device; embedding lookup + embed scale and final L2 normalization intentionally CPU-side; RoPE cos/sin tables CPU-built once at init and cached on device, #1736).
 
@@ -30,7 +30,7 @@ dotnet run --project samples/NivaraVdm -c Release -- --no-serve --embedder hash
 dotnet run --project samples/NivaraVdm -c Release -- --benchmark --embedder hash --warmup 3 --iters 10
 dotnet run --project samples/NivaraVdm -c Release -- --benchmark --embedder minilm --warmup 3 --iters 10
 
-# Run demo + start the TypeSafe-compatible endpoint on http://localhost:5080
+# Run demo + start the SystemOne-shaped endpoint on http://localhost:5080
 dotnet run --project samples/NivaraVdm -c Release -- --embedder minilm
 ```
 
@@ -91,7 +91,7 @@ flowchart LR
 | Outcome store (app-owned) | MEVD `VectorStoreCollection` + `OutcomeRecord` (vector, option, outcome, evidenceId) |
 | `nearest_outcome` | MEVD search per query, NivaraFrame per-option evidence reduction |
 | Linear choice family (trained head) | `VdmLinearChoiceHead` (AutoDiff Linear, softmax probabilities, optional none/abstention) |
-| TypeSafe / SystemOne contract | `POST /v1/systemone` JSON endpoint (decision-model contract shape) |
+| Decision endpoint contract | `POST /v1/systemone` SystemOne-shaped JSON endpoint (decision-model contract shape) |
 
 ## Nivara APIs demonstrated
 
@@ -102,7 +102,7 @@ flowchart LR
 | `NivaraFrame` / `NivaraColumn<T>` | `OutcomeStore` | Evidence table / per-option reduction container |
 | `ReverseGradTensor<T>` / `GradientUtils.Grad()` | `VdmLinearChoiceHead` | Manual AutoDiff training scope |
 | `Linear<float>` / `CrossEntropyLoss<float>` / `Adam<float>` | `VdmLinearChoiceHead` | Linear choice head training (frozen reader) |
-| `TypeSafeAI` (contract reference) / SystemOne JSON | `Program.cs` | TypeSafe-compatible decision endpoint |
+| SystemOne-shaped JSON | `Program.cs` | Hand-rolled decision endpoint |
 
 ## Files
 
@@ -148,7 +148,7 @@ python vdm_compare.py benchmark --warmup 3 --iters 10
 
 ## What this validates / where it can grow (organic library growth)
 
-- Validates the MEAI -> MEVD -> NivaraFrame/AutoDiff -> TypeSafe endpoint composition without custom glue frameworks.
+- Validates the MEAI -> MEVD -> NivaraFrame/AutoDiff -> decision-endpoint composition without custom glue frameworks.
 - Validates a real local semantic embedder path (EmbeddingGemma-2 via Silk hybrid, or MiniLM) alongside an explicit no-weights hash demo.
 - Natural next growth (follow-ups, not faked here): EmbeddingGemma-2 perf re-measure on the same protocol after CPU-glue decision (#1736, human-run) and versioned release-evidence promotion at release cut, SILK-accelerated head/training path (best-effort per SILK-PARITY), richer Venn families (residual/none-logit head, numeric ridge, compiled outcome head), and MEVD pre-filtered per-option search.
 
@@ -157,7 +157,7 @@ python vdm_compare.py benchmark --warmup 3 --iters 10
 - Embedder selection is required (`--embedder minilm|embeddinggemma2|hash`). `hash` is deterministic/no-weights and not semantic; use MiniLM or EmbeddingGemma-2 for semantic quality.
 - EmbeddingGemma-2 and MiniLM require local model weights (`--model-dir` or the default `samples/data/<model>` location); missing weights fail loudly (no silent fallback).
 - EmbeddingGemma-2 Silk path is hybrid/correctness-first (pooled 768-dim vector). CPU-glue decision (#1736): embedding lookup + embed scale and final L2 normalization intentionally CPU-side; RoPE cos/sin tables CPU-built once at init and cached on device. Real-checkpoint CPU↔Silk parity/perf is recorded in `release/vCurrent/embeddinggemma2-inference.md` (#1703, device-specific, staged; promote to versioned `release/vX.Y.Z/` at release cut). No automated CLI end-to-end parity smoke (manual-only; requires local checkpoint + OpenCL device).
-- The TypeSafe endpoint serves `choice` questions only. `noul`, `score`, and nearest-outcome evidence are not returned in the HTTP response (nearest-outcome evidence is printed by the demo path).
+- The Decision endpoint serves `choice` questions only. `noul`, `score`, and nearest-outcome evidence are not returned in the HTTP response (nearest-outcome evidence is printed by the demo path).
 - There is no endpoint-mapping test for the sample HTTP surface.
 - Nearest-outcome uses MEVD search then in-memory per-option reduction (portable); production should use MEVD pre-filtering and a real connector.
 - Head is a linear choice family (no temperature calibration / no residual none-logit beyond explicit none option). Probabilities are not certified calibrated.
