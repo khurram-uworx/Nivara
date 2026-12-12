@@ -34,9 +34,9 @@ public static class QwenMode
             return;
         }
 
-        if (options.Mode is not ("tools-weather" or "tools-nivara" or "chat" or "plain" or "ecommerce-extract"))
+        if (options.Mode is not ("tools-weather" or "tools-nivara" or "chat" or "plain" or "ecommerce-extract" or "worklog"))
         {
-            Console.WriteLine("Usage: --qwen {tools-weather|tools-nivara|chat|plain|ecommerce-extract} [--text \"...\"] [options]");
+            Console.WriteLine("Usage: --qwen {tools-weather|tools-nivara|chat|plain|ecommerce-extract|worklog} [--text \"...\"] [options]");
             PrintHelp();
             return;
         }
@@ -61,6 +61,9 @@ public static class QwenMode
                 Environment.Exit(1);
             }
         }
+
+        ValidateWorklogOptions(options);
+        ResolveWorklogInputs(options);
 
         var modelDir = options.ModelDir ?? Path.Combine(GetRepoRoot(), "samples", "data", "qwen2.5-0.5b-instruct");
         var missing = MissingModelFiles(modelDir);
@@ -104,6 +107,15 @@ public static class QwenMode
         var tensors = SafeTensorsLoader.Read<TWeight>(Path.Combine(modelDir, "model.safetensors"));
 
         var model = LlamaLoader.Load<TModel, TWeight>(config, tensors);
+
+        if (options.Mode == "worklog")
+        {
+            if (typeof(TModel) != typeof(float))
+                throw new NotSupportedException("The worklog LoRA showcase requires float compute type.");
+            await WorklogShowcase.RunCpu(
+                (LlamaForCausalLM<float, TWeight>)(object)model, tokenizer, config, options);
+            return;
+        }
 
         if (!string.IsNullOrWhiteSpace(options.AdapterPath))
         {
@@ -443,6 +455,61 @@ public static class QwenMode
     static string GetRepoRoot()
         => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
 
+    static void ValidateWorklogOptions(QwenOptions options)
+    {
+        if (options.Mode == "worklog")
+        {
+            if (!string.IsNullOrWhiteSpace(options.MergeAdapterPath))
+            {
+                Console.Error.WriteLine("Error: --merge-adapter is not supported with --qwen worklog (the showcase keeps the base weights and compares base vs adapted).");
+                Environment.Exit(1);
+            }
+
+            if (options.Temperature.HasValue || options.HasTopP || options.Seed.HasValue)
+            {
+                Console.Error.WriteLine("Error: --qwen worklog is greedy/deterministic (temperature 0); --temperature, --top-p and --seed are not valid.");
+                Environment.Exit(1);
+            }
+
+            if (options.MaxCases < 1)
+            {
+                Console.Error.WriteLine("Error: --max-cases must be >= 1.");
+                Environment.Exit(1);
+            }
+
+            return;
+        }
+
+        if (options.WorklogData is not null || options.MaxCasesExplicit)
+        {
+            Console.Error.WriteLine("Error: --worklog-data and --max-cases are only valid for --qwen worklog.");
+            Environment.Exit(1);
+        }
+    }
+
+    static void ResolveWorklogInputs(QwenOptions options)
+    {
+        if (options.Mode != "worklog")
+            return;
+
+        options.AdapterPath ??= Path.Combine(GetRepoRoot(), "samples", "data", "worklog", "lora-adapter.nva");
+        options.WorklogData ??= Path.Combine(GetRepoRoot(), "samples", "data", "worklog", "test.jsonl");
+
+        if (!File.Exists(options.AdapterPath))
+        {
+            Console.Error.WriteLine($"Error: LoRA adapter not found: {options.AdapterPath}");
+            Console.Error.WriteLine("  Use --adapter <path> to point at a canonical .nva adapter.");
+            Environment.Exit(1);
+        }
+
+        if (!File.Exists(options.WorklogData))
+        {
+            Console.Error.WriteLine($"Error: worklog dataset not found: {options.WorklogData}");
+            Console.Error.WriteLine("  Use --worklog-data <path> to point at a worklog JSONL split.");
+            Environment.Exit(1);
+        }
+    }
+
     static async Task ExecuteSilk<T>(
         LlamaConfig config,
         Gpt2BpeTokenizer tokenizer,
@@ -482,6 +549,20 @@ public static class QwenMode
         }
 
         SilkQwenSession session = SilkQwenSession.Open(silkConfig, sessionTensors);
+
+        if (options.Mode == "worklog")
+        {
+            try
+            {
+                await WorklogShowcase.RunSilk(session, tokenizer, config, options);
+            }
+            finally
+            {
+                session.Dispose();
+            }
+            return;
+        }
+
         try
         {
             if (!string.IsNullOrWhiteSpace(options.AdapterPath) && string.IsNullOrWhiteSpace(options.MergeAdapterPath))
@@ -636,6 +717,12 @@ public static class QwenMode
             else if (args[i] == "--text") options.Text = NextValue(args, ref i, "--text");
             else if (args[i] == "--schema") options.Schema = NextValue(args, ref i, "--schema");
             else if (args[i] == "--nivara-tools") options.NivaraTools = NextValue(args, ref i, "--nivara-tools");
+            else if (args[i] == "--worklog-data") options.WorklogData = NextValue(args, ref i, "--worklog-data");
+            else if (args[i] == "--max-cases")
+            {
+                options.MaxCases = ParseInt(NextValue(args, ref i, "--max-cases"), "--max-cases");
+                options.MaxCasesExplicit = true;
+            }
             else if (args[i] == "--silk") options.UseSilk = true;
             else if (args[i] == "--adapter") options.AdapterPath = NextValue(args, ref i, "--adapter");
             else if (args[i] == "--merge-adapter") options.MergeAdapterPath = NextValue(args, ref i, "--merge-adapter");
@@ -694,7 +781,7 @@ public static class QwenMode
         ApplyCpuAdapterFromArtifact(model, artifact);
     }
 
-    static void ApplyCpuAdapterFromArtifact<TWeight>(LlamaForCausalLM<float, TWeight> model, LoraAdapterArtifact artifact)
+    internal static void ApplyCpuAdapterFromArtifact<TWeight>(LlamaForCausalLM<float, TWeight> model, LoraAdapterArtifact artifact)
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
         var adapters = model.AttachLora(artifact);
@@ -759,6 +846,7 @@ public static class QwenMode
               dotnet run --project samples/NivaraChat -- --qwen tools-nivara [--text "prompt"] [--nivara-tools sentiment,entities,validate]
               dotnet run --project samples/NivaraChat -- --qwen chat         [--text "prompt"]
               dotnet run --project samples/NivaraChat -- --qwen plain        [--text "prompt"]
+              dotnet run --project samples/NivaraChat -- --qwen worklog      [--max-cases 4] [--text "prompt"] [--silk]
 
             Sub-modes:
               ecommerce-extract  Silk-only PEFT showcase: load a HF PEFT LoRA adapter and
@@ -769,6 +857,8 @@ public static class QwenMode
                              validateResponse) → <tool_response> → final answer, loop capped at 3
               chat           Interactive REPL (or single prompt with --text)
               plain          Single-shot plain-text reply, no REPL
+              worklog        Committed worklog LoRA adapter (.nva): base vs adapted on the worklog
+                             prompts, with the adapted LogTime call executed as an AIFunction
 
             Options:
               --model-dir <path>     Model directory (default samples/data/qwen2.5-0.5b-instruct)
@@ -778,17 +868,21 @@ public static class QwenMode
               --seed <n>             RNG seed for reproducible sampling (default 0)
               --kv-cache             Use the KV cache for faster generation (default)
               --no-kv-cache          Re-run the full forward per token (no cache)
-              --text <string>        Single-shot prompt (skips REPL)
-              --silk                 Use Silk/OpenCL backend for generation (plain/chat/tools)
+              --text <string>        Single-shot prompt (skips REPL; worklog: custom input)
+              --worklog-data <path>  Worklog JSONL split for the worklog showcase
+                                     (default samples/data/worklog/test.jsonl)
+              --max-cases <n>        Worklog showcase cases to run (default 6, must be >= 1)
+              --silk                 Use Silk/OpenCL backend for generation (plain/chat/tools/worklog)
               --adapter <path>       LoRA adapter: canonical .nva, GGUF (.gguf), or Hugging Face PEFT
-                                     adapter directory (adapter_config.json + adapter_model.safetensors)
-              --merge-adapter <path> Load adapter then merge into base weights (deployment path). With --silk, this uses CPU materialization (load+apply+merge on CPU, then run on Silk); no runtime adapter buffers are loaded into Silk.
+                                     adapter directory (adapter_config.json + adapter_model.safetensors).
+                                     Worklog defaults to the committed samples/data/worklog/lora-adapter.nva
+              --merge-adapter <path> Load adapter then merge into base weights (deployment path). With --silk, this uses CPU materialization (load+apply+merge on CPU, then run on Silk); no runtime adapter buffers are loaded into Silk. Not valid with worklog.
               --schema <json>        JSON Schema for ecommerce-extract (default: card example schema)
               -h, --help             Show this help
             """);
     }
 
-    sealed class QwenOptions
+    internal sealed class QwenOptions
     {
         public string Mode { get; set; } = "";
         public string? ModelDir { get; set; }
@@ -802,6 +896,9 @@ public static class QwenMode
         public string? Text { get; set; }
         public string? Schema { get; set; }
         public string? NivaraTools { get; set; }
+        public string? WorklogData { get; set; }
+        public int MaxCases { get; set; } = 6;
+        public bool MaxCasesExplicit { get; set; }
         public string? AdapterPath { get; set; }
         public string? MergeAdapterPath { get; set; }
         public bool ShowHelp { get; set; }

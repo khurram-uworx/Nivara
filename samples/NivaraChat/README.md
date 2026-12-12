@@ -186,7 +186,7 @@ dotnet run --project samples/NivaraChat -- --qwen plain --text "The capital of F
 | `--intent` | — | Mode: intent routing — classify input and route to specialist executor |
 | `--tinyshakespeare` | — | Mode: train/serve a batched TinyShakespeare transformer as `IChatClient` (see `--tinyshakespeare --help` for its options) |
 | `--smollm` | — | Mode: serve the pretrained SmolLM-135M-Instruct causal LM as `IChatClient` (`chat`/`plain` sub-modes; see `--smollm --help`) |
-| `--qwen` | — | Mode: native function calling with Qwen2.5-0.5B-Instruct (`tools-weather`/`tools-nivara`/`chat`/`plain` sub-modes; see `--qwen --help`) |
+| `--qwen` | — | Mode: native function calling with Qwen2.5-0.5B-Instruct (`tools-weather`/`tools-nivara`/`chat`/`plain`/`worklog` sub-modes; see `--qwen --help`) |
 | `--text <message>` | — | Single-shot: run pipeline on one message and exit |
 | `--ollama [url]` | — | Flag: enable Ollama LLM agent (optional URL, default: `http://localhost:11434`) |
 | `--model <name>` | `llama3.2` | Ollama model name |
@@ -601,7 +601,7 @@ Uses: `LlamaForCausalLM<T>`, `LlamaLoader.Load`, `LlamaKVCache<T>`, `SafeTensors
 
 ### Qwen (`--qwen`)
 
-Native **function calling** with the pretrained **Qwen2.5-0.5B-Instruct** checkpoint, still fully in-process on Nivara's zero-dependency tensor engine (no LLM server, no Python). The conversation is rendered **byte-identically** to HuggingFace's `apply_chat_template` for this checkpoint (`QwenChatTemplate`, pinned against Torch ground-truth fixtures), and the reply is decoded autoregressively with a KV cache. Three sub-modes:
+Native **function calling** with the pretrained **Qwen2.5-0.5B-Instruct** checkpoint, still fully in-process on Nivara's zero-dependency tensor engine (no LLM server, no Python). The conversation is rendered **byte-identically** to HuggingFace's `apply_chat_template` for this checkpoint (`QwenChatTemplate`, pinned against Torch ground-truth fixtures), and the reply is decoded autoregressively with a KV cache. Sub-modes:
 
 ```
 config.json + model.safetensors + vocab.json + merges.txt + tokenizer.json
@@ -613,8 +613,9 @@ config.json + model.safetensors + vocab.json + merges.txt + tokenizer.json
 - `--qwen tools-weather --text "What's the weather in Paris?"` — the native tool-calling demo: the model emits `<tool_call>\n{"name": "getWeather", "arguments": {"city": "Paris"}}\n</tool_call>`, the `GetWeather` `AIFunction` runs, the result feeds back as `<tool_response>` inside a `user` turn, and the model closes with a clean natural-language answer (loop capped at 3 iterations so a model that never answers still exits cleanly). Interactive REPL when `--text` is omitted.
 - `--qwen tools-nivara --text "Analyze the sentiment of: 'I absolutely love this product!'"` — real Nivara-backed tools (`NivaraAIFunctions` building blocks: `analyzeSentiment`, `extractEntities`, `validateResponse`) invoked by the Qwen loop; subset via `--nivara-tools`. Interactive REPL when `--text` is omitted.
 - `--qwen chat` / `--qwen plain` — interactive multi-turn REPL / single-shot plain-text reply, token-streamed.
+- `--qwen worklog` — the committed worklog LoRA showcase: base vs adapted on the worklog prompts, with the adapted `LogTime` call executed as a real MEAI `AIFunction`. See [Worklog LoRA showcase (committed adapter)](#worklog-lora-showcase-committed-adapter).
 
-Options after `--qwen`: `tools-weather|tools-nivara|chat|plain` sub-mode, `--model-dir <path>` (default `samples/data/qwen2.5-0.5b-instruct`), `--nivara-tools <csv>` (subset for tools-nivara: sentiment,entities,validate,all; default all), `--max-new-tokens <n>` (default 128), `--text <string>`, `--temperature <t>` (0 = greedy, >0 = sampling), `--top-p <p>` (nucleus cutoff, 0–1, default 1), `--seed <n>` (RNG seed), `--kv-cache` / `--no-kv-cache` (default: cached). Run `--qwen --help` for the full list.
+Options after `--qwen`: `tools-weather|tools-nivara|chat|plain|worklog` sub-mode, `--model-dir <path>` (default `samples/data/qwen2.5-0.5b-instruct`), `--nivara-tools <csv>` (subset for tools-nivara: sentiment,entities,validate,all; default all), `--max-new-tokens <n>` (default 128), `--text <string>`, `--temperature <t>` (0 = greedy, >0 = sampling), `--top-p <p>` (nucleus cutoff, 0–1, default 1), `--seed <n>` (RNG seed), `--kv-cache` / `--no-kv-cache` (default: cached). Worklog-only: `--worklog-data <path>` (default `samples/data/worklog/test.jsonl`), `--max-cases <n>` (default 6). Run `--qwen --help` for the full list.
 
 Model files must be present under `samples/data/qwen2.5-0.5b-instruct`:
 
@@ -634,7 +635,7 @@ parity evidence, and the full performance work (Qwen-fast: batched prefill,
 fused decode attention/decoder block, bf16 tradeoffs and the P2 backlog) live
 in `docs/QWEN.md`.
 
-Uses: `LlamaForCausalLM<T>`, `LlamaLoader.Load`, `LlamaKVCache<T>`, `SafeTensorsLoader.Read<T>` (`Read<float>` fused BF16→F32 at load), `Gpt2BpeTokenizer` (Qwen Split-regex pretokenization), `QwenChatClient<T>` (`IChatClient`), `QwenChatTemplate` (byte-exact renderer), `QwenToolCallParser` (`<tool_call>` → `FunctionCallContent`), `FunctionInvokingChatClient` (MEAI tool loop), `AIFunctionFactory` (`GetWeather`).
+Uses: `LlamaForCausalLM<T>`, `LlamaLoader.Load`, `LlamaKVCache<T>`, `SafeTensorsLoader.Read<T>` (`Read<float>` fused BF16→F32 at load), `Gpt2BpeTokenizer` (Qwen Split-regex pretokenization), `QwenChatClient<T>` (`IChatClient`), `QwenChatTemplate` (byte-exact renderer), `QwenToolCallParser` (`<tool_call>` → `FunctionCallContent`), `FunctionInvokingChatClient` (MEAI tool loop), `AIFunctionFactory` (`GetWeather`), `WorklogToolCallClient`/`WorklogToolCalls` (Hermes `LogTime` → `FunctionCallContent` for `--qwen worklog`).
 
 ### PEFT Showcase (Silk-only): ecommerce extraction LoRA
 
@@ -706,6 +707,53 @@ Notes:
 - `--merge-adapter <path>` loads the adapter then calls `MergeAllAdapters()` to bake LoRA weights into base projections (CPU path; for Silk this is done via CPU materialization before opening the Silk session).
 - Release certification / claim boundary: see `docs/LORA.md` (Release certification / claim boundary). Current status is implemented/best-effort; real-checkpoint release-certified parity beyond recorded evidence is not claimed.
 - RAG modes (`--rag*`) are unchanged.
+
+### Worklog LoRA showcase (committed adapter)
+
+Issue #1764. A discoverable, one-command demo over the **committed run-of-record adapter** — no training run
+and no download of an adapter required:
+
+```bash
+# CPU (BF16 storage / F32 compute): base vs adapted on the first 4 worklog cases
+dotnet run -c Release --project samples/NivaraChat -- --qwen worklog --max-cases 4
+
+# Silk/OpenCL (requires OpenCL)
+dotnet run -c Release --project samples/NivaraChat -- --qwen worklog --silk --max-cases 4
+
+# Arbitrary input (uses the worklog system prompt from the dataset)
+dotnet run -c Release --project samples/NivaraChat -- --qwen worklog --text "4 hours on UI-77 and 4 hours on PAY-12 on 2026-07-11."
+
+# Override the committed adapter / eval split
+dotnet run -c Release --project samples/NivaraChat -- --qwen worklog --adapter /tmp/qwen-lora/lora-adapter.nva --worklog-data samples/data/worklog/test.jsonl
+```
+
+The committed artifact is `samples/data/worklog/lora-adapter.nva` (SHA256
+`7522dff145b59f7dbb0c8822c3ff457e69e4bcdba9c0d02fd9f2fbc315a9e2d6`; base `qwen2.5-0.5b-instruct`, template
+`qwen`, rank 8, alpha 16, targets `q,v`) — the same adapter as
+`release/vCurrent/ft-eval-runofrecord/run/02-lora-train-eval/lora-adapter.nva`. See
+[`samples/data/worklog/README.md`](../data/worklog/README.md) for provenance.
+
+What it does, per case:
+
+1. The base Qwen2.5-0.5B model generates greedily (temperature 0, seed 42) — usually free text, not a tool call.
+2. The adapter is applied in-process (CPU: `AttachLora` + `LoraCpuApplier.Apply`; Silk: `SilkQwenSession.LoadAdapterBundle`) and the same prompt runs again.
+3. The adapted model's Hermes output (`<tool_call><function>LogTime</function><parameter=ticket>…`) is translated to a `FunctionCallContent` by a thin `DelegatingChatClient`, and **Microsoft.Extensions.AI** `FunctionInvokingChatClient` invokes the `LogTime` `AIFunction` — the entry is really executed, then reported as a function result. `MaximumIterationsPerRequest = 2`; the second iteration is intercepted with a neutral final message, because the adapter is trained on `[system,user] → tool call` and not on a `<tool_response>` turn.
+4. A case counts as a match when the emitted calls equal the expected calls (order-insensitive multiset: ticket/date case-insensitive, hours decimal-equal), or, for the clarification cases, when the model asks instead of calling.
+
+**Honest defaults.** `--max-cases 6` starts at test case 0, which is one of the three known run-of-record
+misses (multi-ticket: it drops one of the two expected calls). At `--max-cases 4` the adapted model matches
+3/4 and the base 0/4; the full 99-case run-of-record is base 0/99 → adapted 96/99 (cases 0, 65, 71 fail —
+all multi-ticket). The default is deliberately not tuned to hide that.
+
+**Scope.** This is a worklog `LogTime` domain showcase — **not** a general tool-calling claim. It also needs
+the Qwen model files under `samples/data/qwen2.5-0.5b-instruct` (see above). `--merge-adapter` and the
+sampling knobs (`--temperature`, `--top-p`, `--seed`) are rejected for `--qwen worklog`, because the demo is
+greedy and keeps the base weights for the before/after comparison. The general `--merge-adapter --silk`
+deployment path (CPU materialization, then merged weights on Silk) is separate and unchanged.
+
+Measured evidence, dataset provenance, and the caveats behind the 0/99 → 96/99 headline live in
+[`samples/NivaraFineTuning/LORA-TUNING.md`](../NivaraFineTuning/LORA-TUNING.md); the stable LoRA guide is
+`docs/LORA.md` and Qwen parity/performance details are in `docs/QWEN.md`.
 
 ## Nivara APIs demonstrated
 

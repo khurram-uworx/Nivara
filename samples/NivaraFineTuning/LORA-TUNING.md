@@ -209,6 +209,17 @@ dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-eval --sil
 
 For interactive use, load the same adapter in NivaraChat (CPU: `--adapter <path>` / `--merge-adapter <path>`; Silk inference: `--adapter <path>` for runtime unmerged, or `--merge-adapter --silk` via CPU materialization to run merged weights). Rank/alpha/targets are read from the adapter manifest; the loader validates shape/rank/count/targets and fails fast on mismatch.
 
+The committed adapter is also in-repo at `samples/data/worklog/lora-adapter.nva`, so the NivaraChat showcase needs no path:
+
+```bash
+# One command: base vs adapted worklog prompts, adapted LogTime executed as a MEAI AIFunction
+dotnet run -c Release --project samples/NivaraChat -- --qwen worklog --max-cases 4
+dotnet run -c Release --project samples/NivaraChat -- --qwen worklog --silk --max-cases 4   # Silk/OpenCL
+```
+
+See `samples/NivaraChat/README.md` ("Worklog LoRA showcase (committed adapter)") for the tool-dispatch
+path, the honest default (case 0 is a known miss) and the scope boundary.
+
 ### Defaults / memory guard
 
 Per-example steps, small defaults (`maxLen=256`). `--max-examples` caps data; `--max-len` capped at 2048 and validated against model `MaxPositionEmbeddings`. Gradient accumulation via `--grad-accum`. Early stopping via `--patience`/`--min-delta`.

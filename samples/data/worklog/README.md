@@ -7,6 +7,26 @@ Synthetic worklog fine-tuning seed data for the Nivara LoRA SLM showcase.
 - `train.jsonl` — 351 training examples
 - `test.jsonl` — 99 evaluation examples
 - `provenance.json` — deterministic generation metadata and hash
+- `lora-adapter.nva` — committed run-of-record LoRA adapter (canonical `lora_adapter` v1)
+
+## Committed adapter
+
+`lora-adapter.nva` is the adapter from the measured 2026-12-09 Qwen2.5-0.5B worklog run-of-record
+(base 0/99 → adapted 96/99 case success; Silk/iGPU). It is the same artifact as
+`release/vCurrent/ft-eval-runofrecord/run/02-lora-train-eval/lora-adapter.nva`:
+
+- SHA256: `7522dff145b59f7dbb0c8822c3ff457e69e4bcdba9c0d02fd9f2fbc315a9e2d6`
+- Base model: `qwen2.5-0.5b-instruct`, template `qwen`
+- Rank 8, alpha 16, targets `q,v`, max length 256, seed 42
+
+Use it in the NivaraChat showcase:
+
+```bash
+dotnet run -c Release --project samples/NivaraChat -- --qwen worklog --silk --max-cases 4
+```
+
+See `samples/NivaraChat/README.md` ("Worklog LoRA showcase") and
+`samples/NivaraFineTuning/LORA-TUNING.md` (measured run-of-record) for scope and caveats.
 
 ## Format
 

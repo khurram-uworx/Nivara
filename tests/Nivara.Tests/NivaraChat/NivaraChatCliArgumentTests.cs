@@ -138,6 +138,35 @@ public class NivaraChatCliArgumentTests
     }
 
     [Test]
+    public void QwenWorklog_MergeAdapter_Rejected() =>
+        AssertRejected(Run("--qwen", "worklog", "--merge-adapter", "x.nva"), "not supported with --qwen worklog");
+
+    [Test]
+    public void QwenWorklog_SamplingKnob_Rejected() =>
+        AssertRejected(Run("--qwen", "worklog", "--temperature", "0.5"), "greedy/deterministic");
+
+    [Test]
+    public void QwenWorklog_ZeroMaxCases_Rejected() =>
+        AssertRejected(Run("--qwen", "worklog", "--max-cases", "0"), "--max-cases must be >= 1");
+
+    [Test]
+    public void QwenWorklog_MaxCasesOnOtherSubMode_Rejected() =>
+        AssertRejected(Run("--qwen", "plain", "--max-cases", "2"), "only valid for --qwen worklog");
+
+    [Test]
+    public void Readme_DocumentsWorklogShowcase()
+    {
+        var repoRoot = FindRepoRoot();
+        var readme = File.ReadAllText(Path.Combine(repoRoot, "samples", "NivaraChat", "README.md"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(readme, Does.Contain("--qwen worklog"));
+            Assert.That(readme, Does.Contain("samples/data/worklog/lora-adapter.nva"));
+            Assert.That(readme, Does.Contain("7522dff145b59f7dbb0c8822c3ff457e69e4bcdba9c0d02fd9f2fbc315a9e2d6"));
+        });
+    }
+
+    [Test]
     public void Readme_ContainsFailLoudlySections()
     {
         var repoRoot = FindRepoRoot();

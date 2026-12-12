@@ -269,6 +269,10 @@ async Task RunInteractiveMenu(string modelsDir)
                 await QwenMode.Run(new[] { "chat" });
                 Console.WriteLine();
                 break;
+            case "7":
+                await QwenMode.Run(new[] { "worklog" });
+                Console.WriteLine();
+                break;
             case "q":
                 return;
         }
@@ -285,6 +289,7 @@ string ShowMainMenu()
     Console.WriteLine("  4. TinyShakespeare - Train/serve a batched transformer as IChatClient");
     Console.WriteLine("  5. SmolLM        - Serve the pretrained SmolLM-135M-Instruct causal LM as IChatClient");
     Console.WriteLine("  6. Qwen          - Serve Qwen2.5-0.5B-Instruct as IChatClient (--adapter optional)");
+    Console.WriteLine("  7. Worklog LoRA  - Committed worklog adapter: base vs adapted LogTime tool calls");
     Console.WriteLine("  q. Quit\n");
     Console.Write("> ");
     return Console.ReadLine()?.Trim().ToLower() ?? "";
@@ -326,7 +331,7 @@ void PrintUsage()
     Console.WriteLine("  --online-learning    Online learning: classify with LLM fallback, collect feedback, retrain");
     Console.WriteLine("  --tinyshakespeare    TinyShakespeare: train/serve a batched transformer as IChatClient (see --tinyshakespeare --help)");
     Console.WriteLine("  --smollm             SmolLM: serve the pretrained SmolLM-135M-Instruct causal LM as IChatClient (see --smollm --help)");
-    Console.WriteLine("  --qwen               Qwen: native function calling with Qwen2.5-0.5B-Instruct (see --qwen --help; --adapter for LoRA demo)");
+    Console.WriteLine("  --qwen               Qwen: native function calling with Qwen2.5-0.5B-Instruct (see --qwen --help; --adapter for LoRA demo; worklog sub-mode)");
     Console.WriteLine("\nOptions:");
     Console.WriteLine("  --ollama <url>       Ollama endpoint (default: http://localhost:11434)");
     Console.WriteLine("  --model <name>       Model name (default: llama3.2)");
