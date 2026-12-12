@@ -16,8 +16,8 @@ namespace Nivara.AI;
 /// <para>GGUF tensor shapes follow ggml ne layout (lora_a ne=[in,rank], lora_b ne=[rank,out], logical
 /// [rank,in]/[out,rank]) and are transposed on import to Nivara layout A [in,rank], B [rank,out] (same
 /// transpose rule as PEFT).</para>
-/// <para>Unsupported cases fail loudly: quantized tensor types, token-embedding/norm/unknown tensors,
-/// missing/invalid metadata, shape mismatches, or non-little-endian files.</para>
+/// <para>Unsupported cases fail loudly: other quantized tensor types (Q4_1/Q5_*/Q6_K/…), token-embedding/norm/unknown
+/// tensors, missing/invalid metadata, shape mismatches, or non-little-endian files.</para>
 /// </remarks>
 public static class GgufLoraAdapterIO
 {
@@ -25,6 +25,11 @@ public static class GgufLoraAdapterIO
     const uint GgufVersion3 = 3;
     const uint GgufVersion2 = 2;
     const uint DefaultAlignment = 32;
+
+    const int Q4_0BlockElements = 32;
+    const int Q4_0BlockBytes = 18;
+    const int Q8_0BlockElements = 32;
+    const int Q8_0BlockBytes = 34;
 
     const string KeyGeneralType = "general.type";
     const string KeyAdapterType = "adapter.type";
@@ -281,8 +286,7 @@ public static class GgufLoraAdapterIO
                 throw new InvalidOperationException($"GGUF tensor '{info.Name}' in '{source}' has invalid dimensions [{ne0},{ne1}].");
 
             long elementCount = (long)ne0 * ne1;
-            int typeSize = GgmlTypeSize(info.Type, source, info.Name);
-            long byteCount = checked(elementCount * typeSize);
+            long byteCount = GetTensorByteLength(info.Type, ne0, ne1, source, info.Name);
             ulong abs = checked(dataStart + info.Offset);
             if (abs + (ulong)byteCount > (ulong)reader.BaseStream.Length)
                 throw new InvalidOperationException($"GGUF tensor '{info.Name}' in '{source}' is truncated or out of bounds.");
@@ -566,17 +570,73 @@ public static class GgufLoraAdapterIO
             GgmlType.F32 => ReadF32(bytes, elementCount),
             GgmlType.F16 => ReadF16(bytes, elementCount),
             GgmlType.BF16 => ReadBF16(bytes, elementCount),
-            _ => throw new NotSupportedException($"GGUF LoRA adapter '{source}' tensor '{tensorName}' has unsupported type {type}. Supported tensor types: F32, F16, BF16 (no quantized types).")
+            GgmlType.Q4_0 => ReadQ4_0(bytes, elementCount, source, tensorName),
+            GgmlType.Q8_0 => ReadQ8_0(bytes, elementCount, source, tensorName),
+            _ => throw new NotSupportedException($"GGUF LoRA adapter '{source}' tensor '{tensorName}' has unsupported type {type}. Supported tensor types: F32, F16, BF16, Q4_0, Q8_0 (no other quantized types).")
         };
     }
 
-    static int GgmlTypeSize(GgmlType type, string source, string tensorName) => type switch
+    static long GetTensorByteLength(GgmlType type, int ne0, int ne1, string source, string tensorName)
     {
-        GgmlType.F32 => 4,
-        GgmlType.F16 => 2,
-        GgmlType.BF16 => 2,
-        _ => throw new NotSupportedException($"GGUF LoRA adapter '{source}' tensor '{tensorName}' has unsupported type {type}. Supported tensor types: F32, F16, BF16 (no quantized types).")
+        var (blockElements, blockBytes) = GetBlockLayout(type, source, tensorName);
+        if (ne0 % blockElements != 0)
+            throw new NotSupportedException($"GGUF LoRA adapter '{source}' tensor '{tensorName}' has ne0={ne0}, which is not a multiple of the {type} block size {blockElements}.");
+
+        long elementCount = (long)ne0 * ne1;
+        return checked(elementCount / blockElements * blockBytes);
+    }
+
+    static (int BlockElements, int BlockBytes) GetBlockLayout(GgmlType type, string source, string tensorName) => type switch
+    {
+        GgmlType.F32 => (1, 4),
+        GgmlType.F16 => (1, 2),
+        GgmlType.BF16 => (1, 2),
+        GgmlType.Q4_0 => (Q4_0BlockElements, Q4_0BlockBytes),
+        GgmlType.Q8_0 => (Q8_0BlockElements, Q8_0BlockBytes),
+        _ => throw new NotSupportedException($"GGUF LoRA adapter '{source}' tensor '{tensorName}' has unsupported type {type}. Supported tensor types: F32, F16, BF16, Q4_0, Q8_0 (no other quantized types).")
     };
+
+    static float[] ReadQ4_0(byte[] bytes, long elementCount, string source, string tensorName)
+    {
+        if (elementCount % Q4_0BlockElements != 0 || bytes.Length != elementCount / Q4_0BlockElements * Q4_0BlockBytes)
+            throw new InvalidOperationException($"Q4_0 tensor '{tensorName}' in '{source}' has an invalid byte length for {elementCount} elements.");
+
+        var data = new float[elementCount];
+        int blockCount = (int)(elementCount / Q4_0BlockElements);
+        for (int b = 0; b < blockCount; b++)
+        {
+            int blockOffset = b * Q4_0BlockBytes;
+            float d = (float)BinaryPrimitives.ReadHalfLittleEndian(bytes.AsSpan(blockOffset, 2));
+            int valueOffset = b * Q4_0BlockElements;
+            for (int j = 0; j < Q4_0BlockElements / 2; j++)
+            {
+                int packed = bytes[blockOffset + 2 + j];
+                data[valueOffset + j] = ((packed & 0x0F) - 8) * d;
+                data[valueOffset + j + (Q4_0BlockElements / 2)] = ((packed >> 4) - 8) * d;
+            }
+        }
+
+        return data;
+    }
+
+    static float[] ReadQ8_0(byte[] bytes, long elementCount, string source, string tensorName)
+    {
+        if (elementCount % Q8_0BlockElements != 0 || bytes.Length != elementCount / Q8_0BlockElements * Q8_0BlockBytes)
+            throw new InvalidOperationException($"Q8_0 tensor '{tensorName}' in '{source}' has an invalid byte length for {elementCount} elements.");
+
+        var data = new float[elementCount];
+        int blockCount = (int)(elementCount / Q8_0BlockElements);
+        for (int b = 0; b < blockCount; b++)
+        {
+            int blockOffset = b * Q8_0BlockBytes;
+            float d = (float)BinaryPrimitives.ReadHalfLittleEndian(bytes.AsSpan(blockOffset, 2));
+            int valueOffset = b * Q8_0BlockElements;
+            for (int j = 0; j < Q8_0BlockElements; j++)
+                data[valueOffset + j] = (sbyte)bytes[blockOffset + 2 + j] * d;
+        }
+
+        return data;
+    }
 
     static byte[] ToF32Bytes(float[] data)
     {
@@ -783,6 +843,8 @@ public static class GgufLoraAdapterIO
     {
         F32 = 0,
         F16 = 1,
+        Q4_0 = 2,
+        Q8_0 = 8,
         BF16 = 30,
     }
 
