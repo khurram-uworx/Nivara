@@ -1,7 +1,7 @@
+using Microsoft.Extensions.AI;
 using Nivara.AI;
 using Nivara.Samples.Inference;
 using System.Diagnostics;
-using TypeSafeAI;
 
 namespace NivaraInference;
 
@@ -18,12 +18,19 @@ public sealed record SystemOnePhaseTimings(
     long AllocationsMs,
     long TotalMs);
 
-public sealed class NivaraTypeSafeClient : ITypeSafeClient, IDisposable
+/// <summary>
+/// In-process MEAI <see cref="IDecisionClient"/> backed by Nivara's Laya model.
+/// Replaces the previous TypeSafeAI <c>ITypeSafeClient</c> wrapper.
+/// </summary>
+public sealed class NivaraLayaDecisionClient : IDecisionClient
 {
-    readonly string modelDir;
+    static readonly DecisionClientMetadata Metadata = new(
+        providerName: "nivara",
+        defaultModelId: "convaiinnovations/laya",
+        supportedKinds: [DecisionKind.Binary, DecisionKind.Choice, DecisionKind.Score]);
+
     readonly object gate = new();
     readonly Laya.AgentConfig agent;
-    readonly ModernBertConfig encoderConfig;
     readonly Gpt2BpeTokenizer tokenizer;
     readonly LayaCalibration calibration;
     readonly ILayaGpuSession session;
@@ -32,15 +39,14 @@ public sealed class NivaraTypeSafeClient : ITypeSafeClient, IDisposable
 
     public SystemOnePhaseTimings? LastPhaseTimings { get; private set; }
 
-    public NivaraTypeSafeClient(string modelDir, string precision = "native")
+    public NivaraLayaDecisionClient(string modelDir, string precision = "native")
     {
-        this.modelDir = modelDir;
         string path = Path.Combine(modelDir, "model.safetensors");
         if (!File.Exists(path))
             throw new FileNotFoundException($"Model file not found: {path}", path);
 
         agent = Laya.LoadAgentConfig(modelDir);
-        encoderConfig = Laya.LoadEncoderConfig(modelDir);
+        var encoderConfig = Laya.LoadEncoderConfig(modelDir);
         tokenizer = Laya.LoadTokenizer(modelDir);
         calibration = new LayaCalibration(agent.Temperature, agent.TemperatureByOptions);
 
@@ -76,41 +82,46 @@ public sealed class NivaraTypeSafeClient : ITypeSafeClient, IDisposable
     }
 
     public string DeviceName => session.DeviceName;
-
-    /// <summary>Gets the device description.</summary>
     public string DeviceDescription => session.DeviceDescription;
     public long LoadMilliseconds => loadSw.ElapsedMilliseconds;
     public string PrecisionLabel { get; }
 
-    public IModelsResource Models { get; } = new ModelsResource();
-
-    public Task<SystemOneResponse> SystemOneAsync(
-        SystemOneRequest request, RequestOptions? options = null, CancellationToken cancellationToken = default)
+    public Task<DecisionResponse> GetDecisionAsync(
+        DecisionRequest request,
+        DecisionOptions? options = null,
+        CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(request);
+        ObjectDisposedException.ThrowIf(disposed, this);
         cancellationToken.ThrowIfCancellationRequested();
+
+        if (request.State is null && request.Contents.Count == 0)
+            throw new ArgumentException("The decision request must provide state, contents, or both.", nameof(request));
+
         var totalSw = Stopwatch.StartNew();
 
         var sw = Stopwatch.StartNew();
-        var stateText = NivaraTypeSafeLayaMapping.ContentToText(request.State);
+        var stateText = NivaraLayaDecisionMapping.StateToText(request);
         var stateTextMs = sw.ElapsedMilliseconds;
+
         sw.Restart();
         var stateIds = tokenizer.Encode(stateText.Replace("[MASK]", " ", StringComparison.Ordinal));
         var stateTokenizeMs = sw.ElapsedMilliseconds;
 
         sw.Restart();
-        var layaQuestions = new Dictionary<string, LayaQuestion>(request.Questions.Count, StringComparer.Ordinal);
-        foreach (var (id, question) in request.Questions)
-            layaQuestions[id] = NivaraTypeSafeLayaMapping.ToLayaQuestion(id, question!);
+        var layaQuestions = new LayaQuestion[request.Questions.Count];
+        for (int i = 0; i < request.Questions.Count; i++)
+            layaQuestions[i] = NivaraLayaDecisionMapping.ToLayaQuestion(request.Questions[i]);
         var questionMappingMs = sw.ElapsedMilliseconds;
 
         sw.Restart();
-        var sequences = new Dictionary<string, LayaSequence>(request.Questions.Count, StringComparer.Ordinal);
-        foreach (var (id, _) in request.Questions)
-            sequences[id] = LayaPromptBuilder.BuildSequence(
-                tokenizer, stateText, layaQuestions[id], agent.MaxLen, agent.HeadMaxLen, stateIds: stateIds);
+        var sequences = new LayaSequence[request.Questions.Count];
+        for (int i = 0; i < request.Questions.Count; i++)
+            sequences[i] = LayaPromptBuilder.BuildSequence(
+                tokenizer, stateText, layaQuestions[i], agent.MaxLen, agent.HeadMaxLen, stateIds: stateIds);
         var promptBuildMs = sw.ElapsedMilliseconds;
 
-        var answers = new Dictionary<string, Answer>(request.Questions.Count, StringComparer.Ordinal);
+        var answers = new List<DecisionAnswer>(request.Questions.Count);
         int inputTokens = 0;
         long forwardMs = 0;
         long encodeMs = 0;
@@ -120,11 +131,12 @@ public sealed class NivaraTypeSafeClient : ITypeSafeClient, IDisposable
 
         lock (gate)
         {
-            foreach (var (id, question) in request.Questions)
+            for (int i = 0; i < request.Questions.Count; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var layaQuestion = layaQuestions[id];
-                var sequence = sequences[id];
+                var question = request.Questions[i];
+                var layaQuestion = layaQuestions[i];
+                var sequence = sequences[i];
 
                 var fwdSw = Stopwatch.StartNew();
                 var output = session.Forward(sequence.Ids, sequence.Length, layaQuestion.Type, sequence.Markers);
@@ -137,30 +149,14 @@ public sealed class NivaraTypeSafeClient : ITypeSafeClient, IDisposable
                 decodeMs += decSw.ElapsedMilliseconds;
 
                 var mapSw = Stopwatch.StartNew();
-                answers[id] = NivaraTypeSafeLayaMapping.ToAnswer(question!, decision);
+                answers.Add(NivaraLayaDecisionMapping.ToAnswer(question, decision));
                 answerMappingMs += mapSw.ElapsedMilliseconds;
 
                 inputTokens += sequence.Length;
             }
         }
 
-        var allocSw = Stopwatch.StartNew();
-        var nouls = answers.Where(kv => kv.Value is NoulAnswer)
-            .ToDictionary(kv => kv.Key, kv => (NoulAnswer)kv.Value);
-        var choices = answers.Where(kv => kv.Value is ChoiceAnswer)
-            .ToDictionary(kv => kv.Key, kv => (ChoiceAnswer)kv.Value);
-        var scores = answers.Where(kv => kv.Value is ScoreAnswer)
-            .ToDictionary(kv => kv.Key, kv => (ScoreAnswer)kv.Value);
-
-        var response = new SystemOneResponse
-        {
-            Model = "convaiinnovations/laya",
-            Answers = answers,
-            Usage = new Usage { InputTokens = inputTokens, OutputTokens = 0 },
-        };
-        var allocationsMs = allocSw.ElapsedMilliseconds;
         totalSw.Stop();
-
         LastPhaseTimings = new SystemOnePhaseTimings(
             stateTextMs,
             stateTokenizeMs,
@@ -171,22 +167,40 @@ public sealed class NivaraTypeSafeClient : ITypeSafeClient, IDisposable
             headMs,
             decodeMs,
             answerMappingMs,
-            allocationsMs,
+            0,
             totalSw.ElapsedMilliseconds);
+
+        var response = new DecisionResponse(answers)
+        {
+            ModelId = options?.ModelId ?? Metadata.DefaultModelId,
+            Usage = new UsageDetails
+            {
+                InputTokenCount = inputTokens,
+                OutputTokenCount = 0,
+                TotalTokenCount = inputTokens,
+            },
+        };
 
         return Task.FromResult(response);
     }
 
-    public void Dispose()
+    public object? GetService(Type serviceType, object? serviceKey = null)
     {
-        if (disposed) return;
-        disposed = true;
-        session.Dispose();
+        ArgumentNullException.ThrowIfNull(serviceType);
+
+        return
+            serviceKey is not null ? null :
+            serviceType == typeof(DecisionClientMetadata) ? Metadata :
+            serviceType == typeof(NivaraLayaDecisionClient) ? this :
+            serviceType.IsInstanceOfType(this) ? this :
+            null;
     }
 
-    sealed class ModelsResource : IModelsResource
+    public void Dispose()
     {
-        public Task<ModelsResponse> ListAsync(RequestOptions? options = null, CancellationToken cancellationToken = default)
-            => throw new NotSupportedException("Model listing is not supported by the in-process engine.");
+        if (disposed)
+            return;
+        disposed = true;
+        session.Dispose();
     }
 }
