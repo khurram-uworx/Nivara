@@ -4,7 +4,7 @@ using Nivara.Samples;
 using Nivara.Samples.Vdm;
 using System.Diagnostics;
 
-Console.WriteLine("=== NivaraVdm — Venn-style Vector Decision Model (MEAI + MEVD + AutoDiff + TypeSafe) ===\n");
+Console.WriteLine("=== NivaraVdm — Venn-style Vector Decision Model (MEAI + MEVD + AutoDiff) ===\n");
 
 var options = new[] { "account", "billing", "shipping" };
 var seeds = new (string key, string option, double outcome, string text)[]
@@ -133,7 +133,7 @@ if (SampleArgs.HasFlag(args, "--no-serve"))
 }
 
 // Serve with the same embedder.
-Console.WriteLine($"Serving TypeSafe endpoint using: {DescribeEmbedder(embedderName)}"); var serveStore = store;
+Console.WriteLine($"Serving decision endpoint using: {DescribeEmbedder(embedderName)}"); var serveStore = store;
 var serveHead = head;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -191,7 +191,7 @@ app.MapGet("/", () => Results.Ok(new { name = "NivaraVdm", endpoint = "POST /v1/
 
 totalSw.Stop();
 Console.WriteLine($"total before serve: {totalSw.ElapsedMilliseconds} ms");
-Console.WriteLine("TypeSafe endpoint: POST http://localhost:5080/v1/systemone (Ctrl+C to stop).");
+Console.WriteLine("Decision endpoint: POST http://localhost:5080/v1/systemone (Ctrl+C to stop).");
 app.Urls.Add("http://localhost:5080");
 app.Run();
 

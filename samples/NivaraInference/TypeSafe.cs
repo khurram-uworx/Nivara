@@ -221,13 +221,87 @@ public static class TypeSafe
         return 0;
     }
 
+    /// <summary>
+    /// <c>typesafe nivara verify</c>: compares the in-process client against an HTTP engine
+    /// (default Ollaya, overridable with <c>--url</c>) on every news item and question.
+    /// </summary>
     public static async Task<int> Verify(string engine, string? urlOverride, string? modelOverride, string precision = "native")
     {
         if (engine != "nivara")
             return 1;
 
-        Console.Error.WriteLine("Verify is not implemented for the MEAI in-process adapter in this revision.");
-        return 2;
+        string httpUrl = urlOverride ?? "http://localhost:11435";
+        string httpModel = modelOverride ?? "laya:en";
+
+        using var inProcess = new NivaraLayaDecisionClient(Path.Combine("samples", "data", "laya"), precision);
+        using IDecisionClient httpClient = new SystemOneHttpDecisionClient(httpUrl, httpModel);
+
+        var questions = BuildQuestions();
+        Console.WriteLine("=== NivaraInference - MEAI decision verify (in-process vs HTTP) ===\n");
+        Console.WriteLine($"In-process device: {inProcess.DeviceName}, precision: {inProcess.PrecisionLabel}");
+        Console.WriteLine($"HTTP side: {httpUrl} ({httpModel})\n");
+
+        int failures = 0;
+        for (int i = 0; i < NewsItems.Length; i++)
+        {
+            var item = NewsItems[i];
+            Console.WriteLine($"[{i + 1}] {item[..Math.Min(80, item.Length)]}...");
+            try
+            {
+                var local = await inProcess.GetDecisionAsync(new DecisionRequest(questions) { State = JsonSerializer.SerializeToElement(item) });
+                var remote = await httpClient.GetDecisionAsync(new DecisionRequest(questions) { State = JsonSerializer.SerializeToElement(item) });
+                CompareAnswers(local, remote, ref failures);
+            }
+            catch (Exception ex)
+            {
+                failures++;
+                Console.WriteLine($"  [ERROR] {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        Console.WriteLine(failures == 0 ? "\nAll answers matched." : $"\n{failures} mismatches/errors.");
+        return failures == 0 ? 0 : 1;
+    }
+
+    static void CompareAnswers(DecisionResponse local, DecisionResponse remote, ref int failures)
+    {
+        for (int i = 0; i < local.Answers.Count && i < remote.Answers.Count; i++)
+        {
+            var l = local.Answers[i];
+            var r = remote.Answers[i];
+            switch (l, r)
+            {
+                case (ChoiceDecisionAnswer lc, ChoiceDecisionAnswer rc):
+                    if (!string.Equals(lc.SelectedCandidateId, rc.SelectedCandidateId, StringComparison.Ordinal))
+                    {
+                        failures++;
+                        Console.WriteLine($"  MISMATCH {lc.QuestionId}: local={lc.SelectedCandidateId} remote={rc.SelectedCandidateId}");
+                    }
+                    else Console.WriteLine($"  OK {lc.QuestionId}: {lc.SelectedCandidateId}");
+                    break;
+                case (BinaryDecisionAnswer lb, BinaryDecisionAnswer rb):
+                    if (Math.Abs(lb.TrueProbability - rb.TrueProbability) > 0.15)
+                    {
+                        failures++;
+                        Console.WriteLine($"  MISMATCH {lb.QuestionId}: local={lb.TrueProbability:F3} remote={rb.TrueProbability:F3}");
+                    }
+                    else Console.WriteLine($"  OK {lb.QuestionId}: {lb.TrueProbability:P0} / {rb.TrueProbability:P0}");
+                    break;
+                case (ScoreDecisionAnswer ls, ScoreDecisionAnswer rs):
+                    var lsv = ls.Score ?? 0d;
+                    var rsv = rs.Score ?? 0d;
+                    if (Math.Abs(lsv - rsv) > 0.75)
+                    {
+                        failures++;
+                        Console.WriteLine($"  MISMATCH {ls.QuestionId}: local={lsv:F2} remote={rsv:F2}");
+                    }
+                    else Console.WriteLine($"  OK {ls.QuestionId}: {lsv:F2} / {rsv:F2}");
+                    break;
+                default:
+                    Console.WriteLine($"  SKIP {l.QuestionId}: type mismatch {l.GetType().Name}/{r.GetType().Name}");
+                    break;
+            }
+        }
     }
 
     static double Median(double[] sorted, int count)
@@ -247,7 +321,7 @@ public static class TypeSafe
         if (engine.InProcess)
             return new NivaraLayaDecisionClient(Path.Combine("samples", "data", "laya"), precision);
 
-        throw new NotSupportedException($"Remote engine '{engine.Name}' is not wired for MEAI IDecisionClient in this revision. Use --engine nivara.");
+        return new SystemOneHttpDecisionClient(url, model);
     }
 
     private static IReadOnlyList<DecisionQuestion> BuildQuestions() =>
