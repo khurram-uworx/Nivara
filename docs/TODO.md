@@ -59,10 +59,10 @@ serialisation):
       "ggml_type": 2,
       "dtype": "Q4_0",
       "ne": [64, 32],
-      "input_b64": "...",          // floats fed to gguf.quants.quantize, GGUF logical order
-      "payload_b64": "...",        // exact quantized block bytes
+      "nivara_input_b64": "...",     // artifact input, Nivara layout ([in, rank] for A, [rank, out] for B)
+      "payload_b64": "...",          // exact quantized block bytes the encoder must reproduce
       "payload_sha256": "...",
-      "expected_a_b64": "..."      // Nivara layout [in, rank], produced from the reference dequantized data
+      "nivara_expected_b64": "..."   // reference dequantized values in Nivara layout
     }
   ]
 }
@@ -76,15 +76,23 @@ of evaluation order. Assertions are therefore bit-exact, not a tolerance band.
 **Test surface** — new `tests/Nivara.Tests/AutoDiff/GgufLoraAdapterReferenceInteropTests.cs`:
 
 - `Load_Q4_0ReferenceFixture_MatchesReferenceNivaraLayout` / `..._Q8_0...` — `GgufLoraAdapterIO.Load`
-  over the committed `.gguf`; compare `slot.A`/`slot.B` bit-for-bit with `expected_a_b64`/`expected_b_b64`,
+  over the committed `.gguf`; compare `slot.A`/`slot.B` bit-for-bit with `nivara_expected_*_b64`,
   plus `InFeatures`/`Rank`/`OutFeatures`/`Alpha`/`Targets`, and the `"unknown"` base-model fallback.
-- `Encode_Q4_0_MatchesGgufPythonPayload` / `Encode_Q8_0_MatchesGgufPythonPayload` — feed `input_b64`
-  through the encoders and compare bytes with `payload_b64`.
+- `Save_Q4_0_MatchesGgufPythonPayload` / `Save_Q8_0_MatchesGgufPythonPayload` — build an artifact from
+  `nivara_input_b64`, `Save` it with the dtype, read the exported file back and compare the tensor
+  payload bytes with `payload_b64`.
 - `FixtureFiles_MatchRecordedSha256` — corruption/tamper guard.
 
-To reach the encoders directly, `ToQ4_0Bytes` and `ToQ8_0Bytes` change from `private` to `internal`
-(`Nivara.Tests` is already an `InternalsVisibleTo` friend). No public surface change, no
-`PublicAPI.Unshipped.txt` change.
+The encoders stay `private`: the encode test reads the payload out of the file we just wrote. A
+test-only GGUF walker (reads header, skips KV pairs by value type, reads tensor infos, slices each
+tensor at `align(headerEnd, general.alignment) + offset`) does that, and also asserts the exported
+tensor's declared type (2 or 8) and `ne`, so the compared bytes cannot be the wrong tensor. Keeping a
+`src/` visibility change out of a test commit is worth the ~70 lines of test-side parsing; the walker
+fails loudly if our layout ever changes.
+
+A test-only `tests/Nivara.Tests/AutoDiff/GgufReferenceFixtures.cs` reads a fixture's `.json` and
+locates it under the repo root via `DocSnippetExtractor.RepoRoot`, so both test classes share one
+manifest reader.
 
 `.gitattributes` gains `*.gguf binary` so line-ending normalisation can never rewrite a fixture.
 
@@ -94,17 +102,16 @@ Extend `tests/Nivara.Tests/AutoDiff/LoraAdapterIOAutoLoadTests.cs` (the fixture 
 reusing the committed fixtures rather than building a third copy of the writer:
 
 - `LoadAuto_QuantizedGgufFile_LoadsAdapter` — LoadAuto over the Q4_0 reference fixture; assert decoded
-  slot values and the `"unknown"` base-model fallback.
+  slot values bit-exactly and the `"unknown"` base-model fallback.
 - `LoadAuto_GgufMagicWithNonGgufExtension_RoutesToGgufLoader` — copy the Q8_0 fixture to a temp `.bin`
   file; LoadAuto must route on the `GGUF` magic, not the extension.
 
 ## Blast radius
 
-- `src/Nivara.Extensions/AI/GgufLoraAdapterIO.cs` — visibility only (`private` → `internal` on two
-  static helpers). No behaviour change; no public API; no package-validation impact.
-- `tests/Nivara.Tests/AutoDiff/` — two new files (+ fixtures: ~2.6 KB / ~4.7 KB `.gguf`, and a ~55 KB
-  JSON manifest each, which carries the base64 input/expected float arrays) and an extended
-  existing fixture. New tests only.
+- No `src/` change: the encoders stay `private`; production behaviour and public API are untouched.
+- `tests/Nivara.Tests/AutoDiff/` — three new files (two test/helper classes plus the generator) (+
+  fixtures: ~2.6 KB / ~4.7 KB `.gguf`, and a ~55 KB JSON manifest each, which carries the base64
+  input/expected float arrays) and an extended existing fixture. New tests only.
 - `.gitattributes` — one binary rule; no existing `*.gguf` files in the tree.
 - `docs/LORA.md` — one provenance line pointing at the generator. No `.md` reference and no
   `File.cs::Symbol` citation, so `DocsCoveragePins` should not move; verify.
@@ -124,8 +131,8 @@ reusing the committed fixtures rather than building a third copy of the writer:
 
 1. `test(gguf): add gguf-py reference fixtures for Q4_0/Q8_0 LoRA adapters` — fixtures, generator,
    `.gitattributes` binary rule.
-2. `test(gguf): assert Q4_0/Q8_0 encode and decode against reference fixtures` — internal encoders +
-   new test file.
+2. `test(gguf): assert Q4_0/Q8_0 encode and decode against reference fixtures` — manifest reader,
+   payload walker, new test file.
 3. `test(gguf): cover LoadAuto routing for quantized GGUF adapters` — extended auto-load fixture.
 4. `docs: point GGUF LoRA docs at the reference fixture generator` — one line in `docs/LORA.md`.
 5. `docs: remove TODO.md — plan executed` (after G2).
