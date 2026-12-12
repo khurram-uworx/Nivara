@@ -684,7 +684,13 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     /// </summary>
     public int ForwardCachedArgmax(int tokenId, int position)
     {
-        ThrowIfQ4KExecutionNotImplemented();
+        if (q4kWeights)
+        {
+            var logits = ForwardCached(tokenId, position);
+            int best = 0; float bestV = logits[0];
+            for (int i = 1; i < logits.Length; i++) if (logits[i] > bestV) { bestV = logits[i]; best = i; }
+            return best;
+        }
         if (position < 0) throw new ArgumentOutOfRangeException(nameof(position));
         if (position + 1 > seqCap) throw new ArgumentOutOfRangeException(nameof(position));
 
