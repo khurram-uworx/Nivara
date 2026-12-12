@@ -46,6 +46,7 @@
 #*.png   binary
 #*.gif   binary
 *.bin     binary
+*.gguf    binary
 
 ###############################################################################
 # diff behavior for common document formats
