@@ -16,8 +16,11 @@ namespace Nivara.AI;
 /// <para>GGUF tensor shapes follow ggml ne layout (lora_a ne=[in,rank], lora_b ne=[rank,out], logical
 /// [rank,in]/[out,rank]) and are transposed on import to Nivara layout A [in,rank], B [rank,out] (same
 /// transpose rule as PEFT).</para>
-/// <para>Unsupported cases fail loudly: quantized tensor types, token-embedding/norm/unknown tensors,
-/// missing/invalid metadata, shape mismatches, or non-little-endian files.</para>
+/// <para>Tensor dtypes: F32/F16/BF16 and the GGUF block-quantized Q4_0/Q8_0 (32-element blocks, fp16 block
+/// scale; import dequantizes, export quantizes). Quantized tensors require both ne0 dimensions to be
+/// multiples of 32.</para>
+/// <para>Unsupported cases fail loudly: other quantized tensor types (Q4_1/Q5_*/Q6_K/…), token-embedding/norm/unknown
+/// tensors, missing/invalid metadata, shape mismatches, or non-little-endian files.</para>
 /// </remarks>
 public static class GgufLoraAdapterIO
 {
@@ -25,6 +28,11 @@ public static class GgufLoraAdapterIO
     const uint GgufVersion3 = 3;
     const uint GgufVersion2 = 2;
     const uint DefaultAlignment = 32;
+
+    const int Q4_0BlockElements = 32;
+    const int Q4_0BlockBytes = 18;
+    const int Q8_0BlockElements = 32;
+    const int Q8_0BlockBytes = 34;
 
     const string KeyGeneralType = "general.type";
     const string KeyAdapterType = "adapter.type";
@@ -55,16 +63,37 @@ public static class GgufLoraAdapterIO
     /// <param name="ggufPath">Destination <c>.gguf</c> file path.</param>
     /// <param name="architecture">GGUF <c>general.architecture</c> value. Defaults to metadata <c>gguf.architecture</c> or <c>llama</c>.</param>
     public static void Save(LoraAdapterArtifact artifact, string ggufPath, string? architecture = null)
-        => Save(artifact, ggufPath, GgufLoraWeightDType.Float32, architecture);
+        => Save(artifact, ggufPath, GgufLoraWeightDType.Float32, architecture, onWarning: null);
 
     /// <summary>
     /// Exports a canonical Nivara LoRA adapter artifact to a GGUF LoRA adapter file.
     /// </summary>
     /// <param name="artifact">The canonical adapter artifact.</param>
     /// <param name="ggufPath">Destination <c>.gguf</c> file path.</param>
-    /// <param name="weightDType">Weight dtype for adapter tensors. Quantized GGUF types are not supported.</param>
+    /// <param name="weightDType">Weight dtype for adapter tensors: F32/F16/BF16 or the quantized Q4_0/Q8_0
+    /// (quantized types are lossy and require 32-element block alignment).</param>
     /// <param name="architecture">GGUF <c>general.architecture</c> value. Defaults to metadata <c>gguf.architecture</c> or <c>llama</c>.</param>
     public static void Save(LoraAdapterArtifact artifact, string ggufPath, GgufLoraWeightDType weightDType, string? architecture = null)
+        => Save(artifact, ggufPath, weightDType, architecture, onWarning: null);
+
+    /// <summary>
+    /// Exports a canonical Nivara LoRA adapter artifact to a GGUF LoRA adapter file.
+    /// </summary>
+    /// <param name="artifact">The canonical adapter artifact.</param>
+    /// <param name="ggufPath">Destination <c>.gguf</c> file path.</param>
+    /// <param name="weightDType">Weight dtype for adapter tensors: F32/F16/BF16 or the quantized Q4_0/Q8_0
+    /// (quantized types are lossy and require 32-element block alignment).</param>
+    /// <param name="architecture">GGUF <c>general.architecture</c> value. Defaults to metadata <c>gguf.architecture</c> or <c>llama</c>.</param>
+    /// <param name="onWarning">Optional callback invoked with a warning message when quantized export detects
+    /// fp16 block-scale underflow (a non-zero block whose scale rounds to fp16 zero). No warning for all-zero
+    /// blocks. Default: no warning.</param>
+    /// <remarks>
+    /// For Q4_0/Q8_0, the per-32-element block scale is stored as fp16 (ggml-compatible). If a non-zero block's
+    /// scale rounds to fp16 zero, that block is stored/decoded as zeros (silent data loss in ggml, matching
+    /// ggml behavior). Use <paramref name="onWarning"/> to surface this, or prefer float32/float16/bf16 export
+    /// when fidelity matters.
+    /// </remarks>
+    public static void Save(LoraAdapterArtifact artifact, string ggufPath, GgufLoraWeightDType weightDType, string? architecture, Action<string>? onWarning)
     {
         ArgumentNullException.ThrowIfNull(artifact);
         ArgumentException.ThrowIfNullOrWhiteSpace(ggufPath);
@@ -78,7 +107,7 @@ public static class GgufLoraAdapterIO
 
         using var stream = File.Create(ggufPath);
         using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: false);
-        WriteCore(writer, artifact, weightDType, resolvedArch);
+        WriteCore(writer, artifact, weightDType, resolvedArch, onWarning);
     }
 
     static LoraAdapterArtifact ReadCore(BinaryReader reader, string source)
@@ -147,10 +176,10 @@ public static class GgufLoraAdapterIO
         }
     }
 
-    static void WriteCore(BinaryWriter writer, LoraAdapterArtifact artifact, GgufLoraWeightDType weightDType, string architecture)
+    static void WriteCore(BinaryWriter writer, LoraAdapterArtifact artifact, GgufLoraWeightDType weightDType, string architecture, Action<string>? onWarning)
     {
         var metadata = BuildExportMetadata(artifact, architecture);
-        var tensorSpecs = BuildTensorSpecs(artifact, weightDType);
+        var tensorSpecs = BuildTensorSpecs(artifact, weightDType, onWarning);
 
         writer.Write(GgufMagic);
         writer.Write(GgufVersion3);
@@ -191,17 +220,18 @@ public static class GgufLoraAdapterIO
         }
     }
 
-    static List<GgufTensorSpec> BuildTensorSpecs(LoraAdapterArtifact artifact, GgufLoraWeightDType weightDType)
+    static List<GgufTensorSpec> BuildTensorSpecs(LoraAdapterArtifact artifact, GgufLoraWeightDType weightDType, Action<string>? onWarning)
     {
         var specs = new List<GgufTensorSpec>(artifact.Slots.Count * 2);
         foreach (var slot in artifact.Slots.OrderBy(s => s.Index))
         {
             var (aNe0, aNe1, aData) = ToGgufMatrixA(slot.A, slot.InFeatures, artifact.Manifest.Rank);
             var (bNe0, bNe1, bData) = ToGgufMatrixB(slot.B, artifact.Manifest.Rank, slot.OutFeatures);
-            var (type, aBytes) = EncodeTensor(aData, weightDType);
-            var (_, bBytes) = EncodeTensor(bData, weightDType);
-
+            ValidateQuantizedDimensions(weightDType, slot, aNe0, bNe0);
             var baseName = ToGgufBaseName(slot.Layer, slot.Target);
+            var (type, aBytes) = EncodeTensor(aData, weightDType, baseName + ".lora_a", onWarning);
+            var (_, bBytes) = EncodeTensor(bData, weightDType, baseName + ".lora_b", onWarning);
+
             specs.Add(new GgufTensorSpec(baseName + ".lora_a", aNe0, aNe1, type, aBytes));
             specs.Add(new GgufTensorSpec(baseName + ".lora_b", bNe0, bNe1, type, bBytes));
         }
@@ -209,6 +239,23 @@ public static class GgufLoraAdapterIO
         specs.Sort(static (left, right) => StringComparer.Ordinal.Compare(left.Name, right.Name));
         // Recompute offsets after sort in WriteCore; offsets are assigned sequentially there.
         return specs;
+    }
+
+    static void ValidateQuantizedDimensions(GgufLoraWeightDType weightDType, LoraAdapterSlotData slot, int aNe0, int bNe0)
+    {
+        int blockElements = weightDType switch
+        {
+            GgufLoraWeightDType.Q4_0 => Q4_0BlockElements,
+            GgufLoraWeightDType.Q8_0 => Q8_0BlockElements,
+            _ => 0
+        };
+        if (blockElements == 0)
+            return;
+
+        if (aNe0 % blockElements != 0)
+            throw new NotSupportedException($"GGUF {weightDType} export requires lora_a ne0 (inFeatures={aNe0}) to be a multiple of the {blockElements}-element block for layer {slot.Layer} target '{slot.Target}'.");
+        if (bNe0 % blockElements != 0)
+            throw new NotSupportedException($"GGUF {weightDType} export requires lora_b ne0 (rank={bNe0}) to be a multiple of the {blockElements}-element block for layer {slot.Layer} target '{slot.Target}'.");
     }
 
     static List<KeyValuePair<string, object>> BuildExportMetadata(LoraAdapterArtifact artifact, string architecture)
@@ -281,8 +328,7 @@ public static class GgufLoraAdapterIO
                 throw new InvalidOperationException($"GGUF tensor '{info.Name}' in '{source}' has invalid dimensions [{ne0},{ne1}].");
 
             long elementCount = (long)ne0 * ne1;
-            int typeSize = GgmlTypeSize(info.Type, source, info.Name);
-            long byteCount = checked(elementCount * typeSize);
+            long byteCount = GetTensorByteLength(info.Type, ne0, ne1, source, info.Name);
             ulong abs = checked(dataStart + info.Offset);
             if (abs + (ulong)byteCount > (ulong)reader.BaseStream.Length)
                 throw new InvalidOperationException($"GGUF tensor '{info.Name}' in '{source}' is truncated or out of bounds.");
@@ -548,13 +594,15 @@ public static class GgufLoraAdapterIO
         return transposed;
     }
 
-    static (GgmlType Type, byte[] Bytes) EncodeTensor(float[] data, GgufLoraWeightDType dtype)
+    static (GgmlType Type, byte[] Bytes) EncodeTensor(float[] data, GgufLoraWeightDType dtype, string tensorName, Action<string>? onWarning)
     {
         return dtype switch
         {
             GgufLoraWeightDType.Float32 => (GgmlType.F32, ToF32Bytes(data)),
             GgufLoraWeightDType.Float16 => (GgmlType.F16, ToF16Bytes(data)),
             GgufLoraWeightDType.BFloat16 => (GgmlType.BF16, ToBF16Bytes(data)),
+            GgufLoraWeightDType.Q4_0 => (GgmlType.Q4_0, ToQ4_0Bytes(data, tensorName, onWarning)),
+            GgufLoraWeightDType.Q8_0 => (GgmlType.Q8_0, ToQ8_0Bytes(data, tensorName, onWarning)),
             _ => throw new ArgumentOutOfRangeException(nameof(dtype), dtype, "Unsupported GGUF LoRA weight dtype.")
         };
     }
@@ -566,17 +614,73 @@ public static class GgufLoraAdapterIO
             GgmlType.F32 => ReadF32(bytes, elementCount),
             GgmlType.F16 => ReadF16(bytes, elementCount),
             GgmlType.BF16 => ReadBF16(bytes, elementCount),
-            _ => throw new NotSupportedException($"GGUF LoRA adapter '{source}' tensor '{tensorName}' has unsupported type {type}. Supported tensor types: F32, F16, BF16 (no quantized types).")
+            GgmlType.Q4_0 => ReadQ4_0(bytes, elementCount, source, tensorName),
+            GgmlType.Q8_0 => ReadQ8_0(bytes, elementCount, source, tensorName),
+            _ => throw new NotSupportedException($"GGUF LoRA adapter '{source}' tensor '{tensorName}' has unsupported type {type}. Supported tensor types: F32, F16, BF16, Q4_0, Q8_0 (no other quantized types).")
         };
     }
 
-    static int GgmlTypeSize(GgmlType type, string source, string tensorName) => type switch
+    static long GetTensorByteLength(GgmlType type, int ne0, int ne1, string source, string tensorName)
     {
-        GgmlType.F32 => 4,
-        GgmlType.F16 => 2,
-        GgmlType.BF16 => 2,
-        _ => throw new NotSupportedException($"GGUF LoRA adapter '{source}' tensor '{tensorName}' has unsupported type {type}. Supported tensor types: F32, F16, BF16 (no quantized types).")
+        var (blockElements, blockBytes) = GetBlockLayout(type, source, tensorName);
+        if (ne0 % blockElements != 0)
+            throw new NotSupportedException($"GGUF LoRA adapter '{source}' tensor '{tensorName}' has ne0={ne0}, which is not a multiple of the {type} block size {blockElements}.");
+
+        long elementCount = (long)ne0 * ne1;
+        return checked(elementCount / blockElements * blockBytes);
+    }
+
+    static (int BlockElements, int BlockBytes) GetBlockLayout(GgmlType type, string source, string tensorName) => type switch
+    {
+        GgmlType.F32 => (1, 4),
+        GgmlType.F16 => (1, 2),
+        GgmlType.BF16 => (1, 2),
+        GgmlType.Q4_0 => (Q4_0BlockElements, Q4_0BlockBytes),
+        GgmlType.Q8_0 => (Q8_0BlockElements, Q8_0BlockBytes),
+        _ => throw new NotSupportedException($"GGUF LoRA adapter '{source}' tensor '{tensorName}' has unsupported type {type}. Supported tensor types: F32, F16, BF16, Q4_0, Q8_0 (no other quantized types).")
     };
+
+    static float[] ReadQ4_0(byte[] bytes, long elementCount, string source, string tensorName)
+    {
+        if (elementCount % Q4_0BlockElements != 0 || bytes.Length != elementCount / Q4_0BlockElements * Q4_0BlockBytes)
+            throw new InvalidOperationException($"Q4_0 tensor '{tensorName}' in '{source}' has an invalid byte length for {elementCount} elements.");
+
+        var data = new float[elementCount];
+        int blockCount = (int)(elementCount / Q4_0BlockElements);
+        for (int b = 0; b < blockCount; b++)
+        {
+            int blockOffset = b * Q4_0BlockBytes;
+            float d = (float)BinaryPrimitives.ReadHalfLittleEndian(bytes.AsSpan(blockOffset, 2));
+            int valueOffset = b * Q4_0BlockElements;
+            for (int j = 0; j < Q4_0BlockElements / 2; j++)
+            {
+                int packed = bytes[blockOffset + 2 + j];
+                data[valueOffset + j] = ((packed & 0x0F) - 8) * d;
+                data[valueOffset + j + (Q4_0BlockElements / 2)] = ((packed >> 4) - 8) * d;
+            }
+        }
+
+        return data;
+    }
+
+    static float[] ReadQ8_0(byte[] bytes, long elementCount, string source, string tensorName)
+    {
+        if (elementCount % Q8_0BlockElements != 0 || bytes.Length != elementCount / Q8_0BlockElements * Q8_0BlockBytes)
+            throw new InvalidOperationException($"Q8_0 tensor '{tensorName}' in '{source}' has an invalid byte length for {elementCount} elements.");
+
+        var data = new float[elementCount];
+        int blockCount = (int)(elementCount / Q8_0BlockElements);
+        for (int b = 0; b < blockCount; b++)
+        {
+            int blockOffset = b * Q8_0BlockBytes;
+            float d = (float)BinaryPrimitives.ReadHalfLittleEndian(bytes.AsSpan(blockOffset, 2));
+            int valueOffset = b * Q8_0BlockElements;
+            for (int j = 0; j < Q8_0BlockElements; j++)
+                data[valueOffset + j] = (sbyte)bytes[blockOffset + 2 + j] * d;
+        }
+
+        return data;
+    }
 
     static byte[] ToF32Bytes(float[] data)
     {
@@ -602,6 +706,104 @@ public static class GgufLoraAdapterIO
         var bytes = new byte[data.Length * 2];
         System.Runtime.InteropServices.MemoryMarshal.AsBytes(bf16.AsSpan()).CopyTo(bytes);
         return bytes;
+    }
+
+    static byte[] ToQ4_0Bytes(float[] data, string? tensorName = null, Action<string>? onWarning = null)
+    {
+        if (data.Length % Q4_0BlockElements != 0)
+            throw new InvalidOperationException($"Q4_0 quantization requires an element count divisible by {Q4_0BlockElements}, got {data.Length}.");
+
+        int blockCount = data.Length / Q4_0BlockElements;
+        var bytes = new byte[blockCount * Q4_0BlockBytes];
+        int underflowBlocks = 0;
+        for (int b = 0; b < blockCount; b++)
+        {
+            int valueOffset = b * Q4_0BlockElements;
+            float amax = 0f;
+            float max = 0f;
+            for (int j = 0; j < Q4_0BlockElements; j++)
+            {
+                float v = data[valueOffset + j];
+                float a = v < 0 ? -v : v;
+                if (a > amax)
+                {
+                    amax = a;
+                    max = v;
+                }
+            }
+
+            float d = max / -8f;
+            var scaleHalf = (Half)d;
+            if (d != 0f && (float)scaleHalf == 0f)
+                underflowBlocks++;
+
+            float id = d != 0f ? 1f / d : 0f;
+            int blockOffset = b * Q4_0BlockBytes;
+            BinaryPrimitives.WriteHalfLittleEndian(bytes.AsSpan(blockOffset, 2), scaleHalf);
+            for (int j = 0; j < Q4_0BlockElements / 2; j++)
+            {
+                int q0 = (int)((data[valueOffset + j] * id) + 8.5f);
+                int q1 = (int)((data[valueOffset + j + (Q4_0BlockElements / 2)] * id) + 8.5f);
+                if (q0 > 15) q0 = 15;
+                if (q0 < 0) q0 = 0;
+                if (q1 > 15) q1 = 15;
+                if (q1 < 0) q1 = 0;
+                bytes[blockOffset + 2 + j] = (byte)(q0 | (q1 << 4));
+            }
+        }
+
+        ReportFp16ScaleUnderflow(onWarning, tensorName, "Q4_0", underflowBlocks, blockCount);
+        return bytes;
+    }
+
+    static byte[] ToQ8_0Bytes(float[] data, string? tensorName = null, Action<string>? onWarning = null)
+    {
+        if (data.Length % Q8_0BlockElements != 0)
+            throw new InvalidOperationException($"Q8_0 quantization requires an element count divisible by {Q8_0BlockElements}, got {data.Length}.");
+
+        int blockCount = data.Length / Q8_0BlockElements;
+        var bytes = new byte[blockCount * Q8_0BlockBytes];
+        int underflowBlocks = 0;
+        for (int b = 0; b < blockCount; b++)
+        {
+            int valueOffset = b * Q8_0BlockElements;
+            float amax = 0f;
+            for (int j = 0; j < Q8_0BlockElements; j++)
+            {
+                float v = data[valueOffset + j];
+                float a = v < 0 ? -v : v;
+                if (a > amax)
+                    amax = a;
+            }
+
+            float d = amax / 127f;
+            var scaleHalf = (Half)d;
+            if (d != 0f && (float)scaleHalf == 0f)
+                underflowBlocks++;
+
+            float id = d != 0f ? 1f / d : 0f;
+            int blockOffset = b * Q8_0BlockBytes;
+            BinaryPrimitives.WriteHalfLittleEndian(bytes.AsSpan(blockOffset, 2), scaleHalf);
+            for (int j = 0; j < Q8_0BlockElements; j++)
+            {
+                int q = (int)MathF.Round(data[valueOffset + j] * id, MidpointRounding.AwayFromZero);
+                if (q > 127) q = 127;
+                if (q < -127) q = -127;
+                bytes[blockOffset + 2 + j] = unchecked((byte)(sbyte)q);
+            }
+        }
+
+        ReportFp16ScaleUnderflow(onWarning, tensorName, "Q8_0", underflowBlocks, blockCount);
+        return bytes;
+    }
+
+    static void ReportFp16ScaleUnderflow(Action<string>? onWarning, string? tensorName, string dtype, int underflowBlocks, int blockCount)
+    {
+        if (underflowBlocks <= 0 || onWarning is null)
+            return;
+
+        var name = string.IsNullOrWhiteSpace(tensorName) ? "<tensor>" : tensorName;
+        onWarning($"GGUF LoRA export: {name} ({dtype}) has {underflowBlocks}/{blockCount} block(s) whose fp16 block scale underflowed to zero; ggml-compatible decode zeroes those blocks. Prefer float32/float16/bf16 export or ensure per-block max is representable.");
     }
 
     static float[] ReadF32(byte[] bytes, long elementCount)
@@ -783,6 +985,8 @@ public static class GgufLoraAdapterIO
     {
         F32 = 0,
         F16 = 1,
+        Q4_0 = 2,
+        Q8_0 = 8,
         BF16 = 30,
     }
 

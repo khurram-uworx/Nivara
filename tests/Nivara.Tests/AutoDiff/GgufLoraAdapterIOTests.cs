@@ -59,6 +59,142 @@ public class GgufLoraAdapterIOTests
     }
 
     [Test]
+    public void Load_Q4_0_DequantizesNibblesWithBlockScale()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "q4_0.gguf");
+            var a = BuildQ4_0Payload(blockCount: 32, scale: 1.0f, lowNibble: 0, highNibble: 15);
+            var b = BuildQ4_0Payload(blockCount: 32, scale: 0.5f, lowNibble: 10, highNibble: 2);
+            WriteMinimalGgufRaw(path, architecture: "llama", alpha: 4f,
+                tensors:
+                [
+                    ("blk.0.attn_q.weight.lora_a", a, new ulong[] { 32, 32 }, GgmlTypeQ4_0),
+                    ("blk.0.attn_q.weight.lora_b", b, new ulong[] { 32, 32 }, GgmlTypeQ4_0),
+                ]);
+
+            var slot = GgufLoraAdapterIO.Load(path).Slots.Single();
+
+            Assert.That(slot.InFeatures, Is.EqualTo(32));
+            Assert.That(slot.OutFeatures, Is.EqualTo(32));
+            Assert.That(slot.A[CanonicalIndex(0, 32, 32)], Is.EqualTo(-8f));
+            Assert.That(slot.A[CanonicalIndex(16, 32, 32)], Is.EqualTo(7f));
+            Assert.That(slot.B[CanonicalIndex(0, 32, 32)], Is.EqualTo(1f));
+            Assert.That(slot.B[CanonicalIndex(16, 32, 32)], Is.EqualTo(-3f));
+
+            // Scale 0 in every subsequent block decodes to zero.
+            Assert.That(slot.A[CanonicalIndex(32, 32, 32)], Is.EqualTo(0f));
+            Assert.That(slot.B[CanonicalIndex(32, 32, 32)], Is.EqualTo(0f));
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
+    [Test]
+    public void Load_Q8_0_DequantizesInt8WithBlockScale()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "q8_0.gguf");
+            var a = BuildQ8_0Payload(blockCount: 32, scale: 0.5f, firstValue: -16);
+            var b = BuildQ8_0Payload(blockCount: 32, scale: 0.25f, firstValue: 64);
+            WriteMinimalGgufRaw(path, architecture: "llama", alpha: 4f,
+                tensors:
+                [
+                    ("blk.0.attn_q.weight.lora_a", a, new ulong[] { 32, 32 }, GgmlTypeQ8_0),
+                    ("blk.0.attn_q.weight.lora_b", b, new ulong[] { 32, 32 }, GgmlTypeQ8_0),
+                ]);
+
+            var slot = GgufLoraAdapterIO.Load(path).Slots.Single();
+
+            Assert.That(slot.A[CanonicalIndex(0, 32, 32)], Is.EqualTo(-8f));
+            Assert.That(slot.A[CanonicalIndex(31, 32, 32)], Is.EqualTo(7.5f));
+            Assert.That(slot.B[CanonicalIndex(0, 32, 32)], Is.EqualTo(16f));
+            Assert.That(slot.B[CanonicalIndex(31, 32, 32)], Is.EqualTo(23.75f));
+            Assert.That(slot.A[CanonicalIndex(32, 32, 32)], Is.EqualTo(0f));
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
+    [Test]
+    public void Load_Q8_0_RejectsDimensionNotMultipleOfBlock()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "q8-bad.gguf");
+            WriteMinimalGgufRaw(path, architecture: "llama", alpha: 4f,
+                tensors:
+                [
+                    ("blk.0.attn_q.weight.lora_a", new byte[64], new ulong[] { 16, 32 }, GgmlTypeQ8_0),
+                    ("blk.0.attn_q.weight.lora_b", new byte[64], new ulong[] { 32, 16 }, GgmlTypeQ8_0),
+                ]);
+
+            var ex = Assert.Throws<NotSupportedException>(() => GgufLoraAdapterIO.Load(path));
+            Assert.That(ex!.Message, Does.Contain("ne0=16").And.Contain("Q8_0 block size 32"));
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
+    [Test]
+    public void SaveLoad_Q4_0_RoundTrip_IsExactForRepresentableBlocks()
+    {
+        AssertQuantizedRoundTrip(GgufLoraWeightDType.Q4_0, "q4-roundtrip.gguf");
+    }
+
+    [Test]
+    public void SaveLoad_Q8_0_RoundTrip_IsExactForRepresentableBlocks()
+    {
+        AssertQuantizedRoundTrip(GgufLoraWeightDType.Q8_0, "q8-roundtrip.gguf");
+    }
+
+    [Test]
+    public void Save_Q4_0_RejectsInFeaturesNotMultipleOfBlock()
+    {
+        // MakeArtifact has inFeatures 4 and rank 2; lora_a ne0 fails the block check first.
+        var artifact = MakeArtifact();
+        var dir = MakeTempDir();
+        try
+        {
+            var ex = Assert.Throws<NotSupportedException>(() =>
+                GgufLoraAdapterIO.Save(artifact, Path.Combine(dir, "small.gguf"), GgufLoraWeightDType.Q4_0));
+            Assert.That(ex!.Message, Does.Contain("lora_a ne0").And.Contain("32-element block"));
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
+    [Test]
+    public void Save_Q8_0_RejectsRankNotMultipleOfBlock()
+    {
+        // inFeatures is block-aligned, rank 16 is not, so lora_b ne0 fails.
+        var artifact = MakeSingleSlotArtifact(inFeatures: 64, rank: 16, outFeatures: 64);
+        var dir = MakeTempDir();
+        try
+        {
+            var ex = Assert.Throws<NotSupportedException>(() =>
+                GgufLoraAdapterIO.Save(artifact, Path.Combine(dir, "rank16.gguf"), GgufLoraWeightDType.Q8_0));
+            Assert.That(ex!.Message, Does.Contain("lora_b ne0 (rank=16)").And.Contain("32-element block"));
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
+    [Test]
     public void SaveLoad_Float16_RoundTrip_PreservesShapeAndApproximateValues()
     {
         var dir = MakeTempDir();
@@ -197,12 +333,12 @@ public class GgufLoraAdapterIOTests
         try
         {
             var path = Path.Combine(dir, "quant.gguf");
-            // Q4_0 type id = 2
+            // Q4_1 type id = 3 (still unsupported; Q4_0/Q8_0 are supported)
             WriteMinimalGgufRaw(path, architecture: "llama", alpha: 4f,
                 tensors:
                 [
-                    ("blk.0.attn_q.weight.lora_a", new byte[] { 0, 1, 2, 3 }, new ulong[] { 1, 2 }, 2u),
-                    ("blk.0.attn_q.weight.lora_b", new byte[] { 0, 1, 2, 3 }, new ulong[] { 2, 1 }, 2u),
+                    ("blk.0.attn_q.weight.lora_a", new byte[] { 0, 1, 2, 3 }, new ulong[] { 1, 2 }, GgmlTypeQ4_1),
+                    ("blk.0.attn_q.weight.lora_b", new byte[] { 0, 1, 2, 3 }, new ulong[] { 2, 1 }, GgmlTypeQ4_1),
                 ]);
 
             var ex = Assert.Throws<NotSupportedException>(() => GgufLoraAdapterIO.Load(path));
@@ -294,6 +430,97 @@ public class GgufLoraAdapterIOTests
         }
     }
 
+    [Test]
+    public void Save_Q8_0_Fp16BlockScaleUnderflow_WarnsAndZeroesAffectedBlocks()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            const int dim = 32;
+            // A is representable (no warning). B is entirely tiny non-zero values whose per-block max
+            // underflows fp16 scale for Q8_0 (amax 1e-6 => d=amax/127 rounds to fp16 zero).
+            var a = MakeQuantValues(dim * dim, GgufLoraWeightDType.Q8_0);
+            var b = Enumerable.Repeat(1e-6f, dim * dim).ToArray();
+
+            var artifact = MakeSingleSlotArtifact(dim, dim, dim, a, b, alpha: 8f, baseModelId: "quant/model");
+            var path = Path.Combine(dir, "underflow-q8.gguf");
+            var warnings = new List<string>();
+
+            GgufLoraAdapterIO.Save(artifact, path, GgufLoraWeightDType.Q8_0, architecture: "llama", onWarning: warnings.Add);
+
+            Assert.That(warnings, Has.Count.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("blk.0.attn_q.weight.lora_b"));
+            Assert.That(warnings[0], Does.Contain("Q8_0"));
+            Assert.That(warnings[0], Does.Contain("32/32"));
+            Assert.That(warnings[0], Does.Contain("fp16 block scale underflowed to zero"));
+            Assert.That(warnings[0], Does.Contain("ggml-compatible"));
+
+            var loaded = GgufLoraAdapterIO.Load(path).Slots.Single();
+            // Underflowed blocks decode as zeros (ggml-compatible stored scale is fp16 zero).
+            Assert.That(loaded.B, Is.All.EqualTo(0f));
+
+            // Sanity: unaffected tensor had no underflow and preserved fixture values.
+            Assert.That(loaded.A, Is.EqualTo(artifact.Slots.Single().A));
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
+    [Test]
+    public void Save_Q4_0_Fp16BlockScaleUnderflow_WarnsAndZeroesAffectedBlocks()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            const int dim = 32;
+            // Q4_0 scale is max/-8: max magnitude 1e-7 underflows fp16.
+            var a = MakeQuantValues(dim * dim, GgufLoraWeightDType.Q4_0);
+            var b = Enumerable.Repeat(1e-7f, dim * dim).ToArray();
+
+            var artifact = MakeSingleSlotArtifact(dim, dim, dim, a, b, alpha: 8f, baseModelId: "quant/model");
+            var path = Path.Combine(dir, "underflow-q4.gguf");
+            var warnings = new List<string>();
+
+            GgufLoraAdapterIO.Save(artifact, path, GgufLoraWeightDType.Q4_0, architecture: "llama", onWarning: warnings.Add);
+
+            Assert.That(warnings, Has.Count.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("blk.0.attn_q.weight.lora_b"));
+            Assert.That(warnings[0], Does.Contain("Q4_0"));
+            Assert.That(warnings[0], Does.Contain("32/32"));
+            Assert.That(warnings[0], Does.Contain("fp16 block scale underflowed to zero"));
+
+            var loaded = GgufLoraAdapterIO.Load(path).Slots.Single();
+            Assert.That(loaded.B, Is.All.EqualTo(0f));
+            Assert.That(loaded.A, Is.EqualTo(artifact.Slots.Single().A));
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
+    [Test]
+    public void Save_Quantized_RepresentableValues_DoNotWarn()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var artifact = MakeQuantizableArtifact(GgufLoraWeightDType.Q8_0);
+            var path = Path.Combine(dir, "no-warn.gguf");
+            var warnings = new List<string>();
+
+            GgufLoraAdapterIO.Save(artifact, path, GgufLoraWeightDType.Q8_0, architecture: "llama", onWarning: warnings.Add);
+
+            Assert.That(warnings, Is.Empty);
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
     static LoraAdapterArtifact MakeArtifact()
     {
         var manifest = new LoraAdapterBundle
@@ -332,7 +559,139 @@ public class GgufLoraAdapterIOTests
         }
     }
 
+    static void AssertQuantizedRoundTrip(GgufLoraWeightDType dtype, string fileName)
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var artifact = MakeQuantizableArtifact(dtype);
+            var path = Path.Combine(dir, fileName);
+            GgufLoraAdapterIO.Save(artifact, path, dtype, architecture: "llama");
+
+            var loaded = GgufLoraAdapterIO.Load(path);
+            Assert.That(loaded.Manifest.BaseModelId, Is.EqualTo("quant/model"));
+            Assert.That(loaded.Manifest.Rank, Is.EqualTo(32));
+            Assert.That(loaded.Manifest.Alpha, Is.EqualTo(8f));
+            Assert.That(loaded.Manifest.Targets, Is.EqualTo(new[] { "q" }));
+
+            var expected = artifact.Slots.Single();
+            var actual = loaded.Slots.Single();
+            Assert.That(actual.InFeatures, Is.EqualTo(32));
+            Assert.That(actual.OutFeatures, Is.EqualTo(32));
+            Assert.That(actual.A, Is.EqualTo(expected.A));
+            Assert.That(actual.B, Is.EqualTo(expected.B));
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
+    static LoraAdapterArtifact MakeQuantizableArtifact(GgufLoraWeightDType dtype)
+    {
+        const int dim = 32;
+        var a = MakeQuantValues(dim * dim, dtype);
+        var b = MakeQuantValues(dim * dim, dtype);
+        return MakeSingleSlotArtifact(dim, dim, dim, a, b, alpha: 8f, baseModelId: "quant/model");
+    }
+
+    static float[] MakeQuantValues(int length, GgufLoraWeightDType dtype)
+    {
+        var values = new float[length];
+        for (int i = 0; i < length; i++)
+        {
+            int row = i / 32;
+            int column = i % 32;
+            if (row == 0)
+            {
+                // Each GGUF block is a canonical column, so row 0 seeds every block's scale.
+                values[i] = dtype == GgufLoraWeightDType.Q4_0 ? 4f : 127f;
+                continue;
+            }
+
+            values[i] = dtype == GgufLoraWeightDType.Q4_0
+                ? (((row * 31) + column) % 15 - 7) * 0.5f
+                : ((row * 31) + column) % 255 - 127;
+        }
+        return values;
+    }
+
+    static LoraAdapterArtifact MakeSingleSlotArtifact(int inFeatures, int rank, int outFeatures)
+    {
+        var a = new float[inFeatures * rank];
+        var b = new float[rank * outFeatures];
+        for (int i = 0; i < a.Length; i++)
+            a[i] = (i % 7) * 0.25f;
+        for (int i = 0; i < b.Length; i++)
+            b[i] = (i % 5) * 0.5f;
+        return MakeSingleSlotArtifact(inFeatures, rank, outFeatures, a, b, alpha: 1f, baseModelId: "shape/model");
+    }
+
+    static LoraAdapterArtifact MakeSingleSlotArtifact(int inFeatures, int rank, int outFeatures, float[] a, float[] b, float alpha, string baseModelId)
+    {
+        var manifest = new LoraAdapterBundle
+        {
+            Format = LoraAdapterIO.FormatName,
+            Kind = LoraAdapterIO.Kind,
+            Version = LoraAdapterIO.Version,
+            BaseModelId = baseModelId,
+            Rank = rank,
+            Alpha = alpha,
+            Targets = ["q"],
+            Slots =
+            [
+                new LoraAdapterSlot
+                {
+                    Index = 0,
+                    Layer = 0,
+                    Target = "q",
+                    InFeatures = inFeatures,
+                    OutFeatures = outFeatures,
+                    A = new LoraAdapterTensorEntry { DType = "float32", Shape = [inFeatures, rank] },
+                    B = new LoraAdapterTensorEntry { DType = "float32", Shape = [rank, outFeatures] }
+                }
+            ]
+        };
+
+        var slots = new List<LoraAdapterSlotData> { new(0, 0, "q", inFeatures, outFeatures, a, b) };
+        var dir = MakeTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "shape.nva");
+            LoraAdapterIO.Save(path, manifest.BaseModelId!, manifest.Rank, manifest.Alpha, manifest.Targets, slots);
+            return LoraAdapterIO.Load(path);
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
+    static byte[] BuildQ4_0Payload(int blockCount, float scale, int lowNibble, int highNibble)
+    {
+        var bytes = new byte[blockCount * 18];
+        BinaryPrimitives.WriteHalfLittleEndian(bytes.AsSpan(0, 2), (Half)scale);
+        for (int j = 0; j < 16; j++)
+            bytes[2 + j] = (byte)(lowNibble | (highNibble << 4));
+        return bytes;
+    }
+
+    static byte[] BuildQ8_0Payload(int blockCount, float scale, int firstValue)
+    {
+        var bytes = new byte[blockCount * 34];
+        BinaryPrimitives.WriteHalfLittleEndian(bytes.AsSpan(0, 2), (Half)scale);
+        for (int j = 0; j < 32; j++)
+            bytes[2 + j] = unchecked((byte)(sbyte)(firstValue + j));
+        return bytes;
+    }
+
+    static int CanonicalIndex(int ggufIndex, int ne0, int ne1)
+        => (ggufIndex % ne0) * ne1 + (ggufIndex / ne0);
+
     const uint GgmlTypeF32 = 0;
+    const uint GgmlTypeQ4_0 = 2;
+    const uint GgmlTypeQ4_1 = 3;
+    const uint GgmlTypeQ8_0 = 8;
 
     static void WriteMinimalGguf(string path, string architecture, float alpha, (string Name, float[] Data, ulong[] Dims, uint Type)[] tensors,
         string generalType = "adapter", string adapterType = "lora")
