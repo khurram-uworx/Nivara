@@ -121,7 +121,7 @@ public class InferenceCliArgumentTests
     /// dispatch.
     /// </summary>
     [Test]
-    public void WarmupIters_OnTypesafeBeyondItsScope_Rejected()
+    public void WarmupIters_OnDecisionBeyondItsScope_Rejected()
     {
         Assert.Multiple(() =>
         {
@@ -634,10 +634,10 @@ public class InferenceCliArgumentTests
     /// it needs a live decision engine, which a CI runner does not have — and neither does it
     /// assert <c>benchmark</c> as unsupported here, because it is a supported mode (the scope of
     /// <c>--warmup</c>/<c>--iters</c> on it, opened by #676, is pinned in
-    /// <see cref="WarmupIters_OnTypesafeBeyondItsScope_Rejected"/>).
+    /// <see cref="WarmupIters_OnDecisionBeyondItsScope_Rejected"/>).
     /// </summary>
     [Test]
-    public void Typesafe_BeyondItsCliSurface_Rejected()
+    public void Decision_BeyondItsCliSurface_Rejected()
     {
         Assert.Multiple(() =>
         {
@@ -1026,7 +1026,7 @@ public class InferenceCliArgumentTests
     }
 
     [Test]
-    public void Typesafe_Nivara_Rejects()
+    public void Decision_Nivara_Rejects()
     {
         Assert.Multiple(() =>
         {
