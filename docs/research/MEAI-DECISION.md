@@ -70,20 +70,20 @@ Mirrors chat: `DelegatingDecisionClient` (Abstractions); `DecisionClientBuilder`
 - Provider-output-that-cannot-be-mapped -> `InvalidOperationException`; transport/provider exceptions propagate unchanged.
 - `AIContent.RawRepresentation` may carry provider-native parts; `RawRepresentationFactory` / `AdditionalProperties` carry provider options.
 
-## Mapping to Nivara (current code)
+## Mapping to Nivara (implemented)
 
-Nivara's decision *engine* is Laya (`src/Nivara.Extensions/AI/` — `LayaPromptBuilder`/`LayaQuestion`/`LayaDecision`/`LayaCalibration`/head, Silk runtime). The TypeSafeAI package is only the wire/client contract used by samples:
+Nivara's decision *engine* is Laya (`src/Nivara.Extensions/AI/` — `LayaPromptBuilder`/`LayaQuestion`/`LayaDecision`/`LayaCalibration`/head, Silk runtime). TypeSafeAI was the former wire/client contract used by samples; it has been replaced by MEAI decision abstractions.
 
-- `samples/Nivara.Samples/Inference/NivaraTypeSafeLayaMapping.cs` — TypeSafe (choice/score/noul, `TypeSafeContent`) <-> Laya mapping.
-- `samples/NivaraInference/NivaraTypeSafeClient.cs` — in-process Laya exposed as `ITypeSafeClient`.
-- `samples/NivaraInference/TypeSafe.cs` / `Program.cs` — CLI demo/benchmark/verify over `TypeSafeAI.QuestionSet/ITypeSafeClient`.
-- `tests/Nivara.Tests/Inference/NivaraTypeSafeClientTests.cs` — mapping tests.
-- `samples/NivaraVdm` — MEAI+MEVD+AutoDiff composition; hand-rolled SystemOne-shaped `/v1/systemone` JSON endpoint (references `TypeSafeAI` package but does not use its types).
+- `samples/Nivara.Samples/Inference/NivaraLayaDecisionMapping.cs` — MEAI decision (binary/choice/score, `AIContent` state) <-> Laya mapping.
+- `samples/NivaraInference/NivaraLayaDecisionClient.cs` — in-process Laya exposed as `IDecisionClient` (MEAI001).
+- `samples/NivaraInference/TypeSafe.cs` / `Program.cs` — CLI demo/benchmark/verify over `IDecisionClient`.
+- `tests/Nivara.Tests/Inference/NivaraLayaDecisionMappingTests.cs` — mapping tests.
+- `samples/NivaraVdm` — MEAI+MEVD+AutoDiff composition; hand-rolled SystemOne-shaped `/v1/systemone` JSON endpoint (no TypeSafeAI package).
 
 Semantic mapping is direct:
-- TypeSafe `noul` <-> MEAI `BinaryDecision*` (true-probability) <-> `LayaQuestionType.Noul` / `LayaDecision.NoulProbability`.
-- TypeSafe/MEAI `choice` <-> `LayaQuestionType.Choice`.
-- TypeSafe/MEAI `score` (ordered levels) <-> `LayaQuestionType.Score`.
+- MEAI `BinaryDecisionQuestion/Answer` (true-probability) <-> `LayaQuestionType.Noul` / `LayaDecision.NoulProbability` (formerly TypeSafe "noul").
+- MEAI `ChoiceDecisionQuestion/Answer` <-> `LayaQuestionType.Choice`.
+- MEAI `ScoreDecisionQuestion/Answer` (ordered levels) <-> `LayaQuestionType.Score`.
 
 ## Decision (direction)
 

@@ -52,9 +52,9 @@ dotnet run --project samples/NivaraInference -c Release -- qwen benchmark       
 dotnet run --project samples/NivaraInference -c Release -- modernbert            # ModernBERT-large forward (28-layer hybrid)
 dotnet run --project samples/NivaraInference -c Release -- laya                 # decision head over the fixture questions (CPU reference)
 
-# TypeSafe decision-model demo — no weights; calls a decision-model engine over HTTP
-dotnet run --project samples/NivaraInference -c Release -- typesafe             # Ollaya (laya:en)
-dotnet run --project samples/NivaraInference -c Release -- typesafe ollama      # Ollama (tev1:0.8b)
+# MEAI decision-model demo — nivara in-process (Laya); ollaya/ollama via SystemOne HTTP
+dotnet run --project samples/NivaraInference -c Release -- typesafe nivara       # in-process Laya (MEAI IDecisionClient)
+dotnet run --project samples/NivaraInference -c Release -- typesafe ollama      # Ollama (tev1:0.8b) via SystemOne HTTP
 
 # Benchmark (10 passes each)
 dotnet run --project samples/NivaraInference -c Release -- mobilenet_v2 benchmark
@@ -158,32 +158,31 @@ Bad gears knock: impossible/unsound configs fail loudly and specifically (no sil
 invisible fallback, no helpful dtype swap). `--flash-decode-kv-chunk` requires explicit
 `--flash-decode on|off`; setting a chunk while off is rejected as silent ignore.
 
-## TypeSafe decision-model demo (`typesafe`)
+## MEAI decision-model demo (`typesafe`)
 
-`typesafe` loads no weights. It is an HTTP client for the **TypeSafe "System One"** decision-model
-API, which both **Ollaya** and **Ollama 0.35+** expose at the same `POST /v1/systemone` route. The
-command line is `typesafe [engine] [mode] [--url <url>] [--model <name>]`:
+`typesafe` is a MEAI `IDecisionClient` demo. The `nivara` engine runs Laya in-process via
+`NivaraLayaDecisionClient` (MEAI001). The `ollaya`/`ollama` engines call a remote SystemOne
+(`POST /v1/systemone`) endpoint through a small HTTP `IDecisionClient` adapter (no TypeSafeAI SDK).
 
 | Engine | Default URL | Default model | How to select |
 |--------|-------------|---------------|---------------|
-| Ollaya | `http://localhost:11435` | `laya:en` | default, or `ollaya` |
+| Ollaya | `http://localhost:11435` | `laya:en` | `ollaya` |
 | Ollama | `http://localhost:11434` | `tev1:0.8b` | `ollama` |
+| Nivara (in-process) | n/a | `convaiinnovations/laya` | `nivara` |
 
 ```bash
-dotnet run --project samples/NivaraInference -c Release -- typesafe                            # Ollaya, laya:en
-dotnet run --project samples/NivaraInference -c Release -- typesafe ollama                     # Ollama, tev1:0.8b
+dotnet run --project samples/NivaraInference -c Release -- typesafe nivara                     # in-process Laya (MEAI)
+dotnet run --project samples/NivaraInference -c Release -- typesafe ollama                     # Ollama, tev1:0.8b (SystemOne HTTP)
 dotnet run --project samples/NivaraInference -c Release -- typesafe ollama --model tev1:0.8b   # model made explicit
-dotnet run --project samples/NivaraInference -c Release -- typesafe benchmark                  # time the round trip
+dotnet run --project samples/NivaraInference -c Release -- typesafe nivara benchmark           # time in-process
 dotnet run --project samples/NivaraInference -c Release -- typesafe ollama benchmark
 dotnet run --project samples/NivaraInference -c Release -- typesafe benchmark --warmup 2 --iters 10  # more samples (#676)
 ```
 
-It sends six AI/ML news headlines through one typed question set — a category choice, three yes/no
-questions and two score questions — and prints the answer and confidence for each, exiting
-non-zero when every assessment failed (the visible symptom of an engine that is not running).
-`--url` and `--model` are `typesafe`-only options; any other model rejects them, and not every
-model an engine holds is a decision model — the engine itself answers `400 … is not a decision
-model` for the rest.
+It sends six AI/ML news headlines through one typed MEAI question set — a category choice, binary
+(yes/no) questions and score questions — and prints the answer and confidence for each, exiting
+non-zero when every assessment failed.
+`--url` and `--model` apply to remote engines; `--precision` applies to `nivara`.
 
 `--warmup N` and `--iters N` on `typesafe benchmark` raise the sample count above the default
 1 warmup + 3 timed passes (the defaults are unchanged); `--seq` remains `modernbert benchmark`-only,
@@ -610,15 +609,15 @@ Review the `.bak`, update recording/machine lines, then remove markers. Stage ca
 See `RELEASING.md` and `release/README.md`.
 
 
-## TypeSafe (in-process)
+## MEAI decision (in-process, Laya)
 
-`typesafe nivara` answers the same news question set as the HTTP engines, but runs the Laya head on the Silk backend in-process.
+`typesafe nivara` answers the same news question set as the remote engines, but runs the Laya head
+in-process via `NivaraLayaDecisionClient : IDecisionClient` (MEAI001).
 
 ```powershell
-# Current implementation loads F32 weights (follow-up #1719: default should use native F16 + honour --precision).
-dotnet run --project samples/NivaraInference -c Release -- typesafe nivara
+dotnet run --project samples/NivaraInference -c Release -- typesafe nivara                     # native F16 storage / F32 compute (default)
+dotnet run --project samples/NivaraInference -c Release -- typesafe nivara --precision f32      # F32
 dotnet run --project samples/NivaraInference -c Release -- typesafe nivara benchmark
-dotnet run --project samples/NivaraInference -c Release -- typesafe nivara verify
 ```
 
 ## EmbeddingGemma-2 (reference, #1696)

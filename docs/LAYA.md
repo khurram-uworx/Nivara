@@ -6,20 +6,22 @@ This is a reflection of what we built and what we learned while porting Laya's t
 
 Related: the encoder's GPU reflection in [docs/ACCELERATION.md](ACCELERATION.md) §1, the backend probe in the inference sample's README.
 
-## Where Laya fits: the TypeSafe decision-model ecosystem
+## Where Laya fits: the MEAI decision-model ecosystem
 
 Laya is not served by a text-completion API. It is a **decision model**: the caller declares its
 questions up front — a choice, a yes/no, a score — and the server returns a typed answer with a
-confidence for each, rather than free-form text. The wire protocol for that is the **TypeSafe
-"System One"** API, which several local engines speak interchangeably, so Laya is a drop-in behind
-a stable endpoint rather than a bespoke server.
+confidence for each, rather than free-form text. In .NET this maps to Microsoft.Extensions.AI
+`IDecisionClient` (MEAI001): a provider-neutral decision contract, the same role `IChatClient`
+plays for text models. (The same problem space is also served by the TypeSafe "System One" wire
+protocol and Azure OpenAI Decisions.)
 
 The engines, the `typesafe` demo's command line, and how to time one engine against another are in
 [docs/DECISION-MODELS.md](DECISION-MODELS.md).
 
 The sample exposes Laya in-process through the `typesafe nivara` engine (see
-[docs/DECISION-MODELS.md](DECISION-MODELS.md)): the `NivaraTypeSafeClient` reuses
-`LayaPromptBuilder`, `SilkLayaSession`, and `LayaCalibration` instead of an HTTP hop.
+[docs/DECISION-MODELS.md](DECISION-MODELS.md)): `NivaraLayaDecisionClient` implements
+`IDecisionClient` and reuses `LayaPromptBuilder`, `SilkLayaSession`/`ILayaGpuSession`, and
+`LayaCalibration` instead of an HTTP hop.
 
 ## Model overview
 
