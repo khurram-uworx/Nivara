@@ -202,3 +202,14 @@ override Nivara.AI.VdmDecisionMetadata.GetHashCode() -> int
 override Nivara.AI.VdmDecisionMetadata.ToString() -> string!
 static Nivara.AI.VdmDecisionMetadata.operator !=(Nivara.AI.VdmDecisionMetadata? left, Nivara.AI.VdmDecisionMetadata? right) -> bool
 static Nivara.AI.VdmDecisionMetadata.operator ==(Nivara.AI.VdmDecisionMetadata? left, Nivara.AI.VdmDecisionMetadata? right) -> bool
+Nivara.AI.VdmDecisionOptions
+Nivara.AI.VdmDecisionOptions.VdmDecisionOptions() -> void
+Nivara.AI.VdmDecisionOptions.NearestK.get -> int?
+Nivara.AI.VdmDecisionOptions.NearestK.set -> void
+Nivara.AI.VdmDecisionOptions.MinSupport.get -> int?
+Nivara.AI.VdmDecisionOptions.MinSupport.set -> void
+Nivara.AI.VdmDecisionOptions.Goal.get -> string?
+Nivara.AI.VdmDecisionOptions.Goal.set -> void
+const Nivara.AI.VdmDecisionOptions.NearestKKey = "nivara.vdm.nearestK" -> string!
+const Nivara.AI.VdmDecisionOptions.MinSupportKey = "nivara.vdm.minSupport" -> string!
+const Nivara.AI.VdmDecisionOptions.GoalKey = "nivara.vdm.goal" -> string!
