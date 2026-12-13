@@ -68,7 +68,7 @@ Laya is one shape of decision model (a trained typed head). Venn-style Vector De
 | `nearest_outcome` (no head) | MEVD vector search + NivaraFrame evidence reduction (mean/count/spread/mean distance/evidence IDs; null = no evidence) |
 | Fitted family / small head | Nivara AutoDiff `Module<float>` over frozen embeddings (reader never trains) |
 | Decision endpoint surface | SystemOne-shaped `POST /v1/systemone` endpoint returning typed decision answers (hand-rolled JSON in the sample) |
-| In-process MEAI decision client | `VdmDecisionClient : IDecisionClient` (`Nivara.AI`) over `OutcomeStore` + optional `VdmLinearChoiceHead` (choice/binary/score, per-question option restriction, abstention as `UnansweredDecisionAnswer`) |
+| In-process MEAI decision client | `VdmDecisionClient : IDecisionClient` (`Nivara.AI`) over `OutcomeStore` + optional `VdmLinearChoiceHead` (choice/binary/score, per-question option restriction, abstention as `UnansweredDecisionAnswer`, nearest-outcome `k`/`minSupport`/`goal` configurable per client and per call via `VdmDecisionOptions`) |
 
 ### NivaraVdm sample
 
