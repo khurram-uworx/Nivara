@@ -1211,6 +1211,11 @@ Core types (in `Nivara.AI`, `Nivara.Extensions`):
 - `VdmLinearChoiceHead` — small AutoDiff linear choice head over frozen embeddings (softmax probabilities, optional none/abstention).
 - `VdmDecisionClient` — in-process `IDecisionClient` over `OutcomeStore` + optional head. Supports `Choice`, `Binary` (fixed `true`/`false` option ids, reports `trueProbability`), and `Score` (ordered levels, reports per-level probabilities and expected-position score). Honors per-question option restriction, reports observed probabilities (no renormalization), and returns `UnansweredDecisionAnswer` with `Reason=Refusal` when evidence is insufficient.
 
+Nearest-outcome knobs (used when the head does not cover the requested candidates) are configurable at two levels:
+
+- **Per client (defaults):** `NearestK` (default `5`), `MinSupport` (default `1`), `Goal` (`"maximize"` or `"minimize"`, default `"maximize"`).
+- **Per call (overrides):** pass a `VdmDecisionOptions : DecisionOptions` with nullable `NearestK`/`MinSupport`/`Goal`; unset values fall back to the client defaults. Plain `DecisionOptions` can also carry overrides via `AdditionalProperties` keys (`VdmDecisionOptions.NearestKKey` / `MinSupportKey` / `GoalKey`).
+
 <!-- gate
 exclude: vdm-client-illustrative
 reason: requires MEVD collection + embedding generator setup; see samples/NivaraVdm and VdmDecisionClientTests for runnable usage
@@ -1221,7 +1226,12 @@ using Nivara.AI;
 
 // store: OutcomeStore (MEVD collection + IEmbeddingGenerator)
 // head: optional VdmLinearChoiceHead trained over frozen embeddings
-using var client = new VdmDecisionClient(store, head);
+using var client = new VdmDecisionClient(store, head)
+{
+    NearestK = 5,
+    MinSupport = 1,
+    Goal = "maximize"
+};
 
 var request = new DecisionRequest([
     new ChoiceDecisionQuestion("team",
@@ -1235,7 +1245,10 @@ var request = new DecisionRequest([
     State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
 };
 
-DecisionResponse response = await client.GetDecisionAsync(request);
+// Per-call override (falls back to client defaults for unset fields).
+DecisionResponse response = await client.GetDecisionAsync(
+    request,
+    new VdmDecisionOptions { Goal = "minimize", MinSupport = 2 });
 ```
 
 See [docs/DECISION-MODELS.md](docs/DECISION-MODELS.md) and `samples/NivaraVdm` for the end-to-end composition (MEAI + MEVD + Nivara + AutoDiff + decision endpoint).

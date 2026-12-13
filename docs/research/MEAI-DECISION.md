@@ -281,7 +281,7 @@ Nivara implementation notes (aligned with the PR contract):
 
 - Exercise `DecisionDefinition<TResult>` / `AsAIFunction` over `VdmDecisionClient` and the Laya client (typed binding + tool exposure) on the pinned MEAI 11.1.0 package.
 - Add DI/middleware composition examples (`DecisionClientBuilder`/`AddDecisionClient`) once a consumer needs logging/telemetry/options layering.
-- Consider exposing knobs for VDM nearest-outcome (`k`/`minSupport`/`goal`) and routing `samples/NivaraVdm` endpoint through `VdmDecisionClient` (tracked as follow-ups).
+- VDM nearest-outcome knobs (`k`/`minSupport`/`goal`) are exposed per client and per call via `VdmDecisionOptions` (#1831). Remaining: route `samples/NivaraVdm` endpoint through `VdmDecisionClient` where appropriate.
 - Revisit when newer MEAI decision packages land (AOT/source-gen shape, OpenAI adapter behavior) and keep Nivara adapters aligned with the contract rules above.
 
 ## Sources

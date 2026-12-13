@@ -322,4 +322,96 @@ public class VdmDecisionClientTests
         var answer = (UnansweredDecisionAnswer)response.Answers[0];
         Assert.That(answer.Reason, Is.EqualTo(DecisionUnansweredReason.Refusal));
     }
+
+    [Test]
+    public async Task GetDecisionAsync_PerCallGoalMinimize_SelectsLowestMeanOutcome()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateStoreAsync(embedder);
+        await store.UpsertAsync(new OutcomeRecord { Key = "high-1", Option = "high", Outcome = 0.9, EvidenceId = "h1", Text = "refund duplicate charge billing", Profile = store.Profile.Tag, Vector = embedder.Embed("refund duplicate charge billing") });
+        await store.UpsertAsync(new OutcomeRecord { Key = "low-1", Option = "low", Outcome = 0.1, EvidenceId = "l1", Text = "refund duplicate charge billing", Profile = store.Profile.Tag, Vector = embedder.Embed("refund duplicate charge billing") });
+
+        using var client = new VdmDecisionClient(store);
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("pick",
+            [
+                new DecisionCandidate("high", "high outcome"),
+                new DecisionCandidate("low", "low outcome")
+            ])
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
+
+        var maxResponse = await client.GetDecisionAsync(request);
+        var maxAnswer = (ChoiceDecisionAnswer)maxResponse.Answers[0];
+        Assert.That(maxAnswer.SelectedCandidateId, Is.EqualTo("high"));
+
+        var minResponse = await client.GetDecisionAsync(request, new VdmDecisionOptions { Goal = "minimize" });
+        var minAnswer = (ChoiceDecisionAnswer)minResponse.Answers[0];
+        Assert.That(minAnswer.SelectedCandidateId, Is.EqualTo("low"));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_PerCallMinSupportOverride_OverridesClientDefault()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateSeededStoreAsync(embedder);
+        using var client = new VdmDecisionClient(store) { NearestK = 3, MinSupport = 2 };
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("account", "login"),
+                new DecisionCandidate("billing", "payments")
+            ])
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
+
+        var refused = await client.GetDecisionAsync(request);
+        Assert.That(refused.Answers[0], Is.InstanceOf<UnansweredDecisionAnswer>());
+
+        var answered = await client.GetDecisionAsync(request, new VdmDecisionOptions { MinSupport = 1 });
+        var choice = (ChoiceDecisionAnswer)answered.Answers[0];
+        Assert.That(choice.SelectedCandidateId, Is.EqualTo("billing"));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_PerCallAdditionalPropertiesOverride_AppliesNearestOutcomeKnobs()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateStoreAsync(embedder);
+        await store.UpsertAsync(new OutcomeRecord { Key = "high-1", Option = "high", Outcome = 0.9, EvidenceId = "h1", Text = "refund duplicate charge billing", Profile = store.Profile.Tag, Vector = embedder.Embed("refund duplicate charge billing") });
+        await store.UpsertAsync(new OutcomeRecord { Key = "low-1", Option = "low", Outcome = 0.1, EvidenceId = "l1", Text = "refund duplicate charge billing", Profile = store.Profile.Tag, Vector = embedder.Embed("refund duplicate charge billing") });
+
+        using var client = new VdmDecisionClient(store);
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("pick",
+            [
+                new DecisionCandidate("high", "high outcome"),
+                new DecisionCandidate("low", "low outcome")
+            ])
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
+
+        var options = new DecisionOptions
+        {
+            AdditionalProperties = new AdditionalPropertiesDictionary
+            {
+                [VdmDecisionOptions.GoalKey] = "minimize",
+                [VdmDecisionOptions.NearestKKey] = 1,
+                [VdmDecisionOptions.MinSupportKey] = 1
+            }
+        };
+
+        var response = await client.GetDecisionAsync(request, options);
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+        Assert.That(answer.SelectedCandidateId, Is.EqualTo("low"));
+    }
 }
