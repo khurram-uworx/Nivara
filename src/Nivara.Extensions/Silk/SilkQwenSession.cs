@@ -150,9 +150,12 @@ public sealed class SilkQwenSession : IDisposable
         => new SilkQwenSession(config, tensors, enableQueueProfiling, SilkWeightQuantization.None, flashDecodeMode, flashDecodeKvChunkSize);
 
     /// <summary>
-    /// Opens a Qwen Silk session backed by native GGUF Q4_K weights.
+    /// Opens a Qwen Silk session backed by native GGUF Q4_K_M weights.
     /// </summary>
-    /// <remarks>Stores native GGUF Q4_K super-blocks on device (no dequant-to-F32 requantization). Execution kernels land in #1816.</remarks>
+    /// <remarks>
+    /// Stores native GGUF quantized projection tensors on device for decode GEMV kernels (Q4_K/Q5_0/Q6_K/Q8_0 as present).
+    /// Prefill currently uses dequantized F32 projection copies as an explicit bounded fallback when native quantized prefill GEMM is not selected; decode uses native quantized kernels.
+    /// </remarks>
     public static SilkQwenSession OpenGgufQ4K(QwenSilkConfig config, string ggufPath, bool enableQueueProfiling = false, SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
         => new(config, ggufPath, SilkWeightQuantization.Q4K, enableQueueProfiling, flashDecodeMode, flashDecodeKvChunkSize);
 
@@ -161,6 +164,9 @@ public sealed class SilkQwenSession : IDisposable
 
     /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
     public string DeviceDescription => runtime.DeviceDescription;
+
+    /// <summary>Gets whether prefill uses dequantized F32 projection copies as a bounded fallback.</summary>
+    public bool UsesF32PrefillFallback => runner.UsesF32PrefillFallback;
 
     /// <summary>Enables per-phase cached-decode profiling on the underlying runner.</summary>
     public bool ProfilingEnabled

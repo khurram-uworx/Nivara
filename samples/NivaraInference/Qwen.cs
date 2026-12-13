@@ -1619,6 +1619,8 @@ public static class Qwen
         using var session = SilkQwenSession.OpenGgufQ4K(ToSilkConfig(config), ggufPath, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         buildSw.Stop();
         Console.WriteLine($"Device: {session.DeviceDescription}  Model build: {buildSw.ElapsedMilliseconds} ms");
+        if (session.UsesF32PrefillFallback)
+            Console.WriteLine("Note: GGUF prefill uses dequantized F32 projection copies (bounded fallback); decode uses native quantized GEMV kernels.");
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var ids = GenerateSilk(session, config, promptIds, MaxNewTokens, useKvCache: true);
@@ -1660,6 +1662,8 @@ public static class Qwen
         using var session = SilkQwenSession.OpenGgufQ4K(ToSilkConfig(config), ggufPath, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         buildSw.Stop();
         Console.WriteLine($"Device: {session.DeviceDescription}  Model build: {buildSw.ElapsedMilliseconds} ms");
+        if (session.UsesF32PrefillFallback)
+            Console.WriteLine("Note: GGUF prefill uses dequantized F32 projection copies (bounded fallback); decode uses native quantized GEMV kernels.");
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var ids = GenerateSilk(session, config, promptIds, MaxNewTokens, useKvCache: true);
