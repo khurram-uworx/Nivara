@@ -29,6 +29,7 @@ namespace Nivara.Tests.Gpu;
 /// </summary>
 [TestFixture]
 [Category("Gpu")]
+[Category("Performance")]
 public sealed class SilkCliParitySmokeTests
 {
     sealed record SmokeCase(
