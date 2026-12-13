@@ -993,145 +993,6 @@ internal static class SilkKernels
             GEMM_ACCUMULATE_CORE
 
 
-        #define GEMM_ROW4_ACCUMULATE_Q4K \
-            __local float smem[TILE * ROWSTRIDE]; \
-            uint x = get_local_id(0); \
-            uint y = get_local_id(1); \
-            uint outRow = get_global_id(0); \
-            uint colBase = get_group_id(1) * TILECOLS; \
-            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f; \
-            for (uint k0 = 0; k0 < aCols; k0 += TILE) { \
-                if (y < 4u) { \
-                    uint aColBase = k0 + y * 4u; \
-                    uint aBase = outRow * aCols + aColBase; \
-                    if (outRow < aRows && (aColBase + 3u) < aCols) { \
-                        float4 av = vload4(0, a + aBase); \
-                        smem[x + (y * 4u + 0u) * TILE] = av.s0; \
-                        smem[x + (y * 4u + 1u) * TILE] = av.s1; \
-                        smem[x + (y * 4u + 2u) * TILE] = av.s2; \
-                        smem[x + (y * 4u + 3u) * TILE] = av.s3; \
-                    } else { \
-                        for (uint aw = 0u; aw < 4u; ++aw) { \
-                            uint aCol = aColBase + aw; \
-                            smem[x + (y * 4u + aw) * TILE] = (outRow < aRows && aCol < aCols) ? a[outRow * aCols + aCol] : 0.0f; \
-                        } \
-                    } \
-                } \
-                uint bRow = k0 + x; \
-                { \
-                    uint outCol0 = colBase + y * BLOCK; \
-                    for (uint bw = 0u; bw < BLOCK; ++bw) { \
-                        uint outCol = outCol0 + bw; \
-                        smem[x + (TILE + y * BLOCK + bw) * TILE] = \
-                            (bRow < aCols && outCol < bCols) ? read_q4_k(b, outCol, bRow, aCols) : 0.0f; \
-                    } \
-                } \
-            GEMM_ACCUMULATE_CORE
-
-        #define GEMM_ROW4_ACCUMULATE_Q5_0 \
-            __local float smem[TILE * ROWSTRIDE]; \
-            uint x = get_local_id(0); \
-            uint y = get_local_id(1); \
-            uint outRow = get_global_id(0); \
-            uint colBase = get_group_id(1) * TILECOLS; \
-            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f; \
-            for (uint k0 = 0; k0 < aCols; k0 += TILE) { \
-                if (y < 4u) { \
-                    uint aColBase = k0 + y * 4u; \
-                    uint aBase = outRow * aCols + aColBase; \
-                    if (outRow < aRows && (aColBase + 3u) < aCols) { \
-                        float4 av = vload4(0, a + aBase); \
-                        smem[x + (y * 4u + 0u) * TILE] = av.s0; \
-                        smem[x + (y * 4u + 1u) * TILE] = av.s1; \
-                        smem[x + (y * 4u + 2u) * TILE] = av.s2; \
-                        smem[x + (y * 4u + 3u) * TILE] = av.s3; \
-                    } else { \
-                        for (uint aw = 0u; aw < 4u; ++aw) { \
-                            uint aCol = aColBase + aw; \
-                            smem[x + (y * 4u + aw) * TILE] = (outRow < aRows && aCol < aCols) ? a[outRow * aCols + aCol] : 0.0f; \
-                        } \
-                    } \
-                } \
-                uint bRow = k0 + x; \
-                { \
-                    uint outCol0 = colBase + y * BLOCK; \
-                    for (uint bw = 0u; bw < BLOCK; ++bw) { \
-                        uint outCol = outCol0 + bw; \
-                        smem[x + (TILE + y * BLOCK + bw) * TILE] = \
-                            (bRow < aCols && outCol < bCols) ? read_q5_0(b, outCol, bRow, aCols) : 0.0f; \
-                    } \
-                } \
-            GEMM_ACCUMULATE_CORE
-
-        #define GEMM_ROW4_ACCUMULATE_Q6K \
-            __local float smem[TILE * ROWSTRIDE]; \
-            uint x = get_local_id(0); \
-            uint y = get_local_id(1); \
-            uint outRow = get_global_id(0); \
-            uint colBase = get_group_id(1) * TILECOLS; \
-            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f; \
-            for (uint k0 = 0; k0 < aCols; k0 += TILE) { \
-                if (y < 4u) { \
-                    uint aColBase = k0 + y * 4u; \
-                    uint aBase = outRow * aCols + aColBase; \
-                    if (outRow < aRows && (aColBase + 3u) < aCols) { \
-                        float4 av = vload4(0, a + aBase); \
-                        smem[x + (y * 4u + 0u) * TILE] = av.s0; \
-                        smem[x + (y * 4u + 1u) * TILE] = av.s1; \
-                        smem[x + (y * 4u + 2u) * TILE] = av.s2; \
-                        smem[x + (y * 4u + 3u) * TILE] = av.s3; \
-                    } else { \
-                        for (uint aw = 0u; aw < 4u; ++aw) { \
-                            uint aCol = aColBase + aw; \
-                            smem[x + (y * 4u + aw) * TILE] = (outRow < aRows && aCol < aCols) ? a[outRow * aCols + aCol] : 0.0f; \
-                        } \
-                    } \
-                } \
-                uint bRow = k0 + x; \
-                { \
-                    uint outCol0 = colBase + y * BLOCK; \
-                    for (uint bw = 0u; bw < BLOCK; ++bw) { \
-                        uint outCol = outCol0 + bw; \
-                        smem[x + (TILE + y * BLOCK + bw) * TILE] = \
-                            (bRow < aCols && outCol < bCols) ? read_q6_k(b, outCol, bRow, aCols) : 0.0f; \
-                    } \
-                } \
-            GEMM_ACCUMULATE_CORE
-
-        #define GEMM_ROW4_ACCUMULATE_Q8_0 \
-            __local float smem[TILE * ROWSTRIDE]; \
-            uint x = get_local_id(0); \
-            uint y = get_local_id(1); \
-            uint outRow = get_global_id(0); \
-            uint colBase = get_group_id(1) * TILECOLS; \
-            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f; \
-            for (uint k0 = 0; k0 < aCols; k0 += TILE) { \
-                if (y < 4u) { \
-                    uint aColBase = k0 + y * 4u; \
-                    uint aBase = outRow * aCols + aColBase; \
-                    if (outRow < aRows && (aColBase + 3u) < aCols) { \
-                        float4 av = vload4(0, a + aBase); \
-                        smem[x + (y * 4u + 0u) * TILE] = av.s0; \
-                        smem[x + (y * 4u + 1u) * TILE] = av.s1; \
-                        smem[x + (y * 4u + 2u) * TILE] = av.s2; \
-                        smem[x + (y * 4u + 3u) * TILE] = av.s3; \
-                    } else { \
-                        for (uint aw = 0u; aw < 4u; ++aw) { \
-                            uint aCol = aColBase + aw; \
-                            smem[x + (y * 4u + aw) * TILE] = (outRow < aRows && aCol < aCols) ? a[outRow * aCols + aCol] : 0.0f; \
-                        } \
-                    } \
-                } \
-                uint bRow = k0 + x; \
-                { \
-                    uint outCol0 = colBase + y * BLOCK; \
-                    for (uint bw = 0u; bw < BLOCK; ++bw) { \
-                        uint outCol = outCol0 + bw; \
-                        smem[x + (TILE + y * BLOCK + bw) * TILE] = \
-                            (bRow < aCols && outCol < bCols) ? read_q8_0(b, outCol, bRow, aCols) : 0.0f; \
-                    } \
-                } \
-            GEMM_ACCUMULATE_CORE
         /* Backward GEMM variants. Same `GEMM_ACCUMULATE_CORE` accumulation as the forward
            Row4 GEMMs (ascending-K mul + add, no contraction), so a host replay of the same
            order is byte-identical; only the tile LOADS change. gemm_row4_nt takes B stored row-major [bCols, aCols] and
@@ -1367,81 +1228,6 @@ internal static class SilkKernels
         }
 
 
-        __kernel void gemm_q4_k(
-            __global const float* a,
-            __global const uchar* b,
-            __global float* c,
-            const uint aRows,
-            const uint aCols,
-            const uint bCols)
-        {
-            GEMM_ROW4_ACCUMULATE_Q4K
-            if (outRow < aRows)
-            {
-                uint rowBase = outRow * bCols + colBase + y * BLOCK;
-                if (c0 < bCols) c[rowBase + 0] = a0;
-                if (c1 < bCols) c[rowBase + 1] = a1;
-                if (c2 < bCols) c[rowBase + 2] = a2;
-                if (c3 < bCols) c[rowBase + 3] = a3;
-            }
-        }
-
-        __kernel void gemm_q5_0(
-            __global const float* a,
-            __global const uchar* b,
-            __global float* c,
-            const uint aRows,
-            const uint aCols,
-            const uint bCols)
-        {
-            GEMM_ROW4_ACCUMULATE_Q5_0
-            if (outRow < aRows)
-            {
-                uint rowBase = outRow * bCols + colBase + y * BLOCK;
-                if (c0 < bCols) c[rowBase + 0] = a0;
-                if (c1 < bCols) c[rowBase + 1] = a1;
-                if (c2 < bCols) c[rowBase + 2] = a2;
-                if (c3 < bCols) c[rowBase + 3] = a3;
-            }
-        }
-
-        __kernel void gemm_q6_k(
-            __global const float* a,
-            __global const uchar* b,
-            __global float* c,
-            const uint aRows,
-            const uint aCols,
-            const uint bCols)
-        {
-            GEMM_ROW4_ACCUMULATE_Q6K
-            if (outRow < aRows)
-            {
-                uint rowBase = outRow * bCols + colBase + y * BLOCK;
-                if (c0 < bCols) c[rowBase + 0] = a0;
-                if (c1 < bCols) c[rowBase + 1] = a1;
-                if (c2 < bCols) c[rowBase + 2] = a2;
-                if (c3 < bCols) c[rowBase + 3] = a3;
-            }
-        }
-
-        __kernel void gemm_q8_0(
-            __global const float* a,
-            __global const uchar* b,
-            __global float* c,
-            const uint aRows,
-            const uint aCols,
-            const uint bCols)
-        {
-            GEMM_ROW4_ACCUMULATE_Q8_0
-            if (outRow < aRows)
-            {
-                uint rowBase = outRow * bCols + colBase + y * BLOCK;
-                if (c0 < bCols) c[rowBase + 0] = a0;
-                if (c1 < bCols) c[rowBase + 1] = a1;
-                if (c2 < bCols) c[rowBase + 2] = a2;
-                if (c3 < bCols) c[rowBase + 3] = a3;
-            }
-        }
         __kernel void gemm_row4_bias(
             __global const float* a,
             __global const float* b,
@@ -9429,6 +9215,221 @@ internal static class SilkKernels
 
 
         // ---- q8_0 native GGUF decode kernels ----
+        #define GEMM_ROW4_ACCUMULATE_Q4K \
+            __local float smem[TILE * ROWSTRIDE]; \
+            uint x = get_local_id(0); \
+            uint y = get_local_id(1); \
+            uint outRow = get_global_id(0); \
+            uint colBase = get_group_id(1) * TILECOLS; \
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f; \
+            for (uint k0 = 0; k0 < aCols; k0 += TILE) { \
+                if (y < 4u) { \
+                    uint aColBase = k0 + y * 4u; \
+                    uint aBase = outRow * aCols + aColBase; \
+                    if (outRow < aRows && (aColBase + 3u) < aCols) { \
+                        float4 av = vload4(0, a + aBase); \
+                        smem[x + (y * 4u + 0u) * TILE] = av.s0; \
+                        smem[x + (y * 4u + 1u) * TILE] = av.s1; \
+                        smem[x + (y * 4u + 2u) * TILE] = av.s2; \
+                        smem[x + (y * 4u + 3u) * TILE] = av.s3; \
+                    } else { \
+                        for (uint aw = 0u; aw < 4u; ++aw) { \
+                            uint aCol = aColBase + aw; \
+                            smem[x + (y * 4u + aw) * TILE] = (outRow < aRows && aCol < aCols) ? a[outRow * aCols + aCol] : 0.0f; \
+                        } \
+                    } \
+                } \
+                uint bRow = k0 + x; \
+                { \
+                    uint outCol0 = colBase + y * BLOCK; \
+                    for (uint bw = 0u; bw < BLOCK; ++bw) { \
+                        uint outCol = outCol0 + bw; \
+                        smem[x + (TILE + y * BLOCK + bw) * TILE] = \
+                            (bRow < aCols && outCol < bCols) ? read_q4_k(b, outCol, bRow, aCols) : 0.0f; \
+                    } \
+                } \
+            GEMM_ACCUMULATE_CORE
+
+        #define GEMM_ROW4_ACCUMULATE_Q5_0 \
+            __local float smem[TILE * ROWSTRIDE]; \
+            uint x = get_local_id(0); \
+            uint y = get_local_id(1); \
+            uint outRow = get_global_id(0); \
+            uint colBase = get_group_id(1) * TILECOLS; \
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f; \
+            for (uint k0 = 0; k0 < aCols; k0 += TILE) { \
+                if (y < 4u) { \
+                    uint aColBase = k0 + y * 4u; \
+                    uint aBase = outRow * aCols + aColBase; \
+                    if (outRow < aRows && (aColBase + 3u) < aCols) { \
+                        float4 av = vload4(0, a + aBase); \
+                        smem[x + (y * 4u + 0u) * TILE] = av.s0; \
+                        smem[x + (y * 4u + 1u) * TILE] = av.s1; \
+                        smem[x + (y * 4u + 2u) * TILE] = av.s2; \
+                        smem[x + (y * 4u + 3u) * TILE] = av.s3; \
+                    } else { \
+                        for (uint aw = 0u; aw < 4u; ++aw) { \
+                            uint aCol = aColBase + aw; \
+                            smem[x + (y * 4u + aw) * TILE] = (outRow < aRows && aCol < aCols) ? a[outRow * aCols + aCol] : 0.0f; \
+                        } \
+                    } \
+                } \
+                uint bRow = k0 + x; \
+                { \
+                    uint outCol0 = colBase + y * BLOCK; \
+                    for (uint bw = 0u; bw < BLOCK; ++bw) { \
+                        uint outCol = outCol0 + bw; \
+                        smem[x + (TILE + y * BLOCK + bw) * TILE] = \
+                            (bRow < aCols && outCol < bCols) ? read_q5_0(b, outCol, bRow, aCols) : 0.0f; \
+                    } \
+                } \
+            GEMM_ACCUMULATE_CORE
+
+        #define GEMM_ROW4_ACCUMULATE_Q6K \
+            __local float smem[TILE * ROWSTRIDE]; \
+            uint x = get_local_id(0); \
+            uint y = get_local_id(1); \
+            uint outRow = get_global_id(0); \
+            uint colBase = get_group_id(1) * TILECOLS; \
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f; \
+            for (uint k0 = 0; k0 < aCols; k0 += TILE) { \
+                if (y < 4u) { \
+                    uint aColBase = k0 + y * 4u; \
+                    uint aBase = outRow * aCols + aColBase; \
+                    if (outRow < aRows && (aColBase + 3u) < aCols) { \
+                        float4 av = vload4(0, a + aBase); \
+                        smem[x + (y * 4u + 0u) * TILE] = av.s0; \
+                        smem[x + (y * 4u + 1u) * TILE] = av.s1; \
+                        smem[x + (y * 4u + 2u) * TILE] = av.s2; \
+                        smem[x + (y * 4u + 3u) * TILE] = av.s3; \
+                    } else { \
+                        for (uint aw = 0u; aw < 4u; ++aw) { \
+                            uint aCol = aColBase + aw; \
+                            smem[x + (y * 4u + aw) * TILE] = (outRow < aRows && aCol < aCols) ? a[outRow * aCols + aCol] : 0.0f; \
+                        } \
+                    } \
+                } \
+                uint bRow = k0 + x; \
+                { \
+                    uint outCol0 = colBase + y * BLOCK; \
+                    for (uint bw = 0u; bw < BLOCK; ++bw) { \
+                        uint outCol = outCol0 + bw; \
+                        smem[x + (TILE + y * BLOCK + bw) * TILE] = \
+                            (bRow < aCols && outCol < bCols) ? read_q6_k(b, outCol, bRow, aCols) : 0.0f; \
+                    } \
+                } \
+            GEMM_ACCUMULATE_CORE
+
+        #define GEMM_ROW4_ACCUMULATE_Q8_0 \
+            __local float smem[TILE * ROWSTRIDE]; \
+            uint x = get_local_id(0); \
+            uint y = get_local_id(1); \
+            uint outRow = get_global_id(0); \
+            uint colBase = get_group_id(1) * TILECOLS; \
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f; \
+            for (uint k0 = 0; k0 < aCols; k0 += TILE) { \
+                if (y < 4u) { \
+                    uint aColBase = k0 + y * 4u; \
+                    uint aBase = outRow * aCols + aColBase; \
+                    if (outRow < aRows && (aColBase + 3u) < aCols) { \
+                        float4 av = vload4(0, a + aBase); \
+                        smem[x + (y * 4u + 0u) * TILE] = av.s0; \
+                        smem[x + (y * 4u + 1u) * TILE] = av.s1; \
+                        smem[x + (y * 4u + 2u) * TILE] = av.s2; \
+                        smem[x + (y * 4u + 3u) * TILE] = av.s3; \
+                    } else { \
+                        for (uint aw = 0u; aw < 4u; ++aw) { \
+                            uint aCol = aColBase + aw; \
+                            smem[x + (y * 4u + aw) * TILE] = (outRow < aRows && aCol < aCols) ? a[outRow * aCols + aCol] : 0.0f; \
+                        } \
+                    } \
+                } \
+                uint bRow = k0 + x; \
+                { \
+                    uint outCol0 = colBase + y * BLOCK; \
+                    for (uint bw = 0u; bw < BLOCK; ++bw) { \
+                        uint outCol = outCol0 + bw; \
+                        smem[x + (TILE + y * BLOCK + bw) * TILE] = \
+                            (bRow < aCols && outCol < bCols) ? read_q8_0(b, outCol, bRow, aCols) : 0.0f; \
+                    } \
+                } \
+            GEMM_ACCUMULATE_CORE
+
+        __kernel void gemm_q4_k(
+            __global const float* a,
+            __global const uchar* b,
+            __global float* c,
+            const uint aRows,
+            const uint aCols,
+            const uint bCols)
+        {
+            GEMM_ROW4_ACCUMULATE_Q4K
+            if (outRow < aRows)
+            {
+                uint rowBase = outRow * bCols + colBase + y * BLOCK;
+                if (c0 < bCols) c[rowBase + 0] = a0;
+                if (c1 < bCols) c[rowBase + 1] = a1;
+                if (c2 < bCols) c[rowBase + 2] = a2;
+                if (c3 < bCols) c[rowBase + 3] = a3;
+            }
+        }
+
+        __kernel void gemm_q5_0(
+            __global const float* a,
+            __global const uchar* b,
+            __global float* c,
+            const uint aRows,
+            const uint aCols,
+            const uint bCols)
+        {
+            GEMM_ROW4_ACCUMULATE_Q5_0
+            if (outRow < aRows)
+            {
+                uint rowBase = outRow * bCols + colBase + y * BLOCK;
+                if (c0 < bCols) c[rowBase + 0] = a0;
+                if (c1 < bCols) c[rowBase + 1] = a1;
+                if (c2 < bCols) c[rowBase + 2] = a2;
+                if (c3 < bCols) c[rowBase + 3] = a3;
+            }
+        }
+
+        __kernel void gemm_q6_k(
+            __global const float* a,
+            __global const uchar* b,
+            __global float* c,
+            const uint aRows,
+            const uint aCols,
+            const uint bCols)
+        {
+            GEMM_ROW4_ACCUMULATE_Q6K
+            if (outRow < aRows)
+            {
+                uint rowBase = outRow * bCols + colBase + y * BLOCK;
+                if (c0 < bCols) c[rowBase + 0] = a0;
+                if (c1 < bCols) c[rowBase + 1] = a1;
+                if (c2 < bCols) c[rowBase + 2] = a2;
+                if (c3 < bCols) c[rowBase + 3] = a3;
+            }
+        }
+
+        __kernel void gemm_q8_0(
+            __global const float* a,
+            __global const uchar* b,
+            __global float* c,
+            const uint aRows,
+            const uint aCols,
+            const uint bCols)
+        {
+            GEMM_ROW4_ACCUMULATE_Q8_0
+            if (outRow < aRows)
+            {
+                uint rowBase = outRow * bCols + colBase + y * BLOCK;
+                if (c0 < bCols) c[rowBase + 0] = a0;
+                if (c1 < bCols) c[rowBase + 1] = a1;
+                if (c2 < bCols) c[rowBase + 2] = a2;
+                if (c3 < bCols) c[rowBase + 3] = a3;
+            }
+        }
         __kernel void rms_norm_gemv_q8_0(
             __global const float* x,
             __global const float* gamma,
