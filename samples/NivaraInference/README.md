@@ -252,8 +252,8 @@ This matrix is the single source of truth for `NivaraInference` CLI knob support
 **Conventions**
 - `OK` = accepted by the CLI and dispatched to the corresponding precision path (where implemented).
 - `reject (...)` = rejected before model load with a clear message (no silent widen/fallback).
-- `native` = checkpoint/storage dtype retained, compute in F32 where defined: SmolLM keeps BF16 weights with F32 compute (default); Qwen keeps BF16 weights with F32 compute (default); Laya keeps F16 weights with F32 compute (default). `native` is only for those three models.
-- “(default) mode” means no mode token (for vision, a non-mode token may be an image path for the default inference path).
+- `native` = checkpoint/storage dtype retained, compute in F32 where defined: SmolLM keeps BF16 weights with F32 compute (default); Qwen keeps BF16 weights with F32 compute (default); Laya keeps F16 weights with F32 compute (default). `native` is only for those three models (or `decision nivara` in-process, same Laya contract).
+- ΓÇ£(default) modeΓÇ¥ means no mode token (for vision, a non-mode token may be an image path for the default inference path).
 - `compare`/`compare_diag` are compare modes where listed. `compare_diag` is F32-only across exposed cases.
 
 **Special cases (must read)**
@@ -261,6 +261,7 @@ This matrix is the single source of truth for `NivaraInference` CLI knob support
 - **SmolLM fp16 generation unsupported (CPU).** `--precision fp16` is rejected for `(default)`, `benchmark`, `generate`, `profile`; `smollm ab --precision fp16` is allowed for kernel A/B only. On Silk, SmolLM does not accept `fp16`.
 - **ModernBERT/Laya compare contracts.** ModernBERT CPU narrow `compare` is rejected (F32-only). ModernBERT Silk `compare` allows narrow `bf16`/`fp16`. Laya `compare` allows narrow `bf16`/`fp16`/`native` on CPU and on Silk (per supported narrow paths). `compare_diag` is F32-only where exposed.
 - **Compare mode exposure.** Exposed: `minilm/distilbert/distilbert_sst/modernbert/laya/mobilenet_v2/resnet18` (`compare`; `modernbert`/vision also `compare_diag` where noted). Not exposed: `smollm compare`, `qwen compare`.
+- **Synthetic-weights / decision exceptions.** `--synthetic-weights` is a separate flag scope (qwen/smollm/laya) and changes qwen narrow consumption for synthetic benchmark/profile; the matrix rows above are non-synthetic mode/device/precision decisions. `decision` is a demo client (not in this matrix): HTTP engines reject `--precision`; in-process `decision nivara` follows the Laya precision/native contract.
 
 #### mobilenet_v2
 

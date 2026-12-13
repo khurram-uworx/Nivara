@@ -42,29 +42,108 @@ internal static class SupportMatrix
     private static bool IsInSilkModes(string model, string mode)
         => Program.SilkModes.ContainsKey(model) && Program.SilkModes[model].Contains(mode);
 
-    // Mirror Program.ConsumesNarrow
-    private static bool ConsumesNarrow(string model, string mode, bool synthetic, bool useSilk)
+    // Canonical narrow-path decision (single source for Program.Main and the matrix).
+    // The dispatch selects the model's BFloat16/Half runner for these (model, mode) pairs, so a narrow
+    // --precision is consumed exactly when this is true. 'synthetic' is the qwen benchmark shortcut,
+    // which reaches a narrow runner without an explicit 'benchmark' token.
+    internal static bool ConsumesNarrow(string model, string mode, bool synthetic, bool useSilk) => model switch
     {
-        return model switch
+        // CPU narrow dispatch for these BERT-family models supports only default/benchmark; compare/similarity/predict
+        // narrow paths exist on Silk (#1649) but not on CPU, so CPU narrow + compare must reject loudly (no silent misdispatch).
+        "minilm" or "distilbert" or "distilbert_sst" => useSilk || mode is "" or "benchmark",
+        "smollm" => true,
+        // Laya compare has narrow runners on CPU and Silk; train (both devices) is F32-only.
+        "laya" => mode switch
         {
-            "minilm" or "distilbert" or "distilbert_sst" => useSilk || mode is "" or "benchmark",
-            "laya" => mode switch
+            "compare" => true,
+            "train" or "compare_diag" => false,
+            _ => true,
+        },
+        "modernbert" => mode switch
+        {
+            "compare" => useSilk,
+            "compare_diag" => false,
+            _ => true,
+        },
+        "qwen" => mode is "benchmark" or "distill" || synthetic,
+        // Vision narrow compare is supported on Silk; compare_diag runs the F32 diag path.
+        "mobilenet_v2" or "resnet18" => useSilk && mode is not "compare_diag",
+        _ => false,
+    };
+
+    internal static bool IsSilkFp16Allowed(string model)
+        => model is "minilm" or "distilbert" or "distilbert_sst" or "modernbert" or "laya" or "mobilenet_v2" or "resnet18";
+
+    internal static bool IsNativePrecisionModel(string model, bool isDecisionNivara)
+        => model is "smollm" or "qwen" or "laya" || isDecisionNivara;
+
+    /// <summary>
+    /// Single authoritative precision/native contract for the NivaraInference CLI.
+    /// Returns <c>null</c> when accepted, or the CLI rejection message when rejected.
+    /// Keeps message text stable for pinned tests; decision logic is shared with <see cref="Evaluate"/>.
+    /// </summary>
+    internal static string? ValidatePrecisionSelection(string model, string mode, DeviceKind device, PrecisionKind prec, bool synthetic, bool isDecisionNivara = false)
+    {
+        bool useSilk = device == DeviceKind.Silk;
+        string got = $"{model}{(mode.Length > 0 ? " " + mode : "")}";
+
+        if (prec == PrecisionKind.F32)
+            return null;
+
+        if (prec == PrecisionKind.Native)
+        {
+            if (!(model is "smollm" or "qwen" or "laya" || isDecisionNivara))
+                return $"--precision native is a 'smollm'/'qwen'/'laya' option only (or 'decision nivara' in-process): smollm and qwen keep their BF16 snapshot weights and compute in F32; laya keeps its F16 snapshot weights and computes in F32; got '{got}'.";
+
+            if (model == "smollm" && mode == "ab")
+                return "--precision native has no 'ab' mode: 'smollm ab' compares the scalar and SIMD widen kernels within one narrow dtype; use --precision bf16 for the A/B.";
+
+            if (model == "laya" && mode == "train")
             {
-                "compare" => true,
-                "train" or "compare_diag" => false,
-                _ => true,
-            },
-            "modernbert" => mode switch
+                string deviceSuffix = useSilk ? " --silk" : "";
+                return $"--precision native is not supported for '{got}'{deviceSuffix}: train is F32-only (no silent widen).";
+            }
+
+            return null;
+        }
+
+        if (prec is PrecisionKind.Bf16 or PrecisionKind.Fp16)
+        {
+            if (model == "qwen" && prec == PrecisionKind.Fp16)
+                return "Qwen2.5 precision error: fp16 is not supported for the qwen mode - Half's range/precision (5-bit exponent) is insufficient for the Qwen2.5-0.5B activations/RoPE/logits, and no fp16 parity path exists. Use --precision f32 (default; BF16-on-disk widened to F32 at load) or --precision bf16 (native BFloat16; benchmark/--synthetic-weights only).";
+
+            // SmolLM fp16 (Half) generation is numerically unusable: a 10-bit mantissa cannot
+            // hold the accumulating attention geometry across 30 layers, so logits go NaN and
+            // decode collapses to all-pad tokens (0/32) (see docs/SMOLLM.md). NivaraInference is
+            // a testbed and will not hide this behind a late NaN — reject up front, manual-car
+            // style. `smollm ab` keeps fp16 because it only benchmarks the widen kernels and
+            // already handles Half specially (single timed run, no A/B comparison).
+            if (model == "smollm" && prec == PrecisionKind.Fp16 && !useSilk && mode != "ab")
+                return "SmolLM precision error: fp16 (Half) is not supported for SmolLM generation - a 10-bit mantissa cannot hold the accumulating attention geometry across 30 layers, so logits go NaN and decode collapses to all-pad tokens (0/32). Use --precision f32, --precision bf16, or --precision native (default). See docs/SMOLLM.md. (`smollm ab --precision fp16` remains available for kernel benchmarking.)";
+
+            if (useSilk && prec == PrecisionKind.Fp16 && !IsSilkFp16Allowed(model))
+                return "--silk fp16 is supported only for minilm, distilbert, distilbert_sst, modernbert, laya, mobilenet_v2 and resnet18; use --precision bf16 or drop --silk for this model.";
+
+            bool narrowOk = ConsumesNarrow(model, mode, synthetic, useSilk);
+            // Qwen Silk bf16 is native for all modes (dispatch supports it); CPU bf16 remains benchmark/distill only.
+            if (useSilk && model == "qwen" && prec == PrecisionKind.Bf16)
+                narrowOk = true;
+            // decision nivara in-process uses the Laya Silk precision contract.
+            if (isDecisionNivara)
+                narrowOk = true;
+
+            if (!narrowOk)
             {
-                "compare" => useSilk,
-                "compare_diag" => false,
-                _ => true,
-            },
-            "qwen" => mode is "benchmark" or "distill" || synthetic,
-            "mobilenet_v2" or "resnet18" => useSilk && mode is not "compare_diag",
-            "smollm" => true, // handled specially below
-            _ => false,
-        };
+                string deviceSuffix = useSilk ? " --silk" : "";
+                return model == "qwen"
+                    ? "Qwen2.5 precision error: bf16 supports only the 'benchmark' and 'distill' modes; tools/default run F32 or native."
+                    : $"--precision {(prec == PrecisionKind.Bf16 ? "bf16" : "fp16")} is not supported for '{got}'{deviceSuffix}: no narrow-precision path for this model/mode/device combination (no silent widen).";
+            }
+
+            return null;
+        }
+
+        return $"--precision {(prec == PrecisionKind.Bf16 ? "bf16" : prec == PrecisionKind.Fp16 ? "fp16" : "native")} is not supported for '{got}': unknown precision.";
     }
 
     public static IReadOnlyList<MatrixEntry> ComputeEntries()
@@ -102,13 +181,11 @@ internal static class SupportMatrix
 
     private static (bool ok, string? reason) Evaluate(string model, string mode, DeviceKind device, PrecisionKind prec, bool synthetic)
     {
-        bool useSilk = device == DeviceKind.Silk;
-
-        // f32 always ok (except some modes don't exist, but we only iterate existing modes)
-        if (prec == PrecisionKind.F32)
+        string? rejection = ValidatePrecisionSelection(model, mode, device, prec, synthetic, isDecisionNivara: false);
+        if (rejection is null)
             return (true, null);
 
-        // native rules
+        bool useSilk = device == DeviceKind.Silk;
         if (prec == PrecisionKind.Native)
         {
             if (model is not ("smollm" or "qwen" or "laya"))
@@ -117,17 +194,12 @@ internal static class SupportMatrix
                 return (false, "reject (smollm ab has no native A/B path)");
             if (model == "laya" && mode == "train")
                 return (false, "reject (train is F32-only; use f32)");
-            return (true, null);
         }
 
-        // bf16/fp16
         if (prec is PrecisionKind.Bf16 or PrecisionKind.Fp16)
         {
-            // Qwen fp16 always rejected
             if (model == "qwen" && prec == PrecisionKind.Fp16)
                 return (false, "reject (Qwen fp16 unsupported)");
-
-            // SmolLM: CPU fp16 rejected for non-ab generation paths
             if (model == "smollm" && prec == PrecisionKind.Fp16)
             {
                 if (!useSilk && mode != "ab")
@@ -135,44 +207,27 @@ internal static class SupportMatrix
                 if (useSilk)
                     return (false, "reject (Silk fp16 not supported for smollm)");
             }
+            if (useSilk && prec == PrecisionKind.Fp16 && !IsSilkFp16Allowed(model))
+                return (false, "reject (Silk fp16 not supported for this model)");
 
-            // Silk fp16 allowlist
-            if (useSilk && prec == PrecisionKind.Fp16)
+            if (model == "qwen" && prec == PrecisionKind.Bf16 && !useSilk)
+                return (false, "reject (Qwen bf16 only for benchmark/distill/profile on CPU)");
+            if (model == "modernbert" && !useSilk && mode == "compare")
+                return (false, "reject (ModernBERT CPU narrow compare is F32-only)");
+            if (model is "minilm" or "distilbert" or "distilbert_sst" && !useSilk && mode is not ("" or "benchmark"))
+                return (false, "reject (no CPU narrow path for this mode)");
+            if (model is "mobilenet_v2" or "resnet18")
             {
-                var allowed = model is "minilm" or "distilbert" or "distilbert_sst" or "modernbert" or "laya" or "mobilenet_v2" or "resnet18";
-                if (!allowed)
-                    return (false, "reject (Silk fp16 not supported for this model)");
-            }
-
-            // ConsumesNarrow
-            bool narrowOk = ConsumesNarrow(model, mode, synthetic, useSilk);
-            // Qwen Silk bf16 override
-            if (useSilk && model == "qwen" && prec == PrecisionKind.Bf16)
-                narrowOk = true;
-
-            if (!narrowOk)
-            {
-                if (model == "qwen" && prec == PrecisionKind.Bf16 && !useSilk)
-                    return (false, "reject (Qwen bf16 only for benchmark/distill/profile on CPU)");
-                if (model == "modernbert" && !useSilk && mode == "compare")
-                    return (false, "reject (ModernBERT CPU narrow compare is F32-only)");
-                if (model is "minilm" or "distilbert" or "distilbert_sst" && !useSilk && mode is not ("" or "benchmark"))
-                    return (false, "reject (no CPU narrow path for this mode)");
-                if (model is "mobilenet_v2" or "resnet18")
-                {
-                    if (!useSilk)
-                        return (false, "reject (no CPU narrow path for vision)");
-                    if (mode == "compare_diag")
-                        return (false, "reject (compare_diag is F32-only)");
-                }
-                if (model == "laya" && mode == "train")
-                    return (false, "reject (train is F32-only)");
-                if (model == "modernbert" && mode == "compare_diag")
+                if (!useSilk)
+                    return (false, "reject (no CPU narrow path for vision)");
+                if (mode == "compare_diag")
                     return (false, "reject (compare_diag is F32-only)");
-                return (false, "reject (no narrow path for this model/mode/device)");
             }
-
-            return (true, null);
+            if (model == "laya" && mode == "train")
+                return (false, "reject (train is F32-only)");
+            if (model == "modernbert" && mode == "compare_diag")
+                return (false, "reject (compare_diag is F32-only)");
+            return (false, "reject (no narrow path for this model/mode/device)");
         }
 
         return (false, "reject (unknown precision)");
@@ -188,7 +243,7 @@ internal static class SupportMatrix
         sb.AppendLine("**Conventions**");
         sb.AppendLine("- `OK` = accepted by the CLI and dispatched to the corresponding precision path (where implemented).");
         sb.AppendLine("- `reject (...)` = rejected before model load with a clear message (no silent widen/fallback).");
-        sb.AppendLine("- `native` = checkpoint/storage dtype retained, compute in F32 where defined: SmolLM keeps BF16 weights with F32 compute (default); Qwen keeps BF16 weights with F32 compute (default); Laya keeps F16 weights with F32 compute (default). `native` is only for those three models.");
+        sb.AppendLine("- `native` = checkpoint/storage dtype retained, compute in F32 where defined: SmolLM keeps BF16 weights with F32 compute (default); Qwen keeps BF16 weights with F32 compute (default); Laya keeps F16 weights with F32 compute (default). `native` is only for those three models (or `decision nivara` in-process, same Laya contract).");
         sb.AppendLine("- “(default) mode” means no mode token (for vision, a non-mode token may be an image path for the default inference path).");
         sb.AppendLine("- `compare`/`compare_diag` are compare modes where listed. `compare_diag` is F32-only across exposed cases.");
         sb.AppendLine();
@@ -197,6 +252,7 @@ internal static class SupportMatrix
         sb.AppendLine("- **SmolLM fp16 generation unsupported (CPU).** `--precision fp16` is rejected for `(default)`, `benchmark`, `generate`, `profile`; `smollm ab --precision fp16` is allowed for kernel A/B only. On Silk, SmolLM does not accept `fp16`.");
         sb.AppendLine("- **ModernBERT/Laya compare contracts.** ModernBERT CPU narrow `compare` is rejected (F32-only). ModernBERT Silk `compare` allows narrow `bf16`/`fp16`. Laya `compare` allows narrow `bf16`/`fp16`/`native` on CPU and on Silk (per supported narrow paths). `compare_diag` is F32-only where exposed.");
         sb.AppendLine("- **Compare mode exposure.** Exposed: `minilm/distilbert/distilbert_sst/modernbert/laya/mobilenet_v2/resnet18` (`compare`; `modernbert`/vision also `compare_diag` where noted). Not exposed: `smollm compare`, `qwen compare`.");
+        sb.AppendLine("- **Synthetic-weights / decision exceptions.** `--synthetic-weights` is a separate flag scope (qwen/smollm/laya) and changes qwen narrow consumption for synthetic benchmark/profile; the matrix rows above are non-synthetic mode/device/precision decisions. `decision` is a demo client (not in this matrix): HTTP engines reject `--precision`; in-process `decision nivara` follows the Laya precision/native contract.");
         sb.AppendLine();
 
         var entries = ComputeEntries();

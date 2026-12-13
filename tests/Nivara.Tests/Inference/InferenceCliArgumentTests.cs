@@ -914,6 +914,10 @@ public class InferenceCliArgumentTests
         (["mobilenet_v2", "--silk", "--precision", "bf16", "compare_diag"], "--precision bf16 is not supported for 'mobilenet_v2 compare_diag' --silk"),
         (["resnet18", "--silk", "--precision", "fp16", "compare_diag"], "--precision fp16 is not supported for 'resnet18 compare_diag' --silk"),
         (["mobilenet_v2", "--precision", "bf16", "compare"], "--precision bf16 is not supported for 'mobilenet_v2 compare'"),
+        // #1833: laya train is F32-only across CPU/Silk (no silent native/narrow misdispatch).
+        (["laya", "train", "--precision", "native"], "--precision native is not supported for 'laya train'"),
+        (["laya", "--silk", "train", "--precision", "native"], "--precision native is not supported for 'laya train' --silk"),
+        (["laya", "--silk", "train", "--precision", "bf16"], "--precision bf16 is not supported for 'laya train' --silk"),
         // #1714: embeddinggemma2 is f32-only (no narrow/native path); reject explicitly (no silent ignore).
         (["embeddinggemma2", "--precision", "bf16"], "--precision bf16 is not supported for 'embeddinggemma2'"),
         (["embeddinggemma2", "--precision", "fp16"], "--precision fp16 is not supported for 'embeddinggemma2'"),
