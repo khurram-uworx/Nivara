@@ -1090,7 +1090,20 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
             EnsureRopeTables(position + 1);
             bool fusedRope = false;
-            if (!q4kWeights)
+            if (q4kWeights)
+            {
+                fusedRope = TryRmsNormGemvQkvRope(x.Handle, w.InputNormW,
+                    [
+                        new(w.Wq, w.QBias, q.Handle, qDim, 0),
+                        new(w.Wk, w.KBias, k.Handle, kvDim, 0),
+                        new(w.Wv, w.VBias, v.Handle, kvDim, 0),
+                    ],
+                    [w.QLora, w.KLora, w.VLora],
+                    hasBias: true, aRows: 1, aCols: hiddenDim, eps: eps,
+                    posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, numHeads, numKvHeads, headDim,
+                    [w.WqType, w.WkType, w.WvType]);
+            }
+            else
             {
                 fusedRope = TryRmsNormGemvQkvRope(x.Handle, w.InputNormW,
                     [
@@ -1570,7 +1583,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         nint sinTab,
         int nHeadsQ,
         int nHeadsK,
-        int hDim)
+        int hDim,
+        ReadOnlySpan<Nivara.AI.GgmlType> types = default)
     {
         bool anyLora = false;
         for (int i = 0; i < loras.Length; i++)
@@ -1578,6 +1592,33 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
         if (!anyLora)
         {
+            if (q4kWeights)
+            {
+                // GGUF mixed-quant mode: fuse only when all 3 slots share a supported quant type.
+                if (slots.Length != 3 || types.Length != slots.Length) return false;
+                if (types[0] != types[1] || types[1] != types[2]) return false;
+                switch (types[0])
+                {
+                    case Nivara.AI.GgmlType.Q8_0:
+                        if (!runtime.HasKernel(SilkKernels.RmsNormGemvQ8_0Rope)) return false;
+                        SilkLauncher.RmsNormGemvQ8_0Rope(runtime, x, gamma, slots, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+                        return true;
+                    case Nivara.AI.GgmlType.Q5_0:
+                        if (!runtime.HasKernel(SilkKernels.RmsNormGemvQ5_0Rope)) return false;
+                        SilkLauncher.RmsNormGemvQ5_0Rope(runtime, x, gamma, slots, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+                        return true;
+                    case Nivara.AI.GgmlType.Q4_K:
+                        if (!runtime.HasKernel(SilkKernels.RmsNormGemvQ4KRope)) return false;
+                        SilkLauncher.RmsNormGemvQ4KRope(runtime, x, gamma, slots, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+                        return true;
+                    case Nivara.AI.GgmlType.Q6_K:
+                        if (!runtime.HasKernel(SilkKernels.RmsNormGemvQ6KRope)) return false;
+                        SilkLauncher.RmsNormGemvQ6KRope(runtime, x, gamma, slots, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+                        return true;
+                    default:
+                        return false;
+                }
+            }
             if (int8Weights)
             {
                 int numBlocks = (aCols + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;

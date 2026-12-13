@@ -227,6 +227,12 @@ internal static class SilkKernels
     public const string RmsNormLmHeadQ6K = "rms_norm_lm_head_q6_k";
     public const string GemmQ6K = "gemm_q6_k";
 
+    // GGUF fused QKV + RoPE decode GEMV kernels (issue #1825)
+    public const string RmsNormGemvQ8_0Rope = "rms_norm_gemv_q8_0_rope";
+    public const string RmsNormGemvQ5_0Rope = "rms_norm_gemv_q5_0_rope";
+    public const string RmsNormGemvQ4KRope = "rms_norm_gemv_q4_k_rope";
+    public const string RmsNormGemvQ6KRope = "rms_norm_gemv_q6_k_rope";
+
     // True single-work-group fused decode attention + O-projection (#691). Only usable
     // when the device exposes at least numHeads * AttentionGroupSize work-items per group.
     public const string DecodeGqaAttentionOprojFused = "decode_gqa_attention_oproj_fused";
@@ -317,7 +323,7 @@ internal static class SilkKernels
     /// <summary>Every kernel the translation unit defines, in build order.</summary>
     public static readonly string[] KernelNames =
     [
-         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, BatchedGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvLora, GemmGemvAddLora, GemmGemvLoraBf16, GemmGemvAddLoraBf16, GemmGemvLoraInt8, GemmGemvAddLoraInt8, GemmGemvAddInt8, GemmGemvAddInt4, GemmGemvInt8, GemmInt8, GemmGemvInt4, GemmInt4, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvInt4, RmsNormGemvInt4Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, RmsNormGemvSwiGluInt4, GemmBf16, RmsNormLmHeadInt8, RmsNormLmHeadInt4, RmsNormGemvQ8_0, GemmGemvQ8_0, GemmGemvAddQ8_0, RmsNormGemvSwiGluQ8_0, RmsNormLmHeadQ8_0, GemmQ8_0, RmsNormGemvQ5_0, GemmGemvQ5_0, GemmGemvAddQ5_0, RmsNormGemvSwiGluQ5_0, RmsNormLmHeadQ5_0, GemmQ5_0, RmsNormGemvQ4K, GemmGemvQ4K, GemmGemvAddQ4K, RmsNormGemvSwiGluQ4K, RmsNormLmHeadQ4K, GemmQ4K, RmsNormGemvQ6K, GemmGemvQ6K, GemmGemvAddQ6K, RmsNormGemvSwiGluQ6K, RmsNormLmHeadQ6K, GemmQ6K,
+         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, BatchedGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvLora, GemmGemvAddLora, GemmGemvLoraBf16, GemmGemvAddLoraBf16, GemmGemvLoraInt8, GemmGemvAddLoraInt8, GemmGemvAddInt8, GemmGemvAddInt4, GemmGemvInt8, GemmInt8, GemmGemvInt4, GemmInt4, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvInt4, RmsNormGemvInt4Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, RmsNormGemvSwiGluInt4, GemmBf16, RmsNormLmHeadInt8, RmsNormLmHeadInt4, RmsNormGemvQ8_0, GemmGemvQ8_0, GemmGemvAddQ8_0, RmsNormGemvSwiGluQ8_0, RmsNormLmHeadQ8_0, GemmQ8_0, RmsNormGemvQ5_0, GemmGemvQ5_0, GemmGemvAddQ5_0, RmsNormGemvSwiGluQ5_0, RmsNormLmHeadQ5_0, GemmQ5_0, RmsNormGemvQ4K, GemmGemvQ4K, GemmGemvAddQ4K, RmsNormGemvSwiGluQ4K, RmsNormLmHeadQ4K, GemmQ4K, RmsNormGemvQ6K, GemmGemvQ6K, GemmGemvAddQ6K, RmsNormGemvSwiGluQ6K, RmsNormLmHeadQ6K, GemmQ6K, RmsNormGemvQ8_0Rope, RmsNormGemvQ5_0Rope, RmsNormGemvQ4KRope, RmsNormGemvQ6KRope,
         DecodeGqaAttentionOprojFused,
         Conv2d, Conv2dBf16, Conv2dF16, BatchNormEval, Relu, Relu6, MaxPool2d, AdaptiveAvgPool2d,
         GroupedHashReducePartial, GroupedMultiStatReducePartial, RollingMean, RollingMax, RollingMin,
@@ -9985,6 +9991,586 @@ internal static class SilkKernels
             else { c[col]=b0; if(avail2>1u)c[col+1]=b1; if(avail2>2u)c[col+2]=b2; if(avail2>3u)c[col+3]=b3; }
         }
 
+
+        __kernel void rms_norm_gemv_q8_0_rope(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* w0,
+            __global const float* bias0,
+            __global float* out0,
+            __global const uchar* w1,
+            __global const float* bias1,
+            __global float* out1,
+            __global const uchar* w2,
+            __global const float* bias2,
+            __global float* out2,
+            const uint aCols,
+            const uint cols0,
+            const uint cols1,
+            const uint cols2,
+            const uint hasBias,
+            const float eps,
+            __global const int* posIds,
+            __global const float* cosTab,
+            __global const float* sinTab,
+            const uint numHeadsQ,
+            const uint numHeadsK,
+            const uint headDim)
+        {
+            uint halfDim = headDim / 2u;
+            uint pairCols0 = (headDim > 0u) ? (numHeadsQ * halfDim) : cols0;
+            uint pairCols1 = (headDim > 0u) ? (numHeadsK * halfDim) : cols1;
+            uint groups0 = (pairCols0 + GEMVCOLS - 1u) / GEMVCOLS;
+            uint groups1 = (pairCols1 + GEMVCOLS - 1u) / GEMVCOLS;
+
+            uint g = get_group_id(0);
+            __global const uchar* b;
+            __global const float* bias;
+            __global float* c;
+            uint bCols;
+            uint pairBase;
+            uint slot;
+            if (g < groups0) { b = w0; bias = bias0; c = out0; bCols = cols0; pairBase = g * GEMVCOLS; slot = 0u; }
+            else if (g < groups0 + groups1) { b = w1; bias = bias1; c = out1; bCols = cols1; pairBase = (g - groups0) * GEMVCOLS; slot = 1u; }
+            else { b = w2; bias = bias2; c = out2; bCols = cols2; pairBase = (g - groups0 - groups1) * GEMVCOLS; slot = 2u; }
+
+            uint lid = get_local_id(0);
+            int doRope = (headDim > 0u && slot < 2u) ? 1 : 0;
+            uint nHeads = (slot == 0u) ? numHeadsQ : numHeadsK;
+
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v * v; }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+
+            __local float normed[STAGED_NORM_MAX];
+            if (aCols <= STAGED_NORM_MAX)
+            {
+                for (uint k = lid; k < aCols; k += GEMVLANES) normed[k] = x[k] * normScale * gamma[k];
+                barrier(CLK_LOCAL_MEM_FENCE);
+
+                if (doRope)
+                {
+                    uint pairCol = pairBase + lid * BLOCK;
+                    uint pairCount = nHeads * halfDim;
+                    if (pairCol >= pairCount) return;
+                    uint avail = pairCount - pairCol;
+                    for (uint j = 0; j < avail && j < 4u; ++j)
+                    {
+                        uint pCol = pairCol + j;
+                        uint h = pCol / halfDim; uint i = pCol - h * halfDim;
+                        uint ac = h * headDim + i; uint uc = ac + halfDim;
+                        float lo = 0.0f, hi = 0.0f;
+                        for (uint k = 0; k < aCols; ++k)
+                        {
+                            float av = normed[k];
+                            lo += av * read_q8_0(b, ac, k, aCols);
+                            hi += av * read_q8_0(b, uc, k, aCols);
+                        }
+                        if (hasBias != 0u) { lo += bias[ac]; hi += bias[uc]; }
+                        uint t = (uint)posIds[0] * halfDim + i;
+                        float cc = cosTab[t]; float ss = sinTab[t];
+                        c[ac] = lo * cc - hi * ss;
+                        c[uc] = lo * ss + hi * cc;
+                    }
+                    return;
+                }
+
+                uint col = pairBase + lid * BLOCK;
+                if (col >= bCols) return;
+                uint avail2 = bCols - col;
+                float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = normed[k];
+                    a0 += av * read_q8_0(b, col, k, aCols);
+                    if (avail2 > 1u) a1 += av * read_q8_0(b, col + 1u, k, aCols);
+                    if (avail2 > 2u) a2 += av * read_q8_0(b, col + 2u, k, aCols);
+                    if (avail2 > 3u) a3 += av * read_q8_0(b, col + 3u, k, aCols);
+                }
+                if (hasBias != 0u) { c[col]=a0+bias[col]; if(avail2>1u)c[col+1]=a1+bias[col+1]; if(avail2>2u)c[col+2]=a2+bias[col+2]; if(avail2>3u)c[col+3]=a3+bias[col+3]; }
+                else { c[col]=a0; if(avail2>1u)c[col+1]=a1; if(avail2>2u)c[col+2]=a2; if(avail2>3u)c[col+3]=a3; }
+                return;
+            }
+            else
+            {
+                if (doRope)
+                {
+                    uint pairCol = pairBase + lid * BLOCK;
+                    uint pairCount = nHeads * halfDim;
+                    if (pairCol >= pairCount) return;
+                    uint avail = pairCount - pairCol;
+                    for (uint j = 0; j < avail && j < 4u; ++j)
+                    {
+                        uint pCol = pairCol + j;
+                        uint h = pCol / halfDim; uint i = pCol - h * halfDim;
+                        uint ac = h * headDim + i; uint uc = ac + halfDim;
+                        float lo = 0.0f, hi = 0.0f;
+                        for (uint k = 0; k < aCols; ++k)
+                        {
+                            float av = x[k] * normScale * gamma[k];
+                            lo += av * read_q8_0(b, ac, k, aCols);
+                            hi += av * read_q8_0(b, uc, k, aCols);
+                        }
+                        if (hasBias != 0u) { lo += bias[ac]; hi += bias[uc]; }
+                        uint t = (uint)posIds[0] * halfDim + i;
+                        float cc = cosTab[t]; float ss = sinTab[t];
+                        c[ac] = lo * cc - hi * ss;
+                        c[uc] = lo * ss + hi * cc;
+                    }
+                    return;
+                }
+
+                uint col = pairBase + lid * BLOCK;
+                if (col >= bCols) return;
+                uint avail3 = bCols - col;
+                float b0 = 0.0f, b1 = 0.0f, b2 = 0.0f, b3 = 0.0f;
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = x[k] * normScale * gamma[k];
+                    b0 += av * read_q8_0(b, col, k, aCols);
+                    if (avail3 > 1u) b1 += av * read_q8_0(b, col + 1u, k, aCols);
+                    if (avail3 > 2u) b2 += av * read_q8_0(b, col + 2u, k, aCols);
+                    if (avail3 > 3u) b3 += av * read_q8_0(b, col + 3u, k, aCols);
+                }
+                if (hasBias != 0u) { c[col]=b0+bias[col]; if(avail3>1u)c[col+1]=b1+bias[col+1]; if(avail3>2u)c[col+2]=b2+bias[col+2]; if(avail3>3u)c[col+3]=b3+bias[col+3]; }
+                else { c[col]=b0; if(avail3>1u)c[col+1]=b1; if(avail3>2u)c[col+2]=b2; if(avail3>3u)c[col+3]=b3; }
+            }
+        }
+
+        __kernel void rms_norm_gemv_q5_0_rope(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* w0,
+            __global const float* bias0,
+            __global float* out0,
+            __global const uchar* w1,
+            __global const float* bias1,
+            __global float* out1,
+            __global const uchar* w2,
+            __global const float* bias2,
+            __global float* out2,
+            const uint aCols,
+            const uint cols0,
+            const uint cols1,
+            const uint cols2,
+            const uint hasBias,
+            const float eps,
+            __global const int* posIds,
+            __global const float* cosTab,
+            __global const float* sinTab,
+            const uint numHeadsQ,
+            const uint numHeadsK,
+            const uint headDim)
+        {
+            uint halfDim = headDim / 2u;
+            uint pairCols0 = (headDim > 0u) ? (numHeadsQ * halfDim) : cols0;
+            uint pairCols1 = (headDim > 0u) ? (numHeadsK * halfDim) : cols1;
+            uint groups0 = (pairCols0 + GEMVCOLS - 1u) / GEMVCOLS;
+            uint groups1 = (pairCols1 + GEMVCOLS - 1u) / GEMVCOLS;
+
+            uint g = get_group_id(0);
+            __global const uchar* b;
+            __global const float* bias;
+            __global float* c;
+            uint bCols;
+            uint pairBase;
+            uint slot;
+            if (g < groups0) { b = w0; bias = bias0; c = out0; bCols = cols0; pairBase = g * GEMVCOLS; slot = 0u; }
+            else if (g < groups0 + groups1) { b = w1; bias = bias1; c = out1; bCols = cols1; pairBase = (g - groups0) * GEMVCOLS; slot = 1u; }
+            else { b = w2; bias = bias2; c = out2; bCols = cols2; pairBase = (g - groups0 - groups1) * GEMVCOLS; slot = 2u; }
+
+            uint lid = get_local_id(0);
+            int doRope = (headDim > 0u && slot < 2u) ? 1 : 0;
+            uint nHeads = (slot == 0u) ? numHeadsQ : numHeadsK;
+
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v * v; }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+
+            __local float normed[STAGED_NORM_MAX];
+            if (aCols <= STAGED_NORM_MAX)
+            {
+                for (uint k = lid; k < aCols; k += GEMVLANES) normed[k] = x[k] * normScale * gamma[k];
+                barrier(CLK_LOCAL_MEM_FENCE);
+
+                if (doRope)
+                {
+                    uint pairCol = pairBase + lid * BLOCK;
+                    uint pairCount = nHeads * halfDim;
+                    if (pairCol >= pairCount) return;
+                    uint avail = pairCount - pairCol;
+                    for (uint j = 0; j < avail && j < 4u; ++j)
+                    {
+                        uint pCol = pairCol + j;
+                        uint h = pCol / halfDim; uint i = pCol - h * halfDim;
+                        uint ac = h * headDim + i; uint uc = ac + halfDim;
+                        float lo = 0.0f, hi = 0.0f;
+                        for (uint k = 0; k < aCols; ++k)
+                        {
+                            float av = normed[k];
+                            lo += av * read_q5_0(b, ac, k, aCols);
+                            hi += av * read_q5_0(b, uc, k, aCols);
+                        }
+                        if (hasBias != 0u) { lo += bias[ac]; hi += bias[uc]; }
+                        uint t = (uint)posIds[0] * halfDim + i;
+                        float cc = cosTab[t]; float ss = sinTab[t];
+                        c[ac] = lo * cc - hi * ss;
+                        c[uc] = lo * ss + hi * cc;
+                    }
+                    return;
+                }
+
+                uint col = pairBase + lid * BLOCK;
+                if (col >= bCols) return;
+                uint avail2 = bCols - col;
+                float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = normed[k];
+                    a0 += av * read_q5_0(b, col, k, aCols);
+                    if (avail2 > 1u) a1 += av * read_q5_0(b, col + 1u, k, aCols);
+                    if (avail2 > 2u) a2 += av * read_q5_0(b, col + 2u, k, aCols);
+                    if (avail2 > 3u) a3 += av * read_q5_0(b, col + 3u, k, aCols);
+                }
+                if (hasBias != 0u) { c[col]=a0+bias[col]; if(avail2>1u)c[col+1]=a1+bias[col+1]; if(avail2>2u)c[col+2]=a2+bias[col+2]; if(avail2>3u)c[col+3]=a3+bias[col+3]; }
+                else { c[col]=a0; if(avail2>1u)c[col+1]=a1; if(avail2>2u)c[col+2]=a2; if(avail2>3u)c[col+3]=a3; }
+                return;
+            }
+            else
+            {
+                if (doRope)
+                {
+                    uint pairCol = pairBase + lid * BLOCK;
+                    uint pairCount = nHeads * halfDim;
+                    if (pairCol >= pairCount) return;
+                    uint avail = pairCount - pairCol;
+                    for (uint j = 0; j < avail && j < 4u; ++j)
+                    {
+                        uint pCol = pairCol + j;
+                        uint h = pCol / halfDim; uint i = pCol - h * halfDim;
+                        uint ac = h * headDim + i; uint uc = ac + halfDim;
+                        float lo = 0.0f, hi = 0.0f;
+                        for (uint k = 0; k < aCols; ++k)
+                        {
+                            float av = x[k] * normScale * gamma[k];
+                            lo += av * read_q5_0(b, ac, k, aCols);
+                            hi += av * read_q5_0(b, uc, k, aCols);
+                        }
+                        if (hasBias != 0u) { lo += bias[ac]; hi += bias[uc]; }
+                        uint t = (uint)posIds[0] * halfDim + i;
+                        float cc = cosTab[t]; float ss = sinTab[t];
+                        c[ac] = lo * cc - hi * ss;
+                        c[uc] = lo * ss + hi * cc;
+                    }
+                    return;
+                }
+
+                uint col = pairBase + lid * BLOCK;
+                if (col >= bCols) return;
+                uint avail3 = bCols - col;
+                float b0 = 0.0f, b1 = 0.0f, b2 = 0.0f, b3 = 0.0f;
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = x[k] * normScale * gamma[k];
+                    b0 += av * read_q5_0(b, col, k, aCols);
+                    if (avail3 > 1u) b1 += av * read_q5_0(b, col + 1u, k, aCols);
+                    if (avail3 > 2u) b2 += av * read_q5_0(b, col + 2u, k, aCols);
+                    if (avail3 > 3u) b3 += av * read_q5_0(b, col + 3u, k, aCols);
+                }
+                if (hasBias != 0u) { c[col]=b0+bias[col]; if(avail3>1u)c[col+1]=b1+bias[col+1]; if(avail3>2u)c[col+2]=b2+bias[col+2]; if(avail3>3u)c[col+3]=b3+bias[col+3]; }
+                else { c[col]=b0; if(avail3>1u)c[col+1]=b1; if(avail3>2u)c[col+2]=b2; if(avail3>3u)c[col+3]=b3; }
+            }
+        }
+
+        __kernel void rms_norm_gemv_q4_k_rope(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* w0,
+            __global const float* bias0,
+            __global float* out0,
+            __global const uchar* w1,
+            __global const float* bias1,
+            __global float* out1,
+            __global const uchar* w2,
+            __global const float* bias2,
+            __global float* out2,
+            const uint aCols,
+            const uint cols0,
+            const uint cols1,
+            const uint cols2,
+            const uint hasBias,
+            const float eps,
+            __global const int* posIds,
+            __global const float* cosTab,
+            __global const float* sinTab,
+            const uint numHeadsQ,
+            const uint numHeadsK,
+            const uint headDim)
+        {
+            uint halfDim = headDim / 2u;
+            uint pairCols0 = (headDim > 0u) ? (numHeadsQ * halfDim) : cols0;
+            uint pairCols1 = (headDim > 0u) ? (numHeadsK * halfDim) : cols1;
+            uint groups0 = (pairCols0 + GEMVCOLS - 1u) / GEMVCOLS;
+            uint groups1 = (pairCols1 + GEMVCOLS - 1u) / GEMVCOLS;
+
+            uint g = get_group_id(0);
+            __global const uchar* b;
+            __global const float* bias;
+            __global float* c;
+            uint bCols;
+            uint pairBase;
+            uint slot;
+            if (g < groups0) { b = w0; bias = bias0; c = out0; bCols = cols0; pairBase = g * GEMVCOLS; slot = 0u; }
+            else if (g < groups0 + groups1) { b = w1; bias = bias1; c = out1; bCols = cols1; pairBase = (g - groups0) * GEMVCOLS; slot = 1u; }
+            else { b = w2; bias = bias2; c = out2; bCols = cols2; pairBase = (g - groups0 - groups1) * GEMVCOLS; slot = 2u; }
+
+            uint lid = get_local_id(0);
+            int doRope = (headDim > 0u && slot < 2u) ? 1 : 0;
+            uint nHeads = (slot == 0u) ? numHeadsQ : numHeadsK;
+
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v * v; }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+
+            __local float normed[STAGED_NORM_MAX];
+            if (aCols <= STAGED_NORM_MAX)
+            {
+                for (uint k = lid; k < aCols; k += GEMVLANES) normed[k] = x[k] * normScale * gamma[k];
+                barrier(CLK_LOCAL_MEM_FENCE);
+
+                if (doRope)
+                {
+                    uint pairCol = pairBase + lid * BLOCK;
+                    uint pairCount = nHeads * halfDim;
+                    if (pairCol >= pairCount) return;
+                    uint avail = pairCount - pairCol;
+                    for (uint j = 0; j < avail && j < 4u; ++j)
+                    {
+                        uint pCol = pairCol + j;
+                        uint h = pCol / halfDim; uint i = pCol - h * halfDim;
+                        uint ac = h * headDim + i; uint uc = ac + halfDim;
+                        float lo = 0.0f, hi = 0.0f;
+                        for (uint k = 0; k < aCols; ++k)
+                        {
+                            float av = normed[k];
+                            lo += av * read_q4_k(b, ac, k, aCols);
+                            hi += av * read_q4_k(b, uc, k, aCols);
+                        }
+                        if (hasBias != 0u) { lo += bias[ac]; hi += bias[uc]; }
+                        uint t = (uint)posIds[0] * halfDim + i;
+                        float cc = cosTab[t]; float ss = sinTab[t];
+                        c[ac] = lo * cc - hi * ss;
+                        c[uc] = lo * ss + hi * cc;
+                    }
+                    return;
+                }
+
+                uint col = pairBase + lid * BLOCK;
+                if (col >= bCols) return;
+                uint avail2 = bCols - col;
+                float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = normed[k];
+                    a0 += av * read_q4_k(b, col, k, aCols);
+                    if (avail2 > 1u) a1 += av * read_q4_k(b, col + 1u, k, aCols);
+                    if (avail2 > 2u) a2 += av * read_q4_k(b, col + 2u, k, aCols);
+                    if (avail2 > 3u) a3 += av * read_q4_k(b, col + 3u, k, aCols);
+                }
+                if (hasBias != 0u) { c[col]=a0+bias[col]; if(avail2>1u)c[col+1]=a1+bias[col+1]; if(avail2>2u)c[col+2]=a2+bias[col+2]; if(avail2>3u)c[col+3]=a3+bias[col+3]; }
+                else { c[col]=a0; if(avail2>1u)c[col+1]=a1; if(avail2>2u)c[col+2]=a2; if(avail2>3u)c[col+3]=a3; }
+                return;
+            }
+            else
+            {
+                if (doRope)
+                {
+                    uint pairCol = pairBase + lid * BLOCK;
+                    uint pairCount = nHeads * halfDim;
+                    if (pairCol >= pairCount) return;
+                    uint avail = pairCount - pairCol;
+                    for (uint j = 0; j < avail && j < 4u; ++j)
+                    {
+                        uint pCol = pairCol + j;
+                        uint h = pCol / halfDim; uint i = pCol - h * halfDim;
+                        uint ac = h * headDim + i; uint uc = ac + halfDim;
+                        float lo = 0.0f, hi = 0.0f;
+                        for (uint k = 0; k < aCols; ++k)
+                        {
+                            float av = x[k] * normScale * gamma[k];
+                            lo += av * read_q4_k(b, ac, k, aCols);
+                            hi += av * read_q4_k(b, uc, k, aCols);
+                        }
+                        if (hasBias != 0u) { lo += bias[ac]; hi += bias[uc]; }
+                        uint t = (uint)posIds[0] * halfDim + i;
+                        float cc = cosTab[t]; float ss = sinTab[t];
+                        c[ac] = lo * cc - hi * ss;
+                        c[uc] = lo * ss + hi * cc;
+                    }
+                    return;
+                }
+
+                uint col = pairBase + lid * BLOCK;
+                if (col >= bCols) return;
+                uint avail3 = bCols - col;
+                float b0 = 0.0f, b1 = 0.0f, b2 = 0.0f, b3 = 0.0f;
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = x[k] * normScale * gamma[k];
+                    b0 += av * read_q4_k(b, col, k, aCols);
+                    if (avail3 > 1u) b1 += av * read_q4_k(b, col + 1u, k, aCols);
+                    if (avail3 > 2u) b2 += av * read_q4_k(b, col + 2u, k, aCols);
+                    if (avail3 > 3u) b3 += av * read_q4_k(b, col + 3u, k, aCols);
+                }
+                if (hasBias != 0u) { c[col]=b0+bias[col]; if(avail3>1u)c[col+1]=b1+bias[col+1]; if(avail3>2u)c[col+2]=b2+bias[col+2]; if(avail3>3u)c[col+3]=b3+bias[col+3]; }
+                else { c[col]=b0; if(avail3>1u)c[col+1]=b1; if(avail3>2u)c[col+2]=b2; if(avail3>3u)c[col+3]=b3; }
+            }
+        }
+
+        __kernel void rms_norm_gemv_q6_k_rope(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* w0,
+            __global const float* bias0,
+            __global float* out0,
+            __global const uchar* w1,
+            __global const float* bias1,
+            __global float* out1,
+            __global const uchar* w2,
+            __global const float* bias2,
+            __global float* out2,
+            const uint aCols,
+            const uint cols0,
+            const uint cols1,
+            const uint cols2,
+            const uint hasBias,
+            const float eps,
+            __global const int* posIds,
+            __global const float* cosTab,
+            __global const float* sinTab,
+            const uint numHeadsQ,
+            const uint numHeadsK,
+            const uint headDim)
+        {
+            uint halfDim = headDim / 2u;
+            uint pairCols0 = (headDim > 0u) ? (numHeadsQ * halfDim) : cols0;
+            uint pairCols1 = (headDim > 0u) ? (numHeadsK * halfDim) : cols1;
+            uint groups0 = (pairCols0 + GEMVCOLS - 1u) / GEMVCOLS;
+            uint groups1 = (pairCols1 + GEMVCOLS - 1u) / GEMVCOLS;
+
+            uint g = get_group_id(0);
+            __global const uchar* b;
+            __global const float* bias;
+            __global float* c;
+            uint bCols;
+            uint pairBase;
+            uint slot;
+            if (g < groups0) { b = w0; bias = bias0; c = out0; bCols = cols0; pairBase = g * GEMVCOLS; slot = 0u; }
+            else if (g < groups0 + groups1) { b = w1; bias = bias1; c = out1; bCols = cols1; pairBase = (g - groups0) * GEMVCOLS; slot = 1u; }
+            else { b = w2; bias = bias2; c = out2; bCols = cols2; pairBase = (g - groups0 - groups1) * GEMVCOLS; slot = 2u; }
+
+            uint lid = get_local_id(0);
+            int doRope = (headDim > 0u && slot < 2u) ? 1 : 0;
+            uint nHeads = (slot == 0u) ? numHeadsQ : numHeadsK;
+
+            float ssq = 0.0f;
+            for (uint k = 0; k < aCols; ++k) { float v = x[k]; ssq += v * v; }
+            float normScale = 1.0f / sqrt(ssq / (float)aCols + eps);
+
+            __local float normed[STAGED_NORM_MAX];
+            if (aCols <= STAGED_NORM_MAX)
+            {
+                for (uint k = lid; k < aCols; k += GEMVLANES) normed[k] = x[k] * normScale * gamma[k];
+                barrier(CLK_LOCAL_MEM_FENCE);
+
+                if (doRope)
+                {
+                    uint pairCol = pairBase + lid * BLOCK;
+                    uint pairCount = nHeads * halfDim;
+                    if (pairCol >= pairCount) return;
+                    uint avail = pairCount - pairCol;
+                    for (uint j = 0; j < avail && j < 4u; ++j)
+                    {
+                        uint pCol = pairCol + j;
+                        uint h = pCol / halfDim; uint i = pCol - h * halfDim;
+                        uint ac = h * headDim + i; uint uc = ac + halfDim;
+                        float lo = 0.0f, hi = 0.0f;
+                        for (uint k = 0; k < aCols; ++k)
+                        {
+                            float av = normed[k];
+                            lo += av * read_q6_k(b, ac, k, aCols);
+                            hi += av * read_q6_k(b, uc, k, aCols);
+                        }
+                        if (hasBias != 0u) { lo += bias[ac]; hi += bias[uc]; }
+                        uint t = (uint)posIds[0] * halfDim + i;
+                        float cc = cosTab[t]; float ss = sinTab[t];
+                        c[ac] = lo * cc - hi * ss;
+                        c[uc] = lo * ss + hi * cc;
+                    }
+                    return;
+                }
+
+                uint col = pairBase + lid * BLOCK;
+                if (col >= bCols) return;
+                uint avail2 = bCols - col;
+                float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = normed[k];
+                    a0 += av * read_q6_k(b, col, k, aCols);
+                    if (avail2 > 1u) a1 += av * read_q6_k(b, col + 1u, k, aCols);
+                    if (avail2 > 2u) a2 += av * read_q6_k(b, col + 2u, k, aCols);
+                    if (avail2 > 3u) a3 += av * read_q6_k(b, col + 3u, k, aCols);
+                }
+                if (hasBias != 0u) { c[col]=a0+bias[col]; if(avail2>1u)c[col+1]=a1+bias[col+1]; if(avail2>2u)c[col+2]=a2+bias[col+2]; if(avail2>3u)c[col+3]=a3+bias[col+3]; }
+                else { c[col]=a0; if(avail2>1u)c[col+1]=a1; if(avail2>2u)c[col+2]=a2; if(avail2>3u)c[col+3]=a3; }
+                return;
+            }
+            else
+            {
+                if (doRope)
+                {
+                    uint pairCol = pairBase + lid * BLOCK;
+                    uint pairCount = nHeads * halfDim;
+                    if (pairCol >= pairCount) return;
+                    uint avail = pairCount - pairCol;
+                    for (uint j = 0; j < avail && j < 4u; ++j)
+                    {
+                        uint pCol = pairCol + j;
+                        uint h = pCol / halfDim; uint i = pCol - h * halfDim;
+                        uint ac = h * headDim + i; uint uc = ac + halfDim;
+                        float lo = 0.0f, hi = 0.0f;
+                        for (uint k = 0; k < aCols; ++k)
+                        {
+                            float av = x[k] * normScale * gamma[k];
+                            lo += av * read_q6_k(b, ac, k, aCols);
+                            hi += av * read_q6_k(b, uc, k, aCols);
+                        }
+                        if (hasBias != 0u) { lo += bias[ac]; hi += bias[uc]; }
+                        uint t = (uint)posIds[0] * halfDim + i;
+                        float cc = cosTab[t]; float ss = sinTab[t];
+                        c[ac] = lo * cc - hi * ss;
+                        c[uc] = lo * ss + hi * cc;
+                    }
+                    return;
+                }
+
+                uint col = pairBase + lid * BLOCK;
+                if (col >= bCols) return;
+                uint avail3 = bCols - col;
+                float b0 = 0.0f, b1 = 0.0f, b2 = 0.0f, b3 = 0.0f;
+                for (uint k = 0; k < aCols; ++k)
+                {
+                    float av = x[k] * normScale * gamma[k];
+                    b0 += av * read_q6_k(b, col, k, aCols);
+                    if (avail3 > 1u) b1 += av * read_q6_k(b, col + 1u, k, aCols);
+                    if (avail3 > 2u) b2 += av * read_q6_k(b, col + 2u, k, aCols);
+                    if (avail3 > 3u) b3 += av * read_q6_k(b, col + 3u, k, aCols);
+                }
+                if (hasBias != 0u) { c[col]=b0+bias[col]; if(avail3>1u)c[col+1]=b1+bias[col+1]; if(avail3>2u)c[col+2]=b2+bias[col+2]; if(avail3>3u)c[col+3]=b3+bias[col+3]; }
+                else { c[col]=b0; if(avail3>1u)c[col+1]=b1; if(avail3>2u)c[col+2]=b2; if(avail3>3u)c[col+3]=b3; }
+            }
+        }
         __kernel void gemm_gemv_q6_k(
             __global const float* a,
             __global const uchar* b,

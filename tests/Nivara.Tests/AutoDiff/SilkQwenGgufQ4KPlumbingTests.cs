@@ -252,7 +252,11 @@ public sealed class SilkQwenGgufQ4KPlumbingTests
             const int vocab = 32;
             const int layers = 1;
 
-            var ggufTensors = BuildTinyGgufTensorMap(hidden, inter, heads, kvHeads, vocab);
+            var ggufTensorsGgufNamed = BuildTinyGgufTensorMap(hidden, inter, heads, kvHeads, vocab);
+            var ggufTensors = new Dictionary<string, (GgufTensorInfo Info, byte[] RawBytes, int[] Shape)>(StringComparer.Ordinal);
+            foreach (var kv in ggufTensorsGgufNamed)
+                ggufTensors[GgufToHfName(kv.Key)] = kv.Value;
+
             var config = new QwenSilkConfig
             {
                 VocabSize = vocab,
@@ -268,10 +272,10 @@ public sealed class SilkQwenGgufQ4KPlumbingTests
 
             // F32 reference: dequantize the same GGUF tensors and run through the F32 Silk path.
             var f32Tensors = new Dictionary<string, (float[] Data, int[] Shape)>(StringComparer.Ordinal);
-            foreach (var kv in ggufTensors)
+            foreach (var kv in ggufTensorsGgufNamed)
             {
                 var decoded = GgufTensorDecoder.Decode(kv.Value.Info, kv.Value.RawBytes, "test");
-                f32Tensors[kv.Key] = (decoded.Data, decoded.Shape);
+                f32Tensors[GgufToHfName(kv.Key)] = (decoded.Data, decoded.Shape);
             }
 
             int[] prompt = [1, 3, 5, 7];
@@ -328,6 +332,37 @@ public sealed class SilkQwenGgufQ4KPlumbingTests
         }
     }
 
+
+    static string GgufToHfName(string ggufName)
+    {
+        if (ggufName == "token_embd.weight") return "model.embed_tokens.weight";
+        if (ggufName == "output_norm.weight") return "model.norm.weight";
+        if (ggufName.StartsWith("blk.", StringComparison.Ordinal))
+        {
+            var rest = ggufName.Substring(4);
+            int dot = rest.IndexOf('.');
+            string layer = rest.Substring(0, dot);
+            string suffix = rest.Substring(dot + 1);
+            string hfSuffix = suffix switch
+            {
+                "attn_norm.weight" => "input_layernorm.weight",
+                "attn_q.weight" => "self_attn.q_proj.weight",
+                "attn_q.bias" => "self_attn.q_proj.bias",
+                "attn_k.weight" => "self_attn.k_proj.weight",
+                "attn_k.bias" => "self_attn.k_proj.bias",
+                "attn_v.weight" => "self_attn.v_proj.weight",
+                "attn_v.bias" => "self_attn.v_proj.bias",
+                "attn_output.weight" => "self_attn.o_proj.weight",
+                "ffn_norm.weight" => "post_attention_layernorm.weight",
+                "ffn_gate.weight" => "mlp.gate_proj.weight",
+                "ffn_up.weight" => "mlp.up_proj.weight",
+                "ffn_down.weight" => "mlp.down_proj.weight",
+                _ => throw new ArgumentException($"Unsupported GGUF tensor name '{ggufName}'.", nameof(ggufName))
+            };
+            return $"model.layers.{layer}.{hfSuffix}";
+        }
+        throw new ArgumentException($"Unsupported GGUF tensor name '{ggufName}'.", nameof(ggufName));
+    }
     static Dictionary<string, (GgufTensorInfo Info, byte[] RawBytes, int[] Shape)> BuildTinyGgufTensorMap(int hidden, int inter, int heads, int kvHeads, int vocab)
     {
         int qDim = hidden;
@@ -345,7 +380,7 @@ public sealed class SilkQwenGgufQ4KPlumbingTests
         AddQ6K(map, "blk.0.attn_output.weight", [hidden, qDim], seed: 10);
         AddF32(map, "blk.0.ffn_norm.weight", [hidden], seed: 11);
         AddQ4K(map, "blk.0.ffn_gate.weight", [inter, hidden], seed: 12);
-        AddQ5_0(map, "blk.0.ffn_up.weight", [inter, hidden], seed: 13);
+        AddQ4K(map, "blk.0.ffn_up.weight", [inter, hidden], seed: 13);
         AddQ6K(map, "blk.0.ffn_down.weight", [hidden, inter], seed: 14);
         return map;
     }
