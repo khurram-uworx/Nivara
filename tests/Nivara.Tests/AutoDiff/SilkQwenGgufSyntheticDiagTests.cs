@@ -9,6 +9,7 @@ public sealed class SilkQwenGgufSyntheticDiagTests
 {
     [Test]
     [Category("Gpu")]
+    [Category("Performance")]
     public void Q4K_SyntheticDecode_ProducesTokens_ForPerfBaseline()
     {
         SilkRuntime? runtime;
