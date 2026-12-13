@@ -432,7 +432,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     /// <inheritdoc cref="SilkRuntime.DeviceDescription"/>
     public string DeviceDescription => runtime.DeviceDescription;
 
-    /// <summary>Gets whether prefill uses dequantized F32 projection copies as a bounded fallback.</summary>
+    /// <summary>Gets whether GGUF quantized weights are active (native quantized GEMM/GEMV kernels for supported types, with dequantized F32 copies retained as bounded fallback for unsupported types).</summary>
     internal bool UsesF32PrefillFallback => q4kWeights;
 
     /// <summary>
