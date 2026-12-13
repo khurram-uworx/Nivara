@@ -298,7 +298,7 @@ The Qwen inference path started from the pre-Qwen-fast baseline above (two gener
 
 **Not worth investing now** (recorded so the reasoning survives): precomputing a transposed weight-view cache — weights already live in the transposed-B layout the P0-2 fast path dots directly; parallelizing decode — `aRows == 1` keeps the `ShouldParallelize` gate off by design, parallelism belongs in batched prefill; speculative decoding / top-k tricks — greedy argmax is already a single scan and the win is in memory traffic, not the scan.
 
-### GGUF backend (#390, #1814)
+### GGUF backend (#390, #1814, #1817)
 
 CPU GGUF load/inference is available for Qwen2.5 (qwen2 GGUF, Q4_K_M artifact path). The `--gguf <path>` option loads weights from a GGUF file and reuses the HF tokenizer/config directory (`samples/data/qwen2.5-0.5b-instruct`) for tokenizer/config files (D2; no silent fallback).
 
@@ -306,10 +306,14 @@ Example (CPU, plain prompt):
 
 `dotnet run -c Release --project samples/NivaraInference -- qwen --gguf %USERPROFILE%\.ollama\models\blobs\sha256-c5396e06af294bd101b30dce59131a76d2b773e76950acc870eda801d3ab0515 --plain --text "What is the capital of France?"`
 
+Example (Silk/OpenCL, plain prompt):
+
+`dotnet run -c Release --project samples/NivaraInference -- qwen --gguf "%USERPROFILE%\.ollama\models\blobs\sha256-c5396e06af294bd101b30dce59131a76d2b773e76950acc870eda801d3ab0515" --silk --plain --text "What is the capital of France?"`
+
 Notes:
-- CPU only for now; `--gguf --silk` is rejected clearly until #1816.
+- `--gguf --silk` is supported for the locked Qwen2.5 Q4_K_M GGUF path. Decode uses native quantized GEMV kernels for supported GGUF tensor types (Q4_K/Q5_0/Q6_K/Q8_0); prefill uses native quantized GEMM kernels for those types and falls back to dequantized F32 projection copies only for unsupported types (explicit/bounded fallback, reported by the CLI).
 - Unsupported/missing GGUF files fail loudly (tensor/type/name/context).
-- Benchmarks remain human-run; compare only same-prompt/cap/protocol rows.
+- Real-checkpoint/benchmark evidence is human-run; compare only same-prompt/cap/protocol rows.
 
 ## Native training (Tier A)
 

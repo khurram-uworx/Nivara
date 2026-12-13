@@ -247,15 +247,23 @@ Status legend: `todo` | `in-progress` | `blocked` | `done` | `dropped`
 | Task 3 — Q4_K decode + Qwen tensor mapping | #1813 | todo |  | reference vectors required; types: Q4_K,Q5_0,Q6_K,Q8_0,F32 |
 | Task 4 — CPU end-to-end GGUF Q4_K_M load | #1814 | todo |  | correctness first |
 | Task 5 — Silk Q4_K weight storage/plumbing | #1815 | todo |  | explicit selection, no fallback |
-| Task 6 — Silk Q4_K decode GEMV kernels | #1816 | todo |  | hot path |
-| Task 7 — Silk Q4_K prefill GEMM + e2e | #1817 | todo |  |  |
+| Task 6 — Silk Q4_K decode GEMV kernels | #1816 | todo |  | hot path (GEMV kernels/dispatch present in code; keep status until Task 6 acceptance is verified) |
+| Task 7 — Silk Q4_K prefill GEMM + e2e | #1817 | in-progress | khurram/1817 | native prefill GEMM kernels + e2e wiring/tests/docs landed on branch; GPU runtime smoke pending on OpenCL machine/artifact |
 | Task 8 — Perf/Ollama-beat evidence + docs | #1818 | todo |  | benchmarks human-run only |
 
 ## Handoff
 
 Update this section before ending a session or handing off an issue.
 
-### Latest handoff (2026-12-12, khurram/1811)
+### Latest handoff (2026-12-13, khurram/1817)
+
+- **Done:** Task 7 implementation started/landed on branch `khurram/1817` (issue #1817). Added native GGUF quant prefill GEMM kernels for Q4_K/Q5_0/Q6_K/Q8_0 in `SilkKernels.cs` + launcher dispatch in `SilkLauncher.cs`, and wired `SilkQwenGpuRunner` GGUF prefill to use native quant GEMM with decomposed epilogues (bias/rope/swiglu/residual) for Q4K mode. Made fallback explicit: `SilkQwenSession.UsesF32PrefillFallback` + CLI note in `samples/NivaraInference/Qwen.cs`; updated stale `OpenGgufQ4K` remark; removed dead `ThrowIfQ4KExecutionNotImplemented()`; guarded full `Forward()` for quantized-embedding GGUF mode with clear `NotSupportedException`. Added GPU-gated synthetic mixed-type end-to-end parity test (Q4_K/Q5_0/Q6_K/Q8_0/F32, fixed shape/seed) and real-checkpoint smoke gate (skips with explicit reason when locked Ollama blob missing). Updated `docs/QWEN.md` to document `--gguf --silk`.
+- **Decisions made:** Prefill uses native quant GEMM kernels for supported GGUF types; dequantized F32 projection copies remain as bounded explicit fallback for unsupported types (and are still materialized today). No silent fallback; LoRA on GGUF quant prefill/decode remains explicitly unsupported.
+- **Artifacts/commands:** Targeted tests (Release): `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkQwenGgufQ4KPlumbingTests|FullyQualifiedName~GgufTensorDecoderTests|FullyQualifiedName~GgufQwenModelReaderTests|FullyQualifiedName~GgufLoraAdapterIOTests"` => Passed 35, Skipped 7, Failed 0. GPU tests skipped in this environment because OpenCL/Silk runtime unavailable. Agreed CLI command (human-run on machine with model + OpenCL): `dotnet run -c Release --project samples/NivaraInference -- qwen --gguf "%USERPROFILE%\.ollama\models\blobs\sha256-c5396e06af294bd101b30dce59131a76d2b773e76950acc870eda801d3ab0515" --silk --plain --text "What is the capital of France?"`
+- **Open risks/blockers:** GPU runtime execution was not validated here (OpenCL unavailable). Real-checkpoint smoke/benchmark still needs human-run on the locked machine with the locked GGUF artifact. Native prefill GEMM kernels are implemented but not GPU-executed in this session; verify correctness/perf on device.
+- **Next recommended step:** On OpenCL-capable machine, run the new GPU-gated synthetic parity test and the real-checkpoint smoke gate; then run the human benchmark protocol (Task 8) before claiming "better than Ollama".
+
+### Previous handoff (2026-12-12, khurram/1811)
 
 - **Done:** Task 1 locked. Pulled `qwen2.5:0.5b` via Ollama 0.40.22 (Q4_K_M). Identified GGUF blob at `%USERPROFILE%\.ollama\models\blobs\sha256-c5396e06af294bd101b30dce59131a76d2b773e76950acc870eda801d3ab0515` (SHA256 matches digest, 397,807,936 bytes). Inventoried GGUF (v3, 290 tensors, 34 KV): types present = Q4_K(12), Q5_0(132), Q6_K(12), Q8_0(13), F32(121); qwen2 arch 24L/896/4864/14h/2kv/rope 1e6/ctx 32768/vocab 151936. Captured quick Ollama API baseline (3 warm runs, plain prompt "What is the capital of France?", 36 prompt tokens, temp 0, num_predict 32): median 47.52 tok/s decode (168.4 ms / 8 tok), 24.0 ms prompt eval.
 - **Decisions made:** D1-D5 confirmed. D3 narrowed to actual artifact types (Q4_K,Q5_0,Q6_K,Q8_0,F32). D2 keeps explicit `--gguf` + HF tokenizer dir default; GGUF tokenizer metadata exists as follow-up.
