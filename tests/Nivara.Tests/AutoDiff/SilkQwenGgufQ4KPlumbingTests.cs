@@ -1,5 +1,6 @@
 using Nivara.AI;
 using Nivara.Silk;
+using Nivara.AutoDiff.Nn;
 using NUnit.Framework;
 
 namespace Nivara.Tests.AutoDiff;
@@ -233,6 +234,224 @@ public sealed class SilkQwenGgufQ4KPlumbingTests
         // qs: 128 bytes, set to 0x21 so low nibble=1, high nibble=2
         for (int i = 0; i < 128; i++) block[16 + i] = 0x21;
     }
+
+    [Test]
+    [Category("Gpu")]
+    public void Q4K_SyntheticEndToEnd_PrefillAndDecode_MatchesF32Reference_WhenOpenClAvailable()
+    {
+        SilkRuntime? runtime;
+        try { runtime = new SilkRuntime(enableQueueProfiling: false); }
+        catch (Exception ex) { Assert.Ignore($"OpenCL/Silk runtime unavailable: {ex.Message}"); return; }
+
+        using (runtime)
+        {
+            const int hidden = 256;
+            const int inter = 256;
+            const int heads = 4;
+            const int kvHeads = 2;
+            const int vocab = 32;
+            const int layers = 1;
+
+            var ggufTensors = BuildTinyGgufTensorMap(hidden, inter, heads, kvHeads, vocab);
+            var config = new QwenSilkConfig
+            {
+                VocabSize = vocab,
+                HiddenSize = hidden,
+                IntermediateSize = inter,
+                NumAttentionHeads = heads,
+                NumKeyValueHeads = kvHeads,
+                NumHiddenLayers = layers,
+                MaxPositionEmbeddings = 16,
+                RmsNormEps = 1e-6f,
+                RopeTheta = 10000f
+            };
+
+            // F32 reference: dequantize the same GGUF tensors and run through the F32 Silk path.
+            var f32Tensors = new Dictionary<string, (float[] Data, int[] Shape)>(StringComparer.Ordinal);
+            foreach (var kv in ggufTensors)
+            {
+                var decoded = GgufTensorDecoder.Decode(kv.Value.Info, kv.Value.RawBytes, "test");
+                f32Tensors[kv.Key] = (decoded.Data, decoded.Shape);
+            }
+
+            int[] prompt = [1, 3, 5, 7];
+            using var f32Runner = new SilkQwenGpuRunner(runtime, config, f32Tensors, SilkWeightQuantization.None);
+            int f32Tok1 = f32Runner.ForwardPrefillArgmax(prompt);
+            int f32Tok2 = f32Runner.ForwardCachedArgmax(f32Tok1, prompt.Length);
+            int f32Tok3 = f32Runner.ForwardCachedArgmax(f32Tok2, prompt.Length + 1);
+
+            using var q4kRunner = new SilkQwenGpuRunner(runtime, config, ggufTensors, "test", SilkWeightQuantization.Q4K);
+            int q4kTok1 = q4kRunner.ForwardPrefillArgmax(prompt);
+            int q4kTok2 = q4kRunner.ForwardCachedArgmax(q4kTok1, prompt.Length);
+            int q4kTok3 = q4kRunner.ForwardCachedArgmax(q4kTok2, prompt.Length + 1);
+
+            Assert.That(q4kTok1, Is.EqualTo(f32Tok1), "prefill argmax");
+            Assert.That(q4kTok2, Is.EqualTo(f32Tok2), "cached decode argmax (token 1)");
+            Assert.That(q4kTok3, Is.EqualTo(f32Tok3), "cached decode argmax (token 2)");
+        }
+    }
+
+    [Test]
+    [Category("Gpu")]
+    public void Q4K_RealCheckpoint_Smoke_PrefillAndDecode_WhenArtifactPresent()
+    {
+        string ggufPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ollama", "models", "blobs", "sha256-c5396e06af294bd101b30dce59131a76d2b773e76950acc870eda801d3ab0515");
+        if (!File.Exists(ggufPath))
+            Assert.Ignore($"Locked GGUF artifact not present at '{ggufPath}'.");
+
+        SilkRuntime? runtime;
+        try { runtime = new SilkRuntime(enableQueueProfiling: false); }
+        catch (Exception ex) { Assert.Ignore($"OpenCL/Silk runtime unavailable: {ex.Message}"); return; }
+
+        using (runtime)
+        {
+            var (ggufConfig, tensors) = GgufQwenModelReader.LoadRawMapped(ggufPath);
+            var config = new QwenSilkConfig
+            {
+                VocabSize = ggufConfig.VocabSize,
+                HiddenSize = ggufConfig.HiddenSize,
+                IntermediateSize = ggufConfig.IntermediateSize,
+                NumAttentionHeads = ggufConfig.NumAttentionHeads,
+                NumKeyValueHeads = ggufConfig.NumKeyValueHeads,
+                NumHiddenLayers = ggufConfig.NumHiddenLayers,
+                MaxPositionEmbeddings = Math.Min(ggufConfig.MaxPositionEmbeddings, 512),
+                RmsNormEps = ggufConfig.RmsNormEps,
+                RopeTheta = ggufConfig.RopeTheta
+            };
+
+            using var runner = new SilkQwenGpuRunner(runtime, config, tensors, ggufPath, SilkWeightQuantization.Q4K);
+            int[] prompt = [151643, 151644, 8948, 198, 2610, 525, 264, 10950, 17847, 13, 151645, 198, 151644, 872, 198, 3838, 374, 279, 6722, 315, 9625, 30, 151645, 198, 151644, 77091, 198];
+            int first = runner.ForwardPrefillArgmax(prompt);
+            Assert.That(first, Is.GreaterThanOrEqualTo(0).And.LessThan(config.VocabSize));
+            int second = runner.ForwardCachedArgmax(first, prompt.Length);
+            Assert.That(second, Is.GreaterThanOrEqualTo(0).And.LessThan(config.VocabSize));
+        }
+    }
+
+    static Dictionary<string, (GgufTensorInfo Info, byte[] RawBytes, int[] Shape)> BuildTinyGgufTensorMap(int hidden, int inter, int heads, int kvHeads, int vocab)
+    {
+        int qDim = hidden;
+        int kvDim = (hidden / heads) * kvHeads;
+        var map = new Dictionary<string, (GgufTensorInfo Info, byte[] RawBytes, int[] Shape)>(StringComparer.Ordinal);
+        AddF32(map, "token_embd.weight", [vocab, hidden], seed: 1);
+        AddF32(map, "output_norm.weight", [hidden], seed: 2);
+        AddF32(map, "blk.0.attn_norm.weight", [hidden], seed: 3);
+        AddQ4K(map, "blk.0.attn_q.weight", [qDim, hidden], seed: 4);
+        AddF32(map, "blk.0.attn_q.bias", [qDim], seed: 5);
+        AddQ5_0(map, "blk.0.attn_k.weight", [kvDim, hidden], seed: 6);
+        AddF32(map, "blk.0.attn_k.bias", [kvDim], seed: 7);
+        AddQ8_0Tensor(map, "blk.0.attn_v.weight", [kvDim, hidden], seed: 8);
+        AddF32(map, "blk.0.attn_v.bias", [kvDim], seed: 9);
+        AddQ6K(map, "blk.0.attn_output.weight", [hidden, qDim], seed: 10);
+        AddF32(map, "blk.0.ffn_norm.weight", [hidden], seed: 11);
+        AddQ4K(map, "blk.0.ffn_gate.weight", [inter, hidden], seed: 12);
+        AddQ5_0(map, "blk.0.ffn_up.weight", [inter, hidden], seed: 13);
+        AddQ6K(map, "blk.0.ffn_down.weight", [hidden, inter], seed: 14);
+        return map;
+    }
+
+    static void AddF32(Dictionary<string, (GgufTensorInfo Info, byte[] RawBytes, int[] Shape)> map, string name, int[] shape, int seed)
+    {
+        int n = shape.Aggregate(1, (a, b) => a * b);
+        var data = new float[n];
+        for (int i = 0; i < n; i++) data[i] = ((i + seed) % 17 - 8) * 0.01f;
+        var bytes = new byte[n * sizeof(float)];
+        Buffer.BlockCopy(data, 0, bytes, 0, bytes.Length);
+        var dims = shape.Select(d => (ulong)d).ToArray();
+        map[name] = (new GgufTensorInfo(name, dims, GgmlType.F32, 0), bytes, shape);
+    }
+
+    static void AddQ4K(Dictionary<string, (GgufTensorInfo Info, byte[] RawBytes, int[] Shape)> map, string name, int[] shape, int seed)
+    {
+        // shape is [outDim,inDim] for projections.
+        int outDim = shape[0];
+        int inDim = shape[1];
+        int blocksPerRow = inDim / 256;
+        if (inDim % 256 != 0) throw new ArgumentException("Q4_K test helper requires inDim multiple of 256", nameof(shape));
+        var bytes = new byte[outDim * blocksPerRow * 144];
+        for (int row = 0; row < outDim; row++)
+        {
+            for (int b = 0; b < blocksPerRow; b++)
+            {
+                int off = (row * blocksPerRow + b) * 144;
+                float d = 0.01f + ((row + b + seed) % 7) * 0.001f;
+                float dmin = 0.002f;
+                FillQ4KBlock(bytes.AsSpan(off, 144), d, dmin);
+            }
+        }
+        var dims = shape.Select(d => (ulong)d).ToArray();
+        map[name] = (new GgufTensorInfo(name, dims, GgmlType.Q4_K, 0), bytes, shape);
+    }
+
+    static void AddQ8_0Tensor(Dictionary<string, (GgufTensorInfo Info, byte[] RawBytes, int[] Shape)> map, string name, int[] shape, int seed)
+    {
+        int outDim = shape[0];
+        int inDim = shape[1];
+        int blocksPerRow = inDim / 32;
+        if (inDim % 32 != 0) throw new ArgumentException("Q8_0 test helper requires inDim multiple of 32", nameof(shape));
+        var bytes = new byte[outDim * blocksPerRow * 34];
+        for (int row = 0; row < outDim; row++)
+        {
+            for (int b = 0; b < blocksPerRow; b++)
+            {
+                int off = (row * blocksPerRow + b) * 34;
+                float d = 0.01f + ((row + b + seed) % 7) * 0.001f;
+                FillQ8_0Block(bytes.AsSpan(off, 34), d, start: (row + b + seed) % 5 - 2);
+            }
+        }
+        var dims = shape.Select(d => (ulong)d).ToArray();
+        map[name] = (new GgufTensorInfo(name, dims, GgmlType.Q8_0, 0), bytes, shape);
+    }
+
+    static void AddQ5_0(Dictionary<string, (GgufTensorInfo Info, byte[] RawBytes, int[] Shape)> map, string name, int[] shape, int seed)
+    {
+        int outDim = shape[0];
+        int inDim = shape[1];
+        int blocksPerRow = inDim / 32;
+        if (inDim % 32 != 0) throw new ArgumentException("Q5_0 test helper requires inDim multiple of 32", nameof(shape));
+        var bytes = new byte[outDim * blocksPerRow * 22];
+        for (int row = 0; row < outDim; row++)
+        {
+            for (int b = 0; b < blocksPerRow; b++)
+            {
+                int off = (row * blocksPerRow + b) * 22;
+                float d = 0.01f + ((row + b + seed) % 7) * 0.001f;
+                FillQ5_0Block(bytes.AsSpan(off, 22), d);
+            }
+        }
+        var dims = shape.Select(d => (ulong)d).ToArray();
+        map[name] = (new GgufTensorInfo(name, dims, GgmlType.Q5_0, 0), bytes, shape);
+    }
+
+    static void AddQ6K(Dictionary<string, (GgufTensorInfo Info, byte[] RawBytes, int[] Shape)> map, string name, int[] shape, int seed)
+    {
+        int outDim = shape[0];
+        int inDim = shape[1];
+        int blocksPerRow = inDim / 256;
+        if (inDim % 256 != 0) throw new ArgumentException("Q6_K test helper requires inDim multiple of 256", nameof(shape));
+        var bytes = new byte[outDim * blocksPerRow * 210];
+        for (int row = 0; row < outDim; row++)
+        {
+            for (int b = 0; b < blocksPerRow; b++)
+            {
+                int off = (row * blocksPerRow + b) * 210;
+                float d = 0.01f + ((row + b + seed) % 7) * 0.001f;
+                FillQ6KBlock(bytes.AsSpan(off, 210), d);
+            }
+        }
+        var dims = shape.Select(d => (ulong)d).ToArray();
+        map[name] = (new GgufTensorInfo(name, dims, GgmlType.Q6_K, 0), bytes, shape);
+    }
+
+    static int ArgMax(float[] data, int vocab)
+    {
+        int best = 0;
+        float bestV = data[0];
+        for (int i = 1; i < vocab; i++)
+            if (data[i] > bestV) { bestV = data[i]; best = i; }
+        return best;
+    }
+
 
     [Test]
     [Category("Gpu")]

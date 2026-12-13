@@ -1619,6 +1619,8 @@ public static class Qwen
         using var session = SilkQwenSession.OpenGgufQ4K(ToSilkConfig(config), ggufPath, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         buildSw.Stop();
         Console.WriteLine($"Device: {session.DeviceDescription}  Model build: {buildSw.ElapsedMilliseconds} ms");
+        if (session.UsesF32PrefillFallback)
+            Console.WriteLine("Note: GGUF decode uses native quantized GEMV kernels; prefill uses native quantized GEMM kernels for supported types (Q4_K/Q5_0/Q6_K/Q8_0). Dequantized F32 projection copies are retained as bounded fallback for unsupported types.");
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var ids = GenerateSilk(session, config, promptIds, MaxNewTokens, useKvCache: true);
@@ -1660,6 +1662,8 @@ public static class Qwen
         using var session = SilkQwenSession.OpenGgufQ4K(ToSilkConfig(config), ggufPath, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
         buildSw.Stop();
         Console.WriteLine($"Device: {session.DeviceDescription}  Model build: {buildSw.ElapsedMilliseconds} ms");
+        if (session.UsesF32PrefillFallback)
+            Console.WriteLine("Note: GGUF decode uses native quantized GEMV kernels; prefill uses native quantized GEMM kernels for supported types (Q4_K/Q5_0/Q6_K/Q8_0). Dequantized F32 projection copies are retained as bounded fallback for unsupported types.");
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var ids = GenerateSilk(session, config, promptIds, MaxNewTokens, useKvCache: true);

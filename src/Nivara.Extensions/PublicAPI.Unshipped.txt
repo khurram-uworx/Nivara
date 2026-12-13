@@ -213,3 +213,4 @@ Nivara.AI.VdmDecisionOptions.Goal.set -> void
 const Nivara.AI.VdmDecisionOptions.NearestKKey = "nivara.vdm.nearestK" -> string!
 const Nivara.AI.VdmDecisionOptions.MinSupportKey = "nivara.vdm.minSupport" -> string!
 const Nivara.AI.VdmDecisionOptions.GoalKey = "nivara.vdm.goal" -> string!
+Nivara.Silk.SilkQwenSession.UsesF32PrefillFallback.get -> bool
