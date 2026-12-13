@@ -1203,13 +1203,17 @@ Nivara does not compete with `Microsoft.Extensions.AI` for embeddings abstractio
 
 ## Vector Decision Models (MEAI)
 
-Nivara can act as an in-process decision maker behind the Microsoft.Extensions.AI decision abstraction (`IDecisionClient`, MEAI001). The VDM (Venn-style Vector Decision Model) path composes MEAI embeddings, a MEVD outcome vector store, and an optional Nivara AutoDiff head into typed decisions.
+If you already use Microsoft.Extensions.AI for embeddings (`IEmbeddingGenerator<string,Embedding<float>>`) and MEVD for vector storage (`VectorStoreCollection<TKey,TRecord>`), you already have the pieces for VDM-style decisions. MEAI defines the *decision contract* (`IDecisionClient`) the way it defines `IChatClient` for chat — but it does not ship a local decision maker. Nivara fills that gap in-process, over the MEVD evidence you already have, with no external decision service.
 
-Core types (in `Nivara.AI`, `Nivara.Extensions`):
+**What you bring (MEAI/MEVD):** an embedder, a MEVD collection with your outcome records (option / outcome / evidence / text / vector), and the questions you want answered.
 
-- `OutcomeStore` — MEVD-backed outcome store; searches nearest evidence and reduces per-option outcomes with NivaraFrame (mean/count/spread/distance, explicit no-evidence).
-- `VdmLinearChoiceHead` — small AutoDiff linear choice head over frozen embeddings (softmax probabilities, optional none/abstention).
-- `VdmDecisionClient` — in-process `IDecisionClient` over `OutcomeStore` + optional head. Supports `Choice`, `Binary` (fixed `true`/`false` option ids, reports `trueProbability`), and `Score` (ordered levels, reports per-level probabilities and expected-position score). Honors per-question option restriction, reports observed probabilities (no renormalization), and returns `UnansweredDecisionAnswer` with `Reason=Refusal` when evidence is insufficient.
+**What Nivara adds (`Nivara.AI`, `Nivara.Extensions`):**
+
+- `OutcomeStore` — wraps your MEVD collection + MEAI embedder and reduces nearest evidence with NivaraFrame (mean/count/spread/distance, explicit no-evidence).
+- `VdmDecisionClient` — in-process `IDecisionClient` over `OutcomeStore` + an optional head. Supports `Choice`, `Binary` (fixed `true`/`false` option ids, reports `trueProbability`), and `Score` (ordered levels, reports per-level probabilities and expected-position score). Honors per-question option restriction, reports observed probabilities (no renormalization), and returns `UnansweredDecisionAnswer` with `Reason=Refusal` when evidence is insufficient.
+- `VdmLinearChoiceHead` (optional) — small AutoDiff linear choice head over frozen embeddings (softmax probabilities, optional none/abstention). Use it when you want a learned local classifier; when it doesn't cover the requested candidates, the client falls back to nearest-outcome evidence.
+
+**Two modes, one client:** *nearest-outcome* (no training) uses MEVD search + Nivara evidence reduction; add a *trained head* when you want a learned classifier over the same frozen embeddings.
 
 Nearest-outcome knobs (used when the head does not cover the requested candidates) are configurable at two levels:
 
@@ -1224,8 +1228,12 @@ reason: requires MEVD collection + embedding generator setup; see samples/Nivara
 using Microsoft.Extensions.AI;
 using Nivara.AI;
 
-// store: OutcomeStore (MEVD collection + IEmbeddingGenerator)
-// head: optional VdmLinearChoiceHead trained over frozen embeddings
+// You already have: an MEAI embedder + a MEVD VectorStoreCollection<string,OutcomeRecord>.
+// OutcomeStore wraps them and reduces nearest evidence with Nivara.
+var store = new OutcomeStore(collection, embedder, profile);
+await store.EnsureReadyAsync();
+
+// Optional: a small trained head over frozen embeddings (omit for nearest-outcome only).
 using var client = new VdmDecisionClient(store, head)
 {
     NearestK = 5,
@@ -1251,7 +1259,7 @@ DecisionResponse response = await client.GetDecisionAsync(
     new VdmDecisionOptions { Goal = "minimize", MinSupport = 2 });
 ```
 
-See [docs/DECISION-MODELS.md](docs/DECISION-MODELS.md) and `samples/NivaraVdm` for the end-to-end composition (MEAI + MEVD + Nivara + AutoDiff + decision endpoint).
+For the full MEAI/MEVD composition, the two modes, and the end-to-end sample, see [docs/DECISION-MODELS.md](docs/DECISION-MODELS.md) and [`samples/NivaraVdm`](samples/NivaraVdm/README.md). For the MEAI decision contract itself, see [docs/research/MEAI-DECISION.md](docs/research/MEAI-DECISION.md).
 
 ## Automatic Differentiation
 

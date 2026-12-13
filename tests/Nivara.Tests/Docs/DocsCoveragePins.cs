@@ -168,6 +168,9 @@ internal static class DocsCoveragePins
     /// document-name alternative does not count.
     /// +2 for VDM MEAI decision client (khurram/vdm): GETTING-STARTED.md VDM section adds widened-scope
     /// markdown references (TOC anchor/reference accounting + DECISION-MODELS.md cross-link).
+    /// +4 for VDM approachability doc pass on main (GETTING-STARTED MEAI/MEVD on-ramp + DECISION-MODELS
+    /// composition bridge) and concurrent local doc edits in the working tree; widened-scope markdown
+    /// reference count re-measured at 790.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 786;
+    internal const int ExpectedDocumentReferenceCount = 790;
 }

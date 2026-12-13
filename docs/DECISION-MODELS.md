@@ -58,6 +58,53 @@ Laya inference Silk/CPU parity evidence is mapped in [`docs/SILK-PARITY-EVIDENCE
 
 Laya is one shape of decision model (a trained typed head). Venn-style Vector Decision Models (VDMs) are a complementary shape: a frozen reader produces reusable vectors, and a small decision layer answers typed questions over those vectors (described options, historical outcomes, or a small fitted family). Nivara composes this the platform-native way.
 
+### Where this fits (if you already use MEAI + MEVD)
+
+If you are a .NET developer already using the Microsoft.Extensions.AI / vector-data stack, the "what next?" is usually: *I can embed and search, but how do I turn that into a decision?*
+
+- **You already have (MEAI/MEVD):** an `IEmbeddingGenerator<string,Embedding<float>>` (MEAI) to produce vectors, and a MEVD `VectorStoreCollection<TKey,TRecord>` to store/search them — plus outcome/evidence records (which option was chosen, what happened).
+- **The gap:** MEAI defines the decision *contract* (`IDecisionClient` + typed `DecisionRequest/DecisionResponse`) but not a local decision maker. Vector similarity search returns nearest vectors; it does not give you a typed answer with per-option probabilities and in-band refusal semantics.
+- **What Nivara adds (composable, in-process):** `OutcomeStore` wraps your MEVD collection + MEAI embedder and reduces nearest evidence with NivaraFrame; `VdmDecisionClient : IDecisionClient` turns that into typed MEAI decisions; an optional `VdmLinearChoiceHead` adds a small learned classifier over the same frozen embeddings. No external decision service is required, and the same MEAI/MEVD pieces can move to real embedders/stores.
+
+### Composition (3 steps)
+
+1. **Bring your MEAI/MEVD pieces** — an `IEmbeddingGenerator<string,Embedding<float>>`, a `VectorStoreCollection<string,OutcomeRecord>`, and an `EmbeddingProfile` (model/revision/dimensions/representation tag) that identifies the embedding space.
+2. **Wrap as an outcome store** — `new OutcomeStore(collection, embedder, profile)`, then upsert `OutcomeRecord`s (option, outcome, evidence id, text, vector). Nearest-outcome decisions work at this point with no training.
+3. **Expose as a MEAI decision client** — `new VdmDecisionClient(store /*, optional trained head */)` and call `GetDecisionAsync` with a `DecisionRequest` (choice/binary/score). Nearest-outcome knobs (`k`/`minSupport`/`goal`) are configurable per client and per call via `VdmDecisionOptions`.
+
+<!-- gate
+exclude: vdm-composition-illustrative
+reason: requires MEVD collection + embedding generator setup; see samples/NivaraVdm and VdmDecisionClientTests for runnable usage
+-->
+```csharp
+using Microsoft.Extensions.AI;
+using Nivara.AI;
+
+// 1) You already have these MEAI/MEVD pieces.
+IEmbeddingGenerator<string, Embedding<float>> embedder = /* your MEAI embedder */;
+VectorStoreCollection<string, OutcomeRecord> collection = /* your MEVD collection */;
+var profile = new EmbeddingProfile(model: "my-embedder", revision: "1", dimensions: 384, representation: "text");
+
+// 2) Wrap as an outcome store (MEVD search + Nivara evidence reduction).
+var store = new OutcomeStore(collection, embedder, profile);
+await store.EnsureReadyAsync();
+await store.UpsertAsync(new OutcomeRecord { Key = "e1", Option = "billing", Outcome = 1.0, EvidenceId = "e1", Text = "duplicate charge", Vector = await store.EmbedAsync("duplicate charge") });
+
+// 3) Expose as a MEAI IDecisionClient (no external decision service).
+using IDecisionClient client = new VdmDecisionClient(store);
+
+var response = await client.GetDecisionAsync(new DecisionRequest([
+    new ChoiceDecisionQuestion("team",
+        [new DecisionCandidate("account", "login"), new DecisionCandidate("billing", "payments")],
+        "Route the issue")
+]) { State = JsonSerializer.SerializeToElement("refund duplicate charge") });
+```
+
+### Two modes
+
+- **Nearest-outcome (no training):** searches MEVD for nearest evidence per option and reduces it with NivaraFrame (`mean`/`count`/`spread`/`mean distance`/evidence IDs). No evidence / below `minSupport` => in-band `UnansweredDecisionAnswer` (`Reason=Refusal`). Good default when you have historical outcomes.
+- **Trained head (optional):** `VdmLinearChoiceHead` is a small AutoDiff linear head over frozen embeddings (reader never trains). `VdmDecisionClient` uses it when its options cover the requested candidates; otherwise it falls back to nearest-outcome. Use it when you want a learned local classifier over the same frozen embeddings.
+
 ### Concept mapping
 
 | Venn concept | .NET / Nivara composition |

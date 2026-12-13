@@ -70,6 +70,7 @@ static partial class DocSnippetExtractor
         "docs/AUTODIFF.md",
         "docs/BFLOAT16.md",
         "docs/BLAS.md",
+        "docs/DECISION-MODELS.md",
         "docs/HALF-F16.md",
         "docs/INTEGERS.md",
         "docs/LINQ.md",
