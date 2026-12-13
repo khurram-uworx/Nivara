@@ -220,6 +220,8 @@ public sealed class VdmDecisionClient : IDecisionClient
             return DistributionResult.Refused("nearest_outcome");
 
         // Evidence-derived distribution (same formula as VDM nearest-outcome sample): score = max(0, meanOutcome) * max(1, count).
+        // For minimize, invert so lower mean outcome yields higher preference.
+        bool maximize = !string.Equals(goal, "minimize", StringComparison.OrdinalIgnoreCase);
         var scores = new Dictionary<string, double>(StringComparer.Ordinal);
         double total = 0d;
         bool anySupported = false;
@@ -228,7 +230,8 @@ public sealed class VdmDecisionClient : IDecisionClient
             if (nearest.Options.TryGetValue(optionId, out var summary) && summary.Supported)
             {
                 anySupported = true;
-                double value = Math.Max(0d, summary.MeanOutcome ?? 0d) * Math.Max(1, summary.Count);
+                double raw = Math.Max(0d, summary.MeanOutcome ?? 0d) * Math.Max(1, summary.Count);
+                double value = maximize ? raw : 1.0 / (1.0 + raw);
                 scores[optionId] = value;
                 total += value;
             }
