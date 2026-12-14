@@ -223,3 +223,11 @@ Nivara.Silk.SilkDecodeProfile.AttentionMs.get -> double
 Nivara.Silk.SilkDecodeProfile.AttentionMs.init -> void
 Nivara.Silk.SilkDecodeProfile.OProjMs.get -> double
 Nivara.Silk.SilkDecodeProfile.OProjMs.init -> void
+Nivara.Silk.SilkDecodeProfile.MlpGateUpMs.get -> double
+Nivara.Silk.SilkDecodeProfile.MlpGateUpMs.init -> void
+Nivara.Silk.SilkDecodeProfile.MlpDownMs.get -> double
+Nivara.Silk.SilkDecodeProfile.MlpDownMs.init -> void
+Nivara.Silk.SilkDecodeProfile.MlpGateUpKernelDispatches.get -> int
+Nivara.Silk.SilkDecodeProfile.MlpGateUpKernelDispatches.init -> void
+Nivara.Silk.SilkDecodeProfile.MlpDownKernelDispatches.get -> int
+Nivara.Silk.SilkDecodeProfile.MlpDownKernelDispatches.init -> void

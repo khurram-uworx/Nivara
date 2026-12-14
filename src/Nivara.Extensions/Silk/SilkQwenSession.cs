@@ -192,6 +192,8 @@ public sealed class SilkQwenSession : IDisposable
 
     internal string GetQkvDispatchSummary() => runner.GetQkvDispatchSummary();
 
+    internal string GetMlpDispatchSummary() => runner.GetMlpDispatchSummary();
+
     /// <summary>
     /// Runs the forward pass.
     /// </summary>

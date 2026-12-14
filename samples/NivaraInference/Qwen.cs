@@ -580,7 +580,7 @@ public static class Qwen
         return promptIds;
     }
 
-    static void PrintSilkDecodeProfile(Nivara.Silk.SilkDecodeProfile profile, string? qkvDispatchSummary = null)
+    static void PrintSilkDecodeProfile(Nivara.Silk.SilkDecodeProfile profile, string? qkvDispatchSummary = null, string? mlpDispatchSummary = null)
     {
         Console.WriteLine();
         Console.WriteLine("Decode profile (cached decode tokens only, per-phase Finish sync):");
@@ -597,10 +597,14 @@ public static class Qwen
         PrintProfilePhase("  Attention", profile.AttentionMs, profile.TokenCount);
         PrintProfilePhase("  O proj", profile.OProjMs, profile.TokenCount);
         PrintProfilePhase("MLP", profile.MlpMs, profile.TokenCount);
+        PrintProfilePhase("  Gate+up (SwiGLU)", profile.MlpGateUpMs, profile.TokenCount);
+        PrintProfilePhase("  Down proj", profile.MlpDownMs, profile.TokenCount);
         PrintProfilePhase("Final norm+LM head", profile.FinalNormLmHeadMs, profile.TokenCount);
         PrintProfilePhase("Argmax", profile.ArgmaxMs, profile.TokenCount);
         if (!string.IsNullOrWhiteSpace(qkvDispatchSummary))
             Console.WriteLine($"  {qkvDispatchSummary}");
+        if (!string.IsNullOrWhiteSpace(mlpDispatchSummary))
+            Console.WriteLine($"  {mlpDispatchSummary}");
     }
 
     static void PrintProfilePhase(string name, double ms, int tokens)
@@ -1688,8 +1692,9 @@ public static class Qwen
         {
             var decodeProfile = session.GetDecodeProfile();
             string qkvSummary = session.GetQkvDispatchSummary();
+            string mlpSummary = session.GetMlpDispatchSummary();
             session.ProfilingEnabled = false;
-            PrintSilkDecodeProfile(decodeProfile, qkvSummary);
+            PrintSilkDecodeProfile(decodeProfile, qkvSummary, mlpSummary);
         }
         return 0;
     }
