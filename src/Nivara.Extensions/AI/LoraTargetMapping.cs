@@ -59,6 +59,14 @@ internal static class LoraTargetMapping
         if (normalized.Count == 0)
             throw new InvalidOperationException($"PEFT LoRA adapter '{source}' does not contain any supported target_modules.");
 
+        bool hasGate = normalized.Contains("gate", StringComparer.Ordinal);
+        bool hasUp = normalized.Contains("up", StringComparer.Ordinal);
+        bool hasDown = normalized.Contains("down", StringComparer.Ordinal);
+        if ((hasGate || hasUp || hasDown) && !(hasGate && hasUp && hasDown))
+            throw new InvalidOperationException(
+                $"PEFT LoRA adapter '{source}' selects a partial FFN target set ({string.Join(", ", normalized.Where(t => t is "gate" or "up" or "down"))}). " +
+                "Nivara's promoted Llama-family reference model represents FFN LoRA as an atomic gate+up+down unit; specify gate_proj,up_proj,down_proj together (or omit FFN targets).");
+
         // Preserve canonical order for deterministic artifact layout.
         return PeftCanonicalOrder.Where(normalized.Contains).ToArray();
     }
