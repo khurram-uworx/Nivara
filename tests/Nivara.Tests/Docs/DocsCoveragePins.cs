@@ -16,8 +16,10 @@ internal static class DocsCoveragePins
     /// samples/NivaraInference/ModernBert.cs::CompareGpu as a diagnostic compare path.
     /// +1 for #1694: EMBEDDINGS.md VectorData integration cites
     /// src/Nivara.Extensions/AI/NivaraVectorDataExtensions.cs::UpsertEmbeddingFrameAsync().
+    /// +2 for #1838: SILK-PARITY.md grouped-hash-reduce contract decision cites
+    /// samples/Nivara.Samples/Incident/Analysis.cs::AnalyzeGroupedAggregation (CPU equivalent anchor + evidence).
     /// </summary>
-    internal const int ExpectedCitationCount = 130;
+    internal const int ExpectedCitationCount = 132;
 
     /// <summary>
     /// Count of documents carrying at least one citation. Pinned deliberately.
@@ -50,8 +52,10 @@ internal static class DocsCoveragePins
     /// samples/NivaraInference/ModernBert.cs::CompareGpu.
     /// +1 for #1694: EMBEDDINGS.md VectorData integration code citation for
     /// src/Nivara.Extensions/AI/NivaraVectorDataExtensions.cs::UpsertEmbeddingFrameAsync().
+    /// +2 for #1838: SILK-PARITY.md grouped-hash-reduce contract decision code citations for
+    /// samples/Nivara.Samples/Incident/Analysis.cs::AnalyzeGroupedAggregation (CPU equivalent anchor + evidence).
     /// </summary>
-    internal const int ExpectedCodeCitationCount = 61;
+    internal const int ExpectedCodeCitationCount = 63;
 
     /// <summary>
     /// <c>docs/…md</c> references discovered across the widened scope. Pinned deliberately.
@@ -171,6 +175,14 @@ internal static class DocsCoveragePins
     /// +4 for VDM approachability doc pass on main (GETTING-STARTED MEAI/MEVD on-ramp + DECISION-MODELS
     /// composition bridge) and concurrent local doc edits in the working tree; widened-scope markdown
     /// reference count re-measured at 790.
+    /// +4 for #1835: SILK-PARITY.md references the SilkParityContractGateTests contract gate and
+    /// documents the FineTuning ft-generate/precision contract (gate location, code-side
+    /// SupportMatrix/Program.cs references, and ft-generate inventory row).
+    /// +1 for #1837: Silk parity evidence/boundary hardening adds widened-scope markdown references
+    /// (SILK-PARITY/SILK-PARITY-EVIDENCE vision end-to-end gate rows + classifier boundary rows
+    /// cross-link SILK-PARITY-EVIDENCE/VISION.md and staged evidence manifests under
+    /// release/vCurrent/silk-parity-evidences/; net +1 after restoring two accidentally dropped
+    /// VISION.md mentions in the ResNet18/MobileNetV2 evidence rows).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 790;
+    internal const int ExpectedDocumentReferenceCount = 795;
 }

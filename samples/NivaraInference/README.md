@@ -244,7 +244,6 @@ dotnet run --project samples/NivaraInference -c Release -- qwen --precision nati
 dotnet run --project samples/NivaraInference -c Release -- minilm --precision native        # rejected: smollm/qwen only
 ```
 
-<!-- nivara-inference-matrix:begin -->
 ### Precision/mode/device support matrix (authoritative)
 
 This matrix is the single source of truth for `NivaraInference` CLI knob support. It is enforced by `tests/Nivara.Tests/Inference/InferenceCliArgumentTests.cs` and the guards in `samples/NivaraInference/Program.cs`; when behavior changes, update **this matrix and those tests together** (see issue #1653).
@@ -253,7 +252,7 @@ This matrix is the single source of truth for `NivaraInference` CLI knob support
 - `OK` = accepted by the CLI and dispatched to the corresponding precision path (where implemented).
 - `reject (...)` = rejected before model load with a clear message (no silent widen/fallback).
 - `native` = checkpoint/storage dtype retained, compute in F32 where defined: SmolLM keeps BF16 weights with F32 compute (default); Qwen keeps BF16 weights with F32 compute (default); Laya keeps F16 weights with F32 compute (default). `native` is only for those three models (or `decision nivara` in-process, same Laya contract).
-- ΓÇ£(default) modeΓÇ¥ means no mode token (for vision, a non-mode token may be an image path for the default inference path).
+- "(default) mode" means no mode token (for vision, a non-mode token may be an image path for the default inference path).
 - `compare`/`compare_diag` are compare modes where listed. `compare_diag` is F32-only across exposed cases.
 
 **Special cases (must read)**
@@ -409,7 +408,6 @@ This matrix is the single source of truth for `NivaraInference` CLI knob support
 | other models | all | reject | reject | Llama-family only. |
 
 `--merge-adapter --silk` uses explicit CPU materialization (load+apply+merge on CPU, then run merged weights on Silk); no runtime adapter buffers are loaded into Silk and there is no silent CPU fallback during inference. If both flags are set, `--merge-adapter` wins (warning).
-<!-- nivara-inference-matrix:end -->
 
 ### Python (PyTorch reference)
 

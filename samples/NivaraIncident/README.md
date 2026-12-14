@@ -235,6 +235,11 @@ The Incident Lab is deliberately a **forcing function**: when the sample require
 non-zero (with a `SilkRuntime` exception) when no OpenCL device is present. Other analyses
 stay on CPU unless a kernel has been individually prototyped and shown profitable.
 
+Contract (grouped aggregation, #1838): `SilkAnalytics.GroupedHashReduce` is a Silk-specific
+acceleration surface (best-effort/documented limits), not a CPU-parity public API. There is
+no same-name CPU API in `Nivara.Silk` and no silent CPU fallback; the sample owns the CPU
+reference path (`Analysis.AggregateOnCpu`) and selects Silk only when `--silk` is passed.
+
 ### Availability and status
 
 Measured on the shared iGPU (`Intel(R) Graphics`), .NET 11, Release; rows are legacy single-pass

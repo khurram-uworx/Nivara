@@ -5,7 +5,7 @@ This folder holds:
 1. **Canonical benchmark runner** - `run-benchmarks.cmd <version>`.
 2. **Test evidence runner** - `run-tests.cmd <version> [--releasereadiness]`.
 3. **Parity evidence capture scripts** - `bert-inference.cmd`, `modernbert-inference.cmd`,
-   `laya-inference.cmd` (human-run, GPU-gated; deterministic output files, curated `.md` manifests).
+   `laya-inference.cmd`, `silk-cli-parity-smoke.cmd` (human-run, GPU-gated; deterministic output files, curated `.md` manifests / structured JSON metadata).
 4. **Helper scripts** - `wrap-table.py` (hidden-tag wrapping),
    `regen_perf_table.py` (canonical README perf-table regenerator), and
    `perf_diff.py` (release-to-release perf JSON comparison summary).
@@ -51,6 +51,25 @@ captures to `release\v<version>\` (or `release\vCurrent\` when staging):
 - `status.txt` - written **only on full success** (`PASS`). The runner deletes any stale `status.txt` at run start. Missing `status.txt` or a non-zero runner exit means the run failed or is incomplete.
 
 Never run it as a blocking foreground command (tool timeouts will kill it).
+
+## Running Silk CLI parity smoke (human-run, GPU-gated)
+
+Captures end-to-end NivaraInference CLI mode-gated Silk parity smoke evidence (issue #1834).
+Synthetic cases run without checkpoints; real-checkpoint cases require local `samples\data\*`
+checkpoints and are skipped by the test when absent.
+
+```powershell
+cmd /c release\silk-cli-parity-smoke.cmd Current
+```
+
+Writes to `release\vCurrent\` (or `release\v<version>\`):
+
+- `silk-cli-parity-smoke.trx` - NUnit TRX (test pass/fail/skip).
+- `silk-cli-parity-smoke.log` - console capture (gitignored by `*.log`).
+- `silk-cli-parity-smoke.json` - structured per-case metadata (model/mode/device/precision/flags/command/result/device/driver/runtime/commit).
+
+This is device-specific evidence, not universal release certification. Promote `vCurrent` artifacts
+to `release\vX.Y.Z\` before release.
 
 ## Runner smoke check (Windows)
 
