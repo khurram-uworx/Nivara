@@ -104,12 +104,16 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     double profileOProjMs;
     double profileAttentionOProjMs;
     double profileMlpMs;
+    double profileMlpGateUpMs;
+    double profileMlpDownMs;
     double profileFinalNormLmHeadMs;
     double profileArgmaxMs;
     int profileQkvKernelDispatches;
     int profileQkvFusedPathCalls;
     int profileQkvFallbackPathCalls;
     int profileQkvRotaryDispatches;
+    int profileMlpGateUpDispatches;
+    int profileMlpDownDispatches;
 
     /// <summary>Enables per-phase decode profiling. When true, each profiled decode token records
     /// wall-clock phase timings with <see cref="SilkRuntime.Finish"/> boundaries and accumulates
@@ -130,12 +134,16 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         profileOProjMs = 0;
         profileAttentionOProjMs = 0;
         profileMlpMs = 0;
+        profileMlpGateUpMs = 0;
+        profileMlpDownMs = 0;
         profileFinalNormLmHeadMs = 0;
         profileArgmaxMs = 0;
         profileQkvKernelDispatches = 0;
         profileQkvFusedPathCalls = 0;
         profileQkvFallbackPathCalls = 0;
         profileQkvRotaryDispatches = 0;
+        profileMlpGateUpDispatches = 0;
+        profileMlpDownDispatches = 0;
     }
 
     /// <summary>Returns the accumulated decode profiling snapshot.</summary>
@@ -154,12 +162,23 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     {
         AttentionMs = profileAttentionMs,
         OProjMs = profileOProjMs,
+        MlpGateUpMs = profileMlpGateUpMs,
+        MlpDownMs = profileMlpDownMs,
+        MlpGateUpKernelDispatches = profileMlpGateUpDispatches,
+        MlpDownKernelDispatches = profileMlpDownDispatches,
     };
 
     internal string GetQkvDispatchSummary()
     {
         if (profileTokens == 0) return "QKV dispatches/token: n/a (no profiled tokens)";
         return $"QKV dispatches/token: kernels={(double)profileQkvKernelDispatches / profileTokens:F2} (fused-rope layers/token={(double)profileQkvFusedPathCalls / profileTokens:F2}, fallback layers/token={(double)profileQkvFallbackPathCalls / profileTokens:F2}, rotary dispatches/token={(double)profileQkvRotaryDispatches / profileTokens:F2}; Q+K+V GEMV work is inside fused/fallback kernel dispatches; Q/K RoPE is fused in fused path, separate in fallback)";
+    }
+
+    internal string GetMlpDispatchSummary()
+    {
+        if (profileTokens == 0) return "MLP dispatches/token: n/a (no profiled tokens)";
+        int total = profileMlpGateUpDispatches + profileMlpDownDispatches;
+        return $"MLP dispatches/token: kernels={(double)total / profileTokens:F2} (gate+up dispatches/token={(double)profileMlpGateUpDispatches / profileTokens:F2}, down dispatches/token={(double)profileMlpDownDispatches / profileTokens:F2}; gate+up is fused RMSNorm+GEMV+SwiGLU, down is GEMV+residual add)";
     }
 
     bool disposed;
@@ -924,15 +943,36 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             {
                 if (w.GateLora is not null || w.UpLora is not null || w.DownLora is not null)
                     throw new NotSupportedException("GGUF quantized decode LoRA path is not supported yet.");
+                int mlpGateUpDispatchBefore = profile ? runtime.KernelDispatchCount : 0;
                 RmsNormGemvSwiGluQuant(x.Handle, w.PostNormW, w.Wgate, w.Wup, mlp.Handle, hiddenDim, intermediateDim, eps, w.WgateType, w.WupType);
+                double gateUpMs = 0;
+                if (profile)
+                {
+                    runtime.Finish();
+                    gateUpMs = sw!.Elapsed.TotalMilliseconds;
+                    profileMlpGateUpMs += gateUpMs;
+                    profileMlpGateUpDispatches += runtime.KernelDispatchCount - mlpGateUpDispatchBefore;
+                    sw.Restart();
+                }
+
+                int mlpDownDispatchBefore = profile ? runtime.KernelDispatchCount : 0;
                 GemmGemvAddQuant(mlp.Handle, w.Wdown, x.Handle, x.Handle, intermediateDim, hiddenDim, w.WdownType);
+                if (profile)
+                {
+                    runtime.Finish();
+                    double downMs = sw!.Elapsed.TotalMilliseconds;
+                    profileMlpDownMs += downMs;
+                    profileMlpDownDispatches += runtime.KernelDispatchCount - mlpDownDispatchBefore;
+                    profileMlpMs += gateUpMs + downMs;
+                    sw.Restart();
+                }
             }
             else
             {
                 MlpBlock(x.Handle, w.PostNormW, w.Wgate, w.WgateScale, w.GateLora, w.Wup, w.WupScale, w.UpLora, w.Wdown, w.WdownScale, w.DownLora,
                     x.Handle, x.Handle, hiddenDim, intermediateDim, eps);
+                if (profile) { runtime.Finish(); profileMlpMs += sw!.Elapsed.TotalMilliseconds; sw.Restart(); }
             }
-            if (profile) { runtime.Finish(); profileMlpMs += sw!.Elapsed.TotalMilliseconds; sw.Restart(); }
         }
 
         logitsBuf = runtime.Ensure(logitsBuf, vocabSize);

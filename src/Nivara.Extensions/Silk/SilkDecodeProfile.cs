@@ -27,6 +27,18 @@ public readonly record struct SilkDecodeProfile(
     /// <summary>O-projection GEMV milliseconds (sub-bucket of <see cref="AttentionOProjMs"/>).</summary>
     public double OProjMs { get; init; }
 
+    /// <summary>MLP gate/up (RMSNorm+GEMV+SwiGLU) decode milliseconds (sub-bucket of <see cref="MlpMs"/>).</summary>
+    public double MlpGateUpMs { get; init; }
+
+    /// <summary>MLP down-projection+residual GEMV milliseconds (sub-bucket of <see cref="MlpMs"/>).</summary>
+    public double MlpDownMs { get; init; }
+
+    /// <summary>Kernel dispatches attributed to the MLP gate/up sub-phase.</summary>
+    public int MlpGateUpKernelDispatches { get; init; }
+
+    /// <summary>Kernel dispatches attributed to the MLP down-projection sub-phase.</summary>
+    public int MlpDownKernelDispatches { get; init; }
+
     /// <summary>Total profiled phase milliseconds.</summary>
     public double TotalMs => EmbedMs + QkvMs + RotaryMs + CacheCopyMs + AttentionOProjMs + MlpMs + FinalNormLmHeadMs + ArgmaxMs;
 
