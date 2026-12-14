@@ -296,14 +296,24 @@ Nivara can import (and export) LoRA adapters stored as a GGUF file using the Lla
 (`blk.{L}.attn_q.weight.lora_{a|b}`, `k`/`v`/`o`/`gate`/`up`/`down`) through
 `Nivara.AI.GgufLoraAdapterIO`.
 
-**Supported tensor dtypes (`GgufLoraWeightDType`):**
+**Supported tensor dtypes (closed set):** The supported LoRA adapter tensor dtype set is intentionally
+closed at `Q4_0` + `Q8_0` plus float types. LoRA adapter tensors are small (`rank × dim`), so
+quantizing them buys little in file size/load time but costs fidelity; upstream `convert_lora_to_gguf.py`
+defaults to F16/BF16 and only exposes `q8_0`/`q4_0` as `--outtype` choices. K-quants/IQ-quants are
+therefore not supported and not planned for LoRA adapters.
 
-- `Float32` (default), `Float16`, `BFloat16` - the same lossless/lossy behaviour as PEFT export.
-- `Q4_0` and `Q8_0` - GGUF-native block quantization with a 32-element block and an fp16 block scale
-  (18 bytes/block for Q4_0, 34 bytes/block for Q8_0). These are lossy: import dequantizes blocks to
-  float32 in the canonical artifact, and export quantizes float32 weights with the ggml reference
-  quantizers, so a save/load cycle only round-trips exactly when the source values are representable
-  in the format.
+| GGML type (id) | Block layout | Status | Notes |
+|---|---|---:|---|
+| `F32` (0) | 1 element, 4 bytes | supported | Default / lossless. |
+| `F16` (1) | 1 element, 2 bytes | supported | Same lossy/lossless behaviour as PEFT export. |
+| `BF16` (30) | 1 element, 2 bytes | supported | Same lossy/lossless behaviour as PEFT export. |
+| `Q4_0` (2) | 32 elements, 18 bytes (fp16 scale + 16 packed bytes) | supported | Lossy; dequantized to float32 on import, ggml reference quantizer on export. |
+| `Q8_0` (8) | 32 elements, 34 bytes (fp16 scale + 32 int8 bytes) | supported | Lossy; dequantized to float32 on import, ggml reference quantizer on export. |
+| `Q4_1`, `Q5_0`, `Q5_1`, `Q8_1` (3,6,7,9) | legacy block formats | not supported | Re-export/convert the adapter as `q8_0`/`q4_0` or float (F16/F32/BF16). |
+| `Q2_K`–`Q6_K`, `Q8_K` (10–15) and IQ/TQ quants | K-quant / importance-matrix super-blocks | not supported, not planned | Large decode surface for a small payload; re-export/convert the adapter as `q8_0`/`q4_0` or float. |
+| `Q4_0_4_4`, `Q4_0_4_8`, `Q4_0_8_8`, `IQ4_NL_*_*` (repacked) | CPU-interleaved runtime packing | not supported (not a storage type) | These are ggml SIMD runtime packing of an unpacked type, not distinct GGUF storage types; use the unpacked storage type (e.g. `Q4_0`) / re-export as `q8_0`/`q4_0` or float. |
+| Any other / unknown type id | n/a | not supported | Fail-fast with an actionable conversion hint. |
+
 - **fp16 block-scale underflow (ggml-compatible):** Q4_0/Q8_0 store the per-block scale as fp16. If a
   non-zero block's scale rounds to fp16 zero (tiny LoRA deltas / very small per-block max), export stores
   scale `0` and that block decodes as zeros — same as ggml. `GgufLoraAdapterIO.Save(..., onWarning: ...)`
@@ -329,8 +339,10 @@ Nivara can import (and export) LoRA adapters stored as a GGUF file using the Lla
 
 - Only 2D q/k/v/o/gate/up/down LoRA tensor pairs. Token-embedding, norm, unknown, or unpaired tensors are
   rejected (no silent partial load).
-- Other quantized types (`Q4_1`, `Q5_*`, `Q8_1`, K-quants, IQ-quants, ...) are rejected with a message
-  naming the type and the supported set.
+- Unsupported tensor dtypes are rejected with the type name/id and an actionable next step (repacked
+  runtime layouts point to the unpacked storage type; K-quants/IQ-quants are reported as not planned for
+  LoRA adapters and suggest re-export as `q8_0`/`q4_0` or float; other quantized types suggest
+  re-export/conversion to a supported type).
 - Missing/invalid metadata, rank or shape mismatches, and truncated/out-of-bounds tensor payloads are
   rejected.
 
