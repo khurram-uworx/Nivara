@@ -141,6 +141,20 @@ DistilBERT modes (`train`/`eval`/`predict`) support `f32` (default) and `bf16`. 
 
 This matrix is the single source of truth for `NivaraFineTuning` CLI precision support. It is enforced by `tests/Nivara.Tests/FineTuning/FineTuningCliArgumentTests.cs` and the guards in `samples/NivaraFineTuning/Program.cs`; when behavior changes, update **this matrix and those tests together**.
 
+**Conventions**
+- `OK` = accepted by the CLI and dispatched to the corresponding precision path (where implemented).
+- `reject (...)` = rejected before model load with a clear message (no silent widen/fallback).
+- `native` = checkpoint dtype kept with F32 compute. For qwen/smollm ft-* this means BF16 storage + F32 compute (recommended; default for ft-lora/ft-eval).
+- `bf16` is accepted as an alias of `native` for qwen/smollm ft-* (same BF16 storage + F32 compute shape).
+- `f32` = full float32 weights + F32 compute.
+- `ft-generate` does not load a model; precision is accepted but has no effect.
+
+**Special cases (must read)**
+- **SmolLM/Qwen fp16 unsupported.** `--precision fp16` is rejected for qwen/smollm ft-* modes (CPU and Silk).
+- **Silk ft-* is native-only.** `--silk` ft-lora/ft-eval uses the native BF16-storage/F32-compute device path; `--precision f32` is rejected on Silk (no silent widen/fallback). Use `native` or `bf16`.
+- **Silk ft-lora INT8 (opt-in, explicit).** `--quant-int8` (or env `NIVARA_QUANT_INT8=1`) quantizes frozen base projection weights to INT8 block-32 for the Silk LoRA trainer. Device-dependent: may be slower on some iGPUs (no silent fallback; quantization is recorded in run reports/provenance).
+- **DistilBERT modes** (`train/eval/predict`) support only `f32|bf16` (existing behavior); `native`/`fp16` are rejected.
+
 #### qwen/smollm (LoRA ft)
 
 | Mode | Device | f32 | bf16 | fp16 | native |

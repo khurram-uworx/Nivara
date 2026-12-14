@@ -171,6 +171,9 @@ internal static class DocsCoveragePins
     /// +4 for VDM approachability doc pass on main (GETTING-STARTED MEAI/MEVD on-ramp + DECISION-MODELS
     /// composition bridge) and concurrent local doc edits in the working tree; widened-scope markdown
     /// reference count re-measured at 790.
+    /// +4 for #1835: SILK-PARITY.md references the SilkParityContractGateTests contract gate and
+    /// documents the FineTuning ft-generate/precision contract (gate location, code-side
+    /// SupportMatrix/Program.cs references, and ft-generate inventory row).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 790;
+    internal const int ExpectedDocumentReferenceCount = 794;
 }
