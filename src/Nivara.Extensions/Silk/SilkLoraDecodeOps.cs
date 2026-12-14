@@ -164,7 +164,8 @@ internal static class SilkLoraDecodeOps
         nint flashPartialAccv,
         int loraRank,
         float loraScale,
-        nint loraTmpBuf)
+        nint loraTmpBuf,
+        SilkDecodePhaseTimer? phaseTimer = null)
     {
         if (int8Weights && loraA == 0)
         {
@@ -179,8 +180,10 @@ internal static class SilkLoraDecodeOps
             {
                 SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads, numKvHeads, headDim, scale);
             }
+            phaseTimer?.MarkAttention();
 
             SilkLauncher.GemmGemvAddSubgroupInt8(runtime, contextScratch, wo, woScale, outBuf, residual, qDim, hiddenDim, woNumBlocks);
+            phaseTimer?.MarkOProj();
             return;
         }
 
@@ -192,23 +195,28 @@ internal static class SilkLoraDecodeOps
                     kvLen, numHeads, numKvHeads, headDim, scale,
                     flashDecodeMode, flashDecodeKvChunkSize,
                     flashPartialMx, flashPartialSum, flashPartialAccv);
+                phaseTimer?.MarkAttention();
 
                 if (bf16Weights)
                     SilkLauncher.GemmGemvAddSubgroupBf16(runtime, contextScratch, wo, outBuf, residual, qDim, hiddenDim);
                 else
                     SilkLauncher.GemmGemvAdd(runtime, contextScratch, wo, outBuf, residual, qDim, hiddenDim);
+                phaseTimer?.MarkOProj();
                 return;
             }
 
             if (bf16Weights)
             {
                 SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads, numKvHeads, headDim, scale);
+                phaseTimer?.MarkAttention();
                 SilkLauncher.GemmGemvAddSubgroupBf16(runtime, contextScratch, wo, outBuf, residual, qDim, hiddenDim);
+                phaseTimer?.MarkOProj();
                 return;
             }
 
             SilkLauncher.DecodeGqaAttentionOproj(runtime, q, kCache, vCache, contextScratch, wo, residual, outBuf,
                 kvLen, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale);
+            phaseTimer?.MarkUnsplit();
             return;
         }
 
@@ -226,6 +234,7 @@ internal static class SilkLoraDecodeOps
         {
             SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads, numKvHeads, headDim, scale);
         }
+        phaseTimer?.MarkAttention();
 
         // True single-kernel base+residual+LoRA GEMV fusion (#1546).
         if (loraRank > 0 && loraRank <= SilkKernels.MaxLoraRank)
@@ -236,6 +245,7 @@ internal static class SilkLoraDecodeOps
                 SilkLauncher.GemmGemvAddLoraBf16(runtime, contextScratch, wo, loraA, loraB, outBuf, residual, loraScale, qDim, hiddenDim, loraRank);
             else
                 SilkLauncher.GemmGemvAddLora(runtime, contextScratch, wo, loraA, loraB, outBuf, residual, loraScale, qDim, hiddenDim, loraRank);
+            phaseTimer?.MarkOProj();
             return;
         }
 
@@ -247,6 +257,7 @@ internal static class SilkLoraDecodeOps
             SilkLauncher.GemmGemvAdd(runtime, contextScratch, wo, outBuf, residual, qDim, hiddenDim);
 
         AddLoraDelta(runtime, contextScratch, loraA, loraB, loraRank, loraScale, loraTmpBuf, outBuf, 1, qDim, hiddenDim);
+        phaseTimer?.MarkOProj();
     }
 
     public static void MlpBlock(

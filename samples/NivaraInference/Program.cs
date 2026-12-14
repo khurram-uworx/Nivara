@@ -4411,7 +4411,7 @@ class Program
         return promptIds;
     }
 
-    static void PrintSilkDecodeProfile(Nivara.Silk.SilkDecodeProfile profile)
+    static void PrintSilkDecodeProfile(Nivara.Silk.SilkDecodeProfile profile, string? qkvDispatchSummary = null)
     {
         Console.WriteLine();
         Console.WriteLine("Decode profile (cached decode tokens only, per-phase Finish sync):");
@@ -4425,9 +4425,13 @@ class Program
         PrintProfilePhase("Rotary", profile.RotaryMs, profile.TokenCount);
         PrintProfilePhase("Cache copy", profile.CacheCopyMs, profile.TokenCount);
         PrintProfilePhase("Attention+O proj", profile.AttentionOProjMs, profile.TokenCount);
+        PrintProfilePhase("  Attention", profile.AttentionMs, profile.TokenCount);
+        PrintProfilePhase("  O proj", profile.OProjMs, profile.TokenCount);
         PrintProfilePhase("MLP", profile.MlpMs, profile.TokenCount);
         PrintProfilePhase("Final norm+LM head", profile.FinalNormLmHeadMs, profile.TokenCount);
         PrintProfilePhase("Argmax", profile.ArgmaxMs, profile.TokenCount);
+        if (!string.IsNullOrWhiteSpace(qkvDispatchSummary))
+            Console.WriteLine($"  {qkvDispatchSummary}");
     }
 
     static void PrintProfilePhase(string name, double ms, int tokens)
