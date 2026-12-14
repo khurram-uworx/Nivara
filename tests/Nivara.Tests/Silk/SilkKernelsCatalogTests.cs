@@ -24,6 +24,19 @@ public sealed class SilkKernelsCatalogTests
     }
 
     [Test]
+    public void SubgroupKernelNames_EachName_IsDefinedInSource()
+    {
+        Assert.That(SilkKernels.SubgroupKernelNames, Is.Unique);
+
+        string source = SilkKernels.Source;
+        Assert.Multiple(() =>
+        {
+            foreach (string name in SilkKernels.SubgroupKernelNames)
+                Assert.That(source, Does.Contain($"__kernel void {name}("), name);
+        });
+    }
+
+    [Test]
     public void KernelNames_ModernBertAndLayaPorts_AreInTheCatalog()
     {
         string[] required =

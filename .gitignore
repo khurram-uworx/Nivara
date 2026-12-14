@@ -394,6 +394,11 @@ samples/data/nivarachat/**
 !samples/data/nivarachat/eval/fixture-*.json
 !samples/data/nivarachat/eval/fixture-*.md
 
+# QWEN benchmark/profile outputs — transient. The documented command block in
+# docs/QWEN.md deletes this folder before every run, so figures are carried in the
+# plan/handoff docs and regenerated rather than committed.
+/data/qwen-bench/
+
 # Tracked per-release benchmark evidence (lower-case folder; not build output)
 !/release/
 !/release/**/

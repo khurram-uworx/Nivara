@@ -843,6 +843,11 @@ class Program
                 Console.Error.WriteLine("--gguf is not supported for 'qwen distill' yet (distill expects the safetensors teacher path).");
                 return 1;
             }
+            if (mode == "profile" && !useSilk)
+            {
+                Console.Error.WriteLine("--profile is not supported for GGUF CPU runs yet; add --silk to profile the Silk decode path.");
+                return 1;
+            }
             if (!File.Exists(ggufPath))
             {
                 Console.Error.WriteLine($"GGUF model file not found: '{ggufPath}'.");
@@ -1296,8 +1301,8 @@ class Program
                         }
                         if (mode == "benchmark" || mode == "profile")
                             return plain
-                                ? Qwen.RunPlainBenchmarkSilkFromGguf(ggufPath!, modelDir, text, flashDecodeMode, flashDecodeKvChunkSize)
-                                : Qwen.RunBenchmarkSilkFromGguf(ggufPath!, modelDir, flashDecodeMode, flashDecodeKvChunkSize);
+                                ? Qwen.RunPlainBenchmarkSilkFromGguf(ggufPath!, modelDir, text, flashDecodeMode, flashDecodeKvChunkSize, profile: mode == "profile")
+                                : Qwen.RunBenchmarkSilkFromGguf(ggufPath!, modelDir, flashDecodeMode, flashDecodeKvChunkSize, profile: mode == "profile");
                         if (plain)
                             return Qwen.RunPlainSilkFromGguf(ggufPath!, modelDir, text, flashDecodeMode, flashDecodeKvChunkSize);
                         return Qwen.RunToolsSilkFromGguf(ggufPath!, modelDir, useKvCache: !noKvCache, text, flashDecodeMode, flashDecodeKvChunkSize);

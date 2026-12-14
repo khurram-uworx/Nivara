@@ -17,7 +17,9 @@ namespace Nivara.Tests.Inference;
 /// narrow <c>--precision</c> consumed by the selected run (#586), the strict <c>--simd-widen</c>
 /// scope (#591), the <c>native</c> precision's <c>smollm</c>/<c>qwen</c>/<c>laya</c> scope, and the
 /// <c>--plain</c>/<c>--text</c>/<c>--no-kv-cache</c>/<c>--synthetic-weights</c>
-/// scopes (#580), the real-weights <c>smollm --profile</c> reject (#1647), the <c>--flash-decode</c>/<c>--flash-decode-kv-chunk</c> value/scope/silent-ignore rejects (#1497), the <c>--blas</c>/<c>--threads</c>/<c>--blas-threads</c> rejects (#1119), plus the <c>decision</c> surface (mode allow-list, GPU scope, explicit-precision-rejected-for-HTTP-engines,
+/// scopes (#580), the real-weights <c>smollm --profile</c> reject (#1647), the
+/// <c>qwen --gguf profile</c> reject without <c>--silk</c> (#1843: the GGUF Silk path profiles per
+/// phase, the CPU path has none, so it is rejected rather than silently benchmarked), the <c>--flash-decode</c>/<c>--flash-decode-kv-chunk</c> value/scope/silent-ignore rejects (#1497), the <c>--blas</c>/<c>--threads</c>/<c>--blas-threads</c> rejects (#1119), plus the <c>decision</c> surface (mode allow-list, GPU scope, explicit-precision-rejected-for-HTTP-engines,
 /// and the <c>--url</c>, <c>--model</c>, engine-positional and benchmark scope). The <c>decision</c>
 /// happy path is
 /// deliberately not gated: it needs a live decision-model server. #589 requires each reject to be
@@ -1202,6 +1204,28 @@ public class InferenceCliArgumentTests
         {
             AssertRejected(Run("qwen", "distill", "--gguf", path),
                 "--gguf is not supported for 'qwen distill' yet (distill expects the safetensors teacher path).");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
+    /// Only the Silk GGUF decode path has per-phase profiling. The CPU GGUF path used to accept
+    /// <c>profile</c> and silently run the benchmark instead (#1843), which is the same silent-ignore
+    /// class as the real-weights <c>smollm</c> reject; it now says so.
+    /// </summary>
+    [Test]
+    public void Gguf_CpuProfile_Rejected()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            AssertRejected(Run("qwen", "--gguf", path, "profile"),
+                "--profile is not supported for GGUF CPU runs yet; add --silk");
+            AssertRejected(Run("qwen", "--gguf", path, "--plain", "profile"),
+                "--profile is not supported for GGUF CPU runs yet; add --silk");
         }
         finally
         {
