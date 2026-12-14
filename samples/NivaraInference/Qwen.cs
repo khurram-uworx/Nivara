@@ -1648,9 +1648,12 @@ public static class Qwen
         string ggufPath,
         string modelDir,
         SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
-        int flashDecodeKvChunkSize = 256)
+        int flashDecodeKvChunkSize = 256,
+        bool profile = false)
     {
-        Console.WriteLine("=== Qwen2.5 GGUF: KV-cache decode benchmark -- Silk ===");
+        Console.WriteLine(profile
+            ? "=== Qwen2.5 GGUF: KV-cache decode profile -- Silk ==="
+            : "=== Qwen2.5 GGUF: KV-cache decode benchmark -- Silk ===");
         Console.WriteLine($"FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
         var (ggufConfig, _) = Nivara.AI.GgufQwenModelReader.Load(ggufPath);
         var config = ToLlamaConfig(ggufConfig);
@@ -1666,11 +1669,22 @@ public static class Qwen
             Console.WriteLine("Note: GGUF decode uses native quantized GEMV kernels; prefill uses native quantized GEMM kernels for supported types (Q4_K/Q5_0/Q6_K/Q8_0). Dequantized F32 projection copies are retained as bounded fallback for unsupported types.");
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
+        if (profile)
+        {
+            session.ProfilingEnabled = true;
+            session.ResetDecodeProfile();
+        }
         var ids = GenerateSilk(session, config, promptIds, MaxNewTokens, useKvCache: true);
         sw.Stop();
         double decodeMs = sw.Elapsed.TotalMilliseconds;
         Console.WriteLine($"Generated {ids.Count} tokens in {sw.Elapsed.TotalSeconds:F2}s ({(ids.Count / Math.Max(sw.Elapsed.TotalSeconds, 1e-9)):F2} tok/s)");
         Console.WriteLine($"Assistant: {tokenizer.Decode(ids)}");
+        if (profile)
+        {
+            var decodeProfile = session.GetDecodeProfile();
+            session.ProfilingEnabled = false;
+            PrintSilkDecodeProfile(decodeProfile);
+        }
         return 0;
     }
 
@@ -1679,9 +1693,10 @@ public static class Qwen
         string modelDir,
         string? userText,
         SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
-        int flashDecodeKvChunkSize = 256)
+        int flashDecodeKvChunkSize = 256,
+        bool profile = false)
     {
-        return RunBenchmarkSilkFromGguf(ggufPath, modelDir, flashDecodeMode, flashDecodeKvChunkSize);
+        return RunBenchmarkSilkFromGguf(ggufPath, modelDir, flashDecodeMode, flashDecodeKvChunkSize, profile);
     }
 
     static void CompareLogitsFixture(string logitsPath, float[] csLogits)

@@ -1296,8 +1296,8 @@ class Program
                         }
                         if (mode == "benchmark" || mode == "profile")
                             return plain
-                                ? Qwen.RunPlainBenchmarkSilkFromGguf(ggufPath!, modelDir, text, flashDecodeMode, flashDecodeKvChunkSize)
-                                : Qwen.RunBenchmarkSilkFromGguf(ggufPath!, modelDir, flashDecodeMode, flashDecodeKvChunkSize);
+                                ? Qwen.RunPlainBenchmarkSilkFromGguf(ggufPath!, modelDir, text, flashDecodeMode, flashDecodeKvChunkSize, profile: mode == "profile")
+                                : Qwen.RunBenchmarkSilkFromGguf(ggufPath!, modelDir, flashDecodeMode, flashDecodeKvChunkSize, profile: mode == "profile");
                         if (plain)
                             return Qwen.RunPlainSilkFromGguf(ggufPath!, modelDir, text, flashDecodeMode, flashDecodeKvChunkSize);
                         return Qwen.RunToolsSilkFromGguf(ggufPath!, modelDir, useKvCache: !noKvCache, text, flashDecodeMode, flashDecodeKvChunkSize);
