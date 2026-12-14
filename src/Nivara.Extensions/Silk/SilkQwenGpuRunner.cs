@@ -1448,8 +1448,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     {
         switch (type)
         {
-            case Nivara.AI.GgmlType.Q8_0: SilkLauncher.GemmGemvAddQ8_0(runtime, a, b, c, residual, aCols, bCols); break;
-            case Nivara.AI.GgmlType.Q5_0: SilkLauncher.GemmGemvAddQ5_0(runtime, a, b, c, residual, aCols, bCols); break;
+            case Nivara.AI.GgmlType.Q8_0: SilkLauncher.GemmGemvAddQ8_0Subgroup(runtime, a, b, c, residual, aCols, bCols); break;
+            case Nivara.AI.GgmlType.Q5_0: SilkLauncher.GemmGemvAddQ5_0Subgroup(runtime, a, b, c, residual, aCols, bCols); break;
             case Nivara.AI.GgmlType.Q4_K: SilkLauncher.GemmGemvAddQ4KSubgroup(runtime, a, b, c, residual, aCols, bCols); break;
             case Nivara.AI.GgmlType.Q6_K: SilkLauncher.GemmGemvAddQ6KSubgroup(runtime, a, b, c, residual, aCols, bCols); break;
             case Nivara.AI.GgmlType.F32: SilkLauncher.GemmGemvAdd(runtime, a, b, c, residual, aCols, bCols); break;

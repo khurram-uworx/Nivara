@@ -364,6 +364,8 @@ internal static class SilkKernels
         RmsNormGemvSwiGluQ5_0Subgroup,
         RmsNormGemvQ8_0Subgroup,
         RmsNormGemvQ5_0Subgroup,
+        GemmGemvAddQ8_0Subgroup,
+        GemmGemvAddQ5_0Subgroup,
         GemmGemvAddQ4KSubgroup,
         GemmGemvAddQ6KSubgroup,
     ];
@@ -388,6 +390,8 @@ internal static class SilkKernels
     public const string RmsNormGemvSwiGluQ5_0Subgroup = "rms_norm_gemv_swiglu_q5_0_subgroup";
     public const string RmsNormGemvQ8_0Subgroup = "rms_norm_gemv_q8_0_subgroup";
     public const string RmsNormGemvQ5_0Subgroup = "rms_norm_gemv_q5_0_subgroup";
+    public const string GemmGemvAddQ8_0Subgroup = "gemm_gemv_add_q8_0_subgroup";
+    public const string GemmGemvAddQ5_0Subgroup = "gemm_gemv_add_q5_0_subgroup";
     public const string GemmGemvAddQ4KSubgroup = "gemm_gemv_add_q4_k_subgroup";
     public const string GemmGemvAddQ6KSubgroup = "gemm_gemv_add_q6_k_subgroup";
 
@@ -11031,6 +11035,82 @@ internal static class SilkKernels
                 if (avail > 1u) a1 += av * read_q6_k_block(b, nsb, col + 1u, sb, sb8, sgLocal);
                 if (avail > 2u) a2 += av * read_q6_k_block(b, nsb, col + 2u, sb, sb8, sgLocal);
                 if (avail > 3u) a3 += av * read_q6_k_block(b, nsb, col + 3u, sb, sb8, sgLocal);
+            }
+            a0 = sub_group_reduce_add(a0);
+            a1 = sub_group_reduce_add(a1);
+            a2 = sub_group_reduce_add(a2);
+            a3 = sub_group_reduce_add(a3);
+            if (sgLocal == 0u)
+            {
+                c[col] = a0 + residual[col];
+                if (avail > 1u) c[col + 1u] = a1 + residual[col + 1u];
+                if (avail > 2u) c[col + 2u] = a2 + residual[col + 2u];
+                if (avail > 3u) c[col + 3u] = a3 + residual[col + 3u];
+            }
+        }
+
+        __kernel void gemm_gemv_add_q8_0_subgroup(
+            __global const float* a,
+            __global const uchar* b,
+            __global float* c,
+            __global const float* residual,
+            const uint aCols,
+            const uint bCols)
+        {
+            uint sgSize = get_sub_group_size();
+            uint sgLocal = get_sub_group_local_id();
+            uint col = (get_group_id(0) * (GEMVLANES / sgSize) + (get_local_id(0) / sgSize)) * BLOCK;
+            if (col >= bCols) return;
+
+            uint nblk = aCols >> 5;
+            uint avail = bCols - col;
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+            for (uint blk = 0; blk < nblk; ++blk)
+            {
+                uint k = (blk << 5) + sgLocal;
+                float av = a[k];
+                a0 += av * read_q8_0_block(b, nblk, col, blk, sgLocal);
+                if (avail > 1u) a1 += av * read_q8_0_block(b, nblk, col + 1u, blk, sgLocal);
+                if (avail > 2u) a2 += av * read_q8_0_block(b, nblk, col + 2u, blk, sgLocal);
+                if (avail > 3u) a3 += av * read_q8_0_block(b, nblk, col + 3u, blk, sgLocal);
+            }
+            a0 = sub_group_reduce_add(a0);
+            a1 = sub_group_reduce_add(a1);
+            a2 = sub_group_reduce_add(a2);
+            a3 = sub_group_reduce_add(a3);
+            if (sgLocal == 0u)
+            {
+                c[col] = a0 + residual[col];
+                if (avail > 1u) c[col + 1u] = a1 + residual[col + 1u];
+                if (avail > 2u) c[col + 2u] = a2 + residual[col + 2u];
+                if (avail > 3u) c[col + 3u] = a3 + residual[col + 3u];
+            }
+        }
+
+        __kernel void gemm_gemv_add_q5_0_subgroup(
+            __global const float* a,
+            __global const uchar* b,
+            __global float* c,
+            __global const float* residual,
+            const uint aCols,
+            const uint bCols)
+        {
+            uint sgSize = get_sub_group_size();
+            uint sgLocal = get_sub_group_local_id();
+            uint col = (get_group_id(0) * (GEMVLANES / sgSize) + (get_local_id(0) / sgSize)) * BLOCK;
+            if (col >= bCols) return;
+
+            uint nblk = aCols >> 5;
+            uint avail = bCols - col;
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+            for (uint blk = 0; blk < nblk; ++blk)
+            {
+                uint k = (blk << 5) + sgLocal;
+                float av = a[k];
+                a0 += av * read_q5_0_block(b, nblk, col, blk, sgLocal);
+                if (avail > 1u) a1 += av * read_q5_0_block(b, nblk, col + 1u, blk, sgLocal);
+                if (avail > 2u) a2 += av * read_q5_0_block(b, nblk, col + 2u, blk, sgLocal);
+                if (avail > 3u) a3 += av * read_q5_0_block(b, nblk, col + 3u, blk, sgLocal);
             }
             a0 = sub_group_reduce_add(a0);
             a1 = sub_group_reduce_add(a1);

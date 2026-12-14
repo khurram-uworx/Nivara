@@ -3293,6 +3293,29 @@ internal static class SilkLauncher
         runtime.Run(SilkKernels.GemmGemvAddQ8_0, [(nuint)SilkKernels.GemvGlobalCols(bCols)], [(nuint)SilkKernels.GemvGroupSize]);
     }
 
+    /// <summary>Capability-gated variant of <see cref="GemmGemvAddQ8_0"/> using a K-split subgroup
+    /// per BLOCK output columns (#1877). Falls back when subgroups are unavailable or the
+    /// reduction length is not a whole number of 32-element Q8_0 blocks.</summary>
+    public static void GemmGemvAddQ8_0Subgroup(
+        SilkRuntime runtime, nint a, nint b, nint c, nint residual, int aCols, int bCols)
+    {
+        if ((aCols & 31) != 0 || !runtime.SupportsSubgroups || !runtime.HasKernel(SilkKernels.GemmGemvAddQ8_0Subgroup))
+        {
+            GemmGemvAddQ8_0(runtime, a, b, c, residual, aCols, bCols);
+            return;
+        }
+        runtime.SetBuffer(SilkKernels.GemmGemvAddQ8_0Subgroup, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddQ8_0Subgroup, 1, b);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddQ8_0Subgroup, 2, c);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddQ8_0Subgroup, 3, residual);
+        runtime.SetUInt32(SilkKernels.GemmGemvAddQ8_0Subgroup, 4, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmGemvAddQ8_0Subgroup, 5, (uint)bCols);
+        runtime.Run(
+            SilkKernels.GemmGemvAddQ8_0Subgroup,
+            [(nuint)SilkKernels.GemvKSplitGlobalCols(bCols)],
+            [(nuint)SilkKernels.GemvGroupSize]);
+    }
+
     public static void RmsNormGemvSwiGluQ8_0(SilkRuntime runtime, nint x, nint gamma, nint wGate, nint wUp, nint outInter, int aCols, int interCols, float eps)
     {
         runtime.SetBuffer(SilkKernels.RmsNormGemvSwiGluQ8_0, 0, x);
@@ -3425,6 +3448,29 @@ internal static class SilkLauncher
         runtime.SetUInt32(SilkKernels.GemmGemvAddQ5_0, 4, (uint)aCols);
         runtime.SetUInt32(SilkKernels.GemmGemvAddQ5_0, 5, (uint)bCols);
         runtime.Run(SilkKernels.GemmGemvAddQ5_0, [(nuint)SilkKernels.GemvGlobalCols(bCols)], [(nuint)SilkKernels.GemvGroupSize]);
+    }
+
+    /// <summary>Capability-gated variant of <see cref="GemmGemvAddQ5_0"/> using a K-split subgroup
+    /// per BLOCK output columns (#1877). Falls back when subgroups are unavailable or the
+    /// reduction length is not a whole number of 32-element Q5_0 blocks.</summary>
+    public static void GemmGemvAddQ5_0Subgroup(
+        SilkRuntime runtime, nint a, nint b, nint c, nint residual, int aCols, int bCols)
+    {
+        if ((aCols & 31) != 0 || !runtime.SupportsSubgroups || !runtime.HasKernel(SilkKernels.GemmGemvAddQ5_0Subgroup))
+        {
+            GemmGemvAddQ5_0(runtime, a, b, c, residual, aCols, bCols);
+            return;
+        }
+        runtime.SetBuffer(SilkKernels.GemmGemvAddQ5_0Subgroup, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddQ5_0Subgroup, 1, b);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddQ5_0Subgroup, 2, c);
+        runtime.SetBuffer(SilkKernels.GemmGemvAddQ5_0Subgroup, 3, residual);
+        runtime.SetUInt32(SilkKernels.GemmGemvAddQ5_0Subgroup, 4, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmGemvAddQ5_0Subgroup, 5, (uint)bCols);
+        runtime.Run(
+            SilkKernels.GemmGemvAddQ5_0Subgroup,
+            [(nuint)SilkKernels.GemvKSplitGlobalCols(bCols)],
+            [(nuint)SilkKernels.GemvGroupSize]);
     }
 
     public static void RmsNormGemvSwiGluQ5_0(SilkRuntime runtime, nint x, nint gamma, nint wGate, nint wUp, nint outInter, int aCols, int interCols, float eps)

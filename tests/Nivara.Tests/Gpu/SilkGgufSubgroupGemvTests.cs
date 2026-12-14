@@ -225,6 +225,119 @@ public sealed class SilkGgufSubgroupGemvTests
         }
     }
 
+    [Test]
+    public void GemmGemvAddQ8_0Subgroup_MatchesBaseAndReference()
+    {
+        using var silk = Device();
+        const int aCols = 128;
+        const int bCols = 17;
+
+        byte[] w = EncodeQ8_0(bCols, aCols);
+        float[] a = Randoms(aCols, 0x18770001);
+        float[] residual = Randoms(bCols, 0x18770002);
+
+        float[] refW = Decode(w, GgmlType.Q8_0, bCols, aCols);
+        float[] expected = ReferenceGemvAdd(a, refW, residual, aCols, bCols);
+
+        nint ab = silk.Allocate(aCols);
+        nint rb = silk.Allocate(bCols);
+        nint wb = UploadBytes(silk, w);
+        nint baseOut = silk.Allocate(bCols);
+        nint subOut = silk.Allocate(bCols);
+        try
+        {
+            silk.Upload(ab, a);
+            silk.Upload(rb, residual);
+            SilkLauncher.GemmGemvAddQ8_0(silk, ab, wb, baseOut, rb, aCols, bCols);
+            SilkLauncher.GemmGemvAddQ8_0Subgroup(silk, ab, wb, subOut, rb, aCols, bCols);
+
+            float[] baseC = silk.Download(baseOut, bCols);
+            float[] subC = silk.Download(subOut, bCols);
+
+            AssertClose(baseC, expected, 5e-3f, "base");
+            AssertClose(subC, expected, 5e-3f, "subgroup");
+            AssertClose(subC, baseC, 1e-4f, "subgroup-vs-base");
+        }
+        finally
+        {
+            foreach (nint b in new[] { ab, rb, wb, baseOut, subOut }) silk.Release(b);
+        }
+    }
+
+    [Test]
+    public void GemmGemvAddQ5_0Subgroup_MatchesBaseAndReference()
+    {
+        using var silk = Device();
+        const int aCols = 128;
+        const int bCols = 19;
+
+        byte[] w = EncodeQ5_0(bCols, aCols, 0x18770003);
+        float[] a = Randoms(aCols, 0x18770004);
+        float[] residual = Randoms(bCols, 0x18770005);
+
+        float[] refW = Decode(w, GgmlType.Q5_0, bCols, aCols);
+        float[] expected = ReferenceGemvAdd(a, refW, residual, aCols, bCols);
+
+        nint ab = silk.Allocate(aCols);
+        nint rb = silk.Allocate(bCols);
+        nint wb = UploadBytes(silk, w);
+        nint baseOut = silk.Allocate(bCols);
+        nint subOut = silk.Allocate(bCols);
+        try
+        {
+            silk.Upload(ab, a);
+            silk.Upload(rb, residual);
+            SilkLauncher.GemmGemvAddQ5_0(silk, ab, wb, baseOut, rb, aCols, bCols);
+            SilkLauncher.GemmGemvAddQ5_0Subgroup(silk, ab, wb, subOut, rb, aCols, bCols);
+
+            float[] baseC = silk.Download(baseOut, bCols);
+            float[] subC = silk.Download(subOut, bCols);
+
+            AssertClose(baseC, expected, 5e-3f, "base");
+            AssertClose(subC, expected, 5e-3f, "subgroup");
+            AssertClose(subC, baseC, 1e-4f, "subgroup-vs-base");
+        }
+        finally
+        {
+            foreach (nint b in new[] { ab, rb, wb, baseOut, subOut }) silk.Release(b);
+        }
+    }
+
+    [Test]
+    public void GemmGemvAddQ8_0Subgroup_UnalignedReduction_FallsBackToBase()
+    {
+        using var silk = Device();
+        const int aCols = 100;
+        const int bCols = 9;
+
+        float[] a = Randoms(aCols, 0x18770006);
+        float[] residual = Randoms(bCols, 0x18770007);
+        float[] w = Randoms(bCols * aCols, 0x18770008);
+
+        nint ab = silk.Allocate(aCols);
+        nint rb = silk.Allocate(bCols);
+        nint wb = silk.Allocate(bCols * aCols);
+        nint baseOut = silk.Allocate(bCols);
+        nint subOut = silk.Allocate(bCols);
+        try
+        {
+            silk.Upload(ab, a);
+            silk.Upload(rb, residual);
+            silk.Upload(wb, w);
+            SilkLauncher.GemmGemvAddQ8_0(silk, ab, wb, baseOut, rb, aCols, bCols);
+            SilkLauncher.GemmGemvAddQ8_0Subgroup(silk, ab, wb, subOut, rb, aCols, bCols);
+
+            float[] baseC = silk.Download(baseOut, bCols);
+            float[] subC = silk.Download(subOut, bCols);
+            for (int i = 0; i < bCols; i++)
+                Assert.That(subC[i], Is.EqualTo(baseC[i]), $"col[{i}]");
+        }
+        finally
+        {
+            foreach (nint b in new[] { ab, rb, wb, baseOut, subOut }) silk.Release(b);
+        }
+    }
+
     /// <summary>The subgroup geometry assumes a 32-element block per lane, so an unaligned
     /// reduction length must route to the base kernel. Comparing against the base launcher pins
     /// that: the fallback is the same kernel, so the output is bit-identical.</summary>
@@ -447,6 +560,8 @@ public sealed class SilkGgufSubgroupGemvTests
         Assert.That(silk.HasKernel(SilkKernels.RmsNormGemvSwiGluQ5_0Subgroup), Is.False);
         Assert.That(silk.HasKernel(SilkKernels.RmsNormGemvQ8_0Subgroup), Is.False);
         Assert.That(silk.HasKernel(SilkKernels.RmsNormGemvQ5_0Subgroup), Is.False);
+        Assert.That(silk.HasKernel(SilkKernels.GemmGemvAddQ8_0Subgroup), Is.False);
+        Assert.That(silk.HasKernel(SilkKernels.GemmGemvAddQ5_0Subgroup), Is.False);
         Assert.That(silk.HasKernel(SilkKernels.GemmGemvAddQ4KSubgroup), Is.False);
         Assert.That(silk.HasKernel(SilkKernels.GemmGemvAddQ6KSubgroup), Is.False);
     }
