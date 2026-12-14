@@ -40,22 +40,22 @@ dotnet run --project samples/NivaraClassifier -c Release -- --command train --si
 
 Expected: exit 0, finite loss/metrics/prediction. Not a CPU↔Silk numeric parity claim.
 
-## Canonical metadata (fill when a run is captured)
+## Canonical metadata (captured run)
 
 | Field | Value |
 |---|---|
 | Matrix row / claim | GPU text classifiers (conv/linear/token), inference + training-adjacent; F32-only; best-effort (no release claim) |
-| Evidence type | NUnit GPU component parity tests + optional human-run demo smoke (not parity gate) |
-| Command / filter | See commands above |
-| Date / commit / branch | NOT CAPTURED IN THIS PR |
-| Environment (OS/.NET/GPU/OpenCL driver-runtime) | NOT CAPTURED IN THIS PR |
+| Evidence type | NUnit GPU component parity tests (automated, GPU-gated) + optional human-run demo smoke (not parity gate; not run) |
+| Command / filter | `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~GpuTextConvClassifierTests|FullyQualifiedName~GpuTextLinearClassifierTests|FullyQualifiedName~GpuTokenClassifierTests" --logger "trx;LogFileName=gpu-text-classifiers.trx" --results-directory release/vCurrent/silk-parity-evidences/gpu-text-classifiers` |
+| Date / commit / branch | 2026-12-14T05:20:30Z / `4eb4ad7edf16e4c8c8cb600131c1b809185e5979` / `iceman/1837` |
+| Environment (OS/.NET/GPU/OpenCL driver-runtime) | Windows 10.0.26300 / .NET 11.0.101 / Intel(R) Graphics / driver 32.0.101.8991 (2026-08-24) |
 | Model/checkpoint provenance | N/A (synthetic/random weights in tests; demo sample data; no real checkpoint contract) |
-| Config | F32 only; batch/seq/epochs as per test or command |
-| Artifacts | NOT CAPTURED IN THIS PR (expected: TRX/log under `release/vCurrent/silk-parity-evidences/gpu-text-classifiers/` when captured) |
-| Result | NOT CAPTURED IN THIS PR |
-| Limits | Device-specific; not universal certification; no bf16/fp16/native/narrow; no end-to-end CLI parity gate (not applicable); no release-certified claim |
+| Config | F32 only; test-defined batch/seq/epochs (see test sources) |
+| Artifacts | `release/vCurrent/silk-parity-evidences/gpu-text-classifiers/gpu-text-classifiers.trx`, `release/vCurrent/silk-parity-evidences/gpu-text-classifiers/gpu-text-classifiers.log` |
+| Result | **PASS** — 17 passed, 0 failed, 0 skipped, 3 s (Nivara.Tests.dll net11.0) |
+| Limits | Device-specific; not universal certification; no bf16/fp16/native/narrow; no end-to-end CLI parity gate (not applicable); no release-certified claim. NivaraClassifier demo smoke not run in this capture. |
 
 ## Notes
 
-- No device/driver artifact was captured in this PR. This manifest standardizes the artifact location/metadata for future captures.
-- Do not upgrade SILK-PARITY status to "Supported (release claim)" without captured device/driver/runtime metadata + passing evidence artifacts.
+- Captured run is local device evidence only (not CI, not a release claim).
+- Do not upgrade SILK-PARITY status to "Supported (release claim)" without release-scope evidence/bundle and explicit claim boundary.

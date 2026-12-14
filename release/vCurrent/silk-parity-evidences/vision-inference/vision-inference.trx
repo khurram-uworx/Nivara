@@ -1,0 +1,40 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="a94b2fb2-de99-49fc-813e-fcc0eb8f6220" name="khurram@THINKPAD 2026-12-14 10:20:20" runUser="THINKPAD\khurram" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-14T10:20:20.2042164+05:00" queuing="2026-12-14T10:20:20.2042168+05:00" start="2026-12-14T10:20:17.1465121+05:00" finish="2026-12-14T10:20:20.2118540+05:00" />
+  <TestSettings name="default" id="b50a0bbf-4558-4c27-95a9-56e828f3ccbd">
+    <Deployment runDeploymentRoot="khurram_THINKPAD_2026-12-14_10_20_20" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="e4d37661-7fc3-4d1d-a061-01e1b406e823" testId="c7fc76aa-7d67-2767-7ef4-f12401dac39d" testName="ResNet18_RealCheckpoint_SilkEndToEnd_LoadsAndProducesDeterministicLogits" computerName="THINKPAD" duration="00:00:00.4752900" startTime="2026-12-14T10:20:19.5237741+05:00" endTime="2026-12-14T10:20:19.9990631+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e4d37661-7fc3-4d1d-a061-01e1b406e823">
+      <Output>
+        <StdOut>resnet18 Silk end-to-end: classes=1000, argmax=807, logit=10.3021212</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="95ba5284-d42d-4e6b-8b1d-e53808901f70" testId="720feaf4-924a-3200-02d8-81e1f8992cf4" testName="MobileNetV2_RealCheckpoint_SilkEndToEnd_LoadsAndProducesDeterministicLogits" computerName="THINKPAD" duration="00:00:00.8164080" startTime="2026-12-14T10:20:18.7045941+05:00" endTime="2026-12-14T10:20:19.5208009+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="95ba5284-d42d-4e6b-8b1d-e53808901f70">
+      <Output>
+        <StdOut>mobilenet_v2 Silk end-to-end: classes=1001, argmax=609, logit=8.41620445</StdOut>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="MobileNetV2_RealCheckpoint_SilkEndToEnd_LoadsAndProducesDeterministicLogits" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="720feaf4-924a-3200-02d8-81e1f8992cf4">
+      <Execution id="95ba5284-d42d-4e6b-8b1d-e53808901f70" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionRealCheckpointEndToEndTests" name="MobileNetV2_RealCheckpoint_SilkEndToEnd_LoadsAndProducesDeterministicLogits" />
+    </UnitTest>
+    <UnitTest name="ResNet18_RealCheckpoint_SilkEndToEnd_LoadsAndProducesDeterministicLogits" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="c7fc76aa-7d67-2767-7ef4-f12401dac39d">
+      <Execution id="e4d37661-7fc3-4d1d-a061-01e1b406e823" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionRealCheckpointEndToEndTests" name="ResNet18_RealCheckpoint_SilkEndToEnd_LoadsAndProducesDeterministicLogits" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="c7fc76aa-7d67-2767-7ef4-f12401dac39d" executionId="e4d37661-7fc3-4d1d-a061-01e1b406e823" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="720feaf4-924a-3200-02d8-81e1f8992cf4" executionId="95ba5284-d42d-4e6b-8b1d-e53808901f70" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="2" executed="2" passed="2" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+  </ResultSummary>
+</TestRun>
