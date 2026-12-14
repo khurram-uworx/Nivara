@@ -32,6 +32,7 @@ Short, scenario-oriented guide to the public Silk/OpenCL surface in `Nivara.Exte
 | ModernBERT head training | `SilkModernBertHeadTrainer` | Best-effort/documented limits; see matrix. |
 | Laya head training | `SilkLayaHeadTrainer` | Best-effort/documented limits; see matrix/DECISION-MODELS. |
 | TinyShakespeare training | `SilkTinyShakespeareTrainer` | F32 demo scope; best-effort/documented limits. |
+| Incident grouped aggregation (analytics pilot) | `SilkAnalytics.GroupedHashReduce` (`Nivara.Silk`, static, requires `SilkRuntime`) | Silk-specific acceleration surface (not a CPU-parity API target). Caller selects CPU vs Silk (e.g. `NivaraIncident --silk`); no silent CPU fallback and no same-name CPU API in `Nivara.Silk`. F32, grouped-hash-reduce only (fixed max groups); fails loudly when OpenCL unavailable. Other `SilkAnalytics` methods (rolling mean/min/max, grouped multistat) are staged public kernels with parity/cost-gate tests, not sample-wired/release-claimed. |
 
 When in doubt, prefer the public session/seam/trainer type documented for the model and verify the parity-matrix row before making a release claim.
 
@@ -60,6 +61,7 @@ Use [SILK-PARITY.md](SILK-PARITY.md) as the authoritative list. Common intention
 - **Qwen/SmolLM precision:** fp16 rejected for Qwen/SmolLM Silk paths where documented (Half range/precision); distill requires widened F32; native/bf16 behavior is model/path-specific (see QWEN/SMOLLM/SILK-PARITY).
 - **LoRA on Silk:** Qwen/SmolLM adapter bundle consumption is supported in documented paths; merge-on-Silk is not supported and errors clearly. Release-certified real-checkpoint parity is not blanket-claimed beyond recorded evidence.
 - **Training parity:** non-LoRA trainers have explicit best-effort/documented-limits decisions in SILK-PARITY; do not claim release certification without evidence bundle.
+- **`SilkAnalytics` grouped aggregation (incident pilot):** `SilkAnalytics.GroupedHashReduce` is a Silk-specific acceleration surface (best-effort / documented limits), not a CPU-parity public API. It requires `SilkRuntime`/OpenCL and fails loudly when unavailable; there is no silent CPU fallback and no same-name CPU API in `Nivara.Silk`. The NivaraIncident sample owns the CPU reference path and selects Silk only via `--silk`. Other `SilkAnalytics` methods are staged public kernels with parity/cost-gate tests, not sample-wired/release-claimed.
 
 
 ## 10. What the path is, and what is in it

@@ -16,8 +16,10 @@ internal static class DocsCoveragePins
     /// samples/NivaraInference/ModernBert.cs::CompareGpu as a diagnostic compare path.
     /// +1 for #1694: EMBEDDINGS.md VectorData integration cites
     /// src/Nivara.Extensions/AI/NivaraVectorDataExtensions.cs::UpsertEmbeddingFrameAsync().
+    /// +2 for #1838: SILK-PARITY.md grouped-hash-reduce contract decision cites
+    /// samples/Nivara.Samples/Incident/Analysis.cs::AnalyzeGroupedAggregation (CPU equivalent anchor + evidence).
     /// </summary>
-    internal const int ExpectedCitationCount = 130;
+    internal const int ExpectedCitationCount = 132;
 
     /// <summary>
     /// Count of documents carrying at least one citation. Pinned deliberately.
@@ -50,8 +52,10 @@ internal static class DocsCoveragePins
     /// samples/NivaraInference/ModernBert.cs::CompareGpu.
     /// +1 for #1694: EMBEDDINGS.md VectorData integration code citation for
     /// src/Nivara.Extensions/AI/NivaraVectorDataExtensions.cs::UpsertEmbeddingFrameAsync().
+    /// +2 for #1838: SILK-PARITY.md grouped-hash-reduce contract decision code citations for
+    /// samples/Nivara.Samples/Incident/Analysis.cs::AnalyzeGroupedAggregation (CPU equivalent anchor + evidence).
     /// </summary>
-    internal const int ExpectedCodeCitationCount = 61;
+    internal const int ExpectedCodeCitationCount = 63;
 
     /// <summary>
     /// <c>docs/…md</c> references discovered across the widened scope. Pinned deliberately.
