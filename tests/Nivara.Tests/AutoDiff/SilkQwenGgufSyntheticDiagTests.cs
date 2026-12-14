@@ -56,6 +56,115 @@ public sealed class SilkQwenGgufSyntheticDiagTests
         }
     }
 
+    [Test]
+    [Category("Gpu")]
+    public void Q4K_SyntheticDecode_DeviceArgmax_MatchesFullLogitsArgmax()
+    {
+        SilkRuntime? runtime;
+        try { runtime = new SilkRuntime(enableQueueProfiling: false); }
+        catch (Exception ex) { Assert.Ignore($"OpenCL/Silk runtime unavailable: {ex.Message}"); return; }
+
+        using (runtime)
+        {
+            const int hidden = 256;
+            const int inter = 256;
+            const int heads = 4;
+            const int kvHeads = 2;
+            const int vocab = 32;
+            const int layers = 1;
+
+            var config = new QwenSilkConfig
+            {
+                VocabSize = vocab,
+                HiddenSize = hidden,
+                IntermediateSize = inter,
+                NumAttentionHeads = heads,
+                NumKeyValueHeads = kvHeads,
+                NumHiddenLayers = layers,
+                MaxPositionEmbeddings = 128,
+                RmsNormEps = 1e-6f,
+                RopeTheta = 10000f
+            };
+
+            int[] prompt = [1, 3, 5, 7, 9, 11, 13, 15];
+            using var logitsRunner = new SilkQwenGpuRunner(runtime, config, BuildTinyGgufTensorMap(hidden, inter, heads, kvHeads, vocab, layers), "synthetic", SilkWeightQuantization.Q4K);
+            using var argmaxRunner = new SilkQwenGpuRunner(runtime, config, BuildTinyGgufTensorMap(hidden, inter, heads, kvHeads, vocab, layers), "synthetic", SilkWeightQuantization.Q4K);
+
+            int seedLogits = logitsRunner.ForwardPrefillArgmax(prompt);
+            int seedArgmax = argmaxRunner.ForwardPrefillArgmax(prompt);
+            Assert.That(seedArgmax, Is.EqualTo(seedLogits), "prefill argmax must match on identical state");
+
+            var logits = logitsRunner.ForwardCached(seedLogits, prompt.Length);
+            int expected = 0;
+            for (int i = 1; i < logits.Length; i++)
+                if (logits[i] > logits[expected]) expected = i;
+
+            int actual = argmaxRunner.ForwardCachedArgmax(seedArgmax, prompt.Length);
+            Assert.That(actual, Is.EqualTo(expected), "device argmax must equal the argmax of the full logits vector");
+        }
+    }
+
+    [Test]
+    [Category("Gpu")]
+    public void Q4K_SyntheticDecode_Profiling_AttributesEveryPhase()
+    {
+        SilkRuntime? runtime;
+        try { runtime = new SilkRuntime(enableQueueProfiling: false); }
+        catch (Exception ex) { Assert.Ignore($"OpenCL/Silk runtime unavailable: {ex.Message}"); return; }
+
+        using (runtime)
+        {
+            const int hidden = 256;
+            const int inter = 256;
+            const int heads = 4;
+            const int kvHeads = 2;
+            const int vocab = 32;
+            const int layers = 1;
+
+            var config = new QwenSilkConfig
+            {
+                VocabSize = vocab,
+                HiddenSize = hidden,
+                IntermediateSize = inter,
+                NumAttentionHeads = heads,
+                NumKeyValueHeads = kvHeads,
+                NumHiddenLayers = layers,
+                MaxPositionEmbeddings = 128,
+                RmsNormEps = 1e-6f,
+                RopeTheta = 10000f
+            };
+
+            using var runner = new SilkQwenGpuRunner(runtime, config, BuildTinyGgufTensorMap(hidden, inter, heads, kvHeads, vocab, layers), "synthetic", SilkWeightQuantization.Q4K);
+            int[] prompt = [1, 3, 5, 7, 9, 11, 13, 15];
+            int tok = runner.ForwardPrefillArgmax(prompt);
+
+            runner.ProfilingEnabled = true;
+            runner.ResetDecodeProfile();
+            const int decodeTokens = 4;
+            for (int i = 0; i < decodeTokens; i++)
+                tok = runner.ForwardCachedArgmax(tok, prompt.Length + i);
+            var profile = runner.GetDecodeProfile();
+            runner.ProfilingEnabled = false;
+
+            Assert.That(profile.TokenCount, Is.EqualTo(decodeTokens));
+            Assert.That(profile.KernelDispatches, Is.GreaterThan(0));
+            Assert.That(profile.QueueCopies, Is.GreaterThan(0));
+            Assert.That(profile.DispatchesPerToken, Is.GreaterThan(0));
+            Assert.That(profile.MsPerToken, Is.GreaterThan(0));
+            Assert.That(profile.EmbedMs, Is.GreaterThanOrEqualTo(0));
+            Assert.That(profile.QkvMs, Is.GreaterThanOrEqualTo(0));
+            Assert.That(profile.RotaryMs, Is.GreaterThanOrEqualTo(0));
+            Assert.That(profile.CacheCopyMs, Is.GreaterThanOrEqualTo(0));
+            Assert.That(profile.AttentionOProjMs, Is.GreaterThanOrEqualTo(0));
+            Assert.That(profile.MlpMs, Is.GreaterThanOrEqualTo(0));
+            Assert.That(profile.FinalNormLmHeadMs, Is.GreaterThanOrEqualTo(0));
+            Assert.That(profile.ArgmaxMs, Is.GreaterThanOrEqualTo(0));
+            Assert.That(profile.TotalMs, Is.EqualTo(
+                profile.EmbedMs + profile.QkvMs + profile.RotaryMs + profile.CacheCopyMs +
+                profile.AttentionOProjMs + profile.MlpMs + profile.FinalNormLmHeadMs + profile.ArgmaxMs));
+        }
+    }
+
     static string GgufToHfName(string ggufName)
     {
         if (ggufName == "token_embd.weight") return "model.embed_tokens.weight";
