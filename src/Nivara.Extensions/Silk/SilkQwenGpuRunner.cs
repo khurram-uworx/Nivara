@@ -750,13 +750,34 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     /// </summary>
     public int ForwardCachedArgmax(int tokenId, int position)
     {
-        if (q4kWeights)
+        bool profile = ProfilingEnabled;
+        Stopwatch? sw = profile ? Stopwatch.StartNew() : null;
+        int d0 = profile ? runtime.KernelDispatchCount : 0;
+        int c0 = profile ? runtime.QueueCopyCount : 0;
+
+        DecodeCachedCore(tokenId, position, sw);
+
+        int argmax = ArgMaxDevice(logitsBuf.Handle, vocabSize);
+        if (profile) { runtime.Finish(); profileArgmaxMs += sw!.Elapsed.TotalMilliseconds; }
+
+        if (profile)
         {
-            var logits = ForwardCached(tokenId, position);
-            int best = 0; float bestV = logits[0];
-            for (int i = 1; i < logits.Length; i++) if (logits[i] > bestV) { bestV = logits[i]; best = i; }
-            return best;
+            profileTokens++;
+            profileDispatches += runtime.KernelDispatchCount - d0;
+            profileCopies += runtime.QueueCopyCount - c0;
         }
+
+        return argmax;
+    }
+
+    /// <summary>
+    /// Shared cached-decode body for <see cref="ForwardCached"/> and
+    /// <see cref="ForwardCachedArgmax"/>. Runs the layer stack and the final norm + LM head,
+    /// writing the full logit vector into <see cref="logitsBuf"/>. Phase timings are recorded only
+    /// when <paramref name="sw"/> is non-null (i.e. <see cref="ProfilingEnabled"/> is true).
+    /// </summary>
+    void DecodeCachedCore(int tokenId, int position, Stopwatch? sw)
+    {
         if (position < 0) throw new ArgumentOutOfRangeException(nameof(position));
         if (position + 1 > seqCap) throw new ArgumentOutOfRangeException(nameof(position));
 
@@ -773,10 +794,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         runtime.Upload(idsBuf.Handle, tokenIdHost.AsSpan(0, 1));
         runtime.Upload(posIdsBuf.Handle, posIdHost.AsSpan(0, 1));
 
-        bool profile = ProfilingEnabled;
-        Stopwatch? sw = profile ? Stopwatch.StartNew() : null;
-        int d0 = profile ? runtime.KernelDispatchCount : 0;
-        int c0 = profile ? runtime.QueueCopyCount : 0;
+        bool profile = sw is not null;
 
         GatherTokEmb(tokEmb, idsBuf.Handle, x.Handle, hiddenDim, hiddenDim);
         if (profile) { runtime.Finish(); profileEmbedMs += sw!.Elapsed.TotalMilliseconds; sw.Restart(); }
@@ -786,25 +804,48 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             LayerWeights w = layers[li];
 
             EnsureRopeTables(position + 1);
-            bool fusedRope = TryRmsNormGemvQkvRope(x.Handle, w.InputNormW,
-                [
-                    new(w.Wq, w.QBias, q.Handle, qDim, w.WqScale),
-                    new(w.Wk, w.KBias, k.Handle, kvDim, w.WkScale),
-                    new(w.Wv, w.VBias, v.Handle, kvDim, w.WvScale),
-                ],
-                [w.QLora, w.KLora, w.VLora],
-                hasBias: true, aRows: 1, aCols: hiddenDim, eps: eps,
-                posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, numHeads, numKvHeads, headDim);
-            if (!fusedRope)
+            bool fusedRope;
+            if (q4kWeights)
             {
-                RmsNormGemv(x.Handle, w.InputNormW,
+                fusedRope = TryRmsNormGemvQkvRope(x.Handle, w.InputNormW,
+                    [
+                        new(w.Wq, w.QBias, q.Handle, qDim, 0),
+                        new(w.Wk, w.KBias, k.Handle, kvDim, 0),
+                        new(w.Wv, w.VBias, v.Handle, kvDim, 0),
+                    ],
+                    [w.QLora, w.KLora, w.VLora],
+                    hasBias: true, aRows: 1, aCols: hiddenDim, eps: eps,
+                    posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, numHeads, numKvHeads, headDim,
+                    [w.WqType, w.WkType, w.WvType]);
+                if (!fusedRope)
+                {
+                    RmsNormGemvQuant(x.Handle, w.InputNormW,
+                        [new(w.Wq, w.QBias, q.Handle, qDim, 0), new(w.Wk, w.KBias, k.Handle, kvDim, 0), new(w.Wv, w.VBias, v.Handle, kvDim, 0)],
+                        [w.WqType, w.WkType, w.WvType], hasBias: true, aCols: hiddenDim, eps: eps);
+                }
+            }
+            else
+            {
+                fusedRope = TryRmsNormGemvQkvRope(x.Handle, w.InputNormW,
                     [
                         new(w.Wq, w.QBias, q.Handle, qDim, w.WqScale),
                         new(w.Wk, w.KBias, k.Handle, kvDim, w.WkScale),
                         new(w.Wv, w.VBias, v.Handle, kvDim, w.WvScale),
                     ],
                     [w.QLora, w.KLora, w.VLora],
-                    hasBias: true, aRows: 1, aCols: hiddenDim, eps: eps);
+                    hasBias: true, aRows: 1, aCols: hiddenDim, eps: eps,
+                    posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, numHeads, numKvHeads, headDim);
+                if (!fusedRope)
+                {
+                    RmsNormGemv(x.Handle, w.InputNormW,
+                        [
+                            new(w.Wq, w.QBias, q.Handle, qDim, w.WqScale),
+                            new(w.Wk, w.KBias, k.Handle, kvDim, w.WkScale),
+                            new(w.Wv, w.VBias, v.Handle, kvDim, w.WvScale),
+                        ],
+                        [w.QLora, w.KLora, w.VLora],
+                        hasBias: true, aRows: 1, aCols: hiddenDim, eps: eps);
+                }
             }
             if (profile) { runtime.Finish(); profileQkvMs += sw!.Elapsed.TotalMilliseconds; sw.Restart(); }
 
@@ -817,17 +858,35 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             if (profile) { runtime.Finish(); profileCacheCopyMs += sw!.Elapsed.TotalMilliseconds; sw.Restart(); }
 
             int kvLen = position + 1;
+            lastLayerWoType = w.WoType;
             DecodeOproj(q.Handle, kCache[li], vCache[li], context.Handle,
                 w.Wo, w.WoScale, w.OLora, x.Handle, x.Handle, kvLen, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale);
             if (profile) { runtime.Finish(); profileAttentionOProjMs += sw!.Elapsed.TotalMilliseconds; sw.Restart(); }
 
-            MlpBlock(x.Handle, w.PostNormW, w.Wgate, w.WgateScale, w.GateLora, w.Wup, w.WupScale, w.UpLora, w.Wdown, w.WdownScale, w.DownLora,
-                x.Handle, x.Handle, hiddenDim, intermediateDim, eps);
+            if (q4kWeights)
+            {
+                if (w.GateLora is not null || w.UpLora is not null || w.DownLora is not null)
+                    throw new NotSupportedException("GGUF quantized decode LoRA path is not supported yet.");
+                RmsNormGemvSwiGluQuant(x.Handle, w.PostNormW, w.Wgate, w.Wup, mlp.Handle, hiddenDim, intermediateDim, eps, w.WgateType, w.WupType);
+                GemmGemvAddQuant(mlp.Handle, w.Wdown, x.Handle, x.Handle, intermediateDim, hiddenDim, w.WdownType);
+            }
+            else
+            {
+                MlpBlock(x.Handle, w.PostNormW, w.Wgate, w.WgateScale, w.GateLora, w.Wup, w.WupScale, w.UpLora, w.Wdown, w.WdownScale, w.DownLora,
+                    x.Handle, x.Handle, hiddenDim, intermediateDim, eps);
+            }
             if (profile) { runtime.Finish(); profileMlpMs += sw!.Elapsed.TotalMilliseconds; sw.Restart(); }
         }
 
         logitsBuf = runtime.Ensure(logitsBuf, vocabSize);
-        if (int8Weights)
+        if (q4kWeights)
+        {
+            if (tokEmbQuantBuf != 0)
+                RmsNormLmHeadQuant(x.Handle, finalNormW, tokEmbQuantBuf, logitsBuf.Handle, hiddenDim, vocabSize, eps, tokEmbQuantType);
+            else
+                SilkLauncher.RmsNormLmHead(runtime, x.Handle, finalNormW, tokEmbTransposed, logitsBuf.Handle, 1, hiddenDim, vocabSize, eps);
+        }
+        else if (int8Weights)
         {
             int nbH = (hiddenDim + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
             SilkLauncher.RmsNormLmHeadInt8(runtime, x.Handle, finalNormW, tokEmbInt8, tokEmbInt8Scale, logitsBuf.Handle, hiddenDim, vocabSize, nbH, eps);
@@ -845,18 +904,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         }
         if (profile) { runtime.Finish(); profileFinalNormLmHeadMs += sw!.Elapsed.TotalMilliseconds; sw.Restart(); }
 
-        int argmax = ArgMaxDevice(logitsBuf.Handle, vocabSize);
-        if (profile) { runtime.Finish(); profileArgmaxMs += sw!.Elapsed.TotalMilliseconds; }
-
-        if (profile)
-        {
-            profileTokens++;
-            profileDispatches += runtime.KernelDispatchCount - d0;
-            profileCopies += runtime.QueueCopyCount - c0;
-        }
-
         if (position + 1 > cachedLen) cachedLen = position + 1;
-        return argmax;
     }
 
     int ArgMaxDevice(nint logits, int count)
@@ -1065,130 +1113,21 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     /// <summary>Decodes one token at <paramref name="position"/>, appending to cache, returns logits.</summary>
     public float[] ForwardCached(int tokenId, int position)
     {
-        if (position < 0) throw new ArgumentOutOfRangeException(nameof(position));
-        if (position + 1 > seqCap) throw new ArgumentOutOfRangeException(nameof(position));
+        bool profile = ProfilingEnabled;
+        Stopwatch? sw = profile ? Stopwatch.StartNew() : null;
+        int d0 = profile ? runtime.KernelDispatchCount : 0;
+        int c0 = profile ? runtime.QueueCopyCount : 0;
 
-        EnsureWorkspace(1);
+        DecodeCachedCore(tokenId, position, sw);
 
-        if (posIdHost is null || posIdHost.Length < 1)
-            posIdHost = new int[1];
-        posIdHost[0] = position;
-
-        if (tokenIdHost is null || tokenIdHost.Length < 1)
-            tokenIdHost = new int[1];
-        tokenIdHost[0] = tokenId;
-
-        runtime.Upload(idsBuf.Handle, tokenIdHost.AsSpan(0, 1));
-        runtime.Upload(posIdsBuf.Handle, posIdHost.AsSpan(0, 1));
-
-        // gather embedding -> x (single row)
-        GatherTokEmb(tokEmb, idsBuf.Handle, x.Handle, hiddenDim, hiddenDim);
-
-        for (int li = 0; li < layers.Length; li++)
+        if (profile)
         {
-            LayerWeights w = layers[li];
-
-            EnsureRopeTables(position + 1);
-            bool fusedRope = false;
-            if (q4kWeights)
-            {
-                fusedRope = TryRmsNormGemvQkvRope(x.Handle, w.InputNormW,
-                    [
-                        new(w.Wq, w.QBias, q.Handle, qDim, 0),
-                        new(w.Wk, w.KBias, k.Handle, kvDim, 0),
-                        new(w.Wv, w.VBias, v.Handle, kvDim, 0),
-                    ],
-                    [w.QLora, w.KLora, w.VLora],
-                    hasBias: true, aRows: 1, aCols: hiddenDim, eps: eps,
-                    posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, numHeads, numKvHeads, headDim,
-                    [w.WqType, w.WkType, w.WvType]);
-            }
-            else
-            {
-                fusedRope = TryRmsNormGemvQkvRope(x.Handle, w.InputNormW,
-                    [
-                        new(w.Wq, w.QBias, q.Handle, qDim, w.WqScale),
-                        new(w.Wk, w.KBias, k.Handle, kvDim, w.WkScale),
-                        new(w.Wv, w.VBias, v.Handle, kvDim, w.WvScale),
-                    ],
-                    [w.QLora, w.KLora, w.VLora],
-                    hasBias: true, aRows: 1, aCols: hiddenDim, eps: eps,
-                    posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, numHeads, numKvHeads, headDim);
-            }
-            if (!fusedRope)
-            {
-                if (q4kWeights)
-                {
-                    RmsNormGemvQuant(x.Handle, w.InputNormW, [new(w.Wq, w.QBias, q.Handle, qDim, 0), new(w.Wk, w.KBias, k.Handle, kvDim, 0), new(w.Wv, w.VBias, v.Handle, kvDim, 0)], [w.WqType, w.WkType, w.WvType], hasBias: true, aCols: hiddenDim, eps: eps);
-                }
-                else
-                {
-                    RmsNormGemv(x.Handle, w.InputNormW,
-                        [
-                            new(w.Wq, w.QBias, q.Handle, qDim, w.WqScale),
-                            new(w.Wk, w.KBias, k.Handle, kvDim, w.WkScale),
-                            new(w.Wv, w.VBias, v.Handle, kvDim, w.WvScale),
-                        ],
-                        [w.QLora, w.KLora, w.VLora],
-                        hasBias: true, aRows: 1, aCols: hiddenDim, eps: eps);
-                }
-                SilkLauncher.RotaryQk(runtime, q.Handle, k.Handle, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, 1, numHeads, numKvHeads, headDim, headDim / 2);
-            }
-
-            // append k/v to cache at row position
-            runtime.CopyBuffer(k.Handle, kCache[li], 0, position * kvDim, kvDim);
-            runtime.CopyBuffer(v.Handle, vCache[li], 0, position * kvDim, kvDim);
-
-            int kvLen = position + 1;
-            lastLayerWoType = w.WoType;
-            DecodeOproj(q.Handle, kCache[li], vCache[li], context.Handle,
-                w.Wo, w.WoScale, w.OLora, x.Handle, x.Handle, kvLen, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale);
-
-            if (q4kWeights)
-            {
-                if (w.GateLora is not null || w.UpLora is not null || w.DownLora is not null)
-                    throw new NotSupportedException("GGUF quantized decode LoRA path is not supported yet.");
-                // norm + gate/up SwiGLU -> mlp
-                RmsNormGemvSwiGluQuant(x.Handle, w.PostNormW, w.Wgate, w.Wup, mlp.Handle, hiddenDim, intermediateDim, eps, w.WgateType, w.WupType);
-                // down proj + residual -> x
-                GemmGemvAddQuant(mlp.Handle, w.Wdown, x.Handle, x.Handle, intermediateDim, hiddenDim, w.WdownType);
-            }
-            else
-            {
-                MlpBlock(x.Handle, w.PostNormW, w.Wgate, w.WgateScale, w.GateLora, w.Wup, w.WupScale, w.UpLora, w.Wdown, w.WdownScale, w.DownLora,
-                    x.Handle, x.Handle, hiddenDim, intermediateDim, eps);
-            }
+            profileTokens++;
+            profileDispatches += runtime.KernelDispatchCount - d0;
+            profileCopies += runtime.QueueCopyCount - c0;
         }
 
-        nint logitsBuf = runtime.Allocate(vocabSize);
-        if (q4kWeights)
-        {
-            if (tokEmbQuantBuf != 0)
-                RmsNormLmHeadQuant(x.Handle, finalNormW, tokEmbQuantBuf, logitsBuf, hiddenDim, vocabSize, eps, tokEmbQuantType);
-            else
-                SilkLauncher.RmsNormLmHead(runtime, x.Handle, finalNormW, tokEmbTransposed, logitsBuf, 1, hiddenDim, vocabSize, eps);
-        }
-        else if (int8Weights)
-        {
-            int nbH = (hiddenDim + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
-            SilkLauncher.RmsNormLmHeadInt8(runtime, x.Handle, finalNormW, tokEmbInt8, tokEmbInt8Scale, logitsBuf, hiddenDim, vocabSize, nbH, eps);
-        }
-        else if (int4Weights)
-        {
-            int nbH = (hiddenDim + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
-            SilkLauncher.RmsNormLmHeadInt4(runtime, x.Handle, finalNormW, tokEmbInt4, tokEmbInt4Scale, logitsBuf, hiddenDim, vocabSize, nbH, eps);
-        }
-        else
-        {
-            RmsNormGemv(x.Handle, finalNormW,
-                [new(tokEmbTransposed, 0, logitsBuf, vocabSize)],
-                hasBias: false, aRows: 1, aCols: hiddenDim, eps: eps);
-        }
-        var logits = runtime.Download(logitsBuf, vocabSize);
-        runtime.Release(logitsBuf);
-
-        if (position + 1 > cachedLen) cachedLen = position + 1;
-        return logits;
+        return runtime.Download(logitsBuf.Handle, vocabSize);
     }
 
     void EnsureWorkspace(int seqLen)
