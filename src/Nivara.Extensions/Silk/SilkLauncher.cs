@@ -4102,4 +4102,22 @@ internal static class SilkLauncher
         // No subgroup INT4 kernel yet; fall back to non-subgroup.
         RmsNormGemvInt4Rope(runtime, x, gamma, slots, hasBias, aRows, aCols, numBlocks, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
     }
+
+    /// <summary>
+    /// Runs the #1889 subgroup broadcast/shuffle semantics probe (32 lanes, local size 32). The
+    /// probe simulates the reverted #1886 pattern: lane 0 supplies a per-block Q5_0 header
+    /// (<paramref name="dVal"/> / <paramref name="qhVal"/>) while other lanes start with poison
+    /// values; outputs record what each lane observed after broadcast/shuffle.
+    /// </summary>
+    public static void SubgroupBroadcastShuffleProbe(SilkRuntime runtime, nint outFloat, nint outUint, float dVal, uint qhVal)
+    {
+        if (!runtime.SupportsSubgroups || !runtime.HasKernel(SilkKernels.SubgroupBroadcastShuffleProbe))
+            throw new NotSupportedException("Subgroup broadcast/shuffle probe requires subgroup support.");
+
+        runtime.SetBuffer(SilkKernels.SubgroupBroadcastShuffleProbe, 0, outFloat);
+        runtime.SetBuffer(SilkKernels.SubgroupBroadcastShuffleProbe, 1, outUint);
+        runtime.SetFloat32(SilkKernels.SubgroupBroadcastShuffleProbe, 2, dVal);
+        runtime.SetUInt32(SilkKernels.SubgroupBroadcastShuffleProbe, 3, qhVal);
+        runtime.Run(SilkKernels.SubgroupBroadcastShuffleProbe, [32], [32]);
+    }
 }
