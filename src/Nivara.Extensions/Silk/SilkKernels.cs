@@ -10730,17 +10730,23 @@ internal static class SilkKernels
             return d * (float)q;
         }
 
-        inline float read_q5_0_block(__global const uchar* w, uint nblk, uint row, uint blk, uint lane)
+        inline float read_q5_0_block_precomp(__global const uchar* w, uint nblk, uint row, uint blk, uint j, uint bit, uint isHiLane)
         {
             uint boff = (row * nblk + blk) * 22u;
             float d = half_from_uchar(w + boff);
             uint qh = (uint)w[boff+2] | ((uint)w[boff+3] << 8) | ((uint)w[boff+4] << 16) | ((uint)w[boff+5] << 24);
-            uint j = lane & 15u;
             uchar packed = w[boff + 6u + j];
-            uint nib = (lane < 16u) ? ((uint)packed & 0x0Fu) : ((uint)packed >> 4);
-            uint bit = (lane < 16u) ? j : (j + 16u);
+            uint nib = isHiLane != 0u ? ((uint)packed >> 4) : ((uint)packed & 0x0Fu);
             uint qv = nib | (((qh >> bit) & 1u) << 4);
             return d * (float)((int)qv - 16);
+        }
+
+        inline float read_q5_0_block(__global const uchar* w, uint nblk, uint row, uint blk, uint lane)
+        {
+            uint j = lane & 15u;
+            uint isHiLane = lane >= 16u ? 1u : 0u;
+            uint bit = isHiLane != 0u ? (j + 16u) : j;
+            return read_q5_0_block_precomp(w, nblk, row, blk, j, bit, isHiLane);
         }
 
         inline float read_q4_k_block(__global const uchar* w, uint nsb, uint row, uint sb, uint sb8, uint lane)
@@ -10839,16 +10845,19 @@ internal static class SilkKernels
             float normScale = gguf_rms_scale(x, aCols, eps, sgLocal, sgSize);
             uint nblk = aCols >> 5;
             uint avail = interCols - col;
+            uint j = sgLocal & 15u;
+            uint isHiLane = sgLocal >= 16u ? 1u : 0u;
+            uint bit = isHiLane != 0u ? (j + 16u) : j;
             float g0=0.0f,u0=0.0f,g1=0.0f,u1=0.0f,g2=0.0f,u2=0.0f,g3=0.0f,u3=0.0f;
             for (uint blk = 0; blk < nblk; ++blk)
             {
                 uint k = (blk << 5) + sgLocal;
                 float av = x[k] * normScale * gamma[k];
-                g0 += av * read_q5_0_block(wGate, nblk, col, blk, sgLocal);
-                u0 += av * read_q5_0_block(wUp, nblk, col, blk, sgLocal);
-                if (avail > 1u) { g1 += av * read_q5_0_block(wGate, nblk, col + 1u, blk, sgLocal); u1 += av * read_q5_0_block(wUp, nblk, col + 1u, blk, sgLocal); }
-                if (avail > 2u) { g2 += av * read_q5_0_block(wGate, nblk, col + 2u, blk, sgLocal); u2 += av * read_q5_0_block(wUp, nblk, col + 2u, blk, sgLocal); }
-                if (avail > 3u) { g3 += av * read_q5_0_block(wGate, nblk, col + 3u, blk, sgLocal); u3 += av * read_q5_0_block(wUp, nblk, col + 3u, blk, sgLocal); }
+                g0 += av * read_q5_0_block_precomp(wGate, nblk, col, blk, j, bit, isHiLane);
+                u0 += av * read_q5_0_block_precomp(wUp, nblk, col, blk, j, bit, isHiLane);
+                if (avail > 1u) { g1 += av * read_q5_0_block_precomp(wGate, nblk, col + 1u, blk, j, bit, isHiLane); u1 += av * read_q5_0_block_precomp(wUp, nblk, col + 1u, blk, j, bit, isHiLane); }
+                if (avail > 2u) { g2 += av * read_q5_0_block_precomp(wGate, nblk, col + 2u, blk, j, bit, isHiLane); u2 += av * read_q5_0_block_precomp(wUp, nblk, col + 2u, blk, j, bit, isHiLane); }
+                if (avail > 3u) { g3 += av * read_q5_0_block_precomp(wGate, nblk, col + 3u, blk, j, bit, isHiLane); u3 += av * read_q5_0_block_precomp(wUp, nblk, col + 3u, blk, j, bit, isHiLane); }
             }
             g0 = sub_group_reduce_add(g0); u0 = sub_group_reduce_add(u0);
             g1 = sub_group_reduce_add(g1); u1 = sub_group_reduce_add(u1);
