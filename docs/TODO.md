@@ -79,4 +79,4 @@ Stage 1 (subgroup K-split GGUF kernels + mixed-type QKV+RoPE kernel) is gated on
 
 ## GitHub issues log
 
-- (create as discovered while executing)
+- [x] #1875 — mixed-type fused QKV+RoPE for GGUF Q4_K_M (Q5_0 Q/K + Q8_0 V); #1825 fusion does not fire on the locked artifact (created while reviewing Stage 0 blast radius)
