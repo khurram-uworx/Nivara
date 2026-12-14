@@ -244,7 +244,7 @@ internal static class SupportMatrix
         sb.AppendLine("- `OK` = accepted by the CLI and dispatched to the corresponding precision path (where implemented).");
         sb.AppendLine("- `reject (...)` = rejected before model load with a clear message (no silent widen/fallback).");
         sb.AppendLine("- `native` = checkpoint/storage dtype retained, compute in F32 where defined: SmolLM keeps BF16 weights with F32 compute (default); Qwen keeps BF16 weights with F32 compute (default); Laya keeps F16 weights with F32 compute (default). `native` is only for those three models (or `decision nivara` in-process, same Laya contract).");
-        sb.AppendLine("- “(default) mode” means no mode token (for vision, a non-mode token may be an image path for the default inference path).");
+        sb.AppendLine("- \"(default) mode\" means no mode token (for vision, a non-mode token may be an image path for the default inference path).");
         sb.AppendLine("- `compare`/`compare_diag` are compare modes where listed. `compare_diag` is F32-only across exposed cases.");
         sb.AppendLine();
         sb.AppendLine("**Special cases (must read)**");
