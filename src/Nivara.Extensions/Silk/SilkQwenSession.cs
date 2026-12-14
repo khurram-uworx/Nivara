@@ -190,6 +190,8 @@ public sealed class SilkQwenSession : IDisposable
     /// <summary>Returns the accumulated cached-decode profiling snapshot.</summary>
     public SilkDecodeProfile GetDecodeProfile() => runner.GetDecodeProfile();
 
+    internal string GetQkvDispatchSummary() => runner.GetQkvDispatchSummary();
+
     /// <summary>
     /// Runs the forward pass.
     /// </summary>

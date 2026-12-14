@@ -40,6 +40,7 @@ public sealed unsafe class SilkRuntime : IDisposable
     int queueCopyCount;
     readonly bool queueProfilingEnabled;
     nint lastKernelEvent;
+    Dictionary<string, int>? kernelDispatchCounts;
 
     /// <summary>Gets device name.</summary>
     public string DeviceName { get; }
@@ -107,7 +108,15 @@ public sealed unsafe class SilkRuntime : IDisposable
     {
         kernelDispatchCount = 0;
         queueCopyCount = 0;
+        kernelDispatchCounts?.Clear();
     }
+
+    internal void BeginKernelDispatchCountCapture() => kernelDispatchCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+
+    internal Dictionary<string, int> SnapshotKernelDispatchCounts()
+        => kernelDispatchCounts is null ? [] : new Dictionary<string, int>(kernelDispatchCounts, StringComparer.Ordinal);
+
+    internal void EndKernelDispatchCountCapture() => kernelDispatchCounts = null;
 
     /// <summary>
     /// Builds the context, the in-process program and every kernel in
@@ -607,6 +616,11 @@ public sealed unsafe class SilkRuntime : IDisposable
             lastKernelEvent = evt;
         }
         kernelDispatchCount++;
+        if (kernelDispatchCounts is not null)
+        {
+            kernelDispatchCounts.TryGetValue(kernelName, out int c);
+            kernelDispatchCounts[kernelName] = c + 1;
+        }
     }
 
     /// <summary>Blocks until every queued command (kernels, copies) on the device queue has

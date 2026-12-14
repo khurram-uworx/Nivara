@@ -561,12 +561,13 @@ public static class Qwen
             session.ResetDecodeProfile();
             var timing = GenerateSilkTimed(session, config, promptIds, MaxNewTokensSynthetic, useKvCache: true);
             var profile = session.GetDecodeProfile();
+            string qkvSummary = session.GetQkvDispatchSummary();
             session.ProfilingEnabled = false;
 
             long totalMs = timing.PrefillMs + timing.DecodeMs;
             double decodeTokS = timing.DecodeMs > 0 ? timing.Ids.Count * 1000.0 / timing.DecodeMs : 0;
             Console.WriteLine($"Profiled run (per-phase Finish sync, attribution only): {decodeTokS:F2} tok/s, {1000.0 / Math.Max(0.001, decodeTokS):F2} ms/token decode, {totalMs} ms total ({timing.Ids.Count} tokens, prefill {timing.PrefillMs} ms, decode {timing.DecodeMs} ms)");
-            PrintSilkDecodeProfile(profile);
+            PrintSilkDecodeProfile(profile, qkvSummary);
             return 0;
         }
     }
@@ -579,7 +580,7 @@ public static class Qwen
         return promptIds;
     }
 
-    static void PrintSilkDecodeProfile(Nivara.Silk.SilkDecodeProfile profile)
+    static void PrintSilkDecodeProfile(Nivara.Silk.SilkDecodeProfile profile, string? qkvDispatchSummary = null)
     {
         Console.WriteLine();
         Console.WriteLine("Decode profile (cached decode tokens only, per-phase Finish sync):");
@@ -598,6 +599,8 @@ public static class Qwen
         PrintProfilePhase("MLP", profile.MlpMs, profile.TokenCount);
         PrintProfilePhase("Final norm+LM head", profile.FinalNormLmHeadMs, profile.TokenCount);
         PrintProfilePhase("Argmax", profile.ArgmaxMs, profile.TokenCount);
+        if (!string.IsNullOrWhiteSpace(qkvDispatchSummary))
+            Console.WriteLine($"  {qkvDispatchSummary}");
     }
 
     static void PrintProfilePhase(string name, double ms, int tokens)
@@ -1684,8 +1687,9 @@ public static class Qwen
         if (profile)
         {
             var decodeProfile = session.GetDecodeProfile();
+            string qkvSummary = session.GetQkvDispatchSummary();
             session.ProfilingEnabled = false;
-            PrintSilkDecodeProfile(decodeProfile);
+            PrintSilkDecodeProfile(decodeProfile, qkvSummary);
         }
         return 0;
     }

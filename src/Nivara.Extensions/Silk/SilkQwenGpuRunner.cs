@@ -106,6 +106,10 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     double profileMlpMs;
     double profileFinalNormLmHeadMs;
     double profileArgmaxMs;
+    int profileQkvKernelDispatches;
+    int profileQkvFusedPathCalls;
+    int profileQkvFallbackPathCalls;
+    int profileQkvRotaryDispatches;
 
     /// <summary>Enables per-phase decode profiling. When true, each profiled decode token records
     /// wall-clock phase timings with <see cref="SilkRuntime.Finish"/> boundaries and accumulates
@@ -128,6 +132,10 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         profileMlpMs = 0;
         profileFinalNormLmHeadMs = 0;
         profileArgmaxMs = 0;
+        profileQkvKernelDispatches = 0;
+        profileQkvFusedPathCalls = 0;
+        profileQkvFallbackPathCalls = 0;
+        profileQkvRotaryDispatches = 0;
     }
 
     /// <summary>Returns the accumulated decode profiling snapshot.</summary>
@@ -147,6 +155,12 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         AttentionMs = profileAttentionMs,
         OProjMs = profileOProjMs,
     };
+
+    internal string GetQkvDispatchSummary()
+    {
+        if (profileTokens == 0) return "QKV dispatches/token: n/a (no profiled tokens)";
+        return $"QKV dispatches/token: kernels={(double)profileQkvKernelDispatches / profileTokens:F2} (fused-rope layers/token={(double)profileQkvFusedPathCalls / profileTokens:F2}, fallback layers/token={(double)profileQkvFallbackPathCalls / profileTokens:F2}, rotary dispatches/token={(double)profileQkvRotaryDispatches / profileTokens:F2}; Q+K+V GEMV work is inside fused/fallback kernel dispatches; Q/K RoPE is fused in fused path, separate in fallback)";
+    }
 
     bool disposed;
 
@@ -812,6 +826,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             LayerWeights w = layers[li];
 
             EnsureRopeTables(position + 1);
+            int qkvDispatchBefore = profile ? runtime.KernelDispatchCount : 0;
             bool fusedRope;
             if (q4kWeights)
             {
@@ -855,11 +870,27 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                         hasBias: true, aRows: 1, aCols: hiddenDim, eps: eps);
                 }
             }
-            if (profile) { runtime.Finish(); profileQkvMs += sw!.Elapsed.TotalMilliseconds; sw.Restart(); }
+            if (profile)
+            {
+                runtime.Finish();
+                profileQkvMs += sw!.Elapsed.TotalMilliseconds;
+                sw.Restart();
+                profileQkvKernelDispatches += runtime.KernelDispatchCount - qkvDispatchBefore;
+                if (fusedRope) profileQkvFusedPathCalls++;
+                else profileQkvFallbackPathCalls++;
+            }
 
+            int rotaryDispatchBefore = profile && !fusedRope ? runtime.KernelDispatchCount : 0;
             if (!fusedRope)
                 SilkLauncher.RotaryQk(runtime, q.Handle, k.Handle, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, 1, numHeads, numKvHeads, headDim, headDim / 2);
-            if (profile) { runtime.Finish(); profileRotaryMs += sw!.Elapsed.TotalMilliseconds; sw.Restart(); }
+            if (profile)
+            {
+                runtime.Finish();
+                profileRotaryMs += sw!.Elapsed.TotalMilliseconds;
+                sw.Restart();
+                if (!fusedRope)
+                    profileQkvRotaryDispatches += runtime.KernelDispatchCount - rotaryDispatchBefore;
+            }
 
             runtime.CopyBuffer(k.Handle, kCache[li], 0, position * kvDim, kvDim);
             runtime.CopyBuffer(v.Handle, vCache[li], 0, position * kvDim, kvDim);
@@ -1428,19 +1459,22 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 default: throw new NotSupportedException($"Unsupported GGUF quant type for GEMV: {types[0]}");
             }
         }
-        // Mixed types: run one slot at a time.
+        // Mixed types: group same-type slots to reduce dispatches (e.g. Q5_0/Q5_0/Q8_0 => 2 dispatches).
         for (int i = 0; i < slots.Length; i++)
         {
-            ReadOnlySpan<SilkLauncher.GemvSlot> one = slots.Slice(i, 1);
+            int j = i + 1;
+            while (j < slots.Length && types[j] == types[i]) j++;
+            ReadOnlySpan<SilkLauncher.GemvSlot> group = slots.Slice(i, j - i);
             switch (types[i])
             {
-                case Nivara.AI.GgmlType.Q8_0: SilkLauncher.RmsNormGemvQ8_0Subgroup(runtime, x, gamma, one, hasBias, 1, aCols, eps); break;
-                case Nivara.AI.GgmlType.Q5_0: SilkLauncher.RmsNormGemvQ5_0Subgroup(runtime, x, gamma, one, hasBias, 1, aCols, eps); break;
-                case Nivara.AI.GgmlType.Q4_K: SilkLauncher.RmsNormGemvQ4K(runtime, x, gamma, one, hasBias, 1, aCols, eps); break;
-                case Nivara.AI.GgmlType.Q6_K: SilkLauncher.RmsNormGemvQ6K(runtime, x, gamma, one, hasBias, 1, aCols, eps); break;
-                case Nivara.AI.GgmlType.F32: SilkLauncher.RmsNormGemv(runtime, x, gamma, one, hasBias, 1, aCols, eps); break;
+                case Nivara.AI.GgmlType.Q8_0: SilkLauncher.RmsNormGemvQ8_0Subgroup(runtime, x, gamma, group, hasBias, 1, aCols, eps); break;
+                case Nivara.AI.GgmlType.Q5_0: SilkLauncher.RmsNormGemvQ5_0Subgroup(runtime, x, gamma, group, hasBias, 1, aCols, eps); break;
+                case Nivara.AI.GgmlType.Q4_K: SilkLauncher.RmsNormGemvQ4K(runtime, x, gamma, group, hasBias, 1, aCols, eps); break;
+                case Nivara.AI.GgmlType.Q6_K: SilkLauncher.RmsNormGemvQ6K(runtime, x, gamma, group, hasBias, 1, aCols, eps); break;
+                case Nivara.AI.GgmlType.F32: SilkLauncher.RmsNormGemv(runtime, x, gamma, group, hasBias, 1, aCols, eps); break;
                 default: throw new NotSupportedException($"Unsupported GGUF quant type for GEMV: {types[i]}");
             }
+            i = j - 1;
         }
     }
 
@@ -1559,30 +1593,70 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         {
             if (q4kWeights)
             {
-                // GGUF mixed-quant mode: fuse only when all 3 slots share a supported quant type.
+                // GGUF mixed-quant mode.
                 if (slots.Length != 3 || types.Length != slots.Length) return false;
-                if (types[0] != types[1] || types[1] != types[2]) return false;
-                switch (types[0])
+
+                // Uniform type: fused RMSNorm+GEMV+RoPE (subgroup where available).
+                if (types[0] == types[1] && types[1] == types[2])
                 {
-                    case Nivara.AI.GgmlType.Q8_0:
-                        if (!runtime.HasKernel(SilkKernels.RmsNormGemvQ8_0Rope)) return false;
-                        SilkLauncher.RmsNormGemvQ8_0Rope(runtime, x, gamma, slots, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
-                        return true;
-                    case Nivara.AI.GgmlType.Q5_0:
-                        if (!runtime.HasKernel(SilkKernels.RmsNormGemvQ5_0Rope)) return false;
-                        SilkLauncher.RmsNormGemvQ5_0Rope(runtime, x, gamma, slots, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
-                        return true;
-                    case Nivara.AI.GgmlType.Q4_K:
-                        if (!runtime.HasKernel(SilkKernels.RmsNormGemvQ4KRope)) return false;
-                        SilkLauncher.RmsNormGemvQ4KRope(runtime, x, gamma, slots, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
-                        return true;
-                    case Nivara.AI.GgmlType.Q6_K:
-                        if (!runtime.HasKernel(SilkKernels.RmsNormGemvQ6KRope)) return false;
-                        SilkLauncher.RmsNormGemvQ6KRope(runtime, x, gamma, slots, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
-                        return true;
-                    default:
-                        return false;
+                    switch (types[0])
+                    {
+                        case Nivara.AI.GgmlType.Q8_0:
+                            if (!runtime.HasKernel(SilkKernels.RmsNormGemvQ8_0Rope)) return false;
+                            SilkLauncher.RmsNormGemvQ8_0SubgroupRope(runtime, x, gamma, slots, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+                            return true;
+                        case Nivara.AI.GgmlType.Q5_0:
+                            if (!runtime.HasKernel(SilkKernels.RmsNormGemvQ5_0Rope)) return false;
+                            SilkLauncher.RmsNormGemvQ5_0SubgroupRope(runtime, x, gamma, slots, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+                            return true;
+                        case Nivara.AI.GgmlType.Q4_K:
+                            if (!runtime.HasKernel(SilkKernels.RmsNormGemvQ4KRope)) return false;
+                            SilkLauncher.RmsNormGemvQ4KRope(runtime, x, gamma, slots, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+                            return true;
+                        case Nivara.AI.GgmlType.Q6_K:
+                            if (!runtime.HasKernel(SilkKernels.RmsNormGemvQ6KRope)) return false;
+                            SilkLauncher.RmsNormGemvQ6KRope(runtime, x, gamma, slots, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+                            return true;
+                        default:
+                            return false;
+                    }
                 }
+
+                // Mixed Q/K/V types: fuse Q+K RoPE when Q and K share a supported rope type, then
+                // project V separately. This avoids 3 GEMVs + separate rotary (4 dispatches) for the
+                // common Q5_0/Q5_0/Q8_0 case.
+                if (types[0] == types[1])
+                {
+                    ReadOnlySpan<SilkLauncher.GemvSlot> qk = slots.Slice(0, 2);
+                    ReadOnlySpan<SilkLauncher.GemvSlot> v = slots.Slice(2, 1);
+                    switch (types[0])
+                    {
+                        case Nivara.AI.GgmlType.Q8_0:
+                            if (!runtime.HasKernel(SilkKernels.RmsNormGemvQ8_0Rope)) return false;
+                            SilkLauncher.RmsNormGemvQ8_0SubgroupRope(runtime, x, gamma, qk, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+                            RmsNormGemvQuant(x, gamma, v, types.Slice(2, 1), hasBias, aCols, eps);
+                            return true;
+                        case Nivara.AI.GgmlType.Q5_0:
+                            if (!runtime.HasKernel(SilkKernels.RmsNormGemvQ5_0Rope)) return false;
+                            SilkLauncher.RmsNormGemvQ5_0SubgroupRope(runtime, x, gamma, qk, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+                            RmsNormGemvQuant(x, gamma, v, types.Slice(2, 1), hasBias, aCols, eps);
+                            return true;
+                        case Nivara.AI.GgmlType.Q4_K:
+                            if (!runtime.HasKernel(SilkKernels.RmsNormGemvQ4KRope)) return false;
+                            SilkLauncher.RmsNormGemvQ4KRope(runtime, x, gamma, qk, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+                            RmsNormGemvQuant(x, gamma, v, types.Slice(2, 1), hasBias, aCols, eps);
+                            return true;
+                        case Nivara.AI.GgmlType.Q6_K:
+                            if (!runtime.HasKernel(SilkKernels.RmsNormGemvQ6KRope)) return false;
+                            SilkLauncher.RmsNormGemvQ6KRope(runtime, x, gamma, qk, hasBias, aRows, aCols, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+                            RmsNormGemvQuant(x, gamma, v, types.Slice(2, 1), hasBias, aCols, eps);
+                            return true;
+                        default:
+                            return false;
+                    }
+                }
+
+                return false;
             }
             if (int8Weights)
             {

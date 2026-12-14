@@ -364,6 +364,8 @@ internal static class SilkKernels
         RmsNormGemvSwiGluQ5_0Subgroup,
         RmsNormGemvQ8_0Subgroup,
         RmsNormGemvQ5_0Subgroup,
+        RmsNormGemvQ8_0SubgroupRope,
+        RmsNormGemvQ5_0SubgroupRope,
         GemmGemvAddQ8_0Subgroup,
         GemmGemvAddQ5_0Subgroup,
         GemmGemvAddQ4KSubgroup,
@@ -390,6 +392,8 @@ internal static class SilkKernels
     public const string RmsNormGemvSwiGluQ5_0Subgroup = "rms_norm_gemv_swiglu_q5_0_subgroup";
     public const string RmsNormGemvQ8_0Subgroup = "rms_norm_gemv_q8_0_subgroup";
     public const string RmsNormGemvQ5_0Subgroup = "rms_norm_gemv_q5_0_subgroup";
+    public const string RmsNormGemvQ8_0SubgroupRope = "rms_norm_gemv_q8_0_subgroup_rope";
+    public const string RmsNormGemvQ5_0SubgroupRope = "rms_norm_gemv_q5_0_subgroup_rope";
     public const string GemmGemvAddQ8_0Subgroup = "gemm_gemv_add_q8_0_subgroup";
     public const string GemmGemvAddQ5_0Subgroup = "gemm_gemv_add_q5_0_subgroup";
     public const string GemmGemvAddQ4KSubgroup = "gemm_gemv_add_q4_k_subgroup";
@@ -10964,6 +10968,206 @@ internal static class SilkKernels
             {
                 if (hasBias != 0u) { c[col]=a0+bias[col]; if(avail>1u)c[col+1u]=a1+bias[col+1u]; if(avail>2u)c[col+2u]=a2+bias[col+2u]; if(avail>3u)c[col+3u]=a3+bias[col+3u]; }
                 else { c[col]=a0; if(avail>1u)c[col+1u]=a1; if(avail>2u)c[col+2u]=a2; if(avail>3u)c[col+3u]=a3; }
+            }
+        }
+
+        __kernel void rms_norm_gemv_q8_0_subgroup_rope(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* w0,
+            __global const float* bias0,
+            __global float* out0,
+            __global const uchar* w1,
+            __global const float* bias1,
+            __global float* out1,
+            __global const uchar* w2,
+            __global const float* bias2,
+            __global float* out2,
+            const uint aCols,
+            const uint cols0,
+            const uint cols1,
+            const uint cols2,
+            const uint hasBias,
+            const float eps,
+            __global const int* posIds,
+            __global const float* cosTab,
+            __global const float* sinTab,
+            const uint numHeadsQ,
+            const uint numHeadsK,
+            const uint headDim)
+        {
+            uint sgSize = get_sub_group_size();
+            uint sgLocal = get_sub_group_local_id();
+            uint g = get_group_id(0);
+            uint halfDim = headDim / 2u;
+            uint pairCols0 = (headDim > 0u) ? (numHeadsQ * halfDim) : cols0;
+            uint pairCols1 = (headDim > 0u) ? (numHeadsK * halfDim) : cols1;
+            uint groups0 = (pairCols0 + BLOCK - 1u) / BLOCK;
+            uint groups1 = (pairCols1 + BLOCK - 1u) / BLOCK;
+
+            __global const uchar* b; __global const float* bias; __global float* c;
+            uint slot; uint base; uint bCols;
+            if (g < groups0) { b=w0; bias=bias0; c=out0; slot=0u; base=g*BLOCK; bCols=cols0; }
+            else if (g < groups0 + groups1) { b=w1; bias=bias1; c=out1; slot=1u; base=(g-groups0)*BLOCK; bCols=cols1; }
+            else { b=w2; bias=bias2; c=out2; slot=2u; base=(g-groups0-groups1)*BLOCK; bCols=cols2; }
+
+            float normScale = gguf_rms_scale(x, aCols, eps, sgLocal, sgSize);
+            uint nblk = aCols >> 5;
+            int doRope = (headDim > 0u && slot < 2u) ? 1 : 0;
+
+            if (doRope)
+            {
+                uint pairCount = (slot == 0u) ? (numHeadsQ * halfDim) : (numHeadsK * halfDim);
+                if (base >= pairCount) return;
+                uint avail = pairCount - base;
+                uint h0 = base / halfDim; uint i0 = base - h0 * halfDim; uint ac0 = h0 * headDim + i0; uint uc0 = ac0 + halfDim;
+                uint h1 = (base + 1u) / halfDim; uint i1 = (base + 1u) - h1 * halfDim; uint ac1 = h1 * headDim + i1; uint uc1 = ac1 + halfDim;
+                uint h2 = (base + 2u) / halfDim; uint i2 = (base + 2u) - h2 * halfDim; uint ac2 = h2 * headDim + i2; uint uc2 = ac2 + halfDim;
+                uint h3 = (base + 3u) / halfDim; uint i3 = (base + 3u) - h3 * halfDim; uint ac3 = h3 * headDim + i3; uint uc3 = ac3 + halfDim;
+                float lo0=0.0f,hi0=0.0f,lo1=0.0f,hi1=0.0f,lo2=0.0f,hi2=0.0f,lo3=0.0f,hi3=0.0f;
+                for (uint blk = 0; blk < nblk; ++blk)
+                {
+                    uint k = (blk << 5) + sgLocal;
+                    float av = x[k] * normScale * gamma[k];
+                    lo0 += av * read_q8_0_block(b, nblk, ac0, blk, sgLocal);
+                    hi0 += av * read_q8_0_block(b, nblk, uc0, blk, sgLocal);
+                    if (avail > 1u) { lo1 += av * read_q8_0_block(b, nblk, ac1, blk, sgLocal); hi1 += av * read_q8_0_block(b, nblk, uc1, blk, sgLocal); }
+                    if (avail > 2u) { lo2 += av * read_q8_0_block(b, nblk, ac2, blk, sgLocal); hi2 += av * read_q8_0_block(b, nblk, uc2, blk, sgLocal); }
+                    if (avail > 3u) { lo3 += av * read_q8_0_block(b, nblk, ac3, blk, sgLocal); hi3 += av * read_q8_0_block(b, nblk, uc3, blk, sgLocal); }
+                }
+                lo0 = sub_group_reduce_add(lo0); hi0 = sub_group_reduce_add(hi0);
+                lo1 = sub_group_reduce_add(lo1); hi1 = sub_group_reduce_add(hi1);
+                lo2 = sub_group_reduce_add(lo2); hi2 = sub_group_reduce_add(hi2);
+                lo3 = sub_group_reduce_add(lo3); hi3 = sub_group_reduce_add(hi3);
+                if (sgLocal == 0u)
+                {
+                    if (hasBias != 0u) { lo0 += bias[ac0]; hi0 += bias[uc0]; }
+                    uint t0 = (uint)posIds[0] * halfDim + i0; float cc0 = cosTab[t0]; float ss0 = sinTab[t0];
+                    c[ac0] = lo0 * cc0 - hi0 * ss0; c[uc0] = lo0 * ss0 + hi0 * cc0;
+                    if (avail > 1u) { if (hasBias != 0u) { lo1 += bias[ac1]; hi1 += bias[uc1]; } uint t1=(uint)posIds[0]*halfDim+i1; float cc1=cosTab[t1]; float ss1=sinTab[t1]; c[ac1]=lo1*cc1-hi1*ss1; c[uc1]=lo1*ss1+hi1*cc1; }
+                    if (avail > 2u) { if (hasBias != 0u) { lo2 += bias[ac2]; hi2 += bias[uc2]; } uint t2=(uint)posIds[0]*halfDim+i2; float cc2=cosTab[t2]; float ss2=sinTab[t2]; c[ac2]=lo2*cc2-hi2*ss2; c[uc2]=lo2*ss2+hi2*cc2; }
+                    if (avail > 3u) { if (hasBias != 0u) { lo3 += bias[ac3]; hi3 += bias[uc3]; } uint t3=(uint)posIds[0]*halfDim+i3; float cc3=cosTab[t3]; float ss3=sinTab[t3]; c[ac3]=lo3*cc3-hi3*ss3; c[uc3]=lo3*ss3+hi3*cc3; }
+                }
+                return;
+            }
+
+            if (base >= bCols) return;
+            uint avail2 = bCols - base;
+            float a0=0.0f,a1=0.0f,a2=0.0f,a3=0.0f;
+            for (uint blk = 0; blk < nblk; ++blk)
+            {
+                uint k = (blk << 5) + sgLocal;
+                float av = x[k] * normScale * gamma[k];
+                a0 += av * read_q8_0_block(b, nblk, base, blk, sgLocal);
+                if (avail2 > 1u) a1 += av * read_q8_0_block(b, nblk, base + 1u, blk, sgLocal);
+                if (avail2 > 2u) a2 += av * read_q8_0_block(b, nblk, base + 2u, blk, sgLocal);
+                if (avail2 > 3u) a3 += av * read_q8_0_block(b, nblk, base + 3u, blk, sgLocal);
+            }
+            a0 = sub_group_reduce_add(a0); a1 = sub_group_reduce_add(a1); a2 = sub_group_reduce_add(a2); a3 = sub_group_reduce_add(a3);
+            if (sgLocal == 0u)
+            {
+                if (hasBias != 0u) { c[base]=a0+bias[base]; if(avail2>1u)c[base+1u]=a1+bias[base+1u]; if(avail2>2u)c[base+2u]=a2+bias[base+2u]; if(avail2>3u)c[base+3u]=a3+bias[base+3u]; }
+                else { c[base]=a0; if(avail2>1u)c[base+1u]=a1; if(avail2>2u)c[base+2u]=a2; if(avail2>3u)c[base+3u]=a3; }
+            }
+        }
+
+        __kernel void rms_norm_gemv_q5_0_subgroup_rope(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* w0,
+            __global const float* bias0,
+            __global float* out0,
+            __global const uchar* w1,
+            __global const float* bias1,
+            __global float* out1,
+            __global const uchar* w2,
+            __global const float* bias2,
+            __global float* out2,
+            const uint aCols,
+            const uint cols0,
+            const uint cols1,
+            const uint cols2,
+            const uint hasBias,
+            const float eps,
+            __global const int* posIds,
+            __global const float* cosTab,
+            __global const float* sinTab,
+            const uint numHeadsQ,
+            const uint numHeadsK,
+            const uint headDim)
+        {
+            uint sgSize = get_sub_group_size();
+            uint sgLocal = get_sub_group_local_id();
+            uint g = get_group_id(0);
+            uint halfDim = headDim / 2u;
+            uint pairCols0 = (headDim > 0u) ? (numHeadsQ * halfDim) : cols0;
+            uint pairCols1 = (headDim > 0u) ? (numHeadsK * halfDim) : cols1;
+            uint groups0 = (pairCols0 + BLOCK - 1u) / BLOCK;
+            uint groups1 = (pairCols1 + BLOCK - 1u) / BLOCK;
+
+            __global const uchar* b; __global const float* bias; __global float* c;
+            uint slot; uint base; uint bCols;
+            if (g < groups0) { b=w0; bias=bias0; c=out0; slot=0u; base=g*BLOCK; bCols=cols0; }
+            else if (g < groups0 + groups1) { b=w1; bias=bias1; c=out1; slot=1u; base=(g-groups0)*BLOCK; bCols=cols1; }
+            else { b=w2; bias=bias2; c=out2; slot=2u; base=(g-groups0-groups1)*BLOCK; bCols=cols2; }
+
+            float normScale = gguf_rms_scale(x, aCols, eps, sgLocal, sgSize);
+            uint nblk = aCols >> 5;
+            int doRope = (headDim > 0u && slot < 2u) ? 1 : 0;
+
+            if (doRope)
+            {
+                uint pairCount = (slot == 0u) ? (numHeadsQ * halfDim) : (numHeadsK * halfDim);
+                if (base >= pairCount) return;
+                uint avail = pairCount - base;
+                uint h0 = base / halfDim; uint i0 = base - h0 * halfDim; uint ac0 = h0 * headDim + i0; uint uc0 = ac0 + halfDim;
+                uint h1 = (base + 1u) / halfDim; uint i1 = (base + 1u) - h1 * halfDim; uint ac1 = h1 * headDim + i1; uint uc1 = ac1 + halfDim;
+                uint h2 = (base + 2u) / halfDim; uint i2 = (base + 2u) - h2 * halfDim; uint ac2 = h2 * headDim + i2; uint uc2 = ac2 + halfDim;
+                uint h3 = (base + 3u) / halfDim; uint i3 = (base + 3u) - h3 * halfDim; uint ac3 = h3 * headDim + i3; uint uc3 = ac3 + halfDim;
+                float lo0=0.0f,hi0=0.0f,lo1=0.0f,hi1=0.0f,lo2=0.0f,hi2=0.0f,lo3=0.0f,hi3=0.0f;
+                for (uint blk = 0; blk < nblk; ++blk)
+                {
+                    uint k = (blk << 5) + sgLocal;
+                    float av = x[k] * normScale * gamma[k];
+                    lo0 += av * read_q5_0_block(b, nblk, ac0, blk, sgLocal);
+                    hi0 += av * read_q5_0_block(b, nblk, uc0, blk, sgLocal);
+                    if (avail > 1u) { lo1 += av * read_q5_0_block(b, nblk, ac1, blk, sgLocal); hi1 += av * read_q5_0_block(b, nblk, uc1, blk, sgLocal); }
+                    if (avail > 2u) { lo2 += av * read_q5_0_block(b, nblk, ac2, blk, sgLocal); hi2 += av * read_q5_0_block(b, nblk, uc2, blk, sgLocal); }
+                    if (avail > 3u) { lo3 += av * read_q5_0_block(b, nblk, ac3, blk, sgLocal); hi3 += av * read_q5_0_block(b, nblk, uc3, blk, sgLocal); }
+                }
+                lo0 = sub_group_reduce_add(lo0); hi0 = sub_group_reduce_add(hi0);
+                lo1 = sub_group_reduce_add(lo1); hi1 = sub_group_reduce_add(hi1);
+                lo2 = sub_group_reduce_add(lo2); hi2 = sub_group_reduce_add(hi2);
+                lo3 = sub_group_reduce_add(lo3); hi3 = sub_group_reduce_add(hi3);
+                if (sgLocal == 0u)
+                {
+                    if (hasBias != 0u) { lo0 += bias[ac0]; hi0 += bias[uc0]; }
+                    uint t0 = (uint)posIds[0] * halfDim + i0; float cc0 = cosTab[t0]; float ss0 = sinTab[t0];
+                    c[ac0] = lo0 * cc0 - hi0 * ss0; c[uc0] = lo0 * ss0 + hi0 * cc0;
+                    if (avail > 1u) { if (hasBias != 0u) { lo1 += bias[ac1]; hi1 += bias[uc1]; } uint t1=(uint)posIds[0]*halfDim+i1; float cc1=cosTab[t1]; float ss1=sinTab[t1]; c[ac1]=lo1*cc1-hi1*ss1; c[uc1]=lo1*ss1+hi1*cc1; }
+                    if (avail > 2u) { if (hasBias != 0u) { lo2 += bias[ac2]; hi2 += bias[uc2]; } uint t2=(uint)posIds[0]*halfDim+i2; float cc2=cosTab[t2]; float ss2=sinTab[t2]; c[ac2]=lo2*cc2-hi2*ss2; c[uc2]=lo2*ss2+hi2*cc2; }
+                    if (avail > 3u) { if (hasBias != 0u) { lo3 += bias[ac3]; hi3 += bias[uc3]; } uint t3=(uint)posIds[0]*halfDim+i3; float cc3=cosTab[t3]; float ss3=sinTab[t3]; c[ac3]=lo3*cc3-hi3*ss3; c[uc3]=lo3*ss3+hi3*cc3; }
+                }
+                return;
+            }
+
+            if (base >= bCols) return;
+            uint avail2 = bCols - base;
+            float a0=0.0f,a1=0.0f,a2=0.0f,a3=0.0f;
+            for (uint blk = 0; blk < nblk; ++blk)
+            {
+                uint k = (blk << 5) + sgLocal;
+                float av = x[k] * normScale * gamma[k];
+                a0 += av * read_q5_0_block(b, nblk, base, blk, sgLocal);
+                if (avail2 > 1u) a1 += av * read_q5_0_block(b, nblk, base + 1u, blk, sgLocal);
+                if (avail2 > 2u) a2 += av * read_q5_0_block(b, nblk, base + 2u, blk, sgLocal);
+                if (avail2 > 3u) a3 += av * read_q5_0_block(b, nblk, base + 3u, blk, sgLocal);
+            }
+            a0 = sub_group_reduce_add(a0); a1 = sub_group_reduce_add(a1); a2 = sub_group_reduce_add(a2); a3 = sub_group_reduce_add(a3);
+            if (sgLocal == 0u)
+            {
+                if (hasBias != 0u) { c[base]=a0+bias[base]; if(avail2>1u)c[base+1u]=a1+bias[base+1u]; if(avail2>2u)c[base+2u]=a2+bias[base+2u]; if(avail2>3u)c[base+3u]=a3+bias[base+3u]; }
+                else { c[base]=a0; if(avail2>1u)c[base+1u]=a1; if(avail2>2u)c[base+2u]=a2; if(avail2>3u)c[base+3u]=a3; }
             }
         }
 
