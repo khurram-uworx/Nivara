@@ -419,4 +419,119 @@ public sealed class SilkRmsNormGemvGgufRopeTests
                 silk.Release(b);
         }
     }
+
+    [Test]
+    public void RmsNormGemvMixedQ5Q5Q8Rope_MatchesSeparateQkvAndRotary()
+    {
+        const int numHeadsQ = 2;
+        const int numHeadsK = 1;
+        const int headDim = 8;
+        const int hiddenDim = 32;
+        const int qDim = numHeadsQ * headDim;
+        const int kvDim = numHeadsK * headDim;
+        const int halfDim = headDim / 2;
+        const float eps = 1e-6f;
+        const int pos = 5;
+
+        using var silk = Device();
+
+        float[] x = Randoms(hiddenDim, 0x18750001);
+        float[] gamma = Randoms(hiddenDim, 0x18750002);
+        for (int i = 0; i < gamma.Length; i++) gamma[i] = MathF.Abs(gamma[i]) + 0.1f;
+
+        // Q/K are Q5_0, V is Q8_0 (the real Qwen2.5-0.5B Q4_K_M mixed projection case).
+        float[] wqF = Randoms(qDim * hiddenDim, 0x18750003);
+        float[] wkF = Randoms(kvDim * hiddenDim, 0x18750004);
+        float[] wvF = Randoms(kvDim * hiddenDim, 0x18750005);
+        float[] bq = Randoms(qDim, 0x18750006);
+        float[] bk = Randoms(kvDim, 0x18750007);
+        float[] bv = Randoms(kvDim, 0x18750008);
+
+        byte[] wqQ = EncodeQ5_0(wqF, qDim, hiddenDim);
+        byte[] wkQ = EncodeQ5_0(wkF, kvDim, hiddenDim);
+        byte[] wvQ = EncodeQ8_0(wvF, kvDim, hiddenDim);
+
+        RopeTables(pos + 1, halfDim, 10000f, out float[] cos, out float[] sin);
+        int[] posIds = [pos];
+
+        nint xBuf = silk.Allocate(hiddenDim);
+        nint gammaBuf = silk.Allocate(hiddenDim);
+        nint wqBuf = silk.AllocateBytes((ulong)wqQ.Length);
+        nint wkBuf = silk.AllocateBytes((ulong)wkQ.Length);
+        nint wvBuf = silk.AllocateBytes((ulong)wvQ.Length);
+        nint bqBuf = silk.Allocate(qDim);
+        nint bkBuf = silk.Allocate(kvDim);
+        nint bvBuf = silk.Allocate(kvDim);
+        nint qBuf = silk.Allocate(qDim);
+        nint kBuf = silk.Allocate(kvDim);
+        nint vBuf = silk.Allocate(kvDim);
+        nint qRefBuf = silk.Allocate(qDim);
+        nint kRefBuf = silk.Allocate(kvDim);
+        nint vRefBuf = silk.Allocate(kvDim);
+        nint cosBuf = silk.Allocate(cos.Length);
+        nint sinBuf = silk.Allocate(sin.Length);
+        nint posBuf = silk.Allocate(posIds.Length);
+
+        try
+        {
+            silk.Upload(xBuf, x);
+            silk.Upload(gammaBuf, gamma);
+            silk.Upload(wqBuf, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(wqQ));
+            silk.Upload(wkBuf, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(wkQ));
+            silk.Upload(wvBuf, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(wvQ));
+            silk.Upload(bqBuf, bq);
+            silk.Upload(bkBuf, bk);
+            silk.Upload(bvBuf, bv);
+            silk.Upload(cosBuf, cos);
+            silk.Upload(sinBuf, sin);
+            silk.Upload(posBuf, posIds);
+
+            // Fused mixed composition (mirrors SilkQwenGpuRunner.TryRmsNormGemvQkvRope):
+            // fuse Q+K RoPE, then project V separately. No separate RotaryQk dispatch.
+            silk.BeginKernelDispatchCountCapture();
+            SilkLauncher.RmsNormGemvQ5_0SubgroupRope(silk, xBuf, gammaBuf,
+                [new(wqBuf, bqBuf, qBuf, qDim, 0), new(wkBuf, bkBuf, kBuf, kvDim, 0)],
+                hasBias: true, aRows: 1, aCols: hiddenDim, eps: eps,
+                posBuf, cosBuf, sinBuf, numHeadsQ, numHeadsK, headDim);
+            SilkLauncher.RmsNormGemvQ8_0Subgroup(silk, xBuf, gammaBuf,
+                [new(wvBuf, bvBuf, vBuf, kvDim, 0)],
+                hasBias: true, aRows: 1, aCols: hiddenDim, eps: eps);
+            silk.Finish();
+            var fusedDispatches = silk.SnapshotKernelDispatchCounts();
+            silk.EndKernelDispatchCountCapture();
+
+            // Reference composition: separate RMSNorm+GEMV for Q/K/V, then RotaryQk on Q/K.
+            SilkLauncher.RmsNormGemvQ5_0(silk, xBuf, gammaBuf,
+                [new(wqBuf, bqBuf, qRefBuf, qDim, 0), new(wkBuf, bkBuf, kRefBuf, kvDim, 0)],
+                hasBias: true, aRows: 1, aCols: hiddenDim, eps: eps);
+            SilkLauncher.RmsNormGemvQ8_0(silk, xBuf, gammaBuf,
+                [new(wvBuf, bvBuf, vRefBuf, kvDim, 0)],
+                hasBias: true, aRows: 1, aCols: hiddenDim, eps: eps);
+            SilkLauncher.RotaryQk(silk, qRefBuf, kRefBuf, posBuf, cosBuf, sinBuf, 1, numHeadsQ, numHeadsK, headDim, halfDim);
+            silk.Finish();
+
+            float[] qOut = silk.Download(qBuf, qDim);
+            float[] kOut = silk.Download(kBuf, kvDim);
+            float[] vOut = silk.Download(vBuf, kvDim);
+            float[] qRef = silk.Download(qRefBuf, qDim);
+            float[] kRef = silk.Download(kRefBuf, kvDim);
+            float[] vRef = silk.Download(vRefBuf, kvDim);
+
+            AssertClose(qOut, qRef, "Mixed Q5/Q5/Q8 fused-rope Q");
+            AssertClose(kOut, kRef, "Mixed Q5/Q5/Q8 fused-rope K");
+            AssertClose(vOut, vRef, "Mixed Q5/Q5/Q8 projected V");
+
+            Assert.That(fusedDispatches.ContainsKey(SilkKernels.RotaryQk), Is.False,
+                "Fused mixed QK+RoPE path must not dispatch separate rotary_qk.");
+            int totalDispatches = 0;
+            foreach (int count in fusedDispatches.Values) totalDispatches += count;
+            Assert.That(totalDispatches, Is.EqualTo(2),
+                "Fused mixed path should dispatch one QK rope kernel + one V GEMV kernel.");
+        }
+        finally
+        {
+            foreach (nint b in new[] { xBuf, gammaBuf, wqBuf, wkBuf, wvBuf, bqBuf, bkBuf, bvBuf, qBuf, kBuf, vBuf, qRefBuf, kRefBuf, vRefBuf, cosBuf, sinBuf, posBuf })
+                silk.Release(b);
+        }
+    }
 }
