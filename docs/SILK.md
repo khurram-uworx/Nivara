@@ -963,6 +963,10 @@ root-cause analysis of dispatch/occupancy-bound decode on small Llama-family sha
   - RoPE tables are pre-sized to `seqCap` on first growth so decode no longer reallocates or
     re-uploads one row per token;
   - the logits buffer is reused across tokens instead of Allocate/Release per token.
+  The GGUF Q4_K_M cached-decode path shares this body (`SilkQwenGpuRunner.DecodeCachedCore`), so it
+  also reuses the logits buffer and reduces the argmax on-device (`ArgMaxPartial`) instead of
+  downloading the full vocabulary and scanning it on the host; `ProfilingEnabled` attributes its
+  phases with the same `SilkDecodeProfile` buckets.
   Optional device-side timing is available via the opt-in `SilkRuntime(enableQueueProfiling: true)`
   diagnostic mode (queue created with `CL_QUEUE_PROFILING_ENABLE`); it is diagnostic-only and adds
   overhead, so it is never enabled in the steady-state path.
@@ -973,6 +977,7 @@ dotnet run -c Release --project samples/NivaraInference -- smollm --synthetic-we
 dotnet run -c Release --project samples/NivaraInference -- smollm --synthetic-weights --silk profile
 dotnet run -c Release --project samples/NivaraInference -- qwen --synthetic-weights profile
 dotnet run -c Release --project samples/NivaraInference -- qwen --synthetic-weights --silk profile
+dotnet run -c Release --project samples/NivaraInference -- qwen --gguf <path> --silk profile
 ```
 
 - **#1453 fusion experiment:** Q+K rotary fused into one `rotary_qk` dispatch
