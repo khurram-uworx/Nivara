@@ -574,7 +574,7 @@ public static class GgufLoraAdapterIO
             GgmlType.BF16 => ReadBF16(bytes, elementCount),
             GgmlType.Q4_0 => ReadQ4_0(bytes, elementCount, source, tensorName),
             GgmlType.Q8_0 => ReadQ8_0(bytes, elementCount, source, tensorName),
-            _ => throw new NotSupportedException($"GGUF LoRA adapter '{source}' tensor '{tensorName}' has unsupported type {type}. Supported tensor types: F32, F16, BF16, Q4_0, Q8_0 (no other quantized types).")
+            _ => throw new NotSupportedException(UnsupportedTensorTypeMessage(type, source, tensorName))
         };
     }
 
@@ -595,8 +595,45 @@ public static class GgufLoraAdapterIO
         GgmlType.BF16 => (1, 2),
         GgmlType.Q4_0 => (Q4_0BlockElements, Q4_0BlockBytes),
         GgmlType.Q8_0 => (Q8_0BlockElements, Q8_0BlockBytes),
-        _ => throw new NotSupportedException($"GGUF LoRA adapter '{source}' tensor '{tensorName}' has unsupported type {type}. Supported tensor types: F32, F16, BF16, Q4_0, Q8_0 (no other quantized types).")
+        _ => throw new NotSupportedException(UnsupportedTensorTypeMessage(type, source, tensorName))
     };
+
+    static string UnsupportedTensorTypeMessage(GgmlType type, string source, string tensorName)
+    {
+        var typeLabel = $"{type} ({(uint)type})";
+        const string supported = "Supported storage types: F32, F16, BF16, Q4_0, Q8_0.";
+        const string convert = "Re-export/convert the adapter as q8_0 or q4_0, or use F16/F32/BF16.";
+
+        if (IsRepackedLayoutType(type))
+        {
+            var unpacked = UnpackedLayoutEquivalent(type);
+            return $"GGUF LoRA adapter '{source}' tensor '{tensorName}' has type {typeLabel}, which is a CPU-packed runtime layout, not a storage type. Use {unpacked} storage (re-export/convert the adapter as q8_0 or q4_0, or use F16/F32/BF16). {supported}";
+        }
+
+        if (IsKQuantOrIqQuantType(type))
+        {
+            return $"GGUF LoRA adapter '{source}' tensor '{tensorName}' has unsupported quantized type {typeLabel}. K-quants/IQ-quants are not supported and not planned for LoRA adapters (small rank×dim adapter tensors; quantization buys little and costs fidelity). {convert} {supported}";
+        }
+
+        return $"GGUF LoRA adapter '{source}' tensor '{tensorName}' has unsupported type {typeLabel}. {convert} {supported}";
+    }
+
+    static bool IsRepackedLayoutType(GgmlType type) => type is
+        GgmlType.Q4_0_4_4 or GgmlType.Q4_0_4_8 or GgmlType.Q4_0_8_8 or
+        GgmlType.IQ4_NL_4_4 or GgmlType.IQ4_NL_4_8 or GgmlType.IQ4_NL_8_8;
+
+    static string UnpackedLayoutEquivalent(GgmlType type) => type switch
+    {
+        GgmlType.Q4_0_4_4 or GgmlType.Q4_0_4_8 or GgmlType.Q4_0_8_8 => "Q4_0",
+        GgmlType.IQ4_NL_4_4 or GgmlType.IQ4_NL_4_8 or GgmlType.IQ4_NL_8_8 => "IQ4_NL",
+        _ => "the corresponding unpacked"
+    };
+
+    static bool IsKQuantOrIqQuantType(GgmlType type) => type is
+        GgmlType.Q2_K or GgmlType.Q3_K or GgmlType.Q4_K or GgmlType.Q5_K or GgmlType.Q6_K or GgmlType.Q8_K or
+        GgmlType.IQ2_XXS or GgmlType.IQ2_XS or GgmlType.IQ3_XXS or GgmlType.IQ1_S or GgmlType.IQ4_NL or
+        GgmlType.IQ3_S or GgmlType.IQ2_S or GgmlType.IQ4_XS or GgmlType.IQ1_M or
+        GgmlType.TQ1_0 or GgmlType.TQ2_0;
 
     static float[] ReadQ4_0(byte[] bytes, long elementCount, string source, string tensorName)
     {

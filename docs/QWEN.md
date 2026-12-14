@@ -437,13 +437,15 @@ Notes:
 
 Silk decode can optionally store decode weights as INT8 (`SilkInt8Block32 v1`, symmetric per-block-32, F32 scale) with in-kernel dequant, keeping F32 activations/accumulators. This is opt-in and defaults to BF16 storage / F32 compute.
 
-Enable via environment variable (no CLI flag needed):
+Enable via environment variable (no NivaraInference CLI flag needed):
 
 ```powershell
 $env:NIVARA_QUANT_INT8 = "1"
 dotnet run --project samples/NivaraInference -c Release -- qwen --silk benchmark
 ```
 
+NivaraChat exposes an opt-in Silk flag: `--smollm chat --silk --quantization int8` / `--qwen plain --silk --quantization int8` (also accepts `int4`, experimental; non-none requires `--silk`).
+
 The display line will report `Precision: INT8 block-32`. Measured synthetic-weight decode on Intel Xe: ~9.43 tok/s (INT8) vs ~5.64 tok/s (BF16), ~1.54x. Real-checkpoint numbers pending human run.
 
-See `docs/SILK.md` "INT8 block-quantized decode weights" for the full format. INT4 is deferred.
+See `docs/SILK.md` "INT8 block-quantized decode weights" for the full format. INT4 block-32 is available as an experimental opt-in (`--quantization int4` / `SilkWeightQuantization.Int4Block32`); validate quality before relying on it.

@@ -202,10 +202,12 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
 - Required config fields: `r` (> 0), `lora_alpha` (or `alpha`, > 0, finite), `target_modules`.
 - Target modules (Llama-family): `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`
   (canonical `q/k/v/o/gate/up/down` also accepted). Unknown/ambiguous targets are rejected.
+- **Partial FFN is rejected** for the promoted Llama-family reference-model path: `gate_proj`, `up_proj`, and `down_proj` must be selected together (or FFN omitted). PEFT import/validation and reference-model attach both fail fast with a clear message (the reference model represents FFN LoRA as an atomic gate+up+down unit).
 - Tensor keys (Llama-family PEFT): `...layers.{L}.{self_attn|mlp}.{proj}.lora_{A|B}.weight`.
   Layers must be contiguous starting at 0; every selected target must be present per layer; extra/unmapped
   LoRA tensors are rejected (no silent partial load).
 - Dtypes readable by `Nivara.IO.SafeTensorsReader` (F32/F16/BF16); imported tensors are stored as float32 in the canonical artifact.
+- **Provenance contract:** if `base_model_name_or_path` is missing/empty, PEFT import defaults the canonical base model id to `"unknown"` for compatibility with real-world adapters. For strict provenance enforcement, load with `PeftLoraAdapterIO.Load(..., requireBaseModelNameOrPath: true)` (or validate `expectedBaseModelId` at apply/load time). Export writes the artifact's `BaseModelId` as `base_model_name_or_path`.
 - Unsafe/unsupported config values are rejected (no silent misapply): `fan_in_fan_out=true`, `use_rslora=true`, and non-zero `lora_dropout` (train-time only). `lora_dropout=0`/omitted, `fan_in_fan_out=false`/omitted, `use_rslora=false`/omitted are accepted.
 
 **Mapping / orientation:**
@@ -220,6 +222,7 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
 
 - **Supported (documented recipe):** consume a canonical Nivara `lora_adapter` v1 artifact (`.nva`) or a Hugging Face PEFT LoRA adapter directory (`adapter_config.json` + `adapter_model.safetensors`, supported subset above) on the **reference** Llama-family model `LlamaForCausalLM<TModel,TWeight>` (`Nivara.AutoDiff.Nn`, core). Proven scope: Qwen2.5-0.5B / SmolLM-135M (this guide and tests). Attach via the `Nivara.AI` extension methods (`AttachLora`), apply with `LoraCpuApplier`, then run on CPU; Silk consumption follows the existing Silk adapter-load/materialization path for supported Qwen/SmolLM runners.
 - **Not a general model framework:** attachment is supported for the reference `LlamaForCausalLM` model only. Nivara does not expose a promoted generic "attach adapters to any model" framework API in this scope.
+- **Scope contract (explicit):** PEFT/GGUF interop is intentionally hardcoded to Llama-family causal-LM conventions (PEFT `task_type=CAUSAL_LM`, key prefix `base_model.model.model.layers.*`, target vocabulary `q/k/v/o/gate/up/down`, GGUF `blk.{i}.*` Llama-family projection names). Suffix-tolerant import only maps known Llama-family projection names. Broader model families/task types require an explicit extension point (key naming + target/module mapping + task metadata), not ad-hoc widening.
 - **NivaraInference CLI parity:** `samples/NivaraInference` exposes `--adapter`/`--merge-adapter` for the same supported smollm/qwen Llama-family/PEFT/canonical scope as NivaraChat (see guardrails above). Unsupported PEFT features/configs fail fast (see supported subset above).
 
 ### End-to-end consumption recipe (CPU, reference model)
@@ -254,7 +257,15 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
        model.MergeAllAdapters();
        // or: LoraCpuApplier.MergeAll(adapters);
 
-**Silk consumption note:** for supported Qwen/SmolLM Silk runners, load a canonical/PEFT adapter through the existing Silk adapter-load path (`--adapter` in NivaraChat, or `SilkLoraAdapterLoader` / runner integration). `--merge-adapter --silk` uses **CPU materialization** (load/apply/merge on CPU, then load merged weights into Silk) — explicit, not a silent runtime fallback. Unsupported artifact/config cases fail clearly.
+**Promoted merge + export merged base weights (SafeTensors):** for the supported Llama-family reference model, `Nivara.AI.LoraMergedModelExporter` provides a one-shot CPU workflow that applies+merges a canonical adapter into a loaded model and writes merged base weights as SafeTensors (dtype follows the template: `float`, `Half`, or `BFloat16`).
+
+       // model is a loaded LlamaForCausalLM<TModel,TWeight>; template is the base tensor dict (keys/shapes/dtype).
+       var artifact = LoraAdapterIO.LoadAuto(adapterPath);
+       LoraMergedModelExporter.SaveMergedSafeTensors(model, artifact, template, "merged-model.safetensors");
+
+   The caller owns base-model loading (checkpoint/config-specific) and supplies the base template; the helper mutates the passed model by merging weights. For Silk, merged export/materialization remains an explicit CPU step (no native in-Silk merge path).
+
+**Silk consumption note:** for supported Qwen/SmolLM Silk runners, load a canonical/PEFT adapter through the existing Silk adapter-load path (`--adapter` in NivaraChat, or `SilkLoraAdapterLoader` / runner integration). `--merge-adapter --silk` uses **CPU materialization** (load/apply/merge on CPU, then load merged weights into Silk) — explicit, not a silent runtime fallback. No native in-Silk merge/apply-then-merge path is exposed. Unsupported artifact/config cases fail clearly.
 
 **Import PEFT -> canonical Nivara artifact (`.nva`):**
 
@@ -285,14 +296,24 @@ Nivara can import (and export) LoRA adapters stored as a GGUF file using the Lla
 (`blk.{L}.attn_q.weight.lora_{a|b}`, `k`/`v`/`o`/`gate`/`up`/`down`) through
 `Nivara.AI.GgufLoraAdapterIO`.
 
-**Supported tensor dtypes (`GgufLoraWeightDType`):**
+**Supported tensor dtypes (closed set):** The supported LoRA adapter tensor dtype set is intentionally
+closed at `Q4_0` + `Q8_0` plus float types. LoRA adapter tensors are small (`rank × dim`), so
+quantizing them buys little in file size/load time but costs fidelity; upstream `convert_lora_to_gguf.py`
+defaults to F16/BF16 and only exposes `q8_0`/`q4_0` as `--outtype` choices. K-quants/IQ-quants are
+therefore not supported and not planned for LoRA adapters.
 
-- `Float32` (default), `Float16`, `BFloat16` - the same lossless/lossy behaviour as PEFT export.
-- `Q4_0` and `Q8_0` - GGUF-native block quantization with a 32-element block and an fp16 block scale
-  (18 bytes/block for Q4_0, 34 bytes/block for Q8_0). These are lossy: import dequantizes blocks to
-  float32 in the canonical artifact, and export quantizes float32 weights with the ggml reference
-  quantizers, so a save/load cycle only round-trips exactly when the source values are representable
-  in the format.
+| GGML type (id) | Block layout | Status | Notes |
+|---|---|---:|---|
+| `F32` (0) | 1 element, 4 bytes | supported | Default / lossless. |
+| `F16` (1) | 1 element, 2 bytes | supported | Same lossy/lossless behaviour as PEFT export. |
+| `BF16` (30) | 1 element, 2 bytes | supported | Same lossy/lossless behaviour as PEFT export. |
+| `Q4_0` (2) | 32 elements, 18 bytes (fp16 scale + 16 packed bytes) | supported | Lossy; dequantized to float32 on import, ggml reference quantizer on export. |
+| `Q8_0` (8) | 32 elements, 34 bytes (fp16 scale + 32 int8 bytes) | supported | Lossy; dequantized to float32 on import, ggml reference quantizer on export. |
+| `Q4_1`, `Q5_0`, `Q5_1`, `Q8_1` (3,6,7,9) | legacy block formats | not supported | Re-export/convert the adapter as `q8_0`/`q4_0` or float (F16/F32/BF16). |
+| `Q2_K`–`Q6_K`, `Q8_K` (10–15) and IQ/TQ quants | K-quant / importance-matrix super-blocks | not supported, not planned | Large decode surface for a small payload; re-export/convert the adapter as `q8_0`/`q4_0` or float. |
+| `Q4_0_4_4`, `Q4_0_4_8`, `Q4_0_8_8`, `IQ4_NL_*_*` (repacked) | CPU-interleaved runtime packing | not supported (not a storage type) | These are ggml SIMD runtime packing of an unpacked type, not distinct GGUF storage types; use the unpacked storage type (e.g. `Q4_0`) / re-export as `q8_0`/`q4_0` or float. |
+| Any other / unknown type id | n/a | not supported | Fail-fast with an actionable conversion hint. |
+
 - **fp16 block-scale underflow (ggml-compatible):** Q4_0/Q8_0 store the per-block scale as fp16. If a
   non-zero block's scale rounds to fp16 zero (tiny LoRA deltas / very small per-block max), export stores
   scale `0` and that block decodes as zeros — same as ggml. `GgufLoraAdapterIO.Save(..., onWarning: ...)`
@@ -318,8 +339,10 @@ Nivara can import (and export) LoRA adapters stored as a GGUF file using the Lla
 
 - Only 2D q/k/v/o/gate/up/down LoRA tensor pairs. Token-embedding, norm, unknown, or unpaired tensors are
   rejected (no silent partial load).
-- Other quantized types (`Q4_1`, `Q5_*`, `Q8_1`, K-quants, IQ-quants, ...) are rejected with a message
-  naming the type and the supported set.
+- Unsupported tensor dtypes are rejected with the type name/id and an actionable next step (repacked
+  runtime layouts point to the unpacked storage type; K-quants/IQ-quants are reported as not planned for
+  LoRA adapters and suggest re-export as `q8_0`/`q4_0` or float; other quantized types suggest
+  re-export/conversion to a supported type).
 - Missing/invalid metadata, rank or shape mismatches, and truncated/out-of-bounds tensor payloads are
   rejected.
 

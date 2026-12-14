@@ -303,6 +303,47 @@ public class PeftLoraAdapterIOTests
     }
 
     [Test]
+    public void Load_RejectsPartialFfnTargetSelection()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            WriteConfig(dir, new { peft_type = "LORA", r = 2, lora_alpha = 4, target_modules = new[] { "gate_proj" } });
+            WriteMinimalWeights(dir, "gate");
+
+            var ex = Assert.Throws<InvalidOperationException>(() => PeftLoraAdapterIO.Load(dir));
+            Assert.That(ex!.Message, Does.Contain("Partial FFN").IgnoreCase);
+            Assert.That(ex!.Message, Does.Contain("gate_proj,up_proj,down_proj").IgnoreCase);
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void Load_AcceptsCompleteFfnTargetSelection()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            WriteConfig(dir, new { peft_type = "LORA", r = 2, lora_alpha = 4, target_modules = new[] { "gate_proj", "up_proj", "down_proj" } });
+            SafeTensorsWriter.Write(Path.Combine(dir, "adapter_model.safetensors"), new Dictionary<string, (float[] Data, int[] Shape)>
+            {
+                ["model.layers.0.mlp.gate_proj.lora_A.weight"] = (new float[8], new[] { 2, 4 }),
+                ["model.layers.0.mlp.gate_proj.lora_B.weight"] = (new float[6], new[] { 3, 2 }),
+                ["model.layers.0.mlp.up_proj.lora_A.weight"] = (new float[8], new[] { 2, 4 }),
+                ["model.layers.0.mlp.up_proj.lora_B.weight"] = (new float[6], new[] { 3, 2 }),
+                ["model.layers.0.mlp.down_proj.lora_A.weight"] = (new float[6], new[] { 2, 3 }),
+                ["model.layers.0.mlp.down_proj.lora_B.weight"] = (new float[8], new[] { 4, 2 }),
+            });
+
+            var artifact = PeftLoraAdapterIO.Load(dir);
+
+            Assert.That(artifact.Manifest.Targets, Is.EqualTo(new[] { "gate", "up", "down" }));
+            Assert.That(artifact.Slots.Select(s => s.Target), Is.EqualTo(new[] { "gate", "up", "down" }));
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
     public void Load_RejectsNonContiguousLayers()
     {
         var dir = MakeTempDir();
@@ -431,6 +472,55 @@ public class PeftLoraAdapterIOTests
             Assert.That(artifact.Manifest.Rank, Is.EqualTo(2));
             Assert.That(artifact.Manifest.Alpha, Is.EqualTo(4f));
             Assert.That(artifact.Manifest.Targets, Is.EqualTo(new[] { "q" }));
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void Load_MissingBaseModelName_DefaultsToUnknown()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            WriteConfig(dir, new { peft_type = "LORA", r = 2, lora_alpha = 4, target_modules = new[] { "q_proj" } });
+            WriteMinimalWeights(dir, "q");
+
+            var artifact = PeftLoraAdapterIO.Load(dir);
+
+            Assert.That(artifact.Manifest.BaseModelId, Is.EqualTo("unknown"));
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void Load_MissingBaseModelName_StrictOption_Rejects()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            WriteConfig(dir, new { peft_type = "LORA", r = 2, lora_alpha = 4, target_modules = new[] { "q_proj" } });
+            WriteMinimalWeights(dir, "q");
+
+            var ex = Assert.Throws<InvalidOperationException>(() => PeftLoraAdapterIO.Load(dir, requireBaseModelNameOrPath: true));
+
+            Assert.That(ex!.Message, Does.Contain("base_model_name_or_path").IgnoreCase);
+            Assert.That(ex.Message, Does.Contain("requireBaseModelNameOrPath").IgnoreCase);
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void Load_WithBaseModelName_StrictOption_Accepts()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            WriteConfig(dir, new { peft_type = "LORA", r = 2, lora_alpha = 4, base_model_name_or_path = "Qwen/Qwen2.5-0.5B-Instruct", target_modules = new[] { "q_proj" } });
+            WriteMinimalWeights(dir, "q");
+
+            var artifact = PeftLoraAdapterIO.Load(dir, requireBaseModelNameOrPath: true);
+
+            Assert.That(artifact.Manifest.BaseModelId, Is.EqualTo("Qwen/Qwen2.5-0.5B-Instruct"));
         }
         finally { TryDelete(dir); }
     }

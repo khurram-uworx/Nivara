@@ -214,3 +214,8 @@ const Nivara.AI.VdmDecisionOptions.NearestKKey = "nivara.vdm.nearestK" -> string
 const Nivara.AI.VdmDecisionOptions.MinSupportKey = "nivara.vdm.minSupport" -> string!
 const Nivara.AI.VdmDecisionOptions.GoalKey = "nivara.vdm.goal" -> string!
 Nivara.Silk.SilkQwenSession.UsesF32PrefillFallback.get -> bool
+static Nivara.AI.PeftLoraAdapterIO.Load(string! adapterDirectory, bool requireBaseModelNameOrPath) -> Nivara.AI.LoraAdapterArtifact!
+static Nivara.AI.PeftLoraAdapterIO.Load(string! configPath, string! weightsPath, bool requireBaseModelNameOrPath) -> Nivara.AI.LoraAdapterArtifact!
+Nivara.AI.LoraMergedModelExporter
+static Nivara.AI.LoraMergedModelExporter.SaveMergedSafeTensors<TModel, TWeight>(Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>! model, string! adapterPath, System.Collections.Generic.Dictionary<string!, (TWeight[]! Data, int[]! Shape)>! template, string! outputPath) -> Nivara.AI.LoraAdapterArtifact!
+static Nivara.AI.LoraMergedModelExporter.SaveMergedSafeTensors<TModel, TWeight>(Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>! model, Nivara.AI.LoraAdapterArtifact! artifact, System.Collections.Generic.Dictionary<string!, (TWeight[]! Data, int[]! Shape)>! template, string! outputPath) -> void

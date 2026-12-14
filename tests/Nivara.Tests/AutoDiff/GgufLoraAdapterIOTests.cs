@@ -332,7 +332,7 @@ public class GgufLoraAdapterIOTests
         try
         {
             var path = Path.Combine(dir, "quant.gguf");
-            // Q4_1 type id = 3 (still unsupported; Q4_0/Q8_0 are supported)
+            // Q4_1 type id = 3 (legacy quantized type; unsupported for LoRA adapters)
             WriteMinimalGgufRaw(path, architecture: "llama", alpha: 4f,
                 tensors:
                 [
@@ -342,6 +342,59 @@ public class GgufLoraAdapterIOTests
 
             var ex = Assert.Throws<NotSupportedException>(() => GgufLoraAdapterIO.Load(path));
             Assert.That(ex!.Message, Does.Contain("unsupported type"));
+            Assert.That(ex.Message, Does.Contain("q8_0").Or.Contain("F16"));
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
+    [Test]
+    public void Load_RejectsKQuantTensorType_WithActionableMessage()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "kquant.gguf");
+            // Q4_K type id = 12 (K-quant; not supported and not planned for LoRA adapters)
+            WriteMinimalGgufRaw(path, architecture: "llama", alpha: 4f,
+                tensors:
+                [
+                    ("blk.0.attn_q.weight.lora_a", new byte[] { 0, 1, 2, 3 }, new ulong[] { 1, 2 }, GgmlTypeQ4_K),
+                    ("blk.0.attn_q.weight.lora_b", new byte[] { 0, 1, 2, 3 }, new ulong[] { 2, 1 }, GgmlTypeQ4_K),
+                ]);
+
+            var ex = Assert.Throws<NotSupportedException>(() => GgufLoraAdapterIO.Load(path));
+            Assert.That(ex!.Message, Does.Contain("Q4_K"));
+            Assert.That(ex.Message, Does.Contain("not planned"));
+            Assert.That(ex.Message, Does.Contain("q8_0").Or.Contain("q4_0"));
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
+    [Test]
+    public void Load_RejectsRepackedLayoutTensorType_WithActionableMessage()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "repacked.gguf");
+            // Q4_0_8_8 type id = 33 (CPU-packed runtime layout, not a storage type)
+            WriteMinimalGgufRaw(path, architecture: "llama", alpha: 4f,
+                tensors:
+                [
+                    ("blk.0.attn_q.weight.lora_a", new byte[] { 0, 1, 2, 3 }, new ulong[] { 1, 2 }, GgmlTypeQ4_0_8_8),
+                    ("blk.0.attn_q.weight.lora_b", new byte[] { 0, 1, 2, 3 }, new ulong[] { 2, 1 }, GgmlTypeQ4_0_8_8),
+                ]);
+
+            var ex = Assert.Throws<NotSupportedException>(() => GgufLoraAdapterIO.Load(path));
+            Assert.That(ex!.Message, Does.Contain("Q4_0_8_8"));
+            Assert.That(ex.Message, Does.Contain("runtime layout").Or.Contain("not a storage type"));
+            Assert.That(ex.Message, Does.Contain("Q4_0"));
         }
         finally
         {
@@ -691,6 +744,8 @@ public class GgufLoraAdapterIOTests
     const uint GgmlTypeQ4_0 = 2;
     const uint GgmlTypeQ4_1 = 3;
     const uint GgmlTypeQ8_0 = 8;
+    const uint GgmlTypeQ4_K = 12;
+    const uint GgmlTypeQ4_0_8_8 = 33;
 
     static void WriteMinimalGguf(string path, string architecture, float alpha, (string Name, float[] Data, ulong[] Dims, uint Type)[] tensors,
         string generalType = "adapter", string adapterType = "lora")
