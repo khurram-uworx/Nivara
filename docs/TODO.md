@@ -50,6 +50,31 @@ Stage 1 (subgroup K-split GGUF kernels + mixed-type QKV+RoPE kernel) is gated on
   path with no `Finish` when profiling off.
 - `docs/plan/QWEN-Q4KM.md`: record Stage 0 and queued subgroup work (Handoff/Task 8).
 
+## Stage 0 result (measured 2026-12-14, locked artifact)
+
+Artefacts: `data\qwen-bench\stage0_silk_plain.txt`, `stage0_gguf_q4km_plain.txt`,
+`stage0_gguf_q4km_profile.txt` (agent-run with human approval).
+
+| Path | Decode |
+|---|---:|
+| BF16 safeTensors Silk, plain, 3-run median | 222 ms/token (~4.5 tok/s) |
+| GGUF Q4_K_M Silk, plain, single run | 1366 ms/token (~0.73 tok/s) |
+| GGUF Q4_K_M, profiled | 1509.41 ms/token |
+
+Profiled phase split (ms/token): Final norm+LM head **691.82 (45.8%)**, MLP **567.52 (37.6%)**,
+QKV norm+proj 149.01 (9.9%), Attention+O proj 60.30 (4.0%), Cache copy 18.85 (1.2%),
+Embed 17.97 (1.2%), Rotary 2.35 (0.2%), Argmax 1.60 (0.1%).
+
+Conclusion: the 6–7x gap is the scalar GGUF GEMV kernels (LM head + MLP = 83.4%), not the host
+readback that Stage 0 removed. Stage 0's deliverable is attribution, not throughput.
+
+### Revised Stage 1 order (profile-driven)
+
+1. `rms_norm_lm_head_q8_0` subgroup K-split + vectorized dequant (45.8%).
+2. `rms_norm_gemv_swiglu_q5_0` + `gemm_gemv_add_q4k` (37.6%).
+3. `rms_norm_gemv_{q8_0,q5_0}` for QKV (9.9%), then attention/O-proj.
+4. Mixed-type QKV+RoPE (#1875) — only reaches ~10% of the profile; not part of the Stage 1 gate.
+
 ## Verification
 
 - `dotnet build Nivara.slnx`
