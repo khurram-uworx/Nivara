@@ -264,13 +264,206 @@ public sealed class SilkGgufSubgroupGemvTests
     }
 
     [Test]
+    public void RmsNormGemvQ8_0Subgroup_ThreeSlots_MatchesBaseAndReference()
+    {
+        using var silk = Device();
+        const int aCols = 96;
+        int[] cols = { 21, 13, 7 };
+
+        var w = new byte[3][];
+        for (int i = 0; i < 3; i++) w[i] = EncodeQ8_0(cols[i], aCols);
+        float[] x = Randoms(aCols, 0x1843000e);
+        float[] gamma = PositiveRandoms(aCols, 0x1843000f);
+        var bias = new float[3][];
+        for (int i = 0; i < 3; i++) bias[i] = Randoms(cols[i], (uint)(0x18430010 + i));
+
+        var refW = new float[3][];
+        var expected = new float[3][];
+        for (int i = 0; i < 3; i++)
+        {
+            refW[i] = Decode(w[i], GgmlType.Q8_0, cols[i], aCols);
+            expected[i] = ReferenceGemvSlot(x, gamma, refW[i], bias[i], aCols, cols[i]);
+        }
+
+        nint xb = silk.Allocate(aCols);
+        nint gb = silk.Allocate(aCols);
+        var wb = new nint[3];
+        var bb = new nint[3];
+        var baseOut = new nint[3];
+        var subOut = new nint[3];
+        try
+        {
+            silk.Upload(xb, x);
+            silk.Upload(gb, gamma);
+            for (int i = 0; i < 3; i++)
+            {
+                wb[i] = UploadBytes(silk, w[i]);
+                bb[i] = silk.Allocate(cols[i]);
+                silk.Upload(bb[i], bias[i]);
+                baseOut[i] = silk.Allocate(cols[i]);
+                subOut[i] = silk.Allocate(cols[i]);
+            }
+
+            var baseSlots = new SilkLauncher.GemvSlot[3];
+            var subSlots = new SilkLauncher.GemvSlot[3];
+            for (int i = 0; i < 3; i++)
+            {
+                baseSlots[i] = new SilkLauncher.GemvSlot(wb[i], bb[i], baseOut[i], cols[i]);
+                subSlots[i] = new SilkLauncher.GemvSlot(wb[i], bb[i], subOut[i], cols[i]);
+            }
+
+            SilkLauncher.RmsNormGemvQ8_0(silk, xb, gb, baseSlots, hasBias: true, 1, aCols, Eps);
+            SilkLauncher.RmsNormGemvQ8_0Subgroup(silk, xb, gb, subSlots, hasBias: true, 1, aCols, Eps);
+
+            for (int i = 0; i < 3; i++)
+            {
+                float[] baseC = silk.Download(baseOut[i], cols[i]);
+                float[] subC = silk.Download(subOut[i], cols[i]);
+                AssertClose(baseC, expected[i], 5e-3f, $"base[{i}]");
+                AssertClose(subC, expected[i], 5e-3f, $"subgroup[{i}]");
+                AssertClose(subC, baseC, 1e-4f, $"subgroup-vs-base[{i}]");
+            }
+        }
+        finally
+        {
+            foreach (nint b in new[] { xb, gb }) silk.Release(b);
+            for (int i = 0; i < 3; i++) foreach (nint b in new[] { wb[i], bb[i], baseOut[i], subOut[i] }) silk.Release(b);
+        }
+    }
+
+    [Test]
+    public void RmsNormGemvQ5_0Subgroup_ThreeSlots_MatchesBaseAndReference()
+    {
+        using var silk = Device();
+        const int aCols = 96;
+        int[] cols = { 21, 13, 7 };
+
+        var w = new byte[3][];
+        for (int i = 0; i < 3; i++) w[i] = EncodeQ5_0(cols[i], aCols, (uint)(0x18430020 + i));
+        float[] x = Randoms(aCols, 0x18430023);
+        float[] gamma = PositiveRandoms(aCols, 0x18430024);
+        var bias = new float[3][];
+        for (int i = 0; i < 3; i++) bias[i] = Randoms(cols[i], (uint)(0x18430025 + i));
+
+        var refW = new float[3][];
+        var expected = new float[3][];
+        for (int i = 0; i < 3; i++)
+        {
+            refW[i] = Decode(w[i], GgmlType.Q5_0, cols[i], aCols);
+            expected[i] = ReferenceGemvSlot(x, gamma, refW[i], bias[i], aCols, cols[i]);
+        }
+
+        nint xb = silk.Allocate(aCols);
+        nint gb = silk.Allocate(aCols);
+        var wb = new nint[3];
+        var bb = new nint[3];
+        var baseOut = new nint[3];
+        var subOut = new nint[3];
+        try
+        {
+            silk.Upload(xb, x);
+            silk.Upload(gb, gamma);
+            for (int i = 0; i < 3; i++)
+            {
+                wb[i] = UploadBytes(silk, w[i]);
+                bb[i] = silk.Allocate(cols[i]);
+                silk.Upload(bb[i], bias[i]);
+                baseOut[i] = silk.Allocate(cols[i]);
+                subOut[i] = silk.Allocate(cols[i]);
+            }
+
+            var baseSlots = new SilkLauncher.GemvSlot[3];
+            var subSlots = new SilkLauncher.GemvSlot[3];
+            for (int i = 0; i < 3; i++)
+            {
+                baseSlots[i] = new SilkLauncher.GemvSlot(wb[i], bb[i], baseOut[i], cols[i]);
+                subSlots[i] = new SilkLauncher.GemvSlot(wb[i], bb[i], subOut[i], cols[i]);
+            }
+
+            SilkLauncher.RmsNormGemvQ5_0(silk, xb, gb, baseSlots, hasBias: true, 1, aCols, Eps);
+            SilkLauncher.RmsNormGemvQ5_0Subgroup(silk, xb, gb, subSlots, hasBias: true, 1, aCols, Eps);
+
+            for (int i = 0; i < 3; i++)
+            {
+                float[] baseC = silk.Download(baseOut[i], cols[i]);
+                float[] subC = silk.Download(subOut[i], cols[i]);
+                AssertClose(baseC, expected[i], 5e-3f, $"base[{i}]");
+                AssertClose(subC, expected[i], 5e-3f, $"subgroup[{i}]");
+                AssertClose(subC, baseC, 1e-4f, $"subgroup-vs-base[{i}]");
+            }
+        }
+        finally
+        {
+            foreach (nint b in new[] { xb, gb }) silk.Release(b);
+            for (int i = 0; i < 3; i++) foreach (nint b in new[] { wb[i], bb[i], baseOut[i], subOut[i] }) silk.Release(b);
+        }
+    }
+
+    [Test]
+    public void RmsNormGemvQ8_0Subgroup_UnalignedReduction_FallsBackToBase()
+    {
+        using var silk = Device();
+        const int aCols = 100;
+        const int bCols = 9;
+
+        float[] x = Randoms(aCols, 0x18430018);
+        float[] gamma = PositiveRandoms(aCols, 0x18430019);
+        float[] w = Randoms(bCols * aCols, 0x1843001a);
+        float[] bias = Randoms(bCols, 0x1843001b);
+
+        nint xb = silk.Allocate(aCols);
+        nint gb = silk.Allocate(aCols);
+        nint wb = silk.Allocate(bCols * aCols);
+        nint bb = silk.Allocate(bCols);
+        nint baseOut = silk.Allocate(bCols);
+        nint subOut = silk.Allocate(bCols);
+        try
+        {
+            silk.Upload(xb, x);
+            silk.Upload(gb, gamma);
+            silk.Upload(wb, w);
+            silk.Upload(bb, bias);
+            var baseSlot = new SilkLauncher.GemvSlot(wb, bb, baseOut, bCols);
+            var subSlot = new SilkLauncher.GemvSlot(wb, bb, subOut, bCols);
+            SilkLauncher.RmsNormGemvQ8_0(silk, xb, gb, [baseSlot], hasBias: true, 1, aCols, Eps);
+            SilkLauncher.RmsNormGemvQ8_0Subgroup(silk, xb, gb, [subSlot], hasBias: true, 1, aCols, Eps);
+
+            float[] baseC = silk.Download(baseOut, bCols);
+            float[] subC = silk.Download(subOut, bCols);
+            for (int i = 0; i < bCols; i++)
+                Assert.That(subC[i], Is.EqualTo(baseC[i]), $"col[{i}]");
+        }
+        finally
+        {
+            foreach (nint b in new[] { xb, gb, wb, bb, baseOut, subOut }) silk.Release(b);
+        }
+    }
+
+    [Test]
     public void ForceDisabled_GgufSubgroupKernelsAbsent()
     {
         using var silk = new SilkRuntime(enableSubgroups: false);
         Assert.That(silk.HasKernel(SilkKernels.RmsNormLmHeadQ8_0Subgroup), Is.False);
         Assert.That(silk.HasKernel(SilkKernels.RmsNormGemvSwiGluQ5_0Subgroup), Is.False);
+        Assert.That(silk.HasKernel(SilkKernels.RmsNormGemvQ8_0Subgroup), Is.False);
+        Assert.That(silk.HasKernel(SilkKernels.RmsNormGemvQ5_0Subgroup), Is.False);
         Assert.That(silk.HasKernel(SilkKernels.GemmGemvAddQ4KSubgroup), Is.False);
         Assert.That(silk.HasKernel(SilkKernels.GemmGemvAddQ6KSubgroup), Is.False);
+    }
+
+    static float[] ReferenceGemvSlot(float[] x, float[] gamma, float[] w, float[] bias, int aCols, int bCols)
+    {
+        double ssq = 0.0;
+        for (int k = 0; k < aCols; k++) ssq += (double)x[k] * x[k];
+        float normScale = 1.0f / MathF.Sqrt((float)(ssq / aCols) + Eps);
+        var expected = new float[bCols];
+        for (int col = 0; col < bCols; col++)
+        {
+            double acc = 0.0;
+            for (int k = 0; k < aCols; k++) acc += (double)(x[k] * normScale * gamma[k]) * w[col * aCols + k];
+            expected[col] = (float)acc + bias[col];
+        }
+        return expected;
     }
 
     static float[] ReferenceLmHead(float[] x, float[] gamma, float[] w, int aCols, int bCols)

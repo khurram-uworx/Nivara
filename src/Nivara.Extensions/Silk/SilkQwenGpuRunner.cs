@@ -1394,8 +1394,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         {
             switch (types[0])
             {
-                case Nivara.AI.GgmlType.Q8_0: SilkLauncher.RmsNormGemvQ8_0(runtime, x, gamma, slots, hasBias, 1, aCols, eps); return;
-                case Nivara.AI.GgmlType.Q5_0: SilkLauncher.RmsNormGemvQ5_0(runtime, x, gamma, slots, hasBias, 1, aCols, eps); return;
+                case Nivara.AI.GgmlType.Q8_0: SilkLauncher.RmsNormGemvQ8_0Subgroup(runtime, x, gamma, slots, hasBias, 1, aCols, eps); return;
+                case Nivara.AI.GgmlType.Q5_0: SilkLauncher.RmsNormGemvQ5_0Subgroup(runtime, x, gamma, slots, hasBias, 1, aCols, eps); return;
                 case Nivara.AI.GgmlType.Q4_K: SilkLauncher.RmsNormGemvQ4K(runtime, x, gamma, slots, hasBias, 1, aCols, eps); return;
                 case Nivara.AI.GgmlType.Q6_K: SilkLauncher.RmsNormGemvQ6K(runtime, x, gamma, slots, hasBias, 1, aCols, eps); return;
                 case Nivara.AI.GgmlType.F32: SilkLauncher.RmsNormGemv(runtime, x, gamma, slots, hasBias, 1, aCols, eps); return;
@@ -1408,8 +1408,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             ReadOnlySpan<SilkLauncher.GemvSlot> one = slots.Slice(i, 1);
             switch (types[i])
             {
-                case Nivara.AI.GgmlType.Q8_0: SilkLauncher.RmsNormGemvQ8_0(runtime, x, gamma, one, hasBias, 1, aCols, eps); break;
-                case Nivara.AI.GgmlType.Q5_0: SilkLauncher.RmsNormGemvQ5_0(runtime, x, gamma, one, hasBias, 1, aCols, eps); break;
+                case Nivara.AI.GgmlType.Q8_0: SilkLauncher.RmsNormGemvQ8_0Subgroup(runtime, x, gamma, one, hasBias, 1, aCols, eps); break;
+                case Nivara.AI.GgmlType.Q5_0: SilkLauncher.RmsNormGemvQ5_0Subgroup(runtime, x, gamma, one, hasBias, 1, aCols, eps); break;
                 case Nivara.AI.GgmlType.Q4_K: SilkLauncher.RmsNormGemvQ4K(runtime, x, gamma, one, hasBias, 1, aCols, eps); break;
                 case Nivara.AI.GgmlType.Q6_K: SilkLauncher.RmsNormGemvQ6K(runtime, x, gamma, one, hasBias, 1, aCols, eps); break;
                 case Nivara.AI.GgmlType.F32: SilkLauncher.RmsNormGemv(runtime, x, gamma, one, hasBias, 1, aCols, eps); break;

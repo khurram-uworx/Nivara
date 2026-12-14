@@ -362,6 +362,8 @@ internal static class SilkKernels
         GemmGemvAddSubgroupInt4,
         RmsNormLmHeadQ8_0Subgroup,
         RmsNormGemvSwiGluQ5_0Subgroup,
+        RmsNormGemvQ8_0Subgroup,
+        RmsNormGemvQ5_0Subgroup,
         GemmGemvAddQ4KSubgroup,
         GemmGemvAddQ6KSubgroup,
     ];
@@ -384,6 +386,8 @@ internal static class SilkKernels
     // GGUF k-quant subgroup (K-split) decode variants (#1843). Only defined under SILK_SUBGROUPS.
     public const string RmsNormLmHeadQ8_0Subgroup = "rms_norm_lm_head_q8_0_subgroup";
     public const string RmsNormGemvSwiGluQ5_0Subgroup = "rms_norm_gemv_swiglu_q5_0_subgroup";
+    public const string RmsNormGemvQ8_0Subgroup = "rms_norm_gemv_q8_0_subgroup";
+    public const string RmsNormGemvQ5_0Subgroup = "rms_norm_gemv_q5_0_subgroup";
     public const string GemmGemvAddQ4KSubgroup = "gemm_gemv_add_q4_k_subgroup";
     public const string GemmGemvAddQ6KSubgroup = "gemm_gemv_add_q6_k_subgroup";
 
@@ -10848,6 +10852,114 @@ internal static class SilkKernels
                 if (avail > 1u) outInter[col + 1u] = g1 / (1.0f + exp(-g1)) * u1;
                 if (avail > 2u) outInter[col + 2u] = g2 / (1.0f + exp(-g2)) * u2;
                 if (avail > 3u) outInter[col + 3u] = g3 / (1.0f + exp(-g3)) * u3;
+            }
+        }
+
+        __kernel void rms_norm_gemv_q8_0_subgroup(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* w0,
+            __global const float* bias0,
+            __global float* out0,
+            __global const uchar* w1,
+            __global const float* bias1,
+            __global float* out1,
+            __global const uchar* w2,
+            __global const float* bias2,
+            __global float* out2,
+            const uint aCols,
+            const uint cols0,
+            const uint cols1,
+            const uint cols2,
+            const uint hasBias,
+            const float eps)
+        {
+            uint sgSize = get_sub_group_size();
+            uint sgLocal = get_sub_group_local_id();
+            uint g = get_group_id(0);
+            uint groups0 = (cols0 + BLOCK - 1u) / BLOCK;
+            uint groups1 = (cols1 + BLOCK - 1u) / BLOCK;
+            __global const uchar* b; __global const float* bias; __global float* c; uint bCols; uint col;
+            if (g < groups0) { b=w0; bias=bias0; c=out0; bCols=cols0; col=g*BLOCK; }
+            else if (g < groups0 + groups1) { b=w1; bias=bias1; c=out1; bCols=cols1; col=(g-groups0)*BLOCK; }
+            else { b=w2; bias=bias2; c=out2; bCols=cols2; col=(g-groups0-groups1)*BLOCK; }
+            if (col >= bCols) return;
+
+            float normScale = gguf_rms_scale(x, aCols, eps, sgLocal, sgSize);
+            uint nblk = aCols >> 5;
+            uint avail = bCols - col;
+            float a0=0.0f,a1=0.0f,a2=0.0f,a3=0.0f;
+            for (uint blk = 0; blk < nblk; ++blk)
+            {
+                uint k = (blk << 5) + sgLocal;
+                float av = x[k] * normScale * gamma[k];
+                a0 += av * read_q8_0_block(b, nblk, col, blk, sgLocal);
+                if (avail > 1u) a1 += av * read_q8_0_block(b, nblk, col + 1u, blk, sgLocal);
+                if (avail > 2u) a2 += av * read_q8_0_block(b, nblk, col + 2u, blk, sgLocal);
+                if (avail > 3u) a3 += av * read_q8_0_block(b, nblk, col + 3u, blk, sgLocal);
+            }
+            a0 = sub_group_reduce_add(a0);
+            a1 = sub_group_reduce_add(a1);
+            a2 = sub_group_reduce_add(a2);
+            a3 = sub_group_reduce_add(a3);
+            if (sgLocal == 0u)
+            {
+                if (hasBias != 0u) { c[col]=a0+bias[col]; if(avail>1u)c[col+1u]=a1+bias[col+1u]; if(avail>2u)c[col+2u]=a2+bias[col+2u]; if(avail>3u)c[col+3u]=a3+bias[col+3u]; }
+                else { c[col]=a0; if(avail>1u)c[col+1u]=a1; if(avail>2u)c[col+2u]=a2; if(avail>3u)c[col+3u]=a3; }
+            }
+        }
+
+        __kernel void rms_norm_gemv_q5_0_subgroup(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* w0,
+            __global const float* bias0,
+            __global float* out0,
+            __global const uchar* w1,
+            __global const float* bias1,
+            __global float* out1,
+            __global const uchar* w2,
+            __global const float* bias2,
+            __global float* out2,
+            const uint aCols,
+            const uint cols0,
+            const uint cols1,
+            const uint cols2,
+            const uint hasBias,
+            const float eps)
+        {
+            uint sgSize = get_sub_group_size();
+            uint sgLocal = get_sub_group_local_id();
+            uint g = get_group_id(0);
+            uint groups0 = (cols0 + BLOCK - 1u) / BLOCK;
+            uint groups1 = (cols1 + BLOCK - 1u) / BLOCK;
+            __global const uchar* b; __global const float* bias; __global float* c; uint bCols; uint col;
+            if (g < groups0) { b=w0; bias=bias0; c=out0; bCols=cols0; col=g*BLOCK; }
+            else if (g < groups0 + groups1) { b=w1; bias=bias1; c=out1; bCols=cols1; col=(g-groups0)*BLOCK; }
+            else { b=w2; bias=bias2; c=out2; bCols=cols2; col=(g-groups0-groups1)*BLOCK; }
+            if (col >= bCols) return;
+
+            float normScale = gguf_rms_scale(x, aCols, eps, sgLocal, sgSize);
+            uint nblk = aCols >> 5;
+            uint avail = bCols - col;
+            float a0=0.0f,a1=0.0f,a2=0.0f,a3=0.0f;
+            for (uint blk = 0; blk < nblk; ++blk)
+            {
+                uint k = (blk << 5) + sgLocal;
+                float av = x[k] * normScale * gamma[k];
+                a0 += av * read_q5_0_block(b, nblk, col, blk, sgLocal);
+                if (avail > 1u) a1 += av * read_q5_0_block(b, nblk, col + 1u, blk, sgLocal);
+                if (avail > 2u) a2 += av * read_q5_0_block(b, nblk, col + 2u, blk, sgLocal);
+                if (avail > 3u) a3 += av * read_q5_0_block(b, nblk, col + 3u, blk, sgLocal);
+            }
+            a0 = sub_group_reduce_add(a0);
+            a1 = sub_group_reduce_add(a1);
+            a2 = sub_group_reduce_add(a2);
+            a3 = sub_group_reduce_add(a3);
+            if (sgLocal == 0u)
+            {
+                if (hasBias != 0u) { c[col]=a0+bias[col]; if(avail>1u)c[col+1u]=a1+bias[col+1u]; if(avail>2u)c[col+2u]=a2+bias[col+2u]; if(avail>3u)c[col+3u]=a3+bias[col+3u]; }
+                else { c[col]=a0; if(avail>1u)c[col+1u]=a1; if(avail>2u)c[col+2u]=a2; if(avail>3u)c[col+3u]=a3; }
             }
         }
 
