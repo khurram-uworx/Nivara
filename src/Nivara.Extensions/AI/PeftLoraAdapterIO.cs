@@ -32,6 +32,15 @@ public static class PeftLoraAdapterIO
     /// <param name="adapterDirectory">Directory containing <c>adapter_config.json</c> and <c>adapter_model.safetensors</c>.</param>
     /// <returns>The imported adapter artifact.</returns>
     public static LoraAdapterArtifact Load(string adapterDirectory)
+        => Load(adapterDirectory, requireBaseModelNameOrPath: false);
+
+    /// <summary>
+    /// Loads a PEFT LoRA adapter directory into a canonical Nivara LoRA adapter artifact.
+    /// </summary>
+    /// <param name="adapterDirectory">Directory containing <c>adapter_config.json</c> and <c>adapter_model.safetensors</c>.</param>
+    /// <param name="requireBaseModelNameOrPath">When <see langword="true"/>, rejects adapters missing <c>base_model_name_or_path</c> (or using the unknown sentinel) to enforce provenance.</param>
+    /// <returns>The imported adapter artifact.</returns>
+    public static LoraAdapterArtifact Load(string adapterDirectory, bool requireBaseModelNameOrPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(adapterDirectory);
         if (!Directory.Exists(adapterDirectory))
@@ -39,7 +48,7 @@ public static class PeftLoraAdapterIO
 
         var configPath = Path.Combine(adapterDirectory, ConfigFileName);
         var weightsPath = Path.Combine(adapterDirectory, WeightsFileName);
-        return Load(configPath, weightsPath);
+        return Load(configPath, weightsPath, requireBaseModelNameOrPath);
     }
 
     /// <summary>
@@ -49,6 +58,16 @@ public static class PeftLoraAdapterIO
     /// <param name="weightsPath">Path to <c>adapter_model.safetensors</c>.</param>
     /// <returns>The imported adapter artifact.</returns>
     public static LoraAdapterArtifact Load(string configPath, string weightsPath)
+        => Load(configPath, weightsPath, requireBaseModelNameOrPath: false);
+
+    /// <summary>
+    /// Loads a PEFT LoRA adapter config + safetensors weights into a canonical Nivara LoRA adapter artifact.
+    /// </summary>
+    /// <param name="configPath">Path to <c>adapter_config.json</c>.</param>
+    /// <param name="weightsPath">Path to <c>adapter_model.safetensors</c>.</param>
+    /// <param name="requireBaseModelNameOrPath">When <see langword="true"/>, rejects adapters missing <c>base_model_name_or_path</c> (or using the unknown sentinel) to enforce provenance.</param>
+    /// <returns>The imported adapter artifact.</returns>
+    public static LoraAdapterArtifact Load(string configPath, string weightsPath, bool requireBaseModelNameOrPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(configPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(weightsPath);
@@ -64,7 +83,7 @@ public static class PeftLoraAdapterIO
         }
 
         var config = ReadConfig(configPath);
-        var (rank, alpha, targets, baseModelId) = ValidateConfig(config, configPath);
+        var (rank, alpha, targets, baseModelId) = ValidateConfig(config, configPath, requireBaseModelNameOrPath);
 
         var tensors = SafeTensorsReader.Read<float>(weightsPath);
         var slots = BuildSlots(tensors, targets, rank, weightsPath);
@@ -215,7 +234,7 @@ public static class PeftLoraAdapterIO
         return config ?? throw new InvalidOperationException($"PEFT LoRA adapter config '{configPath}' is empty.");
     }
 
-    static (int Rank, float Alpha, string[] Targets, string BaseModelId) ValidateConfig(PeftLoraAdapterConfig config, string source)
+    static (int Rank, float Alpha, string[] Targets, string BaseModelId) ValidateConfig(PeftLoraAdapterConfig config, string source, bool requireBaseModelNameOrPath)
     {
         if (!string.IsNullOrWhiteSpace(config.PeftType) && !string.Equals(config.PeftType, "LORA", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException($"Unsupported PEFT adapter type '{config.PeftType}' in '{source}'. Expected 'LORA'.");
@@ -246,6 +265,8 @@ public static class PeftLoraAdapterIO
             throw new InvalidOperationException($"PEFT LoRA adapter '{source}' is missing target_modules.");
 
         var targets = NormalizeTargets(config.TargetModules, source);
+        if (requireBaseModelNameOrPath && string.IsNullOrWhiteSpace(config.BaseModelNameOrPath))
+            throw new InvalidOperationException($"PEFT LoRA adapter '{source}' is missing base_model_name_or_path. Provide the base model id/path in the adapter config, or load with requireBaseModelNameOrPath: false when provenance is intentionally unknown.");
         var baseModelId = string.IsNullOrWhiteSpace(config.BaseModelNameOrPath) ? "unknown" : config.BaseModelNameOrPath!;
         return (config.Rank.Value, alpha.Value, targets, baseModelId);
     }

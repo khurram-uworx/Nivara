@@ -477,6 +477,55 @@ public class PeftLoraAdapterIOTests
     }
 
     [Test]
+    public void Load_MissingBaseModelName_DefaultsToUnknown()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            WriteConfig(dir, new { peft_type = "LORA", r = 2, lora_alpha = 4, target_modules = new[] { "q_proj" } });
+            WriteMinimalWeights(dir, "q");
+
+            var artifact = PeftLoraAdapterIO.Load(dir);
+
+            Assert.That(artifact.Manifest.BaseModelId, Is.EqualTo("unknown"));
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void Load_MissingBaseModelName_StrictOption_Rejects()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            WriteConfig(dir, new { peft_type = "LORA", r = 2, lora_alpha = 4, target_modules = new[] { "q_proj" } });
+            WriteMinimalWeights(dir, "q");
+
+            var ex = Assert.Throws<InvalidOperationException>(() => PeftLoraAdapterIO.Load(dir, requireBaseModelNameOrPath: true));
+
+            Assert.That(ex!.Message, Does.Contain("base_model_name_or_path").IgnoreCase);
+            Assert.That(ex.Message, Does.Contain("requireBaseModelNameOrPath").IgnoreCase);
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void Load_WithBaseModelName_StrictOption_Accepts()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            WriteConfig(dir, new { peft_type = "LORA", r = 2, lora_alpha = 4, base_model_name_or_path = "Qwen/Qwen2.5-0.5B-Instruct", target_modules = new[] { "q_proj" } });
+            WriteMinimalWeights(dir, "q");
+
+            var artifact = PeftLoraAdapterIO.Load(dir, requireBaseModelNameOrPath: true);
+
+            Assert.That(artifact.Manifest.BaseModelId, Is.EqualTo("Qwen/Qwen2.5-0.5B-Instruct"));
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
     public void Save_WritesExpectedConfigFields_AndDtypeOptionRoundTrips()
     {
         var dir = MakeTempDir();

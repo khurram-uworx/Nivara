@@ -214,3 +214,5 @@ const Nivara.AI.VdmDecisionOptions.NearestKKey = "nivara.vdm.nearestK" -> string
 const Nivara.AI.VdmDecisionOptions.MinSupportKey = "nivara.vdm.minSupport" -> string!
 const Nivara.AI.VdmDecisionOptions.GoalKey = "nivara.vdm.goal" -> string!
 Nivara.Silk.SilkQwenSession.UsesF32PrefillFallback.get -> bool
+static Nivara.AI.PeftLoraAdapterIO.Load(string! adapterDirectory, bool requireBaseModelNameOrPath) -> Nivara.AI.LoraAdapterArtifact!
+static Nivara.AI.PeftLoraAdapterIO.Load(string! configPath, string! weightsPath, bool requireBaseModelNameOrPath) -> Nivara.AI.LoraAdapterArtifact!
