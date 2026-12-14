@@ -148,6 +148,48 @@ public sealed class SilkGgufSubgroupGemvTests
     }
 
     [Test]
+    public void RmsNormGemvSwiGluQ5_0Subgroup_LockedShape_MatchesBaseAndReference()
+    {
+        using var silk = Device();
+        const int aCols = 896;
+        const int interCols = 256;
+
+        byte[] wGate = EncodeQ5_0(interCols, aCols, 0x18860001);
+        byte[] wUp = EncodeQ5_0(interCols, aCols, 0x18860002);
+        float[] x = Randoms(aCols, 0x18860003);
+        float[] gamma = PositiveRandoms(aCols, 0x18860004);
+
+        float[] refGate = Decode(wGate, GgmlType.Q5_0, interCols, aCols);
+        float[] refUp = Decode(wUp, GgmlType.Q5_0, interCols, aCols);
+        float[] expected = ReferenceSwiGlu(x, gamma, refGate, refUp, aCols, interCols);
+
+        nint xb = silk.Allocate(aCols);
+        nint gb = silk.Allocate(aCols);
+        nint gateb = UploadBytes(silk, wGate);
+        nint upb = UploadBytes(silk, wUp);
+        nint baseOut = silk.Allocate(interCols);
+        nint subOut = silk.Allocate(interCols);
+        try
+        {
+            silk.Upload(xb, x);
+            silk.Upload(gb, gamma);
+            SilkLauncher.RmsNormGemvSwiGluQ5_0(silk, xb, gb, gateb, upb, baseOut, aCols, interCols, Eps);
+            SilkLauncher.RmsNormGemvSwiGluQ5_0Subgroup(silk, xb, gb, gateb, upb, subOut, aCols, interCols, Eps);
+
+            float[] baseInter = silk.Download(baseOut, interCols);
+            float[] subInter = silk.Download(subOut, interCols);
+
+            AssertClose(baseInter, expected, 5e-3f, "base");
+            AssertClose(subInter, expected, 5e-3f, "subgroup");
+            AssertClose(subInter, baseInter, 1e-4f, "subgroup-vs-base");
+        }
+        finally
+        {
+            foreach (nint b in new[] { xb, gb, gateb, upb, baseOut, subOut }) silk.Release(b);
+        }
+    }
+
+    [Test]
     public void GemmGemvAddQ4KSubgroup_MatchesBaseAndReference()
     {
         using var silk = Device();
