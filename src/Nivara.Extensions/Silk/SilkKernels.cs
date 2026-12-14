@@ -360,6 +360,10 @@ internal static class SilkKernels
         GemmGemvAddSubgroupBf16,
         GemmGemvAddSubgroupInt8,
         GemmGemvAddSubgroupInt4,
+        RmsNormLmHeadQ8_0Subgroup,
+        RmsNormGemvSwiGluQ5_0Subgroup,
+        GemmGemvAddQ4KSubgroup,
+        GemmGemvAddQ6KSubgroup,
     ];
 
     public const string RmsNormGemvSubgroup = "rms_norm_gemv_subgroup";
@@ -376,6 +380,12 @@ internal static class SilkKernels
     public const string GemmGemvAddSubgroupInt8 = "gemm_gemv_add_subgroup_int8";
     public const string RmsNormGemvSwiGluSubgroupInt4 = "rms_norm_gemv_swiglu_subgroup_int4";
     public const string GemmGemvAddSubgroupInt4 = "gemm_gemv_add_subgroup_int4";
+
+    // GGUF k-quant subgroup (K-split) decode variants (#1843). Only defined under SILK_SUBGROUPS.
+    public const string RmsNormLmHeadQ8_0Subgroup = "rms_norm_lm_head_q8_0_subgroup";
+    public const string RmsNormGemvSwiGluQ5_0Subgroup = "rms_norm_gemv_swiglu_q5_0_subgroup";
+    public const string GemmGemvAddQ4KSubgroup = "gemm_gemv_add_q4_k_subgroup";
+    public const string GemmGemvAddQ6KSubgroup = "gemm_gemv_add_q6_k_subgroup";
 
     /// <summary>Global work size (dim 0) for a GEMM producing <paramref name="aRows"/> rows.</summary>
     public static int GemmGlobalRows(int aRows) => RoundUp(aRows, GemmTileSize);
@@ -10670,6 +10680,260 @@ internal static class SilkKernels
             }
             logits[col]=a0; if(avail>1u)logits[col+1]=a1; if(avail>2u)logits[col+2]=a2; if(avail>3u)logits[col+3]=a3;
         }
+
+        #ifdef SILK_SUBGROUPS
+        /* ---- GGUF k-quant subgroup (K-split) decode kernels (#1843) ----
+           The base GGUF GEMV kernels give one work item BLOCK (4) output columns and walk the
+           whole reduction dimension per item, calling read_q*_0/read_q4_k/read_q6_k once per
+           element per column. Two costs follow: the launch is only ceil(cols/4) items (224 for a
+           896-row projection, i.e. ~7 work-groups - the iGPU is almost idle), and each read
+           re-derives its block offset with two integer divisions plus a multiply. These variants
+           give one subgroup BLOCK columns, split k across lanes, and hoist the index math to a
+           whole 32-element block, so a lane reads exactly its own byte of the block.
+           Geometry matches the existing subgroup kernels: the launch is GemvKSplitGlobalCols
+           (GEMVLANES threads per BLOCK columns) and a subgroup is assumed to be GEMVLANES lanes,
+           the same contract as rms_norm_gemv_subgroup. Callers gate on aCols % 32 (q8_0/q5_0) or
+           aCols % 256 (q4_k/q6_k) and fall back to the base kernel otherwise. Accumulation order
+           is strided, so results differ by a few ULP; parity is tolerance-based.
+
+           The k-quant kernels walk a flat 32-element block index and derive (super-block, sub-block)
+           with shifts, exactly as the q8_0/q5_0 variants do, instead of nesting a super-block loop
+           around a sub-block loop. The nested form was measured on the Intel iGPU to return results
+           that matched neither the base kernel nor a CPU emulation of the same arithmetic; the flat
+           form is exact. Keep the flat shape when editing these kernels. */
+
+        inline float gguf_rms_scale(__global const float* x, uint aCols, float eps, uint sgLocal, uint sgSize)
+        {
+            float partial = 0.0f;
+            for (uint k = sgLocal; k < aCols; k += sgSize) { float v = x[k]; partial += v * v; }
+            return 1.0f / sqrt(sub_group_reduce_add(partial) / (float)aCols + eps);
+        }
+
+        inline float read_q8_0_block(__global const uchar* w, uint nblk, uint row, uint blk, uint lane)
+        {
+            uint boff = (row * nblk + blk) * 34u;
+            float d = half_from_uchar(w + boff);
+            int q = (int)w[boff + 2u + lane];
+            q = (q >= 128) ? (q - 256) : q;
+            return d * (float)q;
+        }
+
+        inline float read_q5_0_block(__global const uchar* w, uint nblk, uint row, uint blk, uint lane)
+        {
+            uint boff = (row * nblk + blk) * 22u;
+            float d = half_from_uchar(w + boff);
+            uint qh = (uint)w[boff+2] | ((uint)w[boff+3] << 8) | ((uint)w[boff+4] << 16) | ((uint)w[boff+5] << 24);
+            uint j = lane & 15u;
+            uchar packed = w[boff + 6u + j];
+            uint nib = (lane < 16u) ? ((uint)packed & 0x0Fu) : ((uint)packed >> 4);
+            uint bit = (lane < 16u) ? j : (j + 16u);
+            uint qv = nib | (((qh >> bit) & 1u) << 4);
+            return d * (float)((int)qv - 16);
+        }
+
+        inline float read_q4_k_block(__global const uchar* w, uint nsb, uint row, uint sb, uint sb8, uint lane)
+        {
+            uint boff = (row * nsb + sb) * 144u;
+            float d = half_from_uchar(w + boff);
+            float dmin = half_from_uchar(w + boff + 2u);
+            __global const uchar* s = w + boff + 4u;
+            uint scv, mv;
+            if (sb8 < 4u) {
+                scv = (uint)(s[sb8] & 0x3Fu);
+                mv = (uint)(s[sb8 + 4u] & 0x3Fu);
+            } else {
+                uint i = sb8 - 4u;
+                scv = (uint)((s[i + 8u] & 0x0Fu) | ((s[i] >> 2) & 0x30u));
+                mv = (uint)(((s[i + 8u] >> 4) & 0x0Fu) | ((s[i + 4u] >> 2) & 0x30u));
+            }
+            uint chunk = sb8 >> 1;
+            uint hi = sb8 & 1u;
+            uint qoff = boff + 16u + chunk * 32u + lane;
+            uint qv = (hi == 0u) ? ((uint)(w[qoff] & 0x0Fu)) : ((uint)(w[qoff] >> 4));
+            return d * (float)scv * (float)qv - dmin * (float)mv;
+        }
+
+        inline float read_q6_k_block(__global const uchar* w, uint nsb, uint row, uint sb, uint sb8, uint lane)
+        {
+            uint boff = (row * nsb + sb) * 210u;
+            uint chunk = sb8 >> 2;
+            uint sh = sb8 & 3u;
+            uint nibble = sh >> 1;
+            uint b64 = (sh & 1u) * 32u + lane;
+            uint ql = ((uint)w[boff + chunk * 64u + b64] >> (nibble * 4u)) & 0x0Fu;
+            uint qh = ((uint)w[boff + 128u + chunk * 32u + lane] >> (sh * 2u)) & 0x03u;
+            uint g = (sb8 << 1) | (lane >> 4);
+            float d = half_from_uchar(w + boff + 208u);
+            int sc = (int)w[boff + 192u + g];
+            sc = (sc >= 128) ? (sc - 256) : sc;
+            return d * (float)sc * (float)((int)(ql | (qh << 4)) - 32);
+        }
+
+        __kernel void rms_norm_lm_head_q8_0_subgroup(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* w,
+            __global float* logits,
+            const uint aCols,
+            const uint bCols,
+            const float eps)
+        {
+            uint sgSize = get_sub_group_size();
+            uint sgLocal = get_sub_group_local_id();
+            uint col = (get_group_id(0) * (GEMVLANES / sgSize) + (get_local_id(0) / sgSize)) * BLOCK;
+            if (col >= bCols) return;
+
+            float normScale = gguf_rms_scale(x, aCols, eps, sgLocal, sgSize);
+            uint nblk = aCols >> 5;
+            uint avail = bCols - col;
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+            for (uint blk = 0; blk < nblk; ++blk)
+            {
+                uint k = (blk << 5) + sgLocal;
+                float av = x[k] * normScale * gamma[k];
+                a0 += av * read_q8_0_block(w, nblk, col, blk, sgLocal);
+                if (avail > 1u) a1 += av * read_q8_0_block(w, nblk, col + 1u, blk, sgLocal);
+                if (avail > 2u) a2 += av * read_q8_0_block(w, nblk, col + 2u, blk, sgLocal);
+                if (avail > 3u) a3 += av * read_q8_0_block(w, nblk, col + 3u, blk, sgLocal);
+            }
+            a0 = sub_group_reduce_add(a0);
+            a1 = sub_group_reduce_add(a1);
+            a2 = sub_group_reduce_add(a2);
+            a3 = sub_group_reduce_add(a3);
+            if (sgLocal == 0u)
+            {
+                logits[col] = a0;
+                if (avail > 1u) logits[col + 1u] = a1;
+                if (avail > 2u) logits[col + 2u] = a2;
+                if (avail > 3u) logits[col + 3u] = a3;
+            }
+        }
+
+        __kernel void rms_norm_gemv_swiglu_q5_0_subgroup(
+            __global const float* x,
+            __global const float* gamma,
+            __global const uchar* wGate,
+            __global const uchar* wUp,
+            __global float* outInter,
+            const uint aCols,
+            const uint interCols,
+            const float eps)
+        {
+            uint sgSize = get_sub_group_size();
+            uint sgLocal = get_sub_group_local_id();
+            uint col = (get_group_id(0) * (GEMVLANES / sgSize) + (get_local_id(0) / sgSize)) * BLOCK;
+            if (col >= interCols) return;
+
+            float normScale = gguf_rms_scale(x, aCols, eps, sgLocal, sgSize);
+            uint nblk = aCols >> 5;
+            uint avail = interCols - col;
+            float g0=0.0f,u0=0.0f,g1=0.0f,u1=0.0f,g2=0.0f,u2=0.0f,g3=0.0f,u3=0.0f;
+            for (uint blk = 0; blk < nblk; ++blk)
+            {
+                uint k = (blk << 5) + sgLocal;
+                float av = x[k] * normScale * gamma[k];
+                g0 += av * read_q5_0_block(wGate, nblk, col, blk, sgLocal);
+                u0 += av * read_q5_0_block(wUp, nblk, col, blk, sgLocal);
+                if (avail > 1u) { g1 += av * read_q5_0_block(wGate, nblk, col + 1u, blk, sgLocal); u1 += av * read_q5_0_block(wUp, nblk, col + 1u, blk, sgLocal); }
+                if (avail > 2u) { g2 += av * read_q5_0_block(wGate, nblk, col + 2u, blk, sgLocal); u2 += av * read_q5_0_block(wUp, nblk, col + 2u, blk, sgLocal); }
+                if (avail > 3u) { g3 += av * read_q5_0_block(wGate, nblk, col + 3u, blk, sgLocal); u3 += av * read_q5_0_block(wUp, nblk, col + 3u, blk, sgLocal); }
+            }
+            g0 = sub_group_reduce_add(g0); u0 = sub_group_reduce_add(u0);
+            g1 = sub_group_reduce_add(g1); u1 = sub_group_reduce_add(u1);
+            g2 = sub_group_reduce_add(g2); u2 = sub_group_reduce_add(u2);
+            g3 = sub_group_reduce_add(g3); u3 = sub_group_reduce_add(u3);
+            if (sgLocal == 0u)
+            {
+                outInter[col] = g0 / (1.0f + exp(-g0)) * u0;
+                if (avail > 1u) outInter[col + 1u] = g1 / (1.0f + exp(-g1)) * u1;
+                if (avail > 2u) outInter[col + 2u] = g2 / (1.0f + exp(-g2)) * u2;
+                if (avail > 3u) outInter[col + 3u] = g3 / (1.0f + exp(-g3)) * u3;
+            }
+        }
+
+        __kernel void gemm_gemv_add_q4_k_subgroup(
+            __global const float* a,
+            __global const uchar* b,
+            __global float* c,
+            __global const float* residual,
+            const uint aCols,
+            const uint bCols)
+        {
+            uint sgSize = get_sub_group_size();
+            uint sgLocal = get_sub_group_local_id();
+            uint col = (get_group_id(0) * (GEMVLANES / sgSize) + (get_local_id(0) / sgSize)) * BLOCK;
+            if (col >= bCols) return;
+
+            uint nblk = aCols >> 5;
+            uint nsb = aCols >> 8;
+            uint avail = bCols - col;
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+            for (uint blk = 0; blk < nblk; ++blk)
+            {
+                uint k = (blk << 5) + sgLocal;
+                uint sb = blk >> 3;
+                uint sb8 = blk & 7u;
+                float av = a[k];
+                a0 += av * read_q4_k_block(b, nsb, col, sb, sb8, sgLocal);
+                if (avail > 1u) a1 += av * read_q4_k_block(b, nsb, col + 1u, sb, sb8, sgLocal);
+                if (avail > 2u) a2 += av * read_q4_k_block(b, nsb, col + 2u, sb, sb8, sgLocal);
+                if (avail > 3u) a3 += av * read_q4_k_block(b, nsb, col + 3u, sb, sb8, sgLocal);
+            }
+            a0 = sub_group_reduce_add(a0);
+            a1 = sub_group_reduce_add(a1);
+            a2 = sub_group_reduce_add(a2);
+            a3 = sub_group_reduce_add(a3);
+            if (sgLocal == 0u)
+            {
+                c[col] = a0 + residual[col];
+                if (avail > 1u) c[col + 1u] = a1 + residual[col + 1u];
+                if (avail > 2u) c[col + 2u] = a2 + residual[col + 2u];
+                if (avail > 3u) c[col + 3u] = a3 + residual[col + 3u];
+            }
+        }
+
+        __kernel void gemm_gemv_add_q6_k_subgroup(
+            __global const float* a,
+            __global const uchar* b,
+            __global float* c,
+            __global const float* residual,
+            const uint aCols,
+            const uint bCols)
+        {
+            uint sgSize = get_sub_group_size();
+            uint sgLocal = get_sub_group_local_id();
+            uint col = (get_group_id(0) * (GEMVLANES / sgSize) + (get_local_id(0) / sgSize)) * BLOCK;
+            if (col >= bCols) return;
+
+            uint nblk = aCols >> 5;
+            uint nsb = aCols >> 8;
+            uint avail = bCols - col;
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+            for (uint blk = 0; blk < nblk; ++blk)
+            {
+                uint k = (blk << 5) + sgLocal;
+                uint sb = blk >> 3;
+                uint sb8 = blk & 7u;
+                float av = a[k];
+                a0 += av * read_q6_k_block(b, nsb, col, sb, sb8, sgLocal);
+                if (avail > 1u) a1 += av * read_q6_k_block(b, nsb, col + 1u, sb, sb8, sgLocal);
+                if (avail > 2u) a2 += av * read_q6_k_block(b, nsb, col + 2u, sb, sb8, sgLocal);
+                if (avail > 3u) a3 += av * read_q6_k_block(b, nsb, col + 3u, sb, sb8, sgLocal);
+            }
+            a0 = sub_group_reduce_add(a0);
+            a1 = sub_group_reduce_add(a1);
+            a2 = sub_group_reduce_add(a2);
+            a3 = sub_group_reduce_add(a3);
+            if (sgLocal == 0u)
+            {
+                c[col] = a0 + residual[col];
+                if (avail > 1u) c[col + 1u] = a1 + residual[col + 1u];
+                if (avail > 2u) c[col + 2u] = a2 + residual[col + 2u];
+                if (avail > 3u) c[col + 3u] = a3 + residual[col + 3u];
+            }
+        }
+        #endif
+
         /* INT4 block-32 quantized decode kernels (smollm-quant probe). Symmetric, no zero point,
            one F32 scale per 32 input rows per output column. Packed nibbles (low=even, high=odd). */
 

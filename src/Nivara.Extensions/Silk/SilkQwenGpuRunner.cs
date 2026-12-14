@@ -1424,8 +1424,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         {
             case Nivara.AI.GgmlType.Q8_0: SilkLauncher.GemmGemvAddQ8_0(runtime, a, b, c, residual, aCols, bCols); break;
             case Nivara.AI.GgmlType.Q5_0: SilkLauncher.GemmGemvAddQ5_0(runtime, a, b, c, residual, aCols, bCols); break;
-            case Nivara.AI.GgmlType.Q4_K: SilkLauncher.GemmGemvAddQ4K(runtime, a, b, c, residual, aCols, bCols); break;
-            case Nivara.AI.GgmlType.Q6_K: SilkLauncher.GemmGemvAddQ6K(runtime, a, b, c, residual, aCols, bCols); break;
+            case Nivara.AI.GgmlType.Q4_K: SilkLauncher.GemmGemvAddQ4KSubgroup(runtime, a, b, c, residual, aCols, bCols); break;
+            case Nivara.AI.GgmlType.Q6_K: SilkLauncher.GemmGemvAddQ6KSubgroup(runtime, a, b, c, residual, aCols, bCols); break;
             case Nivara.AI.GgmlType.F32: SilkLauncher.GemmGemvAdd(runtime, a, b, c, residual, aCols, bCols); break;
             default: throw new NotSupportedException($"Unsupported GGUF quant type for GEMV add: {type}");
         }
@@ -1441,7 +1441,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         switch (gateType)
         {
             case Nivara.AI.GgmlType.Q8_0: SilkLauncher.RmsNormGemvSwiGluQ8_0(runtime, x, gamma, wGate, wUp, outInter, aCols, interCols, eps); break;
-            case Nivara.AI.GgmlType.Q5_0: SilkLauncher.RmsNormGemvSwiGluQ5_0(runtime, x, gamma, wGate, wUp, outInter, aCols, interCols, eps); break;
+            case Nivara.AI.GgmlType.Q5_0: SilkLauncher.RmsNormGemvSwiGluQ5_0Subgroup(runtime, x, gamma, wGate, wUp, outInter, aCols, interCols, eps); break;
             case Nivara.AI.GgmlType.Q4_K: SilkLauncher.RmsNormGemvSwiGluQ4K(runtime, x, gamma, wGate, wUp, outInter, aCols, interCols, eps); break;
             case Nivara.AI.GgmlType.Q6_K: SilkLauncher.RmsNormGemvSwiGluQ6K(runtime, x, gamma, wGate, wUp, outInter, aCols, interCols, eps); break;
             case Nivara.AI.GgmlType.F32: SilkLauncher.RmsNormGemvSwiGlu(runtime, x, gamma, wGate, wUp, outInter, aCols, interCols, eps); break;
@@ -1453,7 +1453,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     {
         switch (type)
         {
-            case Nivara.AI.GgmlType.Q8_0: SilkLauncher.RmsNormLmHeadQ8_0(runtime, x, gamma, weight, logits, aCols, bCols, eps); break;
+            case Nivara.AI.GgmlType.Q8_0: SilkLauncher.RmsNormLmHeadQ8_0Subgroup(runtime, x, gamma, weight, logits, aCols, bCols, eps); break;
             case Nivara.AI.GgmlType.Q5_0: SilkLauncher.RmsNormLmHeadQ5_0(runtime, x, gamma, weight, logits, aCols, bCols, eps); break;
             case Nivara.AI.GgmlType.Q4_K: SilkLauncher.RmsNormLmHeadQ4K(runtime, x, gamma, weight, logits, aCols, bCols, eps); break;
             case Nivara.AI.GgmlType.Q6_K: SilkLauncher.RmsNormLmHeadQ6K(runtime, x, gamma, weight, logits, aCols, bCols, eps); break;
