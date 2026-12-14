@@ -51,7 +51,7 @@ Expected: exit 0, finite loss/metrics/prediction. Not a CPU↔Silk numeric parit
 | Environment (OS/.NET/GPU/OpenCL driver-runtime) | Windows 10.0.26300 / .NET 11.0.101 / Intel(R) Graphics / driver 32.0.101.8991 (2026-08-24) |
 | Model/checkpoint provenance | N/A (synthetic/random weights in tests; demo sample data; no real checkpoint contract) |
 | Config | F32 only; test-defined batch/seq/epochs (see test sources) |
-| Artifacts | `release/vCurrent/silk-parity-evidences/gpu-text-classifiers/gpu-text-classifiers.trx`, `release/vCurrent/silk-parity-evidences/gpu-text-classifiers/gpu-text-classifiers.log` |
+| Artifacts | `release/vCurrent/silk-parity-evidences/gpu-text-classifiers/gpu-text-classifiers.trx` (log captured locally; `*.log` is gitignored) |
 | Result | **PASS** — 17 passed, 0 failed, 0 skipped, 3 s (Nivara.Tests.dll net11.0) |
 | Limits | Device-specific; not universal certification; no bf16/fp16/native/narrow; no end-to-end CLI parity gate (not applicable); no release-certified claim. NivaraClassifier demo smoke not run in this capture. |
 

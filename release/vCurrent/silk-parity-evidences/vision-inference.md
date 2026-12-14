@@ -55,7 +55,7 @@ Notes: requires `samples/data/compare_input.bin` (see `samples/NivaraInference/P
 | Environment (OS/.NET/GPU/OpenCL driver-runtime) | Windows 10.0.26300 / .NET 11.0.101 / Intel(R) Graphics / driver 32.0.101.8991 (2026-08-24) |
 | Model/checkpoint provenance | Local `samples/data/mobilenet_v2/model.safetensors`, `samples/data/resnet18/model.safetensors` (not committed; source/version/hash not recorded in this capture) |
 | Config | F32; deterministic NCHW input (1x3x224x224, test-defined); default numClasses (MobileNetV2=1001, ResNet18=1000) |
-| Artifacts | `release/vCurrent/silk-parity-evidences/vision-inference/vision-inference.trx`, `release/vCurrent/silk-parity-evidences/vision-inference/vision-inference.log` |
+| Artifacts | `release/vCurrent/silk-parity-evidences/vision-inference/vision-inference.trx` (log captured locally; `*.log` is gitignored) |
 | Result | **PASS** — 2 passed, 0 failed, 0 skipped, 1 s (Nivara.Tests.dll net11.0). Cases: `MobileNetV2_RealCheckpoint_SilkEndToEnd_LoadsAndProducesDeterministicLogits`, `ResNet18_RealCheckpoint_SilkEndToEnd_LoadsAndProducesDeterministicLogits` |
 | Limits | Device/checkpoint-specific; not universal certification; no CPU↔Silk numeric model-level automated gate (CPU ref is sample-only); no model Torch gate; no bf16/fp16 release-claim evidence bundle; no CI gate. CPU-vs-Silk numeric compare not captured. |
 
