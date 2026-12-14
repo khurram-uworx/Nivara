@@ -370,6 +370,7 @@ internal static class SilkKernels
         GemmGemvAddQ5_0Subgroup,
         GemmGemvAddQ4KSubgroup,
         GemmGemvAddQ6KSubgroup,
+        SubgroupBroadcastShuffleProbe,
     ];
 
     public const string RmsNormGemvSubgroup = "rms_norm_gemv_subgroup";
@@ -398,6 +399,10 @@ internal static class SilkKernels
     public const string GemmGemvAddQ5_0Subgroup = "gemm_gemv_add_q5_0_subgroup";
     public const string GemmGemvAddQ4KSubgroup = "gemm_gemv_add_q4_k_subgroup";
     public const string GemmGemvAddQ6KSubgroup = "gemm_gemv_add_q6_k_subgroup";
+
+    // Probe kernel (#1889): validates subgroup broadcast/shuffle semantics for the 32-lane shape
+    // used by GGUF decode kernels on the locked benchmark driver.
+    public const string SubgroupBroadcastShuffleProbe = "subgroup_broadcast_shuffle_probe";
 
     /// <summary>Global work size (dim 0) for a GEMM producing <paramref name="aRows"/> rows.</summary>
     public static int GemmGlobalRows(int aRows) => RoundUp(aRows, GemmTileSize);
@@ -11336,6 +11341,51 @@ internal static class SilkKernels
                 if (avail > 2u) c[col + 2u] = a2 + residual[col + 2u];
                 if (avail > 3u) c[col + 3u] = a3 + residual[col + 3u];
             }
+        }
+
+        /* #1889 probe: validate subgroup broadcast/shuffle semantics for the 32-lane shape used by
+           GGUF decode kernels. Simulates the reverted #1886 pattern: only lane 0 reads a per-block
+           header (d as float, qh as uint); other lanes start with poison values; the shared value is
+           then observed by every lane. */
+        __kernel void subgroup_broadcast_shuffle_probe(
+            __global float* outFloat,
+            __global float* outUintBits,
+            const float dVal,
+            const uint qhVal)
+        {
+            uint sgLocal = get_sub_group_local_id();
+            uint sgSize = get_sub_group_size();
+            uint baseF = sgLocal * 4u;
+            uint baseU = sgLocal * 4u;
+
+            float myD = (sgLocal == 0u) ? dVal : -999.0f;
+            uint myQh = (sgLocal == 0u) ? qhVal : 0xDEADBEEFu;
+
+            float bcastD = -777.0f;
+            uint bcastQh = 0xBAD0BAD0u;
+            #if defined(SILK_SUBGROUP_KHR)
+            bcastD = sub_group_broadcast(myD, 0u);
+            bcastQh = sub_group_broadcast(myQh, 0u);
+            #elif defined(SILK_SUBGROUP_INTEL)
+            bcastD = intel_sub_group_broadcast(myD, 0u);
+            bcastQh = intel_sub_group_broadcast(myQh, 0u);
+            #endif
+
+            float shuffleD = -555.0f;
+            uint shuffleQh = 0xFEEDFACEu;
+            #if defined(SILK_SUBGROUP_INTEL)
+            shuffleD = intel_sub_group_shuffle(myD, 0u);
+            shuffleQh = intel_sub_group_shuffle(myQh, 0u);
+            #endif
+
+            outFloat[baseF + 0u] = (float)sgLocal;
+            outFloat[baseF + 1u] = (float)sgSize;
+            outFloat[baseF + 2u] = bcastD;
+            outFloat[baseF + 3u] = shuffleD;
+            outUintBits[baseU + 0u] = as_float(sgLocal);
+            outUintBits[baseU + 1u] = as_float(sgSize);
+            outUintBits[baseU + 2u] = as_float(bcastQh);
+            outUintBits[baseU + 3u] = as_float(shuffleQh);
         }
         #endif
 
