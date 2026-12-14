@@ -843,6 +843,11 @@ class Program
                 Console.Error.WriteLine("--gguf is not supported for 'qwen distill' yet (distill expects the safetensors teacher path).");
                 return 1;
             }
+            if (mode == "profile" && !useSilk)
+            {
+                Console.Error.WriteLine("--profile is not supported for GGUF CPU runs yet; add --silk to profile the Silk decode path.");
+                return 1;
+            }
             if (!File.Exists(ggufPath))
             {
                 Console.Error.WriteLine($"GGUF model file not found: '{ggufPath}'.");

@@ -312,6 +312,7 @@ Example (Silk/OpenCL, plain prompt):
 
 Notes:
 - `--gguf --silk` is supported for the locked Qwen2.5 Q4_K_M GGUF path. Decode uses native quantized GEMV kernels for supported GGUF tensor types (Q4_K/Q5_0/Q6_K/Q8_0); prefill uses native quantized GEMM kernels for those types and falls back to dequantized F32 projection copies only for unsupported types (explicit/bounded fallback, reported by the CLI).
+- `profile` is a `--silk`-only GGUF mode (`qwen --gguf <path> --silk profile`): it enables per-phase decode profiling and prints the `SilkDecodeProfile` buckets. The CPU GGUF path has no phase timing, so `qwen --gguf <path> profile` is rejected instead of silently running the benchmark.
 - Unsupported/missing GGUF files fail loudly (tensor/type/name/context).
 - Real-checkpoint/benchmark evidence is human-run; compare only same-prompt/cap/protocol rows.
 
