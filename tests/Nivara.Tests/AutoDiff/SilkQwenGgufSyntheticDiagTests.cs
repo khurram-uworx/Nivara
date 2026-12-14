@@ -289,4 +289,53 @@ public sealed class SilkQwenGgufSyntheticDiagTests
         for (int i = 0; i < 4; i++) { block[4 + i] = 1; block[8 + i] = 2; block[12 + i] = 0; }
         for (int i = 0; i < 128; i++) block[16 + i] = 0x21;
     }
+
+    [Test]
+    [Category("Gpu")]
+    public void Q4K_SyntheticDecode_FlashDecodeOn_MatchesOff()
+    {
+        SilkRuntime? runtime;
+        try { runtime = new SilkRuntime(enableQueueProfiling: false); }
+        catch (Exception ex) { Assert.Ignore($"OpenCL/Silk runtime unavailable: {ex.Message}"); return; }
+
+        using (runtime)
+        {
+            const int hidden = 256;
+            const int inter = 256;
+            const int heads = 4;
+            const int kvHeads = 2;
+            const int vocab = 32;
+            const int layers = 1;
+
+            var config = new QwenSilkConfig
+            {
+                VocabSize = vocab,
+                HiddenSize = hidden,
+                IntermediateSize = inter,
+                NumAttentionHeads = heads,
+                NumKeyValueHeads = kvHeads,
+                NumHiddenLayers = layers,
+                MaxPositionEmbeddings = 128,
+                RmsNormEps = 1e-6f,
+                RopeTheta = 10000f
+            };
+
+            var tensors = BuildTinyGgufTensorMap(hidden, inter, heads, kvHeads, vocab, layers);
+            int[] prompt = [1, 3, 5, 7, 9, 11, 13, 15];
+
+            using var off = new SilkQwenGpuRunner(runtime, config, tensors, "synthetic", SilkWeightQuantization.Q4K, SilkFlashDecodeMode.Off, 256);
+            using var on = new SilkQwenGpuRunner(runtime, config, tensors, "synthetic", SilkWeightQuantization.Q4K, SilkFlashDecodeMode.On, 4);
+
+            int tokOff = off.ForwardPrefillArgmax(prompt);
+            int tokOn = on.ForwardPrefillArgmax(prompt);
+            Assert.That(tokOn, Is.EqualTo(tokOff), "prefill argmax");
+
+            for (int i = 0; i < 8; i++)
+            {
+                tokOff = off.ForwardCachedArgmax(tokOff, prompt.Length + i);
+                tokOn = on.ForwardCachedArgmax(tokOn, prompt.Length + i);
+                Assert.That(tokOn, Is.EqualTo(tokOff), $"decode token {i}");
+            }
+        }
+    }
 }

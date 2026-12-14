@@ -1708,7 +1708,13 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
     void DecodeGqaAttention(nint q, nint kCache, nint vCache, nint contextScratch, int kvLen, int numHeads2, int numKvHeads2, int headDim2, float scale2)
     {
-        SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads2, numKvHeads2, headDim2, scale2);
+        if (flashDecodeMode == SilkFlashDecodeMode.On)
+            EnsureFlashDecodePartials(numHeads2, kvLen);
+
+        SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch,
+            kvLen, numHeads2, numKvHeads2, headDim2, scale2,
+            flashDecodeMode, flashDecodeKvChunkSize,
+            flashPartialMx.Handle, flashPartialSum.Handle, flashPartialAccv.Handle);
     }
 
     void EnsureFlashDecodePartials(int numHeads2, int kvLen)
