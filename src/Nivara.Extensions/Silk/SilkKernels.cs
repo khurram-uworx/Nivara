@@ -11353,11 +11353,13 @@ internal static class SilkKernels
             const float dVal,
             const uint qhVal)
         {
+            uint lid = get_local_id(0);
             uint sgLocal = get_sub_group_local_id();
             uint sgSize = get_sub_group_size();
-            uint baseF = sgLocal * 4u;
-            uint baseU = sgLocal * 4u;
+            uint baseF = lid * 4u;
+            uint baseU = lid * 4u;
 
+            // Only subgroup-lane-0 holds the header (matches real kernel: each subgroup handles its own column block).
             float myD = (sgLocal == 0u) ? dVal : -999.0f;
             uint myQh = (sgLocal == 0u) ? qhVal : 0xDEADBEEFu;
 
@@ -11367,8 +11369,10 @@ internal static class SilkKernels
             bcastD = sub_group_broadcast(myD, 0u);
             bcastQh = sub_group_broadcast(myQh, 0u);
             #elif defined(SILK_SUBGROUP_INTEL)
-            bcastD = intel_sub_group_broadcast(myD, 0u);
-            bcastQh = intel_sub_group_broadcast(myQh, 0u);
+            // intel_sub_group_broadcast has limited overloads on this driver; shuffle from lane 0
+            // is the intel-subgroups idiom for lane-0 broadcast.
+            bcastD = intel_sub_group_shuffle(myD, 0u);
+            bcastQh = intel_sub_group_shuffle(myQh, 0u);
             #endif
 
             float shuffleD = -555.0f;
