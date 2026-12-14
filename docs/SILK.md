@@ -1413,7 +1413,8 @@ Format: `SilkInt8Block32 v1`. Symmetric per-block quantization, no zero point.
 - Selection: opt-in via `SilkWeightQuantization.Int8Block32` passed to the runner/session constructors.
   Default remains F32/BF16 storage.
 - Scope: decode weights only (QKV, O-proj, gate/up/down, LM head). Embeddings, norms, biases and KV
-  cache stay F32. INT4 is deferred to a follow-up.
+  cache stay F32.
+- INT4 (`SilkInt4Block32`, experimental): same scope/layout family as INT8 block-32 (decode weights only, F32 activations/accumulators), selectable via `SilkWeightQuantization.Int4Block32` on the Silk float-runner paths (Qwen/SmolLM). Quality is model/hardware dependent; treat as opt-in experimental and validate before/after on the target prompt.
 - CPU parity: the same `SilkInt8Block32 v1` format is now consumable by the managed CPU decode path
   (`LlamaForCausalLM` / `LlamaDecoderBlock` fused decode) via `Int8Block32Weight` + `Int8Block32Kernels`
   (core, `src/Nivara/AutoDiff/Nn/`). Opt-in via the `NIVARA_QUANT_INT8` environment variable (replaces
