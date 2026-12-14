@@ -51,7 +51,7 @@ Expected: exit 0, finite loss/metrics/prediction. Not a CPU↔Silk numeric parit
 | Environment (OS/.NET/GPU/OpenCL driver-runtime) | NOT CAPTURED IN THIS PR |
 | Model/checkpoint provenance | N/A (synthetic/random weights in tests; demo sample data; no real checkpoint contract) |
 | Config | F32 only; batch/seq/epochs as per test or command |
-| Artifacts | NOT CAPTURED IN THIS PR (expected: TRX/log under `release/vCurrent/gpu-text-classifiers/` when captured) |
+| Artifacts | NOT CAPTURED IN THIS PR (expected: TRX/log under `release/vCurrent/silk-parity-evidences/gpu-text-classifiers/` when captured) |
 | Result | NOT CAPTURED IN THIS PR |
 | Limits | Device-specific; not universal certification; no bf16/fp16/native/narrow; no end-to-end CLI parity gate (not applicable); no release-certified claim |
 

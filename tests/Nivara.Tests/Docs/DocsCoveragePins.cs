@@ -174,6 +174,11 @@ internal static class DocsCoveragePins
     /// +4 for #1835: SILK-PARITY.md references the SilkParityContractGateTests contract gate and
     /// documents the FineTuning ft-generate/precision contract (gate location, code-side
     /// SupportMatrix/Program.cs references, and ft-generate inventory row).
+    /// +1 for #1837: Silk parity evidence/boundary hardening adds widened-scope markdown references
+    /// (SILK-PARITY/SILK-PARITY-EVIDENCE vision end-to-end gate rows + classifier boundary rows
+    /// cross-link SILK-PARITY-EVIDENCE/VISION.md and staged evidence manifests under
+    /// release/vCurrent/silk-parity-evidences/; net +1 after restoring two accidentally dropped
+    /// VISION.md mentions in the ResNet18/MobileNetV2 evidence rows).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 794;
+    internal const int ExpectedDocumentReferenceCount = 795;
 }
