@@ -138,6 +138,44 @@ public class NivaraChatCliArgumentTests
     }
 
     [Test]
+    public void Smollm_Quantization_InvalidValue_Rejected() =>
+        AssertRejected(Run("--smollm", "chat", "--silk", "--quantization", "nope"), "invalid value 'nope' for --quantization");
+
+    [Test]
+    public void Qwen_Quantization_InvalidValue_Rejected() =>
+        AssertRejected(Run("--qwen", "plain", "--silk", "--quantization", "nope"), "invalid value 'nope' for --quantization");
+
+    [Test]
+    public void Smollm_Quantization_WithoutSilk_Rejected() =>
+        AssertRejected(Run("--smollm", "chat", "--quantization", "int8"), "--quantization (non-none) requires --silk");
+
+    [Test]
+    public void Qwen_Quantization_WithoutSilk_Rejected() =>
+        AssertRejected(Run("--qwen", "plain", "--quantization", "int8"), "--quantization (non-none) requires --silk");
+
+    [Test]
+    public void Smollm_Quantization_MissingValue_Rejected() =>
+        AssertRejected(Run("--smollm", "chat", "--silk", "--quantization"), "missing value for --quantization");
+
+    [Test]
+    public void Qwen_Quantization_MissingValue_Rejected() =>
+        AssertRejected(Run("--qwen", "plain", "--silk", "--quantization"), "missing value for --quantization");
+
+    [Test]
+    public void Smollm_Quantization_Int8_WithSilk_PassesValidation()
+    {
+        var result = Run("--smollm", "chat", "--silk", "--quantization", "int8", "--model-dir", "nope");
+        AssertPassedValidation(result);
+    }
+
+    [Test]
+    public void Qwen_Quantization_Int4_WithSilk_PassesValidation()
+    {
+        var result = Run("--qwen", "plain", "--silk", "--quantization", "int4", "--model-dir", "nope");
+        AssertPassedValidation(result);
+    }
+
+    [Test]
     public void QwenWorklog_MergeAdapter_Rejected() =>
         AssertRejected(Run("--qwen", "worklog", "--merge-adapter", "x.nva"), "not supported with --qwen worklog");
 
