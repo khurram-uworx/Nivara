@@ -33,7 +33,7 @@ public sealed class SilkQwenSession : IDisposable
         if (quantization != SilkWeightQuantization.Q4K)
             throw new NotSupportedException($"GGUF path constructor requires {nameof(SilkWeightQuantization.Q4K)} quantization. Got '{quantization}'.");
 
-        this.runtime = new SilkRuntime(enableQueueProfiling);
+        this.runtime = new SilkRuntime(enableQueueProfiling: enableQueueProfiling);
         this.runner = SilkQwenGpuRunner.FromGgufQ4K(runtime, config, ggufPath, flashDecodeMode, flashDecodeKvChunkSize);
     }
 
@@ -178,6 +178,11 @@ public sealed class SilkQwenSession : IDisposable
     /// <summary>Whether the underlying <see cref="SilkRuntime"/> command queue was created with
     /// <c>CL_QUEUE_PROFILING_ENABLE</c> (diagnostic mode, opt-in at construction).</summary>
     public bool QueueProfilingEnabled => runtime.QueueProfilingEnabled;
+
+    /// <summary>Whether the session's runtime has subgroup kernels available. Exposed so tests can
+    /// verify the GGUF constructor forwards <c>enableQueueProfiling</c> by name and does not clobber
+    /// <c>enableSubgroups</c> with a positional argument.</summary>
+    internal bool SupportsSubgroups => runtime.SupportsSubgroups;
 
     /// <summary>Clears accumulated cached-decode profiling counters.</summary>
     public void ResetDecodeProfile() => runner.ResetDecodeProfile();

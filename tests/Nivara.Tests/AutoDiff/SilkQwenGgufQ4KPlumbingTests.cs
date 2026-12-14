@@ -297,6 +297,48 @@ public sealed class SilkQwenGgufQ4KPlumbingTests
 
     [Test]
     [Category("Gpu")]
+    public void Q4K_SessionConstructor_PreservesSubgroupCapability()
+    {
+        // Regression for #1843: the GGUF session constructor called `new SilkRuntime(enableQueueProfiling)`
+        // positionally, which bound the queue-profiling flag to the `enableSubgroups` parameter. Every GGUF
+        // session therefore ran with subgroup kernels force-disabled, so the subgroup GEMV variants silently
+        // fell back to the scalar kernels and the decode stayed ~10x slower. The fix forwards the flag by name.
+        string ggufPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ollama", "models", "blobs", "sha256-c5396e06af294bd101b30dce59131a76d2b773e76950acc870eda801d3ab0515");
+        if (!File.Exists(ggufPath))
+            Assert.Ignore($"Locked GGUF artifact not present at '{ggufPath}'.");
+
+        SilkRuntime probe;
+        try { probe = new SilkRuntime(enableQueueProfiling: false); }
+        catch (Exception ex) { Assert.Ignore($"OpenCL/Silk runtime unavailable: {ex.Message}"); return; }
+
+        bool deviceSupportsSubgroups;
+        using (probe) deviceSupportsSubgroups = probe.SupportsSubgroups;
+        if (!deviceSupportsSubgroups)
+            Assert.Ignore("Device reports no subgroup support; the constructor path cannot be distinguished.");
+
+        var (ggufConfig, _) = GgufQwenModelReader.Load(ggufPath);
+        var config = new QwenSilkConfig
+        {
+            VocabSize = ggufConfig.VocabSize,
+            HiddenSize = ggufConfig.HiddenSize,
+            IntermediateSize = ggufConfig.IntermediateSize,
+            NumAttentionHeads = ggufConfig.NumAttentionHeads,
+            NumKeyValueHeads = ggufConfig.NumKeyValueHeads,
+            NumHiddenLayers = ggufConfig.NumHiddenLayers,
+            MaxPositionEmbeddings = Math.Min(ggufConfig.MaxPositionEmbeddings, 512),
+            RmsNormEps = ggufConfig.RmsNormEps,
+            RopeTheta = ggufConfig.RopeTheta
+        };
+
+        using var session = SilkQwenSession.OpenGgufQ4K(config, ggufPath, enableQueueProfiling: false);
+        Assert.That(session.SupportsSubgroups, Is.True,
+            "GGUF session must not disable subgroup kernels when queue profiling is off (#1843).");
+        Assert.That(session.QueueProfilingEnabled, Is.False,
+            "Queue profiling must stay off unless requested.");
+    }
+
+    [Test]
+    [Category("Gpu")]
     public void Q4K_RealCheckpoint_Smoke_PrefillAndDecode_WhenArtifactPresent()
     {
         string ggufPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ollama", "models", "blobs", "sha256-c5396e06af294bd101b30dce59131a76d2b773e76950acc870eda801d3ab0515");
