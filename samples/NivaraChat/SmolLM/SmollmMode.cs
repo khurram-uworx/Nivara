@@ -88,6 +88,7 @@ public static class SmollmMode
                 case "--kv-cache": options.UseKvCache = true; break;
                 case "--no-kv-cache": options.UseKvCache = false; break;
                 case "--silk": options.UseSilk = true; break;
+                case "--quantization": options.Quantization = NextValue(args, ref i, "--quantization"); break;
                 case "--adapter": options.AdapterPath = NextValue(args, ref i, "--adapter"); break;
                 case "--merge-adapter": options.MergeAdapterPath = NextValue(args, ref i, "--merge-adapter"); break;
                 case "--text": options.Text = NextValue(args, ref i, "--text"); break;
@@ -144,6 +145,32 @@ public static class SmollmMode
         return parsed;
     }
 
+    static SilkWeightQuantization ResolveQuantization(string value, bool useSilk)
+    {
+        var normalized = value.Trim().ToLowerInvariant();
+        SilkWeightQuantization quantization = normalized switch
+        {
+            "none" => SilkWeightQuantization.None,
+            "int8" => SilkWeightQuantization.Int8Block32,
+            "int4" => SilkWeightQuantization.Int4Block32,
+            _ => SilkWeightQuantization.None
+        };
+
+        if (normalized is not ("none" or "int8" or "int4"))
+        {
+            Console.Error.WriteLine($"Error: invalid value '{value}' for --quantization. Expected: none, int8, int4.");
+            Environment.Exit(1);
+        }
+
+        if (quantization != SilkWeightQuantization.None && !useSilk)
+        {
+            Console.Error.WriteLine("Error: --quantization (non-none) requires --silk.");
+            Environment.Exit(1);
+        }
+
+        return quantization;
+    }
+
     static async Task Execute(SmollmOptions options)
     {
         if (options.Mode is not ("chat" or "plain"))
@@ -153,6 +180,8 @@ public static class SmollmMode
             Environment.Exit(1);
             return;
         }
+
+        _ = ResolveQuantization(options.Quantization, options.UseSilk);
 
         var modelDir = options.ModelDir ?? Path.Combine(GetRepoRoot(), "samples", "data", "smollm-135m");
         var missing = MissingModelFiles(modelDir);
@@ -320,7 +349,11 @@ public static class SmollmMode
             sessionTensors = tensors;
         }
 
-        var session = SilkSmolLMSession.Open(ToSilkConfig(config), sessionTensors);
+        var quantization = ResolveQuantization(options.Quantization, options.UseSilk);
+        var session = new SilkSmolLMSession(ToSilkConfig(config), sessionTensors,
+            enableQueueProfiling: false, quantization, SilkFlashDecodeMode.Off, 256);
+        if (quantization != SilkWeightQuantization.None)
+            Console.WriteLine($"  Quantization: {options.Quantization.Trim().ToLowerInvariant()}");
         try
         {
             if (!string.IsNullOrWhiteSpace(options.AdapterPath) && string.IsNullOrWhiteSpace(options.MergeAdapterPath))
@@ -434,6 +467,7 @@ public static class SmollmMode
               --kv-cache             Use the KV cache for faster generation (default)
               --no-kv-cache          Re-run the full forward per token (no cache)
               --silk                 Use Silk OpenCL backend for SmolLM chat/plain generation
+              --quantization <mode>  Silk weight quantization: none (default), int8, int4 (experimental). Requires --silk.
               --adapter <path>       Optional LoRA adapter to apply (canonical .nva, GGUF .gguf, or PEFT directory)
                                      (CPU and Silk paths; FT showcase touchpoint, not RAG-vs-FT)
               --merge-adapter <path> Load adapter then merge into base weights (deployment path). With --silk, this uses CPU materialization (load+apply+merge on CPU, then run on Silk); no runtime adapter buffers are loaded into Silk.
@@ -457,5 +491,6 @@ public static class SmollmMode
         public string? MergeAdapterPath { get; set; }
         public bool ShowHelp { get; set; }
         public bool UseSilk { get; set; }
+        public string Quantization { get; set; } = "none";
     }
 }

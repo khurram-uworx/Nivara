@@ -64,6 +64,7 @@ public static class QwenMode
 
         ValidateWorklogOptions(options);
         ResolveWorklogInputs(options);
+        _ = ResolveQuantization(options.Quantization, options.UseSilk);
 
         var modelDir = options.ModelDir ?? Path.Combine(GetRepoRoot(), "samples", "data", "qwen2.5-0.5b-instruct");
         var missing = MissingModelFiles(modelDir);
@@ -548,7 +549,11 @@ public static class QwenMode
             sessionTensors = ToFloatTensorDict((dynamic)tensors);
         }
 
-        SilkQwenSession session = SilkQwenSession.Open(silkConfig, sessionTensors);
+        var quantization = ResolveQuantization(options.Quantization, options.UseSilk);
+        SilkQwenSession session = new SilkQwenSession(silkConfig, sessionTensors,
+            enableQueueProfiling: false, quantization, SilkFlashDecodeMode.Off, 256);
+        if (quantization != SilkWeightQuantization.None)
+            Console.WriteLine($"  Quantization: {options.Quantization.Trim().ToLowerInvariant()}");
 
         if (options.Mode == "worklog")
         {
@@ -724,6 +729,7 @@ public static class QwenMode
                 options.MaxCasesExplicit = true;
             }
             else if (args[i] == "--silk") options.UseSilk = true;
+            else if (args[i] == "--quantization") options.Quantization = NextValue(args, ref i, "--quantization");
             else if (args[i] == "--adapter") options.AdapterPath = NextValue(args, ref i, "--adapter");
             else if (args[i] == "--merge-adapter") options.MergeAdapterPath = NextValue(args, ref i, "--merge-adapter");
             else if (args[i] is "-h" or "--help") options.ShowHelp = true;
@@ -772,6 +778,32 @@ public static class QwenMode
             Environment.Exit(1);
         }
         return parsed;
+    }
+
+    static SilkWeightQuantization ResolveQuantization(string value, bool useSilk)
+    {
+        var normalized = value.Trim().ToLowerInvariant();
+        SilkWeightQuantization quantization = normalized switch
+        {
+            "none" => SilkWeightQuantization.None,
+            "int8" => SilkWeightQuantization.Int8Block32,
+            "int4" => SilkWeightQuantization.Int4Block32,
+            _ => SilkWeightQuantization.None
+        };
+
+        if (normalized is not ("none" or "int8" or "int4"))
+        {
+            Console.Error.WriteLine($"Error: invalid value '{value}' for --quantization. Expected: none, int8, int4.");
+            Environment.Exit(1);
+        }
+
+        if (quantization != SilkWeightQuantization.None && !useSilk)
+        {
+            Console.Error.WriteLine("Error: --quantization (non-none) requires --silk.");
+            Environment.Exit(1);
+        }
+
+        return quantization;
     }
 
     static void ApplyCpuAdapter<TWeight>(LlamaForCausalLM<float, TWeight> model, string adapterPath)
@@ -873,6 +905,7 @@ public static class QwenMode
                                      (default samples/data/worklog/test.jsonl)
               --max-cases <n>        Worklog showcase cases to run (default 6, must be >= 1)
               --silk                 Use Silk/OpenCL backend for generation (plain/chat/tools/worklog)
+              --quantization <mode>  Silk weight quantization: none (default), int8, int4 (experimental). Requires --silk.
               --adapter <path>       LoRA adapter: canonical .nva, GGUF (.gguf), or Hugging Face PEFT
                                      adapter directory (adapter_config.json + adapter_model.safetensors).
                                      Worklog defaults to the committed samples/data/worklog/lora-adapter.nva
@@ -893,6 +926,7 @@ public static class QwenMode
         public int? Seed { get; set; }
         public bool UseKvCache { get; set; } = true;
         public bool UseSilk { get; set; }
+        public string Quantization { get; set; } = "none";
         public string? Text { get; set; }
         public string? Schema { get; set; }
         public string? NivaraTools { get; set; }
