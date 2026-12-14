@@ -202,10 +202,12 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
 - Required config fields: `r` (> 0), `lora_alpha` (or `alpha`, > 0, finite), `target_modules`.
 - Target modules (Llama-family): `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`
   (canonical `q/k/v/o/gate/up/down` also accepted). Unknown/ambiguous targets are rejected.
+- **Partial FFN is rejected** for the promoted Llama-family reference-model path: `gate_proj`, `up_proj`, and `down_proj` must be selected together (or FFN omitted). PEFT import/validation and reference-model attach both fail fast with a clear message (the reference model represents FFN LoRA as an atomic gate+up+down unit).
 - Tensor keys (Llama-family PEFT): `...layers.{L}.{self_attn|mlp}.{proj}.lora_{A|B}.weight`.
   Layers must be contiguous starting at 0; every selected target must be present per layer; extra/unmapped
   LoRA tensors are rejected (no silent partial load).
 - Dtypes readable by `Nivara.IO.SafeTensorsReader` (F32/F16/BF16); imported tensors are stored as float32 in the canonical artifact.
+- **Provenance contract:** if `base_model_name_or_path` is missing/empty, PEFT import defaults the canonical base model id to `"unknown"` for compatibility with real-world adapters. For strict provenance enforcement, load with `PeftLoraAdapterIO.Load(..., requireBaseModelNameOrPath: true)` (or validate `expectedBaseModelId` at apply/load time). Export writes the artifact's `BaseModelId` as `base_model_name_or_path`.
 - Unsafe/unsupported config values are rejected (no silent misapply): `fan_in_fan_out=true`, `use_rslora=true`, and non-zero `lora_dropout` (train-time only). `lora_dropout=0`/omitted, `fan_in_fan_out=false`/omitted, `use_rslora=false`/omitted are accepted.
 
 **Mapping / orientation:**
@@ -220,6 +222,7 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
 
 - **Supported (documented recipe):** consume a canonical Nivara `lora_adapter` v1 artifact (`.nva`) or a Hugging Face PEFT LoRA adapter directory (`adapter_config.json` + `adapter_model.safetensors`, supported subset above) on the **reference** Llama-family model `LlamaForCausalLM<TModel,TWeight>` (`Nivara.AutoDiff.Nn`, core). Proven scope: Qwen2.5-0.5B / SmolLM-135M (this guide and tests). Attach via the `Nivara.AI` extension methods (`AttachLora`), apply with `LoraCpuApplier`, then run on CPU; Silk consumption follows the existing Silk adapter-load/materialization path for supported Qwen/SmolLM runners.
 - **Not a general model framework:** attachment is supported for the reference `LlamaForCausalLM` model only. Nivara does not expose a promoted generic "attach adapters to any model" framework API in this scope.
+- **Scope contract (explicit):** PEFT/GGUF interop is intentionally hardcoded to Llama-family causal-LM conventions (PEFT `task_type=CAUSAL_LM`, key prefix `base_model.model.model.layers.*`, target vocabulary `q/k/v/o/gate/up/down`, GGUF `blk.{i}.*` Llama-family projection names). Suffix-tolerant import only maps known Llama-family projection names. Broader model families/task types require an explicit extension point (key naming + target/module mapping + task metadata), not ad-hoc widening.
 - **NivaraInference CLI parity:** `samples/NivaraInference` exposes `--adapter`/`--merge-adapter` for the same supported smollm/qwen Llama-family/PEFT/canonical scope as NivaraChat (see guardrails above). Unsupported PEFT features/configs fail fast (see supported subset above).
 
 ### End-to-end consumption recipe (CPU, reference model)
@@ -254,7 +257,15 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
        model.MergeAllAdapters();
        // or: LoraCpuApplier.MergeAll(adapters);
 
-**Silk consumption note:** for supported Qwen/SmolLM Silk runners, load a canonical/PEFT adapter through the existing Silk adapter-load path (`--adapter` in NivaraChat, or `SilkLoraAdapterLoader` / runner integration). `--merge-adapter --silk` uses **CPU materialization** (load/apply/merge on CPU, then load merged weights into Silk) — explicit, not a silent runtime fallback. Unsupported artifact/config cases fail clearly.
+**Promoted merge + export merged base weights (SafeTensors):** for the supported Llama-family reference model, `Nivara.AI.LoraMergedModelExporter` provides a one-shot CPU workflow that applies+merges a canonical adapter into a loaded model and writes merged base weights as SafeTensors (dtype follows the template: `float`, `Half`, or `BFloat16`).
+
+       // model is a loaded LlamaForCausalLM<TModel,TWeight>; template is the base tensor dict (keys/shapes/dtype).
+       var artifact = LoraAdapterIO.LoadAuto(adapterPath);
+       LoraMergedModelExporter.SaveMergedSafeTensors(model, artifact, template, "merged-model.safetensors");
+
+   The caller owns base-model loading (checkpoint/config-specific) and supplies the base template; the helper mutates the passed model by merging weights. For Silk, merged export/materialization remains an explicit CPU step (no native in-Silk merge path).
+
+**Silk consumption note:** for supported Qwen/SmolLM Silk runners, load a canonical/PEFT adapter through the existing Silk adapter-load path (`--adapter` in NivaraChat, or `SilkLoraAdapterLoader` / runner integration). `--merge-adapter --silk` uses **CPU materialization** (load/apply/merge on CPU, then load merged weights into Silk) — explicit, not a silent runtime fallback. No native in-Silk merge/apply-then-merge path is exposed. Unsupported artifact/config cases fail clearly.
 
 **Import PEFT -> canonical Nivara artifact (`.nva`):**
 
