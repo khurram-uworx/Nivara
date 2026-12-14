@@ -1634,6 +1634,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             if (q4kWeights)
             {
                 // GGUF mixed-quant mode.
+                if (aRows != 1) return false;
                 if (slots.Length != 3 || types.Length != slots.Length) return false;
 
                 // Uniform type: fused RMSNorm+GEMV+RoPE (subgroup where available).
@@ -1667,6 +1668,9 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 // common Q5_0/Q5_0/Q8_0 case.
                 if (types[0] == types[1])
                 {
+                    if (types[2] is not (Nivara.AI.GgmlType.Q8_0 or Nivara.AI.GgmlType.Q5_0 or Nivara.AI.GgmlType.Q4_K or Nivara.AI.GgmlType.Q6_K or Nivara.AI.GgmlType.F32))
+                        return false;
+
                     ReadOnlySpan<SilkLauncher.GemvSlot> qk = slots.Slice(0, 2);
                     ReadOnlySpan<SilkLauncher.GemvSlot> v = slots.Slice(2, 1);
                     switch (types[0])
