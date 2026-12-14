@@ -4425,6 +4425,8 @@ class Program
         PrintProfilePhase("Rotary", profile.RotaryMs, profile.TokenCount);
         PrintProfilePhase("Cache copy", profile.CacheCopyMs, profile.TokenCount);
         PrintProfilePhase("Attention+O proj", profile.AttentionOProjMs, profile.TokenCount);
+        PrintProfilePhase("  Attention", profile.AttentionMs, profile.TokenCount);
+        PrintProfilePhase("  O proj", profile.OProjMs, profile.TokenCount);
         PrintProfilePhase("MLP", profile.MlpMs, profile.TokenCount);
         PrintProfilePhase("Final norm+LM head", profile.FinalNormLmHeadMs, profile.TokenCount);
         PrintProfilePhase("Argmax", profile.ArgmaxMs, profile.TokenCount);

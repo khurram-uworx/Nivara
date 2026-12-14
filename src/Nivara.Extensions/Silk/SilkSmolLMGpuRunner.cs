@@ -90,6 +90,8 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
     double profileQkvMs;
     double profileRotaryMs;
     double profileCacheCopyMs;
+    double profileAttentionMs;
+    double profileOProjMs;
     double profileAttentionOProjMs;
     double profileMlpMs;
     double profileFinalNormLmHeadMs;
@@ -110,6 +112,8 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         profileQkvMs = 0;
         profileRotaryMs = 0;
         profileCacheCopyMs = 0;
+        profileAttentionMs = 0;
+        profileOProjMs = 0;
         profileAttentionOProjMs = 0;
         profileMlpMs = 0;
         profileFinalNormLmHeadMs = 0;
@@ -128,7 +132,11 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         profileAttentionOProjMs,
         profileMlpMs,
         profileFinalNormLmHeadMs,
-        profileArgmaxMs);
+        profileArgmaxMs)
+    {
+        AttentionMs = profileAttentionMs,
+        OProjMs = profileOProjMs,
+    };
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SilkSmolLMGpuRunner"/> class.
@@ -573,9 +581,15 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             if (profile) { runtime.Finish(); profileCacheCopyMs += sw!.Elapsed.TotalMilliseconds; sw.Restart(); }
 
             int kvLen = position + 1;
+            SilkDecodePhaseTimer? phaseTimer = profile ? new SilkDecodePhaseTimer(runtime, sw!) : null;
             DecodeOproj(q.Handle, kCache[li], vCache[li], context.Handle,
-                w.Wo, w.WoScale, w.OLora, x.Handle, x.Handle, kvLen, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale);
-            if (profile) { runtime.Finish(); profileAttentionOProjMs += sw!.Elapsed.TotalMilliseconds; sw.Restart(); }
+                w.Wo, w.WoScale, w.OLora, x.Handle, x.Handle, kvLen, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale, phaseTimer);
+            if (profile)
+            {
+                profileAttentionMs += phaseTimer!.AttentionMs;
+                profileOProjMs += phaseTimer.OProjMs;
+                profileAttentionOProjMs += phaseTimer.AttentionMs + phaseTimer.OProjMs + phaseTimer.UnsplitMs;
+            }
 
             MlpBlock(x.Handle, w.PostNormW, w.Wgate, w.WgateScale, w.GateLora, w.Wup, w.WupScale, w.UpLora, w.Wdown, w.WdownScale, w.DownLora,
                 x.Handle, x.Handle, hiddenDim, intermediateDim, eps);
@@ -1196,7 +1210,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             loraRank, loraScale, loraTmpBuf, int4Weights);
     }
 
-    void DecodeOproj(nint q, nint kCache, nint vCache, nint contextScratch, nint wo, nint woScale, LoraPair? oLora, nint residual, nint outBuf, int kvLen, int numHeads2, int numKvHeads2, int headDim2, int qDim2, int hiddenDim2, float scale2)
+    void DecodeOproj(nint q, nint kCache, nint vCache, nint contextScratch, nint wo, nint woScale, LoraPair? oLora, nint residual, nint outBuf, int kvLen, int numHeads2, int numKvHeads2, int headDim2, int qDim2, int hiddenDim2, float scale2, SilkDecodePhaseTimer? phaseTimer = null)
     {
         if (flashDecodeMode == SilkFlashDecodeMode.On)
             EnsureFlashDecodePartials(numHeads2, kvLen);
@@ -1219,7 +1233,9 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             {
                 SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads2, numKvHeads2, headDim2, scale2);
             }
+            phaseTimer?.MarkAttention();
             SilkLauncher.GemmGemvAddSubgroupInt4(runtime, contextScratch, wo, woScale, outBuf, residual, qDim2, hiddenDim2, woNumBlocks);
+            phaseTimer?.MarkOProj();
             return;
         }
 
@@ -1228,7 +1244,8 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             kvLen, numHeads2, numKvHeads2, headDim2, qDim2, hiddenDim2, scale2,
             bf16Weights, int8Weights, flashDecodeMode, flashDecodeKvChunkSize,
             flashPartialMx.Handle, flashPartialSum.Handle, flashPartialAccv.Handle,
-            loraRank, loraScale, loraTmpBuf);
+            loraRank, loraScale, loraTmpBuf,
+            phaseTimer);
     }
 
     void EnsureFlashDecodePartials(int numHeads2, int kvLen)

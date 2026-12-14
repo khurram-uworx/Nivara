@@ -155,7 +155,9 @@ public sealed class SilkQwenGgufSyntheticDiagTests
             Assert.That(profile.QkvMs, Is.GreaterThanOrEqualTo(0));
             Assert.That(profile.RotaryMs, Is.GreaterThanOrEqualTo(0));
             Assert.That(profile.CacheCopyMs, Is.GreaterThanOrEqualTo(0));
-            Assert.That(profile.AttentionOProjMs, Is.GreaterThanOrEqualTo(0));
+            Assert.That(profile.AttentionMs, Is.GreaterThanOrEqualTo(0));
+            Assert.That(profile.OProjMs, Is.GreaterThanOrEqualTo(0));
+            Assert.That(profile.AttentionOProjMs, Is.EqualTo(profile.AttentionMs + profile.OProjMs).Within(1e-9));
             Assert.That(profile.MlpMs, Is.GreaterThanOrEqualTo(0));
             Assert.That(profile.FinalNormLmHeadMs, Is.GreaterThanOrEqualTo(0));
             Assert.That(profile.ArgmaxMs, Is.GreaterThanOrEqualTo(0));

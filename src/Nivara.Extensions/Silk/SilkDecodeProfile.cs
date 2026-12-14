@@ -21,6 +21,12 @@ public readonly record struct SilkDecodeProfile(
     double FinalNormLmHeadMs,
     double ArgmaxMs)
 {
+    /// <summary>Attention-only decode milliseconds (sub-bucket of <see cref="AttentionOProjMs"/>).</summary>
+    public double AttentionMs { get; init; }
+
+    /// <summary>O-projection GEMV milliseconds (sub-bucket of <see cref="AttentionOProjMs"/>).</summary>
+    public double OProjMs { get; init; }
+
     /// <summary>Total profiled phase milliseconds.</summary>
     public double TotalMs => EmbedMs + QkvMs + RotaryMs + CacheCopyMs + AttentionOProjMs + MlpMs + FinalNormLmHeadMs + ArgmaxMs;
 

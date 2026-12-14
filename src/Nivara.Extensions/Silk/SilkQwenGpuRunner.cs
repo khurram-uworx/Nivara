@@ -100,6 +100,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     double profileQkvMs;
     double profileRotaryMs;
     double profileCacheCopyMs;
+    double profileAttentionMs;
+    double profileOProjMs;
     double profileAttentionOProjMs;
     double profileMlpMs;
     double profileFinalNormLmHeadMs;
@@ -120,6 +122,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         profileQkvMs = 0;
         profileRotaryMs = 0;
         profileCacheCopyMs = 0;
+        profileAttentionMs = 0;
+        profileOProjMs = 0;
         profileAttentionOProjMs = 0;
         profileMlpMs = 0;
         profileFinalNormLmHeadMs = 0;
@@ -138,7 +142,11 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         profileAttentionOProjMs,
         profileMlpMs,
         profileFinalNormLmHeadMs,
-        profileArgmaxMs);
+        profileArgmaxMs)
+    {
+        AttentionMs = profileAttentionMs,
+        OProjMs = profileOProjMs,
+    };
 
     bool disposed;
 
@@ -859,9 +867,27 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
             int kvLen = position + 1;
             lastLayerWoType = w.WoType;
-            DecodeOproj(q.Handle, kCache[li], vCache[li], context.Handle,
-                w.Wo, w.WoScale, w.OLora, x.Handle, x.Handle, kvLen, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale);
-            if (profile) { runtime.Finish(); profileAttentionOProjMs += sw!.Elapsed.TotalMilliseconds; sw.Restart(); }
+            if (q4kWeights)
+            {
+                if (w.OLora is not null)
+                    throw new NotSupportedException("GGUF quantized decode LoRA path is not supported yet.");
+                DecodeGqaAttention(q.Handle, kCache[li], vCache[li], context.Handle, kvLen, numHeads, numKvHeads, headDim, scale);
+                if (profile) { runtime.Finish(); double a = sw!.Elapsed.TotalMilliseconds; profileAttentionMs += a; profileAttentionOProjMs += a; sw.Restart(); }
+                GemmGemvAddQuant(context.Handle, w.Wo, x.Handle, x.Handle, qDim, hiddenDim, w.WoType);
+                if (profile) { runtime.Finish(); double o = sw!.Elapsed.TotalMilliseconds; profileOProjMs += o; profileAttentionOProjMs += o; sw.Restart(); }
+            }
+            else
+            {
+                SilkDecodePhaseTimer? phaseTimer = profile ? new SilkDecodePhaseTimer(runtime, sw!) : null;
+                DecodeOproj(q.Handle, kCache[li], vCache[li], context.Handle,
+                    w.Wo, w.WoScale, w.OLora, x.Handle, x.Handle, kvLen, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale, phaseTimer);
+                if (profile)
+                {
+                    profileAttentionMs += phaseTimer!.AttentionMs;
+                    profileOProjMs += phaseTimer.OProjMs;
+                    profileAttentionOProjMs += phaseTimer.AttentionMs + phaseTimer.OProjMs + phaseTimer.UnsplitMs;
+                }
+            }
 
             if (q4kWeights)
             {
@@ -1630,7 +1656,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             loraRank, loraScale, loraTmpBuf, int4Weights);
     }
 
-    void DecodeOproj(nint q, nint kCache, nint vCache, nint contextScratch, nint wo, nint woScale, LoraPair? oLora, nint residual, nint outBuf, int kvLen, int numHeads2, int numKvHeads2, int headDim2, int qDim2, int hiddenDim2, float scale2)
+    void DecodeOproj(nint q, nint kCache, nint vCache, nint contextScratch, nint wo, nint woScale, LoraPair? oLora, nint residual, nint outBuf, int kvLen, int numHeads2, int numKvHeads2, int headDim2, int qDim2, int hiddenDim2, float scale2, SilkDecodePhaseTimer? phaseTimer = null)
     {
         if (flashDecodeMode == SilkFlashDecodeMode.On)
             EnsureFlashDecodePartials(numHeads2, kvLen);
@@ -1642,9 +1668,11 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         {
             if (oLora is not null)
                 throw new NotSupportedException("GGUF quantized decode LoRA path is not supported yet.");
-            SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads2, numKvHeads2, headDim2, scale2);
+            DecodeGqaAttention(q, kCache, vCache, contextScratch, kvLen, numHeads2, numKvHeads2, headDim2, scale2);
+            phaseTimer?.MarkAttention();
             // wo type is carried by caller; use WoType from layer context via lastLayerWoType.
             GemmGemvAddQuant(contextScratch, wo, outBuf, residual, qDim2, hiddenDim2, lastLayerWoType);
+            phaseTimer?.MarkOProj();
             return;
         }
 
@@ -1663,7 +1691,9 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             {
                 SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads2, numKvHeads2, headDim2, scale2);
             }
+            phaseTimer?.MarkAttention();
             SilkLauncher.GemmGemvAddSubgroupInt4(runtime, contextScratch, wo, woScale, outBuf, residual, qDim2, hiddenDim2, woNumBlocks);
+            phaseTimer?.MarkOProj();
             return;
         }
 
@@ -1672,7 +1702,13 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             kvLen, numHeads2, numKvHeads2, headDim2, qDim2, hiddenDim2, scale2,
             bf16Weights, int8Weights, flashDecodeMode, flashDecodeKvChunkSize,
             flashPartialMx.Handle, flashPartialSum.Handle, flashPartialAccv.Handle,
-            loraRank, loraScale, loraTmpBuf);
+            loraRank, loraScale, loraTmpBuf,
+            phaseTimer);
+    }
+
+    void DecodeGqaAttention(nint q, nint kCache, nint vCache, nint contextScratch, int kvLen, int numHeads2, int numKvHeads2, int headDim2, float scale2)
+    {
+        SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch, kvLen, numHeads2, numKvHeads2, headDim2, scale2);
     }
 
     void EnsureFlashDecodePartials(int numHeads2, int kvLen)
