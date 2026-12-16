@@ -508,3 +508,26 @@ static Nivara.AI.OutcomeDecisionLog.operator ==(Nivara.AI.OutcomeDecisionLog? le
 static Nivara.AI.RankedCandidate.operator !=(Nivara.AI.RankedCandidate? left, Nivara.AI.RankedCandidate? right) -> bool
 static Nivara.AI.RankedCandidate.operator ==(Nivara.AI.RankedCandidate? left, Nivara.AI.RankedCandidate? right) -> bool
 static Nivara.AI.VdmRanking.RankCandidates(System.Collections.Generic.IReadOnlyList<string!>! candidateIds, System.ReadOnlySpan<double> scores) -> Nivara.AI.CandidateRankingResult!
+Nivara.AI.IVdmChoiceHead
+Nivara.AI.IVdmChoiceHead.DecideAsync(Nivara.AI.VdmChoiceContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Nivara.AI.VdmChoiceDecision?>
+Nivara.AI.VdmChoiceContext
+Nivara.AI.VdmChoiceContext.EmbedTextAsync(string! text, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.ReadOnlyMemory<float>>
+Nivara.AI.VdmChoiceContext.Options.get -> System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmChoiceOption!>!
+Nivara.AI.VdmChoiceContext.Question.get -> Microsoft.Extensions.AI.DecisionQuestion!
+Nivara.AI.VdmChoiceContext.StateEmbedding.get -> System.ReadOnlyMemory<float>
+Nivara.AI.VdmChoiceContext.StateText.get -> string!
+Nivara.AI.VdmChoiceOption
+Nivara.AI.VdmChoiceOption.<Clone>$() -> Nivara.AI.VdmChoiceOption!
+Nivara.AI.VdmChoiceOption.Deconstruct(out string! Id, out string? Description) -> void
+Nivara.AI.VdmChoiceOption.Description.get -> string?
+Nivara.AI.VdmChoiceOption.Description.init -> void
+Nivara.AI.VdmChoiceOption.Equals(Nivara.AI.VdmChoiceOption? other) -> bool
+Nivara.AI.VdmChoiceOption.Id.get -> string!
+Nivara.AI.VdmChoiceOption.Id.init -> void
+Nivara.AI.VdmChoiceOption.VdmChoiceOption(string! Id, string? Description) -> void
+Nivara.AI.VdmDecisionClient.VdmDecisionClient(Nivara.AI.OutcomeStore! store, Nivara.AI.IVdmChoiceHead! head, string? defaultModelId = null) -> void
+override Nivara.AI.VdmChoiceOption.Equals(object? obj) -> bool
+override Nivara.AI.VdmChoiceOption.GetHashCode() -> int
+override Nivara.AI.VdmChoiceOption.ToString() -> string!
+static Nivara.AI.VdmChoiceOption.operator !=(Nivara.AI.VdmChoiceOption? left, Nivara.AI.VdmChoiceOption? right) -> bool
+static Nivara.AI.VdmChoiceOption.operator ==(Nivara.AI.VdmChoiceOption? left, Nivara.AI.VdmChoiceOption? right) -> bool

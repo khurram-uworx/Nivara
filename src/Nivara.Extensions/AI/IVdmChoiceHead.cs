@@ -1,0 +1,75 @@
+using Microsoft.Extensions.AI;
+
+namespace Nivara.AI;
+
+/// <summary>
+/// A VDM choice head or scorer that can be composed into <see cref="VdmDecisionClient"/>.
+/// Implementations return a decision when they handle the supplied context, or <c>null</c>
+/// when they are not applicable so the client can fall back to nearest-outcome evidence.
+/// </summary>
+public interface IVdmChoiceHead
+{
+    /// <summary>
+    /// Scores the supplied decision context.
+    /// </summary>
+    /// <param name="context">The state, question, and per-call option metadata for the decision.</param>
+    /// <param name="cancellationToken">A cancellation token for lazy embedding work.</param>
+    /// <returns>
+    /// A choice decision when this head handles the context; or <c>null</c> when it is not applicable
+    /// and the client should fall back to nearest-outcome evidence. A non-null abstained decision is final
+    /// and produces a refusal without falling back.
+    /// </returns>
+    ValueTask<VdmChoiceDecision?> DecideAsync(VdmChoiceContext context, CancellationToken cancellationToken = default);
+}
+
+/// <summary>A per-call option supplied to a VDM choice head.</summary>
+/// <param name="Id">The option identifier.</param>
+/// <param name="Description">Optional human-readable option description.</param>
+public sealed record VdmChoiceOption(string Id, string? Description);
+
+/// <summary>
+/// The per-question context passed to an <see cref="IVdmChoiceHead"/>.
+/// </summary>
+public sealed class VdmChoiceContext
+{
+    readonly Func<string, CancellationToken, ValueTask<ReadOnlyMemory<float>>> embedAsync;
+
+    internal VdmChoiceContext(
+        ReadOnlyMemory<float> stateEmbedding,
+        string stateText,
+        DecisionQuestion question,
+        IReadOnlyList<VdmChoiceOption> options,
+        Func<string, CancellationToken, ValueTask<ReadOnlyMemory<float>>> embedAsync)
+    {
+        StateEmbedding = stateEmbedding;
+        StateText = stateText;
+        Question = question;
+        Options = options;
+        this.embedAsync = embedAsync;
+    }
+
+    /// <summary>Gets the embedding of the request state.</summary>
+    public ReadOnlyMemory<float> StateEmbedding { get; }
+
+    /// <summary>Gets the text representation of the request state.</summary>
+    public string StateText { get; }
+
+    /// <summary>Gets the MEAI decision question being evaluated.</summary>
+    public DecisionQuestion Question { get; }
+
+    /// <summary>Gets the options requested for this specific question or level set.</summary>
+    public IReadOnlyList<VdmChoiceOption> Options { get; }
+
+    /// <summary>
+    /// Embeds text using the decision client's configured embedding generator/store profile.
+    /// Heads should call this lazily only when they need question or option embeddings.
+    /// </summary>
+    /// <param name="text">The text to embed.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The embedding vector for <paramref name="text"/>.</returns>
+    public ValueTask<ReadOnlyMemory<float>> EmbedTextAsync(string text, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return embedAsync(text, cancellationToken);
+    }
+}

@@ -14,7 +14,7 @@ namespace Nivara.AI;
 /// <param name="NoneProbability">Probability mass assigned to an explicit none/no-match option, when applicable.</param>
 /// <param name="Abstained">Whether the engine abstained from selecting a concrete option (explicit none outcome or confidence below the configured threshold).</param>
 /// <param name="Confidence">Confidence of the selected answer (max probability over requested candidates), or 0 for refusals.</param>
-/// <param name="Source">Decision source: <c>head</c> or <c>nearest_outcome</c>.</param>
+/// <param name="Source">Decision source: <c>head</c> (any configured <see cref="IVdmChoiceHead"/> implementation) or <c>nearest_outcome</c>.</param>
 public sealed record VdmDecisionMetadata(
     bool Calibrated,
     double NoneProbability,
