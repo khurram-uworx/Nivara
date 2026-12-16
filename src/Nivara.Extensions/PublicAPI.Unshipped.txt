@@ -170,7 +170,7 @@ Nivara.AI.VdmLinearChoiceHead.ForwardLogits(System.ReadOnlyMemory<float> embeddi
 Nivara.AI.VdmLinearChoiceHead.Options.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Nivara.AI.VdmLinearChoiceHead.Predict(System.ReadOnlyMemory<float> embedding) -> Nivara.AI.VdmChoiceDecision!
 Nivara.AI.VdmLinearChoiceHead.Train(System.Collections.Generic.IReadOnlyList<Nivara.AI.LabeledExample!>! examples, int epochs = 200) -> Nivara.AI.TrainingSummary!
-Nivara.AI.VdmLinearChoiceHead.VdmLinearChoiceHead(int dimensions, System.Collections.Generic.IReadOnlyList<string!>! options, float learningRate = 0.01, bool includeNone = false) -> void
+Nivara.AI.VdmLinearChoiceHead.VdmLinearChoiceHead(int dimensions, System.Collections.Generic.IReadOnlyList<string!>! options, float learningRate = 0.01, bool includeNone = false, double temperature = 1, double? abstentionThreshold = null) -> void
 override Nivara.AI.EmbeddingProfile.Equals(object? obj) -> bool
 override Nivara.AI.EmbeddingProfile.GetHashCode() -> int
 override Nivara.AI.EmbeddingProfile.ToString() -> string!
@@ -422,3 +422,28 @@ static Nivara.AI.SpaceOps.LeaveOneOutCentroidDistances(System.Collections.Generi
 static Nivara.AI.SpaceOps.MembershipByKnnDistance(System.ReadOnlySpan<float> candidate, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! members, int k = 0, double quantile = 0.95, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.MembershipResult!
 static Nivara.AI.SpaceOps.NearestReference(System.ReadOnlySpan<float> query, System.ReadOnlySpan<int> referenceLabelIndices, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! references, System.Collections.Generic.IReadOnlyList<string!>! labels, Nivara.AI.VectorDistance distance = Nivara.AI.VectorDistance.Cosine) -> Nivara.AI.NearestReferenceResult!
 static Nivara.AI.SpaceOps.PopulationShiftRbfMmd(System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! a, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! b, double bandwidth = 1, int permutations = 199, int seed = 42, double alpha = 0.05, Nivara.AI.PopulationShiftLimits? limits = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.PopulationShiftResult!
+
+Nivara.AI.VdmLinearChoiceHead.AbstentionThreshold.get -> double?
+Nivara.AI.VdmLinearChoiceHead.CalibrateTemperature(System.Collections.Generic.IReadOnlyList<Nivara.AI.LabeledExample!>! examples, bool apply = true) -> Nivara.AI.VdmTemperatureCalibration!
+Nivara.AI.VdmLinearChoiceHead.IsCalibrated.get -> bool
+Nivara.AI.VdmLinearChoiceHead.Temperature.get -> double
+Nivara.AI.VdmTemperatureCalibration
+Nivara.AI.VdmTemperatureCalibration.<Clone>$() -> Nivara.AI.VdmTemperatureCalibration!
+Nivara.AI.VdmTemperatureCalibration.Applied.get -> bool
+Nivara.AI.VdmTemperatureCalibration.Applied.init -> void
+Nivara.AI.VdmTemperatureCalibration.BaselineNegativeLogLikelihood.get -> double
+Nivara.AI.VdmTemperatureCalibration.BaselineNegativeLogLikelihood.init -> void
+Nivara.AI.VdmTemperatureCalibration.Deconstruct(out double Temperature, out int ExampleCount, out double NegativeLogLikelihood, out double BaselineNegativeLogLikelihood, out bool Applied) -> void
+Nivara.AI.VdmTemperatureCalibration.Equals(Nivara.AI.VdmTemperatureCalibration? other) -> bool
+Nivara.AI.VdmTemperatureCalibration.ExampleCount.get -> int
+Nivara.AI.VdmTemperatureCalibration.ExampleCount.init -> void
+Nivara.AI.VdmTemperatureCalibration.NegativeLogLikelihood.get -> double
+Nivara.AI.VdmTemperatureCalibration.NegativeLogLikelihood.init -> void
+Nivara.AI.VdmTemperatureCalibration.Temperature.get -> double
+Nivara.AI.VdmTemperatureCalibration.Temperature.init -> void
+Nivara.AI.VdmTemperatureCalibration.VdmTemperatureCalibration(double Temperature, int ExampleCount, double NegativeLogLikelihood, double BaselineNegativeLogLikelihood, bool Applied) -> void
+override Nivara.AI.VdmTemperatureCalibration.Equals(object? obj) -> bool
+override Nivara.AI.VdmTemperatureCalibration.GetHashCode() -> int
+override Nivara.AI.VdmTemperatureCalibration.ToString() -> string!
+static Nivara.AI.VdmTemperatureCalibration.operator !=(Nivara.AI.VdmTemperatureCalibration? left, Nivara.AI.VdmTemperatureCalibration? right) -> bool
+static Nivara.AI.VdmTemperatureCalibration.operator ==(Nivara.AI.VdmTemperatureCalibration? left, Nivara.AI.VdmTemperatureCalibration? right) -> bool

@@ -367,7 +367,7 @@ static void PrintNearestOutcome(NearestOutcomeDecision decision)
 static void PrintHeadDecision(VdmChoiceDecision decision)
 {
     Console.WriteLine("Trained head decision (AutoDiff linear choice family):");
-    Console.WriteLine($"  choice: {decision.Choice}  confidence={decision.Confidence:F3}  abstained={decision.Abstained}  noneP={decision.NoneProbability:F3}");
+    Console.WriteLine($"  choice: {decision.Choice}  confidence={decision.Confidence:F3}  abstained={decision.Abstained}  calibrated={decision.Calibrated}  noneP={decision.NoneProbability:F3}");
     foreach (var (option, p) in decision.Probabilities)
         Console.WriteLine($"  - {option}: p={p:F3}");
     Console.WriteLine();
