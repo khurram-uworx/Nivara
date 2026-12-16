@@ -526,6 +526,60 @@ public class PeftLoraAdapterIOTests
     }
 
     [Test]
+    public void Load_UnknownBaseModelSentinel_StrictOption_Rejects()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            WriteConfig(dir, new { peft_type = "LORA", r = 2, lora_alpha = 4, base_model_name_or_path = "unknown", target_modules = new[] { "q_proj" } });
+            WriteMinimalWeights(dir, "q");
+            var configPath = Path.Combine(dir, "adapter_config.json");
+            var weightsPath = Path.Combine(dir, "adapter_model.safetensors");
+
+            var ex = Assert.Throws<InvalidOperationException>(() => PeftLoraAdapterIO.Load(configPath, weightsPath, requireBaseModelNameOrPath: true));
+
+            Assert.That(ex!.Message, Does.Contain("base_model_name_or_path"));
+            Assert.That(ex.Message, Does.Contain("unknown").IgnoreCase);
+            Assert.That(ex.Message, Does.Contain("requireBaseModelNameOrPath"));
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void Load_UnknownBaseModelSentinelVariant_StrictOption_Rejects()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            WriteConfig(dir, new { peft_type = "LORA", r = 2, lora_alpha = 4, base_model_name_or_path = " UNKNOWN ", target_modules = new[] { "q_proj" } });
+            WriteMinimalWeights(dir, "q");
+
+            var ex = Assert.Throws<InvalidOperationException>(() => PeftLoraAdapterIO.Load(dir, requireBaseModelNameOrPath: true));
+
+            Assert.That(ex!.Message, Does.Contain("base_model_name_or_path"));
+            Assert.That(ex.Message, Does.Contain("unknown").IgnoreCase);
+            Assert.That(ex.Message, Does.Contain("requireBaseModelNameOrPath"));
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void Load_UnknownBaseModelSentinel_DefaultOption_Accepts()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            WriteConfig(dir, new { peft_type = "LORA", r = 2, lora_alpha = 4, base_model_name_or_path = "unknown", target_modules = new[] { "q_proj" } });
+            WriteMinimalWeights(dir, "q");
+
+            var artifact = PeftLoraAdapterIO.Load(dir);
+
+            Assert.That(artifact.Manifest.BaseModelId, Is.EqualTo("unknown"));
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
     public void Save_WritesExpectedConfigFields_AndDtypeOptionRoundTrips()
     {
         var dir = MakeTempDir();
