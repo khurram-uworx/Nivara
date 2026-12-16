@@ -64,13 +64,13 @@ If you are a .NET developer already using the Microsoft.Extensions.AI / vector-d
 
 - **You already have (MEAI/MEVD):** an `IEmbeddingGenerator<string,Embedding<float>>` (MEAI) to produce vectors, and a MEVD `VectorStoreCollection<TKey,TRecord>` to store/search them — plus outcome/evidence records (which option was chosen, what happened).
 - **The gap:** MEAI defines the decision *contract* (`IDecisionClient` + typed `DecisionRequest/DecisionResponse`) but not a local decision maker. Vector similarity search returns nearest vectors; it does not give you a typed answer with per-option probabilities and in-band refusal semantics.
-- **What Nivara adds (composable, in-process):** `OutcomeStore` wraps your MEVD collection + MEAI embedder and reduces nearest evidence with NivaraFrame; `VdmDecisionClient : IDecisionClient` turns that into typed MEAI decisions; an optional `VdmLinearChoiceHead` adds a small learned classifier over the same frozen embeddings. No external decision service is required, and the same MEAI/MEVD pieces can move to real embedders/stores.
+- **What Nivara adds (composable, in-process):** `OutcomeStore` wraps your MEVD collection + MEAI embedder and reduces nearest evidence with NivaraFrame; `VdmDecisionClient : IDecisionClient` turns that into typed MEAI decisions; an optional `IVdmChoiceHead` seam accepts a learned `VdmLinearChoiceHead`, a zero-shot `VdmCosineAbstentionChoiceHead`, or a custom head/scorer over the same frozen embeddings. No external decision service is required, and the same MEAI/MEVD pieces can move to real embedders/stores.
 
 ### Composition (3 steps)
 
 1. **Bring your MEAI/MEVD pieces** — an `IEmbeddingGenerator<string,Embedding<float>>`, a `VectorStoreCollection<string,OutcomeRecord>`, and an `EmbeddingProfile` (model/revision/dimensions/representation tag) that identifies the embedding space.
 2. **Wrap as an outcome store** — `new OutcomeStore(collection, embedder, profile)`, then upsert `OutcomeRecord`s (option, outcome, evidence id, text, vector). Nearest-outcome decisions work at this point with no training.
-3. **Expose as a MEAI decision client** — `new VdmDecisionClient(store /*, optional trained head */)` and call `GetDecisionAsync` with a `DecisionRequest` (choice/binary/score). Nearest-outcome knobs (`k`/`minSupport`/`goal`) are configurable per client and per call via `VdmDecisionOptions`.
+3. **Expose as a MEAI decision client** — `new VdmDecisionClient(store /*, optional head/scorer */)` and call `GetDecisionAsync` with a `DecisionRequest` (choice/binary/score). Nearest-outcome knobs (`k`/`minSupport`/`goal`) are configurable per client and per call via `VdmDecisionOptions`.
 
 <!-- gate
 exclude: vdm-composition-illustrative
@@ -104,6 +104,8 @@ var response = await client.GetDecisionAsync(new DecisionRequest([
 
 - **Nearest-outcome (no training):** searches MEVD for nearest evidence per option and reduces it with NivaraFrame (`mean`/`count`/`spread`/`mean distance`/evidence IDs). No evidence / below `minSupport` => in-band `UnansweredDecisionAnswer` (`Reason=Refusal`). Good default when you have historical outcomes.
 - **Trained head (optional):** `VdmLinearChoiceHead` is a small AutoDiff linear head over frozen embeddings (reader never trains). `VdmDecisionClient` uses it when its options cover the requested candidates; otherwise it falls back to nearest-outcome. Use it when you want a learned local classifier over the same frozen embeddings.
+- **Question/option-aware head (optional):** `VdmCosineAbstentionChoiceHead` implements `IVdmChoiceHead` and scores pre-embedded state/question/options using centered-cosine logits plus an implicit `none` outcome. It is zero-shot/heuristic in its current mode and can be passed directly to `new VdmDecisionClient(store, head)`; it lazily embeds question and option text through `VdmChoiceContext`.
+- **Head selection, fallback, and refusal:** `VdmDecisionClient` accepts any `IVdmChoiceHead` via a constructor overload while keeping the concrete `VdmLinearChoiceHead` constructor. When a head returns a non-null decision, it is final: a success reports requested option probabilities as observed (not renormalized) with `VdmDecisionMetadata.Source = "head"`, and an abstention or `none` choice returns `UnansweredDecisionAnswer` (`Reason=Refusal`) with `Source = "head"` and propagated `Calibrated`/`NoneProbability` — it does **not** fall back even when nearest-outcome evidence is available. When a head returns `null` (not applicable: fixed options do not cover the requested ids, question instructions are missing, or requested ids include `none`) or no head is configured, the client falls back to nearest-outcome evidence; if that cannot decide, it refuses with `Source = "nearest_outcome"`.
 
 ### Space operations (no head, no training)
 
@@ -136,7 +138,7 @@ Nearest-outcome decisions can optionally record a sampled epsilon-greedy action 
 | `nearest_outcome` (no head) | MEVD vector search + NivaraFrame evidence reduction (mean/count/spread/mean distance/evidence IDs; null = no evidence) |
 | Fitted family / small head | Nivara AutoDiff `Module<float>` over frozen embeddings (reader never trains) |
 | Decision endpoint surface | SystemOne-shaped `POST /v1/systemone` endpoint returning typed decision answers (hand-rolled JSON in the sample) |
-| In-process MEAI decision client | `VdmDecisionClient : IDecisionClient` (`Nivara.AI`) over `OutcomeStore` + optional `VdmLinearChoiceHead` (choice/binary/score, per-question option restriction, abstention as `UnansweredDecisionAnswer`, nearest-outcome `k`/`minSupport`/`goal` configurable per client and per call via `VdmDecisionOptions`) |
+| In-process MEAI decision client | `VdmDecisionClient : IDecisionClient` (`Nivara.AI`) over `OutcomeStore` + optional `IVdmChoiceHead` (`VdmLinearChoiceHead` or `VdmCosineAbstentionChoiceHead`; choice/binary/score, per-question option restriction, abstention as `UnansweredDecisionAnswer`, nearest-outcome `k`/`minSupport`/`goal` configurable per client and per call via `VdmDecisionOptions`) |
 
 ### NivaraVdm sample
 
@@ -146,7 +148,7 @@ Nearest-outcome decisions can optionally record a sampled epsilon-greedy action 
 - **MEVD outcome store**: seeds past cases as `OutcomeRecord` vectors in a MEVD `VectorStoreCollection`.
 - **`nearest_outcome`**: searches MEVD, then reduces per-option evidence with NivaraFrame/columns.
 - **Trained head**: trains a `VdmLinearChoiceHead` (AutoDiff Linear + CrossEntropy + Adam, frozen reader) and returns choice probabilities/confidence/abstention. The head supports inference-time temperature scaling and an optional confidence abstention threshold; `Calibrated` is true only after `CalibrateTemperature(..., apply: true)` fits and applies a temperature transform on supplied examples (prefer held-out examples), and does not by itself claim ECE/bootstrap/report-backed certification.
-- **In-process decision client**: `VdmDecisionClient` exposes the same VDM decision path as a MEAI `IDecisionClient` (choice/binary/score, per-question option restriction, refusal on insufficient evidence).
+- **In-process decision client**: `VdmDecisionClient` exposes the same VDM decision path as a MEAI `IDecisionClient` (choice/binary/score, per-question option restriction, refusal on insufficient evidence) and composes `VdmLinearChoiceHead`, `VdmCosineAbstentionChoiceHead`, or any custom `IVdmChoiceHead` through the shared head seam.
 - **Decision endpoint**: serves a SystemOne-shaped `POST /v1/systemone` response.
 
 Run the demo:
