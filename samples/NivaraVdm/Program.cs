@@ -145,6 +145,43 @@ if (SampleArgs.HasFlag(args, "--space-ops"))
     return;
 }
 
+if (SampleArgs.HasFlag(args, "--space-ops-tools"))
+{
+    Console.WriteLine("\n=== Space operations as MEAI agent tools ===");
+    var tools = SpaceOpsAIFunctions.CreateAll();
+    ChatOptions chatOptions = new() { Tools = [.. tools] };
+    Console.WriteLine($"Registered {chatOptions.Tools!.Count} AIFunction tools for IChatClient:");
+    foreach (var tool in tools)
+        Console.WriteLine($"  - {tool.Name}: {tool.Description}");
+
+    var seedVectors = new ReadOnlyMemory<float>[seeds.Length];
+    var seedLabelIndices = new int[seeds.Length];
+    for (int i = 0; i < seeds.Length; i++)
+    {
+        seedVectors[i] = await store.EmbedAsync(seeds[i].text);
+        seedLabelIndices[i] = Array.IndexOf(options, seeds[i].option);
+    }
+
+    var referencesFlat = new float[seedVectors.Length * dimensions];
+    for (int i = 0; i < seedVectors.Length; i++)
+        seedVectors[i].Span.CopyTo(referencesFlat.AsSpan(i * dimensions, dimensions));
+
+    var nearestTool = tools.Single(t => t.Name == SpaceOpsAIFunctions.NearestReferenceToolName);
+    var toolArguments = new AIFunctionArguments
+    {
+        ["query"] = System.Text.Json.JsonSerializer.SerializeToElement(queryEmbedding.ToArray()),
+        ["referenceLabelIndices"] = System.Text.Json.JsonSerializer.SerializeToElement(seedLabelIndices),
+        ["referencesFlat"] = System.Text.Json.JsonSerializer.SerializeToElement(referencesFlat),
+        ["labels"] = System.Text.Json.JsonSerializer.SerializeToElement(options)
+    };
+    var toolResult = await nearestTool.InvokeAsync(toolArguments);
+    Console.WriteLine($"Agent call {nearestTool.Name} -> {toolResult}");
+
+    totalSw.Stop();
+    Console.WriteLine($"--space-ops-tools: demo complete. total={totalSw.ElapsedMilliseconds} ms");
+    return;
+}
+
 var trainSw = Stopwatch.StartNew();
 var head = await TrainHeadAsync(store, dimensions, options, seeds);
 trainSw.Stop();
