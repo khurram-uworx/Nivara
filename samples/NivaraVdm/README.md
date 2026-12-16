@@ -12,6 +12,7 @@ NivaraVdm seeds an app-owned outcome store with past cases (text + option + outc
 - **Ranking and decision logging** - `VdmRanking.RankCandidates` deterministically ranks 1–512 per-row candidate scores (descending score, ordinal candidate-id tie break; raw scores preserved, normalized `RankWeight` is a convenience only). `OutcomeDecisionLog.FromDecision` captures answer, sampled action/propensity, goal, and evidence ids for offline logs. Propensities and logs are for external/offline evaluation: Nivara ships no IPS/SNIPS/ESS or other off-policy estimator, and ranking scores are not a posterior or a distribution over candidates.
 - **Trained VDM head (linear choice family)** — trains a small `VdmLinearChoiceHead` with Nivara AutoDiff over frozen embeddings (cross-entropy on named options), then predicts choice probabilities/confidence/abstention.
 - **Space operations (no head)** — `SpaceOps` answers geometric questions over the same embeddings: nearest reference, k-NN outlier scores, k-NN membership, and a seeded RBF MMD population-shift test. No training, no MEVD/MEAI dependency, and explicitly not a posterior.
+- **Space-ops agent tools** — `SpaceOpsAIFunctions` exposes `NearestReference`, `MembershipByKnnDistance`, `PopulationShiftRbfMmd`, and `CompareChoiceLogits` as MEAI `AIFunction` tools with flat-array JSON inputs, caveated descriptions, and clear input validation.
 - **Decision endpoint** — serves `POST /v1/systemone` (SystemOne-shaped JSON) as a decision-model endpoint surface.
 
 This VDM use case drove EmbeddingGemma-2 embedder support (#1696) and the Silk/OpenCL hybrid Gemma path (GEMM, RMSNorm, RoPE, bidirectional GQA, GELU-tanh, per-head RMSNorm, PLE slice/norm, multiply/scale, and masked mean-pool on device; embedding lookup + embed scale and final L2 normalization intentionally CPU-side; RoPE cos/sin tables CPU-built once at init and cached on device, #1736).
@@ -35,6 +36,9 @@ dotnet run --project samples/NivaraVdm -c Release -- --benchmark --embedder mini
 # Space operations over the seed embeddings (no head/training)
 dotnet run --project samples/NivaraVdm -c Release -- --space-ops --embedder hash
 
+# Space operations registered and invoked as MEAI AIFunction agent tools
+dotnet run --project samples/NivaraVdm -c Release -- --space-ops-tools --embedder hash
+
 # Run demo + start the SystemOne-shaped endpoint on http://localhost:5080
 dotnet run --project samples/NivaraVdm -c Release -- --embedder minilm
 ```
@@ -48,6 +52,7 @@ Options:
 - `--no-serve`: run demo/benchmark and exit (no HTTP endpoint).
 - `--benchmark`: run in-process benchmark (warmup + timed iterations, median/mean/min/max). Workload = embed + MEVD store + nearest_outcome + train linear head (9 examples, 300 epochs, lr 0.05) + 1 prediction.
 - `--space-ops`: run the geometric space-ops demo over the seed embeddings (nearest reference, k-NN outliers, membership, population shift) and exit. No head/training.
+- `--space-ops-tools`: register the `SpaceOps` MEAI `AIFunction` tools, print their names/descriptions, invoke `spaceNearestReference` with JSON-shaped arguments over the seed embeddings, and exit. No head/training.
 - `--warmup N` / `--iters N`: benchmark pass counts (defaults: 3 warmup, 10 timed).
 - `--model-dir <path>`: override model directory for `minilm`/`embeddinggemma2`.
 
@@ -94,6 +99,27 @@ var shift = SpaceOps.PopulationShiftRbfMmd(accountVectors, billingVectors, permu
 
 `CompareChoiceLogits` is the fourth primitive: it compares two option sets' choice logits by identity (including the implicit `none` column) and reports added/removed options, per-row choice/abstention changes, tie sets, and shared-logit deltas.
 
+### MEAI agent tools
+
+`Nivara.Samples.SpaceOpsAIFunctions` wraps the four operations as MEAI `AIFunction`s (`spaceNearestReference`, `spaceMembershipByKnnDistance`, `spacePopulationShiftRbfMmd`, `spaceCompareChoiceLogits`). Inputs are JSON-friendly flat arrays (`float[]`/`double[]`), labels/options are `string[]`, and results are the existing `Nivara.AI` result records (serialized camelCase). Descriptions repeat **not a posterior** and, for population shift, **p-value is not P(shifted)**. Malformed or invalid inputs throw clear errors rather than returning partial results. Register the tools with any `IChatClient` and invoke them through MEAI:
+
+```csharp
+var tools = SpaceOpsAIFunctions.CreateAll();
+ChatOptions chatOptions = new() { Tools = [.. tools] };
+
+var nearest = tools.Single(t => t.Name == SpaceOpsAIFunctions.NearestReferenceToolName);
+var result = await nearest.InvokeAsync(new AIFunctionArguments
+{
+    ["query"] = JsonSerializer.SerializeToElement(queryEmbedding.ToArray()),
+    ["referenceLabelIndices"] = JsonSerializer.SerializeToElement(seedLabelIndices),
+    ["referencesFlat"] = JsonSerializer.SerializeToElement(referencesFlat),
+    ["labels"] = JsonSerializer.SerializeToElement(options)
+});
+// result JSON: label, margin, bestScore, secondBestScore, semantics ("not a posterior")
+```
+
+`--space-ops-tools` runs this flow end-to-end over the seed embeddings.
+
 ## Architecture
 
 ```mermaid
@@ -128,6 +154,7 @@ flowchart LR
 | `Linear<float>` / `CrossEntropyLoss<float>` / `Adam<float>` | `VdmLinearChoiceHead` | Linear choice head training (frozen reader) |
 | `VdmDecisionClient` / MEAI `IDecisionClient` | `Program.cs` | `/v1/systemone` SystemOne/Ollama wire endpoint mapped to MEAI `DecisionRequest`/`DecisionResponse` internally |
 | `SpaceOps` (nearest/membership/shift/counterfactual) | `Program.cs` | Geometric vector-space decisions over caller-supplied embeddings; no head/training, not a posterior |
+| `SpaceOpsAIFunctions` (MEAI `AIFunction`) | `Program.cs` | Agent-tool wrappers with flat-array JSON inputs, caveated descriptions, and clear input errors |
 | `NearestOutcomeDecisionOptions` / `DecideNearestOutcomeBatchAsync` | `OutcomeStore.cs` | Optional epsilon-greedy action/propensity metadata and ordered batch decisions (1–128 items) |
 | `VdmRanking.RankCandidates` | `VdmRanking.cs` | Deterministic pointwise score ranking (raw score, ordinal tie break, convenience rank weight, not a posterior) |
 | `OutcomeDecisionLog.FromDecision` | `OutcomeRecord.cs` | Offline decision-log record capturing action, propensity, exploratory flag, goal, and evidence ids |
@@ -152,7 +179,8 @@ samples/Nivara.Samples/Vdm/
 
 samples/Nivara.Samples/
 ├── EmbeddingGemma2Embedder.cs # MEAI embedder for EmbeddingGemma-2 (Silk/OpenCL hybrid)
-└── MiniLMEmbedder.cs          # MEAI embedder for MiniLM
+├── MiniLMEmbedder.cs          # MEAI embedder for MiniLM
+└── SpaceOpsAIFunctions.cs     # MEAI AIFunction wrappers for SpaceOps (flat-array JSON inputs)
 
 samples/NivaraVdm/
 ├── Program.cs                # End-to-end demo + /v1/systemone endpoint
