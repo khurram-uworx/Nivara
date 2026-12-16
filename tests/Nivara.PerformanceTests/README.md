@@ -68,6 +68,11 @@ a throwaway harness:
 - `--spaceops-mmd` — interleaved A/B of the scalar vs `TensorPrimitives.Dot` quadratic
   form in `SpaceOps.PopulationShiftRbfMmd` at n = 512/1024 with 199 permutations, plus a
   small exact-tie probe showing the SIMD summation-order difference. Human-run only.
+  Recorded 2026-12-17 (Release, X64, median of 7 interleaved rounds, 199 permutations):
+  scalar 70.58 ms vs SIMD 20.40 ms at n = 512 (3.46x), scalar 288.09 ms vs SIMD
+  86.65 ms at n = 1024 (3.32x). SIMD was not adopted for #1904 because the identical
+  3+3 exact-tie case changes seeded P from 0.1 to 1; the scalar loop is retained for
+  reference parity.
 - `--chunked-baseline` (aliases `--chunked`, `--chunked-vs-flat`) — establishes the
   one-copy cost baseline for chunked-vs-flat column operations (#1076) and the
   slice-allocation churn baseline (#1093). Prints interleaved A/B distributions
