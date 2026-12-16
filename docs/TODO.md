@@ -30,14 +30,33 @@ already uses `TensorPrimitives.Dot` for row norms and pairwise kernel distances.
 
 ## Parity / summation-order decision
 
-`TensorPrimitives.Dot` uses SIMD reduction order, which may differ in the last
-bits from scalar left-to-right accumulation and may depend on CPU vector width.
-Before finalizing, compare old vs new seeded `PopulationShiftRbfMmd` outputs
-(p-value and effect size) on representative inputs, including exact-tie-prone
-symmetric/identical populations. If seeded p-values change at ties or
-bit-for-bit cross-machine reproducibility is required, stop and ask the human
-whether to keep the scalar loop for reference parity or document the SIMD
-summation-order difference. Otherwise document the change in the commit/PR.
+Decision (G1, human-cleared): adopt TensorPrimitives only if the seeded p-value
+parity corpus is unchanged; otherwise keep the scalar loop and document the
+measured negative result.
+
+Measured parity corpus (same inputs, Release, X64):
+
+- before (scalar): identical 3x3 P=0.1, effect=1.1102230246251565E-16
+- after (TensorPrimitives): identical 3x3 P=1, effect=0
+- other 8 corpus cases: p-values unchanged; two effect sizes differed in the
+  last bit
+- official docs state TensorPrimitives.Dot exact results may differ across
+  OS/architectures
+
+Outcome: parity failed -> reverted to the scalar loop, added the design comment
+and a regression test pinning the reference tie order. Benchmark helper results
+(Release, X64, median of 7 interleaved rounds, 199 permutations):
+
+- n=512: scalar 70.58 ms, SIMD 20.40 ms (3.46x faster)
+- n=1024: scalar 288.09 ms, SIMD 86.65 ms (3.32x faster)
+- exact-tie probe: scalar observed=1.232595164407831E-32, SIMD observed=0
+- synthetic n=512/1024 p-values matched (observed deltas -1.889E-17/-4.151E-18)
+
+Probe lifecycle: temp parity harness first at
+`C:\Users\khurram\AppData\Local\Temp\opencode\spaceops-mmd-parity` (baseline vs
+modified source); reusable A/B promoted to
+`tests/Nivara.PerformanceTests/SpaceOpsMmdProbe.cs` as `--spaceops-mmd`;
+temporary copy to be deleted after branch review.
 
 ## Blast radius
 
