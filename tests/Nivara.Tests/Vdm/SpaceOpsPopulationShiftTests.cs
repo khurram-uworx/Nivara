@@ -24,6 +24,18 @@ public class SpaceOpsPopulationShiftTests
     }
 
     [Test]
+    public void PopulationShiftRbfMmd_IdenticalPopulations_PreservesReferenceTieOrder()
+    {
+        var a = RepeatedVector(3, 1f, 1f);
+        var b = RepeatedVector(3, 1f, 1f);
+
+        var result = SpaceOps.PopulationShiftRbfMmd(a, b, permutations: 19, seed: 42);
+
+        Assert.That(result.PValue, Is.EqualTo(0.1d));
+        Assert.That(result.EffectSize, Is.GreaterThan(0d));
+    }
+
+    [Test]
     public void PopulationShiftRbfMmd_WellSeparatedPopulations_ReturnsSmallPValue()
     {
         var a = RepeatedVector(10, 0f, 0f);
