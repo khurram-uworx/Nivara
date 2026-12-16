@@ -8,7 +8,8 @@ A sample showing a Venn/VDM-style decision flow on .NET, composed the platform-n
 
 NivaraVdm seeds an app-owned outcome store with past cases (text + option + outcome + vector), then makes typed decisions two ways:
 
-- **`nearest_outcome` (no trained head)** — embeds the query via MEAI, searches the MEVD vector collection, reduces per-option evidence in a NivaraFrame (mean outcome, count, spread, mean distance, evidence IDs), and picks the option with the best supported outcome.
+- **`nearest_outcome` (no trained head)** - embeds the query via MEAI, searches the MEVD vector collection, reduces per-option evidence in a NivaraFrame (mean outcome, count, spread, mean distance, evidence IDs), and picks the option with the best supported outcome. Optional epsilon-greedy metadata (`NearestOutcomeDecisionOptions`) records the sampled action, its propensity, and whether it was exploratory; batch decisions (`DecideNearestOutcomeBatchAsync`) process 1–128 query vectors or state texts in input order.
+- **Ranking and decision logging** - `VdmRanking.RankCandidates` deterministically ranks 1–512 per-row candidate scores (descending score, ordinal candidate-id tie break; raw scores preserved, normalized `RankWeight` is a convenience only). `OutcomeDecisionLog.FromDecision` captures answer, sampled action/propensity, goal, and evidence ids for offline logs. Propensities and logs are for external/offline evaluation: Nivara ships no IPS/SNIPS/ESS or other off-policy estimator, and ranking scores are not a posterior or a distribution over candidates.
 - **Trained VDM head (linear choice family)** — trains a small `VdmLinearChoiceHead` with Nivara AutoDiff over frozen embeddings (cross-entropy on named options), then predicts choice probabilities/confidence/abstention.
 - **Space operations (no head)** — `SpaceOps` answers geometric questions over the same embeddings: nearest reference, k-NN outlier scores, k-NN membership, and a seeded RBF MMD population-shift test. No training, no MEVD/MEAI dependency, and explicitly not a posterior.
 - **Decision endpoint** — serves `POST /v1/systemone` (SystemOne-shaped JSON) as a decision-model endpoint surface.
@@ -127,13 +128,17 @@ flowchart LR
 | `Linear<float>` / `CrossEntropyLoss<float>` / `Adam<float>` | `VdmLinearChoiceHead` | Linear choice head training (frozen reader) |
 | `VdmDecisionClient` / MEAI `IDecisionClient` | `Program.cs` | `/v1/systemone` SystemOne/Ollama wire endpoint mapped to MEAI `DecisionRequest`/`DecisionResponse` internally |
 | `SpaceOps` (nearest/membership/shift/counterfactual) | `Program.cs` | Geometric vector-space decisions over caller-supplied embeddings; no head/training, not a posterior |
+| `NearestOutcomeDecisionOptions` / `DecideNearestOutcomeBatchAsync` | `OutcomeStore.cs` | Optional epsilon-greedy action/propensity metadata and ordered batch decisions (1–128 items) |
+| `VdmRanking.RankCandidates` | `VdmRanking.cs` | Deterministic pointwise score ranking (raw score, ordinal tie break, convenience rank weight, not a posterior) |
+| `OutcomeDecisionLog.FromDecision` | `OutcomeRecord.cs` | Offline decision-log record capturing action, propensity, exploratory flag, goal, and evidence ids |
 
 ## Files
 
 ```
 src/Nivara.Extensions/AI/
-├── OutcomeRecord.cs          # MEVD record + profile/evidence/decision models (Nivara.AI)
-├── OutcomeStore.cs           # MEVD store + nearest_outcome reduction (NivaraFrame)
+├── OutcomeRecord.cs          # MEVD record + profile/evidence/decision models + OutcomeDecisionLog (Nivara.AI)
+├── OutcomeStore.cs           # MEVD store + nearest_outcome reduction, batch decisions, epsilon-greedy metadata (NivaraFrame)
+VdmRanking.cs             # Deterministic pointwise candidate ranking helper (Nivara.AI)
 ├── VdmChoiceHead.cs          # AutoDiff linear choice family (Venn-like)
 ├── VdmDecisionClient.cs      # MEAI IDecisionClient adapter (choice/binary/score)
 ├── SpaceOps.cs               # Vector-space primitives: nearest reference, leave-one-out
@@ -194,6 +199,7 @@ python vdm_compare.py benchmark --warmup 3 --iters 10
 - Nearest-outcome uses explicit per-option MEVD pre-filtered search (squared_l2 distance, connector-independent) with optional scalar metadata filters and exact-match fast path; production should still use a real vector connector/backing store.
 - Head is a linear choice family: supports an explicit `none`/`no_match` option, inference-time softmax temperature scaling, and an optional confidence abstention threshold; there is no residual none-logit beyond the explicit option. `Calibrated` is true only after `CalibrateTemperature(..., apply: true)` fits and applies a temperature on supplied examples (pass held-out examples); it means a calibration transform was applied, not an ECE/bootstrap/report-backed certification. The linear head's learned `none` option differs from Hyperplane's constant `-1e4` none logit.
 - No auth/rate limiting on the sample endpoint.
+- Propensities and `OutcomeDecisionLog` records are for external/offline evaluation only; Nivara does not provide IPS/SNIPS/ESS or another off-policy estimator. Batch decisions are in-memory, sequential, and capped at 128 items; `VdmRanking.RankCandidates` is pointwise over 1–512 candidates, treats per-row scores as not a distribution over candidates or a posterior, and leaves option-set/scorer consistency and `none`/abstention filtering to the caller.
 
 ## Requirements
 
