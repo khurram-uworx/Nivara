@@ -65,6 +65,9 @@ a throwaway harness:
   operations (`RegressionSummaryFrame`, `ConfusionMatrixFrame`, `PerClassMetricsFrame`) at
   n = 1e4/1e5/1e6 and k = 10/100/1000, plus a class-count curve that makes the O(k²)
   confusion-matrix frame growth in `docs/METRICS.md` concrete. Human-run only.
+- `--spaceops-mmd` — interleaved A/B of the scalar vs `TensorPrimitives.Dot` quadratic
+  form in `SpaceOps.PopulationShiftRbfMmd` at n = 512/1024 with 199 permutations, plus a
+  small exact-tie probe showing the SIMD summation-order difference. Human-run only.
 - `--chunked-baseline` (aliases `--chunked`, `--chunked-vs-flat`) — establishes the
   one-copy cost baseline for chunked-vs-flat column operations (#1076) and the
   slice-allocation churn baseline (#1093). Prints interleaved A/B distributions
