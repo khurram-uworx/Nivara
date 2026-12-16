@@ -304,7 +304,8 @@ public class VdmDecisionClientTests
     {
         using var embedder = new HashEmbeddingGenerator(dimensions: 384);
         var store = await CreateSeededStoreAsync(embedder);
-        using var client = new VdmDecisionClient(store) { NearestK = 1, MinSupport = 2 };
+        // minSupport must be <= k (validated by OutcomeStore); use k=2,minSupport=2 with only 1 seeded record.
+        using var client = new VdmDecisionClient(store) { NearestK = 2, MinSupport = 2 };
 
         var request = new DecisionRequest([
             new ChoiceDecisionQuestion("team",

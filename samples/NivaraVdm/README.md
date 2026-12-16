@@ -163,7 +163,7 @@ python vdm_compare.py benchmark --warmup 3 --iters 10
 - EmbeddingGemma-2 Silk path is hybrid/correctness-first (pooled 768-dim vector). CPU-glue decision (#1736): embedding lookup + embed scale and final L2 normalization intentionally CPU-side; RoPE cos/sin tables CPU-built once at init and cached on device. Real-checkpoint CPU↔Silk parity/perf is recorded in `release/vCurrent/embeddinggemma2-inference.md` (#1703, device-specific, staged; promote to versioned `release/vX.Y.Z/` at release cut). No automated CLI end-to-end parity smoke (manual-only; requires local checkpoint + OpenCL device).
 - The `/v1/systemone` endpoint uses the SystemOne/Ollama wire protocol (request: `model/state/questions` object; response: `model/answers` object) and maps to MEAI abstractions internally (`DecisionRequest` -> `VdmDecisionClient` -> `DecisionResponse` -> wire). Supports `choice`, `noul`/`binary`, and `score` question mappings; refusal/abstention is returned as a wire answer with `error` (SystemOne-compatible).
 - There is no endpoint-mapping test for the sample HTTP surface.
-- Nearest-outcome uses MEVD search then in-memory per-option reduction (portable); production should use MEVD pre-filtering and a real connector.
+- Nearest-outcome uses explicit per-option MEVD pre-filtered search (squared_l2 distance, connector-independent) with optional scalar metadata filters and exact-match fast path; production should still use a real vector connector/backing store.
 - Head is a linear choice family (no temperature calibration / no residual none-logit beyond explicit none option). Probabilities are not certified calibrated.
 - No auth/rate limiting on the sample endpoint.
 
@@ -172,3 +172,4 @@ python vdm_compare.py benchmark --warmup 3 --iters 10
 - .NET 11.0 SDK
 - Nivara core + Nivara.Extensions + Nivara.Samples
 - No model weights required for `--embedder hash`; `minilm`/`embeddinggemma2` require local model weights
+

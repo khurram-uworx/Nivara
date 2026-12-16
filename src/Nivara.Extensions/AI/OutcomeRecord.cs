@@ -13,7 +13,7 @@ public sealed class OutcomeRecord
     public string Key { get; set; } = string.Empty;
 
     /// <summary>Gets or sets the option this outcome belongs to.</summary>
-    [VectorStoreData]
+    [VectorStoreData(IsIndexed = true)]
     public string Option { get; set; } = string.Empty;
 
     /// <summary>Gets or sets the observed outcome value.</summary>
@@ -29,8 +29,12 @@ public sealed class OutcomeRecord
     public string Text { get; set; } = string.Empty;
 
     /// <summary>Gets or sets the embedding profile tag.</summary>
-    [VectorStoreData]
+    [VectorStoreData(IsIndexed = true)]
     public string Profile { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets app-owned scalar metadata used for equality filters before k-NN selection.</summary>
+    [VectorStoreData]
+    public Dictionary<string, object?>? Metadata { get; set; }
 
     /// <summary>Gets or sets the embedding vector.</summary>
     [VectorStoreVector(dimensions: 384)]
@@ -61,7 +65,24 @@ public sealed record OutcomeOptionSummary(
     double? Spread,
     double? MeanDistance,
     IReadOnlyList<string> EvidenceIds,
-    bool Supported);
+    bool Supported,
+    IReadOnlyList<OutcomeEvidence> Evidence)
+{
+    /// <summary>
+    /// Initializes a per-option summary (compatibility constructor).
+    /// </summary>
+    public OutcomeOptionSummary(
+        string Option,
+        double? MeanOutcome,
+        int Count,
+        double? Spread,
+        double? MeanDistance,
+        IReadOnlyList<string> EvidenceIds,
+        bool Supported)
+        : this(Option, MeanOutcome, Count, Spread, MeanDistance, EvidenceIds, Supported, Array.Empty<OutcomeEvidence>())
+    {
+    }
+}
 
 /// <summary>
 /// Result of a nearest-outcome decision over MEVD evidence.
@@ -71,4 +92,38 @@ public sealed record NearestOutcomeDecision(
     IReadOnlyDictionary<string, OutcomeOptionSummary> Options,
     string Goal,
     int K,
-    int MinSupport);
+    int MinSupport,
+    string DistanceMetric = OutcomeStore.DefaultDistanceMetric,
+    string ReadAfterWrite = OutcomeStore.DefaultReadAfterWrite,
+    string? Action = null,
+    double? ActionProbability = null,
+    bool Exploratory = false,
+    double? UnsupportedValue = null);
+
+/// <summary>
+/// Options controlling nearest-outcome search.
+/// </summary>
+public class OutcomeSearchOptions
+{
+    /// <summary>Gets or sets scalar-equality metadata filters applied before k-NN selection.</summary>
+    public IReadOnlyDictionary<string, object?>? Filters { get; init; }
+
+    /// <summary>Gets or sets whether an exact float16-fingerprint match is returned alone at distance 0.</summary>
+    public bool ExactMatch { get; init; }
+}
+
+/// <summary>
+/// Options controlling nearest-outcome decisions.
+/// </summary>
+public sealed class NearestOutcomeDecisionOptions : OutcomeSearchOptions
+{
+    /// <summary>Gets or sets the optional prior utility used for unsupported options during action selection.</summary>
+    public double? UnsupportedValue { get; init; }
+
+    /// <summary>Gets or sets epsilon for epsilon-greedy action selection. Null/0 disables exploration.</summary>
+    public double? Epsilon { get; init; }
+
+    /// <summary>Gets or sets the RNG used for epsilon-greedy action selection (for deterministic tests).</summary>
+    public Random? Random { get; init; }
+}
+

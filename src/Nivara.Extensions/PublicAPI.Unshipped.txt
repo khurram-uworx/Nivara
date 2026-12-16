@@ -27,19 +27,31 @@ Nivara.AI.LabeledExample.Option.get -> string!
 Nivara.AI.LabeledExample.Option.init -> void
 Nivara.AI.NearestOutcomeDecision
 Nivara.AI.NearestOutcomeDecision.<Clone>$() -> Nivara.AI.NearestOutcomeDecision!
+Nivara.AI.NearestOutcomeDecision.Action.get -> string?
+Nivara.AI.NearestOutcomeDecision.Action.init -> void
+Nivara.AI.NearestOutcomeDecision.ActionProbability.get -> double?
+Nivara.AI.NearestOutcomeDecision.ActionProbability.init -> void
 Nivara.AI.NearestOutcomeDecision.Answer.get -> string!
 Nivara.AI.NearestOutcomeDecision.Answer.init -> void
-Nivara.AI.NearestOutcomeDecision.Deconstruct(out string! Answer, out System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.AI.OutcomeOptionSummary!>! Options, out string! Goal, out int K, out int MinSupport) -> void
+Nivara.AI.NearestOutcomeDecision.Deconstruct(out string! Answer, out System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.AI.OutcomeOptionSummary!>! Options, out string! Goal, out int K, out int MinSupport, out string! DistanceMetric, out string! ReadAfterWrite, out string? Action, out double? ActionProbability, out bool Exploratory, out double? UnsupportedValue) -> void
+Nivara.AI.NearestOutcomeDecision.DistanceMetric.get -> string!
+Nivara.AI.NearestOutcomeDecision.DistanceMetric.init -> void
 Nivara.AI.NearestOutcomeDecision.Equals(Nivara.AI.NearestOutcomeDecision? other) -> bool
+Nivara.AI.NearestOutcomeDecision.Exploratory.get -> bool
+Nivara.AI.NearestOutcomeDecision.Exploratory.init -> void
 Nivara.AI.NearestOutcomeDecision.Goal.get -> string!
 Nivara.AI.NearestOutcomeDecision.Goal.init -> void
 Nivara.AI.NearestOutcomeDecision.K.get -> int
 Nivara.AI.NearestOutcomeDecision.K.init -> void
 Nivara.AI.NearestOutcomeDecision.MinSupport.get -> int
 Nivara.AI.NearestOutcomeDecision.MinSupport.init -> void
-Nivara.AI.NearestOutcomeDecision.NearestOutcomeDecision(string! Answer, System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.AI.OutcomeOptionSummary!>! Options, string! Goal, int K, int MinSupport) -> void
+Nivara.AI.NearestOutcomeDecision.NearestOutcomeDecision(string! Answer, System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.AI.OutcomeOptionSummary!>! Options, string! Goal, int K, int MinSupport, string! DistanceMetric = "squared_l2", string! ReadAfterWrite = "immediate in-process", string? Action = null, double? ActionProbability = null, bool Exploratory = false, double? UnsupportedValue = null) -> void
 Nivara.AI.NearestOutcomeDecision.Options.get -> System.Collections.Generic.IReadOnlyDictionary<string!, Nivara.AI.OutcomeOptionSummary!>!
 Nivara.AI.NearestOutcomeDecision.Options.init -> void
+Nivara.AI.NearestOutcomeDecision.ReadAfterWrite.get -> string!
+Nivara.AI.NearestOutcomeDecision.ReadAfterWrite.init -> void
+Nivara.AI.NearestOutcomeDecision.UnsupportedValue.get -> double?
+Nivara.AI.NearestOutcomeDecision.UnsupportedValue.init -> void
 Nivara.AI.OutcomeEvidence
 Nivara.AI.OutcomeEvidence.<Clone>$() -> Nivara.AI.OutcomeEvidence!
 Nivara.AI.OutcomeEvidence.Deconstruct(out string! EvidenceId, out string! Option, out double Outcome, out double Distance) -> void
@@ -57,8 +69,10 @@ Nivara.AI.OutcomeOptionSummary
 Nivara.AI.OutcomeOptionSummary.<Clone>$() -> Nivara.AI.OutcomeOptionSummary!
 Nivara.AI.OutcomeOptionSummary.Count.get -> int
 Nivara.AI.OutcomeOptionSummary.Count.init -> void
-Nivara.AI.OutcomeOptionSummary.Deconstruct(out string! Option, out double? MeanOutcome, out int Count, out double? Spread, out double? MeanDistance, out System.Collections.Generic.IReadOnlyList<string!>! EvidenceIds, out bool Supported) -> void
+Nivara.AI.OutcomeOptionSummary.Deconstruct(out string! Option, out double? MeanOutcome, out int Count, out double? Spread, out double? MeanDistance, out System.Collections.Generic.IReadOnlyList<string!>! EvidenceIds, out bool Supported, out System.Collections.Generic.IReadOnlyList<Nivara.AI.OutcomeEvidence!>! Evidence) -> void
 Nivara.AI.OutcomeOptionSummary.Equals(Nivara.AI.OutcomeOptionSummary? other) -> bool
+Nivara.AI.OutcomeOptionSummary.Evidence.get -> System.Collections.Generic.IReadOnlyList<Nivara.AI.OutcomeEvidence!>!
+Nivara.AI.OutcomeOptionSummary.Evidence.init -> void
 Nivara.AI.OutcomeOptionSummary.EvidenceIds.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Nivara.AI.OutcomeOptionSummary.EvidenceIds.init -> void
 Nivara.AI.OutcomeOptionSummary.MeanDistance.get -> double?
@@ -68,6 +82,7 @@ Nivara.AI.OutcomeOptionSummary.MeanOutcome.init -> void
 Nivara.AI.OutcomeOptionSummary.Option.get -> string!
 Nivara.AI.OutcomeOptionSummary.Option.init -> void
 Nivara.AI.OutcomeOptionSummary.OutcomeOptionSummary(string! Option, double? MeanOutcome, int Count, double? Spread, double? MeanDistance, System.Collections.Generic.IReadOnlyList<string!>! EvidenceIds, bool Supported) -> void
+Nivara.AI.OutcomeOptionSummary.OutcomeOptionSummary(string! Option, double? MeanOutcome, int Count, double? Spread, double? MeanDistance, System.Collections.Generic.IReadOnlyList<string!>! EvidenceIds, bool Supported, System.Collections.Generic.IReadOnlyList<Nivara.AI.OutcomeEvidence!>! Evidence) -> void
 Nivara.AI.OutcomeOptionSummary.Spread.get -> double?
 Nivara.AI.OutcomeOptionSummary.Spread.init -> void
 Nivara.AI.OutcomeOptionSummary.Supported.get -> bool
@@ -77,6 +92,8 @@ Nivara.AI.OutcomeRecord.EvidenceId.get -> string!
 Nivara.AI.OutcomeRecord.EvidenceId.set -> void
 Nivara.AI.OutcomeRecord.Key.get -> string!
 Nivara.AI.OutcomeRecord.Key.set -> void
+Nivara.AI.OutcomeRecord.Metadata.get -> System.Collections.Generic.Dictionary<string!, object?>?
+Nivara.AI.OutcomeRecord.Metadata.set -> void
 Nivara.AI.OutcomeRecord.Option.get -> string!
 Nivara.AI.OutcomeRecord.Option.set -> void
 Nivara.AI.OutcomeRecord.Outcome.get -> double
@@ -88,14 +105,34 @@ Nivara.AI.OutcomeRecord.Text.get -> string!
 Nivara.AI.OutcomeRecord.Text.set -> void
 Nivara.AI.OutcomeRecord.Vector.get -> System.ReadOnlyMemory<float>
 Nivara.AI.OutcomeRecord.Vector.set -> void
+Nivara.AI.OutcomeSearchOptions
+Nivara.AI.OutcomeSearchOptions.ExactMatch.get -> bool
+Nivara.AI.OutcomeSearchOptions.ExactMatch.init -> void
+Nivara.AI.OutcomeSearchOptions.Filters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>?
+Nivara.AI.OutcomeSearchOptions.Filters.init -> void
+Nivara.AI.OutcomeSearchOptions.OutcomeSearchOptions() -> void
+Nivara.AI.NearestOutcomeDecisionOptions
+Nivara.AI.NearestOutcomeDecisionOptions.Epsilon.get -> double?
+Nivara.AI.NearestOutcomeDecisionOptions.Epsilon.init -> void
+Nivara.AI.NearestOutcomeDecisionOptions.NearestOutcomeDecisionOptions() -> void
+Nivara.AI.NearestOutcomeDecisionOptions.Random.get -> System.Random?
+Nivara.AI.NearestOutcomeDecisionOptions.Random.init -> void
+Nivara.AI.NearestOutcomeDecisionOptions.UnsupportedValue.get -> double?
+Nivara.AI.NearestOutcomeDecisionOptions.UnsupportedValue.init -> void
 Nivara.AI.OutcomeStore
+const Nivara.AI.OutcomeStore.DefaultDistanceMetric = "squared_l2" -> string!
+const Nivara.AI.OutcomeStore.DefaultReadAfterWrite = "immediate in-process" -> string!
 Nivara.AI.OutcomeStore.DecideNearestOutcomeAsync(string! stateText, System.Collections.Generic.IReadOnlyList<string!>! options, int k = 5, int minSupport = 1, string! goal = "maximize", System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Nivara.AI.NearestOutcomeDecision!>!
 Nivara.AI.OutcomeStore.DecideNearestOutcomeAsync(System.ReadOnlyMemory<float> queryVector, System.Collections.Generic.IReadOnlyList<string!>! options, int k = 5, int minSupport = 1, string! goal = "maximize", System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Nivara.AI.NearestOutcomeDecision!>!
+Nivara.AI.OutcomeStore.DecideNearestOutcomeAsync(System.ReadOnlyMemory<float> queryVector, System.Collections.Generic.IReadOnlyList<string!>! optionsList, int k, int minSupport, string! goal, Nivara.AI.NearestOutcomeDecisionOptions? decisionOptions, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Nivara.AI.NearestOutcomeDecision!>!
+Nivara.AI.OutcomeStore.DistanceMetric.get -> string!
 Nivara.AI.OutcomeStore.EmbedAsync(string! text, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.ReadOnlyMemory<float>>!
 Nivara.AI.OutcomeStore.EnsureReadyAsync(System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Nivara.AI.OutcomeStore.ExportAsFrameAsync(System.Collections.Generic.IEnumerable<Nivara.AI.OutcomeRecord!>! records) -> System.Threading.Tasks.Task<Nivara.NivaraFrame!>!
 Nivara.AI.OutcomeStore.OutcomeStore(Microsoft.Extensions.VectorData.VectorStoreCollection<string!, Nivara.AI.OutcomeRecord!>! collection, Microsoft.Extensions.AI.IEmbeddingGenerator<string!, Microsoft.Extensions.AI.Embedding<float>!>! embedder, Nivara.AI.EmbeddingProfile! profile) -> void
 Nivara.AI.OutcomeStore.Profile.get -> Nivara.AI.EmbeddingProfile!
+Nivara.AI.OutcomeStore.ReadAfterWrite.get -> string!
+Nivara.AI.OutcomeStore.SearchAsync(System.ReadOnlyMemory<float> queryVector, string! option, int k, Nivara.AI.OutcomeSearchOptions? options = null, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Nivara.AI.OutcomeEvidence!>!>!
 Nivara.AI.OutcomeStore.UpsertAsync(Nivara.AI.OutcomeRecord! record, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Nivara.AI.OutcomeStore.UpsertAsync(System.Collections.Generic.IEnumerable<Nivara.AI.OutcomeRecord!>! records, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Nivara.AI.TrainingSummary
@@ -231,3 +268,17 @@ Nivara.Silk.SilkDecodeProfile.MlpGateUpKernelDispatches.get -> int
 Nivara.Silk.SilkDecodeProfile.MlpGateUpKernelDispatches.init -> void
 Nivara.Silk.SilkDecodeProfile.MlpDownKernelDispatches.get -> int
 Nivara.Silk.SilkDecodeProfile.MlpDownKernelDispatches.init -> void
+
+
+
+
+
+Nivara.AI.VdmCosineAbstentionChoiceHead
+Nivara.AI.VdmCosineAbstentionChoiceHead.ChoiceTemperature.get -> double
+Nivara.AI.VdmCosineAbstentionChoiceHead.Dimensions.get -> int
+Nivara.AI.VdmCosineAbstentionChoiceHead.HasNoneMlp.get -> bool
+Nivara.AI.VdmCosineAbstentionChoiceHead.HeadTemperature.get -> double
+Nivara.AI.VdmCosineAbstentionChoiceHead.IsHeuristic.get -> bool
+Nivara.AI.VdmCosineAbstentionChoiceHead.Score(System.ReadOnlyMemory<float> state, System.ReadOnlyMemory<float> question, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! optionEmbeddings, System.Collections.Generic.IReadOnlyList<string!>! optionLabels, double? calibrationTemperature = null, double? abstentionThreshold = null) -> Nivara.AI.VdmChoiceDecision!
+Nivara.AI.VdmCosineAbstentionChoiceHead.Score(System.ReadOnlySpan<float> state, System.ReadOnlySpan<float> question, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! optionEmbeddings, System.Collections.Generic.IReadOnlyList<string!>! optionLabels, double? calibrationTemperature = null, double? abstentionThreshold = null) -> Nivara.AI.VdmChoiceDecision!
+static Nivara.AI.VdmCosineAbstentionChoiceHead.Heuristic(int dimensions, double baselineTemperature = 0.067, double baselineNoneLogit = 0.075, double choiceTemperature = 1.05) -> Nivara.AI.VdmCosineAbstentionChoiceHead!

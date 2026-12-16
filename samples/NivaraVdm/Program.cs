@@ -328,7 +328,7 @@ static string FindRepoRoot()
 static void PrintNearestOutcome(NearestOutcomeDecision decision)
 {
     Console.WriteLine("Nearest-outcome decision (MEVD search + Nivara reduction):");
-    Console.WriteLine($"  answer: {decision.Answer}  goal={decision.Goal}  k={decision.K}  minSupport={decision.MinSupport}");
+    Console.WriteLine($"  answer: {decision.Answer}  goal={decision.Goal}  k={decision.K}  minSupport={decision.MinSupport} distance={decision.DistanceMetric}");
     foreach (var (option, summary) in decision.Options)
         Console.WriteLine($"  - {option}: mean={summary.MeanOutcome?.ToString("F3") ?? "null"} count={summary.Count} spread={summary.Spread?.ToString("F3") ?? "null"} meanDistance={summary.MeanDistance?.ToString("F3") ?? "null"} evidence=[{string.Join(", ", summary.EvidenceIds)}]");
     Console.WriteLine();
@@ -389,3 +389,4 @@ static string WireType(DecisionKind kind) => kind switch
     DecisionKind.Score => "score",
     _ => "unknown"
 };
+
