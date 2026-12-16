@@ -7,9 +7,12 @@ namespace Nivara.AI;
 /// Attached to <see cref="DecisionAnswer.AdditionalProperties"/> so adapters can preserve
 /// VDM head/nearest-outcome details without bypassing the MEAI decision path.
 /// </summary>
-/// <param name="Calibrated">Whether the reported probabilities are calibrated.</param>
+/// <param name="Calibrated">
+/// Whether the reported probabilities come from a temperature calibration transform that was fitted
+/// and applied to the head. This is not an ECE/bootstrap/report-backed certification.
+/// </param>
 /// <param name="NoneProbability">Probability mass assigned to an explicit none/no-match option, when applicable.</param>
-/// <param name="Abstained">Whether the engine abstained from selecting a concrete option.</param>
+/// <param name="Abstained">Whether the engine abstained from selecting a concrete option (explicit none outcome or confidence below the configured threshold).</param>
 /// <param name="Confidence">Confidence of the selected answer (max probability over requested candidates), or 0 for refusals.</param>
 /// <param name="Source">Decision source: <c>head</c> or <c>nearest_outcome</c>.</param>
 public sealed record VdmDecisionMetadata(
