@@ -273,3 +273,12 @@ Nivara.Silk.SilkDecodeProfile.MlpDownKernelDispatches.init -> void
 
 
 
+Nivara.AI.VdmCosineAbstentionChoiceHead
+Nivara.AI.VdmCosineAbstentionChoiceHead.ChoiceTemperature.get -> double
+Nivara.AI.VdmCosineAbstentionChoiceHead.Dimensions.get -> int
+Nivara.AI.VdmCosineAbstentionChoiceHead.HasNoneMlp.get -> bool
+Nivara.AI.VdmCosineAbstentionChoiceHead.HeadTemperature.get -> double
+Nivara.AI.VdmCosineAbstentionChoiceHead.IsHeuristic.get -> bool
+Nivara.AI.VdmCosineAbstentionChoiceHead.Score(System.ReadOnlyMemory<float> state, System.ReadOnlyMemory<float> question, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! optionEmbeddings, System.Collections.Generic.IReadOnlyList<string!>! optionLabels, double? calibrationTemperature = null, double? abstentionThreshold = null) -> Nivara.AI.VdmChoiceDecision!
+Nivara.AI.VdmCosineAbstentionChoiceHead.Score(System.ReadOnlySpan<float> state, System.ReadOnlySpan<float> question, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! optionEmbeddings, System.Collections.Generic.IReadOnlyList<string!>! optionLabels, double? calibrationTemperature = null, double? abstentionThreshold = null) -> Nivara.AI.VdmChoiceDecision!
+static Nivara.AI.VdmCosineAbstentionChoiceHead.Heuristic(int dimensions, double baselineTemperature = 0.067, double baselineNoneLogit = 0.075, double choiceTemperature = 1.05) -> Nivara.AI.VdmCosineAbstentionChoiceHead!
