@@ -101,6 +101,56 @@ public sealed record NearestOutcomeDecision(
     double? UnsupportedValue = null);
 
 /// <summary>
+/// Log-shaped view of a nearest-outcome decision for recording the sampled action,
+/// propensity (action probability), and option evidence ids. The propensity is intended
+/// for external/offline evaluators; Nivara does not provide an off-policy estimator.
+/// </summary>
+/// <param name="StateId">Caller-supplied identifier for the state or query being logged.</param>
+/// <param name="Answer">The nearest-outcome answer (best supported option, or <c>none</c>).</param>
+/// <param name="Action">The sampled action when epsilon-greedy decision options requested one; otherwise <c>null</c>.</param>
+/// <param name="ActionProbability">Propensity of the sampled action; <c>null</c> when no action was sampled.</param>
+/// <param name="Exploratory">Whether the action was exploratory or unsupported.</param>
+/// <param name="Goal">The normalized optimization goal (<c>maximize</c> or <c>minimize</c>).</param>
+/// <param name="EvidenceIdsByOption">Per-option evidence ids that supported the decision.</param>
+public sealed record OutcomeDecisionLog(
+    string StateId,
+    string Answer,
+    string? Action,
+    double? ActionProbability,
+    bool Exploratory,
+    string Goal,
+    IReadOnlyDictionary<string, IReadOnlyList<string>> EvidenceIdsByOption)
+{
+    /// <summary>
+    /// Creates a decision-log entry from a nearest-outcome decision.
+    /// </summary>
+    /// <param name="stateId">Caller-supplied non-empty identifier for the state or query.</param>
+    /// <param name="decision">The decision to log.</param>
+    public static OutcomeDecisionLog FromDecision(string stateId, NearestOutcomeDecision decision)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(stateId);
+        ArgumentNullException.ThrowIfNull(decision);
+
+        var evidenceIdsByOption = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        foreach (var (option, summary) in decision.Options)
+        {
+            evidenceIdsByOption[option] = summary.EvidenceIds is { Count: > 0 } ids
+                ? ids.ToArray()
+                : Array.Empty<string>();
+        }
+
+        return new OutcomeDecisionLog(
+            stateId,
+            decision.Answer,
+            decision.Action,
+            decision.ActionProbability,
+            decision.Exploratory,
+            decision.Goal,
+            evidenceIdsByOption);
+    }
+}
+
+/// <summary>
 /// Options controlling nearest-outcome search.
 /// </summary>
 public class OutcomeSearchOptions

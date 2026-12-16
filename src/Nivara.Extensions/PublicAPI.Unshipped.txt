@@ -447,3 +447,64 @@ override Nivara.AI.VdmTemperatureCalibration.GetHashCode() -> int
 override Nivara.AI.VdmTemperatureCalibration.ToString() -> string!
 static Nivara.AI.VdmTemperatureCalibration.operator !=(Nivara.AI.VdmTemperatureCalibration? left, Nivara.AI.VdmTemperatureCalibration? right) -> bool
 static Nivara.AI.VdmTemperatureCalibration.operator ==(Nivara.AI.VdmTemperatureCalibration? left, Nivara.AI.VdmTemperatureCalibration? right) -> bool
+const Nivara.AI.VdmRanking.DefaultSemantics = "Pointwise ranking over per-row candidate scores; per-row probabilities are not a distribution over candidates, rank weights are a convenience normalization, and neither is a posterior." -> string!
+Nivara.AI.CandidateRankingResult
+Nivara.AI.CandidateRankingResult.<Clone>$() -> Nivara.AI.CandidateRankingResult!
+Nivara.AI.CandidateRankingResult.CandidateRankingResult(System.Collections.Generic.IReadOnlyList<Nivara.AI.RankedCandidate!>! Candidates, string! Semantics = "Pointwise ranking over per-row candidate scores; per-row probabilities are not a distribution over candidates, rank weights are a convenience normalization, and neither is a posterior.") -> void
+Nivara.AI.CandidateRankingResult.Candidates.get -> System.Collections.Generic.IReadOnlyList<Nivara.AI.RankedCandidate!>!
+Nivara.AI.CandidateRankingResult.Candidates.init -> void
+Nivara.AI.CandidateRankingResult.Deconstruct(out System.Collections.Generic.IReadOnlyList<Nivara.AI.RankedCandidate!>! Candidates, out string! Semantics) -> void
+Nivara.AI.CandidateRankingResult.Equals(Nivara.AI.CandidateRankingResult? other) -> bool
+Nivara.AI.CandidateRankingResult.Semantics.get -> string!
+Nivara.AI.CandidateRankingResult.Semantics.init -> void
+Nivara.AI.OutcomeDecisionLog
+Nivara.AI.OutcomeDecisionLog.<Clone>$() -> Nivara.AI.OutcomeDecisionLog!
+Nivara.AI.OutcomeDecisionLog.Action.get -> string?
+Nivara.AI.OutcomeDecisionLog.Action.init -> void
+Nivara.AI.OutcomeDecisionLog.ActionProbability.get -> double?
+Nivara.AI.OutcomeDecisionLog.ActionProbability.init -> void
+Nivara.AI.OutcomeDecisionLog.Answer.get -> string!
+Nivara.AI.OutcomeDecisionLog.Answer.init -> void
+Nivara.AI.OutcomeDecisionLog.Deconstruct(out string! StateId, out string! Answer, out string? Action, out double? ActionProbability, out bool Exploratory, out string! Goal, out System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>! EvidenceIdsByOption) -> void
+Nivara.AI.OutcomeDecisionLog.Equals(Nivara.AI.OutcomeDecisionLog? other) -> bool
+Nivara.AI.OutcomeDecisionLog.EvidenceIdsByOption.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>!
+Nivara.AI.OutcomeDecisionLog.EvidenceIdsByOption.init -> void
+Nivara.AI.OutcomeDecisionLog.Exploratory.get -> bool
+Nivara.AI.OutcomeDecisionLog.Exploratory.init -> void
+Nivara.AI.OutcomeDecisionLog.Goal.get -> string!
+Nivara.AI.OutcomeDecisionLog.Goal.init -> void
+Nivara.AI.OutcomeDecisionLog.OutcomeDecisionLog(string! StateId, string! Answer, string? Action, double? ActionProbability, bool Exploratory, string! Goal, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>! EvidenceIdsByOption) -> void
+Nivara.AI.OutcomeDecisionLog.StateId.get -> string!
+Nivara.AI.OutcomeDecisionLog.StateId.init -> void
+Nivara.AI.OutcomeStore.DecideNearestOutcomeAsync(string! stateText, System.Collections.Generic.IReadOnlyList<string!>! options, int k, int minSupport, string! goal, Nivara.AI.NearestOutcomeDecisionOptions? decisionOptions, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Nivara.AI.NearestOutcomeDecision!>!
+Nivara.AI.OutcomeStore.DecideNearestOutcomeBatchAsync(System.Collections.Generic.IReadOnlyList<string!>! stateTexts, System.Collections.Generic.IReadOnlyList<string!>! options, int k = 5, int minSupport = 1, string! goal = "maximize", Nivara.AI.NearestOutcomeDecisionOptions? decisionOptions = null, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Nivara.AI.NearestOutcomeDecision!>!>!
+Nivara.AI.OutcomeStore.DecideNearestOutcomeBatchAsync(System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! queryVectors, System.Collections.Generic.IReadOnlyList<string!>! options, int k = 5, int minSupport = 1, string! goal = "maximize", Nivara.AI.NearestOutcomeDecisionOptions? decisionOptions = null, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Nivara.AI.NearestOutcomeDecision!>!>!
+Nivara.AI.RankedCandidate
+Nivara.AI.RankedCandidate.<Clone>$() -> Nivara.AI.RankedCandidate!
+Nivara.AI.RankedCandidate.CandidateId.get -> string!
+Nivara.AI.RankedCandidate.CandidateId.init -> void
+Nivara.AI.RankedCandidate.Deconstruct(out string! CandidateId, out double Score, out double RankWeight) -> void
+Nivara.AI.RankedCandidate.Equals(Nivara.AI.RankedCandidate? other) -> bool
+Nivara.AI.RankedCandidate.RankedCandidate(string! CandidateId, double Score, double RankWeight) -> void
+Nivara.AI.RankedCandidate.RankWeight.get -> double
+Nivara.AI.RankedCandidate.RankWeight.init -> void
+Nivara.AI.RankedCandidate.Score.get -> double
+Nivara.AI.RankedCandidate.Score.init -> void
+Nivara.AI.VdmRanking
+override Nivara.AI.CandidateRankingResult.Equals(object? obj) -> bool
+override Nivara.AI.CandidateRankingResult.GetHashCode() -> int
+override Nivara.AI.CandidateRankingResult.ToString() -> string!
+override Nivara.AI.OutcomeDecisionLog.Equals(object? obj) -> bool
+override Nivara.AI.OutcomeDecisionLog.GetHashCode() -> int
+override Nivara.AI.OutcomeDecisionLog.ToString() -> string!
+override Nivara.AI.RankedCandidate.Equals(object? obj) -> bool
+override Nivara.AI.RankedCandidate.GetHashCode() -> int
+override Nivara.AI.RankedCandidate.ToString() -> string!
+static Nivara.AI.CandidateRankingResult.operator !=(Nivara.AI.CandidateRankingResult? left, Nivara.AI.CandidateRankingResult? right) -> bool
+static Nivara.AI.CandidateRankingResult.operator ==(Nivara.AI.CandidateRankingResult? left, Nivara.AI.CandidateRankingResult? right) -> bool
+static Nivara.AI.OutcomeDecisionLog.FromDecision(string! stateId, Nivara.AI.NearestOutcomeDecision! decision) -> Nivara.AI.OutcomeDecisionLog!
+static Nivara.AI.OutcomeDecisionLog.operator !=(Nivara.AI.OutcomeDecisionLog? left, Nivara.AI.OutcomeDecisionLog? right) -> bool
+static Nivara.AI.OutcomeDecisionLog.operator ==(Nivara.AI.OutcomeDecisionLog? left, Nivara.AI.OutcomeDecisionLog? right) -> bool
+static Nivara.AI.RankedCandidate.operator !=(Nivara.AI.RankedCandidate? left, Nivara.AI.RankedCandidate? right) -> bool
+static Nivara.AI.RankedCandidate.operator ==(Nivara.AI.RankedCandidate? left, Nivara.AI.RankedCandidate? right) -> bool
+static Nivara.AI.VdmRanking.RankCandidates(System.Collections.Generic.IReadOnlyList<string!>! candidateIds, System.ReadOnlySpan<double> scores) -> Nivara.AI.CandidateRankingResult!

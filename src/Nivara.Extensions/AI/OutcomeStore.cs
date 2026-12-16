@@ -16,6 +16,8 @@ public sealed class OutcomeStore
     /// <summary>Default read-after-write consistency reported by this store.</summary>
     public const string DefaultReadAfterWrite = "immediate in-process";
 
+    const int MaxBatchStates = 128;
+
     readonly VectorStoreCollection<string, OutcomeRecord> collection;
     readonly IEmbeddingGenerator<string, Embedding<float>> embedder;
     readonly EmbeddingProfile profile;
@@ -86,6 +88,88 @@ public sealed class OutcomeStore
     }
 
     /// <summary>
+    /// Embeds state text and decides by nearest-outcome evidence with explicit decision options.
+    /// </summary>
+    public async Task<NearestOutcomeDecision> DecideNearestOutcomeAsync(
+        string stateText,
+        IReadOnlyList<string> options,
+        int k,
+        int minSupport,
+        string goal,
+        NearestOutcomeDecisionOptions? decisionOptions,
+        CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(stateText);
+        ValidateOptions(options);
+        ValidateGoal(goal);
+        ValidateDecisionBounds(k, minSupport);
+        ValidateDecisionOptions(decisionOptions);
+        var embedding = await EmbedAsync(stateText, ct);
+        return await DecideNearestOutcomeAsync(embedding, options, k, minSupport, goal, decisionOptions, ct);
+    }
+
+    /// <summary>
+    /// Decides by nearest-outcome evidence for multiple precomputed query vectors in input order.
+    /// </summary>
+    public async Task<IReadOnlyList<NearestOutcomeDecision>> DecideNearestOutcomeBatchAsync(
+        IReadOnlyList<ReadOnlyMemory<float>> queryVectors,
+        IReadOnlyList<string> options,
+        int k = 5,
+        int minSupport = 1,
+        string goal = "maximize",
+        NearestOutcomeDecisionOptions? decisionOptions = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(queryVectors);
+        ValidateBatchSize(queryVectors.Count, nameof(queryVectors));
+        ValidateOptions(options);
+        ValidateGoal(goal);
+        ValidateDecisionBounds(k, minSupport);
+        ValidateDecisionOptions(decisionOptions);
+        for (int i = 0; i < queryVectors.Count; i++)
+            ValidateQueryVector(queryVectors[i]);
+
+        var decisions = new List<NearestOutcomeDecision>(queryVectors.Count);
+        for (int i = 0; i < queryVectors.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            decisions.Add(await DecideNearestOutcomeAsync(queryVectors[i], options, k, minSupport, goal, decisionOptions, ct));
+        }
+        return decisions;
+    }
+
+    /// <summary>
+    /// Embeds multiple state texts and decides by nearest-outcome evidence in input order.
+    /// </summary>
+    public async Task<IReadOnlyList<NearestOutcomeDecision>> DecideNearestOutcomeBatchAsync(
+        IReadOnlyList<string> stateTexts,
+        IReadOnlyList<string> options,
+        int k = 5,
+        int minSupport = 1,
+        string goal = "maximize",
+        NearestOutcomeDecisionOptions? decisionOptions = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(stateTexts);
+        ValidateBatchSize(stateTexts.Count, nameof(stateTexts));
+        for (int i = 0; i < stateTexts.Count; i++)
+            ArgumentException.ThrowIfNullOrWhiteSpace(stateTexts[i]);
+        ValidateOptions(options);
+        ValidateGoal(goal);
+        ValidateDecisionBounds(k, minSupport);
+        ValidateDecisionOptions(decisionOptions);
+
+        var decisions = new List<NearestOutcomeDecision>(stateTexts.Count);
+        for (int i = 0; i < stateTexts.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var embedding = await EmbedAsync(stateTexts[i], ct);
+            decisions.Add(await DecideNearestOutcomeAsync(embedding, options, k, minSupport, goal, decisionOptions, ct));
+        }
+        return decisions;
+    }
+
+    /// <summary>
     /// Decides by nearest-outcome evidence for a precomputed query vector.
     /// </summary>
     public async Task<NearestOutcomeDecision> DecideNearestOutcomeAsync(
@@ -114,10 +198,9 @@ public sealed class OutcomeStore
         ValidateDecisionBounds(k, minSupport);
         ValidateQueryVector(queryVector);
 
+        ValidateDecisionOptions(decisionOptions);
         var searchOptions = decisionOptions is null ? null : new OutcomeSearchOptions { Filters = decisionOptions.Filters, ExactMatch = decisionOptions.ExactMatch };
         var unsupportedValue = decisionOptions?.UnsupportedValue;
-        if (unsupportedValue.HasValue && !double.IsFinite(unsupportedValue.Value))
-            throw new ArgumentOutOfRangeException(nameof(decisionOptions), unsupportedValue.Value, "UnsupportedValue must be finite.");
 
         var summaries = new Dictionary<string, OutcomeOptionSummary>(StringComparer.Ordinal);
         foreach (var option in optionsList)
@@ -464,6 +547,29 @@ public sealed class OutcomeStore
     {
         if (k < 0)
             throw new ArgumentOutOfRangeException(nameof(k), k, "k must be non-negative.");
+    }
+
+    static void ValidateBatchSize(int count, string paramName)
+    {
+        if (count < 1)
+            throw new ArgumentException("At least one state or query vector is required.", paramName);
+        if (count > MaxBatchStates)
+            throw new ArgumentOutOfRangeException(paramName, count, $"At most {MaxBatchStates} states or query vectors are supported.");
+    }
+
+    static void ValidateDecisionOptions(NearestOutcomeDecisionOptions? decisionOptions)
+    {
+        if (decisionOptions is null)
+            return;
+
+        var unsupportedValue = decisionOptions.UnsupportedValue;
+        if (unsupportedValue.HasValue && !double.IsFinite(unsupportedValue.Value))
+            throw new ArgumentOutOfRangeException(nameof(decisionOptions), unsupportedValue.Value, "UnsupportedValue must be finite.");
+
+        if (decisionOptions.Epsilon is { } epsilon && (!double.IsFinite(epsilon) || epsilon < 0d || epsilon > 1d))
+            throw new ArgumentOutOfRangeException(nameof(decisionOptions), epsilon, "Epsilon must be finite and within [0, 1].");
+
+        ValidateFilters(decisionOptions.Filters);
     }
 
     static void ValidateDecisionBounds(int k, int minSupport)
