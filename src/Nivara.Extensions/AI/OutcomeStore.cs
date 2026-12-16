@@ -367,15 +367,9 @@ public sealed class OutcomeStore
         var rng = random ?? Random.Shared;
 
         bool explore = rng.NextDouble() < eps;
-        string action;
-        if (explore)
-        {
-            action = orderedOptions[rng.Next(orderedOptions.Count)];
-        }
-        else
-        {
-            action = greedy[0];
-        }
+        string action = explore
+            ? orderedOptions[rng.Next(orderedOptions.Count)]
+            : greedy[rng.Next(greedy.Length)];
 
         double probability = eps / orderedOptions.Count;
         if (greedySet.Contains(action))
