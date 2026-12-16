@@ -10,6 +10,7 @@ NivaraVdm seeds an app-owned outcome store with past cases (text + option + outc
 
 - **`nearest_outcome` (no trained head)** — embeds the query via MEAI, searches the MEVD vector collection, reduces per-option evidence in a NivaraFrame (mean outcome, count, spread, mean distance, evidence IDs), and picks the option with the best supported outcome.
 - **Trained VDM head (linear choice family)** — trains a small `VdmLinearChoiceHead` with Nivara AutoDiff over frozen embeddings (cross-entropy on named options), then predicts choice probabilities/confidence/abstention.
+- **Space operations (no head)** — `SpaceOps` answers geometric questions over the same embeddings: nearest reference, k-NN outlier scores, k-NN membership, and a seeded RBF MMD population-shift test. No training, no MEVD/MEAI dependency, and explicitly not a posterior.
 - **Decision endpoint** — serves `POST /v1/systemone` (SystemOne-shaped JSON) as a decision-model endpoint surface.
 
 This VDM use case drove EmbeddingGemma-2 embedder support (#1696) and the Silk/OpenCL hybrid Gemma path (GEMM, RMSNorm, RoPE, bidirectional GQA, GELU-tanh, per-head RMSNorm, PLE slice/norm, multiply/scale, and masked mean-pool on device; embedding lookup + embed scale and final L2 normalization intentionally CPU-side; RoPE cos/sin tables CPU-built once at init and cached on device, #1736).
@@ -30,6 +31,9 @@ dotnet run --project samples/NivaraVdm -c Release -- --no-serve --embedder hash
 dotnet run --project samples/NivaraVdm -c Release -- --benchmark --embedder hash --warmup 3 --iters 10
 dotnet run --project samples/NivaraVdm -c Release -- --benchmark --embedder minilm --warmup 3 --iters 10
 
+# Space operations over the seed embeddings (no head/training)
+dotnet run --project samples/NivaraVdm -c Release -- --space-ops --embedder hash
+
 # Run demo + start the SystemOne-shaped endpoint on http://localhost:5080
 dotnet run --project samples/NivaraVdm -c Release -- --embedder minilm
 ```
@@ -42,6 +46,7 @@ Embedder selection is required (`--embedder ...`):
 Options:
 - `--no-serve`: run demo/benchmark and exit (no HTTP endpoint).
 - `--benchmark`: run in-process benchmark (warmup + timed iterations, median/mean/min/max). Workload = embed + MEVD store + nearest_outcome + train linear head (9 examples, 300 epochs, lr 0.05) + 1 prediction.
+- `--space-ops`: run the geometric space-ops demo over the seed embeddings (nearest reference, k-NN outliers, membership, population shift) and exit. No head/training.
 - `--warmup N` / `--iters N`: benchmark pass counts (defaults: 3 warmup, 10 timed).
 - `--model-dir <path>`: override model directory for `minilm`/`embeddinggemma2`.
 
@@ -70,6 +75,23 @@ curl.exe -X POST http://localhost:5080/v1/systemone `
   -H "Content-Type: application/json" `
   --data-binary $body
 ```
+
+## Space operations (no head/training)
+
+`SpaceOps` (`Nivara.AI`) answers geometric questions over vectors the caller already has. It has no MEVD/MEAI dependency and no training step; results are explicitly **not posteriors**. The `--space-ops` mode runs it over the seed embeddings:
+
+```csharp
+// seedVectors: one embedding per seed case; seedLabelIndices maps each to options[]
+var nearest = SpaceOps.NearestReference(queryEmbedding.Span, seedLabelIndices, seedVectors, options);
+var outliers = SpaceOps.KnnOutlierScores(seedVectors, k: 2);
+var membership = SpaceOps.MembershipByKnnDistance(queryEmbedding.Span, seedVectors);
+
+// Two populations of embeddings (account vs billing seed cases)
+var shift = SpaceOps.PopulationShiftRbfMmd(accountVectors, billingVectors, permutations: 99);
+// shift.PValue is not P(shifted); shift.EffectSize = sqrt(MMD)
+```
+
+`CompareChoiceLogits` is the fourth primitive: it compares two option sets' choice logits by identity (including the implicit `none` column) and reports added/removed options, per-row choice/abstention changes, tie sets, and shared-logit deltas.
 
 ## Architecture
 
@@ -104,6 +126,7 @@ flowchart LR
 | `ReverseGradTensor<T>` / `GradientUtils.Grad()` | `VdmLinearChoiceHead` | Manual AutoDiff training scope |
 | `Linear<float>` / `CrossEntropyLoss<float>` / `Adam<float>` | `VdmLinearChoiceHead` | Linear choice head training (frozen reader) |
 | `VdmDecisionClient` / MEAI `IDecisionClient` | `Program.cs` | `/v1/systemone` SystemOne/Ollama wire endpoint mapped to MEAI `DecisionRequest`/`DecisionResponse` internally |
+| `SpaceOps` (nearest/membership/shift/counterfactual) | `Program.cs` | Geometric vector-space decisions over caller-supplied embeddings; no head/training, not a posterior |
 
 ## Files
 
@@ -112,7 +135,12 @@ src/Nivara.Extensions/AI/
 ├── OutcomeRecord.cs          # MEVD record + profile/evidence/decision models (Nivara.AI)
 ├── OutcomeStore.cs           # MEVD store + nearest_outcome reduction (NivaraFrame)
 ├── VdmChoiceHead.cs          # AutoDiff linear choice family (Venn-like)
-└── VdmDecisionClient.cs      # MEAI IDecisionClient adapter (choice/binary/score)
+├── VdmDecisionClient.cs      # MEAI IDecisionClient adapter (choice/binary/score)
+├── SpaceOps.cs               # Vector-space primitives: nearest reference, leave-one-out
+├── SpaceOps.Knn.cs           # k-NN outlier scores + cosine k-NN membership
+├── SpaceOps.PopulationShift.cs # Seeded permutation RBF MMD population shift
+├── SpaceOps.CompareChoiceLogits.cs # Counterfactual choice-logit comparison
+└── SpaceOpsResults.cs        # VectorDistance, limits, and result records
 
 samples/Nivara.Samples/Vdm/
 └── HashEmbeddingGenerator.cs # Deterministic MEAI embedder (no weights, demo)
