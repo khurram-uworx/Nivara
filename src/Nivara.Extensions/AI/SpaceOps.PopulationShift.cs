@@ -144,6 +144,8 @@ public static partial class SpaceOps
 
     static double Quadratic(double[] kernel, double[] weights, int n)
     {
+        // Keep the scalar accumulation order: TensorPrimitives.Dot's SIMD reduction changes
+        // exact-tie results (e.g. identical 3-row populations) and breaks reference parity (#1904).
         double total = 0d;
         for (int i = 0; i < n; i++)
         {
