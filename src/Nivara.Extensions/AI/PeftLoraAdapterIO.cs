@@ -18,6 +18,7 @@ public static class PeftLoraAdapterIO
     const string ConfigFileName = "adapter_config.json";
     const string WeightsFileName = "adapter_model.safetensors";
     const string LegacyWeightsFileName = "adapter_model.bin";
+    const string UnknownBaseModelId = "unknown";
 
     static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -267,7 +268,9 @@ public static class PeftLoraAdapterIO
         var targets = NormalizeTargets(config.TargetModules, source);
         if (requireBaseModelNameOrPath && string.IsNullOrWhiteSpace(config.BaseModelNameOrPath))
             throw new InvalidOperationException($"PEFT LoRA adapter '{source}' is missing base_model_name_or_path. Provide the base model id/path in the adapter config, or load with requireBaseModelNameOrPath: false when provenance is intentionally unknown.");
-        var baseModelId = string.IsNullOrWhiteSpace(config.BaseModelNameOrPath) ? "unknown" : config.BaseModelNameOrPath!;
+        if (requireBaseModelNameOrPath && string.Equals(config.BaseModelNameOrPath?.Trim(), UnknownBaseModelId, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"PEFT LoRA adapter '{source}' uses the '{UnknownBaseModelId}' sentinel for base_model_name_or_path. Provide the base model id/path in the adapter config, or load with requireBaseModelNameOrPath: false when provenance is intentionally unknown.");
+        var baseModelId = string.IsNullOrWhiteSpace(config.BaseModelNameOrPath) ? UnknownBaseModelId : config.BaseModelNameOrPath!;
         return (config.Rank.Value, alpha.Value, targets, baseModelId);
     }
 
