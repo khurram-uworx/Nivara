@@ -8,7 +8,7 @@ namespace Nivara.AI;
 /// <see cref="VdmLinearChoiceHead"/>, this head is question/option-aware and works in a no-training
 /// heuristic mode; weighted loading can be added later without breaking the heuristic path.
 /// </summary>
-public sealed class VdmCosineAbstentionChoiceHead
+public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
 {
     const string NoneLabel = "none";
     const double DefaultBaselineTemperature = 0.067d;
@@ -64,6 +64,32 @@ public sealed class VdmCosineAbstentionChoiceHead
         double baselineNoneLogit = DefaultBaselineNoneLogit,
         double choiceTemperature = DefaultChoiceTemperature)
         => new(dimensions, baselineTemperature, baselineNoneLogit, choiceTemperature);
+
+    async ValueTask<VdmChoiceDecision?> IVdmChoiceHead.DecideAsync(VdmChoiceContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        string? questionText = VdmDecisionMapping.ContentsToText(context.Question.Instructions);
+        if (string.IsNullOrWhiteSpace(questionText) || context.Options.Count == 0)
+            return null;
+
+        var optionLabels = new string[context.Options.Count];
+        var optionEmbeddings = new ReadOnlyMemory<float>[context.Options.Count];
+        for (int i = 0; i < context.Options.Count; i++)
+        {
+            var option = context.Options[i];
+            if (IsNone(option.Id))
+                return null;
+
+            optionLabels[i] = option.Id;
+            string optionText = string.IsNullOrWhiteSpace(option.Description) ? option.Id : option.Description!;
+            optionEmbeddings[i] = await context.EmbedTextAsync(optionText, cancellationToken).ConfigureAwait(false);
+        }
+
+        ReadOnlyMemory<float> questionEmbedding = await context.EmbedTextAsync(questionText, cancellationToken).ConfigureAwait(false);
+        return Score(context.StateEmbedding, questionEmbedding, optionEmbeddings, optionLabels);
+    }
 
     /// <summary>
     /// Scores option embeddings for a state/question pair and returns a VDM choice decision.

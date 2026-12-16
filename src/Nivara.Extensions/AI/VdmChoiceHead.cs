@@ -13,7 +13,7 @@ namespace Nivara.AI;
 /// "none/no_match" option (Venn-style abstention path) when included in options, an inference-time
 /// softmax temperature, and an optional confidence abstention threshold.
 /// </summary>
-public sealed class VdmLinearChoiceHead : IDisposable
+public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
 {
     const double FitLogTemperatureMin = -5.0;
     const double FitLogTemperatureMax = 5.0;
@@ -111,6 +111,17 @@ public sealed class VdmLinearChoiceHead : IDisposable
             NoneProbability: noneProbability,
             Abstained: abstained,
             Calibrated: isCalibrated);
+    }
+
+    ValueTask<VdmChoiceDecision?> IVdmChoiceHead.DecideAsync(VdmChoiceContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!context.Options.All(option => Options.Contains(option.Id, StringComparer.Ordinal)))
+            return ValueTask.FromResult<VdmChoiceDecision?>(null);
+
+        return ValueTask.FromResult<VdmChoiceDecision?>(Predict(context.StateEmbedding));
     }
 
     /// <summary>

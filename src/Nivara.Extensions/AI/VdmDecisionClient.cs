@@ -6,8 +6,11 @@ namespace Nivara.AI;
 
 /// <summary>
 /// In-process MEAI <see cref="IDecisionClient"/> backed by a Venn-style Vector Decision Model (VDM).
-/// Decisions are produced from MEVD nearest-outcome evidence and/or a trained <see cref="VdmLinearChoiceHead"/>
-/// over frozen embeddings. The client reports probabilities as observed by the engine and returns
+/// Decisions are produced from MEVD nearest-outcome evidence and/or a configured <see cref="IVdmChoiceHead"/>
+/// (such as a trained <see cref="VdmLinearChoiceHead"/> or a question-aware cosine head) over frozen embeddings.
+/// A head takes precedence when it returns a decision; a non-null abstention is final and produces a refusal
+/// without falling back to nearest-outcome evidence. A head returning <c>null</c> (not applicable), or no head,
+/// falls back to nearest-outcome evidence. The client reports probabilities as observed by the engine and returns
 /// <see cref="UnansweredDecisionAnswer"/> (Reason=Refusal) when the engine cannot decide a question.
 /// </summary>
 public sealed class VdmDecisionClient : IDecisionClient
@@ -18,19 +21,35 @@ public sealed class VdmDecisionClient : IDecisionClient
         supportedKinds: [DecisionKind.Binary, DecisionKind.Choice, DecisionKind.Score]);
 
     readonly OutcomeStore store;
-    readonly VdmLinearChoiceHead? head;
+    readonly IVdmChoiceHead? head;
     readonly string defaultModelId;
 
     /// <summary>
     /// Initializes a new VDM decision client.
     /// </summary>
     /// <param name="store">The outcome store used for embedding and nearest-outcome decisions.</param>
-    /// <param name="head">Optional trained choice head. When present and its options cover the question candidates, it is used for the decision.</param>
+    /// <param name="head">Optional trained linear choice head. When present and its options cover the question candidates, it is used for the decision.</param>
     /// <param name="defaultModelId">Optional model id reported in responses.</param>
     public VdmDecisionClient(OutcomeStore store, VdmLinearChoiceHead? head = null, string? defaultModelId = null)
     {
         this.store = store ?? throw new ArgumentNullException(nameof(store));
         this.head = head;
+        this.defaultModelId = string.IsNullOrWhiteSpace(defaultModelId) ? "nivara-vdm" : defaultModelId;
+    }
+
+    /// <summary>
+    /// Initializes a new VDM decision client with a shared choice head seam.
+    /// </summary>
+    /// <param name="store">The outcome store used for embedding and nearest-outcome decisions.</param>
+    /// <param name="head">
+    /// Choice head or scorer. When it returns a decision it is used (including abstention, which is final);
+    /// when it returns <c>null</c> or is not supplied, the client falls back to nearest-outcome evidence.
+    /// </param>
+    /// <param name="defaultModelId">Optional model id reported in responses.</param>
+    public VdmDecisionClient(OutcomeStore store, IVdmChoiceHead head, string? defaultModelId = null)
+    {
+        this.store = store ?? throw new ArgumentNullException(nameof(store));
+        this.head = head ?? throw new ArgumentNullException(nameof(head));
         this.defaultModelId = string.IsNullOrWhiteSpace(defaultModelId) ? "nivara-vdm" : defaultModelId;
     }
 
@@ -63,7 +82,7 @@ public sealed class VdmDecisionClient : IDecisionClient
         foreach (var question in request.Questions)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            answers.Add(await AnswerAsync(question, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false));
+            answers.Add(await AnswerAsync(question, stateText, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false));
         }
 
         return new DecisionResponse(answers)
@@ -97,25 +116,30 @@ public sealed class VdmDecisionClient : IDecisionClient
         return (nearestK, minSupport, goal);
     }
 
-    async Task<DecisionAnswer> AnswerAsync(DecisionQuestion question, ReadOnlyMemory<float> embedding, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
+    async Task<DecisionAnswer> AnswerAsync(DecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
     {
         switch (question)
         {
             case BinaryDecisionQuestion binary:
-                return await AnswerBinaryAsync(binary, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
+                return await AnswerBinaryAsync(binary, stateText, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
             case ChoiceDecisionQuestion choice:
-                return await AnswerChoiceAsync(choice, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
+                return await AnswerChoiceAsync(choice, stateText, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
             case ScoreDecisionQuestion score:
-                return await AnswerScoreAsync(score, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
+                return await AnswerScoreAsync(score, stateText, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
             default:
                 throw new NotSupportedException($"Decision question type '{question.GetType().Name}' is not supported by the Nivara VDM decision client.");
         }
     }
 
-    async Task<DecisionAnswer> AnswerBinaryAsync(BinaryDecisionQuestion question, ReadOnlyMemory<float> embedding, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
+    async Task<DecisionAnswer> AnswerBinaryAsync(BinaryDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
     {
         var optionIds = new[] { "true", "false" };
-        var decision = await DecideDistributionAsync(optionIds, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
+        var options = new[]
+        {
+            new VdmChoiceOption("true", VdmDecisionMapping.ContentsToText(question.TrueDescription)),
+            new VdmChoiceOption("false", VdmDecisionMapping.ContentsToText(question.FalseDescription)),
+        };
+        var decision = await DecideDistributionAsync(question, stateText, optionIds, options, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
         if (decision.Probabilities is null)
             return Refused(question, decision.Metadata);
 
@@ -125,10 +149,11 @@ public sealed class VdmDecisionClient : IDecisionClient
         return answer;
     }
 
-    async Task<DecisionAnswer> AnswerChoiceAsync(ChoiceDecisionQuestion question, ReadOnlyMemory<float> embedding, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
+    async Task<DecisionAnswer> AnswerChoiceAsync(ChoiceDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
     {
         var optionIds = question.Candidates.Select(c => c.Id).ToArray();
-        var decision = await DecideDistributionAsync(optionIds, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
+        var options = question.Candidates.Select(c => new VdmChoiceOption(c.Id, VdmDecisionMapping.ContentsToText(c.Description))).ToArray();
+        var decision = await DecideDistributionAsync(question, stateText, optionIds, options, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
         if (decision.Probabilities is null)
             return Refused(question, decision.Metadata);
 
@@ -152,10 +177,11 @@ public sealed class VdmDecisionClient : IDecisionClient
         return answer;
     }
 
-    async Task<DecisionAnswer> AnswerScoreAsync(ScoreDecisionQuestion question, ReadOnlyMemory<float> embedding, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
+    async Task<DecisionAnswer> AnswerScoreAsync(ScoreDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
     {
         var levelIds = question.Levels.Select(l => l.Id).ToArray();
-        var decision = await DecideDistributionAsync(levelIds, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
+        var options = question.Levels.Select(l => new VdmChoiceOption(l.Id, VdmDecisionMapping.ContentsToText(l.Description))).ToArray();
+        var decision = await DecideDistributionAsync(question, stateText, levelIds, options, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
         if (decision.Probabilities is null)
             return Refused(question, decision.Metadata);
 
@@ -179,7 +205,10 @@ public sealed class VdmDecisionClient : IDecisionClient
     }
 
     async Task<DistributionResult> DecideDistributionAsync(
+        DecisionQuestion question,
+        string stateText,
         IReadOnlyList<string> optionIds,
+        IReadOnlyList<VdmChoiceOption> options,
         ReadOnlyMemory<float> embedding,
         int nearestK,
         int minSupport,
@@ -189,30 +218,39 @@ public sealed class VdmDecisionClient : IDecisionClient
         if (optionIds.Count == 0)
             return DistributionResult.Refused("nearest_outcome");
 
-        if (head is not null && optionIds.All(id => head.Options.Contains(id, StringComparer.Ordinal)))
+        if (head is not null)
         {
-            var headDecision = head.Predict(embedding);
-            if (headDecision.Abstained || VdmDecisionMapping.IsNone(headDecision.Choice))
+            var context = new VdmChoiceContext(
+                embedding,
+                stateText,
+                question,
+                options,
+                (text, ct) => new ValueTask<ReadOnlyMemory<float>>(store.EmbedAsync(text, ct)));
+            var headDecision = await head.DecideAsync(context, cancellationToken).ConfigureAwait(false);
+            if (headDecision is not null)
             {
-                return DistributionResult.Refused("head", calibrated: headDecision.Calibrated, noneProbability: headDecision.NoneProbability);
-            }
+                if (headDecision.Abstained || VdmDecisionMapping.IsNone(headDecision.Choice))
+                {
+                    return DistributionResult.Refused("head", calibrated: headDecision.Calibrated, noneProbability: headDecision.NoneProbability);
+                }
 
-            // Report head probabilities for the requested candidate ids as observed (not renormalized).
-            var result = new Dictionary<string, double>(StringComparer.Ordinal);
-            double max = double.NegativeInfinity;
-            foreach (var id in optionIds)
-            {
-                double value = headDecision.Probabilities.TryGetValue(id, out var p) ? p : 0d;
-                result[id] = value;
-                if (value > max) max = value;
-            }
+                // Report head probabilities for the requested candidate ids as observed (not renormalized).
+                var result = new Dictionary<string, double>(StringComparer.Ordinal);
+                double max = double.NegativeInfinity;
+                foreach (var id in optionIds)
+                {
+                    double value = headDecision.Probabilities.TryGetValue(id, out var p) ? p : 0d;
+                    result[id] = value;
+                    if (value > max) max = value;
+                }
 
-            return DistributionResult.Success(result, new VdmDecisionMetadata(
-                Calibrated: headDecision.Calibrated,
-                NoneProbability: headDecision.NoneProbability,
-                Abstained: false,
-                Confidence: max < 0 ? 0d : max,
-                Source: "head"));
+                return DistributionResult.Success(result, new VdmDecisionMetadata(
+                    Calibrated: headDecision.Calibrated,
+                    NoneProbability: headDecision.NoneProbability,
+                    Abstained: false,
+                    Confidence: max < 0 ? 0d : max,
+                    Source: "head"));
+            }
         }
 
         var nearest = await store.DecideNearestOutcomeAsync(embedding, optionIds, k: nearestK, minSupport: minSupport, goal: goal, ct: cancellationToken).ConfigureAwait(false);
@@ -347,6 +385,25 @@ static class VdmDecisionMapping
         _ => throw new NotSupportedException(
             $"Content of type '{content.GetType().Name}' is not supported by the Nivara VDM decision client."),
     };
+
+    internal static string? ContentsToText(IList<AIContent>? contents)
+    {
+        if (contents is null || contents.Count == 0)
+            return null;
+
+        if (contents.Count == 1)
+            return ContentToText(contents[0]);
+
+        var sb = new StringBuilder();
+        foreach (var content in contents)
+        {
+            if (sb.Length > 0)
+                sb.Append('\n');
+            sb.Append(ContentToText(content));
+        }
+
+        return sb.ToString();
+    }
 
     internal static bool IsNone(string option)
         => string.Equals(option, "none", StringComparison.OrdinalIgnoreCase)
