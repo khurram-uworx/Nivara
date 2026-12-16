@@ -545,4 +545,153 @@ public class VdmDecisionClientTests
         Assert.That(metadata.Calibrated, Is.True);
         Assert.That(metadata.Abstained, Is.False);
     }
+
+    [Test]
+    public async Task GetDecisionAsync_AlternativeHeadImplementation_UsesHeadDecisionAndContext()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateSeededStoreAsync(embedder);
+        var head = new DelegateChoiceHead(context =>
+        {
+            var probabilities = context.Options.ToDictionary(o => o.Id, o => o.Id == "shipping" ? 0.7 : 0.15, StringComparer.Ordinal);
+            return new VdmChoiceDecision(
+                Choice: "shipping",
+                Confidence: 0.7,
+                Probabilities: probabilities,
+                NoneProbability: 0.0,
+                Abstained: false,
+                Calibrated: true);
+        });
+        using var client = new VdmDecisionClient(store, head);
+
+        var question = new ChoiceDecisionQuestion("team",
+        [
+            new DecisionCandidate("account", "login"),
+            new DecisionCandidate("billing", "payments"),
+            new DecisionCandidate("shipping", "delivery")
+        ], "Route the issue");
+        var request = new DecisionRequest([question])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+
+        Assert.That(answer.SelectedCandidateId, Is.EqualTo("shipping"));
+        Assert.That(answer.Probabilities.Single(p => p.Id == "shipping").Value, Is.EqualTo(0.7).Within(0.0001));
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.Source, Is.EqualTo("head"));
+        Assert.That(metadata.Calibrated, Is.True);
+        Assert.That(head.LastContext, Is.Not.Null);
+        Assert.That(head.LastContext!.Question.Id, Is.EqualTo("team"));
+        Assert.That(head.LastContext.StateText, Is.EqualTo("refund duplicate charge billing"));
+        Assert.That(head.LastContext.StateEmbedding.Length, Is.EqualTo(384));
+        Assert.That(head.LastContext.Options.Select(o => o.Id), Is.EqualTo(new[] { "account", "billing", "shipping" }));
+        Assert.That(head.LastContext.Options.Single(o => o.Id == "billing").Description, Is.EqualTo("payments"));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_CosineHead_WiresThroughSharedSeam()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateSeededStoreAsync(embedder);
+        var head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 384);
+        using var client = new VdmDecisionClient(store, head);
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("account", "account login password"),
+                new DecisionCandidate("billing", "billing refund duplicate charge billing"),
+                new DecisionCandidate("shipping", "shipping delivery tracking")
+            ], "Which team should handle the refund billing issue?")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("billing refund duplicate charge billing")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+
+        Assert.That(answer.Probabilities.Select(p => p.Id), Is.EqualTo(new[] { "account", "billing", "shipping" }));
+        Assert.That(answer.SelectedCandidateId, Is.EqualTo("billing"));
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.Source, Is.EqualTo("head"));
+        Assert.That(metadata.Abstained, Is.False);
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_HeadNotApplicable_FallsBackToNearestOutcome()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateSeededStoreAsync(embedder);
+        var head = new DelegateChoiceHead(_ => null);
+        using var client = new VdmDecisionClient(store, head);
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("account", "login"),
+                new DecisionCandidate("billing", "payments")
+            ], "Route the issue")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+
+        Assert.That(answer.SelectedCandidateId, Is.EqualTo("billing"));
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.Source, Is.EqualTo("nearest_outcome"));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_HeadAbstainsWithEvidenceAvailable_RefusesWithoutFallback()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateSeededStoreAsync(embedder);
+        var head = new DelegateChoiceHead(_ => new VdmChoiceDecision(
+            Choice: "none",
+            Confidence: 0.2,
+            Probabilities: new Dictionary<string, double>(StringComparer.Ordinal) { ["account"] = 0.2, ["billing"] = 0.1, ["none"] = 0.7 },
+            NoneProbability: 0.7,
+            Abstained: true,
+            Calibrated: true));
+        using var client = new VdmDecisionClient(store, head);
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("account", "login"),
+                new DecisionCandidate("billing", "payments")
+            ], "Route the issue")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+        var answer = (UnansweredDecisionAnswer)response.Answers[0];
+
+        Assert.That(answer.Reason, Is.EqualTo(DecisionUnansweredReason.Refusal));
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.Source, Is.EqualTo("head"));
+        Assert.That(metadata.Abstained, Is.True);
+        Assert.That(metadata.Calibrated, Is.True);
+        Assert.That(metadata.NoneProbability, Is.EqualTo(0.7).Within(0.0001));
+    }
+
+    sealed class DelegateChoiceHead(Func<VdmChoiceContext, VdmChoiceDecision?> decide) : IVdmChoiceHead
+    {
+        public VdmChoiceContext? LastContext { get; private set; }
+
+        public ValueTask<VdmChoiceDecision?> DecideAsync(VdmChoiceContext context, CancellationToken cancellationToken = default)
+        {
+            LastContext = context;
+            return ValueTask.FromResult(decide(context));
+        }
+    }
 }
