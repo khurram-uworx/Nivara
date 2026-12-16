@@ -115,6 +115,36 @@ var nearest = await store.DecideNearestOutcomeAsync(queryEmbedding, options, k: 
 var decideMs = querySw.ElapsedMilliseconds;
 PrintNearestOutcome(nearest);
 
+if (SampleArgs.HasFlag(args, "--space-ops"))
+{
+    Console.WriteLine("\n=== Space operations (no head/training) ===");
+    var seedVectors = new ReadOnlyMemory<float>[seeds.Length];
+    var seedLabelIndices = new int[seeds.Length];
+    for (int i = 0; i < seeds.Length; i++)
+    {
+        seedVectors[i] = await store.EmbedAsync(seeds[i].text);
+        seedLabelIndices[i] = Array.IndexOf(options, seeds[i].option);
+    }
+
+    var nearestReference = SpaceOps.NearestReference(queryEmbedding.Span, seedLabelIndices, seedVectors, options);
+    Console.WriteLine($"nearest reference: {nearestReference.Label} (margin {nearestReference.Margin:F4}) — {nearestReference.Semantics}");
+
+    var outlierScores = SpaceOps.KnnOutlierScores(seedVectors, k: 2);
+    Console.WriteLine($"k-NN outlier scores (k=2): {string.Join(", ", outlierScores.Select(v => v.ToString("F3")))}");
+
+    var membership = SpaceOps.MembershipByKnnDistance(queryEmbedding.Span, seedVectors);
+    Console.WriteLine($"membership: {membership.IsMember} (distance {membership.Distance:F4}, cutoff {membership.ReferenceCutoff:F4}) — {membership.Semantics}");
+
+    var accountVectors = seedVectors.Where((_, i) => seedLabelIndices[i] == 0).ToArray();
+    var billingVectors = seedVectors.Where((_, i) => seedLabelIndices[i] == 1).ToArray();
+    var shift = SpaceOps.PopulationShiftRbfMmd(accountVectors, billingVectors, permutations: 99);
+    Console.WriteLine($"population shift: shifted={shift.Shifted} p={shift.PValue:F4} effect={shift.EffectSize:F4} — {shift.Test}");
+
+    totalSw.Stop();
+    Console.WriteLine($"--space-ops: demo complete. total={totalSw.ElapsedMilliseconds} ms");
+    return;
+}
+
 var trainSw = Stopwatch.StartNew();
 var head = await TrainHeadAsync(store, dimensions, options, seeds);
 trainSw.Stop();

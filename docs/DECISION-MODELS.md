@@ -105,6 +105,17 @@ var response = await client.GetDecisionAsync(new DecisionRequest([
 - **Nearest-outcome (no training):** searches MEVD for nearest evidence per option and reduces it with NivaraFrame (`mean`/`count`/`spread`/`mean distance`/evidence IDs). No evidence / below `minSupport` => in-band `UnansweredDecisionAnswer` (`Reason=Refusal`). Good default when you have historical outcomes.
 - **Trained head (optional):** `VdmLinearChoiceHead` is a small AutoDiff linear head over frozen embeddings (reader never trains). `VdmDecisionClient` uses it when its options cover the requested candidates; otherwise it falls back to nearest-outcome. Use it when you want a learned local classifier over the same frozen embeddings.
 
+### Space operations (no head, no training)
+
+`SpaceOps` (`Nivara.AI`) is the lower-level geometric layer beneath the two modes above. It answers vector-space questions directly over caller-supplied vectors/matrices — no MEVD collection, no MEAI generator, no trained head, and no training loop. Every result is explicitly geometric, not a posterior:
+
+- **Nearest reference** (`NearestReference`) — per-label maximum score, stable last-tie-wins label choice, and the best-minus-second margin. Cosine, dot-product, or negated squared-Euclidean scores.
+- **Set membership / outliers** (`MembershipByKnnDistance`, `LeaveOneOutCentroidDistances`, `KnnOutlierScores`) — cosine k-NN density against a member-population quantile, leave-one-out centroid distances, and k-th-nearest-neighbour isolation scores.
+- **Population shift** (`PopulationShiftRbfMmd`) — seeded permutation-calibrated RBF MMD. The p-value is **not** `P(shifted)`; effect size is `sqrt(MMD)`.
+- **Counterfactual choice** (`CompareChoiceLogits`) — compares choice logits by option identity across two option sets, including the implicit `none` column, added/removed options, per-row choice/abstention changes, and shared-logit deltas.
+
+These primitives complement `OutcomeStore.DecideNearestOutcomeAsync`: the store retrieves and reduces evidence, while `SpaceOps` answers geometric questions over vectors the caller already has (for example, embeddings from `OutcomeStore.EmbedAsync` or `NivaraEmbeddingExtensions`). Quadratic operations document their cost: k-NN/membership use a 4096-row pairwise-matrix path and an on-the-fly path above it; population shift defaults to 512 rows per population / 1024 combined with an array-limit guard. The NivaraVdm sample's `--space-ops` mode shows the composition with the same MEAI embedder and seed outcomes.
+
 ### Concept mapping
 
 | Venn concept | .NET / Nivara composition |
