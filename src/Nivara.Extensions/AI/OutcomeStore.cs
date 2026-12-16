@@ -10,6 +10,12 @@ namespace Nivara.AI;
 /// </summary>
 public sealed class OutcomeStore
 {
+    /// <summary>Default explicit distance metric reported by this store.</summary>
+    public const string DefaultDistanceMetric = "squared_l2";
+
+    /// <summary>Default read-after-write consistency reported by this store.</summary>
+    public const string DefaultReadAfterWrite = "immediate in-process";
+
     readonly VectorStoreCollection<string, OutcomeRecord> collection;
     readonly IEmbeddingGenerator<string, Embedding<float>> embedder;
     readonly EmbeddingProfile profile;
@@ -25,10 +31,17 @@ public sealed class OutcomeStore
         this.collection = collection ?? throw new ArgumentNullException(nameof(collection));
         this.embedder = embedder ?? throw new ArgumentNullException(nameof(embedder));
         this.profile = profile ?? throw new ArgumentNullException(nameof(profile));
+        ValidateProfile(profile);
     }
 
     /// <summary>Gets the embedding profile used by this store.</summary>
     public EmbeddingProfile Profile => profile;
+
+    /// <summary>Gets the explicit distance metric reported by search/decision results.</summary>
+    public string DistanceMetric => DefaultDistanceMetric;
+
+    /// <summary>Gets the read-after-write consistency statement for this store.</summary>
+    public string ReadAfterWrite => DefaultReadAfterWrite;
 
     /// <summary>Ensures the underlying MEVD collection exists.</summary>
     public async Task EnsureReadyAsync(CancellationToken ct = default)
@@ -37,6 +50,8 @@ public sealed class OutcomeStore
     /// <summary>Upserts an outcome record using this store's profile tag.</summary>
     public async Task UpsertAsync(OutcomeRecord record, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(record);
+        ValidateRecord(record);
         record.Profile = profile.Tag;
         await collection.UpsertAsync(record, ct);
     }
@@ -44,8 +59,11 @@ public sealed class OutcomeStore
     /// <summary>Upserts outcome records using this store's profile tag.</summary>
     public async Task UpsertAsync(IEnumerable<OutcomeRecord> records, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(records);
         foreach (var record in records)
         {
+            ArgumentNullException.ThrowIfNull(record);
+            ValidateRecord(record);
             record.Profile = profile.Tag;
             await collection.UpsertAsync(record, ct);
         }
@@ -63,9 +81,6 @@ public sealed class OutcomeStore
         CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(stateText);
-        ArgumentNullException.ThrowIfNull(options);
-        if (options.Count == 0) throw new ArgumentException("At least one option is required.", nameof(options));
-
         var embedding = await EmbedAsync(stateText, ct);
         return await DecideNearestOutcomeAsync(embedding, options, k, minSupport, goal, ct);
     }
@@ -80,76 +95,211 @@ public sealed class OutcomeStore
         int minSupport = 1,
         string goal = "maximize",
         CancellationToken ct = default)
-    {
-        if (queryVector.Length != profile.Dimensions)
-            throw new ArgumentException($"Query vector dimension {queryVector.Length} does not match profile dimension {profile.Dimensions}.");
-        if (k <= 0) throw new ArgumentOutOfRangeException(nameof(k));
-        if (minSupport < 0) throw new ArgumentOutOfRangeException(nameof(minSupport));
+        => await DecideNearestOutcomeAsync(queryVector, options, k, minSupport, goal, decisionOptions: null, ct);
 
-        // MEVD search: load nearest candidates, then reduce per option.
-        // (Pre-filter by option is connector-dependent; filtering after MEVD search keeps this portable.)
-        var candidates = new List<(OutcomeRecord Record, double Distance)>();
-        await foreach (var result in collection.SearchAsync(queryVector, top: Math.Max(k * Math.Max(1, options.Count), k), cancellationToken: ct))
-        {
-            var record = result.Record;
-            var distance = 1.0 - (result.Score ?? 0.0); // cosine similarity -> distance-ish (lower is closer)
-            candidates.Add((record, distance));
-        }
+    /// <summary>
+    /// Decides by nearest-outcome evidence for a precomputed query vector.
+    /// </summary>
+    public async Task<NearestOutcomeDecision> DecideNearestOutcomeAsync(
+        ReadOnlyMemory<float> queryVector,
+        IReadOnlyList<string> optionsList,
+        int k,
+        int minSupport,
+        string goal,
+        NearestOutcomeDecisionOptions? decisionOptions,
+        CancellationToken ct = default)
+    {
+        ValidateOptions(optionsList);
+        ValidateGoal(goal);
+        ValidateDecisionBounds(k, minSupport);
+        ValidateQueryVector(queryVector);
+
+        var searchOptions = decisionOptions is null ? null : new OutcomeSearchOptions { Filters = decisionOptions.Filters, ExactMatch = decisionOptions.ExactMatch };
+        var unsupportedValue = decisionOptions?.UnsupportedValue;
+        if (unsupportedValue.HasValue && !double.IsFinite(unsupportedValue.Value))
+            throw new ArgumentOutOfRangeException(nameof(decisionOptions), unsupportedValue.Value, "UnsupportedValue must be finite.");
 
         var summaries = new Dictionary<string, OutcomeOptionSummary>(StringComparer.Ordinal);
-        foreach (var option in options)
+        foreach (var option in optionsList)
         {
-            var optionHits = candidates
-                .Where(c => string.Equals(c.Record.Option, option, StringComparison.Ordinal))
-                .OrderBy(c => c.Distance)
-                .Take(k)
-                .ToList();
-
-            summaries[option] = Summarize(option, optionHits, minSupport);
+            var evidence = await SearchOptionAsync(queryVector, option, k, searchOptions, ct);
+            summaries[option] = Summarize(option, evidence, minSupport);
         }
 
         var answer = PickAnswer(summaries, goal, minSupport);
-        return new NearestOutcomeDecision(answer, summaries, goal, k, minSupport);
+        var (action, actionProbability, exploratory) = PickAction(summaries, optionsList, goal, decisionOptions?.UnsupportedValue, decisionOptions?.Epsilon, decisionOptions?.Random);
+        return new NearestOutcomeDecision(
+            answer,
+            summaries,
+            NormalizeGoal(goal),
+            k,
+            minSupport,
+            DistanceMetric,
+            ReadAfterWrite,
+            Action: action,
+            ActionProbability: actionProbability,
+            Exploratory: exploratory,
+            UnsupportedValue: decisionOptions?.UnsupportedValue);
     }
 
-    static OutcomeOptionSummary Summarize(string option, List<(OutcomeRecord Record, double Distance)> hits, int minSupport)
+    /// <summary>
+    /// Searches nearest outcome evidence for a single option.
+    /// </summary>
+    public async Task<IReadOnlyList<OutcomeEvidence>> SearchAsync(
+        ReadOnlyMemory<float> queryVector,
+        string option,
+        int k,
+        OutcomeSearchOptions? options = null,
+        CancellationToken ct = default)
     {
-        if (hits.Count == 0)
+        ValidateOptionName(option, nameof(option));
+        ValidateOptions([option]);
+        ValidateK(k);
+        ValidateQueryVector(queryVector);
+        return await SearchOptionAsync(queryVector, option, k, options, ct);
+    }
+
+    async Task<IReadOnlyList<OutcomeEvidence>> SearchOptionAsync(
+        ReadOnlyMemory<float> queryVector,
+        string option,
+        int k,
+        OutcomeSearchOptions? options,
+        CancellationToken ct)
+    {
+        if (k == 0)
+            return Array.Empty<OutcomeEvidence>();
+
+        ValidateFilters(options?.Filters);
+
+        if (options?.ExactMatch == true)
+        {
+            var exact = await FindExactMatchAsync(queryVector, option, options.Filters, ct);
+            if (exact is not null)
+                return [exact];
+        }
+
+        // Filters must be applied before k-NN selection. When metadata filters are present,
+        // evaluate candidates from the option partition and rank by explicit distance.
+        // When no metadata filters are present, use MEVD per-option pre-filtered vector search.
+        if (options?.Filters is { Count: > 0 })
+            return await SearchFilteredByDistanceAsync(queryVector, option, k, options.Filters, ct);
+
+        var evidence = new List<(OutcomeEvidence Evidence, int Ordinal)>();
+        var searchOptions = new VectorSearchOptions<OutcomeRecord>
+        {
+            Filter = r => r.Option == option,
+        };
+
+        int ordinal = 0;
+        await foreach (var result in collection.SearchAsync(queryVector, top: k, searchOptions, ct))
+        {
+            ct.ThrowIfCancellationRequested();
+            var record = result.Record;
+            if (record is null)
+                continue;
+
+            var distance = SquaredL2(queryVector.Span, record.Vector.Span);
+            evidence.Add((new OutcomeEvidence(record.EvidenceId ?? string.Empty, option, record.Outcome, distance), ordinal++));
+        }
+
+        return evidence
+            .OrderBy(x => x.Evidence.Distance)
+            .ThenBy(x => x.Evidence.EvidenceId, StringComparer.Ordinal)
+            .ThenBy(x => x.Ordinal)
+            .Take(k)
+            .Select(x => x.Evidence)
+            .ToArray();
+    }
+
+    async Task<IReadOnlyList<OutcomeEvidence>> SearchFilteredByDistanceAsync(
+        ReadOnlyMemory<float> queryVector,
+        string option,
+        int k,
+        IReadOnlyDictionary<string, object?> filters,
+        CancellationToken ct)
+    {
+        var evidence = new List<(OutcomeEvidence Evidence, int Ordinal)>();
+        int ordinal = 0;
+        await foreach (var record in collection.GetAsync(r => r.Option == option, top: int.MaxValue, cancellationToken: ct))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!MatchesFilters(record, filters))
+                continue;
+            if (record.Vector.Length != profile.Dimensions || !IsFinite(record.Vector.Span))
+                continue;
+
+            var distance = SquaredL2(queryVector.Span, record.Vector.Span);
+            evidence.Add((new OutcomeEvidence(record.EvidenceId ?? string.Empty, option, record.Outcome, distance), ordinal++));
+        }
+
+        return evidence
+            .OrderBy(x => x.Evidence.Distance)
+            .ThenBy(x => x.Evidence.EvidenceId, StringComparer.Ordinal)
+            .ThenBy(x => x.Ordinal)
+            .Take(k)
+            .Select(x => x.Evidence)
+            .ToArray();
+    }
+
+    async Task<OutcomeEvidence?> FindExactMatchAsync(
+        ReadOnlyMemory<float> queryVector,
+        string option,
+        IReadOnlyDictionary<string, object?>? filters,
+        CancellationToken ct)
+    {
+        var queryFingerprint = Fingerprint(queryVector.Span);
+        await foreach (var record in collection.GetAsync(r => r.Option == option, top: int.MaxValue, cancellationToken: ct))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!MatchesFilters(record, filters))
+                continue;
+            if (!IsFinite(record.Vector.Span) || record.Vector.Length != profile.Dimensions)
+                continue;
+            if (string.Equals(Fingerprint(record.Vector.Span), queryFingerprint, StringComparison.Ordinal))
+                return new OutcomeEvidence(record.EvidenceId ?? string.Empty, option, record.Outcome, 0.0);
+        }
+
+        return null;
+    }
+
+    static OutcomeOptionSummary Summarize(string option, IReadOnlyList<OutcomeEvidence> evidence, int minSupport)
+    {
+        if (evidence.Count == 0)
         {
             return new OutcomeOptionSummary(option, MeanOutcome: null, Count: 0, Spread: null, MeanDistance: null,
-                EvidenceIds: Array.Empty<string>(), Supported: false);
+                EvidenceIds: Array.Empty<string>(), Supported: false, Evidence: Array.Empty<OutcomeEvidence>());
         }
 
-        // NivaraFrame evidence reduction (null-correct, explicit).
-        var outcomes = hits.Select(h => h.Record.Outcome).ToArray();
-        var distances = hits.Select(h => h.Distance).ToArray();
-        var frame = NivaraFrame.Create(
-            ("outcome", NivaraColumn.Create(outcomes)),
-            ("distance", NivaraColumn.Create(distances)));
+        double sumOutcome = 0d;
+        double sumDistance = 0d;
+        for (int i = 0; i < evidence.Count; i++)
+        {
+            sumOutcome += evidence[i].Outcome;
+            sumDistance += evidence[i].Distance;
+        }
 
-        double? meanOutcome = outcomes.Length == 0 ? null : outcomes.Average();
-        double? meanDistance = distances.Length == 0 ? null : distances.Average();
-        double? spread = null;
-        if (outcomes.Length > 1)
+        double meanOutcome = sumOutcome / evidence.Count;
+        double meanDistance = sumDistance / evidence.Count;
+
+        double variance = 0d;
+        for (int i = 0; i < evidence.Count; i++)
         {
-            double avg = outcomes.Average();
-            double variance = outcomes.Sum(v => (v - avg) * (v - avg)) / outcomes.Length; // population spread
-            spread = Math.Sqrt(variance);
+            double delta = evidence[i].Outcome - meanOutcome;
+            variance += delta * delta;
         }
-        else if (outcomes.Length == 1)
-        {
-            spread = 0.0;
-        }
-        var evidence = hits.Select(h => h.Record.EvidenceId).Where(x => !string.IsNullOrEmpty(x)).ToArray();
+        // Population spread (existing Nivara contract); pinned by tests.
+        double spread = Math.Sqrt(variance / evidence.Count);
+        var evidenceIds = evidence.Select(e => e.EvidenceId).Where(x => !string.IsNullOrEmpty(x)).ToArray();
 
         return new OutcomeOptionSummary(
             option,
             MeanOutcome: meanOutcome,
-            Count: hits.Count,
+            Count: evidence.Count,
             Spread: spread,
             MeanDistance: meanDistance,
-            EvidenceIds: evidence,
-            Supported: hits.Count >= minSupport);
+            EvidenceIds: evidenceIds,
+            Supported: evidence.Count >= minSupport,
+            Evidence: evidence.ToArray());
     }
 
     static string PickAnswer(IReadOnlyDictionary<string, OutcomeOptionSummary> summaries, string goal, int minSupport)
@@ -172,6 +322,259 @@ public sealed class OutcomeStore
             }
         }
         return best.Option;
+    }
+
+    static (string? Action, double? ActionProbability, bool Exploratory) PickAction(
+        IReadOnlyDictionary<string, OutcomeOptionSummary> summaries,
+        IReadOnlyList<string> orderedOptions,
+        string goal,
+        double? unsupportedValue,
+        double? epsilon,
+        Random? random)
+    {
+        if (epsilon is null)
+            return (null, null, false);
+
+        double eps = epsilon.Value;
+        if (!double.IsFinite(eps) || eps < 0d || eps > 1d)
+            throw new ArgumentOutOfRangeException(nameof(epsilon), eps, "Epsilon must be finite and within [0, 1].");
+
+        var candidates = new List<(string Option, double Utility)>(orderedOptions.Count);
+        for (int i = 0; i < orderedOptions.Count; i++)
+        {
+            var option = orderedOptions[i];
+            if (!summaries.TryGetValue(option, out var summary))
+                continue;
+            if (summary.Supported && summary.MeanOutcome.HasValue)
+                candidates.Add((option, summary.MeanOutcome.Value));
+            else if (unsupportedValue.HasValue)
+                candidates.Add((option, unsupportedValue.Value));
+        }
+
+        if (candidates.Count == 0)
+            return ("none", null, false);
+
+        bool maximize = !string.Equals(goal, "minimize", StringComparison.OrdinalIgnoreCase);
+        double bestUtility = candidates[0].Utility;
+        foreach (var c in candidates)
+        {
+            if (maximize ? c.Utility > bestUtility : c.Utility < bestUtility)
+                bestUtility = c.Utility;
+        }
+
+        var greedy = candidates.Where(c => c.Utility == bestUtility).Select(c => c.Option).ToArray();
+        var greedySet = new HashSet<string>(greedy, StringComparer.Ordinal);
+        var rng = random ?? Random.Shared;
+
+        bool explore = rng.NextDouble() < eps;
+        string action;
+        if (explore)
+        {
+            action = orderedOptions[rng.Next(orderedOptions.Count)];
+        }
+        else
+        {
+            action = greedy[0];
+        }
+
+        double probability = eps / orderedOptions.Count;
+        if (greedySet.Contains(action))
+            probability += (1d - eps) / greedy.Length;
+
+        bool exploratory = explore || !(summaries.TryGetValue(action, out var chosen) && chosen.Supported);
+        return (action, probability, exploratory);
+    }
+
+    static void ValidateProfile(EmbeddingProfile profile)
+    {
+        if (profile.Dimensions <= 0)
+            throw new ArgumentOutOfRangeException(nameof(profile), profile.Dimensions, "Embedding profile dimensions must be positive.");
+        if (string.IsNullOrWhiteSpace(profile.Model) || string.IsNullOrWhiteSpace(profile.Revision) || string.IsNullOrWhiteSpace(profile.Representation))
+            throw new ArgumentException("Embedding profile model/revision/representation must be non-empty.", nameof(profile));
+    }
+
+    void ValidateRecord(OutcomeRecord record)
+    {
+        if (string.IsNullOrWhiteSpace(record.Key))
+            throw new ArgumentException("Outcome record key must not be empty.", nameof(record));
+        ValidateOptionName(record.Option, nameof(record));
+        if (string.IsNullOrWhiteSpace(record.EvidenceId))
+            throw new ArgumentException("Outcome record evidence id must not be empty.", nameof(record));
+        if (!double.IsFinite(record.Outcome))
+            throw new ArgumentOutOfRangeException(nameof(record), record.Outcome, "Outcome must be finite.");
+
+        ValidateVector(record.Vector.Span, nameof(record));
+        ValidateFilters(record.Metadata);
+    }
+
+    void ValidateQueryVector(ReadOnlyMemory<float> queryVector)
+        => ValidateVector(queryVector.Span, nameof(queryVector));
+
+    void ValidateVector(ReadOnlySpan<float> vector, string paramName)
+    {
+        if (vector.Length != profile.Dimensions)
+            throw new ArgumentException($"Vector dimension {vector.Length} does not match profile dimension {profile.Dimensions}.", paramName);
+        if (!IsFinite(vector))
+            throw new ArgumentException("Vector values must be finite.", paramName);
+        if (!IsZeroVectorAllowed() && IsZeroVector(vector))
+            throw new ArgumentException("Vector must be nonzero unless the embedding profile representation is 'features'.", paramName);
+    }
+
+    bool IsZeroVectorAllowed()
+        => string.Equals(profile.Representation, "features", StringComparison.OrdinalIgnoreCase);
+
+    static bool IsFinite(ReadOnlySpan<float> values)
+    {
+        for (int i = 0; i < values.Length; i++)
+        {
+            if (!float.IsFinite(values[i]))
+                return false;
+        }
+        return true;
+    }
+
+    static bool IsZeroVector(ReadOnlySpan<float> values)
+    {
+        for (int i = 0; i < values.Length; i++)
+        {
+            if (values[i] != 0f)
+                return false;
+        }
+        return true;
+    }
+
+    static void ValidateOptions(IReadOnlyList<string> options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        if (options.Count == 0)
+            throw new ArgumentException("At least one option is required.", nameof(options));
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < options.Count; i++)
+        {
+            ValidateOptionName(options[i], nameof(options));
+            if (!seen.Add(options[i]))
+                throw new ArgumentException($"Duplicate option '{options[i]}' is not allowed.", nameof(options));
+        }
+    }
+
+    static void ValidateOptionName(string? option, string paramName)
+    {
+        if (string.IsNullOrWhiteSpace(option))
+            throw new ArgumentException("Option must not be empty.", paramName);
+        if (string.Equals(option, "none", StringComparison.Ordinal))
+            throw new ArgumentException("Option value 'none' is reserved.", paramName);
+    }
+
+    static void ValidateK(int k)
+    {
+        if (k < 0)
+            throw new ArgumentOutOfRangeException(nameof(k), k, "k must be non-negative.");
+    }
+
+    static void ValidateDecisionBounds(int k, int minSupport)
+    {
+        ValidateK(k);
+        if (minSupport < 1)
+            throw new ArgumentOutOfRangeException(nameof(minSupport), minSupport, "minSupport must be >= 1.");
+        if (minSupport > k)
+            throw new ArgumentOutOfRangeException(nameof(minSupport), minSupport, "minSupport must be <= k.");
+    }
+
+    static void ValidateGoal(string goal)
+    {
+        if (!string.Equals(goal, "maximize", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(goal, "minimize", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Goal must be 'maximize' or 'minimize'.", nameof(goal));
+    }
+
+    static string NormalizeGoal(string goal)
+        => string.Equals(goal, "minimize", StringComparison.OrdinalIgnoreCase) ? "minimize" : "maximize";
+
+    static void ValidateFilters(IReadOnlyDictionary<string, object?>? filters)
+    {
+        if (filters is null)
+            return;
+        if (filters.Count > 32)
+            throw new ArgumentException("At most 32 metadata filters are supported.", nameof(filters));
+        foreach (var kvp in filters)
+        {
+            if (string.IsNullOrWhiteSpace(kvp.Key))
+                throw new ArgumentException("Metadata filter keys must not be empty.", nameof(filters));
+            if (kvp.Value is double d && !double.IsFinite(d))
+                throw new ArgumentException($"Metadata filter '{kvp.Key}' must be finite.", nameof(filters));
+            if (kvp.Value is float f && !float.IsFinite(f))
+                throw new ArgumentException($"Metadata filter '{kvp.Key}' must be finite.", nameof(filters));
+        }
+    }
+
+    static bool MatchesFilters(OutcomeRecord record, IReadOnlyDictionary<string, object?>? filters)
+    {
+        if (filters is null || filters.Count == 0)
+            return true;
+        if (record.Metadata is null)
+            return false;
+
+        foreach (var kvp in filters)
+        {
+            if (!record.Metadata.TryGetValue(kvp.Key, out var actual))
+                return false;
+            if (!ScalarEquals(actual, kvp.Value))
+                return false;
+        }
+
+        return true;
+    }
+
+    static bool ScalarEquals(object? actual, object? expected)
+    {
+        if (actual is null || expected is null)
+            return Equals(actual, expected);
+
+        if (actual is string || expected is string)
+            return string.Equals(actual as string, expected as string, StringComparison.Ordinal);
+
+        if (actual is bool || expected is bool)
+            return actual is bool ab && expected is bool eb && ab == eb;
+
+        if (IsNumeric(actual) && IsNumeric(expected))
+            return Convert.ToDouble(actual) == Convert.ToDouble(expected);
+
+        return Equals(actual, expected);
+    }
+
+    static bool IsNumeric(object value)
+        => value is sbyte or byte or short or ushort or int or uint or long or ulong or float or double or decimal;
+
+    static double SquaredL2(ReadOnlySpan<float> query, ReadOnlySpan<float> record)
+    {
+        int len = Math.Min(query.Length, record.Length);
+        double sum = 0d;
+        for (int i = 0; i < len; i++)
+        {
+            double delta = (double)query[i] - record[i];
+            sum += delta * delta;
+        }
+        // Include tail dimensions when lengths differ (should not happen after validation).
+        for (int i = len; i < query.Length; i++)
+            sum += (double)query[i] * query[i];
+        for (int i = len; i < record.Length; i++)
+            sum += (double)record[i] * record[i];
+        return Math.Max(0d, sum);
+    }
+
+    static string Fingerprint(ReadOnlySpan<float> vector)
+    {
+        // SHA-256 over float16 bit pattern (reference VDM exact-match key).
+        var bytes = new byte[vector.Length * sizeof(ushort)];
+        for (int i = 0; i < vector.Length; i++)
+        {
+            ushort bits = BitConverter.HalfToUInt16Bits((Half)vector[i]);
+            bytes[i * 2] = (byte)(bits & 0xFF);
+            bytes[i * 2 + 1] = (byte)(bits >> 8);
+        }
+        var hash = System.Security.Cryptography.SHA256.HashData(bytes);
+        return Convert.ToHexString(hash);
     }
 
     /// <summary>Embeds text using the configured MEAI embedding generator.</summary>
