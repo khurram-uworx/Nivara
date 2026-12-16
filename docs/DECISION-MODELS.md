@@ -135,7 +135,7 @@ These primitives complement `OutcomeStore.DecideNearestOutcomeAsync`: the store 
 - **MEAI reader**: explicit `--embedder` selection (`minilm`, `embeddinggemma2`, or `hash`).
 - **MEVD outcome store**: seeds past cases as `OutcomeRecord` vectors in a MEVD `VectorStoreCollection`.
 - **`nearest_outcome`**: searches MEVD, then reduces per-option evidence with NivaraFrame/columns.
-- **Trained head**: trains a `VdmLinearChoiceHead` (AutoDiff Linear + CrossEntropy + Adam, frozen reader) and returns choice probabilities/confidence/abstention.
+- **Trained head**: trains a `VdmLinearChoiceHead` (AutoDiff Linear + CrossEntropy + Adam, frozen reader) and returns choice probabilities/confidence/abstention. The head supports inference-time temperature scaling and an optional confidence abstention threshold; `Calibrated` is true only after `CalibrateTemperature(..., apply: true)` fits and applies a temperature transform on supplied examples (prefer held-out examples), and does not by itself claim ECE/bootstrap/report-backed certification.
 - **In-process decision client**: `VdmDecisionClient` exposes the same VDM decision path as a MEAI `IDecisionClient` (choice/binary/score, per-question option restriction, refusal on insufficient evidence).
 - **Decision endpoint**: serves a SystemOne-shaped `POST /v1/systemone` response.
 

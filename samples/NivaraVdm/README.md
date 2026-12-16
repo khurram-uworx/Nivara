@@ -113,7 +113,7 @@ flowchart LR
 | Profile/tag | `EmbeddingProfile` (model/revision/dim/representation) |
 | Outcome store (app-owned) | MEVD `VectorStoreCollection` + `OutcomeRecord` (vector, option, outcome, evidenceId) |
 | `nearest_outcome` | MEVD search per query, NivaraFrame per-option evidence reduction |
-| Linear choice family (trained head) | `VdmLinearChoiceHead` (AutoDiff Linear, softmax probabilities, optional none/abstention) |
+| Linear choice family (trained head) | `VdmLinearChoiceHead` (AutoDiff Linear, softmax probabilities, optional none/abstention, temperature scaling + threshold) |
 | Decision endpoint contract | `POST /v1/systemone` SystemOne-shaped JSON endpoint (decision-model contract shape) |
 
 ## Nivara APIs demonstrated
@@ -192,7 +192,7 @@ python vdm_compare.py benchmark --warmup 3 --iters 10
 - The `/v1/systemone` endpoint uses the SystemOne/Ollama wire protocol (request: `model/state/questions` object; response: `model/answers` object) and maps to MEAI abstractions internally (`DecisionRequest` -> `VdmDecisionClient` -> `DecisionResponse` -> wire). Supports `choice`, `noul`/`binary`, and `score` question mappings; refusal/abstention is returned as a wire answer with `error` (SystemOne-compatible).
 - There is no endpoint-mapping test for the sample HTTP surface.
 - Nearest-outcome uses explicit per-option MEVD pre-filtered search (squared_l2 distance, connector-independent) with optional scalar metadata filters and exact-match fast path; production should still use a real vector connector/backing store.
-- Head is a linear choice family (no temperature calibration / no residual none-logit beyond explicit none option). Probabilities are not certified calibrated.
+- Head is a linear choice family: supports an explicit `none`/`no_match` option, inference-time softmax temperature scaling, and an optional confidence abstention threshold; there is no residual none-logit beyond the explicit option. `Calibrated` is true only after `CalibrateTemperature(..., apply: true)` fits and applies a temperature on supplied examples (pass held-out examples); it means a calibration transform was applied, not an ECE/bootstrap/report-backed certification. The linear head's learned `none` option differs from Hyperplane's constant `-1e4` none logit.
 - No auth/rate limiting on the sample endpoint.
 
 ## Requirements
