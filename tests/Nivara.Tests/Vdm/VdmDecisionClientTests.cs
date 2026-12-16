@@ -415,4 +415,134 @@ public class VdmDecisionClientTests
         var answer = (ChoiceDecisionAnswer)response.Answers[0];
         Assert.That(answer.SelectedCandidateId, Is.EqualTo("low"));
     }
+
+    [Test]
+    public async Task GetDecisionAsync_HeadThresholdAbstention_ReturnsRefusalWithMetadata()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var options = new[] { "account", "billing", "shipping" };
+        using var head = new VdmLinearChoiceHead(384, options, learningRate: 0.05f, abstentionThreshold: 1.0);
+        head.Train(
+        [
+            new LabeledExample(embedder.Embed("sign in password reset account"), "account"),
+            new LabeledExample(embedder.Embed("locked out account login"), "account"),
+            new LabeledExample(embedder.Embed("invoice payment refund charge billed"), "billing"),
+            new LabeledExample(embedder.Embed("duplicate card charge billing"), "billing"),
+            new LabeledExample(embedder.Embed("package delivered tracking shipping"), "shipping"),
+            new LabeledExample(embedder.Embed("missing box delivery address shipped"), "shipping")
+        ], epochs: 300);
+
+        var store = await CreateStoreAsync(embedder);
+        using var client = new VdmDecisionClient(store, head);
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("account", "login"),
+                new DecisionCandidate("billing", "payments"),
+                new DecisionCandidate("shipping", "delivery")
+            ])
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+
+        var answer = (UnansweredDecisionAnswer)response.Answers[0];
+        Assert.That(answer.QuestionId, Is.EqualTo("team"));
+        Assert.That(answer.Kind, Is.EqualTo(DecisionKind.Choice));
+        Assert.That(answer.Reason, Is.EqualTo(DecisionUnansweredReason.Refusal));
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata, Is.Not.Null);
+        Assert.That(metadata!.Source, Is.EqualTo("head"));
+        Assert.That(metadata.Abstained, Is.True);
+        Assert.That(metadata.Calibrated, Is.False);
+        Assert.That(metadata.Confidence, Is.EqualTo(0.0));
+        Assert.That(metadata.NoneProbability, Is.EqualTo(0.0));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_HeadThresholdAbstentionWithNoneOption_ReturnsRefusalWithNoneProbability()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        using var head = new VdmLinearChoiceHead(384, ["account", "billing"], learningRate: 0.05f, includeNone: true, abstentionThreshold: 1.0);
+        head.Train(
+        [
+            new LabeledExample(embedder.Embed("sign in password reset account"), "account"),
+            new LabeledExample(embedder.Embed("locked out account login"), "account"),
+            new LabeledExample(embedder.Embed("invoice payment refund charge billed"), "billing"),
+            new LabeledExample(embedder.Embed("duplicate card charge billing"), "billing")
+        ], epochs: 300);
+
+        var store = await CreateStoreAsync(embedder);
+        using var client = new VdmDecisionClient(store, head);
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("account", "login"),
+                new DecisionCandidate("billing", "payments")
+            ])
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+
+        var answer = (UnansweredDecisionAnswer)response.Answers[0];
+        Assert.That(answer.Reason, Is.EqualTo(DecisionUnansweredReason.Refusal));
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata, Is.Not.Null);
+        Assert.That(metadata!.Source, Is.EqualTo("head"));
+        Assert.That(metadata.Abstained, Is.True);
+        Assert.That(metadata.Calibrated, Is.False);
+        Assert.That(metadata.NoneProbability, Is.GreaterThanOrEqualTo(0.0).And.LessThan(1.0));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_HeadCalibrated_PropagatesCalibratedMetadata()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var options = new[] { "account", "billing", "shipping" };
+        using var head = new VdmLinearChoiceHead(384, options, learningRate: 0.05f);
+        LabeledExample[] examples =
+        [
+            new LabeledExample(embedder.Embed("sign in password reset account"), "account"),
+            new LabeledExample(embedder.Embed("locked out account login"), "account"),
+            new LabeledExample(embedder.Embed("invoice payment refund charge billed"), "billing"),
+            new LabeledExample(embedder.Embed("duplicate card charge billing"), "billing"),
+            new LabeledExample(embedder.Embed("package delivered tracking shipping"), "shipping"),
+            new LabeledExample(embedder.Embed("missing box delivery address shipped"), "shipping")
+        ];
+        head.Train(examples, epochs: 300);
+        var calibration = head.CalibrateTemperature(examples);
+        Assert.That(calibration.Applied, Is.True);
+        Assert.That(head.IsCalibrated, Is.True);
+
+        var store = await CreateStoreAsync(embedder);
+        using var client = new VdmDecisionClient(store, head);
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("account", "login"),
+                new DecisionCandidate("billing", "payments"),
+                new DecisionCandidate("shipping", "delivery")
+            ])
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata, Is.Not.Null);
+        Assert.That(metadata!.Source, Is.EqualTo("head"));
+        Assert.That(metadata.Calibrated, Is.True);
+        Assert.That(metadata.Abstained, Is.False);
+    }
 }

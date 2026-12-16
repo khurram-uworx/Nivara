@@ -1,0 +1,359 @@
+using Nivara.AI;
+using Nivara.Samples.Vdm;
+using NUnit.Framework;
+
+namespace Nivara.Tests.Vdm;
+
+[TestFixture]
+public class VdmLinearChoiceHeadTests
+{
+    static readonly string[] ThreeOptions = ["account", "billing", "shipping"];
+    static readonly string[] ProbeTexts = ["billing refund", "account login", "shipping tracking", "duplicate charge", "package delivered", "password reset"];
+
+    [Test]
+    public void Predict_Default_IsUncalibratedAndUnscaled()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ThreeOptions);
+        var embedding = embedder.Embed("billing refund");
+        var logits = head.ForwardLogits(embedding);
+        var expected = Softmax(logits, 1.0);
+
+        var decision = head.Predict(embedding);
+
+        Assert.That(head.Temperature, Is.EqualTo(1.0));
+        Assert.That(head.AbstentionThreshold, Is.Null);
+        Assert.That(head.IsCalibrated, Is.False);
+        Assert.That(decision.Calibrated, Is.False);
+        Assert.That(decision.Abstained, Is.False);
+        int best = ArgMax(expected);
+        Assert.That(decision.Choice, Is.EqualTo(ThreeOptions[best]));
+        Assert.That(decision.Confidence, Is.EqualTo(expected[best]).Within(1e-12));
+        Assert.That(decision.Probabilities.Keys, Is.EquivalentTo(ThreeOptions));
+        Assert.That(decision.Probabilities.Values.Sum(), Is.EqualTo(1.0).Within(1e-12));
+        for (int i = 0; i < ThreeOptions.Length; i++)
+            Assert.That(decision.Probabilities[ThreeOptions[i]], Is.EqualTo(expected[i]).Within(1e-12));
+        Assert.That(decision.NoneProbability, Is.EqualTo(0.0));
+    }
+
+    [Test]
+    public void Predict_WithTemperature_ScalesLogitDifferences()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        foreach (double temperature in new[] { 0.5, 2.0, 5.0 })
+        {
+            using var head = new VdmLinearChoiceHead(32, ThreeOptions, temperature: temperature);
+            var embedding = embedder.Embed("billing refund");
+            var logits = head.ForwardLogits(embedding);
+            var decision = head.Predict(embedding);
+
+            Assert.That(head.Temperature, Is.EqualTo(temperature));
+            int expectedBest = ArgMax(logits.Select(l => (double)l).ToArray());
+            Assert.That(decision.Choice, Is.EqualTo(ThreeOptions[expectedBest]));
+
+            for (int i = 0; i < ThreeOptions.Length; i++)
+            {
+                for (int j = i + 1; j < ThreeOptions.Length; j++)
+                {
+                    double pi = decision.Probabilities[ThreeOptions[i]];
+                    double pj = decision.Probabilities[ThreeOptions[j]];
+                    double expectedLogRatio = ((double)logits[i] - logits[j]) / temperature;
+                    Assert.That(Math.Log(pi / pj), Is.EqualTo(expectedLogRatio).Within(1e-9));
+                }
+            }
+        }
+    }
+
+    [Test]
+    public void Predict_HigherTemperature_FlattensDistribution()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ThreeOptions, temperature: 5.0);
+        var embedding = FindEmbeddingWithVaryingLogits(head, embedder);
+        var logits = head.ForwardLogits(embedding);
+        double maxAtOne = Softmax(logits, 1.0).Max();
+        double maxAtFive = Softmax(logits, 5.0).Max();
+
+        var decision = head.Predict(embedding);
+
+        Assert.That(decision.Confidence, Is.EqualTo(maxAtFive).Within(1e-12));
+        Assert.That(maxAtFive, Is.LessThan(maxAtOne));
+    }
+
+    [Test]
+    public void Predict_InvalidTemperature_Throws()
+    {
+        foreach (double temperature in new[] { 0.0, -1.0, double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+        {
+            Assert.That(
+                () => new VdmLinearChoiceHead(4, ["a", "b"], temperature: temperature),
+                Throws.InstanceOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("temperature"));
+        }
+    }
+
+    [Test]
+    public void Predict_InvalidAbstentionThreshold_Throws()
+    {
+        foreach (double threshold in new[] { -0.01, 1.01, double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+        {
+            Assert.That(
+                () => new VdmLinearChoiceHead(4, ["a", "b"], abstentionThreshold: threshold),
+                Throws.InstanceOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("abstentionThreshold"));
+        }
+    }
+
+    [Test]
+    public void Predict_ThresholdZero_NeverAbstains()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ThreeOptions, abstentionThreshold: 0.0);
+        var embedding = embedder.Embed("billing refund");
+        var expected = Softmax(head.ForwardLogits(embedding), 1.0);
+
+        var decision = head.Predict(embedding);
+
+        Assert.That(decision.Abstained, Is.False);
+        Assert.That(decision.Choice, Is.EqualTo(ThreeOptions[ArgMax(expected)]));
+        Assert.That(decision.Confidence, Is.EqualTo(expected.Max()).Within(1e-12));
+    }
+
+    [Test]
+    public void Predict_ThresholdOne_WithoutNoneOption_AbstainsButKeepsTopChoiceAndConfidence()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ThreeOptions, abstentionThreshold: 1.0);
+        var embedding = embedder.Embed("billing refund");
+        var expected = Softmax(head.ForwardLogits(embedding), 1.0);
+        int best = ArgMax(expected);
+
+        var decision = head.Predict(embedding);
+
+        Assert.That(decision.Abstained, Is.True);
+        Assert.That(decision.Choice, Is.EqualTo(ThreeOptions[best]));
+        Assert.That(decision.Confidence, Is.EqualTo(expected.Max()).Within(1e-12));
+        Assert.That(decision.NoneProbability, Is.EqualTo(0.0));
+        Assert.That(decision.Probabilities.ContainsKey("none"), Is.False);
+    }
+
+    [Test]
+    public void Predict_ThresholdOne_WithNoneOption_ResolvesChoiceToNoneAndKeepsTopConfidence()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ["account", "billing"], includeNone: true, abstentionThreshold: 1.0);
+        Assert.That(head.Options, Is.EquivalentTo(new[] { "account", "billing", "none" }));
+
+        ReadOnlyMemory<float> embedding = default;
+        double[] expected = [];
+        int noneIndex = -1;
+        for (int i = 0; i < ProbeTexts.Length; i++)
+        {
+            var candidate = embedder.Embed(ProbeTexts[i]);
+            var candidateProbs = Softmax(head.ForwardLogits(candidate), 1.0);
+            int best = ArgMax(candidateProbs);
+            int none = head.Options.ToList().FindIndex(o => string.Equals(o, "none", StringComparison.Ordinal));
+            if (best != none)
+            {
+                embedding = candidate;
+                expected = candidateProbs;
+                noneIndex = none;
+                break;
+            }
+        }
+        Assert.That(noneIndex, Is.GreaterThanOrEqualTo(0), "expected an embedding whose argmax is not none");
+        Assert.That(embedding.Length, Is.EqualTo(32), "expected an embedding whose argmax is not none");
+
+        var decision = head.Predict(embedding);
+
+        Assert.That(decision.Abstained, Is.True);
+        Assert.That(decision.Choice, Is.EqualTo("none"));
+        Assert.That(decision.Confidence, Is.EqualTo(expected.Max()).Within(1e-12));
+        Assert.That(decision.NoneProbability, Is.EqualTo(expected[noneIndex]).Within(1e-15));
+        Assert.That(decision.Probabilities["none"], Is.EqualTo(decision.NoneProbability));
+    }
+
+    [Test]
+    public void Predict_ThresholdRule_AbstainsExactlyBelowThreshold()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        foreach (double threshold in new[] { 0.25, 0.5, 0.75 })
+        {
+            using var head = new VdmLinearChoiceHead(32, ThreeOptions, abstentionThreshold: threshold);
+            foreach (var text in ProbeTexts)
+            {
+                var embedding = embedder.Embed(text);
+                var expected = Softmax(head.ForwardLogits(embedding), 1.0);
+                double top = expected.Max();
+
+                var decision = head.Predict(embedding);
+
+                Assert.That(decision.Confidence, Is.EqualTo(top).Within(1e-12));
+                Assert.That(decision.Abstained, Is.EqualTo(top < threshold));
+                Assert.That(decision.Choice, Is.EqualTo(ThreeOptions[ArgMax(expected)]));
+            }
+        }
+    }
+
+    [Test]
+    public void Predict_ExplicitNoneOption_ReportsNoneProbabilityAndNaturalAbstention()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ["account", "billing"], includeNone: true);
+        int noneIndex = head.Options.ToList().FindIndex(o => string.Equals(o, "none", StringComparison.Ordinal));
+        Assert.That(noneIndex, Is.GreaterThanOrEqualTo(0));
+
+        foreach (var text in ProbeTexts)
+        {
+            var embedding = embedder.Embed(text);
+            var expected = Softmax(head.ForwardLogits(embedding), 1.0);
+            int best = ArgMax(expected);
+            bool noneWins = best == noneIndex;
+
+            var decision = head.Predict(embedding);
+
+            Assert.That(decision.NoneProbability, Is.EqualTo(expected[noneIndex]).Within(1e-15));
+            Assert.That(decision.Probabilities["none"], Is.EqualTo(decision.NoneProbability));
+            Assert.That(decision.Abstained, Is.EqualTo(noneWins));
+            Assert.That(decision.Choice, Is.EqualTo(noneWins ? "none" : head.Options[best]));
+            Assert.That(decision.Confidence, Is.EqualTo(expected[best]).Within(1e-12));
+            Assert.That(decision.Calibrated, Is.False);
+        }
+    }
+
+    [Test]
+    public void Predict_ThresholdConfiguredOnly_DoesNotMarkCalibrated()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ThreeOptions, abstentionThreshold: 0.5);
+        var examples = new[]
+        {
+            new LabeledExample(embedder.Embed("billing refund"), "account"),
+            new LabeledExample(embedder.Embed("account login"), "billing")
+        };
+
+        var preview = head.CalibrateTemperature(examples, apply: false);
+        var decision = head.Predict(embedder.Embed("billing refund"));
+
+        Assert.That(preview.Applied, Is.False);
+        Assert.That(head.IsCalibrated, Is.False);
+        Assert.That(head.Temperature, Is.EqualTo(1.0));
+        Assert.That(decision.Calibrated, Is.False);
+    }
+
+    [Test]
+    public void CalibrateTemperature_Apply_SetsCalibratedAndDoesNotIncreaseNll()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        using var head = new VdmLinearChoiceHead(384, ThreeOptions, learningRate: 0.05f);
+        var examples = new[]
+        {
+            new LabeledExample(embedder.Embed("sign in password reset account"), "account"),
+            new LabeledExample(embedder.Embed("locked out account login"), "account"),
+            new LabeledExample(embedder.Embed("invoice payment refund charge billed"), "billing"),
+            new LabeledExample(embedder.Embed("duplicate card charge billing"), "billing"),
+            new LabeledExample(embedder.Embed("package delivered tracking shipping"), "shipping"),
+            new LabeledExample(embedder.Embed("missing box delivery address shipped"), "shipping")
+        };
+        head.Train(examples, epochs: 300);
+
+        var result = head.CalibrateTemperature(examples);
+
+        Assert.That(result.Applied, Is.True);
+        Assert.That(result.ExampleCount, Is.EqualTo(examples.Length));
+        Assert.That(result.Temperature, Is.EqualTo(head.Temperature));
+        Assert.That(result.Temperature, Is.InRange(Math.Exp(-5.0), Math.Exp(5.0)));
+        Assert.That(result.NegativeLogLikelihood, Is.LessThanOrEqualTo(result.BaselineNegativeLogLikelihood + 1e-12));
+        Assert.That(head.IsCalibrated, Is.True);
+        var decision = head.Predict(embedder.Embed("refund duplicate charge billing"));
+        Assert.That(decision.Calibrated, Is.True);
+        Assert.That(decision.Probabilities.Values.Sum(), Is.EqualTo(1.0).Within(1e-12));
+    }
+
+    [Test]
+    public void CalibrateTemperature_ApplyFalse_DoesNotMutateOrMarkCalibrated()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ThreeOptions);
+        var examples = new[]
+        {
+            new LabeledExample(embedder.Embed("billing refund"), "account"),
+            new LabeledExample(embedder.Embed("account login"), "billing"),
+            new LabeledExample(embedder.Embed("shipping tracking"), "shipping")
+        };
+
+        var result = head.CalibrateTemperature(examples, apply: false);
+
+        Assert.That(result.Applied, Is.False);
+        Assert.That(result.NegativeLogLikelihood, Is.LessThanOrEqualTo(result.BaselineNegativeLogLikelihood + 1e-12));
+        Assert.That(head.IsCalibrated, Is.False);
+        Assert.That(head.Temperature, Is.EqualTo(1.0));
+        Assert.That(head.Predict(examples[0].Embedding).Calibrated, Is.False);
+    }
+
+    [Test]
+    public void CalibrateTemperature_InvalidExamples_Throw()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ThreeOptions);
+        var valid = new[]
+        {
+            new LabeledExample(embedder.Embed("billing refund"), "account"),
+            new LabeledExample(embedder.Embed("account login"), "billing")
+        };
+
+        Assert.That(() => head.CalibrateTemperature(null!), Throws.ArgumentNullException);
+        Assert.That(() => head.CalibrateTemperature([]), Throws.ArgumentException);
+        Assert.That(() => head.CalibrateTemperature([valid[0]]), Throws.ArgumentException);
+        Assert.That(
+            () => head.CalibrateTemperature([valid[0], new LabeledExample(new float[31], "account")]),
+            Throws.ArgumentException.With.Message.Contains("dimension"));
+        Assert.That(
+            () => head.CalibrateTemperature([valid[0], new LabeledExample(embedder.Embed("x"), "unknown")]),
+            Throws.ArgumentException.With.Message.Contains("Unknown option"));
+        Assert.That(
+            () => head.CalibrateTemperature([valid[0], new LabeledExample(embedder.Embed("y"), "account")]),
+            Throws.ArgumentException.With.Message.Contains("distinct target labels"));
+        Assert.That(head.IsCalibrated, Is.False);
+    }
+
+    static ReadOnlyMemory<float> FindEmbeddingWithVaryingLogits(VdmLinearChoiceHead head, HashEmbeddingGenerator embedder)
+    {
+        foreach (var text in ProbeTexts)
+        {
+            var embedding = embedder.Embed(text);
+            var logits = head.ForwardLogits(embedding);
+            if (logits.Max() - logits.Min() > 1e-3)
+                return embedding;
+        }
+        Assert.Fail("expected an embedding with non-identical logits");
+        return default;
+    }
+
+    static double[] Softmax(float[] logits, double temperature)
+    {
+        double max = double.NegativeInfinity;
+        for (int i = 0; i < logits.Length; i++)
+        {
+            double scaled = logits[i] / temperature;
+            if (scaled > max) max = scaled;
+        }
+
+        var probs = new double[logits.Length];
+        double sum = 0.0;
+        for (int i = 0; i < logits.Length; i++)
+        {
+            probs[i] = Math.Exp(logits[i] / temperature - max);
+            sum += probs[i];
+        }
+        for (int i = 0; i < probs.Length; i++)
+            probs[i] /= sum;
+        return probs;
+    }
+
+    static int ArgMax(double[] values)
+    {
+        int best = 0;
+        for (int i = 1; i < values.Length; i++)
+            if (values[i] > values[best]) best = i;
+        return best;
+    }
+}
