@@ -282,3 +282,143 @@ Nivara.AI.VdmCosineAbstentionChoiceHead.IsHeuristic.get -> bool
 Nivara.AI.VdmCosineAbstentionChoiceHead.Score(System.ReadOnlyMemory<float> state, System.ReadOnlyMemory<float> question, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! optionEmbeddings, System.Collections.Generic.IReadOnlyList<string!>! optionLabels, double? calibrationTemperature = null, double? abstentionThreshold = null) -> Nivara.AI.VdmChoiceDecision!
 Nivara.AI.VdmCosineAbstentionChoiceHead.Score(System.ReadOnlySpan<float> state, System.ReadOnlySpan<float> question, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! optionEmbeddings, System.Collections.Generic.IReadOnlyList<string!>! optionLabels, double? calibrationTemperature = null, double? abstentionThreshold = null) -> Nivara.AI.VdmChoiceDecision!
 static Nivara.AI.VdmCosineAbstentionChoiceHead.Heuristic(int dimensions, double baselineTemperature = 0.067, double baselineNoneLogit = 0.075, double choiceTemperature = 1.05) -> Nivara.AI.VdmCosineAbstentionChoiceHead!
+Nivara.AI.CounterfactualChoiceResult
+Nivara.AI.CounterfactualChoiceResult.<Clone>$() -> Nivara.AI.CounterfactualChoiceResult!
+Nivara.AI.CounterfactualChoiceResult.Added.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.AI.CounterfactualChoiceResult.Added.init -> void
+Nivara.AI.CounterfactualChoiceResult.ComparedOptions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.AI.CounterfactualChoiceResult.ComparedOptions.init -> void
+Nivara.AI.CounterfactualChoiceResult.CounterfactualChoiceResult(bool SameOptionSet, System.Collections.Generic.IReadOnlyList<string!>! Added, System.Collections.Generic.IReadOnlyList<string!>! Removed, System.Collections.Generic.IReadOnlyList<string!>! ComparedOptions, System.Collections.Generic.IReadOnlyList<Nivara.AI.CounterfactualChoiceRow!>! Rows) -> void
+Nivara.AI.CounterfactualChoiceResult.Deconstruct(out bool SameOptionSet, out System.Collections.Generic.IReadOnlyList<string!>! Added, out System.Collections.Generic.IReadOnlyList<string!>! Removed, out System.Collections.Generic.IReadOnlyList<string!>! ComparedOptions, out System.Collections.Generic.IReadOnlyList<Nivara.AI.CounterfactualChoiceRow!>! Rows) -> void
+Nivara.AI.CounterfactualChoiceResult.Equals(Nivara.AI.CounterfactualChoiceResult? other) -> bool
+Nivara.AI.CounterfactualChoiceResult.Removed.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.AI.CounterfactualChoiceResult.Removed.init -> void
+Nivara.AI.CounterfactualChoiceResult.Rows.get -> System.Collections.Generic.IReadOnlyList<Nivara.AI.CounterfactualChoiceRow!>!
+Nivara.AI.CounterfactualChoiceResult.Rows.init -> void
+Nivara.AI.CounterfactualChoiceResult.SameOptionSet.get -> bool
+Nivara.AI.CounterfactualChoiceResult.SameOptionSet.init -> void
+Nivara.AI.CounterfactualChoiceRow
+Nivara.AI.CounterfactualChoiceRow.<Clone>$() -> Nivara.AI.CounterfactualChoiceRow!
+Nivara.AI.CounterfactualChoiceRow.AbstentionChanged.get -> bool
+Nivara.AI.CounterfactualChoiceRow.AbstentionChanged.init -> void
+Nivara.AI.CounterfactualChoiceRow.BaseChoice.get -> string!
+Nivara.AI.CounterfactualChoiceRow.BaseChoice.init -> void
+Nivara.AI.CounterfactualChoiceRow.BaseTies.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.AI.CounterfactualChoiceRow.BaseTies.init -> void
+Nivara.AI.CounterfactualChoiceRow.ChoiceChanged.get -> bool
+Nivara.AI.CounterfactualChoiceRow.ChoiceChanged.init -> void
+Nivara.AI.CounterfactualChoiceRow.CounterfactualChoiceRow(string! BaseChoice, string! VariantChoice, bool ChoiceChanged, bool AbstentionChanged, System.Collections.Generic.IReadOnlyList<string!>! BaseTies, System.Collections.Generic.IReadOnlyList<string!>! VariantTies, double MaxSharedLogitDelta, bool SharedScoresUnchanged) -> void
+Nivara.AI.CounterfactualChoiceRow.Deconstruct(out string! BaseChoice, out string! VariantChoice, out bool ChoiceChanged, out bool AbstentionChanged, out System.Collections.Generic.IReadOnlyList<string!>! BaseTies, out System.Collections.Generic.IReadOnlyList<string!>! VariantTies, out double MaxSharedLogitDelta, out bool SharedScoresUnchanged) -> void
+Nivara.AI.CounterfactualChoiceRow.Equals(Nivara.AI.CounterfactualChoiceRow? other) -> bool
+Nivara.AI.CounterfactualChoiceRow.MaxSharedLogitDelta.get -> double
+Nivara.AI.CounterfactualChoiceRow.MaxSharedLogitDelta.init -> void
+Nivara.AI.CounterfactualChoiceRow.SharedScoresUnchanged.get -> bool
+Nivara.AI.CounterfactualChoiceRow.SharedScoresUnchanged.init -> void
+Nivara.AI.CounterfactualChoiceRow.VariantChoice.get -> string!
+Nivara.AI.CounterfactualChoiceRow.VariantChoice.init -> void
+Nivara.AI.CounterfactualChoiceRow.VariantTies.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.AI.CounterfactualChoiceRow.VariantTies.init -> void
+Nivara.AI.MembershipResult
+Nivara.AI.MembershipResult.<Clone>$() -> Nivara.AI.MembershipResult!
+Nivara.AI.MembershipResult.Deconstruct(out bool IsMember, out double Distance, out double ReferenceCutoff, out int K, out double Quantile, out string! Semantics) -> void
+Nivara.AI.MembershipResult.Distance.get -> double
+Nivara.AI.MembershipResult.Distance.init -> void
+Nivara.AI.MembershipResult.Equals(Nivara.AI.MembershipResult? other) -> bool
+Nivara.AI.MembershipResult.IsMember.get -> bool
+Nivara.AI.MembershipResult.IsMember.init -> void
+Nivara.AI.MembershipResult.K.get -> int
+Nivara.AI.MembershipResult.K.init -> void
+Nivara.AI.MembershipResult.MembershipResult(bool IsMember, double Distance, double ReferenceCutoff, int K, double Quantile, string! Semantics = "Geometric membership against member k-NN distance cutoff; not a posterior.") -> void
+Nivara.AI.MembershipResult.Quantile.get -> double
+Nivara.AI.MembershipResult.Quantile.init -> void
+Nivara.AI.MembershipResult.ReferenceCutoff.get -> double
+Nivara.AI.MembershipResult.ReferenceCutoff.init -> void
+Nivara.AI.MembershipResult.Semantics.get -> string!
+Nivara.AI.MembershipResult.Semantics.init -> void
+Nivara.AI.NearestReferenceResult
+Nivara.AI.NearestReferenceResult.<Clone>$() -> Nivara.AI.NearestReferenceResult!
+Nivara.AI.NearestReferenceResult.BestScore.get -> double
+Nivara.AI.NearestReferenceResult.BestScore.init -> void
+Nivara.AI.NearestReferenceResult.Deconstruct(out string! Label, out int LabelIndex, out double Margin, out double BestScore, out double SecondBestScore, out string! Semantics) -> void
+Nivara.AI.NearestReferenceResult.Equals(Nivara.AI.NearestReferenceResult? other) -> bool
+Nivara.AI.NearestReferenceResult.Label.get -> string!
+Nivara.AI.NearestReferenceResult.Label.init -> void
+Nivara.AI.NearestReferenceResult.LabelIndex.get -> int
+Nivara.AI.NearestReferenceResult.LabelIndex.init -> void
+Nivara.AI.NearestReferenceResult.Margin.get -> double
+Nivara.AI.NearestReferenceResult.Margin.init -> void
+Nivara.AI.NearestReferenceResult.NearestReferenceResult(string! Label, int LabelIndex, double Margin, double BestScore, double SecondBestScore, string! Semantics = "Nearest reference by geometric score; not a posterior.") -> void
+Nivara.AI.NearestReferenceResult.SecondBestScore.get -> double
+Nivara.AI.NearestReferenceResult.SecondBestScore.init -> void
+Nivara.AI.NearestReferenceResult.Semantics.get -> string!
+Nivara.AI.NearestReferenceResult.Semantics.init -> void
+Nivara.AI.PopulationShiftLimits
+Nivara.AI.PopulationShiftLimits.<Clone>$() -> Nivara.AI.PopulationShiftLimits!
+Nivara.AI.PopulationShiftLimits.Deconstruct(out int MaxRowsPerPopulation, out int MaxCombinedRows) -> void
+Nivara.AI.PopulationShiftLimits.Equals(Nivara.AI.PopulationShiftLimits? other) -> bool
+Nivara.AI.PopulationShiftLimits.MaxCombinedRows.get -> int
+Nivara.AI.PopulationShiftLimits.MaxCombinedRows.init -> void
+Nivara.AI.PopulationShiftLimits.MaxRowsPerPopulation.get -> int
+Nivara.AI.PopulationShiftLimits.MaxRowsPerPopulation.init -> void
+Nivara.AI.PopulationShiftLimits.PopulationShiftLimits(int MaxRowsPerPopulation = 512, int MaxCombinedRows = 1024) -> void
+Nivara.AI.PopulationShiftResult
+Nivara.AI.PopulationShiftResult.<Clone>$() -> Nivara.AI.PopulationShiftResult!
+Nivara.AI.PopulationShiftResult.Alpha.get -> double
+Nivara.AI.PopulationShiftResult.Alpha.init -> void
+Nivara.AI.PopulationShiftResult.Bandwidth.get -> double
+Nivara.AI.PopulationShiftResult.Bandwidth.init -> void
+Nivara.AI.PopulationShiftResult.Deconstruct(out bool Shifted, out double PValue, out double EffectSize, out int Permutations, out double Bandwidth, out double Alpha, out string! Test) -> void
+Nivara.AI.PopulationShiftResult.EffectSize.get -> double
+Nivara.AI.PopulationShiftResult.EffectSize.init -> void
+Nivara.AI.PopulationShiftResult.Equals(Nivara.AI.PopulationShiftResult? other) -> bool
+Nivara.AI.PopulationShiftResult.Permutations.get -> int
+Nivara.AI.PopulationShiftResult.Permutations.init -> void
+Nivara.AI.PopulationShiftResult.PopulationShiftResult(bool Shifted, double PValue, double EffectSize, int Permutations, double Bandwidth, double Alpha, string! Test = "permutation-calibrated RBF MMD; p-value is not P(shifted)") -> void
+Nivara.AI.PopulationShiftResult.PValue.get -> double
+Nivara.AI.PopulationShiftResult.PValue.init -> void
+Nivara.AI.PopulationShiftResult.Shifted.get -> bool
+Nivara.AI.PopulationShiftResult.Shifted.init -> void
+Nivara.AI.PopulationShiftResult.Test.get -> string!
+Nivara.AI.PopulationShiftResult.Test.init -> void
+Nivara.AI.SpaceOps
+Nivara.AI.VectorDistance
+Nivara.AI.VectorDistance.Cosine = 0 -> Nivara.AI.VectorDistance
+Nivara.AI.VectorDistance.DotProduct = 1 -> Nivara.AI.VectorDistance
+Nivara.AI.VectorDistance.SquaredEuclidean = 2 -> Nivara.AI.VectorDistance
+override Nivara.AI.CounterfactualChoiceResult.Equals(object? obj) -> bool
+override Nivara.AI.CounterfactualChoiceResult.GetHashCode() -> int
+override Nivara.AI.CounterfactualChoiceResult.ToString() -> string!
+override Nivara.AI.CounterfactualChoiceRow.Equals(object? obj) -> bool
+override Nivara.AI.CounterfactualChoiceRow.GetHashCode() -> int
+override Nivara.AI.CounterfactualChoiceRow.ToString() -> string!
+override Nivara.AI.MembershipResult.Equals(object? obj) -> bool
+override Nivara.AI.MembershipResult.GetHashCode() -> int
+override Nivara.AI.MembershipResult.ToString() -> string!
+override Nivara.AI.NearestReferenceResult.Equals(object? obj) -> bool
+override Nivara.AI.NearestReferenceResult.GetHashCode() -> int
+override Nivara.AI.NearestReferenceResult.ToString() -> string!
+override Nivara.AI.PopulationShiftLimits.Equals(object? obj) -> bool
+override Nivara.AI.PopulationShiftLimits.GetHashCode() -> int
+override Nivara.AI.PopulationShiftLimits.ToString() -> string!
+override Nivara.AI.PopulationShiftResult.Equals(object? obj) -> bool
+override Nivara.AI.PopulationShiftResult.GetHashCode() -> int
+override Nivara.AI.PopulationShiftResult.ToString() -> string!
+static Nivara.AI.CounterfactualChoiceResult.operator !=(Nivara.AI.CounterfactualChoiceResult? left, Nivara.AI.CounterfactualChoiceResult? right) -> bool
+static Nivara.AI.CounterfactualChoiceResult.operator ==(Nivara.AI.CounterfactualChoiceResult? left, Nivara.AI.CounterfactualChoiceResult? right) -> bool
+static Nivara.AI.CounterfactualChoiceRow.operator !=(Nivara.AI.CounterfactualChoiceRow? left, Nivara.AI.CounterfactualChoiceRow? right) -> bool
+static Nivara.AI.CounterfactualChoiceRow.operator ==(Nivara.AI.CounterfactualChoiceRow? left, Nivara.AI.CounterfactualChoiceRow? right) -> bool
+static Nivara.AI.MembershipResult.operator !=(Nivara.AI.MembershipResult? left, Nivara.AI.MembershipResult? right) -> bool
+static Nivara.AI.MembershipResult.operator ==(Nivara.AI.MembershipResult? left, Nivara.AI.MembershipResult? right) -> bool
+static Nivara.AI.NearestReferenceResult.operator !=(Nivara.AI.NearestReferenceResult? left, Nivara.AI.NearestReferenceResult? right) -> bool
+static Nivara.AI.NearestReferenceResult.operator ==(Nivara.AI.NearestReferenceResult? left, Nivara.AI.NearestReferenceResult? right) -> bool
+static Nivara.AI.PopulationShiftLimits.operator !=(Nivara.AI.PopulationShiftLimits? left, Nivara.AI.PopulationShiftLimits? right) -> bool
+static Nivara.AI.PopulationShiftLimits.operator ==(Nivara.AI.PopulationShiftLimits? left, Nivara.AI.PopulationShiftLimits? right) -> bool
+static Nivara.AI.PopulationShiftResult.operator !=(Nivara.AI.PopulationShiftResult? left, Nivara.AI.PopulationShiftResult? right) -> bool
+static Nivara.AI.PopulationShiftResult.operator ==(Nivara.AI.PopulationShiftResult? left, Nivara.AI.PopulationShiftResult? right) -> bool
+static Nivara.AI.SpaceOps.CompareChoiceLogits(System.Collections.Generic.IReadOnlyList<string!>! baseOptions, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<double>>! baseLogits, System.Collections.Generic.IReadOnlyList<string!>! variantOptions, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<double>>! variantLogits, double atol = 1E-06) -> Nivara.AI.CounterfactualChoiceResult!
+static Nivara.AI.SpaceOps.CompareChoiceLogits(System.Collections.Generic.IReadOnlyList<string!>! baseOptions, System.ReadOnlySpan<double> baseLogitsFlat, System.Collections.Generic.IReadOnlyList<string!>! variantOptions, System.ReadOnlySpan<double> variantLogitsFlat, int rowCount, double atol = 1E-06) -> Nivara.AI.CounterfactualChoiceResult!
+static Nivara.AI.SpaceOps.KnnOutlierScores(System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! vectors, int k = 5, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IReadOnlyList<double>!
+static Nivara.AI.SpaceOps.LeaveOneOutCentroidDistances(System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! vectors) -> System.Collections.Generic.IReadOnlyList<double>!
+static Nivara.AI.SpaceOps.MembershipByKnnDistance(System.ReadOnlySpan<float> candidate, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! members, int k = 0, double quantile = 0.95, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.MembershipResult!
+static Nivara.AI.SpaceOps.NearestReference(System.ReadOnlySpan<float> query, System.ReadOnlySpan<int> referenceLabelIndices, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! references, System.Collections.Generic.IReadOnlyList<string!>! labels, Nivara.AI.VectorDistance distance = Nivara.AI.VectorDistance.Cosine) -> Nivara.AI.NearestReferenceResult!
+static Nivara.AI.SpaceOps.PopulationShiftRbfMmd(System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! a, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! b, double bandwidth = 1, int permutations = 199, int seed = 42, double alpha = 0.05, Nivara.AI.PopulationShiftLimits? limits = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.PopulationShiftResult!
