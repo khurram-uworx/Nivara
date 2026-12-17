@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using OllamaSharp;
 using System.Diagnostics;
 using System.Text.Json;
 
@@ -321,7 +322,39 @@ public static class Decision
         if (engine.InProcess)
             return new NivaraLayaDecisionClient(Path.Combine("samples", "data", "laya"), precision);
 
+        if (string.Equals(engine.Name, "ollama", StringComparison.OrdinalIgnoreCase))
+            return new OllamaSharpDecisionClient(url, model);
+
         return new SystemOneHttpDecisionClient(url, model);
+    }
+
+    /// <summary>
+    /// Owns an <see cref="OllamaApiClient"/> and exposes its MEAI decision client.
+    /// <see cref="OllamaDecisionClientExtensions.AsIDecisionClient"/> returns a wrapper that does not
+    /// dispose the underlying client, so this type disposes both.
+    /// </summary>
+    private sealed class OllamaSharpDecisionClient : IDecisionClient
+    {
+        private readonly OllamaApiClient ollama;
+        private readonly IDecisionClient inner;
+
+        public OllamaSharpDecisionClient(string baseUrl, string model)
+        {
+            ollama = new OllamaApiClient(new Uri(baseUrl));
+            inner = ollama.AsIDecisionClient(model);
+        }
+
+        public Task<DecisionResponse> GetDecisionAsync(DecisionRequest request, DecisionOptions? options = null, CancellationToken cancellationToken = default)
+            => inner.GetDecisionAsync(request, options, cancellationToken);
+
+        public object? GetService(Type serviceType, object? serviceKey = null)
+            => inner.GetService(serviceType, serviceKey) ?? (serviceKey is null && serviceType.IsInstanceOfType(this) ? this : null);
+
+        public void Dispose()
+        {
+            inner.Dispose();
+            ollama.Dispose();
+        }
     }
 
     private static IReadOnlyList<DecisionQuestion> BuildQuestions() =>
