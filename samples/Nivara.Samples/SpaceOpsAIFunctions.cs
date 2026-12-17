@@ -35,6 +35,9 @@ public static class SpaceOpsAIFunctions
     const string LeaveOneOutCentroidDistancesDescription =
         "Geometric leave-one-out centroid distances as squared Euclidean distance from each row to the centroid of the other rows; not a posterior. Returns one distance per input row in input order.";
 
+    public sealed record KnnOutlierScoresResult(IReadOnlyList<double> Scores, string Semantics);
+    public sealed record LeaveOneOutCentroidDistancesResult(IReadOnlyList<double> Distances, string Semantics);
+
     public static AIFunction CreateNearestReferenceTool() =>
         AIFunctionFactory.Create(
             ([Description("Query vector as a flat float array.")] float[] query,
@@ -145,12 +148,7 @@ public static class SpaceOpsAIFunctions
             {
                 ArgumentNullException.ThrowIfNull(vectorsFlat);
                 var vectors = SplitVectors(vectorsFlat, dimensions, nameof(vectorsFlat));
-                if (vectors.Length < 2)
-                    throw new ArgumentException("k-NN outlier scores need at least two rows.", nameof(vectorsFlat));
-                if (k < 1 || k >= vectors.Length)
-                    throw new ArgumentOutOfRangeException(nameof(k), k, "k must satisfy 1 <= k < row count.");
-
-                return SpaceOps.KnnOutlierScores(vectors, k, cancellationToken);
+                return new KnnOutlierScoresResult(SpaceOps.KnnOutlierScores(vectors, k, cancellationToken), KnnOutlierScoresDescription);
             },
             name: KnnOutlierScoresToolName,
             description: KnnOutlierScoresDescription);
@@ -162,10 +160,7 @@ public static class SpaceOpsAIFunctions
             {
                 ArgumentNullException.ThrowIfNull(vectorsFlat);
                 var vectors = SplitVectors(vectorsFlat, dimensions, nameof(vectorsFlat));
-                if (vectors.Length < 2)
-                    throw new ArgumentException("Leave-one-out distances need at least two rows.", nameof(vectorsFlat));
-
-                return SpaceOps.LeaveOneOutCentroidDistances(vectors);
+                return new LeaveOneOutCentroidDistancesResult(SpaceOps.LeaveOneOutCentroidDistances(vectors), LeaveOneOutCentroidDistancesDescription);
             },
             name: LeaveOneOutCentroidDistancesToolName,
             description: LeaveOneOutCentroidDistancesDescription);
