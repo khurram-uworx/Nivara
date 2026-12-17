@@ -1,6 +1,7 @@
 using Microsoft.Extensions.AI;
 using Nivara.AI;
 using System.ComponentModel;
+using System.Text.Json.Nodes;
 
 namespace Nivara.Samples;
 
@@ -38,13 +39,34 @@ public static class SpaceOpsAIFunctions
     public sealed record KnnOutlierScoresResult(IReadOnlyList<double> Scores, string Semantics);
     public sealed record LeaveOneOutCentroidDistancesResult(IReadOnlyList<double> Distances, string Semantics);
 
+    static readonly AIFunctionFactoryOptions defaultSchemaOptions = CreateSchemaOptions(kMinimum: 1);
+    static readonly AIFunctionFactoryOptions membershipSchemaOptions = CreateSchemaOptions(kMinimum: 0);
+
+    static AIFunctionFactoryOptions CreateSchemaOptions(int kMinimum) =>
+        new()
+        {
+            JsonSchemaCreateOptions = new AIJsonSchemaCreateOptions
+            {
+                TransformOptions = new AIJsonSchemaTransformOptions
+                {
+                    TransformSchemaNode = (context, node) =>
+                    {
+                        if (context.PropertyName is { Length: > 0 } && node is JsonObject obj)
+                            ApplyParameterSchema(context.PropertyName, obj, kMinimum);
+
+                        return node;
+                    }
+                }
+            }
+        };
+
     public static AIFunction CreateNearestReferenceTool() =>
         AIFunctionFactory.Create(
-            ([Description("Query vector as a flat float array.")] float[] query,
-             [Description("Label index for each reference vector; one entry per reference.")] int[] referenceLabelIndices,
-             [Description("Reference vectors stored row-major as a flat float array; row count must equal referenceLabelIndices length and row width must equal query length.")] float[] referencesFlat,
+            ([Description("Query vector as a flat float array (length = dimensions, >= 1).")] float[] query,
+             [Description("Label index for each reference vector; one entry per reference row.")] int[] referenceLabelIndices,
+             [Description("Reference vectors stored row-major as a flat float array (length = referenceCount * query.Length). Row count must equal referenceLabelIndices length; row width must equal query length.")] float[] referencesFlat,
              [Description("Distinct label names indexed by referenceLabelIndices.")] string[] labels,
-             [Description("Geometric score: cosine (default), dotProduct, or squaredEuclidean (negated so larger is closer).")] string distance = "cosine") =>
+             [Description("Geometric score (canonical values: cosine, dotProduct, squaredEuclidean). Aliases dot, dot_product, squared_euclidean are also accepted at invocation.")] string distance = "cosine") =>
             {
                 ArgumentNullException.ThrowIfNull(query);
                 ArgumentNullException.ThrowIfNull(referenceLabelIndices);
@@ -60,14 +82,18 @@ public static class SpaceOpsAIFunctions
 
                 return SpaceOps.NearestReference(query, referenceLabelIndices, references, labels, ParseDistance(distance));
             },
-            name: NearestReferenceToolName,
-            description: NearestReferenceDescription);
+            new AIFunctionFactoryOptions
+            {
+                Name = NearestReferenceToolName,
+                Description = NearestReferenceDescription,
+                JsonSchemaCreateOptions = defaultSchemaOptions.JsonSchemaCreateOptions
+            });
 
     public static AIFunction CreateMembershipTool() =>
         AIFunctionFactory.Create(
-            ([Description("Candidate vector as a flat float array.")] float[] candidate,
-             [Description("Member vectors stored row-major as a flat float array; row width must equal candidate length.")] float[] membersFlat,
-             [Description("Neighbour rank, or 0 for min(10, members.Count - 1).")] int k = 0,
+            ([Description("Candidate vector as a flat float array (length = dimensions, >= 1).")] float[] candidate,
+             [Description("Member vectors stored row-major as a flat float array (length = memberCount * candidate.Length, >= 2 rows). Row width must equal candidate length.")] float[] membersFlat,
+             [Description("Neighbour rank: 0 means min(10, memberCount - 1); otherwise must satisfy 1 <= k < memberCount.")] int k = 0,
              [Description("Cutoff quantile in [0, 1] over member self-distances.")] double quantile = 0.95,
              CancellationToken cancellationToken = default) =>
             {
@@ -79,20 +105,24 @@ public static class SpaceOpsAIFunctions
                 var members = SplitVectors(membersFlat, candidate.Length, nameof(membersFlat));
                 return SpaceOps.MembershipByKnnDistance(candidate, members, k, quantile, cancellationToken);
             },
-            name: MembershipToolName,
-            description: MembershipDescription);
+            new AIFunctionFactoryOptions
+            {
+                Name = MembershipToolName,
+                Description = MembershipDescription,
+                JsonSchemaCreateOptions = membershipSchemaOptions.JsonSchemaCreateOptions
+            });
 
     public static AIFunction CreatePopulationShiftTool() =>
         AIFunctionFactory.Create(
-            ([Description("Population A vectors stored row-major as a flat float array; each row has 'dimensions' values.")] float[] aFlat,
-             [Description("Population B vectors stored row-major as a flat float array; each row has 'dimensions' values.")] float[] bFlat,
-             [Description("Vector dimension (values per row) for both populations.")] int dimensions,
-             [Description("Positive finite RBF bandwidth.")] double bandwidth = 1.0,
-             [Description("Number of permutations; at least 19.")] int permutations = 199,
+            ([Description("Population A vectors stored row-major as a flat float array (length = rowCountA * dimensions). Each row has 'dimensions' values.")] float[] aFlat,
+             [Description("Population B vectors stored row-major as a flat float array (length = rowCountB * dimensions). Each row has 'dimensions' values.")] float[] bFlat,
+             [Description("Vector dimension (values per row) for both populations; must be >= 1.")] int dimensions,
+             [Description("Positive finite RBF bandwidth (> 0).")] double bandwidth = 1.0,
+             [Description("Number of permutations; must be >= 19.")] int permutations = 199,
              [Description("Seed for the deterministic permutation stream.")] int seed = 42,
-             [Description("Significance threshold in (0, 1).")] double alpha = 0.05,
-             [Description("Maximum rows allowed in either population.")] int maxRowsPerPopulation = 512,
-             [Description("Maximum combined rows across both populations.")] int maxCombinedRows = 1024,
+             [Description("Significance threshold in (0, 1), exclusive.")] double alpha = 0.05,
+             [Description("Maximum rows allowed in either population; must be >= 1.")] int maxRowsPerPopulation = 512,
+             [Description("Maximum combined rows across both populations; must be >= 2.")] int maxCombinedRows = 1024,
              CancellationToken cancellationToken = default) =>
             {
                 ArgumentNullException.ThrowIfNull(aFlat);
@@ -111,17 +141,21 @@ public static class SpaceOpsAIFunctions
                     limits,
                     cancellationToken);
             },
-            name: PopulationShiftToolName,
-            description: PopulationShiftDescription);
+            new AIFunctionFactoryOptions
+            {
+                Name = PopulationShiftToolName,
+                Description = PopulationShiftDescription,
+                JsonSchemaCreateOptions = defaultSchemaOptions.JsonSchemaCreateOptions
+            });
 
     public static AIFunction CreateCompareChoiceLogitsTool() =>
         AIFunctionFactory.Create(
             ([Description("Base option identities; unique, non-empty, and not 'none'.")] string[] baseOptions,
-             [Description("Row-major base logits as a flat double array; rowCount rows of baseOptions.Length + 1 values (options followed by an implicit none column).")] double[] baseLogitsFlat,
+             [Description("Row-major base logits as a flat double array; length must be rowCount * (baseOptions.Length + 1) (options followed by an implicit none column).")] double[] baseLogitsFlat,
              [Description("Variant option identities; unique, non-empty, and not 'none'.")] string[] variantOptions,
-             [Description("Row-major variant logits as a flat double array; rowCount rows of variantOptions.Length + 1 values (options followed by an implicit none column).")] double[] variantLogitsFlat,
-             [Description("Number of state rows.")] int rowCount,
-             [Description("Absolute tolerance for tie sets and shared-score equality.")] double atol = 1e-6) =>
+             [Description("Row-major variant logits as a flat double array; length must be rowCount * (variantOptions.Length + 1) (options followed by an implicit none column).")] double[] variantLogitsFlat,
+             [Description("Number of state rows; must be >= 1.")] int rowCount,
+             [Description("Absolute tolerance for tie sets and shared-score equality; must be finite and >= 0.")] double atol = 1e-6) =>
             {
                 ArgumentNullException.ThrowIfNull(baseOptions);
                 ArgumentNullException.ThrowIfNull(baseLogitsFlat);
@@ -136,34 +170,46 @@ public static class SpaceOpsAIFunctions
                     rowCount,
                     atol);
             },
-            name: CompareChoiceLogitsToolName,
-            description: CompareChoiceLogitsDescription);
+            new AIFunctionFactoryOptions
+            {
+                Name = CompareChoiceLogitsToolName,
+                Description = CompareChoiceLogitsDescription,
+                JsonSchemaCreateOptions = defaultSchemaOptions.JsonSchemaCreateOptions
+            });
 
     public static AIFunction CreateKnnOutlierScoresTool() =>
         AIFunctionFactory.Create(
-            ([Description("Vectors stored row-major as a flat float array; each row has 'dimensions' values.")] float[] vectorsFlat,
-             [Description("Vector dimension (values per row).")] int dimensions,
-             [Description("Neighbour rank (k-th nearest other row); must satisfy 1 <= k < row count.")] int k = 5,
+            ([Description("Vectors stored row-major as a flat float array (length = rowCount * dimensions). Each row has 'dimensions' values.")] float[] vectorsFlat,
+             [Description("Vector dimension (values per row); must be >= 1.")] int dimensions,
+             [Description("Neighbour rank (k-th nearest other row); must satisfy 1 <= k < rowCount.")] int k = 5,
              CancellationToken cancellationToken = default) =>
             {
                 ArgumentNullException.ThrowIfNull(vectorsFlat);
                 var vectors = SplitVectors(vectorsFlat, dimensions, nameof(vectorsFlat));
                 return new KnnOutlierScoresResult(SpaceOps.KnnOutlierScores(vectors, k, cancellationToken), KnnOutlierScoresDescription);
             },
-            name: KnnOutlierScoresToolName,
-            description: KnnOutlierScoresDescription);
+            new AIFunctionFactoryOptions
+            {
+                Name = KnnOutlierScoresToolName,
+                Description = KnnOutlierScoresDescription,
+                JsonSchemaCreateOptions = defaultSchemaOptions.JsonSchemaCreateOptions
+            });
 
     public static AIFunction CreateLeaveOneOutCentroidDistancesTool() =>
         AIFunctionFactory.Create(
-            ([Description("Vectors stored row-major as a flat float array; each row has 'dimensions' values.")] float[] vectorsFlat,
-             [Description("Vector dimension (values per row).")] int dimensions) =>
+            ([Description("Vectors stored row-major as a flat float array (length = rowCount * dimensions). Each row has 'dimensions' values.")] float[] vectorsFlat,
+             [Description("Vector dimension (values per row); must be >= 1.")] int dimensions) =>
             {
                 ArgumentNullException.ThrowIfNull(vectorsFlat);
                 var vectors = SplitVectors(vectorsFlat, dimensions, nameof(vectorsFlat));
                 return new LeaveOneOutCentroidDistancesResult(SpaceOps.LeaveOneOutCentroidDistances(vectors), LeaveOneOutCentroidDistancesDescription);
             },
-            name: LeaveOneOutCentroidDistancesToolName,
-            description: LeaveOneOutCentroidDistancesDescription);
+            new AIFunctionFactoryOptions
+            {
+                Name = LeaveOneOutCentroidDistancesToolName,
+                Description = LeaveOneOutCentroidDistancesDescription,
+                JsonSchemaCreateOptions = defaultSchemaOptions.JsonSchemaCreateOptions
+            });
 
     public static IReadOnlyList<AIFunction> CreateAll() =>
     [
@@ -174,6 +220,70 @@ public static class SpaceOpsAIFunctions
         CreateKnnOutlierScoresTool(),
         CreateLeaveOneOutCentroidDistancesTool()
     ];
+
+    static void ApplyParameterSchema(string name, JsonObject obj, int kMinimum)
+    {
+        switch (name)
+        {
+            case "distance":
+                obj["enum"] = new JsonArray("cosine", "dotProduct", "squaredEuclidean");
+                break;
+            case "query":
+            case "candidate":
+            case "referenceLabelIndices":
+            case "referencesFlat":
+            case "baseOptions":
+            case "variantOptions":
+                // Runtime requires these to be non-empty; some allow length 1 (single reference/option).
+                obj["minItems"] = 1;
+                break;
+            case "labels":
+                // SpaceOps.NearestReference requires at least two labels.
+                obj["minItems"] = 2;
+                break;
+            case "membersFlat":
+            case "aFlat":
+            case "bFlat":
+            case "vectorsFlat":
+                // Runtime requires at least two rows and dimension >= 1, so flat length is >= 2.
+                obj["minItems"] = 2;
+                break;
+            case "baseLogitsFlat":
+            case "variantLogitsFlat":
+                // Runtime requires rowCount >= 1 and width >= 2 (at least one option plus implicit none).
+                obj["minItems"] = 2;
+                break;
+            case "dimensions":
+            case "rowCount":
+            case "maxRowsPerPopulation":
+                obj["minimum"] = 1;
+                break;
+            case "maxCombinedRows":
+                obj["minimum"] = 2;
+                break;
+            case "k":
+                // Membership: 0 means auto (min(10, memberCount - 1)). Outlier: 1 <= k < rowCount.
+                obj["minimum"] = kMinimum;
+                break;
+            case "permutations":
+                obj["minimum"] = 19;
+                break;
+            case "quantile":
+                obj["minimum"] = 0.0;
+                obj["maximum"] = 1.0;
+                break;
+            case "alpha":
+                obj["exclusiveMinimum"] = 0.0;
+                obj["exclusiveMaximum"] = 1.0;
+                break;
+            case "bandwidth":
+                obj["exclusiveMinimum"] = 0.0;
+                break;
+            case "atol":
+                obj["minimum"] = 0.0;
+                break;
+        }
+    }
 
     static VectorDistance ParseDistance(string? distance)
     {
@@ -209,3 +319,4 @@ public static class SpaceOpsAIFunctions
         return result;
     }
 }
+

@@ -108,6 +108,52 @@ public class SpaceOpsAIFunctionsTests
     }
 
     [Test]
+    public void ToolSchemas_ExposeCanonicalDistanceEnumAndShapeConstraints()
+    {
+        var nearest = SpaceOpsAIFunctions.CreateNearestReferenceTool().JsonSchema;
+        AssertStringEnum(nearest, "distance", "cosine", "dotProduct", "squaredEuclidean");
+        AssertMinItems(nearest, "query", 1);
+        AssertMinItems(nearest, "referencesFlat", 1);
+        AssertMinItems(nearest, "referenceLabelIndices", 1);
+        AssertMinItems(nearest, "labels", 2);
+
+        var membership = SpaceOpsAIFunctions.CreateMembershipTool().JsonSchema;
+        AssertMinItems(membership, "candidate", 1);
+        AssertMinItems(membership, "membersFlat", 2);
+        AssertMinimum(membership, "k", 0);
+        AssertMinimum(membership, "quantile", 0);
+        AssertMaximum(membership, "quantile", 1);
+
+        var shift = SpaceOpsAIFunctions.CreatePopulationShiftTool().JsonSchema;
+        AssertMinItems(shift, "aFlat", 2);
+        AssertMinItems(shift, "bFlat", 2);
+        AssertMinimum(shift, "dimensions", 1);
+        AssertExclusiveMinimum(shift, "bandwidth", 0);
+        AssertMinimum(shift, "permutations", 19);
+        AssertExclusiveMinimum(shift, "alpha", 0);
+        AssertExclusiveMaximum(shift, "alpha", 1);
+        AssertMinimum(shift, "maxRowsPerPopulation", 1);
+        AssertMinimum(shift, "maxCombinedRows", 2);
+
+        var compare = SpaceOpsAIFunctions.CreateCompareChoiceLogitsTool().JsonSchema;
+        AssertMinItems(compare, "baseOptions", 1);
+        AssertMinItems(compare, "baseLogitsFlat", 2);
+        AssertMinItems(compare, "variantOptions", 1);
+        AssertMinItems(compare, "variantLogitsFlat", 2);
+        AssertMinimum(compare, "rowCount", 1);
+        AssertMinimum(compare, "atol", 0);
+
+        var knn = SpaceOpsAIFunctions.CreateKnnOutlierScoresTool().JsonSchema;
+        AssertMinItems(knn, "vectorsFlat", 2);
+        AssertMinimum(knn, "dimensions", 1);
+        AssertMinimum(knn, "k", 1);
+
+        var centroid = SpaceOpsAIFunctions.CreateLeaveOneOutCentroidDistancesTool().JsonSchema;
+        AssertMinItems(centroid, "vectorsFlat", 2);
+        AssertMinimum(centroid, "dimensions", 1);
+    }
+
+    [Test]
     public async Task NearestReferenceTool_Invoke_ParsesFlatArraysAndMatchesSpaceOps()
     {
         float[] query = [1f, 0f];
@@ -156,6 +202,46 @@ public class SpaceOpsAIFunctionsTests
             distance = "squaredEuclidean"
         });
         Assert.That(squared.GetProperty("label").GetString(), Is.EqualTo("a"));
+    }
+
+    [Test]
+    public async Task NearestReferenceTool_DistanceAliases_AcceptedForBackwardCompatibility()
+    {
+        var tool = SpaceOpsAIFunctions.CreateNearestReferenceTool();
+        float[] query = [1f, 0f];
+        int[] indices = [0, 1];
+        string[] labels = ["a", "b"];
+        float[] referencesFlat = [2f, 0f, 0f, 3f];
+
+        var dotAlias = await InvokeJsonAsync(tool, new
+        {
+            query,
+            referenceLabelIndices = indices,
+            referencesFlat,
+            labels,
+            distance = "dot"
+        });
+        Assert.That(dotAlias.GetProperty("label").GetString(), Is.EqualTo("a"));
+
+        var dotUnderscore = await InvokeJsonAsync(tool, new
+        {
+            query,
+            referenceLabelIndices = indices,
+            referencesFlat,
+            labels,
+            distance = "dot_product"
+        });
+        Assert.That(dotUnderscore.GetProperty("label").GetString(), Is.EqualTo("a"));
+
+        var squaredAlias = await InvokeJsonAsync(tool, new
+        {
+            query,
+            referenceLabelIndices = indices,
+            referencesFlat = new[] { 1f, 0f, 3f, 0f },
+            labels,
+            distance = "squared_euclidean"
+        });
+        Assert.That(squaredAlias.GetProperty("label").GetString(), Is.EqualTo("a"));
     }
 
     [Test]
@@ -566,6 +652,43 @@ public class SpaceOpsAIFunctionsTests
         {
             Assert.That(property.GetProperty("items").GetProperty("type").GetString(), Is.EqualTo(itemType), $"property {name} items");
         }
+    }
+
+    static void AssertStringEnum(JsonElement schema, string name, params string[] expected)
+    {
+        var property = schema.GetProperty("properties").GetProperty(name);
+        var values = property.GetProperty("enum").EnumerateArray().Select(e => e.GetString()).ToArray();
+        Assert.That(values, Is.EqualTo(expected), $"property {name} enum");
+    }
+
+    static void AssertMinItems(JsonElement schema, string name, int expected)
+    {
+        var property = schema.GetProperty("properties").GetProperty(name);
+        Assert.That(property.GetProperty("minItems").GetInt32(), Is.EqualTo(expected), $"property {name} minItems");
+    }
+
+    static void AssertMinimum(JsonElement schema, string name, double expected)
+    {
+        var property = schema.GetProperty("properties").GetProperty(name);
+        Assert.That(property.GetProperty("minimum").GetDouble(), Is.EqualTo(expected), $"property {name} minimum");
+    }
+
+    static void AssertMaximum(JsonElement schema, string name, double expected)
+    {
+        var property = schema.GetProperty("properties").GetProperty(name);
+        Assert.That(property.GetProperty("maximum").GetDouble(), Is.EqualTo(expected), $"property {name} maximum");
+    }
+
+    static void AssertExclusiveMinimum(JsonElement schema, string name, double expected)
+    {
+        var property = schema.GetProperty("properties").GetProperty(name);
+        Assert.That(property.GetProperty("exclusiveMinimum").GetDouble(), Is.EqualTo(expected), $"property {name} exclusiveMinimum");
+    }
+
+    static void AssertExclusiveMaximum(JsonElement schema, string name, double expected)
+    {
+        var property = schema.GetProperty("properties").GetProperty(name);
+        Assert.That(property.GetProperty("exclusiveMaximum").GetDouble(), Is.EqualTo(expected), $"property {name} exclusiveMaximum");
     }
 
     static string[] RequiredParameters(JsonElement schema) =>
