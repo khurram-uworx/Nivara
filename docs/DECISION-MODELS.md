@@ -118,6 +118,38 @@ var response = await client.GetDecisionAsync(new DecisionRequest([
 
 These primitives complement `OutcomeStore.DecideNearestOutcomeAsync`: the store retrieves and reduces evidence, while `SpaceOps` answers geometric questions over vectors the caller already has (for example, embeddings from `OutcomeStore.EmbedAsync` or `NivaraEmbeddingExtensions`). Quadratic operations document their cost: k-NN/membership use a 4096-row pairwise-matrix path and an on-the-fly path above it; population shift defaults to 512 rows per population / 1024 combined with an array-limit guard. The NivaraVdm sample's `--space-ops` mode shows the composition with the same MEAI embedder and seed outcomes.
 
+Frame-native overloads accept a `NivaraFrame` with a `float[]` embedding column (plus flat `ReadOnlySpan<float>` row-major overloads for the quadratic ops) and result variants return one-row or per-row frames that compose with the query engine. A null embedding row never silently becomes a zero vector: without a `NullEmbeddingReplacement` policy the adapter throws, and an all-null column requires an explicit `dimension`.
+
+```csharp
+using Nivara;
+using Nivara.AI;
+using Nivara.Expressions;
+using Nivara.Operations;
+
+var frame = NivaraFrame.Create(
+    ("Id", (IColumn)NivaraColumn.Create(new[] { 1, 2, 3, 4 })),
+    ("Embedding", (IColumn)NivaraColumn.Create(new[]
+    {
+        new float[] { 0f, 0f },
+        new float[] { 1f, 0f },
+        new float[] { 0f, 1f },
+        new float[] { 10f, 10f }
+    })));
+
+// Per-row result frame (Row, OutlierScore), then filter/sort in the query engine.
+var scores = frame.KnnOutlierScoresFrame(k: 1);
+var isolated = scores.AsQueryFrame()
+    .Where(ColumnExpressions.Col("OutlierScore") > 2.0)
+    .Sort("OutlierScore", SortDirection.Descending)
+    .Collect();
+
+// One-row result frames: MembershipFrame, NearestReferenceFrame, PopulationShiftFrame.
+var membership = frame.MembershipFrame("Embedding", candidate: new float[] { 0.5f, 0.5f });
+
+// Null embedding rows require an explicit policy, for example:
+// frame.KnnOutlierScores(k: 1, nullReplacement: (row, dimension) => new float[dimension]);
+```
+
 For agent flows, `Nivara.Samples.SpaceOpsAIFunctions` wraps `NearestReference`, `MembershipByKnnDistance`, `PopulationShiftRbfMmd`, and `CompareChoiceLogits` as Microsoft.Extensions.AI `AIFunction` tools (`spaceNearestReference`, `spaceMembershipByKnnDistance`, `spacePopulationShiftRbfMmd`, `spaceCompareChoiceLogits`). Inputs are JSON-friendly flat arrays (`float[]`/`double[]`) and string label/option arrays rather than spans; results reuse the records above, serialized camelCase. Tool descriptions repeat **not a posterior** and, for population shift, **p-value is not P(shifted)**. Flat-array shape mismatches, unknown distance names, and invalid operation arguments throw clear errors rather than returning partial results. The tools live in the sample layer to keep the package surface small; `--space-ops-tools` in NivaraVdm registers them via `CreateAll()` and invokes `spaceNearestReference` over the seed embeddings.
 
 ### Ranking, epsilon-greedy propensities, and outcome logging
