@@ -63,7 +63,7 @@ No public API changes.
 
 ## GitHub issues log
 
-- (none yet)
+- [ ] #1947 — PEFT export can declare `target_modules` without matching per-layer slots (found while implementing #1873; same Save -> Load asymmetry class, out of scope here)
 
 ## Deferred work
 
