@@ -7,7 +7,8 @@ namespace NivaraInference;
 
 /// <summary>
 /// Minimal MEAI <see cref="IDecisionClient"/> over the SystemOne HTTP wire protocol
-/// (<c>POST /v1/systemone</c>) used by Ollaya/Ollama decision-model engines.
+/// (<c>POST /v1/systemone</c>) used by non-Ollama SystemOne decision-model engines (e.g. Ollaya).
+/// The <c>ollama</c> engine path uses the OllamaSharp MEAI decision client (<c>AsIDecisionClient()</c>).
 /// </summary>
 sealed class SystemOneHttpDecisionClient : IDecisionClient
 {
