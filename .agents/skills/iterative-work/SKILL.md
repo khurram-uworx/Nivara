@@ -80,11 +80,25 @@ When the work calls for a performance measurement, an A/B comparison, or an isol
 Persist the plan before executing so it is saved at highest fidelity, even if context is later lost.
 
 1. **Suggest/ask for the branch** — propose a short feature branch name (e.g., `khurram/<feature>`), ask the human to confirm, then create it off the current base (typically `main`): `git checkout -b <branch>`. Do not proceed until the human confirms the branch.
-2. **Write the plan to `docs/TODO.md` first** — document the problem, proposed changes (with code sketches where useful), verification steps, planned commit list, and a **GitHub issues log** (see below). Include the reminder: as each task executes, if you find deferred work or a concern, create a GitHub issue immediately (`gh issue create --repo khurram-uworx/Nivara`) and record its number in the log — don't rely on memory or wait until the end of the plan, as compaction during execution can lose important items. Commit it as its own logical unit (`docs: plan <work> in TODO.md`).
+2. **Write the plan to `docs/TODO.md` first** — put a **GitHub issues log** section at the top of `docs/TODO.md` (immediately after the title/problem statement; see "GitHub issues log"), then document the problem, proposed changes (with code sketches where useful), verification steps, and planned commit list. Include the reminder: as each task executes, if you find deferred work or a concern, create a GitHub issue immediately (`gh issue create --repo khurram-uworx/Nivara`) and record its number in the log — don't rely on memory or wait until the end of the plan, as compaction during execution can lose important items. Commit it as its own logical unit (`docs: plan <work> in TODO.md`).
 3. **Ground the plan (Resistance G1)** — immediately after the plan commit, and before any implementation, ground the plan via the microsoft-learn MCP server and codebase navigation (code-memory MCP), and state the blast radius (see "Grounding the plan"). If grounding surfaces any decision to make, any red flag, or any assumption that needs resolving, **stop and involve the human** — never resolve it by assumption. Implementation begins only after the human clears the plan (as written or amended).
 4. **Execute iteratively** — complete one logical change at a time, committing after each (see Workflow below). Ask before running `dotnet test`.
 5. **Review and conclude (Resistance G2)** — before deleting `docs/TODO.md`, run the two pre-deletion reviews — (a) the branch work as a whole, and (b) the branch work against `docs/TODO.md` (see "Branch review (from a distance)"). Only when both clear, remove the plan and commit the removal (`git rm docs/TODO.md` → `docs: remove TODO.md — plan executed`). If a review surfaces an issue, fix it as an additional commit and re-run both reviews; if a decision is needed with more than trivial blast radius, involve the human. Leave the plan in place only if an item is still pending.
 6. **Offer push + PR** — report the completed work, then offer to push the branch and create (or update) a pull request. Ask explicitly; do not push or open a PR without the human's confirmation. Push remains human-controlled by default.
+
+## GitHub issues log
+
+Put this section at the **top** of every `docs/TODO.md` plan (immediately after the title/problem statement) and keep it updated as work progresses. Placing it at the top prevents it from being missed during execution or context compaction.
+
+```
+## GitHub issues log
+
+- [ ] #NNN — one-line description (created while working on <task>)
+```
+
+- Create the issue at discovery time via `gh issue create --repo khurram-uworx/Nivara`, then record the issue number here.
+- If the issue already exists, reference its number instead of creating a duplicate.
+- The log also feeds the final review — confirm each captured issue is still relevant before removing `docs/TODO.md`.
 
 ## Resistance gates (proper engineering, not quick wins)
 
@@ -140,20 +154,6 @@ Read the plan top to bottom and map every item to landed, verified work:
 - **Escalate decisions** — never resolve a review finding by assumption. If the right call is not unambiguous, stop and ask the human.
 - **Dispose of residual concerns** — anything real but out of scope → create a GitHub issue immediately (`gh issue create --repo khurram-uworx/Nivara`) and record it in the issues log; never hold it in memory.
 - **Conclude** — only once both reviews clear does the workflow delete `docs/TODO.md` and move on to "Offer push + PR".
-
-## GitHub issues log
-
-Include this section in every `docs/TODO.md` plan and keep it updated as work progresses:
-
-```
-## GitHub issues log
-
-- [ ] #NNN — one-line description (created while working on <task>)
-```
-
-- Create the issue at discovery time via `gh issue create --repo khurram-uworx/Nivara`, then record the issue number here.
-- If the issue already exists, reference its number instead of creating a duplicate.
-- The log also feeds the final review — confirm each captured issue is still relevant before removing `docs/TODO.md`.
 
 ## Grounding the plan
 
