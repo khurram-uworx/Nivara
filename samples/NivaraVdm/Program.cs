@@ -177,6 +177,23 @@ if (SampleArgs.HasFlag(args, "--space-ops-tools"))
     var toolResult = await nearestTool.InvokeAsync(toolArguments);
     Console.WriteLine($"Agent call {nearestTool.Name} -> {toolResult}");
 
+    var outlierTool = tools.Single(t => t.Name == SpaceOpsAIFunctions.KnnOutlierScoresToolName);
+    var outlierResult = await outlierTool.InvokeAsync(new AIFunctionArguments
+    {
+        ["vectorsFlat"] = System.Text.Json.JsonSerializer.SerializeToElement(referencesFlat),
+        ["dimensions"] = dimensions,
+        ["k"] = 2
+    });
+    Console.WriteLine($"Agent call {outlierTool.Name} -> {outlierResult}");
+
+    var centroidTool = tools.Single(t => t.Name == SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesToolName);
+    var centroidResult = await centroidTool.InvokeAsync(new AIFunctionArguments
+    {
+        ["vectorsFlat"] = System.Text.Json.JsonSerializer.SerializeToElement(referencesFlat),
+        ["dimensions"] = dimensions
+    });
+    Console.WriteLine($"Agent call {centroidTool.Name} -> {centroidResult}");
+
     totalSw.Stop();
     Console.WriteLine($"--space-ops-tools: demo complete. total={totalSw.ElapsedMilliseconds} ms");
     return;
