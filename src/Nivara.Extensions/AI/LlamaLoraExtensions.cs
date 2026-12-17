@@ -62,7 +62,38 @@ public static class LlamaLoraExtensions
         return model.AttachLora(targets, artifact.Manifest.Rank, artifact.Manifest.Alpha);
     }
 
-    static LlamaLoRATarget ParseLoraTargets(IReadOnlyList<string> targets)
+    internal static void ValidateLoraArtifactForModel<TModel, TWeight>(
+        LlamaForCausalLM<TModel, TWeight> model,
+        LoraAdapterArtifact artifact,
+        LlamaLoRATarget targets)
+        where TModel : struct, IFloatingPointIeee754<TModel>
+        where TWeight : struct, IFloatingPointIeee754<TWeight>
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(artifact);
+
+        var expectedSlots = model.GetLoraSlotShapes(targets);
+        if (artifact.Slots.Count != expectedSlots.Count)
+            throw new InvalidOperationException(
+                $"Adapter slot count mismatch: artifact has {artifact.Slots.Count} slots, model targets expect {expectedSlots.Count}.");
+
+        for (int i = 0; i < expectedSlots.Count; i++)
+        {
+            var expected = expectedSlots[i];
+            var slot = artifact.Slots[i];
+            if (!string.Equals(slot.Target, expected.Target, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException(
+                    $"Adapter slot {i} target mismatch: artifact target '{slot.Target}', model expects '{expected.Target}'.");
+            if (slot.Layer != expected.Layer)
+                throw new InvalidOperationException(
+                    $"Adapter slot {i} layer mismatch: artifact layer {slot.Layer}, model expects layer {expected.Layer}.");
+            if (slot.InFeatures != expected.InFeatures || slot.OutFeatures != expected.OutFeatures)
+                throw new InvalidOperationException(
+                    $"Adapter slot {i} feature mismatch: artifact in/out={slot.InFeatures}/{slot.OutFeatures}, model in/out={expected.InFeatures}/{expected.OutFeatures}.");
+        }
+    }
+
+    internal static LlamaLoRATarget ParseLoraTargets(IReadOnlyList<string> targets)
     {
         var normalized = LoraAdapterIO.NormalizeTargets(targets);
         var result = LlamaLoRATarget.None;

@@ -235,7 +235,7 @@ public static class SmollmMode
         var tensors = SafeTensorsLoader.Read<BFloat16>(Path.Combine(modelDir, "model.safetensors"));
         var model = LlamaLoader.Load<float, BFloat16>(config, tensors);
 
-        if (!string.IsNullOrWhiteSpace(options.AdapterPath))
+        if (!string.IsNullOrWhiteSpace(options.AdapterPath) && string.IsNullOrWhiteSpace(options.MergeAdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {options.AdapterPath}...");
             ApplyCpuAdapter(model, options.AdapterPath);

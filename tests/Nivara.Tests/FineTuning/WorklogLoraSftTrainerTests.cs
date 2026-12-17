@@ -76,7 +76,8 @@ public sealed class WorklogLoraSftTrainerTests
     [Test]
     public void Train_DeterministicGivenSeed()
     {
-        var model = TinyModel();
+        using var model = TinyModel();
+        var baseState = model.StateDict();
         var trainTok = new List<WorklogTokenizedExample> { TinyExample(1), TinyExample(2) };
         var valTok = new List<WorklogTokenizedExample> { TinyExample(3) };
         var options = new WorklogLoraSftOptions
@@ -94,8 +95,10 @@ public sealed class WorklogLoraSftTrainerTests
         };
 
         var r1 = WorklogLoraSftTrainer.Train(options, model, null, trainTok, valTok);
-        // Re-run on the same model instance; Train re-attaches fresh seeded adapters.
-        var r2 = WorklogLoraSftTrainer.Train(options, model, null, trainTok, valTok);
+        // Attachment is single-shot; load the same base weights into a fresh model instance for the second run.
+        using var model2 = TinyModel();
+        model2.LoadStateDict(baseState);
+        var r2 = WorklogLoraSftTrainer.Train(options, model2, null, trainTok, valTok);
 
         Assert.That(r1.InitialValLoss, Is.EqualTo(r2.InitialValLoss));
         Assert.That(r1.BestValLoss, Is.EqualTo(r2.BestValLoss));
