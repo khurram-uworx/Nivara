@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Collections.ObjectModel;
 using System.IO.MemoryMappedFiles;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -39,11 +40,31 @@ public static class SafeTensorsReader
 
     static IReadOnlyDictionary<string, string> ReadDtypes(ReadOnlySpan<byte> buffer)
     {
-        var entries = ParseHeader(buffer, out _);
+        var entries = ParseHeader(buffer, out _, out _);
         var result = new Dictionary<string, string>(entries.Length, StringComparer.Ordinal);
         foreach (var (name, dtype, _, _, _) in entries)
             result[name] = dtype;
         return result;
+    }
+
+    /// <summary>
+    /// Returns the safetensors header <c>__metadata__</c> entries. Only the header is parsed; no
+    /// tensor data is materialised. Files without <c>__metadata__</c> return an empty dictionary.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> ReadMetadata(string path)
+        => WithMappedFile(path, ReadMetadata);
+
+    /// <summary>
+    /// Returns the safetensors header <c>__metadata__</c> entries from an in-memory buffer.
+    /// Files without <c>__metadata__</c> return an empty dictionary.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> ReadMetadata(byte[] bytes)
+        => ReadMetadata(bytes.AsSpan());
+
+    static IReadOnlyDictionary<string, string> ReadMetadata(ReadOnlySpan<byte> buffer)
+    {
+        ParseHeader(buffer, out _, out var metadata);
+        return new ReadOnlyDictionary<string, string>(metadata);
     }
 
     /// <summary>
@@ -106,7 +127,7 @@ public static class SafeTensorsReader
     static Dictionary<string, (T[] Data, int[] Shape)> Read<T>(ReadOnlySpan<byte> buffer)
         where T : struct, IFloatingPointIeee754<T>
     {
-        var entries = ParseHeader(buffer, out int dataOffset);
+        var entries = ParseHeader(buffer, out int dataOffset, out _);
         var dataBuffer = buffer.Slice(dataOffset);
         var result = new Dictionary<string, (T[] Data, int[] Shape)>(StringComparer.Ordinal);
 
@@ -157,7 +178,10 @@ public static class SafeTensorsReader
             destination[i] = BitConverter.UInt32BitsToSingle((uint)source[i] << 16);
     }
 
-    static (string Name, string Dtype, int[] Shape, int Begin, int End)[] ParseHeader(ReadOnlySpan<byte> buffer, out int dataOffset)
+    static (string Name, string Dtype, int[] Shape, int Begin, int End)[] ParseHeader(
+        ReadOnlySpan<byte> buffer,
+        out int dataOffset,
+        out Dictionary<string, string> metadata)
     {
         if (buffer.Length < 8)
             throw new InvalidDataException("SafeTensors file is too small to contain a header.");
@@ -175,11 +199,19 @@ public static class SafeTensorsReader
 
         var root = doc.RootElement;
         var entries = new List<(string, string, int[], int, int)>();
+        metadata = new Dictionary<string, string>(StringComparer.Ordinal);
+        bool metadataSeen = false;
 
         foreach (var property in root.EnumerateObject())
         {
             if (property.Name == "__metadata__")
+            {
+                if (metadataSeen)
+                    throw new InvalidDataException("SafeTensors header contains duplicate '__metadata__' entries.");
+                metadataSeen = true;
+                ReadMetadataEntry(property.Value, metadata);
                 continue;
+            }
 
             var tensor = property.Value;
             string dtype = tensor.GetProperty("dtype").GetString()!;
@@ -209,6 +241,22 @@ public static class SafeTensorsReader
         }
 
         return entries.ToArray();
+    }
+
+    static void ReadMetadataEntry(JsonElement metadataElement, Dictionary<string, string> metadata)
+    {
+        if (metadataElement.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("SafeTensors '__metadata__' must be a JSON object.");
+
+        foreach (var property in metadataElement.EnumerateObject())
+        {
+            if (property.Value.ValueKind != JsonValueKind.String)
+                throw new InvalidDataException(
+                    $"SafeTensors metadata '{property.Name}' must be a string value.");
+            if (!metadata.TryAdd(property.Name, property.Value.GetString()!))
+                throw new InvalidDataException(
+                    $"SafeTensors metadata key '{property.Name}' is duplicated.");
+        }
     }
 
     static int DtypeByteSize(string dtype) => dtype switch

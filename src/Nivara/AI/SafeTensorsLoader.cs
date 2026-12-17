@@ -30,6 +30,20 @@ public static class SafeTensorsLoader
         => SafeTensorsReader.ReadDtypes(bytes);
 
     /// <summary>
+    /// Returns the safetensors header <c>__metadata__</c> entries. Only the header is parsed; no
+    /// tensor data is materialised. Files without <c>__metadata__</c> return an empty dictionary.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> ReadMetadata(string path)
+        => SafeTensorsReader.ReadMetadata(path);
+
+    /// <summary>
+    /// Returns the safetensors header <c>__metadata__</c> entries from an in-memory buffer.
+    /// Files without <c>__metadata__</c> return an empty dictionary.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> ReadMetadata(byte[] bytes)
+        => SafeTensorsReader.ReadMetadata(bytes);
+
+    /// <summary>
     /// Loads a safetensors file as <typeparamref name="T"/> tensors.
     /// </summary>
     public static Dictionary<string, (T[] Data, int[] Shape)> Read<T>(string path)

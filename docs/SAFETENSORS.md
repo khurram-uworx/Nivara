@@ -527,17 +527,25 @@ var tensors = new Dictionary<string, (float[] Data, int[] Shape)>
     ["layer.bias"] = (new float[] { 0.1f, 0.2f }, new[] { 2 }),
 };
 
-SafeTensorsWriter.Write("model.safetensors", tensors);
+var metadata = new Dictionary<string, string>
+{
+    ["nivara.base_model_id"] = "example/base",
+};
+SafeTensorsWriter.Write("model.safetensors", tensors, metadata);
 
 var loaded = SafeTensorsReader.Read("model.safetensors");
 var dtypes = SafeTensorsReader.ReadDtypes("model.safetensors");
+var loadedMetadata = SafeTensorsReader.ReadMetadata("model.safetensors");
 ```
 
 Notes:
 
-- **Deterministic order:** tensor entries are written in ordinal-sorted name order (`StringComparer.Ordinal`), regardless of input dictionary enumeration order. This makes file layout stable and reproducible.
-- **Validation:** writer rejects null/whitespace names, duplicate names, null data/shape, negative dimensions, and shape/data-length mismatches with `ArgumentException`.
+- **Deterministic order:** tensor entries are written in ordinal-sorted name order (`StringComparer.Ordinal`), regardless of input dictionary enumeration order, and metadata keys are written in ordinal-sorted key order. This makes file layout stable and reproducible.
+- **Header metadata:** optional `__metadata__` entries follow the SafeTensors string-to-string contract. Pass a non-empty `IReadOnlyDictionary<string, string>` to the metadata writer overload; an empty dictionary or the existing no-metadata overload omits `__metadata__`. Metadata does not change tensor keys or payload bytes.
+- **Metadata reads:** `SafeTensorsReader.ReadMetadata(path)` / `ReadMetadata(byte[])` (and `SafeTensorsLoader` equivalents) parse only the header and return a read-only dictionary. Files without `__metadata__` return an empty dictionary and load unchanged through existing tensor readers.
+- **Validation:** writer rejects null/whitespace tensor names, duplicate tensor names, the reserved tensor name `__metadata__`, null/whitespace metadata keys, null metadata values, null data/shape, negative dimensions, and shape/data-length mismatches with `ArgumentException`. Reader rejects non-object, non-string, or duplicate metadata with `InvalidDataException`.
 - **Format:** header is a UTF-8 JSON object followed by contiguous little-endian tensor payloads; offsets are computed over the sorted entry order.
+- **Trust boundary:** metadata is informational and unauthenticated; callers must not treat arbitrary file metadata as proof of provenance.
 - **Scope:** the writer is a tensor-bundle I/O primitive (not a full model-checkpoint format). Use `SafeTensorsReader` for reading/mixed-dtype inspection.
 
 ---

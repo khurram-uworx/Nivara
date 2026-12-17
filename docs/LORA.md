@@ -271,6 +271,21 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
 
    **Template contract:** `template` must be the loaded base checkpoint tensor dictionary (keys, shapes, and non-null payloads matching the base checkpoint); its payload values are not copied into the output because every exported tensor is read from the model. It must contain every model-owned tensor with the exact model shape: `model.embed_tokens.weight`, `model.norm.weight`, every layer's `q/k/v/o_proj.weight`, `gate/up/down_proj.weight`, `input_layernorm.weight`, and `post_attention_layernorm.weight`, plus `q/k/v_proj.bias` only when the model was constructed with `qkvBias: true` (attention output projection never has a bias). `LlamaForCausalLM.ExportToTensorDict` fails with a clear error if a model-owned key is missing, has a mismatched shape or payload length, or the model weight is not loaded/contiguous. Template-only keys are rejected rather than copied through (a zero template payload can no longer corrupt the output); the one exception is `lm_head.weight` on a tied model, which is validated against the embedding shape and derived from the current embedding weights.
 
+   **Embedded provenance metadata:** the merged SafeTensors header includes `__metadata__` entries that identify the source adapter without changing tensor keys or payloads:
+
+   | Metadata key | Value |
+   | --- | --- |
+   | `nivara.provenance.kind` | `lora_merged` |
+   | `nivara.provenance.version` | `1` |
+   | `nivara.base_model_id` | adapter manifest base model id |
+   | `nivara.adapter.format` / `nivara.adapter.kind` / `nivara.adapter.version` | adapter manifest identity |
+   | `nivara.adapter.rank` / `nivara.adapter.alpha` | adapter manifest rank and round-trip float alpha |
+   | `nivara.adapter.targets` | adapter targets as a JSON array in manifest order |
+   | `nivara.adapter.content_sha256` | lowercase SHA-256 over canonical adapter content |
+   | `nivara.adapter.source` | adapter file or directory basename (path overload only; artifact overload omits it) |
+
+   The content hash covers manifest identity (format, kind, version, base model id, rank, alpha, targets) and every slot's index/layer/target/features plus the A/B IEEE-754 float bits, encoded with explicit little-endian integers and domain separation. It excludes free-form manifest metadata, template, trainable parameter count, container encoding, and local paths, so the same logical adapter hashes identically across canonical `.nva`, PEFT, and GGUF float32 containers and across both exporter overloads. The source value is a basename only; full local paths are never embedded. Metadata is informational and unauthenticated (it is read from the file header): readers must not treat it as proof of provenance or a trust boundary.
+
    **Validation and mutation semantics:** the exporter validates arguments/dtype support, `expectedBaseModelId`/`expectedTargets` provenance, adapter/model compatibility (slot count, targets, layers, feature shapes), and the template contract *before* mutating the model. The model must have no adapters attached or merged; attachment is single-shot and `AttachLora` rejects overwriting an existing adapter slot, so a repeated export throws instead of merging the delta twice. After validation the helper applies and merges the adapter into the passed model and writes the output; a failure during the final file write leaves the model merged (reload the base model to retry). For Silk, merged export/materialization remains an explicit CPU step (no native in-Silk merge path).
 
 **Silk consumption note:** for supported Qwen/SmolLM Silk runners, load a canonical/PEFT adapter through the existing Silk adapter-load path (`--adapter` in NivaraChat, or `SilkLoraAdapterLoader` / runner integration). `--merge-adapter --silk` uses **CPU materialization** (load/apply/merge on CPU, then load merged weights into Silk) — explicit, not a silent runtime fallback. No native in-Silk merge/apply-then-merge path is exposed. Unsupported artifact/config cases fail clearly.
