@@ -337,6 +337,126 @@ public class LlamaCausalLMTests
         Assert.That(model.AdapterParameterCount(), Is.EqualTo(1792));
     }
 
+    [Test]
+    public void MergeAllAdapters_Qv_MatchesUnmergedLogitsAndMergesEverySlot()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), $"nivara-lora-merge-{Guid.NewGuid():N}.nva");
+        try
+        {
+            var baseTensors = LoraMergeTestKit.CreateBaseTensors<float>();
+            var artifact = LoraMergeTestKit.CreateArtifact(temp, ["q", "v"]);
+            using var model = LoraMergeTestKit.LoadModel<float, float>(baseTensors);
+            var adapters = model.AttachLora(["q", "v"], LoraMergeTestKit.Rank, LoraMergeTestKit.Alpha);
+            LoraCpuApplier.Apply(adapters, artifact);
+
+            var before = model.Forward(LoraMergeTestKit.Prompt);
+            Assert.That(adapters.Any(a => a.IsMerged), Is.False, "Attached adapters must start unmerged.");
+
+            model.MergeAllAdapters();
+
+            Assert.That(adapters.All(a => a.IsMerged), Is.True, "Every q/v adapter must be merged.");
+            foreach (var layer in model.layers)
+            {
+                Assert.That(layer.Attention.QAdapter is LoRALinear<float, float> { IsMerged: true }, Is.True);
+                Assert.That(layer.Attention.VAdapter is LoRALinear<float, float> { IsMerged: true }, Is.True);
+                Assert.That(layer.Attention.KAdapter, Is.Null);
+                Assert.That(layer.Attention.OAdapter, Is.Null);
+                Assert.That(layer.GateAdapter, Is.Null);
+                Assert.That(layer.UpAdapter, Is.Null);
+                Assert.That(layer.DownAdapter, Is.Null);
+            }
+
+            var after = model.Forward(LoraMergeTestKit.Prompt);
+            LoraMergeTestKit.AssertLogitsClose(before, after, absTolerance: 1e-6f, relTolerance: 1e-6f,
+                "MergeAllAdapters must preserve q/v logits");
+
+            var exported = model.ExportToTensorDict(baseTensors);
+            var mergedKeys = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var slot in artifact.Slots)
+            {
+                string key = LoraMergeTestKit.WeightKey(slot.Layer, slot.Target);
+                mergedKeys.Add(key);
+                var expected = LoraMergeTestKit.ExpectedMergedWeight(
+                    baseTensors[key].Data, slot.OutFeatures, slot.InFeatures, slot.A, slot.B);
+                LoraMergeTestKit.AssertWeightsClose(exported[key].Data, expected, 0f,
+                    $"{key} must equal W_base + (alpha/rank) * A @ B");
+            }
+
+            foreach (var (key, value) in baseTensors)
+            {
+                if (mergedKeys.Contains(key)) continue;
+                Assert.That(exported[key].Data, Is.EqualTo(value.Data), $"{key} must be unchanged.");
+            }
+
+            model.MergeAllAdapters();
+            var afterSecond = model.Forward(LoraMergeTestKit.Prompt);
+            LoraMergeTestKit.AssertLogitsClose(before, afterSecond, absTolerance: 1e-6f, relTolerance: 1e-6f,
+                "a repeated MergeAllAdapters must be idempotent");
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
+    }
+
+    [Test]
+    public void MergeAllAdapters_Ffn_MatchesUnmergedLogitsAndMergesEverySlot()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), $"nivara-lora-merge-{Guid.NewGuid():N}.nva");
+        try
+        {
+            var targets = new[] { "gate", "up", "down" };
+            var baseTensors = LoraMergeTestKit.CreateBaseTensors<float>();
+            var artifact = LoraMergeTestKit.CreateArtifact(temp, targets);
+            using var model = LoraMergeTestKit.LoadModel<float, float>(baseTensors);
+            var adapters = model.AttachLora(targets, LoraMergeTestKit.Rank, LoraMergeTestKit.Alpha);
+            LoraCpuApplier.Apply(adapters, artifact);
+
+            var before = model.Forward(LoraMergeTestKit.Prompt);
+            Assert.That(adapters.Any(a => a.IsMerged), Is.False, "Attached adapters must start unmerged.");
+
+            model.MergeAllAdapters();
+
+            Assert.That(adapters.All(a => a.IsMerged), Is.True, "Every FFN adapter must be merged.");
+            foreach (var layer in model.layers)
+            {
+                Assert.That(layer.GateAdapter is LoRALinear<float, float> { IsMerged: true }, Is.True);
+                Assert.That(layer.UpAdapter is LoRALinear<float, float> { IsMerged: true }, Is.True);
+                Assert.That(layer.DownAdapter is LoRALinear<float, float> { IsMerged: true }, Is.True);
+                Assert.That(layer.Attention.QAdapter, Is.Null);
+                Assert.That(layer.Attention.KAdapter, Is.Null);
+                Assert.That(layer.Attention.VAdapter, Is.Null);
+                Assert.That(layer.Attention.OAdapter, Is.Null);
+            }
+
+            var after = model.Forward(LoraMergeTestKit.Prompt);
+            LoraMergeTestKit.AssertLogitsClose(before, after, absTolerance: 1e-6f, relTolerance: 1e-6f,
+                "MergeAllAdapters must preserve FFN logits");
+
+            var exported = model.ExportToTensorDict(baseTensors);
+            var mergedKeys = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var slot in artifact.Slots)
+            {
+                string key = LoraMergeTestKit.WeightKey(slot.Layer, slot.Target);
+                mergedKeys.Add(key);
+                var expected = LoraMergeTestKit.ExpectedMergedWeight(
+                    baseTensors[key].Data, slot.OutFeatures, slot.InFeatures, slot.A, slot.B);
+                LoraMergeTestKit.AssertWeightsClose(exported[key].Data, expected, 0f,
+                    $"{key} must equal W_base + (alpha/rank) * A @ B");
+            }
+
+            foreach (var (key, value) in baseTensors)
+            {
+                if (mergedKeys.Contains(key)) continue;
+                Assert.That(exported[key].Data, Is.EqualTo(value.Data), $"{key} must be unchanged.");
+            }
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
+    }
+
     static Dictionary<string, (float[] Data, int[] Shape)> TinyTemplate(
         int vocab = 128,
         int hidden = 32,
