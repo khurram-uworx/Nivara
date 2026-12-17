@@ -201,10 +201,171 @@ public class LlamaCausalLMTests
     }
 
     [Test]
+    public void AttachLora_CalledTwice_ThrowsAndKeepsExistingAdapters()
+    {
+        using var model = TinyModel();
+        var first = model.AttachLora();
+        var qAdapter = model.layers[0].Attention.QAdapter;
+
+        var ex = Assert.Throws<InvalidOperationException>(() => model.AttachLora());
+
+        Assert.That(ex!.Message, Does.Contain("already has LoRA adapters").Or.Contain("single-shot"));
+        Assert.That(model.layers[0].Attention.QAdapter, Is.SameAs(qAdapter));
+        Assert.That(first.Count, Is.EqualTo(4));
+    }
+
+    [Test]
+    public void ExportToTensorDict_TemplateMissingModelKey_Throws()
+    {
+        using var model = TinyModel();
+        var template = TinyTemplate();
+        template.Remove("model.layers.0.self_attn.q_proj.weight");
+
+        var ex = Assert.Throws<InvalidOperationException>(() => model.ExportToTensorDict(template));
+
+        Assert.That(ex!.Message, Does.Contain("model.layers.0.self_attn.q_proj.weight"));
+        Assert.That(ex.Message, Does.Contain("missing"));
+    }
+
+    [Test]
+    public void ExportToTensorDict_TemplateShapeMismatch_Throws()
+    {
+        using var model = TinyModel();
+        var template = TinyTemplate();
+        template["model.layers.0.self_attn.q_proj.weight"] = (new float[32 * 32], [64, 16]);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => model.ExportToTensorDict(template));
+
+        Assert.That(ex!.Message, Does.Contain("model.layers.0.self_attn.q_proj.weight"));
+        Assert.That(ex.Message, Does.Contain("shape mismatch"));
+    }
+
+    [Test]
+    public void ExportToTensorDict_TemplateOnlyKey_Throws()
+    {
+        using var model = TinyModel();
+        var template = TinyTemplate();
+        template["model.extra.weight"] = (new float[32], [32]);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => model.ExportToTensorDict(template));
+
+        Assert.That(ex!.Message, Does.Contain("template-only"));
+        Assert.That(ex.Message, Does.Contain("model.extra.weight"));
+    }
+
+    [Test]
+    public void ExportToTensorDict_TemplateNullPayload_Throws()
+    {
+        using var model = TinyModel();
+        var template = TinyTemplate();
+        template["model.norm.weight"] = ((float[])null!, [32]);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => model.ExportToTensorDict(template));
+
+        Assert.That(ex!.Message, Does.Contain("model.norm.weight"));
+        Assert.That(ex.Message, Does.Contain("no template payload"));
+    }
+
+    [Test]
+    public void ExportToTensorDict_TemplatePayloadLengthMismatch_Throws()
+    {
+        using var model = TinyModel();
+        var template = TinyTemplate();
+        template["model.norm.weight"] = (new float[16], [32]);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => model.ExportToTensorDict(template));
+
+        Assert.That(ex!.Message, Does.Contain("model.norm.weight"));
+        Assert.That(ex.Message, Does.Contain("payload length"));
+    }
+
+    [Test]
+    public void ExportToTensorDict_TiedLmHead_DerivesFromEmbedding()
+    {
+        using var model = TinyModel();
+        var template = TinyTemplate();
+        template["lm_head.weight"] = (new float[128 * 32], [128, 32]);
+
+        var exported = model.ExportToTensorDict(template);
+
+        Assert.That(exported["lm_head.weight"].Shape, Is.EqualTo(new[] { 128, 32 }));
+        Assert.That(exported["lm_head.weight"].Data, Is.EqualTo(exported["model.embed_tokens.weight"].Data));
+        Assert.That(exported["lm_head.weight"].Data.Any(v => v != 0f), Is.True);
+    }
+
+    [Test]
+    public void ExportToTensorDict_UntiedLmHeadTemplateOnlyKey_Throws()
+    {
+        using var model = new LlamaForCausalLM<float>(vocabSize: 32, hiddenSize: 16, numHiddenLayers: 1, numHeads: 2, numKeyValueHeads: 2,
+            intermediateSize: 24, maxPositionEmbeddings: 16, tieWordEmbeddings: false);
+        var template = TinyTemplate(vocab: 32, hidden: 16, intermediate: 24, layers: 1, numHeads: 2, numKeyValueHeads: 2);
+        template["lm_head.weight"] = (new float[32 * 16], [32, 16]);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => model.ExportToTensorDict(template));
+
+        Assert.That(ex!.Message, Does.Contain("lm_head.weight"));
+        Assert.That(ex.Message, Does.Contain("not tied"));
+    }
+
+    [Test]
+    public void ExportToTensorDict_QkvBiasModel_RequiresBiasKeys()
+    {
+        using var model = new LlamaForCausalLM<float>(vocabSize: 16, hiddenSize: 8, numHiddenLayers: 1, numHeads: 2, numKeyValueHeads: 2,
+            intermediateSize: 12, maxPositionEmbeddings: 8, qkvBias: true);
+        var template = TinyTemplate(vocab: 16, hidden: 8, intermediate: 12, layers: 1, numHeads: 2, numKeyValueHeads: 2);
+
+        var missing = Assert.Throws<InvalidOperationException>(() => model.ExportToTensorDict(template));
+        Assert.That(missing!.Message, Does.Contain("self_attn.q_proj.bias"));
+        Assert.That(missing.Message, Does.Contain("self_attn.k_proj.bias"));
+        Assert.That(missing.Message, Does.Contain("self_attn.v_proj.bias"));
+
+        template["model.layers.0.self_attn.q_proj.bias"] = (new float[8], [8]);
+        template["model.layers.0.self_attn.k_proj.bias"] = (new float[8], [8]);
+        template["model.layers.0.self_attn.v_proj.bias"] = (new float[8], [8]);
+
+        var exported = model.ExportToTensorDict(template);
+
+        Assert.That(exported["model.layers.0.self_attn.q_proj.bias"].Shape, Is.EqualTo(new[] { 8 }));
+        Assert.That(exported.Keys, Does.Not.Contain("model.layers.0.self_attn.o_proj.bias"));
+    }
+
+    [Test]
     public void AdapterParameterCount_DefaultQAndV_MatchesTinyModelShape()
     {
         using var model = TinyModel();
 
         Assert.That(model.AdapterParameterCount(), Is.EqualTo(1792));
+    }
+
+    static Dictionary<string, (float[] Data, int[] Shape)> TinyTemplate(
+        int vocab = 128,
+        int hidden = 32,
+        int intermediate = 64,
+        int layers = 2,
+        int numHeads = 4,
+        int numKeyValueHeads = 2)
+    {
+        int kvOut = hidden / numHeads * numKeyValueHeads;
+        var t = new Dictionary<string, (float[] Data, int[] Shape)>(StringComparer.Ordinal)
+        {
+            ["model.embed_tokens.weight"] = (new float[vocab * hidden], [vocab, hidden]),
+            ["model.norm.weight"] = (new float[hidden], [hidden]),
+        };
+
+        for (int i = 0; i < layers; i++)
+        {
+            string p = $"model.layers.{i}";
+            t[$"{p}.self_attn.q_proj.weight"] = (new float[hidden * hidden], [hidden, hidden]);
+            t[$"{p}.self_attn.k_proj.weight"] = (new float[kvOut * hidden], [kvOut, hidden]);
+            t[$"{p}.self_attn.v_proj.weight"] = (new float[kvOut * hidden], [kvOut, hidden]);
+            t[$"{p}.self_attn.o_proj.weight"] = (new float[hidden * hidden], [hidden, hidden]);
+            t[$"{p}.mlp.gate_proj.weight"] = (new float[intermediate * hidden], [intermediate, hidden]);
+            t[$"{p}.mlp.up_proj.weight"] = (new float[intermediate * hidden], [intermediate, hidden]);
+            t[$"{p}.mlp.down_proj.weight"] = (new float[hidden * intermediate], [hidden, intermediate]);
+            t[$"{p}.input_layernorm.weight"] = (new float[hidden], [hidden]);
+            t[$"{p}.post_attention_layernorm.weight"] = (new float[hidden], [hidden]);
+        }
+
+        return t;
     }
 }
