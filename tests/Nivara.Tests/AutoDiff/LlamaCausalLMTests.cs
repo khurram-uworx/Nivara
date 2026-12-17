@@ -191,6 +191,28 @@ public class LlamaCausalLMTests
     }
 
     [Test]
+    public void AttachLora_PartialFfnArtifact_ThrowsArgumentException()
+    {
+        using var model = TinyModel();
+        var temp = Path.Combine(Path.GetTempPath(), $"nivara-lora-test-{Guid.NewGuid():N}.nva");
+        try
+        {
+            LoraAdapterIO.Save(temp, "test-base", rank: 2, alpha: 4f, targets: ["gate"],
+                slots: [new LoraAdapterSlotData(0, 0, "gate", 4, 3, new float[8], new float[6])]);
+            var artifact = LoraAdapterIO.Load(temp);
+
+            var ex = Assert.Throws<ArgumentException>(() => model.AttachLora(artifact));
+
+            Assert.That(ex!.Message, Does.Contain("Partial FFN"));
+            Assert.That(ex!.Message, Does.Contain("gate,up,down"));
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
+    }
+
+    [Test]
     public void AttachLora_UnknownTarget_ThrowsArgumentException()
     {
         using var model = TinyModel();

@@ -202,7 +202,7 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
 - Required config fields: `r` (> 0), `lora_alpha` (or `alpha`, > 0, finite), `target_modules`.
 - Target modules (Llama-family): `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`
   (canonical `q/k/v/o/gate/up/down` also accepted). Unknown/ambiguous targets are rejected.
-- **Partial FFN is rejected** for the promoted Llama-family reference-model path: `gate_proj`, `up_proj`, and `down_proj` must be selected together (or FFN omitted). PEFT import/validation and reference-model attach both fail fast with a clear message (the reference model represents FFN LoRA as an atomic gate+up+down unit).
+- **Partial FFN is preserved by interop:** PEFT, canonical `.nva`, and GGUF import/export accept any combination of `gate_proj`/`up_proj`/`down_proj` (canonical `gate`/`up`/`down`), and PEFT adapters round-trip without requiring the full trio. The reference model represents FFN LoRA as an atomic gate+up+down unit, so `LlamaForCausalLM.AttachLora` and `LoraMergedModelExporter` (which uses the same attach path) reject partial FFN with a clear message. Partial-FFN adapters remain usable through paths that support per-projection targets (for example the Silk adapter loader), or by supplying the full trio when attaching to the reference model.
 - Tensor keys (Llama-family PEFT): `...layers.{L}.{self_attn|mlp}.{proj}.lora_{A|B}.weight`.
   Layers must be contiguous starting at 0; every selected target must be present per layer; extra/unmapped
   LoRA tensors are rejected (no silent partial load).
