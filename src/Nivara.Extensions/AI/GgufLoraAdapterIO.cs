@@ -125,7 +125,8 @@ public static class GgufLoraAdapterIO
         var tensors = ReadTensors(reader, container.TensorInfos, container.DataStart, source);
         var slots = BuildSlots(tensors, source);
 
-        var presentTargets = LoraTargetMapping.NormalizeCanonicalTargets(slots.Select(s => s.Target).ToArray());
+        var presentTargets = LoraTargetMapping.NormalizeCanonicalTargets(
+            slots.Select(s => s.Target).Distinct(StringComparer.Ordinal).ToArray());
         var rank = InferRank(slots, source);
         var importMetadata = BuildImportMetadata(container.Metadata);
 

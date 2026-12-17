@@ -9,6 +9,36 @@ namespace Nivara.Tests.AutoDiff;
 public class GgufLoraAdapterIOTests
 {
     [Test]
+    public void SaveLoad_MultiLayer_TargetsAreDistinct()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var nvaPath = Path.Combine(dir, "multi-layer.nva");
+            var slots = new List<LoraAdapterSlotData>
+            {
+                new(0, 0, "q", 4, 3, new float[] { 1, 2, 3, 4, 5, 6, 7, 8 }, new float[] { 1, 2, 3, 4, 5, 6 }),
+                new(1, 0, "v", 4, 3, new float[] { 2, 3, 4, 5, 6, 7, 8, 9 }, new float[] { 2, 3, 4, 5, 6, 7 }),
+                new(2, 1, "q", 4, 3, new float[] { 3, 4, 5, 6, 7, 8, 9, 10 }, new float[] { 3, 4, 5, 6, 7, 8 }),
+                new(3, 1, "v", 4, 3, new float[] { 4, 5, 6, 7, 8, 9, 10, 11 }, new float[] { 4, 5, 6, 7, 8, 9 }),
+            };
+            LoraAdapterIO.Save(nvaPath, "multi/model", 2, 4f, ["q", "v"], slots);
+            var artifact = LoraAdapterIO.Load(nvaPath);
+
+            var ggufPath = Path.Combine(dir, "multi-layer.gguf");
+            GgufLoraAdapterIO.Save(artifact, ggufPath);
+            var loaded = GgufLoraAdapterIO.Load(ggufPath);
+
+            Assert.That(loaded.Manifest.Targets, Is.EqualTo(new[] { "q", "v" }));
+            Assert.That(loaded.Slots.Count, Is.EqualTo(4));
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
+    [Test]
     public void SaveLoad_RoundTrip_PreservesSlotsAndMetadata()
     {
         var dir = MakeTempDir();
