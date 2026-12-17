@@ -115,18 +115,18 @@ public class SpaceOpsAIFunctionsTests
         AssertMinItems(nearest, "query", 1);
         AssertMinItems(nearest, "referencesFlat", 1);
         AssertMinItems(nearest, "referenceLabelIndices", 1);
-        AssertMinItems(nearest, "labels", 1);
+        AssertMinItems(nearest, "labels", 2);
 
         var membership = SpaceOpsAIFunctions.CreateMembershipTool().JsonSchema;
         AssertMinItems(membership, "candidate", 1);
-        AssertMinItems(membership, "membersFlat", 1);
+        AssertMinItems(membership, "membersFlat", 2);
         AssertMinimum(membership, "k", 0);
         AssertMinimum(membership, "quantile", 0);
         AssertMaximum(membership, "quantile", 1);
 
         var shift = SpaceOpsAIFunctions.CreatePopulationShiftTool().JsonSchema;
-        AssertMinItems(shift, "aFlat", 1);
-        AssertMinItems(shift, "bFlat", 1);
+        AssertMinItems(shift, "aFlat", 2);
+        AssertMinItems(shift, "bFlat", 2);
         AssertMinimum(shift, "dimensions", 1);
         AssertExclusiveMinimum(shift, "bandwidth", 0);
         AssertMinimum(shift, "permutations", 19);
@@ -137,19 +137,19 @@ public class SpaceOpsAIFunctionsTests
 
         var compare = SpaceOpsAIFunctions.CreateCompareChoiceLogitsTool().JsonSchema;
         AssertMinItems(compare, "baseOptions", 1);
-        AssertMinItems(compare, "baseLogitsFlat", 1);
+        AssertMinItems(compare, "baseLogitsFlat", 2);
         AssertMinItems(compare, "variantOptions", 1);
-        AssertMinItems(compare, "variantLogitsFlat", 1);
+        AssertMinItems(compare, "variantLogitsFlat", 2);
         AssertMinimum(compare, "rowCount", 1);
         AssertMinimum(compare, "atol", 0);
 
         var knn = SpaceOpsAIFunctions.CreateKnnOutlierScoresTool().JsonSchema;
-        AssertMinItems(knn, "vectorsFlat", 1);
+        AssertMinItems(knn, "vectorsFlat", 2);
         AssertMinimum(knn, "dimensions", 1);
         AssertMinimum(knn, "k", 1);
 
         var centroid = SpaceOpsAIFunctions.CreateLeaveOneOutCentroidDistancesTool().JsonSchema;
-        AssertMinItems(centroid, "vectorsFlat", 1);
+        AssertMinItems(centroid, "vectorsFlat", 2);
         AssertMinimum(centroid, "dimensions", 1);
     }
 

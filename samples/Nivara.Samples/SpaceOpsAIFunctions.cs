@@ -39,22 +39,26 @@ public static class SpaceOpsAIFunctions
     public sealed record KnnOutlierScoresResult(IReadOnlyList<double> Scores, string Semantics);
     public sealed record LeaveOneOutCentroidDistancesResult(IReadOnlyList<double> Distances, string Semantics);
 
-    static readonly AIFunctionFactoryOptions schemaOptions = new()
-    {
-        JsonSchemaCreateOptions = new AIJsonSchemaCreateOptions
-        {
-            TransformOptions = new AIJsonSchemaTransformOptions
-            {
-                TransformSchemaNode = static (context, node) =>
-                {
-                    if (context.PropertyName is { Length: > 0 } && node is JsonObject obj)
-                        ApplyParameterSchema(context.PropertyName, obj);
+    static readonly AIFunctionFactoryOptions defaultSchemaOptions = CreateSchemaOptions(kMinimum: 1);
+    static readonly AIFunctionFactoryOptions membershipSchemaOptions = CreateSchemaOptions(kMinimum: 0);
 
-                    return node;
+    static AIFunctionFactoryOptions CreateSchemaOptions(int kMinimum) =>
+        new()
+        {
+            JsonSchemaCreateOptions = new AIJsonSchemaCreateOptions
+            {
+                TransformOptions = new AIJsonSchemaTransformOptions
+                {
+                    TransformSchemaNode = (context, node) =>
+                    {
+                        if (context.PropertyName is { Length: > 0 } && node is JsonObject obj)
+                            ApplyParameterSchema(context.PropertyName, obj, kMinimum);
+
+                        return node;
+                    }
                 }
             }
-        }
-    };
+        };
 
     public static AIFunction CreateNearestReferenceTool() =>
         AIFunctionFactory.Create(
@@ -82,7 +86,7 @@ public static class SpaceOpsAIFunctions
             {
                 Name = NearestReferenceToolName,
                 Description = NearestReferenceDescription,
-                JsonSchemaCreateOptions = schemaOptions.JsonSchemaCreateOptions
+                JsonSchemaCreateOptions = defaultSchemaOptions.JsonSchemaCreateOptions
             });
 
     public static AIFunction CreateMembershipTool() =>
@@ -105,7 +109,7 @@ public static class SpaceOpsAIFunctions
             {
                 Name = MembershipToolName,
                 Description = MembershipDescription,
-                JsonSchemaCreateOptions = schemaOptions.JsonSchemaCreateOptions
+                JsonSchemaCreateOptions = membershipSchemaOptions.JsonSchemaCreateOptions
             });
 
     public static AIFunction CreatePopulationShiftTool() =>
@@ -141,7 +145,7 @@ public static class SpaceOpsAIFunctions
             {
                 Name = PopulationShiftToolName,
                 Description = PopulationShiftDescription,
-                JsonSchemaCreateOptions = schemaOptions.JsonSchemaCreateOptions
+                JsonSchemaCreateOptions = defaultSchemaOptions.JsonSchemaCreateOptions
             });
 
     public static AIFunction CreateCompareChoiceLogitsTool() =>
@@ -170,7 +174,7 @@ public static class SpaceOpsAIFunctions
             {
                 Name = CompareChoiceLogitsToolName,
                 Description = CompareChoiceLogitsDescription,
-                JsonSchemaCreateOptions = schemaOptions.JsonSchemaCreateOptions
+                JsonSchemaCreateOptions = defaultSchemaOptions.JsonSchemaCreateOptions
             });
 
     public static AIFunction CreateKnnOutlierScoresTool() =>
@@ -188,7 +192,7 @@ public static class SpaceOpsAIFunctions
             {
                 Name = KnnOutlierScoresToolName,
                 Description = KnnOutlierScoresDescription,
-                JsonSchemaCreateOptions = schemaOptions.JsonSchemaCreateOptions
+                JsonSchemaCreateOptions = defaultSchemaOptions.JsonSchemaCreateOptions
             });
 
     public static AIFunction CreateLeaveOneOutCentroidDistancesTool() =>
@@ -204,7 +208,7 @@ public static class SpaceOpsAIFunctions
             {
                 Name = LeaveOneOutCentroidDistancesToolName,
                 Description = LeaveOneOutCentroidDistancesDescription,
-                JsonSchemaCreateOptions = schemaOptions.JsonSchemaCreateOptions
+                JsonSchemaCreateOptions = defaultSchemaOptions.JsonSchemaCreateOptions
             });
 
     public static IReadOnlyList<AIFunction> CreateAll() =>
@@ -217,7 +221,7 @@ public static class SpaceOpsAIFunctions
         CreateLeaveOneOutCentroidDistancesTool()
     ];
 
-    static void ApplyParameterSchema(string name, JsonObject obj)
+    static void ApplyParameterSchema(string name, JsonObject obj, int kMinimum)
     {
         switch (name)
         {
@@ -226,18 +230,28 @@ public static class SpaceOpsAIFunctions
                 break;
             case "query":
             case "candidate":
+            case "referenceLabelIndices":
             case "referencesFlat":
+            case "baseOptions":
+            case "variantOptions":
+                // Runtime requires these to be non-empty; some allow length 1 (single reference/option).
+                obj["minItems"] = 1;
+                break;
+            case "labels":
+                // SpaceOps.NearestReference requires at least two labels.
+                obj["minItems"] = 2;
+                break;
             case "membersFlat":
             case "aFlat":
             case "bFlat":
             case "vectorsFlat":
-            case "referenceLabelIndices":
-            case "labels":
-            case "baseOptions":
+                // Runtime requires at least two rows and dimension >= 1, so flat length is >= 2.
+                obj["minItems"] = 2;
+                break;
             case "baseLogitsFlat":
-            case "variantOptions":
             case "variantLogitsFlat":
-                obj["minItems"] = 1;
+                // Runtime requires rowCount >= 1 and width >= 2 (at least one option plus implicit none).
+                obj["minItems"] = 2;
                 break;
             case "dimensions":
             case "rowCount":
@@ -248,13 +262,8 @@ public static class SpaceOpsAIFunctions
                 obj["minimum"] = 2;
                 break;
             case "k":
-                // Membership k defaults to 0 (auto = min(10, memberCount - 1)); outlier k defaults to 5 and must be >= 1.
-                obj["minimum"] = obj.TryGetPropertyValue("default", out var defaultValue)
-                    && defaultValue is JsonValue value
-                    && value.TryGetValue<int>(out var kDefault)
-                    && kDefault == 0
-                    ? 0
-                    : 1;
+                // Membership: 0 means auto (min(10, memberCount - 1)). Outlier: 1 <= k < rowCount.
+                obj["minimum"] = kMinimum;
                 break;
             case "permutations":
                 obj["minimum"] = 19;
@@ -310,3 +319,4 @@ public static class SpaceOpsAIFunctions
         return result;
     }
 }
+
