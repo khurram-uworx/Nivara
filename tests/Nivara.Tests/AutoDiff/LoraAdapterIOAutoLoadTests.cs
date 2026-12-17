@@ -192,6 +192,68 @@ public class LoraAdapterIOAutoLoadTests
         finally { TryDelete(dir); }
     }
 
+    [Test]
+    public void Validate_TargetDeclaredButMissingSlot_Throws()
+    {
+        var artifact = new LoraAdapterArtifact(
+            new LoraAdapterBundle
+            {
+                Format = LoraAdapterIO.FormatName,
+                Kind = LoraAdapterIO.Kind,
+                Version = LoraAdapterIO.Version,
+                BaseModelId = "base/model",
+                Rank = 2,
+                Alpha = 4f,
+                Targets = ["q", "v"],
+                Slots =
+                [
+                    new LoraAdapterSlot
+                    {
+                        Index = 0,
+                        Layer = 0,
+                        Target = "q",
+                        InFeatures = 4,
+                        OutFeatures = 3,
+                        A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2], Block = new LoraAdapterBlockRef { Offset = 0, Length = 32, Encoding = "raw", Compression = "none", Checksum = "00000000" } },
+                        B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3], Block = new LoraAdapterBlockRef { Offset = 32, Length = 24, Encoding = "raw", Compression = "none", Checksum = "00000000" } }
+                    }
+                ]
+            },
+            [new LoraAdapterSlotData(0, 0, "q", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6])]);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => LoraAdapterIO.Validate(artifact));
+
+        Assert.That(ex!.Message, Does.Contain("Missing slot").IgnoreCase);
+        Assert.That(ex.Message, Does.Contain("layer 0"));
+        Assert.That(ex.Message, Does.Contain("v"));
+    }
+
+    [Test]
+    public void Save_TargetDeclaredButMissingSlot_Throws()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "adapter.nva");
+            var ex = Assert.Throws<InvalidOperationException>(() => LoraAdapterIO.Save(
+                path,
+                baseModelId: "base/model",
+                rank: 2,
+                alpha: 4f,
+                targets: ["q", "v"],
+                slots:
+                [
+                    new LoraAdapterSlotData(0, 0, "q", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6])
+                ]));
+
+            Assert.That(ex!.Message, Does.Contain("Missing slot").IgnoreCase);
+            Assert.That(ex.Message, Does.Contain("layer 0"));
+            Assert.That(ex.Message, Does.Contain("v"));
+            Assert.That(File.Exists(path), Is.False);
+        }
+        finally { TryDelete(dir); }
+    }
+
     static void SaveMinimalCanonicalArtifact(string path)
     {
         LoraAdapterIO.Save(

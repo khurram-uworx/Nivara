@@ -86,6 +86,8 @@ public static class LoraAdapterIO
             });
         }
 
+        ValidateSlotCoverage(normalizedTargets, slots.Select(s => (s.Layer, s.Target)), source: null);
+
         var manifest = new LoraAdapterBundle
         {
             Format = FormatName,
@@ -393,6 +395,8 @@ public static class LoraAdapterIO
                 throw NivaraArtifactFormat.Corrupt(source, $"Adapter slot {i} is null.");
             ValidateSlotManifest(manifest.Slots[i], i, manifest.Rank, source);
         }
+
+        ValidateSlotCoverage(targets, manifest.Slots.Select(s => (s.Layer, Target: s.Target ?? string.Empty)), source);
     }
 
     static void ValidateHeader(string baseModelId, int rank, float alpha, IReadOnlyList<string> targets, int slotCount, string? source)
@@ -423,6 +427,37 @@ public static class LoraAdapterIO
 
         ValidateTensorEntry(slot.A, i, "a", slot.InFeatures, rank, source);
         ValidateTensorEntry(slot.B, i, "b", rank, slot.OutFeatures, source);
+    }
+
+    static void ValidateSlotCoverage(IReadOnlyList<string> normalizedTargets, IEnumerable<(int Layer, string Target)> slots, string? source)
+    {
+        var targetSet = new HashSet<string>(normalizedTargets, StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<(int Layer, string Target)>();
+        var layers = new SortedSet<int>();
+        foreach (var (layer, rawTarget) in slots)
+        {
+            var target = NormalizeTargets([rawTarget]).Single();
+            if (!targetSet.Contains(target))
+                throw NivaraArtifactFormat.Corrupt(source, $"Adapter slot target '{target}' is not declared in manifest targets [{string.Join(", ", normalizedTargets)}].");
+            if (!seen.Add((layer, target)))
+                throw NivaraArtifactFormat.Corrupt(source, $"Duplicate adapter slot for layer {layer} target '{target}'.");
+            layers.Add(layer);
+        }
+
+        if (layers.Count == 0)
+            throw NivaraArtifactFormat.Corrupt(source, "LoRA adapter slots are missing.");
+
+        if (layers.Min != 0 || layers.Max != layers.Count - 1)
+            throw NivaraArtifactFormat.Corrupt(source, $"LoRA adapter slots must form contiguous layer indices starting at 0. Found [{string.Join(", ", layers)}].");
+
+        foreach (var layer in layers)
+        {
+            foreach (var target in normalizedTargets)
+            {
+                if (!seen.Contains((layer, target)))
+                    throw NivaraArtifactFormat.Corrupt(source, $"LoRA adapter is missing slot for layer {layer} target '{target}'. Every declared target must have a slot in every layer.");
+            }
+        }
     }
 
     static void ValidateTensorEntry(LoraAdapterTensorEntry? entry, int slotIndex, string name, int expectedRows, int expectedCols, string? source)

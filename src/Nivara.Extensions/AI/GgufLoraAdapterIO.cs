@@ -510,14 +510,32 @@ public static class GgufLoraAdapterIO
         if (artifact.Slots.Count == 0)
             throw new InvalidOperationException("Cannot export an empty LoRA adapter to GGUF.");
 
+        var targets = LoraAdapterIO.NormalizeTargets(artifact.Manifest.Targets ?? []);
         var seen = new HashSet<(int Layer, string Target)>();
         foreach (var slot in artifact.Slots)
         {
             if (string.IsNullOrWhiteSpace(slot.Target))
                 throw new InvalidOperationException($"Adapter slot {slot.Index} is missing target.");
-            if (!seen.Add((slot.Layer, slot.Target)))
+            var target = LoraAdapterIO.NormalizeTargets([slot.Target]).Single();
+            if (!targets.Contains(target, StringComparer.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"Adapter slot {slot.Index} target '{slot.Target}' is not declared in manifest targets.");
+            if (!seen.Add((slot.Layer, target)))
                 throw new InvalidOperationException($"Duplicate adapter slot for layer {slot.Layer} target '{slot.Target}'.");
             _ = ToGgufBaseName(slot.Layer, slot.Target); // validates supported target
+        }
+
+        var layers = seen.Select(x => x.Layer).Distinct().OrderBy(x => x).ToArray();
+        if (layers.Length == 0 || layers[0] != 0 || layers[^1] != layers.Length - 1)
+            throw new InvalidOperationException($"GGUF LoRA export requires contiguous layer indices starting at 0. Found [{string.Join(", ", layers)}].");
+
+        foreach (var layer in layers)
+        {
+            foreach (var target in targets)
+            {
+                if (!seen.Contains((layer, target)))
+                    throw new InvalidOperationException(
+                        $"GGUF LoRA export requires a slot for every declared target in every layer. Missing slot for layer {layer} target '{target}'.");
+            }
         }
     }
 

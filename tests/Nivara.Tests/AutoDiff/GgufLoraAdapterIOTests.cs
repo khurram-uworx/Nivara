@@ -513,6 +513,51 @@ public class GgufLoraAdapterIOTests
     }
 
     [Test]
+    public void Save_TargetDeclaredButMissingSlot_Throws()
+    {
+        var artifact = new LoraAdapterArtifact(
+            new LoraAdapterBundle
+            {
+                Format = LoraAdapterIO.FormatName,
+                Kind = LoraAdapterIO.Kind,
+                Version = LoraAdapterIO.Version,
+                BaseModelId = "m",
+                Rank = 2,
+                Alpha = 4f,
+                Targets = ["q", "v"],
+                Slots =
+                [
+                    new LoraAdapterSlot
+                    {
+                        Index = 0,
+                        Layer = 0,
+                        Target = "q",
+                        InFeatures = 4,
+                        OutFeatures = 3,
+                        A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2], Block = new LoraAdapterBlockRef { Offset = 0, Length = 32, Encoding = "raw", Compression = "none", Checksum = "00000000" } },
+                        B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3], Block = new LoraAdapterBlockRef { Offset = 32, Length = 24, Encoding = "raw", Compression = "none", Checksum = "00000000" } }
+                    }
+                ]
+            },
+            [new LoraAdapterSlotData(0, 0, "q", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6])]);
+
+        var dir = MakeTempDir();
+        try
+        {
+            var ex = Assert.Throws<InvalidOperationException>(() => GgufLoraAdapterIO.Save(artifact, Path.Combine(dir, "x.gguf")));
+
+            Assert.That(ex!.Message, Does.Contain("Missing slot").IgnoreCase);
+            Assert.That(ex.Message, Does.Contain("layer 0"));
+            Assert.That(ex.Message, Does.Contain("v"));
+            Assert.That(File.Exists(Path.Combine(dir, "x.gguf")), Is.False);
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
+    [Test]
     public void Save_Q8_0_Fp16BlockScaleUnderflow_WarnsAndZeroesAffectedBlocks()
     {
         var dir = MakeTempDir();
@@ -916,3 +961,4 @@ public class GgufLoraAdapterIOTests
         try { if (Directory.Exists(path)) Directory.Delete(path, recursive: true); } catch { }
     }
 }
+
