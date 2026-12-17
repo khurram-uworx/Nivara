@@ -19,7 +19,9 @@ public class SpaceOpsAIFunctionsTests
             SpaceOpsAIFunctions.NearestReferenceToolName,
             SpaceOpsAIFunctions.MembershipToolName,
             SpaceOpsAIFunctions.PopulationShiftToolName,
-            SpaceOpsAIFunctions.CompareChoiceLogitsToolName
+            SpaceOpsAIFunctions.CompareChoiceLogitsToolName,
+            SpaceOpsAIFunctions.KnnOutlierScoresToolName,
+            SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesToolName
         }));
 
         foreach (var tool in tools)
@@ -30,6 +32,12 @@ public class SpaceOpsAIFunctionsTests
 
         var shiftTool = tools.Single(t => t.Name == SpaceOpsAIFunctions.PopulationShiftToolName);
         Assert.That(shiftTool.Description, Does.Contain("p-value is not P(shifted)"));
+
+        var knnTool = tools.Single(t => t.Name == SpaceOpsAIFunctions.KnnOutlierScoresToolName);
+        Assert.That(knnTool.Description, Does.Contain("larger means more isolated"));
+
+        var centroidTool = tools.Single(t => t.Name == SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesToolName);
+        Assert.That(centroidTool.Description, Does.Contain("leave-one-out centroid"));
     }
 
     [Test]
@@ -81,6 +89,22 @@ public class SpaceOpsAIFunctionsTests
         {
             "baseOptions", "baseLogitsFlat", "variantOptions", "variantLogitsFlat", "rowCount"
         }));
+
+        var knn = SpaceOpsAIFunctions.CreateKnnOutlierScoresTool();
+        var knnSchema = knn.JsonSchema;
+        AssertPropertyType(knnSchema, "vectorsFlat", "array", "number");
+        AssertPropertyType(knnSchema, "dimensions", "integer", null);
+        AssertPropertyType(knnSchema, "k", "integer", null);
+        Assert.That(RequiredParameters(knnSchema), Is.EquivalentTo(new[] { "vectorsFlat", "dimensions" }));
+        Assert.That(knnSchema.GetProperty("properties").TryGetProperty("cancellationToken", out _), Is.False);
+
+        var centroid = SpaceOpsAIFunctions.CreateLeaveOneOutCentroidDistancesTool();
+        var centroidSchema = centroid.JsonSchema;
+        AssertPropertyType(centroidSchema, "vectorsFlat", "array", "number");
+        AssertPropertyType(centroidSchema, "dimensions", "integer", null);
+        Assert.That(RequiredParameters(centroidSchema), Is.EquivalentTo(new[] { "vectorsFlat", "dimensions" }));
+        Assert.That(centroidSchema.GetProperty("properties").TryGetProperty("cancellationToken", out _), Is.False);
+        Assert.That(centroidSchema.GetProperty("properties").TryGetProperty("k", out _), Is.False);
     }
 
     [Test]
@@ -351,6 +375,140 @@ public class SpaceOpsAIFunctionsTests
             rowCount = 0
         });
         Assert.That(zeroRows.Message, Does.Contain("At least one state row"));
+    }
+
+    [Test]
+    public async Task KnnOutlierScoresTool_Invoke_MatchesSpaceOpsAndPreservesOrder()
+    {
+        float[] vectorsFlat = [0f, 1f, 2f, 10f];
+        var vectors = Rows(vectorsFlat, 1);
+        var expected = SpaceOps.KnnOutlierScores(vectors, k: 2);
+
+        var json = await InvokeJsonAsync(
+            SpaceOpsAIFunctions.CreateKnnOutlierScoresTool(),
+            new { vectorsFlat, dimensions = 1, k = 2 });
+
+        Assert.That(json.ValueKind, Is.EqualTo(JsonValueKind.Array));
+        Assert.That(json.GetArrayLength(), Is.EqualTo(expected.Count));
+        for (int i = 0; i < expected.Count; i++)
+            Assert.That(json[i].GetDouble(), Is.EqualTo(expected[i]).Within(1e-12), $"index {i}");
+    }
+
+    [Test]
+    public async Task KnnOutlierScoresTool_DefaultK_MatchesSpaceOps()
+    {
+        float[] vectorsFlat = [0f, 0f, 1f, 0f, 0f, 1f, 5f, 5f, 5.1f, 5f, 4.9f, 5f];
+        var vectors = Rows(vectorsFlat, 2);
+        var expected = SpaceOps.KnnOutlierScores(vectors);
+
+        var json = await InvokeJsonAsync(
+            SpaceOpsAIFunctions.CreateKnnOutlierScoresTool(),
+            new { vectorsFlat, dimensions = 2 });
+
+        Assert.That(json.GetArrayLength(), Is.EqualTo(expected.Count));
+        for (int i = 0; i < expected.Count; i++)
+            Assert.That(json[i].GetDouble(), Is.EqualTo(expected[i]).Within(1e-12), $"index {i}");
+    }
+
+    [Test]
+    public async Task LeaveOneOutCentroidDistancesTool_Invoke_MatchesSpaceOpsAndPreservesOrder()
+    {
+        float[] vectorsFlat = [0f, 0f, 2f, 0f, 0f, 2f];
+        var vectors = Rows(vectorsFlat, 2);
+        var expected = SpaceOps.LeaveOneOutCentroidDistances(vectors);
+
+        var json = await InvokeJsonAsync(
+            SpaceOpsAIFunctions.CreateLeaveOneOutCentroidDistancesTool(),
+            new { vectorsFlat, dimensions = 2 });
+
+        Assert.That(json.ValueKind, Is.EqualTo(JsonValueKind.Array));
+        Assert.That(json.GetArrayLength(), Is.EqualTo(expected.Count));
+        for (int i = 0; i < expected.Count; i++)
+            Assert.That(json[i].GetDouble(), Is.EqualTo(expected[i]).Within(1e-12), $"index {i}");
+    }
+
+    [Test]
+    public async Task KnnOutlierScoresTool_InvalidInputs_ThrowClearErrors()
+    {
+        var tool = SpaceOpsAIFunctions.CreateKnnOutlierScoresTool();
+
+        var nullFlat = await AssertThrowsToolAsync<ArgumentNullException>(tool, new
+        {
+            vectorsFlat = (float[]?)null,
+            dimensions = 2
+        });
+        Assert.That(nullFlat.ParamName, Is.EqualTo("vectorsFlat"));
+
+        var badDimensions = await AssertThrowsToolAsync<ArgumentOutOfRangeException>(tool, new
+        {
+            vectorsFlat = new[] { 1f, 0f },
+            dimensions = 0
+        });
+        Assert.That(badDimensions.ParamName, Is.EqualTo("dimensions"));
+
+        var ragged = await AssertThrowsToolAsync<ArgumentException>(tool, new
+        {
+            vectorsFlat = new[] { 1f, 0f, 0f },
+            dimensions = 2
+        });
+        Assert.That(ragged.Message, Does.Contain("not a multiple of vector dimension 2"));
+
+        var tooFewRows = await AssertThrowsToolAsync<ArgumentException>(tool, new
+        {
+            vectorsFlat = new[] { 1f, 0f },
+            dimensions = 2
+        });
+        Assert.That(tooFewRows.Message, Does.Contain("at least two rows"));
+
+        var badKLow = await AssertThrowsToolAsync<ArgumentOutOfRangeException>(tool, new
+        {
+            vectorsFlat = new[] { 1f, 0f, 0f, 1f, 1f, 1f },
+            dimensions = 2,
+            k = 0
+        });
+        Assert.That(badKLow.ParamName, Is.EqualTo("k"));
+
+        var badKHigh = await AssertThrowsToolAsync<ArgumentOutOfRangeException>(tool, new
+        {
+            vectorsFlat = new[] { 1f, 0f, 0f, 1f, 1f, 1f },
+            dimensions = 2,
+            k = 3
+        });
+        Assert.That(badKHigh.ParamName, Is.EqualTo("k"));
+    }
+
+    [Test]
+    public async Task LeaveOneOutCentroidDistancesTool_InvalidInputs_ThrowClearErrors()
+    {
+        var tool = SpaceOpsAIFunctions.CreateLeaveOneOutCentroidDistancesTool();
+
+        var nullFlat = await AssertThrowsToolAsync<ArgumentNullException>(tool, new
+        {
+            vectorsFlat = (float[]?)null,
+            dimensions = 2
+        });
+        Assert.That(nullFlat.ParamName, Is.EqualTo("vectorsFlat"));
+
+        var badDimensions = await AssertThrowsToolAsync<ArgumentOutOfRangeException>(tool, new
+        {
+            vectorsFlat = new[] { 1f, 0f },
+            dimensions = 0
+        });
+        Assert.That(badDimensions.ParamName, Is.EqualTo("dimensions"));
+
+        var ragged = await AssertThrowsToolAsync<ArgumentException>(tool, new
+        {
+            vectorsFlat = new[] { 1f, 0f, 0f },
+            dimensions = 2
+        });
+        Assert.That(ragged.Message, Does.Contain("not a multiple of vector dimension 2"));
+
+        var tooFewRows = await AssertThrowsToolAsync<ArgumentException>(tool, new
+        {
+            vectorsFlat = new[] { 1f, 0f },
+            dimensions = 2
+        });
+        Assert.That(tooFewRows.Message, Does.Contain("at least two rows"));
     }
 
     [Test]
