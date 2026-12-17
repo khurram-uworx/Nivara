@@ -9,28 +9,193 @@ namespace Nivara.Tests.AutoDiff;
 public sealed class LoraMergedModelExporterTests
 {
     [Test]
-    public void SaveMergedSafeTensors_MergesAdapterAndWritesReadableSafeTensors()
+    public void SaveMergedSafeTensors_Qv_ExportsExactMergedWeights()
     {
         using var ws = new TempWorkspace();
-        using var model = new LlamaForCausalLM<float>(vocabSize: 8, hiddenSize: 4, numHiddenLayers: 1, numHeads: 2, numKeyValueHeads: 2, intermediateSize: 6, maxPositionEmbeddings: 8);
-        var template = CreateTemplate<float>(vocab: 8, hidden: 4, intermediate: 6, layers: 1);
-        var before = model.ExportToTensorDict(CloneTemplate(template));
-
-        var artifact = CreateAdapter(ws.PathOf("adapter.nva"));
-
+        var baseTensors = LoraMergeTestKit.CreateBaseTensors<float>();
+        var artifact = LoraMergeTestKit.CreateArtifact(ws.PathOf("adapter.nva"), ["q", "v"]);
+        using var model = LoraMergeTestKit.LoadModel<float, float>(baseTensors);
         var outPath = ws.PathOf("merged.safetensors");
-        LoraMergedModelExporter.SaveMergedSafeTensors(model, artifact, template, outPath,
+
+        LoraMergedModelExporter.SaveMergedSafeTensors(model, artifact, baseTensors, outPath,
             expectedBaseModelId: "test/base", expectedTargets: ["q", "v"]);
 
-        Assert.That(File.Exists(outPath), Is.True);
+        var loaded = SafeTensorsReader.Read<float>(outPath);
+        Assert.That(loaded.Keys, Is.EquivalentTo(baseTensors.Keys));
+
+        var mergedKeys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var slot in artifact.Slots)
+        {
+            string key = LoraMergeTestKit.WeightKey(slot.Layer, slot.Target);
+            mergedKeys.Add(key);
+            var expected = LoraMergeTestKit.ExpectedMergedWeight(
+                baseTensors[key].Data, slot.OutFeatures, slot.InFeatures, slot.A, slot.B);
+            LoraMergeTestKit.AssertWeightsClose(loaded[key].Data, expected, 0f,
+                $"{key} must equal W_base + (alpha/rank) * A @ B");
+            Assert.That(loaded[key].Data, Is.Not.EqualTo(baseTensors[key].Data), $"{key} must change.");
+        }
+
+        foreach (var (key, value) in baseTensors)
+        {
+            if (mergedKeys.Contains(key)) continue;
+            Assert.That(loaded[key].Data, Is.EqualTo(value.Data), $"{key} must be unchanged.");
+        }
+    }
+
+    [Test]
+    public void SaveMergedSafeTensors_Qv_ExportedModelLogitsMatchAdaptedModel()
+    {
+        using var ws = new TempWorkspace();
+        var baseTensors = LoraMergeTestKit.CreateBaseTensors<float>();
+        var artifact = LoraMergeTestKit.CreateArtifact(ws.PathOf("adapter.nva"), ["q", "v"]);
+
+        using var adapted = LoraMergeTestKit.LoadModel<float, float>(baseTensors);
+        var adapters = adapted.AttachLora(["q", "v"], LoraMergeTestKit.Rank, LoraMergeTestKit.Alpha);
+        LoraCpuApplier.Apply(adapters, artifact);
+        var expected = adapted.Forward(LoraMergeTestKit.Prompt);
+
+        using var exportModel = LoraMergeTestKit.LoadModel<float, float>(baseTensors);
+        var outPath = ws.PathOf("merged.safetensors");
+        LoraMergedModelExporter.SaveMergedSafeTensors(exportModel, artifact, baseTensors, outPath,
+            expectedBaseModelId: "test/base", expectedTargets: ["q", "v"]);
+
+        var loadedTensors = SafeTensorsLoader.Read<float>(outPath);
+        using var loaded = LoraMergeTestKit.LoadModel<float, float>(loadedTensors);
+        var actual = loaded.Forward(LoraMergeTestKit.Prompt);
+
+        LoraMergeTestKit.AssertLogitsClose(expected, actual, absTolerance: 1e-6f, relTolerance: 1e-6f,
+            "exported merged model logits must match the adapted-unmerged model");
+    }
+
+    [Test]
+    public void SaveMergedSafeTensors_Ffn_ExportsExactMergedWeightsAndLogitParity()
+    {
+        using var ws = new TempWorkspace();
+        var baseTensors = LoraMergeTestKit.CreateBaseTensors<float>();
+        var targets = new[] { "gate", "up", "down" };
+        var artifact = LoraMergeTestKit.CreateArtifact(ws.PathOf("adapter.nva"), targets);
+
+        using var adapted = LoraMergeTestKit.LoadModel<float, float>(baseTensors);
+        var adapters = adapted.AttachLora(targets, LoraMergeTestKit.Rank, LoraMergeTestKit.Alpha);
+        LoraCpuApplier.Apply(adapters, artifact);
+        var expected = adapted.Forward(LoraMergeTestKit.Prompt);
+
+        using var exportModel = LoraMergeTestKit.LoadModel<float, float>(baseTensors);
+        var outPath = ws.PathOf("merged.safetensors");
+        LoraMergedModelExporter.SaveMergedSafeTensors(exportModel, artifact, baseTensors, outPath,
+            expectedBaseModelId: "test/base", expectedTargets: targets);
 
         var loaded = SafeTensorsReader.Read<float>(outPath);
-        Assert.That(loaded.Keys, Is.EquivalentTo(template.Keys));
-        Assert.That(loaded["model.layers.0.self_attn.q_proj.weight"].Shape, Is.EqualTo(new[] { 4, 4 }));
+        var mergedKeys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var slot in artifact.Slots)
+        {
+            string key = LoraMergeTestKit.WeightKey(slot.Layer, slot.Target);
+            mergedKeys.Add(key);
+            var expectedWeight = LoraMergeTestKit.ExpectedMergedWeight(
+                baseTensors[key].Data, slot.OutFeatures, slot.InFeatures, slot.A, slot.B);
+            LoraMergeTestKit.AssertWeightsClose(loaded[key].Data, expectedWeight, 0f,
+                $"{key} must equal W_base + (alpha/rank) * A @ B");
+        }
 
-        Assert.That(loaded["model.layers.0.self_attn.q_proj.weight"].Data, Is.Not.EqualTo(before["model.layers.0.self_attn.q_proj.weight"].Data));
-        Assert.That(loaded["model.layers.0.self_attn.v_proj.weight"].Data, Is.Not.EqualTo(before["model.layers.0.self_attn.v_proj.weight"].Data));
-        Assert.That(loaded["model.layers.0.self_attn.k_proj.weight"].Data, Is.EqualTo(before["model.layers.0.self_attn.k_proj.weight"].Data));
+        foreach (var (key, value) in baseTensors)
+        {
+            if (mergedKeys.Contains(key)) continue;
+            Assert.That(loaded[key].Data, Is.EqualTo(value.Data), $"{key} must be unchanged.");
+        }
+
+        using var reloaded = LoraMergeTestKit.LoadModel<float, float>(loaded);
+        var actual = reloaded.Forward(LoraMergeTestKit.Prompt);
+        LoraMergeTestKit.AssertLogitsClose(expected, actual, absTolerance: 1e-6f, relTolerance: 1e-6f,
+            "exported FFN-merged model logits must match the adapted-unmerged model");
+    }
+
+    [Test]
+    public void SaveMergedSafeTensors_PathOverload_NivaraArtifact_RoutesThroughLoadAuto()
+    {
+        using var ws = new TempWorkspace();
+        var baseTensors = LoraMergeTestKit.CreateBaseTensors<float>();
+        var adapterPath = ws.PathOf("adapter.nva");
+        var artifact = LoraMergeTestKit.CreateArtifact(adapterPath, ["q", "v"]);
+        using var model = LoraMergeTestKit.LoadModel<float, float>(baseTensors);
+        var outPath = ws.PathOf("merged.safetensors");
+
+        LoraMergedModelExporter.SaveMergedSafeTensors(model, adapterPath, baseTensors, outPath,
+            expectedBaseModelId: "test/base", expectedTargets: ["q", "v"]);
+
+        var loaded = SafeTensorsReader.Read<float>(outPath);
+        foreach (var slot in artifact.Slots)
+        {
+            string key = LoraMergeTestKit.WeightKey(slot.Layer, slot.Target);
+            var expected = LoraMergeTestKit.ExpectedMergedWeight(
+                baseTensors[key].Data, slot.OutFeatures, slot.InFeatures, slot.A, slot.B);
+            LoraMergeTestKit.AssertWeightsClose(loaded[key].Data, expected, 0f,
+                $"{key} must match the artifact-overload merge");
+        }
+    }
+
+    [Test]
+    public void SaveMergedSafeTensors_PathOverload_PeftDirectory_RoutesThroughLoadAuto()
+    {
+        using var ws = new TempWorkspace();
+        var baseTensors = LoraMergeTestKit.CreateBaseTensors<float>();
+        var artifact = LoraMergeTestKit.CreateArtifact(ws.PathOf("adapter.nva"), ["q", "v"]);
+        var peftDirectory = ws.PathOf("peft-adapter");
+        PeftLoraAdapterIO.Save(artifact, peftDirectory, PeftLoraWeightDType.Float32);
+
+        using var adapted = LoraMergeTestKit.LoadModel<float, float>(baseTensors);
+        var adapters = adapted.AttachLora(["q", "v"], LoraMergeTestKit.Rank, LoraMergeTestKit.Alpha);
+        LoraCpuApplier.Apply(adapters, artifact);
+        var expected = adapted.Forward(LoraMergeTestKit.Prompt);
+
+        using var exportModel = LoraMergeTestKit.LoadModel<float, float>(baseTensors);
+        var outPath = ws.PathOf("merged.safetensors");
+        LoraMergedModelExporter.SaveMergedSafeTensors(exportModel, peftDirectory, baseTensors, outPath,
+            expectedBaseModelId: "test/base", expectedTargets: ["q", "v"]);
+
+        var loadedTensors = SafeTensorsLoader.Read<float>(outPath);
+        using var reloaded = LoraMergeTestKit.LoadModel<float, float>(loadedTensors);
+        var actual = reloaded.Forward(LoraMergeTestKit.Prompt);
+
+        LoraMergeTestKit.AssertLogitsClose(expected, actual, absTolerance: 1e-6f, relTolerance: 1e-6f,
+            "a PEFT-directory adapter must merge to the same model as the canonical artifact");
+    }
+
+    [Test]
+    public void SaveMergedSafeTensors_HalfWeights_MergedLogitsMatchAdaptedModel()
+    {
+        using var ws = new TempWorkspace();
+        var baseTensors = LoraMergeTestKit.CreateBaseTensors<Half>();
+        var artifact = LoraMergeTestKit.CreateArtifact(ws.PathOf("adapter.nva"), ["q", "v"]);
+
+        using var adapted = LoraMergeTestKit.LoadModel<float, Half>(baseTensors);
+        var adapters = adapted.AttachLora(["q", "v"], LoraMergeTestKit.Rank, LoraMergeTestKit.Alpha);
+        LoraCpuApplier.Apply(adapters, artifact);
+        var expected = adapted.Forward(LoraMergeTestKit.Prompt);
+
+        using var exportModel = LoraMergeTestKit.LoadModel<float, Half>(baseTensors);
+        var outPath = ws.PathOf("merged.safetensors");
+        LoraMergedModelExporter.SaveMergedSafeTensors(exportModel, artifact, baseTensors, outPath,
+            expectedBaseModelId: "test/base", expectedTargets: ["q", "v"]);
+
+        Assert.That(SafeTensorsLoader.ReadDtypes(outPath).Values, Has.All.EqualTo("F16"));
+
+        var loadedTensors = SafeTensorsLoader.Read<Half>(outPath);
+        using var reloaded = LoraMergeTestKit.LoadModel<float, Half>(loadedTensors);
+        var actual = reloaded.Forward(LoraMergeTestKit.Prompt);
+
+        // Half stores the merged weight, so the delta and the sum are each rounded to F16.
+        // The bound is well above that storage noise and still catches a wrong scale or transpose.
+        LoraMergeTestKit.AssertLogitsClose(expected, actual, absTolerance: 2e-4f, relTolerance: 1e-5f,
+            "Half-storage merged model logits must match the adapted-unmerged model");
+
+        foreach (var slot in artifact.Slots)
+        {
+            string key = LoraMergeTestKit.WeightKey(slot.Layer, slot.Target);
+            var expectedWeight = LoraMergeTestKit.ExpectedMergedWeight(
+                LoraMergeTestKit.ToFloat(baseTensors[key].Data), slot.OutFeatures, slot.InFeatures, slot.A, slot.B);
+            LoraMergeTestKit.AssertWeightsClose(loadedTensors[key].Data, expectedWeight, 1e-4f,
+                $"{key} must match W_base + (alpha/rank) * A @ B within Half storage rounding");
+        }
     }
 
     [Test]

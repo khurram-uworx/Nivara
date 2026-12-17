@@ -130,6 +130,11 @@ internal static class LoraMergeTestKit
         _ => throw new ArgumentOutOfRangeException(nameof(target), target, "Unknown LoRA target."),
     };
 
+    public static string WeightKey(int layer, string target)
+        => target is "gate" or "up" or "down"
+            ? $"model.layers.{layer}.mlp.{target}_proj.weight"
+            : $"model.layers.{layer}.self_attn.{target}_proj.weight";
+
     public static LlamaForCausalLM<TModel, TWeight> LoadModel<TModel, TWeight>(
         Dictionary<string, (TWeight[] Data, int[] Shape)> tensors)
         where TModel : struct, IFloatingPointIeee754<TModel>
@@ -156,6 +161,28 @@ internal static class LoraMergeTestKit
         }
 
         return expected;
+    }
+
+    public static float[] ToFloat<T>(T[] data)
+        where T : struct, IFloatingPointIeee754<T>
+    {
+        var result = new float[data.Length];
+        for (int i = 0; i < data.Length; i++)
+            result[i] = float.CreateChecked(data[i]);
+        return result;
+    }
+
+    public static void AssertWeightsClose<T>(
+        T[] actual,
+        float[] expected,
+        float tolerance,
+        string because)
+        where T : struct, IFloatingPointIeee754<T>
+    {
+        Assert.That(actual.Length, Is.EqualTo(expected.Length), because);
+        for (int i = 0; i < actual.Length; i++)
+            Assert.That(float.CreateChecked(actual[i]), Is.EqualTo(expected[i]).Within(tolerance),
+                $"{because}: element {i} (actual={float.CreateChecked(actual[i]):R}, expected={expected[i]:R})");
     }
 
     public static void AssertLogitsClose(
