@@ -142,7 +142,6 @@ public static partial class SpaceOps
     /// <param name="query">The query vector.</param>
     /// <param name="distance">Geometric score. Squared Euclidean is negated so larger is closer.</param>
     /// <param name="nullReplacement">Supplies a vector for each null reference embedding. Required when the column contains nulls.</param>
-    /// <param name="dimension">Embedding dimension. Inferred from the first non-null vector when omitted.</param>
     /// <returns>The winning label, its index, and the best/second-best margin.</returns>
     public static NearestReferenceResult NearestReference(
         this NivaraFrame references,
@@ -150,8 +149,7 @@ public static partial class SpaceOps
         string labelColumnName,
         ReadOnlySpan<float> query,
         VectorDistance distance = VectorDistance.Cosine,
-        NullEmbeddingReplacement? nullReplacement = null,
-        int? dimension = null)
+        NullEmbeddingReplacement? nullReplacement = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(labelColumnName);
         if (query.Length == 0)
@@ -172,7 +170,6 @@ public static partial class SpaceOps
     /// <param name="query">The query vector.</param>
     /// <param name="distance">Geometric score. Squared Euclidean is negated so larger is closer.</param>
     /// <param name="nullReplacement">Supplies a vector for each null reference embedding. Required when the column contains nulls.</param>
-    /// <param name="dimension">Embedding dimension. Inferred from the first non-null vector when omitted.</param>
     /// <returns>A one-row frame with the nearest-reference result columns.</returns>
     public static NivaraFrame NearestReferenceFrame(
         this NivaraFrame references,
@@ -180,16 +177,14 @@ public static partial class SpaceOps
         string labelColumnName,
         ReadOnlySpan<float> query,
         VectorDistance distance = VectorDistance.Cosine,
-        NullEmbeddingReplacement? nullReplacement = null,
-        int? dimension = null)
+        NullEmbeddingReplacement? nullReplacement = null)
     {
         var result = references.NearestReference(
             embeddingColumnName,
             labelColumnName,
             query,
             distance,
-            nullReplacement,
-            dimension);
+            nullReplacement);
 
         return NivaraFrame.Create(
             ("Label", (IColumn)NivaraColumn.Create(new[] { result.Label })),
