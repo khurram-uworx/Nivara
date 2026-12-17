@@ -175,13 +175,14 @@ public class DocumentationSnippetTests
                 + "(+1 #1694: VectorData upsert/search example in docs/EMBEDDINGS.md; "
                 + "+1 VDM MEAI IDecisionClient section in GETTING-STARTED.md, excluded/illustrative)");
             Assert.That(excludedCount, Is.EqualTo(3));
-            Assert.That(ungatedCount, Is.EqualTo(152),
+            Assert.That(ungatedCount, Is.EqualTo(153),
                 "+1 for docs/SAFETENSORS.md: SafeTensorsWriter usage example (#1726), ungated; "
                 + "+4 for docs/research/MEAI-DECISION.md: MEAI decision learning hub (+3 over the original 1 sketch block; ungated); "
-                + "+1 for docs/DECISION-MODELS.md: VDM MEAI/MEVD composition illustrative block (excluded, ungated)");
-            Assert.That(all.Length, Is.EqualTo(268),
+                + "+1 for docs/DECISION-MODELS.md: VDM MEAI/MEVD composition illustrative block (excluded, ungated); "
+                + "+1 for docs/DECISION-MODELS.md: SpaceOps frame-native usage example (#1905, ungated)");
+            Assert.That(all.Length, Is.EqualTo(269),
                 "the repository-wide snippet count moved; update this number deliberately. The gate "
-                + "compiles 113 of these blocks (116 gated minus the 3 excluded), leaving 152 ungated "
+                + "compiles 113 of these blocks (116 gated minus the 3 excluded), leaving 153 ungated "
                 + "and therefore unverified; a drop here is reduced coverage, not a neutral event");
         });
     }
