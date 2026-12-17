@@ -14,6 +14,8 @@ public static class SpaceOpsAIFunctions
     public const string MembershipToolName = "spaceMembershipByKnnDistance";
     public const string PopulationShiftToolName = "spacePopulationShiftRbfMmd";
     public const string CompareChoiceLogitsToolName = "spaceCompareChoiceLogits";
+    public const string KnnOutlierScoresToolName = "spaceKnnOutlierScores";
+    public const string LeaveOneOutCentroidDistancesToolName = "spaceLeaveOneOutCentroidDistances";
 
     const string NearestReferenceDescription =
         "Geometric nearest reference by vector score; not a posterior. Scores each reference, takes the per-label maximum, and returns the winning label, margin, and best/second-best scores.";
@@ -26,6 +28,12 @@ public static class SpaceOpsAIFunctions
 
     const string CompareChoiceLogitsDescription =
         "Geometric counterfactual comparison of choice logits by option identity across two frames, including the implicit none column; not a posterior. Returns option-set differences and per-row choice/abstention/tie/delta comparisons.";
+
+    const string KnnOutlierScoresDescription =
+        "Geometric k-NN outlier scores as squared Euclidean distance to each row's k-th nearest other row; larger means more isolated; not a posterior. O(n^2) in row count; keep interactive reference sets to a few hundred rows.";
+
+    const string LeaveOneOutCentroidDistancesDescription =
+        "Geometric leave-one-out centroid distances as squared Euclidean distance from each row to the centroid of the other rows; not a posterior. Returns one distance per input row in input order.";
 
     public static AIFunction CreateNearestReferenceTool() =>
         AIFunctionFactory.Create(
@@ -128,12 +136,48 @@ public static class SpaceOpsAIFunctions
             name: CompareChoiceLogitsToolName,
             description: CompareChoiceLogitsDescription);
 
+    public static AIFunction CreateKnnOutlierScoresTool() =>
+        AIFunctionFactory.Create(
+            ([Description("Vectors stored row-major as a flat float array; each row has 'dimensions' values.")] float[] vectorsFlat,
+             [Description("Vector dimension (values per row).")] int dimensions,
+             [Description("Neighbour rank (k-th nearest other row); must satisfy 1 <= k < row count.")] int k = 5,
+             CancellationToken cancellationToken = default) =>
+            {
+                ArgumentNullException.ThrowIfNull(vectorsFlat);
+                var vectors = SplitVectors(vectorsFlat, dimensions, nameof(vectorsFlat));
+                if (vectors.Length < 2)
+                    throw new ArgumentException("k-NN outlier scores need at least two rows.", nameof(vectorsFlat));
+                if (k < 1 || k >= vectors.Length)
+                    throw new ArgumentOutOfRangeException(nameof(k), k, "k must satisfy 1 <= k < row count.");
+
+                return SpaceOps.KnnOutlierScores(vectors, k, cancellationToken);
+            },
+            name: KnnOutlierScoresToolName,
+            description: KnnOutlierScoresDescription);
+
+    public static AIFunction CreateLeaveOneOutCentroidDistancesTool() =>
+        AIFunctionFactory.Create(
+            ([Description("Vectors stored row-major as a flat float array; each row has 'dimensions' values.")] float[] vectorsFlat,
+             [Description("Vector dimension (values per row).")] int dimensions) =>
+            {
+                ArgumentNullException.ThrowIfNull(vectorsFlat);
+                var vectors = SplitVectors(vectorsFlat, dimensions, nameof(vectorsFlat));
+                if (vectors.Length < 2)
+                    throw new ArgumentException("Leave-one-out distances need at least two rows.", nameof(vectorsFlat));
+
+                return SpaceOps.LeaveOneOutCentroidDistances(vectors);
+            },
+            name: LeaveOneOutCentroidDistancesToolName,
+            description: LeaveOneOutCentroidDistancesDescription);
+
     public static IReadOnlyList<AIFunction> CreateAll() =>
     [
         CreateNearestReferenceTool(),
         CreateMembershipTool(),
         CreatePopulationShiftTool(),
-        CreateCompareChoiceLogitsTool()
+        CreateCompareChoiceLogitsTool(),
+        CreateKnnOutlierScoresTool(),
+        CreateLeaveOneOutCentroidDistancesTool()
     ];
 
     static VectorDistance ParseDistance(string? distance)
