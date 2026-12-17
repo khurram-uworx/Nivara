@@ -1,15 +1,13 @@
 using Microsoft.Extensions.AI;
 using Nivara.Samples.Chat.Modes;
-using OllamaSharp;
 using OpenAI;
 using System.ClientModel;
 
 namespace NivaraChat.Shared;
 
 /// <summary>
-/// Builds the <see cref="IChatClient"/> used by the plain-chat modes from a <see cref="ModeContext"/>.
-/// Uses OllamaSharp (native MEAI <see cref="IChatClient"/>) for Ollama endpoints, and the OpenAI
-/// chat-completions protocol for generic OpenAI-compatible endpoints that require an API key.
+/// Builds the <see cref="IChatClient"/> used by the plain-chat modes from a <see cref="ModeContext"/>,
+/// using the OpenAI chat-completions protocol for both Ollama and OpenAI-compatible endpoints.
 /// </summary>
 static class LlmClientFactory
 {
@@ -19,26 +17,24 @@ static class LlmClientFactory
         if (!ctx.UseOllama) return null;
 
         var baseUrl = string.IsNullOrWhiteSpace(ctx.OllamaUrl) ? "http://localhost:11434" : ctx.OllamaUrl!.TrimEnd('/');
+        if (!baseUrl.EndsWith("/v1", StringComparison.OrdinalIgnoreCase))
+            baseUrl += "/v1";
 
+        string apiKey = "ollama";
         if (ctx.ApiKeyEnvVar is { Length: > 0 })
         {
             var envKey = Environment.GetEnvironmentVariable(ctx.ApiKeyEnvVar);
             if (string.IsNullOrWhiteSpace(envKey))
                 throw new InvalidOperationException($"API key environment variable '{ctx.ApiKeyEnvVar}' is not set.");
-
-            var openAiBaseUrl = baseUrl.EndsWith("/v1", StringComparison.OrdinalIgnoreCase) ? baseUrl : baseUrl + "/v1";
-            var options = new OpenAIClientOptions { Endpoint = new Uri(openAiBaseUrl) };
-            var openAIClient = new OpenAIClient(new ApiKeyCredential(envKey), options);
-
-            if (ctx.ModelName is { Length: > 0 })
-                return openAIClient.GetChatClient(ctx.ModelName).AsIChatClient();
-
-            return null;
+            apiKey = envKey;
         }
 
-        if (ctx.ModelName is { Length: > 0 })
-            return new OllamaApiClient(new Uri(baseUrl), ctx.ModelName);
+        var options = new OpenAIClientOptions { Endpoint = new Uri(baseUrl) };
+        var openAIClient = new OpenAIClient(new ApiKeyCredential(apiKey), options);
 
-        return new OllamaApiClient(new Uri(baseUrl));
+        if (openAIClient is not null && ctx.ModelName is { Length: > 0 })
+            return openAIClient.GetChatClient(ctx.ModelName).AsIChatClient();
+
+        return null;
     }
 }
