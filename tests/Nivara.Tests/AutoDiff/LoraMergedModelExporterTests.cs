@@ -2,6 +2,8 @@ using Nivara.AI;
 using Nivara.AutoDiff.Nn;
 using Nivara.IO;
 using NUnit.Framework;
+using System.Buffers.Binary;
+using System.Numerics;
 
 namespace Nivara.Tests.AutoDiff;
 
@@ -178,6 +180,10 @@ public sealed class LoraMergedModelExporterTests
             expectedBaseModelId: "test/base", expectedTargets: ["q", "v"]);
 
         Assert.That(SafeTensorsLoader.ReadDtypes(outPath).Values, Has.All.EqualTo("F16"));
+        var metadata = SafeTensorsReader.ReadMetadata(outPath);
+        Assert.That(metadata["nivara.provenance.kind"], Is.EqualTo("lora_merged"));
+        Assert.That(metadata["nivara.adapter.rank"], Is.EqualTo("2"));
+        Assert.That(metadata["nivara.adapter.alpha"], Is.EqualTo("5"));
 
         var loadedTensors = SafeTensorsLoader.Read<Half>(outPath);
         using var reloaded = LoraMergeTestKit.LoadModel<float, Half>(loadedTensors);
@@ -412,6 +418,203 @@ public sealed class LoraMergedModelExporterTests
         Assert.That(File.Exists(outPath), Is.False);
         Assert.That(model.ExportToTensorDict(template)["model.layers.0.self_attn.q_proj.weight"].Data,
             Is.EqualTo(before["model.layers.0.self_attn.q_proj.weight"].Data));
+    }
+
+    [Test]
+    public void SaveMergedSafeTensors_PathAndArtifactOverloads_WriteProvenanceMetadata()
+    {
+        using var ws = new TempWorkspace();
+        var baseTensors = LoraMergeTestKit.CreateBaseTensors<float>();
+        var adapterPath = ws.PathOf("adapter.nva");
+        var artifact = LoraMergeTestKit.CreateArtifact(adapterPath, ["q", "v"]);
+        var pathOut = ws.PathOf("merged-path.safetensors");
+        var artifactOut = ws.PathOf("merged-artifact.safetensors");
+
+        using (var model = LoraMergeTestKit.LoadModel<float, float>(baseTensors))
+        {
+            LoraMergedModelExporter.SaveMergedSafeTensors(model, adapterPath, baseTensors, pathOut,
+                expectedBaseModelId: "test/base", expectedTargets: ["q", "v"]);
+        }
+
+        using (var model = LoraMergeTestKit.LoadModel<float, float>(baseTensors))
+        {
+            LoraMergedModelExporter.SaveMergedSafeTensors(model, artifact, baseTensors, artifactOut,
+                expectedBaseModelId: "test/base", expectedTargets: ["q", "v"]);
+        }
+
+        var pathMetadata = SafeTensorsReader.ReadMetadata(pathOut);
+        Assert.That(pathMetadata.Keys, Is.EquivalentTo(new[]
+        {
+            "nivara.provenance.kind",
+            "nivara.provenance.version",
+            "nivara.base_model_id",
+            "nivara.adapter.format",
+            "nivara.adapter.kind",
+            "nivara.adapter.version",
+            "nivara.adapter.rank",
+            "nivara.adapter.alpha",
+            "nivara.adapter.targets",
+            "nivara.adapter.content_sha256",
+            "nivara.adapter.source",
+        }));
+        Assert.That(pathMetadata["nivara.provenance.kind"], Is.EqualTo("lora_merged"));
+        Assert.That(pathMetadata["nivara.provenance.version"], Is.EqualTo("1"));
+        Assert.That(pathMetadata["nivara.base_model_id"], Is.EqualTo("test/base"));
+        Assert.That(pathMetadata["nivara.adapter.format"], Is.EqualTo("nivara"));
+        Assert.That(pathMetadata["nivara.adapter.kind"], Is.EqualTo("lora_adapter"));
+        Assert.That(pathMetadata["nivara.adapter.version"], Is.EqualTo("1"));
+        Assert.That(pathMetadata["nivara.adapter.rank"], Is.EqualTo("2"));
+        Assert.That(pathMetadata["nivara.adapter.alpha"], Is.EqualTo("5"));
+        Assert.That(pathMetadata["nivara.adapter.targets"], Is.EqualTo("[\"q\",\"v\"]"));
+        Assert.That(pathMetadata["nivara.adapter.content_sha256"], Does.Match("^[0-9a-f]{64}$"));
+        Assert.That(pathMetadata["nivara.adapter.source"], Is.EqualTo("adapter.nva"));
+
+        var artifactMetadata = SafeTensorsReader.ReadMetadata(artifactOut);
+        Assert.That(artifactMetadata.ContainsKey("nivara.adapter.source"), Is.False);
+        Assert.That(artifactMetadata.Keys, Is.EquivalentTo(pathMetadata.Keys.Where(k => k != "nivara.adapter.source")));
+        foreach (string key in artifactMetadata.Keys)
+            Assert.That(artifactMetadata[key], Is.EqualTo(pathMetadata[key]), key);
+
+        var loaded = SafeTensorsReader.Read(pathOut);
+        Assert.That(loaded.Keys, Is.EquivalentTo(baseTensors.Keys));
+        var payloadOnlyPath = ws.PathOf("payload-only.safetensors");
+        SafeTensorsWriter.Write(payloadOnlyPath, loaded);
+        Assert.That(ReadPayload(pathOut), Is.EqualTo(ReadPayload(payloadOnlyPath)));
+    }
+
+    [Test]
+    public void SaveMergedSafeTensors_PeftDirectory_WritesBasenameAndCanonicalHash()
+    {
+        using var ws = new TempWorkspace();
+        var baseTensors = LoraMergeTestKit.CreateBaseTensors<float>();
+        var artifact = LoraMergeTestKit.CreateArtifact(ws.PathOf("adapter.nva"), ["q", "v"]);
+        var artifactOut = ws.PathOf("merged-artifact.safetensors");
+        using (var model = LoraMergeTestKit.LoadModel<float, float>(baseTensors))
+        {
+            LoraMergedModelExporter.SaveMergedSafeTensors(model, artifact, baseTensors, artifactOut);
+        }
+
+        var peftDirectory = ws.PathOf("peft-adapter");
+        PeftLoraAdapterIO.Save(artifact, peftDirectory, PeftLoraWeightDType.Float32);
+        var peftOut = ws.PathOf("merged-peft.safetensors");
+        using (var model = LoraMergeTestKit.LoadModel<float, float>(baseTensors))
+        {
+            LoraMergedModelExporter.SaveMergedSafeTensors(model, peftDirectory, baseTensors, peftOut);
+        }
+
+        var artifactMetadata = SafeTensorsReader.ReadMetadata(artifactOut);
+        var peftMetadata = SafeTensorsReader.ReadMetadata(peftOut);
+        Assert.That(peftMetadata["nivara.adapter.source"], Is.EqualTo("peft-adapter"));
+        Assert.That(peftMetadata["nivara.adapter.source"], Does.Not.Contain(ws.Root));
+        Assert.That(peftMetadata["nivara.adapter.content_sha256"],
+            Is.EqualTo(artifactMetadata["nivara.adapter.content_sha256"]));
+
+        var ggufPath = ws.PathOf("gguf-adapter.gguf");
+        GgufLoraAdapterIO.Save(artifact, ggufPath);
+        var ggufOut = ws.PathOf("merged-gguf.safetensors");
+        using (var model = LoraMergeTestKit.LoadModel<float, float>(baseTensors))
+        {
+            LoraMergedModelExporter.SaveMergedSafeTensors(model, ggufPath, baseTensors, ggufOut);
+        }
+
+        var ggufMetadata = SafeTensorsReader.ReadMetadata(ggufOut);
+        Assert.That(ggufMetadata["nivara.adapter.source"], Is.EqualTo("gguf-adapter.gguf"));
+        Assert.That(ggufMetadata["nivara.adapter.content_sha256"],
+            Is.EqualTo(artifactMetadata["nivara.adapter.content_sha256"]));
+    }
+
+    [Test]
+    public void SaveMergedSafeTensors_ProvenanceHash_ChangesWithAdapterContentAndIdentity()
+    {
+        using var ws = new TempWorkspace();
+        var baseTensors = LoraMergeTestKit.CreateBaseTensors<float>();
+
+        LoraAdapterArtifact SaveVariant(string name, float alpha, int rank, string[] targets, bool tweakWeights = false)
+        {
+            var path = ws.PathOf($"{name}.nva");
+            var slots = CreateSlots(targets, rank, scale: 0.01f);
+            if (tweakWeights)
+                slots[0].A[0] += 0.5f;
+            LoraAdapterIO.Save(path, "test/base", rank, alpha, targets, slots);
+            return LoraAdapterIO.Load(path);
+        }
+
+        static string HashOf(TempWorkspace ws, string name, Dictionary<string, (float[] Data, int[] Shape)> baseTensors,
+            LoraAdapterArtifact artifact)
+        {
+            var outputPath = ws.PathOf($"{name}.safetensors");
+            using var model = LoraMergeTestKit.LoadModel<float, float>(baseTensors);
+            LoraMergedModelExporter.SaveMergedSafeTensors(model, artifact, baseTensors, outputPath);
+            var metadata = SafeTensorsReader.ReadMetadata(outputPath);
+            Assert.That(metadata.TryGetValue("nivara.adapter.content_sha256", out var hash), Is.True);
+            return hash!;
+        }
+
+        var baseline = SaveVariant("baseline", 5f, 2, ["q", "v"]);
+        var baselineHash = HashOf(ws, "baseline", baseTensors, baseline);
+        Assert.That(HashOf(ws, "baseline-repeat", baseTensors, baseline), Is.EqualTo(baselineHash));
+        Assert.That(HashOf(ws, "baseline-logical-repeat", baseTensors,
+                SaveVariant("baseline-logical-repeat", 5f, 2, ["q", "v"])),
+            Is.EqualTo(baselineHash));
+
+        var hashes = new[]
+        {
+            baselineHash,
+            HashOf(ws, "weights", baseTensors, SaveVariant("weights", 5f, 2, ["q", "v"], tweakWeights: true)),
+            HashOf(ws, "alpha", baseTensors, SaveVariant("alpha", 4f, 2, ["q", "v"])),
+            HashOf(ws, "targets", baseTensors, SaveVariant("targets", 5f, 2, ["q", "k"])),
+            HashOf(ws, "rank", baseTensors, SaveVariant("rank", 5f, 3, ["q", "v"])),
+        };
+
+        Assert.That(hashes, Has.All.Matches<string>(h => h is not null && System.Text.RegularExpressions.Regex.IsMatch(h, "^[0-9a-f]{64}$")));
+        Assert.That(hashes.Distinct().Count(), Is.EqualTo(hashes.Length));
+    }
+
+    [Test]
+    public void SaveMergedSafeTensors_BF16Weights_WritesMetadataAndPreservesDtypes()
+    {
+        using var ws = new TempWorkspace();
+        var baseTensors = LoraMergeTestKit.CreateBaseTensors<BFloat16>();
+        var artifact = LoraMergeTestKit.CreateArtifact(ws.PathOf("adapter.nva"), ["q", "v"]);
+        var outPath = ws.PathOf("merged.safetensors");
+        using var model = LoraMergeTestKit.LoadModel<float, BFloat16>(baseTensors);
+
+        LoraMergedModelExporter.SaveMergedSafeTensors(model, artifact, baseTensors, outPath);
+
+        var metadata = SafeTensorsReader.ReadMetadata(outPath);
+        Assert.That(metadata["nivara.provenance.kind"], Is.EqualTo("lora_merged"));
+        Assert.That(metadata["nivara.adapter.targets"], Is.EqualTo("[\"q\",\"v\"]"));
+        Assert.That(SafeTensorsReader.ReadDtypes(outPath).Values, Has.All.EqualTo("BF16"));
+        Assert.That(SafeTensorsReader.Read<BFloat16>(outPath).Keys, Is.EquivalentTo(baseTensors.Keys));
+    }
+
+    static LoraAdapterSlotData[] CreateSlots(IReadOnlyList<string> targets, int rank, float scale)
+    {
+        var slots = new List<LoraAdapterSlotData>();
+        int index = 0;
+        for (int layer = 0; layer < LoraMergeTestKit.Layers; layer++)
+        {
+            foreach (string target in targets)
+            {
+                var (inFeatures, outFeatures) = LoraMergeTestKit.ShapeOf(target);
+                var a = new float[inFeatures * rank];
+                for (int i = 0; i < a.Length; i++)
+                    a[i] = scale * (((i + layer + index) % 5) - 2);
+                var b = new float[rank * outFeatures];
+                for (int i = 0; i < b.Length; i++)
+                    b[i] = scale * (((i + layer + index + 3) % 5) - 2);
+                slots.Add(new LoraAdapterSlotData(index++, layer, target, inFeatures, outFeatures, a, b));
+            }
+        }
+
+        return [.. slots];
+    }
+
+    static byte[] ReadPayload(string path)
+    {
+        var bytes = File.ReadAllBytes(path);
+        int headerLength = (int)BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(0, 8));
+        return bytes[(8 + headerLength)..];
     }
 
     static LoraAdapterArtifact CreateAdapter(string path, string baseModelId = "test/base")

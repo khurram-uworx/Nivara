@@ -177,6 +177,12 @@ public static class SafeTensorsWriter
         }
 
         Array.Sort(entries, static (left, right) => StringComparer.Ordinal.Compare(left.Key, right.Key));
+        for (int i = 1; i < entries.Length; i++)
+        {
+            if (string.Equals(entries[i - 1].Key, entries[i].Key, StringComparison.Ordinal))
+                throw new ArgumentException($"Metadata key '{entries[i].Key}' is duplicated.", nameof(metadata));
+        }
+
         return entries;
     }
 

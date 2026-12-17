@@ -346,6 +346,7 @@ public class SafeTensorsWriterTests
             Assert.That(SafeTensorsReader.ReadMetadata(pathWithMetadata), Is.EqualTo(metadata));
             Assert.That(SafeTensorsLoader.ReadMetadata(pathWithMetadata), Is.EqualTo(metadata));
             Assert.That(SafeTensorsReader.ReadMetadata(File.ReadAllBytes(pathWithMetadata)), Is.EqualTo(metadata));
+            Assert.That(SafeTensorsLoader.ReadMetadata(File.ReadAllBytes(pathWithMetadata)), Is.EqualTo(metadata));
             Assert.That(SafeTensorsReader.Read(pathWithMetadata)["w"].Data, Is.EqualTo(new[] { 1.5f, -2f }));
             Assert.That(SafeTensorsReader.ReadDtypes(pathWithMetadata)["w"], Is.EqualTo("F32"));
             Assert.That(ReadPayload(pathWithMetadata), Is.EqualTo(ReadPayload(pathWithoutMetadata)));
@@ -474,6 +475,21 @@ public class SafeTensorsWriterTests
     }
 
     [Test]
+    public void Write_DuplicateMetadataKey_ThrowsArgumentException()
+    {
+        WithTempFile(path =>
+        {
+            var tensors = new Dictionary<string, (float[] Data, int[] Shape)> { ["w"] = ([1f], [1]) };
+            var metadata = new DuplicateMetadataDictionary([new("k", "a"), new("k", "b")]);
+
+            var ex = Assert.Throws<ArgumentException>(() => SafeTensorsWriter.Write(path, tensors, metadata));
+
+            Assert.That(ex!.Message, Does.Contain("duplicated"));
+            Assert.That(File.Exists(path), Is.False);
+        });
+    }
+
+    [Test]
     public void Write_TensorNamedMetadata_ThrowsArgumentException()
     {
         WithTempFile(path =>
@@ -511,6 +527,39 @@ public class SafeTensorsWriterTests
                 Assert.That(ex!.Message, Does.Contain("metadata").IgnoreCase.Or.Contain("__metadata__"));
             });
         }
+    }
+
+    sealed class DuplicateMetadataDictionary(IReadOnlyList<KeyValuePair<string, string>> entries)
+        : IReadOnlyDictionary<string, string>
+    {
+        public string this[string key] => entries.First(e => e.Key == key).Value;
+
+        public IEnumerable<string> Keys => entries.Select(e => e.Key);
+
+        public IEnumerable<string> Values => entries.Select(e => e.Value);
+
+        public int Count => entries.Count;
+
+        public bool ContainsKey(string key) => entries.Any(e => e.Key == key);
+
+        public IEnumerator<KeyValuePair<string, string>> GetEnumerator() => entries.GetEnumerator();
+
+        public bool TryGetValue(string key, out string value)
+        {
+            foreach (var entry in entries)
+            {
+                if (entry.Key == key)
+                {
+                    value = entry.Value;
+                    return true;
+                }
+            }
+
+            value = null!;
+            return false;
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     sealed class DuplicateKeyDictionary(List<KeyValuePair<string, (float[] Data, int[] Shape)>> entries)
