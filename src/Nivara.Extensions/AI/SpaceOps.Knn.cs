@@ -33,71 +33,40 @@ public static partial class SpaceOps
         if (dimensions < 1)
             throw new ArgumentException("Vectors must be non-empty.", nameof(vectors));
 
-        int n = vectors.Count;
-        var rows = new double[n][];
-        var norms = new double[n];
-        for (int i = 0; i < n; i++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var span = vectors[i].Span;
-            if (span.Length != dimensions)
-                throw new ArgumentException($"Vector dimension {span.Length} at index {i} does not match expected dimension {dimensions}.", nameof(vectors));
-            if (!IsFinite(span))
-                throw new ArgumentException($"Vector at index {i} must be finite.", nameof(vectors));
+        var rows = CopyRowMajor(vectors, dimensions, nameof(vectors), "Vector", "expected");
+        return KnnOutlierScoresCore(rows, vectors.Count, dimensions, k, cancellationToken);
+    }
 
-            rows[i] = ToDouble(span);
-            norms[i] = TensorPrimitives.Dot(rows[i], rows[i]);
-        }
+    /// <summary>
+    /// Computes each row's squared Euclidean distance to its k-th nearest other row over a
+    /// flat row-major matrix; larger means more isolated. Geometric; not a posterior.
+    /// </summary>
+    /// <remarks>
+    /// This operation is O(n^2) in the row count. A pairwise distance matrix is
+    /// used for up to 4096 rows; larger inputs are computed on the fly. Callers
+    /// should keep interactive reference sets to a few hundred rows.
+    /// </remarks>
+    /// <param name="rowMajorVectors">Flat row-major vectors, <paramref name="rowCount"/> rows of <paramref name="dimension"/> values.</param>
+    /// <param name="rowCount">Number of rows; must be at least two.</param>
+    /// <param name="dimension">Vector dimension; must be positive.</param>
+    /// <param name="k">Neighbour rank; must satisfy 1 &lt;= k &lt; row count.</param>
+    /// <param name="cancellationToken">Cancels the quadratic computation.</param>
+    /// <returns>One squared k-th-nearest-neighbour distance per row.</returns>
+    public static IReadOnlyList<double> KnnOutlierScores(
+        ReadOnlySpan<float> rowMajorVectors,
+        int rowCount,
+        int dimension,
+        int k = 5,
+        CancellationToken cancellationToken = default)
+    {
+        if (rowCount < 2)
+            throw new ArgumentException("k-NN outlier scores need at least two rows.", nameof(rowCount));
+        if (k < 1 || k >= rowCount)
+            throw new ArgumentOutOfRangeException(nameof(k), k, "k must satisfy 1 <= k < row count.");
 
-        var result = new double[n];
-        double[] heap = ArrayPool<double>.Shared.Rent(k);
-        try
-        {
-            if (n <= PairwiseMatrixThreshold)
-            {
-                double[] matrix = ArrayPool<double>.Shared.Rent(n * n);
-                try
-                {
-                    for (int i = 0; i < n; i++)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        int rowI = i * n;
-                        for (int j = i + 1; j < n; j++)
-                        {
-                            double distance = Math.Max(
-                                0d,
-                                norms[i] + norms[j] - 2d * TensorPrimitives.Dot(rows[i], rows[j]));
-                            matrix[rowI + j] = distance;
-                            matrix[j * n + i] = distance;
-                        }
-                    }
-
-                    for (int i = 0; i < n; i++)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        result[i] = KthNearest(matrix.AsSpan(i * n, n), i, k, heap);
-                    }
-                }
-                finally
-                {
-                    ArrayPool<double>.Shared.Return(matrix);
-                }
-            }
-            else
-            {
-                for (int i = 0; i < n; i++)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    result[i] = KthNearestOnTheFly(rows, norms, i, k, heap);
-                }
-            }
-        }
-        finally
-        {
-            ArrayPool<double>.Shared.Return(heap);
-        }
-
-        return result;
+        ValidateRowMajorShape(rowMajorVectors, rowCount, dimension, nameof(rowMajorVectors));
+        var rows = CopyRowMajor(rowMajorVectors, rowCount, dimension, nameof(rowMajorVectors));
+        return KnnOutlierScoresCore(rows, rowCount, dimension, k, cancellationToken);
     }
 
     /// <summary>
@@ -138,18 +107,147 @@ public static partial class SpaceOps
             throw new ArgumentOutOfRangeException(nameof(k), k, "k must satisfy 1 <= k < member count (or 0 for the default).");
 
         int dimensions = candidate.Length;
-        int n = members.Count;
-        var normalized = new double[n][];
+        var memberData = CopyRowMajor(members, dimensions, nameof(members), "Member vector", "candidate");
+        return MembershipByKnnDistanceCore(candidate, memberData, members.Count, dimensions, effectiveK, quantile, cancellationToken);
+    }
+
+    /// <summary>
+    /// Candidate-vs-members k-NN density test in cosine space over a flat row-major member
+    /// matrix. The candidate is a member when its k-th cosine distance to the members is at
+    /// or below the requested quantile of the members' own k-th distances. Geometric; not a posterior.
+    /// </summary>
+    /// <remarks>
+    /// This operation is O(n^2) in the member count. Vectors are normalized with a
+    /// 1e-12 norm floor (so zero vectors are valid and map to zero), matching the
+    /// reference VDM normalization semantics.
+    /// </remarks>
+    /// <param name="candidate">The candidate vector.</param>
+    /// <param name="rowMajorMembers">Flat row-major member vectors, <paramref name="memberCount"/> rows of the candidate dimension.</param>
+    /// <param name="memberCount">Number of member rows; must be at least two.</param>
+    /// <param name="dimension">Vector dimension; must match <paramref name="candidate"/>.</param>
+    /// <param name="k">Neighbour rank, or 0 for <c>min(10, memberCount - 1)</c>.</param>
+    /// <param name="quantile">Cutoff quantile in [0, 1] over member self-distances.</param>
+    /// <param name="cancellationToken">Cancels the quadratic computation.</param>
+    /// <returns>The membership decision, candidate distance, and reference cutoff.</returns>
+    public static MembershipResult MembershipByKnnDistance(
+        ReadOnlySpan<float> candidate,
+        ReadOnlySpan<float> rowMajorMembers,
+        int memberCount,
+        int dimension,
+        int k = 0,
+        double quantile = 0.95,
+        CancellationToken cancellationToken = default)
+    {
+        if (memberCount < 2)
+            throw new ArgumentException("Membership needs at least two members.", nameof(memberCount));
+        if (candidate.Length == 0)
+            throw new ArgumentException("Candidate vector must be non-empty.", nameof(candidate));
+        if (!IsFinite(candidate))
+            throw new ArgumentException("Candidate vector must be finite.", nameof(candidate));
+        if (!double.IsFinite(quantile) || quantile < 0d || quantile > 1d)
+            throw new ArgumentOutOfRangeException(nameof(quantile), quantile, "Quantile must be finite and in [0, 1].");
+
+        int effectiveK = k == 0 ? Math.Min(10, memberCount - 1) : k;
+        if (effectiveK < 1 || effectiveK >= memberCount)
+            throw new ArgumentOutOfRangeException(nameof(k), k, "k must satisfy 1 <= k < member count (or 0 for the default).");
+
+        ValidateRowMajorShape(rowMajorMembers, memberCount, dimension, nameof(rowMajorMembers));
+        if (candidate.Length != dimension)
+            throw new ArgumentException($"Candidate dimension {candidate.Length} does not match member dimension {dimension}.", nameof(candidate));
+
+        var memberData = CopyRowMajor(rowMajorMembers, memberCount, dimension, nameof(rowMajorMembers));
+        return MembershipByKnnDistanceCore(candidate, memberData, memberCount, dimension, effectiveK, quantile, cancellationToken);
+    }
+
+    static IReadOnlyList<double> KnnOutlierScoresCore(
+        ReadOnlySpan<double> rows,
+        int n,
+        int dimension,
+        int k,
+        CancellationToken cancellationToken)
+    {
+        var norms = new double[n];
         for (int i = 0; i < n; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var span = members[i].Span;
-            if (span.Length != dimensions)
-                throw new ArgumentException($"Member vector dimension {span.Length} at index {i} does not match candidate dimension {dimensions}.", nameof(members));
-            if (!IsFinite(span))
-                throw new ArgumentException($"Member vector at index {i} must be finite.", nameof(members));
+            var row = rows.Slice(i * dimension, dimension);
+            norms[i] = TensorPrimitives.Dot(row, row);
+        }
 
-            normalized[i] = Normalize(span);
+        var result = new double[n];
+        double[] heap = ArrayPool<double>.Shared.Rent(k);
+        try
+        {
+            if (n <= PairwiseMatrixThreshold)
+            {
+                double[] matrix = ArrayPool<double>.Shared.Rent(n * n);
+                try
+                {
+                    for (int i = 0; i < n; i++)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        int rowI = i * n;
+                        var row = rows.Slice(i * dimension, dimension);
+                        for (int j = i + 1; j < n; j++)
+                        {
+                            double distance = Math.Max(
+                                0d,
+                                norms[i] + norms[j] - 2d * TensorPrimitives.Dot(row, rows.Slice(j * dimension, dimension)));
+                            matrix[rowI + j] = distance;
+                            matrix[j * n + i] = distance;
+                        }
+                    }
+
+                    for (int i = 0; i < n; i++)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        result[i] = KthNearest(matrix.AsSpan(i * n, n), i, k, heap);
+                    }
+                }
+                finally
+                {
+                    ArrayPool<double>.Shared.Return(matrix);
+                }
+            }
+            else
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    result[i] = KthNearestOnTheFly(rows, norms, i, k, dimension, heap);
+                }
+            }
+        }
+        finally
+        {
+            ArrayPool<double>.Shared.Return(heap);
+        }
+
+        return result;
+    }
+
+    static MembershipResult MembershipByKnnDistanceCore(
+        ReadOnlySpan<float> candidate,
+        ReadOnlySpan<double> members,
+        int n,
+        int dimension,
+        int effectiveK,
+        double quantile,
+        CancellationToken cancellationToken)
+    {
+        var normalized = new double[n * dimension];
+        for (int i = 0; i < n; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var row = members.Slice(i * dimension, dimension);
+            double normSq = 0d;
+            for (int d = 0; d < dimension; d++)
+                normSq += row[d] * row[d];
+
+            double norm = Math.Max(Math.Sqrt(normSq), 1e-12);
+            int offset = i * dimension;
+            for (int d = 0; d < dimension; d++)
+                normalized[offset + d] = (float)(row[d] / norm);
         }
 
         var normalizedCandidate = Normalize(candidate);
@@ -161,12 +259,13 @@ public static partial class SpaceOps
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 int count = 0;
+                var row = normalized.AsSpan(i * dimension, dimension);
                 for (int j = 0; j < n; j++)
                 {
                     if (i == j)
                         continue;
 
-                    double distance = Math.Max(0d, 1d - TensorPrimitives.Dot(normalized[i], normalized[j]));
+                    double distance = Math.Max(0d, 1d - TensorPrimitives.Dot(row, normalized.AsSpan(j * dimension, dimension)));
                     if (count < effectiveK)
                     {
                         heap[count] = distance;
@@ -191,7 +290,7 @@ public static partial class SpaceOps
             for (int j = 0; j < n; j++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                double distance = Math.Max(0d, 1d - TensorPrimitives.Dot(normalizedCandidate, normalized[j]));
+                double distance = Math.Max(0d, 1d - TensorPrimitives.Dot(normalizedCandidate, normalized.AsSpan(j * dimension, dimension)));
                 if (candidateCount < effectiveK)
                 {
                     heap[candidateCount] = distance;
@@ -258,15 +357,24 @@ public static partial class SpaceOps
         return heap[0];
     }
 
-    static double KthNearestOnTheFly(double[][] rows, double[] norms, int i, int k, Span<double> heap)
+    static double KthNearestOnTheFly(
+        ReadOnlySpan<double> rows,
+        ReadOnlySpan<double> norms,
+        int i,
+        int k,
+        int dimension,
+        Span<double> heap)
     {
         int count = 0;
-        for (int j = 0; j < rows.Length; j++)
+        var row = rows.Slice(i * dimension, dimension);
+        for (int j = 0; j < norms.Length; j++)
         {
             if (j == i)
                 continue;
 
-            double value = Math.Max(0d, norms[i] + norms[j] - 2d * TensorPrimitives.Dot(rows[i], rows[j]));
+            double value = Math.Max(
+                0d,
+                norms[i] + norms[j] - 2d * TensorPrimitives.Dot(row, rows.Slice(j * dimension, dimension)));
             if (count < k)
             {
                 heap[count] = value;

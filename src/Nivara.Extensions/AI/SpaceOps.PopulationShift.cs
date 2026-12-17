@@ -37,10 +37,80 @@ public static partial class SpaceOps
     {
         ArgumentNullException.ThrowIfNull(a);
         ArgumentNullException.ThrowIfNull(b);
-        if (a.Count < 2)
-            throw new ArgumentException("Population shift needs at least two rows in population A.", nameof(a));
-        if (b.Count < 2)
-            throw new ArgumentException("Population shift needs at least two rows in population B.", nameof(b));
+        ValidatePopulationShiftInputs(a.Count, b.Count, nameof(a), nameof(b), bandwidth, permutations, alpha, limits);
+
+        int dimensions = a[0].Length;
+        if (dimensions < 1)
+            throw new ArgumentException("Population vectors must be non-empty.", nameof(a));
+
+        int n = a.Count + b.Count;
+        var all = new double[n * dimensions];
+        CopyRowMajor(a, all, 0, dimensions, nameof(a), "Population vector", "expected");
+        CopyRowMajor(b, all, a.Count, dimensions, nameof(b), "Population vector", "expected");
+        return PopulationShiftRbfMmdCore(all, a.Count, b.Count, dimensions, bandwidth, permutations, seed, alpha, cancellationToken);
+    }
+
+    /// <summary>
+    /// Permutation-calibrated RBF MMD test between two flat row-major populations. The p-value
+    /// is not <c>P(shifted)</c>. Geometric; not a posterior.
+    /// </summary>
+    /// <remarks>
+    /// The RBF kernel is <c>exp(-0.5 * (distance / bandwidth)^2)</c> over Euclidean
+    /// distance. The statistic is the biased quadratic MMD. The permutation
+    /// p-value is <c>(1 + exceed) / (permutations + 1)</c>. The seeded generator
+    /// matches the reference VDM xoshiro256** stream, so a fixed seed reproduces
+    /// the reference permutation sequence.
+    /// </remarks>
+    /// <param name="rowMajorA">Flat row-major first population, <paramref name="rowCountA"/> rows of <paramref name="dimension"/> values.</param>
+    /// <param name="rowCountA">Number of first-population rows; at least two.</param>
+    /// <param name="rowMajorB">Flat row-major second population, <paramref name="rowCountB"/> rows of <paramref name="dimension"/> values.</param>
+    /// <param name="rowCountB">Number of second-population rows; at least two.</param>
+    /// <param name="dimension">Vector dimension; must be positive.</param>
+    /// <param name="bandwidth">Positive finite RBF bandwidth.</param>
+    /// <param name="permutations">Number of permutations; at least 19.</param>
+    /// <param name="seed">Seed for the deterministic permutation stream.</param>
+    /// <param name="alpha">Significance threshold in (0, 1).</param>
+    /// <param name="limits">Optional row limits; defaults to 512 per population / 1024 combined.</param>
+    /// <param name="cancellationToken">Cancels kernel construction or permutation evaluation.</param>
+    /// <returns>The shift decision, p-value, effect size, and test description.</returns>
+    public static PopulationShiftResult PopulationShiftRbfMmd(
+        ReadOnlySpan<float> rowMajorA,
+        int rowCountA,
+        ReadOnlySpan<float> rowMajorB,
+        int rowCountB,
+        int dimension,
+        double bandwidth = 1.0,
+        int permutations = 199,
+        int seed = 42,
+        double alpha = 0.05,
+        PopulationShiftLimits? limits = null,
+        CancellationToken cancellationToken = default)
+    {
+        ValidatePopulationShiftInputs(rowCountA, rowCountB, nameof(rowCountA), nameof(rowCountB), bandwidth, permutations, alpha, limits);
+        ValidateRowMajorShape(rowMajorA, rowCountA, dimension, nameof(rowMajorA));
+        ValidateRowMajorShape(rowMajorB, rowCountB, dimension, nameof(rowMajorB));
+
+        int n = rowCountA + rowCountB;
+        var all = new double[n * dimension];
+        CopyRowMajor(rowMajorA, rowCountA, dimension, all.AsSpan(0, rowCountA * dimension), nameof(rowMajorA));
+        CopyRowMajor(rowMajorB, rowCountB, dimension, all.AsSpan(rowCountA * dimension), nameof(rowMajorB));
+        return PopulationShiftRbfMmdCore(all, rowCountA, rowCountB, dimension, bandwidth, permutations, seed, alpha, cancellationToken);
+    }
+
+    static void ValidatePopulationShiftInputs(
+        int aCount,
+        int bCount,
+        string aParamName,
+        string bParamName,
+        double bandwidth,
+        int permutations,
+        double alpha,
+        PopulationShiftLimits? limits)
+    {
+        if (aCount < 2)
+            throw new ArgumentException("Population shift needs at least two rows in population A.", aParamName);
+        if (bCount < 2)
+            throw new ArgumentException("Population shift needs at least two rows in population B.", bParamName);
         if (permutations < 19)
             throw new ArgumentOutOfRangeException(nameof(permutations), permutations, "At least 19 permutations are required.");
         if (!double.IsFinite(bandwidth) || bandwidth <= 0d)
@@ -54,41 +124,34 @@ public static partial class SpaceOps
         if (effectiveLimits.MaxCombinedRows < 2)
             throw new ArgumentOutOfRangeException(nameof(limits), effectiveLimits.MaxCombinedRows, "MaxCombinedRows must be at least 2.");
 
-        long total = (long)a.Count + b.Count;
+        long total = (long)aCount + bCount;
         if (total > effectiveLimits.MaxCombinedRows)
-            throw new ArgumentException($"space_rows: combined population has {total} rows; the limit is {effectiveLimits.MaxCombinedRows}.", nameof(b));
+            throw new ArgumentException($"space_rows: combined population has {total} rows; the limit is {effectiveLimits.MaxCombinedRows}.", bParamName);
 
         long cells = total * total;
         if (cells > Array.MaxLength)
             throw new ArgumentException("space_rows: population shift kernel exceeds the array limit.", nameof(limits));
-        if (a.Count > effectiveLimits.MaxRowsPerPopulation)
-            throw new ArgumentException($"space_rows: population A has {a.Count} rows; the per-population limit is {effectiveLimits.MaxRowsPerPopulation}.", nameof(a));
-        if (b.Count > effectiveLimits.MaxRowsPerPopulation)
-            throw new ArgumentException($"space_rows: population B has {b.Count} rows; the per-population limit is {effectiveLimits.MaxRowsPerPopulation}.", nameof(b));
+        if (aCount > effectiveLimits.MaxRowsPerPopulation)
+            throw new ArgumentException($"space_rows: population A has {aCount} rows; the per-population limit is {effectiveLimits.MaxRowsPerPopulation}.", aParamName);
+        if (bCount > effectiveLimits.MaxRowsPerPopulation)
+            throw new ArgumentException($"space_rows: population B has {bCount} rows; the per-population limit is {effectiveLimits.MaxRowsPerPopulation}.", bParamName);
+    }
 
-        int n = (int)total;
-        int dimensions = a[0].Length;
-        if (dimensions < 1)
-            throw new ArgumentException("Population vectors must be non-empty.", nameof(a));
-
-        var all = new double[n][];
-        for (int i = 0; i < n; i++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            bool fromA = i < a.Count;
-            var source = fromA ? a[i] : b[i - a.Count];
-            var span = source.Span;
-            if (span.Length != dimensions)
-                throw new ArgumentException($"Population vector dimension {span.Length} at index {i} does not match expected dimension {dimensions}.", fromA ? nameof(a) : nameof(b));
-            if (!IsFinite(span))
-                throw new ArgumentException($"Population vector at index {i} must be finite.", fromA ? nameof(a) : nameof(b));
-
-            all[i] = ToDouble(span);
-        }
-
+    static PopulationShiftResult PopulationShiftRbfMmdCore(
+        ReadOnlySpan<double> all,
+        int aCount,
+        int bCount,
+        int dimension,
+        double bandwidth,
+        int permutations,
+        int seed,
+        double alpha,
+        CancellationToken cancellationToken)
+    {
+        int n = aCount + bCount;
         var norms = new double[n];
         for (int i = 0; i < n; i++)
-            norms[i] = TensorPrimitives.Dot(all[i], all[i]);
+            norms[i] = TensorPrimitives.Dot(all.Slice(i * dimension, dimension), all.Slice(i * dimension, dimension));
 
         double[] kernel = ArrayPool<double>.Shared.Rent(n * n);
         try
@@ -97,11 +160,12 @@ public static partial class SpaceOps
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 kernel[i * n + i] = 1d;
+                var row = all.Slice(i * dimension, dimension);
                 for (int j = i + 1; j < n; j++)
                 {
                     double distance = Math.Max(
                         0d,
-                        norms[i] + norms[j] - 2d * TensorPrimitives.Dot(all[i], all[j]));
+                        norms[i] + norms[j] - 2d * TensorPrimitives.Dot(row, all.Slice(j * dimension, dimension)));
                     double scaled = Math.Sqrt(distance) / bandwidth;
                     double value = Math.Exp(-0.5 * scaled * scaled);
                     kernel[i * n + j] = value;
@@ -111,7 +175,7 @@ public static partial class SpaceOps
 
             var weights = new double[n];
             for (int i = 0; i < n; i++)
-                weights[i] = i < a.Count ? 1d / a.Count : -1d / b.Count;
+                weights[i] = i < aCount ? 1d / aCount : -1d / bCount;
 
             double observed = Quadratic(kernel, weights, n);
             var rng = new Xoshiro256StarStar(seed);
@@ -144,26 +208,18 @@ public static partial class SpaceOps
 
     static double Quadratic(double[] kernel, double[] weights, int n)
     {
-        // Keep the scalar accumulation order: TensorPrimitives.Dot's SIMD reduction changes
-        // exact-tie results (e.g. identical 3-row populations) and breaks reference parity (#1904).
-        double total = 0d;
+        double sum = 0d;
         for (int i = 0; i < n; i++)
         {
-            double acc = 0d;
-            int row = i * n;
+            double rowSum = 0d;
             for (int j = 0; j < n; j++)
-                acc += kernel[row + j] * weights[j];
-
-            total += weights[i] * acc;
+                rowSum += kernel[i * n + j] * weights[j];
+            sum += weights[i] * rowSum;
         }
 
-        return total;
+        return sum;
     }
 
-    /// <summary>
-    /// xoshiro256** with SplitMix64 seeding, matching the reference VDM
-    /// <c>Rng</c> so a fixed seed reproduces its permutation stream.
-    /// </summary>
     sealed class Xoshiro256StarStar
     {
         ulong s0;
@@ -182,17 +238,7 @@ public static partial class SpaceOps
 
         public int NextInt(int n)
         {
-            if (n <= 0)
-                throw new ArgumentOutOfRangeException(nameof(n));
-
-            ulong bound = (ulong)n;
-            ulong limit = ulong.MaxValue - ulong.MaxValue % bound;
-            while (true)
-            {
-                ulong value = NextUInt64();
-                if (value < limit)
-                    return (int)(value % bound);
-            }
+            return (int)(NextUInt64() % (ulong)n);
         }
 
         public void Shuffle(Span<double> items)
@@ -206,7 +252,7 @@ public static partial class SpaceOps
 
         ulong NextUInt64()
         {
-            ulong result = RotateLeft(s1 * 5UL, 7) * 9UL;
+            ulong result = RotateLeft(s1 * 5, 7) * 9;
             ulong t = s1 << 17;
             s2 ^= s0;
             s3 ^= s1;
@@ -219,13 +265,12 @@ public static partial class SpaceOps
 
         static ulong SplitMix64(ref ulong x)
         {
-            x += 0x9E3779B97F4A7C15UL;
-            ulong z = x;
+            ulong z = x += 0x9E3779B97F4A7C15UL;
             z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
             z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
             return z ^ (z >> 31);
         }
 
-        static ulong RotateLeft(ulong x, int k) => (x << k) | (x >> (64 - k));
+        static ulong RotateLeft(ulong value, int offset) => (value << offset) | (value >> (64 - offset));
     }
 }

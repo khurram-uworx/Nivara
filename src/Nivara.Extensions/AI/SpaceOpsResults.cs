@@ -1,7 +1,7 @@
 namespace Nivara.AI;
 
 /// <summary>
-/// Geometric score used by <see cref="SpaceOps.NearestReference"/>. All values are
+/// Geometric score used by <c>SpaceOps.NearestReference</c>. All values are
 /// oriented so that larger is closer; squared Euclidean is exposed as a negated distance.
 /// </summary>
 public enum VectorDistance
@@ -17,7 +17,7 @@ public enum VectorDistance
 }
 
 /// <summary>
-/// Row limits for <see cref="SpaceOps.PopulationShiftRbfMmd"/>. The defaults mirror the
+/// Row limits for <c>SpaceOps.PopulationShiftRbfMmd</c>. The defaults mirror the
 /// reference VDM safety posture: 512 rows per population and 1024 combined.
 /// </summary>
 /// <param name="MaxRowsPerPopulation">Maximum rows allowed in either population.</param>
@@ -27,7 +27,7 @@ public sealed record PopulationShiftLimits(
     int MaxCombinedRows = 1024);
 
 /// <summary>
-/// Result of <see cref="SpaceOps.NearestReference"/>. Geometric nearest-reference
+/// Result of <c>SpaceOps.NearestReference</c>. Geometric nearest-reference
 /// scoring; not a posterior.
 /// </summary>
 /// <param name="Label">Label of the winning reference outcome.</param>
@@ -45,7 +45,7 @@ public sealed record NearestReferenceResult(
     string Semantics = "Nearest reference by geometric score; not a posterior.");
 
 /// <summary>
-/// Result of <see cref="SpaceOps.MembershipByKnnDistance"/>. Geometric k-NN density
+/// Result of <c>SpaceOps.MembershipByKnnDistance</c>. Geometric k-NN density
 /// membership; not a posterior.
 /// </summary>
 /// <param name="IsMember">Whether the candidate's k-th cosine distance is within the member cutoff.</param>
@@ -63,7 +63,7 @@ public sealed record MembershipResult(
     string Semantics = "Geometric membership against member k-NN distance cutoff; not a posterior.");
 
 /// <summary>
-/// Result of <see cref="SpaceOps.PopulationShiftRbfMmd"/>. The p-value is not
+/// Result of <c>SpaceOps.PopulationShiftRbfMmd</c>. The p-value is not
 /// <c>P(shifted)</c>.
 /// </summary>
 /// <param name="Shifted">Whether the permutation p-value is at or below alpha.</param>
