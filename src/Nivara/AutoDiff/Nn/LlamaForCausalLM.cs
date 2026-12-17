@@ -153,6 +153,7 @@ public class LlamaForCausalLM<TModel, TWeight> : Module<TModel>
     /// <param name="rank">Adapter rank.</param>
     /// <param name="alpha">Adapter scaling factor.</param>
     /// <returns>The created adapters, one per selected projection per layer.</returns>
+    /// <exception cref="InvalidOperationException">The model already has adapters attached or merged.</exception>
     public IReadOnlyList<LoRALinear<TModel, TWeight>> AttachLora(
         LlamaLoRATarget targets = LlamaLoRATarget.Q | LlamaLoRATarget.V,
         int rank = 8,
@@ -160,6 +161,7 @@ public class LlamaForCausalLM<TModel, TWeight> : Module<TModel>
     {
         var adapters = new List<LoRALinear<TModel, TWeight>>();
         if (targets == LlamaLoRATarget.None) return adapters;
+        EnsureNoAdaptersAttached();
 
         foreach (var layer in layers)
         {
@@ -204,6 +206,41 @@ public class LlamaForCausalLM<TModel, TWeight> : Module<TModel>
         }
 
         return adapters;
+    }
+
+    internal void EnsureNoAdaptersAttached()
+    {
+        if (HasAnyAdapter())
+            throw new InvalidOperationException(
+                "The model already has LoRA adapters attached or merged. " +
+                "Merged export and adapter attachment are single-shot; reload the base model before attaching or merging another adapter.");
+    }
+
+    internal IReadOnlyList<(string Target, int Layer, int InFeatures, int OutFeatures)> GetLoraSlotShapes(LlamaLoRATarget targets)
+    {
+        var slots = new List<(string Target, int Layer, int InFeatures, int OutFeatures)>();
+        if (targets == LlamaLoRATarget.None) return slots;
+
+        for (int i = 0; i < layers.Length; i++)
+        {
+            var layer = layers[i];
+            if (targets.HasFlag(LlamaLoRATarget.Q))
+                slots.Add(("q", i, layer.Attention.QProj.InFeatures, layer.Attention.QProj.OutFeatures));
+            if (targets.HasFlag(LlamaLoRATarget.K))
+                slots.Add(("k", i, layer.Attention.KProj.InFeatures, layer.Attention.KProj.OutFeatures));
+            if (targets.HasFlag(LlamaLoRATarget.V))
+                slots.Add(("v", i, layer.Attention.VProj.InFeatures, layer.Attention.VProj.OutFeatures));
+            if (targets.HasFlag(LlamaLoRATarget.O))
+                slots.Add(("o", i, layer.Attention.OProj.InFeatures, layer.Attention.OProj.OutFeatures));
+            if (targets.HasFlag(LlamaLoRATarget.FFN))
+            {
+                slots.Add(("gate", i, layer.GateProj.InFeatures, layer.GateProj.OutFeatures));
+                slots.Add(("up", i, layer.UpProj.InFeatures, layer.UpProj.OutFeatures));
+                slots.Add(("down", i, layer.DownProj.InFeatures, layer.DownProj.OutFeatures));
+            }
+        }
+
+        return slots;
     }
 
     /// <summary>
@@ -417,119 +454,210 @@ public class LlamaForCausalLM<TModel, TWeight> : Module<TModel>
     }
 
     /// <summary>
-    /// Exports current (possibly merged) weights into a tensor dictionary matching the provided template's keys and shapes.
+    /// Exports current (possibly merged) weights into a tensor dictionary matching the provided template.
+    /// The template must contain every model-owned tensor with its exact shape. Template-only keys are
+    /// rejected, except for <c>lm_head.weight</c> on a tied model, which is derived from the embedding weights.
     /// </summary>
+    /// <exception cref="InvalidOperationException">The template does not satisfy the merged-export contract.</exception>
     public Dictionary<string, (TWeight[] Data, int[] Shape)> ExportToTensorDict(Dictionary<string, (TWeight[] Data, int[] Shape)> template)
     {
         ArgumentNullException.ThrowIfNull(template);
-        var dst = new Dictionary<string, (TWeight[] Data, int[] Shape)>(template.Count, StringComparer.Ordinal);
+        var sources = CollectExportSources(template);
+        var dst = new Dictionary<string, (TWeight[] Data, int[] Shape)>(sources.Count, StringComparer.Ordinal);
 
-        if (template.TryGetValue("model.embed_tokens.weight", out var embT) && Embed.Weight is not null && Embed.Weight.Tensor.Data.TryGetSpan(out var embSpan))
+        foreach (var source in sources)
         {
-            var arr = new TWeight[embSpan.Length];
-            embSpan.CopyTo(arr);
-            dst["model.embed_tokens.weight"] = (arr, (int[])embT.Shape.Clone());
+            var shape = template[source.Key].Shape;
+            dst[source.Key] = (source.Copy(), (int[])shape.Clone());
         }
 
-        if (template.TryGetValue("model.norm.weight", out var fnT) && finalNorm.Weight is not null && finalNorm.Weight.Tensor.Data.TryGetSpan(out var fnSpan))
+        return dst;
+    }
+
+    internal void ValidateExportTemplate(Dictionary<string, (TWeight[] Data, int[] Shape)> template)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+        _ = CollectExportSources(template);
+    }
+
+    List<(string Key, int[] Shape, Func<TWeight[]> Copy)> CollectExportSources(
+        Dictionary<string, (TWeight[] Data, int[] Shape)> template)
+    {
+        var sources = new List<(string Key, int[] Shape, Func<TWeight[]> Copy)>();
+        var owned = new HashSet<string>(StringComparer.Ordinal);
+        var problems = new List<string>();
+
+        void AddExpected(string key, int[] expectedShape, Func<TWeight[]> copy)
         {
-            var arr = new TWeight[fnSpan.Length];
-            if (typeof(TWeight) == typeof(TModel))
+            owned.Add(key);
+            if (!template.TryGetValue(key, out var entry))
             {
-                fnSpan.CopyTo(MemoryMarshal.Cast<TWeight, TModel>(arr.AsSpan()));
+                problems.Add($"missing model-owned key '{key}' (model shape [{string.Join(", ", expectedShape)}])");
             }
-            else
+            else if (entry.Shape is null || !entry.Shape.AsSpan().SequenceEqual(expectedShape))
             {
-                for (int i = 0; i < fnSpan.Length; i++)
-                    arr[i] = TWeight.CreateChecked(fnSpan[i]);
+                string actual = entry.Shape is null ? "null" : $"[{string.Join(", ", entry.Shape)}]";
+                problems.Add($"key '{key}' shape mismatch: template has {actual}, model has [{string.Join(", ", expectedShape)}]");
             }
-            dst["model.norm.weight"] = (arr, (int[])fnT.Shape.Clone());
+            else if (entry.Data is null)
+            {
+                problems.Add($"key '{key}' has no template payload; the template must be the loaded base checkpoint tensor dictionary");
+            }
+            else if (entry.Data.Length != ElementCount(expectedShape))
+            {
+                problems.Add($"key '{key}' template payload length {entry.Data.Length} does not match shape [{string.Join(", ", expectedShape)}]");
+            }
+
+            sources.Add((key, expectedShape, copy));
         }
+
+        void AddWeightTensor(string key, ReverseGradTensor<TWeight>? tensor, int[] expectedShape)
+        {
+            owned.Add(key);
+            if (tensor is null || !tensor.Data.TryGetSpan(out var span))
+            {
+                problems.Add($"model weight '{key}' is not loaded or has no contiguous span");
+                return;
+            }
+
+            var actualShape = tensor.Shape;
+            if (!actualShape.AsSpan().SequenceEqual(expectedShape) || span.Length != ElementCount(expectedShape))
+                problems.Add($"model weight '{key}' shape mismatch: model tensor has [{string.Join(", ", actualShape)}] with {span.Length} elements, expected [{string.Join(", ", expectedShape)}]");
+
+            AddExpected(key, expectedShape, () => CopyWeightTensor(key, tensor));
+        }
+
+        void AddModelTensor(string key, ReverseGradTensor<TModel>? tensor, int[] expectedShape, int[]? modelShape = null)
+        {
+            owned.Add(key);
+            modelShape ??= expectedShape;
+            if (tensor is null || !tensor.Data.TryGetSpan(out var span))
+            {
+                problems.Add($"model weight '{key}' is not loaded or has no contiguous span");
+                return;
+            }
+
+            var actualShape = tensor.Shape;
+            if (!actualShape.AsSpan().SequenceEqual(modelShape) || span.Length != ElementCount(modelShape))
+                problems.Add($"model weight '{key}' shape mismatch: model tensor has [{string.Join(", ", actualShape)}] with {span.Length} elements, expected [{string.Join(", ", modelShape)}]");
+
+            AddExpected(key, expectedShape, () => CopyModelTensor(key, tensor));
+        }
+
+        void AddLinearWeight(string key, Linear<TModel, TWeight> linear)
+            => AddWeightTensor(key, linear.Weight?.Tensor, [linear.OutFeatures, linear.InFeatures]);
+
+        void AddLinearBias(string key, Linear<TModel, TWeight> linear)
+            => AddModelTensor(key, linear.Bias?.Tensor, [linear.OutFeatures], [1, linear.OutFeatures]);
+
+        void AddNormWeight(string key, RMSNorm<TModel> norm)
+            => AddModelTensor(key, norm.Weight?.Tensor, [norm.NormalizedShape]);
+
+        AddWeightTensor("model.embed_tokens.weight", Embed.Weight?.Tensor, [vocabSize, Embed.EmbeddingDim]);
+        AddNormWeight("model.norm.weight", finalNorm);
 
         for (int i = 0; i < layers.Length; i++)
         {
             var layer = layers[i];
             string pfx = $"model.layers.{i}";
 
-            ExportLinearWeight(dst, template, $"{pfx}.self_attn.q_proj.weight", layer.Attention.QProj);
-            ExportLinearWeight(dst, template, $"{pfx}.self_attn.k_proj.weight", layer.Attention.KProj);
-            ExportLinearWeight(dst, template, $"{pfx}.self_attn.v_proj.weight", layer.Attention.VProj);
-            ExportLinearWeight(dst, template, $"{pfx}.self_attn.o_proj.weight", layer.Attention.OProj);
-            ExportLinearWeight(dst, template, $"{pfx}.mlp.gate_proj.weight", layer.GateProj);
-            ExportLinearWeight(dst, template, $"{pfx}.mlp.up_proj.weight", layer.UpProj);
-            ExportLinearWeight(dst, template, $"{pfx}.mlp.down_proj.weight", layer.DownProj);
+            AddLinearWeight($"{pfx}.self_attn.q_proj.weight", layer.Attention.QProj);
+            AddLinearWeight($"{pfx}.self_attn.k_proj.weight", layer.Attention.KProj);
+            AddLinearWeight($"{pfx}.self_attn.v_proj.weight", layer.Attention.VProj);
+            AddLinearWeight($"{pfx}.self_attn.o_proj.weight", layer.Attention.OProj);
+            AddLinearWeight($"{pfx}.mlp.gate_proj.weight", layer.GateProj);
+            AddLinearWeight($"{pfx}.mlp.up_proj.weight", layer.UpProj);
+            AddLinearWeight($"{pfx}.mlp.down_proj.weight", layer.DownProj);
 
-            ExportLinearBias(dst, template, $"{pfx}.self_attn.q_proj.bias", layer.Attention.QProj);
-            ExportLinearBias(dst, template, $"{pfx}.self_attn.k_proj.bias", layer.Attention.KProj);
-            ExportLinearBias(dst, template, $"{pfx}.self_attn.v_proj.bias", layer.Attention.VProj);
-            ExportLinearBias(dst, template, $"{pfx}.self_attn.o_proj.bias", layer.Attention.OProj);
+            if (qkvBias)
+            {
+                AddLinearBias($"{pfx}.self_attn.q_proj.bias", layer.Attention.QProj);
+                AddLinearBias($"{pfx}.self_attn.k_proj.bias", layer.Attention.KProj);
+                AddLinearBias($"{pfx}.self_attn.v_proj.bias", layer.Attention.VProj);
+            }
 
-            ExportRmsNormWeight(dst, template, $"{pfx}.input_layernorm.weight", layer.InputNorm);
-            ExportRmsNormWeight(dst, template, $"{pfx}.post_attention_layernorm.weight", layer.PostNorm);
+            AddNormWeight($"{pfx}.input_layernorm.weight", layer.InputNorm);
+            AddNormWeight($"{pfx}.post_attention_layernorm.weight", layer.PostNorm);
         }
 
-        foreach (var (key, value) in template)
+        var embedSource = sources.Find(s => s.Key == "model.embed_tokens.weight");
+        foreach (var key in template.Keys)
         {
-            if (!dst.ContainsKey(key))
-                dst[key] = ((TWeight[])value.Data.Clone(), (int[])value.Shape.Clone());
+            if (owned.Contains(key)) continue;
+
+            if (key == "lm_head.weight")
+            {
+                if (!tieWordEmbeddings)
+                    problems.Add("template-only key 'lm_head.weight' cannot be derived because the model is not tied");
+                else if (embedSource.Key is null)
+                    problems.Add("template-only key 'lm_head.weight' cannot be derived because 'model.embed_tokens.weight' is unavailable");
+                else if (template[key].Shape is null || !template[key].Shape.AsSpan().SequenceEqual(embedSource.Shape))
+                {
+                    string actual = template[key].Shape is null ? "null" : $"[{string.Join(", ", template[key].Shape)}]";
+                    problems.Add($"key 'lm_head.weight' shape mismatch: template has {actual}, tied embedding has [{string.Join(", ", embedSource.Shape)}]");
+                }
+                else if (template[key].Data is null)
+                {
+                    problems.Add("key 'lm_head.weight' has no template payload; the template must be the loaded base checkpoint tensor dictionary");
+                }
+                else if (template[key].Data.Length != ElementCount(embedSource.Shape))
+                {
+                    problems.Add($"key 'lm_head.weight' template payload length {template[key].Data.Length} does not match shape [{string.Join(", ", embedSource.Shape)}]");
+                }
+                else
+                {
+                    sources.Add((key, embedSource.Shape, embedSource.Copy));
+                }
+
+                continue;
+            }
+
+            problems.Add($"unexpected template-only key '{key}': the model does not own this tensor");
         }
 
-        return dst;
+        if (problems.Count > 0)
+            throw new InvalidOperationException(
+                "Cannot export model weights: the template does not satisfy the merged-export contract:" +
+                Environment.NewLine + " - " + string.Join(Environment.NewLine + " - ", problems));
+
+        return sources;
     }
 
-    void ExportLinearWeight(
-        Dictionary<string, (TWeight[] Data, int[] Shape)> dst,
-        Dictionary<string, (TWeight[] Data, int[] Shape)> template,
-        string key,
-        Nivara.AutoDiff.Nn.Linear<TModel, TWeight> linear)
+    static int ElementCount(int[] shape)
     {
-        if (!template.TryGetValue(key, out var t)) return;
-        if (linear.Weight is null || !linear.Weight.Tensor.Data.TryGetSpan(out var span)) return;
+        long count = 1;
+        foreach (int dim in shape)
+        {
+            if (dim < 0) return -1;
+            count *= dim;
+            if (count > int.MaxValue) return -1;
+        }
+        return (int)count;
+    }
+
+    static TWeight[] CopyWeightTensor(string key, ReverseGradTensor<TWeight> tensor)
+    {
+        if (!tensor.Data.TryGetSpan(out var span))
+            throw new InvalidOperationException($"Cannot export model weight '{key}': the tensor has no contiguous span.");
         var arr = new TWeight[span.Length];
         span.CopyTo(arr);
-        dst[key] = (arr, (int[])t.Shape.Clone());
+        return arr;
     }
 
-    void ExportLinearBias(
-        Dictionary<string, (TWeight[] Data, int[] Shape)> dst,
-        Dictionary<string, (TWeight[] Data, int[] Shape)> template,
-        string key,
-        Nivara.AutoDiff.Nn.Linear<TModel, TWeight> linear)
+    static TWeight[] CopyModelTensor(string key, ReverseGradTensor<TModel> tensor)
     {
-        if (!template.TryGetValue(key, out var t)) return;
-        if (linear.Bias is null || !linear.Bias.Tensor.Data.TryGetSpan(out var span)) return;
+        if (!tensor.Data.TryGetSpan(out var span))
+            throw new InvalidOperationException($"Cannot export model weight '{key}': the tensor has no contiguous span.");
         var arr = new TWeight[span.Length];
         if (typeof(TWeight) == typeof(TModel))
         {
             span.CopyTo(MemoryMarshal.Cast<TWeight, TModel>(arr.AsSpan()));
+            return arr;
         }
-        else
-        {
-            for (int i = 0; i < span.Length; i++)
-                arr[i] = TWeight.CreateChecked(span[i]);
-        }
-        dst[key] = (arr, (int[])t.Shape.Clone());
-    }
 
-    void ExportRmsNormWeight(
-        Dictionary<string, (TWeight[] Data, int[] Shape)> dst,
-        Dictionary<string, (TWeight[] Data, int[] Shape)> template,
-        string key,
-        Nivara.AutoDiff.Nn.RMSNorm<TModel> norm)
-    {
-        if (!template.TryGetValue(key, out var t)) return;
-        if (norm.Weight is null || !norm.Weight.Tensor.Data.TryGetSpan(out var span)) return;
-        var arr = new TWeight[span.Length];
-        if (typeof(TWeight) == typeof(TModel))
-        {
-            span.CopyTo(MemoryMarshal.Cast<TWeight, TModel>(arr.AsSpan()));
-        }
-        else
-        {
-            for (int i = 0; i < span.Length; i++)
-                arr[i] = TWeight.CreateChecked(span[i]);
-        }
-        dst[key] = (arr, (int[])t.Shape.Clone());
+        for (int i = 0; i < span.Length; i++)
+            arr[i] = TWeight.CreateChecked(span[i]);
+        return arr;
     }
 
     Int8Block32Weight? QuantizeLinear(Linear<TModel, TWeight> linear)

@@ -28,6 +28,7 @@ public sealed class NativeTrainingProvingGroundTests
             rmsNormEps: 1e-5f, maxPositionEmbeddings: maxPos, ropeTheta: 10000f,
             tieWordEmbeddings: true, qkvBias: false);
         model.Freeze();
+        var baseState = model.StateDict();
 
         var baseEmbedSnapshot = SnapshotTensor(model.Embed.Weight!.Tensor);
         Assert.That(baseEmbedSnapshot.Length, Is.GreaterThan(0));
@@ -109,8 +110,15 @@ public sealed class NativeTrainingProvingGroundTests
                 SaveAdapter = false,
             };
 
+            using var resumedModel = new LlamaForCausalLM<float, BFloat16>(
+                vocabSize, hidden, layers, heads, kvHeads, intermediate,
+                rmsNormEps: 1e-5f, maxPositionEmbeddings: maxPos, ropeTheta: 10000f,
+                tieWordEmbeddings: true, qkvBias: false);
+            resumedModel.Freeze();
+            resumedModel.LoadStateDict(baseState);
+
             var resumed = WorklogLoraSftTrainer.Train<float, BFloat16>(
-                resumedOptions, model, tokenizer: null, trainTok: trainTok, valTok: valTok, valExamples: null);
+                resumedOptions, resumedModel, tokenizer: null, trainTok: trainTok, valTok: valTok, valExamples: null);
 
             Assert.That(resumed.ResumedFromEpoch, Is.EqualTo(2));
             Assert.That(resumed.TrainLossPerEpoch, Has.Count.EqualTo(3));

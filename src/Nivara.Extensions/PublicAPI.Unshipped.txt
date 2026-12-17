@@ -254,8 +254,8 @@ Nivara.Silk.SilkQwenSession.UsesF32PrefillFallback.get -> bool
 static Nivara.AI.PeftLoraAdapterIO.Load(string! adapterDirectory, bool requireBaseModelNameOrPath) -> Nivara.AI.LoraAdapterArtifact!
 static Nivara.AI.PeftLoraAdapterIO.Load(string! configPath, string! weightsPath, bool requireBaseModelNameOrPath) -> Nivara.AI.LoraAdapterArtifact!
 Nivara.AI.LoraMergedModelExporter
-static Nivara.AI.LoraMergedModelExporter.SaveMergedSafeTensors<TModel, TWeight>(Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>! model, string! adapterPath, System.Collections.Generic.Dictionary<string!, (TWeight[]! Data, int[]! Shape)>! template, string! outputPath) -> Nivara.AI.LoraAdapterArtifact!
-static Nivara.AI.LoraMergedModelExporter.SaveMergedSafeTensors<TModel, TWeight>(Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>! model, Nivara.AI.LoraAdapterArtifact! artifact, System.Collections.Generic.Dictionary<string!, (TWeight[]! Data, int[]! Shape)>! template, string! outputPath) -> void
+static Nivara.AI.LoraMergedModelExporter.SaveMergedSafeTensors<TModel, TWeight>(Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>! model, string! adapterPath, System.Collections.Generic.Dictionary<string!, (TWeight[]! Data, int[]! Shape)>! template, string! outputPath, string? expectedBaseModelId = null, System.Collections.Generic.IReadOnlyList<string!>? expectedTargets = null) -> Nivara.AI.LoraAdapterArtifact!
+static Nivara.AI.LoraMergedModelExporter.SaveMergedSafeTensors<TModel, TWeight>(Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>! model, Nivara.AI.LoraAdapterArtifact! artifact, System.Collections.Generic.Dictionary<string!, (TWeight[]! Data, int[]! Shape)>! template, string! outputPath, string? expectedBaseModelId = null, System.Collections.Generic.IReadOnlyList<string!>? expectedTargets = null) -> void
 Nivara.Silk.SilkDecodeProfile.AttentionMs.get -> double
 Nivara.Silk.SilkDecodeProfile.AttentionMs.init -> void
 Nivara.Silk.SilkDecodeProfile.OProjMs.get -> double

@@ -257,13 +257,21 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
        model.MergeAllAdapters();
        // or: LoraCpuApplier.MergeAll(adapters);
 
-**Promoted merge + export merged base weights (SafeTensors):** for the supported Llama-family reference model, `Nivara.AI.LoraMergedModelExporter` provides a one-shot CPU workflow that applies+merges a canonical adapter into a loaded model and writes merged base weights as SafeTensors (dtype follows the template: `float`, `Half`, or `BFloat16`).
+**Promoted merge + export merged base weights (SafeTensors):** for the supported Llama-family reference model, `Nivara.AI.LoraMergedModelExporter` provides a one-shot CPU workflow that validates, applies+merges a canonical adapter into a loaded model, and writes merged base weights as SafeTensors (dtype follows the template: `float`, `Half`, or `BFloat16`).
 
-       // model is a loaded LlamaForCausalLM<TModel,TWeight>; template is the base tensor dict (keys/shapes/dtype).
+       // model is a loaded LlamaForCausalLM<TModel,TWeight>; template is the actual base checkpoint tensor dict (keys/shapes/dtype).
        var artifact = LoraAdapterIO.LoadAuto(adapterPath);
-       LoraMergedModelExporter.SaveMergedSafeTensors(model, artifact, template, "merged-model.safetensors");
+       LoraMergedModelExporter.SaveMergedSafeTensors(
+           model,
+           artifact,
+           template,
+           "merged-model.safetensors",
+           expectedBaseModelId: "Qwen/Qwen2.5-0.5B-Instruct",
+           expectedTargets: artifact.Manifest.Targets);
 
-   The caller owns base-model loading (checkpoint/config-specific) and supplies the base template; the helper mutates the passed model by merging weights. For Silk, merged export/materialization remains an explicit CPU step (no native in-Silk merge path).
+   **Template contract:** `template` must be the loaded base checkpoint tensor dictionary (keys, shapes, and non-null payloads matching the base checkpoint); its payload values are not copied into the output because every exported tensor is read from the model. It must contain every model-owned tensor with the exact model shape: `model.embed_tokens.weight`, `model.norm.weight`, every layer's `q/k/v/o_proj.weight`, `gate/up/down_proj.weight`, `input_layernorm.weight`, and `post_attention_layernorm.weight`, plus `q/k/v_proj.bias` only when the model was constructed with `qkvBias: true` (attention output projection never has a bias). `LlamaForCausalLM.ExportToTensorDict` fails with a clear error if a model-owned key is missing, has a mismatched shape or payload length, or the model weight is not loaded/contiguous. Template-only keys are rejected rather than copied through (a zero template payload can no longer corrupt the output); the one exception is `lm_head.weight` on a tied model, which is validated against the embedding shape and derived from the current embedding weights.
+
+   **Validation and mutation semantics:** the exporter validates arguments/dtype support, `expectedBaseModelId`/`expectedTargets` provenance, adapter/model compatibility (slot count, targets, layers, feature shapes), and the template contract *before* mutating the model. The model must have no adapters attached or merged; attachment is single-shot and `AttachLora` rejects overwriting an existing adapter slot, so a repeated export throws instead of merging the delta twice. After validation the helper applies and merges the adapter into the passed model and writes the output; a failure during the final file write leaves the model merged (reload the base model to retry). For Silk, merged export/materialization remains an explicit CPU step (no native in-Silk merge path).
 
 **Silk consumption note:** for supported Qwen/SmolLM Silk runners, load a canonical/PEFT adapter through the existing Silk adapter-load path (`--adapter` in NivaraChat, or `SilkLoraAdapterLoader` / runner integration). `--merge-adapter --silk` uses **CPU materialization** (load/apply/merge on CPU, then load merged weights into Silk) — explicit, not a silent runtime fallback. No native in-Silk merge/apply-then-merge path is exposed. Unsupported artifact/config cases fail clearly.
 

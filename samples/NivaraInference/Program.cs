@@ -4069,7 +4069,7 @@ class Program
         if (typeof(TModel) != typeof(float))
             throw new NotSupportedException("LoRA adapter loading requires float compute type (use --precision f32 or --precision native).");
 
-        if (!string.IsNullOrWhiteSpace(adapterPath))
+        if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
             var artifact = LoraAdapterIO.LoadAuto(adapterPath);

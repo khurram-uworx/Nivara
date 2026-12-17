@@ -118,7 +118,7 @@ public static class QwenMode
             return;
         }
 
-        if (!string.IsNullOrWhiteSpace(options.AdapterPath))
+        if (!string.IsNullOrWhiteSpace(options.AdapterPath) && string.IsNullOrWhiteSpace(options.MergeAdapterPath))
         {
             if (typeof(TModel) != typeof(float))
                 throw new NotSupportedException("LoRA adapter loading requires float compute type.");

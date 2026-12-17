@@ -68,7 +68,7 @@ public static class Qwen
         if (typeof(TModel) != typeof(float))
             throw new NotSupportedException("LoRA adapter loading requires float compute type (use --precision f32 or --precision native).");
         var floatModel = (LlamaForCausalLM<float, TWeight>)(object)model;
-        if (!string.IsNullOrWhiteSpace(adapterPath))
+        if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
             var artifact = Nivara.AI.LoraAdapterIO.LoadAuto(adapterPath);
