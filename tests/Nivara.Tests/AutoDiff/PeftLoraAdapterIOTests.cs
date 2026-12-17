@@ -303,7 +303,7 @@ public class PeftLoraAdapterIOTests
     }
 
     [Test]
-    public void Load_RejectsPartialFfnTargetSelection()
+    public void Load_AcceptsPartialFfnTargetSelection()
     {
         var dir = MakeTempDir();
         try
@@ -311,9 +311,10 @@ public class PeftLoraAdapterIOTests
             WriteConfig(dir, new { peft_type = "LORA", r = 2, lora_alpha = 4, target_modules = new[] { "gate_proj" } });
             WriteMinimalWeights(dir, "gate");
 
-            var ex = Assert.Throws<InvalidOperationException>(() => PeftLoraAdapterIO.Load(dir));
-            Assert.That(ex!.Message, Does.Contain("Partial FFN").IgnoreCase);
-            Assert.That(ex!.Message, Does.Contain("gate_proj,up_proj,down_proj").IgnoreCase);
+            var artifact = PeftLoraAdapterIO.Load(dir);
+
+            Assert.That(artifact.Manifest.Targets, Is.EqualTo(new[] { "gate" }));
+            Assert.That(artifact.Slots.Select(s => s.Target), Is.EqualTo(new[] { "gate" }));
         }
         finally { TryDelete(dir); }
     }
@@ -658,6 +659,41 @@ public class PeftLoraAdapterIOTests
             PeftLoraAdapterIO.Save(artifact, outDir);
 
             Assert.That(SafeTensorsReader.ReadDtypes(Path.Combine(outDir, "adapter_model.safetensors")).Values.Distinct().Single(), Is.EqualTo("F32"));
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
+    [Test]
+    public void Save_Load_PartialFfn_RoundTrips()
+    {
+        var dir = MakeTempDir();
+        var outDir = Path.Combine(dir, "exported");
+        try
+        {
+            var artifact = new LoraAdapterArtifact(
+                new LoraAdapterBundle
+                {
+                    Format = LoraAdapterIO.FormatName,
+                    Kind = LoraAdapterIO.Kind,
+                    Version = LoraAdapterIO.Version,
+                    BaseModelId = "meta-llama/Llama-3.2-1B",
+                    Rank = 2,
+                    Alpha = 4f,
+                    Targets = ["gate"],
+                    Slots = [new LoraAdapterSlot { Index = 0, Layer = 0, Target = "gate", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2] }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3] } }]
+                },
+                [new LoraAdapterSlotData(0, 0, "gate", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6])]);
+
+            PeftLoraAdapterIO.Save(artifact, outDir);
+
+            var roundTripped = PeftLoraAdapterIO.Load(outDir);
+            Assert.That(roundTripped.Manifest.Targets, Is.EqualTo(new[] { "gate" }));
+            Assert.That(roundTripped.Slots.Single().Target, Is.EqualTo("gate"));
+            Assert.That(roundTripped.Slots.Single().A, Is.EqualTo(artifact.Slots.Single().A));
+            Assert.That(roundTripped.Slots.Single().B, Is.EqualTo(artifact.Slots.Single().B));
         }
         finally
         {
