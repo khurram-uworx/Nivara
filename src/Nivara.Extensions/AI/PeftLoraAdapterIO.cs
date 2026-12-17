@@ -450,6 +450,7 @@ public static class PeftLoraAdapterIO
         if (m.Slots is null || m.Slots.Count != artifact.Slots.Count)
             throw new InvalidOperationException("PEFT LoRA export manifest slot count mismatch.");
 
+        var seen = new HashSet<(int Layer, string Target)>();
         for (int i = 0; i < artifact.Slots.Count; i++)
         {
             var s = artifact.Slots[i] ?? throw new InvalidOperationException($"Adapter slot {i} is null.");
@@ -460,12 +461,28 @@ public static class PeftLoraAdapterIO
             var target = LoraAdapterIO.NormalizeTargets([s.Target]).Single();
             if (!targets.Contains(target, StringComparer.Ordinal))
                 throw new InvalidOperationException($"Adapter slot {i} target '{s.Target}' is not declared in manifest targets.");
+            if (!seen.Add((s.Layer, target)))
+                throw new InvalidOperationException($"PEFT LoRA export found duplicate slot for layer {s.Layer} target '{target}'.");
             if (s.InFeatures <= 0 || s.OutFeatures <= 0)
                 throw new InvalidOperationException($"Adapter slot {i} has invalid features in={s.InFeatures} out={s.OutFeatures}.");
             if (s.A is null || s.A.Length != checked(s.InFeatures * m.Rank))
                 throw new InvalidOperationException($"Adapter slot {i} tensor A length mismatch.");
             if (s.B is null || s.B.Length != checked(m.Rank * s.OutFeatures))
                 throw new InvalidOperationException($"Adapter slot {i} tensor B length mismatch.");
+        }
+
+        var layers = seen.Select(x => x.Layer).Distinct().OrderBy(x => x).ToArray();
+        if (layers.Length == 0 || layers[0] != 0 || layers[^1] != layers.Length - 1)
+            throw new InvalidOperationException($"PEFT LoRA export requires contiguous layer indices starting at 0. Found [{string.Join(", ", layers)}].");
+
+        foreach (var layer in layers)
+        {
+            foreach (var target in targets)
+            {
+                if (!seen.Contains((layer, target)))
+                    throw new InvalidOperationException(
+                        $"PEFT LoRA export requires a slot for every declared target in every layer. Missing slot for layer {layer} target '{target}'.");
+            }
         }
     }
 }

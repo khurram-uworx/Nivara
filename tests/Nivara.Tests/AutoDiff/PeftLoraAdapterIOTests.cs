@@ -701,6 +701,78 @@ public class PeftLoraAdapterIOTests
         }
     }
 
+    [Test]
+    public void Save_TargetDeclaredButMissingSlot_ThrowsWithActionableMessage()
+    {
+        var dir = MakeTempDir();
+        var outDir = Path.Combine(dir, "exported");
+        try
+        {
+            var artifact = new LoraAdapterArtifact(
+                new LoraAdapterBundle
+                {
+                    Format = LoraAdapterIO.FormatName,
+                    Kind = LoraAdapterIO.Kind,
+                    Version = LoraAdapterIO.Version,
+                    BaseModelId = "meta-llama/Llama-3.2-1B",
+                    Rank = 2,
+                    Alpha = 4f,
+                    Targets = ["q", "v"],
+                    Slots =
+                    [
+                        new LoraAdapterSlot { Index = 0, Layer = 0, Target = "q", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2] }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3] } }
+                    ]
+                },
+                [new LoraAdapterSlotData(0, 0, "q", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6])]);
+
+            var ex = Assert.Throws<InvalidOperationException>(() => PeftLoraAdapterIO.Save(artifact, outDir));
+
+            Assert.That(ex!.Message, Does.Contain("Missing slot").IgnoreCase);
+            Assert.That(ex.Message, Does.Contain("layer 0"));
+            Assert.That(ex.Message, Does.Contain("v"));
+            Assert.That(Directory.Exists(outDir), Is.False, "Validation should fail before creating the adapter directory.");
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void Save_TargetMissingSlotOnOneLayer_ThrowsWithActionableMessage()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var artifact = new LoraAdapterArtifact(
+                new LoraAdapterBundle
+                {
+                    Format = LoraAdapterIO.FormatName,
+                    Kind = LoraAdapterIO.Kind,
+                    Version = LoraAdapterIO.Version,
+                    BaseModelId = "meta-llama/Llama-3.2-1B",
+                    Rank = 2,
+                    Alpha = 4f,
+                    Targets = ["q", "v"],
+                    Slots =
+                    [
+                        new LoraAdapterSlot { Index = 0, Layer = 0, Target = "q", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2] }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3] } },
+                        new LoraAdapterSlot { Index = 1, Layer = 0, Target = "v", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2] }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3] } },
+                        new LoraAdapterSlot { Index = 2, Layer = 1, Target = "q", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2] }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3] } }
+                    ]
+                },
+                [
+                    new LoraAdapterSlotData(0, 0, "q", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6]),
+                    new LoraAdapterSlotData(1, 0, "v", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6]),
+                    new LoraAdapterSlotData(2, 1, "q", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6])
+                ]);
+
+            var ex = Assert.Throws<InvalidOperationException>(() => PeftLoraAdapterIO.Save(artifact, dir));
+
+            Assert.That(ex!.Message, Does.Contain("Missing slot").IgnoreCase);
+            Assert.That(ex.Message, Does.Contain("layer 1"));
+            Assert.That(ex.Message, Does.Contain("v"));
+        }
+        finally { TryDelete(dir); }
+    }
+
     static ReverseGradTensor<float> MakeInput(int batch, int inFeatures)
     {
         var data = new float[batch * inFeatures];
