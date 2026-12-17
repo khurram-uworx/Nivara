@@ -93,6 +93,30 @@ failing and can write an incomplete or silently wrong merged checkpoint.
   should remain compatible; any caller relying on silent missing-key/pass-through behavior will
   now fail loudly.
 
+## Implementation discoveries
+
+- Template validation also rejects null template payloads and payload lengths that do not
+  match the declared shape, and validates live model tensor shapes (q/k/v bias model tensors
+  are `[1, out]` while the template key shape is `[out]`).
+- Making `AttachLora` single-shot broke two existing fine-tuning tests that reused a model with
+  attached adapters; those tests now load the same base state into a fresh model instance before
+  re-running training/resume.
+- Sample adapter paths that combined `--adapter` and `--merge-adapter` previously reattached and
+  overwrote adapters. They now honor the documented "merge wins" behavior by skipping the runtime
+  adapter attachment when a merge adapter is supplied.
+- `expectedBaseModelId`/`expectedTargets` were added to both exporter overloads; SafeTensors
+  provenance metadata (`__metadata__`) remains a follow-up because the core writer/reader do not
+  expose metadata yet.
+- `DocsCoveragePins` review: docs tests pass with no pin change required (no new documents,
+  ADRs, citations, or gated code fences).
+
+## Review status
+
+- Branch-as-a-whole review: clear (source, samples, tests, PublicAPI, docs consistent).
+- Against-plan review: all acceptance criteria covered; targeted tests and whitespace format
+  gate pass. TODO can be removed.
+
 ## GitHub issues log
 
-- [ ] None yet.
+- [x] #1871 — implemented on branch `deepseek/1871`.
+- [ ] Follow-up (not filed): SafeTensors header metadata for merged-export provenance.
