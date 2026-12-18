@@ -66,6 +66,8 @@ public static class QwenMode
         ValidateWorklogOptions(options);
         ResolveWorklogInputs(options);
         _ = ResolveQuantization(options.Quantization, options.UseSilk);
+        var flashDecode = ResolveFlashDecode(options);
+        var precision = ResolvePrecision(options);
 
         var modelDir = options.ModelDir ?? Path.Combine(GetRepoRoot(), "samples", "data", "qwen2.5-0.5b-instruct");
         var missing = MissingModelFiles(modelDir);
@@ -83,31 +85,67 @@ public static class QwenMode
             Path.Combine(modelDir, "merges.txt"),
             tokenizerJsonPath: Path.Combine(modelDir, "tokenizer.json"));
 
-        Console.WriteLine($"Loading Qwen2.5-0.5B-Instruct (BFloat16 storage / F32 compute){(options.UseSilk ? " via Silk/OpenCL" : "")}...");
+        Console.WriteLine($"Loading Qwen2.5-0.5B-Instruct ({PrecisionLabel(precision)}){(options.UseSilk ? " via Silk/OpenCL" : "")}...");
         var loadSw = Stopwatch.StartNew();
         if (options.UseSilk)
         {
-            var tensorsBf16 = SafeTensorsLoader.Read<BFloat16>(Path.Combine(modelDir, "model.safetensors"));
-            await ExecuteSilk<BFloat16>(config, tokenizer, modelDir, tensorsBf16, options);
+            await ExecuteSilk(config, tokenizer, modelDir, options, precision, flashDecode);
         }
         else
         {
-            await Execute<float, BFloat16>(config, tokenizer, modelDir, options);
+            await ExecuteCpu(config, tokenizer, modelDir, options, precision);
         }
         loadSw.Stop();
         Console.WriteLine($"Model ready in {loadSw.ElapsedMilliseconds} ms.");
+    }
+
+    static string PrecisionLabel(string precision) => precision switch
+    {
+        "native" => "BF16 storage / F32 compute",
+        "bf16" => "BFloat16",
+        "fp16" => "Half",
+        "f32" => "F32",
+        _ => precision
+    };
+
+    static async Task ExecuteCpu(
+        LlamaConfig config,
+        Gpt2BpeTokenizer tokenizer,
+        string modelDir,
+        QwenOptions options,
+        string precision)
+    {
+        switch (precision)
+        {
+            case "native":
+                {
+                    var tensors = SafeTensorsLoader.Read<BFloat16>(Path.Combine(modelDir, "model.safetensors"));
+                    await Execute<float, BFloat16>(config, tokenizer, modelDir, options, tensors);
+                    return;
+                }
+            case "f32":
+                {
+                    var tensors = ToFloatTensorDict(SafeTensorsLoader.Read<BFloat16>(Path.Combine(modelDir, "model.safetensors")));
+                    await Execute<float, float>(config, tokenizer, modelDir, options, tensors);
+                    return;
+                }
+            default:
+                // bf16/fp16 rejected by ResolvePrecision for CPU qwen modes.
+                Console.Error.WriteLine($"Error: unsupported --precision '{precision}' for --qwen on CPU.");
+                Environment.Exit(1);
+                return;
+        }
     }
 
     static async Task Execute<TModel, TWeight>(
         LlamaConfig config,
         Gpt2BpeTokenizer tokenizer,
         string modelDir,
-        QwenOptions options)
+        QwenOptions options,
+        Dictionary<string, (TWeight[] Data, int[] Shape)> tensors)
         where TModel : struct, IFloatingPointIeee754<TModel>
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
-        var tensors = SafeTensorsLoader.Read<TWeight>(Path.Combine(modelDir, "model.safetensors"));
-
         var model = LlamaLoader.Load<TModel, TWeight>(config, tensors);
 
         if (options.Mode == "worklog")
@@ -628,13 +666,13 @@ public static class QwenMode
         }
     }
 
-    static async Task ExecuteSilk<T>(
+    static async Task ExecuteSilk(
         LlamaConfig config,
         Gpt2BpeTokenizer tokenizer,
         string modelDir,
-        Dictionary<string, (T[] Data, int[] Shape)> tensors,
-        QwenOptions options)
-        where T : struct, IFloatingPointIeee754<T>
+        QwenOptions options,
+        string precision,
+        SilkFlashDecodeMode flashDecodeMode)
     {
         var silkConfig = new QwenSilkConfig
         {
@@ -649,28 +687,51 @@ public static class QwenMode
             RopeTheta = config.RopeTheta,
         };
 
-        if (typeof(T) != typeof(float) && typeof(T) != typeof(BFloat16))
-            throw new NotSupportedException($"Silk Qwen chat does not support compute type {typeof(T).Name}.");
-
-        Dictionary<string, (float[] Data, int[] Shape)> sessionTensors;
-        if (!string.IsNullOrWhiteSpace(options.MergeAdapterPath))
+        var quantization = ResolveQuantization(options.Quantization, options.UseSilk);
+        SilkQwenSession session;
+        if (precision == "f32")
         {
-            Console.WriteLine($"Materializing merged adapter from {options.MergeAdapterPath} (CPU merge) for Silk...");
-            var bf16Tensors = SafeTensorsLoader.Read<BFloat16>(Path.Combine(modelDir, "model.safetensors"));
-            var mergedBf16 = MaterializeMergedQwenBf16(config, bf16Tensors, options.MergeAdapterPath);
-            sessionTensors = ToFloatTensorDict(mergedBf16);
-            Console.WriteLine("  Merged weights ready; loading into Silk session.");
+            Dictionary<string, (float[] Data, int[] Shape)> sessionTensors;
+            if (!string.IsNullOrWhiteSpace(options.MergeAdapterPath))
+            {
+                Console.WriteLine($"Materializing merged adapter from {options.MergeAdapterPath} (CPU merge) for Silk...");
+                var bf16Tensors = SafeTensorsLoader.Read<BFloat16>(Path.Combine(modelDir, "model.safetensors"));
+                var mergedBf16 = MaterializeMergedQwenBf16(config, bf16Tensors, options.MergeAdapterPath);
+                sessionTensors = ToFloatTensorDict(mergedBf16);
+                Console.WriteLine("  Merged weights ready; loading into Silk session.");
+            }
+            else
+            {
+                sessionTensors = ToFloatTensorDict(SafeTensorsLoader.Read<BFloat16>(Path.Combine(modelDir, "model.safetensors")));
+            }
+
+            session = new SilkQwenSession(silkConfig, sessionTensors,
+                enableQueueProfiling: false, quantization, flashDecodeMode, options.FlashDecodeKvChunkSize);
         }
         else
         {
-            sessionTensors = ToFloatTensorDict((dynamic)tensors);
+            // native/bf16: keep BF16 weights on device (F32 compute) — canonical contract.
+            Dictionary<string, (BFloat16[] Data, int[] Shape)> sessionTensors;
+            if (!string.IsNullOrWhiteSpace(options.MergeAdapterPath))
+            {
+                Console.WriteLine($"Materializing merged adapter from {options.MergeAdapterPath} (CPU merge) for Silk...");
+                var bf16Tensors = SafeTensorsLoader.Read<BFloat16>(Path.Combine(modelDir, "model.safetensors"));
+                sessionTensors = MaterializeMergedQwenBf16(config, bf16Tensors, options.MergeAdapterPath);
+                Console.WriteLine("  Merged weights ready; loading into Silk session.");
+            }
+            else
+            {
+                sessionTensors = SafeTensorsLoader.Read<BFloat16>(Path.Combine(modelDir, "model.safetensors"));
+            }
+
+            session = new SilkQwenSession(silkConfig, sessionTensors,
+                enableQueueProfiling: false, quantization, flashDecodeMode, options.FlashDecodeKvChunkSize);
         }
 
-        var quantization = ResolveQuantization(options.Quantization, options.UseSilk);
-        SilkQwenSession session = new SilkQwenSession(silkConfig, sessionTensors,
-            enableQueueProfiling: false, quantization, SilkFlashDecodeMode.Off, 256);
         if (quantization != SilkWeightQuantization.None)
             Console.WriteLine($"  Quantization: {options.Quantization.Trim().ToLowerInvariant()}");
+        if (flashDecodeMode != SilkFlashDecodeMode.Off)
+            Console.WriteLine($"  FlashDecode: {flashDecodeMode} (kv-chunk={options.FlashDecodeKvChunkSize})");
 
         if (options.Mode == "worklog")
         {
@@ -875,6 +936,21 @@ public static class QwenMode
             }
             else if (args[i] == "--silk") options.UseSilk = true;
             else if (args[i] == "--quantization") options.Quantization = NextValue(args, ref i, "--quantization");
+            else if (args[i] == "--flash-decode")
+            {
+                options.FlashDecode = NextValue(args, ref i, "--flash-decode");
+                options.FlashDecodeSet = true;
+            }
+            else if (args[i] == "--flash-decode-kv-chunk")
+            {
+                options.FlashDecodeKvChunkSize = ParsePositiveInt(NextValue(args, ref i, "--flash-decode-kv-chunk"), "--flash-decode-kv-chunk");
+                options.FlashDecodeKvChunkSizeSet = true;
+            }
+            else if (args[i] == "--precision")
+            {
+                options.Precision = NormalizePrecision(NextValue(args, ref i, "--precision"));
+                options.PrecisionSet = true;
+            }
             else if (args[i] == "--adapter") options.AdapterPath = NextValue(args, ref i, "--adapter");
             else if (args[i] == "--merge-adapter") options.MergeAdapterPath = NextValue(args, ref i, "--merge-adapter");
             else if (args[i] == "--docs-dir") options.DocsDir = NextValue(args, ref i, "--docs-dir");
@@ -926,6 +1002,16 @@ public static class QwenMode
         return parsed;
     }
 
+    static int ParsePositiveInt(string value, string name)
+    {
+        if (!int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var parsed) || parsed <= 0)
+        {
+            Console.Error.WriteLine($"Error: invalid value '{value}' for {name}. Expected a positive integer.");
+            Environment.Exit(1);
+        }
+        return parsed;
+    }
+
     static float ParseFloat(string value, string name)
     {
         if (!float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
@@ -934,6 +1020,26 @@ public static class QwenMode
             Environment.Exit(1);
         }
         return parsed;
+    }
+
+    static string NormalizePrecision(string value)
+    {
+        var normalized = value.Trim().ToLowerInvariant() switch
+        {
+            "f32" or "float" => "f32",
+            "bf16" or "bfloat16" => "bf16",
+            "fp16" or "f16" or "half" => "fp16",
+            "native" => "native",
+            _ => value.Trim().ToLowerInvariant()
+        };
+
+        if (normalized is not ("f32" or "bf16" or "fp16" or "native"))
+        {
+            Console.Error.WriteLine($"Error: invalid value '{value}' for --precision. Expected: f32, bf16, fp16, native.");
+            Environment.Exit(1);
+        }
+
+        return normalized;
     }
 
     static SilkWeightQuantization ResolveQuantization(string value, bool useSilk)
@@ -960,6 +1066,66 @@ public static class QwenMode
         }
 
         return quantization;
+    }
+
+    static SilkFlashDecodeMode ResolveFlashDecode(QwenOptions options)
+    {
+        if (options.FlashDecodeSet || options.FlashDecodeKvChunkSizeSet)
+        {
+            if (!options.UseSilk)
+            {
+                Console.Error.WriteLine("Error: --flash-decode/--flash-decode-kv-chunk require --silk (Silk decode attention path only).");
+                Environment.Exit(1);
+            }
+
+            if (options.FlashDecodeKvChunkSizeSet && !options.FlashDecodeSet)
+            {
+                Console.Error.WriteLine("Error: --flash-decode-kv-chunk requires --flash-decode on|off to be set explicitly; refusing silent default.");
+                Environment.Exit(1);
+            }
+        }
+
+        var normalized = options.FlashDecode.Trim().ToLowerInvariant();
+        var mode = normalized switch
+        {
+            "off" => SilkFlashDecodeMode.Off,
+            "on" => SilkFlashDecodeMode.On,
+            _ => SilkFlashDecodeMode.Off
+        };
+
+        if (normalized is not ("off" or "on"))
+        {
+            Console.Error.WriteLine($"Error: invalid value '{options.FlashDecode}' for --flash-decode. Expected: on, off.");
+            Environment.Exit(1);
+        }
+
+        if (mode == SilkFlashDecodeMode.Off && options.FlashDecodeKvChunkSizeSet)
+        {
+            Console.Error.WriteLine("Error: --flash-decode-kv-chunk was set but --flash-decode is off; refusing silent ignore. Set --flash-decode on or drop --flash-decode-kv-chunk.");
+            Environment.Exit(1);
+        }
+
+        return mode;
+    }
+
+    static string ResolvePrecision(QwenOptions options)
+    {
+        var precision = options.Precision;
+
+        if (precision == "fp16")
+        {
+            Console.Error.WriteLine("Error: Qwen2.5 precision error: fp16 is not supported for the qwen mode - Half's range/precision (5-bit exponent) is insufficient for the Qwen2.5-0.5B activations/RoPE/logits, and no fp16 parity path exists. Use --precision f32 (default; BF16-on-disk widened to F32 at load) or --precision bf16 (native BFloat16; benchmark/--synthetic-weights only).");
+            Environment.Exit(1);
+        }
+
+        if (precision == "bf16" && !options.UseSilk)
+        {
+            Console.Error.WriteLine("Error: Qwen2.5 precision error: bf16 supports only the 'benchmark' and 'distill' modes; tools/default run F32 or native.");
+            Environment.Exit(1);
+        }
+
+        // bf16/native/f32 are accepted on Silk; f32/native accepted on CPU.
+        return precision;
     }
 
     static void ApplyCpuAdapter<TWeight>(LlamaForCausalLM<float, TWeight> model, string adapterPath)
@@ -1062,7 +1228,10 @@ public static class QwenMode
                                      (default samples/data/worklog/test.jsonl)
               --max-cases <n>        Worklog showcase cases to run (default 6, must be >= 1)
               --silk                 Use Silk/OpenCL backend for generation (plain/chat/tools/worklog)
+              --precision <p>        Precision: f32, bf16, fp16, native (default: native = BF16 storage / F32 compute). fp16 is unsupported for Qwen; bf16 is rejected on CPU for chat/plain/tools/worklog (use native/f32 on CPU; bf16 is supported on --silk).
               --quantization <mode>  Silk weight quantization: none (default), int8, int4 (experimental). Requires --silk.
+              --flash-decode <mode>  Silk decode attention: on or off (default: off). Requires --silk.
+              --flash-decode-kv-chunk <n>  KV chunk size for flash-decode on (positive integer, default 256). Requires --silk and --flash-decode on|off set explicitly.
               --adapter <path>       LoRA adapter: canonical .nva, GGUF (.gguf), or Hugging Face PEFT
                                      adapter directory (adapter_config.json + adapter_model.safetensors).
                                      Worklog defaults to the committed samples/data/worklog/lora-adapter.nva
@@ -1104,5 +1273,11 @@ public static class QwenMode
         public bool NoCache { get; set; }
         public int BatchSize { get; set; } = 32;
         public int ChunkSize { get; set; } = 500;
+        public string Precision { get; set; } = "native";
+        public bool PrecisionSet { get; set; }
+        public string FlashDecode { get; set; } = "off";
+        public bool FlashDecodeSet { get; set; }
+        public int FlashDecodeKvChunkSize { get; set; } = 256;
+        public bool FlashDecodeKvChunkSizeSet { get; set; }
     }
 }
