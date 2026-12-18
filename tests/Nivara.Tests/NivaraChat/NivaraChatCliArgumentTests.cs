@@ -238,6 +238,150 @@ public class NivaraChatCliArgumentTests
         });
     }
 
+    [Test]
+    public void Smollm_FlashDecode_InvalidValue_Rejected() =>
+        AssertRejected(Run("--smollm", "chat", "--silk", "--flash-decode", "nope"), "invalid value 'nope' for --flash-decode");
+
+    [Test]
+    public void Qwen_FlashDecode_InvalidValue_Rejected() =>
+        AssertRejected(Run("--qwen", "plain", "--silk", "--flash-decode", "nope"), "invalid value 'nope' for --flash-decode");
+
+    [Test]
+    public void Smollm_FlashDecode_MissingValue_Rejected() =>
+        AssertRejected(Run("--smollm", "chat", "--silk", "--flash-decode"), "missing value for --flash-decode");
+
+    [Test]
+    public void Qwen_FlashDecode_MissingValue_Rejected() =>
+        AssertRejected(Run("--qwen", "plain", "--silk", "--flash-decode"), "missing value for --flash-decode");
+
+    [Test]
+    public void Smollm_FlashDecode_WithoutSilk_Rejected() =>
+        AssertRejected(Run("--smollm", "chat", "--flash-decode", "on"), "--flash-decode/--flash-decode-kv-chunk require --silk");
+
+    [Test]
+    public void Qwen_FlashDecode_WithoutSilk_Rejected() =>
+        AssertRejected(Run("--qwen", "plain", "--flash-decode", "on"), "--flash-decode/--flash-decode-kv-chunk require --silk");
+
+    [Test]
+    public void Smollm_FlashDecodeKvChunk_WithoutSilk_Rejected() =>
+        AssertRejected(Run("--smollm", "chat", "--flash-decode-kv-chunk", "128"), "--flash-decode/--flash-decode-kv-chunk require --silk");
+
+    [Test]
+    public void Qwen_FlashDecodeKvChunk_WithoutSilk_Rejected() =>
+        AssertRejected(Run("--qwen", "plain", "--flash-decode-kv-chunk", "128"), "--flash-decode/--flash-decode-kv-chunk require --silk");
+
+    [Test]
+    public void Smollm_FlashDecodeKvChunk_RequiresExplicitFlashDecode_Rejected() =>
+        AssertRejected(Run("--smollm", "chat", "--silk", "--flash-decode-kv-chunk", "128"), "requires --flash-decode on|off to be set explicitly");
+
+    [Test]
+    public void Qwen_FlashDecodeKvChunk_RequiresExplicitFlashDecode_Rejected() =>
+        AssertRejected(Run("--qwen", "plain", "--silk", "--flash-decode-kv-chunk", "128"), "requires --flash-decode on|off to be set explicitly");
+
+    [Test]
+    public void Smollm_FlashDecodeKvChunk_SetWhileOff_Rejected() =>
+        AssertRejected(Run("--smollm", "chat", "--silk", "--flash-decode", "off", "--flash-decode-kv-chunk", "128"), "was set but --flash-decode is off");
+
+    [Test]
+    public void Qwen_FlashDecodeKvChunk_SetWhileOff_Rejected() =>
+        AssertRejected(Run("--qwen", "plain", "--silk", "--flash-decode", "off", "--flash-decode-kv-chunk", "128"), "was set but --flash-decode is off");
+
+    [Test]
+    public void Smollm_FlashDecodeKvChunk_InvalidValue_Rejected() =>
+        AssertRejected(Run("--smollm", "chat", "--silk", "--flash-decode", "on", "--flash-decode-kv-chunk", "0"), "invalid value '0' for --flash-decode-kv-chunk");
+
+    [Test]
+    public void Qwen_FlashDecodeKvChunk_InvalidValue_Rejected() =>
+        AssertRejected(Run("--qwen", "plain", "--silk", "--flash-decode", "on", "--flash-decode-kv-chunk", "abc"), "invalid value 'abc' for --flash-decode-kv-chunk");
+
+    [Test]
+    public void Smollm_FlashDecodeOn_WithSilk_PassesValidation()
+    {
+        var result = Run("--smollm", "chat", "--silk", "--flash-decode", "on", "--flash-decode-kv-chunk", "128", "--model-dir", "nope");
+        AssertPassedValidation(result);
+    }
+
+    [Test]
+    public void Qwen_FlashDecodeOn_WithSilk_PassesValidation()
+    {
+        var result = Run("--qwen", "plain", "--silk", "--flash-decode", "on", "--flash-decode-kv-chunk", "128", "--model-dir", "nope");
+        AssertPassedValidation(result);
+    }
+
+    [Test]
+    public void Smollm_Precision_InvalidValue_Rejected() =>
+        AssertRejected(Run("--smollm", "chat", "--precision", "nope"), "invalid value 'nope' for --precision");
+
+    [Test]
+    public void Qwen_Precision_InvalidValue_Rejected() =>
+        AssertRejected(Run("--qwen", "plain", "--precision", "nope"), "invalid value 'nope' for --precision");
+
+    [Test]
+    public void Smollm_Precision_MissingValue_Rejected() =>
+        AssertRejected(Run("--smollm", "chat", "--precision"), "missing value for --precision");
+
+    [Test]
+    public void Qwen_Precision_MissingValue_Rejected() =>
+        AssertRejected(Run("--qwen", "plain", "--precision"), "missing value for --precision");
+
+    [Test]
+    public void Smollm_Precision_F32_PassesValidation()
+    {
+        var result = Run("--smollm", "chat", "--precision", "f32", "--model-dir", "nope");
+        AssertPassedValidation(result);
+    }
+
+    [Test]
+    public void Smollm_Precision_Native_PassesValidation()
+    {
+        var result = Run("--smollm", "chat", "--precision", "native", "--model-dir", "nope");
+        AssertPassedValidation(result);
+    }
+
+    [Test]
+    public void Smollm_Precision_Bf16_PassesValidation()
+    {
+        var result = Run("--smollm", "chat", "--precision", "bf16", "--model-dir", "nope");
+        AssertPassedValidation(result);
+    }
+
+    [Test]
+    public void Smollm_Precision_Fp16_Cpu_Rejected() =>
+        AssertRejected(Run("--smollm", "chat", "--precision", "fp16"), "fp16 (Half) is not supported for SmolLM generation");
+
+    [Test]
+    public void Smollm_Precision_Fp16_Silk_Rejected() =>
+        AssertRejected(Run("--smollm", "chat", "--silk", "--precision", "fp16"), "--silk fp16 is supported only for minilm, distilbert, distilbert_sst, modernbert, laya, mobilenet_v2 and resnet18");
+
+    [Test]
+    public void Qwen_Precision_F32_PassesValidation()
+    {
+        var result = Run("--qwen", "plain", "--precision", "f32", "--model-dir", "nope");
+        AssertPassedValidation(result);
+    }
+
+    [Test]
+    public void Qwen_Precision_Native_PassesValidation()
+    {
+        var result = Run("--qwen", "plain", "--precision", "native", "--model-dir", "nope");
+        AssertPassedValidation(result);
+    }
+
+    [Test]
+    public void Qwen_Precision_Fp16_Rejected() =>
+        AssertRejected(Run("--qwen", "plain", "--precision", "fp16"), "Qwen2.5 precision error: fp16 is not supported");
+
+    [Test]
+    public void Qwen_Precision_Bf16_Cpu_Rejected() =>
+        AssertRejected(Run("--qwen", "plain", "--precision", "bf16"), "bf16 supports only the 'benchmark' and 'distill' modes");
+
+    [Test]
+    public void Qwen_Precision_Bf16_Silk_PassesValidation()
+    {
+        var result = Run("--qwen", "plain", "--silk", "--precision", "bf16", "--model-dir", "nope");
+        AssertPassedValidation(result);
+    }
+
     static void AssertPassedValidation(CliResult result)
     {
         Assert.Multiple(() =>
