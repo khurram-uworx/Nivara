@@ -150,6 +150,59 @@ public class SpaceOpsAIFunctionsLoopTests
         Assert.That(callCount, Is.EqualTo(1));
     }
 
+    [Test]
+    public async Task NearestReferenceTool_FunctionInvokingChatClient_InvalidArguments_FeedsErrorBackToModel()
+    {
+        FunctionResultContent? capturedResult = null;
+        var callCount = 0;
+
+        var fake = new FakeChatClient((messages, _, _) =>
+        {
+            callCount++;
+            if (callCount == 1)
+            {
+                return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant,
+                [
+                    new FunctionCallContent("call-bad", SpaceOpsAIFunctions.NearestReferenceToolName, new Dictionary<string, object?>
+                    {
+                        ["query"] = new[] { 1f, 0f },
+                        ["referenceLabelIndices"] = new[] { 0, 1 },
+                        ["referencesFlat"] = new[] { 1f, 0f, 0f },
+                        ["labels"] = new[] { "a", "b" },
+                    })
+                ])));
+            }
+
+            capturedResult = messages.SelectMany(m => m.Contents).OfType<FunctionResultContent>().Single();
+            return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, "Tool arguments were invalid.")));
+        });
+
+        var tool = SpaceOpsAIFunctions.CreateNearestReferenceTool();
+        using var loop = new FunctionInvokingChatClient(fake)
+        {
+            MaximumIterationsPerRequest = 3,
+        };
+
+        var response = await loop.GetResponseAsync(
+            [new ChatMessage(ChatRole.User, "Bad args")],
+            new ChatOptions { Tools = [tool] });
+
+        Assert.That(callCount, Is.EqualTo(2));
+        Assert.That(response.Messages.Any(m => m.Contents.OfType<FunctionCallContent>().Any(c => c.Name == SpaceOpsAIFunctions.NearestReferenceToolName)), Is.True);
+        Assert.That(response.Messages.Any(m => m.Role == ChatRole.Tool), Is.True);
+
+        Assert.That(capturedResult, Is.Not.Null);
+        Assert.That(capturedResult!.CallId, Is.EqualTo("call-bad"));
+        Assert.That(capturedResult.Exception, Is.TypeOf<ArgumentException>());
+        Assert.That(capturedResult.Exception!.Message, Does.Contain("not a multiple of vector dimension 2"));
+        Assert.That(capturedResult.Result?.ToString(), Is.EqualTo("Error: Function failed."));
+        Assert.That(capturedResult.Result?.ToString(), Does.Not.Contain("not a multiple of vector dimension"));
+
+        var finalAssistant = response.Messages.LastOrDefault(m => m.Role == ChatRole.Assistant && !m.Contents.OfType<FunctionCallContent>().Any());
+        Assert.That(finalAssistant, Is.Not.Null);
+        Assert.That(finalAssistant!.Text, Is.EqualTo("Tool arguments were invalid."));
+    }
+
     static ReadOnlyMemory<float>[] Rows(float[] flat, int dimensions)
     {
         var rows = new ReadOnlyMemory<float>[flat.Length / dimensions];
