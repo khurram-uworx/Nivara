@@ -258,6 +258,7 @@ public class SilkParityContractGateTests
         var smollm = ReadRepoFile("samples/NivaraChat/SmolLM/SmollmMode.cs");
         var transformer = ReadRepoFile("samples/NivaraChat/Transformer/TransformerMode.cs");
         var chatReadme = ReadRepoFile("samples/NivaraChat/README.md");
+        var quantizationKnob = ReadRepoFile("samples/Nivara.Samples/QuantizationKnob.cs");
 
         // NivaraChatCli mode/flag contract (delegation + loud validation).
         foreach (var token in new[]
@@ -284,8 +285,6 @@ public class SilkParityContractGateTests
             foreach (var token in new[]
             {
                 "--quantization",
-                "Expected: none, int8, int4.",
-                "--quantization (non-none) requires --silk.",
                 "--kv-cache",
                 "--no-kv-cache",
                 "--adapter",
@@ -303,6 +302,18 @@ public class SilkParityContractGateTests
                 Assert.That(source, Does.Contain(token),
                     $"Qwen/SmolLM sub-CLI is missing knob-contract token '{token}'.");
             }
+        }
+
+        // Quantization validation is centralized in the shared resolver (#1856); keep the
+        // contract strings pinned there so the knob fails loudly with the same semantics.
+        foreach (var token in new[]
+        {
+            "Expected: none, int8, int4.",
+            "--quantization (non-none) requires --silk.",
+        })
+        {
+            Assert.That(quantizationKnob, Does.Contain(token),
+                $"QuantizationKnob.cs is missing knob-contract token '{token}'.");
         }
 
         // TinyShakespeare keeps a narrow knob surface.

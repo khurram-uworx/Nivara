@@ -35,7 +35,7 @@ public static class QuantizationKnob
             "none" => SilkWeightQuantization.None,
             "int8" => SilkWeightQuantization.Int8Block32,
             "int4" => SilkWeightQuantization.Int4Block32,
-            _ => throw new ArgumentException($"invalid value '{value}' for {optionName}. Expected: {string.Join(", ", AllowedValues)}.")
+            _ => throw new ArgumentException($"invalid value '{value}' for {optionName}. Expected: none, int8, int4.")
         };
     }
 
@@ -54,7 +54,7 @@ public static class QuantizationKnob
         if (quantizationSpecified)
         {
             if (quantizationValue is null)
-                throw new ArgumentException($"missing value for {QuantizationOption}. Expected: {string.Join(", ", AllowedValues)}.");
+                throw new ArgumentException($"missing value for {QuantizationOption}. Expected: none, int8, int4.");
             explicitValue = Parse(quantizationValue);
         }
 
@@ -89,10 +89,10 @@ public static class QuantizationKnob
         _ => quantization.ToString()
     };
 
-    public static void ValidateRequiresSilk(SilkWeightQuantization quantization, bool useSilk, string optionName = QuantizationOption)
+    public static void ValidateRequiresSilk(SilkWeightQuantization quantization, bool useSilk)
     {
         if (quantization != SilkWeightQuantization.None && !useSilk)
-            throw new ArgumentException($"{optionName} (non-none) requires --silk.");
+            throw new ArgumentException("--quantization (non-none) requires --silk.");
     }
 
     public static void ValidateFineTuningScope(SilkWeightQuantization quantization, bool useSilk, string mode)
