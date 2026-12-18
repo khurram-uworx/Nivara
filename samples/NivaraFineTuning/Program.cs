@@ -55,7 +55,9 @@ sealed record CliArgs
     public string TrainingCheckpointPath { get; init; } = "";
     public string ResumeFromTrainingCheckpoint { get; init; } = "";
     public string PerCaseOut { get; init; } = "";
-    public bool QuantInt8 { get; init; }
+    public string Quantization { get; init; } = "none";
+    public bool QuantizationSpecified { get; init; }
+    public bool? QuantInt8Alias { get; init; }
 
     static void ValidatePrecision(string mode, string precision, bool silk)
     {
@@ -105,7 +107,9 @@ sealed record CliArgs
         bool silk = false;
         string precision = "f32";
         bool precisionSet = false;
-        bool quantInt8 = false;
+        string quantization = "none";
+        bool quantizationSpecified = false;
+        bool? quantInt8Alias = null;
         string trainData = "";
         string valData = "";
         string testData = "";
@@ -169,16 +173,17 @@ sealed record CliArgs
                     silk = true;
                     break;
                 case "--quantization" when i + 1 < args.Length:
-                    {
-                        var q = args[++i].ToLowerInvariant();
-                        quantInt8 = q switch
-                        {
-                            "none" => false,
-                            "int8" => true,
-                            _ => throw new ArgumentException($"--quantization expects none or int8; got '{q}'.")
-                        };
-                        break;
-                    }
+                    quantization = args[++i];
+                    quantizationSpecified = true;
+                    break;
+                case "--quantization":
+                    throw new ArgumentException("missing value for --quantization. Expected: none, int8, int4.");
+                case "--quant-int8":
+                    quantInt8Alias = true;
+                    break;
+                case "--no-quant-int8":
+                    quantInt8Alias = false;
+                    break;
                 case "--precision" when i + 1 < args.Length:
                     precision = args[++i].ToLowerInvariant();
                     precisionSet = true;
@@ -320,7 +325,9 @@ sealed record CliArgs
             TrainingCheckpointPath = trainingCheckpointPath,
             ResumeFromTrainingCheckpoint = resumeFromTrainingCheckpoint,
             PerCaseOut = perCaseOut,
-            QuantInt8 = quantInt8
+            Quantization = quantization,
+            QuantizationSpecified = quantizationSpecified,
+            QuantInt8Alias = quantInt8Alias
         };
     }
 
@@ -345,7 +352,7 @@ DistilBERT options:
   --model-dir     Path to model directory
   --save-path     Path to save/load fine-tuned model
   --silk          Use OpenCL/Silk path when supported
-  --quantization  none|int8 (default: none). Silk ft-lora only: quantize frozen base projection weights to INT8 block-32 (explicit opt-in; env NIVARA_QUANT_INT8=1 also honored; may be slower on some iGPUs)
+  --quantization  <none|int8|int4> canonical knob (default: none). Silk ft-lora only: int8 quantizes frozen base projection weights to INT8 block-32 (explicit opt-in). int4 is not supported for ft-lora. Env NIVARA_QUANT_INT8=1|true promotes unspecified to int8 (explicit --quantization wins). Alias: --quant-int8/--no-quant-int8.
   --precision     f32|bf16|fp16|native (default: f32). qwen/smollm ft-*: native/bf16 = BF16 storage + F32 compute (recommended for native weights), f32 = full F32. fp16 rejected for qwen/smollm. DistilBERT: f32|bf16.
 
 LoRA SFT options:
@@ -386,19 +393,27 @@ static class Program
 {
     static int Main(string[] args)
     {
-        var cli = CliArgs.Parse(args);
-
-        return cli.Mode switch
+        try
         {
-            "train" => cli.Silk ? RunTrainSilk(cli) : RunTrain(cli),
-            "eval" => RunEval(cli),
-            "predict" => RunPredict(cli),
-            "ft-lora" => RunFtLora(cli),
-            "ft-eval" => RunFtEval(cli),
-            "ft-generate" => RunFtGenerate(cli),
-            "matrix" => RunMatrix(),
-            _ => throw new ArgumentException($"Unknown mode '{cli.Mode}'. Use --help for usage.")
-        };
+            var cli = CliArgs.Parse(args);
+
+            return cli.Mode switch
+            {
+                "train" => cli.Silk ? RunTrainSilk(cli) : RunTrain(cli),
+                "eval" => RunEval(cli),
+                "predict" => RunPredict(cli),
+                "ft-lora" => RunFtLora(cli),
+                "ft-eval" => RunFtEval(cli),
+                "ft-generate" => RunFtGenerate(cli),
+                "matrix" => RunMatrix(),
+                _ => throw new ArgumentException($"Unknown mode '{cli.Mode}'. Use --help for usage.")
+            };
+        }
+        catch (ArgumentException ex)
+        {
+            Console.Error.WriteLine($"ERROR: {ex.Message}");
+            return 1;
+        }
     }
 
     static int RunTrain(CliArgs cli)
@@ -1037,17 +1052,21 @@ static class Program
         Console.WriteLine($"MaxMemory (requested advisory budget, not measured): {(cli.MaxMemory > 0 ? cli.MaxMemory.ToString() + " bytes" : "unspecified")}");
         Console.WriteLine($"Eval integration: {(cli.Eval ? "enabled" : "disabled")}");
 
-        bool quantRequested = cli.QuantInt8 || string.Equals(Environment.GetEnvironmentVariable("NIVARA_QUANT_INT8"), "1", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(Environment.GetEnvironmentVariable("NIVARA_QUANT_INT8"), "true", StringComparison.OrdinalIgnoreCase);
-        if (quantRequested && !cli.Silk)
+        SilkWeightQuantization quantization;
+        try
         {
-            Console.Error.WriteLine("ERROR: --quantization int8 / NIVARA_QUANT_INT8 is supported only for --silk ft-lora in this path. No silent fallback to float or CPU quantization.");
+            quantization = QuantizationKnob.Resolve(cli.Quantization, cli.QuantizationSpecified, cli.QuantInt8Alias);
+            QuantizationKnob.ValidateFineTuningScope(quantization, cli.Silk, "ft-lora");
+        }
+        catch (ArgumentException ex)
+        {
+            Console.Error.WriteLine($"ERROR: {ex.Message}");
             return 1;
         }
 
         if (cli.Silk)
         {
-            return RunFtLoraSilk(cli, modelDir, trainData, valData, outDir);
+            return RunFtLoraSilk(cli, modelDir, trainData, valData, outDir, quantization);
         }
 
         bool qwen = IsQwenModelDir(modelDir, cli.Template);
@@ -1238,7 +1257,7 @@ static class Program
         return 0;
     }
 
-    static int RunFtLoraSilk(CliArgs cli, string modelDir, string trainData, string valData, string outDir)
+    static int RunFtLoraSilk(CliArgs cli, string modelDir, string trainData, string valData, string outDir, SilkWeightQuantization quantization)
     {
         bool qwen = IsQwenModelDir(modelDir, cli.Template);
         var (resolvedPrecision, _) = ResolveFtPrecision(cli.Precision);
@@ -1282,7 +1301,6 @@ static class Program
                 throw new ArgumentOutOfRangeException(nameof(cli.MaxLen), $"MaxLen {cli.MaxLen} exceeds model MaxPositionEmbeddings {config.MaxPositionEmbeddings}.");
             var tensors = SafeTensorsLoader.Read<float>(Path.Combine(modelDir, "model.safetensors"));
             var targets = ParseSilkTargets(cli.Targets);
-            var quantization = cli.QuantInt8 ? SilkWeightQuantization.Int8Block32 : SilkWeightQuantization.None;
             using var trainer = new SilkLlamaLoRATrainer(runtime, new SilkLlamaLoRATrainer.Options(
                 VocabSize: config.VocabSize,
                 HiddenDim: config.HiddenSize,
@@ -1296,7 +1314,8 @@ static class Program
                 Rank: cli.Rank,
                 Alpha: cli.Alpha,
                 Targets: targets,
-                Quantization: quantization));
+                Quantization: quantization,
+                HonorEnvQuantizationFallback: false));
             var resolvedQuantization = trainer.Quantization.ToString();
             Console.WriteLine($"Quantization: {resolvedQuantization} (explicit; base projection weights INT8 block-32 when enabled; may be slower on some iGPUs)");
             trainer.UploadBaseWeights(tensors);
