@@ -208,7 +208,7 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
   LoRA tensors are rejected (no silent partial load).
 - Dtypes readable by `Nivara.IO.SafeTensorsReader` (F32/F16/BF16); imported tensors are stored as float32 in the canonical artifact.
 - **Provenance contract:** if `base_model_name_or_path` is missing/empty, PEFT import defaults the canonical base model id to `"unknown"` for compatibility with real-world adapters. For strict provenance enforcement, load with `PeftLoraAdapterIO.Load(..., requireBaseModelNameOrPath: true)` (or validate `expectedBaseModelId` at apply/load time). Export writes the artifact's `BaseModelId` as `base_model_name_or_path`.
-- Unsafe/unsupported config values are rejected (no silent misapply): `fan_in_fan_out=true`, `use_rslora=true`, and non-zero `lora_dropout` (train-time only). `lora_dropout=0`/omitted, `fan_in_fan_out=false`/omitted, `use_rslora=false`/omitted are accepted.
+- Unsafe/unsupported config values are rejected (no silent misapply): `fan_in_fan_out=true` and `use_rslora=true`. `fan_in_fan_out=false`/omitted and `use_rslora=false`/omitted are accepted. Non-zero `lora_dropout` is accepted and ignored for inference (training-time only; no effect at inference); `lora_dropout=0`/omitted are also accepted.
 
 **Mapping / orientation:**
 
