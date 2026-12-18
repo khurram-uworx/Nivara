@@ -173,12 +173,12 @@ public class RagSpaceOpsToolsTests
     {
         var frame = NivaraFrame.Create(
             ("ChunkId", NivaraColumn.Create(new[] { "a" })),
-            ("Source", NivaraColumn.Create(new[] { "docs/a.md" })),
+            ("Source", NivaraColumn.Create(new[] { "corpus/a.md" })),
             ("Title", NivaraColumn.Create(new[] { "A" })),
             ("AclGroup", NivaraColumn.Create(new[] { "docs" })),
             ("Content", NivaraColumn.Create(new[] { "text" })),
             ("Embedding", NivaraColumn.Create(new float[]?[] { null })));
-        var chunks = new[] { new RagChunk("a", "docs/a.md", "A", "A", "docs", "text") };
+        var chunks = new[] { new RagChunk("a", "corpus/a.md", "A", "A", "docs", "text") };
 
         var ex = Assert.Throws<InvalidOperationException>(() => RagSpaceOpsTools.CreateAll(frame, chunks, EmbedAsync));
         Assert.That(ex!.Message, Does.Contain("non-null embeddings"));
@@ -199,10 +199,10 @@ public class RagSpaceOpsToolsTests
     {
         var chunks = new List<RagChunk>
         {
-            new("docs-1", "docs/A.md", "A", "A", "docs", "alpha"),
-            new("docs-2", "docs/B.md", "B", "B", "docs", "beta"),
-            new("adr-1", "docs/adr/001.md", "ADR 1", "ADR 1", "adr", "decision"),
-            new("adr-2", "docs/adr/002.md", "ADR 2", "ADR 2", "adr", "decision2"),
+            new("docs-1", "corpus/A.md", "A", "A", "docs", "alpha"),
+            new("docs-2", "corpus/B.md", "B", "B", "docs", "beta"),
+            new("adr-1", "corpus/adr/001.md", "ADR 1", "ADR 1", "adr", "decision"),
+            new("adr-2", "corpus/adr/002.md", "ADR 2", "ADR 2", "adr", "decision2"),
             new("outlier-1", "notes/weird.md", "Weird", "Weird", "outlier", "zzz"),
         };
 
@@ -229,9 +229,9 @@ public class RagSpaceOpsToolsTests
     {
         var chunks = new List<RagChunk>
         {
-            new("docs-1", "docs/A.md", "A", "A", "docs", "alpha"),
-            new("null-1", "docs/N.md", "N", "N", "docs", "null"),
-            new("adr-1", "docs/adr/001.md", "ADR 1", "ADR 1", "adr", "decision"),
+            new("docs-1", "corpus/A.md", "A", "A", "docs", "alpha"),
+            new("null-1", "corpus/N.md", "N", "N", "docs", "null"),
+            new("adr-1", "corpus/adr/001.md", "ADR 1", "ADR 1", "adr", "decision"),
             new("outlier-1", "notes/weird.md", "Weird", "Weird", "outlier", "zzz"),
         };
 

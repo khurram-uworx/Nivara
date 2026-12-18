@@ -65,8 +65,8 @@ dotnet run --project samples/NivaraClassifier -- --command onnx-compare --load s
 | `--lr <float>` | 0.001 | Learning rate |
 | `--seed <int>` | 42 | RNG seed |
 | `--mode <linear\|conv>` | `linear` | Model: `linear` = Embedding → MeanPool → MLP, `conv` = Embedding → Conv1d (kernels 3,5,7) → Concat → MLP |
-| `--silk` | - | Silk/OpenCL path: linear and conv training (device backward + fused Adam) + prediction; falls back to the CPU path when no OpenCL device is available |
-| `--auto-silk` | on | Auto-select Silk when beneficial (conv: always if device available; linear: only at batch >= 128). Use `--no-auto-silk` to disable. |
+| `--silk` | - | Silk/OpenCL path: linear and conv training (device backward + fused Adam) + prediction. Explicit `--silk` fails loudly if no OpenCL device is available (no silent CPU fallback). |
+| `--auto-silk` | on | Auto-select Silk when beneficial (conv: always if device available; linear: only at batch >= 128). When auto-selected and Silk is unavailable, falls back to CPU. Use `--no-auto-silk` to disable. |
 | `--help`, `-h` | — | Show CLI help |
 
 ## Modes of use

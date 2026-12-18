@@ -207,6 +207,190 @@ public class SilkParityContractGateTests
         }
     }
 
+    [Test]
+    public void SilkParityDoc_KnobContractSection_CoversRequiredKnobsAndRules()
+    {
+        var doc = ReadRepoFile("docs/SILK-PARITY.md");
+
+        foreach (var token in new[]
+        {
+            "## Sample knob parity contract",
+            "canonical name",
+            "accepted values",
+            "default",
+            "Unsupported-combo behavior (must fail loudly)",
+            "`--silk` (device/backend select)",
+            "precision / native",
+            "`--precision <f32|bf16|fp16|native>`",
+            "quant / int8",
+            "`--quantization <none|int8|int4>`",
+            "`--quantization <none|int8>`",
+            "`NIVARA_QUANT_INT8=1|true`",
+            "flash-decode",
+            "`--flash-decode <on|off>`",
+            "`--flash-decode-kv-chunk <positive int>`",
+            "kv-cache",
+            "`--no-kv-cache`",
+            "adapter / merge-adapter",
+            "`--adapter <path>`",
+            "`--merge-adapter <path>`",
+            "device / threads (CPU BLAS)",
+            "`--blas` (opt-in)",
+            "`--threads <positive int>`",
+            "`--blas-threads <positive int>`",
+            "NivaraChat: N/A",
+            "NivaraClassifier: N/A",
+            "NivaraIncident: N/A",
+            "no silent widen/fallback/ignore",
+        })
+        {
+            Assert.That(doc, Does.Contain(token),
+                $"docs/SILK-PARITY.md knob contract section is missing required token '{token}' (#1854).");
+        }
+    }
+
+    [Test]
+    public void NivaraChat_KnobContract_SourceTokensPresent()
+    {
+        var cli = ReadRepoFile("samples/NivaraChat/NivaraChatCli.cs");
+        var qwen = ReadRepoFile("samples/NivaraChat/Qwen/QwenMode.cs");
+        var smollm = ReadRepoFile("samples/NivaraChat/SmolLM/SmollmMode.cs");
+        var transformer = ReadRepoFile("samples/NivaraChat/Transformer/TransformerMode.cs");
+        var chatReadme = ReadRepoFile("samples/NivaraChat/README.md");
+
+        // NivaraChatCli mode/flag contract (delegation + loud validation).
+        foreach (var token in new[]
+        {
+            "\"--silk\"",
+            "\"--qwen\"",
+            "\"--smollm\"",
+            "\"--tinyshakespeare\"",
+            "DelegatesArgs",
+            "Unknown mode",
+            "Unknown option",
+            "Missing value for",
+            "Option {token} is not valid for mode {mode}.",
+            "Options --rebuild and --no-cache cannot be used together.",
+        })
+        {
+            Assert.That(cli, Does.Contain(token),
+                $"NivaraChatCli.cs is missing knob-contract token '{token}'.");
+        }
+
+        // Qwen/SmolLM sub-CLI knobs: quantization, kv-cache, adapter/merge-adapter, silk.
+        foreach (var source in new[] { qwen, smollm })
+        {
+            foreach (var token in new[]
+            {
+                "--quantization",
+                "Expected: none, int8, int4.",
+                "--quantization (non-none) requires --silk.",
+                "--kv-cache",
+                "--no-kv-cache",
+                "--adapter",
+                "--merge-adapter",
+                "--silk",
+            })
+            {
+                Assert.That(source, Does.Contain(token),
+                    $"Qwen/SmolLM sub-CLI is missing knob-contract token '{token}'.");
+            }
+        }
+
+        // TinyShakespeare keeps a narrow knob surface.
+        foreach (var token in new[] { "--silk", "--kv-cache", "--no-kv-cache" })
+            Assert.That(transformer, Does.Contain(token), $"TransformerMode.cs missing '{token}'.");
+
+        // README documents no-silent-fallback/quantization contract.
+        foreach (var token in new[]
+        {
+            "no CPU fallback",
+            "`--quantization <none|int8|int4>`",
+            "non-none without `--silk` fails loudly",
+            "`--kv-cache` / `--no-kv-cache`",
+            "`--adapter <path>`",
+            "`--merge-adapter <path>`",
+        })
+        {
+            Assert.That(chatReadme, Does.Contain(token),
+                $"NivaraChat README is missing knob-contract token '{token}'.");
+        }
+    }
+
+    [Test]
+    public void NivaraClassifier_KnobContract_SourceTokensPresent()
+    {
+        var program = ReadRepoFile("samples/NivaraClassifier/Program.cs");
+        var readme = ReadRepoFile("samples/NivaraClassifier/README.md");
+        foreach (var token in new[]
+        {
+            "\"--silk\"",
+            "\"--auto-silk\"",
+            "\"--no-auto-silk\"",
+            "Silk/OpenCL unavailable: {ex.Message}",
+            "auto-silk falling back to CPU trainer.",
+            "auto-silk falling back to CPU model.",
+        })
+        {
+            Assert.That(program, Does.Contain(token),
+                $"NivaraClassifier Program.cs is missing knob-contract token '{token}'.");
+        }
+
+        foreach (var token in new[]
+        {
+            "--silk",
+            "--auto-silk",
+            "--no-auto-silk",
+            "Explicit `--silk` fails loudly",
+            "When auto-selected and Silk is unavailable, falls back to CPU.",
+        })
+        {
+            Assert.That(readme, Does.Contain(token),
+                $"NivaraClassifier README is missing knob-contract token '{token}'.");
+        }
+
+        Assert.That(program, Does.Contain("--silk"), "NivaraClassifier help missing --silk.");
+        Assert.That(program, Does.Contain("--auto-silk"), "NivaraClassifier help missing --auto-silk.");
+        Assert.That(program, Does.Contain("--no-auto-silk"), "NivaraClassifier help missing --no-auto-silk.");
+    }
+
+    [Test]
+    public void NivaraIncident_KnobContract_SourceTokensPresent()
+    {
+        var program = ReadRepoFile("samples/NivaraIncident/Program.cs");
+        var readme = ReadRepoFile("samples/NivaraIncident/README.md");
+
+        foreach (var token in new[]
+        {
+            "\"--silk\"",
+            "\"--blas\"",
+            "\"--threads\"",
+            "\"--blas-threads\"",
+            "--threads is an option of '--blas' only; add --blas or drop --threads.",
+            "--blas-threads is an option of '--blas' only; add --blas or drop --blas-threads.",
+        })
+        {
+            Assert.That(program, Does.Contain(token),
+                $"NivaraIncident Program.cs is missing knob-contract token '{token}'.");
+        }
+
+        foreach (var token in new[]
+        {
+            "fails loudly if no OpenCL device",
+            "`--threads <N>`",
+            "`--blas-threads <N>`",
+            "only valid with `--blas`",
+        })
+        {
+            Assert.That(readme, Does.Contain(token),
+                $"NivaraIncident README is missing knob-contract token '{token}'.");
+        }
+
+        Assert.That(program, Does.Contain("--silk"), "NivaraIncident usage missing --silk.");
+        Assert.That(program, Does.Contain("--threads"), "NivaraIncident usage missing --threads.");
+        Assert.That(program, Does.Contain("--blas-threads"), "NivaraIncident usage missing --blas-threads.");
+    }
+
     static string RunInferenceMatrix()
     {
         var (exitCode, stdOut, stdErr) = RunDotNet(InferenceDllPath, ["matrix"]);
