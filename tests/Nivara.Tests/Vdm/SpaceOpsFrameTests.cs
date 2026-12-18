@@ -327,6 +327,63 @@ public class SpaceOpsFrameTests
     }
 
     [Test]
+    public void LeaveOneOutCentroidDistances_FrameWithMetaColumns_MatchesListOverloadExactly()
+    {
+        float[][] vectors = [[0f, 0f], [2f, 0f], [0f, 2f], [0f, 0f]];
+        using var frame = EmbeddingFrameWithMeta(vectors[0], vectors[1], vectors[2], vectors[3]);
+        var expected = SpaceOps.LeaveOneOutCentroidDistances(Memories(vectors));
+
+        var actual = frame.LeaveOneOutCentroidDistances();
+
+        AssertDoublesMatch(actual, expected);
+        Assert.That(frame.ColumnNames, Is.EqualTo(new[] { "Id", Embedding, "Tag" }));
+    }
+
+    [Test]
+    public void LeaveOneOutCentroidDistances_SlicedAndFilteredFrames_MatchListOverloadExactly()
+    {
+        float[][] vectors =
+        [
+            [0f, 0f],
+            [2f, 0f],
+            [0f, 2f],
+            [0f, 0f],
+            [5f, 5f],
+            [2f, 0f]
+        ];
+        using var frame = EmbeddingFrameWithMeta(vectors[0], vectors[1], vectors[2], vectors[3], vectors[4], vectors[5]);
+        using var sliced = frame.Slice(1, 4);
+        using var filtered = frame.FilterByMask(NivaraColumn.Create(new[] { true, false, true, false, true, true }));
+
+        var slicedExpected = SpaceOps.LeaveOneOutCentroidDistances(
+            Memories(vectors[1], vectors[2], vectors[3], vectors[4]));
+        var filteredExpected = SpaceOps.LeaveOneOutCentroidDistances(
+            Memories(vectors[0], vectors[2], vectors[4], vectors[5]));
+
+        AssertDoublesMatch(sliced.LeaveOneOutCentroidDistances(), slicedExpected);
+        AssertDoublesMatch(filtered.LeaveOneOutCentroidDistances(), filteredExpected);
+    }
+
+    [Test]
+    public void LeaveOneOutCentroidDistances_ExplicitDimension_OverridesInference()
+    {
+        float[][] vectors = [[0f, 0f], [1f, 0f], [0f, 1f]];
+        using var frame = EmbeddingFrame(vectors[0], vectors[1], vectors[2]);
+        var expected = SpaceOps.LeaveOneOutCentroidDistances(Flatten(vectors), 3, 2);
+
+        var actual = frame.LeaveOneOutCentroidDistances(dimension: 2);
+
+        AssertDoublesMatch(actual, expected);
+
+        Assert.That(() => frame.LeaveOneOutCentroidDistances(dimension: 3),
+            Throws.InvalidOperationException.With.Message.Contains("Row 0")
+                .And.Message.Contains("Embedding")
+                .And.Message.Contains("dimensions"));
+        Assert.That(() => frame.LeaveOneOutCentroidDistances(dimension: 0),
+            Throws.TypeOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("dimension"));
+    }
+
+    [Test]
     public void FrameAdapters_NonFiniteVectorOrInvalidK_ThrowClearErrors()
     {
         using var frame = EmbeddingFrame([0f, 0f], [float.NaN, 0f], [0f, 0f]);
@@ -339,6 +396,8 @@ public class SpaceOpsFrameTests
             Throws.ArgumentException.With.Message.Contains("finite"));
         Assert.That(() => frame.NearestReference(Embedding, "Label", [1f, 0f]),
             Throws.TypeOf<ColumnNotFoundException>().With.Message.Contains("Label"));
+        Assert.That(() => frame.LeaveOneOutCentroidDistances(),
+            Throws.ArgumentException.With.Message.Contains("finite"));
     }
 
     [Test]
@@ -355,6 +414,15 @@ public class SpaceOpsFrameTests
             Throws.ArgumentNullException.With.Property("ParamName").EqualTo("frame"));
         Assert.That(() => noColumn.KnnOutlierScores(" "),
             Throws.ArgumentException.With.Property("ParamName").EqualTo("embeddingColumnName"));
+
+        Assert.That(() => noColumn.LeaveOneOutCentroidDistances(),
+            Throws.TypeOf<ColumnNotFoundException>().With.Message.Contains(Embedding));
+        Assert.That(() => mistyped.LeaveOneOutCentroidDistances(),
+            Throws.TypeOf<ColumnTypeMismatchException>().With.Message.Contains(Embedding));
+        Assert.That(() => ((NivaraFrame)null!).LeaveOneOutCentroidDistances(),
+            Throws.ArgumentNullException.With.Property("ParamName").EqualTo("frame"));
+        Assert.That(() => noColumn.LeaveOneOutCentroidDistances(" "),
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("embeddingColumnName"));
     }
 
     [Test]
@@ -367,6 +435,10 @@ public class SpaceOpsFrameTests
         Assert.That(() => empty.KnnOutlierScores(),
             Throws.ArgumentException.With.Message.Contains("at least two rows"));
         Assert.That(() => single.KnnOutlierScores(k: 1),
+            Throws.ArgumentException.With.Message.Contains("at least two rows"));
+        Assert.That(() => empty.LeaveOneOutCentroidDistances(),
+            Throws.ArgumentException.With.Message.Contains("at least two rows"));
+        Assert.That(() => single.LeaveOneOutCentroidDistances(),
             Throws.ArgumentException.With.Message.Contains("at least two rows"));
         Assert.That(() => empty.MembershipByKnnDistance(Embedding, [1f, 0f]),
             Throws.ArgumentException.With.Message.Contains("at least two members"));
@@ -480,6 +552,84 @@ public class SpaceOpsFrameTests
         AssertDoublesMatch(scores, SpaceOps.KnnOutlierScores(
             Memories([0f, 0f], [1f, 0f], [2f, 0f]),
             k: 1));
+        Assert.That(replacementCalls, Is.EqualTo(new[] { 0, 1, 2 }));
+    }
+
+    [Test]
+    public void LeaveOneOutCentroidDistances_NullEmbeddingWithoutPolicy_ThrowsAndNamesRowAndPolicy()
+    {
+        using var frame = EmbeddingFrame([1f, 0f], null, [0f, 1f], [2f, 0f]);
+
+        var exception = Assert.Throws<InvalidOperationException>(() => frame.LeaveOneOutCentroidDistances());
+
+        Assert.That(exception!.Message, Does.Contain("Row 1"));
+        Assert.That(exception.Message, Does.Contain($"column '{Embedding}'"));
+        Assert.That(exception.Message, Does.Contain("nullReplacement"));
+    }
+
+    [Test]
+    public void LeaveOneOutCentroidDistances_NullEmbeddingWithPolicy_UsesReplacementInsteadOfZeroFill()
+    {
+        using var frame = EmbeddingFrame([1f, 0f], null, [0f, 1f], [2f, 0f]);
+        var calls = new List<(int Row, int Dimension)>();
+
+        var zeroFill = frame.LeaveOneOutCentroidDistances(
+            nullReplacement: (row, dimension) =>
+            {
+                calls.Add((row, dimension));
+                return new float[] { 0f, 0f };
+            });
+        var otherFill = frame.LeaveOneOutCentroidDistances(nullReplacement: (_, _) => new float[] { 5f, 5f });
+        var expectedZero = SpaceOps.LeaveOneOutCentroidDistances(
+            Memories([1f, 0f], [0f, 0f], [0f, 1f], [2f, 0f]));
+
+        AssertDoublesMatch(zeroFill, expectedZero);
+        Assert.That(calls, Is.EqualTo(new[] { (1, 2) }));
+        Assert.That(otherFill[1], Is.Not.EqualTo(zeroFill[1]));
+    }
+
+    [Test]
+    public void LeaveOneOutCentroidDistances_NullEmbeddingReplacement_InvalidResult_ThrowsClearErrors()
+    {
+        using var frame = EmbeddingFrame([1f, 0f], null, [0f, 1f]);
+
+        Assert.That(
+            () => frame.LeaveOneOutCentroidDistances(nullReplacement: (_, _) => new float[] { 1f }),
+            Throws.InvalidOperationException.With.Message.Contains("row 1")
+                .And.Message.Contains("length 1")
+                .And.Message.Contains("expected 2"));
+        Assert.That(
+            () => frame.LeaveOneOutCentroidDistances(nullReplacement: (_, _) => null!),
+            Throws.InvalidOperationException.With.Message.Contains("row 1")
+                .And.Message.Contains("null"));
+    }
+
+    [Test]
+    public void LeaveOneOutCentroidDistances_AllNullEmbeddings_WithoutExplicitDimension_ThrowsRequiresDimension()
+    {
+        using var frame = EmbeddingFrame(null, null, null);
+
+        Assert.That(() => frame.LeaveOneOutCentroidDistances(),
+            Throws.InvalidOperationException.With.Message.Contains("no non-null embedding")
+                .And.Message.Contains("dimension"));
+    }
+
+    [Test]
+    public void LeaveOneOutCentroidDistances_AllNullEmbeddings_WithExplicitDimensionAndReplacement_ComputesScores()
+    {
+        using var frame = EmbeddingFrame(null, null, null);
+        var replacementCalls = new List<int>();
+        NullEmbeddingReplacement replacement = (row, dimension) =>
+        {
+            replacementCalls.Add(row);
+            Assert.That(dimension, Is.EqualTo(2));
+            return new float[] { row, 0f };
+        };
+
+        var scores = frame.LeaveOneOutCentroidDistances(dimension: 2, nullReplacement: replacement);
+
+        AssertDoublesMatch(scores, SpaceOps.LeaveOneOutCentroidDistances(
+            Memories([0f, 0f], [1f, 0f], [2f, 0f])));
         Assert.That(replacementCalls, Is.EqualTo(new[] { 0, 1, 2 }));
     }
 
@@ -730,6 +880,62 @@ public class SpaceOpsFrameTests
             joinedSorted.GetColumn<string>("Label").ToArray(),
             Is.EqualTo(new[] { "zero", "one", "two", "ten" }));
         Assert.That(joinedSorted.GetColumn<double>("OutlierScore").ToArray(), Is.EqualTo(new[] { 1d, 1d, 1d, 64d }));
+    }
+
+    [Test]
+    public void LeaveOneOutCentroidDistancesFrame_ProducesRowAndScoreColumns()
+    {
+        float[][] vectors = [[0f, 0f], [2f, 0f], [0f, 2f], [0f, 0f]];
+        using var frame = EmbeddingFrameWithMeta(vectors[0], vectors[1], vectors[2], vectors[3]);
+        var expected = SpaceOps.LeaveOneOutCentroidDistances(Memories(vectors));
+
+        using var result = frame.LeaveOneOutCentroidDistancesFrame();
+
+        Assert.That(result.ColumnNames, Is.EqualTo(new[] { "Row", "CentroidDistance" }));
+        Assert.That(result.GetColumn<int>("Row").ToArray(), Is.EqualTo(new[] { 0, 1, 2, 3 }));
+        AssertDoublesMatch(result.GetColumn<double>("CentroidDistance").ToArray(), expected);
+
+        using var custom = frame.LeaveOneOutCentroidDistancesFrame(
+            scoreColumnName: "Score",
+            rowIndexColumnName: "Index");
+        Assert.That(custom.ColumnNames, Is.EqualTo(new[] { "Index", "Score" }));
+        Assert.That(custom.GetColumn<int>("Index").ToArray(), Is.EqualTo(new[] { 0, 1, 2, 3 }));
+
+        Assert.That(() => frame.LeaveOneOutCentroidDistancesFrame(scoreColumnName: " "),
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("scoreColumnName"));
+        Assert.That(() => frame.LeaveOneOutCentroidDistancesFrame(rowIndexColumnName: " "),
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("rowIndexColumnName"));
+    }
+
+    [Test]
+    public void LeaveOneOutCentroidDistancesFrame_ComposesWithFilterSortAndJoin()
+    {
+        float[][] vectors = [[0f, 0f], [2f, 0f], [0f, 2f], [0f, 0f]];
+        using var frame = EmbeddingFrameWithMeta(vectors[0], vectors[1], vectors[2], vectors[3]);
+        using var scores = frame.LeaveOneOutCentroidDistancesFrame();
+
+        using var filtered = scores.AsQueryFrame()
+            .Where(ColumnExpressions.Col("CentroidDistance") > 1.0)
+            .Collect();
+        Assert.That(filtered.GetColumn<int>("Row").ToArray(), Is.EqualTo(new[] { 1, 2 }));
+        AssertDoublesMatch(filtered.GetColumn<double>("CentroidDistance").ToArray(), new[] { 8d, 8d });
+
+        using var sorted = scores.AsQueryFrame()
+            .Sort("CentroidDistance", SortDirection.Descending)
+            .Collect();
+        Assert.That(sorted.GetColumn<int>("Row").ToArray(), Is.EqualTo(new[] { 1, 2, 0, 3 }));
+        AssertDoublesMatch(sorted.GetColumn<double>("CentroidDistance").ToArray(), new[] { 8d, 8d, 8d / 9d, 8d / 9d });
+
+        using var labels = NivaraFrame.Create(
+            ("Row", (IColumn)NivaraColumn.Create(new[] { 0, 1, 2, 3 })),
+            ("Label", (IColumn)NivaraColumn.Create(new[] { "origin-a", "right", "up", "origin-b" })));
+        using var joined = scores.Join(labels, JoinType.Inner, "Row");
+        using var joinedSorted = joined.AsQueryFrame().Sort("Row").Collect();
+        Assert.That(joinedSorted.RowCount, Is.EqualTo(4));
+        Assert.That(
+            joinedSorted.GetColumn<string>("Label").ToArray(),
+            Is.EqualTo(new[] { "origin-a", "right", "up", "origin-b" }));
+        AssertDoublesMatch(joinedSorted.GetColumn<double>("CentroidDistance").ToArray(), new[] { 8d / 9d, 8d, 8d, 8d / 9d });
     }
 
     [Test]
