@@ -14,7 +14,11 @@ public static partial class SpaceOps
     /// distance. The statistic is the biased quadratic MMD. The permutation
     /// p-value is <c>(1 + exceed) / (permutations + 1)</c>. The seeded generator
     /// matches the reference VDM xoshiro256** stream, so a fixed seed reproduces
-    /// the reference permutation sequence.
+    /// the reference permutation sequence. The quadratic reduction uses
+    /// <c>TensorPrimitives.Dot</c>; floating-point reductions may differ across
+    /// operating systems or architectures per the TensorPrimitives contract, so exact
+    /// p-value or effect size can differ at floating-point ties across architectures
+    /// while remaining deterministic for a fixed seed on a given runtime.
     /// </remarks>
     /// <param name="a">First population; at least two finite, non-empty vectors.</param>
     /// <param name="b">Second population; at least two finite, non-empty vectors.</param>
@@ -59,7 +63,11 @@ public static partial class SpaceOps
     /// distance. The statistic is the biased quadratic MMD. The permutation
     /// p-value is <c>(1 + exceed) / (permutations + 1)</c>. The seeded generator
     /// matches the reference VDM xoshiro256** stream, so a fixed seed reproduces
-    /// the reference permutation sequence.
+    /// the reference permutation sequence. The quadratic reduction uses
+    /// <c>TensorPrimitives.Dot</c>; floating-point reductions may differ across
+    /// operating systems or architectures per the TensorPrimitives contract, so exact
+    /// p-value or effect size can differ at floating-point ties across architectures
+    /// while remaining deterministic for a fixed seed on a given runtime.
     /// </remarks>
     /// <param name="rowMajorA">Flat row-major first population, <paramref name="rowCountA"/> rows of <paramref name="dimension"/> values.</param>
     /// <param name="rowCountA">Number of first-population rows; at least two.</param>
@@ -154,6 +162,7 @@ public static partial class SpaceOps
             norms[i] = TensorPrimitives.Dot(all.Slice(i * dimension, dimension), all.Slice(i * dimension, dimension));
 
         double[] kernel = ArrayPool<double>.Shared.Rent(n * n);
+        double[] scratch = ArrayPool<double>.Shared.Rent(n);
         try
         {
             for (int i = 0; i < n; i++)
@@ -177,7 +186,7 @@ public static partial class SpaceOps
             for (int i = 0; i < n; i++)
                 weights[i] = i < aCount ? 1d / aCount : -1d / bCount;
 
-            double observed = Quadratic(kernel, weights, n);
+            double observed = Quadratic(kernel, weights, n, scratch);
             var rng = new Xoshiro256StarStar(seed);
             var shuffled = new double[n];
             int exceed = 0;
@@ -186,7 +195,7 @@ public static partial class SpaceOps
                 cancellationToken.ThrowIfCancellationRequested();
                 Array.Copy(weights, shuffled, n);
                 rng.Shuffle(shuffled);
-                if (Quadratic(kernel, shuffled, n) >= observed)
+                if (Quadratic(kernel, shuffled, n, scratch) >= observed)
                     exceed++;
             }
 
@@ -203,21 +212,17 @@ public static partial class SpaceOps
         finally
         {
             ArrayPool<double>.Shared.Return(kernel);
+            ArrayPool<double>.Shared.Return(scratch);
         }
     }
 
-    static double Quadratic(double[] kernel, double[] weights, int n)
+    static double Quadratic(double[] kernel, double[] weights, int n, double[] scratch)
     {
-        double sum = 0d;
+        Span<double> products = scratch.AsSpan(0, n);
         for (int i = 0; i < n; i++)
-        {
-            double rowSum = 0d;
-            for (int j = 0; j < n; j++)
-                rowSum += kernel[i * n + j] * weights[j];
-            sum += weights[i] * rowSum;
-        }
+            products[i] = TensorPrimitives.Dot(kernel.AsSpan(i * n, n), weights);
 
-        return sum;
+        return TensorPrimitives.Dot(weights, products);
     }
 
     sealed class Xoshiro256StarStar
