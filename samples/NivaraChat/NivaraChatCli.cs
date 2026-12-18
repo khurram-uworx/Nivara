@@ -213,12 +213,7 @@ internal static class NivaraChatCli
         if (SampleArgs.HasFlag(args, "--rebuild") && SampleArgs.HasFlag(args, "--no-cache"))
             return "Options --rebuild and --no-cache cannot be used together.";
 
-        if (mode.Equals("--rag-space", StringComparison.OrdinalIgnoreCase))
-        {
-            var store = SampleArgs.Get(args, "--store");
-            if (store is not null && store.Equals("inmemory", StringComparison.OrdinalIgnoreCase))
-                return "Option --store inmemory is not valid for mode --rag-space. SpaceOps tools require the frame store.";
-        }
+
 
         return null;
     }

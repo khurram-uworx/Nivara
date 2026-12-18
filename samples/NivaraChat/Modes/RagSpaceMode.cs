@@ -25,19 +25,12 @@ public static class RagSpaceMode
             return;
         }
 
-        if (string.Equals(ctx.Store, "inmemory", StringComparison.OrdinalIgnoreCase))
-        {
-            Console.Error.WriteLine("Error: --rag-space requires the frame store (--store frame). SpaceOps tools operate on the indexed NivaraFrame; --store inmemory is not supported.");
-            Environment.Exit(1);
-            return;
-        }
-
         using var index = await RagIndex.BuildAsync(ctx);
         if (index is null) return;
 
-        if (!index.UseFrame || index.Frame is null)
+        if (index.Frame is null)
         {
-            Console.Error.WriteLine("Error: --rag-space requires a frame-backed index. Rebuild without --store inmemory.");
+            Console.Error.WriteLine("Error: --rag-space requires an indexed frame. Rebuild the index with embedding data.");
             Environment.Exit(1);
             return;
         }

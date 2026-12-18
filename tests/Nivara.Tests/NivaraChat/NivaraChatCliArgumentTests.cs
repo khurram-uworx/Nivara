@@ -71,8 +71,11 @@ public class NivaraChatCliArgumentTests
         AssertRejected(Run("--rag-space", "--text", "hi"), "requires --ollama");
 
     [Test]
-    public void RagSpace_StoreInMemory_Rejected() =>
-        AssertRejected(Run("--rag-space", "--ollama", "--store", "inmemory"), "not valid for mode --rag-space");
+    public void RagSpace_StoreInMemory_PassesValidation()
+    {
+        var result = Run("--rag-space", "--ollama", "--store", "inmemory", "--docs-dir", "nope", "--embedder", "minilm");
+        AssertPassedValidation(result);
+    }
 
     [Test]
     public void MissingEmbedder_ForEmbed_Rejected() =>

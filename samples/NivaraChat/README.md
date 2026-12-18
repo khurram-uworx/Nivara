@@ -42,7 +42,7 @@ Every option is validated before work starts:
 | `--rag-learn` | - | OK | OK | OK (default minilm when omitted) | OK + explore/report/weights | OK (labels/epochs/lr/gate/loss/...) | - |
 | `--rag-eval` | required (`--ollama`) | OK | OK | OK (default minilm when omitted) | OK + report/queries | OK (runs/temp/grade-all/offline/regenerate/...) | - |
 | `--rag-adaptive-eval` | OK | OK | OK | OK (default minilm when omitted) | OK (docs/index/chunk/batch/top-k) | OK (max-*/head-*/resume/no-persist/...) | - |
-| `--rag-space` | required (`--ollama`) | OK | OK | OK (default minilm when omitted) | OK (frame store only; no `--store inmemory`) | - | - |
+| `--rag-space` | required (`--ollama`) | OK | OK | OK (default minilm when omitted) | OK | - | - |
 
 \*RAG/index knobs: `--docs-dir --top-k --acl-group --roundtrip --store --index --rebuild --no-cache --batch-size --chunk-size`. Learn/eval/adaptive-eval knobs are mode-specific; see CLI options and validation errors for the exact accepted set.
 
@@ -483,7 +483,7 @@ Tested examples:
 
 Agent/tool-calling mode that reuses the RAG index (frame + `float[]` Embedding column + metadata) and exposes corpus-bound SpaceOps geometric tools as MEAI `AIFunction`s. The LLM orchestrates the tools via normal function calling (`AIFunctionFactory` + `ChatOptions.Tools` / agent tool loop), so the model passes query text/group names — not raw float arrays.
 
-Tools (geometric signals, **not posteriors**): `check_query_in_scope` (embed query + `SpaceOps.MembershipByKnnDistance`), `find_outlier_chunks` (`SpaceOps.KnnOutlierScores`), `nearest_doc_section` (embed query + `SpaceOps.NearestReference` over AclGroup/Source labels, with margin), `compare_corpus_shift` (`SpaceOps.PopulationShiftRbfMmd` between AclGroup slices; p-value is not `P(shifted)`). Requires `--ollama`; frame store only (no `--store inmemory`).
+Tools (geometric signals, **not posteriors**): `check_query_in_scope` (embed query + `SpaceOps.MembershipByKnnDistance`), `find_outlier_chunks` (`SpaceOps.KnnOutlierScores`), `nearest_doc_section` (embed query + `SpaceOps.NearestReference` over AclGroup/Source labels, with margin), `compare_corpus_shift` (`SpaceOps.PopulationShiftRbfMmd` between AclGroup slices; p-value is not `P(shifted)`). Requires `--ollama`. The RAG frame is retained even when `--store inmemory` is used for retrieval, so SpaceOps inspection composes with either store.
 
 ```bash
 # Inspect corpus geometry with an LLM orchestrating SpaceOps tools

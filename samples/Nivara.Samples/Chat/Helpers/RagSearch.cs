@@ -90,6 +90,7 @@ public sealed class RagIndex : IDisposable
     readonly CommunityToolkit.VectorData.InMemory.InMemoryVectorStore? vectorStore;
     readonly string? aclGroup;
     readonly int topK;
+    readonly bool useFrameForRetrieval;
 
     RagIndex(
         IEmbeddingGenerator<string, Embedding<float>> generator,
@@ -99,7 +100,8 @@ public sealed class RagIndex : IDisposable
         VectorStoreCollection<string, DocumentChunk>? collection,
         CommunityToolkit.VectorData.InMemory.InMemoryVectorStore? vectorStore,
         string? aclGroup,
-        int topK)
+        int topK,
+        bool useFrameForRetrieval)
     {
         this.generator = generator;
         this.embedderInfo = embedderInfo;
@@ -109,10 +111,11 @@ public sealed class RagIndex : IDisposable
         this.vectorStore = vectorStore;
         this.aclGroup = aclGroup;
         this.topK = topK;
+        this.useFrameForRetrieval = useFrameForRetrieval;
     }
 
     /// <summary>Whether retrieval runs over the convention frame (the default) rather than the legacy store.</summary>
-    public bool UseFrame => frame != null;
+    public bool UseFrame => useFrameForRetrieval && frame != null;
 
     /// <summary>Embedding dimension of the loaded model.</summary>
     public int Dimension => embedderInfo.Dimension;
@@ -131,6 +134,10 @@ public sealed class RagIndex : IDisposable
 
     /// <summary>Configured retrieval top-K.</summary>
     public int DefaultTopK => topK;
+
+    /// <summary>Creates corpus-bound SpaceOps MEAI tools over this index's frame.</summary>
+    public IReadOnlyList<AIFunction> CreateSpaceOpsTools(int defaultTopN = 5) =>
+        RagSpaceOpsTools.CreateAll(this, defaultTopN);
 
     /// <summary>
     /// Embeds a single text query with the same generator used to build the index.
@@ -234,11 +241,11 @@ public sealed class RagIndex : IDisposable
                 var embeddings = await EmbedAllAsync(generator, allChunks, Math.Max(1, ctx.BatchSize), ct).ConfigureAwait(false);
                 Console.WriteLine();
 
-                if (useFrame)
-                {
-                    frame = BuildFrame(allChunks, embeddings);
-                }
-                else
+                // Always build the NivaraFrame so SpaceOps tools can inspect corpus geometry,
+                // even when retrieval uses the MEVD in-memory store.
+                frame = BuildFrame(allChunks, embeddings);
+
+                if (!useFrame)
                 {
                     vectorStore = new CommunityToolkit.VectorData.InMemory.InMemoryVectorStore(new() { EmbeddingGenerator = generator });
                     collection = vectorStore.GetCollection<string, DocumentChunk>("nivaradocs");
@@ -247,7 +254,7 @@ public sealed class RagIndex : IDisposable
                         await collection.UpsertAsync(new DocumentChunk { Key = chunk.ChunkId, Text = chunk.Content, Source = chunk.Source }, ct);
                 }
 
-                if (useCache && frame != null)
+                if (useCache)
                 {
                     try
                     {
@@ -272,7 +279,7 @@ public sealed class RagIndex : IDisposable
             throw;
         }
 
-        return new RagIndex(generator, embedderInfo, allChunks, frame, collection, vectorStore, ctx.AclGroup, ctx.TopK);
+        return new RagIndex(generator, embedderInfo, allChunks, frame, collection, vectorStore, ctx.AclGroup, ctx.TopK, useFrame);
     }
 
     static (IEmbeddingGenerator<string, Embedding<float>> Generator, EmbedderInfo Info) ResolveEmbedder(ModeContext ctx)
