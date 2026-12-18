@@ -120,6 +120,36 @@ public sealed class RagIndex : IDisposable
     /// <summary>Whether any chunk passes the configured ACL filter. Always true when no group is set.</summary>
     public bool HasVisibleChunks => string.IsNullOrEmpty(aclGroup) || chunks.Any(c => c.AclGroup == aclGroup);
 
+    /// <summary>The loaded convention frame (metadata + Embedding). Null when using the legacy in-memory store.</summary>
+    public NivaraFrame? Frame => frame;
+
+    /// <summary>Chunks in frame-row order.</summary>
+    public IReadOnlyList<RagChunk> Chunks => chunks;
+
+    /// <summary>Configured ACL group filter, or null when unfiltered.</summary>
+    public string? AclGroupFilter => aclGroup;
+
+    /// <summary>Configured retrieval top-K.</summary>
+    public int DefaultTopK => topK;
+
+    /// <summary>
+    /// Embeds a single text query with the same generator used to build the index.
+    /// Returns <see langword="null"/> when the generator produces no vector.
+    /// </summary>
+    public async Task<float[]?> EmbedAsync(string text, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        try
+        {
+            var generated = await generator.GenerateAsync([text], cancellationToken: ct).ConfigureAwait(false);
+            return generated.FirstOrDefault()?.Vector.ToArray();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// Loads the selected embedder, chunks the corpus, and either loads the parquet cache or embeds and saves it.
     /// Returns <see langword="null"/> after printing the reason when the model or corpus is missing.
