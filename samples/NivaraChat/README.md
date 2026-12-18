@@ -42,6 +42,7 @@ Every option is validated before work starts:
 | `--rag-learn` | - | OK | OK | OK (default minilm when omitted) | OK + explore/report/weights | OK (labels/epochs/lr/gate/loss/...) | - |
 | `--rag-eval` | required (`--ollama`) | OK | OK | OK (default minilm when omitted) | OK + report/queries | OK (runs/temp/grade-all/offline/regenerate/...) | - |
 | `--rag-adaptive-eval` | OK | OK | OK | OK (default minilm when omitted) | OK (docs/index/chunk/batch/top-k) | OK (max-*/head-*/resume/no-persist/...) | - |
+| `--rag-space` | required (`--ollama`) | OK | OK | OK (default minilm when omitted) | OK (frame store only; no `--store inmemory`) | - | - |
 
 \*RAG/index knobs: `--docs-dir --top-k --acl-group --roundtrip --store --index --rebuild --no-cache --batch-size --chunk-size`. Learn/eval/adaptive-eval knobs are mode-specific; see CLI options and validation errors for the exact accepted set.
 
@@ -181,6 +182,7 @@ dotnet run --project samples/NivaraChat -- --qwen plain --text "The capital of F
 | `--rag-multiview` | — | Mode: multi-view retrieval (#914) — four views per chunk, late fusion, winning view and disagreement report (no LLM) |
 | `--rag-eval` | — | Mode: RAG evaluation (#943) — LLM-as-judge paired comparison of fused vs content-only and ablations |
 | `--rag-learn` | — | Mode: differentiable retrieval (#915) — learn the fusion weights and a query gate with AutoDiff, compare against the fixed baseline on held-out queries (`--silk` runs fusion training on the device for listwise loss) |
+| `--rag-space` | — | Mode: retrieval space inspector — LLM orchestrates corpus-bound SpaceOps MEAI tools (in-scope/membership, outliers, nearest section, population shift); geometric, not posteriors (requires `--ollama`, frame store) |
 | `--online-learning` | — | Mode: online learning from LLM feedback — incremental retrain with validated examples |
 | `--intent-train` | — | Mode: train intent classifier (5 classes) |
 | `--intent` | — | Mode: intent routing — classify input and route to specialist executor |
@@ -476,6 +478,20 @@ Tested examples:
 |-------|----------------|
 | `"How does embedding search work?"` | Describes selected embedder → InMemoryVectorStore → auto-embedding pipeline with code example |
 | `"What is NivaraChat?"` | Identifies as Nivara project component for RAG pipeline |
+
+### RAG space inspector (`--rag-space`)
+
+Agent/tool-calling mode that reuses the RAG index (frame + `float[]` Embedding column + metadata) and exposes corpus-bound SpaceOps geometric tools as MEAI `AIFunction`s. The LLM orchestrates the tools via normal function calling (`AIFunctionFactory` + `ChatOptions.Tools` / agent tool loop), so the model passes query text/group names — not raw float arrays.
+
+Tools (geometric signals, **not posteriors**): `check_query_in_scope` (embed query + `SpaceOps.MembershipByKnnDistance`), `find_outlier_chunks` (`SpaceOps.KnnOutlierScores`), `nearest_doc_section` (embed query + `SpaceOps.NearestReference` over AclGroup/Source labels, with margin), `compare_corpus_shift` (`SpaceOps.PopulationShiftRbfMmd` between AclGroup slices; p-value is not `P(shifted)`). Requires `--ollama`; frame store only (no `--store inmemory`).
+
+```bash
+# Inspect corpus geometry with an LLM orchestrating SpaceOps tools
+dotnet run --project samples/NivaraChat -- --rag-space --ollama --docs-dir docs --embedder minilm --top-k 5 --text "Which indexed chunks look most isolated?"
+
+# Ask a scope/routing question
+dotnet run --project samples/NivaraChat -- --rag-space --ollama --docs-dir docs --text "Is this question in scope for our docs, and which section is nearest: How does RowCosineSimilarity work?"
+```
 
 ### Intent routing (`--intent`)
 5-class intent classifier routes user input to specialist executors using conditional edges. Requires `--ollama` for specialist executors (except escalation). Training produces `models/intent_model.json` and `models/intent_tokenizer.json`.
