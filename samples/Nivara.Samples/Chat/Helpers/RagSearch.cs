@@ -286,7 +286,7 @@ public sealed class RagIndex : IDisposable
     {
         var args = Environment.GetCommandLineArgs();
         var embedder = SampleArgs.Get(args, "--embedder") ?? ChatEmbedderFactory.MiniLmKind;
-        var modelDir = SampleArgs.Get(args, "--embedder-model-dir") ?? SampleArgs.Get(args, "--model-dir");
+        var modelDir = SampleArgs.Get(args, "--embedder-model-dir") ?? ctx.ModelsDir;
         return ChatEmbedderFactory.Create(embedder, modelDir, ctx.UseSilk);
     }
 

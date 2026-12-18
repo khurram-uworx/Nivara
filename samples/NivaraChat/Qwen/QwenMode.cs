@@ -3,6 +3,7 @@ using Nivara.AI;
 using Nivara.AutoDiff.Nn;
 using Nivara.Samples;
 using Nivara.Samples.Chat.Helpers;
+using Nivara.Samples.Chat.Modes;
 using Nivara.Samples.Chat.Qwen;
 using Nivara.Silk;
 using NivaraChat.Modes;
@@ -34,9 +35,9 @@ public static class QwenMode
             return;
         }
 
-        if (options.Mode is not ("tools-weather" or "tools-nivara" or "chat" or "plain" or "ecommerce-extract" or "worklog"))
+        if (options.Mode is not ("tools-weather" or "tools-nivara" or "tools-space" or "chat" or "plain" or "ecommerce-extract" or "worklog"))
         {
-            Console.WriteLine("Usage: --qwen {tools-weather|tools-nivara|chat|plain|ecommerce-extract|worklog} [--text \"...\"] [options]");
+            Console.WriteLine("Usage: --qwen {tools-weather|tools-nivara|tools-space|chat|plain|ecommerce-extract|worklog} [--text \"...\"] [options]");
             PrintHelp();
             return;
         }
@@ -215,6 +216,22 @@ public static class QwenMode
             return;
         }
 
+        if (options.Mode == "tools-space")
+        {
+            var ragCtx = BuildRagContext(options);
+            using var index = await RagIndex.BuildAsync(ragCtx);
+            if (index is null)
+                return;
+            if (index.Frame is null)
+            {
+                Console.Error.WriteLine("Error: --qwen tools-space requires an indexed frame with embeddings.");
+                return;
+            }
+            var spaceTools = index.CreateSpaceOpsTools(defaultTopN: Math.Max(1, options.TopK));
+            await RunToolsSpace(client, options.Text, spaceTools);
+            return;
+        }
+
         if (options.Mode == "plain" || !string.IsNullOrEmpty(options.Text))
         {
             await RunSingleTurn(client, options.Text ?? "The capital of France is");
@@ -331,6 +348,106 @@ public static class QwenMode
                 break;
             prompt = null;
         }
+    }
+
+    static async Task RunToolsSpace(IChatClient client, string? initialText, IReadOnlyList<AIFunction> tools)
+    {
+        var history = new List<ChatMessage>
+        {
+            new(ChatRole.System,
+                Nivara.Samples.QwenChatTemplate.BuildToolsSystemMessage(tools) +
+                "\nYou inspect a RAG corpus with SpaceOps geometry tools. " +
+                "Always call a relevant tool before making a claim. " +
+                "Report caveats when relevant: geometric/not a posterior, and p-value is not P(shifted)."),
+        };
+        using var loop = new FunctionInvokingChatClient(client)
+        {
+            MaximumIterationsPerRequest = MaxToolLoopIterations,
+            AllowConcurrentInvocation = false,
+            IncludeDetailedErrors = true,
+        };
+
+        var knownNames = tools.Select(t => t.Name).ToArray();
+        Console.WriteLine($"Registered tools: {string.Join(", ", knownNames)}");
+        Console.WriteLine("Caveats: geometric signals only; not posteriors; p-value is not P(shifted).");
+        Console.WriteLine("Commands: /exit, /clear. Or just type a question.\n");
+
+        string? prompt = initialText;
+        while (true)
+        {
+            if (prompt is null)
+            {
+                Console.Write("You: ");
+                prompt = Console.ReadLine();
+                if (prompt is null)
+                    break;
+                prompt = prompt.Trim();
+                if (string.Equals(prompt, "/exit", StringComparison.OrdinalIgnoreCase))
+                    break;
+                if (string.Equals(prompt, "/clear", StringComparison.OrdinalIgnoreCase))
+                {
+                    history.Clear();
+                    history.Add(new ChatMessage(ChatRole.System,
+                        Nivara.Samples.QwenChatTemplate.BuildToolsSystemMessage(tools) +
+                        "\nYou inspect a RAG corpus with SpaceOps geometry tools. " +
+                        "Always call a relevant tool before making a claim. " +
+                        "Report caveats when relevant: geometric/not a posterior, and p-value is not P(shifted)."));
+                    Console.WriteLine("(history cleared)\n");
+                    prompt = null;
+                    continue;
+                }
+                if (prompt.Length == 0)
+                {
+                    prompt = null;
+                    continue;
+                }
+            }
+
+            history.Add(new ChatMessage(ChatRole.User, prompt));
+            Console.WriteLine($"You: {prompt}");
+
+            var sw = Stopwatch.StartNew();
+            var response = await loop.GetResponseAsync(history, new ChatOptions { Tools = [.. tools] });
+            sw.Stop();
+
+            foreach (var message in response.Messages)
+            {
+                history.Add(message);
+                PrintTurn(message);
+            }
+            Console.WriteLine($"[{response.Messages.Count} turn(s) in {sw.ElapsedMilliseconds} ms]\n");
+
+            var final = response.Messages.LastOrDefault(m => m.Role == ChatRole.Assistant);
+            if (final is null || string.IsNullOrWhiteSpace(final.Text))
+                Console.WriteLine("(no final text answer produced - tool loop hit the iteration cap)");
+
+            if (initialText is not null)
+                break;
+            prompt = null;
+        }
+    }
+
+    static ModeContext BuildRagContext(QwenOptions options)
+    {
+        var modelsDir = options.EmbedderModelDir
+            ?? Path.Combine(ModeHelpers.GetRepoRoot(), "samples", "data", "minilm");
+        return new ModeContext(
+            modelsDir,
+            "http://localhost:11434/",
+            "llama3.2",
+            false,
+            options.Text,
+            0.8f,
+            options.DocsDir,
+            options.TopK,
+            UseSilk: options.UseSilk,
+            AclGroup: options.AclGroup,
+            Store: options.Store,
+            Index: options.Index,
+            Rebuild: options.Rebuild,
+            NoCache: options.NoCache,
+            BatchSize: options.BatchSize,
+            ChunkSize: options.ChunkSize);
     }
 
     static void PrintTurn(ChatMessage message)
@@ -673,6 +790,34 @@ public static class QwenMode
             return;
         }
 
+        if (options.Mode == "tools-space")
+        {
+            var ragCtx = BuildRagContext(options);
+            using var index = await RagIndex.BuildAsync(ragCtx);
+            if (index is null)
+                return;
+            if (index.Frame is null)
+            {
+                Console.Error.WriteLine("Error: --qwen tools-space requires an indexed frame with embeddings.");
+                return;
+            }
+            var spaceTools = index.CreateSpaceOpsTools(defaultTopN: Math.Max(1, options.TopK));
+            using (var client = new SilkQwenChatClient(
+                session,
+                tokenizer,
+                config,
+                maxNewTokens: options.MaxNewTokens,
+                temperature: options.Temperature,
+                topP: options.HasTopP ? options.TopP : null,
+                seed: options.Seed,
+                useKvCache: options.UseKvCache,
+                knownToolNames: spaceTools.Select(t => t.Name).ToArray()))
+            {
+                await RunToolsSpace(client, options.Text, spaceTools);
+            }
+            return;
+        }
+
         using (var client = new SilkQwenChatClient(
             session,
             tokenizer,
@@ -732,6 +877,17 @@ public static class QwenMode
             else if (args[i] == "--quantization") options.Quantization = NextValue(args, ref i, "--quantization");
             else if (args[i] == "--adapter") options.AdapterPath = NextValue(args, ref i, "--adapter");
             else if (args[i] == "--merge-adapter") options.MergeAdapterPath = NextValue(args, ref i, "--merge-adapter");
+            else if (args[i] == "--docs-dir") options.DocsDir = NextValue(args, ref i, "--docs-dir");
+            else if (args[i] == "--embedder") options.Embedder = NextValue(args, ref i, "--embedder");
+            else if (args[i] == "--embedder-model-dir") options.EmbedderModelDir = NextValue(args, ref i, "--embedder-model-dir");
+            else if (args[i] == "--top-k") options.TopK = ParseInt(NextValue(args, ref i, "--top-k"), "--top-k");
+            else if (args[i] == "--acl-group") options.AclGroup = NextValue(args, ref i, "--acl-group");
+            else if (args[i] == "--store") options.Store = NextValue(args, ref i, "--store");
+            else if (args[i] == "--index") options.Index = NextValue(args, ref i, "--index");
+            else if (args[i] == "--rebuild") options.Rebuild = true;
+            else if (args[i] == "--no-cache") options.NoCache = true;
+            else if (args[i] == "--batch-size") options.BatchSize = ParseInt(NextValue(args, ref i, "--batch-size"), "--batch-size");
+            else if (args[i] == "--chunk-size") options.ChunkSize = ParseInt(NextValue(args, ref i, "--chunk-size"), "--chunk-size");
             else if (args[i] is "-h" or "--help") options.ShowHelp = true;
             else if (args[i].StartsWith("-", StringComparison.Ordinal))
             {
@@ -876,6 +1032,7 @@ public static class QwenMode
               dotnet run --project samples/NivaraChat -- --qwen ecommerce-extract --silk --merge-adapter <peft-dir|.nva|.gguf> --text "men's Nike running shoes in red under $100"
               dotnet run --project samples/NivaraChat -- --qwen tools-weather [--text "prompt"]
               dotnet run --project samples/NivaraChat -- --qwen tools-nivara [--text "prompt"] [--nivara-tools sentiment,entities,validate]
+              dotnet run --project samples/NivaraChat -- --qwen tools-space  [--text "prompt"] [--docs-dir docs] [--embedder minilm] [--top-k 5] [--silk]
               dotnet run --project samples/NivaraChat -- --qwen chat         [--text "prompt"]
               dotnet run --project samples/NivaraChat -- --qwen plain        [--text "prompt"]
               dotnet run --project samples/NivaraChat -- --qwen worklog      [--max-cases 4] [--text "prompt"] [--silk]
@@ -936,5 +1093,16 @@ public static class QwenMode
         public string? AdapterPath { get; set; }
         public string? MergeAdapterPath { get; set; }
         public bool ShowHelp { get; set; }
+        public string? DocsDir { get; set; }
+        public string? Embedder { get; set; }
+        public string? EmbedderModelDir { get; set; }
+        public int TopK { get; set; } = 5;
+        public string? AclGroup { get; set; }
+        public string Store { get; set; } = "frame";
+        public string? Index { get; set; }
+        public bool Rebuild { get; set; }
+        public bool NoCache { get; set; }
+        public int BatchSize { get; set; } = 32;
+        public int ChunkSize { get; set; } = 500;
     }
 }
