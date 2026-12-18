@@ -115,7 +115,13 @@ void RunTraining(Options opt)
         }
         catch (InvalidOperationException ex)
         {
-            Console.WriteLine($"Silk/OpenCL unavailable ({ex.Message}); using the CPU trainer.");
+            if (opt.Silk)
+            {
+                Console.Error.WriteLine($"Silk/OpenCL unavailable: {ex.Message}");
+                Environment.Exit(1);
+            }
+
+            Console.WriteLine($"Silk/OpenCL unavailable ({ex.Message}); auto-silk falling back to CPU trainer.");
         }
 
         if (silkConv is not null)
@@ -176,7 +182,13 @@ void RunTraining(Options opt)
         }
         catch (InvalidOperationException ex)
         {
-            Console.WriteLine($"Silk/OpenCL unavailable ({ex.Message}); using the CPU trainer.");
+            if (opt.Silk)
+            {
+                Console.Error.WriteLine($"Silk/OpenCL unavailable: {ex.Message}");
+                Environment.Exit(1);
+            }
+
+            Console.WriteLine($"Silk/OpenCL unavailable ({ex.Message}); auto-silk falling back to CPU trainer.");
         }
 
         if (silkModel is not null)
@@ -422,7 +434,13 @@ void RunPrediction(Options opt)
         }
         catch (InvalidOperationException ex)
         {
-            Console.WriteLine($"Silk/OpenCL unavailable ({ex.Message}); using the CPU model.");
+            if (opt.Silk)
+            {
+                Console.Error.WriteLine($"Silk/OpenCL unavailable: {ex.Message}");
+                Environment.Exit(1);
+            }
+
+            Console.WriteLine($"Silk/OpenCL unavailable ({ex.Message}); auto-silk falling back to CPU model.");
         }
     }
 
