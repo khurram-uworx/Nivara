@@ -168,12 +168,17 @@ sealed record CliArgs
                 case "--silk":
                     silk = true;
                     break;
-                case "--quant-int8":
-                    quantInt8 = true;
-                    break;
-                case "--no-quant-int8":
-                    quantInt8 = false;
-                    break;
+                case "--quantization" when i + 1 < args.Length:
+                    {
+                        var q = args[++i].ToLowerInvariant();
+                        quantInt8 = q switch
+                        {
+                            "none" => false,
+                            "int8" => true,
+                            _ => throw new ArgumentException($"--quantization expects none or int8; got '{q}'.")
+                        };
+                        break;
+                    }
                 case "--precision" when i + 1 < args.Length:
                     precision = args[++i].ToLowerInvariant();
                     precisionSet = true;
@@ -340,7 +345,7 @@ DistilBERT options:
   --model-dir     Path to model directory
   --save-path     Path to save/load fine-tuned model
   --silk          Use OpenCL/Silk path when supported
-  --quant-int8    Silk ft-lora: quantize frozen base projection weights to INT8 block-32 (explicit opt-in; env NIVARA_QUANT_INT8=1 also honored; may be slower on some iGPUs)
+  --quantization  none|int8 (default: none). Silk ft-lora only: quantize frozen base projection weights to INT8 block-32 (explicit opt-in; env NIVARA_QUANT_INT8=1 also honored; may be slower on some iGPUs)
   --precision     f32|bf16|fp16|native (default: f32). qwen/smollm ft-*: native/bf16 = BF16 storage + F32 compute (recommended for native weights), f32 = full F32. fp16 rejected for qwen/smollm. DistilBERT: f32|bf16.
 
 LoRA SFT options:
@@ -1036,7 +1041,7 @@ static class Program
             || string.Equals(Environment.GetEnvironmentVariable("NIVARA_QUANT_INT8"), "true", StringComparison.OrdinalIgnoreCase);
         if (quantRequested && !cli.Silk)
         {
-            Console.Error.WriteLine("ERROR: --quant-int8 / NIVARA_QUANT_INT8 is supported only for --silk ft-lora in this path. No silent fallback to float or CPU quantization.");
+            Console.Error.WriteLine("ERROR: --quantization int8 / NIVARA_QUANT_INT8 is supported only for --silk ft-lora in this path. No silent fallback to float or CPU quantization.");
             return 1;
         }
 
