@@ -238,7 +238,8 @@ public class SilkParityContractGateTests
             "`--blas` (opt-in)",
             "`--threads <positive int>`",
             "`--blas-threads <positive int>`",
-            "NivaraChat: N/A",
+            "NivaraChat: `--smollm`/`--qwen` sub-CLIs (chat/plain/tools/worklog/ecommerce-extract as exposed); other NivaraChat modes N/A.",
+            "NivaraChat: `--smollm`/`--qwen` Silk decode paths (same names/defaults/validation semantics).",
             "NivaraClassifier: N/A",
             "NivaraIncident: N/A",
             "no silent widen/fallback/ignore",
@@ -277,7 +278,7 @@ public class SilkParityContractGateTests
                 $"NivaraChatCli.cs is missing knob-contract token '{token}'.");
         }
 
-        // Qwen/SmolLM sub-CLI knobs: quantization, kv-cache, adapter/merge-adapter, silk.
+        // Qwen/SmolLM sub-CLI knobs: quantization, kv-cache, adapter/merge-adapter, silk, flash-decode, precision.
         foreach (var source in new[] { qwen, smollm })
         {
             foreach (var token in new[]
@@ -290,6 +291,13 @@ public class SilkParityContractGateTests
                 "--adapter",
                 "--merge-adapter",
                 "--silk",
+                "--flash-decode",
+                "--flash-decode-kv-chunk",
+                "--flash-decode/--flash-decode-kv-chunk require --silk",
+                "--flash-decode-kv-chunk requires --flash-decode on|off to be set explicitly",
+                "was set but --flash-decode is off",
+                "--precision",
+                "Expected: f32, bf16, fp16, native.",
             })
             {
                 Assert.That(source, Does.Contain(token),
@@ -301,7 +309,7 @@ public class SilkParityContractGateTests
         foreach (var token in new[] { "--silk", "--kv-cache", "--no-kv-cache" })
             Assert.That(transformer, Does.Contain(token), $"TransformerMode.cs missing '{token}'.");
 
-        // README documents no-silent-fallback/quantization contract.
+        // README documents no-silent-fallback/quantization/flash-decode/precision contract.
         foreach (var token in new[]
         {
             "no CPU fallback",
@@ -310,6 +318,9 @@ public class SilkParityContractGateTests
             "`--kv-cache` / `--no-kv-cache`",
             "`--adapter <path>`",
             "`--merge-adapter <path>`",
+            "`--flash-decode <on|off>`",
+            "`--flash-decode-kv-chunk <N>`",
+            "`--precision <f32|bf16|fp16|native>`",
         })
         {
             Assert.That(chatReadme, Does.Contain(token),
