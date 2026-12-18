@@ -67,6 +67,17 @@ public class NivaraChatCliArgumentTests
         AssertRejected(Run("--intent", "--embedder", "minilm"), "requires --ollama");
 
     [Test]
+    public void MissingOllama_ForRagSpace_Rejected() =>
+        AssertRejected(Run("--rag-space", "--text", "hi"), "requires --ollama");
+
+    [Test]
+    public void RagSpace_StoreInMemory_PassesValidation()
+    {
+        var result = Run("--rag-space", "--ollama", "--store", "inmemory", "--docs-dir", "nope", "--embedder", "minilm");
+        AssertPassedValidation(result);
+    }
+
+    [Test]
     public void MissingEmbedder_ForEmbed_Rejected() =>
         AssertRejected(Run("--embed"), "Missing required --embedder");
 

@@ -207,6 +207,9 @@ if (args.Length > 0)
         case "--rag-learn":
             await RagLearnMode.Run(ctx);
             break;
+        case "--rag-space":
+            await RagSpaceMode.Run(ctx);
+            break;
         case "--intent-train":
             TrainingMode.RunIntentTrain(ctx, fromCli: true);
             break;
@@ -326,6 +329,7 @@ void PrintUsage()
     Console.WriteLine("  --rag-agent          RAG pipeline with TextSearchProvider auto-context injection (Ollama optional)");
     Console.WriteLine("  --rag-multiview      Multi-view retrieval (#914): four views per chunk, late fusion, disagreement report");
     Console.WriteLine("  --rag-learn          Differentiable retrieval (#915): learn the fusion weights and a query gate, compare on held-out queries");
+    Console.WriteLine("  --rag-space          Retrieval space inspector: LLM orchestrates corpus-bound SpaceOps tools (membership/outliers/nearest/shift)");
     Console.WriteLine("  --intent-train       Train the 5-class intent classifier");
     Console.WriteLine("  --intent             Intent routing: classify input, route to specialist executor");
     Console.WriteLine("  --online-learning    Online learning: classify with LLM fallback, collect feedback, retrain");

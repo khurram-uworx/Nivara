@@ -89,6 +89,7 @@ internal static class NivaraChatCli
             ["--rag-multiview"] = M("--rag-multiview", false, false, ragBase.Concat(RagMultiviewFlags).Concat(new[] { "--queries" })),
             ["--rag-eval"] = M("--rag-eval", true, false, ragBase.Concat(LlmFlags).Concat(RagEvalFlags)),
             ["--rag-learn"] = M("--rag-learn", false, false, ragBase.Concat(RagLearnFlags).Concat(RagMultiviewFlags)),
+            ["--rag-space"] = M("--rag-space", true, false, ragWithLlm),
             ["--intent-train"] = M("--intent-train", false, false, CommonFlags),
             ["--intent"] = M("--intent", true, false, llm.Concat(IntentFlags).Concat(EmbedderFlags)),
             ["--online-learning"] = M("--online-learning", true, false, llm.Concat(IntentFlags)),
@@ -211,6 +212,8 @@ internal static class NivaraChatCli
 
         if (SampleArgs.HasFlag(args, "--rebuild") && SampleArgs.HasFlag(args, "--no-cache"))
             return "Options --rebuild and --no-cache cannot be used together.";
+
+
 
         return null;
     }
