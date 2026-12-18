@@ -164,13 +164,7 @@ static class SpaceOpsMmdProbe
     }
 
     static double QuadraticTensorPrimitives(double[] kernel, double[] weights, int n, double[] scratch)
-    {
-        Span<double> products = scratch.AsSpan(0, n);
-        for (int i = 0; i < n; i++)
-            products[i] = TensorPrimitives.Dot(kernel.AsSpan(i * n, n), weights);
-
-        return TensorPrimitives.Dot(weights, products);
-    }
+        => Nivara.AI.SpaceOps.Quadratic(kernel, weights, n, scratch);
 
     static double[] BuildWeights(int n, int aCount)
     {
@@ -216,22 +210,70 @@ static class SpaceOpsMmdProbe
 
     static double[][] BuildWeightPermutations(double[] weights, int n, int permutations, int seed)
     {
-        var rng = new Random(seed);
+        // Match production permutation stream (xoshiro256** + Fisher-Yates) so timing/parity
+        // reflects the real SpaceOps.PopulationShiftRbfMmd path.
+        var rng = new Xoshiro256StarStar(seed);
         var result = new double[permutations][];
         for (int p = 0; p < permutations; p++)
         {
             var perm = new double[n];
             Array.Copy(weights, perm, n);
-            for (int i = n - 1; i > 0; i--)
-            {
-                int j = rng.Next(i + 1);
-                (perm[i], perm[j]) = (perm[j], perm[i]);
-            }
-
+            rng.Shuffle(perm);
             result[p] = perm;
         }
 
         return result;
+    }
+
+    sealed class Xoshiro256StarStar
+    {
+        ulong s0;
+        ulong s1;
+        ulong s2;
+        ulong s3;
+
+        public Xoshiro256StarStar(long seed)
+        {
+            ulong x = (ulong)seed;
+            s0 = SplitMix64(ref x);
+            s1 = SplitMix64(ref x);
+            s2 = SplitMix64(ref x);
+            s3 = SplitMix64(ref x);
+        }
+
+        public void Shuffle(Span<double> items)
+        {
+            for (int i = items.Length - 1; i > 0; i--)
+            {
+                int j = NextInt(i + 1);
+                (items[i], items[j]) = (items[j], items[i]);
+            }
+        }
+
+        int NextInt(int n) => (int)(NextUInt64() % (ulong)n);
+
+        ulong NextUInt64()
+        {
+            ulong result = RotateLeft(s1 * 5, 7) * 9;
+            ulong t = s1 << 17;
+            s2 ^= s0;
+            s3 ^= s1;
+            s1 ^= s2;
+            s0 ^= s3;
+            s2 ^= t;
+            s3 = RotateLeft(s3, 45);
+            return result;
+        }
+
+        static ulong SplitMix64(ref ulong x)
+        {
+            ulong z = x += 0x9E3779B97F4A7C15UL;
+            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+            z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+            return z ^ (z >> 31);
+        }
+
+        static ulong RotateLeft(ulong value, int offset) => (value << offset) | (value >> (64 - offset));
     }
 
     static double Median(double[] values)
