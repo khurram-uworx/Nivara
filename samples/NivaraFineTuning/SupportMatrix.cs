@@ -109,7 +109,7 @@ internal static class SupportMatrix
         sb.AppendLine("**Special cases (must read)**");
         sb.AppendLine("- **SmolLM/Qwen fp16 unsupported.** `--precision fp16` is rejected for qwen/smollm ft-* modes (CPU and Silk).");
         sb.AppendLine("- **Silk ft-* is native-only.** `--silk` ft-lora/ft-eval uses the native BF16-storage/F32-compute device path; `--precision f32` is rejected on Silk (no silent widen/fallback). Use `native` or `bf16`.");
-        sb.AppendLine("- **Silk ft-lora INT8 (opt-in, explicit).** `--quantization int8` (or env `NIVARA_QUANT_INT8=1`) quantizes frozen base projection weights to INT8 block-32 for the Silk LoRA trainer. Device-dependent: may be slower on some iGPUs (no silent fallback; quantization is recorded in run reports/provenance).");
+        sb.AppendLine("- **Silk ft-lora quantization (canonical knob, opt-in).** `--quantization <none|int8|int4>` is the canonical knob (default: `none`). `int8` quantizes frozen base projection weights to INT8 block-32 for the Silk LoRA trainer (`--silk ft-lora` only); `int4` is not supported for ft-lora (rejected loudly). Env `NIVARA_QUANT_INT8=1|true` promotes unspecified to `int8` (explicit `--quantization` wins). Aliases: `--quant-int8` / `--no-quant-int8` (conflict with `--quantization` is rejected). Non-none quantization outside `--silk ft-lora` is rejected (no silent fallback). Quantization is recorded in run reports/provenance.");
         sb.AppendLine("- **DistilBERT modes** (`train/eval/predict`) support only `f32|bf16` (existing behavior); `native`/`fp16` are rejected.");
         sb.AppendLine();
 

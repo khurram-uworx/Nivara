@@ -131,17 +131,18 @@ For architecture, verification, performance, and GPU-path details per model:
 
 
 
-## Silk INT8 quantized decode (issue #1469)
+## Silk quantized decode (canonical knob, issue #1469)
 
-Silk decode can optionally store decode weights as INT8 (`SilkInt8Block32 v1`) with in-kernel dequant, keeping F32 activations/accumulators. Opt-in via environment variable (no CLI flag):
+Silk decode can optionally store decode weights as INT8 block-32 (`SilkInt8Block32 v1`) with in-kernel dequant, keeping F32 activations/accumulators. Canonical knob (smollm/qwen only):
 
 ```powershell
-$env:NIVARA_QUANT_INT8 = "1"
-dotnet run --project samples/NivaraInference -c Release -- qwen --silk benchmark
-dotnet run --project samples/NivaraInference -c Release -- smollm --silk benchmark
+dotnet run --project samples/NivaraInference -c Release -- qwen --silk --quantization int8 benchmark
+dotnet run --project samples/NivaraInference -c Release -- smollm --silk --quantization int8 benchmark
 ```
 
-The run prints `Precision: INT8 block-32`. Default (unset) remains BF16 storage / F32 compute. Synthetic-weight result on Intel Xe: ~9.43 tok/s (INT8) vs ~5.64 tok/s (BF16). See docs/SILK.md and docs/QWEN.md.
+- `--quantization <none|int8|int4>` (default `none`). `int8` is supported on CPU and Silk for smollm/qwen. `int4` is experimental and requires `--silk` (CPU int4 is rejected, no silent fallback).
+- Env fallback: `NIVARA_QUANT_INT8=1|true` promotes unspecified quantization to `int8`. An explicit `--quantization` value wins over the env (including `--quantization none`).
+- The run prints `Precision: INT8 block-32` when INT8 is active. Default remains BF16 storage / F32 compute. Synthetic-weight result on Intel Xe: ~9.43 tok/s (INT8) vs ~5.64 tok/s (BF16). See docs/SILK.md and docs/QWEN.md.
 
 ## Silk flash-decode decode attention (issue #1497)
 

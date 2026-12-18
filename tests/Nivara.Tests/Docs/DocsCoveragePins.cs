@@ -184,6 +184,7 @@ internal static class DocsCoveragePins
     /// +11 for #1854: "Sample knob parity contract" section in docs/SILK-PARITY.md adds widened-scope
     /// markdown references (contract matrix/backticked knob names and per-sample source/readme
     /// references; includes SILK-PARITY.md contract-test pointer).
+    /// +1 for #1856: quantization knob normalization docs updates (Inference/Chat/FineTuning READMEs, docs/QWEN.md, docs/SMOLLM.md, docs/SILK.md).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 802;
+    internal const int ExpectedDocumentReferenceCount = 803;
 }
