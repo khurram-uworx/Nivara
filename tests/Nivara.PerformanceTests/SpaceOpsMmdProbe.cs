@@ -164,13 +164,7 @@ static class SpaceOpsMmdProbe
     }
 
     static double QuadraticTensorPrimitives(double[] kernel, double[] weights, int n, double[] scratch)
-    {
-        Span<double> products = scratch.AsSpan(0, n);
-        for (int i = 0; i < n; i++)
-            products[i] = TensorPrimitives.Dot(kernel.AsSpan(i * n, n), weights);
-
-        return TensorPrimitives.Dot(weights, products);
-    }
+        => Nivara.AI.SpaceOps.Quadratic(kernel, weights, n, scratch);
 
     static double[] BuildWeights(int n, int aCount)
     {

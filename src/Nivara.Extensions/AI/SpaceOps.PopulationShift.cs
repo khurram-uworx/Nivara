@@ -216,7 +216,7 @@ public static partial class SpaceOps
         }
     }
 
-    static double Quadratic(double[] kernel, double[] weights, int n, double[] scratch)
+    internal static double Quadratic(double[] kernel, double[] weights, int n, double[] scratch)
     {
         Span<double> products = scratch.AsSpan(0, n);
         for (int i = 0; i < n; i++)
