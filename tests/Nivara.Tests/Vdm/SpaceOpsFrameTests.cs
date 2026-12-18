@@ -538,14 +538,22 @@ public class SpaceOpsFrameTests
     public void AllNullEmbeddings_WithoutExplicitDimension_ThrowsRequiresDimension()
     {
         using var frame = EmbeddingFrame(null, null, null);
+        using var good = EmbeddingFrame([0f, 0f], [1f, 0f]);
 
         Assert.That(() => frame.KnnOutlierScores(k: 1),
             Throws.InvalidOperationException.With.Message.Contains("no non-null embedding")
                 .And.Message.Contains("dimension"));
         Assert.That(
-            () => frame.PopulationShiftRbfMmd(frame, permutations: 19),
-            Throws.InvalidOperationException.With.Message.Contains("no non-null embedding")
+            () => frame.PopulationShiftRbfMmd(good, permutations: 19),
+            Throws.InvalidOperationException.With.Message.Contains("population A")
+                .And.Message.Contains("no non-null embedding")
                 .And.Message.Contains("dimension"));
+        Assert.That(
+            () => good.PopulationShiftRbfMmd(frame, permutations: 19),
+            Throws.InvalidOperationException.With.Message.Contains("population B")
+                .And.Message.Contains("Row 0")
+                .And.Message.Contains("null embedding")
+                .And.Message.Contains("nullReplacement"));
     }
 
     [Test]

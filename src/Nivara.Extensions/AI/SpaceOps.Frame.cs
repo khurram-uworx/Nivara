@@ -484,7 +484,7 @@ public static partial class SpaceOps
 
         var column = frame.GetColumn<float[]>(embeddingColumnName);
         rowCount = column.Length;
-        resolvedDimension = ResolveEmbeddingDimension(column, dimension, embeddingColumnName);
+        resolvedDimension = ResolveEmbeddingDimension(column, dimension, embeddingColumnName, populationLabel);
 
         long cells = (long)rowCount * resolvedDimension;
         if (cells > Array.MaxLength)
@@ -525,7 +525,7 @@ public static partial class SpaceOps
         return data;
     }
 
-    static int ResolveEmbeddingDimension(NivaraColumn<float[]> column, int? dimension, string embeddingColumnName)
+    static int ResolveEmbeddingDimension(NivaraColumn<float[]> column, int? dimension, string embeddingColumnName, string populationLabel)
     {
         if (dimension is { } explicitDimension)
         {
@@ -546,14 +546,14 @@ public static partial class SpaceOps
             var vector = column[row];
             if (vector.Length == 0)
                 throw new InvalidOperationException(
-                    $"Row {row} of column '{embeddingColumnName}' holds an empty embedding, so the dimension cannot be inferred. "
+                    $"Row {row} of column '{embeddingColumnName}' in {populationLabel} holds an empty embedding, so the dimension cannot be inferred. "
                     + "Pass 'dimension' explicitly.");
 
             return vector.Length;
         }
 
         throw new InvalidOperationException(
-            $"Column '{embeddingColumnName}' holds no non-null embedding, so the dimension cannot be inferred. "
+            $"Column '{embeddingColumnName}' in {populationLabel} holds no non-null embedding, so the dimension cannot be inferred. "
             + "Pass 'dimension' explicitly.");
     }
 
