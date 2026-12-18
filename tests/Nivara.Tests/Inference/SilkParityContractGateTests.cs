@@ -226,7 +226,6 @@ public class SilkParityContractGateTests
             "`--quant-int8` / `--no-quant-int8`",
             "`NIVARA_QUANT_INT8=1|true`",
             "`--quantization <none|int8|int4>`",
-            "`NIVARA_SILK_INT8_DECODE=1|true`",
             "flash-decode",
             "`--flash-decode <on|off>`",
             "`--flash-decode-kv-chunk <positive int>`",
