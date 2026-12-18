@@ -77,6 +77,37 @@ public class PeftLoraAdapterInteropTests
         }
     }
 
+    [Test]
+    public void Load_PeftArtifact_ValidatesAgainstSilkExpectedSlots_PartialFfnTargets()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            WriteConfig(dir, new { peft_type = "LORA", r = 4, lora_alpha = 8, target_modules = new[] { "gate_proj" } });
+            var tensors = new Dictionary<string, (float[] Data, int[] Shape)>();
+            AddLayer(tensors, layer: 0, target: "gate", module: "mlp.gate_proj", inF: 8, outF: 16, rank: 4, seed: 1);
+            SafeTensorsWriter.Write(Path.Combine(dir, "adapter_model.safetensors"), tensors);
+
+            var artifact = PeftLoraAdapterIO.Load(dir);
+            var targets = SilkLoraAdapterLoader.ParseTargets(artifact.Manifest.Targets);
+            Assert.That(targets, Is.EqualTo(SilkLlamaLoRATarget.Gate));
+
+            var expected = SilkLoraAdapterLoader.BuildExpectedSlots(targets, numLayers: 1, hiddenDim: 8, qDim: 8, kvDim: 8, intermediateDim: 16);
+            var parsed = SilkLoraAdapterLoader.ValidateAndParse(artifact, expected);
+
+            Assert.That(parsed.Length, Is.EqualTo(1));
+            Assert.That(expected.Select(s => (s.Layer, s.Target, s.InFeatures, s.OutFeatures)).ToArray(),
+                Is.EqualTo(new[]
+                {
+                    (0, SilkLlamaLoRATarget.Gate, 8, 16),
+                }));
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
     static void AddLayer(Dictionary<string, (float[] Data, int[] Shape)> tensors, int layer, string target, string module, int inF, int outF, int rank, int seed)
     {
         // PEFT shapes: A [r,in], B [out,r]
