@@ -72,10 +72,7 @@ If you are a .NET developer already using the Microsoft.Extensions.AI / vector-d
 2. **Wrap as an outcome store** — `new OutcomeStore(collection, embedder, profile)`, then upsert `OutcomeRecord`s (option, outcome, evidence id, text, vector). Nearest-outcome decisions work at this point with no training.
 3. **Expose as a MEAI decision client** — `new VdmDecisionClient(store /*, optional head/scorer */)` and call `GetDecisionAsync` with a `DecisionRequest` (choice/binary/score). Nearest-outcome knobs (`k`/`minSupport`/`goal`) are configurable per client and per call via `VdmDecisionOptions`.
 
-<!-- gate
-exclude: vdm-composition-illustrative
-reason: requires MEVD collection + embedding generator setup; see samples/NivaraVdm and VdmDecisionClientTests for runnable usage
--->
+<!-- Illustrative only (not gate-compiled; DECISION-MODELS.md is ungated): requires MEVD collection + embedding generator setup; see samples/NivaraVdm and VdmDecisionClientTests for runnable usage -->
 ```csharp
 using Microsoft.Extensions.AI;
 using Nivara.AI;

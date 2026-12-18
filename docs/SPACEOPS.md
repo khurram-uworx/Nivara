@@ -23,7 +23,7 @@ using Nivara.AI;
 using Nivara.Expressions;
 using Nivara.Operations;
 
-var frame = NivaraFrame.Create(
+using var frame = NivaraFrame.Create(
     ("Id", (IColumn)NivaraColumn.Create(new[] { 1, 2, 3, 4 })),
     ("Embedding", (IColumn)NivaraColumn.Create(new[]
     {
@@ -34,14 +34,14 @@ var frame = NivaraFrame.Create(
     })));
 
 // Per-row result frame (Row, OutlierScore), then filter/sort in the query engine.
-var scores = frame.KnnOutlierScoresFrame(k: 1);
-var isolated = scores.AsQueryFrame()
+using var scores = frame.KnnOutlierScoresFrame(k: 1);
+using var isolated = scores.AsQueryFrame()
     .Where(ColumnExpressions.Col("OutlierScore") > 2.0)
     .Sort("OutlierScore", SortDirection.Descending)
     .Collect();
 
 // One-row result frames: MembershipFrame, NearestReferenceFrame, PopulationShiftFrame.
-var membership = frame.MembershipFrame("Embedding", candidate: new float[] { 0.5f, 0.5f });
+using var membership = frame.MembershipFrame("Embedding", candidate: new float[] { 0.5f, 0.5f });
 
 // Null embedding rows require an explicit policy, for example:
 // frame.KnnOutlierScores(k: 1, nullReplacement: (row, dimension) => new float[dimension]);
