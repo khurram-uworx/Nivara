@@ -62,6 +62,18 @@ public sealed class SilkLoraAdapterLoaderTests
     }
 
     [Test]
+    public void ValidateAndParse_PartialFfnTarget_ReturnsAdapters()
+    {
+        var artifact = MakeArtifact(targets: "gate", hidden: 8, qDim: 8, kvDim: 8, intermediate: 16, layers: 1);
+        var slots = SilkLoraAdapterLoader.BuildExpectedSlots(SilkLlamaLoRATarget.Gate, 1, 8, 8, 8, 16);
+        var parsed = SilkLoraAdapterLoader.ValidateAndParse(artifact, slots);
+
+        Assert.That(parsed, Has.Length.EqualTo(1));
+        Assert.That(parsed[0].A, Has.Length.EqualTo(8 * 2));
+        Assert.That(parsed[0].B, Has.Length.EqualTo(2 * 16));
+    }
+
+    [Test]
     public void ValidateAndParse_RankMismatch_Throws()
     {
         var artifact = MakeArtifact(rank: 2);
