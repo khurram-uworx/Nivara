@@ -273,6 +273,28 @@ public class DocumentationSnippetTests
     }
 
     [Test]
+    public void SpaceOpsReadme_AgentToolSnippet_MatchesCompiledShape()
+    {
+        var readme = System.IO.File.ReadAllText(System.IO.Path.Combine(DocSnippetExtractor.RepoRoot, "samples", "NivaraVdm", "README.md"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(readme, Does.Contain("SpaceOpsAIFunctions.CreateAll()"),
+                "README must show the compiled registration entry point");
+            Assert.That(readme, Does.Contain("ChatOptions chatOptions = new() { Tools = [.. tools] };"),
+                "README must show tool registration on ChatOptions.Tools");
+            Assert.That(readme, Does.Contain("SpaceOpsAIFunctions.NearestReferenceToolName"),
+                "README must invoke the named nearest-reference tool");
+            Assert.That(readme, Does.Contain("new AIFunctionArguments"),
+                "README must invoke via AIFunctionArguments");
+            Assert.That(readme, Does.Contain("JsonSerializer.SerializeToElement"),
+                "README must use JsonSerializer.SerializeToElement for tool arguments");
+            Assert.That(readme, Does.Contain("--space-ops-tools"),
+                "README must name the real CLI flag");
+        });
+    }
+
+    [Test]
     public void NegativeControl_TheGateStillRejectsABrokenSnippet()
     {
         var fixture = DocSnippetExtractor.Extract("tests/Nivara.Tests/Docs/Fixtures/Broken.md").Single();
