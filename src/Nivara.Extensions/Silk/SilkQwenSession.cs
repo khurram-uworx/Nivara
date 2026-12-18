@@ -46,9 +46,10 @@ public sealed class SilkQwenSession : IDisposable
     /// <param name="quantization">The quantization.</param>
     /// <param name="flashDecodeMode">Flash-decode mode.</param>
     /// <param name="flashDecodeKvChunkSize">Flash-decode kv chunk size.</param>
-    public SilkQwenSession(QwenSilkConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, bool enableQueueProfiling, SilkWeightQuantization quantization, SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256)
+    /// <param name="honorEnvQuantizationFallback">When true (default), NIVARA_QUANT_INT8=1|true promotes None to Int8Block32 for backward compat. Samples that already resolved quantization should pass false.</param>
+    public SilkQwenSession(QwenSilkConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, bool enableQueueProfiling, SilkWeightQuantization quantization, SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256, bool honorEnvQuantizationFallback = true)
     {
-        if (quantization == SilkWeightQuantization.None)
+        if (honorEnvQuantizationFallback && quantization == SilkWeightQuantization.None)
         {
             string? env = Environment.GetEnvironmentVariable("NIVARA_QUANT_INT8");
             if (env is not null && (env == "1" || env.Equals("true", StringComparison.OrdinalIgnoreCase)))
@@ -81,9 +82,10 @@ public sealed class SilkQwenSession : IDisposable
     /// <param name="quantization">The quantization.</param>
     /// <param name="flashDecodeMode">Flash-decode mode.</param>
     /// <param name="flashDecodeKvChunkSize">Flash-decode kv chunk size.</param>
-    public SilkQwenSession(QwenSilkConfig config, Dictionary<string, (System.Numerics.BFloat16[] Data, int[] Shape)> tensors, bool enableQueueProfiling, SilkWeightQuantization quantization, SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256)
+    /// <param name="honorEnvQuantizationFallback">When true (default), NIVARA_QUANT_INT8=1|true promotes None to Int8Block32 for backward compat. Samples that already resolved quantization should pass false.</param>
+    public SilkQwenSession(QwenSilkConfig config, Dictionary<string, (System.Numerics.BFloat16[] Data, int[] Shape)> tensors, bool enableQueueProfiling, SilkWeightQuantization quantization, SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256, bool honorEnvQuantizationFallback = true)
     {
-        if (quantization == SilkWeightQuantization.None)
+        if (honorEnvQuantizationFallback && quantization == SilkWeightQuantization.None)
         {
             string? env = Environment.GetEnvironmentVariable("NIVARA_QUANT_INT8");
             if (env is not null && (env == "1" || env.Equals("true", StringComparison.OrdinalIgnoreCase)))
