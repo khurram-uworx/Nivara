@@ -871,6 +871,11 @@ class Program
 
         if (ggufSet)
         {
+            if (_quantization != SilkWeightQuantization.None)
+            {
+                Console.Error.WriteLine("--quantization / NIVARA_QUANT_INT8 does not apply to --gguf (GGUF quantization is determined by the GGUF file/Q4K path). Remove --quantization or unset NIVARA_QUANT_INT8.");
+                return 1;
+            }
             if (!isQwen)
             {
                 Console.Error.WriteLine($"--gguf is a 'qwen' option only; got '{got}'.");

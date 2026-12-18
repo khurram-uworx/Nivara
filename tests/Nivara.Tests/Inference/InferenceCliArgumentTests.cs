@@ -992,6 +992,11 @@ public class InferenceCliArgumentTests
         Assert.That(result.StdErr, Does.Not.Contain("invalid value").IgnoreCase);
     }
 
+    [Test]
+    public void Quantization_WithGguf_Rejected() =>
+        AssertRejected(Run("qwen", "--gguf", "fake.gguf", "--quantization", "int8"),
+            "--quantization / NIVARA_QUANT_INT8 does not apply to --gguf");
+
     static void AssertRejected(CliResult result, string message)
     {
         Assert.That(result.ExitCode, Is.EqualTo(1),
