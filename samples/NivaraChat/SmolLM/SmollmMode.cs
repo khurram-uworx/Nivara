@@ -88,7 +88,10 @@ public static class SmollmMode
                 case "--kv-cache": options.UseKvCache = true; break;
                 case "--no-kv-cache": options.UseKvCache = false; break;
                 case "--silk": options.UseSilk = true; break;
-                case "--quantization": options.Quantization = NextValue(args, ref i, "--quantization"); break;
+                case "--quantization":
+                    options.Quantization = NextValue(args, ref i, "--quantization");
+                    options.QuantizationSpecified = true;
+                    break;
                 case "--flash-decode":
                     options.FlashDecode = NextValue(args, ref i, "--flash-decode");
                     options.FlashDecodeSet = true;
@@ -187,30 +190,20 @@ public static class SmollmMode
         return normalized;
     }
 
-    static SilkWeightQuantization ResolveQuantization(string value, bool useSilk)
+    static SilkWeightQuantization ResolveQuantization(string? value, bool specified, bool useSilk)
     {
-        var normalized = value.Trim().ToLowerInvariant();
-        SilkWeightQuantization quantization = normalized switch
+        try
         {
-            "none" => SilkWeightQuantization.None,
-            "int8" => SilkWeightQuantization.Int8Block32,
-            "int4" => SilkWeightQuantization.Int4Block32,
-            _ => SilkWeightQuantization.None
-        };
-
-        if (normalized is not ("none" or "int8" or "int4"))
-        {
-            Console.Error.WriteLine($"Error: invalid value '{value}' for --quantization. Expected: none, int8, int4.");
-            Environment.Exit(1);
+            var quantization = QuantizationKnob.Resolve(value, specified);
+            QuantizationKnob.ValidateRequiresSilk(quantization, useSilk);
+            return quantization;
         }
-
-        if (quantization != SilkWeightQuantization.None && !useSilk)
+        catch (ArgumentException ex)
         {
-            Console.Error.WriteLine("Error: --quantization (non-none) requires --silk.");
+            Console.Error.WriteLine($"Error: {ex.Message}");
             Environment.Exit(1);
+            return default;
         }
-
-        return quantization;
     }
 
     static SilkFlashDecodeMode ResolveFlashDecode(SmollmOptions options)
@@ -281,7 +274,7 @@ public static class SmollmMode
             return;
         }
 
-        _ = ResolveQuantization(options.Quantization, options.UseSilk);
+        _ = ResolveQuantization(options.Quantization, options.QuantizationSpecified, options.UseSilk);
         var flashDecode = ResolveFlashDecode(options);
         var precision = ResolvePrecision(options);
 
@@ -540,22 +533,22 @@ public static class SmollmMode
             bf16Tensors = tensors;
         }
 
-        var quantization = ResolveQuantization(options.Quantization, options.UseSilk);
+        var quantization = ResolveQuantization(options.Quantization, options.QuantizationSpecified, options.UseSilk);
         SilkSmolLMSession session;
         if (precision == "f32")
         {
             var floatTensors = ToFloatTensorDict(bf16Tensors);
             session = new SilkSmolLMSession(ToSilkConfig(config), floatTensors,
-                enableQueueProfiling: false, quantization, flashDecodeMode, options.FlashDecodeKvChunkSize);
+                enableQueueProfiling: false, quantization, flashDecodeMode, options.FlashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
         }
         else
         {
             // native/bf16: keep BF16 weights on device (F32 compute) — canonical contract.
             session = new SilkSmolLMSession(ToSilkConfig(config), bf16Tensors,
-                enableQueueProfiling: false, quantization, flashDecodeMode, options.FlashDecodeKvChunkSize);
+                enableQueueProfiling: false, quantization, flashDecodeMode, options.FlashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
         }
         if (quantization != SilkWeightQuantization.None)
-            Console.WriteLine($"  Quantization: {options.Quantization.Trim().ToLowerInvariant()}");
+            Console.WriteLine($"  Quantization: {QuantizationKnob.ToCliValue(quantization)}");
         if (flashDecodeMode != SilkFlashDecodeMode.Off)
             Console.WriteLine($"  FlashDecode: {flashDecodeMode} (kv-chunk={options.FlashDecodeKvChunkSize})");
         try
@@ -687,7 +680,7 @@ public static class SmollmMode
               --no-kv-cache          Re-run the full forward per token (no cache)
               --silk                 Use Silk OpenCL backend for SmolLM chat/plain generation
               --precision <p>        Precision: f32, bf16, fp16, native (default: native = BF16 storage / F32 compute). fp16 is rejected for SmolLM generation (CPU) and not supported on Silk.
-              --quantization <mode>  Silk weight quantization: none (default), int8, int4 (experimental). Requires --silk.
+              --quantization <mode>  Canonical quantization knob: none (default), int8, int4 (experimental). Requires --silk. Env NIVARA_QUANT_INT8=1|true promotes unspecified to int8 (explicit --quantization wins).
               --flash-decode <mode>  Silk decode attention: on or off (default: off). Requires --silk.
               --flash-decode-kv-chunk <n>  KV chunk size for flash-decode on (positive integer, default 256). Requires --silk and --flash-decode on|off set explicitly.
               --adapter <path>       Optional LoRA adapter to apply (canonical .nva, GGUF .gguf, or PEFT directory)
@@ -714,6 +707,7 @@ public static class SmollmMode
         public bool ShowHelp { get; set; }
         public bool UseSilk { get; set; }
         public string Quantization { get; set; } = "none";
+        public bool QuantizationSpecified { get; set; }
         public string Precision { get; set; } = "native";
         public bool PrecisionSet { get; set; }
         public string FlashDecode { get; set; } = "off";
