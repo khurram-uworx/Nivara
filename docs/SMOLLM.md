@@ -229,11 +229,10 @@ where supported).
 
 ## INT8 block-quantized decode (issue #1469)
 
-Silk decode can optionally store decode weights as INT8 (`SilkInt8Block32 v1`, symmetric per-block-32, F32 scale) with in-kernel dequant. Opt-in via environment variable:
+Silk decode can optionally store decode weights as INT8 (`SilkInt8Block32 v1`, symmetric per-block-32, F32 scale) with in-kernel dequant. Canonical knob: `--quantization <none|int8|int4>` (`none` default; `int4` experimental; non-none requires a supported Silk path, no silent fallback). Env fallback: `NIVARA_QUANT_INT8=1|true` promotes unspecified quantization to `int8` (an explicit `--quantization` wins).
 
 ```powershell
-$env:NIVARA_QUANT_INT8 = "1"
-dotnet run --project samples/NivaraInference -c Release -- smollm --silk benchmark
+dotnet run --project samples/NivaraInference -c Release -- smollm --silk --quantization int8 benchmark
 ```
 
-The display line will report `Precision: INT8 block-32`. See `docs/SILK.md` "INT8 block-quantized decode weights" for the full format. INT4 is deferred to a follow-up.
+The display line will report `Precision: INT8 block-32`. See `docs/SILK.md` "INT8 block-quantized decode weights" for the full format.

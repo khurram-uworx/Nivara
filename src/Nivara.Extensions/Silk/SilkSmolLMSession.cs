@@ -33,12 +33,6 @@ public sealed class SilkSmolLMSession : IDisposable
     /// <param name="flashDecodeKvChunkSize">Flash-decode kv chunk size.</param>
     public SilkSmolLMSession(SmolLMConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, bool enableQueueProfiling, SilkWeightQuantization quantization, SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256)
     {
-        if (quantization == SilkWeightQuantization.None)
-        {
-            string? env = Environment.GetEnvironmentVariable("NIVARA_QUANT_INT8");
-            if (env is not null && (env == "1" || env.Equals("true", StringComparison.OrdinalIgnoreCase)))
-                quantization = SilkWeightQuantization.Int8Block32;
-        }
         runtime = new SilkRuntime(enableQueueProfiling: enableQueueProfiling);
         try { runner = new SilkSmolLMGpuRunner(runtime, config, tensors, quantization, flashDecodeMode, flashDecodeKvChunkSize); }
         catch { runtime.Dispose(); throw; }
@@ -67,12 +61,6 @@ public sealed class SilkSmolLMSession : IDisposable
     /// <param name="flashDecodeKvChunkSize">Flash-decode kv chunk size.</param>
     public SilkSmolLMSession(SmolLMConfig config, Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, bool enableQueueProfiling, SilkWeightQuantization quantization, SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256)
     {
-        if (quantization == SilkWeightQuantization.None)
-        {
-            string? env = Environment.GetEnvironmentVariable("NIVARA_QUANT_INT8");
-            if (env is not null && (env == "1" || env.Equals("true", StringComparison.OrdinalIgnoreCase)))
-                quantization = SilkWeightQuantization.Int8Block32;
-        }
         runtime = new SilkRuntime(enableQueueProfiling: enableQueueProfiling);
         try
         {

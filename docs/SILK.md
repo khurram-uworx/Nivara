@@ -1415,12 +1415,11 @@ Format: `SilkInt8Block32 v1`. Symmetric per-block quantization, no zero point.
 - Weights stay in the existing device layout `[inCols, outCols]` (transposed from checkpoint `[out, in]`).
 - Activations: F32. Accumulation: F32. Dequantization is fused in-kernel: `(float)weight * scale`,
   never materializing a full F32 weight tensor.
-- Selection: opt-in via `SilkWeightQuantization.Int8Block32` passed to the runner/session constructors.
+- Selection (canonical sample knob): `--quantization <none|int8|int4>` (`none` default). `NIVARA_QUANT_INT8=1|true` is an env fallback that promotes unspecified quantization to INT8; an explicit `--quantization` value wins. NivaraFineTuning also accepts `--quant-int8` / `--no-quant-int8` as aliases. Programmatic: pass `SilkWeightQuantization.Int8Block32` / `Int4Block32` to the runner/session constructors (or `None` for default storage).
   Default remains F32/BF16 storage.
 - Scope: decode weights only (QKV, O-proj, gate/up/down, LM head). Embeddings, norms, biases and KV
   cache stay F32.
-- INT4 (`SilkInt4Block32`, experimental): same scope/layout family as INT8 block-32 (decode weights only, F32 activations/accumulators), selectable via `SilkWeightQuantization.Int4Block32` on the Silk float-runner paths (Qwen/SmolLM). Quality is model/hardware dependent; treat as opt-in experimental and validate before/after on the target prompt.
+- INT4 (`SilkInt4Block32`, experimental): same scope/layout family as INT8 block-32 (decode weights only, F32 activations/accumulators), selectable via `--quantization int4` / `SilkWeightQuantization.Int4Block32` on the Silk float-runner paths (Qwen/SmolLM). Quality is model/hardware dependent; treat as opt-in experimental and validate before/after on the target prompt.
 - CPU parity: the same `SilkInt8Block32 v1` format is now consumable by the managed CPU decode path
   (`LlamaForCausalLM` / `LlamaDecoderBlock` fused decode) via `Int8Block32Weight` + `Int8Block32Kernels`
-  (core, `src/Nivara/AutoDiff/Nn/`). Opt-in via the `NIVARA_QUANT_INT8` environment variable (replaces
-  the former `NIVARA_SILK_INT8`), which enables INT8 on both CPU and Silk paths; `--silk` selects the backend.
+  (core, `src/Nivara/AutoDiff/Nn/`). The canonical sample knob/env applies to both CPU and Silk paths; `--silk` selects the backend.

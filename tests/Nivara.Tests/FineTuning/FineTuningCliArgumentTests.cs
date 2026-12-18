@@ -4,10 +4,10 @@ using System.Diagnostics;
 namespace Nivara.Tests.FineTuning;
 
 /// <summary>
-/// CLI guard tests for NivaraFineTuning precision/mode/device options (#1682).
-/// Mirrors the NivaraInference CLI argument test pattern: spawn the built sample DLL
-/// in an empty temp working directory and assert exit code + stderr message. Asserting
-/// the message (not only exit code) makes the gate real.
+/// CLI guard tests for NivaraFineTuning precision/mode/device options (#1682) and the canonical
+/// quantization knob/aliases (#1856). Mirrors the NivaraInference CLI argument test pattern:
+/// spawn the built sample DLL in an empty temp working directory and assert exit code + stderr
+/// message. Asserting the message (not only exit code) makes the gate real.
 /// </summary>
 [TestFixture]
 public class FineTuningCliArgumentTests
@@ -159,6 +159,31 @@ public class FineTuningCliArgumentTests
         Assert.That(readme, Does.Contain("| ft-generate | CPU | OK | OK | OK | OK |"));
         Assert.That(readme, Does.Contain("| train | CPU | OK | OK | reject (DistilBERT supports only f32/bf16) | reject (DistilBERT supports only f32/bf16) |"));
     }
+
+    [Test]
+    public void Quantization_InvalidValue_Rejected() =>
+        AssertRejected(Run("--mode", "ft-lora", "--silk", "--quantization", "nope", "--model-dir", "nope", "--train-data", "a.jsonl", "--val-data", "b.jsonl"),
+            "invalid value 'nope' for --quantization");
+
+    [Test]
+    public void Quantization_Int4_FtLora_Rejected() =>
+        AssertRejected(Run("--mode", "ft-lora", "--silk", "--quantization", "int4", "--model-dir", "nope", "--train-data", "a.jsonl", "--val-data", "b.jsonl"),
+            "Fine-tuning Silk LoRA quantization supports only 'int8'");
+
+    [Test]
+    public void Quantization_Int8_WithoutSilk_Rejected() =>
+        AssertRejected(Run("--mode", "ft-lora", "--quantization", "int8", "--model-dir", "nope", "--train-data", "a.jsonl", "--val-data", "b.jsonl"),
+            "supported only for --silk ft-lora in this path");
+
+    [Test]
+    public void QuantInt8Alias_WithoutSilk_Rejected() =>
+        AssertRejected(Run("--mode", "ft-lora", "--quant-int8", "--model-dir", "nope", "--train-data", "a.jsonl", "--val-data", "b.jsonl"),
+            "supported only for --silk ft-lora in this path");
+
+    [Test]
+    public void Quantization_ConflictingAlias_Rejected() =>
+        AssertRejected(Run("--mode", "ft-lora", "--silk", "--quantization", "none", "--quant-int8", "--model-dir", "nope", "--train-data", "a.jsonl", "--val-data", "b.jsonl"),
+            "Conflicting quantization options");
 
     static void AssertRejected(CliResult result, string message)
     {

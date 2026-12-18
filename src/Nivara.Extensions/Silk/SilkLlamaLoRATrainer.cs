@@ -297,21 +297,13 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         if (options.Rank <= 0) throw new ArgumentOutOfRangeException(nameof(options.Rank));
         if (options.ChunkVocab <= 0) throw new ArgumentOutOfRangeException(nameof(options.ChunkVocab));
 
-        var resolvedQuantization = options.Quantization;
-        if (resolvedQuantization == SilkWeightQuantization.None)
-        {
-            string? env = Environment.GetEnvironmentVariable("NIVARA_QUANT_INT8");
-            if (env is not null && (env == "1" || env.Equals("true", StringComparison.OrdinalIgnoreCase)))
-                resolvedQuantization = SilkWeightQuantization.Int8Block32;
-        }
-
-        if (resolvedQuantization is not (SilkWeightQuantization.None or SilkWeightQuantization.Int8Block32))
+        if (options.Quantization is not (SilkWeightQuantization.None or SilkWeightQuantization.Int8Block32))
             throw new ArgumentOutOfRangeException(nameof(options), options.Quantization, "Unsupported SilkWeightQuantization value.");
 
         this.runtime = runtime;
         this.options = options;
-        quantization = resolvedQuantization;
-        int8Weights = resolvedQuantization == SilkWeightQuantization.Int8Block32;
+        quantization = options.Quantization;
+        int8Weights = options.Quantization == SilkWeightQuantization.Int8Block32;
         headDim = options.HiddenDim / options.NumHeads;
         qDim = options.NumHeads * headDim;
         kvDim = options.NumKvHeads * headDim;

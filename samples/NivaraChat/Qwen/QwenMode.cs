@@ -65,7 +65,7 @@ public static class QwenMode
 
         ValidateWorklogOptions(options);
         ResolveWorklogInputs(options);
-        _ = ResolveQuantization(options.Quantization, options.UseSilk);
+        _ = ResolveQuantization(options.Quantization, options.QuantizationSpecified, options.UseSilk);
         var flashDecode = ResolveFlashDecode(options);
         var precision = ResolvePrecision(options);
 
@@ -687,7 +687,7 @@ public static class QwenMode
             RopeTheta = config.RopeTheta,
         };
 
-        var quantization = ResolveQuantization(options.Quantization, options.UseSilk);
+        var quantization = ResolveQuantization(options.Quantization, options.QuantizationSpecified, options.UseSilk);
         SilkQwenSession session;
         if (precision == "f32")
         {
@@ -729,7 +729,7 @@ public static class QwenMode
         }
 
         if (quantization != SilkWeightQuantization.None)
-            Console.WriteLine($"  Quantization: {options.Quantization.Trim().ToLowerInvariant()}");
+            Console.WriteLine($"  Quantization: {QuantizationKnob.ToCliValue(quantization)}");
         if (flashDecodeMode != SilkFlashDecodeMode.Off)
             Console.WriteLine($"  FlashDecode: {flashDecodeMode} (kv-chunk={options.FlashDecodeKvChunkSize})");
 
@@ -935,7 +935,11 @@ public static class QwenMode
                 options.MaxCasesExplicit = true;
             }
             else if (args[i] == "--silk") options.UseSilk = true;
-            else if (args[i] == "--quantization") options.Quantization = NextValue(args, ref i, "--quantization");
+            else if (args[i] == "--quantization")
+            {
+                options.Quantization = NextValue(args, ref i, "--quantization");
+                options.QuantizationSpecified = true;
+            }
             else if (args[i] == "--flash-decode")
             {
                 options.FlashDecode = NextValue(args, ref i, "--flash-decode");
@@ -1042,30 +1046,20 @@ public static class QwenMode
         return normalized;
     }
 
-    static SilkWeightQuantization ResolveQuantization(string value, bool useSilk)
+    static SilkWeightQuantization ResolveQuantization(string? value, bool specified, bool useSilk)
     {
-        var normalized = value.Trim().ToLowerInvariant();
-        SilkWeightQuantization quantization = normalized switch
+        try
         {
-            "none" => SilkWeightQuantization.None,
-            "int8" => SilkWeightQuantization.Int8Block32,
-            "int4" => SilkWeightQuantization.Int4Block32,
-            _ => SilkWeightQuantization.None
-        };
-
-        if (normalized is not ("none" or "int8" or "int4"))
-        {
-            Console.Error.WriteLine($"Error: invalid value '{value}' for --quantization. Expected: none, int8, int4.");
-            Environment.Exit(1);
+            var quantization = QuantizationKnob.Resolve(value, specified);
+            QuantizationKnob.ValidateRequiresSilk(quantization, useSilk);
+            return quantization;
         }
-
-        if (quantization != SilkWeightQuantization.None && !useSilk)
+        catch (ArgumentException ex)
         {
-            Console.Error.WriteLine("Error: --quantization (non-none) requires --silk.");
+            Console.Error.WriteLine($"Error: {ex.Message}");
             Environment.Exit(1);
+            return default;
         }
-
-        return quantization;
     }
 
     static SilkFlashDecodeMode ResolveFlashDecode(QwenOptions options)
@@ -1229,7 +1223,7 @@ public static class QwenMode
               --max-cases <n>        Worklog showcase cases to run (default 6, must be >= 1)
               --silk                 Use Silk/OpenCL backend for generation (plain/chat/tools/worklog)
               --precision <p>        Precision: f32, bf16, fp16, native (default: native = BF16 storage / F32 compute). fp16 is unsupported for Qwen; bf16 is rejected on CPU for chat/plain/tools/worklog (use native/f32 on CPU; bf16 is supported on --silk).
-              --quantization <mode>  Silk weight quantization: none (default), int8, int4 (experimental). Requires --silk.
+              --quantization <mode>  Canonical quantization knob: none (default), int8, int4 (experimental). Requires --silk. Env NIVARA_QUANT_INT8=1|true promotes unspecified to int8 (explicit --quantization wins).
               --flash-decode <mode>  Silk decode attention: on or off (default: off). Requires --silk.
               --flash-decode-kv-chunk <n>  KV chunk size for flash-decode on (positive integer, default 256). Requires --silk and --flash-decode on|off set explicitly.
               --adapter <path>       LoRA adapter: canonical .nva, GGUF (.gguf), or Hugging Face PEFT
@@ -1253,6 +1247,7 @@ public static class QwenMode
         public bool UseKvCache { get; set; } = true;
         public bool UseSilk { get; set; }
         public string Quantization { get; set; } = "none";
+        public bool QuantizationSpecified { get; set; }
         public string? Text { get; set; }
         public string? Schema { get; set; }
         public string? NivaraTools { get; set; }

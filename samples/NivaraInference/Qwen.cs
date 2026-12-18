@@ -45,17 +45,15 @@ static class QwenIds
 /// </summary>
 public static class Qwen
 {
-    public static bool IsInt8Env()
-    {
-        string? env = Environment.GetEnvironmentVariable("NIVARA_QUANT_INT8");
-        return env is not null && (env == "1" || env.Equals("true", StringComparison.OrdinalIgnoreCase));
-    }
+    public static bool IsInt8Env() => Program.ResolvedQuantization == SilkWeightQuantization.Int8Block32;
 
     public static void MaybeQuantizeToInt8<TModel, TWeight>(LlamaForCausalLM<TModel, TWeight> model)
         where TModel : struct, IFloatingPointIeee754<TModel>
         where TWeight : struct, IFloatingPointIeee754<TWeight>
     {
-        if (!IsInt8Env()) return;
+        var quantization = Program.ResolvedQuantization;
+        if (quantization == SilkWeightQuantization.None) return;
+        QuantizationKnob.ValidateInferenceCpuQuantization(quantization);
         if (typeof(TModel) != typeof(float)) return;
         model.QuantizeWeightsToInt8();
     }
@@ -366,7 +364,7 @@ public static class Qwen
         }
 
         var buildSw = System.Diagnostics.Stopwatch.StartNew();
-        using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)sessionTensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        using var session = new SilkQwenSession(ToSilkConfig(config), (dynamic)sessionTensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
@@ -413,7 +411,7 @@ public static class Qwen
         }
 
         var buildSw = System.Diagnostics.Stopwatch.StartNew();
-        using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)sessionTensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        using var session = new SilkQwenSession(ToSilkConfig(config), (dynamic)sessionTensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
@@ -453,12 +451,12 @@ public static class Qwen
         if (bf16)
         {
             var tensors = SynthesizeTensors<System.Numerics.BFloat16>(config);
-            session = SilkQwenSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+            session = new SilkQwenSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         }
         else
         {
             var tensors = SynthesizeTensors(config);
-            session = SilkQwenSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+            session = new SilkQwenSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         }
         using (session)
         {
@@ -536,12 +534,12 @@ public static class Qwen
         if (bf16)
         {
             var tensors = SynthesizeTensors<System.Numerics.BFloat16>(config);
-            session = SilkQwenSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+            session = new SilkQwenSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         }
         else
         {
             var tensors = SynthesizeTensors(config);
-            session = SilkQwenSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+            session = new SilkQwenSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         }
 
         using (session)
@@ -1219,7 +1217,7 @@ public static class Qwen
 
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
         var buildSw = System.Diagnostics.Stopwatch.StartNew();
-        using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        using var session = new SilkQwenSession(ToSilkConfig(config), (dynamic)tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         buildSw.Stop();
         Console.WriteLine($"Device: session.DeviceDescription");
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
