@@ -74,13 +74,13 @@ public static class SpaceOpsAIFunctions
                 if (query.Length == 0)
                     throw new ArgumentException("Query vector must be non-empty.", nameof(query));
 
-                var references = SplitVectors(referencesFlat, query.Length, nameof(referencesFlat));
-                if (references.Length != referenceLabelIndices.Length)
+                var referenceCount = GetFlatRowCount(referencesFlat, query.Length, nameof(referencesFlat));
+                if (referenceCount != referenceLabelIndices.Length)
                     throw new ArgumentException(
-                        $"Reference vectors ({references.Length}) must match referenceLabelIndices length ({referenceLabelIndices.Length}).",
+                        $"Reference vectors ({referenceCount}) must match referenceLabelIndices length ({referenceLabelIndices.Length}).",
                         nameof(referencesFlat));
 
-                return SpaceOps.NearestReference(query, referenceLabelIndices, references, labels, ParseDistance(distance));
+                return SpaceOps.NearestReference(query, referenceLabelIndices, referencesFlat, referenceCount, query.Length, labels, ParseDistance(distance));
             },
             new AIFunctionFactoryOptions
             {
@@ -102,8 +102,8 @@ public static class SpaceOpsAIFunctions
                 if (candidate.Length == 0)
                     throw new ArgumentException("Candidate vector must be non-empty.", nameof(candidate));
 
-                var members = SplitVectors(membersFlat, candidate.Length, nameof(membersFlat));
-                return SpaceOps.MembershipByKnnDistance(candidate, members, k, quantile, cancellationToken);
+                var memberCount = GetFlatRowCount(membersFlat, candidate.Length, nameof(membersFlat));
+                return SpaceOps.MembershipByKnnDistance(candidate, membersFlat, memberCount, candidate.Length, k, quantile, cancellationToken);
             },
             new AIFunctionFactoryOptions
             {
@@ -128,12 +128,15 @@ public static class SpaceOpsAIFunctions
                 ArgumentNullException.ThrowIfNull(aFlat);
                 ArgumentNullException.ThrowIfNull(bFlat);
 
-                var a = SplitVectors(aFlat, dimensions, nameof(aFlat));
-                var b = SplitVectors(bFlat, dimensions, nameof(bFlat));
+                var rowCountA = GetFlatRowCount(aFlat, dimensions, nameof(aFlat));
+                var rowCountB = GetFlatRowCount(bFlat, dimensions, nameof(bFlat));
                 var limits = new PopulationShiftLimits(maxRowsPerPopulation, maxCombinedRows);
                 return SpaceOps.PopulationShiftRbfMmd(
-                    a,
-                    b,
+                    aFlat,
+                    rowCountA,
+                    bFlat,
+                    rowCountB,
+                    dimensions,
                     bandwidth,
                     permutations,
                     seed,
@@ -185,8 +188,8 @@ public static class SpaceOpsAIFunctions
              CancellationToken cancellationToken = default) =>
             {
                 ArgumentNullException.ThrowIfNull(vectorsFlat);
-                var vectors = SplitVectors(vectorsFlat, dimensions, nameof(vectorsFlat));
-                return new KnnOutlierScoresResult(SpaceOps.KnnOutlierScores(vectors, k, cancellationToken), KnnOutlierScoresDescription);
+                var rowCount = GetFlatRowCount(vectorsFlat, dimensions, nameof(vectorsFlat));
+                return new KnnOutlierScoresResult(SpaceOps.KnnOutlierScores(vectorsFlat, rowCount, dimensions, k, cancellationToken), KnnOutlierScoresDescription);
             },
             new AIFunctionFactoryOptions
             {
@@ -201,8 +204,8 @@ public static class SpaceOpsAIFunctions
              [Description("Vector dimension (values per row); must be >= 1.")] int dimensions) =>
             {
                 ArgumentNullException.ThrowIfNull(vectorsFlat);
-                var vectors = SplitVectors(vectorsFlat, dimensions, nameof(vectorsFlat));
-                return new LeaveOneOutCentroidDistancesResult(SpaceOps.LeaveOneOutCentroidDistances(vectors), LeaveOneOutCentroidDistancesDescription);
+                var rowCount = GetFlatRowCount(vectorsFlat, dimensions, nameof(vectorsFlat));
+                return new LeaveOneOutCentroidDistancesResult(SpaceOps.LeaveOneOutCentroidDistances(vectorsFlat, rowCount, dimensions), LeaveOneOutCentroidDistancesDescription);
             },
             new AIFunctionFactoryOptions
             {
@@ -301,7 +304,7 @@ public static class SpaceOpsAIFunctions
         };
     }
 
-    static ReadOnlyMemory<float>[] SplitVectors(float[] flat, int dimensions, string paramName)
+    static int GetFlatRowCount(float[] flat, int dimensions, string paramName)
     {
         ArgumentNullException.ThrowIfNull(flat, paramName);
         if (dimensions < 1)
@@ -311,12 +314,7 @@ public static class SpaceOpsAIFunctions
                 $"{paramName} length {flat.Length} is not a multiple of vector dimension {dimensions}.",
                 paramName);
 
-        int rows = flat.Length / dimensions;
-        var result = new ReadOnlyMemory<float>[rows];
-        for (int i = 0; i < rows; i++)
-            result[i] = flat.AsMemory(i * dimensions, dimensions);
-
-        return result;
+        return flat.Length / dimensions;
     }
 }
 
