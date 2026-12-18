@@ -201,11 +201,12 @@ public static class SpaceOpsAIFunctions
     public static AIFunction CreateLeaveOneOutCentroidDistancesTool() =>
         AIFunctionFactory.Create(
             ([Description("Vectors stored row-major as a flat float array (length = rowCount * dimensions). Each row has 'dimensions' values.")] float[] vectorsFlat,
-             [Description("Vector dimension (values per row); must be >= 1.")] int dimensions) =>
+             [Description("Vector dimension (values per row); must be >= 1.")] int dimensions,
+             CancellationToken cancellationToken = default) =>
             {
                 ArgumentNullException.ThrowIfNull(vectorsFlat);
                 var rowCount = GetFlatRowCount(vectorsFlat, dimensions, nameof(vectorsFlat));
-                return new LeaveOneOutCentroidDistancesResult(SpaceOps.LeaveOneOutCentroidDistances(vectorsFlat, rowCount, dimensions), LeaveOneOutCentroidDistancesDescription);
+                return new LeaveOneOutCentroidDistancesResult(SpaceOps.LeaveOneOutCentroidDistances(vectorsFlat, rowCount, dimensions, cancellationToken), LeaveOneOutCentroidDistancesDescription);
             },
             new AIFunctionFactoryOptions
             {

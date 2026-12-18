@@ -66,6 +66,65 @@ public static partial class SpaceOps
     }
 
     /// <summary>
+    /// Computes each embedding row's squared Euclidean distance to the centroid of the other
+    /// rows (leave-one-out). Geometric; not a posterior.
+    /// </summary>
+    /// <param name="frame">Frame holding the <c>float[]</c> embedding column.</param>
+    /// <param name="embeddingColumnName">Name of the column holding the vectors.</param>
+    /// <param name="nullReplacement">Supplies a vector for each null embedding row. Required when the column contains nulls.</param>
+    /// <param name="dimension">Embedding dimension. Inferred from the first non-null vector when omitted.</param>
+    /// <param name="cancellationToken">Cancels the computation.</param>
+    /// <returns>One squared distance per input row.</returns>
+    public static IReadOnlyList<double> LeaveOneOutCentroidDistances(
+        this NivaraFrame frame,
+        string embeddingColumnName = "Embedding",
+        NullEmbeddingReplacement? nullReplacement = null,
+        int? dimension = null,
+        CancellationToken cancellationToken = default)
+    {
+        var data = ReadRowMajor(frame, embeddingColumnName, dimension, nullReplacement, out int rowCount, out int resolvedDimension);
+        return LeaveOneOutCentroidDistances(data, rowCount, resolvedDimension, cancellationToken);
+    }
+
+    /// <summary>
+    /// Computes each embedding row's squared Euclidean leave-one-out centroid distance and
+    /// returns a frame with the original row index and distance. Geometric; not a posterior.
+    /// </summary>
+    /// <param name="frame">Frame holding the <c>float[]</c> embedding column.</param>
+    /// <param name="embeddingColumnName">Name of the column holding the vectors.</param>
+    /// <param name="scoreColumnName">Name of the produced distance column.</param>
+    /// <param name="rowIndexColumnName">Name of the produced zero-based row-index column.</param>
+    /// <param name="nullReplacement">Supplies a vector for each null embedding row. Required when the column contains nulls.</param>
+    /// <param name="dimension">Embedding dimension. Inferred from the first non-null vector when omitted.</param>
+    /// <param name="cancellationToken">Cancels the computation.</param>
+    /// <returns>A frame with one row per input row and the row index and distance columns.</returns>
+    public static NivaraFrame LeaveOneOutCentroidDistancesFrame(
+        this NivaraFrame frame,
+        string embeddingColumnName = "Embedding",
+        string scoreColumnName = "CentroidDistance",
+        string rowIndexColumnName = "Row",
+        NullEmbeddingReplacement? nullReplacement = null,
+        int? dimension = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(scoreColumnName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(rowIndexColumnName);
+
+        var scores = frame.LeaveOneOutCentroidDistances(embeddingColumnName, nullReplacement, dimension, cancellationToken);
+        var scoreValues = new double[scores.Count];
+        for (int i = 0; i < scoreValues.Length; i++)
+            scoreValues[i] = scores[i];
+
+        var rows = new int[frame.RowCount];
+        for (int i = 0; i < rows.Length; i++)
+            rows[i] = i;
+
+        return NivaraFrame.Create(
+            (rowIndexColumnName, (IColumn)NivaraColumn.Create(rows)),
+            (scoreColumnName, (IColumn)NivaraColumn.Create(scoreValues)));
+    }
+
+    /// <summary>
     /// Candidate-vs-members k-NN density test in cosine space using the members' embedding
     /// column. The candidate is a member when its k-th cosine distance is at or below the
     /// requested quantile of the members' own k-th distances. Geometric; not a posterior.
