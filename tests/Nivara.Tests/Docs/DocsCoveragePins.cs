@@ -178,6 +178,9 @@ internal static class DocsCoveragePins
     /// +5 for #1934: SpaceOps doc split adds widened-scope markdown references (DECISION-MODELS.md
     /// links to SPACEOPS.md in section + See also; docs/SPACEOPS.md links to DECISION-MODELS.md in
     /// body + See also and to samples/NivaraVdm/README.md in See also).
+    /// -9 for pre-existing doc-gate false positives fixed on this branch: RagSpaceOpsToolsTests.cs
+    /// used fake docs/*.md paths in test data; replaced with corpus/*.md so the widened scan no
+    /// longer treats them as missing document references.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 800;
+    internal const int ExpectedDocumentReferenceCount = 791;
 }
