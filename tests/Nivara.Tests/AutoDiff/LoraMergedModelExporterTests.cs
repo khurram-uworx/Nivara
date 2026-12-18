@@ -441,6 +441,27 @@ public sealed class LoraMergedModelExporterTests
     }
 
     [Test]
+    public void SaveMergedSafeTensors_PartialFfnArtifactPathOverload_ThrowsBeforeMutation()
+    {
+        using var ws = new TempWorkspace();
+        var baseTensors = LoraMergeTestKit.CreateBaseTensors<float>();
+        var adapterPath = ws.PathOf("adapter.nva");
+        LoraMergeTestKit.CreateArtifact(adapterPath, ["gate"]);
+        using var model = LoraMergeTestKit.LoadModel<float, float>(baseTensors);
+        var before = model.ExportToTensorDict(baseTensors);
+        var outPath = ws.PathOf("merged.safetensors");
+
+        var ex = Assert.Throws<ArgumentException>(() => LoraMergedModelExporter.SaveMergedSafeTensors(
+            model, adapterPath, baseTensors, outPath, expectedBaseModelId: "test/base"));
+
+        Assert.That(ex!.Message, Does.Contain("gate,up,down"));
+        Assert.That(File.Exists(outPath), Is.False);
+        Assert.That(model.ExportToTensorDict(baseTensors)["model.layers.0.mlp.gate_proj.weight"].Data,
+            Is.EqualTo(before["model.layers.0.mlp.gate_proj.weight"].Data));
+        Assert.DoesNotThrow(() => model.AttachLora());
+    }
+
+    [Test]
     public void SaveMergedSafeTensors_PathAndArtifactOverloads_WriteProvenanceMetadata()
     {
         using var ws = new TempWorkspace();

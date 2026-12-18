@@ -108,6 +108,39 @@ public class PeftLoraAdapterInteropTests
         }
     }
 
+    [Test]
+    public void Load_PeftArtifact_ValidatesAgainstSilkExpectedSlots_MixedPartialFfnTargets()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            WriteConfig(dir, new { peft_type = "LORA", r = 4, lora_alpha = 8, target_modules = new[] { "q_proj", "down_proj" } });
+            var tensors = new Dictionary<string, (float[] Data, int[] Shape)>();
+            AddLayer(tensors, layer: 0, target: "q", module: "self_attn.q_proj", inF: 8, outF: 8, rank: 4, seed: 1);
+            AddLayer(tensors, layer: 0, target: "down", module: "mlp.down_proj", inF: 16, outF: 8, rank: 4, seed: 3);
+            SafeTensorsWriter.Write(Path.Combine(dir, "adapter_model.safetensors"), tensors);
+
+            var artifact = PeftLoraAdapterIO.Load(dir);
+            var targets = SilkLoraAdapterLoader.ParseTargets(artifact.Manifest.Targets);
+            Assert.That(targets, Is.EqualTo(SilkLlamaLoRATarget.Q | SilkLlamaLoRATarget.Down));
+
+            var expected = SilkLoraAdapterLoader.BuildExpectedSlots(targets, numLayers: 1, hiddenDim: 8, qDim: 8, kvDim: 8, intermediateDim: 16);
+            var parsed = SilkLoraAdapterLoader.ValidateAndParse(artifact, expected);
+
+            Assert.That(parsed.Length, Is.EqualTo(2));
+            Assert.That(expected.Select(s => (s.Layer, s.Target, s.InFeatures, s.OutFeatures)).ToArray(),
+                Is.EqualTo(new[]
+                {
+                    (0, SilkLlamaLoRATarget.Q, 8, 8),
+                    (0, SilkLlamaLoRATarget.Down, 16, 8),
+                }));
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
     static void AddLayer(Dictionary<string, (float[] Data, int[] Shape)> tensors, int layer, string target, string module, int inF, int outF, int rank, int seed)
     {
         // PEFT shapes: A [r,in], B [out,r]
