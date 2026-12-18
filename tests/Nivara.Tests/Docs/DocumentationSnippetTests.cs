@@ -169,20 +169,21 @@ public class DocumentationSnippetTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(gated.Count - excludedCount, Is.EqualTo(113),
+            Assert.That(gated.Count - excludedCount, Is.EqualTo(115),
                 "expected 73 GETTING-STARTED.md + 22 EXAMPLES.md + 9 docs/STREAMING.md "
-                + "+ 3 docs/AGENT-CODE-EXAMPLES.md + 6 docs/EMBEDDINGS.md + 1 docs/METRICS.md blocks "
+                + "+ 3 docs/AGENT-CODE-EXAMPLES.md + 6 docs/EMBEDDINGS.md + 1 docs/METRICS.md + 2 docs/SPACEOPS.md blocks "
                 + "(+1 #1694: VectorData upsert/search example in docs/EMBEDDINGS.md; "
-                + "+1 VDM MEAI IDecisionClient section in GETTING-STARTED.md, excluded/illustrative)");
+                + "+1 VDM MEAI IDecisionClient section in GETTING-STARTED.md, excluded/illustrative; "
+                + "+2 #1934: SpaceOps frame-native example moved from ungated DECISION-MODELS + agent-tool registration/invocation example, both gated/compiled)");
             Assert.That(excludedCount, Is.EqualTo(3));
-            Assert.That(ungatedCount, Is.EqualTo(153),
+            Assert.That(ungatedCount, Is.EqualTo(152),
                 "+1 for docs/SAFETENSORS.md: SafeTensorsWriter usage example (#1726), ungated; "
                 + "+4 for docs/research/MEAI-DECISION.md: MEAI decision learning hub (+3 over the original 1 sketch block; ungated); "
                 + "+1 for docs/DECISION-MODELS.md: VDM MEAI/MEVD composition illustrative block (excluded, ungated); "
-                + "+1 for docs/DECISION-MODELS.md: SpaceOps frame-native usage example (#1905, ungated)");
-            Assert.That(all.Length, Is.EqualTo(269),
+                + "-1 for #1934: SpaceOps frame-native usage example moved from ungated docs/DECISION-MODELS.md to gated docs/SPACEOPS.md (now compiled)");
+            Assert.That(all.Length, Is.EqualTo(270),
                 "the repository-wide snippet count moved; update this number deliberately. The gate "
-                + "compiles 113 of these blocks (116 gated minus the 3 excluded), leaving 153 ungated "
+                + "compiles 115 of these blocks (118 gated minus the 3 excluded), leaving 152 ungated "
                 + "and therefore unverified; a drop here is reduced coverage, not a neutral event");
         });
     }
@@ -269,6 +270,28 @@ public class DocumentationSnippetTests
 
         Assert.That(gated.Select(b => b.Code), Has.All.Not.Contain("Streamix.AspNetCore"));
         Assert.That(gated, Has.Length.EqualTo(9));
+    }
+
+    [Test]
+    public void SpaceOpsReadme_AgentToolSnippet_MatchesCompiledShape()
+    {
+        var readme = System.IO.File.ReadAllText(System.IO.Path.Combine(DocSnippetExtractor.RepoRoot, "samples", "NivaraVdm", "README.md"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(readme, Does.Contain("SpaceOpsAIFunctions.CreateAll()"),
+                "README must show the compiled registration entry point");
+            Assert.That(readme, Does.Contain("ChatOptions chatOptions = new() { Tools = [.. tools] };"),
+                "README must show tool registration on ChatOptions.Tools");
+            Assert.That(readme, Does.Contain("SpaceOpsAIFunctions.NearestReferenceToolName"),
+                "README must invoke the named nearest-reference tool");
+            Assert.That(readme, Does.Contain("new AIFunctionArguments"),
+                "README must invoke via AIFunctionArguments");
+            Assert.That(readme, Does.Contain("JsonSerializer.SerializeToElement"),
+                "README must use JsonSerializer.SerializeToElement for tool arguments");
+            Assert.That(readme, Does.Contain("--space-ops-tools"),
+                "README must name the real CLI flag");
+        });
     }
 
     [Test]

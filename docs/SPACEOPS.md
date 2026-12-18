@@ -1,0 +1,83 @@
+# SpaceOps — geometric vector-space primitives
+
+`SpaceOps` (`Nivara.AI`) answers vector-space questions directly over caller-supplied vectors/matrices — no MEVD collection, no MEAI generator, no trained head, and no training loop. Every result is explicitly geometric, **not a posterior**.
+
+SpaceOps is the lower-level geometric layer beneath the Venn VDM/decision-model flows described in [DECISION-MODELS.md](DECISION-MODELS.md). It complements `OutcomeStore.DecideNearestOutcomeAsync`: the store retrieves and reduces evidence, while `SpaceOps` answers geometric questions over vectors the caller already has (for example, embeddings from `OutcomeStore.EmbedAsync` or `NivaraEmbeddingExtensions`).
+
+## Primitives
+
+- **Nearest reference** (`NearestReference`) — per-label maximum score, stable last-tie-wins label choice, and the best-minus-second margin. Cosine, dot-product, or negated squared-Euclidean scores.
+- **Set membership / outliers** (`MembershipByKnnDistance`, `LeaveOneOutCentroidDistances`, `KnnOutlierScores`) — cosine k-NN density against a member-population quantile, leave-one-out centroid distances, and k-th-nearest-neighbour isolation scores.
+- **Population shift** (`PopulationShiftRbfMmd`) — seeded permutation-calibrated RBF MMD. The p-value is **not** `P(shifted)`; effect size is `sqrt(MMD)`.
+- **Counterfactual choice** (`CompareChoiceLogits`) — compares choice logits by option identity across two option sets, including the implicit `none` column, added/removed options, per-row choice/abstention changes, and shared-logit deltas.
+
+Quadratic operations document their cost: k-NN/membership use a 4096-row pairwise-matrix path and an on-the-fly path above it; population shift defaults to 512 rows per population / 1024 combined with an array-limit guard. The NivaraVdm sample's `--space-ops` mode shows the composition with the same MEAI embedder and seed outcomes.
+
+## Frame-native overloads
+
+Frame-native overloads accept a `NivaraFrame` with a `float[]` embedding column (plus flat `ReadOnlySpan<float>` row-major overloads for the quadratic ops) and result variants return one-row or per-row frames that compose with the query engine. A null embedding row never silently becomes a zero vector: without a `NullEmbeddingReplacement` policy the adapter throws, and an all-null column requires an explicit `dimension`.
+
+```csharp
+using Nivara;
+using Nivara.AI;
+using Nivara.Expressions;
+using Nivara.Operations;
+
+using var frame = NivaraFrame.Create(
+    ("Id", (IColumn)NivaraColumn.Create(new[] { 1, 2, 3, 4 })),
+    ("Embedding", (IColumn)NivaraColumn.Create(new[]
+    {
+        new float[] { 0f, 0f },
+        new float[] { 1f, 0f },
+        new float[] { 0f, 1f },
+        new float[] { 10f, 10f }
+    })));
+
+// Per-row result frame (Row, OutlierScore), then filter/sort in the query engine.
+using var scores = frame.KnnOutlierScoresFrame(k: 1);
+using var isolated = scores.AsQueryFrame()
+    .Where(ColumnExpressions.Col("OutlierScore") > 2.0)
+    .Sort("OutlierScore", SortDirection.Descending)
+    .Collect();
+
+// One-row result frames: MembershipFrame, NearestReferenceFrame, PopulationShiftFrame.
+using var membership = frame.MembershipFrame("Embedding", candidate: new float[] { 0.5f, 0.5f });
+
+// Null embedding rows require an explicit policy, for example:
+// frame.KnnOutlierScores(k: 1, nullReplacement: (row, dimension) => new float[dimension]);
+```
+
+## MEAI agent tools
+
+For agent flows, `Nivara.Samples.SpaceOpsAIFunctions` wraps `NearestReference`, `MembershipByKnnDistance`, `PopulationShiftRbfMmd`, `CompareChoiceLogits`, `KnnOutlierScores`, and `LeaveOneOutCentroidDistances` as Microsoft.Extensions.AI `AIFunction` tools (`spaceNearestReference`, `spaceMembershipByKnnDistance`, `spacePopulationShiftRbfMmd`, `spaceCompareChoiceLogits`, `spaceKnnOutlierScores`, `spaceLeaveOneOutCentroidDistances`).
+
+Inputs are JSON-friendly flat arrays (`float[]`/`double[]`) and string label/option arrays rather than spans; results reuse the `SpaceOps` result records (or, for the outlier/centroid tools, a result record with per-input-row `scores`/`distances` and an in-band `semantics` caveat), serialized camelCase. Tool descriptions repeat **not a posterior** and, for population shift, **p-value is not P(shifted)**; outlier scores state that larger means more isolated and leave-one-out centroid distances state the centroid-of-others distance, both in squared Euclidean units.
+
+Generated schemas advertise canonical `distance` values (`cosine`, `dotProduct`, `squaredEuclidean`; `dot`/`dot_product`/`squared_euclidean` aliases remain accepted at invocation for backward compatibility) and encode shape/bounds constraints (row-major flat-array layout, positive dimensions/row counts, and parameter ranges). Flat-array shape mismatches, unknown distance names, invalid `k`/row-count inputs, and invalid operation arguments throw clear errors rather than returning partial results.
+
+The tools live in the sample layer to keep the package surface small; `--space-ops-tools` in NivaraVdm registers them via `CreateAll()` and invokes `spaceNearestReference` over the seed embeddings.
+
+```csharp
+using Microsoft.Extensions.AI;
+using Nivara.Samples;
+using System.Text.Json;
+
+var tools = SpaceOpsAIFunctions.CreateAll();
+ChatOptions chatOptions = new() { Tools = [.. tools] };
+
+var nearest = tools.Single(t => t.Name == SpaceOpsAIFunctions.NearestReferenceToolName);
+var result = await nearest.InvokeAsync(new AIFunctionArguments
+{
+    ["query"] = JsonSerializer.SerializeToElement(new float[] { 1f, 0f, 0f }),
+    ["referenceLabelIndices"] = JsonSerializer.SerializeToElement(new int[] { 0, 1, 1 }),
+    ["referencesFlat"] = JsonSerializer.SerializeToElement(new float[] { 1f, 0f, 0f, 0f, 1f, 0f, 0f, 2f, 0f }),
+    ["labels"] = JsonSerializer.SerializeToElement(new[] { "account", "billing" })
+});
+
+// result JSON includes label, margin, bestScore, secondBestScore, semantics ("not a posterior")
+```
+
+## See also
+
+- [DECISION-MODELS.md](DECISION-MODELS.md) — how SpaceOps fits into the MEAI/Laya/VDM decision-model story.
+- [`samples/NivaraVdm/README.md`](../samples/NivaraVdm/README.md) — end-to-end VDM sample (`--space-ops`, `--space-ops-tools`).
