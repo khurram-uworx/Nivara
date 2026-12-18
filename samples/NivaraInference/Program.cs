@@ -5,6 +5,7 @@ using Nivara.AutoDiff.Operations;
 using Nivara.AutoDiff.Utilities;
 using Nivara.Primitives;
 using Nivara.Samples;
+using Nivara.Silk;
 using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
@@ -19,6 +20,8 @@ class Program
 {
     static bool _visionNarrowBf16;
     static bool _visionNarrowFp16;
+    static SilkWeightQuantization _quantization;
+    internal static SilkWeightQuantization ResolvedQuantization => _quantization;
     const double GateRelTol = 1e-3; // GPU-vs-CPU f32 parity bound: |gpu − ref| ≤ GateRelTol·(1+|ref|)
 
     /// <summary>SmolLM-135M-shaped config for the synthetic (fabricated-weights) benchmark.
@@ -159,6 +162,8 @@ class Program
         bool blasThreadsSet = false;
         int openBlasThreads = 1;
         bool openBlasThreadsSet = false;
+        string? quantizationValue = null;
+        bool quantizationSpecified = false;
         string engine = Decision.DefaultEngine;
         bool engineSet = false;
         string? urlArg = null;
@@ -220,6 +225,18 @@ class Program
             {
                 precision = "fp16";
                 precisionSet = true;
+            }
+            else if (args[i] == "--quantization")
+            {
+                if (i + 1 >= args.Length)
+                {
+                    Console.Error.WriteLine("--quantization needs a value (none|int8|int4).");
+                    return 1;
+                }
+
+                quantizationValue = args[i + 1];
+                quantizationSpecified = true;
+                i++;
             }
             else if (args[i] == "--no-kv-cache")
                 noKvCache = true;
@@ -518,6 +535,7 @@ class Program
             Console.WriteLine("                    decode benchmark; bare (no mode): single-shot plain chat demo.");
 
             Console.WriteLine("  --no-kv-cache      Disable the KV cache (re-run full forward each token)");
+            Console.WriteLine("  --quantization <mode>  Canonical quantization knob: none (default), int8, int4 (experimental). smollm/qwen only. int4 requires --silk. Env NIVARA_QUANT_INT8=1|true promotes unspecified to int8 (explicit --quantization wins).");
             Console.WriteLine("  --flash-decode on|off       Silk decode attention knob (#1497): off=split (default), on=kv-split flash-decode. smollm/qwen --silk only; impossible/unsound configs fail loudly.");
             Console.WriteLine("  --flash-decode-kv-chunk N   Kv chunk size for --flash-decode on (positive integer, default 256). Bad gear knocks: no silent ignore/coercion/fallback.");
             Console.WriteLine("  --synthetic-weights  Run the synthetic (fabricated-weights) decode benchmark without a checkpoint (qwen/smollm/laya).");
@@ -673,6 +691,31 @@ class Program
             if (flashDecodeMode == Nivara.Silk.SilkFlashDecodeMode.Off && flashDecodeKvChunkSizeSet)
             {
                 Console.Error.WriteLine("--flash-decode-kv-chunk was set but --flash-decode is off; refusing silent ignore. Set --flash-decode on or drop --flash-decode-kv-chunk.");
+                return 1;
+            }
+        }
+
+        try
+        {
+            _quantization = QuantizationKnob.Resolve(quantizationValue, quantizationSpecified);
+        }
+        catch (ArgumentException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+            return 1;
+        }
+
+        if (_quantization != SilkWeightQuantization.None)
+        {
+            if (modelType is not ("smollm" or "qwen"))
+            {
+                Console.Error.WriteLine($"--quantization is supported only for 'smollm' and 'qwen'; got '{modelType}'. No silent fallback.");
+                return 1;
+            }
+
+            if (_quantization == SilkWeightQuantization.Int4Block32 && !useSilk)
+            {
+                Console.Error.WriteLine("--quantization int4 requires --silk (CPU int4 is not supported). No silent fallback.");
                 return 1;
             }
         }
@@ -4275,12 +4318,12 @@ class Program
         if (bf16)
         {
             var tensors = Qwen.SynthesizeTensors<System.Numerics.BFloat16>(config);
-            session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+            session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
         }
         else
         {
             var tensors = Qwen.SynthesizeTensors(config);
-            session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+            session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
         }
         buildSw.Stop();
         using (session)
@@ -4365,12 +4408,12 @@ class Program
         if (bf16)
         {
             var tensors = Qwen.SynthesizeTensors<System.Numerics.BFloat16>(config);
-            session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+            session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
         }
         else
         {
             var tensors = Qwen.SynthesizeTensors(config);
-            session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+            session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
         }
         buildSw.Stop();
 
@@ -4474,7 +4517,7 @@ class Program
         }
 
         var buildSw = Stopwatch.StartNew();
-        using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        using var session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
         if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
@@ -4509,7 +4552,7 @@ class Program
         }
 
         var buildSw = Stopwatch.StartNew();
-        using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        using var session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
         if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
@@ -4611,7 +4654,7 @@ class Program
         }
 
         var buildSw = Stopwatch.StartNew();
-        using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        using var session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
         if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
@@ -4668,7 +4711,7 @@ class Program
         }
 
         var buildSw = Stopwatch.StartNew();
-        using var session = Nivara.Silk.SilkSmolLMSession.Open(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
+        using var session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
         if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
