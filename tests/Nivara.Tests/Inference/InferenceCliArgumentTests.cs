@@ -19,7 +19,7 @@ namespace Nivara.Tests.Inference;
 /// <c>--plain</c>/<c>--text</c>/<c>--no-kv-cache</c>/<c>--synthetic-weights</c>
 /// scopes (#580), the real-weights <c>smollm --profile</c> reject (#1647), the
 /// <c>qwen --gguf profile</c> reject without <c>--silk</c> (#1843: the GGUF Silk path profiles per
-/// phase, the CPU path has none, so it is rejected rather than silently benchmarked), the <c>--flash-decode</c>/<c>--flash-decode-kv-chunk</c> value/scope/silent-ignore rejects (#1497), the <c>--blas</c>/<c>--threads</c>/<c>--blas-threads</c> rejects (#1119), plus the <c>decision</c> surface (mode allow-list, GPU scope, explicit-precision-rejected-for-HTTP-engines,
+/// phase, the CPU path has none, so it is rejected rather than silently benchmarked), the <c>--flash-decode</c>/<c>--flash-decode-kv-chunk</c> value/scope/silent-ignore rejects (#1497), the <c>--quantization</c> value/scope/model rejects (#1856), the <c>--blas</c>/<c>--threads</c>/<c>--blas-threads</c> rejects (#1119), plus the <c>decision</c> surface (mode allow-list, GPU scope, explicit-precision-rejected-for-HTTP-engines,
 /// and the <c>--url</c>, <c>--model</c>, engine-positional and benchmark scope). The <c>decision</c>
 /// happy path is
 /// deliberately not gated: it needs a live decision-model server. #589 requires each reject to be
@@ -957,6 +957,40 @@ public class InferenceCliArgumentTests
         ["smollm", "benchmark", "--precision", "native"],
         ["smollm", "--silk", "--precision", "native"],
     ];
+
+    [Test]
+    public void Quantization_MissingValue_Rejected() =>
+        AssertRejected(Run("smollm", "--quantization"), "--quantization needs a value (none|int8|int4).");
+
+    [Test]
+    public void Quantization_InvalidValue_Rejected() =>
+        AssertRejected(Run("smollm", "--quantization", "nope"), "invalid value 'nope' for --quantization");
+
+    [Test]
+    public void Quantization_Int4_WithoutSilk_Rejected() =>
+        AssertRejected(Run("smollm", "--quantization", "int4"), "--quantization int4 requires --silk (CPU int4 is not supported). No silent fallback.");
+
+    [Test]
+    public void Quantization_UnsupportedModel_Rejected() =>
+        AssertRejected(Run("minilm", "--quantization", "int8"), "--quantization is supported only for 'smollm' and 'qwen'");
+
+    [Test]
+    public void Quantization_Int8_SmolLM_Cpu_PassesValidation()
+    {
+        var result = Run("smollm", "--quantization", "int8", "benchmark");
+        Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
+            $"expected to pass quantization validation and reach model lookup. stderr:{Environment.NewLine}{result.StdErr}");
+        Assert.That(result.StdErr, Does.Not.Contain("invalid value").IgnoreCase);
+    }
+
+    [Test]
+    public void Quantization_Int8_Qwen_Cpu_PassesValidation()
+    {
+        var result = Run("qwen", "--quantization", "int8", "benchmark");
+        Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
+            $"expected to pass quantization validation and reach model lookup. stderr:{Environment.NewLine}{result.StdErr}");
+        Assert.That(result.StdErr, Does.Not.Contain("invalid value").IgnoreCase);
+    }
 
     static void AssertRejected(CliResult result, string message)
     {
