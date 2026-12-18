@@ -194,6 +194,48 @@ if (SampleArgs.HasFlag(args, "--space-ops-tools"))
     });
     Console.WriteLine($"Agent call {centroidTool.Name} -> {centroidResult}");
 
+    var membershipTool = tools.Single(t => t.Name == SpaceOpsAIFunctions.MembershipToolName);
+    var membershipResult = await membershipTool.InvokeAsync(new AIFunctionArguments
+    {
+        ["candidate"] = System.Text.Json.JsonSerializer.SerializeToElement(queryEmbedding.ToArray()),
+        ["membersFlat"] = System.Text.Json.JsonSerializer.SerializeToElement(referencesFlat),
+        ["k"] = 0,
+        ["quantile"] = 0.95
+    });
+    Console.WriteLine($"Agent call {membershipTool.Name} -> {membershipResult}");
+
+    var accountVectors = seedVectors.Where((_, i) => seedLabelIndices[i] == 0).ToArray();
+    var billingVectors = seedVectors.Where((_, i) => seedLabelIndices[i] == 1).ToArray();
+    var accountFlat = new float[accountVectors.Length * dimensions];
+    for (int i = 0; i < accountVectors.Length; i++)
+        accountVectors[i].Span.CopyTo(accountFlat.AsSpan(i * dimensions, dimensions));
+    var billingFlat = new float[billingVectors.Length * dimensions];
+    for (int i = 0; i < billingVectors.Length; i++)
+        billingVectors[i].Span.CopyTo(billingFlat.AsSpan(i * dimensions, dimensions));
+
+    var populationShiftTool = tools.Single(t => t.Name == SpaceOpsAIFunctions.PopulationShiftToolName);
+    var populationShiftResult = await populationShiftTool.InvokeAsync(new AIFunctionArguments
+    {
+        ["aFlat"] = System.Text.Json.JsonSerializer.SerializeToElement(accountFlat),
+        ["bFlat"] = System.Text.Json.JsonSerializer.SerializeToElement(billingFlat),
+        ["dimensions"] = dimensions,
+        ["permutations"] = 99,
+        ["seed"] = 42,
+        ["alpha"] = 0.05
+    });
+    Console.WriteLine($"Agent call {populationShiftTool.Name} -> {populationShiftResult}");
+
+    var compareTool = tools.Single(t => t.Name == SpaceOpsAIFunctions.CompareChoiceLogitsToolName);
+    var compareResult = await compareTool.InvokeAsync(new AIFunctionArguments
+    {
+        ["baseOptions"] = System.Text.Json.JsonSerializer.SerializeToElement(options),
+        ["baseLogitsFlat"] = System.Text.Json.JsonSerializer.SerializeToElement(new double[] { 0.1, 0.9, 0.2, -0.1 }),
+        ["variantOptions"] = System.Text.Json.JsonSerializer.SerializeToElement(options),
+        ["variantLogitsFlat"] = System.Text.Json.JsonSerializer.SerializeToElement(new double[] { 0.2, 0.8, 0.1, -0.1 }),
+        ["rowCount"] = 1
+    });
+    Console.WriteLine($"Agent call {compareTool.Name} -> {compareResult}");
+
     totalSw.Stop();
     Console.WriteLine($"--space-ops-tools: demo complete. total={totalSw.ElapsedMilliseconds} ms");
     return;
