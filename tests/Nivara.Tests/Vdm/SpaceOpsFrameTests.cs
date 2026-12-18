@@ -538,14 +538,22 @@ public class SpaceOpsFrameTests
     public void AllNullEmbeddings_WithoutExplicitDimension_ThrowsRequiresDimension()
     {
         using var frame = EmbeddingFrame(null, null, null);
+        using var good = EmbeddingFrame([0f, 0f], [1f, 0f]);
 
         Assert.That(() => frame.KnnOutlierScores(k: 1),
             Throws.InvalidOperationException.With.Message.Contains("no non-null embedding")
                 .And.Message.Contains("dimension"));
         Assert.That(
-            () => frame.PopulationShiftRbfMmd(frame, permutations: 19),
-            Throws.InvalidOperationException.With.Message.Contains("no non-null embedding")
+            () => frame.PopulationShiftRbfMmd(good, permutations: 19),
+            Throws.InvalidOperationException.With.Message.Contains("population A")
+                .And.Message.Contains("no non-null embedding")
                 .And.Message.Contains("dimension"));
+        Assert.That(
+            () => good.PopulationShiftRbfMmd(frame, permutations: 19),
+            Throws.InvalidOperationException.With.Message.Contains("population B")
+                .And.Message.Contains("Row 0")
+                .And.Message.Contains("null embedding")
+                .And.Message.Contains("nullReplacement"));
     }
 
     [Test]
@@ -813,6 +821,30 @@ public class SpaceOpsFrameTests
 
         Assert.That(calls, Is.EqualTo(new[] { (1, 2), (1, 2) }));
         AssertPopulationShiftMatches(replaced, replacedExpected);
+
+        var aCalls = new List<(int Row, int Dimension)>();
+        var bCalls = new List<(int Row, int Dimension)>();
+        var replacedPerPopulation = nullA.PopulationShiftRbfMmd(
+            nullB,
+            "Embedding",
+            nullReplacementA: (row, dimension) =>
+            {
+                aCalls.Add((row, dimension));
+                return a[1];
+            },
+            nullReplacementB: (row, dimension) =>
+            {
+                bCalls.Add((row, dimension));
+                return b[1];
+            },
+            bandwidth: 1.5,
+            permutations: 39,
+            seed: 42,
+            alpha: 0.05);
+
+        Assert.That(aCalls, Is.EqualTo(new[] { (1, 2) }));
+        Assert.That(bCalls, Is.EqualTo(new[] { (1, 2) }));
+        AssertPopulationShiftMatches(replacedPerPopulation, replacedExpected);
     }
 
     [Test]
@@ -834,6 +866,47 @@ public class SpaceOpsFrameTests
             Throws.ArgumentException.With.Message.Contains("per-population limit is 1"));
         Assert.That(() => frameA.PopulationShiftRbfMmd(null!, permutations: 19),
             Throws.ArgumentNullException.With.Property("ParamName").EqualTo("populationB"));
+    }
+
+    [Test]
+    public void PopulationShiftRbfMmd_Frame_NullPolicyErrors_IdentifyPopulation()
+    {
+        using var goodA = EmbeddingFrame([0f, 0f], [1f, 0f]);
+        using var nullA = EmbeddingFrame([0f, 0f], null, [1f, 0f]);
+        using var goodB = EmbeddingFrame([5f, 5f], [6f, 5f]);
+        using var nullB = EmbeddingFrame([5f, 5f], null, [6f, 5f]);
+
+        Assert.That(() => nullA.PopulationShiftRbfMmd(goodB, permutations: 19),
+            Throws.InvalidOperationException.With.Message.Contains("population A")
+                .And.Message.Contains("Row 1")
+                .And.Message.Contains("column 'Embedding'")
+                .And.Message.Contains("nullReplacement"));
+
+        Assert.That(() => goodA.PopulationShiftRbfMmd(nullB, permutations: 19),
+            Throws.InvalidOperationException.With.Message.Contains("population B")
+                .And.Message.Contains("Row 1")
+                .And.Message.Contains("column 'Embedding'"));
+
+        Assert.That(
+            () => goodA.PopulationShiftRbfMmd(nullB, "Embedding", nullReplacementA: null, nullReplacementB: (_, _) => new float[] { 1f }, permutations: 19),
+            Throws.InvalidOperationException.With.Message.Contains("population B")
+                .And.Message.Contains("row 1")
+                .And.Message.Contains("column 'Embedding'")
+                .And.Message.Contains("length 1")
+                .And.Message.Contains("expected 2"));
+
+        Assert.That(
+            () => nullA.PopulationShiftRbfMmd(goodB, "Embedding", nullReplacementA: (_, _) => null!, nullReplacementB: null, permutations: 19),
+            Throws.InvalidOperationException.With.Message.Contains("population A")
+                .And.Message.Contains("row 1")
+                .And.Message.Contains("column 'Embedding'")
+                .And.Message.Contains("null"));
+
+        using var mismatchedB = EmbeddingFrame([0f, 0f, 0f], [1f, 0f, 0f]);
+        Assert.That(() => goodA.PopulationShiftRbfMmd(mismatchedB, permutations: 19),
+            Throws.InvalidOperationException.With.Message.Contains("population B")
+                .And.Message.Contains("Row 0")
+                .And.Message.Contains("embedding dimension is 2"));
     }
 
     // ── Result frames ──────────────────────────────────────────────

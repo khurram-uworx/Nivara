@@ -21,7 +21,7 @@ public static partial class SpaceOps
         int? dimension = null,
         CancellationToken cancellationToken = default)
     {
-        var data = ReadRowMajor(frame, embeddingColumnName, dimension, nullReplacement, out int rowCount, out int resolvedDimension);
+        var data = ReadRowMajor(frame, embeddingColumnName, dimension, nullReplacement, out int rowCount, out int resolvedDimension, "frame");
         return KnnOutlierScores(data, rowCount, resolvedDimension, k, cancellationToken);
     }
 
@@ -82,7 +82,7 @@ public static partial class SpaceOps
         int? dimension = null,
         CancellationToken cancellationToken = default)
     {
-        var data = ReadRowMajor(frame, embeddingColumnName, dimension, nullReplacement, out int rowCount, out int resolvedDimension);
+        var data = ReadRowMajor(frame, embeddingColumnName, dimension, nullReplacement, out int rowCount, out int resolvedDimension, "frame");
         return LeaveOneOutCentroidDistances(data, rowCount, resolvedDimension, cancellationToken);
     }
 
@@ -149,7 +149,7 @@ public static partial class SpaceOps
         if (candidate.Length == 0)
             throw new ArgumentException("Candidate vector must be non-empty.", nameof(candidate));
 
-        var data = ReadRowMajor(members, embeddingColumnName, candidate.Length, nullReplacement, out int memberCount, out int dimension);
+        var data = ReadRowMajor(members, embeddingColumnName, candidate.Length, nullReplacement, out int memberCount, out int dimension, "members");
         return MembershipByKnnDistance(candidate, data, memberCount, dimension, k, quantile, cancellationToken);
     }
 
@@ -215,7 +215,7 @@ public static partial class SpaceOps
             throw new ArgumentException("Query vector must be non-empty.", nameof(query));
 
         var labels = ReadLabels(references, labelColumnName, out int[] labelIndices);
-        var data = ReadRowMajor(references, embeddingColumnName, query.Length, nullReplacement, out int referenceCount, out int resolvedDimension);
+        var data = ReadRowMajor(references, embeddingColumnName, query.Length, nullReplacement, out int referenceCount, out int resolvedDimension, "references");
         return NearestReference(query, labelIndices, data, referenceCount, resolvedDimension, labels, distance);
     }
 
@@ -265,7 +265,7 @@ public static partial class SpaceOps
     /// <param name="seed">Seed for the deterministic permutation stream.</param>
     /// <param name="alpha">Significance threshold in (0, 1).</param>
     /// <param name="limits">Optional row limits; defaults to 512 per population / 1024 combined.</param>
-    /// <param name="nullReplacement">Supplies a vector for each null embedding row. Required when either column contains nulls.</param>
+    /// <param name="nullReplacement">Supplies a vector for each null embedding row in either population. Required when either column contains nulls.</param>
     /// <param name="dimension">Embedding dimension. Inferred from the first non-null vector when omitted.</param>
     /// <param name="cancellationToken">Cancels kernel construction or permutation evaluation.</param>
     /// <returns>The shift decision, p-value, effect size, and test description.</returns>
@@ -281,28 +281,63 @@ public static partial class SpaceOps
         NullEmbeddingReplacement? nullReplacement = null,
         int? dimension = null,
         CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(populationB);
-        if (populationA.RowCount < 2)
-            throw new ArgumentException("Population shift needs at least two rows in population A.", nameof(populationA));
-        if (populationB.RowCount < 2)
-            throw new ArgumentException("Population shift needs at least two rows in population B.", nameof(populationB));
-
-        var dataA = ReadRowMajor(populationA, embeddingColumnName, dimension, nullReplacement, out int rowCountA, out int resolvedDimension);
-        var dataB = ReadRowMajor(populationB, embeddingColumnName, resolvedDimension, nullReplacement, out int rowCountB, out _);
-        return PopulationShiftRbfMmd(
-            dataA,
-            rowCountA,
-            dataB,
-            rowCountB,
-            resolvedDimension,
+        => PopulationShiftRbfMmdCore(
+            populationA,
+            populationB,
+            embeddingColumnName,
             bandwidth,
             permutations,
             seed,
             alpha,
             limits,
+            nullReplacement,
+            nullReplacement,
+            dimension,
             cancellationToken);
-    }
+
+    /// <summary>
+    /// Permutation-calibrated RBF MMD test between two frames' embedding columns. The p-value
+    /// is not <c>P(shifted)</c>. Geometric; not a posterior.
+    /// </summary>
+    /// <param name="populationA">Frame holding the first population's <c>float[]</c> embedding column.</param>
+    /// <param name="populationB">Frame holding the second population's <c>float[]</c> embedding column.</param>
+    /// <param name="embeddingColumnName">Name of the column holding the vectors in both frames.</param>
+    /// <param name="nullReplacementA">Supplies a vector for each null embedding row in <paramref name="populationA"/>. Required when population A contains nulls.</param>
+    /// <param name="nullReplacementB">Supplies a vector for each null embedding row in <paramref name="populationB"/>. Required when population B contains nulls.</param>
+    /// <param name="bandwidth">Positive finite RBF bandwidth.</param>
+    /// <param name="permutations">Number of permutations; at least 19.</param>
+    /// <param name="seed">Seed for the deterministic permutation stream.</param>
+    /// <param name="alpha">Significance threshold in (0, 1).</param>
+    /// <param name="limits">Optional row limits; defaults to 512 per population / 1024 combined.</param>
+    /// <param name="dimension">Embedding dimension. Inferred from the first non-null vector when omitted.</param>
+    /// <param name="cancellationToken">Cancels kernel construction or permutation evaluation.</param>
+    /// <returns>The shift decision, p-value, effect size, and test description.</returns>
+    public static PopulationShiftResult PopulationShiftRbfMmd(
+        this NivaraFrame populationA,
+        NivaraFrame populationB,
+        string embeddingColumnName,
+        NullEmbeddingReplacement? nullReplacementA,
+        NullEmbeddingReplacement? nullReplacementB,
+        double bandwidth = 1.0,
+        int permutations = 199,
+        int seed = 42,
+        double alpha = 0.05,
+        PopulationShiftLimits? limits = null,
+        int? dimension = null,
+        CancellationToken cancellationToken = default)
+        => PopulationShiftRbfMmdCore(
+            populationA,
+            populationB,
+            embeddingColumnName,
+            bandwidth,
+            permutations,
+            seed,
+            alpha,
+            limits,
+            nullReplacementA,
+            nullReplacementB,
+            dimension,
+            cancellationToken);
 
     /// <summary>
     /// Permutation-calibrated RBF MMD test between two frames' embedding columns and returns a
@@ -316,7 +351,7 @@ public static partial class SpaceOps
     /// <param name="seed">Seed for the deterministic permutation stream.</param>
     /// <param name="alpha">Significance threshold in (0, 1).</param>
     /// <param name="limits">Optional row limits; defaults to 512 per population / 1024 combined.</param>
-    /// <param name="nullReplacement">Supplies a vector for each null embedding row. Required when either column contains nulls.</param>
+    /// <param name="nullReplacement">Supplies a vector for each null embedding row in either population. Required when either column contains nulls.</param>
     /// <param name="dimension">Embedding dimension. Inferred from the first non-null vector when omitted.</param>
     /// <param name="cancellationToken">Cancels kernel construction or permutation evaluation.</param>
     /// <returns>A one-row frame with the population-shift result columns.</returns>
@@ -332,20 +367,101 @@ public static partial class SpaceOps
         NullEmbeddingReplacement? nullReplacement = null,
         int? dimension = null,
         CancellationToken cancellationToken = default)
+        => PopulationShiftFrameCore(
+            populationA.PopulationShiftRbfMmd(
+                populationB,
+                embeddingColumnName,
+                bandwidth,
+                permutations,
+                seed,
+                alpha,
+                limits,
+                nullReplacement,
+                dimension,
+                cancellationToken));
+
+    /// <summary>
+    /// Permutation-calibrated RBF MMD test between two frames' embedding columns and returns a
+    /// one-row result frame. The p-value is not <c>P(shifted)</c>. Geometric; not a posterior.
+    /// </summary>
+    /// <param name="populationA">Frame holding the first population's <c>float[]</c> embedding column.</param>
+    /// <param name="populationB">Frame holding the second population's <c>float[]</c> embedding column.</param>
+    /// <param name="embeddingColumnName">Name of the column holding the vectors in both frames.</param>
+    /// <param name="nullReplacementA">Supplies a vector for each null embedding row in <paramref name="populationA"/>. Required when population A contains nulls.</param>
+    /// <param name="nullReplacementB">Supplies a vector for each null embedding row in <paramref name="populationB"/>. Required when population B contains nulls.</param>
+    /// <param name="bandwidth">Positive finite RBF bandwidth.</param>
+    /// <param name="permutations">Number of permutations; at least 19.</param>
+    /// <param name="seed">Seed for the deterministic permutation stream.</param>
+    /// <param name="alpha">Significance threshold in (0, 1).</param>
+    /// <param name="limits">Optional row limits; defaults to 512 per population / 1024 combined.</param>
+    /// <param name="dimension">Embedding dimension. Inferred from the first non-null vector when omitted.</param>
+    /// <param name="cancellationToken">Cancels kernel construction or permutation evaluation.</param>
+    /// <returns>A one-row frame with the population-shift result columns.</returns>
+    public static NivaraFrame PopulationShiftFrame(
+        this NivaraFrame populationA,
+        NivaraFrame populationB,
+        string embeddingColumnName,
+        NullEmbeddingReplacement? nullReplacementA,
+        NullEmbeddingReplacement? nullReplacementB,
+        double bandwidth = 1.0,
+        int permutations = 199,
+        int seed = 42,
+        double alpha = 0.05,
+        PopulationShiftLimits? limits = null,
+        int? dimension = null,
+        CancellationToken cancellationToken = default)
+        => PopulationShiftFrameCore(
+            populationA.PopulationShiftRbfMmd(
+                populationB,
+                embeddingColumnName,
+                nullReplacementA,
+                nullReplacementB,
+                bandwidth,
+                permutations,
+                seed,
+                alpha,
+                limits,
+                dimension,
+                cancellationToken));
+
+    static PopulationShiftResult PopulationShiftRbfMmdCore(
+        NivaraFrame populationA,
+        NivaraFrame populationB,
+        string embeddingColumnName,
+        double bandwidth,
+        int permutations,
+        int seed,
+        double alpha,
+        PopulationShiftLimits? limits,
+        NullEmbeddingReplacement? nullReplacementA,
+        NullEmbeddingReplacement? nullReplacementB,
+        int? dimension,
+        CancellationToken cancellationToken)
     {
-        var result = populationA.PopulationShiftRbfMmd(
-            populationB,
-            embeddingColumnName,
+        ArgumentNullException.ThrowIfNull(populationB);
+        if (populationA.RowCount < 2)
+            throw new ArgumentException("Population shift needs at least two rows in population A.", nameof(populationA));
+        if (populationB.RowCount < 2)
+            throw new ArgumentException("Population shift needs at least two rows in population B.", nameof(populationB));
+
+        var dataA = ReadRowMajor(populationA, embeddingColumnName, dimension, nullReplacementA, out int rowCountA, out int resolvedDimension, "population A");
+        var dataB = ReadRowMajor(populationB, embeddingColumnName, resolvedDimension, nullReplacementB, out int rowCountB, out _, "population B");
+        return PopulationShiftRbfMmd(
+            dataA,
+            rowCountA,
+            dataB,
+            rowCountB,
+            resolvedDimension,
             bandwidth,
             permutations,
             seed,
             alpha,
             limits,
-            nullReplacement,
-            dimension,
             cancellationToken);
+    }
 
-        return NivaraFrame.Create(
+    static NivaraFrame PopulationShiftFrameCore(PopulationShiftResult result)
+        => NivaraFrame.Create(
             ("Shifted", (IColumn)NivaraColumn.Create(new[] { result.Shifted })),
             ("PValue", (IColumn)NivaraColumn.Create(new[] { result.PValue })),
             ("EffectSize", (IColumn)NivaraColumn.Create(new[] { result.EffectSize })),
@@ -353,7 +469,6 @@ public static partial class SpaceOps
             ("Bandwidth", (IColumn)NivaraColumn.Create(new[] { result.Bandwidth })),
             ("Alpha", (IColumn)NivaraColumn.Create(new[] { result.Alpha })),
             ("Test", (IColumn)NivaraColumn.Create(new[] { result.Test })));
-    }
 
     static float[] ReadRowMajor(
         NivaraFrame frame,
@@ -361,19 +476,20 @@ public static partial class SpaceOps
         int? dimension,
         NullEmbeddingReplacement? nullReplacement,
         out int rowCount,
-        out int resolvedDimension)
+        out int resolvedDimension,
+        string populationLabel)
     {
         ArgumentNullException.ThrowIfNull(frame);
         ArgumentException.ThrowIfNullOrWhiteSpace(embeddingColumnName);
 
         var column = frame.GetColumn<float[]>(embeddingColumnName);
         rowCount = column.Length;
-        resolvedDimension = ResolveEmbeddingDimension(column, dimension, embeddingColumnName);
+        resolvedDimension = ResolveEmbeddingDimension(column, dimension, embeddingColumnName, populationLabel);
 
         long cells = (long)rowCount * resolvedDimension;
         if (cells > Array.MaxLength)
             throw new ArgumentException(
-                $"Column '{embeddingColumnName}' has {cells} cells, exceeding the array limit.",
+                $"Column '{embeddingColumnName}' in {populationLabel} has {cells} cells, exceeding the array limit.",
                 nameof(frame));
 
         var data = new float[(int)cells];
@@ -384,13 +500,13 @@ public static partial class SpaceOps
             {
                 if (nullReplacement is null)
                     throw new InvalidOperationException(
-                        $"Row {row} of column '{embeddingColumnName}' holds a null embedding. Supply a "
+                        $"Row {row} of column '{embeddingColumnName}' in {populationLabel} holds a null embedding. Supply a "
                         + $"'{nameof(nullReplacement)}' policy, or filter the row out of the frame before calling SpaceOps.");
 
                 var replacement = nullReplacement(row, resolvedDimension);
                 if (replacement is null || replacement.Length != resolvedDimension)
                     throw new InvalidOperationException(
-                        $"The '{nameof(nullReplacement)}' supplied for row {row} returned a vector of length "
+                        $"The '{nameof(nullReplacement)}' supplied for row {row} of column '{embeddingColumnName}' in {populationLabel} returned a vector of length "
                         + $"{replacement?.Length.ToString() ?? "null"}, expected {resolvedDimension}.");
 
                 replacement.AsSpan().CopyTo(data.AsSpan(offset, resolvedDimension));
@@ -400,7 +516,7 @@ public static partial class SpaceOps
             var vector = column[row];
             if (vector.Length != resolvedDimension)
                 throw new InvalidOperationException(
-                    $"Row {row} of column '{embeddingColumnName}' has {vector.Length} dimensions, "
+                    $"Row {row} of column '{embeddingColumnName}' in {populationLabel} has {vector.Length} dimensions, "
                     + $"but the embedding dimension is {resolvedDimension}. Embeddings in one column must share a dimension.");
 
             vector.AsSpan().CopyTo(data.AsSpan(offset, resolvedDimension));
@@ -409,7 +525,7 @@ public static partial class SpaceOps
         return data;
     }
 
-    static int ResolveEmbeddingDimension(NivaraColumn<float[]> column, int? dimension, string embeddingColumnName)
+    static int ResolveEmbeddingDimension(NivaraColumn<float[]> column, int? dimension, string embeddingColumnName, string populationLabel)
     {
         if (dimension is { } explicitDimension)
         {
@@ -430,14 +546,14 @@ public static partial class SpaceOps
             var vector = column[row];
             if (vector.Length == 0)
                 throw new InvalidOperationException(
-                    $"Row {row} of column '{embeddingColumnName}' holds an empty embedding, so the dimension cannot be inferred. "
+                    $"Row {row} of column '{embeddingColumnName}' in {populationLabel} holds an empty embedding, so the dimension cannot be inferred. "
                     + "Pass 'dimension' explicitly.");
 
             return vector.Length;
         }
 
         throw new InvalidOperationException(
-            $"Column '{embeddingColumnName}' holds no non-null embedding, so the dimension cannot be inferred. "
+            $"Column '{embeddingColumnName}' in {populationLabel} holds no non-null embedding, so the dimension cannot be inferred. "
             + "Pass 'dimension' explicitly.");
     }
 
