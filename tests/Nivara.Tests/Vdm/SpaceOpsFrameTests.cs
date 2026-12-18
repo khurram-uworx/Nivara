@@ -914,17 +914,18 @@ public class SpaceOpsFrameTests
         using var frame = EmbeddingFrameWithMeta(vectors[0], vectors[1], vectors[2], vectors[3]);
         using var scores = frame.LeaveOneOutCentroidDistancesFrame();
 
+        // Leave-one-out centroid distances for this set are [8/9, 40/9, 40/9, 8/9].
         using var filtered = scores.AsQueryFrame()
             .Where(ColumnExpressions.Col("CentroidDistance") > 1.0)
             .Collect();
         Assert.That(filtered.GetColumn<int>("Row").ToArray(), Is.EqualTo(new[] { 1, 2 }));
-        AssertDoublesMatch(filtered.GetColumn<double>("CentroidDistance").ToArray(), new[] { 8d, 8d });
+        AssertDoublesMatch(filtered.GetColumn<double>("CentroidDistance").ToArray(), new[] { 40d / 9d, 40d / 9d });
 
         using var sorted = scores.AsQueryFrame()
             .Sort("CentroidDistance", SortDirection.Descending)
             .Collect();
         Assert.That(sorted.GetColumn<int>("Row").ToArray(), Is.EqualTo(new[] { 1, 2, 0, 3 }));
-        AssertDoublesMatch(sorted.GetColumn<double>("CentroidDistance").ToArray(), new[] { 8d, 8d, 8d / 9d, 8d / 9d });
+        AssertDoublesMatch(sorted.GetColumn<double>("CentroidDistance").ToArray(), new[] { 40d / 9d, 40d / 9d, 8d / 9d, 8d / 9d });
 
         using var labels = NivaraFrame.Create(
             ("Row", (IColumn)NivaraColumn.Create(new[] { 0, 1, 2, 3 })),
@@ -935,7 +936,7 @@ public class SpaceOpsFrameTests
         Assert.That(
             joinedSorted.GetColumn<string>("Label").ToArray(),
             Is.EqualTo(new[] { "origin-a", "right", "up", "origin-b" }));
-        AssertDoublesMatch(joinedSorted.GetColumn<double>("CentroidDistance").ToArray(), new[] { 8d / 9d, 8d, 8d, 8d / 9d });
+        AssertDoublesMatch(joinedSorted.GetColumn<double>("CentroidDistance").ToArray(), new[] { 8d / 9d, 40d / 9d, 40d / 9d, 8d / 9d });
     }
 
     [Test]
