@@ -117,6 +117,17 @@ public class SpaceOpsFrameTests
     }
 
     [Test]
+    public void LeaveOneOutCentroidDistances_Flat_CanceledToken_ThrowsOperationCanceled()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        Assert.That(
+            () => SpaceOps.LeaveOneOutCentroidDistances(Flatten([0f, 0f], [1f, 0f], [0f, 1f]), 3, 2, cts.Token),
+            Throws.TypeOf<OperationCanceledException>());
+    }
+
+    [Test]
     public void KnnOutlierScores_Flat_MatchListOverloadExactly()
     {
         float[][] vectors = [[0f], [1f], [2f], [10f], [0f]];
@@ -465,6 +476,8 @@ public class SpaceOpsFrameTests
                 [1f, 0f],
                 k: 1,
                 cancellationToken: canceled.Token),
+            Throws.TypeOf<OperationCanceledException>());
+        Assert.That(() => frame.LeaveOneOutCentroidDistances(cancellationToken: canceled.Token),
             Throws.TypeOf<OperationCanceledException>());
     }
 

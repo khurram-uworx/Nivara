@@ -73,15 +73,17 @@ public static partial class SpaceOps
     /// <param name="embeddingColumnName">Name of the column holding the vectors.</param>
     /// <param name="nullReplacement">Supplies a vector for each null embedding row. Required when the column contains nulls.</param>
     /// <param name="dimension">Embedding dimension. Inferred from the first non-null vector when omitted.</param>
+    /// <param name="cancellationToken">Cancels the computation.</param>
     /// <returns>One squared distance per input row.</returns>
     public static IReadOnlyList<double> LeaveOneOutCentroidDistances(
         this NivaraFrame frame,
         string embeddingColumnName = "Embedding",
         NullEmbeddingReplacement? nullReplacement = null,
-        int? dimension = null)
+        int? dimension = null,
+        CancellationToken cancellationToken = default)
     {
         var data = ReadRowMajor(frame, embeddingColumnName, dimension, nullReplacement, out int rowCount, out int resolvedDimension);
-        return LeaveOneOutCentroidDistances(data, rowCount, resolvedDimension);
+        return LeaveOneOutCentroidDistances(data, rowCount, resolvedDimension, cancellationToken);
     }
 
     /// <summary>
@@ -94,6 +96,7 @@ public static partial class SpaceOps
     /// <param name="rowIndexColumnName">Name of the produced zero-based row-index column.</param>
     /// <param name="nullReplacement">Supplies a vector for each null embedding row. Required when the column contains nulls.</param>
     /// <param name="dimension">Embedding dimension. Inferred from the first non-null vector when omitted.</param>
+    /// <param name="cancellationToken">Cancels the computation.</param>
     /// <returns>A frame with one row per input row and the row index and distance columns.</returns>
     public static NivaraFrame LeaveOneOutCentroidDistancesFrame(
         this NivaraFrame frame,
@@ -101,12 +104,13 @@ public static partial class SpaceOps
         string scoreColumnName = "CentroidDistance",
         string rowIndexColumnName = "Row",
         NullEmbeddingReplacement? nullReplacement = null,
-        int? dimension = null)
+        int? dimension = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(scoreColumnName);
         ArgumentException.ThrowIfNullOrWhiteSpace(rowIndexColumnName);
 
-        var scores = frame.LeaveOneOutCentroidDistances(embeddingColumnName, nullReplacement, dimension);
+        var scores = frame.LeaveOneOutCentroidDistances(embeddingColumnName, nullReplacement, dimension, cancellationToken);
         var scoreValues = new double[scores.Count];
         for (int i = 0; i < scoreValues.Length; i++)
             scoreValues[i] = scores[i];

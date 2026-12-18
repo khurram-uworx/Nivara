@@ -83,9 +83,11 @@ public static partial class SpaceOps
     /// other rows (leave-one-out). Geometric; not a posterior.
     /// </summary>
     /// <param name="vectors">At least two finite, non-empty vectors of equal dimension.</param>
+    /// <param name="cancellationToken">Cancels the computation.</param>
     /// <returns>One squared distance per input row.</returns>
     public static IReadOnlyList<double> LeaveOneOutCentroidDistances(
-        IReadOnlyList<ReadOnlyMemory<float>> vectors)
+        IReadOnlyList<ReadOnlyMemory<float>> vectors,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(vectors);
         if (vectors.Count < 2)
@@ -96,7 +98,7 @@ public static partial class SpaceOps
             throw new ArgumentException("Vectors must be non-empty.", nameof(vectors));
 
         var data = CopyRowMajor(vectors, dimensions, nameof(vectors), "Vector", "expected");
-        return LeaveOneOutCentroidDistancesCore(data, vectors.Count, dimensions);
+        return LeaveOneOutCentroidDistancesCore(data, vectors.Count, dimensions, cancellationToken);
     }
 
     /// <summary>
@@ -106,11 +108,13 @@ public static partial class SpaceOps
     /// <param name="rowMajorVectors">Flat row-major vectors, <paramref name="rowCount"/> rows of <paramref name="dimension"/> values.</param>
     /// <param name="rowCount">Number of rows; must be at least two.</param>
     /// <param name="dimension">Vector dimension; must be positive.</param>
+    /// <param name="cancellationToken">Cancels the computation.</param>
     /// <returns>One squared distance per input row.</returns>
     public static IReadOnlyList<double> LeaveOneOutCentroidDistances(
         ReadOnlySpan<float> rowMajorVectors,
         int rowCount,
-        int dimension)
+        int dimension,
+        CancellationToken cancellationToken = default)
     {
         if (rowCount < 2)
             throw new ArgumentException("Leave-one-out distances need at least two rows.", nameof(rowCount));
@@ -119,7 +123,7 @@ public static partial class SpaceOps
 
         ValidateRowMajorShape(rowMajorVectors, rowCount, dimension, nameof(rowMajorVectors));
         var data = CopyRowMajor(rowMajorVectors, rowCount, dimension, nameof(rowMajorVectors));
-        return LeaveOneOutCentroidDistancesCore(data, rowCount, dimension);
+        return LeaveOneOutCentroidDistancesCore(data, rowCount, dimension, cancellationToken);
     }
 
     static NearestReferenceResult NearestReferenceCore(
@@ -196,11 +200,13 @@ public static partial class SpaceOps
     static IReadOnlyList<double> LeaveOneOutCentroidDistancesCore(
         ReadOnlySpan<double> rowMajor,
         int rowCount,
-        int dimension)
+        int dimension,
+        CancellationToken cancellationToken)
     {
         var total = new double[dimension];
         for (int i = 0; i < rowCount; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             int offset = i * dimension;
             for (int d = 0; d < dimension; d++)
                 total[d] += rowMajor[offset + d];
@@ -210,6 +216,7 @@ public static partial class SpaceOps
         double denominator = rowCount - 1;
         for (int i = 0; i < rowCount; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             int offset = i * dimension;
             double sum = 0d;
             for (int d = 0; d < dimension; d++)
