@@ -539,13 +539,13 @@ public static class SmollmMode
         {
             var floatTensors = ToFloatTensorDict(bf16Tensors);
             session = new SilkSmolLMSession(ToSilkConfig(config), floatTensors,
-                enableQueueProfiling: false, quantization, flashDecodeMode, options.FlashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
+                enableQueueProfiling: false, quantization, flashDecodeMode, options.FlashDecodeKvChunkSize);
         }
         else
         {
             // native/bf16: keep BF16 weights on device (F32 compute) — canonical contract.
             session = new SilkSmolLMSession(ToSilkConfig(config), bf16Tensors,
-                enableQueueProfiling: false, quantization, flashDecodeMode, options.FlashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
+                enableQueueProfiling: false, quantization, flashDecodeMode, options.FlashDecodeKvChunkSize);
         }
         if (quantization != SilkWeightQuantization.None)
             Console.WriteLine($"  Quantization: {QuantizationKnob.ToCliValue(quantization)}");

@@ -706,7 +706,7 @@ public static class QwenMode
             }
 
             session = new SilkQwenSession(silkConfig, sessionTensors,
-                enableQueueProfiling: false, quantization, flashDecodeMode, options.FlashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
+                enableQueueProfiling: false, quantization, flashDecodeMode, options.FlashDecodeKvChunkSize);
         }
         else
         {
@@ -725,7 +725,7 @@ public static class QwenMode
             }
 
             session = new SilkQwenSession(silkConfig, sessionTensors,
-                enableQueueProfiling: false, quantization, flashDecodeMode, options.FlashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
+                enableQueueProfiling: false, quantization, flashDecodeMode, options.FlashDecodeKvChunkSize);
         }
 
         if (quantization != SilkWeightQuantization.None)

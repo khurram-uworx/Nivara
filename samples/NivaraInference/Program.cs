@@ -4318,12 +4318,12 @@ class Program
         if (bf16)
         {
             var tensors = Qwen.SynthesizeTensors<System.Numerics.BFloat16>(config);
-            session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
+            session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         }
         else
         {
             var tensors = Qwen.SynthesizeTensors(config);
-            session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
+            session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         }
         buildSw.Stop();
         using (session)
@@ -4408,12 +4408,12 @@ class Program
         if (bf16)
         {
             var tensors = Qwen.SynthesizeTensors<System.Numerics.BFloat16>(config);
-            session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
+            session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         }
         else
         {
             var tensors = Qwen.SynthesizeTensors(config);
-            session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
+            session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         }
         buildSw.Stop();
 
@@ -4517,7 +4517,7 @@ class Program
         }
 
         var buildSw = Stopwatch.StartNew();
-        using var session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
+        using var session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
@@ -4552,7 +4552,7 @@ class Program
         }
 
         var buildSw = Stopwatch.StartNew();
-        using var session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
+        using var session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
@@ -4654,7 +4654,7 @@ class Program
         }
 
         var buildSw = Stopwatch.StartNew();
-        using var session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
+        using var session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
@@ -4711,7 +4711,7 @@ class Program
         }
 
         var buildSw = Stopwatch.StartNew();
-        using var session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize, honorEnvQuantizationFallback: false);
+        using var session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");

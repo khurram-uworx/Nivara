@@ -1326,7 +1326,7 @@ Nivara.Silk.SilkLlamaLoRATrainer.Options.Alpha.get -> float
 Nivara.Silk.SilkLlamaLoRATrainer.Options.Alpha.init -> void
 Nivara.Silk.SilkLlamaLoRATrainer.Options.ChunkVocab.get -> int
 Nivara.Silk.SilkLlamaLoRATrainer.Options.ChunkVocab.init -> void
-Nivara.Silk.SilkLlamaLoRATrainer.Options.Deconstruct(out int VocabSize, out int HiddenDim, out int IntermediateDim, out int NumLayers, out int NumHeads, out int NumKvHeads, out int MaxSeqLen, out float RmsNormEps, out float RopeTheta, out int Rank, out float Alpha, out Nivara.Silk.SilkLlamaLoRATarget Targets, out int ChunkVocab, out Nivara.Silk.SilkWeightQuantization Quantization, out bool HonorEnvQuantizationFallback) -> void
+Nivara.Silk.SilkLlamaLoRATrainer.Options.Deconstruct(out int VocabSize, out int HiddenDim, out int IntermediateDim, out int NumLayers, out int NumHeads, out int NumKvHeads, out int MaxSeqLen, out float RmsNormEps, out float RopeTheta, out int Rank, out float Alpha, out Nivara.Silk.SilkLlamaLoRATarget Targets, out int ChunkVocab, out Nivara.Silk.SilkWeightQuantization Quantization) -> void
 Nivara.Silk.SilkLlamaLoRATrainer.Options.Equals(Nivara.Silk.SilkLlamaLoRATrainer.Options? other) -> bool
 Nivara.Silk.SilkLlamaLoRATrainer.Options.HiddenDim.get -> int
 Nivara.Silk.SilkLlamaLoRATrainer.Options.HiddenDim.init -> void
@@ -1340,11 +1340,9 @@ Nivara.Silk.SilkLlamaLoRATrainer.Options.NumKvHeads.get -> int
 Nivara.Silk.SilkLlamaLoRATrainer.Options.NumKvHeads.init -> void
 Nivara.Silk.SilkLlamaLoRATrainer.Options.NumLayers.get -> int
 Nivara.Silk.SilkLlamaLoRATrainer.Options.NumLayers.init -> void
-Nivara.Silk.SilkLlamaLoRATrainer.Options.Options(int VocabSize, int HiddenDim, int IntermediateDim, int NumLayers, int NumHeads, int NumKvHeads, int MaxSeqLen, float RmsNormEps = 1E-06, float RopeTheta = 10000, int Rank = 8, float Alpha = 16, Nivara.Silk.SilkLlamaLoRATarget Targets = Nivara.Silk.SilkLlamaLoRATarget.Q | Nivara.Silk.SilkLlamaLoRATarget.V, int ChunkVocab = 8192, Nivara.Silk.SilkWeightQuantization Quantization = Nivara.Silk.SilkWeightQuantization.None, bool HonorEnvQuantizationFallback = true) -> void
+Nivara.Silk.SilkLlamaLoRATrainer.Options.Options(int VocabSize, int HiddenDim, int IntermediateDim, int NumLayers, int NumHeads, int NumKvHeads, int MaxSeqLen, float RmsNormEps = 1E-06, float RopeTheta = 10000, int Rank = 8, float Alpha = 16, Nivara.Silk.SilkLlamaLoRATarget Targets = Nivara.Silk.SilkLlamaLoRATarget.Q | Nivara.Silk.SilkLlamaLoRATarget.V, int ChunkVocab = 8192, Nivara.Silk.SilkWeightQuantization Quantization = Nivara.Silk.SilkWeightQuantization.None) -> void
 Nivara.Silk.SilkLlamaLoRATrainer.Options.Quantization.get -> Nivara.Silk.SilkWeightQuantization
 Nivara.Silk.SilkLlamaLoRATrainer.Options.Quantization.init -> void
-Nivara.Silk.SilkLlamaLoRATrainer.Options.HonorEnvQuantizationFallback.get -> bool
-Nivara.Silk.SilkLlamaLoRATrainer.Options.HonorEnvQuantizationFallback.init -> void
 Nivara.Silk.SilkLlamaLoRATrainer.Options.Rank.get -> int
 Nivara.Silk.SilkLlamaLoRATrainer.Options.Rank.init -> void
 Nivara.Silk.SilkLlamaLoRATrainer.Options.RmsNormEps.get -> float
@@ -1540,9 +1538,9 @@ Nivara.Silk.SilkQwenSession.QueueProfilingEnabled.get -> bool
 Nivara.Silk.SilkQwenSession.ResetCache() -> void
 Nivara.Silk.SilkQwenSession.ResetDecodeProfile() -> void
 Nivara.Silk.SilkQwenSession.SilkQwenSession(Nivara.Silk.QwenSilkConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling = false, Nivara.Silk.SilkWeightQuantization quantization = Nivara.Silk.SilkWeightQuantization.None) -> void
-Nivara.Silk.SilkQwenSession.SilkQwenSession(Nivara.Silk.QwenSilkConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling, Nivara.Silk.SilkWeightQuantization quantization, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256, bool honorEnvQuantizationFallback = true) -> void
+Nivara.Silk.SilkQwenSession.SilkQwenSession(Nivara.Silk.QwenSilkConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling, Nivara.Silk.SilkWeightQuantization quantization, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256) -> void
 Nivara.Silk.SilkQwenSession.SilkQwenSession(Nivara.Silk.QwenSilkConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling = false, Nivara.Silk.SilkWeightQuantization quantization = Nivara.Silk.SilkWeightQuantization.None) -> void
-Nivara.Silk.SilkQwenSession.SilkQwenSession(Nivara.Silk.QwenSilkConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling, Nivara.Silk.SilkWeightQuantization quantization, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256, bool honorEnvQuantizationFallback = true) -> void
+Nivara.Silk.SilkQwenSession.SilkQwenSession(Nivara.Silk.QwenSilkConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling, Nivara.Silk.SilkWeightQuantization quantization, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256) -> void
 Nivara.Silk.SilkResNet18GpuRunner
 Nivara.Silk.SilkResNet18GpuRunner.Dispose() -> void
 Nivara.Silk.SilkResNet18GpuRunner.Forward(float[]! inputNchw) -> float[]!
@@ -1708,9 +1706,9 @@ Nivara.Silk.SilkSmolLMSession.QueueProfilingEnabled.get -> bool
 Nivara.Silk.SilkSmolLMSession.ResetCache() -> void
 Nivara.Silk.SilkSmolLMSession.ResetDecodeProfile() -> void
 Nivara.Silk.SilkSmolLMSession.SilkSmolLMSession(Nivara.Silk.SmolLMConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling = false, Nivara.Silk.SilkWeightQuantization quantization = Nivara.Silk.SilkWeightQuantization.None) -> void
-Nivara.Silk.SilkSmolLMSession.SilkSmolLMSession(Nivara.Silk.SmolLMConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling, Nivara.Silk.SilkWeightQuantization quantization, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256, bool honorEnvQuantizationFallback = true) -> void
+Nivara.Silk.SilkSmolLMSession.SilkSmolLMSession(Nivara.Silk.SmolLMConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling, Nivara.Silk.SilkWeightQuantization quantization, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256) -> void
 Nivara.Silk.SilkSmolLMSession.SilkSmolLMSession(Nivara.Silk.SmolLMConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling = false, Nivara.Silk.SilkWeightQuantization quantization = Nivara.Silk.SilkWeightQuantization.None) -> void
-Nivara.Silk.SilkSmolLMSession.SilkSmolLMSession(Nivara.Silk.SmolLMConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling, Nivara.Silk.SilkWeightQuantization quantization, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256, bool honorEnvQuantizationFallback = true) -> void
+Nivara.Silk.SilkSmolLMSession.SilkSmolLMSession(Nivara.Silk.SmolLMConfig! config, System.Collections.Generic.Dictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, bool enableQueueProfiling, Nivara.Silk.SilkWeightQuantization quantization, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256) -> void
 Nivara.Silk.SilkTinyShakespeareSession
 Nivara.Silk.SilkTinyShakespeareSession.CachedLength.get -> int
 Nivara.Silk.SilkTinyShakespeareSession.DeviceDescription.get -> string!

@@ -31,15 +31,8 @@ public sealed class SilkSmolLMSession : IDisposable
     /// <param name="quantization">The quantization.</param>
     /// <param name="flashDecodeMode">Flash-decode mode.</param>
     /// <param name="flashDecodeKvChunkSize">Flash-decode kv chunk size.</param>
-    /// <param name="honorEnvQuantizationFallback">When true (default), NIVARA_QUANT_INT8=1|true promotes None to Int8Block32 for backward compat. Samples that already resolved quantization should pass false.</param>
-    public SilkSmolLMSession(SmolLMConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, bool enableQueueProfiling, SilkWeightQuantization quantization, SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256, bool honorEnvQuantizationFallback = true)
+    public SilkSmolLMSession(SmolLMConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, bool enableQueueProfiling, SilkWeightQuantization quantization, SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256)
     {
-        if (honorEnvQuantizationFallback && quantization == SilkWeightQuantization.None)
-        {
-            string? env = Environment.GetEnvironmentVariable("NIVARA_QUANT_INT8");
-            if (env is not null && (env == "1" || env.Equals("true", StringComparison.OrdinalIgnoreCase)))
-                quantization = SilkWeightQuantization.Int8Block32;
-        }
         runtime = new SilkRuntime(enableQueueProfiling: enableQueueProfiling);
         try { runner = new SilkSmolLMGpuRunner(runtime, config, tensors, quantization, flashDecodeMode, flashDecodeKvChunkSize); }
         catch { runtime.Dispose(); throw; }
@@ -66,15 +59,8 @@ public sealed class SilkSmolLMSession : IDisposable
     /// <param name="quantization">The quantization.</param>
     /// <param name="flashDecodeMode">Flash-decode mode.</param>
     /// <param name="flashDecodeKvChunkSize">Flash-decode kv chunk size.</param>
-    /// <param name="honorEnvQuantizationFallback">When true (default), NIVARA_QUANT_INT8=1|true promotes None to Int8Block32 for backward compat. Samples that already resolved quantization should pass false.</param>
-    public SilkSmolLMSession(SmolLMConfig config, Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, bool enableQueueProfiling, SilkWeightQuantization quantization, SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256, bool honorEnvQuantizationFallback = true)
+    public SilkSmolLMSession(SmolLMConfig config, Dictionary<string, (BFloat16[] Data, int[] Shape)> tensors, bool enableQueueProfiling, SilkWeightQuantization quantization, SilkFlashDecodeMode flashDecodeMode, int flashDecodeKvChunkSize = 256)
     {
-        if (honorEnvQuantizationFallback && quantization == SilkWeightQuantization.None)
-        {
-            string? env = Environment.GetEnvironmentVariable("NIVARA_QUANT_INT8");
-            if (env is not null && (env == "1" || env.Equals("true", StringComparison.OrdinalIgnoreCase)))
-                quantization = SilkWeightQuantization.Int8Block32;
-        }
         runtime = new SilkRuntime(enableQueueProfiling: enableQueueProfiling);
         try
         {

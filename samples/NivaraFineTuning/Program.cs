@@ -1314,8 +1314,7 @@ static class Program
                 Rank: cli.Rank,
                 Alpha: cli.Alpha,
                 Targets: targets,
-                Quantization: quantization,
-                HonorEnvQuantizationFallback: false));
+                Quantization: quantization));
             var resolvedQuantization = trainer.Quantization.ToString();
             Console.WriteLine($"Quantization: {resolvedQuantization} (explicit; base projection weights INT8 block-32 when enabled; may be slower on some iGPUs)");
             trainer.UploadBaseWeights(tensors);

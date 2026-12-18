@@ -71,7 +71,6 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
     /// <param name="Targets">LoRA target modules.</param>
     /// <param name="ChunkVocab">Vocabulary chunk size.</param>
     /// <param name="Quantization">Base-weight quantization mode. None keeps float weights; Int8Block32 quantizes frozen base projection weights (explicit opt-in; may be slower on some iGPUs).</param>
-    /// <param name="HonorEnvQuantizationFallback">When true (default), NIVARA_QUANT_INT8=1|true promotes None to Int8Block32 for backward compat. Samples that already resolved quantization should pass false.</param>
     public sealed record Options(
         int VocabSize,
         int HiddenDim,
@@ -86,8 +85,7 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         float Alpha = 16f,
         SilkLlamaLoRATarget Targets = SilkLlamaLoRATarget.Q | SilkLlamaLoRATarget.V,
         int ChunkVocab = 8192,
-        SilkWeightQuantization Quantization = SilkWeightQuantization.None,
-        bool HonorEnvQuantizationFallback = true);
+        SilkWeightQuantization Quantization = SilkWeightQuantization.None);
 
     /// <summary>
     /// Represents lora pair.
@@ -299,21 +297,13 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         if (options.Rank <= 0) throw new ArgumentOutOfRangeException(nameof(options.Rank));
         if (options.ChunkVocab <= 0) throw new ArgumentOutOfRangeException(nameof(options.ChunkVocab));
 
-        var resolvedQuantization = options.Quantization;
-        if (options.HonorEnvQuantizationFallback && resolvedQuantization == SilkWeightQuantization.None)
-        {
-            string? env = Environment.GetEnvironmentVariable("NIVARA_QUANT_INT8");
-            if (env is not null && (env == "1" || env.Equals("true", StringComparison.OrdinalIgnoreCase)))
-                resolvedQuantization = SilkWeightQuantization.Int8Block32;
-        }
-
-        if (resolvedQuantization is not (SilkWeightQuantization.None or SilkWeightQuantization.Int8Block32))
+        if (options.Quantization is not (SilkWeightQuantization.None or SilkWeightQuantization.Int8Block32))
             throw new ArgumentOutOfRangeException(nameof(options), options.Quantization, "Unsupported SilkWeightQuantization value.");
 
         this.runtime = runtime;
         this.options = options;
-        quantization = resolvedQuantization;
-        int8Weights = resolvedQuantization == SilkWeightQuantization.Int8Block32;
+        quantization = options.Quantization;
+        int8Weights = options.Quantization == SilkWeightQuantization.Int8Block32;
         headDim = options.HiddenDim / options.NumHeads;
         qDim = options.NumHeads * headDim;
         kvDim = options.NumKvHeads * headDim;
