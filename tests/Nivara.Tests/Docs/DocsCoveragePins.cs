@@ -32,16 +32,8 @@ internal static class DocsCoveragePins
     /// <summary>
     /// Documents in scope: the <c>*.md</c> files at the repository root plus the reader-facing
     /// documents under <c>docs/</c>.
-    /// +1 for #1165: ADR-011 public API gate and planning surface.
-    /// +1 for #1556: docs/SILK-PARITY.md single-source-of-truth CPU/Silk parity matrix.
-    /// +1 for #1569: docs/SILK-PARITY-EVIDENCE.md test/gate/release-evidence map.
-    /// +1 for #1570: Silk public API/usage guide (originally docs/SILK-API-GUIDE.md).
-    /// -1 for Silk doc consolidation: docs/SILK-API-GUIDE.md folded into docs/SILK.md and removed.
-    /// +1 for #1557: docs/adr/012-native-training-mixed-precision-contract.md decision-gate ADR.
-    /// -1 for GpuProbe doc move: docs/ILGPU.md moved to tests/Nivara.GpuProbe/ILGPU.md (next to other probe case studies), leaving the docs/ scan scope; intentional coverage reduction.
-    /// +1 for MEAI decision alignment: docs/research/MEAI-DECISION.md research note.
     /// </summary>
-    internal const int ExpectedDocumentCount = 64;
+    internal const int ExpectedDocumentCount = 65;
 
     /// <summary>
     /// Source citations discovered across the narrowed markdown scope, in both forms: the
@@ -183,6 +175,9 @@ internal static class DocsCoveragePins
     /// cross-link SILK-PARITY-EVIDENCE/VISION.md and staged evidence manifests under
     /// release/vCurrent/silk-parity-evidences/; net +1 after restoring two accidentally dropped
     /// VISION.md mentions in the ResNet18/MobileNetV2 evidence rows).
+    /// +5 for #1934: SpaceOps doc split adds widened-scope markdown references (DECISION-MODELS.md
+    /// links to SPACEOPS.md in section + See also; docs/SPACEOPS.md links to DECISION-MODELS.md in
+    /// body + See also and to samples/NivaraVdm/README.md in See also).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 795;
+    internal const int ExpectedDocumentReferenceCount = 800;
 }

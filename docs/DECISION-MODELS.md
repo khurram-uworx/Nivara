@@ -109,49 +109,9 @@ var response = await client.GetDecisionAsync(new DecisionRequest([
 
 ### Space operations (no head, no training)
 
-`SpaceOps` (`Nivara.AI`) is the lower-level geometric layer beneath the two modes above. It answers vector-space questions directly over caller-supplied vectors/matrices — no MEVD collection, no MEAI generator, no trained head, and no training loop. Every result is explicitly geometric, not a posterior:
+`SpaceOps` (`Nivara.AI`) is the lower-level geometric layer beneath the two modes above. It answers vector-space questions directly over caller-supplied vectors/matrices — no MEVD collection, no MEAI generator, no trained head, and no training loop. Every result is explicitly geometric, **not a posterior**.
 
-- **Nearest reference** (`NearestReference`) — per-label maximum score, stable last-tie-wins label choice, and the best-minus-second margin. Cosine, dot-product, or negated squared-Euclidean scores.
-- **Set membership / outliers** (`MembershipByKnnDistance`, `LeaveOneOutCentroidDistances`, `KnnOutlierScores`) — cosine k-NN density against a member-population quantile, leave-one-out centroid distances, and k-th-nearest-neighbour isolation scores.
-- **Population shift** (`PopulationShiftRbfMmd`) — seeded permutation-calibrated RBF MMD. The p-value is **not** `P(shifted)`; effect size is `sqrt(MMD)`.
-- **Counterfactual choice** (`CompareChoiceLogits`) — compares choice logits by option identity across two option sets, including the implicit `none` column, added/removed options, per-row choice/abstention changes, and shared-logit deltas.
-
-These primitives complement `OutcomeStore.DecideNearestOutcomeAsync`: the store retrieves and reduces evidence, while `SpaceOps` answers geometric questions over vectors the caller already has (for example, embeddings from `OutcomeStore.EmbedAsync` or `NivaraEmbeddingExtensions`). Quadratic operations document their cost: k-NN/membership use a 4096-row pairwise-matrix path and an on-the-fly path above it; population shift defaults to 512 rows per population / 1024 combined with an array-limit guard. The NivaraVdm sample's `--space-ops` mode shows the composition with the same MEAI embedder and seed outcomes.
-
-Frame-native overloads accept a `NivaraFrame` with a `float[]` embedding column (plus flat `ReadOnlySpan<float>` row-major overloads for the quadratic ops) and result variants return one-row or per-row frames that compose with the query engine. A null embedding row never silently becomes a zero vector: without a `NullEmbeddingReplacement` policy the adapter throws, and an all-null column requires an explicit `dimension`.
-
-```csharp
-using Nivara;
-using Nivara.AI;
-using Nivara.Expressions;
-using Nivara.Operations;
-
-var frame = NivaraFrame.Create(
-    ("Id", (IColumn)NivaraColumn.Create(new[] { 1, 2, 3, 4 })),
-    ("Embedding", (IColumn)NivaraColumn.Create(new[]
-    {
-        new float[] { 0f, 0f },
-        new float[] { 1f, 0f },
-        new float[] { 0f, 1f },
-        new float[] { 10f, 10f }
-    })));
-
-// Per-row result frame (Row, OutlierScore), then filter/sort in the query engine.
-var scores = frame.KnnOutlierScoresFrame(k: 1);
-var isolated = scores.AsQueryFrame()
-    .Where(ColumnExpressions.Col("OutlierScore") > 2.0)
-    .Sort("OutlierScore", SortDirection.Descending)
-    .Collect();
-
-// One-row result frames: MembershipFrame, NearestReferenceFrame, PopulationShiftFrame.
-var membership = frame.MembershipFrame("Embedding", candidate: new float[] { 0.5f, 0.5f });
-
-// Null embedding rows require an explicit policy, for example:
-// frame.KnnOutlierScores(k: 1, nullReplacement: (row, dimension) => new float[dimension]);
-```
-
-For agent flows, `Nivara.Samples.SpaceOpsAIFunctions` wraps `NearestReference`, `MembershipByKnnDistance`, `PopulationShiftRbfMmd`, `CompareChoiceLogits`, `KnnOutlierScores`, and `LeaveOneOutCentroidDistances` as Microsoft.Extensions.AI `AIFunction` tools (`spaceNearestReference`, `spaceMembershipByKnnDistance`, `spacePopulationShiftRbfMmd`, `spaceCompareChoiceLogits`, `spaceKnnOutlierScores`, `spaceLeaveOneOutCentroidDistances`). Inputs are JSON-friendly flat arrays (`float[]`/`double[]`) and string label/option arrays rather than spans; results reuse the records above (or, for the outlier/centroid tools, a result record with per-input-row `scores`/`distances` and an in-band `semantics` caveat), serialized camelCase. Tool descriptions repeat **not a posterior** and, for population shift, **p-value is not P(shifted)**; outlier scores state that larger means more isolated and leave-one-out centroid distances state the centroid-of-others distance, both in squared Euclidean units. Generated schemas advertise canonical `distance` values (`cosine`, `dotProduct`, `squaredEuclidean`; `dot`/`dot_product`/`squared_euclidean` aliases remain accepted at invocation for backward compatibility) and encode shape/bounds constraints (row-major flat-array layout, positive dimensions/row counts, and parameter ranges). Flat-array shape mismatches, unknown distance names, invalid `k`/row-count inputs, and invalid operation arguments throw clear errors rather than returning partial results. The tools live in the sample layer to keep the package surface small; `--space-ops-tools` in NivaraVdm registers them via `CreateAll()` and invokes `spaceNearestReference` over the seed embeddings.
-
+These primitives complement `OutcomeStore.DecideNearestOutcomeAsync`: the store retrieves and reduces evidence, while `SpaceOps` answers geometric questions over vectors the caller already has. See [SPACEOPS.md](SPACEOPS.md) for the full primitive list, frame-native overloads, agent-tool (`Nivara.Samples.SpaceOpsAIFunctions`) registration/invocation example, and semantics/cost caveats (including **p-value is not P(shifted)** for population shift).
 ### Ranking, epsilon-greedy propensities, and outcome logging
 
 Nearest-outcome decisions can optionally record a sampled epsilon-greedy action (issue #1893, extending the action metadata from #1896) while keeping the best-supported evidence answer:
@@ -222,6 +182,7 @@ EmbeddingGemma-2-270m is a MEAI `IEmbeddingGenerator<string,Embedding<float>>` f
 
 ## See also
 
+- [docs/SPACEOPS.md](SPACEOPS.md) — SpaceOps geometric primitives, frame-native overloads, and MEAI agent-tool registration.
 - [docs/LAYA.md](LAYA.md) — the Laya decision head, its calibration, and the wheel-pinned comparison.
 - [docs/research/MEAI-DECISION.md](research/MEAI-DECISION.md) — MEAI decision API notes (7795/7796/7999/7957) and Nivara mapping.
 - [`samples/NivaraInference/README.md`](../samples/NivaraInference/README.md) — TypeSafe/Laya demo usage.
