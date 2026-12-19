@@ -207,12 +207,14 @@ public sealed class GpuTextConvClassifier : IDisposable
     }
     static float[] ToF32(BFloat16[] v) { var r = new float[v.Length]; for (int i = 0; i < v.Length; i++) r[i] = (float)v[i]; return r; }
     static float[] ToF32(Half[] v) { var r = new float[v.Length]; for (int i = 0; i < v.Length; i++) r[i] = (float)v[i]; return r; }
-    static GpuTextClassifierWeightFormat.Tensor Pack(string name, GpuTextClassifierPrecision precision, float[] values, int[] shape) => precision switch {
-        GpuTextClassifierPrecision.F32 => new(name,0,shape,MemoryMarshal.AsBytes(values.AsSpan()).ToArray()),
-        GpuTextClassifierPrecision.F16 => new(name,1,shape,MemoryMarshal.AsBytes(Array.ConvertAll(values,x=>(Half)x).AsSpan()).ToArray()),
-        GpuTextClassifierPrecision.BF16 => new(name,2,shape,MemoryMarshal.AsBytes(Array.ConvertAll(values,x=>(BFloat16)x).AsSpan()).ToArray()),
-        _ => throw new ArgumentOutOfRangeException(nameof(precision)) };
-    static float[] Unpack(GpuTextClassifierWeightFormat.Tensor t, int expectedLen){ float[] r = t.DType switch { 0=>MemoryMarshal.Cast<byte,float>(t.Payload.AsSpan()).ToArray(), 1=>Array.ConvertAll(MemoryMarshal.Cast<byte,Half>(t.Payload.AsSpan()).ToArray(),x=>(float)x), 2=>Array.ConvertAll(MemoryMarshal.Cast<byte,BFloat16>(t.Payload.AsSpan()).ToArray(),x=>(float)x), _=>throw new InvalidDataException($"Unsupported tensor dtype {t.DType} for '{t.Name}'.") }; if(r.Length!=expectedLen) throw new InvalidDataException($"Tensor '{t.Name}' length mismatch: {r.Length} != {expectedLen}."); return r; }
+    static GpuTextClassifierWeightFormat.Tensor Pack(string name, GpuTextClassifierPrecision precision, float[] values, int[] shape) => precision switch
+    {
+        GpuTextClassifierPrecision.F32 => new(name, 0, shape, MemoryMarshal.AsBytes(values.AsSpan()).ToArray()),
+        GpuTextClassifierPrecision.F16 => new(name, 1, shape, MemoryMarshal.AsBytes(Array.ConvertAll(values, x => (Half)x).AsSpan()).ToArray()),
+        GpuTextClassifierPrecision.BF16 => new(name, 2, shape, MemoryMarshal.AsBytes(Array.ConvertAll(values, x => (BFloat16)x).AsSpan()).ToArray()),
+        _ => throw new ArgumentOutOfRangeException(nameof(precision))
+    };
+    static float[] Unpack(GpuTextClassifierWeightFormat.Tensor t, int expectedLen) { float[] r = t.DType switch { 0 => MemoryMarshal.Cast<byte, float>(t.Payload.AsSpan()).ToArray(), 1 => Array.ConvertAll(MemoryMarshal.Cast<byte, Half>(t.Payload.AsSpan()).ToArray(), x => (float)x), 2 => Array.ConvertAll(MemoryMarshal.Cast<byte, BFloat16>(t.Payload.AsSpan()).ToArray(), x => (float)x), _ => throw new InvalidDataException($"Unsupported tensor dtype {t.DType} for '{t.Name}'.") }; if (r.Length != expectedLen) throw new InvalidDataException($"Tensor '{t.Name}' length mismatch: {r.Length} != {expectedLen}."); return r; }
 
     void ZeroMomentBuffers()
     {
