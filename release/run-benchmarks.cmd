@@ -22,8 +22,10 @@ REM   inference-cpu, inference-silk, inference-blas, pytorch-refs, finetuning, e
 REM
 REM Contract:
 REM   - Writes release\v<version>\run-summary.txt on every run.
-REM   - Writes release\v<version>\status.txt only on full success (PASS).
-REM   - Deletes stale status.txt at run start; missing status.txt or non-zero exit means failed/incomplete.
+REM   - Writes release\v<version>\status.txt only on full success (PASS) for a non-partial full-profile run.
+REM   - Partial/recovery runs (--profile != full, --only-missing, --legs, --skip, --allow-missing) never write PASS;
+REM     they write overall=PASS_PARTIAL in run-summary.txt and exit 0 when selected legs pass, but leave status.txt absent.
+REM   - Deletes stale status.txt at run start; missing status.txt or non-zero exit means failed/incomplete (or partial).
 REM   - On --only-missing/--legs recovery, reruns regenerate the selected leg's owned artefacts; unrelated
 REM     existing artefacts are not overwritten.
 REM
@@ -127,6 +129,12 @@ set "RAN=0"
 set "SKIPPED=0"
 set "PASSED=0"
 set "ALLOWED=0"
+set "PARTIAL_RUN=0"
+if /I not "%PROFILE%"=="full" set "PARTIAL_RUN=1"
+if "%ONLY_MISSING%"=="1" set "PARTIAL_RUN=1"
+if not "%LEGS_FILTER%"=="" set "PARTIAL_RUN=1"
+if not "%SKIP_LEGS%"=="" set "PARTIAL_RUN=1"
+if not "%ALLOW_MISSING_LEGS%"=="" set "PARTIAL_RUN=1"
 
 if exist "%STATUS%" del /q "%STATUS%"
 
@@ -142,6 +150,7 @@ if exist "%STATUS%" del /q "%STATUS%"
 >> "%SUMMARY%" echo legs_filter=%LEGS_FILTER%
 >> "%SUMMARY%" echo skip_legs=%SKIP_LEGS%
 >> "%SUMMARY%" echo allow_missing_legs=%ALLOW_MISSING_LEGS%
+>> "%SUMMARY%" echo partial_run=%PARTIAL_RUN%
 >> "%SUMMARY%" echo.
 
 echo === Nivara benchmark runner v%VERSION% ===
@@ -165,6 +174,14 @@ call :maybe_run_leg embeddinggemma2 applicable
 >> "%SUMMARY%" echo finished_utc=%DATE% %TIME%
 
 if "%FAILED%"=="0" (
+  if "%PARTIAL_RUN%"=="1" (
+    if exist "%STATUS%" del /q "%STATUS%"
+    >> "%SUMMARY%" echo overall=PASS_PARTIAL
+    echo.
+    echo PASS_PARTIAL: selected legs passed but run was partial; status.txt not written. See %SUMMARY%
+    endlocal
+    exit /b 0
+  )
   > "%STATUS%" echo PASS
   >> "%STATUS%" echo version=%VERSION%
   >> "%STATUS%" echo finished_utc=%DATE% %TIME%
@@ -279,8 +296,8 @@ set "LEG_RC=1"
 echo [FAIL] %LEG% - missing or empty expected artefact(s) 1>&2
 
 :leg_failed
-call :prepare_leg "%LEG%"
 if "%LEG_ALLOWED%"=="1" (
+  call :prepare_leg "%LEG%"
   set /a ALLOWED+=1
   echo [ALLOW] %LEG% - failed/missing but allowed by --allow-missing 1>&2
   >> "%SUMMARY%" echo result=ALLOWED_MISSING rc=%LEG_RC%

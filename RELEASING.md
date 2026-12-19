@@ -231,9 +231,10 @@ table-regeneration helper workflow.
 **Runner success/failure contract:**
 
 - `run-summary.txt` is written on every run. It records per-leg PASS/FAIL/SKIP/ALLOWED_MISSING, commands, exit codes, artefact checks, machine/timestamp, and selected flags.
-- `status.txt` is written **only on full success** (`PASS`) by `run-benchmarks.cmd`. The runner deletes stale `status.txt` at run start.
+- `status.txt` is written **only on full success** (`PASS`) by `run-benchmarks.cmd` for a non-partial full-profile run. The runner deletes stale `status.txt` at run start.
+- Partial/recovery runs (`--profile` other than `full`, `--only-missing`, `--legs`, `--skip`, or `--allow-missing`) never write `PASS`. When their selected legs pass they write `overall=PASS_PARTIAL` in `run-summary.txt` and exit 0, but leave `status.txt` absent so a partial recovery cannot be mistaken for complete release evidence.
 - `python release/compose-benchmarks.py` writes a composed `run-summary.txt` and a `benchmark-manifest.json`; it writes `status.txt` as `PASS_COMPOSED` only when every required/unwaived leg is present (fresh or carried with provenance). `PASS_COMPOSED` is acceptable release evidence when the manifest/provenance and waiver record are present.
-- **Missing `status.txt` or a non-zero runner exit means the run failed or is incomplete.** Do not treat partial captures as complete release evidence.
+- **Missing `status.txt` or a non-zero runner exit means the run failed or is incomplete/partial.** Do not treat partial captures as complete release evidence.
 - The runner is leg-aware, checks exit codes after every command, verifies expected artefacts are present/non-empty, continues remaining independent legs after a failure, and exits non-zero if any selected required leg failed.
 
 **Standard partial-capture recovery:**
@@ -243,8 +244,8 @@ table-regeneration helper workflow.
    - `cmd /c release\run-benchmarks.cmd X.Y.Z --only-missing`
    - or target specific legs: `cmd /c release\run-benchmarks.cmd X.Y.Z --legs inference-cpu,pytorch-refs`
 3. For environment-gated legs that cannot run, use `--skip <legs>` or `--allow-missing <legs>` only with an explicit reason recorded in the release PR/notes. Do not silently omit required legs.
-4. Recovery reruns regenerate only the selected leg's owned artefact(s); unrelated existing artefacts are not overwritten. Aggregate capture files owned by a leg are regenerated for that leg rerun (no blind append duplication).
-5. If any required leg remains unfetched/failed, either carry it forward via `release/compose-benchmarks.py` from an explicit accepted baseline (with manifest + waiver record) or record the gap/reason/owner/planned follow-up in the release PR/notes before treating the release prep as complete. Missing `status.txt` / non-zero exit remains a failed/incomplete run unless replaced by a valid `PASS_COMPOSED` composition.
+4. Recovery reruns regenerate only the selected leg's owned artefact(s); unrelated existing artefacts are not overwritten. Aggregate capture files owned by a leg are regenerated for that leg rerun (no blind append duplication). Recovery runs report `PASS_PARTIAL` in the summary (not `PASS`) and do not write `status.txt`.
+5. If any required leg remains unfetched/failed, either carry it forward via `release/compose-benchmarks.py` from an explicit accepted baseline (with manifest + waiver record) or record the gap/reason/owner/planned follow-up in the release PR/notes before treating the release prep as complete. Missing `status.txt` / non-zero exit remains a failed/incomplete/partial run unless replaced by a valid `PASS_COMPOSED` composition.
 
 **Batch-file line endings (CRLF):** `.gitattributes` is the source of truth — `*.cmd` and `*.bat` are forced to `eol=crlf` because `cmd.exe` does not reliably parse LF-only batch files. Do not remove or override that rule. When editing batch files, keep them CRLF and keep any `echo`/`if` text inside parenthesised blocks free of unescaped `)` (escape as `^)`), or the block terminates early. If the smoke check above fails unexpectedly, verify line endings first (`git ls-files --eol -- release/run-benchmarks.cmd`).
 

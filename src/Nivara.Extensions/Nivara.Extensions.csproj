@@ -11,7 +11,7 @@
     <PackageValidationBaselineVersion>1.5.7</PackageValidationBaselineVersion>
     <PackageId>Nivara.Extensions</PackageId>
     <Description>I/O adapters, Parquet, Apache Arrow, ML.NET, the BERT-family model layer, and the Silk OpenCL GPU backend for Nivara</Description>
-    <PackageReleaseNotes>v1.5.7: Canonical LoRA adapter/PEFT/GGUF interop and promoted AttachLora API; EmbeddingGemma2 embedder (CPU+Silk) and VDM wiring; INT4/INT8 decode+training quantization paths; NivaraInference/NivaraChat adapter and fail-loud CLI hardening; and Silk/SafeTensors IO support updates. Full changelog in CHANGELOG.md.</PackageReleaseNotes>
+    <PackageReleaseNotes>v1.5.8: Silk GGUF Qwen decode/prefill kernels and GGUF CPU/Silk inference path; SpaceOps frame/MEAI decision tools; VdmDecisionClient and VDM head/calibration/ranking support; LoRA/PEFT merge-export/provenance and GGUF adapter hardening; classifier/vision/SmolLM/Qwen Silk parity evidence and stricter CLI contracts; quantization knob normalization. Full changelog in CHANGELOG.md.</PackageReleaseNotes>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NoWarn>$(NoWarn);SYSLIB5001;MEAI001</NoWarn>
   </PropertyGroup>
@@ -66,16 +66,4 @@
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
-
-  <ItemGroup>
-    <PackageVersion Update="Microsoft.SourceLink.GitHub" Version="11.0.101" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Update="Microsoft.SourceLink.GitHub">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
-    </PackageReference>
-  </ItemGroup>
-
 </Project>

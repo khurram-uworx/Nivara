@@ -2,6 +2,48 @@
 
 All notable changes to Nivara are documented here. Released versions are published to NuGet via the tag-triggered CD workflow (`v*` tags on `main`).
 
+## [1.5.8] - 2026-12-19
+
+### Breaking
+
+- **NivaraClassifier CLI**: removed implicit auto-Silk selection; GPU execution is explicit `--silk` opt-in only. `benchmark --silk` fails loudly when no OpenCL device is available, and unknown CLI options return a non-zero exit code.
+- **NivaraClassifier parity/CLI contract**: classifier flags are scoped to the commands that own them; parity/compare command contract and checkpoint/tolerance guards are stricter (invalid tolerance/shape/model-id/checkpoint cases fail loudly).
+- **NivaraFineTuning quantization CLI**: unified fine-tuning quantization surface to `--quantization` (legacy knobs removed from the CLI contract).
+- **NivaraChat / sample CLI knobs**: `typesafe` command renamed to `decision`; SmolLM/Qwen paths expose explicit `--flash-decode` / `--precision` / quantization knobs and reject invalid or ambiguous knob combinations; Ollama chat/decision client wiring moved to OllamaSharp/MEAI-compatible paths where applicable.
+- **Quantization knob contract**: shared quantization resolver normalized across samples; ambient quantization env fallback removed from library API and ambiguous GGUF quantization is rejected.
+
+### Added
+
+- **Silk GGUF Qwen decode/prefill path**: GGUF container/metadata reader infrastructure, Q4_K_M tensor decode and Qwen2 tensor-name mapping, CPU GGUF inference path (`qwen --gguf`), native GGUF quantized weight storage/session plumbing, Q4_K/Q5_0/Q6_K/Q8_0 decode GEMV and fused QKV+RoPE kernels, native quantized prefill GEMM, mixed-artifact cached decode path, decode profiling/diagnostics, and attention/O-proj/MLP decode optimizations with parity/benchmark evidence.
+- **SpaceOps (vector-space decision ops)**: vector primitives plus nearest/membership, population-shift RBF MMD, counterfactual choice-logit comparison, flat row-major/frame overloads and result frames, per-population null replacement for population-shift frames, Leave-One-Out centroid distances (including frame adapter and `CancellationToken` overloads), MEAI `AIFunction` wrappers/tools (schema/validation hardened), and NivaraChat `--rag-space` / `tools-space` local SpaceOps tool loop.
+- **VDM decision-model support**: `VdmDecisionClient` MEAI in-process decision adapter (choice/binary/score/abstention paths), endpoint/wire-protocol alignment, per-call nearest-outcome options, cosine-abstention choice head, temperature calibration and abstention-threshold controls, batch decisions/ranking helper/outcome decision log, shared head seam with selection/fallback/refusal behavior, and NivaraVdm sample/tool-smoke integration.
+- **Silk/classifier parity & native support**: classifier CPU/Silk numeric parity command with JSON evidence output and knobs; native BF16/FP16/INT8 block32 classifier weight-bundle/ingest/runtime/training paths (including conv classifier runtime kernels); automated classifier CLI parity gate and release evidence capture.
+- **Silk/vision parity & evidence**: real-checkpoint CPU↔Silk vision logits parity gates, narrow BF16/FP16 vision Silk parity, model-level Torch logits fixtures, CPU-only vision Torch oracle with `--json` output, and vision compare/parity contract gates.
+- **SmolLM/Qwen Silk parity & evidence**: real-checkpoint SmolLM/Qwen CPU-Silk parity gates, canonical SmolLM/Qwen mode-config parity matrix, expanded CLI smoke matrix, deterministic `--emit-token-ids` parity smoke path, and staged Silk parity evidence bundles.
+- **LoRA/PEFT interop hardening**: strict PEFT base-model provenance option, partial-FFN PEFT import/export policy with explicit rejection where unsupported, merged-export template/provenance contract, merged LoRA SafeTensors export workflow and merge/export parity coverage, SafeTensors header metadata, merged LoRA provenance metadata embedding, GGUF LoRA dedupe/slot-completeness/unsupported-dtype validation fixes, and LoRA interop documentation.
+- **NivaraInference/Chat UX**: NivaraChat support-matrix command and CLI discovery/validation hardening; SmolLM/Qwen flash-decode/precision knobs in NivaraChat; opt-in Silk quantization flag for NivaraChat SmolLM/Qwen; classifier/vision/inference matrix/contract docs and evidence refreshed.
+
+### Changed
+
+- **Quantization contract**: `QuantizationKnob`/resolver centralized; samples use the shared resolver and explicit CLI validation; no ambient env fallback in the library API.
+- **Silk/benchmark evidence workflow**: Silk CLI parity smoke made performance-categorized/gated with evidence-capture script and manifest metadata; release benchmark runner records partial runs as `PASS_PARTIAL` without writing a misleading full-success `status.txt`.
+- **Documentation**: refreshed Silk parity contract/matrix docs, classifier/vision/EmbeddingGemma2/Qwen GGUF docs, SpaceOps docs/examples, VDM decision docs, and LoRA interop/consumption guidance; removed executed plan TODO files.
+
+### Fixed
+
+- Fixed GGUF Qwen Silk gibberish paths by using the quantized LM head in the GGUF prefill path and sign-extending Q8_0/Q6_K bytes in GGUF Silk kernels (#1827); fixed GGUF+Silk CLI wiring and GGUF runner argmax scratch initialization (#1816).
+- Fixed GGUF decode path correctness/perf integration issues: device argmax routing, mixed Q5/Q8 GGUF QKV rope dispatch/parity guards, and GGUF Q4K end-to-end selection/guard behavior.
+- Fixed classifier/Silk narrow-parity issues: register narrow classifier gather kernels, infer checkpoint bias shapes from element count, use scalar F16 weight loads for Intel NEO OpenCL compatibility, and fail cleanly on corrupt parity checkpoints.
+- Fixed SpaceOps correctness/ergonomics: enforce flat-shape validation centrally, return structured outlier/centroid results, identify population in all-null embedding-dimension errors, and keep MMD/LOO behavior aligned with tests/probes.
+- Fixed VDM/decision behavior: randomize greedy tie action selection in `OutcomeStore`, honor minimize goal in nearest-outcome distribution, and align VDM endpoint with SystemOne wire protocol.
+- Fixed LoRA/adapter handling: reject incomplete PEFT/ canonical/GGUF adapter slot coverage, reject unknown PEFT base-model sentinel in strict mode, and make GGUF LoRA unsupported-dtype/format errors actionable.
+- Fixed NivaraChat/CLI behavior: reject ambiguous/missing quantization and wrong-knob combinations loudly; keep `NivaraChat` on MEAI.OpenAI for OpenAI-compatible chat while using OllamaSharp for Ollama decision/client paths where required.
+
+### Performance
+
+- GGUF Qwen decode/prefill perf work: native quantized prefill GEMM, fused QKV+RoPE GEMV kernels, decode attention/O-proj split and Q5_0/Q8_0 subgroup GEMV paths, MLP gate/up+down split profiling/hoists, and subgroup/broadcast probe follow-ups with recorded evidence.
+- SpaceOps: use `TensorPrimitives.Dot` for MMD quadratic path and record A/B baseline.
+
 ## [1.5.7] - 2026-12-12
 
 ### Breaking

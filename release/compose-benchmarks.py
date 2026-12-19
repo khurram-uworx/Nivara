@@ -141,7 +141,10 @@ def read_run_summary_metadata(folder: Path) -> dict[str, str]:
 def copy_leg_artifacts(leg: str, src: Path, dst: Path) -> list[str]:
     copied: list[str] = []
     for name in OWNED_ARTIFACTS[leg]:
-        shutil.copy2(src / name, dst / name)
+        src_file = src / name
+        dst_file = dst / name
+        if src_file.resolve() != dst_file.resolve():
+            shutil.copy2(src_file, dst_file)
         copied.append(name)
     return copied
 

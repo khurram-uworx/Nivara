@@ -1,0 +1,56 @@
+Nivara storage plan benchmark
+  Runtime : 11.0.1
+  Machine : Intel64 Family 6 Model 197 Stepping 2, GenuineIntel · 16 logical processors · X64 · Microsoft Windows 10.0.26300
+
+Scenario                                              ops/s    ns/op         B/op gen0/op
+--------------------------------------------------------------------------------------------
+ColumnAdd 1M x float                                  1,500  666,642    4,000,200    0.24
+ColumnSigmoid 1M x float                              1,076  929,719            0    0.00
+Span chain 1M x 3 ops (raw)                           1,021  979,767            0    0.00
+Column chain 1M x 3 ops (wrapper)                       343 2,918,678   12,000,440    0.34
+Fused chain 1M x (Salary*1.1)+1000-Tax                  260 3,845,850   16,005,616    0.34
+Fused chain chunked 1M x 64k rows                       250 3,993,466   16,005,616    0.34
+Fused single-op TP 1M x (Salary*1.1)                    743 1,345,940    8,003,106    0.24
+Column mul-scalar 1M (wrapper)                          672 1,488,283    8,000,280    0.22
+Linear forward [32x256] -> [32x256]                     495 2,020,563       68,019    0.00
+Linear forward+backward [32x256]                        135 7,394,180      929,012    0.10
+TransformerBlock forward [32x64, 4 heads]               265 3,768,417      184,825    0.00
+Attn per-seq forward [B16 L128 D64 H4]                   91 11,018,608    2,128,003    0.17
+Attn batched forward [B16 L128 D64 H4]                  411 2,431,650      528,873    0.00
+Attn per-seq fwd+bwd [B16 L128 D64 H4]                   29 34,507,633    8,988,531    0.58
+Attn batched fwd+bwd [B16 L128 D64 H4]                  126 7,936,858    8,925,249    0.25
+RowScore per-row copy+dot [10k x 128]                   165 6,064,355            2    0.00
+Frame RowDot [10k x 128]                                482 2,074,020       51,714    0.05
+Frame Slice [10k x 128]                              21,882   45,699       98,368    0.01
+RowDot kernel raw [10k x 128]                         1,304  766,806            1    0.00
+RowCosineSimilarity kernel raw [10k x 128]              453 2,209,826            1    0.00
+RollingSum null-free 1M x int (w10)                     645 1,549,384    5,000,145    0.12
+RollingSum nulls 1M x int (w10)                         100 10,005,926   22,000,241    0.24
+RankKernel RowNumber 100k x int                          35 28,870,388    1,700,321    0.00
+GroupBy 1M rows x 1000 keys (typed)                      34 29,250,755    8,906,942    0.70
+GroupBy 1M rows x 100 string keys (typed)                25 39,639,910   69,188,492    5.50
+PartitionedWindow RollingSum 1M x 100 parts              18 54,592,925   92,218,186    6.65
+Row.Where nullable-element GetValue 100k                 98 10,180,250    9,336,034    0.55
+Streaming cancel mid-stream 200k rows x 10k chunk        6,727  148,647        5,722    0.00
+AutoDiff Pow(2.5) fwd+bwd 1M x float                     98 10,190,145    8,001,866    0.00
+AutoDiff Pow(2.5) scalar baseline 1M x float             39 25,361,300            2    0.00
+AutoDiff RMSNorm fwd+bwd 1M x float                     627 1,596,040    8,002,186    0.10
+AutoDiff RMSNorm scalar baseline 1M x float             784 1,274,840            2    0.00
+AutoDiff RMSNormModule fwd+bwd 1M x float               118 8,499,400   29,428,266    0.40
+Qwen LM head matmul [1x896 @ 151936x896]                 37 26,906,875            5    0.00
+Qwen FFN gate/up/down x3                                549 1,822,930            1    0.00
+Qwen attn Q/K/V/O proj                                6,385  156,617            1    0.00
+Qwen Linear fwd [1x896 -> 2688]                       4,476  223,400       22,377    0.00
+Qwen LM head fwd [1x896 -> 151936]                       45 22,244,100      608,165    0.00
+Qwen decode-attn fwd [1x896 @ kvLen=64]               4,849  206,240       25,161    0.03
+Qwen decode-attn fwd [1x896 @ kvLen=128]              3,559  280,980       25,161    0.00
+Qwen decode-attn fwd [1x896 @ kvLen=256]              4,734  211,245       25,162    0.00
+Qwen decode block [1x896 @ kvLen=64]                    460 2,174,063            1    0.00
+Qwen decode fwd [1 step]                                 12 81,079,317      608,023    0.00
+Qwen prefill seed [8 tok]                                 2 528,259,850      860,503    0.17
+Qwen prefill seed [16 tok]                                1 770,103,700      860,503    0.00
+Qwen prefill seed [64 tok]                                1 1,259,642,400      958,900    0.00
+Qwen prefill seed [256 tok]                               1 1,885,308,250    2,452,960    0.17
+Qwen full fwd [64 tok]                                    0 2,343,889,133  233,930,779    0.50
+Qwen full fwd [256 tok]                                   0 3,892,949,533 1,313,424,856    0.67
+Wrote release\v1.5.7\nivara-perf.json
