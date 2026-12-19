@@ -1,3 +1,6 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+
 namespace Nivara.Silk;
 
 /// <summary>
@@ -27,6 +30,8 @@ public sealed class GpuTextConvClassifier : IDisposable
     readonly int hiddenDim;
     readonly int seqLen;
     readonly int numClasses;
+    readonly GpuTextClassifierPrecision precision;
+    readonly GpuTextClassifierQuantization quantization;
 
     const int BranchChannels = 64;
     const int BranchCount = 3;
@@ -102,6 +107,10 @@ public sealed class GpuTextConvClassifier : IDisposable
     /// <param name="seed">The seed.</param>
     /// <param name="numClasses">The num classes.</param>
     public GpuTextConvClassifier(int vocabSize, int embeddingDim, int hiddenDim, int seqLen, int seed = 42, int numClasses = 2)
+        : this(vocabSize, embeddingDim, hiddenDim, seqLen, seed, numClasses, GpuTextClassifierPrecision.F32, GpuTextClassifierQuantization.None) { }
+
+    /// <summary>Initializes a new instance with selected precision/quantization.</summary>
+    public GpuTextConvClassifier(int vocabSize, int embeddingDim, int hiddenDim, int seqLen, int seed, int numClasses, GpuTextClassifierPrecision precision, GpuTextClassifierQuantization quantization = GpuTextClassifierQuantization.None)
     {
         if (numClasses < 2) throw new ArgumentOutOfRangeException(nameof(numClasses));
         this.vocabSize = vocabSize;
@@ -109,6 +118,12 @@ public sealed class GpuTextConvClassifier : IDisposable
         this.hiddenDim = hiddenDim;
         this.seqLen = seqLen;
         this.numClasses = numClasses;
+        this.precision = precision;
+        this.quantization = quantization;
+        if (quantization == GpuTextClassifierQuantization.Int8Block32)
+            throw new NotSupportedException("Int8Block32 weight-only quantization runtime is not yet wired for GpuTextConvClassifier in this slice (format/API reserved).");
+        if (precision != GpuTextClassifierPrecision.F32)
+            throw new NotSupportedException($"Narrow precision runtime for GpuTextConvClassifier is not yet fully wired (conv1d narrow kernels pending). Use F32 runtime or narrow ingest/save-load APIs.");
 
         runtime = new SilkRuntime();
         var rng = new Random(seed);
@@ -182,10 +197,22 @@ public sealed class GpuTextConvClassifier : IDisposable
         UploadWeights();
     }
 
+    /// <summary>Gets selected precision.</summary>
+    public GpuTextClassifierPrecision Precision => precision;
+    /// <summary>Gets selected quantization.</summary>
+    public GpuTextClassifierQuantization Quantization => quantization;
     void ThrowIfDisposed()
     {
         if (disposed) throw new ObjectDisposedException(nameof(GpuTextConvClassifier));
     }
+    static float[] ToF32(BFloat16[] v) { var r = new float[v.Length]; for (int i = 0; i < v.Length; i++) r[i] = (float)v[i]; return r; }
+    static float[] ToF32(Half[] v) { var r = new float[v.Length]; for (int i = 0; i < v.Length; i++) r[i] = (float)v[i]; return r; }
+    static GpuTextClassifierWeightFormat.Tensor Pack(string name, GpuTextClassifierPrecision precision, float[] values, int[] shape) => precision switch {
+        GpuTextClassifierPrecision.F32 => new(name,0,shape,MemoryMarshal.AsBytes(values.AsSpan()).ToArray()),
+        GpuTextClassifierPrecision.F16 => new(name,1,shape,MemoryMarshal.AsBytes(Array.ConvertAll(values,x=>(Half)x).AsSpan()).ToArray()),
+        GpuTextClassifierPrecision.BF16 => new(name,2,shape,MemoryMarshal.AsBytes(Array.ConvertAll(values,x=>(BFloat16)x).AsSpan()).ToArray()),
+        _ => throw new ArgumentOutOfRangeException(nameof(precision)) };
+    static float[] Unpack(GpuTextClassifierWeightFormat.Tensor t, int expectedLen){ float[] r = t.DType switch { 0=>MemoryMarshal.Cast<byte,float>(t.Payload.AsSpan()).ToArray(), 1=>Array.ConvertAll(MemoryMarshal.Cast<byte,Half>(t.Payload.AsSpan()).ToArray(),x=>(float)x), 2=>Array.ConvertAll(MemoryMarshal.Cast<byte,BFloat16>(t.Payload.AsSpan()).ToArray(),x=>(float)x), _=>throw new InvalidDataException($"Unsupported tensor dtype {t.DType} for '{t.Name}'.") }; if(r.Length!=expectedLen) throw new InvalidDataException($"Tensor '{t.Name}' length mismatch: {r.Length} != {expectedLen}."); return r; }
 
     void ZeroMomentBuffers()
     {
@@ -292,6 +319,50 @@ public sealed class GpuTextConvClassifier : IDisposable
         UploadWeights();
     }
 
+
+    /// <summary>Sets weights from BF16 CPU-layout tensors (narrow ingest; converted to F32 master/compute).</summary>
+    public void SetWeightsCpuLayout(int vocabSize, int embeddingDim, int maxSeqLen, BFloat16[] embeddingWeights, BFloat16[] conv1Weights, BFloat16[] conv1Biases, BFloat16[] conv2Weights, BFloat16[] conv2Biases, BFloat16[] conv3Weights, BFloat16[] conv3Biases, BFloat16[] fc1WeightsCpu, BFloat16[] fc1Biases, BFloat16[] fc2WeightsCpu, BFloat16[] fc2Biases)
+        => SetWeightsCpuLayout(vocabSize, embeddingDim, maxSeqLen, ToF32(embeddingWeights), ToF32(conv1Weights), ToF32(conv1Biases), ToF32(conv2Weights), ToF32(conv2Biases), ToF32(conv3Weights), ToF32(conv3Biases), ToF32(fc1WeightsCpu), ToF32(fc1Biases), ToF32(fc2WeightsCpu), ToF32(fc2Biases));
+    /// <summary>Sets weights from FP16 CPU-layout tensors (narrow ingest; converted to F32 master/compute).</summary>
+    public void SetWeightsCpuLayout(int vocabSize, int embeddingDim, int maxSeqLen, Half[] embeddingWeights, Half[] conv1Weights, Half[] conv1Biases, Half[] conv2Weights, Half[] conv2Biases, Half[] conv3Weights, Half[] conv3Biases, Half[] fc1WeightsCpu, Half[] fc1Biases, Half[] fc2WeightsCpu, Half[] fc2Biases)
+        => SetWeightsCpuLayout(vocabSize, embeddingDim, maxSeqLen, ToF32(embeddingWeights), ToF32(conv1Weights), ToF32(conv1Biases), ToF32(conv2Weights), ToF32(conv2Biases), ToF32(conv3Weights), ToF32(conv3Biases), ToF32(fc1WeightsCpu), ToF32(fc1Biases), ToF32(fc2WeightsCpu), ToF32(fc2Biases));
+
+    /// <summary>Saves weights to a versioned native binary classifier bundle (.ntcw).</summary>
+    public void SaveWeights(string path, GpuTextClassifierPrecision precision = GpuTextClassifierPrecision.F32, GpuTextClassifierQuantization quantization = GpuTextClassifierQuantization.None)
+    {
+        ThrowIfDisposed();
+        if (quantization != GpuTextClassifierQuantization.None) throw new NotSupportedException("Quantized classifier bundle save is not implemented in this build slice yet.");
+        var tensors = new List<GpuTextClassifierWeightFormat.Tensor>
+        {
+            Pack("embedding.weight", precision, embedding, [vocabSize, embeddingDim]),
+            Pack("conv1.weight", precision, conv1W, [64, embeddingDim * 3]),
+            Pack("conv1.bias", precision, conv1B, [64]),
+            Pack("conv2.weight", precision, conv2W, [64, embeddingDim * 5]),
+            Pack("conv2.bias", precision, conv2B, [64]),
+            Pack("conv3.weight", precision, conv3W, [64, embeddingDim * 7]),
+            Pack("conv3.bias", precision, conv3B, [64]),
+            Pack("fc1.weight", precision, fc1W, [convHidden, hiddenDim]),
+            Pack("fc1.bias", precision, fc1B, [hiddenDim]),
+            Pack("fc2.weight", precision, fc2W, [hiddenDim, numClasses]),
+            Pack("fc2.bias", precision, fc2B, [numClasses]),
+        };
+        var bundle = new GpuTextClassifierWeightFormat.Bundle(GpuTextClassifierWeightFormat.Kind.Conv, precision, quantization, vocabSize, embeddingDim, hiddenDim, seqLen, numClasses, tensors);
+        GpuTextClassifierWeightFormat.Save(path, bundle);
+    }
+
+    /// <summary>Loads weights from a versioned native binary classifier bundle (.ntcw).</summary>
+    public void LoadWeights(string path)
+    {
+        ThrowIfDisposed();
+        var b = GpuTextClassifierWeightFormat.Load(path);
+        if (b.ClassifierKind != GpuTextClassifierWeightFormat.Kind.Conv) throw new InvalidDataException($"Expected Conv bundle, got {b.ClassifierKind}.");
+        if (b.VocabSize != vocabSize || b.EmbeddingDim != embeddingDim || b.HiddenDim != hiddenDim || b.NumClasses != numClasses || b.MaxSeqLen != seqLen)
+            throw new InvalidDataException("Bundle shape does not match classifier.");
+        if (b.Quantization != GpuTextClassifierQuantization.None) throw new NotSupportedException("Quantized classifier bundle load is not implemented in this build slice yet.");
+        float[] G(string name, int len) => Unpack(b.Tensors.First(x => x.Name == name), len);
+        ValidateAndCopy(G("embedding.weight", embedding.Length), G("conv1.weight", conv1W.Length), G("conv1.bias", conv1B.Length), G("conv2.weight", conv2W.Length), G("conv2.bias", conv2B.Length), G("conv3.weight", conv3W.Length), G("conv3.bias", conv3B.Length), G("fc1.weight", fc1W.Length), G("fc1.bias", fc1B.Length), G("fc2.weight", fc2W.Length), G("fc2.bias", fc2B.Length));
+        UploadWeights();
+    }
     void ValidateAndCopy(
         float[] embeddingWeights,
         float[] conv1Weights, float[] conv1Biases,
