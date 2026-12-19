@@ -2,6 +2,7 @@
 
 ## GitHub issues log
 
+- [ ] #1978 — created during execution: consolidate duplicated sample CLI process helpers (`ClassifierCliArgumentTests`, `SilkCliParitySmokeTests`, `GpuClassifierCliParityTests`) into one shared utility.
 - [ ] #1973 — pending, out of scope: true INT8 compute kernels, real-device BF16/FP16/INT8 evidence rerun and release promotion. Documented boundary only; do not close or partially implement.
 - [ ] #1859 — closed; delivered the CLI parity oracle, precision/quant knobs, native `.ntcw` bundle and narrow runtime building blocks. Baseline for this work.
 - [ ] #1977 — merged; explicit `--silk` only (no `--auto-silk`), no silent CPU fallback. Baseline for this work.
