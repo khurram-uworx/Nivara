@@ -2888,33 +2888,11 @@ class Program
 
     static Dictionary<string, (BFloat16[] Data, int[] Shape)> ToBFloat16VisionTensors(
         Dictionary<string, (float[] Data, int[] Shape)> src)
-    {
-        var result = new Dictionary<string, (BFloat16[] Data, int[] Shape)>(src.Count);
-        foreach (var kv in src)
-        {
-            var data = kv.Value.Data;
-            var dst = new BFloat16[data.Length];
-            for (int i = 0; i < data.Length; i++)
-                dst[i] = (BFloat16)data[i];
-            result[kv.Key] = (dst, kv.Value.Shape);
-        }
-        return result;
-    }
+        => VisionTensorConversion.ToBFloat16(src);
 
     static Dictionary<string, (Half[] Data, int[] Shape)> ToHalfVisionTensors(
         Dictionary<string, (float[] Data, int[] Shape)> src)
-    {
-        var result = new Dictionary<string, (Half[] Data, int[] Shape)>(src.Count);
-        foreach (var kv in src)
-        {
-            var data = kv.Value.Data;
-            var dst = new Half[data.Length];
-            for (int i = 0; i < data.Length; i++)
-                dst[i] = (Half)data[i];
-            result[kv.Key] = (dst, kv.Value.Shape);
-        }
-        return result;
-    }
+        => VisionTensorConversion.ToHalf(src);
 
     static Dictionary<string, (float[] Data, int[] Shape)> WidenHalfTensors(
         Dictionary<string, (Half[] Data, int[] Shape)> src)
