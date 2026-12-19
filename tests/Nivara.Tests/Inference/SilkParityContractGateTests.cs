@@ -514,7 +514,7 @@ public class SilkParityContractGateTests
         var rendered = Normalize(RunChatMatrix());
         var readme = ReadRepoFile("samples/NivaraChat/README.md");
         var section = Normalize(ExtractSection(readme,
-            "### NivaraChat mode/knob support matrix (authoritative)",
+            "### NivaraChat Mode/knob support matrix (authoritative)",
             "## What it does"));
         Assert.That(section, Is.EqualTo(rendered),
             "NivaraChat README support matrix drifted from SupportMatrix.RenderMarkdown(). "

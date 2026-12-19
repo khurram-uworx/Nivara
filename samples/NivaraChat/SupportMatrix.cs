@@ -146,7 +146,7 @@ internal static class SupportMatrix
     public static string RenderMarkdown()
     {
         var sb = new StringBuilder();
-        sb.AppendLine("### NivaraChat mode/knob support matrix (authoritative)");
+        sb.AppendLine("### NivaraChat Mode/knob support matrix (authoritative)");
         sb.AppendLine();
         sb.AppendLine("This matrix is the single source of truth for NivaraChat CLI mode/knob support. It is enforced by `tests/Nivara.Tests/Inference/SilkParityContractGateTests.cs` and must stay aligned with `samples/NivaraChat/NivaraChatCli.cs`, `samples/NivaraChat/Program.cs`, `samples/NivaraChat/SmolLM/SmollmMode.cs`, `samples/NivaraChat/Qwen/QwenMode.cs`, and `samples/NivaraChat/Transformer/TransformerMode.cs`. When behavior changes, update this matrix, README, docs, and tests together.");
         sb.AppendLine();
