@@ -1,10 +1,1 @@
 #nullable enable
-static Nivara.AI.SafeTensorsLoader.ReadMetadata(byte[]! bytes) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
-static Nivara.AI.SafeTensorsLoader.ReadMetadata(string! path) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
-static Nivara.IO.SafeTensorsReader.ReadMetadata(byte[]! bytes) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
-static Nivara.IO.SafeTensorsReader.ReadMetadata(string! path) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
-static Nivara.IO.SafeTensorsWriter.Write(string! path, System.Collections.Generic.IDictionary<string!, (float[]! Data, int[]! Shape)>! tensors, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! metadata) -> void
-static Nivara.IO.SafeTensorsWriter.Write(string! path, System.Collections.Generic.IDictionary<string!, (int[]! Data, int[]! Shape)>! tensors, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! metadata) -> void
-static Nivara.IO.SafeTensorsWriter.Write(string! path, System.Collections.Generic.IDictionary<string!, (long[]! Data, int[]! Shape)>! tensors, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! metadata) -> void
-static Nivara.IO.SafeTensorsWriter.Write(string! path, System.Collections.Generic.IDictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! metadata) -> void
-static Nivara.IO.SafeTensorsWriter.Write(string! path, System.Collections.Generic.IDictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! metadata) -> void

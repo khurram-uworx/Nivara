@@ -1825,3 +1825,12 @@ Nivara.AutoDiff.Nn.LlamaLoRATarget.O = 8 -> Nivara.AutoDiff.Nn.LlamaLoRATarget
 Nivara.AutoDiff.Nn.LlamaLoRATarget.Q = 1 -> Nivara.AutoDiff.Nn.LlamaLoRATarget
 Nivara.AutoDiff.Nn.LlamaLoRATarget.V = 4 -> Nivara.AutoDiff.Nn.LlamaLoRATarget
 override Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.Forward(Nivara.AutoDiff.ReverseGradTensor<TModel>! input) -> Nivara.AutoDiff.ReverseGradTensor<TModel>!
+static Nivara.AI.SafeTensorsLoader.ReadMetadata(byte[]! bytes) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+static Nivara.AI.SafeTensorsLoader.ReadMetadata(string! path) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+static Nivara.IO.SafeTensorsReader.ReadMetadata(byte[]! bytes) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+static Nivara.IO.SafeTensorsReader.ReadMetadata(string! path) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+static Nivara.IO.SafeTensorsWriter.Write(string! path, System.Collections.Generic.IDictionary<string!, (float[]! Data, int[]! Shape)>! tensors, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! metadata) -> void
+static Nivara.IO.SafeTensorsWriter.Write(string! path, System.Collections.Generic.IDictionary<string!, (int[]! Data, int[]! Shape)>! tensors, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! metadata) -> void
+static Nivara.IO.SafeTensorsWriter.Write(string! path, System.Collections.Generic.IDictionary<string!, (long[]! Data, int[]! Shape)>! tensors, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! metadata) -> void
+static Nivara.IO.SafeTensorsWriter.Write(string! path, System.Collections.Generic.IDictionary<string!, (System.Half[]! Data, int[]! Shape)>! tensors, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! metadata) -> void
+static Nivara.IO.SafeTensorsWriter.Write(string! path, System.Collections.Generic.IDictionary<string!, (System.Numerics.BFloat16[]! Data, int[]! Shape)>! tensors, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! metadata) -> void
