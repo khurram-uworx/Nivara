@@ -66,6 +66,8 @@ public static class TransformerMode
 
     static TransformerOptions ParseArgs(string[] args)
     {
+        ValidateArgs(args);
+
         var options = new TransformerOptions();
         options.NEmbd = SampleArgs.GetInt(args, "--n-embd", options.NEmbd);
         options.NLayer = SampleArgs.GetInt(args, "--n-layer", options.NLayer);
@@ -95,6 +97,48 @@ public static class TransformerMode
         if (SampleArgs.HasFlag(args, "--silk")) options.UseSilk = true;
         if (SampleArgs.HasFlag(args, "--help") || SampleArgs.HasFlag(args, "-h")) options.ShowHelp = true;
         return options;
+    }
+
+    static void ValidateArgs(string[] args)
+    {
+        var valueFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "--n-embd", "--n-layer", "--block-size", "--n-head", "--epochs", "--batch-size", "--max-batch", "--max-seq",
+            "--lr", "--beta1", "--beta2", "--vocab-size", "--seed", "--temperature", "--top-p", "--max-new-tokens",
+            "--samples", "--data", "--prompt", "--text", "--save", "--load"
+        };
+        var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "--no-di-demo", "--kv-cache", "--no-kv-cache", "--silk", "--help", "-h"
+        };
+
+        for (int i = 0; i < args.Length; i++)
+        {
+            var token = args[i];
+            if (!token.StartsWith("-", StringComparison.Ordinal))
+            {
+                Console.Error.WriteLine($"Error: unexpected argument '{token}' for --tinyshakespeare.");
+                Environment.Exit(1);
+            }
+
+            if (boolFlags.Contains(token))
+                continue;
+
+            if (valueFlags.Contains(token))
+            {
+                if (i + 1 >= args.Length || args[i + 1].StartsWith("-", StringComparison.Ordinal))
+                {
+                    Console.Error.WriteLine($"Error: missing value for {token}.");
+                    Environment.Exit(1);
+                }
+
+                i++;
+                continue;
+            }
+
+            Console.Error.WriteLine($"Error: unknown option '{token}' for --tinyshakespeare.");
+            Environment.Exit(1);
+        }
     }
 
     static void Execute(TransformerOptions options)

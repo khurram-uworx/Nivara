@@ -320,7 +320,9 @@ string ShowMainMenu()
 void PrintUsage()
 {
     Console.WriteLine("Usage: NivaraChat <mode> [options]\n");
-    Console.WriteLine("Modes:");
+    Console.WriteLine("Commands:");
+    Console.WriteLine("  matrix               Print the canonical mode/knob support matrix (CI/contract reference)");
+    Console.WriteLine("\nModes:");
     Console.WriteLine("  --train              Train sentiment, entity, and validator models");
     Console.WriteLine("  --workflow           Run the Agent Framework workflow (Ollama optional)");
     Console.WriteLine("  --interactive        Interactive mode: agents pipeline with live input");

@@ -138,7 +138,7 @@ internal static class SupportMatrix
             FlashDecode: "N/A.",
             KvCache: "default on; --kv-cache / --no-kv-cache.",
             Adapter: "N/A.",
-            Notes: "Silk generation/training paths available via --silk. Sub-CLI parses known options via SampleArgs; no quantization/precision/flash-decode/adapter knobs."));
+            Notes: "Silk generation/training paths available via --silk. Sub-CLI validates args and fails loudly on unknown/wrong/missing options. No quantization/precision/flash-decode/adapter knobs."));
 
         return entries;
     }
