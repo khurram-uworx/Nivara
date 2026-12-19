@@ -479,8 +479,6 @@ public sealed class GpuTextLinearClassifier : IDisposable
     public IReadOnlyList<SilkTrainEpoch> Train(int[] tokens, int[] labels, int batchSize, int seqLen, int epochs, float learningRate, int seed)
     {
         ThrowIfDisposed();
-        if (precision != GpuTextClassifierPrecision.F32)
-            throw new NotSupportedException($"Narrow-precision training runtime (every-op backward/adam) is not yet fully wired for {precision}; F32 training and narrow forward/ingest/save-load are supported.");
         if (tokens is null || labels is null) throw new ArgumentNullException();
         if (tokens.Length % seqLen != 0) throw new ArgumentException("Token shape mismatch.");
         int sampleCount = tokens.Length / seqLen;
@@ -572,14 +570,24 @@ public sealed class GpuTextLinearClassifier : IDisposable
         SilkLauncher.ColSum(runtime, dzBuf.Handle, db2Buf.Handle, batch, numClasses, 1f);
         SilkLauncher.GemmTn(runtime, hBuf.Handle, dzBuf.Handle, dW2Buf.Handle,
             aRows: hiddenDim, aCols: batch, bCols: numClasses);
-        SilkLauncher.GemmNt(runtime, dzBuf.Handle, fc2Buf, dHBuf.Handle,
-            aRows: batch, aCols: numClasses, bCols: hiddenDim);
+        void GemmNtDispatch(nint a, nint bW, nint c, int aRows, int aCols, int bCols)
+        {
+            if (precision == GpuTextClassifierPrecision.BF16) SilkLauncher.GemmNtBf16(runtime, a, bW, c, aRows, aCols, bCols);
+            else if (precision == GpuTextClassifierPrecision.F16)
+            {
+                // F16 variant: same layout as NT but kernel name differs
+                runtime.SetBuffer(SilkKernels.GemmNtF16, 0, a); runtime.SetBuffer(SilkKernels.GemmNtF16, 1, bW); runtime.SetBuffer(SilkKernels.GemmNtF16, 2, c);
+                runtime.SetUInt32(SilkKernels.GemmNtF16, 3, (uint)aRows); runtime.SetUInt32(SilkKernels.GemmNtF16, 4, (uint)aCols); runtime.SetUInt32(SilkKernels.GemmNtF16, 5, (uint)bCols);
+                runtime.Run(SilkKernels.GemmNtF16, [(nuint)aRows, (nuint)((bCols + 3) / 4)], [(nuint)1, (nuint)1]);
+            }
+            else SilkLauncher.GemmNt(runtime, a, bW, c, aRows, aCols, bCols);
+        }
+        GemmNtDispatch(dzBuf.Handle, fc2Buf, dHBuf.Handle, batch, numClasses, hiddenDim);
         SilkLauncher.ReluBackward(runtime, dHBuf.Handle, hBuf.Handle, dHBuf.Handle, hidLen);
         SilkLauncher.ColSum(runtime, dHBuf.Handle, db1Buf.Handle, batch, hiddenDim, 1f);
         SilkLauncher.GemmTn(runtime, pooledBuf.Handle, dHBuf.Handle, dW1Buf.Handle,
             aRows: embeddingDim, aCols: batch, bCols: hiddenDim);
-        SilkLauncher.GemmNt(runtime, dHBuf.Handle, fc1Buf, dPooledBuf.Handle,
-            aRows: batch, aCols: hiddenDim, bCols: embeddingDim);
+        GemmNtDispatch(dHBuf.Handle, fc1Buf, dPooledBuf.Handle, batch, hiddenDim, embeddingDim);
 
         EnsureTokenBuffer(batch * seqLen);
         runtime.Upload(tokenIdBuf, tokens.AsSpan());
@@ -603,12 +611,25 @@ public sealed class GpuTextLinearClassifier : IDisposable
         float bc1 = 1f - MathF.Pow(0.9f, adamStep);
         float bc2 = 1f - MathF.Pow(0.999f, adamStep);
 
-        SilkLauncher.AdamUpdate(runtime, fc1Buf, dW1Buf.Handle, fc1Wm, fc1Wv, learningRate, bc1, bc2, 1e-8f, 0f, fc1Weight.Length);
+        void AdamW(nint w, nint g, nint m, nint v, int n)
+        {
+            if (precision == GpuTextClassifierPrecision.BF16)
+                SilkLauncher.AdamUpdateBf16(runtime, w, g, m, v, learningRate, bc1, bc2, 1e-8f, 0f, n);
+            else if (precision == GpuTextClassifierPrecision.F16)
+            {
+                runtime.SetBuffer(SilkKernels.AdamUpdateF16, 0, w); runtime.SetBuffer(SilkKernels.AdamUpdateF16, 1, g); runtime.SetBuffer(SilkKernels.AdamUpdateF16, 2, m); runtime.SetBuffer(SilkKernels.AdamUpdateF16, 3, v);
+                runtime.SetFloat32(SilkKernels.AdamUpdateF16, 4, learningRate); runtime.SetFloat32(SilkKernels.AdamUpdateF16, 5, bc1); runtime.SetFloat32(SilkKernels.AdamUpdateF16, 6, bc2); runtime.SetFloat32(SilkKernels.AdamUpdateF16, 7, 1e-8f); runtime.SetFloat32(SilkKernels.AdamUpdateF16, 8, 0f); runtime.SetUInt32(SilkKernels.AdamUpdateF16, 9, (uint)n);
+                runtime.Run(SilkKernels.AdamUpdateF16, [(nuint)SilkKernels.LinearGlobal(n)], [(nuint)SilkKernels.LinearGroupSize]);
+            }
+            else
+                SilkLauncher.AdamUpdate(runtime, w, g, m, v, learningRate, bc1, bc2, 1e-8f, 0f, n);
+        }
+        AdamW(fc1Buf, dW1Buf.Handle, fc1Wm, fc1Wv, fc1Weight.Length);
         SilkLauncher.AdamUpdate(runtime, fc1BiasBuf, db1Buf.Handle, fc1Bm, fc1Bv, learningRate, bc1, bc2, 1e-8f, 0f, fc1Bias.Length);
-        SilkLauncher.AdamUpdate(runtime, fc2Buf, dW2Buf.Handle, fc2Wm, fc2Wv, learningRate, bc1, bc2, 1e-8f, 0f, fc2Weight.Length);
+        AdamW(fc2Buf, dW2Buf.Handle, fc2Wm, fc2Wv, fc2Weight.Length);
         SilkLauncher.AdamUpdate(runtime, fc2BiasBuf, db2Buf.Handle, fc2Bm, fc2Bv, learningRate, bc1, bc2, 1e-8f, 0f, fc2Bias.Length);
 
-        SilkLauncher.AdamUpdate(runtime, embBuf, dEmbBuf, embWm, embWv, learningRate, bc1, bc2, 1e-8f, 0f, embedding.Length);
+        AdamW(embBuf, dEmbBuf, embWm, embWv, embedding.Length);
     }
 
     internal (float[] Fc1W, float[] Fc1B, float[] Fc2W, float[] Fc2B) DownloadGradients()

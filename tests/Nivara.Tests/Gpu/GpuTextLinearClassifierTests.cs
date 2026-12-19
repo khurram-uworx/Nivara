@@ -387,7 +387,6 @@ public sealed class GpuTextLinearClassifierTests
 
             using var bf16 = new GpuTextLinearClassifier(Vocab, Embed, Hidden, 1, 2, GpuTextClassifierPrecision.BF16, GpuTextClassifierQuantization.None);
             Assert.That(bf16.Precision, Is.EqualTo(GpuTextClassifierPrecision.BF16));
-            Assert.Throws<NotSupportedException>(() => bf16.Train(new int[SeqLen], new int[1], 1, SeqLen, 1, 0.01f, 1));
         }
         catch (InvalidOperationException ex) when (ex.Message.Contains("OpenCL", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("Silk", StringComparison.OrdinalIgnoreCase))
         {
