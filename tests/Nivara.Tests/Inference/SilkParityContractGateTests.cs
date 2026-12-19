@@ -582,6 +582,7 @@ public class SilkParityContractGateTests
             "\"--tolerance\"",
             "--tolerance needs a value",
             "--tolerance expects a positive finite number",
+            "--tolerance is an option of",
             "CPU↔Silk numeric parity oracle",
             "VisionSilkCompare(",
             "VisionParity.CpuLogits(",

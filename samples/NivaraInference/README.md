@@ -219,7 +219,7 @@ dotnet run --project samples/NivaraInference -c Release -- mobilenet_v2 --silk c
 `compare` runs the shared CPU reference (`samples/Nivara.Samples`) and Silk on the same input,
 prints `maxAbs`/`maxRel`/`argmaxMismatches` plus `GATE: PASS|FAIL`, and reports parity against the
 committed PyTorch fixture when present. Defaults: F32 `2e-4`, BF16 `0.5`, FP16 `0.05`
-(measured bounds; narrow paths are F32→narrow weight-rounding dominated). The CPU-only
+(measured bounds; narrow paths are F32→narrow weight-rounding dominated). `--tolerance` is accepted only with vision `--silk compare`; other model/mode combinations reject loudly. The CPU-only
 `mobilenet_v2 compare` / `resnet18 compare` export logits to
 `samples/data/<model>/compare_logits_cs.bin`. See `docs/VISION.md` and
 `docs/SILK-PARITY-EVIDENCE.md`.

@@ -21,7 +21,6 @@ class Program
     static bool _visionNarrowBf16;
     static bool _visionNarrowFp16;
     static double? _visionTolerance;
-    internal static double? VisionTolerance => _visionTolerance;
     static SilkWeightQuantization _quantization;
     internal static SilkWeightQuantization ResolvedQuantization => _quantization;
     static bool _emitTokenIds;
@@ -691,6 +690,12 @@ class Program
                 Console.Error.WriteLine($"--iters expects a positive integer; got '{itersArg}'.");
                 return 1;
             }
+        }
+
+        if (_visionTolerance.HasValue && !(useSilk && IsVisionModel(modelType) && mode == "compare"))
+        {
+            Console.Error.WriteLine($"--tolerance is an option of 'mobilenet_v2 --silk compare' and 'resnet18 --silk compare' only; got '{got}'.");
+            return 1;
         }
 
         if (useSilk && !SilkModes.ContainsKey(modelType))

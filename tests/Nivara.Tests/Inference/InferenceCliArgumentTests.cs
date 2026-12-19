@@ -857,6 +857,12 @@ public class InferenceCliArgumentTests
                 AssertRejected(Run("mobilenet_v2", "--silk", "compare", "--tolerance", bad),
                     "--tolerance expects a positive finite number");
 
+            // The flag names its own scope; it must not be silently ignored on another model/mode.
+            AssertRejected(Run("minilm", "--silk", "compare", "--tolerance", "0.1"),
+                "--tolerance is an option of 'mobilenet_v2 --silk compare' and 'resnet18 --silk compare' only");
+            AssertRejected(Run("mobilenet_v2", "--silk", "--tolerance", "0.1"),
+                "--tolerance is an option of 'mobilenet_v2 --silk compare' and 'resnet18 --silk compare' only");
+
             foreach (string[] args in new[]
             {
                 new[] { "mobilenet_v2", "--silk", "compare", "--tolerance", "0.001" },
