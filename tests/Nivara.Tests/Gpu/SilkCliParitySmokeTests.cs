@@ -334,7 +334,9 @@ public sealed class SilkCliParitySmokeTests
 
     static string? ExtractGeneratedTokenIds(string output)
     {
-        var m = Regex.Match(output, @"Generated token ids:\s*\[(?<ids>[^\]]*)\]", RegexOptions.IgnoreCase);
+        var m = Regex.Match(output, @"TOKEN_IDS:\s*\[(?<ids>[^\]]*)\]", RegexOptions.IgnoreCase);
+        if (!m.Success)
+            m = Regex.Match(output, @"Generated token ids:\s*\[(?<ids>[^\]]*)\]", RegexOptions.IgnoreCase);
         if (!m.Success) return null;
         return Regex.Replace(m.Groups["ids"].Value, @"\s+", "");
     }
@@ -443,14 +445,14 @@ public sealed class SilkCliParitySmokeTests
     {
         RequireCheckpoint("smollm-135m");
         RunPairedParity(
-            new SmokeCase("smollm", "generate", "cpu", "native", "--precision native", "real",
-                ["smollm", "generate", "--precision", "native"],
+            new SmokeCase("smollm", "generate", "cpu", "native", "--precision native --emit-token-ids", "real",
+                ["smollm", "generate", "--precision", "native", "--emit-token-ids"],
                 RequiredCheckpointDir: "smollm-135m",
-                ExpectedSignal: "Generated token ids:"),
-            new SmokeCase("smollm", "generate", "silk", "native", "--silk --precision native", "real",
-                ["smollm", "generate", "--silk", "--precision", "native"],
+                ExpectedSignal: "TOKEN_IDS:"),
+            new SmokeCase("smollm", "generate", "silk", "native", "--silk --precision native --emit-token-ids", "real",
+                ["smollm", "generate", "--silk", "--precision", "native", "--emit-token-ids"],
                 RequiredCheckpointDir: "smollm-135m",
-                ExpectedSignal: "Generated token ids:"),
+                ExpectedSignal: "TOKEN_IDS:"),
             ExtractGeneratedTokenIds);
     }
 

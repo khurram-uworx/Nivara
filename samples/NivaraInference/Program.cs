@@ -22,6 +22,8 @@ class Program
     static bool _visionNarrowFp16;
     static SilkWeightQuantization _quantization;
     internal static SilkWeightQuantization ResolvedQuantization => _quantization;
+    static bool _emitTokenIds;
+    internal static bool EmitTokenIds => _emitTokenIds;
     const double GateRelTol = 1e-3; // GPU-vs-CPU f32 parity bound: |gpu − ref| ≤ GateRelTol·(1+|ref|)
 
     /// <summary>SmolLM-135M-shaped config for the synthetic (fabricated-weights) benchmark.
@@ -156,6 +158,7 @@ class Program
         bool force = false;
         bool plain = false;
         bool syntheticWeights = false;
+        bool emitTokenIds = false;
         bool useSilk = false;
         bool useBlas = false;
         int blasThreads = 1;
@@ -306,6 +309,8 @@ class Program
                 plain = true;
             else if (args[i] == "--synthetic-weights")
                 syntheticWeights = true;
+            else if (args[i] == "--emit-token-ids")
+                emitTokenIds = true;
             else if (args[i] == "--silk")
                 useSilk = true;
             else if (args[i] == "--blas")
@@ -702,6 +707,13 @@ class Program
         catch (ArgumentException ex)
         {
             Console.Error.WriteLine(ex.Message);
+            return 1;
+        }
+
+        _emitTokenIds = emitTokenIds;
+        if (_emitTokenIds && modelType is not ("smollm" or "qwen"))
+        {
+            Console.Error.WriteLine("--emit-token-ids is supported only for 'smollm' and 'qwen' generation modes.");
             return 1;
         }
 
@@ -4631,6 +4643,8 @@ class Program
                           $"({generated * 1000.0 / Math.Max(1, genMs):F2} tok/s)");
         Console.WriteLine($"  Prefill: {prefillMs} ms  Decode: {decodeMs} ms ({decodeTokS:F2} tok/s)");
         Console.WriteLine($"Generated token ids: [{string.Join(", ", generatedIds)}]");
+        if (Program.EmitTokenIds)
+            Console.WriteLine($"TOKEN_IDS:[{string.Join(",", generatedIds)}]");
         Console.WriteLine($"Decoded: \"{tokenizer.Decode(sequence)}\"");
         Console.WriteLine();
 
@@ -5035,6 +5049,8 @@ class Program
                           $"({generated * 1000.0 / Math.Max(1, genMs):F2} tok/s)");
         Console.WriteLine($"  Prefill: {prefillMs} ms  Decode: {decodeMs} ms ({decodeTokS:F2} tok/s)");
         Console.WriteLine($"Generated token ids: [{string.Join(", ", generatedIds)}]");
+        if (Program.EmitTokenIds)
+            Console.WriteLine($"TOKEN_IDS:[{string.Join(",", generatedIds)}]");
         Console.WriteLine($"Decoded: \"{tokenizer.Decode(sequence)}\"");
         Console.WriteLine();
 

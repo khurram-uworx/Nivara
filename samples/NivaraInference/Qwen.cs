@@ -379,6 +379,8 @@ public static class Qwen
         sw.Stop();
         Console.WriteLine();
         Console.WriteLine($"Assistant: {tokenizer.Decode(ids)}");
+        if (Program.EmitTokenIds)
+            Console.WriteLine($"TOKEN_IDS:[{string.Join(",", ids)}]");
         Console.WriteLine($"{ids.Count} tokens in {sw.Elapsed.TotalSeconds:F1}s");
         return 0;
     }
@@ -1634,6 +1636,8 @@ public static class Qwen
         sw.Stop();
         Console.WriteLine();
         Console.WriteLine($"Assistant: {tokenizer.Decode(ids)}");
+        if (Program.EmitTokenIds)
+            Console.WriteLine($"TOKEN_IDS:[{string.Join(",", ids)}]");
         Console.WriteLine($"{ids.Count} tokens in {sw.Elapsed.TotalSeconds:F1}s");
         return 0;
     }
