@@ -191,5 +191,8 @@ internal static class DocsCoveragePins
     /// +4 for #1859: GPU text classifier parity oracle/contract docs add widened-scope markdown
     /// references (SILK-PARITY/SILK-PARITY-EVIDENCE/README/manifest cross-links for parity command
     /// and release-evidence capture path).
-    internal const int ExpectedDocumentReferenceCount = 809;
+    /// +5 for #1860: vision numeric-parity docs and the CI-safe source-token gate add
+    /// widened-scope markdown references (VISION.md/SILK-PARITY.md/SILK-PARITY-EVIDENCE.md/
+    /// NivaraInference README cross-links plus the doc paths pinned in SilkParityContractGateTests).
+    internal const int ExpectedDocumentReferenceCount = 814;
 }

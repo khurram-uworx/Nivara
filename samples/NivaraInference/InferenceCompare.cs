@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Numerics.Tensors;
 using System.Runtime.InteropServices;
+using Nivara.Samples;
 
 namespace NivaraInference;
 
@@ -11,8 +12,8 @@ namespace NivaraInference;
 /// </summary>
 public static class InferenceCompare
 {
-    public static int VisionCompare(Dictionary<string, (float[] Data, int[] Shape)> tensors, string modelType)
-        => RunCompare(tensors, modelType);
+    public static int VisionCompare(Dictionary<string, (float[] Data, int[] Shape)> tensors, string modelType, double? tolerance = null, bool json = false)
+        => RunCompare(tensors, modelType, tolerance, json);
 
     public static int VisionCompareDiag(Dictionary<string, (float[] Data, int[] Shape)> tensors, string modelType)
         => RunCompareDiag(tensors, modelType);
@@ -55,7 +56,7 @@ public static class InferenceCompare
     private static int ProgramRunDistilBertSstCompare(Dictionary<string, (float[] Data, int[] Shape)> tensors)
         => Program.RunDistilBertSstCompare(tensors);
 
-    private static int RunCompare(Dictionary<string, (float[] Data, int[] Shape)> tensors, string modelType)
+    private static int RunCompare(Dictionary<string, (float[] Data, int[] Shape)> tensors, string modelType, double? tolerance = null, bool json = false)
     {
         string inputPath = Path.Combine("samples", "data", "compare_input.bin");
         if (!File.Exists(inputPath))
@@ -65,11 +66,11 @@ public static class InferenceCompare
             return 1;
         }
 
-        Console.WriteLine($"Reading input from {inputPath}...");
+        if (!json) Console.WriteLine($"Reading input from {inputPath}...");
         var rawBytes = File.ReadAllBytes(inputPath);
         float[] inputData = new float[rawBytes.Length / 4];
         Buffer.BlockCopy(rawBytes, 0, inputData, 0, rawBytes.Length);
-        Console.WriteLine($"  {inputData.Length} floats, mean={TensorPrimitives.Average(inputData.AsSpan()):F6}");
+        if (!json) Console.WriteLine($"  {inputData.Length} floats, mean={TensorPrimitives.Average(inputData.AsSpan()):F6}");
 
         var input = Nivara.AutoDiff.ReverseGradTensor<float>.FromMatrix(inputData, 1, 3 * 224 * 224);
         input.Reshape(1, 3, 224, 224);
@@ -81,12 +82,15 @@ public static class InferenceCompare
             _ => throw new ArgumentException($"Unknown model: {modelType}")
         };
 
-        Console.WriteLine("Running forward pass...");
+        if (!json) Console.WriteLine("Running forward pass...");
         var sw = Stopwatch.StartNew();
         var output = model.Forward(input);
         sw.Stop();
-        Console.WriteLine($"Forward pass: {sw.ElapsedMilliseconds} ms");
-        Console.WriteLine($"Output shape: [{string.Join(", ", output.Shape)}]");
+        if (!json)
+        {
+            Console.WriteLine($"Forward pass: {sw.ElapsedMilliseconds} ms");
+            Console.WriteLine($"Output shape: [{string.Join(", ", output.Shape)}]");
+        }
 
         int numClasses = output.Shape[^1];
         var logits = new float[numClasses];
@@ -94,25 +98,78 @@ public static class InferenceCompare
         if (!outSpan.IsEmpty)
             outSpan.CopyTo(logits);
 
-        Console.WriteLine($"Raw logits (first 10):");
-        Console.Write("  [");
-        for (int i = 0; i < Math.Min(10, numClasses); i++)
+        if (!json)
         {
-            Console.Write($"{logits[i]:F6}");
-            if (i < 9) Console.Write(", ");
+            Console.WriteLine($"Raw logits (first 10):");
+            Console.Write("  [");
+            for (int i = 0; i < Math.Min(10, numClasses); i++)
+            {
+                Console.Write($"{logits[i]:F6}");
+                if (i < 9) Console.Write(", ");
+            }
+            Console.WriteLine("]");
+            Console.WriteLine($"Logits stats: min={TensorPrimitives.Min(logits.AsSpan()):F6}, max={TensorPrimitives.Max(logits.AsSpan()):F6}, mean={TensorPrimitives.Average(logits.AsSpan()):F6}");
+            Program.PrintTopK(output);
         }
-        Console.WriteLine("]");
 
-        Console.WriteLine($"Logits stats: min={TensorPrimitives.Min(logits.AsSpan()):F6}, max={TensorPrimitives.Max(logits.AsSpan()):F6}, mean={TensorPrimitives.Average(logits.AsSpan()):F6}");
-
-        Program.PrintTopK(output);
-
-        var logitsPath = Path.Combine("samples", "data", "compare_logits_cs.bin");
+        var logitsPath = Path.Combine("samples", "data", modelType, "compare_logits_cs.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(logitsPath)!);
         using (var fs = File.Create(logitsPath))
             fs.Write(MemoryMarshal.AsBytes(logits.AsSpan()));
-        Console.WriteLine($"Saved logits to {logitsPath}");
+        if (!json) Console.WriteLine($"Saved logits to {logitsPath}");
 
-        return 0;
+        string fixturePath = Path.Combine("samples", "data", "torch-comparison", $"vision_{modelType}_logits.bin");
+        if (!File.Exists(fixturePath))
+        {
+            if (json)
+                Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { model = modelType, mode = "cpu-compare", precision = "f32", pass = (bool?)null, reason = "torch-fixture-missing" }));
+            else
+                Console.WriteLine("Torch fixture not found; no numeric gate (logits exported only).");
+            return 0;
+        }
+
+        var fixtureBytes = File.ReadAllBytes(fixturePath);
+        float[] torch = new float[fixtureBytes.Length / 4];
+        Buffer.BlockCopy(fixtureBytes, 0, torch, 0, fixtureBytes.Length);
+        if (torch.Length != logits.Length)
+        {
+            if (json)
+                Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { model = modelType, mode = "cpu-compare", precision = "f32", pass = false, reason = "torch-fixture-length-mismatch", fixtureLength = torch.Length, logitsLength = logits.Length }));
+            else
+                Console.Error.WriteLine($"Torch fixture length mismatch: fixture={torch.Length} logits={logits.Length}.");
+            return 1;
+        }
+
+        double tol = tolerance ?? VisionParity.F32MaxScaledResidual;
+        var stats = VisionParity.Compare(logits, torch);
+        int cpuArgmax = VisionParity.ArgMax(logits);
+        int torchArgmax = VisionParity.ArgMax(torch);
+        bool pass = stats.MaxRel <= tol && stats.ArgmaxMismatches == 0;
+        if (json)
+        {
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
+            {
+                model = modelType,
+                mode = "cpu-compare",
+                precision = "f32",
+                tolerance = tol,
+                maxAbs = stats.MaxAbs,
+                maxRel = stats.MaxRel,
+                argmaxMismatches = stats.ArgmaxMismatches,
+                cpuArgmax,
+                torchArgmax,
+                pass
+            }));
+        }
+        else
+        {
+            Console.WriteLine($"CPU↔Torch numeric parity oracle: {modelType} (f32)");
+            Console.WriteLine($"Tolerance (scaled residual): {tol:E3}");
+            Console.WriteLine($"maxAbs={stats.MaxAbs:E3} maxRel={stats.MaxRel:E3} "
+                + $"argmaxMismatches={stats.ArgmaxMismatches} (cpuArgmax={cpuArgmax}, torchArgmax={torchArgmax})");
+            Console.WriteLine(pass ? "GATE: PASS" : "GATE: FAIL");
+        }
+        return pass ? 0 : 1;
     }
 
     private static int RunCompareDiag(Dictionary<string, (float[] Data, int[] Shape)> tensors, string modelType)

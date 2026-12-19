@@ -2,7 +2,7 @@ using Nivara.AutoDiff;
 using Nivara.AutoDiff.Nn;
 using Nivara.AutoDiff.Operations;
 
-namespace NivaraInference;
+namespace Nivara.Samples;
 
 internal sealed class ResNet18 : Module<float>
 {

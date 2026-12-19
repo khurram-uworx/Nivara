@@ -20,6 +20,9 @@ class Program
 {
     static bool _visionNarrowBf16;
     static bool _visionNarrowFp16;
+    static double? _visionTolerance;
+    static bool _visionJson;
+    internal static bool VisionJson => _visionJson;
     static SilkWeightQuantization _quantization;
     internal static SilkWeightQuantization ResolvedQuantization => _quantization;
     static bool _emitTokenIds;
@@ -137,8 +140,11 @@ class Program
             return 0;
         }
 
-        Console.WriteLine("=== Nivara HuggingFace Inference ===");
-        Console.WriteLine();
+        if (!args.Contains("--json"))
+        {
+            Console.WriteLine("=== Nivara HuggingFace Inference ===");
+            Console.WriteLine();
+        }
 
         string modelType = args.Length > 0 ? args[0] : "";
         string resolvedType = modelType switch
@@ -311,6 +317,28 @@ class Program
                 syntheticWeights = true;
             else if (args[i] == "--emit-token-ids")
                 emitTokenIds = true;
+            else if (args[i] == "--tolerance")
+            {
+                // Vision --silk compare gate bound (scaled residual). The value is consumed and
+                // validated here so a bad flag can never fall through to the positional mode.
+                if (i + 1 >= args.Length)
+                {
+                    Console.Error.WriteLine("--tolerance needs a value (positive number).");
+                    return 1;
+                }
+
+                if (!double.TryParse(args[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture,
+                        out double parsedTolerance) || !double.IsFinite(parsedTolerance) || parsedTolerance <= 0)
+                {
+                    Console.Error.WriteLine($"--tolerance expects a positive finite number; got '{args[i + 1]}'.");
+                    return 1;
+                }
+
+                _visionTolerance = parsedTolerance;
+                i++;
+            }
+            else if (args[i] == "--json")
+                _visionJson = true;
             else if (args[i] == "--silk")
                 useSilk = true;
             else if (args[i] == "--blas")
@@ -489,6 +517,8 @@ class Program
             Console.WriteLine("  ab                A/B scalar vs widen comparison (smollm only)");
             Console.WriteLine("  tools             Native Qwen2.5 function calling (getWeather tool loop)");
             Console.WriteLine("  distill           Teacher distillation into a tiny sentiment classifier");
+            Console.WriteLine("  compare           Vision (mobilenet_v2/resnet18): CPU↔Torch numeric oracle; with --silk also compares CPU↔Silk");
+            Console.WriteLine("                    (maxAbs/maxRel/argmax + GATE PASS/FAIL); exits non-zero on FAIL");
             Console.WriteLine("  <image-path>      Run inference on a single image");
             Console.WriteLine();
             Console.WriteLine("Decision (no checkpoint; calls a decision-model engine over HTTP or in-process):");
@@ -517,6 +547,9 @@ class Program
             Console.WriteLine("                     model-supported modes (incl. compare/compare_diag where implemented); 'qwen' adds tools/distill. Competing");
             Console.WriteLine("                     BF16 weights on ModernBERT; fp16 supported there too. (Issue #1019)");
             Console.WriteLine("                     'smollm' / 'qwen' default to BF16 storage / F32 compute on Silk (native).");
+            Console.WriteLine("  --tolerance <x>   Vision compare scaled-residual bound (|a-ref|/(1+|ref|)).");
+            Console.WriteLine("                     Positive finite number; defaults F32 2e-4, BF16 0.5, FP16 0.05.");
+            Console.WriteLine("  --json            Emit machine-readable JSON for vision compare modes.");
             Console.WriteLine();
             Console.WriteLine("BLAS (all models):");
             Console.WriteLine("  --blas             Register the OpenBLAS GEMM provider (opt-in). Default off;");
@@ -665,6 +698,18 @@ class Program
                 Console.Error.WriteLine($"--iters expects a positive integer; got '{itersArg}'.");
                 return 1;
             }
+        }
+
+        if (_visionTolerance.HasValue && !(IsVisionModel(modelType) && mode == "compare"))
+        {
+            Console.Error.WriteLine($"--tolerance is an option of vision compare modes only ('mobilenet_v2 compare', 'mobilenet_v2 --silk compare', 'resnet18 compare', 'resnet18 --silk compare'); got '{got}'.");
+            return 1;
+        }
+
+        if (_visionJson && !(IsVisionModel(modelType) && mode == "compare"))
+        {
+            Console.Error.WriteLine($"--json is an option of vision compare modes only ('mobilenet_v2 compare', 'mobilenet_v2 --silk compare', 'resnet18 compare', 'resnet18 --silk compare'); got '{got}'.");
+            return 1;
         }
 
         if (useSilk && !SilkModes.ContainsKey(modelType))
@@ -1102,7 +1147,8 @@ class Program
                 return 1;
             }
 
-            Console.WriteLine($"Loading weights ({precision}) from {Path.GetFileName(modelPath)}...");
+            if (!_visionJson)
+                Console.WriteLine($"Loading weights ({precision}) from {Path.GetFileName(modelPath)}...");
         }
 
         // Exactly one dtype is read per run. The F32 map is loaded on first use, so a run that
@@ -1122,8 +1168,11 @@ class Program
             var loadSwF32 = Stopwatch.StartNew();
             tensorsF32 = SafeTensorsLoader.Read(modelPath);
             loadSwF32.Stop();
-            Console.WriteLine($"  SafeTensors parse (F32): {loadSwF32.ElapsedMilliseconds} ms ({tensorsF32.Count} tensors)");
-            Console.WriteLine();
+            if (!_visionJson)
+            {
+                Console.WriteLine($"  SafeTensors parse (F32): {loadSwF32.ElapsedMilliseconds} ms ({tensorsF32.Count} tensors)");
+                Console.WriteLine();
+            }
             return tensorsF32;
         }
 
@@ -1161,7 +1210,7 @@ class Program
                     return RunMobileNetV2SilkInference(mobSilkTensors, mode);
                 }
                 if (compareDiag) return InferenceCompare.VisionCompareDiag(F32(), "mobilenet_v2");
-                if (compare) return InferenceCompare.VisionCompare(F32(), "mobilenet_v2");
+                if (compare) return InferenceCompare.VisionCompare(F32(), "mobilenet_v2", _visionTolerance, _visionJson);
                 return benchmark ? RunMobileNetV2Benchmark(F32()) : RunMobileNetV2Inference(F32(), mode);
             case "resnet18":
                 if (useSilk)
@@ -1175,7 +1224,7 @@ class Program
                     return RunResNet18SilkInference(resSilkTensors, mode);
                 }
                 if (compareDiag) return InferenceCompare.VisionCompareDiag(F32(), "resnet18");
-                if (compare) return InferenceCompare.VisionCompare(F32(), "resnet18");
+                if (compare) return InferenceCompare.VisionCompare(F32(), "resnet18", _visionTolerance, _visionJson);
                 return benchmark ? RunResNet18Benchmark(F32()) : RunResNet18Inference(F32(), mode);
             case "minilm":
                 if (useSilk)
@@ -1703,38 +1752,120 @@ class Program
         return 0;
     }
 
-    internal static int RunMobileNetV2SilkCompare(Dictionary<string, (float[] Data, int[] Shape)> tensors)
+    static int VisionSilkCompare(
+        Dictionary<string, (float[] Data, int[] Shape)> tensors,
+        string modelType,
+        Func<float[], float[]> silkForward,
+        Func<Dictionary<string, (float[] Data, int[] Shape)>, Module<float>> loadCpu)
     {
         string inputPath = Path.Combine("samples", "data", "compare_input.bin");
         if (!File.Exists(inputPath))
         {
             Console.Error.WriteLine($"Input file not found: {inputPath}");
+            Console.Error.WriteLine("Run: python samples/NivaraInference/Python/generate_input.py");
             return 1;
         }
+
         var rawBytes = File.ReadAllBytes(inputPath);
         float[] inputData = new float[rawBytes.Length / 4];
         Buffer.BlockCopy(rawBytes, 0, inputData, 0, rawBytes.Length);
 
+        string precision = _visionNarrowBf16 ? "bf16" : _visionNarrowFp16 ? "fp16" : "f32";
+        double tolerance = _visionTolerance ?? precision switch
+        {
+            "bf16" => VisionParity.Bf16MaxScaledResidual,
+            "fp16" => VisionParity.Fp16MaxScaledResidual,
+            _ => VisionParity.F32MaxScaledResidual,
+        };
+
+        if (!_visionJson)
+        {
+            Console.WriteLine($"CPU↔Silk numeric parity oracle: {modelType} ({precision})");
+            Console.WriteLine($"Tolerance (scaled residual): {tolerance:E3}");
+            Console.WriteLine("Running CPU and Silk forward passes...");
+        }
+        var cpu = VisionParity.CpuLogits(loadCpu(tensors), inputData);
+        var sw = Stopwatch.StartNew();
+        var silk = silkForward(inputData);
+        sw.Stop();
+
+        if (!_visionJson)
+        {
+            Console.WriteLine($"Silk forward pass: {sw.ElapsedMilliseconds} ms");
+            Console.WriteLine($"Output: {silk.Length} logits");
+            Console.Write("  [");
+            for (int i = 0; i < Math.Min(10, silk.Length); i++)
+            {
+                Console.Write($"{silk[i]:F6}");
+                if (i < 9) Console.Write(", ");
+            }
+            Console.WriteLine("]");
+        }
+
+        var stats = VisionParity.Compare(silk, cpu);
+        int cpuArgmax = VisionParity.ArgMax(cpu);
+        int silkArgmax = VisionParity.ArgMax(silk);
+
+        VisionParity.Stats? torchStats = null;
+        int? torchArgmax = null;
+        string fixturePath = Path.Combine("samples", "data", "torch-comparison", $"vision_{modelType}_logits.bin");
+        if (File.Exists(fixturePath))
+        {
+            var fixtureBytes = File.ReadAllBytes(fixturePath);
+            float[] torch = new float[fixtureBytes.Length / 4];
+            Buffer.BlockCopy(fixtureBytes, 0, torch, 0, fixtureBytes.Length);
+            if (torch.Length == silk.Length)
+            {
+                torchStats = VisionParity.Compare(silk, torch);
+                torchArgmax = VisionParity.ArgMax(torch);
+            }
+        }
+
+        bool pass = stats.MaxRel <= tolerance && stats.ArgmaxMismatches == 0;
+        if (_visionJson)
+        {
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
+            {
+                model = modelType,
+                mode = "silk-compare",
+                precision,
+                tolerance,
+                maxAbs = stats.MaxAbs,
+                maxRel = stats.MaxRel,
+                argmaxMismatches = stats.ArgmaxMismatches,
+                cpuArgmax,
+                silkArgmax,
+                torchMaxAbs = torchStats?.MaxAbs,
+                torchMaxRel = torchStats?.MaxRel,
+                torchArgmaxMismatches = torchStats?.ArgmaxMismatches,
+                torchArgmax,
+                pass
+            }));
+        }
+        else
+        {
+            Console.WriteLine($"maxAbs={stats.MaxAbs:E3} maxRel={stats.MaxRel:E3} "
+                + $"argmaxMismatches={stats.ArgmaxMismatches} "
+                + $"(cpuArgmax={cpuArgmax}, silkArgmax={silkArgmax})");
+            if (torchStats is { } ts)
+                Console.WriteLine($"vs Torch fixture: maxAbs={ts.MaxAbs:E3} maxRel={ts.MaxRel:E3} "
+                    + $"argmaxMismatches={ts.ArgmaxMismatches} (torchArgmax={torchArgmax})");
+            else if (File.Exists(fixturePath))
+                Console.WriteLine("vs Torch fixture: skipped (length mismatch)");
+            Console.WriteLine(pass ? "GATE: PASS" : "GATE: FAIL");
+        }
+        return pass ? 0 : 1;
+    }
+
+    internal static int RunMobileNetV2SilkCompare(Dictionary<string, (float[] Data, int[] Shape)> tensors)
+    {
         using var runtime = new Nivara.Silk.SilkRuntime();
         var runner = _visionNarrowBf16
             ? new Nivara.Silk.SilkMobileNetV2GpuRunner(runtime, ToBFloat16VisionTensors(tensors))
             : _visionNarrowFp16
                 ? new Nivara.Silk.SilkMobileNetV2GpuRunner(runtime, ToHalfVisionTensors(tensors))
                 : new Nivara.Silk.SilkMobileNetV2GpuRunner(runtime, tensors);
-        Console.WriteLine("Running forward pass...");
-        var sw = Stopwatch.StartNew();
-        var logits = runner.Forward(inputData);
-        sw.Stop();
-        Console.WriteLine($"Forward pass: {sw.ElapsedMilliseconds} ms");
-        Console.WriteLine($"Output: {logits.Length} logits");
-        Console.Write("  [");
-        for (int i = 0; i < Math.Min(10, logits.Length); i++)
-        {
-            Console.Write($"{logits[i]:F6}");
-            if (i < 9) Console.Write(", ");
-        }
-        Console.WriteLine("]");
-        return 0;
+        return VisionSilkCompare(tensors, "mobilenet_v2", runner.Forward, t => MobileNetV2.LoadWeights(t));
     }
 
     static int RunResNet18SilkInference(Dictionary<string, (float[] Data, int[] Shape)> tensors, string mode)
@@ -1816,36 +1947,13 @@ class Program
 
     internal static int RunResNet18SilkCompare(Dictionary<string, (float[] Data, int[] Shape)> tensors)
     {
-        string inputPath = Path.Combine("samples", "data", "compare_input.bin");
-        if (!File.Exists(inputPath))
-        {
-            Console.Error.WriteLine($"Input file not found: {inputPath}");
-            return 1;
-        }
-        var rawBytes = File.ReadAllBytes(inputPath);
-        float[] inputData = new float[rawBytes.Length / 4];
-        Buffer.BlockCopy(rawBytes, 0, inputData, 0, rawBytes.Length);
-
         using var runtime = new Nivara.Silk.SilkRuntime();
         var runner = _visionNarrowBf16
             ? new Nivara.Silk.SilkResNet18GpuRunner(runtime, ToBFloat16VisionTensors(tensors))
             : _visionNarrowFp16
                 ? new Nivara.Silk.SilkResNet18GpuRunner(runtime, ToHalfVisionTensors(tensors))
                 : new Nivara.Silk.SilkResNet18GpuRunner(runtime, tensors);
-        Console.WriteLine("Running forward pass...");
-        var sw = Stopwatch.StartNew();
-        var logits = runner.Forward(inputData);
-        sw.Stop();
-        Console.WriteLine($"Forward pass: {sw.ElapsedMilliseconds} ms");
-        Console.WriteLine($"Output: {logits.Length} logits");
-        Console.Write("  [");
-        for (int i = 0; i < Math.Min(10, logits.Length); i++)
-        {
-            Console.Write($"{logits[i]:F6}");
-            if (i < 9) Console.Write(", ");
-        }
-        Console.WriteLine("]");
-        return 0;
+        return VisionSilkCompare(tensors, "resnet18", runner.Forward, t => ResNet18.LoadWeights(t));
     }
 
     static int RunResNet18Inference(
@@ -2888,33 +2996,11 @@ class Program
 
     static Dictionary<string, (BFloat16[] Data, int[] Shape)> ToBFloat16VisionTensors(
         Dictionary<string, (float[] Data, int[] Shape)> src)
-    {
-        var result = new Dictionary<string, (BFloat16[] Data, int[] Shape)>(src.Count);
-        foreach (var kv in src)
-        {
-            var data = kv.Value.Data;
-            var dst = new BFloat16[data.Length];
-            for (int i = 0; i < data.Length; i++)
-                dst[i] = (BFloat16)data[i];
-            result[kv.Key] = (dst, kv.Value.Shape);
-        }
-        return result;
-    }
+        => VisionTensorConversion.ToBFloat16(src);
 
     static Dictionary<string, (Half[] Data, int[] Shape)> ToHalfVisionTensors(
         Dictionary<string, (float[] Data, int[] Shape)> src)
-    {
-        var result = new Dictionary<string, (Half[] Data, int[] Shape)>(src.Count);
-        foreach (var kv in src)
-        {
-            var data = kv.Value.Data;
-            var dst = new Half[data.Length];
-            for (int i = 0; i < data.Length; i++)
-                dst[i] = (Half)data[i];
-            result[kv.Key] = (dst, kv.Value.Shape);
-        }
-        return result;
-    }
+        => VisionTensorConversion.ToHalf(src);
 
     static Dictionary<string, (float[] Data, int[] Shape)> WidenHalfTensors(
         Dictionary<string, (Half[] Data, int[] Shape)> src)

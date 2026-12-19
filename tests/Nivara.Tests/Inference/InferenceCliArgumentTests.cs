@@ -19,7 +19,7 @@ namespace Nivara.Tests.Inference;
 /// <c>--plain</c>/<c>--text</c>/<c>--no-kv-cache</c>/<c>--synthetic-weights</c>
 /// scopes (#580), the real-weights <c>smollm --profile</c> reject (#1647), the
 /// <c>qwen --gguf profile</c> reject without <c>--silk</c> (#1843: the GGUF Silk path profiles per
-/// phase, the CPU path has none, so it is rejected rather than silently benchmarked), the <c>--flash-decode</c>/<c>--flash-decode-kv-chunk</c> value/scope/silent-ignore rejects (#1497), the <c>--quantization</c> value/scope/model rejects (#1856), the <c>--blas</c>/<c>--threads</c>/<c>--blas-threads</c> rejects (#1119), plus the <c>decision</c> surface (mode allow-list, GPU scope, explicit-precision-rejected-for-HTTP-engines,
+/// phase, the CPU path has none, so it is rejected rather than silently benchmarked), the <c>--flash-decode</c>/<c>--flash-decode-kv-chunk</c> value/scope/silent-ignore rejects (#1497), the <c>--quantization</c> value/scope/model rejects (#1856), the <c>--blas</c>/<c>--threads</c>/<c>--blas-threads</c> rejects (#1119), the vision <c>--tolerance</c> value guard (#1860), plus the <c>decision</c> surface (mode allow-list, GPU scope, explicit-precision-rejected-for-HTTP-engines,
 /// and the <c>--url</c>, <c>--model</c>, engine-positional and benchmark scope). The <c>decision</c>
 /// happy path is
 /// deliberately not gated: it needs a live decision-model server. #589 requires each reject to be
@@ -837,6 +837,72 @@ public class InferenceCliArgumentTests
                     $"'{label}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
                 Assert.That(result.StdErr, Does.Not.Contain("Unsupported mode"));
                 Assert.That(result.StdErr, Does.Not.Contain("no narrow-precision path"));
+            }
+        });
+    }
+
+    /// <summary>
+    /// #1860: the vision CPU↔Silk oracle's <c>--tolerance</c> validates its own value before any
+    /// model lookup, and a valid value does not change mode dispatch: it still reaches the
+    /// model-file lookup (no checkpoint in the temp working directory).
+    /// </summary>
+    [Test]
+    public void VisionCompareTolerance_ValueGuardAndAcceptedDispatch()
+    {
+        Assert.Multiple(() =>
+        {
+            AssertRejected(Run("mobilenet_v2", "--silk", "compare", "--tolerance"),
+                "--tolerance needs a value");
+            foreach (string bad in new[] { "abc", "0", "-1", "NaN", "Infinity" })
+                AssertRejected(Run("mobilenet_v2", "--silk", "compare", "--tolerance", bad),
+                    "--tolerance expects a positive finite number");
+
+            // The flag names its own scope; it must not be silently ignored on another model/mode.
+            AssertRejected(Run("minilm", "--silk", "compare", "--tolerance", "0.1"),
+                "--tolerance is an option of vision compare modes only");
+            AssertRejected(Run("mobilenet_v2", "--silk", "--tolerance", "0.1"),
+                "--tolerance is an option of vision compare modes only");
+
+            // CPU-only vision compare also accepts tolerance (CPU↔Torch numeric gate).
+            foreach (string[] args in new[]
+            {
+                new[] { "mobilenet_v2", "compare", "--tolerance", "0.001" },
+                new[] { "resnet18", "compare", "--tolerance", "1e-3" },
+            })
+            {
+                CliResult result = Run(args);
+                Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
+                    $"'{string.Join(' ', args)}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
+                Assert.That(result.StdErr, Does.Not.Contain("--tolerance is an option of vision compare modes only"));
+            }
+
+            // --json is the machine-readable vision-compare output; scope-guarded like --tolerance.
+            AssertRejected(Run("minilm", "compare", "--json"),
+                "--json is an option of vision compare modes only");
+            foreach (string[] args in new[]
+            {
+                new[] { "mobilenet_v2", "compare", "--json" },
+                new[] { "resnet18", "--silk", "compare", "--json" },
+                new[] { "mobilenet_v2", "--silk", "--precision", "bf16", "compare", "--json" },
+            })
+            {
+                CliResult result = Run(args);
+                Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
+                    $"'{string.Join(' ', args)}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
+                Assert.That(result.StdErr, Does.Not.Contain("--json is an option of vision compare modes only"));
+            }
+
+            foreach (string[] args in new[]
+            {
+                new[] { "mobilenet_v2", "--silk", "compare", "--tolerance", "0.001" },
+                new[] { "resnet18", "--silk", "compare", "--tolerance", "1e-3" },
+                new[] { "mobilenet_v2", "--silk", "--precision", "bf16", "compare", "--tolerance", "0.5" },
+            })
+            {
+                CliResult result = Run(args);
+                Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
+                    $"'{string.Join(' ', args)}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
+                Assert.That(result.StdErr, Does.Not.Contain("--tolerance expects"));
             }
         });
     }
