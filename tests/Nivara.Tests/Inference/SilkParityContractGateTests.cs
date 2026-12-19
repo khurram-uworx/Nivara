@@ -508,6 +508,125 @@ public class SilkParityContractGateTests
         }
     }
 
+    [Test]
+    public void NivaraChat_ReadmeMatrix_MatchesCanonicalRenderMarkdown()
+    {
+        var rendered = Normalize(RunChatMatrix());
+        var readme = ReadRepoFile("samples/NivaraChat/README.md");
+        var section = Normalize(ExtractSection(readme,
+            "### NivaraChat Mode/knob support matrix (authoritative)",
+            "## What it does"));
+        Assert.That(section, Is.EqualTo(rendered),
+            "NivaraChat README support matrix drifted from SupportMatrix.RenderMarkdown(). "
+            + "Update samples/NivaraChat/README.md to match the canonical matrix rendered by `dotnet NivaraChat.dll matrix`.");
+    }
+
+    [Test]
+    public void NivaraChat_MainModesAndDelegatedSurfaces_MatchDeclaredContract()
+    {
+        var cli = ReadRepoFile("samples/NivaraChat/NivaraChatCli.cs");
+        var program = ReadRepoFile("samples/NivaraChat/Program.cs");
+        var smollm = ReadRepoFile("samples/NivaraChat/SmolLM/SmollmMode.cs");
+        var qwen = ReadRepoFile("samples/NivaraChat/Qwen/QwenMode.cs");
+        var transformer = ReadRepoFile("samples/NivaraChat/Transformer/TransformerMode.cs");
+        var matrix = ReadRepoFile("samples/NivaraChat/SupportMatrix.cs");
+
+        var expectedMainModes = new[]
+        {
+            "--train", "--workflow", "--interactive", "--agents", "--handoff", "--tools", "--critic",
+            "--embed", "--rag", "--rag-adaptive", "--rag-adaptive-eval", "--rag-agent", "--rag-multiview",
+            "--rag-eval", "--rag-learn", "--rag-space", "--intent-train", "--intent", "--online-learning",
+        };
+
+        foreach (var mode in expectedMainModes)
+        {
+            Assert.That(cli, Does.Contain($"[\"{mode}\"]"), $"NivaraChatCli.BuildModes() missing main mode '{mode}'.");
+            Assert.That(program, Does.Contain($"case \"{mode}\""), $"Program.cs dispatch missing main mode '{mode}'.");
+            Assert.That(matrix, Does.Contain($"\"{mode}\""), $"SupportMatrix missing main mode '{mode}'.");
+        }
+
+        foreach (var delegated in new[] { "--tinyshakespeare", "--smollm", "--qwen" })
+        {
+            Assert.That(cli, Does.Contain($"[\"{delegated}\"]"), $"NivaraChatCli.BuildModes() missing delegated mode '{delegated}'.");
+            Assert.That(program, Does.Contain($"case \"{delegated}\""), $"Program.cs dispatch missing delegated mode '{delegated}'.");
+            var name = delegated.TrimStart('-');
+            Assert.That(matrix, Does.Contain($"\"{name}\""),
+                $"SupportMatrix missing delegated surface '{delegated}'.");
+        }
+
+        // SmolLM submodes / knobs (Silk-advertised surface)
+        foreach (var token in new[] { "\"chat\"", "\"plain\"" })
+            Assert.That(smollm, Does.Contain(token), $"SmollmMode missing expected submode token {token}.");
+        foreach (var token in new[] { "--silk", "--precision", "--quantization", "--flash-decode", "--flash-decode-kv-chunk", "--kv-cache", "--no-kv-cache", "--adapter", "--merge-adapter" })
+            Assert.That(smollm, Does.Contain(token), $"SmollmMode missing knob token '{token}'.");
+
+        // Qwen submodes / knobs (Silk-advertised surface)
+        foreach (var token in new[] { "tools-weather", "tools-nivara", "tools-space", "chat", "plain", "ecommerce-extract", "worklog" })
+            Assert.That(qwen, Does.Contain(token), $"QwenMode missing expected submode token '{token}'.");
+        foreach (var token in new[] { "--silk", "--precision", "--quantization", "--flash-decode", "--flash-decode-kv-chunk", "--kv-cache", "--no-kv-cache", "--adapter", "--merge-adapter" })
+            Assert.That(qwen, Does.Contain(token), $"QwenMode missing knob token '{token}'.");
+
+        // TinyShakespeare (Silk-advertised surface)
+        foreach (var token in new[] { "--silk", "--kv-cache", "--no-kv-cache" })
+            Assert.That(transformer, Does.Contain(token), $"TransformerMode missing knob token '{token}'.");
+    }
+
+    [Test]
+    public void NivaraChat_SilkAdvertisedSurfaces_AreCoveredByMatrixReadmeAndParityDoc()
+    {
+        var matrix = ReadRepoFile("samples/NivaraChat/SupportMatrix.cs");
+        var readme = ReadRepoFile("samples/NivaraChat/README.md");
+        var doc = ReadRepoFile("docs/SILK-PARITY.md");
+
+        foreach (var surface in new[] { "RAG", "SmolLM", "Qwen", "TinyShakespeare", "Laya" })
+        {
+            Assert.That(matrix, Does.Contain(surface).IgnoreCase,
+                $"NivaraChat SupportMatrix missing Silk-advertised surface '{surface}'.");
+            Assert.That(readme, Does.Contain(surface).IgnoreCase,
+                $"NivaraChat README missing Silk-advertised surface '{surface}'.");
+        }
+
+        foreach (var token in new[]
+        {
+            "rag-adaptive",
+            "rag-adaptive-eval",
+            "smollm",
+            "qwen",
+            "tinyshakespeare",
+            "Laya",
+            "--precision",
+            "--quantization",
+            "--flash-decode",
+            "--adapter",
+            "--merge-adapter",
+            "--kv-cache",
+            "No silent fallback",
+        })
+        {
+            Assert.That(readme, Does.Contain(token).IgnoreCase,
+                $"NivaraChat README matrix missing expected contract token '{token}'.");
+        }
+
+        // SILK-PARITY knob contract section already carries NivaraChat rows; keep the key surface names present.
+        foreach (var token in new[] { "NivaraChat", "smollm", "qwen", "tinyshakespeare" })
+        {
+            Assert.That(doc, Does.Contain(token).IgnoreCase,
+                $"docs/SILK-PARITY.md missing NivaraChat surface token '{token}'.");
+        }
+    }
+
+    static string RunChatMatrix()
+    {
+        var dllPath = ResolveSampleDllPath("NivaraChat.dll");
+        Assert.That(File.Exists(dllPath), Is.True,
+            $"NivaraChat.dll was not found at {dllPath}. Build the solution before testing "
+            + "(e.g. 'dotnet build Nivara.slnx -c Release') so the sample DLL is produced.");
+        var (exitCode, stdOut, stdErr) = RunDotNet(dllPath, ["matrix"]);
+        Assert.That(exitCode, Is.EqualTo(0),
+            $"`dotnet {dllPath} matrix` failed.{Environment.NewLine}stderr:{Environment.NewLine}{stdErr}");
+        return stdOut;
+    }
+
     static string ResolveSampleDllPath(string dllName)
     {
         var inBin = Path.Combine(AppContext.BaseDirectory, dllName);

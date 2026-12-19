@@ -20,6 +20,12 @@ if (args.Length > 0)
         return;
     }
 
+    if (mode.Equals("matrix", StringComparison.OrdinalIgnoreCase))
+    {
+        Console.Write(NivaraChat.SupportMatrix.RenderMarkdown());
+        return;
+    }
+
     NivaraChat.NivaraChatCli.ValidateOrExit(args);
 
     var ollamaUrl = DefaultOllamaUrl;
@@ -314,7 +320,9 @@ string ShowMainMenu()
 void PrintUsage()
 {
     Console.WriteLine("Usage: NivaraChat <mode> [options]\n");
-    Console.WriteLine("Modes:");
+    Console.WriteLine("Commands:");
+    Console.WriteLine("  matrix               Print the canonical mode/knob support matrix (CI/contract reference)");
+    Console.WriteLine("\nModes:");
     Console.WriteLine("  --train              Train sentiment, entity, and validator models");
     Console.WriteLine("  --workflow           Run the Agent Framework workflow (Ollama optional)");
     Console.WriteLine("  --interactive        Interactive mode: agents pipeline with live input");
