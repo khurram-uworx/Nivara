@@ -45,7 +45,10 @@ dotnet run --project samples/NivaraClassifier -- --command predict --load-onnx s
 dotnet run --project samples/NivaraClassifier -- --command onnx-compare --load samples/data/classifier.model.json
 
 # CPU↔Silk numeric parity oracle (requires OpenCL device; deterministic, exits non-zero on mismatch)
-dotnet run -c Release --project samples/NivaraClassifier -- --command parity --silk --mode all
+dotnet run -c Release --project samples/NivaraClassifier -- --command parity --silk --mode all --json
+
+# Parity on a saved Nivara checkpoint (records model-id + SHA-256; requires an explicit mode)
+dotnet run -c Release --project samples/NivaraClassifier -- --command parity --silk --checkpoint samples/data/classifier.model.json --mode linear --json
 ```
 
 ## CLI options
@@ -58,6 +61,7 @@ dotnet run -c Release --project samples/NivaraClassifier -- --command parity --s
 | `--load <path>` | - | Load trained model + tokenizer |
 | `--export-onnx <path>` | - | Export trained model to ONNX |
 | `--load-onnx <path>` | - | Load an exported ONNX model for prediction via ONNX Runtime |
+| `--checkpoint <path>` | - | Nivara JSON model used by `parity` instead of seeded weights; records `modelId`/SHA-256 (requires explicit `--mode`) |
 | `--embedding-dim <int>` | 32 | Embedding dimension |
 | `--hidden-dim <int>` | 64 | Hidden layer dimension |
 | `--max-seq-len <int>` | 20 | Fixed sequence length (pad/truncate) |
@@ -89,11 +93,25 @@ Interactive REPL: type sentences, get predicted sentiment. Requires a trained mo
 
 ### Parity (`--command parity`)
 
-Deterministic CPU↔Silk numeric parity oracle (not a demo smoke). Requires `--silk` and an OpenCL device. Generates seeded weights/inputs, runs the CPU AutoDiff reference and the Silk classifier on identical weights, and compares logits (max absolute diff) and argmax predictions. Exits non-zero on mismatch or when Silk/OpenCL is unavailable (no CPU fallback).
+Deterministic CPU↔Silk numeric parity oracle (not a demo smoke). Requires `--silk` and an OpenCL device. By default it generates seeded weights/inputs; with `--checkpoint <model.json>` it loads a saved Nivara model and uses that artifact's weights and shapes on both the CPU AutoDiff reference and the Silk classifier. It compares logits (max absolute diff) and argmax predictions. Exits non-zero on mismatch, invalid checkpoint or when Silk/OpenCL is unavailable (no CPU fallback).
 
 ```bash
-dotnet run -c Release --project samples/NivaraClassifier -- --command parity --silk --mode all
+dotnet run -c Release --project samples/NivaraClassifier -- --command parity --silk --mode all --json
 ```
+
+#### Parity contract
+
+| Dimension | Contract |
+|---|---|
+| Commands | `--command parity` only; requires `--silk` (no CPU-only mode, no fallback). `--json` adds machine-readable results. |
+| Modes | `--mode linear\|conv\|token\|all` (default `all`). With `--checkpoint`, an explicit single mode is required (the artifact contains one model's weights). |
+| Knobs | `--precision f32\|bf16\|fp16` (default `f32`); `--quantization none\|int8-block32` (default `none`); `--tolerance` (default `2e-4`); `--seed` for synthetic weights. These are sample-specific names; see `docs/SILK-PARITY.md` for the cross-sample contract. |
+| Dtypes | GPU compute/storage: F32, BF16, FP16 (GPU-gated narrow parity tests exist). `int8-block32` is weight-bundle storage with dequantize-on-load; **INT8 compute is not wired** and fails loudly with `NotSupportedException` (tracked in #1973). There is no `--precision native` alias: native is the `.ntcw` bundle format, not a precision. |
+| Artifacts | Synthetic: `source:"synthetic"`, `seed`. Checkpoint: `source:"checkpoint"`, `modelId = nivara-classifier-<first 16 hex of SHA-256>`, full `checkpointSha256`. The id identifies the Nivara JSON model artifact; the tokenizer/vocab is a separate sidecar. |
+| Result | JSON: `ok`, `source`, `modelId`/`checkpointSha256`, `precision`, `quantization`, `config`, `results[]` (`mode`, `maxAbsLogitDiff`, `argmaxMismatches`, `pass`). Pass requires `maxAbsLogitDiff <= --tolerance` and zero argmax mismatches for every mode. |
+| Gates | CI-safe: `ClassifierCliArgumentTests` (guards) + `SilkParityContractGateTests` (source contract). Device-gated: `Gpu/GpuClassifierCliParityTests` executes the oracle and asserts JSON/exit code (ignored without OpenCL) alongside the `Gpu/GpuText*ClassifierTests` component gates. |
+
+Invalid combinations fail loudly: `parity` without `--silk`, `parity` with `--load-onnx`, unsupported `--precision`/`--quantization` values, INT8 runtime combos, a missing checkpoint, or `--checkpoint` with `--mode all` all exit non-zero with a specific message — no silent fallback.
 
 Supported surface (explicit, #1859, updated): GPU text classifiers (`GpuTextLinearClassifier`, `GpuTextConvClassifier`, `GpuTokenClassifier`) support **F32/BF16/FP16** precision modes and a versioned native `.ntcw` weight bundle (save/load + narrow ingest). Linear/token have BF16/F16 narrow runtime every-op dispatch (forward/backward/Adam narrow kernels; F32 activations/grads/moments). Conv has BF16/F16 narrow runtime wired (narrow conv/fc/embedding weights, `Conv2dBf16/F16` forward, `Conv2dBackwardInputBf16/F16`, narrow GEMM/Adam). **INT8 block32** is supported as weight-bundle quantized storage with dequantize-on-load; **true INT8 compute kernels are not implemented** (unsupported runtime combos fail loudly, no silent fallback). CPU reference models remain generic `IFloatingPointIeee754<T>` (run as `float` for the parity contract).
 
