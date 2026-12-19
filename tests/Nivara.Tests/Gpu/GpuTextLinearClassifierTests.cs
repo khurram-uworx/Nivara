@@ -344,6 +344,39 @@ public sealed class GpuTextLinearClassifierTests
     }
 
     [Test]
+    public void NarrowRuntime_Forward_Bf16AndF16_MatchF32()
+    {
+        using var gpuF32 = DeviceGated(91, out var reference);
+        SeedBoth(gpuF32, reference, 9);
+        int batch = 4;
+        int[] tokens = Tokens(batch, 19);
+        var f32 = gpuF32.Forward(tokens, batch, SeqLen);
+
+        var emb = gpuF32.ExportEmbedding();
+        var fc1 = gpuF32.ExportFc1Weight();
+        var fc1b = gpuF32.ExportFc1Bias();
+        var fc2 = gpuF32.ExportFc2Weight();
+        var fc2b = gpuF32.ExportFc2Bias();
+
+        try
+        {
+            using var gpuBf16 = new GpuTextLinearClassifier(Vocab, Embed, Hidden, 1, 2, GpuTextClassifierPrecision.BF16, GpuTextClassifierQuantization.None);
+            gpuBf16.SetWeights(emb, fc1, fc1b, fc2, fc2b);
+            var bf16 = gpuBf16.Forward(tokens, batch, SeqLen);
+            AssertMaxAbsDiff("bf16 runtime forward", f32, bf16, 1e-1f);
+
+            using var gpuF16 = new GpuTextLinearClassifier(Vocab, Embed, Hidden, 1, 2, GpuTextClassifierPrecision.F16, GpuTextClassifierQuantization.None);
+            gpuF16.SetWeights(emb, fc1, fc1b, fc2, fc2b);
+            var f16Out = gpuF16.Forward(tokens, batch, SeqLen);
+            AssertMaxAbsDiff("f16 runtime forward", f32, f16Out, 1e-1f);
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("OpenCL", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("Silk", StringComparison.OrdinalIgnoreCase))
+        {
+            Assert.Ignore($"No OpenCL device available for narrow runtime test. {ex.Message}");
+        }
+    }
+
+    [Test]
     public void PrecisionQuantization_ConstructorContract_IsExplicit()
     {
         try
@@ -351,13 +384,16 @@ public sealed class GpuTextLinearClassifierTests
             using var f32 = new GpuTextLinearClassifier(Vocab, Embed, Hidden, 1, 2, GpuTextClassifierPrecision.F32, GpuTextClassifierQuantization.None);
             Assert.That(f32.Precision, Is.EqualTo(GpuTextClassifierPrecision.F32));
             Assert.That(f32.Quantization, Is.EqualTo(GpuTextClassifierQuantization.None));
+
+            using var bf16 = new GpuTextLinearClassifier(Vocab, Embed, Hidden, 1, 2, GpuTextClassifierPrecision.BF16, GpuTextClassifierQuantization.None);
+            Assert.That(bf16.Precision, Is.EqualTo(GpuTextClassifierPrecision.BF16));
+            Assert.Throws<NotSupportedException>(() => bf16.Train(new int[SeqLen], new int[1], 1, SeqLen, 1, 0.01f, 1));
         }
         catch (InvalidOperationException ex) when (ex.Message.Contains("OpenCL", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("Silk", StringComparison.OrdinalIgnoreCase))
         {
             Assert.Ignore($"No OpenCL device available for GPU text classifier test. {ex.Message}");
         }
 
-        Assert.Throws<NotSupportedException>(() => new GpuTextLinearClassifier(Vocab, Embed, Hidden, 1, 2, GpuTextClassifierPrecision.BF16, GpuTextClassifierQuantization.None));
         Assert.Throws<NotSupportedException>(() => new GpuTextLinearClassifier(Vocab, Embed, Hidden, 1, 2, GpuTextClassifierPrecision.F32, GpuTextClassifierQuantization.Int8Block32));
     }
 }

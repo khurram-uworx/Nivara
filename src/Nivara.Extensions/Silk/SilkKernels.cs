@@ -13387,23 +13387,27 @@ internal static class SilkKernels
         #endif
 
 
-        __kernel void embed_sum_bf16(__global const ushort* emb, __global const int* tokenIds,
+        __kernel void embed_sum_bf16(__global const int* tokenIds, __global const ushort* emb,
             __global float* pooled, const uint batch, const uint seqLen, const uint embedDim)
         {
-            uint b = get_global_id(0); uint d = get_global_id(1);
-            if (b >= batch || d >= embedDim) return;
+            uint idx = get_global_id(0);
+            uint total = batch * embedDim;
+            if (idx >= total) return;
+            uint b = idx / embedDim; uint d = idx % embedDim;
             float sum = 0.0f;
             for (uint t = 0; t < seqLen; ++t) { int tok = tokenIds[b * seqLen + t]; sum += BF16_TO_F32(emb[tok * embedDim + d]); }
-            pooled[b * embedDim + d] = sum / (float)seqLen;
+            pooled[idx] = sum / (float)seqLen;
         }
-        __kernel void embed_sum_f16(__global const half* emb, __global const int* tokenIds,
+        __kernel void embed_sum_f16(__global const int* tokenIds, __global const half* emb,
             __global float* pooled, const uint batch, const uint seqLen, const uint embedDim)
         {
-            uint b = get_global_id(0); uint d = get_global_id(1);
-            if (b >= batch || d >= embedDim) return;
+            uint idx = get_global_id(0);
+            uint total = batch * embedDim;
+            if (idx >= total) return;
+            uint b = idx / embedDim; uint d = idx % embedDim;
             float sum = 0.0f;
             for (uint t = 0; t < seqLen; ++t) { int tok = tokenIds[b * seqLen + t]; sum += vload_half(tok * embedDim + d, (__global const half*)emb); }
-            pooled[b * embedDim + d] = sum / (float)seqLen;
+            pooled[idx] = sum / (float)seqLen;
         }
         __kernel void emb_scatter_add(__global const int* tokenIds, __global const float* dPooled,
             __global float* dEmb, const uint vocabSize, const uint batch, const uint seqLen, const uint embedDim)

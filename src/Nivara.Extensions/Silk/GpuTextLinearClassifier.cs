@@ -103,10 +103,8 @@ public sealed class GpuTextLinearClassifier : IDisposable
         rng = new Random(seed);
         this.precision = precision;
         this.quantization = quantization;
-        if (quantization != GpuTextClassifierQuantization.None)
-            throw new NotSupportedException($"Quantization {quantization} is not yet supported for GpuTextLinearClassifier runtime execution in this slice.");
-        if (precision != GpuTextClassifierPrecision.F32)
-            throw new NotSupportedException($"Precision {precision} runtime execution is not yet wired for GpuTextLinearClassifier in this slice. Use F32 runtime with narrow ingest/SaveWeights for now.");
+        if (quantization == GpuTextClassifierQuantization.Int8Block32)
+            throw new NotSupportedException("Int8Block32 weight-only quantization runtime is not yet wired for GpuTextLinearClassifier in this slice (format/API reserved).");
 
         runtime = new SilkRuntime();
         embedding = new float[vocabSize * embeddingDim];
@@ -117,9 +115,9 @@ public sealed class GpuTextLinearClassifier : IDisposable
 
         InitWeights();
 
-        fc1Buf = runtime.Allocate(fc1Weight.Length);
+        fc1Buf = AllocWeight(fc1Weight.Length);
         fc1BiasBuf = runtime.Allocate(fc1Bias.Length);
-        fc2Buf = runtime.Allocate(fc2Weight.Length);
+        fc2Buf = AllocWeight(fc2Weight.Length);
         fc2BiasBuf = runtime.Allocate(fc2Bias.Length);
         fc1Wm = runtime.Allocate(fc1Weight.Length);
         fc1Wv = runtime.Allocate(fc1Weight.Length);
@@ -130,7 +128,7 @@ public sealed class GpuTextLinearClassifier : IDisposable
         fc2Bm = runtime.Allocate(fc2Bias.Length);
         fc2Bv = runtime.Allocate(fc2Bias.Length);
 
-        embBuf = runtime.Allocate(embedding.Length);
+        embBuf = AllocWeight(embedding.Length);
         embWm = runtime.Allocate(embedding.Length);
         embWv = runtime.Allocate(embedding.Length);
         dEmbBuf = runtime.Allocate(embedding.Length);
@@ -344,18 +342,34 @@ public sealed class GpuTextLinearClassifier : IDisposable
 
     /// <summary>Downloads the trained FC weights back into the host mirrors. Called when
     /// <c>Train</c> returns; while training runs the device buffers are authoritative.</summary>
+    nint AllocWeight(int count) => precision == GpuTextClassifierPrecision.F32 ? runtime.Allocate(count) : runtime.AllocateUshort(count);
+    void UploadWeight(nint buf, float[] values)
+    {
+        switch (precision)
+        {
+            case GpuTextClassifierPrecision.F32: runtime.Upload(buf, values.AsSpan()); break;
+            case GpuTextClassifierPrecision.BF16: runtime.Upload(buf, Array.ConvertAll(values, x => (BFloat16)x)); break;
+            case GpuTextClassifierPrecision.F16: { var h = Array.ConvertAll(values, x => (Half)x); runtime.Upload(buf, MemoryMarshal.Cast<Half, ushort>(h.AsSpan())); break; }
+        }
+    }
+    float[] DownloadWeight(nint buf, int count)
+    {
+        return precision switch
+        {
+            GpuTextClassifierPrecision.F32 => runtime.Download(buf, count),
+            GpuTextClassifierPrecision.BF16 => Array.ConvertAll(runtime.DownloadUshort(buf, count), x => (float)MemoryMarshal.Cast<ushort, BFloat16>(MemoryMarshal.CreateSpan(ref x, 1))[0]),
+            GpuTextClassifierPrecision.F16 => Array.ConvertAll(runtime.DownloadUshort(buf, count), x => (float)BitConverter.UInt16BitsToHalf(x)),
+            _ => runtime.Download(buf, count)
+        };
+    }
+
     void RefreshHostMirrors()
     {
-        var emb = runtime.Download(embBuf, embedding.Length);
-        emb.CopyTo(embedding, 0);
-        var fc1 = runtime.Download(fc1Buf, fc1Weight.Length);
-        fc1.CopyTo(fc1Weight, 0);
-        var fc1b = runtime.Download(fc1BiasBuf, fc1Bias.Length);
-        fc1b.CopyTo(fc1Bias, 0);
-        var fc2 = runtime.Download(fc2Buf, fc2Weight.Length);
-        fc2.CopyTo(fc2Weight, 0);
-        var fc2b = runtime.Download(fc2BiasBuf, fc2Bias.Length);
-        fc2b.CopyTo(fc2Bias, 0);
+        DownloadWeight(embBuf, embedding.Length).CopyTo(embedding, 0);
+        DownloadWeight(fc1Buf, fc1Weight.Length).CopyTo(fc1Weight, 0);
+        runtime.Download(fc1BiasBuf, fc1Bias.Length).CopyTo(fc1Bias, 0);
+        DownloadWeight(fc2Buf, fc2Weight.Length).CopyTo(fc2Weight, 0);
+        runtime.Download(fc2BiasBuf, fc2Bias.Length).CopyTo(fc2Bias, 0);
     }
 
     void ForwardCore(int[] tokenIds, int batchSize, int seqLen)
@@ -375,12 +389,29 @@ public sealed class GpuTextLinearClassifier : IDisposable
         EnsureTokenBuffer(batchSize * seqLen);
         runtime.Upload(tokenIdBuf, tokenIds.AsSpan());
 
-        SilkLauncher.EmbeddingGatherPool(runtime, tokenIdBuf, embBuf, pooledBuf.Handle, batchSize, seqLen, embeddingDim);
+        if (precision == GpuTextClassifierPrecision.F32)
+        {
+            SilkLauncher.EmbeddingGatherPool(runtime, tokenIdBuf, embBuf, pooledBuf.Handle, batchSize, seqLen, embeddingDim);
+        }
+        else
+        {
+            var k = precision == GpuTextClassifierPrecision.BF16 ? SilkKernels.EmbedSumBf16 : SilkKernels.EmbedSumF16;
+            int total = batchSize * embeddingDim;
+            runtime.SetBuffer(k, 0, tokenIdBuf);
+            runtime.SetBuffer(k, 1, embBuf);
+            runtime.SetBuffer(k, 2, pooledBuf.Handle);
+            runtime.SetUInt32(k, 3, (uint)batchSize);
+            runtime.SetUInt32(k, 4, (uint)seqLen);
+            runtime.SetUInt32(k, 5, (uint)embeddingDim);
+            runtime.Run(k, [(nuint)SilkKernels.LinearGlobal(total)], [(nuint)SilkKernels.LinearGroupSize]);
+        }
 
-        SilkLauncher.GemmEpilogue(runtime, SilkKernels.GemmRelu,
+        var reluK = precision switch { GpuTextClassifierPrecision.BF16 => SilkKernels.GemmReluBf16, GpuTextClassifierPrecision.F16 => SilkKernels.GemmReluF16, _ => SilkKernels.GemmRelu };
+        var biasK = precision switch { GpuTextClassifierPrecision.BF16 => SilkKernels.GemmBiasBf16, GpuTextClassifierPrecision.F16 => SilkKernels.GemmBiasF16, _ => SilkKernels.GemmBias };
+        SilkLauncher.GemmEpilogue(runtime, reluK,
             pooledBuf.Handle, fc1Buf, hBuf.Handle, fc1BiasBuf,
             batchSize, embeddingDim, hiddenDim);
-        SilkLauncher.GemmEpilogue(runtime, SilkKernels.GemmBias,
+        SilkLauncher.GemmEpilogue(runtime, biasK,
             hBuf.Handle, fc2Buf, logitsBuf.Handle, fc2BiasBuf,
             batchSize, hiddenDim, numClasses);
     }
@@ -448,6 +479,8 @@ public sealed class GpuTextLinearClassifier : IDisposable
     public IReadOnlyList<SilkTrainEpoch> Train(int[] tokens, int[] labels, int batchSize, int seqLen, int epochs, float learningRate, int seed)
     {
         ThrowIfDisposed();
+        if (precision != GpuTextClassifierPrecision.F32)
+            throw new NotSupportedException($"Narrow-precision training runtime (every-op backward/adam) is not yet fully wired for {precision}; F32 training and narrow forward/ingest/save-load are supported.");
         if (tokens is null || labels is null) throw new ArgumentNullException();
         if (tokens.Length % seqLen != 0) throw new ArgumentException("Token shape mismatch.");
         int sampleCount = tokens.Length / seqLen;
@@ -604,10 +637,10 @@ public sealed class GpuTextLinearClassifier : IDisposable
 
     void UploadWeights()
     {
-        runtime.Upload(embBuf, embedding.AsSpan());
-        runtime.Upload(fc1Buf, fc1Weight.AsSpan());
+        UploadWeight(embBuf, embedding);
+        UploadWeight(fc1Buf, fc1Weight);
         runtime.Upload(fc1BiasBuf, fc1Bias.AsSpan());
-        runtime.Upload(fc2Buf, fc2Weight.AsSpan());
+        UploadWeight(fc2Buf, fc2Weight);
         runtime.Upload(fc2BiasBuf, fc2Bias.AsSpan());
     }
 
