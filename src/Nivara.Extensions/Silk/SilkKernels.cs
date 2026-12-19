@@ -303,6 +303,8 @@ internal static class SilkKernels
     public const string ReluBackwardF16 = "relu_backward_f16";
     public const string EmbedSumBf16 = "embed_sum_bf16";
     public const string EmbedSumF16 = "embed_sum_f16";
+    public const string EmbedGatherTokensBf16 = "embed_gather_tokens_bf16";
+    public const string EmbedGatherTokensF16 = "embed_gather_tokens_f16";
     public const string EmbScatterAdd = "emb_scatter_add";
     public const string EmbScatterAddBf16 = "emb_scatter_add_bf16";
     public const string EmbScatterAddF16 = "emb_scatter_add_f16";
@@ -13408,6 +13410,28 @@ internal static class SilkKernels
             float sum = 0.0f;
             for (uint t = 0; t < seqLen; ++t) { int tok = tokenIds[b * seqLen + t]; sum += vload_half(tok * embedDim + d, (__global const half*)emb); }
             pooled[idx] = sum / (float)seqLen;
+        }
+        __kernel void embed_gather_tokens_bf16(__global const int* tokenIds, __global const ushort* emb,
+            __global float* output, const uint batch, const uint seqLen, const uint embedDim)
+        {
+            uint idx = get_global_id(0);
+            uint total = batch * seqLen * embedDim;
+            if (idx >= total) return;
+            uint tokenIndex = idx / embedDim;
+            uint d = idx % embedDim;
+            int tok = tokenIds[tokenIndex];
+            output[idx] = BF16_TO_F32(emb[tok * embedDim + d]);
+        }
+        __kernel void embed_gather_tokens_f16(__global const int* tokenIds, __global const half* emb,
+            __global float* output, const uint batch, const uint seqLen, const uint embedDim)
+        {
+            uint idx = get_global_id(0);
+            uint total = batch * seqLen * embedDim;
+            if (idx >= total) return;
+            uint tokenIndex = idx / embedDim;
+            uint d = idx % embedDim;
+            int tok = tokenIds[tokenIndex];
+            output[idx] = vload_half(tok * embedDim + d, (__global const half*)emb);
         }
         __kernel void emb_scatter_add(__global const int* tokenIds, __global const float* dPooled,
             __global float* dEmb, const uint vocabSize, const uint batch, const uint seqLen, const uint embedDim)

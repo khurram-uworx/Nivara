@@ -615,3 +615,10 @@ Nivara.Silk.GpuTextLinearClassifier.LoadWeights(string! path) -> void
 Nivara.Silk.GpuTextLinearClassifier.GpuTextLinearClassifier(int vocabSize, int embeddingDim, int hiddenDim, int seed, int numClasses, Nivara.Silk.GpuTextClassifierPrecision precision, Nivara.Silk.GpuTextClassifierQuantization quantization = Nivara.Silk.GpuTextClassifierQuantization.None) -> void
 Nivara.Silk.GpuTextLinearClassifier.Precision.get -> Nivara.Silk.GpuTextClassifierPrecision
 Nivara.Silk.GpuTextLinearClassifier.Quantization.get -> Nivara.Silk.GpuTextClassifierQuantization
+Nivara.Silk.GpuTokenClassifier.GpuTokenClassifier(int vocabSize, int embeddingDim, int hiddenDim, int seed, int numClasses, Nivara.Silk.GpuTextClassifierPrecision precision, Nivara.Silk.GpuTextClassifierQuantization quantization = Nivara.Silk.GpuTextClassifierQuantization.None) -> void
+Nivara.Silk.GpuTokenClassifier.LoadWeights(string! path) -> void
+Nivara.Silk.GpuTokenClassifier.Precision.get -> Nivara.Silk.GpuTextClassifierPrecision
+Nivara.Silk.GpuTokenClassifier.Quantization.get -> Nivara.Silk.GpuTextClassifierQuantization
+Nivara.Silk.GpuTokenClassifier.SaveWeights(string! path, Nivara.Silk.GpuTextClassifierPrecision precision = Nivara.Silk.GpuTextClassifierPrecision.F32, Nivara.Silk.GpuTextClassifierQuantization quantization = Nivara.Silk.GpuTextClassifierQuantization.None) -> void
+Nivara.Silk.GpuTokenClassifier.SetWeightsCpuLayout(int vocabSize, int embeddingDim, int maxSeqLen, System.Half[]! embeddingWeights, System.Half[]! fc1WeightsCpu, System.Half[]! fc1Biases, System.Half[]! fc2WeightsCpu, System.Half[]! fc2Biases) -> void
+Nivara.Silk.GpuTokenClassifier.SetWeightsCpuLayout(int vocabSize, int embeddingDim, int maxSeqLen, System.Numerics.BFloat16[]! embeddingWeights, System.Numerics.BFloat16[]! fc1WeightsCpu, System.Numerics.BFloat16[]! fc1Biases, System.Numerics.BFloat16[]! fc2WeightsCpu, System.Numerics.BFloat16[]! fc2Biases) -> void
