@@ -15,7 +15,9 @@ NivaraClassifier trains a model to predict sentiment (positive/negative) from te
 - **CrossEntropyLoss<T>** with integer labels for multi-class classification
 - **Model serialization** (`ModelSerializer.Save`/`Load`) for persistence
 - **Synthetic data generation** — self-contained, no external datasets required
-- **Reusable tokenizer** (`TextTokenizer`) — a word-level tokenizer with vocab building, encoding, and special tokens (shared with NivaraChat, lives in `Nivara.Samples`)
+- **Reusable tokenizer** (`TextTokenizer`) — a word-level tokenizer with vocab building, encoding, and special tokens (a public core type, shared with other samples)
+
+Training and prediction are currently **binary** (2 classes, label 1 = POSITIVE). `--num-classes` is honoured by `parity` only.
 
 ## Quick start
 
@@ -69,14 +71,14 @@ dotnet run -c Release --project samples/NivaraClassifier -- --command parity --s
 | `--batch-size <int>` | 32 | Batch size |
 | `--epochs <int>` | 10 | Training epochs |
 | `--num-samples <int>` | 1000 | Samples to generate |
-| `--num-classes <int>` | 2 | Number of classes |
-| `--lr <float>` | 0.001 | Learning rate |
+| `--num-classes <int>` | 2 | Number of classes (used by `parity` only; `train`/`predict` are binary) |
+| `--lr <float>` | 0.001 | Learning rate (used by `benchmark`; `train` currently fixes it at 0.001) |
 | `--tolerance <float>` | 0.0002 | Parity max-abs logits tolerance |
 | `--seed <int>` | 42 | RNG seed |
-| `--precision <mode>` | `f32` | Precision: `f32`, `bf16`, `fp16`. Unsupported runtime combos fail loudly. |
-| `--quantization <mode>` | `none` | Quantization: `none`, `int8-block32`. INT8 is weight-bundle quantized storage (dequantize-on-load); true INT8 compute kernels not implemented. |
+| `--precision <mode>` | `f32` | Precision: `f32`, `bf16`, `fp16` (used by `parity` only). Unsupported runtime combos fail loudly. |
+| `--quantization <mode>` | `none` | Quantization: `none`, `int8-block32` (used by `parity` only). INT8 is weight-bundle quantized storage (dequantize-on-load); true INT8 compute kernels not implemented. |
 | `--json` | - | Machine-readable JSON output (parity command) |
-| `--mode <linear\|conv\|token\|all>` | `linear` (`all` for parity) | Model: `linear` = Embedding → MeanPool → MLP, `conv` = TextCNN (kernels 3,5,7), `token` = per-token classifier. `all` runs linear+conv+token (parity command). |
+| `--mode <linear\|conv\|token\|all>` | `linear` (`all` for parity) | Model: `linear` = Embedding → MeanPool → MLP, `conv` = TextCNN (kernels 3,5,7), `token` = per-token classifier (`parity` only; `train`/`predict` currently fall back to `linear` for this value). `all` runs linear+conv+token (parity command). |
 | `--silk` | - | Silk/OpenCL path: linear/conv training (device backward + fused Adam), prediction, and `parity` numeric oracle. CPU is the default; Explicit `--silk` fails loudly if no OpenCL device is available (no silent CPU fallback). |
 | `--help`, `-h` | — | Show CLI help |
 
@@ -160,13 +162,14 @@ The run also prints an `=== End-to-end (full train + predict all) ===` block: to
 
 ```
 NivaraClassifier/
-├── Program.cs                  # CLI entry, training loop, inference, wizard
-├── ConvTextClassifierModel.cs  # Multi-branch TextCNN (--mode conv)
-├── DataGenerator.cs            # Synthetic sentiment CSV generator
-└── NivaraClassifier.csproj     # References Nivara core
+├── Program.cs              # CLI entry, all commands, parity oracle, wizard, persistence
+├── Benchmark.cs            # CPU↔Silk benchmark harness (--command benchmark)
+├── DataGenerator.cs        # Synthetic sentiment CSV generator
+├── NivaraClassifier.csproj # References Nivara core, Nivara.Extensions, Nivara.Samples
+└── README.md
 ```
 
-> **Note:** `TextClassifierModel<T>` and `TextTokenizer` live in `Nivara.Samples` (shared with NivaraChat). `ConvTextClassifierModel<T>` is defined locally in this sample.
+> **Note:** `TextClassifierModel<T>` and `TextTokenizer` are public core types in `src/Nivara/AutoDiff/Nn/`. `ConvTextClassifierModel<T>` and `TokenClassifierModel<T>` live in `samples/Nivara.Samples/`, as do `FrameBuilder` and `BenchStats`.
 
 ### Model architecture
 
@@ -227,8 +230,8 @@ A reusable word-level tokenizer with:
 2. Build vocab via `TextTokenizer.FromDocuments(docs)`
 3. Tokenize all texts to fixed-length integer sequences
 4. Create `NivaraFrame` with token position columns (`tok_0`, `tok_1`, ...) + `label` column
-5. `TensorDataset<double>` wraps the frame for batched training
-6. `DataLoader<double>` handles shuffling and batching
+5. `TensorDataset<float>` wraps the frame for batched training
+6. `DataLoader<float>` handles shuffling and batching
 
 ### Synthetic data generation
 
@@ -238,15 +241,15 @@ Templates with positive/negative patterns, fill nouns and activities from pools,
 
 | API | Where | Purpose |
 |-----|-------|---------|
-| `Module<T>` | `TextClassifierModel<T>` (Nivara.Samples), `ConvTextClassifierModel<T>` (local) | Model base class with parameter registration |
-| `Embedding<T>` | `TextClassifierModel<T>` (Nivara.Samples), `ConvTextClassifierModel<T>` (local) | Learned word embeddings (first-class layer) |
-| `Conv1d<T>` | `ConvTextClassifierModel<T>` (local) (`--mode conv`) | 1D convolution for n-gram feature extraction |
-| `Linear<T>` | `TextClassifierModel<T>` (Nivara.Samples), `ConvTextClassifierModel<T>` (local) | Fully connected layers |
-| `Dropout<T>` | `ConvTextClassifierModel<T>` (local) (`--mode conv`) | Regularization between FC layers |
-| `ReverseGradOperations.Relu` | `TextClassifierModel<T>` (Nivara.Samples), `ConvTextClassifierModel<T>` (local) | Non-linearity |
-| `ReverseGradOperations.MeanPool` | `TextClassifierModel<T>` (Nivara.Samples) (`--mode linear`) | Sequence pooling `[B,L,D]` → `[B,D]` |
-| `ReverseGradOperations.TransposeAxes` | sample (`ConvTextClassifierModel<T>`) (`--mode conv`) | Reshape embedding `[B,L,D]` → `[B,D,L]` for Conv1d |
-| `ReverseGradOperations.Concat` | sample (`ConvTextClassifierModel<T>`) (`--mode conv`) | Concatenate multi-branch conv outputs |
+| `Module<T>` | `TextClassifierModel<T>` (core), `ConvTextClassifierModel<T>` (`Nivara.Samples`) | Model base class with parameter registration |
+| `Embedding<T>` | `TextClassifierModel<T>` (core), `ConvTextClassifierModel<T>` (`Nivara.Samples`) | Learned word embeddings (first-class layer) |
+| `Conv1d<T>` | `ConvTextClassifierModel<T>` (`Nivara.Samples`) (`--mode conv`) | 1D convolution for n-gram feature extraction |
+| `Linear<T>` | `TextClassifierModel<T>` (core), `ConvTextClassifierModel<T>` (`Nivara.Samples`) | Fully connected layers |
+| `Dropout<T>` | `ConvTextClassifierModel<T>` (`Nivara.Samples`) (`--mode conv`) | Regularization between FC layers |
+| `ReverseGradOperations.Relu` | `TextClassifierModel<T>` (core), `ConvTextClassifierModel<T>` (`Nivara.Samples`) | Non-linearity |
+| `ReverseGradOperations.MeanPool` | `TextClassifierModel<T>` (core) (`--mode linear`) | Sequence pooling `[B,L,D]` → `[B,D]` |
+| `ReverseGradOperations.TransposeAxes` | `ConvTextClassifierModel<T>` (`Nivara.Samples`) (`--mode conv`) | Reshape embedding `[B,L,D]` → `[B,D,L]` for Conv1d |
+| `ReverseGradOperations.Concat` | `ConvTextClassifierModel<T>` (`Nivara.Samples`) (`--mode conv`) | Concatenate multi-branch conv outputs |
 | `CrossEntropyLoss<T>` | `Program.cs` | Classification loss with integer labels |
 | `Adam<T>` | `Program.cs` | Optimizer |
 | `TrainingLoop<T>` | `Program.cs` | Training orchestration |
@@ -254,7 +257,7 @@ Templates with positive/negative patterns, fill nouns and activities from pools,
 | `TensorDataset<T>` | `Program.cs` | Frame-backed dataset |
 | `ModelSerializer.Save/Load` | `Program.cs` | JSON model persistence |
 | `OnnxExporter.Export<T>` | `Program.cs` (`train`, `onnx-compare`) | Export Nivara modules to `.onnx` |
-| `NivaraColumn<T>.Create` | `Program.cs` (`BuildFrame`) | Null-free tensor creation at AutoDiff boundary |
+| `NivaraColumn<T>.Create` | `Program.cs` (accuracy via `NivaraMetrics.ConfusionMatrixFrame`) | Null-free tensor creation at metrics boundary |
 
 ## Requirements
 
@@ -273,8 +276,8 @@ NivaraClassifier drove several core library additions and fixes. The original sp
 | **Embedding\<T\> not a Module\<T\>** | Embedding wasn't a Module — no StateDict, no Train/Eval, no Dispose lifecycle. | `Embedding<T>` now extends `Module<T>` (resolved during NivaraGpt development). |
 | **No batched Embedding Forward** | Single-token `Forward(int)` only. Classifier needs batch `[B, L]` → `[B, L, D]`. | `Embedding<T>.Forward(ReverseGradTensor<T>)` handles batched input via one-hot + MatMul (resolved during NivaraGpt development). |
 | **No integer-label CrossEntropyLoss** | `CrossEntropyLoss<T>` required one-hot targets. | `Forward(logits, int[])` overload added — builds one-hot internally (resolved during NivaraGpt development). |
-| **No word-level tokenizer** | Only char-level tokenizer existed (MicroGpt). | `TextTokenizer` added to `Nivara.Samples`. |
-| **No document classifier module** | Simplest classifier requires composing Embedding → MeanPool → Linear manually. | `TextClassifierModel<T>` added to `Nivara.Samples`. Reusable for any document classification task. |
+| **No word-level tokenizer** | Only char-level tokenizer existed (MicroGpt). | `TextTokenizer` added to the core library (`src/Nivara/AutoDiff/Nn/`). |
+| **No document classifier module** | Simplest classifier requires composing Embedding → MeanPool → Linear manually. | `TextClassifierModel<T>` added to the core library (`src/Nivara/AutoDiff/Nn/`). Reusable for any document classification task. |
 | **No MeanPool operation** | No built-in mean-over-dimension reduction for `[B, L, D]` → `[B, D]`. | `ReverseGradOperations.MeanPool<T>` added to core with full autograd backward support. |
 | **ONNX export missing graph ops** | `IOnnxExportContext<T>` had no emitters for sequence reductions or reshaping, so the classifier could not be exported. | Added `TransposeAxes`, `Reshape`, `Concat`, and `ReduceMean` emitters to `src/Nivara.Extensions/Onnx/OnnxExporter.cs`. |
 | **ORT lacks double Conv on CPU** | `Conv` nodes exported as `double` failed to load in ONNX Runtime on CPU (`Conv(11)` not implemented). | Classifier sample switched its model/compute dtype to `float`, where ORT Conv is supported; export parity stays within 1e-4. |
@@ -284,9 +287,9 @@ NivaraClassifier drove several core library additions and fixes. The original sp
 | New API | Location | Purpose |
 |---------|----------|---------|
 | `ReverseGradOperations.MeanPool<T>` | `src/Nivara/AutoDiff/Operations/ReverseGradOperations.cs` | Core autograd mean-pooling with backward gradient distribution |
-| `TextClassifierModel<T>.ExportToOnnx` | `samples/Nivara.Samples/TextClassifierModel.cs` | Exports linear classifier through ONNX `Gather/ReduceMean/Gemm` |
-| `ConvTextClassifierModel<T>.ExportToOnnx` | `samples/NivaraClassifier/ConvTextClassifierModel.cs` | Exports conv TextCNN through ONNX `Gather/Transpose/Conv/Reshape/Concat/Gemm` |
-| `TextTokenizer` | `samples/Nivara.Samples/TextTokenizer.cs` | Word-level tokenizer with vocab, encode/decode, special tokens. Shared with NivaraChat. |
+| `TextClassifierModel<T>.ExportToOnnx` | `src/Nivara/AutoDiff/Nn/TextClassifierModel.cs` | Exports linear classifier through ONNX `Gather/ReduceMean/Gemm` |
+| `ConvTextClassifierModel<T>.ExportToOnnx` | `samples/Nivara.Samples/ConvTextClassifierModel.cs` | Exports conv TextCNN through ONNX `Gather/Transpose/Conv/Reshape/Concat/Gemm` |
+| `TextTokenizer` | `src/Nivara/AutoDiff/Nn/TextTokenizer.cs` | Word-level tokenizer with vocab, encode/decode, special tokens. Shared with other samples. |
 
 ### Core library performance considerations
 
@@ -312,3 +315,7 @@ NivaraClassifier drove several core library additions and fixes. The original sp
 - **Simple MLP head** — no attention, no transformer blocks. This is intentional: the example focuses on the Embedding + DataLoader + TrainingLoop pipeline, not architectural complexity.
 - **No pre-trained embeddings** — embeddings are learned from scratch. Loading GloVe/Word2Vec would require file parsing and weight injection logic.
 - **Single-threaded data generation** — the synthetic data generator runs sequentially. Not a bottleneck at typical sample counts.
+- **Binary output only** — `train` and `predict` hard-code 2 classes (label 1 = POSITIVE). `--num-classes` is consumed by `parity` only.
+- **Checkpoint stores tensors, not model metadata** — the model class (`--mode`) and `--max-seq-len` are not saved. `--checkpoint` parity infers vocab/embedding/hidden/class counts from tensor shapes and needs an explicit `--mode` plus a matching `--max-seq-len`; `--command predict` still needs flags matching training, alongside the `.vocab.json` sidecar.
+- **`--lr` does not affect `train`** — training currently uses a fixed 0.001; the flag is used by `benchmark`. `--precision` and `--quantization` are likewise `parity`-only.
+- **`--mode token` is `parity`-only** — `train` and `predict` currently fall back to `linear` for that value.

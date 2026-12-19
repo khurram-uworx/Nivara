@@ -194,5 +194,7 @@ internal static class DocsCoveragePins
     /// +5 for #1860: vision numeric-parity docs and the CI-safe source-token gate add
     /// widened-scope markdown references (VISION.md/SILK-PARITY.md/SILK-PARITY-EVIDENCE.md/
     /// NivaraInference README cross-links plus the doc paths pinned in SilkParityContractGateTests).
-    internal const int ExpectedDocumentReferenceCount = 814;
+    /// +1 for #1866: the classifier parity-contract table points to docs/SILK-PARITY.md.
+    /// docs/TODO.md is excluded from the scan, so the in-flight plan adds nothing here.
+    internal const int ExpectedDocumentReferenceCount = 815;
 }
