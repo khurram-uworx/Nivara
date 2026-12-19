@@ -62,7 +62,7 @@ closed as **no action** unless a future issue is created and linked here.
 
 - **Inference silk/blas Laya sub-commands failed (rc=1)** during the full run; partial captures were deleted by the runner's old failure path (fixed in this prep). Per instruction, no rerun was performed; silk/blas legs carried forward from `release/v1.5.7` with waiver/provenance in manifest.
 - **Runner failure-path deleted partial artefacts** (newly observed): fixed by keeping artefacts on failure (only clean on allow-missing). This should prevent loss of partial evidence in future recovery scenarios.
-- **README benchmark tables partially refreshed**: core perf + NivaraIncident (10M + 1M) updated from real v1.5.8 evidence. Inference/fine-tuning/embeddinggemma2 README tables not regenerated in this pass; real captures exist under `release/v1.5.8/` (and silk/blas carried from v1.5.7 baseline) — #1981 remains the tracking issue for remaining table refresh.
+- **README benchmark tables partially refreshed / remaining skipped for v1.5.8 (explicit decision):** core perf + NivaraIncident (10M + 1M) updated from real v1.5.8 evidence. Inference/fine-tuning/embeddinggemma2 README tables **intentionally not regenerated for this release** per maintainer decision ("skip for this release"); real captures exist under `release/v1.5.8/` (and silk/blas carried from v1.5.7 baseline). #1981 remains open as follow-up tracking for the remaining table refresh (no fabricated numbers, no cross-session ratios).
 - Package validation baseline is `1.5.7` (correct; bump to 1.5.8 only after v1.5.8 is published per RELEASING Step 10b).
 
 ## Local verification outcome
@@ -74,7 +74,7 @@ closed as **no action** unless a future issue is created and linked here.
 - [x] Targeted tests for changed areas (docs namespace; release prep is docs/metadata/runner contract)
 - [ ] Full filtered suite (`Category!=Performance&Category!=ReleaseReadiness&Category!=Gpu`) - not run locally; CI is the gate
 - [x] Benchmarks run with explicit approval; canonical runner full profile (sequential, background). Evidence composed: `release/v1.5.8/status.txt` = `PASS_COMPOSED`, `benchmark-manifest.json` present. Silk/BLAS carried from v1.5.7 with waiver (laya rc=1 + runner failure-path deleted partial captures; no rerun per instruction).
-- [~] README/sample benchmark tables refreshed where safe from real evidence: core perf (`tests/Nivara.PerformanceTests/README.md`) and NivaraIncident 10M+1M tables updated from `release/v1.5.8` artefacts. Inference/fine-tuning/embeddinggemma2 README tables not regenerated in this pass (captures exist; #1981 tracks remaining refresh).
+- [~] README/sample benchmark tables partially refreshed: core perf (`tests/Nivara.PerformanceTests/README.md`) and NivaraIncident 10M+1M tables updated from `release/v1.5.8` artefacts. Inference/fine-tuning/embeddinggemma2 README tables intentionally skipped for v1.5.8 per maintainer decision (captures exist under `release/v1.5.8/`; #1981 tracks follow-up).
 - [x] Changelog reviewed against `git log v1.5.7..HEAD` (drafted from full log; re-review before tagging if commits land)
 - [x] Release review written to `release/v1.5.8/RELEASE-REVIEW.md` (not under `docs/`)
 - [x] Docs refresh tracking issue created: #1980
