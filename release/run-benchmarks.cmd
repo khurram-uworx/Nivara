@@ -296,8 +296,8 @@ set "LEG_RC=1"
 echo [FAIL] %LEG% - missing or empty expected artefact(s) 1>&2
 
 :leg_failed
-call :prepare_leg "%LEG%"
 if "%LEG_ALLOWED%"=="1" (
+  call :prepare_leg "%LEG%"
   set /a ALLOWED+=1
   echo [ALLOW] %LEG% - failed/missing but allowed by --allow-missing 1>&2
   >> "%SUMMARY%" echo result=ALLOWED_MISSING rc=%LEG_RC%
