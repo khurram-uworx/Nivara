@@ -377,6 +377,68 @@ public class SilkParityContractGateTests
     }
 
     [Test]
+    public void NivaraClassifier_ParityCommandContract_SourceTokensPresent()
+    {
+        var program = ReadRepoFile("samples/NivaraClassifier/Program.cs");
+        var readme = ReadRepoFile("samples/NivaraClassifier/README.md");
+        var parityDoc = ReadRepoFile("docs/SILK-PARITY.md");
+        var evidenceDoc = ReadRepoFile("docs/SILK-PARITY-EVIDENCE.md");
+
+        foreach (var token in new[]
+        {
+            "\"parity\"",
+            "RunParity(options)",
+            "--command parity requires --silk",
+            "CPU↔Silk numeric parity oracle",
+            "maxAbsLogitDiff",
+            "argmaxMismatches",
+            "PARITY PASS",
+            "PARITY FAIL",
+            "maxAbsLogitDiff <= {LogitTol:E1}, argmaxMismatches == 0",
+            "linear\", \"conv\", \"token\"",
+            "dtype/precision=F32",
+            "quant=N/A",
+            "native-weight-format=N/A",
+            "No CPU fallback for --silk parity.",
+        })
+        {
+            Assert.That(program, Does.Contain(token),
+                $"NivaraClassifier parity contract missing token in Program.cs: '{token}'.");
+        }
+
+        foreach (var token in new[]
+        {
+            "parity",
+            "--silk",
+            "numeric parity",
+            "F32",
+            "quant",
+            "native",
+        })
+        {
+            Assert.That(readme, Does.Contain(token),
+                $"NivaraClassifier README missing parity-contract token '{token}'.");
+        }
+
+        foreach (var token in new[]
+        {
+            "GpuTextLinearClassifier",
+            "GpuTextConvClassifier",
+            "GpuTokenClassifier",
+            "F32",
+            "quant",
+            "native",
+            "NivaraClassifier",
+        })
+        {
+            Assert.That(parityDoc, Does.Contain(token),
+                $"docs/SILK-PARITY.md missing classifier parity token '{token}'.");
+            Assert.That(evidenceDoc, Does.Contain(token),
+                $"docs/SILK-PARITY-EVIDENCE.md missing classifier parity token '{token}'.");
+        }
+    }
+
+    [Test]
     public void NivaraIncident_KnobContract_SourceTokensPresent()
     {
         var program = ReadRepoFile("samples/NivaraIncident/Program.cs");
