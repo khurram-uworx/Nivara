@@ -204,6 +204,26 @@ dotnet run --project samples/NivaraInference -- mobilenet_v2 benchmark
 dotnet run --project samples/NivaraInference -- mobilenet_v2 path/to/image.jpg
 ```
 
+**Vision CPU↔Silk numeric parity** (requires local checkpoints and `samples/data/compare_input.bin`;
+exits non-zero on FAIL):
+
+```bash
+dotnet run --project samples/NivaraInference -c Release -- mobilenet_v2 --silk compare
+dotnet run --project samples/NivaraInference -c Release -- resnet18 --silk compare
+dotnet run --project samples/NivaraInference -c Release -- mobilenet_v2 --silk --precision bf16 compare
+dotnet run --project samples/NivaraInference -c Release -- resnet18 --silk --precision fp16 compare
+# override the per-precision bound (positive finite number):
+dotnet run --project samples/NivaraInference -c Release -- mobilenet_v2 --silk compare --tolerance 1e-3
+```
+
+`compare` runs the shared CPU reference (`samples/Nivara.Samples`) and Silk on the same input,
+prints `maxAbs`/`maxRel`/`argmaxMismatches` plus `GATE: PASS|FAIL`, and reports parity against the
+committed PyTorch fixture when present. Defaults: F32 `2e-4`, BF16 `0.5`, FP16 `0.05`
+(measured bounds; narrow paths are F32→narrow weight-rounding dominated). The CPU-only
+`mobilenet_v2 compare` / `resnet18 compare` export logits to
+`samples/data/<model>/compare_logits_cs.bin`. See `docs/VISION.md` and
+`docs/SILK-PARITY-EVIDENCE.md`.
+
 **Text models:**
 ```bash
 dotnet run --project samples/NivaraInference -- minilm

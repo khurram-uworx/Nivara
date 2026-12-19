@@ -633,6 +633,21 @@ public class SilkParityContractGateTests
             Assert.That(generator, Does.Contain(token),
                 $"generate_vision_logits.py missing token: '{token}'.");
         }
+
+        foreach (var (path, tokens) in new[]
+        {
+            ("docs/SILK-PARITY.md", new[] { "SilkVisionRealCheckpointParityTests", "2e-4", "#1860" }),
+            ("docs/SILK-PARITY-EVIDENCE.md", new[] { "SilkVisionRealCheckpointParityTests", "generate_vision_logits.py", "#1860" }),
+            ("samples/NivaraInference/README.md", new[] { "--tolerance 1e-3", "GATE: PASS|FAIL", "compare_logits_cs.bin" }),
+        })
+        {
+            var doc = ReadRepoFile(path);
+            foreach (var token in tokens)
+            {
+                Assert.That(doc, Does.Contain(token),
+                    $"{path} missing vision-parity token '{token}'.");
+            }
+        }
     }
 
     [Test]

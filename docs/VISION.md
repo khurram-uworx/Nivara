@@ -57,6 +57,19 @@ The vision gap is now tracked as issue **#457** (SIMD + row parallelism for the 
 | MobileNetV2 | compare vs PyTorch | output match |
 | ResNet-18 | compare vs PyTorch | output match |
 
+### Silk numeric parity (#1860)
+
+The CPU reference models (`MobileNetV2`, `ResNet18`) live in `samples/Nivara.Samples` and are shared by the sample CLI and the GPU-gated tests. `tests/Nivara.Tests/Gpu/SilkVisionRealCheckpointParityTests.cs` (`[Category("Gpu")]`, local OpenCL + local checkpoints required) runs both backends on the same F32 safetensors and the committed `samples/data/compare_input.bin`:
+
+| Comparison | Scaled-residual bound (`|a−ref|/(1+|ref|)`) | Notes |
+|---|---|---|
+| CPU ↔ Silk, F32 | 2e-4 | Summation-order allowance (measured 1.6e-5 MobileNetV2, 3.4e-6 ResNet18) |
+| CPU ↔ Silk, BF16 / FP16 | 0.5 / 0.05 | F32→narrow weight-rounding dominated; CPU reference always consumes F32 weights |
+| CPU ↔ Torch, F32 | 2e-4 | Against committed PyTorch logits fixtures (measured ≤1.5e-5) |
+| Silk ↔ Torch, F32 | 2e-4 | Same fixtures; checkpoint SHA256 pinned per model |
+
+`dotnet run --project samples/NivaraInference -c Release -- mobilenet_v2 --silk compare` (and `resnet18`) runs the shared CPU reference and Silk on that input, prints maxAbs/maxRel/argmax and a `GATE: PASS|FAIL` verdict, reports Torch-fixture parity when present, and exits non-zero on FAIL. `--tolerance <x>` overrides the per-precision default. Narrow precisions use `--precision bf16|fp16`. These gates are device/checkpoint-specific evidence, not a release claim; see `docs/SILK-PARITY-EVIDENCE.md` and `release/vCurrent/silk-parity-evidences/vision-inference.md`.
+
 ## Performance
 
 | Model | PyTorch | Nivara | Slowdown |
