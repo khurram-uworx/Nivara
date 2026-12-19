@@ -20,6 +20,12 @@ if (args.Length > 0)
         return;
     }
 
+    if (mode.Equals("matrix", StringComparison.OrdinalIgnoreCase))
+    {
+        Console.Write(NivaraChat.SupportMatrix.RenderMarkdown());
+        return;
+    }
+
     NivaraChat.NivaraChatCli.ValidateOrExit(args);
 
     var ollamaUrl = DefaultOllamaUrl;
