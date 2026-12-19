@@ -995,11 +995,14 @@ internal static class SilkKernels
                     uint outCol0 = colBase + y * BLOCK; \
                     uint bBase = bRow * bCols + outCol0; \
                     if (bRow < aCols && (outCol0 + 3u) < bCols) { \
-                        ushort4 bv = vload4(0, b + bBase); \
-                        smem[x + (TILE + y * BLOCK + 0) * TILE] = F16_TO_F32(bv.s0); \
-                        smem[x + (TILE + y * BLOCK + 1) * TILE] = F16_TO_F32(bv.s1); \
-                        smem[x + (TILE + y * BLOCK + 2) * TILE] = F16_TO_F32(bv.s2); \
-                        smem[x + (TILE + y * BLOCK + 3) * TILE] = F16_TO_F32(bv.s3); \
+                        ushort bv0 = b[bBase]; \
+                        ushort bv1 = b[bBase + 1]; \
+                        ushort bv2 = b[bBase + 2]; \
+                        ushort bv3 = b[bBase + 3]; \
+                        smem[x + (TILE + y * BLOCK + 0) * TILE] = F16_TO_F32(bv0); \
+                        smem[x + (TILE + y * BLOCK + 1) * TILE] = F16_TO_F32(bv1); \
+                        smem[x + (TILE + y * BLOCK + 2) * TILE] = F16_TO_F32(bv2); \
+                        smem[x + (TILE + y * BLOCK + 3) * TILE] = F16_TO_F32(bv3); \
                     } else { \
                         for (uint w = 0; w < BLOCK; ++w) { \
                             uint outCol = outCol0 + w; \

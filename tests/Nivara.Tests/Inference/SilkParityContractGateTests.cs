@@ -85,6 +85,122 @@ public class SilkParityContractGateTests
     }
 
     [Test]
+    public void NivaraInference_SmolLmQwenParityMatrix_MatchesDeclaredModesAndPrecisionContract()
+    {
+        var matrix = Normalize(RunInferenceMatrix());
+        var heading = "#### SmolLM/Qwen mode/config parity contract";
+        var start = matrix.IndexOf(heading, StringComparison.Ordinal);
+        Assert.That(start, Is.GreaterThanOrEqualTo(0),
+            "NivaraInference matrix output is missing the SmolLM/Qwen mode/config parity contract section.");
+        var section = matrix[start..];
+
+        foreach (var token in new[]
+        {
+            "Unsupported boundaries:",
+            "`smollm ab --silk` rejected",
+            "real-weights `smollm profile` rejected",
+            "Qwen `fp16` rejected on CPU and Silk",
+            "Quantization (`smollm`/`qwen` only):",
+            "`int4` requires `--silk`",
+            "`--gguf` rejects quantization",
+            "`NIVARA_QUANT_INT8=1|true` promotes unspecified to `int8`",
+            "Flash-decode:",
+            "`kv-chunk` requires explicit `--flash-decode on`",
+            "KV cache:",
+            "`--no-kv-cache` is the `qwen tools` path only",
+            "Adapters:",
+            "CPU adapter apply/merge requires float compute (`f32`/`native`)",
+            "`--merge-adapter --silk` materializes on CPU explicitly",
+        })
+        {
+            Assert.That(section, Does.Contain(token),
+                $"SmolLM/Qwen parity matrix section is missing contract token '{token}'.");
+        }
+
+        var rows = new Dictionary<(string Model, string Mode), string[]>();
+        foreach (var line in section.Split('\n'))
+        {
+            if (!line.StartsWith("| smollm |", StringComparison.Ordinal) && !line.StartsWith("| qwen |", StringComparison.Ordinal))
+                continue;
+            var cells = line.Split('|', StringSplitOptions.TrimEntries);
+            // Leading/trailing pipes produce empty first/last cells.
+            var model = cells[1];
+            var mode = cells[2];
+            rows[(model, mode)] = cells[3..^1];
+        }
+
+        string[] expectedSmolLm = ["(default)", "benchmark", "ab", "generate", "profile"];
+        string[] expectedQwen = ["(default)", "tools", "distill", "benchmark", "profile"];
+        Assert.That(rows.Keys.Where(k => k.Model == "smollm").Select(k => k.Mode).ToArray(),
+            Is.EquivalentTo(expectedSmolLm), "SmolLM parity matrix modes drifted from Program.SupportedModes.");
+        Assert.That(rows.Keys.Where(k => k.Model == "qwen").Select(k => k.Mode).ToArray(),
+            Is.EquivalentTo(expectedQwen), "Qwen parity matrix modes drifted from Program.SupportedModes.");
+
+        // Columns after model/mode: CPU, Silk, Precision(CPU), Precision(Silk), Synthetic, Adapter, Quantization, Flash, KV, Parity scope.
+        string Cpu(string m, string mode) => rows[(m, mode)][0];
+        string Silk(string m, string mode) => rows[(m, mode)][1];
+        string CpuPrec(string m, string mode) => rows[(m, mode)][2];
+        string SilkPrec(string m, string mode) => rows[(m, mode)][3];
+        string Synthetic(string m, string mode) => rows[(m, mode)][4];
+        string Adapter(string m, string mode) => rows[(m, mode)][5];
+        string Quant(string m, string mode) => rows[(m, mode)][6];
+        string Flash(string m, string mode) => rows[(m, mode)][7];
+        string Kv(string m, string mode) => rows[(m, mode)][8];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var mode in new[] { "(default)", "benchmark", "generate", "profile" })
+            {
+                Assert.That(Cpu("smollm", mode), Is.EqualTo("OK"), $"smollm {mode} CPU");
+                Assert.That(Silk("smollm", mode), Is.EqualTo("OK"), $"smollm {mode} Silk");
+                Assert.That(CpuPrec("smollm", mode), Is.EqualTo("f32, bf16, native"), $"smollm {mode} CPU precision");
+                Assert.That(SilkPrec("smollm", mode), Is.EqualTo("f32, bf16, native"), $"smollm {mode} Silk precision");
+            }
+
+            Assert.That(Cpu("smollm", "ab"), Is.EqualTo("OK"), "smollm ab CPU");
+            Assert.That(Silk("smollm", "ab"), Is.EqualTo("reject"), "smollm ab Silk must reject");
+            Assert.That(CpuPrec("smollm", "ab"), Is.EqualTo("f32, bf16, fp16"), "smollm ab keeps fp16 for kernel A/B");
+            Assert.That(SilkPrec("smollm", "ab"), Is.EqualTo("reject (not in SilkModes)"), "smollm ab Silk precision");
+            Assert.That(Synthetic("smollm", "ab"), Is.EqualTo("reject"), "smollm ab synthetic");
+            Assert.That(Adapter("smollm", "ab"), Is.EqualTo("reject"), "smollm ab adapter");
+
+            foreach (var mode in new[] { "(default)", "tools", "benchmark", "profile" })
+            {
+                Assert.That(Cpu("qwen", mode), Is.EqualTo("OK"), $"qwen {mode} CPU");
+                Assert.That(Silk("qwen", mode), Is.EqualTo("OK"), $"qwen {mode} Silk");
+                Assert.That(SilkPrec("qwen", mode), Is.EqualTo("f32, bf16, native"), $"qwen {mode} Silk precision");
+            }
+
+            Assert.That(CpuPrec("qwen", "(default)"), Is.EqualTo("f32, native"), "qwen default CPU precision");
+            Assert.That(CpuPrec("qwen", "tools"), Is.EqualTo("f32, native"), "qwen tools CPU precision");
+            Assert.That(CpuPrec("qwen", "profile"), Is.EqualTo("f32, native"), "qwen profile CPU precision");
+            Assert.That(CpuPrec("qwen", "benchmark"), Is.EqualTo("f32, bf16, native"), "qwen benchmark CPU precision");
+            Assert.That(CpuPrec("qwen", "distill"), Is.EqualTo("f32, bf16, native"), "qwen distill CPU precision");
+            Assert.That(Synthetic("qwen", "tools"), Is.EqualTo("reject"), "qwen tools synthetic");
+            Assert.That(Synthetic("qwen", "distill"), Is.EqualTo("reject"), "qwen distill synthetic");
+            Assert.That(Adapter("qwen", "distill"), Is.EqualTo("reject"), "qwen distill adapter");
+            Assert.That(Kv("qwen", "(default)"), Does.Contain("--no-kv-cache OK"), "qwen default KV-cache");
+            Assert.That(Kv("qwen", "tools"), Does.Contain("--no-kv-cache OK"), "qwen tools KV-cache");
+            Assert.That(Kv("qwen", "benchmark"), Does.Contain("reject"), "qwen benchmark KV-cache");
+            Assert.That(Kv("smollm", "(default)"), Does.Contain("reject"), "smollm KV-cache");
+
+            foreach (var key in rows.Keys)
+            {
+                if (key.Model == "smollm" && key.Mode == "ab")
+                    continue;
+                Assert.That(rows[key][2], Does.Not.Contain("fp16"), $"{key.Model} {key.Mode} CPU precision must not include fp16");
+                Assert.That(rows[key][3], Does.Not.Contain("fp16"), $"{key.Model} {key.Mode} Silk precision must not include fp16");
+            }
+
+            Assert.That(Flash("smollm", "(default)"), Does.Contain("on/off"), "SmolLM Silk flash-decode");
+            Assert.That(Flash("qwen", "tools"), Does.Contain("on/off"), "Qwen Silk flash-decode");
+            Assert.That(Flash("smollm", "ab"), Does.Contain("reject"), "smollm ab flash-decode");
+            Assert.That(Quant("smollm", "(default)"), Does.Contain("int8 CPU/Silk"), "SmolLM quantization");
+            Assert.That(Quant("smollm", "ab"), Does.Contain("int4 reject"), "smollm ab int4 requires Silk");
+        });
+    }
+
+    [Test]
     public void NivaraInference_SilkParityDoc_CoversModesAndNamedExceptions()
     {
         var doc = ReadRepoFile("docs/SILK-PARITY.md");

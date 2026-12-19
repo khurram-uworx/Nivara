@@ -67,6 +67,7 @@ internal class Program
             "spv" => SpvDump.Run(),
             "ocl" => OclProbe.Run(),
             "silk" => Kernels.KernelGate.Run(Kernels.KernelFixtures.Generate(), "Silk.NET OpenCL", OpenCl.SilkLeg.RunLeg, rounds),
+            "silk-runtime" => RunSilkRuntimeProbe(),
             "dx12" => D3d12Check.Run() + D3d12.D3d12Compute.Run(rounds),
             "sycl" => Kernels.KernelGate.Run(Kernels.KernelFixtures.Generate(), "SYCL (oneAPI)", Sycl.SyclLeg.RunLeg, rounds),
             "ov" => OpenVino.Availability.Run() + OVRun(),
@@ -97,5 +98,24 @@ internal class Program
                 + ComputeSharp.Availability.Run() + Kernels.KernelGate.Run(Kernels.KernelFixtures.Generate(), "ComputeSharp (DXIL)", ComputeSharp.ComputeSharpLeg.RunLeg, rounds)
 #endif
         };
+    }
+
+    static int RunSilkRuntimeProbe()
+    {
+        Console.WriteLine("--- Nivara.Silk.SilkRuntime product probe ---");
+        try
+        {
+            using var rt = new Nivara.Silk.SilkRuntime();
+            Console.WriteLine($"  device: {rt.DeviceDescription}");
+            Console.WriteLine($"  {rt.Describe()}");
+            Console.WriteLine("  RESULT: OK (SilkRuntime constructed)");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"  RESULT: FAIL ({ex.GetType().Name})");
+            Console.WriteLine($"  {ex}");
+            return 1;
+        }
     }
 }

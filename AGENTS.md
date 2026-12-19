@@ -74,6 +74,7 @@ Do NOT rely on inline `--body "..."` for anything beyond trivial one-liners.
 - `Memory<T>` disposal: implement `IDisposable` consistently for frames, columns, and data sources.
 - `NivaraColumn.TryGetSpan` returns `ReadOnlySpan<T>` (immutable), diverging from BCL's `Tensor<T>.TryGetSpan` which returns `Span<T>` (mutable). This is deliberate — Nivara columns are immutable. Use `CopyTo(Span<T>, T)` for the explicit-fill path.
 - `DataFrameOperation` no longer has strategy-switch dispatch or `Strategy` property — it was simplified to a single `Execute()` abstract method. Strategy dispatch is the `ExecutionEngine`'s responsibility via `IExecutionStrategy`.
+- **Silk/OpenCL F16 kernels are driver-sensitive.** `cl_khr_fp16` / `cl_intel_bfloat16_conversions` advertisement does not mean every F16 code shape compiles on every Intel OpenCL driver. On Intel NEO (Ultra 2, OpenCL 3.0, driver 32.0.101.8991) `vload4` over `ushort*` in the F16 GEMM macro was misresolved as `half4`, breaking `SilkRuntime` program build while the GpuProbe's smaller hand-authored Silk leg still passed. Prefer portable scalar bit-pattern loads (or patterns proven by `tests/Nivara.GpuProbe -- silk-runtime`) over vectorized half/ushort loads in F16 paths; BF16 conversion support is generally broader than F16 on this device class. When a real-checkpoint Silk test skips with "SilkRuntime unavailable", debug the actual exception — do not assume "no OpenCL GPU".
 
 ## Engineering Guidelines
 

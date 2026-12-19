@@ -305,6 +305,7 @@ internal static class SupportMatrix
         sb.AppendLine();
         sb.AppendLine("`--merge-adapter --silk` uses explicit CPU materialization (load+apply+merge on CPU, then run merged weights on Silk); no runtime adapter buffers are loaded into Silk and there is no silent CPU fallback during inference. If both flags are set, `--merge-adapter` wins (warning).");
         sb.AppendLine();
+        sb.Append(SmolLmQwenParityMatrix.RenderMarkdown());
 
         return sb.ToString().TrimEnd() + "\n";
     }

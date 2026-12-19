@@ -1,5 +1,5 @@
 @echo off
-REM Canonical NivaraInference Silk CLI parity smoke evidence capture (issue #1834).
+REM Canonical NivaraInference Silk CLI parity smoke evidence capture (issues #1834, #1861).
 REM
 REM Usage:
 REM   release\silk-cli-parity-smoke.cmd <version|Current> [--help]
@@ -7,7 +7,7 @@ REM
 REM Writes deterministic outputs to release\v<version>\ (or release\vCurrent\):
 REM   - silk-cli-parity-smoke.trx   (NUnit TRX logger output)
 REM   - silk-cli-parity-smoke.log   (console capture; gitignored by *.log)
-REM   - silk-cli-parity-smoke.json  (structured per-case metadata written by the test)
+REM   - silk-cli-parity-smoke.json  (structured per-case metadata written by the test, schema v2)
 REM
 REM Human-run only: requires local OpenCL GPU. Synthetic smoke cases run without checkpoints;
 REM real-checkpoint cases require local checkpoints under samples\data\ and are skipped/ignored
@@ -60,7 +60,8 @@ echo LOG: %LOG%
 echo JSON: %JSON%
 
 >> "%LOG%" echo Nivara NivaraInference Silk CLI parity smoke evidence capture
->> "%LOG%" echo issue=#1834
+>> "%LOG%" echo issue=#1834,#1861
+>> "%LOG%" echo schema=nivara.silk-cli-parity-smoke.v2
 >> "%LOG%" echo version=%VERSION%
 >> "%LOG%" echo started_utc=%DATE% %TIME%
 >> "%LOG%" echo machine=%COMPUTERNAME%
@@ -101,6 +102,6 @@ exit /b 0
 
 :usage
 echo Usage: %SCRIPT_NAME% ^<version^|Current^> 1>&2
-echo Writes silk-cli-parity-smoke.trx/log/json to release\v^<version^>\ or release\vCurrent\. 1>&2
+echo Writes silk-cli-parity-smoke.trx/log/json (schema v2) to release\v^<version^>\ or release\vCurrent\. 1>&2
 echo Human-run only; requires local OpenCL GPU. Checkpoint-backed cases skip when samples\data checkpoints are absent. 1>&2
 exit /b 2
