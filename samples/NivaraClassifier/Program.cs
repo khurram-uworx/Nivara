@@ -279,20 +279,22 @@ static string JsonString(string value)
 static CheckpointParityWeights LoadCheckpointWeights(string path, string mode, int seqLen)
 {
     var checkpoint = ModelSerializer.LoadCheckpoint<float>(path);
-    var parts = checkpoint.Parameters.Values.ToArray();
-    if (parts.Length is not (5 or 11))
-        throw new InvalidDataException($"Expected 5 (linear/token) or 11 (conv) parameters, found {parts.Length}.");
-    if (parts[0].Shape.Length != 2)
+    string hiddenBiasName = mode == "conv" ? "Module_4.Bias" : "Module_1.Bias";
+    string classBiasName = mode == "conv" ? "Module_5.Bias" : "Module_2.Bias";
+    if (!checkpoint.Parameters.TryGetValue("Module_0.Weight", out var embedding)
+        || !checkpoint.Parameters.TryGetValue(hiddenBiasName, out var hiddenBias)
+        || !checkpoint.Parameters.TryGetValue(classBiasName, out var classBias))
+        throw new InvalidDataException($"Checkpoint is not a {mode} classifier (expected Module_0.Weight, {hiddenBiasName} and {classBiasName}).");
+    if (embedding.Shape.Length != 2)
         throw new InvalidDataException("Embedding parameter is not rank-2.");
 
-    int vocab = parts[0].Shape[0];
-    int embed = parts[0].Shape[1];
-    int hidden = parts[^3].Shape.Aggregate(1, (a, b) => a * b);
-    int numClasses = parts[^1].Shape.Aggregate(1, (a, b) => a * b);
-    if (mode == "conv" && parts.Length != 11)
-        throw new InvalidDataException("--mode conv requires a conv checkpoint (11 parameters).");
-    if (mode != "conv" && parts.Length != 5)
-        throw new InvalidDataException($"--mode {mode} requires a linear/token checkpoint (5 parameters).");
+    int vocab = embedding.Shape[0];
+    int embed = embedding.Shape[1];
+    int hidden = hiddenBias.Shape.Aggregate(1, (a, b) => a * b);
+    int numClasses = classBias.Shape.Aggregate(1, (a, b) => a * b);
+    int expectedParameters = mode == "conv" ? 11 : 5;
+    if (checkpoint.Parameters.Count != expectedParameters)
+        throw new InvalidDataException($"--mode {mode} requires a checkpoint with {expectedParameters} parameters; found {checkpoint.Parameters.Count}.");
     if (vocab < 1 || embed < 1 || hidden < 1 || numClasses < 2)
         throw new InvalidDataException("Checkpoint parameter shapes are invalid for classifier parity.");
 

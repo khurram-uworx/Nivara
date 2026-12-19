@@ -101,6 +101,23 @@ public class GpuClassifierCliParityTests
         AssertModes(doc.RootElement, 1, 0.0002f);
     }
 
+    [Test]
+    public void Parity_ConvCheckpoint_RecordsModelIdAndUsesArtifactWeights()
+    {
+        var model = new ConvTextClassifierModel<float>(64, 32, 64, 2, 20);
+        string checkpoint = Path.Combine(CliWorkingDirectory, "parity-conv-checkpoint.model.json");
+        ModelSerializer.Save(model, checkpoint);
+
+        var result = Run("--command", "parity", "--silk", "--mode", "conv", "--checkpoint", checkpoint, "--json");
+        using var doc = ParseJson(result);
+        Assert.That(doc.RootElement.GetProperty("ok").GetBoolean(), Is.True, result.StdOut + result.StdErr);
+        Assert.That(doc.RootElement.GetProperty("source").GetString(), Is.EqualTo("checkpoint"));
+        string modelId = doc.RootElement.GetProperty("modelId").GetString()!;
+        string sha256 = doc.RootElement.GetProperty("checkpointSha256").GetString()!;
+        Assert.That(modelId, Is.EqualTo("nivara-classifier-" + sha256[..16]));
+        AssertModes(doc.RootElement, 1, 0.0002f);
+    }
+
     static void AssertModes(JsonElement root, int expectedCount, float tolerance)
     {
         var results = root.GetProperty("results");
