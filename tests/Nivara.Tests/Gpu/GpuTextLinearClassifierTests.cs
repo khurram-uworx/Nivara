@@ -4,6 +4,7 @@ using Nivara.AutoDiff.Nn.Functional;
 using Nivara.AutoDiff.Utilities;
 using Nivara.Silk;
 using NUnit.Framework;
+using System.Numerics;
 
 namespace Nivara.Tests.Gpu;
 
@@ -284,5 +285,61 @@ public sealed class GpuTextLinearClassifierTests
         for (int i = 0; i < expected.Length; i++)
             worst = Math.Max(worst, Math.Abs(actual[i] - expected[i]));
         Assert.That(worst, Is.LessThan(GradEps), $"{name}: worst gradient diff {worst}");
+    }
+
+    [Test]
+    public void NarrowIngest_And_NativeBundleRoundTrip_MatchF32Forward()
+    {
+        using var gpuF32 = DeviceGated(77, out var reference);
+        SeedBoth(gpuF32, reference, 5);
+        int batch = 4;
+        int[] tokens = Tokens(batch, 17);
+        var f32 = gpuF32.Forward(tokens, batch, SeqLen);
+
+        // Narrow ingest (BF16/FP16) should produce near-identical forward (quantization error only).
+        var emb = gpuF32.ExportEmbedding();
+        var fc1 = gpuF32.ExportFc1Weight();
+        var fc1b = gpuF32.ExportFc1Bias();
+        var fc2 = gpuF32.ExportFc2Weight();
+        var fc2b = gpuF32.ExportFc2Bias();
+
+        // Reconstruct CPU-layout weights for narrow SetWeightsCpuLayout.
+        var fc1Cpu = new float[Hidden * Embed];
+        for (int h = 0; h < Hidden; h++) for (int e = 0; e < Embed; e++) fc1Cpu[h * Embed + e] = fc1[e * Hidden + h];
+        var fc2Cpu = new float[2 * Hidden];
+        for (int c = 0; c < 2; c++) for (int h = 0; h < Hidden; h++) fc2Cpu[c * Hidden + h] = fc2[h * 2 + c];
+
+        using var gpuBf16 = DeviceGated(78, out _);
+        gpuBf16.SetWeightsCpuLayout(Vocab, Embed, SeqLen,
+            ToBf16(emb), ToBf16(fc1Cpu), ToBf16(fc1b), ToBf16(fc2Cpu), ToBf16(fc2b));
+        var bf16 = gpuBf16.Forward(tokens, batch, SeqLen);
+        AssertMaxAbsDiff("bf16 ingest", f32, bf16, 5e-2f);
+
+        using var gpuF16 = DeviceGated(79, out _);
+        gpuF16.SetWeightsCpuLayout(Vocab, Embed, SeqLen,
+            ToF16(emb), ToF16(fc1Cpu), ToF16(fc1b), ToF16(fc2Cpu), ToF16(fc2b));
+        var f16 = gpuF16.Forward(tokens, batch, SeqLen);
+        AssertMaxAbsDiff("fp16 ingest", f32, f16, 5e-2f);
+
+        // Native binary bundle round-trip (F32 + BF16 payload).
+        string path = Path.Combine(Path.GetTempPath(), $"nivara-linear-{Guid.NewGuid():N}.ntcw");
+        try
+        {
+            gpuF32.SaveWeights(path, GpuTextClassifierPrecision.BF16);
+            using var gpuLoaded = DeviceGated(80, out _);
+            gpuLoaded.LoadWeights(path);
+            var loaded = gpuLoaded.Forward(tokens, batch, SeqLen);
+            AssertMaxAbsDiff("ntcw bf16 roundtrip", f32, loaded, 5e-2f);
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    static BFloat16[] ToBf16(float[] v) => Array.ConvertAll(v, x => (BFloat16)x);
+    static Half[] ToF16(float[] v) => Array.ConvertAll(v, x => (Half)x);
+    static void AssertMaxAbsDiff(string name, float[] expected, float[] actual, float tol)
+    {
+        Assert.That(actual.Length, Is.EqualTo(expected.Length), name);
+        float worst = 0f; for (int i = 0; i < expected.Length; i++) worst = Math.Max(worst, Math.Abs(actual[i] - expected[i]));
+        Assert.That(worst, Is.LessThan(tol), $"{name} worst diff {worst}");
     }
 }
