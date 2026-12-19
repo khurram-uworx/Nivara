@@ -408,8 +408,8 @@ public class SilkParityContractGateTests
             "--quantization",
             "Unsupported --precision",
             "Unsupported --quantization",
-            "Classifier quantization is N/A by design",
-            "GPU text classifiers support F32 only",
+            "Supported: f32, bf16, fp16",
+            "Supported: none, int8-block32",
         })
         {
             Assert.That(program, Does.Contain(token),

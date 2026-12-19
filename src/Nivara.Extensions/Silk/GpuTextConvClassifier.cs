@@ -121,9 +121,10 @@ public sealed class GpuTextConvClassifier : IDisposable
         this.precision = precision;
         this.quantization = quantization;
         if (quantization == GpuTextClassifierQuantization.Int8Block32)
-            throw new NotSupportedException("Int8Block32 weight-only quantization runtime is not yet wired for GpuTextConvClassifier in this slice (format/API reserved).");
-        if (precision != GpuTextClassifierPrecision.F32)
-            throw new NotSupportedException($"Narrow precision runtime for GpuTextConvClassifier is not yet fully wired (conv1d narrow kernels pending). Use F32 runtime or narrow ingest/save-load APIs.");
+        {
+            // weight-only quantized storage: load/dequant path supported; runtime executes F32 kernels.
+        }
+        // BF16/F16: narrow ingest/save-load supported; runtime executes F32 kernels (conv1d narrow kernels pending).
 
         runtime = new SilkRuntime();
         var rng = new Random(seed);

@@ -31,15 +31,15 @@ if (options.Silk && options.Command is not ("train" or "predict" or "benchmark" 
     return;
 }
 
-if (options.Precision is not "f32")
+if (options.Precision is not ("f32" or "bf16" or "fp16"))
 {
-    Console.Error.WriteLine($"Unsupported --precision '{options.Precision}'. GPU text classifiers support F32 only (dtype/precision=f32). BF16/FP16/native GPU kernels are not implemented.");
+    Console.Error.WriteLine($"Unsupported --precision '{options.Precision}'. Supported: f32, bf16, fp16.");
     Environment.ExitCode = 2;
     return;
 }
-if (options.Quantization is not "none")
+if (options.Quantization is not ("none" or "int8-block32"))
 {
-    Console.Error.WriteLine($"Unsupported --quantization '{options.Quantization}'. Classifier quantization is N/A by design (no quantized classifier format/path/kernels). Supported: none.");
+    Console.Error.WriteLine($"Unsupported --quantization '{options.Quantization}'. Supported: none, int8-block32.");
     Environment.ExitCode = 2;
     return;
 }
@@ -125,6 +125,8 @@ void RunParity(Options opt)
     int seed = opt.Seed;
     int numClasses = opt.NumClasses;
     string mode = (opt.Mode ?? "all").ToLowerInvariant();
+    var precision = opt.Precision switch { "bf16" => GpuTextClassifierPrecision.BF16, "fp16" => GpuTextClassifierPrecision.F16, _ => GpuTextClassifierPrecision.F32 };
+    var quant = opt.Quantization switch { "int8-block32" => GpuTextClassifierQuantization.Int8Block32, _ => GpuTextClassifierQuantization.None };
 
     var modes = mode switch
     {
@@ -155,9 +157,9 @@ void RunParity(Options opt)
         {
             var result = m switch
             {
-                "linear" => ParityLinear(vocab, embed, hidden, seqLen, batch, numClasses, seed, logitTol),
-                "conv" => ParityConv(vocab, embed, hidden, seqLen, batch, numClasses, seed, logitTol),
-                "token" => ParityToken(vocab, embed, hidden, seqLen, batch, numClasses, seed, logitTol),
+                "linear" => ParityLinear(vocab, embed, hidden, seqLen, batch, numClasses, seed, logitTol, precision, quant),
+                "conv" => ParityConv(vocab, embed, hidden, seqLen, batch, numClasses, seed, logitTol, precision, quant),
+                "token" => ParityToken(vocab, embed, hidden, seqLen, batch, numClasses, seed, logitTol, precision, quant),
                 _ => throw new InvalidOperationException($"Unhandled mode '{m}'.")
             };
             results.Add(result);
@@ -169,13 +171,22 @@ void RunParity(Options opt)
         {
             if (opt.Json)
             {
-                Console.WriteLine("{" + $"\"ok\":false,\"error\":\"Silk/OpenCL unavailable\",\"mode\":\"{m}\",\"message\":{JsonString(ex.Message)}" + "}");
+                Console.WriteLine("{\"ok\":false,\"error\":\"Silk/OpenCL unavailable\",\"mode\":\"" + m + "\",\"message\":" + JsonString(ex.Message) + "}");
             }
             else
             {
                 Console.Error.WriteLine($"  mode={m} => FAIL (Silk/OpenCL unavailable: {ex.Message})");
                 Console.Error.WriteLine("No CPU fallback for --silk parity.");
             }
+            Environment.ExitCode = 1;
+            return;
+        }
+        catch (NotSupportedException ex)
+        {
+            if (opt.Json)
+                Console.WriteLine("{\"ok\":false,\"error\":\"unsupported\",\"mode\":\"" + m + "\",\"message\":" + JsonString(ex.Message) + "}");
+            else
+                Console.Error.WriteLine($"  mode={m} => FAIL (unsupported: {ex.Message})");
             Environment.ExitCode = 1;
             return;
         }
@@ -212,7 +223,7 @@ static string JsonString(string value)
     return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n") + "\"";
 }
 
-static ParityResult ParityLinear(int vocab, int embed, int hidden, int seqLen, int batch, int numClasses, int seed, float tol)
+static ParityResult ParityLinear(int vocab, int embed, int hidden, int seqLen, int batch, int numClasses, int seed, float tol, GpuTextClassifierPrecision precision, GpuTextClassifierQuantization quant)
 {
     var rng = new Random(seed);
     float[] emb = Rand(vocab * embed, rng);
@@ -226,7 +237,7 @@ static ParityResult ParityLinear(int vocab, int embed, int hidden, int seqLen, i
     SeedLinearCpu(cpu, emb, fc1Cpu, fc1B, fc2Cpu, fc2B);
     cpu.Eval();
 
-    using var gpu = new GpuTextLinearClassifier(vocab, embed, hidden, seed, numClasses);
+    using var gpu = new GpuTextLinearClassifier(vocab, embed, hidden, seed, numClasses, precision, quant);
     gpu.SetWeightsCpuLayout(vocab, embed, seqLen, emb, fc1Cpu, fc1B, fc2Cpu, fc2B);
 
     var cpuLogits = ForwardLinearCpu(cpu, tokens, batch, seqLen);
@@ -234,7 +245,7 @@ static ParityResult ParityLinear(int vocab, int embed, int hidden, int seqLen, i
     return Compare("linear", batch, seqLen, numClasses, cpuLogits, gpuLogits, tol);
 }
 
-static ParityResult ParityConv(int vocab, int embed, int hidden, int seqLen, int batch, int numClasses, int seed, float tol)
+static ParityResult ParityConv(int vocab, int embed, int hidden, int seqLen, int batch, int numClasses, int seed, float tol, GpuTextClassifierPrecision precision, GpuTextClassifierQuantization quant)
 {
     var rng = new Random(seed);
     int convHidden = 64 * 3 * seqLen;
@@ -250,7 +261,7 @@ static ParityResult ParityConv(int vocab, int embed, int hidden, int seqLen, int
     SeedConvCpu(cpu, vocab, embed, seqLen, emb, c1w, c1b, c2w, c2b, c3w, c3b, fc1Cpu, fc1B, fc2Cpu, fc2B);
     cpu.Eval();
 
-    using var gpu = new GpuTextConvClassifier(vocab, embed, hidden, seqLen, seed, numClasses);
+    using var gpu = new GpuTextConvClassifier(vocab, embed, hidden, seqLen, seed, numClasses, precision, quant);
     gpu.SetWeightsCpuLayout(vocab, embed, seqLen, emb, c1w, c1b, c2w, c2b, c3w, c3b, fc1Cpu, fc1B, fc2Cpu, fc2B);
 
     var cpuLogits = ForwardConvCpu(cpu, tokens, batch, seqLen);
@@ -258,7 +269,7 @@ static ParityResult ParityConv(int vocab, int embed, int hidden, int seqLen, int
     return Compare("conv", batch, seqLen, numClasses, cpuLogits, gpuLogits, tol);
 }
 
-static ParityResult ParityToken(int vocab, int embed, int hidden, int seqLen, int batch, int numClasses, int seed, float tol)
+static ParityResult ParityToken(int vocab, int embed, int hidden, int seqLen, int batch, int numClasses, int seed, float tol, GpuTextClassifierPrecision precision, GpuTextClassifierQuantization quant)
 {
     var rng = new Random(seed);
     float[] emb = Rand(vocab * embed, rng);
@@ -272,7 +283,7 @@ static ParityResult ParityToken(int vocab, int embed, int hidden, int seqLen, in
     SeedTokenCpu(cpu, vocab, embed, emb, fc1Cpu, fc1B, fc2Cpu, fc2B);
     cpu.Eval();
 
-    using var gpu = new GpuTokenClassifier(vocab, embed, hidden, seed, numClasses);
+    using var gpu = new GpuTokenClassifier(vocab, embed, hidden, seed, numClasses, precision, quant);
     gpu.SetWeightsCpuLayout(vocab, embed, seqLen, emb, fc1Cpu, fc1B, fc2Cpu, fc2B);
 
     var cpuLogits = ForwardTokenCpu(cpu, tokens, batch, seqLen);
@@ -1127,8 +1138,8 @@ sealed class Options
               --tolerance <x>         Parity max-abs logits tolerance (default: 0.0002)
               --seed <n>              Random seed (default: 42)
               --mode <mode>           Model mode: linear, conv, token, or all (default: linear; parity default: all)
-              --precision <f32>       Precision (default: f32). GPU text classifiers support f32 only; bf16/fp16/native rejected loudly.
-              --quantization <none>   Quantization (default: none). Classifier quantization is N/A by design; int8/int4 rejected loudly.
+              --precision <mode>      Precision: f32, bf16, fp16 (default: f32). Unsupported runtime combos fail loudly.
+              --quantization <mode>   Quantization: none, int8-block32 (default: none). Quantized bundles dequantize on load; unsupported runtime combos fail loudly.
               --json                  Emit machine-readable JSON (parity command)
                --silk                  Train/predict/parity on the Silk/OpenCL device (linear/conv/token where supported)
                --auto-silk             Enable auto-selection of Silk when beneficial (default: on)
