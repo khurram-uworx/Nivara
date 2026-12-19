@@ -62,7 +62,7 @@ public class ClassifierCliArgumentTests
         var result = Run("--silk", "--command", "generate");
         Assert.That(result.ExitCode, Is.EqualTo(2),
             $"expected exit code 2, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}");
-        Assert.That(result.StdErr, Does.Contain("--silk is supported only with --command train, predict or benchmark."),
+        Assert.That(result.StdErr, Does.Contain("--silk is supported only with --command train, predict, benchmark or parity."),
             $"stderr did not contain the guard message. stderr:{Environment.NewLine}{result.StdErr}");
     }
 

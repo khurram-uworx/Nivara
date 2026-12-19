@@ -304,4 +304,62 @@ public sealed class GpuTextConvClassifierTests
         return arr;
     }
 
+    [Test]
+    public void Forward_Bf16_Runtime_MatchesF32Reference()
+    {
+        try
+        {
+            using var f32 = new GpuTextConvClassifier(Vocab, Embed, Hidden, SeqLen, seed: 7, numClasses: 2, precision: GpuTextClassifierPrecision.F32);
+            using var bf16 = new GpuTextConvClassifier(Vocab, Embed, Hidden, SeqLen, seed: 7, numClasses: 2, precision: GpuTextClassifierPrecision.BF16);
+            var path = Path.Combine(Path.GetTempPath(), $"nivara-conv-{Guid.NewGuid():N}.ntcw");
+            try
+            {
+                f32.SaveWeights(path, GpuTextClassifierPrecision.F32);
+                bf16.LoadWeights(path);
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+
+            int batch = 2;
+            int[] tokens = Tokens(batch, 11);
+            var logitsF32 = f32.ForwardBatch(tokens, batch);
+            var logitsBf16 = bf16.ForwardBatch(tokens, batch);
+            float worst = 0f;
+            for (int i = 0; i < logitsF32.Length; i++) worst = Math.Max(worst, Math.Abs(logitsF32[i] - logitsBf16[i]));
+            Assert.That(worst, Is.LessThan(0.5f), $"bf16 worst logit diff vs f32 {worst}");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or DllNotFoundException)
+        {
+            Assert.Ignore($"OpenCL not available: {ex.Message}");
+        }
+    }
+
+    [Test]
+    public void Forward_F16_Runtime_MatchesF32Reference()
+    {
+        try
+        {
+            using var f32 = new GpuTextConvClassifier(Vocab, Embed, Hidden, SeqLen, seed: 7, numClasses: 2, precision: GpuTextClassifierPrecision.F32);
+            using var f16 = new GpuTextConvClassifier(Vocab, Embed, Hidden, SeqLen, seed: 7, numClasses: 2, precision: GpuTextClassifierPrecision.F16);
+            var path = Path.Combine(Path.GetTempPath(), $"nivara-conv-{Guid.NewGuid():N}.ntcw");
+            try
+            {
+                f32.SaveWeights(path, GpuTextClassifierPrecision.F32);
+                f16.LoadWeights(path);
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+
+            int batch = 2;
+            int[] tokens = Tokens(batch, 11);
+            var logitsF32 = f32.ForwardBatch(tokens, batch);
+            var logitsF16 = f16.ForwardBatch(tokens, batch);
+            float worst = 0f;
+            for (int i = 0; i < logitsF32.Length; i++) worst = Math.Max(worst, Math.Abs(logitsF32[i] - logitsF16[i]));
+            Assert.That(worst, Is.LessThan(0.1f), $"f16 worst logit diff vs f32 {worst}");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or DllNotFoundException)
+        {
+            Assert.Ignore($"OpenCL not available: {ex.Message}");
+        }
+    }
+
 }

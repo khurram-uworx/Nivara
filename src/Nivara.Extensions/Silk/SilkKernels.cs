@@ -167,6 +167,7 @@ internal static class SilkKernels
     // Fused multi-op helpers (#657).
     public const string GemmAdd = "gemm_row4_add";
     public const string GemmAddBf16 = "gemm_row4_add_bf16";
+    public const string GemmAddF16 = "gemm_row4_add_f16";
     public const string GemmScaledAdd = "gemm_row4_scaled_add";
 
     // Flat single-row GEMV + residual for cached decode O-projection (#672, Stage A1).
@@ -286,9 +287,37 @@ internal static class SilkKernels
     public const string Fill = "fill";
     public const string Conv2dBackwardWeight = "conv2d_backward_weight";
     public const string Conv2dBackwardInput = "conv2d_backward_input";
+    public const string Conv2dBackwardWeightBf16 = "conv2d_backward_weight_bf16";
+    public const string Conv2dBackwardWeightF16 = "conv2d_backward_weight_f16";
+    public const string Conv2dBackwardInputBf16 = "conv2d_backward_input_bf16";
+    public const string Conv2dBackwardInputF16 = "conv2d_backward_input_f16";
     public const string Conv2dBackwardBias = "conv2d_backward_bias";
     public const string AdamUpdate = "adam_update";
     public const string AdamUpdateBf16 = "adam_update_bf16";
+    public const string AdamUpdateF16 = "adam_update_f16";
+    public const string SgdUpdate = "sgd_update";
+    public const string SgdUpdateBf16 = "sgd_update_bf16";
+    public const string SgdUpdateF16 = "sgd_update_f16";
+    public const string RowSum = "row_sum";
+    public const string RowSumBf16 = "row_sum_bf16";
+    public const string RowSumF16 = "row_sum_f16";
+    public const string RowSubAvg = "row_sub_avg";
+    public const string RowSubAvgBf16 = "row_sub_avg_bf16";
+    public const string RowSubAvgF16 = "row_sub_avg_f16";
+    public const string ReluBackwardBf16 = "relu_backward_bf16";
+    public const string ReluBackwardF16 = "relu_backward_f16";
+    public const string EmbedSumBf16 = "embed_sum_bf16";
+    public const string EmbedSumF16 = "embed_sum_f16";
+    public const string EmbedGatherTokensBf16 = "embed_gather_tokens_bf16";
+    public const string EmbedGatherTokensF16 = "embed_gather_tokens_f16";
+    public const string EmbedGatherInputBf16 = "embed_gather_input_bf16";
+    public const string EmbedGatherInputF16 = "embed_gather_input_f16";
+    public const string EmbScatterAdd = "emb_scatter_add";
+    public const string EmbScatterAddBf16 = "emb_scatter_add_bf16";
+    public const string EmbScatterAddF16 = "emb_scatter_add_f16";
+    public const string EmbZero = "emb_zero";
+    public const string GemmTnF16 = "gemm_row4_tn_f16";
+    public const string GemmNtF16 = "gemm_row4_nt_f16";
     public const string SoftmaxCrossEntropyBackward = "softmax_cross_entropy_backward";
     public const string ChunkedCrossEntropyMaxSumExp = "chunked_cross_entropy_max_sumexp";
     public const string ChunkedCrossEntropyBackwardChunk = "chunked_cross_entropy_backward_chunk";
@@ -323,9 +352,10 @@ internal static class SilkKernels
     /// <summary>Every kernel the translation unit defines, in build order.</summary>
     public static readonly string[] KernelNames =
     [
-         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, BatchedGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvLora, GemmGemvAddLora, GemmGemvLoraBf16, GemmGemvAddLoraBf16, GemmGemvLoraInt8, GemmGemvAddLoraInt8, GemmGemvAddInt8, GemmGemvAddInt4, GemmGemvInt8, GemmInt8, GemmGemvInt4, GemmInt4, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvInt4, RmsNormGemvInt4Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, RmsNormGemvSwiGluInt4, GemmBf16, RmsNormLmHeadInt8, RmsNormLmHeadInt4, RmsNormGemvQ8_0, GemmGemvQ8_0, GemmGemvAddQ8_0, RmsNormGemvSwiGluQ8_0, RmsNormLmHeadQ8_0, GemmQ8_0, RmsNormGemvQ5_0, GemmGemvQ5_0, GemmGemvAddQ5_0, RmsNormGemvSwiGluQ5_0, RmsNormLmHeadQ5_0, GemmQ5_0, RmsNormGemvQ4K, GemmGemvQ4K, GemmGemvAddQ4K, RmsNormGemvSwiGluQ4K, RmsNormLmHeadQ4K, GemmQ4K, RmsNormGemvQ6K, GemmGemvQ6K, GemmGemvAddQ6K, RmsNormGemvSwiGluQ6K, RmsNormLmHeadQ6K, GemmQ6K, RmsNormGemvQ8_0Rope, RmsNormGemvQ5_0Rope, RmsNormGemvQ4KRope, RmsNormGemvQ6KRope,
+         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, BatchedGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmAddF16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvLora, GemmGemvAddLora, GemmGemvLoraBf16, GemmGemvAddLoraBf16, GemmGemvLoraInt8, GemmGemvAddLoraInt8, GemmGemvAddInt8, GemmGemvAddInt4, GemmGemvInt8, GemmInt8, GemmGemvInt4, GemmInt4, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvInt4, RmsNormGemvInt4Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, RmsNormGemvSwiGluInt4, GemmBf16, RmsNormLmHeadInt8, RmsNormLmHeadInt4, RmsNormGemvQ8_0, GemmGemvQ8_0, GemmGemvAddQ8_0, RmsNormGemvSwiGluQ8_0, RmsNormLmHeadQ8_0, GemmQ8_0, RmsNormGemvQ5_0, GemmGemvQ5_0, GemmGemvAddQ5_0, RmsNormGemvSwiGluQ5_0, RmsNormLmHeadQ5_0, GemmQ5_0, RmsNormGemvQ4K, GemmGemvQ4K, GemmGemvAddQ4K, RmsNormGemvSwiGluQ4K, RmsNormLmHeadQ4K, GemmQ4K, RmsNormGemvQ6K, GemmGemvQ6K, GemmGemvAddQ6K, RmsNormGemvSwiGluQ6K, RmsNormLmHeadQ6K, GemmQ6K, RmsNormGemvQ8_0Rope, RmsNormGemvQ5_0Rope, RmsNormGemvQ4KRope, RmsNormGemvQ6KRope,
         DecodeGqaAttentionOprojFused,
-        Conv2d, Conv2dBf16, Conv2dF16, BatchNormEval, Relu, Relu6, MaxPool2d, AdaptiveAvgPool2d,
+        Conv2d, Conv2dBf16, Conv2dF16, Conv2dBackwardWeightBf16, Conv2dBackwardWeightF16, Conv2dBackwardInputBf16, Conv2dBackwardInputF16, BatchNormEval, Relu, Relu6, MaxPool2d, AdaptiveAvgPool2d,
+         GemmTnF16, GemmNtF16, AdamUpdateF16, SgdUpdate, SgdUpdateBf16, SgdUpdateF16, RowSum, RowSumBf16, RowSumF16, RowSubAvg, RowSubAvgBf16, RowSubAvgF16, ReluBackwardBf16, ReluBackwardF16, EmbedSumBf16, EmbedSumF16, EmbScatterAdd, EmbScatterAddBf16, EmbScatterAddF16, EmbZero,
         GroupedHashReducePartial, GroupedMultiStatReducePartial, RollingMean, RollingMax, RollingMin,
         GemmNt, GemmNtBf16, GemmNtInt8, GemmNtResidual, GemmNtResidualBf16, GemmNtResidualInt8, GemmTn, GemmTnBf16, ReluBackward, GeluBackward, GeluBackwardBf16Act, LayerNormBackward, LayerNormBackwardBf16Act, RmsNormBackward, RmsNormBackwardResidual, ColSum, ColSumBf16Act, Fill,
         SoftmaxCrossEntropyBackward,
@@ -4383,6 +4413,194 @@ internal static class SilkKernels
             dX[idx] += acc;
         }
 
+        /* BF16 weight variants for conv backward: dW accumulated in F32, weights stored BF16/F16. */
+        __kernel void conv2d_backward_weight_bf16(
+            __global const float* dA,
+            __global const float* input,
+            __global float* dW,
+            const uint N, const uint C, const uint H, const uint W,
+            const uint outC, const uint kH, const uint kW,
+            const uint strideH, const uint strideW,
+            const uint padTop, const uint padLeft,
+            const uint groups, const uint oH, const uint oW)
+        {
+            uint inCperGroup = C / groups;
+            uint outCperGroup = outC / groups;
+            uint idx = get_global_id(0);
+            uint total = outC * inCperGroup * kH * kW;
+            if (idx >= total) return;
+            uint kw2 = idx % kW;
+            uint tmp = idx / kW;
+            uint kh2 = tmp % kH;
+            tmp = tmp / kH;
+            uint icg = tmp % inCperGroup;
+            tmp = tmp / inCperGroup;
+            uint oc = tmp;
+            uint g = oc / outCperGroup;
+            uint ic = g * inCperGroup + icg;
+            uint wIdx = ((oc * inCperGroup) + icg) * kH * kW + kh2 * kW + kw2;
+            float acc = 0.0f;
+            for (uint n = 0; n < N; ++n)
+            {
+                for (uint oh = 0; oh < oH; ++oh)
+                {
+                    int ih = (int)(oh * strideH) - (int)padTop + (int)kh2;
+                    if (ih < 0 || ih >= (int)H) continue;
+                    for (uint ow = 0; ow < oW; ++ow)
+                    {
+                        int iw = (int)(ow * strideW) - (int)padLeft + (int)kw2;
+                        if (iw < 0 || iw >= (int)W) continue;
+                        uint dIdx = ((n * outC + oc) * oH + oh) * oW + ow;
+                        uint iIdx = ((n * C + ic) * H + (uint)ih) * W + (uint)iw;
+                        acc += dA[dIdx] * input[iIdx];
+                    }
+                }
+            }
+            dW[wIdx] = acc;
+        }
+
+        __kernel void conv2d_backward_weight_f16(
+            __global const float* dA,
+            __global const float* input,
+            __global float* dW,
+            const uint N, const uint C, const uint H, const uint W,
+            const uint outC, const uint kH, const uint kW,
+            const uint strideH, const uint strideW,
+            const uint padTop, const uint padLeft,
+            const uint groups, const uint oH, const uint oW)
+        {
+            uint inCperGroup = C / groups;
+            uint outCperGroup = outC / groups;
+            uint idx = get_global_id(0);
+            uint total = outC * inCperGroup * kH * kW;
+            if (idx >= total) return;
+            uint kw2 = idx % kW;
+            uint tmp = idx / kW;
+            uint kh2 = tmp % kH;
+            tmp = tmp / kH;
+            uint icg = tmp % inCperGroup;
+            tmp = tmp / inCperGroup;
+            uint oc = tmp;
+            uint g = oc / outCperGroup;
+            uint ic = g * inCperGroup + icg;
+            uint wIdx = ((oc * inCperGroup) + icg) * kH * kW + kh2 * kW + kw2;
+            float acc = 0.0f;
+            for (uint n = 0; n < N; ++n)
+            {
+                for (uint oh = 0; oh < oH; ++oh)
+                {
+                    int ih = (int)(oh * strideH) - (int)padTop + (int)kh2;
+                    if (ih < 0 || ih >= (int)H) continue;
+                    for (uint ow = 0; ow < oW; ++ow)
+                    {
+                        int iw = (int)(ow * strideW) - (int)padLeft + (int)kw2;
+                        if (iw < 0 || iw >= (int)W) continue;
+                        uint dIdx = ((n * outC + oc) * oH + oh) * oW + ow;
+                        uint iIdx = ((n * C + ic) * H + (uint)ih) * W + (uint)iw;
+                        acc += dA[dIdx] * input[iIdx];
+                    }
+                }
+            }
+            dW[wIdx] = acc;
+        }
+
+        __kernel void conv2d_backward_input_bf16(
+            __global const float* dA,
+            __global const ushort* weight,
+            __global float* dX,
+            const uint N, const uint C, const uint H, const uint W,
+            const uint outC, const uint kH, const uint kW,
+            const uint strideH, const uint strideW,
+            const uint padTop, const uint padLeft,
+            const uint groups, const uint oH, const uint oW)
+        {
+            uint idx = get_global_id(0);
+            uint total = N * C * H * W;
+            if (idx >= total) return;
+            uint iw = idx % W;
+            uint tmp = idx / W;
+            uint ih = tmp % H;
+            tmp = tmp / H;
+            uint ic = tmp % C;
+            tmp = tmp / C;
+            uint n = tmp;
+            uint inCperGroup = C / groups;
+            uint outCperGroup = outC / groups;
+            uint g = ic / inCperGroup;
+            uint icg = ic - g * inCperGroup;
+            float acc = 0.0f;
+            for (uint ocg = 0; ocg < outCperGroup; ++ocg)
+            {
+                uint oc = g * outCperGroup + ocg;
+                for (uint kh = 0; kh < kH; ++kh)
+                {
+                    int ohRaw = (int)ih + (int)padTop - (int)kh;
+                    if (ohRaw < 0 || ohRaw % strideH != 0) continue;
+                    uint oh = (uint)ohRaw / strideH;
+                    if (oh >= oH) continue;
+                    for (uint kw = 0; kw < kW; ++kw)
+                    {
+                        int owRaw = (int)iw + (int)padLeft - (int)kw;
+                        if (owRaw < 0 || owRaw % strideW != 0) continue;
+                        uint ow = (uint)owRaw / strideW;
+                        if (ow >= oW) continue;
+                        uint dIdx = ((n * outC + oc) * oH + oh) * oW + ow;
+                        uint wIdx = ((oc * inCperGroup) + icg) * kH * kW + kh * kW + kw;
+                        acc += dA[dIdx] * BF16_TO_F32(weight[wIdx]);
+                    }
+                }
+            }
+            dX[idx] += acc;
+        }
+
+        __kernel void conv2d_backward_input_f16(
+            __global const float* dA,
+            __global const half* weight,
+            __global float* dX,
+            const uint N, const uint C, const uint H, const uint W,
+            const uint outC, const uint kH, const uint kW,
+            const uint strideH, const uint strideW,
+            const uint padTop, const uint padLeft,
+            const uint groups, const uint oH, const uint oW)
+        {
+            uint idx = get_global_id(0);
+            uint total = N * C * H * W;
+            if (idx >= total) return;
+            uint iw = idx % W;
+            uint tmp = idx / W;
+            uint ih = tmp % H;
+            tmp = tmp / H;
+            uint ic = tmp % C;
+            tmp = tmp / C;
+            uint n = tmp;
+            uint inCperGroup = C / groups;
+            uint outCperGroup = outC / groups;
+            uint g = ic / inCperGroup;
+            uint icg = ic - g * inCperGroup;
+            float acc = 0.0f;
+            for (uint ocg = 0; ocg < outCperGroup; ++ocg)
+            {
+                uint oc = g * outCperGroup + ocg;
+                for (uint kh = 0; kh < kH; ++kh)
+                {
+                    int ohRaw = (int)ih + (int)padTop - (int)kh;
+                    if (ohRaw < 0 || ohRaw % strideH != 0) continue;
+                    uint oh = (uint)ohRaw / strideH;
+                    if (oh >= oH) continue;
+                    for (uint kw = 0; kw < kW; ++kw)
+                    {
+                        int owRaw = (int)iw + (int)padLeft - (int)kw;
+                        if (owRaw < 0 || owRaw % strideW != 0) continue;
+                        uint ow = (uint)owRaw / strideW;
+                        if (ow >= oW) continue;
+                        uint dIdx = ((n * outC + oc) * oH + oh) * oW + ow;
+                        uint wIdx = ((oc * inCperGroup) + icg) * kH * kW + kh * kW + kw;
+                        acc += dA[dIdx] * vload_half((size_t)wIdx, (__global const half*)weight);
+                    }
+                }
+            }
+            dX[idx] += acc;
+        }
         /* db[oc] = sum over (n, oh, ow) of dA[n, oc, oh, ow]. */
         __kernel void conv2d_backward_bias(
             __global const float* dA,
@@ -5064,6 +5282,26 @@ internal static class SilkKernels
             const uint bCols)
         {
             GEMM_ROW4_ACCUMULATE_BF16
+            if (outRow < aRows)
+            {
+                uint rowBase = outRow * bCols + colBase + y * BLOCK;
+                if (c0 < bCols) c[rowBase + 0] = a0 + residual[rowBase + 0];
+                if (c1 < bCols) c[rowBase + 1] = a1 + residual[rowBase + 1];
+                if (c2 < bCols) c[rowBase + 2] = a2 + residual[rowBase + 2];
+                if (c3 < bCols) c[rowBase + 3] = a3 + residual[rowBase + 3];
+            }
+        }
+
+        __kernel void gemm_row4_add_f16(
+            __global const float* a,
+            __global const half* b,
+            __global float* c,
+            __global const float* residual,
+            const uint aRows,
+            const uint aCols,
+            const uint bCols)
+        {
+            GEMM_ROW4_ACCUMULATE_F16
             if (outRow < aRows)
             {
                 uint rowBase = outRow * bCols + colBase + y * BLOCK;
@@ -13365,5 +13603,145 @@ internal static class SilkKernels
 
         #endif
 
+
+        __kernel void embed_sum_bf16(__global const int* tokenIds, __global const ushort* emb,
+            __global float* pooled, const uint batch, const uint seqLen, const uint embedDim)
+        {
+            uint idx = get_global_id(0);
+            uint total = batch * embedDim;
+            if (idx >= total) return;
+            uint b = idx / embedDim; uint d = idx % embedDim;
+            float sum = 0.0f;
+            for (uint t = 0; t < seqLen; ++t) { int tok = tokenIds[b * seqLen + t]; sum += BF16_TO_F32(emb[tok * embedDim + d]); }
+            pooled[idx] = sum / (float)seqLen;
+        }
+        __kernel void embed_sum_f16(__global const int* tokenIds, __global const half* emb,
+            __global float* pooled, const uint batch, const uint seqLen, const uint embedDim)
+        {
+            uint idx = get_global_id(0);
+            uint total = batch * embedDim;
+            if (idx >= total) return;
+            uint b = idx / embedDim; uint d = idx % embedDim;
+            float sum = 0.0f;
+            for (uint t = 0; t < seqLen; ++t) { int tok = tokenIds[b * seqLen + t]; sum += vload_half(tok * embedDim + d, (__global const half*)emb); }
+            pooled[idx] = sum / (float)seqLen;
+        }
+        __kernel void embed_gather_tokens_bf16(__global const int* tokenIds, __global const ushort* emb,
+            __global float* output, const uint batch, const uint seqLen, const uint embedDim)
+        {
+            uint idx = get_global_id(0);
+            uint total = batch * seqLen * embedDim;
+            if (idx >= total) return;
+            uint tokenIndex = idx / embedDim;
+            uint d = idx % embedDim;
+            int tok = tokenIds[tokenIndex];
+            output[idx] = BF16_TO_F32(emb[tok * embedDim + d]);
+        }
+        __kernel void embed_gather_tokens_f16(__global const int* tokenIds, __global const half* emb,
+            __global float* output, const uint batch, const uint seqLen, const uint embedDim)
+        {
+            uint idx = get_global_id(0);
+            uint total = batch * seqLen * embedDim;
+            if (idx >= total) return;
+            uint tokenIndex = idx / embedDim;
+            uint d = idx % embedDim;
+            int tok = tokenIds[tokenIndex];
+            output[idx] = vload_half(tok * embedDim + d, (__global const half*)emb);
+        }
+        __kernel void embed_gather_input_bf16(__global const int* tokenIds, __global const ushort* emb,
+            __global float* output, const uint batch, const uint seqLen, const uint embedDim)
+        {
+            uint idx = get_global_id(0);
+            uint total = batch * embedDim * seqLen;
+            if (idx >= total) return;
+            uint b = idx / (embedDim * seqLen);
+            uint rem = idx % (embedDim * seqLen);
+            uint d = rem / seqLen;
+            uint t = rem % seqLen;
+            int tok = tokenIds[b * seqLen + t];
+            output[idx] = BF16_TO_F32(emb[tok * embedDim + d]);
+        }
+        __kernel void embed_gather_input_f16(__global const int* tokenIds, __global const half* emb,
+            __global float* output, const uint batch, const uint seqLen, const uint embedDim)
+        {
+            uint idx = get_global_id(0);
+            uint total = batch * embedDim * seqLen;
+            if (idx >= total) return;
+            uint b = idx / (embedDim * seqLen);
+            uint rem = idx % (embedDim * seqLen);
+            uint d = rem / seqLen;
+            uint t = rem % seqLen;
+            int tok = tokenIds[b * seqLen + t];
+            output[idx] = vload_half(tok * embedDim + d, (__global const half*)emb);
+        }
+        __kernel void emb_scatter_add(__global const int* tokenIds, __global const float* dPooled,
+            __global float* dEmb, const uint vocabSize, const uint batch, const uint seqLen, const uint embedDim)
+        {
+            uint tok = get_global_id(0); uint d = get_global_id(1);
+            if (tok >= vocabSize || d >= embedDim) return;
+            float sum = 0.0f;
+            for (uint b = 0; b < batch; ++b) {
+                float g = dPooled[b * embedDim + d] / (float)seqLen;
+                for (uint t = 0; t < seqLen; ++t) { if (tokenIds[b * seqLen + t] == (int)tok) sum += g; }
+            }
+            dEmb[tok * embedDim + d] = sum;
+        }
+        __kernel void emb_scatter_add_bf16(__global const int* tokenIds, __global const float* dPooled,
+            __global float* dEmb, const uint vocabSize, const uint batch, const uint seqLen, const uint embedDim)
+        { /* grad accum in f32; same as f32 */
+            uint tok = get_global_id(0); uint d = get_global_id(1);
+            if (tok >= vocabSize || d >= embedDim) return;
+            float sum = 0.0f;
+            for (uint b = 0; b < batch; ++b) {
+                float g = dPooled[b * embedDim + d] / (float)seqLen;
+                for (uint t = 0; t < seqLen; ++t) { if (tokenIds[b * seqLen + t] == (int)tok) sum += g; }
+            }
+            dEmb[tok * embedDim + d] = sum;
+        }
+        __kernel void emb_scatter_add_f16(__global const int* tokenIds, __global const float* dPooled,
+            __global float* dEmb, const uint vocabSize, const uint batch, const uint seqLen, const uint embedDim)
+        {
+            uint tok = get_global_id(0); uint d = get_global_id(1);
+            if (tok >= vocabSize || d >= embedDim) return;
+            float sum = 0.0f;
+            for (uint b = 0; b < batch; ++b) {
+                float g = dPooled[b * embedDim + d] / (float)seqLen;
+                for (uint t = 0; t < seqLen; ++t) { if (tokenIds[b * seqLen + t] == (int)tok) sum += g; }
+            }
+            dEmb[tok * embedDim + d] = sum;
+        }
+        __kernel void emb_zero(__global float* dEmb, const uint n) { uint i=get_global_id(0); if(i<n) dEmb[i]=0.0f; }
+        __kernel void row_sum(__global const float* x, __global float* y, const uint rows, const uint cols)
+        { uint r=get_global_id(0); if(r>=rows) return; float s=0.0f; for(uint c=0;c<cols;++c) s+=x[r*cols+c]; y[r]=s; }
+        __kernel void row_sum_bf16(__global const ushort* x, __global float* y, const uint rows, const uint cols)
+        { uint r=get_global_id(0); if(r>=rows) return; float s=0.0f; for(uint c=0;c<cols;++c) s+=BF16_TO_F32(x[r*cols+c]); y[r]=s; }
+        __kernel void row_sum_f16(__global const half* x, __global float* y, const uint rows, const uint cols)
+        { uint r=get_global_id(0); if(r>=rows) return; float s=0.0f; for(uint c=0;c<cols;++c) s+=vload_half(r*cols+c, (__global const half*)x); y[r]=s; }
+        __kernel void row_sub_avg(__global float* x, __global const float* rowSums, const uint rows, const uint cols)
+        { uint r=get_global_id(0); uint c=get_global_id(1); if(r>=rows||c>=cols) return; x[r*cols+c] = (x[r*cols+c]-rowSums[r])/(float)rows; }
+        __kernel void row_sub_avg_bf16(__global ushort* x, __global const float* rowSums, const uint rows, const uint cols)
+        { uint r=get_global_id(0); uint c=get_global_id(1); if(r>=rows||c>=cols) return; float v=BF16_TO_F32(x[r*cols+c]); x[r*cols+c]=F32_TO_BF16((v-rowSums[r])/(float)rows); }
+        __kernel void row_sub_avg_f16(__global half* x, __global const float* rowSums, const uint rows, const uint cols)
+        { uint r=get_global_id(0); uint c=get_global_id(1); if(r>=rows||c>=cols) return; float v=vload_half(r*cols+c, (__global const half*)x); vstore_half((v-rowSums[r])/(float)rows, r*cols+c, (__global half*)x); }
+        __kernel void relu_backward_bf16(__global const ushort* h, __global const float* dOut, __global float* dH, const uint n)
+        { uint i=get_global_id(0); if(i<n){ dH[i] = BF16_TO_F32(h[i]) > 0.0f ? dOut[i] : 0.0f; } }
+        __kernel void relu_backward_f16(__global const half* h, __global const float* dOut, __global float* dH, const uint n)
+        { uint i=get_global_id(0); if(i<n){ dH[i] = vload_half(i, (__global const half*)h) > 0.0f ? dOut[i] : 0.0f; } }
+        __kernel void sgd_update(__global float* w, __global const float* g, const float lr, const uint n)
+        { uint i=get_global_id(0); if(i<n) w[i]-=lr*g[i]; }
+        __kernel void sgd_update_bf16(__global ushort* w, __global const float* g, const float lr, const uint n)
+        { uint i=get_global_id(0); if(i<n){ float v=BF16_TO_F32(w[i]); w[i]=F32_TO_BF16(v-lr*g[i]); } }
+        __kernel void sgd_update_f16(__global half* w, __global const float* g, const float lr, const uint n)
+        { uint i=get_global_id(0); if(i<n){ float v=vload_half(i, (__global const half*)w); vstore_half(v-lr*g[i], i, (__global half*)w); } }
+        __kernel void adam_update_f16(__global half* w, __global const float* g, __global float* m, __global float* vMom, const float lr, const float bc1, const float bc2, const float eps, const float weightDecay, const uint n)
+        { uint i=get_global_id(0); if(i>=n) return; float wi=vload_half(i, (__global const half*)w); float grad=g[i]; float m1=0.9f*m[i]+0.1f*grad; float v1=0.999f*vMom[i]+0.001f*grad*grad; m[i]=m1; vMom[i]=v1; float newW; if(weightDecay!=0.0f) newW=wi-lr*((m1/bc1)/(sqrt(v1/bc2)+eps)+weightDecay*wi); else newW=wi-lr*(m1/bc1)/(sqrt(v1/bc2)+eps); vstore_half(newW,i,(__global half*)w); }
+        __kernel void gemm_row4_tn_f16(__global const float* A, __global const half* B, __global float* C,
+            const uint M, const uint N, const uint K)
+        { uint row=get_global_id(0); uint col=get_global_id(1)*4; if(row>=M||col>=N) return; float s0=0,s1=0,s2=0,s3=0; uint n1=N>0?N-1:0,n2=N>1?N-2:0,n3=N>2?N-3:0; uint c1=min(col+1,n1),c2=min(col+2,n2),c3=min(col+3,n3);
+          for(uint k=0;k<K;++k){ float a=A[k*M+row]; s0+=a*vload_half(k*N+col, (__global const half*)B); s1+=a*vload_half(k*N+c1, (__global const half*)B); s2+=a*vload_half(k*N+c2, (__global const half*)B); s3+=a*vload_half(k*N+c3, (__global const half*)B);} C[row*N+col]=s0; if(col+1<N)C[row*N+col+1]=s1; if(col+2<N)C[row*N+col+2]=s2; if(col+3<N)C[row*N+col+3]=s3; }
+        __kernel void gemm_row4_nt_f16(__global const half* A, __global const float* B, __global float* C,
+            const uint M, const uint N, const uint K)
+        { uint row=get_global_id(0); uint col=get_global_id(1)*4; if(row>=M||col>=N) return; float s0=0,s1=0,s2=0,s3=0; uint n1=N>0?N-1:0,n2=N>1?N-2:0,n3=N>2?N-3:0; uint c1=min(col+1,n1),c2=min(col+2,n2),c3=min(col+3,n3);
+          for(uint k=0;k<K;++k){ float a=vload_half(row*K+k, (__global const half*)A); s0+=a*B[col*K+k]; s1+=a*B[c1*K+k]; s2+=a*B[c2*K+k]; s3+=a*B[c3*K+k]; } C[row*N+col]=s0; if(col+1<N)C[row*N+col+1]=s1; if(col+2<N)C[row*N+col+2]=s2; if(col+3<N)C[row*N+col+3]=s3; }
         """;
 }

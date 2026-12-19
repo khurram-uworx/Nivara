@@ -1,3 +1,6 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+
 namespace Nivara.Silk;
 
 /// <summary>
@@ -27,6 +30,8 @@ public sealed class GpuTextConvClassifier : IDisposable
     readonly int hiddenDim;
     readonly int seqLen;
     readonly int numClasses;
+    readonly GpuTextClassifierPrecision precision;
+    readonly GpuTextClassifierQuantization quantization;
 
     const int BranchChannels = 64;
     const int BranchCount = 3;
@@ -102,6 +107,10 @@ public sealed class GpuTextConvClassifier : IDisposable
     /// <param name="seed">The seed.</param>
     /// <param name="numClasses">The num classes.</param>
     public GpuTextConvClassifier(int vocabSize, int embeddingDim, int hiddenDim, int seqLen, int seed = 42, int numClasses = 2)
+        : this(vocabSize, embeddingDim, hiddenDim, seqLen, seed, numClasses, GpuTextClassifierPrecision.F32, GpuTextClassifierQuantization.None) { }
+
+    /// <summary>Initializes a new instance with selected precision/quantization.</summary>
+    public GpuTextConvClassifier(int vocabSize, int embeddingDim, int hiddenDim, int seqLen, int seed, int numClasses, GpuTextClassifierPrecision precision, GpuTextClassifierQuantization quantization = GpuTextClassifierQuantization.None)
     {
         if (numClasses < 2) throw new ArgumentOutOfRangeException(nameof(numClasses));
         this.vocabSize = vocabSize;
@@ -109,6 +118,10 @@ public sealed class GpuTextConvClassifier : IDisposable
         this.hiddenDim = hiddenDim;
         this.seqLen = seqLen;
         this.numClasses = numClasses;
+        this.precision = precision;
+        this.quantization = quantization;
+        if (quantization == GpuTextClassifierQuantization.Int8Block32)
+            throw new NotSupportedException("Int8Block32 quantized runtime execution is not yet wired for GpuTextConvClassifier (bundle dequant/load path exists).");
 
         runtime = new SilkRuntime();
         var rng = new Random(seed);
@@ -129,15 +142,15 @@ public sealed class GpuTextConvClassifier : IDisposable
         for (int i = 0; i < fc1W.Length; i++) fc1W[i] = (float)(rng.NextDouble() * 0.1 - 0.05);
         for (int i = 0; i < fc2W.Length; i++) fc2W[i] = (float)(rng.NextDouble() * 0.1 - 0.05);
 
-        conv1Buf = runtime.Allocate(conv1W.Length);
+        conv1Buf = AllocWeight(conv1W.Length);
         conv1BiasBuf = runtime.Allocate(conv1B.Length);
-        conv2Buf = runtime.Allocate(conv2W.Length);
+        conv2Buf = AllocWeight(conv2W.Length);
         conv2BiasBuf = runtime.Allocate(conv2B.Length);
-        conv3Buf = runtime.Allocate(conv3W.Length);
+        conv3Buf = AllocWeight(conv3W.Length);
         conv3BiasBuf = runtime.Allocate(conv3B.Length);
-        fc1Buf = runtime.Allocate(fc1W.Length);
+        fc1Buf = AllocWeight(fc1W.Length);
         fc1BiasBuf = runtime.Allocate(fc1B.Length);
-        fc2Buf = runtime.Allocate(fc2W.Length);
+        fc2Buf = AllocWeight(fc2W.Length);
         fc2BiasBuf = runtime.Allocate(fc2B.Length);
         dConv1WBuf = runtime.Allocate(conv1W.Length);
         dConv1BBuf = runtime.Allocate(conv1B.Length);
@@ -150,7 +163,7 @@ public sealed class GpuTextConvClassifier : IDisposable
         dFc2Buf = runtime.Allocate(fc2W.Length);
         dFc2BBuf = runtime.Allocate(fc2B.Length);
 
-        embBuf = runtime.Allocate(embedding.Length);
+        embBuf = AllocWeight(embedding.Length);
         embWm = runtime.Allocate(embedding.Length);
         embWv = runtime.Allocate(embedding.Length);
         dEmbBuf = runtime.Allocate(embedding.Length);
@@ -177,15 +190,52 @@ public sealed class GpuTextConvClassifier : IDisposable
 
         fc1BranchBufs = new nint[BranchCount];
         for (int br = 0; br < BranchCount; br++)
-            fc1BranchBufs[br] = runtime.CreateSubview(fc1Buf, br * branchFIn * hiddenDim, branchFIn * hiddenDim);
+            fc1BranchBufs[br] = CreateWeightSubview(fc1Buf, br * branchFIn * hiddenDim, branchFIn * hiddenDim);
 
         UploadWeights();
     }
 
+    /// <summary>Gets selected precision.</summary>
+    public GpuTextClassifierPrecision Precision => precision;
+    /// <summary>Gets selected quantization.</summary>
+    public GpuTextClassifierQuantization Quantization => quantization;
     void ThrowIfDisposed()
     {
         if (disposed) throw new ObjectDisposedException(nameof(GpuTextConvClassifier));
     }
+    static float[] ToF32(BFloat16[] v) { var r = new float[v.Length]; for (int i = 0; i < v.Length; i++) r[i] = (float)v[i]; return r; }
+    static float[] ToF32(Half[] v) { var r = new float[v.Length]; for (int i = 0; i < v.Length; i++) r[i] = (float)v[i]; return r; }
+    nint AllocWeight(int count) => precision == GpuTextClassifierPrecision.F32 ? runtime.Allocate(count) : runtime.AllocateUshort(count);
+    void UploadWeight(nint buf, float[] values)
+    {
+        switch (precision)
+        {
+            case GpuTextClassifierPrecision.F32: runtime.Upload(buf, values.AsSpan()); break;
+            case GpuTextClassifierPrecision.BF16: runtime.Upload(buf, Array.ConvertAll(values, x => (BFloat16)x)); break;
+            case GpuTextClassifierPrecision.F16: { var h = Array.ConvertAll(values, x => (Half)x); runtime.Upload(buf, MemoryMarshal.Cast<Half, ushort>(h.AsSpan())); break; }
+        }
+    }
+    float[] DownloadWeight(nint buf, int count)
+    {
+        return precision switch
+        {
+            GpuTextClassifierPrecision.F32 => runtime.Download(buf, count),
+            GpuTextClassifierPrecision.BF16 => Array.ConvertAll(runtime.DownloadUshort(buf, count), x => (float)MemoryMarshal.Cast<ushort, BFloat16>(MemoryMarshal.CreateSpan(ref x, 1))[0]),
+            GpuTextClassifierPrecision.F16 => Array.ConvertAll(runtime.DownloadUshort(buf, count), x => (float)BitConverter.UInt16BitsToHalf(x)),
+            _ => runtime.Download(buf, count)
+        };
+    }
+    nint CreateWeightSubview(nint parent, int elementOffset, int elementCount)
+        => precision == GpuTextClassifierPrecision.F32 ? runtime.CreateSubview(parent, elementOffset, elementCount) : runtime.CreateSubviewUshort(parent, elementOffset, elementCount);
+
+    static GpuTextClassifierWeightFormat.Tensor Pack(string name, GpuTextClassifierPrecision precision, float[] values, int[] shape) => precision switch
+    {
+        GpuTextClassifierPrecision.F32 => new(name, 0, shape, MemoryMarshal.AsBytes(values.AsSpan()).ToArray()),
+        GpuTextClassifierPrecision.F16 => new(name, 1, shape, MemoryMarshal.AsBytes(Array.ConvertAll(values, x => (Half)x).AsSpan()).ToArray()),
+        GpuTextClassifierPrecision.BF16 => new(name, 2, shape, MemoryMarshal.AsBytes(Array.ConvertAll(values, x => (BFloat16)x).AsSpan()).ToArray()),
+        _ => throw new ArgumentOutOfRangeException(nameof(precision))
+    };
+    static float[] Unpack(GpuTextClassifierWeightFormat.Tensor t, int expectedLen) { float[] r = t.DType switch { 0 => MemoryMarshal.Cast<byte, float>(t.Payload.AsSpan()).ToArray(), 1 => Array.ConvertAll(MemoryMarshal.Cast<byte, Half>(t.Payload.AsSpan()).ToArray(), x => (float)x), 2 => Array.ConvertAll(MemoryMarshal.Cast<byte, BFloat16>(t.Payload.AsSpan()).ToArray(), x => (float)x), _ => throw new InvalidDataException($"Unsupported tensor dtype {t.DType} for '{t.Name}'.") }; if (r.Length != expectedLen) throw new InvalidDataException($"Tensor '{t.Name}' length mismatch: {r.Length} != {expectedLen}."); return r; }
 
     void ZeroMomentBuffers()
     {
@@ -212,16 +262,16 @@ public sealed class GpuTextConvClassifier : IDisposable
 
     void UploadWeights()
     {
-        runtime.Upload(embBuf, embedding.AsSpan());
-        runtime.Upload(conv1Buf, conv1W.AsSpan());
+        UploadWeight(embBuf, embedding);
+        UploadWeight(conv1Buf, conv1W);
         runtime.Upload(conv1BiasBuf, conv1B.AsSpan());
-        runtime.Upload(conv2Buf, conv2W.AsSpan());
+        UploadWeight(conv2Buf, conv2W);
         runtime.Upload(conv2BiasBuf, conv2B.AsSpan());
-        runtime.Upload(conv3Buf, conv3W.AsSpan());
+        UploadWeight(conv3Buf, conv3W);
         runtime.Upload(conv3BiasBuf, conv3B.AsSpan());
-        runtime.Upload(fc1Buf, fc1W.AsSpan());
+        UploadWeight(fc1Buf, fc1W);
         runtime.Upload(fc1BiasBuf, fc1B.AsSpan());
-        runtime.Upload(fc2Buf, fc2W.AsSpan());
+        UploadWeight(fc2Buf, fc2W);
         runtime.Upload(fc2BiasBuf, fc2B.AsSpan());
     }
 
@@ -292,6 +342,54 @@ public sealed class GpuTextConvClassifier : IDisposable
         UploadWeights();
     }
 
+
+    /// <summary>Sets weights from BF16 CPU-layout tensors (narrow ingest; converted to F32 master/compute).</summary>
+    public void SetWeightsCpuLayout(int vocabSize, int embeddingDim, int maxSeqLen, BFloat16[] embeddingWeights, BFloat16[] conv1Weights, BFloat16[] conv1Biases, BFloat16[] conv2Weights, BFloat16[] conv2Biases, BFloat16[] conv3Weights, BFloat16[] conv3Biases, BFloat16[] fc1WeightsCpu, BFloat16[] fc1Biases, BFloat16[] fc2WeightsCpu, BFloat16[] fc2Biases)
+        => SetWeightsCpuLayout(vocabSize, embeddingDim, maxSeqLen, ToF32(embeddingWeights), ToF32(conv1Weights), ToF32(conv1Biases), ToF32(conv2Weights), ToF32(conv2Biases), ToF32(conv3Weights), ToF32(conv3Biases), ToF32(fc1WeightsCpu), ToF32(fc1Biases), ToF32(fc2WeightsCpu), ToF32(fc2Biases));
+    /// <summary>Sets weights from FP16 CPU-layout tensors (narrow ingest; converted to F32 master/compute).</summary>
+    public void SetWeightsCpuLayout(int vocabSize, int embeddingDim, int maxSeqLen, Half[] embeddingWeights, Half[] conv1Weights, Half[] conv1Biases, Half[] conv2Weights, Half[] conv2Biases, Half[] conv3Weights, Half[] conv3Biases, Half[] fc1WeightsCpu, Half[] fc1Biases, Half[] fc2WeightsCpu, Half[] fc2Biases)
+        => SetWeightsCpuLayout(vocabSize, embeddingDim, maxSeqLen, ToF32(embeddingWeights), ToF32(conv1Weights), ToF32(conv1Biases), ToF32(conv2Weights), ToF32(conv2Biases), ToF32(conv3Weights), ToF32(conv3Biases), ToF32(fc1WeightsCpu), ToF32(fc1Biases), ToF32(fc2WeightsCpu), ToF32(fc2Biases));
+
+    /// <summary>Saves weights to a versioned native binary classifier bundle (.ntcw).</summary>
+    public void SaveWeights(string path, GpuTextClassifierPrecision precision = GpuTextClassifierPrecision.F32, GpuTextClassifierQuantization quantization = GpuTextClassifierQuantization.None)
+    {
+        ThrowIfDisposed();
+        // Int8Block32 supported (weight-only quantized storage).
+        GpuTextClassifierWeightFormat.Tensor PackQ(string name, float[] values, int[] shape)
+            => quantization == GpuTextClassifierQuantization.Int8Block32
+                ? new(name, 100, shape, GpuTextClassifierWeightFormat.QuantizeInt8Block32(values))
+                : Pack(name, precision, values, shape);
+        var tensors = new List<GpuTextClassifierWeightFormat.Tensor>
+        {
+            PackQ("embedding.weight", embedding, [vocabSize, embeddingDim]),
+            PackQ("conv1.weight", conv1W, [64, embeddingDim * 3]),
+            PackQ("conv1.bias", conv1B, [64]),
+            PackQ("conv2.weight", conv2W, [64, embeddingDim * 5]),
+            PackQ("conv2.bias", conv2B, [64]),
+            PackQ("conv3.weight", conv3W, [64, embeddingDim * 7]),
+            PackQ("conv3.bias", conv3B, [64]),
+            PackQ("fc1.weight", fc1W, [convHidden, hiddenDim]),
+            PackQ("fc1.bias", fc1B, [hiddenDim]),
+            PackQ("fc2.weight", fc2W, [hiddenDim, numClasses]),
+            PackQ("fc2.bias", fc2B, [numClasses]),
+        };
+        var bundle = new GpuTextClassifierWeightFormat.Bundle(GpuTextClassifierWeightFormat.Kind.Conv, precision, quantization, vocabSize, embeddingDim, hiddenDim, seqLen, numClasses, tensors);
+        GpuTextClassifierWeightFormat.Save(path, bundle);
+    }
+
+    /// <summary>Loads weights from a versioned native binary classifier bundle (.ntcw).</summary>
+    public void LoadWeights(string path)
+    {
+        ThrowIfDisposed();
+        var b = GpuTextClassifierWeightFormat.Load(path);
+        if (b.ClassifierKind != GpuTextClassifierWeightFormat.Kind.Conv) throw new InvalidDataException($"Expected Conv bundle, got {b.ClassifierKind}.");
+        if (b.VocabSize != vocabSize || b.EmbeddingDim != embeddingDim || b.HiddenDim != hiddenDim || b.NumClasses != numClasses || b.MaxSeqLen != seqLen)
+            throw new InvalidDataException("Bundle shape does not match classifier.");
+        // Int8Block32 supported (weight-only quantized storage).
+        float[] G(string name, int len) => Unpack(b.Tensors.First(x => x.Name == name), len);
+        ValidateAndCopy(G("embedding.weight", embedding.Length), G("conv1.weight", conv1W.Length), G("conv1.bias", conv1B.Length), G("conv2.weight", conv2W.Length), G("conv2.bias", conv2B.Length), G("conv3.weight", conv3W.Length), G("conv3.bias", conv3B.Length), G("fc1.weight", fc1W.Length), G("fc1.bias", fc1B.Length), G("fc2.weight", fc2W.Length), G("fc2.bias", fc2B.Length));
+        UploadWeights();
+    }
     void ValidateAndCopy(
         float[] embeddingWeights,
         float[] conv1Weights, float[] conv1Biases,
@@ -329,7 +427,7 @@ public sealed class GpuTextConvClassifier : IDisposable
     /// Executes export embedding.
     /// </summary>
     /// <returns>The result.</returns>
-    public float[] ExportEmbedding() { ThrowIfDisposed(); runtime.Download(embBuf, embedding.Length).CopyTo(embedding, 0); var a = new float[embedding.Length]; Array.Copy(embedding, a, a.Length); return a; }
+    public float[] ExportEmbedding() { ThrowIfDisposed(); DownloadWeight(embBuf, embedding.Length).CopyTo(embedding, 0); var a = new float[embedding.Length]; Array.Copy(embedding, a, a.Length); return a; }
     /// <summary>
     /// Executes export conv1 weight.
     /// </summary>
@@ -436,7 +534,18 @@ public sealed class GpuTextConvClassifier : IDisposable
         EnsureTokenBuffer(batchSize * seqLen);
         runtime.Upload(tokenIdBuf, tokenIds.AsSpan());
 
-        SilkLauncher.EmbeddingGatherInput(runtime, tokenIdBuf, embBuf, inputBuf.Handle, batchSize, seqLen, embeddingDim);
+        if (precision == GpuTextClassifierPrecision.F32)
+        {
+            SilkLauncher.EmbeddingGatherInput(runtime, tokenIdBuf, embBuf, inputBuf.Handle, batchSize, seqLen, embeddingDim);
+        }
+        else
+        {
+            var kEmb = precision == GpuTextClassifierPrecision.BF16 ? SilkKernels.EmbedGatherInputBf16 : SilkKernels.EmbedGatherInputF16;
+            int totalEmb = batchSize * embeddingDim * seqLen;
+            runtime.SetBuffer(kEmb, 0, tokenIdBuf); runtime.SetBuffer(kEmb, 1, embBuf); runtime.SetBuffer(kEmb, 2, inputBuf.Handle);
+            runtime.SetUInt32(kEmb, 3, (uint)batchSize); runtime.SetUInt32(kEmb, 4, (uint)seqLen); runtime.SetUInt32(kEmb, 5, (uint)embeddingDim);
+            runtime.Run(kEmb, [(nuint)SilkKernels.LinearGlobal(totalEmb)], [(nuint)SilkKernels.LinearGroupSize]);
+        }
 
         activeSubviews.Clear();
         try
@@ -449,28 +558,57 @@ public sealed class GpuTextConvClassifier : IDisposable
                 activeSubviews.Add(outView);
                 nint weightBuf = br switch { 0 => conv1Buf, 1 => conv2Buf, _ => conv3Buf };
                 nint biasBuf = br switch { 0 => conv1BiasBuf, 1 => conv2BiasBuf, _ => conv3BiasBuf };
-                SilkLauncher.Conv2d(runtime, inputBuf.Handle, weightBuf, biasBuf, outView,
-                    N: batchSize, C: embeddingDim, H: 1, W: seqLen,
-                    outC: BranchChannels, kH: 1, kW: k,
-                    strideH: 1, strideW: 1, padTop: 0, padBottom: 0, padLeft: pad, padRight: k - pad - 1,
-                    groups: 1, hasBias: true, oH: 1, oW: seqLen);
+                switch (precision)
+                {
+                    case GpuTextClassifierPrecision.BF16:
+                        SilkLauncher.Conv2dBf16(runtime, inputBuf.Handle, weightBuf, biasBuf, outView,
+                            N: batchSize, C: embeddingDim, H: 1, W: seqLen,
+                            outC: BranchChannels, kH: 1, kW: k,
+                            strideH: 1, strideW: 1, padTop: 0, padBottom: 0, padLeft: pad, padRight: k - pad - 1,
+                            groups: 1, hasBias: true, oH: 1, oW: seqLen);
+                        break;
+                    case GpuTextClassifierPrecision.F16:
+                        SilkLauncher.Conv2dF16(runtime, inputBuf.Handle, weightBuf, biasBuf, outView,
+                            N: batchSize, C: embeddingDim, H: 1, W: seqLen,
+                            outC: BranchChannels, kH: 1, kW: k,
+                            strideH: 1, strideW: 1, padTop: 0, padBottom: 0, padLeft: pad, padRight: k - pad - 1,
+                            groups: 1, hasBias: true, oH: 1, oW: seqLen);
+                        break;
+                    default:
+                        SilkLauncher.Conv2d(runtime, inputBuf.Handle, weightBuf, biasBuf, outView,
+                            N: batchSize, C: embeddingDim, H: 1, W: seqLen,
+                            outC: BranchChannels, kH: 1, kW: k,
+                            strideH: 1, strideW: 1, padTop: 0, padBottom: 0, padLeft: pad, padRight: k - pad - 1,
+                            groups: 1, hasBias: true, oH: 1, oW: seqLen);
+                        break;
+                }
             }
 
             SilkLauncher.Relu(runtime, convOutBuf.Handle, convOutBuf.Handle, outLen);
 
             // h = ReLU(FC1 · concat) computed branch-wise: branch 0 seeds h with its GEMM plus
             // the FC1 bias, branches 1 and 2 accumulate, then one element-wise ReLU.
-            SilkLauncher.GemmEpilogue(runtime, SilkKernels.GemmBias,
+            var biasK = precision switch { GpuTextClassifierPrecision.BF16 => SilkKernels.GemmBiasBf16, GpuTextClassifierPrecision.F16 => SilkKernels.GemmBiasF16, _ => SilkKernels.GemmBias };
+            SilkLauncher.GemmEpilogue(runtime, biasK,
                 activeSubviews[0], fc1BranchBufs[0], hBuf.Handle, fc1BiasBuf,
                 batchSize, branchFIn, hiddenDim);
             for (int br = 1; br < BranchCount; br++)
-                SilkLauncher.GemmAdd(runtime, activeSubviews[br], fc1BranchBufs[br], hBuf.Handle, hBuf.Handle,
-                    batchSize, branchFIn, hiddenDim);
+            {
+                switch (precision)
+                {
+                    case GpuTextClassifierPrecision.BF16:
+                        SilkLauncher.GemmAddBf16(runtime, activeSubviews[br], fc1BranchBufs[br], hBuf.Handle, hBuf.Handle, batchSize, branchFIn, hiddenDim); break;
+                    case GpuTextClassifierPrecision.F16:
+                        SilkLauncher.GemmAddF16(runtime, activeSubviews[br], fc1BranchBufs[br], hBuf.Handle, hBuf.Handle, batchSize, branchFIn, hiddenDim); break;
+                    default:
+                        SilkLauncher.GemmAdd(runtime, activeSubviews[br], fc1BranchBufs[br], hBuf.Handle, hBuf.Handle, batchSize, branchFIn, hiddenDim); break;
+                }
+            }
             SilkLauncher.Relu(runtime, hBuf.Handle, hBuf.Handle, hidLen);
 
-            SilkLauncher.GemmEpilogue(runtime, SilkKernels.GemmBias,
+            SilkLauncher.GemmEpilogue(runtime, biasK,
                 hBuf.Handle, fc2Buf, logitsBuf.Handle, fc2BiasBuf,
-                batchSize, hiddenDim, 2);
+                batchSize, hiddenDim, numClasses);
 
             return runtime.Download(logitsBuf.Handle, batchSize * numClasses);
         }
@@ -611,8 +749,10 @@ public sealed class GpuTextConvClassifier : IDisposable
         SilkLauncher.ColSum(runtime, dzBuf.Handle, dFc2BBuf, batch, numClasses, 1f);
         SilkLauncher.GemmTn(runtime, hBuf.Handle, dzBuf.Handle, dFc2Buf,
             aRows: hiddenDim, aCols: batch, bCols: numClasses);
-        SilkLauncher.GemmNt(runtime, dzBuf.Handle, fc2Buf, dHBuf.Handle,
-            aRows: batch, aCols: numClasses, bCols: hiddenDim);
+        if (precision == GpuTextClassifierPrecision.BF16)
+            SilkLauncher.GemmNtBf16(runtime, dzBuf.Handle, fc2Buf, dHBuf.Handle, aRows: batch, aCols: numClasses, bCols: hiddenDim);
+        else
+            SilkLauncher.GemmNt(runtime, dzBuf.Handle, fc2Buf, dHBuf.Handle, aRows: batch, aCols: numClasses, bCols: hiddenDim);
         SilkLauncher.ReluBackward(runtime, dHBuf.Handle, hBuf.Handle, dHBuf.Handle, hidLen);
         SilkLauncher.ColSum(runtime, dHBuf.Handle, dFc1BBuf, batch, hiddenDim, 1f);
 
@@ -660,10 +800,27 @@ public sealed class GpuTextConvClassifier : IDisposable
                 nint weightBuf = br switch { 0 => conv1Buf, 1 => conv2Buf, _ => conv3Buf };
                 nint dAView = runtime.CreateSubview(dABuf.Handle, br * branchBatch, branchBatch, readOnly: false);
                 activeSubviews.Add(dAView);
-                SilkLauncher.Conv2dBackwardInput(runtime, dAView, weightBuf, dXBuf.Handle,
-                    N: batch, C: embeddingDim, H: 1, W: seqLen,
-                    outC: BranchChannels, kH: 1, kW: k,
-                    strideH: 1, strideW: 1, padTop: 0, padLeft: pad, groups: 1, oH: 1, oW: seqLen);
+                switch (precision)
+                {
+                    case GpuTextClassifierPrecision.BF16:
+                        SilkLauncher.Conv2dBackwardInputBf16(runtime, dAView, weightBuf, dXBuf.Handle,
+                            N: batch, C: embeddingDim, H: 1, W: seqLen,
+                            outC: BranchChannels, kH: 1, kW: k,
+                            strideH: 1, strideW: 1, padTop: 0, padLeft: pad, groups: 1, oH: 1, oW: seqLen);
+                        break;
+                    case GpuTextClassifierPrecision.F16:
+                        SilkLauncher.Conv2dBackwardInputF16(runtime, dAView, weightBuf, dXBuf.Handle,
+                            N: batch, C: embeddingDim, H: 1, W: seqLen,
+                            outC: BranchChannels, kH: 1, kW: k,
+                            strideH: 1, strideW: 1, padTop: 0, padLeft: pad, groups: 1, oH: 1, oW: seqLen);
+                        break;
+                    default:
+                        SilkLauncher.Conv2dBackwardInput(runtime, dAView, weightBuf, dXBuf.Handle,
+                            N: batch, C: embeddingDim, H: 1, W: seqLen,
+                            outC: BranchChannels, kH: 1, kW: k,
+                            strideH: 1, strideW: 1, padTop: 0, padLeft: pad, groups: 1, oH: 1, oW: seqLen);
+                        break;
+                }
             }
         }
         finally
@@ -694,23 +851,27 @@ public sealed class GpuTextConvClassifier : IDisposable
         float bc1 = 1f - MathF.Pow(0.9f, adamStep);
         float bc2 = 1f - MathF.Pow(0.999f, adamStep);
 
-        (nint weight, nint grad, nint first, nint second, int count)[] tensors =
-        [
-            (conv1Buf, dConv1WBuf, momentBufs[0], momentBufs[1], conv1W.Length),
-            (conv1BiasBuf, dConv1BBuf, momentBufs[2], momentBufs[3], conv1B.Length),
-            (conv2Buf, dConv2WBuf, momentBufs[4], momentBufs[5], conv2W.Length),
-            (conv2BiasBuf, dConv2BBuf, momentBufs[6], momentBufs[7], conv2B.Length),
-            (conv3Buf, dConv3WBuf, momentBufs[8], momentBufs[9], conv3W.Length),
-            (conv3BiasBuf, dConv3BBuf, momentBufs[10], momentBufs[11], conv3B.Length),
-            (fc1Buf, dFc1Buf, momentBufs[12], momentBufs[13], fc1W.Length),
-            (fc1BiasBuf, dFc1BBuf, momentBufs[14], momentBufs[15], fc1B.Length),
-            (fc2Buf, dFc2Buf, momentBufs[16], momentBufs[17], fc2W.Length),
-            (fc2BiasBuf, dFc2BBuf, momentBufs[18], momentBufs[19], fc2B.Length),
-        ];
-        foreach (var t in tensors)
-            SilkLauncher.AdamUpdate(runtime, t.weight, t.grad, t.first, t.second, learningRate, bc1, bc2, 1e-8f, 0f, t.count);
+        void Step(nint weight, nint grad, nint first, nint second, int count, bool narrowWeight)
+        {
+            if (narrowWeight && precision == GpuTextClassifierPrecision.BF16)
+                SilkLauncher.AdamUpdateBf16(runtime, weight, grad, first, second, learningRate, bc1, bc2, 1e-8f, 0f, count);
+            else if (narrowWeight && precision == GpuTextClassifierPrecision.F16)
+                SilkLauncher.AdamUpdateF16(runtime, weight, grad, first, second, learningRate, bc1, bc2, 1e-8f, 0f, count);
+            else
+                SilkLauncher.AdamUpdate(runtime, weight, grad, first, second, learningRate, bc1, bc2, 1e-8f, 0f, count);
+        }
 
-        SilkLauncher.AdamUpdate(runtime, embBuf, dEmbBuf, embWm, embWv, learningRate, bc1, bc2, 1e-8f, 0f, embedding.Length);
+        Step(conv1Buf, dConv1WBuf, momentBufs[0], momentBufs[1], conv1W.Length, narrowWeight: precision != GpuTextClassifierPrecision.F32);
+        Step(conv1BiasBuf, dConv1BBuf, momentBufs[2], momentBufs[3], conv1B.Length, narrowWeight: false);
+        Step(conv2Buf, dConv2WBuf, momentBufs[4], momentBufs[5], conv2W.Length, narrowWeight: precision != GpuTextClassifierPrecision.F32);
+        Step(conv2BiasBuf, dConv2BBuf, momentBufs[6], momentBufs[7], conv2B.Length, narrowWeight: false);
+        Step(conv3Buf, dConv3WBuf, momentBufs[8], momentBufs[9], conv3W.Length, narrowWeight: precision != GpuTextClassifierPrecision.F32);
+        Step(conv3BiasBuf, dConv3BBuf, momentBufs[10], momentBufs[11], conv3B.Length, narrowWeight: false);
+        Step(fc1Buf, dFc1Buf, momentBufs[12], momentBufs[13], fc1W.Length, narrowWeight: precision != GpuTextClassifierPrecision.F32);
+        Step(fc1BiasBuf, dFc1BBuf, momentBufs[14], momentBufs[15], fc1B.Length, narrowWeight: false);
+        Step(fc2Buf, dFc2Buf, momentBufs[16], momentBufs[17], fc2W.Length, narrowWeight: precision != GpuTextClassifierPrecision.F32);
+        Step(fc2BiasBuf, dFc2BBuf, momentBufs[18], momentBufs[19], fc2B.Length, narrowWeight: false);
+        Step(embBuf, dEmbBuf, embWm, embWv, embedding.Length, narrowWeight: precision != GpuTextClassifierPrecision.F32);
     }
 
     /// <summary>Downloads every device gradient; the FC weights arrive in the GPU layout (the
