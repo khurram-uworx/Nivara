@@ -108,7 +108,8 @@ public static class InferenceCompare
 
         Program.PrintTopK(output);
 
-        var logitsPath = Path.Combine("samples", "data", "compare_logits_cs.bin");
+        var logitsPath = Path.Combine("samples", "data", modelType, "compare_logits_cs.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(logitsPath)!);
         using (var fs = File.Create(logitsPath))
             fs.Write(MemoryMarshal.AsBytes(logits.AsSpan()));
         Console.WriteLine($"Saved logits to {logitsPath}");

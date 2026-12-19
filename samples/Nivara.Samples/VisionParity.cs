@@ -1,3 +1,6 @@
+using Nivara.AutoDiff;
+using Nivara.AutoDiff.Nn;
+
 namespace Nivara.Samples;
 
 /// <summary>
@@ -40,5 +43,19 @@ internal static class VisionParity
         for (int i = 1; i < values.Length; i++)
             if (values[i] > values[best]) best = i;
         return best;
+    }
+
+    public static float[] CpuLogits(Module<float> model, float[] nchw, int imageSize = 224)
+    {
+        var tensor = ReverseGradTensor<float>.FromMatrix(nchw, 1, 3 * imageSize * imageSize);
+        tensor.Reshape(1, 3, imageSize, imageSize);
+        var output = model.Forward(tensor);
+
+        var logits = new float[output.Shape[^1]];
+        if (output.Data.TryGetSpan(out var span) && !span.IsEmpty)
+            span[..logits.Length].CopyTo(logits);
+        else
+            output.Data.CopyTo(logits, 0f);
+        return logits;
     }
 }

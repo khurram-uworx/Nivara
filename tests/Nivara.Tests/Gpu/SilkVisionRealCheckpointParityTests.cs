@@ -1,6 +1,4 @@
 using Nivara.AI;
-using Nivara.AutoDiff;
-using Nivara.AutoDiff.Nn;
 using Nivara.Samples;
 using Nivara.Silk;
 using Nivara.Tests.NivaraTorch;
@@ -108,20 +106,6 @@ public sealed class SilkVisionRealCheckpointParityTests
         return logits;
     }
 
-    static float[] CpuLogits(Module<float> model, float[] input)
-    {
-        var tensor = ReverseGradTensor<float>.FromMatrix(input, 1, InputElements);
-        tensor.Reshape(1, 3, ImageSize, ImageSize);
-        var output = model.Forward(tensor);
-
-        var logits = new float[output.Shape[^1]];
-        if (output.Data.TryGetSpan(out var span) && !span.IsEmpty)
-            span[..logits.Length].CopyTo(logits);
-        else
-            output.Data.CopyTo(logits, 0f);
-        return logits;
-    }
-
     static void AssertFinite(ReadOnlySpan<float> values, string context)
     {
         for (int i = 0; i < values.Length; i++)
@@ -164,7 +148,7 @@ public sealed class SilkVisionRealCheckpointParityTests
         var tensors = SafeTensorsLoader.Read<float>(RequireFile(Path.Combine(DataDir(model), "model.safetensors"), model));
         var input = LoadInput();
 
-        var cpu = CpuLogits(MobileNetV2.LoadWeights(tensors), input);
+        var cpu = VisionParity.CpuLogits(MobileNetV2.LoadWeights(tensors), input);
         using var silk = SilkMobileNetV2Session.Open(tensors);
         var silkLogits = silk.Forward(input);
 
@@ -180,7 +164,7 @@ public sealed class SilkVisionRealCheckpointParityTests
         var tensors = SafeTensorsLoader.Read<float>(RequireFile(Path.Combine(DataDir(model), "model.safetensors"), model));
         var input = LoadInput();
 
-        var cpu = CpuLogits(ResNet18.LoadWeights(tensors), input);
+        var cpu = VisionParity.CpuLogits(ResNet18.LoadWeights(tensors), input);
         using var silk = SilkResNet18Session.Open(tensors);
         var silkLogits = silk.Forward(input);
 
@@ -195,7 +179,7 @@ public sealed class SilkVisionRealCheckpointParityTests
         string model = "mobilenet_v2";
         var tensors = SafeTensorsLoader.Read<float>(RequireFile(Path.Combine(DataDir(model), "model.safetensors"), model));
         var input = LoadInput();
-        var cpu = CpuLogits(MobileNetV2.LoadWeights(tensors), input);
+        var cpu = VisionParity.CpuLogits(MobileNetV2.LoadWeights(tensors), input);
 
         using var runtime = new SilkRuntime();
         using var runner = new SilkMobileNetV2GpuRunner(runtime, VisionTensorConversion.ToBFloat16(tensors));
@@ -209,7 +193,7 @@ public sealed class SilkVisionRealCheckpointParityTests
         string model = "mobilenet_v2";
         var tensors = SafeTensorsLoader.Read<float>(RequireFile(Path.Combine(DataDir(model), "model.safetensors"), model));
         var input = LoadInput();
-        var cpu = CpuLogits(MobileNetV2.LoadWeights(tensors), input);
+        var cpu = VisionParity.CpuLogits(MobileNetV2.LoadWeights(tensors), input);
 
         using var runtime = new SilkRuntime();
         using var runner = new SilkMobileNetV2GpuRunner(runtime, VisionTensorConversion.ToHalf(tensors));
@@ -223,7 +207,7 @@ public sealed class SilkVisionRealCheckpointParityTests
         string model = "resnet18";
         var tensors = SafeTensorsLoader.Read<float>(RequireFile(Path.Combine(DataDir(model), "model.safetensors"), model));
         var input = LoadInput();
-        var cpu = CpuLogits(ResNet18.LoadWeights(tensors), input);
+        var cpu = VisionParity.CpuLogits(ResNet18.LoadWeights(tensors), input);
 
         using var runtime = new SilkRuntime();
         using var runner = new SilkResNet18GpuRunner(runtime, VisionTensorConversion.ToBFloat16(tensors));
@@ -237,7 +221,7 @@ public sealed class SilkVisionRealCheckpointParityTests
         string model = "resnet18";
         var tensors = SafeTensorsLoader.Read<float>(RequireFile(Path.Combine(DataDir(model), "model.safetensors"), model));
         var input = LoadInput();
-        var cpu = CpuLogits(ResNet18.LoadWeights(tensors), input);
+        var cpu = VisionParity.CpuLogits(ResNet18.LoadWeights(tensors), input);
 
         using var runtime = new SilkRuntime();
         using var runner = new SilkResNet18GpuRunner(runtime, VisionTensorConversion.ToHalf(tensors));
@@ -252,7 +236,7 @@ public sealed class SilkVisionRealCheckpointParityTests
         var tensors = SafeTensorsLoader.Read<float>(Path.Combine(DataDir(model), "model.safetensors"));
         var input = LoadInput();
 
-        var cpu = CpuLogits(MobileNetV2.LoadWeights(tensors), input);
+        var cpu = VisionParity.CpuLogits(MobileNetV2.LoadWeights(tensors), input);
         var torch = LoadTorchFixture(model, 1001);
         Assert.That(cpu.Length, Is.EqualTo(torch.Length), "mobilenet_v2: CPU/Torch logit count");
         AssertTorchParity(cpu, torch, model + " cpu↔torch", TorchF32MaxScaledResidual);
@@ -266,7 +250,7 @@ public sealed class SilkVisionRealCheckpointParityTests
         var tensors = SafeTensorsLoader.Read<float>(Path.Combine(DataDir(model), "model.safetensors"));
         var input = LoadInput();
 
-        var cpu = CpuLogits(ResNet18.LoadWeights(tensors), input);
+        var cpu = VisionParity.CpuLogits(ResNet18.LoadWeights(tensors), input);
         var torch = LoadTorchFixture(model, 1000);
         Assert.That(cpu.Length, Is.EqualTo(torch.Length), "resnet18: CPU/Torch logit count");
         AssertTorchParity(cpu, torch, model + " cpu↔torch", TorchF32MaxScaledResidual);
