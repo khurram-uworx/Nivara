@@ -185,6 +185,8 @@ internal static class DocsCoveragePins
     /// markdown references (contract matrix/backticked knob names and per-sample source/readme
     /// references; includes SILK-PARITY.md contract-test pointer).
     /// +1 for #1856: quantization knob normalization docs updates (Inference/Chat/FineTuning READMEs, docs/QWEN.md, docs/SMOLLM.md, docs/SILK.md).
+    /// +2 for #1857: NivaraChat support-matrix gate adds two widened-scope docs/SILK-PARITY.md references
+    /// in tests/Nivara.Tests/Inference/SilkParityContractGateTests.cs (NivaraChat matrix/knob contract assertions).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 803;
+    internal const int ExpectedDocumentReferenceCount = 805;
 }
