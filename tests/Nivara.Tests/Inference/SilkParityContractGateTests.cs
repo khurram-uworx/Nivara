@@ -464,6 +464,8 @@ public class SilkParityContractGateTests
         {
             "\"--silk\"",
             "Silk/OpenCL unavailable: {ex.Message}",
+            "--checkpoint <path>",
+            "--checkpoint is supported only with --command parity",
         })
         {
             Assert.That(program, Does.Contain(token),
@@ -474,6 +476,8 @@ public class SilkParityContractGateTests
         {
             "--silk",
             "Explicit `--silk` fails loudly",
+            "--checkpoint <path>",
+            "model-id + SHA-256",
         })
         {
             Assert.That(readme, Does.Contain(token),
@@ -514,7 +518,12 @@ public class SilkParityContractGateTests
             "linear\", \"conv\", \"token\"",
             "dtype/precision=",
             "quantization=",
-            "native-weight-format=N/A",
+            "native-weight-format=.ntcw",
+            "--checkpoint",
+            "--checkpoint requires an explicit --mode",
+            "Checkpoint not found",
+            "checkpointSha256",
+            "modelId",
             "No CPU fallback for --silk parity.",
             "--num-classes",
             "--tolerance",
@@ -539,6 +548,9 @@ public class SilkParityContractGateTests
             "F32",
             "quant",
             "native",
+            "--checkpoint",
+            "modelId",
+            "SHA-256",
         })
         {
             Assert.That(readme, Does.Contain(token),

@@ -370,6 +370,7 @@ internal static class SilkKernels
         AttentionBackwardPrep, CausalAttentionBackwardPrep, CausalGqaAttentionBackwardPrep, CausalGqaAttentionBackwardDq, CausalGqaAttentionBackwardDkv, AttentionBackwardDq, AttentionBackwardDkv,
         Gelu, GeluTanh, EmbeddingBackwardRows, ScatterRows, ExtractPleLayer, MaskedMeanPool,
         EmbeddingGatherPool, EmbeddingGatherInput, EmbeddingGatherTokens, EmbeddingBackwardPool, EmbeddingBackwardInput, EmbeddingBackwardTokens,
+        EmbedGatherTokensBf16, EmbedGatherTokensF16, EmbedGatherInputBf16, EmbedGatherInputF16,
     ];
 
     /// <summary>Kernel names that only exist when the device supports OpenCL subgroups
