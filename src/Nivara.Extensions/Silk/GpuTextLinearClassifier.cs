@@ -28,6 +28,8 @@ public sealed class GpuTextLinearClassifier : IDisposable
     readonly int hiddenDim;
     readonly int numClasses;
     readonly Random rng;
+    readonly GpuTextClassifierPrecision precision;
+    readonly GpuTextClassifierQuantization quantization;
 
     readonly float[] embedding;
     readonly float[] fc1Weight;   // [embeddingDim, hiddenDim] — the GPU layout; the CPU layout is its transpose
@@ -68,6 +70,11 @@ public sealed class GpuTextLinearClassifier : IDisposable
     int adamStep;
     bool disposed;
 
+    /// <summary>Gets selected precision.</summary>
+    public GpuTextClassifierPrecision Precision => precision;
+    /// <summary>Gets selected quantization.</summary>
+    public GpuTextClassifierQuantization Quantization => quantization;
+
     /// <summary>Gets device name.</summary>
     public string DeviceName => runtime.DeviceName;
 
@@ -83,6 +90,10 @@ public sealed class GpuTextLinearClassifier : IDisposable
     /// <param name="seed">The seed.</param>
     /// <param name="numClasses">The num classes.</param>
     public GpuTextLinearClassifier(int vocabSize, int embeddingDim, int hiddenDim, int seed = 42, int numClasses = 2)
+        : this(vocabSize, embeddingDim, hiddenDim, seed, numClasses, GpuTextClassifierPrecision.F32, GpuTextClassifierQuantization.None) { }
+
+    /// <summary>Initializes a new instance with selected precision/quantization.</summary>
+    public GpuTextLinearClassifier(int vocabSize, int embeddingDim, int hiddenDim, int seed, int numClasses, GpuTextClassifierPrecision precision, GpuTextClassifierQuantization quantization = GpuTextClassifierQuantization.None)
     {
         if (numClasses < 2) throw new ArgumentOutOfRangeException(nameof(numClasses));
         this.vocabSize = vocabSize;
@@ -90,6 +101,12 @@ public sealed class GpuTextLinearClassifier : IDisposable
         this.hiddenDim = hiddenDim;
         this.numClasses = numClasses;
         rng = new Random(seed);
+        this.precision = precision;
+        this.quantization = quantization;
+        if (quantization != GpuTextClassifierQuantization.None)
+            throw new NotSupportedException($"Quantization {quantization} is not yet supported for GpuTextLinearClassifier runtime execution in this slice.");
+        if (precision != GpuTextClassifierPrecision.F32)
+            throw new NotSupportedException($"Precision {precision} runtime execution is not yet wired for GpuTextLinearClassifier in this slice. Use F32 runtime with narrow ingest/SaveWeights for now.");
 
         runtime = new SilkRuntime();
         embedding = new float[vocabSize * embeddingDim];

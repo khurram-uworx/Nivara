@@ -342,4 +342,22 @@ public sealed class GpuTextLinearClassifierTests
         float worst = 0f; for (int i = 0; i < expected.Length; i++) worst = Math.Max(worst, Math.Abs(actual[i] - expected[i]));
         Assert.That(worst, Is.LessThan(tol), $"{name} worst diff {worst}");
     }
+
+    [Test]
+    public void PrecisionQuantization_ConstructorContract_IsExplicit()
+    {
+        try
+        {
+            using var f32 = new GpuTextLinearClassifier(Vocab, Embed, Hidden, 1, 2, GpuTextClassifierPrecision.F32, GpuTextClassifierQuantization.None);
+            Assert.That(f32.Precision, Is.EqualTo(GpuTextClassifierPrecision.F32));
+            Assert.That(f32.Quantization, Is.EqualTo(GpuTextClassifierQuantization.None));
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("OpenCL", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("Silk", StringComparison.OrdinalIgnoreCase))
+        {
+            Assert.Ignore($"No OpenCL device available for GPU text classifier test. {ex.Message}");
+        }
+
+        Assert.Throws<NotSupportedException>(() => new GpuTextLinearClassifier(Vocab, Embed, Hidden, 1, 2, GpuTextClassifierPrecision.BF16, GpuTextClassifierQuantization.None));
+        Assert.Throws<NotSupportedException>(() => new GpuTextLinearClassifier(Vocab, Embed, Hidden, 1, 2, GpuTextClassifierPrecision.F32, GpuTextClassifierQuantization.Int8Block32));
+    }
 }
