@@ -137,6 +137,25 @@ public class ClassifierCliArgumentTests
     }
 
     [Test]
+    public void Checkpoint_Corrupt_Rejected()
+    {
+        string path = Path.Combine(CliWorkingDirectory, "corrupt.model.json");
+        File.WriteAllText(path, "not a Nivara checkpoint");
+        try
+        {
+            var result = Run("--command", "parity", "--silk", "--checkpoint", path, "--mode", "linear");
+            Assert.That(result.ExitCode, Is.EqualTo(2),
+                $"expected exit code 2, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}");
+            Assert.That(result.StdErr, Does.Contain("Checkpoint cannot be used for parity"),
+                $"stderr did not contain the guard message. stderr:{Environment.NewLine}{result.StdErr}");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Test]
     public void Checkpoint_WithModeAll_Rejected()
     {
         string path = Path.Combine(CliWorkingDirectory, "checkpoint.model.json");

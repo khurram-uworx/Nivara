@@ -163,7 +163,7 @@ void RunParity(Options opt)
         {
             checkpointWeights = LoadCheckpointWeights(opt.CheckpointPath!, mode, seqLen);
         }
-        catch (Exception ex) when (ex is InvalidDataException or ArgumentException or NotSupportedException or IOException)
+        catch (Exception ex) when (ex is InvalidDataException or ArgumentException or NotSupportedException or IOException or InvalidOperationException)
         {
             Console.Error.WriteLine($"Checkpoint cannot be used for parity: {ex.Message}");
             Environment.ExitCode = 2;
