@@ -13,6 +13,7 @@ using Nivara.Samples;
 using Nivara.Silk;
 using NivaraClassifier;
 using System.Globalization;
+using System.Security.Cryptography;
 
 var options = args.Length == 0
     ? InteractiveWizard.Run()
@@ -29,6 +30,19 @@ if (options.Help)
 if (options.Silk && options.Command is not ("train" or "predict" or "benchmark" or "parity"))
 {
     Console.Error.WriteLine("--silk is supported only with --command train, predict, benchmark or parity.");
+    Environment.ExitCode = 2;
+    return;
+}
+
+if (!string.IsNullOrWhiteSpace(options.CheckpointPath) && options.Command != "parity")
+{
+    Console.Error.WriteLine("--checkpoint is supported only with --command parity.");
+    Environment.ExitCode = 2;
+    return;
+}
+if (!string.IsNullOrWhiteSpace(options.CheckpointPath) && !File.Exists(options.CheckpointPath))
+{
+    Console.Error.WriteLine($"Checkpoint not found: {options.CheckpointPath}");
     Environment.ExitCode = 2;
     return;
 }
@@ -116,8 +130,8 @@ void RunGenerate(Options opt)
 void RunParity(Options opt)
 {
     // Deterministic CPU↔Silk numeric parity oracle (not a demo smoke).
-    // Compares logits (max abs diff) and argmax on identical seeded weights/inputs.
-    // Supported GPU surface: F32 only. Quant/native-weight formats: N/A by design for classifiers.
+    // Compares logits (max abs diff) and argmax on identical weights/inputs, either seeded
+    // synthetically or loaded from a Nivara checkpoint with a recorded artifact model id.
     float logitTol = (float)opt.Tolerance;
     int vocab = Math.Max(32, opt.MaxVocab > 0 ? Math.Min(opt.MaxVocab, 256) : 64);
     int embed = opt.EmbeddingDim;
@@ -129,6 +143,37 @@ void RunParity(Options opt)
     string mode = (opt.Mode ?? "all").ToLowerInvariant();
     var precision = opt.Precision switch { "bf16" => GpuTextClassifierPrecision.BF16, "fp16" => GpuTextClassifierPrecision.F16, _ => GpuTextClassifierPrecision.F32 };
     var quant = opt.Quantization switch { "int8-block32" => GpuTextClassifierQuantization.Int8Block32, _ => GpuTextClassifierQuantization.None };
+
+    string source = string.IsNullOrWhiteSpace(opt.CheckpointPath) ? "synthetic" : "checkpoint";
+    string? checkpointSha256 = null;
+    string? modelId = null;
+    CheckpointParityWeights? checkpointWeights = null;
+    if (source == "checkpoint")
+    {
+        if (mode == "all")
+        {
+            Console.Error.WriteLine("--checkpoint requires an explicit --mode linear, conv or token (not all).");
+            Environment.ExitCode = 2;
+            return;
+        }
+        using (var checkpointStream = File.OpenRead(opt.CheckpointPath!))
+            checkpointSha256 = Convert.ToHexString(SHA256.HashData(checkpointStream)).ToLowerInvariant();
+        modelId = "nivara-classifier-" + checkpointSha256[..16];
+        try
+        {
+            checkpointWeights = LoadCheckpointWeights(opt.CheckpointPath!, mode, seqLen);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or ArgumentException or NotSupportedException or IOException)
+        {
+            Console.Error.WriteLine($"Checkpoint cannot be used for parity: {ex.Message}");
+            Environment.ExitCode = 2;
+            return;
+        }
+        vocab = checkpointWeights.Vocab;
+        embed = checkpointWeights.Embed;
+        hidden = checkpointWeights.Hidden;
+        numClasses = checkpointWeights.NumClasses;
+    }
 
     var modes = mode switch
     {
@@ -146,7 +191,10 @@ void RunParity(Options opt)
     if (!opt.Json)
     {
         Console.WriteLine("NivaraClassifier parity (CPU↔Silk numeric oracle)");
-        Console.WriteLine($"  surface: dtype/precision={opt.Precision.ToUpperInvariant()} (GPU compute/storage); quantization={opt.Quantization}; native-weight-format=N/A (SetWeights/CPU-layout contract)");
+        Console.WriteLine($"  surface: dtype/precision={opt.Precision.ToUpperInvariant()} (GPU compute/storage); quantization={opt.Quantization} (bundle storage; INT8 runtime not wired); native-weight-format=.ntcw (save/load; runtime SetWeights/CPU-layout)");
+        Console.WriteLine(source == "checkpoint"
+            ? $"  source: checkpoint={opt.CheckpointPath} modelId={modelId} sha256={checkpointSha256}"
+            : $"  source: synthetic seed={seed}");
         Console.WriteLine($"  config: vocab={vocab} embed={embed} hidden={hidden} seqLen={seqLen} batch={batch} numClasses={numClasses} seed={seed} modes={string.Join(",", modes)}");
         Console.WriteLine($"  tolerance: maxAbsLogitDiff <= {logitTol:E1}, argmaxMismatches == 0");
     }
@@ -159,9 +207,9 @@ void RunParity(Options opt)
         {
             var result = m switch
             {
-                "linear" => ParityLinear(vocab, embed, hidden, seqLen, batch, numClasses, seed, logitTol, precision, quant),
-                "conv" => ParityConv(vocab, embed, hidden, seqLen, batch, numClasses, seed, logitTol, precision, quant),
-                "token" => ParityToken(vocab, embed, hidden, seqLen, batch, numClasses, seed, logitTol, precision, quant),
+                "linear" => ParityLinear(vocab, embed, hidden, seqLen, batch, numClasses, seed, logitTol, precision, quant, checkpointWeights),
+                "conv" => ParityConv(vocab, embed, hidden, seqLen, batch, numClasses, seed, logitTol, precision, quant, checkpointWeights),
+                "token" => ParityToken(vocab, embed, hidden, seqLen, batch, numClasses, seed, logitTol, precision, quant, checkpointWeights),
                 _ => throw new InvalidOperationException($"Unhandled mode '{m}'.")
             };
             results.Add(result);
@@ -197,6 +245,9 @@ void RunParity(Options opt)
     if (opt.Json)
     {
         Console.Write("{\"ok\":" + (allPass ? "true" : "false"));
+        Console.Write($",\"source\":\"{source}\"");
+        if (modelId is not null)
+            Console.Write($",\"modelId\":\"{modelId}\",\"checkpointSha256\":\"{checkpointSha256}\"");
         Console.Write($",\"precision\":\"{opt.Precision}\",\"quantization\":\"{opt.Quantization}\"");
         Console.Write($",\"config\":{{\"vocab\":{vocab},\"embed\":{embed},\"hidden\":{hidden},\"seqLen\":{seqLen},\"batch\":{batch},\"numClasses\":{numClasses},\"seed\":{seed},\"tolerance\":{logitTol.ToString("R", CultureInfo.InvariantCulture)}}}");
         Console.Write(",\"results\":[");
@@ -225,14 +276,76 @@ static string JsonString(string value)
     return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n") + "\"";
 }
 
-static ParityResult ParityLinear(int vocab, int embed, int hidden, int seqLen, int batch, int numClasses, int seed, float tol, GpuTextClassifierPrecision precision, GpuTextClassifierQuantization quant)
+static CheckpointParityWeights LoadCheckpointWeights(string path, string mode, int seqLen)
+{
+    var checkpoint = ModelSerializer.LoadCheckpoint<float>(path);
+    var parts = checkpoint.Parameters.Values.ToArray();
+    if (parts.Length is not (5 or 11))
+        throw new InvalidDataException($"Expected 5 (linear/token) or 11 (conv) parameters, found {parts.Length}.");
+    if (parts[0].Shape.Length != 2)
+        throw new InvalidDataException("Embedding parameter is not rank-2.");
+
+    int vocab = parts[0].Shape[0];
+    int embed = parts[0].Shape[1];
+    int hidden = parts[^3].Shape[0];
+    int numClasses = parts[^1].Shape[0];
+    if (mode == "conv" && parts.Length != 11)
+        throw new InvalidDataException("--mode conv requires a conv checkpoint (11 parameters).");
+    if (mode != "conv" && parts.Length != 5)
+        throw new InvalidDataException($"--mode {mode} requires a linear/token checkpoint (5 parameters).");
+    if (vocab < 1 || embed < 1 || hidden < 1 || numClasses < 2)
+        throw new InvalidDataException("Checkpoint parameter shapes are invalid for classifier parity.");
+
+    float[]? c1w = null, c1b = null, c2w = null, c2b = null, c3w = null, c3b = null;
+    if (mode == "conv")
+    {
+        var conv = new ConvTextClassifierModel<float>(vocab, embed, hidden, numClasses, seqLen);
+        ModelSerializer.Load(conv, path);
+        conv.Eval();
+        var ps = conv.GetParameters().Values.ToArray();
+        int convHidden = 64 * 3 * seqLen;
+        if (ps[7].Tensor.Data.Length != hidden * convHidden)
+            throw new InvalidDataException($"Checkpoint fc1 width {ps[7].Tensor.Data.Length / hidden} does not match seqLen {seqLen} (expected {convHidden}).");
+        c1w = ps[1].Tensor.Data.ToArray(); c1b = ps[2].Tensor.Data.ToArray();
+        c2w = ps[3].Tensor.Data.ToArray(); c2b = ps[4].Tensor.Data.ToArray();
+        c3w = ps[5].Tensor.Data.ToArray(); c3b = ps[6].Tensor.Data.ToArray();
+        var embConv = ps[0].Tensor.Data.ToArray();
+        return new CheckpointParityWeights(vocab, embed, hidden, numClasses, embConv,
+            ps[7].Tensor.Data.ToArray(), ps[8].Tensor.Data.ToArray(),
+            ps[9].Tensor.Data.ToArray(), ps[10].Tensor.Data.ToArray(),
+            c1w, c1b, c2w, c2b, c3w, c3b);
+    }
+
+    if (mode == "linear")
+    {
+        var linear = new TextClassifierModel<float>(vocab, embed, hidden, numClasses, seqLen);
+        ModelSerializer.Load(linear, path);
+        linear.Eval();
+        var ps = linear.GetParameters().Values.ToArray();
+        return new CheckpointParityWeights(vocab, embed, hidden, numClasses, ps[0].Tensor.Data.ToArray(),
+            ps[1].Tensor.Data.ToArray(), ps[2].Tensor.Data.ToArray(),
+            ps[3].Tensor.Data.ToArray(), ps[4].Tensor.Data.ToArray(),
+            null, null, null, null, null, null);
+    }
+
+    var token = new TokenClassifierModel<float>(vocab, embed, hidden, numClasses, seqLen);
+    ModelSerializer.Load(token, path);
+    token.Eval();
+    var tp = token.GetParameters().Values.ToArray();
+    return new CheckpointParityWeights(vocab, embed, hidden, numClasses, tp[0].Tensor.Data.ToArray(),
+        tp[1].Tensor.Data.ToArray(), tp[2].Tensor.Data.ToArray(),
+        tp[3].Tensor.Data.ToArray(), tp[4].Tensor.Data.ToArray(),
+        null, null, null, null, null, null);
+}
+
+static ParityResult ParityLinear(int vocab, int embed, int hidden, int seqLen, int batch, int numClasses, int seed, float tol, GpuTextClassifierPrecision precision, GpuTextClassifierQuantization quant, CheckpointParityWeights? weights = null)
 {
     var rng = new Random(seed);
-    float[] emb = Rand(vocab * embed, rng);
-    float[] fc1Cpu = Rand(hidden * embed, rng);
-    float[] fc1B = Rand(hidden, rng);
-    float[] fc2Cpu = Rand(numClasses * hidden, rng);
-    float[] fc2B = Rand(numClasses, rng);
+    float[] emb = weights?.Emb ?? Rand(vocab * embed, rng);
+    float[] fc1Cpu = weights?.Fc1W ?? Rand(hidden * embed, rng);
+    float[] fc1B = weights?.Fc1B ?? Rand(hidden, rng);
+    float[] fc2Cpu = weights?.Fc2W ?? Rand(numClasses * hidden, rng);
+    float[] fc2B = weights?.Fc2B ?? Rand(numClasses, rng);
     int[] tokens = Tokens(batch, seqLen, vocab, seed + 100);
 
     var cpu = new TextClassifierModel<float>(vocab, embed, hidden, numClasses, seqLen);
@@ -247,16 +360,18 @@ static ParityResult ParityLinear(int vocab, int embed, int hidden, int seqLen, i
     return Compare("linear", batch, seqLen, numClasses, cpuLogits, gpuLogits, tol);
 }
 
-static ParityResult ParityConv(int vocab, int embed, int hidden, int seqLen, int batch, int numClasses, int seed, float tol, GpuTextClassifierPrecision precision, GpuTextClassifierQuantization quant)
+static ParityResult ParityConv(int vocab, int embed, int hidden, int seqLen, int batch, int numClasses, int seed, float tol, GpuTextClassifierPrecision precision, GpuTextClassifierQuantization quant, CheckpointParityWeights? weights = null)
 {
+    if (weights is not null && weights.C1W is null)
+        throw new NotSupportedException("Checkpoint does not contain conv classifier weights.");
     var rng = new Random(seed);
     int convHidden = 64 * 3 * seqLen;
-    float[] emb = Rand(vocab * embed, rng);
-    float[] c1w = Rand(64 * embed * 3, rng); float[] c1b = Rand(64, rng);
-    float[] c2w = Rand(64 * embed * 5, rng); float[] c2b = Rand(64, rng);
-    float[] c3w = Rand(64 * embed * 7, rng); float[] c3b = Rand(64, rng);
-    float[] fc1Cpu = Rand(hidden * convHidden, rng); float[] fc1B = Rand(hidden, rng);
-    float[] fc2Cpu = Rand(numClasses * hidden, rng); float[] fc2B = Rand(numClasses, rng);
+    float[] emb = weights?.Emb ?? Rand(vocab * embed, rng);
+    float[] c1w = weights?.C1W ?? Rand(64 * embed * 3, rng); float[] c1b = weights?.C1B ?? Rand(64, rng);
+    float[] c2w = weights?.C2W ?? Rand(64 * embed * 5, rng); float[] c2b = weights?.C2B ?? Rand(64, rng);
+    float[] c3w = weights?.C3W ?? Rand(64 * embed * 7, rng); float[] c3b = weights?.C3B ?? Rand(64, rng);
+    float[] fc1Cpu = weights?.Fc1W ?? Rand(hidden * convHidden, rng); float[] fc1B = weights?.Fc1B ?? Rand(hidden, rng);
+    float[] fc2Cpu = weights?.Fc2W ?? Rand(numClasses * hidden, rng); float[] fc2B = weights?.Fc2B ?? Rand(numClasses, rng);
     int[] tokens = Tokens(batch, seqLen, vocab, seed + 200);
 
     var cpu = new ConvTextClassifierModel<float>(vocab, embed, hidden, numClasses, seqLen);
@@ -271,14 +386,14 @@ static ParityResult ParityConv(int vocab, int embed, int hidden, int seqLen, int
     return Compare("conv", batch, seqLen, numClasses, cpuLogits, gpuLogits, tol);
 }
 
-static ParityResult ParityToken(int vocab, int embed, int hidden, int seqLen, int batch, int numClasses, int seed, float tol, GpuTextClassifierPrecision precision, GpuTextClassifierQuantization quant)
+static ParityResult ParityToken(int vocab, int embed, int hidden, int seqLen, int batch, int numClasses, int seed, float tol, GpuTextClassifierPrecision precision, GpuTextClassifierQuantization quant, CheckpointParityWeights? weights = null)
 {
     var rng = new Random(seed);
-    float[] emb = Rand(vocab * embed, rng);
-    float[] fc1Cpu = Rand(hidden * embed, rng);
-    float[] fc1B = Rand(hidden, rng);
-    float[] fc2Cpu = Rand(numClasses * hidden, rng);
-    float[] fc2B = Rand(numClasses, rng);
+    float[] emb = weights?.Emb ?? Rand(vocab * embed, rng);
+    float[] fc1Cpu = weights?.Fc1W ?? Rand(hidden * embed, rng);
+    float[] fc1B = weights?.Fc1B ?? Rand(hidden, rng);
+    float[] fc2Cpu = weights?.Fc2W ?? Rand(numClasses * hidden, rng);
+    float[] fc2B = weights?.Fc2B ?? Rand(numClasses, rng);
     int[] tokens = Tokens(batch, seqLen, vocab, seed + 300);
 
     var cpu = new TokenClassifierModel<float>(vocab, embed, hidden, numClasses, seqLen);
@@ -960,6 +1075,7 @@ sealed class Options
     public string? LoadPath { get; set; }
     public string? ExportOnnxPath { get; set; }
     public string? LoadOnnxPath { get; set; }
+    public string? CheckpointPath { get; set; }
     public int Epochs { get; set; } = 10;
     public int BatchSize { get; set; } = 32;
     public int EmbeddingDim { get; set; } = 32;
@@ -1005,6 +1121,9 @@ sealed class Options
                     break;
                 case "--load-onnx":
                     o.LoadOnnxPath = ReadString(args, ref i, args[i]);
+                    break;
+                case "--checkpoint":
+                    o.CheckpointPath = ReadString(args, ref i, args[i]);
                     break;
                 case "--epochs":
                     o.Epochs = ReadInt(args, ref i, args[i]);
@@ -1095,6 +1214,7 @@ sealed class Options
               --load <path>           Load model for prediction
               --export-onnx <path>    Export trained model to ONNX
               --load-onnx <path>      Load ONNX model for prediction (uses ORT)
+              --checkpoint <path>     Nivara model for CPU↔Silk parity (parity only; records model-id/SHA-256)
               --epochs <n>            Training epochs (default: 10)
               --batch-size <n>        Batch size (default: 32; benchmark sweeps 1, 8, 32, 128 unless set)
               --embedding-dim <n>     Embedding dimension (default: 32)
@@ -1202,3 +1322,9 @@ static class InteractiveWizard
 }
 
 readonly record struct ParityResult(string Mode, int Batch, int SeqLen, float MaxAbs, int ArgmaxMismatches, bool Pass);
+
+sealed record CheckpointParityWeights(
+    int Vocab, int Embed, int Hidden, int NumClasses,
+    float[] Emb,
+    float[] Fc1W, float[] Fc1B, float[] Fc2W, float[] Fc2B,
+    float[]? C1W, float[]? C1B, float[]? C2W, float[]? C2B, float[]? C3W, float[]? C3B);
