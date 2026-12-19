@@ -76,6 +76,85 @@ public class ClassifierCliArgumentTests
             $"stderr did not contain the guard message. stderr:{Environment.NewLine}{result.StdErr}");
     }
 
+    [Test]
+    public void Parity_WithoutSilk_Rejected()
+    {
+        var result = Run("--command", "parity");
+        Assert.That(result.ExitCode, Is.EqualTo(2),
+            $"expected exit code 2, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}");
+        Assert.That(result.StdErr, Does.Contain("--command parity requires --silk"),
+            $"stderr did not contain the guard message. stderr:{Environment.NewLine}{result.StdErr}");
+    }
+
+    [Test]
+    public void Parity_WithLoadOnnx_Rejected()
+    {
+        var result = Run("--command", "parity", "--silk", "--load-onnx", "x");
+        Assert.That(result.ExitCode, Is.EqualTo(2),
+            $"expected exit code 2, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}");
+        Assert.That(result.StdErr, Does.Contain("--command parity does not use --load-onnx"),
+            $"stderr did not contain the guard message. stderr:{Environment.NewLine}{result.StdErr}");
+    }
+
+    [Test]
+    public void Parity_UnsupportedPrecision_Rejected()
+    {
+        var result = Run("--command", "parity", "--precision", "int4");
+        Assert.That(result.ExitCode, Is.EqualTo(2),
+            $"expected exit code 2, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}");
+        Assert.That(result.StdErr, Does.Contain("Supported: f32, bf16, fp16"),
+            $"stderr did not contain the guard message. stderr:{Environment.NewLine}{result.StdErr}");
+    }
+
+    [Test]
+    public void Parity_UnsupportedQuantization_Rejected()
+    {
+        var result = Run("--command", "parity", "--quantization", "int8");
+        Assert.That(result.ExitCode, Is.EqualTo(2),
+            $"expected exit code 2, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}");
+        Assert.That(result.StdErr, Does.Contain("Supported: none, int8-block32"),
+            $"stderr did not contain the guard message. stderr:{Environment.NewLine}{result.StdErr}");
+    }
+
+    [Test]
+    public void Checkpoint_OutsideParity_Rejected()
+    {
+        var result = Run("--command", "train", "--checkpoint", "missing.model.json");
+        Assert.That(result.ExitCode, Is.EqualTo(2),
+            $"expected exit code 2, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}");
+        Assert.That(result.StdErr, Does.Contain("--checkpoint is supported only with --command parity"),
+            $"stderr did not contain the guard message. stderr:{Environment.NewLine}{result.StdErr}");
+    }
+
+    [Test]
+    public void Checkpoint_Missing_Rejected()
+    {
+        var result = Run("--command", "parity", "--silk", "--checkpoint", "missing.model.json");
+        Assert.That(result.ExitCode, Is.EqualTo(2),
+            $"expected exit code 2, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}");
+        Assert.That(result.StdErr, Does.Contain("Checkpoint not found"),
+            $"stderr did not contain the guard message. stderr:{Environment.NewLine}{result.StdErr}");
+    }
+
+    [Test]
+    public void Checkpoint_WithModeAll_Rejected()
+    {
+        string path = Path.Combine(CliWorkingDirectory, "checkpoint.model.json");
+        File.WriteAllText(path, "not a real checkpoint");
+        try
+        {
+            var result = Run("--command", "parity", "--silk", "--checkpoint", path, "--mode", "all");
+            Assert.That(result.ExitCode, Is.EqualTo(2),
+                $"expected exit code 2, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}");
+            Assert.That(result.StdErr, Does.Contain("--checkpoint requires an explicit --mode"),
+                $"stderr did not contain the guard message. stderr:{Environment.NewLine}{result.StdErr}");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     static int MeasureCanary()
     {
         var startInfo = new ProcessStartInfo("dotnet")
