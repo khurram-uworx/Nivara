@@ -167,6 +167,7 @@ internal static class SilkKernels
     // Fused multi-op helpers (#657).
     public const string GemmAdd = "gemm_row4_add";
     public const string GemmAddBf16 = "gemm_row4_add_bf16";
+    public const string GemmAddF16 = "gemm_row4_add_f16";
     public const string GemmScaledAdd = "gemm_row4_scaled_add";
 
     // Flat single-row GEMV + residual for cached decode O-projection (#672, Stage A1).
@@ -286,6 +287,10 @@ internal static class SilkKernels
     public const string Fill = "fill";
     public const string Conv2dBackwardWeight = "conv2d_backward_weight";
     public const string Conv2dBackwardInput = "conv2d_backward_input";
+    public const string Conv2dBackwardWeightBf16 = "conv2d_backward_weight_bf16";
+    public const string Conv2dBackwardWeightF16 = "conv2d_backward_weight_f16";
+    public const string Conv2dBackwardInputBf16 = "conv2d_backward_input_bf16";
+    public const string Conv2dBackwardInputF16 = "conv2d_backward_input_f16";
     public const string Conv2dBackwardBias = "conv2d_backward_bias";
     public const string AdamUpdate = "adam_update";
     public const string AdamUpdateBf16 = "adam_update_bf16";
@@ -305,6 +310,8 @@ internal static class SilkKernels
     public const string EmbedSumF16 = "embed_sum_f16";
     public const string EmbedGatherTokensBf16 = "embed_gather_tokens_bf16";
     public const string EmbedGatherTokensF16 = "embed_gather_tokens_f16";
+    public const string EmbedGatherInputBf16 = "embed_gather_input_bf16";
+    public const string EmbedGatherInputF16 = "embed_gather_input_f16";
     public const string EmbScatterAdd = "emb_scatter_add";
     public const string EmbScatterAddBf16 = "emb_scatter_add_bf16";
     public const string EmbScatterAddF16 = "emb_scatter_add_f16";
@@ -345,9 +352,9 @@ internal static class SilkKernels
     /// <summary>Every kernel the translation unit defines, in build order.</summary>
     public static readonly string[] KernelNames =
     [
-         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, BatchedGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvLora, GemmGemvAddLora, GemmGemvLoraBf16, GemmGemvAddLoraBf16, GemmGemvLoraInt8, GemmGemvAddLoraInt8, GemmGemvAddInt8, GemmGemvAddInt4, GemmGemvInt8, GemmInt8, GemmGemvInt4, GemmInt4, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvInt4, RmsNormGemvInt4Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, RmsNormGemvSwiGluInt4, GemmBf16, RmsNormLmHeadInt8, RmsNormLmHeadInt4, RmsNormGemvQ8_0, GemmGemvQ8_0, GemmGemvAddQ8_0, RmsNormGemvSwiGluQ8_0, RmsNormLmHeadQ8_0, GemmQ8_0, RmsNormGemvQ5_0, GemmGemvQ5_0, GemmGemvAddQ5_0, RmsNormGemvSwiGluQ5_0, RmsNormLmHeadQ5_0, GemmQ5_0, RmsNormGemvQ4K, GemmGemvQ4K, GemmGemvAddQ4K, RmsNormGemvSwiGluQ4K, RmsNormLmHeadQ4K, GemmQ4K, RmsNormGemvQ6K, GemmGemvQ6K, GemmGemvAddQ6K, RmsNormGemvSwiGluQ6K, RmsNormLmHeadQ6K, GemmQ6K, RmsNormGemvQ8_0Rope, RmsNormGemvQ5_0Rope, RmsNormGemvQ4KRope, RmsNormGemvQ6KRope,
+         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, BatchedGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmAddF16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvLora, GemmGemvAddLora, GemmGemvLoraBf16, GemmGemvAddLoraBf16, GemmGemvLoraInt8, GemmGemvAddLoraInt8, GemmGemvAddInt8, GemmGemvAddInt4, GemmGemvInt8, GemmInt8, GemmGemvInt4, GemmInt4, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvInt4, RmsNormGemvInt4Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, RmsNormGemvSwiGluInt4, GemmBf16, RmsNormLmHeadInt8, RmsNormLmHeadInt4, RmsNormGemvQ8_0, GemmGemvQ8_0, GemmGemvAddQ8_0, RmsNormGemvSwiGluQ8_0, RmsNormLmHeadQ8_0, GemmQ8_0, RmsNormGemvQ5_0, GemmGemvQ5_0, GemmGemvAddQ5_0, RmsNormGemvSwiGluQ5_0, RmsNormLmHeadQ5_0, GemmQ5_0, RmsNormGemvQ4K, GemmGemvQ4K, GemmGemvAddQ4K, RmsNormGemvSwiGluQ4K, RmsNormLmHeadQ4K, GemmQ4K, RmsNormGemvQ6K, GemmGemvQ6K, GemmGemvAddQ6K, RmsNormGemvSwiGluQ6K, RmsNormLmHeadQ6K, GemmQ6K, RmsNormGemvQ8_0Rope, RmsNormGemvQ5_0Rope, RmsNormGemvQ4KRope, RmsNormGemvQ6KRope,
         DecodeGqaAttentionOprojFused,
-        Conv2d, Conv2dBf16, Conv2dF16, BatchNormEval, Relu, Relu6, MaxPool2d, AdaptiveAvgPool2d,
+        Conv2d, Conv2dBf16, Conv2dF16, Conv2dBackwardWeightBf16, Conv2dBackwardWeightF16, Conv2dBackwardInputBf16, Conv2dBackwardInputF16, BatchNormEval, Relu, Relu6, MaxPool2d, AdaptiveAvgPool2d,
          GemmTnF16, GemmNtF16, AdamUpdateF16, SgdUpdate, SgdUpdateBf16, SgdUpdateF16, RowSum, RowSumBf16, RowSumF16, RowSubAvg, RowSubAvgBf16, RowSubAvgF16, ReluBackwardBf16, ReluBackwardF16, EmbedSumBf16, EmbedSumF16, EmbScatterAdd, EmbScatterAddBf16, EmbScatterAddF16, EmbZero,
         GroupedHashReducePartial, GroupedMultiStatReducePartial, RollingMean, RollingMax, RollingMin,
         GemmNt, GemmNtBf16, GemmNtInt8, GemmNtResidual, GemmNtResidualBf16, GemmNtResidualInt8, GemmTn, GemmTnBf16, ReluBackward, GeluBackward, GeluBackwardBf16Act, LayerNormBackward, LayerNormBackwardBf16Act, RmsNormBackward, RmsNormBackwardResidual, ColSum, ColSumBf16Act, Fill,
@@ -4406,6 +4413,194 @@ internal static class SilkKernels
             dX[idx] += acc;
         }
 
+        /* BF16 weight variants for conv backward: dW accumulated in F32, weights stored BF16/F16. */
+        __kernel void conv2d_backward_weight_bf16(
+            __global const float* dA,
+            __global const float* input,
+            __global float* dW,
+            const uint N, const uint C, const uint H, const uint W,
+            const uint outC, const uint kH, const uint kW,
+            const uint strideH, const uint strideW,
+            const uint padTop, const uint padLeft,
+            const uint groups, const uint oH, const uint oW)
+        {
+            uint inCperGroup = C / groups;
+            uint outCperGroup = outC / groups;
+            uint idx = get_global_id(0);
+            uint total = outC * inCperGroup * kH * kW;
+            if (idx >= total) return;
+            uint kw2 = idx % kW;
+            uint tmp = idx / kW;
+            uint kh2 = tmp % kH;
+            tmp = tmp / kH;
+            uint icg = tmp % inCperGroup;
+            tmp = tmp / inCperGroup;
+            uint oc = tmp;
+            uint g = oc / outCperGroup;
+            uint ic = g * inCperGroup + icg;
+            uint wIdx = ((oc * inCperGroup) + icg) * kH * kW + kh2 * kW + kw2;
+            float acc = 0.0f;
+            for (uint n = 0; n < N; ++n)
+            {
+                for (uint oh = 0; oh < oH; ++oh)
+                {
+                    int ih = (int)(oh * strideH) - (int)padTop + (int)kh2;
+                    if (ih < 0 || ih >= (int)H) continue;
+                    for (uint ow = 0; ow < oW; ++ow)
+                    {
+                        int iw = (int)(ow * strideW) - (int)padLeft + (int)kw2;
+                        if (iw < 0 || iw >= (int)W) continue;
+                        uint dIdx = ((n * outC + oc) * oH + oh) * oW + ow;
+                        uint iIdx = ((n * C + ic) * H + (uint)ih) * W + (uint)iw;
+                        acc += dA[dIdx] * input[iIdx];
+                    }
+                }
+            }
+            dW[wIdx] = acc;
+        }
+
+        __kernel void conv2d_backward_weight_f16(
+            __global const float* dA,
+            __global const float* input,
+            __global float* dW,
+            const uint N, const uint C, const uint H, const uint W,
+            const uint outC, const uint kH, const uint kW,
+            const uint strideH, const uint strideW,
+            const uint padTop, const uint padLeft,
+            const uint groups, const uint oH, const uint oW)
+        {
+            uint inCperGroup = C / groups;
+            uint outCperGroup = outC / groups;
+            uint idx = get_global_id(0);
+            uint total = outC * inCperGroup * kH * kW;
+            if (idx >= total) return;
+            uint kw2 = idx % kW;
+            uint tmp = idx / kW;
+            uint kh2 = tmp % kH;
+            tmp = tmp / kH;
+            uint icg = tmp % inCperGroup;
+            tmp = tmp / inCperGroup;
+            uint oc = tmp;
+            uint g = oc / outCperGroup;
+            uint ic = g * inCperGroup + icg;
+            uint wIdx = ((oc * inCperGroup) + icg) * kH * kW + kh2 * kW + kw2;
+            float acc = 0.0f;
+            for (uint n = 0; n < N; ++n)
+            {
+                for (uint oh = 0; oh < oH; ++oh)
+                {
+                    int ih = (int)(oh * strideH) - (int)padTop + (int)kh2;
+                    if (ih < 0 || ih >= (int)H) continue;
+                    for (uint ow = 0; ow < oW; ++ow)
+                    {
+                        int iw = (int)(ow * strideW) - (int)padLeft + (int)kw2;
+                        if (iw < 0 || iw >= (int)W) continue;
+                        uint dIdx = ((n * outC + oc) * oH + oh) * oW + ow;
+                        uint iIdx = ((n * C + ic) * H + (uint)ih) * W + (uint)iw;
+                        acc += dA[dIdx] * input[iIdx];
+                    }
+                }
+            }
+            dW[wIdx] = acc;
+        }
+
+        __kernel void conv2d_backward_input_bf16(
+            __global const float* dA,
+            __global const ushort* weight,
+            __global float* dX,
+            const uint N, const uint C, const uint H, const uint W,
+            const uint outC, const uint kH, const uint kW,
+            const uint strideH, const uint strideW,
+            const uint padTop, const uint padLeft,
+            const uint groups, const uint oH, const uint oW)
+        {
+            uint idx = get_global_id(0);
+            uint total = N * C * H * W;
+            if (idx >= total) return;
+            uint iw = idx % W;
+            uint tmp = idx / W;
+            uint ih = tmp % H;
+            tmp = tmp / H;
+            uint ic = tmp % C;
+            tmp = tmp / C;
+            uint n = tmp;
+            uint inCperGroup = C / groups;
+            uint outCperGroup = outC / groups;
+            uint g = ic / inCperGroup;
+            uint icg = ic - g * inCperGroup;
+            float acc = 0.0f;
+            for (uint ocg = 0; ocg < outCperGroup; ++ocg)
+            {
+                uint oc = g * outCperGroup + ocg;
+                for (uint kh = 0; kh < kH; ++kh)
+                {
+                    int ohRaw = (int)ih + (int)padTop - (int)kh;
+                    if (ohRaw < 0 || ohRaw % strideH != 0) continue;
+                    uint oh = (uint)ohRaw / strideH;
+                    if (oh >= oH) continue;
+                    for (uint kw = 0; kw < kW; ++kw)
+                    {
+                        int owRaw = (int)iw + (int)padLeft - (int)kw;
+                        if (owRaw < 0 || owRaw % strideW != 0) continue;
+                        uint ow = (uint)owRaw / strideW;
+                        if (ow >= oW) continue;
+                        uint dIdx = ((n * outC + oc) * oH + oh) * oW + ow;
+                        uint wIdx = ((oc * inCperGroup) + icg) * kH * kW + kh * kW + kw;
+                        acc += dA[dIdx] * BF16_TO_F32(weight[wIdx]);
+                    }
+                }
+            }
+            dX[idx] += acc;
+        }
+
+        __kernel void conv2d_backward_input_f16(
+            __global const float* dA,
+            __global const half* weight,
+            __global float* dX,
+            const uint N, const uint C, const uint H, const uint W,
+            const uint outC, const uint kH, const uint kW,
+            const uint strideH, const uint strideW,
+            const uint padTop, const uint padLeft,
+            const uint groups, const uint oH, const uint oW)
+        {
+            uint idx = get_global_id(0);
+            uint total = N * C * H * W;
+            if (idx >= total) return;
+            uint iw = idx % W;
+            uint tmp = idx / W;
+            uint ih = tmp % H;
+            tmp = tmp / H;
+            uint ic = tmp % C;
+            tmp = tmp / C;
+            uint n = tmp;
+            uint inCperGroup = C / groups;
+            uint outCperGroup = outC / groups;
+            uint g = ic / inCperGroup;
+            uint icg = ic - g * inCperGroup;
+            float acc = 0.0f;
+            for (uint ocg = 0; ocg < outCperGroup; ++ocg)
+            {
+                uint oc = g * outCperGroup + ocg;
+                for (uint kh = 0; kh < kH; ++kh)
+                {
+                    int ohRaw = (int)ih + (int)padTop - (int)kh;
+                    if (ohRaw < 0 || ohRaw % strideH != 0) continue;
+                    uint oh = (uint)ohRaw / strideH;
+                    if (oh >= oH) continue;
+                    for (uint kw = 0; kw < kW; ++kw)
+                    {
+                        int owRaw = (int)iw + (int)padLeft - (int)kw;
+                        if (owRaw < 0 || owRaw % strideW != 0) continue;
+                        uint ow = (uint)owRaw / strideW;
+                        if (ow >= oW) continue;
+                        uint dIdx = ((n * outC + oc) * oH + oh) * oW + ow;
+                        uint wIdx = ((oc * inCperGroup) + icg) * kH * kW + kh * kW + kw;
+                        acc += dA[dIdx] * vload_half((size_t)wIdx, (__global const half*)weight);
+                    }
+                }
+            }
+            dX[idx] += acc;
+        }
         /* db[oc] = sum over (n, oh, ow) of dA[n, oc, oh, ow]. */
         __kernel void conv2d_backward_bias(
             __global const float* dA,
@@ -5087,6 +5282,26 @@ internal static class SilkKernels
             const uint bCols)
         {
             GEMM_ROW4_ACCUMULATE_BF16
+            if (outRow < aRows)
+            {
+                uint rowBase = outRow * bCols + colBase + y * BLOCK;
+                if (c0 < bCols) c[rowBase + 0] = a0 + residual[rowBase + 0];
+                if (c1 < bCols) c[rowBase + 1] = a1 + residual[rowBase + 1];
+                if (c2 < bCols) c[rowBase + 2] = a2 + residual[rowBase + 2];
+                if (c3 < bCols) c[rowBase + 3] = a3 + residual[rowBase + 3];
+            }
+        }
+
+        __kernel void gemm_row4_add_f16(
+            __global const float* a,
+            __global const half* b,
+            __global float* c,
+            __global const float* residual,
+            const uint aRows,
+            const uint aCols,
+            const uint bCols)
+        {
+            GEMM_ROW4_ACCUMULATE_F16
             if (outRow < aRows)
             {
                 uint rowBase = outRow * bCols + colBase + y * BLOCK;
@@ -13431,6 +13646,32 @@ internal static class SilkKernels
             uint tokenIndex = idx / embedDim;
             uint d = idx % embedDim;
             int tok = tokenIds[tokenIndex];
+            output[idx] = vload_half(tok * embedDim + d, (__global const half*)emb);
+        }
+        __kernel void embed_gather_input_bf16(__global const int* tokenIds, __global const ushort* emb,
+            __global float* output, const uint batch, const uint seqLen, const uint embedDim)
+        {
+            uint idx = get_global_id(0);
+            uint total = batch * embedDim * seqLen;
+            if (idx >= total) return;
+            uint b = idx / (embedDim * seqLen);
+            uint rem = idx % (embedDim * seqLen);
+            uint d = rem / seqLen;
+            uint t = rem % seqLen;
+            int tok = tokenIds[b * seqLen + t];
+            output[idx] = BF16_TO_F32(emb[tok * embedDim + d]);
+        }
+        __kernel void embed_gather_input_f16(__global const int* tokenIds, __global const half* emb,
+            __global float* output, const uint batch, const uint seqLen, const uint embedDim)
+        {
+            uint idx = get_global_id(0);
+            uint total = batch * embedDim * seqLen;
+            if (idx >= total) return;
+            uint b = idx / (embedDim * seqLen);
+            uint rem = idx % (embedDim * seqLen);
+            uint d = rem / seqLen;
+            uint t = rem % seqLen;
+            int tok = tokenIds[b * seqLen + t];
             output[idx] = vload_half(tok * embedDim + d, (__global const half*)emb);
         }
         __kernel void emb_scatter_add(__global const int* tokenIds, __global const float* dPooled,

@@ -1111,6 +1111,26 @@ internal static class SilkLauncher
             [(nuint)SilkKernels.GemmTileSize, (nuint)SilkKernels.GemmTileSize]);
     }
 
+    public static void GemmAddF16(
+        SilkRuntime runtime, nint a, nint b, nint c, nint residual,
+        int aRows, int aCols, int bCols)
+    {
+        if (aRows < 0) throw new ArgumentOutOfRangeException(nameof(aRows));
+        if (aCols <= 0) throw new ArgumentOutOfRangeException(nameof(aCols));
+        if (bCols <= 0) throw new ArgumentOutOfRangeException(nameof(bCols));
+        runtime.SetBuffer(SilkKernels.GemmAddF16, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmAddF16, 1, b);
+        runtime.SetBuffer(SilkKernels.GemmAddF16, 2, c);
+        runtime.SetBuffer(SilkKernels.GemmAddF16, 3, residual);
+        runtime.SetUInt32(SilkKernels.GemmAddF16, 4, (uint)aRows);
+        runtime.SetUInt32(SilkKernels.GemmAddF16, 5, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmAddF16, 6, (uint)bCols);
+        runtime.Run(
+            SilkKernels.GemmAddF16,
+            [(nuint)SilkKernels.GemmGlobalRows(aRows), (nuint)SilkKernels.GemmGlobalCols(bCols)],
+            [(nuint)SilkKernels.GemmTileSize, (nuint)SilkKernels.GemmTileSize]);
+    }
+
     /// <summary>Fused LoRA epilogue (issue #1462): GEMM with scaled accumulate into output,
     /// <c>c += scale * (a*b)</c>. Used when LoRA A/B are F32.</summary>
     public static void GemmScaledAdd(
@@ -2348,6 +2368,17 @@ internal static class SilkLauncher
         GemmGrid(runtime, SilkKernels.GemmNtBf16, aRows, bCols);
     }
 
+    public static void GemmNtF16(SilkRuntime runtime, nint a, nint b, nint c, int aRows, int aCols, int bCols)
+    {
+        runtime.SetBuffer(SilkKernels.GemmNtF16, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmNtF16, 1, b);
+        runtime.SetBuffer(SilkKernels.GemmNtF16, 2, c);
+        runtime.SetUInt32(SilkKernels.GemmNtF16, 3, (uint)aRows);
+        runtime.SetUInt32(SilkKernels.GemmNtF16, 4, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmNtF16, 5, (uint)bCols);
+        GemmGrid(runtime, SilkKernels.GemmNtF16, aRows, bCols);
+    }
+
     public static void GemmNtResidualBf16(SilkRuntime runtime, nint a, nint b, nint c, nint residual, int aRows, int aCols, int bCols)
     {
         runtime.SetBuffer(SilkKernels.GemmNtResidualBf16, 0, a);
@@ -2369,6 +2400,17 @@ internal static class SilkLauncher
         runtime.SetUInt32(SilkKernels.GemmTnBf16, 4, (uint)aCols);
         runtime.SetUInt32(SilkKernels.GemmTnBf16, 5, (uint)bCols);
         GemmGrid(runtime, SilkKernels.GemmTnBf16, aRows, bCols);
+    }
+
+    public static void GemmTnF16(SilkRuntime runtime, nint a, nint b, nint c, int aRows, int aCols, int bCols)
+    {
+        runtime.SetBuffer(SilkKernels.GemmTnF16, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmTnF16, 1, b);
+        runtime.SetBuffer(SilkKernels.GemmTnF16, 2, c);
+        runtime.SetUInt32(SilkKernels.GemmTnF16, 3, (uint)aRows);
+        runtime.SetUInt32(SilkKernels.GemmTnF16, 4, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmTnF16, 5, (uint)bCols);
+        GemmGrid(runtime, SilkKernels.GemmTnF16, aRows, bCols);
     }
 
     public static void ReluBackward(SilkRuntime runtime, nint d, nint act, nint y, int n)
@@ -2514,6 +2556,58 @@ internal static class SilkLauncher
         runtime.Run(SilkKernels.Conv2dBackwardWeight, [(nuint)SilkKernels.LinearGlobal(total)], [(nuint)SilkKernels.LinearGroupSize]);
     }
 
+    public static void Conv2dBackwardWeightF16(
+        SilkRuntime runtime, nint dA, nint input, nint dW,
+        int N, int C, int H, int W, int outC, int kH, int kW,
+        int strideH, int strideW, int padTop, int padLeft, int groups, int oH, int oW)
+    {
+        runtime.SetBuffer(SilkKernels.Conv2dBackwardWeightF16, 0, dA);
+        runtime.SetBuffer(SilkKernels.Conv2dBackwardWeightF16, 1, input);
+        runtime.SetBuffer(SilkKernels.Conv2dBackwardWeightF16, 2, dW);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightF16, 3, (uint)N);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightF16, 4, (uint)C);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightF16, 5, (uint)H);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightF16, 6, (uint)W);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightF16, 7, (uint)outC);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightF16, 8, (uint)kH);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightF16, 9, (uint)kW);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightF16, 10, (uint)strideH);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightF16, 11, (uint)strideW);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightF16, 12, (uint)padTop);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightF16, 13, (uint)padLeft);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightF16, 14, (uint)groups);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightF16, 15, (uint)oH);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightF16, 16, (uint)oW);
+        int total = outC * (C / groups) * kH * kW;
+        runtime.Run(SilkKernels.Conv2dBackwardWeightF16, [(nuint)SilkKernels.LinearGlobal(total)], [(nuint)SilkKernels.LinearGroupSize]);
+    }
+
+    public static void Conv2dBackwardWeightBf16(
+        SilkRuntime runtime, nint dA, nint input, nint dW,
+        int N, int C, int H, int W, int outC, int kH, int kW,
+        int strideH, int strideW, int padTop, int padLeft, int groups, int oH, int oW)
+    {
+        runtime.SetBuffer(SilkKernels.Conv2dBackwardWeightBf16, 0, dA);
+        runtime.SetBuffer(SilkKernels.Conv2dBackwardWeightBf16, 1, input);
+        runtime.SetBuffer(SilkKernels.Conv2dBackwardWeightBf16, 2, dW);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightBf16, 3, (uint)N);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightBf16, 4, (uint)C);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightBf16, 5, (uint)H);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightBf16, 6, (uint)W);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightBf16, 7, (uint)outC);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightBf16, 8, (uint)kH);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightBf16, 9, (uint)kW);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightBf16, 10, (uint)strideH);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightBf16, 11, (uint)strideW);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightBf16, 12, (uint)padTop);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightBf16, 13, (uint)padLeft);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightBf16, 14, (uint)groups);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightBf16, 15, (uint)oH);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardWeightBf16, 16, (uint)oW);
+        int total = outC * (C / groups) * kH * kW;
+        runtime.Run(SilkKernels.Conv2dBackwardWeightBf16, [(nuint)SilkKernels.LinearGlobal(total)], [(nuint)SilkKernels.LinearGroupSize]);
+    }
+
     /// <summary>Convolution input gradient. <b>Accumulates</b> into <c>dX</c>: zero it first
     /// (<see cref="Fill"/>) when the accumulated total should start from zero — the text CNN
     /// launches it once per branch over the same <c>dX</c>.</summary>
@@ -2541,6 +2635,58 @@ internal static class SilkLauncher
         runtime.SetUInt32(SilkKernels.Conv2dBackwardInput, 16, (uint)oW);
         int total = N * C * H * W;
         runtime.Run(SilkKernels.Conv2dBackwardInput, [(nuint)SilkKernels.LinearGlobal(total)], [(nuint)SilkKernels.LinearGroupSize]);
+    }
+
+    public static void Conv2dBackwardInputF16(
+        SilkRuntime runtime, nint dA, nint weight, nint dX,
+        int N, int C, int H, int W, int outC, int kH, int kW,
+        int strideH, int strideW, int padTop, int padLeft, int groups, int oH, int oW)
+    {
+        runtime.SetBuffer(SilkKernels.Conv2dBackwardInputF16, 0, dA);
+        runtime.SetBuffer(SilkKernels.Conv2dBackwardInputF16, 1, weight);
+        runtime.SetBuffer(SilkKernels.Conv2dBackwardInputF16, 2, dX);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputF16, 3, (uint)N);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputF16, 4, (uint)C);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputF16, 5, (uint)H);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputF16, 6, (uint)W);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputF16, 7, (uint)outC);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputF16, 8, (uint)kH);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputF16, 9, (uint)kW);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputF16, 10, (uint)strideH);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputF16, 11, (uint)strideW);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputF16, 12, (uint)padTop);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputF16, 13, (uint)padLeft);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputF16, 14, (uint)groups);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputF16, 15, (uint)oH);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputF16, 16, (uint)oW);
+        int total = N * C * H * W;
+        runtime.Run(SilkKernels.Conv2dBackwardInputF16, [(nuint)SilkKernels.LinearGlobal(total)], [(nuint)SilkKernels.LinearGroupSize]);
+    }
+
+    public static void Conv2dBackwardInputBf16(
+        SilkRuntime runtime, nint dA, nint weight, nint dX,
+        int N, int C, int H, int W, int outC, int kH, int kW,
+        int strideH, int strideW, int padTop, int padLeft, int groups, int oH, int oW)
+    {
+        runtime.SetBuffer(SilkKernels.Conv2dBackwardInputBf16, 0, dA);
+        runtime.SetBuffer(SilkKernels.Conv2dBackwardInputBf16, 1, weight);
+        runtime.SetBuffer(SilkKernels.Conv2dBackwardInputBf16, 2, dX);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputBf16, 3, (uint)N);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputBf16, 4, (uint)C);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputBf16, 5, (uint)H);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputBf16, 6, (uint)W);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputBf16, 7, (uint)outC);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputBf16, 8, (uint)kH);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputBf16, 9, (uint)kW);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputBf16, 10, (uint)strideH);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputBf16, 11, (uint)strideW);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputBf16, 12, (uint)padTop);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputBf16, 13, (uint)padLeft);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputBf16, 14, (uint)groups);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputBf16, 15, (uint)oH);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputBf16, 16, (uint)oW);
+        int total = N * C * H * W;
+        runtime.Run(SilkKernels.Conv2dBackwardInputBf16, [(nuint)SilkKernels.LinearGlobal(total)], [(nuint)SilkKernels.LinearGroupSize]);
     }
 
     public static void Conv2dBackwardBias(SilkRuntime runtime, nint dA, nint db, int N, int outC, int oH, int oW)
@@ -2592,6 +2738,23 @@ internal static class SilkLauncher
         runtime.SetFloat32(SilkKernels.AdamUpdateBf16, 8, weightDecay);
         runtime.SetUInt32(SilkKernels.AdamUpdateBf16, 9, (uint)count);
         runtime.Run(SilkKernels.AdamUpdateBf16, [(nuint)SilkKernels.LinearGlobal(count)], [(nuint)SilkKernels.LinearGroupSize]);
+    }
+
+    public static void AdamUpdateF16(
+        SilkRuntime runtime, nint weights, nint gradients, nint firstMoment, nint secondMoment,
+        float learningRate, float biasCorrection1, float biasCorrection2, float epsilon, float weightDecay, int count)
+    {
+        runtime.SetBuffer(SilkKernels.AdamUpdateF16, 0, weights);
+        runtime.SetBuffer(SilkKernels.AdamUpdateF16, 1, gradients);
+        runtime.SetBuffer(SilkKernels.AdamUpdateF16, 2, firstMoment);
+        runtime.SetBuffer(SilkKernels.AdamUpdateF16, 3, secondMoment);
+        runtime.SetFloat32(SilkKernels.AdamUpdateF16, 4, learningRate);
+        runtime.SetFloat32(SilkKernels.AdamUpdateF16, 5, biasCorrection1);
+        runtime.SetFloat32(SilkKernels.AdamUpdateF16, 6, biasCorrection2);
+        runtime.SetFloat32(SilkKernels.AdamUpdateF16, 7, epsilon);
+        runtime.SetFloat32(SilkKernels.AdamUpdateF16, 8, weightDecay);
+        runtime.SetUInt32(SilkKernels.AdamUpdateF16, 9, (uint)count);
+        runtime.Run(SilkKernels.AdamUpdateF16, [(nuint)SilkKernels.LinearGlobal(count)], [(nuint)SilkKernels.LinearGroupSize]);
     }
 
     public static void EmbeddingGatherPool(SilkRuntime runtime, nint ids, nint table, nint output, int batchSize, int seqLen, int embedDim)
