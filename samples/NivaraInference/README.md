@@ -411,6 +411,29 @@ This matrix is the single source of truth for `NivaraInference` CLI knob support
 
 `--merge-adapter --silk` uses explicit CPU materialization (load+apply+merge on CPU, then run merged weights on Silk); no runtime adapter buffers are loaded into Silk and there is no silent CPU fallback during inference. If both flags are set, `--merge-adapter` wins (warning).
 
+#### SmolLM/Qwen mode/config parity contract
+
+Derived from `Program.SupportedModes`/`Program.SilkModes` and `SupportMatrix.ValidatePrecisionSelection`. `OK` means the CLI accepts the combination; `reject` means it fails loudly before model load (no silent fallback/ignore). Every row accepts `f32` on CPU and Silk where exposed; precision cells list all accepted precisions (synthetic rows are separate and follow the same precision rules except `smollm profile` is synthetic-only).
+
+- **Unsupported boundaries:** `smollm ab --silk` rejected (`ab` not in `SilkModes`); real-weights `smollm profile` rejected on CPU and Silk (synthetic-only); `smollm ab --precision native` rejected; Qwen `fp16` rejected on CPU and Silk for every mode; `--silk fp16` rejected for SmolLM; CPU `bf16` rejected for Qwen default/tools/profile (benchmark/distill only).
+- **Quantization (`smollm`/`qwen` only):** `--quantization <none|int8|int4>`; `int8` is INT8 block-32 with F32 activations/accumulators on CPU and Silk; `int4` requires `--silk` (CPU rejected); `--gguf` rejects quantization (including env); `NIVARA_QUANT_INT8=1|true` promotes unspecified to `int8` (explicit `--quantization` wins).
+- **Flash-decode:** `--flash-decode <on|off>` and `--flash-decode-kv-chunk <positive int>` require `--silk` and are supported only for `smollm`/`qwen`; `kv-chunk` requires explicit `--flash-decode on` (`off` rejects; no silent ignore).
+- **KV cache:** enabled by default on generation paths; `--no-kv-cache` is the `qwen tools` path only (bare `qwen` included; `--plain` rejects it; `smollm` and `qwen benchmark/profile/distill` reject it).
+- **Adapters:** `--adapter`/`--merge-adapter` apply to `smollm` default/benchmark/generate/profile and `qwen` default/tools/benchmark/profile; rejected for `smollm ab`, `qwen distill`, and `--synthetic-weights`; CPU adapter apply/merge requires float compute (`f32`/`native`); `--merge-adapter --silk` materializes on CPU explicitly then loads merged weights into Silk.
+
+| Model | Mode | CPU | Silk (`--silk`) | Precision (CPU) | Precision (Silk) | Synthetic | Adapter/merge | Quantization | Flash-decode | KV-cache | Parity scope |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| smollm | (default) | OK | OK | f32, bf16, native | f32, bf16, native | OK (default/benchmark/profile) | OK (CPU requires f32/native) | int8 CPU/Silk; int4 Silk-only | on/off (+ kv-chunk with on) | on; --no-kv-cache reject | real+synthetic: greedy token parity CPU<->Silk (f32/bf16/native, INT8, flash off/on+kv-chunk) |
+| smollm | benchmark | OK | OK | f32, bf16, native | f32, bf16, native | OK (default/benchmark/profile) | OK (CPU requires f32/native) | int8 CPU/Silk; int4 Silk-only | on/off (+ kv-chunk with on) | on; --no-kv-cache reject | real+synthetic: finite/exit signal + config acceptance; no throughput parity |
+| smollm | ab | OK | reject | f32, bf16, fp16 | reject (not in SilkModes) | reject | reject | int8 CPU; int4 reject (requires --silk) | reject (requires --silk) | on; --no-kv-cache reject | CPU-only narrow-kernel microbenchmark; no Silk parity claim |
+| smollm | generate | OK | OK | f32, bf16, native | f32, bf16, native | reject | OK (CPU requires f32/native) | int8 CPU/Silk; int4 Silk-only | on/off (+ kv-chunk with on) | on; --no-kv-cache reject | real: greedy token parity CPU<->Silk (f32/bf16/native, INT8, flash off/on+kv-chunk) |
+| smollm | profile | OK | OK | f32, bf16, native | f32, bf16, native | OK (default/benchmark/profile) | OK (CPU requires f32/native) | int8 CPU/Silk; int4 Silk-only | on/off (+ kv-chunk with on) | on; --no-kv-cache reject | synthetic only: profile signal; real-weights profile rejected |
+| qwen | (default) | OK | OK | f32, native | f32, bf16, native | OK (default/benchmark/profile) | OK (CPU requires f32/native) | int8 CPU/Silk; int4 Silk-only | on/off (+ kv-chunk with on) | on; --no-kv-cache OK | real+synthetic: tools/plain prompt CPU<->Silk parity (KV on; flash off/on+kv-chunk) |
+| qwen | tools | OK | OK | f32, native | f32, bf16, native | reject | OK (CPU requires f32/native) | int8 CPU/Silk; int4 Silk-only | on/off (+ kv-chunk with on) | on; --no-kv-cache OK | real: tool-loop CPU<->Silk parity (KV on/off; flash off/on+kv-chunk) |
+| qwen | distill | OK | OK | f32, bf16, native | f32, bf16, native | reject | reject | int8 CPU/Silk; int4 Silk-only | on/off (+ kv-chunk with on) | on; --no-kv-cache reject | real: teacher/token/distill completion CPU<->Silk parity (f32/bf16/native) |
+| qwen | benchmark | OK | OK | f32, bf16, native | f32, bf16, native | OK (default/benchmark/profile) | OK (CPU requires f32/native) | int8 CPU/Silk; int4 Silk-only | on/off (+ kv-chunk with on) | on; --no-kv-cache reject | real+synthetic: finite/exit signal + config acceptance; no throughput parity |
+| qwen | profile | OK | OK | f32, native | f32, bf16, native | OK (default/benchmark/profile) | OK (CPU requires f32/native) | int8 CPU/Silk; int4 Silk-only | on/off (+ kv-chunk with on) | on; --no-kv-cache reject | real+synthetic: phase-summary/exit signal; no numeric parity |
+
 ### Python (PyTorch reference)
 
 ```bash
