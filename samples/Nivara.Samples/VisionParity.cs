@@ -9,8 +9,11 @@ internal static class VisionParity
     // Measured on the local OpenCL device (2026-12-19): MobileNetV2 3.385e-6, ResNet18 1.582e-5.
     // 2e-4 keeps >10x headroom over the worst observed summation-order residual.
     public const double F32MaxScaledResidual = 2e-4;
-    public const double Bf16MaxScaledResidual = 0.3;
-    public const double Fp16MaxScaledResidual = 0.3;
+    // Narrow bounds are weight-quantization-dominated (CPU reference consumes F32 weights).
+    // Measured 2026-12-19: BF16 0.2472 (ResNet18) / 0.0782 (MobileNetV2);
+    // FP16 0.0261 (ResNet18) / 0.0071 (MobileNetV2). ~2x headroom on each worst case.
+    public const double Bf16MaxScaledResidual = 0.5;
+    public const double Fp16MaxScaledResidual = 0.05;
 
     public readonly record struct Stats(double MaxAbs, double MaxRel, int ArgmaxMismatches, int Length);
 

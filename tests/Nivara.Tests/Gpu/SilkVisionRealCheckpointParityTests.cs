@@ -21,9 +21,11 @@ namespace Nivara.Tests.Gpu;
 /// </para>
 ///
 /// <para>
-/// Contract: scaled residual <c>max |silk - cpu| / (1 + |cpu|) &lt;= F32MaxScaledResidual</c>
-/// with identical argmax. The bound is a summation-order allowance for the 18/53-layer
-/// convolution stacks, not bit identity; tighten only with captured evidence.
+/// Contract: scaled residual <c>max |silk - cpu| / (1 + |cpu|) &lt;= tolerance</c> with identical
+/// argmax. F32 is a summation-order allowance for the 18/53-layer convolution stacks; BF16/FP16
+/// bounds additionally allow for F32→narrow weight rounding (CPU reference always consumes F32
+/// weights). All bounds are measured device evidence, not bit identity; tighten only with
+/// captured evidence.
 /// </para>
 /// </summary>
 [TestFixture]
@@ -91,20 +93,21 @@ public sealed class SilkVisionRealCheckpointParityTests
             Assert.That(float.IsFinite(values[i]), Is.True, $"{context}: non-finite logit at {i} ({values[i]}).");
     }
 
-    static void AssertParity(float[] silk, float[] cpu, string model, double tolerance)
+    static void AssertParity(float[] silk, float[] cpu, string model, double tolerance, string? label = null)
     {
-        Assert.That(silk.Length, Is.EqualTo(cpu.Length), $"{model}: logit count");
-        AssertFinite(cpu, $"{model} CPU");
-        AssertFinite(silk, $"{model} Silk");
+        string context = label ?? model;
+        Assert.That(silk.Length, Is.EqualTo(cpu.Length), $"{context}: logit count");
+        AssertFinite(cpu, $"{context} CPU");
+        AssertFinite(silk, $"{context} Silk");
 
         var stats = VisionParity.Compare(silk, cpu);
-        TestContext.Out.WriteLine($"{model}: checkpoint_sha256={Sha256Hex(Path.Combine(DataDir(model), "model.safetensors"))}");
-        TestContext.Out.WriteLine($"{model}: maxAbs={stats.MaxAbs:E3} maxRel={stats.MaxRel:E3} "
+        TestContext.Out.WriteLine($"{context}: checkpoint_sha256={Sha256Hex(Path.Combine(DataDir(model), "model.safetensors"))}");
+        TestContext.Out.WriteLine($"{context}: maxAbs={stats.MaxAbs:E3} maxRel={stats.MaxRel:E3} "
             + $"tol={tolerance:E3} cpuArgmax={VisionParity.ArgMax(cpu)} silkArgmax={VisionParity.ArgMax(silk)}");
 
         Assert.That(stats.MaxRel, Is.LessThanOrEqualTo(tolerance),
-            $"{model}: CPU↔Silk scaled residual {stats.MaxRel:E3} exceeds {tolerance:E3} (maxAbs={stats.MaxAbs:E3}).");
-        Assert.That(stats.ArgmaxMismatches, Is.Zero, $"{model}: CPU↔Silk argmax mismatch.");
+            $"{context}: CPU↔Silk scaled residual {stats.MaxRel:E3} exceeds {tolerance:E3} (maxAbs={stats.MaxAbs:E3}).");
+        Assert.That(stats.ArgmaxMismatches, Is.Zero, $"{context}: CPU↔Silk argmax mismatch.");
     }
 
     [Test]
@@ -137,5 +140,61 @@ public sealed class SilkVisionRealCheckpointParityTests
 
         Assert.That(cpu.Length, Is.EqualTo(1000), "resnet18: expected 1000 logits.");
         AssertParity(silkLogits, cpu, model, VisionParity.F32MaxScaledResidual);
+    }
+
+    [Test]
+    public void MobileNetV2_RealCheckpoint_Bf16Silk_LogitsParity()
+    {
+        RequireOpenCl();
+        string model = "mobilenet_v2";
+        var tensors = SafeTensorsLoader.Read<float>(RequireFile(Path.Combine(DataDir(model), "model.safetensors"), model));
+        var input = LoadInput();
+        var cpu = CpuLogits(MobileNetV2.LoadWeights(tensors), input);
+
+        using var runtime = new SilkRuntime();
+        using var runner = new SilkMobileNetV2GpuRunner(runtime, VisionTensorConversion.ToBFloat16(tensors));
+        AssertParity(runner.Forward(input), cpu, model, VisionParity.Bf16MaxScaledResidual, label: model + " bf16");
+    }
+
+    [Test]
+    public void MobileNetV2_RealCheckpoint_Fp16Silk_LogitsParity()
+    {
+        RequireOpenCl();
+        string model = "mobilenet_v2";
+        var tensors = SafeTensorsLoader.Read<float>(RequireFile(Path.Combine(DataDir(model), "model.safetensors"), model));
+        var input = LoadInput();
+        var cpu = CpuLogits(MobileNetV2.LoadWeights(tensors), input);
+
+        using var runtime = new SilkRuntime();
+        using var runner = new SilkMobileNetV2GpuRunner(runtime, VisionTensorConversion.ToHalf(tensors));
+        AssertParity(runner.Forward(input), cpu, model, VisionParity.Fp16MaxScaledResidual, label: model + " fp16");
+    }
+
+    [Test]
+    public void ResNet18_RealCheckpoint_Bf16Silk_LogitsParity()
+    {
+        RequireOpenCl();
+        string model = "resnet18";
+        var tensors = SafeTensorsLoader.Read<float>(RequireFile(Path.Combine(DataDir(model), "model.safetensors"), model));
+        var input = LoadInput();
+        var cpu = CpuLogits(ResNet18.LoadWeights(tensors), input);
+
+        using var runtime = new SilkRuntime();
+        using var runner = new SilkResNet18GpuRunner(runtime, VisionTensorConversion.ToBFloat16(tensors));
+        AssertParity(runner.Forward(input), cpu, model, VisionParity.Bf16MaxScaledResidual, label: model + " bf16");
+    }
+
+    [Test]
+    public void ResNet18_RealCheckpoint_Fp16Silk_LogitsParity()
+    {
+        RequireOpenCl();
+        string model = "resnet18";
+        var tensors = SafeTensorsLoader.Read<float>(RequireFile(Path.Combine(DataDir(model), "model.safetensors"), model));
+        var input = LoadInput();
+        var cpu = CpuLogits(ResNet18.LoadWeights(tensors), input);
+
+        using var runtime = new SilkRuntime();
+        using var runner = new SilkResNet18GpuRunner(runtime, VisionTensorConversion.ToHalf(tensors));
+        AssertParity(runner.Forward(input), cpu, model, VisionParity.Fp16MaxScaledResidual, label: model + " fp16");
     }
 }
