@@ -43,13 +43,16 @@ dotnet run --project samples/NivaraClassifier -- --command predict --load-onnx s
 
 # Compare Nivara vs ONNX Runtime on a few samples
 dotnet run --project samples/NivaraClassifier -- --command onnx-compare --load samples/data/classifier.model.json
+
+# CPU↔Silk numeric parity oracle (requires OpenCL device; deterministic, exits non-zero on mismatch)
+dotnet run -c Release --project samples/NivaraClassifier -- --command parity --silk --mode all
 ```
 
 ## CLI options
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--command`, `-c <cmd>` | `train` | Command: `train`, `predict`, `generate`, `benchmark`, `onnx-compare` |
+| `--command`, `-c <cmd>` | `train` | Command: `train`, `predict`, `generate`, `benchmark`, `parity`, `onnx-compare` |
 | `--data-path <path>` | `samples/data/sentiment_data.csv` | CSV data file (columns: text, label) |
 | `--save <path>` | - | Save trained model + tokenizer |
 | `--load <path>` | - | Load trained model + tokenizer |
@@ -64,8 +67,8 @@ dotnet run --project samples/NivaraClassifier -- --command onnx-compare --load s
 | `--num-samples <int>` | 1000 | Samples to generate |
 | `--lr <float>` | 0.001 | Learning rate |
 | `--seed <int>` | 42 | RNG seed |
-| `--mode <linear\|conv>` | `linear` | Model: `linear` = Embedding → MeanPool → MLP, `conv` = Embedding → Conv1d (kernels 3,5,7) → Concat → MLP |
-| `--silk` | - | Silk/OpenCL path: linear and conv training (device backward + fused Adam) + prediction. Explicit `--silk` fails loudly if no OpenCL device is available (no silent CPU fallback). |
+| `--mode <linear\|conv\|token\|all>` | `linear` (`all` for parity) | Model: `linear` = Embedding → MeanPool → MLP, `conv` = TextCNN (kernels 3,5,7), `token` = per-token classifier. `all` runs linear+conv+token (parity command). |
+| `--silk` | - | Silk/OpenCL path: linear/conv training (device backward + fused Adam), prediction, and `parity` numeric oracle. Explicit `--silk` fails loudly if no OpenCL device is available (no silent CPU fallback). |
 | `--auto-silk` | on | Auto-select Silk when beneficial (conv: always if device available; linear: only at batch >= 128). When auto-selected and Silk is unavailable, falls back to CPU. Use `--no-auto-silk` to disable. |
 | `--help`, `-h` | — | Show CLI help |
 
@@ -79,6 +82,16 @@ Trains the model on the CSV at `--data-path`. Prints epoch loss, batch timing, a
 
 ### Prediction (`--command predict`)
 Interactive REPL: type sentences, get predicted sentiment. Requires a trained model via `--load`.
+
+### Parity (`--command parity`)
+
+Deterministic CPU↔Silk numeric parity oracle (not a demo smoke). Requires `--silk` and an OpenCL device. Generates seeded weights/inputs, runs the CPU AutoDiff reference and the Silk classifier on identical weights, and compares logits (max absolute diff) and argmax predictions. Exits non-zero on mismatch or when Silk/OpenCL is unavailable (no CPU fallback).
+
+```bash
+dotnet run -c Release --project samples/NivaraClassifier -- --command parity --silk --mode all
+```
+
+Supported surface (explicit, #1859): GPU text classifiers (`GpuTextLinearClassifier`, `GpuTextConvClassifier`, `GpuTokenClassifier`) are **F32** (float32) for GPU compute/storage/training/inference. CPU reference models are generic `IFloatingPointIeee754<T>` and run as `float` for this parity contract. **Quantization** (int8/int4): N/A by design (no classifier quantization format/path/kernels). **Native weight format**: N/A as a separate binary format (classifiers use `SetWeights` / `SetWeightsCpuLayout` arrays; no safetensors/native classifier weight artifact). Narrow (BF16/FP16) GPU kernels are not implemented; parity is claimed for the supported F32 path.
 
 ### Benchmark (`--command benchmark`)
 
