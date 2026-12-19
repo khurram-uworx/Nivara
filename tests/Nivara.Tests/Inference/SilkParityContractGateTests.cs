@@ -463,11 +463,7 @@ public class SilkParityContractGateTests
         foreach (var token in new[]
         {
             "\"--silk\"",
-            "\"--auto-silk\"",
-            "\"--no-auto-silk\"",
             "Silk/OpenCL unavailable: {ex.Message}",
-            "auto-silk falling back to CPU trainer.",
-            "auto-silk falling back to CPU model.",
         })
         {
             Assert.That(program, Does.Contain(token),
@@ -477,10 +473,7 @@ public class SilkParityContractGateTests
         foreach (var token in new[]
         {
             "--silk",
-            "--auto-silk",
-            "--no-auto-silk",
             "Explicit `--silk` fails loudly",
-            "When auto-selected and Silk is unavailable, falls back to CPU.",
         })
         {
             Assert.That(readme, Does.Contain(token),
@@ -488,8 +481,14 @@ public class SilkParityContractGateTests
         }
 
         Assert.That(program, Does.Contain("--silk"), "NivaraClassifier help missing --silk.");
-        Assert.That(program, Does.Contain("--auto-silk"), "NivaraClassifier help missing --auto-silk.");
-        Assert.That(program, Does.Contain("--no-auto-silk"), "NivaraClassifier help missing --no-auto-silk.");
+
+        foreach (var token in new[] { "--auto-silk", "--no-auto-silk" })
+        {
+            Assert.That(program, Does.Not.Contain(token),
+                $"NivaraClassifier Program.cs must not contain removed flag '{token}'.");
+            Assert.That(readme, Does.Not.Contain(token),
+                $"NivaraClassifier README must not contain removed flag '{token}'.");
+        }
     }
 
     [Test]

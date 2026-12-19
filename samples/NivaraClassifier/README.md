@@ -73,7 +73,7 @@ dotnet run -c Release --project samples/NivaraClassifier -- --command parity --s
 | `--quantization <mode>` | `none` | Quantization: `none`, `int8-block32`. INT8 is weight-bundle quantized storage (dequantize-on-load); true INT8 compute kernels not implemented. |
 | `--json` | - | Machine-readable JSON output (parity command) |
 | `--mode <linear\|conv\|token\|all>` | `linear` (`all` for parity) | Model: `linear` = Embedding → MeanPool → MLP, `conv` = TextCNN (kernels 3,5,7), `token` = per-token classifier. `all` runs linear+conv+token (parity command). |
-| `--silk` | - | Silk/OpenCL path: linear/conv training (device backward + fused Adam), prediction, and `parity` numeric oracle. CPU is the default; explicit `--silk` fails loudly if no OpenCL device is available (no silent CPU fallback). |
+| `--silk` | - | Silk/OpenCL path: linear/conv training (device backward + fused Adam), prediction, and `parity` numeric oracle. CPU is the default; Explicit `--silk` fails loudly if no OpenCL device is available (no silent CPU fallback). |
 | `--help`, `-h` | — | Show CLI help |
 
 ## Modes of use
