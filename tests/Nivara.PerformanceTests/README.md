@@ -976,59 +976,59 @@ Agent workflow (compare release A → B):
 
 ## Results
 
-*Recorded 2026-12-12 - Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0 (Release). Medians of 3 child processes (`--runs 3`). Source: `release/v1.5.7/nivara-perf.json`.*
+*Recorded 2026-12-20 - Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0 (Release). Medians of 3 child processes (`--runs 3`). Source: `release/v1.5.8/nivara-perf.json`.*
 | Scenario | Prev | Current | Δ% | B/op | gen0/op |
 |---|---|---|---|---|---|
-| ColumnAdd 1M x float | 1,351 | 1,500 | +11.0% | 4,000,200 | 0.24 |
-| ColumnSigmoid 1M x float | 922 | 1,076 | +16.7% | 0 | 0.00 |
-| Span chain 1M x 3 ops (raw) | 1,033 | 1,021 | -1.2% | 0 | 0.00 |
-| Column chain 1M x 3 ops (wrapper) | 360 | 343 | -4.8% | 12,000,440 | 0.34 |
-| Fused chain 1M x (Salary\*1.1)+1000-Tax | 296 | 260 | -12.2% | 16,005,616 | 0.34 |
-| Fused chain chunked 1M x 64k rows | 293 | 250 | -14.5% | 16,005,616 | 0.34 |
-| Fused single-op TP 1M x (Salary\*1.1) | 734 | 743 | +1.2% | 8,003,106 | 0.24 |
-| Column mul-scalar 1M (wrapper) | 577 | 672 | +16.4% | 8,000,280 | 0.22 |
-| Linear forward [32x256] -> [32x256] | 469 | 495 | +5.5% | 68,019 | 0.00 |
-| Linear forward+backward [32x256] | 144 | 135 | -6.1% | 929,012 | 0.10 |
-| TransformerBlock forward [32x64, 4 heads] | 293 | 265 | -9.4% | 184,825 | 0.00 |
-| Attn per-seq forward [B16 L128 D64 H4] | 100 | 91 | -9.2% | 2,128,003 | 0.17 |
-| Attn batched forward [B16 L128 D64 H4] | 411 | 411 | +0.1% | 528,873 | 0.00 |
-| Attn per-seq fwd+bwd [B16 L128 D64 H4] | 14 | 29 | +107.0% | 8,988,531 | 0.58 |
-| Attn batched fwd+bwd [B16 L128 D64 H4] | 90 | 126 | +40.0% | 8,925,249 | 0.25 |
-| RowScore per-row copy+dot [10k x 128] | 87 | 165 | +89.5% | 2 | 0.00 |
-| Frame RowDot [10k x 128] | 211 | 482 | +128.5% | 51,714 | 0.05 |
-| Frame Slice [10k x 128] | 8,006 | 21,882 | +173.3% | 98,368 | 0.01 |
-| RowDot kernel raw [10k x 128] | 599 | 1,304 | +117.7% | 1 | 0.00 |
-| RowCosineSimilarity kernel raw [10k x 128] | 238 | 453 | +90.1% | 1 | 0.00 |
-| RollingSum null-free 1M x int (w10) | 333 | 645 | +93.8% | 5,000,145 | 0.12 |
-| RollingSum nulls 1M x int (w10) | 56 | 100 | +78.5% | 22,000,241 | 0.24 |
-| RankKernel RowNumber 100k x int | 18 | 35 | +92.4% | 1,700,321 | 0.00 |
-| GroupBy 1M rows x 1000 keys (typed) | 13 | 34 | +163.0% | 8,906,942 | 0.70 |
-| GroupBy 1M rows x 100 string keys (typed) | 15 | 25 | +68.2% | 69,188,492 | 5.50 |
-| PartitionedWindow RollingSum 1M x 100 parts | 10 | 18 | +83.2% | 92,218,186 | 6.65 |
-| Row.Where nullable-element GetValue 100k | 52 | 98 | +88.9% | 9,336,034 | 0.55 |
+| ColumnAdd 1M x float | 1,500 | 1,453 | -3.1% | 4,000,200 | 0.24 |
+| ColumnSigmoid 1M x float | 1,076 | 1,022 | -5.0% | 0 | 0.00 |
+| Span chain 1M x 3 ops (raw) | 1,021 | 937 | -8.2% | 0 | 0.00 |
+| Column chain 1M x 3 ops (wrapper) | 343 | 312 | -9.0% | 12,000,440 | 0.34 |
+| Fused chain 1M x (Salary\*1.1)+1000-Tax | 260 | 280 | +7.6% | 16,005,616 | 0.34 |
+| Fused chain chunked 1M x 64k rows | 250 | 232 | -7.2% | 16,005,616 | 0.34 |
+| Fused single-op TP 1M x (Salary\*1.1) | 743 | 669 | -10.0% | 8,003,106 | 0.24 |
+| Column mul-scalar 1M (wrapper) | 672 | 639 | -4.9% | 8,000,280 | 0.22 |
+| Linear forward [32x256] -> [32x256] | 495 | 411 | -17.0% | 68,021 | 0.00 |
+| Linear forward+backward [32x256] | 135 | 128 | -5.4% | 929,132 | 0.10 |
+| TransformerBlock forward [32x64, 4 heads] | 265 | 250 | -5.7% | 184,825 | 0.00 |
+| Attn per-seq forward [B16 L128 D64 H4] | 91 | 81 | -10.6% | 2,128,003 | 0.17 |
+| Attn batched forward [B16 L128 D64 H4] | 411 | 408 | -0.8% | 528,794 | 0.00 |
+| Attn per-seq fwd+bwd [B16 L128 D64 H4] | 29 | 25 | -14.0% | 8,988,398 | 0.58 |
+| Attn batched fwd+bwd [B16 L128 D64 H4] | 126 | 125 | -1.1% | 8,925,337 | 0.25 |
+| RowScore per-row copy+dot [10k x 128] | 165 | 145 | -11.8% | 2 | 0.00 |
+| Frame RowDot [10k x 128] | 482 | 390 | -19.0% | 51,714 | 0.05 |
+| Frame Slice [10k x 128] | 21,882 | 20,928 | -4.4% | 98,368 | 0.01 |
+| RowDot kernel raw [10k x 128] | 1,304 | 1,219 | -6.5% | 1 | 0.00 |
+| RowCosineSimilarity kernel raw [10k x 128] | 453 | 428 | -5.6% | 1 | 0.00 |
+| RollingSum null-free 1M x int (w10) | 645 | 565 | -12.4% | 5,000,145 | 0.04 |
+| RollingSum nulls 1M x int (w10) | 100 | 91 | -8.9% | 22,000,241 | 0.22 |
+| RankKernel RowNumber 100k x int | 35 | 30 | -15.4% | 1,700,644 | 0.04 |
+| GroupBy 1M rows x 1000 keys (typed) | 34 | 29 | -13.7% | 8,906,938 | 0.70 |
+| GroupBy 1M rows x 100 string keys (typed) | 25 | 24 | -4.9% | 69,188,496 | 5.50 |
+| PartitionedWindow RollingSum 1M x 100 parts | 18 | 17 | -6.5% | 92,217,804 | 6.70 |
+| Row.Where nullable-element GetValue 100k | 98 | 99 | +0.7% | 9,336,034 | 0.55 |
 | Streaming cancel mid-stream 200k x 10k chunk | 5,365 | 2,899 | -46.0% | 5,722 | 0.00 |
-| AutoDiff Pow(2.5) fwd+bwd 1M x float | 39 | 98 | +151.6% | 8,001,866 | 0.00 |
-| AutoDiff Pow(2.5) scalar baseline 1M x float | 15 | 39 | +162.9% | 2 | 0.00 |
-| AutoDiff RMSNorm fwd+bwd 1M x float | 305 | 627 | +105.4% | 8,002,186 | 0.10 |
-| AutoDiff RMSNorm scalar baseline 1M x float | 385 | 784 | +103.7% | 2 | 0.00 |
-| Qwen LM head matmul [1x896 @ 151936x896] | 25 | 37 | +48.7% | 5 | 0.00 |
-| Qwen FFN gate/up/down x3 | 262 | 549 | +109.4% | 1 | 0.00 |
-| Qwen attn Q/K/V/O proj | 3,019 | 6,385 | +111.5% | 1 | 0.00 |
-| Qwen Linear fwd [1x896 -> 2688] | 2,227 | 4,476 | +101.0% | 22,377 | 0.00 |
-| Qwen LM head fwd [1x896 -> 151936] | 22 | 45 | +104.3% | 608,165 | 0.00 |
-| Qwen decode-attn fwd [1x896 @ kvLen=64] | 2,824 | 4,849 | +71.7% | 25,161 | 0.03 |
-| Qwen decode-attn fwd [1x896 @ kvLen=128] | 1,847 | 3,559 | +92.7% | 25,161 | 0.00 |
-| Qwen decode-attn fwd [1x896 @ kvLen=256] | 820 | 4,734 | +477.3% | 25,162 | 0.00 |
-| Qwen prefill seed [8 tok] | 1 | 2 | +89.3% | 860,503 | 0.17 |
-| Qwen prefill seed [16 tok] | 0.7 | 1 | +85.5% | 860,503 | 0.00 |
-| Qwen prefill seed [64 tok] | 0.4 | 0.8 | +98.5% | 958,900 | 0.00 |
-| Qwen prefill seed [256 tok] | 0.4 | 0.5 | +32.6% | 2,452,960 | 0.17 |
-| Qwen full fwd [64 tok] | 0.2 | 0.4 | +113.3% | 233,930,779 | 0.50 |
-| Qwen full fwd [256 tok] | 0.2 | 0.3 | +28.4% | 1,313,424,856 | 0.67 |
-| AutoDiff RMSNormModule fwd+bwd 1M x float | 76 | 118 | +54.8% | 29,428,266 | 0.40 |
-| Qwen decode block [1x896 @ kvLen=64] | 217 | 460 | +112.0% | 1 | 0.00 |
-| Qwen decode fwd [1 step] | 7 | 12 | +76.2% | 608,023 | 0.00 |
-| Streaming cancel mid-stream 200k rows x 10k chunk | 3,621 | 6,727 | +85.8% | 5,722 | 0.00 |
+| AutoDiff Pow(2.5) fwd+bwd 1M x float | 98 | 88 | -10.3% | 8,001,866 | 0.00 |
+| AutoDiff Pow(2.5) scalar baseline 1M x float | 39 | 36 | -6.4% | 2 | 0.00 |
+| AutoDiff RMSNorm fwd+bwd 1M x float | 627 | 514 | -18.0% | 8,002,186 | 0.10 |
+| AutoDiff RMSNorm scalar baseline 1M x float | 784 | 761 | -3.0% | 2 | 0.00 |
+| Qwen LM head matmul [1x896 @ 151936x896] | 37 | 40 | +7.8% | 5 | 0.00 |
+| Qwen FFN gate/up/down x3 | 549 | 504 | -8.2% | 1 | 0.00 |
+| Qwen attn Q/K/V/O proj | 6,385 | 5,962 | -6.6% | 1 | 0.00 |
+| Qwen Linear fwd [1x896 -> 2688] | 4,476 | 4,585 | +2.4% | 22,377 | 0.00 |
+| Qwen LM head fwd [1x896 -> 151936] | 45 | 45 | +0.7% | 608,165 | 0.00 |
+| Qwen decode-attn fwd [1x896 @ kvLen=64] | 4,849 | 5,016 | +3.5% | 25,161 | 0.03 |
+| Qwen decode-attn fwd [1x896 @ kvLen=128] | 3,559 | 4,776 | +34.2% | 25,161 | 0.00 |
+| Qwen decode-attn fwd [1x896 @ kvLen=256] | 4,734 | 4,500 | -4.9% | 25,162 | 0.00 |
+| Qwen prefill seed [8 tok] | 2 | 2 | -7.9% | 860,503 | 0.00 |
+| Qwen prefill seed [16 tok] | 1 | 1 | +25.5% | 860,503 | 0.00 |
+| Qwen prefill seed [64 tok] | 0.8 | 0.8 | -0.6% | 958,849 | 0.00 |
+| Qwen prefill seed [256 tok] | 0.5 | 0.5 | -7.3% | 2,454,288 | 0.17 |
+| Qwen full fwd [64 tok] | 0.4 | 0.4 | -1.3% | 233,931,541 | 0.33 |
+| Qwen full fwd [256 tok] | 0.3 | 0.3 | -15.5% | 1,312,553,499 | 0.50 |
+| AutoDiff RMSNormModule fwd+bwd 1M x float | 118 | 132 | +11.9% | 29,428,266 | 0.40 |
+| Qwen decode block [1x896 @ kvLen=64] | 460 | 435 | -5.5% | 1 | 0.00 |
+| Qwen decode fwd [1 step] | 12 | 12 | +0.1% | 608,023 | 0.00 |
+| Streaming cancel mid-stream 200k rows x 10k chunk | 6,727 | 6,289 | -6.5% | 5,731 | 0.00 |
 ### Notes
 
 - **Qwen decode rows added 2026-09-07 with P0-2 (single-row GEMV fast path).** Prev holds

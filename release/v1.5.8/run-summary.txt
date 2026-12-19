@@ -1,0 +1,25 @@
+Nivara benchmark composed summary
+schema=nivara.benchmark-compose/v1
+target=1.5.8
+created_utc=2026-12-19T19:21:13.415066+00:00
+host=Thinkpad
+from=C:\Users\khurram\AppData\Local\Temp\opencode\nivara-v158-compose-src
+baseline=E:\khurram-uworx\Nivara\release\v1.5.7
+required_legs=core,incident
+allow_missing=
+require_fresh=
+manifest=E:\khurram-uworx\Nivara\release\v1.5.8\benchmark-manifest.json
+
+leg=core class=required result=FRESH source=C:\Users\khurram\AppData\Local\Temp\opencode\nivara-v158-compose-src
+leg=incident class=required result=FRESH source=C:\Users\khurram\AppData\Local\Temp\opencode\nivara-v158-compose-src
+leg=incident-1m-nivara class=waivable result=FRESH source=C:\Users\khurram\AppData\Local\Temp\opencode\nivara-v158-compose-src
+leg=incident-1m-polars class=waivable result=FRESH source=C:\Users\khurram\AppData\Local\Temp\opencode\nivara-v158-compose-src
+leg=inference-cpu class=waivable result=FRESH source=C:\Users\khurram\AppData\Local\Temp\opencode\nivara-v158-compose-src
+leg=inference-silk class=waivable result=CARRIED source=E:\khurram-uworx\Nivara\release\v1.5.7 source_status=PASS_COMPOSED
+leg=inference-blas class=waivable result=CARRIED source=E:\khurram-uworx\Nivara\release\v1.5.7 source_status=PASS_COMPOSED
+leg=pytorch-refs class=waivable result=FRESH source=C:\Users\khurram\AppData\Local\Temp\opencode\nivara-v158-compose-src
+leg=finetuning class=waivable result=FRESH source=C:\Users\khurram\AppData\Local\Temp\opencode\nivara-v158-compose-src
+leg=embeddinggemma2 class=waivable result=FRESH source=C:\Users\khurram\AppData\Local\Temp\opencode\nivara-v158-compose-src
+
+totals: fresh=8 carried=2 missing=0 waived_missing=0
+overall=PASS_COMPOSED

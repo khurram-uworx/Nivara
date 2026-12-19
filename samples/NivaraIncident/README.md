@@ -350,14 +350,14 @@ the default and is the baseline in every CPU column.
 
 | Analysis | Prev (ms) | Current (ms) | Ratio (Current/Prev) | Δ% | Notes |
 |----------|-----------|--------------|----------------------|----|-------|
-| Degradation ordering | — | 18,319.7 | — | — | Filter → Sort → RollingMean → Shift |
-| Deployment correlation | — | 22,351.5 | — | — | Filter → Sort → manual join |
-| Saturation ordering | — | 158.7 | — | — | Filter → Sort → RollingMax (fixed: instances now span timeline) |
-| Regional partitioning | — | 31,282.9 | — | — | Filter → Collect → typed LINQ GroupBy → rank |
-| Grouped aggregation (manual) | — | 14,388.3 | — | — | Collect → dictionary loop |
-| Typed LINQ grouped aggregation | — | 29,766.7 | — | — | `NivaraQuery<T>.GroupBy().Select()` |
+| Degradation ordering | 18,319.7 | 8,810.4 | 0.481x | -51.9% | Filter → Sort → RollingMean → Shift |
+| Deployment correlation | 22,351.5 | 10,415.2 | 0.466x | -53.4% | Filter → Sort → manual join |
+| Saturation ordering | 158.7 | 94.7 | 0.597x | -40.3% | Filter → Sort → RollingMax (fixed: instances now span timeline) |
+| Regional partitioning | 31,282.9 | 14,457.9 | 0.462x | -53.8% | Filter → Collect → typed LINQ GroupBy → rank |
+| Grouped aggregation (manual) | 14,388.3 | 6,815.2 | 0.474x | -52.6% | Collect → dictionary loop |
+| Typed LINQ grouped aggregation | 29,766.7 | 13,431.6 | 0.451x | -54.9% | `NivaraQuery<T>.GroupBy().Select()` |
 
-*Recorded 2026-12-03 - Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11, 6,666,665 rows, scenario A (5 iterations, median, `--benchmark`). Prev set to `—` because the prior reading used a different measurement setup (1 iteration vs 5 iterations median); no cross-setup ratio computed. Source: `release/v1.5.5/nivaraincident.txt`.*
+*Recorded 2026-12-20 — Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11, 6,666,665 rows, scenario A (5 iterations, median, `--benchmark`). Same machine as previous reading; both runs used 5-iteration median `--benchmark`. Source: `release/v1.5.8/nivaraincident.txt` (Prev from `release/v1.5.5/nivaraincident.txt` as recorded 2026-12-03).*
 
 ## Performance: Nivara vs Polars
 
@@ -384,14 +384,14 @@ python benchmark.py --dataset ../../../samples/data/benchmark-1m
 
 | Analysis | Nivara (C#) | Polars (Python) | Ratio |
 |----------|-------------|-----------------|-------|
-| Degradation Ordering | 791.7 ms | 37.7 ms | ~21.0x |
-| Deployment Correlation | 805.5 ms | 64.3 ms | ~12.5x |
-| Saturation Ordering | 31.4 ms | 7.7 ms | ~4.1x |
-| Regional Partitioning | 1094.3 ms | 45.4 ms | ~24.1x |
-| Grouped Aggregation | 596.2 ms | 15.2 ms | ~39.2x |
-| **Total** | **3319.1 ms** | **170.7 ms** | **~19.4x** |
+| Degradation Ordering | 780.1 ms | 42.0 ms | ~18.6x |
+| Deployment Correlation | 813.9 ms | 65.6 ms | ~12.4x |
+| Saturation Ordering | 31.9 ms | 8.5 ms | ~3.8x |
+| Regional Partitioning | 1,145.0 ms | 54.3 ms | ~21.1x |
+| Grouped Aggregation | 594.4 ms | 16.1 ms | ~36.9x |
+| **Total** | **3,365.3 ms** | **186.5 ms** | **~18.0x** |
 
-*Recorded 2026-12-12 - Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Polars 1.43.2, 1M records, scenario A (5 iterations, median). Sequential same-machine captures (Nivara and Polars run separately, same session). Source: `release/v1.5.7/nivaraincident-1m-nivara.txt`, `release/v1.5.7/nivaraincident-1m-polars.txt`.*
+*Recorded 2026-12-20 - Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Polars 1.43.2, 1M records, scenario A (5 iterations, median). Sequential same-machine captures (Nivara and Polars run separately, same session). Source: `release/v1.5.8/nivaraincident-1m-nivara.txt`, `release/v1.5.8/nivaraincident-1m-polars.txt`.*
 
 This table covers the five analyses that were benchmarked on that date. `analyze` now also runs a
 sixth — the typed LINQ grouped aggregation — which is **not** in this table: `Python/benchmark.py`

@@ -1,0 +1,55 @@
+=== [inference-silk] ===
+=== Nivara HuggingFace Inference ===
+
+Loading weights (f32) from model.safetensors...
+  SafeTensors parse (F32): 121 ms (104 tensors)
+
+=== MiniLM Silk Benchmark (F32) ===
+Device: Intel(R) Graphics | OpenCL driver 32.0.101.8991 | Intel(R) Corporation
+
+Model build: 898 ms
+Parameters: 22,713,728
+Weights: 86.6 MB (F32)
+
+Input text length: 25 words
+Input tokens: 128
+
+Pooled CLS path (ForwardClsPooled, downloads batch*hiddenDim):
+Warmup (1 passes)...
+Benchmarking (3 passes)...
+  Average: 19.0 ms
+  Min:     18 ms
+  Max:     20 ms
+
+Full hidden path (Forward, downloads batch*seqLen*hiddenDim):
+Warmup (1 passes)...
+Benchmarking (3 passes)...
+  Average: 18.7 ms
+  Min:     18 ms
+  Max:     19 ms
+
+Last pass CLS embedding L2 norm: 1.000000 (raw 7.176109)
+
+rc1=0
+=== Nivara HuggingFace Inference ===
+
+Loading weights (f32) from model.safetensors...
+  SafeTensors parse (F32): 416 ms (105 tensors)
+
+=== DistilBERT Silk Benchmark (F32) ===
+Device: Intel(R) Graphics | OpenCL driver 32.0.101.8991 | Intel(R) Corporation
+Model build: 864 ms
+Parameters: 66,985,530
+Weights: 255.5 MB (F32)
+
+Input text length: 25 words
+Input tokens: 128
+
+Warmup (3 passes)...
+Benchmarking (10 passes)...
+  Average: 38.2 ms
+  Min:     37 ms
+  Max:     40 ms
+
+rc2=0
+SKIPPED distilbert_sst: model weights not present on this machine (samples\data\distilbert_sst\model.safetensors missing); env blocker, not code regression.

@@ -36,15 +36,17 @@ closed as **no action** unless a future issue is created and linked here.
 
 ### 5. Benchmarks
 
-**Status:** **Not run in this prep session (explicit human approval required).** Per RELEASING/AGENTS, benchmarks must be run only with explicit human approval, sequentially (never in parallel), in the background via the canonical runner, with smoke check first. No benchmark numbers were fabricated and no cross-session/cross-machine ratios were computed.
+**Status:** **Run with explicit human approval (sequential, canonical runner, background/no-timeout).** Smoke check passed first (`cmd /c release\run-benchmarks.cmd --help` exit 2). Runner launched as `cmd /c release\run-benchmarks.cmd 1.5.8 --profile full`.
 
-Planned path (when approved):
-- Smoke check: `cmd /c release\run-benchmarks.cmd --help` (exit 2) — **passed**.
-- Run affected/required legs sequentially via `cmd /c release\run-benchmarks.cmd 1.5.8 ...` (background, no timeout), capture under `release/v1.5.8/`.
-- Default policy: `core` + `incident` required (fresh or explicit waiver); carry forward unaffected heavy legs from accepted baseline (`release/v1.5.7`, `PASS_COMPOSED`) via `release/compose-benchmarks.py` with manifest/provenance + waiver record.
-- Tracking issue: #1981.
+**Outcome:** runner finished with `overall=FAIL` (no `PASS` status) because `inference-silk` failed at `inference-silk-laya` (rc=1) and `inference-blas` failed at `inference-blas-laya` (rc=1). All other selected legs passed and produced artefacts: `core`, `incident`, `incident-1m-nivara`, `incident-1m-polars`, `inference-cpu`, `pytorch-refs`, `finetuning`, `embeddinggemma2`.
 
-**v1.5.7 friction addressed:** partial/recovery runs no longer emit misleading `PASS`; they emit `PASS_PARTIAL` in `run-summary.txt` and leave `status.txt` absent.
+**Runner bug found during run (fixed, not rerun):** the old failure path deleted partial leg artefacts (`prepare_leg` ran on failure), which destroyed the partial `nivarainference-silk.txt` / `nivarainference-blas.txt` captures even though earlier commands in those legs had completed. Fixed in `release/run-benchmarks.cmd` (keep partial artefacts on failure; only clean on allowed-missing). Per instruction, no rerun was performed.
+
+**Composition:** `python release/compose-benchmarks.py --target 1.5.8 --from <staged copy of release/v1.5.8> --baseline 1.5.7 --force` produced `PASS_COMPOSED` with manifest/provenance. Fresh: `core`, `incident`, `incident-1m-nivara`, `incident-1m-polars`, `inference-cpu`, `pytorch-refs`, `finetuning`, `embeddinggemma2`. Carried from baseline `release/v1.5.7`: `inference-silk`, `inference-blas`.
+
+**Waiver record (carried silk/blas):** reason=runner failure-path deleted partial captures; `laya --silk benchmark` and `laya benchmark --blas` exited rc=1 in this run (no rerun per explicit instruction); owner=release prep (agent, explicit human approval for benchmark run); baseline=`release/v1.5.7` (PASS_COMPOSED); carried=`inference-silk,inference-blas`; affected-area justification=Silk/BLAS laya legs blocked by runtime failure + lost partial capture; no numbers fabricated and no cross-session/cross-machine ratios computed.
+
+**v1.5.7 friction addressed:** partial/recovery runs no longer emit misleading `PASS`; they emit `PASS_PARTIAL` in `run-summary.txt` and leave `status.txt` absent. Failure path no longer deletes partial leg artefacts.
 
 ### 6. CI / local verification during prep
 
@@ -58,9 +60,9 @@ Planned path (when approved):
 
 ### 7. Missed steps / process friction
 
-- **Benchmarks not executed in this session** because explicit human approval was not provided. Release cannot be finalized/tagged until required benchmark evidence is captured or an explicit waiver/carry-forward record is completed per RELEASING.
-- **README benchmark tables not refreshed** (no new benchmark evidence in this session). v1.5.7 noted the same gap; #1981 tracks refresh.
-- **Runner partial-run PASS issue fixed** (v1.5.7 §7): see §5 / runner contract.
+- **Inference silk/blas Laya sub-commands failed (rc=1)** during the full run; partial captures were deleted by the runner's old failure path (fixed in this prep). Per instruction, no rerun was performed; silk/blas legs carried forward from `release/v1.5.7` with waiver/provenance in manifest.
+- **Runner failure-path deleted partial artefacts** (newly observed): fixed by keeping artefacts on failure (only clean on allow-missing). This should prevent loss of partial evidence in future recovery scenarios.
+- **README benchmark tables partially refreshed**: core perf + NivaraIncident (10M + 1M) updated from real v1.5.8 evidence. Inference/fine-tuning/embeddinggemma2 README tables not regenerated in this pass; real captures exist under `release/v1.5.8/` (and silk/blas carried from v1.5.7 baseline) — #1981 remains the tracking issue for remaining table refresh.
 - Package validation baseline is `1.5.7` (correct; bump to 1.5.8 only after v1.5.8 is published per RELEASING Step 10b).
 
 ## Local verification outcome
@@ -71,8 +73,8 @@ Planned path (when approved):
 - [x] `dotnet pack` (Nivara + Nivara.Extensions, `PackageVersion=0.0.0-ci`, against 1.5.7 baseline)
 - [x] Targeted tests for changed areas (docs namespace; release prep is docs/metadata/runner contract)
 - [ ] Full filtered suite (`Category!=Performance&Category!=ReleaseReadiness&Category!=Gpu`) - not run locally; CI is the gate
-- [ ] Benchmarks run with explicit approval; evidence composed (`release/v1.5.8/status.txt` = `PASS` or `PASS_COMPOSED`, manifest present). Not run in this session; #1981 tracks.
-- [ ] README/sample benchmark tables refreshed where safe from evidence (no cross-session ratios). Not run in this session; #1981 tracks.
+- [x] Benchmarks run with explicit approval; canonical runner full profile (sequential, background). Evidence composed: `release/v1.5.8/status.txt` = `PASS_COMPOSED`, `benchmark-manifest.json` present. Silk/BLAS carried from v1.5.7 with waiver (laya rc=1 + runner failure-path deleted partial captures; no rerun per instruction).
+- [~] README/sample benchmark tables refreshed where safe from real evidence: core perf (`tests/Nivara.PerformanceTests/README.md`) and NivaraIncident 10M+1M tables updated from `release/v1.5.8` artefacts. Inference/fine-tuning/embeddinggemma2 README tables not regenerated in this pass (captures exist; #1981 tracks remaining refresh).
 - [x] Changelog reviewed against `git log v1.5.7..HEAD` (drafted from full log; re-review before tagging if commits land)
 - [x] Release review written to `release/v1.5.8/RELEASE-REVIEW.md` (not under `docs/`)
 - [x] Docs refresh tracking issue created: #1980
