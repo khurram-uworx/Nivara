@@ -73,8 +73,7 @@ dotnet run -c Release --project samples/NivaraClassifier -- --command parity --s
 | `--quantization <mode>` | `none` | Quantization: `none`, `int8-block32`. INT8 is weight-bundle quantized storage (dequantize-on-load); true INT8 compute kernels not implemented. |
 | `--json` | - | Machine-readable JSON output (parity command) |
 | `--mode <linear\|conv\|token\|all>` | `linear` (`all` for parity) | Model: `linear` = Embedding → MeanPool → MLP, `conv` = TextCNN (kernels 3,5,7), `token` = per-token classifier. `all` runs linear+conv+token (parity command). |
-| `--silk` | - | Silk/OpenCL path: linear/conv training (device backward + fused Adam), prediction, and `parity` numeric oracle. Explicit `--silk` fails loudly if no OpenCL device is available (no silent CPU fallback). |
-| `--auto-silk` | on | Auto-select Silk when beneficial (conv: always if device available; linear: only at batch >= 128). When auto-selected and Silk is unavailable, falls back to CPU. Use `--no-auto-silk` to disable. |
+| `--silk` | - | Silk/OpenCL path: linear/conv training (device backward + fused Adam), prediction, and `parity` numeric oracle. CPU is the default; explicit `--silk` fails loudly if no OpenCL device is available (no silent CPU fallback). |
 | `--help`, `-h` | — | Show CLI help |
 
 ## Modes of use
@@ -130,14 +129,14 @@ Silk/cput ratio (median): forward 4.78x / 3.51x / 2.34x / 0.59x; predict 4.92x /
 
 The run also prints an `=== End-to-end (full train + predict all) ===` block: total training time for `--epochs` epochs and total predict-all time, for CPU and (if `--silk`) Silk. This is the closest thing to an actual-use-case number; the per-batch table above is the micro-benchmark.
 
-#### Heuristic
+#### When Silk makes sense (measured, device-specific)
 
 - **Do not enable Silk for `linear` at batch < 128.** At batch 1-32 every measured forward/predict is 2-5x slower than CPU, and epoch times are within noise or worse. The per-call dispatch cost (~100 us) dwarfs the work.
 - **Silk becomes worth it for `linear` at batch >= 128**, where forward/predict finally beat CPU (0.59x / 0.76x) because the two device GEMMs amortise the dispatch. Epoch is still ~1.15x, so for training the win is marginal -- prefer CPU unless inference throughput at large batch is the goal.
 - **`conv` is a different story**: Silk beats CPU on every measured leg from batch 8 upward (forward 0.46x at batch 8, 0.23x at batch 32, 0.24x at batch 128; epoch 0.26x / 0.14x / 0.11x), because the device-side conv + fused Adam work dominates the dispatch cost. Enable Silk for `conv` whenever an OpenCL device is present.
 - **Short-lived processes**: `silk construct` costs ~0.2 s (dominated by the runtime's `BuildProgram`). A process that does a handful of inferences never recovers that; only enable Silk for long-running services or batch jobs.
-- **No OpenCL device**: the runtime constructor throws `InvalidOperationException`; the benchmark and the sample fall back to the CPU path and exit 0.
-- **Auto-silk**: by default (`--auto-silk`, on), the sample auto-selects Silk when the heuristic says it is beneficial: conv mode whenever an OpenCL device is available, linear mode only at batch >= 128. Use `--no-auto-silk` to force CPU unless `--silk` is given.
+- **No OpenCL device**: the runtime constructor throws `InvalidOperationException`. `--benchmark` falls back to the CPU path and exits 0; explicit `--silk` on train/predict/parity reports the error and exits 1 (no silent CPU fallback).
+- **Choosing Silk**: CPU is the default — opt in with `--silk`. The figures above are Intel Iris Xe iGPU measurements (device-specific); re-run `--benchmark [--silk]` on your hardware. As a rule of thumb, use the table: `conv` benefits from Silk at batch >= 8, `linear` inference starts to win around batch >= 128 (training is marginal), and short-lived processes do not recover the ~0.2 s `BuildProgram` cost.
 
 ## Architecture
 
