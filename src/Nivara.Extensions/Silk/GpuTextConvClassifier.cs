@@ -333,20 +333,24 @@ public sealed class GpuTextConvClassifier : IDisposable
     public void SaveWeights(string path, GpuTextClassifierPrecision precision = GpuTextClassifierPrecision.F32, GpuTextClassifierQuantization quantization = GpuTextClassifierQuantization.None)
     {
         ThrowIfDisposed();
-        if (quantization != GpuTextClassifierQuantization.None) throw new NotSupportedException("Quantized classifier bundle save is not implemented in this build slice yet.");
+        // Int8Block32 supported (weight-only quantized storage).
+        GpuTextClassifierWeightFormat.Tensor PackQ(string name, float[] values, int[] shape)
+            => quantization == GpuTextClassifierQuantization.Int8Block32
+                ? new(name, 100, shape, GpuTextClassifierWeightFormat.QuantizeInt8Block32(values))
+                : Pack(name, precision, values, shape);
         var tensors = new List<GpuTextClassifierWeightFormat.Tensor>
         {
-            Pack("embedding.weight", precision, embedding, [vocabSize, embeddingDim]),
-            Pack("conv1.weight", precision, conv1W, [64, embeddingDim * 3]),
-            Pack("conv1.bias", precision, conv1B, [64]),
-            Pack("conv2.weight", precision, conv2W, [64, embeddingDim * 5]),
-            Pack("conv2.bias", precision, conv2B, [64]),
-            Pack("conv3.weight", precision, conv3W, [64, embeddingDim * 7]),
-            Pack("conv3.bias", precision, conv3B, [64]),
-            Pack("fc1.weight", precision, fc1W, [convHidden, hiddenDim]),
-            Pack("fc1.bias", precision, fc1B, [hiddenDim]),
-            Pack("fc2.weight", precision, fc2W, [hiddenDim, numClasses]),
-            Pack("fc2.bias", precision, fc2B, [numClasses]),
+            PackQ("embedding.weight", embedding, [vocabSize, embeddingDim]),
+            PackQ("conv1.weight", conv1W, [64, embeddingDim * 3]),
+            PackQ("conv1.bias", conv1B, [64]),
+            PackQ("conv2.weight", conv2W, [64, embeddingDim * 5]),
+            PackQ("conv2.bias", conv2B, [64]),
+            PackQ("conv3.weight", conv3W, [64, embeddingDim * 7]),
+            PackQ("conv3.bias", conv3B, [64]),
+            PackQ("fc1.weight", fc1W, [convHidden, hiddenDim]),
+            PackQ("fc1.bias", fc1B, [hiddenDim]),
+            PackQ("fc2.weight", fc2W, [hiddenDim, numClasses]),
+            PackQ("fc2.bias", fc2B, [numClasses]),
         };
         var bundle = new GpuTextClassifierWeightFormat.Bundle(GpuTextClassifierWeightFormat.Kind.Conv, precision, quantization, vocabSize, embeddingDim, hiddenDim, seqLen, numClasses, tensors);
         GpuTextClassifierWeightFormat.Save(path, bundle);
@@ -360,7 +364,7 @@ public sealed class GpuTextConvClassifier : IDisposable
         if (b.ClassifierKind != GpuTextClassifierWeightFormat.Kind.Conv) throw new InvalidDataException($"Expected Conv bundle, got {b.ClassifierKind}.");
         if (b.VocabSize != vocabSize || b.EmbeddingDim != embeddingDim || b.HiddenDim != hiddenDim || b.NumClasses != numClasses || b.MaxSeqLen != seqLen)
             throw new InvalidDataException("Bundle shape does not match classifier.");
-        if (b.Quantization != GpuTextClassifierQuantization.None) throw new NotSupportedException("Quantized classifier bundle load is not implemented in this build slice yet.");
+        // Int8Block32 supported (weight-only quantized storage).
         float[] G(string name, int len) => Unpack(b.Tensors.First(x => x.Name == name), len);
         ValidateAndCopy(G("embedding.weight", embedding.Length), G("conv1.weight", conv1W.Length), G("conv1.bias", conv1B.Length), G("conv2.weight", conv2W.Length), G("conv2.bias", conv2B.Length), G("conv3.weight", conv3W.Length), G("conv3.bias", conv3B.Length), G("fc1.weight", fc1W.Length), G("fc1.bias", fc1B.Length), G("fc2.weight", fc2W.Length), G("fc2.bias", fc2B.Length));
         UploadWeights();

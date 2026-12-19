@@ -83,4 +83,57 @@ public static class GpuTextClassifierWeightFormat
         }
         return new Bundle(kind, precision, quant, vocab, embed, hidden, seq, classes, tensors);
     }
+
+    /// <summary>Quantizes float weights to INT8 block-32 payload (scale per block + int8 values).</summary>
+    public static byte[] QuantizeInt8Block32(ReadOnlySpan<float> values, int blockSize = 32)
+    {
+        if (blockSize <= 0) throw new ArgumentOutOfRangeException(nameof(blockSize));
+        int n = values.Length;
+        int blocks = (n + blockSize - 1) / blockSize;
+        using var ms = new MemoryStream();
+        using var bw = new BinaryWriter(ms);
+        bw.Write(blockSize);
+        bw.Write(n);
+        bw.Write(blocks);
+        for (int b = 0; b < blocks; b++)
+        {
+            int start = b * blockSize;
+            int len = Math.Min(blockSize, n - start);
+            float maxAbs = 0f;
+            for (int i = 0; i < len; i++) maxAbs = Math.Max(maxAbs, MathF.Abs(values[start + i]));
+            float scale = maxAbs == 0f ? 1f : maxAbs / 127f;
+            bw.Write(scale);
+            for (int i = 0; i < blockSize; i++)
+            {
+                float v = i < len ? values[start + i] : 0f;
+                int q = (int)MathF.Round(v / scale);
+                if (q > 127) q = 127; if (q < -128) q = -128;
+                bw.Write((sbyte)q);
+            }
+        }
+        return ms.ToArray();
+    }
+
+    /// <summary>Dequantizes INT8 block-32 payload to float weights.</summary>
+    public static float[] DequantizeInt8Block32(ReadOnlySpan<byte> payload)
+    {
+        using var ms = new MemoryStream(payload.ToArray());
+        using var br = new BinaryReader(ms);
+        int blockSize = br.ReadInt32();
+        int n = br.ReadInt32();
+        int blocks = br.ReadInt32();
+        var dst = new float[n];
+        for (int b = 0; b < blocks; b++)
+        {
+            int start = b * blockSize;
+            int len = Math.Min(blockSize, n - start);
+            float scale = br.ReadSingle();
+            for (int i = 0; i < blockSize; i++)
+            {
+                sbyte q = br.ReadSByte();
+                if (i < len) dst[start + i] = q * scale;
+            }
+        }
+        return dst;
+    }
 }

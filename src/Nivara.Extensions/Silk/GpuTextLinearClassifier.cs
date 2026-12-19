@@ -210,14 +210,18 @@ public sealed class GpuTextLinearClassifier : IDisposable
     public void SaveWeights(string path, GpuTextClassifierPrecision precision = GpuTextClassifierPrecision.F32, GpuTextClassifierQuantization quantization = GpuTextClassifierQuantization.None)
     {
         ThrowIfDisposed();
-        if (quantization != GpuTextClassifierQuantization.None) throw new NotSupportedException("Quantized classifier bundle save is not implemented in this build slice yet.");
+        // Int8Block32 supported (weight-only quantized storage).
+        GpuTextClassifierWeightFormat.Tensor PackQ(string name, float[] values, int[] shape)
+            => quantization == GpuTextClassifierQuantization.Int8Block32
+                ? new(name, 100, shape, GpuTextClassifierWeightFormat.QuantizeInt8Block32(values))
+                : Pack(name, precision, values, shape);
         var tensors = new List<GpuTextClassifierWeightFormat.Tensor>
         {
-            Pack("embedding.weight", precision, embedding, [vocabSize, embeddingDim]),
-            Pack("fc1.weight", precision, fc1Weight, [embeddingDim, hiddenDim]),
-            Pack("fc1.bias", precision, fc1Bias, [hiddenDim]),
-            Pack("fc2.weight", precision, fc2Weight, [hiddenDim, numClasses]),
-            Pack("fc2.bias", precision, fc2Bias, [numClasses]),
+            PackQ("embedding.weight", embedding, [vocabSize, embeddingDim]),
+            PackQ("fc1.weight", fc1Weight, [embeddingDim, hiddenDim]),
+            PackQ("fc1.bias", fc1Bias, [hiddenDim]),
+            PackQ("fc2.weight", fc2Weight, [hiddenDim, numClasses]),
+            PackQ("fc2.bias", fc2Bias, [numClasses]),
         };
         var bundle = new GpuTextClassifierWeightFormat.Bundle(GpuTextClassifierWeightFormat.Kind.Linear, precision, quantization, vocabSize, embeddingDim, hiddenDim, 0, numClasses, tensors);
         GpuTextClassifierWeightFormat.Save(path, bundle);
@@ -231,7 +235,7 @@ public sealed class GpuTextLinearClassifier : IDisposable
         if (b.ClassifierKind != GpuTextClassifierWeightFormat.Kind.Linear) throw new InvalidDataException($"Expected Linear bundle, got {b.ClassifierKind}.");
         if (b.VocabSize != vocabSize || b.EmbeddingDim != embeddingDim || b.HiddenDim != hiddenDim || b.NumClasses != numClasses)
             throw new InvalidDataException("Bundle shape does not match classifier.");
-        if (b.Quantization != GpuTextClassifierQuantization.None) throw new NotSupportedException("Quantized classifier bundle load is not implemented in this build slice yet.");
+        // Int8Block32 supported (weight-only quantized storage).
         T Get<T>(string name, int expectedLen, Func<GpuTextClassifierWeightFormat.Tensor, T> decode)
         {
             var t = b.Tensors.FirstOrDefault(x => x.Name == name) ?? throw new InvalidDataException($"Missing tensor '{name}'.");
@@ -265,6 +269,7 @@ public sealed class GpuTextLinearClassifier : IDisposable
             0 => MemoryMarshal.Cast<byte, float>(t.Payload.AsSpan()).ToArray(),
             1 => Array.ConvertAll(MemoryMarshal.Cast<byte, Half>(t.Payload.AsSpan()).ToArray(), x => (float)x),
             2 => Array.ConvertAll(MemoryMarshal.Cast<byte, BFloat16>(t.Payload.AsSpan()).ToArray(), x => (float)x),
+            100 => GpuTextClassifierWeightFormat.DequantizeInt8Block32(t.Payload),
             _ => throw new InvalidDataException($"Unsupported tensor dtype {t.DType} for '{t.Name}'.")
         };
         if (r.Length != expectedLen) throw new InvalidDataException($"Tensor '{t.Name}' length mismatch: {r.Length} != {expectedLen}.");

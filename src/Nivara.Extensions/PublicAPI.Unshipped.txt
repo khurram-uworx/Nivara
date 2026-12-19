@@ -629,3 +629,5 @@ Nivara.Silk.GpuTextConvClassifier.SetWeightsCpuLayout(int vocabSize, int embeddi
 Nivara.Silk.GpuTextConvClassifier.SetWeightsCpuLayout(int vocabSize, int embeddingDim, int maxSeqLen, System.Numerics.BFloat16[]! embeddingWeights, System.Numerics.BFloat16[]! conv1Weights, System.Numerics.BFloat16[]! conv1Biases, System.Numerics.BFloat16[]! conv2Weights, System.Numerics.BFloat16[]! conv2Biases, System.Numerics.BFloat16[]! conv3Weights, System.Numerics.BFloat16[]! conv3Biases, System.Numerics.BFloat16[]! fc1WeightsCpu, System.Numerics.BFloat16[]! fc1Biases, System.Numerics.BFloat16[]! fc2WeightsCpu, System.Numerics.BFloat16[]! fc2Biases) -> void
 Nivara.Silk.GpuTextConvClassifier.Precision.get -> Nivara.Silk.GpuTextClassifierPrecision
 Nivara.Silk.GpuTextConvClassifier.Quantization.get -> Nivara.Silk.GpuTextClassifierQuantization
+static Nivara.Silk.GpuTextClassifierWeightFormat.QuantizeInt8Block32(System.ReadOnlySpan<float> values, int blockSize = 32) -> byte[]!
+static Nivara.Silk.GpuTextClassifierWeightFormat.DequantizeInt8Block32(System.ReadOnlySpan<byte> payload) -> float[]!
