@@ -1795,7 +1795,7 @@ class Program
         }
 
         bool pass = stats.MaxRel <= tolerance && stats.ArgmaxMismatches == 0;
-        Console.WriteLine($"GATE: {(pass ? "PASS" : "FAIL")}");
+        Console.WriteLine(pass ? "GATE: PASS" : "GATE: FAIL");
         return pass ? 0 : 1;
     }
 

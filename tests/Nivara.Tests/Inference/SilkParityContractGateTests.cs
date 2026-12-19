@@ -564,6 +564,77 @@ public class SilkParityContractGateTests
         }
     }
 
+    /// <summary>
+    /// #1860: CI-safe contract gate for the vision numeric oracle. The GPU tests and real
+    /// checkpoints are optional locally, but the CLI's parity surface and its measured tolerance
+    /// constants must not silently disappear. Source tokens only; no device, no model files.
+    /// </summary>
+    [Test]
+    public void NivaraInference_VisionParityOracle_SourceTokensPresent()
+    {
+        var program = ReadRepoFile("samples/NivaraInference/Program.cs");
+        var parity = ReadRepoFile("samples/Nivara.Samples/VisionParity.cs");
+        var tests = ReadRepoFile("tests/Nivara.Tests/Gpu/SilkVisionRealCheckpointParityTests.cs");
+        var generator = ReadRepoFile("samples/NivaraInference/Python/generate_vision_logits.py");
+
+        foreach (var token in new[]
+        {
+            "\"--tolerance\"",
+            "--tolerance needs a value",
+            "--tolerance expects a positive finite number",
+            "CPU↔Silk numeric parity oracle",
+            "VisionSilkCompare(",
+            "VisionParity.CpuLogits(",
+            "maxAbs=",
+            "maxRel=",
+            "argmaxMismatches=",
+            "GATE: PASS",
+            "GATE: FAIL",
+            "vs Torch fixture",
+        })
+        {
+            Assert.That(program, Does.Contain(token),
+                $"NivaraInference vision parity oracle missing token in Program.cs: '{token}'.");
+        }
+
+        foreach (var token in new[]
+        {
+            "F32MaxScaledResidual",
+            "Bf16MaxScaledResidual",
+            "Fp16MaxScaledResidual",
+            "public static float[] CpuLogits(",
+        })
+        {
+            Assert.That(parity, Does.Contain(token),
+                $"VisionParity.cs missing token: '{token}'.");
+        }
+
+        foreach (var token in new[]
+        {
+            "RequireFixtureCheckpoint",
+            "MobileNetV2CheckpointSha256",
+            "ResNet18CheckpointSha256",
+            "CpuVsTorch_LogitsParity",
+            "SilkVsTorch_LogitsParity",
+        })
+        {
+            Assert.That(tests, Does.Contain(token),
+                $"SilkVisionRealCheckpointParityTests.cs missing token: '{token}'.");
+        }
+
+        foreach (var token in new[]
+        {
+            "vision_mobilenet_v2_logits.bin",
+            "vision_resnet18_logits.bin",
+            "sha256=",
+            "torch.__version__",
+        })
+        {
+            Assert.That(generator, Does.Contain(token),
+                $"generate_vision_logits.py missing token: '{token}'.");
+        }
+    }
+
     [Test]
     public void NivaraIncident_KnobContract_SourceTokensPresent()
     {
