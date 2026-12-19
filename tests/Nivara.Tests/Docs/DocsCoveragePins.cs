@@ -188,5 +188,8 @@ internal static class DocsCoveragePins
     /// +2 for #1857: NivaraChat support-matrix gate adds two widened-scope docs/SILK-PARITY.md references
     /// in tests/Nivara.Tests/Inference/SilkParityContractGateTests.cs (NivaraChat matrix/knob contract assertions).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 805;
+    /// +4 for #1859: GPU text classifier parity oracle/contract docs add widened-scope markdown
+    /// references (SILK-PARITY/SILK-PARITY-EVIDENCE/README/manifest cross-links for parity command
+    /// and release-evidence capture path).
+    internal const int ExpectedDocumentReferenceCount = 809;
 }
