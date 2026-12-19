@@ -174,6 +174,66 @@ public class ClassifierCliArgumentTests
         }
     }
 
+    [Test]
+    public void NumClasses_OutsideParity_Rejected()
+    {
+        var result = Run("--command", "train", "--num-classes", "3");
+        Assert.That(result.ExitCode, Is.EqualTo(2),
+            $"expected exit code 2, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}");
+        Assert.That(result.StdErr, Does.Contain("--num-classes is supported only with --command parity"),
+            $"stderr did not contain the guard message. stderr:{Environment.NewLine}{result.StdErr}");
+    }
+
+    [Test]
+    public void LearningRate_OutsideBenchmark_Rejected()
+    {
+        var result = Run("--command", "train", "--lr", "0.01");
+        Assert.That(result.ExitCode, Is.EqualTo(2),
+            $"expected exit code 2, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}");
+        Assert.That(result.StdErr, Does.Contain("--lr is supported only with --command benchmark"),
+            $"stderr did not contain the guard message. stderr:{Environment.NewLine}{result.StdErr}");
+    }
+
+    [Test]
+    public void Precision_OutsideParity_Rejected()
+    {
+        var result = Run("--command", "predict", "--precision", "bf16");
+        Assert.That(result.ExitCode, Is.EqualTo(2),
+            $"expected exit code 2, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}");
+        Assert.That(result.StdErr, Does.Contain("--precision is supported only with --command parity"),
+            $"stderr did not contain the guard message. stderr:{Environment.NewLine}{result.StdErr}");
+    }
+
+    [Test]
+    public void Quantization_OutsideParity_Rejected()
+    {
+        var result = Run("--command", "train", "--quantization", "int8-block32");
+        Assert.That(result.ExitCode, Is.EqualTo(2),
+            $"expected exit code 2, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}");
+        Assert.That(result.StdErr, Does.Contain("--quantization is supported only with --command parity"),
+            $"stderr did not contain the guard message. stderr:{Environment.NewLine}{result.StdErr}");
+    }
+
+    [Test]
+    public void Tolerance_OutsideParity_Rejected()
+    {
+        var result = Run("--command", "train", "--tolerance", "0.1");
+        Assert.That(result.ExitCode, Is.EqualTo(2),
+            $"expected exit code 2, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}");
+        Assert.That(result.StdErr, Does.Contain("--tolerance is supported only with --command parity"),
+            $"stderr did not contain the guard message. stderr:{Environment.NewLine}{result.StdErr}");
+    }
+
+    [Test]
+    public void Json_OutsideParity_Rejected()
+    {
+        var result = Run("--command", "train", "--json");
+        Assert.That(result.ExitCode, Is.EqualTo(2),
+            $"expected exit code 2, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}");
+        Assert.That(result.StdErr, Does.Contain("--json is supported only with --command parity"),
+            $"stderr did not contain the guard message. stderr:{Environment.NewLine}{result.StdErr}");
+    }
+
     static int MeasureCanary()
     {
         var startInfo = new ProcessStartInfo("dotnet")

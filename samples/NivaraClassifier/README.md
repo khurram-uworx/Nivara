@@ -71,13 +71,13 @@ dotnet run -c Release --project samples/NivaraClassifier -- --command parity --s
 | `--batch-size <int>` | 32 | Batch size |
 | `--epochs <int>` | 10 | Training epochs |
 | `--num-samples <int>` | 1000 | Samples to generate |
-| `--num-classes <int>` | 2 | Number of classes (used by `parity` only; `train`/`predict` are binary) |
-| `--lr <float>` | 0.001 | Learning rate (used by `benchmark`; `train` currently fixes it at 0.001) |
-| `--tolerance <float>` | 0.0002 | Parity max-abs logits tolerance |
+| `--num-classes <int>` | 2 | Number of classes (`parity` only; rejected elsewhere). `train`/`predict` are binary. |
+| `--lr <float>` | 0.001 | Learning rate (`benchmark` only; rejected elsewhere). `train` currently fixes it at 0.001. |
+| `--tolerance <float>` | 0.0002 | Parity max-abs logits tolerance (`parity` only; rejected elsewhere) |
 | `--seed <int>` | 42 | RNG seed |
-| `--precision <mode>` | `f32` | Precision: `f32`, `bf16`, `fp16` (used by `parity` only). Unsupported runtime combos fail loudly. |
-| `--quantization <mode>` | `none` | Quantization: `none`, `int8-block32` (used by `parity` only). INT8 is weight-bundle quantized storage (dequantize-on-load); true INT8 compute kernels not implemented. |
-| `--json` | - | Machine-readable JSON output (parity command) |
+| `--precision <mode>` | `f32` | Precision: `f32`, `bf16`, `fp16` (`parity` only; rejected elsewhere). Unsupported runtime combos fail loudly. |
+| `--quantization <mode>` | `none` | Quantization: `none`, `int8-block32` (`parity` only; rejected elsewhere). INT8 is weight-bundle quantized storage (dequantize-on-load); true INT8 compute kernels not implemented. |
+| `--json` | - | Machine-readable JSON output (`parity` only; rejected elsewhere) |
 | `--mode <linear\|conv\|token\|all>` | `linear` (`all` for parity) | Model: `linear` = Embedding → MeanPool → MLP, `conv` = TextCNN (kernels 3,5,7), `token` = per-token classifier (`parity` only; `train`/`predict` currently fall back to `linear` for this value). `all` runs linear+conv+token (parity command). |
 | `--silk` | - | Silk/OpenCL path: linear/conv training (device backward + fused Adam), prediction, and `parity` numeric oracle. CPU is the default; Explicit `--silk` fails loudly if no OpenCL device is available (no silent CPU fallback). |
 | `--help`, `-h` | — | Show CLI help |
@@ -107,7 +107,7 @@ dotnet run -c Release --project samples/NivaraClassifier -- --command parity --s
 |---|---|
 | Commands | `--command parity` only; requires `--silk` (no CPU-only mode, no fallback). `--json` adds machine-readable results. |
 | Modes | `--mode linear\|conv\|token\|all` (default `all`). With `--checkpoint`, an explicit single mode is required (the artifact contains one model's weights). |
-| Knobs | `--precision f32\|bf16\|fp16` (default `f32`); `--quantization none\|int8-block32` (default `none`); `--tolerance` (default `2e-4`); `--seed` for synthetic weights. These are sample-specific names; see `docs/SILK-PARITY.md` for the cross-sample contract. |
+| Knobs | `--precision f32\|bf16\|fp16` (default `f32`); `--quantization none\|int8-block32` (default `none`); `--tolerance` (default `2e-4`); `--num-classes` (default `2`); `--seed` for synthetic weights. All five are rejected outside `parity`; `--lr` belongs to `benchmark`. These are sample-specific names; see `docs/SILK-PARITY.md` for the cross-sample contract. |
 | Dtypes | GPU compute/storage: F32, BF16, FP16 (GPU-gated narrow parity tests exist). `int8-block32` is weight-bundle storage with dequantize-on-load; **INT8 compute is not wired** and fails loudly with `NotSupportedException` (tracked in #1973). There is no `--precision native` alias: native is the `.ntcw` bundle format, not a precision. |
 | Artifacts | Synthetic: `source:"synthetic"`, `seed`. Checkpoint: `source:"checkpoint"`, `modelId = nivara-classifier-<first 16 hex of SHA-256>`, full `checkpointSha256`. The id identifies the Nivara JSON model artifact; the tokenizer/vocab is a separate sidecar. |
 | Result | JSON: `ok`, `source`, `modelId`/`checkpointSha256`, `precision`, `quantization`, `config`, `results[]` (`mode`, `maxAbsLogitDiff`, `argmaxMismatches`, `pass`). Pass requires `maxAbsLogitDiff <= --tolerance` and zero argmax mismatches for every mode. |
@@ -317,5 +317,5 @@ NivaraClassifier drove several core library additions and fixes. The original sp
 - **Single-threaded data generation** — the synthetic data generator runs sequentially. Not a bottleneck at typical sample counts.
 - **Binary output only** — `train` and `predict` hard-code 2 classes (label 1 = POSITIVE). `--num-classes` is consumed by `parity` only.
 - **Checkpoint stores tensors, not model metadata** — the model class (`--mode`) and `--max-seq-len` are not saved. `--checkpoint` parity infers vocab/embedding/hidden/class counts from tensor shapes and needs an explicit `--mode` plus a matching `--max-seq-len`; `--command predict` still needs flags matching training, alongside the `.vocab.json` sidecar.
-- **`--lr` does not affect `train`** — training currently uses a fixed 0.001; the flag is used by `benchmark`. `--precision` and `--quantization` are likewise `parity`-only.
+- **Flags are command-scoped and rejected elsewhere** — `--num-classes`, `--precision`, `--quantization`, `--tolerance` and `--json` belong to `parity`; `--lr` belongs to `benchmark`; `--checkpoint` belongs to `parity`. Supplying one outside its owner exits 2 with a named guard rather than being silently ignored.
 - **`--mode token` is `parity`-only** — `train` and `predict` currently fall back to `linear` for that value.

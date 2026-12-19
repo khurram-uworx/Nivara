@@ -27,6 +27,24 @@ if (options.Help)
     return;
 }
 
+foreach (var (flag, owner) in new[]
+{
+    ("--num-classes", "parity"),
+    ("--lr", "benchmark"),
+    ("--tolerance", "parity"),
+    ("--precision", "parity"),
+    ("--quantization", "parity"),
+    ("--json", "parity"),
+})
+{
+    if (options.Supplied.Contains(flag) && options.Command != owner)
+    {
+        Console.Error.WriteLine($"{flag} is supported only with --command {owner}.");
+        Environment.ExitCode = 2;
+        return;
+    }
+}
+
 if (options.Silk && options.Command is not ("train" or "predict" or "benchmark" or "parity"))
 {
     Console.Error.WriteLine("--silk is supported only with --command train, predict, benchmark or parity.");
@@ -1097,6 +1115,7 @@ sealed class Options
     public bool Silk { get; set; }
     public bool BatchSizeExplicit { get; set; }
     public bool ParseError { get; set; }
+    public HashSet<string> Supplied { get; } = new(StringComparer.Ordinal);
 
     public static Options Parse(string[] args)
     {
@@ -1151,12 +1170,15 @@ sealed class Options
                     break;
                 case "--num-classes":
                     o.NumClasses = ReadInt(args, ref i, args[i]);
+                    o.Supplied.Add("--num-classes");
                     break;
                 case "--lr":
                     o.LearningRate = ReadDouble(args, ref i, args[i]);
+                    o.Supplied.Add("--lr");
                     break;
                 case "--tolerance":
                     o.Tolerance = ReadDouble(args, ref i, args[i]);
+                    o.Supplied.Add("--tolerance");
                     break;
                 case "--seed":
                     o.Seed = ReadInt(args, ref i, args[i]);
@@ -1166,12 +1188,15 @@ sealed class Options
                     break;
                 case "--precision":
                     o.Precision = ReadString(args, ref i, args[i]).ToLowerInvariant();
+                    o.Supplied.Add("--precision");
                     break;
                 case "--quantization":
                     o.Quantization = ReadString(args, ref i, args[i]).ToLowerInvariant();
+                    o.Supplied.Add("--quantization");
                     break;
                 case "--json":
                     o.Json = true;
+                    o.Supplied.Add("--json");
                     break;
                 case "--benchmark":
                     o.Command = "benchmark";
@@ -1224,14 +1249,14 @@ sealed class Options
               --max-seq-len <n>       Max sequence length (default: 20)
               --max-vocab <n>         Max vocabulary size (default: 5000)
               --num-samples <n>       Samples to generate (default: 1000)
-              --num-classes <n>       Number of classes (default: 2)
-              --lr <rate>             Learning rate (default: 0.001)
-              --tolerance <x>         Parity max-abs logits tolerance (default: 0.0002)
+              --num-classes <n>       Number of classes (parity only; default: 2)
+              --lr <rate>             Learning rate (benchmark only; default: 0.001)
+              --tolerance <x>         Parity max-abs logits tolerance (parity only; default: 0.0002)
               --seed <n>              Random seed (default: 42)
               --mode <mode>           Model mode: linear, conv, token, or all (default: linear; parity default: all)
-              --precision <mode>      Precision: f32, bf16, fp16 (default: f32). Unsupported runtime combos fail loudly.
-              --quantization <mode>   Quantization: none, int8-block32 (default: none). Quantized bundles dequantize on load; unsupported runtime combos fail loudly.
-              --json                  Emit machine-readable JSON (parity command)
+              --precision <mode>      Precision: f32, bf16, fp16 (parity only; default: f32). Unsupported runtime combos fail loudly.
+              --quantization <mode>   Quantization: none, int8-block32 (parity only; default: none). Quantized bundles dequantize on load; unsupported runtime combos fail loudly.
+              --json                  Emit machine-readable JSON (parity only)
                --silk                  Train/predict/parity on the Silk/OpenCL device (linear/conv/token where supported)
               --help, -h              Show this help
             """);
