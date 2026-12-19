@@ -69,8 +69,8 @@ dotnet run -c Release --project samples/NivaraClassifier -- --command parity --s
 | `--lr <float>` | 0.001 | Learning rate |
 | `--tolerance <float>` | 0.0002 | Parity max-abs logits tolerance |
 | `--seed <int>` | 42 | RNG seed |
-| `--precision <f32>` | `f32` | Precision. GPU text classifiers support `f32` only; other values rejected loudly. |
-| `--quantization <none>` | `none` | Quantization. N/A by design for classifiers; non-`none` rejected loudly. |
+| `--precision <mode>` | `f32` | Precision: `f32`, `bf16`, `fp16`. Unsupported runtime combos fail loudly. |
+| `--quantization <mode>` | `none` | Quantization: `none`, `int8-block32`. INT8 is weight-bundle quantized storage (dequantize-on-load); true INT8 compute kernels not implemented. |
 | `--json` | - | Machine-readable JSON output (parity command) |
 | `--mode <linear\|conv\|token\|all>` | `linear` (`all` for parity) | Model: `linear` = Embedding → MeanPool → MLP, `conv` = TextCNN (kernels 3,5,7), `token` = per-token classifier. `all` runs linear+conv+token (parity command). |
 | `--silk` | - | Silk/OpenCL path: linear/conv training (device backward + fused Adam), prediction, and `parity` numeric oracle. Explicit `--silk` fails loudly if no OpenCL device is available (no silent CPU fallback). |
@@ -96,7 +96,7 @@ Deterministic CPU↔Silk numeric parity oracle (not a demo smoke). Requires `--s
 dotnet run -c Release --project samples/NivaraClassifier -- --command parity --silk --mode all
 ```
 
-Supported surface (explicit, #1859): GPU text classifiers (`GpuTextLinearClassifier`, `GpuTextConvClassifier`, `GpuTokenClassifier`) are **F32** (float32) for GPU compute/storage/training/inference. CPU reference models are generic `IFloatingPointIeee754<T>` and run as `float` for this parity contract. **Quantization** (int8/int4): N/A by design (no classifier quantization format/path/kernels). **Native weight format**: N/A as a separate binary format (classifiers use `SetWeights` / `SetWeightsCpuLayout` arrays; no safetensors/native classifier weight artifact). Narrow (BF16/FP16) GPU kernels are not implemented; parity is claimed for the supported F32 path.
+Supported surface (explicit, #1859, updated): GPU text classifiers (`GpuTextLinearClassifier`, `GpuTextConvClassifier`, `GpuTokenClassifier`) support **F32/BF16/FP16** precision modes and a versioned native `.ntcw` weight bundle (save/load + narrow ingest). Linear/token have BF16/F16 narrow runtime every-op dispatch (forward/backward/Adam narrow kernels; F32 activations/grads/moments). Conv has BF16/F16 narrow runtime wired (narrow conv/fc/embedding weights, `Conv2dBf16/F16` forward, `Conv2dBackwardInputBf16/F16`, narrow GEMM/Adam). **INT8 block32** is supported as weight-bundle quantized storage with dequantize-on-load; **true INT8 compute kernels are not implemented** (unsupported runtime combos fail loudly, no silent fallback). CPU reference models remain generic `IFloatingPointIeee754<T>` (run as `float` for the parity contract).
 
 ### Benchmark (`--command benchmark`)
 
