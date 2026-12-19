@@ -287,8 +287,8 @@ static CheckpointParityWeights LoadCheckpointWeights(string path, string mode, i
 
     int vocab = parts[0].Shape[0];
     int embed = parts[0].Shape[1];
-    int hidden = parts[^3].Shape[0];
-    int numClasses = parts[^1].Shape[0];
+    int hidden = parts[^3].Shape.Aggregate(1, (a, b) => a * b);
+    int numClasses = parts[^1].Shape.Aggregate(1, (a, b) => a * b);
     if (mode == "conv" && parts.Length != 11)
         throw new InvalidDataException("--mode conv requires a conv checkpoint (11 parameters).");
     if (mode != "conv" && parts.Length != 5)
