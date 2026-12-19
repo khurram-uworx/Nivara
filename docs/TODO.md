@@ -2,7 +2,8 @@
 
 ## GitHub issues log
 
-- [ ] (none yet — record issues here immediately when discovered during execution)
+- [x] #1980 — [release v1.5.8] Docs refresh (Step 2/Step 6) (created during release prep)
+- [x] #1981 — [release v1.5.8] Refresh benchmark README tables from release/v1.5.8 artefacts (created during release prep)
 
 ## Problem
 
