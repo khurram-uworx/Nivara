@@ -91,8 +91,6 @@ internal static class Benchmark
         SilkRuntime? transferRuntime = null;
         double constructRuntimeMs = double.NaN;
         double constructClassifierMs = double.NaN;
-        string? silkUnavailable = null;
-
         if (opt.Silk)
         {
             try
@@ -121,14 +119,8 @@ internal static class Benchmark
             }
             catch (InvalidOperationException ex)
             {
-                silkUnavailable = ex.Message;
-                linear?.Dispose();
-                gpuConv?.Dispose();
-                transferRuntime?.Dispose();
-                linear = null;
-                gpuConv = null;
-                transferRuntime = null;
-                Console.WriteLine($"Silk/OpenCL unavailable ({ex.Message}); measuring the CPU path only.");
+                Console.Error.WriteLine($"Silk/OpenCL unavailable: {ex.Message}");
+                Environment.Exit(1);
             }
         }
 
@@ -237,9 +229,6 @@ internal static class Benchmark
                 results.Add(new LegResult(batch, "silk epoch", silkEpoch, 1, null));
             }
         }
-
-        if (silkUnavailable is not null)
-            Console.WriteLine($"Silk rows omitted: {silkUnavailable}");
 
         PrintTable(results);
         PrintRatios(results);
@@ -557,7 +546,8 @@ internal static class Benchmark
             }
             catch (InvalidOperationException ex)
             {
-                Console.WriteLine($"  silk  unavailable: {ex.Message}");
+                Console.Error.WriteLine($"Silk/OpenCL unavailable: {ex.Message}");
+                Environment.Exit(1);
             }
         }
 
