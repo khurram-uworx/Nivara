@@ -60,8 +60,22 @@ Expected: exit 0, finite loss/metrics/prediction. Not a CPU↔Silk numeric parit
 | Result | **PASS** — 17 passed, 0 failed, 0 skipped, 3 s (Nivara.Tests.dll net11.0) |
 | Limits | Device-specific; not universal certification; no bf16/fp16/native/narrow GPU kernels; no quant/native classifier weight format. NivaraClassifier `parity` command added by #1859 — re-capture parity command output on device for promotion. |
 
+## Canonical metadata (CLI parity oracle capture — #1859)
+
+| Field | Value |
+|---|---|
+| Evidence type | CLI numeric parity oracle (human-run, deterministic seeded CPU<->Silk compare) |
+| Command | `dotnet run -c Release --project samples/NivaraClassifier -- --command parity --silk --mode all --json` |
+| Date / commit / branch | 2026-12-19 / `khurram/1859` (PR #1972) |
+| Environment (OS/.NET/GPU/driver) | Windows 10.0.26300 / .NET 11.0.101 / Intel(R) Graphics / driver 32.0.101.8991 (2026-08-24) |
+| Config | F32; vocab=256 embed=32 hidden=64 seqLen=20 batch=8 numClasses=2 seed=42 tolerance=0.0002; modes=linear,conv,token |
+| Artifacts | `release/vCurrent/silk-parity-evidences/gpu-text-classifiers/parity-all.json`, `parity-all.txt` |
+| Result | **PARITY PASS** — linear maxAbsLogitDiff=7.4505806E-09 argmaxMismatches=0; conv maxAbsLogitDiff=5.9604645E-08 argmaxMismatches=0; token maxAbsLogitDiff=7.4505806E-09 argmaxMismatches=0 |
+| Limits | Device-specific; not universal certification; F32 only; quantization/native classifier binary format N/A by design. |
+
 ## Notes
 
 - Captured run is local device evidence only (not CI, not a release claim).
 - Do not upgrade SILK-PARITY status to `Supported (release claim)` without a captured device/driver evidence bundle that includes the `--command parity --silk --mode all` output and explicit claim boundary.
+
 
