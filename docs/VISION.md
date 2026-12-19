@@ -68,7 +68,7 @@ The CPU reference models (`MobileNetV2`, `ResNet18`) live in `samples/Nivara.Sam
 | CPU ↔ Torch, F32 | 2e-4 | Against committed PyTorch logits fixtures (measured ≤1.5e-5) |
 | Silk ↔ Torch, F32 | 2e-4 | Same fixtures; checkpoint SHA256 pinned per model |
 
-`dotnet run --project samples/NivaraInference -c Release -- mobilenet_v2 --silk compare` (and `resnet18`) runs the shared CPU reference and Silk on that input, prints maxAbs/maxRel/argmax and a `GATE: PASS|FAIL` verdict, reports Torch-fixture parity when present, and exits non-zero on FAIL. `--tolerance <x>` overrides the per-precision default. Narrow precisions use `--precision bf16|fp16`. These gates are device/checkpoint-specific evidence, not a release claim; see `docs/SILK-PARITY-EVIDENCE.md` and `release/vCurrent/silk-parity-evidences/vision-inference.md`.
+`dotnet run --project samples/NivaraInference -c Release -- mobilenet_v2 --silk compare` (and `resnet18`) runs the shared CPU reference and Silk on that input, prints maxAbs/maxRel/argmax and a `GATE: PASS|FAIL` verdict, reports Torch-fixture parity when present, and exits non-zero on FAIL. Without `--silk`, `mobilenet_v2 compare` / `resnet18 compare` gate CPU logits against the committed Torch fixture (no GPU required). `--tolerance <x>` overrides the per-precision default. Narrow precisions use `--precision bf16|fp16`. These gates are device/checkpoint-specific evidence, not a release claim; see `docs/SILK-PARITY-EVIDENCE.md` and `release/vCurrent/silk-parity-evidences/vision-inference.md`.
 
 ## Performance
 

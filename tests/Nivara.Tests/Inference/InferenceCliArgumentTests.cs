@@ -859,9 +859,38 @@ public class InferenceCliArgumentTests
 
             // The flag names its own scope; it must not be silently ignored on another model/mode.
             AssertRejected(Run("minilm", "--silk", "compare", "--tolerance", "0.1"),
-                "--tolerance is an option of 'mobilenet_v2 --silk compare' and 'resnet18 --silk compare' only");
+                "--tolerance is an option of vision compare modes only");
             AssertRejected(Run("mobilenet_v2", "--silk", "--tolerance", "0.1"),
-                "--tolerance is an option of 'mobilenet_v2 --silk compare' and 'resnet18 --silk compare' only");
+                "--tolerance is an option of vision compare modes only");
+
+            // CPU-only vision compare also accepts tolerance (CPU↔Torch numeric gate).
+            foreach (string[] args in new[]
+            {
+                new[] { "mobilenet_v2", "compare", "--tolerance", "0.001" },
+                new[] { "resnet18", "compare", "--tolerance", "1e-3" },
+            })
+            {
+                CliResult result = Run(args);
+                Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
+                    $"'{string.Join(' ', args)}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
+                Assert.That(result.StdErr, Does.Not.Contain("--tolerance is an option of vision compare modes only"));
+            }
+
+            // --json is the machine-readable vision-compare output; scope-guarded like --tolerance.
+            AssertRejected(Run("minilm", "compare", "--json"),
+                "--json is an option of vision compare modes only");
+            foreach (string[] args in new[]
+            {
+                new[] { "mobilenet_v2", "compare", "--json" },
+                new[] { "resnet18", "--silk", "compare", "--json" },
+                new[] { "mobilenet_v2", "--silk", "--precision", "bf16", "compare", "--json" },
+            })
+            {
+                CliResult result = Run(args);
+                Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
+                    $"'{string.Join(' ', args)}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
+                Assert.That(result.StdErr, Does.Not.Contain("--json is an option of vision compare modes only"));
+            }
 
             foreach (string[] args in new[]
             {
