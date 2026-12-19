@@ -3,6 +3,7 @@ using Nivara.AutoDiff;
 using Nivara.AutoDiff.Nn;
 using Nivara.Samples;
 using Nivara.Silk;
+using Nivara.Tests.NivaraTorch;
 using NUnit.Framework;
 using System.Security.Cryptography;
 
@@ -34,6 +35,17 @@ public sealed class SilkVisionRealCheckpointParityTests
 {
     const int ImageSize = 224;
     const int InputElements = 3 * ImageSize * ImageSize;
+
+    // Checkpoints the committed Torch fixtures were generated from (see
+    // samples/NivaraInference/Python/generate_vision_logits.py). A mismatch means the fixture
+    // must be regenerated, not silently compared against different weights.
+    const string MobileNetV2CheckpointSha256 = "94f61c6902b411e6b730cfe2443c8b2d983a2d50d289c4bd7083e0583ccdfe76";
+    const string ResNet18CheckpointSha256 = "1cf00ee468998c23d084361b02cffadabacb5074105564c596b8079f77ecb126";
+
+    // F32 CPU/Silk vs the committed PyTorch logits. Measured 2026-12-19:
+    // CPU↔Torch 1.45e-5 (MobileNetV2) / 3.08e-6 (ResNet18);
+    // Silk↔Torch 1.56e-5 (MobileNetV2) / 2.41e-6 (ResNet18). 2e-4 gives >10x headroom.
+    const double TorchF32MaxScaledResidual = 2e-4;
 
     static string RepoRoot => Path.GetFullPath(Path.Combine(
         TestContext.CurrentContext.TestDirectory, "..", "..", "..", "..", ".."));
@@ -73,6 +85,29 @@ public sealed class SilkVisionRealCheckpointParityTests
         return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
     }
 
+    static string RequireFixtureCheckpoint(string model, string expectedSha256)
+    {
+        string path = RequireFile(Path.Combine(DataDir(model), "model.safetensors"), model);
+        string actual = Sha256Hex(path);
+        Assert.That(actual, Is.EqualTo(expectedSha256),
+            $"{model}: local checkpoint sha256={actual} does not match the committed Torch fixture's "
+            + $"sha256={expectedSha256}. Regenerate samples/data/torch-comparison/vision_{model}_logits.bin "
+            + "with samples/NivaraInference/Python/generate_vision_logits.py and update the pinned hash.");
+        return path;
+    }
+
+    static float[] LoadTorchFixture(string model, int expectedLength)
+    {
+        string name = $"vision_{model}_logits.bin";
+        string path = Path.Combine(TestHelpers.TestDataDir, name);
+        Assert.That(File.Exists(path), Is.True,
+            $"Missing committed Torch fixture {path}. Run generate_vision_logits.py and commit the fixture.");
+        var logits = TestHelpers.LoadBin(name);
+        Assert.That(logits.Length, Is.EqualTo(expectedLength), $"{model}: Torch fixture logit count");
+        AssertFinite(logits, $"{model} Torch fixture");
+        return logits;
+    }
+
     static float[] CpuLogits(Module<float> model, float[] input)
     {
         var tensor = ReverseGradTensor<float>.FromMatrix(input, 1, InputElements);
@@ -108,6 +143,17 @@ public sealed class SilkVisionRealCheckpointParityTests
         Assert.That(stats.MaxRel, Is.LessThanOrEqualTo(tolerance),
             $"{context}: CPU↔Silk scaled residual {stats.MaxRel:E3} exceeds {tolerance:E3} (maxAbs={stats.MaxAbs:E3}).");
         Assert.That(stats.ArgmaxMismatches, Is.Zero, $"{context}: CPU↔Silk argmax mismatch.");
+    }
+
+    static void AssertTorchParity(float[] actual, float[] torch, string context, double tolerance)
+    {
+        var stats = VisionParity.Compare(actual, torch);
+        TestContext.Out.WriteLine($"{context}: torchCompare maxAbs={stats.MaxAbs:E3} maxRel={stats.MaxRel:E3} "
+            + $"tol={tolerance:E3} torchArgmax={VisionParity.ArgMax(torch)} actualArgmax={VisionParity.ArgMax(actual)}");
+
+        Assert.That(stats.MaxRel, Is.LessThanOrEqualTo(tolerance),
+            $"{context}: scaled residual vs Torch {stats.MaxRel:E3} exceeds {tolerance:E3} (maxAbs={stats.MaxAbs:E3}).");
+        Assert.That(stats.ArgmaxMismatches, Is.Zero, $"{context}: argmax mismatch vs Torch fixture.");
     }
 
     [Test]
@@ -196,5 +242,65 @@ public sealed class SilkVisionRealCheckpointParityTests
         using var runtime = new SilkRuntime();
         using var runner = new SilkResNet18GpuRunner(runtime, VisionTensorConversion.ToHalf(tensors));
         AssertParity(runner.Forward(input), cpu, model, VisionParity.Fp16MaxScaledResidual, label: model + " fp16");
+    }
+
+    [Test]
+    public void MobileNetV2_RealCheckpoint_CpuVsTorch_LogitsParity()
+    {
+        string model = "mobilenet_v2";
+        RequireFixtureCheckpoint(model, MobileNetV2CheckpointSha256);
+        var tensors = SafeTensorsLoader.Read<float>(Path.Combine(DataDir(model), "model.safetensors"));
+        var input = LoadInput();
+
+        var cpu = CpuLogits(MobileNetV2.LoadWeights(tensors), input);
+        var torch = LoadTorchFixture(model, 1001);
+        Assert.That(cpu.Length, Is.EqualTo(torch.Length), "mobilenet_v2: CPU/Torch logit count");
+        AssertTorchParity(cpu, torch, model + " cpu↔torch", TorchF32MaxScaledResidual);
+    }
+
+    [Test]
+    public void ResNet18_RealCheckpoint_CpuVsTorch_LogitsParity()
+    {
+        string model = "resnet18";
+        RequireFixtureCheckpoint(model, ResNet18CheckpointSha256);
+        var tensors = SafeTensorsLoader.Read<float>(Path.Combine(DataDir(model), "model.safetensors"));
+        var input = LoadInput();
+
+        var cpu = CpuLogits(ResNet18.LoadWeights(tensors), input);
+        var torch = LoadTorchFixture(model, 1000);
+        Assert.That(cpu.Length, Is.EqualTo(torch.Length), "resnet18: CPU/Torch logit count");
+        AssertTorchParity(cpu, torch, model + " cpu↔torch", TorchF32MaxScaledResidual);
+    }
+
+    [Test]
+    public void MobileNetV2_RealCheckpoint_SilkVsTorch_LogitsParity()
+    {
+        RequireOpenCl();
+        string model = "mobilenet_v2";
+        RequireFixtureCheckpoint(model, MobileNetV2CheckpointSha256);
+        var tensors = SafeTensorsLoader.Read<float>(Path.Combine(DataDir(model), "model.safetensors"));
+        var input = LoadInput();
+
+        using var silk = SilkMobileNetV2Session.Open(tensors);
+        var silkLogits = silk.Forward(input);
+        var torch = LoadTorchFixture(model, 1001);
+        Assert.That(silkLogits.Length, Is.EqualTo(torch.Length), "mobilenet_v2: Silk/Torch logit count");
+        AssertTorchParity(silkLogits, torch, model + " silk↔torch", TorchF32MaxScaledResidual);
+    }
+
+    [Test]
+    public void ResNet18_RealCheckpoint_SilkVsTorch_LogitsParity()
+    {
+        RequireOpenCl();
+        string model = "resnet18";
+        RequireFixtureCheckpoint(model, ResNet18CheckpointSha256);
+        var tensors = SafeTensorsLoader.Read<float>(Path.Combine(DataDir(model), "model.safetensors"));
+        var input = LoadInput();
+
+        using var silk = SilkResNet18Session.Open(tensors);
+        var silkLogits = silk.Forward(input);
+        var torch = LoadTorchFixture(model, 1000);
+        Assert.That(silkLogits.Length, Is.EqualTo(torch.Length), "resnet18: Silk/Torch logit count");
+        AssertTorchParity(silkLogits, torch, model + " silk↔torch", TorchF32MaxScaledResidual);
     }
 }
