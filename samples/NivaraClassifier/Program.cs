@@ -164,6 +164,7 @@ static ParityResult ParityLinear(int vocab, int embed, int hidden, int seqLen, i
 
     var cpu = new TextClassifierModel<float>(vocab, embed, hidden, 2, seqLen);
     SeedLinearCpu(cpu, emb, fc1Cpu, fc1B, fc2Cpu, fc2B);
+    cpu.Eval();
 
     using var gpu = new GpuTextLinearClassifier(vocab, embed, hidden, seed);
     gpu.SetWeightsCpuLayout(vocab, embed, seqLen, emb, fc1Cpu, fc1B, fc2Cpu, fc2B);
@@ -187,6 +188,7 @@ static ParityResult ParityConv(int vocab, int embed, int hidden, int seqLen, int
 
     var cpu = new ConvTextClassifierModel<float>(vocab, embed, hidden, 2, seqLen);
     SeedConvCpu(cpu, vocab, embed, seqLen, emb, c1w, c1b, c2w, c2b, c3w, c3b, fc1Cpu, fc1B, fc2Cpu, fc2B);
+    cpu.Eval();
 
     using var gpu = new GpuTextConvClassifier(vocab, embed, hidden, seqLen, seed);
     gpu.SetWeightsCpuLayout(vocab, embed, seqLen, emb, c1w, c1b, c2w, c2b, c3w, c3b, fc1Cpu, fc1B, fc2Cpu, fc2B);
@@ -208,6 +210,7 @@ static ParityResult ParityToken(int vocab, int embed, int hidden, int seqLen, in
 
     var cpu = new TokenClassifierModel<float>(vocab, embed, hidden, 2, seqLen);
     SeedTokenCpu(cpu, vocab, embed, emb, fc1Cpu, fc1B, fc2Cpu, fc2B);
+    cpu.Eval();
 
     using var gpu = new GpuTokenClassifier(vocab, embed, hidden, seed);
     gpu.SetWeightsCpuLayout(vocab, embed, seqLen, emb, fc1Cpu, fc1B, fc2Cpu, fc2B);
