@@ -21,6 +21,8 @@ var options = args.Length == 0
 if (options.Help)
 {
     Options.PrintHelp();
+    if (options.ParseError)
+        Environment.ExitCode = 2;
     return;
 }
 
@@ -976,6 +978,7 @@ sealed class Options
     public bool Help { get; set; }
     public bool Silk { get; set; }
     public bool BatchSizeExplicit { get; set; }
+    public bool ParseError { get; set; }
 
     public static Options Parse(string[] args)
     {
@@ -1062,6 +1065,7 @@ sealed class Options
                 default:
                     Console.Error.WriteLine($"Unknown option: {args[i]}");
                     o.Help = true;
+                    o.ParseError = true;
                     break;
             }
         }
