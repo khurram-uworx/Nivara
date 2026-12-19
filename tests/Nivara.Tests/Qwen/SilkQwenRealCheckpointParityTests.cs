@@ -23,7 +23,7 @@ public sealed class SilkQwenRealCheckpointParityTests
     static void RequireOpenCl()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping real-checkpoint Silk parity test."); }
+        catch (Exception ex) { Assert.Ignore($"SilkRuntime unavailable; skipping real-checkpoint Silk parity test. {ex.GetType().Name}: {ex.Message}"); }
     }
 
     static (LlamaConfig Config, int[] PromptIds, Dictionary<string, (float[] Data, int[] Shape)> F32Tensors) LoadF32()
