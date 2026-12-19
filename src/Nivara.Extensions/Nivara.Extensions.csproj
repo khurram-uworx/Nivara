@@ -8,7 +8,7 @@
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>1.5.7</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>1.5.8</PackageValidationBaselineVersion>
     <PackageId>Nivara.Extensions</PackageId>
     <Description>I/O adapters, Parquet, Apache Arrow, ML.NET, the BERT-family model layer, and the Silk OpenCL GPU backend for Nivara</Description>
     <PackageReleaseNotes>v1.5.8: Silk GGUF Qwen decode/prefill kernels and GGUF CPU/Silk inference path; SpaceOps frame/MEAI decision tools; VdmDecisionClient and VDM head/calibration/ranking support; LoRA/PEFT merge-export/provenance and GGUF adapter hardening; classifier/vision/SmolLM/Qwen Silk parity evidence and stricter CLI contracts; quantization knob normalization. Full changelog in CHANGELOG.md.</PackageReleaseNotes>
