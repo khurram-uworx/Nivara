@@ -30,6 +30,31 @@ if (options.Silk && options.Command is not ("train" or "predict" or "benchmark" 
     Environment.ExitCode = 2;
     return;
 }
+
+if (options.Precision is not "f32")
+{
+    Console.Error.WriteLine($"Unsupported --precision '{options.Precision}'. GPU text classifiers support F32 only (dtype/precision=f32). BF16/FP16/native GPU kernels are not implemented.");
+    Environment.ExitCode = 2;
+    return;
+}
+if (options.Quantization is not "none")
+{
+    Console.Error.WriteLine($"Unsupported --quantization '{options.Quantization}'. Classifier quantization is N/A by design (no quantized classifier format/path/kernels). Supported: none.");
+    Environment.ExitCode = 2;
+    return;
+}
+if (options.NumClasses < 2)
+{
+    Console.Error.WriteLine("--num-classes must be >= 2.");
+    Environment.ExitCode = 2;
+    return;
+}
+if (options.Tolerance <= 0 || !double.IsFinite(options.Tolerance))
+{
+    Console.Error.WriteLine("--tolerance must be a positive finite number.");
+    Environment.ExitCode = 2;
+    return;
+}
 if (options.Silk && options.Command == "predict" && !string.IsNullOrWhiteSpace(options.LoadOnnxPath))
 {
     Console.Error.WriteLine("--silk cannot be used with --load-onnx (ONNX Runtime has its own providers).");
@@ -91,13 +116,14 @@ void RunParity(Options opt)
     // Deterministic CPU↔Silk numeric parity oracle (not a demo smoke).
     // Compares logits (max abs diff) and argmax on identical seeded weights/inputs.
     // Supported GPU surface: F32 only. Quant/native-weight formats: N/A by design for classifiers.
-    const float LogitTol = 2e-4f;
+    float logitTol = (float)opt.Tolerance;
     int vocab = Math.Max(32, opt.MaxVocab > 0 ? Math.Min(opt.MaxVocab, 256) : 64);
     int embed = opt.EmbeddingDim;
     int hidden = opt.HiddenDim;
     int seqLen = opt.MaxSeqLen;
     int batch = Math.Max(1, Math.Min(opt.BatchSize, 8));
     int seed = opt.Seed;
+    int numClasses = opt.NumClasses;
     string mode = (opt.Mode ?? "all").ToLowerInvariant();
 
     var modes = mode switch
@@ -113,11 +139,15 @@ void RunParity(Options opt)
         return;
     }
 
-    Console.WriteLine("NivaraClassifier parity (CPU↔Silk numeric oracle)");
-    Console.WriteLine($"  surface: dtype/precision=F32 (GPU compute/storage); quant=N/A; native-weight-format=N/A (SetWeights/CPU-layout contract)");
-    Console.WriteLine($"  config: vocab={vocab} embed={embed} hidden={hidden} seqLen={seqLen} batch={batch} seed={seed} modes={string.Join(",", modes)}");
-    Console.WriteLine($"  tolerance: maxAbsLogitDiff <= {LogitTol:E1}, argmaxMismatches == 0");
+    if (!opt.Json)
+    {
+        Console.WriteLine("NivaraClassifier parity (CPU↔Silk numeric oracle)");
+        Console.WriteLine($"  surface: dtype/precision={opt.Precision.ToUpperInvariant()} (GPU compute/storage); quantization={opt.Quantization}; native-weight-format=N/A (SetWeights/CPU-layout contract)");
+        Console.WriteLine($"  config: vocab={vocab} embed={embed} hidden={hidden} seqLen={seqLen} batch={batch} numClasses={numClasses} seed={seed} modes={string.Join(",", modes)}");
+        Console.WriteLine($"  tolerance: maxAbsLogitDiff <= {logitTol:E1}, argmaxMismatches == 0");
+    }
 
+    var results = new List<ParityResult>();
     bool allPass = true;
     foreach (var m in modes)
     {
@@ -125,56 +155,86 @@ void RunParity(Options opt)
         {
             var result = m switch
             {
-                "linear" => ParityLinear(vocab, embed, hidden, seqLen, batch, seed, LogitTol),
-                "conv" => ParityConv(vocab, embed, hidden, seqLen, batch, seed, LogitTol),
-                "token" => ParityToken(vocab, embed, hidden, seqLen, batch, seed, LogitTol),
+                "linear" => ParityLinear(vocab, embed, hidden, seqLen, batch, numClasses, seed, logitTol),
+                "conv" => ParityConv(vocab, embed, hidden, seqLen, batch, numClasses, seed, logitTol),
+                "token" => ParityToken(vocab, embed, hidden, seqLen, batch, numClasses, seed, logitTol),
                 _ => throw new InvalidOperationException($"Unhandled mode '{m}'.")
             };
-            Console.WriteLine($"  mode={result.Mode} batch={result.Batch} seqLen={result.SeqLen} maxAbsLogitDiff={result.MaxAbs:E6} argmaxMismatches={result.ArgmaxMismatches} => {(result.Pass ? "PASS" : "FAIL")}");
+            results.Add(result);
+            if (!opt.Json)
+                Console.WriteLine($"  mode={result.Mode} batch={result.Batch} seqLen={result.SeqLen} maxAbsLogitDiff={result.MaxAbs:E6} argmaxMismatches={result.ArgmaxMismatches} => {(result.Pass ? "PASS" : "FAIL")}");
             if (!result.Pass) allPass = false;
         }
         catch (InvalidOperationException ex) when (ex.Message.Contains("OpenCL", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("Silk", StringComparison.OrdinalIgnoreCase))
         {
-            Console.Error.WriteLine($"  mode={m} => FAIL (Silk/OpenCL unavailable: {ex.Message})");
-            Console.Error.WriteLine("No CPU fallback for --silk parity.");
+            if (opt.Json)
+            {
+                Console.WriteLine("{" + $"\"ok\":false,\"error\":\"Silk/OpenCL unavailable\",\"mode\":\"{m}\",\"message\":{JsonString(ex.Message)}" + "}");
+            }
+            else
+            {
+                Console.Error.WriteLine($"  mode={m} => FAIL (Silk/OpenCL unavailable: {ex.Message})");
+                Console.Error.WriteLine("No CPU fallback for --silk parity.");
+            }
             Environment.ExitCode = 1;
             return;
         }
     }
 
-    if (!allPass)
+    if (opt.Json)
+    {
+        Console.Write("{\"ok\":" + (allPass ? "true" : "false"));
+        Console.Write($",\"precision\":\"{opt.Precision}\",\"quantization\":\"{opt.Quantization}\"");
+        Console.Write($",\"config\":{{\"vocab\":{vocab},\"embed\":{embed},\"hidden\":{hidden},\"seqLen\":{seqLen},\"batch\":{batch},\"numClasses\":{numClasses},\"seed\":{seed},\"tolerance\":{logitTol.ToString("R", CultureInfo.InvariantCulture)}}}");
+        Console.Write(",\"results\":[");
+        for (int i = 0; i < results.Count; i++)
+        {
+            if (i > 0) Console.Write(",");
+            var r = results[i];
+            Console.Write($"{{\"mode\":\"{r.Mode}\",\"batch\":{r.Batch},\"seqLen\":{r.SeqLen},\"maxAbsLogitDiff\":{r.MaxAbs.ToString("R", CultureInfo.InvariantCulture)},\"argmaxMismatches\":{r.ArgmaxMismatches},\"pass\":{(r.Pass ? "true" : "false")}}}");
+        }
+        Console.WriteLine("]}");
+    }
+    else if (!allPass)
     {
         Console.Error.WriteLine("PARITY FAIL");
-        Environment.ExitCode = 1;
-        return;
+    }
+    else
+    {
+        Console.WriteLine("PARITY PASS");
     }
 
-    Console.WriteLine("PARITY PASS");
+    if (!allPass) Environment.ExitCode = 1;
 }
 
-static ParityResult ParityLinear(int vocab, int embed, int hidden, int seqLen, int batch, int seed, float tol)
+static string JsonString(string value)
+{
+    return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n") + "\"";
+}
+
+static ParityResult ParityLinear(int vocab, int embed, int hidden, int seqLen, int batch, int numClasses, int seed, float tol)
 {
     var rng = new Random(seed);
     float[] emb = Rand(vocab * embed, rng);
     float[] fc1Cpu = Rand(hidden * embed, rng);
     float[] fc1B = Rand(hidden, rng);
-    float[] fc2Cpu = Rand(2 * hidden, rng);
-    float[] fc2B = Rand(2, rng);
+    float[] fc2Cpu = Rand(numClasses * hidden, rng);
+    float[] fc2B = Rand(numClasses, rng);
     int[] tokens = Tokens(batch, seqLen, vocab, seed + 100);
 
-    var cpu = new TextClassifierModel<float>(vocab, embed, hidden, 2, seqLen);
+    var cpu = new TextClassifierModel<float>(vocab, embed, hidden, numClasses, seqLen);
     SeedLinearCpu(cpu, emb, fc1Cpu, fc1B, fc2Cpu, fc2B);
     cpu.Eval();
 
-    using var gpu = new GpuTextLinearClassifier(vocab, embed, hidden, seed);
+    using var gpu = new GpuTextLinearClassifier(vocab, embed, hidden, seed, numClasses);
     gpu.SetWeightsCpuLayout(vocab, embed, seqLen, emb, fc1Cpu, fc1B, fc2Cpu, fc2B);
 
     var cpuLogits = ForwardLinearCpu(cpu, tokens, batch, seqLen);
     var gpuLogits = gpu.Forward(tokens, batch, seqLen);
-    return Compare("linear", batch, seqLen, 2, cpuLogits, gpuLogits, tol);
+    return Compare("linear", batch, seqLen, numClasses, cpuLogits, gpuLogits, tol);
 }
 
-static ParityResult ParityConv(int vocab, int embed, int hidden, int seqLen, int batch, int seed, float tol)
+static ParityResult ParityConv(int vocab, int embed, int hidden, int seqLen, int batch, int numClasses, int seed, float tol)
 {
     var rng = new Random(seed);
     int convHidden = 64 * 3 * seqLen;
@@ -183,41 +243,41 @@ static ParityResult ParityConv(int vocab, int embed, int hidden, int seqLen, int
     float[] c2w = Rand(64 * embed * 5, rng); float[] c2b = Rand(64, rng);
     float[] c3w = Rand(64 * embed * 7, rng); float[] c3b = Rand(64, rng);
     float[] fc1Cpu = Rand(hidden * convHidden, rng); float[] fc1B = Rand(hidden, rng);
-    float[] fc2Cpu = Rand(2 * hidden, rng); float[] fc2B = Rand(2, rng);
+    float[] fc2Cpu = Rand(numClasses * hidden, rng); float[] fc2B = Rand(numClasses, rng);
     int[] tokens = Tokens(batch, seqLen, vocab, seed + 200);
 
-    var cpu = new ConvTextClassifierModel<float>(vocab, embed, hidden, 2, seqLen);
+    var cpu = new ConvTextClassifierModel<float>(vocab, embed, hidden, numClasses, seqLen);
     SeedConvCpu(cpu, vocab, embed, seqLen, emb, c1w, c1b, c2w, c2b, c3w, c3b, fc1Cpu, fc1B, fc2Cpu, fc2B);
     cpu.Eval();
 
-    using var gpu = new GpuTextConvClassifier(vocab, embed, hidden, seqLen, seed);
+    using var gpu = new GpuTextConvClassifier(vocab, embed, hidden, seqLen, seed, numClasses);
     gpu.SetWeightsCpuLayout(vocab, embed, seqLen, emb, c1w, c1b, c2w, c2b, c3w, c3b, fc1Cpu, fc1B, fc2Cpu, fc2B);
 
     var cpuLogits = ForwardConvCpu(cpu, tokens, batch, seqLen);
     var gpuLogits = gpu.Forward(tokens, batch);
-    return Compare("conv", batch, seqLen, 2, cpuLogits, gpuLogits, tol);
+    return Compare("conv", batch, seqLen, numClasses, cpuLogits, gpuLogits, tol);
 }
 
-static ParityResult ParityToken(int vocab, int embed, int hidden, int seqLen, int batch, int seed, float tol)
+static ParityResult ParityToken(int vocab, int embed, int hidden, int seqLen, int batch, int numClasses, int seed, float tol)
 {
     var rng = new Random(seed);
     float[] emb = Rand(vocab * embed, rng);
     float[] fc1Cpu = Rand(hidden * embed, rng);
     float[] fc1B = Rand(hidden, rng);
-    float[] fc2Cpu = Rand(2 * hidden, rng);
-    float[] fc2B = Rand(2, rng);
+    float[] fc2Cpu = Rand(numClasses * hidden, rng);
+    float[] fc2B = Rand(numClasses, rng);
     int[] tokens = Tokens(batch, seqLen, vocab, seed + 300);
 
-    var cpu = new TokenClassifierModel<float>(vocab, embed, hidden, 2, seqLen);
+    var cpu = new TokenClassifierModel<float>(vocab, embed, hidden, numClasses, seqLen);
     SeedTokenCpu(cpu, vocab, embed, emb, fc1Cpu, fc1B, fc2Cpu, fc2B);
     cpu.Eval();
 
-    using var gpu = new GpuTokenClassifier(vocab, embed, hidden, seed);
+    using var gpu = new GpuTokenClassifier(vocab, embed, hidden, seed, numClasses);
     gpu.SetWeightsCpuLayout(vocab, embed, seqLen, emb, fc1Cpu, fc1B, fc2Cpu, fc2B);
 
     var cpuLogits = ForwardTokenCpu(cpu, tokens, batch, seqLen);
     var gpuLogits = gpu.Forward(tokens, batch, seqLen);
-    return Compare("token", batch, seqLen, 2, cpuLogits, gpuLogits, tol);
+    return Compare("token", batch, seqLen, numClasses, cpuLogits, gpuLogits, tol);
 }
 
 static ParityResult Compare(string mode, int batch, int seqLen, int numClasses, float[] cpuLogits, float[] gpuLogits, float tol)
@@ -280,11 +340,12 @@ static void SeedLinearCpu(TextClassifierModel<float> model, float[] emb, float[]
 
 static void SeedTokenCpu(TokenClassifierModel<float> model, int vocab, int embed, float[] emb, float[] fc1Cpu, float[] fc1B, float[] fc2Cpu, float[] fc2B)
 {
+    int numClasses = fc2B.Length;
     var ps = model.GetParameters().Values.ToArray();
     ps[0].Tensor = ReverseGradTensor<float>.FromMatrix(emb, vocab, embed, requiresGrad: false);
     ps[1].Tensor = ReverseGradTensor<float>.FromMatrix(fc1Cpu, fc1Cpu.Length / embed, embed, requiresGrad: false);
     ps[2].Tensor = ReverseGradTensor<float>.FromMatrix(fc1B, 1, fc1B.Length, requiresGrad: false);
-    ps[3].Tensor = ReverseGradTensor<float>.FromMatrix(fc2Cpu, 2, fc2Cpu.Length / 2, requiresGrad: false);
+    ps[3].Tensor = ReverseGradTensor<float>.FromMatrix(fc2Cpu, numClasses, fc2Cpu.Length / numClasses, requiresGrad: false);
     ps[4].Tensor = ReverseGradTensor<float>.FromMatrix(fc2B, 1, fc2B.Length, requiresGrad: false);
 }
 
@@ -921,9 +982,14 @@ sealed class Options
     public int MaxSeqLen { get; set; } = 20;
     public int MaxVocab { get; set; } = 5000;
     public int NumSamples { get; set; } = 1000;
+    public int NumClasses { get; set; } = 2;
     public double LearningRate { get; set; } = 0.001;
+    public double Tolerance { get; set; } = 2e-4;
     public int Seed { get; set; } = 42;
     public string Mode { get; set; } = "linear";
+    public string Precision { get; set; } = "f32";
+    public string Quantization { get; set; } = "none";
+    public bool Json { get; set; }
     public bool Help { get; set; }
     public bool Silk { get; set; }
     public bool AutoSilk { get; set; } = true;
@@ -977,14 +1043,29 @@ sealed class Options
                 case "--num-samples":
                     o.NumSamples = ReadInt(args, ref i, args[i]);
                     break;
+                case "--num-classes":
+                    o.NumClasses = ReadInt(args, ref i, args[i]);
+                    break;
                 case "--lr":
                     o.LearningRate = ReadDouble(args, ref i, args[i]);
+                    break;
+                case "--tolerance":
+                    o.Tolerance = ReadDouble(args, ref i, args[i]);
                     break;
                 case "--seed":
                     o.Seed = ReadInt(args, ref i, args[i]);
                     break;
                 case "--mode":
                     o.Mode = ReadString(args, ref i, args[i]);
+                    break;
+                case "--precision":
+                    o.Precision = ReadString(args, ref i, args[i]).ToLowerInvariant();
+                    break;
+                case "--quantization":
+                    o.Quantization = ReadString(args, ref i, args[i]).ToLowerInvariant();
+                    break;
+                case "--json":
+                    o.Json = true;
                     break;
                 case "--benchmark":
                     o.Command = "benchmark";
@@ -1041,9 +1122,14 @@ sealed class Options
               --max-seq-len <n>       Max sequence length (default: 20)
               --max-vocab <n>         Max vocabulary size (default: 5000)
               --num-samples <n>       Samples to generate (default: 1000)
+              --num-classes <n>       Number of classes (default: 2)
               --lr <rate>             Learning rate (default: 0.001)
+              --tolerance <x>         Parity max-abs logits tolerance (default: 0.0002)
               --seed <n>              Random seed (default: 42)
               --mode <mode>           Model mode: linear, conv, token, or all (default: linear; parity default: all)
+              --precision <f32>       Precision (default: f32). GPU text classifiers support f32 only; bf16/fp16/native rejected loudly.
+              --quantization <none>   Quantization (default: none). Classifier quantization is N/A by design; int8/int4 rejected loudly.
+              --json                  Emit machine-readable JSON (parity command)
                --silk                  Train/predict/parity on the Silk/OpenCL device (linear/conv/token where supported)
                --auto-silk             Enable auto-selection of Silk when beneficial (default: on)
                --no-auto-silk          Disable auto-selection; use CPU unless --silk is given

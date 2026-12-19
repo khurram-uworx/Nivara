@@ -65,8 +65,13 @@ dotnet run -c Release --project samples/NivaraClassifier -- --command parity --s
 | `--batch-size <int>` | 32 | Batch size |
 | `--epochs <int>` | 10 | Training epochs |
 | `--num-samples <int>` | 1000 | Samples to generate |
+| `--num-classes <int>` | 2 | Number of classes |
 | `--lr <float>` | 0.001 | Learning rate |
+| `--tolerance <float>` | 0.0002 | Parity max-abs logits tolerance |
 | `--seed <int>` | 42 | RNG seed |
+| `--precision <f32>` | `f32` | Precision. GPU text classifiers support `f32` only; other values rejected loudly. |
+| `--quantization <none>` | `none` | Quantization. N/A by design for classifiers; non-`none` rejected loudly. |
+| `--json` | - | Machine-readable JSON output (parity command) |
 | `--mode <linear\|conv\|token\|all>` | `linear` (`all` for parity) | Model: `linear` = Embedding → MeanPool → MLP, `conv` = TextCNN (kernels 3,5,7), `token` = per-token classifier. `all` runs linear+conv+token (parity command). |
 | `--silk` | - | Silk/OpenCL path: linear/conv training (device backward + fused Adam), prediction, and `parity` numeric oracle. Explicit `--silk` fails loudly if no OpenCL device is available (no silent CPU fallback). |
 | `--auto-silk` | on | Auto-select Silk when beneficial (conv: always if device available; linear: only at batch >= 128). When auto-selected and Silk is unavailable, falls back to CPU. Use `--no-auto-silk` to disable. |

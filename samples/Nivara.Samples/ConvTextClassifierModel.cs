@@ -105,9 +105,10 @@ public sealed class ConvTextClassifierModel<T> : Module<T> where T : struct, IFl
         ps[idx++].Tensor = ReverseGradTensor<T>.FromArray(conv3Biases, false);
 
         int convHidden = 64 * 3 * maxSeqLen;
+        int numClasses = fc2Biases.Length;
         ps[idx++].Tensor = ReverseGradTensor<T>.FromMatrix(fc1WeightsCpuLayout, fc1WeightsCpuLayout.Length / convHidden, convHidden, false);
         ps[idx++].Tensor = ReverseGradTensor<T>.FromMatrix(fc1Biases, 1, fc1Biases.Length, false);
-        ps[idx++].Tensor = ReverseGradTensor<T>.FromMatrix(fc2WeightsCpuLayout, 2, fc2WeightsCpuLayout.Length / 2, false);
+        ps[idx++].Tensor = ReverseGradTensor<T>.FromMatrix(fc2WeightsCpuLayout, numClasses, fc2WeightsCpuLayout.Length / numClasses, false);
         ps[idx++].Tensor = ReverseGradTensor<T>.FromMatrix(fc2Biases, 1, fc2Biases.Length, false);
     }
 
