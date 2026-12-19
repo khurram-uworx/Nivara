@@ -21,6 +21,8 @@ var options = args.Length == 0
 if (options.Help)
 {
     Options.PrintHelp();
+    if (options.ParseError)
+        Environment.ExitCode = 2;
     return;
 }
 
@@ -430,7 +432,7 @@ void RunTraining(Options opt)
         Array.Copy(encoded, 0, testTokens, i * opt.MaxSeqLen, opt.MaxSeqLen);
     }
 
-    bool wantSilk = opt.Silk || (opt.AutoSilk && ShouldAutoSilk(opt));
+    bool wantSilk = opt.Silk;
     if (wantSilk && opt.Mode == "conv")
     {
         GpuTextConvClassifier? silkConv = null;
@@ -440,19 +442,12 @@ void RunTraining(Options opt)
         }
         catch (InvalidOperationException ex)
         {
-            if (opt.Silk)
-            {
-                Console.Error.WriteLine($"Silk/OpenCL unavailable: {ex.Message}");
-                Environment.Exit(1);
-            }
-
-            Console.WriteLine($"Silk/OpenCL unavailable ({ex.Message}); auto-silk falling back to CPU trainer.");
+            Console.Error.WriteLine($"Silk/OpenCL unavailable: {ex.Message}");
+            Environment.Exit(1);
         }
 
         if (silkConv is not null)
         {
-            if (!opt.Silk && opt.AutoSilk)
-                Console.WriteLine("Auto-selected Silk for conv mode (OpenCL available).");
             Console.WriteLine("Training conv on Silk (device forward, device backward)...");
             var epochs = silkConv.Train(trainTokens, trainLabels, opt.BatchSize, opt.MaxSeqLen, opt.Epochs, (float)opt.LearningRate, opt.Seed);
             foreach (var e in epochs)
@@ -507,19 +502,12 @@ void RunTraining(Options opt)
         }
         catch (InvalidOperationException ex)
         {
-            if (opt.Silk)
-            {
-                Console.Error.WriteLine($"Silk/OpenCL unavailable: {ex.Message}");
-                Environment.Exit(1);
-            }
-
-            Console.WriteLine($"Silk/OpenCL unavailable ({ex.Message}); auto-silk falling back to CPU trainer.");
+            Console.Error.WriteLine($"Silk/OpenCL unavailable: {ex.Message}");
+            Environment.Exit(1);
         }
 
         if (silkModel is not null)
         {
-            if (!opt.Silk && opt.AutoSilk)
-                Console.WriteLine($"Auto-selected Silk for linear mode (batch {opt.BatchSize} >= 128, OpenCL available).");
             Console.WriteLine("Training on Silk (device backward, device Adam)...");
             var epochs = silkModel.Train(trainTokens, trainLabels, opt.BatchSize, opt.MaxSeqLen, opt.Epochs, (float)opt.LearningRate, opt.Seed);
             foreach (var e in epochs)
@@ -683,7 +671,7 @@ void RunPrediction(Options opt)
     Func<int[], int[]> predict;
     IDisposable? silkGpu = null;
     Func<int[], int[]>? silkPredict = null;
-    bool wantSilkPredict = opt.Silk || (opt.AutoSilk && opt.Mode == "conv");
+    bool wantSilkPredict = opt.Silk;
     if (wantSilkPredict)
     {
         try
@@ -759,13 +747,8 @@ void RunPrediction(Options opt)
         }
         catch (InvalidOperationException ex)
         {
-            if (opt.Silk)
-            {
-                Console.Error.WriteLine($"Silk/OpenCL unavailable: {ex.Message}");
-                Environment.Exit(1);
-            }
-
-            Console.WriteLine($"Silk/OpenCL unavailable ({ex.Message}); auto-silk falling back to CPU model.");
+            Console.Error.WriteLine($"Silk/OpenCL unavailable: {ex.Message}");
+            Environment.Exit(1);
         }
     }
 
@@ -967,15 +950,6 @@ void RunPredictionOnnx(Options opt)
     }
 }
 
-static bool ShouldAutoSilk(Options opt)
-{
-    // Heuristic from README: Silk is worth enabling when:
-    // - conv mode: always (device-side conv + fused Adam dominate dispatch cost)
-    // - linear mode: only at batch >= 128 (dispatch cost amortizes over two GEMMs)
-    if (opt.Mode == "conv") return true;
-    return opt.BatchSize >= 128;
-}
-
 // ── Types ───────────────────────────────────────────────────────────────────
 
 sealed class Options
@@ -1003,8 +977,8 @@ sealed class Options
     public bool Json { get; set; }
     public bool Help { get; set; }
     public bool Silk { get; set; }
-    public bool AutoSilk { get; set; } = true;
     public bool BatchSizeExplicit { get; set; }
+    public bool ParseError { get; set; }
 
     public static Options Parse(string[] args)
     {
@@ -1084,12 +1058,6 @@ sealed class Options
                 case "--silk":
                     o.Silk = true;
                     break;
-                case "--auto-silk":
-                    o.AutoSilk = true;
-                    break;
-                case "--no-auto-silk":
-                    o.AutoSilk = false;
-                    break;
                 case "--help":
                 case "-h":
                     o.Help = true;
@@ -1097,6 +1065,7 @@ sealed class Options
                 default:
                     Console.Error.WriteLine($"Unknown option: {args[i]}");
                     o.Help = true;
+                    o.ParseError = true;
                     break;
             }
         }
@@ -1142,8 +1111,6 @@ sealed class Options
               --quantization <mode>   Quantization: none, int8-block32 (default: none). Quantized bundles dequantize on load; unsupported runtime combos fail loudly.
               --json                  Emit machine-readable JSON (parity command)
                --silk                  Train/predict/parity on the Silk/OpenCL device (linear/conv/token where supported)
-               --auto-silk             Enable auto-selection of Silk when beneficial (default: on)
-               --no-auto-silk          Disable auto-selection; use CPU unless --silk is given
               --help, -h              Show this help
             """);
     }
