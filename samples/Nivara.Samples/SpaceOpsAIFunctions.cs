@@ -1,5 +1,6 @@
 using Microsoft.Extensions.AI;
 using Nivara.AI;
+using Nivara.Silk;
 using System.ComponentModel;
 using System.Text.Json.Nodes;
 
@@ -89,7 +90,7 @@ public static class SpaceOpsAIFunctions
                 JsonSchemaCreateOptions = defaultSchemaOptions.JsonSchemaCreateOptions
             });
 
-    public static AIFunction CreateMembershipTool() =>
+    public static AIFunction CreateMembershipTool(SilkRuntime? runtime = null) =>
         AIFunctionFactory.Create(
             ([Description("Candidate vector as a flat float array (length = dimensions, >= 1).")] float[] candidate,
              [Description("Member vectors stored row-major as a flat float array (length = memberCount * candidate.Length, >= 2 rows). Row width must equal candidate length.")] float[] membersFlat,
@@ -103,7 +104,9 @@ public static class SpaceOpsAIFunctions
                     throw new ArgumentException("Candidate vector must be non-empty.", nameof(candidate));
 
                 var memberCount = GetFlatRowCount(membersFlat, candidate.Length, nameof(membersFlat));
-                return SpaceOps.MembershipByKnnDistance(candidate, membersFlat, memberCount, candidate.Length, k, quantile, cancellationToken);
+                return runtime is null
+                    ? SpaceOps.MembershipByKnnDistance(candidate, membersFlat, memberCount, candidate.Length, k, quantile, cancellationToken)
+                    : SilkSpaceOps.MembershipByKnnDistance(runtime, candidate, membersFlat, memberCount, candidate.Length, k, quantile, cancellationToken);
             },
             new AIFunctionFactoryOptions
             {
@@ -112,7 +115,7 @@ public static class SpaceOpsAIFunctions
                 JsonSchemaCreateOptions = membershipSchemaOptions.JsonSchemaCreateOptions
             });
 
-    public static AIFunction CreatePopulationShiftTool() =>
+    public static AIFunction CreatePopulationShiftTool(SilkRuntime? runtime = null) =>
         AIFunctionFactory.Create(
             ([Description("Population A vectors stored row-major as a flat float array (length = rowCountA * dimensions). Each row has 'dimensions' values.")] float[] aFlat,
              [Description("Population B vectors stored row-major as a flat float array (length = rowCountB * dimensions). Each row has 'dimensions' values.")] float[] bFlat,
@@ -131,18 +134,32 @@ public static class SpaceOpsAIFunctions
                 var rowCountA = GetFlatRowCount(aFlat, dimensions, nameof(aFlat));
                 var rowCountB = GetFlatRowCount(bFlat, dimensions, nameof(bFlat));
                 var limits = new PopulationShiftLimits(maxRowsPerPopulation, maxCombinedRows);
-                return SpaceOps.PopulationShiftRbfMmd(
-                    aFlat,
-                    rowCountA,
-                    bFlat,
-                    rowCountB,
-                    dimensions,
-                    bandwidth,
-                    permutations,
-                    seed,
-                    alpha,
-                    limits,
-                    cancellationToken);
+                return runtime is null
+                    ? SpaceOps.PopulationShiftRbfMmd(
+                        aFlat,
+                        rowCountA,
+                        bFlat,
+                        rowCountB,
+                        dimensions,
+                        bandwidth,
+                        permutations,
+                        seed,
+                        alpha,
+                        limits,
+                        cancellationToken)
+                    : SilkSpaceOps.PopulationShiftRbfMmd(
+                        runtime,
+                        aFlat,
+                        rowCountA,
+                        bFlat,
+                        rowCountB,
+                        dimensions,
+                        bandwidth,
+                        permutations,
+                        seed,
+                        alpha,
+                        limits,
+                        cancellationToken);
             },
             new AIFunctionFactoryOptions
             {
@@ -180,7 +197,7 @@ public static class SpaceOpsAIFunctions
                 JsonSchemaCreateOptions = defaultSchemaOptions.JsonSchemaCreateOptions
             });
 
-    public static AIFunction CreateKnnOutlierScoresTool() =>
+    public static AIFunction CreateKnnOutlierScoresTool(SilkRuntime? runtime = null) =>
         AIFunctionFactory.Create(
             ([Description("Vectors stored row-major as a flat float array (length = rowCount * dimensions). Each row has 'dimensions' values.")] float[] vectorsFlat,
              [Description("Vector dimension (values per row); must be >= 1.")] int dimensions,
@@ -189,7 +206,10 @@ public static class SpaceOpsAIFunctions
             {
                 ArgumentNullException.ThrowIfNull(vectorsFlat);
                 var rowCount = GetFlatRowCount(vectorsFlat, dimensions, nameof(vectorsFlat));
-                return new KnnOutlierScoresResult(SpaceOps.KnnOutlierScores(vectorsFlat, rowCount, dimensions, k, cancellationToken), KnnOutlierScoresDescription);
+                var scores = runtime is null
+                    ? SpaceOps.KnnOutlierScores(vectorsFlat, rowCount, dimensions, k, cancellationToken)
+                    : SilkSpaceOps.KnnOutlierScores(runtime, vectorsFlat, rowCount, dimensions, k, cancellationToken);
+                return new KnnOutlierScoresResult(scores, KnnOutlierScoresDescription);
             },
             new AIFunctionFactoryOptions
             {
@@ -215,13 +235,13 @@ public static class SpaceOpsAIFunctions
                 JsonSchemaCreateOptions = defaultSchemaOptions.JsonSchemaCreateOptions
             });
 
-    public static IReadOnlyList<AIFunction> CreateAll() =>
+    public static IReadOnlyList<AIFunction> CreateAll(SilkRuntime? runtime = null) =>
     [
         CreateNearestReferenceTool(),
-        CreateMembershipTool(),
-        CreatePopulationShiftTool(),
+        CreateMembershipTool(runtime),
+        CreatePopulationShiftTool(runtime),
         CreateCompareChoiceLogitsTool(),
-        CreateKnnOutlierScoresTool(),
+        CreateKnnOutlierScoresTool(runtime),
         CreateLeaveOneOutCentroidDistancesTool()
     ];
 

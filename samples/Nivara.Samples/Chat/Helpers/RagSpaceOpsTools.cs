@@ -1,6 +1,7 @@
 using Microsoft.Extensions.AI;
 using Nivara;
 using Nivara.AI;
+using Nivara.Silk;
 using System.ComponentModel;
 
 namespace Nivara.Samples.Chat.Helpers;
@@ -28,13 +29,13 @@ public static class RagSpaceOpsTools
         "Permutation-calibrated RBF MMD population-shift test between two named corpus groups (AclGroup slices). Returns shifted, pValue, effectSize, permutations, bandwidth, alpha, and test. p-value is not P(shifted); not a posterior.";
 
     /// <summary>Creates corpus-bound tools over a loaded <see cref="RagIndex"/>.</summary>
-    public static IReadOnlyList<AIFunction> CreateAll(RagIndex index, int defaultTopN = 5)
+    public static IReadOnlyList<AIFunction> CreateAll(RagIndex index, int defaultTopN = 5, SilkRuntime? runtime = null)
     {
         ArgumentNullException.ThrowIfNull(index);
         if (index.Frame is null)
             throw new InvalidOperationException("RagIndex has no frame. Build the index with frame store (not --store inmemory) before creating SpaceOps tools.");
 
-        return CreateAll(index.Frame, index.Chunks, (text, ct) => index.EmbedAsync(text, ct), index.AclGroupFilter, defaultTopN);
+        return CreateAll(index.Frame, index.Chunks, (text, ct) => index.EmbedAsync(text, ct), index.AclGroupFilter, defaultTopN, runtime);
     }
 
     /// <summary>Creates corpus-bound tools over an explicit frame/chunk set. Intended for tests.</summary>
@@ -43,7 +44,8 @@ public static class RagSpaceOpsTools
         IReadOnlyList<RagChunk> chunks,
         Func<string, CancellationToken, Task<float[]?>> embedQuery,
         string? aclGroupFilter = null,
-        int defaultTopN = 5)
+        int defaultTopN = 5,
+        SilkRuntime? runtime = null)
     {
         ArgumentNullException.ThrowIfNull(frame);
         ArgumentNullException.ThrowIfNull(chunks);
@@ -55,14 +57,14 @@ public static class RagSpaceOpsTools
 
         return
         [
-            CreateCheckQueryInScopeTool(workingFrame, embedQuery),
-            CreateFindOutlierChunksTool(workingFrame, workingChunks, defaultTopN),
+            CreateCheckQueryInScopeTool(workingFrame, embedQuery, runtime),
+            CreateFindOutlierChunksTool(workingFrame, workingChunks, defaultTopN, runtime),
             CreateNearestDocSectionTool(workingFrame, embedQuery),
-            CreateCompareCorpusShiftTool(workingFrame)
+            CreateCompareCorpusShiftTool(workingFrame, runtime)
         ];
     }
 
-    public static AIFunction CreateCheckQueryInScopeTool(NivaraFrame frame, Func<string, CancellationToken, Task<float[]?>> embedQuery) =>
+    public static AIFunction CreateCheckQueryInScopeTool(NivaraFrame frame, Func<string, CancellationToken, Task<float[]?>> embedQuery, SilkRuntime? runtime = null) =>
         AIFunctionFactory.Create(
             async ([Description("The user query to check against the indexed corpus.")] string query,
                    [Description("Neighbour rank: 0 means min(10, memberCount - 1); otherwise 1 <= k < memberCount.")] int k = 0,
@@ -71,11 +73,13 @@ public static class RagSpaceOpsTools
             {
                 var vector = await EmbedRequiredAsync(embedQuery, query, cancellationToken).ConfigureAwait(false);
                 EnsureMinRows(frame, 2, "in-scope check");
-                return SpaceOps.MembershipByKnnDistance(frame, "Embedding", vector, k, quantile, cancellationToken: cancellationToken);
+                return runtime is null
+                    ? SpaceOps.MembershipByKnnDistance(frame, "Embedding", vector, k, quantile, cancellationToken: cancellationToken)
+                    : SilkSpaceOps.MembershipByKnnDistance(runtime, frame, "Embedding", vector, k, quantile, cancellationToken);
             },
             new AIFunctionFactoryOptions { Name = CheckQueryInScopeToolName, Description = InScopeDescription });
 
-    public static AIFunction CreateFindOutlierChunksTool(NivaraFrame frame, IReadOnlyList<RagChunk> chunks, int defaultTopN = 5) =>
+    public static AIFunction CreateFindOutlierChunksTool(NivaraFrame frame, IReadOnlyList<RagChunk> chunks, int defaultTopN = 5, SilkRuntime? runtime = null) =>
         AIFunctionFactory.Create(
             ([Description("Neighbour rank (k-th nearest other row); must satisfy 1 <= k < row count.")] int k = 5,
              [Description("Maximum number of most-isolated chunks to return.")] int topN = -1,
@@ -83,7 +87,9 @@ public static class RagSpaceOpsTools
             {
                 int take = topN > 0 ? topN : defaultTopN;
                 EnsureMinRows(frame, 2, "outlier scoring");
-                var scores = SpaceOps.KnnOutlierScores(frame, "Embedding", k, cancellationToken: cancellationToken);
+                var scores = runtime is null
+                    ? SpaceOps.KnnOutlierScores(frame, "Embedding", k, cancellationToken: cancellationToken)
+                    : SilkSpaceOps.KnnOutlierScores(runtime, frame, "Embedding", k, cancellationToken);
                 if (scores.Count != chunks.Count)
                     throw new InvalidOperationException($"Outlier score count ({scores.Count}) does not match chunk count ({chunks.Count}).");
 
@@ -126,7 +132,7 @@ public static class RagSpaceOpsTools
             },
             new AIFunctionFactoryOptions { Name = NearestDocSectionToolName, Description = NearestSectionDescription });
 
-    public static AIFunction CreateCompareCorpusShiftTool(NivaraFrame frame) =>
+    public static AIFunction CreateCompareCorpusShiftTool(NivaraFrame frame, SilkRuntime? runtime = null) =>
         AIFunctionFactory.Create(
             ([Description("First corpus group name (matched against AclGroup, case-insensitive).")] string groupA,
              [Description("Second corpus group name (matched against AclGroup, case-insensitive).")] string groupB,
@@ -150,7 +156,9 @@ public static class RagSpaceOpsTools
                 if (frameB.RowCount < 2)
                     throw new ArgumentException($"Group '{groupB}' has {frameB.RowCount} indexed chunk(s); at least 2 are required for a population-shift test.", nameof(groupB));
 
-                return SpaceOps.PopulationShiftRbfMmd(frameA, frameB, "Embedding", bandwidth, permutations, seed, alpha, cancellationToken: cancellationToken);
+                return runtime is null
+                    ? SpaceOps.PopulationShiftRbfMmd(frameA, frameB, "Embedding", bandwidth, permutations, seed, alpha, cancellationToken: cancellationToken)
+                    : SilkSpaceOps.PopulationShiftRbfMmd(runtime, frameA, frameB, "Embedding", bandwidth, permutations, seed, alpha, cancellationToken: cancellationToken);
             },
             new AIFunctionFactoryOptions { Name = CompareCorpusShiftToolName, Description = ShiftDescription });
 
@@ -287,3 +295,4 @@ public static class RagSpaceOpsTools
         };
     }
 }
+

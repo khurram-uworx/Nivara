@@ -160,9 +160,9 @@ if (SampleArgs.HasFlag(args, "--space-ops"))
 if (SampleArgs.HasFlag(args, "--space-ops-tools"))
 {
     Console.WriteLine("\n=== Space operations as MEAI agent tools ===");
-    var tools = SpaceOpsAIFunctions.CreateAll();
+    var tools = SpaceOpsAIFunctions.CreateAll(silkRuntime);
     ChatOptions chatOptions = new() { Tools = [.. tools] };
-    Console.WriteLine($"Registered {chatOptions.Tools!.Count} AIFunction tools for IChatClient:");
+    Console.WriteLine($"Registered {chatOptions.Tools!.Count} AIFunction tools for IChatClient (backend={(silkRuntime is null ? "cpu" : "silk")}):");
     foreach (var tool in tools)
         Console.WriteLine($"  - {tool.Name}: {tool.Description}");
 
