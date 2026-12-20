@@ -3,6 +3,7 @@ using Microsoft.Extensions.AI;
 using Nivara.AI;
 using Nivara.Samples;
 using Nivara.Samples.Vdm;
+using Nivara.Silk;
 using System.Diagnostics;
 
 Console.WriteLine("=== NivaraVdm — Venn-style Vector Decision Model (MEAI + MEVD + AutoDiff) ===\n");
@@ -55,6 +56,11 @@ int dimensions = GetGeneratorDimension(generator, embedderName);
 loadSw.Stop();
 Console.WriteLine($"Embedder: {DescribeEmbedder(embedderName)}  dims={dimensions}  modelDir={modelDir}");
 Console.WriteLine($"  load: {loadSw.ElapsedMilliseconds} ms\n");
+
+bool useSilkSpaceOps = SampleArgs.HasFlag(args, "--silk");
+using SilkRuntime? silkRuntime = useSilkSpaceOps ? new SilkRuntime(enableQueueProfiling: false) : null;
+if (silkRuntime is not null)
+    Console.WriteLine($"SpaceOps backend: Silk/OpenCL ({silkRuntime.DeviceName})\n");
 
 async Task RunBenchmarkAsync(IEmbeddingGenerator<string, Embedding<float>> embedder, int dims, string[] opts, (string key, string option, double outcome, string text)[] seedCases, string q, int warmup, int iters)
 {
@@ -129,28 +135,34 @@ if (SampleArgs.HasFlag(args, "--space-ops"))
     var nearestReference = SpaceOps.NearestReference(queryEmbedding.Span, seedLabelIndices, seedVectors, options);
     Console.WriteLine($"nearest reference: {nearestReference.Label} (margin {nearestReference.Margin:F4}) — {nearestReference.Semantics}");
 
-    var outlierScores = SpaceOps.KnnOutlierScores(seedVectors, k: 2);
+    var outlierScores = silkRuntime is null
+        ? SpaceOps.KnnOutlierScores(seedVectors, k: 2)
+        : SilkSpaceOps.KnnOutlierScores(silkRuntime, seedVectors, k: 2);
     Console.WriteLine($"k-NN outlier scores (k=2): {string.Join(", ", outlierScores.Select(v => v.ToString("F3")))}");
 
-    var membership = SpaceOps.MembershipByKnnDistance(queryEmbedding.Span, seedVectors);
+    var membership = silkRuntime is null
+        ? SpaceOps.MembershipByKnnDistance(queryEmbedding.Span, seedVectors)
+        : SilkSpaceOps.MembershipByKnnDistance(silkRuntime, queryEmbedding.Span, seedVectors);
     Console.WriteLine($"membership: {membership.IsMember} (distance {membership.Distance:F4}, cutoff {membership.ReferenceCutoff:F4}) — {membership.Semantics}");
 
     var accountVectors = seedVectors.Where((_, i) => seedLabelIndices[i] == 0).ToArray();
     var billingVectors = seedVectors.Where((_, i) => seedLabelIndices[i] == 1).ToArray();
-    var shift = SpaceOps.PopulationShiftRbfMmd(accountVectors, billingVectors, permutations: 99);
+    var shift = silkRuntime is null
+        ? SpaceOps.PopulationShiftRbfMmd(accountVectors, billingVectors, permutations: 99)
+        : SilkSpaceOps.PopulationShiftRbfMmd(silkRuntime, accountVectors, billingVectors, permutations: 99);
     Console.WriteLine($"population shift: shifted={shift.Shifted} p={shift.PValue:F4} effect={shift.EffectSize:F4} — {shift.Test}");
 
     totalSw.Stop();
-    Console.WriteLine($"--space-ops: demo complete. total={totalSw.ElapsedMilliseconds} ms");
+    Console.WriteLine($"--space-ops: demo complete. total={totalSw.ElapsedMilliseconds} ms backend={(silkRuntime is null ? "cpu" : "silk")}");
     return;
 }
 
 if (SampleArgs.HasFlag(args, "--space-ops-tools"))
 {
     Console.WriteLine("\n=== Space operations as MEAI agent tools ===");
-    var tools = SpaceOpsAIFunctions.CreateAll();
+    var tools = SpaceOpsAIFunctions.CreateAll(silkRuntime);
     ChatOptions chatOptions = new() { Tools = [.. tools] };
-    Console.WriteLine($"Registered {chatOptions.Tools!.Count} AIFunction tools for IChatClient:");
+    Console.WriteLine($"Registered {chatOptions.Tools!.Count} AIFunction tools for IChatClient (backend={(silkRuntime is null ? "cpu" : "silk")}):");
     foreach (var tool in tools)
         Console.WriteLine($"  - {tool.Name}: {tool.Description}");
 

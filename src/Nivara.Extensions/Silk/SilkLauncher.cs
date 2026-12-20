@@ -998,6 +998,33 @@ internal static class SilkLauncher
             [(nuint)SilkKernels.GemmGlobalRows(aRows), (nuint)SilkKernels.GemmGlobalCols(bCols)],
             [(nuint)SilkKernels.GemmTileSize, (nuint)SilkKernels.GemmTileSize]);
 
+    public static void KnnKthSquaredEuclideanFromGram(SilkRuntime runtime, nint gram, nint output, nint heap, int n, int k)
+    {
+        if (n < 2) throw new ArgumentOutOfRangeException(nameof(n));
+        if (k < 1 || k >= n) throw new ArgumentOutOfRangeException(nameof(k));
+        runtime.SetBuffer(SilkKernels.KnnKthSquaredEuclideanFromGram, 0, gram);
+        runtime.SetBuffer(SilkKernels.KnnKthSquaredEuclideanFromGram, 1, output);
+        runtime.SetBuffer(SilkKernels.KnnKthSquaredEuclideanFromGram, 2, heap);
+        runtime.SetUInt32(SilkKernels.KnnKthSquaredEuclideanFromGram, 3, (uint)n);
+        runtime.SetUInt32(SilkKernels.KnnKthSquaredEuclideanFromGram, 4, (uint)k);
+        uint local = 64;
+        uint global = ((uint)n + local - 1) / local * local;
+        runtime.Run(SilkKernels.KnnKthSquaredEuclideanFromGram, [(nuint)global], [(nuint)local]);
+    }
+
+    public static void KnnKthCosineDistanceFromGram(SilkRuntime runtime, nint gram, nint output, nint heap, int n, int k)
+    {
+        if (n < 2) throw new ArgumentOutOfRangeException(nameof(n));
+        if (k < 1 || k >= n) throw new ArgumentOutOfRangeException(nameof(k));
+        runtime.SetBuffer(SilkKernels.KnnKthCosineDistanceFromGram, 0, gram);
+        runtime.SetBuffer(SilkKernels.KnnKthCosineDistanceFromGram, 1, output);
+        runtime.SetBuffer(SilkKernels.KnnKthCosineDistanceFromGram, 2, heap);
+        runtime.SetUInt32(SilkKernels.KnnKthCosineDistanceFromGram, 3, (uint)n);
+        runtime.SetUInt32(SilkKernels.KnnKthCosineDistanceFromGram, 4, (uint)k);
+        uint local = 64;
+        uint global = ((uint)n + local - 1) / local * local;
+        runtime.Run(SilkKernels.KnnKthCosineDistanceFromGram, [(nuint)global], [(nuint)local]);
+    }
     public static void ArgMaxPartial(
         SilkRuntime runtime, nint input, nint partialIndex, nint partialValue, int n, int groups)
     {
@@ -4284,3 +4311,5 @@ internal static class SilkLauncher
         runtime.Run(SilkKernels.SubgroupBroadcastShuffleProbe, [32], [32]);
     }
 }
+
+

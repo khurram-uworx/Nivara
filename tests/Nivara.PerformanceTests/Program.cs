@@ -48,6 +48,9 @@ static class Program
         if (args.Any(a => a.Equals("--spaceops-mmd", StringComparison.OrdinalIgnoreCase)))
             return SpaceOpsMmdProbe.Run();
 
+        if (args.Any(a => a.Equals("--spaceops-silk", StringComparison.OrdinalIgnoreCase)))
+            return SpaceOpsSilkProbe.Run();
+
         if (args.Any(a =>
             a.Equals("--chunked", StringComparison.OrdinalIgnoreCase) ||
             a.Equals("--chunked-baseline", StringComparison.OrdinalIgnoreCase) ||
@@ -1155,7 +1158,7 @@ static class Program
                     break;
                 default:
                     Console.Error.WriteLine($"Unknown argument: {args[i]}");
-                    Console.Error.WriteLine("Usage: Nivara.PerformanceTests [--dataset-test] [--safetensors-mmap [<path>]] [--silk-kernels] [--silk-gemm] [--mask] [--laya-forward] [--cpu-gemm] [--cpu-gemv] [--spaceops-mmd] [--dropped-scan] [--only <substring>] [--json <path>] [--compare <baseline.json>] [--runs <n>] [--tolerance <pct>]");
+                    Console.Error.WriteLine("Usage: Nivara.PerformanceTests [--dataset-test] [--safetensors-mmap [<path>]] [--silk-kernels] [--silk-gemm] [--mask] [--laya-forward] [--cpu-gemm] [--cpu-gemv] [--spaceops-mmd] [--spaceops-silk] [--dropped-scan] [--only <substring>] [--json <path>] [--compare <baseline.json>] [--runs <n>] [--tolerance <pct>]");
                     Environment.Exit(2);
                     break;
             }
