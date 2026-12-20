@@ -243,6 +243,8 @@ internal static class SilkKernels
 
     // Device-side reduction for causal-LM greedy decode (#663).
     public const string ArgMax = "argmax";
+    public const string KnnKthSquaredEuclideanFromGram = "knn_kth_sqeuclid_from_gram";
+    public const string KnnKthCosineDistanceFromGram = "knn_kth_cosine_from_gram";
 
     // Analytics (incident) kernels.
     public const string GroupedHashReducePartial = "grouped_hash_reduce_partial";
@@ -352,7 +354,7 @@ internal static class SilkKernels
     /// <summary>Every kernel the translation unit defines, in build order.</summary>
     public static readonly string[] KernelNames =
     [
-         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, BatchedGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax,        GemmAdd, GemmAddBf16, GemmAddF16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvLora, GemmGemvAddLora, GemmGemvLoraBf16, GemmGemvAddLoraBf16, GemmGemvLoraInt8, GemmGemvAddLoraInt8, GemmGemvAddInt8, GemmGemvAddInt4, GemmGemvInt8, GemmInt8, GemmGemvInt4, GemmInt4, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvInt4, RmsNormGemvInt4Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, RmsNormGemvSwiGluInt4, GemmBf16, RmsNormLmHeadInt8, RmsNormLmHeadInt4, RmsNormGemvQ8_0, GemmGemvQ8_0, GemmGemvAddQ8_0, RmsNormGemvSwiGluQ8_0, RmsNormLmHeadQ8_0, GemmQ8_0, RmsNormGemvQ5_0, GemmGemvQ5_0, GemmGemvAddQ5_0, RmsNormGemvSwiGluQ5_0, RmsNormLmHeadQ5_0, GemmQ5_0, RmsNormGemvQ4K, GemmGemvQ4K, GemmGemvAddQ4K, RmsNormGemvSwiGluQ4K, RmsNormLmHeadQ4K, GemmQ4K, RmsNormGemvQ6K, GemmGemvQ6K, GemmGemvAddQ6K, RmsNormGemvSwiGluQ6K, RmsNormLmHeadQ6K, GemmQ6K, RmsNormGemvQ8_0Rope, RmsNormGemvQ5_0Rope, RmsNormGemvQ4KRope, RmsNormGemvQ6KRope,
+         EmbedSum, GatherRows, GatherRowsBf16, GatherRowsF16, GatherRowsBf16Act, LayerNormResidual, LayerNorm, LayerNormBf16Act, Add, AddBias, AddBf16Act, AddBiasBf16Act, SplitColumns, Rotary, RotaryBackward, RotaryQk, RotaryQkBias, GeGlu,        Gemm, GemmF16, GemmBias, GemmBiasBf16, GemmBiasF16, GemmBiasRope, GemmBiasRopeBf16, GemmBiasRopeF16, GemmBiasBf16Act, GemmBiasRopeBf16Act, GemmRelu, GemmReluBf16, GemmReluF16, GemmReluBf16Act, GemmGelu, GemmGeluBf16, GemmGeluF16, GemmGeluBf16Act, GemmSwiGlu, GemmSwiGluBf16, GemmSwiGluBackward, GemmSwiGluBackwardBf16, GemmQkv, GemmQkvBf16, GemmQkvF16, GemmQkvBf16Act, GemmReg2x4, GemmReg4x4, Attention, AttentionSliding, AttentionBf16Act,        RmsNorm, RmsNormResidual, RmsNormLmHead, RmsNormLmHeadBf16, RmsNormLmHeadF16, RmsNormGemv, RmsNormGemvRope, Silu, SwiGlu, SwiGluBackward, CausalGqaAttention, BatchedGqaAttention, DecodeGqaAttention, DecodeGqaAttentionSplitKvPartial, DecodeGqaAttentionSplitKvReduce, ArgMax, KnnKthSquaredEuclideanFromGram, KnnKthCosineDistanceFromGram,        GemmAdd, GemmAddBf16, GemmAddF16, GemmScaledAdd, GemmGemvAdd, GemmGemvScaledAdd, GemmGemvAddBf16, GemmGemvLora, GemmGemvAddLora, GemmGemvLoraBf16, GemmGemvAddLoraBf16, GemmGemvLoraInt8, GemmGemvAddLoraInt8, GemmGemvAddInt8, GemmGemvAddInt4, GemmGemvInt8, GemmInt8, GemmGemvInt4, GemmInt4, MlpBlock, MlpBlockBf16, RmsNormGemvBf16, RmsNormGemvBf16Rope, RmsNormGemvInt8, RmsNormGemvInt8Rope, RmsNormGemvInt4, RmsNormGemvInt4Rope, RmsNormGemvSwiGlu, RmsNormGemvSwiGluBf16, RmsNormGemvSwiGluInt8, RmsNormGemvSwiGluInt4, GemmBf16, RmsNormLmHeadInt8, RmsNormLmHeadInt4, RmsNormGemvQ8_0, GemmGemvQ8_0, GemmGemvAddQ8_0, RmsNormGemvSwiGluQ8_0, RmsNormLmHeadQ8_0, GemmQ8_0, RmsNormGemvQ5_0, GemmGemvQ5_0, GemmGemvAddQ5_0, RmsNormGemvSwiGluQ5_0, RmsNormLmHeadQ5_0, GemmQ5_0, RmsNormGemvQ4K, GemmGemvQ4K, GemmGemvAddQ4K, RmsNormGemvSwiGluQ4K, RmsNormLmHeadQ4K, GemmQ4K, RmsNormGemvQ6K, GemmGemvQ6K, GemmGemvAddQ6K, RmsNormGemvSwiGluQ6K, RmsNormLmHeadQ6K, GemmQ6K, RmsNormGemvQ8_0Rope, RmsNormGemvQ5_0Rope, RmsNormGemvQ4KRope, RmsNormGemvQ6KRope,
         DecodeGqaAttentionOprojFused,
         Conv2d, Conv2dBf16, Conv2dF16, Conv2dBackwardWeightBf16, Conv2dBackwardWeightF16, Conv2dBackwardInputBf16, Conv2dBackwardInputF16, BatchNormEval, Relu, Relu6, MaxPool2d, AdaptiveAvgPool2d,
          GemmTnF16, GemmNtF16, AdamUpdateF16, SgdUpdate, SgdUpdateBf16, SgdUpdateF16, RowSum, RowSumBf16, RowSumF16, RowSubAvg, RowSubAvgBf16, RowSubAvgF16, ReluBackwardBf16, ReluBackwardF16, EmbedSumBf16, EmbedSumF16, EmbScatterAdd, EmbScatterAddBf16, EmbScatterAddF16, EmbZero,
@@ -4960,6 +4962,122 @@ internal static class SilkKernels
             }
         }
 
+        /* SpaceOps (#1903): per-row k-th nearest squared Euclidean distance from a row-major Gram matrix.
+           One work-item per row. Heap buffer is [n*k] floats (global). */
+        __kernel void knn_kth_sqeuclid_from_gram(
+            __global const float* gram,
+            __global float* out,
+            __global float* heap,
+            const uint n,
+            const uint k)
+        {
+            uint i = get_global_id(0);
+            if (i >= n) return;
+            uint base = i * k;
+            uint count = 0;
+            float gii = gram[i * n + i];
+            for (uint j = 0; j < n; j++)
+            {
+                if (j == i) continue;
+                float gjj = gram[j * n + j];
+                float gij = gram[i * n + j];
+                float v = gii + gjj - 2.0f * gij;
+                if (v < 0.0f) v = 0.0f;
+                if (count < k)
+                {
+                    uint idx = count++;
+                    heap[base + idx] = v;
+                    while (idx > 0)
+                    {
+                        uint parent = (idx - 1) / 2;
+                        float a = heap[base + idx];
+                        float b = heap[base + parent];
+                        if (a <= b) break;
+                        heap[base + idx] = b;
+                        heap[base + parent] = a;
+                        idx = parent;
+                    }
+                }
+                else if (v < heap[base])
+                {
+                    heap[base] = v;
+                    uint idx = 0;
+                    while (1)
+                    {
+                        uint left = idx * 2 + 1;
+                        if (left >= k) break;
+                        uint largest = left;
+                        uint right = left + 1;
+                        if (right < k && heap[base + right] > heap[base + left]) largest = right;
+                        if (heap[base + idx] >= heap[base + largest]) break;
+                        float tmp = heap[base + idx];
+                        heap[base + idx] = heap[base + largest];
+                        heap[base + largest] = tmp;
+                        idx = largest;
+                    }
+                }
+            }
+            out[i] = (count == k) ? heap[base] : 0.0f;
+        }
+
+        /* SpaceOps (#1903): per-row k-th nearest cosine distance from a row-major Gram matrix.
+           One work-item per row. Heap buffer is [n*k] floats (global). */
+        __kernel void knn_kth_cosine_from_gram(
+            __global const float* gram,
+            __global float* out,
+            __global float* heap,
+            const uint n,
+            const uint k)
+        {
+            uint i = get_global_id(0);
+            if (i >= n) return;
+            uint base = i * k;
+            uint count = 0;
+            float normI = sqrt(fmax(gram[i * n + i], 0.0f));
+            for (uint j = 0; j < n; j++)
+            {
+                if (j == i) continue;
+                float normJ = sqrt(fmax(gram[j * n + j], 0.0f));
+                float denom = normI * normJ;
+                float cosine = denom <= 1e-24f ? 0.0f : (gram[i * n + j] / denom);
+                float v = 1.0f - cosine;
+                if (v < 0.0f) v = 0.0f;
+                if (count < k)
+                {
+                    uint idx = count++;
+                    heap[base + idx] = v;
+                    while (idx > 0)
+                    {
+                        uint parent = (idx - 1) / 2;
+                        float a = heap[base + idx];
+                        float b = heap[base + parent];
+                        if (a <= b) break;
+                        heap[base + idx] = b;
+                        heap[base + parent] = a;
+                        idx = parent;
+                    }
+                }
+                else if (v < heap[base])
+                {
+                    heap[base] = v;
+                    uint idx = 0;
+                    while (1)
+                    {
+                        uint left = idx * 2 + 1;
+                        if (left >= k) break;
+                        uint largest = left;
+                        uint right = left + 1;
+                        if (right < k && heap[base + right] > heap[base + left]) largest = right;
+                        if (heap[base + idx] >= heap[base + largest]) break;
+                        float tmp = heap[base + idx];
+                        heap[base + idx] = heap[base + largest];
+                        heap[base + largest] = tmp;
+                        idx = largest;
+                    }
+                }
+            }
+            out[i] = (count == k) ? heap[base] : 0.0f;
+        }
         /* Partial reduction for device-side argmax (#663). Each work-group reduces up to
            256 contiguous elements to one (index, value) pair; the host walks the partials. */
         __kernel void argmax(
@@ -13749,3 +13867,6 @@ internal static class SilkKernels
           for(uint k=0;k<K;++k){ float a=vload_half(row*K+k, (__global const half*)A); s0+=a*B[col*K+k]; s1+=a*B[c1*K+k]; s2+=a*B[c2*K+k]; s3+=a*B[c3*K+k]; } C[row*N+col]=s0; if(col+1<N)C[row*N+col+1]=s1; if(col+2<N)C[row*N+col+2]=s2; if(col+3<N)C[row*N+col+3]=s3; }
         """;
 }
+
+
+

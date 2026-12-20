@@ -74,10 +74,10 @@ public sealed class SilkSpaceOpsTests
 
     [Test]
     [Category("Gpu")]
-    public void KnnOutlierScores_LargeN_FallsBackToCpuExactly()
+    public void KnnOutlierScores_LargeN_UsesGpu_NoFallback_MatchesCpuWithinFloat32Bound()
     {
         using var runtime = CreateRuntimeOrIgnore();
-        const int rows = 4100; // > PairwiseMatrixThreshold (4096)
+        const int rows = 4100; // exercises n>4096 path (no CPU fallback)
         const int dimension = 4;
         float[] flat = MakeFlat(rows, dimension, seed: 13);
         IReadOnlyList<double> cpu = SpaceOps.KnnOutlierScores(flat, rows, dimension, k: 5);
@@ -85,7 +85,7 @@ public sealed class SilkSpaceOpsTests
 
         Assert.That(gpu.Count, Is.EqualTo(cpu.Count));
         for (int i = 0; i < cpu.Count; i++)
-            Assert.That(gpu[i], Is.EqualTo(cpu[i]), $"row {i}");
+            AssertClose(gpu[i], cpu[i], 1e-3, 1e-3, $"row {i}");
     }
 
     [Test]
