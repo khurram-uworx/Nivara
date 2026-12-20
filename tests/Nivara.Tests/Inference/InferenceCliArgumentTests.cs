@@ -1,5 +1,4 @@
 using NUnit.Framework;
-using System.Diagnostics;
 
 namespace Nivara.Tests.Inference;
 
@@ -40,34 +39,13 @@ namespace Nivara.Tests.Inference;
 [TestFixture]
 public class InferenceCliArgumentTests
 {
-    readonly record struct CliResult(int ExitCode, string StdOut, string StdErr);
-
     // Host-adaptive: cold `dotnet` startup for this heavy sample can exceed a fixed 30 s on a slow
     // machine even though the CLI itself is correct. Calibrated in TheSampleMustBeBuilt (see below).
     // NIVARA_CLI_TIMEOUT_MS overrides the bound absolutely; NIVARA_CLI_TIMEOUT_MULTIPLIER scales it.
     static int ProcessTimeoutMs = 30_000;
     const string ModelLookupMessage = "Model file not found";
 
-    static readonly string DllPath = ResolveDllPath("NivaraInference.dll");
-
-    static string ResolveDllPath(string dllName)
-    {
-        var inBin = Path.Combine(AppContext.BaseDirectory, dllName);
-        if (File.Exists(inBin)) return inBin;
-
-        // Wave 5 removed the CLI ProjectReference from Nivara.Tests, so the DLL is no longer
-        // copied into the test output. Fall back to the sample's own build output.
-        var sampleName = Path.GetFileNameWithoutExtension(dllName);
-        var baseDir = AppContext.BaseDirectory;
-        foreach (var config in new[] { "Release", "Debug" })
-        {
-            var candidate = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "..",
-                "samples", sampleName, "bin", config, "net11.0", dllName));
-            if (File.Exists(candidate)) return candidate;
-        }
-
-        return inBin; // preserve the original failure message path
-    }
+    static readonly string DllPath = SampleCliProcess.ResolveDllPath("NivaraInference.dll");
 
     // The sample resolves the model directory against its working directory
     // (samples/data/<model>/model.safetensors), so spawning it with the repository as the working
@@ -75,34 +53,24 @@ public class InferenceCliArgumentTests
     // below observe "Model file not found" as the deepest reachable point, and a real checkpoint turns
     // that one-second exit into a full generation run. Every invocation runs in an empty directory, so
     // "no checkpoint is present" is a property of the gate rather than of the machine it runs on.
-    static readonly string CliWorkingDirectory = CreateEmptyWorkingDirectory();
+    static readonly string CliWorkingDirectory = SampleCliProcess.CreateEmptyWorkingDirectory("nivara-inference-cli-");
 
     [OneTimeSetUp]
     public void TheSampleMustBeBuilt()
     {
-        Assert.That(File.Exists(DllPath), Is.True,
-            $"NivaraInference.dll was not found at {DllPath}. Build the solution before testing "
-            + "(e.g. 'dotnet build Nivara.slnx -c Release') so the sample DLL is produced.");
+        SampleCliProcess.AssertBuilt(DllPath);
 
         // Calibrate the per-process timeout to this host's cold-start speed: run the usage path once
         // (no model load) and give the real invocations a 10x margin over that, floored at 30 s. This
         // keeps the gate on CI's 30 s bound while not reporting a false failure on a slow machine.
         // The gate's assertions are functional (exit code + stderr message), not timing, so it is
-        // deliberately NOT marked [Category("Performance")] — categorising it would drop the
+        // deliberately NOT marked [Category("Performance")] - categorising it would drop the
         // argument-surface gate from CI's filtered suite.
-        int canaryMs = MeasureCanary();
-        int calibrated = Math.Max(30_000, canaryMs * 10);
-        if (int.TryParse(Environment.GetEnvironmentVariable("NIVARA_CLI_TIMEOUT_MS"), out int overrideMs)
-            && overrideMs > 0)
-            calibrated = Math.Max(calibrated, overrideMs);
-        if (double.TryParse(Environment.GetEnvironmentVariable("NIVARA_CLI_TIMEOUT_MULTIPLIER"),
-                            out double multiplier) && multiplier > 0)
-            calibrated = (int)(calibrated * multiplier);
-        ProcessTimeoutMs = calibrated;
+        ProcessTimeoutMs = SampleCliProcess.CalibratedTimeoutMs(DllPath, CliWorkingDirectory);
     }
 
     [OneTimeTearDown]
-    public void RemoveCliWorkingDirectory() => Directory.Delete(CliWorkingDirectory, recursive: true);
+    public void RemoveCliWorkingDirectory() => SampleCliProcess.DeleteWorkingDirectory(CliWorkingDirectory);
 
     [Test]
     public void SeqWarmupIters_OnNonModernBertModel_Rejected()
@@ -227,7 +195,7 @@ public class InferenceCliArgumentTests
     [Test]
     public void QwenDistill_WithAllThreeFlags_PassesValidation()
     {
-        CliResult result = Run("qwen", "distill", "--precision", "f32", "--seed", "7", "--teacher-examples", "3", "--force");
+        SampleCliResult result = Run("qwen", "distill", "--precision", "f32", "--seed", "7", "--teacher-examples", "3", "--force");
 
         // Validation passed: the run reached the weight load, which is the deepest point observable
         // without a real Qwen checkpoint (distill determinism is #577).
@@ -253,7 +221,7 @@ public class InferenceCliArgumentTests
         {
             foreach (string[] args in HelpCases)
             {
-                CliResult result = Run(args);
+                SampleCliResult result = Run(args);
                 Assert.That(result.ExitCode, Is.EqualTo(1),
                     $"'{string.Join(' ', args)}' should exit 1");
                 Assert.That(result.StdOut, Does.Contain("Usage: NivaraInference"),
@@ -282,7 +250,7 @@ public class InferenceCliArgumentTests
     {
         // 'minilm' weights may be present in a developer workspace but not on CI; the mode guard must
         // fire before the model-file check either way, or the message would differ between the two.
-        CliResult result = Run("minilm", "garbag");
+        SampleCliResult result = Run("minilm", "garbag");
         Assert.That(result.StdErr, Does.Not.Contain(ModelLookupMessage));
         AssertRejected(result, "Unsupported mode 'garbag' for 'minilm'");
     }
@@ -323,7 +291,7 @@ public class InferenceCliArgumentTests
     [Test]
     public void QwenSilk_NativeDefault_RunsBf16DevicePath()
     {
-        CliResult result = Run("qwen", "--silk");
+        SampleCliResult result = Run("qwen", "--silk");
         Assert.That(result.StdErr, Does.Contain("Model file not found"),
             $"'qwen --silk' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
         Assert.That(result.StdOut + result.StdErr, Does.Not.Contain("1219"),
@@ -341,7 +309,7 @@ public class InferenceCliArgumentTests
                                              new[] { "qwen", "--silk", "--precision", "bf16", "tools" },
                                              new[] { "qwen", "--silk", "--precision", "bf16", "benchmark" } })
             {
-                CliResult result = Run(args);
+                SampleCliResult result = Run(args);
                 string label = string.Join(' ', args);
                 Assert.That(result.StdErr, Does.Contain("Model file not found"),
                     $"'{label}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
@@ -366,7 +334,7 @@ public class InferenceCliArgumentTests
                 new[] { "qwen", "--silk", "distill", "--precision", "native" },
             })
             {
-                CliResult result = Run(args);
+                SampleCliResult result = Run(args);
                 string label = string.Join(' ', args);
                 Assert.That(result.StdErr, Does.Contain("Model file not found"),
                     $"'{label}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
@@ -381,7 +349,7 @@ public class InferenceCliArgumentTests
     [Test]
     public void QwenSilk_F32Precision_Unchanged()
     {
-        CliResult result = Run("qwen", "--silk", "--precision", "f32", "tools");
+        SampleCliResult result = Run("qwen", "--silk", "--precision", "f32", "tools");
         Assert.That(result.StdErr, Does.Contain("Model file not found"),
             $"'qwen --silk --precision f32 tools' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
     }
@@ -406,11 +374,11 @@ public class InferenceCliArgumentTests
         });
 
         // laya now accepts native: reaches the weight load.
-        CliResult layaNative = Run("laya", "--precision", "native");
+        SampleCliResult layaNative = Run("laya", "--precision", "native");
         Assert.That(layaNative.StdErr, Does.Contain(ModelLookupMessage));
 
         // laya now accepts native on Silk: runs the F16 device path, no F32 note.
-        CliResult layaSilk = Run("laya", "--silk");
+        SampleCliResult layaSilk = Run("laya", "--silk");
         Assert.That(layaSilk.StdErr, Does.Contain(ModelLookupMessage),
             $"'laya --silk' should reach the weight load; stderr:{Environment.NewLine}{layaSilk.StdErr}");
         Assert.That(layaSilk.StdOut + layaSilk.StdErr, Does.Not.Contain("runs the F32 device path"),
@@ -440,7 +408,7 @@ public class InferenceCliArgumentTests
         {
             foreach (string[] args in AcceptedSmolLMCases)
             {
-                CliResult result = Run(args);
+                SampleCliResult result = Run(args);
                 string label = string.Join(' ', args);
                 Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
                     $"'{label}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
@@ -472,7 +440,7 @@ public class InferenceCliArgumentTests
         {
             foreach (string[] args in accepted)
             {
-                CliResult result = Run(args);
+                SampleCliResult result = Run(args);
                 string label = string.Join(' ', args);
                 Assert.That(result.StdErr, Does.Not.Contain("Unsupported mode"),
                     $"'{label}' should not be rejected by mode validation; stderr:{Environment.NewLine}{result.StdErr}");
@@ -524,7 +492,7 @@ public class InferenceCliArgumentTests
     [Test]
     public void Silk_RejectedBeforeModelFileLookup()
     {
-        CliResult result = Run("smollm", "--silk", "ab");
+        SampleCliResult result = Run("smollm", "--silk", "ab");
         Assert.That(result.StdErr, Does.Not.Contain(ModelLookupMessage),
             "the --silk mode guard must run before the model-file check");
         AssertRejected(result, "--silk does not support mode 'ab' for 'smollm'");
@@ -587,7 +555,7 @@ public class InferenceCliArgumentTests
             foreach (string model in new[] { "minilm", "distilbert", "distilbert_sst" })
                 foreach (string prec in new[] { "bf16", "fp16" })
                 {
-                    CliResult result = Run(model, "--silk", "benchmark", "--precision", prec);
+                    SampleCliResult result = Run(model, "--silk", "benchmark", "--precision", prec);
                     string label = $"{model} --silk benchmark --precision {prec}";
                     Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
                         $"'{label}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
@@ -603,7 +571,7 @@ public class InferenceCliArgumentTests
                 new[] { "laya", "--silk", "benchmark", "--precision", "bf16" },
             })
             {
-                CliResult result = Run(args);
+                SampleCliResult result = Run(args);
                 string label = string.Join(' ', args);
                 Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
                     $"'{label}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
@@ -764,7 +732,7 @@ public class InferenceCliArgumentTests
                 new[] { "qwen", "--silk", "--merge-adapter", adapter },
             })
             {
-                CliResult result = Run(args);
+                SampleCliResult result = Run(args);
                 string label = string.Join(' ', args);
                 Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
                     $"'{label}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
@@ -808,7 +776,7 @@ public class InferenceCliArgumentTests
         {
             foreach (string[] args in AcceptedQwenCases)
             {
-                CliResult result = Run(args);
+                SampleCliResult result = Run(args);
                 string label = string.Join(' ', args);
                 Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
                     $"'{label}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
@@ -831,7 +799,7 @@ public class InferenceCliArgumentTests
         {
             foreach (string[] args in AcceptedCompareCases)
             {
-                CliResult result = Run(args);
+                SampleCliResult result = Run(args);
                 string label = string.Join(' ', args);
                 Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
                     $"'{label}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
@@ -870,7 +838,7 @@ public class InferenceCliArgumentTests
                 new[] { "resnet18", "compare", "--tolerance", "1e-3" },
             })
             {
-                CliResult result = Run(args);
+                SampleCliResult result = Run(args);
                 Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
                     $"'{string.Join(' ', args)}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
                 Assert.That(result.StdErr, Does.Not.Contain("--tolerance is an option of vision compare modes only"));
@@ -886,7 +854,7 @@ public class InferenceCliArgumentTests
                 new[] { "mobilenet_v2", "--silk", "--precision", "bf16", "compare", "--json" },
             })
             {
-                CliResult result = Run(args);
+                SampleCliResult result = Run(args);
                 Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
                     $"'{string.Join(' ', args)}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
                 Assert.That(result.StdErr, Does.Not.Contain("--json is an option of vision compare modes only"));
@@ -899,7 +867,7 @@ public class InferenceCliArgumentTests
                 new[] { "mobilenet_v2", "--silk", "--precision", "bf16", "compare", "--tolerance", "0.5" },
             })
             {
-                CliResult result = Run(args);
+                SampleCliResult result = Run(args);
                 Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
                     $"'{string.Join(' ', args)}' should reach the weight load; stderr:{Environment.NewLine}{result.StdErr}");
                 Assert.That(result.StdErr, Does.Not.Contain("--tolerance expects"));
@@ -1063,7 +1031,7 @@ public class InferenceCliArgumentTests
         AssertRejected(Run("qwen", "--gguf", "fake.gguf", "--quantization", "int8"),
             "--quantization / NIVARA_QUANT_INT8 does not apply to --gguf");
 
-    static void AssertRejected(CliResult result, string message)
+    static void AssertRejected(SampleCliResult result, string message)
     {
         Assert.That(result.ExitCode, Is.EqualTo(1),
             $"expected exit code 1, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}");
@@ -1071,69 +1039,12 @@ public class InferenceCliArgumentTests
             $"stderr did not contain the guard message. stderr:{Environment.NewLine}{result.StdErr}");
     }
 
-    static int MeasureCanary()
+    static SampleCliResult Run(params string[] args)
     {
-        var startInfo = new ProcessStartInfo("dotnet")
-        {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            WorkingDirectory = CliWorkingDirectory,
-        };
-        startInfo.ArgumentList.Add(DllPath);
-
-        var stopwatch = Stopwatch.StartNew();
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Failed to start 'dotnet' for the canary.");
-        Task<string> stdout = process.StandardOutput.ReadToEndAsync();
-        Task<string> stderr = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(60_000))
-        {
-            process.Kill(entireProcessTree: true);
-            throw new InvalidOperationException("NivaraInference canary did not exit within 60 s.");
-        }
-        stopwatch.Stop();
-        _ = stdout.GetAwaiter().GetResult();
-        _ = stderr.GetAwaiter().GetResult();
-        return (int)stopwatch.ElapsedMilliseconds;
-    }
-
-    static CliResult Run(params string[] args)
-    {
-        var startInfo = new ProcessStartInfo("dotnet")
-        {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            WorkingDirectory = CliWorkingDirectory,
-        };
-        startInfo.ArgumentList.Add(DllPath);
-        foreach (string arg in args)
-            startInfo.ArgumentList.Add(arg);
-
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Failed to start 'dotnet'.");
-
-        // Drain both pipes asynchronously: the process-API docs warn that reading the two streams
-        // synchronously can deadlock. Only stdout/stderr are asserted once the process has exited.
-        Task<string> stdout = process.StandardOutput.ReadToEndAsync();
-        Task<string> stderr = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(ProcessTimeoutMs))
-        {
-            process.Kill(entireProcessTree: true);
+        var result = SampleCliProcess.Run(DllPath, CliWorkingDirectory, ProcessTimeoutMs, args);
+        if (result.ExitCode == -1)
             Assert.Fail($"NivaraInference {string.Join(' ', args)} did not exit within {ProcessTimeoutMs / 1000} s.");
-        }
-
-        string stdoutText = stdout.GetAwaiter().GetResult();
-        string stderrText = stderr.GetAwaiter().GetResult();
-        return new CliResult(process.ExitCode, stdoutText, stderrText);
-    }
-
-    static string CreateEmptyWorkingDirectory()
-    {
-        string path = Path.Combine(Path.GetTempPath(), "nivara-cli-args-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(path);
-        return path;
+        return result;
     }
 
     [Test]
@@ -1247,7 +1158,7 @@ public class InferenceCliArgumentTests
                 new[] { "qwen", "--silk", "--flash-decode", "on", "--flash-decode-kv-chunk", "128" },
             })
             {
-                CliResult result = Run(args);
+                SampleCliResult result = Run(args);
                 string label = string.Join(' ', args);
                 Assert.That(result.StdErr, Does.Contain(ModelLookupMessage),
                     $"'{label}' should accept flash-decode flags and reach weight load; stderr:{Environment.NewLine}{result.StdErr}");

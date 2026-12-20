@@ -1,5 +1,4 @@
 using NUnit.Framework;
-using System.Diagnostics;
 
 namespace Nivara.Tests.NivaraChat;
 
@@ -11,24 +10,14 @@ namespace Nivara.Tests.NivaraChat;
 /// </summary>
 public class NivaraChatCliArgumentTests
 {
-    readonly record struct CliResult(int ExitCode, string StdOut, string StdErr);
-
-    static readonly string DllPath = ResolveDllPath("NivaraChat.dll");
-    static readonly string CliWorkingDirectory = CreateEmptyWorkingDirectory();
+    static readonly string DllPath = SampleCliProcess.ResolveDllPath("NivaraChat.dll");
+    static readonly string CliWorkingDirectory = SampleCliProcess.CreateEmptyWorkingDirectory("nivara-nivarachat-cli-tests-");
 
     [OneTimeSetUp]
-    public void TheSampleMustBeBuilt()
-    {
-        Assert.That(File.Exists(DllPath), Is.True,
-            $"Sample DLL not found at '{DllPath}'. Build it first: dotnet build samples/NivaraChat/NivaraChat.csproj -c Release");
-    }
+    public void TheSampleMustBeBuilt() => SampleCliProcess.AssertBuilt(DllPath);
 
     [OneTimeTearDown]
-    public void RemoveCliWorkingDirectory()
-    {
-        if (Directory.Exists(CliWorkingDirectory))
-            Directory.Delete(CliWorkingDirectory, recursive: true);
-    }
+    public void RemoveCliWorkingDirectory() => SampleCliProcess.DeleteWorkingDirectory(CliWorkingDirectory);
 
     [Test]
     public void UnknownMode_Rejected() =>
@@ -229,7 +218,7 @@ public class NivaraChatCliArgumentTests
         });
     }
 
-    static void AssertRejected(CliResult result, string message)
+    static void AssertRejected(SampleCliResult result, string message)
     {
         Assert.Multiple(() =>
         {
@@ -382,7 +371,7 @@ public class NivaraChatCliArgumentTests
         AssertPassedValidation(result);
     }
 
-    static void AssertPassedValidation(CliResult result)
+    static void AssertPassedValidation(SampleCliResult result)
     {
         Assert.Multiple(() =>
         {
@@ -398,54 +387,8 @@ public class NivaraChatCliArgumentTests
         });
     }
 
-    static CliResult Run(params string[] args)
-    {
-        var psi = new ProcessStartInfo("dotnet")
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            WorkingDirectory = CliWorkingDirectory,
-        };
-        psi.ArgumentList.Add(DllPath);
-        foreach (var arg in args)
-            psi.ArgumentList.Add(arg);
-
-        using var process = Process.Start(psi)!;
-        var stdoutTask = process.StandardOutput.ReadToEndAsync();
-        var stderrTask = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(120_000))
-        {
-            try { process.Kill(entireProcessTree: true); } catch { }
-            process.WaitForExit();
-            return new CliResult(-1, stdoutTask.GetAwaiter().GetResult(), "TIMEOUT\n" + stderrTask.GetAwaiter().GetResult());
-        }
-        return new CliResult(process.ExitCode, stdoutTask.GetAwaiter().GetResult(), stderrTask.GetAwaiter().GetResult());
-    }
-
-    static string ResolveDllPath(string dllName)
-    {
-        var inBin = Path.Combine(AppContext.BaseDirectory, dllName);
-        if (File.Exists(inBin)) return inBin;
-
-        var sampleName = Path.GetFileNameWithoutExtension(dllName);
-        var baseDir = AppContext.BaseDirectory;
-        foreach (var config in new[] { "Release", "Debug" })
-        {
-            var candidate = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "..",
-                "samples", sampleName, "bin", config, "net11.0", dllName));
-            if (File.Exists(candidate)) return candidate;
-        }
-
-        return inBin;
-    }
-
-    static string CreateEmptyWorkingDirectory()
-    {
-        var dir = Path.Combine(Path.GetTempPath(), "nivara-nivarachat-cli-tests-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        return dir;
-    }
+    static SampleCliResult Run(params string[] args) =>
+        SampleCliProcess.Run(DllPath, CliWorkingDirectory, 120_000, args);
 
     static string FindRepoRoot()
     {
