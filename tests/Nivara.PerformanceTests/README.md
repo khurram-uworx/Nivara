@@ -66,6 +66,7 @@ a throwaway harness:
   n = 1e4/1e5/1e6 and k = 10/100/1000, plus a class-count curve that makes the O(k²)
   confusion-matrix frame growth in `docs/METRICS.md` concrete. Human-run only.
 - `--spaceops-mmd` — interleaved A/B of the scalar vs `TensorPrimitives.Dot` quadratic
+- `--spaceops-silk` — CPU vs Silk SpaceOps A/B (k-NN + MMD) at n=512/1024, d=128/384/768 (issue #1903); human-run, requires OpenCL
   form in `SpaceOps.PopulationShiftRbfMmd` at n = 512/1024 with 199 permutations, plus a
   small exact-tie probe showing the SIMD summation-order difference. Human-run only.
   Recorded 2026-12-17 (Release, X64, median of 7 interleaved rounds, 199 permutations):
