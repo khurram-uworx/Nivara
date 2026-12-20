@@ -241,14 +241,17 @@ checkpoint) are absent.
 
 ## Performance
 
-Release benchmark (last reading) — v1.5.5 inference capture (`release/v1.5.5/nivarainference-cpu.txt`, `release/v1.5.5/nivarainference-silk.txt`; manually terminated run, `status.txt` missing). Machine/session: Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11; Silk on `Intel(R) Graphics` OpenCL (driver version not recorded). Qwen is not in the cross-model summary table; use the artefacts for full prompt/cap/protocol details.
+Release benchmark (last reading) — v1.5.8 evidence checked (`release/v1.5.8/benchmark-manifest.json`, `status.txt` PASS_COMPOSED). No Qwen inference artefact was captured in v1.5.8 (no `nivarainference-*-qwen*` files; qwen not present in `nivarainference-cpu.txt`/`nivarainference-silk.txt`). Qwen rows below remain carried from v1.5.5 with explicit provenance; no new numbers and no cross-session ratios.
+
+- Carried source (v1.5.5): `release/v1.5.5/nivarainference-cpu.txt`, `release/v1.5.5/nivarainference-silk.txt` (manually terminated run, `status.txt` missing). Machine/session: Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11; Silk on `Intel(R) Graphics` OpenCL (driver version not recorded).
+- Comparability rule (unchanged): CPU tool-call benchmark is diagnostic/non-comparable to Silk plain-prompt; comparable pair is `qwen --plain benchmark` (CPU) vs `qwen --silk benchmark` (Silk) with same prompt/cap/protocol.
 
 <!--hidden-start:qwen-perf-->
 | Model | Capture | Result | Notes |
 |---|---|---|---|
-| Qwen2.5-0.5B-Instruct | CPU plain prompt (`qwen --plain benchmark`) | captured in `release/v1.5.5/nivarainference-cpu.txt` | v1.5.5 capture; comparable protocol with Silk plain prompt |
-| Qwen2.5-0.5B-Instruct | Silk plain prompt (`qwen --silk benchmark`) | two plain-prompt blocks: medians 936 ms and 878 ms | v1.5.5 capture; same prompt/cap/protocol; no cross-profile ratio reported |
-| Qwen2.5-0.5B-Instruct | CPU tool-call benchmark | captured (diagnostic) | not comparable to Silk plain prompt; no ratio |
+| Qwen2.5-0.5B-Instruct | CPU plain prompt (`qwen --plain benchmark`) | (carried v1.5.5) captured in `release/v1.5.5/nivarainference-cpu.txt` | Not rerun in v1.5.8; comparable protocol with Silk plain prompt when rerun |
+| Qwen2.5-0.5B-Instruct | Silk plain prompt (`qwen --silk benchmark`) | (carried v1.5.5) two plain-prompt blocks: medians 936 ms and 878 ms | Not rerun in v1.5.8; same prompt/cap/protocol as recorded; no cross-profile ratio reported |
+| Qwen2.5-0.5B-Instruct | CPU tool-call benchmark | (carried v1.5.5) captured (diagnostic) | Not rerun in v1.5.8; not comparable to Silk plain prompt; no ratio |
 <!--hidden-end:qwen-perf-->
 
 For cross-model context see the [NivaraInference README](../samples/NivaraInference/README.md#performance-benchmarks).

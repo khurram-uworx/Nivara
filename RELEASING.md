@@ -154,7 +154,7 @@ prerequisites, and table-update instructions. Run them in order:
 For each benchmark selected by the policy above: **open the README → follow the `## Release Benchmark` section →
 run the commands → update the tables with fresh Prev/Current numbers.** For legs not rerun, carry forward from the explicit baseline via `release/compose-benchmarks.py` and record the waiver (no fabricated or cross-session ratios). A full run is opt-in/recommended for perf-sensitive or cadence releases.
 
-**Inference model-doc sync (required when inference legs are refreshed/carried):** `samples/NivaraInference/README.md` is the cross-model capture/summary table. When inference benchmark numbers are refreshed or carried forward, also update the corresponding model-doc "Release benchmark (last reading)" tables from the same artefacts/session so model docs do not drift:
+**Inference model-doc sync (required when inference legs are refreshed/carried):** Per-model docs are the detailed source of truth for each model's benchmark reading (numbers, machine/device/driver, artefact paths, carried/waived provenance, comparability notes). `samples/NivaraInference/README.md` is the cross-model summary table only — keep it concise and do not duplicate detailed per-model provenance there. When inference benchmark numbers are refreshed or carried forward, update the corresponding model-doc "Release benchmark (last reading)" tables from the same artefacts/session first, then refresh the summary row(s) in `samples/NivaraInference/README.md`:
 - `docs/DISTELBERT.md` (MiniLM, DistilBERT, DistilBERT SST-2)
 - `docs/MODERNBERT.md`
 - `docs/LAYA.md`

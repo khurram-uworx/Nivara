@@ -417,6 +417,23 @@ cannot reach p < 0.05 with fewer than six decisive queries, so the mode says so 
 split is too small to support a headline. With `--silk` the selected embedder's embeddings (MiniLM or EmbeddingGemma2) run on the OpenCL
 backend; training and scoring stay on CPU, and GPU training is a documented follow-up.
 
+## Release benchmark (last reading) — EmbeddingGemma2
+
+Release benchmark (last reading) — v1.5.8 evidence (`release/v1.5.8/benchmark-manifest.json`, `status.txt` PASS_COMPOSED; leg `embeddinggemma2` FRESH). Source artefact: `release/v1.5.8/nivarainference-embeddinggemma2.txt`.
+
+- Machine/session (artefact): host=Thinkpad (manifest). Silk device reported as `Intel(R) Graphics` (OpenCL hybrid path); OpenCL driver version not recorded in the artefact. .NET 11.0.1 (per inference capture header).
+- Workload: 4 sentences, 3 iterations, mean pooling, prompt=`SearchDocument`, dim=768.
+
+<!--hidden-start:embeddinggemma2-perf-->
+| Path | Avg / sentence | Notes |
+|---|---:|---|
+| Nivara CPU | 1003.2 ms | v1.5.8 fresh (`nivarainference-embeddinggemma2.txt`) |
+| Nivara Silk/OpenCL (Intel(R) Graphics) | 342.9 ms | v1.5.8 fresh; driver version not recorded |
+| PyTorch CPU (float32) | 523.7 ms | v1.5.8 fresh; same artefact/session as Nivara rows above |
+<!--hidden-end:embeddinggemma2-perf-->
+
+Cosine matrix sanity (all paths) matched the expected self/high-similarity pattern in the artefact (e.g. sentence 1 vs 3 = 0.8748). For full command/protocol details see `samples/NivaraInference/README.md` (EmbeddingGemma2 section) and the artefact.
+
 ## What this convention is not
 
 - Not a column kind. There is no `NivaraColumn<Embedding<float>>`; the convention

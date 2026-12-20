@@ -32,5 +32,5 @@ internal static class DocsCoveragePins
     /// <summary>
     /// <c>docs/*.md</c> references discovered across the widened scope. Pinned deliberately.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 799;
+    internal const int ExpectedDocumentReferenceCount = 804;
 }
