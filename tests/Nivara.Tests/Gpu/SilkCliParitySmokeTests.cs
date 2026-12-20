@@ -88,8 +88,8 @@ public sealed class SilkCliParitySmokeTests
 
     static string DataDir(string model) => Path.Combine(RepoRoot, "samples", "data", model);
 
-    static readonly string DllPath = ResolveDllPath("NivaraInference.dll");
-    static readonly string CliWorkingDirectory = CreateEmptyWorkingDirectory();
+    static readonly string DllPath = SampleCliProcess.ResolveDllPath("NivaraInference.dll");
+    static readonly string CliWorkingDirectory = SampleCliProcess.CreateEmptyWorkingDirectory("nivara-silk-cli-smoke-");
     static readonly string RuntimeInfo = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription;
     static readonly string OsInfo = System.Runtime.InteropServices.RuntimeInformation.OSDescription;
     static readonly string MachineInfo = Environment.MachineName;
@@ -102,29 +102,7 @@ public sealed class SilkCliParitySmokeTests
     static string BranchName = "unknown";
     static string? TagName;
 
-    static string ResolveDllPath(string dllName)
-    {
-        var inBin = Path.Combine(AppContext.BaseDirectory, dllName);
-        if (File.Exists(inBin)) return inBin;
 
-        var sampleName = Path.GetFileNameWithoutExtension(dllName);
-        var baseDir = AppContext.BaseDirectory;
-        foreach (var config in new[] { "Release", "Debug" })
-        {
-            var candidate = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "..",
-                "samples", sampleName, "bin", config, "net11.0", dllName));
-            if (File.Exists(candidate)) return candidate;
-        }
-
-        return inBin;
-    }
-
-    static string CreateEmptyWorkingDirectory()
-    {
-        var dir = Path.Combine(Path.GetTempPath(), "nivara-silk-cli-smoke-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        return dir;
-    }
 
     static string ResolveDotNetSdk()
     {
@@ -216,7 +194,7 @@ public sealed class SilkCliParitySmokeTests
     [OneTimeTearDown]
     public void TearDown()
     {
-        try { if (Directory.Exists(CliWorkingDirectory)) Directory.Delete(CliWorkingDirectory, recursive: true); } catch { }
+        SampleCliProcess.DeleteWorkingDirectory(CliWorkingDirectory);
 
         SmokeResult[] snapshot;
         lock (ResultsLock) snapshot = Results.ToArray();

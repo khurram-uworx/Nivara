@@ -1,5 +1,4 @@
 using NUnit.Framework;
-using System.Diagnostics;
 
 namespace Nivara.Tests.FineTuning;
 
@@ -12,25 +11,14 @@ namespace Nivara.Tests.FineTuning;
 [TestFixture]
 public class FineTuningCliArgumentTests
 {
-    readonly record struct CliResult(int ExitCode, string StdOut, string StdErr);
-
-    static readonly string DllPath = ResolveDllPath("NivaraFineTuning.dll");
-    static readonly string CliWorkingDirectory = CreateEmptyWorkingDirectory();
+    static readonly string DllPath = SampleCliProcess.ResolveDllPath("NivaraFineTuning.dll");
+    static readonly string CliWorkingDirectory = SampleCliProcess.CreateEmptyWorkingDirectory("nivara-finetuning-cli-tests-");
 
     [OneTimeSetUp]
-    public void TheSampleMustBeBuilt()
-    {
-        Assert.That(File.Exists(DllPath), Is.True,
-            $"NivaraFineTuning.dll was not found at {DllPath}. Build the solution before testing "
-            + "(e.g. 'dotnet build Nivara.slnx -c Release') so the sample DLL is produced.");
-    }
+    public void TheSampleMustBeBuilt() => SampleCliProcess.AssertBuilt(DllPath);
 
     [OneTimeTearDown]
-    public void RemoveCliWorkingDirectory()
-    {
-        if (Directory.Exists(CliWorkingDirectory))
-            Directory.Delete(CliWorkingDirectory, recursive: true);
-    }
+    public void RemoveCliWorkingDirectory() => SampleCliProcess.DeleteWorkingDirectory(CliWorkingDirectory);
 
     [Test]
     public void Precision_UnparseableValue_Rejected() =>
@@ -185,7 +173,7 @@ public class FineTuningCliArgumentTests
         AssertRejected(Run("--mode", "ft-lora", "--silk", "--quantization", "none", "--quant-int8", "--model-dir", "nope", "--train-data", "a.jsonl", "--val-data", "b.jsonl"),
             "Conflicting quantization options");
 
-    static void AssertRejected(CliResult result, string message)
+    static void AssertRejected(SampleCliResult result, string message)
     {
         Assert.Multiple(() =>
         {
@@ -194,7 +182,7 @@ public class FineTuningCliArgumentTests
         });
     }
 
-    static void AssertPassedValidation(CliResult result)
+    static void AssertPassedValidation(SampleCliResult result)
     {
         Assert.Multiple(() =>
         {
@@ -202,59 +190,12 @@ public class FineTuningCliArgumentTests
             Assert.That(result.StdErr, Does.Not.Contain("is not supported for DistilBERT mode"));
             Assert.That(result.StdErr, Does.Not.Contain("fp16 (Half) is not supported for SmolLM/Qwen fine-tuning/eval"));
             Assert.That(result.StdErr, Does.Not.Contain("no silent widen/fallback"));
-            // It should have gotten past parsing/validation to actual work (banner/model-load/error).
             Assert.That(result.StdOut + result.StdErr, Does.Contain("Precision:").Or.Contain("Model dir not found").Or.Contain("No such file").Or.Contain("Could not find"));
         });
     }
 
-    static CliResult Run(params string[] args)
-    {
-        var psi = new ProcessStartInfo("dotnet")
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            WorkingDirectory = CliWorkingDirectory,
-        };
-        psi.ArgumentList.Add(DllPath);
-        foreach (var arg in args)
-            psi.ArgumentList.Add(arg);
-
-        using var process = Process.Start(psi)!;
-        var stdoutTask = process.StandardOutput.ReadToEndAsync();
-        var stderrTask = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(120_000))
-        {
-            try { process.Kill(entireProcessTree: true); } catch { }
-            process.WaitForExit();
-            return new CliResult(-1, stdoutTask.GetAwaiter().GetResult(), "TIMEOUT\n" + stderrTask.GetAwaiter().GetResult());
-        }
-        return new CliResult(process.ExitCode, stdoutTask.GetAwaiter().GetResult(), stderrTask.GetAwaiter().GetResult());
-    }
-
-    static string ResolveDllPath(string dllName)
-    {
-        var inBin = Path.Combine(AppContext.BaseDirectory, dllName);
-        if (File.Exists(inBin)) return inBin;
-
-        var sampleName = Path.GetFileNameWithoutExtension(dllName);
-        var baseDir = AppContext.BaseDirectory;
-        foreach (var config in new[] { "Release", "Debug" })
-        {
-            var candidate = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "..",
-                "samples", sampleName, "bin", config, "net11.0", dllName));
-            if (File.Exists(candidate)) return candidate;
-        }
-
-        return inBin;
-    }
-
-    static string CreateEmptyWorkingDirectory()
-    {
-        var dir = Path.Combine(Path.GetTempPath(), "nivara-finetuning-cli-tests-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        return dir;
-    }
+    static SampleCliResult Run(params string[] args) =>
+        SampleCliProcess.Run(DllPath, CliWorkingDirectory, 120_000, args);
 
     static string FindRepoRoot()
     {

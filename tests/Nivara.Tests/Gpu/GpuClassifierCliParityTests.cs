@@ -2,7 +2,6 @@ using NUnit.Framework;
 using Nivara.AutoDiff.Nn;
 using Nivara.AutoDiff.Serialization;
 using Nivara.Silk;
-using System.Diagnostics;
 using System.Text.Json;
 
 namespace Nivara.Tests.Gpu;
@@ -16,18 +15,15 @@ namespace Nivara.Tests.Gpu;
 [Category("Gpu")]
 public class GpuClassifierCliParityTests
 {
-    readonly record struct CliResult(int ExitCode, string StdOut, string StdErr);
-
-    static readonly string DllPath = ResolveDllPath("NivaraClassifier.dll");
-    static readonly string CliWorkingDirectory = CreateEmptyWorkingDirectory();
+    static readonly string DllPath = SampleCliProcess.ResolveDllPath("NivaraClassifier.dll");
+    static readonly string CliWorkingDirectory = SampleCliProcess.CreateEmptyWorkingDirectory("nivara-classifier-parity-");
     static int ProcessTimeoutMs = 120_000;
 
     [OneTimeSetUp]
     public void SampleAndDeviceMustBeAvailable()
     {
-        Assert.That(File.Exists(DllPath), Is.True,
-            $"NivaraClassifier.dll was not found at {DllPath}. Build the solution in Release first.");
-        ProcessTimeoutMs = Math.Max(ProcessTimeoutMs, MeasureCanary() * 10);
+        SampleCliProcess.AssertBuilt(DllPath);
+        ProcessTimeoutMs = SampleCliProcess.CalibratedTimeoutMs(DllPath, CliWorkingDirectory, floorMs: 120_000);
         try
         {
             using var probe = new GpuTextLinearClassifier(16, 8, 8, seed: 1, numClasses: 2);
@@ -39,7 +35,7 @@ public class GpuClassifierCliParityTests
     }
 
     [OneTimeTearDown]
-    public void RemoveCliWorkingDirectory() => Directory.Delete(CliWorkingDirectory, recursive: true);
+    public void RemoveCliWorkingDirectory() => SampleCliProcess.DeleteWorkingDirectory(CliWorkingDirectory);
 
     [Test]
     public void Parity_AllModes_F32_Synthetic_JsonPasses()
@@ -131,76 +127,18 @@ public class GpuClassifierCliParityTests
         }
     }
 
-    static JsonDocument ParseJson(CliResult result)
+    static JsonDocument ParseJson(SampleCliResult result)
     {
         Assert.That(result.StdOut.TrimStart().StartsWith('{'), Is.True,
             $"expected JSON output, got: {result.StdOut}{Environment.NewLine}{result.StdErr}");
         return JsonDocument.Parse(result.StdOut);
     }
 
-    static int MeasureCanary()
+    static SampleCliResult Run(params string[] args)
     {
-        var startInfo = new ProcessStartInfo("dotnet")
-        {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        startInfo.ArgumentList.Add(DllPath);
-        startInfo.ArgumentList.Add("--help");
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Failed to start 'dotnet' for the canary.");
-        var stopwatch = Stopwatch.StartNew();
-        _ = process.StandardOutput.ReadToEndAsync();
-        _ = process.StandardError.ReadToEndAsync();
-        process.WaitForExit(60_000);
-        stopwatch.Stop();
-        return (int)stopwatch.ElapsedMilliseconds;
-    }
-
-    static CliResult Run(params string[] args)
-    {
-        var startInfo = new ProcessStartInfo("dotnet")
-        {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            WorkingDirectory = CliWorkingDirectory,
-        };
-        startInfo.ArgumentList.Add(DllPath);
-        foreach (string arg in args)
-            startInfo.ArgumentList.Add(arg);
-
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Failed to start 'dotnet'.");
-        Task<string> stdout = process.StandardOutput.ReadToEndAsync();
-        Task<string> stderr = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(ProcessTimeoutMs))
-        {
-            process.Kill(entireProcessTree: true);
+        var result = SampleCliProcess.Run(DllPath, CliWorkingDirectory, ProcessTimeoutMs, args);
+        if (result.ExitCode == -1)
             Assert.Fail($"NivaraClassifier {string.Join(' ', args)} did not exit within {ProcessTimeoutMs / 1000} s.");
-        }
-        return new CliResult(process.ExitCode, stdout.GetAwaiter().GetResult(), stderr.GetAwaiter().GetResult());
-    }
-
-    static string ResolveDllPath(string dllName)
-    {
-        var inBin = Path.Combine(AppContext.BaseDirectory, dllName);
-        if (File.Exists(inBin)) return inBin;
-        var baseDir = AppContext.BaseDirectory;
-        foreach (var config in new[] { "Release", "Debug" })
-        {
-            var candidate = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "..",
-                "samples", "NivaraClassifier", "bin", config, "net11.0", dllName));
-            if (File.Exists(candidate)) return candidate;
-        }
-        return inBin;
-    }
-
-    static string CreateEmptyWorkingDirectory()
-    {
-        string path = Path.Combine(Path.GetTempPath(), "nivara-classifier-parity-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(path);
-        return path;
+        return result;
     }
 }

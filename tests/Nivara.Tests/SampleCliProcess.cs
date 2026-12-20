@@ -1,0 +1,110 @@
+using NUnit.Framework;
+using System.Diagnostics;
+
+namespace Nivara.Tests;
+
+internal readonly record struct SampleCliResult(int ExitCode, string StdOut, string StdErr, long DurationMs);
+
+internal static class SampleCliProcess
+{
+    public static string ResolveDllPath(string dllName)
+    {
+        var inBin = Path.Combine(AppContext.BaseDirectory, dllName);
+        if (File.Exists(inBin)) return inBin;
+
+        var sampleName = Path.GetFileNameWithoutExtension(dllName);
+        var baseDir = AppContext.BaseDirectory;
+        foreach (var config in new[] { "Release", "Debug" })
+        {
+            var candidate = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "..",
+                "samples", sampleName, "bin", config, "net11.0", dllName));
+            if (File.Exists(candidate)) return candidate;
+        }
+
+        return inBin;
+    }
+
+    public static void AssertBuilt(string dllPath)
+    {
+        var dllName = Path.GetFileName(dllPath);
+        var sampleName = Path.GetFileNameWithoutExtension(dllName);
+        Assert.That(File.Exists(dllPath), Is.True,
+            $"{dllName} was not found at {dllPath}. Build the sample before testing "
+            + $"(e.g. 'dotnet build samples/{sampleName}/{sampleName}.csproj -c Release') "
+            + "or build the solution (e.g. 'dotnet build Nivara.slnx -c Release').");
+    }
+
+    public static string CreateEmptyWorkingDirectory(string prefix)
+    {
+        string path = Path.Combine(Path.GetTempPath(), prefix + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(path);
+        return path;
+    }
+
+    public static void DeleteWorkingDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+                Directory.Delete(path, recursive: true);
+        }
+        catch { }
+    }
+
+    public static SampleCliResult Run(string dllPath, string workingDirectory, int timeoutMs, params string[] args)
+    {
+        var startInfo = new ProcessStartInfo("dotnet")
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            WorkingDirectory = workingDirectory,
+        };
+        startInfo.ArgumentList.Add(dllPath);
+        foreach (string arg in args)
+            startInfo.ArgumentList.Add(arg);
+
+        var stopwatch = Stopwatch.StartNew();
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("Failed to start 'dotnet'.");
+
+        Task<string> stdout = process.StandardOutput.ReadToEndAsync();
+        Task<string> stderr = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(timeoutMs))
+        {
+            try { process.Kill(entireProcessTree: true); } catch { }
+            process.WaitForExit();
+            stopwatch.Stop();
+            return new SampleCliResult(-1, stdout.GetAwaiter().GetResult(),
+                "TIMEOUT\n" + stderr.GetAwaiter().GetResult(), stopwatch.ElapsedMilliseconds);
+        }
+
+        stopwatch.Stop();
+        return new SampleCliResult(process.ExitCode, stdout.GetAwaiter().GetResult(),
+            stderr.GetAwaiter().GetResult(), stopwatch.ElapsedMilliseconds);
+    }
+
+    public static int CalibratedTimeoutMs(string dllPath, string workingDirectory, int floorMs = 30_000,
+        int canaryMultiplier = 10, bool applyEnvOverrides = true)
+    {
+        int canaryMs = MeasureCanaryMs(dllPath, workingDirectory);
+        int calibrated = Math.Max(floorMs, canaryMs * canaryMultiplier);
+        if (applyEnvOverrides
+            && int.TryParse(Environment.GetEnvironmentVariable("NIVARA_CLI_TIMEOUT_MS"), out int overrideMs)
+            && overrideMs > 0)
+            calibrated = Math.Max(calibrated, overrideMs);
+        if (applyEnvOverrides
+            && double.TryParse(Environment.GetEnvironmentVariable("NIVARA_CLI_TIMEOUT_MULTIPLIER"), out double multiplier)
+            && multiplier > 0)
+            calibrated = (int)(calibrated * multiplier);
+        return calibrated;
+    }
+
+    public static int MeasureCanaryMs(string dllPath, string workingDirectory, int timeoutMs = 60_000)
+    {
+        var result = Run(dllPath, workingDirectory, timeoutMs, "--help");
+        if (result.ExitCode == -1)
+            throw new InvalidOperationException($"{Path.GetFileName(dllPath)} canary did not exit within {timeoutMs / 1000} s.");
+        return (int)result.DurationMs;
+    }
+}

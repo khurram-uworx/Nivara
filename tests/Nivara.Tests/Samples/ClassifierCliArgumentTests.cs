@@ -1,5 +1,4 @@
 using NUnit.Framework;
-using System.Diagnostics;
 
 namespace Nivara.Tests.Samples;
 
@@ -12,49 +11,19 @@ namespace Nivara.Tests.Samples;
 [TestFixture]
 public class ClassifierCliArgumentTests
 {
-    readonly record struct CliResult(int ExitCode, string StdOut, string StdErr);
-
     static int ProcessTimeoutMs = 30_000;
-    static readonly string DllPath = ResolveDllPath("NivaraClassifier.dll");
-
-    static string ResolveDllPath(string dllName)
-    {
-        var inBin = Path.Combine(AppContext.BaseDirectory, dllName);
-        if (File.Exists(inBin)) return inBin;
-
-        // Wave 5 removed the CLI ProjectReference from Nivara.Tests, so the DLL is no longer
-        // copied into the test output. Fall back to the sample's own build output.
-        var sampleName = Path.GetFileNameWithoutExtension(dllName);
-        var baseDir = AppContext.BaseDirectory;
-        foreach (var config in new[] { "Release", "Debug" })
-        {
-            var candidate = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "..",
-                "samples", sampleName, "bin", config, "net11.0", dllName));
-            if (File.Exists(candidate)) return candidate;
-        }
-
-        return inBin; // preserve the original failure message path
-    }
-
-    static readonly string CliWorkingDirectory = CreateEmptyWorkingDirectory();
+    static readonly string DllPath = SampleCliProcess.ResolveDllPath("NivaraClassifier.dll");
+    static readonly string CliWorkingDirectory = SampleCliProcess.CreateEmptyWorkingDirectory("nivara-classifier-cli-");
 
     [OneTimeSetUp]
     public void TheSampleMustBeBuilt()
     {
-        Assert.That(File.Exists(DllPath), Is.True,
-            $"NivaraClassifier.dll was not found at {DllPath}. Build the solution before testing "
-            + "(e.g. 'dotnet build Nivara.slnx -c Release') so the sample DLL is produced.");
-
-        int canaryMs = MeasureCanary();
-        int calibrated = Math.Max(30_000, canaryMs * 10);
-        if (int.TryParse(Environment.GetEnvironmentVariable("NIVARA_CLI_TIMEOUT_MS"), out int overrideMs)
-            && overrideMs > 0)
-            calibrated = Math.Max(calibrated, overrideMs);
-        ProcessTimeoutMs = calibrated;
+        SampleCliProcess.AssertBuilt(DllPath);
+        ProcessTimeoutMs = SampleCliProcess.CalibratedTimeoutMs(DllPath, CliWorkingDirectory);
     }
 
     [OneTimeTearDown]
-    public void RemoveCliWorkingDirectory() => Directory.Delete(CliWorkingDirectory, recursive: true);
+    public void RemoveCliWorkingDirectory() => SampleCliProcess.DeleteWorkingDirectory(CliWorkingDirectory);
 
     [Test]
     public void Silk_Generate_Rejected()
@@ -234,67 +203,11 @@ public class ClassifierCliArgumentTests
             $"stderr did not contain the guard message. stderr:{Environment.NewLine}{result.StdErr}");
     }
 
-    static int MeasureCanary()
+    static SampleCliResult Run(params string[] args)
     {
-        var startInfo = new ProcessStartInfo("dotnet")
-        {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            WorkingDirectory = CliWorkingDirectory,
-        };
-        startInfo.ArgumentList.Add(DllPath);
-        startInfo.ArgumentList.Add("--help");
-
-        var stopwatch = Stopwatch.StartNew();
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Failed to start 'dotnet' for the canary.");
-        Task<string> stdout = process.StandardOutput.ReadToEndAsync();
-        Task<string> stderr = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(60_000))
-        {
-            process.Kill(entireProcessTree: true);
-            throw new InvalidOperationException("NivaraClassifier canary did not exit within 60 s.");
-        }
-        stopwatch.Stop();
-        _ = stdout.GetAwaiter().GetResult();
-        _ = stderr.GetAwaiter().GetResult();
-        return (int)stopwatch.ElapsedMilliseconds;
-    }
-
-    static CliResult Run(params string[] args)
-    {
-        var startInfo = new ProcessStartInfo("dotnet")
-        {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            WorkingDirectory = CliWorkingDirectory,
-        };
-        startInfo.ArgumentList.Add(DllPath);
-        foreach (string arg in args)
-            startInfo.ArgumentList.Add(arg);
-
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Failed to start 'dotnet'.");
-
-        Task<string> stdout = process.StandardOutput.ReadToEndAsync();
-        Task<string> stderr = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(ProcessTimeoutMs))
-        {
-            process.Kill(entireProcessTree: true);
+        var result = SampleCliProcess.Run(DllPath, CliWorkingDirectory, ProcessTimeoutMs, args);
+        if (result.ExitCode == -1)
             Assert.Fail($"NivaraClassifier {string.Join(' ', args)} did not exit within {ProcessTimeoutMs / 1000} s.");
-        }
-
-        string stdoutText = stdout.GetAwaiter().GetResult();
-        string stderrText = stderr.GetAwaiter().GetResult();
-        return new CliResult(process.ExitCode, stdoutText, stderrText);
-    }
-
-    static string CreateEmptyWorkingDirectory()
-    {
-        string path = Path.Combine(Path.GetTempPath(), "nivara-classifier-cli-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(path);
-        return path;
+        return result;
     }
 }
