@@ -160,12 +160,15 @@ The Laya inputs are obtainable by the documented, automatable step in
 
 ## Performance
 
-Release benchmark (last reading) — v1.5.5 inference capture (`release/v1.5.5/nivarainference-*.txt`; manually terminated run, `status.txt` missing; inference-blas leg incomplete in `run-summary.txt`). Nivara values from that capture; no PyTorch/slowdown ratio published. Machine/session: Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11; Silk on `Intel(R) Graphics` OpenCL (driver version not recorded).
+Release benchmark (last reading) — v1.5.8 evidence checked (`release/v1.5.8/benchmark-manifest.json`, `status.txt` PASS_COMPOSED). No Laya benchmark was captured in v1.5.8 (inference-silk/blas legs were CARRIED from v1.5.7 but the carried artefacts contain only MiniLM/DistilBERT; inference-cpu has no laya row). Rows below remain carried from prior captures with explicit provenance; no new numbers and no cross-session ratios.
+
+- v1.5.8 waiver context: `release/v1.5.8/RELEASE-REVIEW.md` records `laya --silk benchmark` and `laya benchmark --blas` rc=1 during the v1.5.8 full run; silk/blas legs carried from v1.5.7 baseline with no rerun.
+- Carried source (v1.5.5): `release/v1.5.5/nivarainference-*.txt` (manually terminated run, `status.txt` missing; inference-blas leg incomplete). Machine/session: Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11; Silk on `Intel(R) Graphics` OpenCL (driver version not recorded).
 
 <!--hidden-start:laya-perf-->
 | Model | Input | Nivara CPU | Nivara BLAS | Nivara GPU (Silk) | Notes |
 |---|---|---:|---:|---:|---|
-| Laya (decision head) | max_len=512 | no CPU leg in this capture | (carried, v1.5.4; v1.5.5 blas leg incomplete) | 1035-1103 ms | v1.5.5 capture; no cross-session ratio |
+| Laya (decision head) | max_len=512 | no CPU leg in this capture (carried v1.5.5) | (carried v1.5.4; v1.5.5 blas leg incomplete; not rerun v1.5.8) | 1035-1103 ms (carried v1.5.5) | Not rerun in v1.5.8; v1.5.8 silk/blas laya rc=1 (waived/carried). No cross-session ratio. |
 <!--hidden-end:laya-perf-->
 
 For the full cross-model table see the [NivaraInference README](../samples/NivaraInference/README.md#performance-benchmarks).

@@ -72,13 +72,13 @@ The CPU reference models (`MobileNetV2`, `ResNet18`) live in `samples/Nivara.Sam
 
 ## Performance
 
-Release benchmark (last reading) — v1.5.5 inference capture (`release/v1.5.5/nivarainference-cpu.txt`; manually terminated run, `status.txt` missing). Nivara values from that capture; PyTorch/slowdown carried from v1.5.4 in the cross-model README (not recomputed here). Machine/session: Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11. No BLAS/GPU rows captured for vision in v1.5.5.
+Release benchmark (last reading) — v1.5.8 inference capture (`release/v1.5.8/nivarainference-cpu.txt`, FRESH per `release/v1.5.8/benchmark-manifest.json`, `status.txt` PASS_COMPOSED). Nivara CPU values from that capture; PyTorch/slowdown not rerun in v1.5.8 pytorch-refs (no vision PyTorch artefact) and remain carried in the cross-model README (no cross-session ratio). Machine/session (artefact): .NET 11.0.1 CPU benchmark output in `nivarainference-cpu.txt`; manifest host=Thinkpad (see manifest for compose provenance). No BLAS/GPU rows captured for vision in v1.5.8.
 
 <!--hidden-start:vision-perf-->
 | Model | Input | Nivara CPU | Nivara BLAS | Nivara GPU (Silk) | Notes |
 |---|---|---:|---:|---:|---|
-| MobileNetV2 | 1x3x224x224 | 561.1 ms | - (conv) | - | v1.5.5 capture; PyTorch/slowdown carried in README (v1.5.4) |
-| ResNet-18 | 1x3x224x224 | 112.9 ms | - (conv) | - | v1.5.5 capture; PyTorch/slowdown carried in README (v1.5.4) |
+| MobileNetV2 | 1x3x224x224 | 539.2 ms | - (conv) | - | v1.5.8 fresh (`nivarainference-cpu.txt`, avg 10 synthetic passes); PyTorch/slowdown carried in README (not rerun v1.5.8) |
+| ResNet-18 | 1x3x224x224 | 209.4 ms | - (conv) | - | v1.5.8 fresh (`nivarainference-cpu.txt`, avg 10 synthetic passes); PyTorch/slowdown carried in README (not rerun v1.5.8) |
 <!--hidden-end:vision-perf-->
 
 For the full cross-model table (including carried PyTorch/slowdown provenance) see the [NivaraInference README](../samples/NivaraInference/README.md#performance-benchmarks).

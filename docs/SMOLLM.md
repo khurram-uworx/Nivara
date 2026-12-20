@@ -69,14 +69,18 @@ See [docs/BFLOAT16.md](BFLOAT16.md) for engine-level BF16 details.
 
 ## Performance
 
-Release benchmark (last reading) — v1.5.5 inference capture (`release/v1.5.5/nivarainference-*.txt`; manually terminated run, `status.txt` missing). Nivara values from that capture; PyTorch/slowdown carried from v1.5.4 in the cross-model README (not recomputed here). Machine/session: Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11; Silk on `Intel(R) Graphics` OpenCL (driver version not recorded). Greedy generation, 5 prompt + 32 new tokens; medians (3 timed).
+Release benchmark (last reading) — v1.5.8 evidence (`release/v1.5.8/benchmark-manifest.json`, `status.txt` PASS_COMPOSED). PyTorch SmolLM references are FRESH in v1.5.8 (`pytorch-smollm-f32.txt`, `pytorch-smollm-bf16.txt`). No Nivara SmolLM inference capture exists in v1.5.8 artefacts (`nivarainference-cpu.txt`/`nivarainference-silk.txt` contain no smollm rows) — Nivara rows remain carried from v1.5.5 with explicit provenance. No cross-session/cross-machine ratios.
+
+- Machine/session (v1.5.8 PyTorch fresh): Windows-11-10.0.26300-SP0, python 3.12.10, torch 2.13.0+cpu (per artefacts); host=Thinkpad (manifest).
+- Carried Nivara rows (v1.5.5): Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11; Silk on `Intel(R) Graphics` OpenCL (driver version not recorded).
+- Workload: greedy generation, prompt "The capital of France is" (5 prompt tokens) + 32 new tokens.
 
 <!--hidden-start:smollm-perf-->
-| Model | Precision / path | Nivara CPU | Nivara GPU (Silk) | Notes |
-|---|---|---:|---:|---|
-| SmolLM-135M | F32 weights, F32 compute | 804 ms | - | v1.5.5 capture; PyTorch/slowdown carried in README (v1.5.4) |
-| SmolLM-135M | Native BF16 storage / F32 compute (default) | 1373 ms | 1371 ms | v1.5.5 capture; PyTorch/slowdown carried in README (v1.5.4) |
-| SmolLM-135M | BF16 weights / BF16 compute | 1714 ms | - | v1.5.5 capture; PyTorch/slowdown carried in README (v1.5.4) |
+| Model | Precision / path | PyTorch CPU (fresh v1.5.8) | Nivara CPU (carried v1.5.5) | Nivara GPU / Silk (carried v1.5.5) | Notes |
+|---|---|---:|---:|---:|---|
+| SmolLM-135M | F32 weights, F32 compute | 990 ms (32.32 tok/s, f32) | 804 ms | - | PyTorch fresh v1.5.8; Nivara not rerun in v1.5.8. No cross-session ratio. |
+| SmolLM-135M | Native BF16 storage / F32 compute (default) | 800 ms (39.99 tok/s, bfloat16 ref) | 1373 ms | 1371 ms | PyTorch BF16 ref fresh v1.5.8; Nivara not rerun in v1.5.8. No cross-session ratio. |
+| SmolLM-135M | BF16 weights / BF16 compute | 800 ms (39.99 tok/s, bfloat16 ref) | 1714 ms | - | PyTorch BF16 ref fresh v1.5.8; Nivara not rerun in v1.5.8. No cross-session ratio. |
 <!--hidden-end:smollm-perf-->
 
 For the full cross-model table (including carried PyTorch/slowdown provenance) see the [NivaraInference README](../samples/NivaraInference/README.md#performance-benchmarks).

@@ -87,16 +87,19 @@ Re-run after the encoder norms switched from an unloaded zero Beta to `LayerNorm
 
 ## Performance
 
-Release benchmark (last reading) — v1.5.5 inference capture (`release/v1.5.5/nivarainference-*.txt`; manually terminated run, `status.txt` missing; inference-blas leg incomplete in `run-summary.txt`). Nivara values from that capture; PyTorch/slowdown carried from v1.5.4 in the cross-model README (not recomputed here). Machine/session: Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11; Silk on `Intel(R) Graphics` OpenCL (driver version not recorded). Medians (1 warmup + 3 timed).
+Release benchmark (last reading) — v1.5.8 evidence (`release/v1.5.8/benchmark-manifest.json`, `status.txt` PASS_COMPOSED). PyTorch reference is FRESH in v1.5.8 (`pytorch-modernbert.txt`: seq 128 median 212.4 ms, min 205.1 ms; seq 256 median 366.4 ms, min 357.0 ms; 26 valid tokens, 28 layers). Nivara CPU/BLAS/Silk ModernBERT rows were **not rerun** in v1.5.8 (no modernbert capture in `nivarainference-cpu.txt`; inference-silk/blas carried from v1.5.7 baseline contain no modernbert rows) — Nivara rows below remain carried from v1.5.5 with explicit provenance. No cross-session/cross-machine ratios.
+
+- Machine/session (v1.5.8 PyTorch fresh artefact): Windows-11-10.0.26300-SP0, Python/torch per artefact environment; host=Thinkpad (manifest). See `release/v1.5.8/pytorch-modernbert.txt`.
+- Carried Nivara rows (v1.5.5): Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11; Silk on `Intel(R) Graphics` OpenCL (driver version not recorded in that capture).
 
 <!--hidden-start:modernbert-perf-->
-| Model | Input | Nivara CPU | Nivara BLAS | Nivara GPU (Silk) | Notes |
-|---|---|---:|---:|---:|---|
-| ModernBERT-large | 128 tokens | 2300.0 ms | 1145.6 ms (4t 1bt) | 224.4 ms | v1.5.5 capture; PyTorch/slowdown carried in README (v1.5.4) |
-| ModernBERT-large | 256 tokens | 2243.0 ms | 1931.4 ms (4t 1bt) | - | v1.5.5 capture; no Silk seq=256 row captured |
-| ModernBERT-large | 512 tokens | - | - | 948.7 ms | v1.5.5 Silk capture |
-| ModernBERT-large | 2048 tokens | - | - | 8689.3 ms | v1.5.5 Silk capture |
-| ModernBERT-large | 4096 tokens | - | - | 27871.8 ms | v1.5.5 Silk capture |
+| Model | Input | PyTorch CPU (fresh v1.5.8) | Nivara CPU | Nivara BLAS | Nivara GPU (Silk) | Notes |
+|---|---|---:|---:|---:|---:|---|
+| ModernBERT-large | 128 tokens | 212.4 ms median (min 205.1) | 2300.0 ms (carried v1.5.5) | 1145.6 ms (4t 1bt, carried v1.5.5) | 224.4 ms (carried v1.5.5) | PyTorch fresh v1.5.8; Nivara rows carried (not rerun v1.5.8). No cross-session ratio. |
+| ModernBERT-large | 256 tokens | 366.4 ms median (min 357.0) | 2243.0 ms (carried v1.5.5) | 1931.4 ms (4t 1bt, carried v1.5.5) | - | PyTorch fresh v1.5.8; Nivara CPU/BLAS carried v1.5.5; no Silk seq=256 capture. |
+| ModernBERT-large | 512 tokens | - | - | - | 948.7 ms (carried v1.5.5) | Not rerun in v1.5.8. |
+| ModernBERT-large | 2048 tokens | - | - | - | 8689.3 ms (carried v1.5.5) | Not rerun in v1.5.8. |
+| ModernBERT-large | 4096 tokens | - | - | - | 27871.8 ms (carried v1.5.5) | Not rerun in v1.5.8. |
 <!--hidden-end:modernbert-perf-->
 
 For the full cross-model table (including carried PyTorch/slowdown provenance) see the [NivaraInference README](../samples/NivaraInference/README.md#performance-benchmarks).

@@ -192,3 +192,18 @@ Follow `RELEASING.md` Step 5 for benchmark capture and table refresh. For tables
 Tables with different schemas need manual updates or a schema-specific regenerator. Stage
 captures in `release/vCurrent/` and promote to `release/vX.Y.Z/` before release. See
 `release/README.md`.
+
+### Last reading (v1.5.8)
+
+Release benchmark (last reading) — v1.5.8 evidence (`release/v1.5.8/benchmark-manifest.json`, `status.txt` PASS_COMPOSED; leg `finetuning` FRESH). Source artefact: `release/v1.5.8/nivarafinetuning.txt`.
+
+- Workload: DistilBERT SST-2 fine-tuning benchmark, 100 examples, batch_size=2, epochs=1, 50 batches, seed=0, warmup=2 (per artefact).
+- Machine/session (artefact): THINKPAD Intel64 Family 6 Model 197 Stepping 2, GenuineIntel; Windows-11-10.0.26300-SP0, Python 3.12.10, torch 2.13.0+cpu (16 threads). Artefact timestamp: Sat 12/12/2026 13:41:08.72.
+
+<!--hidden-start:finetuning-perf-->
+| Path | Result | Notes |
+|---|---:|---|
+| PyTorch (CPU) | 434.1 ms/batch (21.7s / 50 batches, avg loss 0.6644) | v1.5.8 fresh; params=66,955,010 |
+| Nivara (CPU) | 1273.7 ms/batch steady-state (dev loss 0.5832, acc 70.18%) | v1.5.8 fresh |
+| Nivara Silk/OpenCL | 247.0 ms/batch steady-state (dev loss 0.5541, acc 70.18%) | v1.5.8 fresh; device/driver not recorded in artefact (placeholder `trainer.DeviceDescription`) |
+<!--hidden-end:finetuning-perf-->

@@ -129,14 +129,18 @@ Half uses a 10-bit mantissa (vs BF16's 7), which is why its logits land closer t
 
 ## Performance
 
-Release benchmark (last reading) — v1.5.5 inference capture (`release/v1.5.5/nivarainference-*.txt`; manually terminated run, `status.txt` missing; inference-blas leg incomplete in `run-summary.txt`). Nivara values below come from that capture. PyTorch/slowdown values are carried from v1.5.4 in the cross-model README (not recomputed here; no cross-session ratios). Machine/session: Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11; Silk on `Intel(R) Graphics` OpenCL (driver version not recorded). MiniLM/DistilBERT/SST-2 are 128-token averages (3 warmup + 10 timed).
+Release benchmark (last reading) — v1.5.8 evidence (`release/v1.5.8/benchmark-manifest.json`, `status.txt` PASS_COMPOSED). CPU and PyTorch rows below are FRESH in v1.5.8 (`nivarainference-cpu.txt`, `pytorch-minilm.txt`, `pytorch-distilbert.txt`). BLAS/Silk rows are CARRIED in v1.5.8 from baseline `release/v1.5.7` (manifest; waiver in `release/v1.5.8/RELEASE-REVIEW.md`: laya rc=1 + partial-capture loss; no rerun) — values shown are the carried artefact values, not fresh v1.5.8 measurements. No cross-session/cross-machine ratios computed.
+
+- Machine/session (v1.5.8 fresh artefacts): host=Thinkpad (manifest). CPU captures show .NET 11.0.1; PyTorch minilm/distilbert runs on same v1.5.8 composed evidence set (manifest FRESH).
+- Carried Silk/BLAS artefacts (v1.5.7 baseline): Intel(R) Graphics, OpenCL driver 32.0.101.8991 (recorded in `nivarainference-silk.txt`); BLAS captures record `--threads`/`--blas-threads` as shown.
+- DistilBERT SST-2 was skipped in v1.5.8 cpu/silk/blas legs (model weights missing on capture machine; env blocker, not code regression). SST-2 rows remain carried from v1.5.5 with no new ratios.
 
 <!--hidden-start:distilbert-perf-->
-| Model | Input | Nivara CPU | Nivara BLAS | Nivara GPU (Silk) | Notes |
-|---|---|---:|---:|---:|---|
-| MiniLM-L6-v2 | 128 tokens | 118.6 ms | 86.5 ms (2t 1bt) | 13.1 ms | v1.5.5 capture; PyTorch/slowdown carried in README (v1.5.4) |
-| DistilBERT (base-uncased) | 128 tokens | 268.3 ms | 194.0 ms (2t 1bt) | 34.5 ms | v1.5.5 capture; PyTorch/slowdown carried in README (v1.5.4) |
-| DistilBERT SST-2 | 128 tokens | 278.9 ms | 175.1 ms (2t 1bt) | 34.3 ms | v1.5.5 capture; PyTorch/slowdown carried in README (v1.5.4) |
+| Model | Input | PyTorch CPU | Nivara CPU | Nivara BLAS | Nivara GPU (Silk) | Notes |
+|---|---|---:|---:|---:|---:|---|
+| MiniLM-L6-v2 | 128 tokens | 10.9 ms avg | 90.0 ms avg | 155.7 ms avg (2t 1bt) | 19.0 ms avg (pooled CLS, F32) | CPU/PyTorch fresh v1.5.8; BLAS/Silk carried from v1.5.7 baseline (v1.5.8 manifest). Same-session CPU/PyTorch ratio: 8.26x (90.0/10.9), no cross-session comparison to older rows. |
+| DistilBERT (base-uncased) | 128 tokens | 35.3 ms avg | 218.4 ms avg | 224.6 ms avg (2t 1bt) | 38.2 ms avg (F32) | CPU/PyTorch fresh v1.5.8; BLAS/Silk carried from v1.5.7 baseline. Same-session CPU/PyTorch ratio: 6.19x (218.4/35.3). |
+| DistilBERT SST-2 | 128 tokens | (carried, v1.5.4; not rerun v1.5.8) | (carried, v1.5.5; not rerun v1.5.8) | (carried, v1.5.5; not rerun v1.5.8) | (carried, v1.5.5; not rerun v1.5.8) | Skipped in v1.5.8 cpu/silk/blas (missing `samples/data/distilbert_sst/model.safetensors` on capture machine). See v1.5.5/v1.5.4 provenance in README history; no cross-session ratios. |
 <!--hidden-end:distilbert-perf-->
 
 For the full cross-model table (including carried PyTorch/slowdown provenance) see the [NivaraInference README](../samples/NivaraInference/README.md#performance-benchmarks). For cross-model acceleration context, see [ACCELERATION.md](ACCELERATION.md).
