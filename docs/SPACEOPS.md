@@ -77,7 +77,17 @@ var result = await nearest.InvokeAsync(new AIFunctionArguments
 // result JSON includes label, margin, bestScore, secondBestScore, semantics ("not a posterior")
 ```
 
+## GPU (Silk, opt-in)
+
+`SilkSpaceOps` (`Nivara.Silk`, `Nivara.Extensions`) is an opt-in GPU path for the quadratic SpaceOps. It takes a `SilkRuntime` and keeps CPU `SpaceOps` as the dependency-light default/fallback (no change to default behavior).
+
+- **What runs on GPU:** the pairwise Gram matrix `X * X^T` is computed via `SilkLauncher.GemmNt` (float32). Squared-Euclidean/cosine distances and the RBF kernel are derived from the Gram on CPU; k-NN/membership use the GPU distance matrix plus CPU bounded-heap k-th selection; population-shift RBF MMD uses the GPU Gram plus GPU-batched permutation quadratics (`W*K`, then `T*W^T` diagonal) with the same deterministic xoshiro256**/SplitMix64 permutation stream as CPU.
+- **Precision:** the Gram is float32 while CPU `SpaceOps` is float64 end to end, so results can differ within a small float32-vs-float64 bound (distances/scores/effect size close; MMD p-value can differ by a small permutation-count margin near ties). Use CPU `SpaceOps` when bitwise CPU parity is required.
+- **Shape/size guidance (needed/used for SpaceOps):** the intended shapes are n=512/1024, d=128/384/768 (issue #1903). GPU helps most when the `n*n*d` Gram dominates launch overhead; very small n (or tiny d) can be launch-overhead-dominated and CPU may win. For k-NN/membership, `n > 4096` falls back to CPU `SpaceOps` to avoid materializing an `n*n` distance matrix (same threshold as CPU). Population shift remains bounded by `PopulationShiftLimits` (default 512/1024, array-limit guard). Exact speedup is device/driver-dependent; run the human benchmark commands before claiming a win.
+- **Availability:** requires an OpenCL GPU/Silk runtime; GPU tests are `[Category("Gpu")]` and skip cleanly when OpenCL is unavailable.
+
 ## See also
 
-- [DECISION-MODELS.md](DECISION-MODELS.md) — how SpaceOps fits into the MEAI/Laya/VDM decision-model story.
-- [`samples/NivaraVdm/README.md`](../samples/NivaraVdm/README.md) — end-to-end VDM sample (`--space-ops`, `--space-ops-tools`).
+- [DECISION-MODELS.md](DECISION-MODELS.md) - how SpaceOps fits into the MEAI/Laya/VDM decision-model story.
+- [SILK.md](SILK.md) - Silk/OpenCL backend and runtime notes.
+- [`samples/NivaraVdm/README.md`](../samples/NivaraVdm/README.md) - end-to-end VDM sample (`--space-ops`, `--space-ops-tools`).

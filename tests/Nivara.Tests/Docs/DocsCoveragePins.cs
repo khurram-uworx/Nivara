@@ -31,6 +31,7 @@ internal static class DocsCoveragePins
 
     /// <summary>
     /// <c>docs/*.md</c> references discovered across the widened scope. Pinned deliberately.
+    /// 804 + 2 (SPACEOPS.md &lt;-&gt; SILK.md cross-references for SilkSpaceOps GPU path, #1903).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 804;
+    internal const int ExpectedDocumentReferenceCount = 806;
 }
