@@ -103,16 +103,19 @@ Null behavior becomes predictable, type-agnostic, and testable.
 Operations involving null values often produce ambiguous results.
 
 **Constraint**  
-Implicit null handling leads to silent data corruption.
+Implicit null handling leads to silent data corruption, but "missing" does not mean the same thing in every operation kind.
 
 **Pattern That Worked**  
-Define a strict rule: *any operation involving a null produces a null*.
+Define null semantics per operation class and make them explicit:
+- *Value-producing/elementwise operations* (arithmetic, comparisons, projections): a null input yields a null result for that element, and validity propagates explicitly.
+- *Reductions/aggregations*: define whether nulls are ignored, counted, or invalidate the result; never let "missing" silently become zero or empty.
+- *Keyed operations* (grouping, joins, distinctness, ordering): define null-key semantics deliberately. Grouping may treat null keys as equal, while join keys may refuse to match nulls; the choice must be documented and tested, not inherited by accident.
 
 **Negative Rule**  
-Never "fill" or ignore nulls implicitly during computation.
+Never "fill", ignore, or equate nulls implicitly. Never assume one null rule applies to every operator.
 
 **Outcome**  
-Data integrity is preserved across all transformations.
+Null behavior remains predictable because each operation states which meaning of "missing" it implements.
 
 ---
 
@@ -130,10 +133,33 @@ Purely generic designs break down when types must be stored, inspected, or dispa
 Introduce a type-erased interface for runtime operations, layered beneath a generic, type-safe API.
 
 **Negative Rule**  
-Avoid reflection-heavy designs for core execution paths.
+Avoid uncached reflection or a reflection-as-execution-model design in core execution paths.
 
 **Outcome**  
 Runtime flexibility is achieved without sacrificing compile-time safety for user code.
+
+---
+
+### Typed Dispatch Without Per-Item Reflection or Boxing
+
+**Problem**  
+Runtime systems often discover a concrete type once, then process many values of that type.
+
+**Constraint**  
+Per-item reflection, dynamic invocation, or boxing destroys throughput and obscures correctness. Pure generic code cannot always see the runtime type.
+
+**Pattern That Worked**  
+Bridge once, then run typed:
+- Normalize runtime and nullable type information at the boundary.
+- Build or look up a typed adapter/kernel/reader once (cache generic construction if needed).
+- Execute the hot path through typed operations (spans, typed comparers, typed accessors) with no per-item reflection.
+- Keep a boxed/object fallback only for cold or exotic cases, and make it explicit.
+
+**Negative Rule**  
+Do not perform reflection or allocate boxed key/value objects inside per-row/per-element hot loops when a one-time typed bridge is possible.
+
+**Outcome**  
+Dynamic type handling stays flexible at the edges while hot paths remain efficient and predictable.
 
 ---
 
@@ -172,13 +198,32 @@ Deferring errors can:
 - Cause cascading validation issues later
 
 **Pattern That Worked**  
-Defer only *unavoidable* errors while validating structure and schema eagerly.
+Validate structure, schema, and shape eagerly at boundaries; defer only data-dependent work that cannot be known before execution.
 
 **Negative Rule**  
 Do not defer errors that invalidate the logical correctness of a query.
 
 **Outcome**  
 Lazy semantics are preserved without sacrificing debuggability.
+
+---
+
+### Preserve Error Context at Boundaries
+
+**Problem**  
+Wrapped exceptions lose the information needed to diagnose failures in lazy pipelines and external boundaries.
+
+**Constraint**  
+A low-level exception (index, cast, I/O, kernel failure) is often true but unusable once the original operation, source, column/key, or row context is gone.
+
+**Pattern That Worked**  
+When wrapping or surfacing errors, preserve the original exception and attach operation-specific context: which operation failed, which source/column/key/shape was involved, and whether the failure happened during validation or execution.
+
+**Negative Rule**  
+Do not replace informative exceptions with generic messages, and do not swallow the original exception when crossing layers.
+
+**Outcome**  
+Failures remain actionable without requiring reproduction under a debugger.
 
 ---
 
@@ -224,7 +269,7 @@ Optimization remains predictable and correct.
 
 ## Interoperability & External APIs
 
-### Zero-Copy Aspirations vs Reality
+### Zero-Copy Is Conditional, Not Free
 
 **Problem**  
 High-performance systems often promise zero-copy operations for interoperability.
@@ -232,20 +277,44 @@ High-performance systems often promise zero-copy operations for interoperability
 **Constraint**  
 True zero-copy requires:
 - Shared memory layout assumptions
-- Compatible lifetime management
-- Exposed internal data structures
+- Compatible ownership and lifetime management
+- Clear mutability rules (who may write, and when)
+- Semantics that survive aliasing (null/validity representation, type width, layout)
 
 **Pattern That Worked**  
-Design for zero-copy but implement with copying initially. Optimize to true zero-copy only when:
-- Performance profiling proves it's necessary
-- Internal APIs can safely expose underlying data
-- Memory layout compatibility is guaranteed
+Prefer copying at boundaries until ownership and layout are proven safe. Then use zero-copy selectively where it is real:
+- Share buffers for read-only views/slices when the producer can guarantee immutability for the lifetime of the view.
+- Make risky zero-copy paths explicit or opt-in when they impose layout or semantic constraints.
+- Copy when crossing semantic boundaries (null representation changes, type conversion, compaction, external ownership) or when mutation would alias shared data.
 
 **Negative Rule**  
-Do not compromise internal API design for theoretical zero-copy benefits.
+Do not promise zero-copy as a default, and do not compromise correctness or ownership clarity for theoretical allocation savings.
 
 **Outcome**  
-Systems remain flexible and correct while preserving optimization opportunities.
+Systems get zero-copy where it is safe, while copies remain the explicit fallback at correctness boundaries.
+
+---
+
+### Aliasing and Cache Invalidation for Shared Buffers
+
+**Problem**  
+Zero-copy views, slices, and cached materializations can alias the same underlying memory.
+
+**Constraint**  
+An aliased buffer is only safe when every consumer agrees on mutability and lifetime. A writable alias or in-place mutation can silently corrupt every cached view handed out earlier.
+
+**Pattern That Worked**  
+Treat shared buffers as having an explicit ownership contract:
+- Default to immutable/read-only sharing after publication.
+- If a derived view is cached (for example, a tensor/span/materialized index), do not mutate the source in place unless the cache is invalidated or the mutation is part of the contract.
+- Keep intentional writable escape hatches narrow, internal, and documented with their aliasing consequences.
+- Separate "safe lazy publication" from "safe concurrent mutation" — publishing a cached value safely does not make the underlying buffer thread-safe for writes.
+
+**Negative Rule**  
+Never introduce an in-place write path over memory that may already be aliased by cached views or callers without invalidation or copy-on-write.
+
+**Outcome**  
+Zero-copy remains fast without turning hidden aliasing into data corruption.
 
 ---
 
@@ -298,10 +367,10 @@ Users gain insight and confidence without needing internal knowledge.
 
 ## Aggregation & Grouping Operations
 
-### Composite Key Design for Grouping
+### Composite Key Design for Grouped and Joined Data
 
 **Problem**  
-Grouping operations need to handle multiple columns with different types and null values efficiently.
+Grouping and join operations need to handle multiple columns with different types and null values efficiently.
 
 **Constraint**  
 Simple string concatenation for composite keys:
@@ -311,17 +380,18 @@ Simple string concatenation for composite keys:
 - Inconsistent hash distribution
 
 **Pattern That Worked**  
-Create a dedicated composite key class with proper equality, hashing, and null handling:
-- Use object arrays to preserve type information
-- Implement proper GetHashCode using HashCode.Add for each component
-- Handle nulls explicitly in equality comparisons
-- Provide meaningful ToString for debugging
+Create a dedicated composite-key representation with explicit equality, hashing, and null policy:
+- Preserve typed component values (or typed per-column readers) rather than stringifying.
+- Implement deterministic hashing (for example, combine per-component hashes with a stable combiner).
+- Define null-key semantics per operation: join keys may treat null as non-matching, while grouping keys may treat null as equal to null. Make the policy part of the operation contract.
+- For hot paths, avoid per-row boxing by comparing/hashing through typed column readers and caching any generic dispatch used to create them; keep a boxed/object fallback only for cold or exotic cases.
+- Provide a meaningful debug representation.
 
 **Negative Rule**  
-Never use string concatenation or simple tuple hashing for composite keys in production grouping operations.
+Never use string concatenation or ad hoc tuple hashing for production composite keys. Never leave null-key equality to language defaults.
 
 **Outcome**  
-Grouping becomes reliable, performant, and debuggable across all data types.
+Keyed operations become correct, performant, and debuggable across mixed types and null policies.
 
 ---
 
@@ -376,51 +446,47 @@ Aggregations are both fast (when vectorizable) and correct (always), with predic
 
 ---
 
-### ArrayPool Buffers Must Be Cleared on Rent
+### Pooled Buffers Must Be Cleared Before Reuse Exposure
 
 **Problem**  
-`ArrayPool<T>.Shared.Rent(size)` returns buffers that may contain stale data from previous usage. When these buffers are used as accumulators or intermediate results, stale values produce silent numerical corruption — most commonly NaN propagation in floating-point paths.
+Pooled buffers may contain stale data or stale references from previous usage. When reused as accumulators, scratch space, or object containers, stale contents cause silent numerical corruption or reference retention.
 
 **Constraint**  
-- The pool contract does not guarantee zeroed memory
-- Clearing every rented buffer on every call adds overhead
-- The bug is invisible until the stale value happens to be nonzero
+- Pool contracts do not guarantee zeroed memory.
+- Clearing unnecessarily adds overhead.
+- Bugs are invisible until stale contents happen to matter (NaN propagation, phantom counts, retained objects).
 
 **Pattern That Worked**  
-Clear rented buffers immediately after allocation (`buf.AsSpan(0, size).Clear()`) in setup/initialization paths where the buffer will be reused across iterations. For per-call hot paths, clear only the portion of the buffer that will be read before it is fully written.
+Make clearing an explicit part of the rent/use/return contract:
+- Clear on rent when the buffer is an accumulator or when code will read before fully writing (clear only the used range).
+- For per-call hot paths, clear only the range that can be observed before overwrite.
+- When returning buffers, clear reference-typed/object arrays (or use a pool API that clears on return) so pooled slots do not retain objects.
+- Prefer clear-on-return for buffers that were fully written but may contain references or stale values; prefer clear-on-rent for accumulators.
 
 **Negative Rule**  
-Never assume `ArrayPool` returns zeroed memory. Always clear when the buffer is used as an accumulator or when stale values could affect correctness.
+Never assume a rented buffer is zeroed. Never return a pooled reference-typed buffer without clearing it when stale references would be observable or retainable.
 
 **Outcome**  
-Eliminates a class of silent numerical bugs that are extremely difficult to diagnose because they depend on allocation reuse order.
+Pooled-buffer reuse remains safe without turning every allocation into unnecessary full-buffer zeroing.
 
 ---
 
-### Property-Based Testing
+### Property-Style Invariant Testing
 
 **Problem**  
-Traditional unit tests fail to cover combinatorial edge cases.
+Traditional example-based tests fail to cover combinatorial edge cases.
 
 **Constraint**  
 Complex systems exhibit failures only under unexpected input combinations.
 
 **Pattern That Worked**  
-Use property-based tests to validate invariants across wide input spaces.
+Validate invariants across wide input spaces. Parameterized test suites are a practical lightweight form: vary types, shapes, null patterns, and boundary values, then assert invariants such as identity, equivalence, round-trip, ordering, null propagation, and determinism.
 
 **Negative Rule**  
-Do not rely solely on example-based tests for core logic.
+Do not rely solely on "happy path" examples for core logic.
 
 **Outcome**  
-Subtle correctness issues are caught early.
-
-Property-like tests can be implemented with **parameterized test suites (NUnit)** rather than full FsCheck because:
-
-- FsCheck has a strong reputation in the F# community but is less visible in mainstream C# circles
-- FsCheck though is respected but is not cultural fit for C# and there are not many examples out there
-- LLMs might not have seen using FsCheck in C# and will struggle to suggest correct code
-- AI Agents therefore struggle when using FsCheck in C# codebase and we loose lot of AI credits
-- Therefore AI Agents should stay away from FsCheck
+Subtle correctness issues are caught early without requiring a heavyweight testing style.
 
 ---
 
@@ -693,11 +759,13 @@ two apart because they have been seen doing it.
 
 ## What Didn't Work (High-Value Failures)
 
-### Reflection-Heavy Designs
+### Uncached Reflection in Hot Paths
 
-- Fragile
-- Hard to optimize
-- Difficult to reason about
+- Fragile when used as the execution model
+- Hard to optimize and reason about
+- Easy to misuse across type boundaries (for example, invoking APIs with unsupported runtime shapes)
+
+Prefer typed dispatch. When runtime type bridging is unavoidable, perform reflection once, cache the result, and invoke typed code on the hot path.
 
 ### Premature Vectorization
 

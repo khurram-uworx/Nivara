@@ -69,6 +69,18 @@ See [docs/BFLOAT16.md](BFLOAT16.md) for engine-level BF16 details.
 
 ## Performance
 
+Release benchmark (last reading) — v1.5.5 inference capture (`release/v1.5.5/nivarainference-*.txt`; manually terminated run, `status.txt` missing). Nivara values from that capture; PyTorch/slowdown carried from v1.5.4 in the cross-model README (not recomputed here). Machine/session: Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11; Silk on `Intel(R) Graphics` OpenCL (driver version not recorded). Greedy generation, 5 prompt + 32 new tokens; medians (3 timed).
+
+<!--hidden-start:smollm-perf-->
+| Model | Precision / path | Nivara CPU | Nivara GPU (Silk) | Notes |
+|---|---|---:|---:|---|
+| SmolLM-135M | F32 weights, F32 compute | 804 ms | - | v1.5.5 capture; PyTorch/slowdown carried in README (v1.5.4) |
+| SmolLM-135M | Native BF16 storage / F32 compute (default) | 1373 ms | 1371 ms | v1.5.5 capture; PyTorch/slowdown carried in README (v1.5.4) |
+| SmolLM-135M | BF16 weights / BF16 compute | 1714 ms | - | v1.5.5 capture; PyTorch/slowdown carried in README (v1.5.4) |
+<!--hidden-end:smollm-perf-->
+
+For the full cross-model table (including carried PyTorch/slowdown provenance) see the [NivaraInference README](../samples/NivaraInference/README.md#performance-benchmarks).
+
 **Resident weight memory is the property the default changes, and it is deterministic:**
 
 | Mode | Weights resident | Notes |

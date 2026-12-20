@@ -129,7 +129,17 @@ Half uses a 10-bit mantissa (vs BF16's 7), which is why its logits land closer t
 
 ## Performance
 
-See [docs/ACCELERATION.md](ACCELERATION.md) §1 for GPU benchmark tables. CPU benchmarks live in the [NivaraInference README](../samples/NivaraInference/README.md).
+Release benchmark (last reading) — v1.5.5 inference capture (`release/v1.5.5/nivarainference-*.txt`; manually terminated run, `status.txt` missing; inference-blas leg incomplete in `run-summary.txt`). Nivara values below come from that capture. PyTorch/slowdown values are carried from v1.5.4 in the cross-model README (not recomputed here; no cross-session ratios). Machine/session: Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11; Silk on `Intel(R) Graphics` OpenCL (driver version not recorded). MiniLM/DistilBERT/SST-2 are 128-token averages (3 warmup + 10 timed).
+
+<!--hidden-start:distilbert-perf-->
+| Model | Input | Nivara CPU | Nivara BLAS | Nivara GPU (Silk) | Notes |
+|---|---|---:|---:|---:|---|
+| MiniLM-L6-v2 | 128 tokens | 118.6 ms | 86.5 ms (2t 1bt) | 13.1 ms | v1.5.5 capture; PyTorch/slowdown carried in README (v1.5.4) |
+| DistilBERT (base-uncased) | 128 tokens | 268.3 ms | 194.0 ms (2t 1bt) | 34.5 ms | v1.5.5 capture; PyTorch/slowdown carried in README (v1.5.4) |
+| DistilBERT SST-2 | 128 tokens | 278.9 ms | 175.1 ms (2t 1bt) | 34.3 ms | v1.5.5 capture; PyTorch/slowdown carried in README (v1.5.4) |
+<!--hidden-end:distilbert-perf-->
+
+For the full cross-model table (including carried PyTorch/slowdown provenance) see the [NivaraInference README](../samples/NivaraInference/README.md#performance-benchmarks). For cross-model acceleration context, see [ACCELERATION.md](ACCELERATION.md).
 
 ## GPU path
 
@@ -139,8 +149,8 @@ All three models run on an OpenCL iGPU. Historically a first GPU backend existed
 
 ILGPU 1.5.3 on the shared `BertEncoderGpuRunner`. Measured (128 tokens, AC power):
 
-| Model | GPU | CPU | vs CPU |
-|-------|-----|-----|--------|
+| Model | GPU (ILGPU) | CPU | vs CPU |
+|---|---:|---:|---:|
 | DistilBERT | 65.3 ms | 194.7 ms | ~3.0× faster |
 | SST-2 | 64.0 ms | 166.4 ms | ~2.6× faster |
 | MiniLM | 26.8 ms | 76.3 ms | ~2.9× faster |
@@ -148,8 +158,7 @@ ILGPU 1.5.3 on the shared `BertEncoderGpuRunner`. Measured (128 tokens, AC power
 M2 kernel fusion (issue #437) brought MiniLM to 24.3 ms and DistilBERT to 63.1 ms. Dispatches went
 from ~113–119 to **44–48** per forward. All parity gates stayed byte-identical at every step
 (hidden-state `maxRel 3.2e-6`, logits `maxRel 6.7e-7`, SST-2 argmax 8/8, MiniLM hidden
-`maxRel 1.0e-5`). See [tests/Nivara.GpuProbe/ILGPU.md](../tests/Nivara.GpuProbe/ILGPU.md) Part 2 for the implementation and lessons, and
-[docs/ACCELERATION.md](ACCELERATION.md) §1 for the cross-backend results.
+`maxRel 1.0e-5`). See [tests/Nivara.GpuProbe/ILGPU.md](../tests/Nivara.GpuProbe/ILGPU.md) Part 2 for the implementation and lessons.
 
 ### `--silk` (Silk.NET, hand-authored OpenCL C)
 
@@ -175,7 +184,7 @@ The same three models also run through the second backend: hand-authored OpenCL 
   ≈0.94×**; DistilBERT SST-2 **52.1 ms vs 57.0 ms, ≈0.91×**. Silk is at least at parity and modestly
   ahead, with a tighter run-to-run spread (Silk ≈1–3 ms, ILGPU up to ≈8 ms). One host (Arc 140T), one
   session (2026-10-13) — read it as parity-to-slightly-ahead, not a win. The absolute ILGPU values sit
-  ≈10% below the post-M2 rows in [ACCELERATION.md](ACCELERATION.md) §1 — a different session's clock
+  ≈10% below the post-M2 rows in the historical ILGPU table above — a different session's clock
   state, not a protocol change — so compare the ratio, not the absolute milliseconds. Per kernel, the
   `--silk-kernels` gate holds all 32 outputs bit-identical on AC, with Silk ahead on
   `batched_attention` (0.80–0.85).

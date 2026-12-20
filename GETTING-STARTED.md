@@ -12,6 +12,7 @@ This guide provides comprehensive examples and tutorials for using Nivara's Data
 - [Query API](#query-api)
 - [Data Sources](#data-sources)
 - [Row Operations](#row-operations)
+  - [Window Functions](#window-functions)
 - [Column Operations](#column-operations)
 - [Joins and Concatenation](#joins-and-concatenation)
 - [Grouping and Aggregation](#grouping-and-aggregation)
@@ -339,9 +340,9 @@ var byDept = people.Query<Person>()
 ```
 
 Notes:
-- `Query<T>()` requires `T : class, new()`. `Collect()`/`ToList()` return a `NivaraFrame`; `ToObjects()`/`ToRows()` return `IReadOnlyList<TResult>`.
+- `Query<T>()` requires `T : class, new()`. `Collect()`/`CollectAsync()` return a `NivaraFrame`. `ToList()`/`ToListAsync()` materialize typed rows as `List<T>`. `ToObjectsAsync()` streams typed rows as an `IAsyncEnumerable<T>`.
 - Supported: property access, literals, `+ - * / %`, comparisons, `&&`/`||`/`!`, and conditional expressions (ternary `?:`). Method calls, captured variables/closures, and nested property access fail fast with `UnsupportedQueryExpressionException` at translation time.
-- `GroupBy` accepts an aggregate `Select` or a bare `Collect` of distinct keys; any other operation after `GroupBy` fails fast.
+- `GroupBy` accepts an aggregate `Select` or a bare `Collect` (distinct keys). Aggregate selectors support `g.Key`, `g.Count()`, and `g.Sum`/`Average`/`Min`/`Max`/`Median`/`Quantile`/`StdDev`/`Variance` over a selector; any other operation after `GroupBy` fails fast.
 - See the full typed-query example in [EXAMPLES.md](EXAMPLES.md#5c-typed-object-linq--framequeryt).
 
 ### Lazy Evaluation
@@ -447,7 +448,7 @@ Chunked, memory-bounded execution is reachable on the public API through the con
 - Parquet row-group alignment applies. Non-streamable boundaries (Sort, GroupBy, Join, windows) fall back to a single merged frame identical to `CollectAsync()`.
 - Concatenation coalesces adjacent chunks at or below 10,000 rows to keep repeated accumulation bounded; Arrow import/export preserves chunk counts and is exempt (ADR-010).
 
-> `Csv` ships in `Nivara.Extensions`; `Json` ships in core. Both extension methods resolve under `using Nivara.IO;` once the package is referenced.
+> `Csv` and Parquet (`NivaraParquetReader.ScanAsQueryFrame` / `ScanQuery<T>`) ship in `Nivara.Extensions`; `Json` and NVZ (`NivaraFrame.LoadNivara` / `ScanNivaraAsQueryFrame`) ship in core. Scan/query entry points resolve under `using Nivara.IO;` once the package is referenced.
 
 ### Schema Inference
 
@@ -577,6 +578,14 @@ var nullsLast = frameWithNulls.Query<Player>()
     .Collect();
 // Result: Alice (85), Charlie (92), Bob (null)
 ```
+
+### Window Functions
+
+Window operations append derived columns over partitions/orderings without collapsing rows. Use `QueryFrame.Over()` to build a reusable `WindowSpec` (partition/order keys), then call window methods on a `QueryFrame`.
+
+Common operations include rolling aggregates (`RollingSum`/`RollingMean`/`RollingMin`/`RollingMax`), cumulative/rank-style outputs (`CumulativeSum`, `RowNumber`, `Rank`, `DenseRank`, `PercentRank`), and `Lead`. Window methods accept a source column name (or `ColumnExpression` overloads where available), a result column name, and optional `WindowSpec`/window parameters.
+
+Example shape (lazy query): `frame.AsQueryFrame().Over()` to create a spec, then `.RollingMean("Value", "RollingAvg", 3, spec)` or `.RowNumber("Row", spec)` and finally `.Collect()`.
 
 ---
 
@@ -924,6 +933,10 @@ var sumAgg = AggregationFunctions.Sum();
 var avgAgg = AggregationFunctions.Mean();
 var minAgg = AggregationFunctions.Min();
 var maxAgg = AggregationFunctions.Max();
+var medianAgg = AggregationFunctions.Median();
+var p95Agg = AggregationFunctions.Quantile(0.95);
+var stdDevAgg = AggregationFunctions.StdDev();
+var varianceAgg = AggregationFunctions.Variance();
 
 // Apply to column data
 var salaryColumn = frame.GetColumn<double>("Salary");
@@ -1157,11 +1170,12 @@ Console.WriteLine(tensor.Data.Lengths[0]);       // 3
 Console.WriteLine(tensor.NullMask!.AsTensorSpan()[1]); // True
 ```
 
-For null-free data, use `ToTensor()` when you only need tensor data:
+For null-free unmanaged data, prefer `AsTensorView()` for a zero-copy `Tensor<T>` view (or `TryGetSpan()` for span access). Use `ToTensor()` when you need a copy, and `ToTensor(defaultValue)` to replace nulls:
 
 ```csharp
 var values = NivaraColumn.Create(new[] { 1.0f, 2.0f, 3.0f });
-var tensor = values.ToTensor();
+var tensor = values.AsTensorView();  // zero-copy view; throws if the column has nulls
+var copy = values.ToTensor();        // copy; also available as ToTensor(defaultValue)
 ```
 
 ### 2D Tensor Import With Labels
@@ -1196,10 +1210,10 @@ After ingestion, use Nivara for filtering, joining, grouping, and schema validat
 
 ## Embeddings and Microsoft.Extensions.AI
 
-Nivara does not compete with `Microsoft.Extensions.AI` for embeddings abstractions. It owns the tabular side: the **`Nivara.EmbeddingExtensions`** convention maps a `NivaraColumn<float[]>` (or labeled rows) to a flat `E0..E{n-1}` frame and back, and converts to/from `Microsoft.Extensions.AI` embeddings in both directions. Null policies are explicit and named by the caller. See [EMBEDDINGS.md](docs/EMBEDDINGS.md).
+Nivara does not compete with `Microsoft.Extensions.AI` for embeddings abstractions. It owns the tabular side: the **`NivaraEmbeddingExtensions`** (`Nivara.AI`) convention maps a `NivaraColumn<float[]>` (or labeled rows) to a flat `E0..E{n-1}` frame and back, and converts to/from `Microsoft.Extensions.AI` embeddings in both directions. Null policies are explicit and named by the caller. See [EMBEDDINGS.md](docs/EMBEDDINGS.md).
 
 - Store vectors as a label column + `E0..E{n-1}` columns (or as `float[]` cells in a single column) and use Nivara for filtering, joining, grouping, and schema validation.
-- Extract spans/tensors with `ToTensor<float>()`, then call `TensorPrimitives` (Dot, Norm, CosineSimilarity) for the numeric work.
+- Extract spans/tensors with `AsTensorView()`/`TryGetSpan()` for zero-copy column access (or `frame.ToTensor<T>()` for a 2D copy), then call `TensorPrimitives` (Dot, Norm, CosineSimilarity) for the numeric work.
 
 ## Vector Decision Models (MEAI)
 
@@ -1668,6 +1682,10 @@ var frames = new[] { frame1, frame2, frame3 };
 NivaraParquetWriter.WriteParquetBatch(frames, "batch.parquet", parquetOptions);
 ```
 
+### Native NVZ (Nivara format)
+
+For Nivara's own columnar format, use `frame.SaveNivara(...)` / `NivaraFrameNvzExtensions.LoadNivara(...)` (and async/stream variants), or `NivaraFrameNvzExtensions.ScanNivaraAsQueryFrame(...)` for lazy scans. See `Nivara.IO.NivaraNvzReader` / `NivaraNvzWriter` for lower-level control.
+
 ### Configuration and Performance Tuning
 
 Nivara's performance tuning is built into the core APIs:
@@ -1708,9 +1726,9 @@ var result = query.Collect();
 
 1. **Use lazy evaluation** for complex queries to enable optimization
 2. **Prefer vectorizable types** (int, float, double) when possible
-3. **Use appropriate execution strategies** based on data size and operations
-4. **Enable query optimization** for file-based data sources
-5. **Monitor memory usage** with streaming execution for large datasets
+3. **Rely on automatic optimization** (predicate/projection pushdown, fusion) and inspect plans with `ExplainPlan()` when diagnosing behavior
+4. **Keep file-backed queries lazy** (`Scan*`/`ScanAsQueryFrame`) so pushdown can apply before materialization
+5. **Monitor memory usage** with streaming execution (`AsStream(...)`) for large datasets
 
 ### Error Handling
 
@@ -1739,3 +1757,4 @@ This guide covers the essential patterns for working with Nivara. For more advan
 - [AUTODIFF.md](docs/AUTODIFF.md) — automatic differentiation subsystem reference
 - [TENSORS.md](docs/TENSORS.md) — tensor interop and AutoDiff type-support notes
 - [INTEGERS.md](docs/INTEGERS.md) — extended numeric domain (incl. `Half`/`BFloat16`/`Int128`/etc.)
+- [METRICS.md](docs/METRICS.md) — frame-scoped classification/regression metrics (`Nivara.Metrics`)

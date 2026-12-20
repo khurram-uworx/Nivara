@@ -515,6 +515,7 @@ Captured settings use `(Nt Nbt)`: `t` is `--threads` (Nivara row-blocks), `bt` i
 
 End-to-end, same v1.5.5 capture session, 2026-12-02/03 UTC, Intel Core Ultra 7 255H (16 logical processors), .NET 11.0.0, Windows 11. MiniLM / DistilBERT / SST-2 are the printed average of 3 warmup + 10 timed. ModernBERT and Laya are the printed median of 1 warmup + 3 timed. The `inference-blas` leg is incomplete in `release/v1.5.5/run-summary.txt` (no final `result=PASS`; Laya capture cut off after choice2/choice13), so Laya BLAS is carried below.
 
+<!--hidden-start:inference-perf-blas-->
 | Model | managed | BLAS | Speedup |
 |-------|---------|------|---------|
 | MiniLM (128 tok) | 118.6 | 86.5 (2t 1bt) | 1.37x |
@@ -522,7 +523,8 @@ End-to-end, same v1.5.5 capture session, 2026-12-02/03 UTC, Intel Core Ultra 7 2
 | DistilBERT SST-2 (128 tok) | 278.9 | 175.1 (2t 1bt) | 1.59x |
 | ModernBERT (seq=128) | 2300.0 | 1145.6 (4t 1bt) | 2.01x |
 | ModernBERT (seq=256) | 2243.0 | 1931.4 (4t 1bt) | 1.16x |
-| Laya (max_len=512) | not captured | (carried, v1.5.4; v1.5.5 blas leg incomplete) | — |
+| Laya (max_len=512) | not captured | (carried, v1.5.4; v1.5.5 blas leg incomplete) | - |
+<!--hidden-end:inference-perf-blas-->
 
 Speedup is managed / BLAS from the same v1.5.5 Nivara capture session. Above 1 means BLAS is faster. The Laya BLAS row is carried from v1.5.4 because `release/v1.5.5/nivarainference-blas.txt` contains only partial choice2/choice13 output and `run-summary.txt` has no `inference-blas` PASS.
 
@@ -530,6 +532,7 @@ Speedup is managed / BLAS from the same v1.5.5 Nivara capture session. Above 1 m
 
 Nivara CPU / BLAS / Silk values below are refreshed from committed `release/v1.5.5/` artefacts (`nivarainference-cpu.txt`, `nivarainference-blas.txt`, `nivarainference-silk.txt`, `run-summary.txt`). The v1.5.5 benchmark run was manually terminated; `status.txt` is missing and the inference-blas leg is incomplete in `run-summary.txt`, but the committed Nivara capture files above are the source of truth for refreshed Nivara values. No `pytorch-*.txt` references exist under `release/v1.5.5/`, so PyTorch and Slowdown columns are **carried from v1.5.4** and marked `(carried, v1.5.4)` with no recomputed cross-session ratio/Δ%. `(Nt Nbt)` is `--threads` then `--blas-threads`. MiniLM / DistilBERT / SST-2 print an average of 3 warmup + 10 timed passes on CPU/BLAS/Silk; ModernBERT, Laya and SmolLM print medians (ModernBERT / Laya: 1 warmup + 3 timed; SmolLM: 3 timed).
 
+<!--hidden-start:inference-perf-main-->
 | Model | Input | PyTorch | Nivara CPU | Slowdown (CPU) | Nivara BLAS | Slowdown (BLAS) | Nivara GPU | Slowdown (GPU) |
 |-------|-------|---------|------------|----------------|-------------|-----------------|------------|----------------|
 | **MobileNetV2** | 1x3x224x224 | (carried, v1.5.4) | 561.1 ms | (carried, v1.5.4) | - (conv) | - | - | - |
@@ -546,6 +549,7 @@ Nivara CPU / BLAS / Silk values below are refreshed from committed `release/v1.5
 | **ModernBERT-large** | 2048 tokens | - | - | - | - | - | 8689.3 ms | - |
 | **ModernBERT-large** | 4096 tokens | - | - | - | - | - | 27871.8 ms | - |
 | **Laya** (decision head) | max_len=512 | - | no CPU leg in this capture | - | (carried, v1.5.4; v1.5.5 blas leg incomplete) | - | 1035-1103 ms | - |
+<!--hidden-end:inference-perf-main-->
 
 *2026-12-03 v1.5.5 Nivara capture (same machine/session window, manually terminated run):* `release/v1.5.5/nivarainference-cpu.txt`, `release/v1.5.5/nivarainference-blas.txt`, `release/v1.5.5/nivarainference-silk.txt`, `release/v1.5.5/run-summary.txt` (Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11; `Intel(R) Graphics` OpenCL device reported by Silk captures, driver version not recorded by runner). `release/v1.5.5/status.txt` is missing and `run-summary.txt` records no final `inference-blas` PASS; Laya BLAS is carried because the committed BLAS artefact ends at partial choice2/choice13 output. No `pytorch-*.txt` references exist under `release/v1.5.5/`; PyTorch and Slowdown cells marked `(carried, v1.5.4)` retain v1.5.4 provenance and **must not** be used for cross-session ratios/deltas. Carried v1.5.4 sources: `release/v1.5.4/nivarainference-cpu-v1.5.4.txt`, `nivarainference-blas-v1.5.4.txt`, `nivarainference-silk-v1.5.4.txt`, `pytorch-*-v1.5.4.txt`, and the 2026-11-29 addendum files listed in v1.5.4 README history. SmolLM rows report 32 generated tokens; the native default keeps BF16 weights with F32 compute (256.6 MB), while `--precision bf16` uses BF16 compute. Qwen CPU and Silk plain-prompt captures are present in `release/v1.5.5/nivarainference-cpu.txt` and `release/v1.5.5/nivarainference-silk.txt` (`nivarainference-silk.txt` contains two plain-prompt Qwen blocks: medians 936 ms and 878 ms, same prompt/cap/protocol); the CPU tool-call benchmark is diagnostic and non-comparable to Silk plain-prompt, so no cross-profile ratio is reported.
 

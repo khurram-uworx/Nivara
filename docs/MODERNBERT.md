@@ -87,12 +87,28 @@ Re-run after the encoder norms switched from an unloaded zero Beta to `LayerNorm
 
 ## Performance
 
+Release benchmark (last reading) — v1.5.5 inference capture (`release/v1.5.5/nivarainference-*.txt`; manually terminated run, `status.txt` missing; inference-blas leg incomplete in `run-summary.txt`). Nivara values from that capture; PyTorch/slowdown carried from v1.5.4 in the cross-model README (not recomputed here). Machine/session: Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11; Silk on `Intel(R) Graphics` OpenCL (driver version not recorded). Medians (1 warmup + 3 timed).
+
+<!--hidden-start:modernbert-perf-->
+| Model | Input | Nivara CPU | Nivara BLAS | Nivara GPU (Silk) | Notes |
+|---|---|---:|---:|---:|---|
+| ModernBERT-large | 128 tokens | 2300.0 ms | 1145.6 ms (4t 1bt) | 224.4 ms | v1.5.5 capture; PyTorch/slowdown carried in README (v1.5.4) |
+| ModernBERT-large | 256 tokens | 2243.0 ms | 1931.4 ms (4t 1bt) | - | v1.5.5 capture; no Silk seq=256 row captured |
+| ModernBERT-large | 512 tokens | - | - | 948.7 ms | v1.5.5 Silk capture |
+| ModernBERT-large | 2048 tokens | - | - | 8689.3 ms | v1.5.5 Silk capture |
+| ModernBERT-large | 4096 tokens | - | - | 27871.8 ms | v1.5.5 Silk capture |
+<!--hidden-end:modernbert-perf-->
+
+For the full cross-model table (including carried PyTorch/slowdown provenance) see the [NivaraInference README](../samples/NivaraInference/README.md#performance-benchmarks).
+
+### Earlier local comparison (historical, not v1.5.5 release capture)
+
 | Input | PyTorch | Nivara | Slowdown |
 |-------|---------|--------|----------|
 | 128 tokens | 287.3 ms | 1249.8 ms | ~4.3× |
 | 256 tokens | 504.0 ms | 1922.4 ms | ~3.8× |
 
-Cold load (safetensors parse 1.85 s + weight load 4.85 s = 6.7 s) dominates short runs — ~5.4× a seq-128 forward. Nivara: 20.8 tok/s at seq 128, 13.5 tok/s at seq 256, ~44.6 and ~68.7 ms/layer. Each row is 1 warmup + 3 timed passes, median reported. `--seq N[,N...]` picks the lengths (and `--warmup N` / `--iters N` the pass counts) on both C# benchmark paths, and `Python/modernbert_benchmark.py` takes the same `--seq`; the defaults are the tables above. The PyTorch side of the comparison uses 3 warmup passes, not 1 — `--warmup 3` matches it. See the [NivaraInference README](../samples/NivaraInference/README.md) for full benchmark tables.
+Cold load (safetensors parse 1.85 s + weight load 4.85 s = 6.7 s) dominates short runs — ~5.4× a seq-128 forward. Nivara: 20.8 tok/s at seq 128, 13.5 tok/s at seq 256, ~44.6 and ~68.7 ms/layer. Each row is 1 warmup + 3 timed passes, median reported. `--seq N[,N...]` picks the lengths (and `--warmup N` / `--iters N` the pass counts) on both C# benchmark paths, and `Python/modernbert_benchmark.py` takes the same `--seq`; the defaults are the tables above. The PyTorch side of the comparison uses 3 warmup passes, not 1 — `--warmup 3` matches it.
 
 #476/#642 removed the dense `[L, L]` mask allocation from the CPU path; the attention kernel now carries `band` and `validLength` as metadata bounds. The expected gain is bounded by a 0.9% ceiling at L=128 (attention is 2.1%/4.1% of attn+GEMM MACs at L=128/256), so the rows above should be read as "no regression", not as a speedup. The CPU path now has no dense-mask cap and runs up to the model's position limit.
 
@@ -111,4 +127,4 @@ The gate is GPU-vs-CPU in-process (no PyTorch fixture needed). Fixture seqLen 12
 | valid | **2.861E-005** | 5.577E-004 | 1.0000001 | 0 |
 | padding | 6.866E-004 | 4.867E-003 | — | 0 |
 
-Benchmark rows scale with sequence length: the #449-session ILGPU rows read 128 → 400 ms, 512 → 2.30 s, 2048 → 19.6 s, 4096 → 63.0 s. The same-session **Silk-vs-ILGPU A/B** (AC, 2026-10-13, both backends, 1 warmup + 3 timed median) reads 128 → 341.6 vs 343.8 ms, 512 → 1533.8 vs 1402.0 ms, 2048 → 13.40 vs 10.84 s, 4096 → 43.55 vs 32.71 s — Silk at parity at 128 and ~25% ahead at 4096; the ratio is the comparable quantity, not a cross-session absolute. historical GPU benchmark defaulted to exactly those four lengths (backend removed in 1.5.0; the live command is `modernbert --silk benchmark`) — the 4096 row that the CPU path cannot reach is now one flag away rather than a source edit. See [docs/ACCELERATION.md](ACCELERATION.md) §1 for full details.
+Benchmark rows scale with sequence length: the #449-session ILGPU rows read 128 → 400 ms, 512 → 2.30 s, 2048 → 19.6 s, 4096 → 63.0 s. The same-session **Silk-vs-ILGPU A/B** (AC, 2026-10-13, both backends, 1 warmup + 3 timed median) reads 128 → 341.6 vs 343.8 ms, 512 → 1533.8 vs 1402.0 ms, 2048 → 13.40 vs 10.84 s, 4096 → 43.55 vs 32.71 s — Silk at parity at 128 and ~25% ahead at 4096; the ratio is the comparable quantity, not a cross-session absolute. The historical GPU benchmark defaulted to exactly those four lengths (backend removed in 1.5.0; the live command is `modernbert --silk benchmark`) — the 4096 row that the CPU path cannot reach is now one flag away rather than a source edit.

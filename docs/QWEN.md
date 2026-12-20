@@ -241,6 +241,18 @@ checkpoint) are absent.
 
 ## Performance
 
+Release benchmark (last reading) — v1.5.5 inference capture (`release/v1.5.5/nivarainference-cpu.txt`, `release/v1.5.5/nivarainference-silk.txt`; manually terminated run, `status.txt` missing). Machine/session: Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11; Silk on `Intel(R) Graphics` OpenCL (driver version not recorded). Qwen is not in the cross-model summary table; use the artefacts for full prompt/cap/protocol details.
+
+<!--hidden-start:qwen-perf-->
+| Model | Capture | Result | Notes |
+|---|---|---|---|
+| Qwen2.5-0.5B-Instruct | CPU plain prompt (`qwen --plain benchmark`) | captured in `release/v1.5.5/nivarainference-cpu.txt` | v1.5.5 capture; comparable protocol with Silk plain prompt |
+| Qwen2.5-0.5B-Instruct | Silk plain prompt (`qwen --silk benchmark`) | two plain-prompt blocks: medians 936 ms and 878 ms | v1.5.5 capture; same prompt/cap/protocol; no cross-profile ratio reported |
+| Qwen2.5-0.5B-Instruct | CPU tool-call benchmark | captured (diagnostic) | not comparable to Silk plain prompt; no ratio |
+<!--hidden-end:qwen-perf-->
+
+For cross-model context see the [NivaraInference README](../samples/NivaraInference/README.md#performance-benchmarks).
+
 ### Making Qwen fast (Qwen-fast)
 
 The Qwen inference path started from the pre-Qwen-fast baseline above (two generations ≈ 343 s for the weather turn) and went through a measured performance program (issues/PRs #398–#415, branch `khurram/qwen-perf`). Every entry below is executed work with evidence — nothing is speculative. The authoritative row history lives in **`tests/Nivara.PerformanceTests`** (its README documents the measurement protocol: child-process medians via `--runs n`, `--only <substring>` gates, gate defaults minOps 90% (fixed 25% for bandwidth-bound Qwen rows — issue #420) / alloc ≤ baseline × 1.01 / gen0 ≤ baseline + 0.05) with committed same-machine artifacts `qwen-{fast,gqa,prefill,decode-block}-{baseline,postfix}.json`. Caveat that still stands: the 2026-09-08 `qwen-prefill-baseline.json` predates the `--only` filter and is cross-machine — re-baseline fresh per item on the machine you measure on.

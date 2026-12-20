@@ -176,30 +176,17 @@ public class DocumentationSnippetTests
                 + "+1 VDM MEAI IDecisionClient section in GETTING-STARTED.md, excluded/illustrative; "
                 + "+2 #1934: SpaceOps frame-native example moved from ungated DECISION-MODELS + agent-tool registration/invocation example, both gated/compiled)");
             Assert.That(excludedCount, Is.EqualTo(3));
-            Assert.That(ungatedCount, Is.EqualTo(152),
+            Assert.That(ungatedCount, Is.EqualTo(147),
                 "+1 for docs/SAFETENSORS.md: SafeTensorsWriter usage example (#1726), ungated; "
                 + "+4 for docs/research/MEAI-DECISION.md: MEAI decision learning hub (+3 over the original 1 sketch block; ungated); "
                 + "+1 for docs/DECISION-MODELS.md: VDM MEAI/MEVD composition illustrative block (excluded, ungated); "
-                + "-1 for #1934: SpaceOps frame-native usage example moved from ungated docs/DECISION-MODELS.md to gated docs/SPACEOPS.md (now compiled)");
-            Assert.That(all.Length, Is.EqualTo(270),
+                + "-1 for #1934: SpaceOps frame-native usage example moved from ungated docs/DECISION-MODELS.md to gated docs/SPACEOPS.md (now compiled); "
+                + "-1 for stale ROADMAP-SUGGESTION.md removal (ILGPU-era snapshot deleted; superseded by docs/ACCELERATION.md Next steps); "
+                + "-4 for docs/STREAMING-PROPOSAL.md removal (stale Phase 1 proposal deleted; remaining work moved to docs/plan/STREAMING2.md)");
+            Assert.That(all.Length, Is.EqualTo(265),
                 "the repository-wide snippet count moved; update this number deliberately. The gate "
-                + "compiles 115 of these blocks (118 gated minus the 3 excluded), leaving 152 ungated "
+                + "compiles 115 of these blocks (118 gated minus the 3 excluded), leaving 147 ungated "
                 + "and therefore unverified; a drop here is reduced coverage, not a neutral event");
-        });
-    }
-
-    [Test]
-    public void ProposalDocuments_AreExcludedByNameNotByGlob()
-    {
-        var gated = DocSnippetExtractor.GatedDocuments;
-        var ungated = DocSnippetExtractor.UngatedDocuments;
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(gated, Does.Not.Contain("docs/STREAMING-PROPOSAL.md"));
-            Assert.That(gated, Does.Not.Contain("docs/ROADMAP-SUGGESTION.md"));
-            Assert.That(ungated, Does.Contain("docs/STREAMING-PROPOSAL.md"),
-                "docs/STREAMING-PROPOSAL.md is a design proposal whose snippets deliberately do not compile");
         });
     }
 

@@ -4,7 +4,7 @@ Status: **Implemented and gated on both CPU and GPU.** The decision head runs on
 
 This is a reflection of what we built and what we learned while porting Laya's typed decision head onto the ModernBERT encoder that #449 already runs. It is *not* a usage guide (that lives in [`samples/NivaraInference/README.md`](../samples/NivaraInference/README.md)) and *not* a roadmap.
 
-Related: the encoder's GPU reflection in [docs/ACCELERATION.md](ACCELERATION.md) §1, the backend probe in the inference sample's README.
+Related: the encoder's GPU reflection in [MODERNBERT.md](MODERNBERT.md) and the acceleration overview in [ACCELERATION.md](ACCELERATION.md); the backend probe is in the inference sample's README.
 
 ## Where Laya fits: the MEAI decision-model ecosystem
 
@@ -160,6 +160,18 @@ The Laya inputs are obtainable by the documented, automatable step in
 
 ## Performance
 
+Release benchmark (last reading) — v1.5.5 inference capture (`release/v1.5.5/nivarainference-*.txt`; manually terminated run, `status.txt` missing; inference-blas leg incomplete in `run-summary.txt`). Nivara values from that capture; no PyTorch/slowdown ratio published. Machine/session: Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11; Silk on `Intel(R) Graphics` OpenCL (driver version not recorded).
+
+<!--hidden-start:laya-perf-->
+| Model | Input | Nivara CPU | Nivara BLAS | Nivara GPU (Silk) | Notes |
+|---|---|---:|---:|---:|---|
+| Laya (decision head) | max_len=512 | no CPU leg in this capture | (carried, v1.5.4; v1.5.5 blas leg incomplete) | 1035-1103 ms | v1.5.5 capture; no cross-session ratio |
+<!--hidden-end:laya-perf-->
+
+For the full cross-model table see the [NivaraInference README](../samples/NivaraInference/README.md#performance-benchmarks).
+
+### Local CPU benchmark (historical/session-specific, not v1.5.5 release capture)
+
 `laya benchmark`, AC power, Release, F32, .NET 11. Padded to `max_len` 512 so the four questions are the same forward; the valid-token counts are how long the prompt actually is, not how long the forward was. Protocol is the mode's own: one untimed encoder pass, then three timed encoder-plus-head passes, median reported. The head's first call falls inside the timed loop, which is the likely source of the high sample on `noul`.
 
 | question | valid | markers | median | min | max |
@@ -274,7 +286,7 @@ That is also why the seam between the two halves is additive and on-device. `Mod
 
 **The bound is 1e-3, and it passed at 1.1% of it.** Measured over the four fixture questions, the worst marker-logit residual was `|gpu − cpu| / (1 + |cpu|) = 1.110E-005` — **1.1% of the budget**, with `max |diff|` 1.657e-5 and the act probability matching to 0.0.
 
-That is a surprise worth explaining, because the plan predicted the opposite. Going in, the reasoning was that `docs/ACCELERATION.md` records the ModernBERT *encoder* gate at maxRel 5.577e-4 — already 56% of this budget — so stacking two more layers plus the scorer and act head on top would make this the tightest gate in the repo. It is instead the loosest by a wide margin, and the reason is what the head's output *is*:
+That is a surprise worth explaining, because the plan predicted the opposite. Going in, the reasoning was that [MODERNBERT.md](MODERNBERT.md) records the ModernBERT *encoder* gate at maxRel 5.577e-4 — already 56% of this budget — so stacking two more layers plus the scorer and act head on top would make this the tightest gate in the repo. It is instead the loosest by a wide margin, and the reason is what the head's output *is*:
 
 - The encoder gate compares the **raw hidden state**, `[L, 1024]` F32 values at O(1) each, where 28 layers of reduction-order drift land directly on the measured quantity. Nothing averages it away.
 - The head gate compares **one scalar per marker**, produced by a `1024 → 1` projection applied *after* `scorerNorm` has re-normalized every row to zero mean and unit variance. Per-position errors of ~5e-4 that are independent across those 1024 positions average down by `sqrt(1024) = 32`, to ~1.6e-5 — and the observed 1.657e-5 is that number. The LayerNorm also removes any systematic scale offset, so what survives is variance, not bias.
@@ -319,7 +331,7 @@ Six things this table says that a bare ratio does not.
 1. **The iGPU and PyTorch's CPU path finish together — 1.01×, and the sign flips row to row.** The
    iGPU is ahead on `choice2` and `score4` and behind on `choice13` and `noul`, by 1–4%, which is
    inside the spread of three timed passes. The honest reading is a tie, not a win. This is the
-   headline because it contradicts what `docs/ACCELERATION.md` §1 concluded at 128 tokens, where the
+   headline because it contradicts the earlier 128-token BERT-family snapshot (see [DISTELBERT.md](DISTELBERT.md#performance)), where the
    same iGPU was **1.8–2.4× behind** PyTorch. The crossover happened somewhere between DistilBERT
    (128 tokens, 66 M) and Laya (512 tokens, 1.4 B), and the most likely reason is arithmetic
    intensity: at batch 1 and 128 tokens the GEMMs are skinny and a 128-EU iGPU is latency- and
@@ -389,8 +401,8 @@ milliseconds are one session and are not comparable to the #462 table's.
 | score4 | 48 | 4 | 1806 ms | 1683 ms | 0.93× |
 | noul | 39 | 2 | 1770 ms | 1640 ms | 0.93× |
 
-Silk leads all four questions by 7–19% — the same direction as the ModernBERT rows in
-[docs/ACCELERATION.md](ACCELERATION.md) §1 (Silk parity-to-ahead). Benchmark timing only; the
+Silk leads all four questions by 7–19% — the same direction as the ModernBERT GPU rows in
+[MODERNBERT.md](MODERNBERT.md) (Silk parity-to-ahead). Benchmark timing only; the
 Silk-vs-CPU `LayaCompareGpu` correctness verdict ran separately and passes at 1.1% of the 1e-3 bound
 (see [The head on the GPU](#the-head-on-the-gpu-462-2026-09-29)).
 
@@ -420,7 +432,7 @@ Silk-vs-CPU `LayaCompareGpu` correctness verdict ran separately and passes at 1.
 - Checkpoint: `hf download convaiinnovations/laya` into `samples/data/laya/` (gitignored). Encoder config in `encoder/`, tokenizer in `tokenizer/`.
 - Gate: `python samples/NivaraInference/Python/laya_compare.py` (writes the wheel fixtures) then `dotnet run -c Release --project tests/Nivara.PerformanceTests -- --inference-compare laya`.
 - Upstream limitation, not ours: [NandhaKishorM/laya#185](https://github.com/NandhaKishorM/laya/issues/185).
-- Encoder GPU path and the GEMM argument: [docs/ACCELERATION.md](ACCELERATION.md) §1 and [tests/Nivara.GpuProbe/ILGPU.md](../tests/Nivara.GpuProbe/ILGPU.md) §10–§11, issues #449, #440, #448, #447.
+- Encoder GPU path and the GEMM argument: [ACCELERATION.md](ACCELERATION.md), [MODERNBERT.md](MODERNBERT.md), and [tests/Nivara.GpuProbe/ILGPU.md](../tests/Nivara.GpuProbe/ILGPU.md) §10–§11, issues #449, #440, #448, #447.
 
 ## Synthetic weights (checkpoint-free)
 

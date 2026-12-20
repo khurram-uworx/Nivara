@@ -14,6 +14,7 @@ Public entry points for chunked, lazy processing of query frames:
 | `Csv.ScanAsQueryFrame(string, CsvOptions?)` | `src/Nivara.Extensions/IO/CsvExtensions.cs` |
 | `Json.ScanAsQueryFrame(string, JsonOptions?)` | `src/Nivara/IO/JsonExtensions.cs` |
 | `NivaraParquetReader.ScanAsQueryFrame(string, ParquetReadOptions?)` | `src/Nivara.Extensions/IO/NivaraParquetReader.cs` |
+| `NivaraFrameNvzExtensions.ScanNivaraAsQueryFrame(string, NivaraReadOptions?)` | `src/Nivara/IO/NivaraFrameNvzExtensions.cs` |
 
 ## When to use streaming
 
@@ -178,19 +179,16 @@ producer never exceeds capacity against a slow consumer).
 
 `QueryFrame.AsStream` reaches the strategy through `StreamChunksAsync`, which has no bounded
 channel: it pulls chunk after chunk from the source and yields each one, so the consumer's
-own pace is the backpressure. The budget there bounds the *derived chunk size* and drives the
-advisory tracker by default.
+own pace is the natural backpressure. With the default advisory mode the budget bounds the
+*derived chunk size* and drives the advisory tracker.
 
-Phase 1 of [#325](https://github.com/khurram-uworx/Nivara/issues/325) adds an opt-in hard
-ceiling: set `NivaraExecutionContext.BudgetEnforcement = BudgetEnforcement.Enforced` (or use
-`NivaraExecutionContext.WithBudgetEnforcement`) to gate each yielded frame through a byte-aware
-`MemoryBudget`. Advisory remains the default. Phase 2 (spill/external memory for boundary
-operators) is tracked as #743.
-
-The **design** for that hard ceiling — the `MemoryBudget` primitive, the `Advisory`/`Enforced`
-modes, the acquire/release protocol and the acceptance criteria — is the ungated proposal in
-[docs/STREAMING-PROPOSAL.md](STREAMING-PROPOSAL.md). That document is the proposal; this section is
-the shipped contract.
+With `BudgetEnforcement.Enforced`, the byte gate is `MemoryBudget` (acquire before producing a
+chunk frame, release after it is handed off/consumed). Current coverage: the materializing async
+path (`executeCoreInternalAsync`) uses a bounded channel and gates when enforced, and the pure-
+streamable `StreamChunksAsync` yield path gates each yielded chunk frame when enforced. The sync
+`ExecuteCore` path and the non-pure-streamable `StreamChunksAsync` window/boundary branches
+currently use advisory tracking only; the gate also does not make boundary materialization
+constant-memory. Remaining work is tracked in [docs/plan/STREAMING2.md](plan/STREAMING2.md) (#743).
 
 `StreamingBufferManager.IsMemoryBudgetExceeded` (Nivara.Extensions) is an IO-layer-only
 helper for chunk-buffered readers (CSV/Parquet). It is **intentionally not** wired into
@@ -211,6 +209,23 @@ before execution, so the caller's instance is not mutated. An explicit chunk siz
 `NivaraExecutionContext.ChunkSize` — always wins over the derived value. The typed-LINQ wrapper
 `NivaraQuery<T>.AsStream` mirrors the same three overloads and forwards the context verbatim,
 so the route is available from the LINQ DSL without an `AsQueryFrame()` hop.
+
+### Budget enforcement (opt-in)
+
+Budget sizing and enforcement are separate knobs on `NivaraExecutionContext`:
+
+- `BudgetEnforcement` defaults to `Advisory`: `StreamingBudgetTracker` records estimated memory
+  and emits a warning when accumulated usage exceeds the threshold (2× budget). Reads are not
+  blocked.
+- `BudgetEnforcement.Enforced` gates chunk production with the internal byte-aware `MemoryBudget`
+  (acquire before produce/yield, release after handoff/consume). Configure it with
+  `NivaraExecutionContext.WithBudgetEnforcement(BudgetEnforcement.Enforced)` or set
+  `BudgetEnforcement` on the context, then pass the context to `AsStream(context)`.
+
+Current enforced coverage is limited (see “AC3 resolution” above and
+[docs/plan/STREAMING2.md](plan/STREAMING2.md)): materializing async path and the pure-streamable
+`StreamChunksAsync` yield path. Enforced mode bounds in-flight chunk bytes; it does not provide
+spill or constant-memory boundary materialization.
 
 ## Example
 

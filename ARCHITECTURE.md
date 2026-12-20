@@ -31,14 +31,15 @@ Many implementation choices make more sense when viewed through this lens. These
 
 At a high level, Nivara consists of:
 
-- **Columnar storage abstractions** (`Nivara.Storage.ColumnStorage<T>` — a single unified storage class for all element types)
+- **Columnar storage abstractions** (`Nivara.Storage.ColumnStorage<T>` — a single unified storage class for all element types; `ChunkedColumn<T>` composes multi-chunk columns)
 - **Schema-aware frames** (`NivaraFrame`, `Nivara.Query.QueryFrame`)
 - **A lazy query layer** with optimization engine (`Nivara.Query`, `Nivara.Optimization`)
 - **Fused expression engine** (SIMD-accelerated `FusedExpressionEvaluator` with `TensorPrimitives` backend, flat IR fallback, chunked streaming execution)
-- **Execution strategies** (`Nivara.Execution` - lazy, eager, streaming, parallel)
+- **Execution strategies** (`Nivara.Execution` - lazy, eager, streaming, parallel; budget-aware streaming)
 - **Operation implementations** (`Nivara.Operations` - joins, aggregations, filtering, sorting, window functions)
+- **Frame-scoped metrics** (`Nivara.Metrics` - confusion/per-class/regression summaries over column pairs)
 - **Diagnostics and planning infrastructure** (`Nivara.Diagnostics`)
-- **Interop boundaries** (`Nivara.Tensors`, Arrow/Parquet/CSV/JSON extensions)
+- **Interop boundaries** (`Nivara.Tensors`, Arrow/Parquet/CSV/JSON extensions, AI/model loading)
 
 ```
 Data Source (CSV/Parquet/Arrow)
@@ -53,7 +54,7 @@ Physical Plan (Nivara.Execution strategy + kernels)
         ↓
 Execution Engine (scalar/vectorized kernels)
         ↓
-Materialized NivaraFrame
+Materialized NivaraFrame  (Collect / CollectAsync / AsStream chunks)
 ```
 
 ---
@@ -71,11 +72,7 @@ Key characteristics:
 - **Unified storage backend** (single `ColumnStorage<T>`; kernel dispatch via `KernelSelector`)
 - **Explicit null handling** via optional boolean masks
 
-Each column delegates to an `IColumnStorage<T>` implementation:
-
-- **Data storage** (`Nivara.Storage.ColumnStorage<T>` — a sole-owner `T[]` plus an optional `bool[]` null mask)
-- **Null mask** (when nulls are present)
-- **Kernel selection** (scalar vs vectorized decided by `KernelSelector`, never by the storage class)
+Each column delegates to an `IColumnStorage<T>` implementation. The primary implementation is `ColumnStorage<T>` (a sole-owner `T[]` plus an optional `bool[]` null mask); kernel dispatch (scalar vs vectorized) is decided by `KernelSelector`, never by the storage class.
 
 ### Storage Backend Selection
 
@@ -106,6 +103,16 @@ Span-access semantics are uniform across all types because there is a single sto
 - **`AsTensorView()`** exposes a lazy zero-copy `Tensor<T>` view over the same array for
   unmanaged element types (cached after first access); callers must check `HasNulls` first
   since null positions hold `default(T)`.
+
+### Chunked Storage (`ChunkedColumn<T>`)
+
+`ChunkedColumn<T>` (`src/Nivara/Storage/ChunkedColumn.cs`) is an `IColumnStorage<T>` composed of an ordered list of **at least two** `ColumnStorage<T>` chunks. It exists to preserve chunk structure through slice/concat and opt-in Arrow import/export paths without forcing eager flattening.
+
+- **Invariant:** a single chunk never produces a `ChunkedColumn<T>`; factories collapse it to flat `ColumnStorage<T>`, keeping the flat hot path untouched.
+- **Structure preservation:** chunk boundaries are carried through `Slice` and concatenation (with coalescing policy per ADR-010 / `ConcatCoalesceMaxChunkRows` where applicable).
+- **Lazy materialization:** compute materializes one contiguous copy on first request and caches it; `IsMaterialized` exposes whether that copy exists.
+- **Ownership:** chunks are views over buffers owned elsewhere; `ChunkedColumn<T>` does not dispose chunk buffers.
+- **Nulls:** `HasNulls` is tracked across chunks; per-index null checks resolve by chunk without materializing a contiguous mask.
 
 ### Null Representation Decision
 
@@ -174,54 +181,7 @@ but it is not wired into the interop path, so the conversion described above is 
 frames), or when the Arrow roadmap needs a buffer-level validity handoff for real zero-copy. At that
 point the packing cost is paid once at the boundary, which is the trade this decision already assumes.
 
-Nulls are **not** encoded using sentinel values such as `NaN`. Null handling is explicit and first-class:
-
-- Presence of nulls is tracked separately from data
-- Operations propagate nulls deterministically
-- Null-aware kernels are selected when required
-
-Null-related behavior is a major source of subtle bugs.
-
-> Detailed rules, edge cases, and LLM-specific guidance are documented in [GUIDELINES](GUIDELINES.md)
-
----
-
-## Storage & Kernel Selection
-
-Nivara uses a single storage class with runtime kernel dispatch:
-
-### ColumnStorage<T>
-
-All columns use `ColumnStorage<T>` — a sole-owner contiguous `T[]` plus an optional `bool[]` null mask.
-
-**Characteristics:**
-- One storage implementation for every element type (vectorizable or not)
-- Slices are zero-copy shared-buffer views
-- `AsTensorView()` provides a lazy zero-copy `Tensor<T>` view for unmanaged types
-- Whether operations dispatch to SIMD kernels is decided by `KernelSelector`, never by the storage class
-
-### Kernel Selection
-
-`KernelSelector.DetermineKernelType()` decides scalar vs vectorized execution at runtime:
-
-**Vectorized when:**
-- `T` is vectorizable per `ColumnStorageFactory.IsVectorizable<T>()` (`int`, `float`, `double`, `long`, `short`, `byte`, `bool`, etc.)
-- `Vector.IsHardwareAccelerated`
-- Length exceeds the vectorization threshold (`Length >= vectorSize * 4`)
-
-**Scalar otherwise.**
-
-### Automatic Selection
-
-```csharp
-// Kernel selection is automatic and transparent to users:
-var intColumn = NivaraColumn.Create(new[] { 1, 2, 3 });                    // vectorizable
-var stringColumn = NivaraColumn.Create(new[] { "a", "b", "c" }); // scalar
-```
-
-This distinction is **internal** and transparent to users.
-
-### Tensor Interop Boundary
+## Tensor Interop Boundary
 
 Nivara's public tensor boundary is conversion and metadata preservation:
 
@@ -249,20 +209,6 @@ Nivara does not implement a competing tensor math layer. Callers should use `Sys
 **Consequences**:
 - Mixed execution paths
 - Easier correctness validation
-
----
-
-## Null Handling
-
-Null handling is explicit and first-class:
-
-- Presence of nulls is tracked separately from data
-- Operations propagate nulls deterministically
-- Null-aware kernels are selected when required
-
-Null-related behavior is a major source of subtle bugs.
-
-> Detailed rules, edge cases, and LLM-specific guidance are documented in [GUIDELINES](GUIDELINES.md)
 
 ---
 
@@ -350,10 +296,13 @@ The `FusedExpressionEvaluator` (`src/Nivara/Expressions/FusedExpressionEvaluator
 `Nivara.Query.QueryFrame` represents a lazily constructed computation graph.
 
 **Characteristics:**
-- **Lazy construction** - no data processing until `Collect()`
+- **Lazy construction** - no data processing until materialization (`Collect()`, `CollectAsync()`, or stream enumeration)
 - **Operation chaining** - builds logical plans through method calls
 - **Schema validation** - validates operations before execution
 - **Optimization opportunities** - plans can be analyzed and optimized
+- **Async + streaming materialization** - `CollectAsync(ct)` executes asynchronously; `AsStream(...)` yields chunked `NivaraFrame`s
+
+> **API boundary (ADR-011):** query-planning types (`IQueryOperation` / `IQueryOperation<T>`, `IQuerySource`, `QueryPlan`, `ToQueryPlan`) are internal. The supported query contract is expressed through `NivaraFrame`/`QueryFrame` and public diagnostics APIs.
 
 ### Execution Strategies
 
@@ -374,10 +323,10 @@ Nivara supports multiple execution strategies via the `Nivara.Execution.Executio
 #### 3. Streaming
 - Processes data in configurable chunks using memory budget
 - Controlled memory usage for large datasets
-- Automatic chunk size calculation
+- Automatic chunk size calculation (or explicit `NivaraExecutionContext.ChunkSize`)
 - Suitable for datasets larger than available memory
 - Falls back to lazy for operations requiring full data (Sort, GroupBy, Join)
-- **Public API**: `QueryFrame.AsStream(chunkSize, ct)` yields one `NivaraFrame` per source chunk via `IAsyncEnumerable<T>`; `NivaraQuery<T>.AsStream` passthrough. Lazy query-frame factories (`Csv.ScanAsQueryFrame`, `Json.ScanAsQueryFrame`, `NivaraParquetReader.ScanAsQueryFrame`) open streaming directly from files.
+- **Public API**: `QueryFrame.AsStream(chunkSize, ct)` yields one `NivaraFrame` per source chunk via `IAsyncEnumerable<T>`; overloads also accept `NivaraExecutionContext` (budget-aware; context is cloned before execution). `NivaraQuery<T>.AsStream`/`CollectAsync` passthrough. Lazy query-frame factories (`Csv.ScanAsQueryFrame`, `Json.ScanAsQueryFrame`, `NivaraParquetReader.ScanAsQueryFrame`) open streaming directly from files.
 
 #### 4. Parallel
 - Uses multiple threads for CPU-intensive operations
@@ -388,17 +337,19 @@ Nivara supports multiple execution strategies via the `Nivara.Execution.Executio
 #### Execution Context Configuration
 
 ```csharp
-var context = new Nivara.Execution.ExecutionContext
+var context = new NivaraExecutionContext
 {
-    Strategy = Nivara.Execution.ExecutionStrategy.Parallel,
+    Strategy = ExecutionStrategy.Parallel,
     MaxDegreeOfParallelism = Environment.ProcessorCount,
     MemoryBudget = 1024 * 1024 * 1024, // 1GB
+    BudgetEnforcement = BudgetEnforcement.Advisory,
+    ChunkSize = null, // derive from MemoryBudget for streaming
     CancellationToken = cancellationToken,
     Progress = progressReporter,
     ExecutionDiagnostics = new ExecutionDiagnostics()
 };
 
-// After execution, inspect diagnostics
+// After execution, inspect diagnostics (internal execution engine API)
 var engine = new ExecutionEngine();
 var result = engine.Execute(plan, context);
 Console.WriteLine(engine.LastDiagnostics?.GenerateReport());
@@ -422,15 +373,22 @@ Console.WriteLine(engine.LastDiagnostics?.GenerateReport());
    - Resource allocation and memory planning
 
 4. **Execution**
-   - Triggered by `Collect()` or materialization methods
+   - Triggered by `Collect()`, `CollectAsync()`, or `AsStream(...)` enumeration
    - Error handling with structured context
    - Progress reporting and cancellation support
 
-Execution begins only when `Collect()` or similar materialization methods are invoked.
+Execution begins only when a materialization method is invoked (`Collect()`, `CollectAsync()`, or `AsStream(...)`). Lazy/streaming sources may also expose chunked reads (`IQuerySource.CanReadInChunks` / `ReadChunk*` / `ToAsyncEnumerable`) so the streaming strategy can process data incrementally.
 
 ### Public Streaming API
 
-`QueryFrame.AsStream(chunkSize, ct)` yields one `NivaraFrame` per source chunk via `IAsyncEnumerable<T>`. Fully-streamable plans (Filter, Select, Slice, SelectRows) process each chunk independently; non-streamable boundaries (Sort, GroupBy, Join, Rolling, Cumulative, Shift, Rank) or window expressions fall back to a single merged frame identical to `CollectAsync()`.
+`QueryFrame.AsStream(...)` yields one `NivaraFrame` per source chunk via `IAsyncEnumerable<T>`. Overloads:
+- `AsStream(int chunkSize = 10000, CancellationToken ct = default)`
+- `AsStream(NivaraExecutionContext context, CancellationToken ct = default)`
+- `AsStream(NivaraExecutionContext context, int chunkSize, CancellationToken ct = default)`
+
+The context overloads make the streaming memory budget reachable (ADR-006): the caller's context is cloned before execution, and `NivaraExecutionContext.ChunkSize` / `MemoryBudget` / `BudgetEnforcement` control chunk sizing and budget handling.
+
+Fully-streamable plans (Filter, Select, Slice, SelectRows) process each chunk independently; non-streamable boundaries (Sort, GroupBy, Join, Rolling, Cumulative, Shift, Rank) or window expressions fall back to a single merged frame identical to `CollectAsync()`.
 
 Lazy query-frame factories open streaming directly from files — each takes a path and an
 options object, and no chunk size:
@@ -448,12 +406,12 @@ from the memory budget (`clamp(budget/10 ÷ 100 bytes/row, 1000, 100000)`). Full
 
 ### OptimizationEngine Architecture
 
-The `Nivara.Optimization.OptimizationEngine` applies rule-based optimizations to query plans:
+Rule-based optimization is implemented in `Nivara.Optimization` and surfaced through `Nivara.Query.QueryOptimizer` (`src/Nivara/Query/QueryOptimizer.cs`). The internal `OptimizationEngine` (defined in `src/Nivara/Optimization/OptimizationRule.cs`) applies ordered rules to a `QueryPlan`:
 
 **Core Components:**
-- **Nivara.Optimization.OptimizationRule** base class for implementing optimization strategies
+- **`OptimizationRule`** base class for implementing optimization strategies (`src/Nivara/Optimization/OptimizationRule.cs`)
 - **Rule prioritization** system for applying optimizations in correct order
-- **Statistics tracking** for performance analysis and debugging
+- **Statistics tracking** for performance analysis and debugging (`OptimizationResult` / per-rule statistics)
 - **Conservative approach** that preserves correctness over aggressive optimization
 
 ### Built-in Optimization Rules
@@ -462,25 +420,25 @@ The `Nivara.Optimization.OptimizationEngine` applies rule-based optimizations to
 - **Purpose**: Moves filter operations closer to data sources
 - **Benefit**: Reduces data movement and processing overhead
 - **Safety**: Only applied when predicate dependencies are verified
-- **Location**: `Nivara.Optimization.PredicatePushdownRule`
+- **Location**: `src/Nivara/Optimization/PredicatePushdownRule.cs`
 
 #### 2. ProjectionPushdownRule  
 - **Purpose**: Eliminates unused columns early in the pipeline
 - **Benefit**: Reduces memory usage and I/O overhead
 - **Safety**: Analyzes column usage across entire query plan
-- **Location**: `Nivara.Optimization.ProjectionPushdownRule`
+- **Location**: `src/Nivara/Optimization/ProjectionPushdownRule.cs`
 
 #### 3. ColumnEliminationRule
 - **Purpose**: Removes columns not needed by subsequent operations
 - **Benefit**: Minimizes memory footprint and processing time
 - **Safety**: Performs dependency analysis to ensure required columns are preserved
-- **Location**: `Nivara.Optimization.ColumnEliminationRule`
+- **Location**: `src/Nivara/Optimization/ColumnEliminationRule.cs`
 
 #### 4. OperationFusionRule
 - **Purpose**: Combines compatible operations (multiple filters, projections)
 - **Benefit**: Reduces operation overhead and improves cache locality
 - **Safety**: Only fuses operations with identical semantics
-- **Location**: `Nivara.Optimization.OperationFusionRule`
+- **Location**: `src/Nivara/Optimization/OperationFusionRule.cs`
 
 ### Optimization Process
 
@@ -488,12 +446,9 @@ The `Nivara.Optimization.OptimizationEngine` applies rule-based optimizations to
 var optimizer = new Nivara.Query.QueryOptimizer();
 var optimizedPlan = optimizer.Optimize(originalPlan);
 
-// Access optimization statistics
-var stats = optimizer.Engine.GetStatistics();
-foreach (var stat in stats)
-{
-    Console.WriteLine($"{stat.RuleName}: {stat.EstimatedImprovementPercent:F1}% improvement");
-}
+// For detailed optimization statistics, use OptimizeWithStatistics(...)
+var result = optimizer.OptimizeWithStatistics(originalPlan);
+var optimizedPlanWithStats = result.OptimizedPlan;
 ```
 
 ### Safety Guarantees
@@ -510,7 +465,7 @@ foreach (var stat in stats)
 
 ### Operation Implementation Pattern
 
-All DataFrame operations implement the internal `Nivara.Query.IQueryOperation` interface. Operation types are referenced via `OperationType` constants (`OperationType.Filter`, `OperationType.Select`, etc.) instead of magic strings:
+DataFrame operations implement internal query interfaces in `Nivara.Query` (ADR-011 keeps planning types internal). The non-generic execution interface is `IQueryOperation` (operation type id + schema transform + execute, with a default async fallback); typed operations also implement `IQueryOperation<T>`. Operation types are referenced via `OperationType` constants (`OperationType.Filter`, `OperationType.Select`, etc.) instead of magic strings:
 
 ```csharp
 internal interface IQueryOperation
@@ -518,6 +473,9 @@ internal interface IQueryOperation
     string OperationType { get; }
     Schema TransformSchema(Schema inputSchema);
     IReadOnlyDictionary<string, IColumn> Execute(IReadOnlyDictionary<string, IColumn> input);
+    ValueTask<IReadOnlyDictionary<string, IColumn>> ExecuteAsync(
+        IReadOnlyDictionary<string, IColumn> input,
+        CancellationToken ct = default); // default sync fallback
 }
 ```
 
@@ -597,6 +555,16 @@ var joined = left.Join(right, "Id", JoinType.Inner);
 
 ---
 
+## Frame-Scoped Metrics
+
+`Nivara.Metrics` (`src/Nivara/Metrics/`) provides frame-producing metric operations over predicted/actual column pairs. These are stateless data operations (not pipeline/feature-evaluation state like ML.NET evaluators).
+
+- **APIs:** `NivaraMetrics.ConfusionMatrixFrame`, `NivaraMetrics.PerClassMetricsFrame`, `NivaraMetrics.RegressionSummaryFrame` (plus mergeable accumulators per ADR-009: `ConfusionMatrixAccumulator<TLabel>`, `RegressionAccumulator`).
+- **Null semantics:** rows where either column is null are excluded from denominators/counts. Undefined per-class metrics are `null` (not zero). Zero valid pairs throws `ArgumentException`.
+- **Diagnostics:** classification counting is recorded as `KernelType.Scalar`; diagnostics are recorded once per finalization (not per chunk).
+
+---
+
 ## Diagnostics and Introspection
 
 Nivara includes diagnostic tooling to aid development and optimization:
@@ -623,7 +591,7 @@ Nivara includes diagnostic tooling to aid development and optimization:
 - Additional implementation complexity
 - Much improved debuggability and trust
 
-Diagnostics are intentionally explicit and opt-in.
+Diagnostics are intentionally explicit and opt-in. `QueryFrame` also exposes `LastDiagnostics` / `LastExecutionSummary` after `Collect()`, `CollectAsync()`, or full `AsStream(...)` enumeration.
 
 ```csharp
 var diagnostics = new Nivara.Diagnostics.ExecutionDiagnostics();
@@ -643,13 +611,13 @@ Console.WriteLine(diagnostics.GenerateReport());
 
 ### Lazy Data Sources
 
-File-based data sources (CSV, JSON) integrate with the query engine:
+File-based data sources (CSV, JSON, Parquet) integrate with the query engine:
 
 - Schema inference occurs lazily
-- Data is read in chunks
+- Data is read in chunks (chunk-capable sources implement `IQuerySource` chunked/async reads)
 - Filters and projections are pushed down where possible
 
-This enables scalable processing of large files without eager loading.
+This enables scalable processing of large files without eager loading. CSV/JSON provide row-oriented chunking; Parquet chunking is row-group aligned.
 
 ### Lazy source ownership and release (#1189)
 
@@ -777,7 +745,7 @@ Nivara's AutoDiff correctness is validated against PyTorch via the `NivaraTorch`
 
 ### Model Interop (SafeTensors)
 
-The `SafeTensorsLoader` (in `samples/Nivara.Samples`) reads Hugging Face `.safetensors` weights with a generic, dtype-aware `Read<T>()` — supporting I32, I64, F16, BF16, and F32 storage converted to the target element type. It powers the `NivaraInference` (MobileNetV2 / ResNet-18) and `NivaraFineTuning` (DistilBERT / SST-2) samples.
+Core SafeTensors format I/O lives in `Nivara.IO` (`SafeTensorsReader` / `SafeTensorsWriter`, `src/Nivara/IO/`). `Nivara.AI.SafeTensorsLoader` (`src/Nivara/AI/SafeTensorsLoader.cs`) is a thin read/metadata helper over the reader. Extensions add model-specific loading/composition (`StateDictLoader`, GGUF readers/decoders, PEFT/LoRA adapter IO, merged-model export) used by BERT/ModernBERT/EmbeddingGemma2/Llama/Qwen paths and samples.
 
 ---
 
@@ -797,11 +765,16 @@ The `SafeTensorsLoader` (in `samples/Nivara.Samples`) reads Hugging Face `.safet
 
 ## Extension Architecture
 
-### Promoted extension pieces (v1.5)
+### Promoted extension pieces (v1.5+)
 
-- **Silk (OpenCL GPU backend)** — `src/Nivara.Extensions/Silk/` (`namespace Nivara.Silk`): `SilkRuntime`, `SilkLauncher` (internal typed dispatch), `SilkKernels` (internal), `WeightLayout` (`Transposed`/`QkvPacked`/`Req`), the three runners and two sessions. Silk is the only shipped GPU path; ILGPU remains historical reference in `tests/Nivara.GpuProbe` and `tests/Nivara.GpuProbe/ILGPU.md`. See [SILK.md](SILK.md).
-- **AI / model layer (BERT family)** — `src/Nivara.Extensions/AI/` (`namespace Nivara.AI`): `BertModel`, `ModernBertModel`, Laya (`LayaHeadModel`, `LayaHeadScoring`, `LayaPromptBuilder`, `LayaCalibration`), `Gpt2BpeTokenizer`, `SafeTensorsLoader`, `StateDictLoader`, and the GPU seam (`GpuSeam.cs`).
-- **Embeddings convention** — `NivaraEmbeddingExtensions`: `float[]` column ↔ flat `E0..E{n-1}` frame convention, Microsoft.Extensions.AI conversion in both directions, caller-supplied null policies. See [EMBEDDINGS.md](EMBEDDINGS.md).
+- **Silk (OpenCL GPU backend)** — `src/Nivara.Extensions/Silk/` (`namespace Nivara.Silk`): `SilkRuntime`, `SilkLauncher` (internal typed dispatch), `SilkKernels` (internal), `WeightLayout` (`Transposed`/`QkvPacked`/`Req`), runners/sessions. Silk is the only shipped GPU path; ILGPU remains historical reference in `tests/Nivara.GpuProbe` and `tests/Nivara.GpuProbe/ILGPU.md`. See [docs/SILK.md](docs/SILK.md).
+- **AI / model layer** — `src/Nivara.Extensions/AI/` (`namespace Nivara.AI`):
+  - **BERT-family / encoder models:** `BertModel`, `ModernBertModel`, `EmbeddingGemma2*` CPU stack, tokenizers (`Gpt2BpeTokenizer`, `EmbeddingGemma2Tokenizer`), `StateDictLoader`, GPU seam (`GpuSeam.cs` / `BertEncoderGpuTypes.cs`, training seam).
+  - **Laya head stack:** `LayaHeadModel`, `LayaHeadScoring`, `LayaPromptBuilder`, `LayaCalibration` (+ aliases).
+  - **GGUF / Qwen / Llama loading:** `GgufReader`, `GgufTensorDecoder`, `GgufQwenModelReader`, Llama/LoRA extensions.
+  - **LoRA/PEFT adapters:** adapter bundles/config/IO (Nivara + PEFT formats), CPU applier, merged-model exporter.
+  - **Decision/space utilities:** VDM decision client/choice heads/metadata, SpaceOps and vector-data helpers.
+- **Embeddings convention** — `NivaraEmbeddingExtensions`: `float[]` column ↔ flat `E0..E{n-1}` frame convention, Microsoft.Extensions.AI conversion in both directions, caller-supplied null policies. See [docs/EMBEDDINGS.md](docs/EMBEDDINGS.md).
 - **ONNX interop** — `src/Nivara.Extensions/Onnx/`, consumed by NivaraInference/NivaraClassifier for parity checking.
 
 ### Arrow boundary (ADR-007)
@@ -852,7 +825,7 @@ This appendix summarizes key architecture decisions in concise form. See the rel
 
 ### Query Engine & Optimization
 
-- **Query engine**: Keep query-planning types (`IQueryOperation<T>`, `IQuerySource`, `QueryPlan`) internal; expose the supported query contract through `NivaraFrame`/`QueryFrame` and public diagnostics APIs (ADR-011, #1529). Use immutable `Schema` and internal immutable `QueryPlan` objects.
+- **Query engine**: Keep query-planning types (`IQueryOperation<T>`, `IQuerySource`, `QueryPlan`) internal; expose the supported query contract through `NivaraFrame`/`QueryFrame` and public diagnostics APIs (ADR-011, #1529). `IQuerySource` also defines optional chunked/async read capability for streaming. Use immutable `Schema` and internal immutable `QueryPlan` objects.
 - **Query optimization**: Rule-based engine with conservative approach.
   - `OptimizationRule` base class with priority system.
   - Operation type strings for dispatch when internal details inaccessible.
@@ -878,10 +851,10 @@ This appendix summarizes key architecture decisions in concise form. See the rel
 
 ### Streaming API
 
-- **Public API**: `QueryFrame.AsStream(chunkSize, ct)` yields one `NivaraFrame` per source chunk via `IAsyncEnumerable<T>`. `NivaraQuery<T>.AsStream` passthrough.
+- **Public API**: `QueryFrame.AsStream(...)` yields one `NivaraFrame` per source chunk via `IAsyncEnumerable<T>` (chunk-size and `NivaraExecutionContext` overloads). `NivaraQuery<T>.AsStream`/`CollectAsync` passthrough.
 - **Lazy factories**: `Csv.ScanAsQueryFrame`, `Json.ScanAsQueryFrame`, `NivaraParquetReader.ScanAsQueryFrame` open streaming directly from files.
 - **Streamable plans**: Filter, Select, Slice, SelectRows process each chunk independently. Non-streamable boundaries (Sort, GroupBy, Join, windows) fall back to merged frame.
-- **Chunk size**: Honored by row-oriented sources; advisory (row-group aligned) for Parquet. Derived from memory budget when unset.
+- **Chunk size / budget**: Honored by row-oriented sources; advisory (row-group aligned) for Parquet. Derived from memory budget when unset; context overload makes budget/`ChunkSize`/`BudgetEnforcement` reachable (ADR-006).
 - **Contract**: Full details in `docs/STREAMING.md`.
 
 ### Fused Expression Engine

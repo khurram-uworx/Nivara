@@ -154,6 +154,17 @@ prerequisites, and table-update instructions. Run them in order:
 For each benchmark selected by the policy above: **open the README → follow the `## Release Benchmark` section →
 run the commands → update the tables with fresh Prev/Current numbers.** For legs not rerun, carry forward from the explicit baseline via `release/compose-benchmarks.py` and record the waiver (no fabricated or cross-session ratios). A full run is opt-in/recommended for perf-sensitive or cadence releases.
 
+**Inference model-doc sync (required when inference legs are refreshed/carried):** `samples/NivaraInference/README.md` is the cross-model capture/summary table. When inference benchmark numbers are refreshed or carried forward, also update the corresponding model-doc "Release benchmark (last reading)" tables from the same artefacts/session so model docs do not drift:
+- `docs/DISTELBERT.md` (MiniLM, DistilBERT, DistilBERT SST-2)
+- `docs/MODERNBERT.md`
+- `docs/LAYA.md`
+- `docs/VISION.md` (MobileNetV2, ResNet-18)
+- `docs/SMOLLM.md`
+- `docs/QWEN.md`
+- `docs/EMBEDDINGS.md` (EmbeddingGemma2, when in scope)
+
+Use the hidden-marker blocks (`<!--hidden-start:...-->` / `<!--hidden-end:...-->`) where present. Keep provenance (release version, machine/session, artefact paths, carried/waived notes) with the model-doc table; do not compute cross-session ratios. The core-perf JSON regen helper (`release/regen_perf_table.py`) applies only to the 6-column core harness schema; inference tables are manual/marker-based unless a schema-specific helper is added.
+
 For the core perf harness (`tests/Nivara.PerformanceTests`), run with `--json release/vX.Y.Z/nivara-perf.json --runs 3` (Release, idle machine) and **commit** `nivara-perf.json` (and any kept console capture, e.g. `core.txt`) under `release/vX.Y.Z/` as required release evidence (or carry forward with explicit waiver/provenance as above).
 
 **Cross-machine/cross-session rule:** if the Prev reading was on a different machine, a different session, or a materially different measurement setup, set **Prev to `—`** (or mark the value `(carried)`) and note the difference in the table footer. Do not compute ratios/Δ% across machines/sessions. Run `python release/check-benchmark-rules.py` before publishing; carried rows must not contain computed ratios/Δ%.

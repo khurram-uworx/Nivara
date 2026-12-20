@@ -80,7 +80,6 @@ static partial class DocSnippetExtractor
         "docs/RETRAINING.md",
         "docs/SAFETENSORS.md",
         "docs/SILK.md",
-        "docs/STREAMING-PROPOSAL.md",
         "docs/TENSORS.md",
         "docs/blog/bert/1-the-workhorses-from-words-to-numbers.md",
         "docs/blog/bert/2-self-attention-the-soft-crossbar-switch.md",

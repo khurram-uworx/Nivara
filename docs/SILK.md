@@ -582,10 +582,11 @@ certification. See [SILK-PARITY.md](SILK-PARITY.md) and [SILK-PARITY-EVIDENCE.md
   sample in #1051 and the harness `--inference-compare` path carries only the CPU compares (#1097) —
   so re-running one means calling the entry point above from a small caller. **The benchmark A/B has
   been run too** — ModernBERT and Laya timing (back-to-back `--silk` runs vs the historical first
-  backend, AC, same session, 1 warmup + 3 timed median): the current acceleration results and
-  Silk-only scope are in [docs/ACCELERATION.md](ACCELERATION.md), the cross-backend rows are now
-  historical, and earlier backend comparisons remain in [tests/Nivara.GpuProbe/ILGPU.md](../tests/Nivara.GpuProbe/ILGPU.md).
-  The compare and the benchmark remain separate verdicts.
+  backend, AC, same session, 1 warmup + 3 timed median): model-specific numbers live in
+  [MODERNBERT.md](MODERNBERT.md) and [LAYA.md](LAYA.md), the acceleration overview is in
+  [ACCELERATION.md](ACCELERATION.md), and earlier cross-backend comparisons remain in
+  [tests/Nivara.GpuProbe/ILGPU.md](../tests/Nivara.GpuProbe/ILGPU.md). The compare and the benchmark
+  remain separate verdicts.
 
 ## 13e. SilkDistilBertTrainer (#956)
 

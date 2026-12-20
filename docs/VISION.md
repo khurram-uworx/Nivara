@@ -72,9 +72,22 @@ The CPU reference models (`MobileNetV2`, `ResNet18`) live in `samples/Nivara.Sam
 
 ## Performance
 
+Release benchmark (last reading) — v1.5.5 inference capture (`release/v1.5.5/nivarainference-cpu.txt`; manually terminated run, `status.txt` missing). Nivara values from that capture; PyTorch/slowdown carried from v1.5.4 in the cross-model README (not recomputed here). Machine/session: Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11. No BLAS/GPU rows captured for vision in v1.5.5.
+
+<!--hidden-start:vision-perf-->
+| Model | Input | Nivara CPU | Nivara BLAS | Nivara GPU (Silk) | Notes |
+|---|---|---:|---:|---:|---|
+| MobileNetV2 | 1x3x224x224 | 561.1 ms | - (conv) | - | v1.5.5 capture; PyTorch/slowdown carried in README (v1.5.4) |
+| ResNet-18 | 1x3x224x224 | 112.9 ms | - (conv) | - | v1.5.5 capture; PyTorch/slowdown carried in README (v1.5.4) |
+<!--hidden-end:vision-perf-->
+
+For the full cross-model table (including carried PyTorch/slowdown provenance) see the [NivaraInference README](../samples/NivaraInference/README.md#performance-benchmarks).
+
+### Earlier local comparison (historical, not v1.5.5 release capture)
+
 | Model | PyTorch | Nivara | Slowdown |
 |-------|---------|--------|----------|
 | MobileNetV2 | 22.4 ms | 731.7 ms | ~33× |
 | ResNet-18 | 14.1 ms | 249.4 ms | ~18× |
 
-The vision gap is dominated by convolution kernels (especially depthwise convolutions in MobileNetV2), which use naive nested loops. PyTorch vision is multi-threaded MKL; Nivara's conv kernels are single-threaded naive loops. See the [NivaraInference README](../samples/NivaraInference/README.md) for full benchmark tables.
+The vision gap is dominated by convolution kernels (especially depthwise convolutions in MobileNetV2), which use naive nested loops. PyTorch vision is multi-threaded MKL; Nivara's conv kernels are single-threaded naive loops.
