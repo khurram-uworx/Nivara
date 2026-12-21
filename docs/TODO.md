@@ -3,6 +3,7 @@
 ## GitHub issues log
 
 - [ ] PR #1994 / issue #1865 — this follow-up work
+- [x] #1995 — MicroGpt faithful Karpathy Silk training+generation (no BatchedTransformer bridge)
 - [ ] (create issues immediately for any newly discovered deferred work)
 
 ## Problem / decisions (human-confirmed)
