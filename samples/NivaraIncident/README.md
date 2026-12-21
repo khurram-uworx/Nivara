@@ -81,7 +81,7 @@ dotnet run --project samples/NivaraIncident -- streamix --dataset ./samples/data
 | `--quick` | — | Shorthand for `--benchmark --iterations 1` (single pass; use for release prep on large datasets) || `bench-stream` | - | Streaming vs eager memory/elapsed sweep (standalone mode) |
 | `bench-kernels` | - | Kernel vectorization visibility report (standalone mode) |
 | `streamix` | - | Run Streamix streaming scenarios (fault-tolerant, windowed, AutoDiff) |
-| `--silk` | - | Opt-in Silk/OpenCL acceleration for analyses that have a `SilkAnalytics` kernel (F32). Fails loudly if no OpenCL device (no CPU fallback). CPU-only analyses are explicitly reported as N/A. |
+| `--silk` | - | Opt-in Silk/OpenCL acceleration for analyses that have a `SilkAnalytics` kernel (F32); fails loudly if no OpenCL device (no CPU fallback). CPU-only analyses are explicitly reported as N/A. |
 | `--blas` | - | Register the OpenBLAS GEMM/GEMV provider (opt-in, streamix only). Default off; managed path remains fallback. |
 | `--threads <N>` | `1` | Nivara row-block count for `--blas` (only valid with `--blas`). |
 | `--blas-threads <N>` | `1` | OpenBLAS pool size (`openblas_set_num_threads`) for `--blas` (only valid with `--blas`). |
