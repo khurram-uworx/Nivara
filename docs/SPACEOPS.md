@@ -49,17 +49,17 @@ using var membership = frame.MembershipFrame("Embedding", candidate: new float[]
 
 ## MEAI agent tools
 
-For agent flows, `Nivara.Samples.SpaceOpsAIFunctions` wraps `NearestReference`, `MembershipByKnnDistance`, `PopulationShiftRbfMmd`, `CompareChoiceLogits`, `KnnOutlierScores`, and `LeaveOneOutCentroidDistances` as Microsoft.Extensions.AI `AIFunction` tools (`spaceNearestReference`, `spaceMembershipByKnnDistance`, `spacePopulationShiftRbfMmd`, `spaceCompareChoiceLogits`, `spaceKnnOutlierScores`, `spaceLeaveOneOutCentroidDistances`).
+For agent flows, `Nivara.AI.SpaceOpsAIFunctions` (shipped in `Nivara.Extensions`) wraps `NearestReference`, `MembershipByKnnDistance`, `PopulationShiftRbfMmd`, `CompareChoiceLogits`, `KnnOutlierScores`, and `LeaveOneOutCentroidDistances` as Microsoft.Extensions.AI `AIFunction` tools (`spaceNearestReference`, `spaceMembershipByKnnDistance`, `spacePopulationShiftRbfMmd`, `spaceCompareChoiceLogits`, `spaceKnnOutlierScores`, `spaceLeaveOneOutCentroidDistances`).
 
 Inputs are JSON-friendly flat arrays (`float[]`/`double[]`) and string label/option arrays rather than spans; results reuse the `SpaceOps` result records (or, for the outlier/centroid tools, a result record with per-input-row `scores`/`distances` and an in-band `semantics` caveat), serialized camelCase. Tool descriptions repeat **not a posterior** and, for population shift, **p-value is not P(shifted)**; outlier scores state that larger means more isolated and leave-one-out centroid distances state the centroid-of-others distance, both in squared Euclidean units.
 
 Generated schemas advertise canonical `distance` values (`cosine`, `dotProduct`, `squaredEuclidean`; `dot`/`dot_product`/`squared_euclidean` aliases remain accepted at invocation for backward compatibility) and encode shape/bounds constraints (row-major flat-array layout, positive dimensions/row counts, and parameter ranges). Flat-array shape mismatches, unknown distance names, invalid `k`/row-count inputs, and invalid operation arguments throw clear errors rather than returning partial results.
 
-The tools live in the sample layer to keep the package surface small; `--space-ops-tools` in NivaraVdm registers them via `CreateAll()` and invokes `spaceNearestReference` over the seed embeddings.
+Register the tools via `CreateAll()` and invoke them through any MEAI `IChatClient` function-calling loop. The `--space-ops-tools` mode in NivaraVdm demonstrates registration and invocation over the seed embeddings.
 
 ```csharp
 using Microsoft.Extensions.AI;
-using Nivara.Samples;
+using Nivara.AI;
 using System.Text.Json;
 
 var tools = SpaceOpsAIFunctions.CreateAll();
