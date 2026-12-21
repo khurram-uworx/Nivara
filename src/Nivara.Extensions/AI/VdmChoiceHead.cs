@@ -73,6 +73,11 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
     /// <summary>Gets the confidence abstention threshold, or <c>null</c> when disabled.</summary>
     public double? AbstentionThreshold => abstentionThreshold;
     /// <summary>
+    /// Gets or sets the choice label returned when threshold abstention triggers and no none/no_match option is modeled.
+    /// When <c>null</c> (default), the argmax label is kept and <see cref="VdmChoiceDecision.Abstained"/> signals abstention.
+    /// </summary>
+    public string? ThresholdAbstentionChoice { get; init; }
+    /// <summary>
     /// Gets a value indicating whether a temperature calibration transform has been fitted and applied to this head.
     /// This means calibrated temperature scaling is applied; it does not claim ECE/bootstrap/report-backed certification.
     /// </summary>
@@ -103,7 +108,9 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
 
         bool belowThreshold = AbstentionThreshold.HasValue && confidence < AbstentionThreshold.Value;
         bool abstained = IsNone(bestOption) || belowThreshold;
-        string choice = belowThreshold && noneIndex >= 0 ? Options[noneIndex] : bestOption;
+        string choice = belowThreshold
+            ? (noneIndex >= 0 ? Options[noneIndex] : (ThresholdAbstentionChoice ?? bestOption))
+            : bestOption;
 
         return new VdmChoiceDecision(
             Choice: choice,
@@ -663,7 +670,8 @@ public sealed record VdmCosineCalibrationExample(
 /// <param name="Choice">
 /// The selected option. Equals the argmax option when not abstaining. When abstention is triggered by a confidence
 /// threshold and the head models a none/no_match outcome, <c>Choice</c> resolves to that none option; when the head has
-/// no none option, <c>Choice</c> remains the argmax label and <see cref="Abstained"/> signals abstention.
+/// no none option, <c>Choice</c> remains the argmax label unless the head is configured to emit a canonical abstention
+/// choice, and <see cref="Abstained"/> signals abstention.
 /// </param>
 /// <param name="Confidence">The top softmax probability over all outcomes (winner mass); never rewritten on abstention.</param>
 /// <param name="Probabilities">Softmax probability per modeled outcome. Heads that model none/no_match include it.</param>

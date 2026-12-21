@@ -150,3 +150,5 @@ override Nivara.AI.VdmCosineCalibrationExample.GetHashCode() -> int
 override Nivara.AI.VdmCosineCalibrationExample.ToString() -> string!
 static Nivara.AI.VdmCosineCalibrationExample.operator !=(Nivara.AI.VdmCosineCalibrationExample? left, Nivara.AI.VdmCosineCalibrationExample? right) -> bool
 static Nivara.AI.VdmCosineCalibrationExample.operator ==(Nivara.AI.VdmCosineCalibrationExample? left, Nivara.AI.VdmCosineCalibrationExample? right) -> bool
+Nivara.AI.VdmLinearChoiceHead.ThresholdAbstentionChoice.get -> string?
+Nivara.AI.VdmLinearChoiceHead.ThresholdAbstentionChoice.init -> void
