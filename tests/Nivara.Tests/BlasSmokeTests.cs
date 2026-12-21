@@ -110,6 +110,39 @@ public class BlasSmokeTests
 
     [Test]
     [DependsOnTest(nameof(UseBlas_ExplicitPath_LoadsThatFile_AndLaterDifferentPathIsRejected))]
+    public void UseBlas_NonexistentExplicitPath_ThrowOnFailure_ThrowsWithDiagnostic()
+    {
+        string bogus = Path.Combine(Path.GetTempPath(), "nivara-blas-missing-" + Guid.NewGuid().ToString("N"), "libopenblas.dll");
+        NivaraBlas.UseManaged();
+        var ex = Assert.Throws<InvalidOperationException>(() => NivaraBlas.UseBlas(bogus, threadCount: 1, openBlasThreads: 1, throwOnFailure: true));
+        Assert.That(ex!.Message, Does.Contain(bogus));
+        Assert.That(NivaraBlas.LastDiagnostic, Does.Contain(bogus));
+    }
+
+    [Test]
+    [DependsOnTest(nameof(UseBlas_ExplicitPath_LoadsThatFile_AndLaterDifferentPathIsRejected))]
+    public void UseBlas_ThrowOnFailure_Options_ThrowsWithDiagnostic()
+    {
+        string bogus = Path.Combine(Path.GetTempPath(), "nivara-blas-missing-" + Guid.NewGuid().ToString("N"), "libopenblas.dll");
+        NivaraBlas.UseManaged();
+        var ex = Assert.Throws<InvalidOperationException>(() => NivaraBlas.UseBlas(o => { o.DllPath = bogus; o.ThrowOnFailure = true; }));
+        Assert.That(ex!.Message, Does.Contain(bogus));
+        Assert.That(NivaraBlas.LastDiagnostic, Does.Contain(bogus));
+    }
+
+    [Test]
+    [DependsOnTest(nameof(UseBlas_ExplicitPath_LoadsThatFile_AndLaterDifferentPathIsRejected))]
+    public void EnterBlas_ThrowOnFailure_ReturnsScopeWhenAvailableOrThrowsWhenMissing()
+    {
+        string bogus = Path.Combine(Path.GetTempPath(), "nivara-blas-missing-" + Guid.NewGuid().ToString("N"), "libopenblas.dll");
+        NivaraBlas.UseManaged();
+        var ex = Assert.Throws<InvalidOperationException>(() => NivaraBlas.EnterBlas(bogus, threadCount: 1, openBlasThreads: 1, throwOnFailure: true));
+        Assert.That(ex!.Message, Does.Contain(bogus));
+        Assert.That(NivaraBlas.LastDiagnostic, Does.Contain(bogus));
+    }
+
+    [Test]
+    [DependsOnTest(nameof(UseBlas_ExplicitPath_LoadsThatFile_AndLaterDifferentPathIsRejected))]
     public void UseBlas_RegistersProvider_AndMatMulMatchesManaged()
     {
         if (!DllPresent())

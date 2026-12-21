@@ -42,7 +42,21 @@ public static class NivaraBlas
     /// <param name="openBlasThreads"><c>openblas_set_num_threads</c>. Applied once, at
     /// registration; process-wide. Defaults to 1.</param>
     public static bool UseBlas(string? path, int threadCount = 1, int openBlasThreads = 1)
-        => TryRegister(path, threadCount, openBlasThreads, out _);
+        => TryRegister(path, threadCount, openBlasThreads, throwOnFailure: false, out _);
+
+    /// <summary>
+    /// Registers an <see cref="OpenBlasGemmProvider" /> bound to <paramref name="path" />.
+    /// The path is honoured on the process's first OpenBLAS load; a later registration
+    /// that names a different file is rejected (the runtime caches the first resolution).
+    /// </summary>
+    /// <param name="path">Optional path to the OpenBLAS library to load.</param>
+    /// <param name="threadCount">Nivara row-block count. Not the OpenBLAS pool size.</param>
+    /// <param name="openBlasThreads"><c>openblas_set_num_threads</c>. Applied once, at
+    /// registration; process-wide. Defaults to 1.</param>
+    /// <param name="throwOnFailure">When <see langword="true" />, throws <see cref="InvalidOperationException" />
+    /// with <see cref="LastDiagnostic" /> when registration fails instead of returning <see langword="false" />.</param>
+    public static bool UseBlas(string? path, int threadCount, int openBlasThreads, bool throwOnFailure)
+        => TryRegister(path, threadCount, openBlasThreads, throwOnFailure, out _);
 
     /// <summary>
     /// Registers an <see cref="OpenBlasGemmProvider" /> configured via <paramref name="configure" />.
@@ -51,7 +65,7 @@ public static class NivaraBlas
     {
         var options = new BlasOptions();
         configure(options);
-        return UseBlas(options.DllPath, options.ThreadCount, options.OpenBlasThreads);
+        return TryRegister(options.DllPath, options.ThreadCount, options.OpenBlasThreads, options.ThrowOnFailure, out _);
     }
 
     /// <summary>
@@ -61,8 +75,23 @@ public static class NivaraBlas
     /// fails; <see cref="LastDiagnostic" /> explains why.
     /// </summary>
     public static IDisposable? EnterBlas(string? path = null, int threadCount = 1, int openBlasThreads = 1)
+        => EnterBlas(path, threadCount, openBlasThreads, throwOnFailure: false);
+
+    /// <summary>
+    /// Registers an <see cref="OpenBlasGemmProvider" /> scoped to the returned
+    /// <see cref="IDisposable" />: disposing restores the registration (and the OpenBLAS
+    /// thread count) that was in effect before. Returns <c>null</c> when registration
+    /// fails; <see cref="LastDiagnostic" /> explains why.
+    /// </summary>
+    /// <param name="path">Optional path to the OpenBLAS library to load.</param>
+    /// <param name="threadCount">Nivara row-block count. Not the OpenBLAS pool size.</param>
+    /// <param name="openBlasThreads"><c>openblas_set_num_threads</c>. Applied once, at
+    /// registration; process-wide. Defaults to 1.</param>
+    /// <param name="throwOnFailure">When <see langword="true" />, throws <see cref="InvalidOperationException" />
+    /// with <see cref="LastDiagnostic" /> when registration fails instead of returning <see langword="null" />.</param>
+    public static IDisposable? EnterBlas(string? path, int threadCount, int openBlasThreads, bool throwOnFailure)
     {
-        if (!TryRegister(path, threadCount, openBlasThreads, out var scope))
+        if (!TryRegister(path, threadCount, openBlasThreads, throwOnFailure, out var scope))
             return null;
         return scope;
     }
@@ -75,7 +104,9 @@ public static class NivaraBlas
     {
         var options = new BlasOptions();
         configure(options);
-        return EnterBlas(options.DllPath, options.ThreadCount, options.OpenBlasThreads);
+        if (!TryRegister(options.DllPath, options.ThreadCount, options.OpenBlasThreads, options.ThrowOnFailure, out var scope))
+            return null;
+        return scope;
     }
 
     /// <summary>
@@ -96,7 +127,7 @@ public static class NivaraBlas
         }
     }
 
-    static bool TryRegister(string? path, int threadCount, int openBlasThreads, out IDisposable? scope)
+    static bool TryRegister(string? path, int threadCount, int openBlasThreads, bool throwOnFailure, out IDisposable? scope)
     {
         scope = null;
         lock (Gate)
@@ -110,6 +141,8 @@ public static class NivaraBlas
                 {
                     lastDiagnostic = detail;
                     ProviderRegistry.Current = null;
+                    if (throwOnFailure)
+                        throw new InvalidOperationException(detail);
                     return false;
                 }
 
@@ -134,6 +167,8 @@ public static class NivaraBlas
             {
                 lastDiagnostic = ex.Message;
                 ProviderRegistry.Current = null;
+                if (throwOnFailure)
+                    throw;
                 return false;
             }
         }
@@ -173,4 +208,12 @@ public sealed class BlasOptions
     /// at registration, and restored by <see cref="NivaraBlas.UseManaged" /> or by disposing
     /// the scope returned from <see cref="NivaraBlas.EnterBlas(string?, int, int)" />.</summary>
     public int OpenBlasThreads { get; set; } = 1;
+
+    /// <summary>
+    /// When <see langword="true" />, registration throws <see cref="InvalidOperationException" />
+    /// with <see cref="NivaraBlas.LastDiagnostic" /> if OpenBLAS cannot be loaded or configured.
+    /// Defaults to <see langword="false" /> (failure is reported by the return value and
+    /// <see cref="NivaraBlas.LastDiagnostic" />).
+    /// </summary>
+    public bool ThrowOnFailure { get; set; }
 }

@@ -240,3 +240,7 @@ override Nivara.AI.CorpusSpaceOpsOptions.ToString() -> string!
 static Nivara.AI.CorpusSpaceOpsAIFunctions.CreateAll(Nivara.NivaraFrame! frame, System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.Task<float[]?>!>! embedQuery, Nivara.AI.CorpusSpaceOpsOptions? options) -> System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.AIFunction!>!
 static Nivara.AI.CorpusSpaceOpsOptions.operator !=(Nivara.AI.CorpusSpaceOpsOptions? left, Nivara.AI.CorpusSpaceOpsOptions? right) -> bool
 static Nivara.AI.CorpusSpaceOpsOptions.operator ==(Nivara.AI.CorpusSpaceOpsOptions? left, Nivara.AI.CorpusSpaceOpsOptions? right) -> bool
+Nivara.Extensions.Blas.BlasOptions.ThrowOnFailure.get -> bool
+Nivara.Extensions.Blas.BlasOptions.ThrowOnFailure.set -> void
+static Nivara.Extensions.Blas.NivaraBlas.EnterBlas(string? path, int threadCount, int openBlasThreads, bool throwOnFailure) -> System.IDisposable?
+static Nivara.Extensions.Blas.NivaraBlas.UseBlas(string? path, int threadCount, int openBlasThreads, bool throwOnFailure) -> bool
