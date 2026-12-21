@@ -8,8 +8,9 @@ internal static class DocsCoveragePins
 {
     /// <summary>
     /// Count of citations found repository-wide. Pinned deliberately: see the coverage test.
+    /// 107 + 3 (SILK-PARITY.md Incident analytics row: restored AnalyzeGroupedAggregation symbol anchor and added AnalyzeDegradationOrderingSilk/AnalyzeSaturationOrderingSilk/AnalyzeGroupedAggregationMultiStatSilk evidence anchors, #1864).
     /// </summary>
-    internal const int ExpectedCitationCount = 107;
+    internal const int ExpectedCitationCount = 110;
 
     /// <summary>
     /// Count of documents carrying at least one citation. Pinned deliberately.
@@ -26,8 +27,9 @@ internal static class DocsCoveragePins
     /// <summary>
     /// Source citations discovered across the narrowed markdown scope, in both forms: the
     /// symbol-anchored and the line-number form. Pinned deliberately.
+    /// 56 + 3 (SILK-PARITY.md Incident analytics row: restored AnalyzeGroupedAggregation symbol anchor and added AnalyzeDegradationOrderingSilk/AnalyzeSaturationOrderingSilk/AnalyzeGroupedAggregationMultiStatSilk evidence anchors, #1864).
     /// </summary>
-    internal const int ExpectedCodeCitationCount = 56;
+    internal const int ExpectedCodeCitationCount = 59;
 
     /// <summary>
     /// <c>docs/*.md</c> references discovered across the widened scope. Pinned deliberately.
