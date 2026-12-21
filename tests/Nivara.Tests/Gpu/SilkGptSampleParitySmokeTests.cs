@@ -5,9 +5,10 @@ using NUnit.Framework;
 namespace Nivara.Tests.Gpu;
 
 /// <summary>
-/// GPU-gated end-to-end smoke for the Silk path used by the NivaraGpt/MicroGpt samples
+/// GPU-gated end-to-end smoke for the Silk TinyShakespeare bridge path used by GPT samples
 /// (#1865 / PR #1994). Exercises the real bridge flow (BatchedTransformer -> SilkTinyShakespeareTrainer
 /// -> SilkTinyShakespeareSession prefill/generation slice) with a tiny config.
+/// MicroGpt is intentionally CPU-only; this smoke covers the shared bridge infrastructure.
 /// </summary>
 [TestFixture]
 [Category("Gpu")]
@@ -74,7 +75,7 @@ public class SilkGptSampleParitySmokeTests
     }
 
     [Test]
-    public void MicroGptStyleSilkPath_TrainThenGenerate_ProducesFiniteInRangeTokens()
+    public void TinyShakespeareBridge_AlternateConfig_TrainThenGenerate_ProducesFiniteInRangeTokens()
     {
         const int vocab = 28;
         const int nEmbd = 16;
