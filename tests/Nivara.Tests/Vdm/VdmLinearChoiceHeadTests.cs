@@ -136,6 +136,26 @@ public class VdmLinearChoiceHeadTests
     }
 
     [Test]
+    public void Predict_ThresholdOne_WithoutNoneOption_CanResolveToConfiguredAbstentionChoice()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ThreeOptions, abstentionThreshold: 1.0)
+        {
+            ThresholdAbstentionChoice = "none"
+        };
+        var embedding = embedder.Embed("billing refund");
+        var expected = Softmax(head.ForwardLogits(embedding), 1.0);
+
+        var decision = head.Predict(embedding);
+
+        Assert.That(decision.Abstained, Is.True);
+        Assert.That(decision.Choice, Is.EqualTo("none"));
+        Assert.That(decision.Confidence, Is.EqualTo(expected.Max()).Within(1e-12));
+        Assert.That(decision.NoneProbability, Is.EqualTo(0.0));
+        Assert.That(decision.Probabilities.ContainsKey("none"), Is.False);
+    }
+
+    [Test]
     public void Predict_ThresholdOne_WithNoneOption_ResolvesChoiceToNoneAndKeepsTopConfidence()
     {
         using var embedder = new HashEmbeddingGenerator(dimensions: 32);

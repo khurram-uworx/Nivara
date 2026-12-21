@@ -73,6 +73,11 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
     /// <summary>Gets the confidence abstention threshold, or <c>null</c> when disabled.</summary>
     public double? AbstentionThreshold => abstentionThreshold;
     /// <summary>
+    /// Gets or sets the choice label returned when threshold abstention triggers and no none/no_match option is modeled.
+    /// When <c>null</c> (default), the argmax label is kept and <see cref="VdmChoiceDecision.Abstained"/> signals abstention.
+    /// </summary>
+    public string? ThresholdAbstentionChoice { get; init; }
+    /// <summary>
     /// Gets a value indicating whether a temperature calibration transform has been fitted and applied to this head.
     /// This means calibrated temperature scaling is applied; it does not claim ECE/bootstrap/report-backed certification.
     /// </summary>
@@ -103,7 +108,9 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
 
         bool belowThreshold = AbstentionThreshold.HasValue && confidence < AbstentionThreshold.Value;
         bool abstained = IsNone(bestOption) || belowThreshold;
-        string choice = belowThreshold && noneIndex >= 0 ? Options[noneIndex] : bestOption;
+        string choice = belowThreshold
+            ? (noneIndex >= 0 ? Options[noneIndex] : (ThresholdAbstentionChoice ?? bestOption))
+            : bestOption;
 
         return new VdmChoiceDecision(
             Choice: choice,
@@ -646,15 +653,32 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
 /// <summary>A labeled embedding example for training a VDM choice head.</summary>
 public sealed record LabeledExample(ReadOnlyMemory<float> Embedding, string Option);
 
+/// <summary>A labeled example for calibrating a cosine VDM choice head.</summary>
+/// <param name="State">The state embedding.</param>
+/// <param name="Question">The question embedding.</param>
+/// <param name="OptionEmbeddings">Embeddings for each candidate option.</param>
+/// <param name="OptionLabels">Labels for each candidate option.</param>
+/// <param name="CorrectOption">The correct option label for this example.</param>
+public sealed record VdmCosineCalibrationExample(
+    ReadOnlyMemory<float> State,
+    ReadOnlyMemory<float> Question,
+    IReadOnlyList<ReadOnlyMemory<float>> OptionEmbeddings,
+    IReadOnlyList<string> OptionLabels,
+    string CorrectOption);
+
 /// <summary>A choice decision produced by a VDM choice head.</summary>
 /// <param name="Choice">
-/// The selected option. Equals the argmax option, except that a confidence below the head's abstention
-/// threshold resolves to an explicit none/no_match option when the head has one.
+/// The selected option. Equals the argmax option when not abstaining. When abstention is triggered by a confidence
+/// threshold and the head models a none/no_match outcome, <c>Choice</c> resolves to that none option; when the head has
+/// no none option, <c>Choice</c> remains the argmax label unless the head is configured to emit a canonical abstention
+/// choice, and <see cref="Abstained"/> signals abstention.
 /// </param>
-/// <param name="Confidence">The top softmax probability over all options; never rewritten to the none mass.</param>
-/// <param name="Probabilities">Softmax probability per option.</param>
-/// <param name="NoneProbability">Probability mass of an explicit none/no_match option, or <c>0</c> when the head has none.</param>
-/// <param name="Abstained">Whether the argmax option is none/no_match or the confidence is strictly below the abstention threshold.</param>
+/// <param name="Confidence">The top softmax probability over all outcomes (winner mass); never rewritten on abstention.</param>
+/// <param name="Probabilities">Softmax probability per modeled outcome. Heads that model none/no_match include it.</param>
+/// <param name="NoneProbability">
+/// Probability mass of the none/no_match outcome modeled by the head, or <c>0</c> when the head has no none option.
+/// </param>
+/// <param name="Abstained">Whether the none/no_match outcome wins or the top confidence is strictly below the abstention threshold.</param>
 /// <param name="Calibrated">Whether a temperature calibration transform was fitted and applied; not an ECE/bootstrap/report-backed certification.</param>
 public sealed record VdmChoiceDecision(
     string Choice,

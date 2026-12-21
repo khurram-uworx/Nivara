@@ -128,3 +128,27 @@ static Nivara.Silk.SilkSpaceOps.PopulationShiftRbfMmd(Nivara.Silk.SilkRuntime! r
 static Nivara.Silk.SilkSpaceOps.PopulationShiftRbfMmd(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! a, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! b, double bandwidth = 1, int permutations = 199, int seed = 42, double alpha = 0.05, Nivara.AI.PopulationShiftLimits? limits = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.PopulationShiftResult!
 static Nivara.Silk.SilkSpaceOps.PopulationShiftRbfMmd(Nivara.Silk.SilkRuntime! runtime, System.ReadOnlySpan<float> rowMajorA, int rowCountA, System.ReadOnlySpan<float> rowMajorB, int rowCountB, int dimension, double bandwidth = 1, int permutations = 199, int seed = 42, double alpha = 0.05, Nivara.AI.PopulationShiftLimits? limits = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.PopulationShiftResult!
 static Nivara.Silk.SilkSpaceOps.RbfKernelFromGram(System.ReadOnlySpan<float> gram, int rowCount, double bandwidth) -> float[]!
+Nivara.AI.VdmCosineAbstentionChoiceHead.CalibrateTemperature(System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmCosineCalibrationExample!>! examples, bool apply = true) -> Nivara.AI.VdmTemperatureCalibration!
+Nivara.AI.VdmCosineAbstentionChoiceHead.IsCalibrated.get -> bool
+Nivara.AI.VdmCosineCalibrationExample
+Nivara.AI.VdmCosineCalibrationExample.<Clone>$() -> Nivara.AI.VdmCosineCalibrationExample!
+Nivara.AI.VdmCosineCalibrationExample.CorrectOption.get -> string!
+Nivara.AI.VdmCosineCalibrationExample.CorrectOption.init -> void
+Nivara.AI.VdmCosineCalibrationExample.Deconstruct(out System.ReadOnlyMemory<float> State, out System.ReadOnlyMemory<float> Question, out System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! OptionEmbeddings, out System.Collections.Generic.IReadOnlyList<string!>! OptionLabels, out string! CorrectOption) -> void
+Nivara.AI.VdmCosineCalibrationExample.Equals(Nivara.AI.VdmCosineCalibrationExample? other) -> bool
+Nivara.AI.VdmCosineCalibrationExample.OptionEmbeddings.get -> System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>!
+Nivara.AI.VdmCosineCalibrationExample.OptionEmbeddings.init -> void
+Nivara.AI.VdmCosineCalibrationExample.OptionLabels.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.AI.VdmCosineCalibrationExample.OptionLabels.init -> void
+Nivara.AI.VdmCosineCalibrationExample.Question.get -> System.ReadOnlyMemory<float>
+Nivara.AI.VdmCosineCalibrationExample.Question.init -> void
+Nivara.AI.VdmCosineCalibrationExample.State.get -> System.ReadOnlyMemory<float>
+Nivara.AI.VdmCosineCalibrationExample.State.init -> void
+Nivara.AI.VdmCosineCalibrationExample.VdmCosineCalibrationExample(System.ReadOnlyMemory<float> State, System.ReadOnlyMemory<float> Question, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! OptionEmbeddings, System.Collections.Generic.IReadOnlyList<string!>! OptionLabels, string! CorrectOption) -> void
+override Nivara.AI.VdmCosineCalibrationExample.Equals(object? obj) -> bool
+override Nivara.AI.VdmCosineCalibrationExample.GetHashCode() -> int
+override Nivara.AI.VdmCosineCalibrationExample.ToString() -> string!
+static Nivara.AI.VdmCosineCalibrationExample.operator !=(Nivara.AI.VdmCosineCalibrationExample? left, Nivara.AI.VdmCosineCalibrationExample? right) -> bool
+static Nivara.AI.VdmCosineCalibrationExample.operator ==(Nivara.AI.VdmCosineCalibrationExample? left, Nivara.AI.VdmCosineCalibrationExample? right) -> bool
+Nivara.AI.VdmLinearChoiceHead.ThresholdAbstentionChoice.get -> string?
+Nivara.AI.VdmLinearChoiceHead.ThresholdAbstentionChoice.init -> void
