@@ -298,6 +298,12 @@ NivaraClassifier drove several core library additions and fixes. The original sp
 - **TensorDataset.BuildTensor** rents from `ArrayPool<T>` to minimize allocation overhead
 - **AccumulateGradient fast path** (from NivaraChess optimizations) benefits all autograd operations in this example
 
+## What works better where (CPU vs Silk)
+
+- **CPU (default):** portable reference path for all classifier commands. Start here; it works everywhere.
+- **Silk (`--silk`, opt-in):** explicit OpenCL device path for supported linear/conv train/predict/benchmark/onnx-compare flows. Fails loudly if OpenCL is unavailable (no silent CPU fallback, no auto-selection).
+- **How to choose:** use CPU for portability/CI/baseline correctness. Use `--silk` when you want to exercise the GPU backend on a machine with a working OpenCL driver and compare with the same command shape. The user decides the gear; the sample does not auto-switch.
+
 ## Performance
 
 | Operation | Expected time | Notes |

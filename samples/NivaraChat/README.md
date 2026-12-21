@@ -865,6 +865,13 @@ Measured evidence, dataset provenance, and the caveats behind the 0/99 → 96/99
 | `MiniLMEmbeddingGenerator` | `src/Nivara.Extensions/AI/BertModel.cs` | Factory wiring MiniLM weights + BertTokenizer into `NivaraEmbeddingGenerator<string>`. |
 | `EmbeddingGemma2Embedder` / `ChatEmbedderFactory` | `samples/Nivara.Samples/EmbeddingGemma2Embedder.cs`, `samples/Nivara.Samples/Chat/Helpers/ChatEmbedderFactory.cs` | EmbeddingGemma2 embedder (CPU/Silk) and shared embedder selection for chat/RAG modes via `IEmbeddingGenerator<string, Embedding<float>>`. |
 
+## What works better where (gears)
+
+- **CPU (default):** portable reference path. Use for baseline runs, CI, and when no OpenCL device/driver is available.
+- **Silk (`--silk`, opt-in):** explicit OpenCL path for supported modes (e.g. `--rag*`, `--smollm`, `--qwen`, `--tinyshakespeare`, intent/online-learning paths as documented). Fails loudly when required OpenCL components are unavailable (no silent CPU fallback). Unsupported mode/flag combos are rejected loudly.
+- **Precision/quant/flash-decode/kv-cache (mode-specific):** use the canonical knobs documented above (`--precision`, `--quantization`, `--flash-decode`, `--kv-cache`/`--no-kv-cache`, `--adapter`/`--merge-adapter`). They are explicit gears — pick what matches your model, device, and quality/latency target; invalid combos fail loudly.
+- **Rule of thumb:** start CPU + default knobs, then turn on one gear at a time (`--silk`, then quant/flash-decode) and measure. The library exposes knobs; the sample shows possibilities; you decide.
+
 ## Limitations
 
 - **Word-level tokenization for `--tinyshakespeare`** — the transformer uses a word-level `TextTokenizer` (~8k vocab, tied LM head) rather than subword/BPE. This is a deliberate decision (D-014, issue #1311): it keeps the sample close to the classic TinyShakespeare educational framing so reviewers recognize the familiar concept, and avoids breaking saved `*.tokenizer.json` files / golden fixtures. Out-of-vocabulary words map to UNK; the tied LM head over ~8k vocab dominates cost (smoke runs use `--vocab-size 1200`; Silk absorbs it in #1313). Migration to `Gpt2BpeTokenizer` (Option B) is deferred as a separate, model-breaking follow-up. Other modes (SmolLM, Qwen) use `Gpt2BpeTokenizer`.
