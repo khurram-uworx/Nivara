@@ -209,6 +209,14 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
     /// <param name="minCoverage">Minimum coverage (answered / total examples), in <c>[0, 1]</c>. Specify exactly one objective.</param>
     /// <param name="apply">When <c>true</c> and a threshold is found, sets <see cref="AbstentionThreshold"/>; otherwise the head is not modified.</param>
     /// <returns>A result describing the selected threshold and achieved metrics. When no threshold satisfies the objective, <c>Found</c> is <c>false</c> and no mutation occurs.</returns>
+    /// <remarks>
+    /// Candidate thresholds are <c>0.0</c> plus distinct top confidences of non-none rows. A row is answered at
+    /// threshold <c>t</c> when it is not a none/no_match argmax and <c>confidence &gt;= t</c>. Rows where none/no_match
+    /// wins are excluded from the answerable pool but counted in <see cref="VdmThresholdSelection.ExampleCount"/>.
+    /// For <paramref name="minAccuracy"/>, selection maximizes coverage, then answered accuracy, then prefers a lower threshold.
+    /// For <paramref name="minCoverage"/>, selection maximizes answered accuracy, then prefers a higher threshold.
+    /// Not-found results report baseline metrics for threshold-disabled evaluation (all non-none rows answered).
+    /// </remarks>
     public VdmThresholdSelection SelectAbstentionThreshold(
         IReadOnlyList<LabeledExample> examples,
         double? minAccuracy = null,
@@ -298,7 +306,12 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
     /// </summary>
     /// <param name="examples">Labeled held-out examples; each option must be one of <see cref="Options"/>.</param>
     /// <param name="binCount">Number of equal-width reliability bins over <c>[0, 1]</c>.</param>
-    /// <returns>Plain diagnostic values including ECE, reliability bins, coverage, and answered accuracy.</returns>
+    /// <returns>Plain diagnostic values including ECE, Brier score, mean NLL, reliability bins, coverage, and answered accuracy.</returns>
+    /// <remarks>
+    /// Answered rows are rows whose argmax is not none/no_match and whose confidence is not below the current
+    /// <see cref="AbstentionThreshold"/>. ECE/Brier/NLL are computed over answered rows only; when no rows are answered,
+    /// aggregate metrics are <c>0</c> and bins are returned with zero counts.
+    /// </remarks>
     public VdmCalibrationDiagnostics EvaluateCalibration(IReadOnlyList<LabeledExample> examples, int binCount = 10)
     {
         if (binCount < 1)
@@ -306,21 +319,29 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
 
         var rows = EvaluateExamples(examples, nameof(examples));
         double activeThreshold = abstentionThreshold ?? 0.0;
-        var answered = new List<(double Confidence, bool Correct)>(rows.Length);
+        var answered = new List<(double Confidence, bool Correct, double LabelProbability, double BrierScore)>(rows.Length);
         for (int i = 0; i < rows.Length; i++)
         {
             var row = rows[i];
             if (row.IsNoneWin || row.Confidence < activeThreshold)
                 continue;
-            answered.Add((row.Confidence, row.IsCorrect));
+            answered.Add((row.Confidence, row.IsCorrect, row.LabelProbability, row.BrierScore));
         }
 
         int answeredCount = answered.Count;
         double coverage = rows.Length == 0 ? 0.0 : answeredCount / (double)rows.Length;
         int correctAnswered = 0;
+        double brierSum = 0.0;
+        double nllSum = 0.0;
         for (int i = 0; i < answered.Count; i++)
+        {
             if (answered[i].Correct) correctAnswered++;
+            brierSum += answered[i].BrierScore;
+            nllSum += -Math.Log(Math.Max(answered[i].LabelProbability, double.Epsilon));
+        }
         double answeredAccuracy = answeredCount == 0 ? 0.0 : correctAnswered / (double)answeredCount;
+        double brierScore = answeredCount == 0 ? 0.0 : brierSum / answeredCount;
+        double meanNll = answeredCount == 0 ? 0.0 : nllSum / answeredCount;
 
         var bins = new VdmReliabilityBin[binCount];
         double ece = 0.0;
@@ -358,6 +379,8 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
             Coverage: coverage,
             AnsweredAccuracy: answeredAccuracy,
             ExpectedCalibrationError: ece,
+            BrierScore: brierScore,
+            MeanNegativeLogLikelihood: meanNll,
             Bins: bins);
     }
 
@@ -444,12 +467,19 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
             var logits = ForwardLogits(example.Embedding);
             var probs = Softmax(logits, temperature);
             int predicted = ArgMax(probs);
+            double labelProbability = probs[label];
+            double sumSquares = 0.0;
+            for (int k = 0; k < probs.Length; k++)
+                sumSquares += probs[k] * probs[k];
+            double brier = sumSquares - 2.0 * labelProbability + 1.0;
             rows[i] = new EvaluatedExample(
                 PredictedIndex: predicted,
                 Label: label,
                 Confidence: probs[predicted],
                 IsNoneWin: IsNone(Options[predicted]),
-                IsCorrect: predicted == label);
+                IsCorrect: predicted == label,
+                LabelProbability: labelProbability,
+                BrierScore: brier);
             distinctLabels.Add(label);
         }
 
@@ -502,7 +532,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         return new ThresholdMetrics(answeredCount, coverage, answeredAccuracy);
     }
 
-    readonly record struct EvaluatedExample(int PredictedIndex, int Label, double Confidence, bool IsNoneWin, bool IsCorrect);
+    readonly record struct EvaluatedExample(int PredictedIndex, int Label, double Confidence, bool IsNoneWin, bool IsCorrect, double LabelProbability, double BrierScore);
     readonly record struct ThresholdMetrics(int AnsweredCount, double Coverage, double AnsweredAccuracy);
 
     static double[] Softmax(float[] logits, double temperature)
@@ -677,10 +707,14 @@ public sealed record VdmThresholdSelection(
 /// <param name="Coverage">Answered fraction over all evaluated examples.</param>
 /// <param name="AnsweredAccuracy">Empirical accuracy among answered rows; <c>0</c> when none were answered.</param>
 /// <param name="ExpectedCalibrationError">Weighted mean absolute gap between bin confidence and accuracy over answered rows.</param>
+/// <param name="BrierScore">Mean multiclass Brier score over answered rows (<c>sum_k (p_k - y_k)^2</c>); <c>0</c> when none were answered.</param>
+/// <param name="MeanNegativeLogLikelihood">Mean negative log-likelihood of the labeled option over answered rows; <c>0</c> when none were answered.</param>
 /// <param name="Bins">Equal-width reliability bins over <c>[0, 1]</c>.</param>
 /// <remarks>
 /// This is a plain diagnostic measurement, not ECE/report-backed certification, and it does not change the meaning of
 /// <see cref="VdmLinearChoiceHead.IsCalibrated"/> / <see cref="VdmChoiceDecision.Calibrated"/>.
+/// Pass held-out examples (not the training set) for an honest measurement. Values are computed using the head's
+/// current temperature and abstention threshold; when no rows are answered, aggregate metrics are <c>0</c> and bins are empty.
 /// </remarks>
 public sealed record VdmCalibrationDiagnostics(
     int ExampleCount,
@@ -688,6 +722,8 @@ public sealed record VdmCalibrationDiagnostics(
     double Coverage,
     double AnsweredAccuracy,
     double ExpectedCalibrationError,
+    double BrierScore,
+    double MeanNegativeLogLikelihood,
     IReadOnlyList<VdmReliabilityBin> Bins);
 
 /// <summary>A reliability bin used by <see cref="VdmCalibrationDiagnostics"/>.</summary>

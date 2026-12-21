@@ -434,13 +434,20 @@ public class VdmLinearChoiceHeadTests
             var logits = head.ForwardLogits(ex.Embedding);
             var probs = Softmax(logits, head.Temperature);
             int predicted = ArgMax(probs);
-            return new { Confidence = probs[predicted], Correct = string.Equals(ThreeOptions[predicted], ex.Option, StringComparison.Ordinal) };
+            int label = Array.IndexOf(ThreeOptions, ex.Option);
+            double labelProb = probs[label];
+            double brier = probs.Select((p, i) => { double y = i == label ? 1.0 : 0.0; return (p - y) * (p - y); }).Sum();
+            return new { Confidence = probs[predicted], Correct = string.Equals(ThreeOptions[predicted], ex.Option, StringComparison.Ordinal), LabelProb = labelProb, Brier = brier };
         }).ToArray();
 
         Assert.That(diag.ExampleCount, Is.EqualTo(examples.Length));
         Assert.That(diag.AnsweredCount, Is.EqualTo(rows.Length));
         Assert.That(diag.Coverage, Is.EqualTo(1.0).Within(1e-12));
         Assert.That(diag.AnsweredAccuracy, Is.EqualTo(rows.Count(r => r.Correct) / (double)rows.Length).Within(1e-12));
+        double expectedBrier = rows.Average(r => r.Brier);
+        double expectedNll = rows.Average(r => -Math.Log(r.LabelProb));
+        Assert.That(diag.BrierScore, Is.EqualTo(expectedBrier).Within(1e-12));
+        Assert.That(diag.MeanNegativeLogLikelihood, Is.EqualTo(expectedNll).Within(1e-12));
         Assert.That(diag.Bins.Count, Is.EqualTo(10));
 
         double expectedEce = 0.0;
@@ -484,6 +491,8 @@ public class VdmLinearChoiceHeadTests
         Assert.That(diag.Coverage, Is.EqualTo(0.0));
         Assert.That(diag.AnsweredAccuracy, Is.EqualTo(0.0));
         Assert.That(diag.ExpectedCalibrationError, Is.EqualTo(0.0));
+        Assert.That(diag.BrierScore, Is.EqualTo(0.0));
+        Assert.That(diag.MeanNegativeLogLikelihood, Is.EqualTo(0.0));
         Assert.That(head.IsCalibrated, Is.False);
         Assert.That(head.AbstentionThreshold, Is.EqualTo(1.0));
         Assert.That(head.Predict(embedder.Embed("billing refund")).Calibrated, Is.False);
@@ -562,5 +571,8 @@ public class VdmLinearChoiceHeadTests
         return best;
     }
 }
+
+
+
 
 

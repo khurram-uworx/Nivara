@@ -7,15 +7,19 @@ Nivara.AI.VdmCalibrationDiagnostics.AnsweredCount.get -> int
 Nivara.AI.VdmCalibrationDiagnostics.AnsweredCount.init -> void
 Nivara.AI.VdmCalibrationDiagnostics.Bins.get -> System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmReliabilityBin!>!
 Nivara.AI.VdmCalibrationDiagnostics.Bins.init -> void
+Nivara.AI.VdmCalibrationDiagnostics.BrierScore.get -> double
+Nivara.AI.VdmCalibrationDiagnostics.BrierScore.init -> void
 Nivara.AI.VdmCalibrationDiagnostics.Coverage.get -> double
 Nivara.AI.VdmCalibrationDiagnostics.Coverage.init -> void
-Nivara.AI.VdmCalibrationDiagnostics.Deconstruct(out int ExampleCount, out int AnsweredCount, out double Coverage, out double AnsweredAccuracy, out double ExpectedCalibrationError, out System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmReliabilityBin!>! Bins) -> void
+Nivara.AI.VdmCalibrationDiagnostics.Deconstruct(out int ExampleCount, out int AnsweredCount, out double Coverage, out double AnsweredAccuracy, out double ExpectedCalibrationError, out double BrierScore, out double MeanNegativeLogLikelihood, out System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmReliabilityBin!>! Bins) -> void
 Nivara.AI.VdmCalibrationDiagnostics.Equals(Nivara.AI.VdmCalibrationDiagnostics? other) -> bool
 Nivara.AI.VdmCalibrationDiagnostics.ExampleCount.get -> int
 Nivara.AI.VdmCalibrationDiagnostics.ExampleCount.init -> void
 Nivara.AI.VdmCalibrationDiagnostics.ExpectedCalibrationError.get -> double
 Nivara.AI.VdmCalibrationDiagnostics.ExpectedCalibrationError.init -> void
-Nivara.AI.VdmCalibrationDiagnostics.VdmCalibrationDiagnostics(int ExampleCount, int AnsweredCount, double Coverage, double AnsweredAccuracy, double ExpectedCalibrationError, System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmReliabilityBin!>! Bins) -> void
+Nivara.AI.VdmCalibrationDiagnostics.MeanNegativeLogLikelihood.get -> double
+Nivara.AI.VdmCalibrationDiagnostics.MeanNegativeLogLikelihood.init -> void
+Nivara.AI.VdmCalibrationDiagnostics.VdmCalibrationDiagnostics(int ExampleCount, int AnsweredCount, double Coverage, double AnsweredAccuracy, double ExpectedCalibrationError, double BrierScore, double MeanNegativeLogLikelihood, System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmReliabilityBin!>! Bins) -> void
 Nivara.AI.VdmLinearChoiceHead.EvaluateCalibration(System.Collections.Generic.IReadOnlyList<Nivara.AI.LabeledExample!>! examples, int binCount = 10) -> Nivara.AI.VdmCalibrationDiagnostics!
 Nivara.AI.VdmLinearChoiceHead.SelectAbstentionThreshold(System.Collections.Generic.IReadOnlyList<Nivara.AI.LabeledExample!>! examples, double? minAccuracy = null, double? minCoverage = null, bool apply = false) -> Nivara.AI.VdmThresholdSelection!
 Nivara.AI.VdmReliabilityBin
