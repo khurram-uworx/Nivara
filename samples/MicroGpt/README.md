@@ -39,7 +39,9 @@ Key features:
 --n-layer <int>         Number of transformer layers (default: 1)
 --block-size <int>      Context window / block size (default: 8)
 --n-head <int>          Number of attention heads (default: 4)
---steps <int>           Training steps (default: 1000)
+--steps <int>           Training steps (default: 1000, CPU path only)
+--epochs <int>          Training epochs (default: 20, --silk path)
+--batch-size <int>      Batch size (default: 64, --silk path)
 --lr <float>            Learning rate (default: 0.01)
 --beta1 <float>         Adam beta1 (default: 0.9)
 --beta2 <float>         Adam beta2 (default: 0.95)
@@ -49,6 +51,10 @@ Key features:
 --temperature <float>   Sampling temperature (default: 1.0)
 --seed <int>            RNG seed (default: 42)
 --samples <int>         Number of generated samples (default: 5)
+--save <path>           Save trained model to JSON (--silk path)
+--load <path>           Load model from JSON (--silk path)
+--silk                  Use Silk/OpenCL GPT runner for training+generation (F32; requires OpenCL; fails loudly if unavailable)
+--dump-weights <path>   Dump per-parameter weight stats to JSON (CPU path only)
 --help, -h              Show help
 ```
 
@@ -155,3 +161,5 @@ The per-position backward pattern is specific to MicroGpt — it backprops each 
 ## Relationship to other examples
 
 MicroGpt is the **training** showcase — it proves Nivara can train a transformer. The `--tinyshakespeare` mode of the NivaraChat sample (`samples/NivaraChat/README.md`) is the **serving/integration** showcase — it shows how a trained Nivara model participates in the Microsoft Agent Framework ecosystem as an `IChatClient`. They are complementary: MicroGpt trains the model, `--tinyshakespeare` puts it to work.
+
+

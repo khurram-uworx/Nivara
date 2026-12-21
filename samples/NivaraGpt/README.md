@@ -29,6 +29,9 @@ dotnet run --project samples/NivaraGpt -- --n-embd 32 --n-layer 2 --block-size 1
 # Train and save model
 dotnet run --project samples/NivaraGpt -- --save nivaragpt.json
 
+# Train on Silk/OpenCL (real Silk GPT runner path; requires OpenCL)
+dotnet run --project samples/NivaraGpt -- --silk --norm-type layernorm --no-dropout --epochs 5 --samples 5
+
 # Train and dump weight stats
 dotnet run --project samples/NivaraGpt -- --dump-weights weights.json
 
@@ -59,6 +62,7 @@ dotnet run --project samples/NivaraGpt -- --block-size 16 --n-embd 16 --n-head 4
 | `--temperature <float>` | 0.8 | Sampling temperature |
 | `--top-k <int>` | 0 | Top-k sampling (0 = disabled) |
 | `--no-dropout` | off | Disable all dropout |
+| `--silk` | off | Use Silk/OpenCL NivaraGpt-native runner for generation (F32; requires OpenCL; fails loudly if unavailable). Uses same `NivaraGptModel` class/weights/config (learned pos emb, RMSNorm/LayerNorm, tied/untied). Training uses the same CPU NivaraGptModel AutoDiff path; generation runs on Silk. No BatchedTransformer/TinyShakespeare bridge. |
 | `--norm-type <type>` | `rmsnorm` | Normalization strategy: `rmsnorm` (RMSNorm, faster) or `layernorm` (standard LayerNorm with mean+variance) |
 | `--save <path>` | — | Save trained model to JSON |
 | `--load <path>` | — | Load model from JSON |
@@ -271,3 +275,5 @@ NivaraGpt processes **26x more data** per epoch and achieves **better loss**. Pe
 - **Character-level only** — no BPE or subword tokenization. The vocabulary is small (~30 chars) which limits the model's expressiveness but keeps the example focused on architecture rather than tokenization.
 - **No causal inference optimization** — generation runs the full forward pass at each step (no KV cache reuse). For a production model, you'd want incremental decoding. This is acceptable for a sample.
 - **Same dataset as MicroGpt** — makemore/names.txt. The comparison is apples-to-apples.
+
+

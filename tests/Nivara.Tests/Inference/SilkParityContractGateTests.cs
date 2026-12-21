@@ -903,6 +903,116 @@ public class SilkParityContractGateTests
         }
     }
 
+    [Test]
+    public void NivaraGpt_MicroGpt_SilkParityContract_SourceTokensPresent()
+    {
+        var gptProgram = ReadRepoFile("samples/NivaraGpt/Program.cs");
+        var microProgram = ReadRepoFile("samples/MicroGpt/Program.cs");
+        var gptReadme = ReadRepoFile("samples/NivaraGpt/README.md");
+        var microReadme = ReadRepoFile("samples/MicroGpt/README.md");
+        var gptCsproj = ReadRepoFile("samples/NivaraGpt/NivaraGpt.csproj");
+        var microCsproj = ReadRepoFile("samples/MicroGpt/MicroGpt.csproj");
+        var parityDoc = ReadRepoFile("docs/SILK-PARITY.md");
+        var evidenceDoc = ReadRepoFile("docs/SILK-PARITY-EVIDENCE.md");
+
+        // NivaraGpt: native Silk path (same model class/config, no BatchedTransformer bridge).
+        foreach (var token in new[]
+        {
+            "--silk",
+            "Unknown option",
+            "SilkNivaraGptSession",
+            "NivaraGptConfig",
+            "ToSilkWeights",
+            "same NivaraGptModel class/weights/config as CPU",
+            "avoids the BatchedTransformer bridge shortcut",
+        })
+        {
+            Assert.That(gptProgram, Does.Contain(token),
+                $"NivaraGpt Program.cs missing native Silk parity contract token '{token}'.");
+        }
+        Assert.That(gptProgram, Does.Not.Contain("BatchedTransformer<float>"),
+            "NivaraGpt Program.cs must not use BatchedTransformer bridge for --silk.");
+        Assert.That(gptProgram, Does.Not.Contain("SilkTinyShakespeareTrainer"),
+            "NivaraGpt Program.cs must not use TinyShakespeare trainer bridge for --silk.");
+
+        // MicroGpt: Silk path exists (bridge currently; will be made faithful per follow-up).
+        foreach (var token in new[]
+        {
+            "--silk",
+            "Unknown option",
+            "Use Silk/OpenCL GPT runner",
+            "SilkTinyShakespeareSession",
+            "SilkTinyShakespeareTrainer",
+            "TinyShakespeareConfig",
+        })
+        {
+            Assert.That(microProgram, Does.Contain(token),
+                $"MicroGpt Program.cs missing Silk parity contract token '{token}'.");
+        }
+
+        foreach (var token in new[]
+        {
+            "--no-weight-tying is not supported with --silk",
+            "--steps is not used with --silk",
+            "Use --epochs and --batch-size",
+            "fails loudly if unavailable",
+        })
+        {
+            Assert.That(microProgram, Does.Contain(token),
+                $"MicroGpt Program.cs missing loud-validation token '{token}'.");
+        }
+
+        foreach (var (name, readme) in new[] { ("NivaraGpt", gptReadme), ("MicroGpt", microReadme) })
+        {
+            Assert.That(readme, Does.Contain("--silk"),
+                $"{name} README missing --silk.");
+            Assert.That(readme, Does.Contain("OpenCL").IgnoreCase,
+                $"{name} README missing OpenCL/Silk availability note.");
+        }
+
+        foreach (var (name, csproj) in new[] { ("NivaraGpt", gptCsproj), ("MicroGpt", microCsproj) })
+        {
+            Assert.That(csproj, Does.Contain("Nivara.Extensions.csproj"),
+                $"{name} csproj must reference Nivara.Extensions for Silk path.");
+        }
+
+        foreach (var token in new[]
+        {
+            "NivaraGpt/MicroGpt** now have `--silk` paths",
+            "samples/NivaraGpt/Program.cs",
+            "samples/MicroGpt/Program.cs",
+            "Tracked in #1865",
+        })
+        {
+            Assert.That(parityDoc, Does.Contain(token),
+                $"docs/SILK-PARITY.md missing NivaraGpt/MicroGpt contract token '{token}'.");
+        }
+
+        Assert.That(parityDoc, Does.Contain("samples/NivaraGpt").And.Contain("Supported (best-effort / documented limits)"),
+            "docs/SILK-PARITY.md must list NivaraGpt as supported (best-effort / documented limits).");
+        Assert.That(parityDoc, Does.Contain("samples/MicroGpt").And.Contain("Supported (best-effort / documented limits)"),
+            "docs/SILK-PARITY.md must list MicroGpt as supported (best-effort / documented limits).");
+
+        Assert.That(parityDoc, Does.Not.Contain("| samples/NivaraGpt | Yes (GPT sample, CPU-only by source/README scan) | No Silk CLI/source path found"),
+            "docs/SILK-PARITY.md must not keep NivaraGpt marked as no-Silk/CPU-only.");
+        Assert.That(parityDoc, Does.Not.Contain("| samples/MicroGpt | Yes (CPU-only by source/README scan) | No Silk CLI/source path found"),
+            "docs/SILK-PARITY.md must not keep MicroGpt marked as no-Silk/CPU-only.");
+
+        foreach (var token in new[]
+        {
+            "NivaraGpt / MicroGpt (Silk parity scope, best-effort)",
+            "SilkTinyShakespeareTrainer/Session",
+            "Tracked in #1865",
+        })
+        {
+            Assert.That(evidenceDoc, Does.Contain(token),
+                $"docs/SILK-PARITY-EVIDENCE.md missing NivaraGpt/MicroGpt evidence token '{token}'.");
+        }
+
+        Assert.That(evidenceDoc, Does.Not.Contain("NivaraGpt / MicroGpt (no Silk parity claim)"),
+            "docs/SILK-PARITY-EVIDENCE.md must not keep stale no-Silk-claim heading.");
+    }
+
     static string RunChatMatrix()
     {
         var dllPath = ResolveSampleDllPath("NivaraChat.dll");
@@ -940,3 +1050,8 @@ public class SilkParityContractGateTests
         return dir?.FullName ?? throw new DirectoryNotFoundException("Could not locate repo root (Nivara.slnx).");
     }
 }
+
+
+
+
+

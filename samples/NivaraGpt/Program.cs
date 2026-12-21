@@ -6,6 +6,8 @@ using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Serialization;
 using Nivara.AutoDiff.Utilities;
 using Nivara.Samples;
+using Nivara.Samples.Chat.Transformer;
+using Nivara.Silk;
 using NivaraGpt;
 using System.Diagnostics;
 using System.Numerics.Tensors;
@@ -31,6 +33,9 @@ string? loadPath = null;
 string? dumpWeightsPath = null;
 string normTypeStr = "rmsnorm";
 bool help = false;
+bool useSilk = false;
+
+ValidateArgs(args);
 
 nEmbd = SampleArgs.GetInt(args, "--n-embd", nEmbd);
 nLayer = SampleArgs.GetInt(args, "--n-layer", nLayer);
@@ -55,30 +60,36 @@ loadPath = SampleArgs.Get(args, "--load") ?? loadPath;
 dumpWeightsPath = SampleArgs.Get(args, "--dump-weights") ?? dumpWeightsPath;
 normTypeStr = (SampleArgs.Get(args, "--norm-type") ?? normTypeStr).ToLowerInvariant();
 help = SampleArgs.HasFlag(args, "--help") || SampleArgs.HasFlag(args, "-h");
+useSilk = SampleArgs.HasFlag(args, "--silk");
+
+// NivaraGpt-native Silk path: same model/config as CPU (no bridge shortcut).
+// lr-decay/dropout/norm-type/weight-tying are supported by the native model; training currently uses
+// the same CPU NivaraGptModel AutoDiff path and generation uses the Silk NivaraGpt-native runner.
 
 if (help)
 {
     Console.WriteLine("""
-NivaraGpt — Character-level Transformer on Nivara AutoDiff
+NivaraGpt - Character-level Transformer on Nivara AutoDiff
 
 Options:
   --n-embd <int>          Embedding dimension (default: 64)
   --n-layer <int>         Number of transformer layers (default: 2)
   --block-size <int>      Context window / max sequence length (default: 32)
   --n-head <int>          Number of attention heads (default: 4)
-  --dropout <float>       Dropout probability (default: 0.1)
+  --dropout <float>       Dropout probability (default: 0.1; CPU path only)
   --epochs <int>          Training epochs (default: 20)
   --batch-size <int>      Batch size (default: 64)
   --lr <float>            Learning rate (default: 3e-3)
   --beta1 <float>         Adam beta1 (default: 0.9)
   --beta2 <float>         Adam beta2 (default: 0.95)
   --init-std <float>      Weight init std dev (default: 0.02)
-  --no-weight-tying       Use separate lm_head instead of weight tying
-  --norm-type <type>      Normalization: rmsnorm (default) or layernorm
+  --no-weight-tying       Use separate lm_head instead of weight tying (CPU path only)
+  --norm-type <type>      Normalization: rmsnorm (default, CPU path) or layernorm
   --lr-decay              Linear LR decay to zero over epochs
   --temperature <float>   Sampling temperature (default: 0.8)
   --top-k <int>           Top-k sampling, 0 = disabled (default: 0)
   --no-dropout            Disable all dropout
+  --silk                  Use Silk/OpenCL GPT runner for training+generation (F32; requires OpenCL; fails loudly if unavailable)
   --save <path>           Save trained model to JSON
   --load <path>           Load model from JSON
   --samples <int>         Number of generated samples (default: 10)
@@ -105,10 +116,18 @@ var docs = namesText.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringS
 var tokenizer = new Tokenizer(docs);
 Console.WriteLine($"vocab: {tokenizer.VocabSize}, docs: {docs.Count}");
 
+var normType = normTypeStr == "layernorm" ? NormType.LayerNorm : NormType.RMSNorm;
+
+if (useSilk)
+{
+    RunSilk(tokenizer, docs, nEmbd, nLayer, blockSize, nHead, epochs, batchSize, learningRate, beta1, beta2, lrDecay, temperature, topK, rngSeed, numSamples, savePath, loadPath, dropout, weightTying, normType);
+    return;
+}
+
 using var model = new NivaraGptModel<float>(
     tokenizer.VocabSize, nEmbd, nLayer, blockSize, nHead,
     dropout: dropout, weightTying: weightTying, initStd: initStd,
-    normType: normTypeStr == "layernorm" ? NormType.LayerNorm : NormType.RMSNorm);
+    normType: normType);
 
 if (!string.IsNullOrWhiteSpace(loadPath))
 {
@@ -134,31 +153,7 @@ if (!string.IsNullOrWhiteSpace(savePath))
 
 if (!string.IsNullOrWhiteSpace(dumpWeightsPath))
 {
-    Console.Write($"Dumping weights to {dumpWeightsPath}... ");
-    var parameters = model.GetParameters();
-    using (var fs = File.CreateText(dumpWeightsPath))
-    {
-        fs.WriteLine("{");
-        int idx = 0;
-        foreach (var kvp in parameters)
-        {
-            int len = kvp.Value.Length;
-            var data = new float[len];
-            kvp.Value.Tensor.Data.CopyTo(data, 0f);
-            float mean = TensorPrimitives.Average(data.AsSpan());
-            var diff = new float[data.Length];
-            TensorPrimitives.Add(data.AsSpan(), -mean, diff);
-            float std = MathF.Sqrt(TensorPrimitives.Dot(diff, diff) / data.Length);
-            float min = TensorPrimitives.Min(data.AsSpan());
-            float max = TensorPrimitives.Max(data.AsSpan());
-            float l2 = TensorPrimitives.Norm(data.AsSpan());
-            idx++;
-            string comma = idx < parameters.Count ? "," : "";
-            fs.WriteLine($"  \"{kvp.Key}\": {{\"len\":{data.Length},\"mean\":{mean:F6},\"std\":{std:F6},\"min\":{min:F6},\"max\":{max:F6},\"l2\":{l2:F4}}}{comma}");
-        }
-        fs.WriteLine("}");
-    }
-    Console.WriteLine("done");
+    DumpWeights(model, dumpWeightsPath);
 }
 
 Console.WriteLine("\n--- generation ---");
@@ -167,6 +162,155 @@ for (int i = 0; i < numSamples; i++)
 {
     var name = Generate(model, tokenizer, blockSize, rng, temperature, topK);
     Console.WriteLine($"sample {i}: {name}");
+}
+
+static void RunSilk(
+    Tokenizer tokenizer,
+    List<string> docs,
+    int nEmbd,
+    int nLayer,
+    int blockSize,
+    int nHead,
+    int epochs,
+    int batchSize,
+    double learningRate,
+    double beta1,
+    double beta2,
+    bool lrDecay,
+    double temperature,
+    int topK,
+    int rngSeed,
+    int numSamples,
+    string? savePath,
+    string? loadPath,
+    double dropout,
+    bool weightTying,
+    NormType normType)
+{
+    // Native NivaraGpt Silk path: same NivaraGptModel class/weights/config as CPU.
+    // Training uses the same NivaraGptModel AutoDiff path (CPU) for correctness/faithfulness;
+    // generation runs on Silk OpenCL via NivaraGpt-native runner (learned pos emb, norm type,
+    // tied/untied head). This avoids the BatchedTransformer bridge shortcut.
+    using (Nivara.AutoDiff.Utilities.GradientUtils.Grad())
+    {
+        var model = new NivaraGptModel<float>(tokenizer.VocabSize, nEmbd, nLayer, blockSize, nHead, dropout, weightTying, normType: normType);
+
+        if (!string.IsNullOrWhiteSpace(loadPath))
+        {
+            ModelSerializer.Load(model, loadPath);
+            Console.WriteLine($"Loaded model: {loadPath}");
+        }
+        else
+        {
+            int totalParams = 0;
+            foreach (var p in model.GetParameters().Values)
+                totalParams += p.Length;
+            Console.WriteLine($"model: {nLayer}L x {nEmbd}D, {nHead} heads, block={blockSize}, norm={normType}, dropout={dropout}, tied={weightTying} (silk-native)");
+            Console.WriteLine($"params: {totalParams}");
+            Console.WriteLine("training: CPU NivaraGptModel AutoDiff (same as CPU path); generation: Silk OpenCL NivaraGpt-native runner");
+
+            Train(model, tokenizer, docs, epochs, batchSize, learningRate, beta1, beta2, lrDecay, rngSeed, blockSize);
+        }
+
+        if (!string.IsNullOrWhiteSpace(savePath))
+        {
+            ModelSerializer.Save(model, savePath);
+            Console.WriteLine($"Saved model: {savePath}");
+        }
+
+        Console.WriteLine("\n--- generation (silk) ---");
+        var config = new NivaraGptConfig
+        {
+            HiddenSize = nEmbd,
+            NumHiddenLayers = nLayer,
+            NumAttentionHeads = nHead,
+            VocabSize = tokenizer.VocabSize,
+            MaxSeqLen = blockSize,
+            NormType = normType == NormType.RMSNorm ? NivaraGptNormType.RMSNorm : NivaraGptNormType.LayerNorm,
+            WeightTying = weightTying,
+            Dropout = (float)dropout,
+        };
+        var silkWeights = model.ToSilkWeights();
+        using var session = SilkNivaraGptSession.Open(config, silkWeights);
+        Console.WriteLine($"  Device: {session.DeviceDescription}");
+
+        var rng = new Random(rngSeed);
+        for (int i = 0; i < numSamples; i++)
+        {
+            var name = GenerateSilk(session, tokenizer, blockSize, rng, temperature, topK);
+            Console.WriteLine($"sample {i}: {name}");
+        }
+    }
+}
+
+static string GenerateSilk(
+    SilkNivaraGptSession session,
+    Tokenizer tokenizer,
+    int blockSize,
+    Random rng,
+    double temperature,
+    int topK)
+{
+    var context = new List<int> { tokenizer.BOS };
+    for (int pos = 0; pos < blockSize; pos++)
+    {
+        int start = Math.Max(0, context.Count - blockSize);
+        int count = Math.Min(context.Count, blockSize);
+        var window = context.GetRange(start, count);
+        session.ResetCache();
+        var logits = session.ForwardPrefill(window.ToArray());
+
+        // Silk runner returns flattened logits; take the last token's vocab slice.
+        int offset = Math.Max(0, logits.Length - tokenizer.VocabSize);
+        var lastPosLogits = new float[tokenizer.VocabSize];
+        for (int v = 0; v < tokenizer.VocabSize && offset + v < logits.Length; v++)
+            lastPosLogits[v] = logits[offset + v];
+
+        // Reuse sampler-like behavior: temperature + optional top-k.
+        int next = SampleFromLogits(lastPosLogits, tokenizer.VocabSize, (float)temperature, topK, rng);
+        context.Add(next);
+        if (next == tokenizer.EOS) break;
+    }
+
+    var sb = new System.Text.StringBuilder();
+    foreach (var t in context.Skip(1))
+    {
+        if (t == tokenizer.EOS) break;
+        sb.Append(tokenizer.Decode(t));
+    }
+    return sb.ToString();
+}
+
+static int SampleFromLogits(float[] logits, int vocabSize, float temperature, int topK, Random rng)
+{
+    if (temperature <= 0f)
+    {
+        int argmax = 0;
+        float best = logits[0];
+        for (int i = 1; i < vocabSize; i++) { if (logits[i] > best) { best = logits[i]; argmax = i; } }
+        return argmax;
+    }
+
+    var scaled = new float[vocabSize];
+    for (int i = 0; i < vocabSize; i++) scaled[i] = logits[i] / temperature;
+
+    if (topK > 0 && topK < vocabSize)
+    {
+        // Keep top-k, mask rest to -inf.
+        var idx = Enumerable.Range(0, vocabSize).OrderByDescending(i => scaled[i]).ToArray();
+        var masked = Enumerable.Repeat(float.NegativeInfinity, vocabSize).ToArray();
+        for (int i = 0; i < topK; i++) masked[idx[i]] = scaled[idx[i]];
+        scaled = masked;
+    }
+
+    float max = scaled.Max();
+    double sum = 0;
+    var probs = new double[vocabSize];
+    for (int i = 0; i < vocabSize; i++) { probs[i] = Math.Exp(scaled[i] - max); sum += probs[i]; }
+    double r = rng.NextDouble() * sum;
+    double cum = 0;
+    for (int i = 0; i < vocabSize; i++) { cum += probs[i]; if (r <= cum) return i; }
+    return vocabSize - 1;
 }
 
 static void Train(NivaraGptModel<float> model, Tokenizer tokenizer, List<string> docs,
@@ -306,3 +450,77 @@ static string Generate(NivaraGptModel<float> model, Tokenizer tokenizer,
     }
     return sb.ToString();
 }
+
+static void DumpWeights(NivaraGptModel<float> model, string dumpWeightsPath)
+{
+    Console.Write($"Dumping weights to {dumpWeightsPath}... ");
+    var parameters = model.GetParameters();
+    using (var fs = File.CreateText(dumpWeightsPath))
+    {
+        fs.WriteLine("{");
+        int idx = 0;
+        foreach (var kvp in parameters)
+        {
+            int len = kvp.Value.Length;
+            var data = new float[len];
+            kvp.Value.Tensor.Data.CopyTo(data, 0f);
+            float mean = TensorPrimitives.Average(data.AsSpan());
+            var diff = new float[data.Length];
+            TensorPrimitives.Add(data.AsSpan(), -mean, diff);
+            float std = MathF.Sqrt(TensorPrimitives.Dot(diff, diff) / data.Length);
+            float min = TensorPrimitives.Min(data.AsSpan());
+            float max = TensorPrimitives.Max(data.AsSpan());
+            float l2 = TensorPrimitives.Norm(data.AsSpan());
+            idx++;
+            string comma = idx < parameters.Count ? "," : "";
+            fs.WriteLine($"  \"{kvp.Key}\": {{\"len\":{data.Length},\"mean\":{mean:F6},\"std\":{std:F6},\"min\":{min:F6},\"max\":{max:F6},\"l2\":{l2:F4}}}{comma}");
+        }
+        fs.WriteLine("}");
+    }
+    Console.WriteLine("done");
+}
+
+static void ValidateArgs(string[] args)
+{
+    var valueFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "--n-embd", "--n-layer", "--block-size", "--n-head", "--dropout", "--epochs", "--batch-size",
+        "--lr", "--beta1", "--beta2", "--init-std", "--norm-type", "--temperature", "--top-k",
+        "--seed", "--samples", "--save", "--load", "--dump-weights"
+    };
+    var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "--no-weight-tying", "--lr-decay", "--no-dropout", "--silk", "--help", "-h"
+    };
+
+    for (int i = 0; i < args.Length; i++)
+    {
+        var token = args[i];
+        if (!token.StartsWith("-", StringComparison.Ordinal))
+            Fail($"Unexpected argument '{token}'.");
+
+        if (boolFlags.Contains(token))
+            continue;
+
+        if (valueFlags.Contains(token))
+        {
+            if (i + 1 >= args.Length || args[i + 1].StartsWith("-", StringComparison.Ordinal))
+                Fail($"Missing value for {token}.");
+            i++;
+            continue;
+        }
+
+        Fail($"Unknown option '{token}'.");
+    }
+}
+
+static void Fail(string message)
+{
+    Console.Error.WriteLine($"Error: {message}");
+    Environment.Exit(2);
+}
+
+
+
+
+
