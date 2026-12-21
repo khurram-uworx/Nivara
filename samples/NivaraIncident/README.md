@@ -82,6 +82,9 @@ dotnet run --project samples/NivaraIncident -- streamix --dataset ./samples/data
 | `bench-kernels` | - | Kernel vectorization visibility report (standalone mode) |
 | `streamix` | - | Run Streamix streaming scenarios (fault-tolerant, windowed, AutoDiff) |
 | `--silk` | - | Opt-in Silk/OpenCL acceleration for analyses that have a `SilkAnalytics` kernel (F32); fails loudly if no OpenCL device (no CPU fallback). CPU-only analyses are explicitly reported as N/A. |
+| `--silk-policy <force\|auto>` | `force` | Silk offload policy for `--silk` grouped aggregation: `force` always runs the Silk kernel; `auto` uses the `SilkProfitability` cost gate (CPU sample/calibration decides). Explicit knob; no silent fallback. |
+| `--gpu-force` | - | Shorthand for `--silk-policy force` (only valid with `--silk`). |
+| `--min-periods <N>` | demo default | Min periods for Silk rolling demos (`RollingMean` default = window; `RollingMax` demo default = 1, expanding window). Only valid with `--silk`. |
 | `--blas` | - | Register the OpenBLAS GEMM/GEMV provider (opt-in, streamix only). Default off; managed path remains fallback. |
 | `--threads <N>` | `1` | Nivara row-block count for `--blas` (only valid with `--blas`). |
 | `--blas-threads <N>` | `1` | OpenBLAS pool size (`openblas_set_num_threads`) for `--blas` (only valid with `--blas`). |

@@ -16,6 +16,9 @@ bool stream = SampleArgs.HasFlag(args, "--stream");
 bool benchmark = SampleArgs.HasFlag(args, "--benchmark");
 if (SampleArgs.HasFlag(args, "--quick")) { benchmark = true; iterations = 1; }
 bool silk = SampleArgs.HasFlag(args, "--silk");
+bool gpuForce = SampleArgs.HasFlag(args, "--gpu-force");
+string silkPolicy = SampleArgs.Get(args, "--silk-policy") ?? (gpuForce ? "force" : "force");
+int minPeriods = SampleArgs.GetInt(args, "--min-periods", 0);
 bool blas = SampleArgs.HasFlag(args, "--blas");
 int blasThreads = 1;
 bool blasThreadsSet = false;
@@ -71,6 +74,26 @@ if (openBlasThreadsSet && !blas)
     return 1;
 }
 
+if (!silkPolicy.Equals("force", StringComparison.OrdinalIgnoreCase) && !silkPolicy.Equals("auto", StringComparison.OrdinalIgnoreCase))
+{
+    Console.Error.WriteLine($"--silk-policy expects 'force' or 'auto'; got '{silkPolicy}'.");
+    return 1;
+}
+
+if (minPeriods < 0)
+{
+    Console.Error.WriteLine($"--min-periods expects a non-negative integer; got '{minPeriods}'.");
+    return 1;
+}
+
+if ((gpuForce || !silkPolicy.Equals("force", StringComparison.OrdinalIgnoreCase)) && !silk)
+{
+    Console.Error.WriteLine("--gpu-force/--silk-policy are options of '--silk' only; add --silk or drop them.");
+    return 1;
+}
+
+bool silkForce = gpuForce || silkPolicy.Equals("force", StringComparison.OrdinalIgnoreCase);
+
 switch (mode)
 {
     case "generate":
@@ -79,7 +102,7 @@ switch (mode)
         break;
     case "analyze":
         foreach (var sid in scenarioIds)
-            await Analyze(datasetPath, Scenarios.Get(sid), stream, chunkSize, benchmark, iterations, silk);
+            await Analyze(datasetPath, Scenarios.Get(sid), stream, chunkSize, benchmark, iterations, silk, silkForce, minPeriods);
         break;
     case "bench-stream":
         foreach (var sid in scenarioIds)
@@ -135,13 +158,13 @@ void Generate(string dsPath, string sid, int sc, long rec)
     Console.WriteLine($"Output: {dsPath}");
 }
 
-async Task Analyze(string dsPath, IncidentScenario sc, bool doStream, int cs, bool doBenchmark, int iters, bool silk = false)
+async Task Analyze(string dsPath, IncidentScenario sc, bool doStream, int cs, bool doBenchmark, int iters, bool silk = false, bool gpuForce = true, int minPeriods = 0)
 {
     Console.WriteLine($"Scenario: {sc.Id} - {sc.Name}");
     Console.WriteLine($"Dataset: {dsPath}");
     if (silk)
     {
-        Console.WriteLine("Silk acceleration (--silk): explicit opt-in, fail-loud (no CPU fallback).");
+        Console.WriteLine($"Silk acceleration (--silk): explicit opt-in, fail-loud (no CPU fallback). Policy={silkPolicy.ToLowerInvariant()} minPeriods={(minPeriods <= 0 ? "default" : minPeriods.ToString())}.");
         Console.WriteLine("  Silk-backed: Degradation Ordering (RollingMean), Saturation Ordering (RollingMax, per-service composition), Grouped Aggregation (GroupedHashReduce), Grouped MultiStat (GroupedMultiStatReduce).");
         Console.WriteLine("  CPU-only (no Silk kernel / N/A): Deployment Correlation, Regional Partitioning, Typed LINQ Grouped Aggregation.");
         Console.WriteLine("  Library knobs also available (not a named Incident scenario): SilkAnalytics.RollingMin.");
@@ -166,7 +189,7 @@ async Task Analyze(string dsPath, IncidentScenario sc, bool doStream, int cs, bo
             var iterSw = Stopwatch.StartNew();
             if (silk)
             {
-                using var frame = Analysis.AnalyzeDegradationOrderingSilk(dsPath, sc);
+                using var frame = Analysis.AnalyzeDegradationOrderingSilk(dsPath, sc, minPeriods);
                 iterSw.Stop();
                 var memAfter = GC.GetTotalMemory(false);
                 degradationRows = frame.RowCount;
@@ -212,13 +235,13 @@ async Task Analyze(string dsPath, IncidentScenario sc, bool doStream, int cs, bo
             () => Analysis.AnalyzeDeploymentCorrelation(dsPath, sc));
 
         RunBenchmarkIteration(silk ? "Saturation Ordering (Silk RollingMax)" : "Saturation Ordering", iters, warmup,
-            () => silk ? Analysis.AnalyzeSaturationOrderingSilk(dsPath, sc) : Analysis.AnalyzeSaturationOrdering(dsPath, sc));
+            () => silk ? Analysis.AnalyzeSaturationOrderingSilk(dsPath, sc, minPeriods) : Analysis.AnalyzeSaturationOrdering(dsPath, sc));
 
         RunBenchmarkIteration("Regional Partitioning", iters, warmup,
             () => Analysis.AnalyzeRegionalPartitioning(dsPath, sc));
 
         RunBenchmarkIteration(silk ? "Grouped Agg (Silk)" : "Grouped Aggregation", iters, warmup,
-            () => Analysis.AnalyzeGroupedAggregation(dsPath, sc, silk));
+            () => Analysis.AnalyzeGroupedAggregation(dsPath, sc, silk, gpuForce));
 
         if (silk)
         {
@@ -245,7 +268,7 @@ async Task Analyze(string dsPath, IncidentScenario sc, bool doStream, int cs, bo
     Console.WriteLine("=== Degradation Ordering ===");
     if (silk)
     {
-        using var frame = Analysis.AnalyzeDegradationOrderingSilk(dsPath, sc);
+        using var frame = Analysis.AnalyzeDegradationOrderingSilk(dsPath, sc, minPeriods);
         PrintFrameSummary(frame);
         Console.WriteLine("  (Silk: SilkAnalytics.RollingMean, F32, fail-loud)");
     }
@@ -278,7 +301,7 @@ async Task Analyze(string dsPath, IncidentScenario sc, bool doStream, int cs, bo
     Console.WriteLine("=== Saturation Ordering ===");
     if (silk)
     {
-        PrintFrameSummary(Analysis.AnalyzeSaturationOrderingSilk(dsPath, sc));
+        PrintFrameSummary(Analysis.AnalyzeSaturationOrderingSilk(dsPath, sc, minPeriods));
         Console.WriteLine("  (Silk: SilkAnalytics.RollingMax per service partition, F32, fail-loud)");
     }
     else
@@ -294,7 +317,7 @@ async Task Analyze(string dsPath, IncidentScenario sc, bool doStream, int cs, bo
 
     Console.WriteLine();
     Console.WriteLine("=== Grouped Aggregation ===");
-    PrintFrameSummary(Analysis.AnalyzeGroupedAggregation(dsPath, sc, silk));
+    PrintFrameSummary(Analysis.AnalyzeGroupedAggregation(dsPath, sc, silk, gpuForce));
     var groupedDecision = Analysis.LastGpuOffloadDecision;
     if (groupedDecision != null)
         Console.WriteLine($"  GPU decision: offloaded={groupedDecision.Offloaded} reason={groupedDecision.Reason} cpu={groupedDecision.CpuMs:F1}ms gpu={groupedDecision.GpuMs:F1}ms transfer={groupedDecision.TransferBytes} bytes");
@@ -585,7 +608,7 @@ void PrintUsage()
     Console.WriteLine();
     Console.WriteLine("Usage:");
     Console.WriteLine("  NivaraIncident.Cli generate      --dataset <path> --scenario <A|B|C|D|all> [--scale <N>] [--records <N>]");
-    Console.WriteLine("  NivaraIncident.Cli analyze       --dataset <path> --scenario <A|B|C|D|all> [--stream] [--chunk-size <N>] [--benchmark] [--quick] [--iterations <N>] [--silk]");
+    Console.WriteLine("  NivaraIncident.Cli analyze       --dataset <path> --scenario <A|B|C|D|all> [--stream] [--chunk-size <N>] [--benchmark] [--quick] [--iterations <N>] [--silk] [--silk-policy <force|auto>] [--gpu-force] [--min-periods <N>]");
     Console.WriteLine("  NivaraIncident.Cli bench-stream  --dataset <path> --scenario <A|B|C|D|all>");
     Console.WriteLine("  NivaraIncident.Cli bench-kernels --dataset <path> --scenario <A|B|C|D|all>");
     Console.WriteLine("  NivaraIncident.Cli replay        --dataset <path> --scenario <A|B|C|D|all> --chunk-size <N>");
@@ -594,3 +617,4 @@ void PrintUsage()
     Console.WriteLine("  --threads N                      Nivara row-block count for --blas. Optional, default 1.");
     Console.WriteLine("  --blas-threads N                 OpenBLAS pool size. Optional, default 1.");
 }
+

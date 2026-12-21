@@ -62,7 +62,7 @@ public static class Analysis
     /// path is <see cref="AnalyzeDegradationOrdering"/>; this method demonstrates the library
     /// Silk knob on the same scenario window.
     /// </summary>
-    public static NivaraFrame AnalyzeDegradationOrderingSilk(string datasetPath, IncidentScenario scenario)
+    public static NivaraFrame AnalyzeDegradationOrderingSilk(string datasetPath, IncidentScenario scenario, int minPeriods = 0)
     {
         var incidentStart = scenario.IncidentStart.Ticks;
         var incidentEnd = scenario.IncidentEnd.Ticks;
@@ -95,7 +95,7 @@ public static class Analysis
         }
 
         using var runtime = new SilkRuntime();
-        var (means, valid) = SilkAnalytics.RollingMean(runtime, statusFloats, 60);
+        var (means, valid) = SilkAnalytics.RollingMean(runtime, statusFloats, 60, minPeriods: minPeriods <= 0 ? 60 : minPeriods);
 
         var errorRate = new double?[n];
         var prevErrorRate = new double?[n];
@@ -237,7 +237,7 @@ public static class Analysis
     /// typed LINQ aggregation is applied. CPU reference is <see cref="AnalyzeSaturationOrdering"/>.
     /// Fails loudly if OpenCL is unavailable.
     /// </summary>
-    public static NivaraFrame AnalyzeSaturationOrderingSilk(string datasetPath, IncidentScenario scenario)
+    public static NivaraFrame AnalyzeSaturationOrderingSilk(string datasetPath, IncidentScenario scenario, int minPeriods = 0)
     {
         var incidentStart = scenario.IncidentStart.Ticks;
         var incidentEnd = scenario.IncidentEnd.Ticks;
@@ -290,9 +290,10 @@ public static class Analysis
             for (int j = 0; j < indices.Count; j++)
                 values[j] = queueOut[indices[j]];
 
-            // minPeriods=1 gives an expanding-window max (every row valid) — safe for the
+            // Default minPeriods=1 gives an expanding-window max (every row valid) — safe for the
             // non-nullable InstanceRow.PeakQueueDepth mapping and an explicit demo of the Silk knob.
-            var (maxes, valid) = SilkAnalytics.RollingMax(runtime, values, 10, minPeriods: 1);
+            var effectiveMinPeriods = minPeriods <= 0 ? 1 : minPeriods;
+            var (maxes, valid) = SilkAnalytics.RollingMax(runtime, values, 10, minPeriods: effectiveMinPeriods);
             for (int j = 0; j < indices.Count; j++)
                 peakOut[indices[j]] = valid[j] ? (int)MathF.Round(maxes[j]) : queueOut[indices[j]];
         }
@@ -360,7 +361,7 @@ public static class Analysis
             .Collect();
     }
 
-    public static NivaraFrame AnalyzeGroupedAggregation(string datasetPath, IncidentScenario scenario, bool useSilk = false)
+    public static NivaraFrame AnalyzeGroupedAggregation(string datasetPath, IncidentScenario scenario, bool useSilk = false, bool gpuForce = true)
     {
         using var frame = Ingestion.LoadParquet(Path.Combine(datasetPath, "requests.parquet"));
         var incidentStart = scenario.IncidentStart.Ticks;
@@ -386,7 +387,7 @@ public static class Analysis
             durations[i] = (float)(double)durationCol.GetValue(i)!;
         }
 
-        var serviceToId = new Dictionary<string, int>();
+        var serviceToId = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var s in serviceNames)
         {
             if (!serviceToId.ContainsKey(s))
@@ -409,17 +410,23 @@ public static class Analysis
                 ("TotalRequests", NivaraColumn.Create(Array.Empty<int>())));
         }
 
-        bool usedGpu = false;
-        string reason;
-        double cpuMs;
-        double gpuMs = 0;
         long transferBytes = (long)rowCount * (sizeof(int) + sizeof(int) + sizeof(float));
+        double sampleMs = SilkProfitability.CalibrateCpuMs(serviceIds, statusCodes, durations, groupCount, SilkProfitability.SampleSize);
+        double estimatedCpuMs = SilkProfitability.EstimateCpuMs(sampleMs, Math.Min(SilkProfitability.SampleSize, rowCount), rowCount);
+        double estimatedGpuMs = SilkProfitability.EstimateGpuMs(rowCount, transferBytes);
+        var force = useSilk && gpuForce;
+        var (offload, reason, _, _) = SilkProfitability.Decide(useSilk, force, estimatedCpuMs, estimatedGpuMs);
+
+        bool usedGpu = false;
+        double cpuMs = 0;
+        double gpuMs = 0;
         Dictionary<string, (int Errors, int Total, double TotalDuration)> services;
 
-        if (!useSilk)
+        if (!offload)
         {
             (services, cpuMs) = AggregateOnCpu(serviceNames, statusCodes, durationCol, rowCount);
-            reason = "silk not requested";
+            if (!useSilk)
+                reason = "silk not requested";
         }
         else
         {
@@ -438,15 +445,14 @@ public static class Analysis
 
             usedGpu = true;
             gpuMs = swGpu.Elapsed.TotalMilliseconds;
-            reason = "silk (--silk)";
-            cpuMs = 0;
+            cpuMs = estimatedCpuMs;
         }
 
         LastGpuOffloadDecision = new GpuOffloadDecision(
             usedGpu, reason, cpuMs, gpuMs, transferBytes,
             "grouped_hash_reduce_partial");
 
-        var svcNames = services.Keys.OrderBy(k => k).ToArray();
+        var svcNames = services.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray();
         var errorRates = svcNames.Select(s => services[s].Total > 0 ? (double)services[s].Errors / services[s].Total : 0).ToArray();
         var avgDurations = svcNames.Select(s => services[s].Total > 0 ? services[s].TotalDuration / services[s].Total : 0).ToArray();
 
