@@ -1,6 +1,3 @@
-
-using System.Text.Json;
-
 namespace Nivara.AI;
 
 /// <summary>

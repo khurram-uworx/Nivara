@@ -1,6 +1,5 @@
 using Nivara.AI;
 using Nivara.Silk;
-using Nivara.AutoDiff.Nn;
 using NUnit.Framework;
 
 namespace Nivara.Tests.AutoDiff;

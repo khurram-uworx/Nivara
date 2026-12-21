@@ -1,7 +1,7 @@
-using NUnit.Framework;
 using Nivara.AutoDiff.Nn;
 using Nivara.AutoDiff.Serialization;
 using Nivara.Silk;
+using NUnit.Framework;
 using System.Text.Json;
 
 namespace Nivara.Tests.Gpu;

@@ -6,7 +6,6 @@ using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Serialization;
 using Nivara.AutoDiff.Utilities;
 using Nivara.Samples;
-using Nivara.Samples.Chat.Transformer;
 using Nivara.Silk;
 using NivaraGpt;
 using System.Diagnostics;

@@ -1,5 +1,4 @@
 using Microsoft.Extensions.AI;
-using Nivara.AI;
 using Nivara.Silk;
 using System.ComponentModel;
 using System.Text.Json.Nodes;
