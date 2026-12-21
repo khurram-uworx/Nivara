@@ -77,6 +77,36 @@ var result = await nearest.InvokeAsync(new AIFunctionArguments
 // result JSON includes label, margin, bestScore, secondBestScore, semantics ("not a posterior")
 ```
 
+### Corpus-bound MEAI tools
+
+`Nivara.AI.CorpusSpaceOpsAIFunctions` (shipped in `Nivara.Extensions`) wraps the same SpaceOps primitives as corpus-bound `AIFunction` tools over a Nivara embedding frame (`Embedding` column by convention) plus a caller-supplied query-embedding delegate. It reads chunk metadata from frame columns (`ChunkId`/`Source`/`Title`/`AclGroup`, configurable) and does not depend on sample RAG types.
+
+```csharp
+using Microsoft.Extensions.AI;
+using Nivara;
+using Nivara.AI;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+
+var frame = NivaraFrame.Create(
+    ("ChunkId", NivaraColumn.Create(new[] { "docs-1" })),
+    ("Source", NivaraColumn.Create(new[] { "corpus/guide.md" })),
+    ("Title", NivaraColumn.Create(new[] { "Guide" })),
+    ("AclGroup", NivaraColumn.Create(new[] { "docs" })),
+    ("Embedding", NivaraColumn.Create(new[] { new float[] { 1f, 0f } })));
+
+IReadOnlyList<AIFunction> tools = CorpusSpaceOpsAIFunctions.CreateAll(
+    frame,
+    embedQuery: (text, ct) => Task.FromResult<float[]?>(new float[] { 1f, 0f }), // caller-owned embedder
+    embeddingColumnName: "Embedding",
+    aclGroupFilter: "docs"); // optional
+
+// tools: check_query_in_scope, find_outlier_chunks, nearest_doc_section, compare_corpus_shift
+```
+
+The sample `RagSpaceOpsTools` adapter remains as a thin convenience over `RagIndex`/`RagChunk`.
+
 ## GPU (Silk, opt-in)
 
 `SilkSpaceOps` (`Nivara.Silk`, `Nivara.Extensions`) is an opt-in GPU path for the quadratic SpaceOps. It takes a `SilkRuntime`; CPU `SpaceOps` remains the dependency-light default. The library offers knobs (runtime, row-major/list/frame overloads, public low-level building blocks) and does not silently fall back between CPU and GPU — choose the backend explicitly. No change to default `SpaceOps` behavior.
