@@ -214,3 +214,29 @@ Nivara.AI.PopulationShiftResult.Deconstruct(out bool Shifted, out double PValue,
 Nivara.AI.PopulationShiftResult.PopulationShiftResult(bool Shifted, double PValue, double EffectSize, int Permutations, double Bandwidth, double Alpha, string! Semantics = "permutation-calibrated RBF MMD; p-value is not P(shifted)") -> void
 Nivara.AI.PopulationShiftResult.Semantics.get -> string!
 Nivara.AI.PopulationShiftResult.Semantics.init -> void
+Nivara.AI.CorpusSpaceOpsOptions
+Nivara.AI.CorpusSpaceOpsOptions.<Clone>$() -> Nivara.AI.CorpusSpaceOpsOptions!
+Nivara.AI.CorpusSpaceOpsOptions.AclGroupColumnName.get -> string!
+Nivara.AI.CorpusSpaceOpsOptions.AclGroupColumnName.init -> void
+Nivara.AI.CorpusSpaceOpsOptions.AclGroupFilter.get -> string?
+Nivara.AI.CorpusSpaceOpsOptions.AclGroupFilter.init -> void
+Nivara.AI.CorpusSpaceOpsOptions.ChunkIdColumnName.get -> string!
+Nivara.AI.CorpusSpaceOpsOptions.ChunkIdColumnName.init -> void
+Nivara.AI.CorpusSpaceOpsOptions.CorpusSpaceOpsOptions() -> void
+Nivara.AI.CorpusSpaceOpsOptions.DefaultTopN.get -> int
+Nivara.AI.CorpusSpaceOpsOptions.DefaultTopN.init -> void
+Nivara.AI.CorpusSpaceOpsOptions.EmbeddingColumnName.get -> string!
+Nivara.AI.CorpusSpaceOpsOptions.EmbeddingColumnName.init -> void
+Nivara.AI.CorpusSpaceOpsOptions.Equals(Nivara.AI.CorpusSpaceOpsOptions? other) -> bool
+Nivara.AI.CorpusSpaceOpsOptions.Runtime.get -> Nivara.Silk.SilkRuntime?
+Nivara.AI.CorpusSpaceOpsOptions.Runtime.init -> void
+Nivara.AI.CorpusSpaceOpsOptions.SourceColumnName.get -> string!
+Nivara.AI.CorpusSpaceOpsOptions.SourceColumnName.init -> void
+Nivara.AI.CorpusSpaceOpsOptions.TitleColumnName.get -> string!
+Nivara.AI.CorpusSpaceOpsOptions.TitleColumnName.init -> void
+override Nivara.AI.CorpusSpaceOpsOptions.Equals(object? obj) -> bool
+override Nivara.AI.CorpusSpaceOpsOptions.GetHashCode() -> int
+override Nivara.AI.CorpusSpaceOpsOptions.ToString() -> string!
+static Nivara.AI.CorpusSpaceOpsAIFunctions.CreateAll(Nivara.NivaraFrame! frame, System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.Task<float[]?>!>! embedQuery, Nivara.AI.CorpusSpaceOpsOptions? options) -> System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.AIFunction!>!
+static Nivara.AI.CorpusSpaceOpsOptions.operator !=(Nivara.AI.CorpusSpaceOpsOptions? left, Nivara.AI.CorpusSpaceOpsOptions? right) -> bool
+static Nivara.AI.CorpusSpaceOpsOptions.operator ==(Nivara.AI.CorpusSpaceOpsOptions? left, Nivara.AI.CorpusSpaceOpsOptions? right) -> bool

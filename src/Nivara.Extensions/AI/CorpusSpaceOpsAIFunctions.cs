@@ -41,6 +41,31 @@ public static class CorpusSpaceOpsAIFunctions
     /// </summary>
     /// <param name="frame">Frame containing an embedding column and optional metadata columns.</param>
     /// <param name="embedQuery">Embeds query text into a float vector. Returning null/empty throws at tool invocation.</param>
+    /// <param name="options">Tool options. When null, defaults are used.</param>
+    public static IReadOnlyList<AIFunction> CreateAll(
+        NivaraFrame frame,
+        Func<string, CancellationToken, Task<float[]?>> embedQuery,
+        CorpusSpaceOpsOptions? options)
+    {
+        options ??= new CorpusSpaceOpsOptions();
+        return CreateAll(
+            frame,
+            embedQuery,
+            embeddingColumnName: options.EmbeddingColumnName,
+            aclGroupFilter: options.AclGroupFilter,
+            defaultTopN: options.DefaultTopN,
+            runtime: options.Runtime,
+            chunkIdColumnName: options.ChunkIdColumnName,
+            sourceColumnName: options.SourceColumnName,
+            titleColumnName: options.TitleColumnName,
+            aclGroupColumnName: options.AclGroupColumnName);
+    }
+
+    /// <summary>
+    /// Creates all corpus-bound SpaceOps MEAI tools over a frame.
+    /// </summary>
+    /// <param name="frame">Frame containing an embedding column and optional metadata columns.</param>
+    /// <param name="embedQuery">Embeds query text into a float vector. Returning null/empty throws at tool invocation.</param>
     /// <param name="embeddingColumnName">Embedding column name. Default: <c>Embedding</c>.</param>
     /// <param name="aclGroupFilter">Optional ACL group to restrict the working set (case-insensitive match against <paramref name="aclGroupColumnName"/>).</param>
     /// <param name="defaultTopN">Default number of outlier chunks returned when the tool caller does not specify <c>topN</c>.</param>

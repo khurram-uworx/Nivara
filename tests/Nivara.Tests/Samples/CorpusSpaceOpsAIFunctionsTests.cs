@@ -26,6 +26,23 @@ public sealed class CorpusSpaceOpsAIFunctionsTests
     }
 
     [Test]
+    public async Task CreateAll_OptionsOverload_UsesConfiguredDefaults()
+    {
+        var (frame, embed) = BuildCorpus();
+        var tools = CorpusSpaceOpsAIFunctions.CreateAll(frame, embed, new CorpusSpaceOpsOptions
+        {
+            DefaultTopN = 1
+        });
+
+        var outliers = tools.Single(t => t.Name == CorpusSpaceOpsAIFunctions.FindOutlierChunksToolName);
+        var result = await outliers.InvokeAsync(new AIFunctionArguments { ["k"] = 1 }); // topN omitted -> uses DefaultTopN=1
+
+        var json = JsonSerializer.Serialize(result);
+        using var doc = JsonDocument.Parse(json);
+        Assert.That(doc.RootElement.GetProperty("items").GetArrayLength(), Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task CheckQueryInScope_UsesEmbeddingAndReturnsMembershipResult()
     {
         var (frame, embed) = BuildCorpus();
