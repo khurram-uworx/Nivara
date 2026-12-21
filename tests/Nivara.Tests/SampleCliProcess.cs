@@ -32,6 +32,69 @@ internal static class SampleCliProcess
             $"{dllName} was not found at {dllPath}. Build the sample before testing "
             + $"(e.g. 'dotnet build samples/{sampleName}/{sampleName}.csproj -c Release') "
             + "or build the solution (e.g. 'dotnet build Nivara.slnx -c Release').");
+
+        AssertFresh(dllPath, dllName, sampleName);
+    }
+
+    static void AssertFresh(string dllPath, string dllName, string sampleName)
+    {
+        string? projectDir = TryFindSampleProjectDirectory(sampleName);
+        if (projectDir is null)
+            return;
+
+        string? newestSource = null;
+        DateTime newestWriteUtc = DateTime.MinValue;
+        foreach (string path in EnumerateSampleSourceInputs(projectDir))
+        {
+            DateTime writeUtc = File.GetLastWriteTimeUtc(path);
+            if (writeUtc > newestWriteUtc)
+            {
+                newestWriteUtc = writeUtc;
+                newestSource = path;
+            }
+        }
+
+        if (newestSource is null)
+            return;
+
+        DateTime dllWriteUtc = File.GetLastWriteTimeUtc(dllPath);
+        if (dllWriteUtc >= newestWriteUtc)
+            return;
+
+        Assert.Fail(
+            $"{dllName} appears stale relative to sample sources. "
+            + $"DLL: {dllPath} ({dllWriteUtc:O}, UTC). "
+            + $"Newest source: {newestSource} ({newestWriteUtc:O}, UTC). "
+            + $"Build the sample before testing (e.g. 'dotnet build samples/{sampleName}/{sampleName}.csproj -c Release') "
+            + "or build the solution (e.g. 'dotnet build Nivara.slnx -c Release').");
+    }
+
+    static string? TryFindSampleProjectDirectory(string sampleName)
+    {
+        var baseDir = AppContext.BaseDirectory;
+        string candidate = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", "..",
+            "samples", sampleName));
+        return Directory.Exists(candidate) ? candidate : null;
+    }
+
+    static IEnumerable<string> EnumerateSampleSourceInputs(string projectDir)
+    {
+        foreach (string pattern in new[] { "*.cs", "*.csproj" })
+        {
+            foreach (string path in Directory.EnumerateFiles(projectDir, pattern, SearchOption.AllDirectories))
+            {
+                if (!IsBuildOutputPath(path))
+                    yield return path;
+            }
+        }
+    }
+
+    static bool IsBuildOutputPath(string path)
+    {
+        string normalized = path.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+        string sep = Path.DirectorySeparatorChar.ToString();
+        return normalized.Contains($"{sep}bin{sep}", StringComparison.OrdinalIgnoreCase)
+            || normalized.Contains($"{sep}obj{sep}", StringComparison.OrdinalIgnoreCase);
     }
 
     public static string CreateEmptyWorkingDirectory(string prefix)
