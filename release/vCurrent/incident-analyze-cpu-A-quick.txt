@@ -1,0 +1,16 @@
+Scenario: A - Database degradation
+Dataset: ./samples/data/incident-lab
+
+=== Benchmark: Nivara (1 iterations, median) ===
+
+  Degradation Ordering:
+    Rows: 6,666,665 returned
+    Diagnostics: 8,340,000 read, 6 cols, 25686.4ms exec, 2633.10 MB allocated
+    GC peak: 2642.10 MB
+    Median: 25707.0 ms  (6,666,665 rows)
+
+  Deployment Correlation   30304.2 ms  (6,666,665 rows)
+  Saturation Ordering        155.5 ms  (8 rows)
+  Regional Partitioning    33583.9 ms  (10 rows)
+  Grouped Aggregation      16140.4 ms  (8 rows)
+  Typed LINQ Grouped Agg   30631.3 ms  (8 rows)

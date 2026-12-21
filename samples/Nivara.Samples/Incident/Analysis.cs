@@ -56,6 +56,67 @@ public static class Analysis
                 ColumnExpressions.Col("PrevErrorRate"));
     }
 
+    /// <summary>
+    /// Silk-backed degradation ordering. Uses <see cref="SilkAnalytics.RollingMean"/> for the
+    /// rolling error-rate computation (F32, fail-loud if OpenCL unavailable). The CPU reference
+    /// path is <see cref="AnalyzeDegradationOrdering"/>; this method demonstrates the library
+    /// Silk knob on the same scenario window.
+    /// </summary>
+    public static NivaraFrame AnalyzeDegradationOrderingSilk(string datasetPath, IncidentScenario scenario, int minPeriods = 0)
+    {
+        var incidentStart = scenario.IncidentStart.Ticks;
+        var incidentEnd = scenario.IncidentEnd.Ticks;
+
+        using var qf = Ingestion.LoadParquet(Path.Combine(datasetPath, "requests.parquet"));
+        using var sorted = qf
+            .Where(ColumnExpressions.Col("Timestamp") >= ColumnExpressions.Lit(incidentStart))
+            .Where(ColumnExpressions.Col("Timestamp") <= ColumnExpressions.Lit(incidentEnd))
+            .Sort("Timestamp", SortDirection.Ascending)
+            .Collect();
+
+        var serviceCol = sorted.GetColumn<string>("Service");
+        var endpointCol = sorted.GetColumn<string>("Endpoint");
+        var timestampCol = sorted.GetColumn<long>("Timestamp");
+        var statusCol = sorted.GetColumn<int>("StatusCode");
+
+        int n = sorted.RowCount;
+        var serviceOut = new string[n];
+        var endpointOut = new string[n];
+        var timestampOut = new long[n];
+        var statusOut = new int[n];
+        var statusFloats = new float[n];
+        for (int i = 0; i < n; i++)
+        {
+            serviceOut[i] = (string)serviceCol.GetValue(i)!;
+            endpointOut[i] = (string)endpointCol.GetValue(i)!;
+            timestampOut[i] = (long)timestampCol.GetValue(i)!;
+            statusOut[i] = (int)statusCol.GetValue(i)!;
+            statusFloats[i] = statusOut[i];
+        }
+
+        using var runtime = new SilkRuntime();
+        var (means, valid) = SilkAnalytics.RollingMean(runtime, statusFloats, 60, minPeriods: minPeriods <= 0 ? 60 : minPeriods);
+
+        var errorRate = new double?[n];
+        var prevErrorRate = new double?[n];
+        double? prev = null;
+        for (int i = 0; i < n; i++)
+        {
+            double? current = valid[i] ? means[i] : null;
+            errorRate[i] = current;
+            prevErrorRate[i] = prev;
+            prev = current;
+        }
+
+        return NivaraFrame.Create(
+            ("Service", NivaraColumn.Create(serviceOut)),
+            ("Endpoint", NivaraColumn.Create(endpointOut)),
+            ("Timestamp", NivaraColumn.Create(timestampOut)),
+            ("StatusCode", NivaraColumn.Create(statusOut)),
+            ("ErrorRate", NivaraColumn.Create(errorRate)),
+            ("PrevErrorRate", NivaraColumn.Create(prevErrorRate)));
+    }
+
     public static NivaraFrame AnalyzeDeploymentCorrelation(string datasetPath, IncidentScenario scenario)
     {
         var incidentStart = scenario.IncidentStart.Ticks;
@@ -170,6 +231,99 @@ public static class Analysis
         return grouped.Collect();
     }
 
+    /// <summary>
+    /// Silk-backed saturation ordering. Demonstrates <see cref="SilkAnalytics.RollingMax"/> as the
+    /// library knob: the sample owns per-service partitioning (the kernel is flat), then the same
+    /// typed LINQ aggregation is applied. CPU reference is <see cref="AnalyzeSaturationOrdering"/>.
+    /// Fails loudly if OpenCL is unavailable.
+    /// </summary>
+    public static NivaraFrame AnalyzeSaturationOrderingSilk(string datasetPath, IncidentScenario scenario, int minPeriods = 0)
+    {
+        var incidentStart = scenario.IncidentStart.Ticks;
+        var incidentEnd = scenario.IncidentEnd.Ticks;
+
+        using var instanceQf = Ingestion.LoadParquet(Path.Combine(datasetPath, "instances.parquet"));
+        using var instances = instanceQf
+            .Where(ColumnExpressions.Col("Timestamp") >= ColumnExpressions.Lit(incidentStart))
+            .Where(ColumnExpressions.Col("Timestamp") <= ColumnExpressions.Lit(incidentEnd))
+            .Sort("Timestamp", SortDirection.Ascending)
+            .Collect();
+
+        var tsCol = instances.GetColumn<long>("Timestamp");
+        var svcCol = instances.GetColumn<string>("Service");
+        var instCol = instances.GetColumn<string>("InstanceId");
+        var regionCol = instances.GetColumn<string>("Region");
+        var activeCol = instances.GetColumn<int>("ActiveRequests");
+        var queueCol = instances.GetColumn<int>("QueueDepth");
+
+        int n = instances.RowCount;
+        var timestampOut = new long[n];
+        var serviceOut = new string[n];
+        var instanceOut = new string[n];
+        var regionOut = new string[n];
+        var activeOut = new int[n];
+        var queueOut = new int[n];
+        var peakOut = new int[n];
+
+        var byService = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        for (int i = 0; i < n; i++)
+        {
+            timestampOut[i] = (long)tsCol.GetValue(i)!;
+            serviceOut[i] = (string)svcCol.GetValue(i)!;
+            instanceOut[i] = (string)instCol.GetValue(i)!;
+            regionOut[i] = (string)regionCol.GetValue(i)!;
+            activeOut[i] = (int)activeCol.GetValue(i)!;
+            queueOut[i] = (int)queueCol.GetValue(i)!;
+
+            if (!byService.TryGetValue(serviceOut[i], out var list))
+            {
+                list = new List<int>();
+                byService[serviceOut[i]] = list;
+            }
+            list.Add(i);
+        }
+
+        using var runtime = new SilkRuntime();
+        foreach (var (_, indices) in byService)
+        {
+            var values = new float[indices.Count];
+            for (int j = 0; j < indices.Count; j++)
+                values[j] = queueOut[indices[j]];
+
+            // Default minPeriods=1 gives an expanding-window max (every row valid) — safe for the
+            // non-nullable InstanceRow.PeakQueueDepth mapping and an explicit demo of the Silk knob.
+            var effectiveMinPeriods = minPeriods <= 0 ? 1 : minPeriods;
+            var (maxes, valid) = SilkAnalytics.RollingMax(runtime, values, 10, minPeriods: effectiveMinPeriods);
+            for (int j = 0; j < indices.Count; j++)
+                peakOut[indices[j]] = valid[j] ? (int)MathF.Round(maxes[j]) : queueOut[indices[j]];
+        }
+
+        using var result = NivaraFrame.Create(
+            ("Timestamp", NivaraColumn.Create(timestampOut)),
+            ("Service", NivaraColumn.Create(serviceOut)),
+            ("InstanceId", NivaraColumn.Create(instanceOut)),
+            ("Region", NivaraColumn.Create(regionOut)),
+            ("ActiveRequests", NivaraColumn.Create(activeOut)),
+            ("QueueDepth", NivaraColumn.Create(queueOut)),
+            ("PeakQueueDepth", NivaraColumn.Create(peakOut)));
+
+        var typedQuery = result.Query<InstanceRow>();
+        var grouped = typedQuery
+            .GroupBy(r => r.Service)
+            .Select(g => new
+            {
+                Service = g.Key,
+                InstanceCount = g.Count(),
+                PeakQueueDepth = g.Max(r => r.PeakQueueDepth),
+                P50QueueDepth = g.Quantile(r => r.QueueDepth, 0.50),
+                P95QueueDepth = g.Quantile(r => r.QueueDepth, 0.95),
+                P99QueueDepth = g.Quantile(r => r.QueueDepth, 0.99),
+                StdDevQueueDepth = g.StdDev(r => r.QueueDepth),
+            });
+
+        return grouped.Collect();
+    }
+
     public static NivaraFrame AnalyzeRegionalPartitioning(string datasetPath, IncidentScenario scenario)
     {
         var incidentStart = scenario.IncidentStart.Ticks;
@@ -207,7 +361,7 @@ public static class Analysis
             .Collect();
     }
 
-    public static NivaraFrame AnalyzeGroupedAggregation(string datasetPath, IncidentScenario scenario, bool useSilk = false)
+    public static NivaraFrame AnalyzeGroupedAggregation(string datasetPath, IncidentScenario scenario, bool useSilk = false, bool gpuForce = true)
     {
         using var frame = Ingestion.LoadParquet(Path.Combine(datasetPath, "requests.parquet"));
         var incidentStart = scenario.IncidentStart.Ticks;
@@ -233,7 +387,7 @@ public static class Analysis
             durations[i] = (float)(double)durationCol.GetValue(i)!;
         }
 
-        var serviceToId = new Dictionary<string, int>();
+        var serviceToId = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var s in serviceNames)
         {
             if (!serviceToId.ContainsKey(s))
@@ -256,17 +410,23 @@ public static class Analysis
                 ("TotalRequests", NivaraColumn.Create(Array.Empty<int>())));
         }
 
-        bool usedGpu = false;
-        string reason;
-        double cpuMs;
-        double gpuMs = 0;
         long transferBytes = (long)rowCount * (sizeof(int) + sizeof(int) + sizeof(float));
+        double sampleMs = SilkProfitability.CalibrateCpuMs(serviceIds, statusCodes, durations, groupCount, SilkProfitability.SampleSize);
+        double estimatedCpuMs = SilkProfitability.EstimateCpuMs(sampleMs, Math.Min(SilkProfitability.SampleSize, rowCount), rowCount);
+        double estimatedGpuMs = SilkProfitability.EstimateGpuMs(rowCount, transferBytes);
+        var force = useSilk && gpuForce;
+        var (offload, reason, _, _) = SilkProfitability.Decide(useSilk, force, estimatedCpuMs, estimatedGpuMs);
+
+        bool usedGpu = false;
+        double cpuMs = 0;
+        double gpuMs = 0;
         Dictionary<string, (int Errors, int Total, double TotalDuration)> services;
 
-        if (!useSilk)
+        if (!offload)
         {
             (services, cpuMs) = AggregateOnCpu(serviceNames, statusCodes, durationCol, rowCount);
-            reason = "silk not requested";
+            if (!useSilk)
+                reason = "silk not requested";
         }
         else
         {
@@ -285,15 +445,14 @@ public static class Analysis
 
             usedGpu = true;
             gpuMs = swGpu.Elapsed.TotalMilliseconds;
-            reason = "silk (--silk)";
-            cpuMs = 0;
+            cpuMs = estimatedCpuMs;
         }
 
         LastGpuOffloadDecision = new GpuOffloadDecision(
             usedGpu, reason, cpuMs, gpuMs, transferBytes,
             "grouped_hash_reduce_partial");
 
-        var svcNames = services.Keys.OrderBy(k => k).ToArray();
+        var svcNames = services.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray();
         var errorRates = svcNames.Select(s => services[s].Total > 0 ? (double)services[s].Errors / services[s].Total : 0).ToArray();
         var avgDurations = svcNames.Select(s => services[s].Total > 0 ? services[s].TotalDuration / services[s].Total : 0).ToArray();
 
@@ -350,5 +509,98 @@ public static class Analysis
             });
 
         return grouped.Collect();
+    }
+
+    /// <summary>
+    /// Silk-backed grouped multi-stat aggregation. Demonstrates
+    /// <see cref="SilkAnalytics.GroupedMultiStatReduce"/> (counts, errors, sum, sumsq, min, max)
+    /// as a library knob. CPU reference for grouped aggregation is
+    /// <see cref="AnalyzeGroupedAggregation"/>; this method exposes the richer multistat surface.
+    /// Fails loudly if OpenCL is unavailable.
+    /// </summary>
+    public static NivaraFrame AnalyzeGroupedAggregationMultiStatSilk(string datasetPath, IncidentScenario scenario)
+    {
+        using var frame = Ingestion.LoadParquet(Path.Combine(datasetPath, "requests.parquet"));
+        var incidentStart = scenario.IncidentStart.Ticks;
+        var incidentEnd = scenario.IncidentEnd.Ticks;
+
+        using var result = frame
+            .Where(ColumnExpressions.Col("Timestamp") >= ColumnExpressions.Lit(incidentStart))
+            .Where(ColumnExpressions.Col("Timestamp") <= ColumnExpressions.Lit(incidentEnd))
+            .Collect();
+
+        var serviceCol = result.GetColumn<string>("Service");
+        var statusCol = result.GetColumn<int>("StatusCode");
+        var durationCol = result.GetColumn<double>("DurationMs");
+
+        var rowCount = result.RowCount;
+        var serviceNames = new string[rowCount];
+        var statusCodes = new int[rowCount];
+        var durations = new float[rowCount];
+        for (int i = 0; i < rowCount; i++)
+        {
+            serviceNames[i] = (string)serviceCol.GetValue(i)!;
+            statusCodes[i] = (int)statusCol.GetValue(i)!;
+            durations[i] = (float)(double)durationCol.GetValue(i)!;
+        }
+
+        var serviceToId = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var s in serviceNames)
+        {
+            if (!serviceToId.ContainsKey(s))
+                serviceToId[s] = serviceToId.Count;
+        }
+
+        var serviceIds = new int[rowCount];
+        for (int i = 0; i < rowCount; i++)
+            serviceIds[i] = serviceToId[serviceNames[i]];
+
+        var groupCount = serviceToId.Count;
+        if (rowCount == 0 || groupCount == 0)
+        {
+            return NivaraFrame.Create(
+                ("Service", NivaraColumn.Create(Array.Empty<string>())),
+                ("Count", NivaraColumn.Create(Array.Empty<int>())),
+                ("Errors", NivaraColumn.Create(Array.Empty<int>())),
+                ("SumDurationMs", NivaraColumn.Create(Array.Empty<float>())),
+                ("SumSqDurationMs", NivaraColumn.Create(Array.Empty<float>())),
+                ("MinDurationMs", NivaraColumn.Create(Array.Empty<float>())),
+                ("MaxDurationMs", NivaraColumn.Create(Array.Empty<float>())));
+        }
+
+        using var runtime = new SilkRuntime();
+        var (counts, errors, sums, sumsq, mins, maxs) = SilkAnalytics.GroupedMultiStatReduce(
+            runtime, serviceIds, statusCodes, durations, groupCount);
+
+        var idToService = new string[groupCount];
+        foreach (var kvp in serviceToId)
+            idToService[kvp.Value] = kvp.Key;
+
+        var svcNames = idToService.OrderBy(s => s, StringComparer.Ordinal).ToArray();
+        var orderedCounts = new int[svcNames.Length];
+        var orderedErrors = new int[svcNames.Length];
+        var orderedSums = new float[svcNames.Length];
+        var orderedSumsq = new float[svcNames.Length];
+        var orderedMins = new float[svcNames.Length];
+        var orderedMaxs = new float[svcNames.Length];
+        for (int i = 0; i < svcNames.Length; i++)
+        {
+            int g = serviceToId[svcNames[i]];
+            orderedCounts[i] = counts[g];
+            orderedErrors[i] = errors[g];
+            orderedSums[i] = sums[g];
+            orderedSumsq[i] = sumsq[g];
+            orderedMins[i] = mins[g];
+            orderedMaxs[i] = maxs[g];
+        }
+
+        return NivaraFrame.Create(
+            ("Service", NivaraColumn.Create(svcNames)),
+            ("Count", NivaraColumn.Create(orderedCounts)),
+            ("Errors", NivaraColumn.Create(orderedErrors)),
+            ("SumDurationMs", NivaraColumn.Create(orderedSums)),
+            ("SumSqDurationMs", NivaraColumn.Create(orderedSumsq)),
+            ("MinDurationMs", NivaraColumn.Create(orderedMins)),
+            ("MaxDurationMs", NivaraColumn.Create(orderedMaxs)));
     }
 }

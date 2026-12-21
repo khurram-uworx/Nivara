@@ -177,11 +177,19 @@ This matrix is the single source of truth for `NivaraFineTuning` CLI precision s
 
 ## Native training notes (Tier A)
 
-This sample’s LoRA SFT path is the canonical Tier A native-training seed: frozen/native base weights can remain in narrow storage while trainable LoRA/adapters use F32/TModel master + optimizer state, with native storage synced at defined boundaries (ADR-012). This is **not** Tier B narrow-compute BF16/Half training.
+This sample's LoRA SFT path is the canonical Tier A native-training seed: frozen/native base weights can remain in narrow storage while trainable LoRA/adapters use F32/TModel master + optimizer state, with native storage synced at defined boundaries (ADR-012). This is **not** Tier B narrow-compute BF16/Half training.
 
 - **Canonical LoRA SFT command (CPU reference):** see the Quick start above (`--mode ft-lora ... --template qwen ...`), and [LORA-TUNING.md](LORA-TUNING.md) / [docs/LORA.md](../../docs/LORA.md) for full options.
 - **Constraints:** use documented model/template support; keep claims scoped to implemented Tier A behavior; Silk paths require OpenCL and fail clearly when unavailable (no silent CPU fallback).
 - **API/contract reference:** [docs/AUTODIFF.md](../../docs/AUTODIFF.md#native-training-tier-a-mixed-precision), [ADR-012](../../docs/adr/012-native-training-mixed-precision-contract.md).
+
+## What works better where (gears)
+
+- **CPU (default):** portable reference path for supported fine-tuning/eval/predict flows. Use for correctness baselines and environments without OpenCL.
+- **Silk (`--silk`, opt-in):** explicit OpenCL path where implemented (`train/eval/predict/ft-lora/ft-eval`; `ft-generate` is N/A for Silk). Fails loudly when unavailable or when a mode/precision combo is unsupported (no silent CPU fallback).
+- **Precision:** `--precision f32|bf16|fp16|native` is an explicit knob (default `f32`). `bf16`/`native` is the recommended BF16-storage/F32-compute path for Qwen/SmolLM ft-*; unsupported combos (e.g. fp16 on qwen/smollm ft-*, Silk ft-* f32) fail loudly.
+- **Quantization (Silk ft-lora only):** `--quantization none|int8` (or `NIVARA_QUANT_INT8` fallback) is opt-in and mode-gated.
+- **Rule of thumb:** start with the documented CPU/f32 baseline, then switch one gear at a time (`--silk`, precision, quantization) and validate loss/quality.
 
 ## Release Benchmark
 

@@ -488,6 +488,14 @@ The sample includes a custom zero-dependency `SafeTensorsLoader` that parses the
 
 See [docs/SAFETENSORS.md](../../docs/SAFETENSORS.md) for additional format details.
 
+## What works better where (gears)
+
+- **CPU (default):** portable reference path. Best starting point for correctness, CI, and when no OpenCL device is available.
+- **Silk (`--silk`, opt-in):** explicit OpenCL path for supported model/mode pairs (see support matrix / `SilkModes`). Fails loudly when unavailable or unsupported (no silent CPU fallback).
+- **OpenBLAS (`--blas`, opt-in):** native CPU GEMM/GEMV for the managed CPU path; default off. Use when profiling shows GEMM-bound CPU work; keep thread counts explicit to avoid oversubscription.
+- **Precision/quant/flash-decode/kv-cache:** mode-specific explicit knobs (`--precision`, `NIVARA_QUANT_INT8`/quantization where supported, `--flash-decode`, `--no-kv-cache`). Pick based on model, device, memory, and quality/latency target; unsupported combos fail loudly.
+- **Rule of thumb:** CPU baseline first, then enable one gear at a time and measure (latency, memory, quality).
+
 ## OpenBLAS acceleration (opt-in)
 
 OpenBLAS is an opt-in GEMM provider in `Nivara.Extensions.Blas` (see [docs/BLAS.md](../../docs/BLAS.md)). Default off; the managed path remains the fallback. Requires `lib/libopenblas.dll` at the repo root.

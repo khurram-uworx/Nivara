@@ -1,5 +1,6 @@
 using Nivara.Silk;
 using NUnit.Framework;
+using System.Reflection;
 
 namespace Nivara.Tests.Incident;
 
@@ -41,6 +42,38 @@ public sealed class SilkAnalyticsContractTests
             Assert.That(parameters.Length, Is.GreaterThanOrEqualTo(1), overload.ToString());
             Assert.That(parameters[0].ParameterType, Is.EqualTo(typeof(SilkRuntime)),
                 "GroupedHashReduce must remain Silk-runtime-bound (no CPU-runtime-free overload).");
+        }
+    }
+
+    [Test]
+    public void AllPublicAnalyticsMethods_AreSilkRuntimeBound_NoCpuFallbackSurface()
+    {
+        // Library-knob contract (#1838, tightened by #1864): every public analytics method is an
+        // explicit Silk-runtime-bound knob. No silent CPU fallback, no CPU-runtime-free overload.
+        var methods = typeof(SilkAnalytics)
+            .GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Where(m => !m.IsSpecialName)
+            .ToArray();
+
+        var expected = new[]
+        {
+            nameof(SilkAnalytics.GroupedHashReduce),
+            nameof(SilkAnalytics.RollingMean),
+            nameof(SilkAnalytics.RollingMin),
+            nameof(SilkAnalytics.RollingMax),
+            nameof(SilkAnalytics.GroupedMultiStatReduce),
+        };
+
+        Assert.That(methods.Select(m => m.Name).Distinct().OrderBy(n => n, StringComparer.Ordinal),
+            Is.EquivalentTo(expected.OrderBy(n => n, StringComparer.Ordinal)),
+            "SilkAnalytics public method surface changed; update contract and sample/docs deliberately.");
+
+        foreach (var method in methods)
+        {
+            var parameters = method.GetParameters();
+            Assert.That(parameters.Length, Is.GreaterThanOrEqualTo(1), method.ToString());
+            Assert.That(parameters[0].ParameterType, Is.EqualTo(typeof(SilkRuntime)),
+                $"{method.Name} must remain Silk-runtime-bound (no CPU-runtime-free overload).");
         }
     }
 }

@@ -306,6 +306,12 @@ public class IncidentSurfaceTests
             "writes 10_000_000 * scale records, so it cannot run in CI. Its row count and field "
             + "ranges are verified by tests/Nivara.PerformanceTests/IncidentLabBenchmark.cs, a "
             + "manual `dotnet run -c Release` harness that CI never invokes.",
+        [Key(nameof(Analysis), nameof(Analysis.AnalyzeDegradationOrderingSilk))] =
+            "requires OpenCL GPU (SilkRuntime). Exercised by GPU-category Incident tests when a device is available; CPU reference path is exercised by AnalyzeDegradationOrdering.",
+        [Key(nameof(Analysis), nameof(Analysis.AnalyzeSaturationOrderingSilk))] =
+            "requires OpenCL GPU (SilkRuntime). Exercised by GPU-category Incident tests when a device is available; CPU reference path is exercised by AnalyzeSaturationOrdering.",
+        [Key(nameof(Analysis), nameof(Analysis.AnalyzeGroupedAggregationMultiStatSilk))] =
+            "requires OpenCL GPU (SilkRuntime). Exercised by GPU-category Incident tests when a device is available; library kernel parity/cost-gate covered by GroupedMultiStatSilk* tests.",
     };
 
     Dictionary<string, Func<CancellationToken, Task>> Exercises()
