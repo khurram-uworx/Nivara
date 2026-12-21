@@ -134,6 +134,103 @@ public class GpuIncidentTests
         }
     }
 
+    [Test]
+    public void DegradationOrderingSilk_MatchesCpuShape_AndHasRows()
+    {
+        SilkRuntime runtime;
+        try
+        {
+            runtime = new SilkRuntime();
+        }
+        catch
+        {
+            Assert.Ignore("no OpenCL GPU available");
+            return;
+        }
+        using (runtime)
+        {
+            using var cpu = Analysis.AnalyzeDegradationOrdering(tempDir, Scenarios.A).Collect();
+            using var silk = Analysis.AnalyzeDegradationOrderingSilk(tempDir, Scenarios.A);
+
+            Assert.That(silk.RowCount, Is.EqualTo(cpu.RowCount));
+            Assert.That(silk.ColumnNames, Is.EquivalentTo(cpu.ColumnNames));
+            Assert.That(silk.RowCount, Is.GreaterThan(0));
+        }
+    }
+
+    [Test]
+    public void SaturationOrderingSilk_ReturnsSameServicesAsCpu()
+    {
+        SilkRuntime runtime;
+        try
+        {
+            runtime = new SilkRuntime();
+        }
+        catch
+        {
+            Assert.Ignore("no OpenCL GPU available");
+            return;
+        }
+        using (runtime)
+        {
+            using var cpu = Analysis.AnalyzeSaturationOrdering(tempDir, Scenarios.A);
+            using var silk = Analysis.AnalyzeSaturationOrderingSilk(tempDir, Scenarios.A);
+
+            Assert.That(silk.RowCount, Is.EqualTo(cpu.RowCount));
+            var cpuServices = ColumnStrings(cpu, "Service");
+            var silkServices = ColumnStrings(silk, "Service");
+            Assert.That(silkServices, Is.EquivalentTo(cpuServices));
+        }
+    }
+
+    [Test]
+    public void GroupedAggregationMultiStatSilk_MatchesCpuGroupedTotals()
+    {
+        SilkRuntime runtime;
+        try
+        {
+            runtime = new SilkRuntime();
+        }
+        catch
+        {
+            Assert.Ignore("no OpenCL GPU available");
+            return;
+        }
+        using (runtime)
+        {
+            using var cpu = Analysis.AnalyzeGroupedAggregation(tempDir, Scenarios.A, useSilk: false);
+            using var ms = Analysis.AnalyzeGroupedAggregationMultiStatSilk(tempDir, Scenarios.A);
+
+            var cpuByService = IndexByService(cpu);
+            Assert.That(ms.RowCount, Is.EqualTo(cpuByService.Count));
+
+            var svc = ms.GetColumn<string>("Service");
+            var count = ms.GetColumn<int>("Count");
+            var errors = ms.GetColumn<int>("Errors");
+            var sums = ms.GetColumn<float>("SumDurationMs");
+            for (int i = 0; i < ms.RowCount; i++)
+            {
+                var name = (string)svc.GetValue(i)!;
+                Assert.That(cpuByService, Does.ContainKey(name));
+                var c = (int)count.GetValue(i)!;
+                var e = (int)errors.GetValue(i)!;
+                var s = (float)sums.GetValue(i)!;
+                Assert.That(c, Is.EqualTo(cpuByService[name].Total));
+                Assert.That((double)e / c, Is.EqualTo(cpuByService[name].ErrorRate).Within(1e-4));
+                Assert.That(s / c, Is.EqualTo(cpuByService[name].Avg).Within(1e-2));
+            }
+        }
+    }
+
+    static HashSet<string> ColumnStrings(NivaraFrame frame, string name)
+    {
+        var col = frame.GetColumn<string>(name);
+        var set = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < frame.RowCount; i++)
+            set.Add((string)col.GetValue(i)!);
+        return set;
+    }
+
     static Dictionary<string, (int Total, double Avg, double ErrorRate)> IndexByService(NivaraFrame frame)
     {
         var serviceCol = frame.GetColumn<string>("Service");
