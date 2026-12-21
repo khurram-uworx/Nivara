@@ -89,8 +89,8 @@ This is a high-level inventory aligned to the canonical NivaraChat support matri
  | Surface / mode | CPU path | Silk (`--silk`) path | Key flags / precisions | Parity tests / evidence | Status | Gap / follow-up |
 |---|---|---|---|---|---|---|
 | `samples/NivaraChat` `--tinyshakespeare` | Yes | Yes (`--silk`, `SilkTinyShakespeareSession`) | `--kv-cache`, `--top-p`, prompt/tokenizer/model options | `samples/NivaraChat/README.md`, `TransformerMode.cs` | Supported (best-effort / documented limits) | Enumerate parity tests — [](https://github.com/khurram-uworx/Nivara/issues/1567) |
-| `samples/NivaraGpt` | Yes (GPT sample, CPU-only by source/README scan) | No Silk CLI/source path found | N/A | `samples/NivaraGpt/README.md`, source scan (no `--silk`/Silk runtime use) | Not supported (by design) | Rationale: sample does not advertise Silk; not a release parity claim. If Silk GPT sample parity is desired, file/track a separate product issue — [](https://github.com/khurram-uworx/Nivara/issues/1567) |
-| `samples/MicroGpt` | Yes (CPU-only by source/README scan) | No Silk CLI/source path found | N/A | `samples/MicroGpt/README.md`, source scan | Not supported (by design) | Rationale: sample does not advertise Silk; not a release parity claim — [](https://github.com/khurram-uworx/Nivara/issues/1567) |
+| `samples/NivaraGpt` | Yes (char-level GPT, AutoDiff/Module<T> path) | Yes (`--silk`, Silk/OpenCL GPT runner via BatchedTransformer bridge + TinyShakespeare trainer/session) | `--silk` (F32 only). Silk path uses LayerNorm+tied-weights bridge; rejects `--no-weight-tying`, `--dropout > 0` (explicit), `--norm-type rmsnorm` (explicit), `--lr-decay`, `--dump-weights` loudly. No quant/flash-decode/adapter/precision knobs (N/A). Fails loudly when OpenCL unavailable (no CPU fallback). | `samples/NivaraGpt/Program.cs`, `samples/NivaraGpt/README.md`, `tests/Nivara.Tests/Inference/SilkParityContractGateTests.cs` | Supported (best-effort / documented limits) | Silk path is real (TinyShakespeare F32 Silk runner) but architecture-bridged (BatchedTransformer LayerNorm/tied-weights), not the CPU NivaraGptModel class; CPU path unchanged. No device/driver release-evidence bundle. - [](https://github.com/khurram-uworx/Nivara/issues/1865) |
+| `samples/MicroGpt` | Yes (per-position Karpathy-style GPT, CPU path unchanged) | Yes (`--silk`, Silk/OpenCL GPT runner via BatchedTransformer bridge + TinyShakespeare trainer/session) | `--silk` (F32 only). Silk path is batched/epoch-based (`--epochs/--batch-size`; rejects `--steps`, `--no-weight-tying`, `--lr-decay`, `--dump-weights` loudly). No quant/flash-decode/adapter/precision knobs (N/A). Fails loudly when OpenCL unavailable (no CPU fallback). | `samples/MicroGpt/Program.cs`, `samples/MicroGpt/README.md`, `tests/Nivara.Tests/Inference/SilkParityContractGateTests.cs` | Supported (best-effort / documented limits) | Silk path is real but architecture-bridged (BatchedTransformer bridge) while CPU path remains faithful per-position MicroGpt. No device/driver release-evidence bundle. - [](https://github.com/khurram-uworx/Nivara/issues/1865) |
 
 ### Other samples advertising Silk support
 
@@ -119,7 +119,7 @@ This is a high-level inventory aligned to the canonical NivaraChat support matri
 - **Causal LM LoRA** lacks Silk-native runtime merge/buffer parity and real-checkpoint certification. Tracked in #1862.
 - **Training rows** remain best-effort; promotion to release-claim parity/evidence tracked in #1863.
 - **NivaraIncident** Silk scope is partial (grouped aggregation only). Tracked in #1864.
-- **NivaraGpt/MicroGpt** are not in Silk parity scope. Tracked in #1865.
+- **NivaraGpt/MicroGpt** now have `--silk` paths (F32 TinyShakespeare Silk runner via BatchedTransformer bridge) with loud validation and CI-safe contract gates; CPU paths remain unchanged. Residual: no device/driver release-evidence bundle; Silk path is architecture-bridged (not the native CPU model class). Tracked in #1865.
 
 ## References
 
@@ -127,4 +127,6 @@ This is a high-level inventory aligned to the canonical NivaraChat support matri
 - [docs/SILK.md](SILK.md), [docs/ACCELERATION.md](ACCELERATION.md)
 - [docs/LORA.md](LORA.md), [docs/QWEN.md](QWEN.md), [docs/DISTELBERT.md](DISTELBERT.md), [docs/HALF-F16.md](HALF-F16.md), [docs/DECISION-MODELS.md](DECISION-MODELS.md), [docs/VISION.md](VISION.md), [docs/MODERNBERT.md](MODERNBERT.md), [docs/SMOLLM.md](SMOLLM.md)
 - Open tracking (CPU/Silk 100% parity): #1854 #1855 #1856 #1857 #1858 #1859 #1860 #1861 #1862 #1863 #1864 #1865 #1866 
+
+
 
