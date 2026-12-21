@@ -13,3 +13,42 @@ static Nivara.Silk.SilkSpaceOps.PairwiseCosineDistancesFromGram(System.ReadOnlyS
 static Nivara.Silk.SilkSpaceOps.PairwiseSquaredEuclideanDistancesFromGram(System.ReadOnlySpan<float> gram, int rowCount) -> double[]!
 static Nivara.Silk.SilkSpaceOps.PopulationShiftRbfMmd(Nivara.Silk.SilkRuntime! runtime, Nivara.NivaraFrame! frameA, Nivara.NivaraFrame! frameB, string! embeddingColumnName = "Embedding", double bandwidth = 1, int permutations = 199, int seed = 42, double alpha = 0.05, Nivara.AI.PopulationShiftLimits? limits = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.PopulationShiftResult!
 static Nivara.Silk.SilkSpaceOps.RbfKernelFromGram(System.ReadOnlySpan<float> gram, int rowCount, double bandwidth) -> float[]!
+Nivara.Silk.NivaraGptConfig
+Nivara.Silk.NivaraGptConfig.<Clone>$() -> Nivara.Silk.NivaraGptConfig!
+Nivara.Silk.NivaraGptConfig.Dropout.get -> float
+Nivara.Silk.NivaraGptConfig.Dropout.init -> void
+Nivara.Silk.NivaraGptConfig.Equals(Nivara.Silk.NivaraGptConfig? other) -> bool
+Nivara.Silk.NivaraGptConfig.HiddenSize.get -> int
+Nivara.Silk.NivaraGptConfig.HiddenSize.init -> void
+Nivara.Silk.NivaraGptConfig.MaxSeqLen.get -> int
+Nivara.Silk.NivaraGptConfig.MaxSeqLen.init -> void
+Nivara.Silk.NivaraGptConfig.NivaraGptConfig() -> void
+Nivara.Silk.NivaraGptConfig.NormEps.get -> float
+Nivara.Silk.NivaraGptConfig.NormEps.init -> void
+Nivara.Silk.NivaraGptConfig.NormType.get -> Nivara.Silk.NivaraGptNormType
+Nivara.Silk.NivaraGptConfig.NormType.init -> void
+Nivara.Silk.NivaraGptConfig.NumAttentionHeads.get -> int
+Nivara.Silk.NivaraGptConfig.NumAttentionHeads.init -> void
+Nivara.Silk.NivaraGptConfig.NumHiddenLayers.get -> int
+Nivara.Silk.NivaraGptConfig.NumHiddenLayers.init -> void
+Nivara.Silk.NivaraGptConfig.VocabSize.get -> int
+Nivara.Silk.NivaraGptConfig.VocabSize.init -> void
+Nivara.Silk.NivaraGptConfig.WeightTying.get -> bool
+Nivara.Silk.NivaraGptConfig.WeightTying.init -> void
+Nivara.Silk.NivaraGptNormType
+Nivara.Silk.NivaraGptNormType.LayerNorm = 1 -> Nivara.Silk.NivaraGptNormType
+Nivara.Silk.NivaraGptNormType.RMSNorm = 0 -> Nivara.Silk.NivaraGptNormType
+Nivara.Silk.SilkNivaraGptSession
+Nivara.Silk.SilkNivaraGptSession.CachedLength.get -> int
+Nivara.Silk.SilkNivaraGptSession.DeviceDescription.get -> string!
+Nivara.Silk.SilkNivaraGptSession.DeviceName.get -> string!
+Nivara.Silk.SilkNivaraGptSession.Dispose() -> void
+Nivara.Silk.SilkNivaraGptSession.ForwardCached(int tokenId, int position) -> float[]!
+Nivara.Silk.SilkNivaraGptSession.ForwardPrefill(System.ReadOnlySpan<int> tokenIds) -> float[]!
+Nivara.Silk.SilkNivaraGptSession.ResetCache() -> void
+override Nivara.Silk.NivaraGptConfig.Equals(object? obj) -> bool
+override Nivara.Silk.NivaraGptConfig.GetHashCode() -> int
+override Nivara.Silk.NivaraGptConfig.ToString() -> string!
+static Nivara.Silk.NivaraGptConfig.operator !=(Nivara.Silk.NivaraGptConfig? left, Nivara.Silk.NivaraGptConfig? right) -> bool
+static Nivara.Silk.NivaraGptConfig.operator ==(Nivara.Silk.NivaraGptConfig? left, Nivara.Silk.NivaraGptConfig? right) -> bool
+static Nivara.Silk.SilkNivaraGptSession.Open(Nivara.Silk.NivaraGptConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! weights) -> Nivara.Silk.SilkNivaraGptSession!

@@ -915,32 +915,39 @@ public class SilkParityContractGateTests
         var parityDoc = ReadRepoFile("docs/SILK-PARITY.md");
         var evidenceDoc = ReadRepoFile("docs/SILK-PARITY-EVIDENCE.md");
 
-        foreach (var (name, program) in new[] { ("NivaraGpt", gptProgram), ("MicroGpt", microProgram) })
-        {
-            foreach (var token in new[]
-            {
-                "--silk",
-                "Unknown option",
-                "Use Silk/OpenCL GPT runner",
-                "SilkTinyShakespeareSession",
-                "SilkTinyShakespeareTrainer",
-                "TinyShakespeareConfig",
-            })
-            {
-                Assert.That(program, Does.Contain(token),
-                    $"{name} Program.cs missing Silk parity contract token '{token}'.");
-            }
-        }
-
+        // NivaraGpt: native Silk path (same model class/config, no BatchedTransformer bridge).
         foreach (var token in new[]
         {
-            "--no-weight-tying is not supported with --silk",
-            "requires tied token/output weights",
-            "fails loudly if unavailable",
+            "--silk",
+            "Unknown option",
+            "SilkNivaraGptSession",
+            "NivaraGptConfig",
+            "ToSilkWeights",
+            "same NivaraGptModel class/weights/config as CPU",
+            "avoids the BatchedTransformer bridge shortcut",
         })
         {
             Assert.That(gptProgram, Does.Contain(token),
-                $"NivaraGpt Program.cs missing loud-validation token '{token}'.");
+                $"NivaraGpt Program.cs missing native Silk parity contract token '{token}'.");
+        }
+        Assert.That(gptProgram, Does.Not.Contain("BatchedTransformer<float>"),
+            "NivaraGpt Program.cs must not use BatchedTransformer bridge for --silk.");
+        Assert.That(gptProgram, Does.Not.Contain("SilkTinyShakespeareTrainer"),
+            "NivaraGpt Program.cs must not use TinyShakespeare trainer bridge for --silk.");
+
+        // MicroGpt: Silk path exists (bridge currently; will be made faithful per follow-up).
+        foreach (var token in new[]
+        {
+            "--silk",
+            "Unknown option",
+            "Use Silk/OpenCL GPT runner",
+            "SilkTinyShakespeareSession",
+            "SilkTinyShakespeareTrainer",
+            "TinyShakespeareConfig",
+        })
+        {
+            Assert.That(microProgram, Does.Contain(token),
+                $"MicroGpt Program.cs missing Silk parity contract token '{token}'.");
         }
 
         foreach (var token in new[]

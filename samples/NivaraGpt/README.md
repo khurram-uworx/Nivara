@@ -62,7 +62,7 @@ dotnet run --project samples/NivaraGpt -- --block-size 16 --n-embd 16 --n-head 4
 | `--temperature <float>` | 0.8 | Sampling temperature |
 | `--top-k <int>` | 0 | Top-k sampling (0 = disabled) |
 | `--no-dropout` | off | Disable all dropout |
-| `--silk` | off | Use Silk/OpenCL GPT runner for training+generation (F32; requires OpenCL; fails loudly if unavailable). Silk path uses the BatchedTransformer bridge + TinyShakespeare Silk runner (LayerNorm, tied weights, no dropout). |
+| `--silk` | off | Use Silk/OpenCL NivaraGpt-native runner for generation (F32; requires OpenCL; fails loudly if unavailable). Uses same `NivaraGptModel` class/weights/config (learned pos emb, RMSNorm/LayerNorm, tied/untied). Training uses the same CPU NivaraGptModel AutoDiff path; generation runs on Silk. No BatchedTransformer/TinyShakespeare bridge. |
 | `--norm-type <type>` | `rmsnorm` | Normalization strategy: `rmsnorm` (RMSNorm, faster) or `layernorm` (standard LayerNorm with mean+variance) |
 | `--save <path>` | — | Save trained model to JSON |
 | `--load <path>` | — | Load model from JSON |

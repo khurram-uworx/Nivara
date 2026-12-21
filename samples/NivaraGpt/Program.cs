@@ -62,19 +62,9 @@ normTypeStr = (SampleArgs.Get(args, "--norm-type") ?? normTypeStr).ToLowerInvari
 help = SampleArgs.HasFlag(args, "--help") || SampleArgs.HasFlag(args, "-h");
 useSilk = SampleArgs.HasFlag(args, "--silk");
 
-if (useSilk)
-{
-    if (!weightTying)
-        Fail("--no-weight-tying is not supported with --silk (Silk GPT runner requires tied token/output weights).");
-    if (HasArg(args, "--dropout") && dropout > 0.0)
-        Fail("--dropout > 0 is not supported with --silk (Silk GPT runner has no dropout). Use --no-dropout or omit --dropout.");
-    if (HasArg(args, "--norm-type") && normTypeStr != "layernorm")
-        Fail($"--norm-type {normTypeStr} is not supported with --silk. Silk GPT runner uses LayerNorm; pass --norm-type layernorm or omit --norm-type.");
-    if (lrDecay)
-        Fail("--lr-decay is not supported with --silk (Silk GPT trainer uses constant learning rate).");
-    if (!string.IsNullOrWhiteSpace(dumpWeightsPath))
-        Fail("--dump-weights is not supported with --silk (Silk path uses the BatchedTransformer bridge; use --save and inspect the saved model instead).");
-}
+// NivaraGpt-native Silk path: same model/config as CPU (no bridge shortcut).
+// lr-decay/dropout/norm-type/weight-tying are supported by the native model; training currently uses
+// the same CPU NivaraGptModel AutoDiff path and generation uses the Silk NivaraGpt-native runner.
 
 if (help)
 {
@@ -126,16 +116,18 @@ var docs = namesText.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringS
 var tokenizer = new Tokenizer(docs);
 Console.WriteLine($"vocab: {tokenizer.VocabSize}, docs: {docs.Count}");
 
+var normType = normTypeStr == "layernorm" ? NormType.LayerNorm : NormType.RMSNorm;
+
 if (useSilk)
 {
-    RunSilk(tokenizer, docs, nEmbd, nLayer, blockSize, nHead, epochs, batchSize, learningRate, beta1, beta2, lrDecay, temperature, topK, rngSeed, numSamples, savePath, loadPath);
+    RunSilk(tokenizer, docs, nEmbd, nLayer, blockSize, nHead, epochs, batchSize, learningRate, beta1, beta2, lrDecay, temperature, topK, rngSeed, numSamples, savePath, loadPath, dropout, weightTying, normType);
     return;
 }
 
 using var model = new NivaraGptModel<float>(
     tokenizer.VocabSize, nEmbd, nLayer, blockSize, nHead,
     dropout: dropout, weightTying: weightTying, initStd: initStd,
-    normType: normTypeStr == "layernorm" ? NormType.LayerNorm : NormType.RMSNorm);
+    normType: normType);
 
 if (!string.IsNullOrWhiteSpace(loadPath))
 {
@@ -190,93 +182,69 @@ static void RunSilk(
     int rngSeed,
     int numSamples,
     string? savePath,
-    string? loadPath)
+    string? loadPath,
+    double dropout,
+    bool weightTying,
+    NormType normType)
 {
-    var config = new TinyShakespeareConfig
+    // Native NivaraGpt Silk path: same NivaraGptModel class/weights/config as CPU.
+    // Training uses the same NivaraGptModel AutoDiff path (CPU) for correctness/faithfulness;
+    // generation runs on Silk OpenCL via NivaraGpt-native runner (learned pos emb, norm type,
+    // tied/untied head). This avoids the BatchedTransformer bridge shortcut.
+    using (Nivara.AutoDiff.Utilities.GradientUtils.Grad())
     {
-        HiddenSize = nEmbd,
-        NumHiddenLayers = nLayer,
-        NumAttentionHeads = nHead,
-        VocabSize = tokenizer.VocabSize,
-        MaxSeqLen = blockSize,
-    };
+        var model = new NivaraGptModel<float>(tokenizer.VocabSize, nEmbd, nLayer, blockSize, nHead, dropout, weightTying, normType: normType);
 
-    using var bridgeModel = new BatchedTransformer<float>(tokenizer.VocabSize, nEmbd, nLayer, nHead, blockSize);
-
-    if (!string.IsNullOrWhiteSpace(loadPath))
-    {
-        // Load CPU-side bridge weights (same shape) then run on Silk.
-        ModelSerializer.Load(bridgeModel, loadPath);
-        Console.WriteLine($"Loaded model: {loadPath}");
-    }
-    else
-    {
-        int totalParams = 0;
-        foreach (var p in bridgeModel.GetParameters().Values)
-            totalParams += p.Length;
-        Console.WriteLine($"model: {nLayer}L x {nEmbd}D, {nHead} heads, block={blockSize}, norm=layernorm, dropout=0.0 (silk)");
-        Console.WriteLine($"params: {totalParams}");
-
-        Console.WriteLine("tokenizing...");
-        var allTokens = new List<int>();
-        foreach (var doc in docs)
+        if (!string.IsNullOrWhiteSpace(loadPath))
         {
-            var tokens = tokenizer.Encode(doc);
-            allTokens.AddRange(tokens);
-            allTokens.Add(tokenizer.EOS);
+            ModelSerializer.Load(model, loadPath);
+            Console.WriteLine($"Loaded model: {loadPath}");
         }
-        Console.WriteLine($"tokens: {allTokens.Count}");
-        int nBatches = (allTokens.Count - 1) / (batchSize * blockSize);
-        Console.WriteLine($"batches/epoch: {nBatches}");
-
-        var weights = bridgeModel.ToSilkWeights();
-        using var runtime = new SilkRuntime();
-        using var trainer = new SilkTinyShakespeareTrainer(runtime, config, weights, maxBatch: batchSize, maxSeqLen: blockSize);
-        Console.WriteLine($"  Device: {trainer.DeviceDescription}");
-
-        var sw = Stopwatch.StartNew();
-        for (int epoch = 1; epoch <= epochs; epoch++)
+        else
         {
-            var epochSw = Stopwatch.StartNew();
-            float avgLoss = trainer.Train(
-                allTokens.ToArray(),
-                1,
-                batchSize,
-                blockSize,
-                (float)learningRate,
-                (float)beta1,
-                (float)beta2,
-                rngSeed + epoch);
-            epochSw.Stop();
-            Console.WriteLine($"epoch {epoch}/{epochs} | loss {avgLoss:F4} | {epochSw.Elapsed.TotalSeconds:F1}s");
+            int totalParams = 0;
+            foreach (var p in model.GetParameters().Values)
+                totalParams += p.Length;
+            Console.WriteLine($"model: {nLayer}L x {nEmbd}D, {nHead} heads, block={blockSize}, norm={normType}, dropout={dropout}, tied={weightTying} (silk-native)");
+            Console.WriteLine($"params: {totalParams}");
+            Console.WriteLine("training: CPU NivaraGptModel AutoDiff (same as CPU path); generation: Silk OpenCL NivaraGpt-native runner");
+
+            Train(model, tokenizer, docs, epochs, batchSize, learningRate, beta1, beta2, lrDecay, rngSeed, blockSize);
         }
-        sw.Stop();
-        var exported = trainer.ExportCheckpoint();
-        bridgeModel.LoadFromSilkWeights(exported);
-        Console.WriteLine($"\ntime: {sw.Elapsed.TotalSeconds:F2}s");
-    }
 
-    if (!string.IsNullOrWhiteSpace(savePath))
-    {
-        ModelSerializer.Save(bridgeModel, savePath);
-        Console.WriteLine($"Saved model: {savePath}");
-    }
+        if (!string.IsNullOrWhiteSpace(savePath))
+        {
+            ModelSerializer.Save(model, savePath);
+            Console.WriteLine($"Saved model: {savePath}");
+        }
 
-    Console.WriteLine("\n--- generation (silk) ---");
-    var silkWeights = bridgeModel.ToSilkWeights();
-    using var session = SilkTinyShakespeareSession.Open(config, silkWeights);
-    Console.WriteLine($"  Device: {session.DeviceDescription}");
+        Console.WriteLine("\n--- generation (silk) ---");
+        var config = new NivaraGptConfig
+        {
+            HiddenSize = nEmbd,
+            NumHiddenLayers = nLayer,
+            NumAttentionHeads = nHead,
+            VocabSize = tokenizer.VocabSize,
+            MaxSeqLen = blockSize,
+            NormType = normType == NormType.RMSNorm ? NivaraGptNormType.RMSNorm : NivaraGptNormType.LayerNorm,
+            WeightTying = weightTying,
+            Dropout = (float)dropout,
+        };
+        var silkWeights = model.ToSilkWeights();
+        using var session = SilkNivaraGptSession.Open(config, silkWeights);
+        Console.WriteLine($"  Device: {session.DeviceDescription}");
 
-    var rng = new Random(rngSeed);
-    for (int i = 0; i < numSamples; i++)
-    {
-        var name = GenerateSilk(session, tokenizer, blockSize, rng, temperature, topK);
-        Console.WriteLine($"sample {i}: {name}");
+        var rng = new Random(rngSeed);
+        for (int i = 0; i < numSamples; i++)
+        {
+            var name = GenerateSilk(session, tokenizer, blockSize, rng, temperature, topK);
+            Console.WriteLine($"sample {i}: {name}");
+        }
     }
 }
 
 static string GenerateSilk(
-    SilkTinyShakespeareSession session,
+    SilkNivaraGptSession session,
     Tokenizer tokenizer,
     int blockSize,
     Random rng,
@@ -545,9 +513,6 @@ static void ValidateArgs(string[] args)
         Fail($"Unknown option '{token}'.");
     }
 }
-
-static bool HasArg(string[] args, string name)
-    => args.Any(a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
 
 static void Fail(string message)
 {
