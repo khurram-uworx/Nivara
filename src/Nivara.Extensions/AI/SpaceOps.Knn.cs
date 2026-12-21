@@ -166,18 +166,42 @@ public static partial class SpaceOps
         int k,
         CancellationToken cancellationToken)
     {
-        var norms = new double[n];
-        for (int i = 0; i < n; i++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var row = rows.Slice(i * dimension, dimension);
-            norms[i] = TensorPrimitives.Dot(row, row);
-        }
-
         var result = new double[n];
         double[] heap = ArrayPool<double>.Shared.Rent(k);
         try
         {
+            if (n <= PairwiseMatrixThreshold && GemmProviders.Current is not null)
+            {
+                double[] gram = ArrayPool<double>.Shared.Rent(n * n);
+                try
+                {
+                    var gramSpan = gram.AsSpan(0, n * n);
+                    if (TryFillGramMatrix(rows, n, dimension, gramSpan))
+                    {
+                        for (int i = 0; i < n; i++)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                            result[i] = KthNearestFromGram(gramSpan, n, i, k, heap);
+                        }
+
+                        return new KnnOutlierScoresResult(result);
+                    }
+                }
+                finally
+                {
+                    ArrayPool<double>.Shared.Return(gram);
+                }
+            }
+
+            // Default path (unchanged): pairwise distances via TensorPrimitives.Dot.
+            var norms = new double[n];
+            for (int i = 0; i < n; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var row = rows.Slice(i * dimension, dimension);
+                norms[i] = TensorPrimitives.Dot(row, row);
+            }
+
             if (n <= PairwiseMatrixThreshold)
             {
                 double[] matrix = ArrayPool<double>.Shared.Rent(n * n);
@@ -226,6 +250,33 @@ public static partial class SpaceOps
         return new KnnOutlierScoresResult(result);
     }
 
+    static double KthNearestFromGram(ReadOnlySpan<double> gram, int n, int i, int k, Span<double> heap)
+    {
+        int count = 0;
+        int rowI = i * n;
+        double gii = gram[rowI + i];
+        for (int j = 0; j < n; j++)
+        {
+            if (j == i)
+                continue;
+
+            double value = Math.Max(0d, gii + gram[j * n + j] - 2d * gram[rowI + j]);
+            if (count < k)
+            {
+                heap[count] = value;
+                SiftUpMax(heap, count);
+                count++;
+            }
+            else if (value < heap[0])
+            {
+                heap[0] = value;
+                SiftDownMax(heap, 0, k);
+            }
+        }
+
+        return heap[0];
+    }
+
     static MembershipResult MembershipByKnnDistanceCore(
         ReadOnlySpan<float> candidate,
         ReadOnlySpan<double> members,
@@ -253,33 +304,75 @@ public static partial class SpaceOps
         var normalizedCandidate = Normalize(candidate);
         var reference = new double[n];
         double[] heap = ArrayPool<double>.Shared.Rent(effectiveK);
+        double[]? gramBuffer = null;
         try
         {
-            for (int i = 0; i < n; i++)
+            ReadOnlySpan<double> gram = default;
+            if (GemmProviders.Current is not null)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                int count = 0;
-                var row = normalized.AsSpan(i * dimension, dimension);
-                for (int j = 0; j < n; j++)
+                gramBuffer = ArrayPool<double>.Shared.Rent(n * n);
+                var gramSpan = gramBuffer.AsSpan(0, n * n);
+                if (TryFillGramMatrix(normalized, n, dimension, gramSpan))
+                    gram = gramSpan;
+            }
+
+            if (gram.Length == 0)
+            {
+                for (int i = 0; i < n; i++)
                 {
-                    if (i == j)
-                        continue;
+                    cancellationToken.ThrowIfCancellationRequested();
+                    int count = 0;
+                    var row = normalized.AsSpan(i * dimension, dimension);
+                    for (int j = 0; j < n; j++)
+                    {
+                        if (i == j)
+                            continue;
 
-                    double distance = Math.Max(0d, 1d - TensorPrimitives.Dot(row, normalized.AsSpan(j * dimension, dimension)));
-                    if (count < effectiveK)
-                    {
-                        heap[count] = distance;
-                        SiftUpMax(heap, count);
-                        count++;
+                        double distance = Math.Max(0d, 1d - TensorPrimitives.Dot(row, normalized.AsSpan(j * dimension, dimension)));
+                        if (count < effectiveK)
+                        {
+                            heap[count] = distance;
+                            SiftUpMax(heap, count);
+                            count++;
+                        }
+                        else if (distance < heap[0])
+                        {
+                            heap[0] = distance;
+                            SiftDownMax(heap, 0, effectiveK);
+                        }
                     }
-                    else if (distance < heap[0])
-                    {
-                        heap[0] = distance;
-                        SiftDownMax(heap, 0, effectiveK);
-                    }
+
+                    reference[i] = heap[0];
                 }
+            }
+            else
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    int count = 0;
+                    int rowI = i * n;
+                    for (int j = 0; j < n; j++)
+                    {
+                        if (i == j)
+                            continue;
 
-                reference[i] = heap[0];
+                        double distance = Math.Max(0d, 1d - gram[rowI + j]);
+                        if (count < effectiveK)
+                        {
+                            heap[count] = distance;
+                            SiftUpMax(heap, count);
+                            count++;
+                        }
+                        else if (distance < heap[0])
+                        {
+                            heap[0] = distance;
+                            SiftDownMax(heap, 0, effectiveK);
+                        }
+                    }
+
+                    reference[i] = heap[0];
+                }
             }
 
             var sorted = (double[])reference.Clone();
@@ -314,6 +407,8 @@ public static partial class SpaceOps
         }
         finally
         {
+            if (gramBuffer is not null)
+                ArrayPool<double>.Shared.Return(gramBuffer);
             ArrayPool<double>.Shared.Return(heap);
         }
     }

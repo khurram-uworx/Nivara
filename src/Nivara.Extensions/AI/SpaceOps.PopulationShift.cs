@@ -157,29 +157,44 @@ public static partial class SpaceOps
         CancellationToken cancellationToken)
     {
         int n = aCount + bCount;
-        var norms = new double[n];
-        for (int i = 0; i < n; i++)
-            norms[i] = TensorPrimitives.Dot(all.Slice(i * dimension, dimension), all.Slice(i * dimension, dimension));
-
         double[] kernel = ArrayPool<double>.Shared.Rent(n * n);
         double[] scratch = ArrayPool<double>.Shared.Rent(n);
         try
         {
-            for (int i = 0; i < n; i++)
+            if (GemmProviders.Current is not null)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                kernel[i * n + i] = 1d;
-                var row = all.Slice(i * dimension, dimension);
-                for (int j = i + 1; j < n; j++)
+                var gramSpan = kernel.AsSpan(0, n * n);
+                if (TryFillGramMatrix(all, n, dimension, gramSpan))
                 {
-                    double distance = Math.Max(
-                        0d,
-                        norms[i] + norms[j] - 2d * TensorPrimitives.Dot(row, all.Slice(j * dimension, dimension)));
-                    double scaled = Math.Sqrt(distance) / bandwidth;
-                    double value = Math.Exp(-0.5 * scaled * scaled);
-                    kernel[i * n + j] = value;
-                    kernel[j * n + i] = value;
+                    // Save diagonal before transforming Gram into RBF kernel in place.
+                    var diag = scratch.AsSpan(0, n);
+                    for (int i = 0; i < n; i++)
+                        diag[i] = gramSpan[i * n + i];
+
+                    for (int i = 0; i < n; i++)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        int rowI = i * n;
+                        kernel[rowI + i] = 1d;
+                        double gii = diag[i];
+                        for (int j = i + 1; j < n; j++)
+                        {
+                            double distance = Math.Max(0d, gii + diag[j] - 2d * gramSpan[rowI + j]);
+                            double scaled = Math.Sqrt(distance) / bandwidth;
+                            double value = Math.Exp(-0.5 * scaled * scaled);
+                            kernel[rowI + j] = value;
+                            kernel[j * n + i] = value;
+                        }
+                    }
                 }
+                else
+                {
+                    FillRbfKernelDefault(all, n, dimension, bandwidth, kernel, cancellationToken);
+                }
+            }
+            else
+            {
+                FillRbfKernelDefault(all, n, dimension, bandwidth, kernel, cancellationToken);
             }
 
             var weights = new double[n];
@@ -213,6 +228,36 @@ public static partial class SpaceOps
         {
             ArrayPool<double>.Shared.Return(kernel);
             ArrayPool<double>.Shared.Return(scratch);
+        }
+    }
+
+    static void FillRbfKernelDefault(
+        ReadOnlySpan<double> all,
+        int n,
+        int dimension,
+        double bandwidth,
+        double[] kernel,
+        CancellationToken cancellationToken)
+    {
+        var norms = new double[n];
+        for (int i = 0; i < n; i++)
+            norms[i] = TensorPrimitives.Dot(all.Slice(i * dimension, dimension), all.Slice(i * dimension, dimension));
+
+        for (int i = 0; i < n; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            kernel[i * n + i] = 1d;
+            var row = all.Slice(i * dimension, dimension);
+            for (int j = i + 1; j < n; j++)
+            {
+                double distance = Math.Max(
+                    0d,
+                    norms[i] + norms[j] - 2d * TensorPrimitives.Dot(row, all.Slice(j * dimension, dimension)));
+                double scaled = Math.Sqrt(distance) / bandwidth;
+                double value = Math.Exp(-0.5 * scaled * scaled);
+                kernel[i * n + j] = value;
+                kernel[j * n + i] = value;
+            }
         }
     }
 
