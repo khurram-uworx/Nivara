@@ -408,4 +408,13 @@ public static partial class SpaceOps
 
         return true;
     }
+
+    static bool TryFillGramMatrix(ReadOnlySpan<double> rows, int n, int dimension, Span<double> gram)
+    {
+        if (GemmProviders.Current is not { } provider)
+            return false;
+
+        provider.MatMul(rows, rows, gram, n, dimension, n, bTransposed: true);
+        return true;
+    }
 }
