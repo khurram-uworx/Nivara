@@ -24,6 +24,8 @@ write the body to a temp file → gh issue comment N --repo ... --body-file /pat
 ```
 Do NOT rely on inline `--body "..."` for anything beyond trivial one-liners.
 
+**GitHub numbering gotcha:** Never use `#1`, `#2`, `#3`-style numbering in PR/issue descriptions or PR/issue comments. GitHub auto-links `#<number>` to the issue/PR with that number, which creates wrong/misleading links when the numbering was only meant as a list. Use `1.`, `-`, or `Step 1:`/`(1)` instead.
+
 **Solution file:** This repo uses `.slnx` (XML-based solution format), not `.sln`. Build with `dotnet build Nivara.slnx`.
 
 ## Where to look (implementation map)
