@@ -1,18 +1,65 @@
 #nullable enable
-Nivara.Silk.SilkSpaceOps
-static Nivara.Silk.SilkSpaceOps.KnnOutlierScores(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! vectors, int k = 5, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IReadOnlyList<double>!
-static Nivara.Silk.SilkSpaceOps.KnnOutlierScores(Nivara.Silk.SilkRuntime! runtime, System.ReadOnlySpan<float> rowMajorVectors, int rowCount, int dimension, int k = 5, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IReadOnlyList<double>!
-static Nivara.Silk.SilkSpaceOps.MembershipByKnnDistance(Nivara.Silk.SilkRuntime! runtime, System.ReadOnlySpan<float> candidate, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! members, int k = 0, double quantile = 0.95, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.MembershipResult!
-static Nivara.Silk.SilkSpaceOps.MembershipByKnnDistance(Nivara.Silk.SilkRuntime! runtime, System.ReadOnlySpan<float> candidate, System.ReadOnlySpan<float> rowMajorMembers, int memberCount, int dimension, int k = 0, double quantile = 0.95, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.MembershipResult!
-static Nivara.Silk.SilkSpaceOps.PopulationShiftRbfMmd(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! a, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! b, double bandwidth = 1, int permutations = 199, int seed = 42, double alpha = 0.05, Nivara.AI.PopulationShiftLimits? limits = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.PopulationShiftResult!
-static Nivara.Silk.SilkSpaceOps.PopulationShiftRbfMmd(Nivara.Silk.SilkRuntime! runtime, System.ReadOnlySpan<float> rowMajorA, int rowCountA, System.ReadOnlySpan<float> rowMajorB, int rowCountB, int dimension, double bandwidth = 1, int permutations = 199, int seed = 42, double alpha = 0.05, Nivara.AI.PopulationShiftLimits? limits = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.PopulationShiftResult!
-static Nivara.Silk.SilkSpaceOps.Gram(Nivara.Silk.SilkRuntime! runtime, System.ReadOnlySpan<float> rowMajor, int rowCount, int dimension) -> float[]!
-static Nivara.Silk.SilkSpaceOps.KnnOutlierScores(Nivara.Silk.SilkRuntime! runtime, Nivara.NivaraFrame! frame, string! embeddingColumnName = "Embedding", int k = 5, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IReadOnlyList<double>!
-static Nivara.Silk.SilkSpaceOps.MembershipByKnnDistance(Nivara.Silk.SilkRuntime! runtime, Nivara.NivaraFrame! frame, string! embeddingColumnName, System.ReadOnlySpan<float> candidate, int k = 0, double quantile = 0.95, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.MembershipResult!
-static Nivara.Silk.SilkSpaceOps.PairwiseCosineDistancesFromGram(System.ReadOnlySpan<float> gram, int rowCount) -> double[]!
-static Nivara.Silk.SilkSpaceOps.PairwiseSquaredEuclideanDistancesFromGram(System.ReadOnlySpan<float> gram, int rowCount) -> double[]!
-static Nivara.Silk.SilkSpaceOps.PopulationShiftRbfMmd(Nivara.Silk.SilkRuntime! runtime, Nivara.NivaraFrame! frameA, Nivara.NivaraFrame! frameB, string! embeddingColumnName = "Embedding", double bandwidth = 1, int permutations = 199, int seed = 42, double alpha = 0.05, Nivara.AI.PopulationShiftLimits? limits = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.PopulationShiftResult!
-static Nivara.Silk.SilkSpaceOps.RbfKernelFromGram(System.ReadOnlySpan<float> gram, int rowCount, double bandwidth) -> float[]!
+Nivara.AI.VdmCalibrationDiagnostics
+Nivara.AI.VdmCalibrationDiagnostics.<Clone>$() -> Nivara.AI.VdmCalibrationDiagnostics!
+Nivara.AI.VdmCalibrationDiagnostics.AnsweredAccuracy.get -> double
+Nivara.AI.VdmCalibrationDiagnostics.AnsweredAccuracy.init -> void
+Nivara.AI.VdmCalibrationDiagnostics.AnsweredCount.get -> int
+Nivara.AI.VdmCalibrationDiagnostics.AnsweredCount.init -> void
+Nivara.AI.VdmCalibrationDiagnostics.Bins.get -> System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmReliabilityBin!>!
+Nivara.AI.VdmCalibrationDiagnostics.Bins.init -> void
+Nivara.AI.VdmCalibrationDiagnostics.BrierScore.get -> double
+Nivara.AI.VdmCalibrationDiagnostics.BrierScore.init -> void
+Nivara.AI.VdmCalibrationDiagnostics.Coverage.get -> double
+Nivara.AI.VdmCalibrationDiagnostics.Coverage.init -> void
+Nivara.AI.VdmCalibrationDiagnostics.Deconstruct(out int ExampleCount, out int AnsweredCount, out double Coverage, out double AnsweredAccuracy, out double ExpectedCalibrationError, out double BrierScore, out double MeanNegativeLogLikelihood, out System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmReliabilityBin!>! Bins) -> void
+Nivara.AI.VdmCalibrationDiagnostics.Equals(Nivara.AI.VdmCalibrationDiagnostics? other) -> bool
+Nivara.AI.VdmCalibrationDiagnostics.ExampleCount.get -> int
+Nivara.AI.VdmCalibrationDiagnostics.ExampleCount.init -> void
+Nivara.AI.VdmCalibrationDiagnostics.ExpectedCalibrationError.get -> double
+Nivara.AI.VdmCalibrationDiagnostics.ExpectedCalibrationError.init -> void
+Nivara.AI.VdmCalibrationDiagnostics.MeanNegativeLogLikelihood.get -> double
+Nivara.AI.VdmCalibrationDiagnostics.MeanNegativeLogLikelihood.init -> void
+Nivara.AI.VdmCalibrationDiagnostics.VdmCalibrationDiagnostics(int ExampleCount, int AnsweredCount, double Coverage, double AnsweredAccuracy, double ExpectedCalibrationError, double BrierScore, double MeanNegativeLogLikelihood, System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmReliabilityBin!>! Bins) -> void
+Nivara.AI.VdmLinearChoiceHead.EvaluateCalibration(System.Collections.Generic.IReadOnlyList<Nivara.AI.LabeledExample!>! examples, int binCount = 10) -> Nivara.AI.VdmCalibrationDiagnostics!
+Nivara.AI.VdmLinearChoiceHead.SelectAbstentionThreshold(System.Collections.Generic.IReadOnlyList<Nivara.AI.LabeledExample!>! examples, double? minAccuracy = null, double? minCoverage = null, bool apply = false) -> Nivara.AI.VdmThresholdSelection!
+Nivara.AI.VdmReliabilityBin
+Nivara.AI.VdmReliabilityBin.<Clone>$() -> Nivara.AI.VdmReliabilityBin!
+Nivara.AI.VdmReliabilityBin.Accuracy.get -> double
+Nivara.AI.VdmReliabilityBin.Accuracy.init -> void
+Nivara.AI.VdmReliabilityBin.AverageConfidence.get -> double
+Nivara.AI.VdmReliabilityBin.AverageConfidence.init -> void
+Nivara.AI.VdmReliabilityBin.Count.get -> int
+Nivara.AI.VdmReliabilityBin.Count.init -> void
+Nivara.AI.VdmReliabilityBin.Deconstruct(out double RangeStart, out double RangeEnd, out int Count, out double AverageConfidence, out double Accuracy) -> void
+Nivara.AI.VdmReliabilityBin.Equals(Nivara.AI.VdmReliabilityBin? other) -> bool
+Nivara.AI.VdmReliabilityBin.RangeEnd.get -> double
+Nivara.AI.VdmReliabilityBin.RangeEnd.init -> void
+Nivara.AI.VdmReliabilityBin.RangeStart.get -> double
+Nivara.AI.VdmReliabilityBin.RangeStart.init -> void
+Nivara.AI.VdmReliabilityBin.VdmReliabilityBin(double RangeStart, double RangeEnd, int Count, double AverageConfidence, double Accuracy) -> void
+Nivara.AI.VdmThresholdSelection
+Nivara.AI.VdmThresholdSelection.<Clone>$() -> Nivara.AI.VdmThresholdSelection!
+Nivara.AI.VdmThresholdSelection.AnsweredAccuracy.get -> double
+Nivara.AI.VdmThresholdSelection.AnsweredAccuracy.init -> void
+Nivara.AI.VdmThresholdSelection.AnsweredCount.get -> int
+Nivara.AI.VdmThresholdSelection.AnsweredCount.init -> void
+Nivara.AI.VdmThresholdSelection.Applied.get -> bool
+Nivara.AI.VdmThresholdSelection.Applied.init -> void
+Nivara.AI.VdmThresholdSelection.Coverage.get -> double
+Nivara.AI.VdmThresholdSelection.Coverage.init -> void
+Nivara.AI.VdmThresholdSelection.Deconstruct(out double? Threshold, out int ExampleCount, out int AnsweredCount, out double Coverage, out double AnsweredAccuracy, out bool Found, out bool Applied, out double? TargetAccuracy, out double? TargetCoverage) -> void
+Nivara.AI.VdmThresholdSelection.Equals(Nivara.AI.VdmThresholdSelection? other) -> bool
+Nivara.AI.VdmThresholdSelection.ExampleCount.get -> int
+Nivara.AI.VdmThresholdSelection.ExampleCount.init -> void
+Nivara.AI.VdmThresholdSelection.Found.get -> bool
+Nivara.AI.VdmThresholdSelection.Found.init -> void
+Nivara.AI.VdmThresholdSelection.TargetAccuracy.get -> double?
+Nivara.AI.VdmThresholdSelection.TargetAccuracy.init -> void
+Nivara.AI.VdmThresholdSelection.TargetCoverage.get -> double?
+Nivara.AI.VdmThresholdSelection.TargetCoverage.init -> void
+Nivara.AI.VdmThresholdSelection.Threshold.get -> double?
+Nivara.AI.VdmThresholdSelection.Threshold.init -> void
+Nivara.AI.VdmThresholdSelection.VdmThresholdSelection(double? Threshold, int ExampleCount, int AnsweredCount, double Coverage, double AnsweredAccuracy, bool Found, bool Applied, double? TargetAccuracy, double? TargetCoverage) -> void
 Nivara.Silk.NivaraGptConfig
 Nivara.Silk.NivaraGptConfig.<Clone>$() -> Nivara.Silk.NivaraGptConfig!
 Nivara.Silk.NivaraGptConfig.Dropout.get -> float
@@ -46,9 +93,38 @@ Nivara.Silk.SilkNivaraGptSession.Dispose() -> void
 Nivara.Silk.SilkNivaraGptSession.ForwardCached(int tokenId, int position) -> float[]!
 Nivara.Silk.SilkNivaraGptSession.ForwardPrefill(System.ReadOnlySpan<int> tokenIds) -> float[]!
 Nivara.Silk.SilkNivaraGptSession.ResetCache() -> void
+Nivara.Silk.SilkSpaceOps
+override Nivara.AI.VdmCalibrationDiagnostics.Equals(object? obj) -> bool
+override Nivara.AI.VdmCalibrationDiagnostics.GetHashCode() -> int
+override Nivara.AI.VdmCalibrationDiagnostics.ToString() -> string!
+override Nivara.AI.VdmReliabilityBin.Equals(object? obj) -> bool
+override Nivara.AI.VdmReliabilityBin.GetHashCode() -> int
+override Nivara.AI.VdmReliabilityBin.ToString() -> string!
+override Nivara.AI.VdmThresholdSelection.Equals(object? obj) -> bool
+override Nivara.AI.VdmThresholdSelection.GetHashCode() -> int
+override Nivara.AI.VdmThresholdSelection.ToString() -> string!
 override Nivara.Silk.NivaraGptConfig.Equals(object? obj) -> bool
 override Nivara.Silk.NivaraGptConfig.GetHashCode() -> int
 override Nivara.Silk.NivaraGptConfig.ToString() -> string!
+static Nivara.AI.VdmCalibrationDiagnostics.operator !=(Nivara.AI.VdmCalibrationDiagnostics? left, Nivara.AI.VdmCalibrationDiagnostics? right) -> bool
+static Nivara.AI.VdmCalibrationDiagnostics.operator ==(Nivara.AI.VdmCalibrationDiagnostics? left, Nivara.AI.VdmCalibrationDiagnostics? right) -> bool
+static Nivara.AI.VdmReliabilityBin.operator !=(Nivara.AI.VdmReliabilityBin? left, Nivara.AI.VdmReliabilityBin? right) -> bool
+static Nivara.AI.VdmReliabilityBin.operator ==(Nivara.AI.VdmReliabilityBin? left, Nivara.AI.VdmReliabilityBin? right) -> bool
+static Nivara.AI.VdmThresholdSelection.operator !=(Nivara.AI.VdmThresholdSelection? left, Nivara.AI.VdmThresholdSelection? right) -> bool
+static Nivara.AI.VdmThresholdSelection.operator ==(Nivara.AI.VdmThresholdSelection? left, Nivara.AI.VdmThresholdSelection? right) -> bool
 static Nivara.Silk.NivaraGptConfig.operator !=(Nivara.Silk.NivaraGptConfig? left, Nivara.Silk.NivaraGptConfig? right) -> bool
 static Nivara.Silk.NivaraGptConfig.operator ==(Nivara.Silk.NivaraGptConfig? left, Nivara.Silk.NivaraGptConfig? right) -> bool
 static Nivara.Silk.SilkNivaraGptSession.Open(Nivara.Silk.NivaraGptConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! weights) -> Nivara.Silk.SilkNivaraGptSession!
+static Nivara.Silk.SilkSpaceOps.Gram(Nivara.Silk.SilkRuntime! runtime, System.ReadOnlySpan<float> rowMajor, int rowCount, int dimension) -> float[]!
+static Nivara.Silk.SilkSpaceOps.KnnOutlierScores(Nivara.Silk.SilkRuntime! runtime, Nivara.NivaraFrame! frame, string! embeddingColumnName = "Embedding", int k = 5, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IReadOnlyList<double>!
+static Nivara.Silk.SilkSpaceOps.KnnOutlierScores(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! vectors, int k = 5, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IReadOnlyList<double>!
+static Nivara.Silk.SilkSpaceOps.KnnOutlierScores(Nivara.Silk.SilkRuntime! runtime, System.ReadOnlySpan<float> rowMajorVectors, int rowCount, int dimension, int k = 5, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IReadOnlyList<double>!
+static Nivara.Silk.SilkSpaceOps.MembershipByKnnDistance(Nivara.Silk.SilkRuntime! runtime, Nivara.NivaraFrame! frame, string! embeddingColumnName, System.ReadOnlySpan<float> candidate, int k = 0, double quantile = 0.95, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.MembershipResult!
+static Nivara.Silk.SilkSpaceOps.MembershipByKnnDistance(Nivara.Silk.SilkRuntime! runtime, System.ReadOnlySpan<float> candidate, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! members, int k = 0, double quantile = 0.95, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.MembershipResult!
+static Nivara.Silk.SilkSpaceOps.MembershipByKnnDistance(Nivara.Silk.SilkRuntime! runtime, System.ReadOnlySpan<float> candidate, System.ReadOnlySpan<float> rowMajorMembers, int memberCount, int dimension, int k = 0, double quantile = 0.95, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.MembershipResult!
+static Nivara.Silk.SilkSpaceOps.PairwiseCosineDistancesFromGram(System.ReadOnlySpan<float> gram, int rowCount) -> double[]!
+static Nivara.Silk.SilkSpaceOps.PairwiseSquaredEuclideanDistancesFromGram(System.ReadOnlySpan<float> gram, int rowCount) -> double[]!
+static Nivara.Silk.SilkSpaceOps.PopulationShiftRbfMmd(Nivara.Silk.SilkRuntime! runtime, Nivara.NivaraFrame! frameA, Nivara.NivaraFrame! frameB, string! embeddingColumnName = "Embedding", double bandwidth = 1, int permutations = 199, int seed = 42, double alpha = 0.05, Nivara.AI.PopulationShiftLimits? limits = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.PopulationShiftResult!
+static Nivara.Silk.SilkSpaceOps.PopulationShiftRbfMmd(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! a, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! b, double bandwidth = 1, int permutations = 199, int seed = 42, double alpha = 0.05, Nivara.AI.PopulationShiftLimits? limits = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.PopulationShiftResult!
+static Nivara.Silk.SilkSpaceOps.PopulationShiftRbfMmd(Nivara.Silk.SilkRuntime! runtime, System.ReadOnlySpan<float> rowMajorA, int rowCountA, System.ReadOnlySpan<float> rowMajorB, int rowCountB, int dimension, double bandwidth = 1, int permutations = 199, int seed = 42, double alpha = 0.05, Nivara.AI.PopulationShiftLimits? limits = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.PopulationShiftResult!
+static Nivara.Silk.SilkSpaceOps.RbfKernelFromGram(System.ReadOnlySpan<float> gram, int rowCount, double bandwidth) -> float[]!
