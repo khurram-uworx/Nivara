@@ -150,7 +150,7 @@ if (SampleArgs.HasFlag(args, "--space-ops"))
     var shift = silkRuntime is null
         ? SpaceOps.PopulationShiftRbfMmd(accountVectors, billingVectors, permutations: 99)
         : SilkSpaceOps.PopulationShiftRbfMmd(silkRuntime, accountVectors, billingVectors, permutations: 99);
-    Console.WriteLine($"population shift: shifted={shift.Shifted} p={shift.PValue:F4} effect={shift.EffectSize:F4} — {shift.Test}");
+    Console.WriteLine($"population shift: shifted={shift.Shifted} p={shift.PValue:F4} effect={shift.EffectSize:F4} — {shift.Semantics}");
 
     totalSw.Stop();
     Console.WriteLine($"--space-ops: demo complete. total={totalSw.ElapsedMilliseconds} ms backend={(silkRuntime is null ? "cpu" : "silk")}");

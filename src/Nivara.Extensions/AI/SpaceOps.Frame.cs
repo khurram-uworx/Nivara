@@ -468,7 +468,7 @@ public static partial class SpaceOps
             ("Permutations", (IColumn)NivaraColumn.Create(new[] { result.Permutations })),
             ("Bandwidth", (IColumn)NivaraColumn.Create(new[] { result.Bandwidth })),
             ("Alpha", (IColumn)NivaraColumn.Create(new[] { result.Alpha })),
-            ("Test", (IColumn)NivaraColumn.Create(new[] { result.Test })));
+            ("Semantics", (IColumn)NivaraColumn.Create(new[] { result.Semantics })));
 
     static float[] ReadRowMajor(
         NivaraFrame frame,

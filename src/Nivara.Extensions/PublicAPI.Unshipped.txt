@@ -210,3 +210,7 @@ static Nivara.AI.CorpusSpaceOpsAIFunctions.CreateCompareCorpusShiftTool(Nivara.N
 static Nivara.AI.CorpusSpaceOpsAIFunctions.CreateFindOutlierChunksTool(Nivara.NivaraFrame! frame, string! embeddingColumnName = "Embedding", int defaultTopN = 5, Nivara.Silk.SilkRuntime? runtime = null, string! chunkIdColumnName = "ChunkId", string! sourceColumnName = "Source", string! titleColumnName = "Title", string! aclGroupColumnName = "AclGroup") -> Microsoft.Extensions.AI.AIFunction!
 static Nivara.AI.CorpusSpaceOpsAIFunctions.CreateNearestDocSectionTool(Nivara.NivaraFrame! frame, System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.Task<float[]?>!>! embedQuery, string! embeddingColumnName = "Embedding", string! aclGroupColumnName = "AclGroup", string! sourceColumnName = "Source") -> Microsoft.Extensions.AI.AIFunction!
 Nivara.AI.CorpusSpaceOpsAIFunctions
+Nivara.AI.PopulationShiftResult.Deconstruct(out bool Shifted, out double PValue, out double EffectSize, out int Permutations, out double Bandwidth, out double Alpha, out string! Semantics) -> void
+Nivara.AI.PopulationShiftResult.PopulationShiftResult(bool Shifted, double PValue, double EffectSize, int Permutations, double Bandwidth, double Alpha, string! Semantics = "permutation-calibrated RBF MMD; p-value is not P(shifted)") -> void
+Nivara.AI.PopulationShiftResult.Semantics.get -> string!
+Nivara.AI.PopulationShiftResult.Semantics.init -> void

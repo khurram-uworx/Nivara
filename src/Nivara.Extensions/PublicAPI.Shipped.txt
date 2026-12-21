@@ -3092,19 +3092,15 @@ Nivara.AI.PopulationShiftResult.Alpha.get -> double
 Nivara.AI.PopulationShiftResult.Alpha.init -> void
 Nivara.AI.PopulationShiftResult.Bandwidth.get -> double
 Nivara.AI.PopulationShiftResult.Bandwidth.init -> void
-Nivara.AI.PopulationShiftResult.Deconstruct(out bool Shifted, out double PValue, out double EffectSize, out int Permutations, out double Bandwidth, out double Alpha, out string! Test) -> void
 Nivara.AI.PopulationShiftResult.EffectSize.get -> double
 Nivara.AI.PopulationShiftResult.EffectSize.init -> void
 Nivara.AI.PopulationShiftResult.Equals(Nivara.AI.PopulationShiftResult? other) -> bool
 Nivara.AI.PopulationShiftResult.Permutations.get -> int
 Nivara.AI.PopulationShiftResult.Permutations.init -> void
-Nivara.AI.PopulationShiftResult.PopulationShiftResult(bool Shifted, double PValue, double EffectSize, int Permutations, double Bandwidth, double Alpha, string! Test = "permutation-calibrated RBF MMD; p-value is not P(shifted)") -> void
 Nivara.AI.PopulationShiftResult.PValue.get -> double
 Nivara.AI.PopulationShiftResult.PValue.init -> void
 Nivara.AI.PopulationShiftResult.Shifted.get -> bool
 Nivara.AI.PopulationShiftResult.Shifted.init -> void
-Nivara.AI.PopulationShiftResult.Test.get -> string!
-Nivara.AI.PopulationShiftResult.Test.init -> void
 Nivara.AI.SpaceOps
 Nivara.AI.VectorDistance
 Nivara.AI.VectorDistance.Cosine = 0 -> Nivara.AI.VectorDistance

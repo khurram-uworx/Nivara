@@ -72,7 +72,7 @@ public sealed record MembershipResult(
 /// <param name="Permutations">Number of permutations used.</param>
 /// <param name="Bandwidth">RBF bandwidth used.</param>
 /// <param name="Alpha">Significance threshold used.</param>
-/// <param name="Test">Description of the test and its non-posterior semantics.</param>
+/// <param name="Semantics">Description of the test and its non-posterior semantics.</param>
 public sealed record PopulationShiftResult(
     bool Shifted,
     double PValue,
@@ -80,7 +80,7 @@ public sealed record PopulationShiftResult(
     int Permutations,
     double Bandwidth,
     double Alpha,
-    string Test = "permutation-calibrated RBF MMD; p-value is not P(shifted)");
+    string Semantics = "permutation-calibrated RBF MMD; p-value is not P(shifted)");
 
 /// <summary>
 /// Result of <see cref="SpaceOps.CompareChoiceLogits(System.Collections.Generic.IReadOnlyList{string}, System.ReadOnlySpan{double}, System.Collections.Generic.IReadOnlyList{string}, System.ReadOnlySpan{double}, int, double)"/>.

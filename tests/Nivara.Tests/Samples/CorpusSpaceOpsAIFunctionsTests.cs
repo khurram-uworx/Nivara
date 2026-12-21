@@ -103,7 +103,7 @@ public sealed class CorpusSpaceOpsAIFunctionsTests
         Assert.That(shift!.EffectSize, Is.GreaterThan(0d));
         Assert.That(shift.PValue, Is.GreaterThanOrEqualTo(0d).And.LessThanOrEqualTo(1d));
         Assert.That(shift.Permutations, Is.EqualTo(99));
-        Assert.That(shift.Test, Does.Contain("p-value is not P(shifted)"));
+        Assert.That(shift.Semantics, Does.Contain("p-value is not P(shifted)"));
     }
 
     static (NivaraFrame Frame, Func<string, CancellationToken, Task<float[]?>> Embed) BuildCorpus()

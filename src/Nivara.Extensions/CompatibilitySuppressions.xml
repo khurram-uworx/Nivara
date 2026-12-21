@@ -3,6 +3,20 @@
 <Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Nivara.AI.PopulationShiftResult.get_Test</Target>
+    <Left>lib/net11.0/Nivara.Extensions.dll</Left>
+    <Right>lib/net11.0/Nivara.Extensions.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Nivara.AI.PopulationShiftResult.set_Test(System.String)</Target>
+    <Left>lib/net11.0/Nivara.Extensions.dll</Left>
+    <Right>lib/net11.0/Nivara.Extensions.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
     <Target>M:Nivara.AI.SpaceOps.KnnOutlierScores(Nivara.NivaraFrame,System.String,System.Int32,Nivara.AI.NullEmbeddingReplacement,System.Nullable{System.Int32},System.Threading.CancellationToken)</Target>
     <Left>lib/net11.0/Nivara.Extensions.dll</Left>
     <Right>lib/net11.0/Nivara.Extensions.dll</Right>

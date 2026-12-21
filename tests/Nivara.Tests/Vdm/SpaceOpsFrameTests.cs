@@ -105,7 +105,7 @@ public class SpaceOpsFrameTests
         Assert.That(actual.Permutations, Is.EqualTo(expected.Permutations));
         Assert.That(actual.Bandwidth, Is.EqualTo(expected.Bandwidth));
         Assert.That(actual.Alpha, Is.EqualTo(expected.Alpha));
-        Assert.That(actual.Test, Is.EqualTo(expected.Test));
+        Assert.That(actual.Semantics, Is.EqualTo(expected.Semantics));
     }
 
     // ── Flat row-major overloads ───────────────────────────────────
@@ -1096,7 +1096,7 @@ public class SpaceOpsFrameTests
 
         Assert.That(
             result.ColumnNames,
-            Is.EqualTo(new[] { "Shifted", "PValue", "EffectSize", "Permutations", "Bandwidth", "Alpha", "Test" }));
+            Is.EqualTo(new[] { "Shifted", "PValue", "EffectSize", "Permutations", "Bandwidth", "Alpha", "Semantics" }));
         Assert.That(result.RowCount, Is.EqualTo(1));
         Assert.That(result.GetColumn<bool>("Shifted")[0], Is.EqualTo(expected.Shifted));
         Assert.That(result.GetColumn<double>("PValue")[0], Is.EqualTo(expected.PValue));
@@ -1104,6 +1104,6 @@ public class SpaceOpsFrameTests
         Assert.That(result.GetColumn<int>("Permutations")[0], Is.EqualTo(expected.Permutations));
         Assert.That(result.GetColumn<double>("Bandwidth")[0], Is.EqualTo(expected.Bandwidth));
         Assert.That(result.GetColumn<double>("Alpha")[0], Is.EqualTo(expected.Alpha));
-        Assert.That(result.GetColumn<string>("Test")[0], Is.EqualTo(expected.Test));
+        Assert.That(result.GetColumn<string>("Semantics")[0], Is.EqualTo(expected.Semantics));
     }
 }
