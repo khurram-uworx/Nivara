@@ -648,13 +648,16 @@ public sealed record LabeledExample(ReadOnlyMemory<float> Embedding, string Opti
 
 /// <summary>A choice decision produced by a VDM choice head.</summary>
 /// <param name="Choice">
-/// The selected option. Equals the argmax option, except that a confidence below the head's abstention
-/// threshold resolves to an explicit none/no_match option when the head has one.
+/// The selected option. Equals the argmax option when not abstaining. When abstention is triggered by a confidence
+/// threshold and the head models a none/no_match outcome, <c>Choice</c> resolves to that none option; when the head has
+/// no none option, <c>Choice</c> remains the argmax label and <see cref="Abstained"/> signals abstention.
 /// </param>
-/// <param name="Confidence">The top softmax probability over all options; never rewritten to the none mass.</param>
-/// <param name="Probabilities">Softmax probability per option.</param>
-/// <param name="NoneProbability">Probability mass of an explicit none/no_match option, or <c>0</c> when the head has none.</param>
-/// <param name="Abstained">Whether the argmax option is none/no_match or the confidence is strictly below the abstention threshold.</param>
+/// <param name="Confidence">The top softmax probability over all outcomes (winner mass); never rewritten on abstention.</param>
+/// <param name="Probabilities">Softmax probability per modeled outcome. Heads that model none/no_match include it.</param>
+/// <param name="NoneProbability">
+/// Probability mass of the none/no_match outcome modeled by the head, or <c>0</c> when the head has no none option.
+/// </param>
+/// <param name="Abstained">Whether the none/no_match outcome wins or the top confidence is strictly below the abstention threshold.</param>
 /// <param name="Calibrated">Whether a temperature calibration transform was fitted and applied; not an ECE/bootstrap/report-backed certification.</param>
 public sealed record VdmChoiceDecision(
     string Choice,

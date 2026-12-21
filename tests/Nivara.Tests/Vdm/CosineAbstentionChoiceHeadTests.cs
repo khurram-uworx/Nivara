@@ -80,8 +80,11 @@ public class CosineAbstentionChoiceHeadTests
 
         Assert.That(decision.Abstained, Is.True);
         Assert.That(decision.Choice, Is.EqualTo("none"));
+        Assert.That(decision.Confidence, Is.EqualTo(decision.NoneProbability).Within(1e-9));
+        Assert.That(decision.Confidence, Is.EqualTo(decision.Probabilities.Values.Max()).Within(1e-9));
         Assert.That(decision.NoneProbability, Is.GreaterThan(decision.Probabilities["alpha"]));
         Assert.That(decision.NoneProbability, Is.GreaterThan(decision.Probabilities["beta"]));
+        Assert.That(decision.Probabilities.Keys, Is.EquivalentTo(new[] { "alpha", "beta", "none" }));
     }
 
     [Test]
@@ -106,7 +109,40 @@ public class CosineAbstentionChoiceHeadTests
         Assert.That(baseDecision.Confidence, Is.LessThan(0.9999d));
         Assert.That(abstained.Abstained, Is.True);
         Assert.That(abstained.Choice, Is.EqualTo("none"));
+        Assert.That(abstained.Confidence, Is.EqualTo(baseDecision.Confidence).Within(1e-9));
+        Assert.That(abstained.Confidence, Is.GreaterThan(abstained.NoneProbability));
         Assert.That(abstained.NoneProbability, Is.EqualTo(baseDecision.NoneProbability).Within(1e-9));
+        Assert.That(abstained.Probabilities.Keys, Is.EquivalentTo(baseDecision.Probabilities.Keys));
+        foreach (var key in baseDecision.Probabilities.Keys)
+            Assert.That(abstained.Probabilities[key], Is.EqualTo(baseDecision.Probabilities[key]).Within(1e-9));
+    }
+
+    [Test]
+    public void Heuristic_ThresholdAbstention_KeepsTopOverallConfidence_NotNoneProbability()
+    {
+        var head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 4);
+
+        var state = new float[] { 1f, 0f, 0f, 0f };
+        var question = new float[] { 1f, 0f, 0f, 0f };
+        ReadOnlyMemory<float>[] options =
+        [
+            new float[] { 1f, 0f, 0f, 0f },
+            new float[] { 0f, 1f, 0f, 0f }
+        ];
+        string[] labels = ["alpha", "beta"];
+
+        var baseDecision = head.Score(state, question, options, labels);
+        var abstained = head.Score(state, question, options, labels, abstentionThreshold: 0.9999d);
+
+        double topOverall = baseDecision.Probabilities.Values.Max();
+        Assert.That(baseDecision.Confidence, Is.EqualTo(topOverall).Within(1e-9));
+        Assert.That(abstained.Confidence, Is.EqualTo(topOverall).Within(1e-9));
+        Assert.That(abstained.Confidence, Is.Not.EqualTo(abstained.NoneProbability).Within(1e-9));
+        Assert.That(abstained.Abstained, Is.True);
+        Assert.That(abstained.Choice, Is.EqualTo("none"));
+        Assert.That(abstained.Calibrated, Is.False);
+        Assert.That(abstained.Probabilities["none"], Is.EqualTo(abstained.NoneProbability).Within(1e-9));
+        Assert.That(abstained.Probabilities.Keys, Is.EquivalentTo(new[] { "alpha", "beta", "none" }));
     }
 
     [Test]

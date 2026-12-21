@@ -11,8 +11,8 @@ namespace Nivara.AI;
 /// Whether the reported probabilities come from a temperature calibration transform that was fitted
 /// and applied to the head. This is not an ECE/bootstrap/report-backed certification.
 /// </param>
-/// <param name="NoneProbability">Probability mass assigned to an explicit none/no-match option, when applicable.</param>
-/// <param name="Abstained">Whether the engine abstained from selecting a concrete option (explicit none outcome or confidence below the configured threshold).</param>
+/// <param name="NoneProbability">Probability mass assigned to the modeled none/no-match outcome, when applicable.</param>
+/// <param name="Abstained">Whether the engine abstained from selecting a concrete option (none/no-match outcome or confidence below the configured threshold).</param>
 /// <param name="Confidence">Confidence of the selected answer (max probability over requested candidates), or 0 for refusals.</param>
 /// <param name="Source">Decision source: <c>head</c> (any configured <see cref="IVdmChoiceHead"/> implementation) or <c>nearest_outcome</c>.</param>
 public sealed record VdmDecisionMetadata(

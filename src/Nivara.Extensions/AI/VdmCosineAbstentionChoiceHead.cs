@@ -100,7 +100,15 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
     /// <param name="optionLabels">Labels for each candidate option.</param>
     /// <param name="calibrationTemperature">Optional softmax temperature override. Defaults to <see cref="ChoiceTemperature"/>.</param>
     /// <param name="abstentionThreshold">Optional confidence threshold in [0,1]; below it the decision abstains to <c>none</c>.</param>
-    /// <returns>A choice decision including per-option probabilities and a <c>none</c> probability.</returns>
+    /// <returns>
+    /// A choice decision including per-option probabilities and an implicit <c>none</c> probability.
+    /// <c>Confidence</c> is the top overall probability (winner mass) and is not rewritten when abstention triggers;
+    /// <c>Choice</c> becomes <c>none</c> when none wins or the threshold triggers; <c>Abstained</c> reports either case.
+    /// </returns>
+    /// <remarks>
+    /// This head is heuristic/uncalibrated (<see cref="VdmChoiceDecision.Calibrated"/> is always <c>false</c>) and has no
+    /// calibration-fitting helper. <paramref name="calibrationTemperature"/> is a per-call softmax temperature override, not a fitted calibration.
+    /// </remarks>
     public VdmChoiceDecision Score(
         ReadOnlyMemory<float> state,
         ReadOnlyMemory<float> question,
@@ -196,7 +204,9 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
         bool belowThreshold = abstentionThreshold.HasValue && bestOptionProbability < abstentionThreshold.Value;
         bool abstained = noneWins || belowThreshold;
         string choice = abstained ? NoneLabel : bestOption;
-        double confidence = abstained ? noneProbability : bestOptionProbability;
+        // Confidence is the top overall probability (winner mass) and is never rewritten on abstention.
+        // This matches linear/reference semantics: threshold abstention changes the answer, not confidence.
+        double confidence = Math.Max(bestOptionProbability, noneProbability);
 
         return new VdmChoiceDecision(
             Choice: choice,
