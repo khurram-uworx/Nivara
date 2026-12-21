@@ -114,6 +114,20 @@ The library exposes explicit knobs; this sample shows the possibilities. Pick th
 - **Profitability is data/device dependent.** GPU transfer + launch overhead can outweigh small workloads; use `--benchmark` to compare. The sample keeps Silk selection explicit (user decides).
 - **BLAS is separate from Silk.** `--blas` is a CPU-native GEMM/GEMV knob for the `streamix` AutoDiff path; it does not enable Silk analytics kernels.
 
+### Measured example (local OpenCL device, Scenario A, `--quick`)
+
+Captured 2026-12-22 on a local OpenCL-capable machine using `samples/data/incident-lab` (6,666,665-row incident window). Device-specific; not a universal claim.
+
+| Analysis | CPU (ms) | Silk (ms) | Notes |
+|---|---:|---:|---|
+| Degradation Ordering | 25707.0 | 24488.1 | Silk uses `SilkAnalytics.RollingMean` (F32). |
+| Deployment Correlation | 30304.2 | N/A | No Silk kernel (CPU-only). |
+| Saturation Ordering | 155.5 | 284.7 | Silk uses `RollingMax` per-service composition; small workload, transfer/launch overhead visible. |
+| Regional Partitioning | 33583.9 | N/A | No Silk kernel (CPU-only). |
+| Grouped Aggregation | 16140.4 | 15665.5 | Silk `GroupedHashReduce`; decision `forced (--gpu-force) cpu=40.2ms silk=134.2ms transfer=79999980 bytes`. |
+| Grouped MultiStat (Silk demo) | — | 14501.2 | Silk `GroupedMultiStatReduce` (richer stats). |
+| Typed LINQ Grouped Agg | 30631.3 | N/A | No direct Silk kernel (CPU-only). |
+
 ## What it exercises
 
 - **Typed expression execution** — `Filter`/`Select`/`Sort` via `ColumnExpressions.Col`/`Lit`, fused into kernel passes by the ADR-004 expression engine.

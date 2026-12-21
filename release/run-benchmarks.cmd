@@ -17,7 +17,7 @@ REM                               only when the environment cannot satisfy a leg
 REM                               reason in the release PR/notes.
 REM
 REM Legs:
-REM   core, incident, incident-1m-nivara, incident-1m-polars,
+REM   core, incident, incident-silk, incident-1m-nivara, incident-1m-polars,
 REM   inference-cpu, inference-silk, inference-blas, pytorch-refs, finetuning, embeddinggemma2
 REM
 REM Contract:
@@ -160,6 +160,7 @@ echo Summary: %SUMMARY%
 
 call :maybe_run_leg core required
 call :maybe_run_leg incident required
+call :maybe_run_leg incident-silk applicable
 call :maybe_run_leg incident-1m-nivara applicable
 call :maybe_run_leg incident-1m-polars applicable
 call :maybe_run_leg inference-cpu required
@@ -203,7 +204,7 @@ exit /b 1
 :usage
 echo Usage: %SCRIPT_NAME% ^<version^> [--profile full^|smoke^|inference^|heavy] [--only-missing] [--legs a,b,c] [--skip a,b,c] [--allow-missing a,b,c] 1>&2
 echo Profiles: full=all smoke=core,incident inference=cpu/silk/blas/embeddinggemma2/pytorch-refs heavy=1M-incident,finetuning 1>&2
-echo Legs: core incident incident-1m-nivara incident-1m-polars inference-cpu inference-silk inference-blas pytorch-refs finetuning embeddinggemma2 1>&2
+echo Legs: core incident incident-silk incident-1m-nivara incident-1m-polars inference-cpu inference-silk inference-blas pytorch-refs finetuning embeddinggemma2 1>&2
 exit /b 2
 
 REM ---------------------------------------------------------------------------
@@ -318,6 +319,7 @@ exit /b 0
 REM Remove owned artefacts before a selected rerun so partial/stale files are not treated as complete.
 if /I "%~1"=="core" call :del_if_exist "%OUT%\core.txt" "%OUT%\nivara-perf.json"
 if /I "%~1"=="incident" call :del_if_exist "%OUT%\nivaraincident.txt"
+if /I "%~1"=="incident-silk" call :del_if_exist "%OUT%\nivaraincident-silk.txt"
 if /I "%~1"=="incident-1m-nivara" call :del_if_exist "%OUT%\nivaraincident-1m-nivara.txt"
 if /I "%~1"=="incident-1m-polars" call :del_if_exist "%OUT%\nivaraincident-1m-polars.txt"
 if /I "%~1"=="inference-cpu" call :del_if_exist "%OUT%\nivarainference-cpu.txt"
@@ -342,6 +344,7 @@ REM ---------------------------------------------------------------------------
 set "LEG_ARTIFACTS_COMPLETE=0"
 if /I "%~1"=="core" call :all_exist_nonempty "%OUT%\core.txt" "%OUT%\nivara-perf.json"
 if /I "%~1"=="incident" call :all_exist_nonempty "%OUT%\nivaraincident.txt"
+if /I "%~1"=="incident-silk" call :all_exist_nonempty "%OUT%\nivaraincident-silk.txt"
 if /I "%~1"=="incident-1m-nivara" call :all_exist_nonempty "%OUT%\nivaraincident-1m-nivara.txt"
 if /I "%~1"=="incident-1m-polars" call :all_exist_nonempty "%OUT%\nivaraincident-1m-polars.txt"
 if /I "%~1"=="inference-cpu" call :all_exist_nonempty "%OUT%\nivarainference-cpu.txt"
@@ -396,6 +399,13 @@ exit /b %RC%
 dotnet run --project samples\NivaraIncident -c Release -- analyze --benchmark --dataset samples\data\incident-lab --scenario A > "%OUT%\nivaraincident.txt" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd incident %RC%
+exit /b %RC%
+
+:do_leg_incident-silk
+>> "%SUMMARY%" echo cmd=incident-silk line=dotnet run --project samples\NivaraIncident -c Release -- analyze --benchmark --dataset samples\data\incident-lab --scenario A --silk
+dotnet run --project samples\NivaraIncident -c Release -- analyze --benchmark --dataset samples\data\incident-lab --scenario A --silk > "%OUT%\nivaraincident-silk.txt" 2>&1
+set "RC=%ERRORLEVEL%"
+call :log_cmd incident-silk %RC%
 exit /b %RC%
 
 :do_leg_incident-1m-nivara
