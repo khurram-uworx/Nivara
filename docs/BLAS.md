@@ -6,8 +6,9 @@ Detailed reference for Nivara's opt-in native CPU BLAS path. For the acceleratio
 
 - **Opt-in only:** `Nivara.Extensions.Blas` (`NivaraBlas`).
 - **Default:** managed CPU path (no native BLAS).
-- **No silent fallback:** if no provider is registered or initialization fails, BLAS is not used.
+- **No silent fallback:** if no provider is registered or initialization fails, BLAS is not used (set `BlasOptions.ThrowOnFailure` / pass `throwOnFailure: true` to fail loudly instead).
 - **Scope:** dense float/double GEMM via `IGemmProvider` and single-row GEMV via `IGemvProvider`.
+- **SpaceOps Gram path (#1906):** when a GEMM provider is registered, `SpaceOps` quadratic ops (`KnnOutlierScores`, `MembershipByKnnDistance`, `PopulationShiftRbfMmd`) compute a double Gram matrix (`G = X * X^T` via `MatMul(..., bTransposed: true)`) for pairwise dot products. The default scalar `TensorPrimitives.Dot` path is unchanged when no provider is registered; `KnnOutlierScores` keeps the existing `n <= 4096` matrix threshold (on-the-fly above it). Double precision is preserved; BLAS accumulation order differs, so results may differ within floating-point tolerance from the scalar path (parity tests assert a stated bound).
 
 ## Why OpenBLAS (and why MKL is not shipped)
 
@@ -24,7 +25,7 @@ OpenBLAS was chosen as the lean native candidate (single `libopenblas.dll`, CBLA
 | API | Purpose |
 |---|---|
 | `NivaraBlas.UseBlas(...)` | Register OpenBLAS providers process-wide (auto-discovery, explicit DLL path, or `BlasOptions`). Returns `bool`. |
-| `NivaraBlas.UseBlas(Action<BlasOptions>)` | Same with options (`DllPath`, `ThreadCount`, `OpenBlasThreads`). |
+| `NivaraBlas.UseBlas(Action<BlasOptions>)` | Same with options (`DllPath`, `ThreadCount`, `OpenBlasThreads`, `ThrowOnFailure`). |
 | `NivaraBlas.EnterBlas(...)` | Scoped registration (`IDisposable` restores previous registration and OpenBLAS thread count). Returns `null` on failure. |
 | `NivaraBlas.UseManaged()` | Unregister providers and restore saved OpenBLAS thread count. |
 | `NivaraBlas.LastDiagnostic` | Last registration/initialization message. |
