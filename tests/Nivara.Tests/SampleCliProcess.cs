@@ -52,21 +52,24 @@ internal static class SampleCliProcess
     }
 
     public static SampleCliResult Run(string dllPath, string workingDirectory, int timeoutMs, params string[] args)
+        => RunProcess("dotnet", [dllPath, .. args], workingDirectory, timeoutMs);
+
+    public static SampleCliResult RunProcess(string fileName, string[] args, string? workingDirectory, int timeoutMs)
     {
-        var startInfo = new ProcessStartInfo("dotnet")
+        var startInfo = new ProcessStartInfo(fileName)
         {
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            WorkingDirectory = workingDirectory,
         };
-        startInfo.ArgumentList.Add(dllPath);
+        if (workingDirectory is not null)
+            startInfo.WorkingDirectory = workingDirectory;
         foreach (string arg in args)
             startInfo.ArgumentList.Add(arg);
 
         var stopwatch = Stopwatch.StartNew();
         using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Failed to start 'dotnet'.");
+            ?? throw new InvalidOperationException($"Failed to start '{fileName}'.");
 
         Task<string> stdout = process.StandardOutput.ReadToEndAsync();
         Task<string> stderr = process.StandardError.ReadToEndAsync();
