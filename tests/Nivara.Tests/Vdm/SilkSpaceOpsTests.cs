@@ -48,12 +48,12 @@ public sealed class SilkSpaceOpsTests
     {
         using var runtime = CreateRuntimeOrIgnore();
         var vectors = MakeVectors(rows: 64, dimension: 16, seed: 7);
-        IReadOnlyList<double> cpu = SpaceOps.KnnOutlierScores(vectors, k: 5);
-        IReadOnlyList<double> gpu = SilkSpaceOps.KnnOutlierScores(runtime, vectors, k: 5);
+        var cpu = SpaceOps.KnnOutlierScores(vectors, k: 5);
+        var gpu = SilkSpaceOps.KnnOutlierScores(runtime, vectors, k: 5);
 
-        Assert.That(gpu.Count, Is.EqualTo(cpu.Count));
-        for (int i = 0; i < cpu.Count; i++)
-            AssertClose(gpu[i], cpu[i], 1e-3, 1e-3, $"row {i}");
+        Assert.That(gpu.Scores.Count, Is.EqualTo(cpu.Scores.Count));
+        for (int i = 0; i < cpu.Scores.Count; i++)
+            AssertClose(gpu.Scores[i], cpu.Scores[i], 1e-3, 1e-3, $"row {i}");
     }
 
     [Test]
@@ -64,12 +64,12 @@ public sealed class SilkSpaceOpsTests
         const int rows = 64;
         const int dimension = 16;
         float[] flat = MakeFlat(rows, dimension, seed: 11);
-        IReadOnlyList<double> cpu = SpaceOps.KnnOutlierScores(flat, rows, dimension, k: 3);
-        IReadOnlyList<double> gpu = SilkSpaceOps.KnnOutlierScores(runtime, flat, rows, dimension, k: 3);
+        var cpu = SpaceOps.KnnOutlierScores(flat, rows, dimension, k: 3);
+        var gpu = SilkSpaceOps.KnnOutlierScores(runtime, flat, rows, dimension, k: 3);
 
-        Assert.That(gpu.Count, Is.EqualTo(cpu.Count));
-        for (int i = 0; i < cpu.Count; i++)
-            AssertClose(gpu[i], cpu[i], 1e-3, 1e-3, $"row {i}");
+        Assert.That(gpu.Scores.Count, Is.EqualTo(cpu.Scores.Count));
+        for (int i = 0; i < cpu.Scores.Count; i++)
+            AssertClose(gpu.Scores[i], cpu.Scores[i], 1e-3, 1e-3, $"row {i}");
     }
 
     [Test]
@@ -80,12 +80,12 @@ public sealed class SilkSpaceOpsTests
         const int rows = 4100; // exercises n>4096 path (no CPU fallback)
         const int dimension = 4;
         float[] flat = MakeFlat(rows, dimension, seed: 13);
-        IReadOnlyList<double> cpu = SpaceOps.KnnOutlierScores(flat, rows, dimension, k: 5);
-        IReadOnlyList<double> gpu = SilkSpaceOps.KnnOutlierScores(runtime, flat, rows, dimension, k: 5);
+        var cpu = SpaceOps.KnnOutlierScores(flat, rows, dimension, k: 5);
+        var gpu = SilkSpaceOps.KnnOutlierScores(runtime, flat, rows, dimension, k: 5);
 
-        Assert.That(gpu.Count, Is.EqualTo(cpu.Count));
-        for (int i = 0; i < cpu.Count; i++)
-            AssertClose(gpu[i], cpu[i], 1e-3, 1e-3, $"row {i}");
+        Assert.That(gpu.Scores.Count, Is.EqualTo(cpu.Scores.Count));
+        for (int i = 0; i < cpu.Scores.Count; i++)
+            AssertClose(gpu.Scores[i], cpu.Scores[i], 1e-3, 1e-3, $"row {i}");
     }
 
     [Test]

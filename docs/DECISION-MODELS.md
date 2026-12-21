@@ -108,7 +108,7 @@ var response = await client.GetDecisionAsync(new DecisionRequest([
 
 `SpaceOps` (`Nivara.AI`) is the lower-level geometric layer beneath the two modes above. It answers vector-space questions directly over caller-supplied vectors/matrices — no MEVD collection, no MEAI generator, no trained head, and no training loop. Every result is explicitly geometric, **not a posterior**.
 
-These primitives complement `OutcomeStore.DecideNearestOutcomeAsync`: the store retrieves and reduces evidence, while `SpaceOps` answers geometric questions over vectors the caller already has. See [SPACEOPS.md](SPACEOPS.md) for the full primitive list, frame-native overloads, agent-tool (`Nivara.Samples.SpaceOpsAIFunctions`) registration/invocation example, and semantics/cost caveats (including **p-value is not P(shifted)** for population shift).
+These primitives complement `OutcomeStore.DecideNearestOutcomeAsync`: the store retrieves and reduces evidence, while `SpaceOps` answers geometric questions over vectors the caller already has. See [SPACEOPS.md](SPACEOPS.md) for the full primitive list, frame-native overloads, agent-tool (`Nivara.AI.SpaceOpsAIFunctions`, shipped in `Nivara.Extensions`) registration/invocation example, and semantics/cost caveats (including **p-value is not P(shifted)** for population shift).
 ### Ranking, epsilon-greedy propensities, and outcome logging
 
 Nearest-outcome decisions can optionally record a sampled epsilon-greedy action (issue #1893, extending the action metadata from #1896) while keeping the best-supported evidence answer:

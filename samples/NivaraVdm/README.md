@@ -101,7 +101,7 @@ var shift = SpaceOps.PopulationShiftRbfMmd(accountVectors, billingVectors, permu
 
 ### MEAI agent tools
 
-`Nivara.Samples.SpaceOpsAIFunctions` wraps the six operations as MEAI `AIFunction`s (`spaceNearestReference`, `spaceMembershipByKnnDistance`, `spacePopulationShiftRbfMmd`, `spaceCompareChoiceLogits`, `spaceKnnOutlierScores`, `spaceLeaveOneOutCentroidDistances`). Inputs are JSON-friendly flat arrays (`float[]`/`double[]`), labels/options are `string[]`, and results are the existing `Nivara.AI` result records (serialized camelCase) or, for the outlier/centroid tools, a result record with per-input-row `scores`/`distances` and an in-band `semantics` caveat (not a posterior, squared Euclidean). Descriptions repeat **not a posterior** and, for population shift, **p-value is not P(shifted)**; outlier scores state that larger means more isolated and leave-one-out centroid distances state the centroid-of-others distance (both squared Euclidean). Generated schemas advertise canonical `distance` values (`cosine`, `dotProduct`, `squaredEuclidean`; `dot`/`dot_product`/`squared_euclidean` aliases remain accepted at invocation for backward compatibility) and encode row-major shape/bounds constraints (positive dimensions/row counts, array minimum lengths, and parameter ranges). Malformed or invalid inputs throw clear errors rather than returning partial results. Register the tools with any `IChatClient` and invoke them through MEAI:
+`Nivara.AI.SpaceOpsAIFunctions` wraps the six operations as MEAI `AIFunction`s (`spaceNearestReference`, `spaceMembershipByKnnDistance`, `spacePopulationShiftRbfMmd`, `spaceCompareChoiceLogits`, `spaceKnnOutlierScores`, `spaceLeaveOneOutCentroidDistances`). Inputs are JSON-friendly flat arrays (`float[]`/`double[]`), labels/options are `string[]`, and results are the existing `Nivara.AI` result records (serialized camelCase) or, for the outlier/centroid tools, a result record with per-input-row `scores`/`distances` and an in-band `semantics` caveat (not a posterior, squared Euclidean). Descriptions repeat **not a posterior** and, for population shift, **p-value is not P(shifted)**; outlier scores state that larger means more isolated and leave-one-out centroid distances state the centroid-of-others distance (both squared Euclidean). Generated schemas advertise canonical `distance` values (`cosine`, `dotProduct`, `squaredEuclidean`; `dot`/`dot_product`/`squared_euclidean` aliases remain accepted at invocation for backward compatibility) and encode row-major shape/bounds constraints (positive dimensions/row counts, array minimum lengths, and parameter ranges). Malformed or invalid inputs throw clear errors rather than returning partial results. Register the tools with any `IChatClient` and invoke them through MEAI:
 
 ```csharp
 var tools = SpaceOpsAIFunctions.CreateAll();
@@ -179,8 +179,7 @@ samples/Nivara.Samples/Vdm/
 
 samples/Nivara.Samples/
 ├── EmbeddingGemma2Embedder.cs # MEAI embedder for EmbeddingGemma-2 (Silk/OpenCL hybrid)
-├── MiniLMEmbedder.cs          # MEAI embedder for MiniLM
-└── SpaceOpsAIFunctions.cs     # MEAI AIFunction wrappers for SpaceOps (flat-array JSON inputs)
+└── MiniLMEmbedder.cs          # MEAI embedder for MiniLM
 
 samples/NivaraVdm/
 ├── Program.cs                # End-to-end demo + /v1/systemone endpoint

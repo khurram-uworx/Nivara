@@ -73,6 +73,12 @@ public class SpaceOpsFrameTests
             Assert.That(actual[i], Is.EqualTo(expected[i]), $"index {i}");
     }
 
+    static void AssertDoublesMatch(KnnOutlierScoresResult actual, KnnOutlierScoresResult expected) =>
+        AssertDoublesMatch(actual.Scores, expected.Scores);
+
+    static void AssertDoublesMatch(LeaveOneOutCentroidDistancesResult actual, LeaveOneOutCentroidDistancesResult expected) =>
+        AssertDoublesMatch(actual.Distances, expected.Distances);
+
     static void AssertMembershipMatches(MembershipResult actual, MembershipResult expected)
     {
         Assert.That(actual.IsMember, Is.EqualTo(expected.IsMember));
@@ -99,7 +105,7 @@ public class SpaceOpsFrameTests
         Assert.That(actual.Permutations, Is.EqualTo(expected.Permutations));
         Assert.That(actual.Bandwidth, Is.EqualTo(expected.Bandwidth));
         Assert.That(actual.Alpha, Is.EqualTo(expected.Alpha));
-        Assert.That(actual.Test, Is.EqualTo(expected.Test));
+        Assert.That(actual.Semantics, Is.EqualTo(expected.Semantics));
     }
 
     // ── Flat row-major overloads ───────────────────────────────────
@@ -113,7 +119,7 @@ public class SpaceOpsFrameTests
         var actual = SpaceOps.LeaveOneOutCentroidDistances(Flatten(vectors), 4, 2);
 
         AssertDoublesMatch(actual, expected);
-        Assert.That(actual[0], Is.EqualTo(8d / 9d));
+        Assert.That(actual.Distances[0], Is.EqualTo(8d / 9d));
     }
 
     [Test]
@@ -515,7 +521,7 @@ public class SpaceOpsFrameTests
 
         AssertDoublesMatch(zeroFill, expectedZero);
         Assert.That(calls, Is.EqualTo(new[] { (1, 2) }));
-        Assert.That(otherFill[1], Is.Not.EqualTo(zeroFill[1]));
+        Assert.That(otherFill.Scores[1], Is.Not.EqualTo(zeroFill.Scores[1]));
     }
 
     [Test]
@@ -606,7 +612,7 @@ public class SpaceOpsFrameTests
 
         AssertDoublesMatch(zeroFill, expectedZero);
         Assert.That(calls, Is.EqualTo(new[] { (1, 2) }));
-        Assert.That(otherFill[1], Is.Not.EqualTo(zeroFill[1]));
+        Assert.That(otherFill.Distances[1], Is.Not.EqualTo(zeroFill.Distances[1]));
     }
 
     [Test]
@@ -922,7 +928,7 @@ public class SpaceOpsFrameTests
 
         Assert.That(result.ColumnNames, Is.EqualTo(new[] { "Row", "OutlierScore" }));
         Assert.That(result.GetColumn<int>("Row").ToArray(), Is.EqualTo(new[] { 0, 1, 2, 3 }));
-        AssertDoublesMatch(result.GetColumn<double>("OutlierScore").ToArray(), expected);
+        AssertDoublesMatch(result.GetColumn<double>("OutlierScore").ToArray(), expected.Scores);
 
         using var custom = frame.KnnOutlierScoresFrame(
             k: 1,
@@ -979,7 +985,7 @@ public class SpaceOpsFrameTests
 
         Assert.That(result.ColumnNames, Is.EqualTo(new[] { "Row", "CentroidDistance" }));
         Assert.That(result.GetColumn<int>("Row").ToArray(), Is.EqualTo(new[] { 0, 1, 2, 3 }));
-        AssertDoublesMatch(result.GetColumn<double>("CentroidDistance").ToArray(), expected);
+        AssertDoublesMatch(result.GetColumn<double>("CentroidDistance").ToArray(), expected.Distances);
 
         using var custom = frame.LeaveOneOutCentroidDistancesFrame(
             scoreColumnName: "Score",
@@ -1090,7 +1096,7 @@ public class SpaceOpsFrameTests
 
         Assert.That(
             result.ColumnNames,
-            Is.EqualTo(new[] { "Shifted", "PValue", "EffectSize", "Permutations", "Bandwidth", "Alpha", "Test" }));
+            Is.EqualTo(new[] { "Shifted", "PValue", "EffectSize", "Permutations", "Bandwidth", "Alpha", "Semantics" }));
         Assert.That(result.RowCount, Is.EqualTo(1));
         Assert.That(result.GetColumn<bool>("Shifted")[0], Is.EqualTo(expected.Shifted));
         Assert.That(result.GetColumn<double>("PValue")[0], Is.EqualTo(expected.PValue));
@@ -1098,6 +1104,6 @@ public class SpaceOpsFrameTests
         Assert.That(result.GetColumn<int>("Permutations")[0], Is.EqualTo(expected.Permutations));
         Assert.That(result.GetColumn<double>("Bandwidth")[0], Is.EqualTo(expected.Bandwidth));
         Assert.That(result.GetColumn<double>("Alpha")[0], Is.EqualTo(expected.Alpha));
-        Assert.That(result.GetColumn<string>("Test")[0], Is.EqualTo(expected.Test));
+        Assert.That(result.GetColumn<string>("Semantics")[0], Is.EqualTo(expected.Semantics));
     }
 }

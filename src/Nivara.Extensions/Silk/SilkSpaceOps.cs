@@ -115,7 +115,7 @@ public static class SilkSpaceOps
     /// Computes each row's squared Euclidean distance to its k-th nearest other row using a
     /// GPU-computed Gram matrix (float32) and CPU k-th selection. Geometric; not a posterior.
     /// </summary>
-    public static IReadOnlyList<double> KnnOutlierScores(
+    public static Nivara.AI.KnnOutlierScoresResult KnnOutlierScores(
         SilkRuntime runtime,
         IReadOnlyList<ReadOnlyMemory<float>> vectors,
         int k = 5,
@@ -141,7 +141,7 @@ public static class SilkSpaceOps
     /// row-major matrix using a GPU-computed Gram matrix (float32) and CPU k-th selection.
     /// Geometric; not a posterior.
     /// </summary>
-    public static IReadOnlyList<double> KnnOutlierScores(
+    public static Nivara.AI.KnnOutlierScoresResult KnnOutlierScores(
         SilkRuntime runtime,
         ReadOnlySpan<float> rowMajorVectors,
         int rowCount,
@@ -161,7 +161,7 @@ public static class SilkSpaceOps
     }
 
     /// <summary>Frame overload: computes k-NN outlier scores from a float[] embedding column on GPU.</summary>
-    public static IReadOnlyList<double> KnnOutlierScores(
+    public static Nivara.AI.KnnOutlierScoresResult KnnOutlierScores(
         SilkRuntime runtime,
         NivaraFrame frame,
         string embeddingColumnName = "Embedding",
@@ -177,7 +177,7 @@ public static class SilkSpaceOps
         return KnnOutlierScoresCore(runtime, rowMajor, rowCount, dimension, k, cancellationToken);
     }
 
-    static IReadOnlyList<double> KnnOutlierScoresCore(
+    static Nivara.AI.KnnOutlierScoresResult KnnOutlierScoresCore(
         SilkRuntime runtime,
         float[] rowMajor,
         int n,
@@ -190,7 +190,7 @@ public static class SilkSpaceOps
         var result = new double[n];
         for (int i = 0; i < n; i++)
             result[i] = values[i];
-        return result;
+        return new Nivara.AI.KnnOutlierScoresResult(result);
     }
 
     /// <summary>

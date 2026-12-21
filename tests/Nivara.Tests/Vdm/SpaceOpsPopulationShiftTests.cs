@@ -20,7 +20,7 @@ public class SpaceOpsPopulationShiftTests
         Assert.That(result.Permutations, Is.EqualTo(19));
         Assert.That(result.Bandwidth, Is.EqualTo(1d));
         Assert.That(result.Alpha, Is.EqualTo(0.05));
-        Assert.That(result.Test, Does.Contain("p-value is not P(shifted)"));
+        Assert.That(result.Semantics, Does.Contain("p-value is not P(shifted)"));
     }
 
     [Test]

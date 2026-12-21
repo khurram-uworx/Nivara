@@ -17,8 +17,8 @@ public static partial class SpaceOps
     /// <param name="vectors">At least two finite, non-empty vectors of equal dimension.</param>
     /// <param name="k">Neighbour rank; must satisfy 1 &lt;= k &lt; row count.</param>
     /// <param name="cancellationToken">Cancels the quadratic computation.</param>
-    /// <returns>One squared k-th-nearest-neighbour distance per row.</returns>
-    public static IReadOnlyList<double> KnnOutlierScores(
+    /// <returns>The per-row outlier scores and non-posterior semantics.</returns>
+    public static KnnOutlierScoresResult KnnOutlierScores(
         IReadOnlyList<ReadOnlyMemory<float>> vectors,
         int k = 5,
         CancellationToken cancellationToken = default)
@@ -51,8 +51,8 @@ public static partial class SpaceOps
     /// <param name="dimension">Vector dimension; must be positive.</param>
     /// <param name="k">Neighbour rank; must satisfy 1 &lt;= k &lt; row count.</param>
     /// <param name="cancellationToken">Cancels the quadratic computation.</param>
-    /// <returns>One squared k-th-nearest-neighbour distance per row.</returns>
-    public static IReadOnlyList<double> KnnOutlierScores(
+    /// <returns>The per-row outlier scores and non-posterior semantics.</returns>
+    public static KnnOutlierScoresResult KnnOutlierScores(
         ReadOnlySpan<float> rowMajorVectors,
         int rowCount,
         int dimension,
@@ -159,7 +159,7 @@ public static partial class SpaceOps
         return MembershipByKnnDistanceCore(candidate, memberData, memberCount, dimension, effectiveK, quantile, cancellationToken);
     }
 
-    static IReadOnlyList<double> KnnOutlierScoresCore(
+    static KnnOutlierScoresResult KnnOutlierScoresCore(
         ReadOnlySpan<double> rows,
         int n,
         int dimension,
@@ -223,7 +223,7 @@ public static partial class SpaceOps
             ArrayPool<double>.Shared.Return(heap);
         }
 
-        return result;
+        return new KnnOutlierScoresResult(result);
     }
 
     static MembershipResult MembershipByKnnDistanceCore(

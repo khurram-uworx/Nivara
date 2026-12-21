@@ -116,9 +116,6 @@ static Nivara.Silk.NivaraGptConfig.operator !=(Nivara.Silk.NivaraGptConfig? left
 static Nivara.Silk.NivaraGptConfig.operator ==(Nivara.Silk.NivaraGptConfig? left, Nivara.Silk.NivaraGptConfig? right) -> bool
 static Nivara.Silk.SilkNivaraGptSession.Open(Nivara.Silk.NivaraGptConfig! config, System.Collections.Generic.Dictionary<string!, (float[]! Data, int[]! Shape)>! weights) -> Nivara.Silk.SilkNivaraGptSession!
 static Nivara.Silk.SilkSpaceOps.Gram(Nivara.Silk.SilkRuntime! runtime, System.ReadOnlySpan<float> rowMajor, int rowCount, int dimension) -> float[]!
-static Nivara.Silk.SilkSpaceOps.KnnOutlierScores(Nivara.Silk.SilkRuntime! runtime, Nivara.NivaraFrame! frame, string! embeddingColumnName = "Embedding", int k = 5, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IReadOnlyList<double>!
-static Nivara.Silk.SilkSpaceOps.KnnOutlierScores(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! vectors, int k = 5, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IReadOnlyList<double>!
-static Nivara.Silk.SilkSpaceOps.KnnOutlierScores(Nivara.Silk.SilkRuntime! runtime, System.ReadOnlySpan<float> rowMajorVectors, int rowCount, int dimension, int k = 5, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IReadOnlyList<double>!
 static Nivara.Silk.SilkSpaceOps.MembershipByKnnDistance(Nivara.Silk.SilkRuntime! runtime, Nivara.NivaraFrame! frame, string! embeddingColumnName, System.ReadOnlySpan<float> candidate, int k = 0, double quantile = 0.95, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.MembershipResult!
 static Nivara.Silk.SilkSpaceOps.MembershipByKnnDistance(Nivara.Silk.SilkRuntime! runtime, System.ReadOnlySpan<float> candidate, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! members, int k = 0, double quantile = 0.95, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.MembershipResult!
 static Nivara.Silk.SilkSpaceOps.MembershipByKnnDistance(Nivara.Silk.SilkRuntime! runtime, System.ReadOnlySpan<float> candidate, System.ReadOnlySpan<float> rowMajorMembers, int memberCount, int dimension, int k = 0, double quantile = 0.95, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.MembershipResult!
@@ -128,6 +125,20 @@ static Nivara.Silk.SilkSpaceOps.PopulationShiftRbfMmd(Nivara.Silk.SilkRuntime! r
 static Nivara.Silk.SilkSpaceOps.PopulationShiftRbfMmd(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! a, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! b, double bandwidth = 1, int permutations = 199, int seed = 42, double alpha = 0.05, Nivara.AI.PopulationShiftLimits? limits = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.PopulationShiftResult!
 static Nivara.Silk.SilkSpaceOps.PopulationShiftRbfMmd(Nivara.Silk.SilkRuntime! runtime, System.ReadOnlySpan<float> rowMajorA, int rowCountA, System.ReadOnlySpan<float> rowMajorB, int rowCountB, int dimension, double bandwidth = 1, int permutations = 199, int seed = 42, double alpha = 0.05, Nivara.AI.PopulationShiftLimits? limits = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.PopulationShiftResult!
 static Nivara.Silk.SilkSpaceOps.RbfKernelFromGram(System.ReadOnlySpan<float> gram, int rowCount, double bandwidth) -> float[]!
+const Nivara.AI.SpaceOpsAIFunctions.CompareChoiceLogitsToolName = "spaceCompareChoiceLogits" -> string!
+const Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresToolName = "spaceKnnOutlierScores" -> string!
+const Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesToolName = "spaceLeaveOneOutCentroidDistances" -> string!
+const Nivara.AI.SpaceOpsAIFunctions.MembershipToolName = "spaceMembershipByKnnDistance" -> string!
+const Nivara.AI.SpaceOpsAIFunctions.NearestReferenceToolName = "spaceNearestReference" -> string!
+const Nivara.AI.SpaceOpsAIFunctions.PopulationShiftToolName = "spacePopulationShiftRbfMmd" -> string!
+Nivara.AI.SpaceOpsAIFunctions
+static Nivara.AI.SpaceOpsAIFunctions.CreateAll(Nivara.Silk.SilkRuntime? runtime = null) -> System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.AIFunction!>!
+static Nivara.AI.SpaceOpsAIFunctions.CreateCompareChoiceLogitsTool() -> Microsoft.Extensions.AI.AIFunction!
+static Nivara.AI.SpaceOpsAIFunctions.CreateKnnOutlierScoresTool(Nivara.Silk.SilkRuntime? runtime = null) -> Microsoft.Extensions.AI.AIFunction!
+static Nivara.AI.SpaceOpsAIFunctions.CreateLeaveOneOutCentroidDistancesTool() -> Microsoft.Extensions.AI.AIFunction!
+static Nivara.AI.SpaceOpsAIFunctions.CreateMembershipTool(Nivara.Silk.SilkRuntime? runtime = null) -> Microsoft.Extensions.AI.AIFunction!
+static Nivara.AI.SpaceOpsAIFunctions.CreateNearestReferenceTool() -> Microsoft.Extensions.AI.AIFunction!
+static Nivara.AI.SpaceOpsAIFunctions.CreatePopulationShiftTool(Nivara.Silk.SilkRuntime? runtime = null) -> Microsoft.Extensions.AI.AIFunction!
 Nivara.AI.VdmCosineAbstentionChoiceHead.CalibrateTemperature(System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmCosineCalibrationExample!>! examples, bool apply = true) -> Nivara.AI.VdmTemperatureCalibration!
 Nivara.AI.VdmCosineAbstentionChoiceHead.IsCalibrated.get -> bool
 Nivara.AI.VdmCosineCalibrationExample
@@ -152,3 +163,80 @@ static Nivara.AI.VdmCosineCalibrationExample.operator !=(Nivara.AI.VdmCosineCali
 static Nivara.AI.VdmCosineCalibrationExample.operator ==(Nivara.AI.VdmCosineCalibrationExample? left, Nivara.AI.VdmCosineCalibrationExample? right) -> bool
 Nivara.AI.VdmLinearChoiceHead.ThresholdAbstentionChoice.get -> string?
 Nivara.AI.VdmLinearChoiceHead.ThresholdAbstentionChoice.init -> void
+Nivara.AI.KnnOutlierScoresResult
+Nivara.AI.KnnOutlierScoresResult.<Clone>$() -> Nivara.AI.KnnOutlierScoresResult!
+Nivara.AI.KnnOutlierScoresResult.Deconstruct(out System.Collections.Generic.IReadOnlyList<double>! Scores, out string! Semantics) -> void
+Nivara.AI.KnnOutlierScoresResult.Equals(Nivara.AI.KnnOutlierScoresResult? other) -> bool
+Nivara.AI.KnnOutlierScoresResult.KnnOutlierScoresResult(System.Collections.Generic.IReadOnlyList<double>! Scores, string! Semantics = "Geometric k-NN outlier scores (squared Euclidean distance to k-th nearest other row); larger means more isolated; not a posterior.") -> void
+Nivara.AI.KnnOutlierScoresResult.Scores.get -> System.Collections.Generic.IReadOnlyList<double>!
+Nivara.AI.KnnOutlierScoresResult.Scores.init -> void
+Nivara.AI.KnnOutlierScoresResult.Semantics.get -> string!
+Nivara.AI.KnnOutlierScoresResult.Semantics.init -> void
+Nivara.AI.LeaveOneOutCentroidDistancesResult
+Nivara.AI.LeaveOneOutCentroidDistancesResult.<Clone>$() -> Nivara.AI.LeaveOneOutCentroidDistancesResult!
+Nivara.AI.LeaveOneOutCentroidDistancesResult.Deconstruct(out System.Collections.Generic.IReadOnlyList<double>! Distances, out string! Semantics) -> void
+Nivara.AI.LeaveOneOutCentroidDistancesResult.Distances.get -> System.Collections.Generic.IReadOnlyList<double>!
+Nivara.AI.LeaveOneOutCentroidDistancesResult.Distances.init -> void
+Nivara.AI.LeaveOneOutCentroidDistancesResult.Equals(Nivara.AI.LeaveOneOutCentroidDistancesResult? other) -> bool
+Nivara.AI.LeaveOneOutCentroidDistancesResult.LeaveOneOutCentroidDistancesResult(System.Collections.Generic.IReadOnlyList<double>! Distances, string! Semantics = "Geometric leave-one-out centroid distances (squared Euclidean distance to the centroid of the other rows); not a posterior.") -> void
+Nivara.AI.LeaveOneOutCentroidDistancesResult.Semantics.get -> string!
+Nivara.AI.LeaveOneOutCentroidDistancesResult.Semantics.init -> void
+override Nivara.AI.KnnOutlierScoresResult.Equals(object? obj) -> bool
+override Nivara.AI.KnnOutlierScoresResult.GetHashCode() -> int
+override Nivara.AI.KnnOutlierScoresResult.ToString() -> string!
+override Nivara.AI.LeaveOneOutCentroidDistancesResult.Equals(object? obj) -> bool
+override Nivara.AI.LeaveOneOutCentroidDistancesResult.GetHashCode() -> int
+override Nivara.AI.LeaveOneOutCentroidDistancesResult.ToString() -> string!
+static Nivara.AI.KnnOutlierScoresResult.operator !=(Nivara.AI.KnnOutlierScoresResult? left, Nivara.AI.KnnOutlierScoresResult? right) -> bool
+static Nivara.AI.KnnOutlierScoresResult.operator ==(Nivara.AI.KnnOutlierScoresResult? left, Nivara.AI.KnnOutlierScoresResult? right) -> bool
+static Nivara.AI.LeaveOneOutCentroidDistancesResult.operator !=(Nivara.AI.LeaveOneOutCentroidDistancesResult? left, Nivara.AI.LeaveOneOutCentroidDistancesResult? right) -> bool
+static Nivara.AI.LeaveOneOutCentroidDistancesResult.operator ==(Nivara.AI.LeaveOneOutCentroidDistancesResult? left, Nivara.AI.LeaveOneOutCentroidDistancesResult? right) -> bool
+static Nivara.AI.SpaceOps.KnnOutlierScores(System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! vectors, int k = 5, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.KnnOutlierScoresResult!
+static Nivara.AI.SpaceOps.KnnOutlierScores(System.ReadOnlySpan<float> rowMajorVectors, int rowCount, int dimension, int k = 5, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.KnnOutlierScoresResult!
+static Nivara.AI.SpaceOps.KnnOutlierScores(this Nivara.NivaraFrame! frame, string! embeddingColumnName = "Embedding", int k = 5, Nivara.AI.NullEmbeddingReplacement? nullReplacement = null, int? dimension = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.KnnOutlierScoresResult!
+static Nivara.AI.SpaceOps.LeaveOneOutCentroidDistances(System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! vectors, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.LeaveOneOutCentroidDistancesResult!
+static Nivara.AI.SpaceOps.LeaveOneOutCentroidDistances(System.ReadOnlySpan<float> rowMajorVectors, int rowCount, int dimension, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.LeaveOneOutCentroidDistancesResult!
+static Nivara.AI.SpaceOps.LeaveOneOutCentroidDistances(this Nivara.NivaraFrame! frame, string! embeddingColumnName = "Embedding", Nivara.AI.NullEmbeddingReplacement? nullReplacement = null, int? dimension = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.LeaveOneOutCentroidDistancesResult!
+static Nivara.Silk.SilkSpaceOps.KnnOutlierScores(Nivara.Silk.SilkRuntime! runtime, Nivara.NivaraFrame! frame, string! embeddingColumnName = "Embedding", int k = 5, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.KnnOutlierScoresResult!
+static Nivara.Silk.SilkSpaceOps.KnnOutlierScores(Nivara.Silk.SilkRuntime! runtime, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! vectors, int k = 5, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.KnnOutlierScoresResult!
+static Nivara.Silk.SilkSpaceOps.KnnOutlierScores(Nivara.Silk.SilkRuntime! runtime, System.ReadOnlySpan<float> rowMajorVectors, int rowCount, int dimension, int k = 5, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.KnnOutlierScoresResult!
+const Nivara.AI.CorpusSpaceOpsAIFunctions.CheckQueryInScopeToolName = "check_query_in_scope" -> string!
+const Nivara.AI.CorpusSpaceOpsAIFunctions.CompareCorpusShiftToolName = "compare_corpus_shift" -> string!
+const Nivara.AI.CorpusSpaceOpsAIFunctions.FindOutlierChunksToolName = "find_outlier_chunks" -> string!
+const Nivara.AI.CorpusSpaceOpsAIFunctions.NearestDocSectionToolName = "nearest_doc_section" -> string!
+static Nivara.AI.CorpusSpaceOpsAIFunctions.CreateAll(Nivara.NivaraFrame! frame, System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.Task<float[]?>!>! embedQuery, string! embeddingColumnName = "Embedding", string? aclGroupFilter = null, int defaultTopN = 5, Nivara.Silk.SilkRuntime? runtime = null, string! chunkIdColumnName = "ChunkId", string! sourceColumnName = "Source", string! titleColumnName = "Title", string! aclGroupColumnName = "AclGroup") -> System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.AIFunction!>!
+static Nivara.AI.CorpusSpaceOpsAIFunctions.CreateCheckQueryInScopeTool(Nivara.NivaraFrame! frame, System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.Task<float[]?>!>! embedQuery, string! embeddingColumnName = "Embedding", Nivara.Silk.SilkRuntime? runtime = null) -> Microsoft.Extensions.AI.AIFunction!
+static Nivara.AI.CorpusSpaceOpsAIFunctions.CreateCompareCorpusShiftTool(Nivara.NivaraFrame! frame, string! embeddingColumnName = "Embedding", string! aclGroupColumnName = "AclGroup", Nivara.Silk.SilkRuntime? runtime = null) -> Microsoft.Extensions.AI.AIFunction!
+static Nivara.AI.CorpusSpaceOpsAIFunctions.CreateFindOutlierChunksTool(Nivara.NivaraFrame! frame, string! embeddingColumnName = "Embedding", int defaultTopN = 5, Nivara.Silk.SilkRuntime? runtime = null, string! chunkIdColumnName = "ChunkId", string! sourceColumnName = "Source", string! titleColumnName = "Title", string! aclGroupColumnName = "AclGroup") -> Microsoft.Extensions.AI.AIFunction!
+static Nivara.AI.CorpusSpaceOpsAIFunctions.CreateNearestDocSectionTool(Nivara.NivaraFrame! frame, System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.Task<float[]?>!>! embedQuery, string! embeddingColumnName = "Embedding", string! aclGroupColumnName = "AclGroup", string! sourceColumnName = "Source") -> Microsoft.Extensions.AI.AIFunction!
+Nivara.AI.CorpusSpaceOpsAIFunctions
+Nivara.AI.PopulationShiftResult.Deconstruct(out bool Shifted, out double PValue, out double EffectSize, out int Permutations, out double Bandwidth, out double Alpha, out string! Semantics) -> void
+Nivara.AI.PopulationShiftResult.PopulationShiftResult(bool Shifted, double PValue, double EffectSize, int Permutations, double Bandwidth, double Alpha, string! Semantics = "permutation-calibrated RBF MMD; p-value is not P(shifted)") -> void
+Nivara.AI.PopulationShiftResult.Semantics.get -> string!
+Nivara.AI.PopulationShiftResult.Semantics.init -> void
+Nivara.AI.CorpusSpaceOpsOptions
+Nivara.AI.CorpusSpaceOpsOptions.<Clone>$() -> Nivara.AI.CorpusSpaceOpsOptions!
+Nivara.AI.CorpusSpaceOpsOptions.AclGroupColumnName.get -> string!
+Nivara.AI.CorpusSpaceOpsOptions.AclGroupColumnName.init -> void
+Nivara.AI.CorpusSpaceOpsOptions.AclGroupFilter.get -> string?
+Nivara.AI.CorpusSpaceOpsOptions.AclGroupFilter.init -> void
+Nivara.AI.CorpusSpaceOpsOptions.ChunkIdColumnName.get -> string!
+Nivara.AI.CorpusSpaceOpsOptions.ChunkIdColumnName.init -> void
+Nivara.AI.CorpusSpaceOpsOptions.CorpusSpaceOpsOptions() -> void
+Nivara.AI.CorpusSpaceOpsOptions.DefaultTopN.get -> int
+Nivara.AI.CorpusSpaceOpsOptions.DefaultTopN.init -> void
+Nivara.AI.CorpusSpaceOpsOptions.EmbeddingColumnName.get -> string!
+Nivara.AI.CorpusSpaceOpsOptions.EmbeddingColumnName.init -> void
+Nivara.AI.CorpusSpaceOpsOptions.Equals(Nivara.AI.CorpusSpaceOpsOptions? other) -> bool
+Nivara.AI.CorpusSpaceOpsOptions.Runtime.get -> Nivara.Silk.SilkRuntime?
+Nivara.AI.CorpusSpaceOpsOptions.Runtime.init -> void
+Nivara.AI.CorpusSpaceOpsOptions.SourceColumnName.get -> string!
+Nivara.AI.CorpusSpaceOpsOptions.SourceColumnName.init -> void
+Nivara.AI.CorpusSpaceOpsOptions.TitleColumnName.get -> string!
+Nivara.AI.CorpusSpaceOpsOptions.TitleColumnName.init -> void
+override Nivara.AI.CorpusSpaceOpsOptions.Equals(object? obj) -> bool
+override Nivara.AI.CorpusSpaceOpsOptions.GetHashCode() -> int
+override Nivara.AI.CorpusSpaceOpsOptions.ToString() -> string!
+static Nivara.AI.CorpusSpaceOpsAIFunctions.CreateAll(Nivara.NivaraFrame! frame, System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.Task<float[]?>!>! embedQuery, Nivara.AI.CorpusSpaceOpsOptions? options) -> System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.AIFunction!>!
+static Nivara.AI.CorpusSpaceOpsOptions.operator !=(Nivara.AI.CorpusSpaceOpsOptions? left, Nivara.AI.CorpusSpaceOpsOptions? right) -> bool
+static Nivara.AI.CorpusSpaceOpsOptions.operator ==(Nivara.AI.CorpusSpaceOpsOptions? left, Nivara.AI.CorpusSpaceOpsOptions? right) -> bool

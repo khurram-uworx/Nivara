@@ -18,10 +18,10 @@ public class SpaceOpsVectorOpsTests
 
         var result = SpaceOps.LeaveOneOutCentroidDistances(vectors);
 
-        Assert.That(result.Count, Is.EqualTo(3));
-        Assert.That(result[0], Is.EqualTo(2d).Within(1e-12));
-        Assert.That(result[1], Is.EqualTo(5d).Within(1e-12));
-        Assert.That(result[2], Is.EqualTo(5d).Within(1e-12));
+        Assert.That(result.Distances.Count, Is.EqualTo(3));
+        Assert.That(result.Distances[0], Is.EqualTo(2d).Within(1e-12));
+        Assert.That(result.Distances[1], Is.EqualTo(5d).Within(1e-12));
+        Assert.That(result.Distances[2], Is.EqualTo(5d).Within(1e-12));
     }
 
     [Test]
@@ -35,9 +35,9 @@ public class SpaceOpsVectorOpsTests
 
         var result = SpaceOps.LeaveOneOutCentroidDistances(vectors);
 
-        Assert.That(result.Count, Is.EqualTo(2));
-        Assert.That(result[0], Is.EqualTo(25d).Within(1e-12));
-        Assert.That(result[1], Is.EqualTo(25d).Within(1e-12));
+        Assert.That(result.Distances.Count, Is.EqualTo(2));
+        Assert.That(result.Distances[0], Is.EqualTo(25d).Within(1e-12));
+        Assert.That(result.Distances[1], Is.EqualTo(25d).Within(1e-12));
     }
 
     [Test]
@@ -66,11 +66,11 @@ public class SpaceOpsVectorOpsTests
 
         var result = SpaceOps.KnnOutlierScores(vectors, k: 1);
 
-        Assert.That(result.Count, Is.EqualTo(4));
-        Assert.That(result[0], Is.EqualTo(1d).Within(1e-12));
-        Assert.That(result[1], Is.EqualTo(1d).Within(1e-12));
-        Assert.That(result[2], Is.EqualTo(1d).Within(1e-12));
-        Assert.That(result[3], Is.EqualTo(64d).Within(1e-12));
+        Assert.That(result.Scores.Count, Is.EqualTo(4));
+        Assert.That(result.Scores[0], Is.EqualTo(1d).Within(1e-12));
+        Assert.That(result.Scores[1], Is.EqualTo(1d).Within(1e-12));
+        Assert.That(result.Scores[2], Is.EqualTo(1d).Within(1e-12));
+        Assert.That(result.Scores[3], Is.EqualTo(64d).Within(1e-12));
     }
 
     [Test]
@@ -86,11 +86,11 @@ public class SpaceOpsVectorOpsTests
 
         var result = SpaceOps.KnnOutlierScores(vectors, k: 2);
 
-        Assert.That(result.Count, Is.EqualTo(4));
-        Assert.That(result[0], Is.EqualTo(4d).Within(1e-12));
-        Assert.That(result[1], Is.EqualTo(1d).Within(1e-12));
-        Assert.That(result[2], Is.EqualTo(4d).Within(1e-12));
-        Assert.That(result[3], Is.EqualTo(81d).Within(1e-12));
+        Assert.That(result.Scores.Count, Is.EqualTo(4));
+        Assert.That(result.Scores[0], Is.EqualTo(4d).Within(1e-12));
+        Assert.That(result.Scores[1], Is.EqualTo(1d).Within(1e-12));
+        Assert.That(result.Scores[2], Is.EqualTo(4d).Within(1e-12));
+        Assert.That(result.Scores[3], Is.EqualTo(81d).Within(1e-12));
     }
 
     [Test]
@@ -102,9 +102,9 @@ public class SpaceOpsVectorOpsTests
 
         var result = SpaceOps.KnnOutlierScores(vectors, k: 1);
 
-        Assert.That(result.Count, Is.EqualTo(4097));
-        for (int i = 0; i < result.Count; i++)
-            Assert.That(result[i], Is.EqualTo(0d).Within(1e-12), $"row {i}");
+        Assert.That(result.Scores.Count, Is.EqualTo(4097));
+        for (int i = 0; i < result.Scores.Count; i++)
+            Assert.That(result.Scores[i], Is.EqualTo(0d).Within(1e-12), $"row {i}");
     }
 
     [Test]

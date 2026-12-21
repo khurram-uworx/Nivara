@@ -84,8 +84,8 @@ public static partial class SpaceOps
     /// </summary>
     /// <param name="vectors">At least two finite, non-empty vectors of equal dimension.</param>
     /// <param name="cancellationToken">Cancels the computation.</param>
-    /// <returns>One squared distance per input row.</returns>
-    public static IReadOnlyList<double> LeaveOneOutCentroidDistances(
+    /// <returns>The per-row leave-one-out centroid distances and non-posterior semantics.</returns>
+    public static LeaveOneOutCentroidDistancesResult LeaveOneOutCentroidDistances(
         IReadOnlyList<ReadOnlyMemory<float>> vectors,
         CancellationToken cancellationToken = default)
     {
@@ -109,8 +109,8 @@ public static partial class SpaceOps
     /// <param name="rowCount">Number of rows; must be at least two.</param>
     /// <param name="dimension">Vector dimension; must be positive.</param>
     /// <param name="cancellationToken">Cancels the computation.</param>
-    /// <returns>One squared distance per input row.</returns>
-    public static IReadOnlyList<double> LeaveOneOutCentroidDistances(
+    /// <returns>The per-row leave-one-out centroid distances and non-posterior semantics.</returns>
+    public static LeaveOneOutCentroidDistancesResult LeaveOneOutCentroidDistances(
         ReadOnlySpan<float> rowMajorVectors,
         int rowCount,
         int dimension,
@@ -197,7 +197,7 @@ public static partial class SpaceOps
             secondBest);
     }
 
-    static IReadOnlyList<double> LeaveOneOutCentroidDistancesCore(
+    static LeaveOneOutCentroidDistancesResult LeaveOneOutCentroidDistancesCore(
         ReadOnlySpan<double> rowMajor,
         int rowCount,
         int dimension,
@@ -230,7 +230,7 @@ public static partial class SpaceOps
             result[i] = sum;
         }
 
-        return result;
+        return new LeaveOneOutCentroidDistancesResult(result);
     }
 
     static void ValidateNearestReferenceInputs(

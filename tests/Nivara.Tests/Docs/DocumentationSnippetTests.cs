@@ -169,12 +169,13 @@ public class DocumentationSnippetTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(gated.Count - excludedCount, Is.EqualTo(115),
+            Assert.That(gated.Count - excludedCount, Is.EqualTo(116),
                 "expected 73 GETTING-STARTED.md + 22 EXAMPLES.md + 9 docs/STREAMING.md "
-                + "+ 3 docs/AGENT-CODE-EXAMPLES.md + 6 docs/EMBEDDINGS.md + 1 docs/METRICS.md + 2 docs/SPACEOPS.md blocks "
+                + "+ 3 docs/AGENT-CODE-EXAMPLES.md + 6 docs/EMBEDDINGS.md + 1 docs/METRICS.md + 3 docs/SPACEOPS.md blocks "
                 + "(+1 #1694: VectorData upsert/search example in docs/EMBEDDINGS.md; "
                 + "+1 VDM MEAI IDecisionClient section in GETTING-STARTED.md, excluded/illustrative; "
-                + "+2 #1934: SpaceOps frame-native example moved from ungated DECISION-MODELS + agent-tool registration/invocation example, both gated/compiled)");
+                + "+2 #1934: SpaceOps frame-native example moved from ungated DECISION-MODELS + agent-tool registration/invocation example, both gated/compiled; "
+                + "+1 #1931: corpus-bound SpaceOps MEAI tools example in docs/SPACEOPS.md, gated/compiled)");
             Assert.That(excludedCount, Is.EqualTo(3));
             Assert.That(ungatedCount, Is.EqualTo(147),
                 "+1 for docs/SAFETENSORS.md: SafeTensorsWriter usage example (#1726), ungated; "
@@ -183,9 +184,9 @@ public class DocumentationSnippetTests
                 + "-1 for #1934: SpaceOps frame-native usage example moved from ungated docs/DECISION-MODELS.md to gated docs/SPACEOPS.md (now compiled); "
                 + "-1 for stale ROADMAP-SUGGESTION.md removal (ILGPU-era snapshot deleted; superseded by docs/ACCELERATION.md Next steps); "
                 + "-4 for docs/STREAMING-PROPOSAL.md removal (stale Phase 1 proposal deleted; remaining work moved to docs/plan/STREAMING2.md)");
-            Assert.That(all.Length, Is.EqualTo(265),
+            Assert.That(all.Length, Is.EqualTo(266),
                 "the repository-wide snippet count moved; update this number deliberately. The gate "
-                + "compiles 115 of these blocks (118 gated minus the 3 excluded), leaving 147 ungated "
+                + "compiles 116 of these blocks (119 gated minus the 3 excluded), leaving 147 ungated "
                 + "and therefore unverified; a drop here is reduced coverage, not a neutral event");
         });
     }
