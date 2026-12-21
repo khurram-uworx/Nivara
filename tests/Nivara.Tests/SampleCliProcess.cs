@@ -56,18 +56,34 @@ internal static class SampleCliProcess
                 ConsiderInput(path, "build inputs", ref newestInput, ref newestWriteUtc, ref newestKind);
         }
 
+        if (newestInput is not null && dllWriteUtc < newestWriteUtc)
+        {
+            Assert.Fail(
+                $"{dllName} appears stale relative to {newestKind}. "
+                + $"DLL: {dllPath} ({dllWriteUtc:O}, UTC). "
+                + $"Newer input: {newestInput} ({newestWriteUtc:O}, UTC). "
+                + $"Build the sample before testing (e.g. 'dotnet build samples/{sampleName}/{sampleName}.csproj -c Release') "
+                + "or build the solution (e.g. 'dotnet build Nivara.slnx -c Release').");
+        }
+
+        // Dependency DLL timestamps can differ by seconds due to copy/build ordering (especially in
+        // test-bin copies on CI). Require a small tolerance to avoid false positives while still
+        // catching real library-rebuilt/sample-not-rebuilt staleness.
+        string? newestDependency = null;
+        DateTime newestDependencyWriteUtc = DateTime.MinValue;
+        string dependencyKind = "dependency outputs";
         foreach (string path in EnumerateDependencyInputs(dllPath, dllName))
-            ConsiderInput(path, "dependency outputs", ref newestInput, ref newestWriteUtc, ref newestKind);
+            ConsiderInput(path, "dependency outputs", ref newestDependency, ref newestDependencyWriteUtc, ref dependencyKind);
 
-        if (newestInput is null || dllWriteUtc >= newestWriteUtc)
-            return;
-
-        Assert.Fail(
-            $"{dllName} appears stale relative to {newestKind}. "
-            + $"DLL: {dllPath} ({dllWriteUtc:O}, UTC). "
-            + $"Newer input: {newestInput} ({newestWriteUtc:O}, UTC). "
-            + $"Build the sample before testing (e.g. 'dotnet build samples/{sampleName}/{sampleName}.csproj -c Release') "
-            + "or build the solution (e.g. 'dotnet build Nivara.slnx -c Release').");
+        if (newestDependency is not null && dllWriteUtc.AddSeconds(30) < newestDependencyWriteUtc)
+        {
+            Assert.Fail(
+                $"{dllName} appears stale relative to {dependencyKind}. "
+                + $"DLL: {dllPath} ({dllWriteUtc:O}, UTC). "
+                + $"Newer input: {newestDependency} ({newestDependencyWriteUtc:O}, UTC). "
+                + $"Build the sample before testing (e.g. 'dotnet build samples/{sampleName}/{sampleName}.csproj -c Release') "
+                + "or build the solution (e.g. 'dotnet build Nivara.slnx -c Release').");
+        }
     }
 
     static void ConsiderInput(string path, string kind, ref string? newestInput, ref DateTime newestWriteUtc, ref string newestKind)
