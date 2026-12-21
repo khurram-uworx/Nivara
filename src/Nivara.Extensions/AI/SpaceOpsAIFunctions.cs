@@ -4,7 +4,7 @@ using Nivara.Silk;
 using System.ComponentModel;
 using System.Text.Json.Nodes;
 
-namespace Nivara.Samples;
+namespace Nivara.AI;
 
 /// <summary>
 /// Factory methods that wrap <see cref="SpaceOps"/> geometric operations as
@@ -12,11 +12,17 @@ namespace Nivara.Samples;
 /// </summary>
 public static class SpaceOpsAIFunctions
 {
+    /// <summary>Tool name for <see cref="CreateNearestReferenceTool"/>.</summary>
     public const string NearestReferenceToolName = "spaceNearestReference";
+    /// <summary>Tool name for <see cref="CreateMembershipTool"/>.</summary>
     public const string MembershipToolName = "spaceMembershipByKnnDistance";
+    /// <summary>Tool name for <see cref="CreatePopulationShiftTool"/>.</summary>
     public const string PopulationShiftToolName = "spacePopulationShiftRbfMmd";
+    /// <summary>Tool name for <see cref="CreateCompareChoiceLogitsTool"/>.</summary>
     public const string CompareChoiceLogitsToolName = "spaceCompareChoiceLogits";
+    /// <summary>Tool name for <see cref="CreateKnnOutlierScoresTool"/>.</summary>
     public const string KnnOutlierScoresToolName = "spaceKnnOutlierScores";
+    /// <summary>Tool name for <see cref="CreateLeaveOneOutCentroidDistancesTool"/>.</summary>
     public const string LeaveOneOutCentroidDistancesToolName = "spaceLeaveOneOutCentroidDistances";
 
     const string NearestReferenceDescription =
@@ -37,7 +43,13 @@ public static class SpaceOpsAIFunctions
     const string LeaveOneOutCentroidDistancesDescription =
         "Geometric leave-one-out centroid distances as squared Euclidean distance from each row to the centroid of the other rows; not a posterior. Returns one distance per input row in input order.";
 
+    /// <summary>Result of the <c>spaceKnnOutlierScores</c> tool: per-row squared k-th-nearest-neighbour distances with an explicit non-posterior semantics caveat.</summary>
+    /// <param name="Scores">One squared k-th-nearest-neighbour distance per input row, in input order.</param>
+    /// <param name="Semantics">Explicit non-posterior semantics for the scores.</param>
     public sealed record KnnOutlierScoresResult(IReadOnlyList<double> Scores, string Semantics);
+    /// <summary>Result of the <c>spaceLeaveOneOutCentroidDistances</c> tool: per-row leave-one-out centroid distances with an explicit non-posterior semantics caveat.</summary>
+    /// <param name="Distances">One squared Euclidean distance per input row to the centroid of the other rows, in input order.</param>
+    /// <param name="Semantics">Explicit non-posterior semantics for the distances.</param>
     public sealed record LeaveOneOutCentroidDistancesResult(IReadOnlyList<double> Distances, string Semantics);
 
     static readonly AIFunctionFactoryOptions defaultSchemaOptions = CreateSchemaOptions(kMinimum: 1);
@@ -61,6 +73,7 @@ public static class SpaceOpsAIFunctions
             }
         };
 
+    /// <summary>Creates the <c>spaceNearestReference</c> MEAI tool wrapping <see cref="SpaceOps.NearestReference(ReadOnlySpan{float}, ReadOnlySpan{int}, ReadOnlySpan{float}, int, int, IReadOnlyList{string}, VectorDistance)"/>.</summary>
     public static AIFunction CreateNearestReferenceTool() =>
         AIFunctionFactory.Create(
             ([Description("Query vector as a flat float array (length = dimensions, >= 1).")] float[] query,
@@ -90,6 +103,8 @@ public static class SpaceOpsAIFunctions
                 JsonSchemaCreateOptions = defaultSchemaOptions.JsonSchemaCreateOptions
             });
 
+    /// <summary>Creates the <c>spaceMembershipByKnnDistance</c> MEAI tool wrapping <see cref="SpaceOps.MembershipByKnnDistance(ReadOnlySpan{float}, ReadOnlySpan{float}, int, int, int, double, CancellationToken)"/>. When <paramref name="runtime"/> is provided, the tool uses Silk GPU acceleration.</summary>
+    /// <param name="runtime">Optional Silk runtime for GPU-accelerated execution.</param>
     public static AIFunction CreateMembershipTool(SilkRuntime? runtime = null) =>
         AIFunctionFactory.Create(
             ([Description("Candidate vector as a flat float array (length = dimensions, >= 1).")] float[] candidate,
@@ -115,6 +130,8 @@ public static class SpaceOpsAIFunctions
                 JsonSchemaCreateOptions = membershipSchemaOptions.JsonSchemaCreateOptions
             });
 
+    /// <summary>Creates the <c>spacePopulationShiftRbfMmd</c> MEAI tool wrapping <see cref="SpaceOps.PopulationShiftRbfMmd(ReadOnlySpan{float}, int, ReadOnlySpan{float}, int, int, double, int, int, double, PopulationShiftLimits?, CancellationToken)"/>. When <paramref name="runtime"/> is provided, the tool uses Silk GPU acceleration.</summary>
+    /// <param name="runtime">Optional Silk runtime for GPU-accelerated execution.</param>
     public static AIFunction CreatePopulationShiftTool(SilkRuntime? runtime = null) =>
         AIFunctionFactory.Create(
             ([Description("Population A vectors stored row-major as a flat float array (length = rowCountA * dimensions). Each row has 'dimensions' values.")] float[] aFlat,
@@ -168,6 +185,7 @@ public static class SpaceOpsAIFunctions
                 JsonSchemaCreateOptions = defaultSchemaOptions.JsonSchemaCreateOptions
             });
 
+    /// <summary>Creates the <c>spaceCompareChoiceLogits</c> MEAI tool wrapping <see cref="SpaceOps.CompareChoiceLogits(IReadOnlyList{string}, ReadOnlySpan{double}, IReadOnlyList{string}, ReadOnlySpan{double}, int, double)"/>.</summary>
     public static AIFunction CreateCompareChoiceLogitsTool() =>
         AIFunctionFactory.Create(
             ([Description("Base option identities; unique, non-empty, and not 'none'.")] string[] baseOptions,
@@ -197,6 +215,8 @@ public static class SpaceOpsAIFunctions
                 JsonSchemaCreateOptions = defaultSchemaOptions.JsonSchemaCreateOptions
             });
 
+    /// <summary>Creates the <c>spaceKnnOutlierScores</c> MEAI tool wrapping <see cref="SpaceOps.KnnOutlierScores(ReadOnlySpan{float}, int, int, int, CancellationToken)"/>. When <paramref name="runtime"/> is provided, the tool uses Silk GPU acceleration.</summary>
+    /// <param name="runtime">Optional Silk runtime for GPU-accelerated execution.</param>
     public static AIFunction CreateKnnOutlierScoresTool(SilkRuntime? runtime = null) =>
         AIFunctionFactory.Create(
             ([Description("Vectors stored row-major as a flat float array (length = rowCount * dimensions). Each row has 'dimensions' values.")] float[] vectorsFlat,
@@ -218,6 +238,7 @@ public static class SpaceOpsAIFunctions
                 JsonSchemaCreateOptions = defaultSchemaOptions.JsonSchemaCreateOptions
             });
 
+    /// <summary>Creates the <c>spaceLeaveOneOutCentroidDistances</c> MEAI tool wrapping <see cref="SpaceOps.LeaveOneOutCentroidDistances(ReadOnlySpan{float}, int, int, CancellationToken)"/>.</summary>
     public static AIFunction CreateLeaveOneOutCentroidDistancesTool() =>
         AIFunctionFactory.Create(
             ([Description("Vectors stored row-major as a flat float array (length = rowCount * dimensions). Each row has 'dimensions' values.")] float[] vectorsFlat,
@@ -235,6 +256,8 @@ public static class SpaceOpsAIFunctions
                 JsonSchemaCreateOptions = defaultSchemaOptions.JsonSchemaCreateOptions
             });
 
+    /// <summary>Creates all SpaceOps MEAI tools.</summary>
+    /// <param name="runtime">Optional Silk runtime for GPU-accelerated execution of supported tools.</param>
     public static IReadOnlyList<AIFunction> CreateAll(SilkRuntime? runtime = null) =>
     [
         CreateNearestReferenceTool(),

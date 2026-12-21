@@ -13,3 +13,45 @@ static Nivara.Silk.SilkSpaceOps.PairwiseCosineDistancesFromGram(System.ReadOnlyS
 static Nivara.Silk.SilkSpaceOps.PairwiseSquaredEuclideanDistancesFromGram(System.ReadOnlySpan<float> gram, int rowCount) -> double[]!
 static Nivara.Silk.SilkSpaceOps.PopulationShiftRbfMmd(Nivara.Silk.SilkRuntime! runtime, Nivara.NivaraFrame! frameA, Nivara.NivaraFrame! frameB, string! embeddingColumnName = "Embedding", double bandwidth = 1, int permutations = 199, int seed = 42, double alpha = 0.05, Nivara.AI.PopulationShiftLimits? limits = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> Nivara.AI.PopulationShiftResult!
 static Nivara.Silk.SilkSpaceOps.RbfKernelFromGram(System.ReadOnlySpan<float> gram, int rowCount, double bandwidth) -> float[]!
+const Nivara.AI.SpaceOpsAIFunctions.CompareChoiceLogitsToolName = "spaceCompareChoiceLogits" -> string!
+const Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresToolName = "spaceKnnOutlierScores" -> string!
+const Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesToolName = "spaceLeaveOneOutCentroidDistances" -> string!
+const Nivara.AI.SpaceOpsAIFunctions.MembershipToolName = "spaceMembershipByKnnDistance" -> string!
+const Nivara.AI.SpaceOpsAIFunctions.NearestReferenceToolName = "spaceNearestReference" -> string!
+const Nivara.AI.SpaceOpsAIFunctions.PopulationShiftToolName = "spacePopulationShiftRbfMmd" -> string!
+Nivara.AI.SpaceOpsAIFunctions
+Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresResult
+Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresResult.<Clone>$() -> Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresResult!
+Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresResult.Deconstruct(out System.Collections.Generic.IReadOnlyList<double>! Scores, out string! Semantics) -> void
+Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresResult.Equals(Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresResult? other) -> bool
+Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresResult.KnnOutlierScoresResult(System.Collections.Generic.IReadOnlyList<double>! Scores, string! Semantics) -> void
+Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresResult.Scores.get -> System.Collections.Generic.IReadOnlyList<double>!
+Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresResult.Scores.init -> void
+Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresResult.Semantics.get -> string!
+Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresResult.Semantics.init -> void
+Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesResult
+Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesResult.<Clone>$() -> Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesResult!
+Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesResult.Deconstruct(out System.Collections.Generic.IReadOnlyList<double>! Distances, out string! Semantics) -> void
+Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesResult.Distances.get -> System.Collections.Generic.IReadOnlyList<double>!
+Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesResult.Distances.init -> void
+Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesResult.Equals(Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesResult? other) -> bool
+Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesResult.LeaveOneOutCentroidDistancesResult(System.Collections.Generic.IReadOnlyList<double>! Distances, string! Semantics) -> void
+Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesResult.Semantics.get -> string!
+Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesResult.Semantics.init -> void
+override Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresResult.Equals(object? obj) -> bool
+override Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresResult.GetHashCode() -> int
+override Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresResult.ToString() -> string!
+override Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesResult.Equals(object? obj) -> bool
+override Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesResult.GetHashCode() -> int
+override Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesResult.ToString() -> string!
+static Nivara.AI.SpaceOpsAIFunctions.CreateAll(Nivara.Silk.SilkRuntime? runtime = null) -> System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.AIFunction!>!
+static Nivara.AI.SpaceOpsAIFunctions.CreateCompareChoiceLogitsTool() -> Microsoft.Extensions.AI.AIFunction!
+static Nivara.AI.SpaceOpsAIFunctions.CreateKnnOutlierScoresTool(Nivara.Silk.SilkRuntime? runtime = null) -> Microsoft.Extensions.AI.AIFunction!
+static Nivara.AI.SpaceOpsAIFunctions.CreateLeaveOneOutCentroidDistancesTool() -> Microsoft.Extensions.AI.AIFunction!
+static Nivara.AI.SpaceOpsAIFunctions.CreateMembershipTool(Nivara.Silk.SilkRuntime? runtime = null) -> Microsoft.Extensions.AI.AIFunction!
+static Nivara.AI.SpaceOpsAIFunctions.CreateNearestReferenceTool() -> Microsoft.Extensions.AI.AIFunction!
+static Nivara.AI.SpaceOpsAIFunctions.CreatePopulationShiftTool(Nivara.Silk.SilkRuntime? runtime = null) -> Microsoft.Extensions.AI.AIFunction!
+static Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresResult.operator !=(Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresResult? left, Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresResult? right) -> bool
+static Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresResult.operator ==(Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresResult? left, Nivara.AI.SpaceOpsAIFunctions.KnnOutlierScoresResult? right) -> bool
+static Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesResult.operator !=(Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesResult? left, Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesResult? right) -> bool
+static Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesResult.operator ==(Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesResult? left, Nivara.AI.SpaceOpsAIFunctions.LeaveOneOutCentroidDistancesResult? right) -> bool
