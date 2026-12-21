@@ -108,44 +108,17 @@ public sealed class SilkCliParitySmokeTests
     {
         try
         {
-            var (exit, stdout, _, _) = RunProcess("dotnet", ["--version"], RepoRoot, 10_000);
+            var (exit, stdout, _, _) = SampleCliProcess.RunProcess("dotnet", ["--version"], RepoRoot, 10_000);
             return exit == 0 && !string.IsNullOrWhiteSpace(stdout) ? stdout.Trim() : RuntimeInfo;
         }
         catch { return RuntimeInfo; }
-    }
-
-    static (int ExitCode, string StdOut, string StdErr, long DurationMs) RunProcess(string fileName, string[] args, string? workingDirectory, int timeoutMs)
-    {
-        var psi = new ProcessStartInfo(fileName)
-        {
-            WorkingDirectory = workingDirectory ?? RepoRoot,
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        foreach (var arg in args) psi.ArgumentList.Add(arg);
-        var sw = Stopwatch.StartNew();
-        using var process = Process.Start(psi)!;
-        var stdoutTask = process.StandardOutput.ReadToEndAsync();
-        var stderrTask = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(timeoutMs))
-        {
-            try { process.Kill(entireProcessTree: true); } catch { }
-            process.WaitForExit();
-            sw.Stop();
-            return (-1, stdoutTask.GetAwaiter().GetResult(), stderrTask.GetAwaiter().GetResult() + "\n<timed out>", sw.ElapsedMilliseconds);
-        }
-        string stdout = stdoutTask.GetAwaiter().GetResult();
-        string stderr = stderrTask.GetAwaiter().GetResult();
-        sw.Stop();
-        return (process.ExitCode, stdout, stderr, sw.ElapsedMilliseconds);
     }
 
     static string ResolveGit(string[] args)
     {
         try
         {
-            var (exit, stdout, _, _) = RunProcess("git", args, RepoRoot, 5000);
+            var (exit, stdout, _, _) = SampleCliProcess.RunProcess("git", args, RepoRoot, 5000);
             return exit == 0 ? stdout.Trim() : "unknown";
         }
         catch { return "unknown"; }
@@ -170,9 +143,7 @@ public sealed class SilkCliParitySmokeTests
     [OneTimeSetUp]
     public void SetUp()
     {
-        Assert.That(File.Exists(DllPath), Is.True,
-            $"NivaraInference.dll was not found at {DllPath}. Build the solution/sample before running this smoke "
-            + "(e.g. 'dotnet build Nivara.slnx -c Release').");
+        SampleCliProcess.AssertBuilt(DllPath);
 
         try
         {
@@ -238,8 +209,8 @@ public sealed class SilkCliParitySmokeTests
             Assert.Ignore($"{model} checkpoint absent under {DataDir(model)}. Real-checkpoint CLI smoke is a local-checkpoint gate.");
     }
 
-    static (int ExitCode, string StdOut, string StdErr, long DurationMs) RunCli(string[] args, string? workingDirectory = null, int timeoutMs = 300_000)
-        => RunProcess("dotnet", [DllPath, .. args], workingDirectory ?? CliWorkingDirectory, timeoutMs);
+    static SampleCliResult RunCli(string[] args, string? workingDirectory = null, int timeoutMs = 300_000)
+        => SampleCliProcess.RunProcess("dotnet", [DllPath, .. args], workingDirectory ?? CliWorkingDirectory, timeoutMs);
 
     static void Record(SmokeResult result)
     {

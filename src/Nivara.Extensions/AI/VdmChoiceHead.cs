@@ -25,6 +25,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
     readonly CrossEntropyLoss<float> lossFn = new(Reduction.Mean);
 
     double temperature;
+    double? abstentionThreshold;
     bool isCalibrated;
 
     /// <summary>
@@ -57,7 +58,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         Dimensions = dimensions;
         Options = list.ToArray();
         this.temperature = temperature;
-        AbstentionThreshold = abstentionThreshold;
+        this.abstentionThreshold = abstentionThreshold;
         linear = new Linear<float>(dimensions, Options.Count);
         optimizer = new Adam<float>(learningRate);
         optimizer.AddParameterGroup(linear.GetParameters().Values);
@@ -70,7 +71,12 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
     /// <summary>Gets the active softmax temperature applied to logits at prediction time.</summary>
     public double Temperature => temperature;
     /// <summary>Gets the confidence abstention threshold, or <c>null</c> when disabled.</summary>
-    public double? AbstentionThreshold { get; }
+    public double? AbstentionThreshold => abstentionThreshold;
+    /// <summary>
+    /// Gets or sets the choice label returned when threshold abstention triggers and no none/no_match option is modeled.
+    /// When <c>null</c> (default), the argmax label is kept and <see cref="VdmChoiceDecision.Abstained"/> signals abstention.
+    /// </summary>
+    public string? ThresholdAbstentionChoice { get; init; }
     /// <summary>
     /// Gets a value indicating whether a temperature calibration transform has been fitted and applied to this head.
     /// This means calibrated temperature scaling is applied; it does not claim ECE/bootstrap/report-backed certification.
@@ -102,7 +108,9 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
 
         bool belowThreshold = AbstentionThreshold.HasValue && confidence < AbstentionThreshold.Value;
         bool abstained = IsNone(bestOption) || belowThreshold;
-        string choice = belowThreshold && noneIndex >= 0 ? Options[noneIndex] : bestOption;
+        string choice = belowThreshold
+            ? (noneIndex >= 0 ? Options[noneIndex] : (ThresholdAbstentionChoice ?? bestOption))
+            : bestOption;
 
         return new VdmChoiceDecision(
             Choice: choice,
@@ -198,6 +206,191 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
             Applied: apply);
     }
 
+    /// <summary>
+    /// Selects an abstention confidence threshold on held-out examples for a caller-specified objective.
+    /// Pass held-out examples (not the training set) for an honest selection. This is a deterministic,
+    /// diagnostics-oriented helper; it does not change the meaning of <see cref="IsCalibrated"/>.
+    /// </summary>
+    /// <param name="examples">Labeled held-out examples; each option must be one of <see cref="Options"/>.</param>
+    /// <param name="minAccuracy">Minimum empirical accuracy on answered rows, in <c>[0, 1]</c>. Specify exactly one objective.</param>
+    /// <param name="minCoverage">Minimum coverage (answered / total examples), in <c>[0, 1]</c>. Specify exactly one objective.</param>
+    /// <param name="apply">When <c>true</c> and a threshold is found, sets <see cref="AbstentionThreshold"/>; otherwise the head is not modified.</param>
+    /// <returns>A result describing the selected threshold and achieved metrics. When no threshold satisfies the objective, <c>Found</c> is <c>false</c> and no mutation occurs.</returns>
+    /// <remarks>
+    /// Candidate thresholds are <c>0.0</c> plus distinct top confidences of non-none rows. A row is answered at
+    /// threshold <c>t</c> when it is not a none/no_match argmax and <c>confidence &gt;= t</c>. Rows where none/no_match
+    /// wins are excluded from the answerable pool but counted in <see cref="VdmThresholdSelection.ExampleCount"/>.
+    /// For <paramref name="minAccuracy"/>, selection maximizes coverage, then answered accuracy, then prefers a lower threshold.
+    /// For <paramref name="minCoverage"/>, selection maximizes answered accuracy, then prefers a higher threshold.
+    /// Not-found results report baseline metrics for threshold-disabled evaluation (all non-none rows answered).
+    /// </remarks>
+    public VdmThresholdSelection SelectAbstentionThreshold(
+        IReadOnlyList<LabeledExample> examples,
+        double? minAccuracy = null,
+        double? minCoverage = null,
+        bool apply = false)
+    {
+        var rows = EvaluateExamples(examples, nameof(examples));
+        ValidateObjective(minAccuracy, minCoverage);
+
+        var candidates = BuildThresholdCandidates(rows);
+        VdmThresholdSelection? best = null;
+        foreach (var threshold in candidates)
+        {
+            var metrics = EvaluateThreshold(rows, threshold);
+            if (minAccuracy.HasValue)
+            {
+                if (metrics.AnsweredCount == 0 || metrics.AnsweredAccuracy + 1e-12 < minAccuracy.Value)
+                    continue;
+                if (best is null
+                    || metrics.Coverage > best.Coverage + 1e-12
+                    || (Math.Abs(metrics.Coverage - best.Coverage) <= 1e-12 && metrics.AnsweredAccuracy > best.AnsweredAccuracy + 1e-12)
+                    || (Math.Abs(metrics.Coverage - best.Coverage) <= 1e-12 && Math.Abs(metrics.AnsweredAccuracy - best.AnsweredAccuracy) <= 1e-12 && threshold < best.Threshold!.Value))
+                {
+                    best = new VdmThresholdSelection(
+                        Threshold: threshold,
+                        ExampleCount: rows.Length,
+                        AnsweredCount: metrics.AnsweredCount,
+                        Coverage: metrics.Coverage,
+                        AnsweredAccuracy: metrics.AnsweredAccuracy,
+                        Found: true,
+                        Applied: false,
+                        TargetAccuracy: minAccuracy,
+                        TargetCoverage: null);
+                }
+            }
+            else
+            {
+                if (metrics.Coverage + 1e-12 < minCoverage!.Value)
+                    continue;
+                if (best is null
+                    || metrics.AnsweredAccuracy > best.AnsweredAccuracy + 1e-12
+                    || (Math.Abs(metrics.AnsweredAccuracy - best.AnsweredAccuracy) <= 1e-12 && threshold > best.Threshold!.Value + 1e-12))
+                {
+                    best = new VdmThresholdSelection(
+                        Threshold: threshold,
+                        ExampleCount: rows.Length,
+                        AnsweredCount: metrics.AnsweredCount,
+                        Coverage: metrics.Coverage,
+                        AnsweredAccuracy: metrics.AnsweredAccuracy,
+                        Found: true,
+                        Applied: false,
+                        TargetAccuracy: null,
+                        TargetCoverage: minCoverage);
+                }
+            }
+        }
+
+        if (best is null)
+        {
+            var baseline = EvaluateThreshold(rows, 0.0);
+            return new VdmThresholdSelection(
+                Threshold: null,
+                ExampleCount: rows.Length,
+                AnsweredCount: baseline.AnsweredCount,
+                Coverage: baseline.Coverage,
+                AnsweredAccuracy: baseline.AnsweredAccuracy,
+                Found: false,
+                Applied: false,
+                TargetAccuracy: minAccuracy,
+                TargetCoverage: minCoverage);
+        }
+
+        if (apply)
+        {
+            abstentionThreshold = best.Threshold;
+            return best with { Applied = true };
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// Computes plain calibration diagnostics over held-out examples using the head's current temperature
+    /// and abstention threshold. Pass held-out examples (not the training set) for an honest measurement.
+    /// This reports diagnostic values only; it does not certify calibration and does not change the meaning
+    /// of <see cref="IsCalibrated"/>.
+    /// </summary>
+    /// <param name="examples">Labeled held-out examples; each option must be one of <see cref="Options"/>.</param>
+    /// <param name="binCount">Number of equal-width reliability bins over <c>[0, 1]</c>.</param>
+    /// <returns>Plain diagnostic values including ECE, Brier score, mean NLL, reliability bins, coverage, and answered accuracy.</returns>
+    /// <remarks>
+    /// Answered rows are rows whose argmax is not none/no_match and whose confidence is not below the current
+    /// <see cref="AbstentionThreshold"/>. ECE/Brier/NLL are computed over answered rows only; when no rows are answered,
+    /// aggregate metrics are <c>0</c> and bins are returned with zero counts.
+    /// </remarks>
+    public VdmCalibrationDiagnostics EvaluateCalibration(IReadOnlyList<LabeledExample> examples, int binCount = 10)
+    {
+        if (binCount < 1)
+            throw new ArgumentOutOfRangeException(nameof(binCount), binCount, "Bin count must be at least 1.");
+
+        var rows = EvaluateExamples(examples, nameof(examples));
+        double activeThreshold = abstentionThreshold ?? 0.0;
+        var answered = new List<(double Confidence, bool Correct, double LabelProbability, double BrierScore)>(rows.Length);
+        for (int i = 0; i < rows.Length; i++)
+        {
+            var row = rows[i];
+            if (row.IsNoneWin || row.Confidence < activeThreshold)
+                continue;
+            answered.Add((row.Confidence, row.IsCorrect, row.LabelProbability, row.BrierScore));
+        }
+
+        int answeredCount = answered.Count;
+        double coverage = rows.Length == 0 ? 0.0 : answeredCount / (double)rows.Length;
+        int correctAnswered = 0;
+        double brierSum = 0.0;
+        double nllSum = 0.0;
+        for (int i = 0; i < answered.Count; i++)
+        {
+            if (answered[i].Correct) correctAnswered++;
+            brierSum += answered[i].BrierScore;
+            nllSum += -Math.Log(Math.Max(answered[i].LabelProbability, double.Epsilon));
+        }
+        double answeredAccuracy = answeredCount == 0 ? 0.0 : correctAnswered / (double)answeredCount;
+        double brierScore = answeredCount == 0 ? 0.0 : brierSum / answeredCount;
+        double meanNll = answeredCount == 0 ? 0.0 : nllSum / answeredCount;
+
+        var bins = new VdmReliabilityBin[binCount];
+        double ece = 0.0;
+        for (int b = 0; b < binCount; b++)
+        {
+            double start = (double)b / binCount;
+            double end = (double)(b + 1) / binCount;
+            int count = 0;
+            double confidenceSum = 0.0;
+            int correctCount = 0;
+            for (int i = 0; i < answered.Count; i++)
+            {
+                double c = answered[i].Confidence;
+                bool inBin = b == binCount - 1
+                    ? c >= start && c <= end
+                    : c >= start && c < end;
+                if (!inBin)
+                    continue;
+                count++;
+                confidenceSum += c;
+                if (answered[i].Correct)
+                    correctCount++;
+            }
+
+            double avgConfidence = count == 0 ? 0.0 : confidenceSum / count;
+            double accuracy = count == 0 ? 0.0 : correctCount / (double)count;
+            bins[b] = new VdmReliabilityBin(start, end, count, avgConfidence, accuracy);
+            if (count > 0 && answeredCount > 0)
+                ece += (Math.Abs(avgConfidence - accuracy) * count) / answeredCount;
+        }
+
+        return new VdmCalibrationDiagnostics(
+            ExampleCount: rows.Length,
+            AnsweredCount: answeredCount,
+            Coverage: coverage,
+            AnsweredAccuracy: answeredAccuracy,
+            ExpectedCalibrationError: ece,
+            BrierScore: brierScore,
+            MeanNegativeLogLikelihood: meanNll,
+            Bins: bins);
+    }
+
     /// <summary>Computes logits for an embedding.</summary>
     public float[] ForwardLogits(ReadOnlyMemory<float> embedding)
     {
@@ -259,6 +452,95 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
                 return i;
         return -1;
     }
+
+    EvaluatedExample[] EvaluateExamples(IReadOnlyList<LabeledExample> examples, string paramName)
+    {
+        ArgumentNullException.ThrowIfNull(examples);
+        if (examples.Count < 2)
+            throw new ArgumentException("At least two examples are required.", paramName);
+
+        var rows = new EvaluatedExample[examples.Count];
+        var distinctLabels = new HashSet<int>();
+        for (int i = 0; i < examples.Count; i++)
+        {
+            var example = examples[i];
+            if (example.Embedding.Length != Dimensions)
+                throw new ArgumentException($"Example embedding dimension {example.Embedding.Length} does not match {Dimensions}.", paramName);
+
+            int label = IndexOfOption(example.Option);
+            if (label < 0)
+                throw new ArgumentException($"Unknown option '{example.Option}'.", paramName);
+
+            var logits = ForwardLogits(example.Embedding);
+            var probs = Softmax(logits, temperature);
+            int predicted = ArgMax(probs);
+            double labelProbability = probs[label];
+            double sumSquares = 0.0;
+            for (int k = 0; k < probs.Length; k++)
+                sumSquares += probs[k] * probs[k];
+            double brier = sumSquares - 2.0 * labelProbability + 1.0;
+            rows[i] = new EvaluatedExample(
+                PredictedIndex: predicted,
+                Label: label,
+                Confidence: probs[predicted],
+                IsNoneWin: IsNone(Options[predicted]),
+                IsCorrect: predicted == label,
+                LabelProbability: labelProbability,
+                BrierScore: brier);
+            distinctLabels.Add(label);
+        }
+
+        if (distinctLabels.Count < 2)
+            throw new ArgumentException("At least two distinct target labels are required.", paramName);
+
+        return rows;
+    }
+
+    static void ValidateObjective(double? minAccuracy, double? minCoverage)
+    {
+        bool hasAccuracy = minAccuracy.HasValue;
+        bool hasCoverage = minCoverage.HasValue;
+        if (hasAccuracy == hasCoverage)
+            throw new ArgumentException("Specify exactly one of minAccuracy or minCoverage.");
+
+        double value = hasAccuracy ? minAccuracy!.Value : minCoverage!.Value;
+        string name = hasAccuracy ? nameof(minAccuracy) : nameof(minCoverage);
+        if (!double.IsFinite(value) || value < 0d || value > 1d)
+            throw new ArgumentOutOfRangeException(name, value, "Target must be finite and in [0, 1].");
+    }
+
+    static double[] BuildThresholdCandidates(EvaluatedExample[] rows)
+    {
+        var set = new SortedSet<double> { 0.0 };
+        for (int i = 0; i < rows.Length; i++)
+        {
+            if (!rows[i].IsNoneWin)
+                set.Add(rows[i].Confidence);
+        }
+        return set.ToArray();
+    }
+
+    static ThresholdMetrics EvaluateThreshold(EvaluatedExample[] rows, double threshold)
+    {
+        int answeredCount = 0;
+        int correctCount = 0;
+        for (int i = 0; i < rows.Length; i++)
+        {
+            var row = rows[i];
+            if (row.IsNoneWin || row.Confidence < threshold)
+                continue;
+            answeredCount++;
+            if (row.IsCorrect)
+                correctCount++;
+        }
+
+        double coverage = rows.Length == 0 ? 0.0 : answeredCount / (double)rows.Length;
+        double answeredAccuracy = answeredCount == 0 ? 0.0 : correctCount / (double)answeredCount;
+        return new ThresholdMetrics(answeredCount, coverage, answeredAccuracy);
+    }
+
+    readonly record struct EvaluatedExample(int PredictedIndex, int Label, double Confidence, bool IsNoneWin, bool IsCorrect, double LabelProbability, double BrierScore);
+    readonly record struct ThresholdMetrics(int AnsweredCount, double Coverage, double AnsweredAccuracy);
 
     static double[] Softmax(float[] logits, double temperature)
     {
@@ -371,15 +653,32 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
 /// <summary>A labeled embedding example for training a VDM choice head.</summary>
 public sealed record LabeledExample(ReadOnlyMemory<float> Embedding, string Option);
 
+/// <summary>A labeled example for calibrating a cosine VDM choice head.</summary>
+/// <param name="State">The state embedding.</param>
+/// <param name="Question">The question embedding.</param>
+/// <param name="OptionEmbeddings">Embeddings for each candidate option.</param>
+/// <param name="OptionLabels">Labels for each candidate option.</param>
+/// <param name="CorrectOption">The correct option label for this example.</param>
+public sealed record VdmCosineCalibrationExample(
+    ReadOnlyMemory<float> State,
+    ReadOnlyMemory<float> Question,
+    IReadOnlyList<ReadOnlyMemory<float>> OptionEmbeddings,
+    IReadOnlyList<string> OptionLabels,
+    string CorrectOption);
+
 /// <summary>A choice decision produced by a VDM choice head.</summary>
 /// <param name="Choice">
-/// The selected option. Equals the argmax option, except that a confidence below the head's abstention
-/// threshold resolves to an explicit none/no_match option when the head has one.
+/// The selected option. Equals the argmax option when not abstaining. When abstention is triggered by a confidence
+/// threshold and the head models a none/no_match outcome, <c>Choice</c> resolves to that none option; when the head has
+/// no none option, <c>Choice</c> remains the argmax label unless the head is configured to emit a canonical abstention
+/// choice, and <see cref="Abstained"/> signals abstention.
 /// </param>
-/// <param name="Confidence">The top softmax probability over all options; never rewritten to the none mass.</param>
-/// <param name="Probabilities">Softmax probability per option.</param>
-/// <param name="NoneProbability">Probability mass of an explicit none/no_match option, or <c>0</c> when the head has none.</param>
-/// <param name="Abstained">Whether the argmax option is none/no_match or the confidence is strictly below the abstention threshold.</param>
+/// <param name="Confidence">The top softmax probability over all outcomes (winner mass); never rewritten on abstention.</param>
+/// <param name="Probabilities">Softmax probability per modeled outcome. Heads that model none/no_match include it.</param>
+/// <param name="NoneProbability">
+/// Probability mass of the none/no_match outcome modeled by the head, or <c>0</c> when the head has no none option.
+/// </param>
+/// <param name="Abstained">Whether the none/no_match outcome wins or the top confidence is strictly below the abstention threshold.</param>
 /// <param name="Calibrated">Whether a temperature calibration transform was fitted and applied; not an ECE/bootstrap/report-backed certification.</param>
 public sealed record VdmChoiceDecision(
     string Choice,
@@ -404,3 +703,62 @@ public sealed record VdmTemperatureCalibration(
     double NegativeLogLikelihood,
     double BaselineNegativeLogLikelihood,
     bool Applied);
+
+/// <summary>Result of selecting an abstention confidence threshold on held-out examples.</summary>
+/// <param name="Threshold">Selected threshold, or <c>null</c> when no threshold satisfied the objective.</param>
+/// <param name="ExampleCount">Number of labeled examples evaluated.</param>
+/// <param name="AnsweredCount">Number of examples answered (not abstained) at the reported threshold/baseline.</param>
+/// <param name="Coverage">Answered fraction over all evaluated examples.</param>
+/// <param name="AnsweredAccuracy">Empirical accuracy among answered rows; <c>0</c> when none were answered.</param>
+/// <param name="Found">Whether a threshold satisfying the objective was found.</param>
+/// <param name="Applied">Whether the selected threshold was applied to the head.</param>
+/// <param name="TargetAccuracy">Requested minimum answered accuracy, when that objective was used.</param>
+/// <param name="TargetCoverage">Requested minimum coverage, when that objective was used.</param>
+public sealed record VdmThresholdSelection(
+    double? Threshold,
+    int ExampleCount,
+    int AnsweredCount,
+    double Coverage,
+    double AnsweredAccuracy,
+    bool Found,
+    bool Applied,
+    double? TargetAccuracy,
+    double? TargetCoverage);
+
+/// <summary>Plain calibration diagnostics over held-out examples for a VDM linear choice head.</summary>
+/// <param name="ExampleCount">Number of labeled examples evaluated.</param>
+/// <param name="AnsweredCount">Number of examples answered under the head's current abstention settings.</param>
+/// <param name="Coverage">Answered fraction over all evaluated examples.</param>
+/// <param name="AnsweredAccuracy">Empirical accuracy among answered rows; <c>0</c> when none were answered.</param>
+/// <param name="ExpectedCalibrationError">Weighted mean absolute gap between bin confidence and accuracy over answered rows.</param>
+/// <param name="BrierScore">Mean multiclass Brier score over answered rows (<c>sum_k (p_k - y_k)^2</c>); <c>0</c> when none were answered.</param>
+/// <param name="MeanNegativeLogLikelihood">Mean negative log-likelihood of the labeled option over answered rows; <c>0</c> when none were answered.</param>
+/// <param name="Bins">Equal-width reliability bins over <c>[0, 1]</c>.</param>
+/// <remarks>
+/// This is a plain diagnostic measurement, not ECE/report-backed certification, and it does not change the meaning of
+/// <see cref="VdmLinearChoiceHead.IsCalibrated"/> / <see cref="VdmChoiceDecision.Calibrated"/>.
+/// Pass held-out examples (not the training set) for an honest measurement. Values are computed using the head's
+/// current temperature and abstention threshold; when no rows are answered, aggregate metrics are <c>0</c> and bins are empty.
+/// </remarks>
+public sealed record VdmCalibrationDiagnostics(
+    int ExampleCount,
+    int AnsweredCount,
+    double Coverage,
+    double AnsweredAccuracy,
+    double ExpectedCalibrationError,
+    double BrierScore,
+    double MeanNegativeLogLikelihood,
+    IReadOnlyList<VdmReliabilityBin> Bins);
+
+/// <summary>A reliability bin used by <see cref="VdmCalibrationDiagnostics"/>.</summary>
+/// <param name="RangeStart">Inclusive lower bound of the bin range.</param>
+/// <param name="RangeEnd">Upper bound of the bin range (inclusive for the final bin, exclusive otherwise).</param>
+/// <param name="Count">Number of answered examples in the bin.</param>
+/// <param name="AverageConfidence">Mean predicted confidence in the bin; <c>0</c> when empty.</param>
+/// <param name="Accuracy">Empirical accuracy in the bin; <c>0</c> when empty.</param>
+public sealed record VdmReliabilityBin(
+    double RangeStart,
+    double RangeEnd,
+    int Count,
+    double AverageConfidence,
+    double Accuracy);

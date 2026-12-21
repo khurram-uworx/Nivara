@@ -89,8 +89,8 @@ This is a high-level inventory aligned to the canonical NivaraChat support matri
  | Surface / mode | CPU path | Silk (`--silk`) path | Key flags / precisions | Parity tests / evidence | Status | Gap / follow-up |
 |---|---|---|---|---|---|---|
 | `samples/NivaraChat` `--tinyshakespeare` | Yes | Yes (`--silk`, `SilkTinyShakespeareSession`) | `--kv-cache`, `--top-p`, prompt/tokenizer/model options | `samples/NivaraChat/README.md`, `TransformerMode.cs` | Supported (best-effort / documented limits) | Enumerate parity tests — [](https://github.com/khurram-uworx/Nivara/issues/1567) |
-| `samples/NivaraGpt` | Yes (GPT sample, CPU-only by source/README scan) | No Silk CLI/source path found | N/A | `samples/NivaraGpt/README.md`, source scan (no `--silk`/Silk runtime use) | Not supported (by design) | Rationale: sample does not advertise Silk; not a release parity claim. If Silk GPT sample parity is desired, file/track a separate product issue — [](https://github.com/khurram-uworx/Nivara/issues/1567) |
-| `samples/MicroGpt` | Yes (CPU-only by source/README scan) | No Silk CLI/source path found | N/A | `samples/MicroGpt/README.md`, source scan | Not supported (by design) | Rationale: sample does not advertise Silk; not a release parity claim — [](https://github.com/khurram-uworx/Nivara/issues/1567) |
+| `samples/NivaraGpt` | Yes (char-level GPT, AutoDiff/Module<T> path) | Yes (`--silk`, NivaraGpt-native Silk/OpenCL runner) | `--silk` (F32 only). Native NivaraGpt Silk path: same `NivaraGptModel` class/weights/config (learned pos emb, RMSNorm/LayerNorm, tied/untied head). Generation uses `SilkNivaraGptSession`/`NivaraGptConfig` (no BatchedTransformer/TinyShakespeare bridge). Training uses the same CPU NivaraGptModel AutoDiff path for faithfulness; exported weights run on Silk. No quant/flash-decode/adapter/precision knobs (N/A). Fails loudly when OpenCL unavailable (no CPU fallback). | `samples/NivaraGpt/Program.cs`, `samples/NivaraGpt/NivaraGptModel.cs`, `samples/NivaraGpt/README.md`, `src/Nivara.Extensions/Silk/SilkNivaraGptGpuRunner.cs`, `tests/Nivara.Tests/Inference/SilkParityContractGateTests.cs` | Supported (best-effort / documented limits) | Native model identity (no bridge). No device/driver release-evidence bundle. - [](https://github.com/khurram-uworx/Nivara/issues/1865) |
+| `samples/MicroGpt` | Yes (faithful per-position Karpathy-style GPT, CPU/AutoDiff runtime reference) | No (no `--silk` path; CPU-only by design) | N/A (no Silk surface). Unknown CLI options are rejected loudly. | `samples/MicroGpt/Program.cs`, `samples/MicroGpt/README.md`, `tests/Nivara.Tests/Inference/SilkParityContractGateTests.cs` | Not supported (by design) | MicroGpt is intentionally the faithful Karpathy per-position CPU/AutoDiff reference; Silk GPT support lives in NivaraGpt. - [](https://github.com/khurram-uworx/Nivara/issues/1995) |
 
 ### Other samples advertising Silk support
 
@@ -119,7 +119,7 @@ This is a high-level inventory aligned to the canonical NivaraChat support matri
 - **Causal LM LoRA** lacks Silk-native runtime merge/buffer parity and real-checkpoint certification. Tracked in #1862.
 - **Training rows** remain best-effort; promotion to release-claim parity/evidence tracked in #1863.
 - **NivaraIncident** Silk scope is partial (grouped aggregation only). Tracked in #1864.
-- **NivaraGpt/MicroGpt** are not in Silk parity scope. Tracked in #1865.
+- **NivaraGpt** now has a native `--silk` path (same `NivaraGptModel` class/weights/config, no BatchedTransformer bridge) with loud validation and CI-safe contract gates; CPU path remains unchanged. **MicroGpt** is intentionally CPU-only (faithful Karpathy per-position .NET/AutoDiff runtime reference; no Silk path). Residual: no NivaraGpt device/driver release-evidence bundle. Tracked in #1865 / #1995.
 
 ## References
 
@@ -127,4 +127,6 @@ This is a high-level inventory aligned to the canonical NivaraChat support matri
 - [docs/SILK.md](SILK.md), [docs/ACCELERATION.md](ACCELERATION.md)
 - [docs/LORA.md](LORA.md), [docs/QWEN.md](QWEN.md), [docs/DISTELBERT.md](DISTELBERT.md), [docs/HALF-F16.md](HALF-F16.md), [docs/DECISION-MODELS.md](DECISION-MODELS.md), [docs/VISION.md](VISION.md), [docs/MODERNBERT.md](MODERNBERT.md), [docs/SMOLLM.md](SMOLLM.md)
 - Open tracking (CPU/Silk 100% parity): #1854 #1855 #1856 #1857 #1858 #1859 #1860 #1861 #1862 #1863 #1864 #1865 #1866 
+
+
 

@@ -136,6 +136,26 @@ public class VdmLinearChoiceHeadTests
     }
 
     [Test]
+    public void Predict_ThresholdOne_WithoutNoneOption_CanResolveToConfiguredAbstentionChoice()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ThreeOptions, abstentionThreshold: 1.0)
+        {
+            ThresholdAbstentionChoice = "none"
+        };
+        var embedding = embedder.Embed("billing refund");
+        var expected = Softmax(head.ForwardLogits(embedding), 1.0);
+
+        var decision = head.Predict(embedding);
+
+        Assert.That(decision.Abstained, Is.True);
+        Assert.That(decision.Choice, Is.EqualTo("none"));
+        Assert.That(decision.Confidence, Is.EqualTo(expected.Max()).Within(1e-12));
+        Assert.That(decision.NoneProbability, Is.EqualTo(0.0));
+        Assert.That(decision.Probabilities.ContainsKey("none"), Is.False);
+    }
+
+    [Test]
     public void Predict_ThresholdOne_WithNoneOption_ResolvesChoiceToNoneAndKeepsTopConfidence()
     {
         using var embedder = new HashEmbeddingGenerator(dimensions: 32);
@@ -315,6 +335,220 @@ public class VdmLinearChoiceHeadTests
         Assert.That(head.IsCalibrated, Is.False);
     }
 
+    [Test]
+    public void SelectAbstentionThreshold_MinAccuracy_ApplyFalse_DeterministicAndNoMutation()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ThreeOptions);
+        var examples = BuildLabeledExamples(embedder, head);
+
+        var first = head.SelectAbstentionThreshold(examples, minAccuracy: 0.5, apply: false);
+        var second = head.SelectAbstentionThreshold(examples, minAccuracy: 0.5, apply: false);
+
+        Assert.That(first, Is.EqualTo(second));
+        Assert.That(first.Found, Is.True);
+        Assert.That(first.Applied, Is.False);
+        Assert.That(first.TargetAccuracy, Is.EqualTo(0.5));
+        Assert.That(first.TargetCoverage, Is.Null);
+        Assert.That(first.Threshold, Is.Not.Null);
+        Assert.That(first.AnsweredAccuracy + 1e-12, Is.GreaterThanOrEqualTo(0.5));
+        Assert.That(first.Coverage, Is.EqualTo(first.AnsweredCount / (double)first.ExampleCount).Within(1e-12));
+        Assert.That(head.AbstentionThreshold, Is.Null);
+        Assert.That(head.IsCalibrated, Is.False);
+    }
+
+    [Test]
+    public void SelectAbstentionThreshold_MinAccuracy_Apply_SetsThresholdWithoutMarkingCalibrated()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ThreeOptions);
+        var examples = BuildLabeledExamples(embedder, head);
+
+        var result = head.SelectAbstentionThreshold(examples, minAccuracy: 0.5, apply: true);
+
+        Assert.That(result.Found, Is.True);
+        Assert.That(result.Applied, Is.True);
+        Assert.That(head.AbstentionThreshold, Is.EqualTo(result.Threshold));
+        Assert.That(head.IsCalibrated, Is.False);
+        Assert.That(head.Temperature, Is.EqualTo(1.0));
+    }
+
+    [Test]
+    public void SelectAbstentionThreshold_Unattainable_ReturnsNotFound_NoMutation()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ThreeOptions);
+        // All labels deliberately wrong relative to head predictions.
+        var examples = ProbeTexts.Select(text =>
+        {
+            var emb = embedder.Embed(text);
+            var pred = head.Predict(emb).Choice;
+            var wrong = ThreeOptions.First(o => !string.Equals(o, pred, StringComparison.Ordinal));
+            return new LabeledExample(emb, wrong);
+        }).ToArray();
+
+        var before = head.AbstentionThreshold;
+        var result = head.SelectAbstentionThreshold(examples, minAccuracy: 1.0, apply: true);
+
+        Assert.That(result.Found, Is.False);
+        Assert.That(result.Threshold, Is.Null);
+        Assert.That(result.Applied, Is.False);
+        Assert.That(result.TargetAccuracy, Is.EqualTo(1.0));
+        Assert.That(result.ExampleCount, Is.EqualTo(examples.Length));
+        Assert.That(result.Coverage, Is.GreaterThanOrEqualTo(0.0).And.LessThanOrEqualTo(1.0));
+        Assert.That(head.AbstentionThreshold, Is.EqualTo(before));
+        Assert.That(head.IsCalibrated, Is.False);
+    }
+
+    [Test]
+    public void SelectAbstentionThreshold_MinCoverage_SelectsMostAccurateThreshold()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ThreeOptions);
+        var examples = BuildLabeledExamples(embedder, head);
+
+        var result = head.SelectAbstentionThreshold(examples, minCoverage: 0.5, apply: false);
+
+        Assert.That(result.Found, Is.True);
+        Assert.That(result.TargetCoverage, Is.EqualTo(0.5));
+        Assert.That(result.TargetAccuracy, Is.Null);
+        Assert.That(result.Coverage + 1e-12, Is.GreaterThanOrEqualTo(0.5));
+        Assert.That(result.AnsweredAccuracy, Is.InRange(0.0, 1.0));
+    }
+
+    [Test]
+    public void SelectAbstentionThreshold_InvalidInputs_Throw()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ThreeOptions);
+        var examples = BuildLabeledExamples(embedder, head);
+
+        Assert.That(() => head.SelectAbstentionThreshold(null!, minAccuracy: 0.5), Throws.ArgumentNullException);
+        Assert.That(() => head.SelectAbstentionThreshold([], minAccuracy: 0.5), Throws.ArgumentException);
+        Assert.That(() => head.SelectAbstentionThreshold(examples), Throws.ArgumentException);
+        Assert.That(() => head.SelectAbstentionThreshold(examples, minAccuracy: 0.5, minCoverage: 0.5), Throws.ArgumentException);
+        Assert.That(() => head.SelectAbstentionThreshold(examples, minAccuracy: -0.1), Throws.InstanceOf<ArgumentOutOfRangeException>());
+        Assert.That(() => head.SelectAbstentionThreshold(examples, minAccuracy: 1.1), Throws.InstanceOf<ArgumentOutOfRangeException>());
+        Assert.That(() => head.SelectAbstentionThreshold(examples, minCoverage: double.NaN), Throws.InstanceOf<ArgumentOutOfRangeException>());
+        Assert.That(
+            () => head.SelectAbstentionThreshold([examples[0], new LabeledExample(new float[31], "account")], minAccuracy: 0.5),
+            Throws.ArgumentException);
+        Assert.That(
+            () => head.SelectAbstentionThreshold([examples[0], new LabeledExample(embedder.Embed("x"), "unknown")], minAccuracy: 0.5),
+            Throws.ArgumentException);
+        Assert.That(head.AbstentionThreshold, Is.Null);
+        Assert.That(head.IsCalibrated, Is.False);
+    }
+
+    [Test]
+    public void EvaluateCalibration_KnownSyntheticCase_MatchesManualEceAndBins()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ThreeOptions);
+        var examples = BuildLabeledExamples(embedder, head);
+
+        var diag = head.EvaluateCalibration(examples, binCount: 10);
+
+        var rows = examples.Select(ex =>
+        {
+            var logits = head.ForwardLogits(ex.Embedding);
+            var probs = Softmax(logits, head.Temperature);
+            int predicted = ArgMax(probs);
+            int label = Array.IndexOf(ThreeOptions, ex.Option);
+            double labelProb = probs[label];
+            double brier = probs.Select((p, i) => { double y = i == label ? 1.0 : 0.0; return (p - y) * (p - y); }).Sum();
+            return new { Confidence = probs[predicted], Correct = string.Equals(ThreeOptions[predicted], ex.Option, StringComparison.Ordinal), LabelProb = labelProb, Brier = brier };
+        }).ToArray();
+
+        Assert.That(diag.ExampleCount, Is.EqualTo(examples.Length));
+        Assert.That(diag.AnsweredCount, Is.EqualTo(rows.Length));
+        Assert.That(diag.Coverage, Is.EqualTo(1.0).Within(1e-12));
+        Assert.That(diag.AnsweredAccuracy, Is.EqualTo(rows.Count(r => r.Correct) / (double)rows.Length).Within(1e-12));
+        double expectedBrier = rows.Average(r => r.Brier);
+        double expectedNll = rows.Average(r => -Math.Log(r.LabelProb));
+        Assert.That(diag.BrierScore, Is.EqualTo(expectedBrier).Within(1e-12));
+        Assert.That(diag.MeanNegativeLogLikelihood, Is.EqualTo(expectedNll).Within(1e-12));
+        Assert.That(diag.Bins.Count, Is.EqualTo(10));
+
+        double expectedEce = 0.0;
+        for (int b = 0; b < 10; b++)
+        {
+            double start = b / 10.0;
+            double end = (b + 1) / 10.0;
+            var inBin = rows.Where(r => b == 9 ? (r.Confidence >= start && r.Confidence <= end) : (r.Confidence >= start && r.Confidence < end)).ToArray();
+            var bin = diag.Bins[b];
+            Assert.That(bin.RangeStart, Is.EqualTo(start).Within(1e-12));
+            Assert.That(bin.RangeEnd, Is.EqualTo(end).Within(1e-12));
+            Assert.That(bin.Count, Is.EqualTo(inBin.Length));
+            if (inBin.Length == 0)
+            {
+                Assert.That(bin.AverageConfidence, Is.EqualTo(0.0));
+                Assert.That(bin.Accuracy, Is.EqualTo(0.0));
+            }
+            else
+            {
+                double avgConf = inBin.Average(r => r.Confidence);
+                double acc = inBin.Count(r => r.Correct) / (double)inBin.Length;
+                Assert.That(bin.AverageConfidence, Is.EqualTo(avgConf).Within(1e-12));
+                Assert.That(bin.Accuracy, Is.EqualTo(acc).Within(1e-12));
+                expectedEce += Math.Abs(avgConf - acc) * inBin.Length / rows.Length;
+            }
+        }
+        Assert.That(diag.ExpectedCalibrationError, Is.EqualTo(expectedEce).Within(1e-12));
+    }
+
+    [Test]
+    public void EvaluateCalibration_RespectsCurrentAbstentionThreshold_AndDoesNotMutate()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ThreeOptions, abstentionThreshold: 1.0);
+        var examples = BuildLabeledExamples(embedder, head);
+
+        var diag = head.EvaluateCalibration(examples, binCount: 5);
+
+        Assert.That(diag.ExampleCount, Is.EqualTo(examples.Length));
+        Assert.That(diag.AnsweredCount, Is.EqualTo(0));
+        Assert.That(diag.Coverage, Is.EqualTo(0.0));
+        Assert.That(diag.AnsweredAccuracy, Is.EqualTo(0.0));
+        Assert.That(diag.ExpectedCalibrationError, Is.EqualTo(0.0));
+        Assert.That(diag.BrierScore, Is.EqualTo(0.0));
+        Assert.That(diag.MeanNegativeLogLikelihood, Is.EqualTo(0.0));
+        Assert.That(head.IsCalibrated, Is.False);
+        Assert.That(head.AbstentionThreshold, Is.EqualTo(1.0));
+        Assert.That(head.Predict(embedder.Embed("billing refund")).Calibrated, Is.False);
+    }
+
+    [Test]
+    public void EvaluateCalibration_InvalidInputs_Throw()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ThreeOptions);
+        var examples = BuildLabeledExamples(embedder, head);
+
+        Assert.That(() => head.EvaluateCalibration(null!), Throws.ArgumentNullException);
+        Assert.That(() => head.EvaluateCalibration([]), Throws.ArgumentException);
+        Assert.That(() => head.EvaluateCalibration([examples[0]]), Throws.ArgumentException);
+        Assert.That(() => head.EvaluateCalibration(examples, binCount: 0), Throws.InstanceOf<ArgumentOutOfRangeException>());
+        Assert.That(
+            () => head.EvaluateCalibration([examples[0], new LabeledExample(embedder.Embed("y"), examples[0].Option)]),
+            Throws.ArgumentException.With.Message.Contains("distinct target labels"));
+        Assert.That(head.IsCalibrated, Is.False);
+    }
+
+    static LabeledExample[] BuildLabeledExamples(HashEmbeddingGenerator embedder, VdmLinearChoiceHead head)
+    {
+        var examples = new List<LabeledExample>();
+        for (int i = 0; i < ProbeTexts.Length; i++)
+        {
+            var emb = embedder.Embed(ProbeTexts[i]);
+            var pred = head.Predict(emb).Choice;
+            // Mix correct and incorrect labels deterministically.
+            string label = i % 2 == 0 ? pred : ThreeOptions.First(o => !string.Equals(o, pred, StringComparison.Ordinal));
+            examples.Add(new LabeledExample(emb, label));
+        }
+        return examples.ToArray();
+    }
+
     static ReadOnlyMemory<float> FindEmbeddingWithVaryingLogits(VdmLinearChoiceHead head, HashEmbeddingGenerator embedder)
     {
         foreach (var text in ProbeTexts)
@@ -357,3 +591,8 @@ public class VdmLinearChoiceHeadTests
         return best;
     }
 }
+
+
+
+
+

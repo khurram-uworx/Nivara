@@ -24,6 +24,8 @@ int numSamples = 5;
 string? dumpWeightsPath = null;
 bool help = false;
 
+ValidateArgs(args);
+
 nEmbd = SampleArgs.GetInt(args, "--n-embd", nEmbd);
 nLayer = SampleArgs.GetInt(args, "--n-layer", nLayer);
 blockSize = SampleArgs.GetInt(args, "--block-size", blockSize);
@@ -44,7 +46,7 @@ help = SampleArgs.HasFlag(args, "--help") || SampleArgs.HasFlag(args, "-h");
 if (help)
 {
     Console.WriteLine("""
-MicroGpt on Nivara AutoDiff
+MicroGpt on Nivara AutoDiff (faithful Karpathy CPU-only reference)
 
 Options:
   --n-embd <int>          Embedding dimension (default: 16)
@@ -61,6 +63,7 @@ Options:
   --temperature <float>   Sampling temperature (default: 1.0)
   --seed <int>            RNG seed (default: 42)
   --samples <int>         Number of generated samples (default: 5)
+  --dump-weights <path>   Dump per-parameter weight stats to JSON
   --help, -h              Show this help
 
 Karpathy defaults for A vs C comparison:
@@ -157,11 +160,9 @@ Console.WriteLine($"\ntime: {sw.Elapsed.TotalSeconds:F2}s");
 if (!string.IsNullOrWhiteSpace(dumpWeightsPath))
 {
     Console.Write($"Dumping weights to {dumpWeightsPath}... ");
-    var weightDict = new Dictionary<string, float[]>();
-    var paramNames = new[] { "wte", "wpe" };
     var allWeightArrays = new List<(string name, float[] data)>();
+    var paramNames = new[] { "wte", "wpe" };
 
-    // Collect all param data
     for (int pi = 0; pi < model.Parameters.Count; pi++)
     {
         var p = model.Parameters[pi];
@@ -171,7 +172,6 @@ if (!string.IsNullOrWhiteSpace(dumpWeightsPath))
         allWeightArrays.Add((name, data));
     }
 
-    // Write as JSON
     using (var fs = File.CreateText(dumpWeightsPath))
     {
         fs.WriteLine("{");
@@ -239,4 +239,44 @@ static string Generate(
         res += tokenizer.Decode(t);
     }
     return res;
+}
+
+static void ValidateArgs(string[] args)
+{
+    var valueFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "--n-embd", "--n-layer", "--block-size", "--n-head", "--steps",
+        "--lr", "--beta1", "--beta2", "--init-std", "--temperature", "--seed", "--samples",
+        "--dump-weights"
+    };
+    var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "--no-weight-tying", "--lr-decay", "--help", "-h"
+    };
+
+    for (int i = 0; i < args.Length; i++)
+    {
+        var token = args[i];
+        if (!token.StartsWith("-", StringComparison.Ordinal))
+            Fail($"Unexpected argument '{token}'.");
+
+        if (boolFlags.Contains(token))
+            continue;
+
+        if (valueFlags.Contains(token))
+        {
+            if (i + 1 >= args.Length || args[i + 1].StartsWith("-", StringComparison.Ordinal))
+                Fail($"Missing value for {token}.");
+            i++;
+            continue;
+        }
+
+        Fail($"Unknown option '{token}'.");
+    }
+}
+
+static void Fail(string message)
+{
+    Console.Error.WriteLine($"Error: {message}");
+    Environment.Exit(2);
 }
