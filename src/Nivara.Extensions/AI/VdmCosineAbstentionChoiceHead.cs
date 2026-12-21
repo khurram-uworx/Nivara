@@ -14,12 +14,17 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
     const double DefaultBaselineTemperature = 0.067d;
     const double DefaultBaselineNoneLogit = 0.075d;
     const double DefaultChoiceTemperature = 1.050d;
+    const double FitLogTemperatureMin = -5.0;
+    const double FitLogTemperatureMax = 5.0;
+    const int FitGridSteps = 200;
+    const int FitRefineIterations = 80;
 
     readonly int dimensions;
     readonly double headTemperature;
-    readonly double choiceTemperature;
+    double choiceTemperature;
     readonly double noneIntercept;
     readonly bool hasNoneMlp;
+    bool isCalibrated;
 
     VdmCosineAbstentionChoiceHead(int dimensions, double baselineTemperature, double baselineNoneLogit, double choiceTemperature)
     {
@@ -54,6 +59,12 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
 
     /// <summary>Gets a value indicating whether this instance is a heuristic (untrained/uncalibrated) head.</summary>
     public bool IsHeuristic => !hasNoneMlp;
+
+    /// <summary>
+    /// Gets a value indicating whether a temperature calibration transform has been fitted and applied to this head.
+    /// This means calibrated temperature scaling is applied; it does not claim ECE/bootstrap/report-backed certification.
+    /// </summary>
+    public bool IsCalibrated => isCalibrated;
 
     /// <summary>
     /// Creates a heuristic cosine-abstention head with no learned weights. The none logit is constant.
@@ -106,8 +117,9 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
     /// <c>Choice</c> becomes <c>none</c> when none wins or the threshold triggers; <c>Abstained</c> reports either case.
     /// </returns>
     /// <remarks>
-    /// This head is heuristic/uncalibrated (<see cref="VdmChoiceDecision.Calibrated"/> is always <c>false</c>) and has no
-    /// calibration-fitting helper. <paramref name="calibrationTemperature"/> is a per-call softmax temperature override, not a fitted calibration.
+    /// This head is heuristic by default. When <see cref="CalibrateTemperature"/> has been applied, <see cref="VdmChoiceDecision.Calibrated"/>
+    /// reports <c>true</c> to indicate a fitted temperature-scaling transform is active; this is not ECE/bootstrap/report-backed certification.
+    /// <paramref name="calibrationTemperature"/> is a per-call softmax temperature override, not a fitted calibration.
     /// </remarks>
     public VdmChoiceDecision Score(
         ReadOnlyMemory<float> state,
@@ -166,28 +178,7 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
                 throw new ArgumentException($"Option embedding dimension {optionSpans[i].Length} at index {i} does not match head dimension {dimensions}.", nameof(optionEmbeddings));
         }
 
-        Span<float> centroid = dimensions <= 256 ? stackalloc float[dimensions] : new float[dimensions];
-        ComputeCentroid(optionSpans, centroid);
-
-        Span<float> centeredQuestion = dimensions <= 256 ? stackalloc float[dimensions] : new float[dimensions];
-        Subtract(question, centroid, centeredQuestion);
-        NormalizeInPlace(centeredQuestion, nameof(question));
-
-        Span<float> centeredOption = dimensions <= 256 ? stackalloc float[dimensions] : new float[dimensions];
-        Span<float> stateHat = dimensions <= 256 ? stackalloc float[dimensions] : new float[dimensions];
-        state.CopyTo(stateHat);
-        NormalizeInPlace(stateHat, nameof(state));
-
-        var logits = new double[labels.Length + 1];
-        for (int i = 0; i < optionSpans.Length; i++)
-        {
-            Subtract(optionSpans[i].Span, centroid, centeredOption);
-            NormalizeInPlace(centeredOption, nameof(optionEmbeddings));
-            var cosine = TensorPrimitives.Dot(stateHat, centeredOption);
-            logits[i] = cosine / headTemperature;
-        }
-
-        logits[labels.Length] = ComputeNoneLogit(stateHat, centeredQuestion);
+        var logits = ComputeLogitsCore(state, question, optionSpans);
         var probs = Softmax(logits, effectiveCalibrationTemperature);
 
         int bestOptionIndex = ArgMax(probs, labels.Length);
@@ -214,7 +205,130 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
             Probabilities: probabilities,
             NoneProbability: noneProbability,
             Abstained: abstained,
-            Calibrated: false);
+            Calibrated: isCalibrated);
+    }
+
+    double[] ComputeLogitsCore(ReadOnlySpan<float> state, ReadOnlySpan<float> question, IReadOnlyList<ReadOnlyMemory<float>> optionEmbeddings)
+    {
+        Span<float> centroid = dimensions <= 256 ? stackalloc float[dimensions] : new float[dimensions];
+        ComputeCentroid(optionEmbeddings, centroid);
+
+        Span<float> centeredQuestion = dimensions <= 256 ? stackalloc float[dimensions] : new float[dimensions];
+        Subtract(question, centroid, centeredQuestion);
+        NormalizeInPlace(centeredQuestion, nameof(question));
+
+        Span<float> centeredOption = dimensions <= 256 ? stackalloc float[dimensions] : new float[dimensions];
+        Span<float> stateHat = dimensions <= 256 ? stackalloc float[dimensions] : new float[dimensions];
+        state.CopyTo(stateHat);
+        NormalizeInPlace(stateHat, nameof(state));
+
+        var logits = new double[optionEmbeddings.Count + 1];
+        for (int i = 0; i < optionEmbeddings.Count; i++)
+        {
+            Subtract(optionEmbeddings[i].Span, centroid, centeredOption);
+            NormalizeInPlace(centeredOption, nameof(optionEmbeddings));
+            var cosine = TensorPrimitives.Dot(stateHat, centeredOption);
+            logits[i] = cosine / headTemperature;
+        }
+
+        logits[optionEmbeddings.Count] = ComputeNoneLogit(stateHat, centeredQuestion);
+        return logits;
+    }
+
+    /// <summary>
+    /// Fits a post-hoc temperature scaling transform on labeled examples by minimizing mean negative
+    /// log-likelihood over <c>log(temperature)</c> in <c>[-5, 5]</c>. Pass held-out examples (not the
+    /// examples used to choose model options) for an honest fit. Temperature is inference-only.
+    /// </summary>
+    /// <param name="examples">Labeled cosine-scoring examples; each correct option must be present in the example labels.</param>
+    /// <param name="apply">When <c>true</c>, sets <see cref="ChoiceTemperature"/> and marks the head calibrated; when <c>false</c>, the head is not modified.</param>
+    /// <returns>The fitted temperature, example count, fitted and baseline negative log-likelihood, and whether it was applied.</returns>
+    public VdmTemperatureCalibration CalibrateTemperature(IReadOnlyList<VdmCosineCalibrationExample> examples, bool apply = true)
+    {
+        ArgumentNullException.ThrowIfNull(examples);
+        if (examples.Count < 2)
+            throw new ArgumentException("Temperature calibration requires at least two examples.", nameof(examples));
+
+        var logits = new double[examples.Count][];
+        var labels = new int[examples.Count];
+        var distinctLabels = new HashSet<int>();
+        for (int i = 0; i < examples.Count; i++)
+        {
+            var example = examples[i];
+            if (example.OptionEmbeddings is null) throw new ArgumentException("Example option embeddings must not be null.", nameof(examples));
+            if (example.OptionLabels is null) throw new ArgumentException("Example option labels must not be null.", nameof(examples));
+            if (example.OptionEmbeddings.Count != example.OptionLabels.Count)
+                throw new ArgumentException("Option embeddings and labels must have the same count.", nameof(examples));
+            if (example.OptionLabels.Count < 1)
+                throw new ArgumentException("At least one option is required.", nameof(examples));
+            if (example.State.Length != dimensions)
+                throw new ArgumentException($"State dimension {example.State.Length} does not match head dimension {dimensions}.", nameof(examples));
+            if (example.Question.Length != dimensions)
+                throw new ArgumentException($"Question dimension {example.Question.Length} does not match head dimension {dimensions}.", nameof(examples));
+            if (example.CorrectOption is null)
+                throw new ArgumentException("Correct option must not be null.", nameof(examples));
+
+            var optionSpans = new ReadOnlyMemory<float>[example.OptionEmbeddings.Count];
+            for (int j = 0; j < example.OptionEmbeddings.Count; j++)
+            {
+                optionSpans[j] = example.OptionEmbeddings[j];
+                if (optionSpans[j].Length != dimensions)
+                    throw new ArgumentException($"Option embedding dimension {optionSpans[j].Length} at index {j} does not match head dimension {dimensions}.", nameof(examples));
+                if (example.OptionLabels[j] is null)
+                    throw new ArgumentException("Option labels must not contain null.", nameof(examples));
+                if (IsNone(example.OptionLabels[j]))
+                    throw new ArgumentException("Option labels must not include 'none'/'no_match'; the head adds a none outcome implicitly.", nameof(examples));
+            }
+
+            int label = IndexOfOption(example.OptionLabels, example.CorrectOption);
+            if (label < 0)
+                throw new ArgumentException($"Unknown option '{example.CorrectOption}'.", nameof(examples));
+
+            logits[i] = ComputeLogitsCore(example.State.Span, example.Question.Span, optionSpans);
+            labels[i] = label;
+            distinctLabels.Add(label);
+        }
+        if (distinctLabels.Count < 2)
+            throw new ArgumentException("Temperature calibration requires at least two distinct target labels.", nameof(examples));
+
+        double baselineNll = NegativeLogLikelihood(logits, labels, 1.0);
+        double bestLogTemperature = 0.0;
+        double bestNll = baselineNll;
+        double step = (FitLogTemperatureMax - FitLogTemperatureMin) / FitGridSteps;
+        for (int i = 0; i <= FitGridSteps; i++)
+        {
+            double logTemperature = FitLogTemperatureMin + i * step;
+            double nll = NegativeLogLikelihood(logits, labels, Math.Exp(logTemperature));
+            if (nll < bestNll)
+            {
+                bestNll = nll;
+                bestLogTemperature = logTemperature;
+            }
+        }
+
+        double lo = Math.Max(FitLogTemperatureMin, bestLogTemperature - step);
+        double hi = Math.Min(FitLogTemperatureMax, bestLogTemperature + step);
+        double refinedLogTemperature = RefineLogTemperature(logits, labels, lo, hi);
+        double fittedTemperature = Math.Exp(refinedLogTemperature);
+        double fittedNll = NegativeLogLikelihood(logits, labels, fittedTemperature);
+        if (!(fittedNll <= bestNll))
+        {
+            fittedTemperature = Math.Exp(bestLogTemperature);
+            fittedNll = bestNll;
+        }
+
+        if (apply)
+        {
+            choiceTemperature = fittedTemperature;
+            isCalibrated = true;
+        }
+
+        return new VdmTemperatureCalibration(
+            Temperature: fittedTemperature,
+            ExampleCount: examples.Count,
+            NegativeLogLikelihood: fittedNll,
+            BaselineNegativeLogLikelihood: baselineNll,
+            Applied: apply);
     }
 
     double ComputeNoneLogit(ReadOnlySpan<float> stateHat, ReadOnlySpan<float> centeredQuestionHat)
@@ -293,6 +407,67 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
         for (int i = 1; i < length; i++)
             if (values[i] > values[best]) best = i;
         return best;
+    }
+
+    static int IndexOfOption(IReadOnlyList<string> options, string option)
+    {
+        for (int i = 0; i < options.Count; i++)
+            if (string.Equals(options[i], option, StringComparison.Ordinal))
+                return i;
+        return -1;
+    }
+
+    static double NegativeLogLikelihood(double[][] logits, int[] labels, double temperature)
+    {
+        double total = 0.0;
+        for (int i = 0; i < logits.Length; i++)
+        {
+            var row = logits[i];
+            double max = double.NegativeInfinity;
+            for (int k = 0; k < row.Length; k++)
+            {
+                double scaled = row[k] / temperature;
+                if (scaled > max) max = scaled;
+            }
+
+            double sumExp = 0.0;
+            for (int k = 0; k < row.Length; k++)
+                sumExp += Math.Exp(row[k] / temperature - max);
+
+            total += Math.Log(sumExp) + max - row[labels[i]] / temperature;
+        }
+        return total / logits.Length;
+    }
+
+    static double RefineLogTemperature(double[][] logits, int[] labels, double lo, double hi)
+    {
+        const double phi = 0.6180339887498949;
+        double a = lo;
+        double b = hi;
+        double c = b - phi * (b - a);
+        double d = a + phi * (b - a);
+        double fc = NegativeLogLikelihood(logits, labels, Math.Exp(c));
+        double fd = NegativeLogLikelihood(logits, labels, Math.Exp(d));
+        for (int iteration = 0; iteration < FitRefineIterations && b - a > 1e-9; iteration++)
+        {
+            if (fc < fd)
+            {
+                b = d;
+                d = c;
+                fd = fc;
+                c = b - phi * (b - a);
+                fc = NegativeLogLikelihood(logits, labels, Math.Exp(c));
+            }
+            else
+            {
+                a = c;
+                c = d;
+                fc = fd;
+                d = a + phi * (b - a);
+                fd = NegativeLogLikelihood(logits, labels, Math.Exp(d));
+            }
+        }
+        return 0.5 * (a + b);
     }
 
     static bool IsNone(string option)

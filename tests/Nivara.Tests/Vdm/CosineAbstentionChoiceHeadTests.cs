@@ -185,4 +185,70 @@ public class CosineAbstentionChoiceHeadTests
         Assert.That(() => head.Score(new float[] { 1f, 0f, 0f }, new float[] { 1f, 0f, 0f }, goodOptions, labels, abstentionThreshold: 2d),
             Throws.TypeOf<ArgumentOutOfRangeException>());
     }
+
+    [Test]
+    public void CalibrateTemperature_Apply_SetsCalibratedAndDoesNotIncreaseNll()
+    {
+        var head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 4);
+        var examples = CreateCalibrationExamples();
+
+        var result = head.CalibrateTemperature(examples);
+
+        Assert.That(result.Applied, Is.True);
+        Assert.That(result.ExampleCount, Is.EqualTo(examples.Count));
+        Assert.That(result.Temperature, Is.GreaterThan(0d));
+        Assert.That(result.NegativeLogLikelihood, Is.LessThanOrEqualTo(result.BaselineNegativeLogLikelihood + 1e-9));
+        Assert.That(head.IsCalibrated, Is.True);
+        Assert.That(head.ChoiceTemperature, Is.EqualTo(result.Temperature).Within(1e-12));
+
+        var after = head.Score(examples[0].State, examples[0].Question, examples[0].OptionEmbeddings, examples[0].OptionLabels);
+        Assert.That(after.Calibrated, Is.True);
+        Assert.That(after.Probabilities.Values.Sum(), Is.EqualTo(1d).Within(1e-6));
+    }
+
+    [Test]
+    public void CalibrateTemperature_ApplyFalse_DoesNotMutate()
+    {
+        var head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 4);
+        var examples = CreateCalibrationExamples();
+        var beforeTemp = head.ChoiceTemperature;
+
+        var result = head.CalibrateTemperature(examples, apply: false);
+
+        Assert.That(result.Applied, Is.False);
+        Assert.That(result.Temperature, Is.GreaterThan(0d));
+        Assert.That(head.IsCalibrated, Is.False);
+        Assert.That(head.ChoiceTemperature, Is.EqualTo(beforeTemp).Within(1e-12));
+    }
+
+    [Test]
+    public void CalibrateTemperature_InvalidExamples_Throw()
+    {
+        var head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 4);
+        var valid = CreateCalibrationExamples();
+
+        Assert.That(() => head.CalibrateTemperature(null!), Throws.ArgumentNullException);
+        Assert.That(() => head.CalibrateTemperature([]), Throws.ArgumentException);
+        Assert.That(() => head.CalibrateTemperature([valid[0]]), Throws.ArgumentException);
+        Assert.That(() => head.CalibrateTemperature([valid[0], valid[0] with { CorrectOption = "missing" }]), Throws.ArgumentException);
+    }
+
+    static IReadOnlyList<VdmCosineCalibrationExample> CreateCalibrationExamples()
+    {
+        ReadOnlyMemory<float> question = new float[] { 1f, 0f, 0f, 0f };
+        ReadOnlyMemory<float>[] options =
+        [
+            new float[] { 1f, 0f, 0f, 0f },
+            new float[] { 0f, 1f, 0f, 0f }
+        ];
+        string[] labels = ["alpha", "beta"];
+
+        return
+        [
+            new VdmCosineCalibrationExample(new float[] { 0.95f, 0.05f, 0f, 0f }, question, options, labels, "alpha"),
+            new VdmCosineCalibrationExample(new float[] { 0.9f, 0.1f, 0f, 0f }, question, options, labels, "alpha"),
+            new VdmCosineCalibrationExample(new float[] { 0.05f, 0.95f, 0f, 0f }, question, options, labels, "beta"),
+            new VdmCosineCalibrationExample(new float[] { 0.1f, 0.9f, 0f, 0f }, question, options, labels, "beta")
+        ];
+    }
 }

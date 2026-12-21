@@ -646,6 +646,19 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
 /// <summary>A labeled embedding example for training a VDM choice head.</summary>
 public sealed record LabeledExample(ReadOnlyMemory<float> Embedding, string Option);
 
+/// <summary>A labeled example for calibrating a cosine VDM choice head.</summary>
+/// <param name="State">The state embedding.</param>
+/// <param name="Question">The question embedding.</param>
+/// <param name="OptionEmbeddings">Embeddings for each candidate option.</param>
+/// <param name="OptionLabels">Labels for each candidate option.</param>
+/// <param name="CorrectOption">The correct option label for this example.</param>
+public sealed record VdmCosineCalibrationExample(
+    ReadOnlyMemory<float> State,
+    ReadOnlyMemory<float> Question,
+    IReadOnlyList<ReadOnlyMemory<float>> OptionEmbeddings,
+    IReadOnlyList<string> OptionLabels,
+    string CorrectOption);
+
 /// <summary>A choice decision produced by a VDM choice head.</summary>
 /// <param name="Choice">
 /// The selected option. Equals the argmax option when not abstaining. When abstention is triggered by a confidence
