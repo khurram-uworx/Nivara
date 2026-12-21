@@ -38,35 +38,54 @@ internal static class SampleCliProcess
 
     static void AssertFresh(string dllPath, string dllName, string sampleName)
     {
-        string? projectDir = TryFindSampleProjectDirectory(sampleName);
-        if (projectDir is null)
-            return;
-
-        string? newestSource = null;
-        DateTime newestWriteUtc = DateTime.MinValue;
-        foreach (string path in EnumerateSampleSourceInputs(projectDir))
-        {
-            DateTime writeUtc = File.GetLastWriteTimeUtc(path);
-            if (writeUtc > newestWriteUtc)
-            {
-                newestWriteUtc = writeUtc;
-                newestSource = path;
-            }
-        }
-
-        if (newestSource is null)
+        if (IsFreshnessCheckDisabled())
             return;
 
         DateTime dllWriteUtc = File.GetLastWriteTimeUtc(dllPath);
-        if (dllWriteUtc >= newestWriteUtc)
+        string? newestInput = null;
+        DateTime newestWriteUtc = DateTime.MinValue;
+        string newestKind = "sample sources";
+
+        string? projectDir = TryFindSampleProjectDirectory(sampleName);
+        if (projectDir is not null)
+        {
+            foreach (string path in EnumerateSampleSourceInputs(projectDir))
+                ConsiderInput(path, "sample sources", ref newestInput, ref newestWriteUtc, ref newestKind);
+
+            foreach (string path in EnumerateSharedBuildInputs(projectDir))
+                ConsiderInput(path, "build inputs", ref newestInput, ref newestWriteUtc, ref newestKind);
+        }
+
+        foreach (string path in EnumerateDependencyInputs(dllPath, dllName))
+            ConsiderInput(path, "dependency outputs", ref newestInput, ref newestWriteUtc, ref newestKind);
+
+        if (newestInput is null || dllWriteUtc >= newestWriteUtc)
             return;
 
         Assert.Fail(
-            $"{dllName} appears stale relative to sample sources. "
+            $"{dllName} appears stale relative to {newestKind}. "
             + $"DLL: {dllPath} ({dllWriteUtc:O}, UTC). "
-            + $"Newest source: {newestSource} ({newestWriteUtc:O}, UTC). "
+            + $"Newer input: {newestInput} ({newestWriteUtc:O}, UTC). "
             + $"Build the sample before testing (e.g. 'dotnet build samples/{sampleName}/{sampleName}.csproj -c Release') "
             + "or build the solution (e.g. 'dotnet build Nivara.slnx -c Release').");
+    }
+
+    static void ConsiderInput(string path, string kind, ref string? newestInput, ref DateTime newestWriteUtc, ref string newestKind)
+    {
+        DateTime writeUtc = File.GetLastWriteTimeUtc(path);
+        if (writeUtc <= newestWriteUtc)
+            return;
+
+        newestWriteUtc = writeUtc;
+        newestInput = path;
+        newestKind = kind;
+    }
+
+    static bool IsFreshnessCheckDisabled()
+    {
+        string? value = Environment.GetEnvironmentVariable("NIVARA_SKIP_SAMPLE_FRESHNESS_CHECK");
+        return string.Equals(value, "1", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
     }
 
     static string? TryFindSampleProjectDirectory(string sampleName)
@@ -79,13 +98,55 @@ internal static class SampleCliProcess
 
     static IEnumerable<string> EnumerateSampleSourceInputs(string projectDir)
     {
-        foreach (string pattern in new[] { "*.cs", "*.csproj" })
+        foreach (string pattern in new[] { "*.cs", "*.csproj", "*.props", "*.targets" })
         {
             foreach (string path in Directory.EnumerateFiles(projectDir, pattern, SearchOption.AllDirectories))
             {
                 if (!IsBuildOutputPath(path))
                     yield return path;
             }
+        }
+    }
+
+    static IEnumerable<string> EnumerateSharedBuildInputs(string projectDir)
+    {
+        string? samplesDir = Path.GetDirectoryName(projectDir);
+        if (samplesDir is null)
+            yield break;
+
+        foreach (string name in new[] { "Directory.Build.props", "Directory.Build.targets" })
+        {
+            string path = Path.Combine(samplesDir, name);
+            if (File.Exists(path))
+                yield return path;
+        }
+
+        string? repoRoot = Path.GetDirectoryName(samplesDir);
+        if (repoRoot is null)
+            yield break;
+
+        foreach (string name in new[] { "Directory.Build.props", "Directory.Build.targets" })
+        {
+            string path = Path.Combine(repoRoot, name);
+            if (File.Exists(path))
+                yield return path;
+        }
+    }
+
+    static IEnumerable<string> EnumerateDependencyInputs(string dllPath, string dllName)
+    {
+        string? directory = Path.GetDirectoryName(dllPath);
+        if (directory is null)
+            yield break;
+
+        foreach (string dependencyName in new[] { "Nivara.dll", "Nivara.Extensions.dll", "Nivara.Samples.dll" })
+        {
+            if (string.Equals(dependencyName, dllName, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            string path = Path.Combine(directory, dependencyName);
+            if (File.Exists(path))
+                yield return path;
         }
     }
 
