@@ -43,14 +43,6 @@ public static class SpaceOpsAIFunctions
     const string LeaveOneOutCentroidDistancesDescription =
         "Geometric leave-one-out centroid distances as squared Euclidean distance from each row to the centroid of the other rows; not a posterior. Returns one distance per input row in input order.";
 
-    /// <summary>Result of the <c>spaceKnnOutlierScores</c> tool: per-row squared k-th-nearest-neighbour distances with an explicit non-posterior semantics caveat.</summary>
-    /// <param name="Scores">One squared k-th-nearest-neighbour distance per input row, in input order.</param>
-    /// <param name="Semantics">Explicit non-posterior semantics for the scores.</param>
-    public sealed record KnnOutlierScoresResult(IReadOnlyList<double> Scores, string Semantics);
-    /// <summary>Result of the <c>spaceLeaveOneOutCentroidDistances</c> tool: per-row leave-one-out centroid distances with an explicit non-posterior semantics caveat.</summary>
-    /// <param name="Distances">One squared Euclidean distance per input row to the centroid of the other rows, in input order.</param>
-    /// <param name="Semantics">Explicit non-posterior semantics for the distances.</param>
-    public sealed record LeaveOneOutCentroidDistancesResult(IReadOnlyList<double> Distances, string Semantics);
 
     static readonly AIFunctionFactoryOptions defaultSchemaOptions = CreateSchemaOptions(kMinimum: 1);
     static readonly AIFunctionFactoryOptions membershipSchemaOptions = CreateSchemaOptions(kMinimum: 0);
@@ -226,10 +218,10 @@ public static class SpaceOpsAIFunctions
             {
                 ArgumentNullException.ThrowIfNull(vectorsFlat);
                 var rowCount = GetFlatRowCount(vectorsFlat, dimensions, nameof(vectorsFlat));
-                var scores = runtime is null
+                var result = runtime is null
                     ? SpaceOps.KnnOutlierScores(vectorsFlat, rowCount, dimensions, k, cancellationToken)
                     : SilkSpaceOps.KnnOutlierScores(runtime, vectorsFlat, rowCount, dimensions, k, cancellationToken);
-                return new KnnOutlierScoresResult(scores, KnnOutlierScoresDescription);
+                return result with { Semantics = KnnOutlierScoresDescription };
             },
             new AIFunctionFactoryOptions
             {
@@ -247,7 +239,8 @@ public static class SpaceOpsAIFunctions
             {
                 ArgumentNullException.ThrowIfNull(vectorsFlat);
                 var rowCount = GetFlatRowCount(vectorsFlat, dimensions, nameof(vectorsFlat));
-                return new LeaveOneOutCentroidDistancesResult(SpaceOps.LeaveOneOutCentroidDistances(vectorsFlat, rowCount, dimensions, cancellationToken), LeaveOneOutCentroidDistancesDescription);
+                var result = SpaceOps.LeaveOneOutCentroidDistances(vectorsFlat, rowCount, dimensions, cancellationToken);
+                return result with { Semantics = LeaveOneOutCentroidDistancesDescription };
             },
             new AIFunctionFactoryOptions
             {

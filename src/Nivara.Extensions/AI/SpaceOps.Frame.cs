@@ -12,8 +12,8 @@ public static partial class SpaceOps
     /// <param name="nullReplacement">Supplies a vector for each null embedding row. Required when the column contains nulls.</param>
     /// <param name="dimension">Embedding dimension. Inferred from the first non-null vector when omitted.</param>
     /// <param name="cancellationToken">Cancels the quadratic computation.</param>
-    /// <returns>One squared k-th-nearest-neighbour distance per frame row.</returns>
-    public static IReadOnlyList<double> KnnOutlierScores(
+    /// <returns>The per-row outlier scores and non-posterior semantics.</returns>
+    public static KnnOutlierScoresResult KnnOutlierScores(
         this NivaraFrame frame,
         string embeddingColumnName = "Embedding",
         int k = 5,
@@ -52,9 +52,9 @@ public static partial class SpaceOps
         ArgumentException.ThrowIfNullOrWhiteSpace(rowIndexColumnName);
 
         var scores = frame.KnnOutlierScores(embeddingColumnName, k, nullReplacement, dimension, cancellationToken);
-        var scoreValues = new double[scores.Count];
+        var scoreValues = new double[scores.Scores.Count];
         for (int i = 0; i < scoreValues.Length; i++)
-            scoreValues[i] = scores[i];
+            scoreValues[i] = scores.Scores[i];
 
         var rows = new int[frame.RowCount];
         for (int i = 0; i < rows.Length; i++)
@@ -74,8 +74,8 @@ public static partial class SpaceOps
     /// <param name="nullReplacement">Supplies a vector for each null embedding row. Required when the column contains nulls.</param>
     /// <param name="dimension">Embedding dimension. Inferred from the first non-null vector when omitted.</param>
     /// <param name="cancellationToken">Cancels the computation.</param>
-    /// <returns>One squared distance per input row.</returns>
-    public static IReadOnlyList<double> LeaveOneOutCentroidDistances(
+    /// <returns>The per-row leave-one-out centroid distances and non-posterior semantics.</returns>
+    public static LeaveOneOutCentroidDistancesResult LeaveOneOutCentroidDistances(
         this NivaraFrame frame,
         string embeddingColumnName = "Embedding",
         NullEmbeddingReplacement? nullReplacement = null,
@@ -111,9 +111,9 @@ public static partial class SpaceOps
         ArgumentException.ThrowIfNullOrWhiteSpace(rowIndexColumnName);
 
         var scores = frame.LeaveOneOutCentroidDistances(embeddingColumnName, nullReplacement, dimension, cancellationToken);
-        var scoreValues = new double[scores.Count];
+        var scoreValues = new double[scores.Distances.Count];
         for (int i = 0; i < scoreValues.Length; i++)
-            scoreValues[i] = scores[i];
+            scoreValues[i] = scores.Distances[i];
 
         var rows = new int[frame.RowCount];
         for (int i = 0; i < rows.Length; i++)

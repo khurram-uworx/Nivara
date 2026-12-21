@@ -119,3 +119,21 @@ public sealed record CounterfactualChoiceRow(
     IReadOnlyList<string> VariantTies,
     double MaxSharedLogitDelta,
     bool SharedScoresUnchanged);
+
+/// <summary>
+/// Result of <c>SpaceOps.KnnOutlierScores</c>. Geometric k-NN outlier scores; not a posterior.
+/// </summary>
+/// <param name="Scores">One squared Euclidean k-th-nearest-neighbour distance per input row, in input order. Larger means more isolated.</param>
+/// <param name="Semantics">Explicit non-posterior semantics.</param>
+public sealed record KnnOutlierScoresResult(
+    IReadOnlyList<double> Scores,
+    string Semantics = "Geometric k-NN outlier scores (squared Euclidean distance to k-th nearest other row); larger means more isolated; not a posterior.");
+
+/// <summary>
+/// Result of <c>SpaceOps.LeaveOneOutCentroidDistances</c>. Geometric leave-one-out centroid distances; not a posterior.
+/// </summary>
+/// <param name="Distances">One squared Euclidean distance per input row to the centroid of the other rows, in input order.</param>
+/// <param name="Semantics">Explicit non-posterior semantics.</param>
+public sealed record LeaveOneOutCentroidDistancesResult(
+    IReadOnlyList<double> Distances,
+    string Semantics = "Geometric leave-one-out centroid distances (squared Euclidean distance to the centroid of the other rows); not a posterior.");

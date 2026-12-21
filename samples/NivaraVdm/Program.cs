@@ -135,10 +135,10 @@ if (SampleArgs.HasFlag(args, "--space-ops"))
     var nearestReference = SpaceOps.NearestReference(queryEmbedding.Span, seedLabelIndices, seedVectors, options);
     Console.WriteLine($"nearest reference: {nearestReference.Label} (margin {nearestReference.Margin:F4}) — {nearestReference.Semantics}");
 
-    var outlierScores = silkRuntime is null
+    var outlierResult = silkRuntime is null
         ? SpaceOps.KnnOutlierScores(seedVectors, k: 2)
         : SilkSpaceOps.KnnOutlierScores(silkRuntime, seedVectors, k: 2);
-    Console.WriteLine($"k-NN outlier scores (k=2): {string.Join(", ", outlierScores.Select(v => v.ToString("F3")))}");
+    Console.WriteLine($"k-NN outlier scores (k=2): {string.Join(", ", outlierResult.Scores.Select(v => v.ToString("F3")))}");
 
     var membership = silkRuntime is null
         ? SpaceOps.MembershipByKnnDistance(queryEmbedding.Span, seedVectors)

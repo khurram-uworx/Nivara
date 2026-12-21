@@ -476,9 +476,9 @@ public class SpaceOpsAIFunctionsTests
 
         Assert.That(json.ValueKind, Is.EqualTo(JsonValueKind.Object));
         var scores = json.GetProperty("scores");
-        Assert.That(scores.GetArrayLength(), Is.EqualTo(expected.Count));
-        for (int i = 0; i < expected.Count; i++)
-            Assert.That(scores[i].GetDouble(), Is.EqualTo(expected[i]).Within(1e-12), $"index {i}");
+        Assert.That(scores.GetArrayLength(), Is.EqualTo(expected.Scores.Count));
+        for (int i = 0; i < expected.Scores.Count; i++)
+            Assert.That(scores[i].GetDouble(), Is.EqualTo(expected.Scores[i]).Within(1e-12), $"index {i}");
         Assert.That(json.GetProperty("semantics").GetString(), Does.Contain("not a posterior"));
         Assert.That(json.GetProperty("semantics").GetString(), Does.Contain("larger means more isolated"));
     }
@@ -495,9 +495,9 @@ public class SpaceOpsAIFunctionsTests
             new { vectorsFlat, dimensions = 2 });
 
         var scores = json.GetProperty("scores");
-        Assert.That(scores.GetArrayLength(), Is.EqualTo(expected.Count));
-        for (int i = 0; i < expected.Count; i++)
-            Assert.That(scores[i].GetDouble(), Is.EqualTo(expected[i]).Within(1e-12), $"index {i}");
+        Assert.That(scores.GetArrayLength(), Is.EqualTo(expected.Scores.Count));
+        for (int i = 0; i < expected.Scores.Count; i++)
+            Assert.That(scores[i].GetDouble(), Is.EqualTo(expected.Scores[i]).Within(1e-12), $"index {i}");
     }
 
     [Test]
@@ -513,9 +513,9 @@ public class SpaceOpsAIFunctionsTests
 
         Assert.That(json.ValueKind, Is.EqualTo(JsonValueKind.Object));
         var distances = json.GetProperty("distances");
-        Assert.That(distances.GetArrayLength(), Is.EqualTo(expected.Count));
-        for (int i = 0; i < expected.Count; i++)
-            Assert.That(distances[i].GetDouble(), Is.EqualTo(expected[i]).Within(1e-12), $"index {i}");
+        Assert.That(distances.GetArrayLength(), Is.EqualTo(expected.Distances.Count));
+        for (int i = 0; i < expected.Distances.Count; i++)
+            Assert.That(distances[i].GetDouble(), Is.EqualTo(expected.Distances[i]).Within(1e-12), $"index {i}");
         Assert.That(json.GetProperty("semantics").GetString(), Does.Contain("not a posterior"));
         Assert.That(json.GetProperty("semantics").GetString(), Does.Contain("centroid"));
     }

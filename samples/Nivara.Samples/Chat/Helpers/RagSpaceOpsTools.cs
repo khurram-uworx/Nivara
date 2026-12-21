@@ -87,9 +87,10 @@ public static class RagSpaceOpsTools
             {
                 int take = topN > 0 ? topN : defaultTopN;
                 EnsureMinRows(frame, 2, "outlier scoring");
-                var scores = runtime is null
+                var result = runtime is null
                     ? SpaceOps.KnnOutlierScores(frame, "Embedding", k, cancellationToken: cancellationToken)
                     : SilkSpaceOps.KnnOutlierScores(runtime, frame, "Embedding", k, cancellationToken);
+                var scores = result.Scores;
                 if (scores.Count != chunks.Count)
                     throw new InvalidOperationException($"Outlier score count ({scores.Count}) does not match chunk count ({chunks.Count}).");
 
