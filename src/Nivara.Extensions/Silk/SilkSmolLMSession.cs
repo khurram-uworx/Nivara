@@ -202,6 +202,11 @@ public sealed class SilkSmolLMSession : IDisposable
     /// </summary>
     /// <param name="adapterPath">The adapter path.</param>
     public void LoadAdapterBundle(string adapterPath) => runner.LoadAdapterBundle(adapterPath);
+
+    /// <summary>
+    /// Merges the currently loaded LoRA adapter into the base weights in place and releases LoRA buffers.
+    /// </summary>
+    public void MergeLoadedAdapter() => runner.MergeLoadedAdapter();
     /// <summary>
     /// Releases resources used by this instance.
     /// </summary>

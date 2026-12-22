@@ -244,3 +244,11 @@ Nivara.Extensions.Blas.BlasOptions.ThrowOnFailure.get -> bool
 Nivara.Extensions.Blas.BlasOptions.ThrowOnFailure.set -> void
 static Nivara.Extensions.Blas.NivaraBlas.EnterBlas(string? path, int threadCount, int openBlasThreads, bool throwOnFailure) -> System.IDisposable?
 static Nivara.Extensions.Blas.NivaraBlas.UseBlas(string? path, int threadCount, int openBlasThreads, bool throwOnFailure) -> bool
+Nivara.Silk.SilkQwenGpuRunner.MergeLoadedAdapter() -> void
+Nivara.Silk.SilkQwenSession.MergeLoadedAdapter() -> void
+Nivara.Silk.SilkSmolLMGpuRunner.MergeLoadedAdapter() -> void
+Nivara.Silk.SilkSmolLMSession.MergeLoadedAdapter() -> void
+required Nivara.Silk.SilkQwenGpuRunner.LoraPair.AData -> float[]!
+required Nivara.Silk.SilkQwenGpuRunner.LoraPair.BData -> float[]!
+required Nivara.Silk.SilkSmolLMGpuRunner.LoraPair.AData -> float[]!
+required Nivara.Silk.SilkSmolLMGpuRunner.LoraPair.BData -> float[]!

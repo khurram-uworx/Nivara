@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Nivara.Silk;
 
 /// <summary>
@@ -398,5 +400,101 @@ internal static class SilkLoraDecodeOps
             SilkLauncher.GemmGemvAddSubgroup(runtime, mlp, wd, outBuf, residual, inter, hidden);
 
         AddLoraDelta(runtime, mlp, downLoraA, downLoraB, loraRank, loraScale, loraTmpBuf, outBuf, 1, inter, hidden);
+    }
+
+    /// <summary>
+    /// Merges a LoRA delta into a transposed F32 weight buffer in place.
+    /// Weight layout is [inFeatures, outFeatures] row-major (Silk transposed layout).
+    /// Delta matches CPU merge: w[i*out + j] += scale * sum_k(A[i*rank+k] * B[k*out+j]).
+    /// </summary>
+    public static void MergeTransposedWeightF32(
+        SilkRuntime runtime,
+        nint weightBuffer,
+        int inFeatures,
+        int outFeatures,
+        float[] aData,
+        float[] bData,
+        int rank,
+        float scale)
+    {
+        if (weightBuffer == 0) throw new ArgumentException("Weight buffer is null.", nameof(weightBuffer));
+        var w = runtime.Download(weightBuffer, inFeatures * outFeatures);
+        ApplyLoraDeltaTransposed(w, aData, bData, inFeatures, outFeatures, rank, scale);
+        runtime.Upload(weightBuffer, w);
+    }
+
+    /// <summary>
+    /// Merges a LoRA delta into a transposed F16 (Half) weight buffer in place.
+    /// </summary>
+    public static void MergeTransposedWeightF16(
+        SilkRuntime runtime,
+        nint weightBuffer,
+        int inFeatures,
+        int outFeatures,
+        float[] aData,
+        float[] bData,
+        int rank,
+        float scale)
+    {
+        if (weightBuffer == 0) throw new ArgumentException("Weight buffer is null.", nameof(weightBuffer));
+        var bits = runtime.DownloadUshort(weightBuffer, inFeatures * outFeatures);
+        var w = new float[bits.Length];
+        for (int i = 0; i < bits.Length; i++) w[i] = (float)BitConverter.UInt16BitsToHalf(bits[i]);
+        ApplyLoraDeltaTransposed(w, aData, bData, inFeatures, outFeatures, rank, scale);
+        for (int i = 0; i < bits.Length; i++) bits[i] = BitConverter.HalfToUInt16Bits((Half)w[i]);
+        runtime.Upload(weightBuffer, bits.AsSpan());
+    }
+
+    /// <summary>
+    /// Merges a LoRA delta into a transposed BF16 weight buffer in place.
+    /// </summary>
+    public static void MergeTransposedWeightBf16(
+        SilkRuntime runtime,
+        nint weightBuffer,
+        int inFeatures,
+        int outFeatures,
+        float[] aData,
+        float[] bData,
+        int rank,
+        float scale)
+    {
+        if (weightBuffer == 0) throw new ArgumentException("Weight buffer is null.", nameof(weightBuffer));
+        var bf16 = runtime.DownloadBFloat16(weightBuffer, inFeatures * outFeatures);
+        var w = new float[bf16.Length];
+        for (int i = 0; i < bf16.Length; i++) w[i] = (float)bf16[i];
+        ApplyLoraDeltaTransposed(w, aData, bData, inFeatures, outFeatures, rank, scale);
+        var merged = new BFloat16[w.Length];
+        for (int i = 0; i < w.Length; i++) merged[i] = (BFloat16)w[i];
+        runtime.Upload(weightBuffer, merged.AsSpan());
+    }
+
+    static void ApplyLoraDeltaTransposed(
+        float[] w,
+        float[] aData,
+        float[] bData,
+        int inFeatures,
+        int outFeatures,
+        int rank,
+        float scale)
+    {
+        if (aData.Length != inFeatures * rank)
+            throw new InvalidOperationException($"LoRA A length mismatch: expected {inFeatures * rank}, got {aData.Length}.");
+        if (bData.Length != rank * outFeatures)
+            throw new InvalidOperationException($"LoRA B length mismatch: expected {rank * outFeatures}, got {bData.Length}.");
+        if (w.Length != inFeatures * outFeatures)
+            throw new InvalidOperationException($"Weight length mismatch: expected {inFeatures * outFeatures}, got {w.Length}.");
+
+        for (int i = 0; i < inFeatures; i++)
+        {
+            int wRow = i * outFeatures;
+            int aRow = i * rank;
+            for (int j = 0; j < outFeatures; j++)
+            {
+                float sum = 0f;
+                for (int k = 0; k < rank; k++)
+                    sum += aData[aRow + k] * bData[k * outFeatures + j];
+                w[wRow + j] += scale * sum;
+            }
+        }
     }
 }
