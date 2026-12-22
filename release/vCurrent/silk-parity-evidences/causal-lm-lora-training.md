@@ -46,23 +46,38 @@ Real-checkpoint explicit smokes (human-run, local checkpoints only):
 dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkLlamaLoRATrainerParityTests.RealCheckpoint_Qwen05B_LoraQv_ForwardLossParitySmoke|FullyQualifiedName~SilkLlamaLoRATrainerParityTests.RealCheckpoint_SmolLM135M_LoraQv_ForwardLossParitySmoke"
 ```
 
-## Canonical metadata (capture template — fill when run)
+## Canonical metadata (captured run — #1863, synthetic/shared)
 
 | Field | Value |
 |---|---|
 | Matrix row / claim | Causal LM LoRA training (Qwen2.5-0.5B / SmolLM-135M); best-effort (no release claim) |
-| Evidence type | CI-safe loader contracts + GPU-gated synthetic parity + explicit real-checkpoint forward/loss smoke (human-run capture required for promotion) |
-| Command / filter | (paste exact command) |
-| Date / commit / branch |  |
-| Environment (OS/.NET/GPU/OpenCL driver-runtime) |  |
-| Model/checkpoint provenance | synthetic fixtures; for real-checkpoint smoke record model dir + revision/hash/provenance (local-only, not committed) |
-| Config | model/config/rank/alpha/targets/dtype/quant/maxSeqLen/lr/seed |
-| Artifacts | `release/vCurrent/silk-parity-evidences/causal-lm-lora-training/causal-lm-lora-training.trx` (+ `.log`) |
-| Result |  |
-| Limits | Device-specific; not universal certification; real-checkpoint backward/step parity not captured; INT8/INT4 base merge not supported; no CI for GPU/weights |
+| Evidence type | GPU-gated synthetic parity + decode/fusion/GEMV parity (automated NUnit), local OpenCL capture |
+| Command / filter | `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkLlamaLoRATrainerParityTests|FullyQualifiedName~SilkLoraDecodeFusionParityTests|FullyQualifiedName~SilkGemmGemvLoraTests" --logger "trx;LogFileName=causal-lm-lora-training.trx" --results-directory release/vCurrent/silk-parity-evidences/causal-lm-lora-training` |
+| Date / commit / branch | 2026-12-22T15:59:26Z / `a25dc617a9f0618e6881456ab2e8722ed3b91025` / `khurram/1863` |
+| Environment (OS/.NET/GPU/OpenCL driver-runtime) | Windows 10.0.26300 / .NET 11.0.101 / Intel(R) Graphics / driver 32.0.101.8991 (2026-08-24) |
+| Model/checkpoint provenance | synthetic fixtures (no real checkpoint) |
+| Config | synthetic Llama/SmolLM-shape parity + decode/fusion/GEMV LoRA tests as defined by test sources |
+| Artifacts | `release/vCurrent/silk-parity-evidences/causal-lm-lora-training/causal-lm-lora-training.trx` |
+| Result | **PASS** — 29 passed, 0 failed, 0 skipped, 13 s (Nivara.Tests.dll net11.0) |
+| Limits | Device-specific; not universal certification; synthetic-only (no real-checkpoint backward/step parity) |
+
+## Canonical metadata (captured run — #1863, real-checkpoint forward+loss smoke)
+
+| Field | Value |
+|---|---|
+| Matrix row / claim | Causal LM LoRA training (Qwen2.5-0.5B / SmolLM-135M); best-effort (no release claim) |
+| Evidence type | GPU-gated explicit real-checkpoint forward+loss smoke (automated NUnit, local OpenCL + local checkpoints) |
+| Command / filter | `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkLlamaLoRATrainerParityTests.RealCheckpoint_Qwen05B_LoraQv_ForwardLossParitySmoke|FullyQualifiedName~SilkLlamaLoRATrainerParityTests.RealCheckpoint_SmolLM135M_LoraQv_ForwardLossParitySmoke" --logger "trx;LogFileName=causal-lm-lora-realcheckpoint-smoke.trx" --results-directory release/vCurrent/silk-parity-evidences/causal-lm-lora-training` |
+| Date / commit / branch | 2026-12-22T15:59:26Z / `a25dc617a9f0618e6881456ab2e8722ed3b91025` / `khurram/1863` |
+| Environment (OS/.NET/GPU/OpenCL driver-runtime) | Windows 10.0.26300 / .NET 11.0.101 / Intel(R) Graphics / driver 32.0.101.8991 (2026-08-24) |
+| Model/checkpoint provenance | local `samples/data/qwen2.5-0.5b-instruct` and `samples/data/smollm-135m` (not committed; hashes not recorded in this capture) |
+| Config | LoRA Q/V forward+loss smoke as defined by test sources |
+| Artifacts | `release/vCurrent/silk-parity-evidences/causal-lm-lora-training/causal-lm-lora-realcheckpoint-smoke.trx` |
+| Result | **PASS** — 2 passed, 0 failed, 0 skipped, 24 s (Nivara.Tests.dll net11.0) |
+| Limits | Device-specific; not universal certification; forward+loss smoke only (no backward/step parity, no full training run); checkpoint provenance hashes not recorded; INT8/INT4 base merge not supported; no CI for GPU/weights |
 
 ## Gaps blocking promotion
 
-- No captured device/driver evidence bundle (TRX/log + metadata).
-- Real-checkpoint release-certified parity intentionally not claimed; existing real-checkpoint smokes are forward+loss only, explicit, local-only.
+- Device-specific evidence bundle captured on one local machine (Intel/Windows); not universal certification. Promotion requires review/acceptance against canonical template and claimed scope.
+- Real-checkpoint backward/step parity not captured (forward+loss smoke only, explicit, local-only).
 - CI never runs GPU gates by design.

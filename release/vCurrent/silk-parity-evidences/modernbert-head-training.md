@@ -36,19 +36,19 @@ Command (local OpenCL machine):
 dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkModernBertHeadTrainerTests" --logger "trx;LogFileName=modernbert-head-training.trx" --results-directory release/vCurrent/silk-parity-evidences/modernbert-head-training
 ```
 
-## Canonical metadata (capture template — fill when run)
+## Canonical metadata (captured run — #1863)
 
 | Field | Value |
 |---|---|
 | Matrix row / claim | ModernBERT head training; best-effort (no release claim) |
-| Evidence type | GPU-gated synthetic CPU-reference parity + smoke (automated NUnit), human-run capture required for promotion |
-| Command / filter | (paste exact command) |
-| Date / commit / branch |  |
-| Environment (OS/.NET/GPU/OpenCL driver-runtime) |  |
-| Model/checkpoint provenance | synthetic fixtures (tests) or name checkpoint path+hash/revision if used |
-| Config | hiddenDim/numClasses/lr/weightDecay/seed |
-| Artifacts | `release/vCurrent/silk-parity-evidences/modernbert-head-training/modernbert-head-training.trx` (+ `.log`) |
-| Result |  |
+| Evidence type | GPU-gated synthetic CPU-reference parity + smoke (automated NUnit), local OpenCL capture |
+| Command / filter | `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkModernBertHeadTrainerTests" --logger "trx;LogFileName=modernbert-head-training.trx" --results-directory release/vCurrent/silk-parity-evidences/modernbert-head-training` |
+| Date / commit / branch | 2026-12-22T15:59:26Z / `a25dc617a9f0618e6881456ab2e8722ed3b91025` / `khurram/1863` |
+| Environment (OS/.NET/GPU/OpenCL driver-runtime) | Windows 10.0.26300 / .NET 11.0.101 / Intel(R) Graphics / driver 32.0.101.8991 (2026-08-24) |
+| Model/checkpoint provenance | synthetic fixtures (tests); no real checkpoint |
+| Config | F32 synthetic head-trainer tests (GeluExact CPU-ref step) as defined by test sources |
+| Artifacts | `release/vCurrent/silk-parity-evidences/modernbert-head-training/modernbert-head-training.trx` |
+| Result | **PASS** — 3 passed, 0 failed, 0 skipped, 567 ms (Nivara.Tests.dll net11.0) |
 | Limits | Device-specific; not universal certification; head-only scope; no captured real-checkpoint/device bundle |
 
 ## Gaps blocking promotion

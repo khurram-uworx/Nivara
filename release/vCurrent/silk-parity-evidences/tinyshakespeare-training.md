@@ -36,19 +36,19 @@ Command (local OpenCL machine):
 dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkTinyShakespeareTrainerTests" --logger "trx;LogFileName=tinyshakespeare-training.trx" --results-directory release/vCurrent/silk-parity-evidences/tinyshakespeare-training
 ```
 
-## Canonical metadata (capture template — fill when run)
+## Canonical metadata (captured run — #1863)
 
 | Field | Value |
 |---|---|
 | Matrix row / claim | TinyShakespeare training (F32 demo); best-effort (no release claim) |
-| Evidence type | GPU-gated synthetic CPU-reference parity (automated NUnit), human-run capture required for promotion |
-| Command / filter | (paste exact command) |
-| Date / commit / branch |  |
-| Environment (OS/.NET/GPU/OpenCL driver-runtime) |  |
+| Evidence type | GPU-gated synthetic CPU-reference parity (automated NUnit), local OpenCL capture |
+| Command / filter | `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkTinyShakespeareTrainerTests" --logger "trx;LogFileName=tinyshakespeare-training.trx" --results-directory release/vCurrent/silk-parity-evidences/tinyshakespeare-training` |
+| Date / commit / branch | 2026-12-22T15:59:26Z / `a25dc617a9f0618e6881456ab2e8722ed3b91025` / `khurram/1863` |
+| Environment (OS/.NET/GPU/OpenCL driver-runtime) | Windows 10.0.26300 / .NET 11.0.101 / Intel(R) Graphics / driver 32.0.101.8991 (2026-08-24) |
 | Model/checkpoint provenance | synthetic/demo data (no real checkpoint contract) |
-| Config | F32; epochs/batch/block/lr/beta1/beta2/seed as run |
-| Artifacts | `release/vCurrent/silk-parity-evidences/tinyshakespeare-training/tinyshakespeare-training.trx` (+ `.log`) |
-| Result |  |
+| Config | F32 synthetic training parity tests as defined by test sources |
+| Artifacts | `release/vCurrent/silk-parity-evidences/tinyshakespeare-training/tinyshakespeare-training.trx` |
+| Result | **PASS** — 4 passed, 0 failed, 0 skipped, 1 s (Nivara.Tests.dll net11.0) |
 | Limits | Device-specific; not universal certification; F32 demo scope only; no captured device bundle |
 
 ## Gaps blocking promotion

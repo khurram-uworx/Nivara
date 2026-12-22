@@ -85,9 +85,23 @@ Expected: exit 0, finite loss/metrics/prediction. Not a CPU↔Silk numeric parit
 | Result | **PARITY PASS** — linear maxAbsLogitDiff=7.4505806E-09 argmaxMismatches=0; conv maxAbsLogitDiff=5.9604645E-08 argmaxMismatches=0; token maxAbsLogitDiff=7.4505806E-09 argmaxMismatches=0 |
 | Limits | Device-specific; not universal certification; F32 only; quantization/native classifier binary format N/A by design. |
 
+## Canonical metadata (captured run — #1863)
+
+| Field | Value |
+|---|---|
+| Evidence type | GPU-gated synthetic CPU-reference component tests (automated NUnit), local OpenCL capture |
+| Command / filter | `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~GpuTextConvClassifierTests|FullyQualifiedName~GpuTextLinearClassifierTests|FullyQualifiedName~GpuTokenClassifierTests" --logger "trx;LogFileName=gpu-text-classifiers.trx" --results-directory release/vCurrent/silk-parity-evidences/gpu-text-classifiers` |
+| Date / commit / branch | 2026-12-22T15:59:26Z / `a25dc617a9f0618e6881456ab2e8722ed3b91025` / `khurram/1863` |
+| Environment (OS/.NET/GPU/OpenCL driver-runtime) | Windows 10.0.26300 / .NET 11.0.101 / Intel(R) Graphics / driver 32.0.101.8991 (2026-08-24) |
+| Model/checkpoint provenance | synthetic/random weights in tests; no real checkpoint |
+| Config | F32; test-defined batch/seq/epochs (see test sources) |
+| Artifacts | `release/vCurrent/silk-parity-evidences/gpu-text-classifiers/gpu-text-classifiers.trx` |
+| Result | **PASS** — 22 passed, 0 failed, 0 skipped, 4 s (Nivara.Tests.dll net11.0) |
+| Limits | Device-specific; not universal certification; F32 only; BF16/FP16 GPU kernels not implemented; quantization/native classifier binary format N/A by design |
+
 ## Gaps blocking promotion
 
-- No captured device/driver evidence bundle for release-claim promotion beyond the existing local captures; promotion requires explicit review against the canonical template.
+- Captured device-specific evidence bundle exists for this machine (see metadata above), but promotion still requires explicit review/acceptance as release-claim evidence (not universal certification).
 - F32 only; BF16/FP16 GPU kernels not implemented; quantization/native classifier binary format N/A by design (explicit limit).
 
 ## Notes
