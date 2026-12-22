@@ -87,8 +87,7 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
         if (residency == EmbeddingGemma2EmbeddingTableResidency.DeviceResident)
         {
             rt.Upload(d.InputIds, inputIds.AsSpan(0, rows));
-            SilkLauncher.Gather(rt, d.EmbedTokensTable, d.InputIds, d.X, rows * hidden, hidden);
-            SilkLauncher.Scale(rt, d.X, d.X, scale, rows * hidden);
+            SilkLauncher.GatherScale(rt, d.EmbedTokensTable, d.InputIds, d.X, scale, rows * hidden, hidden);
         }
         else
         {
