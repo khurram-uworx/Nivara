@@ -23,6 +23,18 @@ internal static class SilkLauncher
         Linear(runtime, SilkKernels.GatherRows, n);
     }
 
+    /// <summary>Fused gather + scalar scale (issue #2006): <c>y[idx] = table[ids[row]*hidden+col] * s</c>.</summary>
+    public static void GatherScale(SilkRuntime runtime, nint table, nint ids, nint y, float s, int n, int hidden)
+    {
+        runtime.SetBuffer(SilkKernels.GatherRowsScale, 0, table);
+        runtime.SetBuffer(SilkKernels.GatherRowsScale, 1, ids);
+        runtime.SetBuffer(SilkKernels.GatherRowsScale, 2, y);
+        runtime.SetFloat32(SilkKernels.GatherRowsScale, 3, s);
+        runtime.SetUInt32(SilkKernels.GatherRowsScale, 4, (uint)n);
+        runtime.SetUInt32(SilkKernels.GatherRowsScale, 5, (uint)hidden);
+        Linear(runtime, SilkKernels.GatherRowsScale, n);
+    }
+
     public static void GatherBf16(SilkRuntime runtime, nint table, nint ids, nint y, int n, int hidden)
     {
         runtime.SetBuffer(SilkKernels.GatherRowsBf16, 0, table);
