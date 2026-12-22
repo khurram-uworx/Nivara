@@ -276,7 +276,6 @@ public static class Analysis
         var activeOut = new int[n];
         var queueOut = new int[n];
 
-        var byService = new Dictionary<string, List<int>>(StringComparer.Ordinal);
         for (int i = 0; i < n; i++)
         {
             timestampOut[i] = (long)tsCol.GetValue(i)!;
@@ -285,14 +284,9 @@ public static class Analysis
             regionOut[i] = (string)regionCol.GetValue(i)!;
             activeOut[i] = (int)activeCol.GetValue(i)!;
             queueOut[i] = (int)queueCol.GetValue(i)!;
-
-            if (!byService.TryGetValue(serviceOut[i], out var list))
-            {
-                list = new List<int>();
-                byService[serviceOut[i]] = list;
-            }
-            list.Add(i);
         }
+
+        var byService = GroupRowIndicesByService(serviceOut);
 
         using var runtime = new SilkRuntime();
         var rollingMaxByService = new Dictionary<string, (float[] Maxes, bool[] Valid)>(StringComparer.Ordinal);
@@ -313,6 +307,23 @@ public static class Analysis
 
         var peakOut = MapRollingMaxPeakQueueDepth(queueOut, byService, rollingMaxByService);
         return AggregateSaturationOrderingResult(timestampOut, serviceOut, instanceOut, regionOut, activeOut, queueOut, peakOut);
+    }
+
+    internal static Dictionary<string, List<int>> GroupRowIndicesByService(string[] serviceNames)
+    {
+        var byService = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        for (int i = 0; i < serviceNames.Length; i++)
+        {
+            if (!byService.TryGetValue(serviceNames[i], out var list))
+            {
+                list = new List<int>();
+                byService[serviceNames[i]] = list;
+            }
+
+            list.Add(i);
+        }
+
+        return byService;
     }
 
     internal static int[] MapRollingMaxPeakQueueDepth(
@@ -599,22 +610,25 @@ public static class Analysis
 
         var groupCount = serviceToId.Count;
         if (rowCount == 0 || groupCount == 0)
-        {
-            return NivaraFrame.Create(
-                ("Service", NivaraColumn.Create(Array.Empty<string>())),
-                ("Count", NivaraColumn.Create(Array.Empty<int>())),
-                ("Errors", NivaraColumn.Create(Array.Empty<int>())),
-                ("SumDurationMs", NivaraColumn.Create(Array.Empty<float>())),
-                ("SumSqDurationMs", NivaraColumn.Create(Array.Empty<float>())),
-                ("MinDurationMs", NivaraColumn.Create(Array.Empty<float>())),
-                ("MaxDurationMs", NivaraColumn.Create(Array.Empty<float>())));
-        }
+            return CreateEmptyGroupedAggregationMultiStatResult();
 
         using var runtime = new SilkRuntime();
         var (counts, errors, sums, sumsq, mins, maxs) = SilkAnalytics.GroupedMultiStatReduce(
             runtime, serviceIds, statusCodes, durations, groupCount);
 
         return ComposeGroupedAggregationMultiStatResult(serviceToId, counts, errors, sums, sumsq, mins, maxs);
+    }
+
+    internal static NivaraFrame CreateEmptyGroupedAggregationMultiStatResult()
+    {
+        return NivaraFrame.Create(
+            ("Service", NivaraColumn.Create(Array.Empty<string>())),
+            ("Count", NivaraColumn.Create(Array.Empty<int>())),
+            ("Errors", NivaraColumn.Create(Array.Empty<int>())),
+            ("SumDurationMs", NivaraColumn.Create(Array.Empty<float>())),
+            ("SumSqDurationMs", NivaraColumn.Create(Array.Empty<float>())),
+            ("MinDurationMs", NivaraColumn.Create(Array.Empty<float>())),
+            ("MaxDurationMs", NivaraColumn.Create(Array.Empty<float>())));
     }
 
     internal static NivaraFrame ComposeGroupedAggregationMultiStatResult(

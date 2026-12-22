@@ -580,6 +580,28 @@ public class AnalysisTests
     }
 
     [Test]
+    public void GroupRowIndicesByService_GroupsIndicesInEncounterOrder()
+    {
+        var serviceNames = new[] { "api", "web", "api", "db", "web" };
+
+        var byService = Analysis.GroupRowIndicesByService(serviceNames);
+
+        Assert.That(byService.Keys, Is.EqualTo(new[] { "api", "web", "db" }));
+        Assert.That(byService["api"], Is.EqualTo(new[] { 0, 2 }));
+        Assert.That(byService["web"], Is.EqualTo(new[] { 1, 4 }));
+        Assert.That(byService["db"], Is.EqualTo(new[] { 3 }));
+    }
+
+    [Test]
+    public void CreateEmptyGroupedAggregationMultiStatResult_HasExpectedSchema()
+    {
+        using var frame = Analysis.CreateEmptyGroupedAggregationMultiStatResult();
+
+        Assert.That(frame.RowCount, Is.EqualTo(0));
+        Assert.That(frame.ColumnNames, Is.EqualTo(new[] { "Service", "Count", "Errors", "SumDurationMs", "SumSqDurationMs", "MinDurationMs", "MaxDurationMs" }));
+    }
+
+    [Test]
     public void ComposeGroupedAggregationMultiStatResult_OrdersByServiceAndProjectsKernelOutputs()
     {
         var serviceToId = new Dictionary<string, int>(StringComparer.Ordinal)
