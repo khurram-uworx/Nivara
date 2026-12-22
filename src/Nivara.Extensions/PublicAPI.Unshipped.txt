@@ -331,3 +331,8 @@ Nivara.AI.SpaceOpsChoiceHead.Distance.init -> void
 Nivara.AI.SpaceOpsChoiceHead.MinMargin.get -> double?
 Nivara.AI.SpaceOpsChoiceHead.MinMargin.init -> void
 Nivara.AI.SpaceOpsChoiceHead.DecideAsync(Nivara.AI.VdmChoiceContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Nivara.AI.VdmChoiceDecision?>
+Nivara.Silk.EmbeddingGemma2EmbeddingTableResidency
+Nivara.Silk.EmbeddingGemma2EmbeddingTableResidency.DeviceResident = 0 -> Nivara.Silk.EmbeddingGemma2EmbeddingTableResidency
+Nivara.Silk.EmbeddingGemma2EmbeddingTableResidency.HostResident = 1 -> Nivara.Silk.EmbeddingGemma2EmbeddingTableResidency
+Nivara.Silk.SilkEmbeddingGemma2Session.EmbeddingResidency.get -> Nivara.Silk.EmbeddingGemma2EmbeddingTableResidency
+static Nivara.Silk.SilkEmbeddingGemma2Session.Open(string! modelDir, int maxSeqLen, string! revision, Nivara.Silk.EmbeddingGemma2EmbeddingTableResidency embeddingResidency) -> Nivara.Silk.SilkEmbeddingGemma2Session!

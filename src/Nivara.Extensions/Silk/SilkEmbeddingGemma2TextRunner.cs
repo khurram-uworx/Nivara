@@ -4,20 +4,23 @@ namespace Nivara.Silk;
 
 /// <summary>
 /// EmbeddingGemma-2 text-only (270M) forward on Silk/OpenCL.
-/// Correctness-first hybrid device path: GEMM, RMSNorm, RoPE, GQA attention, GELU-tanh, PLE slice/norm,
-/// per-head RMSNorm, multiply/scale, and masked mean-pool run on device kernels. Embedding lookup + embed
-/// scale and final L2 normalization remain intentionally CPU-side (embedding table is ~512 MB f32 for the
-/// 262k-vocab model, so device residency is impractical on shared-memory iGPU targets; final norm is 768
-/// downloaded floats with no device reduce-sumsq kernel). RoPE cos/sin tables are built once on CPU at init
-/// for maxSeqLen and uploaded/cached as device buffers (no CPU trig in the forward path).
+/// Default (<see cref="EmbeddingGemma2EmbeddingTableResidency.DeviceResident"/>) is full Silk:
+/// GEMM, RMSNorm, RoPE, GQA attention, GELU-tanh, PLE slice/norm, per-head RMSNorm, multiply/scale,
+/// masked mean-pool, embedding lookup + embed scale, and final L2 normalization run on device kernels.
+/// The embedding table is uploaded to device at init (~vocab*hidden*4 bytes; ~768 MB f32 for the 270M
+/// 262k-vocab model) so this mode trades higher device memory for a fully device-side forward path.
+/// <see cref="EmbeddingGemma2EmbeddingTableResidency.HostResident"/> keeps the embedding table on host
+/// and runs embedding lookup + embed scale and final L2 normalization on CPU (explicit memory-saving hybrid).
+/// RoPE cos/sin tables are built once on CPU at init for maxSeqLen and uploaded/cached as device buffers.
 /// Returns pooled 768-dim vectors only (no full hidden download API).
 /// </summary>
 internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
 {
     readonly SilkRuntime? runtime;
-    readonly EmbeddingGemma2CpuTextEncoder cpu;
+    readonly EmbeddingGemma2CpuTextEncoder? cpu;
     readonly EmbeddingGemma2TextConfig config;
     readonly int maxSeqLen;
+    readonly EmbeddingGemma2EmbeddingTableResidency residency;
 
     // Device weights/buffers (null when runtime unavailable)
     readonly DeviceWeights? dev;
@@ -26,27 +29,29 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
         SilkRuntime? runtime,
         EmbeddingGemma2TextConfig config,
         Dictionary<string, (float[] Data, int[] Shape)> tensors,
-        int maxSeqLen)
+        int maxSeqLen,
+        EmbeddingGemma2EmbeddingTableResidency residency = EmbeddingGemma2EmbeddingTableResidency.DeviceResident)
     {
         this.runtime = runtime;
         this.config = config;
         this.maxSeqLen = maxSeqLen;
-        cpu = new EmbeddingGemma2CpuTextEncoder(config, tensors, maxSeqLen);
+        this.residency = residency;
 
-        if (runtime is not null)
+        if (runtime is null)
         {
-            try
-            {
-                dev = new DeviceWeights(runtime, config, tensors, maxSeqLen);
-            }
-            catch
-            {
-                dev?.Dispose();
-                dev = null;
-                // fall back to CPU reference (explicit runtime was unusable in this environment)
-                // caller owns runtime; no silent "device" claim made by session naming is handled at session level.
-                throw;
-            }
+            cpu = new EmbeddingGemma2CpuTextEncoder(config, tensors, maxSeqLen);
+            return;
+        }
+
+        try
+        {
+            dev = new DeviceWeights(runtime, config, tensors, maxSeqLen, residency);
+        }
+        catch
+        {
+            dev?.Dispose();
+            dev = null;
+            throw;
         }
     }
 
@@ -59,7 +64,11 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
             throw new NotSupportedException("EmbeddingGemma2 Silk runner currently supports batch=1 (pooled embedding path).");
 
         if (runtime is null || dev is null)
+        {
+            if (cpu is null)
+                throw new InvalidOperationException("CPU reference encoder is unavailable for the no-runtime fallback path.");
             return cpu.ForwardPooled(inputIds, attentionMask, batch, seqLen);
+        }
 
         return ForwardPooledDevice(inputIds, attentionMask, seqLen);
     }
@@ -72,17 +81,26 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
             throw new ArgumentOutOfRangeException(nameof(seqLen), $"seqLen must be in 1..{maxSeqLen}.");
         int hidden = config.HiddenSize;
         int rows = seqLen;
-
-        // 1) Embedding lookup + scale on CPU, upload.
-        var x = new float[rows * hidden];
         float scale = MathF.Sqrt(hidden);
-        for (int r = 0; r < rows; r++)
+
+        // 1) Embedding lookup + embed scale.
+        if (residency == EmbeddingGemma2EmbeddingTableResidency.DeviceResident)
         {
-            int token = inputIds[r];
-            Array.Copy(d.EmbedTokens, token * hidden, x, r * hidden, hidden);
-            for (int i = 0; i < hidden; i++) x[r * hidden + i] *= scale;
+            rt.Upload(d.InputIds, inputIds.AsSpan(0, rows));
+            SilkLauncher.Gather(rt, d.EmbedTokensTable, d.InputIds, d.X, rows * hidden, hidden);
+            SilkLauncher.Scale(rt, d.X, d.X, scale, rows * hidden);
         }
-        rt.Upload(d.X, x);
+        else
+        {
+            var x = new float[rows * hidden];
+            for (int r = 0; r < rows; r++)
+            {
+                int token = inputIds[r];
+                Array.Copy(d.EmbedTokensHost!, token * hidden, x, r * hidden, hidden);
+                for (int i = 0; i < hidden; i++) x[r * hidden + i] *= scale;
+            }
+            rt.Upload(d.X, x);
+        }
 
         // 2) PLE per-layer inputs: GEMM x(rows,hidden) @ pleProjT(hidden, layers*pleDim) = (rows,layers*pleDim)
         int pleDim = config.HiddenSizePerLayerInput;
@@ -113,9 +131,14 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
 
         // 6) Embedding projection on device (1 x hidden) @ (hidden x embedDim)
         SilkLauncher.Gemm(rt, d.PoolIn, d.EmbeddingProjT, d.PoolOut, 1, hidden, config.EmbeddingDim);
-        var projected = rt.Download(d.PoolOut, config.EmbeddingDim);
 
-        // 7) L2 normalize on CPU
+        if (residency == EmbeddingGemma2EmbeddingTableResidency.DeviceResident)
+        {
+            SilkLauncher.L2Normalize(rt, d.PoolOut, d.PoolOut, 1, config.EmbeddingDim);
+            return rt.Download(d.PoolOut, config.EmbeddingDim);
+        }
+
+        var projected = rt.Download(d.PoolOut, config.EmbeddingDim);
         double norm = 0;
         for (int i = 0; i < projected.Length; i++) norm += (double)projected[i] * projected[i];
         norm = Math.Sqrt(norm);
@@ -234,7 +257,9 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
     sealed class DeviceWeights : IDisposable
     {
         internal readonly SilkRuntime Rt;
-        internal readonly float[] EmbedTokens;
+        internal readonly float[]? EmbedTokensHost;
+        internal readonly nint EmbedTokensTable;
+        internal readonly nint InputIds;
         internal readonly nint X;
         internal readonly nint Tmp;
         internal readonly nint Tmp2;
@@ -264,10 +289,21 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
         internal readonly Dictionary<(int Layer, int HeadDim), (nint Cos, nint Sin)> RopeCache = new();
         internal readonly List<nint> Owned = new();
 
-        public DeviceWeights(SilkRuntime rt, EmbeddingGemma2TextConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, int maxSeqLen)
+        public DeviceWeights(SilkRuntime rt, EmbeddingGemma2TextConfig config, Dictionary<string, (float[] Data, int[] Shape)> tensors, int maxSeqLen, EmbeddingGemma2EmbeddingTableResidency residency)
         {
             Rt = rt;
-            EmbedTokens = Req(tensors, "language_model.embed_tokens.weight").Data;
+            var embedTokens = Req(tensors, "language_model.embed_tokens.weight").Data;
+            if (residency == EmbeddingGemma2EmbeddingTableResidency.DeviceResident)
+            {
+                EmbedTokensTable = Upload(rt, embedTokens, Owned);
+                EmbedTokensHost = null;
+            }
+            else
+            {
+                EmbedTokensHost = embedTokens;
+                EmbedTokensTable = 0;
+            }
+
             var perLayerProjectionNorm = Req(tensors, "language_model.ple.per_layer_projection_norm.weight").Data;
 
             int hidden = config.HiddenSize;
@@ -300,6 +336,7 @@ internal sealed class SilkEmbeddingGemma2TextRunner : IDisposable
             FinalNorm = Upload(rt, Req(tensors, "language_model.norm.weight").Data, Owned);
             Mask = Alloc(rt, seq);
             PosIds = AllocInt(rt, seq);
+            InputIds = residency == EmbeddingGemma2EmbeddingTableResidency.DeviceResident ? AllocInt(rt, seq) : 0;
 
             int maxHeadDim = Enumerable.Range(0, config.NumHiddenLayers).Max(l => config.HeadDimForLayer(l));
             var ones = new float[maxHeadDim];
