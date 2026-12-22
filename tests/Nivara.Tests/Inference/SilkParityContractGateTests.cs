@@ -1026,6 +1026,36 @@ public class SilkParityContractGateTests
         return stdOut;
     }
 
+    [Test]
+    public void TrainingEvidenceManifests_ExistAndContainRequiredContractMarkers()
+    {
+        var evidencesDir = Path.Combine(RepoRoot, "release", "vCurrent", "silk-parity-evidences");
+        var required = new[]
+        {
+            "distilbert-finetuning.md",
+            "laya-head-training.md",
+            "modernbert-head-training.md",
+            "tinyshakespeare-training.md",
+            "causal-lm-lora-training.md",
+            "gpu-text-classifiers.md"
+        };
+
+        foreach (var name in required)
+        {
+            var path = Path.Combine(evidencesDir, name);
+            Assert.That(File.Exists(path), Is.True, $"Missing training evidence manifest: {path}");
+
+            var text = File.ReadAllText(path);
+            Assert.That(text, Does.Contain("staging / not a release claim"), $"{name}: must be marked staging/not a release claim");
+            Assert.That(text, Does.Contain("## Claim boundary"), $"{name}: missing Claim boundary section");
+            Assert.That(text, Does.Contain("## CPU-parity contract"), $"{name}: missing CPU-parity contract section");
+            Assert.That(text, Does.Contain("## Canonical metadata"), $"{name}: missing Canonical metadata section");
+            Assert.That(text, Does.Contain("## Gaps blocking promotion"), $"{name}: missing Gaps blocking promotion section");
+            Assert.That(text, Does.Contain("device/driver"), $"{name}: must mention device/driver evidence");
+            Assert.That(text, Does.Contain("release/vCurrent/"), $"{name}: must reference release/vCurrent staging path");
+        }
+    }
+
     static string ResolveSampleDllPath(string dllName)
     {
         var inBin = Path.Combine(AppContext.BaseDirectory, dllName);
