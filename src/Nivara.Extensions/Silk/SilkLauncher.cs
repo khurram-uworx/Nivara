@@ -2926,6 +2926,16 @@ internal static class SilkLauncher
         Linear(runtime, SilkKernels.MaskedMeanPool, hiddenDim);
     }
 
+    /// <summary>L2-normalizes each row in place or out of place: <c>y[r,*] = x[r,*] / ||x[r,*]||</c>. Zero rows are left unchanged.</summary>
+    public static void L2Normalize(SilkRuntime runtime, nint x, nint y, int rows, int cols)
+    {
+        runtime.SetBuffer(SilkKernels.L2Normalize, 0, x);
+        runtime.SetBuffer(SilkKernels.L2Normalize, 1, y);
+        runtime.SetUInt32(SilkKernels.L2Normalize, 2, (uint)rows);
+        runtime.SetUInt32(SilkKernels.L2Normalize, 3, (uint)cols);
+        Linear(runtime, SilkKernels.L2Normalize, rows);
+    }
+
     public static void RmsNormGemvInt8(
         SilkRuntime runtime,
         nint x,

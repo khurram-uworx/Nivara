@@ -350,6 +350,7 @@ internal static class SilkKernels
     public const string ScatterRows = "scatter_rows";
     public const string ExtractPleLayer = "extract_ple_layer";
     public const string MaskedMeanPool = "masked_mean_pool";
+    public const string L2Normalize = "l2_normalize";
 
     /// <summary>Every kernel the translation unit defines, in build order.</summary>
     public static readonly string[] KernelNames =
@@ -370,7 +371,7 @@ internal static class SilkKernels
         Conv2dBackwardWeight, Conv2dBackwardInput, Conv2dBackwardBias, AdamUpdate, AdamUpdateBf16,
         FusionForward, FusionWgrad,
         AttentionBackwardPrep, CausalAttentionBackwardPrep, CausalGqaAttentionBackwardPrep, CausalGqaAttentionBackwardDq, CausalGqaAttentionBackwardDkv, AttentionBackwardDq, AttentionBackwardDkv,
-        Gelu, GeluTanh, EmbeddingBackwardRows, ScatterRows, ExtractPleLayer, MaskedMeanPool,
+        Gelu, GeluTanh, EmbeddingBackwardRows, ScatterRows, ExtractPleLayer, MaskedMeanPool, L2Normalize,
         EmbeddingGatherPool, EmbeddingGatherInput, EmbeddingGatherTokens, EmbeddingBackwardPool, EmbeddingBackwardInput, EmbeddingBackwardTokens,
         EmbedGatherTokensBf16, EmbedGatherTokensF16, EmbedGatherInputBf16, EmbedGatherInputF16,
     ];
@@ -8047,6 +8048,35 @@ internal static class SilkKernels
                 denom += m;
             }
             pooled[d] = denom > 0.0f ? (sum / denom) : 0.0f;
+        }
+
+        /* L2-normalize each row: y[r,c] = x[r,c] / sqrt(sum_c x[r,c]^2). If norm is zero, row is left unchanged.
+           One work item per row. */
+        __kernel void l2_normalize(
+            __global const float* x,
+            __global float* y,
+            const uint rows,
+            const uint cols)
+        {
+            uint r = get_global_id(0);
+            if (r >= rows) return;
+            uint off = r * cols;
+            float sumSq = 0.0f;
+            for (uint c = 0; c < cols; ++c)
+            {
+                float v = x[off + c];
+                sumSq += v * v;
+            }
+            if (sumSq <= 0.0f)
+            {
+                if (x == y) return;
+                for (uint c = 0; c < cols; ++c)
+                    y[off + c] = x[off + c];
+                return;
+            }
+            float inv = 1.0f / sqrt(sumSq);
+            for (uint c = 0; c < cols; ++c)
+                y[off + c] = x[off + c] * inv;
         }
 
 
