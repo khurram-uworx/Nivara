@@ -13,6 +13,18 @@ Related: #1837, #1591, #1590, #1571, #1568, #1866
 - **Not a release claim / no release certification until device/driver evidence bundle is captured.** Status remains `Supported (best-effort / documented limits)` in `docs/SILK-PARITY.md` until promoted with evidence.
 - Real CPU↔Silk numeric parity gate/oracle exists: component GPU-gated tests (logits/grad/argmax vs CPU AutoDiff refs on identical weights) + `NivaraClassifier --command parity --silk` deterministic numeric oracle + CI-safe contract gate (`SilkParityContractGateTests.NivaraClassifier_ParityCommandContract_SourceTokensPresent`).
 
+## CPU-parity contract (must be satisfied for promotion)
+
+| Contract item | Value (source-verified) |
+|---|---|
+| Modes/workflow | Inference/predict + training-adjacent classifier workflow (forward/predict/train/backward/Adam/export/save-load); not a full trainer-framework workflow |
+| CPU reference | `TextClassifierModel<T>`, sample `ConvTextClassifierModel<T>`, sample `TokenClassifierModel<T>` (AutoDiff) on identical weights/batch |
+| Silk ops | `Forward`/`Predict`/`Train`/`Backward`/`AdamUpdate*`/`SetWeights*`/`Export*`/`SaveWeights`/`LoadWeights`/`Dispose` (conv/linear/token) |
+| Dtypes/precision | F32 only (actual GPU compute/storage/training/inference). BF16/FP16 GPU kernels not implemented; quantization/native classifier binary format N/A by design |
+| Checkpoint/export | `SaveWeights`/`LoadWeights` + CPU-layout `SetWeightsCpuLayout`/`ExportCpuLayout`; no real checkpoint/model-zoo contract |
+| Optimizer | Adam as implemented by classifier Train path; parity = logits/grad/argmax vs CPU AutoDiff reference |
+| Known limits | F32 only; GPU-gated; no CI; no device bundle captured for promotion |
+
 ## Evidence (component, automated GPU-gated; not CI)
 
 | Test | Category | What it proves | Boundary |
@@ -72,6 +84,11 @@ Expected: exit 0, finite loss/metrics/prediction. Not a CPU↔Silk numeric parit
 | Artifacts | `release/vCurrent/silk-parity-evidences/gpu-text-classifiers/parity-all.json`, `parity-all.txt` |
 | Result | **PARITY PASS** — linear maxAbsLogitDiff=7.4505806E-09 argmaxMismatches=0; conv maxAbsLogitDiff=5.9604645E-08 argmaxMismatches=0; token maxAbsLogitDiff=7.4505806E-09 argmaxMismatches=0 |
 | Limits | Device-specific; not universal certification; F32 only; quantization/native classifier binary format N/A by design. |
+
+## Gaps blocking promotion
+
+- No captured device/driver evidence bundle for release-claim promotion beyond the existing local captures; promotion requires explicit review against the canonical template.
+- F32 only; BF16/FP16 GPU kernels not implemented; quantization/native classifier binary format N/A by design (explicit limit).
 
 ## Notes
 
