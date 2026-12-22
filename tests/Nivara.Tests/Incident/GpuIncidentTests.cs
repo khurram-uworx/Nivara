@@ -23,8 +23,25 @@ public class GpuIncidentTests
     [OneTimeTearDown]
     public void OneTimeTearDown()
     {
-        if (tempDir is not null && Directory.Exists(tempDir))
-            Directory.Delete(tempDir, true);
+        if (tempDir is null || !Directory.Exists(tempDir))
+            return;
+
+        for (int attempt = 0; attempt < 5; attempt++)
+        {
+            try
+            {
+                Directory.Delete(tempDir, true);
+                return;
+            }
+            catch (IOException) when (attempt < 4)
+            {
+                System.Threading.Thread.Sleep(50);
+            }
+            catch (UnauthorizedAccessException) when (attempt < 4)
+            {
+                System.Threading.Thread.Sleep(50);
+            }
+        }
     }
 
     [Test]
