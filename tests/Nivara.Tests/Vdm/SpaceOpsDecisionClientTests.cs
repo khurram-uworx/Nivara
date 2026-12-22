@@ -2,6 +2,7 @@ using Microsoft.Extensions.AI;
 using Nivara.AI;
 using Nivara.Samples.Vdm;
 using NUnit.Framework;
+using Nivara;
 using System.Text.Json;
 
 namespace Nivara.Tests.Vdm;
@@ -355,5 +356,224 @@ public class SpaceOpsDecisionClientTests
         Assert.That(SpaceOpsDecisionMetadata.TryGet(answer, out var metadata), Is.True);
         Assert.That(metadata!.Distance, Is.EqualTo(VectorDistance.DotProduct));
     }
+
+    [Test]
+    public async Task GetDecisionAsync_AdditionalPropertiesOverride_AppliesDistanceAndMinMargin()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var references = new[]
+        {
+            new SpaceOpsLabeledReference("billing", embedder.Embed("invoice payment refund charge billed")),
+            new SpaceOpsLabeledReference("account", embedder.Embed("sign in password reset account"))
+        };
+
+        using var client = new SpaceOpsDecisionClient(embedder, references);
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("account", "login"),
+                new DecisionCandidate("billing", "payments")
+            ], "Route")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
+
+        var options = new DecisionOptions
+        {
+            AdditionalProperties = new AdditionalPropertiesDictionary
+            {
+                [SpaceOpsDecisionOptions.DistanceKey] = "DotProduct",
+                [SpaceOpsDecisionOptions.MinMarginKey] = 10.0
+            }
+        };
+
+        var response = await client.GetDecisionAsync(request, options);
+        var answer = (UnansweredDecisionAnswer)response.Answers[0];
+
+        Assert.That(answer.Reason, Is.EqualTo(DecisionUnansweredReason.Refusal));
+        Assert.That(SpaceOpsDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.Distance, Is.EqualTo(VectorDistance.DotProduct));
+        Assert.That(metadata.Abstained, Is.True);
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_MembershipGate_RefusesOutOfScopeQuery()
+    {
+        using var embedder = new FixedEmbeddingGenerator(new float[] { 0, 0, 0, 0, 0, 0, 0, 1 });
+        var references = new[]
+        {
+            new SpaceOpsLabeledReference("billing", new ReadOnlyMemory<float>(new float[] { 1, 0, 0, 0, 0, 0, 0, 0 })),
+            new SpaceOpsLabeledReference("billing", new ReadOnlyMemory<float>(new float[] { 0.9f, 0.1f, 0, 0, 0, 0, 0, 0 })),
+            new SpaceOpsLabeledReference("account", new ReadOnlyMemory<float>(new float[] { 0.95f, 0.05f, 0, 0, 0, 0, 0, 0 })),
+            new SpaceOpsLabeledReference("account", new ReadOnlyMemory<float>(new float[] { 0.85f, 0.15f, 0, 0, 0, 0, 0, 0 }))
+        };
+
+        using var client = new SpaceOpsDecisionClient(embedder, references)
+        {
+            MembershipGateK = 1,
+            MembershipQuantile = 0.0
+        };
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("account", "login"),
+                new DecisionCandidate("billing", "payments")
+            ], "Route")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("unrelated topic")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+        var answer = (UnansweredDecisionAnswer)response.Answers[0];
+
+        Assert.That(answer.Reason, Is.EqualTo(DecisionUnansweredReason.Refusal));
+        Assert.That(SpaceOpsDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.Abstained, Is.True);
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_MembershipGate_NonCosine_ThrowsArgumentException()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 8);
+        var references = new[]
+        {
+            new SpaceOpsLabeledReference("a", new ReadOnlyMemory<float>(new float[] { 1, 0, 0, 0, 0, 0, 0, 0 })),
+            new SpaceOpsLabeledReference("b", new ReadOnlyMemory<float>(new float[] { 0, 1, 0, 0, 0, 0, 0, 0 }))
+        };
+
+        using var client = new SpaceOpsDecisionClient(embedder, references)
+        {
+            Distance = VectorDistance.DotProduct,
+            MembershipGateK = 1,
+            MembershipQuantile = 0.9
+        };
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("q", [new DecisionCandidate("a", "A"), new DecisionCandidate("b", "B")])
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("a")
+        };
+
+        await Assert.ThrowsAsync<ArgumentException>(async () => await client.GetDecisionAsync(request));
+    }
+
+    [Test]
+    public void CreateReferences_FromFrame_BuildsLabeledReferences()
+    {
+        using var frame = NivaraFrame.Create(
+            ("label", NivaraColumn.Create(new[] { "billing", "account" })),
+            ("embedding", NivaraColumn.Create(new[] { new float[] { 1f, 0f }, new float[] { 0f, 1f } })));
+
+        var refs = SpaceOpsDecisionClient.CreateReferences(frame, "label", "embedding");
+
+        Assert.That(refs, Has.Count.EqualTo(2));
+        Assert.That(refs[0].Label, Is.EqualTo("billing"));
+        Assert.That(refs[0].Embedding.ToArray(), Is.EqualTo(new float[] { 1f, 0f }));
+        Assert.That(refs[1].Label, Is.EqualTo("account"));
+    }
+
+    [Test]
+    public async Task SpaceOpsChoiceHead_ComposesWithVdmDecisionClient()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var references = new[]
+        {
+            new SpaceOpsLabeledReference("account", embedder.Embed("sign in password reset account")),
+            new SpaceOpsLabeledReference("billing", embedder.Embed("invoice payment refund charge billed")),
+            new SpaceOpsLabeledReference("shipping", embedder.Embed("package delivered tracking shipping"))
+        };
+
+        var head = new SpaceOpsChoiceHead(references);
+        var store = await CreateStoreAsync(embedder);
+        using var client = new VdmDecisionClient(store, (IVdmChoiceHead)head);
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("account", "login"),
+                new DecisionCandidate("billing", "payments"),
+                new DecisionCandidate("shipping", "delivery")
+            ], "Route the issue")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+
+        Assert.That(answer.SelectedCandidateId, Is.EqualTo("billing"));
+    }
+
+    [Test]
+    public async Task SpaceOpsChoiceHead_MissingReference_FallsBackToVdmNearestOutcome()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var references = new[]
+        {
+            new SpaceOpsLabeledReference("billing", embedder.Embed("invoice payment refund charge billed"))
+        };
+
+        var head = new SpaceOpsChoiceHead(references);
+        var store = await CreateSeededStoreAsync(embedder);
+        using var client = new VdmDecisionClient(store, (IVdmChoiceHead)head);
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("account", "login"),
+                new DecisionCandidate("billing", "payments")
+            ], "Route the issue")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+        var answer = response.Answers[0];
+
+        Assert.That(answer, Is.InstanceOf<ChoiceDecisionAnswer>());
+    }
+
+    static async Task<OutcomeStore> CreateStoreAsync(HashEmbeddingGenerator embedder)
+    {
+        var profile = new EmbeddingProfile("nivara-hash-v1", "test", 384, "text-bag");
+        var vectorStore = new CommunityToolkit.VectorData.InMemory.InMemoryVectorStore(new() { EmbeddingGenerator = embedder });
+        var collection = vectorStore.GetCollection<string, OutcomeRecord>("outcomes-" + Guid.NewGuid().ToString("N"));
+        await collection.EnsureCollectionExistsAsync();
+        return new OutcomeStore(collection, embedder, profile);
+    }
+
+    static async Task<OutcomeStore> CreateSeededStoreAsync(HashEmbeddingGenerator embedder)
+    {
+        var store = await CreateStoreAsync(embedder);
+        await store.UpsertAsync(new OutcomeRecord { Key = "b1", Option = "billing", Outcome = 1.0, EvidenceId = "b1", Text = "billing refund duplicate charge", Profile = store.Profile.Tag, Vector = embedder.Embed("billing refund duplicate charge") });
+        await store.UpsertAsync(new OutcomeRecord { Key = "a1", Option = "account", Outcome = 0.8, EvidenceId = "a1", Text = "account login password reset", Profile = store.Profile.Tag, Vector = embedder.Embed("account login password reset") });
+        return store;
+    }
+
+    sealed class FixedEmbeddingGenerator(ReadOnlyMemory<float> vector) : IEmbeddingGenerator<string, Embedding<float>>
+    {
+        public EmbeddingGeneratorMetadata Metadata { get; } = new("fixed");
+
+        public Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(IEnumerable<string> values, EmbeddingGenerationOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            var embeddings = new GeneratedEmbeddings<Embedding<float>>();
+            foreach (var _ in values)
+                embeddings.Add(new Embedding<float>(vector));
+            return Task.FromResult(embeddings);
+        }
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+        public void Dispose() { }
+    }
 }
+
+
+
+
 
