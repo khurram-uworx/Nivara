@@ -107,6 +107,16 @@ IReadOnlyList<AIFunction> tools = CorpusSpaceOpsAIFunctions.CreateAll(
 
 The sample `RagSpaceOpsTools` adapter remains as a thin convenience over `RagIndex`/`RagChunk`.
 
+## MEAI decision client
+
+`SpaceOpsDecisionClient` (`Nivara.AI`, `Nivara.Extensions`) is an in-process `Microsoft.Extensions.AI.IDecisionClient` that answers typed MEAI decisions (choice/binary/score) from labeled reference embeddings using SpaceOps nearest-reference scoring. It does not use `OutcomeStore`/MEVD and does not require a trained head.
+
+- Inputs: an `IEmbeddingGenerator<string, Embedding<float>>` plus labeled references (`SpaceOpsLabeledReference(Label, Embedding)`). The request state/contents are converted to text with the same rules as `VdmDecisionClient` (JSON state and/or `TextContent`; unsupported content throws `NotSupportedException`; missing state+contents throws `ArgumentException`).
+- Scoring: for each requested candidate/level id, the client takes the best geometric score among references whose label exactly matches that id (ordinal comparison). Scores use `VectorDistance` semantics (`Cosine`, `DotProduct`, `SquaredEuclidean` as negated distance; larger is closer).
+- Distribution: per-candidate best scores are normalized with softmax into probabilities. This is geometric normalization for MEAI answer shape, **not a posterior and not calibrated**.
+- Refusal: returns `UnansweredDecisionAnswer` (`DecisionUnansweredReason.Refusal`) when references are missing, a requested candidate has no matching reference, fewer than two candidates can be scored, or an optional `MinMargin` gate fails.
+- Options/metadata: defaults via `SpaceOpsDecisionClient.Distance`/`MinMargin`; per-call overrides via `SpaceOpsDecisionOptions`. `SpaceOpsDecisionMetadata` (`nivara.spaceops`) records source, distance, best score, margin, confidence, abstention, `Calibrated=false`, and geometric semantics.
+
 ## GPU (Silk, opt-in)
 
 `SilkSpaceOps` (`Nivara.Silk`, `Nivara.Extensions`) is an opt-in GPU path for the quadratic SpaceOps. It takes a `SilkRuntime`; CPU `SpaceOps` remains the dependency-light default. The library offers knobs (runtime, row-major/list/frame overloads, public low-level building blocks) and does not silently fall back between CPU and GPU — choose the backend explicitly. No change to default `SpaceOps` behavior.
