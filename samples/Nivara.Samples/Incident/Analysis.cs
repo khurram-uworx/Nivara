@@ -293,6 +293,9 @@ public static class Analysis
 
             // Default minPeriods=1 gives an expanding-window max (every row valid) — safe for the
             // non-nullable InstanceRow.PeakQueueDepth mapping and an explicit demo of the Silk knob.
+            // CPU reference (AnalyzeSaturationOrdering) uses the query RollingMax default minPeriods
+            // (= window size 10), which can emit null warmup rows; this demo path avoids nulls by
+            // default and falls back to the raw QueueDepth when a window is not yet valid.
             var effectiveMinPeriods = minPeriods <= 0 ? 1 : minPeriods;
             var (maxes, valid) = SilkAnalytics.RollingMax(runtime, values, 10, minPeriods: effectiveMinPeriods);
             for (int j = 0; j < indices.Count; j++)

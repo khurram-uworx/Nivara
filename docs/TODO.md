@@ -2,7 +2,7 @@
 
 ## GitHub issues log
 
-- [ ] (to be created) CI-safe composition test seam for GPU-only Incident Silk analysis methods
+- [ ] #2010 — CI-safe composition test seam for GPU-only Incident Silk analysis methods (deferred; needs design)
 
 ## Problem
 
