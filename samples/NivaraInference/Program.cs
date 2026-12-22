@@ -4236,48 +4236,6 @@ class Program
         }
     }
 
-    static Dictionary<string, (BFloat16[] Data, int[] Shape)> MaterializeMergedSmolLmBf16(
-        LlamaConfig config,
-        Dictionary<string, (BFloat16[] Data, int[] Shape)> baseTensors,
-        string adapterPath)
-    {
-        var artifact = LoraAdapterIO.LoadAuto(adapterPath);
-        var cpuModel = LlamaLoader.Load<float, BFloat16>(config, CloneBf16TensorDict(baseTensors));
-        var adapters = cpuModel.AttachLora(artifact);
-        LoraCpuApplier.Apply(adapters, artifact);
-        cpuModel.MergeAllAdapters();
-        return cpuModel.ExportToTensorDict(baseTensors);
-    }
-
-    static Dictionary<string, (float[] Data, int[] Shape)> MaterializeMergedSmolLmF32(
-        LlamaConfig config,
-        Dictionary<string, (float[] Data, int[] Shape)> baseTensors,
-        string adapterPath)
-    {
-        var artifact = LoraAdapterIO.LoadAuto(adapterPath);
-        var cpuModel = LlamaLoader.Load<float, float>(config, CloneF32TensorDict(baseTensors));
-        var adapters = cpuModel.AttachLora(artifact);
-        LoraCpuApplier.Apply(adapters, artifact);
-        cpuModel.MergeAllAdapters();
-        return cpuModel.ExportToTensorDict(baseTensors);
-    }
-
-    static Dictionary<string, (BFloat16[] Data, int[] Shape)> CloneBf16TensorDict(Dictionary<string, (BFloat16[] Data, int[] Shape)> src)
-    {
-        var dst = new Dictionary<string, (BFloat16[] Data, int[] Shape)>(src.Count, StringComparer.Ordinal);
-        foreach (var (key, value) in src)
-            dst[key] = ((BFloat16[])value.Data.Clone(), (int[])value.Shape.Clone());
-        return dst;
-    }
-
-    static Dictionary<string, (float[] Data, int[] Shape)> CloneF32TensorDict(Dictionary<string, (float[] Data, int[] Shape)> src)
-    {
-        var dst = new Dictionary<string, (float[] Data, int[] Shape)>(src.Count, StringComparer.Ordinal);
-        foreach (var (key, value) in src)
-            dst[key] = ((float[])value.Data.Clone(), (int[])value.Shape.Clone());
-        return dst;
-    }
-
     // ----------------------------------------------------------------------------------
     // Synthetic (fabricated-weights) SmolLM benchmark — no checkpoint required.
     // ----------------------------------------------------------------------------------

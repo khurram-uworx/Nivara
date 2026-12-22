@@ -85,46 +85,6 @@ public static class Qwen
         }
     }
 
-    static Dictionary<string, (BFloat16[] Data, int[] Shape)> MaterializeMergedQwenBf16(
-        LlamaConfig config,
-        Dictionary<string, (BFloat16[] Data, int[] Shape)> baseTensors,
-        string adapterPath)
-    {
-        var artifact = Nivara.AI.LoraAdapterIO.LoadAuto(adapterPath);
-        var cpuModel = LlamaLoader.Load<float, BFloat16>(config, CloneBf16TensorDict(baseTensors));
-        var adapters = cpuModel.AttachLora(artifact);
-        Nivara.AI.LoraCpuApplier.Apply(adapters, artifact);
-        cpuModel.MergeAllAdapters();
-        return cpuModel.ExportToTensorDict(baseTensors);
-    }
-
-    static Dictionary<string, (float[] Data, int[] Shape)> MaterializeMergedQwenF32(
-        LlamaConfig config,
-        Dictionary<string, (float[] Data, int[] Shape)> baseTensors,
-        string adapterPath)
-    {
-        var artifact = Nivara.AI.LoraAdapterIO.LoadAuto(adapterPath);
-        var cpuModel = LlamaLoader.Load<float, float>(config, CloneF32TensorDict(baseTensors));
-        var adapters = cpuModel.AttachLora(artifact);
-        Nivara.AI.LoraCpuApplier.Apply(adapters, artifact);
-        cpuModel.MergeAllAdapters();
-        return cpuModel.ExportToTensorDict(baseTensors);
-    }
-
-    static Dictionary<string, (BFloat16[] Data, int[] Shape)> CloneBf16TensorDict(Dictionary<string, (BFloat16[] Data, int[] Shape)> src)
-    {
-        var dst = new Dictionary<string, (BFloat16[] Data, int[] Shape)>(src.Count, StringComparer.Ordinal);
-        foreach (var (key, value) in src)
-            dst[key] = ((BFloat16[])value.Data.Clone(), (int[])value.Shape.Clone());
-        return dst;
-    }
-    static Dictionary<string, (float[] Data, int[] Shape)> CloneF32TensorDict(Dictionary<string, (float[] Data, int[] Shape)> src)
-    {
-        var dst = new Dictionary<string, (float[] Data, int[] Shape)>(src.Count, StringComparer.Ordinal);
-        foreach (var (key, value) in src)
-            dst[key] = ((float[])value.Data.Clone(), (int[])value.Shape.Clone());
-        return dst;
-    }
     const int FeatureDim = 4096;
     const int MaxNewTokens = 160;
     /// <summary>Decode cap for the synthetic benchmark: with random weights the argmax never hits
