@@ -37,7 +37,8 @@ internal static class DocsCoveragePins
     /// 806 + 9 (SILK-PARITY.md + SILK-PARITY-EVIDENCE.md NivaraGpt/MicroGpt Silk-parity rows/evidence refs, #1865).
     /// 815 + 1 (MicroGpt README points to NivaraGpt README for Silk GPT path, #1995).
     /// 816 + 1 (DECISION-MODELS.md points to SPACEOPS.md for SpaceOpsDecisionClient, #2000).
+    /// 817 + 9 (SILK-PARITY.md + SILK-PARITY-EVIDENCE.md training parity contract/manifest doc refs, #1863).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 817;
+    internal const int ExpectedDocumentReferenceCount = 826;
 }
 
