@@ -274,8 +274,6 @@ dotnet run --project samples/NivaraInference -c Release -- minilm --precision na
 
 ### Precision/mode/device support matrix (authoritative)
 
-### Precision/mode/device support matrix (authoritative)
-
 This matrix is the single source of truth for `NivaraInference` CLI knob support. It is enforced by `tests/Nivara.Tests/Inference/InferenceCliArgumentTests.cs` and the guards in `samples/NivaraInference/Program.cs`; when behavior changes, update **this matrix and those tests together** (see issue #1653).
 
 **Conventions**
