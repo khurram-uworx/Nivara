@@ -61,7 +61,7 @@ Expected: exit 0, finite loss/metrics/prediction. Not a CPU↔Silk numeric parit
 
 | Field | Value |
 |---|---|
-| Matrix row / claim | GPU text classifiers (conv/linear/token), inference + training-adjacent; F32-only; best-effort (no release claim) |
+| Matrix row / claim | GPU text classifiers (conv/linear/token), inference + training-adjacent; F32-only; release claim (device-scoped, #1863 accepted scope; not universal/cross-hardware) |
 | Evidence type | NUnit GPU component parity tests (automated, GPU-gated) + CLI numeric parity oracle (human-run; capture required for promotion) |
 | Command / filter | `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~GpuTextConvClassifierTests|FullyQualifiedName~GpuTextLinearClassifierTests|FullyQualifiedName~GpuTokenClassifierTests" --logger "trx;LogFileName=gpu-text-classifiers.trx" --results-directory release/vCurrent/silk-parity-evidences/gpu-text-classifiers` |
 | Date / commit / branch | 2026-12-14T05:20:30Z / `4eb4ad7edf16e4c8c8cb600131c1b809185e5979` / `iceman/1837` |

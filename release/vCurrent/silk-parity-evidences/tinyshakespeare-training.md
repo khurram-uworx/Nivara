@@ -40,7 +40,7 @@ dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQua
 
 | Field | Value |
 |---|---|
-| Matrix row / claim | TinyShakespeare training (F32 demo); best-effort (no release claim) |
+| Matrix row / claim | TinyShakespeare training (F32 demo); release claim (device-scoped, #1863 accepted scope; not universal/cross-hardware) |
 | Evidence type | GPU-gated synthetic CPU-reference parity (automated NUnit), local OpenCL capture |
 | Command / filter | `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkTinyShakespeareTrainerTests" --logger "trx;LogFileName=tinyshakespeare-training.trx" --results-directory release/vCurrent/silk-parity-evidences/tinyshakespeare-training` |
 | Date / commit / branch | 2026-12-22T15:59:26Z / `a25dc617a9f0618e6881456ab2e8722ed3b91025` / `khurram/1863` |

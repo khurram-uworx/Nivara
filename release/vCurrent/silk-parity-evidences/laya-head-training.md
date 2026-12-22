@@ -43,7 +43,7 @@ dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQua
 
 | Field | Value |
 |---|---|
-| Matrix row / claim | Laya head training; best-effort (no release claim) |
+| Matrix row / claim | Laya head training; release claim (device-scoped, #1863 accepted scope; not universal/cross-hardware) |
 | Evidence type | GPU-gated synthetic CPU-reference parity + smoke (automated NUnit), local OpenCL capture |
 | Command / filter | `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkLayaHeadTrainerTests|FullyQualifiedName~SilkLayaHeadTrainerBf16ParityTests|FullyQualifiedName~SilkLayaHeadTrainerBf16SmokeTests|FullyQualifiedName~SilkLayaHeadTrainerSmokeTests" --logger "trx;LogFileName=laya-head-training.trx" --results-directory release/vCurrent/silk-parity-evidences/laya-head-training` |
 | Date / commit / branch | 2026-12-22T15:59:26Z / `a25dc617a9f0618e6881456ab2e8722ed3b91025` / `khurram/1863` |

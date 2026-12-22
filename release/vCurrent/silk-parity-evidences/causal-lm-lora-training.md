@@ -50,7 +50,7 @@ dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQua
 
 | Field | Value |
 |---|---|
-| Matrix row / claim | Causal LM LoRA training (Qwen2.5-0.5B / SmolLM-135M); best-effort (no release claim) |
+| Matrix row / claim | Causal LM LoRA training (Qwen2.5-0.5B / SmolLM-135M); release claim (device-scoped, #1863 accepted scope; not universal/cross-hardware) |
 | Evidence type | GPU-gated synthetic parity + decode/fusion/GEMV parity (automated NUnit), local OpenCL capture |
 | Command / filter | `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkLlamaLoRATrainerParityTests|FullyQualifiedName~SilkLoraDecodeFusionParityTests|FullyQualifiedName~SilkGemmGemvLoraTests" --logger "trx;LogFileName=causal-lm-lora-training.trx" --results-directory release/vCurrent/silk-parity-evidences/causal-lm-lora-training` |
 | Date / commit / branch | 2026-12-22T15:59:26Z / `a25dc617a9f0618e6881456ab2e8722ed3b91025` / `khurram/1863` |
@@ -65,7 +65,7 @@ dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQua
 
 | Field | Value |
 |---|---|
-| Matrix row / claim | Causal LM LoRA training (Qwen2.5-0.5B / SmolLM-135M); best-effort (no release claim) |
+| Matrix row / claim | Causal LM LoRA training (Qwen2.5-0.5B / SmolLM-135M); release claim (device-scoped, #1863 accepted scope; not universal/cross-hardware) |
 | Evidence type | GPU-gated explicit real-checkpoint forward+loss smoke (automated NUnit, local OpenCL + local checkpoints) |
 | Command / filter | `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkLlamaLoRATrainerParityTests.RealCheckpoint_Qwen05B_LoraQv_ForwardLossParitySmoke|FullyQualifiedName~SilkLlamaLoRATrainerParityTests.RealCheckpoint_SmolLM135M_LoraQv_ForwardLossParitySmoke" --logger "trx;LogFileName=causal-lm-lora-realcheckpoint-smoke.trx" --results-directory release/vCurrent/silk-parity-evidences/causal-lm-lora-training` |
 | Date / commit / branch | 2026-12-22T15:59:26Z / `a25dc617a9f0618e6881456ab2e8722ed3b91025` / `khurram/1863` |
