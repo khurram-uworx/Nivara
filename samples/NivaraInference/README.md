@@ -274,6 +274,8 @@ dotnet run --project samples/NivaraInference -c Release -- minilm --precision na
 
 ### Precision/mode/device support matrix (authoritative)
 
+### Precision/mode/device support matrix (authoritative)
+
 This matrix is the single source of truth for `NivaraInference` CLI knob support. It is enforced by `tests/Nivara.Tests/Inference/InferenceCliArgumentTests.cs` and the guards in `samples/NivaraInference/Program.cs`; when behavior changes, update **this matrix and those tests together** (see issue #1653).
 
 **Conventions**
@@ -436,7 +438,7 @@ This matrix is the single source of truth for `NivaraInference` CLI knob support
 | qwen | distill, synthetic | reject | reject | Distill teacher adaptation is out of scope; synthetic has no checkpoint base. |
 | other models | all | reject | reject | Llama-family only. |
 
-`--merge-adapter --silk` uses explicit CPU materialization (load+apply+merge on CPU, then run merged weights on Silk); no runtime adapter buffers are loaded into Silk and there is no silent CPU fallback during inference. If both flags are set, `--merge-adapter` wins (warning).
+`--merge-adapter --silk` merges the adapter into Silk runtime weight buffers natively (no whole-model CPU materialization); INT8/INT4 quantized base weights are not supported for merge and fail loudly. If both flags are set, `--merge-adapter` wins (warning).
 
 #### SmolLM/Qwen mode/config parity contract
 
@@ -446,7 +448,7 @@ Derived from `Program.SupportedModes`/`Program.SilkModes` and `SupportMatrix.Val
 - **Quantization (`smollm`/`qwen` only):** `--quantization <none|int8|int4>`; `int8` is INT8 block-32 with F32 activations/accumulators on CPU and Silk; `int4` requires `--silk` (CPU rejected); `--gguf` rejects quantization (including env); `NIVARA_QUANT_INT8=1|true` promotes unspecified to `int8` (explicit `--quantization` wins).
 - **Flash-decode:** `--flash-decode <on|off>` and `--flash-decode-kv-chunk <positive int>` require `--silk` and are supported only for `smollm`/`qwen`; `kv-chunk` requires explicit `--flash-decode on` (`off` rejects; no silent ignore).
 - **KV cache:** enabled by default on generation paths; `--no-kv-cache` is the `qwen tools` path only (bare `qwen` included; `--plain` rejects it; `smollm` and `qwen benchmark/profile/distill` reject it).
-- **Adapters:** `--adapter`/`--merge-adapter` apply to `smollm` default/benchmark/generate/profile and `qwen` default/tools/benchmark/profile; rejected for `smollm ab`, `qwen distill`, and `--synthetic-weights`; CPU adapter apply/merge requires float compute (`f32`/`native`); `--merge-adapter --silk` materializes on CPU explicitly then loads merged weights into Silk.
+- **Adapters:** `--adapter`/`--merge-adapter` apply to `smollm` default/benchmark/generate/profile and `qwen` default/tools/benchmark/profile; rejected for `smollm ab`, `qwen distill`, and `--synthetic-weights`; CPU adapter apply/merge requires float compute (`f32`/`native`); `--merge-adapter --silk` merges into Silk runtime weight buffers natively (no whole-model CPU materialization); INT8/INT4 quantized base weights are not supported for merge.
 
 | Model | Mode | CPU | Silk (`--silk`) | Precision (CPU) | Precision (Silk) | Synthetic | Adapter/merge | Quantization | Flash-decode | KV-cache | Parity scope |
 |---|---|---|---|---|---|---|---|---|---|---|---|
