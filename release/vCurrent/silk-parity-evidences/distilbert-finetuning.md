@@ -56,6 +56,6 @@ dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQua
 
 ## Gaps blocking promotion
 
-- No captured device/driver evidence bundle (TRX/log + metadata).
-- No real-checkpoint training parity evidence captured (synthetic reference gates exist).
+- Device-specific evidence bundle captured on this machine (Intel/Windows OpenCL; see metadata/TRX). Not universal/cross-hardware certification.
+- No real-checkpoint training parity evidence captured (synthetic justified reference gates exist; gate is satisfied by justified reference per contract).
 - CI never runs GPU gates by design.

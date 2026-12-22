@@ -10,7 +10,7 @@ Related (closed context): #1837, #1591, #1590, #1571, #1568, #1866
 - Surface: `GpuTextConvClassifier`, `GpuTextLinearClassifier`, `GpuTokenClassifier` (`src/Nivara.Extensions/Silk/`).
 - CPU AutoDiff references (same-shape parity targets): `TextClassifierModel<T>` (`src/Nivara/AutoDiff/Nn/TextClassifierModel.cs`), `ConvTextClassifierModel<T>` (`samples/Nivara.Samples/ConvTextClassifierModel.cs`), `TokenClassifierModel<T>` (`samples/Nivara.Samples/TokenClassifierModel.cs`).
 - **Supported surface (explicit):** F32 GPU compute/storage/training/inference. **Quantization:** N/A by design (no classifier quantization format/path/kernels). **Native classifier weight binary format:** N/A by design (classifiers use `SetWeights` / `SetWeightsCpuLayout` array contract; no safetensors/native classifier weight artifact). **BF16/FP16 GPU kernels:** not implemented.
-- **Not a release claim / no release certification until device/driver evidence bundle is captured.** Status remains `Supported (best-effort / documented limits)` in `docs/SILK-PARITY.md` until promoted with evidence.
+- **No universal release claim.** Device-specific evidence bundle captured on this machine (Intel/Windows OpenCL) with component TRX + refreshed CLI parity oracle; status remains `Supported (best-effort / documented limits)` in `docs/SILK-PARITY.md` unless/until promoted with accepted release evidence.
 - Real CPU↔Silk numeric parity gate/oracle exists: component GPU-gated tests (logits/grad/argmax vs CPU AutoDiff refs on identical weights) + `NivaraClassifier --command parity --silk` deterministic numeric oracle + CI-safe contract gate (`SilkParityContractGateTests.NivaraClassifier_ParityCommandContract_SourceTokensPresent`).
 
 ## CPU-parity contract (must be satisfied for promotion)
@@ -72,17 +72,17 @@ Expected: exit 0, finite loss/metrics/prediction. Not a CPU↔Silk numeric parit
 | Result | **PASS** — 17 passed, 0 failed, 0 skipped, 3 s (Nivara.Tests.dll net11.0) |
 | Limits | Device-specific; not universal certification; no bf16/fp16/native/narrow GPU kernels; no quant/native classifier weight format. NivaraClassifier `parity` command added by #1859 — re-capture parity command output on device for promotion. |
 
-## Canonical metadata (CLI parity oracle capture — #1859)
+## Canonical metadata (CLI parity oracle capture — refreshed #1863)
 
 | Field | Value |
 |---|---|
-| Evidence type | CLI numeric parity oracle (human-run, deterministic seeded CPU<->Silk compare) |
+| Evidence type | CLI numeric parity oracle (deterministic seeded CPU<->Silk compare) |
 | Command | `dotnet run -c Release --project samples/NivaraClassifier -- --command parity --silk --mode all --json` |
-| Date / commit / branch | 2026-12-19 / `khurram/1859` (PR #1972) |
+| Date / commit / branch | 2026-12-22T15:59:26Z / `a25dc617a9f0618e6881456ab2e8722ed3b91025` / `khurram/1863` |
 | Environment (OS/.NET/GPU/driver) | Windows 10.0.26300 / .NET 11.0.101 / Intel(R) Graphics / driver 32.0.101.8991 (2026-08-24) |
 | Config | F32; vocab=256 embed=32 hidden=64 seqLen=20 batch=8 numClasses=2 seed=42 tolerance=0.0002; modes=linear,conv,token |
-| Artifacts | `release/vCurrent/silk-parity-evidences/gpu-text-classifiers/parity-all.json`, `parity-all.txt` |
-| Result | **PARITY PASS** — linear maxAbsLogitDiff=7.4505806E-09 argmaxMismatches=0; conv maxAbsLogitDiff=5.9604645E-08 argmaxMismatches=0; token maxAbsLogitDiff=7.4505806E-09 argmaxMismatches=0 |
+| Artifacts | `release/vCurrent/silk-parity-evidences/gpu-text-classifiers/parity-all.json` |
+| Result | **PARITY PASS** — linear maxAbsLogitDiff=7.450581E-09 argmaxMismatches=0; conv maxAbsLogitDiff=6.3329935E-08 argmaxMismatches=0; token maxAbsLogitDiff=7.450581E-09 argmaxMismatches=0 |
 | Limits | Device-specific; not universal certification; F32 only; quantization/native classifier binary format N/A by design. |
 
 ## Canonical metadata (captured run — #1863)

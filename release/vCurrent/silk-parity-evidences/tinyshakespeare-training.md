@@ -53,5 +53,6 @@ dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQua
 
 ## Gaps blocking promotion
 
-- No captured device/driver evidence bundle (TRX/log + metadata).
+- Device-specific evidence bundle captured on this machine (Intel/Windows OpenCL; see metadata/TRX). Not universal/cross-hardware certification.
 - F32 demo scope only (explicit limit, not a bug). Any broader claim needs its own contract/evidence.
+- CI never runs GPU gates by design.
