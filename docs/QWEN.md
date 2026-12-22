@@ -339,7 +339,7 @@ For canonical LoRA SFT/native-training workflow and constraints, see [docs/LORA.
 
 ### LoRA adapter consumption (#1419)
 
-`NivaraChat --qwen` accepts an optional `--adapter <path>` flag that loads a canonical LoRA adapter artifact (`lora_adapter` v1, produced by `NivaraFineTuning --mode ft-lora`) into the in-process model before prompting. Rank, alpha, and targets are read from the artifact manifest. Silk Qwen inference (`--silk`) supports `--adapter` bundle consumption for runtime (unmerged) LoRA; `--merge-adapter --silk` uses CPU materialization (load/apply/merge on CPU, then run merged weights on Silk).
+`NivaraChat --qwen` accepts an optional `--adapter <path>` flag that loads a canonical LoRA adapter artifact (`lora_adapter` v1, produced by `NivaraFineTuning --mode ft-lora`) into the in-process model before prompting. Rank, alpha, and targets are read from the artifact manifest. Silk Qwen inference (`--silk`) supports `--adapter` bundle consumption for runtime (unmerged) LoRA; `--merge-adapter --silk` merges the adapter into Silk runtime weight buffers natively (`LoadAdapterBundle` + `MergeLoadedAdapter`; no whole-model CPU materialization). INT8/INT4 quantized base weights are not supported for merge (fail loudly).
 
 ```bash
 dotnet run --project samples/NivaraChat -- --qwen plain --text "..." --adapter /path/to/lora-adapter.nva
