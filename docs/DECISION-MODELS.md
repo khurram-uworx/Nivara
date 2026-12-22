@@ -108,7 +108,7 @@ var response = await client.GetDecisionAsync(new DecisionRequest([
 
 `SpaceOps` (`Nivara.AI`) is the lower-level geometric layer beneath the two modes above. It answers vector-space questions directly over caller-supplied vectors/matrices — no MEVD collection, no MEAI generator, no trained head, and no training loop. Every result is explicitly geometric, **not a posterior**.
 
-These primitives complement `OutcomeStore.DecideNearestOutcomeAsync`: the store retrieves and reduces evidence, while `SpaceOps` answers geometric questions over vectors the caller already has. See [SPACEOPS.md](SPACEOPS.md) for the full primitive list, frame-native overloads, agent-tool (`Nivara.AI.SpaceOpsAIFunctions`, shipped in `Nivara.Extensions`) registration/invocation example, and semantics/cost caveats (including **p-value is not P(shifted)** for population shift).
+These primitives complement `OutcomeStore.DecideNearestOutcomeAsync`: the store retrieves and reduces evidence, while `SpaceOps` answers geometric questions over vectors the caller already has. See [SPACEOPS.md](SPACEOPS.md) for the full primitive list, frame-native overloads, agent-tool (`Nivara.AI.SpaceOpsAIFunctions`, shipped in `Nivara.Extensions`) registration/invocation example, and semantics/cost caveats (including **p-value is not P(shifted)** for population shift). For the same geometry exposed as a MEAI `IDecisionClient` over labeled reference embeddings (no `OutcomeStore`/MEVD), see `SpaceOpsDecisionClient` in [SPACEOPS.md](SPACEOPS.md).
 ### Ranking, epsilon-greedy propensities, and outcome logging
 
 Nearest-outcome decisions can optionally record a sampled epsilon-greedy action (issue #1893, extending the action metadata from #1896) while keeping the best-supported evidence answer:
@@ -130,6 +130,7 @@ Nearest-outcome decisions can optionally record a sampled epsilon-greedy action 
 | Fitted family / small head | Nivara AutoDiff `Module<float>` over frozen embeddings (reader never trains) |
 | Decision endpoint surface | SystemOne-shaped `POST /v1/systemone` endpoint returning typed decision answers (hand-rolled JSON in the sample) |
 | In-process MEAI decision client | `VdmDecisionClient : IDecisionClient` (`Nivara.AI`) over `OutcomeStore` + optional `IVdmChoiceHead` (`VdmLinearChoiceHead` or `VdmCosineAbstentionChoiceHead`; choice/binary/score, per-question option restriction, abstention as `UnansweredDecisionAnswer`, nearest-outcome `k`/`minSupport`/`goal` configurable per client and per call via `VdmDecisionOptions`) |
+| Geometry-only MEAI decision client | `SpaceOpsDecisionClient : IDecisionClient` (`Nivara.AI`) over caller-supplied labeled reference embeddings + `IEmbeddingGenerator`; no `OutcomeStore`/MEVD/head. Nearest-reference geometric scoring (`VectorDistance`), softmax-normalized per-candidate probabilities (geometric; not a posterior), in-band refusal for missing/ambiguous references, optional min-margin/cosine-membership gates via `SpaceOpsDecisionOptions` or AdditionalProperties keys. `SpaceOpsChoiceHead` can compose the same scoring into `VdmDecisionClient` as an `IVdmChoiceHead`. |
 
 ### NivaraVdm sample
 

@@ -252,3 +252,82 @@ required Nivara.Silk.SilkQwenGpuRunner.LoraPair.AData -> float[]!
 required Nivara.Silk.SilkQwenGpuRunner.LoraPair.BData -> float[]!
 required Nivara.Silk.SilkSmolLMGpuRunner.LoraPair.AData -> float[]!
 required Nivara.Silk.SilkSmolLMGpuRunner.LoraPair.BData -> float[]!
+Nivara.AI.SpaceOpsDecisionClient
+Nivara.AI.SpaceOpsDecisionClient.Dispose() -> void
+Nivara.AI.SpaceOpsDecisionClient.Distance.get -> Nivara.AI.VectorDistance
+Nivara.AI.SpaceOpsDecisionClient.Distance.init -> void
+Nivara.AI.SpaceOpsDecisionClient.GetDecisionAsync(Microsoft.Extensions.AI.DecisionRequest! request, Microsoft.Extensions.AI.DecisionOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.Extensions.AI.DecisionResponse!>!
+Nivara.AI.SpaceOpsDecisionClient.GetService(System.Type! serviceType, object? serviceKey = null) -> object?
+Nivara.AI.SpaceOpsDecisionClient.MinMargin.get -> double?
+Nivara.AI.SpaceOpsDecisionClient.MinMargin.init -> void
+Nivara.AI.SpaceOpsDecisionClient.SpaceOpsDecisionClient(Microsoft.Extensions.AI.IEmbeddingGenerator<string!, Microsoft.Extensions.AI.Embedding<float>!>! embedder, System.Collections.Generic.IReadOnlyList<Nivara.AI.SpaceOpsLabeledReference!>! references, string? defaultModelId = null) -> void
+Nivara.AI.SpaceOpsDecisionMetadata
+const Nivara.AI.SpaceOpsDecisionMetadata.AdditionalPropertiesKey = "nivara.spaceops" -> string!
+Nivara.AI.SpaceOpsDecisionMetadata.<Clone>$() -> Nivara.AI.SpaceOpsDecisionMetadata!
+Nivara.AI.SpaceOpsDecisionMetadata.Abstained.get -> bool
+Nivara.AI.SpaceOpsDecisionMetadata.Abstained.init -> void
+Nivara.AI.SpaceOpsDecisionMetadata.BestScore.get -> double
+Nivara.AI.SpaceOpsDecisionMetadata.BestScore.init -> void
+Nivara.AI.SpaceOpsDecisionMetadata.Calibrated.get -> bool
+Nivara.AI.SpaceOpsDecisionMetadata.Calibrated.init -> void
+Nivara.AI.SpaceOpsDecisionMetadata.Confidence.get -> double
+Nivara.AI.SpaceOpsDecisionMetadata.Confidence.init -> void
+Nivara.AI.SpaceOpsDecisionMetadata.Distance.get -> Nivara.AI.VectorDistance
+Nivara.AI.SpaceOpsDecisionMetadata.Distance.init -> void
+Nivara.AI.SpaceOpsDecisionMetadata.Equals(Nivara.AI.SpaceOpsDecisionMetadata? other) -> bool
+Nivara.AI.SpaceOpsDecisionMetadata.Margin.get -> double
+Nivara.AI.SpaceOpsDecisionMetadata.Margin.init -> void
+Nivara.AI.SpaceOpsDecisionMetadata.Semantics.get -> string!
+Nivara.AI.SpaceOpsDecisionMetadata.Semantics.init -> void
+Nivara.AI.SpaceOpsDecisionMetadata.Source.get -> string!
+Nivara.AI.SpaceOpsDecisionMetadata.Source.init -> void
+Nivara.AI.SpaceOpsDecisionOptions
+Nivara.AI.SpaceOpsDecisionOptions.Distance.get -> Nivara.AI.VectorDistance?
+Nivara.AI.SpaceOpsDecisionOptions.Distance.set -> void
+Nivara.AI.SpaceOpsDecisionOptions.MinMargin.get -> double?
+Nivara.AI.SpaceOpsDecisionOptions.MinMargin.set -> void
+Nivara.AI.SpaceOpsDecisionOptions.SpaceOpsDecisionOptions() -> void
+Nivara.AI.SpaceOpsLabeledReference
+Nivara.AI.SpaceOpsLabeledReference.<Clone>$() -> Nivara.AI.SpaceOpsLabeledReference!
+Nivara.AI.SpaceOpsLabeledReference.Deconstruct(out string! Label, out System.ReadOnlyMemory<float> Embedding) -> void
+Nivara.AI.SpaceOpsLabeledReference.Embedding.get -> System.ReadOnlyMemory<float>
+Nivara.AI.SpaceOpsLabeledReference.Embedding.init -> void
+Nivara.AI.SpaceOpsLabeledReference.Equals(Nivara.AI.SpaceOpsLabeledReference? other) -> bool
+Nivara.AI.SpaceOpsLabeledReference.Label.get -> string!
+Nivara.AI.SpaceOpsLabeledReference.Label.init -> void
+Nivara.AI.SpaceOpsLabeledReference.SpaceOpsLabeledReference(string! Label, System.ReadOnlyMemory<float> Embedding) -> void
+override Nivara.AI.SpaceOpsDecisionMetadata.Equals(object? obj) -> bool
+override Nivara.AI.SpaceOpsDecisionMetadata.GetHashCode() -> int
+override Nivara.AI.SpaceOpsDecisionMetadata.ToString() -> string!
+override Nivara.AI.SpaceOpsLabeledReference.Equals(object? obj) -> bool
+override Nivara.AI.SpaceOpsLabeledReference.GetHashCode() -> int
+override Nivara.AI.SpaceOpsLabeledReference.ToString() -> string!
+static Nivara.AI.SpaceOpsDecisionMetadata.operator !=(Nivara.AI.SpaceOpsDecisionMetadata? left, Nivara.AI.SpaceOpsDecisionMetadata? right) -> bool
+static Nivara.AI.SpaceOpsDecisionMetadata.operator ==(Nivara.AI.SpaceOpsDecisionMetadata? left, Nivara.AI.SpaceOpsDecisionMetadata? right) -> bool
+static Nivara.AI.SpaceOpsDecisionMetadata.TryGet(Microsoft.Extensions.AI.DecisionAnswer! answer, out Nivara.AI.SpaceOpsDecisionMetadata? metadata) -> bool
+static Nivara.AI.SpaceOpsLabeledReference.operator !=(Nivara.AI.SpaceOpsLabeledReference? left, Nivara.AI.SpaceOpsLabeledReference? right) -> bool
+static Nivara.AI.SpaceOpsLabeledReference.operator ==(Nivara.AI.SpaceOpsLabeledReference? left, Nivara.AI.SpaceOpsLabeledReference? right) -> bool
+Nivara.AI.SpaceOpsDecisionMetadata.Deconstruct(out string! Source, out Nivara.AI.VectorDistance Distance, out double BestScore, out double Margin, out double Confidence, out bool Abstained, out bool Calibrated, out string! Semantics, out System.Collections.Generic.IReadOnlyDictionary<string!, double>? CandidateScores) -> void
+Nivara.AI.SpaceOpsDecisionMetadata.SpaceOpsDecisionMetadata(string! Source, Nivara.AI.VectorDistance Distance, double BestScore, double Margin, double Confidence, bool Abstained, bool Calibrated, string! Semantics, System.Collections.Generic.IReadOnlyDictionary<string!, double>? CandidateScores = null) -> void
+Nivara.AI.SpaceOpsDecisionMetadata.CandidateScores.get -> System.Collections.Generic.IReadOnlyDictionary<string!, double>?
+Nivara.AI.SpaceOpsDecisionMetadata.CandidateScores.init -> void
+const Nivara.AI.SpaceOpsDecisionOptions.DistanceKey = "nivara.spaceops.distance" -> string!
+const Nivara.AI.SpaceOpsDecisionOptions.MinMarginKey = "nivara.spaceops.minMargin" -> string!
+const Nivara.AI.SpaceOpsDecisionOptions.MembershipGateKKey = "nivara.spaceops.membershipGateK" -> string!
+const Nivara.AI.SpaceOpsDecisionOptions.MembershipQuantileKey = "nivara.spaceops.membershipQuantile" -> string!
+Nivara.AI.SpaceOpsDecisionOptions.MembershipGateK.get -> int?
+Nivara.AI.SpaceOpsDecisionOptions.MembershipGateK.set -> void
+Nivara.AI.SpaceOpsDecisionOptions.MembershipQuantile.get -> double?
+Nivara.AI.SpaceOpsDecisionOptions.MembershipQuantile.set -> void
+Nivara.AI.SpaceOpsDecisionClient.MembershipGateK.get -> int?
+Nivara.AI.SpaceOpsDecisionClient.MembershipGateK.init -> void
+Nivara.AI.SpaceOpsDecisionClient.MembershipQuantile.get -> double?
+Nivara.AI.SpaceOpsDecisionClient.MembershipQuantile.init -> void
+static Nivara.AI.SpaceOpsDecisionClient.CreateReferences(Nivara.NivaraFrame! frame, string! labelColumnName, string! embeddingColumnName, System.Func<int, int, float[]!>? nullEmbeddingReplacement = null) -> System.Collections.Generic.IReadOnlyList<Nivara.AI.SpaceOpsLabeledReference!>!
+Nivara.AI.SpaceOpsChoiceHead
+Nivara.AI.SpaceOpsChoiceHead.SpaceOpsChoiceHead(System.Collections.Generic.IReadOnlyList<Nivara.AI.SpaceOpsLabeledReference!>! references) -> void
+Nivara.AI.SpaceOpsChoiceHead.Distance.get -> Nivara.AI.VectorDistance
+Nivara.AI.SpaceOpsChoiceHead.Distance.init -> void
+Nivara.AI.SpaceOpsChoiceHead.MinMargin.get -> double?
+Nivara.AI.SpaceOpsChoiceHead.MinMargin.init -> void
+Nivara.AI.SpaceOpsChoiceHead.DecideAsync(Nivara.AI.VdmChoiceContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Nivara.AI.VdmChoiceDecision?>
