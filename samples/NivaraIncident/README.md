@@ -293,13 +293,13 @@ Silk = OpenCL path.
 
 | Kernel / capability | Wired into `--silk`? | Scale | CPU (ms) | Silk (ms) | Ratio (Silk/CPU) | Verdict | Notes |
 |---|---:|---:|---:|---:|---:|---|---|
-| `grouped_hash_reduce_partial` | Yes — Grouped Aggregation | 10k | 32.5 | 38.4 | 1.18x | slower | Wired at all scales; remains an opt-in experiment |
+| `grouped_hash_reduce_partial` | Yes — Grouped Aggregation | 10k | 32.5 | 38.4 | 1.18x | slower | Opt-in; `--silk-policy` controls offload decision (`force` default / `auto` profitability gate) |
 | `grouped_hash_reduce_partial` | Yes — Grouped Aggregation | 100k | 236.3 | 247.9 | 1.05x | slower | |
 | `grouped_hash_reduce_partial` | Yes — Grouped Aggregation | 1M | 1533.2 | 1474.6 | 0.96x | ~4% faster | |
-| `grouped_multistat_reduce_partial` | No (staged) | 100k | 0.28 | 1.19 | 4.258x | slower | Count/errors/sum/squares/min/max in one pass |
-| `rolling_mean` | No (staged) | 100k | 0.47 | 7.75 | 16.426x | slower | Strided sliding-window mean |
-| `rolling_max` | No (staged) | 100k | 0.65 | 6.00 | 9.268x | slower | Strided sliding-window max |
-| `rolling_min` | No (staged) | 100k | 0.40 | 5.39 | 13.457x | slower | Strided sliding-window min |
+| `grouped_multistat_reduce_partial` | Yes — Grouped MultiStat demo | 100k | 0.28 | 1.19 | 4.258x | slower | Explicit demo knob; richer stats surface (count/errors/sum/sumsq/min/max) |
+| `rolling_mean` | Yes — Degradation Ordering | 100k | 0.47 | 7.75 | 16.426x | slower | Explicit demo knob; F32, sample-owned composition |
+| `rolling_max` | Yes — Saturation Ordering | 100k | 0.65 | 6.00 | 9.268x | slower | Explicit demo knob; per-service composition is sample-owned |
+| `rolling_min` | Library knob (not a named Incident scenario) | 100k | 0.40 | 5.39 | 13.457x | slower | Parity/cost-gate tested; available via `SilkAnalytics.RollingMin`, not mapped to a named sample scenario |
 | `percent_rank` | No (stays CPU) | — | — | — | — | n/a | Partition-local ordering required; no OpenCL sort primitive; see issue #1038 |
 
 **Percent rank (issue #1038).** `AnalyzeRegionalPartitioning` uses `PercentRank` partitioned by
@@ -313,20 +313,22 @@ a GPU percent rank would win; it would only be revisited with a discrete-GPU mea
 showing a clear speedup or a clean OpenCL sorting primitive. `RankKernel` remains the
 reference and correctness baseline.
 
-Policy: `--silk` is the user's choice. If requested, the wired kernel runs even when
-CPU is faster. Slower kernels remain implemented and parity-tested for future reuse, but
-are **not wired** because they do not clear Nivara's Phase 5 revisit bar (clear speedup
-on the target hardware, plus a kernel-specific proof before integration).
+Policy: `--silk` is the user's explicit choice. If requested, the sample runs the Silk-backed path
+for analyses that have a `SilkAnalytics` kernel and reports CPU-only analyses as N/A (no silent
+fallback). Slower kernels remain opt-in demos/library knobs with parity/cost-gate coverage; they
+are not presented as a universal speedup claim.
 
-### Silk profitability (experimental, not wired up)
+### Silk profitability (grouped-aggregation offload decision)
 
-`samples/Nivara.Samples/Incident/SilkProfitability.cs` (formerly `GpuProfitability`)
-contains a pre-flight cost estimator for the grouped-aggregation Silk offload: 100k-row CPU
-sample, extrapolated CPU cost, first-pass GPU cost model, offload only under 90% margin.
+`samples/Nivara.Samples/Incident/SilkProfitability.cs` contains the pre-flight cost estimator used
+by `AnalyzeGroupedAggregation` when `--silk` is selected: 100k-row CPU sample, extrapolated CPU
+cost, first-pass GPU cost model, offload only under 90% margin.
 
-**Status:** not invoked by `--silk` or any current CLI path. It is retained for future
-evaluation of an automatic/conditional offload mode; constants are first-pass placeholders
-and must be recalibrated against measured Silk timings before use.
+**Status:** wired into the grouped-aggregation path as an explicit knob (`--silk-policy auto`; default
+is `force`, also via `--gpu-force`). It is not used for RollingMean/RollingMax/GroupedMultiStat demo
+paths (those run the selected kernel when `--silk` is requested). Constants are first-pass
+placeholders and must be recalibrated against measured Silk timings before treating as a release
+claim.
 
 ---
 
@@ -372,8 +374,8 @@ three options stay side by side.
 | Grouped Aggregation (10k) | 32.5 ms | 38.4 ms | n/a (analytics only) | Silk ~1.18x slower; opt-in |
 | Grouped Aggregation (100k) | 236.3 ms | 247.9 ms | n/a (analytics only) | Silk ~1.05x slower; opt-in |
 | Grouped Aggregation (1M) | 1533.2 ms | 1474.6 ms | n/a (analytics only) | Silk ~0.96x (~4% faster) |
-| Rolling kernels (100k) | 0.40–0.65 ms | 5.39–7.75 ms | n/a | 9–16x slower on the iGPU; not wired |
-| Online AutoDiff learning (streamix, batch 128) | not captured | n/a (not wired) | not captured | BLAS opt-in; small-batch regime, no measured win |
+| Rolling kernels (100k) | 0.40-0.65 ms | 5.39-7.75 ms | n/a (analytics only) | 9-16x slower on the iGPU; wired as explicit `--silk` demo/library knobs (not a speedup claim) |
+| Online AutoDiff learning (streamix, batch 128) | not captured | n/a (no Silk analytics path) | not captured | BLAS opt-in; small-batch regime, no measured win |
 
 ## Performance
 

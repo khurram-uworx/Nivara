@@ -17,7 +17,7 @@ bool benchmark = SampleArgs.HasFlag(args, "--benchmark");
 if (SampleArgs.HasFlag(args, "--quick")) { benchmark = true; iterations = 1; }
 bool silk = SampleArgs.HasFlag(args, "--silk");
 bool gpuForce = SampleArgs.HasFlag(args, "--gpu-force");
-string silkPolicy = SampleArgs.Get(args, "--silk-policy") ?? (gpuForce ? "force" : "force");
+string silkPolicy = SampleArgs.Get(args, "--silk-policy") ?? "force";
 int minPeriods = SampleArgs.GetInt(args, "--min-periods", 0);
 bool blas = SampleArgs.HasFlag(args, "--blas");
 int blasThreads = 1;
@@ -164,7 +164,7 @@ async Task Analyze(string dsPath, IncidentScenario sc, bool doStream, int cs, bo
     Console.WriteLine($"Dataset: {dsPath}");
     if (silk)
     {
-        Console.WriteLine($"Silk acceleration (--silk): explicit opt-in, fail-loud (no CPU fallback). Policy={silkPolicy.ToLowerInvariant()} minPeriods={(minPeriods <= 0 ? "default" : minPeriods.ToString())}.");
+        Console.WriteLine($"Silk acceleration (--silk): explicit opt-in, fail-loud (no CPU fallback). Policy={silkPolicy.ToLowerInvariant()} (grouped-aggregation offload decision) minPeriods={(minPeriods <= 0 ? "default" : minPeriods.ToString())}.");
         Console.WriteLine("  Silk-backed: Degradation Ordering (RollingMean), Saturation Ordering (RollingMax, per-service composition), Grouped Aggregation (GroupedHashReduce), Grouped MultiStat (GroupedMultiStatReduce).");
         Console.WriteLine("  CPU-only (no Silk kernel / N/A): Deployment Correlation, Regional Partitioning, Typed LINQ Grouped Aggregation.");
         Console.WriteLine("  Library knobs also available (not a named Incident scenario): SilkAnalytics.RollingMin.");
@@ -609,6 +609,9 @@ void PrintUsage()
     Console.WriteLine("Usage:");
     Console.WriteLine("  NivaraIncident.Cli generate      --dataset <path> --scenario <A|B|C|D|all> [--scale <N>] [--records <N>]");
     Console.WriteLine("  NivaraIncident.Cli analyze       --dataset <path> --scenario <A|B|C|D|all> [--stream] [--chunk-size <N>] [--benchmark] [--quick] [--iterations <N>] [--silk] [--silk-policy <force|auto>] [--gpu-force] [--min-periods <N>]");
+    Console.WriteLine("  --silk-policy                    force|auto (grouped-aggregation offload decision; only valid with --silk)");
+    Console.WriteLine("  --gpu-force                      shorthand for --silk-policy force (only valid with --silk)");
+    Console.WriteLine("  --min-periods N                  rolling min-periods for Silk rolling demos (only valid with --silk)");
     Console.WriteLine("  NivaraIncident.Cli bench-stream  --dataset <path> --scenario <A|B|C|D|all>");
     Console.WriteLine("  NivaraIncident.Cli bench-kernels --dataset <path> --scenario <A|B|C|D|all>");
     Console.WriteLine("  NivaraIncident.Cli replay        --dataset <path> --scenario <A|B|C|D|all> --chunk-size <N>");
