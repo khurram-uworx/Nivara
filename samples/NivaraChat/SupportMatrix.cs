@@ -101,7 +101,7 @@ internal static class SupportMatrix
                 Quantization: "default=none; accepted=none|int8|int4; non-none requires --silk (no silent fallback).",
                 FlashDecode: "--flash-decode on|off (default off) + --flash-decode-kv-chunk <positive int> (default 256); requires --silk; kv-chunk requires explicit --flash-decode; kv-chunk with off rejected.",
                 KvCache: "default on; --kv-cache / --no-kv-cache.",
-                Adapter: "--adapter <path> and/or --merge-adapter <path> (.nva/.gguf/PEFT dir as supported by loader). --merge-adapter with --silk uses CPU materialization then loads merged weights on Silk (explicit).",
+                Adapter: "--adapter <path> and/or --merge-adapter <path> (.nva/.gguf/PEFT dir as supported by loader). --merge-adapter with --silk merges into Silk runtime weight buffers natively (no whole-model CPU materialization); INT8/INT4 quantized base weights are not supported for merge.",
                 Notes: "Sub-CLI validates args and fails loudly on unknown/wrong/missing/invalid options. No CPU fallback when --silk is selected."));
         }
 
@@ -124,7 +124,7 @@ internal static class SupportMatrix
                 Quantization: "default=none; accepted=none|int8|int4; non-none requires --silk (no silent fallback).",
                 FlashDecode: "--flash-decode on|off (default off) + --flash-decode-kv-chunk <positive int> (default 256); requires --silk; kv-chunk requires explicit --flash-decode; kv-chunk with off rejected.",
                 KvCache: "default on; --kv-cache / --no-kv-cache.",
-                Adapter: "--adapter <path> and/or --merge-adapter <path> (.nva/.gguf/PEFT dir as supported by loader). If both set, merge wins (warning). --merge-adapter with --silk uses CPU materialization then loads merged weights on Silk (explicit).",
+                Adapter: "--adapter <path> and/or --merge-adapter <path> (.nva/.gguf/PEFT dir as supported by loader). If both set, merge wins (warning). --merge-adapter with --silk merges into Silk runtime weight buffers natively (no whole-model CPU materialization); INT8/INT4 quantized base weights are not supported for merge.",
                 Notes: modeNote + " Sub-CLI validates args and fails loudly on unknown/wrong/missing/invalid options. No CPU fallback when --silk is selected."));
         }
 

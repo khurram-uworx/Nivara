@@ -85,46 +85,6 @@ public static class Qwen
         }
     }
 
-    static Dictionary<string, (BFloat16[] Data, int[] Shape)> MaterializeMergedQwenBf16(
-        LlamaConfig config,
-        Dictionary<string, (BFloat16[] Data, int[] Shape)> baseTensors,
-        string adapterPath)
-    {
-        var artifact = Nivara.AI.LoraAdapterIO.LoadAuto(adapterPath);
-        var cpuModel = LlamaLoader.Load<float, BFloat16>(config, CloneBf16TensorDict(baseTensors));
-        var adapters = cpuModel.AttachLora(artifact);
-        Nivara.AI.LoraCpuApplier.Apply(adapters, artifact);
-        cpuModel.MergeAllAdapters();
-        return cpuModel.ExportToTensorDict(baseTensors);
-    }
-
-    static Dictionary<string, (float[] Data, int[] Shape)> MaterializeMergedQwenF32(
-        LlamaConfig config,
-        Dictionary<string, (float[] Data, int[] Shape)> baseTensors,
-        string adapterPath)
-    {
-        var artifact = Nivara.AI.LoraAdapterIO.LoadAuto(adapterPath);
-        var cpuModel = LlamaLoader.Load<float, float>(config, CloneF32TensorDict(baseTensors));
-        var adapters = cpuModel.AttachLora(artifact);
-        Nivara.AI.LoraCpuApplier.Apply(adapters, artifact);
-        cpuModel.MergeAllAdapters();
-        return cpuModel.ExportToTensorDict(baseTensors);
-    }
-
-    static Dictionary<string, (BFloat16[] Data, int[] Shape)> CloneBf16TensorDict(Dictionary<string, (BFloat16[] Data, int[] Shape)> src)
-    {
-        var dst = new Dictionary<string, (BFloat16[] Data, int[] Shape)>(src.Count, StringComparer.Ordinal);
-        foreach (var (key, value) in src)
-            dst[key] = ((BFloat16[])value.Data.Clone(), (int[])value.Shape.Clone());
-        return dst;
-    }
-    static Dictionary<string, (float[] Data, int[] Shape)> CloneF32TensorDict(Dictionary<string, (float[] Data, int[] Shape)> src)
-    {
-        var dst = new Dictionary<string, (float[] Data, int[] Shape)>(src.Count, StringComparer.Ordinal);
-        foreach (var (key, value) in src)
-            dst[key] = ((float[])value.Data.Clone(), (int[])value.Shape.Clone());
-        return dst;
-    }
     const int FeatureDim = 4096;
     const int MaxNewTokens = 160;
     /// <summary>Decode cap for the synthetic benchmark: with random weights the argmax never hits
@@ -297,22 +257,8 @@ public static class Qwen
         Console.WriteLine($"Device: GPU (Silk)  Precision: {(Qwen.IsInt8Env() ? "INT8 block-32" : prec)}  KV cache: {(useKvCache ? "on" : "off")}  FlashDecode: {flashDecodeMode} (kvChunk={flashDecodeKvChunkSize})");
         Console.WriteLine();
 
-        Dictionary<string, (T[] Data, int[] Shape)> sessionTensors = tensors;
-        if (!string.IsNullOrWhiteSpace(mergeAdapterPath))
-        {
-            var (config, _) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
-            Console.WriteLine($"Materializing merged adapter from {mergeAdapterPath} (CPU merge) for Silk...");
-            if (typeof(T) == typeof(BFloat16))
-                sessionTensors = (Dictionary<string, (T[] Data, int[] Shape)>)(object)MaterializeMergedQwenBf16(config, (Dictionary<string, (BFloat16[] Data, int[] Shape)>)(object)tensors, mergeAdapterPath);
-            else if (typeof(T) == typeof(float))
-                sessionTensors = (Dictionary<string, (T[] Data, int[] Shape)>)(object)MaterializeMergedQwenF32(config, (Dictionary<string, (float[] Data, int[] Shape)>)(object)tensors, mergeAdapterPath);
-            else
-                throw new NotSupportedException($"LoRA merge materialization for Silk is not supported for weight type {typeof(T).Name}.");
-            Console.WriteLine("  Merged weights ready; loading into Silk session.");
-        }
-
-        var result = QwenToolLoop.RunWeatherToolLoopSilk(sessionTensors, modelDir, useKvCache, text, flashDecodeMode, flashDecodeKvChunkSize,
-            string.IsNullOrWhiteSpace(mergeAdapterPath) ? adapterPath : null);
+        var result = QwenToolLoop.RunWeatherToolLoopSilk(tensors, modelDir, useKvCache, text, flashDecodeMode, flashDecodeKvChunkSize,
+            adapterPath, mergeAdapterPath);
 
         Console.WriteLine($"User: {result.UserText}");
         Console.WriteLine($"Rendered prompt tokens: {result.PromptTokenCount}");
@@ -350,26 +296,24 @@ public static class Qwen
         var promptIds = tokenizer.Encode(prompt).ToList();
         Console.WriteLine($"Prompt ({promptIds.Count} tokens): {prompt.Replace("\\n", "\\\\n")}");
 
-        Dictionary<string, (T[] Data, int[] Shape)> sessionTensors = tensors;
+        var buildSw = System.Diagnostics.Stopwatch.StartNew();
+        using var session = new SilkQwenSession(ToSilkConfig(config), (dynamic)tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         if (!string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
-            Console.WriteLine($"Materializing merged adapter from {mergeAdapterPath} (CPU merge) for Silk...");
-            if (typeof(T) == typeof(BFloat16))
-                sessionTensors = (Dictionary<string, (T[] Data, int[] Shape)>)(object)MaterializeMergedQwenBf16(config, (Dictionary<string, (BFloat16[] Data, int[] Shape)>)(object)tensors, mergeAdapterPath);
-            else if (typeof(T) == typeof(float))
-                sessionTensors = (Dictionary<string, (T[] Data, int[] Shape)>)(object)MaterializeMergedQwenF32(config, (Dictionary<string, (float[] Data, int[] Shape)>)(object)tensors, mergeAdapterPath);
-            else
-                throw new NotSupportedException($"LoRA merge materialization for Silk is not supported for weight type {typeof(T).Name}.");
-            Console.WriteLine("  Merged weights ready; loading into Silk session.");
+            Console.WriteLine($"Merging LoRA adapter from {mergeAdapterPath} on Silk...");
+            session.LoadAdapterBundle(mergeAdapterPath);
+            session.MergeLoadedAdapter();
+            Console.WriteLine("  Adapter merged into Silk runtime weights.");
         }
-
-        var buildSw = System.Diagnostics.Stopwatch.StartNew();
-        using var session = new SilkQwenSession(ToSilkConfig(config), (dynamic)sessionTensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
             session.LoadAdapterBundle(adapterPath);
             Console.WriteLine("  Adapter applied.");
+        }
+        else if (!string.IsNullOrWhiteSpace(adapterPath) && !string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.Error.WriteLine("Warning: both --adapter and --merge-adapter were set; using --merge-adapter (runtime --adapter skipped).");
         }
         buildSw.Stop();
         Console.WriteLine($"Device: {session.DeviceDescription}  Model build: {buildSw.ElapsedMilliseconds} ms");
@@ -399,26 +343,24 @@ public static class Qwen
         var prompt = QwenChatTemplate.RenderPlain(PlainPrompt);
         var promptIds = tokenizer.Encode(prompt).ToList();
 
-        Dictionary<string, (T[] Data, int[] Shape)> sessionTensors = tensors;
+        var buildSw = System.Diagnostics.Stopwatch.StartNew();
+        using var session = new SilkQwenSession(ToSilkConfig(config), (dynamic)tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         if (!string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
-            Console.WriteLine($"Materializing merged adapter from {mergeAdapterPath} (CPU merge) for Silk...");
-            if (typeof(T) == typeof(BFloat16))
-                sessionTensors = (Dictionary<string, (T[] Data, int[] Shape)>)(object)MaterializeMergedQwenBf16(config, (Dictionary<string, (BFloat16[] Data, int[] Shape)>)(object)tensors, mergeAdapterPath);
-            else if (typeof(T) == typeof(float))
-                sessionTensors = (Dictionary<string, (T[] Data, int[] Shape)>)(object)MaterializeMergedQwenF32(config, (Dictionary<string, (float[] Data, int[] Shape)>)(object)tensors, mergeAdapterPath);
-            else
-                throw new NotSupportedException($"LoRA merge materialization for Silk is not supported for weight type {typeof(T).Name}.");
-            Console.WriteLine("  Merged weights ready; loading into Silk session.");
+            Console.WriteLine($"Merging LoRA adapter from {mergeAdapterPath} on Silk...");
+            session.LoadAdapterBundle(mergeAdapterPath);
+            session.MergeLoadedAdapter();
+            Console.WriteLine("  Adapter merged into Silk runtime weights.");
         }
-
-        var buildSw = System.Diagnostics.Stopwatch.StartNew();
-        using var session = new SilkQwenSession(ToSilkConfig(config), (dynamic)sessionTensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
             session.LoadAdapterBundle(adapterPath);
             Console.WriteLine("  Adapter applied.");
+        }
+        else if (!string.IsNullOrWhiteSpace(adapterPath) && !string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.Error.WriteLine("Warning: both --adapter and --merge-adapter were set; using --merge-adapter (runtime --adapter skipped).");
         }
         buildSw.Stop();
         Console.WriteLine($"Device: session.DeviceDescription  Vocab: {config.VocabSize}");

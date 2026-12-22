@@ -589,8 +589,8 @@ class Program
             Console.WriteLine("LoRA adapter options (smollm / qwen):");
             Console.WriteLine("  --adapter <path>       Apply a LoRA adapter before inference (canonical .nva, PEFT adapter directory, or .gguf).");
             Console.WriteLine("  --merge-adapter <path> Load adapter then merge into base weights (deployment path).");
-            Console.WriteLine("                         With --silk this uses explicit CPU materialization (load+apply+merge on CPU, then run on Silk);");
-            Console.WriteLine("                         no runtime adapter buffers are loaded into Silk. No silent CPU fallback during inference.");
+            Console.WriteLine("                         With --silk the adapter is merged into Silk runtime weight buffers natively (no whole-model CPU materialization).");
+            Console.WriteLine("                         INT8/INT4 quantized base weights are not supported for merge. No silent CPU fallback during inference.");
             Console.WriteLine("  Supported: smollm (default/benchmark/generate/profile), qwen (default/tools/benchmark/profile/plain).");
             Console.WriteLine("  Not supported: smollm ab, --synthetic-weights, qwen distill. Unsupported adapter configs fail loudly.");
             Console.WriteLine();
@@ -983,7 +983,7 @@ class Program
                 return 1;
             }
             // CPU adapter apply/merge requires float compute type (same as NivaraChat).
-            // Silk runtime adapter load is supported; Silk merge-adapter uses CPU float materialization.
+            // Silk runtime adapter load and merge are supported; merge is applied into Silk runtime weight buffers natively.
             if (!useSilk && (bf16 || fp16))
             {
                 Console.Error.WriteLine($"--adapter/--merge-adapter require float compute on CPU (use --precision f32 or --precision native for smollm/qwen); got --precision {precision}.");
@@ -4236,48 +4236,6 @@ class Program
         }
     }
 
-    static Dictionary<string, (BFloat16[] Data, int[] Shape)> MaterializeMergedSmolLmBf16(
-        LlamaConfig config,
-        Dictionary<string, (BFloat16[] Data, int[] Shape)> baseTensors,
-        string adapterPath)
-    {
-        var artifact = LoraAdapterIO.LoadAuto(adapterPath);
-        var cpuModel = LlamaLoader.Load<float, BFloat16>(config, CloneBf16TensorDict(baseTensors));
-        var adapters = cpuModel.AttachLora(artifact);
-        LoraCpuApplier.Apply(adapters, artifact);
-        cpuModel.MergeAllAdapters();
-        return cpuModel.ExportToTensorDict(baseTensors);
-    }
-
-    static Dictionary<string, (float[] Data, int[] Shape)> MaterializeMergedSmolLmF32(
-        LlamaConfig config,
-        Dictionary<string, (float[] Data, int[] Shape)> baseTensors,
-        string adapterPath)
-    {
-        var artifact = LoraAdapterIO.LoadAuto(adapterPath);
-        var cpuModel = LlamaLoader.Load<float, float>(config, CloneF32TensorDict(baseTensors));
-        var adapters = cpuModel.AttachLora(artifact);
-        LoraCpuApplier.Apply(adapters, artifact);
-        cpuModel.MergeAllAdapters();
-        return cpuModel.ExportToTensorDict(baseTensors);
-    }
-
-    static Dictionary<string, (BFloat16[] Data, int[] Shape)> CloneBf16TensorDict(Dictionary<string, (BFloat16[] Data, int[] Shape)> src)
-    {
-        var dst = new Dictionary<string, (BFloat16[] Data, int[] Shape)>(src.Count, StringComparer.Ordinal);
-        foreach (var (key, value) in src)
-            dst[key] = ((BFloat16[])value.Data.Clone(), (int[])value.Shape.Clone());
-        return dst;
-    }
-
-    static Dictionary<string, (float[] Data, int[] Shape)> CloneF32TensorDict(Dictionary<string, (float[] Data, int[] Shape)> src)
-    {
-        var dst = new Dictionary<string, (float[] Data, int[] Shape)>(src.Count, StringComparer.Ordinal);
-        foreach (var (key, value) in src)
-            dst[key] = ((float[])value.Data.Clone(), (int[])value.Shape.Clone());
-        return dst;
-    }
-
     // ----------------------------------------------------------------------------------
     // Synthetic (fabricated-weights) SmolLM benchmark — no checkpoint required.
     // ----------------------------------------------------------------------------------
@@ -4611,21 +4569,24 @@ class Program
         var modelDir = Path.Combine("samples", "data", "smollm-135m");
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
 
-        var sessionTensors = tensors;
+        var buildSw = Stopwatch.StartNew();
+        using var session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         if (!string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
-            Console.WriteLine($"Materializing merged adapter from {mergeAdapterPath} (CPU merge) for Silk...");
-            sessionTensors = MaterializeMergedSmolLmF32(config, tensors, mergeAdapterPath);
-            Console.WriteLine("  Merged weights ready; loading into Silk session.");
+            Console.WriteLine($"Merging LoRA adapter from {mergeAdapterPath} on Silk...");
+            session.LoadAdapterBundle(mergeAdapterPath);
+            session.MergeLoadedAdapter();
+            Console.WriteLine("  Adapter merged into Silk runtime weights.");
         }
-
-        var buildSw = Stopwatch.StartNew();
-        using var session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
             session.LoadAdapterBundle(adapterPath);
             Console.WriteLine("  Adapter applied.");
+        }
+        else if (!string.IsNullOrWhiteSpace(adapterPath) && !string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.Error.WriteLine("Warning: both --adapter and --merge-adapter were set; using --merge-adapter (runtime --adapter skipped).");
         }
         buildSw.Stop();
         Console.WriteLine($"Device: {session.DeviceDescription}  Precision: F32");
@@ -4646,21 +4607,24 @@ class Program
         var modelDir = Path.Combine("samples", "data", "smollm-135m");
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
 
-        var sessionTensors = tensors;
+        var buildSw = Stopwatch.StartNew();
+        using var session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         if (!string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
-            Console.WriteLine($"Materializing merged adapter from {mergeAdapterPath} (CPU merge) for Silk...");
-            sessionTensors = MaterializeMergedSmolLmBf16(config, tensors, mergeAdapterPath);
-            Console.WriteLine("  Merged weights ready; loading into Silk session.");
+            Console.WriteLine($"Merging LoRA adapter from {mergeAdapterPath} on Silk...");
+            session.LoadAdapterBundle(mergeAdapterPath);
+            session.MergeLoadedAdapter();
+            Console.WriteLine("  Adapter merged into Silk runtime weights.");
         }
-
-        var buildSw = Stopwatch.StartNew();
-        using var session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
             session.LoadAdapterBundle(adapterPath);
             Console.WriteLine("  Adapter applied.");
+        }
+        else if (!string.IsNullOrWhiteSpace(adapterPath) && !string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.Error.WriteLine("Warning: both --adapter and --merge-adapter were set; using --merge-adapter (runtime --adapter skipped).");
         }
         buildSw.Stop();
         Console.WriteLine($"Device: {session.DeviceDescription}  Precision: BFloat16 storage / F32 compute");
@@ -4750,21 +4714,24 @@ class Program
         var modelDir = Path.Combine("samples", "data", "smollm-135m");
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
 
-        var sessionTensors = tensors;
+        var buildSw = Stopwatch.StartNew();
+        using var session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         if (!string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
-            Console.WriteLine($"Materializing merged adapter from {mergeAdapterPath} (CPU merge) for Silk...");
-            sessionTensors = MaterializeMergedSmolLmF32(config, tensors, mergeAdapterPath);
-            Console.WriteLine("  Merged weights ready; loading into Silk session.");
+            Console.WriteLine($"Merging LoRA adapter from {mergeAdapterPath} on Silk...");
+            session.LoadAdapterBundle(mergeAdapterPath);
+            session.MergeLoadedAdapter();
+            Console.WriteLine("  Adapter merged into Silk runtime weights.");
         }
-
-        var buildSw = Stopwatch.StartNew();
-        using var session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
             session.LoadAdapterBundle(adapterPath);
             Console.WriteLine("  Adapter applied.");
+        }
+        else if (!string.IsNullOrWhiteSpace(adapterPath) && !string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.Error.WriteLine("Warning: both --adapter and --merge-adapter were set; using --merge-adapter (runtime --adapter skipped).");
         }
         buildSw.Stop();
         Console.WriteLine($"Device: {session.DeviceDescription}  Precision: F32");
@@ -4807,21 +4774,24 @@ class Program
         var modelDir = Path.Combine("samples", "data", "smollm-135m");
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
 
-        var sessionTensors = tensors;
+        var buildSw = Stopwatch.StartNew();
+        using var session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         if (!string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
-            Console.WriteLine($"Materializing merged adapter from {mergeAdapterPath} (CPU merge) for Silk...");
-            sessionTensors = MaterializeMergedSmolLmBf16(config, tensors, mergeAdapterPath);
-            Console.WriteLine("  Merged weights ready; loading into Silk session.");
+            Console.WriteLine($"Merging LoRA adapter from {mergeAdapterPath} on Silk...");
+            session.LoadAdapterBundle(mergeAdapterPath);
+            session.MergeLoadedAdapter();
+            Console.WriteLine("  Adapter merged into Silk runtime weights.");
         }
-
-        var buildSw = Stopwatch.StartNew();
-        using var session = new Nivara.Silk.SilkSmolLMSession(ToSilkConfig(config), sessionTensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
             session.LoadAdapterBundle(adapterPath);
             Console.WriteLine("  Adapter applied.");
+        }
+        else if (!string.IsNullOrWhiteSpace(adapterPath) && !string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.Error.WriteLine("Warning: both --adapter and --merge-adapter were set; using --merge-adapter (runtime --adapter skipped).");
         }
         buildSw.Stop();
         Console.WriteLine($"Device: {session.DeviceDescription}  Precision: BFloat16 storage / F32 compute");

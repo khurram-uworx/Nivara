@@ -49,7 +49,7 @@ When in doubt, prefer the public session/seam/trainer type documented for the mo
 
 - **No OpenCL device / unavailable runtime:** Silk runtime/session construction fails clearly (exception) rather than silently measuring host CPU. Treat this as an environment prerequisite failure.
 - **`--silk` CLI/sample paths:** Where docs/matrix state Silk is required for a path, the command fails clearly when OpenCL is unavailable; it must not silently fall back to CPU for that Silk path. Check the specific sample/model row in [SILK-PARITY.md](SILK-PARITY.md).
-- **LoRA merge on Silk (NivaraChat):** `--merge-adapter --silk` uses CPU materialization (load/apply/merge on CPU, then run merged weights on Silk; one-way). Silk runtime adapter consumption via `--adapter` is supported only where documented/matrix-marked.
+- **LoRA merge on Silk (NivaraChat):** `--merge-adapter --silk` merges the adapter into Silk runtime weight buffers natively (`LoadAdapterBundle` + `MergeLoadedAdapter`; no whole-model CPU materialization). INT8/INT4 quantized base weights are not supported for merge (fail loudly). Silk runtime adapter consumption via `--adapter` is supported only where documented/matrix-marked.
 - **Unsupported precision/mode combinations:** Rejected combinations should fail loudly with a clear error (for example fp16 rejection for Qwen/SmolLM where documented, distill F32 constraints, unsupported flash-decode configs). Do not assume silent coercion.
 - **Best-effort surfaces:** A clear failure is still possible on unsupported drivers/devices/configurations; best-effort status means behavior is not blanket-certified across hardware.
 

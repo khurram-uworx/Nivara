@@ -303,7 +303,7 @@ internal static class SupportMatrix
         sb.AppendLine("| qwen | distill, synthetic | reject | reject | Distill teacher adaptation is out of scope; synthetic has no checkpoint base. |");
         sb.AppendLine("| other models | all | reject | reject | Llama-family only. |");
         sb.AppendLine();
-        sb.AppendLine("`--merge-adapter --silk` uses explicit CPU materialization (load+apply+merge on CPU, then run merged weights on Silk); no runtime adapter buffers are loaded into Silk and there is no silent CPU fallback during inference. If both flags are set, `--merge-adapter` wins (warning).");
+        sb.AppendLine("`--merge-adapter --silk` merges the adapter into Silk runtime weight buffers natively (no whole-model CPU materialization); INT8/INT4 quantized base weights are not supported for merge and fail loudly. If both flags are set, `--merge-adapter` wins (warning).");
         sb.AppendLine();
         sb.Append(SmolLmQwenParityMatrix.RenderMarkdown());
 

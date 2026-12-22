@@ -47,17 +47,29 @@ internal static class QwenToolLoop
         string text,
         SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
         int flashDecodeKvChunkSize = 256,
-        string? adapterPath = null)
+        string? adapterPath = null,
+        string? mergeAdapterPath = null)
         where T : struct, IFloatingPointIeee754<T>
     {
         var (config, tokenizer) = LlamaLoader.LoadConfigAndTokenizer(modelDir);
 
         using var session = SilkQwenSession.Open(ToSilkConfig(config), (dynamic)tensors, enableQueueProfiling: false, flashDecodeMode: flashDecodeMode, flashDecodeKvChunkSize: flashDecodeKvChunkSize);
-        if (!string.IsNullOrWhiteSpace(adapterPath))
+        if (!string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.WriteLine($"Merging LoRA adapter from {mergeAdapterPath} on Silk...");
+            session.LoadAdapterBundle(mergeAdapterPath);
+            session.MergeLoadedAdapter();
+            Console.WriteLine("  Adapter merged into Silk runtime weights.");
+        }
+        if (!string.IsNullOrWhiteSpace(adapterPath) && string.IsNullOrWhiteSpace(mergeAdapterPath))
         {
             Console.WriteLine($"Applying LoRA adapter from {adapterPath}...");
             session.LoadAdapterBundle(adapterPath);
             Console.WriteLine("  Adapter applied.");
+        }
+        else if (!string.IsNullOrWhiteSpace(adapterPath) && !string.IsNullOrWhiteSpace(mergeAdapterPath))
+        {
+            Console.Error.WriteLine("Warning: both --adapter and --merge-adapter were set; using --merge-adapter (runtime --adapter skipped).");
         }
 
         string userText = string.IsNullOrWhiteSpace(text) ? "What's the weather in Paris?" : text;

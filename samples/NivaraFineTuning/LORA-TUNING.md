@@ -207,7 +207,7 @@ dotnet run -c Release --project samples/NivaraFineTuning -- --mode ft-eval --sil
   --out-dir out/worklog-eval-qwen-ror
 ```
 
-For interactive use, load the same adapter in NivaraChat (CPU: `--adapter <path>` / `--merge-adapter <path>`; Silk inference: `--adapter <path>` for runtime unmerged, or `--merge-adapter --silk` via CPU materialization to run merged weights). Rank/alpha/targets are read from the adapter manifest; the loader validates shape/rank/count/targets and fails fast on mismatch.
+For interactive use, load the same adapter in NivaraChat (CPU: `--adapter <path>` / `--merge-adapter <path>`; Silk inference: `--adapter <path>` for runtime unmerged, or `--merge-adapter --silk` to merge into Silk runtime weight buffers natively (`MergeLoadedAdapter`; no whole-model CPU materialization; INT8/INT4 quantized base weights not supported for merge)). Rank/alpha/targets are read from the adapter manifest; the loader validates shape/rank/count/targets and fails fast on mismatch.
 
 The committed adapter is also in-repo at `samples/data/worklog/lora-adapter.nva`, so the NivaraChat showcase needs no path:
 

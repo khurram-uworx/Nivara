@@ -680,12 +680,51 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
                 B = runtime.Allocate(data.B.Length),
                 InFeatures = slot.InFeatures,
                 OutFeatures = slot.OutFeatures,
+                AData = data.A,
+                BData = data.B,
             };
             runtime.Upload(pair.A, data.A);
             runtime.Upload(pair.B, data.B);
             AssignLora(slot.Layer, slot.Target, pair);
         }
 
+    }
+
+    /// <summary>
+    /// Merges the currently loaded LoRA adapter into the base weight buffers in place and releases LoRA buffers.
+    /// </summary>
+    public void MergeLoadedAdapter()
+    {
+        if (loraRank <= 0)
+            throw new InvalidOperationException("No LoRA adapter is loaded.");
+
+        if (int8Weights || int4Weights)
+            throw new NotSupportedException("Silk-native LoRA merge is not supported for INT8/INT4 quantized base weights. Use runtime --adapter (unmerged) or a non-quantized f32/f16/native path.");
+
+        foreach (var layer in layers ?? Array.Empty<LayerWeights>())
+        {
+            MergePair(layer.Wq, layer.WqF32, layer.QLora);
+            MergePair(layer.Wk, layer.WkF32, layer.KLora);
+            MergePair(layer.Wv, layer.WvF32, layer.VLora);
+            MergePair(layer.Wo, layer.WoF32, layer.OLora);
+            MergePair(layer.Wgate, layer.WgateF32, layer.GateLora);
+            MergePair(layer.Wup, layer.WupF32, layer.UpLora);
+            MergePair(layer.Wdown, layer.WdownF32, layer.DownLora);
+        }
+
+        ReleaseAllLora();
+    }
+
+    void MergePair(nint primary, nint f32Copy, LoraPair? pair)
+    {
+        if (pair is null) return;
+        if (f32Copy != 0)
+            SilkLoraDecodeOps.MergeTransposedWeightF32(runtime, f32Copy, pair.InFeatures, pair.OutFeatures, pair.AData, pair.BData, loraRank, loraScale);
+
+        if (f16Weights)
+            SilkLoraDecodeOps.MergeTransposedWeightF16(runtime, primary, pair.InFeatures, pair.OutFeatures, pair.AData, pair.BData, loraRank, loraScale);
+        else
+            SilkLoraDecodeOps.MergeTransposedWeightF32(runtime, primary, pair.InFeatures, pair.OutFeatures, pair.AData, pair.BData, loraRank, loraScale);
     }
 
     void ReleaseAllLora()
@@ -1353,6 +1392,10 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         /// Executes out features.
         /// </summary>
         public required int OutFeatures;
+        /// <summary>CPU copy of A [in, rank] for merge operations.</summary>
+        public required float[] AData;
+        /// <summary>CPU copy of B [rank, out] for merge operations.</summary>
+        public required float[] BData;
     }
 
     /// <summary>
