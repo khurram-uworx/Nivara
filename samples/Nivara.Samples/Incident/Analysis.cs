@@ -113,8 +113,9 @@ public static class Analysis
             ("Endpoint", NivaraColumn.Create(endpointOut)),
             ("Timestamp", NivaraColumn.Create(timestampOut)),
             ("StatusCode", NivaraColumn.Create(statusOut)),
-            ("ErrorRate", NivaraColumn.Create(errorRate)),
-            ("PrevErrorRate", NivaraColumn.Create(prevErrorRate)));
+            ("ErrorRate", NivaraColumn.CreateFromNullable(errorRate)),
+            ("PrevErrorRate", NivaraColumn.CreateFromNullable(prevErrorRate)));
+
     }
 
     public static NivaraFrame AnalyzeDeploymentCorrelation(string datasetPath, IncidentScenario scenario)

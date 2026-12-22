@@ -162,10 +162,10 @@ public class GpuIncidentTests
             var silkTs = silk.GetColumn<long>("Timestamp");
             var cpuStatus = cpu.GetColumn<int>("StatusCode");
             var silkStatus = silk.GetColumn<int>("StatusCode");
-            var cpuError = cpu.GetColumn<double?>("ErrorRate");
-            var silkError = silk.GetColumn<double?>("ErrorRate");
-            var cpuPrev = cpu.GetColumn<double?>("PrevErrorRate");
-            var silkPrev = silk.GetColumn<double?>("PrevErrorRate");
+            var cpuError = cpu.GetColumn<double>("ErrorRate");
+            var silkError = silk.GetColumn<double>("ErrorRate");
+            var cpuPrev = cpu.GetColumn<double>("PrevErrorRate");
+            var silkPrev = silk.GetColumn<double>("PrevErrorRate");
 
             for (int i = 0; i < cpu.RowCount; i++)
             {
@@ -173,17 +173,13 @@ public class GpuIncidentTests
                 Assert.That((long)silkTs.GetValue(i)!, Is.EqualTo((long)cpuTs.GetValue(i)!));
                 Assert.That((int)silkStatus.GetValue(i)!, Is.EqualTo((int)cpuStatus.GetValue(i)!));
 
-                var cpuE = (double?)cpuError.GetValue(i);
-                var silkE = (double?)silkError.GetValue(i);
-                Assert.That(silkE.HasValue, Is.EqualTo(cpuE.HasValue), $"ErrorRate null mismatch at row {i}");
-                if (cpuE.HasValue)
-                    Assert.That(silkE!.Value, Is.EqualTo(cpuE.Value).Within(1e-3), $"ErrorRate mismatch at row {i}");
+                Assert.That(silkError.IsNull(i), Is.EqualTo(cpuError.IsNull(i)), $"ErrorRate null mismatch at row {i}");
+                if (!cpuError.IsNull(i))
+                    Assert.That(silkError[i], Is.EqualTo(cpuError[i]).Within(1e-3), $"ErrorRate mismatch at row {i}");
 
-                var cpuP = (double?)cpuPrev.GetValue(i);
-                var silkP = (double?)silkPrev.GetValue(i);
-                Assert.That(silkP.HasValue, Is.EqualTo(cpuP.HasValue), $"PrevErrorRate null mismatch at row {i}");
-                if (cpuP.HasValue)
-                    Assert.That(silkP!.Value, Is.EqualTo(cpuP.Value).Within(1e-3), $"PrevErrorRate mismatch at row {i}");
+                Assert.That(silkPrev.IsNull(i), Is.EqualTo(cpuPrev.IsNull(i)), $"PrevErrorRate null mismatch at row {i}");
+                if (!cpuPrev.IsNull(i))
+                    Assert.That(silkPrev[i], Is.EqualTo(cpuPrev[i]).Within(1e-3), $"PrevErrorRate mismatch at row {i}");
             }
         }
     }
@@ -296,7 +292,7 @@ public class GpuIncidentTests
     static Dictionary<string, (int Count, int Peak, double P50, double P95, double P99, double StdDev)> IndexSaturationByService(NivaraFrame frame)
     {
         var serviceCol = frame.GetColumn<string>("Service");
-        var countCol = frame.GetColumn<int>("InstanceCount");
+        var countCol = frame.GetColumn<long>("InstanceCount");
         var peakCol = frame.GetColumn<int>("PeakQueueDepth");
         var p50Col = frame.GetColumn<double>("P50QueueDepth");
         var p95Col = frame.GetColumn<double>("P95QueueDepth");
@@ -306,7 +302,7 @@ public class GpuIncidentTests
         for (int i = 0; i < frame.RowCount; i++)
         {
             result[(string)serviceCol.GetValue(i)!] = (
-                (int)countCol.GetValue(i)!,
+                (int)(long)countCol.GetValue(i)!,
                 (int)peakCol.GetValue(i)!,
                 (double)p50Col.GetValue(i)!,
                 (double)p95Col.GetValue(i)!,
