@@ -97,6 +97,18 @@ public static class Analysis
         using var runtime = new SilkRuntime();
         var (means, valid) = SilkAnalytics.RollingMean(runtime, statusFloats, 60, minPeriods: minPeriods <= 0 ? 60 : minPeriods);
 
+        return ComposeDegradationOrderingResult(serviceOut, endpointOut, timestampOut, statusOut, means, valid);
+    }
+
+    internal static NivaraFrame ComposeDegradationOrderingResult(
+        string[] services,
+        string[] endpoints,
+        long[] timestamps,
+        int[] statusCodes,
+        float[] means,
+        bool[] valid)
+    {
+        int n = statusCodes.Length;
         var errorRate = new double?[n];
         var prevErrorRate = new double?[n];
         double? prev = null;
@@ -109,13 +121,12 @@ public static class Analysis
         }
 
         return NivaraFrame.Create(
-            ("Service", NivaraColumn.Create(serviceOut)),
-            ("Endpoint", NivaraColumn.Create(endpointOut)),
-            ("Timestamp", NivaraColumn.Create(timestampOut)),
-            ("StatusCode", NivaraColumn.Create(statusOut)),
+            ("Service", NivaraColumn.Create(services)),
+            ("Endpoint", NivaraColumn.Create(endpoints)),
+            ("Timestamp", NivaraColumn.Create(timestamps)),
+            ("StatusCode", NivaraColumn.Create(statusCodes)),
             ("ErrorRate", NivaraColumn.CreateFromNullable(errorRate)),
             ("PrevErrorRate", NivaraColumn.CreateFromNullable(prevErrorRate)));
-
     }
 
     public static NivaraFrame AnalyzeDeploymentCorrelation(string datasetPath, IncidentScenario scenario)
@@ -264,7 +275,6 @@ public static class Analysis
         var regionOut = new string[n];
         var activeOut = new int[n];
         var queueOut = new int[n];
-        var peakOut = new int[n];
 
         var byService = new Dictionary<string, List<int>>(StringComparer.Ordinal);
         for (int i = 0; i < n; i++)
@@ -285,7 +295,8 @@ public static class Analysis
         }
 
         using var runtime = new SilkRuntime();
-        foreach (var (_, indices) in byService)
+        var rollingMaxByService = new Dictionary<string, (float[] Maxes, bool[] Valid)>(StringComparer.Ordinal);
+        foreach (var (service, indices) in byService)
         {
             var values = new float[indices.Count];
             for (int j = 0; j < indices.Count; j++)
@@ -297,19 +308,46 @@ public static class Analysis
             // (= window size 10), which can emit null warmup rows; this demo path avoids nulls by
             // default and falls back to the raw QueueDepth when a window is not yet valid.
             var effectiveMinPeriods = minPeriods <= 0 ? 1 : minPeriods;
-            var (maxes, valid) = SilkAnalytics.RollingMax(runtime, values, 10, minPeriods: effectiveMinPeriods);
-            for (int j = 0; j < indices.Count; j++)
-                peakOut[indices[j]] = valid[j] ? (int)MathF.Round(maxes[j]) : queueOut[indices[j]];
+            rollingMaxByService[service] = SilkAnalytics.RollingMax(runtime, values, 10, minPeriods: effectiveMinPeriods);
         }
 
+        var peakOut = MapRollingMaxPeakQueueDepth(queueOut, byService, rollingMaxByService);
+        return AggregateSaturationOrderingResult(timestampOut, serviceOut, instanceOut, regionOut, activeOut, queueOut, peakOut);
+    }
+
+    internal static int[] MapRollingMaxPeakQueueDepth(
+        int[] queueDepths,
+        Dictionary<string, List<int>> byService,
+        IReadOnlyDictionary<string, (float[] Maxes, bool[] Valid)> rollingMaxByService)
+    {
+        var peakOut = new int[queueDepths.Length];
+        foreach (var (service, indices) in byService)
+        {
+            var (maxes, valid) = rollingMaxByService[service];
+            for (int j = 0; j < indices.Count; j++)
+                peakOut[indices[j]] = valid[j] ? (int)MathF.Round(maxes[j]) : queueDepths[indices[j]];
+        }
+
+        return peakOut;
+    }
+
+    internal static NivaraFrame AggregateSaturationOrderingResult(
+        long[] timestamps,
+        string[] services,
+        string[] instanceIds,
+        string[] regions,
+        int[] activeRequests,
+        int[] queueDepths,
+        int[] peakQueueDepths)
+    {
         using var result = NivaraFrame.Create(
-            ("Timestamp", NivaraColumn.Create(timestampOut)),
-            ("Service", NivaraColumn.Create(serviceOut)),
-            ("InstanceId", NivaraColumn.Create(instanceOut)),
-            ("Region", NivaraColumn.Create(regionOut)),
-            ("ActiveRequests", NivaraColumn.Create(activeOut)),
-            ("QueueDepth", NivaraColumn.Create(queueOut)),
-            ("PeakQueueDepth", NivaraColumn.Create(peakOut)));
+            ("Timestamp", NivaraColumn.Create(timestamps)),
+            ("Service", NivaraColumn.Create(services)),
+            ("InstanceId", NivaraColumn.Create(instanceIds)),
+            ("Region", NivaraColumn.Create(regions)),
+            ("ActiveRequests", NivaraColumn.Create(activeRequests)),
+            ("QueueDepth", NivaraColumn.Create(queueDepths)),
+            ("PeakQueueDepth", NivaraColumn.Create(peakQueueDepths)));
 
         var typedQuery = result.Query<InstanceRow>();
         var grouped = typedQuery
@@ -576,6 +614,19 @@ public static class Analysis
         var (counts, errors, sums, sumsq, mins, maxs) = SilkAnalytics.GroupedMultiStatReduce(
             runtime, serviceIds, statusCodes, durations, groupCount);
 
+        return ComposeGroupedAggregationMultiStatResult(serviceToId, counts, errors, sums, sumsq, mins, maxs);
+    }
+
+    internal static NivaraFrame ComposeGroupedAggregationMultiStatResult(
+        Dictionary<string, int> serviceToId,
+        int[] counts,
+        int[] errors,
+        float[] sums,
+        float[] sumsq,
+        float[] mins,
+        float[] maxs)
+    {
+        var groupCount = serviceToId.Count;
         var idToService = new string[groupCount];
         foreach (var kvp in serviceToId)
             idToService[kvp.Value] = kvp.Key;
