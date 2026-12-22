@@ -2,7 +2,6 @@ using Microsoft.Extensions.AI;
 using Nivara.AI;
 using Nivara.Samples.Vdm;
 using NUnit.Framework;
-using Nivara;
 using System.Text.Json;
 
 namespace Nivara.Tests.Vdm;

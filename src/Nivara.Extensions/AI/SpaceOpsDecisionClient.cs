@@ -1,5 +1,4 @@
 using Microsoft.Extensions.AI;
-using Nivara;
 using System.Numerics.Tensors;
 
 namespace Nivara.AI;
