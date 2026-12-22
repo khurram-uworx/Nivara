@@ -3,7 +3,7 @@
 Status: **staging / not a release claim**. This file is mutable staging under `release/vCurrent/` (promote to `release/vX.Y.Z/` before release cut; versioned release folders are immutable).
 
 Issue: #1858 (full Silk parity; device-resident default + explicit host-resident opt-in)
-Related: #1696, #1703, #1736, #1834, #1837, #1839, #2008 (this evidence refresh)
+Related: #1696, #1703, #1736, #1834, #1837, #1839, #2008 (this evidence refresh), #2006 (fused gather+scale follow-up; consumes these numbers)
 
 ## Claim boundary (explicit)
 
@@ -47,36 +47,37 @@ Torch reference (cosine-matrix smoke, not HF raw-forward parity gate; requires P
 python samples/NivaraInference/Python/embeddinggemma2_benchmark.py --model-dir samples/data/embeddinggemma2
 ```
 
-## Canonical metadata (post-#1858 DeviceResident automated capture, 2026-12-22)
+## Canonical metadata (post-#1858 DeviceResident capture, 2026-12-22)
 
-This section records the post-#1858 automated parity/smoke evidence captured on branch `khurram/2008` (issue #2008). It confirms the default DeviceResident path passes real-checkpoint parity and CLI smoke on this device. **Perf/end-to-end throughput numbers and DeviceResident init/memory-footprint measurement are not captured in this pass** (see "Pending capture").
+This section records post-#1858 automated parity/smoke + human-approved end-to-end/benchmark evidence captured on branch `khurram/2008` (issue #2008). It confirms the default DeviceResident path passes real-checkpoint parity and CLI smoke on this device and captures perf numbers (device/checkpoint-specific, not a release claim).
 
 | Field | Value |
 |---|---|
 | Matrix row / claim | EmbeddingGemma2 text embedder (pooled 768-dim), CPU+Silk; F32-only; best-effort (no release claim) |
-| Evidence type | GPU-gated synthetic CPU/Silk parity (both modes) + GPU-gated real-checkpoint CPU/Silk parity (default DeviceResident session) + CLI smoke (default/benchmark). Automated tests only; no benchmark perf capture in this pass. |
+| Evidence type | GPU-gated synthetic CPU/Silk parity (both modes) + GPU-gated real-checkpoint CPU/Silk parity (default DeviceResident session) + CLI smoke (default/benchmark) + human-approved end-to-end/benchmark runs (sequential). |
 | Date / device / OS / .NET | 2026-12-22 / Intel(R) Graphics (OpenCL; local) / Microsoft Windows 10.0.26300 / .NET 11.0.101 |
-| Branch / commit | `khurram/2008` / `e66fe8de` (plan commit; evidence captured on same branch) |
+| Branch / commit | `khurram/2008` (evidence captured during #2008 work; see PR for final commit) |
 | Model/checkpoint provenance | `google/embeddinggemma-2` (local, not committed) under `samples/data/embeddinggemma2` (`config.json`, `model.safetensors`, `tokenizer.model`); pinned HF revision `local-snapshot` (revision.txt absent in local copy); `model.safetensors` SHA256 `197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79` |
 | Config | max_seq_len 512; 4 fixed SearchDocument-prompted sentences (real-checkpoint parity test); F32; pooled 768-dim output |
 | Synthetic parity result (both modes) | PASS. `SilkEmbeddingGemma2ParityTests`: 2 passed, 0 failed, 945 ms (DeviceResident + HostResident). |
 | Real-checkpoint parity result (default DeviceResident) | PASS. `SilkEmbeddingGemma2RealCheckpointParityTests`: 1 passed, 0 failed, 48 s. dim=768, finite, L2 norm ~1.0, per-sentence cosine=1.000000 (cpu_norm=1.000000, silk_norm=1.000000 for all 4 sentences). CPU and Silk cosine matrices identical to 4dp. Test asserts scaled residual `max(|cpu-silk|/(1+|cpu|)) <= 1e-3` and cosine >= 0.999. |
 | CLI smoke result | PASS. `SilkCliParitySmokeTests.EmbeddingGemma2_RealCheckpoint_Silk_Default_Smoke` + `_Benchmark_Smoke`: 2 passed, 0 failed, 33 s. (Initial run failed due stale `NivaraInference.dll` relative to `SupportMatrix.cs`; rebuilt `samples/NivaraInference/NivaraInference.csproj -c Release` and reran — environment staleness, not product defect.) |
-| Perf result | Not captured in this pass (human-run benchmark/end-to-end commands pending). |
-| Init/memory footprint | Not measured in this pass. Expected embedding-table upload ~262k*vocab*768*4 bytes ≈ ~768 MB f32 for 270M 262k-vocab model (per #1858/#2008); real device-resident init time / memory pressure still to capture on target shared-memory iGPU. |
-| Artifacts | This staged manifest; local test logs/TRX under `TestResults/embeddinggemma2-*.{txt,trx}` (not committed). |
-| Limits | Device/checkpoint-specific; not universal certification; no consolidated device/driver release-evidence bundle; CLI smoke is checkpoint-gated exit/signal only (not numeric CPU/Silk parity); perf/init-footprint not captured in this pass. |
+| End-to-end default run (CPU) | PASS (exit 0). `dotnet run --project samples/NivaraInference -c Release -- embeddinggemma2`. Backend `CPU dim=768 pooling=mean prompt=SearchDocument`; embeddings finite, norm=1.000000; cosine matrix matches expected 4dp pattern. |
+| End-to-end default run (Silk, DeviceResident) | PASS (exit 0). `dotnet run --project samples/NivaraInference -c Release -- embeddinggemma2 --silk`. Backend `Silk/OpenCL (Intel(R) Graphics, device-resident embeddings) dim=768 pooling=mean prompt=SearchDocument`; embeddings finite, norm=1.000000; cosine matrix matches CPU to 4dp. |
+| Perf result (post-#1858 DeviceResident, same machine) | CPU avg/sentence: **4206.6 ms** (3 iters x 4 sentences). Silk avg/sentence: **593.4 ms** (3 iters x 4 sentences). Silk/CPU speedup ~7.1x on this device/run. Device-specific; not a release perf claim. Compare with historical pre-#1858 hybrid-path numbers below (different path; same-ish device family, different OS/build context). |
+| Init/memory footprint | Not precisely measured (no dedicated init-time/memory probe). Observation: DeviceResident default (`--silk`) completed end-to-end + benchmark on Intel(R) Graphics shared-memory iGPU with no OOM/failure; embedding table upload is ~262k*vocab*768*4 bytes ≈ ~768 MB f32 (as designed). A dedicated init-time/memory-pressure measurement remains useful follow-up evidence. |
+| Artifacts | This staged manifest; local logs under `release/vCurrent/embeddinggemma2-{cpu,silk}-{default,benchmark}.txt` and `release/vCurrent/embeddinggemma2-run-metadata.txt`; test TRX/logs under `TestResults/embeddinggemma2-*.{txt,trx}` (not committed). |
+| Limits | Device/checkpoint-specific; not universal certification; no consolidated device/driver release-evidence bundle; CLI smoke is checkpoint-gated exit/signal only (not numeric CPU/Silk parity); init/memory footprint not precisely measured; perf is a small human-run sample (3 iters x 4 sentences), not a stabilized benchmark suite. |
 
-### Pending capture (#2008)
+### Remaining follow-up (#2008 / related)
 
-- Human-run end-to-end / perf capture (sequential, same machine): `embeddinggemma2`, `embeddinggemma2 --silk`, `embeddinggemma2 benchmark`, `embeddinggemma2 --silk benchmark` (record under `release/vCurrent/`).
-- Device-resident init time and observed memory pressure on target shared-memory iGPU (embedding table upload ~768 MB f32).
-- Optional: DeviceResident vs HostResident perf comparison on same machine.
+- Measure device-resident init time and observed memory pressure on target shared-memory iGPU with a dedicated probe (embedding table upload ~768 MB f32).
+- Optional: DeviceResident vs HostResident perf comparison on same machine (same prompt/profile/iters) to justify default vs memory-saving opt-in.
 - Promote to versioned `release/vX.Y.Z/` only at release cut (per release policy).
 
 ## Canonical metadata (historical, pre-#1858 hybrid path)
 
-This section records the local evidence already documented in `docs/SILK-PARITY-EVIDENCE.md` / issue #1703/#1736. It was captured on the pre-#1858 permanent-hybrid path (CPU embedding lookup/scale + CPU final L2 norm). #1858 moved the default to full device-side execution (`DeviceResident`) and kept the hybrid as explicit `HostResident`; the post-#1858 automated parity/smoke above confirms the new default path, while perf/init-footprint remains pending.
+This section records the local evidence already documented in `docs/SILK-PARITY-EVIDENCE.md` / issue #1703/#1736. It was captured on the pre-#1858 permanent-hybrid path (CPU embedding lookup/scale + CPU final L2 norm). #1858 moved the default to full device-side execution (`DeviceResident`) and kept the hybrid as explicit `HostResident`; the post-#1858 capture above confirms the new default path and records new perf numbers.
 
 | Field | Value |
 |---|---|
@@ -93,5 +94,5 @@ This section records the local evidence already documented in `docs/SILK-PARITY-
 ## Notes
 
 - #1858 removed the *permanent/forced* hybrid: default is full device-side (`DeviceResident`), and `HostResident` is an explicit memory-saving opt-in (not a silent fallback). Do not describe the hybrid as the only path.
-- Post-#1858 automated parity/smoke evidence captured 2026-12-22 on Intel(R) Graphics / Windows 10.0.26300 / .NET 11.0.101 (branch `khurram/2008`, commit `e66fe8de`) confirms the default DeviceResident path passes real-checkpoint parity and CLI smoke. Perf/init-footprint still pending.
+- Post-#1858 automated parity/smoke + human-approved end-to-end/benchmark evidence captured 2026-12-22 on Intel(R) Graphics / Windows 10.0.26300 / .NET 11.0.101 (`khurram/2008`) confirms the default DeviceResident path passes real-checkpoint parity and CLI smoke. Perf (same machine/run): CPU 4206.6 ms/sentence, Silk 593.4 ms/sentence (3 iters x 4 sentences). Init/memory footprint not precisely measured.
 - Do not upgrade SILK-PARITY status to "Supported (release claim)" without release-scope evidence/bundle and explicit claim boundary.
