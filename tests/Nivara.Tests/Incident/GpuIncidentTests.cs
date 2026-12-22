@@ -135,7 +135,7 @@ public class GpuIncidentTests
     }
 
     [Test]
-    public void DegradationOrderingSilk_MatchesCpuShape_AndHasRows()
+    public void DegradationOrderingSilk_MatchesCpuReference()
     {
         SilkRuntime runtime;
         try
@@ -155,11 +155,41 @@ public class GpuIncidentTests
             Assert.That(silk.RowCount, Is.EqualTo(cpu.RowCount));
             Assert.That(silk.ColumnNames, Is.EquivalentTo(cpu.ColumnNames));
             Assert.That(silk.RowCount, Is.GreaterThan(0));
+
+            var cpuService = cpu.GetColumn<string>("Service");
+            var silkService = silk.GetColumn<string>("Service");
+            var cpuTs = cpu.GetColumn<long>("Timestamp");
+            var silkTs = silk.GetColumn<long>("Timestamp");
+            var cpuStatus = cpu.GetColumn<int>("StatusCode");
+            var silkStatus = silk.GetColumn<int>("StatusCode");
+            var cpuError = cpu.GetColumn<double?>("ErrorRate");
+            var silkError = silk.GetColumn<double?>("ErrorRate");
+            var cpuPrev = cpu.GetColumn<double?>("PrevErrorRate");
+            var silkPrev = silk.GetColumn<double?>("PrevErrorRate");
+
+            for (int i = 0; i < cpu.RowCount; i++)
+            {
+                Assert.That((string)silkService.GetValue(i)!, Is.EqualTo((string)cpuService.GetValue(i)!));
+                Assert.That((long)silkTs.GetValue(i)!, Is.EqualTo((long)cpuTs.GetValue(i)!));
+                Assert.That((int)silkStatus.GetValue(i)!, Is.EqualTo((int)cpuStatus.GetValue(i)!));
+
+                var cpuE = (double?)cpuError.GetValue(i);
+                var silkE = (double?)silkError.GetValue(i);
+                Assert.That(silkE.HasValue, Is.EqualTo(cpuE.HasValue), $"ErrorRate null mismatch at row {i}");
+                if (cpuE.HasValue)
+                    Assert.That(silkE!.Value, Is.EqualTo(cpuE.Value).Within(1e-3), $"ErrorRate mismatch at row {i}");
+
+                var cpuP = (double?)cpuPrev.GetValue(i);
+                var silkP = (double?)silkPrev.GetValue(i);
+                Assert.That(silkP.HasValue, Is.EqualTo(cpuP.HasValue), $"PrevErrorRate null mismatch at row {i}");
+                if (cpuP.HasValue)
+                    Assert.That(silkP!.Value, Is.EqualTo(cpuP.Value).Within(1e-3), $"PrevErrorRate mismatch at row {i}");
+            }
         }
     }
 
     [Test]
-    public void SaturationOrderingSilk_ReturnsSameServicesAsCpu()
+    public void SaturationOrderingSilk_MatchesCpuAggregates()
     {
         SilkRuntime runtime;
         try
@@ -180,6 +210,23 @@ public class GpuIncidentTests
             var cpuServices = ColumnStrings(cpu, "Service");
             var silkServices = ColumnStrings(silk, "Service");
             Assert.That(silkServices, Is.EquivalentTo(cpuServices));
+
+            // Aggregates over raw QueueDepth are independent of the rolling-max kernel; they must match exactly.
+            // PeakQueueDepth may differ because Silk demo uses minPeriods=1 (expanding, no null warmup) while the
+            // CPU reference uses the default windowed minPeriods; both are valid Silk-knob demonstrations.
+            var cpuBySvc = IndexSaturationByService(cpu);
+            var silkBySvc = IndexSaturationByService(silk);
+            foreach (var (service, c) in cpuBySvc)
+            {
+                Assert.That(silkBySvc, Does.ContainKey(service));
+                var s = silkBySvc[service];
+                Assert.That(s.Count, Is.EqualTo(c.Count), $"{service} count");
+                Assert.That(s.P50, Is.EqualTo(c.P50).Within(1e-9), $"{service} p50");
+                Assert.That(s.P95, Is.EqualTo(c.P95).Within(1e-9), $"{service} p95");
+                Assert.That(s.P99, Is.EqualTo(c.P99).Within(1e-9), $"{service} p99");
+                Assert.That(s.StdDev, Is.EqualTo(c.StdDev).Within(1e-9), $"{service} stddev");
+                Assert.That(s.Peak, Is.GreaterThanOrEqualTo(0), $"{service} peak");
+            }
         }
     }
 
@@ -242,6 +289,29 @@ public class GpuIncidentTests
         {
             result[(string)serviceCol.GetValue(i)!] = ((int)totalCol.GetValue(i)!,
                 (double)avgCol.GetValue(i)!, (double)rateCol.GetValue(i)!);
+        }
+        return result;
+    }
+
+    static Dictionary<string, (int Count, int Peak, double P50, double P95, double P99, double StdDev)> IndexSaturationByService(NivaraFrame frame)
+    {
+        var serviceCol = frame.GetColumn<string>("Service");
+        var countCol = frame.GetColumn<int>("InstanceCount");
+        var peakCol = frame.GetColumn<int>("PeakQueueDepth");
+        var p50Col = frame.GetColumn<double>("P50QueueDepth");
+        var p95Col = frame.GetColumn<double>("P95QueueDepth");
+        var p99Col = frame.GetColumn<double>("P99QueueDepth");
+        var stdCol = frame.GetColumn<double>("StdDevQueueDepth");
+        var result = new Dictionary<string, (int Count, int Peak, double P50, double P95, double P99, double StdDev)>(StringComparer.Ordinal);
+        for (int i = 0; i < frame.RowCount; i++)
+        {
+            result[(string)serviceCol.GetValue(i)!] = (
+                (int)countCol.GetValue(i)!,
+                (int)peakCol.GetValue(i)!,
+                (double)p50Col.GetValue(i)!,
+                (double)p95Col.GetValue(i)!,
+                (double)p99Col.GetValue(i)!,
+                (double)stdCol.GetValue(i)!);
         }
         return result;
     }
