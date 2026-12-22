@@ -115,7 +115,8 @@ The sample `RagSpaceOpsTools` adapter remains as a thin convenience over `RagInd
 - Scoring: for each requested candidate/level id, the client takes the best geometric score among references whose label exactly matches that id (ordinal comparison). Scores use `VectorDistance` semantics (`Cosine`, `DotProduct`, `SquaredEuclidean` as negated distance; larger is closer).
 - Distribution: per-candidate best scores are normalized with softmax into probabilities. This is geometric normalization for MEAI answer shape, **not a posterior and not calibrated**.
 - Refusal: returns `UnansweredDecisionAnswer` (`DecisionUnansweredReason.Refusal`) when references are missing, a requested candidate has no matching reference, fewer than two candidates can be scored, or an optional `MinMargin` gate fails.
-- Options/metadata: defaults via `SpaceOpsDecisionClient.Distance`/`MinMargin`; per-call overrides via `SpaceOpsDecisionOptions`. `SpaceOpsDecisionMetadata` (`nivara.spaceops`) records source, distance, best score, margin, confidence, abstention, `Calibrated=false`, and geometric semantics.
+- Options/metadata: defaults via `SpaceOpsDecisionClient.Distance`/`MinMargin` (and optional cosine `MembershipGateK`/`MembershipQuantile`); per-call overrides via `SpaceOpsDecisionOptions` or `DecisionOptions.AdditionalProperties` keys (`nivara.spaceops.distance`, `nivara.spaceops.minMargin`, `nivara.spaceops.membershipGateK`, `nivara.spaceops.membershipQuantile`). `SpaceOpsDecisionMetadata` (`nivara.spaceops`) records source, distance, best score, margin, confidence, abstention, `Calibrated=false`, candidate best-score breakdown, and geometric semantics.
+- Composition/helpers: `SpaceOpsDecisionClient.CreateReferences(...)` builds labeled references from a frame embedding+label column; `SpaceOpsChoiceHead` implements `IVdmChoiceHead` for composing SpaceOps scoring into `VdmDecisionClient` when an `OutcomeStore` is present.
 
 ## GPU (Silk, opt-in)
 
