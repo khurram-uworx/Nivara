@@ -678,9 +678,11 @@ dotnet run --project samples/NivaraInference -c Release -- decision nivara --pre
 dotnet run --project samples/NivaraInference -c Release -- decision nivara benchmark
 ```
 
-## EmbeddingGemma-2 (reference, #1696)
+## EmbeddingGemma-2 (reference, #1696, #1858)
 
-Correctness-first EmbeddingGemma-2-270m text embedder (CPU runner + Silk-session API). The Silk path is a hybrid OpenCL path: GEMM, RMSNorm, RoPE, bidirectional GQA, GELU-tanh, per-head RMSNorm, PLE slice/norm, multiply/scale, and masked mean-pool run on device. CPU-glue decision (#1736): embedding lookup + embed scale and final L2 normalization remain intentionally CPU-side (~512 MB vocab embedding table for the 262k-vocab model makes device residency impractical on shared-memory iGPU targets; final norm is 768 downloaded floats with no device reduce-sumsq kernel). RoPE cos/sin tables are CPU-built once at init for `maxSeqLen` and uploaded/cached as device buffers (no CPU trig in the forward path). CPU remains the parity oracle.
+Correctness-first EmbeddingGemma-2-270m text embedder (CPU runner + Silk-session API). The default Silk path is **full device-side**: GEMM, RMSNorm, RoPE, bidirectional GQA, GELU-tanh, per-head RMSNorm, PLE slice/norm, multiply/scale, masked mean-pool, embedding lookup + embed scale, and final L2 normalization run on device kernels. RoPE cos/sin tables are CPU-built once at init for `maxSeqLen` and uploaded/cached as device buffers (no CPU trig in the forward path). CPU remains the parity oracle.
+
+**Memory note (default `DeviceResident`):** the token embedding table is uploaded to the OpenCL device at init (~vocab × hidden × 4 bytes; ~768 MB f32 for the 270M 262k-vocab model). On shared-memory iGPU targets this is real RAM pressure. If you need the lower-memory path, opt in explicitly at library level: `SilkEmbeddingGemma2Session.Open(..., embeddingResidency: EmbeddingGemma2EmbeddingTableResidency.HostResident)` (or the same option on `EmbeddingGemma2Embedder.CreateSilk/CreateGenerator`). `HostResident` keeps the embedding table on host and runs embedding lookup + embed scale and final L2 normalization on CPU (explicit memory-saving hybrid); the rest of the forward stays on device.
 
 Local Torch cosine-matrix smoke exists (`samples/NivaraInference/Python/embeddinggemma2_benchmark.py`, AutoModel mean-pool + L2 post-process, 4 SearchDocument sentences); it is not an HF raw-`EmbeddingGemma2Model.forward` parity gate.
 

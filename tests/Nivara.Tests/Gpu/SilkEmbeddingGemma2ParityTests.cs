@@ -31,6 +31,34 @@ public class SilkEmbeddingGemma2ParityTests
             Assert.That(silkOut[i], Is.EqualTo(cpuOut[i]).Within(1e-3f), $"dim {i}");
     }
 
+    [Test]
+    public void ForwardPooled_HostResident_MatchesCpuReference()
+    {
+        try { using var probe = new SilkRuntime(); }
+        catch { Assert.Ignore("No OpenCL GPU available; skipping EmbeddingGemma2 Silk parity verification."); }
+
+        var config = TinyConfig();
+        var tensors = BuildTensors(config);
+        int[] ids = [1, 5, 9, 2];
+        float[] mask = [1f, 1f, 1f, 1f];
+
+        var cpu = new EmbeddingGemma2CpuTextEncoder(config, tensors, maxSeqLen: 8);
+        var cpuOut = cpu.ForwardPooled(ids, mask, 1, ids.Length);
+
+        using var runtime = new SilkRuntime();
+        using var runner = new SilkEmbeddingGemma2TextRunner(
+            runtime,
+            config,
+            tensors,
+            maxSeqLen: 8,
+            EmbeddingGemma2EmbeddingTableResidency.HostResident);
+        var silkOut = runner.ForwardPooled(ids, mask, 1, ids.Length);
+
+        Assert.That(silkOut.Length, Is.EqualTo(cpuOut.Length));
+        for (int i = 0; i < cpuOut.Length; i++)
+            Assert.That(silkOut[i], Is.EqualTo(cpuOut[i]).Within(1e-3f), $"dim {i}");
+    }
+
     static EmbeddingGemma2TextConfig TinyConfig() => new()
     {
         HiddenSize = 32,
