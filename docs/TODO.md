@@ -15,65 +15,74 @@ CPU encoder (`Nivara.AI.EmbeddingGemma2CpuTextEncoder`, `src/Nivara.Extensions/A
 
 Acceptance (from issue): implement device-side equivalents for embedding lookup + embed scale + final L2 norm (or an explicitly equivalent full-Silk path) so the forward path meets CPU/Silk parity with no CPU-only math in the claimed Silk path; preserve/extend numeric parity gates (synthetic + real checkpoint) and promote evidence to release-claim quality; update SILK-PARITY/SILK/EMBEDDINGS docs to remove "permanent hybrid" limitation once done.
 
-## Grounding / decisions (G1 — escalate before implementation)
+## Grounding / decisions (G1 — cleared by human)
 
-- **Memory tradeoff (decision/red flag):** moving embedding lookup to device requires a device-resident embedding table. Uploading the full f32 table at init (`SilkRuntime.Allocate` + `Upload`) adds an ~768 MB OpenCL buffer for the 270M model (262,144 vocab * 768 hidden * 4 bytes). On shared-memory iGPU targets this is real RAM pressure (the reason it was hybrid). Plan choice: **upload full f32 table at init as a device buffer** (`DeviceWeights.EmbedTokensDevice`), use existing `SilkLauncher.Gather` (kernel `gather_rows`, `src/Nivara.Extensions/Silk/SilkKernels.cs::GatherRows`) + `SilkLauncher.Scale` for gather+scale, and **fail loudly** if allocation/init fails (existing ctor throw/dispose path; no silent CPU fallback). Do NOT keep a redundant host `EmbedTokens` float[] reference in `DeviceWeights` (CPU encoder still holds its own reference to the tensor data; net new memory is the device buffer). This makes the "no CPU-only math in the claimed Silk path" claim true, while making the memory cost explicit. Alternative considered: keep hybrid / staged upload — rejected because it would not satisfy acceptance.
-- **L2 norm precision:** CPU reference accumulates sum-of-squares in `double` then scales in `float` (`EmbeddingGemma2CpuTextEncoder.L2Normalize`). Device kernel will accumulate in `float` (consistent with existing kernels; no `cl_khr_fp64` dependency). Synthetic parity gate allows `1e-3f` (`SilkEmbeddingGemma2ParityTests.ForwardPooled_MatchesCpuReference`); real-checkpoint gate tolerance must be confirmed/read before tightening claims.
+- **Memory tradeoff (decided):** upload the full f32 embedding table to a device buffer at init is the right full-Silk mechanism, but the ~768 MB device buffer (262,144 vocab * 768 * 4) is real shared-memory iGPU pressure. Human decision: **expose the choice at library level** so consumers decide; **default to full Silk (device-resident)**; samples use full Silk and docs explain the memory cost + the explicit alternative.
+- **Design:** add explicit option `EmbeddingGemma2EmbeddingResidency` (enum): `DeviceResident` (default, full Silk — device gather+scale + device L2 norm, embed table uploaded to device; fails loud on alloc/init; no silent fallback) and `HostResident` (explicit memory-saving hybrid — keep embed table on host, CPU gather+scale, CPU final L2 norm; rest on device as today). No bool. Additive API (optional param / overload on `SilkEmbeddingGemma2Session.Open`; internal plumbing on runner/DeviceWeights).
+- **L2 norm precision:** CPU reference accumulates sum-of-squares in `double` then scales in `float` (`EmbeddingGemma2CpuTextEncoder.L2Normalize`). Device kernel will accumulate in `float` (consistent with existing kernels; no `cl_khr_fp64` dependency). Synthetic parity gate allows `1e-3f` (`SilkEmbeddingGemma2ParityTests.ForwardPooled_MatchesCpuReference`); real-checkpoint gate uses `MaxScaledResidual = 1e-3` / `MinCosine = 0.999`.
 - **Token IDs upload:** add a device int buffer (`InputIds`, sized `maxSeqLen`) and upload per forward (mirrors `PosIds` pattern). `Gather` takes `(table, ids, y, n, hidden)` with `n = rows*hidden`.
-
-G1 status: **pending human clearance on the memory-tradeoff choice (full f32 embed table uploaded to device; loud OOM/failure; no silent fallback).**
+- **Semantics:** `DeviceResident` means no CPU-only math in the claimed Silk path. `HostResident` is an explicit opt-in hybrid (named/documented), not a silent fallback. Runner fallback when `runtime is null || dev is null` remains unchanged.
 
 ## Proposed changes
 
 1. **`src/Nivara.Extensions/Silk/SilkKernels.cs`**
    - Add `public const string L2Normalize = "l2_normalize";`
    - Add `L2Normalize` to `KernelNames`.
-   - Add `__kernel void l2_normalize(__global const float* x, __global float* y, const uint rows, const uint cols)` (per-row sumsq, inv sqrt, scale; if sumSq <= 0 write zero/unchanged-safe output). Placed near `masked_mean_pool`.
+   - Add `__kernel void l2_normalize(__global const float* x, __global float* y, const uint rows, const uint cols)` (per-row sumsq, inv sqrt, scale; if sumSq <= 0 write zeros). Placed near `masked_mean_pool`.
 
 2. **`src/Nivara.Extensions/Silk/SilkLauncher.cs`**
-   - Add `L2Normalize(SilkRuntime runtime, nint x, nint y, int rows, int cols)` launcher (sets args, dispatches `Linear` over `rows`).
+   - Add `L2Normalize(SilkRuntime runtime, nint x, nint y, int rows, int cols)` launcher.
 
 3. **`src/Nivara.Extensions/Silk/SilkEmbeddingGemma2TextRunner.cs`**
-   - `DeviceWeights`: replace host `EmbedTokens` field with device `EmbedTokensTable` buffer (uploaded at init from `embed_tokens.weight`); add `InputIds` int buffer (`maxSeqLen`). Remove host embedding-table reference from device weights.
-   - `ForwardPooledDevice`: replace CPU gather+scale+upload (lines 76-85) with upload token ids to `d.InputIds` + `SilkLauncher.Gather(rt, d.EmbedTokensTable, d.InputIds, d.X, rows * hidden, hidden)` + `SilkLauncher.Scale(rt, d.X, d.X, scale, rows * hidden)`. Replace CPU final L2 norm (lines 116-124) with `SilkLauncher.L2Normalize(rt, d.PoolOut, d.PoolOut, 1, config.EmbeddingDim)` then download normalized result.
-   - Update class/step comments to reflect full device path (no CPU-only math in claimed Silk path) and document the explicit memory tradeoff.
+   - Add `EmbeddingGemma2EmbeddingResidency`-aware constructor/field (or internal option). Store residency.
+   - `DeviceWeights`: when `DeviceResident`, upload embed table to device buffer `EmbedTokensTable` (no host `EmbedTokens` ref kept in DeviceWeights) and allocate `InputIds` int buffer. When `HostResident`, keep current host `EmbedTokens` and no device embed table / input-ids buffer.
+   - `ForwardPooledDevice`: branch by residency. `DeviceResident`: upload token ids to `d.InputIds` + `SilkLauncher.Gather(rt, d.EmbedTokensTable, d.InputIds, d.X, rows * hidden, hidden)` + `SilkLauncher.Scale(rt, d.X, d.X, scale, rows * hidden)`. `HostResident`: keep current CPU gather+scale+upload. After projection GEMM, `DeviceResident`: `SilkLauncher.L2Normalize(rt, d.PoolOut, d.PoolOut, 1, config.EmbeddingDim)` then download; `HostResident`: keep current CPU L2 norm.
+   - Update class/step comments to document both modes and the memory tradeoff; default is full Silk.
 
-4. **`src/Nivara.Extensions/Silk/SilkEmbeddingGemma2Session.cs`**
-   - Update summary/comments: remove "Embedding lookup + embed scale and final L2 normalization remain intentionally CPU-side..." wording; state full device path + memory note.
+4. **`src/Nivara.Extensions/Silk/SilkEmbeddingGemma2Session.cs`** (public API)
+   - Add `EmbeddingGemma2EmbeddingResidency` enum (public, in `Nivara.Silk` or `Nivara.AI` namespace as fits) OR place under Silk; keep naming clear.
+   - Add `Open(..., EmbeddingGemma2EmbeddingResidency embeddingResidency = EmbeddingGemma2EmbeddingResidency.DeviceResident)` additive overload/optional param.
+   - Expose residency (property) / reflect mode in description. Update summary/comments to state full-Silk default + explicit host-resident memory-saving option.
 
-5. **Tests**
-   - Keep existing synthetic parity test green (`tests/Nivara.Tests/Gpu/SilkEmbeddingGemma2ParityTests.cs`).
-   - Keep/strengthen real-checkpoint parity test (`tests/Nivara.Tests/Gpu/SilkEmbeddingGemma2RealCheckpointParityTests.cs`) as-is (already GPU/checkpoint gated) unless a small assertion/message update is needed.
-   - Add/extend a small CPU-vs-device-kernel-level or runner-level test only if needed to pin L2 norm / gather+scale behavior; prefer extending existing suite.
+5. **Samples / CLI**
+   - `samples/Nivara.Samples/EmbeddingGemma2Embedder.cs`: default to device-resident full Silk; optionally surface option if natural.
+   - `samples/NivaraInference/Program.cs` / README: use full Silk by default; document memory cost and host-resident alternative.
 
-6. **Docs / parity contract**
-   - `docs/SILK.md`: remove "permanent hybrid" / CPU-glue decision for EmbeddingGemma2; document full device path and the embedding-table memory cost.
-   - `docs/SILK-PARITY.md`: update row 39, row 54, residual row 115 to remove permanent-hybrid limitation / CPU-side steps.
-   - `docs/EMBEDDINGS.md`: update any EmbeddingGemma2 hybrid wording if present.
-   - Evidence manifest `release/vCurrent/silk-parity-evidences/embeddinggemma2-inference.md`: update contract text to reflect full-Silk path (evidence capture itself is device-specific/human-run).
+6. **Tests**
+   - Keep existing synthetic parity test green (default path becomes full device-resident — still compares to CPU reference).
+   - Add synthetic parity test for `HostResident` mode (pins the explicit hybrid opt-in still works).
+   - Keep real-checkpoint parity test as-is (default device-resident path). No new device claim beyond what is gated.
+
+7. **Docs / parity contract**
+   - `docs/SILK.md`: remove "permanent hybrid"; document full-Silk default + explicit `HostResident` memory-saving option and memory cost.
+   - `docs/SILK-PARITY.md`: update rows 35/54/115 to reflect full-Silk default, host-resident opt-in (not permanent hybrid).
+   - `docs/EMBEDDINGS.md`: align wording if needed.
+   - `release/vCurrent/silk-parity-evidences/embeddinggemma2-inference.md`: update contract text.
 
 ## Blast radius
 
-- **Code:** `SilkEmbeddingGemma2TextRunner` (device forward path + DeviceWeights), `SilkKernels` (new kernel const/source/registration), `SilkLauncher` (new launcher), `SilkEmbeddingGemma2Session` (doc/comments only). No changes to CPU encoder, tokenizer, config, model loader, or public API signatures.
-- **Behavior:** Silk session will allocate an additional ~768MB device buffer for the embedding table and will fail loudly if that allocation fails (previously it kept the table host-side). Forward math for the two former CPU steps moves to device kernels; numeric parity must remain within existing gates.
-- **Dependents:** `samples/Nivara.Samples/EmbeddingGemma2Embedder.cs`, `samples/NivaraInference/Program.cs`/README, `samples/NivaraChat` embedder factory use the session/runner; no signature change. Docs/parity evidence files reference the hybrid contract.
-- **Tests covering area:** `tests/Nivara.Tests/Gpu/SilkEmbeddingGemma2ParityTests.cs`, `tests/Nivara.Tests/Gpu/SilkEmbeddingGemma2RealCheckpointParityTests.cs` (GPU-gated). Snippet gate / docs coverage pins may need revision if doc counts/citations change.
+- **Code:** `SilkEmbeddingGemma2TextRunner` (device forward path + DeviceWeights), `SilkKernels` (new kernel const/source/registration), `SilkLauncher` (new launcher), `SilkEmbeddingGemma2Session` (additive public option + comments). CPU encoder unchanged.
+- **Public API (additive):** new enum + optional param/overload on `Session.Open` and residency property. No signature break; `PackageValidation` should remain clean (additive). Update `PublicAPI.*.txt` as needed.
+- **Behavior:** default Silk session now uploads embedding table to device (~768 MB) and runs full forward on device; fails loud on alloc/init failure. Explicit `HostResident` preserves prior hybrid behavior.
+- **Dependents:** `samples/Nivara.Samples/EmbeddingGemma2Embedder.cs`, `samples/NivaraInference/*`, `samples/NivaraChat` embedder factory (uses session) — no required signature change for default path.
+- **Tests:** GPU-gated EmbeddingGemma2 parity tests; docs gate if docs/citations change.
 
 ## Verification
 
-- `dotnet build Nivara.slnx -c Release` (after code changes).
-- Targeted GPU-gated parity tests (ask before running): `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkEmbeddingGemma2"` (will skip without OpenCL/checkpoint as designed; confirms compile + skip behavior).
+- `dotnet build Nivara.slnx -c Release`.
+- Targeted GPU-gated parity tests (ask before running): `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkEmbeddingGemma2"`.
 - `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore` before push.
 - `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~Nivara.Tests.Docs"` if docs change (ask before running). Revise `DocsCoveragePins` if required.
-- Real-checkpoint/device evidence is human-run / device-specific (cannot be honestly claimed from this environment without the checkpoint+GPU run); report what was/wasn't run.
+- Real-checkpoint/device evidence is human-run / device-specific.
 
 ## Planned commits
 
-1. `docs: plan EmbeddingGemma2 full Silk parity (#1858)`
-2. `Add device L2 normalize kernel for EmbeddingGemma2` (SilkKernels + SilkLauncher)
-3. `Move EmbeddingGemma2 embed lookup/scale and L2 norm to device` (runner + session comments)
-4. `Update EmbeddingGemma2 Silk parity docs and evidence contract` (SILK/SILK-PARITY/EMBEDDINGS/manifest/pins as needed)
-5. `docs: remove TODO.md — plan executed` (only after G2 clears)
+1. `docs: plan EmbeddingGemma2 full Silk parity (#1858)` (done)
+2. `docs: refine #1858 plan for explicit residency option`
+3. `Add device L2 normalize kernel for EmbeddingGemma2` (SilkKernels + SilkLauncher)
+4. `Add EmbeddingGemma2 residency option and full-Silk device path` (runner + session + tests)
+5. `Update EmbeddingGemma2 Silk parity docs and evidence contract` (SILK/SILK-PARITY/EMBEDDINGS/manifest/samples/pins as needed)
+6. `docs: remove TODO.md — plan executed` (only after G2 clears)
 
 ## Reminder
 
