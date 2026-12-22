@@ -3,7 +3,7 @@
 Status: **staging / not a release claim**. Mutable staging under `release/vCurrent/` (promote to `release/vX.Y.Z/` before release cut; versioned release folders are immutable).
 
 Issue: #1863 (training row promotion contract/evidence scaffolding)
-Related: #1568, #1569, #1571, #1595
+Related (closed context): #1568, #1569, #1571, #1595
 
 ## Claim boundary (explicit)
 

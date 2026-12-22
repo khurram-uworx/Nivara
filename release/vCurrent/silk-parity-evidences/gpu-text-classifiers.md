@@ -3,7 +3,7 @@
 Status: **staging / not a release claim**. This file is mutable staging under `release/vCurrent/` (promote to `release/vX.Y.Z/` before release cut; versioned release folders are immutable).
 
 Issue: #1859 (GPU text classifiers: CPU/Silk parity surface + numeric parity gate + release gate)
-Related: #1837, #1591, #1590, #1571, #1568, #1866
+Related (closed context): #1837, #1591, #1590, #1571, #1568, #1866
 
 ## Claim boundary (explicit)
 
