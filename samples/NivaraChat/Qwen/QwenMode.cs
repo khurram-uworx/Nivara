@@ -691,41 +691,24 @@ public static class QwenMode
         SilkQwenSession session;
         if (precision == "f32")
         {
-            Dictionary<string, (float[] Data, int[] Shape)> sessionTensors;
-            if (!string.IsNullOrWhiteSpace(options.MergeAdapterPath))
-            {
-                Console.WriteLine($"Materializing merged adapter from {options.MergeAdapterPath} (CPU merge) for Silk...");
-                var bf16Tensors = SafeTensorsLoader.Read<BFloat16>(Path.Combine(modelDir, "model.safetensors"));
-                var mergedBf16 = MaterializeMergedQwenBf16(config, bf16Tensors, options.MergeAdapterPath);
-                sessionTensors = ToFloatTensorDict(mergedBf16);
-                Console.WriteLine("  Merged weights ready; loading into Silk session.");
-            }
-            else
-            {
-                sessionTensors = ToFloatTensorDict(SafeTensorsLoader.Read<BFloat16>(Path.Combine(modelDir, "model.safetensors")));
-            }
-
+            var sessionTensors = ToFloatTensorDict(SafeTensorsLoader.Read<BFloat16>(Path.Combine(modelDir, "model.safetensors")));
             session = new SilkQwenSession(silkConfig, sessionTensors,
                 enableQueueProfiling: false, quantization, flashDecodeMode, options.FlashDecodeKvChunkSize);
         }
         else
         {
             // native/bf16: keep BF16 weights on device (F32 compute) — canonical contract.
-            Dictionary<string, (BFloat16[] Data, int[] Shape)> sessionTensors;
-            if (!string.IsNullOrWhiteSpace(options.MergeAdapterPath))
-            {
-                Console.WriteLine($"Materializing merged adapter from {options.MergeAdapterPath} (CPU merge) for Silk...");
-                var bf16Tensors = SafeTensorsLoader.Read<BFloat16>(Path.Combine(modelDir, "model.safetensors"));
-                sessionTensors = MaterializeMergedQwenBf16(config, bf16Tensors, options.MergeAdapterPath);
-                Console.WriteLine("  Merged weights ready; loading into Silk session.");
-            }
-            else
-            {
-                sessionTensors = SafeTensorsLoader.Read<BFloat16>(Path.Combine(modelDir, "model.safetensors"));
-            }
-
+            var sessionTensors = SafeTensorsLoader.Read<BFloat16>(Path.Combine(modelDir, "model.safetensors"));
             session = new SilkQwenSession(silkConfig, sessionTensors,
                 enableQueueProfiling: false, quantization, flashDecodeMode, options.FlashDecodeKvChunkSize);
+        }
+
+        if (!string.IsNullOrWhiteSpace(options.MergeAdapterPath))
+        {
+            Console.WriteLine($"Merging LoRA adapter from {options.MergeAdapterPath} on Silk...");
+            session.LoadAdapterBundle(options.MergeAdapterPath);
+            session.MergeLoadedAdapter();
+            Console.WriteLine("  Adapter merged into Silk runtime weights.");
         }
 
         if (quantization != SilkWeightQuantization.None)
@@ -1229,7 +1212,7 @@ public static class QwenMode
               --adapter <path>       LoRA adapter: canonical .nva, GGUF (.gguf), or Hugging Face PEFT
                                      adapter directory (adapter_config.json + adapter_model.safetensors).
                                      Worklog defaults to the committed samples/data/worklog/lora-adapter.nva
-              --merge-adapter <path> Load adapter then merge into base weights (deployment path). With --silk, this uses CPU materialization (load+apply+merge on CPU, then run on Silk); no runtime adapter buffers are loaded into Silk. Not valid with worklog.
+              --merge-adapter <path> Load adapter then merge into base weights (deployment path). With --silk, the adapter is merged into Silk runtime weight buffers natively (no whole-model CPU materialization). INT8/INT4 quantized base weights are not supported for merge. Not valid with worklog.
               --schema <json>        JSON Schema for ecommerce-extract (default: card example schema)
               -h, --help             Show this help
             """);

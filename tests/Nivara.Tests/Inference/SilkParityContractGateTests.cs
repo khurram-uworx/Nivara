@@ -110,7 +110,7 @@ public class SilkParityContractGateTests
             "`--no-kv-cache` is the `qwen tools` path only",
             "Adapters:",
             "CPU adapter apply/merge requires float compute (`f32`/`native`)",
-            "`--merge-adapter --silk` materializes on CPU explicitly",
+            "`--merge-adapter --silk` merges into Silk runtime weight buffers natively",
         })
         {
             Assert.That(section, Does.Contain(token),

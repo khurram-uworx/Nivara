@@ -520,19 +520,7 @@ public static class SmollmMode
         string precision,
         SilkFlashDecodeMode flashDecodeMode)
     {
-        var tensors = SafeTensorsLoader.Read<BFloat16>(Path.Combine(modelDir, "model.safetensors"));
-        Dictionary<string, (BFloat16[] Data, int[] Shape)> bf16Tensors;
-        if (!string.IsNullOrWhiteSpace(options.MergeAdapterPath))
-        {
-            Console.WriteLine($"Materializing merged adapter from {options.MergeAdapterPath} (CPU merge) for Silk...");
-            bf16Tensors = MaterializeMergedSmolLmBf16(config, tensors, options.MergeAdapterPath);
-            Console.WriteLine("  Merged weights ready; loading into Silk session.");
-        }
-        else
-        {
-            bf16Tensors = tensors;
-        }
-
+        var bf16Tensors = SafeTensorsLoader.Read<BFloat16>(Path.Combine(modelDir, "model.safetensors"));
         var quantization = ResolveQuantization(options.Quantization, options.QuantizationSpecified, options.UseSilk);
         SilkSmolLMSession session;
         if (precision == "f32")
@@ -553,6 +541,13 @@ public static class SmollmMode
             Console.WriteLine($"  FlashDecode: {flashDecodeMode} (kv-chunk={options.FlashDecodeKvChunkSize})");
         try
         {
+            if (!string.IsNullOrWhiteSpace(options.MergeAdapterPath))
+            {
+                Console.WriteLine($"Merging LoRA adapter from {options.MergeAdapterPath} on Silk...");
+                session.LoadAdapterBundle(options.MergeAdapterPath);
+                session.MergeLoadedAdapter();
+                Console.WriteLine("  Adapter merged into Silk runtime weights.");
+            }
             if (!string.IsNullOrWhiteSpace(options.AdapterPath) && string.IsNullOrWhiteSpace(options.MergeAdapterPath))
             {
                 Console.WriteLine($"Applying LoRA adapter from {options.AdapterPath}...");
@@ -685,7 +680,7 @@ public static class SmollmMode
               --flash-decode-kv-chunk <n>  KV chunk size for flash-decode on (positive integer, default 256). Requires --silk and --flash-decode on|off set explicitly.
               --adapter <path>       Optional LoRA adapter to apply (canonical .nva, GGUF .gguf, or PEFT directory)
                                      (CPU and Silk paths; FT showcase touchpoint, not RAG-vs-FT)
-              --merge-adapter <path> Load adapter then merge into base weights (deployment path). With --silk, this uses CPU materialization (load+apply+merge on CPU, then run on Silk); no runtime adapter buffers are loaded into Silk.
+              --merge-adapter <path> Load adapter then merge into base weights (deployment path). With --silk, the adapter is merged into Silk runtime weight buffers natively (no whole-model CPU materialization). INT8/INT4 quantized base weights are not supported for merge.
               --text <string>        Single-shot prompt (skips REPL)
               -h, --help             Show this help
             """);
