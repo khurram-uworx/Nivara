@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using Nivara;
 using System.Numerics.Tensors;
 
 namespace Nivara.AI;
@@ -62,6 +63,20 @@ public sealed class SpaceOpsDecisionClient : IDecisionClient
     /// </summary>
     public double? MinMargin { get; init; }
 
+    /// <summary>
+    /// Gets or sets the k value for the optional cosine membership gate.
+    /// When set together with <see cref="MembershipQuantile"/>, the client refuses when the query is outside
+    /// the reference-population membership cutoff. Only valid for <see cref="VectorDistance.Cosine"/>.
+    /// </summary>
+    public int? MembershipGateK { get; init; }
+
+    /// <summary>
+    /// Gets or sets the quantile for the optional cosine membership gate.
+    /// When set together with <see cref="MembershipGateK"/>, the client refuses when the query is outside
+    /// the reference-population membership cutoff. Only valid for <see cref="VectorDistance.Cosine"/>.
+    /// </summary>
+    public double? MembershipQuantile { get; init; }
+
     /// <inheritdoc />
     public async Task<DecisionResponse> GetDecisionAsync(
         DecisionRequest request,
@@ -74,18 +89,29 @@ public sealed class SpaceOpsDecisionClient : IDecisionClient
         if (request.State is null && request.Contents.Count == 0)
             throw new ArgumentException("The decision request must provide state, contents, or both.", nameof(request));
 
-        var (distance, minMargin) = ResolveOptions(options);
+        var (distance, minMargin, membershipGateK, membershipQuantile) = ResolveOptions(options);
         ValidateDistance(distance);
         if (minMargin.HasValue && (!double.IsFinite(minMargin.Value) || minMargin.Value < 0d))
             throw new ArgumentOutOfRangeException(nameof(options), minMargin.Value, "MinMargin must be finite and non-negative.");
+        ValidateMembershipGate(distance, membershipGateK, membershipQuantile);
 
         string stateText = VdmDecisionMapping.StateToText(request);
         ReadOnlyMemory<float> embedding = await EmbedAsync(stateText, cancellationToken).ConfigureAwait(false);
+
+        bool membershipRefusal = false;
+        if (membershipGateK.HasValue && membershipQuantile.HasValue)
+            membershipRefusal = !IsWithinMembershipGate(embedding, membershipGateK.Value, membershipQuantile.Value, cancellationToken);
 
         var answers = new List<DecisionAnswer>(request.Questions.Count);
         foreach (var question in request.Questions)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (membershipRefusal)
+            {
+                answers.Add(Refused(question, distance, 0d, 0d, candidateScores: null));
+                continue;
+            }
+
             answers.Add(Answer(question, embedding, distance, minMargin));
         }
 
@@ -95,10 +121,24 @@ public sealed class SpaceOpsDecisionClient : IDecisionClient
         };
     }
 
-    (VectorDistance Distance, double? MinMargin) ResolveOptions(DecisionOptions? options)
+    (VectorDistance Distance, double? MinMargin, int? MembershipGateK, double? MembershipQuantile) ResolveOptions(DecisionOptions? options)
     {
         var distance = Distance;
         double? minMargin = MinMargin;
+        int? membershipGateK = MembershipGateK;
+        double? membershipQuantile = MembershipQuantile;
+
+        if (options?.AdditionalProperties is { } props)
+        {
+            if (TryGetDistance(props, SpaceOpsDecisionOptions.DistanceKey, out var d))
+                distance = d;
+            if (props.TryGetValue<double>(SpaceOpsDecisionOptions.MinMarginKey, out var mm))
+                minMargin = mm;
+            if (props.TryGetValue<int>(SpaceOpsDecisionOptions.MembershipGateKKey, out var k))
+                membershipGateK = k;
+            if (props.TryGetValue<double>(SpaceOpsDecisionOptions.MembershipQuantileKey, out var q))
+                membershipQuantile = q;
+        }
 
         if (options is SpaceOpsDecisionOptions spaceOps)
         {
@@ -106,9 +146,58 @@ public sealed class SpaceOpsDecisionClient : IDecisionClient
                 distance = spaceOps.Distance.Value;
             if (spaceOps.MinMargin.HasValue)
                 minMargin = spaceOps.MinMargin.Value;
+            if (spaceOps.MembershipGateK.HasValue)
+                membershipGateK = spaceOps.MembershipGateK.Value;
+            if (spaceOps.MembershipQuantile.HasValue)
+                membershipQuantile = spaceOps.MembershipQuantile.Value;
         }
 
-        return (distance, minMargin);
+        return (distance, minMargin, membershipGateK, membershipQuantile);
+    }
+
+    static bool TryGetDistance(AdditionalPropertiesDictionary props, string key, out VectorDistance distance)
+    {
+        if (props.TryGetValue<VectorDistance>(key, out distance))
+            return true;
+
+        if (props.TryGetValue<string>(key, out var text) && text is not null
+            && Enum.TryParse<VectorDistance>(text, ignoreCase: true, out distance))
+        {
+            return true;
+        }
+
+        distance = default;
+        return false;
+    }
+
+    static void ValidateMembershipGate(VectorDistance distance, int? membershipGateK, double? membershipQuantile)
+    {
+        if (membershipGateK.HasValue != membershipQuantile.HasValue)
+            throw new ArgumentException("Membership gate requires both MembershipGateK and MembershipQuantile.", nameof(DecisionOptions));
+
+        if (!membershipGateK.HasValue)
+            return;
+
+        if (distance != VectorDistance.Cosine)
+            throw new ArgumentException("Membership gate is only supported for Cosine distance.", nameof(DecisionOptions));
+
+        if (membershipGateK.Value < 0)
+            throw new ArgumentOutOfRangeException(nameof(DecisionOptions), membershipGateK.Value, "MembershipGateK must be non-negative (0 uses the SpaceOps default).");
+        if (!double.IsFinite(membershipQuantile!.Value) || membershipQuantile.Value < 0d || membershipQuantile.Value > 1d)
+            throw new ArgumentOutOfRangeException(nameof(DecisionOptions), membershipQuantile.Value, "MembershipQuantile must be finite and in [0, 1].");
+    }
+
+    bool IsWithinMembershipGate(ReadOnlyMemory<float> query, int k, double quantile, CancellationToken cancellationToken)
+    {
+        if (references.Count < 2)
+            return false;
+
+        var members = new List<ReadOnlyMemory<float>>(references.Count);
+        for (int i = 0; i < references.Count; i++)
+            members.Add(references[i].Embedding);
+
+        var result = SpaceOps.MembershipByKnnDistance(query.Span, members, k: k, quantile: quantile, cancellationToken: cancellationToken);
+        return result.IsMember;
     }
 
     async Task<ReadOnlyMemory<float>> EmbedAsync(string text, CancellationToken cancellationToken)
@@ -137,10 +226,10 @@ public sealed class SpaceOpsDecisionClient : IDecisionClient
         string[] optionIds = ["true", "false"];
         var distribution = ComputeDistribution(optionIds, query, distance);
         if (distribution is null)
-            return Refused(question, distance, 0d, 0d);
+            return Refused(question, distance, 0d, 0d, candidateScores: null);
 
         if (IsMarginRefusal(distribution.Value.BestScore, distribution.Value.SecondBestScore, minMargin))
-            return Refused(question, distance, distribution.Value.BestScore, distribution.Value.BestScore - distribution.Value.SecondBestScore);
+            return Refused(question, distance, distribution.Value.BestScore, distribution.Value.BestScore - distribution.Value.SecondBestScore, distribution.Value.CandidateScores);
 
         double trueProbability = distribution.Value.Probabilities.TryGetValue("true", out var p) ? p : 0d;
         var answer = new BinaryDecisionAnswer(question.Id, trueProbability);
@@ -153,10 +242,10 @@ public sealed class SpaceOpsDecisionClient : IDecisionClient
         var optionIds = question.Candidates.Select(c => c.Id).ToArray();
         var distribution = ComputeDistribution(optionIds, query, distance);
         if (distribution is null)
-            return Refused(question, distance, 0d, 0d);
+            return Refused(question, distance, 0d, 0d, candidateScores: null);
 
         if (IsMarginRefusal(distribution.Value.BestScore, distribution.Value.SecondBestScore, minMargin))
-            return Refused(question, distance, distribution.Value.BestScore, distribution.Value.BestScore - distribution.Value.SecondBestScore);
+            return Refused(question, distance, distribution.Value.BestScore, distribution.Value.BestScore - distribution.Value.SecondBestScore, distribution.Value.CandidateScores);
 
         var probabilities = new List<DecisionProbability>(optionIds.Length);
         string selected = optionIds[0];
@@ -183,10 +272,10 @@ public sealed class SpaceOpsDecisionClient : IDecisionClient
         var levelIds = question.Levels.Select(l => l.Id).ToArray();
         var distribution = ComputeDistribution(levelIds, query, distance);
         if (distribution is null)
-            return Refused(question, distance, 0d, 0d);
+            return Refused(question, distance, 0d, 0d, candidateScores: null);
 
         if (IsMarginRefusal(distribution.Value.BestScore, distribution.Value.SecondBestScore, minMargin))
-            return Refused(question, distance, distribution.Value.BestScore, distribution.Value.BestScore - distribution.Value.SecondBestScore);
+            return Refused(question, distance, distribution.Value.BestScore, distribution.Value.BestScore - distribution.Value.SecondBestScore, distribution.Value.CandidateScores);
 
         var probabilities = new List<DecisionProbability>(levelIds.Length);
         double best = double.NegativeInfinity;
@@ -262,9 +351,13 @@ public sealed class SpaceOpsDecisionClient : IDecisionClient
                 return null;
         }
 
+        var candidateScores = new Dictionary<string, double>(optionIds.Length, StringComparer.Ordinal);
+        for (int i = 0; i < optionIds.Length; i++)
+            candidateScores[optionIds[i]] = bestScores[i];
+
         var probabilities = Softmax(optionIds, bestScores);
         GetTopTwo(bestScores, out double bestScore, out double secondBestScore);
-        return new Distribution(probabilities, bestScore, secondBestScore);
+        return new Distribution(probabilities, bestScore, secondBestScore, candidateScores);
     }
 
     static Dictionary<string, double> Softmax(string[] optionIds, double[] scores)
@@ -353,10 +446,11 @@ public sealed class SpaceOpsDecisionClient : IDecisionClient
             Confidence: confidence,
             Abstained: abstained,
             Calibrated: false,
-            Semantics: Semantics);
+            Semantics: Semantics,
+            CandidateScores: distribution.CandidateScores);
     }
 
-    static DecisionAnswer Refused(DecisionQuestion question, VectorDistance distance, double bestScore, double margin)
+    static DecisionAnswer Refused(DecisionQuestion question, VectorDistance distance, double bestScore, double margin, IReadOnlyDictionary<string, double>? candidateScores)
     {
         var answer = new UnansweredDecisionAnswer(question.Id, question.Kind)
         {
@@ -371,7 +465,8 @@ public sealed class SpaceOpsDecisionClient : IDecisionClient
             Confidence: 0d,
             Abstained: true,
             Calibrated: false,
-            Semantics: Semantics).AttachTo(answer);
+            Semantics: Semantics,
+            CandidateScores: candidateScores).AttachTo(answer);
 
         return answer;
     }
@@ -450,5 +545,92 @@ public sealed class SpaceOpsDecisionClient : IDecisionClient
         // Embedder and reference embeddings are owned by the caller.
     }
 
-    readonly record struct Distribution(IReadOnlyDictionary<string, double> Probabilities, double BestScore, double SecondBestScore);
+    /// <summary>
+    /// Builds labeled reference embeddings from a NivaraFrame embedding column and label column.
+    /// </summary>
+    /// <param name="frame">Source frame containing embedding and label columns.</param>
+    /// <param name="labelColumnName">Name of the string label column.</param>
+    /// <param name="embeddingColumnName">Name of the <c>float[]</c> embedding column.</param>
+    /// <param name="nullEmbeddingReplacement">Optional replacement factory for null embedding rows. Receives (rowIndex, dimension).</param>
+    /// <returns>A list of labeled references suitable for <see cref="SpaceOpsDecisionClient"/>.</returns>
+    public static IReadOnlyList<SpaceOpsLabeledReference> CreateReferences(
+        NivaraFrame frame,
+        string labelColumnName,
+        string embeddingColumnName,
+        Func<int, int, float[]>? nullEmbeddingReplacement = null)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        if (string.IsNullOrWhiteSpace(labelColumnName))
+            throw new ArgumentException("Label column name is required.", nameof(labelColumnName));
+        if (string.IsNullOrWhiteSpace(embeddingColumnName))
+            throw new ArgumentException("Embedding column name is required.", nameof(embeddingColumnName));
+
+        var labels = frame.GetColumn<string>(labelColumnName);
+        var embeddings = frame.GetColumn<float[]>(embeddingColumnName);
+        if (labels.Length != embeddings.Length)
+            throw new ArgumentException("Label and embedding columns must have the same length.", nameof(frame));
+
+        int dimension = -1;
+        for (int i = 0; i < embeddings.Length; i++)
+        {
+            if (embeddings.IsNull(i))
+                continue;
+            var value = embeddings[i];
+            if (value is null || value.Length == 0)
+                throw new ArgumentException($"Embedding at row {i} must be non-empty.", nameof(frame));
+            dimension = value.Length;
+            break;
+        }
+
+        if (dimension < 0)
+        {
+            if (nullEmbeddingReplacement is null)
+                throw new ArgumentException("Embedding column contains only null values; provide nullEmbeddingReplacement to define a dimension.", nameof(frame));
+            dimension = 0;
+        }
+
+        var result = new List<SpaceOpsLabeledReference>(labels.Length);
+        for (int i = 0; i < labels.Length; i++)
+        {
+            if (labels.IsNull(i))
+                throw new ArgumentException($"Label at row {i} must not be null.", nameof(frame));
+            string label = labels[i] ?? throw new ArgumentException($"Label at row {i} must not be null.", nameof(frame));
+
+            ReadOnlyMemory<float> embedding;
+            if (embeddings.IsNull(i))
+            {
+                if (nullEmbeddingReplacement is null)
+                    throw new ArgumentException($"Embedding at row {i} is null. Provide nullEmbeddingReplacement to handle null embeddings.", nameof(frame));
+
+                var replacement = nullEmbeddingReplacement(i, dimension);
+                if (replacement is null)
+                    throw new ArgumentException("Null embedding replacement must not return null.", nameof(nullEmbeddingReplacement));
+                if (dimension == 0)
+                    dimension = replacement.Length;
+                embedding = replacement;
+            }
+            else
+            {
+                var value = embeddings[i] ?? throw new ArgumentException($"Embedding at row {i} must not be null.", nameof(frame));
+                if (dimension == 0)
+                    dimension = value.Length;
+                if (value.Length != dimension)
+                    throw new ArgumentException($"Embedding dimension {value.Length} at row {i} does not match expected dimension {dimension}.", nameof(frame));
+                embedding = value;
+            }
+
+            if (embedding.Length == 0)
+                throw new ArgumentException("Embedding dimension must be positive.", nameof(frame));
+
+            result.Add(new SpaceOpsLabeledReference(label, embedding));
+        }
+
+        return result;
+    }
+
+    readonly record struct Distribution(
+        IReadOnlyDictionary<string, double> Probabilities,
+        double BestScore,
+        double SecondBestScore,
+        IReadOnlyDictionary<string, double> CandidateScores);
 }

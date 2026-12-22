@@ -15,6 +15,7 @@ namespace Nivara.AI;
 /// <param name="Abstained">Whether the client refused to select a concrete option.</param>
 /// <param name="Calibrated">Always <see langword="false"/>; SpaceOps scores are geometric normalizations, not calibrated posteriors.</param>
 /// <param name="Semantics">Explicit semantics description. Geometric; not a posterior.</param>
+/// <param name="CandidateScores">Optional best geometric score per requested candidate/level id (ordinal keys), for debugging and audit.</param>
 public sealed record SpaceOpsDecisionMetadata(
     string Source,
     VectorDistance Distance,
@@ -23,7 +24,8 @@ public sealed record SpaceOpsDecisionMetadata(
     double Confidence,
     bool Abstained,
     bool Calibrated,
-    string Semantics)
+    string Semantics,
+    IReadOnlyDictionary<string, double>? CandidateScores = null)
 {
     /// <summary>Additional-properties key used to store SpaceOps metadata on a MEAI decision answer.</summary>
     public const string AdditionalPropertiesKey = "nivara.spaceops";

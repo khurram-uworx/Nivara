@@ -9,6 +9,18 @@ namespace Nivara.AI;
 /// </summary>
 public sealed class SpaceOpsDecisionOptions : DecisionOptions
 {
+    /// <summary>Additional-properties key for <see cref="Distance"/> (value type: <see cref="VectorDistance"/> or <see cref="string"/>).</summary>
+    public const string DistanceKey = "nivara.spaceops.distance";
+
+    /// <summary>Additional-properties key for <see cref="MinMargin"/> (value type: <see cref="double"/>).</summary>
+    public const string MinMarginKey = "nivara.spaceops.minMargin";
+
+    /// <summary>Additional-properties key for <see cref="MembershipGateK"/> (value type: <see cref="int"/>).</summary>
+    public const string MembershipGateKKey = "nivara.spaceops.membershipGateK";
+
+    /// <summary>Additional-properties key for <see cref="MembershipQuantile"/> (value type: <see cref="double"/>).</summary>
+    public const string MembershipQuantileKey = "nivara.spaceops.membershipQuantile";
+
     /// <summary>Gets or sets the geometric score/distance used for reference scoring. <see langword="null"/> uses the client default.</summary>
     public VectorDistance? Distance { get; set; }
 
@@ -18,4 +30,18 @@ public sealed class SpaceOpsDecisionOptions : DecisionOptions
     /// <see langword="null"/> uses the client default.
     /// </summary>
     public double? MinMargin { get; set; }
+
+    /// <summary>
+    /// Gets or sets the k value for the optional cosine membership gate. When set together with
+    /// <see cref="MembershipQuantile"/>, the client refuses when the query is outside the reference-membership cutoff.
+    /// Only valid for <see cref="VectorDistance.Cosine"/>.
+    /// </summary>
+    public int? MembershipGateK { get; set; }
+
+    /// <summary>
+    /// Gets or sets the quantile for the optional cosine membership gate. When set together with
+    /// <see cref="MembershipGateK"/>, the client refuses when the query is outside the reference-membership cutoff.
+    /// Only valid for <see cref="VectorDistance.Cosine"/>.
+    /// </summary>
+    public double? MembershipQuantile { get; set; }
 }
