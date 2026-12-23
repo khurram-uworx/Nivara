@@ -101,6 +101,10 @@ internal static class ClBlastProbe
             RunCase("dgemv", () => RunDgemv(context, queue, rounds), ref failures, ref skipped);
 
             Console.WriteLine();
+            Console.WriteLine("  --- BlasProbe-shape A/B reference (same shapes as tests/Nivara.SimdProbe/BlasProbe.cs) ---");
+            RunBlasShapes(context, queue, rounds, ref failures, ref skipped);
+
+            Console.WriteLine();
             if (failures == 0)
             {
                 Console.WriteLine(skipped == 0
@@ -131,6 +135,67 @@ internal static class ClBlastProbe
         {
             if (queue != 0) clReleaseCommandQueue(queue);
             if (context != 0) clReleaseContext(context);
+        }
+    }
+
+    static void RunBlasShapes(nint context, nint queue, int rounds, ref int failures, ref int skipped)
+    {
+        // Same shapes as tests/Nivara.SimdProbe/BlasProbe.cs (follow OpenBLAS lead)
+        RunGemmShape(context, queue, rounds, "square-256", 256, 256, 256, ref failures, ref skipped);
+        RunGemmShape(context, queue, rounds, "square-512", 512, 512, 512, ref failures, ref skipped);
+        RunGemmShape(context, queue, rounds, "tall-1024x64", 1024, 1024, 64, ref failures, ref skipped);
+        RunGemmShape(context, queue, rounds, "batched-8x768", 8, 768, 768, ref failures, ref skipped);
+        RunGemvShape(context, queue, rounds, "hidden-768", 768, 768, ref failures, ref skipped);
+        RunGemvShape(context, queue, rounds, "hidden-4096", 4096, 4096, ref failures, ref skipped);
+        RunGemvShape(context, queue, rounds, "vocab-768x30522", 768, 30522, ref failures, ref skipped);
+    }
+
+    static void RunGemmShape(nint context, nint queue, int rounds, string name, int m, int k, int n, ref int failures, ref int skipped)
+    {
+        Console.WriteLine($"  [sgemm {name}] m={m} k={k} n={n}");
+        try
+        {
+            float[] a = MakeFloatData(m * k, 0.01f, 0.0001f);
+            float[] b = MakeFloatData(k * n, 0.02f, -0.00005f);
+            // Timing-only for larger shapes (correctness already proven on small shapes; CPU ref is O(m*k*n)).
+            bool verify = (long)m * k * n <= 2_000_000;
+            float[] expected = Array.Empty<float>();
+            if (verify)
+            {
+                expected = new float[m * n];
+                GemmRef(a, b, expected, m, k, n, bTransposed: false);
+            }
+            if (!RunGemmCase(context, queue, rounds, a, b, expected, m, k, n, bTransposed: false, verify))
+                failures++;
+        }
+        catch (InvalidOperationException ex) when (IsUnsupportedStatus(ex.Message))
+        {
+            skipped++;
+            Console.WriteLine($"    SKIP: unsupported by device/runtime ({ex.Message})");
+        }
+    }
+
+    static void RunGemvShape(nint context, nint queue, int rounds, string name, int n, int k, ref int failures, ref int skipped)
+    {
+        Console.WriteLine($"  [sgemv {name}] n={n} k={k}");
+        try
+        {
+            float[] a = MakeFloatData(n * k, 0.01f, 0.0001f);
+            float[] x = MakeFloatData(k, 0.03f, -0.0002f);
+            bool verify = (long)n * k <= 2_000_000;
+            float[] expected = Array.Empty<float>();
+            if (verify)
+            {
+                expected = new float[n];
+                GemvRef(a, x, expected, n, k);
+            }
+            if (!RunGemvCase(context, queue, rounds, a, x, expected, n, k, verify))
+                failures++;
+        }
+        catch (InvalidOperationException ex) when (IsUnsupportedStatus(ex.Message))
+        {
+            skipped++;
+            Console.WriteLine($"    SKIP: unsupported by device/runtime ({ex.Message})");
         }
     }
 
@@ -196,7 +261,7 @@ internal static class ClBlastProbe
         return RunGemvCase(context, queue, rounds, a, x, expected, n, k);
     }
 
-    static bool RunGemmCase(nint context, nint queue, int rounds, float[] a, float[] b, float[] expected, int m, int k, int n, bool bTransposed)
+    static bool RunGemmCase(nint context, nint queue, int rounds, float[] a, float[] b, float[] expected, int m, int k, int n, bool bTransposed, bool verify = true)
     {
         // float-only overload dispatcher
         nint aBuf = 0, bBuf = 0, cBuf = 0;
@@ -222,9 +287,10 @@ internal static class ClBlastProbe
             double coldUs = sw.Elapsed.TotalMicroseconds;
 
             float[] actual = ReadBufferFloat(queue, cBuf, m * n);
-            double maxAbs = MaxAbsDiff(actual, expected);
+            double maxAbs = verify ? MaxAbsDiff(actual, expected) : SampledMaxAbsGemm(a, b, actual, m, k, n, bTransposed);
             bool ok = maxAbs <= 1e-3f; // float GEMM: ordering differences allowed
-            Console.WriteLine($"    correctness: maxAbs={maxAbs:G6} {(ok ? "PASS" : "FAIL")} (tol=1e-3) | cold={coldUs:F0} us");
+            string mode = verify ? "full" : "sampled(256)";
+            Console.WriteLine($"    correctness: {mode} maxAbs={maxAbs:G6} {(ok ? "PASS" : "FAIL")} (tol=1e-3) | cold={coldUs:F0} us");
 
             double[] samples = new double[Math.Max(1, rounds)];
             for (int i = 0; i < samples.Length; i++)
@@ -304,7 +370,7 @@ internal static class ClBlastProbe
         }
     }
 
-    static bool RunGemvCase(nint context, nint queue, int rounds, float[] a, float[] x, float[] expected, int n, int k)
+    static bool RunGemvCase(nint context, nint queue, int rounds, float[] a, float[] x, float[] expected, int n, int k, bool verify = true)
     {
         nint aBuf = 0, xBuf = 0, yBuf = 0;
         try
@@ -325,9 +391,10 @@ internal static class ClBlastProbe
             double coldUs = sw.Elapsed.TotalMicroseconds;
 
             float[] actual = ReadBufferFloat(queue, yBuf, n);
-            double maxAbs = MaxAbsDiff(actual, expected);
+            double maxAbs = verify ? MaxAbsDiff(actual, expected) : SampledMaxAbsGemv(a, x, actual, n, k);
             bool ok = maxAbs <= 1e-3f;
-            Console.WriteLine($"    correctness: maxAbs={maxAbs:G6} {(ok ? "PASS" : "FAIL")} (tol=1e-3) | cold={coldUs:F0} us");
+            string mode = verify ? "full" : "sampled(256)";
+            Console.WriteLine($"    correctness: {mode} maxAbs={maxAbs:G6} {(ok ? "PASS" : "FAIL")} (tol=1e-3) | cold={coldUs:F0} us");
 
             double[] samples = new double[Math.Max(1, rounds)];
             for (int i = 0; i < samples.Length; i++)
@@ -521,6 +588,46 @@ internal static class ClBlastProbe
         for (int i = 0; i < actual.Length; i++)
         {
             double d = Math.Abs((double)actual[i] - expected[i]);
+            if (d > max) max = d;
+        }
+        return max;
+    }
+
+    static double SampledMaxAbsGemm(float[] a, float[] b, float[] actual, int m, int k, int n, bool bTransposed, int samples = 256)
+    {
+        var rng = new Random(7);
+        double max = 0;
+        int count = Math.Min(samples, m * n);
+        for (int s = 0; s < count; s++)
+        {
+            int row = rng.Next(m);
+            int col = rng.Next(n);
+            double sum = 0.0;
+            int aRow = row * k;
+            for (int p = 0; p < k; p++)
+            {
+                float bv = bTransposed ? b[col * k + p] : b[p * n + col];
+                sum += (double)a[aRow + p] * bv;
+            }
+            double d = Math.Abs(actual[row * n + col] - sum);
+            if (d > max) max = d;
+        }
+        return max;
+    }
+
+    static double SampledMaxAbsGemv(float[] a, float[] x, float[] actual, int n, int k, int samples = 256)
+    {
+        var rng = new Random(7);
+        double max = 0;
+        int count = Math.Min(samples, n);
+        for (int s = 0; s < count; s++)
+        {
+            int row = rng.Next(n);
+            double sum = 0.0;
+            int aRow = row * k;
+            for (int p = 0; p < k; p++)
+                sum += (double)a[aRow + p] * x[p];
+            double d = Math.Abs(actual[row] - sum);
             if (d > max) max = d;
         }
         return max;
