@@ -180,6 +180,23 @@ internal static class SilkLauncher
         GemmGrid(runtime, kernel, aRows, bCols);
     }
 
+    /// <summary>INT8-weight variant of <see cref="GemmEpilogue"/> for block32-quantized weights (dequant-on-kernel).</summary>
+    public static void GemmEpilogueInt8(
+        SilkRuntime runtime, string kernel, nint a, nint b, nint bscale, nint c, nint bias,
+        int aRows, int aCols, int bCols, int numBlocks)
+    {
+        runtime.SetBuffer(kernel, 0, a);
+        runtime.SetBuffer(kernel, 1, b);
+        runtime.SetBuffer(kernel, 2, bscale);
+        runtime.SetBuffer(kernel, 3, c);
+        runtime.SetBuffer(kernel, 4, bias);
+        runtime.SetUInt32(kernel, 5, (uint)aRows);
+        runtime.SetUInt32(kernel, 6, (uint)aCols);
+        runtime.SetUInt32(kernel, 7, (uint)bCols);
+        runtime.SetUInt32(kernel, 8, (uint)numBlocks);
+        GemmGrid(runtime, kernel, aRows, bCols);
+    }
+
     /// <summary>Fused GEMM + bias + half-split RoPE epilogue for Q/K prefill projections (#1542).</summary>
     public static void GemmBiasRope(
         SilkRuntime runtime, nint a, nint b, nint c, nint bias, nint posIds, nint cos, nint sin,
@@ -1129,6 +1146,29 @@ internal static class SilkLauncher
             [(nuint)SilkKernels.GemmTileSize, (nuint)SilkKernels.GemmTileSize]);
     }
 
+    /// <summary>INT8-weight variant of <see cref="GemmAdd"/>: fused GEMM + residual add where B is block32-quantized INT8.</summary>
+    public static void GemmAddInt8(
+        SilkRuntime runtime, nint a, nint b, nint bscale, nint c, nint residual,
+        int aRows, int aCols, int bCols, int numBlocks)
+    {
+        if (aRows < 0) throw new ArgumentOutOfRangeException(nameof(aRows));
+        if (aCols <= 0) throw new ArgumentOutOfRangeException(nameof(aCols));
+        if (bCols <= 0) throw new ArgumentOutOfRangeException(nameof(bCols));
+        runtime.SetBuffer(SilkKernels.GemmAddInt8, 0, a);
+        runtime.SetBuffer(SilkKernels.GemmAddInt8, 1, b);
+        runtime.SetBuffer(SilkKernels.GemmAddInt8, 2, bscale);
+        runtime.SetBuffer(SilkKernels.GemmAddInt8, 3, c);
+        runtime.SetBuffer(SilkKernels.GemmAddInt8, 4, residual);
+        runtime.SetUInt32(SilkKernels.GemmAddInt8, 5, (uint)aRows);
+        runtime.SetUInt32(SilkKernels.GemmAddInt8, 6, (uint)aCols);
+        runtime.SetUInt32(SilkKernels.GemmAddInt8, 7, (uint)bCols);
+        runtime.SetUInt32(SilkKernels.GemmAddInt8, 8, (uint)numBlocks);
+        runtime.Run(
+            SilkKernels.GemmAddInt8,
+            [(nuint)SilkKernels.GemmGlobalRows(aRows), (nuint)SilkKernels.GemmGlobalCols(bCols)],
+            [(nuint)SilkKernels.GemmTileSize, (nuint)SilkKernels.GemmTileSize]);
+    }
+
     /// <summary>BF16-weight variant of <see cref="GemmAdd"/>: fused GEMM + residual add where B is BF16.</summary>
     public static void GemmAddBf16(
         SilkRuntime runtime, nint a, nint b, nint c, nint residual,
@@ -1612,6 +1652,39 @@ internal static class SilkLauncher
         runtime.SetUInt32(SilkKernels.Conv2d, 20, (uint)oW);
         int total = N * outC * oH * oW;
         runtime.Run(SilkKernels.Conv2d, [(nuint)SilkKernels.LinearGlobal(total)], [(nuint)SilkKernels.LinearGroupSize]);
+    }
+
+    /// <summary>INT8-weight variant of <see cref="Conv2d"/>: block32-quantized weights dequantized on kernel read.</summary>
+    public static void Conv2dInt8(
+        SilkRuntime runtime, nint input, nint weight, nint wscale, nint bias, nint output,
+        int N, int C, int H, int W, int outC, int kH, int kW,
+        int strideH, int strideW, int padTop, int padBottom, int padLeft, int padRight,
+        int groups, bool hasBias, int oH, int oW)
+    {
+        runtime.SetBuffer(SilkKernels.Conv2dInt8, 0, input);
+        runtime.SetBuffer(SilkKernels.Conv2dInt8, 1, weight);
+        runtime.SetBuffer(SilkKernels.Conv2dInt8, 2, wscale);
+        runtime.SetBuffer(SilkKernels.Conv2dInt8, 3, bias);
+        runtime.SetBuffer(SilkKernels.Conv2dInt8, 4, output);
+        runtime.SetUInt32(SilkKernels.Conv2dInt8, 5, (uint)N);
+        runtime.SetUInt32(SilkKernels.Conv2dInt8, 6, (uint)C);
+        runtime.SetUInt32(SilkKernels.Conv2dInt8, 7, (uint)H);
+        runtime.SetUInt32(SilkKernels.Conv2dInt8, 8, (uint)W);
+        runtime.SetUInt32(SilkKernels.Conv2dInt8, 9, (uint)outC);
+        runtime.SetUInt32(SilkKernels.Conv2dInt8, 10, (uint)kH);
+        runtime.SetUInt32(SilkKernels.Conv2dInt8, 11, (uint)kW);
+        runtime.SetUInt32(SilkKernels.Conv2dInt8, 12, (uint)strideH);
+        runtime.SetUInt32(SilkKernels.Conv2dInt8, 13, (uint)strideW);
+        runtime.SetUInt32(SilkKernels.Conv2dInt8, 14, (uint)padTop);
+        runtime.SetUInt32(SilkKernels.Conv2dInt8, 15, (uint)padBottom);
+        runtime.SetUInt32(SilkKernels.Conv2dInt8, 16, (uint)padLeft);
+        runtime.SetUInt32(SilkKernels.Conv2dInt8, 17, (uint)padRight);
+        runtime.SetUInt32(SilkKernels.Conv2dInt8, 18, (uint)groups);
+        runtime.SetUInt32(SilkKernels.Conv2dInt8, 19, hasBias ? 1u : 0u);
+        runtime.SetUInt32(SilkKernels.Conv2dInt8, 20, (uint)oH);
+        runtime.SetUInt32(SilkKernels.Conv2dInt8, 21, (uint)oW);
+        int total = N * outC * oH * oW;
+        runtime.Run(SilkKernels.Conv2dInt8, [(nuint)SilkKernels.LinearGlobal(total)], [(nuint)SilkKernels.LinearGroupSize]);
     }
 
     public static void Conv2dBf16(
@@ -2674,6 +2747,34 @@ internal static class SilkLauncher
         runtime.SetUInt32(SilkKernels.Conv2dBackwardInput, 16, (uint)oW);
         int total = N * C * H * W;
         runtime.Run(SilkKernels.Conv2dBackwardInput, [(nuint)SilkKernels.LinearGlobal(total)], [(nuint)SilkKernels.LinearGroupSize]);
+    }
+
+    /// <summary>INT8-weight variant of <see cref="Conv2dBackwardInput"/>: block32-quantized weights dequantized on kernel read.</summary>
+    public static void Conv2dBackwardInputInt8(
+        SilkRuntime runtime, nint dA, nint weight, nint wscale, nint dX,
+        int N, int C, int H, int W, int outC, int kH, int kW,
+        int strideH, int strideW, int padTop, int padLeft, int groups, int oH, int oW)
+    {
+        runtime.SetBuffer(SilkKernels.Conv2dBackwardInputInt8, 0, dA);
+        runtime.SetBuffer(SilkKernels.Conv2dBackwardInputInt8, 1, weight);
+        runtime.SetBuffer(SilkKernels.Conv2dBackwardInputInt8, 2, wscale);
+        runtime.SetBuffer(SilkKernels.Conv2dBackwardInputInt8, 3, dX);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputInt8, 4, (uint)N);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputInt8, 5, (uint)C);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputInt8, 6, (uint)H);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputInt8, 7, (uint)W);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputInt8, 8, (uint)outC);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputInt8, 9, (uint)kH);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputInt8, 10, (uint)kW);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputInt8, 11, (uint)strideH);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputInt8, 12, (uint)strideW);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputInt8, 13, (uint)padTop);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputInt8, 14, (uint)padLeft);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputInt8, 15, (uint)groups);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputInt8, 16, (uint)oH);
+        runtime.SetUInt32(SilkKernels.Conv2dBackwardInputInt8, 17, (uint)oW);
+        int total = N * C * H * W;
+        runtime.Run(SilkKernels.Conv2dBackwardInputInt8, [(nuint)SilkKernels.LinearGlobal(total)], [(nuint)SilkKernels.LinearGroupSize]);
     }
 
     public static void Conv2dBackwardInputF16(
