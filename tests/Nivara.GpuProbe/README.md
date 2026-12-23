@@ -803,3 +803,12 @@ entry points by name from `ze_loader.dll`.
 - The NPU (second L0 driver) is out of scope for SPIR-V compute — it exposes no
   SPIR-V; the graph-based NPU extensions (`ZE_extension_graph*`) would be the
   only path there, if pursued at all.
+
+## CLBlast probe (`clblast` mode)
+
+Standalone probe (no `Nivara.Silk`, no `Silk.NET.OpenCL` types): raw P/Invoke to the system OpenCL ICD loader (`OpenCL.dll`) for device/context/queue/buffer discovery, and raw P/Invoke to `clblast.dll` for BLAS calls. It runs the same operation level as the OpenBLAS support (S/D GEMM + S/D GEMV) and reports correctness (max-abs error vs CPU reference) plus cold/steady-state timing.
+
+- **Run:** `dotnet run -c Release --project tests/Nivara.GpuProbe -- clblast [--rounds N]`
+- **DLL:** expects `lib/clblast.dll` (repo root, gitignored) — same convention as `lib/libopenblas.dll`. Official Windows x64 asset: `CLBlast-1.7.0-windows-x64.7z` from https://github.com/CNugteren/CLBlast/releases/tag/1.7.0.
+- **No silent fallback:** missing DLL / no OpenCL GPU => clear UNAVAILABLE message and non-zero exit (2).
+- **Memory-model note:** CLBlast is a device-buffer API (`cl_mem` + `cl_command_queue`), not the host-span `IGemmProvider`/`IGemvProvider` seam used by OpenBLAS. This probe validates CLBlast P/Invoke + correctness/perf; a real product integration would need a separate device-buffer seam.
