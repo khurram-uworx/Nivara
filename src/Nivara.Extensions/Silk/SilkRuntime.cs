@@ -749,7 +749,7 @@ public sealed unsafe class SilkRuntime : IDisposable
             // drain choice is safe there (driver limitation). Native AVs are not catchable by managed
             // try/catch, so the known-bad combination is skipped by policy (not by catching).
             // Override with NIVARA_SILK_DISPOSE_DRAIN=none|finish|flush (default: auto).
-            string drain = ResolveDisposeDrainMode();
+            string drain = ResolveDisposeDrainMode(Environment.GetEnvironmentVariable("NIVARA_SILK_DISPOSE_DRAIN"));
             try
             {
                 if (string.Equals(drain, "finish", StringComparison.OrdinalIgnoreCase))
@@ -773,12 +773,11 @@ public sealed unsafe class SilkRuntime : IDisposable
         device = 0;
     }
 
-    static string ResolveDisposeDrainMode()
+    internal static string ResolveDisposeDrainMode(string? envValue)
     {
-        string? env = Environment.GetEnvironmentVariable("NIVARA_SILK_DISPOSE_DRAIN");
-        if (!string.IsNullOrWhiteSpace(env))
+        if (!string.IsNullOrWhiteSpace(envValue))
         {
-            string value = env.Trim();
+            string value = envValue.Trim();
             if (string.Equals(value, "none", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(value, "skip", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(value, "off", StringComparison.OrdinalIgnoreCase)
