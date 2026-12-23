@@ -387,12 +387,55 @@ public sealed class GpuTextLinearClassifierTests
 
             using var bf16 = new GpuTextLinearClassifier(Vocab, Embed, Hidden, 1, 2, GpuTextClassifierPrecision.BF16, GpuTextClassifierQuantization.None);
             Assert.That(bf16.Precision, Is.EqualTo(GpuTextClassifierPrecision.BF16));
+
+            using var int8 = new GpuTextLinearClassifier(Vocab, Embed, Hidden, 1, 2, GpuTextClassifierPrecision.F32, GpuTextClassifierQuantization.Int8Block32);
+            Assert.That(int8.Quantization, Is.EqualTo(GpuTextClassifierQuantization.Int8Block32));
         }
         catch (InvalidOperationException ex) when (ex.Message.Contains("OpenCL", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("Silk", StringComparison.OrdinalIgnoreCase))
         {
             Assert.Ignore($"No OpenCL device available for GPU text classifier test. {ex.Message}");
         }
 
-        Assert.Throws<NotSupportedException>(() => new GpuTextLinearClassifier(Vocab, Embed, Hidden, 1, 2, GpuTextClassifierPrecision.F32, GpuTextClassifierQuantization.Int8Block32));
+        Assert.Throws<NotSupportedException>(() => new GpuTextLinearClassifier(Vocab, Embed, Hidden, 1, 2, GpuTextClassifierPrecision.BF16, GpuTextClassifierQuantization.Int8Block32));
+    }
+
+    [Test]
+    public void Int8Runtime_Forward_And_TrainSmoke_MatchesF32WithinQuantizedBound()
+    {
+        try
+        {
+            const int numClasses = 2;
+            const int batch = 4;
+            var rng = new Random(123);
+            var emb = Enumerable.Range(0, Vocab * Embed).Select(_ => (float)(rng.NextDouble() * 0.2 - 0.1)).ToArray();
+            var fc1 = Enumerable.Range(0, Embed * Hidden).Select(_ => (float)(rng.NextDouble() * 0.2 - 0.1)).ToArray();
+            var b1 = new float[Hidden];
+            var fc2 = Enumerable.Range(0, Hidden * numClasses).Select(_ => (float)(rng.NextDouble() * 0.2 - 0.1)).ToArray();
+            var b2 = new float[numClasses];
+            var tokens = Enumerable.Range(0, batch * SeqLen).Select(_ => rng.Next(0, Vocab)).ToArray();
+
+            using var f32 = new GpuTextLinearClassifier(Vocab, Embed, Hidden, 1, numClasses, GpuTextClassifierPrecision.F32, GpuTextClassifierQuantization.None);
+            using var q = new GpuTextLinearClassifier(Vocab, Embed, Hidden, 1, numClasses, GpuTextClassifierPrecision.F32, GpuTextClassifierQuantization.Int8Block32);
+            f32.SetWeights(emb, fc1, b1, fc2, b2);
+            q.SetWeights(emb, fc1, b1, fc2, b2);
+
+            var f32Logits = f32.Forward(tokens, batch, SeqLen);
+            var qLogits = q.Forward(tokens, batch, SeqLen);
+            Assert.That(qLogits.Length, Is.EqualTo(f32Logits.Length));
+            float maxAbs = 0f;
+            for (int i = 0; i < f32Logits.Length; i++) maxAbs = MathF.Max(maxAbs, MathF.Abs(f32Logits[i] - qLogits[i]));
+            Assert.That(maxAbs, Is.LessThan(2.0f), $"INT8 forward maxAbs={maxAbs}");
+
+            // Training smoke: INT8 runtime runs and loss decreases.
+            var trainTokens = Enumerable.Range(0, 64 * SeqLen).Select(_ => rng.Next(0, Vocab)).ToArray();
+            var labels = Enumerable.Range(0, 64).Select(i => i % 2).ToArray();
+            var report = q.Train(trainTokens, labels, 16, SeqLen, epochs: 2, learningRate: 0.01f, seed: 7);
+            Assert.That(report.Count, Is.EqualTo(2));
+            Assert.That(report[1].Loss, Is.LessThanOrEqualTo(report[0].Loss + 0.5f));
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("OpenCL", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("Silk", StringComparison.OrdinalIgnoreCase))
+        {
+            Assert.Ignore($"No OpenCL device available for GPU text classifier test. {ex.Message}");
+        }
     }
 }

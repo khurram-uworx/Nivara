@@ -68,9 +68,19 @@ public class GpuClassifierCliParityTests
     }
 
     [Test]
-    public void Parity_Int8Block32Runtime_FailsLoudly()
+    public void Parity_Int8Block32_JsonPassesWithinQuantizedBound()
     {
-        var result = Run("--command", "parity", "--silk", "--mode", "linear", "--quantization", "int8-block32", "--json");
+        var result = Run("--command", "parity", "--silk", "--mode", "all", "--precision", "f32", "--quantization", "int8-block32", "--json", "--tolerance", "2.0");
+        using var doc = ParseJson(result);
+        Assert.That(doc.RootElement.GetProperty("ok").GetBoolean(), Is.True, result.StdOut + result.StdErr);
+        Assert.That(doc.RootElement.GetProperty("quantization").GetString(), Is.EqualTo("int8-block32"));
+        AssertModes(doc.RootElement, 3, 2.0f);
+    }
+
+    [Test]
+    public void Parity_Int8Block32_WithBf16Precision_FailsLoudly()
+    {
+        var result = Run("--command", "parity", "--silk", "--mode", "linear", "--precision", "bf16", "--quantization", "int8-block32", "--json");
         Assert.That(result.ExitCode, Is.EqualTo(1), result.StdOut + result.StdErr);
         using var doc = ParseJson(result);
         Assert.That(doc.RootElement.GetProperty("ok").GetBoolean(), Is.False);

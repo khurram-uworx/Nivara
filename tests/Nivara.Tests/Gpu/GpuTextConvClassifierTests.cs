@@ -362,4 +362,48 @@ public sealed class GpuTextConvClassifierTests
         }
     }
 
+    [Test]
+    public void Int8Runtime_Forward_And_TrainSmoke_MatchesF32WithinQuantizedBound()
+    {
+        try
+        {
+            const int Vocab = 64; const int Embed = 16; const int Hidden = 16; const int Seq = 20; const int Batch = 2;
+            var rng = new Random(123);
+            var emb = Enumerable.Range(0, Vocab * Embed).Select(_ => (float)(rng.NextDouble() * 0.2 - 0.1)).ToArray();
+            int convHidden = 64 * Seq * 3;
+            var conv1W = Enumerable.Range(0, 64 * Embed * 3).Select(_ => (float)(rng.NextDouble() * 0.2 - 0.1)).ToArray();
+            var conv1B = new float[64];
+            var conv2W = Enumerable.Range(0, 64 * Embed * 5).Select(_ => (float)(rng.NextDouble() * 0.2 - 0.1)).ToArray();
+            var conv2B = new float[64];
+            var conv3W = Enumerable.Range(0, 64 * Embed * 7).Select(_ => (float)(rng.NextDouble() * 0.2 - 0.1)).ToArray();
+            var conv3B = new float[64];
+            var fc1W = Enumerable.Range(0, convHidden * Hidden).Select(_ => (float)(rng.NextDouble() * 0.2 - 0.1)).ToArray();
+            var fc1B = new float[Hidden];
+            var fc2W = Enumerable.Range(0, Hidden * 2).Select(_ => (float)(rng.NextDouble() * 0.2 - 0.1)).ToArray();
+            var fc2B = new float[2];
+            int[] tokens = Enumerable.Range(0, Batch * Seq).Select(_ => rng.Next(0, Vocab)).ToArray();
+
+            using var f32 = new GpuTextConvClassifier(Vocab, Embed, Hidden, Seq, 1, 2, GpuTextClassifierPrecision.F32, GpuTextClassifierQuantization.None);
+            using var q = new GpuTextConvClassifier(Vocab, Embed, Hidden, Seq, 1, 2, GpuTextClassifierPrecision.F32, GpuTextClassifierQuantization.Int8Block32);
+            f32.SetWeights(emb, conv1W, conv1B, conv2W, conv2B, conv3W, conv3B, fc1W, fc1B, fc2W, fc2B);
+            q.SetWeights(emb, conv1W, conv1B, conv2W, conv2B, conv3W, conv3B, fc1W, fc1B, fc2W, fc2B);
+
+            var f32Logits = f32.ForwardBatch(tokens, Batch);
+            var qLogits = q.ForwardBatch(tokens, Batch);
+            Assert.That(qLogits.Length, Is.EqualTo(f32Logits.Length));
+            float maxAbs = 0f;
+            for (int i = 0; i < f32Logits.Length; i++) maxAbs = MathF.Max(maxAbs, MathF.Abs(f32Logits[i] - qLogits[i]));
+            Assert.That(maxAbs, Is.LessThan(2.0f), $"INT8 forward maxAbs={maxAbs}");
+
+            var trainTokens = Enumerable.Range(0, 16 * Seq).Select(_ => rng.Next(0, Vocab)).ToArray();
+            var labels = Enumerable.Range(0, 16).Select(i => i % 2).ToArray();
+            var report = q.Train(trainTokens, labels, 4, Seq, epochs: 2, learningRate: 0.01f, seed: 7);
+            Assert.That(report.Count, Is.EqualTo(2));
+            Assert.That(report[1].Loss, Is.LessThanOrEqualTo(report[0].Loss + 0.5f));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or DllNotFoundException)
+        {
+            Assert.Ignore($"OpenCL not available: {ex.Message}");
+        }
+    }
 }
