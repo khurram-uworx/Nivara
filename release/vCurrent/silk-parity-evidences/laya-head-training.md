@@ -39,7 +39,7 @@ Command (local OpenCL machine):
 dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkLayaHeadTrainerTests|FullyQualifiedName~SilkLayaHeadTrainerBf16ParityTests|FullyQualifiedName~SilkLayaHeadTrainerBf16SmokeTests|FullyQualifiedName~SilkLayaHeadTrainerSmokeTests" --logger "trx;LogFileName=laya-head-training.trx" --results-directory release/vCurrent/silk-parity-evidences/laya-head-training
 ```
 
-## Canonical metadata (captured run — #1863)
+## Canonical metadata (captured run - #1863)
 
 | Field | Value |
 |---|---|
@@ -51,11 +51,26 @@ dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQua
 | Model/checkpoint provenance | synthetic fixtures (tests); no real checkpoint |
 | Config | F32/BF16 synthetic head-trainer tests as defined by test sources |
 | Artifacts | `release/vCurrent/silk-parity-evidences/laya-head-training/laya-head-training.trx` |
-| Result | **PASS** — 9 passed, 0 failed, 0 skipped, 1 s (Nivara.Tests.dll net11.0) |
+| Result | **PASS** - 9 passed, 0 failed, 0 skipped, 1 s (Nivara.Tests.dll net11.0) |
+| Limits | Device-specific; not universal certification; head-only scope; no captured real-checkpoint/device bundle |
+
+## Canonical metadata (captured run - #2012, Intel Iris Xe 31.0.101.5333)
+
+| Field | Value |
+|---|---|
+| Matrix row / claim | Laya head training; device-matrix evidence captured (2 devices), not universal/cross-hardware |
+| Evidence type | GPU-gated synthetic CPU-reference parity + smoke (automated NUnit), local OpenCL capture |
+| Command / filter | `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkLayaHeadTrainerTests|FullyQualifiedName~SilkLayaHeadTrainerBf16ParityTests|FullyQualifiedName~SilkLayaHeadTrainerBf16SmokeTests|FullyQualifiedName~SilkLayaHeadTrainerSmokeTests" --logger "trx;LogFileName=laya-head-training-intel-iris-xe-31.0.101.5333.trx" --results-directory release/vCurrent/silk-parity-evidences/laya-head-training` |
+| Date / commit / branch | 2026-12-23T10:43:50Z / `e81a497fc3b4db8b5397c27fd9cc337b38e6a4c9` / `khurram/2012` |
+| Environment (OS/.NET/GPU/OpenCL driver-runtime) | Microsoft Windows 11 Pro 10.0.26200 / .NET 11.0.101 / Intel(R) Iris(R) Xe Graphics / driver 31.0.101.5333 (2024-02-21) |
+| Model/checkpoint provenance | synthetic fixtures (tests); no real checkpoint |
+| Config | F32/BF16 synthetic head-trainer tests as defined by test sources |
+| Artifacts | `release/vCurrent/silk-parity-evidences/laya-head-training/laya-head-training-intel-iris-xe-31.0.101.5333.trx` |
+| Result | **PASS** - 9 passed, 0 failed, 0 skipped, 927 ms (Nivara.Tests.dll net11.0) |
 | Limits | Device-specific; not universal certification; head-only scope; no captured real-checkpoint/device bundle |
 
 ## Gaps blocking promotion
 
-- Device-specific evidence bundle captured on this machine (Intel/Windows OpenCL; see metadata/TRX). Not universal/cross-hardware certification.
+- Device-matrix evidence captured (2 devices: Intel(R) Graphics / 32.0.101.8991 / Win 10.0.26300; Intel(R) Iris(R) Xe Graphics / 31.0.101.5333 / Win 11 Pro 10.0.26200). Not universal/cross-hardware certification.
 - No real-checkpoint training parity evidence captured (synthetic justified reference gates exist; gate is satisfied by justified reference per contract).
 - CI never runs GPU gates by design.

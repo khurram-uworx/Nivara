@@ -1,0 +1,140 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="f53a4eb6-e380-48f6-9f73-f97e3343f266" name="khurram.aziz@KHURRAM-AZIZ 2026-12-23 15:40:42" runUser="KHURRAM-AZIZ\khurram.aziz" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-23T15:40:42.9184021+05:00" queuing="2026-12-23T15:40:42.9184026+05:00" start="2026-12-23T15:40:40.9962142+05:00" finish="2026-12-23T15:40:43.3397080+05:00" />
+  <TestSettings name="default" id="5330584b-8cbe-4d03-b5a6-b35c134f60d4">
+    <Deployment runDeploymentRoot="khurram.aziz_KHURRAM-AZIZ_2026-12-23_15_40_42" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="c5795159-29a4-4cf3-9bc9-d12e9d7cbeb8" testId="e2b4fe09-a18c-1272-320b-ff84da9c1fb2" testName="GemmGemvLora_Int8_MatchesUnfused_BitForBit" computerName="KHURRAM-AZIZ" duration="00:00:00.0531510" startTime="2026-12-23T15:40:42.6725144+05:00" endTime="2026-12-23T15:40:42.7256647+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="c5795159-29a4-4cf3-9bc9-d12e9d7cbeb8" />
+    <UnitTestResult executionId="9c4a509f-4320-467e-aa47-c8d3fb6d6329" testId="be01b968-ec13-0280-2df3-d1f846ac7d47" testName="MlpBlock_Int8GateUpDownLora_MatchesUnfusedReference(True)" computerName="KHURRAM-AZIZ" duration="00:00:00.0333650" startTime="2026-12-23T15:40:43.2088483+05:00" endTime="2026-12-23T15:40:43.2422130+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="9c4a509f-4320-467e-aa47-c8d3fb6d6329" />
+    <UnitTestResult executionId="6e22122f-cc17-4f0a-b2fd-3dd01bcc566c" testId="779509d0-053a-a9e9-3341-acdd461a59af" testName="DecodeOproj_Bf16LoraActive_MatchesUnfusedReference" computerName="KHURRAM-AZIZ" duration="00:00:00.0426760" startTime="2026-12-23T15:40:42.7284498+05:00" endTime="2026-12-23T15:40:42.7711250+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6e22122f-cc17-4f0a-b2fd-3dd01bcc566c" />
+    <UnitTestResult executionId="fe2d6c17-5afa-4155-ac0c-b3faadf3db62" testId="125d9726-37e3-bf04-fd22-2ddc2889fe7f" testName="MlpBlock_GateUpDownLora_MatchesUnfusedReference" computerName="KHURRAM-AZIZ" duration="00:00:00.0355190" startTime="2026-12-23T15:40:43.0565345+05:00" endTime="2026-12-23T15:40:43.0920531+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="fe2d6c17-5afa-4155-ac0c-b3faadf3db62" />
+    <UnitTestResult executionId="e4722295-2ca6-4ae3-a3e4-f5902c689bff" testId="aaf4b833-3c50-9a74-638f-ee5594a44107" testName="DecodeOproj_Int8LoraActive_MatchesUnfusedReference" computerName="KHURRAM-AZIZ" duration="00:00:00.0385529" startTime="2026-12-23T15:40:42.7711662+05:00" endTime="2026-12-23T15:40:42.8097181+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e4722295-2ca6-4ae3-a3e4-f5902c689bff" />
+    <UnitTestResult executionId="8211b25e-4082-4052-9e34-cbdeec2f1441" testId="a0f5ee55-fa28-53c0-b802-7b203ca0b076" testName="MlpBlock_DownLoraOnly_MatchesUnfusedReference" computerName="KHURRAM-AZIZ" duration="00:00:00.0353830" startTime="2026-12-23T15:40:43.0211148+05:00" endTime="2026-12-23T15:40:43.0564974+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="8211b25e-4082-4052-9e34-cbdeec2f1441" />
+    <UnitTestResult executionId="7e307219-71a9-40e3-842d-dba1e1fdbd17" testId="c4b49d66-21e9-3593-4647-a01c62746f86" testName="MlpBlock_Bf16DownLoraOnly_MatchesUnfusedReference(False)" computerName="KHURRAM-AZIZ" duration="00:00:00.0666860" startTime="2026-12-23T15:40:42.8523658+05:00" endTime="2026-12-23T15:40:42.9190499+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="7e307219-71a9-40e3-842d-dba1e1fdbd17" />
+    <UnitTestResult executionId="ca70b7b1-47bf-433b-b51f-290ace02d11c" testId="01fda204-257f-138c-abf7-5020c14ead40" testName="DecodeOproj_LoraActive_MatchesUnfusedReference" computerName="KHURRAM-AZIZ" duration="00:00:00.0425080" startTime="2026-12-23T15:40:42.8097766+05:00" endTime="2026-12-23T15:40:42.8522843+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ca70b7b1-47bf-433b-b51f-290ace02d11c" />
+    <UnitTestResult executionId="9c85e4a9-8fb0-44c5-b38b-d8213955ad03" testId="ec2ece76-ae61-d95a-bbd0-2b47ca28f948" testName="MlpBlock_Int8DownLoraOnly_MatchesUnfusedReference(True)" computerName="KHURRAM-AZIZ" duration="00:00:00.0400260" startTime="2026-12-23T15:40:43.1334991+05:00" endTime="2026-12-23T15:40:43.1735246+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="9c85e4a9-8fb0-44c5-b38b-d8213955ad03" />
+    <UnitTestResult executionId="a308872a-fd81-49dc-bee2-31602d8e4572" testId="fd5878e5-fa00-a1ca-fc91-5117377a4266" testName="GemmGemvAddLora_Int8_MatchesUnfused_BitForBit" computerName="KHURRAM-AZIZ" duration="00:00:00.0672860" startTime="2026-12-23T15:40:42.4751359+05:00" endTime="2026-12-23T15:40:42.5424214+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a308872a-fd81-49dc-bee2-31602d8e4572" />
+    <UnitTestResult executionId="3ad7b2b5-daaf-4b12-ad67-5c93970c72e1" testId="f2a7f1de-2b8e-13d7-af5e-a37b4eccc5eb" testName="MlpBlock_Bf16DownLoraOnly_MatchesUnfusedReference(True)" computerName="KHURRAM-AZIZ" duration="00:00:00.0328780" startTime="2026-12-23T15:40:42.9191172+05:00" endTime="2026-12-23T15:40:42.9519945+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="3ad7b2b5-daaf-4b12-ad67-5c93970c72e1" />
+    <UnitTestResult executionId="08e6f3ad-a29a-4f8d-bf21-794619238191" testId="c8ee80af-ee5b-b642-da5a-f9b8b99e1a3c" testName="GemmGemvLora_F32_MatchesUnfused_BitForBit" computerName="KHURRAM-AZIZ" duration="00:00:00.0671880" startTime="2026-12-23T15:40:42.6052801+05:00" endTime="2026-12-23T15:40:42.6724665+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="08e6f3ad-a29a-4f8d-bf21-794619238191" />
+    <UnitTestResult executionId="bf15806a-9f3c-4673-a227-be5253972238" testId="485dda43-d9a2-827f-21f3-8de312e4da62" testName="MlpBlock_Int8DownLoraOnly_MatchesUnfusedReference(False)" computerName="KHURRAM-AZIZ" duration="00:00:00.0413260" startTime="2026-12-23T15:40:43.0921278+05:00" endTime="2026-12-23T15:40:43.1334522+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="bf15806a-9f3c-4673-a227-be5253972238" />
+    <UnitTestResult executionId="0a98a194-b3bc-4a6e-9b09-5d23b5513026" testId="3a33e00e-2d75-d203-ac09-8fa321400208" testName="MlpBlock_Bf16GateUpDownLora_MatchesUnfusedReference(False)" computerName="KHURRAM-AZIZ" duration="00:00:00.0331710" startTime="2026-12-23T15:40:42.9521123+05:00" endTime="2026-12-23T15:40:42.9852828+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="0a98a194-b3bc-4a6e-9b09-5d23b5513026" />
+    <UnitTestResult executionId="ae795a40-2d8d-4a79-83ea-646a983a654e" testId="df4e84db-ed11-635f-144c-d0923cd6fa53" testName="GemmGemvLora_Bf16_MatchesUnfused_BitForBit" computerName="KHURRAM-AZIZ" duration="00:00:00.0627720" startTime="2026-12-23T15:40:42.5424614+05:00" endTime="2026-12-23T15:40:42.6052322+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ae795a40-2d8d-4a79-83ea-646a983a654e" />
+    <UnitTestResult executionId="a5d42181-5325-4881-9d4e-d7c46a4c6527" testId="cc721884-e568-53c9-8f12-b5b07e47460b" testName="GemmGemvAddLora_F32_MatchesUnfused_BitForBit" computerName="KHURRAM-AZIZ" duration="00:00:00.0687890" startTime="2026-12-23T15:40:42.4062579+05:00" endTime="2026-12-23T15:40:42.4750460+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a5d42181-5325-4881-9d4e-d7c46a4c6527" />
+    <UnitTestResult executionId="4c4eb7fa-40c9-43e9-8f1c-5a5bae9315ca" testId="da71b397-0479-42ce-f2ab-96ae9d84b848" testName="MlpBlock_Bf16GateUpDownLora_MatchesUnfusedReference(True)" computerName="KHURRAM-AZIZ" duration="00:00:00.0357300" startTime="2026-12-23T15:40:42.9853194+05:00" endTime="2026-12-23T15:40:43.0210481+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="4c4eb7fa-40c9-43e9-8f1c-5a5bae9315ca" />
+    <UnitTestResult executionId="94cd9ce1-4d42-4c1c-85c3-87649693b9d2" testId="f9a70d82-5c55-0f99-5e94-c362505995e3" testName="GemmGemvAddLora_Bf16_MatchesUnfused_BitForBit" computerName="KHURRAM-AZIZ" duration="00:00:00.2213250" startTime="2026-12-23T15:40:42.1835499+05:00" endTime="2026-12-23T15:40:42.4048200+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="94cd9ce1-4d42-4c1c-85c3-87649693b9d2" />
+    <UnitTestResult executionId="7eda8f75-3090-4e56-a2d1-b789c47b39ce" testId="a1b7f579-ae64-7b09-04e5-9d4ac9fbfe9d" testName="MlpBlock_Int8GateUpDownLora_MatchesUnfusedReference(False)" computerName="KHURRAM-AZIZ" duration="00:00:00.0351990" startTime="2026-12-23T15:40:43.1736129+05:00" endTime="2026-12-23T15:40:43.2088116+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="7eda8f75-3090-4e56-a2d1-b789c47b39ce" />
+    <UnitTestResult executionId="b05c5359-74ae-4dbd-886a-af0e9cf122e1" testId="46cf6d10-a291-8508-2c94-d39bb052a441" testName="QkvRope_LoraActive_MatchesUnfusedReference" computerName="KHURRAM-AZIZ" duration="00:00:00.0371370" startTime="2026-12-23T15:40:43.2422717+05:00" endTime="2026-12-23T15:40:43.2794083+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="b05c5359-74ae-4dbd-886a-af0e9cf122e1" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="DecodeOproj_Bf16LoraActive_MatchesUnfusedReference" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="779509d0-053a-a9e9-3341-acdd461a59af">
+      <Execution id="6e22122f-cc17-4f0a-b2fd-3dd01bcc566c" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLoraDecodeFusionParityTests" name="DecodeOproj_Bf16LoraActive_MatchesUnfusedReference" />
+    </UnitTest>
+    <UnitTest name="MlpBlock_DownLoraOnly_MatchesUnfusedReference" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="a0f5ee55-fa28-53c0-b802-7b203ca0b076">
+      <Execution id="8211b25e-4082-4052-9e34-cbdeec2f1441" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLoraDecodeFusionParityTests" name="MlpBlock_DownLoraOnly_MatchesUnfusedReference" />
+    </UnitTest>
+    <UnitTest name="MlpBlock_GateUpDownLora_MatchesUnfusedReference" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="125d9726-37e3-bf04-fd22-2ddc2889fe7f">
+      <Execution id="fe2d6c17-5afa-4155-ac0c-b3faadf3db62" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLoraDecodeFusionParityTests" name="MlpBlock_GateUpDownLora_MatchesUnfusedReference" />
+    </UnitTest>
+    <UnitTest name="GemmGemvLora_Int8_MatchesUnfused_BitForBit" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="e2b4fe09-a18c-1272-320b-ff84da9c1fb2">
+      <Execution id="c5795159-29a4-4cf3-9bc9-d12e9d7cbeb8" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkGemmGemvLoraTests" name="GemmGemvLora_Int8_MatchesUnfused_BitForBit" />
+    </UnitTest>
+    <UnitTest name="GemmGemvAddLora_F32_MatchesUnfused_BitForBit" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="cc721884-e568-53c9-8f12-b5b07e47460b">
+      <Execution id="a5d42181-5325-4881-9d4e-d7c46a4c6527" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkGemmGemvLoraTests" name="GemmGemvAddLora_F32_MatchesUnfused_BitForBit" />
+    </UnitTest>
+    <UnitTest name="MlpBlock_Bf16DownLoraOnly_MatchesUnfusedReference(True)" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="f2a7f1de-2b8e-13d7-af5e-a37b4eccc5eb">
+      <Execution id="3ad7b2b5-daaf-4b12-ad67-5c93970c72e1" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLoraDecodeFusionParityTests" name="MlpBlock_Bf16DownLoraOnly_MatchesUnfusedReference(True)" />
+    </UnitTest>
+    <UnitTest name="MlpBlock_Int8GateUpDownLora_MatchesUnfusedReference(True)" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="be01b968-ec13-0280-2df3-d1f846ac7d47">
+      <Execution id="9c4a509f-4320-467e-aa47-c8d3fb6d6329" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLoraDecodeFusionParityTests" name="MlpBlock_Int8GateUpDownLora_MatchesUnfusedReference(True)" />
+    </UnitTest>
+    <UnitTest name="MlpBlock_Int8DownLoraOnly_MatchesUnfusedReference(False)" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="485dda43-d9a2-827f-21f3-8de312e4da62">
+      <Execution id="bf15806a-9f3c-4673-a227-be5253972238" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLoraDecodeFusionParityTests" name="MlpBlock_Int8DownLoraOnly_MatchesUnfusedReference(False)" />
+    </UnitTest>
+    <UnitTest name="GemmGemvLora_F32_MatchesUnfused_BitForBit" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="c8ee80af-ee5b-b642-da5a-f9b8b99e1a3c">
+      <Execution id="08e6f3ad-a29a-4f8d-bf21-794619238191" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkGemmGemvLoraTests" name="GemmGemvLora_F32_MatchesUnfused_BitForBit" />
+    </UnitTest>
+    <UnitTest name="DecodeOproj_Int8LoraActive_MatchesUnfusedReference" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="aaf4b833-3c50-9a74-638f-ee5594a44107">
+      <Execution id="e4722295-2ca6-4ae3-a3e4-f5902c689bff" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLoraDecodeFusionParityTests" name="DecodeOproj_Int8LoraActive_MatchesUnfusedReference" />
+    </UnitTest>
+    <UnitTest name="GemmGemvLora_Bf16_MatchesUnfused_BitForBit" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="df4e84db-ed11-635f-144c-d0923cd6fa53">
+      <Execution id="ae795a40-2d8d-4a79-83ea-646a983a654e" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkGemmGemvLoraTests" name="GemmGemvLora_Bf16_MatchesUnfused_BitForBit" />
+    </UnitTest>
+    <UnitTest name="MlpBlock_Bf16GateUpDownLora_MatchesUnfusedReference(False)" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="3a33e00e-2d75-d203-ac09-8fa321400208">
+      <Execution id="0a98a194-b3bc-4a6e-9b09-5d23b5513026" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLoraDecodeFusionParityTests" name="MlpBlock_Bf16GateUpDownLora_MatchesUnfusedReference(False)" />
+    </UnitTest>
+    <UnitTest name="MlpBlock_Bf16GateUpDownLora_MatchesUnfusedReference(True)" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="da71b397-0479-42ce-f2ab-96ae9d84b848">
+      <Execution id="4c4eb7fa-40c9-43e9-8f1c-5a5bae9315ca" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLoraDecodeFusionParityTests" name="MlpBlock_Bf16GateUpDownLora_MatchesUnfusedReference(True)" />
+    </UnitTest>
+    <UnitTest name="MlpBlock_Bf16DownLoraOnly_MatchesUnfusedReference(False)" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="c4b49d66-21e9-3593-4647-a01c62746f86">
+      <Execution id="7e307219-71a9-40e3-842d-dba1e1fdbd17" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLoraDecodeFusionParityTests" name="MlpBlock_Bf16DownLoraOnly_MatchesUnfusedReference(False)" />
+    </UnitTest>
+    <UnitTest name="QkvRope_LoraActive_MatchesUnfusedReference" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="46cf6d10-a291-8508-2c94-d39bb052a441">
+      <Execution id="b05c5359-74ae-4dbd-886a-af0e9cf122e1" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLoraDecodeFusionParityTests" name="QkvRope_LoraActive_MatchesUnfusedReference" />
+    </UnitTest>
+    <UnitTest name="MlpBlock_Int8DownLoraOnly_MatchesUnfusedReference(True)" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="ec2ece76-ae61-d95a-bbd0-2b47ca28f948">
+      <Execution id="9c85e4a9-8fb0-44c5-b38b-d8213955ad03" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLoraDecodeFusionParityTests" name="MlpBlock_Int8DownLoraOnly_MatchesUnfusedReference(True)" />
+    </UnitTest>
+    <UnitTest name="MlpBlock_Int8GateUpDownLora_MatchesUnfusedReference(False)" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="a1b7f579-ae64-7b09-04e5-9d4ac9fbfe9d">
+      <Execution id="7eda8f75-3090-4e56-a2d1-b789c47b39ce" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLoraDecodeFusionParityTests" name="MlpBlock_Int8GateUpDownLora_MatchesUnfusedReference(False)" />
+    </UnitTest>
+    <UnitTest name="GemmGemvAddLora_Bf16_MatchesUnfused_BitForBit" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="f9a70d82-5c55-0f99-5e94-c362505995e3">
+      <Execution id="94cd9ce1-4d42-4c1c-85c3-87649693b9d2" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkGemmGemvLoraTests" name="GemmGemvAddLora_Bf16_MatchesUnfused_BitForBit" />
+    </UnitTest>
+    <UnitTest name="GemmGemvAddLora_Int8_MatchesUnfused_BitForBit" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="fd5878e5-fa00-a1ca-fc91-5117377a4266">
+      <Execution id="a308872a-fd81-49dc-bee2-31602d8e4572" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkGemmGemvLoraTests" name="GemmGemvAddLora_Int8_MatchesUnfused_BitForBit" />
+    </UnitTest>
+    <UnitTest name="DecodeOproj_LoraActive_MatchesUnfusedReference" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="01fda204-257f-138c-abf7-5020c14ead40">
+      <Execution id="ca70b7b1-47bf-433b-b51f-290ace02d11c" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLoraDecodeFusionParityTests" name="DecodeOproj_LoraActive_MatchesUnfusedReference" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="e2b4fe09-a18c-1272-320b-ff84da9c1fb2" executionId="c5795159-29a4-4cf3-9bc9-d12e9d7cbeb8" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="be01b968-ec13-0280-2df3-d1f846ac7d47" executionId="9c4a509f-4320-467e-aa47-c8d3fb6d6329" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="779509d0-053a-a9e9-3341-acdd461a59af" executionId="6e22122f-cc17-4f0a-b2fd-3dd01bcc566c" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="125d9726-37e3-bf04-fd22-2ddc2889fe7f" executionId="fe2d6c17-5afa-4155-ac0c-b3faadf3db62" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="aaf4b833-3c50-9a74-638f-ee5594a44107" executionId="e4722295-2ca6-4ae3-a3e4-f5902c689bff" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="a0f5ee55-fa28-53c0-b802-7b203ca0b076" executionId="8211b25e-4082-4052-9e34-cbdeec2f1441" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c4b49d66-21e9-3593-4647-a01c62746f86" executionId="7e307219-71a9-40e3-842d-dba1e1fdbd17" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="01fda204-257f-138c-abf7-5020c14ead40" executionId="ca70b7b1-47bf-433b-b51f-290ace02d11c" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="ec2ece76-ae61-d95a-bbd0-2b47ca28f948" executionId="9c85e4a9-8fb0-44c5-b38b-d8213955ad03" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="fd5878e5-fa00-a1ca-fc91-5117377a4266" executionId="a308872a-fd81-49dc-bee2-31602d8e4572" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f2a7f1de-2b8e-13d7-af5e-a37b4eccc5eb" executionId="3ad7b2b5-daaf-4b12-ad67-5c93970c72e1" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c8ee80af-ee5b-b642-da5a-f9b8b99e1a3c" executionId="08e6f3ad-a29a-4f8d-bf21-794619238191" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="485dda43-d9a2-827f-21f3-8de312e4da62" executionId="bf15806a-9f3c-4673-a227-be5253972238" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="3a33e00e-2d75-d203-ac09-8fa321400208" executionId="0a98a194-b3bc-4a6e-9b09-5d23b5513026" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="df4e84db-ed11-635f-144c-d0923cd6fa53" executionId="ae795a40-2d8d-4a79-83ea-646a983a654e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="cc721884-e568-53c9-8f12-b5b07e47460b" executionId="a5d42181-5325-4881-9d4e-d7c46a4c6527" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="da71b397-0479-42ce-f2ab-96ae9d84b848" executionId="4c4eb7fa-40c9-43e9-8f1c-5a5bae9315ca" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f9a70d82-5c55-0f99-5e94-c362505995e3" executionId="94cd9ce1-4d42-4c1c-85c3-87649693b9d2" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="a1b7f579-ae64-7b09-04e5-9d4ac9fbfe9d" executionId="7eda8f75-3090-4e56-a2d1-b789c47b39ce" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="46cf6d10-a291-8508-2c94-d39bb052a441" executionId="b05c5359-74ae-4dbd-886a-af0e9cf122e1" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="20" executed="20" passed="20" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+  </ResultSummary>
+</TestRun>

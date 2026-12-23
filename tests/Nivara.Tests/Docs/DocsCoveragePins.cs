@@ -21,8 +21,9 @@ internal static class DocsCoveragePins
     /// Documents in scope: the <c>*.md</c> files at the repository root plus the reader-facing
     /// documents under <c>docs/</c>.
     /// 63 - 5 (docs/STREAMING-PROPOSAL.md removed; pin reconciled to current scanned scope).
+    /// 58 + 1 (docs/research/CLBLAST.md added by PR 2019; pin reconciled to scanned scope).
     /// </summary>
-    internal const int ExpectedDocumentCount = 58;
+    internal const int ExpectedDocumentCount = 59;
 
     /// <summary>
     /// Source citations discovered across the narrowed markdown scope, in both forms: the
@@ -38,7 +39,8 @@ internal static class DocsCoveragePins
     /// 815 + 1 (MicroGpt README points to NivaraGpt README for Silk GPT path, #1995).
     /// 816 + 1 (DECISION-MODELS.md points to SPACEOPS.md for SpaceOpsDecisionClient, #2000).
     /// 817 + 9 (SILK-PARITY.md + SILK-PARITY-EVIDENCE.md training parity contract/manifest doc refs, #1863).
+    /// 826 + 1 (docs/research/CLBLAST.md added by PR 2019; pin reconciled to scanned scope).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 826;
+    internal const int ExpectedDocumentReferenceCount = 827;
 }
 

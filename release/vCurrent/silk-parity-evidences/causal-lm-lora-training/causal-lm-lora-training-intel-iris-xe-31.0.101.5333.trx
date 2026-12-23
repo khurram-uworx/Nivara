@@ -1,0 +1,175 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="449c6a8c-5079-4244-8488-f68dd0fe250e" name="khurram.aziz@KHURRAM-AZIZ 2026-12-23 15:39:53" runUser="KHURRAM-AZIZ\khurram.aziz" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-23T15:39:53.0507223+05:00" queuing="2026-12-23T15:39:53.0507228+05:00" start="2026-12-23T15:39:51.0263634+05:00" finish="2026-12-23T15:40:00.4521734+05:00" />
+  <TestSettings name="default" id="1cf6900f-7a65-4383-872c-e612fe00670e">
+    <Deployment runDeploymentRoot="khurram.aziz_KHURRAM-AZIZ_2026-12-23_15_39_53" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="a04c38f5-b0da-4ca9-ae29-53f93b5580aa" testId="fd5878e5-fa00-a1ca-fc91-5117377a4266" testName="GemmGemvAddLora_Int8_MatchesUnfused_BitForBit" computerName="KHURRAM-AZIZ" duration="00:00:00.0603930" startTime="2026-12-23T15:39:52.4100646+05:00" endTime="2026-12-23T15:39:52.4704565+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a04c38f5-b0da-4ca9-ae29-53f93b5580aa" />
+    <UnitTestResult executionId="fc99d346-8db4-4dcc-8e4c-c5ab97a7b0d4" testId="5c121b99-93af-3401-8056-a6f945b0b0b5" testName="ForwardAndBackward_SmallChunkVocab_MatchesCpu" computerName="KHURRAM-AZIZ" duration="00:00:01.0584690" startTime="2026-12-23T15:39:57.5113418+05:00" endTime="2026-12-23T15:39:58.5698095+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="fc99d346-8db4-4dcc-8e4c-c5ab97a7b0d4" />
+    <UnitTestResult executionId="c688afa6-2834-4f3d-969c-91c2b4b0cfad" testId="f9a70d82-5c55-0f99-5e94-c362505995e3" testName="GemmGemvAddLora_Bf16_MatchesUnfused_BitForBit" computerName="KHURRAM-AZIZ" duration="00:00:00.2467730" startTime="2026-12-23T15:39:52.0878915+05:00" endTime="2026-12-23T15:39:52.3346010+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="c688afa6-2834-4f3d-969c-91c2b4b0cfad" />
+    <UnitTestResult executionId="9e141849-8236-4d79-a436-7c1c700078ab" testId="c8ee80af-ee5b-b642-da5a-f9b8b99e1a3c" testName="GemmGemvLora_F32_MatchesUnfused_BitForBit" computerName="KHURRAM-AZIZ" duration="00:00:00.0799700" startTime="2026-12-23T15:39:52.5378765+05:00" endTime="2026-12-23T15:39:52.6178454+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="9e141849-8236-4d79-a436-7c1c700078ab" />
+    <UnitTestResult executionId="5245dc4e-a09b-43cf-b382-d7b743afaac6" testId="ae9f9206-d0bc-e37d-5e29-6e9288d82c5a" testName="EvaluatePromptMaskedCrossEntropyLoss_MatchesBackwardPath_AndLeavesLoraGradsZero" computerName="KHURRAM-AZIZ" duration="00:00:00.5637890" startTime="2026-12-23T15:39:56.5035180+05:00" endTime="2026-12-23T15:39:57.0673059+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="5245dc4e-a09b-43cf-b382-d7b743afaac6" />
+    <UnitTestResult executionId="06917199-4868-4e30-a526-978aba9ed463" testId="cc721884-e568-53c9-8f12-b5b07e47460b" testName="GemmGemvAddLora_F32_MatchesUnfused_BitForBit" computerName="KHURRAM-AZIZ" duration="00:00:00.0735510" startTime="2026-12-23T15:39:52.3364495+05:00" endTime="2026-12-23T15:39:52.4100008+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="06917199-4868-4e30-a526-978aba9ed463" />
+    <UnitTestResult executionId="d4f94861-9a70-4c11-b3a3-6fa953f11b90" testId="a156f0a3-1436-61f3-0635-e11d9bfb5626" testName="AdapterBundle_LoadsIntoCpuModel_PreservesWeights" computerName="KHURRAM-AZIZ" duration="00:00:00.6414970" startTime="2026-12-23T15:39:52.6796871+05:00" endTime="2026-12-23T15:39:53.3211824+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d4f94861-9a70-4c11-b3a3-6fa953f11b90" />
+    <UnitTestResult executionId="e6d59073-e7d3-4552-a7f1-9375286bc396" testId="24393beb-9dc7-e516-6ed1-8d39791227cf" testName="AdapterBundle_RoundTrip_PreservesWeights" computerName="KHURRAM-AZIZ" duration="00:00:00.6143120" startTime="2026-12-23T15:39:53.3212859+05:00" endTime="2026-12-23T15:39:53.9355979+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e6d59073-e7d3-4552-a7f1-9375286bc396" />
+    <UnitTestResult executionId="67927509-80e3-4a42-96b4-c98c8f14a831" testId="df4e84db-ed11-635f-144c-d0923cd6fa53" testName="GemmGemvLora_Bf16_MatchesUnfused_BitForBit" computerName="KHURRAM-AZIZ" duration="00:00:00.0673400" startTime="2026-12-23T15:39:52.4704971+05:00" endTime="2026-12-23T15:39:52.5378361+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="67927509-80e3-4a42-96b4-c98c8f14a831" />
+    <UnitTestResult executionId="81f8eb47-f45c-48a4-b714-380985e83222" testId="ee6fb078-bee1-75a7-83a2-90e886ecf282" testName="Forward_SyntheticWeights_LoraQv_MatchesCpu" computerName="KHURRAM-AZIZ" duration="00:00:00.4439230" startTime="2026-12-23T15:39:57.0673768+05:00" endTime="2026-12-23T15:39:57.5112985+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="81f8eb47-f45c-48a4-b714-380985e83222" />
+    <UnitTestResult executionId="1935313d-ab38-40c9-a97b-39bbfc681dbf" testId="e2b4fe09-a18c-1272-320b-ff84da9c1fb2" testName="GemmGemvLora_Int8_MatchesUnfused_BitForBit" computerName="KHURRAM-AZIZ" duration="00:00:00.0594510" startTime="2026-12-23T15:39:52.6178979+05:00" endTime="2026-12-23T15:39:52.6773480+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="1935313d-ab38-40c9-a97b-39bbfc681dbf" />
+    <UnitTestResult executionId="87db0d12-e238-4d52-ab9c-168f1a94fcea" testId="9b60990a-38a3-4bbe-dc16-5f9be3712095" testName="ForwardAndGrads_SmolLMShape_AllTargets_MatchesCpu" computerName="KHURRAM-AZIZ" duration="00:00:00.5135189" startTime="2026-12-23T15:39:58.5698772+05:00" endTime="2026-12-23T15:39:59.0833953+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="87db0d12-e238-4d52-ab9c-168f1a94fcea" />
+    <UnitTestResult executionId="0e19cdd1-7fa0-4f21-94f0-3bd305f61409" testId="34c137f6-18cf-8233-bfd9-b78a0a69a8fc" testName="BackwardPromptMaskedCE_LoraQv_GradsMatchCpu" computerName="KHURRAM-AZIZ" duration="00:00:02.5678100" startTime="2026-12-23T15:39:53.9356530+05:00" endTime="2026-12-23T15:39:56.5034621+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="0e19cdd1-7fa0-4f21-94f0-3bd305f61409" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="AdapterBundle_LoadsIntoCpuModel_PreservesWeights" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="a156f0a3-1436-61f3-0635-e11d9bfb5626">
+      <Execution id="d4f94861-9a70-4c11-b3a3-6fa953f11b90" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLlamaLoRATrainerParityTests" name="AdapterBundle_LoadsIntoCpuModel_PreservesWeights" />
+    </UnitTest>
+    <UnitTest name="GemmGemvLora_F32_MatchesUnfused_BitForBit" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="c8ee80af-ee5b-b642-da5a-f9b8b99e1a3c">
+      <Execution id="9e141849-8236-4d79-a436-7c1c700078ab" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkGemmGemvLoraTests" name="GemmGemvLora_F32_MatchesUnfused_BitForBit" />
+    </UnitTest>
+    <UnitTest name="ForwardAndGrads_SmolLMShape_AllTargets_MatchesCpu" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="9b60990a-38a3-4bbe-dc16-5f9be3712095">
+      <Execution id="87db0d12-e238-4d52-ab9c-168f1a94fcea" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLlamaLoRATrainerParityTests" name="ForwardAndGrads_SmolLMShape_AllTargets_MatchesCpu" />
+    </UnitTest>
+    <UnitTest name="EvaluatePromptMaskedCrossEntropyLoss_MatchesBackwardPath_AndLeavesLoraGradsZero" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="ae9f9206-d0bc-e37d-5e29-6e9288d82c5a">
+      <Execution id="5245dc4e-a09b-43cf-b382-d7b743afaac6" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLlamaLoRATrainerParityTests" name="EvaluatePromptMaskedCrossEntropyLoss_MatchesBackwardPath_AndLeavesLoraGradsZero" />
+    </UnitTest>
+    <UnitTest name="GemmGemvAddLora_Int8_MatchesUnfused_BitForBit" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="fd5878e5-fa00-a1ca-fc91-5117377a4266">
+      <Execution id="a04c38f5-b0da-4ca9-ae29-53f93b5580aa" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkGemmGemvLoraTests" name="GemmGemvAddLora_Int8_MatchesUnfused_BitForBit" />
+    </UnitTest>
+    <UnitTest name="GemmGemvAddLora_F32_MatchesUnfused_BitForBit" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="cc721884-e568-53c9-8f12-b5b07e47460b">
+      <Execution id="06917199-4868-4e30-a526-978aba9ed463" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkGemmGemvLoraTests" name="GemmGemvAddLora_F32_MatchesUnfused_BitForBit" />
+    </UnitTest>
+    <UnitTest name="BackwardPromptMaskedCE_LoraQv_GradsMatchCpu" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="34c137f6-18cf-8233-bfd9-b78a0a69a8fc">
+      <Execution id="0e19cdd1-7fa0-4f21-94f0-3bd305f61409" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLlamaLoRATrainerParityTests" name="BackwardPromptMaskedCE_LoraQv_GradsMatchCpu" />
+    </UnitTest>
+    <UnitTest name="GemmGemvLora_Int8_MatchesUnfused_BitForBit" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="e2b4fe09-a18c-1272-320b-ff84da9c1fb2">
+      <Execution id="1935313d-ab38-40c9-a97b-39bbfc681dbf" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkGemmGemvLoraTests" name="GemmGemvLora_Int8_MatchesUnfused_BitForBit" />
+    </UnitTest>
+    <UnitTest name="Forward_SyntheticWeights_LoraQv_MatchesCpu" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="ee6fb078-bee1-75a7-83a2-90e886ecf282">
+      <Execution id="81f8eb47-f45c-48a4-b714-380985e83222" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLlamaLoRATrainerParityTests" name="Forward_SyntheticWeights_LoraQv_MatchesCpu" />
+    </UnitTest>
+    <UnitTest name="GemmGemvLora_Bf16_MatchesUnfused_BitForBit" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="df4e84db-ed11-635f-144c-d0923cd6fa53">
+      <Execution id="67927509-80e3-4a42-96b4-c98c8f14a831" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkGemmGemvLoraTests" name="GemmGemvLora_Bf16_MatchesUnfused_BitForBit" />
+    </UnitTest>
+    <UnitTest name="ForwardAndBackward_SmallChunkVocab_MatchesCpu" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="5c121b99-93af-3401-8056-a6f945b0b0b5">
+      <Execution id="fc99d346-8db4-4dcc-8e4c-c5ab97a7b0d4" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLlamaLoRATrainerParityTests" name="ForwardAndBackward_SmallChunkVocab_MatchesCpu" />
+    </UnitTest>
+    <UnitTest name="AdapterBundle_RoundTrip_PreservesWeights" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="24393beb-9dc7-e516-6ed1-8d39791227cf">
+      <Execution id="e6d59073-e7d3-4552-a7f1-9375286bc396" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkLlamaLoRATrainerParityTests" name="AdapterBundle_RoundTrip_PreservesWeights" />
+    </UnitTest>
+    <UnitTest name="GemmGemvAddLora_Bf16_MatchesUnfused_BitForBit" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="f9a70d82-5c55-0f99-5e94-c362505995e3">
+      <Execution id="c688afa6-2834-4f3d-969c-91c2b4b0cfad" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkGemmGemvLoraTests" name="GemmGemvAddLora_Bf16_MatchesUnfused_BitForBit" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="fd5878e5-fa00-a1ca-fc91-5117377a4266" executionId="a04c38f5-b0da-4ca9-ae29-53f93b5580aa" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="5c121b99-93af-3401-8056-a6f945b0b0b5" executionId="fc99d346-8db4-4dcc-8e4c-c5ab97a7b0d4" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f9a70d82-5c55-0f99-5e94-c362505995e3" executionId="c688afa6-2834-4f3d-969c-91c2b4b0cfad" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c8ee80af-ee5b-b642-da5a-f9b8b99e1a3c" executionId="9e141849-8236-4d79-a436-7c1c700078ab" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="ae9f9206-d0bc-e37d-5e29-6e9288d82c5a" executionId="5245dc4e-a09b-43cf-b382-d7b743afaac6" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="cc721884-e568-53c9-8f12-b5b07e47460b" executionId="06917199-4868-4e30-a526-978aba9ed463" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="a156f0a3-1436-61f3-0635-e11d9bfb5626" executionId="d4f94861-9a70-4c11-b3a3-6fa953f11b90" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="24393beb-9dc7-e516-6ed1-8d39791227cf" executionId="e6d59073-e7d3-4552-a7f1-9375286bc396" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="df4e84db-ed11-635f-144c-d0923cd6fa53" executionId="67927509-80e3-4a42-96b4-c98c8f14a831" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="ee6fb078-bee1-75a7-83a2-90e886ecf282" executionId="81f8eb47-f45c-48a4-b714-380985e83222" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e2b4fe09-a18c-1272-320b-ff84da9c1fb2" executionId="1935313d-ab38-40c9-a97b-39bbfc681dbf" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="9b60990a-38a3-4bbe-dc16-5f9be3712095" executionId="87db0d12-e238-4d52-ab9c-168f1a94fcea" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="34c137f6-18cf-8233-bfd9-b78a0a69a8fc" executionId="0e19cdd1-7fa0-4f21-94f0-3bd305f61409" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="13" executed="13" passed="13" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>Fatal error.&#xD;
+0xC0000005&#xD;
+   at Silk.NET.OpenCL.CL.Finish(IntPtr)&#xD;
+   at Nivara.Silk.SilkRuntime.Dispose()&#xD;
+   at Nivara.Tests.Gpu.SilkLlamaLoRATrainerParityTests.ForwardAndTrainStep_SyntheticWeights_Int8Quantized_LossFinite()&#xD;
+   at System.RuntimeMethodHandle.InvokeMethod(System.Runtime.CompilerServices.ObjectHandleOnStack, Void**, System.Runtime.CompilerServices.ObjectHandleOnStack, BOOL, System.Runtime.CompilerServices.ObjectHandleOnStack)&#xD;
+   at System.RuntimeMethodHandle.InvokeMethod(System.Runtime.CompilerServices.ObjectHandleOnStack, Void**, System.Runtime.CompilerServices.ObjectHandleOnStack, BOOL, System.Runtime.CompilerServices.ObjectHandleOnStack)&#xD;
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(System.Object, IntPtr*)&#xD;
+   at System.Reflection.RuntimeMethodInfo.Invoke(System.Object, System.Reflection.BindingFlags, System.Reflection.Binder, System.Object[], System.Globalization.CultureInfo)&#xD;
+   at System.Reflection.MethodBase.Invoke(System.Object, System.Object[])&#xD;
+   at NUnit.Framework.Internal.Reflect.InvokeMethod(System.Reflection.MethodInfo, System.Object, System.Object[])&#xD;
+   at NUnit.Framework.Internal.MethodWrapper.Invoke(System.Object, System.Object[])&#xD;
+   at NUnit.Framework.Internal.Commands.TestMethodCommand.InvokeTestMethod(NUnit.Framework.Internal.TestExecutionContext, Boolean)&#xD;
+   at NUnit.Framework.Internal.Commands.TestMethodCommand.RunTestMethod(NUnit.Framework.Internal.TestExecutionContext)&#xD;
+   at NUnit.Framework.Internal.Commands.TestMethodCommand.Execute(NUnit.Framework.Internal.TestExecutionContext)&#xD;
+   at NUnit.Framework.Internal.Execution.SimpleWorkItem+&lt;&gt;c__DisplayClass3_0.&lt;PerformWork&gt;b__0()&#xD;
+   at NUnit.Framework.Internal.ContextUtils+&lt;&gt;c__DisplayClass1_0`1[[System.__Canon, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]].&lt;DoIsolated&gt;b__0(System.Object)&#xD;
+   at NUnit.Framework.Internal.ContextUtils+&lt;&gt;c__DisplayClass2_0.&lt;DoIsolated&gt;b__0(System.Object)&#xD;
+   at System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, System.Object)&#xD;
+   at NUnit.Framework.Internal.ContextUtils.DoIsolated(System.Threading.ContextCallback, System.Object)&#xD;
+   at NUnit.Framework.Internal.ContextUtils.DoIsolated[[System.__Canon, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]](System.Func`1&lt;System.__Canon&gt;)&#xD;
+   at NUnit.Framework.Internal.Execution.SimpleWorkItem.PerformWork()&#xD;
+   at NUnit.Framework.Internal.Execution.WorkItem.RunOnCurrentThread()&#xD;
+   at NUnit.Framework.Internal.Execution.WorkItem.Execute()&#xD;
+   at NUnit.Framework.Internal.Execution.ParallelWorkItemDispatcher.Dispatch(NUnit.Framework.Internal.Execution.WorkItem, NUnit.Framework.Internal.Execution.ParallelExecutionStrategy)&#xD;
+   at NUnit.Framework.Internal.Execution.ParallelWorkItemDispatcher.Dispatch(NUnit.Framework.Internal.Execution.WorkItem)&#xD;
+   at NUnit.Framework.Internal.Execution.CompositeWorkItem.RunChildren()&#xD;
+   at NUnit.Framework.Internal.Execution.CompositeWorkItem.PerformWork()&#xD;
+   at NUnit.Framework.Internal.Execution.WorkItem.RunOnCurrentThread()&#xD;
+   at NUnit.Framework.Internal.Execution.WorkItem.Execute()&#xD;
+   at NUnit.Framework.Internal.Execution.TestWorker.TestWorkerThreadProc()&#xD;
+   at System.Threading.Thread+StartHelper.Callback(System.Object)&#xD;
+   at System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, System.Object)&#xD;
+   at System.Threading.Thread.StartCallback(System.Threading.Thread*)&#xD;
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="KHURRAM-AZIZ" outcome="Error" timestamp="2026-12-23T15:40:00.4306244+05:00">
+        <Text>The active test run was aborted. Reason: Test host process crashed : Process path: E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\testhost.exe&#xD;
+Fatal error.&#xD;
+0xC0000005&#xD;
+   at Silk.NET.OpenCL.CL.Finish(IntPtr)&#xD;
+   at Nivara.Silk.SilkRuntime.Dispose()&#xD;
+   at Nivara.Tests.Gpu.SilkLlamaLoRATrainerParityTests.ForwardAndTrainStep_SyntheticWeights_Int8Quantized_LossFinite()&#xD;
+   at System.RuntimeMethodHandle.InvokeMethod(System.Runtime.CompilerServices.ObjectHandleOnStack, Void**, System.Runtime.CompilerServices.ObjectHandleOnStack, BOOL, System.Runtime.CompilerServices.ObjectHandleOnStack)&#xD;
+   at System.RuntimeMethodHandle.InvokeMethod(System.Runtime.CompilerServices.ObjectHandleOnStack, Void**, System.Runtime.CompilerServices.ObjectHandleOnStack, BOOL, System.Runtime.CompilerServices.ObjectHandleOnStack)&#xD;
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(System.Object, IntPtr*)&#xD;
+   at System.Reflection.RuntimeMethodInfo.Invoke(System.Object, System.Reflection.BindingFlags, System.Reflection.Binder, System.Object[], System.Globalization.CultureInfo)&#xD;
+   at System.Reflection.MethodBase.Invoke(System.Object, System.Object[])&#xD;
+   at NUnit.Framework.Internal.Reflect.InvokeMethod(System.Reflection.MethodInfo, System.Object, System.Object[])&#xD;
+   at NUnit.Framework.Internal.MethodWrapper.Invoke(System.Object, System.Object[])&#xD;
+   at NUnit.Framework.Internal.Commands.TestMethodCommand.InvokeTestMethod(NUnit.Framework.Internal.TestExecutionContext, Boolean)&#xD;
+   at NUnit.Framework.Internal.Commands.TestMethodCommand.RunTestMethod(NUnit.Framework.Internal.TestExecutionContext)&#xD;
+   at NUnit.Framework.Internal.Commands.TestMethodCommand.Execute(NUnit.Framework.Internal.TestExecutionContext)&#xD;
+   at NUnit.Framework.Internal.Execution.SimpleWorkItem+&lt;&gt;c__DisplayClass3_0.&lt;PerformWork&gt;b__0()&#xD;
+   at NUnit.Framework.Internal.ContextUtils+&lt;&gt;c__DisplayClass1_0`1[[System.__Canon, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]].&lt;DoIsolated&gt;b__0(System.Object)&#xD;
+   at NUnit.Framework.Internal.ContextUtils+&lt;&gt;c__DisplayClass2_0.&lt;DoIsolated&gt;b__0(System.Object)&#xD;
+   at System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, System.Object)&#xD;
+   at NUnit.Framework.Internal.ContextUtils.DoIsolated(System.Threading.ContextCallback, System.Object)&#xD;
+   at NUnit.Framework.Internal.ContextUtils.DoIsolated[[System.__Canon, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]](System.Func`1&lt;System.__Canon&gt;)&#xD;
+   at NUnit.Framework.Internal.Execution.SimpleWorkItem.PerformWork()&#xD;
+   at NUnit.Framework.Internal.Execution.WorkItem.RunOnCurrentThread()&#xD;
+   at NUnit.Framework.Internal.Execution.WorkItem.Execute()&#xD;
+   at NUnit.Framework.Internal.Execution.ParallelWorkItemDispatcher.Dispatch(NUnit.Framework.Internal.Execution.WorkItem, NUnit.Framework.Internal.Execution.ParallelExecutionStrategy)&#xD;
+   at NUnit.Framework.Internal.Execution.ParallelWorkItemDispatcher.Dispatch(NUnit.Framework.Internal.Execution.WorkItem)&#xD;
+   at NUnit.Framework.Internal.Execution.CompositeWorkItem.RunChildren()&#xD;
+   at NUnit.Framework.Internal.Execution.CompositeWorkItem.PerformWork()&#xD;
+   at NUnit.Framework.Internal.Execution.WorkItem.RunOnCurrentThread()&#xD;
+   at NUnit.Framework.Internal.Execution.WorkItem.Execute()&#xD;
+   at NUnit.Framework.Internal.Execution.TestWorker.TestWorkerThreadProc()&#xD;
+   at System.Threading.Thread+StartHelper.Callback(System.Object)&#xD;
+   at System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, System.Object)&#xD;
+   at System.Threading.Thread.StartCallback(System.Threading.Thread*)&#xD;
+</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>
