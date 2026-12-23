@@ -3,6 +3,7 @@
 ## GitHub issues log
 
 - [ ] #2024 — SilkRuntime.Dispose native AV (`CL.Finish`) on Intel Iris Xe 31.0.101.5333 during GPU tests (this plan)
+- [ ] #2026 — Verify Arc 140T drain workaround on modern drivers; evaluate env-gated/driver-sniffing guard (created during #2024 investigation)
 
 ## Problem
 
@@ -34,22 +35,17 @@ Because the #2024 failure is a native AV, managed `try/catch` cannot catch it.
 
 ## Proposed changes
 
-### Decision (needs human confirmation before implementation)
+### Decision (human confirmed)
 
-Preferred fix: replace `cl.Finish(queue)` in `Dispose()` with a best-effort `cl.Flush(queue)`.
+Initial preference was Flush-only. Testing on the actual #2024 machine (Intel Iris Xe 31.0.101.5333) showed:
 
-Rationale:
-- Directly addresses #1150's stated root cause ("never flushed") by flushing the queue before release.
-- Avoids `clFinish`, which AVs natively on Iris Xe 31.0.101.5333 (#2024) and is stronger than required for the release-safety goal.
-- `clFlush` is non-blocking and should not deadlock; return status should be ignored in Dispose (best-effort drain/flush; release still attempted).
+- `clFinish` in Dispose: native AV (`CL.Finish`) — #2024.
+- `clFlush` in Dispose: native AV (`CL.Flush`) on the same machine.
+- No explicit drain (rely on implicit flush): native AV (`CL.ReleaseCommandQueue`) on the same machine, matching #1150 symptom.
 
-Risk / assumption (must be called out):
-- Assumes #1150's Arc 140T driver required "flushed" (Flush sufficient), not "completed" (Finish required). This cannot be verified in this environment. If Arc required Finish specifically, this regresses #1150.
-- Native AV cannot be caught by managed try/catch, so keeping Finish is not safe on the affected Iris Xe driver.
+Conclusion: no drain choice is safe on Intel Iris Xe 31.0.101.5333; the driver/stack is broken for this dispose path. The safe default for working drivers remains `clFinish` (preserves #1150). Native AVs are not catchable by managed try/catch.
 
-Alternative considered (if human prefers): env-gated drain mode (`NIVARA_SILK_DISPOSE_DRAIN=flush|finish|none`, default `flush`) to preserve an escape hatch. This adds a small API-surface-adjacent behavior knob (env var) but reduces regression risk.
-
-**Ask human:** accept `Flush`-only default in Dispose (preferred, minimal), or add env-gated drain mode?
+**Selected option (A):** keep `clFinish` as best-effort drain in Dispose, wrap in try/catch for managed-exception best-effort, and update the comment to document #1150/#2024 and the 31.0.101.5333 limitation (driver update needed). Open follow-up issue #2026 for Arc 140T verification / possible env-gated or driver-sniffing guard.
 
 ### Code changes (after decision)
 
