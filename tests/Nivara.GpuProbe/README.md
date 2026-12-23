@@ -812,3 +812,4 @@ Standalone probe (no `Nivara.Silk`, no `Silk.NET.OpenCL` types): raw P/Invoke to
 - **DLL:** expects `lib/clblast.dll` (repo root, gitignored) — same convention as `lib/libopenblas.dll`. Official Windows x64 asset: `CLBlast-1.7.0-windows-x64.7z` from https://github.com/CNugteren/CLBlast/releases/tag/1.7.0.
 - **No silent fallback:** missing DLL / no OpenCL GPU => clear UNAVAILABLE message and non-zero exit (2).
 - **Memory-model note:** CLBlast is a device-buffer API (`cl_mem` + `cl_command_queue`), not the host-span `IGemmProvider`/`IGemvProvider` seam used by OpenBLAS. This probe validates CLBlast P/Invoke + correctness/perf; a real product integration would need a separate device-buffer seam.
+- **Research record:** `docs/research/CLBLAST.md` (what was learned, measured numbers, integration implication).
