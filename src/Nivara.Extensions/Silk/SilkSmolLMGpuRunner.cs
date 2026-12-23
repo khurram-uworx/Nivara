@@ -293,7 +293,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             SilkLauncher.CausalGqaAttention(runtime, q.Handle, k.Handle, v.Handle, context.Handle, seqLen, numHeads, numKvHeads, headDim, scale);
 
             // O proj + residual
-            GemmWithLora(context.Handle, w.WoPrefill, w.WoScale, (int)((qDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.OLora, projected.Handle, seqLen, qDim, hiddenDim);
+            GemmWithLora(context.Handle, w.WoMatmulPrefill, w.WoScale, (int)((qDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.OLora, projected.Handle, seqLen, qDim, hiddenDim);
             SilkLauncher.RmsNormResidual(runtime, x.Handle, projected.Handle, w.PostNormW, x.Handle, normed.Handle, seqLen, hiddenDim, eps);
             // post norm (fused residual add + RMSNorm)
 
@@ -304,8 +304,8 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             }
             else
             {
-                GemmWithLora(normed.Handle, w.WgatePrefill, w.WgateScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.GateLora, gate.Handle, seqLen, hiddenDim, intermediateDim);
-                GemmWithLora(normed.Handle, w.WupPrefill, w.WupScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.UpLora, up.Handle, seqLen, hiddenDim, intermediateDim);
+                GemmWithLora(normed.Handle, w.WgateMatmulPrefill, w.WgateScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.GateLora, gate.Handle, seqLen, hiddenDim, intermediateDim);
+                GemmWithLora(normed.Handle, w.WupMatmulPrefill, w.WupScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.UpLora, up.Handle, seqLen, hiddenDim, intermediateDim);
                 SilkLauncher.SwiGlu(runtime, gate.Handle, up.Handle, mlp.Handle, seqLen, intermediateDim);
             }
 
@@ -316,7 +316,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             }
             else
             {
-                GemmWithLora(mlp.Handle, w.WdownPrefill, w.WdownScale, (int)((intermediateDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.DownLora, projected.Handle, seqLen, intermediateDim, hiddenDim);
+                GemmWithLora(mlp.Handle, w.WdownMatmulPrefill, w.WdownScale, (int)((intermediateDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.DownLora, projected.Handle, seqLen, intermediateDim, hiddenDim);
                 SilkLauncher.Add(runtime, x.Handle, projected.Handle, x.Handle, seqLen * hiddenDim);
             }
         }
@@ -401,7 +401,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
 
             SilkLauncher.CausalGqaAttention(runtime, q.Handle, k.Handle, v.Handle, context.Handle, seqLen, numHeads, numKvHeads, headDim, scale);
 
-            GemmWithLora(context.Handle, w.WoPrefill, w.WoScale, (int)((qDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.OLora, projected.Handle, seqLen, qDim, hiddenDim);
+            GemmWithLora(context.Handle, w.WoMatmulPrefill, w.WoScale, (int)((qDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.OLora, projected.Handle, seqLen, qDim, hiddenDim);
             SilkLauncher.RmsNormResidual(runtime, x.Handle, projected.Handle, w.PostNormW, x.Handle, normed.Handle, seqLen, hiddenDim, eps);
 
             // gate/up + swiglu
@@ -411,8 +411,8 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             }
             else
             {
-                GemmWithLora(normed.Handle, w.WgatePrefill, w.WgateScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.GateLora, gate.Handle, seqLen, hiddenDim, intermediateDim);
-                GemmWithLora(normed.Handle, w.WupPrefill, w.WupScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.UpLora, up.Handle, seqLen, hiddenDim, intermediateDim);
+                GemmWithLora(normed.Handle, w.WgateMatmulPrefill, w.WgateScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.GateLora, gate.Handle, seqLen, hiddenDim, intermediateDim);
+                GemmWithLora(normed.Handle, w.WupMatmulPrefill, w.WupScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.UpLora, up.Handle, seqLen, hiddenDim, intermediateDim);
                 SilkLauncher.SwiGlu(runtime, gate.Handle, up.Handle, mlp.Handle, seqLen, intermediateDim);
             }
 
@@ -422,7 +422,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             }
             else
             {
-                GemmWithLora(mlp.Handle, w.WdownPrefill, w.WdownScale, (int)((intermediateDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.DownLora, projected.Handle, seqLen, intermediateDim, hiddenDim);
+                GemmWithLora(mlp.Handle, w.WdownMatmulPrefill, w.WdownScale, (int)((intermediateDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.DownLora, projected.Handle, seqLen, intermediateDim, hiddenDim);
                 SilkLauncher.Add(runtime, x.Handle, projected.Handle, x.Handle, seqLen * hiddenDim);
             }
         }
@@ -475,7 +475,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
 
             SilkLauncher.CausalGqaAttention(runtime, q.Handle, k.Handle, v.Handle, context.Handle, seqLen, numHeads, numKvHeads, headDim, scale);
 
-            GemmWithLora(context.Handle, w.WoPrefill, w.WoScale, (int)((qDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.OLora, projected.Handle, seqLen, qDim, hiddenDim);
+            GemmWithLora(context.Handle, w.WoMatmulPrefill, w.WoScale, (int)((qDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.OLora, projected.Handle, seqLen, qDim, hiddenDim);
             SilkLauncher.RmsNormResidual(runtime, x.Handle, projected.Handle, w.PostNormW, x.Handle, normed.Handle, seqLen, hiddenDim, eps);
 
             // gate/up + swiglu
@@ -485,8 +485,8 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             }
             else
             {
-                GemmWithLora(normed.Handle, w.WgatePrefill, w.WgateScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.GateLora, gate.Handle, seqLen, hiddenDim, intermediateDim);
-                GemmWithLora(normed.Handle, w.WupPrefill, w.WupScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.UpLora, up.Handle, seqLen, hiddenDim, intermediateDim);
+                GemmWithLora(normed.Handle, w.WgateMatmulPrefill, w.WgateScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.GateLora, gate.Handle, seqLen, hiddenDim, intermediateDim);
+                GemmWithLora(normed.Handle, w.WupMatmulPrefill, w.WupScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.UpLora, up.Handle, seqLen, hiddenDim, intermediateDim);
                 SilkLauncher.SwiGlu(runtime, gate.Handle, up.Handle, mlp.Handle, seqLen, intermediateDim);
             }
 
@@ -496,7 +496,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             }
             else
             {
-                GemmWithLora(mlp.Handle, w.WdownPrefill, w.WdownScale, (int)((intermediateDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.DownLora, projected.Handle, seqLen, intermediateDim, hiddenDim);
+                GemmWithLora(mlp.Handle, w.WdownMatmulPrefill, w.WdownScale, (int)((intermediateDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.DownLora, projected.Handle, seqLen, intermediateDim, hiddenDim);
                 SilkLauncher.Add(runtime, x.Handle, projected.Handle, x.Handle, seqLen * hiddenDim);
             }
         }
@@ -804,7 +804,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
 
             SilkLauncher.CausalGqaAttention(runtime, q.Handle, k.Handle, v.Handle, context.Handle, seqLen, numHeads, numKvHeads, headDim, scale);
 
-            GemmWithLora(context.Handle, w.WoPrefill, w.WoScale, (int)((qDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.OLora, projected.Handle, seqLen, qDim, hiddenDim);
+            GemmWithLora(context.Handle, w.WoMatmulPrefill, w.WoScale, (int)((qDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.OLora, projected.Handle, seqLen, qDim, hiddenDim);
             SilkLauncher.RmsNormResidual(runtime, x.Handle, projected.Handle, w.PostNormW, x.Handle, normed.Handle, seqLen, hiddenDim, eps);
 
             // gate/up + swiglu
@@ -814,8 +814,8 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             }
             else
             {
-                GemmWithLora(normed.Handle, w.WgatePrefill, w.WgateScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.GateLora, gate.Handle, seqLen, hiddenDim, intermediateDim);
-                GemmWithLora(normed.Handle, w.WupPrefill, w.WupScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.UpLora, up.Handle, seqLen, hiddenDim, intermediateDim);
+                GemmWithLora(normed.Handle, w.WgateMatmulPrefill, w.WgateScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.GateLora, gate.Handle, seqLen, hiddenDim, intermediateDim);
+                GemmWithLora(normed.Handle, w.WupMatmulPrefill, w.WupScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.UpLora, up.Handle, seqLen, hiddenDim, intermediateDim);
                 SilkLauncher.SwiGlu(runtime, gate.Handle, up.Handle, mlp.Handle, seqLen, intermediateDim);
             }
 
@@ -825,7 +825,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             }
             else
             {
-                GemmWithLora(mlp.Handle, w.WdownPrefill, w.WdownScale, (int)((intermediateDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.DownLora, projected.Handle, seqLen, intermediateDim, hiddenDim);
+                GemmWithLora(mlp.Handle, w.WdownMatmulPrefill, w.WdownScale, (int)((intermediateDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.DownLora, projected.Handle, seqLen, intermediateDim, hiddenDim);
                 SilkLauncher.Add(runtime, x.Handle, projected.Handle, x.Handle, seqLen * hiddenDim);
             }
         }
@@ -960,19 +960,19 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
 
     void GemmSwiGlu(nint a, nint wGate, nint wUp, nint c, int aRows, int aCols, int bCols)
     {
-        if (bf16Weights) SilkLauncher.GemmSwiGluBf16(runtime, a, wGate, wUp, c, aRows, aCols, bCols);
+        if (bf16Weights && !int8Weights && !int4Weights) SilkLauncher.GemmSwiGluBf16(runtime, a, wGate, wUp, c, aRows, aCols, bCols);
         else SilkLauncher.GemmSwiGlu(runtime, a, wGate, wUp, c, aRows, aCols, bCols);
     }
 
     void GemmAdd(nint a, nint b, nint c, nint residual, int aRows, int aCols, int bCols)
     {
-        if (bf16Weights) SilkLauncher.GemmAddBf16(runtime, a, b, c, residual, aRows, aCols, bCols);
+        if (bf16Weights && !int8Weights && !int4Weights) SilkLauncher.GemmAddBf16(runtime, a, b, c, residual, aRows, aCols, bCols);
         else SilkLauncher.GemmAdd(runtime, a, b, c, residual, aRows, aCols, bCols);
     }
 
     void GemmBias(nint a, nint b, nint c, nint bias, int aRows, int aCols, int bCols)
     {
-        string kernel = bf16Weights ? SilkKernels.GemmBiasBf16 : SilkKernels.GemmBias;
+        string kernel = (bf16Weights && !int8Weights && !int4Weights) ? SilkKernels.GemmBiasBf16 : SilkKernels.GemmBias;
         SilkLauncher.GemmEpilogue(runtime, kernel, a, b, c, bias, aRows, aCols, bCols);
     }
 
@@ -983,7 +983,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         bool noQkLora = w.QLora is null && w.KLora is null;
         if (shapeCanFuseRope && noQkLora)
         {
-            if (bf16Weights)
+            if (bf16Weights && !int8Weights && !int4Weights)
             {
                 SilkLauncher.GemmBiasRopeBf16(runtime, normed, w.WqPrefill, q.Handle, w.QBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, qDim, numHeads, headDim, qkvBias);
                 SilkLauncher.GemmBiasRopeBf16(runtime, normed, w.WkPrefill, k.Handle, w.KBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, kvDim, numKvHeads, headDim, qkvBias);
@@ -1004,7 +1004,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             }
             else
             {
-                GemmWithLora(normed, w.WvPrefill, w.WvScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.VLora, v.Handle, seqLen, hiddenDim, kvDim);
+                GemmWithLora(normed, w.WvMatmulPrefill, w.WvScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.VLora, v.Handle, seqLen, hiddenDim, kvDim);
                 if (qkvBias)
                     SilkLauncher.AddBias(runtime, v.Handle, w.VBias, v.Handle, seqLen, kvDim);
             }
@@ -1022,22 +1022,22 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             }
             else
             {
-                GemmWithLora(normed, w.WvPrefill, w.WvScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.VLora, v.Handle, seqLen, hiddenDim, kvDim);
+                GemmWithLora(normed, w.WvMatmulPrefill, w.WvScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.VLora, v.Handle, seqLen, hiddenDim, kvDim);
                 if (qkvBias)
                     SilkLauncher.AddBias(runtime, v.Handle, w.VBias, v.Handle, seqLen, kvDim);
             }
             return;
         }
 
-        GemmWithLora(normed, w.WqPrefill, w.WqScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.QLora, q.Handle, seqLen, hiddenDim, qDim);
-        GemmWithLora(normed, w.WkPrefill, w.WkScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.KLora, k.Handle, seqLen, hiddenDim, kvDim);
+        GemmWithLora(normed, w.WqMatmulPrefill, w.WqScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.QLora, q.Handle, seqLen, hiddenDim, qDim);
+        GemmWithLora(normed, w.WkMatmulPrefill, w.WkScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.KLora, k.Handle, seqLen, hiddenDim, kvDim);
         if (w.VLora is null && qkvBias)
         {
             GemmBias(normed, w.WvPrefill, v.Handle, w.VBias, seqLen, hiddenDim, kvDim);
         }
         else
         {
-            GemmWithLora(normed, w.WvPrefill, w.WvScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.VLora, v.Handle, seqLen, hiddenDim, kvDim);
+            GemmWithLora(normed, w.WvMatmulPrefill, w.WvScale, (int)((hiddenDim) + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize, w.VLora, v.Handle, seqLen, hiddenDim, kvDim);
             if (qkvBias)
                 SilkLauncher.AddBias(runtime, v.Handle, w.VBias, v.Handle, seqLen, kvDim);
         }
@@ -1051,7 +1051,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
 
         nint wqBase = f16Weights ? w.Wq : w.WqPrefill;
         nint wkBase = f16Weights ? w.Wk : w.WkPrefill;
-        if (bf16Weights)
+        if (bf16Weights && !int8Weights && !int4Weights)
         {
             SilkLauncher.GemmBiasRopeBf16(runtime, normed, wqBase, q.Handle, w.QBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, qDim, numHeads, headDim, qkvBias);
             SilkLauncher.GemmBiasRopeBf16(runtime, normed, wkBase, k.Handle, w.KBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, kvDim, numKvHeads, headDim, qkvBias);
@@ -1492,19 +1492,33 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         /// </summary>
         public nint WgateF32, WupF32, WdownF32;
         /// <summary>Gets wq prefill.</summary>
-        public nint WqPrefill => (Int8 || F16) ? WqF32 : Wq;
+        public nint WqPrefill => (Int8 || Int4 || F16) ? WqF32 : Wq;
         /// <summary>Gets wk prefill.</summary>
-        public nint WkPrefill => (Int8 || F16) ? WkF32 : Wk;
+        public nint WkPrefill => (Int8 || Int4 || F16) ? WkF32 : Wk;
         /// <summary>Gets wv prefill.</summary>
-        public nint WvPrefill => (Int8 || F16) ? WvF32 : Wv;
+        public nint WvPrefill => (Int8 || Int4 || F16) ? WvF32 : Wv;
         /// <summary>Gets wo prefill.</summary>
-        public nint WoPrefill => (Int8 || F16) ? WoF32 : Wo;
+        public nint WoPrefill => (Int8 || Int4 || F16) ? WoF32 : Wo;
         /// <summary>Gets wgate prefill.</summary>
-        public nint WgatePrefill => (Int8 || F16) ? WgateF32 : Wgate;
+        public nint WgatePrefill => (Int8 || Int4 || F16) ? WgateF32 : Wgate;
         /// <summary>Gets wup prefill.</summary>
-        public nint WupPrefill => (Int8 || F16) ? WupF32 : Wup;
+        public nint WupPrefill => (Int8 || Int4 || F16) ? WupF32 : Wup;
         /// <summary>Gets wdown prefill.</summary>
-        public nint WdownPrefill => (Int8 || F16) ? WdownF32 : Wdown;
+        public nint WdownPrefill => (Int8 || Int4 || F16) ? WdownF32 : Wdown;
+        /// <summary>Gets wq matmul prefill.</summary>
+        internal nint WqMatmulPrefill => (F16 && !Int8) ? WqF32 : Wq;
+        /// <summary>Gets wk matmul prefill.</summary>
+        internal nint WkMatmulPrefill => (F16 && !Int8) ? WkF32 : Wk;
+        /// <summary>Gets wv matmul prefill.</summary>
+        internal nint WvMatmulPrefill => (F16 && !Int8) ? WvF32 : Wv;
+        /// <summary>Gets wo matmul prefill.</summary>
+        internal nint WoMatmulPrefill => (F16 && !Int8) ? WoF32 : Wo;
+        /// <summary>Gets wgate matmul prefill.</summary>
+        internal nint WgateMatmulPrefill => (F16 && !Int8) ? WgateF32 : Wgate;
+        /// <summary>Gets wup matmul prefill.</summary>
+        internal nint WupMatmulPrefill => (F16 && !Int8) ? WupF32 : Wup;
+        /// <summary>Gets wdown matmul prefill.</summary>
+        internal nint WdownMatmulPrefill => (F16 && !Int8) ? WdownF32 : Wdown;
         /// <summary>
         /// Executes down lora.
         /// </summary>
