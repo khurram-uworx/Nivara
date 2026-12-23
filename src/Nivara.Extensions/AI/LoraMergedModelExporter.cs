@@ -1,11 +1,7 @@
 using Nivara.AutoDiff.Nn;
 using Nivara.IO;
-using System.Buffers.Binary;
 using System.Globalization;
 using System.Numerics;
-using System.Runtime.InteropServices;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 
 namespace Nivara.AI;
@@ -140,76 +136,11 @@ public static class LoraMergedModelExporter
             ["nivara.adapter.rank"] = manifest.Rank.ToString(CultureInfo.InvariantCulture),
             ["nivara.adapter.alpha"] = manifest.Alpha.ToString("R", CultureInfo.InvariantCulture),
             ["nivara.adapter.targets"] = JsonSerializer.Serialize(targets),
-            ["nivara.adapter.content_sha256"] = ComputeAdapterContentSha256(artifact, targets),
+            ["nivara.adapter.content_sha256"] = LoraAdapterProvenance.ComputeContentSha256(artifact),
         };
         if (!string.IsNullOrWhiteSpace(adapterSourceName))
             metadata["nivara.adapter.source"] = adapterSourceName;
         return metadata;
-    }
-
-    static string ComputeAdapterContentSha256(LoraAdapterArtifact artifact, string[] targets)
-    {
-        var manifest = artifact.Manifest;
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        AppendString(hash, "nivara.lora_adapter.content.v1");
-        AppendString(hash, manifest.Format!);
-        AppendString(hash, manifest.Kind!);
-        AppendInt32(hash, manifest.Version);
-        AppendString(hash, manifest.BaseModelId!);
-        AppendInt32(hash, manifest.Rank);
-        AppendFloat(hash, manifest.Alpha);
-        AppendInt32(hash, targets.Length);
-        foreach (string target in targets)
-            AppendString(hash, target);
-
-        AppendInt32(hash, artifact.Slots.Count);
-        foreach (var slot in artifact.Slots)
-        {
-            AppendInt32(hash, slot.Index);
-            AppendInt32(hash, slot.Layer);
-            AppendString(hash, LoraAdapterIO.NormalizeTargets([slot.Target])[0]);
-            AppendInt32(hash, slot.InFeatures);
-            AppendInt32(hash, slot.OutFeatures);
-            AppendFloats(hash, slot.A);
-            AppendFloats(hash, slot.B);
-        }
-
-        return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
-    }
-
-    static void AppendString(IncrementalHash hash, string value)
-    {
-        var bytes = Encoding.UTF8.GetBytes(value);
-        AppendInt32(hash, bytes.Length);
-        hash.AppendData(bytes);
-    }
-
-    static void AppendInt32(IncrementalHash hash, int value)
-    {
-        Span<byte> buffer = stackalloc byte[4];
-        BinaryPrimitives.WriteInt32LittleEndian(buffer, value);
-        hash.AppendData(buffer);
-    }
-
-    static void AppendFloat(IncrementalHash hash, float value)
-    {
-        Span<byte> buffer = stackalloc byte[4];
-        BinaryPrimitives.WriteInt32LittleEndian(buffer, BitConverter.SingleToInt32Bits(value));
-        hash.AppendData(buffer);
-    }
-
-    static void AppendFloats(IncrementalHash hash, ReadOnlySpan<float> values)
-    {
-        if (values.IsEmpty)
-            return;
-        if (BitConverter.IsLittleEndian)
-        {
-            hash.AppendData(MemoryMarshal.AsBytes(values));
-            return;
-        }
-
-        foreach (float value in values)
-            AppendFloat(hash, value);
     }
 
     static void EnsureSupportedWeightType<TWeight>()

@@ -336,3 +336,6 @@ Nivara.Silk.EmbeddingGemma2EmbeddingTableResidency.DeviceResident = 0 -> Nivara.
 Nivara.Silk.EmbeddingGemma2EmbeddingTableResidency.HostResident = 1 -> Nivara.Silk.EmbeddingGemma2EmbeddingTableResidency
 Nivara.Silk.SilkEmbeddingGemma2Session.EmbeddingResidency.get -> Nivara.Silk.EmbeddingGemma2EmbeddingTableResidency
 static Nivara.Silk.SilkEmbeddingGemma2Session.Open(string! modelDir, int maxSeqLen, string! revision, Nivara.Silk.EmbeddingGemma2EmbeddingTableResidency embeddingResidency) -> Nivara.Silk.SilkEmbeddingGemma2Session!
+Nivara.AI.LoraAdapterProvenance
+static Nivara.AI.LoraAdapterProvenance.ComputeContentSha256(Nivara.AI.LoraAdapterArtifact! artifact) -> string!
+static Nivara.AI.LoraAdapterProvenance.TryVerifyMerged(System.Collections.Generic.IReadOnlyDictionary<string!, string!>! metadata, Nivara.AI.LoraAdapterArtifact! artifact, out string? failureReason) -> bool
