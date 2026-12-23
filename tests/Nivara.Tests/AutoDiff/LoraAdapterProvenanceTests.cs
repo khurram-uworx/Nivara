@@ -81,6 +81,57 @@ public sealed class LoraAdapterProvenanceTests
     }
 
     [Test]
+    public void TryVerifyMerged_MissingRequiredMetadataKeys_ReturnsFalse()
+    {
+        string[] requiredKeys =
+        [
+            "nivara.provenance.kind",
+            "nivara.provenance.version",
+            "nivara.base_model_id",
+            "nivara.adapter.format",
+            "nivara.adapter.kind",
+            "nivara.adapter.version",
+            "nivara.adapter.rank",
+            "nivara.adapter.alpha",
+            "nivara.adapter.targets",
+            "nivara.adapter.content_sha256",
+        ];
+
+        using var ws = new TempWorkspace();
+        var artifact = CreateKnownArtifact(ws.PathOf("known.nva"));
+
+        foreach (string key in requiredKeys)
+        {
+            var metadata = CreateValidMetadata(artifact);
+            metadata.Remove(key);
+
+            bool verified = LoraAdapterProvenance.TryVerifyMerged(metadata, artifact, out var failureReason);
+
+            Assert.That(verified, Is.False, key);
+            Assert.That(failureReason, Does.Contain(key), key);
+        }
+    }
+
+    [Test]
+    public void ComputeContentSha256_KnownArtifactDifferentShape_ReturnsPinnedGoldenVector()
+    {
+        using var ws = new TempWorkspace();
+        var path = ws.PathOf("other.nva");
+        LoraAdapterIO.Save(path, "test/other", rank: 1, alpha: 3f, targets: ["q", "k", "v"],
+        [
+            new LoraAdapterSlotData(0, 0, "q", 2, 3, [0.5f, -0.25f], [0.125f, -0.5f, 0.75f]),
+            new LoraAdapterSlotData(1, 0, "k", 2, 3, [1.0f, 2.0f], [3.0f, 4.0f, 5.0f]),
+            new LoraAdapterSlotData(2, 0, "v", 2, 3, [-1.5f, 0.25f], [0.0f, 1.0f, -2.0f]),
+        ]);
+        var artifact = LoraAdapterIO.Load(path);
+
+        string hash = LoraAdapterProvenance.ComputeContentSha256(artifact);
+
+        Assert.That(hash, Is.EqualTo("d5077dbd51b78e3e484c27ce17948904f7797c764772039710d2eea864e51c6a"));
+        Assert.That(hash, Does.Match("^[0-9a-f]{64}$"));
+    }
+
+    [Test]
     public void TryVerifyMerged_WrongHash_ReturnsFalse()
     {
         using var ws = new TempWorkspace();
