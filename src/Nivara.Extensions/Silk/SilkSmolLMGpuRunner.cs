@@ -960,19 +960,19 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
 
     void GemmSwiGlu(nint a, nint wGate, nint wUp, nint c, int aRows, int aCols, int bCols)
     {
-        if (bf16Weights) SilkLauncher.GemmSwiGluBf16(runtime, a, wGate, wUp, c, aRows, aCols, bCols);
+        if (bf16Weights && !int8Weights && !int4Weights) SilkLauncher.GemmSwiGluBf16(runtime, a, wGate, wUp, c, aRows, aCols, bCols);
         else SilkLauncher.GemmSwiGlu(runtime, a, wGate, wUp, c, aRows, aCols, bCols);
     }
 
     void GemmAdd(nint a, nint b, nint c, nint residual, int aRows, int aCols, int bCols)
     {
-        if (bf16Weights) SilkLauncher.GemmAddBf16(runtime, a, b, c, residual, aRows, aCols, bCols);
+        if (bf16Weights && !int8Weights && !int4Weights) SilkLauncher.GemmAddBf16(runtime, a, b, c, residual, aRows, aCols, bCols);
         else SilkLauncher.GemmAdd(runtime, a, b, c, residual, aRows, aCols, bCols);
     }
 
     void GemmBias(nint a, nint b, nint c, nint bias, int aRows, int aCols, int bCols)
     {
-        string kernel = bf16Weights ? SilkKernels.GemmBiasBf16 : SilkKernels.GemmBias;
+        string kernel = (bf16Weights && !int8Weights && !int4Weights) ? SilkKernels.GemmBiasBf16 : SilkKernels.GemmBias;
         SilkLauncher.GemmEpilogue(runtime, kernel, a, b, c, bias, aRows, aCols, bCols);
     }
 
@@ -983,7 +983,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         bool noQkLora = w.QLora is null && w.KLora is null;
         if (shapeCanFuseRope && noQkLora)
         {
-            if (bf16Weights)
+            if (bf16Weights && !int8Weights && !int4Weights)
             {
                 SilkLauncher.GemmBiasRopeBf16(runtime, normed, w.WqPrefill, q.Handle, w.QBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, qDim, numHeads, headDim, qkvBias);
                 SilkLauncher.GemmBiasRopeBf16(runtime, normed, w.WkPrefill, k.Handle, w.KBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, kvDim, numKvHeads, headDim, qkvBias);
@@ -1051,7 +1051,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
 
         nint wqBase = f16Weights ? w.Wq : w.WqPrefill;
         nint wkBase = f16Weights ? w.Wk : w.WkPrefill;
-        if (bf16Weights)
+        if (bf16Weights && !int8Weights && !int4Weights)
         {
             SilkLauncher.GemmBiasRopeBf16(runtime, normed, wqBase, q.Handle, w.QBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, qDim, numHeads, headDim, qkvBias);
             SilkLauncher.GemmBiasRopeBf16(runtime, normed, wkBase, k.Handle, w.KBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, kvDim, numKvHeads, headDim, qkvBias);
@@ -1492,19 +1492,19 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         /// </summary>
         public nint WgateF32, WupF32, WdownF32;
         /// <summary>Gets wq prefill.</summary>
-        public nint WqPrefill => (Int8 || F16) ? WqF32 : Wq;
+        public nint WqPrefill => (Int8 || Int4 || F16) ? WqF32 : Wq;
         /// <summary>Gets wk prefill.</summary>
-        public nint WkPrefill => (Int8 || F16) ? WkF32 : Wk;
+        public nint WkPrefill => (Int8 || Int4 || F16) ? WkF32 : Wk;
         /// <summary>Gets wv prefill.</summary>
-        public nint WvPrefill => (Int8 || F16) ? WvF32 : Wv;
+        public nint WvPrefill => (Int8 || Int4 || F16) ? WvF32 : Wv;
         /// <summary>Gets wo prefill.</summary>
-        public nint WoPrefill => (Int8 || F16) ? WoF32 : Wo;
+        public nint WoPrefill => (Int8 || Int4 || F16) ? WoF32 : Wo;
         /// <summary>Gets wgate prefill.</summary>
-        public nint WgatePrefill => (Int8 || F16) ? WgateF32 : Wgate;
+        public nint WgatePrefill => (Int8 || Int4 || F16) ? WgateF32 : Wgate;
         /// <summary>Gets wup prefill.</summary>
-        public nint WupPrefill => (Int8 || F16) ? WupF32 : Wup;
+        public nint WupPrefill => (Int8 || Int4 || F16) ? WupF32 : Wup;
         /// <summary>Gets wdown prefill.</summary>
-        public nint WdownPrefill => (Int8 || F16) ? WdownF32 : Wdown;
+        public nint WdownPrefill => (Int8 || Int4 || F16) ? WdownF32 : Wdown;
         /// <summary>Gets wq matmul prefill.</summary>
         internal nint WqMatmulPrefill => (F16 && !Int8) ? WqF32 : Wq;
         /// <summary>Gets wk matmul prefill.</summary>

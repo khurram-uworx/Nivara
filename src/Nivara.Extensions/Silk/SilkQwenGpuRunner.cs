@@ -1369,19 +1369,19 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
     void GemmSwiGlu(nint a, nint wGate, nint wUp, nint c, int aRows, int aCols, int bCols)
     {
-        if (bf16Weights) SilkLauncher.GemmSwiGluBf16(runtime, a, wGate, wUp, c, aRows, aCols, bCols);
+        if (bf16Weights && !int8Weights && !int4Weights) SilkLauncher.GemmSwiGluBf16(runtime, a, wGate, wUp, c, aRows, aCols, bCols);
         else SilkLauncher.GemmSwiGlu(runtime, a, wGate, wUp, c, aRows, aCols, bCols);
     }
 
     void GemmAdd(nint a, nint b, nint c, nint residual, int aRows, int aCols, int bCols)
     {
-        if (bf16Weights) SilkLauncher.GemmAddBf16(runtime, a, b, c, residual, aRows, aCols, bCols);
+        if (bf16Weights && !int8Weights && !int4Weights) SilkLauncher.GemmAddBf16(runtime, a, b, c, residual, aRows, aCols, bCols);
         else SilkLauncher.GemmAdd(runtime, a, b, c, residual, aRows, aCols, bCols);
     }
 
     void GemmBias(nint a, nint b, nint c, nint bias, int aRows, int aCols, int bCols)
     {
-        string kernel = bf16Weights ? SilkKernels.GemmBiasBf16 : SilkKernels.GemmBias;
+        string kernel = (bf16Weights && !int8Weights && !int4Weights) ? SilkKernels.GemmBiasBf16 : SilkKernels.GemmBias;
         SilkLauncher.GemmEpilogue(runtime, kernel, a, b, c, bias, aRows, aCols, bCols);
     }
 
@@ -1392,7 +1392,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         bool noQkLora = w.QLora is null && w.KLora is null;
         if (shapeCanFuseRope && noQkLora)
         {
-            if (bf16Weights)
+            if (bf16Weights && !int8Weights && !int4Weights)
             {
                 SilkLauncher.GemmBiasRopeBf16(runtime, normed, w.WqPrefill, q.Handle, w.QBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, qDim, numHeads, headDim, true);
                 SilkLauncher.GemmBiasRopeBf16(runtime, normed, w.WkPrefill, k.Handle, w.KBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, kvDim, numKvHeads, headDim, true);
@@ -1456,7 +1456,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
         nint wqBase = f16Weights ? w.Wq : w.WqPrefill;
         nint wkBase = f16Weights ? w.Wk : w.WkPrefill;
-        if (bf16Weights)
+        if (bf16Weights && !int8Weights && !int4Weights)
         {
             SilkLauncher.GemmBiasRopeBf16(runtime, normed, wqBase, q.Handle, w.QBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, qDim, numHeads, headDim, true);
             SilkLauncher.GemmBiasRopeBf16(runtime, normed, wkBase, k.Handle, w.KBias, posIdsBuf.Handle, cosBuf.Handle, sinBuf.Handle, seqLen, hiddenDim, kvDim, numKvHeads, headDim, true);
