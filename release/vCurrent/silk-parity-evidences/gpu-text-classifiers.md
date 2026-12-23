@@ -9,9 +9,9 @@ Related (closed context): #1837, #1591, #1590, #1571, #1568, #1866
 
 - Surface: `GpuTextConvClassifier`, `GpuTextLinearClassifier`, `GpuTokenClassifier` (`src/Nivara.Extensions/Silk/`).
 - CPU AutoDiff references (same-shape parity targets): `TextClassifierModel<T>` (`src/Nivara/AutoDiff/Nn/TextClassifierModel.cs`), `ConvTextClassifierModel<T>` (`samples/Nivara.Samples/ConvTextClassifierModel.cs`), `TokenClassifierModel<T>` (`samples/Nivara.Samples/TokenClassifierModel.cs`).
-- **Supported surface (explicit):** F32 GPU compute/storage/training/inference. **Quantization:** N/A by design (no classifier quantization format/path/kernels). **Native classifier weight binary format:** N/A by design (classifiers use `SetWeights` / `SetWeightsCpuLayout` array contract; no safetensors/native classifier weight artifact). **BF16/FP16 GPU kernels:** not implemented.
-- **No universal release claim.** Device-specific evidence bundle captured on this machine (Intel/Windows OpenCL) with component TRX + refreshed CLI parity oracle; status remains `Supported (best-effort / documented limits)` in `docs/SILK-PARITY.md` unless/until promoted with accepted release evidence.
-- Real CPU↔Silk numeric parity gate/oracle exists: component GPU-gated tests (logits/grad/argmax vs CPU AutoDiff refs on identical weights) + `NivaraClassifier --command parity --silk` deterministic numeric oracle + CI-safe contract gate (`SilkParityContractGateTests.NivaraClassifier_ParityCommandContract_SourceTokensPresent`).
+- **Supported surface (explicit, #1973 update):** F32/BF16/FP16 GPU compute+training+inference (narrow kernels + runtime dispatch). **Quantization:** INT8 block-32 weight-only runtime is wired (dequant-on-kernel; F32 activations/gradients/Adam moments; F32 master weights retained and re-quantized after optimizer step) and `.ntcw` INT8 bundle storage. Unsupported combos fail loudly. **Native classifier weight binary format:** versioned `.ntcw` bundle save/load (and CPU-layout `SetWeights`/`SetWeightsCpuLayout` contract).
+- **No universal release claim.** Prior F32 device evidence was captured on Intel/Windows OpenCL (see below). **BF16/FP16/INT8 runtime evidence was NOT re-captured in this #1973 session**; promotion requires fresh device/driver/artifact capture including precision/quant modes.
+- Real CPU↔Silk numeric parity gate/oracle exists: component GPU-gated tests + `NivaraClassifier --command parity --silk` deterministic numeric oracle + CI-safe contract gates.
 
 ## CPU-parity contract (must be satisfied for promotion)
 
