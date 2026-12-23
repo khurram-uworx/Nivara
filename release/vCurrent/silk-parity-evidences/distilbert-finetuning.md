@@ -39,7 +39,7 @@ Command (local OpenCL machine):
 dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkDistilBertTrainerTests|FullyQualifiedName~SilkDistilBertTrainerBf16ParityTests|FullyQualifiedName~SilkDistilBertTrainerBf16SmokeTests|FullyQualifiedName~SilkDistilBertTrainerTrueBf16SmokeTests" --logger "trx;LogFileName=distilbert-finetuning.trx" --results-directory release/vCurrent/silk-parity-evidences/distilbert-finetuning
 ```
 
-## Canonical metadata (captured run — #1863)
+## Canonical metadata (captured run - #1863)
 
 | Field | Value |
 |---|---|
@@ -51,11 +51,27 @@ dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQua
 | Model/checkpoint provenance | synthetic fixtures (tests); no real checkpoint |
 | Config | F32/BF16-raw/FP16/true-BF16 synthetic trainer tests as defined by test sources |
 | Artifacts | `release/vCurrent/silk-parity-evidences/distilbert-finetuning/distilbert-finetuning.trx` |
-| Result | **PASS** — 11 passed, 0 failed, 0 skipped, 24 s (Nivara.Tests.dll net11.0) |
+| Result | **PASS** - 11 passed, 0 failed, 0 skipped, 24 s (Nivara.Tests.dll net11.0) |
 | Limits | Device-specific; not universal certification; no real-checkpoint release bundle captured; BF16/true-BF16 device variance |
+
+## Canonical metadata (captured run - #2012, Intel Iris Xe 31.0.101.5333)
+
+| Field | Value |
+|---|---|
+| Matrix row / claim | DistilBERT fine-tuning (SST-2 / trainer flows); device-matrix evidence captured (2 devices), not universal/cross-hardware |
+| Evidence type | GPU-gated synthetic CPU-reference parity + smoke (automated NUnit), local OpenCL capture |
+| Command / filter | `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkDistilBertTrainerTests|FullyQualifiedName~SilkDistilBertTrainerBf16ParityTests|FullyQualifiedName~SilkDistilBertTrainerBf16SmokeTests|FullyQualifiedName~SilkDistilBertTrainerTrueBf16SmokeTests" --logger "trx;LogFileName=distilbert-finetuning-intel-iris-xe-31.0.101.5333.trx" --results-directory release/vCurrent/silk-parity-evidences/distilbert-finetuning` |
+| Date / commit / branch | 2026-12-23T10:43:50Z / `e81a497fc3b4db8b5397c27fd9cc337b38e6a4c9` / `khurram/2012` |
+| Environment (OS/.NET/GPU/OpenCL driver-runtime) | Microsoft Windows 11 Pro 10.0.26200 / .NET 11.0.101 / Intel(R) Iris(R) Xe Graphics / driver 31.0.101.5333 (2024-02-21) |
+| Model/checkpoint provenance | synthetic fixtures (tests); no real checkpoint |
+| Config | F32/BF16-raw/FP16/true-BF16 synthetic trainer tests as defined by test sources (same filter as first device) |
+| Artifacts | `release/vCurrent/silk-parity-evidences/distilbert-finetuning/distilbert-finetuning-intel-iris-xe-31.0.101.5333.trx` (partial: 8 passed before host crash), `release/vCurrent/silk-parity-evidences/distilbert-finetuning/distilbert-remaining-intel-iris-xe-31.0.101.5333.trx` (2 passed), `release/vCurrent/silk-parity-evidences/distilbert-finetuning/distilbert-trainablelayercount-intel-iris-xe-31.0.101.5333.trx` (crash repro) |
+| Result | **MIXED (device-specific native crash)** - 10 passed / 0 failed / 0 skipped across captured TRXs; 1 test (`SilkDistilBertTrainerTests.TrainableLayerCount_ClampsNegativeAndOversized`) crashed test host with native AV `0xC0000005` in `Silk.NET.OpenCL.CL.Finish` during `SilkRuntime.Dispose()` (reproducible on this driver). No parity/training assertion failure observed. |
+| Limits | Device-specific native Dispose crash on this Intel Iris Xe driver; not universal/cross-hardware certification; no real-checkpoint release bundle captured; BF16/true-BF16 device variance; follow-up issue needed for native Dispose crash. |
 
 ## Gaps blocking promotion
 
-- Device-specific evidence bundle captured on this machine (Intel/Windows OpenCL; see metadata/TRX). Not universal/cross-hardware certification.
+- Device-matrix evidence captured (2 devices: Intel(R) Graphics / 32.0.101.8991 / Win 10.0.26300; Intel(R) Iris(R) Xe Graphics / 31.0.101.5333 / Win 11 Pro 10.0.26200). Not universal/cross-hardware certification.
+- Second device (Intel Iris Xe 31.0.101.5333) exposed a reproducible native AV in `SilkRuntime.Dispose()`/`CL.Finish()` during `TrainableLayerCount_ClampsNegativeAndOversized` (10/11 tests passed, 0 assertion failures); requires follow-up before claiming clean pass on this device.
 - No real-checkpoint training parity evidence captured (synthetic justified reference gates exist; gate is satisfied by justified reference per contract).
 - CI never runs GPU gates by design.

@@ -1,0 +1,32 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="be5a677a-0b9c-4904-b756-c98dbdc2c05a" name="khurram.aziz@KHURRAM-AZIZ 2026-12-23 15:38:46" runUser="KHURRAM-AZIZ\khurram.aziz" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-23T15:38:46.1899088+05:00" queuing="2026-12-23T15:38:46.1899094+05:00" start="2026-12-23T15:38:44.1665306+05:00" finish="2026-12-23T15:38:46.2821293+05:00" />
+  <TestSettings name="default" id="b087c260-e8e6-41db-a709-2b6e2f436382">
+    <Deployment runDeploymentRoot="khurram.aziz_KHURRAM-AZIZ_2026-12-23_15_38_46" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="087bdabc-5561-4e7b-af72-5e3bf5588f14" testId="a0b43bae-496c-e4d8-526c-2cd5f5574a8c" testName="Train_TrueBf16_LossDecreases_AndExportF32" computerName="KHURRAM-AZIZ" duration="00:00:00.3132140" startTime="2026-12-23T15:38:45.8967528+05:00" endTime="2026-12-23T15:38:46.2099655+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="087bdabc-5561-4e7b-af72-5e3bf5588f14" />
+    <UnitTestResult executionId="64a5820c-b942-4fba-8c8f-87c187e47b73" testId="e25e2e00-0c0c-85e8-d351-ae430c964fab" testName="Train_LossDecreases" computerName="KHURRAM-AZIZ" duration="00:00:00.6196960" startTime="2026-12-23T15:38:45.2716253+05:00" endTime="2026-12-23T15:38:45.8912133+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="64a5820c-b942-4fba-8c8f-87c187e47b73" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Train_TrueBf16_LossDecreases_AndExportF32" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="a0b43bae-496c-e4d8-526c-2cd5f5574a8c">
+      <Execution id="087bdabc-5561-4e7b-af72-5e3bf5588f14" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkDistilBertTrainerTrueBf16SmokeTests" name="Train_TrueBf16_LossDecreases_AndExportF32" />
+    </UnitTest>
+    <UnitTest name="Train_LossDecreases" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="e25e2e00-0c0c-85e8-d351-ae430c964fab">
+      <Execution id="64a5820c-b942-4fba-8c8f-87c187e47b73" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkDistilBertTrainerTests" name="Train_LossDecreases" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="a0b43bae-496c-e4d8-526c-2cd5f5574a8c" executionId="087bdabc-5561-4e7b-af72-5e3bf5588f14" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e25e2e00-0c0c-85e8-d351-ae430c964fab" executionId="64a5820c-b942-4fba-8c8f-87c187e47b73" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="2" executed="2" passed="2" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+  </ResultSummary>
+</TestRun>

@@ -85,7 +85,7 @@ Expected: exit 0, finite loss/metrics/prediction. Not a CPU↔Silk numeric parit
 | Result | **PARITY PASS** — linear maxAbsLogitDiff=7.450581E-09 argmaxMismatches=0; conv maxAbsLogitDiff=6.3329935E-08 argmaxMismatches=0; token maxAbsLogitDiff=7.450581E-09 argmaxMismatches=0 |
 | Limits | Device-specific; not universal certification; F32 only; quantization/native classifier binary format N/A by design. |
 
-## Canonical metadata (captured run — #1863)
+## Canonical metadata (captured run - #1863)
 
 | Field | Value |
 |---|---|
@@ -96,17 +96,32 @@ Expected: exit 0, finite loss/metrics/prediction. Not a CPU↔Silk numeric parit
 | Model/checkpoint provenance | synthetic/random weights in tests; no real checkpoint |
 | Config | F32; test-defined batch/seq/epochs (see test sources) |
 | Artifacts | `release/vCurrent/silk-parity-evidences/gpu-text-classifiers/gpu-text-classifiers.trx` |
-| Result | **PASS** — 22 passed, 0 failed, 0 skipped, 4 s (Nivara.Tests.dll net11.0) |
+| Result | **PASS** - 22 passed, 0 failed, 0 skipped, 4 s (Nivara.Tests.dll net11.0) |
+| Limits | Device-specific; not universal certification; F32 only; BF16/FP16 GPU kernels not implemented; quantization/native classifier binary format N/A by design |
+
+## Canonical metadata (captured run - #2012, Intel Iris Xe 31.0.101.5333)
+
+| Field | Value |
+|---|---|
+| Evidence type | GPU-gated synthetic CPU-reference component tests (automated NUnit) + CLI numeric parity oracle, local OpenCL capture |
+| Command / filter | `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~GpuTextConvClassifierTests|FullyQualifiedName~GpuTextLinearClassifierTests|FullyQualifiedName~GpuTokenClassifierTests" --logger "trx;LogFileName=gpu-text-classifiers-intel-iris-xe-31.0.101.5333.trx" --results-directory release/vCurrent/silk-parity-evidences/gpu-text-classifiers` |
+| Command (parity oracle) | `dotnet run -c Release --project samples/NivaraClassifier -- --command parity --silk --mode all --json > release/vCurrent/silk-parity-evidences/gpu-text-classifiers/parity-all-intel-iris-xe-31.0.101.5333.json` |
+| Date / commit / branch | 2026-12-23T10:43:50Z / `e81a497fc3b4db8b5397c27fd9cc337b38e6a4c9` / `khurram/2012` |
+| Environment (OS/.NET/GPU/OpenCL driver-runtime) | Microsoft Windows 11 Pro 10.0.26200 / .NET 11.0.101 / Intel(R) Iris(R) Xe Graphics / driver 31.0.101.5333 (2024-02-21) |
+| Model/checkpoint provenance | synthetic/random weights in tests/oracle; no real checkpoint |
+| Config | F32; test-defined batch/seq/epochs (see test sources); parity oracle F32 vocab=256 embed=32 hidden=64 seqLen=20 batch=8 numClasses=2 seed=42 tolerance=0.0002 modes=linear,conv,token |
+| Artifacts | `release/vCurrent/silk-parity-evidences/gpu-text-classifiers/gpu-text-classifiers-intel-iris-xe-31.0.101.5333.trx`, `release/vCurrent/silk-parity-evidences/gpu-text-classifiers/parity-all-intel-iris-xe-31.0.101.5333.json` |
+| Result | **PASS** - component tests 22 passed, 0 failed, 0 skipped, 1 s (Nivara.Tests.dll net11.0). Parity oracle PASS (`ok:true`; linear/conv/token argmaxMismatches=0; maxAbsLogitDiff 7.450581E-09 / 6.7055225E-08 / 7.450581E-09). |
 | Limits | Device-specific; not universal certification; F32 only; BF16/FP16 GPU kernels not implemented; quantization/native classifier binary format N/A by design |
 
 ## Gaps blocking promotion
 
-- Captured device-specific evidence bundle exists for this machine (see metadata above), but promotion still requires explicit review/acceptance as release-claim evidence (not universal certification).
+- Device-matrix evidence captured (2 devices: Intel(R) Graphics / 32.0.101.8991 / Win 10.0.26300; Intel(R) Iris(R) Xe Graphics / 31.0.101.5333 / Win 11 Pro 10.0.26200). Not universal/cross-hardware certification.
 - F32 only; BF16/FP16 GPU kernels not implemented; quantization/native classifier binary format N/A by design (explicit limit).
 
 ## Notes
 
 - Captured run is local device evidence only (not CI, not a release claim).
-- Do not upgrade SILK-PARITY status to `Supported (release claim)` without a captured device/driver evidence bundle that includes the `--command parity --silk --mode all` output and explicit claim boundary.
+- Do not upgrade SILK-PARITY status to `Supported (release claim)` beyond the evidence-backed scope without a captured device/driver evidence bundle that includes the `--command parity --silk --mode all` output and explicit claim boundary.
 
 

@@ -46,7 +46,7 @@ Real-checkpoint explicit smokes (human-run, local checkpoints only):
 dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkLlamaLoRATrainerParityTests.RealCheckpoint_Qwen05B_LoraQv_ForwardLossParitySmoke|FullyQualifiedName~SilkLlamaLoRATrainerParityTests.RealCheckpoint_SmolLM135M_LoraQv_ForwardLossParitySmoke"
 ```
 
-## Canonical metadata (captured run — #1863, synthetic/shared)
+## Canonical metadata (captured run - #1863, synthetic/shared)
 
 | Field | Value |
 |---|---|
@@ -58,10 +58,10 @@ dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQua
 | Model/checkpoint provenance | synthetic fixtures (no real checkpoint) |
 | Config | synthetic Llama/SmolLM-shape parity + decode/fusion/GEMV LoRA tests as defined by test sources |
 | Artifacts | `release/vCurrent/silk-parity-evidences/causal-lm-lora-training/causal-lm-lora-training.trx` |
-| Result | **PASS** — 29 passed, 0 failed, 0 skipped, 13 s (Nivara.Tests.dll net11.0) |
+| Result | **PASS** - 29 passed, 0 failed, 0 skipped, 13 s (Nivara.Tests.dll net11.0) |
 | Limits | Device-specific; not universal certification; synthetic-only (no real-checkpoint backward/step parity) |
 
-## Canonical metadata (captured run — #1863, real-checkpoint forward+loss smoke)
+## Canonical metadata (captured run - #1863, real-checkpoint forward+loss smoke)
 
 | Field | Value |
 |---|---|
@@ -73,11 +73,42 @@ dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQua
 | Model/checkpoint provenance | local `samples/data/qwen2.5-0.5b-instruct` and `samples/data/smollm-135m` (not committed; hashes not recorded in this capture) |
 | Config | LoRA Q/V forward+loss smoke as defined by test sources |
 | Artifacts | `release/vCurrent/silk-parity-evidences/causal-lm-lora-training/causal-lm-lora-realcheckpoint-smoke.trx` |
-| Result | **PASS** — 2 passed, 0 failed, 0 skipped, 24 s (Nivara.Tests.dll net11.0) |
+| Result | **PASS** - 2 passed, 0 failed, 0 skipped, 24 s (Nivara.Tests.dll net11.0) |
 | Limits | Device-specific; not universal certification; forward+loss smoke only (no backward/step parity, no full training run); checkpoint provenance hashes not recorded; INT8/INT4 base merge not supported; no CI for GPU/weights |
+
+## Canonical metadata (captured run - #2012, Intel Iris Xe 31.0.101.5333, synthetic/shared)
+
+| Field | Value |
+|---|---|
+| Matrix row / claim | Causal LM LoRA training (Qwen2.5-0.5B / SmolLM-135M); device-matrix evidence captured (2 devices), not universal/cross-hardware |
+| Evidence type | GPU-gated synthetic parity + decode/fusion/GEMV parity (automated NUnit), local OpenCL capture |
+| Command / filter | `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkLlamaLoRATrainerParityTests|FullyQualifiedName~SilkLoraDecodeFusionParityTests|FullyQualifiedName~SilkGemmGemvLoraTests" --logger "trx;LogFileName=causal-lm-lora-training-intel-iris-xe-31.0.101.5333.trx" --results-directory release/vCurrent/silk-parity-evidences/causal-lm-lora-training` (full filter aborted by native crash; rerun split to isolate crash) |
+| Date / commit / branch | 2026-12-23T10:43:50Z / `e81a497fc3b4db8b5397c27fd9cc337b38e6a4c9` / `khurram/2012` |
+| Environment (OS/.NET/GPU/OpenCL driver-runtime) | Microsoft Windows 11 Pro 10.0.26200 / .NET 11.0.101 / Intel(R) Iris(R) Xe Graphics / driver 31.0.101.5333 (2024-02-21) |
+| Model/checkpoint provenance | synthetic fixtures (no real checkpoint) |
+| Config | synthetic Llama/SmolLM-shape parity + decode/fusion/GEMV LoRA tests as defined by test sources |
+| Artifacts | `release/vCurrent/silk-parity-evidences/causal-lm-lora-training/causal-lm-lora-training-intel-iris-xe-31.0.101.5333.trx` (partial, 13 passed before host crash), `release/vCurrent/silk-parity-evidences/causal-lm-lora-training/causal-lm-lora-decode-gemm-intel-iris-xe-31.0.101.5333.trx` (20 passed), `release/vCurrent/silk-parity-evidences/causal-lm-lora-training/causal-lm-lora-parity-excl-crash2-intel-iris-xe-31.0.101.5333.trx` (8 passed) |
+| Result | **MIXED (device-specific native crash)** - 28 passed / 0 failed / 0 skipped across captured TRXs for 29-test scope; 1 test (`SilkLlamaLoRATrainerParityTests.ForwardAndTrainStep_SyntheticWeights_Int8Quantized_LossFinite`) crashed test host with native AV `0xC0000005` in `Silk.NET.OpenCL.CL.Finish` during `SilkRuntime.Dispose()` (reproducible on this driver). No parity/training assertion failure observed. |
+| Limits | Device-specific native Dispose crash on this Intel Iris Xe driver for INT8-quantized synthetic LoRA test; not universal/cross-hardware certification; synthetic-only (no real-checkpoint backward/step parity) |
+
+## Canonical metadata (captured run - #2012, Intel Iris Xe 31.0.101.5333, real-checkpoint forward+loss smoke)
+
+| Field | Value |
+|---|---|
+| Matrix row / claim | Causal LM LoRA training (Qwen2.5-0.5B / SmolLM-135M); device-matrix evidence captured (2 devices), not universal/cross-hardware |
+| Evidence type | GPU-gated explicit real-checkpoint forward+loss smoke (automated NUnit, local OpenCL + local checkpoints) |
+| Command / filter | `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkLlamaLoRATrainerParityTests.RealCheckpoint_Qwen05B_LoraQv_ForwardLossParitySmoke|FullyQualifiedName~SilkLlamaLoRATrainerParityTests.RealCheckpoint_SmolLM135M_LoraQv_ForwardLossParitySmoke" --logger "trx;LogFileName=causal-lm-lora-realcheckpoint-smoke-intel-iris-xe-31.0.101.5333.trx" --results-directory release/vCurrent/silk-parity-evidences/causal-lm-lora-training` (also per-test TRXs) |
+| Date / commit / branch | 2026-12-23T10:43:50Z / `e81a497fc3b4db8b5397c27fd9cc337b38e6a4c9` / `khurram/2012` |
+| Environment (OS/.NET/GPU/OpenCL driver-runtime) | Microsoft Windows 11 Pro 10.0.26200 / .NET 11.0.101 / Intel(R) Iris(R) Xe Graphics / driver 31.0.101.5333 (2024-02-21) |
+| Model/checkpoint provenance | local `samples/data/qwen2.5-0.5b-instruct` and `samples/data/smollm-135m` (not committed; hashes not recorded in this capture) |
+| Config | LoRA Q/V forward+loss smoke as defined by test sources |
+| Artifacts | `release/vCurrent/silk-parity-evidences/causal-lm-lora-training/causal-lm-lora-realcheckpoint-smoke-intel-iris-xe-31.0.101.5333.trx` (aborted, Qwen crash), `release/vCurrent/silk-parity-evidences/causal-lm-lora-training/causal-lm-lora-realcheckpoint-smollm-intel-iris-xe-31.0.101.5333.trx` (aborted, SmolLM crash) |
+| Result | **NOT CAPTURED (device-specific native crash)** - both explicit real-checkpoint smoke tests crashed test host with native AV `0xC0000005` in `Silk.NET.OpenCL.CL.Finish` during `SilkRuntime.Dispose()` before TRX recorded pass/fail outcome (reproducible on this driver). No parity assertion failure observed; no passing real-checkpoint smoke evidence captured on this device. |
+| Limits | Device-specific native Dispose crash blocks clean real-checkpoint smoke capture on this Intel Iris Xe driver; forward+loss smoke only (no backward/step parity, no full training run); checkpoint provenance hashes not recorded; INT8/INT4 base merge not supported; no CI for GPU/weights |
 
 ## Gaps blocking promotion
 
-- Device-specific evidence bundle captured on one local machine (Intel/Windows); not universal certification. Promotion requires review/acceptance against canonical template and claimed scope.
+- Device-matrix evidence captured (2 devices: Intel(R) Graphics / 32.0.101.8991 / Win 10.0.26300; Intel(R) Iris(R) Xe Graphics / 31.0.101.5333 / Win 11 Pro 10.0.26200). Not universal/cross-hardware certification.
 - Real-checkpoint backward/step parity not captured (forward+loss smoke only, explicit, local-only).
+- Second device (Intel Iris Xe 31.0.101.5333) exposed reproducible native AV in `SilkRuntime.Dispose()`/`CL.Finish()` for `ForwardAndTrainStep_SyntheticWeights_Int8Quantized_LossFinite` and for both real-checkpoint forward+loss smokes (Qwen/SmolLM crashed before TRX recorded pass/fail). Clean real-checkpoint smoke evidence on this device is not captured; requires follow-up.
 - CI never runs GPU gates by design.

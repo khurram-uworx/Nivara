@@ -36,7 +36,7 @@ Command (local OpenCL machine):
 dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkTinyShakespeareTrainerTests" --logger "trx;LogFileName=tinyshakespeare-training.trx" --results-directory release/vCurrent/silk-parity-evidences/tinyshakespeare-training
 ```
 
-## Canonical metadata (captured run — #1863)
+## Canonical metadata (captured run - #1863)
 
 | Field | Value |
 |---|---|
@@ -48,11 +48,26 @@ dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQua
 | Model/checkpoint provenance | synthetic/demo data (no real checkpoint contract) |
 | Config | F32 synthetic training parity tests as defined by test sources |
 | Artifacts | `release/vCurrent/silk-parity-evidences/tinyshakespeare-training/tinyshakespeare-training.trx` |
-| Result | **PASS** — 4 passed, 0 failed, 0 skipped, 1 s (Nivara.Tests.dll net11.0) |
+| Result | **PASS** - 4 passed, 0 failed, 0 skipped, 1 s (Nivara.Tests.dll net11.0) |
 | Limits | Device-specific; not universal certification; F32 demo scope only; no captured device bundle |
+
+## Canonical metadata (captured run - #2012, Intel Iris Xe 31.0.101.5333)
+
+| Field | Value |
+|---|---|
+| Matrix row / claim | TinyShakespeare training (F32 demo); device-matrix evidence captured (2 devices), not universal/cross-hardware |
+| Evidence type | GPU-gated synthetic CPU-reference parity (automated NUnit), local OpenCL capture |
+| Command / filter | `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~SilkTinyShakespeareTrainerTests" --logger "trx;LogFileName=tinyshakespeare-training-intel-iris-xe-31.0.101.5333.trx" --results-directory release/vCurrent/silk-parity-evidences/tinyshakespeare-training` |
+| Date / commit / branch | 2026-12-23T10:43:50Z / `e81a497fc3b4db8b5397c27fd9cc337b38e6a4c9` / `khurram/2012` |
+| Environment (OS/.NET/GPU/OpenCL driver-runtime) | Microsoft Windows 11 Pro 10.0.26200 / .NET 11.0.101 / Intel(R) Iris(R) Xe Graphics / driver 31.0.101.5333 (2024-02-21) |
+| Model/checkpoint provenance | synthetic/demo data (no real checkpoint contract) |
+| Config | F32 synthetic training parity tests as defined by test sources |
+| Artifacts | `release/vCurrent/silk-parity-evidences/tinyshakespeare-training/tinyshakespeare-training-intel-iris-xe-31.0.101.5333.trx` |
+| Result | **PASS** - 4 passed, 0 failed, 0 skipped, 755 ms (Nivara.Tests.dll net11.0) |
+| Limits | Device-specific; not universal certification; F32 demo scope only |
 
 ## Gaps blocking promotion
 
-- Device-specific evidence bundle captured on this machine (Intel/Windows OpenCL; see metadata/TRX). Not universal/cross-hardware certification.
+- Device-matrix evidence captured (2 devices: Intel(R) Graphics / 32.0.101.8991 / Win 10.0.26300; Intel(R) Iris(R) Xe Graphics / 31.0.101.5333 / Win 11 Pro 10.0.26200). Not universal/cross-hardware certification.
 - F32 demo scope only (explicit limit, not a bug). Any broader claim needs its own contract/evidence.
 - CI never runs GPU gates by design.
