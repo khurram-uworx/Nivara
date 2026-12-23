@@ -113,6 +113,33 @@ public static class GpuTextClassifierWeightFormat
         return ms.ToArray();
     }
 
+    /// <summary>Quantizes float weights to flat INT8 block-32 arrays (weights + per-block scales), for runtime kernels that use linear block indexing (wIdx >> 5).</summary>
+    internal static (sbyte[] Weights, float[] Scales) QuantizeInt8Block32Flat(ReadOnlySpan<float> values, int blockSize = 32)
+    {
+        if (blockSize <= 0) throw new ArgumentOutOfRangeException(nameof(blockSize));
+        int n = values.Length;
+        int blocks = (n + blockSize - 1) / blockSize;
+        var weights = new sbyte[n];
+        var scales = new float[blocks];
+        for (int b = 0; b < blocks; b++)
+        {
+            int start = b * blockSize;
+            int len = Math.Min(blockSize, n - start);
+            float maxAbs = 0f;
+            for (int i = 0; i < len; i++) maxAbs = Math.Max(maxAbs, MathF.Abs(values[start + i]));
+            float scale = maxAbs == 0f ? 1f : maxAbs / 127f;
+            scales[b] = scale;
+            float inv = 1f / scale;
+            for (int i = 0; i < len; i++)
+            {
+                int q = (int)MathF.Round(values[start + i] * inv);
+                if (q > 127) q = 127; if (q < -127) q = -127;
+                weights[start + i] = (sbyte)q;
+            }
+        }
+        return (weights, scales);
+    }
+
     /// <summary>Dequantizes INT8 block-32 payload to float weights.</summary>
     public static float[] DequantizeInt8Block32(ReadOnlySpan<byte> payload)
     {

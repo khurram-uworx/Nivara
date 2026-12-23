@@ -209,7 +209,10 @@ void RunParity(Options opt)
     if (!opt.Json)
     {
         Console.WriteLine("NivaraClassifier parity (CPU↔Silk numeric oracle)");
-        Console.WriteLine($"  surface: dtype/precision={opt.Precision.ToUpperInvariant()} (GPU compute/storage); quantization={opt.Quantization} (bundle storage; INT8 runtime not wired); native-weight-format=.ntcw (save/load; runtime SetWeights/CPU-layout)");
+        var quantNote = opt.Quantization == "int8-block32"
+            ? "weight-only block32 dequant-on-kernel runtime (F32 activations; F32 master + re-quantize after optimizer step)"
+            : "none";
+        Console.WriteLine($"  surface: dtype/precision={opt.Precision.ToUpperInvariant()} (GPU compute/storage); quantization={opt.Quantization} ({quantNote}); native-weight-format=.ntcw (save/load; runtime SetWeights/CPU-layout)");
         Console.WriteLine(source == "checkpoint"
             ? $"  source: checkpoint={opt.CheckpointPath} modelId={modelId} sha256={checkpointSha256}"
             : $"  source: synthetic seed={seed}");
@@ -1255,7 +1258,7 @@ sealed class Options
               --seed <n>              Random seed (default: 42)
               --mode <mode>           Model mode: linear, conv, token, or all (default: linear; parity default: all)
               --precision <mode>      Precision: f32, bf16, fp16 (parity only; default: f32). Unsupported runtime combos fail loudly.
-              --quantization <mode>   Quantization: none, int8-block32 (parity only; default: none). Quantized bundles dequantize on load; unsupported runtime combos fail loudly.
+              --quantization <mode>   Quantization: none, int8-block32 (parity only; default: none). INT8 is weight-only block32 dequant-on-kernel runtime (F32 activations; F32 master + re-quantize after optimizer step). Unsupported runtime combos fail loudly.
               --json                  Emit machine-readable JSON (parity only)
                --silk                  Train/predict/parity on the Silk/OpenCL device (linear/conv/token where supported)
               --help, -h              Show this help

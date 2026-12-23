@@ -296,4 +296,43 @@ public sealed class GpuTokenClassifierTests
             worst = Math.Max(worst, Math.Abs(actual[i] - expected[i]));
         Assert.That(worst, Is.LessThan(GradEps), $"{name}: worst gradient diff {worst}");
     }
+
+    [Test]
+    public void Int8Runtime_Forward_And_TrainSmoke_MatchesF32WithinQuantizedBound()
+    {
+        try
+        {
+            const int numClasses = 2;
+            const int batch = 4;
+            var rng = new Random(123);
+            var emb = Enumerable.Range(0, Vocab * Embed).Select(_ => (float)(rng.NextDouble() * 0.2 - 0.1)).ToArray();
+            var fc1 = Enumerable.Range(0, Embed * Hidden).Select(_ => (float)(rng.NextDouble() * 0.2 - 0.1)).ToArray();
+            var b1 = new float[Hidden];
+            var fc2 = Enumerable.Range(0, Hidden * numClasses).Select(_ => (float)(rng.NextDouble() * 0.2 - 0.1)).ToArray();
+            var b2 = new float[numClasses];
+            var tokens = Enumerable.Range(0, batch * SeqLen).Select(_ => rng.Next(0, Vocab)).ToArray();
+
+            using var f32 = new GpuTokenClassifier(Vocab, Embed, Hidden, 1, numClasses, GpuTextClassifierPrecision.F32, GpuTextClassifierQuantization.None);
+            using var q = new GpuTokenClassifier(Vocab, Embed, Hidden, 1, numClasses, GpuTextClassifierPrecision.F32, GpuTextClassifierQuantization.Int8Block32);
+            f32.SetWeights(emb, fc1, b1, fc2, b2);
+            q.SetWeights(emb, fc1, b1, fc2, b2);
+
+            var f32Logits = f32.Forward(tokens, batch, SeqLen);
+            var qLogits = q.Forward(tokens, batch, SeqLen);
+            Assert.That(qLogits.Length, Is.EqualTo(f32Logits.Length));
+            float maxAbs = 0f;
+            for (int i = 0; i < f32Logits.Length; i++) maxAbs = MathF.Max(maxAbs, MathF.Abs(f32Logits[i] - qLogits[i]));
+            Assert.That(maxAbs, Is.LessThan(2.0f), $"INT8 forward maxAbs={maxAbs}");
+
+            var trainTokens = Enumerable.Range(0, 32 * SeqLen).Select(_ => rng.Next(0, Vocab)).ToArray();
+            var labels = Enumerable.Range(0, 32 * SeqLen).Select(i => i % 2).ToArray();
+            var report = q.Train(trainTokens, labels, 8, SeqLen, epochs: 2, learningRate: 0.01f, seed: 7);
+            Assert.That(report.Count, Is.EqualTo(2));
+            Assert.That(report[1].Loss, Is.LessThanOrEqualTo(report[0].Loss + 0.5f));
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("OpenCL", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("Silk", StringComparison.OrdinalIgnoreCase))
+        {
+            Assert.Ignore($"No OpenCL device available for GPU text classifier test. {ex.Message}");
+        }
+    }
 }

@@ -9,9 +9,9 @@ Related (closed context): #1837, #1591, #1590, #1571, #1568, #1866
 
 - Surface: `GpuTextConvClassifier`, `GpuTextLinearClassifier`, `GpuTokenClassifier` (`src/Nivara.Extensions/Silk/`).
 - CPU AutoDiff references (same-shape parity targets): `TextClassifierModel<T>` (`src/Nivara/AutoDiff/Nn/TextClassifierModel.cs`), `ConvTextClassifierModel<T>` (`samples/Nivara.Samples/ConvTextClassifierModel.cs`), `TokenClassifierModel<T>` (`samples/Nivara.Samples/TokenClassifierModel.cs`).
-- **Supported surface (explicit):** F32 GPU compute/storage/training/inference. **Quantization:** N/A by design (no classifier quantization format/path/kernels). **Native classifier weight binary format:** N/A by design (classifiers use `SetWeights` / `SetWeightsCpuLayout` array contract; no safetensors/native classifier weight artifact). **BF16/FP16 GPU kernels:** not implemented.
-- **No universal release claim.** Device-specific evidence bundle captured on this machine (Intel/Windows OpenCL) with component TRX + refreshed CLI parity oracle; status remains `Supported (best-effort / documented limits)` in `docs/SILK-PARITY.md` unless/until promoted with accepted release evidence.
-- Real CPU↔Silk numeric parity gate/oracle exists: component GPU-gated tests (logits/grad/argmax vs CPU AutoDiff refs on identical weights) + `NivaraClassifier --command parity --silk` deterministic numeric oracle + CI-safe contract gate (`SilkParityContractGateTests.NivaraClassifier_ParityCommandContract_SourceTokensPresent`).
+- **Supported surface (explicit, #1973 update):** F32/BF16/FP16 GPU compute+training+inference (narrow kernels + runtime dispatch). **Quantization:** INT8 block-32 weight-only runtime is wired (dequant-on-kernel; F32 activations/gradients/Adam moments; F32 master weights retained and re-quantized after optimizer step) and `.ntcw` INT8 bundle storage. Unsupported combos fail loudly. **Native classifier weight binary format:** versioned `.ntcw` bundle save/load (and CPU-layout `SetWeights`/`SetWeightsCpuLayout` contract).
+- **No universal release claim.** Prior F32 device evidence was captured on Intel/Windows OpenCL (see below). **BF16/FP16/INT8 runtime evidence was NOT re-captured in this #1973 session**; promotion requires fresh device/driver/artifact capture including precision/quant modes.
+- Real CPU↔Silk numeric parity gate/oracle exists: component GPU-gated tests + `NivaraClassifier --command parity --silk` deterministic numeric oracle + CI-safe contract gates.
 
 ## CPU-parity contract (must be satisfied for promotion)
 
@@ -20,10 +20,10 @@ Related (closed context): #1837, #1591, #1590, #1571, #1568, #1866
 | Modes/workflow | Inference/predict + training-adjacent classifier workflow (forward/predict/train/backward/Adam/export/save-load); not a full trainer-framework workflow |
 | CPU reference | `TextClassifierModel<T>`, sample `ConvTextClassifierModel<T>`, sample `TokenClassifierModel<T>` (AutoDiff) on identical weights/batch |
 | Silk ops | `Forward`/`Predict`/`Train`/`Backward`/`AdamUpdate*`/`SetWeights*`/`Export*`/`SaveWeights`/`LoadWeights`/`Dispose` (conv/linear/token) |
-| Dtypes/precision | F32 only (actual GPU compute/storage/training/inference). BF16/FP16 GPU kernels not implemented; quantization/native classifier binary format N/A by design |
+| Dtypes/precision | F32/BF16/FP16 weight storage + F32-accum compute for conv/linear/token; INT8 block-32 weight-only runtime (dequant-on-kernel, F32 activations/master/optimizer) wired for GEMM/conv paths (#1973). Unsupported combos fail loudly. |
 | Checkpoint/export | `SaveWeights`/`LoadWeights` + CPU-layout `SetWeightsCpuLayout`/`ExportCpuLayout`; no real checkpoint/model-zoo contract |
 | Optimizer | Adam as implemented by classifier Train path; parity = logits/grad/argmax vs CPU AutoDiff reference |
-| Known limits | F32 only; GPU-gated; no CI; no device bundle captured for promotion |
+| Known limits | GPU-gated; no CI; no universal device-matrix certification; INT8 is weight-only block32 subset (not packed INT8 matmul / not INT8 optimizer math); no real checkpoint/model-id parity artifact |
 
 ## Evidence (component, automated GPU-gated; not CI)
 
@@ -97,7 +97,7 @@ Expected: exit 0, finite loss/metrics/prediction. Not a CPU↔Silk numeric parit
 | Config | F32; test-defined batch/seq/epochs (see test sources) |
 | Artifacts | `release/vCurrent/silk-parity-evidences/gpu-text-classifiers/gpu-text-classifiers.trx` |
 | Result | **PASS** - 22 passed, 0 failed, 0 skipped, 4 s (Nivara.Tests.dll net11.0) |
-| Limits | Device-specific; not universal certification; F32 only; BF16/FP16 GPU kernels not implemented; quantization/native classifier binary format N/A by design |
+| Limits | Device-specific; not universal certification; this capture was F32-only; see #1973 INT8/BF16/FP16 parity oracle capture section for broader coverage |
 
 ## Canonical metadata (captured run - #2012, Intel Iris Xe 31.0.101.5333)
 
@@ -112,16 +112,30 @@ Expected: exit 0, finite loss/metrics/prediction. Not a CPU↔Silk numeric parit
 | Config | F32; test-defined batch/seq/epochs (see test sources); parity oracle F32 vocab=256 embed=32 hidden=64 seqLen=20 batch=8 numClasses=2 seed=42 tolerance=0.0002 modes=linear,conv,token |
 | Artifacts | `release/vCurrent/silk-parity-evidences/gpu-text-classifiers/gpu-text-classifiers-intel-iris-xe-31.0.101.5333.trx`, `release/vCurrent/silk-parity-evidences/gpu-text-classifiers/parity-all-intel-iris-xe-31.0.101.5333.json` |
 | Result | **PASS** - component tests 22 passed, 0 failed, 0 skipped, 1 s (Nivara.Tests.dll net11.0). Parity oracle PASS (`ok:true`; linear/conv/token argmaxMismatches=0; maxAbsLogitDiff 7.450581E-09 / 6.7055225E-08 / 7.450581E-09). |
-| Limits | Device-specific; not universal certification; F32 only; BF16/FP16 GPU kernels not implemented; quantization/native classifier binary format N/A by design |
+| Limits | Device-specific; not universal certification; this capture was F32-only; see #1973 INT8/BF16/FP16 parity oracle capture section for broader coverage |
+
+## Canonical metadata (CLI parity oracle capture — #1973, this session)
+
+| Field | Value |
+|---|---|
+| Evidence type | CLI numeric parity oracle (deterministic seeded CPU<->Silk compare) |
+| Command | `dotnet run -c Release --project samples/NivaraClassifier -- --command parity --silk --mode all --precision <f32|bf16|fp16> --quantization none --json [--tolerance ...]` and `--precision f32 --quantization int8-block32 --json --tolerance 2.0` |
+| Date / commit / branch | 2026-12-23 (local) / `1640e063` (branch head at capture) / `khurram/1973` |
+| Environment (OS/.NET/GPU/driver) | Windows 10.0.26300 / .NET 11.0.101 (global.json) / Intel(R) Graphics / driver 32.0.101.8991 (2026-08-24) (same machine as prior capture) |
+| Config | synthetic; vocab=256 embed=32 hidden=64 seqLen=20 batch=8 numClasses=2 seed=42; modes=linear,conv,token |
+| Artifacts | `release/vCurrent/silk-parity-evidences/gpu-text-classifiers/parity-f32.json`, `parity-bf16.json` (tol 0.5), `parity-fp16.json` (tol 0.1), `parity-int8.json` (tol 2.0) |
+| Result | **PASS** — F32: linear 7.45E-09 / conv 6.33E-08 / token 7.45E-09 (argmax 0). BF16(tol 0.5): linear 3.79E-05 / conv 3.71E-04 / token 6.94E-05 (argmax 0). FP16(tol 0.1): linear 3.48E-06 / conv 0.0699 / token 8.34E-06 (argmax 0). INT8 block32(tol 2.0): linear 1.23E-04 / conv 6.22E-04 / token 1.95E-04 (argmax 0). |
+| Limits | Device-specific; not universal certification; synthetic weights only; INT8 is weight-only block32 dequant-on-kernel (F32 activations/master, re-quantize after optimizer step) — not packed INT8 matmul. |
 
 ## Gaps blocking promotion
 
-- Device-matrix evidence captured (2 devices: Intel(R) Graphics / 32.0.101.8991 / Win 10.0.26300; Intel(R) Iris(R) Xe Graphics / 31.0.101.5333 / Win 11 Pro 10.0.26200). Not universal/cross-hardware certification.
-- F32 only; BF16/FP16 GPU kernels not implemented; quantization/native classifier binary format N/A by design (explicit limit).
+- Device-matrix/component evidence exists across 2 devices (Intel(R) Graphics / 32.0.101.8991 / Win 10.0.26300; Intel(R) Iris(R) Xe Graphics / 31.0.101.5333 / Win 11 Pro 10.0.26200), plus this machine's F32/BF16/FP16/INT8 parity oracle JSONs; promotion still requires explicit review/acceptance as release-claim evidence (not universal/cross-hardware certification).
+- INT8 runtime is weight-only block32 subset (GEMM/conv weight-read dequant-on-kernel; embedding/bias/optimizer remain F32) — semantics must remain explicit in any claim.
+- No real checkpoint/model-id parity artifact beyond synthetic seeded oracle.
 
 ## Notes
 
-- Captured run is local device evidence only (not CI, not a release claim).
-- Do not upgrade SILK-PARITY status to `Supported (release claim)` beyond the evidence-backed scope without a captured device/driver evidence bundle that includes the `--command parity --silk --mode all` output and explicit claim boundary.
+- Captured runs are local device evidence only (not CI, not a release claim).
+- Do not upgrade SILK-PARITY status to `Supported (release claim)` beyond the evidence-backed scope without an accepted device/driver evidence bundle that includes parity outputs and an explicit claim boundary.
 
 
