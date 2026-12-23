@@ -55,7 +55,7 @@ public sealed class GpuTextConvClassifier : IDisposable
     nint conv1Buf, conv1BiasBuf, conv2Buf, conv2BiasBuf, conv3Buf, conv3BiasBuf;
     nint fc1Buf, fc1BiasBuf, fc2Buf, fc2BiasBuf;
     nint conv1Int8Buf, conv1ScaleBuf, conv2Int8Buf, conv2ScaleBuf, conv3Int8Buf, conv3ScaleBuf;
-    nint fc1Int8Buf, fc1ScaleBuf, fc2Int8Buf, fc2ScaleBuf;
+    nint fc2Int8Buf, fc2ScaleBuf;
     int conv1Blocks, conv2Blocks, conv3Blocks, fc1NumBlocks, fc2NumBlocks;
 
     // FC1 weight row blocks for the three branches, read-only sub-buffers of fc1Buf.
@@ -167,8 +167,6 @@ public sealed class GpuTextConvClassifier : IDisposable
             conv3Int8Buf = runtime.AllocateBytes((ulong)conv3W.Length); conv3ScaleBuf = runtime.Allocate(conv3Blocks);
             fc1NumBlocks = (branchFIn + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
             fc2NumBlocks = (hiddenDim + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
-            fc1Int8Buf = runtime.AllocateBytes((ulong)fc1W.Length);
-            fc1ScaleBuf = runtime.Allocate(fc1NumBlocks * hiddenDim * BranchCount); // per-branch scales packed sequentially
             fc2Int8Buf = runtime.AllocateBytes((ulong)fc2W.Length);
             fc2ScaleBuf = runtime.Allocate(fc2NumBlocks * numClasses);
         }
@@ -1061,8 +1059,6 @@ public sealed class GpuTextConvClassifier : IDisposable
         runtime.Release(fc1BiasBuf);
         runtime.Release(fc2Buf);
         runtime.Release(fc2BiasBuf);
-        if (fc1Int8Buf != 0) runtime.Release(fc1Int8Buf);
-        if (fc1ScaleBuf != 0) runtime.Release(fc1ScaleBuf);
         if (fc2Int8Buf != 0) runtime.Release(fc2Int8Buf);
         if (fc2ScaleBuf != 0) runtime.Release(fc2ScaleBuf);
         runtime.Release(dConv1WBuf);
