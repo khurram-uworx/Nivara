@@ -99,14 +99,28 @@ Expected: exit 0, finite loss/metrics/prediction. Not a CPU↔Silk numeric parit
 | Result | **PASS** — 22 passed, 0 failed, 0 skipped, 4 s (Nivara.Tests.dll net11.0) |
 | Limits | Device-specific; not universal certification; F32 only; BF16/FP16 GPU kernels not implemented; quantization/native classifier binary format N/A by design |
 
+## Canonical metadata (CLI parity oracle capture — #1973, this session)
+
+| Field | Value |
+|---|---|
+| Evidence type | CLI numeric parity oracle (deterministic seeded CPU<->Silk compare) |
+| Command | `dotnet run -c Release --project samples/NivaraClassifier -- --command parity --silk --mode all --precision <f32|bf16|fp16> --quantization none --json [--tolerance ...]` and `--precision f32 --quantization int8-block32 --json --tolerance 2.0` |
+| Date / commit / branch | 2026-12-23 (local) / `1640e063` (branch head at capture) / `khurram/1973` |
+| Environment (OS/.NET/GPU/driver) | Windows 10.0.26300 / .NET 11.0.101 (global.json) / Intel(R) Graphics / driver 32.0.101.8991 (2026-08-24) (same machine as prior capture) |
+| Config | synthetic; vocab=256 embed=32 hidden=64 seqLen=20 batch=8 numClasses=2 seed=42; modes=linear,conv,token |
+| Artifacts | `release/vCurrent/silk-parity-evidences/gpu-text-classifiers/parity-f32.json`, `parity-bf16.json` (tol 0.5), `parity-fp16.json` (tol 0.1), `parity-int8.json` (tol 2.0) |
+| Result | **PASS** — F32: linear 7.45E-09 / conv 6.33E-08 / token 7.45E-09 (argmax 0). BF16(tol 0.5): linear 3.79E-05 / conv 3.71E-04 / token 6.94E-05 (argmax 0). FP16(tol 0.1): linear 3.48E-06 / conv 0.0699 / token 8.34E-06 (argmax 0). INT8 block32(tol 2.0): linear 1.23E-04 / conv 6.22E-04 / token 1.95E-04 (argmax 0). |
+| Limits | Device-specific; not universal certification; synthetic weights only; INT8 is weight-only block32 dequant-on-kernel (F32 activations/master, re-quantize after optimizer step) — not packed INT8 matmul. |
+
 ## Gaps blocking promotion
 
-- Captured device-specific evidence bundle exists for this machine (see metadata above), but promotion still requires explicit review/acceptance as release-claim evidence (not universal certification).
-- F32 only; BF16/FP16 GPU kernels not implemented; quantization/native classifier binary format N/A by design (explicit limit).
+- Captured device-specific evidence bundle exists for this machine (F32/BF16/FP16/INT8 parity oracle JSONs + prior component TRX), but promotion still requires explicit review/acceptance as release-claim evidence (not universal/cross-hardware certification).
+- INT8 runtime is weight-only block32 subset (GEMM/conv weight-read dequant-on-kernel; embedding/bias/optimizer remain F32) — semantics must remain explicit in any claim.
+- No real checkpoint/model-id parity artifact beyond synthetic seeded oracle.
 
 ## Notes
 
-- Captured run is local device evidence only (not CI, not a release claim).
-- Do not upgrade SILK-PARITY status to `Supported (release claim)` without a captured device/driver evidence bundle that includes the `--command parity --silk --mode all` output and explicit claim boundary.
+- Captured runs are local device evidence only (not CI, not a release claim).
+- Do not upgrade SILK-PARITY status to `Supported (release claim)` without accepted device/driver evidence bundle including parity outputs and explicit claim boundary.
 
 
