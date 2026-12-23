@@ -177,26 +177,13 @@ public class PeftLoraAdapterIOTests
         var outDir = Path.Combine(dir, "exported");
         try
         {
-            var artifact = new LoraAdapterArtifact(
-                new LoraAdapterBundle
-                {
-                    Format = LoraAdapterIO.FormatName,
-                    Kind = LoraAdapterIO.Kind,
-                    Version = LoraAdapterIO.Version,
-                    BaseModelId = "meta-llama/Llama-3.2-1B",
-                    Rank = 2,
-                    Alpha = 4f,
-                    Targets = ["q", "v"],
-                    Slots =
-                    [
-                        new LoraAdapterSlot { Index = 0, Layer = 0, Target = "q", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2] }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3] } },
-                        new LoraAdapterSlot { Index = 1, Layer = 0, Target = "v", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2] }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3] } },
-                    ]
-                },
-                [
-                    new LoraAdapterSlotData(0, 0, "q", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6]),
-                    new LoraAdapterSlotData(1, 0, "v", 4, 3, [10, 50, 20, 60, 30, 70, 40, 80], [7, 9, 11, 8, 10, 12]),
-                ]);
+            var srcNva = Path.Combine(dir, "src.nva");
+            LoraAdapterIO.Save(srcNva, "meta-llama/Llama-3.2-1B", 2, 4f, ["q", "v"],
+            [
+                new LoraAdapterSlotData(0, 0, "q", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6]),
+                new LoraAdapterSlotData(1, 0, "v", 4, 3, [10, 50, 20, 60, 30, 70, 40, 80], [7, 9, 11, 8, 10, 12]),
+            ]);
+            var artifact = LoraAdapterIO.Load(srcNva);
 
             PeftLoraAdapterIO.Save(artifact, outDir);
             var loaded = PeftLoraAdapterIO.Load(outDir);
@@ -587,26 +574,13 @@ public class PeftLoraAdapterIOTests
         var outDir = Path.Combine(dir, "exported");
         try
         {
-            var artifact = new LoraAdapterArtifact(
-                new LoraAdapterBundle
-                {
-                    Format = LoraAdapterIO.FormatName,
-                    Kind = LoraAdapterIO.Kind,
-                    Version = LoraAdapterIO.Version,
-                    BaseModelId = "meta-llama/Llama-3.2-1B",
-                    Rank = 2,
-                    Alpha = 4f,
-                    Targets = ["q", "v"],
-                    Slots =
-                    [
-                        new LoraAdapterSlot { Index = 0, Layer = 0, Target = "q", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2] }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3] } },
-                        new LoraAdapterSlot { Index = 1, Layer = 0, Target = "v", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2] }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3] } },
-                    ]
-                },
-                [
-                    new LoraAdapterSlotData(0, 0, "q", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6]),
-                    new LoraAdapterSlotData(1, 0, "v", 4, 3, [10, 50, 20, 60, 30, 70, 40, 80], [7, 9, 11, 8, 10, 12]),
-                ]);
+            var srcNva = Path.Combine(dir, "src.nva");
+            LoraAdapterIO.Save(srcNva, "meta-llama/Llama-3.2-1B", 2, 4f, ["q", "v"],
+            [
+                new LoraAdapterSlotData(0, 0, "q", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6]),
+                new LoraAdapterSlotData(1, 0, "v", 4, 3, [10, 50, 20, 60, 30, 70, 40, 80], [7, 9, 11, 8, 10, 12]),
+            ]);
+            var artifact = LoraAdapterIO.Load(srcNva);
 
             PeftLoraAdapterIO.Save(artifact, outDir, PeftLoraWeightDType.Float16);
 
@@ -642,19 +616,10 @@ public class PeftLoraAdapterIOTests
         var outDir = Path.Combine(dir, "exported");
         try
         {
-            var artifact = new LoraAdapterArtifact(
-                new LoraAdapterBundle
-                {
-                    Format = LoraAdapterIO.FormatName,
-                    Kind = LoraAdapterIO.Kind,
-                    Version = LoraAdapterIO.Version,
-                    BaseModelId = "llama",
-                    Rank = 2,
-                    Alpha = 4f,
-                    Targets = ["q"],
-                    Slots = [new LoraAdapterSlot { Index = 0, Layer = 0, Target = "q", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2] }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3] } }]
-                },
+            var srcNva = Path.Combine(dir, "src.nva");
+            LoraAdapterIO.Save(srcNva, "llama", 2, 4f, ["q"],
                 [new LoraAdapterSlotData(0, 0, "q", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6])]);
+            var artifact = LoraAdapterIO.Load(srcNva);
 
             PeftLoraAdapterIO.Save(artifact, outDir);
 
@@ -673,19 +638,10 @@ public class PeftLoraAdapterIOTests
         var outDir = Path.Combine(dir, "exported");
         try
         {
-            var artifact = new LoraAdapterArtifact(
-                new LoraAdapterBundle
-                {
-                    Format = LoraAdapterIO.FormatName,
-                    Kind = LoraAdapterIO.Kind,
-                    Version = LoraAdapterIO.Version,
-                    BaseModelId = "meta-llama/Llama-3.2-1B",
-                    Rank = 2,
-                    Alpha = 4f,
-                    Targets = ["gate"],
-                    Slots = [new LoraAdapterSlot { Index = 0, Layer = 0, Target = "gate", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2] }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3] } }]
-                },
+            var srcNva = Path.Combine(dir, "src.nva");
+            LoraAdapterIO.Save(srcNva, "meta-llama/Llama-3.2-1B", 2, 4f, ["gate"],
                 [new LoraAdapterSlotData(0, 0, "gate", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6])]);
+            var artifact = LoraAdapterIO.Load(srcNva);
 
             PeftLoraAdapterIO.Save(artifact, outDir);
 
@@ -720,7 +676,7 @@ public class PeftLoraAdapterIOTests
                     Targets = ["q", "v"],
                     Slots =
                     [
-                        new LoraAdapterSlot { Index = 0, Layer = 0, Target = "q", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2] }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3] } }
+                        new LoraAdapterSlot { Index = 0, Layer = 0, Target = "q", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2], Block = new LoraAdapterBlockRef { Offset = 0, Length = 32, Encoding = "raw", Compression = "none", Checksum = "00000000" } }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3], Block = new LoraAdapterBlockRef { Offset = 32, Length = 24, Encoding = "raw", Compression = "none", Checksum = "00000000" } } }
                     ]
                 },
                 [new LoraAdapterSlotData(0, 0, "q", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6])]);
@@ -753,9 +709,9 @@ public class PeftLoraAdapterIOTests
                     Targets = ["q", "v"],
                     Slots =
                     [
-                        new LoraAdapterSlot { Index = 0, Layer = 0, Target = "q", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2] }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3] } },
-                        new LoraAdapterSlot { Index = 1, Layer = 0, Target = "v", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2] }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3] } },
-                        new LoraAdapterSlot { Index = 2, Layer = 1, Target = "q", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2] }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3] } }
+                        new LoraAdapterSlot { Index = 0, Layer = 0, Target = "q", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2], Block = new LoraAdapterBlockRef { Offset = 0, Length = 32, Encoding = "raw", Compression = "none", Checksum = "00000000" } }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3], Block = new LoraAdapterBlockRef { Offset = 32, Length = 24, Encoding = "raw", Compression = "none", Checksum = "00000000" } } },
+                        new LoraAdapterSlot { Index = 1, Layer = 0, Target = "v", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2], Block = new LoraAdapterBlockRef { Offset = 56, Length = 32, Encoding = "raw", Compression = "none", Checksum = "00000000" } }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3], Block = new LoraAdapterBlockRef { Offset = 88, Length = 24, Encoding = "raw", Compression = "none", Checksum = "00000000" } } },
+                        new LoraAdapterSlot { Index = 2, Layer = 1, Target = "q", InFeatures = 4, OutFeatures = 3, A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2], Block = new LoraAdapterBlockRef { Offset = 112, Length = 32, Encoding = "raw", Compression = "none", Checksum = "00000000" } }, B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3], Block = new LoraAdapterBlockRef { Offset = 144, Length = 24, Encoding = "raw", Compression = "none", Checksum = "00000000" } } }
                     ]
                 },
                 [

@@ -5,6 +5,7 @@ namespace Nivara.AI;
 internal static class LoraTargetMapping
 {
     internal static readonly string[] PeftCanonicalOrder = ["q", "k", "v", "o", "gate", "up", "down"];
+    internal static readonly string[] ManifestCanonicalOrder = ["q", "k", "v", "o", "gate", "up", "down", "ffn"];
 
     static readonly HashSet<string> KnownCanonicalTargets = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -23,7 +24,8 @@ internal static class LoraTargetMapping
         if (targets.Count == 0)
             throw new ArgumentException("Adapter targets must not be empty.", nameof(targets));
 
-        var result = new string[targets.Count];
+        var normalized = new string[targets.Count];
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < targets.Count; i++)
         {
             var raw = targets[i]?.Trim() ?? string.Empty;
@@ -33,14 +35,33 @@ internal static class LoraTargetMapping
             if (raw.Contains('.', StringComparison.Ordinal))
                 raw = raw[(raw.LastIndexOf('.') + 1)..];
 
-            var normalized = raw.ToLowerInvariant();
-            if (!KnownCanonicalTargets.Contains(normalized))
+            var canonical = raw.ToLowerInvariant();
+            if (!KnownCanonicalTargets.Contains(canonical))
                 throw new ArgumentException($"Unknown LoRA target '{targets[i]}'. Expected q,k,v,o,gate,up,down,ffn.", nameof(targets));
 
-            result[i] = normalized;
+            if (!seen.Add(canonical))
+                throw new ArgumentException($"Duplicate LoRA target '{canonical}'. Adapter targets must be a distinct set.", nameof(targets));
+
+            normalized[i] = canonical;
         }
 
-        return result;
+        var canonicalOrder = normalized.OrderBy(CanonicalManifestOrderIndex).ThenBy(x => x, StringComparer.Ordinal).ToArray();
+        if (!normalized.SequenceEqual(canonicalOrder, StringComparer.Ordinal))
+            throw new ArgumentException($"LoRA adapter targets must be in canonical order. Expected [{string.Join(", ", canonicalOrder)}], got [{string.Join(", ", normalized)}].", nameof(targets));
+
+        return normalized;
+    }
+
+
+    static int CanonicalManifestOrderIndex(string target)
+    {
+        for (int i = 0; i < ManifestCanonicalOrder.Length; i++)
+        {
+            if (string.Equals(target, ManifestCanonicalOrder[i], StringComparison.Ordinal))
+                return i;
+        }
+
+        return int.MaxValue;
     }
 
     internal static string[] NormalizePeftTargets(IReadOnlyList<string> targets, string source)

@@ -141,11 +141,12 @@ public static class PeftLoraAdapterIO
     {
         ArgumentNullException.ThrowIfNull(artifact);
         ArgumentException.ThrowIfNullOrWhiteSpace(adapterDirectory);
+        LoraAdapterIO.Validate(artifact);
         ValidateArtifactForExport(artifact);
 
         Directory.CreateDirectory(adapterDirectory);
 
-        var targets = (artifact.Manifest.Targets ?? []).Select(NormalizeTargetName).ToArray();
+        var targets = LoraAdapterIO.NormalizeTargets(artifact.Manifest.Targets ?? []);
         var config = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["peft_type"] = "LORA",

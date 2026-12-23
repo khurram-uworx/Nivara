@@ -36,7 +36,7 @@ public sealed class LoraAdapterBundle
     [JsonPropertyName("alpha")]
     public float Alpha { get; set; }
 
-    /// <summary>Gets or sets the canonical target projection names in adapter order.</summary>
+    /// <summary>Gets or sets the canonical target projection names as a distinct set in canonical order.</summary>
     [JsonPropertyName("targets")]
     public string[] Targets { get; set; } = [];
 

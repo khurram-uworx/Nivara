@@ -355,16 +355,17 @@ public static class LoraAdapterIO
     }
 
     /// <summary>
-    /// Parses and normalizes a comma-separated target list to canonical lowercase names.
+    /// Parses and canonicalizes a comma-separated target list.
     /// </summary>
     /// <param name="targets">Target string (e.g. <c>q,v</c> or <c>Q,K,V,O,Gate,Up,Down</c>).</param>
-    /// <returns>Canonical normalized target names in order.</returns>
+    /// <returns>Distinct canonical target names in canonical order.</returns>
     public static string[] ParseTargets(string targets)
         => LoraTargetMapping.ParseCanonicalTargets(targets);
 
     /// <summary>
-    /// Normalizes target names to canonical lowercase form and validates them.
+    /// Normalizes target names to canonical lowercase form, rejects duplicates, and returns them in canonical order.
     /// </summary>
+    /// <returns>Distinct canonical target names in canonical order.</returns>
     public static string[] NormalizeTargets(IReadOnlyList<string> targets)
         => LoraTargetMapping.NormalizeCanonicalTargets(targets);
 
@@ -374,16 +375,18 @@ public static class LoraAdapterIO
         if (string.IsNullOrWhiteSpace(manifest.BaseModelId))
             throw NivaraArtifactFormat.Corrupt(source, "LoRA adapter baseModelId is missing.");
 
+        var rawTargets = manifest.Targets ?? [];
         string[] targets;
         try
         {
-            targets = NormalizeTargets(manifest.Targets ?? []);
+            targets = NormalizeTargets(rawTargets);
         }
         catch (ArgumentException ex)
         {
             throw NivaraArtifactFormat.Corrupt(source, ex.Message);
         }
 
+        ValidateManifestTargetList(rawTargets, targets, source);
         ValidateHeader(manifest.BaseModelId, manifest.Rank, manifest.Alpha, targets, manifest.Slots?.Count ?? -1, source);
 
         if (manifest.Slots is null)
@@ -398,6 +401,22 @@ public static class LoraAdapterIO
 
         ValidateSlotCoverage(targets, manifest.Slots.Select(s => (s.Layer, Target: s.Target ?? string.Empty)), source);
     }
+
+    static void ValidateManifestTargetList(IReadOnlyList<string> rawTargets, string[] canonicalTargets, string? source)
+    {
+        if (rawTargets.Count != canonicalTargets.Length)
+            throw NivaraArtifactFormat.Corrupt(source, $"LoRA adapter targets must be a distinct canonical set. Expected [{string.Join(", ", canonicalTargets)}], got [{FormatTargets(rawTargets)}].");
+
+        for (int i = 0; i < canonicalTargets.Length; i++)
+        {
+            var actual = rawTargets[i]?.Trim().ToLowerInvariant() ?? string.Empty;
+            if (!string.Equals(actual, canonicalTargets[i], StringComparison.Ordinal))
+                throw NivaraArtifactFormat.Corrupt(source, $"LoRA adapter targets must be a distinct set in canonical order. Expected [{string.Join(", ", canonicalTargets)}], got [{FormatTargets(rawTargets)}].");
+        }
+    }
+
+    static string FormatTargets(IReadOnlyList<string> targets)
+        => string.Join(", ", targets.Select(t => (t?.Trim().ToLowerInvariant() ?? string.Empty)));
 
     static void ValidateHeader(string baseModelId, int rank, float alpha, IReadOnlyList<string> targets, int slotCount, string? source)
     {

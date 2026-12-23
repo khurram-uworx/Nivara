@@ -21,7 +21,7 @@ Discovered in #1942/#1951 (see issue #1952).
 Manifest targets are a **distinct set in canonical order**.
 - Canonical order = `LoraTargetMapping.PeftCanonicalOrder` (`q,k,v,o,gate,up,down`), then `ffn` last when present (only supported canonical manifest target outside PEFT order).
 - **Duplicates are invalid** (error names the duplicate target).
-- **Out-of-order-but-distinct** lists: `Save`/normalization canonicalizes to canonical order (produces canonical stored form); `Load`/`Validate` reject a persisted manifest whose targets are duplicated or not in canonical order (clear corruption/validation error naming the problem). This yields one canonical artifact form while keeping Save ergonomic.
+- **Out-of-order-but-distinct** lists are rejected (not silently normalized) on Save/Load/Validate so the same rule applies everywhere and callers cannot create a target/slot-order mismatch.
 - No silent preservation of duplicate target lists in newly saved canonical artifacts.
 
 Public behavior change (intentional): `LoraAdapterIO.NormalizeTargets`/`ParseTargets` become true canonicalization (dedupe rejection + canonical ordering) — call out in PR.
