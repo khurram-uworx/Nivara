@@ -287,6 +287,15 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
 
    The content hash covers manifest identity (format, kind, version, base model id, rank, alpha, targets) and every slot's index/layer/target/features plus the A/B IEEE-754 float bits, encoded with explicit little-endian integers and domain separation. It excludes free-form manifest metadata, template, trainable parameter count, container encoding, and local paths, so the same logical adapter hashes identically across canonical `.nva`, PEFT, and GGUF float32 containers and across both exporter overloads. The source value is a basename only; full local paths are never embedded. Metadata is informational and unauthenticated (it is read from the file header): readers must not treat it as proof of provenance or a trust boundary.
 
+   **Verify provenance metadata:** use `LoraAdapterProvenance` to recompute the canonical hash or verify a merged file's metadata against a loaded adapter. This is an informational identity check (not tamper-proof), and the hash is defined for canonical float32 adapter content; lossy PEFT/GGUF dtypes may produce a different hash after conversion.
+
+       var artifact = LoraAdapterIO.LoadAuto(adapterPath);
+       string hash = LoraAdapterProvenance.ComputeContentSha256(artifact);
+
+       var metadata = SafeTensorsReader.ReadMetadata("merged-model.safetensors");
+       if (!LoraAdapterProvenance.TryVerifyMerged(metadata, artifact, out var reason))
+           throw new InvalidOperationException($"Merged adapter provenance check failed: {reason}");
+
    **Validation and mutation semantics:** the exporter validates arguments/dtype support, `expectedBaseModelId`/`expectedTargets` provenance, adapter/model compatibility (slot count, targets, layers, feature shapes), and the template contract *before* mutating the model. The model must have no adapters attached or merged; attachment is single-shot and `AttachLora` rejects overwriting an existing adapter slot, so a repeated export throws instead of merging the delta twice. After validation the helper applies and merges the adapter into the passed model and writes the output; a failure during the final file write leaves the model merged (reload the base model to retry). For Silk, merged export/materialization remains an explicit CPU step (no native in-Silk merge path).
 
 **Silk consumption note:** for supported Qwen/SmolLM Silk runners, load a canonical/PEFT adapter through the existing Silk adapter-load path (`--adapter` in NivaraChat, or `SilkLoraAdapterLoader` / runner integration). `--merge-adapter --silk` merges the loaded adapter into Silk runtime weight buffers natively (`MergeLoadedAdapter`; no whole-model CPU materialization). INT8/INT4 quantized base weights are not supported for merge (fail loudly; use runtime `--adapter` or a non-quantized path). Unsupported artifact/config cases fail clearly.
