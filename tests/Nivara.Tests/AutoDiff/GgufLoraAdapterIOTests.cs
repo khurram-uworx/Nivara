@@ -39,6 +39,37 @@ public class GgufLoraAdapterIOTests
     }
 
     [Test]
+    public void Load_NonCanonicalTensorOrder_ProducesCanonicalManifestTargets()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "out-of-order.gguf");
+            WriteMinimalGguf(
+                path,
+                architecture: "llama",
+                alpha: 4f,
+                tensors:
+                [
+                    ("blk.0.attn_v.weight.lora_a", new float[] { 1, 2, 3, 4, 5, 6, 7, 8 }, new ulong[] { 4, 2 }, GgmlTypeF32),
+                    ("blk.0.attn_v.weight.lora_b", new float[] { 1, 2, 3, 4, 5, 6 }, new ulong[] { 2, 3 }, GgmlTypeF32),
+                    ("blk.0.attn_q.weight.lora_a", new float[] { 10, 20, 30, 40, 50, 60, 70, 80 }, new ulong[] { 4, 2 }, GgmlTypeF32),
+                    ("blk.0.attn_q.weight.lora_b", new float[] { 10, 20, 30, 40, 50, 60 }, new ulong[] { 2, 3 }, GgmlTypeF32),
+                ]);
+
+            var artifact = GgufLoraAdapterIO.Load(path);
+
+            Assert.That(artifact.Manifest.Targets, Is.EqualTo(new[] { "q", "v" }));
+            Assert.That(artifact.Slots.Select(s => s.Target), Is.EqualTo(new[] { "q", "v" }));
+            Assert.That(artifact.Slots.Select(s => s.Layer), Is.EqualTo(new[] { 0, 0 }));
+        }
+        finally
+        {
+            TryDelete(dir);
+        }
+    }
+
+    [Test]
     public void SaveLoad_RoundTrip_PreservesSlotsAndMetadata()
     {
         var dir = MakeTempDir();
