@@ -202,6 +202,7 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
 - Required config fields: `r` (> 0), `lora_alpha` (or `alpha`, > 0, finite), `target_modules`.
 - Target modules (Llama-family): `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`
   (canonical `q/k/v/o/gate/up/down` also accepted). Unknown/ambiguous targets are rejected.
+- **Canonical manifest target-list rule:** `manifest.Targets` must be a distinct set in canonical order (`q, k, v, o, gate, up, down`, then `ffn` only when present). Duplicates and out-of-canonical-order target lists are rejected by `LoraAdapterIO.Save`/`Validate`/`Load` with an error that names the duplicate or shows the expected/canonical order. PEFT/GGUF interop produces the same canonical target list as a direct `.nva` save for the same logical adapter.
 - **Partial FFN is preserved by interop:** PEFT, canonical `.nva`, and GGUF import/export accept any combination of `gate_proj`/`up_proj`/`down_proj` (canonical `gate`/`up`/`down`), and PEFT adapters round-trip without requiring the full trio. The reference model represents FFN LoRA as an atomic gate+up+down unit, so `LlamaForCausalLM.AttachLora` and `LoraMergedModelExporter` (which uses the same attach path) reject partial FFN with a clear message. Partial-FFN adapters remain usable through paths that support per-projection targets (for example the Silk adapter loader), or by supplying the full trio when attaching to the reference model.
 - Tensor keys (Llama-family PEFT): `...layers.{L}.{self_attn|mlp}.{proj}.lora_{A|B}.weight`.
   Layers must be contiguous starting at 0; every selected target must be present per layer; extra/unmapped
@@ -280,8 +281,8 @@ Llama-family models (`Nivara.AI.PeftLoraAdapterIO`).
    | `nivara.base_model_id` | adapter manifest base model id |
    | `nivara.adapter.format` / `nivara.adapter.kind` / `nivara.adapter.version` | adapter manifest identity |
    | `nivara.adapter.rank` / `nivara.adapter.alpha` | adapter manifest rank and round-trip float alpha |
-   | `nivara.adapter.targets` | adapter targets as a JSON array in manifest order |
-   | `nivara.adapter.content_sha256` | lowercase SHA-256 over canonical adapter content |
+   | `nivara.adapter.targets` | adapter targets as a JSON array in canonical manifest order (distinct, `q,k,v,o,gate,up,down`, then `ffn` if present) |
+   | `nivara.adapter.content_sha256` | lowercase SHA-256 over canonical adapter content (including canonical target list) |
    | `nivara.adapter.source` | adapter file or directory basename (path overload only; artifact overload omits it) |
 
    The content hash covers manifest identity (format, kind, version, base model id, rank, alpha, targets) and every slot's index/layer/target/features plus the A/B IEEE-754 float bits, encoded with explicit little-endian integers and domain separation. It excludes free-form manifest metadata, template, trainable parameter count, container encoding, and local paths, so the same logical adapter hashes identically across canonical `.nva`, PEFT, and GGUF float32 containers and across both exporter overloads. The source value is a basename only; full local paths are never embedded. Metadata is informational and unauthenticated (it is read from the file header): readers must not treat it as proof of provenance or a trust boundary.

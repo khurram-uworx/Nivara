@@ -2,6 +2,12 @@
 
 All notable changes to Nivara are documented here. Released versions are published to NuGet via the tag-triggered CD workflow (`v*` tags on `main`).
 
+## [Unreleased]
+
+### Changed
+
+- **LoRA adapter manifest targets (#1952)**: `LoraAdapterIO.NormalizeTargets`/`ParseTargets` now canonicalize LoRA manifest target lists as a distinct set in canonical order (`q,k,v,o,gate,up,down`, then `ffn` when present). Duplicates and out-of-canonical-order target lists are rejected by Save/Validate/Load; merged-export provenance (`nivara.adapter.targets`, `nivara.adapter.content_sha256`) is now stable across `.nva`/PEFT/GGUF representations of the same logical adapter.
+
 ## [1.5.8] - 2026-12-19
 
 ### Breaking

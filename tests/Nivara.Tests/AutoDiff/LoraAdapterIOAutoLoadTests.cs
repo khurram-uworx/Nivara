@@ -1,6 +1,8 @@
 using Nivara.AI;
 using Nivara.IO;
 using NUnit.Framework;
+using System.Buffers.Binary;
+using System.Text;
 using System.Text.Json;
 
 namespace Nivara.Tests.AutoDiff;
@@ -252,6 +254,236 @@ public class LoraAdapterIOAutoLoadTests
             Assert.That(File.Exists(path), Is.False);
         }
         finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void Save_DuplicateTargets_ThrowsArgumentException()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "adapter.nva");
+            var ex = Assert.Throws<ArgumentException>(() => LoraAdapterIO.Save(
+                path,
+                baseModelId: "base/model",
+                rank: 2,
+                alpha: 4f,
+                targets: ["v", "q", "v"],
+                slots:
+                [
+                    new LoraAdapterSlotData(0, 0, "q", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6]),
+                    new LoraAdapterSlotData(1, 0, "v", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6])
+                ]));
+
+            Assert.That(ex!.Message, Does.Contain("Duplicate").IgnoreCase);
+            Assert.That(ex.Message, Does.Contain("v"));
+            Assert.That(File.Exists(path), Is.False);
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void Save_OutOfOrderDistinctTargets_Throws()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "adapter.nva");
+            var ex = Assert.Throws<ArgumentException>(() => LoraAdapterIO.Save(
+                path,
+                baseModelId: "base/model",
+                rank: 2,
+                alpha: 4f,
+                targets: ["v", "q"],
+                slots:
+                [
+                    new LoraAdapterSlotData(0, 0, "q", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6]),
+                    new LoraAdapterSlotData(1, 0, "v", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6])
+                ]));
+
+            Assert.That(ex!.Message, Does.Contain("canonical order").IgnoreCase);
+            Assert.That(ex.Message, Does.Contain("q, v"));
+            Assert.That(File.Exists(path), Is.False);
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void Validate_DuplicateTargets_Throws()
+    {
+        var artifact = new LoraAdapterArtifact(
+            new LoraAdapterBundle
+            {
+                Format = LoraAdapterIO.FormatName,
+                Kind = LoraAdapterIO.Kind,
+                Version = LoraAdapterIO.Version,
+                BaseModelId = "base/model",
+                Rank = 2,
+                Alpha = 4f,
+                Targets = ["q", "v", "q"],
+                Slots =
+                [
+                    new LoraAdapterSlot
+                    {
+                        Index = 0,
+                        Layer = 0,
+                        Target = "q",
+                        InFeatures = 4,
+                        OutFeatures = 3,
+                        A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2], Block = new LoraAdapterBlockRef { Offset = 0, Length = 32, Encoding = "raw", Compression = "none", Checksum = "00000000" } },
+                        B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3], Block = new LoraAdapterBlockRef { Offset = 32, Length = 24, Encoding = "raw", Compression = "none", Checksum = "00000000" } }
+                    },
+                    new LoraAdapterSlot
+                    {
+                        Index = 1,
+                        Layer = 0,
+                        Target = "v",
+                        InFeatures = 4,
+                        OutFeatures = 3,
+                        A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2], Block = new LoraAdapterBlockRef { Offset = 56, Length = 32, Encoding = "raw", Compression = "none", Checksum = "00000000" } },
+                        B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3], Block = new LoraAdapterBlockRef { Offset = 88, Length = 24, Encoding = "raw", Compression = "none", Checksum = "00000000" } }
+                    }
+                ]
+            },
+            [
+                new LoraAdapterSlotData(0, 0, "q", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6]),
+                new LoraAdapterSlotData(1, 0, "v", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6])
+            ]);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => LoraAdapterIO.Validate(artifact));
+        Assert.That(ex!.Message, Does.Contain("Duplicate").IgnoreCase);
+        Assert.That(ex.Message, Does.Contain("q"));
+    }
+
+    [Test]
+    public void Validate_OutOfCanonicalOrderTargets_Throws()
+    {
+        var artifact = new LoraAdapterArtifact(
+            new LoraAdapterBundle
+            {
+                Format = LoraAdapterIO.FormatName,
+                Kind = LoraAdapterIO.Kind,
+                Version = LoraAdapterIO.Version,
+                BaseModelId = "base/model",
+                Rank = 2,
+                Alpha = 4f,
+                Targets = ["v", "q"],
+                Slots =
+                [
+                    new LoraAdapterSlot
+                    {
+                        Index = 0,
+                        Layer = 0,
+                        Target = "q",
+                        InFeatures = 4,
+                        OutFeatures = 3,
+                        A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2], Block = new LoraAdapterBlockRef { Offset = 0, Length = 32, Encoding = "raw", Compression = "none", Checksum = "00000000" } },
+                        B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3], Block = new LoraAdapterBlockRef { Offset = 32, Length = 24, Encoding = "raw", Compression = "none", Checksum = "00000000" } }
+                    },
+                    new LoraAdapterSlot
+                    {
+                        Index = 1,
+                        Layer = 0,
+                        Target = "v",
+                        InFeatures = 4,
+                        OutFeatures = 3,
+                        A = new LoraAdapterTensorEntry { DType = "float32", Shape = [4, 2], Block = new LoraAdapterBlockRef { Offset = 56, Length = 32, Encoding = "raw", Compression = "none", Checksum = "00000000" } },
+                        B = new LoraAdapterTensorEntry { DType = "float32", Shape = [2, 3], Block = new LoraAdapterBlockRef { Offset = 88, Length = 24, Encoding = "raw", Compression = "none", Checksum = "00000000" } }
+                    }
+                ]
+            },
+            [
+                new LoraAdapterSlotData(0, 0, "q", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6]),
+                new LoraAdapterSlotData(1, 0, "v", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6])
+            ]);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => LoraAdapterIO.Validate(artifact));
+        Assert.That(ex!.Message, Does.Contain("canonical order").IgnoreCase);
+        Assert.That(ex.Message, Does.Contain("q, v"));
+    }
+
+    [Test]
+    public void Load_HandCraftedDuplicateTargets_Throws()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "dupe.nva");
+            SaveMinimalCanonicalArtifact(path);
+            WriteManifestTargets(path, ["q", "q"]);
+
+            var ex = Assert.Throws<InvalidOperationException>(() => LoraAdapterIO.Load(path));
+            Assert.That(ex!.Message, Does.Contain("Duplicate").IgnoreCase);
+            Assert.That(ex.Message, Does.Contain("q"));
+        }
+        finally { TryDelete(dir); }
+    }
+
+    [Test]
+    public void Load_HandCraftedOutOfOrderTargets_Throws()
+    {
+        var dir = MakeTempDir();
+        try
+        {
+            var source = Path.Combine(dir, "source.nva");
+            LoraAdapterIO.Save(
+                source,
+                baseModelId: "base/model",
+                rank: 2,
+                alpha: 4f,
+                targets: ["q", "v"],
+                slots:
+                [
+                    new LoraAdapterSlotData(0, 0, "q", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6]),
+                    new LoraAdapterSlotData(1, 0, "v", 4, 3, [1, 5, 2, 6, 3, 7, 4, 8], [1, 3, 5, 2, 4, 6])
+                ]);
+
+            var path = Path.Combine(dir, "out-of-order.nva");
+            File.Copy(source, path);
+            WriteManifestTargets(path, ["v", "q"]);
+
+            var ex = Assert.Throws<InvalidOperationException>(() => LoraAdapterIO.Load(path));
+            Assert.That(ex!.Message, Does.Contain("canonical order").IgnoreCase);
+        }
+        finally { TryDelete(dir); }
+    }
+
+    static void WriteManifestTargets(string path, string[] targets)
+    {
+        var bytes = File.ReadAllBytes(path);
+        var manifestLength = (int)BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(0, 8));
+        var manifestJson = Encoding.UTF8.GetString(bytes, 8, manifestLength);
+        using var doc = JsonDocument.Parse(manifestJson);
+        using var ms = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(ms))
+        {
+            writer.WriteStartObject();
+            foreach (var prop in doc.RootElement.EnumerateObject())
+            {
+                if (prop.NameEquals("targets"))
+                {
+                    writer.WritePropertyName("targets");
+                    writer.WriteStartArray();
+                    foreach (var target in targets)
+                        writer.WriteStringValue(target);
+                    writer.WriteEndArray();
+                }
+                else
+                {
+                    prop.WriteTo(writer);
+                }
+            }
+            writer.WriteEndObject();
+        }
+
+        var newManifest = ms.ToArray();
+        using var output = new MemoryStream();
+        output.Write(bytes, 0, 8);
+        output.Write(newManifest, 0, newManifest.Length);
+        output.Write(bytes, 8 + manifestLength, bytes.Length - 8 - manifestLength);
+        var result = output.ToArray();
+        BinaryPrimitives.WriteUInt64LittleEndian(result.AsSpan(0, 8), (ulong)newManifest.Length);
+        File.WriteAllBytes(path, result);
     }
 
     static void SaveMinimalCanonicalArtifact(string path)
