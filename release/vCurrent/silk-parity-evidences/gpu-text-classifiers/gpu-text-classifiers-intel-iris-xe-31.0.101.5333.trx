@@ -1,0 +1,152 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="d0a82916-55d0-480b-abda-77a750445c6f" name="khurram.aziz@KHURRAM-AZIZ 2026-12-23 15:39:40" runUser="KHURRAM-AZIZ\khurram.aziz" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-23T15:39:40.8976368+05:00" queuing="2026-12-23T15:39:40.8976375+05:00" start="2026-12-23T15:39:38.8460574+05:00" finish="2026-12-23T15:39:41.8953710+05:00" />
+  <TestSettings name="default" id="a5c47f34-d31b-4d7c-a1ea-38b03bc38d90">
+    <Deployment runDeploymentRoot="khurram.aziz_KHURRAM-AZIZ_2026-12-23_15_39_40" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="0d6f92c5-af88-49a4-bfd8-72fdf8a4192a" testId="c54428fa-561b-971b-8264-c9d34bc7c2c9" testName="Gradients_Batch_MatchReverseAutograd" computerName="KHURRAM-AZIZ" duration="00:00:00.0389680" startTime="2026-12-23T15:39:41.0204236+05:00" endTime="2026-12-23T15:39:41.0593912+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="0d6f92c5-af88-49a4-bfd8-72fdf8a4192a" />
+    <UnitTestResult executionId="0da87aa6-c799-4651-94c8-42b882eaabd2" testId="3847e806-5423-5667-3b1b-37ea7e8c25aa" testName="Forward_Batch_MatchesCpuTextClassifierModel" computerName="KHURRAM-AZIZ" duration="00:00:00.0935130" startTime="2026-12-23T15:39:40.9268697+05:00" endTime="2026-12-23T15:39:41.0203815+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="0da87aa6-c799-4651-94c8-42b882eaabd2" />
+    <UnitTestResult executionId="cb7b648a-0fbe-46d2-a4a5-78ad377e13ec" testId="daf3795a-f069-52bb-742b-d124290655b7" testName="Forward_Batch_MatchesCpuTokenClassifierModel" computerName="KHURRAM-AZIZ" duration="00:00:00.0342310" startTime="2026-12-23T15:39:41.5486668+05:00" endTime="2026-12-23T15:39:41.5828966+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="cb7b648a-0fbe-46d2-a4a5-78ad377e13ec" />
+    <UnitTestResult executionId="6acb5164-0f0d-4030-afa2-1f8034382145" testId="74c8bd99-3243-603d-38cd-8c40a0795879" testName="PrecisionQuantization_ConstructorContract_IsExplicit" computerName="KHURRAM-AZIZ" duration="00:00:00.0631890" startTime="2026-12-23T15:39:41.3543444+05:00" endTime="2026-12-23T15:39:41.4175324+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6acb5164-0f0d-4030-afa2-1f8034382145" />
+    <UnitTestResult executionId="d3064fb5-facd-4758-9170-5ef4c89b4edd" testId="6b21ad3c-026c-2cf6-3b6d-505acb122568" testName="Gradients_Batch_MatchReverseAutograd" computerName="KHURRAM-AZIZ" duration="00:00:00.1449090" startTime="2026-12-23T15:39:40.5325535+05:00" endTime="2026-12-23T15:39:40.6774620+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d3064fb5-facd-4758-9170-5ef4c89b4edd" />
+    <UnitTestResult executionId="5a993511-a7ec-44bd-9209-251dfd6ad2e6" testId="2d174950-3066-c464-bc6d-160a1ab436ba" testName="NarrowIngest_And_NativeBundleRoundTrip_MatchF32Forward" computerName="KHURRAM-AZIZ" duration="00:00:00.1610090" startTime="2026-12-23T15:39:41.0940877+05:00" endTime="2026-12-23T15:39:41.2550958+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="5a993511-a7ec-44bd-9209-251dfd6ad2e6" />
+    <UnitTestResult executionId="0806e08b-d3c0-498d-b4f4-c60213a68f50" testId="795c5e83-b965-5305-c6c9-69851346b8e6" testName="SetWeightsCpuLayout_ExportCpuLayout_HasConsistentShapes" computerName="KHURRAM-AZIZ" duration="00:00:00.0506030" startTime="2026-12-23T15:39:40.7360213+05:00" endTime="2026-12-23T15:39:40.7866239+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="0806e08b-d3c0-498d-b4f4-c60213a68f50" />
+    <UnitTestResult executionId="22d94068-8170-471d-a8ea-0d991066b576" testId="453a69c7-97a0-4f71-959f-8e467a18af91" testName="NarrowRuntime_Forward_Bf16AndF16_MatchF32" computerName="KHURRAM-AZIZ" duration="00:00:00.0991670" startTime="2026-12-23T15:39:41.2551409+05:00" endTime="2026-12-23T15:39:41.3543070+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="22d94068-8170-471d-a8ea-0d991066b576" />
+    <UnitTestResult executionId="b94d593c-977b-49e0-b37f-d04b6a84e28c" testId="c8916548-a47e-6262-8616-296cd41eaff6" testName="Members_AfterDispose_ThrowObjectDisposed" computerName="KHURRAM-AZIZ" duration="00:00:00.0346250" startTime="2026-12-23T15:39:41.0594296+05:00" endTime="2026-12-23T15:39:41.0940542+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="b94d593c-977b-49e0-b37f-d04b6a84e28c" />
+    <UnitTestResult executionId="ddcbfbd6-56df-40df-9635-c2b2ac79ef28" testId="bd501db4-8eff-0829-eff8-e8af795c9592" testName="Members_AfterDispose_ThrowObjectDisposed" computerName="KHURRAM-AZIZ" duration="00:00:00.0323590" startTime="2026-12-23T15:39:41.6209395+05:00" endTime="2026-12-23T15:39:41.6532982+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ddcbfbd6-56df-40df-9635-c2b2ac79ef28" />
+    <UnitTestResult executionId="6a53d7a1-8fcf-45c5-9f79-a8536a64028c" testId="9fa72680-2569-436f-295a-e883126439c8" testName="SetWeightsCpuLayout_ExportCpuLayout_RoundTripsExactly" computerName="KHURRAM-AZIZ" duration="00:00:00.0326030" startTime="2026-12-23T15:39:41.4490930+05:00" endTime="2026-12-23T15:39:41.4816953+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6a53d7a1-8fcf-45c5-9f79-a8536a64028c" />
+    <UnitTestResult executionId="e4ec6c1d-53ef-4d48-b87c-ab2c45cdd652" testId="b113542b-9ad9-a12e-738b-c83d124f57b7" testName="Forward_Batch_MatchesAutoDiffReference" computerName="KHURRAM-AZIZ" duration="00:00:00.2907560" startTime="2026-12-23T15:39:40.0247709+05:00" endTime="2026-12-23T15:39:40.3154594+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e4ec6c1d-53ef-4d48-b87c-ab2c45cdd652" />
+    <UnitTestResult executionId="11b2d11d-aff6-46e1-9aeb-9add49223719" testId="5c0a3ea4-9012-3361-49ba-dfcc8230a64e" testName="Forward_F16_Runtime_MatchesF32Reference" computerName="KHURRAM-AZIZ" duration="00:00:00.1112490" startTime="2026-12-23T15:39:40.4211784+05:00" endTime="2026-12-23T15:39:40.5324264+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="11b2d11d-aff6-46e1-9aeb-9add49223719" />
+    <UnitTestResult executionId="956040d0-70a3-4781-ab4e-84d1dce2179a" testId="510faef4-151f-70b4-de26-db1cc39af4a3" testName="Train_LossDecreases_OnSeparableData" computerName="KHURRAM-AZIZ" duration="00:00:00.0666890" startTime="2026-12-23T15:39:41.4817292+05:00" endTime="2026-12-23T15:39:41.5484175+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="956040d0-70a3-4781-ab4e-84d1dce2179a" />
+    <UnitTestResult executionId="e3a77c43-602b-415e-8a53-cb03980bbab5" testId="1f468ae6-5e63-d41a-1ace-544bdf381dd6" testName="Forward_Bf16_Runtime_MatchesF32Reference" computerName="KHURRAM-AZIZ" duration="00:00:00.1034440" startTime="2026-12-23T15:39:40.3176660+05:00" endTime="2026-12-23T15:39:40.4211097+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e3a77c43-602b-415e-8a53-cb03980bbab5" />
+    <UnitTestResult executionId="fb8e79e0-1b59-4543-921b-a3846c3fd761" testId="80474976-ae7c-1f43-089f-64feb52abe1d" testName="Predict_MatchesPerSamplePredictions_BatchInvariance" computerName="KHURRAM-AZIZ" duration="00:00:00.0314870" startTime="2026-12-23T15:39:41.4175631+05:00" endTime="2026-12-23T15:39:41.4490498+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="fb8e79e0-1b59-4543-921b-a3846c3fd761" />
+    <UnitTestResult executionId="44022f61-235a-4b2c-8060-f784115c8335" testId="c45beb2d-55fa-91bf-e402-bc103c15d4fc" testName="Train_LossDecreases_OnSeparableData" computerName="KHURRAM-AZIZ" duration="00:00:00.1378850" startTime="2026-12-23T15:39:40.7866608+05:00" endTime="2026-12-23T15:39:40.9245454+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="44022f61-235a-4b2c-8060-f784115c8335" />
+    <UnitTestResult executionId="560cb0eb-3118-4437-80b5-5c9242ea55a1" testId="636ff936-1aad-5e16-d241-3ed3664a16ec" testName="Train_LossDecreases_OnSeparableData" computerName="KHURRAM-AZIZ" duration="00:00:00.0889979" startTime="2026-12-23T15:39:41.7251362+05:00" endTime="2026-12-23T15:39:41.8141328+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="560cb0eb-3118-4437-80b5-5c9242ea55a1" />
+    <UnitTestResult executionId="731e3130-0a57-48ad-862d-7538b5a7b0e3" testId="91d7c530-f102-fe9b-7d1f-b8dda12e7ce9" testName="SetWeightsCpuLayout_ExportCpuLayout_RoundTripsExactly" computerName="KHURRAM-AZIZ" duration="00:00:00.0389790" startTime="2026-12-23T15:39:41.6861220+05:00" endTime="2026-12-23T15:39:41.7251003+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="731e3130-0a57-48ad-862d-7538b5a7b0e3" />
+    <UnitTestResult executionId="f98ce2a1-77a3-481c-a1a7-af8e06709804" testId="daacfefc-54e1-19e9-7184-d45e794d6dd0" testName="Predict_MatchesPerSamplePredictions_BatchInvariance" computerName="KHURRAM-AZIZ" duration="00:00:00.0327420" startTime="2026-12-23T15:39:41.6533309+05:00" endTime="2026-12-23T15:39:41.6860720+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="f98ce2a1-77a3-481c-a1a7-af8e06709804" />
+    <UnitTestResult executionId="c76da12e-02ac-4fca-9ff9-03742622c3c8" testId="ab3697ac-a031-9cd5-d8b6-48f630e2e61e" testName="Members_AfterDispose_ThrowObjectDisposed" computerName="KHURRAM-AZIZ" duration="00:00:00.0584760" startTime="2026-12-23T15:39:40.6775023+05:00" endTime="2026-12-23T15:39:40.7359774+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="c76da12e-02ac-4fca-9ff9-03742622c3c8" />
+    <UnitTestResult executionId="50bbb349-ba4c-4368-8d54-69d5e57aaf5b" testId="e7fbdcd8-e06e-19e6-3761-04f77fdf0ec3" testName="Gradients_Batch_MatchReverseAutograd" computerName="KHURRAM-AZIZ" duration="00:00:00.0379699" startTime="2026-12-23T15:39:41.5829337+05:00" endTime="2026-12-23T15:39:41.6209030+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="50bbb349-ba4c-4368-8d54-69d5e57aaf5b" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="SetWeightsCpuLayout_ExportCpuLayout_RoundTripsExactly" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="91d7c530-f102-fe9b-7d1f-b8dda12e7ce9">
+      <Execution id="731e3130-0a57-48ad-862d-7538b5a7b0e3" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTokenClassifierTests" name="SetWeightsCpuLayout_ExportCpuLayout_RoundTripsExactly" />
+    </UnitTest>
+    <UnitTest name="Train_LossDecreases_OnSeparableData" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="636ff936-1aad-5e16-d241-3ed3664a16ec">
+      <Execution id="560cb0eb-3118-4437-80b5-5c9242ea55a1" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTokenClassifierTests" name="Train_LossDecreases_OnSeparableData" />
+    </UnitTest>
+    <UnitTest name="Predict_MatchesPerSamplePredictions_BatchInvariance" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="daacfefc-54e1-19e9-7184-d45e794d6dd0">
+      <Execution id="f98ce2a1-77a3-481c-a1a7-af8e06709804" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTokenClassifierTests" name="Predict_MatchesPerSamplePredictions_BatchInvariance" />
+    </UnitTest>
+    <UnitTest name="Forward_F16_Runtime_MatchesF32Reference" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="5c0a3ea4-9012-3361-49ba-dfcc8230a64e">
+      <Execution id="11b2d11d-aff6-46e1-9aeb-9add49223719" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTextConvClassifierTests" name="Forward_F16_Runtime_MatchesF32Reference" />
+    </UnitTest>
+    <UnitTest name="Gradients_Batch_MatchReverseAutograd" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="e7fbdcd8-e06e-19e6-3761-04f77fdf0ec3">
+      <Execution id="50bbb349-ba4c-4368-8d54-69d5e57aaf5b" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTokenClassifierTests" name="Gradients_Batch_MatchReverseAutograd" />
+    </UnitTest>
+    <UnitTest name="Train_LossDecreases_OnSeparableData" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="510faef4-151f-70b4-de26-db1cc39af4a3">
+      <Execution id="956040d0-70a3-4781-ab4e-84d1dce2179a" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTextLinearClassifierTests" name="Train_LossDecreases_OnSeparableData" />
+    </UnitTest>
+    <UnitTest name="Members_AfterDispose_ThrowObjectDisposed" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="bd501db4-8eff-0829-eff8-e8af795c9592">
+      <Execution id="ddcbfbd6-56df-40df-9635-c2b2ac79ef28" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTokenClassifierTests" name="Members_AfterDispose_ThrowObjectDisposed" />
+    </UnitTest>
+    <UnitTest name="Predict_MatchesPerSamplePredictions_BatchInvariance" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="80474976-ae7c-1f43-089f-64feb52abe1d">
+      <Execution id="fb8e79e0-1b59-4543-921b-a3846c3fd761" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTextLinearClassifierTests" name="Predict_MatchesPerSamplePredictions_BatchInvariance" />
+    </UnitTest>
+    <UnitTest name="PrecisionQuantization_ConstructorContract_IsExplicit" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="74c8bd99-3243-603d-38cd-8c40a0795879">
+      <Execution id="6acb5164-0f0d-4030-afa2-1f8034382145" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTextLinearClassifierTests" name="PrecisionQuantization_ConstructorContract_IsExplicit" />
+    </UnitTest>
+    <UnitTest name="Members_AfterDispose_ThrowObjectDisposed" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="c8916548-a47e-6262-8616-296cd41eaff6">
+      <Execution id="b94d593c-977b-49e0-b37f-d04b6a84e28c" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTextLinearClassifierTests" name="Members_AfterDispose_ThrowObjectDisposed" />
+    </UnitTest>
+    <UnitTest name="Forward_Batch_MatchesCpuTokenClassifierModel" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="daf3795a-f069-52bb-742b-d124290655b7">
+      <Execution id="cb7b648a-0fbe-46d2-a4a5-78ad377e13ec" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTokenClassifierTests" name="Forward_Batch_MatchesCpuTokenClassifierModel" />
+    </UnitTest>
+    <UnitTest name="Gradients_Batch_MatchReverseAutograd" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="c54428fa-561b-971b-8264-c9d34bc7c2c9">
+      <Execution id="0d6f92c5-af88-49a4-bfd8-72fdf8a4192a" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTextLinearClassifierTests" name="Gradients_Batch_MatchReverseAutograd" />
+    </UnitTest>
+    <UnitTest name="Forward_Batch_MatchesAutoDiffReference" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="b113542b-9ad9-a12e-738b-c83d124f57b7">
+      <Execution id="e4ec6c1d-53ef-4d48-b87c-ab2c45cdd652" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTextConvClassifierTests" name="Forward_Batch_MatchesAutoDiffReference" />
+    </UnitTest>
+    <UnitTest name="SetWeightsCpuLayout_ExportCpuLayout_RoundTripsExactly" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="9fa72680-2569-436f-295a-e883126439c8">
+      <Execution id="6a53d7a1-8fcf-45c5-9f79-a8536a64028c" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTextLinearClassifierTests" name="SetWeightsCpuLayout_ExportCpuLayout_RoundTripsExactly" />
+    </UnitTest>
+    <UnitTest name="Gradients_Batch_MatchReverseAutograd" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="6b21ad3c-026c-2cf6-3b6d-505acb122568">
+      <Execution id="d3064fb5-facd-4758-9170-5ef4c89b4edd" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTextConvClassifierTests" name="Gradients_Batch_MatchReverseAutograd" />
+    </UnitTest>
+    <UnitTest name="NarrowRuntime_Forward_Bf16AndF16_MatchF32" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="453a69c7-97a0-4f71-959f-8e467a18af91">
+      <Execution id="22d94068-8170-471d-a8ea-0d991066b576" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTextLinearClassifierTests" name="NarrowRuntime_Forward_Bf16AndF16_MatchF32" />
+    </UnitTest>
+    <UnitTest name="NarrowIngest_And_NativeBundleRoundTrip_MatchF32Forward" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="2d174950-3066-c464-bc6d-160a1ab436ba">
+      <Execution id="5a993511-a7ec-44bd-9209-251dfd6ad2e6" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTextLinearClassifierTests" name="NarrowIngest_And_NativeBundleRoundTrip_MatchF32Forward" />
+    </UnitTest>
+    <UnitTest name="Members_AfterDispose_ThrowObjectDisposed" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="ab3697ac-a031-9cd5-d8b6-48f630e2e61e">
+      <Execution id="c76da12e-02ac-4fca-9ff9-03742622c3c8" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTextConvClassifierTests" name="Members_AfterDispose_ThrowObjectDisposed" />
+    </UnitTest>
+    <UnitTest name="Forward_Batch_MatchesCpuTextClassifierModel" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="3847e806-5423-5667-3b1b-37ea7e8c25aa">
+      <Execution id="0da87aa6-c799-4651-94c8-42b882eaabd2" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTextLinearClassifierTests" name="Forward_Batch_MatchesCpuTextClassifierModel" />
+    </UnitTest>
+    <UnitTest name="SetWeightsCpuLayout_ExportCpuLayout_HasConsistentShapes" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="795c5e83-b965-5305-c6c9-69851346b8e6">
+      <Execution id="0806e08b-d3c0-498d-b4f4-c60213a68f50" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTextConvClassifierTests" name="SetWeightsCpuLayout_ExportCpuLayout_HasConsistentShapes" />
+    </UnitTest>
+    <UnitTest name="Train_LossDecreases_OnSeparableData" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="c45beb2d-55fa-91bf-e402-bc103c15d4fc">
+      <Execution id="44022f61-235a-4b2c-8060-f784115c8335" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTextConvClassifierTests" name="Train_LossDecreases_OnSeparableData" />
+    </UnitTest>
+    <UnitTest name="Forward_Bf16_Runtime_MatchesF32Reference" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="1f468ae6-5e63-d41a-1ace-544bdf381dd6">
+      <Execution id="e3a77c43-602b-415e-8a53-cb03980bbab5" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.GpuTextConvClassifierTests" name="Forward_Bf16_Runtime_MatchesF32Reference" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="c54428fa-561b-971b-8264-c9d34bc7c2c9" executionId="0d6f92c5-af88-49a4-bfd8-72fdf8a4192a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="3847e806-5423-5667-3b1b-37ea7e8c25aa" executionId="0da87aa6-c799-4651-94c8-42b882eaabd2" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="daf3795a-f069-52bb-742b-d124290655b7" executionId="cb7b648a-0fbe-46d2-a4a5-78ad377e13ec" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="74c8bd99-3243-603d-38cd-8c40a0795879" executionId="6acb5164-0f0d-4030-afa2-1f8034382145" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="6b21ad3c-026c-2cf6-3b6d-505acb122568" executionId="d3064fb5-facd-4758-9170-5ef4c89b4edd" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="2d174950-3066-c464-bc6d-160a1ab436ba" executionId="5a993511-a7ec-44bd-9209-251dfd6ad2e6" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="795c5e83-b965-5305-c6c9-69851346b8e6" executionId="0806e08b-d3c0-498d-b4f4-c60213a68f50" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="453a69c7-97a0-4f71-959f-8e467a18af91" executionId="22d94068-8170-471d-a8ea-0d991066b576" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c8916548-a47e-6262-8616-296cd41eaff6" executionId="b94d593c-977b-49e0-b37f-d04b6a84e28c" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="bd501db4-8eff-0829-eff8-e8af795c9592" executionId="ddcbfbd6-56df-40df-9635-c2b2ac79ef28" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="9fa72680-2569-436f-295a-e883126439c8" executionId="6a53d7a1-8fcf-45c5-9f79-a8536a64028c" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="b113542b-9ad9-a12e-738b-c83d124f57b7" executionId="e4ec6c1d-53ef-4d48-b87c-ab2c45cdd652" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="5c0a3ea4-9012-3361-49ba-dfcc8230a64e" executionId="11b2d11d-aff6-46e1-9aeb-9add49223719" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="510faef4-151f-70b4-de26-db1cc39af4a3" executionId="956040d0-70a3-4781-ab4e-84d1dce2179a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="1f468ae6-5e63-d41a-1ace-544bdf381dd6" executionId="e3a77c43-602b-415e-8a53-cb03980bbab5" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="80474976-ae7c-1f43-089f-64feb52abe1d" executionId="fb8e79e0-1b59-4543-921b-a3846c3fd761" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c45beb2d-55fa-91bf-e402-bc103c15d4fc" executionId="44022f61-235a-4b2c-8060-f784115c8335" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="636ff936-1aad-5e16-d241-3ed3664a16ec" executionId="560cb0eb-3118-4437-80b5-5c9242ea55a1" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="91d7c530-f102-fe9b-7d1f-b8dda12e7ce9" executionId="731e3130-0a57-48ad-862d-7538b5a7b0e3" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="daacfefc-54e1-19e9-7184-d45e794d6dd0" executionId="f98ce2a1-77a3-481c-a1a7-af8e06709804" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="ab3697ac-a031-9cd5-d8b6-48f630e2e61e" executionId="c76da12e-02ac-4fca-9ff9-03742622c3c8" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e7fbdcd8-e06e-19e6-3761-04f77fdf0ec3" executionId="50bbb349-ba4c-4368-8d54-69d5e57aaf5b" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="22" executed="22" passed="22" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+  </ResultSummary>
+</TestRun>

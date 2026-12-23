@@ -1,0 +1,62 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="78a6aa8f-ea05-4dbb-ac04-aaf8e5845baf" name="khurram.aziz@KHURRAM-AZIZ 2026-12-23 15:39:30" runUser="KHURRAM-AZIZ\khurram.aziz" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-23T15:39:30.2897062+05:00" queuing="2026-12-23T15:39:30.2897066+05:00" start="2026-12-23T15:39:28.1848211+05:00" finish="2026-12-23T15:39:30.2942286+05:00" />
+  <TestSettings name="default" id="880767ff-1e06-499a-82d7-dd74755180d1">
+    <Deployment runDeploymentRoot="khurram.aziz_KHURRAM-AZIZ_2026-12-23_15_39_30" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="708fc361-5744-45f1-965d-8de9900c5b4e" testId="378b8afe-847b-3b86-8910-254fdb29429c" testName="Forward_MatchesCpu" computerName="KHURRAM-AZIZ" duration="00:00:00.4345830" startTime="2026-12-23T15:39:29.4093053+05:00" endTime="2026-12-23T15:39:29.8437993+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="708fc361-5744-45f1-965d-8de9900c5b4e" />
+    <UnitTestResult executionId="1fa38ace-77ab-4e7d-9869-5636086b140a" testId="90f22181-cf3f-06ec-e895-ec8545ce999f" testName="Step_WeightsMatchCpu" computerName="KHURRAM-AZIZ" duration="00:00:00.0915280" startTime="2026-12-23T15:39:30.0736612+05:00" endTime="2026-12-23T15:39:30.1651886+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="1fa38ace-77ab-4e7d-9869-5636086b140a" />
+    <UnitTestResult executionId="2823b37e-805b-4023-b0eb-dfb453ca2ab8" testId="79708ebe-f8b2-4259-204a-ba26e8a44ae3" testName="SaveLoadRoundTrip_LogitsAndLossMatchCpu" computerName="KHURRAM-AZIZ" duration="00:00:00.1163490" startTime="2026-12-23T15:39:29.8460699+05:00" endTime="2026-12-23T15:39:29.9624190+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="2823b37e-805b-4023-b0eb-dfb453ca2ab8" />
+    <UnitTestResult executionId="6b458e0e-1df9-4f1d-a525-d8bfa414e598" testId="fb3fb89b-b949-7214-a9f0-849c69364c94" testName="Step_GradientsMatchCpu" computerName="KHURRAM-AZIZ" duration="00:00:00.1111210" startTime="2026-12-23T15:39:29.9624901+05:00" endTime="2026-12-23T15:39:30.0736101+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6b458e0e-1df9-4f1d-a525-d8bfa414e598">
+      <Output>
+        <StdOut>tok_emb.weight: grad maxAbs=0.00014463067&#xD;
+final_norm.weight: grad maxAbs=7.730909E-06&#xD;
+final_norm.bias: grad maxAbs=7.4505806E-08&#xD;
+layers.0.ln1.weight: grad maxAbs=2.188608E-05&#xD;
+layers.0.ln1.bias: grad maxAbs=2.1304935E-05&#xD;
+layers.0.ln2.weight: grad maxAbs=2.8476119E-05&#xD;
+layers.0.ln2.bias: grad maxAbs=2.5028363E-05&#xD;
+layers.0.q_proj.weight: grad maxAbs=0&#xD;
+layers.0.k_proj.weight: grad maxAbs=0&#xD;
+layers.0.v_proj.weight: grad maxAbs=1.6921666E-05&#xD;
+layers.0.o_proj.weight: grad maxAbs=3.0938536E-05&#xD;
+layers.0.mlp_fc1.weight: grad maxAbs=2.246839E-05&#xD;
+layers.0.mlp_fc1.bias: grad maxAbs=9.608804E-06&#xD;
+layers.0.mlp_fc2.weight: grad maxAbs=1.6093254E-05&#xD;
+layers.0.mlp_fc2.bias: grad maxAbs=1.6335398E-06</StdOut>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="SaveLoadRoundTrip_LogitsAndLossMatchCpu" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="79708ebe-f8b2-4259-204a-ba26e8a44ae3">
+      <Execution id="2823b37e-805b-4023-b0eb-dfb453ca2ab8" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkTinyShakespeareTrainerTests" name="SaveLoadRoundTrip_LogitsAndLossMatchCpu" />
+    </UnitTest>
+    <UnitTest name="Forward_MatchesCpu" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="378b8afe-847b-3b86-8910-254fdb29429c">
+      <Execution id="708fc361-5744-45f1-965d-8de9900c5b4e" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkTinyShakespeareTrainerTests" name="Forward_MatchesCpu" />
+    </UnitTest>
+    <UnitTest name="Step_GradientsMatchCpu" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="fb3fb89b-b949-7214-a9f0-849c69364c94">
+      <Execution id="6b458e0e-1df9-4f1d-a525-d8bfa414e598" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkTinyShakespeareTrainerTests" name="Step_GradientsMatchCpu" />
+    </UnitTest>
+    <UnitTest name="Step_WeightsMatchCpu" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="90f22181-cf3f-06ec-e895-ec8545ce999f">
+      <Execution id="1fa38ace-77ab-4e7d-9869-5636086b140a" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkTinyShakespeareTrainerTests" name="Step_WeightsMatchCpu" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="378b8afe-847b-3b86-8910-254fdb29429c" executionId="708fc361-5744-45f1-965d-8de9900c5b4e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="90f22181-cf3f-06ec-e895-ec8545ce999f" executionId="1fa38ace-77ab-4e7d-9869-5636086b140a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="79708ebe-f8b2-4259-204a-ba26e8a44ae3" executionId="2823b37e-805b-4023-b0eb-dfb453ca2ab8" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="fb3fb89b-b949-7214-a9f0-849c69364c94" executionId="6b458e0e-1df9-4f1d-a525-d8bfa414e598" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="4" executed="4" passed="4" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+  </ResultSummary>
+</TestRun>

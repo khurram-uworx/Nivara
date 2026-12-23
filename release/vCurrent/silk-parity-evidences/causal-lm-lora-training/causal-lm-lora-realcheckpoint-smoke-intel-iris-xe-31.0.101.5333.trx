@@ -1,0 +1,89 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="e62aaebf-64b4-44f5-b27b-ef7984033132" name="khurram.aziz@KHURRAM-AZIZ 2026-12-23 15:42:16" runUser="KHURRAM-AZIZ\khurram.aziz" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-23T15:42:16.3370044+05:00" queuing="2026-12-23T15:42:16.3370048+05:00" start="2026-12-23T15:41:51.4153358+05:00" finish="2026-12-23T15:42:16.3374215+05:00" />
+  <TestSettings name="default" id="54a3f0b8-b06c-423e-9fd6-26781f8c4868">
+    <Deployment runDeploymentRoot="khurram.aziz_KHURRAM-AZIZ_2026-12-23_15_42_16" />
+  </TestSettings>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="0" executed="0" passed="0" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>Fatal error.&#xD;
+0xC0000005&#xD;
+   at Silk.NET.OpenCL.CL.Finish(IntPtr)&#xD;
+   at Nivara.Silk.SilkRuntime.Dispose()&#xD;
+   at Nivara.Tests.Gpu.SilkLlamaLoRATrainerParityTests.RealCheckpoint_Qwen05B_LoraQv_ForwardLossParitySmoke()&#xD;
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(System.Object, IntPtr*)&#xD;
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(System.Object, System.Reflection.BindingFlags)&#xD;
+   at System.Reflection.RuntimeMethodInfo.Invoke(System.Object, System.Reflection.BindingFlags, System.Reflection.Binder, System.Object[], System.Globalization.CultureInfo)&#xD;
+   at System.Reflection.MethodBase.Invoke(System.Object, System.Object[])&#xD;
+   at NUnit.Framework.Internal.Reflect.InvokeMethod(System.Reflection.MethodInfo, System.Object, System.Object[])&#xD;
+   at NUnit.Framework.Internal.MethodWrapper.Invoke(System.Object, System.Object[])&#xD;
+   at NUnit.Framework.Internal.Commands.TestMethodCommand.InvokeTestMethod(NUnit.Framework.Internal.TestExecutionContext, Boolean)&#xD;
+   at NUnit.Framework.Internal.Commands.TestMethodCommand.RunTestMethod(NUnit.Framework.Internal.TestExecutionContext)&#xD;
+   at NUnit.Framework.Internal.Commands.TestMethodCommand.Execute(NUnit.Framework.Internal.TestExecutionContext)&#xD;
+   at NUnit.Framework.Internal.Execution.SimpleWorkItem+&lt;&gt;c__DisplayClass3_0.&lt;PerformWork&gt;b__0()&#xD;
+   at NUnit.Framework.Internal.ContextUtils+&lt;&gt;c__DisplayClass1_0`1[[System.__Canon, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]].&lt;DoIsolated&gt;b__0(System.Object)&#xD;
+   at NUnit.Framework.Internal.ContextUtils+&lt;&gt;c__DisplayClass2_0.&lt;DoIsolated&gt;b__0(System.Object)&#xD;
+   at System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, System.Object)&#xD;
+   at NUnit.Framework.Internal.ContextUtils.DoIsolated(System.Threading.ContextCallback, System.Object)&#xD;
+   at NUnit.Framework.Internal.ContextUtils.DoIsolated[[System.__Canon, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]](System.Func`1&lt;System.__Canon&gt;)&#xD;
+   at NUnit.Framework.Internal.Execution.SimpleWorkItem.PerformWork()&#xD;
+   at NUnit.Framework.Internal.Execution.WorkItem.RunOnCurrentThread()&#xD;
+   at NUnit.Framework.Internal.Execution.WorkItem.Execute()&#xD;
+   at NUnit.Framework.Internal.Execution.ParallelWorkItemDispatcher.Dispatch(NUnit.Framework.Internal.Execution.WorkItem, NUnit.Framework.Internal.Execution.ParallelExecutionStrategy)&#xD;
+   at NUnit.Framework.Internal.Execution.ParallelWorkItemDispatcher.Dispatch(NUnit.Framework.Internal.Execution.WorkItem)&#xD;
+   at NUnit.Framework.Internal.Execution.CompositeWorkItem.RunChildren()&#xD;
+   at NUnit.Framework.Internal.Execution.CompositeWorkItem.PerformWork()&#xD;
+   at NUnit.Framework.Internal.Execution.WorkItem.RunOnCurrentThread()&#xD;
+   at NUnit.Framework.Internal.Execution.WorkItem.Execute()&#xD;
+   at NUnit.Framework.Internal.Execution.TestWorker.TestWorkerThreadProc()&#xD;
+   at System.Threading.Thread+StartHelper.Callback(System.Object)&#xD;
+   at System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, System.Object)&#xD;
+   at System.Threading.Thread.StartCallback(System.Threading.Thread*)&#xD;
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="KHURRAM-AZIZ" outcome="Error" timestamp="2026-12-23T15:42:16.2816234+05:00">
+        <Text>The active test run was aborted. Reason: Test host process crashed : Process path: E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\testhost.exe&#xD;
+Fatal error.&#xD;
+0xC0000005&#xD;
+   at Silk.NET.OpenCL.CL.Finish(IntPtr)&#xD;
+   at Nivara.Silk.SilkRuntime.Dispose()&#xD;
+   at Nivara.Tests.Gpu.SilkLlamaLoRATrainerParityTests.RealCheckpoint_Qwen05B_LoraQv_ForwardLossParitySmoke()&#xD;
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(System.Object, IntPtr*)&#xD;
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(System.Object, System.Reflection.BindingFlags)&#xD;
+   at System.Reflection.RuntimeMethodInfo.Invoke(System.Object, System.Reflection.BindingFlags, System.Reflection.Binder, System.Object[], System.Globalization.CultureInfo)&#xD;
+   at System.Reflection.MethodBase.Invoke(System.Object, System.Object[])&#xD;
+   at NUnit.Framework.Internal.Reflect.InvokeMethod(System.Reflection.MethodInfo, System.Object, System.Object[])&#xD;
+   at NUnit.Framework.Internal.MethodWrapper.Invoke(System.Object, System.Object[])&#xD;
+   at NUnit.Framework.Internal.Commands.TestMethodCommand.InvokeTestMethod(NUnit.Framework.Internal.TestExecutionContext, Boolean)&#xD;
+   at NUnit.Framework.Internal.Commands.TestMethodCommand.RunTestMethod(NUnit.Framework.Internal.TestExecutionContext)&#xD;
+   at NUnit.Framework.Internal.Commands.TestMethodCommand.Execute(NUnit.Framework.Internal.TestExecutionContext)&#xD;
+   at NUnit.Framework.Internal.Execution.SimpleWorkItem+&lt;&gt;c__DisplayClass3_0.&lt;PerformWork&gt;b__0()&#xD;
+   at NUnit.Framework.Internal.ContextUtils+&lt;&gt;c__DisplayClass1_0`1[[System.__Canon, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]].&lt;DoIsolated&gt;b__0(System.Object)&#xD;
+   at NUnit.Framework.Internal.ContextUtils+&lt;&gt;c__DisplayClass2_0.&lt;DoIsolated&gt;b__0(System.Object)&#xD;
+   at System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, System.Object)&#xD;
+   at NUnit.Framework.Internal.ContextUtils.DoIsolated(System.Threading.ContextCallback, System.Object)&#xD;
+   at NUnit.Framework.Internal.ContextUtils.DoIsolated[[System.__Canon, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]](System.Func`1&lt;System.__Canon&gt;)&#xD;
+   at NUnit.Framework.Internal.Execution.SimpleWorkItem.PerformWork()&#xD;
+   at NUnit.Framework.Internal.Execution.WorkItem.RunOnCurrentThread()&#xD;
+   at NUnit.Framework.Internal.Execution.WorkItem.Execute()&#xD;
+   at NUnit.Framework.Internal.Execution.ParallelWorkItemDispatcher.Dispatch(NUnit.Framework.Internal.Execution.WorkItem, NUnit.Framework.Internal.Execution.ParallelExecutionStrategy)&#xD;
+   at NUnit.Framework.Internal.Execution.ParallelWorkItemDispatcher.Dispatch(NUnit.Framework.Internal.Execution.WorkItem)&#xD;
+   at NUnit.Framework.Internal.Execution.CompositeWorkItem.RunChildren()&#xD;
+   at NUnit.Framework.Internal.Execution.CompositeWorkItem.PerformWork()&#xD;
+   at NUnit.Framework.Internal.Execution.WorkItem.RunOnCurrentThread()&#xD;
+   at NUnit.Framework.Internal.Execution.WorkItem.Execute()&#xD;
+   at NUnit.Framework.Internal.Execution.TestWorker.TestWorkerThreadProc()&#xD;
+   at System.Threading.Thread+StartHelper.Callback(System.Object)&#xD;
+   at System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, System.Object)&#xD;
+   at System.Threading.Thread.StartCallback(System.Threading.Thread*)&#xD;
+</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>
