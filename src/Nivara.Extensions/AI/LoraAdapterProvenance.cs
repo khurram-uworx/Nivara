@@ -144,58 +144,80 @@ public static class LoraAdapterProvenance
             return false;
         }
 
-        if (TryGetRequired(metadata, "nivara.adapter.format", out var format)
-            && !string.Equals(format, manifest.Format, StringComparison.Ordinal))
+        if (!TryGetRequired(metadata, "nivara.adapter.format", out var format))
+        {
+            failureReason = "Missing required metadata key 'nivara.adapter.format'.";
+            return false;
+        }
+
+        if (!string.Equals(format, manifest.Format, StringComparison.Ordinal))
         {
             failureReason = $"Adapter format mismatch: expected '{manifest.Format}', got '{format}'.";
             return false;
         }
 
-        if (TryGetRequired(metadata, "nivara.adapter.kind", out var adapterKind)
-            && !string.Equals(adapterKind, manifest.Kind, StringComparison.Ordinal))
+        if (!TryGetRequired(metadata, "nivara.adapter.kind", out var adapterKind))
+        {
+            failureReason = "Missing required metadata key 'nivara.adapter.kind'.";
+            return false;
+        }
+
+        if (!string.Equals(adapterKind, manifest.Kind, StringComparison.Ordinal))
         {
             failureReason = $"Adapter kind mismatch: expected '{manifest.Kind}', got '{adapterKind}'.";
             return false;
         }
 
-        if (TryGetRequired(metadata, "nivara.adapter.version", out var adapterVersion))
+        if (!TryGetRequired(metadata, "nivara.adapter.version", out var adapterVersion))
         {
-            var expectedVersion = manifest.Version.ToString(CultureInfo.InvariantCulture);
-            if (!string.Equals(adapterVersion, expectedVersion, StringComparison.Ordinal))
-            {
-                failureReason = $"Adapter version mismatch: expected '{expectedVersion}', got '{adapterVersion}'.";
-                return false;
-            }
+            failureReason = "Missing required metadata key 'nivara.adapter.version'.";
+            return false;
         }
 
-        if (TryGetRequired(metadata, "nivara.adapter.rank", out var rank))
+        var expectedVersion = manifest.Version.ToString(CultureInfo.InvariantCulture);
+        if (!string.Equals(adapterVersion, expectedVersion, StringComparison.Ordinal))
         {
-            var expectedRank = manifest.Rank.ToString(CultureInfo.InvariantCulture);
-            if (!string.Equals(rank, expectedRank, StringComparison.Ordinal))
-            {
-                failureReason = $"Adapter rank mismatch: expected '{expectedRank}', got '{rank}'.";
-                return false;
-            }
+            failureReason = $"Adapter version mismatch: expected '{expectedVersion}', got '{adapterVersion}'.";
+            return false;
         }
 
-        if (TryGetRequired(metadata, "nivara.adapter.alpha", out var alpha))
+        if (!TryGetRequired(metadata, "nivara.adapter.rank", out var rank))
         {
-            var expectedAlpha = manifest.Alpha.ToString("R", CultureInfo.InvariantCulture);
-            if (!string.Equals(alpha, expectedAlpha, StringComparison.Ordinal))
-            {
-                failureReason = $"Adapter alpha mismatch: expected '{expectedAlpha}', got '{alpha}'.";
-                return false;
-            }
+            failureReason = "Missing required metadata key 'nivara.adapter.rank'.";
+            return false;
         }
 
-        if (TryGetRequired(metadata, "nivara.adapter.targets", out var targetsJson))
+        var expectedRank = manifest.Rank.ToString(CultureInfo.InvariantCulture);
+        if (!string.Equals(rank, expectedRank, StringComparison.Ordinal))
         {
-            var expectedTargets = JsonSerializer.Serialize(targets);
-            if (!string.Equals(targetsJson, expectedTargets, StringComparison.Ordinal))
-            {
-                failureReason = $"Adapter targets mismatch: expected '{expectedTargets}', got '{targetsJson}'.";
-                return false;
-            }
+            failureReason = $"Adapter rank mismatch: expected '{expectedRank}', got '{rank}'.";
+            return false;
+        }
+
+        if (!TryGetRequired(metadata, "nivara.adapter.alpha", out var alpha))
+        {
+            failureReason = "Missing required metadata key 'nivara.adapter.alpha'.";
+            return false;
+        }
+
+        var expectedAlpha = manifest.Alpha.ToString("R", CultureInfo.InvariantCulture);
+        if (!string.Equals(alpha, expectedAlpha, StringComparison.Ordinal))
+        {
+            failureReason = $"Adapter alpha mismatch: expected '{expectedAlpha}', got '{alpha}'.";
+            return false;
+        }
+
+        if (!TryGetRequired(metadata, "nivara.adapter.targets", out var targetsJson))
+        {
+            failureReason = "Missing required metadata key 'nivara.adapter.targets'.";
+            return false;
+        }
+
+        var expectedTargets = JsonSerializer.Serialize(targets);
+        if (!string.Equals(targetsJson, expectedTargets, StringComparison.Ordinal))
+        {
+            failureReason = $"Adapter targets mismatch: expected '{expectedTargets}', got '{targetsJson}'.";
+            return false;
         }
 
         failureReason = null;
