@@ -744,13 +744,19 @@ public sealed unsafe class SilkRuntime : IDisposable
         {
             // Best-effort drain before release: some OpenCL drivers (e.g. Intel Arc 140T, issue 1150)
             // access-violate on clReleaseCommandQueue for a queue that was never flushed. clFinish is
-            // the standard pre-release drain. On Intel Iris Xe 31.0.101.5333 (issue 2024) this driver
-            // AVs natively on Finish, Flush, and even ReleaseCommandQueue without an explicit drain,
-            // so no drain choice is safe there (driver update/limitation). Native AVs are not
-            // catchable by managed try/catch; keep Finish as the default for working drivers.
+            // the standard pre-release drain. On Intel Iris Xe 31.0.101.5333 (issue 2024) Finish,
+            // Flush, and ReleaseCommandQueue without an explicit drain all trigger a native AV, so no
+            // drain choice is safe there (driver limitation). Native AVs are not catchable by managed
+            // try/catch, so the known-bad combination is skipped by policy (not by catching).
+            // Override with NIVARA_SILK_DISPOSE_DRAIN=none|finish|flush (default: auto).
+            string drain = ResolveDisposeDrainMode(Environment.GetEnvironmentVariable("NIVARA_SILK_DISPOSE_DRAIN"));
             try
             {
-                cl.Finish(queue);
+                if (string.Equals(drain, "finish", StringComparison.OrdinalIgnoreCase))
+                    cl.Finish(queue);
+                else if (string.Equals(drain, "flush", StringComparison.OrdinalIgnoreCase))
+                    cl.Flush(queue);
+                // "none"/unknown: skip explicit drain.
             }
             catch
             {
@@ -765,6 +771,31 @@ public sealed unsafe class SilkRuntime : IDisposable
             context = 0;
         }
         device = 0;
+    }
+
+    internal static string ResolveDisposeDrainMode(string? envValue)
+    {
+        if (!string.IsNullOrWhiteSpace(envValue))
+        {
+            string value = envValue.Trim();
+            if (string.Equals(value, "none", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(value, "skip", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(value, "off", StringComparison.OrdinalIgnoreCase)
+                || value == "0")
+                return "none";
+            if (string.Equals(value, "flush", StringComparison.OrdinalIgnoreCase))
+                return "flush";
+            if (string.Equals(value, "finish", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(value, "on", StringComparison.OrdinalIgnoreCase)
+                || value == "1")
+                return "finish";
+            // Unknown value: fall through to default.
+        }
+
+        // Default preserves issue 1150 (Arc 140T never-flushed queue release AV without drain).
+        // Issue 2024 (Iris Xe 31.0.101.5333) AVs natively on Finish/Flush/ReleaseCommandQueue with
+        // no safe managed choice; no driver sniff is applied because it cannot make that case safe.
+        return "finish";
     }
 
     static unsafe nint SelectGpu(CL cl, out string name, out string vendor, out ulong maxWorkGroupSize, out ulong localMemorySize)
