@@ -742,10 +742,20 @@ public sealed unsafe class SilkRuntime : IDisposable
         }
         if (queue != 0)
         {
-            // Drain before release: some OpenCL drivers (Intel Arc) access-violate on
-            // clReleaseCommandQueue for a queue that was never flushed. Finish is a
-            // no-op on an empty in-order queue and is the standard pre-release step.
-            cl.Finish(queue);
+            // Best-effort drain before release: some OpenCL drivers (e.g. Intel Arc 140T, issue 1150)
+            // access-violate on clReleaseCommandQueue for a queue that was never flushed. clFinish is
+            // the standard pre-release drain. On Intel Iris Xe 31.0.101.5333 (issue 2024) this driver
+            // AVs natively on Finish, Flush, and even ReleaseCommandQueue without an explicit drain,
+            // so no drain choice is safe there (driver update/limitation). Native AVs are not
+            // catchable by managed try/catch; keep Finish as the default for working drivers.
+            try
+            {
+                cl.Finish(queue);
+            }
+            catch
+            {
+                // Best-effort: continue releasing the queue/context even if drain fails.
+            }
             cl.ReleaseCommandQueue(queue);
             queue = 0;
         }
