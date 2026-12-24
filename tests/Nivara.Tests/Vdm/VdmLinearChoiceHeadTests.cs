@@ -378,12 +378,13 @@ public class VdmLinearChoiceHeadTests
     {
         using var embedder = new HashEmbeddingGenerator(dimensions: 32);
         using var head = new VdmLinearChoiceHead(32, ThreeOptions);
-        // All labels deliberately wrong relative to head predictions.
-        var examples = ProbeTexts.Select(text =>
+        // All labels deliberately wrong relative to head predictions, while keeping >=2 distinct labels.
+        var examples = ProbeTexts.Select((text, i) =>
         {
             var emb = embedder.Embed(text);
             var pred = head.Predict(emb).Choice;
-            var wrong = ThreeOptions.First(o => !string.Equals(o, pred, StringComparison.Ordinal));
+            var wrongOptions = ThreeOptions.Where(o => !string.Equals(o, pred, StringComparison.Ordinal)).ToArray();
+            var wrong = wrongOptions[i % wrongOptions.Length];
             return new LabeledExample(emb, wrong);
         }).ToArray();
 
@@ -542,10 +543,18 @@ public class VdmLinearChoiceHeadTests
         {
             var emb = embedder.Embed(ProbeTexts[i]);
             var pred = head.Predict(emb).Choice;
-            // Mix correct and incorrect labels deterministically.
-            string label = i % 2 == 0 ? pred : ThreeOptions.First(o => !string.Equals(o, pred, StringComparison.Ordinal));
+            // Mix correct and incorrect labels deterministically while guaranteeing >=2 distinct labels.
+            string wrong = ThreeOptions.First(o => !string.Equals(o, pred, StringComparison.Ordinal));
+            string label = i % 2 == 0 ? pred : wrong;
             examples.Add(new LabeledExample(emb, label));
         }
+
+        if (examples.Select(e => e.Option).Distinct(StringComparer.Ordinal).Count() < 2 && examples.Count > 1)
+        {
+            var alt = ThreeOptions.First(o => !string.Equals(o, examples[0].Option, StringComparison.Ordinal));
+            examples[1] = new LabeledExample(examples[1].Embedding, alt);
+        }
+
         return examples.ToArray();
     }
 
