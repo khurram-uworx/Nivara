@@ -24,31 +24,41 @@ internal static class Int4Block32Kernels
 
         int numBlocks = w.NumBlocks;
         int blockSize = Int4Block32Weight.BlockSize;
-
-        for (int r = 0; r < aRows; r++)
+        float[] scaleScratch = System.Buffers.ArrayPool<float>.Shared.Rent(bCols);
+        try
         {
-            ReadOnlySpan<float> aRow = a.Slice(r * aCols, aCols);
-            Span<float> outRow = output.Slice(r * bCols, bCols);
-            outRow.Clear();
-
-            for (int kb = 0; kb < numBlocks; kb++)
+            for (int r = 0; r < aRows; r++)
             {
-                int kStart = kb * blockSize;
-                int kEnd = Math.Min(kStart + blockSize, aCols);
-                for (int k = kStart; k < kEnd; k++)
+                ReadOnlySpan<float> aRow = a.Slice(r * aCols, aCols);
+                Span<float> outRow = output.Slice(r * bCols, bCols);
+                outRow.Clear();
+
+                for (int kb = 0; kb < numBlocks; kb++)
                 {
-                    float av = aRow[k];
-                    int baseIdx = k * bCols;
+                    int kStart = kb * blockSize;
+                    int kEnd = Math.Min(kStart + blockSize, aCols);
                     for (int c = 0; c < bCols; c++)
+                        scaleScratch[c] = w.Scales[c * numBlocks + kb];
+
+                    for (int k = kStart; k < kEnd; k++)
                     {
-                        int linearIndex = baseIdx + c;
-                        byte packed = w.Data[linearIndex / 2];
-                        int nibble = (linearIndex & 1) == 0 ? (packed & 0xF) : ((packed >> 4) & 0xF);
-                        int q = nibble >= 8 ? nibble - 16 : nibble;
-                        outRow[c] += av * (q * w.Scales[c * numBlocks + kb]);
+                        float av = aRow[k];
+                        int baseIdx = k * bCols;
+                        for (int c = 0; c < bCols; c++)
+                        {
+                            int linearIndex = baseIdx + c;
+                            byte packed = w.Data[linearIndex / 2];
+                            int nibble = (linearIndex & 1) == 0 ? (packed & 0xF) : ((packed >> 4) & 0xF);
+                            int q = nibble >= 8 ? nibble - 16 : nibble;
+                            outRow[c] += av * (q * scaleScratch[c]);
+                        }
                     }
                 }
             }
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<float>.Shared.Return(scaleScratch);
         }
     }
 }

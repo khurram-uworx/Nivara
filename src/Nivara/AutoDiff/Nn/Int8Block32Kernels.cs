@@ -27,25 +27,35 @@ internal static class Int8Block32Kernels
 
         int numBlocks = w.NumBlocks;
         int blockSize = Int8Block32Weight.BlockSize;
-
-        for (int r = 0; r < aRows; r++)
+        float[] scaleScratch = System.Buffers.ArrayPool<float>.Shared.Rent(bCols);
+        try
         {
-            ReadOnlySpan<float> aRow = a.Slice(r * aCols, aCols);
-            Span<float> outRow = output.Slice(r * bCols, bCols);
-            outRow.Clear();
-
-            for (int kb = 0; kb < numBlocks; kb++)
+            for (int r = 0; r < aRows; r++)
             {
-                int kStart = kb * blockSize;
-                int kEnd = Math.Min(kStart + blockSize, aCols);
-                for (int k = kStart; k < kEnd; k++)
+                ReadOnlySpan<float> aRow = a.Slice(r * aCols, aCols);
+                Span<float> outRow = output.Slice(r * bCols, bCols);
+                outRow.Clear();
+
+                for (int kb = 0; kb < numBlocks; kb++)
                 {
-                    float av = aRow[k];
-                    int baseIdx = k * bCols;
+                    int kStart = kb * blockSize;
+                    int kEnd = Math.Min(kStart + blockSize, aCols);
                     for (int c = 0; c < bCols; c++)
-                        outRow[c] += av * ((float)w.Data[baseIdx + c] * w.Scales[c * numBlocks + kb]);
+                        scaleScratch[c] = w.Scales[c * numBlocks + kb];
+
+                    for (int k = kStart; k < kEnd; k++)
+                    {
+                        float av = aRow[k];
+                        int baseIdx = k * bCols;
+                        for (int c = 0; c < bCols; c++)
+                            outRow[c] += av * ((float)w.Data[baseIdx + c] * scaleScratch[c]);
+                    }
                 }
             }
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<float>.Shared.Return(scaleScratch);
         }
     }
 }
