@@ -24,42 +24,46 @@ Confirmed gaps (code-memory SQL + source read):
 
 Surface counts (confirmed): INT8 kernel name constants 20 / INT4 11; INT8 launcher methods 19 / INT4 11.
 
-## Decision (needs human clearance before implementation — G1)
+## Decision (cleared by human — G1)
 
-**Recommended support matrix (proposed):**
+**Confirmed support matrix (complete INT4 <-> INT8 parity):**
 - **INT4 LLM decode/prefill, no-LoRA:** keep supported (current).
-- **INT4 LLM decode/prefill + LoRA:** implement now (real gap; mirrors INT8 fused LoRA GEMV path used by SmolLM/Qwen decode). This is the minimum change that makes INT4 feature-comparable to INT8 for the LLM path.
-- **INT4 conv/NT/epilogue kernels:** document as intentionally unsupported for now (no in-tree consumer; no model path exercises them). Add a follow-up issue only if/when a consumer appears. (Alternative: add kernels mechanically now — lower risk but speculative surface / no tests beyond compile.)
+- **INT4 LLM decode/prefill + LoRA:** implement (mirrors INT8 fused LoRA GEMV path used by SmolLM/Qwen decode).
+- **INT4 conv/NT/epilogue kernels/launchers:** implement now as well (full parity with INT8; no in-tree consumer today, but issue is the last INT4 parity ticket and we want complete surface).
 
-**Human decision requested:** confirm the matrix above (implement INT4 LoRA for LLM decode; defer conv/NT/epilogue INT4 as intentionally unsupported). If you want conv/NT/epilogue INT4 added in this PR too, say so and I will extend the plan.
+Human direction: "include conv/NT/epilogue as well; lets get over with it by having a complete INT4 <-> INT8 parity; this ticket/issue should be the last one so have proper / complete engineering approach".
 
-## Proposed changes (assuming recommended matrix)
+## Proposed changes (confirmed matrix)
 
 1. `src/Nivara.Extensions/Silk/SilkKernels.cs`
-   - Add kernel name constants: `GemmGemvLoraInt4`, `GemmGemvAddLoraInt4`.
-   - Add OpenCL kernel implementations mirroring `gemm_gemv_lora_int8` / `gemm_gemv_add_lora_int8`, but using INT4 packed-weight reads (`read_int4x4_scaled` / `read_int4_scaled`, `uchar*` base, block-32 scale indexing via `numBlocks` like existing INT4 GEMV kernels).
+   - Add kernel name constants: `GemmGemvLoraInt4`, `GemmGemvAddLoraInt4`, `GemmBiasInt4`, `GemmReluInt4`, `GemmAddInt4`, `GemmNtInt4`, `GemmNtResidualInt4`, `Conv2dInt4`, `Conv2dBackwardInputInt4` (full INT8 parity).
+   - Add OpenCL kernels mirroring INT8 counterparts:
+     - LoRA GEMV: mirror `gemm_gemv_lora_int8` / `gemm_gemv_add_lora_int8` using INT4 packed-weight reads (`read_int4x4_scaled` / `read_int4_scaled`, `uchar*` base, block-32 scale indexing).
+     - Row4 epilogue GEMM: add `GEMM_ROW4_ACCUMULATE_INT4` macro (mirror INT8 macro, nibble unpack) and kernels `gemm_row4_bias_int4`/`relu_int4`/`add_int4`.
+     - NT GEMM: add `GEMM_NT_ACCUMULATE_INT4` macro and kernels `gemm_row4_nt_int4`/`gemm_row4_nt_residual_int4`.
+     - Conv: add `conv2d_int4` and `conv2d_backward_input_int4` (scalar `read_int4_scaled` per weight element, same indexing as INT8 conv).
 
 2. `src/Nivara.Extensions/Silk/SilkLauncher.cs`
-   - Add `GemmGemvLoraInt4(...)` and `GemmGemvAddLoraInt4(...)` launchers mirroring INT8 signatures/validation (aCols/bCols/loraRank/numBlocks checks, same arg layout but INT4 kernel names).
+   - Add launchers: `GemmGemvLoraInt4`, `GemmGemvAddLoraInt4`, `GemmBiasInt4`/`GemmReluInt4`/`GemmAddInt4` (or dispatch via `GemmEpilogueInt4`), `GemmNtInt4`, `GemmNtResidualInt4`, `Conv2dInt4`, `Conv2dBackwardInputInt4` (mirror INT8 signatures/validation).
 
 3. `src/Nivara.Extensions/Silk/SilkLoraDecodeOps.cs`
-   - `GemmWithLora`: when `int4Weights && loraA != 0 && rows==1 && rank in range`, dispatch to `SilkLauncher.GemmGemvLoraInt4(...)` (mirror INT8 branch); remove/replace the blanket INT4+LoRA throw with supported fused path (keep throw only for unsupported shapes if any).
-   - Pass `int4Weights` through MlpBlock gate/up GemmWithLora calls (:367-368) and any other internal GemmWithLora call missing it.
-   - `MlpBlock`: support INT4+LoRA (remove blanket throw at :338-339). For down-LoRA-only path use INT4 base SwiGLU + `GemmGemvAddLoraInt4` (or unfused fallback only where needed); for gate/up LoRA path use GemmWithLora (now INT4-aware) + SwiGLU + down projection with INT4 LoRA handling. Follow INT8 structure.
-   - `DecodeOproj`: add `int4Weights` parameter (or equivalent) and INT4 no-LoRA/LoRA handling consistent with runners/INT8 path. Keep behavior bit-compatible for existing callers.
+   - `GemmWithLora`: when `int4Weights && loraA != 0 && rows==1 && rank in range`, dispatch to `SilkLauncher.GemmGemvLoraInt4(...)`; remove blanket INT4+LoRA throw.
+   - Pass `int4Weights` through MlpBlock gate/up GemmWithLora calls (:367-368) and any internal GemmWithLora call missing it.
+   - `MlpBlock`: support INT4+LoRA (remove blanket throw). Mirror INT8 structure for down-LoRA-only / gate-up-LoRA branches using INT4 fused kernels.
+   - `DecodeOproj`: add `int4Weights` parameter and INT4 no-LoRA/LoRA handling consistent with runners/INT8 path; keep behavior bit-compatible for existing callers.
 
 4. `src/Nivara.Extensions/Silk/SilkSmolLMGpuRunner.cs` and `src/Nivara.Extensions/Silk/SilkQwenGpuRunner.cs`
    - Update INT4 DecodeOproj branches: when LoRA is active, route through fused INT4 LoRA path (via `SilkLoraDecodeOps.DecodeOproj` / fused launcher) instead of throwing; keep no-LoRA fast path.
-   - Ensure MlpBlock/RmsNormGemvWithLora call sites pass int4Weights (already mostly do).
 
-5. Tests (Gpu category, existing Silk LoRA parity patterns)
-   - Extend `tests/Nivara.Tests/Gpu/SilkGemmGemvLoraTests.cs` with INT4 fused-vs-unfused parity (mirror INT8 F32/BF16 tests, using `SilkInt4Quantizer` for base weights; assert bitwise/close parity as appropriate for INT4 quantization path).
-   - Extend `tests/Nivara.Tests/Gpu/SilkLoraDecodeFusionParityTests.cs` with INT4 LoRA-active cases (DecodeOproj / MlpBlock gate-up-down / down-only) mirroring INT8 cases.
-   - Keep/confirm existing INT4 no-LoRA parity tests still pass.
+5. Tests (Gpu category, existing Silk parity patterns)
+   - Extend `tests/Nivara.Tests/Gpu/SilkGemmGemvLoraTests.cs` with INT4 fused-vs-unfused parity (mirror INT8 tests, quantize base with `SilkInt4Quantizer`).
+   - Extend `tests/Nivara.Tests/Gpu/SilkLoraDecodeFusionParityTests.cs` with INT4 LoRA-active cases (DecodeOproj / MlpBlock gate-up-down / down-only).
+   - Add INT4 parity tests for new conv/NT/epilogue kernels mirroring existing INT8 coverage patterns (or add focused parity tests in a new/existing Silk INT4 test file).
+   - Keep existing INT4 no-LoRA parity tests passing.
 
 6. Docs
-   - Update `docs/SILK.md` (and any INT4 support note) to state INT4+LoRA supported for SmolLM/Qwen decode path; conv/NT/epilogue INT4 intentionally unsupported (no consumer).
-   - If counts/pins affected, revise `DocsCoveragePins` as needed (only if doc/citation counts change).
+   - Update `docs/SILK.md` (and any INT4 support note) to state full INT4<->INT8 parity including LoRA + conv/NT/epilogue.
+   - If counts/pins affected, revise `DocsCoveragePins` as needed.
 
 ## Blast radius
 
