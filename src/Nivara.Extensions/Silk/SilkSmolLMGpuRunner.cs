@@ -213,13 +213,12 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             if (int4Weights)
             {
                 int vocab = config.VocabSize;
-                var (qw, sc) = SilkInt4Quantizer.Quantize(tokEmbT.AsSpan(), hiddenDim, vocab);
-                tokEmbInt4 = runtime.AllocateBytes((ulong)qw.Length);
-                runtime.Upload(tokEmbInt4, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(qw.AsSpan()));
-                tokEmbInt4Scale = runtime.Allocate(sc.Length);
-                runtime.Upload(tokEmbInt4Scale, sc.AsSpan());
+                var (packed, scale, dequant) = SilkInt4Quantizer.Upload(runtime, tokEmbT, hiddenDim);
+                tokEmbInt4 = packed;
+                tokEmbInt4Scale = scale;
+                runtime.Release(tokEmbTransposed);
+                tokEmbTransposed = dequant;
                 tokEmbInt4NumBlocks = (hiddenDim + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
-                runtime.Upload(tokEmbTransposed, SilkInt4Quantizer.Dequantize(qw, sc, hiddenDim, vocab));
             }
             finalNormW = UploadPlain(tensors, "model.norm.weight");
 
@@ -1864,18 +1863,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         }
 
         static (nint Packed, nint Scale, nint Dequantized) UploadTInt4(SilkSmolLMGpuRunner owner, Dictionary<string, (float[] Data, int[] Shape)> tensors, string key, int inDim)
-        {
-            var data = WeightLayout.Transposed(tensors, key, "Silk");
-            int outDim = data.Length / inDim;
-            var (qw, sc) = SilkInt4Quantizer.Quantize(data.AsSpan(), inDim, outDim);
-            nint wbuf = owner.runtime.AllocateBytes((ulong)qw.Length);
-            owner.runtime.Upload(wbuf, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(qw.AsSpan()));
-            nint sbuf = owner.runtime.Allocate(sc.Length);
-            owner.runtime.Upload(sbuf, sc.AsSpan());
-            nint f32 = owner.runtime.Allocate(inDim * outDim);
-            owner.runtime.Upload(f32, SilkInt4Quantizer.Dequantize(qw, sc, inDim, outDim));
-            return (wbuf, sbuf, f32);
-        }
+            => SilkInt4Quantizer.Upload(owner.runtime, WeightLayout.Transposed(tensors, key, "Silk"), inDim);
 
         static nint UploadBias(SilkSmolLMGpuRunner owner, Dictionary<string, (float[] Data, int[] Shape)> tensors, string key)
         {
