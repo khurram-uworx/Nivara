@@ -1,10 +1,17 @@
 namespace Nivara.AutoDiff.Nn;
 
 /// <summary>
-/// CPU INT8 block-32 fused GEMV kernels (format <c>SilkInt8Block32 v1</c>). Dequantization is
-/// fused per 32-element block into a temporary buffer, then a SIMD matvec (TensorPrimitives/
-/// TensorsHelper) accumulates. Weights stay INT8; only a 32-row block is materialized at a time.
+/// CPU INT8 block-32 fused matmul kernel (format <c>SilkInt8Block32 v1</c>). Dequantization is
+/// fused per element (<c>(float)sbyte * scale</c>) and accumulated into a single float accumulator
+/// per output in ascending k order. Weights stay INT8; no dequant buffer is materialized.
 /// </summary>
+/// <remarks>
+/// Accumulation is intentionally flat across the full K dimension (no per-32-block intermediate
+/// sum) and uses plain mul+add (no FMA) to match the Silk <c>gemm_int8</c> structure
+/// (<c>GEMM_ROW4_ACCUMULATE_INT8</c> / <c>GEMM_ACCUMULATE_CORE</c>, FP contract off). The previous
+/// block-boundary sum + TensorPrimitives.Dot reduction produced 1-3% prefill logit drift vs Silk
+/// on real checkpoints (issue #2039).
+/// </remarks>
 internal static class Int8Block32Kernels
 {
     public static void MatMulTransposedB(ReadOnlySpan<float> a, Int8Block32Weight w, Span<float> output,
@@ -21,56 +28,20 @@ internal static class Int8Block32Kernels
         int numBlocks = w.NumBlocks;
         int blockSize = Int8Block32Weight.BlockSize;
 
-        // temp dequant buffer for one block: [blockSize, bCols]
-        float[] dequant = System.Buffers.ArrayPool<float>.Shared.Rent(blockSize * bCols);
-        // temp result for one block matvec
-        float[] blockResult = System.Buffers.ArrayPool<float>.Shared.Rent(bCols);
-        try
+        for (int r = 0; r < aRows; r++)
         {
-            for (int r = 0; r < aRows; r++)
+            ReadOnlySpan<float> aRow = a.Slice(r * aCols, aCols);
+            Span<float> outRow = output.Slice(r * bCols, bCols);
+            outRow.Clear();
+
+            for (int k = 0; k < aCols; k++)
             {
-                ReadOnlySpan<float> aRow = a.Slice(r * aCols, aCols);
-                Span<float> outRow = output.Slice(r * bCols, bCols);
-                for (int c = 0; c < bCols; c++) outRow[c] = 0f;
-
-                for (int kb = 0; kb < numBlocks; kb++)
-                {
-                    int kStart = kb * blockSize;
-                    int kEnd = Math.Min(kStart + blockSize, aCols);
-                    int bs = kEnd - kStart;
-                    if (bs <= 0) break;
-
-                    // dequant this block: weights [kStart..kEnd, :] * scale
-                    for (int t = 0; t < bs; t++)
-                    {
-                        int k = kStart + t;
-                        int baseIdx = k * bCols;
-                        for (int c = 0; c < bCols; c++)
-                        {
-                            float scale = w.Scales[c * numBlocks + kb];
-                            dequant[t * bCols + c] = w.Data[baseIdx + c] * scale;
-                        }
-                    }
-
-                    ReadOnlySpan<float> aBlock = aRow.Slice(kStart, bs);
-                    // matvec: aBlock[1,bs] @ dequant[bs,bCols] (b not transposed) -> blockResult[bCols]
-                    // Use TensorsHelper via GradKernels? GradKernels.MatMulTransposedB assumes transposed b.
-                    // We have dequant as [bs, bCols] = [aCols, bCols] row-major = aCols-major.
-                    // Need a[1,bs] @ dequant^T where dequant^T is [bCols, bs]. 
-                    // So transpose dequant block to [bCols, bs] first, or use MultiplyCore bTransposed=false.
-                    // Simpler: call TensorsHelper.MultiplyCore with bTransposed=false.
-                    Nivara.Tensors.TensorsHelper.MultiplyCore<float>(
-                        aBlock, dequant.AsSpan(0, bs * bCols), blockResult,
-                        1, bs, bCols, bTransposed: false);
-
-                    for (int c = 0; c < bCols; c++) outRow[c] += blockResult[c];
-                }
+                float av = aRow[k];
+                int baseIdx = k * bCols;
+                int kb = k / blockSize;
+                for (int c = 0; c < bCols; c++)
+                    outRow[c] += av * ((float)w.Data[baseIdx + c] * w.Scales[c * numBlocks + kb]);
             }
-        }
-        finally
-        {
-            System.Buffers.ArrayPool<float>.Shared.Return(dequant, clearArray: false);
-            System.Buffers.ArrayPool<float>.Shared.Return(blockResult, clearArray: false);
         }
     }
 }
