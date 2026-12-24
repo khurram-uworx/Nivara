@@ -1,10 +1,14 @@
 namespace Nivara.AutoDiff.Nn;
 
 /// <summary>
-/// CPU INT4 block-32 fused GEMV kernels (format <c>SilkInt4Block32 v1</c>). Dequantization is
-/// fused per 32-element block into a temporary buffer, then a SIMD matvec (TensorPrimitives/
-/// TensorsHelper) accumulates. Weights stay INT4-packed; only a 32-row block is materialized at a time.
+/// CPU INT4 block-32 fused matmul kernel (format <c>SilkInt4Block32 v1</c>). Dequantization is
+/// fused per element (nibble unpack + scale) and accumulated into a single float accumulator per
+/// output in ascending k order. Weights stay INT4-packed; no dequant buffer is materialized.
 /// </summary>
+/// <remarks>
+/// Mirrors the INT8 kernel's flat full-K accumulation (issue #2039): no per-32-block intermediate
+/// sum and no TensorPrimitives.Dot reduction-order difference vs the Silk <c>gemm_int4</c> path.
+/// </remarks>
 internal static class Int4Block32Kernels
 {
     public static void MatMulTransposedB(ReadOnlySpan<float> a, Int4Block32Weight w, Span<float> output,
@@ -20,55 +24,41 @@ internal static class Int4Block32Kernels
 
         int numBlocks = w.NumBlocks;
         int blockSize = Int4Block32Weight.BlockSize;
-
-        // temp dequant buffer for one block: [blockSize, bCols]
-        float[] dequant = System.Buffers.ArrayPool<float>.Shared.Rent(blockSize * bCols);
-        // temp result for one block matvec
-        float[] blockResult = System.Buffers.ArrayPool<float>.Shared.Rent(bCols);
+        float[] scaleScratch = System.Buffers.ArrayPool<float>.Shared.Rent(bCols);
         try
         {
             for (int r = 0; r < aRows; r++)
             {
                 ReadOnlySpan<float> aRow = a.Slice(r * aCols, aCols);
                 Span<float> outRow = output.Slice(r * bCols, bCols);
-                for (int c = 0; c < bCols; c++) outRow[c] = 0f;
+                outRow.Clear();
 
                 for (int kb = 0; kb < numBlocks; kb++)
                 {
                     int kStart = kb * blockSize;
                     int kEnd = Math.Min(kStart + blockSize, aCols);
-                    int bs = kEnd - kStart;
-                    if (bs <= 0) break;
+                    for (int c = 0; c < bCols; c++)
+                        scaleScratch[c] = w.Scales[c * numBlocks + kb];
 
-                    // dequant this block: weights [kStart..kEnd, :] * scale
-                    for (int t = 0; t < bs; t++)
+                    for (int k = kStart; k < kEnd; k++)
                     {
-                        int k = kStart + t;
+                        float av = aRow[k];
                         int baseIdx = k * bCols;
                         for (int c = 0; c < bCols; c++)
                         {
-                            float scale = w.Scales[c * numBlocks + kb];
                             int linearIndex = baseIdx + c;
                             byte packed = w.Data[linearIndex / 2];
                             int nibble = (linearIndex & 1) == 0 ? (packed & 0xF) : ((packed >> 4) & 0xF);
                             int q = nibble >= 8 ? nibble - 16 : nibble;
-                            dequant[t * bCols + c] = q * scale;
+                            outRow[c] += av * (q * scaleScratch[c]);
                         }
                     }
-
-                    ReadOnlySpan<float> aBlock = aRow.Slice(kStart, bs);
-                    Nivara.Tensors.TensorsHelper.MultiplyCore<float>(
-                        aBlock, dequant.AsSpan(0, bs * bCols), blockResult,
-                        1, bs, bCols, bTransposed: false);
-
-                    for (int c = 0; c < bCols; c++) outRow[c] += blockResult[c];
                 }
             }
         }
         finally
         {
-            System.Buffers.ArrayPool<float>.Shared.Return(dequant, clearArray: false);
-            System.Buffers.ArrayPool<float>.Shared.Return(blockResult, clearArray: false);
+            System.Buffers.ArrayPool<float>.Shared.Return(scaleScratch);
         }
     }
 }
