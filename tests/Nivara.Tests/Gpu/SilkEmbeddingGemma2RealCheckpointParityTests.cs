@@ -47,7 +47,7 @@ public sealed class SilkEmbeddingGemma2RealCheckpointParityTests
     static void RequireOpenCl()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping EmbeddingGemma2 real-checkpoint Silk parity test."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     static string RequireFile(string path)

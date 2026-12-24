@@ -18,7 +18,7 @@ public sealed class SilkInt4KernelParityTests
     static SilkRuntime Device()
     {
         try { return new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk INT4 kernel parity tests."); throw; }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     static float[] Randoms(int count, uint seed)

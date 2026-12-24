@@ -211,11 +211,7 @@ public sealed class GpuTokenClassifierTests
         {
             gpu = new GpuTokenClassifier(Vocab, Embed, Hidden, seed, NumClasses);
         }
-        catch
-        {
-            Assert.Ignore("No OpenCL GPU available; skipping GpuTokenClassifier verification.");
-            throw;
-        }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
         reference = new TokenClassifierModel<float>(Vocab, Embed, Hidden, NumClasses, SeqLen);
         return gpu;
     }
@@ -330,9 +326,6 @@ public sealed class GpuTokenClassifierTests
             Assert.That(report.Count, Is.EqualTo(2));
             Assert.That(report[1].Loss, Is.LessThanOrEqualTo(report[0].Loss + 0.5f));
         }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("OpenCL", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("Silk", StringComparison.OrdinalIgnoreCase))
-        {
-            Assert.Ignore($"No OpenCL device available for GPU text classifier test. {ex.Message}");
-        }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 }

@@ -163,11 +163,7 @@ public sealed class SilkRmsNormGemvTests
         {
             return new SilkRuntime();
         }
-        catch
-        {
-            Assert.Ignore("No OpenCL GPU available; skipping Silk rms_norm_gemv verification.");
-            throw;
-        }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     static float[][] RunFused(SilkRuntime silk, float[] x, float[] gamma, SlotData[] slots, bool hasBias)

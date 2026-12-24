@@ -17,7 +17,7 @@ internal static class SilkLayaHeadBf16Fixtures
     internal static SilkRuntime Device()
     {
         try { return new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk Laya head verification."); throw; }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     internal static Dictionary<string, (float[] Data, int[] Shape)> Checkpoint(int seed = 1)

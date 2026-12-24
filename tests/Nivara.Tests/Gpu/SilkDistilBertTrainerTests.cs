@@ -31,7 +31,7 @@ public sealed class SilkDistilBertTrainerTests
     static SilkRuntime Device()
     {
         try { return new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk DistilBERT trainer verification."); throw; }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     static DistilBertConfig TinyDistilConfig() => new()

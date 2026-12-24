@@ -13,7 +13,7 @@ public sealed class SilkLoraDecodeFusionParityTests
     static SilkRuntime Device()
     {
         try { return new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk LoRA decode fusion parity."); throw; }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     static float[] Randoms(int count, uint seed)

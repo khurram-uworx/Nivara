@@ -37,7 +37,7 @@ public sealed class SilkModernBertRealCheckpointParityTests
     static void RequireOpenCl()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping ModernBERT real-checkpoint Silk parity test."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     static string RequireFile(string path)

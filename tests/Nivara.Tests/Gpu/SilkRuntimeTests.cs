@@ -17,8 +17,8 @@ public sealed class SilkRuntimeTests
         }
         catch (Exception ex)
         {
-            Assert.Ignore($"No OpenCL GPU available; skipping Silk runtime dispose verification. {ex.Message}");
-            return;
+            SilkTestGuards.IgnoreIfNoGpu(ex);
+            throw;
         }
 
         using (runtime)

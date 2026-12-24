@@ -29,7 +29,7 @@ public class SilkLayaNativeParityTests
     public void Forward_F16Storage_SilkMatchesCpuNative()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk parity verification."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         RequireCheckpoint();
 

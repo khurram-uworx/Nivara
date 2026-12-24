@@ -20,11 +20,7 @@ public class SilkGroupedHashReduceTests
         {
             runtime = new SilkRuntime();
         }
-        catch
-        {
-            Assert.Ignore("no OpenCL GPU available");
-            return;
-        }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         using (runtime)
         {

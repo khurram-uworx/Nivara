@@ -19,11 +19,7 @@ public sealed class SilkRuntimeLifecycleTests
         {
             runtime = new SilkRuntime();
         }
-        catch
-        {
-            Assert.Ignore("No OpenCL GPU available; skipping Silk runtime lifecycle verification.");
-            return;
-        }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         using (runtime) { }
     }

@@ -24,7 +24,7 @@ public sealed class LayaDecisionEngineSilkSmokeTests
             Assert.Ignore("Laya checkpoint absent.");
         SilkRuntime? rt = null;
         try { rt = new SilkRuntime(); }
-        catch (Exception ex) { Assert.Ignore($"OpenCL unavailable: {ex.Message}"); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
         finally { rt?.Dispose(); }
 
         using var engine = new LayaRetrievalDecisionHead.LayaDecisionEngine(ModelDir, useSilk: true);

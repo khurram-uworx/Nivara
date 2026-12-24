@@ -12,7 +12,7 @@ public class SilkEmbeddingGemma2ParityTests
     public void ForwardPooled_MatchesCpuReference()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping EmbeddingGemma2 Silk parity verification."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         var config = TinyConfig();
         var tensors = BuildTensors(config);
@@ -35,7 +35,7 @@ public class SilkEmbeddingGemma2ParityTests
     public void ForwardPooled_HostResident_MatchesCpuReference()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping EmbeddingGemma2 Silk parity verification."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         var config = TinyConfig();
         var tensors = BuildTensors(config);

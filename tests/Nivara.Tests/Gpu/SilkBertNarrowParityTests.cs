@@ -108,7 +108,7 @@ public class SilkBertNarrowParityTests
     public void MiniLM_Bf16_MatchesF32()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk parity verification."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         var config = TinyBertConfig;
         var f32 = BuildMini();
@@ -132,7 +132,7 @@ public class SilkBertNarrowParityTests
     public void MiniLM_Fp16_MatchesF32()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk parity verification."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         var config = TinyBertConfig;
         var f32 = BuildMini();
@@ -156,7 +156,7 @@ public class SilkBertNarrowParityTests
     public void MiniLM_ForwardClsPooled_MatchesFullForwardClsSlice()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk parity verification."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         var config = TinyBertConfig;
         var tensors = BuildMini();
@@ -184,7 +184,7 @@ public class SilkBertNarrowParityTests
     public void DistilBert_Bf16_MatchesF32()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk parity verification."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         var config = TinyBertConfig;
         var f32 = BuildDistil();
@@ -210,7 +210,7 @@ public class SilkBertNarrowParityTests
     public void DistilBert_Fp16_MatchesF32()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk parity verification."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         var config = TinyBertConfig;
         var f32 = BuildDistil();

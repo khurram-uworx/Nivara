@@ -60,7 +60,7 @@ public class SilkTinyShakespeareParityTests
     public void ForwardPrefill_RandomWeights_SilkMatchesCpuTop1AndLogits()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk parity verification."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         using var model = new BatchedTransformer<float>(Vocab, NEmbd, NLayer, NHead, Block);
         int[] prompt = [1, 2, 3, 4];
@@ -90,7 +90,7 @@ public class SilkTinyShakespeareParityTests
     public void ForwardCached_RandomWeights_SilkMatchesCpuTop1AndLogits()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk parity verification."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         using var model = new BatchedTransformer<float>(Vocab, NEmbd, NLayer, NHead, Block);
         int[] prompt = [1, 2, 3, 4];

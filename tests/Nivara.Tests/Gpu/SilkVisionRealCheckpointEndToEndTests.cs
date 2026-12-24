@@ -39,7 +39,7 @@ public sealed class SilkVisionRealCheckpointEndToEndTests
     static void RequireOpenCl()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping real-checkpoint Silk vision test."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     static string RequireFile(string path, string model)
