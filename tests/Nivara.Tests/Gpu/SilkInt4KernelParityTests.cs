@@ -244,6 +244,13 @@ public sealed class SilkInt4KernelParityTests
         RunConv2d(1, 2, 5, 5, 3, 3, 3, 1, 1, 1, 0x20347001u);
     }
 
+    [Test]
+    public void GemmNtInt4_MatchesCpuReference()
+    {
+        RunGemmNt(8, 64, 96, 0x20345001u);
+        RunGemmNt(2, 40, 70, 0x20345002u);
+    }
+
     static void RunConv2d(int n, int cIn, int h, int w, int cOut, int kH, int kW, int stride, int pad, int groups, uint seed)
     {
         using var silk = Device();
@@ -298,6 +305,38 @@ public sealed class SilkInt4KernelParityTests
 
         AssertScaled(silk.Download(so, expected.Length), expected, "conv2d_int4");
         silk.Release(si); silk.Release(sw); silk.Release(ss); silk.Release(sb); silk.Release(so);
+    }
+
+    static void RunGemmNt(int rows, int k, int cols, uint seed)
+    {
+        // NT: C[M,N] = A[M,K] * B[N,K]^T, where B is stored row-major [N,K] ([bCols,aCols]).
+        // Quantize with inDim=bCols (N) and outDim=aCols (K) so scales are [aCols, ceil(bCols/32)].
+        using var silk = Device();
+        float[] a = Randoms(rows * k, seed);
+        float[] bNk = Randoms(cols * k, seed + 1); // [N,K]
+        var (packed, scales) = Int4Block32Quantizer.Quantize(bNk, cols, k);
+        var weight = Int4Block32Quantizer.ToWeight(packed, scales, cols, k);
+        float[] deq = Int4Block32Quantizer.Dequantize(packed, scales, cols, k); // [N,K]
+        float[] expected = new float[rows * cols];
+        for (int m = 0; m < rows; m++)
+            for (int n = 0; n < cols; n++)
+            {
+                float acc = 0f;
+                for (int kk = 0; kk < k; kk++) acc += a[m * k + kk] * deq[n * k + kk];
+                expected[m * cols + n] = acc;
+            }
+
+        nint sa = silk.Allocate(a.Length);
+        nint sw = UploadPacked(silk, packed);
+        nint ss = silk.Allocate(scales.Length);
+        nint sc = silk.Allocate(expected.Length);
+        silk.Upload(sa, a); silk.Upload(ss, scales);
+        SilkLauncher.Fill(silk, sc, 0f, expected.Length);
+        SilkLauncher.GemmNtInt4(silk, sa, sw, ss, sc, rows, k, cols, weight.NumBlocks);
+        silk.Finish();
+
+        AssertScaled(silk.Download(sc, expected.Length), expected, $"gemm_nt_int4 {rows}x{k}x{cols}");
+        silk.Release(sa); silk.Release(sw); silk.Release(ss); silk.Release(sc);
     }
 
     static Int4Block32Weight Quantize(float[] transposed, int inDim, int outDim)
