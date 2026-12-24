@@ -490,6 +490,25 @@ registration seam) rather than wire it into any production path by default; the
 managed path remains the default and bit-identical fallback. A wiring decision
 should be revisited per call site using this probe, and never silently default-on.
 
+## INT4 block-32 matmul probe (`int4-matmul` mode, issue #2032 follow-up)
+
+Measures the CPU INT4 block-32 fused dequant+matmul kernel (`Int4Block32Kernels.MatMulTransposedB`) against a pre-dequantized F32 dense `MultiplyCore` reference, with INT8 fused reported for context. Shapes match Qwen2.5-0.5B projection sizes (decode, 1 token).
+
+```bash
+dotnet run -c Release --project tests/Nivara.SimdProbe -- int4-matmul
+```
+
+Recorded on 2026-12-24 (.NET 11.0.1, X64, Release) — correctness passed (maxAbs <= 1e-3):
+
+| Shape | dense-f32 ms/iter | int4 ms/iter | int8 ms/iter | int4/dense | int8/dense |
+|---|---:|---:|---:|---:|---:|
+| qkv/o [896x896] | 1.927 | 9.881 | 3.726 | 5.13x | 1.93x |
+| gate/up [4864x896] | 11.683 | 54.419 | 21.682 | 4.66x | 1.86x |
+| down [896x4864] | 11.087 | 56.737 | 25.054 | 5.12x | 2.26x |
+| lm_head [151936x896] | 402.127 | 2287.571 | 1610.424 | 5.69x | 4.00x |
+
+The fused INT4 kernel is correctness-only baseline (scalar nibble unpack per element); it is slower than dense F32 and INT8 on this machine. The probe exists to make future INT4 kernel optimization measurable.
+
 ## Nvz/Npz read baseline (`nvz-read` mode, issue #1725)
 
 Evidence harness for [#1725](https://github.com/khurram-uworx/Nivara/issues/1725) (evaluate memory-mapped/file-backed optimizations for Nvz/Npz readers). It generates a representative frame (int + nullable double + string, 16 row groups x 50k rows), writes `.nvz` in `none` and `brotli` compression plus `.npz` (deflate), then measures:
