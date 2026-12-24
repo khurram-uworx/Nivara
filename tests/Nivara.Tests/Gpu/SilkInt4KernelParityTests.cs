@@ -238,6 +238,68 @@ public sealed class SilkInt4KernelParityTests
         foreach (nint b in bufs) silk.Release(b);
     }
 
+    [Test]
+    public void Conv2dInt4_MatchesCpuReference()
+    {
+        RunConv2d(1, 2, 5, 5, 3, 3, 3, 1, 1, 1, 0x20347001u);
+    }
+
+    static void RunConv2d(int n, int cIn, int h, int w, int cOut, int kH, int kW, int stride, int pad, int groups, uint seed)
+    {
+        using var silk = Device();
+        int oH = (h + 2 * pad - kH) / stride + 1;
+        int oW = (w + 2 * pad - kW) / stride + 1;
+        int inCPerGroup = cIn / groups;
+        float[] input = Randoms(n * cIn * h * w, seed);
+        float[] weightF = Randoms(cOut * inCPerGroup * kH * kW, seed + 1);
+        float[] bias = Randoms(cOut, seed + 2);
+        // Flat block-32 quantization: inDim=total, outDim=1 => one block per 32 flat elements.
+        var (packed, scales) = Int4Block32Quantizer.Quantize(weightF, weightF.Length, 1);
+        float[] deqW = Int4Block32Quantizer.Dequantize(packed, scales, weightF.Length, 1);
+
+        float[] expected = new float[n * cOut * oH * oW];
+        for (int nn = 0; nn < n; nn++)
+            for (int oc = 0; oc < cOut; oc++)
+            {
+                int g = oc / (cOut / groups);
+                for (int oh = 0; oh < oH; oh++)
+                    for (int ow = 0; ow < oW; ow++)
+                    {
+                        float acc = bias[oc];
+                        for (int icg = 0; icg < inCPerGroup; icg++)
+                        {
+                            int ic = g * inCPerGroup + icg;
+                            for (int kh = 0; kh < kH; kh++)
+                            {
+                                int ih = oh * stride + kh - pad;
+                                if (ih < 0 || ih >= h) continue;
+                                for (int kw = 0; kw < kW; kw++)
+                                {
+                                    int iw = ow * stride + kw - pad;
+                                    if (iw < 0 || iw >= w) continue;
+                                    int inIdx = ((nn * cIn + ic) * h + ih) * w + iw;
+                                    int wIdx = ((oc * inCPerGroup + icg) * kH + kh) * kW + kw;
+                                    acc += input[inIdx] * deqW[wIdx];
+                                }
+                            }
+                        }
+                        expected[((nn * cOut + oc) * oH + oh) * oW + ow] = acc;
+                    }
+            }
+
+        nint si = silk.Allocate(input.Length);
+        nint sw = UploadPacked(silk, packed);
+        nint ss = silk.Allocate(scales.Length);
+        nint sb = silk.Allocate(bias.Length);
+        nint so = silk.Allocate(expected.Length);
+        silk.Upload(si, input); silk.Upload(ss, scales); silk.Upload(sb, bias);
+        SilkLauncher.Conv2dInt4(silk, si, sw, ss, sb, so, n, cIn, h, w, cOut, kH, kW, stride, stride, pad, pad, pad, pad, groups, true, oH, oW);
+        silk.Finish();
+
+        AssertScaled(silk.Download(so, expected.Length), expected, "conv2d_int4");
+        silk.Release(si); silk.Release(sw); silk.Release(ss); silk.Release(sb); silk.Release(so);
+    }
+
     static Int4Block32Weight Quantize(float[] transposed, int inDim, int outDim)
     {
         var (packed, scales) = Int4Block32Quantizer.Quantize(transposed, inDim, outDim);
