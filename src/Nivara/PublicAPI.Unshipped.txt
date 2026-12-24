@@ -1,1 +1,14 @@
 #nullable enable
+const Nivara.AutoDiff.Nn.Int4Block32Weight.BlockSize = 32 -> int
+Nivara.AutoDiff.Nn.Int4Block32Weight
+Nivara.AutoDiff.Nn.Int4Block32Weight.Data.get -> byte[]!
+Nivara.AutoDiff.Nn.Int4Block32Weight.Data.init -> void
+Nivara.AutoDiff.Nn.Int4Block32Weight.InCols.get -> int
+Nivara.AutoDiff.Nn.Int4Block32Weight.InCols.init -> void
+Nivara.AutoDiff.Nn.Int4Block32Weight.Int4Block32Weight() -> void
+Nivara.AutoDiff.Nn.Int4Block32Weight.NumBlocks.get -> int
+Nivara.AutoDiff.Nn.Int4Block32Weight.OutCols.get -> int
+Nivara.AutoDiff.Nn.Int4Block32Weight.OutCols.init -> void
+Nivara.AutoDiff.Nn.Int4Block32Weight.Scales.get -> float[]!
+Nivara.AutoDiff.Nn.Int4Block32Weight.Scales.init -> void
+Nivara.AutoDiff.Nn.Int4Block32Weight.Validate() -> void

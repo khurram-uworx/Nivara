@@ -129,4 +129,12 @@ internal static class Int4Block32Quantizer
 
         return values;
     }
+
+    /// <summary>Wraps a quantized payload into an <see cref="Int4Block32Weight"/>.</summary>
+    public static Int4Block32Weight ToWeight(byte[] data, float[] scales, int inCols, int outCols)
+    {
+        var w = new Int4Block32Weight { Data = data, Scales = scales, InCols = inCols, OutCols = outCols };
+        w.Validate();
+        return w;
+    }
 }
