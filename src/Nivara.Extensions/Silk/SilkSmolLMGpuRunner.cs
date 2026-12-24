@@ -1267,10 +1267,8 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         int blockSize = int4Weights ? SilkInt4Quantizer.BlockSize : SilkInt8Quantizer.BlockSize;
         int woNumBlocks = (qDim2 + blockSize - 1) / blockSize;
 
-        if (int4Weights)
+        if (int4Weights && oLora is null)
         {
-            if (oLora is not null)
-                throw new NotSupportedException("INT4 LoRA decode is not implemented (probe path is no-LoRA).");
             if (flashDecodeMode == SilkFlashDecodeMode.On)
             {
                 SilkLauncher.DecodeGqaAttention(runtime, q, kCache, vCache, contextScratch,
@@ -1291,7 +1289,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         SilkLoraDecodeOps.DecodeOproj(runtime, GemmBase, q, kCache, vCache, contextScratch, wo, woScale, woNumBlocks,
             oLora?.A ?? 0, oLora?.B ?? 0, residual, outBuf,
             kvLen, numHeads2, numKvHeads2, headDim2, qDim2, hiddenDim2, scale2,
-            bf16Weights, int8Weights, flashDecodeMode, flashDecodeKvChunkSize,
+            bf16Weights, int8Weights, int4Weights, flashDecodeMode, flashDecodeKvChunkSize,
             flashPartialMx.Handle, flashPartialSum.Handle, flashPartialAccv.Handle,
             loraRank, loraScale, loraTmpBuf,
             phaseTimer);
