@@ -34,13 +34,17 @@ internal static class Int8Block32Kernels
             Span<float> outRow = output.Slice(r * bCols, bCols);
             outRow.Clear();
 
-            for (int k = 0; k < aCols; k++)
+            for (int kb = 0; kb < numBlocks; kb++)
             {
-                float av = aRow[k];
-                int baseIdx = k * bCols;
-                int kb = k / blockSize;
-                for (int c = 0; c < bCols; c++)
-                    outRow[c] += av * ((float)w.Data[baseIdx + c] * w.Scales[c * numBlocks + kb]);
+                int kStart = kb * blockSize;
+                int kEnd = Math.Min(kStart + blockSize, aCols);
+                for (int k = kStart; k < kEnd; k++)
+                {
+                    float av = aRow[k];
+                    int baseIdx = k * bCols;
+                    for (int c = 0; c < bCols; c++)
+                        outRow[c] += av * ((float)w.Data[baseIdx + c] * w.Scales[c * numBlocks + kb]);
+                }
             }
         }
     }

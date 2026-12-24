@@ -31,18 +31,22 @@ internal static class Int4Block32Kernels
             Span<float> outRow = output.Slice(r * bCols, bCols);
             outRow.Clear();
 
-            for (int k = 0; k < aCols; k++)
+            for (int kb = 0; kb < numBlocks; kb++)
             {
-                float av = aRow[k];
-                int baseIdx = k * bCols;
-                int kb = k / blockSize;
-                for (int c = 0; c < bCols; c++)
+                int kStart = kb * blockSize;
+                int kEnd = Math.Min(kStart + blockSize, aCols);
+                for (int k = kStart; k < kEnd; k++)
                 {
-                    int linearIndex = baseIdx + c;
-                    byte packed = w.Data[linearIndex / 2];
-                    int nibble = (linearIndex & 1) == 0 ? (packed & 0xF) : ((packed >> 4) & 0xF);
-                    int q = nibble >= 8 ? nibble - 16 : nibble;
-                    outRow[c] += av * (q * w.Scales[c * numBlocks + kb]);
+                    float av = aRow[k];
+                    int baseIdx = k * bCols;
+                    for (int c = 0; c < bCols; c++)
+                    {
+                        int linearIndex = baseIdx + c;
+                        byte packed = w.Data[linearIndex / 2];
+                        int nibble = (linearIndex & 1) == 0 ? (packed & 0xF) : ((packed >> 4) & 0xF);
+                        int q = nibble >= 8 ? nibble - 16 : nibble;
+                        outRow[c] += av * (q * w.Scales[c * numBlocks + kb]);
+                    }
                 }
             }
         }
