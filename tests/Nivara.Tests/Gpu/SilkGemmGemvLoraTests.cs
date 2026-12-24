@@ -326,4 +326,101 @@ public sealed class SilkGemmGemvLoraTests
                     silk.Release(sa); silk.Release(swQ); silk.Release(swS); silk.Release(slA); silk.Release(slB); silk.Release(sTmp); silk.Release(sRes); silk.Release(sRef); silk.Release(sFused);
                 }
     }
+
+    [Test]
+    public void GemmGemvLora_Int4_MatchesUnfused_BitForBit()
+    {
+        int[] widths = [32, 64, 96];
+        int[] ranks = [1, 4, 16];
+        float[] scales = [1.0f, 0.5f, -0.75f];
+
+        using var silk = Device();
+        foreach (int bCols in widths)
+            foreach (int rank in ranks)
+                foreach (float scale in scales)
+                {
+                    float[] a = Randoms(ACols, 0x15466001u);
+                    float[] wF = Randoms(ACols * bCols, 0x15466002u);
+                    var (wQ, wS) = SilkInt4Quantizer.Quantize(wF, ACols, bCols);
+                    int numBlocks = (ACols + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
+                    float[] loraA = Randoms(ACols * rank, 0x15466003u);
+                    float[] loraB = Randoms(rank * bCols, 0x15466004u);
+
+                    nint sa = silk.Allocate(a.Length);
+                    nint swQ = silk.AllocateBytes((ulong)wQ.Length);
+                    nint swS = silk.Allocate(wS.Length);
+                    nint slA = silk.Allocate(loraA.Length);
+                    nint slB = silk.Allocate(loraB.Length);
+                    nint sTmp = silk.Allocate(rank);
+                    nint sRef = silk.Allocate(bCols);
+                    nint sFused = silk.Allocate(bCols);
+                    silk.Upload(sa, a);
+                    silk.Upload(swQ, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(wQ.AsSpan()));
+                    silk.Upload(swS, wS);
+                    silk.Upload(slA, loraA);
+                    silk.Upload(slB, loraB);
+
+                    SilkLauncher.GemmGemvInt4(silk, sa, swQ, swS, sRef, ACols, bCols, numBlocks);
+                    SilkLauncher.Gemm(silk, sa, slA, sTmp, 1, ACols, rank);
+                    SilkLauncher.GemmGemvScaledAdd(silk, sTmp, slB, sRef, scale, rank, bCols);
+
+                    SilkLauncher.GemmGemvLoraInt4(silk, sa, swQ, swS, slA, slB, sFused, scale, ACols, bCols, rank, numBlocks);
+                    silk.Finish();
+
+                    AssertBitwiseEqual(silk.Download(sRef, bCols), silk.Download(sFused, bCols),
+                        $"INT4 bCols={bCols} rank={rank} scale={scale}");
+
+                    silk.Release(sa); silk.Release(swQ); silk.Release(swS); silk.Release(slA); silk.Release(slB); silk.Release(sTmp); silk.Release(sRef); silk.Release(sFused);
+                }
+    }
+
+    [Test]
+    public void GemmGemvAddLora_Int4_MatchesUnfused_BitForBit()
+    {
+        int[] widths = [32, 64, 96];
+        int[] ranks = [1, 4, 16];
+        float[] scales = [1.0f, 0.5f, -0.75f];
+
+        using var silk = Device();
+        foreach (int bCols in widths)
+            foreach (int rank in ranks)
+                foreach (float scale in scales)
+                {
+                    float[] a = Randoms(ACols, 0x15467001u);
+                    float[] wF = Randoms(ACols * bCols, 0x15467002u);
+                    var (wQ, wS) = SilkInt4Quantizer.Quantize(wF, ACols, bCols);
+                    int numBlocks = (ACols + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
+                    float[] loraA = Randoms(ACols * rank, 0x15467003u);
+                    float[] loraB = Randoms(rank * bCols, 0x15467004u);
+                    float[] residual = Randoms(bCols, 0x15467005u);
+
+                    nint sa = silk.Allocate(a.Length);
+                    nint swQ = silk.AllocateBytes((ulong)wQ.Length);
+                    nint swS = silk.Allocate(wS.Length);
+                    nint slA = silk.Allocate(loraA.Length);
+                    nint slB = silk.Allocate(loraB.Length);
+                    nint sTmp = silk.Allocate(rank);
+                    nint sRes = silk.Allocate(residual.Length);
+                    nint sRef = silk.Allocate(bCols);
+                    nint sFused = silk.Allocate(bCols);
+                    silk.Upload(sa, a);
+                    silk.Upload(swQ, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(wQ.AsSpan()));
+                    silk.Upload(swS, wS);
+                    silk.Upload(slA, loraA);
+                    silk.Upload(slB, loraB);
+                    silk.Upload(sRes, residual);
+
+                    SilkLauncher.GemmGemvAddInt4(silk, sa, swQ, swS, sRef, sRes, ACols, bCols, numBlocks);
+                    SilkLauncher.Gemm(silk, sa, slA, sTmp, 1, ACols, rank);
+                    SilkLauncher.GemmGemvScaledAdd(silk, sTmp, slB, sRef, scale, rank, bCols);
+
+                    SilkLauncher.GemmGemvAddLoraInt4(silk, sa, swQ, swS, slA, slB, sFused, sRes, scale, ACols, bCols, rank, numBlocks);
+                    silk.Finish();
+
+                    AssertBitwiseEqual(silk.Download(sRef, bCols), silk.Download(sFused, bCols),
+                        $"INT4 residual bCols={bCols} rank={rank} scale={scale}");
+
+                    silk.Release(sa); silk.Release(swQ); silk.Release(swS); silk.Release(slA); silk.Release(slB); silk.Release(sTmp); silk.Release(sRes); silk.Release(sRef); silk.Release(sFused);
+                }
+    }
 }

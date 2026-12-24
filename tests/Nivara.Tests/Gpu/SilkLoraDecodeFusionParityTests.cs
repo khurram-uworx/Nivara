@@ -277,6 +277,14 @@ public sealed class SilkLoraDecodeFusionParityTests
             SilkLauncher.GemmInt8(rt, a, b, bs, c, ar, ac, bc, nb);
     };
 
+    static SilkBaseGemm Int4Gemm(SilkRuntime rt) => (a, b, bs, c, ar, ac, bc, nb) =>
+    {
+        if (ar == 1)
+            SilkLauncher.GemmGemvInt4(rt, a, b, bs, c, ac, bc, nb);
+        else
+            SilkLauncher.GemmInt4(rt, a, b, bs, c, ar, ac, bc, nb);
+    };
+
     [Test]
     public void DecodeOproj_Bf16LoraActive_MatchesUnfusedReference()
     {
@@ -331,7 +339,7 @@ public sealed class SilkLoraDecodeFusionParityTests
         silk.Upload(sres, res);
         SilkLoraDecodeOps.DecodeOproj(silk, Bf16Gemm(silk), sq, skc, svc, sctx, swo, 0, 0, sA, sB, sres, actualOut,
             kvLen, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale,
-            bf16Weights: true, int8Weights: false,
+            bf16Weights: true, int8Weights: false, int4Weights: false,
             SilkFlashDecodeMode.Off, 256, 0, 0, 0,
             rank, loraScale, stmp);
         silk.Finish();
@@ -514,7 +522,7 @@ public sealed class SilkLoraDecodeFusionParityTests
         silk.Upload(sres, res);
         SilkLoraDecodeOps.DecodeOproj(silk, Int8Gemm(silk), sq, skc, svc, sctx, swo, swoS, nbQ, sA, sB, sres, actualOut,
             kvLen, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale,
-            bf16Weights: false, int8Weights: true,
+            bf16Weights: false, int8Weights: true, int4Weights: false,
             SilkFlashDecodeMode.Off, 256, 0, 0, 0,
             rank, loraScale, stmp);
         silk.Finish();
@@ -735,5 +743,133 @@ public sealed class SilkLoraDecodeFusionParityTests
         AssertClose(silk.Download(svRef, rows * kvDim), silk.Download(sv, rows * kvDim), 1e-5f, "QKV+RoPE LoRA V");
 
         foreach (var b in new[] { sx, sgamma, swq, swk, swv, sqA, sqB, skA, skB, svA, svB, spos, scos, ssin, snormed, sq, sk, sv, sqRef, skRef, svRef, stmp }) silk.Release(b);
+    }
+
+    [Test]
+    public void DecodeOproj_Int4LoraActive_MatchesUnfusedReference()
+    {
+        using var silk = Device();
+
+        const int numHeads = 4;
+        const int numKvHeads = 2;
+        const int headDim = 8;
+        const int qDim = numHeads * headDim;
+        const int kvDim = numKvHeads * headDim;
+        const int rank = 4;
+        const float loraScale = 0.5f;
+        float scale = 1f / MathF.Sqrt(headDim);
+        int[] kvLens = [1, 7, 16];
+        int[] hiddenDims = [32, 64];
+
+        foreach (int kvLen in kvLens)
+            foreach (int hiddenDim in hiddenDims)
+            {
+                float[] q = Randoms(qDim, 0x15540101u);
+                float[] kc = Randoms(kvLen * kvDim, 0x15540102u);
+                float[] vc = Randoms(kvLen * kvDim, 0x15540103u);
+                float[] woF = Randoms(qDim * hiddenDim, 0x15540104u);
+                float[] res = Randoms(hiddenDim, 0x15540105u);
+                float[] loraA = Randoms(qDim * rank, 0x15540106u);
+                float[] loraB = Randoms(rank * hiddenDim, 0x15540107u);
+
+                var (woQ, woS) = SilkInt4Quantizer.Quantize(woF, qDim, hiddenDim);
+                int nbQ = (qDim + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
+
+                nint sq = silk.Allocate(qDim); nint skc = silk.Allocate(kc.Length); nint svc = silk.Allocate(vc.Length);
+                nint swo = silk.AllocateBytes((ulong)woQ.Length); nint swoS = silk.Allocate(woS.Length);
+                nint sres = silk.Allocate(hiddenDim); nint sA = silk.Allocate(loraA.Length); nint sB = silk.Allocate(loraB.Length);
+                nint sctx = silk.Allocate(qDim); nint stmp = silk.Allocate(rank);
+                nint expectedOut = silk.Allocate(hiddenDim); nint actualOut = silk.Allocate(hiddenDim);
+
+                silk.Upload(sq, q); silk.Upload(skc, kc); silk.Upload(svc, vc);
+                silk.Upload(swo, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(woQ.AsSpan())); silk.Upload(swoS, woS);
+                silk.Upload(sres, res); silk.Upload(sA, loraA); silk.Upload(sB, loraB);
+
+                SilkLauncher.DecodeGqaAttention(silk, sq, skc, svc, sctx, kvLen, numHeads, numKvHeads, headDim, scale);
+                SilkLauncher.GemmGemvAddSubgroupInt4(silk, sctx, swo, swoS, expectedOut, sres, qDim, hiddenDim, nbQ);
+                SilkLauncher.Gemm(silk, sctx, sA, stmp, 1, qDim, rank);
+                SilkLauncher.GemmGemvScaledAdd(silk, stmp, sB, expectedOut, loraScale, rank, hiddenDim);
+                silk.Finish();
+
+                silk.Upload(sres, res);
+                SilkLoraDecodeOps.DecodeOproj(silk, Int4Gemm(silk), sq, skc, svc, sctx, swo, swoS, nbQ, sA, sB, sres, actualOut,
+                    kvLen, numHeads, numKvHeads, headDim, qDim, hiddenDim, scale,
+                    bf16Weights: false, int8Weights: false, int4Weights: true,
+                    SilkFlashDecodeMode.Off, 256, 0, 0, 0,
+                    rank, loraScale, stmp);
+                silk.Finish();
+
+                AssertClose(silk.Download(expectedOut, hiddenDim), silk.Download(actualOut, hiddenDim), 2e-3f,
+                    $"INT4 DecodeOproj LoRA kvLen={kvLen} hidden={hiddenDim}");
+
+                foreach (var b in new[] { sq, skc, svc, swo, swoS, sres, sA, sB, sctx, stmp, expectedOut, actualOut }) silk.Release(b);
+            }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void MlpBlock_Int4DownLoraOnly_MatchesUnfusedReference(bool useSubgroupSwiGlu)
+    {
+        using var silk = Device();
+        const int hidden = 32;
+        const int inter = 64;
+        const int rank = 4;
+        const float loraScale = 0.5f;
+        const float eps = 1e-5f;
+
+        float[] x = Randoms(hidden, 0x15550101u);
+        float[] gamma = Randoms(hidden, 0x15550102u);
+        float[] wgF = Randoms(hidden * inter, 0x15550103u);
+        float[] wuF = Randoms(hidden * inter, 0x15550104u);
+        float[] wdF = Randoms(inter * hidden, 0x15550105u);
+        float[] res = Randoms(hidden, 0x15550106u);
+        float[] dA = Randoms(inter * rank, 0x15550107u);
+        float[] dB = Randoms(rank * hidden, 0x15550108u);
+
+        var (wgQ, wgS) = SilkInt4Quantizer.Quantize(wgF, hidden, inter);
+        var (wuQ, wuS) = SilkInt4Quantizer.Quantize(wuF, hidden, inter);
+        var (wdQ, wdS) = SilkInt4Quantizer.Quantize(wdF, inter, hidden);
+        int nbH = (hidden + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
+        int nbI = (inter + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
+
+        nint sx = silk.Allocate(x.Length); nint sgamma = silk.Allocate(gamma.Length);
+        nint swg = silk.AllocateBytes((ulong)wgQ.Length); nint swgS = silk.Allocate(wgS.Length);
+        nint swu = silk.AllocateBytes((ulong)wuQ.Length); nint swuS = silk.Allocate(wuS.Length);
+        nint swd = silk.AllocateBytes((ulong)wdQ.Length); nint swdS = silk.Allocate(wdS.Length);
+        nint sres = silk.Allocate(res.Length); nint sdA = silk.Allocate(dA.Length); nint sdB = silk.Allocate(dB.Length);
+        nint snormed = silk.Allocate(hidden); nint sgate = silk.Allocate(inter); nint sup = silk.Allocate(inter);
+        nint smlp = silk.Allocate(inter); nint stmp = silk.Allocate(rank);
+        nint expectedOut = silk.Allocate(hidden); nint actualOut = silk.Allocate(hidden);
+
+        silk.Upload(sx, x); silk.Upload(sgamma, gamma);
+        silk.Upload(swg, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(wgQ.AsSpan())); silk.Upload(swgS, wgS);
+        silk.Upload(swu, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(wuQ.AsSpan())); silk.Upload(swuS, wuS);
+        silk.Upload(swd, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(wdQ.AsSpan())); silk.Upload(swdS, wdS);
+        silk.Upload(sres, res); silk.Upload(sdA, dA); silk.Upload(sdB, dB);
+
+        if (useSubgroupSwiGlu)
+            SilkLauncher.RmsNormGemvSwiGluSubgroupInt4(silk, sx, sgamma, swg, swgS, swu, swuS, smlp, hidden, inter, nbH, eps);
+        else
+            SilkLauncher.RmsNormGemvSwiGluInt4(silk, sx, sgamma, swg, swgS, swu, swuS, smlp, hidden, inter, nbH, eps);
+        SilkLauncher.GemmGemvAddSubgroupInt4(silk, smlp, swd, swdS, expectedOut, sres, inter, hidden, nbI);
+        SilkLauncher.Gemm(silk, smlp, sdA, stmp, 1, inter, rank);
+        SilkLauncher.GemmGemvScaledAdd(silk, stmp, sdB, expectedOut, loraScale, rank, hidden);
+        silk.Finish();
+
+        silk.Upload(sres, res);
+        SilkLoraDecodeOps.MlpBlock(silk, Int4Gemm(silk), sx, sgamma,
+            swg, swgS, nbH, 0, 0,
+            swu, swuS, nbH, 0, 0,
+            swd, swdS, nbI, sdA, sdB,
+            snormed, sgate, sup, smlp, 0, actualOut, sres,
+            hidden, inter, eps,
+            bf16Weights: false, int8Weights: false, useSubgroupSwiGlu,
+            rank, loraScale, stmp, int4Weights: true);
+        silk.Finish();
+
+        AssertClose(silk.Download(expectedOut, hidden), silk.Download(actualOut, hidden), 2e-3f,
+            $"INT4 MLP down-LoRA-only subgroup={useSubgroupSwiGlu}");
+
+        foreach (var b in new[] { sx, sgamma, swg, swgS, swu, swuS, swd, swdS, sres, sdA, sdB, snormed, sgate, sup, smlp, stmp, expectedOut, actualOut }) silk.Release(b);
     }
 }
