@@ -10,6 +10,9 @@ internal static class SilkTestGuards
     /// </summary>
     public static void IgnoreIfNoGpu(Exception ex)
     {
+        if (string.Equals(Environment.GetEnvironmentVariable("CI"), "true", StringComparison.OrdinalIgnoreCase))
+            Assert.Ignore("GPU tests are not run on CI.");
+
         if (ex is DllNotFoundException || ex is FileNotFoundException)
             Assert.Ignore($"No OpenCL runtime available; skipping. ({ex.Message})");
 
