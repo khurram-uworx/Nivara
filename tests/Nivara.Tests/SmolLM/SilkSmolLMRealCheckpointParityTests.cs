@@ -234,5 +234,42 @@ public sealed class SilkSmolLMRealCheckpointParityTests
         Assert.That(ArgMax(silkLast), Is.EqualTo(ArgMax(cpuLast)), "INT4 prefill argmax");
         AssertLogitsClose(silkLast, cpuLast, "INT4 prefill logits");
     }
+
+    [Test]
+    public void RealCheckpoint_Bf16_Int8_GreedyDecode_CpuMatchesSilk()
+    {
+        RequireOpenCl();
+        var (config, promptIds, tensors) = LoadBf16();
+
+        var cpuModel = LlamaLoader.Load<float, BFloat16>(config, tensors);
+        cpuModel.QuantizeWeightsToInt8();
+        int[] cpu = GreedyCpu(cpuModel, config, promptIds, MaxNewTokens);
+
+        using var session = new SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, SilkWeightQuantization.Int8Block32, SilkFlashDecodeMode.Off, 256);
+        int[] silk = GreedySilk(session, config, promptIds, MaxNewTokens);
+
+        Assert.That(silk, Is.EqualTo(cpu), "BF16+INT8 real-checkpoint SmolLM greedy tokens CPU<->Silk");
+    }
+
+    [Test]
+    public void RealCheckpoint_Bf16_Int8_PrefillLogits_CpuMatchesSilk()
+    {
+        RequireOpenCl();
+        var (config, promptIds, tensors) = LoadBf16();
+
+        var cpuModel = LlamaLoader.Load<float, BFloat16>(config, tensors);
+        cpuModel.QuantizeWeightsToInt8();
+        int kvWidth = config.NumKeyValueHeads * (config.HiddenSize / config.NumAttentionHeads);
+        using var cache = new LlamaKVCache<float>(config.NumHiddenLayers, kvWidth, initialCapacity: promptIds.Length + MaxNewTokens);
+        var cpuLogits = cpuModel.ForwardPrefill(promptIds, cache);
+        cpuLogits.Data.TryGetSpan(out var cpuSpan);
+        var cpuLast = cpuSpan.Slice(0, config.VocabSize).ToArray();
+
+        using var session = new SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, SilkWeightQuantization.Int8Block32, SilkFlashDecodeMode.Off, 256);
+        var silkLast = session.ForwardPrefill(promptIds);
+
+        Assert.That(ArgMax(silkLast), Is.EqualTo(ArgMax(cpuLast)), "BF16+INT8 prefill argmax");
+        AssertLogitsClose(silkLast, cpuLast, "BF16+INT8 prefill logits");
+    }
 }
 
