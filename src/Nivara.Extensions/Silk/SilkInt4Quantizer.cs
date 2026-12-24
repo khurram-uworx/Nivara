@@ -18,4 +18,7 @@ internal static class SilkInt4Quantizer
 
     public static (byte[] Weights, float[] Scales) QuantizeFromBf16(ReadOnlySpan<ushort> checkpointWeights, int outDim, int inDim)
         => Int4Block32Quantizer.QuantizeFromBf16(checkpointWeights, outDim, inDim);
+
+    public static float[] Dequantize(ReadOnlySpan<byte> packedWeights, ReadOnlySpan<float> scales, int inDim, int outDim)
+        => Int4Block32Quantizer.Dequantize(packedWeights, scales, inDim, outDim);
 }

@@ -219,6 +219,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
                 tokEmbInt4Scale = runtime.Allocate(sc.Length);
                 runtime.Upload(tokEmbInt4Scale, sc.AsSpan());
                 tokEmbInt4NumBlocks = (hiddenDim + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
+                runtime.Upload(tokEmbTransposed, SilkInt4Quantizer.Dequantize(qw, sc, hiddenDim, vocab));
             }
             finalNormW = UploadPlain(tensors, "model.norm.weight");
 
@@ -1572,18 +1573,14 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             }
             else if (owner.int4Weights)
             {
-                var (wq, sq) = UploadTInt4(owner, tensors, $"{p}.self_attn.q_proj.weight", owner.hiddenDim);
-                Wq = wq; WqScale = sq;
-                WqF32 = UploadT(owner, tensors, $"{p}.self_attn.q_proj.weight");
-                var (wk, sk) = UploadTInt4(owner, tensors, $"{p}.self_attn.k_proj.weight", owner.hiddenDim);
-                Wk = wk; WkScale = sk;
-                WkF32 = UploadT(owner, tensors, $"{p}.self_attn.k_proj.weight");
-                var (wv, sv) = UploadTInt4(owner, tensors, $"{p}.self_attn.v_proj.weight", owner.hiddenDim);
-                Wv = wv; WvScale = sv;
-                WvF32 = UploadT(owner, tensors, $"{p}.self_attn.v_proj.weight");
-                var (wo, so) = UploadTInt4(owner, tensors, $"{p}.self_attn.o_proj.weight", owner.hiddenDim);
-                Wo = wo; WoScale = so;
-                WoF32 = UploadT(owner, tensors, $"{p}.self_attn.o_proj.weight");
+                var (wq, sq, wqF32) = UploadTInt4(owner, tensors, $"{p}.self_attn.q_proj.weight", owner.hiddenDim);
+                Wq = wq; WqScale = sq; WqF32 = wqF32;
+                var (wk, sk, wkF32) = UploadTInt4(owner, tensors, $"{p}.self_attn.k_proj.weight", owner.hiddenDim);
+                Wk = wk; WkScale = sk; WkF32 = wkF32;
+                var (wv, sv, wvF32) = UploadTInt4(owner, tensors, $"{p}.self_attn.v_proj.weight", owner.hiddenDim);
+                Wv = wv; WvScale = sv; WvF32 = wvF32;
+                var (wo, so, woF32) = UploadTInt4(owner, tensors, $"{p}.self_attn.o_proj.weight", owner.hiddenDim);
+                Wo = wo; WoScale = so; WoF32 = woF32;
             }
             else
             {
@@ -1612,15 +1609,12 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             }
             else if (owner.int4Weights)
             {
-                var (wg, sg) = UploadTInt4(owner, tensors, $"{p}.mlp.gate_proj.weight", owner.hiddenDim);
-                Wgate = wg; WgateScale = sg;
-                WgateF32 = UploadT(owner, tensors, $"{p}.mlp.gate_proj.weight");
-                var (wu, su) = UploadTInt4(owner, tensors, $"{p}.mlp.up_proj.weight", owner.hiddenDim);
-                Wup = wu; WupScale = su;
-                WupF32 = UploadT(owner, tensors, $"{p}.mlp.up_proj.weight");
-                var (wd, sd) = UploadTInt4(owner, tensors, $"{p}.mlp.down_proj.weight", owner.intermediateDim);
-                Wdown = wd; WdownScale = sd;
-                WdownF32 = UploadT(owner, tensors, $"{p}.mlp.down_proj.weight");
+                var (wg, sg, wgF32) = UploadTInt4(owner, tensors, $"{p}.mlp.gate_proj.weight", owner.hiddenDim);
+                Wgate = wg; WgateScale = sg; WgateF32 = wgF32;
+                var (wu, su, wuF32) = UploadTInt4(owner, tensors, $"{p}.mlp.up_proj.weight", owner.hiddenDim);
+                Wup = wu; WupScale = su; WupF32 = wuF32;
+                var (wd, sd, wdF32) = UploadTInt4(owner, tensors, $"{p}.mlp.down_proj.weight", owner.intermediateDim);
+                Wdown = wd; WdownScale = sd; WdownF32 = wdF32;
             }
             else
             {
@@ -1869,7 +1863,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             return (wbuf, sbuf);
         }
 
-        static (nint, nint) UploadTInt4(SilkSmolLMGpuRunner owner, Dictionary<string, (float[] Data, int[] Shape)> tensors, string key, int inDim)
+        static (nint Packed, nint Scale, nint Dequantized) UploadTInt4(SilkSmolLMGpuRunner owner, Dictionary<string, (float[] Data, int[] Shape)> tensors, string key, int inDim)
         {
             var data = WeightLayout.Transposed(tensors, key, "Silk");
             int outDim = data.Length / inDim;
@@ -1878,7 +1872,9 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             owner.runtime.Upload(wbuf, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(qw.AsSpan()));
             nint sbuf = owner.runtime.Allocate(sc.Length);
             owner.runtime.Upload(sbuf, sc.AsSpan());
-            return (wbuf, sbuf);
+            nint f32 = owner.runtime.Allocate(inDim * outDim);
+            owner.runtime.Upload(f32, SilkInt4Quantizer.Dequantize(qw, sc, inDim, outDim));
+            return (wbuf, sbuf, f32);
         }
 
         static nint UploadBias(SilkSmolLMGpuRunner owner, Dictionary<string, (float[] Data, int[] Shape)> tensors, string key)
