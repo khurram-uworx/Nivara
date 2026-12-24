@@ -41,7 +41,7 @@ public sealed partial class SilkQwenGpuRunner
         ropeTheta = config.RopeTheta;
         seqCap = maxPos;
         vocabSize = config.VocabSize;
-        bf16Weights = !int8Weights;
+        bf16Weights = !int8Weights && !int4Weights;
         runtime.EnsureAttentionLocalMemory(headDim);
 
         static float[] Widen(BFloat16[] src)
@@ -59,7 +59,7 @@ public sealed partial class SilkQwenGpuRunner
             // BFloat16 and ushort share an identical 2-byte layout, so this is a
             // bit-preserving reinterpretation (no conversion) for device storage.
             var tokUs = System.Runtime.InteropServices.MemoryMarshal.Cast<System.Numerics.BFloat16, ushort>(tok.Data.AsSpan()).ToArray();
-            if (int8Weights)
+            if (int8Weights || int4Weights)
             {
                 var tokF = new float[tokUs.Length];
                 for (int i = 0; i < tokF.Length; i++) tokF[i] = (float)tok.Data[i];
@@ -73,7 +73,7 @@ public sealed partial class SilkQwenGpuRunner
             }
 
             int vocab = config.VocabSize;
-            if (int8Weights)
+            if (int8Weights || int4Weights)
             {
                 var tokTF = new float[vocab * h];
                 for (int r = 0; r < vocab; r++)
@@ -104,6 +104,19 @@ public sealed partial class SilkQwenGpuRunner
                 tokEmbInt8Scale = runtime.Allocate(sc.Length);
                 runtime.Upload(tokEmbInt8Scale, sc.AsSpan());
                 tokEmbInt8NumBlocks = (h + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
+            }
+            if (int4Weights)
+            {
+                var tokTFf = new float[vocab * h];
+                for (int r = 0; r < vocab; r++)
+                    for (int c = 0; c < h; c++)
+                        tokTFf[c * vocab + r] = (float)tok.Data[r * h + c];
+                var (packed, scale, dequant) = SilkInt4Quantizer.Upload(runtime, tokTFf, h);
+                tokEmbInt4 = packed;
+                tokEmbInt4Scale = scale;
+                runtime.Release(tokEmbTransposed);
+                tokEmbTransposed = dequant;
+                tokEmbInt4NumBlocks = (h + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
             }
 
             var fn = WeightLayout.Req(tensors, "model.norm.weight", "Silk");

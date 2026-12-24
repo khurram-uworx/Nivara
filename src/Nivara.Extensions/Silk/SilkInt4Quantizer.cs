@@ -41,4 +41,11 @@ internal static class SilkInt4Quantizer
         runtime.Upload(dequantized, Dequantize(qw, sc, inDim, outDim));
         return (packed, scale, dequantized);
     }
+
+    public static (nint Packed, nint Scale, nint Dequantized) UploadWidened<T>(SilkRuntime runtime, ReadOnlySpan<T> transposed, int inDim, Func<T, float> widen)
+    {
+        var f = new float[transposed.Length];
+        for (int i = 0; i < transposed.Length; i++) f[i] = widen(transposed[i]);
+        return Upload(runtime, f, inDim);
+    }
 }
