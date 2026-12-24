@@ -1093,6 +1093,56 @@ internal static class SilkKernels
                 } \
             GEMM_ACCUMULATE_CORE
 
+        inline float read_int4_scaled(__global const uchar* b, __global const float* sc, uint row, uint col, uint bCols, uint numBlocks) {
+            uint idx = row * bCols + col;
+            uchar byteVal = b[idx >> 1];
+            uint nib = ((idx & 1u) == 0u) ? (byteVal & 0xFu) : ((byteVal >> 4) & 0xFu);
+            int q = (nib >= 8u) ? ((int)nib - 16) : (int)nib;
+            uint block = row / 32u;
+            return (float)q * sc[col * numBlocks + block];
+        }
+
+        inline void read_int4x4_scaled(
+            __global const uchar* b,
+            __global const float* sc,
+            uint row,
+            uint col,
+            uint bCols,
+            uint numBlocks,
+            float* o0,
+            float* o1,
+            float* o2,
+            float* o3)
+        {
+            uint base = row * bCols + col;
+            uint block = row / 32u;
+            float s0 = sc[col * numBlocks + block];
+            float s1 = sc[(col + 1u) * numBlocks + block];
+            float s2 = sc[(col + 2u) * numBlocks + block];
+            float s3 = sc[(col + 3u) * numBlocks + block];
+
+            if ((base & 1u) == 0u)
+            {
+                uchar b0 = b[base >> 1];
+                uchar b1 = b[(base >> 1) + 1u];
+                int q0 = (int)(b0 & 0xFu); q0 = (q0 >= 8) ? (q0 - 16) : q0;
+                int q1 = (int)((b0 >> 4) & 0xFu); q1 = (q1 >= 8) ? (q1 - 16) : q1;
+                int q2 = (int)(b1 & 0xFu); q2 = (q2 >= 8) ? (q2 - 16) : q2;
+                int q3 = (int)((b1 >> 4) & 0xFu); q3 = (q3 >= 8) ? (q3 - 16) : q3;
+                *o0 = (float)q0 * s0;
+                *o1 = (float)q1 * s1;
+                *o2 = (float)q2 * s2;
+                *o3 = (float)q3 * s3;
+            }
+            else
+            {
+                *o0 = read_int4_scaled(b, sc, row, col, bCols, numBlocks);
+                *o1 = read_int4_scaled(b, sc, row, col + 1u, bCols, numBlocks);
+                *o2 = read_int4_scaled(b, sc, row, col + 2u, bCols, numBlocks);
+                *o3 = read_int4_scaled(b, sc, row, col + 3u, bCols, numBlocks);
+            }
+        }
+
         #define GEMM_ROW4_ACCUMULATE_INT4 \
             __local float smem[TILE * ROWSTRIDE]; \
             uint x = get_local_id(0); \
@@ -12466,55 +12516,6 @@ internal static class SilkKernels
         /* INT4 block-32 quantized decode kernels (smollm-quant probe). Symmetric, no zero point,
            one F32 scale per 32 input rows per output column. Packed nibbles (low=even, high=odd). */
 
-        inline float read_int4_scaled(__global const uchar* b, __global const float* sc, uint row, uint col, uint bCols, uint numBlocks) {
-            uint idx = row * bCols + col;
-            uchar byteVal = b[idx >> 1];
-            uint nib = ((idx & 1u) == 0u) ? (byteVal & 0xFu) : ((byteVal >> 4) & 0xFu);
-            int q = (nib >= 8u) ? ((int)nib - 16) : (int)nib;
-            uint block = row / 32u;
-            return (float)q * sc[col * numBlocks + block];
-        }
-
-        inline void read_int4x4_scaled(
-            __global const uchar* b,
-            __global const float* sc,
-            uint row,
-            uint col,
-            uint bCols,
-            uint numBlocks,
-            float* o0,
-            float* o1,
-            float* o2,
-            float* o3)
-        {
-            uint base = row * bCols + col;
-            uint block = row / 32u;
-            float s0 = sc[col * numBlocks + block];
-            float s1 = sc[(col + 1u) * numBlocks + block];
-            float s2 = sc[(col + 2u) * numBlocks + block];
-            float s3 = sc[(col + 3u) * numBlocks + block];
-
-            if ((base & 1u) == 0u)
-            {
-                uchar b0 = b[base >> 1];
-                uchar b1 = b[(base >> 1) + 1u];
-                int q0 = (int)(b0 & 0xFu); q0 = (q0 >= 8) ? (q0 - 16) : q0;
-                int q1 = (int)((b0 >> 4) & 0xFu); q1 = (q1 >= 8) ? (q1 - 16) : q1;
-                int q2 = (int)(b1 & 0xFu); q2 = (q2 >= 8) ? (q2 - 16) : q2;
-                int q3 = (int)((b1 >> 4) & 0xFu); q3 = (q3 >= 8) ? (q3 - 16) : q3;
-                *o0 = (float)q0 * s0;
-                *o1 = (float)q1 * s1;
-                *o2 = (float)q2 * s2;
-                *o3 = (float)q3 * s3;
-            }
-            else
-            {
-                *o0 = read_int4_scaled(b, sc, row, col, bCols, numBlocks);
-                *o1 = read_int4_scaled(b, sc, row, col + 1u, bCols, numBlocks);
-                *o2 = read_int4_scaled(b, sc, row, col + 2u, bCols, numBlocks);
-                *o3 = read_int4_scaled(b, sc, row, col + 3u, bCols, numBlocks);
-            }
-        }
 
         __kernel void rms_norm_gemv_int4(
             __global const float* x,
