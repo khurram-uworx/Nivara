@@ -18,7 +18,7 @@ public sealed class SilkAttentionTorchParityTests
     static SilkRuntime Device()
     {
         try { return new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk attention Torch parity."); throw; }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     static nint Upload(SilkRuntime silk, float[] data)

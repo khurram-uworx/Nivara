@@ -18,7 +18,7 @@ public sealed class SilkLlamaLoRATrainerParityTests
     public void Forward_SyntheticWeights_LoraQv_MatchesCpu()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk Llama LoRA parity verification."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         var (tensors, config) = Nivara.Tests.Qwen.QwenTestWeights.Synthesize(seed: 1234);
         int[] prompt = [1, 2, 3, 4];
@@ -51,7 +51,7 @@ public sealed class SilkLlamaLoRATrainerParityTests
     public void BackwardPromptMaskedCE_LoraQv_GradsMatchCpu()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk Llama LoRA parity verification."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         var (tensors, config) = Nivara.Tests.Qwen.QwenTestWeights.Synthesize(seed: 1234);
         int[] input = [1, 2, 3, 4, 5, 6];
@@ -95,7 +95,7 @@ public sealed class SilkLlamaLoRATrainerParityTests
     public void ForwardAndBackward_SmallChunkVocab_MatchesCpu()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk Llama LoRA parity verification."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         var (tensors, config) = Nivara.Tests.Qwen.QwenTestWeights.Synthesize(seed: 1234);
         int[] input = [1, 2, 3, 4, 5, 6];
@@ -312,7 +312,7 @@ public sealed class SilkLlamaLoRATrainerParityTests
     public void TrainStep_LoraQv_AdamStepMatchesCpu()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk Llama LoRA parity verification."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         var (tensors, config) = Nivara.Tests.Qwen.QwenTestWeights.Synthesize(seed: 1234);
         int[] input = [1, 2, 3, 4, 5, 6];
@@ -378,7 +378,7 @@ public sealed class SilkLlamaLoRATrainerParityTests
     public void AdapterBundle_RoundTrip_PreservesWeights()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk Llama LoRA parity verification."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         var (tensors, config) = Nivara.Tests.Qwen.QwenTestWeights.Synthesize(seed: 1234);
         const int rank = 4;
@@ -412,7 +412,7 @@ public sealed class SilkLlamaLoRATrainerParityTests
     public void AdapterBundle_LoadsIntoCpuModel_PreservesWeights()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk Llama LoRA parity verification."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         var (tensors, config) = Nivara.Tests.Qwen.QwenTestWeights.Synthesize(seed: 1234);
         const int rank = 4;
@@ -454,7 +454,7 @@ public sealed class SilkLlamaLoRATrainerParityTests
     public void ForwardAndGrads_SmolLMShape_AllTargets_MatchesCpu()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk Llama LoRA parity verification."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         var (tensors, smolConfig) = Nivara.Tests.SmolLM.SmolLMTestWeights.Synthesize(seed: 1234);
         var config = new LlamaConfig
@@ -523,7 +523,7 @@ public sealed class SilkLlamaLoRATrainerParityTests
         if (modelDir is null)
             Assert.Ignore("Qwen2.5-0.5B-Instruct checkpoint not found under samples/data; skipping real-checkpoint parity smoke.");
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping real-checkpoint Silk Llama LoRA parity smoke."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         var (config, tensors) = LoadRealCheckpoint(modelDir);
         int[] input = [1, 2, 3, 4];
@@ -574,7 +574,7 @@ public sealed class SilkLlamaLoRATrainerParityTests
         if (modelDir is null)
             Assert.Ignore("SmolLM-135M checkpoint not found under samples/data; skipping real-checkpoint parity smoke.");
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping real-checkpoint Silk Llama LoRA parity smoke."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         var (config, tensors) = LoadRealCheckpoint(modelDir);
         int[] input = [1, 2, 3, 4];
@@ -662,7 +662,7 @@ public sealed class SilkLlamaLoRATrainerParityTests
     public void EvaluatePromptMaskedCrossEntropyLoss_MatchesBackwardPath_AndLeavesLoraGradsZero()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk Llama LoRA eval-loss verification."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         var (tensors, config) = Nivara.Tests.Qwen.QwenTestWeights.Synthesize(seed: 1234);
         int[] input = [1, 2, 3, 4, 5, 6];
@@ -703,7 +703,7 @@ public sealed class SilkLlamaLoRATrainerParityTests
     public void ForwardAndTrainStep_SyntheticWeights_Int8Quantized_LossFinite()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk Llama LoRA INT8 quantization smoke."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         var (tensors, config) = Nivara.Tests.Qwen.QwenTestWeights.Synthesize(seed: 1234);
         int[] input = [1, 2, 3, 4, 5, 6];

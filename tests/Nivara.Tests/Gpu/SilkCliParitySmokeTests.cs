@@ -149,10 +149,7 @@ public sealed class SilkCliParitySmokeTests
             DeviceName = probe.DeviceName;
             DriverVersion = probe.DriverVersion;
         }
-        catch
-        {
-            Assert.Ignore("No OpenCL GPU available; skipping NivaraInference CLI Silk parity smoke.");
-        }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         CommitSha = ResolveGit(["rev-parse", "--short", "HEAD"]);
         BranchName = ResolveGit(["rev-parse", "--abbrev-ref", "HEAD"]);

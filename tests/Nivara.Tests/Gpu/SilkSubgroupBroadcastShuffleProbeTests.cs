@@ -14,7 +14,7 @@ public sealed class SilkSubgroupBroadcastShuffleProbeTests
     static SilkRuntime Device()
     {
         try { return new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk subgroup probe."); throw; }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     [Test]

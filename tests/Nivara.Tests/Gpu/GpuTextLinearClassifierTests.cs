@@ -199,11 +199,7 @@ public sealed class GpuTextLinearClassifierTests
         {
             gpu = new GpuTextLinearClassifier(Vocab, Embed, Hidden, seed);
         }
-        catch
-        {
-            Assert.Ignore("No OpenCL GPU available; skipping GpuTextLinearClassifier verification.");
-            throw;
-        }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
         reference = new TextClassifierModel<float>(Vocab, Embed, Hidden, 2, SeqLen);
         return gpu;
     }
@@ -370,10 +366,7 @@ public sealed class GpuTextLinearClassifierTests
             var f16Out = gpuF16.Forward(tokens, batch, SeqLen);
             AssertMaxAbsDiff("f16 runtime forward", f32, f16Out, 1e-1f);
         }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("OpenCL", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("Silk", StringComparison.OrdinalIgnoreCase))
-        {
-            Assert.Ignore($"No OpenCL device available for narrow runtime test. {ex.Message}");
-        }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     [Test]
@@ -391,10 +384,7 @@ public sealed class GpuTextLinearClassifierTests
             using var int8 = new GpuTextLinearClassifier(Vocab, Embed, Hidden, 1, 2, GpuTextClassifierPrecision.F32, GpuTextClassifierQuantization.Int8Block32);
             Assert.That(int8.Quantization, Is.EqualTo(GpuTextClassifierQuantization.Int8Block32));
         }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("OpenCL", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("Silk", StringComparison.OrdinalIgnoreCase))
-        {
-            Assert.Ignore($"No OpenCL device available for GPU text classifier test. {ex.Message}");
-        }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         Assert.Throws<NotSupportedException>(() => new GpuTextLinearClassifier(Vocab, Embed, Hidden, 1, 2, GpuTextClassifierPrecision.BF16, GpuTextClassifierQuantization.Int8Block32));
     }
@@ -433,9 +423,6 @@ public sealed class GpuTextLinearClassifierTests
             Assert.That(report.Count, Is.EqualTo(2));
             Assert.That(report[1].Loss, Is.LessThanOrEqualTo(report[0].Loss + 0.5f));
         }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("OpenCL", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("Silk", StringComparison.OrdinalIgnoreCase))
-        {
-            Assert.Ignore($"No OpenCL device available for GPU text classifier test. {ex.Message}");
-        }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 }

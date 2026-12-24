@@ -212,11 +212,7 @@ public sealed class GpuTextConvClassifierTests
         {
             gpu = new GpuTextConvClassifier(Vocab, Embed, Hidden, SeqLen, seed);
         }
-        catch
-        {
-            Assert.Ignore("No OpenCL GPU available; skipping GpuTextConvClassifier verification.");
-            throw;
-        }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
         reference = new ConvTextClassifierModel<float>(Vocab, Embed, Hidden, 2, SeqLen);
 
         var rng = new Random(seed + 1);
@@ -327,10 +323,7 @@ public sealed class GpuTextConvClassifierTests
             for (int i = 0; i < logitsF32.Length; i++) worst = Math.Max(worst, Math.Abs(logitsF32[i] - logitsBf16[i]));
             Assert.That(worst, Is.LessThan(0.5f), $"bf16 worst logit diff vs f32 {worst}");
         }
-        catch (Exception ex) when (ex is InvalidOperationException or DllNotFoundException)
-        {
-            Assert.Ignore($"OpenCL not available: {ex.Message}");
-        }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     [Test]
@@ -356,10 +349,7 @@ public sealed class GpuTextConvClassifierTests
             for (int i = 0; i < logitsF32.Length; i++) worst = Math.Max(worst, Math.Abs(logitsF32[i] - logitsF16[i]));
             Assert.That(worst, Is.LessThan(0.1f), $"f16 worst logit diff vs f32 {worst}");
         }
-        catch (Exception ex) when (ex is InvalidOperationException or DllNotFoundException)
-        {
-            Assert.Ignore($"OpenCL not available: {ex.Message}");
-        }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     [Test]
@@ -401,9 +391,6 @@ public sealed class GpuTextConvClassifierTests
             Assert.That(report.Count, Is.EqualTo(2));
             Assert.That(report[1].Loss, Is.LessThanOrEqualTo(report[0].Loss + 0.5f));
         }
-        catch (Exception ex) when (ex is InvalidOperationException or DllNotFoundException)
-        {
-            Assert.Ignore($"OpenCL not available: {ex.Message}");
-        }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 }

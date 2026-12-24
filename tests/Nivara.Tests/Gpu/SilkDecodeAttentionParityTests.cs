@@ -23,11 +23,7 @@ public sealed class SilkDecodeAttentionParityTests
         {
             return new SilkRuntime();
         }
-        catch
-        {
-            Assert.Ignore("No OpenCL GPU available; skipping Silk decode attention verification.");
-            throw;
-        }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     [Test]

@@ -15,7 +15,7 @@ public sealed class SilkGemmAddEpilogueTests
     static SilkRuntime Device()
     {
         try { return new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk GemmAdd epilogue verification."); throw; }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     static ushort ToBf16(float f) => (ushort)(BitConverter.SingleToInt32Bits(f) >> 16);

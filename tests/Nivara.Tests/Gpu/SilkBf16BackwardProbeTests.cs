@@ -10,7 +10,7 @@ public sealed class SilkBf16BackwardProbeTests
     static SilkRuntime Device()
     {
         try { return new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available."); throw; }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     static float[] Randoms(int count, uint seed)

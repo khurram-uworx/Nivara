@@ -18,7 +18,7 @@ public sealed class SilkInt4KernelParityTests
     static SilkRuntime Device()
     {
         try { return new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk INT4 kernel parity tests."); throw; }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     static float[] Randoms(int count, uint seed)
@@ -236,6 +236,268 @@ public sealed class SilkInt4KernelParityTests
 
         nint[] bufs = [sx, sg, swq, ssq, swk, ssk, swv, ssv, bias, sq, sk, sv, spos, scos, ssin];
         foreach (nint b in bufs) silk.Release(b);
+    }
+
+    [Test]
+    public void Conv2dInt4_MatchesCpuReference()
+    {
+        RunConv2d(1, 2, 5, 5, 3, 3, 3, 1, 1, 1, 0x20347001u);
+    }
+
+    [Test]
+    public void GemmNtInt4_MatchesCpuReference()
+    {
+        RunGemmNt(8, 64, 96, 0x20345001u);
+        RunGemmNt(2, 40, 70, 0x20345002u);
+    }
+
+    [Test]
+    public void GemmNtResidualInt4_MatchesCpuReference()
+    {
+        RunGemmNtResidual(8, 64, 96, 0x20346001u);
+        RunGemmNtResidual(2, 40, 70, 0x20346002u);
+    }
+
+    [Test]
+    public void GemmEpilogueInt4_BiasReluAdd_MatchCpuReference()
+    {
+        RunGemmEpilogue(8, 64, 96, relu: false, hasResidual: false, 0x2034A001u);
+        RunGemmEpilogue(8, 64, 96, relu: true, hasResidual: false, 0x2034A002u);
+        RunGemmEpilogue(8, 64, 96, relu: false, hasResidual: true, 0x2034A003u);
+    }
+
+    [Test]
+    public void Conv2dBackwardInputInt4_MatchesCpuReference()
+    {
+        RunConv2dBackwardInput(1, 2, 5, 5, 3, 3, 3, 1, 1, 1, 0x20348001u);
+    }
+
+    static void RunGemmNtResidual(int rows, int k, int cols, uint seed)
+    {
+        using var silk = Device();
+        float[] a = Randoms(rows * k, seed);
+        float[] bNk = Randoms(cols * k, seed + 1); // [N,K]
+        float[] residual = Randoms(rows * cols, seed + 2);
+        var (packed, scales) = Int4Block32Quantizer.Quantize(bNk, cols, k);
+        var weight = Int4Block32Quantizer.ToWeight(packed, scales, cols, k);
+        float[] deq = Int4Block32Quantizer.Dequantize(packed, scales, cols, k); // [N,K]
+        float[] expected = new float[rows * cols];
+        for (int m = 0; m < rows; m++)
+            for (int n = 0; n < cols; n++)
+            {
+                float acc = residual[m * cols + n];
+                for (int kk = 0; kk < k; kk++) acc += a[m * k + kk] * deq[n * k + kk];
+                expected[m * cols + n] = acc;
+            }
+
+        nint sa = silk.Allocate(a.Length);
+        nint sw = UploadPacked(silk, packed);
+        nint ss = silk.Allocate(scales.Length);
+        nint sr = silk.Allocate(residual.Length);
+        nint sc = silk.Allocate(expected.Length);
+        silk.Upload(sa, a); silk.Upload(ss, scales); silk.Upload(sr, residual);
+        SilkLauncher.GemmNtResidualInt4(silk, sa, sw, ss, sc, sr, rows, k, cols, weight.NumBlocks);
+        silk.Finish();
+
+        AssertScaled(silk.Download(sc, expected.Length), expected, $"gemm_nt_residual_int4 {rows}x{k}x{cols}");
+        silk.Release(sa); silk.Release(sw); silk.Release(ss); silk.Release(sr); silk.Release(sc);
+    }
+
+    static void RunGemmEpilogue(int rows, int k, int cols, bool relu, bool hasResidual, uint seed)
+    {
+        using var silk = Device();
+        float[] a = Randoms(rows * k, seed);
+        float[] bT = Randoms(k * cols, seed + 1); // transposed layout [K,N] as GemmRow4 expects
+        float[] bias = Randoms(cols, seed + 2);
+        float[] residual = hasResidual ? Randoms(rows * cols, seed + 3) : Array.Empty<float>();
+        // quantize in transposed form: [inDim=k, outDim=cols]
+        var (packed, scales) = Int4Block32Quantizer.Quantize(bT, k, cols);
+        var weight = Int4Block32Quantizer.ToWeight(packed, scales, k, cols);
+        float[] deq = Int4Block32Quantizer.Dequantize(packed, scales, k, cols);
+
+        float[] expected = new float[rows * cols];
+        for (int m = 0; m < rows; m++)
+            for (int n = 0; n < cols; n++)
+            {
+                float acc = 0f;
+                for (int kk = 0; kk < k; kk++) acc += a[m * k + kk] * deq[kk * cols + n];
+                if (hasResidual)
+                    acc += residual[m * cols + n];
+                else
+                {
+                    acc += bias[n];
+                    if (relu) acc = MathF.Max(acc, 0f);
+                }
+                expected[m * cols + n] = acc;
+            }
+
+        nint sa = silk.Allocate(a.Length);
+        nint sw = UploadPacked(silk, packed);
+        nint ss = silk.Allocate(scales.Length);
+        nint sc = silk.Allocate(expected.Length);
+        nint sb = silk.Allocate(bias.Length);
+        nint sr = hasResidual ? silk.Allocate(residual.Length) : 0;
+        silk.Upload(sa, a); silk.Upload(ss, scales); silk.Upload(sb, bias);
+        if (hasResidual) silk.Upload(sr, residual);
+
+        if (hasResidual)
+            SilkLauncher.GemmAddInt4(silk, sa, sw, ss, sc, sr, rows, k, cols, weight.NumBlocks);
+        else if (relu)
+            SilkLauncher.GemmEpilogueInt4(silk, SilkKernels.GemmReluInt4, sa, sw, ss, sc, sb, rows, k, cols, weight.NumBlocks);
+        else
+            SilkLauncher.GemmEpilogueInt4(silk, SilkKernels.GemmBiasInt4, sa, sw, ss, sc, sb, rows, k, cols, weight.NumBlocks);
+        silk.Finish();
+
+        AssertScaled(silk.Download(sc, expected.Length), expected, $"gemm_epilogue_int4 relu={relu} residual={hasResidual}");
+        silk.Release(sa); silk.Release(sw); silk.Release(ss); silk.Release(sb); silk.Release(sc);
+        if (hasResidual) silk.Release(sr);
+    }
+
+    static void RunConv2dBackwardInput(int n, int cIn, int h, int w, int cOut, int kH, int kW, int stride, int pad, int groups, uint seed)
+    {
+        using var silk = Device();
+        int oH = (h + 2 * pad - kH) / stride + 1;
+        int oW = (w + 2 * pad - kW) / stride + 1;
+        int inCPerGroup = cIn / groups;
+        float[] dA = Randoms(n * cOut * oH * oW, seed);
+        float[] weightF = Randoms(cOut * inCPerGroup * kH * kW, seed + 1);
+        var (packed, scales) = Int4Block32Quantizer.Quantize(weightF, weightF.Length, 1);
+        float[] deqW = Int4Block32Quantizer.Dequantize(packed, scales, weightF.Length, 1);
+
+        float[] expected = new float[n * cIn * h * w];
+        for (int nn = 0; nn < n; nn++)
+            for (int ic = 0; ic < cIn; ic++)
+            {
+                int g = ic / inCPerGroup;
+                int icg = ic - g * inCPerGroup;
+                for (int ih = 0; ih < h; ih++)
+                    for (int iw = 0; iw < w; iw++)
+                    {
+                        float acc = 0f;
+                        for (int ocg = 0; ocg < cOut / groups; ocg++)
+                        {
+                            int oc = g * (cOut / groups) + ocg;
+                            for (int kh = 0; kh < kH; kh++)
+                            {
+                                int ohRaw = ih + pad - kh;
+                                if (ohRaw < 0 || ohRaw % stride != 0) continue;
+                                int oh = ohRaw / stride;
+                                if (oh >= oH) continue;
+                                for (int kw = 0; kw < kW; kw++)
+                                {
+                                    int owRaw = iw + pad - kw;
+                                    if (owRaw < 0 || owRaw % stride != 0) continue;
+                                    int ow = owRaw / stride;
+                                    if (ow >= oW) continue;
+                                    int dIdx = ((nn * cOut + oc) * oH + oh) * oW + ow;
+                                    int wIdx = ((oc * inCPerGroup) + icg) * kH * kW + kh * kW + kw;
+                                    acc += dA[dIdx] * deqW[wIdx];
+                                }
+                            }
+                        }
+                        expected[((nn * cIn + ic) * h + ih) * w + iw] = acc;
+                    }
+            }
+
+        nint sd = silk.Allocate(dA.Length);
+        nint sw = UploadPacked(silk, packed);
+        nint ss = silk.Allocate(scales.Length);
+        nint sx = silk.Allocate(expected.Length);
+        silk.Upload(sd, dA); silk.Upload(ss, scales);
+        SilkLauncher.Fill(silk, sx, 0f, expected.Length);
+        SilkLauncher.Conv2dBackwardInputInt4(silk, sd, sw, ss, sx, n, cIn, h, w, cOut, kH, kW, stride, stride, pad, pad, groups, oH, oW);
+        silk.Finish();
+
+        AssertScaled(silk.Download(sx, expected.Length), expected, "conv2d_backward_input_int4");
+        silk.Release(sd); silk.Release(sw); silk.Release(ss); silk.Release(sx);
+    }
+
+    static void RunConv2d(int n, int cIn, int h, int w, int cOut, int kH, int kW, int stride, int pad, int groups, uint seed)
+    {
+        using var silk = Device();
+        int oH = (h + 2 * pad - kH) / stride + 1;
+        int oW = (w + 2 * pad - kW) / stride + 1;
+        int inCPerGroup = cIn / groups;
+        float[] input = Randoms(n * cIn * h * w, seed);
+        float[] weightF = Randoms(cOut * inCPerGroup * kH * kW, seed + 1);
+        float[] bias = Randoms(cOut, seed + 2);
+        // Flat block-32 quantization: inDim=total, outDim=1 => one block per 32 flat elements.
+        var (packed, scales) = Int4Block32Quantizer.Quantize(weightF, weightF.Length, 1);
+        float[] deqW = Int4Block32Quantizer.Dequantize(packed, scales, weightF.Length, 1);
+
+        float[] expected = new float[n * cOut * oH * oW];
+        for (int nn = 0; nn < n; nn++)
+            for (int oc = 0; oc < cOut; oc++)
+            {
+                int g = oc / (cOut / groups);
+                for (int oh = 0; oh < oH; oh++)
+                    for (int ow = 0; ow < oW; ow++)
+                    {
+                        float acc = bias[oc];
+                        for (int icg = 0; icg < inCPerGroup; icg++)
+                        {
+                            int ic = g * inCPerGroup + icg;
+                            for (int kh = 0; kh < kH; kh++)
+                            {
+                                int ih = oh * stride + kh - pad;
+                                if (ih < 0 || ih >= h) continue;
+                                for (int kw = 0; kw < kW; kw++)
+                                {
+                                    int iw = ow * stride + kw - pad;
+                                    if (iw < 0 || iw >= w) continue;
+                                    int inIdx = ((nn * cIn + ic) * h + ih) * w + iw;
+                                    int wIdx = ((oc * inCPerGroup + icg) * kH + kh) * kW + kw;
+                                    acc += input[inIdx] * deqW[wIdx];
+                                }
+                            }
+                        }
+                        expected[((nn * cOut + oc) * oH + oh) * oW + ow] = acc;
+                    }
+            }
+
+        nint si = silk.Allocate(input.Length);
+        nint sw = UploadPacked(silk, packed);
+        nint ss = silk.Allocate(scales.Length);
+        nint sb = silk.Allocate(bias.Length);
+        nint so = silk.Allocate(expected.Length);
+        silk.Upload(si, input); silk.Upload(ss, scales); silk.Upload(sb, bias);
+        SilkLauncher.Conv2dInt4(silk, si, sw, ss, sb, so, n, cIn, h, w, cOut, kH, kW, stride, stride, pad, pad, pad, pad, groups, true, oH, oW);
+        silk.Finish();
+
+        AssertScaled(silk.Download(so, expected.Length), expected, "conv2d_int4");
+        silk.Release(si); silk.Release(sw); silk.Release(ss); silk.Release(sb); silk.Release(so);
+    }
+
+    static void RunGemmNt(int rows, int k, int cols, uint seed)
+    {
+        // NT: C[M,N] = A[M,K] * B[N,K]^T, where B is stored row-major [N,K] ([bCols,aCols]).
+        // Quantize with inDim=bCols (N) and outDim=aCols (K) so scales are [aCols, ceil(bCols/32)].
+        using var silk = Device();
+        float[] a = Randoms(rows * k, seed);
+        float[] bNk = Randoms(cols * k, seed + 1); // [N,K]
+        var (packed, scales) = Int4Block32Quantizer.Quantize(bNk, cols, k);
+        var weight = Int4Block32Quantizer.ToWeight(packed, scales, cols, k);
+        float[] deq = Int4Block32Quantizer.Dequantize(packed, scales, cols, k); // [N,K]
+        float[] expected = new float[rows * cols];
+        for (int m = 0; m < rows; m++)
+            for (int n = 0; n < cols; n++)
+            {
+                float acc = 0f;
+                for (int kk = 0; kk < k; kk++) acc += a[m * k + kk] * deq[n * k + kk];
+                expected[m * cols + n] = acc;
+            }
+
+        nint sa = silk.Allocate(a.Length);
+        nint sw = UploadPacked(silk, packed);
+        nint ss = silk.Allocate(scales.Length);
+        nint sc = silk.Allocate(expected.Length);
+        silk.Upload(sa, a); silk.Upload(ss, scales);
+        SilkLauncher.Fill(silk, sc, 0f, expected.Length);
+        SilkLauncher.GemmNtInt4(silk, sa, sw, ss, sc, rows, k, cols, weight.NumBlocks);
+        silk.Finish();
+
+        AssertScaled(silk.Download(sc, expected.Length), expected, $"gemm_nt_int4 {rows}x{k}x{cols}");
+        silk.Release(sa); silk.Release(sw); silk.Release(ss); silk.Release(sc);
     }
 
     static Int4Block32Weight Quantize(float[] transposed, int inDim, int outDim)

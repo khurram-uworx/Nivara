@@ -10,7 +10,7 @@ public sealed class SilkLoraMergeParityTests
     static void RequireOpenCL()
     {
         try { using var _ = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk LoRA merge parity test."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     static string WriteQvAdapter(string baseModelId, int numLayers, int hiddenDim, int qDim, int kvDim, int rank, float alpha, uint seed)

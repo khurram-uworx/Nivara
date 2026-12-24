@@ -113,7 +113,7 @@ public sealed class SilkModernBertHeadTrainerTests
     static SilkRuntime CreateRuntime()
     {
         try { return new SilkRuntime(); }
-        catch (Exception ex) { Assert.Ignore($"No OpenCL GPU available; skipping Silk ModernBERT head verification. ({ex.Message})"); throw; }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     static float[] CreateCls(int seed)

@@ -20,7 +20,7 @@ public sealed class SilkDecodeOprojFusedTests
     static SilkRuntime Device()
     {
         try { return new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk fused O-proj verification."); throw; }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     static float[] Randoms(int count, uint seed)

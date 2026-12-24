@@ -67,7 +67,7 @@ public class SilkModernBertNarrowParityTests
     public void Forward_Bf16_SilkMatchesF32ArgmaxAndBounded()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk parity verification."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         var config = TinyConfig;
         var tensors = BuildStateDict("model");
@@ -106,7 +106,7 @@ public class SilkModernBertNarrowParityTests
     public void Forward_Fp16_SilkMatchesF32ArgmaxAndBounded()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk parity verification."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         var config = TinyConfig;
         var tensors = BuildStateDict("model");

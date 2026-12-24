@@ -27,7 +27,7 @@ public class SilkTinyShakespeareTrainerTests
     public void Step_GradientsMatchCpu()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         using var modelCpu = new BatchedTransformer<float>(Vocab, NEmbd, NLayer, NHead, Block);
         var initial = modelCpu.ToSilkWeights();
@@ -80,7 +80,7 @@ public class SilkTinyShakespeareTrainerTests
     public void Step_WeightsMatchCpu()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         using var modelCpu = new BatchedTransformer<float>(Vocab, NEmbd, NLayer, NHead, Block);
         var initial = modelCpu.ToSilkWeights();
@@ -130,7 +130,7 @@ public class SilkTinyShakespeareTrainerTests
     public void Forward_MatchesCpu()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         using var model = new BatchedTransformer<float>(Vocab, NEmbd, NLayer, NHead, Block);
         int[] input = [1, 2, 3, 4];
@@ -171,7 +171,7 @@ public class SilkTinyShakespeareTrainerTests
     public void SaveLoadRoundTrip_LogitsAndLossMatchCpu()
     {
         try { using var probe = new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available."); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
 
         using var modelCpu = new BatchedTransformer<float>(Vocab, NEmbd, NLayer, NHead, Block);
         var initial = modelCpu.ToSilkWeights();

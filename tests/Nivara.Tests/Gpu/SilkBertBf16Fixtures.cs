@@ -31,7 +31,7 @@ internal static class SilkBertBf16Fixtures
     internal static SilkRuntime Device()
     {
         try { return new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk BF16 verification."); throw; }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     internal static BertConfig Config() => new()

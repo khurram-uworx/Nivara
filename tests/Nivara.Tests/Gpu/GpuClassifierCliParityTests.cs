@@ -28,10 +28,7 @@ public class GpuClassifierCliParityTests
         {
             using var probe = new GpuTextLinearClassifier(16, 8, 8, seed: 1, numClasses: 2);
         }
-        catch
-        {
-            Assert.Ignore("No OpenCL GPU available; skipping GpuClassifierCliParityTests.");
-        }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     [OneTimeTearDown]

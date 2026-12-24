@@ -51,7 +51,7 @@ public sealed class SilkRmsNormGemvSubgroupTests
     static SilkRuntime Device()
     {
         try { return new SilkRuntime(); }
-        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk subgroup verification."); throw; }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
     }
 
     static float[][] Run(SilkRuntime silk, float[] x, float[] gamma, SlotData[] slots, bool hasBias, bool subgroup)
