@@ -200,6 +200,30 @@ public sealed class SilkSmolLMRealCheckpointParityTests
     }
 
     [Test]
+    public void RealCheckpoint_Int8_PrefillLogits_CpuMatchesSilk()
+    {
+        RequireOpenCl();
+        var (config, promptIds, tensors) = LoadF32();
+
+        var cpuModel = LlamaLoader.Load<float, float>(config, tensors);
+        cpuModel.QuantizeWeightsToInt8();
+        int kvWidth = config.NumKeyValueHeads * (config.HiddenSize / config.NumAttentionHeads);
+        using var cache = new LlamaKVCache<float>(config.NumHiddenLayers, kvWidth, initialCapacity: promptIds.Length + MaxNewTokens);
+        var cpuLogits = cpuModel.ForwardPrefill(promptIds, cache);
+        cpuLogits.Data.TryGetSpan(out var cpuSpan);
+        var cpuLast = cpuSpan.Slice(0, config.VocabSize).ToArray();
+
+        using var session = new SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, SilkWeightQuantization.Int8Block32, SilkFlashDecodeMode.Off, 256);
+        var silkLast = session.ForwardPrefill(promptIds);
+
+        Assert.That(ArgMax(silkLast), Is.EqualTo(ArgMax(cpuLast)), "INT8 prefill argmax");
+        // Wider than default LogitToleranceScale: INT8 block-32 prefill logits show device-accumulation drift
+        // while argmax/greedy remain exact (same drift observed for F32+INT8 and BF16+INT8 on this device).
+        // Observed on Intel Ultra 2 / OpenCL 3.0 NEO (32.0.101.8991), 2026-12-24: SmolLM maxAbs=0.308 scale=27.4 (1.1%), Qwen 0.623/18.3 (3.4%).
+        AssertLogitsClose(silkLast, cpuLast, "INT8 prefill logits", toleranceScale: 4e-2f);
+    }
+
+    [Test]
     public void RealCheckpoint_Int4_GreedyDecode_CpuMatchesSilk()
     {
         RequireOpenCl();
@@ -270,10 +294,9 @@ public sealed class SilkSmolLMRealCheckpointParityTests
         var silkLast = session.ForwardPrefill(promptIds);
 
         Assert.That(ArgMax(silkLast), Is.EqualTo(ArgMax(cpuLast)), "BF16+INT8 prefill argmax");
-        // Wider than F32-source LogitToleranceScale: CPU reference keeps BF16 weight storage/embedding lookup
-        // (TWeight=BFloat16) while Silk dequantizes BF16->F32 before INT8 quantization; INT8 projection math is
-        // the same, but BF16 source rounding yields larger prefill logit drift than F32-source gates. Observed on
-        // Intel Ultra 2 / OpenCL 3.0 NEO (32.0.101.8991), 2026-12-24: SmolLM maxAbs=0.308 scale=27.4 (1.1%), Qwen 0.623/18.3 (3.4%).
+        // Wider than default LogitToleranceScale: INT8 block-32 prefill logits show device-accumulation drift
+        // while argmax/greedy remain exact (same drift observed for F32+INT8 and BF16+INT8 on this device).
+        // Observed on Intel Ultra 2 / OpenCL 3.0 NEO (32.0.101.8991), 2026-12-24: SmolLM maxAbs=0.308 scale=27.4 (1.1%), Qwen 0.623/18.3 (3.4%).
         AssertLogitsClose(silkLast, cpuLast, "BF16+INT8 prefill logits", toleranceScale: 4e-2f);
     }
 }
