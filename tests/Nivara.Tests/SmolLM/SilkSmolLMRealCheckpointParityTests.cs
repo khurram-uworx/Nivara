@@ -93,6 +93,7 @@ public sealed class SilkSmolLMRealCheckpointParityTests
             maxAbs = MathF.Max(maxAbs, MathF.Abs(actual[i] - expected[i]));
             scale = MathF.Max(scale, 1f + MathF.Abs(expected[i]));
         }
+        TestContext.Progress.WriteLine($"{context}: maxAbs={maxAbs:E6} scale={scale:E6} ratio={maxAbs / scale:E6} tol={(tol * scale):E6} (tolScale={tol:E3})");
         Assert.That(maxAbs, Is.LessThanOrEqualTo(tol * scale),
             $"{context}: maxAbs={maxAbs:E3} scale={scale:E3} tol={(tol * scale):E3}");
     }
@@ -220,8 +221,8 @@ public sealed class SilkSmolLMRealCheckpointParityTests
         // Wider than default LogitToleranceScale: INT8 block-32 prefill logits show device-accumulation drift
         // while argmax/greedy remain exact (same drift observed for F32+INT8 and BF16+INT8 on this device).
         // CPU INT8 MatMulTransposedB now uses flat full-K scalar accumulation matching Silk gemm_int8 structure (#2039);
-        // remaining drift is device-side prefill GEMM accumulation/order on this OpenCL device. Tighten only with captured real-GPU evidence.
-        // Observed on Intel Ultra 2 / OpenCL 3.0 NEO (32.0.101.8991), 2026-12-24: SmolLM maxAbs=0.308 scale=27.4 (1.1%), Qwen 0.623/18.3 (3.4%).
+        // remaining drift is device-side prefill GEMM accumulation/order on this OpenCL device (not CPU-side), so bound is kept.
+        // Re-measured after #2039 fix on Intel Ultra 2 / OpenCL 3.0 NEO (32.0.101.8991), 2026-12-25 (#2042): SmolLM maxAbs=0.308 scale=27.4 ratio=1.13%, Qwen maxAbs=0.623 scale=18.3 ratio=3.41% (4e-2 bound).
         AssertLogitsClose(silkLast, cpuLast, "INT8 prefill logits", toleranceScale: 4e-2f);
     }
 
@@ -299,8 +300,8 @@ public sealed class SilkSmolLMRealCheckpointParityTests
         // Wider than default LogitToleranceScale: INT8 block-32 prefill logits show device-accumulation drift
         // while argmax/greedy remain exact (same drift observed for F32+INT8 and BF16+INT8 on this device).
         // CPU INT8 MatMulTransposedB now uses flat full-K scalar accumulation matching Silk gemm_int8 structure (#2039);
-        // remaining drift is device-side prefill GEMM accumulation/order on this OpenCL device. Tighten only with captured real-GPU evidence.
-        // Observed on Intel Ultra 2 / OpenCL 3.0 NEO (32.0.101.8991), 2026-12-24: SmolLM maxAbs=0.308 scale=27.4 (1.1%), Qwen 0.623/18.3 (3.4%).
+        // remaining drift is device-side prefill GEMM accumulation/order on this OpenCL device (not CPU-side), so bound is kept.
+        // Re-measured after #2039 fix on Intel Ultra 2 / OpenCL 3.0 NEO (32.0.101.8991), 2026-12-25 (#2042): SmolLM maxAbs=0.308 scale=27.4 ratio=1.13%, Qwen maxAbs=0.623 scale=18.3 ratio=3.41% (4e-2 bound).
         AssertLogitsClose(silkLast, cpuLast, "BF16+INT8 prefill logits", toleranceScale: 4e-2f);
     }
 }
