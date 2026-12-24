@@ -26,6 +26,9 @@ public class LlamaForCausalLM<TModel, TWeight> : Module<TModel>
 
     /// <summary>Optional INT8 block-32 quantized embedding/LM-head weights (decode path).</summary>
     public Int8Block32Weight? EmbedInt8 { get; set; }
+
+    /// <summary>Optional INT4 block-32 quantized embedding/LM-head weights (decode path).</summary>
+    public Int4Block32Weight? EmbedInt4 { get; set; }
     internal readonly LlamaDecoderBlock<TModel, TWeight>[] layers;
     internal readonly RMSNorm<TModel> finalNorm;
     internal readonly int vocabSize;
@@ -454,6 +457,27 @@ public class LlamaForCausalLM<TModel, TWeight> : Module<TModel>
     }
 
     /// <summary>
+    /// Quantizes all decode projections (and the tied embedding/LM head) to INT4 block-32 and
+    /// attaches them for the fused decode path. Dense weights are retained for fallback/Grad.
+    /// Supports F32 and BF16 storage weights. No-op-friendly: call only when INT4 is desired.
+    /// </summary>
+    public void QuantizeWeightsToInt4()
+    {
+        for (int i = 0; i < layers.Length; i++)
+        {
+            var layer = layers[i];
+            layer.Attention.QProjInt4 = QuantizeLinearInt4(layer.Attention.QProj);
+            layer.Attention.KProjInt4 = QuantizeLinearInt4(layer.Attention.KProj);
+            layer.Attention.VProjInt4 = QuantizeLinearInt4(layer.Attention.VProj);
+            layer.Attention.OProjInt4 = QuantizeLinearInt4(layer.Attention.OProj);
+            layer.GateProjInt4 = QuantizeLinearInt4(layer.GateProj);
+            layer.UpProjInt4 = QuantizeLinearInt4(layer.UpProj);
+            layer.DownProjInt4 = QuantizeLinearInt4(layer.DownProj);
+        }
+        EmbedInt4 = QuantizeEmbeddingInt4();
+    }
+
+    /// <summary>
     /// Exports current (possibly merged) weights into a tensor dictionary matching the provided template.
     /// The template must contain every model-owned tensor with its exact shape. Template-only keys are
     /// rejected, except for <c>lm_head.weight</c> on a tied model, which is derived from the embedding weights.
@@ -705,6 +729,50 @@ public class LlamaForCausalLM<TModel, TWeight> : Module<TModel>
         return null;
     }
 
+    Int4Block32Weight? QuantizeLinearInt4(Linear<TModel, TWeight> linear)
+    {
+        if (linear.Weight is null) return null;
+        if (!linear.Weight.Tensor.Data.TryGetSpan(out var span)) return null;
+        int outF = linear.OutFeatures;
+        int inF = linear.InFeatures;
+        if (typeof(TWeight) == typeof(float))
+        {
+            var fspan = MemoryMarshal.Cast<TWeight, float>(span);
+            var (w, s) = Int4Block32Quantizer.QuantizeFromCheckpoint(fspan, outF, inF);
+            return Int4Block32Quantizer.ToWeight(w, s, inF, outF);
+        }
+        if (typeof(TWeight) == typeof(BFloat16))
+        {
+            var bspan = MemoryMarshal.Cast<TWeight, BFloat16>(span);
+            var bits = MemoryMarshal.Cast<BFloat16, ushort>(bspan);
+            var (w, s) = Int4Block32Quantizer.QuantizeFromBf16(bits, outF, inF);
+            return Int4Block32Quantizer.ToWeight(w, s, inF, outF);
+        }
+        return null;
+    }
+
+    Int4Block32Weight? QuantizeEmbeddingInt4()
+    {
+        if (Embed.Weight is null) return null;
+        if (!Embed.Weight.Tensor.Data.TryGetSpan(out var span)) return null;
+        int vocab = vocabSize;
+        int hidden = Embed.EmbeddingDim;
+        if (typeof(TWeight) == typeof(float))
+        {
+            var fspan = MemoryMarshal.Cast<TWeight, float>(span);
+            var (w, s) = Int4Block32Quantizer.QuantizeFromCheckpoint(fspan, vocab, hidden);
+            return Int4Block32Quantizer.ToWeight(w, s, hidden, vocab);
+        }
+        if (typeof(TWeight) == typeof(BFloat16))
+        {
+            var bspan = MemoryMarshal.Cast<TWeight, BFloat16>(span);
+            var bits = MemoryMarshal.Cast<BFloat16, ushort>(bspan);
+            var (w, s) = Int4Block32Quantizer.QuantizeFromBf16(bits, vocab, hidden);
+            return Int4Block32Quantizer.ToWeight(w, s, hidden, vocab);
+        }
+        return null;
+    }
+
     void ThrowIfMixedDtypeTraining()
     {
         if (GradientUtils.IsGradEnabled && typeof(TModel) != typeof(TWeight) && !IsFrozen)
@@ -761,6 +829,8 @@ public class LlamaForCausalLM<TModel, TWeight> : Module<TModel>
         var logits = new TModel[vocabSize];
         if (typeof(TModel) == typeof(float) && EmbedInt8 is { } embW && !GradientUtils.IsGradEnabled)
             Int8Block32Kernels.MatMulTransposedB(MemoryMarshal.Cast<TModel, float>(cur.AsSpan()), embW, MemoryMarshal.Cast<TModel, float>(logits.AsSpan()), 1, hidden, vocabSize);
+        else if (typeof(TModel) == typeof(float) && EmbedInt4 is { } embW4 && !GradientUtils.IsGradEnabled)
+            Int4Block32Kernels.MatMulTransposedB(MemoryMarshal.Cast<TModel, float>(cur.AsSpan()), embW4, MemoryMarshal.Cast<TModel, float>(logits.AsSpan()), 1, hidden, vocabSize);
         else
             LlamaFusedKernels.MixedMatMulTransposedB(cur, embedSpan, logits, 1, hidden, vocabSize);
         return ReverseGradTensor<TModel>.FromMatrix(logits, 1, vocabSize, requiresGrad: false);
@@ -795,6 +865,8 @@ public class LlamaForCausalLM<TModel, TWeight> : Module<TModel>
             var logits = new TModel[vocabSize];
             if (typeof(TModel) == typeof(float) && EmbedInt8 is { } embW && !GradientUtils.IsGradEnabled)
                 Int8Block32Kernels.MatMulTransposedB(MemoryMarshal.Cast<TModel, float>(cur.AsSpan((L - 1) * hidden, hidden)), embW, MemoryMarshal.Cast<TModel, float>(logits.AsSpan()), 1, hidden, vocabSize);
+            else if (typeof(TModel) == typeof(float) && EmbedInt4 is { } embW4 && !GradientUtils.IsGradEnabled)
+                Int4Block32Kernels.MatMulTransposedB(MemoryMarshal.Cast<TModel, float>(cur.AsSpan((L - 1) * hidden, hidden)), embW4, MemoryMarshal.Cast<TModel, float>(logits.AsSpan()), 1, hidden, vocabSize);
             else
                 LlamaFusedKernels.MixedMatMulTransposedB(cur.AsSpan((L - 1) * hidden, hidden), embedSpan, logits, 1, hidden, vocabSize);
             return ReverseGradTensor<TModel>.FromMatrix(logits, 1, vocabSize, requiresGrad: false);

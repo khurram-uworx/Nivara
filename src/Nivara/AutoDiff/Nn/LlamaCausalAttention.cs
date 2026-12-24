@@ -32,6 +32,10 @@ class LlamaCausalAttention<TModel, TWeight> : Module<TModel> where TModel : stru
     public Int8Block32Weight? KProjInt8 { get; set; }
     public Int8Block32Weight? VProjInt8 { get; set; }
     public Int8Block32Weight? OProjInt8 { get; set; }
+    public Int4Block32Weight? QProjInt4 { get; set; }
+    public Int4Block32Weight? KProjInt4 { get; set; }
+    public Int4Block32Weight? VProjInt4 { get; set; }
+    public Int4Block32Weight? OProjInt4 { get; set; }
     /// <summary>Gets or sets the LoRA adapter module for the query projection; null routes to the plain QProj.</summary>
     public Module<TModel>? QAdapter { get; set; }
     /// <summary>Gets or sets the LoRA adapter module for the key projection; null routes to the plain KProj.</summary>

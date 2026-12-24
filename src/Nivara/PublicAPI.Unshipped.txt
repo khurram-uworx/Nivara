@@ -12,3 +12,6 @@ Nivara.AutoDiff.Nn.Int4Block32Weight.OutCols.init -> void
 Nivara.AutoDiff.Nn.Int4Block32Weight.Scales.get -> float[]!
 Nivara.AutoDiff.Nn.Int4Block32Weight.Scales.init -> void
 Nivara.AutoDiff.Nn.Int4Block32Weight.Validate() -> void
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.EmbedInt4.get -> Nivara.AutoDiff.Nn.Int4Block32Weight?
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.EmbedInt4.set -> void
+Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.QuantizeWeightsToInt4() -> void
