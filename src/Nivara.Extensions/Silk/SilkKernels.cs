@@ -12499,8 +12499,8 @@ internal static class SilkKernels
             const uint bCols,
             const uint numBlocks)
         {
-            uint row = get_global_id(1);
-            uint col = get_global_id(0);
+            uint row = get_global_id(0);
+            uint col = get_global_id(1);
             if (row >= aRows || col >= bCols) return;
             float acc = 0.0f;
             uint aBase = row * aCols;
@@ -12519,7 +12519,7 @@ internal static class SilkKernels
             const uint numBlocks,
             const float eps)
         {
-            uint col = get_global_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
+            uint col = get_group_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
             if (col >= bCols) return;
             uint avail = bCols - col;
 
