@@ -121,4 +121,9 @@ Planned checks, in order, after the kernel commits and again as the PR test plan
 
 ## Grounding notes
 
-Filled in after the plan commit (G1), before implementation.
+G1, after the plan commit, before implementation. No product decision left open; the amendments below follow from the docs and the in-repo contract.
+
+- Microsoft Learn does not document OpenCL work-item ids. The OpenCL page points at the Khronos registry. The contract to copy is the in-repo one that already passes on this device: `gemm_int8` + `GemmGrid` (`outRow = get_global_id(0)`, `colBase = get_group_id(1) * TILECOLS`, four outputs per thread). Do not `vload4` packed nibbles; the #1975 note is about vector half loads, and INT8's byte `vload4` is one value per column, which INT4 is not.
+- `TensorPrimitives.Dot` remarks (Learn, .NET 11): exact results may differ across OS/architecture. The CPU reference accumulates block-32 via `TensorsHelper.MultiplyCore`; the tiled kernel accumulates in K tiles of 16. A 0 ULP assert is the wrong contract. Kernel tests use the existing Silk scaled residual `max(|cpu-silk| / (1+|cpu|)) <= 1e-3`. A wrong-column bug is far above that bound.
+- Code-memory has no indexed downstream edges for `SilkLauncher.GemmInt4` / `RmsNormGemvInt4Rope` (call sites are in the runners). Grep is the caller list: `GemmBase` in both GPU runners, and `TryRmsNormGemvQkvRope` plus the subgroup forwarder.
+- RoPE launch amendment: the INT4 launcher over-launches versus pair columns, but the kernel partitions by `get_group_id` and the extra groups fall past V and return. That is inconsistent with INT8 and still gets aligned to the INT8 arithmetic, but it is not expected to be why token 1 is wrong. If the checkpoint gate stays red after the tile fix, stop and ask before wiring prefill Q/K/MLP/LM-head off the F32 copies.
