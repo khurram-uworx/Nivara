@@ -4369,7 +4369,10 @@ internal static class SilkLauncher
         int nHeadsK,
         int hDim)
     {
-        if (slots.Length > 3) throw new ArgumentOutOfRangeException(nameof(slots), "RmsNormGemvInt4Rope supports up to 3 slots.");
+        if (aRows != 1) throw new ArgumentOutOfRangeException(nameof(aRows), aRows, "rms_norm_gemv_int4_rope is the single-row decode shape; prefill keeps the tile kernels");
+        if (aCols <= 0) throw new ArgumentOutOfRangeException(nameof(aCols));
+        if (slots.Length is < 1 or > 3) throw new ArgumentOutOfRangeException(nameof(slots));
+        if (hDim <= 0 || (hDim & 1) != 0) throw new ArgumentOutOfRangeException(nameof(hDim));
         GemvSlot s0 = slots.Length > 0 ? slots[0] : default;
         GemvSlot s1 = slots.Length > 1 ? slots[1] : default;
         GemvSlot s2 = slots.Length > 2 ? slots[2] : default;
@@ -4400,7 +4403,10 @@ internal static class SilkLauncher
         runtime.SetUInt32(SilkKernels.RmsNormGemvInt4Rope, 24, (uint)nHeadsQ);
         runtime.SetUInt32(SilkKernels.RmsNormGemvInt4Rope, 25, (uint)nHeadsK);
         runtime.SetUInt32(SilkKernels.RmsNormGemvInt4Rope, 26, (uint)hDim);
-        int threads = SilkKernels.GemvGlobalCols(s0.Cols) + SilkKernels.GemvGlobalCols(s1.Cols) + SilkKernels.GemvGlobalCols(s2.Cols);
+        int halfDim = hDim / 2;
+        int pairCols0 = nHeadsQ * halfDim;
+        int pairCols1 = nHeadsK * halfDim;
+        int threads = SilkKernels.GemvGlobalCols(pairCols0) + SilkKernels.GemvGlobalCols(pairCols1) + SilkKernels.GemvGlobalCols(s2.Cols);
         runtime.Run(SilkKernels.RmsNormGemvInt4Rope, [(nuint)threads], [(nuint)SilkKernels.GemvGroupSize]);
     }
 

@@ -39,6 +39,10 @@ internal class Program
         if (args.Length > 0 && args[0] == "nvz-read")
             return NvzReadProbe.Run(args);
 
+        // int4-matmul probes the CPU INT4 block-32 fused dequant+matmul kernel (issue #2032 follow-up).
+        if (args.Length > 0 && args[0] == "int4-matmul")
+            return Int4MatmulProbe.Run();
+
         Console.WriteLine("=== BFloat16 / Half SIMD Probe ===");
         Console.WriteLine($"Runtime: {Environment.Version}  Platform: {RuntimeInformation.OSArchitecture}");
         Console.WriteLine($"Vector128.IsHardwareAccelerated: {Vector128.IsHardwareAccelerated}");

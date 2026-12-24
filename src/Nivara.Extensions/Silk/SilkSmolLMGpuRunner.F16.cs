@@ -20,6 +20,9 @@ public sealed partial class SilkSmolLMGpuRunner
         this.runtime = runtime;
         this.config = config;
         int8Weights = quantization == SilkWeightQuantization.Int8Block32;
+        int4Weights = quantization == SilkWeightQuantization.Int4Block32;
+        if (quantization != SilkWeightQuantization.None && !int8Weights && !int4Weights)
+            throw new NotSupportedException($"Quantization '{quantization}' is not supported by SilkSmolLMGpuRunner yet.");
         hiddenDim = config.HiddenSize;
         intermediateDim = config.IntermediateSize;
         numHeads = config.NumAttentionHeads;
@@ -35,7 +38,7 @@ public sealed partial class SilkSmolLMGpuRunner
         vocabSize = config.VocabSize;
         qkvBias = config.AttentionBias || tensors.ContainsKey("model.layers.0.self_attn.q_proj.bias");
         bf16Weights = false;
-        f16Weights = !int8Weights;
+        f16Weights = !int8Weights && !int4Weights;
         runtime.EnsureAttentionLocalMemory(headDim);
 
         static float[] Widen(Half[] src)
@@ -74,6 +77,15 @@ public sealed partial class SilkSmolLMGpuRunner
                 tokEmbInt8Scale = runtime.Allocate(sc.Length);
                 runtime.Upload(tokEmbInt8Scale, sc.AsSpan());
                 tokEmbInt8NumBlocks = (h + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
+            }
+            if (int4Weights)
+            {
+                var (packed, scale, dequant) = SilkInt4Quantizer.Upload(runtime, tokTF32, h);
+                tokEmbInt4 = packed;
+                tokEmbInt4Scale = scale;
+                runtime.Release(tokEmbTransposed);
+                tokEmbTransposed = dequant;
+                tokEmbInt4NumBlocks = (h + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
             }
 
             var fn = WeightLayout.Req(tensors, "model.norm.weight", "Silk");

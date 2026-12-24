@@ -12489,6 +12489,11 @@ internal static class SilkKernels
             }
         }
 
+        /* GemmGrid is the Row4 tile, not one thread per output. dim1 is
+           RoundUp(bCols, TILECOLS) / BLOCK threads, and each thread writes BLOCK
+           columns at colBase = get_group_id(1) * TILECOLS. A get_global_id(1)
+           column index only covers the first GemmGlobalCols columns. B is nibble
+           packed, so the tile load is read_int4_* rather than the INT8 byte vload4. */
         __kernel void gemm_int4(
             __global const float* a,
             __global const uchar* b,
@@ -12499,13 +12504,58 @@ internal static class SilkKernels
             const uint bCols,
             const uint numBlocks)
         {
-            uint row = get_global_id(1);
-            uint col = get_global_id(0);
-            if (row >= aRows || col >= bCols) return;
-            float acc = 0.0f;
-            uint aBase = row * aCols;
-            for (uint k = 0; k < aCols; ++k) acc += a[aBase + k] * read_int4_scaled(b, bScale, k, col, bCols, numBlocks);
-            c[row * bCols + col] = acc;
+            __local float smem[TILE * ROWSTRIDE];
+            uint x = get_local_id(0);
+            uint y = get_local_id(1);
+            uint outRow = get_global_id(0);
+            uint colBase = get_group_id(1) * TILECOLS;
+            float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+            for (uint k0 = 0; k0 < aCols; k0 += TILE) {
+                if (y < 4u) {
+                    uint aColBase = k0 + y * 4u;
+                    uint aBase = outRow * aCols + aColBase;
+                    if (outRow < aRows && (aColBase + 3u) < aCols) {
+                        float4 av = vload4(0, a + aBase);
+                        smem[x + (y * 4u + 0u) * TILE] = av.s0;
+                        smem[x + (y * 4u + 1u) * TILE] = av.s1;
+                        smem[x + (y * 4u + 2u) * TILE] = av.s2;
+                        smem[x + (y * 4u + 3u) * TILE] = av.s3;
+                    } else {
+                        for (uint aw = 0u; aw < 4u; ++aw) {
+                            uint aCol = aColBase + aw;
+                            smem[x + (y * 4u + aw) * TILE] = (outRow < aRows && aCol < aCols) ? a[outRow * aCols + aCol] : 0.0f;
+                        }
+                    }
+                }
+                {
+                    uint bRow = k0 + x;
+                    uint outCol0 = colBase + y * BLOCK;
+                    if (bRow < aCols && (outCol0 + 3u) < bCols) {
+                        float wv0, wv1, wv2, wv3;
+                        read_int4x4_scaled(b, bScale, bRow, outCol0, bCols, numBlocks, &wv0, &wv1, &wv2, &wv3);
+                        smem[x + (TILE + y * BLOCK + 0) * TILE] = wv0;
+                        smem[x + (TILE + y * BLOCK + 1) * TILE] = wv1;
+                        smem[x + (TILE + y * BLOCK + 2) * TILE] = wv2;
+                        smem[x + (TILE + y * BLOCK + 3) * TILE] = wv3;
+                    } else {
+                        for (uint w = 0; w < BLOCK; ++w) {
+                            uint outCol = outCol0 + w;
+                            smem[x + (TILE + y * BLOCK + w) * TILE] =
+                                (bRow < aCols && outCol < bCols)
+                                    ? read_int4_scaled(b, bScale, bRow, outCol, bCols, numBlocks)
+                                    : 0.0f;
+                        }
+                    }
+                }
+            GEMM_ACCUMULATE_CORE
+            if (outRow < aRows)
+            {
+                uint rowBase = outRow * bCols + colBase + y * BLOCK;
+                if (c0 < bCols) c[rowBase + 0] = a0;
+                if (c1 < bCols) c[rowBase + 1] = a1;
+                if (c2 < bCols) c[rowBase + 2] = a2;
+                if (c3 < bCols) c[rowBase + 3] = a3;
+            }
         }
 
         __kernel void rms_norm_lm_head_int4(
@@ -12519,7 +12569,7 @@ internal static class SilkKernels
             const uint numBlocks,
             const float eps)
         {
-            uint col = get_global_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
+            uint col = get_group_id(0) * GEMVCOLS + get_local_id(0) * BLOCK;
             if (col >= bCols) return;
             uint avail = bCols - col;
 

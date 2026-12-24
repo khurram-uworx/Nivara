@@ -80,6 +80,33 @@ internal static class Int8Block32Quantizer
         return QuantizeFromCheckpoint(f, outDim, inDim);
     }
 
+    /// <summary>
+    /// Dequantizes INT8 weights back to F32 in transposed <c>[inDim, outDim]</c> layout.
+    /// Intended for tests/probes (not hot path).
+    /// </summary>
+    public static float[] Dequantize(ReadOnlySpan<sbyte> weights, ReadOnlySpan<float> scales, int inDim, int outDim)
+    {
+        if (weights.Length != inDim * outDim)
+            throw new ArgumentException("weights length mismatch", nameof(weights));
+
+        int numBlocks = (inDim + BlockSize - 1) / BlockSize;
+        if (scales.Length != outDim * numBlocks)
+            throw new ArgumentException("scales length mismatch", nameof(scales));
+
+        var values = new float[inDim * outDim];
+        for (int col = 0; col < outDim; col++)
+        {
+            for (int k = 0; k < inDim; k++)
+            {
+                int linearIndex = k * outDim + col;
+                float scale = scales[col * numBlocks + (k / BlockSize)];
+                values[linearIndex] = weights[linearIndex] * scale;
+            }
+        }
+
+        return values;
+    }
+
     /// <summary>Wraps a quantized payload into an <see cref="Int8Block32Weight"/>.</summary>
     public static Int8Block32Weight ToWeight(sbyte[] data, float[] scales, int inCols, int outCols)
     {

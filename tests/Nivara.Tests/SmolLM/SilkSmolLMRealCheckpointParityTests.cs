@@ -10,7 +10,7 @@ namespace Nivara.Tests.SmolLM;
 /// <summary>
 /// Real-checkpoint CPU &lt;-&gt; Silk parity gates for SmolLM claimed NivaraInference modes/configs (issue #1861).
 /// GPU-gated and checkpoint-gated: ignores cleanly when OpenCL/checkpoints are absent.
-/// Covers f32 + BF16/native precision, flash-decode off/on + kv-chunk, and INT8 opt-in (CPU QuantizeWeightsToInt8 vs Silk Int8Block32).
+/// Covers f32 + BF16/native precision, flash-decode off/on + kv-chunk, and INT8/INT4 opt-in (CPU QuantizeWeightsToInt8/Int4 vs Silk Int8Block32/Int4Block32).
 /// </summary>
 [TestFixture]
 [Category("Gpu")]
@@ -196,6 +196,43 @@ public sealed class SilkSmolLMRealCheckpointParityTests
         int[] silk = GreedySilk(session, config, promptIds, MaxNewTokens);
 
         Assert.That(silk, Is.EqualTo(cpu), "INT8 real-checkpoint SmolLM greedy tokens CPU<->Silk");
+    }
+
+    [Test]
+    public void RealCheckpoint_Int4_GreedyDecode_CpuMatchesSilk()
+    {
+        RequireOpenCl();
+        var (config, promptIds, tensors) = LoadF32();
+
+        var cpuModel = LlamaLoader.Load<float, float>(config, tensors);
+        cpuModel.QuantizeWeightsToInt4();
+        int[] cpu = GreedyCpu(cpuModel, config, promptIds, MaxNewTokens);
+
+        using var session = new SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, SilkWeightQuantization.Int4Block32, SilkFlashDecodeMode.Off, 256);
+        int[] silk = GreedySilk(session, config, promptIds, MaxNewTokens);
+
+        Assert.That(silk, Is.EqualTo(cpu), "INT4 real-checkpoint SmolLM greedy tokens CPU<->Silk");
+    }
+
+    [Test]
+    public void RealCheckpoint_Int4_PrefillLogits_CpuMatchesSilk()
+    {
+        RequireOpenCl();
+        var (config, promptIds, tensors) = LoadF32();
+
+        var cpuModel = LlamaLoader.Load<float, float>(config, tensors);
+        cpuModel.QuantizeWeightsToInt4();
+        int kvWidth = config.NumKeyValueHeads * (config.HiddenSize / config.NumAttentionHeads);
+        using var cache = new LlamaKVCache<float>(config.NumHiddenLayers, kvWidth, initialCapacity: promptIds.Length + MaxNewTokens);
+        var cpuLogits = cpuModel.ForwardPrefill(promptIds, cache);
+        cpuLogits.Data.TryGetSpan(out var cpuSpan);
+        var cpuLast = cpuSpan.Slice(0, config.VocabSize).ToArray();
+
+        using var session = new SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, SilkWeightQuantization.Int4Block32, SilkFlashDecodeMode.Off, 256);
+        var silkLast = session.ForwardPrefill(promptIds);
+
+        Assert.That(ArgMax(silkLast), Is.EqualTo(ArgMax(cpuLast)), "INT4 prefill argmax");
+        AssertLogitsClose(silkLast, cpuLast, "INT4 prefill logits");
     }
 }
 
