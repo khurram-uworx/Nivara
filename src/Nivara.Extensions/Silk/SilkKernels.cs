@@ -195,8 +195,6 @@ internal static class SilkKernels
     public const string RmsNormGemvInt8Rope = "rms_norm_gemv_int8_rope";
     public const string RmsNormGemvInt4 = "rms_norm_gemv_int4";
     public const string RmsNormGemvInt4Rope = "rms_norm_gemv_int4_rope";
-    public const string RmsNormGemvSubgroupInt4 = "rms_norm_gemv_subgroup_int4";
-    public const string RmsNormGemvSubgroupInt4Rope = "rms_norm_gemv_subgroup_int4_rope";
     public const string RmsNormGemvSwiGluInt8 = "rms_norm_gemv_swiglu_int8";
     public const string RmsNormGemvSwiGluInt4 = "rms_norm_gemv_swiglu_int4";
     public const string GemmGemvAddInt8 = "gemm_gemv_add_int8";
@@ -434,7 +432,6 @@ internal static class SilkKernels
     public const string RmsNormGemvSubgroupInt8Rope = "rms_norm_gemv_subgroup_int8_rope";
     public const string RmsNormGemvSwiGluSubgroupInt8 = "rms_norm_gemv_swiglu_subgroup_int8";
     public const string GemmGemvAddSubgroupInt8 = "gemm_gemv_add_subgroup_int8";
-    public const string RmsNormGemvSwiGluSubgroupInt4 = "rms_norm_gemv_swiglu_subgroup_int4";
     public const string GemmGemvAddSubgroupInt4 = "gemm_gemv_add_subgroup_int4";
 
     // GGUF k-quant subgroup (K-split) decode variants (#1843). Only defined under SILK_SUBGROUPS.

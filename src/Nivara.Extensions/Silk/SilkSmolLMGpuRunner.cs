@@ -1132,10 +1132,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         if (int4Weights)
         {
             int numBlocks = (aCols + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
-            if (runtime.SupportsSubgroups && runtime.HasKernel(SilkKernels.RmsNormGemvSubgroupInt4))
-                SilkLauncher.RmsNormGemvSubgroupInt4(runtime, x, gamma, slots, hasBias, aRows, aCols, numBlocks, eps);
-            else
-                SilkLauncher.RmsNormGemvInt4(runtime, x, gamma, slots, hasBias, aRows, aCols, numBlocks, eps);
+            SilkLauncher.RmsNormGemvInt4(runtime, x, gamma, slots, hasBias, aRows, aCols, numBlocks, eps);
             return;
         }
         if (bf16Weights) SilkLauncher.RmsNormGemvSubgroupBf16(runtime, x, gamma, slots, hasBias, aRows, aCols, eps);
