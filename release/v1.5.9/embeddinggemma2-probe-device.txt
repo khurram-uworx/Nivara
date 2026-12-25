@@ -1,0 +1,24 @@
+dotnet=11.0.1
+os=Microsoft Windows 10.0.26300
+machine=THINKPAD
+modelDir=E:\khurram-uworx\Nivara\samples\data\embeddinggemma2
+residency=DeviceResident
+
+backend=Silk/OpenCL (Intel(R) Graphics, device-resident embeddings)
+open_ms=7988.7
+managed_before_bytes=240016
+managed_after_open_bytes=3014941744
+managed_delta_bytes=3014701728
+workingset_before_bytes=26865664
+workingset_after_open_bytes=5157515264
+workingset_delta_bytes=5130649600
+private_before_bytes=7761920
+private_after_open_bytes=5201395712
+private_delta_bytes=5193633792
+smoke_norm0=1.000000
+smoke_first8=-0.003367, 0.011047, 0.017970, -0.034403, 0.013394, 0.058799, -0.009634, -0.001526
+avg_ms_per_sentence=553.3
+iters=3
+sentences=4
+workingset_after_bench_bytes=5210435584
+private_after_bench_bytes=5251981312

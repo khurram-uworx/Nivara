@@ -1,0 +1,18 @@
+Hand copy, not a composed leg.
+
+compose-benchmarks.py was run with --allow-missing pytorch-refs because the owned map
+requires pytorch-distilbert-sst.txt, which is absent from release/v1.5.8 and release/vCurrent.
+The manifest therefore records pytorch-refs as WAIVED_MISSING and did not copy any pytorch file.
+
+These five files were copied by hand from release/v1.5.8 after that compose, so the captures
+are not dropped:
+
+- pytorch-minilm.txt
+- pytorch-distilbert.txt
+- pytorch-modernbert.txt
+- pytorch-smollm-f32.txt
+- pytorch-smollm-bf16.txt
+
+pytorch-distilbert-sst.txt was not copied because it does not exist. Do not treat these files
+as a fresh or complete pytorch-refs leg. Do not recompute ratios from them against v1.5.9.
+Do not re-run compose with --force; that deletes owned artefact names, including these five.

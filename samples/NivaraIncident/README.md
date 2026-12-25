@@ -406,6 +406,8 @@ the default and is the baseline in every CPU column.
 
 *Recorded 2026-12-20 — Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11, 6,666,665 rows, scenario A (5 iterations, median, `--benchmark`). Same machine as previous reading; both runs used 5-iteration median `--benchmark`. Source: `release/v1.5.8/nivaraincident.txt` (Prev from `release/v1.5.5/nivaraincident.txt` as recorded 2026-12-03).*
 
+v1.5.9 did not rerun this measurement. The same artefact was copied to `release/v1.5.9/nivaraincident.txt`. No v1.5.9 ratio was computed.
+
 ## Performance: Nivara vs Polars
 
 Apples-to-apples comparison of Nivara (C#) and Polars (Python) on the same Parquet data and the same analytical operations. Scenario A (database degradation).
@@ -439,6 +441,8 @@ python benchmark.py --dataset ../../../samples/data/benchmark-1m
 | **Total** | **3,365.3 ms** | **186.5 ms** | **~18.0x** |
 
 *Recorded 2026-12-20 - Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Polars 1.43.2, 1M records, scenario A (5 iterations, median). Sequential same-machine captures (Nivara and Polars run separately, same session). Source: `release/v1.5.8/nivaraincident-1m-nivara.txt`, `release/v1.5.8/nivaraincident-1m-polars.txt`.*
+
+v1.5.9 did not rerun the 1M comparison. The same artefacts were copied to `release/v1.5.9/`. No v1.5.9 ratio was computed.
 
 This table covers the five analyses that were benchmarked on that date. `analyze` now also runs a
 sixth — the typed LINQ grouped aggregation — which is **not** in this table: `Python/benchmark.py`

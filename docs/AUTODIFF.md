@@ -153,7 +153,7 @@ DataParallelTrainer<T>                ← Parallel.For over chunks + gradient su
 
 Serialization
 ─────────────
-ModelSerializer                       ← Save/Load model state dicts (JSON + base64 binary)
+ModelSerializer                       ← Save/Load model state dicts (nivara artifact envelope)
 Checkpoint<T>                         ← Epoch + loss + optimizer state + model params
 
 Utilities
@@ -1082,7 +1082,7 @@ result.PrintSummary();
 | Feature | Description |
 |---------|-------------|
 | Virtual callbacks | `OnEpochStart(epoch)`, `OnBatchEnd(epoch, batch, loss)`, `OnEpochEnd(epoch, result)` |
-| Checkpointing | `SaveCheckpoint(path, epoch, result)` — writes JSON checkpoint |
+| Checkpointing | `SaveCheckpoint(path, epoch, result)` — writes a nivara artifact checkpoint |
 | Results | `TrainingResult<T>` with `PrintSummary()`, epoch-level loss/timing/batches |
 
 ### DataParallelTrainer\<T\>
@@ -1164,13 +1164,7 @@ var checkpoint = ModelSerializer.LoadCheckpoint<float>("checkpoint.nva");
 parameters. You can remove keys, serialize the dictionary, or load it into a
 compatible model without accidentally mutating the source model.
 
-**Format:** JSON with format marker `"nivara-ss-v2"` / `"nivara-ckpt-v2"`, version field, type name, and parameter entries. Each parameter entry stores:
-- `Shape` — `int[]` dimension sizes
-- `Values` — base64-encoded binary (via `MemoryMarshal.AsBytes`), length-validated on load
-
-The AutoDiff domain is non-nullable (ADR-001), so no null mask is persisted.
-Files written with the v1 format (which stored `HasNulls` / `NullMask`) are
-rejected loudly on load with an "unsupported format" error.
+**Format:** a `nivara` artifact envelope (`NivaraArtifactFormat`): a little-endian manifest length, a JSON manifest (`format=nivara`, `kind=checkpoint`, `version=1`), then the raw tensor payload. It is not a JSON file of base64 blobs. The AutoDiff domain is non-nullable (ADR-001), so no null mask is persisted. Older JSON checkpoints are rejected on load.
 
 **Validation on load:** shape rank, exact shape, element count, and parameter
 name matching with descriptive error messages. `LoadStateDict(..., strict:
@@ -1196,11 +1190,11 @@ var result = loop.Run();
 result.PrintSummary();
 
 // Save model
-ModelSerializer.Save(model, "trained_model.json");
+ModelSerializer.Save(model, "trained_model.nva");
 
 // Load into fresh model for inference
 var loaded = new MLP(784, 256, 10);
-ModelSerializer.Load(loaded, "trained_model.json");
+ModelSerializer.Load(loaded, "trained_model.nva");
 loaded.Eval();
 var prediction = loaded.Forward(testInput);
 
@@ -1261,10 +1255,7 @@ Notes:
 
 ### Checkpoint and serialization notes
 
-`ModelSerializer` writes a versioned JSON format (`FormatVersion = 1`) with base64-encoded binary payloads. Checkpoints capture logical training state; loaders validate metadata and fail clearly on malformed/ambiguous payloads. Per ADR-012, legacy checkpoint-format backward compatibility is not required.
-
-- Model/state files: `nivara-ss` kind.
-- Checkpoint files: `nivara-ckpt` kind, including epoch/loss and optimizer state.
+`ModelSerializer` writes a `nivara` artifact envelope (version 1): a JSON manifest plus a raw tensor payload, not a JSON file of base64 blobs. `Save` and `SaveCheckpoint` both use `kind=checkpoint`; a checkpoint manifest also carries epoch, loss, and optimizer state. Loaders validate the envelope and fail clearly on a malformed payload. Per ADR-012, legacy checkpoint-format backward compatibility is not required.
 - Parameter roles include `parameter` and `trainableMixedMaster`; trainable mixed masters may include native metadata for synced native storage.
 - Optimizer state entries are serialized with dtype/length/data metadata.
 
@@ -1684,11 +1675,11 @@ var loop = new TrainingLoop<float>(model, loader, lossFn, optimizer, epochs: 10)
 var result = loop.Run();
 
 // Save model
-ModelSerializer.Save(model, "model.json");
+ModelSerializer.Save(model, "model.nva");
 
 // Load and run inference
 var loaded = new LinearModel();
-ModelSerializer.Load(loaded, "model.json");
+ModelSerializer.Load(loaded, "model.nva");
 loaded.Eval();
 var prediction = loaded.Forward(testInput);
 ```

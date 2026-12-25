@@ -1,0 +1,111 @@
+=== INT8/INT4 block-32 prefill matmul probe (#2043) ===
+Runtime: 11.0.1  Arch: X64
+Mode: correctness + benchmark (human-run; Release) [quick]
+Shapes: 7/7  Rounds: 3
+Contract: flat full-K ascending-k accumulation, no per-block boundary sum, no FMA.
+
+=== Correctness (bitwise vs flat scalar reference) ===
+  [BITWISE] INT8 current-kernel | smollm q/o prefill  [8x576x576] | diff=0/4608 maxAbs=0
+  [BITWISE] INT8 simd-dequant-row-saxpy | smollm q/o prefill  [8x576x576] | diff=0/4608 maxAbs=0
+  [BITWISE] INT8 simd-convert-dequant-row-saxpy | smollm q/o prefill  [8x576x576] | diff=0/4608 maxAbs=0
+  [INFO] INT8 old-block-boundary (baseline, not bitwise-required) | smollm q/o prefill  [8x576x576] | diff=4303/4608 maxAbs=1.01327896E-06
+  [BITWISE] INT4 current-kernel | smollm q/o prefill  [8x576x576] | diff=0/4608 maxAbs=0
+  [BITWISE] INT4 simd-dequant-row-saxpy | smollm q/o prefill  [8x576x576] | diff=0/4608 maxAbs=0
+  [BITWISE] INT4 simd-branchless-dequant-row-saxpy | smollm q/o prefill  [8x576x576] | diff=0/4608 maxAbs=0
+  [INFO] INT4 old-block-boundary (baseline, not bitwise-required) | smollm q/o prefill  [8x576x576] | diff=4264/4608 maxAbs=1.31130219E-06
+  [BITWISE] INT8 current-kernel | smollm gate/up [8x576x1536] | diff=0/12288 maxAbs=0
+  [BITWISE] INT8 simd-dequant-row-saxpy | smollm gate/up [8x576x1536] | diff=0/12288 maxAbs=0
+  [BITWISE] INT8 simd-convert-dequant-row-saxpy | smollm gate/up [8x576x1536] | diff=0/12288 maxAbs=0
+  [INFO] INT8 old-block-boundary (baseline, not bitwise-required) | smollm gate/up [8x576x1536] | diff=11458/12288 maxAbs=1.31130219E-06
+  [BITWISE] INT4 current-kernel | smollm gate/up [8x576x1536] | diff=0/12288 maxAbs=0
+  [BITWISE] INT4 simd-dequant-row-saxpy | smollm gate/up [8x576x1536] | diff=0/12288 maxAbs=0
+  [BITWISE] INT4 simd-branchless-dequant-row-saxpy | smollm gate/up [8x576x1536] | diff=0/12288 maxAbs=0
+  [INFO] INT4 old-block-boundary (baseline, not bitwise-required) | smollm gate/up [8x576x1536] | diff=11426/12288 maxAbs=1.31130219E-06
+  [BITWISE] INT8 current-kernel | smollm down [8x1536x576] | diff=0/4608 maxAbs=0
+  [BITWISE] INT8 simd-dequant-row-saxpy | smollm down [8x1536x576] | diff=0/4608 maxAbs=0
+  [BITWISE] INT8 simd-convert-dequant-row-saxpy | smollm down [8x1536x576] | diff=0/4608 maxAbs=0
+  [INFO] INT8 old-block-boundary (baseline, not bitwise-required) | smollm down [8x1536x576] | diff=4399/4608 maxAbs=2.86102295E-06
+  [BITWISE] INT4 current-kernel | smollm down [8x1536x576] | diff=0/4608 maxAbs=0
+  [BITWISE] INT4 simd-dequant-row-saxpy | smollm down [8x1536x576] | diff=0/4608 maxAbs=0
+  [BITWISE] INT4 simd-branchless-dequant-row-saxpy | smollm down [8x1536x576] | diff=0/4608 maxAbs=0
+  [INFO] INT4 old-block-boundary (baseline, not bitwise-required) | smollm down [8x1536x576] | diff=4406/4608 maxAbs=3.09944153E-06
+  [BITWISE] INT8 current-kernel | qwen qkv/o prefill [8x896x896] | diff=0/7168 maxAbs=0
+  [BITWISE] INT8 simd-dequant-row-saxpy | qwen qkv/o prefill [8x896x896] | diff=0/7168 maxAbs=0
+  [BITWISE] INT8 simd-convert-dequant-row-saxpy | qwen qkv/o prefill [8x896x896] | diff=0/7168 maxAbs=0
+  [INFO] INT8 old-block-boundary (baseline, not bitwise-required) | qwen qkv/o prefill [8x896x896] | diff=6752/7168 maxAbs=2.38418579E-06
+  [BITWISE] INT4 current-kernel | qwen qkv/o prefill [8x896x896] | diff=0/7168 maxAbs=0
+  [BITWISE] INT4 simd-dequant-row-saxpy | qwen qkv/o prefill [8x896x896] | diff=0/7168 maxAbs=0
+  [BITWISE] INT4 simd-branchless-dequant-row-saxpy | qwen qkv/o prefill [8x896x896] | diff=0/7168 maxAbs=0
+  [INFO] INT4 old-block-boundary (baseline, not bitwise-required) | qwen qkv/o prefill [8x896x896] | diff=6762/7168 maxAbs=2.74181366E-06
+  [BITWISE] INT8 current-kernel | qwen gate/up [8x896x4864] | diff=0/38912 maxAbs=0
+  [BITWISE] INT8 simd-dequant-row-saxpy | qwen gate/up [8x896x4864] | diff=0/38912 maxAbs=0
+  [BITWISE] INT8 simd-convert-dequant-row-saxpy | qwen gate/up [8x896x4864] | diff=0/38912 maxAbs=0
+  [INFO] INT8 old-block-boundary (baseline, not bitwise-required) | qwen gate/up [8x896x4864] | diff=36738/38912 maxAbs=2.62260437E-06
+  [BITWISE] INT4 current-kernel | qwen gate/up [8x896x4864] | diff=0/38912 maxAbs=0
+  [BITWISE] INT4 simd-dequant-row-saxpy | qwen gate/up [8x896x4864] | diff=0/38912 maxAbs=0
+  [BITWISE] INT4 simd-branchless-dequant-row-saxpy | qwen gate/up [8x896x4864] | diff=0/38912 maxAbs=0
+  [INFO] INT4 old-block-boundary (baseline, not bitwise-required) | qwen gate/up [8x896x4864] | diff=36694/38912 maxAbs=2.74181366E-06
+  [BITWISE] INT8 current-kernel | qwen down [8x4864x896] | diff=0/7168 maxAbs=0
+  [BITWISE] INT8 simd-dequant-row-saxpy | qwen down [8x4864x896] | diff=0/7168 maxAbs=0
+  [BITWISE] INT8 simd-convert-dequant-row-saxpy | qwen down [8x4864x896] | diff=0/7168 maxAbs=0
+  [INFO] INT8 old-block-boundary (baseline, not bitwise-required) | qwen down [8x4864x896] | diff=7012/7168 maxAbs=1.14440918E-05
+  [BITWISE] INT4 current-kernel | qwen down [8x4864x896] | diff=0/7168 maxAbs=0
+  [BITWISE] INT4 simd-dequant-row-saxpy | qwen down [8x4864x896] | diff=0/7168 maxAbs=0
+  [BITWISE] INT4 simd-branchless-dequant-row-saxpy | qwen down [8x4864x896] | diff=0/7168 maxAbs=0
+  [INFO] INT4 old-block-boundary (baseline, not bitwise-required) | qwen down [8x4864x896] | diff=7017/7168 maxAbs=9.29832458E-06
+  [BITWISE] INT8 current-kernel | smollm q/o prompt32 [32x576x576] | diff=0/18432 maxAbs=0
+  [BITWISE] INT8 simd-dequant-row-saxpy | smollm q/o prompt32 [32x576x576] | diff=0/18432 maxAbs=0
+  [BITWISE] INT8 simd-convert-dequant-row-saxpy | smollm q/o prompt32 [32x576x576] | diff=0/18432 maxAbs=0
+  [INFO] INT8 old-block-boundary (baseline, not bitwise-required) | smollm q/o prompt32 [32x576x576] | diff=17205/18432 maxAbs=1.31130219E-06
+  [BITWISE] INT4 current-kernel | smollm q/o prompt32 [32x576x576] | diff=0/18432 maxAbs=0
+  [BITWISE] INT4 simd-dequant-row-saxpy | smollm q/o prompt32 [32x576x576] | diff=0/18432 maxAbs=0
+  [BITWISE] INT4 simd-branchless-dequant-row-saxpy | smollm q/o prompt32 [32x576x576] | diff=0/18432 maxAbs=0
+  [INFO] INT4 old-block-boundary (baseline, not bitwise-required) | smollm q/o prompt32 [32x576x576] | diff=17120/18432 maxAbs=1.66893005E-06
+
+=== Benchmark (prefill, aRows>1; median of interleaved rounds) ===
+  Columns: current = flat scalar kernel; simd = dequant-row + separate mul/add (no FMA); old = block-boundary MultiplyCore (not parity-equivalent).
+
+  INT8 smollm q/o prefill  [8x576x576]
+    current:    7.093 ms/iter   simd-scalar-dequant:    9.085 ms/iter   simd-convert-dequant:    7.211 ms/iter   old(boundary):   27.329 ms/iter
+             simd-scalar/current=1.281x   simd-convert/current=1.017x   old/current=3.853x
+  INT4 smollm q/o prefill  [8x576x576]
+    current:   51.234 ms/iter   simd:   47.641 ms/iter   simd-branchless:   14.329 ms/iter   old(boundary):   69.151 ms/iter
+             simd/current=0.930x   simd-branchless/current=0.280x   old/current=1.350x
+  INT8 smollm gate/up [8x576x1536]
+    current:   10.593 ms/iter   simd-scalar-dequant:   15.263 ms/iter   simd-convert-dequant:   18.936 ms/iter   old(boundary):   76.692 ms/iter
+             simd-scalar/current=1.441x   simd-convert/current=1.788x   old/current=7.240x
+  INT4 smollm gate/up [8x576x1536]
+    current:  137.757 ms/iter   simd:  128.173 ms/iter   simd-branchless:   24.941 ms/iter   old(boundary):  196.122 ms/iter
+             simd/current=0.930x   simd-branchless/current=0.181x   old/current=1.424x
+  INT8 smollm down [8x1536x576]
+    current:   20.854 ms/iter   simd-scalar-dequant:   17.072 ms/iter   simd-convert-dequant:   20.327 ms/iter   old(boundary):   75.319 ms/iter
+             simd-scalar/current=0.819x   simd-convert/current=0.975x   old/current=3.612x
+  INT4 smollm down [8x1536x576]
+    current:  111.269 ms/iter   simd:  108.915 ms/iter   simd-branchless:   25.312 ms/iter   old(boundary):  179.725 ms/iter
+             simd/current=0.979x   simd-branchless/current=0.227x   old/current=1.615x
+  INT8 qwen qkv/o prefill [8x896x896]
+    current:   18.060 ms/iter   simd-scalar-dequant:   22.153 ms/iter   simd-convert-dequant:   16.425 ms/iter   old(boundary):   70.984 ms/iter
+             simd-scalar/current=1.227x   simd-convert/current=0.909x   old/current=3.930x
+  INT4 qwen qkv/o prefill [8x896x896]
+    current:  124.177 ms/iter   simd:  119.177 ms/iter   simd-branchless:   36.788 ms/iter   old(boundary):  166.549 ms/iter
+             simd/current=0.960x   simd-branchless/current=0.296x   old/current=1.341x
+  INT8 qwen gate/up [8x896x4864]
+    current:   84.872 ms/iter   simd-scalar-dequant:  117.433 ms/iter   simd-convert-dequant:   93.245 ms/iter   old(boundary):  340.951 ms/iter
+             simd-scalar/current=1.384x   simd-convert/current=1.099x   old/current=4.017x
+  INT4 qwen gate/up [8x896x4864]
+    current:  681.983 ms/iter   simd:  594.733 ms/iter   simd-branchless:  141.909 ms/iter   old(boundary):  872.514 ms/iter
+             simd/current=0.872x   simd-branchless/current=0.208x   old/current=1.279x
+  INT8 qwen down [8x4864x896]
+    current:   46.049 ms/iter   simd-scalar-dequant:   91.878 ms/iter   simd-convert-dequant:  105.864 ms/iter   old(boundary):  323.900 ms/iter
+             simd-scalar/current=1.995x   simd-convert/current=2.299x   old/current=7.034x
+  INT4 qwen down [8x4864x896]
+    current:  627.586 ms/iter   simd:  617.180 ms/iter   simd-branchless:  216.075 ms/iter   old(boundary):  837.931 ms/iter
+             simd/current=0.983x   simd-branchless/current=0.344x   old/current=1.335x
+  INT8 smollm q/o prompt32 [32x576x576]
+    current:   27.413 ms/iter   simd-scalar-dequant:   25.972 ms/iter   simd-convert-dequant:   19.924 ms/iter   old(boundary):   96.913 ms/iter
+             simd-scalar/current=0.947x   simd-convert/current=0.727x   old/current=3.535x
+  INT4 smollm q/o prompt32 [32x576x576]
+    current:  149.396 ms/iter   simd:  178.430 ms/iter   simd-branchless:   59.589 ms/iter   old(boundary):  262.888 ms/iter
+             simd/current=1.194x   simd-branchless/current=0.399x   old/current=1.760x
+
+Int8Int4PrefillMatmulProbe PASSED.

@@ -235,6 +235,8 @@ the OpenCL driver version, so none is quoted. Run-to-run variance is ~±10% per
 
 **v1.5.5 status (carried, not refreshed):** No `release/v1.5.5/nivarafinetuning.txt`, no v1.5.5 PyTorch reference, and no v1.5.5 paired CPU vs Silk B=2/4/8 capture were produced. The v1.5.5 benchmark run was manually terminated before the finetuning leg (`release/v1.5.5/run-summary.txt` has no finetuning leg; `release/v1.5.5/status.txt` is missing). The tables below are carried forward from v1.5.4 artefacts for provenance; they are **not** v1.5.5 measurements and **must not** be used for cross-session ratios/deltas. Refresh requires capture on the original benchmark machine (see issue #1614).
 
+**v1.5.8 / v1.5.9 status:** a later 100-example capture exists at `release/v1.5.8/nivarafinetuning.txt` (copied to `release/v1.5.9/nivarafinetuning.txt`) and is summarized in the sample README. It is a different session from the v1.5.4 tables below, and it does not contain the paired B=2/4/8 matrix. Those tables stay on the v1.5.4 capture. v1.5.9 did not rerun fine-tuning and did not recompute a ratio against the v1.5.8 capture.
+
 Recorded **2026-11-25** on Python 3.12.10, PyTorch 2.13.0+cpu,
 `torch_threads=16`, .NET 11.0.0, AC power, `Intel(R) Graphics` OpenCL device.
 All three columns come from the same v1.5.4 capture (source:

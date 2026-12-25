@@ -160,7 +160,7 @@ The Laya inputs are obtainable by the documented, automatable step in
 
 ## Performance
 
-Release benchmark (last reading) — v1.5.8 evidence checked (`release/v1.5.8/benchmark-manifest.json`, `status.txt` PASS_COMPOSED). No Laya benchmark was captured in v1.5.8 (inference-silk/blas legs were CARRIED from v1.5.7 but the carried artefacts contain only MiniLM/DistilBERT; inference-cpu has no laya row). Rows below remain carried from prior captures with explicit provenance; no new numbers and no cross-session ratios.
+Release benchmark (last reading) — v1.5.8 evidence checked (`release/v1.5.8/benchmark-manifest.json`, `status.txt` PASS_COMPOSED). No Laya benchmark was captured in v1.5.8 (inference-silk/blas legs were CARRIED from v1.5.7 but the carried artefacts contain only MiniLM/DistilBERT; inference-cpu has no laya row). Rows below remain carried from prior captures with explicit provenance; no new numbers and no cross-session ratios. v1.5.9 did not rerun Laya. No v1.5.9 ratio was computed.
 
 - v1.5.8 waiver context: `release/v1.5.8/RELEASE-REVIEW.md` records `laya --silk benchmark` and `laya benchmark --blas` rc=1 during the v1.5.8 full run; silk/blas legs carried from v1.5.7 baseline with no rerun.
 - Carried source (v1.5.5): `release/v1.5.5/nivarainference-*.txt` (manually terminated run, `status.txt` missing; inference-blas leg incomplete). Machine/session: Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11; Silk on `Intel(R) Graphics` OpenCL (driver version not recorded).

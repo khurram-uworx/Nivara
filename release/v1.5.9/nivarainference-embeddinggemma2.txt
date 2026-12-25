@@ -1,0 +1,62 @@
+=== Nivara HuggingFace Inference ===
+
+=== EmbeddingGemma-2-270m (text) ===
+Mode: CPU
+Model dir: samples\data\embeddinggemma2
+
+Backend: CPU  dim=768  pooling=mean  prompt=SearchDocument
+[0] I cannot sign in to my account password reset
+    first8: -0.003367, 0.011047, 0.017970, -0.034403, 0.013394, 0.058799, -0.009633, -0.001525  norm=1.000000
+[1] charged twice on my invoice payment
+    first8: 0.058707, -0.031482, 0.012569, -0.007772, -0.026598, 0.011465, -0.059933, 0.011753  norm=1.000000
+[2] package not delivered tracking stuck
+    first8: -0.032949, 0.008419, 0.034937, 0.001668, -0.005859, 0.013939, -0.015095, 0.038886  norm=1.000000
+[3] I was billed twice and need a refund
+    first8: 0.050543, 0.005729, 0.041408, -0.000270, -0.034222, 0.027600, -0.043540, 0.037866  norm=1.000000
+
+Cosine similarities:
+  1.0000   0.5799   0.5887   0.5804 
+  0.5799   1.0000   0.5882   0.8748 
+  0.5887   0.5882   1.0000   0.5826 
+  0.5804   0.8748   0.5826   1.0000 
+
+CPU avg/sentence: 1003.2 ms (3 iters x 4 sentences)
+=== Nivara HuggingFace Inference ===
+
+=== EmbeddingGemma-2-270m (text) ===
+Mode: Silk/OpenCL hybrid (device kernels + CPU glue)
+Model dir: samples\data\embeddinggemma2
+
+Backend: Silk/OpenCL (Intel(R) Graphics)  dim=768  pooling=mean  prompt=SearchDocument
+[0] I cannot sign in to my account password reset
+    first8: -0.003367, 0.011047, 0.017970, -0.034403, 0.013394, 0.058799, -0.009634, -0.001526  norm=1.000000
+[1] charged twice on my invoice payment
+    first8: 0.058707, -0.031482, 0.012570, -0.007772, -0.026598, 0.011465, -0.059933, 0.011753  norm=1.000000
+[2] package not delivered tracking stuck
+    first8: -0.032949, 0.008419, 0.034937, 0.001668, -0.005859, 0.013939, -0.015095, 0.038886  norm=1.000000
+[3] I was billed twice and need a refund
+    first8: 0.050543, 0.005729, 0.041408, -0.000270, -0.034222, 0.027600, -0.043540, 0.037866  norm=1.000000
+
+Cosine similarities:
+  1.0000   0.5799   0.5887   0.5804 
+  0.5799   1.0000   0.5882   0.8748 
+  0.5887   0.5882   1.0000   0.5826 
+  0.5804   0.8748   0.5826   1.0000 
+
+Silk avg/sentence: 342.9 ms (3 iters x 4 sentences)
+Loading weights:   0%|          | 0/1376 [00:00<?, ?it/s]Loading weights:  14%|#3        | 188/1376 [00:00<00:00, 1854.20it/s]Loading weights:  27%|##7       | 374/1376 [00:00<00:00, 1674.70it/s]Loading weights:  39%|###9      | 543/1376 [00:00<00:00, 1576.88it/s]Loading weights:  51%|#####1    | 702/1376 [00:00<00:00, 1469.12it/s]Loading weights:  62%|######1   | 850/1376 [00:00<00:00, 907.00it/s] Loading weights:  75%|#######4  | 1026/1376 [00:00<00:00, 1089.70it/s]Loading weights:  85%|########4 | 1168/1376 [00:00<00:00, 1163.31it/s]Loading weights:  95%|#########4| 1303/1376 [00:01<00:00, 1014.46it/s]Loading weights: 100%|##########| 1376/1376 [00:01<00:00, 1108.03it/s]
+PyTorch CPU avg/sentence: 523.7 ms (3 iters x 4 sentences)
+[0] I cannot sign in to my account password reset
+    first8: -0.003367, 0.011047, 0.017970, -0.034403, 0.013394, 0.058799, -0.009634, -0.001526  norm=1.000000
+[1] charged twice on my invoice payment
+    first8: 0.058707, -0.031482, 0.012569, -0.007772, -0.026598, 0.011465, -0.059933, 0.011753  norm=1.000000
+[2] package not delivered tracking stuck
+    first8: -0.032949, 0.008419, 0.034937, 0.001668, -0.005860, 0.013939, -0.015095, 0.038886  norm=1.000000
+[3] I was billed twice and need a refund
+    first8: 0.050543, 0.005729, 0.041408, -0.000270, -0.034222, 0.027600, -0.043540, 0.037866  norm=1.000000
+
+Cosine similarities:
+  1.0000   0.5799   0.5887   0.5804
+  0.5799   1.0000   0.5882   0.8748
+  0.5887   0.5882   1.0000   0.5826
+  0.5804   0.8748   0.5826   1.0000

@@ -1,0 +1,25 @@
+=== SpaceOps CPU vs Silk (human-run) ===
+Runtime: 11.0.1  Platform: X64
+Shapes: n=512/1024, d=128/384/768 (issue #1903)
+
+Device: Intel(R) Graphics
+
+knn    n= 512 d=128 cpu=  59.473 ms  silk=   9.003 ms  ratio=  6.61x
+mmd    n= 512 d=128 cpu=  42.687 ms  silk=  14.639 ms  ratio=  2.92x
+
+knn    n= 512 d=384 cpu=  20.015 ms  silk=   5.409 ms  ratio=  3.70x
+mmd    n= 512 d=384 cpu=  49.104 ms  silk=  15.139 ms  ratio=  3.24x
+
+knn    n= 512 d=768 cpu=  40.446 ms  silk=   6.638 ms  ratio=  6.09x
+mmd    n= 512 d=768 cpu=  67.948 ms  silk=  16.011 ms  ratio=  4.24x
+
+knn    n=1024 d=128 cpu=  28.813 ms  silk=  20.273 ms  ratio=  1.42x
+mmd    n=1024 d=128 cpu= 138.257 ms  silk=  48.809 ms  ratio=  2.83x
+
+knn    n=1024 d=384 cpu=  85.867 ms  silk=  19.837 ms  ratio=  4.33x
+mmd    n=1024 d=384 cpu= 205.420 ms  silk=  53.452 ms  ratio=  3.84x
+
+knn    n=1024 d=768 cpu= 171.469 ms  silk=  24.010 ms  ratio=  7.14x
+mmd    n=1024 d=768 cpu= 285.347 ms  silk=  57.118 ms  ratio=  5.00x
+
+EXIT:0

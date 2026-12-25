@@ -129,7 +129,7 @@ Half uses a 10-bit mantissa (vs BF16's 7), which is why its logits land closer t
 
 ## Performance
 
-Release benchmark (last reading) — v1.5.8 evidence (`release/v1.5.8/benchmark-manifest.json`, `status.txt` PASS_COMPOSED). CPU and PyTorch rows below are FRESH in v1.5.8 (`nivarainference-cpu.txt`, `pytorch-minilm.txt`, `pytorch-distilbert.txt`). BLAS/Silk rows are CARRIED in v1.5.8 from baseline `release/v1.5.7` (manifest; waiver in `release/v1.5.8/RELEASE-REVIEW.md`: laya rc=1 + partial-capture loss; no rerun) — values shown are the carried artefact values, not fresh v1.5.8 measurements. No cross-session/cross-machine ratios computed.
+Release benchmark (last reading) — v1.5.8 evidence (`release/v1.5.8/benchmark-manifest.json`, `status.txt` PASS_COMPOSED). CPU and PyTorch rows below are FRESH in v1.5.8 (`nivarainference-cpu.txt`, `pytorch-minilm.txt`, `pytorch-distilbert.txt`). BLAS/Silk rows are CARRIED in v1.5.8 from baseline `release/v1.5.7` (manifest; waiver in `release/v1.5.8/RELEASE-REVIEW.md`: laya rc=1 + partial-capture loss; no rerun) — values shown are the carried artefact values, not fresh v1.5.8 measurements. No cross-session/cross-machine ratios computed. v1.5.9 did not rerun this measurement. The same artefacts were copied to `release/v1.5.9/`. No v1.5.9 ratio was computed.
 
 - Machine/session (v1.5.8 fresh artefacts): host=Thinkpad (manifest). CPU captures show .NET 11.0.1; PyTorch minilm/distilbert runs on same v1.5.8 composed evidence set (manifest FRESH).
 - Carried Silk/BLAS artefacts (v1.5.7 baseline): Intel(R) Graphics, OpenCL driver 32.0.101.8991 (recorded in `nivarainference-silk.txt`); BLAS captures record `--threads`/`--blas-threads` as shown.
