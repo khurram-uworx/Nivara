@@ -8,7 +8,8 @@ The human named the branch (`khurram/benchmarks`) and instructed: implement this
 
 - [ ] #1986 — capture missing inference rows (distilbert_sst / modernbert / laya / smollm / qwen) into `release/vCurrent/` and refresh docs from those artefacts
 - [ ] #1987 — fine-tuning Silk capture prints a placeholder device string; fix interpolation and rerun
-- [x] #1988 — reproduced rc=1 on both commands as `Model file not found: samples\data\laya\model.safetensors` (BLAS registration succeeded). After `hf download convaiinnovations/laya ...`, both gates exited 0 on AC power (BatteryStatus=2). Silk device line: `Intel(R) Graphics | OpenCL driver 32.0.101.8991 | Intel(R) Corporation`. BLAS native medians were ~120–180 s/question; that is the capture, not a second rc=1. Long runner not started until both gates passed.
+- [x] #1988 — reproduced rc=1 on both commands as `Model file not found: samples\data\laya\model.safetensors` (BLAS registration succeeded). After `hf download convaiinnovations/laya ...`, both gates exited 0 on AC power (BatteryStatus=2). Silk device line: `Intel(R) Graphics | OpenCL driver 32.0.101.8991 | Intel(R) Corporation`. BLAS native medians were ~120–180 s/question; that is the capture, not a second rc=1.
+- [ ] Capture — first `vCurrent` runner attempt failed before timings: `dotnet run` restore hit MSB4181 and left `project.assets.json` without a `net11.0` target. A clean `dotnet restore` repaired it; `dotnet run --help` then reached the CLI. Rerun the same legs after that repair. Do not treat the failed attempt's inference/finetuning files as evidence. PyTorch files from that attempt were real but will be regenerated in the rerun so ratios stay same-session.
 
 Follow-ups discovered during execution are listed here. Per the human's closing instruction, suggestions are shared at the end and filed only after an explicit OK — do not open speculative follow-up issues during the run.
 
