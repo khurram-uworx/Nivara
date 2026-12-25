@@ -337,55 +337,29 @@ claim.
 `--openblas` is opt-in and applies only to the `streamix` command's online AutoDiff path
 (`Linear`/`Adam`), not the analytics pipeline. It registers the OpenBLAS GEMM/GEMV
 provider process-wide for that run; the managed path remains the default and bit-identical
-fallback. Requires `lib/libopenblas.dll` at the repo root.
+fallback. Requires `lib/libopenblas.dll` at the repo root. The CLI knobs match
+NivaraInference (`--openblas`, `--threads`, `--openblas-threads`, default 1).
+[BLAS usage and constraints](../../docs/BLAS.md).
 
-### Availability and status
-
-Parity with `NivaraInference` (`--openblas`, `--threads`, `--openblas-threads`, default 1).
-Probe numbers (from `tests/Nivara.SimdProbe -- blas`, `managed/blas` ratio): 5 untimed warmups per leg,
-then 20 interleaved A/B rounds alternating which leg is measured first, median (and min) ms,
-correctness gate `maxAbs <= 1e-3`. Haswell-class, OpenBLAS 0.3.34, .NET 11, Release.
-
-| Shape | M | K | N | managed (ms) | blas (ms) | ratio |
-|---|---:|---:|---:|---:|---:|---:|
-| square-256 | 256 | 256 | 256 | 12.76 | 0.69 | 18.56x |
-| square-512 | 512 | 512 | 512 | 4.04 | 2.18 | 1.85x |
-| tall-1024x64 | 1024 | 1024 | 64 | 2.89 | 1.03 | 2.81x |
-| batched-8x768 | 8 | 768 | 768 | 1.09 | 1.78 | 0.61x |
-| hidden-768 (GEMV) | - | 768 | 768 | 0.11 | 0.06 | 1.87x |
-| hidden-4096 (GEMV) | - | 4096 | 4096 | 3.56 | 3.47 | 1.03x |
-| vocab-768x30522 (GEMV) | - | 768 | 30522 | 8.27 | 6.36 | 1.30x |
-
-BLAS wins on larger square/tall GEMM and most GEMV, but loses on small-batch
-(`batched-8x768`: 0.61x) and is within noise on `hidden-4096` (1.03x). Online
-learning here uses small batches (batch size 128), the regime where BLAS does not help,
-so it stays opt-in.
+Shape-level managed-versus-OpenBLAS numbers are not repeated here. They live in
+[the SimdProbe record](../../tests/Nivara.SimdProbe/BLAS.md). That record is
+shape-dependent: larger square and tall GEMM win; small-batch GEMM does not. This
+sample's online path uses batch size 128, and this README has no streamix OpenBLAS
+timing of its own, so `--openblas` stays an explicit opt-in rather than a claimed speedup.
 
 Policy: `--openblas` is the user's choice. If requested, the provider is registered even
-when CPU is faster. The managed path remains the default.
-
-## CPU / Silk / BLAS comparison
-
-Where a backend is not applicable to a workload it is marked `n/a` rather than omitted, so the
-three options stay side by side.
-
-| Workload | CPU | Silk | BLAS | Notes |
-|---|---:|---:|---:|---|
-| Grouped Aggregation (10k) | 32.5 ms | 38.4 ms | n/a (analytics only) | Silk ~1.18x slower; opt-in |
-| Grouped Aggregation (100k) | 236.3 ms | 247.9 ms | n/a (analytics only) | Silk ~1.05x slower; opt-in |
-| Grouped Aggregation (1M) | 1533.2 ms | 1474.6 ms | n/a (analytics only) | Silk ~0.96x (~4% faster) |
-| Rolling kernels (100k) | 0.40-0.65 ms | 5.39-7.75 ms | n/a (analytics only) | 9-16x slower on the iGPU; wired as explicit `--silk` demo/library knobs (not a speedup claim) |
-| Online AutoDiff learning (streamix, batch 128) | not captured | n/a (no Silk analytics path) | not captured | BLAS opt-in; small-batch regime, no measured win |
+when the managed path is faster. The managed path remains the default.
 
 ## Performance
 
 ### Reporting convention
 
 All captures in this document are **single-pass** (`--benchmark --iterations 1`) or **no-warmup**
-(single `perf_counter`/`Stopwatch` read) unless a table's footer says otherwise; Silk/BLAS rows
-use the pass counts stated next to them. Going forward, new captures should use **1 warmup + 5
-timed passes, median** and record that convention in the footer, on a named machine, so CPU,
-Silk and BLAS rows stay comparable. `--silk` and `--openblas` are opt-in; the managed path remains
+(single `perf_counter`/`Stopwatch` read) unless a table's footer says otherwise. Silk rows use
+the pass counts stated next to them. This file does not record OpenBLAS shape timings; those
+stay in the SimdProbe record linked above. Going forward, new captures should use **1 warmup + 5
+timed passes, median** and record that convention in the footer, on a named machine, so CPU
+and Silk rows stay comparable. `--silk` and `--openblas` are opt-in; the managed path remains
 the default and is the baseline in every CPU column.
 
 | Metric | Value | Notes |
