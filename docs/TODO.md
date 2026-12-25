@@ -8,7 +8,7 @@ The human named the branch (`khurram/benchmarks`) and instructed: implement this
 
 - [ ] #1986 — capture missing inference rows (distilbert_sst / modernbert / laya / smollm / qwen) into `release/vCurrent/` and refresh docs from those artefacts
 - [ ] #1987 — fine-tuning Silk capture prints a placeholder device string; fix interpolation and rerun
-- [ ] #1988 — diagnose and fix `laya --silk benchmark` / `laya benchmark --blas` rc=1 before the long capture
+- [x] #1988 — reproduced rc=1 on both commands as `Model file not found: samples\data\laya\model.safetensors` (BLAS registration succeeded). Checkpoint download is in flight. Missing-file stderr now names the README download hint so the same rc=1 is an environment blocker, not an undiagnosed crash. Commands still have to exit 0 after the weights arrive before the long capture.
 
 Follow-ups discovered during execution are listed here. Per the human's closing instruction, suggestions are shared at the end and filed only after an explicit OK — do not open speculative follow-up issues during the run.
 
