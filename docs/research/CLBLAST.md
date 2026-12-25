@@ -87,7 +87,36 @@ Nivara-shaped cases. CLBlast time is the call through `clFinish` and excludes up
 | sgemv | n=30522 k=768 | sampled(256) | PASS 4.22e-7; cold 15.1 ms; steady 12.3 ms | PASS 4.67e-8; cold 6195 us; steady 7105.2 us | 1.73 |
 | dgemm transposed-B | m=32 k=64 n=48 | full | PASS 6.94e-18; cold 603 us; steady 107.2 us | PASS 6.94e-18; cold 3558 us; steady 27.4 us | 3.91 |
 
-Largest float error was the sampled hidden-4096 GEMV (8.32e-6), still under the 1e-3 gate. Sampled rows are not a full-matrix proof.
+Largest float error in that sampled run was the hidden-4096 GEMV (8.32e-6). Those sampled rows are superseded by the full-proof run below.
+
+## Full proof (2026-12-25, same host, later process)
+
+Every Nivara-shaped line is now `full`: the expected buffer is a complete `TensorPrimitives.Dot` reference, not 256 samples. Exit 0. Layout guard still rejected the synthetic non-transposed buffer.
+
+`CLBlastClearCache` after the smoke sgemm: the preceding call was 272 us; the next call was 10.6 ms. That is an in-process kernel reload, not the 6720 ms first-ever compile from the cold process. The 1.7.0 C header has `CLBlastClearCache` and `CLBlastFillCache(device)` and no cache-path argument. `CLBlastCache` does not exist. `CLBlastFillCache` is not called here; the header says it pre-initializes every kernel.
+
+Recommended default for a future backend: none. Do not invent a Nivara cache directory. An explicit `CLBlastFillCache` warmup would be opt-in, because it compiles kernels the caller may never use. The OpenCL driver disk cache is outside this API and is what made a later process start at 59.5 ms instead of 6720 ms.
+
+| Case | Shape | CLBlast | OpenBLAS | Steady ratio |
+|---|---|---|---|---:|
+| sgemm transposed-B | m=64 k=128 n=96 | PASS 2.61e-8; cold 972 us; steady 418.8 us | PASS 2.61e-8; cold 6976 us; steady 119.8 us | 3.50 |
+| sgemm transposed-B | m=8 k=768 n=768 | PASS 2.68e-7; cold 1131 us; steady 358.6 us | PASS 8.94e-8; cold 1931 us; steady 1219.8 us | 0.29 |
+| sgemm transposed-B | m=256 k=256 n=256 | PASS 5.22e-8; cold 1304 us; steady 346.6 us | PASS 5.22e-8; cold 1413 us; steady 1211.1 us | 0.29 |
+| sgemm transposed-B | m=512 k=512 n=512 | PASS 1.79e-7; cold 6775 us; steady 1294.2 us | PASS 1.04e-7; cold 13.6 ms; steady 10.5 ms | 0.12 |
+| sgemm transposed-B | m=1024 k=1024 n=64 | PASS 4.77e-7; cold 5806 us; steady 1734.0 us | PASS 1.49e-7; cold 6974 us; steady 6433.1 us | 0.27 |
+| sgemv | n=768 k=768 | PASS 4.47e-7; cold 4690 us; steady 442.2 us | PASS 2.98e-8; cold 1221 us; steady 86.0 us | 5.14 |
+| sgemv | n=4096 k=4096 | PASS 9.18e-6; cold 7261 us; steady 14.8 ms | PASS 2.38e-7; cold 7193 us; steady 8716.7 us | 1.70 |
+| sgemv | n=30522 k=768 | PASS 4.47e-7; cold 39.5 ms; steady 26.5 ms | PASS 5.96e-8; cold 9596 us; steady 14.1 ms | 1.88 |
+| dgemm transposed-B | m=32 k=64 n=48 | PASS 6.94e-18; cold 10.3 ms; steady 163.0 us | PASS 6.94e-18; cold 7354 us; steady 77.9 us | 2.09 |
+
+Largest full-proof float error was hidden-4096 GEMV (9.18e-6), still under 1e-3. Ratios moved again relative to the sampled-era table. They remain one warm-cache observation, not a ranking.
+
+## Contract
+
+- Discovery order, as the probe prints it: `lib/clblast.dll` relative to the executable, then the working directory, then beside the executable. Canonical location remains `lib/clblast.dll` at the repo root.
+- Missing DLL or no OpenCL GPU: exit 2 and an `UNAVAILABLE` line that names the miss. Not a numeric failure.
+- fp64: `CLBlastNoDoublePrecision` (-2044) is SKIP, not FAIL. The 2026-12-23 Iris Xe capture skipped. The 2026-12-25 Intel Graphics capture passed. A pass does not mean every device has fp64.
+- Future placement: no public entry point in this change. A later backend belongs on the device-buffer seam, not in `Nivara.Silk` and not behind the host-span GEMM provider. No public name until that implementation exists.
 
 ## What we learned
 
@@ -97,7 +126,7 @@ Largest float error was the sampled hidden-4096 GEMV (8.32e-6), still under the 
 - **Transposed-B matches the OpenBLAS call.** On the 2026-12-25 run, B stored `[n,k]` with `ldb=k` passed the CPU reference and was not closer to the non-transposed interpretation. GEMV uses `n` = outputs and `k` = inputs, the single-row `MultiplyCore` orientation. The earlier probe section that called vocab GEMV as `n=768, k=30522` was the swapped shape; that section is gone.
 - **The timing ratio is not an integration result.** CLBlast steady time excludes upload. OpenBLAS time is one host-span call at 1 thread. A product call that uploads every invocation would not see these ratios. The ratio also moved between two processes on the same day (vocab GEMV 0.54, then 1.73), so it is not a stable ranking.
 - **Double precision is device-gated.** CLBlast exposes Dgemm/Dgemv, but the device must support fp64. The 2026-12-23 Iris Xe capture returned `CLBlastNoDoublePrecision` (-2044) and the probe recorded SKIP, not failure. The 2026-12-25 Intel Graphics NEO capture accepted fp64 and passed. SKIP remains the contract for `-2044`.
-- **First call can be expensive.** CLBlast may tune/compile/select kernels on first use; cache/tuning behavior needs its own evaluation before product integration.
+- **First call can be expensive, and the expensive part is not `CLBlastClearCache`.** The first process in this session paid 6720 ms on the first sgemm. After `CLBlastClearCache`, the next sgemm was 10.6 ms, not 6720 ms. The 1.7.0 C API has no cache path. Leave cache handling at the default (none) until a backend exists; do not invent a directory. `CLBlastFillCache` would compile every kernel and is not the default.
 - **Not a replacement for hand-authored Silk kernels.** CLBlast's value is generic tuned OpenCL GEMM/GEMV and portability; Silk remains the place for fused/quantized/shape-specialized kernels.
 
 ## Integration implication (not implemented)
