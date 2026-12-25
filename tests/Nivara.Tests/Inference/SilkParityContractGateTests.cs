@@ -351,9 +351,9 @@ public class SilkParityContractGateTests
             "`--adapter <path>`",
             "`--merge-adapter <path>`",
             "device / threads (CPU BLAS)",
-            "`--blas` (opt-in)",
+            "`--openblas` (opt-in)",
             "`--threads <positive int>`",
-            "`--blas-threads <positive int>`",
+            "`--openblas-threads <positive int>`",
             "NivaraChat: `--smollm`/`--qwen` sub-CLIs (chat/plain/tools/worklog/ecommerce-extract as exposed); other NivaraChat modes N/A.",
             "NivaraChat: `--smollm`/`--qwen` Silk decode paths (same names/defaults/validation semantics).",
             "NivaraClassifier: N/A",
@@ -673,11 +673,11 @@ public class SilkParityContractGateTests
         foreach (var token in new[]
         {
             "\"--silk\"",
-            "\"--blas\"",
+            "\"--openblas\"",
             "\"--threads\"",
-            "\"--blas-threads\"",
-            "--threads is an option of '--blas' only; add --blas or drop --threads.",
-            "--blas-threads is an option of '--blas' only; add --blas or drop --blas-threads.",
+            "\"--openblas-threads\"",
+            "--threads is an option of '--openblas' only; add --openblas or drop --threads.",
+            "--openblas-threads is an option of '--openblas' only; add --openblas or drop --openblas-threads.",
         })
         {
             Assert.That(program, Does.Contain(token),
@@ -688,8 +688,8 @@ public class SilkParityContractGateTests
         {
             "fails loudly if no OpenCL device",
             "`--threads <N>`",
-            "`--blas-threads <N>`",
-            "only valid with `--blas`",
+            "`--openblas-threads <N>`",
+            "only valid with `--openblas`",
         })
         {
             Assert.That(readme, Does.Contain(token),
@@ -698,7 +698,7 @@ public class SilkParityContractGateTests
 
         Assert.That(program, Does.Contain("--silk"), "NivaraIncident usage missing --silk.");
         Assert.That(program, Does.Contain("--threads"), "NivaraIncident usage missing --threads.");
-        Assert.That(program, Does.Contain("--blas-threads"), "NivaraIncident usage missing --blas-threads.");
+        Assert.That(program, Does.Contain("--openblas-threads"), "NivaraIncident usage missing --openblas-threads.");
     }
 
     static string RunInferenceMatrix()

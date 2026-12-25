@@ -35,9 +35,9 @@ REM Rows still not captured. Do not replay the inference profile to collect them
 REM Run one named command, quote the --legs list (cmd splits on commas), and stop.
 REM   laya benchmark
 REM   laya --silk benchmark
-REM   laya benchmark --blas --threads 2 --blas-threads 1
-REM   distilbert_sst benchmark, plus --silk and --blas --threads 2 --blas-threads 1
-REM   modernbert benchmark, plus --silk and --blas --threads 4 --blas-threads 1
+REM   laya benchmark --openblas --threads 2 --openblas-threads 1
+REM   distilbert_sst benchmark, plus --silk and --openblas --threads 2 --openblas-threads 1
+REM   modernbert benchmark, plus --silk and --openblas --threads 4 --openblas-threads 1
 REM   smollm benchmark and smollm --silk benchmark
 REM   qwen --plain benchmark and qwen --silk benchmark
 REM     (plain pair only; qwen --silk --plain benchmark repeats the Silk plain path)
@@ -550,28 +550,28 @@ exit /b %RC%
 
 :do_leg_inference-blas
 set "F=%OUT%\nivarainference-blas.txt"
->> "%SUMMARY%" echo cmd=inference-blas-minilm line=dotnet run --project samples\NivaraInference -c Release -- minilm benchmark --blas --threads 2 --blas-threads 1
-dotnet run --project samples\NivaraInference -c Release -- minilm benchmark --blas --threads 2 --blas-threads 1 > "%F%" 2>&1
+>> "%SUMMARY%" echo cmd=inference-blas-minilm line=dotnet run --project samples\NivaraInference -c Release -- minilm benchmark --openblas --threads 2 --openblas-threads 1
+dotnet run --project samples\NivaraInference -c Release -- minilm benchmark --openblas --threads 2 --openblas-threads 1 > "%F%" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd inference-blas-minilm %RC%
 if not "%RC%"=="0" exit /b %RC%
->> "%SUMMARY%" echo cmd=inference-blas-distilbert line=dotnet run --project samples\NivaraInference -c Release -- distilbert benchmark --blas --threads 2 --blas-threads 1
-dotnet run --project samples\NivaraInference -c Release -- distilbert benchmark --blas --threads 2 --blas-threads 1 >> "%F%" 2>&1
+>> "%SUMMARY%" echo cmd=inference-blas-distilbert line=dotnet run --project samples\NivaraInference -c Release -- distilbert benchmark --openblas --threads 2 --openblas-threads 1
+dotnet run --project samples\NivaraInference -c Release -- distilbert benchmark --openblas --threads 2 --openblas-threads 1 >> "%F%" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd inference-blas-distilbert %RC%
 if not "%RC%"=="0" exit /b %RC%
->> "%SUMMARY%" echo cmd=inference-blas-distilbert_sst line=dotnet run --project samples\NivaraInference -c Release -- distilbert_sst benchmark --blas --threads 2 --blas-threads 1
-dotnet run --project samples\NivaraInference -c Release -- distilbert_sst benchmark --blas --threads 2 --blas-threads 1 >> "%F%" 2>&1
+>> "%SUMMARY%" echo cmd=inference-blas-distilbert_sst line=dotnet run --project samples\NivaraInference -c Release -- distilbert_sst benchmark --openblas --threads 2 --openblas-threads 1
+dotnet run --project samples\NivaraInference -c Release -- distilbert_sst benchmark --openblas --threads 2 --openblas-threads 1 >> "%F%" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd inference-blas-distilbert_sst %RC%
 if not "%RC%"=="0" exit /b %RC%
->> "%SUMMARY%" echo cmd=inference-blas-modernbert line=dotnet run --project samples\NivaraInference -c Release -- modernbert benchmark --blas --threads 4 --blas-threads 1
-dotnet run --project samples\NivaraInference -c Release -- modernbert benchmark --blas --threads 4 --blas-threads 1 >> "%F%" 2>&1
+>> "%SUMMARY%" echo cmd=inference-blas-modernbert line=dotnet run --project samples\NivaraInference -c Release -- modernbert benchmark --openblas --threads 4 --openblas-threads 1
+dotnet run --project samples\NivaraInference -c Release -- modernbert benchmark --openblas --threads 4 --openblas-threads 1 >> "%F%" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd inference-blas-modernbert %RC%
 if not "%RC%"=="0" exit /b %RC%
->> "%SUMMARY%" echo cmd=inference-blas-laya line=dotnet run --project samples\NivaraInference -c Release -- laya benchmark --blas --threads 2 --blas-threads 1
-dotnet run --project samples\NivaraInference -c Release -- laya benchmark --blas --threads 2 --blas-threads 1 >> "%F%" 2>&1
+>> "%SUMMARY%" echo cmd=inference-blas-laya line=dotnet run --project samples\NivaraInference -c Release -- laya benchmark --openblas --threads 2 --openblas-threads 1
+dotnet run --project samples\NivaraInference -c Release -- laya benchmark --openblas --threads 2 --openblas-threads 1 >> "%F%" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd inference-blas-laya %RC%
 exit /b %RC%

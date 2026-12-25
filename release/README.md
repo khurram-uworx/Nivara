@@ -216,6 +216,6 @@ Use `--help` for usage; pass a version (e.g. `1.5.5`) to write to `release\v1.5.
 - **Batch-file line endings (CRLF):** `.gitattributes` is the source of truth — `*.cmd` and `*.bat` use `eol=crlf` because `cmd.exe` does not reliably parse LF-only batch files. Do not override that rule. If the smoke check fails unexpectedly, verify line endings with `git ls-files --eol -- release/run-benchmarks.cmd`.
 - Before publishing benchmark tables, run `python release/check-benchmark-rules.py` and fix any carried/cross-session ratio violations.
 - Silk captures must include OpenCL device/vendor and driver version (or explicitly `OpenCL driver: unavailable`).
-- BLAS captures must pass and record both `--threads` and `--blas-threads`; document deviations in artefact and PR.
+- BLAS captures must pass and record both `--threads` and `--openblas-threads`; document deviations in artefact and PR.
 - Qwen CPU/Silk comparative ratios require the same prompt profile, token/context shape, decode cap, and protocol. Use `qwen --plain benchmark` (CPU) vs `qwen --silk benchmark` (Silk) for the comparable pair; treat tool-call benchmarks as diagnostic/non-comparable.
 - Update this README when benchmark commands or artefact names change.

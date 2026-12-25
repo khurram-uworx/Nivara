@@ -169,11 +169,11 @@ For the core perf harness (`tests/Nivara.PerformanceTests`), run with `--json re
 
 **Cross-machine/cross-session rule:** if the Prev reading was on a different machine, a different session, or a materially different measurement setup, set **Prev to `—`** (or mark the value `(carried)`) and note the difference in the table footer. Do not compute ratios/Δ% across machines/sessions. Run `python release/check-benchmark-rules.py` before publishing; carried rows must not contain computed ratios/Δ%.
 
-**BLAS backend (when inference-blas leg is run):** every model that supports `--blas` (minilm,
+**BLAS backend (when inference-blas leg is run):** every model that supports `--openblas` (minilm,
 distilbert, modernbert, laya) must run the BLAS variant in the same session and record a
-BLAS column (ms, same units as the CPU column) plus both `--threads` (row-blocks, default 1) and `--blas-threads` (OpenBLAS pool, default 1), following the
+BLAS column (ms, same units as the CPU column) plus both `--threads` (row-blocks, default 1) and `--openblas-threads` (OpenBLAS pool, default 1), following the
 `## OpenBLAS acceleration` section of `samples/NivaraInference/README.md` (recommended
-thread counts per model). Pass both `--threads` and `--blas-threads` explicitly in runner commands/captures (do not rely on defaults). Deviations from recommended settings must be noted in the artefact and PR. BLAS runs are CPU-only and require `lib/libopenblas.dll`. If the leg cannot run, carry it forward from an accepted baseline with an explicit waiver (reason/owner) or record the blocker; do not publish fabricated numbers.
+thread counts per model). Pass both `--threads` and `--openblas-threads` explicitly in runner commands/captures (do not rely on defaults). Deviations from recommended settings must be noted in the artefact and PR. BLAS runs are CPU-only and require `lib/libopenblas.dll`. If the leg cannot run, carry it forward from an accepted baseline with an explicit waiver (reason/owner) or record the blocker; do not publish fabricated numbers.
 
 **Silk backend (when inference-silk leg is run):** every sample that supports a `--silk`
 variant (`minilm`, `distilbert`, `distilbert_sst`, `laya`, `modernbert` where

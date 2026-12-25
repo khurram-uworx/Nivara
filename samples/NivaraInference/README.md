@@ -8,7 +8,7 @@ The same architecture is also implemented in PyTorch (`samples/NivaraInference/P
 
 NivaraInference is an **inference showcase**. It demonstrates loading pre-trained HuggingFace checkpoints into Nivara's tensor engine and running forward inference across CPU and Silk/OpenCL, with CLI flags acting as inference knobs.
 
-- **Inference-first.** The primary surface is model loading, precision selection, device selection, benchmarking, and comparison. Knobs such as `--precision`, `--silk`, `--threads`, `--blas`, `--no-kv-cache`, and flash-decode apply to inference paths.
+- **Inference-first.** The primary surface is model loading, precision selection, device selection, benchmarking, and comparison. Knobs such as `--precision`, `--silk`, `--threads`, `--openblas`, `--no-kv-cache`, and flash-decode apply to inference paths.
 - **Training demos are narrow showcases.** `modernbert train-head`, `laya train`, and `qwen distill` are close, end-to-end showcases (head adaptation / teacher-student distillation), not a general training framework. New training workflows belong in `samples/NivaraFineTuning/`.
 - **Trained artifacts stay F32; inference honors the switch.** Trained heads and distilled student/baseline networks always run as F32. Model inference used by these demos honors `--precision` and `--silk`, so users can compare different inference precisions/devices while keeping training artifacts F32. `qwen distill` supports teacher inference at `f32|bf16|native` on CPU and Silk; `fp16` is rejected for Qwen. `modernbert train-head` uses the selected precision/device for frozen encoder inference; `laya train` is a synthetic head-smoke demo with no encoder inference path.
 - **`--silk` means inference uses Silk.** When `--silk` is selected, model inference/forward passes in the selected mode use the Silk/OpenCL path. Training demos may keep CPU-side training steps where no Silk training path is needed, but they must not silently fall back to CPU for inference.
@@ -422,7 +422,7 @@ This matrix is the single source of truth for `NivaraInference` CLI knob support
 
 #### decision (HTTP / in-process demo)
 
-`decision` is a decision-model client (`ollama`/`ollaya` over HTTP, or `nivara` in-process). The in-process `nivara` engine honours `--precision f32|bf16|fp16|native` (default: native F16 storage / F32 compute, same Laya contract); HTTP engines reject `--precision`. It does not use the `--silk`/`--blas` weight-backed matrix; see CLI help and `docs/DECISION-MODELS.md`.
+`decision` is a decision-model client (`ollama`/`ollaya` over HTTP, or `nivara` in-process). The in-process `nivara` engine honours `--precision f32|bf16|fp16|native` (default: native F16 storage / F32 compute, same Laya contract); HTTP engines reject `--precision`. It does not use the `--silk`/`--openblas` weight-backed matrix; see CLI help and `docs/DECISION-MODELS.md`.
 
 #### LoRA adapter knobs (smollm / qwen)
 
@@ -492,7 +492,7 @@ See [docs/SAFETENSORS.md](../../docs/SAFETENSORS.md) for additional format detai
 
 - **CPU (default):** portable reference path. Best starting point for correctness, CI, and when no OpenCL device is available.
 - **Silk (`--silk`, opt-in):** explicit OpenCL path for supported model/mode pairs (see support matrix / `SilkModes`). Fails loudly when unavailable or unsupported (no silent CPU fallback).
-- **OpenBLAS (`--blas`, opt-in):** native CPU GEMM/GEMV for the managed CPU path; default off. Use when profiling shows GEMM-bound CPU work; keep thread counts explicit to avoid oversubscription.
+- **OpenBLAS (`--openblas`, opt-in):** native CPU GEMM/GEMV for the managed CPU path; default off. Use when profiling shows GEMM-bound CPU work; keep thread counts explicit to avoid oversubscription.
 - **Precision/quant/flash-decode/kv-cache:** mode-specific explicit knobs (`--precision`, `NIVARA_QUANT_INT8`/quantization where supported, `--flash-decode`, `--no-kv-cache`). Pick based on model, device, memory, and quality/latency target; unsupported combos fail loudly.
 - **Rule of thumb:** CPU baseline first, then enable one gear at a time and measure (latency, memory, quality).
 
@@ -500,19 +500,19 @@ See [docs/SAFETENSORS.md](../../docs/SAFETENSORS.md) for additional format detai
 
 OpenBLAS is an opt-in GEMM provider in `Nivara.Extensions.Blas` (see [docs/BLAS.md](../../docs/BLAS.md)). Default off; the managed path remains the fallback. Requires `lib/libopenblas.dll` at the repo root.
 
-`--threads N` is the Nivara row-block count. `--blas-threads N` is `openblas_set_num_threads`. Both are optional and default to 1, so `--blas` alone is one row-block and one OpenBLAS thread. The same switch covers single-row GEMV (`aRows == 1`); that call has no row-blocks, so `--blas-threads` is its only pool. `--blas-threads` was not swept on the sentence benchmarks; the default stays 1. Both above 1 is two pools and is printed, not rejected.
+`--threads N` is the Nivara row-block count. `--openblas-threads N` is `openblas_set_num_threads`. Both are optional and default to 1, so `--openblas` alone is one row-block and one OpenBLAS thread. The same switch covers single-row GEMV (`aRows == 1`); that call has no row-blocks, so `--openblas-threads` is its only pool. `--openblas-threads` was not swept on the sentence benchmarks; the default stays 1. Both above 1 is two pools and is printed, not rejected.
 
 ```bash
 # managed (default)
 dotnet run --project samples/NivaraInference -c Release -- minilm benchmark
-# BLAS (row-blocks; OpenBLAS pool stays 1 unless --blas-threads is set)
-dotnet run --project samples/NivaraInference -c Release -- minilm benchmark --blas --threads 2
-dotnet run --project samples/NivaraInference -c Release -- modernbert benchmark --blas --threads 4
+# OpenBLAS (row-blocks; pool stays 1 unless --openblas-threads is set)
+dotnet run --project samples/NivaraInference -c Release -- minilm benchmark --openblas --threads 2
+dotnet run --project samples/NivaraInference -c Release -- modernbert benchmark --openblas --threads 4
 # OpenBLAS pool, one Nivara block
-dotnet run --project samples/NivaraInference -c Release -- minilm benchmark --blas --threads 1 --blas-threads 4
+dotnet run --project samples/NivaraInference -c Release -- minilm benchmark --openblas --threads 1 --openblas-threads 4
 ```
 
-Captured settings use `(Nt Nbt)`: `t` is `--threads` (Nivara row-blocks), `bt` is `--blas-threads` (OpenBLAS pool). Both default to 1. The v1.5.8 carried BLAS artefact (`release/v1.5.8/nivarainference-blas.txt`, carried from v1.5.7 baseline per manifest) records 2 row-blocks / 1 OpenBLAS thread for MiniLM and DistilBERT.
+Captured settings use `(Nt Nbt)`: `t` is `--threads` (Nivara row-blocks), `bt` is `--openblas-threads` (OpenBLAS pool). Both default to 1. The v1.5.8 carried BLAS artefact (`release/v1.5.8/nivarainference-blas.txt`, carried from v1.5.7 baseline per manifest) records 2 row-blocks / 1 OpenBLAS thread for MiniLM and DistilBERT.
 
 Release benchmark (last reading) — v1.5.8 evidence (`release/v1.5.8/benchmark-manifest.json`, PASS_COMPOSED). `inference-blas` is CARRIED in v1.5.8 from baseline `release/v1.5.7` (waiver: laya rc=1 + partial-capture loss; see `release/v1.5.8/RELEASE-REVIEW.md`). The carried artefact contains MiniLM and DistilBERT only (distilbert_sst skipped; no modernbert/laya). Managed CPU values shown for those rows come from fresh v1.5.8 `nivarainference-cpu.txt` (same composed release evidence set) but are not the same command/session as the carried BLAS file, so no speedup ratio is computed. v1.5.9 did not rerun BLAS. The same artefact was copied to `release/v1.5.9/nivarainference-blas.txt`. No v1.5.9 ratio was computed.
 

@@ -7,7 +7,7 @@ namespace Nivara.PerformanceTests;
 /// <summary>
 /// On-demand GEMV comparison for issue #1119 part 2. M=1 was excluded from
 /// <c>--cpu-gemm</c>. This mode does not register a provider. Production dispatch
-/// is <c>IGemvProvider</c>, opt-in via <c>--blas</c>.
+/// is <c>IGemvProvider</c>, opt-in via <c>--openblas</c>.
 /// </summary>
 internal static class CpuGemvProbe
 {
