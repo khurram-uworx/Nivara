@@ -6,7 +6,13 @@ Human confirmed branch `khurram/docs` and the scope "table + empty comparison", 
 
 ## GitHub issues log
 
-None yet. Create an issue at discovery time if deferred work appears, and record it here before the next commit.
+None. The third SimdProbe README copy stays out of scope by the human's choice; it is a suggestion, not a filed issue.
+
+## Execution note
+
+The conversation attachment still said `--blas` / `--blas-threads`. Current `main` (after the OpenBLAS flag rename) uses `--openblas` / `--openblas-threads`. The edit followed the tree, not the attachment. Knob-contract tokens in the CLI table were not touched.
+
+`DocumentReferenceCount()` moved 830 → 831 and no other pin moved. `ExpectedDocumentReferenceCount` was updated in the same commit. Coverage and `NivaraIncident_KnobContract_SourceTokensPresent` passed in Release. Whitespace format verify passed.
 
 ## Problem
 
@@ -62,8 +68,9 @@ No full suite. No snippet gate: this edit adds no fenced csharp block and no `do
 ## Planned commits
 
 1. `docs: plan incident BLAS dedup in TODO.md` — this file.
-2. `docs: stop repeating BLAS probe numbers in the Incident README` — README, and the pin only if the scan moved.
-3. `docs: remove TODO.md — plan executed` — after both G2 reviews clear.
+2. `docs: stop repeating BLAS probe numbers in the Incident README` — README, and the pin (landed; 830 + 1).
+3. `docs: record the openblas flag-name correction in TODO.md` — this note.
+4. `docs: remove TODO.md — plan executed` — after both G2 reviews clear.
 
 ## Out of scope
 
