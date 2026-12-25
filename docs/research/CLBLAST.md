@@ -150,6 +150,33 @@ Steady ratios, resident or round-trip divided by the CPU column. Below 1 means t
 
 There is not a defensible resident-buffer benefit over both host-span and managed. Resident steady beat both on every GEMM shape here, including a thin 0.90 on `1024x1024x64`. It did not on GEMV: hidden-768 was 5.06× OpenBLAS, and vocab was 3.89× OpenBLAS and 3.61× managed. hidden-4096 resident beat both, and its round-trip did not. Round-trip beat OpenBLAS on three GEMMs and lost on `8x768`, `1024x64`, and every GEMV. A call that uploads every time is not the resident column. No speed claim follows from this table.
 
+## Process-first cold (2026-12-25, later process)
+
+Command: `dotnet run -c Release --no-build --project tests/Nivara.GpuProbe -- clblast-cold`. Exit 0. Same host and AC connected (battery status 2, not discharging). This process does not run the smoke cases or the raw section, and it does not call `FillCache`. Cold is one sample. Only the first resident sample is the first CLBlast submit in the process. Later shapes are the first call of that shape after that submit, not another process-first compile. The 19.6 ms first GEMM is an in-process compile, not the historical multi-second first-ever compile. The driver disk cache is outside this C API.
+
+| Case | Shape | Managed cold | OpenBLAS cold | Resident cold |
+|---|---|---:|---:|---:|
+| sgemm transposed-B | m=64 k=128 n=96 | 8279 | 4543 | 19574 |
+| sgemm transposed-B | m=8 k=768 n=768 | 6499 | 462 | 235 |
+| sgemm transposed-B | m=256 k=256 n=256 | 11267 | 348 | 202 |
+| sgemm transposed-B | m=512 k=512 n=512 | 32255 | 2638 | 1162 |
+| sgemm transposed-B | m=1024 k=1024 n=64 | 16509 | 1518 | 962 |
+| sgemv | n=768 k=768 | 848 | 331 | 9683 |
+| sgemv | n=4096 k=4096 | 17102 | 2664 | 1778 |
+| sgemv | n=30522 k=768 | 27096 | 3859 | 3420 |
+
+Times are microseconds. Product checks passed. Largest max-abs was again hidden-4096 GEMV (9.18e-6).
+
+GEMV shapes also time the same math as transposed-B GEMM with `m=1` (`resident-gemm`). That cold is the first GEMM after `Gemv`, not a second `Gemv` compile. Steady is the median of 5 after that cold. OpenBLAS steady is the same scope as the process-first cold. This is not a `Gemv` replacement, and `ClBlastDeviceBlas.Gemv` is unchanged.
+
+| Shape | OpenBLAS steady | resident-gemm steady | resident-gemm / OpenBLAS |
+|---|---:|---:|---:|
+| n=768 k=768 | 26.4 | 150.6 | 5.70 |
+| n=4096 k=4096 | 2259.0 | 11242.2 | 4.98 |
+| n=30522 k=768 | 3632.1 | 16858.5 | 4.64 |
+
+`resident-gemm` does not beat one-thread OpenBLAS on any probe GEMV shape. On hidden-4096 it is much slower than the earlier `Gemv` steady (1.71 ms in the warm process). The short `Gemv` remains the better device submission, and it still does not beat OpenBLAS on hidden-768 or vocab. Those two losses are not fixed by submitting the math as GEMM. No speed claim follows.
+
 ## Contract
 
 - Discovery order, as the probe prints it: `lib/clblast.dll` relative to the executable, then the working directory, then beside the executable. Canonical location remains `lib/clblast.dll` at the repo root.

@@ -10,7 +10,7 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 ### Added
 
-- **CLBlast device session**: `NivaraBlas.UseClBlast` opens a resident OpenCL GEMM/GEMV session (`ClBlastDeviceBlas`). It does not register `IGemmProvider` or `IGemvProvider`. Short `Gemm` / `Gemv` take dimensions; the request types remain for non-zero offsets. Steady-state calls do not upload. Missing DLL, bad image, no GPU, and missing fp64 (`-2044`) are explicit results. Cache default is none. The 2026-12-25 probe comparison does not show a resident benefit over both host-span OpenBLAS and managed.
+- **CLBlast device session**: `NivaraBlas.UseClBlast` opens a resident OpenCL GEMM/GEMV session (`ClBlastDeviceBlas`). It does not register `IGemmProvider` or `IGemvProvider`. Short `Gemm` / `Gemv` take dimensions; the request types remain for non-zero offsets. Steady-state calls do not upload. Missing DLL, bad image, no GPU, and missing fp64 (`-2044`) are explicit results. Cache default is none. The 2026-12-25 probe comparison does not show a resident benefit over both host-span OpenBLAS and managed. A later process-first cold run, and a GEMV-as-GEMM line, do not change that. `Gemv` is unchanged.
 - **OpenBLAS host session**: `OpenBlasHostBlas.Gemm` and `Gemv` multiply caller-owned float/double spans. Alpha is 1 and beta is 0. A non-positive dimension throws `ArgumentOutOfRangeException`; a short span throws `ArgumentException`; a call after dispose throws `ObjectDisposedException`. This is not a device adapter.
 
 ### Fixed
