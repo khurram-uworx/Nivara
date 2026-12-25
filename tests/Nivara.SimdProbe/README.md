@@ -530,7 +530,14 @@ Correctness gate: bitwise equality (`BitConverter.SingleToInt32Bits`) vs the fla
 
 Benchmark methodology: Release build, warmup, then median of 7 interleaved rounds alternating first-measured side (current/simd/old) to reduce drift bias.
 
-Results: human-run benchmark pending (do not run timing benchmarks in-agent). Record median ms/iter and `simd/current` ratio here when available.
+Results (2026-12-25, .NET 11.0.1, X64, Release, human-approved run captured to `release/vCurrent/int8-int4-prefill-2043.txt`; run was stopped after the first three shape groups because CPU prefill sweeps are slow — signal was already clear):
+
+| Shape | INT8 current | INT8 simd scalar-dequant | INT8 simd convert-dequant | INT8 old(boundary) | INT4 current | INT4 simd | INT4 old(boundary) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| smollm q/o [8x576x576] | 5.029 ms | 4.193 ms (0.834x) | 3.254 ms (0.647x) | 13.621 ms (2.709x) | 38.666 ms | 38.182 ms (0.987x) | 47.413 ms (1.226x) |
+| smollm gate/up [8x576x1536] | 22.346 ms | 18.508 ms (0.828x) | 16.871 ms (0.755x) | 53.681 ms (2.402x) | (not captured) | (not captured) | (not captured) |
+
+All SIMD candidates were BITWISE vs the flat scalar reference in correctness mode. INT8 `convert-dequant` was the clear win and was adopted in `Int8Block32Kernels` (flat k-order preserved, separate TensorPrimitives passes, no FMA). INT4 SIMD was near-neutral in the captured shape (nibble unpack dominates), so INT4 kernel was left unchanged pending a fuller measurement.
 
 ## Nvz/Npz read baseline (`nvz-read` mode, issue #1725)
 
