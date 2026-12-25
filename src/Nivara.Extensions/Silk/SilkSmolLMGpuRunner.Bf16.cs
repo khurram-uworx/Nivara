@@ -96,7 +96,7 @@ public sealed partial class SilkSmolLMGpuRunner
                     for (int c = 0; c < h; c++)
                         tokTFf[c * vocab + r] = (float)tok.Data[r * h + c];
                 var (qw, sc) = SilkInt8Quantizer.Quantize(tokTFf.AsSpan(), h, vocab);
-                tokEmbInt8 = runtime.Allocate(qw.Length);
+                tokEmbInt8 = runtime.AllocateBytes((ulong)qw.Length);
                 runtime.Upload(tokEmbInt8, qw.AsSpan());
                 tokEmbInt8Scale = runtime.Allocate(sc.Length);
                 runtime.Upload(tokEmbInt8Scale, sc.AsSpan());

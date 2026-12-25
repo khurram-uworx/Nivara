@@ -89,6 +89,32 @@ public sealed class SilkInt4ConstructionParityTests
         AssertScaled(other.ForwardPrefill(prompt), f32.ForwardPrefill(prompt), "Qwen BF16 INT4 prefill");
     }
 
+    [Test]
+    public void QwenBf16Constructor_Int8_CachedDecode_MatchesFloatConstructor()
+    {
+        var config = TinyQwen();
+        var narrow = ToBf16(QwenWeights(config, 0x20345011u));
+        var widened = FromBf16(narrow);
+        using var f32Runtime = Device();
+        using var narrowRuntime = Device();
+        using var f32 = new SilkQwenGpuRunner(f32Runtime, config, widened, SilkWeightQuantization.Int8Block32);
+        using var other = new SilkQwenGpuRunner(narrowRuntime, config, narrow, SilkWeightQuantization.Int8Block32);
+        Assert.That(other.ForwardCached(1, 0), Is.EqualTo(f32.ForwardCached(1, 0)));
+    }
+
+    [Test]
+    public void SmolLmBf16Constructor_Int8_CachedDecode_MatchesFloatConstructor()
+    {
+        var config = TinySmol();
+        var narrow = ToBf16(SmolWeights(config, 0x20345012u));
+        var widened = FromBf16(narrow);
+        using var f32Runtime = Device();
+        using var narrowRuntime = Device();
+        using var f32 = new SilkSmolLMGpuRunner(f32Runtime, config, widened, SilkWeightQuantization.Int8Block32);
+        using var other = new SilkSmolLMGpuRunner(narrowRuntime, config, narrow, SilkWeightQuantization.Int8Block32);
+        Assert.That(other.ForwardCached(1, 0), Is.EqualTo(f32.ForwardCached(1, 0)));
+    }
+
     static void CompareSmol(SmolLMConfig config, Dictionary<string, (float[] Data, int[] Shape)> widened, Func<SilkRuntime, SilkSmolLMGpuRunner> openNarrow)
     {
         int[] prompt = [1, 3];

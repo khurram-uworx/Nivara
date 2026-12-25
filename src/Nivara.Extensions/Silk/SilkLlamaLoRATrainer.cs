@@ -1242,7 +1242,8 @@ public sealed class SilkLlamaLoRATrainer : IDisposable
         var (q, scales) = SilkInt8Quantizer.Quantize(transposed, inDim, outDim);
         int numBlocks = (inDim + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
 
-        var qHandle = Alloc(q.Length);
+        var qHandle = runtime.AllocateBytes((ulong)q.Length);
+        ownedBuffers.Add(qHandle);
         runtime.Upload(qHandle, q.AsSpan());
         var sHandle = Alloc(scales.Length);
         runtime.Upload(sHandle, scales.AsSpan());

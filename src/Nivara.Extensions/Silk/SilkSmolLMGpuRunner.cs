@@ -1838,7 +1838,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             var f = new float[data.Length];
             for (int i = 0; i < f.Length; i++) f[i] = (float)data[i];
             var (qw, sc) = SilkInt8Quantizer.Quantize(f.AsSpan(), inDim, outDim);
-            nint wbuf = owner.runtime.Allocate(qw.Length);
+            nint wbuf = owner.runtime.AllocateBytes((ulong)qw.Length);
             owner.runtime.Upload(wbuf, qw.AsSpan());
             nint sbuf = owner.runtime.Allocate(sc.Length);
             owner.runtime.Upload(sbuf, sc.AsSpan());
@@ -1874,10 +1874,10 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         {
             var data = WeightLayout.Transposed(tensors, key, "Silk");
             int outDim = data.Length / inDim;
-            var (qw, sc) = SilkInt8Quantizer.QuantizeFromBf16(
-                System.Runtime.InteropServices.MemoryMarshal.Cast<System.Numerics.BFloat16, ushort>(data.AsSpan()),
-                outDim, inDim);
-            nint wbuf = owner.runtime.Allocate(qw.Length);
+            var f = new float[data.Length];
+            for (int i = 0; i < f.Length; i++) f[i] = (float)data[i];
+            var (qw, sc) = SilkInt8Quantizer.Quantize(f.AsSpan(), inDim, outDim);
+            nint wbuf = owner.runtime.AllocateBytes((ulong)qw.Length);
             owner.runtime.Upload(wbuf, qw.AsSpan());
             nint sbuf = owner.runtime.Allocate(sc.Length);
             owner.runtime.Upload(sbuf, sc.AsSpan());
@@ -1915,7 +1915,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
             var data = WeightLayout.Transposed(tensors, key, "Silk");
             int outDim = data.Length / inDim;
             var (qw, sc) = SilkInt8Quantizer.Quantize(data.AsSpan(), inDim, outDim);
-            nint wbuf = owner.runtime.Allocate(qw.Length);
+            nint wbuf = owner.runtime.AllocateBytes((ulong)qw.Length);
             owner.runtime.Upload(wbuf, qw.AsSpan());
             nint sbuf = owner.runtime.Allocate(sc.Length);
             owner.runtime.Upload(sbuf, sc.AsSpan());
