@@ -26,7 +26,8 @@ int openBlasThreads = 1;
 bool openBlasThreadsSet = false;
 for (int i = 1; i < args.Length; i++)
 {
-    if (args[i] == "--threads")
+    string token = args[i];
+    if (Is(token, "--threads"))
     {
         if (i + 1 >= args.Length)
         {
@@ -41,7 +42,7 @@ for (int i = 1; i < args.Length; i++)
         blasThreadsSet = true;
         i++;
     }
-    else if (args[i] == "--openblas-threads")
+    else if (Is(token, "--openblas-threads"))
     {
         if (i + 1 >= args.Length)
         {
@@ -55,6 +56,18 @@ for (int i = 1; i < args.Length; i++)
         }
         openBlasThreadsSet = true;
         i++;
+    }
+    else if (IsValueFlag(token))
+    {
+        if (i + 1 < args.Length)
+            i++;
+    }
+    else if (IsBoolFlag(token))
+        continue;
+    else if (token.StartsWith('-'))
+    {
+        Console.Error.WriteLine($"Unknown option '{token}'.");
+        return 1;
     }
 }
 
@@ -602,6 +615,17 @@ async Task RunStreamixScenarios(string dsPath, IncidentScenario sc, int cs)
     Console.WriteLine($"  Time: {sw3.Elapsed.TotalSeconds:F1}s");
     Console.WriteLine();
 }
+
+static bool Is(string token, string name) => token.Equals(name, StringComparison.OrdinalIgnoreCase);
+
+static bool IsValueFlag(string token) =>
+    Is(token, "--dataset") || Is(token, "--scenario") || Is(token, "--scale") || Is(token, "--records")
+    || Is(token, "--chunk-size") || Is(token, "--iterations") || Is(token, "--silk-policy")
+    || Is(token, "--min-periods");
+
+static bool IsBoolFlag(string token) =>
+    Is(token, "--stream") || Is(token, "--benchmark") || Is(token, "--quick") || Is(token, "--silk")
+    || Is(token, "--gpu-force") || Is(token, "--openblas");
 
 void PrintUsage()
 {

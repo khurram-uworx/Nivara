@@ -28,6 +28,8 @@ public class SilkParityContractGateTests
     public void NivaraInference_SupportedAndSilkModes_MatchDeclaredContract()
     {
         var program = ReadRepoFile("samples/NivaraInference/Program.cs");
+        Assert.That(program, Does.Contain("Unknown option '"),
+            "NivaraInference must reject an unrecognized dash token instead of dropping it.");
         var supported = ParseStringArrayDictionary(program, "SupportedModes");
         var silk = ParseStringArrayDictionary(program, "SilkModes");
 
@@ -674,6 +676,7 @@ public class SilkParityContractGateTests
         {
             "\"--silk\"",
             "\"--openblas\"",
+            "Unknown option '",
             "\"--threads\"",
             "\"--openblas-threads\"",
             "--threads is an option of '--openblas' only; add --openblas or drop --threads.",

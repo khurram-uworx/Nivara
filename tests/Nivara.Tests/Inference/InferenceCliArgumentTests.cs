@@ -604,18 +604,15 @@ public class InferenceCliArgumentTests
     }
 
     /// <summary>
-    /// #591: <c>--simd-widen</c> is an A/B lever only where the run reads the toggle. smollm and qwen
-    /// enable widen for their narrow runs themselves, so the flag is inert there; an F32 run is
-    /// unchanged; and the vision models have no narrow path at all.
+    /// #1018: <c>--simd-widen</c> was removed. An unrecognized dash token is an unknown option,
+    /// including when it follows a valid mode. It is not read as a mode and not dropped.
     /// </summary>
     [Test]
     public void RemovedSimdWidenFlag_IsRejected()
     {
-        // #1018: --simd-widen was removed; widen is on by default.
-        const string expected = "Unsupported"; AssertRejected(Run("mobilenet_v2", "--simd-widen"), expected);
-        AssertRejected(Run("minilm", "--simd-widen"), expected);
-        // `smollm ab --simd-widen` no longer rejects: the trailing token is now ignored (exit 0),
-        // so the flag removal is verified by the source, not by this CLI pin.
+        AssertRejected(Run("mobilenet_v2", "--simd-widen"), "Unknown option '--simd-widen'.");
+        AssertRejected(Run("minilm", "--simd-widen"), "Unknown option '--simd-widen'.");
+        AssertRejected(Run("smollm", "ab", "--simd-widen"), "Unknown option '--simd-widen'.");
     }
 
 
@@ -1083,6 +1080,17 @@ public class InferenceCliArgumentTests
                 "--model is not supported for 'decision nivara verify'.");
             AssertRejected(Run("decision", "nivara", "bogus"), "Unsupported mode 'bogus' for 'decision'");
         });
+    }
+
+    [Test]
+    public void UnknownOption_RejectedBeforeModeOrDispatch()
+    {
+        AssertRejected(Run("minilm", "benchmark", "--blas"), "Unknown option '--blas'.");
+        AssertRejected(Run("minilm", "benchmark", "--nope"), "Unknown option '--nope'.");
+        AssertRejected(Run("minilm", "--blas", "benchmark"), "Unknown option '--blas'.");
+        SampleCliResult early = Run("minilm", "benchmark", "--nope");
+        Assert.That(early.StdErr, Does.Not.Contain(ModelLookupMessage),
+            "an unknown option must fail before a model-file lookup");
     }
 
     [Test]

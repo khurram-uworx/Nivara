@@ -6,7 +6,7 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 ### Breaking
 
-- **Sample CLI**: `--blas` is no longer a flag. OpenBLAS is `--openblas`. The OpenBLAS pool is `--openblas-threads`. `--threads` remains the Nivara row-block count and is valid only with `--openblas`. A leftover `--blas` or `--blas-threads` is an unknown token. No alias.
+- **Sample CLI**: `--blas` is no longer a flag. OpenBLAS is `--openblas`. The OpenBLAS pool is `--openblas-threads`. `--threads` remains the Nivara row-block count and is valid only with `--openblas`. `NivaraInference` and `NivaraIncident` reject an unrecognized token that starts with `-` (`Unknown option '...'`). It is not dropped and not read as a mode. No alias.
 
 ## [1.5.9] - 2026-12-25
 
