@@ -163,18 +163,19 @@ Registration:
 
 ### Extensions
 
-`src/Nivara.Extensions/Blas/ClBlastInterop.cs` (internal static partial class), mirroring `OpenBlasInterop`:
+`src/Nivara.Extensions/Blas/ClBlastInterop.cs` (internal static partial class):
 
-- `NativeLibrary.SetDllImportResolver` in the static constructor.
-- Library name `clblast`. Candidates, in order, matching `ClBlastProbe.ClBlastCandidatePaths`:
+- Do **not** call `NativeLibrary.SetDllImportResolver`. `OpenBlasInterop`'s static constructor already registered the one resolver allowed for `Nivara.Extensions`. A second registration fails (`SetDllImportResolver` remarks: `InvalidOperationException`; the exceptions list also names `ArgumentException`). Learn: [native library loading](https://learn.microsoft.com/en-us/dotnet/standard/native-interop/native-library-loading), [SetDllImportResolver](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.interopservices.nativelibrary.setdllimportresolver).
+- Resolve the file, then `NativeLibrary.Load(fullPath)` before the first P/Invoke. That is the probe's proven path (`ClBlastProbe.TryResolveClBlast`). On Windows a later `LibraryImport("clblast")` binds the already-loaded module. Catch `DllNotFoundException` and `BadImageFormatException` and return an unavailable diagnostic. Do not fall through to a host GEMM.
+- Candidates, in order, matching `ClBlastProbe.ClBlastCandidatePaths`:
   1. `AppContext.BaseDirectory/../../../../../lib/clblast.dll`
   2. `cwd/lib/clblast.dll`
   3. `AppContext.BaseDirectory/clblast.dll`
   4. `AppContext.BaseDirectory/CLBlast.dll`
 - Explicit path wins on first load. A later different explicit path is rejected with a diagnostic, same as OpenBLAS (`LoadedPath` is process-cached).
-- P/Invoke `CLBlastSgemm`, `CLBlastDgemm`, `CLBlastSgemv`, `CLBlastDgemv`, `CLBlastClearCache`. `CLBlastFillCache` is declared but called only from `ClBlastDeviceBlas.FillCache`.
-- Queue argument stays `ref nint`, matching the probe's proven signature.
-- OpenCL ICD loader (`OpenCL.dll`) stays in this file: platform/device/context/queue/buffer/read/write/finish/release and `CL_DEVICE_DOUBLE_FP_CONFIG`. No Silk.NET package. No new `PackageReference`.
+- P/Invoke via `LibraryImport` on `static partial` methods, matching `OpenBlasInterop` and the source generator ([source-generated P/Invoke](https://learn.microsoft.com/en-us/dotnet/standard/native-interop/pinvoke-source-generation)). Extensions already sets `AllowUnsafeBlocks`. If the generator rejects `ref nint` for the queue pointer, use `DllImport` for that signature only — the probe already proved `ref nint`.
+- Declare `CLBlastSgemm`, `CLBlastDgemm`, `CLBlastSgemv`, `CLBlastDgemv`, `CLBlastClearCache`. `CLBlastFillCache` is declared but called only from `ClBlastDeviceBlas.FillCache`.
+- OpenCL ICD loader (`OpenCL.dll`) stays on the default system search, same as the probe: platform/device/context/queue/buffer/read/write/finish/release and `CL_DEVICE_DOUBLE_FP_CONFIG`. No Silk.NET package. No new `PackageReference`. No change to `OpenBlasInterop`.
 
 `src/Nivara.Extensions/Blas/ClBlastDeviceContext.cs` (internal sealed):
 
@@ -277,6 +278,24 @@ Do not claim a benefit from a run that was not executed.
 
 Step 0: `tests/Nivara.GpuProbe` already has `clblast` (`ClBlastProbe.Run`). It answers call shape, tolerances, fp64 skip, and upload-excluded timing. It does not answer stage 6, because those ratios exclude upload and do not go through the product API. No temp harness. Extend that mode in commit 5. No `tests/` project to create. Nothing to delete from temp.
 
-## Grounding note
+## Grounding (G1)
 
-Filled in after the plan commit, before implementation (Resistance G1). Implementation does not start until the open decisions above are cleared.
+Done after commit `480c34fe`. Implementation waits on clearance of decisions 1 and 2, and of the resolver amendment below.
+
+Official docs:
+
+- [Native library loading](https://learn.microsoft.com/en-us/dotnet/standard/native-interop/native-library-loading): one `SetDllImportResolver` per assembly. Returning `IntPtr.Zero` falls back to the default search. Absolute paths are not varied.
+- [SetDllImportResolver](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.interopservices.nativelibrary.setdllimportresolver): a second resolver for the same assembly fails. The exceptions list says `ArgumentException`; the remarks say `InvalidOperationException`. Either way, do not call it from the CLBlast type.
+- [Source-generated P/Invoke](https://learn.microsoft.com/en-us/dotnet/standard/native-interop/pinvoke-source-generation): `LibraryImport` on `static partial` methods. No `CallingConvention` property; x64 Windows has one convention, which is what `OpenBlasInterop` already relies on. The project must allow unsafe blocks. Extensions already does.
+
+Code-memory / source:
+
+- Host-span dispatch is only `TensorsHelper.MultiplyCore` (`src/Nivara/Tensors/TensorsHelper.cs::MultiplyCore`). It reads `GemvProviders.Current` when `bTransposed && aRows == 1`, else `GemmProviders.Current` when `aRows > 1` and `T` is float or double. Both currents read `ProviderRegistry.Current`. Nothing else in core reads those slots.
+- `OpenBlasInterop` (line 70) already owns the Extensions assembly resolver and returns `IntPtr.Zero` for any library name other than `libopenblas`. A CLBlast resolver cannot be added beside it.
+- No `IDeviceBuffer`, `IDeviceBlasContext`, or `ClBlastDeviceBlas` symbol exists. The probe preload path is `ClBlastProbe.TryResolveClBlast`.
+
+Amendment: preload `clblast.dll` with `NativeLibrary.Load`. Do not register a second resolver. Do not edit `OpenBlasInterop` unless a later compile shows the already-loaded module is not visible to `LibraryImport` — that would be a new decision, not a silent resolver merge.
+
+Blast radius still holds: no change to `IGemmProvider`, `IGemvProvider`, `ProviderRegistry`, or `MultiplyCore`. The new risk is process-global native load order (first successful `Load` wins), which the OpenBLAS path already has. The explicit-path rejection covers it.
+
+`lib/clblast.dll` is present (decision 3). It is gitignored. Do not commit it.
