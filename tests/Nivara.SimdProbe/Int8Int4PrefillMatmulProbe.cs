@@ -30,29 +30,49 @@ internal static class Int8Int4PrefillMatmulProbe
         ("smollm q/o prompt32 [32x576x576]", 32, 576, 576),
     ];
 
+    static bool quick;
+    static int rounds = 7;
+
     public static int Run(string[] args)
     {
         bool correctnessOnly = args.Any(a => string.Equals(a, "--correctness", StringComparison.OrdinalIgnoreCase));
+        quick = args.Any(a => string.Equals(a, "--quick", StringComparison.OrdinalIgnoreCase));
+        rounds = quick ? 3 : 7;
+        int maxShapes = ParseIntArg(args, "--max-shapes") ?? (quick ? 2 : Shapes.Length);
+        var shapes = Shapes.Take(Math.Clamp(maxShapes, 1, Shapes.Length)).ToArray();
+
         int failures = 0;
         Console.WriteLine("=== INT8/INT4 block-32 prefill matmul probe (#2043) ===");
         Console.WriteLine($"Runtime: {Environment.Version}  Arch: {RuntimeInformation.OSArchitecture}");
-        Console.WriteLine($"Mode: {(correctnessOnly ? "correctness only" : "correctness + benchmark (human-run; Release)")}");
+        Console.WriteLine($"Mode: {(correctnessOnly ? "correctness only" : "correctness + benchmark (human-run; Release)")}{(quick ? " [quick]" : string.Empty)}");
+        Console.WriteLine($"Shapes: {shapes.Length}/{Shapes.Length}  Rounds: {rounds}");
         Console.WriteLine("Contract: flat full-K ascending-k accumulation, no per-block boundary sum, no FMA.");
         Console.WriteLine();
 
-        failures += RunCorrectness();
+        failures += RunCorrectness(shapes);
         if (!correctnessOnly)
-            failures += RunBenchmark();
+            failures += RunBenchmark(shapes);
 
         Console.WriteLine(failures == 0 ? "Int8Int4PrefillMatmulProbe PASSED." : $"{failures} check(s) FAILED.");
         return failures;
     }
 
-    static int RunCorrectness()
+    static int? ParseIntArg(string[] args, string name)
+    {
+        for (int i = 0; i < args.Length - 1; i++)
+        {
+            if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase) && int.TryParse(args[i + 1], out int value))
+                return value;
+        }
+
+        return null;
+    }
+
+    static int RunCorrectness((string Label, int ARows, int ACols, int BCols)[] shapes)
     {
         int failures = 0;
         Console.WriteLine("=== Correctness (bitwise vs flat scalar reference) ===");
-        foreach (var (label, aRows, aCols, bCols) in Shapes)
+        foreach (var (label, aRows, aCols, bCols) in shapes)
         {
             failures += CheckInt8(label, aRows, aCols, bCols);
             failures += CheckInt4(label, aRows, aCols, bCols);
@@ -133,6 +153,13 @@ internal static class Int8Int4PrefillMatmulProbe
             return actual;
         }, requireBitwise: true);
 
+        failures += CheckCandidate("INT4 simd-branchless-dequant-row-saxpy", label, reference, () =>
+        {
+            var actual = new float[aRows * bCols];
+            SimdBranchlessDequantRowSaxpyInt4(a, w, actual, aRows, aCols, bCols);
+            return actual;
+        }, requireBitwise: true);
+
         var old = OldBlockBoundaryInt4(a, w, aRows, aCols, bCols);
         ReportDelta("INT4 old-block-boundary (baseline, not bitwise-required)", label, reference, old);
 
@@ -178,13 +205,13 @@ internal static class Int8Int4PrefillMatmulProbe
         Console.WriteLine($"  [INFO] {name} | {label} | diff={diffCount}/{reference.Length} maxAbs={maxAbs:G9}");
     }
 
-    static int RunBenchmark()
+    static int RunBenchmark((string Label, int ARows, int ACols, int BCols)[] shapes)
     {
         Console.WriteLine("=== Benchmark (prefill, aRows>1; median of interleaved rounds) ===");
         Console.WriteLine("  Columns: current = flat scalar kernel; simd = dequant-row + separate mul/add (no FMA); old = block-boundary MultiplyCore (not parity-equivalent).");
         Console.WriteLine();
 
-        foreach (var (label, aRows, aCols, bCols) in Shapes)
+        foreach (var (label, aRows, aCols, bCols) in shapes)
         {
             BenchInt8(label, aRows, aCols, bCols);
             BenchInt4(label, aRows, aCols, bCols);
@@ -231,27 +258,28 @@ internal static class Int8Int4PrefillMatmulProbe
 
         Action current = () => Int4Block32Kernels.MatMulTransposedB(a, w, output, aRows, aCols, bCols);
         Action simd = () => SimdDequantRowSaxpyInt4(a, w, output, aRows, aCols, bCols);
+        Action simdBranchless = () => SimdBranchlessDequantRowSaxpyInt4(a, w, output, aRows, aCols, bCols);
         Action old = () => OldBlockBoundaryInt4(a, w, aRows, aCols, bCols, output);
 
-        for (int i = 0; i < 8; i++) { current(); simd(); old(); }
+        for (int i = 0; i < 8; i++) { current(); simd(); simdBranchless(); old(); }
         int iters = ChooseIters(aRows, aCols, bCols);
         var (curMs, simdMs, oldMs) = MeasureInterleaved(iters, current, simd, old);
+        double branchlessMs = MeasureMedian(iters, simdBranchless);
         Console.WriteLine($"  INT4 {label}");
-        Console.WriteLine($"    current: {curMs,8:F3} ms/iter   simd: {simdMs,8:F3} ms/iter   old(boundary): {oldMs,8:F3} ms/iter   simd/current={simdMs / curMs:F3}x   old/current={oldMs / curMs:F3}x");
+        Console.WriteLine($"    current: {curMs,8:F3} ms/iter   simd: {simdMs,8:F3} ms/iter   simd-branchless: {branchlessMs,8:F3} ms/iter   old(boundary): {oldMs,8:F3} ms/iter");
+        Console.WriteLine($"             simd/current={simdMs / curMs:F3}x   simd-branchless/current={branchlessMs / curMs:F3}x   old/current={oldMs / curMs:F3}x");
     }
 
     static int ChooseIters(int aRows, int aCols, int bCols)
     {
         long work = (long)aRows * aCols * bCols;
-        if (work >= 20_000_000) return 80;
-        if (work >= 5_000_000) return 200;
-        return 600;
+        int baseIters = work >= 20_000_000 ? 80 : (work >= 5_000_000 ? 200 : 600);
+        return quick ? Math.Max(20, baseIters / 4) : baseIters;
     }
 
     static (double CurrentMs, double SimdMs, double OldMs) MeasureInterleaved(int iters, Action current, Action simd, Action old)
     {
         // Interleave and alternate first-measured side to reduce drift bias.
-        const int rounds = 7;
         var cur = new double[rounds];
         var sv = new double[rounds];
         var ov = new double[rounds];
@@ -279,7 +307,6 @@ internal static class Int8Int4PrefillMatmulProbe
 
     static double MeasureMedian(int iters, Action action)
     {
-        const int rounds = 7;
         var samples = new double[rounds];
         for (int r = 0; r < rounds; r++)
             samples[r] = Measure(iters, action);
@@ -469,6 +496,66 @@ internal static class Int8Int4PrefillMatmulProbe
                             byte packed = w.Data[linearIndex / 2];
                             int nibble = (linearIndex & 1) == 0 ? (packed & 0xF) : ((packed >> 4) & 0xF);
                             int q = nibble >= 8 ? nibble - 16 : nibble;
+                            dequantRow[c] = q * scaleScratch[c];
+                        }
+
+                        TensorPrimitives.Multiply(new ReadOnlySpan<float>(dequantRow, 0, bCols), av, new Span<float>(dequantRow, 0, bCols));
+                        TensorPrimitives.Add(outRow, new ReadOnlySpan<float>(dequantRow, 0, bCols), outRow);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<float>.Shared.Return(scaleScratch);
+            System.Buffers.ArrayPool<float>.Shared.Return(dequantRow);
+        }
+    }
+
+    static void SimdBranchlessDequantRowSaxpyInt4(ReadOnlySpan<float> a, Int4Block32Weight w, Span<float> output,
+        int aRows, int aCols, int bCols)
+    {
+        int numBlocks = w.NumBlocks;
+        int blockSize = Int4Block32Weight.BlockSize;
+        float[] scaleScratch = System.Buffers.ArrayPool<float>.Shared.Rent(bCols);
+        float[] dequantRow = System.Buffers.ArrayPool<float>.Shared.Rent(bCols);
+        try
+        {
+            for (int r = 0; r < aRows; r++)
+            {
+                ReadOnlySpan<float> aRow = a.Slice(r * aCols, aCols);
+                Span<float> outRow = output.Slice(r * bCols, bCols);
+                outRow.Clear();
+
+                for (int kb = 0; kb < numBlocks; kb++)
+                {
+                    int kStart = kb * blockSize;
+                    int kEnd = Math.Min(kStart + blockSize, aCols);
+                    for (int c = 0; c < bCols; c++)
+                        scaleScratch[c] = w.Scales[c * numBlocks + kb];
+
+                    for (int k = kStart; k < kEnd; k++)
+                    {
+                        float av = aRow[k];
+                        int baseIdx = k * bCols;
+
+                        int c = 0;
+                        for (; c + 1 < bCols; c += 2)
+                        {
+                            byte packed = w.Data[(baseIdx + c) / 2];
+                            int lo = packed & 0xF;
+                            int hi = (packed >> 4) & 0xF;
+                            int qLo = lo - ((lo >> 3) * 16);
+                            int qHi = hi - ((hi >> 3) * 16);
+                            dequantRow[c] = qLo * scaleScratch[c];
+                            dequantRow[c + 1] = qHi * scaleScratch[c + 1];
+                        }
+                        if (c < bCols)
+                        {
+                            int linearIndex = baseIdx + c;
+                            byte packed = w.Data[linearIndex / 2];
+                            int nibble = (linearIndex & 1) == 0 ? (packed & 0xF) : ((packed >> 4) & 0xF);
+                            int q = nibble - ((nibble >> 3) * 16);
                             dequantRow[c] = q * scaleScratch[c];
                         }
 

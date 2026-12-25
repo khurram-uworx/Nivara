@@ -517,7 +517,9 @@ Measures CPU INT8/INT4 block-32 prefill matmul throughput after #2039/#2041 (fla
 
 ```bash
 dotnet run -c Release --project tests/Nivara.SimdProbe -- int8-int4-prefill --correctness   # bitwise correctness gate only (fast)
-dotnet run -c Release --project tests/Nivara.SimdProbe -- int8-int4-prefill                 # correctness + benchmark (human-run)
+dotnet run -c Release --project tests/Nivara.SimdProbe -- int8-int4-prefill --quick         # quick benchmark (fewer rounds/iters, 2 shapes)
+dotnet run -c Release --project tests/Nivara.SimdProbe -- int8-int4-prefill --quick --max-shapes 7  # quick pass over all shapes
+dotnet run -c Release --project tests/Nivara.SimdProbe -- int8-int4-prefill                 # full benchmark (human-run)
 ```
 
 Candidates (both INT8 and INT4, prefill `aRows > 1`):
