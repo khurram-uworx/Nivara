@@ -45,7 +45,8 @@ internal static class DocsCoveragePins
     /// 817 + 9 (SILK-PARITY.md + SILK-PARITY-EVIDENCE.md training parity contract/manifest doc refs, #1863).
     /// 826 + 1 (docs/research/CLBLAST.md added by PR 2019; pin reconciled to scanned scope).
     /// 827 + 2 (AGENTS.md ADR-013 index path and the docs/BLAS.md reference inside ADR-013, #2020).
+    /// 829 + 1 (RELEASING.md Step 10 backticks CHANGELOG.md, d0b6d925).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 829;
+    internal const int ExpectedDocumentReferenceCount = 830;
 }
 
