@@ -1,0 +1,242 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="b2d7fe9f-42ba-4e96-99d8-fdf911686f1f" name="khurram@THINKPAD 2026-12-19 16:59:41" runUser="THINKPAD\khurram" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-19T16:59:41.1999076+05:00" queuing="2026-12-19T16:59:41.1999078+05:00" start="2026-12-19T16:59:37.6701336+05:00" finish="2026-12-19T16:59:50.3864772+05:00" />
+  <TestSettings name="default" id="82ba05ab-a8b4-45f4-b654-5995f13ffb24">
+    <Deployment runDeploymentRoot="khurram_THINKPAD_2026-12-19_16_59_41" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="d2096841-27ea-4040-9001-f0916fd1fb9c" testId="f2f9a2df-c298-c1cd-b6d7-1a58c08a23d6" testName="MobileNetV2_RealCheckpoint_Fp16Silk_LogitsParity" computerName="THINKPAD" duration="00:00:01.0025540" startTime="2026-12-19T16:59:44.1426589+05:00" endTime="2026-12-19T16:59:45.1452095+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d2096841-27ea-4040-9001-f0916fd1fb9c">
+      <Output>
+        <StdOut>mobilenet_v2 fp16: checkpoint_sha256=94f61c6902b411e6b730cfe2443c8b2d983a2d50d289c4bd7083e0583ccdfe76&#xD;
+mobilenet_v2 fp16: maxAbs=3.375E-002 maxRel=2.607E-002 tol=5.000E-002 cpuArgmax=609 silkArgmax=609</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="65fb5907-3ade-428a-98dc-8b4789803ae8" testId="9bd8b42c-59ed-a5a6-e809-bc221a7f145e" testName="AdaptiveAvgPool2d_1x1_Small_MatchesPyTorch" computerName="THINKPAD" duration="00:00:00.1430870" startTime="2026-12-19T16:59:48.5422877+05:00" endTime="2026-12-19T16:59:48.6853726+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="65fb5907-3ade-428a-98dc-8b4789803ae8" />
+    <UnitTestResult executionId="2b2211db-7c5e-44ce-ac6a-e2684bef94e9" testId="c3eafb08-0692-1e83-d8ef-59f6631d2c89" testName="MobileNetV2_RealCheckpoint_CpuVsSilk_LogitsParity" computerName="THINKPAD" duration="00:00:00.9980300" startTime="2026-12-19T16:59:42.5093170+05:00" endTime="2026-12-19T16:59:43.5073467+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="2b2211db-7c5e-44ce-ac6a-e2684bef94e9">
+      <Output>
+        <StdOut>mobilenet_v2: checkpoint_sha256=94f61c6902b411e6b730cfe2443c8b2d983a2d50d289c4bd7083e0583ccdfe76&#xD;
+mobilenet_v2: maxAbs=2.933E-005 maxRel=1.582E-005 tol=2.000E-004 cpuArgmax=609 silkArgmax=609</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="7b92e90a-9c2e-4c41-920f-284e0447b867" testId="f04812b8-89f1-c138-560c-aa80f7782b9d" testName="BatchNorm2d_Eval_16ch_MatchesPyTorch" computerName="THINKPAD" duration="00:00:00.1144350" startTime="2026-12-19T16:59:48.6854867+05:00" endTime="2026-12-19T16:59:48.7999212+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="7b92e90a-9c2e-4c41-920f-284e0447b867" />
+    <UnitTestResult executionId="488a45de-8cb2-4b66-a254-f1f47102b799" testId="93aa5e96-dce7-73e2-3085-9bbe7e9e0e10" testName="BatchNorm2d_Eval_Batch4_MatchesPyTorch" computerName="THINKPAD" duration="00:00:00.1034270" startTime="2026-12-19T16:59:48.9058543+05:00" endTime="2026-12-19T16:59:49.0092797+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="488a45de-8cb2-4b66-a254-f1f47102b799" />
+    <UnitTestResult executionId="232baa0b-c2c1-4adc-a9d8-ba7c548be536" testId="a02cedb2-5a49-c291-85a1-d599b34f9cc6" testName="ResNet18_RealCheckpoint_CpuVsTorch_LogitsParity" computerName="THINKPAD" duration="00:00:00.3565530" startTime="2026-12-19T16:59:46.9360366+05:00" endTime="2026-12-19T16:59:47.2925891+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="232baa0b-c2c1-4adc-a9d8-ba7c548be536">
+      <Output>
+        <StdOut>resnet18 cpu↔torch: torchCompare maxAbs=3.323E-006 maxRel=3.078E-006 tol=2.000E-004 torchArgmax=107 actualArgmax=107</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="0dda41ab-8e7e-4f8d-adef-faa196a0f73d" testId="0cde5e45-4538-aad7-8fcc-aa1ee152f9f6" testName="BatchNorm2d_Eval_3ch_MatchesPyTorch" computerName="THINKPAD" duration="00:00:00.1052630" startTime="2026-12-19T16:59:48.8000190+05:00" endTime="2026-12-19T16:59:48.9052796+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="0dda41ab-8e7e-4f8d-adef-faa196a0f73d" />
+    <UnitTestResult executionId="73697e07-6e1b-4988-9c24-0fda09563949" testId="db755cc6-b5be-4ba0-4d51-c14addad8172" testName="ReLU6_4D_MatchesPyTorch" computerName="THINKPAD" duration="00:00:00.1013860" startTime="2026-12-19T16:59:50.1294774+05:00" endTime="2026-12-19T16:59:50.2308631+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="73697e07-6e1b-4988-9c24-0fda09563949" />
+    <UnitTestResult executionId="6c33cb66-21ad-4f80-9757-b40695bbefda" testId="a26f3bb2-f01b-e3bb-707b-e41079d4dc5c" testName="Conv2d_1x1Stride1Pad0_MatchesPyTorch" computerName="THINKPAD" duration="00:00:00.0996120" startTime="2026-12-19T16:59:49.0093648+05:00" endTime="2026-12-19T16:59:49.1089752+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6c33cb66-21ad-4f80-9757-b40695bbefda" />
+    <UnitTestResult executionId="7546eda7-80a4-4ee7-8c0b-3befe1a51c36" testId="720feaf4-924a-3200-02d8-81e1f8992cf4" testName="MobileNetV2_RealCheckpoint_SilkEndToEnd_LoadsAndProducesDeterministicLogits" computerName="THINKPAD" duration="00:00:00.8661300" startTime="2026-12-19T16:59:39.0584874+05:00" endTime="2026-12-19T16:59:39.9244821+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="7546eda7-80a4-4ee7-8c0b-3befe1a51c36">
+      <Output>
+        <StdOut>mobilenet_v2 Silk end-to-end: classes=1001, argmax=609, logit=8.41620445</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="77a132f0-ada2-47d8-bd76-be2fbcf169b6" testId="24a72f02-0b9c-e085-4ef2-e91b50a12abf" testName="MobileNetV2_RealCheckpoint_Bf16Silk_LogitsParity" computerName="THINKPAD" duration="00:00:02.1354500" startTime="2026-12-19T16:59:40.3735782+05:00" endTime="2026-12-19T16:59:42.5090264+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="77a132f0-ada2-47d8-bd76-be2fbcf169b6">
+      <Output>
+        <StdOut>mobilenet_v2 bf16: checkpoint_sha256=94f61c6902b411e6b730cfe2443c8b2d983a2d50d289c4bd7083e0583ccdfe76&#xD;
+mobilenet_v2 bf16: maxAbs=4.217E-001 maxRel=2.472E-001 tol=5.000E-001 cpuArgmax=609 silkArgmax=609</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="eeeecf39-a6ee-42e3-9e48-6fb701aaaed3" testId="8024240c-68c9-3462-852e-41814b42ee48" testName="ResNet18_RealCheckpoint_Fp16Silk_LogitsParity" computerName="THINKPAD" duration="00:00:00.6801110" startTime="2026-12-19T16:59:47.2926493+05:00" endTime="2026-12-19T16:59:47.9727579+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="eeeecf39-a6ee-42e3-9e48-6fb701aaaed3">
+      <Output>
+        <StdOut>resnet18 fp16: checkpoint_sha256=1cf00ee468998c23d084361b02cffadabacb5074105564c596b8079f77ecb126&#xD;
+resnet18 fp16: maxAbs=1.395E-002 maxRel=7.063E-003 tol=5.000E-002 cpuArgmax=107 silkArgmax=107</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="8211f606-20bf-402e-9899-ca061b9bfd44" testId="045a2793-d7cc-63d8-ebe8-2a4af2bd4863" testName="MobileNetV2_RealCheckpoint_SilkVsTorch_LogitsParity" computerName="THINKPAD" duration="00:00:00.3656209" startTime="2026-12-19T16:59:45.1453210+05:00" endTime="2026-12-19T16:59:45.5109400+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="8211f606-20bf-402e-9899-ca061b9bfd44">
+      <Output>
+        <StdOut>mobilenet_v2 silk↔torch: torchCompare maxAbs=2.742E-005 maxRel=1.557E-005 tol=2.000E-004 torchArgmax=609 actualArgmax=609</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="886e4138-5962-40e5-87d7-616a93b55f69" testId="081a3702-5069-203d-7fb0-7bb0e5a2ebc8" testName="ResNet18_RealCheckpoint_Bf16Silk_LogitsParity" computerName="THINKPAD" duration="00:00:00.7536810" startTime="2026-12-19T16:59:45.5110399+05:00" endTime="2026-12-19T16:59:46.2647186+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="886e4138-5962-40e5-87d7-616a93b55f69">
+      <Output>
+        <StdOut>resnet18 bf16: checkpoint_sha256=1cf00ee468998c23d084361b02cffadabacb5074105564c596b8079f77ecb126&#xD;
+resnet18 bf16: maxAbs=1.303E-001 maxRel=7.824E-002 tol=5.000E-001 cpuArgmax=107 silkArgmax=107</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="c14892a1-c3d1-4554-8a60-29c9daa8d7c4" testId="79b086e2-9ffe-bbd6-cd29-38ae3c54b974" testName="ResNet18_RealCheckpoint_SilkVsTorch_LogitsParity" computerName="THINKPAD" duration="00:00:00.4274690" startTime="2026-12-19T16:59:47.9728421+05:00" endTime="2026-12-19T16:59:48.4003094+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="c14892a1-c3d1-4554-8a60-29c9daa8d7c4">
+      <Output>
+        <StdOut>resnet18 silk↔torch: torchCompare maxAbs=5.245E-006 maxRel=2.407E-006 tol=2.000E-004 torchArgmax=107 actualArgmax=107</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="f8af7c9d-de16-4060-b505-3a86c5ae0857" testId="cff90c15-56e3-e571-a057-e61c9067756b" testName="ReLU_1D_MatchesPyTorch" computerName="THINKPAD" duration="00:00:00.0986030" startTime="2026-12-19T16:59:49.8057537+05:00" endTime="2026-12-19T16:59:49.9043557+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="f8af7c9d-de16-4060-b505-3a86c5ae0857" />
+    <UnitTestResult executionId="1a60263c-ce96-4e78-87f6-54d18044d623" testId="caff3083-1b42-41d9-cc5f-274c662e67be" testName="ReLU_4D_MatchesPyTorch" computerName="THINKPAD" duration="00:00:00.1002780" startTime="2026-12-19T16:59:49.9044207+05:00" endTime="2026-12-19T16:59:50.0046980+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="1a60263c-ce96-4e78-87f6-54d18044d623" />
+    <UnitTestResult executionId="1ffd22e0-e9d7-4d23-b723-5a43f9def5c5" testId="d281bcc3-a909-f791-e130-a186aa890269" testName="MaxPool2d_3x3Stride2Pad1_MatchesPyTorch" computerName="THINKPAD" duration="00:00:00.1106350" startTime="2026-12-19T16:59:49.6950151+05:00" endTime="2026-12-19T16:59:49.8056488+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="1ffd22e0-e9d7-4d23-b723-5a43f9def5c5" />
+    <UnitTestResult executionId="e0d31304-ea81-412c-93c3-63530b69794a" testId="9070c83e-f481-c6f8-89ad-cad3ae27ea83" testName="Conv2d_3x3Stride1Pad1_MatchesPyTorch" computerName="THINKPAD" duration="00:00:00.1128810" startTime="2026-12-19T16:59:49.1090432+05:00" endTime="2026-12-19T16:59:49.2219224+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e0d31304-ea81-412c-93c3-63530b69794a" />
+    <UnitTestResult executionId="32247ccc-bc87-4614-b62b-ca3441f2916e" testId="c7fc76aa-7d67-2767-7ef4-f12401dac39d" testName="ResNet18_RealCheckpoint_SilkEndToEnd_LoadsAndProducesDeterministicLogits" computerName="THINKPAD" duration="00:00:00.4427760" startTime="2026-12-19T16:59:39.9272964+05:00" endTime="2026-12-19T16:59:40.3700699+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="32247ccc-bc87-4614-b62b-ca3441f2916e">
+      <Output>
+        <StdOut>resnet18 Silk end-to-end: classes=1000, argmax=807, logit=10.3021212</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="95ff4fe6-68be-419f-b204-07be6fb60e7b" testId="c9c0baed-9531-476f-4138-b6479751b0a8" testName="AdaptiveAvgPool2d_1x1_Large_MatchesPyTorch" computerName="THINKPAD" duration="00:00:00.1411150" startTime="2026-12-19T16:59:48.4008982+05:00" endTime="2026-12-19T16:59:48.5420116+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="95ff4fe6-68be-419f-b204-07be6fb60e7b" />
+    <UnitTestResult executionId="736077d4-9036-410d-b433-0d2dc7791dca" testId="f60a4938-987a-e46f-05f5-5d4ae1c04b6c" testName="Conv2d_Stride2_MatchesPyTorch" computerName="THINKPAD" duration="00:00:00.1212600" startTime="2026-12-19T16:59:49.3331434+05:00" endTime="2026-12-19T16:59:49.4544019+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="736077d4-9036-410d-b433-0d2dc7791dca" />
+    <UnitTestResult executionId="406f0902-047c-4b8c-8af6-ed42f424004c" testId="09ef4928-a007-94e9-8440-ab62db35e085" testName="Conv2d_Depthwise_MatchesPyTorch" computerName="THINKPAD" duration="00:00:00.1102160" startTime="2026-12-19T16:59:49.2228441+05:00" endTime="2026-12-19T16:59:49.3330594+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="406f0902-047c-4b8c-8af6-ed42f424004c" />
+    <UnitTestResult executionId="21a416f8-1ccd-4b89-b9e4-59500f95467d" testId="f1a8a5d3-d8ab-93ac-9868-88e51b7b3891" testName="MaxPool2d_2x2Stride2Pad0_MatchesPyTorch" computerName="THINKPAD" duration="00:00:00.1131750" startTime="2026-12-19T16:59:49.5817597+05:00" endTime="2026-12-19T16:59:49.6949346+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="21a416f8-1ccd-4b89-b9e4-59500f95467d" />
+    <UnitTestResult executionId="853e2d61-f40f-4bbb-8856-3eb89d68a04a" testId="4cff39b4-6fae-ed9c-c5ef-132a504c5ca3" testName="ReLU6_1D_MatchesPyTorch" computerName="THINKPAD" duration="00:00:00.1242830" startTime="2026-12-19T16:59:50.0047651+05:00" endTime="2026-12-19T16:59:50.1290462+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="853e2d61-f40f-4bbb-8856-3eb89d68a04a" />
+    <UnitTestResult executionId="feac9997-147f-43d5-a0b8-42b8ff4d63d3" testId="36011672-df9c-e3f9-019e-cfabafb22d08" testName="ResNet18_RealCheckpoint_CpuVsSilk_LogitsParity" computerName="THINKPAD" duration="00:00:00.6710690" startTime="2026-12-19T16:59:46.2648143+05:00" endTime="2026-12-19T16:59:46.9358800+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="feac9997-147f-43d5-a0b8-42b8ff4d63d3">
+      <Output>
+        <StdOut>resnet18: checkpoint_sha256=1cf00ee468998c23d084361b02cffadabacb5074105564c596b8079f77ecb126&#xD;
+resnet18: maxAbs=6.199E-006 maxRel=3.385E-006 tol=2.000E-004 cpuArgmax=107 silkArgmax=107</StdOut>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="8bda586a-7c1b-4bd0-bdb5-35e4bab42c0a" testId="72446804-3e75-7fbf-7303-8e5fbacb17a8" testName="Conv2d_WithBias_MatchesPyTorch" computerName="THINKPAD" duration="00:00:00.1209910" startTime="2026-12-19T16:59:49.4546892+05:00" endTime="2026-12-19T16:59:49.5756786+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="8bda586a-7c1b-4bd0-bdb5-35e4bab42c0a" />
+    <UnitTestResult executionId="13c14e73-6b2a-4b16-ae10-f6d3bd0d95da" testId="b4b8b7a0-a10f-b537-d537-6d9667b9c36f" testName="MobileNetV2_RealCheckpoint_CpuVsTorch_LogitsParity" computerName="THINKPAD" duration="00:00:00.6351250" startTime="2026-12-19T16:59:43.5074496+05:00" endTime="2026-12-19T16:59:44.1425723+05:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="13c14e73-6b2a-4b16-ae10-f6d3bd0d95da">
+      <Output>
+        <StdOut>mobilenet_v2 cpu↔torch: torchCompare maxAbs=2.408E-005 maxRel=1.453E-005 tol=2.000E-004 torchArgmax=609 actualArgmax=609</StdOut>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Conv2d_3x3Stride1Pad1_MatchesPyTorch" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="9070c83e-f481-c6f8-89ad-cad3ae27ea83">
+      <Execution id="e0d31304-ea81-412c-93c3-63530b69794a" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionTorchParityTests" name="Conv2d_3x3Stride1Pad1_MatchesPyTorch" />
+    </UnitTest>
+    <UnitTest name="Conv2d_WithBias_MatchesPyTorch" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="72446804-3e75-7fbf-7303-8e5fbacb17a8">
+      <Execution id="8bda586a-7c1b-4bd0-bdb5-35e4bab42c0a" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionTorchParityTests" name="Conv2d_WithBias_MatchesPyTorch" />
+    </UnitTest>
+    <UnitTest name="MobileNetV2_RealCheckpoint_Bf16Silk_LogitsParity" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="24a72f02-0b9c-e085-4ef2-e91b50a12abf">
+      <Execution id="77a132f0-ada2-47d8-bd76-be2fbcf169b6" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionRealCheckpointParityTests" name="MobileNetV2_RealCheckpoint_Bf16Silk_LogitsParity" />
+    </UnitTest>
+    <UnitTest name="ResNet18_RealCheckpoint_CpuVsSilk_LogitsParity" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="36011672-df9c-e3f9-019e-cfabafb22d08">
+      <Execution id="feac9997-147f-43d5-a0b8-42b8ff4d63d3" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionRealCheckpointParityTests" name="ResNet18_RealCheckpoint_CpuVsSilk_LogitsParity" />
+    </UnitTest>
+    <UnitTest name="AdaptiveAvgPool2d_1x1_Small_MatchesPyTorch" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="9bd8b42c-59ed-a5a6-e809-bc221a7f145e">
+      <Execution id="65fb5907-3ade-428a-98dc-8b4789803ae8" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionTorchParityTests" name="AdaptiveAvgPool2d_1x1_Small_MatchesPyTorch" />
+    </UnitTest>
+    <UnitTest name="MobileNetV2_RealCheckpoint_SilkEndToEnd_LoadsAndProducesDeterministicLogits" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="720feaf4-924a-3200-02d8-81e1f8992cf4">
+      <Execution id="7546eda7-80a4-4ee7-8c0b-3befe1a51c36" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionRealCheckpointEndToEndTests" name="MobileNetV2_RealCheckpoint_SilkEndToEnd_LoadsAndProducesDeterministicLogits" />
+    </UnitTest>
+    <UnitTest name="ReLU_4D_MatchesPyTorch" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="caff3083-1b42-41d9-cc5f-274c662e67be">
+      <Execution id="1a60263c-ce96-4e78-87f6-54d18044d623" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionTorchParityTests" name="ReLU_4D_MatchesPyTorch" />
+    </UnitTest>
+    <UnitTest name="ResNet18_RealCheckpoint_Fp16Silk_LogitsParity" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="8024240c-68c9-3462-852e-41814b42ee48">
+      <Execution id="eeeecf39-a6ee-42e3-9e48-6fb701aaaed3" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionRealCheckpointParityTests" name="ResNet18_RealCheckpoint_Fp16Silk_LogitsParity" />
+    </UnitTest>
+    <UnitTest name="ReLU_1D_MatchesPyTorch" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="cff90c15-56e3-e571-a057-e61c9067756b">
+      <Execution id="f8af7c9d-de16-4060-b505-3a86c5ae0857" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionTorchParityTests" name="ReLU_1D_MatchesPyTorch" />
+    </UnitTest>
+    <UnitTest name="MobileNetV2_RealCheckpoint_SilkVsTorch_LogitsParity" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="045a2793-d7cc-63d8-ebe8-2a4af2bd4863">
+      <Execution id="8211f606-20bf-402e-9899-ca061b9bfd44" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionRealCheckpointParityTests" name="MobileNetV2_RealCheckpoint_SilkVsTorch_LogitsParity" />
+    </UnitTest>
+    <UnitTest name="ResNet18_RealCheckpoint_Bf16Silk_LogitsParity" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="081a3702-5069-203d-7fb0-7bb0e5a2ebc8">
+      <Execution id="886e4138-5962-40e5-87d7-616a93b55f69" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionRealCheckpointParityTests" name="ResNet18_RealCheckpoint_Bf16Silk_LogitsParity" />
+    </UnitTest>
+    <UnitTest name="MaxPool2d_2x2Stride2Pad0_MatchesPyTorch" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="f1a8a5d3-d8ab-93ac-9868-88e51b7b3891">
+      <Execution id="21a416f8-1ccd-4b89-b9e4-59500f95467d" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionTorchParityTests" name="MaxPool2d_2x2Stride2Pad0_MatchesPyTorch" />
+    </UnitTest>
+    <UnitTest name="ResNet18_RealCheckpoint_SilkEndToEnd_LoadsAndProducesDeterministicLogits" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="c7fc76aa-7d67-2767-7ef4-f12401dac39d">
+      <Execution id="32247ccc-bc87-4614-b62b-ca3441f2916e" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionRealCheckpointEndToEndTests" name="ResNet18_RealCheckpoint_SilkEndToEnd_LoadsAndProducesDeterministicLogits" />
+    </UnitTest>
+    <UnitTest name="BatchNorm2d_Eval_16ch_MatchesPyTorch" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="f04812b8-89f1-c138-560c-aa80f7782b9d">
+      <Execution id="7b92e90a-9c2e-4c41-920f-284e0447b867" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionTorchParityTests" name="BatchNorm2d_Eval_16ch_MatchesPyTorch" />
+    </UnitTest>
+    <UnitTest name="ResNet18_RealCheckpoint_CpuVsTorch_LogitsParity" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="a02cedb2-5a49-c291-85a1-d599b34f9cc6">
+      <Execution id="232baa0b-c2c1-4adc-a9d8-ba7c548be536" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionRealCheckpointParityTests" name="ResNet18_RealCheckpoint_CpuVsTorch_LogitsParity" />
+    </UnitTest>
+    <UnitTest name="ResNet18_RealCheckpoint_SilkVsTorch_LogitsParity" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="79b086e2-9ffe-bbd6-cd29-38ae3c54b974">
+      <Execution id="c14892a1-c3d1-4554-8a60-29c9daa8d7c4" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionRealCheckpointParityTests" name="ResNet18_RealCheckpoint_SilkVsTorch_LogitsParity" />
+    </UnitTest>
+    <UnitTest name="MobileNetV2_RealCheckpoint_CpuVsSilk_LogitsParity" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="c3eafb08-0692-1e83-d8ef-59f6631d2c89">
+      <Execution id="2b2211db-7c5e-44ce-ac6a-e2684bef94e9" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionRealCheckpointParityTests" name="MobileNetV2_RealCheckpoint_CpuVsSilk_LogitsParity" />
+    </UnitTest>
+    <UnitTest name="MaxPool2d_3x3Stride2Pad1_MatchesPyTorch" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="d281bcc3-a909-f791-e130-a186aa890269">
+      <Execution id="1ffd22e0-e9d7-4d23-b723-5a43f9def5c5" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionTorchParityTests" name="MaxPool2d_3x3Stride2Pad1_MatchesPyTorch" />
+    </UnitTest>
+    <UnitTest name="BatchNorm2d_Eval_Batch4_MatchesPyTorch" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="93aa5e96-dce7-73e2-3085-9bbe7e9e0e10">
+      <Execution id="488a45de-8cb2-4b66-a254-f1f47102b799" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionTorchParityTests" name="BatchNorm2d_Eval_Batch4_MatchesPyTorch" />
+    </UnitTest>
+    <UnitTest name="BatchNorm2d_Eval_3ch_MatchesPyTorch" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="0cde5e45-4538-aad7-8fcc-aa1ee152f9f6">
+      <Execution id="0dda41ab-8e7e-4f8d-adef-faa196a0f73d" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionTorchParityTests" name="BatchNorm2d_Eval_3ch_MatchesPyTorch" />
+    </UnitTest>
+    <UnitTest name="Conv2d_1x1Stride1Pad0_MatchesPyTorch" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="a26f3bb2-f01b-e3bb-707b-e41079d4dc5c">
+      <Execution id="6c33cb66-21ad-4f80-9757-b40695bbefda" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionTorchParityTests" name="Conv2d_1x1Stride1Pad0_MatchesPyTorch" />
+    </UnitTest>
+    <UnitTest name="ReLU6_4D_MatchesPyTorch" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="db755cc6-b5be-4ba0-4d51-c14addad8172">
+      <Execution id="73697e07-6e1b-4988-9c24-0fda09563949" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionTorchParityTests" name="ReLU6_4D_MatchesPyTorch" />
+    </UnitTest>
+    <UnitTest name="Conv2d_Stride2_MatchesPyTorch" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="f60a4938-987a-e46f-05f5-5d4ae1c04b6c">
+      <Execution id="736077d4-9036-410d-b433-0d2dc7791dca" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionTorchParityTests" name="Conv2d_Stride2_MatchesPyTorch" />
+    </UnitTest>
+    <UnitTest name="ReLU6_1D_MatchesPyTorch" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="4cff39b4-6fae-ed9c-c5ef-132a504c5ca3">
+      <Execution id="853e2d61-f40f-4bbb-8856-3eb89d68a04a" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionTorchParityTests" name="ReLU6_1D_MatchesPyTorch" />
+    </UnitTest>
+    <UnitTest name="Conv2d_Depthwise_MatchesPyTorch" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="09ef4928-a007-94e9-8440-ab62db35e085">
+      <Execution id="406f0902-047c-4b8c-8af6-ed42f424004c" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionTorchParityTests" name="Conv2d_Depthwise_MatchesPyTorch" />
+    </UnitTest>
+    <UnitTest name="AdaptiveAvgPool2d_1x1_Large_MatchesPyTorch" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="c9c0baed-9531-476f-4138-b6479751b0a8">
+      <Execution id="95ff4fe6-68be-419f-b204-07be6fb60e7b" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionTorchParityTests" name="AdaptiveAvgPool2d_1x1_Large_MatchesPyTorch" />
+    </UnitTest>
+    <UnitTest name="MobileNetV2_RealCheckpoint_CpuVsTorch_LogitsParity" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="b4b8b7a0-a10f-b537-d537-6d9667b9c36f">
+      <Execution id="13c14e73-6b2a-4b16-ae10-f6d3bd0d95da" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionRealCheckpointParityTests" name="MobileNetV2_RealCheckpoint_CpuVsTorch_LogitsParity" />
+    </UnitTest>
+    <UnitTest name="MobileNetV2_RealCheckpoint_Fp16Silk_LogitsParity" storage="e:\khurram-uworx\nivara\tests\nivara.tests\bin\release\net11.0\nivara.tests.dll" id="f2f9a2df-c298-c1cd-b6d7-1a58c08a23d6">
+      <Execution id="d2096841-27ea-4040-9001-f0916fd1fb9c" />
+      <TestMethod codeBase="E:\khurram-uworx\Nivara\tests\Nivara.Tests\bin\Release\net11.0\Nivara.Tests.dll" adapterTypeName="executor://nunit3testexecutor/" className="Nivara.Tests.Gpu.SilkVisionRealCheckpointParityTests" name="MobileNetV2_RealCheckpoint_Fp16Silk_LogitsParity" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="f2f9a2df-c298-c1cd-b6d7-1a58c08a23d6" executionId="d2096841-27ea-4040-9001-f0916fd1fb9c" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="9bd8b42c-59ed-a5a6-e809-bc221a7f145e" executionId="65fb5907-3ade-428a-98dc-8b4789803ae8" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c3eafb08-0692-1e83-d8ef-59f6631d2c89" executionId="2b2211db-7c5e-44ce-ac6a-e2684bef94e9" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f04812b8-89f1-c138-560c-aa80f7782b9d" executionId="7b92e90a-9c2e-4c41-920f-284e0447b867" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="93aa5e96-dce7-73e2-3085-9bbe7e9e0e10" executionId="488a45de-8cb2-4b66-a254-f1f47102b799" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="a02cedb2-5a49-c291-85a1-d599b34f9cc6" executionId="232baa0b-c2c1-4adc-a9d8-ba7c548be536" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="0cde5e45-4538-aad7-8fcc-aa1ee152f9f6" executionId="0dda41ab-8e7e-4f8d-adef-faa196a0f73d" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="db755cc6-b5be-4ba0-4d51-c14addad8172" executionId="73697e07-6e1b-4988-9c24-0fda09563949" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="a26f3bb2-f01b-e3bb-707b-e41079d4dc5c" executionId="6c33cb66-21ad-4f80-9757-b40695bbefda" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="720feaf4-924a-3200-02d8-81e1f8992cf4" executionId="7546eda7-80a4-4ee7-8c0b-3befe1a51c36" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="24a72f02-0b9c-e085-4ef2-e91b50a12abf" executionId="77a132f0-ada2-47d8-bd76-be2fbcf169b6" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="8024240c-68c9-3462-852e-41814b42ee48" executionId="eeeecf39-a6ee-42e3-9e48-6fb701aaaed3" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="045a2793-d7cc-63d8-ebe8-2a4af2bd4863" executionId="8211f606-20bf-402e-9899-ca061b9bfd44" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="081a3702-5069-203d-7fb0-7bb0e5a2ebc8" executionId="886e4138-5962-40e5-87d7-616a93b55f69" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="79b086e2-9ffe-bbd6-cd29-38ae3c54b974" executionId="c14892a1-c3d1-4554-8a60-29c9daa8d7c4" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="cff90c15-56e3-e571-a057-e61c9067756b" executionId="f8af7c9d-de16-4060-b505-3a86c5ae0857" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="caff3083-1b42-41d9-cc5f-274c662e67be" executionId="1a60263c-ce96-4e78-87f6-54d18044d623" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="d281bcc3-a909-f791-e130-a186aa890269" executionId="1ffd22e0-e9d7-4d23-b723-5a43f9def5c5" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="9070c83e-f481-c6f8-89ad-cad3ae27ea83" executionId="e0d31304-ea81-412c-93c3-63530b69794a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c7fc76aa-7d67-2767-7ef4-f12401dac39d" executionId="32247ccc-bc87-4614-b62b-ca3441f2916e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c9c0baed-9531-476f-4138-b6479751b0a8" executionId="95ff4fe6-68be-419f-b204-07be6fb60e7b" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f60a4938-987a-e46f-05f5-5d4ae1c04b6c" executionId="736077d4-9036-410d-b433-0d2dc7791dca" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="09ef4928-a007-94e9-8440-ab62db35e085" executionId="406f0902-047c-4b8c-8af6-ed42f424004c" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f1a8a5d3-d8ab-93ac-9868-88e51b7b3891" executionId="21a416f8-1ccd-4b89-b9e4-59500f95467d" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="4cff39b4-6fae-ed9c-c5ef-132a504c5ca3" executionId="853e2d61-f40f-4bbb-8856-3eb89d68a04a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="36011672-df9c-e3f9-019e-cfabafb22d08" executionId="feac9997-147f-43d5-a0b8-42b8ff4d63d3" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="72446804-3e75-7fbf-7303-8e5fbacb17a8" executionId="8bda586a-7c1b-4bd0-bdb5-35e4bab42c0a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="b4b8b7a0-a10f-b537-d537-6d9667b9c36f" executionId="13c14e73-6b2a-4b16-ae10-f6d3bd0d95da" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="28" executed="28" passed="28" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+  </ResultSummary>
+</TestRun>

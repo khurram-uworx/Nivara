@@ -1,0 +1,192 @@
+{
+  "schema": "nivara.benchmark-compose/v1",
+  "target": "E:\\khurram-uworx\\Nivara\\release\\v1.5.9",
+  "target_version": "1.5.9",
+  "from": "E:\\khurram-uworx\\Nivara\\release\\vCurrent",
+  "baseline": "E:\\khurram-uworx\\Nivara\\release\\v1.5.8",
+  "created_utc": "2026-12-25T18:05:46.544765+00:00",
+  "host": "Thinkpad",
+  "required_legs": [
+    "core",
+    "incident"
+  ],
+  "allow_missing": [
+    "pytorch-refs"
+  ],
+  "require_fresh": [],
+  "from_run_summary": {},
+  "baseline_run_summary": {
+    "overall": "PASS_COMPOSED",
+    "status_marker": "PASS_COMPOSED"
+  },
+  "legs": {
+    "core": {
+      "leg": "core",
+      "required": true,
+      "artifacts": [
+        "core.txt",
+        "nivara-perf.json"
+      ],
+      "status": "CARRIED",
+      "source": "E:\\khurram-uworx\\Nivara\\release\\v1.5.8",
+      "copied_from": "E:\\khurram-uworx\\Nivara\\release\\v1.5.8",
+      "source_run_summary": {
+        "overall": "PASS_COMPOSED",
+        "status_marker": "PASS_COMPOSED"
+      },
+      "source_status_marker": "PASS_COMPOSED"
+    },
+    "incident": {
+      "leg": "incident",
+      "required": true,
+      "artifacts": [
+        "nivaraincident.txt"
+      ],
+      "status": "CARRIED",
+      "source": "E:\\khurram-uworx\\Nivara\\release\\v1.5.8",
+      "copied_from": "E:\\khurram-uworx\\Nivara\\release\\v1.5.8",
+      "source_run_summary": {
+        "overall": "PASS_COMPOSED",
+        "status_marker": "PASS_COMPOSED"
+      },
+      "source_status_marker": "PASS_COMPOSED"
+    },
+    "incident-1m-nivara": {
+      "leg": "incident-1m-nivara",
+      "required": false,
+      "artifacts": [
+        "nivaraincident-1m-nivara.txt"
+      ],
+      "status": "CARRIED",
+      "source": "E:\\khurram-uworx\\Nivara\\release\\v1.5.8",
+      "copied_from": "E:\\khurram-uworx\\Nivara\\release\\v1.5.8",
+      "source_run_summary": {
+        "overall": "PASS_COMPOSED",
+        "status_marker": "PASS_COMPOSED"
+      },
+      "source_status_marker": "PASS_COMPOSED"
+    },
+    "incident-1m-polars": {
+      "leg": "incident-1m-polars",
+      "required": false,
+      "artifacts": [
+        "nivaraincident-1m-polars.txt"
+      ],
+      "status": "CARRIED",
+      "source": "E:\\khurram-uworx\\Nivara\\release\\v1.5.8",
+      "copied_from": "E:\\khurram-uworx\\Nivara\\release\\v1.5.8",
+      "source_run_summary": {
+        "overall": "PASS_COMPOSED",
+        "status_marker": "PASS_COMPOSED"
+      },
+      "source_status_marker": "PASS_COMPOSED"
+    },
+    "inference-cpu": {
+      "leg": "inference-cpu",
+      "required": false,
+      "artifacts": [
+        "nivarainference-cpu.txt"
+      ],
+      "status": "CARRIED",
+      "source": "E:\\khurram-uworx\\Nivara\\release\\v1.5.8",
+      "copied_from": "E:\\khurram-uworx\\Nivara\\release\\v1.5.8",
+      "source_run_summary": {
+        "overall": "PASS_COMPOSED",
+        "status_marker": "PASS_COMPOSED"
+      },
+      "source_status_marker": "PASS_COMPOSED"
+    },
+    "inference-silk": {
+      "leg": "inference-silk",
+      "required": false,
+      "artifacts": [
+        "nivarainference-silk.txt"
+      ],
+      "status": "CARRIED",
+      "source": "E:\\khurram-uworx\\Nivara\\release\\v1.5.8",
+      "copied_from": "E:\\khurram-uworx\\Nivara\\release\\v1.5.8",
+      "source_run_summary": {
+        "overall": "PASS_COMPOSED",
+        "status_marker": "PASS_COMPOSED"
+      },
+      "source_status_marker": "PASS_COMPOSED"
+    },
+    "inference-blas": {
+      "leg": "inference-blas",
+      "required": false,
+      "artifacts": [
+        "nivarainference-blas.txt"
+      ],
+      "status": "CARRIED",
+      "source": "E:\\khurram-uworx\\Nivara\\release\\v1.5.8",
+      "copied_from": "E:\\khurram-uworx\\Nivara\\release\\v1.5.8",
+      "source_run_summary": {
+        "overall": "PASS_COMPOSED",
+        "status_marker": "PASS_COMPOSED"
+      },
+      "source_status_marker": "PASS_COMPOSED"
+    },
+    "pytorch-refs": {
+      "leg": "pytorch-refs",
+      "required": false,
+      "artifacts": [
+        "pytorch-minilm.txt",
+        "pytorch-distilbert.txt",
+        "pytorch-distilbert-sst.txt",
+        "pytorch-modernbert.txt",
+        "pytorch-smollm-f32.txt",
+        "pytorch-smollm-bf16.txt"
+      ],
+      "status": "WAIVED_MISSING",
+      "source": null,
+      "reason": "missing in --from and --baseline; explicitly allowed via --allow-missing",
+      "from_missing": [
+        "pytorch-minilm.txt",
+        "pytorch-distilbert.txt",
+        "pytorch-distilbert-sst.txt",
+        "pytorch-modernbert.txt",
+        "pytorch-smollm-f32.txt",
+        "pytorch-smollm-bf16.txt"
+      ],
+      "baseline_missing": [
+        "pytorch-distilbert-sst.txt"
+      ]
+    },
+    "finetuning": {
+      "leg": "finetuning",
+      "required": false,
+      "artifacts": [
+        "nivarafinetuning.txt"
+      ],
+      "status": "CARRIED",
+      "source": "E:\\khurram-uworx\\Nivara\\release\\v1.5.8",
+      "copied_from": "E:\\khurram-uworx\\Nivara\\release\\v1.5.8",
+      "source_run_summary": {
+        "overall": "PASS_COMPOSED",
+        "status_marker": "PASS_COMPOSED"
+      },
+      "source_status_marker": "PASS_COMPOSED"
+    },
+    "embeddinggemma2": {
+      "leg": "embeddinggemma2",
+      "required": false,
+      "artifacts": [
+        "nivarainference-embeddinggemma2.txt"
+      ],
+      "status": "CARRIED",
+      "source": "E:\\khurram-uworx\\Nivara\\release\\v1.5.8",
+      "copied_from": "E:\\khurram-uworx\\Nivara\\release\\v1.5.8",
+      "source_run_summary": {
+        "overall": "PASS_COMPOSED",
+        "status_marker": "PASS_COMPOSED"
+      },
+      "source_status_marker": "PASS_COMPOSED"
+    }
+  },
+  "totals": {
+    "fresh": 0,
+    "carried": 9,
+    "missing": 0,
+    "waived_missing": 1
+  }
+}

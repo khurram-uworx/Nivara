@@ -1,0 +1,22 @@
+Scenario: A - Database degradation
+Dataset: ./samples/data/incident-lab
+Silk acceleration (--silk): explicit opt-in, fail-loud (no CPU fallback). Policy=force minPeriods=default.
+  Silk-backed: Degradation Ordering (RollingMean), Saturation Ordering (RollingMax, per-service composition), Grouped Aggregation (GroupedHashReduce), Grouped MultiStat (GroupedMultiStatReduce).
+  CPU-only (no Silk kernel / N/A): Deployment Correlation, Regional Partitioning, Typed LINQ Grouped Aggregation.
+  Library knobs also available (not a named Incident scenario): SilkAnalytics.RollingMin.
+
+=== Benchmark: Nivara (1 iterations, median) ===
+
+  Degradation Ordering (Silk RollingMean):
+    Rows: 6,666,665 returned
+    GC peak: 5339.36 MB
+    Median: 24488.1 ms  (6,666,665 rows)
+
+  Deployment Correlation   27903.5 ms  (6,666,665 rows)
+  Saturation Ordering (Silk RollingMax)   284.7 ms  (8 rows)
+  Regional Partitioning    31162.1 ms  (10 rows)
+  Grouped Agg (Silk)       15665.5 ms  (8 rows)
+  Grouped MultiStat (Silk) 14501.2 ms  (8 rows)
+  Typed LINQ Grouped Agg   29535.1 ms  (8 rows)
+  Silk decision (Grouped Agg): offloaded=True reason=forced (--gpu-force) cpu=40.2ms silk=134.2ms transfer=79999980 bytes
+  Silk N/A (no kernel): Deployment Correlation, Regional Partitioning, Typed LINQ Grouped Aggregation.
