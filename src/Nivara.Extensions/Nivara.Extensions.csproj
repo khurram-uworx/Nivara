@@ -8,7 +8,7 @@
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>1.5.8</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>1.5.9</PackageValidationBaselineVersion>
     <PackageId>Nivara.Extensions</PackageId>
     <Description>I/O adapters, Parquet, Apache Arrow, ML.NET, the BERT-family model layer, and the Silk OpenCL GPU backend for Nivara</Description>
     <PackageReleaseNotes>v1.5.9: BLAS choice API break (UseBlas, EnterBlas, and BlasOptions removed; UseOpenBlas and UseClBlast return a session or null). INT4/INT8 Silk prefill and classifier INT8 runtime. SpaceOps k-NN and leave-one-out results are records, and PopulationShiftResult.Test is Semantics. LoRA merged-export provenance verify, Silk-native LoRA merge, and VDM calibration diagnostics. See CHANGELOG.md.</PackageReleaseNotes>
