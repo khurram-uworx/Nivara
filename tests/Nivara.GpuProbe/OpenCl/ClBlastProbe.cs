@@ -1,6 +1,7 @@
 using Nivara.AutoDiff.Operations;
 using Nivara.Extensions.Blas;
 using System.Diagnostics;
+using System.Numerics.Tensors;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -68,6 +69,9 @@ internal static class ClBlastProbe
     {
         Console.WriteLine("=== CLBlast probe (raw OpenCL P/Invoke + raw CLBlast P/Invoke) ===");
         Console.WriteLine("  goal: same operation level as OpenBLAS support (S/D GEMM + S/D GEMV), but device-buffer (cl_mem) API");
+        Console.WriteLine("  discovery: lib/clblast.dll relative to the executable, then the working directory, then beside the executable.");
+        Console.WriteLine("  contract: missing DLL or no OpenCL GPU exits 2 (UNAVAILABLE), not a numeric FAIL.");
+        Console.WriteLine("  fp64: CLBlastNoDoublePrecision (-2044) is SKIP, not FAIL. A pass on this device does not mean every device has fp64.");
         Console.WriteLine();
 
         if (!TryResolveClBlast(out string clblastPath, out string resolveDetail))
@@ -101,6 +105,7 @@ internal static class ClBlastProbe
             RunCase("dgemm", () => RunDgemm(context, queue, rounds), ref failures, ref skipped);
             RunCase("sgemv", () => RunSgemv(context, queue, rounds), ref failures, ref skipped);
             RunCase("dgemv", () => RunDgemv(context, queue, rounds), ref failures, ref skipped);
+            MeasureInProcessCache(context, queue);
 
             Console.WriteLine();
             Console.WriteLine("  --- Nivara-shaped GEMM/GEMV (OpenBLAS call convention) ---");
@@ -153,6 +158,48 @@ internal static class ClBlastProbe
 
     readonly record struct HostResult(double ColdUs, double SteadyUs, double MaxAbs);
 
+    static void MeasureInProcessCache(nint context, nint queue)
+    {
+        const int m = 64;
+        const int k = 128;
+        const int n = 96;
+        float[] a = MakeFloatData(m * k, 0.01f, 0.0001f);
+        float[] b = MakeFloatData(k * n, 0.02f, -0.00005f);
+        double warm = TimeOneSgemm(context, queue, a, b, m, k, n);
+        CheckCl(CLBlastClearCache(), "CLBlastClearCache");
+        double after = TimeOneSgemm(context, queue, a, b, m, k, n);
+        Console.WriteLine($"  cache: CLBlastClearCache is in-process compiled kernels only. warm sgemm {warm:F0} us; next call {after:F0} us.");
+        Console.WriteLine("  cache: the OpenCL driver disk cache is not cleared. CLBlastFillCache is not called; the 1.7.0 header says it pre-initializes every kernel.");
+        Console.WriteLine("  cache: the 1.7.0 C API has no cache path. CLBlastCache does not exist.");
+    }
+
+    static double TimeOneSgemm(nint context, nint queue, float[] a, float[] b, int m, int k, int n)
+    {
+        nint aBuf = 0, bBuf = 0, cBuf = 0;
+        try
+        {
+            aBuf = CreateBuffer(context, CL_MEM_READ_ONLY | CL_MEM_COPY_HOST_PTR, a);
+            bBuf = CreateBuffer(context, CL_MEM_READ_ONLY | CL_MEM_COPY_HOST_PTR, b);
+            cBuf = CreateBuffer(context, CL_MEM_READ_WRITE, (nuint)(m * n * sizeof(float)));
+            var sw = Stopwatch.StartNew();
+            int status = CLBlastSgemm(CLBlastLayoutRowMajor, CLBlastTransposeNo, CLBlastTransposeNo,
+                (nuint)m, (nuint)n, (nuint)k,
+                1.0f, aBuf, 0, (nuint)k,
+                bBuf, 0, (nuint)n,
+                0.0f, cBuf, 0, (nuint)n,
+                ref queue, 0);
+            CheckCl(status, "CLBlastSgemm (cache)");
+            Finish(queue);
+            return sw.Elapsed.TotalMicroseconds;
+        }
+        finally
+        {
+            ReleaseMem(aBuf);
+            ReleaseMem(bBuf);
+            ReleaseMem(cBuf);
+        }
+    }
+
     static void RunNivaraShapes(nint context, nint queue, int rounds, ref int failures, ref int skipped)
     {
         using IDisposable? scope = NivaraBlas.EnterBlas(threadCount: 1, openBlasThreads: 1);
@@ -181,18 +228,14 @@ internal static class ClBlastProbe
         Console.WriteLine($"  [sgemm {name} transposed-B] m={m} k={k} n={n}");
         float[] a = MakeFloatData(m * k, 0.01f, 0.0001f);
         float[] b = MakeFloatData(n * k, 0.02f, -0.00005f);
-        bool verify = (long)m * k * n <= NivaraFullVerifyMacs;
-        float[] expected = Array.Empty<float>();
-        if (verify)
-        {
-            expected = new float[m * n];
-            GemmRef(a, b, expected, m, k, n, bTransposed: true);
-        }
+        float[] expected = new float[m * n];
+        FillExpectedGemm(a, b, expected, m, k, n);
+        bool discriminate = (long)m * k * n <= NivaraFullVerifyMacs;
 
         HostResult? host = null;
         if (openBlas)
         {
-            host = TimeOpenBlasGemm(a, b, expected, m, k, n, rounds, verify);
+            host = TimeOpenBlasGemm(a, b, expected, m, k, n, rounds);
             bool hostOk = host.Value.MaxAbs <= FloatTol;
             Console.WriteLine($"    openblas: maxAbs={host.Value.MaxAbs:G6} {(hostOk ? "PASS" : "FAIL")} (tol={FloatTol:G1}) | cold={host.Value.ColdUs:F0} us steady={host.Value.SteadyUs:F1} us");
             if (!hostOk)
@@ -201,7 +244,7 @@ internal static class ClBlastProbe
 
         try
         {
-            CaseResult cl = RunGemmCase(context, queue, rounds, a, b, expected, m, k, n, bTransposed: true, verify, discriminate: true);
+            CaseResult cl = RunGemmCase(context, queue, rounds, a, b, expected, m, k, n, bTransposed: true, discriminate);
             if (!cl.Ok)
                 failures++;
             if (host is { } timed)
@@ -219,18 +262,13 @@ internal static class ClBlastProbe
         Console.WriteLine($"  [sgemv {name}] n={n} k={k} (A[n,k] * x[k])");
         float[] a = MakeFloatData(n * k, 0.01f, 0.0001f);
         float[] x = MakeFloatData(k, 0.03f, -0.0002f);
-        bool verify = (long)n * k <= NivaraFullVerifyMacs;
-        float[] expected = Array.Empty<float>();
-        if (verify)
-        {
-            expected = new float[n];
-            GemvRef(a, x, expected, n, k);
-        }
+        float[] expected = new float[n];
+        FillExpectedGemv(a, x, expected, n, k);
 
         HostResult? host = null;
         if (openBlas)
         {
-            host = TimeOpenBlasGemv(x, a, expected, n, k, rounds, verify);
+            host = TimeOpenBlasGemv(x, a, expected, n, k, rounds);
             bool hostOk = host.Value.MaxAbs <= FloatTol;
             Console.WriteLine($"    openblas: maxAbs={host.Value.MaxAbs:G6} {(hostOk ? "PASS" : "FAIL")} (tol={FloatTol:G1}) | cold={host.Value.ColdUs:F0} us steady={host.Value.SteadyUs:F1} us");
             if (!hostOk)
@@ -239,7 +277,7 @@ internal static class ClBlastProbe
 
         try
         {
-            CaseResult cl = RunGemvCase(context, queue, rounds, a, x, expected, n, k, verify);
+            CaseResult cl = RunGemvCase(context, queue, rounds, a, x, expected, n, k);
             if (!cl.Ok)
                 failures++;
             if (host is { } timed)
@@ -294,28 +332,24 @@ internal static class ClBlastProbe
         Console.WriteLine($"    compare: steady clblast/openblas={ratio:F2} (CLBlast excludes upload and includes clFinish; OpenBLAS is host-span, 1 thread)");
     }
 
-    static HostResult TimeOpenBlasGemm(float[] a, float[] b, float[] expected, int m, int k, int n, int rounds, bool verify)
+    static HostResult TimeOpenBlasGemm(float[] a, float[] b, float[] expected, int m, int k, int n, int rounds)
     {
         var c = new float[m * n];
         var sw = Stopwatch.StartNew();
         GradKernels.MatMulTransposedB(a, b, c, m, k, n);
         double cold = sw.Elapsed.TotalMicroseconds;
-        double maxAbs = verify
-            ? MaxAbsDiff(c, expected)
-            : SampledMaxAbsGemm(a, b, c, m, k, n, bTransposed: true);
+        double maxAbs = MaxAbsDiff(c, expected);
         double steady = TimeOpenBlasRounds(rounds, () => GradKernels.MatMulTransposedB(a, b, c, m, k, n));
         return new HostResult(cold, steady, maxAbs);
     }
 
-    static HostResult TimeOpenBlasGemv(float[] x, float[] a, float[] expected, int n, int k, int rounds, bool verify)
+    static HostResult TimeOpenBlasGemv(float[] x, float[] a, float[] expected, int n, int k, int rounds)
     {
         var y = new float[n];
         var sw = Stopwatch.StartNew();
         GradKernels.MatMulTransposedB(x, a, y, 1, k, n);
         double cold = sw.Elapsed.TotalMicroseconds;
-        double maxAbs = verify
-            ? MaxAbsDiff(y, expected)
-            : SampledMaxAbsGemv(a, x, y, n, k);
+        double maxAbs = MaxAbsDiff(y, expected);
         double steady = TimeOpenBlasRounds(rounds, () => GradKernels.MatMulTransposedB(x, a, y, 1, k, n));
         return new HostResult(cold, steady, maxAbs);
     }
@@ -410,7 +444,7 @@ internal static class ClBlastProbe
         return RunGemvCase(context, queue, rounds, a, x, expected, n, k).Ok;
     }
 
-    static CaseResult RunGemmCase(nint context, nint queue, int rounds, float[] a, float[] b, float[] expected, int m, int k, int n, bool bTransposed, bool verify = true, bool discriminate = false)
+    static CaseResult RunGemmCase(nint context, nint queue, int rounds, float[] a, float[] b, float[] expected, int m, int k, int n, bool bTransposed, bool discriminate = false)
     {
         // float-only overload dispatcher
         nint aBuf = 0, bBuf = 0, cBuf = 0;
@@ -436,12 +470,11 @@ internal static class ClBlastProbe
             double coldUs = sw.Elapsed.TotalMicroseconds;
 
             float[] actual = ReadBufferFloat(queue, cBuf, m * n);
-            double maxAbs = verify ? MaxAbsDiff(actual, expected) : SampledMaxAbsGemm(a, b, actual, m, k, n, bTransposed);
+            double maxAbs = MaxAbsDiff(actual, expected);
             bool ok = maxAbs <= FloatTol;
-            if (discriminate && bTransposed && RejectsWrongGemmLayout(a, b, actual, m, k, n, verify, maxAbs))
+            if (discriminate && bTransposed && RejectsWrongGemmLayout(a, b, actual, m, k, n, maxAbs))
                 ok = false;
-            string mode = verify ? "full" : "sampled(256)";
-            Console.WriteLine($"    clblast: {mode} maxAbs={maxAbs:G6} {(ok ? "PASS" : "FAIL")} (tol={FloatTol:G1}) | cold={coldUs:F0} us");
+            Console.WriteLine($"    clblast: full maxAbs={maxAbs:G6} {(ok ? "PASS" : "FAIL")} (tol={FloatTol:G1}) | cold={coldUs:F0} us");
 
             double[] samples = new double[Math.Max(1, rounds)];
             for (int i = 0; i < samples.Length; i++)
@@ -523,7 +556,7 @@ internal static class ClBlastProbe
         }
     }
 
-    static CaseResult RunGemvCase(nint context, nint queue, int rounds, float[] a, float[] x, float[] expected, int n, int k, bool verify = true)
+    static CaseResult RunGemvCase(nint context, nint queue, int rounds, float[] a, float[] x, float[] expected, int n, int k)
     {
         nint aBuf = 0, xBuf = 0, yBuf = 0;
         try
@@ -544,10 +577,9 @@ internal static class ClBlastProbe
             double coldUs = sw.Elapsed.TotalMicroseconds;
 
             float[] actual = ReadBufferFloat(queue, yBuf, n);
-            double maxAbs = verify ? MaxAbsDiff(actual, expected) : SampledMaxAbsGemv(a, x, actual, n, k);
+            double maxAbs = MaxAbsDiff(actual, expected);
             bool ok = maxAbs <= FloatTol;
-            string mode = verify ? "full" : "sampled(256)";
-            Console.WriteLine($"    clblast: {mode} maxAbs={maxAbs:G6} {(ok ? "PASS" : "FAIL")} (tol={FloatTol:G1}) | cold={coldUs:F0} us");
+            Console.WriteLine($"    clblast: full maxAbs={maxAbs:G6} {(ok ? "PASS" : "FAIL")} (tol={FloatTol:G1}) | cold={coldUs:F0} us");
 
             double[] samples = new double[Math.Max(1, rounds)];
             for (int i = 0; i < samples.Length; i++)
@@ -669,34 +701,25 @@ internal static class ClBlastProbe
         GemmRef(a, b, right, m, k, n, bTransposed: true);
         GemmRef(a, b, wrong, m, k, n, bTransposed: false);
         double rightAbs = MaxAbsDiff(right, right);
-        bool rejectsWrong = RejectsWrongGemmLayout(a, b, wrong, m, k, n, verify: true, rightAbs);
-        bool acceptsRight = !RejectsWrongGemmLayout(a, b, right, m, k, n, verify: true, rightAbs);
+        bool rejectsWrong = RejectsWrongGemmLayout(a, b, wrong, m, k, n, rightAbs);
+        bool acceptsRight = !RejectsWrongGemmLayout(a, b, right, m, k, n, rightAbs);
         bool ok = rejectsWrong && acceptsRight;
         Console.WriteLine($"  layout guard: wrong result rejected={rejectsWrong} right result accepted={acceptsRight} {(ok ? "PASS" : "FAIL")}");
         return ok;
     }
 
-    static bool RejectsWrongGemmLayout(float[] a, float[] b, float[] actual, int m, int k, int n, bool verify, double rightAbs)
+    static bool RejectsWrongGemmLayout(float[] a, float[] b, float[] actual, int m, int k, int n, double rightAbs)
     {
-        if (verify)
+        var wrong = new float[m * n];
+        GemmRef(a, b, wrong, m, k, n, bTransposed: false);
+        double wrongAbs = MaxAbsDiff(actual, wrong);
+        if (wrongAbs <= FloatTol || wrongAbs <= rightAbs)
         {
-            var wrong = new float[m * n];
-            GemmRef(a, b, wrong, m, k, n, bTransposed: false);
-            double wrongAbs = MaxAbsDiff(actual, wrong);
-            if (wrongAbs <= FloatTol || wrongAbs <= rightAbs)
-            {
-                Console.WriteLine($"    LAYOUT MISMATCH: result matches non-transposed reference (wrongAbs={wrongAbs:G6}, rightAbs={rightAbs:G6})");
-                return true;
-            }
-
-            return false;
+            Console.WriteLine($"    LAYOUT MISMATCH: result matches non-transposed reference (wrongAbs={wrongAbs:G6}, rightAbs={rightAbs:G6})");
+            return true;
         }
 
-        if (!SampledCloserToWrongLayout(a, b, actual, m, k, n))
-            return false;
-
-        Console.WriteLine("    LAYOUT MISMATCH: sampled result is closer to the non-transposed reference than to transposed-B");
-        return true;
+        return false;
     }
 
     static bool RejectsWrongGemmLayout(double[] a, double[] b, double[] actual, int m, int k, int n, double rightAbs)
@@ -713,33 +736,26 @@ internal static class ClBlastProbe
         return false;
     }
 
-    static bool SampledCloserToWrongLayout(float[] a, float[] b, float[] actual, int m, int k, int n, int samples = 256)
+    // --- CPU references (simple, explicit) ---
+
+    static void FillExpectedGemm(float[] a, float[] b, float[] expected, int m, int k, int n)
     {
-        var rng = new Random(7);
-        int closerToWrong = 0;
-        int count = Math.Min(samples, m * n);
-        for (int s = 0; s < count; s++)
+        Parallel.For(0, m, row =>
         {
-            int row = rng.Next(m);
-            int col = rng.Next(n);
-            double right = 0;
-            double wrong = 0;
-            int aRow = row * k;
-            for (int p = 0; p < k; p++)
-            {
-                right += (double)a[aRow + p] * b[col * k + p];
-                wrong += (double)a[aRow + p] * b[p * n + col];
-            }
-
-            double got = actual[row * n + col];
-            if (Math.Abs(got - wrong) < Math.Abs(got - right))
-                closerToWrong++;
-        }
-
-        return closerToWrong * 2 >= count;
+            ReadOnlySpan<float> aRow = a.AsSpan(row * k, k);
+            int cRow = row * n;
+            for (int col = 0; col < n; col++)
+                expected[cRow + col] = TensorPrimitives.Dot(aRow, b.AsSpan(col * k, k));
+        });
     }
 
-    // --- CPU references (simple, explicit) ---
+    static void FillExpectedGemv(float[] a, float[] x, float[] expected, int n, int k)
+    {
+        Parallel.For(0, n, row =>
+        {
+            expected[row] = TensorPrimitives.Dot(a.AsSpan(row * k, k), x.AsSpan(0, k));
+        });
+    }
 
     static void GemmRef(float[] a, float[] b, float[] c, int m, int k, int n, bool bTransposed)
     {
@@ -825,46 +841,6 @@ internal static class ClBlastProbe
         for (int i = 0; i < actual.Length; i++)
         {
             double d = Math.Abs((double)actual[i] - expected[i]);
-            if (d > max) max = d;
-        }
-        return max;
-    }
-
-    static double SampledMaxAbsGemm(float[] a, float[] b, float[] actual, int m, int k, int n, bool bTransposed, int samples = 256)
-    {
-        var rng = new Random(7);
-        double max = 0;
-        int count = Math.Min(samples, m * n);
-        for (int s = 0; s < count; s++)
-        {
-            int row = rng.Next(m);
-            int col = rng.Next(n);
-            double sum = 0.0;
-            int aRow = row * k;
-            for (int p = 0; p < k; p++)
-            {
-                float bv = bTransposed ? b[col * k + p] : b[p * n + col];
-                sum += (double)a[aRow + p] * bv;
-            }
-            double d = Math.Abs(actual[row * n + col] - sum);
-            if (d > max) max = d;
-        }
-        return max;
-    }
-
-    static double SampledMaxAbsGemv(float[] a, float[] x, float[] actual, int n, int k, int samples = 256)
-    {
-        var rng = new Random(7);
-        double max = 0;
-        int count = Math.Min(samples, n);
-        for (int s = 0; s < count; s++)
-        {
-            int row = rng.Next(n);
-            double sum = 0.0;
-            int aRow = row * k;
-            for (int p = 0; p < k; p++)
-                sum += (double)a[aRow + p] * x[p];
-            double d = Math.Abs(actual[row] - sum);
             if (d > max) max = d;
         }
         return max;
@@ -1169,6 +1145,9 @@ internal static class ClBlastProbe
     static extern int clGetDeviceInfo(nint device, uint paramName, nuint paramValueSize, IntPtr paramValue, out nuint paramValueSizeRet);
 
     // --- P/Invoke: CLBlast (clblast.dll) ---
+
+    [DllImport(ClBlastDll)]
+    static extern int CLBlastClearCache();
 
     [DllImport(ClBlastDll)]
     static extern int CLBlastSgemm(int layout, int aTranspose, int bTranspose,
