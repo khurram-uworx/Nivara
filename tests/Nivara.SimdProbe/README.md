@@ -33,6 +33,8 @@ dotnet run -c Release --project tests/Nivara.SimdProbe -- tensor-api   # reading
 dotnet run -c Release --project tests/Nivara.SimdProbe -- chunked-arrow # per-column Arrow chunk counts (issue #862)
 dotnet run -c Release --project tests/Nivara.SimdProbe -- metrics       # classification counting: hash vs dense/marginal (issue #1067)
 dotnet run -c Release --project tests/Nivara.SimdProbe -- blas          # managed vs OpenBLAS GEMM/GEMV (issue #1382)
+dotnet run -c Release --project tests/Nivara.SimdProbe -- int4-matmul  # INT4 block-32 decode matmul baseline (issue #2032 follow-up)
+dotnet run -c Release --project tests/Nivara.SimdProbe -- int8-int4-prefill  # flat-accum INT8/INT4 prefill matmul SIMD probe (issue #2043)
 dotnet run -c Release --project tests/Nivara.SimdProbe -- nvz-read     # Nvz/Npz read baseline for memory-mapping evaluation (issue #1725)
 dotnet run -c Release --project tests/Nivara.SimdProbe                  # both
 ```
@@ -508,6 +510,27 @@ Recorded on 2026-12-24 (.NET 11.0.1, X64, Release) — correctness passed (maxAb
 | lm_head [151936x896] | 402.127 | 2287.571 | 1610.424 | 5.69x | 4.00x |
 
 The fused INT4 kernel is correctness-only baseline (scalar nibble unpack per element); it is slower than dense F32 and INT8 on this machine. The probe exists to make future INT4 kernel optimization measurable.
+
+## INT8/INT4 block-32 prefill matmul probe (`int8-int4-prefill` mode, issue #2043)
+
+Measures CPU INT8/INT4 block-32 prefill matmul throughput after #2039/#2041 (flat full-K scalar accumulation with contiguous per-block scale gather). Answers whether a parity-preserving SIMD variant can recover throughput without changing the flat accumulation order.
+
+```bash
+dotnet run -c Release --project tests/Nivara.SimdProbe -- int8-int4-prefill --correctness   # bitwise correctness gate only (fast)
+dotnet run -c Release --project tests/Nivara.SimdProbe -- int8-int4-prefill                 # correctness + benchmark (human-run)
+```
+
+Candidates (both INT8 and INT4, prefill `aRows > 1`):
+
+- `current` — real `Int8Block32Kernels.MatMulTransposedB` / `Int4Block32Kernels.MatMulTransposedB` (flat scalar, contiguous scale scratch).
+- `simd-dequant-row-saxpy` — flat k-order preserved; per k dequantizes a contiguous row into a temp float buffer (`(float)q * scaleScratch[c]`), then applies `outRow += av * dequantRow` as two separate `TensorPrimitives` passes (`Multiply` scalar, then `Add`) to avoid FMA. Must be bitwise-identical to the flat scalar reference to be eligible for adoption.
+- `old-block-boundary` — pre-#2039 structure (per-32-block dequant + `TensorsHelper.MultiplyCore<float>` + block-boundary sum). **Measurement-only baseline; not parity-equivalent** (the #2039 evidence tests show it differs from flat accumulation).
+
+Correctness gate: bitwise equality (`BitConverter.SingleToInt32Bits`) vs the flat scalar reference on representative SmolLM/Qwen prefill shapes (576/1536/896/4864 projection dims, `aRows` 8/32). The old block-boundary candidate is reported as INFO (delta only), not required bitwise.
+
+Benchmark methodology: Release build, warmup, then median of 7 interleaved rounds alternating first-measured side (current/simd/old) to reduce drift bias.
+
+Results: human-run benchmark pending (do not run timing benchmarks in-agent). Record median ms/iter and `simd/current` ratio here when available.
 
 ## Nvz/Npz read baseline (`nvz-read` mode, issue #1725)
 

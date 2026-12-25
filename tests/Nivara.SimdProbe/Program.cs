@@ -43,6 +43,10 @@ internal class Program
         if (args.Length > 0 && args[0] == "int4-matmul")
             return Int4MatmulProbe.Run();
 
+        // int8-int4-prefill probes flat-accumulation INT8/INT4 block-32 prefill matmul (issue #2043).
+        if (args.Length > 0 && args[0] == "int8-int4-prefill")
+            return Int8Int4PrefillMatmulProbe.Run(args);
+
         Console.WriteLine("=== BFloat16 / Half SIMD Probe ===");
         Console.WriteLine($"Runtime: {Environment.Version}  Platform: {RuntimeInformation.OSArchitecture}");
         Console.WriteLine($"Vector128.IsHardwareAccelerated: {Vector128.IsHardwareAccelerated}");
