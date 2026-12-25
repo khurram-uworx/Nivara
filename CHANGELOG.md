@@ -4,6 +4,14 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 ## [Unreleased]
 
+### Breaking
+
+- **BLAS choice API**: `NivaraBlas.UseBlas` is `UseOpenBlas`, `EnterBlas` is `EnterOpenBlas`, and `BlasOptions` is `OpenBlasOptions`. No compatibility alias. Host-span registration is unchanged in behavior.
+
+### Added
+
+- **CLBlast device session**: `NivaraBlas.UseClBlast` opens a resident OpenCL GEMM/GEMV session (`ClBlastDeviceBlas`). It does not register `IGemmProvider` or `IGemvProvider`. Steady-state calls do not upload. Missing DLL, bad image, no GPU, and missing fp64 (`-2044`) are explicit results. Cache default is none.
+
 ### Changed
 
 - **LoRA adapter manifest targets (#1952)**: `LoraAdapterIO.NormalizeTargets`/`ParseTargets` now canonicalize LoRA manifest target lists as a distinct set in canonical order (`q,k,v,o,gate,up,down`, then `ffn` when present). Duplicates and out-of-canonical-order target lists are rejected by Save/Validate/Load; merged-export provenance (`nivara.adapter.targets`, `nivara.adapter.content_sha256`) is now stable across `.nva`/PEFT/GGUF representations of the same logical adapter.
@@ -384,7 +392,7 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 ### Fixed
 
-- `NivaraBlas.UseOpenBlas(path)` now honours `path` on the process's first OpenBLAS load and returns
+- `NivaraBlas.UseBlas(path)` now honours `path` on the process's first OpenBLAS load and returns
   `false` with the path in `NivaraBlas.LastDiagnostic` when the file is missing or cannot be used;
   the previously dead `OpenBlasInterop.ExplicitPath` branch is live.
 - The real reason a registration failed (ILP64 build, bad image, missing file) is now surfaced via
@@ -394,9 +402,9 @@ All notable changes to Nivara are documented here. Released versions are publish
 ### Changed
 
 - OpenBLAS thread count is applied once, at registration, instead of inside every `MatMul`/`Gemv`.
-- `NivaraBlas.UseManaged()` and the `IDisposable` returned by `NivaraBlas.EnterOpenBlas` restore the
+- `NivaraBlas.UseManaged()` and the `IDisposable` returned by `NivaraBlas.EnterBlas` restore the
   previous registration and the previous OpenBLAS pool size.
-- `OpenBlasOptions.OpenBlasThreads` is documented as process-wide; `OpenBlasOptions.DllPath` is now wired
+- `BlasOptions.OpenBlasThreads` is documented as process-wide; `BlasOptions.DllPath` is now wired
   through to the loader.
 
 ### Added
