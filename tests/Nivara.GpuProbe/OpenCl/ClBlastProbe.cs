@@ -152,6 +152,216 @@ internal static class ClBlastProbe
         }
     }
 
+    public static int RunCold(int rounds)
+    {
+        Console.WriteLine("=== CLBlast process-first cold ===");
+        Console.WriteLine("  first CLBlast and OpenBLAS use in this process. No smoke cases, no raw section, no FillCache.");
+        Console.WriteLine("  cold is one sample. resident-gemm is transposed-B GEMM with m=1, the single-row GEMV math. It is not a Gemv replacement.");
+        using ClBlastDeviceBlas? gpu = NivaraBlas.UseClBlast();
+        if (gpu is null)
+        {
+            Console.WriteLine($"  UNAVAILABLE - {NivaraBlas.LastDiagnostic}");
+            return 2;
+        }
+
+        Console.WriteLine($"  {NivaraBlas.LastDiagnostic}");
+        int failures = 0;
+        ColdGemm(gpu, "64x128x96", 64, 128, 96, ref failures);
+        ColdGemm(gpu, "8x768x768", 8, 768, 768, ref failures);
+        ColdGemm(gpu, "square-256", 256, 256, 256, ref failures);
+        ColdGemm(gpu, "square-512", 512, 512, 512, ref failures);
+        ColdGemm(gpu, "tall-1024x64", 1024, 1024, 64, ref failures);
+        ColdGemv(gpu, rounds, "hidden-768", 768, 768, ref failures);
+        ColdGemv(gpu, rounds, "hidden-4096", 4096, 4096, ref failures);
+        ColdGemv(gpu, rounds, "vocab-30522x768", 30522, 768, ref failures);
+        Console.WriteLine();
+        Console.WriteLine(failures == 0
+            ? "  RESULT: PASS (process-first cold)"
+            : $"  RESULT: FAIL ({failures} check(s) failed)");
+        return failures == 0 ? 0 : 1;
+    }
+
+    static void ColdGemm(ClBlastDeviceBlas gpu, string name, int m, int k, int n, ref int failures)
+    {
+        Console.WriteLine($"  [sgemm {name} transposed-B] m={m} k={k} n={n}");
+        float[] a = MakeFloatData(m * k, 0.01f, 0.0001f);
+        float[] b = MakeFloatData(n * k, 0.02f, -0.00005f);
+        float[] managedC = new float[m * n];
+        float[] openC = new float[m * n];
+        float[] hostC = new float[m * n];
+        PrintColdHost("managed", () => GradKernels.MatMulTransposedB(a, b, managedC, m, k, n), ref failures);
+        PrintColdOpenBlas(() => GradKernels.MatMulTransposedB(a, b, openC, m, k, n), ref failures);
+
+        using IDeviceBuffer aBuf = gpu.CreateBuffer(DeviceBlasPrecision.Single, a.Length);
+        using IDeviceBuffer bBuf = gpu.CreateBuffer(DeviceBlasPrecision.Single, b.Length);
+        using IDeviceBuffer cBuf = gpu.CreateBuffer(DeviceBlasPrecision.Single, m * n);
+        string? upload = Status(gpu.CopyToDevice(a, aBuf, 0)) ?? Status(gpu.CopyToDevice(b, bBuf, 0));
+        if (upload is not null)
+        {
+            Console.WriteLine($"    resident: FAIL {upload}");
+            failures++;
+            return;
+        }
+
+        if (!TimeOnce(() => Status(gpu.Gemm(aBuf, bBuf, cBuf, m, n, k, bTransposed: true)) ?? Status(gpu.Queue.Finish()), out double coldUs, out string error))
+        {
+            Console.WriteLine($"    resident: FAIL {error}");
+            failures++;
+            return;
+        }
+
+        Console.WriteLine($"    resident: cold={coldUs:F0} us (process-first, upload excluded, finish included)");
+        if ((Status(gpu.CopyToHost(cBuf, hostC, 0)) ?? "") is { Length: > 0 } read)
+        {
+            Console.WriteLine($"    product check: FAIL {read}");
+            failures++;
+            return;
+        }
+
+        float[] expected = new float[m * n];
+        FillExpectedGemm(a, b, expected, m, k, n);
+        CheckHost("product", hostC, expected, a, b, m, k, n, transposedLayout: true, ref failures);
+    }
+
+    static void ColdGemv(ClBlastDeviceBlas gpu, int rounds, string name, int n, int k, ref int failures)
+    {
+        Console.WriteLine($"  [sgemv {name}] n={n} k={k} (A[n,k] * x[k])");
+        float[] a = MakeFloatData(n * k, 0.01f, 0.0001f);
+        float[] x = MakeFloatData(k, 0.03f, -0.0002f);
+        float[] managedY = new float[n];
+        float[] openY = new float[n];
+        float[] hostY = new float[n];
+        float[] gemmY = new float[n];
+        PrintColdHost("managed", () => GradKernels.MatMulTransposedB(x, a, managedY, 1, k, n), ref failures);
+        using (OpenBlasHostBlas? blas = NivaraBlas.UseOpenBlas(threadCount: 1, openBlasThreads: 1))
+        {
+            if (blas is null)
+            {
+                Console.WriteLine($"    openblas: UNAVAILABLE - {NivaraBlas.LastDiagnostic}");
+            }
+            else
+            {
+                if (!TimeOnce(() =>
+                {
+                    GradKernels.MatMulTransposedB(x, a, openY, 1, k, n);
+                    return null;
+                }, out double openColdUs, out string openColdError))
+                {
+                    Console.WriteLine($"    openblas: FAIL {openColdError}");
+                    failures++;
+                }
+                else
+                {
+                    Console.WriteLine($"    openblas: cold={openColdUs:F0} us (process-first, threadCount=1, openBlasThreads=1)");
+                }
+
+                bool openSteady = TryTime(rounds, () =>
+                {
+                    GradKernels.MatMulTransposedB(x, a, openY, 1, k, n);
+                    return null;
+                }, out _, out double openSteadyUs, out string openError);
+                if (!openSteady)
+                {
+                    Console.WriteLine($"    openblas-steady: FAIL {openError}");
+                    failures++;
+                }
+                else
+                {
+                    Console.WriteLine($"    openblas-steady: steady={openSteadyUs:F1} us (n={Math.Max(1, rounds)}, same scope, threadCount=1, openBlasThreads=1)");
+                }
+            }
+        }
+
+        using IDeviceBuffer aBuf = gpu.CreateBuffer(DeviceBlasPrecision.Single, a.Length);
+        using IDeviceBuffer xBuf = gpu.CreateBuffer(DeviceBlasPrecision.Single, x.Length);
+        using IDeviceBuffer yBuf = gpu.CreateBuffer(DeviceBlasPrecision.Single, n);
+        string? upload = Status(gpu.CopyToDevice(a, aBuf, 0)) ?? Status(gpu.CopyToDevice(x, xBuf, 0));
+        if (upload is not null)
+        {
+            Console.WriteLine($"    resident: FAIL {upload}");
+            failures++;
+            return;
+        }
+
+        if (!TimeOnce(() => Status(gpu.Gemv(aBuf, xBuf, yBuf, n, k)) ?? Status(gpu.Queue.Finish()), out double coldUs, out string error))
+        {
+            Console.WriteLine($"    resident: FAIL {error}");
+            failures++;
+            return;
+        }
+
+        Console.WriteLine($"    resident: cold={coldUs:F0} us (process-first Gemv, upload excluded, finish included)");
+        bool gemmOk = TryTime(rounds, () =>
+            Status(gpu.Gemm(xBuf, aBuf, yBuf, 1, n, k, bTransposed: true)) ?? Status(gpu.Queue.Finish()),
+            out double gemmCold, out double gemmSteady, out string gemmError);
+        PrintColumn("resident-gemm", gemmOk, gemmCold, gemmSteady, rounds, "m=1 transposed-B, upload excluded, finish included; cold is the first GEMM, after Gemv", gemmError);
+        if (!gemmOk)
+        {
+            failures++;
+            return;
+        }
+
+        if ((Status(gpu.CopyToHost(yBuf, gemmY, 0)) ?? "") is { Length: > 0 } read)
+        {
+            Console.WriteLine($"    resident-gemm check: FAIL {read}");
+            failures++;
+            return;
+        }
+
+        float[] expected = new float[n];
+        FillExpectedGemv(a, x, expected, n, k);
+        CheckHost("resident-gemm", gemmY, expected, a, x, n, k, gemmN: 0, transposedLayout: false, ref failures);
+        if ((Status(gpu.Gemv(aBuf, xBuf, yBuf, n, k)) ?? Status(gpu.Queue.Finish()) ?? Status(gpu.CopyToHost(yBuf, hostY, 0)) ?? "") is { Length: > 0 } gemvRead)
+        {
+            Console.WriteLine($"    product check: FAIL {gemvRead}");
+            failures++;
+            return;
+        }
+
+        CheckHost("product", hostY, expected, a, x, n, k, gemmN: 0, transposedLayout: false, ref failures);
+    }
+
+    static void PrintColdHost(string name, Action call, ref int failures)
+    {
+        NivaraBlas.UseManaged();
+        if (!TimeOnce(() =>
+        {
+            call();
+            return null;
+        }, out double us, out string error))
+        {
+            Console.WriteLine($"    {name}: FAIL {error}");
+            failures++;
+            return;
+        }
+
+        Console.WriteLine($"    {name}: cold={us:F0} us (process-first, no host provider)");
+    }
+
+    static bool PrintColdOpenBlas(Action call, ref int failures)
+    {
+        using OpenBlasHostBlas? blas = NivaraBlas.UseOpenBlas(threadCount: 1, openBlasThreads: 1);
+        if (blas is null)
+        {
+            Console.WriteLine($"    openblas: UNAVAILABLE - {NivaraBlas.LastDiagnostic}");
+            return false;
+        }
+
+        if (!TimeOnce(() =>
+        {
+            call();
+            return null;
+        }, out double us, out string error))
+        {
+            Console.WriteLine($"    openblas: FAIL {error}");
+            failures++;
+            return false;
+        }
+
+        Console.WriteLine($"    openblas: cold={us:F0} us (process-first, threadCount=1, openBlasThreads=1)");
+        return true;
+    }
+
     static int TimeProductSession(int rounds)
     {
         Console.WriteLine();
@@ -365,8 +575,15 @@ internal static class ClBlastProbe
             return;
         }
 
-        if (name == "product")
-            Console.WriteLine($"    product check: maxAbs={maxAbs:G6} PASS (tol={FloatTol:G1})");
+        Console.WriteLine($"    {name} check: maxAbs={maxAbs:G6} PASS (tol={FloatTol:G1})");
+    }
+
+    static bool TimeOnce(Func<string?> call, out double microseconds, out string error)
+    {
+        var sw = Stopwatch.StartNew();
+        error = call() ?? "";
+        microseconds = sw.Elapsed.TotalMicroseconds;
+        return error.Length == 0;
     }
 
     static bool TryTime(int rounds, Func<string?> call, out double coldUs, out double steadyUs, out string error)
