@@ -540,23 +540,30 @@ internal static class Int8Int4PrefillMatmulProbe
                         int baseIdx = k * bCols;
 
                         int c = 0;
+                        int linearBase = baseIdx;
+                        if ((linearBase & 1) != 0 && c < bCols)
+                        {
+                            byte packed = w.Data[linearBase / 2];
+                            int nibble = (packed >> 4) & 0xF;
+                            int q = nibble - ((nibble >> 3) * 16);
+                            dequantRow[c] = q * scaleScratch[c];
+                            c++;
+                        }
                         for (; c + 1 < bCols; c += 2)
                         {
-                            byte packed = w.Data[(baseIdx + c) / 2];
+                            int linearIndex = linearBase + c;
+                            byte packed = w.Data[linearIndex / 2];
                             int lo = packed & 0xF;
                             int hi = (packed >> 4) & 0xF;
-                            int qLo = lo - ((lo >> 3) * 16);
-                            int qHi = hi - ((hi >> 3) * 16);
-                            dequantRow[c] = qLo * scaleScratch[c];
-                            dequantRow[c + 1] = qHi * scaleScratch[c + 1];
+                            dequantRow[c] = (lo - ((lo >> 3) * 16)) * scaleScratch[c];
+                            dequantRow[c + 1] = (hi - ((hi >> 3) * 16)) * scaleScratch[c + 1];
                         }
                         if (c < bCols)
                         {
-                            int linearIndex = baseIdx + c;
+                            int linearIndex = linearBase + c;
                             byte packed = w.Data[linearIndex / 2];
-                            int nibble = (linearIndex & 1) == 0 ? (packed & 0xF) : ((packed >> 4) & 0xF);
-                            int q = nibble - ((nibble >> 3) * 16);
-                            dequantRow[c] = q * scaleScratch[c];
+                            int lo = packed & 0xF;
+                            dequantRow[c] = (lo - ((lo >> 3) * 16)) * scaleScratch[c];
                         }
 
                         TensorPrimitives.Multiply(new ReadOnlySpan<float>(dequantRow, 0, bCols), av, new Span<float>(dequantRow, 0, bCols));
