@@ -46,7 +46,8 @@ internal static class DocsCoveragePins
     /// 826 + 1 (docs/research/CLBLAST.md added by PR 2019; pin reconciled to scanned scope).
     /// 827 + 2 (AGENTS.md ADR-013 index path and the docs/BLAS.md reference inside ADR-013, #2020).
     /// 829 + 1 (RELEASING.md Step 10 backticks CHANGELOG.md, d0b6d925).
+    /// 830 + 1 (samples/NivaraIncident/README.md links docs/BLAS.md once; the SimdProbe path is not a docs reference).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 830;
+    internal const int ExpectedDocumentReferenceCount = 831;
 }
 
