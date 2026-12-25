@@ -161,6 +161,8 @@ internal static class ClBlastProbe
             Console.WriteLine($"  OpenBLAS: {NivaraBlas.LastDiagnostic}");
         else
             Console.WriteLine($"  OpenBLAS: UNAVAILABLE - {NivaraBlas.LastDiagnostic}");
+        if (!LayoutGuardRejectsWrongResult())
+            failures++;
         Console.WriteLine();
 
         RunNivaraGemm(context, queue, rounds, openBlas, "small-t 64x128x96", 64, 128, 96, ref failures, ref skipped);
@@ -652,6 +654,26 @@ internal static class ClBlastProbe
             : 0.5 * (samples[samples.Length / 2 - 1] + samples[samples.Length / 2]);
         Console.WriteLine($"    timing: steady median={median:F1} us min={samples[0]:F1} max={samples[^1]:F1} (n={samples.Length})");
         return median;
+    }
+
+    static bool LayoutGuardRejectsWrongResult()
+    {
+        const int m = 4;
+        const int k = 6;
+        const int n = 5;
+        Console.WriteLine("  layout guard: synthetic wrong buffer must print LAYOUT MISMATCH; the right buffer must not");
+        float[] a = MakeFloatData(m * k, 0.1f, 0.01f);
+        float[] b = MakeFloatData(n * k, 0.2f, -0.02f);
+        var right = new float[m * n];
+        var wrong = new float[m * n];
+        GemmRef(a, b, right, m, k, n, bTransposed: true);
+        GemmRef(a, b, wrong, m, k, n, bTransposed: false);
+        double rightAbs = MaxAbsDiff(right, right);
+        bool rejectsWrong = RejectsWrongGemmLayout(a, b, wrong, m, k, n, verify: true, rightAbs);
+        bool acceptsRight = !RejectsWrongGemmLayout(a, b, right, m, k, n, verify: true, rightAbs);
+        bool ok = rejectsWrong && acceptsRight;
+        Console.WriteLine($"  layout guard: wrong result rejected={rejectsWrong} right result accepted={acceptsRight} {(ok ? "PASS" : "FAIL")}");
+        return ok;
     }
 
     static bool RejectsWrongGemmLayout(float[] a, float[] b, float[] actual, int m, int k, int n, bool verify, double rightAbs)
