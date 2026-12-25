@@ -304,5 +304,42 @@ public sealed class SilkSmolLMRealCheckpointParityTests
         // Re-measured after #2039 fix on Intel Ultra 2 / OpenCL 3.0 NEO (32.0.101.8991), 2026-12-25 (#2042): SmolLM maxAbs=0.308 scale=27.4 ratio=1.13%, Qwen maxAbs=0.623 scale=18.3 ratio=3.41% (4e-2 bound).
         AssertLogitsClose(silkLast, cpuLast, "BF16+INT8 prefill logits", toleranceScale: 4e-2f);
     }
+
+    [Test]
+    public void RealCheckpoint_Bf16_Int4_GreedyDecode_CpuMatchesSilk()
+    {
+        RequireOpenCl();
+        var (config, promptIds, tensors) = LoadBf16();
+
+        var cpuModel = LlamaLoader.Load<float, BFloat16>(config, tensors);
+        cpuModel.QuantizeWeightsToInt4();
+        int[] cpu = GreedyCpu(cpuModel, config, promptIds, MaxNewTokens);
+
+        using var session = new SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, SilkWeightQuantization.Int4Block32, SilkFlashDecodeMode.Off, 256);
+        int[] silk = GreedySilk(session, config, promptIds, MaxNewTokens);
+
+        Assert.That(silk, Is.EqualTo(cpu), "BF16+INT4 real-checkpoint SmolLM greedy tokens CPU<->Silk");
+    }
+
+    [Test]
+    public void RealCheckpoint_Bf16_Int4_PrefillLogits_CpuMatchesSilk()
+    {
+        RequireOpenCl();
+        var (config, promptIds, tensors) = LoadBf16();
+
+        var cpuModel = LlamaLoader.Load<float, BFloat16>(config, tensors);
+        cpuModel.QuantizeWeightsToInt4();
+        int kvWidth = config.NumKeyValueHeads * (config.HiddenSize / config.NumAttentionHeads);
+        using var cache = new LlamaKVCache<float>(config.NumHiddenLayers, kvWidth, initialCapacity: promptIds.Length + MaxNewTokens);
+        var cpuLogits = cpuModel.ForwardPrefill(promptIds, cache);
+        cpuLogits.Data.TryGetSpan(out var cpuSpan);
+        var cpuLast = cpuSpan.Slice(0, config.VocabSize).ToArray();
+
+        using var session = new SilkSmolLMSession(ToSilkConfig(config), tensors, enableQueueProfiling: false, SilkWeightQuantization.Int4Block32, SilkFlashDecodeMode.Off, 256);
+        var silkLast = session.ForwardPrefill(promptIds);
+
+        Assert.That(ArgMax(silkLast), Is.EqualTo(ArgMax(cpuLast)), "BF16+INT4 prefill argmax");
+        AssertLogitsClose(silkLast, cpuLast, "BF16+INT4 prefill logits");
+    }
 }
 
