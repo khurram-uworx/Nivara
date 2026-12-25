@@ -2,24 +2,41 @@
 
 All notable changes to Nivara are documented here. Released versions are published to NuGet via the tag-triggered CD workflow (`v*` tags on `main`).
 
-## [Unreleased]
+## [1.5.9] - 2026-12-25
 
 ### Breaking
 
-- **BLAS choice API**: `UseOpenBlas` returns `OpenBlasHostBlas` or `null`. Disposing it restores the previous host-span registration. The session exposes host-span `Gemm` / `Gemv`; dimension order matches the CLBlast short calls (`m, n, k` and `outputs, inputs`). Those calls use the session's provider, not whichever host registration is current. `UseClBlast` returns `ClBlastDeviceBlas` or `null` and does not register a host provider. `NivaraBlas.LastDiagnostic` names the choice (`OpenBLAS:` or `CLBlast:`). `UseBlas`, `EnterBlas`, and `BlasOptions` are gone. No compatibility alias.
+- **BLAS choice API**: `UseOpenBlas` returns `OpenBlasHostBlas` or `null`. Disposing it restores the previous host-span registration. The session exposes host-span `Gemm` / `Gemv`; dimension order matches the CLBlast short calls (`m, n, k` and `outputs, inputs`). Those calls use the session's provider, not whichever host registration is current. `UseClBlast` returns `ClBlastDeviceBlas` or `null` and does not register a host provider. `NivaraBlas.LastDiagnostic` names the choice (`OpenBLAS:` or `CLBlast:`). `UseBlas`, `EnterBlas`, and `BlasOptions` are gone. No compatibility alias. `OpenBlasOptions` remains.
+- **SpaceOps result shapes**: `KnnOutlierScores` returns `KnnOutlierScoresResult` (`Scores` holds the previous `IReadOnlyList<double>`). `LeaveOneOutCentroidDistances` returns `LeaveOneOutCentroidDistancesResult` (`Distances` holds the previous list). Frame callers that want a frame use `KnnOutlierScoresFrame` / `LeaveOneOutCentroidDistancesFrame`. `PopulationShiftResult.Test` is renamed to `Semantics`.
 
 ### Added
 
-- **CLBlast device session**: `NivaraBlas.UseClBlast` opens a resident OpenCL GEMM/GEMV session (`ClBlastDeviceBlas`). It does not register `IGemmProvider` or `IGemvProvider`. Short `Gemm` / `Gemv` take dimensions; the request types remain for non-zero offsets. Steady-state calls do not upload. Missing DLL, bad image, no GPU, and missing fp64 (`-2044`) are explicit results. Cache default is none. The 2026-12-25 probe comparison does not show a resident benefit over both host-span OpenBLAS and managed. A later process-first cold run, and a GEMV-as-GEMM line, do not change that. `Gemv` is unchanged.
+- **CLBlast device session (ADR-013)**: `NivaraBlas.UseClBlast` opens a resident OpenCL GEMM/GEMV session (`ClBlastDeviceBlas`). It does not register `IGemmProvider` or `IGemvProvider`. Short `Gemm` / `Gemv` take dimensions; the request types remain for non-zero offsets. Steady-state calls do not upload. Missing DLL, bad image, no GPU, and missing fp64 (`-2044`) are explicit results. Cache default is none. The 2026-12-25 probe comparison does not show a resident benefit over both host-span OpenBLAS and managed. A later process-first cold run, and a GEMV-as-GEMM line, do not change that. Core exposes the device-buffer request/status types; Extensions owns the CLBlast implementation.
 - **OpenBLAS host session**: `OpenBlasHostBlas.Gemm` and `Gemv` multiply caller-owned float/double spans. Alpha is 1 and beta is 0. A non-positive dimension throws `ArgumentOutOfRangeException`; a short span throws `ArgumentException`; a call after dispose throws `ObjectDisposedException`. This is not a device adapter.
-
-### Fixed
-
-- **BF16 INT8 Silk upload**: Qwen and SmolLM layer uploads quantize already-transposed BF16 weights once, matching the float INT8 pack. They no longer pass that span to `QuantizeFromBf16`, which expects checkpoint layout and transposes again. Prefill still reads the exact widened F32 copy. Packed INT8 buffers are allocated by byte length.
+- **INT4 block-32**: CPU `Int4Block32Weight` plus Llama `QuantizeWeightsToInt4` and fused decode dispatch. Silk INT4 GEMM/GEMV, subgroup RMSNorm GEMV, RoPE launch, and real-checkpoint SmolLM/Qwen parity gates. INT4 LoRA prefill selects the block count and SmolLM fused LoRA GEMV receives `int4Weights`.
+- **INT8 block-32 parity surface**: CPU dequantize for quantizer parity, Silk INT8 quantizer helpers aligned with INT4, and INT8 block-32 classifier weight-bundle/runtime kernels.
+- **LoRA provenance and Silk merge**: `LoraAdapterProvenance.ComputeContentSha256` / `TryVerifyMerged` for merged-export metadata. Qwen/SmolLM `--merge-adapter --silk` merges into Silk runtime buffers (`MergeLoadedAdapter`) instead of materializing the whole model on CPU. INT8/INT4 quantized base weights are rejected for that merge.
+- **SpaceOps / VDM**: `SpaceOpsDecisionClient`, corpus-bound MEAI tools, Silk GPU distance and MMD (`SilkSpaceOps`) with top-k and a no-fallback path. VDM held-out abstention-threshold selection and calibration diagnostics (`VdmCalibrationDiagnostics`, `VdmReliabilityBin`, `VdmThresholdSelection`).
+- **Samples**: NivaraGpt and MicroGpt `--silk` use the native model path. NivaraIncident analyze exposes Silk policy and min-periods knobs.
 
 ### Changed
 
 - **LoRA adapter manifest targets (#1952)**: `LoraAdapterIO.NormalizeTargets`/`ParseTargets` now canonicalize LoRA manifest target lists as a distinct set in canonical order (`q,k,v,o,gate,up,down`, then `ffn` when present). Duplicates and out-of-canonical-order target lists are rejected by Save/Validate/Load; merged-export provenance (`nivara.adapter.targets`, `nivara.adapter.content_sha256`) is now stable across `.nva`/PEFT/GGUF representations of the same logical adapter.
+- **Narrow quantized prefill**: SmolLM/Qwen Silk prefill uses native INT8/INT4 weights. BF16+INT8/INT4 modes use the F32 fused prefill kernels and read the widened F32 copy. Prefill no longer treats checkpoint floats as the INT4 matmul input.
+
+### Fixed
+
+- **BF16 INT8 Silk upload**: Qwen and SmolLM layer uploads quantize already-transposed BF16 weights once, matching the float INT8 pack. They no longer pass that span to `QuantizeFromBf16`, which expects checkpoint layout and transposes again. Packed INT8 buffers are allocated by byte length.
+- **INT4/INT8 CPU matmul**: block-32 accumulation matches the Silk prefill kernel. INT4 GEMM/LM-head indexing, RoPE pair-column launch, and kernel name registration were corrected. A non-existent INT4 subgroup kernel name was removed from the name list.
+- **SilkRuntime.Dispose**: queue drain is best-effort, with an env-gated drain mode, so a stuck finish does not take down the process on dispose.
+- **Incident Silk**: degradation null-mask schema matches the CPU reference.
+- **LoRA merged provenance**: verification requires the full merged provenance metadata block.
+
+### Performance
+
+- **INT4 prefill**: branchless unpack path adopted. An INT8 SIMD prefill candidate was measured and reverted; it is not a speedup.
+- **EmbeddingGemma2**: device-resident path fuses gather and scale.
+- **Release evidence**: v1.5.9 did not rerun the canonical benchmark legs. `release/v1.5.9/` carries the v1.5.8 artefacts (Silk/BLAS still the v1.5.7 chain) plus supplementary captures promoted from `release/vCurrent/`. No new cross-session ratios.
 
 ## [1.5.8] - 2026-12-19
 

@@ -11,7 +11,7 @@
     <PackageValidationBaselineVersion>1.5.8</PackageValidationBaselineVersion>
     <PackageId>Nivara</PackageId>
     <Description>High-performance columnar DataFrame library for .NET</Description>
-    <PackageReleaseNotes>v1.5.8: Silk GGUF Qwen Q4_K/Q5_0/Q6_K/Q8_0 decode+prefill path (CPU+Silk) with profiling/evidence; SpaceOps vector-space decision ops and MEAI tool wrappers; VDM decision client/head/calibration/ranking APIs; LoRA/PEFT merge-export/provenance/slot-completeness hardening; classifier/vision/SmolLM/Qwen Silk parity gates and explicit CLI contracts; and quantization knob normalization across samples. See CHANGELOG.md.</PackageReleaseNotes>
+    <PackageReleaseNotes>v1.5.9: INT4 block-32 weight storage and Llama quantize/decode dispatch; device-buffer BLAS request and status types for the CLBlast seam (ADR-013). Host BLAS registration changes live in Nivara.Extensions. See CHANGELOG.md.</PackageReleaseNotes>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NoWarn>$(NoWarn);SYSLIB5001</NoWarn>
   </PropertyGroup>
