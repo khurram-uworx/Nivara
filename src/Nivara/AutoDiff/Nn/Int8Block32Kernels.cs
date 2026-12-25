@@ -10,7 +10,10 @@ namespace Nivara.AutoDiff.Nn;
 /// sum) and uses plain mul+add (no FMA) to match the Silk <c>gemm_int8</c> structure
 /// (<c>GEMM_ROW4_ACCUMULATE_INT8</c> / <c>GEMM_ACCUMULATE_CORE</c>, FP contract off). The previous
 /// block-boundary sum + TensorPrimitives.Dot reduction produced 1-3% prefill logit drift vs Silk
-/// on real checkpoints (issue #2039).
+/// on real checkpoints (issue #2039). SIMD dequant-row/TensorPrimitives split candidates were
+/// bitwise but shape-mixed and regressed badly on qwen down/gate-up (up to ~2.3x) in the
+/// #2043 probe (<c>tests/Nivara.SimdProbe -- int8-int4-prefill</c>); keep this scalar path
+/// unless a new candidate is bitwise and wins on the probe.
 /// </remarks>
 internal static class Int8Block32Kernels
 {
