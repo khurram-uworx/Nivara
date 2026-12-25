@@ -119,7 +119,7 @@ switch (mode)
     case "streamix":
         if (blas)
         {
-            if (Nivara.Extensions.Blas.NivaraBlas.UseBlas(blasThreads, openBlasThreads))
+            if (Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(blasThreads, openBlasThreads))
             {
                 Console.WriteLine($"BLAS: enabled ({blasThreads} row-block{(blasThreads == 1 ? "" : "s")}, {openBlasThreads} OpenBLAS thread{(openBlasThreads == 1 ? "" : "s")})");
                 if (blasThreads > 1 && openBlasThreads > 1)

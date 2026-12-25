@@ -104,7 +104,7 @@ internal static class BlasProbe
         };
         Action blas = () =>
         {
-            NivaraBlas.UseBlas(threadCount: Environment.ProcessorCount, openBlasThreads: 1);
+            NivaraBlas.UseOpenBlas(threadCount: Environment.ProcessorCount, openBlasThreads: 1);
             GradKernels.MatMulTransposedB(a, bt, blasBuf, m, k, n);
         };
 
@@ -182,7 +182,7 @@ internal static class BlasProbe
         };
         Action blas = () =>
         {
-            NivaraBlas.UseBlas(threadCount: Environment.ProcessorCount, openBlasThreads: 1);
+            NivaraBlas.UseOpenBlas(threadCount: Environment.ProcessorCount, openBlasThreads: 1);
             GradKernels.MatMulTransposedB(a, b, blasBuf, 1, k, n);
         };
 

@@ -1002,14 +1002,6 @@ Nivara.AI.OpenModernBertSessionBf16
 Nivara.AI.OpenModernBertSessionFp16
 Nivara.AI.PartialEmbeddingRepair
 Nivara.AI.StateDictLoader
-Nivara.Extensions.Blas.BlasOptions
-Nivara.Extensions.Blas.BlasOptions.BlasOptions() -> void
-Nivara.Extensions.Blas.BlasOptions.DllPath.get -> string?
-Nivara.Extensions.Blas.BlasOptions.DllPath.set -> void
-Nivara.Extensions.Blas.BlasOptions.OpenBlasThreads.get -> int
-Nivara.Extensions.Blas.BlasOptions.OpenBlasThreads.set -> void
-Nivara.Extensions.Blas.BlasOptions.ThreadCount.get -> int
-Nivara.Extensions.Blas.BlasOptions.ThreadCount.set -> void
 Nivara.Extensions.Blas.NivaraBlas
 Nivara.IO.ArrowConversionOptions
 Nivara.IO.ArrowConversionOptions.ArrowConversionOptions() -> void
@@ -2392,12 +2384,7 @@ static Nivara.AI.StateDictLoader.LoadLinearSlice<TModel, TWeight>(Nivara.AutoDif
 static Nivara.AI.StateDictLoader.LoadLinearSlice<TModel, TWeight>(Nivara.AutoDiff.Nn.Linear<TModel>! linear, System.Collections.Generic.Dictionary<string!, (TWeight[]! Data, int[]! Shape)>! tensors, string! prefix, int rowOffset, int rowCount) -> void
 static Nivara.AI.StateDictLoader.LoadLinearWidened<TModel, TWeight>(Nivara.AutoDiff.Nn.Linear<TModel, TModel>! linear, System.Collections.Generic.Dictionary<string!, (TWeight[]! Data, int[]! Shape)>! tensors, string! prefix, bool strict = false) -> void
 static Nivara.AI.StateDictLoader.LoadRMSNorm<TModel, TWeight>(Nivara.AutoDiff.Nn.RMSNorm<TModel>! rms, System.Collections.Generic.Dictionary<string!, (TWeight[]! Data, int[]! Shape)>! tensors, string! prefix) -> void
-static Nivara.Extensions.Blas.NivaraBlas.EnterBlas(string? path = null, int threadCount = 1, int openBlasThreads = 1) -> System.IDisposable?
-static Nivara.Extensions.Blas.NivaraBlas.EnterBlas(System.Action<Nivara.Extensions.Blas.BlasOptions!>! configure) -> System.IDisposable?
 static Nivara.Extensions.Blas.NivaraBlas.LastDiagnostic.get -> string?
-static Nivara.Extensions.Blas.NivaraBlas.UseBlas(int threadCount = 1, int openBlasThreads = 1) -> bool
-static Nivara.Extensions.Blas.NivaraBlas.UseBlas(string? path, int threadCount = 1, int openBlasThreads = 1) -> bool
-static Nivara.Extensions.Blas.NivaraBlas.UseBlas(System.Action<Nivara.Extensions.Blas.BlasOptions!>! configure) -> bool
 static Nivara.Extensions.Blas.NivaraBlas.UseManaged() -> void
 static Nivara.IO.ArrowInterop.FromArrowArray<T>(Apache.Arrow.IArrowArray! arrowArray, Nivara.IO.ArrowConversionOptions? options = null) -> Nivara.NivaraSeries<T>!
 static Nivara.IO.ArrowInterop.FromArrowTable(Apache.Arrow.Table! arrowTable, Nivara.IO.ArrowConversionOptions? options = null) -> Nivara.NivaraFrame!

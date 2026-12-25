@@ -27,11 +27,13 @@ CLBlast is probe-only. Callers cannot keep operands resident on an OpenCL device
 - Placement is Extensions on this seam, not `Nivara.Silk`, and not `IGemmProvider` / `IGemvProvider`.
 - No public type name was reserved in the issue. The name is chosen when the type is added (proposed below; confirm at G1).
 
-## Open decisions (G1 — do not implement until cleared)
+## Decisions (cleared)
 
-1. **Stage 6 shipping gate.** Proposed work item 6 says ship the backend only if resident-buffer GEMM/GEMV has a defensible benefit over the CPU-span and managed paths. Probe ratios exclude upload and are not that evidence. Benchmarks are human-run. Recommended reading: land the opt-in backend (off by default, same posture as OpenBLAS) and extend the existing `clblast` probe with a product-API leg that times cold and steady separately, with upload/download on their own line. Do not write a speed claim in `docs/BLAS.md` until that leg has been run. Do not block the API on a number this session cannot produce. Confirm or amend.
-2. **Public names.** Proposed below. Public surface is a breaking-change-sensitive additive API (PublicAPI unshipped entries). Confirm the names before they land.
-3. **Live proof needs `lib/clblast.dll`.** Cleared: official `CLBlast-1.7.0-windows-x64.7z` downloaded from the 1.7.0 release. SHA256 `fd41418c7689dcf1d2a52f2b3b2394772aac0a864ee613cabe881151eec7c61b` matches the release digest. Extracted `CLBlast-1.7.0-windows-x64/bin/clblast.dll` to `lib/clblast.dll` (6,020,096 bytes). `.gitignore` `/lib/` ignores it. Do not commit the DLL.
+1. **Stage 6.** Land the opt-in backend. No speed claim until the product-API probe leg is run. That leg prints cold and steady separately and excludes upload. It is not a ranking.
+2. **Names.** Core contracts as proposed. Extensions session type is `ClBlastDeviceBlas`. The choice methods are `NivaraBlas.UseOpenBlas` and `NivaraBlas.UseClBlast`.
+3. **Rename.** `UseBlas` is `UseOpenBlas`, `EnterBlas` is `EnterOpenBlas`, `BlasOptions` is `OpenBlasOptions`. No compatibility alias. The break is suppressed in `CompatibilitySuppressions.xml` so pack validation still runs.
+4. **Native load.** Preload `clblast.dll`. Do not register a second `SetDllImportResolver`.
+5. **DLL.** Official 1.7.0 windows-x64 `clblast.dll` is at `lib/clblast.dll` (gitignored). Do not commit it.
 
 ## Proposed public API
 

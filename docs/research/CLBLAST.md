@@ -2,7 +2,7 @@
 
 Captured 2026-12-23 from the standalone GpuProbe in PR 2019. This is a research record for CLBlast as a possible OpenCL BLAS backend: what it is, what the probe proved, and what it means for Nivara's existing BLAS seam.
 
-> Status: **probe-only** (no `src/` integration). CLBlast is not wired into Nivara. PR 2019 proved the raw P/Invoke. PR 2055 added the Nivara call shapes, a full reference, the in-process cache measurement, and the discovery/fp64 contract below. Product integration is still not done.
+> Status: the product session is `NivaraBlas.UseClBlast` (`ClBlastDeviceBlas`). It does not register `IGemmProvider` or `IGemvProvider`. PR 2019 proved the raw P/Invoke. PR 2055 added the Nivara call shapes, a full reference, the in-process cache measurement, and the discovery/fp64 contract below. Setup, the fp64 skip, and the cache default are in [../BLAS.md](../BLAS.md).
 
 Standalone probe for [CLBlast](https://github.com/CNugteren/CLBlast) (Apache-2.0, OpenCL BLAS). Goal: assess whether CLBlast can cover the same operation level as Nivara's OpenBLAS support (S/D GEMM + S/D GEMV), and understand the integration shape.
 

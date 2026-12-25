@@ -1,12 +1,14 @@
 namespace Nivara.Extensions.Blas;
 
 /// <summary>
-/// Registration entry point for the native BLAS providers. Opt-in: nothing is
-/// registered by default and the managed path remains the fallback.
-/// Registration is process-wide: <c>MultiplyCore&lt;T&gt;</c> has no execution
-/// context, so a registration applies to every caller in the process. Use
-/// <see cref="EnterBlas(string?, int, int)" /> for a scoped registration that
-/// restores the previous state on dispose, and <see cref="UseManaged" /> to revert.
+/// Choice entry point for BLAS. Opt-in: nothing is registered by default and the
+/// managed path remains the fallback.
+/// <see cref="UseOpenBlas(int, int)" /> registers the host-span OpenBLAS providers.
+/// That registration is process-wide because <c>MultiplyCore&lt;T&gt;</c> has no
+/// execution context. <see cref="EnterOpenBlas(string?, int, int)" /> restores the
+/// previous host-span registration on dispose. <see cref="UseClBlast(string?)" />
+/// opens a device-buffer session and does not change the host-span providers.
+/// <see cref="UseManaged" /> clears the host-span registration only.
 /// </summary>
 public static class NivaraBlas
 {
@@ -29,8 +31,8 @@ public static class NivaraBlas
     /// <param name="threadCount">Nivara row-block count. Not the OpenBLAS pool size.</param>
     /// <param name="openBlasThreads"><c>openblas_set_num_threads</c>. Applied once, at
     /// registration; process-wide. Defaults to 1.</param>
-    public static bool UseBlas(int threadCount = 1, int openBlasThreads = 1)
-        => UseBlas(path: null, threadCount: threadCount, openBlasThreads: openBlasThreads);
+    public static bool UseOpenBlas(int threadCount = 1, int openBlasThreads = 1)
+        => UseOpenBlas(path: null, threadCount: threadCount, openBlasThreads: openBlasThreads);
 
     /// <summary>
     /// Registers an <see cref="OpenBlasGemmProvider" /> bound to <paramref name="path" />.
@@ -41,7 +43,7 @@ public static class NivaraBlas
     /// <param name="threadCount">Nivara row-block count. Not the OpenBLAS pool size.</param>
     /// <param name="openBlasThreads"><c>openblas_set_num_threads</c>. Applied once, at
     /// registration; process-wide. Defaults to 1.</param>
-    public static bool UseBlas(string? path, int threadCount = 1, int openBlasThreads = 1)
+    public static bool UseOpenBlas(string? path, int threadCount = 1, int openBlasThreads = 1)
         => TryRegister(path, threadCount, openBlasThreads, throwOnFailure: false, out _);
 
     /// <summary>
@@ -55,15 +57,15 @@ public static class NivaraBlas
     /// registration; process-wide. Defaults to 1.</param>
     /// <param name="throwOnFailure">When <see langword="true" />, throws <see cref="InvalidOperationException" />
     /// with <see cref="LastDiagnostic" /> when registration fails instead of returning <see langword="false" />.</param>
-    public static bool UseBlas(string? path, int threadCount, int openBlasThreads, bool throwOnFailure)
+    public static bool UseOpenBlas(string? path, int threadCount, int openBlasThreads, bool throwOnFailure)
         => TryRegister(path, threadCount, openBlasThreads, throwOnFailure, out _);
 
     /// <summary>
     /// Registers an <see cref="OpenBlasGemmProvider" /> configured via <paramref name="configure" />.
     /// </summary>
-    public static bool UseBlas(Action<BlasOptions> configure)
+    public static bool UseOpenBlas(Action<OpenBlasOptions> configure)
     {
-        var options = new BlasOptions();
+        var options = new OpenBlasOptions();
         configure(options);
         return TryRegister(options.DllPath, options.ThreadCount, options.OpenBlasThreads, options.ThrowOnFailure, out _);
     }
@@ -74,8 +76,8 @@ public static class NivaraBlas
     /// thread count) that was in effect before. Returns <c>null</c> when registration
     /// fails; <see cref="LastDiagnostic" /> explains why.
     /// </summary>
-    public static IDisposable? EnterBlas(string? path = null, int threadCount = 1, int openBlasThreads = 1)
-        => EnterBlas(path, threadCount, openBlasThreads, throwOnFailure: false);
+    public static IDisposable? EnterOpenBlas(string? path = null, int threadCount = 1, int openBlasThreads = 1)
+        => EnterOpenBlas(path, threadCount, openBlasThreads, throwOnFailure: false);
 
     /// <summary>
     /// Registers an <see cref="OpenBlasGemmProvider" /> scoped to the returned
@@ -89,7 +91,7 @@ public static class NivaraBlas
     /// registration; process-wide. Defaults to 1.</param>
     /// <param name="throwOnFailure">When <see langword="true" />, throws <see cref="InvalidOperationException" />
     /// with <see cref="LastDiagnostic" /> when registration fails instead of returning <see langword="null" />.</param>
-    public static IDisposable? EnterBlas(string? path, int threadCount, int openBlasThreads, bool throwOnFailure)
+    public static IDisposable? EnterOpenBlas(string? path, int threadCount, int openBlasThreads, bool throwOnFailure)
     {
         if (!TryRegister(path, threadCount, openBlasThreads, throwOnFailure, out var scope))
             return null;
@@ -100,9 +102,9 @@ public static class NivaraBlas
     /// Registers an <see cref="OpenBlasGemmProvider" /> configured via <paramref name="configure" />,
     /// scoped to the returned <see cref="IDisposable" />.
     /// </summary>
-    public static IDisposable? EnterBlas(Action<BlasOptions> configure)
+    public static IDisposable? EnterOpenBlas(Action<OpenBlasOptions> configure)
     {
-        var options = new BlasOptions();
+        var options = new OpenBlasOptions();
         configure(options);
         if (!TryRegister(options.DllPath, options.ThreadCount, options.OpenBlasThreads, options.ThrowOnFailure, out var scope))
             return null;
@@ -110,8 +112,30 @@ public static class NivaraBlas
     }
 
     /// <summary>
-    /// Unregisters any provider, reverting to the managed path, and restores the OpenBLAS
-    /// thread count that was in effect before registration.
+    /// Opens a CLBlast device session. Returns <see langword="null" /> when the DLL, image,
+    /// or GPU is unavailable; <see cref="ClBlastDeviceBlas.LastDiagnostic" /> explains why.
+    /// Does not register a host-span provider and does not call <c>CLBlastFillCache</c>.
+    /// Dispose the result to release the device context.
+    /// </summary>
+    /// <param name="dllPath">Explicit <c>clblast.dll</c> path, or <see langword="null" /> to discover <c>lib/clblast.dll</c>.</param>
+    public static ClBlastDeviceBlas? UseClBlast(string? dllPath = null)
+        => ClBlastDeviceBlas.Open(dllPath, throwOnFailure: false);
+
+    /// <summary>
+    /// Opens a CLBlast device session from <paramref name="configure" />.
+    /// See <see cref="UseClBlast(string?)" />. Does not change host-span registration.
+    /// </summary>
+    public static ClBlastDeviceBlas? UseClBlast(Action<ClBlastOptions> configure)
+    {
+        var options = new ClBlastOptions();
+        configure(options);
+        return ClBlastDeviceBlas.Open(options.DllPath, options.ThrowOnFailure);
+    }
+
+    /// <summary>
+    /// Unregisters any host-span provider, reverting to the managed path, and restores the
+    /// OpenBLAS thread count that was in effect before registration. Does not dispose a
+    /// <see cref="ClBlastDeviceBlas" /> the caller still holds.
     /// </summary>
     public static void UseManaged()
     {
@@ -193,9 +217,9 @@ public static class NivaraBlas
 }
 
 /// <summary>
-/// Options for <see cref="NivaraBlas.UseBlas(Action{BlasOptions})" />.
+/// Options for <see cref="NivaraBlas.UseOpenBlas(Action{OpenBlasOptions})" />.
 /// </summary>
-public sealed class BlasOptions
+public sealed class OpenBlasOptions
 {
     /// <summary>Explicit path to libopenblas.dll. Null = auto-discover. Honoured on the
     /// process's first OpenBLAS load; a later different path is rejected.</summary>
@@ -206,7 +230,7 @@ public sealed class BlasOptions
 
     /// <summary><c>openblas_set_num_threads</c>. Defaults to 1. Process-wide: applied once,
     /// at registration, and restored by <see cref="NivaraBlas.UseManaged" /> or by disposing
-    /// the scope returned from <see cref="NivaraBlas.EnterBlas(string?, int, int)" />.</summary>
+    /// the scope returned from <see cref="NivaraBlas.EnterOpenBlas(string?, int, int)" />.</summary>
     public int OpenBlasThreads { get; set; } = 1;
 
     /// <summary>
@@ -214,6 +238,24 @@ public sealed class BlasOptions
     /// with <see cref="NivaraBlas.LastDiagnostic" /> if OpenBLAS cannot be loaded or configured.
     /// Defaults to <see langword="false" /> (failure is reported by the return value and
     /// <see cref="NivaraBlas.LastDiagnostic" />).
+    /// </summary>
+    public bool ThrowOnFailure { get; set; }
+}
+
+/// <summary>
+/// Options for <see cref="NivaraBlas.UseClBlast(Action{ClBlastOptions})" />.
+/// This does not register a host-span provider.
+/// </summary>
+public sealed class ClBlastOptions
+{
+    /// <summary>Explicit path to clblast.dll. Null discovers <c>lib/clblast.dll</c>.</summary>
+    public string? DllPath { get; set; }
+
+    /// <summary>
+    /// When <see langword="true" />, <see cref="NivaraBlas.UseClBlast(Action{ClBlastOptions})" />
+    /// throws <see cref="InvalidOperationException" /> containing <c>UNAVAILABLE</c> instead of
+    /// returning <see langword="null" />. The diagnostic is also
+    /// <see cref="ClBlastDeviceBlas.LastDiagnostic" />.
     /// </summary>
     public bool ThrowOnFailure { get; set; }
 }

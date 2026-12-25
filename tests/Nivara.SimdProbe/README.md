@@ -457,7 +457,7 @@ ADR-001 span-ified design) are `TensorsHelper` (matmul) and `RMSNormKernel`
 ## BLAS A/B probe (`blas` mode, issue #1382)
 
 Compares the managed `GradKernels.MatMulTransposedB` path against the OpenBLAS-backed
-path (`NivaraBlas.UseBlas`) for both GEMM (`aRows > 1`) and GEMV (`aRows == 1`),
+path (`NivaraBlas.UseOpenBlas`) for both GEMM (`aRows > 1`) and GEMV (`aRows == 1`),
 across square, tall-skinny, and batched shapes. The BLAS leg uses the hybrid shape
 recommended by `docs/BLAS.md` (probe record: [BLAS.md](BLAS.md) in this folder): Nivara owns the row parallelism
 (`threadCount = ProcessorCount`), OpenBLAS is called single-threaded per chunk

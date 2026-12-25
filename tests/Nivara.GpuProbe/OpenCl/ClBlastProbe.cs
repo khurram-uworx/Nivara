@@ -1,3 +1,4 @@
+using Nivara;
 using Nivara.AutoDiff.Operations;
 using Nivara.Extensions.Blas;
 using System.Diagnostics;
@@ -115,6 +116,7 @@ internal static class ClBlastProbe
             Console.WriteLine("  timing: cold = first call; steady = median of --rounds after cold.");
             Console.WriteLine("  CLBlast sample is the call through clFinish (upload excluded). OpenBLAS is one host call, threadCount=1, openBlasThreads=1.");
             RunNivaraShapes(context, queue, rounds, ref failures, ref skipped);
+            TimeProductSession(rounds);
 
             Console.WriteLine();
             if (failures == 0)
@@ -148,6 +150,55 @@ internal static class ClBlastProbe
             if (queue != 0) clReleaseCommandQueue(queue);
             if (context != 0) clReleaseContext(context);
         }
+    }
+
+    static void TimeProductSession(int rounds)
+    {
+        Console.WriteLine();
+        Console.WriteLine("  --- product API (UseClBlast, resident buffers) ---");
+        Console.WriteLine("  cold and steady are separate. Upload is not inside either sample. This is not a speed claim.");
+        using ClBlastDeviceBlas? gpu = NivaraBlas.UseClBlast();
+        if (gpu is null)
+        {
+            Console.WriteLine($"  UNAVAILABLE - {ClBlastDeviceBlas.LastDiagnostic}");
+            return;
+        }
+
+        const int m = 64;
+        const int k = 128;
+        const int n = 96;
+        float[] a = MakeFloatData(m * k, 0.01f, 0.0001f);
+        float[] b = MakeFloatData(n * k, 0.02f, -0.00005f);
+        IDeviceBuffer aBuf = gpu.CreateBuffer(DeviceBlasPrecision.Single, a.Length);
+        IDeviceBuffer bBuf = gpu.CreateBuffer(DeviceBlasPrecision.Single, b.Length);
+        IDeviceBuffer cBuf = gpu.CreateBuffer(DeviceBlasPrecision.Single, m * n);
+        gpu.CopyToDevice(a, aBuf, 0);
+        gpu.CopyToDevice(b, bBuf, 0);
+        var request = new DeviceGemmRequest(m, n, k, DeviceBlasTranspose.None, DeviceBlasTranspose.Transpose, k, k, n, 0, 0, 0);
+
+        var sw = Stopwatch.StartNew();
+        DeviceBlasStatus cold = gpu.Gemm(aBuf, bBuf, cBuf, request);
+        gpu.Queue.Finish();
+        double coldUs = sw.Elapsed.TotalMicroseconds;
+        if (!cold.IsSuccess)
+        {
+            Console.WriteLine($"  product sgemm FAIL {cold.Detail}");
+            return;
+        }
+
+        double[] samples = new double[Math.Max(1, rounds)];
+        for (int i = 0; i < samples.Length; i++)
+        {
+            sw.Restart();
+            gpu.Gemm(aBuf, bBuf, cBuf, request);
+            gpu.Queue.Finish();
+            samples[i] = sw.Elapsed.TotalMicroseconds;
+        }
+        Array.Sort(samples);
+        double median = samples.Length % 2 == 1
+            ? samples[samples.Length / 2]
+            : 0.5 * (samples[samples.Length / 2 - 1] + samples[samples.Length / 2]);
+        Console.WriteLine($"  product sgemm 64x128x96 transposed-B: cold={coldUs:F0} us steady median={median:F1} us (n={samples.Length}, upload excluded, clFinish included)");
     }
 
     const long NivaraFullVerifyMacs = 8_000_000;
@@ -202,7 +253,7 @@ internal static class ClBlastProbe
 
     static void RunNivaraShapes(nint context, nint queue, int rounds, ref int failures, ref int skipped)
     {
-        using IDisposable? scope = NivaraBlas.EnterBlas(threadCount: 1, openBlasThreads: 1);
+        using IDisposable? scope = NivaraBlas.EnterOpenBlas(threadCount: 1, openBlasThreads: 1);
         bool openBlas = scope is not null;
         if (openBlas)
             Console.WriteLine($"  OpenBLAS: {NivaraBlas.LastDiagnostic}");
