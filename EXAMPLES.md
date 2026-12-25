@@ -711,7 +711,7 @@ Console.WriteLine($"Fraud probability: {prob:P2}");
 | Multi-core training | `DataParallelTrainer` splits rows across cores via `Parallel.For` |
 | Loss function | `BCEWithLogitsLoss` — numerically stable binary classification |
 | Optimizer | `Adam` with bias-corrected adaptive learning rates |
-| Model persistence | `StateDict` / `LoadStateDict` plus `ModelSerializer.Save` / `Load` (JSON + base64 binary) |
+| Model persistence | `StateDict` / `LoadStateDict` plus `ModelSerializer.Save` / `Load` (nivara artifact envelope) |
 | Inference | `Eval()` mode, no gradient tracking by default |
 
 ---
@@ -789,15 +789,15 @@ var loop = new TrainingLoop<float>(
     optimizer, epochs: 5);
 
 // 3. Resume: restores weights AND Adam moments, continues after the saved epoch
-loop.LoadCheckpoint("fraud_checkpoint.json");
+loop.LoadCheckpoint("fraud_checkpoint.nva");
 var result = loop.Continue(additionalEpochs: 5);
 result.PrintSummary();
 // Epoch   6 | Loss:   0.041200 | Batches:  1 | Time: 0.02s
 // Epoch  10 | Loss:   0.037100 | Batches:  1 | Time: 0.02s
 
 // 4. Persist updated weights + checkpoint (epoch counter advanced)
-ModelSerializer.Save(model, "fraud_model.json");
-loop.SaveCheckpoint("fraud_checkpoint.json", result.Epochs[^1].Epoch, result.Epochs[^1].Loss);
+ModelSerializer.Save(model, "fraud_model.nva");
+loop.SaveCheckpoint("fraud_checkpoint.nva", result.Epochs[^1].Epoch, result.Epochs[^1].Loss);
 model.Eval();   // back to inference mode
 ```
 
