@@ -1,7 +1,7 @@
-using System.Diagnostics;
-using System.Runtime.InteropServices;
 using Nivara.AutoDiff.Nn;
 using Nivara.Tensors;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace Nivara.SimdProbe;
 

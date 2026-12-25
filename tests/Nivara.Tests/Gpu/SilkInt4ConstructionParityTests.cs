@@ -1,7 +1,7 @@
-using System.Numerics;
 using Nivara.AI;
 using Nivara.Silk;
 using NUnit.Framework;
+using System.Numerics;
 
 namespace Nivara.Tests.Gpu;
 

@@ -1,7 +1,7 @@
 namespace Nivara.Silk;
 
-using System.Runtime.InteropServices;
 using Nivara.AutoDiff.Nn;
+using System.Runtime.InteropServices;
 
 /// <summary>
 /// Host-side conversion from F32/BF16 weight tensors to the Silk INT4 block-32 quantized format.
