@@ -6,7 +6,9 @@ namespace Nivara.Extensions.Blas;
 /// <see cref="UseOpenBlas(int, int)" /> and <see cref="UseClBlast(string?)" /> are the
 /// two choices. Each returns a scope, or <see langword="null" /> when that choice is
 /// unavailable. <see cref="LastDiagnostic" /> names which choice failed.
-/// Disposing the OpenBLAS scope restores the previous host-span registration.
+/// The OpenBLAS scope is <see cref="OpenBlasHostBlas" />. Its multiply calls use the
+/// provider that scope registered, not whichever host registration is current.
+/// Disposing it restores the previous host-span registration.
 /// Holding it without disposing leaves that registration active.
 /// <see cref="UseManaged" /> clears the host-span registration only. It does not
 /// dispose a device session the caller still holds.
@@ -28,22 +30,23 @@ public static class NivaraBlas
         => lastDiagnostic = string.IsNullOrEmpty(detail) ? choice : $"{choice}: {detail}";
 
     /// <summary>
-    /// Registers OpenBLAS for host-span GEMM and GEMV. Returns a scope whose dispose
-    /// restores the previous registration. Returns <see langword="null" /> when the DLL
-    /// is unavailable; <see cref="LastDiagnostic" /> explains why. Holding the scope
-    /// without disposing leaves the registration active.
+    /// Registers OpenBLAS for host-span GEMM and GEMV. Returns
+    /// <see cref="OpenBlasHostBlas" />, whose dispose restores the previous registration.
+    /// Returns <see langword="null" /> when the DLL is unavailable;
+    /// <see cref="LastDiagnostic" /> explains why. Holding the scope without disposing
+    /// leaves the registration active.
     /// </summary>
     /// <param name="threadCount">Nivara row-block count. Not the OpenBLAS pool size.</param>
     /// <param name="openBlasThreads"><c>openblas_set_num_threads</c>. Applied once, at
     /// registration. Defaults to 1.</param>
-    public static IDisposable? UseOpenBlas(int threadCount = 1, int openBlasThreads = 1)
+    public static OpenBlasHostBlas? UseOpenBlas(int threadCount = 1, int openBlasThreads = 1)
         => UseOpenBlas(path: null, threadCount: threadCount, openBlasThreads: openBlasThreads);
 
     /// <summary>
     /// Registers OpenBLAS from <paramref name="path" />. See <see cref="UseOpenBlas(int, int)" />.
     /// The path is honoured on the process's first OpenBLAS load; a later different file is rejected.
     /// </summary>
-    public static IDisposable? UseOpenBlas(string? path, int threadCount = 1, int openBlasThreads = 1)
+    public static OpenBlasHostBlas? UseOpenBlas(string? path, int threadCount = 1, int openBlasThreads = 1)
         => UseOpenBlas(path, threadCount, openBlasThreads, throwOnFailure: false);
 
     /// <summary>
@@ -51,9 +54,9 @@ public static class NivaraBlas
     /// is <see langword="true" />, failure throws <see cref="InvalidOperationException" />
     /// instead of returning <see langword="null" />.
     /// </summary>
-    public static IDisposable? UseOpenBlas(string? path, int threadCount, int openBlasThreads, bool throwOnFailure)
+    public static OpenBlasHostBlas? UseOpenBlas(string? path, int threadCount, int openBlasThreads, bool throwOnFailure)
     {
-        if (!TryRegister(path, threadCount, openBlasThreads, throwOnFailure, out IDisposable? scope))
+        if (!TryRegister(path, threadCount, openBlasThreads, throwOnFailure, out OpenBlasHostBlas? scope))
             return null;
         return scope;
     }
@@ -61,7 +64,7 @@ public static class NivaraBlas
     /// <summary>
     /// Registers OpenBLAS from <paramref name="configure" />. See <see cref="UseOpenBlas(int, int)" />.
     /// </summary>
-    public static IDisposable? UseOpenBlas(Action<OpenBlasOptions> configure)
+    public static OpenBlasHostBlas? UseOpenBlas(Action<OpenBlasOptions> configure)
     {
         var options = new OpenBlasOptions();
         configure(options);
@@ -108,7 +111,19 @@ public static class NivaraBlas
         }
     }
 
-    static bool TryRegister(string? path, int threadCount, int openBlasThreads, bool throwOnFailure, out IDisposable? scope)
+    internal static void RestoreRegistration(ref int disposed, ProviderRegistration? previousRegistration, int previousThreads)
+    {
+        if (Interlocked.Exchange(ref disposed, 1) != 0)
+            return;
+        lock (Gate)
+        {
+            ProviderRegistry.Current = previousRegistration;
+            try { OpenBlasInterop.SetNumThreads(previousThreads); }
+            catch (DllNotFoundException) { /* library was never loaded */ }
+        }
+    }
+
+    static bool TryRegister(string? path, int threadCount, int openBlasThreads, bool throwOnFailure, out OpenBlasHostBlas? scope)
     {
         scope = null;
         string? failure = null;
@@ -139,7 +154,7 @@ public static class NivaraBlas
                     previousOpenBlasThreads = previousThreads;
                     Note("OpenBLAS", OpenBlasInterop.Config);
 
-                    scope = new RegistrationScope(previousRegistration, previousThreads);
+                    scope = new OpenBlasHostBlas(gemm, gemv, previousRegistration, previousThreads);
                 }
             }
             catch (InvalidOperationException ex)
@@ -155,23 +170,6 @@ public static class NivaraBlas
         if (throwOnFailure)
             throw new InvalidOperationException(failure);
         return false;
-    }
-
-    sealed class RegistrationScope(ProviderRegistration? previousRegistration, int previousThreads) : IDisposable
-    {
-        int disposed;
-
-        public void Dispose()
-        {
-            if (Interlocked.Exchange(ref disposed, 1) != 0)
-                return;
-            lock (Gate)
-            {
-                ProviderRegistry.Current = previousRegistration;
-                try { OpenBlasInterop.SetNumThreads(previousThreads); }
-                catch (DllNotFoundException) { /* library was never loaded */ }
-            }
-        }
     }
 }
 
