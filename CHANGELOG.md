@@ -13,6 +13,10 @@ All notable changes to Nivara are documented here. Released versions are publish
 - **CLBlast device session**: `NivaraBlas.UseClBlast` opens a resident OpenCL GEMM/GEMV session (`ClBlastDeviceBlas`). It does not register `IGemmProvider` or `IGemvProvider`. Short `Gemm` / `Gemv` take dimensions; the request types remain for non-zero offsets. Steady-state calls do not upload. Missing DLL, bad image, no GPU, and missing fp64 (`-2044`) are explicit results. Cache default is none.
 - **OpenBLAS host session**: `OpenBlasHostBlas.Gemm` and `Gemv` multiply caller-owned float/double spans. Alpha is 1 and beta is 0. A non-positive dimension throws `ArgumentOutOfRangeException`; a short span throws `ArgumentException`; a call after dispose throws `ObjectDisposedException`. This is not a device adapter.
 
+### Fixed
+
+- **BF16 INT8 Silk upload**: Qwen and SmolLM layer uploads quantize already-transposed BF16 weights once, matching the float INT8 pack. They no longer pass that span to `QuantizeFromBf16`, which expects checkpoint layout and transposes again. Prefill still reads the exact widened F32 copy. Packed INT8 buffers are allocated by byte length.
+
 ### Changed
 
 - **LoRA adapter manifest targets (#1952)**: `LoraAdapterIO.NormalizeTargets`/`ParseTargets` now canonicalize LoRA manifest target lists as a distinct set in canonical order (`q,k,v,o,gate,up,down`, then `ffn` when present). Duplicates and out-of-canonical-order target lists are rejected by Save/Validate/Load; merged-export provenance (`nivara.adapter.targets`, `nivara.adapter.content_sha256`) is now stable across `.nva`/PEFT/GGUF representations of the same logical adapter.
