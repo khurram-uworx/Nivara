@@ -605,7 +605,7 @@ static class Program
                     runtime, bertConfig, model.ToSilkTensors(), BertGpuNaming.DistilBert,
                     maxBatch, maxSeqLen, trainableLayerCount: cli.TrainableLayers);
             using var runner = trainer.CreateInferenceRunner();
-            Console.WriteLine($"  Device: trainer.DeviceDescription, classes={trainer.NumClasses}");
+            Console.WriteLine($"  Device: {trainer.DeviceDescription}, classes={trainer.NumClasses}");
             if (cli.TrainableLayers >= 0)
                 Console.WriteLine($"  Trainable layers: {Math.Clamp(cli.TrainableLayers, 0, bertConfig.NumHiddenLayers)} (head always trainable)");
 

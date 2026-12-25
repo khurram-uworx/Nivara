@@ -363,7 +363,7 @@ public static class Qwen
             Console.Error.WriteLine("Warning: both --adapter and --merge-adapter were set; using --merge-adapter (runtime --adapter skipped).");
         }
         buildSw.Stop();
-        Console.WriteLine($"Device: session.DeviceDescription  Vocab: {config.VocabSize}");
+        Console.WriteLine($"Device: {session.DeviceDescription}  Vocab: {config.VocabSize}");
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine($"Prompt tokens: {promptIds.Count}; decode cap {MaxNewTokensSynthetic}; protocol: cached 3-run median");
 
@@ -405,7 +405,7 @@ public static class Qwen
         using (session)
         {
             buildSw.Stop();
-            Console.WriteLine($"Device: session.DeviceDescription  Vocab: {config.VocabSize}");
+            Console.WriteLine($"Device: {session.DeviceDescription}  Vocab: {config.VocabSize}");
             Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
             Console.WriteLine();
 
@@ -489,7 +489,7 @@ public static class Qwen
         using (session)
         {
             buildSw.Stop();
-            Console.WriteLine($"Device: session.DeviceDescription  Vocab: {config.VocabSize}");
+            Console.WriteLine($"Device: {session.DeviceDescription}  Vocab: {config.VocabSize}");
             Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
             Console.WriteLine();
 
@@ -1163,7 +1163,7 @@ public static class Qwen
         var buildSw = System.Diagnostics.Stopwatch.StartNew();
         using var session = new SilkQwenSession(ToSilkConfig(config), (dynamic)tensors, enableQueueProfiling: false, Program.ResolvedQuantization, flashDecodeMode, flashDecodeKvChunkSize);
         buildSw.Stop();
-        Console.WriteLine($"Device: session.DeviceDescription");
+        Console.WriteLine($"Device: {session.DeviceDescription}");
         Console.WriteLine($"Model build: {buildSw.ElapsedMilliseconds} ms");
         Console.WriteLine();
 
