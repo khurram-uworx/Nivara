@@ -168,7 +168,7 @@ using (gpu)
 }
 ```
 
-The standalone probe remains `dotnet run -c Release --project tests/Nivara.GpuProbe -- clblast`. Its ratios exclude upload and are not a claim that the resident path beats CPU-span or managed.
+The standalone probe remains `dotnet run -c Release --project tests/Nivara.GpuProbe -- clblast`. The 2026-12-25 product comparison does not show a resident-buffer benefit over both host-span and managed. Round-trip is a separate line. The older ratios exclude upload and are not that comparison.
 
 ## Where to look
 
