@@ -61,7 +61,7 @@ Host: Intel Iris Xe (OpenCL 3.0 NEO, `Intel(R) OpenCL Graphics`), Windows x64, .
 ## Integration implication (not implemented)
 
 - Do **not** plug CLBlast behind the existing host-span `IGemmProvider`/`IGemvProvider` as a real backend.
-- A real path would be a device-buffer GEMM/GEMV seam (independent of Silk) with explicit queue/buffer ownership.
+- A real path requires the separate device-buffer GEMM/GEMV seam decided by [ADR-013](../adr/013-device-buffer-blas-seam.md): core-neutral contracts, Extensions-only CLBlast/OpenCL implementation, explicit queue/buffer ownership, and no hidden host copies.
 - When/if promoted into product code, add a CLBlast/OpenCL device-buffer section in `docs/BLAS.md` (this file remains the probe/research record).
 
 ## Sources

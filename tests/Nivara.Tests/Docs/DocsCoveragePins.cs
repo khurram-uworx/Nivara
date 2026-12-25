@@ -9,21 +9,25 @@ internal static class DocsCoveragePins
     /// <summary>
     /// Count of citations found repository-wide. Pinned deliberately: see the coverage test.
     /// 107 + 3 (SILK-PARITY.md Incident analytics row: restored AnalyzeGroupedAggregation symbol anchor and added AnalyzeDegradationOrderingSilk/AnalyzeSaturationOrderingSilk/AnalyzeGroupedAggregationMultiStatSilk evidence anchors, #1864).
+    /// 110 + 2 (docs/research/BATCHING.md symbol anchors LlamaForCausalLM.cs::Forward(int[]) and AttentionKernels.cs::BatchedAttention, added in 1d194eb8 without a pin update).
     /// </summary>
-    internal const int ExpectedCitationCount = 110;
+    internal const int ExpectedCitationCount = 112;
 
     /// <summary>
     /// Count of documents carrying at least one citation. Pinned deliberately.
+    /// 17 + 1 (docs/research/BATCHING.md carries the two symbol anchors above).
     /// </summary>
-    internal const int ExpectedCitedDocumentCount = 17;
+    internal const int ExpectedCitedDocumentCount = 18;
 
     /// <summary>
     /// Documents in scope: the <c>*.md</c> files at the repository root plus the reader-facing
     /// documents under <c>docs/</c>.
     /// 63 - 5 (docs/STREAMING-PROPOSAL.md removed; pin reconciled to current scanned scope).
     /// 58 + 1 (docs/research/CLBLAST.md added by PR 2019; pin reconciled to scanned scope).
+    /// 59 + 2 (docs/research/BATCHING.md and docs/research/TENSORS.md added in 1d194eb8 without a pin update).
+    /// 61 + 1 (docs/adr/013-device-buffer-blas-seam.md, #2020).
     /// </summary>
-    internal const int ExpectedDocumentCount = 59;
+    internal const int ExpectedDocumentCount = 62;
 
     /// <summary>
     /// Source citations discovered across the narrowed markdown scope, in both forms: the
@@ -40,7 +44,8 @@ internal static class DocsCoveragePins
     /// 816 + 1 (DECISION-MODELS.md points to SPACEOPS.md for SpaceOpsDecisionClient, #2000).
     /// 817 + 9 (SILK-PARITY.md + SILK-PARITY-EVIDENCE.md training parity contract/manifest doc refs, #1863).
     /// 826 + 1 (docs/research/CLBLAST.md added by PR 2019; pin reconciled to scanned scope).
+    /// 827 + 2 (AGENTS.md ADR-013 index path and the docs/BLAS.md reference inside ADR-013, #2020).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 827;
+    internal const int ExpectedDocumentReferenceCount = 829;
 }
 
