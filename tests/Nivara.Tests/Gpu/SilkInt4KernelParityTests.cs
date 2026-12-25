@@ -64,6 +64,83 @@ public sealed class SilkInt4KernelParityTests
         RunRope(hidden: 576, nHeadsQ: 9, nHeadsK: 3, headDim: 64, position: 3, seed: 0x20344001u);
     }
 
+    [Test]
+    public void RmsNormGemvSubgroupInt4_MatchesCpuKernel()
+    {
+        RunSubgroupGemv(64, 96, hasBias: true, 0x20451001u);
+        RunSubgroupGemv(576, 192, hasBias: false, 0x20451002u);
+        RunSubgroupGemv(64, 97, hasBias: true, 0x20451003u);
+        RunSubgroupGemv(4128, 8, hasBias: false, 0x20451004u);
+    }
+
+    [Test]
+    public void RmsNormGemvSubgroupInt4Rope_MatchesHost_SmolLmHeadShape()
+    {
+        RunSubgroupRope(hidden: 576, nHeadsQ: 9, nHeadsK: 3, headDim: 64, position: 3, seed: 0x20452001u);
+    }
+
+    [Test]
+    public void RmsNormGemvSwiGluSubgroupInt4_MatchesHostSilu()
+    {
+        RunSubgroupSwiGlu(64, 96, 0x20453001u);
+        RunSubgroupSwiGlu(64, 97, 0x20453002u);
+        RunSubgroupSwiGlu(4128, 8, 0x20453003u);
+    }
+
+    [Test]
+    public void SubgroupInt4Launchers_ForceDisabled_FallBackBitForBit()
+    {
+        SilkRuntime silk;
+        try { silk = new SilkRuntime(enableSubgroups: false); }
+        catch (Exception ex) { SilkTestGuards.IgnoreIfNoGpu(ex); throw; }
+
+        using (silk)
+        {
+            Assert.That(silk.SupportsSubgroups, Is.False);
+            Assert.That(silk.HasKernel(SilkKernels.RmsNormGemvSubgroupInt4), Is.False);
+            Assert.That(silk.HasKernel(SilkKernels.RmsNormGemvSubgroupInt4Rope), Is.False);
+            Assert.That(silk.HasKernel(SilkKernels.RmsNormGemvSwiGluSubgroupInt4), Is.False);
+
+            const int k = 64;
+            const int cols = 97;
+            const float eps = 1e-5f;
+            float[] x = Randoms(k, 0x20454001u);
+            float[] gamma = Randoms(k, 0x20454002u);
+            var weight = Quantize(Randoms(k * cols, 0x20454003u), k, cols);
+            float[] bias = Randoms(cols, 0x20454004u);
+
+            nint sx = silk.Allocate(k);
+            nint sg = silk.Allocate(k);
+            nint sw = UploadPacked(silk, weight.Data);
+            nint ss = silk.Allocate(weight.Scales.Length);
+            nint sb = silk.Allocate(cols);
+            nint sBase = silk.Allocate(cols);
+            nint sSub = silk.Allocate(cols);
+            silk.Upload(sx, x);
+            silk.Upload(sg, gamma);
+            silk.Upload(ss, weight.Scales);
+            silk.Upload(sb, bias);
+            SilkLauncher.Fill(silk, sBase, 0f, cols);
+            SilkLauncher.Fill(silk, sSub, 0f, cols);
+
+            SilkLauncher.GemvSlot[] slots(nint output) => [new SilkLauncher.GemvSlot(sw, sb, output, cols, ss)];
+            SilkLauncher.RmsNormGemvInt4(silk, sx, sg, slots(sBase), true, 1, k, weight.NumBlocks, eps);
+            SilkLauncher.RmsNormGemvSubgroupInt4(silk, sx, sg, slots(sSub), true, 1, k, weight.NumBlocks, eps);
+            silk.Finish();
+            AssertBitsEqual(silk.Download(sBase, cols), silk.Download(sSub, cols), "subgroup int4 gemv fallback");
+
+            SilkLauncher.Fill(silk, sBase, 0f, cols);
+            SilkLauncher.Fill(silk, sSub, 0f, cols);
+            SilkLauncher.RmsNormGemvSwiGluInt4(silk, sx, sg, sw, ss, sw, ss, sBase, k, cols, weight.NumBlocks, eps);
+            SilkLauncher.RmsNormGemvSwiGluSubgroupInt4(silk, sx, sg, sw, ss, sw, ss, sSub, k, cols, weight.NumBlocks, eps);
+            silk.Finish();
+            AssertBitsEqual(silk.Download(sBase, cols), silk.Download(sSub, cols), "subgroup int4 swiglu fallback");
+
+            silk.Release(sx); silk.Release(sg); silk.Release(sw); silk.Release(ss); silk.Release(sb);
+            silk.Release(sBase); silk.Release(sSub);
+        }
+    }
+
     static void RunGemm(int rows, int k, int cols, uint seed)
     {
         using var silk = Device();
@@ -498,6 +575,175 @@ public sealed class SilkInt4KernelParityTests
 
         AssertScaled(silk.Download(sc, expected.Length), expected, $"gemm_nt_int4 {rows}x{k}x{cols}");
         silk.Release(sa); silk.Release(sw); silk.Release(ss); silk.Release(sc);
+    }
+
+    static void RequireSubgroup(SilkRuntime silk, string kernel)
+    {
+        if (!silk.SupportsSubgroups)
+            Assert.Ignore("Subgroups not supported on this device; skipping INT4 subgroup parity.");
+        Assert.That(silk.HasKernel(kernel), Is.True, $"{kernel} was not built on a subgroup device.");
+    }
+
+    static void RunSubgroupGemv(int k, int cols, bool hasBias, uint seed)
+    {
+        using var silk = Device();
+        RequireSubgroup(silk, SilkKernels.RmsNormGemvSubgroupInt4);
+        const float eps = 1e-5f;
+        float[] x = Randoms(k, seed);
+        float[] gamma = Randoms(k, seed + 1);
+        float[] bias = hasBias ? Randoms(cols, seed + 2) : new float[cols];
+        var weight = Quantize(Randoms(k * cols, seed + 3), k, cols);
+        float[] normed = RmsNorm(x, gamma, eps);
+        float[] expected = new float[cols];
+        Int4Block32Kernels.MatMulTransposedB(normed, weight, expected, 1, k, cols);
+        if (hasBias)
+            for (int i = 0; i < cols; i++) expected[i] += bias[i];
+
+        nint sx = silk.Allocate(k);
+        nint sg = silk.Allocate(k);
+        nint sw = UploadPacked(silk, weight.Data);
+        nint ss = silk.Allocate(weight.Scales.Length);
+        nint sb = silk.Allocate(cols);
+        nint sc = silk.Allocate(cols);
+        silk.Upload(sx, x);
+        silk.Upload(sg, gamma);
+        silk.Upload(ss, weight.Scales);
+        silk.Upload(sb, bias);
+        SilkLauncher.Fill(silk, sc, 0f, cols);
+        SilkLauncher.RmsNormGemvSubgroupInt4(silk, sx, sg,
+            [new SilkLauncher.GemvSlot(sw, sb, sc, cols, ss)],
+            hasBias, 1, k, weight.NumBlocks, eps);
+        silk.Finish();
+
+        AssertScaled(silk.Download(sc, cols), expected, $"rms_norm_gemv_subgroup_int4 {k}x{cols} bias={hasBias}");
+        silk.Release(sx); silk.Release(sg); silk.Release(sw); silk.Release(ss); silk.Release(sb); silk.Release(sc);
+    }
+
+    static void RunSubgroupRope(int hidden, int nHeadsQ, int nHeadsK, int headDim, int position, uint seed)
+    {
+        using var silk = Device();
+        RequireSubgroup(silk, SilkKernels.RmsNormGemvSubgroupInt4Rope);
+        const float eps = 1e-5f;
+        int qCols = nHeadsQ * headDim;
+        int kCols = nHeadsK * headDim;
+        int half = headDim / 2;
+        float[] x = Randoms(hidden, seed);
+        float[] gamma = Randoms(hidden, seed + 1);
+        var wq = Quantize(Randoms(hidden * qCols, seed + 2), hidden, qCols);
+        var wk = Quantize(Randoms(hidden * kCols, seed + 3), hidden, kCols);
+        var wv = Quantize(Randoms(hidden * kCols, seed + 4), hidden, kCols);
+        float[] normed = RmsNorm(x, gamma, eps);
+        float[] q = new float[qCols];
+        float[] k = new float[kCols];
+        float[] v = new float[kCols];
+        Int4Block32Kernels.MatMulTransposedB(normed, wq, q, 1, hidden, qCols);
+        Int4Block32Kernels.MatMulTransposedB(normed, wk, k, 1, hidden, kCols);
+        Int4Block32Kernels.MatMulTransposedB(normed, wv, v, 1, hidden, kCols);
+
+        int table = (position + 1) * half;
+        float[] cos = new float[table];
+        float[] sin = new float[table];
+        for (int i = 0; i < table; i++)
+        {
+            float angle = 0.01f * (i + 1);
+            cos[i] = MathF.Cos(angle);
+            sin[i] = MathF.Sin(angle);
+        }
+        ApplyRope(q, nHeadsQ, headDim, position, cos, sin);
+        ApplyRope(k, nHeadsK, headDim, position, cos, sin);
+
+        nint sx = silk.Allocate(hidden);
+        nint sg = silk.Allocate(hidden);
+        nint swq = UploadPacked(silk, wq.Data);
+        nint ssq = silk.Allocate(wq.Scales.Length);
+        nint swk = UploadPacked(silk, wk.Data);
+        nint ssk = silk.Allocate(wk.Scales.Length);
+        nint swv = UploadPacked(silk, wv.Data);
+        nint ssv = silk.Allocate(wv.Scales.Length);
+        nint bias = silk.Allocate(Math.Max(qCols, kCols));
+        nint sq = silk.Allocate(qCols);
+        nint sk = silk.Allocate(kCols);
+        nint sv = silk.Allocate(kCols);
+        nint spos = silk.Allocate(1);
+        nint scos = silk.Allocate(table);
+        nint ssin = silk.Allocate(table);
+        silk.Upload(sx, x);
+        silk.Upload(sg, gamma);
+        silk.Upload(ssq, wq.Scales);
+        silk.Upload(ssk, wk.Scales);
+        silk.Upload(ssv, wv.Scales);
+        silk.Upload(spos, new[] { position });
+        silk.Upload(scos, cos);
+        silk.Upload(ssin, sin);
+        SilkLauncher.Fill(silk, sq, 0f, qCols);
+        SilkLauncher.Fill(silk, sk, 0f, kCols);
+        SilkLauncher.Fill(silk, sv, 0f, kCols);
+        SilkLauncher.RmsNormGemvSubgroupInt4Rope(silk, sx, sg,
+            [
+                new SilkLauncher.GemvSlot(swq, bias, sq, qCols, ssq),
+                new SilkLauncher.GemvSlot(swk, bias, sk, kCols, ssk),
+                new SilkLauncher.GemvSlot(swv, bias, sv, kCols, ssv),
+            ],
+            hasBias: false, aRows: 1, aCols: hidden, numBlocks: wq.NumBlocks, eps: eps,
+            spos, scos, ssin, nHeadsQ, nHeadsK, headDim);
+        silk.Finish();
+
+        Assert.That(wq.NumBlocks, Is.EqualTo(wk.NumBlocks));
+        AssertScaled(silk.Download(sq, qCols), q, "int4 subgroup rope Q");
+        AssertScaled(silk.Download(sk, kCols), k, "int4 subgroup rope K");
+        AssertScaled(silk.Download(sv, kCols), v, "int4 subgroup rope V");
+
+        nint[] bufs = [sx, sg, swq, ssq, swk, ssk, swv, ssv, bias, sq, sk, sv, spos, scos, ssin];
+        foreach (nint b in bufs) silk.Release(b);
+    }
+
+    static void RunSubgroupSwiGlu(int k, int cols, uint seed)
+    {
+        using var silk = Device();
+        RequireSubgroup(silk, SilkKernels.RmsNormGemvSwiGluSubgroupInt4);
+        const float eps = 1e-5f;
+        float[] x = Randoms(k, seed);
+        float[] gamma = Randoms(k, seed + 1);
+        var gate = Quantize(Randoms(k * cols, seed + 2), k, cols);
+        var up = Quantize(Randoms(k * cols, seed + 3), k, cols);
+        float[] normed = RmsNorm(x, gamma, eps);
+        float[] g = new float[cols];
+        float[] u = new float[cols];
+        Int4Block32Kernels.MatMulTransposedB(normed, gate, g, 1, k, cols);
+        Int4Block32Kernels.MatMulTransposedB(normed, up, u, 1, k, cols);
+        var expected = new float[cols];
+        for (int i = 0; i < cols; i++)
+            expected[i] = g[i] * (1f / (1f + MathF.Exp(-g[i]))) * u[i];
+
+        nint sx = silk.Allocate(k);
+        nint sg = silk.Allocate(k);
+        nint swg = UploadPacked(silk, gate.Data);
+        nint ssg = silk.Allocate(gate.Scales.Length);
+        nint swu = UploadPacked(silk, up.Data);
+        nint ssu = silk.Allocate(up.Scales.Length);
+        nint so = silk.Allocate(cols);
+        silk.Upload(sx, x);
+        silk.Upload(sg, gamma);
+        silk.Upload(ssg, gate.Scales);
+        silk.Upload(ssu, up.Scales);
+        SilkLauncher.Fill(silk, so, 0f, cols);
+        SilkLauncher.RmsNormGemvSwiGluSubgroupInt4(silk, sx, sg, swg, ssg, swu, ssu, so, k, cols, gate.NumBlocks, eps);
+        silk.Finish();
+
+        Assert.That(gate.NumBlocks, Is.EqualTo(up.NumBlocks));
+        AssertScaled(silk.Download(so, cols), expected, $"rms_norm_gemv_swiglu_subgroup_int4 {k}x{cols}");
+        silk.Release(sx); silk.Release(sg); silk.Release(swg); silk.Release(ssg); silk.Release(swu); silk.Release(ssu); silk.Release(so);
+    }
+
+    static void AssertBitsEqual(float[] actual, float[] expected, string label)
+    {
+        Assert.That(actual.Length, Is.EqualTo(expected.Length), label);
+        for (int i = 0; i < expected.Length; i++)
+        {
+            Assert.That(BitConverter.SingleToInt32Bits(actual[i]),
+                Is.EqualTo(BitConverter.SingleToInt32Bits(expected[i])),
+                $"{label} element {i}");
+        }
     }
 
     static Int4Block32Weight Quantize(float[] transposed, int inDim, int outDim)
