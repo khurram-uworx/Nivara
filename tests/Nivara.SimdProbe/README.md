@@ -532,14 +532,19 @@ Correctness gate: bitwise equality (`BitConverter.SingleToInt32Bits`) vs the fla
 
 Benchmark methodology: Release build, warmup, then median of 7 interleaved rounds alternating first-measured side (current/simd/old) to reduce drift bias.
 
-Results (2026-12-25, .NET 11.0.1, X64, Release, human-approved run captured to `release/vCurrent/int8-int4-prefill-2043.txt`; run was stopped after the first three shape groups because CPU prefill sweeps are slow — signal was already clear):
+Results (2026-12-25, .NET 11.0.1, X64, Release, human-approved quick all-shapes run, `--quick --max-shapes 7`, captured to `release/vCurrent/int8-int4-prefill-2043-quick-allshapes.txt`):
 
-| Shape | INT8 current | INT8 simd scalar-dequant | INT8 simd convert-dequant | INT8 old(boundary) | INT4 current | INT4 simd | INT4 old(boundary) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| smollm q/o [8x576x576] | 5.029 ms | 4.193 ms (0.834x) | 3.254 ms (0.647x) | 13.621 ms (2.709x) | 38.666 ms | 38.182 ms (0.987x) | 47.413 ms (1.226x) |
-| smollm gate/up [8x576x1536] | 22.346 ms | 18.508 ms (0.828x) | 16.871 ms (0.755x) | 53.681 ms (2.402x) | (not captured) | (not captured) | (not captured) |
+| Shape | INT8 current | INT8 scalar-dequant | INT8 convert-dequant | INT8 old | INT4 current | INT4 simd (branchy) | INT4 simd-branchless | INT4 old |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| smollm q/o [8x576x576] | 7.093 ms | 9.085 ms (1.281x) | 7.211 ms (1.017x) | 27.329 ms (3.853x) | 51.234 ms | 47.641 ms (0.930x) | 14.329 ms (0.280x) | 69.151 ms (1.350x) |
+| smollm gate/up [8x576x1536] | 10.593 ms | 15.263 ms (1.441x) | 18.936 ms (1.788x) | 76.692 ms (7.240x) | 137.757 ms | 128.173 ms (0.930x) | 24.941 ms (0.181x) | 196.122 ms (1.424x) |
+| smollm down [8x1536x576] | 20.854 ms | 17.072 ms (0.819x) | 20.327 ms (0.975x) | 75.319 ms (3.612x) | 111.269 ms | 108.915 ms (0.979x) | 25.312 ms (0.227x) | 179.725 ms (1.615x) |
+| qwen qkv/o [8x896x896] | 18.060 ms | 22.153 ms (1.227x) | 16.425 ms (0.909x) | 70.984 ms (3.930x) | 124.177 ms | 119.177 ms (0.960x) | 36.788 ms (0.296x) | 166.549 ms (1.341x) |
+| qwen gate/up [8x896x4864] | 84.872 ms | 117.433 ms (1.384x) | 93.245 ms (1.099x) | 340.951 ms (4.017x) | 681.983 ms | 594.733 ms (0.872x) | 141.909 ms (0.208x) | 872.514 ms (1.279x) |
+| qwen down [8x4864x896] | 46.049 ms | 91.878 ms (1.995x) | 105.864 ms (2.299x) | 323.900 ms (7.034x) | 627.586 ms | 617.180 ms (0.983x) | 216.075 ms (0.344x) | 837.931 ms (1.335x) |
+| smollm q/o prompt32 [32x576x576] | 27.413 ms | 25.972 ms (0.947x) | 19.924 ms (0.727x) | 96.913 ms (3.535x) | 149.396 ms | 178.430 ms (1.194x) | 59.589 ms (0.399x) | 262.888 ms (1.760x) |
 
-All SIMD candidates were BITWISE vs the flat scalar reference in correctness mode. INT8 `convert-dequant` was the clear win and was adopted in `Int8Block32Kernels` (flat k-order preserved, separate TensorPrimitives passes, no FMA). INT4 SIMD was near-neutral in the captured shape (nibble unpack dominates), so INT4 kernel was left unchanged pending a fuller measurement.
+All SIMD candidates were BITWISE vs the flat scalar reference in correctness mode. Decision: **INT4 branchless-unpack + separate TensorPrimitives tail adopted** (0.18-0.40x of current, bitwise, flat k-order/no-FMA preserved). **INT8 kept as original flat scalar** — convert-dequant was mixed and regressed badly on qwen down/gate-up (up to ~2.3x), so no INT8 kernel swap.
 
 ## Nvz/Npz read baseline (`nvz-read` mode, issue #1725)
 
