@@ -419,7 +419,7 @@ backend; training and scoring stay on CPU, and GPU training is a documented foll
 
 ## Release benchmark (last reading) — EmbeddingGemma2
 
-Release benchmark (last reading) — v1.5.8 evidence (`release/v1.5.8/benchmark-manifest.json`, `status.txt` PASS_COMPOSED; leg `embeddinggemma2` FRESH). Source artefact: `release/v1.5.8/nivarainference-embeddinggemma2.txt`.
+Release benchmark (last reading) — v1.5.8 evidence (`release/v1.5.8/benchmark-manifest.json`, `status.txt` PASS_COMPOSED; leg `embeddinggemma2` FRESH). Source artefact: `release/v1.5.8/nivarainference-embeddinggemma2.txt`. v1.5.9 did not rerun this leg. The same artefact was copied to `release/v1.5.9/nivarainference-embeddinggemma2.txt`. Probe captures under `release/v1.5.9/embeddinggemma2-*.txt` are a different session and are not mixed into the table below. No v1.5.9 ratio was computed.
 
 - Machine/session (artefact): host=Thinkpad (manifest). Silk device reported as `Intel(R) Graphics` (OpenCL hybrid path); OpenCL driver version not recorded in the artefact. .NET 11.0.1 (per inference capture header).
 - Workload: 4 sentences, 3 iterations, mean pooling, prompt=`SearchDocument`, dim=768.

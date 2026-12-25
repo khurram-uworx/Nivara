@@ -532,7 +532,7 @@ Correctness gate: bitwise equality (`BitConverter.SingleToInt32Bits`) vs the fla
 
 Benchmark methodology: Release build, warmup, then median of 7 interleaved rounds alternating first-measured side (current/simd/old) to reduce drift bias.
 
-Results (2026-12-25, .NET 11.0.1, X64, Release, human-approved quick all-shapes run, `--quick --max-shapes 7`, captured to `release/vCurrent/int8-int4-prefill-2043-quick-allshapes.txt`):
+Results (2026-12-25, .NET 11.0.1, X64, Release, human-approved quick all-shapes run, `--quick --max-shapes 7`, captured to `release/vCurrent/int8-int4-prefill-2043-quick-allshapes.txt` and promoted to `release/v1.5.9/int8-int4-prefill-2043-quick-allshapes.txt`):
 
 | Shape | INT8 current | INT8 scalar-dequant | INT8 convert-dequant | INT8 old | INT4 current | INT4 simd (branchy) | INT4 simd-branchless | INT4 old |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|

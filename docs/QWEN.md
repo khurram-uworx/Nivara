@@ -241,7 +241,7 @@ checkpoint) are absent.
 
 ## Performance
 
-Release benchmark (last reading) — v1.5.8 evidence checked (`release/v1.5.8/benchmark-manifest.json`, `status.txt` PASS_COMPOSED). No Qwen inference artefact was captured in v1.5.8 (no `nivarainference-*-qwen*` files; qwen not present in `nivarainference-cpu.txt`/`nivarainference-silk.txt`). Qwen rows below remain carried from v1.5.5 with explicit provenance; no new numbers and no cross-session ratios.
+Release benchmark (last reading) — v1.5.8 evidence checked (`release/v1.5.8/benchmark-manifest.json`, `status.txt` PASS_COMPOSED). No Qwen inference artefact was captured in v1.5.8 (no `nivarainference-*-qwen*` files; qwen not present in `nivarainference-cpu.txt`/`nivarainference-silk.txt`). Qwen rows below remain carried from v1.5.5 with explicit provenance; no new numbers and no cross-session ratios. v1.5.9 did not rerun the plain-prompt benchmark. Supplementary GGUF Silk captures from staging were copied to `release/v1.5.9/qwen-bench/`; they are not the plain-prompt pair and no ratio was computed from them.
 
 - Carried source (v1.5.5): `release/v1.5.5/nivarainference-cpu.txt`, `release/v1.5.5/nivarainference-silk.txt` (manually terminated run, `status.txt` missing). Machine/session: Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11; Silk on `Intel(R) Graphics` OpenCL (driver version not recorded).
 - Comparability rule (unchanged): CPU tool-call benchmark is diagnostic/non-comparable to Silk plain-prompt; comparable pair is `qwen --plain benchmark` (CPU) vs `qwen --silk benchmark` (Silk) with same prompt/cap/protocol.

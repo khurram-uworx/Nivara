@@ -978,6 +978,8 @@ Agent workflow (compare release A → B):
 ## Results
 
 *Recorded 2026-12-20 - Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0 (Release). Medians of 3 child processes (`--runs 3`). Source: `release/v1.5.8/nivara-perf.json`.*
+
+v1.5.9 did not rerun the core harness. This table is the v1.5.8 reading; the JSON copy is `release/v1.5.9/nivara-perf.json`. No v1.5.9 delta was computed.
 | Scenario | Prev | Current | Δ% | B/op | gen0/op |
 |---|---|---|---|---|---|
 | ColumnAdd 1M x float | 1,500 | 1,453 | -3.1% | 4,000,200 | 0.24 |

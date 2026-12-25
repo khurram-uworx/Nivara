@@ -69,7 +69,7 @@ See [docs/BFLOAT16.md](BFLOAT16.md) for engine-level BF16 details.
 
 ## Performance
 
-Release benchmark (last reading) — v1.5.8 evidence (`release/v1.5.8/benchmark-manifest.json`, `status.txt` PASS_COMPOSED). PyTorch SmolLM references are FRESH in v1.5.8 (`pytorch-smollm-f32.txt`, `pytorch-smollm-bf16.txt`). No Nivara SmolLM inference capture exists in v1.5.8 artefacts (`nivarainference-cpu.txt`/`nivarainference-silk.txt` contain no smollm rows) — Nivara rows remain carried from v1.5.5 with explicit provenance. No cross-session/cross-machine ratios.
+Release benchmark (last reading) — v1.5.8 evidence (`release/v1.5.8/benchmark-manifest.json`, `status.txt` PASS_COMPOSED). PyTorch SmolLM references are FRESH in v1.5.8 (`pytorch-smollm-f32.txt`, `pytorch-smollm-bf16.txt`). No Nivara SmolLM inference capture exists in v1.5.8 artefacts (`nivarainference-cpu.txt`/`nivarainference-silk.txt` contain no smollm rows) — Nivara rows remain carried from v1.5.5 with explicit provenance. No cross-session/cross-machine ratios. v1.5.9 did not rerun SmolLM. The PyTorch captures were copied to `release/v1.5.9/` by hand (`pytorch-refs` is not a composed leg; see `release/v1.5.9/pytorch-refs-hand-copy.txt`). No v1.5.9 ratio was computed.
 
 - Machine/session (v1.5.8 PyTorch fresh): Windows-11-10.0.26300-SP0, python 3.12.10, torch 2.13.0+cpu (per artefacts); host=Thinkpad (manifest).
 - Carried Nivara rows (v1.5.5): Intel Core Ultra 7 255H, 16 logical processors, .NET 11.0.0, Windows 11; Silk on `Intel(R) Graphics` OpenCL (driver version not recorded).

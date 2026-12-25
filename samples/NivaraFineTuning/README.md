@@ -203,7 +203,7 @@ captures in `release/vCurrent/` and promote to `release/vX.Y.Z/` before release.
 
 ### Last reading (v1.5.8)
 
-Release benchmark (last reading) — v1.5.8 evidence (`release/v1.5.8/benchmark-manifest.json`, `status.txt` PASS_COMPOSED; leg `finetuning` FRESH). Source artefact: `release/v1.5.8/nivarafinetuning.txt`.
+Release benchmark (last reading) — v1.5.8 evidence (`release/v1.5.8/benchmark-manifest.json`, `status.txt` PASS_COMPOSED; leg `finetuning` FRESH). Source artefact: `release/v1.5.8/nivarafinetuning.txt`. v1.5.9 did not rerun fine-tuning. The same artefact was copied to `release/v1.5.9/nivarafinetuning.txt`. No v1.5.9 ratio was computed.
 
 - Workload: DistilBERT SST-2 fine-tuning benchmark, 100 examples, batch_size=2, epochs=1, 50 batches, seed=0, warmup=2 (per artefact).
 - Machine/session (artefact): THINKPAD Intel64 Family 6 Model 197 Stepping 2, GenuineIntel; Windows-11-10.0.26300-SP0, Python 3.12.10, torch 2.13.0+cpu (16 threads). Artefact timestamp: Sat 12/12/2026 13:41:08.72.
