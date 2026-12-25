@@ -508,6 +508,32 @@ public sealed unsafe class SilkRuntime : IDisposable
         return values;
     }
 
+    /// <summary>Blocking read of <paramref name="count"/> signed bytes.</summary>
+    internal sbyte[] DownloadSByte(nint buffer, int count)
+    {
+        var values = new sbyte[count];
+        fixed (sbyte* p = values)
+        {
+            int err = cl.EnqueueReadBuffer(queue, buffer, true, 0, (nuint)(count * sizeof(sbyte)), p, 0, null, null);
+            if (err != 0)
+                throw new InvalidOperationException($"Silk readback of {count} sbytes failed ({err}).");
+        }
+        return values;
+    }
+
+    /// <summary>Blocking read of <paramref name="count"/> bytes.</summary>
+    internal byte[] DownloadByte(nint buffer, int count)
+    {
+        var values = new byte[count];
+        fixed (byte* p = values)
+        {
+            int err = cl.EnqueueReadBuffer(queue, buffer, true, 0, (nuint)(count * sizeof(byte)), p, 0, null, null);
+            if (err != 0)
+                throw new InvalidOperationException($"Silk readback of {count} bytes failed ({err}).");
+        }
+        return values;
+    }
+
     void WriteRaw(nint buffer, void* p, ulong bytes)
     {
         int err = cl.EnqueueWriteBuffer(queue, buffer, true, 0, (nuint)bytes, p, 0, null, null);
