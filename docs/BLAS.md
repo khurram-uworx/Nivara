@@ -102,7 +102,14 @@ If not found, initialization fails with a diagnostic naming the expected path/do
 - `src/Nivara.Extensions/Blas/OpenBlasInterop.cs` — P/Invoke, DLL resolution, ABI/config checks.
 - `src/Nivara/GemmProvider.cs`, `src/Nivara/GemvProvider.cs`, `src/Nivara/ProviderRegistration.cs` — core seam.
 
+## Device-buffer BLAS (separate seam)
+
+CLBlast is a device-buffer API (`cl_mem` + command queue), not a host-span `IGemmProvider`/`IGemvProvider` backend. A host-span adapter would upload and download on every call, so it is not a valid OpenBLAS-style provider. ADR-013 keeps these CPU providers unchanged and requires a separate core-neutral device-buffer GEMM/GEMV seam, implemented in Extensions, with explicit buffer ownership and queue synchronization. No product backend ships yet. The standalone probe remains `dotnet run -c Release --project tests/Nivara.GpuProbe -- clblast`.
+
 ## Related docs
 
 - [ACCELERATION.md](ACCELERATION.md) — acceleration overview.
 - [../tests/Nivara.SimdProbe/BLAS.md](../tests/Nivara.SimdProbe/BLAS.md) — probe and measurements.
+- [../tests/Nivara.GpuProbe/README.md](../tests/Nivara.GpuProbe/README.md) — GPU probe modes, including the standalone CLBlast assessment.
+- [research/CLBLAST.md](research/CLBLAST.md) — CLBlast probe findings and memory-model mismatch.
+- [adr/013-device-buffer-blas-seam.md](adr/013-device-buffer-blas-seam.md) — accepted design for a separate CLBlast/device-buffer GEMM/GEMV seam.
