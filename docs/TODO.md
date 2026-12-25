@@ -44,47 +44,24 @@ Resolved by the human instruction (not re-opened):
 - No benchmark run. Canonical legs come from baseline `release/v1.5.8` (`status.txt` = `PASS_COMPOSED`), not from a new runner invocation.
 - `release/vCurrent/` is supplementary evidence, not a canonical-leg source. Its files do not use runner-owned names. Do not rename a quick capture onto a canonical artefact name.
 
-Recommended and included in this plan (tooling, release-folder only; stop at G1 if the human rejects it):
+Human amendment (G1, 2026-12-25): do not change `compose-benchmarks.py`. Waive `pytorch-refs`.
 
-- Teach compose a `CARRIED_PARTIAL` status. When the baseline has a non-empty subset of a leg's owned files and `--from` does not supply the missing ones, copy the files that exist, record the absent names as `baseline_absent`, and do not fail a non-required leg for that gap. A required leg that is only partial still fails. A leg with zero files in both sources stays `MISSING` and still needs `--allow-missing`.
-- `PASS_COMPOSED` remains valid only when no leg is `MISSING`. `CARRIED_PARTIAL` and `WAIVED_MISSING` are recorded gaps, not missing required evidence.
-- v1.5.9 composition: `--from vCurrent --baseline 1.5.8 --allow-missing incident-silk`. Expected result: every other leg `CARRIED` except `pytorch-refs` = `CARRIED_PARTIAL` (`pytorch-distilbert-sst.txt` baseline-absent). `incident-silk` = `WAIVED_MISSING`. No leg `FRESH` (vCurrent has no canonical owned file).
-
-Rejected alternatives:
-
-- `--allow-missing pytorch-refs` alone. Compose would not copy the five existing pytorch captures.
-- Hand-writing `status.txt` / the manifest after a failed compose. That forges the success marker the policy treats as evidence.
-- Copying `incident-analyze-silk-A-quick.txt` to `nivaraincident-silk.txt`. Different protocol (1 iteration, quick capture, 2026-12-22). It is supplementary only.
+- Compose command: `python release/compose-benchmarks.py --target 1.5.9 --from vCurrent --baseline 1.5.8 --allow-missing pytorch-refs`.
+- Compose will not copy the five pytorch files that exist in v1.5.8. After the compose write, copy those five by hand from `release/v1.5.8/` into `release/v1.5.9/` and say so in the review and manifest note. The manifest status for the leg stays `WAIVED_MISSING`. Do not edit the manifest to pretend the leg was carried, and do not re-run compose after the hand copy (`--force` would delete the copied files).
+- Do not add `incident-silk` to the compose map in this prep. The runner owns that leg; compose does not. Record the drift as a GitHub issue. Do not pass `--allow-missing incident-silk` (unknown leg, compose exits 2).
+- Do not rename `incident-analyze-silk-A-quick.txt` onto `nivaraincident-silk.txt`. Different protocol. Supplementary only.
 
 ## Proposed changes
 
-### 1. Compose contract (process fix)
+### 1. Compose contract
 
-In `release/compose-benchmarks.py`:
-
-- Add `incident-silk`: `["nivaraincident-silk.txt"]` to `LEG_ORDER` / `OWNED_ARTIFACTS`, in the same order as the runner.
-- When `not fresh_ok` and baseline has some but not all owned files, and the leg is not `--require-fresh`: status `CARRIED_PARTIAL`, copy present files only, record `baseline_absent` and `copied`.
-- Do not add that case to `errors` unless the leg is required.
-- Totals gain `carried_partial`. `status.txt` `PASS_COMPOSED` when `missing == 0`. Summary lines name absent files.
-- Document the status in `release/README.md` and `RELEASING.md` (Step 5 composition contract). Do not weaken the "missing `status.txt` means incomplete" rule.
-
-Sketch of the new branch, after the existing `base_ok` checks:
-
-```python
-elif not must_be_fresh and len(base_missing) < len(OWNED_ARTIFACTS[leg]) and len(base_missing) > 0:
-    # baseline has a non-empty subset; copy those files, record the rest
-    status = "CARRIED_PARTIAL"
-    if is_required:
-        errors.append(...)
-```
-
-`copy_leg_artifacts` must skip names that are not present. Do not copy from `--from` for a partial leg (vCurrent must not be mixed into a baseline leg).
+No code change. Human rejected a `CARRIED_PARTIAL` status. The runner/compose `incident-silk` map drift is filed as an issue, not fixed here.
 
 ### 2. Compose the release folder
 
 ```powershell
-python release/compose-benchmarks.py --target 1.5.9 --from vCurrent --baseline 1.5.8 --allow-missing incident-silk --dry-run
-python release/compose-benchmarks.py --target 1.5.9 --from vCurrent --baseline 1.5.8 --allow-missing incident-silk
+python release/compose-benchmarks.py --target 1.5.9 --from vCurrent --baseline 1.5.8 --allow-missing pytorch-refs --dry-run
+python release/compose-benchmarks.py --target 1.5.9 --from vCurrent --baseline 1.5.8 --allow-missing pytorch-refs
 ```
 
 Waiver record (required, goes in the review, the benchmark issue, and the PR body later):
@@ -93,8 +70,8 @@ Waiver record (required, goes in the review, the benchmark issue, and the PR bod
 - Owner: release prep.
 - Baseline: `release/v1.5.8` (`PASS_COMPOSED`, 2026-12-19).
 - Carried legs: all canonical legs whose owned files are complete in v1.5.8.
-- Partial: `pytorch-refs` missing `pytorch-distilbert-sst.txt` (runner command added after v1.5.8; not captured).
-- Waived: `incident-silk` (leg added after v1.5.8; no canonical artefact in v1.5.8 or vCurrent).
+- Waived by compose: `pytorch-refs` (owned map requires `pytorch-distilbert-sst.txt`, absent from v1.5.8 and vCurrent). The other five pytorch files are copied by hand from `release/v1.5.8/` after compose and labeled as a hand copy, not as a composed leg.
+- Not in the compose map: `incident-silk`. No canonical artefact. Filed, not fixed.
 - Silk/BLAS chain: v1.5.9 carries v1.5.8, which carried v1.5.7. Laya `rc=1` was a missing-checkpoint failure; later commits named the blocker and recorded gates exiting 0, then the capture was cancelled. Not remeasured.
 - No numbers fabricated. No cross-session ratios computed.
 
@@ -147,7 +124,7 @@ Step 2 review set, each with owner "release prep" and a status:
 | `EXAMPLES.md` | removed `UseBlas` / `EnterBlas` / `BlasOptions` |
 | `samples/README.md` | sample inventory |
 | `AGENTS.md` | version facts, publishing, dependency claims vs `cd.yml` / csproj |
-| `RELEASING.md` | compose contract after the partial-carry change; OIDC claims already match `cd.yml` (`id-token: write`, `NuGet/login@v1`, `--skip-duplicate`) |
+| `RELEASING.md` | OIDC claims vs `cd.yml` (`id-token: write`, `NuGet/login@v1`, `--skip-duplicate`). No compose-contract edit (human amendment). |
 | `docs/adr/` | ADR-013 is the release's decision record; confirm the index line in `AGENTS.md` still matches |
 
 Also grep the reviewed docs for `UseBlas`, `EnterBlas`, `BlasOptions`, `1.6.0-preview`, and `TypeSafeAI` / `typesafe` leftovers.
@@ -178,8 +155,8 @@ Also grep the reviewed docs for `UseBlas`, `EnterBlas`, `BlasOptions`, `1.6.0-pr
 ## Planned commits
 
 1. `docs: plan v1.5.9 release in TODO.md` (this file)
-2. `fix: carry partial benchmark legs and register incident-silk` (compose + README/RELEASING contract)
-3. `chore: compose v1.5.9 benchmark evidence from v1.5.8 and vCurrent` (folder + supplementary copies; no number invention)
+2. `docs: record v1.5.9 plan amendment — waive pytorch-refs, do not change compose`
+3. `chore: compose v1.5.9 benchmark evidence from v1.5.8 and vCurrent` (folder + hand-copied pytorch files + supplementary copies; no number invention)
 4. `chore: prepare v1.5.9 release (version bump, release notes, changelog)`
 5. `docs: mark v1.5.9 benchmark tables carried from v1.5.8` (provenance only)
 6. `docs: add v1.5.9 release review` (and issue links)
@@ -188,7 +165,7 @@ Extra commits only for review findings. Do not amend.
 
 ## Blast radius
 
-- `release/compose-benchmarks.py`, `release/README.md`, `RELEASING.md`: composition contract. Callers are humans and release prep. No library consumer. No existing test project covers the script; the dry-run is the check.
+- No `release/compose-benchmarks.py` change (human amendment). Blast radius of the evidence folder is `release/v1.5.9/**` only.
 - `release/v1.5.9/**`: new folder. Must not modify `release/v1.5.8/` or older.
 - `Directory.Build.props`, both packable csproj `PackageReleaseNotes`: package version metadata. Baseline version unchanged, so pack validation still compares to published 1.5.8.
 - `CHANGELOG.md` and the listed docs: reader-facing. Doc pin risk is real if a `docs/*.md` file is added or a citation count changes. This plan does not add a doc file other than `docs/TODO.md` (excluded). Provenance edits must not add `File.cs:NN` citations. If a citation count would move, stop and record it rather than bumping pins inside a release commit.
@@ -199,4 +176,4 @@ Extra commits only for review findings. Do not amend.
 - NuGet trusted publishing (Microsoft Learn, 2026-12-25 fetch): OIDC short-lived key, `id-token: write`, policy must match the workflow file name. `cd.yml` uses `NuGet/login@v1` and `id-token: write`. `RELEASING.md` already matches. No publish-mechanism edit required. Temporary keys last 1 hour; the workflow requests the key immediately before push, which matches the doc.
 - Package validation baseline must stay at the published version (`1.5.8`) until Step 10b. Do not bump it in this prep.
 - Code navigation was by reading `compose-benchmarks.py`, `run-benchmarks.cmd`, `cd.yml`, `Directory.Build.props`, both `PublicAPI.Unshipped.txt` heads, and the v1.5.8 manifest. code-memory was not required: this prep does not change a library symbol graph.
-- Red flag carried into the Decisions section: compose cannot produce an honest `PASS_COMPOSED` from v1.5.8 under the current owned map without the partial-carry change or a hand-forged marker. Implementation of that change waits for human clearance of this plan.
+- G1 cleared with amendment: do not change compose. Waive `pytorch-refs`. Hand-copy the five existing pytorch files after compose and label them as a hand copy. Do not forge `status.txt`.
