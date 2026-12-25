@@ -2,8 +2,8 @@
 
 This document describes how to cut a new release of the `Nivara` and `Nivara.Extensions`
 NuGet packages. Publishing is automated by the tag-triggered CD workflow
-(`.github/workflows/cd.yml`), so the main work is updating docs, bumping versions, and
-creating the tag.
+(`.github/workflows/cd.yml`), so the main work is updating docs, bumping versions, creating the tag, and
+publishing the GitHub Release.
 
 ## Prerequisites
 
@@ -392,11 +392,27 @@ Watch the CD run under the repo's Actions tab. The workflow packs with the tag-d
 version (tag name minus the leading `v`) and pushes both the `.nupkg` and `.snupkg` for
 each package.
 
-### Step 10 — Post-release housekeeping (after NuGet publish)
+### Step 10 — Create the GitHub Release
+
+The tag does not create a GitHub Release. After Step 9 confirms the NuGet publish, create
+one from the existing tag. Do not attach `.nupkg` files; NuGet is the package channel.
+
+Title: `Nivara vX.Y.Z`. Notes: the `CHANGELOG.md` section for that version, then a link to
+the full changelog. Not a draft and not a prerelease. Write the notes to a file and pass
+`--notes-file` so PowerShell does not rewrite the body.
+
+```powershell
+gh release create vX.Y.Z --repo khurram-uworx/Nivara --title "Nivara vX.Y.Z" --notes-file release-notes.md
+```
+
+If the tag already exists, `gh release create` attaches the release to that tag. Do not
+create a second tag. If Step 9 failed, do not publish the release as if NuGet succeeded.
+
+### Step 11 — Post-release housekeeping (after NuGet publish)
 
 After the tag is pushed and CI confirms the publish, open a small post-release PR on `main`.
 
-#### 10a — Reset the working tree to the next dev line
+#### 11a — Reset the working tree to the next dev line
 
 Reset the version so local packs do not report the just-released version:
 
@@ -408,9 +424,9 @@ git commit -m "chore: reset version to next dev line"
 ```
 
 Document the chosen preview line in this file's release notes so the next release does
-not have to rediscover it.
+not have to rediscover it. The preview line in use after v1.5.9 is `1.6.0-preview`, the same line used after v1.5.8.
 
-#### 10b — Bump package validation baseline and clean suppressions
+#### 11b — Bump package validation baseline and clean suppressions
 
 Once version `X.Y.Z` is published on NuGet, bump `<PackageValidationBaselineVersion>` in both
 `src/Nivara/Nivara.csproj` and `src/Nivara.Extensions/Nivara.Extensions.csproj` to `X.Y.Z`.
