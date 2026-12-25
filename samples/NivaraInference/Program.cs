@@ -1145,6 +1145,7 @@ class Program
             if (!File.Exists(modelPath))
             {
                 Console.Error.WriteLine($"Model file not found: {modelPath}");
+                Console.Error.WriteLine("Environment blocker, not a code failure. Download the checkpoint with the matching hf download command in samples/NivaraInference/README.md (Quick start) and rerun.");
                 return 1;
             }
 

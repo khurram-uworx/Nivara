@@ -18,7 +18,7 @@ namespace Nivara.Tests.Inference;
 /// <c>--plain</c>/<c>--text</c>/<c>--no-kv-cache</c>/<c>--synthetic-weights</c>
 /// scopes (#580), the real-weights <c>smollm --profile</c> reject (#1647), the
 /// <c>qwen --gguf profile</c> reject without <c>--silk</c> (#1843: the GGUF Silk path profiles per
-/// phase, the CPU path has none, so it is rejected rather than silently benchmarked), the <c>--flash-decode</c>/<c>--flash-decode-kv-chunk</c> value/scope/silent-ignore rejects (#1497), the <c>--quantization</c> value/scope/model rejects (#1856), the <c>--blas</c>/<c>--threads</c>/<c>--blas-threads</c> rejects (#1119), the vision <c>--tolerance</c> value guard (#1860), plus the <c>decision</c> surface (mode allow-list, GPU scope, explicit-precision-rejected-for-HTTP-engines,
+/// phase, the CPU path has none, so it is rejected rather than silently benchmarked), the <c>--flash-decode</c>/<c>--flash-decode-kv-chunk</c> value/scope/silent-ignore rejects (#1497), the <c>--quantization</c> value/scope/model rejects (#1856), the <c>--blas</c>/<c>--threads</c>/<c>--blas-threads</c> rejects (#1119), the vision <c>--tolerance</c> value guard (#1860), the missing-checkpoint hint (#1988), plus the <c>decision</c> surface (mode allow-list, GPU scope, explicit-precision-rejected-for-HTTP-engines,
 /// and the <c>--url</c>, <c>--model</c>, engine-positional and benchmark scope). The <c>decision</c>
 /// happy path is
 /// deliberately not gated: it needs a live decision-model server. #589 requires each reject to be
@@ -530,6 +530,28 @@ public class InferenceCliArgumentTests
     [Test]
     public void SilkLaya_Fp16_Benchmark_Accepted() =>
         Assert.That(Run("laya", "--silk", "benchmark", "--precision", "fp16").StdErr, Does.Contain("Model file not found"));
+
+    /// <summary>
+    /// #1988: the runner's Laya commands exit 1 on a missing checkpoint before Silk or BLAS work.
+    /// The second line is what makes that rc=1 an environment blocker rather than an undiagnosed crash.
+    /// </summary>
+    [Test]
+    public void LayaBenchmark_MissingCheckpoint_NamesEnvironmentBlocker()
+    {
+        const string hint = "samples/NivaraInference/README.md";
+        foreach (var args in new[]
+        {
+            new[] { "laya", "--silk", "benchmark" },
+            new[] { "laya", "benchmark" },
+        })
+        {
+            var result = Run(args);
+            Assert.That(result.ExitCode, Is.EqualTo(1), string.Join(' ', args));
+            Assert.That(result.StdErr, Does.Contain("Model file not found"));
+            Assert.That(result.StdErr, Does.Contain(hint));
+            Assert.That(result.StdErr, Does.Contain("Environment blocker"));
+        }
+    }
 
     [Test]
     public void SilkMiniLm_Fp16_Accepted() =>

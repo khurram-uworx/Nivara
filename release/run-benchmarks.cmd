@@ -30,6 +30,19 @@ REM   - On --only-missing/--legs recovery, reruns regenerate the selected leg's 
 REM     existing artefacts are not overwritten.
 REM
 REM Safe to run from repo root in the background with no timeout. Never run as a blocking foreground command.
+REM
+REM Rows still not captured. Do not replay the inference profile to collect them.
+REM Run one named command, quote the --legs list (cmd splits on commas), and stop.
+REM   laya benchmark
+REM   laya --silk benchmark
+REM   laya benchmark --blas --threads 2 --blas-threads 1
+REM   distilbert_sst benchmark, plus --silk and --blas --threads 2 --blas-threads 1
+REM   modernbert benchmark, plus --silk and --blas --threads 4 --blas-threads 1
+REM   smollm benchmark and smollm --silk benchmark
+REM   qwen --plain benchmark and qwen --silk benchmark
+REM     (plain pair only; qwen --silk --plain benchmark repeats the Silk plain path)
+REM   finetuning, so the Silk line records device, driver, and vendor
+REM Skip vision PyTorch refs unless a slowdown ratio is explicitly requested.
 
 setlocal EnableExtensions DisableDelayedExpansion
 
@@ -325,7 +338,7 @@ if /I "%~1"=="incident-1m-polars" call :del_if_exist "%OUT%\nivaraincident-1m-po
 if /I "%~1"=="inference-cpu" call :del_if_exist "%OUT%\nivarainference-cpu.txt"
 if /I "%~1"=="inference-silk" call :del_if_exist "%OUT%\nivarainference-silk.txt"
 if /I "%~1"=="inference-blas" call :del_if_exist "%OUT%\nivarainference-blas.txt"
-if /I "%~1"=="pytorch-refs" call :del_if_exist "%OUT%\pytorch-minilm.txt" "%OUT%\pytorch-distilbert.txt" "%OUT%\pytorch-modernbert.txt" "%OUT%\pytorch-smollm-f32.txt" "%OUT%\pytorch-smollm-bf16.txt"
+if /I "%~1"=="pytorch-refs" call :del_if_exist "%OUT%\pytorch-minilm.txt" "%OUT%\pytorch-distilbert.txt" "%OUT%\pytorch-distilbert-sst.txt" "%OUT%\pytorch-modernbert.txt" "%OUT%\pytorch-smollm-f32.txt" "%OUT%\pytorch-smollm-bf16.txt"
 if /I "%~1"=="finetuning" call :del_if_exist "%OUT%\nivarafinetuning.txt"
 if /I "%~1"=="embeddinggemma2" call :del_if_exist "%OUT%\nivarainference-embeddinggemma2.txt"
 exit /b 0
@@ -350,7 +363,7 @@ if /I "%~1"=="incident-1m-polars" call :all_exist_nonempty "%OUT%\nivaraincident
 if /I "%~1"=="inference-cpu" call :all_exist_nonempty "%OUT%\nivarainference-cpu.txt"
 if /I "%~1"=="inference-silk" call :all_exist_nonempty "%OUT%\nivarainference-silk.txt"
 if /I "%~1"=="inference-blas" call :all_exist_nonempty "%OUT%\nivarainference-blas.txt"
-if /I "%~1"=="pytorch-refs" call :all_exist_nonempty "%OUT%\pytorch-minilm.txt" "%OUT%\pytorch-distilbert.txt" "%OUT%\pytorch-modernbert.txt" "%OUT%\pytorch-smollm-f32.txt" "%OUT%\pytorch-smollm-bf16.txt"
+if /I "%~1"=="pytorch-refs" call :all_exist_nonempty "%OUT%\pytorch-minilm.txt" "%OUT%\pytorch-distilbert.txt" "%OUT%\pytorch-distilbert-sst.txt" "%OUT%\pytorch-modernbert.txt" "%OUT%\pytorch-smollm-f32.txt" "%OUT%\pytorch-smollm-bf16.txt"
 if /I "%~1"=="finetuning" call :all_exist_nonempty "%OUT%\nivarafinetuning.txt"
 if /I "%~1"=="embeddinggemma2" call :all_exist_nonempty "%OUT%\nivarainference-embeddinggemma2.txt"
 set "LEG_ARTIFACTS_COMPLETE=%ALL_EXIST_NONEMPTY%"
@@ -485,6 +498,11 @@ if not "%RC%"=="0" exit /b %RC%
 dotnet run --project samples\NivaraInference -c Release -- modernbert benchmark >> "%F%" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd inference-cpu-modernbert %RC%
+if not "%RC%"=="0" exit /b %RC%
+>> "%SUMMARY%" echo cmd=inference-cpu-laya line=dotnet run --project samples\NivaraInference -c Release -- laya benchmark
+dotnet run --project samples\NivaraInference -c Release -- laya benchmark >> "%F%" 2>&1
+set "RC=%ERRORLEVEL%"
+call :log_cmd inference-cpu-laya %RC%
 exit /b %RC%
 
 :do_leg_inference-silk
@@ -573,6 +591,11 @@ if not "%RC%"=="0" goto :pytorch_refs_fail
 python distilbert_benchmark.py > "%ROOT%\%OUT%\pytorch-distilbert.txt" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd pytorch-distilbert %RC%
+if not "%RC%"=="0" goto :pytorch_refs_fail
+>> "%SUMMARY%" echo cmd=pytorch-distilbert-sst line=python distilbert_sst_benchmark.py
+python distilbert_sst_benchmark.py > "%ROOT%\%OUT%\pytorch-distilbert-sst.txt" 2>&1
+set "RC=%ERRORLEVEL%"
+call :log_cmd pytorch-distilbert-sst %RC%
 if not "%RC%"=="0" goto :pytorch_refs_fail
 >> "%SUMMARY%" echo cmd=pytorch-modernbert line=python modernbert_benchmark.py
 python modernbert_benchmark.py > "%ROOT%\%OUT%\pytorch-modernbert.txt" 2>&1
