@@ -6,9 +6,10 @@ Reminder: as each task executes, if deferred work or a concern appears outside t
 
 ## GitHub issues log
 
-- [ ] (pending) docs-refresh tracking issue from `release/TASK-TEMPLATE-DOCS.md`
-- [ ] (pending) benchmark carry-forward / table-provenance tracking issue from `release/TASK-TEMPLATE-BENCHMARKS.md`
-- [ ] (pending) uncaptured canonical benchmark rows (runner comment in `release/run-benchmarks.cmd`; no open issue found)
+- [x] #2064 — docs refresh (Step 2/Step 6) for v1.5.9
+- [x] #2065 — benchmark evidence carry-forward for v1.5.9
+- [x] #2066 — uncaptured canonical benchmark rows (created while composing evidence)
+- [x] #2067 — compose leg map is behind the benchmark runner (created because compose was not changed)
 
 ## Problem
 
