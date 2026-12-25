@@ -1629,7 +1629,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         if (int4Weights)
         {
             int numBlocks = (aCols + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
-            SilkLauncher.RmsNormGemvInt4(runtime, x, gamma, slots, hasBias, aRows, aCols, numBlocks, eps);
+            SilkLauncher.RmsNormGemvSubgroupInt4(runtime, x, gamma, slots, hasBias, aRows, aCols, numBlocks, eps);
             return;
         }
         if (bf16Weights) SilkLauncher.RmsNormGemvSubgroupBf16(runtime, x, gamma, slots, hasBias, aRows, aCols, eps);
@@ -1767,12 +1767,13 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             if (int4Weights)
             {
                 int numBlocks = (aCols + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
-                if (runtime.HasKernel(SilkKernels.RmsNormGemvInt4Rope))
-                {
+                if (runtime.SupportsSubgroups && runtime.HasKernel(SilkKernels.RmsNormGemvSubgroupInt4Rope))
+                    SilkLauncher.RmsNormGemvSubgroupInt4Rope(runtime, x, gamma, slots, hasBias, aRows, aCols, numBlocks, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
+                else if (runtime.HasKernel(SilkKernels.RmsNormGemvInt4Rope))
                     SilkLauncher.RmsNormGemvInt4Rope(runtime, x, gamma, slots, hasBias, aRows, aCols, numBlocks, eps, posIds, cosTab, sinTab, nHeadsQ, nHeadsK, hDim);
-                    return true;
-                }
-                return false;
+                else
+                    return false;
+                return true;
             }
 
             if (bf16Weights)
