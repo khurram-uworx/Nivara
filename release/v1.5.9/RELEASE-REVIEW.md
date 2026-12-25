@@ -28,7 +28,7 @@ closed as **no action** unless a future issue is created and linked here.
 
 ### 4. Changelog completeness (carried)
 
-**Status:** Addressed for prep. `CHANGELOG.md` was drafted from `git log v1.5.8..HEAD` and the compatibility suppressions, not from the short `## Unreleased` stub alone. CLBlast is not claimed as a speedup. The reverted INT8 SIMD prefill path is not claimed as a speedup. Re-review before tagging if commits land after this prep.
+**Status:** Addressed for prep. `CHANGELOG.md` was drafted from `git log v1.5.8..HEAD` and the compatibility suppressions, not from the short `## Unreleased` stub alone. CLBlast is not claimed as a speedup. The reverted INT8 SIMD prefill path is not claimed as a speedup. A pre-deletion review caught one stale claim (MicroGpt `--silk` was added and then removed; MicroGpt stays CPU-only) and corrected it before this review was treated as final. Re-review before tagging if commits land after this prep.
 
 ## Release Process
 

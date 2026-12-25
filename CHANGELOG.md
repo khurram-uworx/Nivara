@@ -17,7 +17,8 @@ All notable changes to Nivara are documented here. Released versions are publish
 - **INT8 block-32 parity surface**: CPU dequantize for quantizer parity, Silk INT8 quantizer helpers aligned with INT4, and INT8 block-32 classifier weight-bundle/runtime kernels.
 - **LoRA provenance and Silk merge**: `LoraAdapterProvenance.ComputeContentSha256` / `TryVerifyMerged` for merged-export metadata. Qwen/SmolLM `--merge-adapter --silk` merges into Silk runtime buffers (`MergeLoadedAdapter`) instead of materializing the whole model on CPU. INT8/INT4 quantized base weights are rejected for that merge.
 - **SpaceOps / VDM**: `SpaceOpsDecisionClient`, corpus-bound MEAI tools, Silk GPU distance and MMD (`SilkSpaceOps`) with top-k and a no-fallback path. VDM held-out abstention-threshold selection and calibration diagnostics (`VdmCalibrationDiagnostics`, `VdmReliabilityBin`, `VdmThresholdSelection`).
-- **Samples**: NivaraGpt and MicroGpt `--silk` use the native model path. NivaraIncident analyze exposes Silk policy and min-periods knobs.
+- **Samples**: NivaraGpt `--silk` uses the native Silk model path and fails loudly when OpenCL is unavailable. MicroGpt stays CPU-only. NivaraIncident analyze exposes Silk policy and min-periods knobs.
+- **EmbeddingGemma2 Silk**: the default path is device-resident, including embedding lookup, embed scale, and final L2 normalization. `HostResident` remains an explicit opt-in.
 
 ### Changed
 
