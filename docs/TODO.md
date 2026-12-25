@@ -112,8 +112,11 @@ No NUnit fixture covers this probe. Do not add a unit test that needs a GPU. The
 
 Downstream of the conventions being mirrored (read-only, not edited): `OpenBlasGemmProvider.CallSgemm`, `OpenBlasGemvProvider.Gemv`, `TensorsHelper.MultiplyCore`, `GradKernels.MatMulTransposedB`, `BlasProbe.GemmShapes` / `GemvShapes`.
 
-## Assumptions to clear before implementation
+## Cleared (G1)
 
-1. Correctness is versus the CPU reference. Timing is CLBlast cold vs steady on these shapes. This probe will not A/B against OpenBLAS. Host-span OpenBLAS time and device-buffer CLBlast time (upload excluded) are not the same measurement. `BlasProbe` already owns managed vs OpenBLAS.
-2. The mislabeled BlasProbe-shape section is retargeted to the real convention rather than left in place beside a second section. The published 2026-12-23 table does not include that section, so retargeting does not rewrite a published number.
-3. The GPU probe run in step 2 of Verification is in scope for this branch, because the issue's acceptance criteria require documented timings.
+Human cleared the plan with two amendments:
+
+1. Timing is OpenBLAS versus CLBlast on the Nivara-shaped cases, not CLBlast alone. OpenBLAS is `NivaraBlas.EnterBlas(threadCount: 1, openBlasThreads: 1)` then internal `GradKernels.MatMulTransposedB`. `Nivara.GpuProbe` is added to core `InternalsVisibleTo` for that call (same friend pattern as `Nivara.SimdProbe`). One host call, not the hybrid row-parallel wrapper. CLBlast time still excludes upload and includes `clFinish`. Print both cold and steady, and the steady ratio. If the OpenBLAS DLL is missing, that column is UNAVAILABLE and CLBlast correctness still runs. An OpenBLAS numeric miss fails the probe.
+2. Retarget the mislabeled section. Run the Release `clblast` probe on this GPU.
+
+.NET 11 is shipped. `System.Numerics.Tensors` 11.0.0 has `Multiply` and no `MatrixMultiply` / `MatMul` / `Gemm` string in the assembly. The CPU reference stays the explicit loop. Do not call a BCL GEMM API that is not in that package.
