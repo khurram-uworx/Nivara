@@ -445,15 +445,15 @@ public class LlamaForCausalLM<TModel, TWeight> : Module<TModel>
         for (int i = 0; i < layers.Length; i++)
         {
             var layer = layers[i];
-            layer.Attention.QProjInt8 = QuantizeLinear(layer.Attention.QProj);
-            layer.Attention.KProjInt8 = QuantizeLinear(layer.Attention.KProj);
-            layer.Attention.VProjInt8 = QuantizeLinear(layer.Attention.VProj);
-            layer.Attention.OProjInt8 = QuantizeLinear(layer.Attention.OProj);
-            layer.GateProjInt8 = QuantizeLinear(layer.GateProj);
-            layer.UpProjInt8 = QuantizeLinear(layer.UpProj);
-            layer.DownProjInt8 = QuantizeLinear(layer.DownProj);
+            layer.Attention.QProjInt8 = QuantizeLinearInt8(layer.Attention.QProj);
+            layer.Attention.KProjInt8 = QuantizeLinearInt8(layer.Attention.KProj);
+            layer.Attention.VProjInt8 = QuantizeLinearInt8(layer.Attention.VProj);
+            layer.Attention.OProjInt8 = QuantizeLinearInt8(layer.Attention.OProj);
+            layer.GateProjInt8 = QuantizeLinearInt8(layer.GateProj);
+            layer.UpProjInt8 = QuantizeLinearInt8(layer.UpProj);
+            layer.DownProjInt8 = QuantizeLinearInt8(layer.DownProj);
         }
-        EmbedInt8 = QuantizeEmbedding();
+        EmbedInt8 = QuantizeEmbeddingInt8();
     }
 
     /// <summary>
@@ -684,7 +684,7 @@ public class LlamaForCausalLM<TModel, TWeight> : Module<TModel>
         return arr;
     }
 
-    Int8Block32Weight? QuantizeLinear(Linear<TModel, TWeight> linear)
+    Int8Block32Weight? QuantizeLinearInt8(Linear<TModel, TWeight> linear)
     {
         if (linear.Weight is null) return null;
         if (!linear.Weight.Tensor.Data.TryGetSpan(out var span)) return null;
@@ -707,7 +707,7 @@ public class LlamaForCausalLM<TModel, TWeight> : Module<TModel>
         return null;
     }
 
-    Int8Block32Weight? QuantizeEmbedding()
+    Int8Block32Weight? QuantizeEmbeddingInt8()
     {
         if (Embed.Weight is null) return null;
         if (!Embed.Weight.Tensor.Data.TryGetSpan(out var span)) return null;

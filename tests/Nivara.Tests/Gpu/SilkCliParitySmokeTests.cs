@@ -385,6 +385,13 @@ public sealed class SilkCliParitySmokeTests
             ExpectedSignal: "tok/s"));
 
     [Test]
+    public void SmolLM_Synthetic_Silk_Benchmark_Int4_Smoke()
+        => RunSmoke(new SmokeCase("smollm", "benchmark", "silk", "native", "--synthetic-weights --silk --quantization int4",
+            "synthetic",
+            ["smollm", "benchmark", "--synthetic-weights", "--silk", "--precision", "native", "--quantization", "int4"],
+            ExpectedSignal: "tok/s"));
+
+    [Test]
     public void SmolLM_RealCheckpoint_Generate_CpuSilk_TokenParity()
     {
         RequireCheckpoint("smollm-135m");
@@ -437,6 +444,13 @@ public sealed class SilkCliParitySmokeTests
         => RunSmoke(new SmokeCase("qwen", "benchmark", "cpu", "native", "--synthetic-weights --plain --quantization int8",
             "synthetic",
             ["qwen", "benchmark", "--synthetic-weights", "--precision", "native", "--plain", "--quantization", "int8"],
+            ExpectedSignal: "tok/s"));
+
+    [Test]
+    public void Qwen_Synthetic_Silk_Benchmark_Int4_Smoke()
+        => RunSmoke(new SmokeCase("qwen", "benchmark", "silk", "native", "--synthetic-weights --silk --plain --quantization int4",
+            "synthetic",
+            ["qwen", "benchmark", "--synthetic-weights", "--silk", "--precision", "native", "--plain", "--quantization", "int4"],
             ExpectedSignal: "tok/s"));
 
     // Qwen CPU synthetic benchmark (non-INT8) intentionally omitted: Silk is the parity target
@@ -505,6 +519,13 @@ public sealed class SilkCliParitySmokeTests
         => RunSmokeExpectFail(new SmokeCase("smollm", "default", "cpu", "native", "--synthetic-weights --quantization int4",
             "synthetic",
             ["smollm", "--synthetic-weights", "--precision", "native", "--quantization", "int4"]),
+            "requires --silk");
+
+    [Test]
+    public void Qwen_Cpu_Int4_Rejected()
+        => RunSmokeExpectFail(new SmokeCase("qwen", "default", "cpu", "native", "--synthetic-weights --plain --quantization int4",
+            "synthetic",
+            ["qwen", "--synthetic-weights", "--precision", "native", "--plain", "--quantization", "int4"]),
             "requires --silk");
 
     [Test]
