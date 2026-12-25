@@ -77,6 +77,7 @@ public sealed class SilkInt4KernelParityTests
     public void RmsNormGemvSubgroupInt4Rope_MatchesHost_SmolLmHeadShape()
     {
         RunSubgroupRope(hidden: 576, nHeadsQ: 9, nHeadsK: 3, headDim: 64, position: 3, seed: 0x20452001u);
+        RunSubgroupRope(hidden: 32, nHeadsQ: 1, nHeadsK: 1, headDim: 4, position: 1, seed: 0x20452002u);
     }
 
     [Test]
@@ -136,8 +137,51 @@ public sealed class SilkInt4KernelParityTests
             silk.Finish();
             AssertBitsEqual(silk.Download(sBase, cols), silk.Download(sSub, cols), "subgroup int4 swiglu fallback");
 
+            const int ropeHidden = 32;
+            const int ropeHeads = 1;
+            const int headDim = 4;
+            const int ropeCols = ropeHeads * headDim;
+            const int position = 1;
+            int table = (position + 1) * (headDim / 2);
+            var ropeWeight = Quantize(Randoms(ropeHidden * ropeCols, 0x20454005u), ropeHidden, ropeCols);
+            float[] ropeX = Randoms(ropeHidden, 0x20454006u);
+            float[] ropeGamma = Randoms(ropeHidden, 0x20454007u);
+            float[] cos = new float[table];
+            float[] sin = new float[table];
+            for (int i = 0; i < table; i++)
+            {
+                cos[i] = 0.5f;
+                sin[i] = 0.5f;
+            }
+            nint rsx = silk.Allocate(ropeHidden);
+            nint rsg = silk.Allocate(ropeHidden);
+            nint rsw = UploadPacked(silk, ropeWeight.Data);
+            nint rss = silk.Allocate(ropeWeight.Scales.Length);
+            nint rsb = silk.Allocate(ropeCols);
+            nint rBase = silk.Allocate(ropeCols);
+            nint rSub = silk.Allocate(ropeCols);
+            nint spos = silk.Allocate(1);
+            nint scos = silk.Allocate(table);
+            nint ssin = silk.Allocate(table);
+            silk.Upload(rsx, ropeX);
+            silk.Upload(rsg, ropeGamma);
+            silk.Upload(rss, ropeWeight.Scales);
+            silk.Upload(rsb, Randoms(ropeCols, 0x20454008u));
+            silk.Upload(spos, new[] { position });
+            silk.Upload(scos, cos);
+            silk.Upload(ssin, sin);
+            SilkLauncher.Fill(silk, rBase, 0f, ropeCols);
+            SilkLauncher.Fill(silk, rSub, 0f, ropeCols);
+            SilkLauncher.GemvSlot[] ropeSlots(nint output) => [new SilkLauncher.GemvSlot(rsw, rsb, output, ropeCols, rss)];
+            SilkLauncher.RmsNormGemvInt4Rope(silk, rsx, rsg, ropeSlots(rBase), true, 1, ropeHidden, ropeWeight.NumBlocks, eps, spos, scos, ssin, ropeHeads, 0, headDim);
+            SilkLauncher.RmsNormGemvSubgroupInt4Rope(silk, rsx, rsg, ropeSlots(rSub), true, 1, ropeHidden, ropeWeight.NumBlocks, eps, spos, scos, ssin, ropeHeads, 0, headDim);
+            silk.Finish();
+            AssertBitsEqual(silk.Download(rBase, ropeCols), silk.Download(rSub, ropeCols), "subgroup int4 rope fallback");
+
             silk.Release(sx); silk.Release(sg); silk.Release(sw); silk.Release(ss); silk.Release(sb);
             silk.Release(sBase); silk.Release(sSub);
+            silk.Release(rsx); silk.Release(rsg); silk.Release(rsw); silk.Release(rss); silk.Release(rsb);
+            silk.Release(rBase); silk.Release(rSub); silk.Release(spos); silk.Release(scos); silk.Release(ssin);
         }
     }
 
