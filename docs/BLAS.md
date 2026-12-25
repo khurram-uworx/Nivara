@@ -24,13 +24,12 @@ OpenBLAS was chosen as the lean native candidate (single `libopenblas.dll`, CBLA
 
 | API | Purpose |
 |---|---|
-| `NivaraBlas.UseOpenBlas(...)` | Register OpenBLAS providers process-wide (auto-discovery, explicit DLL path, or `OpenBlasOptions`). Returns `bool`. |
+| `NivaraBlas.UseOpenBlas(...)` | Register OpenBLAS. Returns a scope, or `null` on failure. Dispose restores the previous host-span registration and OpenBLAS thread count. Holding the scope leaves the registration active. |
 | `NivaraBlas.UseOpenBlas(Action<OpenBlasOptions>)` | Same with options (`DllPath`, `ThreadCount`, `OpenBlasThreads`, `ThrowOnFailure`). |
-| `NivaraBlas.EnterOpenBlas(...)` | Scoped registration (`IDisposable` restores previous registration and OpenBLAS thread count). Returns `null` on failure. |
 | `NivaraBlas.UseManaged()` | Unregister host-span providers and restore saved OpenBLAS thread count. Does not dispose a CLBlast session. |
-| `NivaraBlas.LastDiagnostic` | Last OpenBLAS registration/initialization message. |
+| `NivaraBlas.LastDiagnostic` | Last choice attempt. The text starts with `OpenBLAS:` or `CLBlast:`. |
 | `NivaraBlas.UseClBlast(...)` | Open a CLBlast device session. Returns `ClBlastDeviceBlas` or `null`. Does not register `IGemmProvider` / `IGemvProvider`. |
-| `ClBlastDeviceBlas.LastDiagnostic` | Last CLBlast open diagnostic (`UNAVAILABLE` names the missing DLL, bad image, or missing GPU). |
+| `ClBlastDeviceBlas.Gemm` / `Gemv` | Short calls take dimensions and, for GEMM, a required `bTransposed` flag. Offsets are 0. The request overloads remain for non-zero offsets. |
 | `ClBlastDeviceBlas.FillCache()` | Opt-in. Not called by `UseClBlast`. There is no cache directory. |
 
 **Threading knobs:**
@@ -44,14 +43,9 @@ OpenBLAS was chosen as the lean native candidate (single `libopenblas.dll`, CBLA
 using Nivara.Extensions.Blas;
 
 // Auto-discover libopenblas.dll.
-if (NivaraBlas.UseOpenBlas())
-{
-    // Dense float/double MatMul/GEMV route through OpenBLAS when providers apply.
-}
-else
-{
+using IDisposable? blas = NivaraBlas.UseOpenBlas();
+if (blas is null)
     Console.WriteLine(NivaraBlas.LastDiagnostic);
-}
 ```
 
 Scoped registration (recommended in libraries/tests):
@@ -59,7 +53,7 @@ Scoped registration (recommended in libraries/tests):
 ```csharp
 using Nivara.Extensions.Blas;
 
-using (NivaraBlas.EnterOpenBlas(path: null, threadCount: 1, openBlasThreads: 1))
+using (NivaraBlas.UseOpenBlas(path: null, threadCount: 1, openBlasThreads: 1))
 {
     // BLAS active here; restored on dispose.
 }
@@ -68,7 +62,7 @@ using (NivaraBlas.EnterOpenBlas(path: null, threadCount: 1, openBlasThreads: 1))
 Options form:
 
 ```csharp
-NivaraBlas.UseOpenBlas(o =>
+using IDisposable? configured = NivaraBlas.UseOpenBlas(o =>
 {
     o.DllPath = null;      // auto-discover
     o.ThreadCount = 1;     // Nivara row chunks
@@ -80,7 +74,7 @@ NivaraBlas.UseOpenBlas(o =>
 
 `libopenblas.dll` is resolved in this order:
 
-1. Explicit path passed to `UseOpenBlas`/`EnterOpenBlas` (honored on first load; a different later explicit path is rejected with a diagnostic).
+1. Explicit path passed to `UseOpenBlas` (honored on first load; a different later explicit path is rejected with a diagnostic).
 2. Candidate files:
    - `<appbase>/../../../../lib/libopenblas.dll` (typical dev layout)
    - `<cwd>/lib/libopenblas.dll`
@@ -119,7 +113,7 @@ Double precision is a capability. When the device has no fp64, a double submit r
 
 Cache default is none. `UseClBlast` does not call `CLBlastFillCache`. `FillCache` is opt-in and pre-initializes every kernel. There is no cache directory. `CLBlastClearCache` only drops in-process compiled kernels.
 
-Missing DLL, a bad image, and no OpenCL GPU are `UNAVAILABLE` on `ClBlastDeviceBlas.LastDiagnostic`. They are not a numeric GEMM miss and not a silent host GEMM. `ClBlastOptions.ThrowOnFailure` throws `InvalidOperationException` with that diagnostic.
+Missing DLL, a bad image, and no OpenCL GPU are `UNAVAILABLE` on `NivaraBlas.LastDiagnostic`, prefixed `CLBlast:`. They are not a numeric GEMM miss and not a silent host GEMM. `ClBlastOptions.ThrowOnFailure` throws `InvalidOperationException` with that diagnostic.
 
 DLL search order, first hit that loads:
 
@@ -137,7 +131,7 @@ using Nivara.Extensions.Blas;
 using ClBlastDeviceBlas? gpu = NivaraBlas.UseClBlast();
 if (gpu is null)
 {
-    Console.WriteLine(ClBlastDeviceBlas.LastDiagnostic);
+    Console.WriteLine(NivaraBlas.LastDiagnostic);
     return;
 }
 
@@ -148,11 +142,7 @@ using (gpu)
     IDeviceBuffer c = gpu.CreateBuffer(DeviceBlasPrecision.Single, 64 * 96);
     gpu.CopyToDevice(hostA, a, 0);
     gpu.CopyToDevice(hostB, b, 0);
-    DeviceBlasStatus submitted = gpu.Gemm(a, b, c, new DeviceGemmRequest(
-        64, 96, 128,
-        DeviceBlasTranspose.None, DeviceBlasTranspose.Transpose,
-        128, 128, 96,
-        0, 0, 0));
+    DeviceBlasStatus submitted = gpu.Gemm(a, b, c, 64, 96, 128, bTransposed: true);
     gpu.Queue.Finish();
     gpu.CopyToHost(c, hostC, 0);
 }

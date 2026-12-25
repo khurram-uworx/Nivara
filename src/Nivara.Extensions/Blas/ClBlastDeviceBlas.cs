@@ -27,9 +27,6 @@ public sealed class ClBlastDeviceBlas : IDeviceBlasContext
         Queue = new ClBlastQueue(this);
     }
 
-    /// <summary>Diagnostic from the latest <see cref="NivaraBlas.UseClBlast(string?)" /> attempt.</summary>
-    public static string? LastDiagnostic { get; private set; }
-
     /// <inheritdoc />
     public IDeviceQueue Queue { get; }
 
@@ -43,21 +40,21 @@ public sealed class ClBlastDeviceBlas : IDeviceBlasContext
     {
         if (!ClBlastInterop.TryPrepare(dllPath, out string detail))
         {
-            LastDiagnostic = detail;
+            NivaraBlas.Note("CLBlast", detail);
             if (throwOnFailure)
-                throw new InvalidOperationException(detail);
+                throw new InvalidOperationException(NivaraBlas.LastDiagnostic);
             return null;
         }
 
         if (!ClBlastInterop.TryOpenDevice(out nint context, out nint queue, out nint device, out string name, out bool fp64, out string error))
         {
-            LastDiagnostic = error;
+            NivaraBlas.Note("CLBlast", error);
             if (throwOnFailure)
-                throw new InvalidOperationException(error);
+                throw new InvalidOperationException(NivaraBlas.LastDiagnostic);
             return null;
         }
 
-        LastDiagnostic = string.IsNullOrEmpty(detail) ? name : $"{detail}; device {name}";
+        NivaraBlas.Note("CLBlast", string.IsNullOrEmpty(detail) ? name : $"{detail}; device {name}");
         return new ClBlastDeviceBlas(context, queue, device, name, fp64);
     }
 
@@ -102,6 +99,22 @@ public sealed class ClBlastDeviceBlas : IDeviceBlasContext
     public DeviceBlasStatus CopyToHost(IDeviceBuffer source, Span<double> destination, long elementOffset)
         => CopyToHost(source, destination, elementOffset, DeviceBlasPrecision.Double);
 
+    /// <summary>
+    /// Submits row-major GEMM at offset 0. <paramref name="bTransposed" /> is required so the
+    /// layout is not inferred. When it is <see langword="true" />, B is stored <c>[n, k]</c>
+    /// and its leading dimension is <paramref name="k" />. Does not upload or finish.
+    /// </summary>
+    public DeviceBlasStatus Gemm(IDeviceBuffer a, IDeviceBuffer b, IDeviceBuffer c, int m, int n, int k, bool bTransposed)
+    {
+        var request = new DeviceGemmRequest(
+            m, n, k,
+            DeviceBlasTranspose.None,
+            bTransposed ? DeviceBlasTranspose.Transpose : DeviceBlasTranspose.None,
+            k, bTransposed ? k : n, n,
+            0, 0, 0);
+        return Gemm(a, b, c, request);
+    }
+
     /// <inheritdoc />
     public DeviceBlasStatus Gemm(IDeviceBuffer a, IDeviceBuffer b, IDeviceBuffer c, in DeviceGemmRequest request)
     {
@@ -134,6 +147,16 @@ public sealed class ClBlastDeviceBlas : IDeviceBlasContext
                 ref q, 0);
         AdoptQueue(q);
         return FromBlast(status, aa.Precision == DeviceBlasPrecision.Single ? "CLBlastSgemm" : "CLBlastDgemm");
+    }
+
+    /// <summary>
+    /// Submits <c>y[outputs] = A[outputs, inputs] * x[inputs]</c> at offset 0.
+    /// A is row-major with leading dimension <paramref name="inputs" />. Does not upload or finish.
+    /// </summary>
+    public DeviceBlasStatus Gemv(IDeviceBuffer a, IDeviceBuffer x, IDeviceBuffer y, int outputs, int inputs)
+    {
+        var request = new DeviceGemvRequest(outputs, inputs, DeviceBlasTranspose.None, inputs, 0, 0, 0, 1, 1);
+        return Gemv(a, x, y, request);
     }
 
     /// <inheritdoc />

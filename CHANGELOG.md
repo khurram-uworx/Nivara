@@ -6,11 +6,11 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 ### Breaking
 
-- **BLAS choice API**: `NivaraBlas.UseBlas` is `UseOpenBlas`, `EnterBlas` is `EnterOpenBlas`, and `BlasOptions` is `OpenBlasOptions`. No compatibility alias. Host-span registration is unchanged in behavior.
+- **BLAS choice API**: `UseOpenBlas` and `UseClBlast` each return a scope or `null`. Disposing the OpenBLAS scope restores the previous host-span registration. `NivaraBlas.LastDiagnostic` names the choice (`OpenBLAS:` or `CLBlast:`). `UseBlas`, `EnterBlas`, and `BlasOptions` are gone. No compatibility alias.
 
 ### Added
 
-- **CLBlast device session**: `NivaraBlas.UseClBlast` opens a resident OpenCL GEMM/GEMV session (`ClBlastDeviceBlas`). It does not register `IGemmProvider` or `IGemvProvider`. Steady-state calls do not upload. Missing DLL, bad image, no GPU, and missing fp64 (`-2044`) are explicit results. Cache default is none.
+- **CLBlast device session**: `NivaraBlas.UseClBlast` opens a resident OpenCL GEMM/GEMV session (`ClBlastDeviceBlas`). It does not register `IGemmProvider` or `IGemvProvider`. Short `Gemm` / `Gemv` take dimensions; the request types remain for non-zero offsets. Steady-state calls do not upload. Missing DLL, bad image, no GPU, and missing fp64 (`-2044`) are explicit results. Cache default is none.
 
 ### Changed
 

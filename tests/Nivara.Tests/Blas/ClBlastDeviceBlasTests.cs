@@ -22,8 +22,9 @@ public class ClBlastDeviceBlasTests
         ClBlastDeviceBlas? device = NivaraBlas.UseClBlast(missing);
 
         Assert.That(device, Is.Null);
-        Assert.That(ClBlastDeviceBlas.LastDiagnostic, Does.Contain("UNAVAILABLE"));
-        Assert.That(ClBlastDeviceBlas.LastDiagnostic, Does.Contain(missing));
+        Assert.That(NivaraBlas.LastDiagnostic, Does.Contain("CLBlast"));
+        Assert.That(NivaraBlas.LastDiagnostic, Does.Contain("UNAVAILABLE"));
+        Assert.That(NivaraBlas.LastDiagnostic, Does.Contain(missing));
         Assert.That(GemmProviders.Current, Is.SameAs(before));
 
         var after = new float[4];
@@ -40,8 +41,9 @@ public class ClBlastDeviceBlasTests
         {
             ClBlastDeviceBlas? device = NivaraBlas.UseClBlast(bad);
             Assert.That(device, Is.Null);
-            Assert.That(ClBlastDeviceBlas.LastDiagnostic, Does.Contain("UNAVAILABLE"));
-            string diagnostic = ClBlastDeviceBlas.LastDiagnostic ?? "";
+            Assert.That(NivaraBlas.LastDiagnostic, Does.Contain("CLBlast"));
+            Assert.That(NivaraBlas.LastDiagnostic, Does.Contain("UNAVAILABLE"));
+            string diagnostic = NivaraBlas.LastDiagnostic ?? "";
             bool namesImage = diagnostic.Contains("BadImageFormatException", StringComparison.Ordinal)
                 || diagnostic.Contains(Path.GetFullPath(bad), StringComparison.OrdinalIgnoreCase);
             Assert.That(namesImage, Is.True, diagnostic);
@@ -138,8 +140,7 @@ public class ClBlastDeviceBlasGpuTests
         Array.Fill(a, 0f);
         Array.Fill(b, 0f);
 
-        DeviceBlasStatus submitted = gpu.Gemm(aBuf, bBuf, cBuf, new DeviceGemmRequest(
-            m, n, k, DeviceBlasTranspose.None, DeviceBlasTranspose.Transpose, k, k, n, 0, 0, 0));
+        DeviceBlasStatus submitted = gpu.Gemm(aBuf, bBuf, cBuf, m, n, k, bTransposed: true);
         Assert.That(submitted.IsSuccess, Is.True, submitted.Detail);
         Assert.That(gpu.Queue.Finish().IsSuccess, Is.True);
         float[] actual = new float[m * n];
@@ -163,8 +164,7 @@ public class ClBlastDeviceBlasGpuTests
         IDeviceBuffer yBuf = gpu.CreateBuffer(DeviceBlasPrecision.Single, n);
         gpu.CopyToDevice(a, aBuf, 0);
         gpu.CopyToDevice(x, xBuf, 0);
-        DeviceBlasStatus submitted = gpu.Gemv(aBuf, xBuf, yBuf, new DeviceGemvRequest(
-            n, k, DeviceBlasTranspose.None, k, 0, 0, 0, 1, 1));
+        DeviceBlasStatus submitted = gpu.Gemv(aBuf, xBuf, yBuf, n, k);
         Assert.That(submitted.IsSuccess, Is.True, submitted.Detail);
         gpu.Queue.Finish();
         float[] actual = new float[n];
@@ -186,8 +186,7 @@ public class ClBlastDeviceBlasGpuTests
         IDeviceBuffer cBuf = gpu.CreateBuffer(DeviceBlasPrecision.Double, m * n);
         if (!gpu.SupportsDouble)
         {
-            DeviceBlasStatus skipped = gpu.Gemm(aBuf, bBuf, cBuf, new DeviceGemmRequest(
-                m, n, k, DeviceBlasTranspose.None, DeviceBlasTranspose.Transpose, k, k, n, 0, 0, 0));
+            DeviceBlasStatus skipped = gpu.Gemm(aBuf, bBuf, cBuf, m, n, k, bTransposed: true);
             Assert.That(skipped.Code, Is.EqualTo(DeviceBlasStatusCode.UnsupportedCapability));
             Assert.That(skipped.BackendStatus, Is.EqualTo(-2044));
             return;
@@ -195,8 +194,7 @@ public class ClBlastDeviceBlasGpuTests
 
         gpu.CopyToDevice(a, aBuf, 0);
         gpu.CopyToDevice(b, bBuf, 0);
-        DeviceBlasStatus submitted = gpu.Gemm(aBuf, bBuf, cBuf, new DeviceGemmRequest(
-            m, n, k, DeviceBlasTranspose.None, DeviceBlasTranspose.Transpose, k, k, n, 0, 0, 0));
+        DeviceBlasStatus submitted = gpu.Gemm(aBuf, bBuf, cBuf, m, n, k, bTransposed: true);
         if (submitted.Code == DeviceBlasStatusCode.UnsupportedCapability)
         {
             Assert.That(submitted.BackendStatus, Is.EqualTo(-2044));
@@ -230,7 +228,7 @@ public class ClBlastDeviceBlasGpuTests
     {
         ClBlastDeviceBlas? gpu = NivaraBlas.UseClBlast();
         if (gpu is null)
-            Assert.Ignore(ClBlastDeviceBlas.LastDiagnostic ?? "CLBlast unavailable");
+            Assert.Ignore(NivaraBlas.LastDiagnostic ?? "CLBlast unavailable");
         return gpu!;
     }
 
@@ -241,8 +239,7 @@ public class ClBlastDeviceBlasGpuTests
         IDeviceBuffer cBuf = gpu.CreateBuffer(DeviceBlasPrecision.Single, m * n);
         gpu.CopyToDevice(a, aBuf, 0);
         gpu.CopyToDevice(b, bBuf, 0);
-        DeviceBlasStatus status = gpu.Gemm(aBuf, bBuf, cBuf, new DeviceGemmRequest(
-            m, n, k, DeviceBlasTranspose.None, DeviceBlasTranspose.Transpose, k, k, n, 0, 0, 0));
+        DeviceBlasStatus status = gpu.Gemm(aBuf, bBuf, cBuf, m, n, k, bTransposed: true);
         Assert.That(status.IsSuccess, Is.True, status.Detail);
         gpu.Queue.Finish();
         float[] actual = new float[m * n];

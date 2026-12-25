@@ -48,7 +48,7 @@ public class BlasSmokeTests
         try
         {
             NivaraBlas.UseManaged();
-            Assert.That(NivaraBlas.UseOpenBlas(copy), Is.True, NivaraBlas.LastDiagnostic);
+            Assert.That(NivaraBlas.UseOpenBlas(copy), Is.Not.Null, NivaraBlas.LastDiagnostic);
             Assert.That(OpenBlasInterop.LoadedPath, Is.EqualTo(copy));
             Assert.That(OpenBlasInterop.ResolvedPath, Is.EqualTo(copy));
 
@@ -79,7 +79,7 @@ public class BlasSmokeTests
             File.Copy(RepoDllPath(), second, overwrite: true);
             try
             {
-                Assert.That(NivaraBlas.UseOpenBlas(second), Is.False);
+                Assert.That(NivaraBlas.UseOpenBlas(second), Is.Null);
                 Assert.That(NivaraBlas.LastDiagnostic, Does.Contain(OpenBlasInterop.LoadedPath!));
                 Assert.That(NivaraBlas.LastDiagnostic, Does.Contain(second));
             }
@@ -104,7 +104,7 @@ public class BlasSmokeTests
     {
         string bogus = Path.Combine(Path.GetTempPath(), "nivara-blas-missing-" + Guid.NewGuid().ToString("N"), "libopenblas.dll");
         NivaraBlas.UseManaged();
-        Assert.That(NivaraBlas.UseOpenBlas(bogus), Is.False);
+        Assert.That(NivaraBlas.UseOpenBlas(bogus), Is.Null);
         Assert.That(NivaraBlas.LastDiagnostic, Does.Contain(bogus));
     }
 
@@ -132,11 +132,11 @@ public class BlasSmokeTests
 
     [Test]
     [DependsOnTest(nameof(UseOpenBlas_ExplicitPath_LoadsThatFile_AndLaterDifferentPathIsRejected))]
-    public void EnterOpenBlas_ThrowOnFailure_ReturnsScopeWhenAvailableOrThrowsWhenMissing()
+    public void UseOpenBlas_ThrowOnFailure_ReturnsScopeWhenAvailableOrThrowsWhenMissing()
     {
         string bogus = Path.Combine(Path.GetTempPath(), "nivara-blas-missing-" + Guid.NewGuid().ToString("N"), "libopenblas.dll");
         NivaraBlas.UseManaged();
-        var ex = Assert.Throws<InvalidOperationException>(() => NivaraBlas.EnterOpenBlas(bogus, threadCount: 1, openBlasThreads: 1, throwOnFailure: true));
+        var ex = Assert.Throws<InvalidOperationException>(() => NivaraBlas.UseOpenBlas(bogus, threadCount: 1, openBlasThreads: 1, throwOnFailure: true));
         Assert.That(ex!.Message, Does.Contain(bogus));
         Assert.That(NivaraBlas.LastDiagnostic, Does.Contain(bogus));
     }
@@ -159,7 +159,7 @@ public class BlasSmokeTests
         var managed = new float[m * n];
         GradKernels.MatMulTransposedB(a, bt, managed, m, k, n);
 
-        Assert.That(NivaraBlas.UseOpenBlas(), Is.True);
+        Assert.That(NivaraBlas.UseOpenBlas(), Is.Not.Null);
         var blas = new float[m * n];
         GradKernels.MatMulTransposedB(a, bt, blas, m, k, n);
 
@@ -177,7 +177,7 @@ public class BlasSmokeTests
             Assert.Ignore("libopenblas.dll not present; skipping BLAS smoke test.");
 
         NivaraBlas.UseManaged();
-        Assert.That(NivaraBlas.UseOpenBlas(threadCount: 1, openBlasThreads: 4), Is.True);
+        Assert.That(NivaraBlas.UseOpenBlas(threadCount: 1, openBlasThreads: 4), Is.Not.Null);
         // No MatMul in between: the count is set at registration.
         Assert.That(OpenBlasInterop.GetNumThreads(), Is.EqualTo(4));
     }
@@ -190,7 +190,7 @@ public class BlasSmokeTests
             Assert.Ignore("libopenblas.dll not present; skipping BLAS smoke test.");
 
         NivaraBlas.UseManaged();
-        Assert.That(NivaraBlas.UseOpenBlas(threadCount: 1, openBlasThreads: 4), Is.True);
+        Assert.That(NivaraBlas.UseOpenBlas(threadCount: 1, openBlasThreads: 4), Is.Not.Null);
         OpenBlasInterop.SetNumThreads(1);
         var a = new float[8 * 8];
         var b = new float[8 * 8];
@@ -207,7 +207,7 @@ public class BlasSmokeTests
             Assert.Ignore("libopenblas.dll not present; skipping BLAS smoke test.");
 
         NivaraBlas.UseManaged();
-        Assert.That(NivaraBlas.UseOpenBlas(threadCount: 1, openBlasThreads: 4), Is.True);
+        Assert.That(NivaraBlas.UseOpenBlas(threadCount: 1, openBlasThreads: 4), Is.Not.Null);
         OpenBlasInterop.SetNumThreads(1);
         var a = new float[8];
         var b = new float[8 * 8];
@@ -234,22 +234,23 @@ public class BlasSmokeTests
 
         NivaraBlas.UseManaged();
         OpenBlasInterop.SetNumThreads(2);
-        Assert.That(NivaraBlas.UseOpenBlas(threadCount: 1, openBlasThreads: 4), Is.True);
+        Assert.That(NivaraBlas.UseOpenBlas(threadCount: 1, openBlasThreads: 4), Is.Not.Null);
         NivaraBlas.UseManaged();
         Assert.That(OpenBlasInterop.GetNumThreads(), Is.EqualTo(2));
     }
 
     [Test]
     [DependsOnTest(nameof(UseOpenBlas_ExplicitPath_LoadsThatFile_AndLaterDifferentPathIsRejected))]
-    public void EnterOpenBlas_Dispose_RestoresPreviousRegistration()
+    public void UseOpenBlas_Dispose_RestoresPreviousRegistration()
     {
         if (!DllPresent())
             Assert.Ignore("libopenblas.dll not present; skipping BLAS smoke test.");
 
         NivaraBlas.UseManaged();
-        Assert.That(NivaraBlas.UseOpenBlas(threadCount: 1, openBlasThreads: 2), Is.True);
+        using var outerScope = NivaraBlas.UseOpenBlas(threadCount: 1, openBlasThreads: 2);
+        Assert.That(outerScope, Is.Not.Null);
         var outer = GemmProviders.Current;
-        using (NivaraBlas.EnterOpenBlas(threadCount: 1, openBlasThreads: 3))
+        using (NivaraBlas.UseOpenBlas(threadCount: 1, openBlasThreads: 3))
         {
             Assert.That(GemmProviders.Current, Is.Not.Null);
             Assert.That(GemmProviders.Current, Is.Not.SameAs(outer));
@@ -295,7 +296,7 @@ public class BlasSmokeTests
 
         try
         {
-            Assert.That(NivaraBlas.UseOpenBlas(openBlasThreads: 4), Is.True);
+            Assert.That(NivaraBlas.UseOpenBlas(openBlasThreads: 4), Is.Not.Null);
             var blas = new Half[n];
             TensorsHelper.MultiplyCore(a.AsSpan(), b.AsSpan(), blas, 1, k, n, bTransposed: true);
 
@@ -322,7 +323,7 @@ public class BlasSmokeTests
         for (int i = 0; i < b.Length; i++) b[i] = (float)r.NextDouble();
 
         NivaraBlas.UseManaged();
-        Assert.That(NivaraBlas.UseOpenBlas(), Is.True);
+        Assert.That(NivaraBlas.UseOpenBlas(), Is.Not.Null);
 
         var exceptions = new System.Collections.Concurrent.ConcurrentBag<Exception>();
         Parallel.For(0, 64, i =>
@@ -362,7 +363,7 @@ public class BlasSmokeTests
         var managed = new T[n];
         GradKernels.MatMulTransposedB(a, b, managed, 1, k, n);
 
-        Assert.That(NivaraBlas.UseOpenBlas(threadCount: 1, openBlasThreads: 4), Is.True);
+        Assert.That(NivaraBlas.UseOpenBlas(threadCount: 1, openBlasThreads: 4), Is.Not.Null);
         Assert.That(GemvProviders.Current, Is.Not.Null);
         var blas = new T[n];
         GradKernels.MatMulTransposedB(a, b, blas, 1, k, n);

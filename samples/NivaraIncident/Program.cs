@@ -119,7 +119,8 @@ switch (mode)
     case "streamix":
         if (blas)
         {
-            if (Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(blasThreads, openBlasThreads))
+            // Not disposed: registration stays for the process. Disposing here would restore managed immediately.
+            if (Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(blasThreads, openBlasThreads) is not null)
             {
                 Console.WriteLine($"BLAS: enabled ({blasThreads} row-block{(blasThreads == 1 ? "" : "s")}, {openBlasThreads} OpenBLAS thread{(openBlasThreads == 1 ? "" : "s")})");
                 if (blasThreads > 1 && openBlasThreads > 1)

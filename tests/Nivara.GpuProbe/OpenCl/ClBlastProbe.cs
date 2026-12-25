@@ -160,7 +160,7 @@ internal static class ClBlastProbe
         using ClBlastDeviceBlas? gpu = NivaraBlas.UseClBlast();
         if (gpu is null)
         {
-            Console.WriteLine($"  UNAVAILABLE - {ClBlastDeviceBlas.LastDiagnostic}");
+            Console.WriteLine($"  UNAVAILABLE - {NivaraBlas.LastDiagnostic}");
             return;
         }
 
@@ -253,12 +253,11 @@ internal static class ClBlastProbe
 
     static void RunNivaraShapes(nint context, nint queue, int rounds, ref int failures, ref int skipped)
     {
-        using IDisposable? scope = NivaraBlas.EnterOpenBlas(threadCount: 1, openBlasThreads: 1);
+        using IDisposable? scope = NivaraBlas.UseOpenBlas(threadCount: 1, openBlasThreads: 1);
         bool openBlas = scope is not null;
-        if (openBlas)
-            Console.WriteLine($"  OpenBLAS: {NivaraBlas.LastDiagnostic}");
-        else
-            Console.WriteLine($"  OpenBLAS: UNAVAILABLE - {NivaraBlas.LastDiagnostic}");
+        Console.WriteLine(openBlas
+            ? $"  {NivaraBlas.LastDiagnostic}"
+            : $"  {NivaraBlas.LastDiagnostic ?? "OpenBLAS: UNAVAILABLE"}");
         if (!LayoutGuardRejectsWrongResult())
             failures++;
         Console.WriteLine();

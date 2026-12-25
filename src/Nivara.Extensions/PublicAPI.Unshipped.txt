@@ -250,13 +250,10 @@ Nivara.Extensions.Blas.OpenBlasOptions.ThreadCount.get -> int
 Nivara.Extensions.Blas.OpenBlasOptions.ThreadCount.set -> void
 Nivara.Extensions.Blas.OpenBlasOptions.ThrowOnFailure.get -> bool
 Nivara.Extensions.Blas.OpenBlasOptions.ThrowOnFailure.set -> void
-static Nivara.Extensions.Blas.NivaraBlas.EnterOpenBlas(string? path = null, int threadCount = 1, int openBlasThreads = 1) -> System.IDisposable?
-static Nivara.Extensions.Blas.NivaraBlas.EnterOpenBlas(System.Action<Nivara.Extensions.Blas.OpenBlasOptions!>! configure) -> System.IDisposable?
-static Nivara.Extensions.Blas.NivaraBlas.EnterOpenBlas(string? path, int threadCount, int openBlasThreads, bool throwOnFailure) -> System.IDisposable?
-static Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(int threadCount = 1, int openBlasThreads = 1) -> bool
-static Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(string? path, int threadCount = 1, int openBlasThreads = 1) -> bool
-static Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(System.Action<Nivara.Extensions.Blas.OpenBlasOptions!>! configure) -> bool
-static Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(string? path, int threadCount, int openBlasThreads, bool throwOnFailure) -> bool
+static Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(int threadCount = 1, int openBlasThreads = 1) -> System.IDisposable?
+static Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(string? path, int threadCount = 1, int openBlasThreads = 1) -> System.IDisposable?
+static Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(System.Action<Nivara.Extensions.Blas.OpenBlasOptions!>! configure) -> System.IDisposable?
+static Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(string? path, int threadCount, int openBlasThreads, bool throwOnFailure) -> System.IDisposable?
 Nivara.Silk.SilkQwenGpuRunner.MergeLoadedAdapter() -> void
 Nivara.Silk.SilkQwenSession.MergeLoadedAdapter() -> void
 Nivara.Silk.SilkSmolLMGpuRunner.MergeLoadedAdapter() -> void
@@ -362,7 +359,9 @@ Nivara.Extensions.Blas.ClBlastDeviceBlas.DeviceName.get -> string!
 Nivara.Extensions.Blas.ClBlastDeviceBlas.Dispose() -> void
 Nivara.Extensions.Blas.ClBlastDeviceBlas.FillCache() -> Nivara.DeviceBlasStatus
 Nivara.Extensions.Blas.ClBlastDeviceBlas.Gemm(Nivara.IDeviceBuffer! a, Nivara.IDeviceBuffer! b, Nivara.IDeviceBuffer! c, in Nivara.DeviceGemmRequest request) -> Nivara.DeviceBlasStatus
+Nivara.Extensions.Blas.ClBlastDeviceBlas.Gemm(Nivara.IDeviceBuffer! a, Nivara.IDeviceBuffer! b, Nivara.IDeviceBuffer! c, int m, int n, int k, bool bTransposed) -> Nivara.DeviceBlasStatus
 Nivara.Extensions.Blas.ClBlastDeviceBlas.Gemv(Nivara.IDeviceBuffer! a, Nivara.IDeviceBuffer! x, Nivara.IDeviceBuffer! y, in Nivara.DeviceGemvRequest request) -> Nivara.DeviceBlasStatus
+Nivara.Extensions.Blas.ClBlastDeviceBlas.Gemv(Nivara.IDeviceBuffer! a, Nivara.IDeviceBuffer! x, Nivara.IDeviceBuffer! y, int outputs, int inputs) -> Nivara.DeviceBlasStatus
 Nivara.Extensions.Blas.ClBlastDeviceBlas.Queue.get -> Nivara.IDeviceQueue!
 Nivara.Extensions.Blas.ClBlastDeviceBlas.SupportsDouble.get -> bool
 Nivara.Extensions.Blas.ClBlastOptions
@@ -371,6 +370,5 @@ Nivara.Extensions.Blas.ClBlastOptions.DllPath.get -> string?
 Nivara.Extensions.Blas.ClBlastOptions.DllPath.set -> void
 Nivara.Extensions.Blas.ClBlastOptions.ThrowOnFailure.get -> bool
 Nivara.Extensions.Blas.ClBlastOptions.ThrowOnFailure.set -> void
-static Nivara.Extensions.Blas.ClBlastDeviceBlas.LastDiagnostic.get -> string?
 static Nivara.Extensions.Blas.NivaraBlas.UseClBlast(string? dllPath = null) -> Nivara.Extensions.Blas.ClBlastDeviceBlas?
 static Nivara.Extensions.Blas.NivaraBlas.UseClBlast(System.Action<Nivara.Extensions.Blas.ClBlastOptions!>! configure) -> Nivara.Extensions.Blas.ClBlastDeviceBlas?
