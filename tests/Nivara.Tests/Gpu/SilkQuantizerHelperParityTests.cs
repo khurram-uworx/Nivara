@@ -24,6 +24,29 @@ public sealed class SilkQuantizerHelperParityTests
     }
 
     [Test]
+    public void Int8_QuantizeFromBf16_OnAlreadyTransposedSpan_DiffersFromQuantizeOfWidenedTranspose()
+    {
+        int outDim = 2;
+        int inDim = 4;
+        var checkpoint = new float[] { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f };
+        var transposed = new float[checkpoint.Length];
+        for (int r = 0; r < outDim; r++)
+            for (int c = 0; c < inDim; c++)
+                transposed[c * outDim + r] = checkpoint[r * inDim + c];
+
+        var bf16 = new System.Numerics.BFloat16[transposed.Length];
+        for (int i = 0; i < bf16.Length; i++) bf16[i] = (System.Numerics.BFloat16)transposed[i];
+        var bits = System.Runtime.InteropServices.MemoryMarshal.Cast<System.Numerics.BFloat16, ushort>(bf16.AsSpan());
+        var widened = new float[bf16.Length];
+        for (int i = 0; i < widened.Length; i++) widened[i] = (float)bf16[i];
+
+        var wrong = SilkInt8Quantizer.QuantizeFromBf16(bits, outDim, inDim);
+        var right = SilkInt8Quantizer.Quantize(widened, inDim, outDim);
+
+        Assert.That(wrong.Weights, Is.Not.EqualTo(right.Weights));
+    }
+
+    [Test]
     [Category("Gpu")]
     public void Int8_Upload_And_UploadWidened_MatchCpuDequantized()
     {
