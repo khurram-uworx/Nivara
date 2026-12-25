@@ -260,6 +260,112 @@ public class BlasSmokeTests
 
     [Test]
     [DependsOnTest(nameof(UseOpenBlas_ExplicitPath_LoadsThatFile_AndLaterDifferentPathIsRejected))]
+    public void UseOpenBlas_Gemm_TransposedB_MatchesReference_AndRejectsNonTransposedReading()
+    {
+        using OpenBlasHostBlas cpu = OpenOrIgnore();
+        const int m = 4;
+        const int k = 6;
+        const int n = 5;
+        float[] a = Make(m * k, 0.1f, 0.01f);
+        float[] b = Make(n * k, 0.2f, -0.02f);
+        float[] right = new float[m * n];
+        float[] wrong = new float[m * n];
+        GemmRef(a, b, right, m, k, n, bTransposed: true);
+        GemmRef(a, b, wrong, m, k, n, bTransposed: false);
+
+        var actual = new float[m * n];
+        cpu.Gemm(a, b, actual, m, n, k, bTransposed: true);
+        Assert.That(MaxAbs(actual, right), Is.LessThanOrEqualTo(1e-4));
+        Assert.That(MaxAbs(actual, wrong), Is.GreaterThan(1e-4));
+    }
+
+    [Test]
+    [DependsOnTest(nameof(UseOpenBlas_ExplicitPath_LoadsThatFile_AndLaterDifferentPathIsRejected))]
+    public void UseOpenBlas_Gemv_MatchesReference()
+    {
+        using OpenBlasHostBlas cpu = OpenOrIgnore();
+        const int outputs = 5;
+        const int inputs = 3;
+        float[] a = Make(outputs * inputs, 0.3f, 0.05f);
+        float[] x = Make(inputs, -0.4f, 0.1f);
+        float[] expected = new float[outputs];
+        GemvRef(a, x, expected, outputs, inputs);
+
+        var actual = new float[outputs];
+        cpu.Gemv(a, x, actual, outputs, inputs);
+        Assert.That(MaxAbs(actual, expected), Is.LessThanOrEqualTo(1e-4));
+    }
+
+    [Test]
+    [DependsOnTest(nameof(UseOpenBlas_ExplicitPath_LoadsThatFile_AndLaterDifferentPathIsRejected))]
+    public void UseOpenBlas_DoubleGemm_MatchesReference()
+    {
+        using OpenBlasHostBlas cpu = OpenOrIgnore();
+        const int m = 3;
+        const int k = 4;
+        const int n = 2;
+        double[] a = MakeDouble(m * k, 0.25, 0.05);
+        double[] b = MakeDouble(n * k, -0.1, 0.03);
+        double[] expected = new double[m * n];
+        GemmRef(a, b, expected, m, k, n, bTransposed: true);
+
+        var actual = new double[m * n];
+        cpu.Gemm(a, b, actual, m, n, k, bTransposed: true);
+        Assert.That(MaxAbs(actual, expected), Is.LessThanOrEqualTo(1e-9));
+    }
+
+    [Test]
+    [DependsOnTest(nameof(UseOpenBlas_ExplicitPath_LoadsThatFile_AndLaterDifferentPathIsRejected))]
+    public void UseOpenBlas_Gemm_RejectsNonPositiveDimension_ShortSpan_AndDisposedSession()
+    {
+        OpenBlasHostBlas cpu = OpenOrIgnore();
+        float[] a = new float[4];
+        float[] b = new float[4];
+        float[] c = new float[4];
+
+        var zero = Assert.Throws<ArgumentOutOfRangeException>(() => cpu.Gemm(a, b, c, 0, 2, 2, bTransposed: false));
+        Assert.That(zero!.ParamName, Is.EqualTo("m"));
+        var negative = Assert.Throws<ArgumentOutOfRangeException>(() => cpu.Gemm(a, b, c, 2, -1, 2, bTransposed: false));
+        Assert.That(negative!.ParamName, Is.EqualTo("n"));
+        var shortA = Assert.Throws<ArgumentException>(() => cpu.Gemm(new float[3], b, c, 2, 2, 2, bTransposed: false));
+        Assert.That(shortA!.ParamName, Is.EqualTo("a"));
+        Assert.That(shortA.Message, Does.Contain("Span length"));
+        var shortY = Assert.Throws<ArgumentException>(() => cpu.Gemv(a, new float[2], new float[1], 2, 2));
+        Assert.That(shortY!.ParamName, Is.EqualTo("y"));
+
+        cpu.Dispose();
+        cpu.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => cpu.Gemm(a, b, c, 2, 2, 2, bTransposed: false));
+        Assert.Throws<ObjectDisposedException>(() => cpu.Gemv(a, b, c, 2, 2));
+    }
+
+    [Test]
+    [DependsOnTest(nameof(UseOpenBlas_ExplicitPath_LoadsThatFile_AndLaterDifferentPathIsRejected))]
+    public void UseOpenBlas_OuterGemm_UsesCapturedProvider_WhileInnerRegistrationIsCurrent()
+    {
+        using OpenBlasHostBlas outer = OpenOrIgnore();
+        const int m = 4;
+        const int k = 6;
+        const int n = 5;
+        float[] a = Make(m * k, 0.1f, 0.01f);
+        float[] b = Make(n * k, 0.2f, -0.02f);
+        float[] expected = new float[m * n];
+        GemmRef(a, b, expected, m, k, n, bTransposed: true);
+        var slot = GemmProviders.Current;
+
+        using (NivaraBlas.UseOpenBlas(threadCount: 4, openBlasThreads: 2))
+        {
+            Assert.That(GemmProviders.Current, Is.Not.SameAs(slot));
+            var actual = new float[m * n];
+            outer.Gemm(a, b, actual, m, n, k, bTransposed: true);
+            Assert.That(MaxAbs(actual, expected), Is.LessThanOrEqualTo(1e-4));
+        }
+
+        Assert.That(GemmProviders.Current, Is.SameAs(slot));
+    }
+
+    [Test]
+    [DependsOnTest(nameof(UseOpenBlas_ExplicitPath_LoadsThatFile_AndLaterDifferentPathIsRejected))]
     public void UseOpenBlas_SingleRowFloatAndDouble_MatchManaged()
     {
         if (!DllPresent())
@@ -373,5 +479,87 @@ public class BlasSmokeTests
         for (int i = 0; i < n; i++)
             maxAbs = Math.Max(maxAbs, Math.Abs(double.CreateChecked(managed[i]) - double.CreateChecked(blas[i])));
         Assert.That(maxAbs, Is.LessThanOrEqualTo(1e-3), $"{typeof(T).Name} maxAbs = {maxAbs:E3}");
+    }
+
+    static OpenBlasHostBlas OpenOrIgnore()
+    {
+        if (!DllPresent())
+            Assert.Ignore("libopenblas.dll not present; skipping BLAS smoke test.");
+        OpenBlasHostBlas? cpu = NivaraBlas.UseOpenBlas();
+        Assert.That(cpu, Is.Not.Null, NivaraBlas.LastDiagnostic);
+        return cpu!;
+    }
+
+    static float[] Make(int length, float scale, float step)
+    {
+        var data = new float[length];
+        for (int i = 0; i < length; i++)
+            data[i] = scale + step * (i % 17);
+        return data;
+    }
+
+    static double[] MakeDouble(int length, double scale, double step)
+    {
+        var data = new double[length];
+        for (int i = 0; i < length; i++)
+            data[i] = scale + step * (i % 17);
+        return data;
+    }
+
+    static void GemmRef(float[] a, float[] b, float[] c, int m, int k, int n, bool bTransposed)
+    {
+        for (int i = 0; i < m; i++)
+            for (int j = 0; j < n; j++)
+            {
+                float sum = 0;
+                for (int t = 0; t < k; t++)
+                {
+                    float bv = bTransposed ? b[j * k + t] : b[t * n + j];
+                    sum += a[i * k + t] * bv;
+                }
+                c[i * n + j] = sum;
+            }
+    }
+
+    static void GemmRef(double[] a, double[] b, double[] c, int m, int k, int n, bool bTransposed)
+    {
+        for (int i = 0; i < m; i++)
+            for (int j = 0; j < n; j++)
+            {
+                double sum = 0;
+                for (int t = 0; t < k; t++)
+                {
+                    double bv = bTransposed ? b[j * k + t] : b[t * n + j];
+                    sum += a[i * k + t] * bv;
+                }
+                c[i * n + j] = sum;
+            }
+    }
+
+    static void GemvRef(float[] a, float[] x, float[] y, int n, int k)
+    {
+        for (int i = 0; i < n; i++)
+        {
+            float sum = 0;
+            for (int t = 0; t < k; t++)
+                sum += a[i * k + t] * x[t];
+            y[i] = sum;
+        }
+    }
+
+    static double MaxAbs(float[] actual, float[] expected)
+    {
+        double max = 0;
+        for (int i = 0; i < actual.Length; i++)
+            max = Math.Max(max, Math.Abs(actual[i] - expected[i]));
+        return max;
+    }
+
+    static double MaxAbs(double[] actual, double[] expected)
+    {
+        double max = 0;
+        for (int i = 0; i < actual.Length; i++)
+            max = Math.Max(max, Math.Abs(actual[i] - expected[i]));
+        return max;
     }
 }

@@ -6,11 +6,12 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 ### Breaking
 
-- **BLAS choice API**: `UseOpenBlas` and `UseClBlast` each return a scope or `null`. Disposing the OpenBLAS scope restores the previous host-span registration. `NivaraBlas.LastDiagnostic` names the choice (`OpenBLAS:` or `CLBlast:`). `UseBlas`, `EnterBlas`, and `BlasOptions` are gone. No compatibility alias.
+- **BLAS choice API**: `UseOpenBlas` returns `OpenBlasHostBlas` or `null`. Disposing it restores the previous host-span registration. The session exposes host-span `Gemm` / `Gemv`; dimension order matches the CLBlast short calls (`m, n, k` and `outputs, inputs`). Those calls use the session's provider, not whichever host registration is current. `UseClBlast` returns `ClBlastDeviceBlas` or `null` and does not register a host provider. `NivaraBlas.LastDiagnostic` names the choice (`OpenBLAS:` or `CLBlast:`). `UseBlas`, `EnterBlas`, and `BlasOptions` are gone. No compatibility alias.
 
 ### Added
 
 - **CLBlast device session**: `NivaraBlas.UseClBlast` opens a resident OpenCL GEMM/GEMV session (`ClBlastDeviceBlas`). It does not register `IGemmProvider` or `IGemvProvider`. Short `Gemm` / `Gemv` take dimensions; the request types remain for non-zero offsets. Steady-state calls do not upload. Missing DLL, bad image, no GPU, and missing fp64 (`-2044`) are explicit results. Cache default is none.
+- **OpenBLAS host session**: `OpenBlasHostBlas.Gemm` and `Gemv` multiply caller-owned float/double spans. Alpha is 1 and beta is 0. A non-positive dimension throws `ArgumentOutOfRangeException`; a short span throws `ArgumentException`; a call after dispose throws `ObjectDisposedException`. This is not a device adapter.
 
 ### Changed
 

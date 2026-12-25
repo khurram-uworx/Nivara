@@ -250,10 +250,16 @@ Nivara.Extensions.Blas.OpenBlasOptions.ThreadCount.get -> int
 Nivara.Extensions.Blas.OpenBlasOptions.ThreadCount.set -> void
 Nivara.Extensions.Blas.OpenBlasOptions.ThrowOnFailure.get -> bool
 Nivara.Extensions.Blas.OpenBlasOptions.ThrowOnFailure.set -> void
-static Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(int threadCount = 1, int openBlasThreads = 1) -> System.IDisposable?
-static Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(string? path, int threadCount = 1, int openBlasThreads = 1) -> System.IDisposable?
-static Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(System.Action<Nivara.Extensions.Blas.OpenBlasOptions!>! configure) -> System.IDisposable?
-static Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(string? path, int threadCount, int openBlasThreads, bool throwOnFailure) -> System.IDisposable?
+Nivara.Extensions.Blas.OpenBlasHostBlas
+Nivara.Extensions.Blas.OpenBlasHostBlas.Dispose() -> void
+Nivara.Extensions.Blas.OpenBlasHostBlas.Gemm(System.ReadOnlySpan<double> a, System.ReadOnlySpan<double> b, System.Span<double> c, int m, int n, int k, bool bTransposed) -> void
+Nivara.Extensions.Blas.OpenBlasHostBlas.Gemm(System.ReadOnlySpan<float> a, System.ReadOnlySpan<float> b, System.Span<float> c, int m, int n, int k, bool bTransposed) -> void
+Nivara.Extensions.Blas.OpenBlasHostBlas.Gemv(System.ReadOnlySpan<double> a, System.ReadOnlySpan<double> x, System.Span<double> y, int outputs, int inputs) -> void
+Nivara.Extensions.Blas.OpenBlasHostBlas.Gemv(System.ReadOnlySpan<float> a, System.ReadOnlySpan<float> x, System.Span<float> y, int outputs, int inputs) -> void
+static Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(int threadCount = 1, int openBlasThreads = 1) -> Nivara.Extensions.Blas.OpenBlasHostBlas?
+static Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(string? path, int threadCount = 1, int openBlasThreads = 1) -> Nivara.Extensions.Blas.OpenBlasHostBlas?
+static Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(System.Action<Nivara.Extensions.Blas.OpenBlasOptions!>! configure) -> Nivara.Extensions.Blas.OpenBlasHostBlas?
+static Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(string? path, int threadCount, int openBlasThreads, bool throwOnFailure) -> Nivara.Extensions.Blas.OpenBlasHostBlas?
 Nivara.Silk.SilkQwenGpuRunner.MergeLoadedAdapter() -> void
 Nivara.Silk.SilkQwenSession.MergeLoadedAdapter() -> void
 Nivara.Silk.SilkSmolLMGpuRunner.MergeLoadedAdapter() -> void

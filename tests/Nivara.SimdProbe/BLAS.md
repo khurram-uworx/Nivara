@@ -29,7 +29,7 @@ No NuGet package. The probe resolves `libopenblas.dll` at runtime.
 
 The probe prints `openblas_get_config()` and `openblas_get_corename()` on successful initialization. If the DLL is missing, it reports the expected path/download URL and exits with the probe’s “missing DLL” code (SimdProbe: `2`).
 
-**Why OpenBLAS (not MKL) for the probe:** OpenBLAS 0.3.34 was a single 49 MB DLL with only `KERNEL32.dll` + `msvcrt.dll` imports, easy to drop in locally. MKL was much larger and had no comparable official NuGet/runtime drop-in for this probe. Both answer the same “tuned native BLAS vs managed” question; MKL was not measured on this box. See [docs/BLAS.md](../../docs/BLAS.md#why-mkl-was-never-prioritized-short-overview).
+**Why OpenBLAS (not MKL) for the probe:** OpenBLAS 0.3.34 was a single 49 MB DLL with only `KERNEL32.dll` + `msvcrt.dll` imports, easy to drop in locally. MKL was much larger and had no comparable official NuGet/runtime drop-in for this probe. Both answer the same “tuned native BLAS vs managed” question; MKL was not measured on this box. See [docs/BLAS.md](../../docs/BLAS.md#why-openblas-and-why-mkl-is-not-shipped).
 
 ## 3. SimdProbe `blas` mode (quick A/B)
 
