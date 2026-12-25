@@ -30,6 +30,19 @@ REM   - On --only-missing/--legs recovery, reruns regenerate the selected leg's 
 REM     existing artefacts are not overwritten.
 REM
 REM Safe to run from repo root in the background with no timeout. Never run as a blocking foreground command.
+REM
+REM Rows still not captured. Do not replay the inference profile to collect them.
+REM Run one named command, quote the --legs list (cmd splits on commas), and stop.
+REM   laya benchmark
+REM   laya --silk benchmark
+REM   laya benchmark --blas --threads 2 --blas-threads 1
+REM   distilbert_sst benchmark, plus --silk and --blas --threads 2 --blas-threads 1
+REM   modernbert benchmark, plus --silk and --blas --threads 4 --blas-threads 1
+REM   smollm benchmark and smollm --silk benchmark
+REM   qwen --plain benchmark and qwen --silk benchmark
+REM     (plain pair only; qwen --silk --plain benchmark repeats the Silk plain path)
+REM   finetuning, so the Silk line records device, driver, and vendor
+REM Skip vision PyTorch refs unless a slowdown ratio is explicitly requested.
 
 setlocal EnableExtensions DisableDelayedExpansion
 
