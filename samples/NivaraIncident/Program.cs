@@ -19,7 +19,7 @@ bool silk = SampleArgs.HasFlag(args, "--silk");
 bool gpuForce = SampleArgs.HasFlag(args, "--gpu-force");
 string silkPolicy = SampleArgs.Get(args, "--silk-policy") ?? "force";
 int minPeriods = SampleArgs.GetInt(args, "--min-periods", 0);
-bool blas = SampleArgs.HasFlag(args, "--blas");
+bool openBlas = SampleArgs.HasFlag(args, "--openblas");
 int blasThreads = 1;
 bool blasThreadsSet = false;
 int openBlasThreads = 1;
@@ -41,16 +41,16 @@ for (int i = 1; i < args.Length; i++)
         blasThreadsSet = true;
         i++;
     }
-    else if (args[i] == "--blas-threads")
+    else if (args[i] == "--openblas-threads")
     {
         if (i + 1 >= args.Length)
         {
-            Console.Error.WriteLine("--blas-threads needs a value.");
+            Console.Error.WriteLine("--openblas-threads needs a value.");
             return 1;
         }
         if (!int.TryParse(args[i + 1], out openBlasThreads) || openBlasThreads < 1)
         {
-            Console.Error.WriteLine($"--blas-threads expects a positive integer; got '{args[i + 1]}'.");
+            Console.Error.WriteLine($"--openblas-threads expects a positive integer; got '{args[i + 1]}'.");
             return 1;
         }
         openBlasThreadsSet = true;
@@ -62,15 +62,15 @@ var scenarioIds = scenarioId.Equals("all", StringComparison.OrdinalIgnoreCase)
     ? new[] { "A", "B", "C", "D" }
     : new[] { scenarioId };
 
-if (blasThreadsSet && !blas)
+if (blasThreadsSet && !openBlas)
 {
-    Console.Error.WriteLine("--threads is an option of '--blas' only; add --blas or drop --threads.");
+    Console.Error.WriteLine("--threads is an option of '--openblas' only; add --openblas or drop --threads.");
     return 1;
 }
 
-if (openBlasThreadsSet && !blas)
+if (openBlasThreadsSet && !openBlas)
 {
-    Console.Error.WriteLine("--blas-threads is an option of '--blas' only; add --blas or drop --blas-threads.");
+    Console.Error.WriteLine("--openblas-threads is an option of '--openblas' only; add --openblas or drop --openblas-threads.");
     return 1;
 }
 
@@ -117,18 +117,18 @@ switch (mode)
             await Replay(datasetPath, Scenarios.Get(sid), chunkSize);
         break;
     case "streamix":
-        if (blas)
+        if (openBlas)
         {
             // Not disposed: registration stays for the process. Disposing here would restore managed immediately.
             if (Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(blasThreads, openBlasThreads) is not null)
             {
-                Console.WriteLine($"BLAS: enabled ({blasThreads} row-block{(blasThreads == 1 ? "" : "s")}, {openBlasThreads} OpenBLAS thread{(openBlasThreads == 1 ? "" : "s")})");
+                Console.WriteLine($"OpenBLAS: enabled ({blasThreads} row-block{(blasThreads == 1 ? "" : "s")}, {openBlasThreads} OpenBLAS thread{(openBlasThreads == 1 ? "" : "s")})");
                 if (blasThreads > 1 && openBlasThreads > 1)
-                    Console.WriteLine("BLAS: row-blocks and OpenBLAS threads are both above 1 (two pools).");
+                    Console.WriteLine("OpenBLAS: row-blocks and OpenBLAS threads are both above 1 (two pools).");
             }
             else
             {
-                Console.Error.WriteLine($"BLAS: requested via --blas but provider could not be registered: {Nivara.Extensions.Blas.NivaraBlas.LastDiagnostic ?? "unknown reason"}");
+                Console.Error.WriteLine($"OpenBLAS: requested via --openblas but provider could not be registered: {Nivara.Extensions.Blas.NivaraBlas.LastDiagnostic ?? "unknown reason"}");
                 return 1;
             }
         }
@@ -616,9 +616,9 @@ void PrintUsage()
     Console.WriteLine("  NivaraIncident.Cli bench-stream  --dataset <path> --scenario <A|B|C|D|all>");
     Console.WriteLine("  NivaraIncident.Cli bench-kernels --dataset <path> --scenario <A|B|C|D|all>");
     Console.WriteLine("  NivaraIncident.Cli replay        --dataset <path> --scenario <A|B|C|D|all> --chunk-size <N>");
-    Console.WriteLine("  NivaraIncident.Cli streamix      --dataset <path> --scenario <A|B|C|D|all> [--chunk-size <N>] [--blas] [--threads <N>] [--blas-threads <N>]");
-    Console.WriteLine("  --blas                           Register the OpenBLAS GEMM provider (opt-in, streamix only). Default off;");
-    Console.WriteLine("  --threads N                      Nivara row-block count for --blas. Optional, default 1.");
-    Console.WriteLine("  --blas-threads N                 OpenBLAS pool size. Optional, default 1.");
+    Console.WriteLine("  NivaraIncident.Cli streamix      --dataset <path> --scenario <A|B|C|D|all> [--chunk-size <N>] [--openblas] [--threads <N>] [--openblas-threads <N>]");
+    Console.WriteLine("  --openblas                   Register the OpenBLAS GEMM provider (opt-in, streamix only). Default off;");
+    Console.WriteLine("  --threads N                  Nivara row-block count for --openblas. Optional, default 1.");
+    Console.WriteLine("  --openblas-threads N         OpenBLAS pool size. Optional, default 1.");
 }
 

@@ -18,7 +18,7 @@ namespace Nivara.Tests.Inference;
 /// <c>--plain</c>/<c>--text</c>/<c>--no-kv-cache</c>/<c>--synthetic-weights</c>
 /// scopes (#580), the real-weights <c>smollm --profile</c> reject (#1647), the
 /// <c>qwen --gguf profile</c> reject without <c>--silk</c> (#1843: the GGUF Silk path profiles per
-/// phase, the CPU path has none, so it is rejected rather than silently benchmarked), the <c>--flash-decode</c>/<c>--flash-decode-kv-chunk</c> value/scope/silent-ignore rejects (#1497), the <c>--quantization</c> value/scope/model rejects (#1856), the <c>--blas</c>/<c>--threads</c>/<c>--blas-threads</c> rejects (#1119), the vision <c>--tolerance</c> value guard (#1860), the missing-checkpoint hint (#1988), plus the <c>decision</c> surface (mode allow-list, GPU scope, explicit-precision-rejected-for-HTTP-engines,
+/// phase, the CPU path has none, so it is rejected rather than silently benchmarked), the <c>--flash-decode</c>/<c>--flash-decode-kv-chunk</c> value/scope/silent-ignore rejects (#1497), the <c>--quantization</c> value/scope/model rejects (#1856), the <c>--openblas</c>/<c>--threads</c>/<c>--openblas-threads</c> rejects (#1119), the vision <c>--tolerance</c> value guard (#1860), the missing-checkpoint hint (#1988), plus the <c>decision</c> surface (mode allow-list, GPU scope, explicit-precision-rejected-for-HTTP-engines,
 /// and the <c>--url</c>, <c>--model</c>, engine-positional and benchmark scope). The <c>decision</c>
 /// happy path is
 /// deliberately not gated: it needs a live decision-model server. #589 requires each reject to be
@@ -1088,14 +1088,14 @@ public class InferenceCliArgumentTests
     [Test]
     public void Threads_WithoutBlas_Rejected() =>
         AssertRejected(Run("minilm", "benchmark", "--threads", "2"),
-            "--threads is an option of '--blas' only");
+            "--threads is an option of '--openblas' only");
 
     [Test]
     public void Threads_InvalidValue_Rejected()
     {
-        AssertRejected(Run("minilm", "benchmark", "--blas", "--threads", "0"),
+        AssertRejected(Run("minilm", "benchmark", "--openblas", "--threads", "0"),
             "--threads expects a positive integer");
-        AssertRejected(Run("minilm", "benchmark", "--blas", "--threads", "x"),
+        AssertRejected(Run("minilm", "benchmark", "--openblas", "--threads", "x"),
             "--threads expects a positive integer");
     }
 
@@ -1106,16 +1106,16 @@ public class InferenceCliArgumentTests
 
     [Test]
     public void BlasThreads_WithoutBlas_Rejected() =>
-        AssertRejected(Run("minilm", "benchmark", "--blas-threads", "4"),
-            "--blas-threads is an option of '--blas' only");
+        AssertRejected(Run("minilm", "benchmark", "--openblas-threads", "4"),
+            "--openblas-threads is an option of '--openblas' only");
 
     [Test]
     public void BlasThreads_InvalidValue_Rejected()
     {
-        AssertRejected(Run("minilm", "benchmark", "--blas", "--threads", "1", "--blas-threads", "0"),
-            "--blas-threads expects a positive integer");
-        AssertRejected(Run("minilm", "benchmark", "--blas", "--threads", "1", "--blas-threads", "x"),
-            "--blas-threads expects a positive integer");
+        AssertRejected(Run("minilm", "benchmark", "--openblas", "--threads", "1", "--openblas-threads", "0"),
+            "--openblas-threads expects a positive integer");
+        AssertRejected(Run("minilm", "benchmark", "--openblas", "--threads", "1", "--openblas-threads", "x"),
+            "--openblas-threads expects a positive integer");
     }
 
 

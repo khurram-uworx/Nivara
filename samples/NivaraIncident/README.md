@@ -52,7 +52,7 @@ dotnet run --project samples/NivaraIncident -c Release -- analyze --dataset ./sa
 dotnet run --project samples/NivaraIncident -c Release -- analyze --benchmark --silk --dataset ./samples/data/incident-lab --scenario A
 
 # Run Streamix scenarios with OpenBLAS (online AutoDiff path)
-dotnet run --project samples/NivaraIncident -c Release -- streamix --dataset ./samples/data/incident-lab --scenario A --blas --threads 2
+dotnet run --project samples/NivaraIncident -c Release -- streamix --dataset ./samples/data/incident-lab --scenario A --openblas --threads 2
 
 # Run analyses with chunked streaming output
 dotnet run --project samples/NivaraIncident -- analyze --dataset ./samples/data/incident-lab --scenario A --stream --chunk-size 50000
@@ -85,9 +85,9 @@ dotnet run --project samples/NivaraIncident -- streamix --dataset ./samples/data
 | `--silk-policy <force\|auto>` | `force` | Silk offload policy for `--silk` grouped aggregation: `force` always runs the Silk kernel; `auto` uses the `SilkProfitability` cost gate (CPU sample/calibration decides). Explicit knob; no silent fallback. |
 | `--gpu-force` | - | Shorthand for `--silk-policy force` (only valid with `--silk`). |
 | `--min-periods <N>` | demo default | Min periods for Silk rolling demos (`RollingMean` default = window; `RollingMax` demo default = 1, expanding window). Only valid with `--silk`. |
-| `--blas` | - | Register the OpenBLAS GEMM/GEMV provider (opt-in, streamix only). Default off; managed path remains fallback. |
-| `--threads <N>` | `1` | Nivara row-block count for `--blas` (only valid with `--blas`). |
-| `--blas-threads <N>` | `1` | OpenBLAS pool size (`openblas_set_num_threads`) for `--blas` (only valid with `--blas`). |
+| `--openblas` | - | Register the OpenBLAS GEMM/GEMV provider (opt-in, streamix only). Default off; managed path remains fallback. |
+| `--threads <N>` | `1` | Nivara row-block count for `--openblas` (only valid with `--openblas`). |
+| `--openblas-threads <N>` | `1` | OpenBLAS pool size (`openblas_set_num_threads`) for `--openblas` (only valid with `--openblas`). |
 
 ## What works better where (CPU vs Silk)
 
@@ -103,7 +103,7 @@ The library exposes explicit knobs; this sample shows the possibilities. Pick th
 | Grouped MultiStat (Silk demo) | (see Grouped Aggregation / typed LINQ) | `SilkAnalytics.GroupedMultiStatReduce` (F32; counts/errors/sum/sumsq/min/max) | Use **Silk** when you want the richer multistat kernel surface demonstrated; CPU reference for equivalent stats is the sample-side computation. |
 | Typed LINQ Grouped Aggregation | Typed LINQ `GroupBy`/`Select` (CPU) | **N/A** (no direct kernel for this query shape) | **CPU only**. |
 | `replay` / `bench-stream` / `bench-kernels` / `generate` | CPU | **N/A** | CPU-only harness/data modes. |
-| `streamix` | CPU (Streamix + AutoDiff); optional `--blas` for OpenBLAS GEMM/GEMV | **N/A** for Silk analytics kernels | Use **CPU** by default; add `--blas` (opt-in) when you want native GEMM/GEMV for the online AutoDiff path. |
+| `streamix` | CPU (Streamix + AutoDiff); optional `--openblas` for OpenBLAS GEMM/GEMV | **N/A** for Silk analytics kernels | Use **CPU** by default; add `--openblas` (opt-in) when you want native GEMM/GEMV for the online AutoDiff path. |
 
 **Learned situations / guidance**
 
@@ -112,7 +112,7 @@ The library exposes explicit knobs; this sample shows the possibilities. Pick th
 - **Kernel shape matters.** `SilkAnalytics` kernels are flat float/int-array primitives with fixed constraints (e.g. grouped kernels max groups = 64). The sample owns composition (e.g. per-service partitioning for RollingMax) and the CPU reference logic.
 - **Library knobs available but not mapped to a named Incident scenario:** `SilkAnalytics.RollingMin` (parity/cost-gate tested). Library users can call it directly.
 - **Profitability is data/device dependent.** GPU transfer + launch overhead can outweigh small workloads; use `--benchmark` to compare. The sample keeps Silk selection explicit (user decides).
-- **BLAS is separate from Silk.** `--blas` is a CPU-native GEMM/GEMV knob for the `streamix` AutoDiff path; it does not enable Silk analytics kernels.
+- **BLAS is separate from Silk.** `--openblas` is a CPU-native GEMM/GEMV knob for the `streamix` AutoDiff path; it does not enable Silk analytics kernels.
 
 ### Measured example (local OpenCL device, Scenario A, `--quick`)
 
@@ -334,14 +334,14 @@ claim.
 
 ## BLAS (OpenBLAS) acceleration
 
-`--blas` is opt-in and applies only to the `streamix` command's online AutoDiff path
+`--openblas` is opt-in and applies only to the `streamix` command's online AutoDiff path
 (`Linear`/`Adam`), not the analytics pipeline. It registers the OpenBLAS GEMM/GEMV
 provider process-wide for that run; the managed path remains the default and bit-identical
 fallback. Requires `lib/libopenblas.dll` at the repo root.
 
 ### Availability and status
 
-Parity with `NivaraInference` (`--blas`, `--threads`, `--blas-threads`, default 1).
+Parity with `NivaraInference` (`--openblas`, `--threads`, `--openblas-threads`, default 1).
 Probe numbers (from `tests/Nivara.SimdProbe -- blas`, `managed/blas` ratio): 5 untimed warmups per leg,
 then 20 interleaved A/B rounds alternating which leg is measured first, median (and min) ms,
 correctness gate `maxAbs <= 1e-3`. Haswell-class, OpenBLAS 0.3.34, .NET 11, Release.
@@ -361,7 +361,7 @@ BLAS wins on larger square/tall GEMM and most GEMV, but loses on small-batch
 learning here uses small batches (batch size 128), the regime where BLAS does not help,
 so it stays opt-in.
 
-Policy: `--blas` is the user's choice. If requested, the provider is registered even
+Policy: `--openblas` is the user's choice. If requested, the provider is registered even
 when CPU is faster. The managed path remains the default.
 
 ## CPU / Silk / BLAS comparison
@@ -385,7 +385,7 @@ All captures in this document are **single-pass** (`--benchmark --iterations 1`)
 (single `perf_counter`/`Stopwatch` read) unless a table's footer says otherwise; Silk/BLAS rows
 use the pass counts stated next to them. Going forward, new captures should use **1 warmup + 5
 timed passes, median** and record that convention in the footer, on a named machine, so CPU,
-Silk and BLAS rows stay comparable. `--silk` and `--blas` are opt-in; the managed path remains
+Silk and BLAS rows stay comparable. `--silk` and `--openblas` are opt-in; the managed path remains
 the default and is the baseline in every CPU column.
 
 | Metric | Value | Notes |
