@@ -2,7 +2,7 @@
 
 Captured 2026-12-23 from the standalone GpuProbe in PR 2019. This is a research record for CLBlast as a possible OpenCL BLAS backend: what it is, what the probe proved, and what it means for Nivara's existing BLAS seam.
 
-> Status: **probe-only** (no `src/` integration). CLBlast is not wired into Nivara. Use this doc as the local reference until/unless the follow-up issues promote it into product code.
+> Status: **probe-only** (no `src/` integration). CLBlast is not wired into Nivara. PR 2019 proved the raw P/Invoke. PR 2055 added the Nivara call shapes, a full reference, the in-process cache measurement, and the discovery/fp64 contract below. Product integration is still not done.
 
 Standalone probe for [CLBlast](https://github.com/CNugteren/CLBlast) (Apache-2.0, OpenCL BLAS). Goal: assess whether CLBlast can cover the same operation level as Nivara's OpenBLAS support (S/D GEMM + S/D GEMV), and understand the integration shape.
 
@@ -22,6 +22,7 @@ Optional: `--rounds N` (default 5) controls steady-state timing samples.
 - Canonical location: `lib/clblast.dll` (repo root, gitignored) — same convention as `lib/libopenblas.dll`.
 - Official Windows x64 asset: `CLBlast-1.7.0-windows-x64.7z` from https://github.com/CNugteren/CLBlast/releases/tag/1.7.0 (extract `CLBlast-1.7.0-windows-x64/bin/clblast.dll`).
 - Missing DLL / no OpenCL GPU => clear `UNAVAILABLE` message and exit code 2 (no silent fallback).
+- Discovery order: `lib/clblast.dll` relative to the executable, then the working directory, then beside the executable. The contract section below is the same rule the probe prints.
 
 ## What the probe covers
 
@@ -37,9 +38,15 @@ Same operation level as OpenBLAS support (`IGemmProvider` / `IGemvProvider`):
 | DGEMM transposed-B | same convention, double | small double check of that convention |
 | SGEMV Nivara | `CLBlastSgemv` (RowMajor, NoTrans, lda=k, inc=1) | `MultiplyCore` single-row path: `n` = outputs, `k` = inputs |
 
-A transposed-B result that matches the non-transposed reference is a layout-mismatch failure, not a pass. Large shapes are labeled `sampled(256)`; that is not a full proof.
+Current Nivara-shaped shapes, all checked in full (float expected buffer is `TensorPrimitives.Dot` over every output, not a 256-element sample):
 
-Correctness is checked against a simple CPU reference (max-abs error; float tol `1e-3`, double tol `1e-9`). Timing reports cold (first call) and steady-state median/min/max over N rounds.
+- GEMM transposed-B: `64x128x96`, `8x768x768`, `256`, `512`, `1024x1024x64` (`m`, `k`, `n`).
+- GEMV: `n=768 k=768`, `n=4096 k=4096`, `n=30522 k=768`.
+- Double transposed-B GEMM: `32x64x48`, scalar reference. SKIP on `-2044`, not FAIL.
+
+A small transposed-B result that matches the non-transposed reference fails as `LAYOUT MISMATCH`. That full wrong-layout check runs when `m*k*n` is at or below 8,000,000 (`64x128x96` and `8x768`), plus a synthetic host guard on every run. Larger shapes are proved by the full right-layout max-abs, not by a second full wrong-layout reference.
+
+Correctness is max-abs versus that reference (float tol `1e-3`, double tol `1e-9`). Timing reports cold (first call) and steady-state median/min/max over N rounds. The OpenBLAS column is one host call at `threadCount=1` and `openBlasThreads=1`. If that DLL is missing, the column prints UNAVAILABLE and CLBlast still runs. CLBlast time excludes upload and includes `clFinish`.
 
 ## Measured result (2026-12-23, local)
 
@@ -62,7 +69,7 @@ Command: `dotnet run -c Release --project tests/Nivara.GpuProbe -- clblast --rou
 
 This device accepted fp64, so the smoke DGEMM/DGEMV cases passed here. That does not retire the 2026-12-23 skip: fp64 remains device-gated.
 
-An earlier process in the same session, before CLBlast's on-disk tuner cache was warm, paid 6720 ms on the first sgemm. The table below is the later process (the one that includes the layout guard). Its cold column is not a first-ever compile. Two back-to-back processes also disagreed on steady time (vocab GEMV 4.14 ms, then 12.3 ms). Treat the ratio as one observation, not a ranking.
+This table is the layout-guard process, before the reference became full for every shape. An earlier process in the same session paid 6720 ms on the first sgemm. This process's cold column is not that first compile. Two processes disagreed on vocab GEMV steady time (4.14 ms, then 12.3 ms). Treat the ratio as one observation, not a ranking. The 6720 ms versus 59.5 ms gap is not a CLBlast on-disk tuner cache: the 1.7.0 C API has no cache path, and the later `CLBlastClearCache` measurement did not reproduce a multi-second cold.
 
 Smoke cases (NoTrans):
 
@@ -95,7 +102,7 @@ Every Nivara-shaped line is now `full`: the expected buffer is a complete `Tenso
 
 `CLBlastClearCache` after the smoke sgemm: the preceding call was 272 us; the next call was 10.6 ms. That is an in-process kernel reload, not the 6720 ms first-ever compile from the cold process. The 1.7.0 C header has `CLBlastClearCache` and `CLBlastFillCache(device)` and no cache-path argument. `CLBlastCache` does not exist. `CLBlastFillCache` is not called here; the header says it pre-initializes every kernel.
 
-Recommended default for a future backend: none. Do not invent a Nivara cache directory. An explicit `CLBlastFillCache` warmup would be opt-in, because it compiles kernels the caller may never use. The OpenCL driver disk cache is outside this API and is what made a later process start at 59.5 ms instead of 6720 ms.
+Recommended default for a future backend: none. Do not invent a Nivara cache directory. An explicit `CLBlastFillCache` warmup would be opt-in, because the header says it pre-initializes every kernel. The multi-second first compile survived `CLBlastClearCache` and was already gone in a later process. That surviving warmth is outside this C API. This run did not locate the OpenCL driver cache file, so the doc does not name one.
 
 | Case | Shape | CLBlast | OpenBLAS | Steady ratio |
 |---|---|---|---|---:|
@@ -124,7 +131,7 @@ Largest full-proof float error was hidden-4096 GEMV (9.18e-6), still under 1e-3.
 - **API shape matches CBLAS semantics.** Layout/transpose constants and row-major leading dimensions map the same way as OpenBLAS (`RowMajor=101`, `NoTrans=111`, `Trans=112`).
 - **Memory model is the real mismatch.** CLBlast is a device-buffer API (`cl_mem` + `cl_command_queue*`), while Nivara's existing BLAS seam is host-span (`IGemmProvider`/`IGemvProvider` take `ReadOnlySpan<T>` / `Span<T>`). A host-span adapter would force upload/compute/download per call (perf-defeating and misleading as a "backend"). A real integration needs a separate device-buffer seam.
 - **Transposed-B matches the OpenBLAS call.** On the 2026-12-25 run, B stored `[n,k]` with `ldb=k` passed the CPU reference and was not closer to the non-transposed interpretation. GEMV uses `n` = outputs and `k` = inputs, the single-row `MultiplyCore` orientation. The earlier probe section that called vocab GEMV as `n=768, k=30522` was the swapped shape; that section is gone.
-- **The timing ratio is not an integration result.** CLBlast steady time excludes upload. OpenBLAS time is one host-span call at 1 thread. A product call that uploads every invocation would not see these ratios. The ratio also moved between two processes on the same day (vocab GEMV 0.54, then 1.73), so it is not a stable ranking.
+- **The timing ratio is not an integration result.** CLBlast steady time excludes upload. OpenBLAS time is one host-span call at 1 thread. A product call that uploads every invocation would not see these ratios. Vocab GEMV steady ratio was 0.54, then 1.73, then 1.88 on the full-proof run. That is three observations, not a ranking.
 - **Double precision is device-gated.** CLBlast exposes Dgemm/Dgemv, but the device must support fp64. The 2026-12-23 Iris Xe capture returned `CLBlastNoDoublePrecision` (-2044) and the probe recorded SKIP, not failure. The 2026-12-25 Intel Graphics NEO capture accepted fp64 and passed. SKIP remains the contract for `-2044`.
 - **First call can be expensive, and the expensive part is not `CLBlastClearCache`.** The first process in this session paid 6720 ms on the first sgemm. After `CLBlastClearCache`, the next sgemm was 10.6 ms, not 6720 ms. The 1.7.0 C API has no cache path. Leave cache handling at the default (none) until a backend exists; do not invent a directory. `CLBlastFillCache` would compile every kernel and is not the default.
 - **Not a replacement for hand-authored Silk kernels.** CLBlast's value is generic tuned OpenCL GEMM/GEMV and portability; Silk remains the place for fused/quantized/shape-specialized kernels.
@@ -133,12 +140,12 @@ Largest full-proof float error was hidden-4096 GEMV (9.18e-6), still under 1e-3.
 
 - Do **not** plug CLBlast behind the existing host-span `IGemmProvider`/`IGemvProvider` as a real backend.
 - A real path requires the separate device-buffer GEMM/GEMV seam decided by [ADR-013](../adr/013-device-buffer-blas-seam.md): core-neutral contracts, Extensions-only CLBlast/OpenCL implementation, explicit queue/buffer ownership, and no hidden host copies.
-- When/if promoted into product code, add a CLBlast/OpenCL device-buffer section in `docs/BLAS.md` (this file remains the probe/research record).
+- When/if promoted into product code, add a CLBlast/OpenCL device-buffer section in `docs/BLAS.md` (this file remains the probe/research record). Cache handling stays at the default (none) unless that backend explicitly opts into `CLBlastFillCache`.
 
 ## Sources
 
-- Probe code: `tests/Nivara.GpuProbe/OpenCl/ClBlastProbe.cs` (PR 2019).
+- Probe code: `tests/Nivara.GpuProbe/OpenCl/ClBlastProbe.cs` (PR 2019; Nivara-shaped cases, full reference, and cache measurement in PR 2055).
 - CLBlast: https://github.com/CNugteren/CLBlast (v1.7.0, Apache-2.0) and C API header `include/clblast_c.h`.
 - Nivara existing BLAS seam: `src/Nivara/GemmProvider.cs`, `src/Nivara/GemvProvider.cs`, `src/Nivara/ProviderRegistration.cs`, `src/Nivara.Extensions/Blas/`.
 - Nivara docs: `docs/BLAS.md`, `tests/Nivara.SimdProbe/BLAS.md`.
-- Follow-ups: issue 2020 (device-buffer seam), 2021 (Nivara-shaped cases / transposed-B), 2022 (tuner cache/cold start), 2023 (DLL discovery/diagnostics/fp64 contract).
+- Follow-ups: issue 2020 is still the device-buffer seam and is not implemented here. Issue 2021's probe cases are the tables above. Issue 2022's cache finding and issue 2023's discovery/fp64 contract are the sections above; neither adds a product backend.
