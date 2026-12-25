@@ -76,6 +76,7 @@ internal class Program
             "qwen-quant" => OpenCl.QwenQuantProbe.Run(new OpenCl.QwenQuantProbe.Options(WarmupTokens: 2, DecodeTokens: 16, Rounds: rounds, Seed: 12345)),
             "gather-scale" => OpenCl.GatherScaleProbe.Run(),
             "clblast" => OpenCl.ClBlastProbe.Run(rounds),
+            "clblast-cold" => OpenCl.ClBlastProbe.RunCold(rounds),
 #if WINDOWS
             "computesharp" => ComputeSharp.Availability.Run() + Kernels.KernelGate.Run(Kernels.KernelFixtures.Generate(), "ComputeSharp (DXIL)", ComputeSharp.ComputeSharpLeg.RunLeg, rounds),
 #endif

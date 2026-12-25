@@ -168,7 +168,7 @@ using (gpu)
 }
 ```
 
-The standalone probe remains `dotnet run -c Release --project tests/Nivara.GpuProbe -- clblast`. Its ratios exclude upload and are not a claim that the resident path beats CPU-span or managed.
+The standalone probe remains `dotnet run -c Release --project tests/Nivara.GpuProbe -- clblast`. `clblast-cold` is a separate process-first cold run. The 2026-12-25 product comparison does not show a resident-buffer benefit over both host-span and managed. Round-trip is a separate line. Transposed-B GEMM with `m=1` does not beat one-thread OpenBLAS on the probe GEMV shapes, and it is not a `Gemv` replacement. The older ratios exclude upload and are not that comparison.
 
 ## Where to look
 
