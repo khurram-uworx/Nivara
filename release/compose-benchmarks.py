@@ -51,6 +51,7 @@ OWNED_ARTIFACTS: dict[str, list[str]] = {
     "pytorch-refs": [
         "pytorch-minilm.txt",
         "pytorch-distilbert.txt",
+        "pytorch-distilbert-sst.txt",
         "pytorch-modernbert.txt",
         "pytorch-smollm-f32.txt",
         "pytorch-smollm-bf16.txt",
