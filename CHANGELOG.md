@@ -4,6 +4,14 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 ## [Unreleased]
 
+### Breaking
+
+- **BLAS choice API**: `UseOpenBlas` and `UseClBlast` each return a scope or `null`. Disposing the OpenBLAS scope restores the previous host-span registration. `NivaraBlas.LastDiagnostic` names the choice (`OpenBLAS:` or `CLBlast:`). `UseBlas`, `EnterBlas`, and `BlasOptions` are gone. No compatibility alias.
+
+### Added
+
+- **CLBlast device session**: `NivaraBlas.UseClBlast` opens a resident OpenCL GEMM/GEMV session (`ClBlastDeviceBlas`). It does not register `IGemmProvider` or `IGemvProvider`. Short `Gemm` / `Gemv` take dimensions; the request types remain for non-zero offsets. Steady-state calls do not upload. Missing DLL, bad image, no GPU, and missing fp64 (`-2044`) are explicit results. Cache default is none.
+
 ### Changed
 
 - **LoRA adapter manifest targets (#1952)**: `LoraAdapterIO.NormalizeTargets`/`ParseTargets` now canonicalize LoRA manifest target lists as a distinct set in canonical order (`q,k,v,o,gate,up,down`, then `ffn` when present). Duplicates and out-of-canonical-order target lists are rejected by Save/Validate/Load; merged-export provenance (`nivara.adapter.targets`, `nivara.adapter.content_sha256`) is now stable across `.nva`/PEFT/GGUF representations of the same logical adapter.

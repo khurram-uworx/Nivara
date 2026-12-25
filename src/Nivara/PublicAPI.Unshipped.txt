@@ -15,3 +15,112 @@ Nivara.AutoDiff.Nn.Int4Block32Weight.Validate() -> void
 Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.EmbedInt4.get -> Nivara.AutoDiff.Nn.Int4Block32Weight?
 Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.EmbedInt4.set -> void
 Nivara.AutoDiff.Nn.LlamaForCausalLM<TModel, TWeight>.QuantizeWeightsToInt4() -> void
+~override Nivara.DeviceBlasStatus.Equals(object obj) -> bool
+~override Nivara.DeviceBlasStatus.ToString() -> string
+~override Nivara.DeviceGemmRequest.Equals(object obj) -> bool
+~override Nivara.DeviceGemmRequest.ToString() -> string
+~override Nivara.DeviceGemvRequest.Equals(object obj) -> bool
+~override Nivara.DeviceGemvRequest.ToString() -> string
+Nivara.DeviceBlasPrecision
+Nivara.DeviceBlasPrecision.Double = 1 -> Nivara.DeviceBlasPrecision
+Nivara.DeviceBlasPrecision.Single = 0 -> Nivara.DeviceBlasPrecision
+Nivara.DeviceBlasStatus
+Nivara.DeviceBlasStatus.BackendStatus.get -> int
+Nivara.DeviceBlasStatus.BackendStatus.init -> void
+Nivara.DeviceBlasStatus.Code.get -> Nivara.DeviceBlasStatusCode
+Nivara.DeviceBlasStatus.Code.init -> void
+Nivara.DeviceBlasStatus.Deconstruct(out Nivara.DeviceBlasStatusCode Code, out int BackendStatus, out string! Operation, out string! Detail) -> void
+Nivara.DeviceBlasStatus.Detail.get -> string!
+Nivara.DeviceBlasStatus.Detail.init -> void
+Nivara.DeviceBlasStatus.DeviceBlasStatus() -> void
+Nivara.DeviceBlasStatus.DeviceBlasStatus(Nivara.DeviceBlasStatusCode Code, int BackendStatus, string! Operation, string! Detail) -> void
+Nivara.DeviceBlasStatus.Equals(Nivara.DeviceBlasStatus other) -> bool
+Nivara.DeviceBlasStatus.IsSuccess.get -> bool
+Nivara.DeviceBlasStatus.Operation.get -> string!
+Nivara.DeviceBlasStatus.Operation.init -> void
+Nivara.DeviceBlasStatusCode
+Nivara.DeviceBlasStatusCode.BackendError = 3 -> Nivara.DeviceBlasStatusCode
+Nivara.DeviceBlasStatusCode.InvalidArgument = 4 -> Nivara.DeviceBlasStatusCode
+Nivara.DeviceBlasStatusCode.Success = 0 -> Nivara.DeviceBlasStatusCode
+Nivara.DeviceBlasStatusCode.Unavailable = 1 -> Nivara.DeviceBlasStatusCode
+Nivara.DeviceBlasStatusCode.UnsupportedCapability = 2 -> Nivara.DeviceBlasStatusCode
+Nivara.DeviceBlasTranspose
+Nivara.DeviceBlasTranspose.None = 0 -> Nivara.DeviceBlasTranspose
+Nivara.DeviceBlasTranspose.Transpose = 1 -> Nivara.DeviceBlasTranspose
+Nivara.DeviceGemmRequest
+Nivara.DeviceGemmRequest.ATranspose.get -> Nivara.DeviceBlasTranspose
+Nivara.DeviceGemmRequest.ATranspose.init -> void
+Nivara.DeviceGemmRequest.BTranspose.get -> Nivara.DeviceBlasTranspose
+Nivara.DeviceGemmRequest.BTranspose.init -> void
+Nivara.DeviceGemmRequest.Deconstruct(out int M, out int N, out int K, out Nivara.DeviceBlasTranspose ATranspose, out Nivara.DeviceBlasTranspose BTranspose, out int LeadingDimensionA, out int LeadingDimensionB, out int LeadingDimensionC, out long OffsetA, out long OffsetB, out long OffsetC) -> void
+Nivara.DeviceGemmRequest.DeviceGemmRequest() -> void
+Nivara.DeviceGemmRequest.DeviceGemmRequest(int M, int N, int K, Nivara.DeviceBlasTranspose ATranspose, Nivara.DeviceBlasTranspose BTranspose, int LeadingDimensionA, int LeadingDimensionB, int LeadingDimensionC, long OffsetA, long OffsetB, long OffsetC) -> void
+Nivara.DeviceGemmRequest.Equals(Nivara.DeviceGemmRequest other) -> bool
+Nivara.DeviceGemmRequest.K.get -> int
+Nivara.DeviceGemmRequest.K.init -> void
+Nivara.DeviceGemmRequest.LeadingDimensionA.get -> int
+Nivara.DeviceGemmRequest.LeadingDimensionA.init -> void
+Nivara.DeviceGemmRequest.LeadingDimensionB.get -> int
+Nivara.DeviceGemmRequest.LeadingDimensionB.init -> void
+Nivara.DeviceGemmRequest.LeadingDimensionC.get -> int
+Nivara.DeviceGemmRequest.LeadingDimensionC.init -> void
+Nivara.DeviceGemmRequest.M.get -> int
+Nivara.DeviceGemmRequest.M.init -> void
+Nivara.DeviceGemmRequest.N.get -> int
+Nivara.DeviceGemmRequest.N.init -> void
+Nivara.DeviceGemmRequest.OffsetA.get -> long
+Nivara.DeviceGemmRequest.OffsetA.init -> void
+Nivara.DeviceGemmRequest.OffsetB.get -> long
+Nivara.DeviceGemmRequest.OffsetB.init -> void
+Nivara.DeviceGemmRequest.OffsetC.get -> long
+Nivara.DeviceGemmRequest.OffsetC.init -> void
+Nivara.DeviceGemvRequest
+Nivara.DeviceGemvRequest.ATranspose.get -> Nivara.DeviceBlasTranspose
+Nivara.DeviceGemvRequest.ATranspose.init -> void
+Nivara.DeviceGemvRequest.Deconstruct(out int Outputs, out int Inputs, out Nivara.DeviceBlasTranspose ATranspose, out int LeadingDimensionA, out long OffsetA, out long OffsetX, out long OffsetY, out int IncrementX, out int IncrementY) -> void
+Nivara.DeviceGemvRequest.DeviceGemvRequest() -> void
+Nivara.DeviceGemvRequest.DeviceGemvRequest(int Outputs, int Inputs, Nivara.DeviceBlasTranspose ATranspose, int LeadingDimensionA, long OffsetA, long OffsetX, long OffsetY, int IncrementX, int IncrementY) -> void
+Nivara.DeviceGemvRequest.Equals(Nivara.DeviceGemvRequest other) -> bool
+Nivara.DeviceGemvRequest.IncrementX.get -> int
+Nivara.DeviceGemvRequest.IncrementX.init -> void
+Nivara.DeviceGemvRequest.IncrementY.get -> int
+Nivara.DeviceGemvRequest.IncrementY.init -> void
+Nivara.DeviceGemvRequest.Inputs.get -> int
+Nivara.DeviceGemvRequest.Inputs.init -> void
+Nivara.DeviceGemvRequest.LeadingDimensionA.get -> int
+Nivara.DeviceGemvRequest.LeadingDimensionA.init -> void
+Nivara.DeviceGemvRequest.OffsetA.get -> long
+Nivara.DeviceGemvRequest.OffsetA.init -> void
+Nivara.DeviceGemvRequest.OffsetX.get -> long
+Nivara.DeviceGemvRequest.OffsetX.init -> void
+Nivara.DeviceGemvRequest.OffsetY.get -> long
+Nivara.DeviceGemvRequest.OffsetY.init -> void
+Nivara.DeviceGemvRequest.Outputs.get -> int
+Nivara.DeviceGemvRequest.Outputs.init -> void
+Nivara.IDeviceBlasContext
+Nivara.IDeviceBlasContext.CopyToDevice(System.ReadOnlySpan<double> source, Nivara.IDeviceBuffer! destination, long elementOffset) -> Nivara.DeviceBlasStatus
+Nivara.IDeviceBlasContext.CopyToDevice(System.ReadOnlySpan<float> source, Nivara.IDeviceBuffer! destination, long elementOffset) -> Nivara.DeviceBlasStatus
+Nivara.IDeviceBlasContext.CopyToHost(Nivara.IDeviceBuffer! source, System.Span<double> destination, long elementOffset) -> Nivara.DeviceBlasStatus
+Nivara.IDeviceBlasContext.CopyToHost(Nivara.IDeviceBuffer! source, System.Span<float> destination, long elementOffset) -> Nivara.DeviceBlasStatus
+Nivara.IDeviceBlasContext.CreateBuffer(Nivara.DeviceBlasPrecision precision, int elementCount) -> Nivara.IDeviceBuffer!
+Nivara.IDeviceBlasContext.DeviceName.get -> string!
+Nivara.IDeviceBlasContext.Gemm(Nivara.IDeviceBuffer! a, Nivara.IDeviceBuffer! b, Nivara.IDeviceBuffer! c, in Nivara.DeviceGemmRequest request) -> Nivara.DeviceBlasStatus
+Nivara.IDeviceBlasContext.Gemv(Nivara.IDeviceBuffer! a, Nivara.IDeviceBuffer! x, Nivara.IDeviceBuffer! y, in Nivara.DeviceGemvRequest request) -> Nivara.DeviceBlasStatus
+Nivara.IDeviceBlasContext.Queue.get -> Nivara.IDeviceQueue!
+Nivara.IDeviceBlasContext.SupportsDouble.get -> bool
+Nivara.IDeviceBuffer
+Nivara.IDeviceBuffer.ElementCount.get -> int
+Nivara.IDeviceBuffer.Precision.get -> Nivara.DeviceBlasPrecision
+Nivara.IDeviceQueue
+Nivara.IDeviceQueue.Finish() -> Nivara.DeviceBlasStatus
+Nivara.IDeviceQueue.Flush() -> Nivara.DeviceBlasStatus
+override Nivara.DeviceBlasStatus.GetHashCode() -> int
+override Nivara.DeviceGemmRequest.GetHashCode() -> int
+override Nivara.DeviceGemvRequest.GetHashCode() -> int
+static Nivara.DeviceBlasStatus.operator !=(Nivara.DeviceBlasStatus left, Nivara.DeviceBlasStatus right) -> bool
+static Nivara.DeviceBlasStatus.operator ==(Nivara.DeviceBlasStatus left, Nivara.DeviceBlasStatus right) -> bool
+static Nivara.DeviceBlasStatus.Success(string! operation) -> Nivara.DeviceBlasStatus
+static Nivara.DeviceGemmRequest.operator !=(Nivara.DeviceGemmRequest left, Nivara.DeviceGemmRequest right) -> bool
+static Nivara.DeviceGemmRequest.operator ==(Nivara.DeviceGemmRequest left, Nivara.DeviceGemmRequest right) -> bool
+static Nivara.DeviceGemvRequest.operator !=(Nivara.DeviceGemvRequest left, Nivara.DeviceGemvRequest right) -> bool
+static Nivara.DeviceGemvRequest.operator ==(Nivara.DeviceGemvRequest left, Nivara.DeviceGemvRequest right) -> bool

@@ -19,7 +19,7 @@ namespace Nivara.Extensions.Blas;
 /// The DLL is resolved at runtime from the first of three candidate locations that exists and
 /// loads: <c>lib/libopenblas.dll</c> relative to the executable, relative to the current
 /// working directory, or next to the executable. An explicit path supplied via
-/// <see cref="NivaraBlas.UseBlas(string, int, int)" /> takes priority on the first load.
+/// <see cref="NivaraBlas.UseOpenBlas(string, int, int)" /> takes priority on the first load.
 /// If none is found, <see cref="TryInitialize" /> returns <c>false</c> with a message naming
 /// the canonical path and the download URL, and the BLAS legs are skipped. No build-time
 /// gating, no environment variable, no <c>OPENBLAS_DLL</c>.
@@ -44,7 +44,7 @@ internal static partial class OpenBlasInterop
     internal static string ResolvedPath { get; private set; } = string.Empty;
 
     /// <summary>
-    /// An explicit path supplied by the caller (via <see cref="NivaraBlas.UseBlas(string, int, int)" />).
+    /// An explicit path supplied by the caller (via <see cref="NivaraBlas.UseOpenBlas(string, int, int)" />).
     /// When set, the resolver tries this first.
     /// </summary>
     internal static string? ExplicitPath;

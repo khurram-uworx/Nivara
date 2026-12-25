@@ -34,7 +34,7 @@ public class SpaceOpsBlasParityTests
         NivaraBlas.UseManaged();
         var scalar = SpaceOps.KnnOutlierScores(vectors, k: 5);
 
-        Assert.That(NivaraBlas.UseBlas(), Is.True, NivaraBlas.LastDiagnostic);
+        Assert.That(NivaraBlas.UseOpenBlas(), Is.Not.Null, NivaraBlas.LastDiagnostic);
         var blas = SpaceOps.KnnOutlierScores(vectors, k: 5);
 
         AssertParity(scalar.Scores, blas.Scores, tolerance: 1e-9);
@@ -53,7 +53,7 @@ public class SpaceOpsBlasParityTests
             NivaraBlas.UseManaged();
             var scalar = SpaceOps.KnnOutlierScores(vectors, k: k);
 
-            Assert.That(NivaraBlas.UseBlas(), Is.True, NivaraBlas.LastDiagnostic);
+            Assert.That(NivaraBlas.UseOpenBlas(), Is.Not.Null, NivaraBlas.LastDiagnostic);
             var blas = SpaceOps.KnnOutlierScores(vectors, k: k);
 
             AssertParity(scalar.Scores, blas.Scores, tolerance: 1e-9, label: $"k={k}");
@@ -75,7 +75,7 @@ public class SpaceOpsBlasParityTests
         NivaraBlas.UseManaged();
         var scalar = SpaceOps.KnnOutlierScores(vectors, k: 1);
 
-        Assert.That(NivaraBlas.UseBlas(), Is.True, NivaraBlas.LastDiagnostic);
+        Assert.That(NivaraBlas.UseOpenBlas(), Is.Not.Null, NivaraBlas.LastDiagnostic);
         var blas = SpaceOps.KnnOutlierScores(vectors, k: 1);
 
         Assert.That(blas.Scores.Count, Is.EqualTo(scalar.Scores.Count));
@@ -95,7 +95,7 @@ public class SpaceOpsBlasParityTests
         NivaraBlas.UseManaged();
         var scalar = SpaceOps.MembershipByKnnDistance(candidate, members, k: 5, quantile: 0.95);
 
-        Assert.That(NivaraBlas.UseBlas(), Is.True, NivaraBlas.LastDiagnostic);
+        Assert.That(NivaraBlas.UseOpenBlas(), Is.Not.Null, NivaraBlas.LastDiagnostic);
         var blas = SpaceOps.MembershipByKnnDistance(candidate, members, k: 5, quantile: 0.95);
 
         Assert.That(blas.IsMember, Is.EqualTo(scalar.IsMember));
@@ -117,7 +117,7 @@ public class SpaceOpsBlasParityTests
         NivaraBlas.UseManaged();
         var scalar = SpaceOps.MembershipByKnnDistance(candidate, members);
 
-        Assert.That(NivaraBlas.UseBlas(), Is.True, NivaraBlas.LastDiagnostic);
+        Assert.That(NivaraBlas.UseOpenBlas(), Is.Not.Null, NivaraBlas.LastDiagnostic);
         var blas = SpaceOps.MembershipByKnnDistance(candidate, members);
 
         Assert.That(blas.IsMember, Is.EqualTo(scalar.IsMember));
@@ -138,7 +138,7 @@ public class SpaceOpsBlasParityTests
         NivaraBlas.UseManaged();
         var scalar = SpaceOps.PopulationShiftRbfMmd(a, b, bandwidth: 1.0, permutations: 199, seed: 42, alpha: 0.05);
 
-        Assert.That(NivaraBlas.UseBlas(), Is.True, NivaraBlas.LastDiagnostic);
+        Assert.That(NivaraBlas.UseOpenBlas(), Is.Not.Null, NivaraBlas.LastDiagnostic);
         var blas = SpaceOps.PopulationShiftRbfMmd(a, b, bandwidth: 1.0, permutations: 199, seed: 42, alpha: 0.05);
 
         AssertPopulationShiftParity(scalar, blas);
@@ -156,7 +156,7 @@ public class SpaceOpsBlasParityTests
         NivaraBlas.UseManaged();
         var scalar = SpaceOps.PopulationShiftRbfMmd(a, b, bandwidth: 1.0, permutations: 99, seed: 42, alpha: 0.05);
 
-        Assert.That(NivaraBlas.UseBlas(), Is.True, NivaraBlas.LastDiagnostic);
+        Assert.That(NivaraBlas.UseOpenBlas(), Is.Not.Null, NivaraBlas.LastDiagnostic);
         var blas = SpaceOps.PopulationShiftRbfMmd(a, b, bandwidth: 1.0, permutations: 99, seed: 42, alpha: 0.05);
 
         AssertPopulationShiftParity(scalar, blas);
