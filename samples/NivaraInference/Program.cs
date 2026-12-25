@@ -167,6 +167,7 @@ class Program
         bool emitTokenIds = false;
         bool useSilk = false;
         bool useOpenBlas = false;
+        bool help = false;
         int blasThreads = 1;
         bool blasThreadsSet = false;
         int openBlasThreads = 1;
@@ -483,6 +484,16 @@ class Program
                 ggufSet = true;
                 i++;
             }
+            else if (args[i] is "-h" or "--help")
+            {
+                help = true;
+                break;
+            }
+            else if (args[i].StartsWith('-'))
+            {
+                Console.Error.WriteLine($"Unknown option '{args[i]}'.");
+                return 1;
+            }
             else if (modelType == "decision" && !engineSet && Decision.IsEngine(args[i]))
             {
                 // The first positional of a 'decision' run names the engine. A token that is not an
@@ -505,7 +516,7 @@ class Program
         if ((isSmolLM || isQwen || isLaya || (modelType == "decision" && engine == "nivara")) && !precisionSet)
             precision = "native";
 
-        if (string.IsNullOrEmpty(modelType) || modelType is "-h" or "--help")
+        if (help || string.IsNullOrEmpty(modelType) || modelType is "-h" or "--help")
         {
             Console.WriteLine("Usage: NivaraInference <mobilenet_v2|resnet18|minilm|distilbert|distilbert_sst|modernbert|laya|smollm|qwen|embeddinggemma2|decision|matrix> [--precision f32|bf16|fp16|native] [--silk] [benchmark|similarity|predict|generate|tools|distill|verify|image-path]");
             Console.WriteLine("       NivaraInference matrix   Print the precision/mode/device support matrix (markdown) to stdout");
