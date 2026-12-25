@@ -184,7 +184,8 @@ public class DocumentationSnippetTests
                 + "-1 for #1934: SpaceOps frame-native usage example moved from ungated docs/DECISION-MODELS.md to gated docs/SPACEOPS.md (now compiled); "
                 + "-1 for stale ROADMAP-SUGGESTION.md removal (ILGPU-era snapshot deleted; superseded by docs/ACCELERATION.md Next steps); "
                 + "-4 for docs/STREAMING-PROPOSAL.md removal (stale Phase 1 proposal deleted; remaining work moved to docs/plan/STREAMING2.md); "
-                + "+1 for docs/BLAS.md: UseClBlast resident GEMM example (#2056), ungated");
+                + "+1 for docs/BLAS.md: UseClBlast resident GEMM example (#2056), ungated; "
+                + "docs/BLAS.md prefer-CLBlast branch replaced the scoped-registration fence (net zero, still ungated and unverified)");
             Assert.That(all.Length, Is.EqualTo(267),
                 "the repository-wide snippet count moved; update this number deliberately. The gate "
                 + "compiles 116 of these blocks (119 gated minus the 3 excluded), leaving 148 ungated "

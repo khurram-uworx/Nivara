@@ -6,7 +6,7 @@ Nivara's acceleration story is layered: use the .NET BCL for CPU SIMD first, opt
 
 - **TensorPrimitives / SIMD (default).** Nivara's hot numeric paths use `System.Numerics.Tensors` (`TensorPrimitives`) and span-first kernels where they are the right fit. Core stays dependency-free and keeps null-mask semantics explicit; TensorPrimitives is the default CPU acceleration surface, not a separate backend to configure. See [TENSORS.md](TENSORS.md).
 - **.NET runtime vectorization (AVX-512 / Vector512 where available).** CPU kernels also use runtime/hardware-accelerated vector paths when present. For decode attention (`AttentionKernels.DecodeAttention`), the floating-point V accumulation runs inside the fused online-softmax loop: when `Vector512` is hardware-accelerated it uses 16-lane `Vector512<float>` FMA blocks (with a scalar tail for remaining lanes); otherwise it uses the portable `Vector<float>` path. The generic path keeps the same scalar online update for `Half`/`BFloat16`/other `IFloatingPointIeee754<T>` types. Prefill attention (`BatchedAttention`) remains on the tiled GEMM kernels.
-- **Native BLAS (opt-in, `Nivara.Extensions`).** For dense float/double GEMM/GEMV shapes where a tuned native library wins, `Nivara.Extensions.Blas` registers OpenBLAS providers process-wide (`NivaraBlas.UseOpenBlas`, which returns a scope). There is no silent fallback: if BLAS is not registered or cannot be initialized, Nivara stays on the managed path. See [BLAS.md](BLAS.md) and the probe record in [../tests/Nivara.SimdProbe/BLAS.md](../tests/Nivara.SimdProbe/BLAS.md).
+- **Native BLAS (opt-in, `Nivara.Extensions`).** Two seams, chosen explicitly. `NivaraBlas.UseOpenBlas` returns `OpenBlasHostBlas` and also registers host-span providers, so existing dense float/double MatMul can use OpenBLAS. `NivaraBlas.UseClBlast` opens a device-buffer session and does not take that slot. There is no preference switch and no silent fallback. See [BLAS.md](BLAS.md) and the probe record in [../tests/Nivara.SimdProbe/BLAS.md](../tests/Nivara.SimdProbe/BLAS.md).
 
 ## GPU acceleration (Silk.NET / OpenCL)
 
@@ -44,7 +44,7 @@ For benchmark commands and evidence capture, use the model doc and [../samples/N
 | Area | Location | Role |
 |---|---|---|
 | Tensor/CPU SIMD | `System.Numerics.Tensors` usage across core/kernels | Default CPU acceleration primitives. |
-| Native BLAS opt-in | `src/Nivara.Extensions/Blas/` | OpenBLAS GEMM/GEMV providers and registration (`NivaraBlas`). |
+| Native BLAS opt-in | `src/Nivara.Extensions/Blas/` | OpenBLAS host session plus CLBlast device session (`NivaraBlas`). |
 | GPU seam | `src/Nivara.Extensions/AI/GpuSeam.cs` | Backend-neutral session/runner interfaces and delegates. |
 | Silk runtime/kernels | `src/Nivara.Extensions/Silk/SilkRuntime.cs`, `SilkKernels.cs`, `SilkLauncher.cs` | OpenCL runtime, kernel source/dispatch, argument binding. |
 | Silk runners/sessions | `src/Nivara.Extensions/Silk/Silk*Runner*.cs`, `Silk*Session.cs` | Model-specific GPU execution (BERT family, ModernBERT/Laya, SmolLM/Qwen, vision, EmbeddingGemma2, trainers). |
@@ -62,7 +62,7 @@ For benchmark commands and evidence capture, use the model doc and [../samples/N
 - [SILK.md](SILK.md) — Silk backend implementation and public API guide.
 - [SILK-PARITY.md](SILK-PARITY.md) — CPU/Silk parity contract.
 - [SILK-PARITY-EVIDENCE.md](SILK-PARITY-EVIDENCE.md) — evidence map and claim boundaries.
-- [BLAS.md](BLAS.md) — opt-in OpenBLAS backend.
+- [BLAS.md](BLAS.md) — opt-in OpenBLAS host session and CLBlast device session.
 - [TENSORS.md](TENSORS.md) — tensor/interop positioning.
 - [../tests/Nivara.GpuProbe/README.md](../tests/Nivara.GpuProbe/README.md) — probe index.
 - [../tests/Nivara.GpuProbe/ILGPU.md](../tests/Nivara.GpuProbe/ILGPU.md) — historical ILGPU notes.
