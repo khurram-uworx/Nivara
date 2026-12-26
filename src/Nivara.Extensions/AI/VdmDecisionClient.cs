@@ -264,53 +264,15 @@ public sealed class VdmDecisionClient : IDecisionClient
         }
 
         var nearest = await store.DecideNearestOutcomeAsync(embedding, optionIds, k: nearestK, minSupport: minSupport, goal: goal, ct: cancellationToken).ConfigureAwait(false);
-        if (string.Equals(nearest.Answer, "none", StringComparison.OrdinalIgnoreCase))
-            return DistributionResult.Refused("nearest_outcome", ClassifyNearestRefusal(nearest));
+        var mapped = VdmDecisionMapping.MapNearestDistribution(nearest, optionIds, goal);
+        if (mapped.Refused)
+            return DistributionResult.Refused("nearest_outcome", mapped.AbstentionReason);
 
-        // Evidence-derived distribution (same formula as VDM nearest-outcome sample): score = max(0, meanOutcome) * max(1, count).
-        // For minimize, invert so lower mean outcome yields higher preference.
-        bool maximize = !string.Equals(goal, "minimize", StringComparison.OrdinalIgnoreCase);
-        var scores = new Dictionary<string, double>(StringComparer.Ordinal);
-        double total = 0d;
-        bool anySupported = false;
-        foreach (var optionId in optionIds)
-        {
-            if (nearest.Options.TryGetValue(optionId, out var summary) && summary.Supported)
-            {
-                anySupported = true;
-                double raw = Math.Max(0d, summary.MeanOutcome ?? 0d) * Math.Max(1, summary.Count);
-                double value = maximize ? raw : 1.0 / (1.0 + raw);
-                scores[optionId] = value;
-                total += value;
-            }
-            else
-            {
-                scores[optionId] = 0d;
-            }
-        }
-
-        if (!anySupported)
-            return DistributionResult.Refused("nearest_outcome", ClassifyNearestRefusal(nearest));
-
-        var distribution = new Dictionary<string, double>(StringComparer.Ordinal);
-        if (total <= 0d)
-        {
-            double uniform = 1d / optionIds.Count;
-            foreach (var optionId in optionIds)
-                distribution[optionId] = uniform;
-        }
-        else
-        {
-            foreach (var optionId in optionIds)
-                distribution[optionId] = scores[optionId] / total;
-        }
-
-        double nearestMax = distribution.Count == 0 ? 0d : distribution.Values.Max();
-        return DistributionResult.Success(distribution, new VdmDecisionMetadata(
+        return DistributionResult.Success(mapped.Probabilities, new VdmDecisionMetadata(
             Calibrated: false,
             NoneProbability: 0d,
             Abstained: false,
-            Confidence: nearestMax,
+            Confidence: mapped.Confidence,
             Source: "nearest_outcome"));
     }
 
@@ -346,17 +308,6 @@ public sealed class VdmDecisionClient : IDecisionClient
                 abstentionThreshold));
     }
 
-    static string ClassifyNearestRefusal(NearestOutcomeDecision nearest)
-    {
-        foreach (var summary in nearest.Options.Values)
-        {
-            if (summary.Count > 0)
-                return VdmDecisionMetadata.AbstentionReasonInsufficientEvidence;
-        }
-
-        return VdmDecisionMetadata.AbstentionReasonMissingEvidence;
-    }
-
     /// <inheritdoc />
     public object? GetService(Type serviceType, object? serviceKey = null)
     {
@@ -379,6 +330,13 @@ public sealed class VdmDecisionClient : IDecisionClient
 
 static class VdmDecisionMapping
 {
+    internal readonly record struct NearestDistribution(
+        bool Refused,
+        string AbstentionReason,
+        IReadOnlyDictionary<string, double> Probabilities,
+        double Confidence,
+        string Choice);
+
     internal static string StateToText(DecisionRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -450,5 +408,86 @@ static class VdmDecisionMapping
             return VdmDecisionMetadata.AbstentionReasonNaturalNone;
 
         return VdmDecisionMetadata.AbstentionReasonThreshold;
+    }
+
+    internal static NearestDistribution MapNearestDistribution(
+        NearestOutcomeDecision nearest,
+        IReadOnlyList<string> optionIds,
+        string goal)
+    {
+        ArgumentNullException.ThrowIfNull(nearest);
+        ArgumentNullException.ThrowIfNull(optionIds);
+        ArgumentNullException.ThrowIfNull(goal);
+
+        if (optionIds.Count == 0)
+            return RefusedNearest(VdmDecisionMetadata.AbstentionReasonMissingEvidence);
+
+        if (string.Equals(nearest.Answer, "none", StringComparison.OrdinalIgnoreCase))
+            return RefusedNearest(ClassifyNearestRefusal(nearest));
+
+        // Evidence-derived distribution (same formula as VDM nearest-outcome sample): score = max(0, meanOutcome) * max(1, count).
+        // For minimize, invert so lower mean outcome yields higher preference.
+        bool maximize = !string.Equals(goal, "minimize", StringComparison.OrdinalIgnoreCase);
+        var scores = new Dictionary<string, double>(StringComparer.Ordinal);
+        double total = 0d;
+        bool anySupported = false;
+        foreach (var optionId in optionIds)
+        {
+            if (nearest.Options.TryGetValue(optionId, out var summary) && summary.Supported)
+            {
+                anySupported = true;
+                double raw = Math.Max(0d, summary.MeanOutcome ?? 0d) * Math.Max(1, summary.Count);
+                double value = maximize ? raw : 1.0 / (1.0 + raw);
+                scores[optionId] = value;
+                total += value;
+            }
+            else
+            {
+                scores[optionId] = 0d;
+            }
+        }
+
+        if (!anySupported)
+            return RefusedNearest(ClassifyNearestRefusal(nearest));
+
+        var distribution = new Dictionary<string, double>(StringComparer.Ordinal);
+        string choice = optionIds[0];
+        if (total <= 0d)
+        {
+            double uniform = 1d / optionIds.Count;
+            foreach (var optionId in optionIds)
+                distribution[optionId] = uniform;
+        }
+        else
+        {
+            double best = double.NegativeInfinity;
+            foreach (var optionId in optionIds)
+            {
+                double value = scores[optionId] / total;
+                distribution[optionId] = value;
+                if (value > best)
+                {
+                    best = value;
+                    choice = optionId;
+                }
+            }
+        }
+
+        double confidence = distribution.Count == 0 ? 0d : distribution.Values.Max();
+        return new NearestDistribution(false, string.Empty, distribution, confidence, choice);
+    }
+
+    static NearestDistribution RefusedNearest(string reason)
+        => new(true, reason, new Dictionary<string, double>(StringComparer.Ordinal), 0d, string.Empty);
+
+    static string ClassifyNearestRefusal(NearestOutcomeDecision nearest)
+    {
+        foreach (var summary in nearest.Options.Values)
+        {
+            if (summary.Count > 0)
+                return VdmDecisionMetadata.AbstentionReasonInsufficientEvidence;
+        }
+
+        return VdmDecisionMetadata.AbstentionReasonMissingEvidence;
     }
 }
