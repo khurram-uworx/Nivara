@@ -54,8 +54,8 @@ In `src/Nivara.Extensions/AI/EmbeddingGemma2CpuTextEncoder.cs`:
 
 - RMS rows (`RmsNorm`, `RmsNormPerHead`, the PLE RMS in `ComputePle`): `TensorPrimitives.SumOfSquares` on the contiguous row, then `Multiply` by the inverse RMS and by the weight. Same `ss / dim + eps` formula.
 - `MatMul`, `Project`, and the unmasked Q·K score: `TensorPrimitives.Dot` on the two equal-length slices.
-- Attention softmax stays the current stable form: scalar `>` max, `-inf` contributes 0, zero sum writes a zero row. Do not call `SoftMax`. The weighted value mix may use `FusedMultiplyAdd(vRow, w, outRow, outRow)` only if Learn says that in-place overlap is legal; otherwise leave the mix scalar.
-- `MeanPool` may use `FusedMultiplyAdd(row, mask, pooled, pooled)` under the same overlap rule. Skip non-positive mask rows. Keep `MathF.Max(denom, 1f)`.
+- Attention softmax stays the current stable form: scalar `>` max, `-inf` contributes 0, zero sum writes a zero row. Do not call `SoftMax`. The weighted value mix stays scalar. `FusedMultiplyAdd` rounds differently from `+= a * b`.
+- `MeanPool` stays scalar for the same reason. Keep `MathF.Max(denom, 1f)`.
 - `L2Normalize` stays a double accumulator. Do not call `SumOfSquares<float>` or `Norm`.
 - `ApplyRoPE` and `GeluTanh` stay scalar.
 - Rewrite the type comment. It must not still say the whole forward is hand-written correctness-first math. Say float reductions use TensorPrimitives, L2 stays double, and masked attention is not `SoftMax`.
@@ -84,6 +84,11 @@ Add a non-Gpu CPU test only if one can be written without a checkpoint and witho
 4. `Use TensorPrimitives in the EmbeddingGemma CPU reference where the algorithm matches`
 5. `docs: remove TODO.md — plan executed` (only after G2)
 
-## Grounding note (filled at G1)
+## Grounding note (G1)
 
-Pending. Implementation does not start until that pass confirms `ChunkStorages` is a real span source, confirms the `Multiply` / `Dot` / `SumOfSquares` / `FusedMultiplyAdd` contracts, and finds no new decision beyond the Silk baseline move the human already accepted by reopening this gap.
+Cleared. No new decision. The Silk baseline move was already accepted when this gap was reopened. One plan clause is tightened by the docs, not by a guess.
+
+- `ChunkedColumn.ChunkStorages` is an internal span of `ColumnStorage<T>`. Each storage's `TryGetSpan` is a contiguous view when the chunk has no nulls. `AsSpan()` on the chunked column materializes. Do not call it.
+- [Dot](https://learn.microsoft.com/dotnet/api/system.numerics.tensors.tensorprimitives.dot?view=net-11.0) requires equal lengths and returns NaN if any input is NaN. The encoder slices are equal by construction.
+- [Min](https://learn.microsoft.com/dotnet/api/system.numerics.tensors.tensorprimitives.min?view=net-11.0) is IEEE 754 `minimum` (first NaN, `-0 < +0`) and throws on an empty span. Chunks are non-empty. Combining partial mins with `T.Min` matches ordinary values. It is not a claim about NaN or signed zero across a chunk boundary. The contiguous path already uses `TensorPrimitives.Min`.
+- [FusedMultiplyAdd](https://learn.microsoft.com/dotnet/api/system.numerics.tensors.tensorprimitives.fusedmultiplyadd?view=net-11.0) allows in-place overlap when `addend` and `destination` start at the same location, but it rounds once after a fused product-add. The encoder's `+= a * b` is the non-fused sequence. Do not use `FusedMultiplyAdd` for `MeanPool` or the attention mix. Those loops stay scalar.
