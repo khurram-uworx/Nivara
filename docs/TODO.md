@@ -32,6 +32,12 @@ Keep the snippet compile in Release Readiness. Schedule `.github/workflows/relea
 - `DocReferences.cs`, `DocsCoveragePins.cs`, `docs/AUTODIFF.md`, the embeddinggemma2 backticks, the tolerance list.
 - No production code, no public API. The compile stays out of the PR job. The daily job is the new cost, and only after merge to `main`.
 
+## Grounding (G1)
+
+Cleared. No plan amendment except the minute.
+
+Microsoft Learn and [GitHub's schedule event](https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#schedule): cron is UTC, quote the string, and the shortest interval is 5 minutes. The start of every hour is a high-load slot and queued jobs may be dropped. Use `17 6 * * *` (06:17 UTC), not `0 6`. A schedule runs only from the default branch, and only after the workflow file is on that branch. `workflow_dispatch` stays.
+
 ## Verification
 
 The human already asked for the PR to be updated, which includes the targeted Docs run. After the extractor change, run `FullyQualifiedName~Nivara.Tests.Docs` in Release and set the pin from that count if the estimate is off. `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore` before pushing.
