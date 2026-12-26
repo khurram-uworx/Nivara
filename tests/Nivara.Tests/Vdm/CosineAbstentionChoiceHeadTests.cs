@@ -222,6 +222,53 @@ public class CosineAbstentionChoiceHeadTests
     }
 
     [Test]
+    public void CalibrateTemperature_RepeatedCalls_AreDeterministic()
+    {
+        var head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 4);
+        var examples = CreateCalibrationExamples();
+
+        var first = head.CalibrateTemperature(examples, apply: false);
+        var second = head.CalibrateTemperature(examples, apply: false);
+
+        Assert.That(second.Temperature, Is.EqualTo(first.Temperature));
+        Assert.That(second.NegativeLogLikelihood, Is.EqualTo(first.NegativeLogLikelihood));
+        Assert.That(first.Temperature, Is.InRange(Math.Exp(-5.0), Math.Exp(5.0)));
+        Assert.That(first.NegativeLogLikelihood, Is.LessThanOrEqualTo(first.BaselineNegativeLogLikelihood + 1e-9));
+    }
+
+    [Test]
+    public void CalibrateTemperature_LargeJaggedSet_IsDeterministic()
+    {
+        const int count = 300;
+        const int options = 30;
+        const int dimensions = 4;
+        var random = new Random(5);
+        var labels = new string[options];
+        var optionEmbeddings = new ReadOnlyMemory<float>[options];
+        for (int i = 0; i < options; i++)
+        {
+            labels[i] = "opt" + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            optionEmbeddings[i] = UnitVector(random, dimensions, i + 1);
+        }
+
+        var question = UnitVector(random, dimensions, 100);
+        var examples = new VdmCosineCalibrationExample[count];
+        for (int i = 0; i < count; i++)
+            examples[i] = new VdmCosineCalibrationExample(UnitVector(random, dimensions, 200 + i), question, optionEmbeddings, labels, labels[i % options]);
+
+        var head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions);
+        var first = head.CalibrateTemperature(examples, apply: false);
+        var second = head.CalibrateTemperature(examples, apply: false);
+
+        Assert.That(count * (options + 1), Is.GreaterThanOrEqualTo(8192));
+        Assert.That(second.Temperature, Is.EqualTo(first.Temperature));
+        Assert.That(second.NegativeLogLikelihood, Is.EqualTo(first.NegativeLogLikelihood));
+        Assert.That(first.Temperature, Is.InRange(Math.Exp(-5.0), Math.Exp(5.0)));
+        Assert.That(first.NegativeLogLikelihood, Is.LessThanOrEqualTo(first.BaselineNegativeLogLikelihood + 1e-9));
+        Assert.That(double.IsFinite(first.NegativeLogLikelihood), Is.True);
+    }
+
+    [Test]
     public void CalibrateTemperature_InvalidExamples_Throw()
     {
         var head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 4);
@@ -250,5 +297,21 @@ public class CosineAbstentionChoiceHeadTests
             new VdmCosineCalibrationExample(new float[] { 0.05f, 0.95f, 0f, 0f }, question, options, labels, "beta"),
             new VdmCosineCalibrationExample(new float[] { 0.1f, 0.9f, 0f, 0f }, question, options, labels, "beta")
         ];
+    }
+
+    static float[] UnitVector(Random random, int dimensions, int salt)
+    {
+        var values = new float[dimensions];
+        double sum = 0.0;
+        for (int d = 0; d < dimensions; d++)
+        {
+            values[d] = (float)(random.NextDouble() + 0.1 + salt * 0.001);
+            sum += values[d] * values[d];
+        }
+
+        float inv = (float)(1.0 / Math.Sqrt(sum));
+        for (int d = 0; d < dimensions; d++)
+            values[d] *= inv;
+        return values;
     }
 }

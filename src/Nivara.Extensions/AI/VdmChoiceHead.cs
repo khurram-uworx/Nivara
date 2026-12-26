@@ -1,5 +1,6 @@
 using Nivara.AutoDiff;
 using Nivara.AutoDiff.Nn;
+using Nivara.AutoDiff.Nn.Initializers;
 using Nivara.AutoDiff.Nn.Functional;
 using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Utilities;
@@ -15,11 +16,6 @@ namespace Nivara.AI;
 /// </summary>
 public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
 {
-    const double FitLogTemperatureMin = -5.0;
-    const double FitLogTemperatureMax = 5.0;
-    const int FitGridSteps = 200;
-    const int FitRefineIterations = 80;
-
     readonly Linear<float> linear;
     readonly Adam<float> optimizer;
     readonly CrossEntropyLoss<float> lossFn = new(Reduction.Mean);
@@ -33,7 +29,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
     /// </summary>
     /// <param name="dimensions">Embedding dimension.</param>
     /// <param name="options">Named options the head scores.</param>
-    /// <param name="learningRate">Adam learning rate used by <see cref="Train"/>.</param>
+    /// <param name="learningRate">Adam learning rate used by <see cref="Train(IReadOnlyList{LabeledExample}, int)"/>.</param>
     /// <param name="includeNone">Whether to append an explicit <c>none</c> option when none is listed.</param>
     /// <param name="temperature">Positive finite softmax temperature applied to logits at prediction time. Defaults to <c>1.0</c> (unscaled).</param>
     /// <param name="abstentionThreshold">Optional confidence threshold in <c>[0, 1]</c>; predictions whose top probability is strictly below it abstain. Defaults to disabled.</param>
@@ -44,6 +40,24 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         bool includeNone = false,
         double temperature = 1.0,
         double? abstentionThreshold = null)
+        : this(dimensions, options, learningRate, includeNone, temperature, abstentionThreshold, weightInitializer: null)
+    {
+    }
+
+    internal VdmLinearChoiceHead(int dimensions, IReadOnlyList<string> options, int weightSeed, float learningRate = 0.01f)
+        : this(dimensions, options, learningRate, includeNone: false, temperature: 1.0, abstentionThreshold: null,
+            new KaimingUniformInitializer<float>(weightSeed))
+    {
+    }
+
+    VdmLinearChoiceHead(
+        int dimensions,
+        IReadOnlyList<string> options,
+        float learningRate,
+        bool includeNone,
+        double temperature,
+        double? abstentionThreshold,
+        IInitializer<float>? weightInitializer)
     {
         if (dimensions <= 0) throw new ArgumentOutOfRangeException(nameof(dimensions));
         ArgumentNullException.ThrowIfNull(options);
@@ -59,7 +73,9 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         Options = list.ToArray();
         this.temperature = temperature;
         this.abstentionThreshold = abstentionThreshold;
-        linear = new Linear<float>(dimensions, Options.Count);
+        linear = weightInitializer is null
+            ? new Linear<float>(dimensions, Options.Count)
+            : new Linear<float>(dimensions, Options.Count, bias: true, weightInitializer);
         optimizer = new Adam<float>(learningRate);
         optimizer.AddParameterGroup(linear.GetParameters().Values);
     }
@@ -134,8 +150,10 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
 
     /// <summary>
     /// Fits a post-hoc temperature scaling transform on labeled examples by minimizing mean negative
-    /// log-likelihood over <c>log(temperature)</c> in <c>[-5, 5]</c>. Pass held-out examples (not the
-    /// training set) for an honest fit. Temperature is inference-only; <see cref="Train"/> is unchanged.
+    /// log-likelihood for inverse temperature in <c>[exp(-5), exp(5)]</c>. The solve is deterministic.
+    /// The fitted negative log-likelihood is no worse than temperature <c>1</c>; otherwise the result
+    /// stays at <c>1</c>. Pass held-out examples (not the training set) for an honest fit. Temperature
+    /// is inference-only; <see cref="Train(IReadOnlyList{LabeledExample}, int)"/> is unchanged.
     /// </summary>
     /// <param name="examples">Labeled examples used to fit the temperature; each option must be one of <see cref="Options"/>.</param>
     /// <param name="apply">When <c>true</c>, sets <see cref="Temperature"/> and marks the head calibrated; when <c>false</c>, the head is not modified.</param>
@@ -146,7 +164,8 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         if (examples.Count < 2)
             throw new ArgumentException("Temperature calibration requires at least two examples.", nameof(examples));
 
-        var logits = new float[examples.Count][];
+        int columns = Options.Count;
+        var logits = new float[examples.Count * columns];
         var labels = new int[examples.Count];
         var distinctLabels = new HashSet<int>();
         for (int i = 0; i < examples.Count; i++)
@@ -159,50 +178,26 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
             if (label < 0)
                 throw new ArgumentException($"Unknown option '{example.Option}'.", nameof(examples));
 
-            logits[i] = ForwardLogits(example.Embedding);
+            ForwardLogits(example.Embedding).AsSpan().CopyTo(logits.AsSpan(i * columns, columns));
             labels[i] = label;
             distinctLabels.Add(label);
         }
         if (distinctLabels.Count < 2)
             throw new ArgumentException("Temperature calibration requires at least two distinct target labels.", nameof(examples));
 
-        double baselineNll = NegativeLogLikelihood(logits, labels, 1.0);
-        double bestLogTemperature = 0.0;
-        double bestNll = baselineNll;
-        double step = (FitLogTemperatureMax - FitLogTemperatureMin) / FitGridSteps;
-        for (int i = 0; i <= FitGridSteps; i++)
-        {
-            double logTemperature = FitLogTemperatureMin + i * step;
-            double nll = NegativeLogLikelihood(logits, labels, Math.Exp(logTemperature));
-            if (nll < bestNll)
-            {
-                bestNll = nll;
-                bestLogTemperature = logTemperature;
-            }
-        }
-
-        double lo = Math.Max(FitLogTemperatureMin, bestLogTemperature - step);
-        double hi = Math.Min(FitLogTemperatureMax, bestLogTemperature + step);
-        double refinedLogTemperature = RefineLogTemperature(logits, labels, lo, hi);
-        double fittedTemperature = Math.Exp(refinedLogTemperature);
-        double fittedNll = NegativeLogLikelihood(logits, labels, fittedTemperature);
-        if (!(fittedNll <= bestNll))
-        {
-            fittedTemperature = Math.Exp(bestLogTemperature);
-            fittedNll = bestNll;
-        }
+        var fit = VdmTemperatureFit.Solve(logits, columns, labels);
 
         if (apply)
         {
-            temperature = fittedTemperature;
+            temperature = fit.Temperature;
             isCalibrated = true;
         }
 
         return new VdmTemperatureCalibration(
-            Temperature: fittedTemperature,
+            Temperature: fit.Temperature,
             ExampleCount: examples.Count,
-            NegativeLogLikelihood: fittedNll,
-            BaselineNegativeLogLikelihood: baselineNll,
+            NegativeLogLikelihood: fit.NegativeLogLikelihood,
+            BaselineNegativeLogLikelihood: fit.BaselineNegativeLogLikelihood,
             Applied: apply);
     }
 
@@ -405,29 +400,75 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
     /// <summary>
     /// Trains on labeled (embedding, option) examples with cross-entropy.
     /// Frozen reader, learned head (Venn linear family shape).
+    /// One Adam step per example, in example order.
     /// </summary>
     public TrainingSummary Train(IReadOnlyList<LabeledExample> examples, int epochs = 200)
+    {
+        var prepared = PrepareExamples(examples);
+        return TrainPerExample(prepared, epochs);
+    }
+
+    /// <summary>
+    /// Trains on labeled examples with an explicit mini-batch size.
+    /// </summary>
+    /// <param name="examples">Labeled examples. Each option must be one of <see cref="Options"/>.</param>
+    /// <param name="epochs">Number of passes over <paramref name="examples"/>.</param>
+    /// <param name="batchSize">Rows per Adam step. <c>1</c> is the per-example trajectory of <see cref="Train(IReadOnlyList{LabeledExample}, int)"/>. A larger value takes one step on the mean cross-entropy of each contiguous mini-batch, including a shorter tail batch, and does not shuffle.</param>
+    /// <returns>Epoch count, example count, and the mean per-example loss of the last epoch.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="batchSize"/> is not positive.</exception>
+    /// <remarks>
+    /// <paramref name="batchSize"/> greater than one is a different optimizer trajectory from the per-example method. It is not a faster way to reproduce those weights.
+    /// </remarks>
+    public TrainingSummary Train(IReadOnlyList<LabeledExample> examples, int epochs, int batchSize)
+    {
+        if (batchSize <= 0)
+            throw new ArgumentOutOfRangeException(nameof(batchSize), batchSize, "Batch size must be positive.");
+
+        var prepared = PrepareExamples(examples);
+        if (batchSize == 1)
+            return TrainPerExample(prepared, epochs);
+        return TrainMiniBatch(prepared, epochs, batchSize);
+    }
+
+    PreparedExamples PrepareExamples(IReadOnlyList<LabeledExample> examples)
     {
         ArgumentNullException.ThrowIfNull(examples);
         if (examples.Count == 0) throw new ArgumentException("Training requires at least one example.", nameof(examples));
 
+        var embeddings = new float[examples.Count * Dimensions];
+        var labels = new int[examples.Count];
+        for (int i = 0; i < examples.Count; i++)
+        {
+            var example = examples[i];
+            if (example.Embedding.Length != Dimensions)
+                throw new ArgumentException($"Example embedding dimension {example.Embedding.Length} does not match {Dimensions}.", nameof(examples));
+
+            int label = IndexOfOption(example.Option);
+            if (label < 0)
+                throw new ArgumentException($"Unknown option '{example.Option}'.", nameof(examples));
+
+            example.Embedding.Span.CopyTo(embeddings.AsSpan(i * Dimensions, Dimensions));
+            labels[i] = label;
+        }
+
+        return new PreparedExamples(embeddings, labels);
+    }
+
+    TrainingSummary TrainPerExample(PreparedExamples prepared, int epochs)
+    {
         float lastLoss = 0f;
+        var row = new float[Dimensions];
+        var oneHot = new float[Options.Count];
         for (int epoch = 0; epoch < epochs; epoch++)
         {
             float epochLoss = 0f;
-            foreach (var ex in examples)
+            for (int i = 0; i < prepared.Labels.Length; i++)
             {
-                if (ex.Embedding.Length != Dimensions)
-                    throw new ArgumentException($"Example embedding dimension {ex.Embedding.Length} does not match {Dimensions}.");
-
-                int label = IndexOfOption(ex.Option);
-                if (label < 0)
-                    throw new ArgumentException($"Unknown option '{ex.Option}'.", nameof(examples));
-
-                var x = ReverseGradTensor<float>.FromMatrix(ex.Embedding.ToArray(), 1, Dimensions, requiresGrad: false);
-                var target = new float[Options.Count];
-                target[label] = 1f;
-                var y = ReverseGradTensor<float>.FromMatrix(target, 1, Options.Count, requiresGrad: false);
+                prepared.Embeddings.AsSpan(i * Dimensions, Dimensions).CopyTo(row);
+                Array.Clear(oneHot);
+                oneHot[prepared.Labels[i]] = 1f;
+                var x = ReverseGradTensor<float>.FromMatrix(row, 1, Dimensions, requiresGrad: false);
+                var y = ReverseGradTensor<float>.FromMatrix(oneHot, 1, Options.Count, requiresGrad: false);
 
                 using (GradientUtils.Grad())
                 {
@@ -439,10 +480,62 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
                     epochLoss += loss[0];
                 }
             }
-            lastLoss = epochLoss / examples.Count;
+            lastLoss = epochLoss / prepared.Labels.Length;
         }
 
-        return new TrainingSummary(epochs, examples.Count, lastLoss);
+        return new TrainingSummary(epochs, prepared.Labels.Length, lastLoss);
+    }
+
+    TrainingSummary TrainMiniBatch(PreparedExamples prepared, int epochs, int batchSize)
+    {
+        int count = prepared.Labels.Length;
+        float lastLoss = 0f;
+        for (int epoch = 0; epoch < epochs; epoch++)
+        {
+            double sum = 0.0;
+            for (int start = 0; start < count; start += batchSize)
+            {
+                int n = Math.Min(batchSize, count - start);
+                var input = new float[n * Dimensions];
+                prepared.Embeddings.AsSpan(start * Dimensions, input.Length).CopyTo(input);
+                var targets = new int[n];
+                prepared.Labels.AsSpan(start, n).CopyTo(targets);
+                var x = ReverseGradTensor<float>.FromMatrix(input, n, Dimensions, requiresGrad: false);
+
+                using (GradientUtils.Grad())
+                {
+                    var logits = linear.Forward(x);
+                    var loss = lossFn.Forward(logits, targets);
+                    loss.Backward();
+                    optimizer.Step();
+                    optimizer.ZeroGrad();
+                    sum += (double)loss[0] * n;
+                }
+            }
+
+            lastLoss = (float)(sum / count);
+        }
+
+        return new TrainingSummary(epochs, count, lastLoss);
+    }
+
+    internal void CopyParametersTo(Span<float> weight, Span<float> bias)
+    {
+        if (linear.Weight is null)
+            throw new InvalidOperationException("Linear weight has not been loaded.");
+        if (!linear.Weight.Tensor.Data.TryGetSpan(out var weightSpan))
+            throw new InvalidOperationException("Linear weight is not a contiguous span.");
+        if (weight.Length != weightSpan.Length)
+            throw new ArgumentException("Weight destination length does not match the head.", nameof(weight));
+        weightSpan.CopyTo(weight);
+
+        if (linear.Bias is null)
+            throw new InvalidOperationException("Linear bias has not been loaded.");
+        if (!linear.Bias.Tensor.Data.TryGetSpan(out var biasSpan))
+            throw new InvalidOperationException("Linear bias is not a contiguous span.");
+        if (bias.Length != biasSpan.Length)
+            throw new ArgumentException("Bias destination length does not match the head.", nameof(bias));
+        biasSpan.CopyTo(bias);
     }
 
     int IndexOfOption(string option)
@@ -539,6 +632,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         return new ThresholdMetrics(answeredCount, coverage, answeredAccuracy);
     }
 
+    readonly record struct PreparedExamples(float[] Embeddings, int[] Labels);
     readonly record struct EvaluatedExample(int PredictedIndex, int Label, double Confidence, bool IsNoneWin, bool IsCorrect, double LabelProbability, double BrierScore);
     readonly record struct ThresholdMetrics(int AnsweredCount, double Coverage, double AnsweredAccuracy);
 
@@ -563,59 +657,6 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         for (int i = 0; i < logits.Length; i++)
             probs[i] = exps[i] / sum;
         return probs;
-    }
-
-    static double NegativeLogLikelihood(float[][] logits, int[] labels, double temperature)
-    {
-        double total = 0.0;
-        for (int i = 0; i < logits.Length; i++)
-        {
-            var row = logits[i];
-            double max = double.NegativeInfinity;
-            for (int k = 0; k < row.Length; k++)
-            {
-                double scaled = row[k] / temperature;
-                if (scaled > max) max = scaled;
-            }
-
-            double sumExp = 0.0;
-            for (int k = 0; k < row.Length; k++)
-                sumExp += Math.Exp(row[k] / temperature - max);
-
-            total += Math.Log(sumExp) + max - row[labels[i]] / temperature;
-        }
-        return total / logits.Length;
-    }
-
-    static double RefineLogTemperature(float[][] logits, int[] labels, double lo, double hi)
-    {
-        const double phi = 0.6180339887498949;
-        double a = lo;
-        double b = hi;
-        double c = b - phi * (b - a);
-        double d = a + phi * (b - a);
-        double fc = NegativeLogLikelihood(logits, labels, Math.Exp(c));
-        double fd = NegativeLogLikelihood(logits, labels, Math.Exp(d));
-        for (int iteration = 0; iteration < FitRefineIterations && b - a > 1e-9; iteration++)
-        {
-            if (fc < fd)
-            {
-                b = d;
-                d = c;
-                fd = fc;
-                c = b - phi * (b - a);
-                fc = NegativeLogLikelihood(logits, labels, Math.Exp(c));
-            }
-            else
-            {
-                a = c;
-                c = d;
-                fc = fd;
-                d = a + phi * (b - a);
-                fd = NegativeLogLikelihood(logits, labels, Math.Exp(d));
-            }
-        }
-        return 0.5 * (a + b);
     }
 
     static int ArgMax(double[] values)

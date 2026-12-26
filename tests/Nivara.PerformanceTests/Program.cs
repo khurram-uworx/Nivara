@@ -45,6 +45,12 @@ static class Program
         if (args.Any(a => a.Equals("--metrics", StringComparison.OrdinalIgnoreCase)))
             return MetricsProbe.Run();
 
+        if (args.Any(a => a.Equals("--vdm-head-profile", StringComparison.OrdinalIgnoreCase)))
+            return VdmHeadProfileProbe.Run();
+
+        if (args.Any(a => a.Equals("--vdm-head-batch", StringComparison.OrdinalIgnoreCase)))
+            return VdmHeadProfileProbe.RunBatch();
+
         if (args.Any(a => a.Equals("--spaceops-mmd", StringComparison.OrdinalIgnoreCase)))
             return SpaceOpsMmdProbe.Run();
 

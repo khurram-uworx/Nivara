@@ -1,4 +1,10 @@
 using Nivara.AI;
+using Nivara.AutoDiff;
+using Nivara.AutoDiff.Nn;
+using Nivara.AutoDiff.Nn.Functional;
+using Nivara.AutoDiff.Nn.Initializers;
+using Nivara.AutoDiff.Optimizer;
+using Nivara.AutoDiff.Utilities;
 using Nivara.Samples.Vdm;
 using NUnit.Framework;
 
@@ -336,6 +342,167 @@ public class VdmLinearChoiceHeadTests
     }
 
     [Test]
+    public void CalibrateTemperature_IsDeterministic_AndNotWorseThanGrid()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ThreeOptions);
+        var examples = new[]
+        {
+            new LabeledExample(embedder.Embed("sign in password reset account"), "account"),
+            new LabeledExample(embedder.Embed("locked out account login"), "account"),
+            new LabeledExample(embedder.Embed("invoice payment refund charge billed"), "billing"),
+            new LabeledExample(embedder.Embed("duplicate card charge billing"), "billing"),
+            new LabeledExample(embedder.Embed("package delivered tracking shipping"), "shipping"),
+            new LabeledExample(embedder.Embed("missing box delivery address shipped"), "shipping")
+        };
+
+        var first = head.CalibrateTemperature(examples, apply: false);
+        var second = head.CalibrateTemperature(examples, apply: false);
+        var reference = ScalarGridFit(head, examples);
+
+        Assert.That(second.Temperature, Is.EqualTo(first.Temperature));
+        Assert.That(second.NegativeLogLikelihood, Is.EqualTo(first.NegativeLogLikelihood));
+        Assert.That(first.NegativeLogLikelihood, Is.LessThanOrEqualTo(reference.NegativeLogLikelihood + 1e-8));
+        Assert.That(first.BaselineNegativeLogLikelihood, Is.EqualTo(reference.BaselineNegativeLogLikelihood).Within(1e-12));
+        Assert.That(first.NegativeLogLikelihood, Is.LessThanOrEqualTo(first.BaselineNegativeLogLikelihood + 1e-12));
+        Assert.That(first.Temperature, Is.InRange(Math.Exp(-5.0), Math.Exp(5.0)));
+        Assert.That(head.IsCalibrated, Is.False);
+        Assert.That(head.Temperature, Is.EqualTo(1.0));
+    }
+
+    [Test]
+    public void CalibrateTemperature_LargeOptionSet_IsNotWorseThanGrid()
+    {
+        const int count = 256;
+        const int options = 32;
+        const int dimensions = 8;
+        var names = new string[options];
+        for (int i = 0; i < options; i++)
+            names[i] = "opt" + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        var random = new Random(11);
+        var examples = new LabeledExample[count];
+        for (int i = 0; i < count; i++)
+        {
+            var embedding = new float[dimensions];
+            for (int d = 0; d < dimensions; d++)
+                embedding[d] = (float)(random.NextDouble() * 2.0 - 1.0);
+            examples[i] = new LabeledExample(embedding, names[i % options]);
+        }
+
+        using var head = new VdmLinearChoiceHead(dimensions, names);
+        var fitted = head.CalibrateTemperature(examples, apply: false);
+        var reference = ScalarGridFit(head, examples);
+
+        Assert.That(count * options, Is.GreaterThanOrEqualTo(8192));
+        Assert.That(fitted.NegativeLogLikelihood, Is.LessThanOrEqualTo(reference.NegativeLogLikelihood + 1e-8));
+        Assert.That(fitted.NegativeLogLikelihood, Is.LessThanOrEqualTo(fitted.BaselineNegativeLogLikelihood + 1e-12));
+        Assert.That(fitted.Temperature, Is.InRange(Math.Exp(-5.0), Math.Exp(5.0)));
+        Assert.That(head.IsCalibrated, Is.False);
+    }
+
+    [Test]
+    public void Train_ReusedBuffers_MatchesFreshPerExampleLoop()
+    {
+        const int seed = 7;
+        const int dimensions = 8;
+        const float learningRate = 0.05f;
+        string[] options = ["a", "b", "c"];
+        var examples = SyntheticExamples(dimensions, options, count: 5, seed: 3);
+
+        using var head = new VdmLinearChoiceHead(dimensions, options, weightSeed: seed, learningRate: learningRate);
+        var summary = head.Train(examples, epochs: 4);
+        var weight = new float[dimensions * options.Length];
+        var bias = new float[options.Length];
+        head.CopyParametersTo(weight, bias);
+
+        var reference = TrainFreshReference(dimensions, options, examples, seed, learningRate, epochs: 4);
+
+        Assert.That(weight, Is.EqualTo(reference.Weight));
+        Assert.That(bias, Is.EqualTo(reference.Bias));
+        Assert.That(summary.FinalLoss, Is.EqualTo(reference.FinalLoss));
+        Assert.That(summary.Epochs, Is.EqualTo(4));
+        Assert.That(summary.ExampleCount, Is.EqualTo(examples.Length));
+    }
+
+    [Test]
+    public void Train_InvalidExample_DoesNotUpdateWeights()
+    {
+        using var head = new VdmLinearChoiceHead(4, ["a", "b"], weightSeed: 1);
+        var beforeWeight = new float[8];
+        var beforeBias = new float[2];
+        head.CopyParametersTo(beforeWeight, beforeBias);
+
+        var bad = new[]
+        {
+            new LabeledExample(new float[4], "a"),
+            new LabeledExample(new float[4], "missing")
+        };
+
+        Assert.That(() => head.Train(bad, epochs: 1), Throws.ArgumentException.With.Message.Contains("Unknown option"));
+
+        var afterWeight = new float[8];
+        var afterBias = new float[2];
+        head.CopyParametersTo(afterWeight, afterBias);
+        Assert.That(afterWeight, Is.EqualTo(beforeWeight));
+        Assert.That(afterBias, Is.EqualTo(beforeBias));
+    }
+
+    [Test]
+    public void Train_BatchSizeOne_MatchesPerExampleTrain()
+    {
+        const int seed = 9;
+        const int dimensions = 8;
+        string[] options = ["a", "b", "c"];
+        var examples = SyntheticExamples(dimensions, options, count: 5, seed: 4);
+
+        using var perExample = new VdmLinearChoiceHead(dimensions, options, weightSeed: seed, learningRate: 0.05f);
+        using var batched = new VdmLinearChoiceHead(dimensions, options, weightSeed: seed, learningRate: 0.05f);
+        var left = perExample.Train(examples, epochs: 3);
+        var right = batched.Train(examples, epochs: 3, batchSize: 1);
+
+        Assert.That(right.FinalLoss, Is.EqualTo(left.FinalLoss));
+        AssertParametersEqual(perExample, batched, dimensions, options.Length);
+    }
+
+    [Test]
+    public void Train_MiniBatch_IsDeterministicAndFinite()
+    {
+        const int seed = 13;
+        const int dimensions = 8;
+        string[] options = ["a", "b", "c", "d"];
+        var examples = SyntheticExamples(dimensions, options, count: 5, seed: 6);
+
+        using var first = new VdmLinearChoiceHead(dimensions, options, weightSeed: seed, learningRate: 0.05f);
+        using var second = new VdmLinearChoiceHead(dimensions, options, weightSeed: seed, learningRate: 0.05f);
+        var left = first.Train(examples, epochs: 3, batchSize: 2);
+        var right = second.Train(examples, epochs: 3, batchSize: 2);
+
+        Assert.That(left.FinalLoss, Is.EqualTo(right.FinalLoss));
+        Assert.That(float.IsFinite(left.FinalLoss), Is.True);
+        Assert.That(left.ExampleCount, Is.EqualTo(5));
+        AssertParametersEqual(first, second, dimensions, options.Length);
+    }
+
+    [Test]
+    public void Train_NonPositiveBatchSize_Throws()
+    {
+        using var head = new VdmLinearChoiceHead(4, ["a", "b"]);
+        var examples = new[]
+        {
+            new LabeledExample(new float[4], "a"),
+            new LabeledExample(new float[4], "b")
+        };
+
+        Assert.That(
+            () => head.Train(examples, epochs: 1, batchSize: 0),
+            Throws.InstanceOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("batchSize"));
+        Assert.That(
+            () => head.Train(examples, epochs: 1, batchSize: -1),
+            Throws.InstanceOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("batchSize"));
+    }
+
+    [Test]
     public void SelectAbstentionThreshold_MinAccuracy_ApplyFalse_DeterministicAndNoMutation()
     {
         using var embedder = new HashEmbeddingGenerator(dimensions: 32);
@@ -534,6 +701,169 @@ public class VdmLinearChoiceHeadTests
             () => head.EvaluateCalibration([examples[0], new LabeledExample(embedder.Embed("y"), examples[0].Option)]),
             Throws.ArgumentException.With.Message.Contains("distinct target labels"));
         Assert.That(head.IsCalibrated, Is.False);
+    }
+
+    static (double Temperature, double NegativeLogLikelihood, double BaselineNegativeLogLikelihood) ScalarGridFit(
+        VdmLinearChoiceHead head,
+        IReadOnlyList<LabeledExample> examples)
+    {
+        const double min = -5.0;
+        const double max = 5.0;
+        const int steps = 200;
+        const int refineIterations = 80;
+        const double phi = 0.6180339887498949;
+
+        var logits = new float[examples.Count][];
+        var labels = new int[examples.Count];
+        for (int i = 0; i < examples.Count; i++)
+        {
+            logits[i] = head.ForwardLogits(examples[i].Embedding);
+            labels[i] = Array.IndexOf(head.Options.ToArray(), examples[i].Option);
+        }
+
+        double baseline = ScalarNll(logits, labels, 1.0);
+        double bestLog = 0.0;
+        double bestNll = baseline;
+        double step = (max - min) / steps;
+        for (int i = 0; i <= steps; i++)
+        {
+            double logTemperature = min + i * step;
+            double nll = ScalarNll(logits, labels, Math.Exp(logTemperature));
+            if (nll < bestNll)
+            {
+                bestNll = nll;
+                bestLog = logTemperature;
+            }
+        }
+
+        double lo = Math.Max(min, bestLog - step);
+        double hi = Math.Min(max, bestLog + step);
+        double a = lo;
+        double b = hi;
+        double c = b - phi * (b - a);
+        double d = a + phi * (b - a);
+        double fc = ScalarNll(logits, labels, Math.Exp(c));
+        double fd = ScalarNll(logits, labels, Math.Exp(d));
+        for (int iteration = 0; iteration < refineIterations && b - a > 1e-9; iteration++)
+        {
+            if (fc < fd)
+            {
+                b = d;
+                d = c;
+                fd = fc;
+                c = b - phi * (b - a);
+                fc = ScalarNll(logits, labels, Math.Exp(c));
+            }
+            else
+            {
+                a = c;
+                c = d;
+                fc = fd;
+                d = a + phi * (b - a);
+                fd = ScalarNll(logits, labels, Math.Exp(d));
+            }
+        }
+
+        double fittedLog = 0.5 * (a + b);
+        double fittedTemperature = Math.Exp(fittedLog);
+        double fittedNll = ScalarNll(logits, labels, fittedTemperature);
+        if (!(fittedNll <= bestNll))
+        {
+            fittedTemperature = Math.Exp(bestLog);
+            fittedNll = bestNll;
+        }
+
+        return (fittedTemperature, fittedNll, baseline);
+    }
+
+    static double ScalarNll(float[][] logits, int[] labels, double temperature)
+    {
+        double total = 0.0;
+        for (int i = 0; i < logits.Length; i++)
+        {
+            var row = logits[i];
+            double max = double.NegativeInfinity;
+            for (int k = 0; k < row.Length; k++)
+            {
+                double scaled = row[k] / temperature;
+                if (scaled > max) max = scaled;
+            }
+
+            double sumExp = 0.0;
+            for (int k = 0; k < row.Length; k++)
+                sumExp += Math.Exp(row[k] / temperature - max);
+
+            total += Math.Log(sumExp) + max - row[labels[i]] / temperature;
+        }
+
+        return total / logits.Length;
+    }
+
+    static void AssertParametersEqual(VdmLinearChoiceHead left, VdmLinearChoiceHead right, int dimensions, int options)
+    {
+        var leftWeight = new float[dimensions * options];
+        var rightWeight = new float[dimensions * options];
+        var leftBias = new float[options];
+        var rightBias = new float[options];
+        left.CopyParametersTo(leftWeight, leftBias);
+        right.CopyParametersTo(rightWeight, rightBias);
+        Assert.That(rightWeight, Is.EqualTo(leftWeight));
+        Assert.That(rightBias, Is.EqualTo(leftBias));
+    }
+
+    static LabeledExample[] SyntheticExamples(int dimensions, string[] options, int count, int seed)
+    {
+        var random = new Random(seed);
+        var examples = new LabeledExample[count];
+        for (int i = 0; i < count; i++)
+        {
+            var embedding = new float[dimensions];
+            for (int d = 0; d < dimensions; d++)
+                embedding[d] = (float)(random.NextDouble() * 2.0 - 1.0);
+            examples[i] = new LabeledExample(embedding, options[i % options.Length]);
+        }
+        return examples;
+    }
+
+    static (float[] Weight, float[] Bias, float FinalLoss) TrainFreshReference(
+        int dimensions,
+        string[] options,
+        LabeledExample[] examples,
+        int seed,
+        float learningRate,
+        int epochs)
+    {
+        using var linear = new Linear<float>(dimensions, options.Length, bias: true, weightInitializer: new KaimingUniformInitializer<float>(seed));
+        using var optimizer = new Adam<float>(learningRate);
+        optimizer.AddParameterGroup(linear.GetParameters().Values);
+        var lossFn = new CrossEntropyLoss<float>(Reduction.Mean);
+        float lastLoss = 0f;
+        for (int epoch = 0; epoch < epochs; epoch++)
+        {
+            float epochLoss = 0f;
+            foreach (var example in examples)
+            {
+                int label = Array.IndexOf(options, example.Option);
+                var x = ReverseGradTensor<float>.FromMatrix(example.Embedding.ToArray(), 1, dimensions, requiresGrad: false);
+                var target = new float[options.Length];
+                target[label] = 1f;
+                var y = ReverseGradTensor<float>.FromMatrix(target, 1, options.Length, requiresGrad: false);
+                using (GradientUtils.Grad())
+                {
+                    var logits = linear.Forward(x);
+                    var loss = lossFn.Forward(logits, y);
+                    loss.Backward();
+                    optimizer.Step();
+                    optimizer.ZeroGrad();
+                    epochLoss += loss[0];
+                }
+            }
+            lastLoss = epochLoss / examples.Length;
+        }
+
+        linear.Weight!.Tensor.Data.TryGetSpan(out var weightSpan);
+        linear.Bias!.Tensor.Data.TryGetSpan(out var biasSpan);
+        return (weightSpan.ToArray(), biasSpan.ToArray(), lastLoss);
     }
 
     static LabeledExample[] BuildLabeledExamples(HashEmbeddingGenerator embedder, VdmLinearChoiceHead head)

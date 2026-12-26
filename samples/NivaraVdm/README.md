@@ -140,7 +140,7 @@ flowchart LR
 | Profile/tag | `EmbeddingProfile` (model/revision/dim/representation) |
 | Outcome store (app-owned) | MEVD `VectorStoreCollection` + `OutcomeRecord` (vector, option, outcome, evidenceId) |
 | `nearest_outcome` | MEVD search per query, NivaraFrame per-option evidence reduction |
-| Linear choice family (trained head) | `VdmLinearChoiceHead` (AutoDiff Linear, softmax probabilities, optional none/abstention, temperature scaling + threshold) |
+| Linear choice family (trained head) | `VdmLinearChoiceHead` (AutoDiff Linear, softmax probabilities, optional none/abstention, temperature scaling + threshold). Default train is one Adam step per example; `Train(examples, epochs, batchSize)` is a separate mini-batch trajectory. |
 | Decision endpoint contract | `POST /v1/systemone` SystemOne-shaped JSON endpoint (decision-model contract shape) |
 
 ## Nivara APIs demonstrated
