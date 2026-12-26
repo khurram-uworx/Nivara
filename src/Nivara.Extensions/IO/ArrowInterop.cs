@@ -1,6 +1,7 @@
 using Apache.Arrow;
 using Apache.Arrow.Arrays;
 using Apache.Arrow.Types;
+using Nivara.Diagnostics;
 using Nivara.Storage;
 using System.Buffers;
 using System.Runtime.CompilerServices;
@@ -190,7 +191,11 @@ public static class ArrowInterop
 
                     columns.Add((columnName, column));
                 }
-                catch (Exception ex) when (ex is not UnsupportedTypeException)
+                catch (NivaraIOException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
                 {
                     throw new DataCorruptionException($"Failed to convert Arrow column '{columnName}' to Nivara format: {ex.Message}", ex)
                     {
@@ -203,7 +208,7 @@ public static class ArrowInterop
 
             return new NivaraFrame(columns);
         }
-        catch (Exception ex) when (ex is not ArgumentNullException and not UnsupportedTypeException and not DataCorruptionException)
+        catch (Exception ex) when (ex is not ArgumentNullException and not NivaraIOException)
         {
             throw new NivaraIOException($"Failed to convert Arrow Table to NivaraFrame: {ex.Message}", ex)
             {
@@ -293,6 +298,12 @@ public static class ArrowInterop
                 return NivaraSeries.Create(System.Array.Empty<T>());
             }
 
+            if (options.UseZeroCopy)
+            {
+                var imported = (NivaraColumn<T>)ZeroCopyArray<T>(arrowArray, columnName: null, "ArrowInterop.FromArrowArray");
+                return new NivaraSeries<T>(imported);
+            }
+
             // Preserve null positions via a mask. The previous path dropped nulls and
             // produced an all-valid series. Eligible primitives copy the values buffer once.
             var data = new T[arrowArray.Length];
@@ -305,7 +316,7 @@ public static class ArrowInterop
             var column = NivaraColumn<T>.CreateFromSpans(data.AsSpan(), nullMask.AsSpan());
             return new NivaraSeries<T>(column);
         }
-        catch (Exception ex) when (ex is not ArgumentNullException and not UnsupportedTypeException)
+        catch (Exception ex) when (ex is not ArgumentNullException and not NivaraIOException)
         {
             throw new NivaraIOException($"Failed to convert Arrow Array to NivaraSeries<{typeof(T).Name}>: {ex.Message}", ex)
             {
@@ -440,7 +451,19 @@ public static class ArrowInterop
     /// </summary>
     private static IList<IArrowArray> ConvertColumnToArrowArraysTyped<T>(IColumn column, ArrowConversionOptions options, string? columnName)
     {
-        if (column is not NivaraColumn<T> typedColumn || typedColumn.Storage is not ChunkedColumn<T> chunked)
+        if (column is not NivaraColumn<T> typedColumn)
+            return [ConvertColumnToArrowArray(column, options, columnName)];
+
+        if (typedColumn.Storage is ILeasedArrowChunks leasedChunks)
+        {
+            var leasedArrays = new IArrowArray[leasedChunks.ChunkCount];
+            for (int i = 0; i < leasedArrays.Length; i++)
+                leasedArrays[i] = ConvertColumnToArrowArray(leasedChunks.ChunkColumn(i), options, columnName);
+
+            return leasedArrays;
+        }
+
+        if (typedColumn.Storage is not ChunkedColumn<T> chunked)
             return [ConvertColumnToArrowArray(column, options, columnName)];
 
         var arrays = new IArrowArray[chunked.ChunkStorages.Length];
@@ -1060,8 +1083,16 @@ public static class ArrowInterop
 
     private static IArrowArray CreateZeroCopyPrimitive<T>(NivaraColumn<T> column, IArrowType arrowType) where T : unmanaged
     {
+        if (column.Storage is LeasedArrowColumnStorage<T> leased)
+        {
+            var (buffer, offset) = leased.ExportLease();
+            var leasedData = new ArrayData(arrowType, column.Length, 0, offset,
+                new[] { ArrowBuffer.Empty, buffer }, System.Array.Empty<ArrayData>());
+            return ArrowArrayFactory.BuildArray(leasedData);
+        }
+
         if (column.Storage is not ColumnStorage<T> storage)
-            throw new InvalidOperationException("Zero-copy Arrow conversion requires array-backed column storage.");
+            throw new InvalidOperationException("Zero-copy Arrow conversion requires array-backed or leased column storage.");
 
         if (!MemoryMarshal.TryGetArray(storage.Data, out var segment) || segment.Array is null)
             throw new InvalidOperationException("Zero-copy Arrow conversion requires contiguous array-backed storage.");
@@ -1142,28 +1173,28 @@ public static class ArrowInterop
 
         return clrType switch
         {
-            Type t when t == typeof(bool) => ConvertArrowColumnToNivaraColumnTyped<bool>(arrowColumn, options),
-            Type t when t == typeof(int) => ConvertArrowColumnToNivaraColumnTyped<int>(arrowColumn, options),
-            Type t when t == typeof(long) => ConvertArrowColumnToNivaraColumnTyped<long>(arrowColumn, options),
-            Type t when t == typeof(float) => ConvertArrowColumnToNivaraColumnTyped<float>(arrowColumn, options),
-            Type t when t == typeof(double) => ConvertArrowColumnToNivaraColumnTyped<double>(arrowColumn, options),
-            Type t when t == typeof(string) => ConvertArrowColumnToNivaraColumnTyped<string>(arrowColumn, options),
-            Type t when t == typeof(DateTime) => ConvertArrowColumnToNivaraColumnTyped<DateTime>(arrowColumn, options),
-            Type t when t == typeof(byte) => ConvertArrowColumnToNivaraColumnTyped<byte>(arrowColumn, options),
-            Type t when t == typeof(short) => ConvertArrowColumnToNivaraColumnTyped<short>(arrowColumn, options),
-            Type t when t == typeof(uint) => ConvertArrowColumnToNivaraColumnTyped<uint>(arrowColumn, options),
-            Type t when t == typeof(ulong) => ConvertArrowColumnToNivaraColumnTyped<ulong>(arrowColumn, options),
-            Type t when t == typeof(ushort) => ConvertArrowColumnToNivaraColumnTyped<ushort>(arrowColumn, options),
-            Type t when t == typeof(sbyte) => ConvertArrowColumnToNivaraColumnTyped<sbyte>(arrowColumn, options),
-            Type t when t == typeof(Half) => ConvertArrowColumnToNivaraColumnTyped<Half>(arrowColumn, options),
-            Type t when t == typeof(nint) => ConvertArrowColumnToNivaraColumnTyped<nint>(arrowColumn, options),
-            Type t when t == typeof(nuint) => ConvertArrowColumnToNivaraColumnTyped<nuint>(arrowColumn, options),
-            Type t when t == typeof(char) => ConvertArrowColumnToNivaraColumnTyped<char>(arrowColumn, options),
-            Type t when t == typeof(DateOnly) => ConvertArrowColumnToNivaraColumnTyped<DateOnly>(arrowColumn, options),
-            Type t when t == typeof(TimeOnly) => ConvertArrowColumnToNivaraColumnTyped<TimeOnly>(arrowColumn, options),
-            Type t when t == typeof(Guid) => ConvertArrowColumnToNivaraColumnTyped<Guid>(arrowColumn, options),
-            Type t when t == typeof(DateTimeOffset) => ConvertArrowColumnToNivaraColumnTyped<DateTimeOffset>(arrowColumn, options),
-            Type t when t == typeof(TimeSpan) => ConvertArrowColumnToNivaraColumnTyped<TimeSpan>(arrowColumn, options),
+            Type t when t == typeof(bool) => ConvertArrowColumnToNivaraColumnTyped<bool>(arrowColumn, options, columnName),
+            Type t when t == typeof(int) => ConvertArrowColumnToNivaraColumnTyped<int>(arrowColumn, options, columnName),
+            Type t when t == typeof(long) => ConvertArrowColumnToNivaraColumnTyped<long>(arrowColumn, options, columnName),
+            Type t when t == typeof(float) => ConvertArrowColumnToNivaraColumnTyped<float>(arrowColumn, options, columnName),
+            Type t when t == typeof(double) => ConvertArrowColumnToNivaraColumnTyped<double>(arrowColumn, options, columnName),
+            Type t when t == typeof(string) => ConvertArrowColumnToNivaraColumnTyped<string>(arrowColumn, options, columnName),
+            Type t when t == typeof(DateTime) => ConvertArrowColumnToNivaraColumnTyped<DateTime>(arrowColumn, options, columnName),
+            Type t when t == typeof(byte) => ConvertArrowColumnToNivaraColumnTyped<byte>(arrowColumn, options, columnName),
+            Type t when t == typeof(short) => ConvertArrowColumnToNivaraColumnTyped<short>(arrowColumn, options, columnName),
+            Type t when t == typeof(uint) => ConvertArrowColumnToNivaraColumnTyped<uint>(arrowColumn, options, columnName),
+            Type t when t == typeof(ulong) => ConvertArrowColumnToNivaraColumnTyped<ulong>(arrowColumn, options, columnName),
+            Type t when t == typeof(ushort) => ConvertArrowColumnToNivaraColumnTyped<ushort>(arrowColumn, options, columnName),
+            Type t when t == typeof(sbyte) => ConvertArrowColumnToNivaraColumnTyped<sbyte>(arrowColumn, options, columnName),
+            Type t when t == typeof(Half) => ConvertArrowColumnToNivaraColumnTyped<Half>(arrowColumn, options, columnName),
+            Type t when t == typeof(nint) => ConvertArrowColumnToNivaraColumnTyped<nint>(arrowColumn, options, columnName),
+            Type t when t == typeof(nuint) => ConvertArrowColumnToNivaraColumnTyped<nuint>(arrowColumn, options, columnName),
+            Type t when t == typeof(char) => ConvertArrowColumnToNivaraColumnTyped<char>(arrowColumn, options, columnName),
+            Type t when t == typeof(DateOnly) => ConvertArrowColumnToNivaraColumnTyped<DateOnly>(arrowColumn, options, columnName),
+            Type t when t == typeof(TimeOnly) => ConvertArrowColumnToNivaraColumnTyped<TimeOnly>(arrowColumn, options, columnName),
+            Type t when t == typeof(Guid) => ConvertArrowColumnToNivaraColumnTyped<Guid>(arrowColumn, options, columnName),
+            Type t when t == typeof(DateTimeOffset) => ConvertArrowColumnToNivaraColumnTyped<DateTimeOffset>(arrowColumn, options, columnName),
+            Type t when t == typeof(TimeSpan) => ConvertArrowColumnToNivaraColumnTyped<TimeSpan>(arrowColumn, options, columnName),
             _ => throw new UnsupportedTypeException(clrType)
         };
     }
@@ -1186,7 +1217,7 @@ public static class ArrowInterop
     /// <summary>
     /// Converts a typed Arrow column to a Nivara column
     /// </summary>
-    private static IColumn ConvertArrowColumnToNivaraColumnTyped<T>(Column arrowColumn, ArrowConversionOptions options)
+    private static IColumn ConvertArrowColumnToNivaraColumnTyped<T>(Column arrowColumn, ArrowConversionOptions options, string? columnName = null)
     {
         int totalLength = (int)arrowColumn.Length;
 
@@ -1199,10 +1230,212 @@ public static class ArrowInterop
         if (chunkCount == 0)
             return NivaraColumn.Create(System.Array.Empty<T>());
 
+        if (options.UseZeroCopy)
+            return ZeroCopyColumn<T>(chunkedArray, chunkCount, options, columnName, "ArrowInterop.FromArrowTable");
+
         if (options.PreserveChunkStructure && chunkCount > 1)
             return ImportPreservingChunks<T>(chunkedArray, chunkCount, options);
 
         return ImportFlat<T>(chunkedArray, chunkCount, totalLength, options);
+    }
+
+    private static IColumn ZeroCopyArray<T>(IArrowArray array, string? columnName, string operationContext)
+    {
+        if (typeof(T) == typeof(byte)) return ZeroCopyOne<byte>(array, columnName, operationContext);
+        if (typeof(T) == typeof(sbyte)) return ZeroCopyOne<sbyte>(array, columnName, operationContext);
+        if (typeof(T) == typeof(short)) return ZeroCopyOne<short>(array, columnName, operationContext);
+        if (typeof(T) == typeof(ushort)) return ZeroCopyOne<ushort>(array, columnName, operationContext);
+        if (typeof(T) == typeof(int)) return ZeroCopyOne<int>(array, columnName, operationContext);
+        if (typeof(T) == typeof(uint)) return ZeroCopyOne<uint>(array, columnName, operationContext);
+        if (typeof(T) == typeof(long)) return ZeroCopyOne<long>(array, columnName, operationContext);
+        if (typeof(T) == typeof(ulong)) return ZeroCopyOne<ulong>(array, columnName, operationContext);
+        if (typeof(T) == typeof(float)) return ZeroCopyOne<float>(array, columnName, operationContext);
+        if (typeof(T) == typeof(double)) return ZeroCopyOne<double>(array, columnName, operationContext);
+        if (typeof(T) == typeof(Half)) return ZeroCopyOne<Half>(array, columnName, operationContext);
+
+        throw ZeroCopyIneligible<T>(columnName);
+    }
+
+    private static IColumn ZeroCopyOne<T>(IArrowArray array, string? columnName, string operationContext)
+        where T : unmanaged
+    {
+        var (lease, copied) = RetainValues<T>(array, ZeroCopyLabel(columnName), operationContext);
+        RecordImport<T>(operationContext, lease.Length, 1, copied);
+        return new NivaraColumn<T>(lease);
+    }
+
+    private static IColumn ZeroCopyColumn<T>(ChunkedArray chunked, int chunkCount, ArrowConversionOptions options, string? columnName, string operationContext)
+    {
+        if (typeof(T) == typeof(byte)) return ZeroCopyChunks<byte>(chunked, chunkCount, options, columnName, operationContext);
+        if (typeof(T) == typeof(sbyte)) return ZeroCopyChunks<sbyte>(chunked, chunkCount, options, columnName, operationContext);
+        if (typeof(T) == typeof(short)) return ZeroCopyChunks<short>(chunked, chunkCount, options, columnName, operationContext);
+        if (typeof(T) == typeof(ushort)) return ZeroCopyChunks<ushort>(chunked, chunkCount, options, columnName, operationContext);
+        if (typeof(T) == typeof(int)) return ZeroCopyChunks<int>(chunked, chunkCount, options, columnName, operationContext);
+        if (typeof(T) == typeof(uint)) return ZeroCopyChunks<uint>(chunked, chunkCount, options, columnName, operationContext);
+        if (typeof(T) == typeof(long)) return ZeroCopyChunks<long>(chunked, chunkCount, options, columnName, operationContext);
+        if (typeof(T) == typeof(ulong)) return ZeroCopyChunks<ulong>(chunked, chunkCount, options, columnName, operationContext);
+        if (typeof(T) == typeof(float)) return ZeroCopyChunks<float>(chunked, chunkCount, options, columnName, operationContext);
+        if (typeof(T) == typeof(double)) return ZeroCopyChunks<double>(chunked, chunkCount, options, columnName, operationContext);
+        if (typeof(T) == typeof(Half)) return ZeroCopyChunks<Half>(chunked, chunkCount, options, columnName, operationContext);
+
+        throw ZeroCopyIneligible<T>(columnName);
+    }
+
+    private static IColumn ZeroCopyChunks<T>(ChunkedArray chunked, int chunkCount, ArrowConversionOptions options, string? columnName, string operationContext)
+        where T : unmanaged
+    {
+        var label = ZeroCopyLabel(columnName);
+        int nonEmpty = 0;
+        for (int i = 0; i < chunkCount; i++)
+        {
+            if (chunked.ArrowArray(i).Length > 0)
+                nonEmpty++;
+        }
+
+        if (nonEmpty > 1 && !options.PreserveChunkStructure)
+        {
+            throw new UnsupportedTypeException(typeof(T),
+                $"{label} has {nonEmpty} chunks. Zero-copy import does not flatten. Set {nameof(ArrowConversionOptions.PreserveChunkStructure)} to alias each chunk.");
+        }
+
+        var leases = new List<LeasedArrowColumnStorage<T>>(nonEmpty);
+        bool anyCopied = false;
+        try
+        {
+            for (int i = 0; i < chunkCount; i++)
+            {
+                var chunk = chunked.ArrowArray(i);
+                if (chunk.Length == 0)
+                    continue;
+
+                var (lease, copied) = RetainValues<T>(chunk, label, operationContext);
+                anyCopied |= copied;
+                leases.Add(lease);
+            }
+        }
+        catch
+        {
+            for (int i = 0; i < leases.Count; i++)
+                leases[i].Dispose();
+            throw;
+        }
+
+        var storage = LeasedArrowChunkStorage<T>.Collapse(leases);
+        if (leases.Count > 0)
+            RecordImport<T>(operationContext, storage.Length, leases.Count, anyCopied);
+
+        return new NivaraColumn<T>(storage);
+    }
+
+    private static (LeasedArrowColumnStorage<T> Storage, bool Copied) RetainValues<T>(IArrowArray array, string label, string operationContext)
+        where T : unmanaged
+    {
+        if (!BitConverter.IsLittleEndian)
+            throw new UnsupportedTypeException(typeof(T), $"{label} cannot be aliased on a big-endian host.");
+
+        if (array.Data is not { } data || !IsRawPrimitiveType<T>(data.DataType))
+        {
+            throw new UnsupportedTypeException(typeof(T),
+                $"{label} has element type '{typeof(T).Name}', which has no zero-copy import layout. Set {nameof(ArrowConversionOptions.UseZeroCopy)} = false to copy.");
+        }
+
+        if (data.Children is { Length: > 0 } || data.Dictionary is not null)
+        {
+            throw new UnsupportedTypeException(typeof(T),
+                $"{label} is nested or dictionary-encoded, which has no zero-copy import layout. Set {nameof(ArrowConversionOptions.UseZeroCopy)} = false to copy.");
+        }
+
+        if (data.Buffers.Length < 2)
+            throw new UnsupportedTypeException(typeof(T), $"{label} has no values buffer to alias.");
+
+        if (array.NullCount > 0 || ValidityContainsNull<T>(array, label))
+        {
+            throw new UnsupportedTypeException(typeof(T),
+                $"{label} is null-bearing. Arrow leaves values at null positions undefined.");
+        }
+
+        int size = Unsafe.SizeOf<T>();
+        long byteStart = (long)data.Offset * size;
+        long byteCount = (long)array.Length * size;
+        var values = data.Buffers[1];
+        if (byteStart < 0 || byteCount < 0 || byteStart > values.Length || byteCount > values.Length - byteStart)
+        {
+            throw new UnsupportedTypeException(typeof(T),
+                $"{label} values buffer does not hold the slice.");
+        }
+
+        var window = values.Span.Slice((int)byteStart, (int)byteCount);
+        if (!IsElementAligned(window, size))
+            throw new UnsupportedTypeException(typeof(T), $"{label} values buffer is not element-aligned.");
+
+        bool exact = values.Length == byteStart + byteCount;
+        try
+        {
+            if (exact && LeasedArrowColumnStorage<T>.TryRetain(values, (int)(byteStart / size), array.Length, out var leased) && leased is not null)
+                return (leased, false);
+
+            if (exact && MemoryMarshal.TryGetArray(values.Memory, out _))
+            {
+                throw new UnsupportedTypeException(typeof(T),
+                    $"{label} values buffer does not hold exactly the slice.");
+            }
+
+            if (!exact && MemoryMarshal.TryGetArray(values.Memory, out _))
+            {
+                throw new UnsupportedTypeException(typeof(T),
+                    $"{label} values buffer does not hold exactly the slice.");
+            }
+
+            return (LeasedArrowColumnStorage<T>.OwnCopy(window, array.Length), true);
+        }
+        catch (Exception ex) when (ex is not UnsupportedTypeException and not NivaraIOException)
+        {
+            throw new NivaraIOException(
+                $"Failed to retain the Arrow values buffer for {label}: {ex.Message}",
+                null,
+                operationContext,
+                ex);
+        }
+    }
+
+    private static bool ValidityContainsNull<T>(IArrowArray array, string label)
+    {
+        var validity = array.Data.Buffers.Length > 0
+            ? array.Data.Buffers[0].Span
+            : ReadOnlySpan<byte>.Empty;
+        try
+        {
+            return ArrowValidityMask.ContainsNull(validity, (int)array.Offset, array.Length);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new UnsupportedTypeException(typeof(T),
+                $"{label} has a validity bitmap that does not cover the slice. {ex.Message}");
+        }
+    }
+
+    private static UnsupportedTypeException ZeroCopyIneligible<T>(string? columnName)
+    {
+        var label = ZeroCopyLabel(columnName);
+        return new UnsupportedTypeException(typeof(T),
+            $"{label} has element type '{typeof(T).Name}', which has no zero-copy import layout. Set {nameof(ArrowConversionOptions.UseZeroCopy)} = false to copy.");
+    }
+
+    private static string ZeroCopyLabel(string? columnName) =>
+        columnName is null ? "the source column" : $"column '{columnName}'";
+
+    private static void RecordImport<T>(string operationContext, int length, int retainedChunks, bool copied)
+    {
+        var decision = copied ? "copied" : "alias";
+        DiagnosticsTracker.RecordOperation(new OperationDiagnostics(
+            operationContext,
+            KernelType.Scalar,
+            length,
+            typeof(T),
+            hadNulls: false,
+            allocatedBytes: 0,
+            elapsed: TimeSpan.Zero,
+            notes: $"{decision}; chunks={retainedChunks}; null-free"));
     }
 
     /// <summary>

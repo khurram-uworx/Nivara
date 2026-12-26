@@ -779,7 +779,7 @@ Core SafeTensors format I/O lives in `Nivara.IO` (`SafeTensorsReader` / `SafeTen
 
 ### Arrow boundary (ADR-007)
 
-- Opt-in zero-copy export via `ArrowConversionOptions.UseZeroCopy` aliases flat primitive column buffers; null-bearing columns rebuild the validity bitmap. Import and Parquet still copy. Buffer-level `ArrowValidityMask` helper exists and is unit-tested but is not yet wired into `ArrowInterop`.
+- Opt-in zero-copy via `ArrowConversionOptions.UseZeroCopy`. Export aliases flat primitive column buffers; null-bearing columns rebuild the validity bitmap. Import aliases a null-free flat primitive values buffer or throws. A native IPC buffer that `ArrowBuffer.Retain` cannot keep alive is copied into an owned buffer and recorded as `copied`, not `alias`. Parquet still copies. Buffer-level `ArrowValidityMask` helper exists and is unit-tested; import uses it to reject a null-bearing bitmap rather than alias it.
 
 ### Modular Design
 

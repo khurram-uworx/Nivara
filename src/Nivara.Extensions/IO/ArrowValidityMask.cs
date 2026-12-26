@@ -239,6 +239,42 @@ internal static class ArrowValidityMask
     }
 
     /// <summary>
+    /// Returns true when any slot in the slice is null. An empty bitmap means every slot is valid.
+    /// Uses the same offset rules as <see cref="ToNullMask(ReadOnlySpan{byte}, int, Span{bool})"/>.
+    /// </summary>
+    internal static bool ContainsNull(ReadOnlySpan<byte> validityBitmap, int offset, int length)
+    {
+        if (length == 0 || validityBitmap.IsEmpty)
+            return false;
+
+        if (offset < 0)
+            throw new ArgumentOutOfRangeException(nameof(offset));
+
+        int requiredWithOffset = GetBitmapLength(offset + length);
+        int requiredZeroBased = GetBitmapLength(length);
+        int baseOffset;
+        if (validityBitmap.Length >= requiredWithOffset)
+            baseOffset = offset;
+        else if (validityBitmap.Length >= requiredZeroBased)
+            baseOffset = 0;
+        else
+        {
+            throw new ArgumentException(
+                $"Validity bitmap must hold at least {requiredZeroBased} bytes for {length} slots, but was {validityBitmap.Length}.",
+                nameof(validityBitmap));
+        }
+
+        for (int i = 0; i < length; i++)
+        {
+            int bit = baseOffset + i;
+            if ((validityBitmap[bit >> 3] & (1 << (bit & 7))) == 0)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Unpacks an Arrow validity bitmap into a new null mask starting at <paramref name="offset"/>.
     /// </summary>
     internal static bool[] ToNullMask(ReadOnlySpan<byte> validityBitmap, int offset, int length)
