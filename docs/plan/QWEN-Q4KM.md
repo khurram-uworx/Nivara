@@ -253,14 +253,36 @@ Status legend: `todo` | `in-progress` | `blocked` | `done` | `dropped`
 | Follow-up — GGUF decode QKV norm+proj optimization | #1879 | done | khurram/1879 | merged PR #1880; subgroup Q5_0/Q8_0 QKV rope + mixed QK+V dispatch reduction |
 | Follow-up - GGUF decode MLP phase optimization | #1881 | done | khurram/1881 | gate/up vs down MLP profile split + locked-artifact evidence (PR #1883) |
 | Follow-up - GGUF MLP gate/up memory-traffic evaluation | #1884 | done | khurram/1884 | Q5_0 lane-constant hoist; parity green; 3-run A/B neutral (Gate+up/Down 1.921 vs 1.923 baseline), no selective win (PR #1885) |
-| Follow-up - stronger Q5_0 gate/up dequant/layout evaluation | #1886 | in-progress | khurram/1886 | cooperative subgroup broadcast/shuffle evaluated; not viable on this OpenCL runtime (parity divergence) — reverted; locked-shape parity case added |
-| Follow-up - validate Q5_0 subgroup broadcast/shuffle or predecode layout | #1889 | in-progress | khurram/1889 | probe passed on locked Intel iGPU (sgSize=16, intel-only); primitives valid; cooperative decode retry still pending (sgSize-generic) |
+| Follow-up - stronger Q5_0 gate/up dequant/layout evaluation | #1886 | done | khurram/1886 | cooperative attempt reverted (parity divergence); locked-shape case kept; issue closed |
+| Follow-up - validate Q5_0 subgroup broadcast/shuffle or predecode layout | #1889 | done | khurram/1889 | probe passed on locked Intel iGPU (sgSize=16, intel-only); issue closed |
+| Follow-up - sgSize-generic Q5_0 gate/up header decode | #1892 | done | khurram/1892 | parity green; header share kept (Gate+up/Down 1.955 to 1.204). Do not retry the Q4_K/Q6_K K stride (Down 9.852/8.982/5.888 to 11.832/12.361/8.435 ms/token). No Ollama claim |
 
 ## Handoff
 
 Update this section before ending a session or handing off an issue.
 
-### Latest handoff (2026-12-14, khurram/1889 - #1889 Q5_0 subgroup broadcast/shuffle semantics probe)
+### Latest handoff (2026-12-26, khurram/1892 - #1892 sgSize-generic Q5_0 gate/up header decode)
+
+- **Done:** Retried the cooperative header decode in `rms_norm_gemv_swiglu_q5_0_subgroup`. Subgroup lane 0 loads `d` and `qh` and shares them with `sub_group_broadcast` (KHR) or `intel_sub_group_shuffle` (intel-only). K walks `elem = sgLocal; elem < 32; elem += sgSize`. Q5_0/Q8_0 GEMV, rope, and GEMV-add kernels use the same stride and pass `elem` as the block lane. Q4_K/Q6_K keep the `sgLocal` index: a first A/B with that stride made Down slower in every interleaved pair, so it was reverted before the keep decision. Header sharing was not copied. Rope column ownership is unchanged. Dispatch shape unchanged. No public API change. No non-GGUF path change. #2088 is addressed for the Q5_0/Q8_0 kernels listed there. No new issue.
+- **Measured (2026-12-26, locked artifact, Release, sequential interleaved A/B, human-approved agent run):** blob `sha256-c5396e06af294bd101b30dce59131a76d2b773e76950acc870eda801d3ab0515`, Intel Graphics OpenCL 32.0.101.8991. Before binary is the pre-change kernel. After binary is the kept candidate (header share + Q5_0/Q8_0 stride; Q4_K/Q6_K left on the old sgLocal index). Logs: `release/vCurrent/qwen-bench/ab2/`. Dispatches unchanged on every profile: 945 (135.00/token), MLP 48.00 (24 gate+up + 24 down).
+  - Profile pairs, ms/token, Gate+up / Down / MLP / Attention, wall tok/s: (15.356/7.854/23.210/3.187, 13.52) vs (9.819/8.238/18.057/3.303, 13.75); (11.102/5.882/16.984/2.400, 16.77) vs (8.918/7.406/16.324/3.001, 16.92); (15.281/7.584/22.865/3.044, 13.69) vs (7.284/5.443/12.728/2.193, 20.12).
+  - Gate+up/Down: before 1.955, 1.888, 2.015 (median 1.955); after 1.192, 1.204, 1.338 (median 1.204). MLP/Attention median 7.28 to 5.47. Gate improved in every pair, including the pair where Attention and Down both rose.
+  - Benchmark tok/s, 7 tokens, interleaved: before 16.33, 14.16, 16.67 (median 16.33, 61.2 ms/token); after 16.03, 14.68, 20.08 (median 16.03, 62.4 ms/token). Wall median is flat. The keep signal is the phase ratio, not wall tok/s. After benches are `gguf_silk_bench_1.txt` through `gguf_silk_bench_3.txt`. The pre-existing `gguf_silk_profile.txt` is the #1889 sanity capture and was not overwritten.
+- **Readout:** Selective gate+up and MLP improvement against an unchanged phase, dispatches unchanged. Header share stays. No "better than Ollama" claim.
+- **Tests (2026-12-26, local, Release):** subgroup + rope filter after the Q4_K/Q6_K revert => Passed 17, Failed 0, Skipped 0. Earlier full targeted filter before that revert => Passed 63, Failed 0. Docs filter => Passed 67. DocsCoveragePins unchanged.
+- **Do not retry the Q4_K/Q6_K K stride.** `gemm_gemv_add_q4_k_subgroup` and `gemm_gemv_add_q6_k_subgroup` stay on `k = (blk << 5) + sgLocal`. Do not wrap those loops in `elem = sgLocal; elem < 32; elem += sgSize`. Measured 2026-12-26 on the locked iGPU (OpenCL 32.0.101.8991), interleaved against the old index. Down got worse in every pair. This is a negative result, not an open experiment. Logs: `release/vCurrent/qwen-bench/baseline/gguf_silk_profile_1.txt` through `_3.txt` (before) and `release/vCurrent/qwen-bench/gguf_silk_profile_1.txt` through `_3.txt` (with the stride).
+
+  | Pair | Down before (ms/token) | Down after (ms/token) | Change | Gate+up before | Gate+up after |
+  |---:|---:|---:|---:|---:|---:|
+  | 1 | 9.852 | 11.832 | +20% | 17.555 | 10.478 |
+  | 2 | 8.982 | 12.361 | +38% | 17.386 | 10.893 |
+  | 3 | 5.888 | 8.435 | +43% | 10.781 | 7.496 |
+
+  Dispatches stayed 945 (135.00/token) and MLP 48.00 (24 + 24). The Gate+up drop in that same A/B is not a reason to retry: those after runs also had the header share, and Down still lost. Leave the two down kernels on `sgLocal`.
+- **Open risks/blockers:** Wall tok/s did not move. Q4_K/Q6_K still assume `sgSize == 32` for the K index; the stride that would fix that is the negative result above, so it stays out. Rope column mapping still duplicates a 16-lane write. No Ollama claim.
+- **Next recommended step:** None for this kernel. Do not copy the header broadcast to other kernels without a new measured A/B. Do not retry the Q4_K/Q6_K stride.
+
+### Previous handoff (2026-12-14, khurram/1889 - #1889 Q5_0 subgroup broadcast/shuffle semantics probe)
 
 - **Done:** Added a minimal OpenCL subgroup semantics probe for the #1886/#1889 cooperative Q5_0 gate/up question (`SilkKernels.SubgroupBroadcastShuffleProbe` / `subgroup_broadcast_shuffle_probe`, `SILK_SUBGROUPS`, registered in `SubgroupKernelNames`; launcher `SilkLauncher.SubgroupBroadcastShuffleProbe`; GPU test `SilkSubgroupBroadcastShuffleProbeTests`). The probe simulates the reverted pattern: only subgroup-lane-0 holds a representative Q5_0 block header (`d` float, `qh` uint) while other lanes start with poison values, then every lane records broadcast and (when `SILK_SUBGROUP_INTEL`) `intel_sub_group_shuffle` results for local-size-32 workgroup shape.
 - **Probe result (locked benchmark machine, 2026-12-14):** PASS on `Intel(R) Graphics | OpenCL driver 32.0.101.8991 | Intel(R) Corporation` (same locked machine/artifact used by prior Qwen profiles). Observed `subgroupSize=16`, `intel=True`, `khr=False`. `intel_sub_group_shuffle(float/uint, 0)` correctly shared lane-0 header within 16-lane subgroups for all 32 work-items. `sub_group_broadcast` is not available on this intel-only-subgroups driver; the intel-only fallback uses `intel_sub_group_shuffle` (also validated). This means primitive semantics are OK on the locked driver.
