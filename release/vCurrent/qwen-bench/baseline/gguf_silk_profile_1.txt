@@ -1,0 +1,29 @@
+=== Nivara HuggingFace Inference ===
+
+=== Qwen2.5 GGUF: KV-cache decode profile -- Silk ===
+FlashDecode: Off (kvChunk=256)
+Device: Intel(R) Graphics | OpenCL driver 32.0.101.8991 | Intel(R) Corporation  Model build: 7324 ms
+Note: GGUF decode uses native quantized GEMV kernels; prefill uses native quantized GEMM kernels for supported types (Q4_K/Q5_0/Q6_K/Q8_0). Dequantized F32 projection copies are retained as bounded fallback for unsupported types.
+Generated 7 tokens in 0.56s (12.43 tok/s)
+Assistant: The capital of France is Paris.
+
+Decode profile (cached decode tokens only, per-phase Finish sync):
+  Throughput: 20.61 tok/s (48.53 ms/token, profiled)
+  Tokens: 7
+  Kernel dispatches: 945 (135.00/token)
+  Queue copies: 336
+  Total profiled: 339.68 ms
+  Embed                    3.54 ms     0.505 ms/token
+  QKV norm+proj           36.26 ms     5.179 ms/token
+  Rotary                   0.19 ms     0.027 ms/token
+  Cache copy               6.37 ms     0.910 ms/token
+  Attention+O proj        45.24 ms     6.463 ms/token
+    Attention             27.31 ms     3.902 ms/token
+    O proj                17.92 ms     2.561 ms/token
+  MLP                    191.84 ms    27.406 ms/token
+    Gate+up (SwiGLU)     122.88 ms    17.555 ms/token
+    Down proj             68.96 ms     9.852 ms/token
+  Final norm+LM head      54.32 ms     7.760 ms/token
+  Argmax                   1.93 ms     0.276 ms/token
+  QKV dispatches/token: kernels=36.00 (fused-rope layers/token=24.00, fallback layers/token=0.00, rotary dispatches/token=0.00; Q+K+V GEMV work is inside fused/fallback kernel dispatches; Q/K RoPE is fused in fused path, separate in fallback)
+  MLP dispatches/token: kernels=48.00 (gate+up dispatches/token=24.00, down dispatches/token=24.00; gate+up is fused RMSNorm+GEMV+SwiGLU, down is GEMV+residual add)
