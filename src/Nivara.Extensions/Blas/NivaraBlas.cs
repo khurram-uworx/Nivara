@@ -94,14 +94,17 @@ public static class NivaraBlas
 
     /// <summary>
     /// Unregisters any host-span provider, reverting to the managed path, and restores the
-    /// OpenBLAS thread count that was in effect before registration. Does not dispose a
-    /// <see cref="ClBlastDeviceBlas" /> the caller still holds.
+    /// OpenBLAS thread count that was in effect before registration. Also resets
+    /// <see cref="BlasDispatch" /> so the next pass does not inherit this registration's
+    /// counts. Does not dispose a <see cref="ClBlastDeviceBlas" /> the caller still holds.
+    /// Read <see cref="BlasDispatch.Snapshot" /> before calling this if the counts are needed.
     /// </summary>
     public static void UseManaged()
     {
         lock (Gate)
         {
             ProviderRegistry.Current = null;
+            BlasDispatch.Reset();
             if (previousOpenBlasThreads is int threads)
             {
                 try { OpenBlasInterop.SetNumThreads(threads); }

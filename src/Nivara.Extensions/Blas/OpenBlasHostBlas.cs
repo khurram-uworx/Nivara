@@ -50,6 +50,7 @@ public sealed class OpenBlasHostBlas : IDisposable
         RequireLength(c.Length, (long)m * n, nameof(c));
         // Provider order is (m, k, n). This surface matches the CLBlast short call (m, n, k).
         gemm.MatMul(a, b, c, m, k, n, bTransposed);
+        BlasDispatch.NoteGemm(m, n, k);
     }
 
     /// <summary>
@@ -67,6 +68,7 @@ public sealed class OpenBlasHostBlas : IDisposable
         RequireLength(b.Length, (long)k * n, nameof(b));
         RequireLength(c.Length, (long)m * n, nameof(c));
         gemm.MatMul(a, b, c, m, k, n, bTransposed);
+        BlasDispatch.NoteGemm(m, n, k);
     }
 
     /// <summary>
@@ -86,6 +88,7 @@ public sealed class OpenBlasHostBlas : IDisposable
         RequireLength(y.Length, outputs, nameof(y));
         // Provider order is (x, a, y). This surface matches the CLBlast short call (a, x, y).
         gemv.Gemv(x, a, y, outputs, inputs);
+        BlasDispatch.NoteGemv(outputs, inputs);
     }
 
     /// <summary>
@@ -104,6 +107,7 @@ public sealed class OpenBlasHostBlas : IDisposable
         RequireLength(x.Length, inputs, nameof(x));
         RequireLength(y.Length, outputs, nameof(y));
         gemv.Gemv(x, a, y, outputs, inputs);
+        BlasDispatch.NoteGemv(outputs, inputs);
     }
 
     /// <summary>
