@@ -38,6 +38,7 @@ public class DocReferenceTests
                     "docs/also/Gone.md",
                     "MISSING-ROOT-DOC.md",
                     "BLAS.md",
+                    "../adr/001-autodiff-nonnullable-domain.md",
                 }));
 
             Assert.That(faults.Select(f => f.Reference), Does.Not.Contain("tests/Nivara.GpuProbe/ILGPU.md"),

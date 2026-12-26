@@ -482,7 +482,7 @@ Reverse-mode is the default and is used by all training infrastructure (`Trainin
 
 ## Null Handling
 
-Per [ADR-001](../adr/001-autodiff-nonnullable-domain.md), AutoDiff is a **non-nullable domain**. The null boundary is enforced at domain entry points (`NivaraColumn<T>` → `ReverseGradTensor<T>` conversion): all AutoDiff ops assume non-null data, and `Debug.Assert` guards on the `ReverseGradTensor<T>` constructors and `ComputationGraph.AddNode()` enforce the boundary.
+Per [ADR-001](adr/001-autodiff-nonnullable-domain.md), AutoDiff is a **non-nullable domain**. The null boundary is enforced at domain entry points (`NivaraColumn<T>` → `ReverseGradTensor<T>` conversion): all AutoDiff ops assume non-null data, and `Debug.Assert` guards on the `ReverseGradTensor<T>` constructors and `ComputationGraph.AddNode()` enforce the boundary.
 
 Null-mask branches have been removed from all hot paths — `AccumulateGradient`, `BroadcastGradient`, KL/sample ops, `SGD`, `Adam`, and `AdamW` — so gradient accumulation and optimizer updates run as single-path `TensorPrimitives` kernels with no null-merge logic. The `MergeNullMasks` helper and per-position null semantics documented in earlier releases no longer exist.
 

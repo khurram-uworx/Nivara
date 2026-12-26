@@ -61,6 +61,12 @@ static partial class DocReferenceExtractor
         ("docs/plan/ARROW-ROADMAP.md", "docs/IDEA.md"),
         ("docs/plan/POLARS-REVIEW.md", "docs/IDEA.md"),
         ("docs/plan/POLARS-ROADMAP.md", "docs/IDEA.md"),
+        ("docs/SILK-PARITY.md", "release/vCurrent/bert-inference.md"),
+        ("docs/SILK-PARITY.md", "release/vCurrent/modernbert-inference.md"),
+        ("docs/SILK-PARITY.md", "release/vCurrent/laya-inference.md"),
+        ("docs/SILK-PARITY-EVIDENCE.md", "release/vCurrent/bert-inference.md"),
+        ("docs/SILK-PARITY-EVIDENCE.md", "release/vCurrent/modernbert-inference.md"),
+        ("docs/SILK-PARITY-EVIDENCE.md", "release/vCurrent/laya-inference.md"),
     ];
 
     /// <summary>Every unresolvable reference in one document, both reference forms.</summary>
@@ -217,7 +223,7 @@ static partial class DocReferenceExtractor
     static bool Resolves(string documentPath, string target, bool linkLocal)
     {
         if (target.Contains('/'))
-            return File.Exists(Absolute(target));
+            return ResolvesPath(documentPath, target);
 
         var dir = Path.GetDirectoryName(documentPath)?.Replace('\\', '/');
         var sibling = string.IsNullOrEmpty(dir) ? target : $"{dir}/{target}";
@@ -240,6 +246,37 @@ static partial class DocReferenceExtractor
             return File.Exists(Absolute(matches[0]));
 
         return false;
+    }
+
+    static bool ResolvesPath(string documentPath, string target)
+    {
+        if (target.Contains("vX.Y.Z", StringComparison.Ordinal))
+            return true;
+
+        if (target.StartsWith("../", StringComparison.Ordinal) || target.StartsWith("./", StringComparison.Ordinal))
+            return ExistsRelative(documentPath, target);
+
+        if (target.StartsWith("adr/", StringComparison.Ordinal) || target.StartsWith("plan/", StringComparison.Ordinal))
+            return ExistsRelative(documentPath, target) || File.Exists(Absolute("docs/" + target));
+
+        if (target.StartsWith("release/", StringComparison.Ordinal))
+            return File.Exists(Absolute(target));
+
+        return File.Exists(Absolute(target));
+    }
+
+    static bool ExistsRelative(string documentPath, string target)
+    {
+        var baseDir = Path.GetDirectoryName(Absolute(documentPath));
+        if (string.IsNullOrEmpty(baseDir))
+            return false;
+
+        var candidate = Path.GetFullPath(Path.Combine(baseDir, target.Replace('/', Path.DirectorySeparatorChar)));
+        var root = Path.GetFullPath(DocSnippetExtractor.RepoRoot);
+        if (!candidate.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        return File.Exists(candidate);
     }
 
     static void Collect(string directory, bool recursive, List<string> files, Func<string, bool> includeFile)
@@ -304,6 +341,9 @@ static partial class DocReferenceExtractor
             foreach (Match match in DocumentPattern().Matches(lines[i]))
             {
                 var target = match.Groups["doc"].Value;
+                if (target.Contains("vX.Y.Z", StringComparison.Ordinal))
+                    continue;
+
                 var linkLocal = !target.Contains('/')
                     && match.Index >= 2
                     && lines[i][match.Index - 2] == ']'
@@ -320,12 +360,12 @@ static partial class DocReferenceExtractor
 
     /// <summary>
     /// A markdown-document reference. Matches a <c>docs/</c>, <c>tests/</c>, <c>samples/</c>, or
-    /// <c>src/</c> path (one or more segments ending in <c>.md</c>), or a markdown document name
-    /// used as a link target or backticked path. A bare link target resolves only as a sibling.
-    /// A bare backtick still resolves as a sibling, then repo root, then <c>docs/</c>, then by
-    /// unique basename. An optional <c>../</c> prefix is consumed by the lookbehind boundary, so
-    /// <c>../../docs/x.md</c> and <c>../tests/x.md</c> resolve against the repository root.
+    /// <c>src/</c> path, an <c>adr/</c>, <c>plan/</c>, or <c>release/</c> path used as a link or
+    /// backtick, or a bare markdown name. A bare link target resolves only as a sibling. A
+    /// <c>../</c> link resolves only relative to the containing document. <c>vX.Y.Z</c> is a
+    /// template token and is not a reference. An optional <c>../</c> prefix is consumed by the
+    /// lookbehind for <c>docs/</c> and <c>tests/</c>, so those still resolve from the repo root.
     /// </summary>
-    [GeneratedRegex(@"(?<![A-Za-z0-9_])(?<doc>(?:(?:docs|tests|samples|src)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.md|(?:(?<=\]\()|(?<=`))[A-Za-z0-9_.-]+\.md))")]
+    [GeneratedRegex(@"(?<![A-Za-z0-9_])(?<doc>(?:(?:docs|tests|samples|src)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.md|(?:(?<=\]\()|(?<=`))(?:(?:\.\./)*(?:adr|plan|release)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.md|[A-Za-z0-9_.-]+\.md)))")]
     private static partial Regex DocumentPattern();
 }
