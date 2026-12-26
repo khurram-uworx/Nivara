@@ -1,3 +1,4 @@
+using Nivara.Helpers;
 using Parquet.Schema;
 
 namespace Nivara.IO;
@@ -687,7 +688,7 @@ public static class NivaraParquetWriter
     }
 
     /// <summary>
-    /// Concatenates multiple NivaraFrames into a single frame
+    /// Concatenates multiple NivaraFrames into a single frame, preserving each frame's column storage as a chunk.
     /// </summary>
     internal static NivaraFrame ConcatenateFrames(List<NivaraFrame> frames)
     {
@@ -700,151 +701,16 @@ public static class NivaraParquetWriter
         var firstFrame = frames[0];
         var concatenatedColumns = new List<(string Name, IColumn Column)>();
 
-        // Concatenate each column
         for (int columnIndex = 0; columnIndex < firstFrame.ColumnCount; columnIndex++)
         {
             var columnName = firstFrame.ColumnNames[columnIndex];
-            var columnType = firstFrame.Schema.GetColumnType(columnName);
+            var parts = new List<IColumn>(frames.Count);
+            foreach (var frame in frames)
+                parts.Add(frame.GetColumn(columnName));
 
-            var concatenatedColumn = ConcatenateColumn(frames, columnName, columnType);
-            concatenatedColumns.Add((columnName, concatenatedColumn));
+            concatenatedColumns.Add((columnName, ColumnFilterHelper.ConcatenatePreservingChunks(parts)));
         }
 
         return new NivaraFrame(concatenatedColumns);
-    }
-
-    /// <summary>
-    /// Concatenates a specific column from multiple frames
-    /// </summary>
-    private static IColumn ConcatenateColumn(List<NivaraFrame> frames, string columnName, Type columnType)
-    {
-        // Handle nullable types by extracting the underlying type
-        var actualType = Nullable.GetUnderlyingType(columnType) ?? columnType;
-
-        return actualType switch
-        {
-            Type t when t == typeof(bool) => ConcatenateColumnTyped<bool>(frames, columnName),
-            Type t when t == typeof(int) => ConcatenateColumnTyped<int>(frames, columnName),
-            Type t when t == typeof(long) => ConcatenateColumnTyped<long>(frames, columnName),
-            Type t when t == typeof(float) => ConcatenateColumnTyped<float>(frames, columnName),
-            Type t when t == typeof(double) => ConcatenateColumnTyped<double>(frames, columnName),
-            Type t when t == typeof(DateTime) => ConcatenateColumnTyped<DateTime>(frames, columnName),
-            Type t when t == typeof(byte) => ConcatenateColumnTyped<byte>(frames, columnName),
-            Type t when t == typeof(short) => ConcatenateColumnTyped<short>(frames, columnName),
-            Type t when t == typeof(uint) => ConcatenateColumnTyped<uint>(frames, columnName),
-            Type t when t == typeof(ulong) => ConcatenateColumnTyped<ulong>(frames, columnName),
-            Type t when t == typeof(ushort) => ConcatenateColumnTyped<ushort>(frames, columnName),
-            Type t when t == typeof(sbyte) => ConcatenateColumnTyped<sbyte>(frames, columnName),
-            Type t when t == typeof(decimal) => ConcatenateColumnTyped<decimal>(frames, columnName),
-            Type t when t == typeof(DateOnly) => ConcatenateColumnTyped<DateOnly>(frames, columnName),
-            Type t when t == typeof(TimeOnly) => ConcatenateColumnTyped<TimeOnly>(frames, columnName),
-            Type t when t == typeof(Guid) => ConcatenateColumnTyped<Guid>(frames, columnName),
-            Type t when t == typeof(Half) => ConcatenateColumnTyped<Half>(frames, columnName),
-            Type t when t == typeof(nint) => ConcatenateColumnTyped<nint>(frames, columnName),
-            Type t when t == typeof(nuint) => ConcatenateColumnTyped<nuint>(frames, columnName),
-            Type t when t == typeof(char) => ConcatenateColumnTyped<char>(frames, columnName),
-            Type t when t == typeof(DateTimeOffset) => ConcatenateColumnTyped<DateTimeOffset>(frames, columnName),
-            Type t when t == typeof(TimeSpan) => ConcatenateColumnTyped<TimeSpan>(frames, columnName),
-            Type t when t == typeof(string) => ConcatenateStringColumn(frames, columnName),
-            _ => throw new UnsupportedTypeException(actualType, TypeMapper.GetTypeSuggestions(actualType))
-        };
-    }
-
-    /// <summary>
-    /// Concatenates a typed column from multiple frames with memory optimization.
-    /// </summary>
-    private static IColumn ConcatenateColumnTyped<T>(List<NivaraFrame> frames, string columnName) where T : struct
-    {
-        var totalLength = frames.Sum(f => f.RowCount);
-        var nullableArray = new T?[totalLength];
-
-        // Use buffer pool for large concatenations
-        if (totalLength > 1024)
-        {
-            var buffer = BufferPool.RentIntBuffer(totalLength);
-            try
-            {
-                var currentIndex = 0;
-                foreach (var frame in frames)
-                {
-                    var column = frame.GetColumn<T>(columnName);
-
-                    for (int i = 0; i < column.Length; i++)
-                    {
-                        nullableArray[currentIndex] = column.IsNull(i) ? null : column[i];
-                        currentIndex++;
-                    }
-                }
-            }
-            finally
-            {
-                BufferPool.ReturnIntBuffer(buffer);
-            }
-        }
-        else
-        {
-            var currentIndex = 0;
-            foreach (var frame in frames)
-            {
-                var column = frame.GetColumn<T>(columnName);
-
-                for (int i = 0; i < column.Length; i++)
-                {
-                    nullableArray[currentIndex] = column.IsNull(i) ? null : column[i];
-                    currentIndex++;
-                }
-            }
-        }
-
-        return NivaraColumn.CreateFromNullable(nullableArray);
-    }
-
-    /// <summary>
-    /// Concatenates a string column from multiple frames with memory optimization.
-    /// </summary>
-    private static IColumn ConcatenateStringColumn(List<NivaraFrame> frames, string columnName)
-    {
-        var totalLength = frames.Sum(f => f.RowCount);
-        var values = new string[totalLength];
-
-        // Use buffer pool for large string concatenations
-        if (totalLength > 1024)
-        {
-            var buffer = BufferPool.RentByteBuffer(totalLength * 32); // Estimate for string processing
-            try
-            {
-                var currentIndex = 0;
-                foreach (var frame in frames)
-                {
-                    var column = frame.GetColumn<string>(columnName);
-
-                    for (int i = 0; i < column.Length; i++)
-                    {
-                        values[currentIndex] = column.IsNull(i) ? null! : column[i];
-                        currentIndex++;
-                    }
-                }
-            }
-            finally
-            {
-                BufferPool.ReturnByteBuffer(buffer);
-            }
-        }
-        else
-        {
-            var currentIndex = 0;
-            foreach (var frame in frames)
-            {
-                var column = frame.GetColumn<string>(columnName);
-
-                for (int i = 0; i < column.Length; i++)
-                {
-                    values[currentIndex] = column.IsNull(i) ? null! : column[i];
-                    currentIndex++;
-                }
-            }
-        }
-
-        return NivaraColumn.Create(values);
     }
 }

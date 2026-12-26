@@ -10,6 +10,7 @@ static class ColumnFilterHelper
     static readonly MethodInfo s_reorderColumnTyped = getMethod(nameof(reorderColumnTyped));
     static readonly MethodInfo s_createEmptyColumnTyped = getMethod(nameof(createEmptyColumnTyped));
     static readonly MethodInfo s_concatenateColumnsTyped = getMethod(nameof(concatenateColumnsTyped));
+    static readonly MethodInfo s_concatenatePreservingChunksTyped = getMethod(nameof(concatenatePreservingChunksTyped));
     static readonly MethodInfo s_createNullColumnTyped = getMethod(nameof(createNullColumnTyped));
     static readonly MethodInfo s_scatterPartsTyped = getMethod(nameof(scatterPartsTyped));
 
@@ -69,6 +70,32 @@ static class ColumnFilterHelper
                     $"Cannot concatenate columns of different types: {column.ElementType.Name} vs {columns[0].ElementType.Name}");
 
         return (IColumn)s_concatenateColumnsTyped
+            .MakeGenericMethod(elementType)
+            .Invoke(null, new object[] { columns })!;
+    }
+
+    /// <summary>
+    /// Concatenates columns while keeping each input storage as a chunk, then applies
+    /// <see cref="CoalesceConcatChunks{T}"/>. Flat inputs are chunks too. Unlike
+    /// <see cref="ConcatenateColumns"/>, this does not copy every flat column into one array.
+    /// </summary>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="columns"/> is empty, element types differ, or a column is not a <see cref="NivaraColumn{T}"/>.</exception>
+    internal static IColumn ConcatenatePreservingChunks(List<IColumn> columns)
+    {
+        ArgumentNullException.ThrowIfNull(columns);
+        if (columns.Count == 0)
+            throw new ArgumentException("Cannot concatenate an empty column list.", nameof(columns));
+
+        if (columns.Count == 1)
+            return columns[0];
+
+        var elementType = columns[0].ElementType;
+        foreach (var column in columns)
+            if (column.ElementType != elementType)
+                throw new ArgumentException(
+                    $"Cannot concatenate columns of different types: {column.ElementType.Name} vs {elementType.Name}");
+
+        return (IColumn)s_concatenatePreservingChunksTyped
             .MakeGenericMethod(elementType)
             .Invoke(null, new object[] { columns })!;
     }
@@ -475,6 +502,29 @@ static class ColumnFilterHelper
 
             return NivaraColumn.Create(concatenatedArray);
         }
+    }
+
+    static IColumn concatenatePreservingChunksTyped<T>(List<IColumn> columns)
+    {
+        var flattened = new List<ColumnStorage<T>>();
+        foreach (var column in columns)
+        {
+            if (column is not NivaraColumn<T> typed)
+                throw new ArgumentException(
+                    $"Cannot preserve chunks for column of runtime type {column.GetType().Name}; expected {typeof(NivaraColumn<T>).Name}.");
+
+            var storage = typed.Storage;
+            if (storage is ChunkedColumn<T> chunked)
+                flattened.AddRange(chunked.ChunkStorages);
+            else if (storage is ColumnStorage<T> flat)
+                flattened.Add(flat);
+            else
+                throw new ArgumentException(
+                    $"Cannot preserve chunks for storage of runtime type {storage.GetType().Name}.");
+        }
+
+        var coalesced = CoalesceConcatChunks(flattened);
+        return new NivaraColumn<T>(ChunkedColumn<T>.FromChunkStorages(coalesced));
     }
 
     static IColumn createNullColumnTyped<T>(int length)
