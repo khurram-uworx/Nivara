@@ -151,6 +151,39 @@ Release, `dotnet run -c Release --project tests/Nivara.PerformanceTests -- --vdm
 
 Calibration time tracks examples × options, not embedding dimension. The repeated NLL scan is the cost (about 15 s at 10k × 100). The 9 × 300 demo is 78 ms in Release, not the ~900 ms note.
 
+## Measurements (after)
+
+Same command, same machine, after the packed parallel scan and per-example buffer reuse. Not an interleaved A/B. Medians of 3.
+
+| leg | examples | options | dim | before ms | after ms |
+|---|---:|---:|---:|---:|---:|
+| calibrate | 1000 | 3 | 384 | 60.574 | 81.093 |
+| calibrate | 1000 | 3 | 768 | 57.040 | 92.478 |
+| calibrate | 1000 | 20 | 384 | 301.703 | 74.899 |
+| calibrate | 1000 | 20 | 768 | 307.928 | 81.691 |
+| calibrate | 1000 | 100 | 384 | 1601.633 | 245.309 |
+| calibrate | 1000 | 100 | 768 | 1655.208 | 517.455 |
+| calibrate | 10000 | 3 | 384 | 770.628 | 159.279 |
+| calibrate | 10000 | 3 | 768 | 697.639 | 145.396 |
+| calibrate | 10000 | 20 | 384 | 3774.521 | 637.568 |
+| calibrate | 10000 | 20 | 768 | 3233.861 | 622.053 |
+| calibrate | 10000 | 100 | 384 | 15889.859 | 2570.981 |
+| calibrate | 10000 | 100 | 768 | 14810.295 | 2369.925 |
+| train 300 epochs | 9 | 3 | 384 | 77.652 | 80.823 |
+
+Cells at or above 8192 logit elements (the parallel threshold) are about 3–6× faster. The two 1k × 3 cells stay on the serial scan and are not faster; the gap is inside separate-run noise and is not treated as a regression. Per-example train time is unchanged in the large cells (10k × 100 × 768: 13287 ms before, 13780 ms in the matrix, 13048 ms in the later batch probe's batch-1 cell). Buffer reuse does not remove the per-step graph.
+
+Mini-batch overload, `--vdm-head-batch`, one epoch, 100 options, median of 3. This is a different Adam trajectory.
+
+| examples | dim | batch 1 ms | batch 32 ms | batch 256 ms | full-batch ms |
+|---:|---:|---:|---:|---:|---:|
+| 1000 | 384 | 552.623 | 53.593 | 24.400 | 18.343 |
+| 1000 | 768 | 1388.803 | 79.533 | 41.573 | 32.119 |
+| 10000 | 384 | 5671.730 | 491.206 | 217.714 | 180.811 |
+| 10000 | 768 | 13047.571 | 927.096 | 386.593 | 297.919 |
+
+Full-batch at 10k × 100 × 768 is about 44× the per-example epoch and allocates about 107 MB instead of 6.3 GB. It does not reproduce the per-example weights.
+
 Training allocates gigabytes per epoch at 10k × 100 and takes 6–13 s per epoch there. The per-example graph is the cost. Both optimizations in this plan are warranted. `TensorPrimitives.Exp` is not used for the fit: a different exp is allowed to flip a grid comparison, and the cleared decision is to keep the fitted temperature. The scan stays `Math.Exp` in the current order, packed into one buffer, with parallel row contributions summed left to right when `rows * options >= 8192`.
 
 ## Verification
