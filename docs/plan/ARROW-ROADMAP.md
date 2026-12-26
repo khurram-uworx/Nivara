@@ -4,7 +4,7 @@
 
 **Closed 2026-12-26.** Phases C, the chunk layer, and export zero-copy are done. Remaining work is these issues, and only these issues:
 
-- #2077 high — bulk-copy flat primitive Arrow import (not zero-copy)
+- #2077 high — bulk-copy flat primitive Arrow import (not zero-copy). Landed in code on PR #2086: eligible `FromArrowTable` and `FromArrowArray` copy each values buffer once into owned storage. Still a copy. The issue stays open until that PR merges.
 - #2078 high — chunk-wise kernels only if the existing probe clears the bar
 - #2079 medium — Nvz and Parquet eager assemble keep chunks
 - #2080 low — opt-in zero-copy import for null-free flat primitives
@@ -160,7 +160,7 @@ by round-trip parity in the interop layer, and never regress null-correctness.
 
 **Scope:**
 - ✅ *Done (export, #835/#836):* `ArrowInterop.ToArrowTable`/`ToArrowArray` build Apache.Arrow arrays from the column's existing `Memory<T>` for flat `byte`/`sbyte`/`short`/`ushort`/`int`/`uint`/`long`/`ulong`/`float`/`double`/`Half` columns. Null-bearing columns share the values buffer and rebuild the validity bitmap (a byte-wise, true-at-null mask cannot alias a bit-packed, true-at-valid one). An ineligible layout throws `UnsupportedTypeException` naming the column rather than silently copying. Export-only: `FromArrowTable` ignores the option.
-- *Remaining:* the **import** half — `FromArrowTable` still materialises columns element by element, and Parquet conversion copies in both directions.
+- *Remaining:* zero-copy import, and Parquet in both directions. Eligible flat-primitive import now bulk-copies each values buffer into owned storage (issue #2077). It does not alias, and `FromArrowTable` still ignores `UseZeroCopy`. Parquet conversion still copies both ways.
 - ✅ *Done as of the storage consolidation:* the internal column→`Tensor<T>` view is now real and public — `NivaraColumn<T>.AsTensorView()`/`NivaraSeries<T>.AsTensorView()` return `ColumnStorage<T>.AsTensor()`, a lazy zero-copy view (no per-access `FlattenTo` allocation, cached).
 - Extend the dedicated `UseZeroCopy` option to import on the same terms: engage only when the layout is compatible and **never silently copy while reporting zero-copy**.
 - `MemoryMarshal.AsBytes` for unmanaged flat layouts + Arrow buffers; `ReadOnlyMemory<T>` sharing into `Tensor<T>`/`TensorSpan<T>` where the BCL allows.
