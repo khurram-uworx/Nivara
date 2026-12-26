@@ -83,7 +83,7 @@ Sealed public `IVdmChoiceHead`. Constructor takes the same `OutcomeStore` the cl
 
 ## Blast radius
 
-- `VdmDecisionClient.DecideDistributionAsync` is the only production caller of `new VdmChoiceContext`. Adding constructor arguments cannot break external callers.
+- `new VdmChoiceContext` is internal. Production caller is `VdmDecisionClient.DecideDistributionAsync`. Test helpers in `VdmLinearChoiceHeadTests` and `CosineAbstentionChoiceHeadTests` also call it and must pass the knobs. External callers cannot.
 - Downstream of `IVdmChoiceHead`: `VdmLinearChoiceHead`, `VdmCosineAbstentionChoiceHead`, `SpaceOpsChoiceHead`, `SilkVdmLinearChoiceHead`, `SilkVdmCosineAbstentionChoiceHead`, and the test `DelegateChoiceHead`. They ignore new context properties. Their `DecideAsync` signatures do not change.
 - `VdmChoiceDecision` public constructors do not change. Equality and the shipped deconstruct do not change.
 - Existing `VdmDecisionClientTests` cover single-head success, null fallback, abstention-without-fallback, metadata, and nearest-outcome knobs. Those expectations must stay green without edits.
