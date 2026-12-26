@@ -665,7 +665,7 @@ async Task<int> CompareAnalyses(string dsPath, IncidentScenario sc, int iters, i
     {
         BlasDispatch.Reset();
         await RunManagedAnalysis(dsPath, sc, iters, minPeriods);
-        Console.WriteLine($"  CLBlast session open ({device.DeviceName}). Analytics GEMM submits: 0. Host GEMM submits: {BlasDispatch.Snapshot().GemmCalls}.");
+        Console.WriteLine($"  CLBlast session open ({device.DeviceName}). No device linear step was created on this analytics pass. Host GEMM submits: {BlasDispatch.Snapshot().GemmCalls}.");
     }
     Nivara.Extensions.Blas.NivaraBlas.UseManaged();
     await Analyze(dsPath, sc, false, 0, true, iters, silk: true, gpuForce: true, minPeriods, gpuForceFlag: true);

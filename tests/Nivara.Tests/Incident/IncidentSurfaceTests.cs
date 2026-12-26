@@ -360,6 +360,12 @@ public class IncidentSurfaceTests
                 return Task.CompletedTask;
             },
 
+            [Key(nameof(Analysis), nameof(Analysis.LastSilkKernelMilliseconds))] = _ =>
+            {
+                Assert.That(double.IsFinite(Analysis.LastSilkKernelMilliseconds), Is.True);
+                return Task.CompletedTask;
+            },
+
             [Key(nameof(Analysis), nameof(Analysis.LastGpuOffloadDecision))] = _ =>
             {
                 using var frame = Analysis.AnalyzeGroupedAggregation(tempDir, scenario);
@@ -617,6 +623,12 @@ public class IncidentSurfaceTests
                 var summary = await StreamixScenarios.RunOnlineAutoDiffLearning(tempDir, scenario, batchSize: 512, epochs: 1, ct);
                 Assert.That(summary.TrainingBatches, Is.GreaterThan(0), "expected at least one training batch");
                 Assert.That(float.IsFinite(summary.FinalLoss), Is.True, $"FinalLoss was not finite: {summary.FinalLoss}");
+            },
+
+            [Key(nameof(StreamixScenarios), nameof(StreamixScenarios.OnlineFeatures))] = _ =>
+            {
+                Assert.That(StreamixScenarios.OnlineFeatures, Is.EqualTo(64));
+                return Task.CompletedTask;
             },
         };
 
