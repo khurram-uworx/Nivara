@@ -1,3 +1,5 @@
+using Nivara.Helpers;
+using Nivara.Storage;
 using Parquet.Schema;
 
 namespace Nivara.IO;
@@ -559,135 +561,130 @@ public static class NivaraParquetWriter
         where TTarget : struct
     {
         var column = frame.GetColumn<TSource>(columnName);
+        if (!column.HasNulls)
+            return CopyConverted(column, convert);
 
-        if (column.HasNulls)
+        var values = new TTarget?[column.Length];
+        var offset = 0;
+        ForEachStorage(column, storage =>
         {
-            var nullableValues = new TTarget?[column.Length];
-            for (int i = 0; i < column.Length; i++)
-                nullableValues[i] = column.IsNull(i) ? null : convert(column[i]);
-
-            return nullableValues;
-        }
-        else
-        {
-            var values = new TTarget[column.Length];
-            for (int i = 0; i < column.Length; i++)
-                values[i] = convert(column[i]);
-
-            return values;
-        }
+            var data = storage.Data.Span;
+            var mask = storage.NullMask;
+            for (int i = 0; i < data.Length; i++)
+                values[offset + i] = mask.Length > 0 && mask[i] ? null : convert(data[i]);
+            offset += data.Length;
+        });
+        return values;
     }
 
     /// <summary>
-    /// Extracts typed column data from a NivaraFrame as a non-nullable or nullable array for Parquet writing with buffer reuse.
+    /// Extracts typed column data from a NivaraFrame as an array for Parquet writing.
+    /// Copies each chunk span. Does not materialise a chunked column.
     /// </summary>
     private static Array ExtractColumnDataArrayTyped<T>(NivaraFrame frame, string columnName, bool hasNulls) where T : struct
     {
         var column = frame.GetColumn<T>(columnName);
+        if (!hasNulls)
+            return CopyValues(column);
 
-        if (hasNulls)
+        var values = new T?[column.Length];
+        var offset = 0;
+        ForEachStorage(column, storage =>
         {
-            // Create nullable array when column has nulls
-            var nullableValues = new T?[column.Length];
-
-            // Use buffer pool for large columns to reduce memory pressure
-            if (column.Length > 1024)
+            var data = storage.Data.Span;
+            var mask = storage.NullMask;
+            if (mask.Length == 0)
             {
-                var buffer = BufferPool.RentIntBuffer(column.Length);
-                try
-                {
-                    for (int i = 0; i < column.Length; i++)
-                    {
-                        nullableValues[i] = column.IsNull(i) ? null : column[i];
-                    }
-                }
-                finally
-                {
-                    BufferPool.ReturnIntBuffer(buffer);
-                }
+                for (int i = 0; i < data.Length; i++)
+                    values[offset + i] = data[i];
             }
             else
             {
-                for (int i = 0; i < column.Length; i++)
-                {
-                    nullableValues[i] = column.IsNull(i) ? null : column[i];
-                }
+                for (int i = 0; i < data.Length; i++)
+                    values[offset + i] = mask[i] ? null : data[i];
             }
 
-            return nullableValues;
-        }
-        else
-        {
-            // Create non-nullable array when column has no nulls
-            var values = new T[column.Length];
-
-            // Use buffer pool for large columns to reduce memory pressure
-            if (column.Length > 1024)
-            {
-                var buffer = BufferPool.RentIntBuffer(column.Length);
-                try
-                {
-                    for (int i = 0; i < column.Length; i++)
-                    {
-                        values[i] = column[i];
-                    }
-                }
-                finally
-                {
-                    BufferPool.ReturnIntBuffer(buffer);
-                }
-            }
-            else
-            {
-                for (int i = 0; i < column.Length; i++)
-                {
-                    values[i] = column[i];
-                }
-            }
-
-            return values;
-        }
+            offset += data.Length;
+        });
+        return values;
     }
 
     /// <summary>
-    /// Extracts string column data from a NivaraFrame as a string array with memory optimization.
+    /// Extracts string column data from a NivaraFrame as a string array.
+    /// A null stays null, not empty string. Does not materialise a chunked column.
     /// </summary>
     private static Array ExtractStringColumnDataArray(NivaraFrame frame, string columnName)
     {
         var column = frame.GetColumn<string>(columnName);
-        var stringArray = new string[column.Length];
-
-        // Use buffer pool for large string columns
-        if (column.Length > 1024)
+        var values = new string[column.Length];
+        var offset = 0;
+        ForEachStorage(column, storage =>
         {
-            var buffer = BufferPool.RentByteBuffer(column.Length * 32); // Estimate for string processing
-            try
+            var data = storage.Data.Span;
+            var mask = storage.NullMask;
+            if (mask.Length == 0)
+                data.CopyTo(values.AsSpan(offset, data.Length));
+            else
             {
-                for (int i = 0; i < column.Length; i++)
-                {
-                    // For strings, null is a valid value that Parquet.Net can handle
-                    stringArray[i] = column.IsNull(i) ? null! : column[i];
-                }
+                for (int i = 0; i < data.Length; i++)
+                    values[offset + i] = mask[i] ? null! : data[i];
             }
-            finally
-            {
-                BufferPool.ReturnByteBuffer(buffer);
-            }
-        }
-        else
+
+            offset += data.Length;
+        });
+        return values;
+    }
+
+    static T[] CopyValues<T>(NivaraColumn<T> column)
+    {
+        var values = new T[column.Length];
+        var offset = 0;
+        ForEachStorage(column, storage =>
         {
-            for (int i = 0; i < column.Length; i++)
-            {
-                // For strings, null is a valid value that Parquet.Net can handle
-                stringArray[i] = column.IsNull(i) ? null! : column[i];
-            }
+            var data = storage.Data.Span;
+            data.CopyTo(values.AsSpan(offset, data.Length));
+            offset += data.Length;
+        });
+        return values;
+    }
+
+    static TTarget[] CopyConverted<TSource, TTarget>(NivaraColumn<TSource> column, Func<TSource, TTarget> convert)
+        where TSource : struct
+        where TTarget : struct
+    {
+        var values = new TTarget[column.Length];
+        var offset = 0;
+        ForEachStorage(column, storage =>
+        {
+            var data = storage.Data.Span;
+            for (int i = 0; i < data.Length; i++)
+                values[offset + i] = convert(data[i]);
+            offset += data.Length;
+        });
+        return values;
+    }
+
+    static void ForEachStorage<T>(NivaraColumn<T> column, Action<ColumnStorage<T>> visit)
+    {
+        if (column.Storage is ChunkedColumn<T> chunked)
+        {
+            foreach (var chunk in chunked.ChunkStorages)
+                visit(chunk);
+            return;
         }
 
-        return stringArray;
+        if (column.Storage is ColumnStorage<T> flat)
+        {
+            visit(flat);
+            return;
+        }
+
+        throw new InvalidOperationException(
+            $"Cannot extract column storage of runtime type {column.Storage.GetType().Name}.");
     }
 
     /// <summary>
-    /// Concatenates multiple NivaraFrames into a single frame
+    /// Concatenates multiple NivaraFrames into a single frame, preserving each frame's column storage as a chunk.
     /// </summary>
     internal static NivaraFrame ConcatenateFrames(List<NivaraFrame> frames)
     {
@@ -700,151 +697,16 @@ public static class NivaraParquetWriter
         var firstFrame = frames[0];
         var concatenatedColumns = new List<(string Name, IColumn Column)>();
 
-        // Concatenate each column
         for (int columnIndex = 0; columnIndex < firstFrame.ColumnCount; columnIndex++)
         {
             var columnName = firstFrame.ColumnNames[columnIndex];
-            var columnType = firstFrame.Schema.GetColumnType(columnName);
+            var parts = new List<IColumn>(frames.Count);
+            foreach (var frame in frames)
+                parts.Add(frame.GetColumn(columnName));
 
-            var concatenatedColumn = ConcatenateColumn(frames, columnName, columnType);
-            concatenatedColumns.Add((columnName, concatenatedColumn));
+            concatenatedColumns.Add((columnName, ColumnFilterHelper.ConcatenatePreservingChunks(parts)));
         }
 
         return new NivaraFrame(concatenatedColumns);
-    }
-
-    /// <summary>
-    /// Concatenates a specific column from multiple frames
-    /// </summary>
-    private static IColumn ConcatenateColumn(List<NivaraFrame> frames, string columnName, Type columnType)
-    {
-        // Handle nullable types by extracting the underlying type
-        var actualType = Nullable.GetUnderlyingType(columnType) ?? columnType;
-
-        return actualType switch
-        {
-            Type t when t == typeof(bool) => ConcatenateColumnTyped<bool>(frames, columnName),
-            Type t when t == typeof(int) => ConcatenateColumnTyped<int>(frames, columnName),
-            Type t when t == typeof(long) => ConcatenateColumnTyped<long>(frames, columnName),
-            Type t when t == typeof(float) => ConcatenateColumnTyped<float>(frames, columnName),
-            Type t when t == typeof(double) => ConcatenateColumnTyped<double>(frames, columnName),
-            Type t when t == typeof(DateTime) => ConcatenateColumnTyped<DateTime>(frames, columnName),
-            Type t when t == typeof(byte) => ConcatenateColumnTyped<byte>(frames, columnName),
-            Type t when t == typeof(short) => ConcatenateColumnTyped<short>(frames, columnName),
-            Type t when t == typeof(uint) => ConcatenateColumnTyped<uint>(frames, columnName),
-            Type t when t == typeof(ulong) => ConcatenateColumnTyped<ulong>(frames, columnName),
-            Type t when t == typeof(ushort) => ConcatenateColumnTyped<ushort>(frames, columnName),
-            Type t when t == typeof(sbyte) => ConcatenateColumnTyped<sbyte>(frames, columnName),
-            Type t when t == typeof(decimal) => ConcatenateColumnTyped<decimal>(frames, columnName),
-            Type t when t == typeof(DateOnly) => ConcatenateColumnTyped<DateOnly>(frames, columnName),
-            Type t when t == typeof(TimeOnly) => ConcatenateColumnTyped<TimeOnly>(frames, columnName),
-            Type t when t == typeof(Guid) => ConcatenateColumnTyped<Guid>(frames, columnName),
-            Type t when t == typeof(Half) => ConcatenateColumnTyped<Half>(frames, columnName),
-            Type t when t == typeof(nint) => ConcatenateColumnTyped<nint>(frames, columnName),
-            Type t when t == typeof(nuint) => ConcatenateColumnTyped<nuint>(frames, columnName),
-            Type t when t == typeof(char) => ConcatenateColumnTyped<char>(frames, columnName),
-            Type t when t == typeof(DateTimeOffset) => ConcatenateColumnTyped<DateTimeOffset>(frames, columnName),
-            Type t when t == typeof(TimeSpan) => ConcatenateColumnTyped<TimeSpan>(frames, columnName),
-            Type t when t == typeof(string) => ConcatenateStringColumn(frames, columnName),
-            _ => throw new UnsupportedTypeException(actualType, TypeMapper.GetTypeSuggestions(actualType))
-        };
-    }
-
-    /// <summary>
-    /// Concatenates a typed column from multiple frames with memory optimization.
-    /// </summary>
-    private static IColumn ConcatenateColumnTyped<T>(List<NivaraFrame> frames, string columnName) where T : struct
-    {
-        var totalLength = frames.Sum(f => f.RowCount);
-        var nullableArray = new T?[totalLength];
-
-        // Use buffer pool for large concatenations
-        if (totalLength > 1024)
-        {
-            var buffer = BufferPool.RentIntBuffer(totalLength);
-            try
-            {
-                var currentIndex = 0;
-                foreach (var frame in frames)
-                {
-                    var column = frame.GetColumn<T>(columnName);
-
-                    for (int i = 0; i < column.Length; i++)
-                    {
-                        nullableArray[currentIndex] = column.IsNull(i) ? null : column[i];
-                        currentIndex++;
-                    }
-                }
-            }
-            finally
-            {
-                BufferPool.ReturnIntBuffer(buffer);
-            }
-        }
-        else
-        {
-            var currentIndex = 0;
-            foreach (var frame in frames)
-            {
-                var column = frame.GetColumn<T>(columnName);
-
-                for (int i = 0; i < column.Length; i++)
-                {
-                    nullableArray[currentIndex] = column.IsNull(i) ? null : column[i];
-                    currentIndex++;
-                }
-            }
-        }
-
-        return NivaraColumn.CreateFromNullable(nullableArray);
-    }
-
-    /// <summary>
-    /// Concatenates a string column from multiple frames with memory optimization.
-    /// </summary>
-    private static IColumn ConcatenateStringColumn(List<NivaraFrame> frames, string columnName)
-    {
-        var totalLength = frames.Sum(f => f.RowCount);
-        var values = new string[totalLength];
-
-        // Use buffer pool for large string concatenations
-        if (totalLength > 1024)
-        {
-            var buffer = BufferPool.RentByteBuffer(totalLength * 32); // Estimate for string processing
-            try
-            {
-                var currentIndex = 0;
-                foreach (var frame in frames)
-                {
-                    var column = frame.GetColumn<string>(columnName);
-
-                    for (int i = 0; i < column.Length; i++)
-                    {
-                        values[currentIndex] = column.IsNull(i) ? null! : column[i];
-                        currentIndex++;
-                    }
-                }
-            }
-            finally
-            {
-                BufferPool.ReturnByteBuffer(buffer);
-            }
-        }
-        else
-        {
-            var currentIndex = 0;
-            foreach (var frame in frames)
-            {
-                var column = frame.GetColumn<string>(columnName);
-
-                for (int i = 0; i < column.Length; i++)
-                {
-                    values[currentIndex] = column.IsNull(i) ? null! : column[i];
-                    currentIndex++;
-                }
-            }
-        }
-
-        return NivaraColumn.Create(values);
     }
 }

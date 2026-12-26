@@ -1,3 +1,4 @@
+using Nivara.Helpers;
 using Nivara.Query;
 using System.Buffers.Binary;
 using System.Text;
@@ -506,8 +507,7 @@ public static class NivaraNvzReader
             }
             else
             {
-                // Concatenate by building frame-per-chunk then using Concat-like logic? Easier: materialize sequentially.
-                column = ConcatenateChunks(colDef, chunks);
+                column = ConcatenateChunks(chunks);
             }
             columns.Add((name, column));
         }
@@ -517,11 +517,8 @@ public static class NivaraNvzReader
         return NivaraFrame.Create(named);
     }
 
-    internal static IColumn ConcatenateChunks(NvzColumnDef colDef, List<IColumn> chunks)
-    {
-        var type = NivaraNvzReaderTypeHelper.GetClrType(colDef);
-        return NivaraNvzReaderTypeHelper.Concat(type, chunks, colDef.Nullable);
-    }
+    internal static IColumn ConcatenateChunks(List<IColumn> chunks)
+        => ColumnFilterHelper.ConcatenatePreservingChunks(chunks);
 
     static IColumn CreateEmptyColumn(NvzColumnDef colDef)
     {
@@ -560,87 +557,5 @@ internal static class NivaraNvzReaderTypeHelper
         if (type == typeof(char)) return NivaraColumn.Create(Array.Empty<char>());
         if (type == typeof(string)) return NivaraColumn.Create(Array.Empty<string>());
         throw new UnsupportedTypeException(type);
-    }
-
-    internal static IColumn Concat(Type type, List<IColumn> chunks, bool nullable)
-    {
-        if (type == typeof(bool)) return ConcatT<bool>(chunks);
-        if (type == typeof(sbyte)) return ConcatT<sbyte>(chunks);
-        if (type == typeof(byte)) return ConcatT<byte>(chunks);
-        if (type == typeof(short)) return ConcatT<short>(chunks);
-        if (type == typeof(ushort)) return ConcatT<ushort>(chunks);
-        if (type == typeof(int)) return ConcatT<int>(chunks);
-        if (type == typeof(uint)) return ConcatT<uint>(chunks);
-        if (type == typeof(long)) return ConcatT<long>(chunks);
-        if (type == typeof(ulong)) return ConcatT<ulong>(chunks);
-        if (type == typeof(Half)) return ConcatT<Half>(chunks);
-        if (type == typeof(float)) return ConcatT<float>(chunks);
-        if (type == typeof(double)) return ConcatT<double>(chunks);
-        if (type == typeof(decimal)) return ConcatT<decimal>(chunks);
-        if (type == typeof(DateTime)) return ConcatT<DateTime>(chunks);
-        if (type == typeof(DateTimeOffset)) return ConcatT<DateTimeOffset>(chunks);
-        if (type == typeof(TimeSpan)) return ConcatT<TimeSpan>(chunks);
-        if (type == typeof(Guid)) return ConcatT<Guid>(chunks);
-        if (type == typeof(char)) return ConcatT<char>(chunks);
-        if (type == typeof(string)) return ConcatString(chunks);
-        throw new UnsupportedTypeException(type);
-    }
-
-    static IColumn ConcatT<T>(List<IColumn> chunks)
-    {
-        var total = 0;
-        for (int i = 0; i < chunks.Count; i++) total += chunks[i].Length;
-        var values = new T[total];
-        bool[]? mask = null;
-        var offset = 0;
-        for (int c = 0; c < chunks.Count; c++)
-        {
-            var col = (NivaraColumn<T>)chunks[c];
-            for (int i = 0; i < col.Length; i++)
-            {
-                if (col.IsNull(i))
-                {
-                    mask ??= new bool[total];
-                    mask[offset + i] = true;
-                    values[offset + i] = default!;
-                }
-                else
-                {
-                    values[offset + i] = col[i];
-                }
-            }
-            offset += col.Length;
-        }
-
-        return mask is null ? NivaraColumn.Create(values) : NivaraColumn<T>.CreateFromOwnedArrays(values, mask);
-    }
-
-    static IColumn ConcatString(List<IColumn> chunks)
-    {
-        var total = 0;
-        for (int i = 0; i < chunks.Count; i++) total += chunks[i].Length;
-        var values = new string[total];
-        bool[]? mask = null;
-        var offset = 0;
-        for (int c = 0; c < chunks.Count; c++)
-        {
-            var col = (NivaraColumn<string>)chunks[c];
-            for (int i = 0; i < col.Length; i++)
-            {
-                if (col.IsNull(i))
-                {
-                    mask ??= new bool[total];
-                    mask[offset + i] = true;
-                    values[offset + i] = string.Empty;
-                }
-                else
-                {
-                    values[offset + i] = col[i];
-                }
-            }
-            offset += col.Length;
-        }
-
-        return mask is null ? NivaraColumn.Create(values) : NivaraColumn<string>.CreateFromOwnedArrays(values, mask);
     }
 }
