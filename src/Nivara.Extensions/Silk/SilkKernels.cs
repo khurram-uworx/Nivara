@@ -11955,6 +11955,57 @@ internal static class SilkKernels
             }
         }
 
+        inline float silk_sg_bcast_f(float v)
+        {
+            #if defined(SILK_SUBGROUP_KHR)
+            return sub_group_broadcast(v, 0u);
+            #elif defined(SILK_SUBGROUP_INTEL)
+            return intel_sub_group_shuffle(v, 0u);
+            #else
+            return v;
+            #endif
+        }
+
+        inline uint silk_sg_bcast_u(uint v)
+        {
+            #if defined(SILK_SUBGROUP_KHR)
+            return sub_group_broadcast(v, 0u);
+            #elif defined(SILK_SUBGROUP_INTEL)
+            return intel_sub_group_shuffle(v, 0u);
+            #else
+            return v;
+            #endif
+        }
+
+        inline uint q5_0_block_off(uint nblk, uint row, uint blk)
+        {
+            return (row * nblk + blk) * 22u;
+        }
+
+        inline float load_q5_0_d(__global const uchar* w, uint boff)
+        {
+            return half_from_uchar(w + boff);
+        }
+
+        inline uint load_q5_0_qh(__global const uchar* w, uint boff)
+        {
+            return (uint)w[boff + 2u] | ((uint)w[boff + 3u] << 8) | ((uint)w[boff + 4u] << 16) | ((uint)w[boff + 5u] << 24);
+        }
+
+        inline float dequant_q5_0(float d, uint qh, uchar packed, uint within)
+        {
+            uint j = within & 15u;
+            uint isHi = within >= 16u ? 1u : 0u;
+            uint nib = isHi != 0u ? ((uint)packed >> 4) : ((uint)packed & 0x0Fu);
+            uint bit = isHi != 0u ? (j + 16u) : j;
+            uint qv = nib | (((qh >> bit) & 1u) << 4);
+            return d * (float)((int)qv - 16);
+        }
+
+        /* #1892: each subgroup owns BLOCK columns. Lane 0 loads that subgroup's Q5_0 headers
+           (d, qh) and shares them with the probe's broadcast/shuffle. Shuffle does not cross
+           subgroups, so a 32-wide workgroup of two 16-lane subgroups must not assume sgSize==32.
+           K strides by sgSize so every lane still covers the 32-element block. */
         __kernel void rms_norm_gemv_swiglu_q5_0_subgroup(
             __global const float* x,
             __global const float* gamma,
@@ -11973,19 +12024,80 @@ internal static class SilkKernels
             float normScale = gguf_rms_scale(x, aCols, eps, sgLocal, sgSize);
             uint nblk = aCols >> 5;
             uint avail = interCols - col;
-            uint j = sgLocal & 15u;
-            uint isHiLane = sgLocal >= 16u ? 1u : 0u;
-            uint bit = isHiLane != 0u ? (j + 16u) : j;
             float g0=0.0f,u0=0.0f,g1=0.0f,u1=0.0f,g2=0.0f,u2=0.0f,g3=0.0f,u3=0.0f;
             for (uint blk = 0; blk < nblk; ++blk)
             {
-                uint k = (blk << 5) + sgLocal;
-                float av = x[k] * normScale * gamma[k];
-                g0 += av * read_q5_0_block_precomp(wGate, nblk, col, blk, j, bit, isHiLane);
-                u0 += av * read_q5_0_block_precomp(wUp, nblk, col, blk, j, bit, isHiLane);
-                if (avail > 1u) { g1 += av * read_q5_0_block_precomp(wGate, nblk, col + 1u, blk, j, bit, isHiLane); u1 += av * read_q5_0_block_precomp(wUp, nblk, col + 1u, blk, j, bit, isHiLane); }
-                if (avail > 2u) { g2 += av * read_q5_0_block_precomp(wGate, nblk, col + 2u, blk, j, bit, isHiLane); u2 += av * read_q5_0_block_precomp(wUp, nblk, col + 2u, blk, j, bit, isHiLane); }
-                if (avail > 3u) { g3 += av * read_q5_0_block_precomp(wGate, nblk, col + 3u, blk, j, bit, isHiLane); u3 += av * read_q5_0_block_precomp(wUp, nblk, col + 3u, blk, j, bit, isHiLane); }
+                float gd0=0.0f, ud0=0.0f, gd1=0.0f, ud1=0.0f, gd2=0.0f, ud2=0.0f, gd3=0.0f, ud3=0.0f;
+                uint gq0=0u, uq0=0u, gq1=0u, uq1=0u, gq2=0u, uq2=0u, gq3=0u, uq3=0u;
+                if (sgLocal == 0u)
+                {
+                    uint b0 = q5_0_block_off(nblk, col, blk);
+                    gd0 = load_q5_0_d(wGate, b0); gq0 = load_q5_0_qh(wGate, b0);
+                    ud0 = load_q5_0_d(wUp, b0); uq0 = load_q5_0_qh(wUp, b0);
+                    if (avail > 1u)
+                    {
+                        uint b1 = q5_0_block_off(nblk, col + 1u, blk);
+                        gd1 = load_q5_0_d(wGate, b1); gq1 = load_q5_0_qh(wGate, b1);
+                        ud1 = load_q5_0_d(wUp, b1); uq1 = load_q5_0_qh(wUp, b1);
+                    }
+                    if (avail > 2u)
+                    {
+                        uint b2 = q5_0_block_off(nblk, col + 2u, blk);
+                        gd2 = load_q5_0_d(wGate, b2); gq2 = load_q5_0_qh(wGate, b2);
+                        ud2 = load_q5_0_d(wUp, b2); uq2 = load_q5_0_qh(wUp, b2);
+                    }
+                    if (avail > 3u)
+                    {
+                        uint b3 = q5_0_block_off(nblk, col + 3u, blk);
+                        gd3 = load_q5_0_d(wGate, b3); gq3 = load_q5_0_qh(wGate, b3);
+                        ud3 = load_q5_0_d(wUp, b3); uq3 = load_q5_0_qh(wUp, b3);
+                    }
+                }
+                gd0 = silk_sg_bcast_f(gd0); gq0 = silk_sg_bcast_u(gq0);
+                ud0 = silk_sg_bcast_f(ud0); uq0 = silk_sg_bcast_u(uq0);
+                if (avail > 1u)
+                {
+                    gd1 = silk_sg_bcast_f(gd1); gq1 = silk_sg_bcast_u(gq1);
+                    ud1 = silk_sg_bcast_f(ud1); uq1 = silk_sg_bcast_u(uq1);
+                }
+                if (avail > 2u)
+                {
+                    gd2 = silk_sg_bcast_f(gd2); gq2 = silk_sg_bcast_u(gq2);
+                    ud2 = silk_sg_bcast_f(ud2); uq2 = silk_sg_bcast_u(uq2);
+                }
+                if (avail > 3u)
+                {
+                    gd3 = silk_sg_bcast_f(gd3); gq3 = silk_sg_bcast_u(gq3);
+                    ud3 = silk_sg_bcast_f(ud3); uq3 = silk_sg_bcast_u(uq3);
+                }
+
+                for (uint elem = sgLocal; elem < 32u; elem += sgSize)
+                {
+                    uint k = (blk << 5) + elem;
+                    float av = x[k] * normScale * gamma[k];
+                    uint j = elem & 15u;
+                    uint p0 = q5_0_block_off(nblk, col, blk) + 6u + j;
+                    g0 += av * dequant_q5_0(gd0, gq0, wGate[p0], elem);
+                    u0 += av * dequant_q5_0(ud0, uq0, wUp[p0], elem);
+                    if (avail > 1u)
+                    {
+                        uint p1 = q5_0_block_off(nblk, col + 1u, blk) + 6u + j;
+                        g1 += av * dequant_q5_0(gd1, gq1, wGate[p1], elem);
+                        u1 += av * dequant_q5_0(ud1, uq1, wUp[p1], elem);
+                    }
+                    if (avail > 2u)
+                    {
+                        uint p2 = q5_0_block_off(nblk, col + 2u, blk) + 6u + j;
+                        g2 += av * dequant_q5_0(gd2, gq2, wGate[p2], elem);
+                        u2 += av * dequant_q5_0(ud2, uq2, wUp[p2], elem);
+                    }
+                    if (avail > 3u)
+                    {
+                        uint p3 = q5_0_block_off(nblk, col + 3u, blk) + 6u + j;
+                        g3 += av * dequant_q5_0(gd3, gq3, wGate[p3], elem);
+                        u3 += av * dequant_q5_0(ud3, uq3, wUp[p3], elem);
+                    }
+                }
             }
             g0 = sub_group_reduce_add(g0); u0 = sub_group_reduce_add(u0);
             g1 = sub_group_reduce_add(g1); u1 = sub_group_reduce_add(u1);
