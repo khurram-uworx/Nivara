@@ -224,14 +224,14 @@ internal static class ClBlastProbe
         failures += CompareGemv(gpu, slot, rounds, rows, "vocab-30522x768", 30522, 768);
 
         Console.WriteLine();
-        Console.WriteLine("  usage table (steady median, microseconds). OpenBLAS is hybrid. 1t is omitted here.");
+        Console.WriteLine("  usage table (steady median (min, max), microseconds). OpenBLAS is hybrid. 1t is omitted here.");
         Console.WriteLine("  | shape | managed | openblas hybrid | clblast resident | clblast round-trip |");
         Console.WriteLine("  |---|---:|---:|---:|---:|");
         foreach (CompareRow row in rows)
         {
-            Console.WriteLine($"  | {row.Name} | {row.Managed:F1} | {row.Hybrid:F1} | {row.Resident:F1} | {row.RoundTrip:F1} |");
-            double residentRatio = row.Hybrid > 0 ? row.Resident / row.Hybrid : double.NaN;
-            double roundRatio = row.Hybrid > 0 ? row.RoundTrip / row.Hybrid : double.NaN;
+            Console.WriteLine($"  | {row.Name} | {FormatStat(row.Managed)} | {FormatStat(row.Hybrid)} | {FormatStat(row.Resident)} | {FormatStat(row.RoundTrip)} |");
+            double residentRatio = row.Hybrid.MedianUs > 0 ? row.Resident.MedianUs / row.Hybrid.MedianUs : double.NaN;
+            double roundRatio = row.Hybrid.MedianUs > 0 ? row.RoundTrip.MedianUs / row.Hybrid.MedianUs : double.NaN;
             Console.WriteLine($"    ratios vs hybrid: resident={residentRatio:F2} round-trip={roundRatio:F2} (one observation, not a ranking)");
         }
 
@@ -392,7 +392,7 @@ internal static class ClBlastProbe
             }
         }
 
-        double[] medians = new double[Legs];
+        var stats = new SampleStat[Legs];
         var line = new StringBuilder();
         line.Append("    cold");
         for (int leg = 0; leg < Legs; leg++)
@@ -402,14 +402,16 @@ internal static class ClBlastProbe
         line.Append($"    steady n={rounds}");
         for (int leg = 0; leg < Legs; leg++)
         {
-            medians[leg] = Median(steady[leg]);
-            line.Append($" {LegName(leg)}={medians[leg]:F1}");
+            stats[leg] = SampleStat.From(steady[leg]);
+            line.Append($" {LegName(leg)}={FormatStat(stats[leg])}");
         }
 
         Console.WriteLine(line);
-        rows.Add(new CompareRow(name, medians[0], medians[1], medians[2], medians[3], medians[4]));
+        rows.Add(new CompareRow(name, stats[0], stats[1], stats[2], stats[3], stats[4]));
         return 0;
     }
+
+    static string FormatStat(SampleStat stat) => $"{stat.MedianUs:F1} ({stat.Min:F1}, {stat.Max:F1})";
 
     static bool PrepareLeg(HostSlot slot, int leg, out string error)
     {
@@ -514,7 +516,16 @@ internal static class ClBlastProbe
         }
     }
 
-    readonly record struct CompareRow(string Name, double Managed, double Hybrid, double OneThread, double Resident, double RoundTrip);
+    readonly record struct SampleStat(double MedianUs, double Min, double Max)
+    {
+        public static SampleStat From(double[] samples)
+        {
+            double median = Median(samples);
+            return new SampleStat(median, samples[0], samples[^1]);
+        }
+    }
+
+    readonly record struct CompareRow(string Name, SampleStat Managed, SampleStat Hybrid, SampleStat OneThread, SampleStat Resident, SampleStat RoundTrip);
 
     static void ColdGemm(ClBlastDeviceBlas gpu, string name, int m, int k, int n, ref int failures)
     {
