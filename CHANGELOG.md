@@ -8,6 +8,12 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 - **Sample CLI**: `--blas` is no longer a flag. OpenBLAS is `--openblas`. The OpenBLAS pool is `--openblas-threads`. `--threads` remains the Nivara row-block count and is valid only with `--openblas`. `NivaraInference` and `NivaraIncident` reject an unrecognized token that starts with `-` (`Unknown option '...'`). It is not dropped and not read as a mode. No alias.
 
+### Added
+
+- **Host BLAS dispatch record**: `BlasDispatch.Snapshot` / `Reset` count host-span GEMM and GEMV calls that actually reached a provider, including `OpenBlasHostBlas` calls that bypass `MultiplyCore`. `UseManaged` clears the record. CLBlast does not increment it.
+- **CLBlast linear step**: `ClBlastLinearStep` keeps float weights on a `ClBlastDeviceBlas` session, uploads each batch, and runs the three GEMMs of `Linear<float>` with bias off. The caller downloads gradients for a host optimizer and uploads the updated weights. This is not an `IGemmProvider`.
+- **NivaraIncident `--clblast`**: first sample showcase. `streamix --clblast` trains `Linear(64, 64)` bias off through that step and fails loud if the DLL or GPU is missing. `--compare` runs managed, OpenBLAS, CLBlast, and Silk as separate passes. Analytics queries are not GEMM; a zero submit count is the result.
+
 ## [1.5.9] - 2026-12-25
 
 ### Breaking
