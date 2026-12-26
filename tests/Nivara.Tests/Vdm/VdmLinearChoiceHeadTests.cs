@@ -1,4 +1,10 @@
 using Nivara.AI;
+using Nivara.AutoDiff;
+using Nivara.AutoDiff.Nn;
+using Nivara.AutoDiff.Nn.Functional;
+using Nivara.AutoDiff.Nn.Initializers;
+using Nivara.AutoDiff.Optimizer;
+using Nivara.AutoDiff.Utilities;
 using Nivara.Samples.Vdm;
 using NUnit.Framework;
 
@@ -397,6 +403,53 @@ public class VdmLinearChoiceHeadTests
     }
 
     [Test]
+    public void Train_ReusedBuffers_MatchesFreshPerExampleLoop()
+    {
+        const int seed = 7;
+        const int dimensions = 8;
+        const float learningRate = 0.05f;
+        string[] options = ["a", "b", "c"];
+        var examples = SyntheticExamples(dimensions, options, count: 5, seed: 3);
+
+        using var head = new VdmLinearChoiceHead(dimensions, options, weightSeed: seed, learningRate: learningRate);
+        var summary = head.Train(examples, epochs: 4);
+        var weight = new float[dimensions * options.Length];
+        var bias = new float[options.Length];
+        head.CopyParametersTo(weight, bias);
+
+        var reference = TrainFreshReference(dimensions, options, examples, seed, learningRate, epochs: 4);
+
+        Assert.That(weight, Is.EqualTo(reference.Weight));
+        Assert.That(bias, Is.EqualTo(reference.Bias));
+        Assert.That(summary.FinalLoss, Is.EqualTo(reference.FinalLoss));
+        Assert.That(summary.Epochs, Is.EqualTo(4));
+        Assert.That(summary.ExampleCount, Is.EqualTo(examples.Length));
+    }
+
+    [Test]
+    public void Train_InvalidExample_DoesNotUpdateWeights()
+    {
+        using var head = new VdmLinearChoiceHead(4, ["a", "b"], weightSeed: 1);
+        var beforeWeight = new float[8];
+        var beforeBias = new float[2];
+        head.CopyParametersTo(beforeWeight, beforeBias);
+
+        var bad = new[]
+        {
+            new LabeledExample(new float[4], "a"),
+            new LabeledExample(new float[4], "missing")
+        };
+
+        Assert.That(() => head.Train(bad, epochs: 1), Throws.ArgumentException.With.Message.Contains("Unknown option"));
+
+        var afterWeight = new float[8];
+        var afterBias = new float[2];
+        head.CopyParametersTo(afterWeight, afterBias);
+        Assert.That(afterWeight, Is.EqualTo(beforeWeight));
+        Assert.That(afterBias, Is.EqualTo(beforeBias));
+    }
+
+    [Test]
     public void SelectAbstentionThreshold_MinAccuracy_ApplyFalse_DeterministicAndNoMutation()
     {
         using var embedder = new HashEmbeddingGenerator(dimensions: 32);
@@ -691,6 +744,61 @@ public class VdmLinearChoiceHeadTests
         }
 
         return total / logits.Length;
+    }
+
+    static LabeledExample[] SyntheticExamples(int dimensions, string[] options, int count, int seed)
+    {
+        var random = new Random(seed);
+        var examples = new LabeledExample[count];
+        for (int i = 0; i < count; i++)
+        {
+            var embedding = new float[dimensions];
+            for (int d = 0; d < dimensions; d++)
+                embedding[d] = (float)(random.NextDouble() * 2.0 - 1.0);
+            examples[i] = new LabeledExample(embedding, options[i % options.Length]);
+        }
+        return examples;
+    }
+
+    static (float[] Weight, float[] Bias, float FinalLoss) TrainFreshReference(
+        int dimensions,
+        string[] options,
+        LabeledExample[] examples,
+        int seed,
+        float learningRate,
+        int epochs)
+    {
+        using var linear = new Linear<float>(dimensions, options.Length, bias: true, weightInitializer: new KaimingUniformInitializer<float>(seed));
+        using var optimizer = new Adam<float>(learningRate);
+        optimizer.AddParameterGroup(linear.GetParameters().Values);
+        var lossFn = new CrossEntropyLoss<float>(Reduction.Mean);
+        float lastLoss = 0f;
+        for (int epoch = 0; epoch < epochs; epoch++)
+        {
+            float epochLoss = 0f;
+            foreach (var example in examples)
+            {
+                int label = Array.IndexOf(options, example.Option);
+                var x = ReverseGradTensor<float>.FromMatrix(example.Embedding.ToArray(), 1, dimensions, requiresGrad: false);
+                var target = new float[options.Length];
+                target[label] = 1f;
+                var y = ReverseGradTensor<float>.FromMatrix(target, 1, options.Length, requiresGrad: false);
+                using (GradientUtils.Grad())
+                {
+                    var logits = linear.Forward(x);
+                    var loss = lossFn.Forward(logits, y);
+                    loss.Backward();
+                    optimizer.Step();
+                    optimizer.ZeroGrad();
+                    epochLoss += loss[0];
+                }
+            }
+            lastLoss = epochLoss / examples.Length;
+        }
+
+        linear.Weight!.Tensor.Data.TryGetSpan(out var weightSpan);
+        linear.Bias!.Tensor.Data.TryGetSpan(out var biasSpan);
+        return (weightSpan.ToArray(), biasSpan.ToArray(), lastLoss);
     }
 
     static LabeledExample[] BuildLabeledExamples(HashEmbeddingGenerator embedder, VdmLinearChoiceHead head)

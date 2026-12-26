@@ -1,5 +1,6 @@
 using Nivara.AutoDiff;
 using Nivara.AutoDiff.Nn;
+using Nivara.AutoDiff.Nn.Initializers;
 using Nivara.AutoDiff.Nn.Functional;
 using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Utilities;
@@ -47,6 +48,24 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         bool includeNone = false,
         double temperature = 1.0,
         double? abstentionThreshold = null)
+        : this(dimensions, options, learningRate, includeNone, temperature, abstentionThreshold, weightInitializer: null)
+    {
+    }
+
+    internal VdmLinearChoiceHead(int dimensions, IReadOnlyList<string> options, int weightSeed, float learningRate = 0.01f)
+        : this(dimensions, options, learningRate, includeNone: false, temperature: 1.0, abstentionThreshold: null,
+            new KaimingUniformInitializer<float>(weightSeed))
+    {
+    }
+
+    VdmLinearChoiceHead(
+        int dimensions,
+        IReadOnlyList<string> options,
+        float learningRate,
+        bool includeNone,
+        double temperature,
+        double? abstentionThreshold,
+        IInitializer<float>? weightInitializer)
     {
         if (dimensions <= 0) throw new ArgumentOutOfRangeException(nameof(dimensions));
         ArgumentNullException.ThrowIfNull(options);
@@ -62,7 +81,9 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         Options = list.ToArray();
         this.temperature = temperature;
         this.abstentionThreshold = abstentionThreshold;
-        linear = new Linear<float>(dimensions, Options.Count);
+        linear = weightInitializer is null
+            ? new Linear<float>(dimensions, Options.Count)
+            : new Linear<float>(dimensions, Options.Count, bias: true, weightInitializer);
         optimizer = new Adam<float>(learningRate);
         optimizer.AddParameterGroup(linear.GetParameters().Values);
     }
@@ -412,26 +433,49 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
     /// </summary>
     public TrainingSummary Train(IReadOnlyList<LabeledExample> examples, int epochs = 200)
     {
+        var prepared = PrepareExamples(examples);
+        return TrainPerExample(prepared, epochs);
+    }
+
+    PreparedExamples PrepareExamples(IReadOnlyList<LabeledExample> examples)
+    {
         ArgumentNullException.ThrowIfNull(examples);
         if (examples.Count == 0) throw new ArgumentException("Training requires at least one example.", nameof(examples));
 
+        var embeddings = new float[examples.Count * Dimensions];
+        var labels = new int[examples.Count];
+        for (int i = 0; i < examples.Count; i++)
+        {
+            var example = examples[i];
+            if (example.Embedding.Length != Dimensions)
+                throw new ArgumentException($"Example embedding dimension {example.Embedding.Length} does not match {Dimensions}.", nameof(examples));
+
+            int label = IndexOfOption(example.Option);
+            if (label < 0)
+                throw new ArgumentException($"Unknown option '{example.Option}'.", nameof(examples));
+
+            example.Embedding.Span.CopyTo(embeddings.AsSpan(i * Dimensions, Dimensions));
+            labels[i] = label;
+        }
+
+        return new PreparedExamples(embeddings, labels);
+    }
+
+    TrainingSummary TrainPerExample(PreparedExamples prepared, int epochs)
+    {
         float lastLoss = 0f;
+        var row = new float[Dimensions];
+        var oneHot = new float[Options.Count];
         for (int epoch = 0; epoch < epochs; epoch++)
         {
             float epochLoss = 0f;
-            foreach (var ex in examples)
+            for (int i = 0; i < prepared.Labels.Length; i++)
             {
-                if (ex.Embedding.Length != Dimensions)
-                    throw new ArgumentException($"Example embedding dimension {ex.Embedding.Length} does not match {Dimensions}.");
-
-                int label = IndexOfOption(ex.Option);
-                if (label < 0)
-                    throw new ArgumentException($"Unknown option '{ex.Option}'.", nameof(examples));
-
-                var x = ReverseGradTensor<float>.FromMatrix(ex.Embedding.ToArray(), 1, Dimensions, requiresGrad: false);
-                var target = new float[Options.Count];
-                target[label] = 1f;
-                var y = ReverseGradTensor<float>.FromMatrix(target, 1, Options.Count, requiresGrad: false);
+                prepared.Embeddings.AsSpan(i * Dimensions, Dimensions).CopyTo(row);
+                Array.Clear(oneHot);
+                oneHot[prepared.Labels[i]] = 1f;
+                var x = ReverseGradTensor<float>.FromMatrix(row, 1, Dimensions, requiresGrad: false);
+                var y = ReverseGradTensor<float>.FromMatrix(oneHot, 1, Options.Count, requiresGrad: false);
 
                 using (GradientUtils.Grad())
                 {
@@ -443,10 +487,29 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
                     epochLoss += loss[0];
                 }
             }
-            lastLoss = epochLoss / examples.Count;
+            lastLoss = epochLoss / prepared.Labels.Length;
         }
 
-        return new TrainingSummary(epochs, examples.Count, lastLoss);
+        return new TrainingSummary(epochs, prepared.Labels.Length, lastLoss);
+    }
+
+    internal void CopyParametersTo(Span<float> weight, Span<float> bias)
+    {
+        if (linear.Weight is null)
+            throw new InvalidOperationException("Linear weight has not been loaded.");
+        if (!linear.Weight.Tensor.Data.TryGetSpan(out var weightSpan))
+            throw new InvalidOperationException("Linear weight is not a contiguous span.");
+        if (weight.Length != weightSpan.Length)
+            throw new ArgumentException("Weight destination length does not match the head.", nameof(weight));
+        weightSpan.CopyTo(weight);
+
+        if (linear.Bias is null)
+            throw new InvalidOperationException("Linear bias has not been loaded.");
+        if (!linear.Bias.Tensor.Data.TryGetSpan(out var biasSpan))
+            throw new InvalidOperationException("Linear bias is not a contiguous span.");
+        if (bias.Length != biasSpan.Length)
+            throw new ArgumentException("Bias destination length does not match the head.", nameof(bias));
+        biasSpan.CopyTo(bias);
     }
 
     int IndexOfOption(string option)
@@ -543,6 +606,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         return new ThresholdMetrics(answeredCount, coverage, answeredAccuracy);
     }
 
+    readonly record struct PreparedExamples(float[] Embeddings, int[] Labels);
     readonly record struct EvaluatedExample(int PredictedIndex, int Label, double Confidence, bool IsNoneWin, bool IsCorrect, double LabelProbability, double BrierScore);
     readonly record struct ThresholdMetrics(int AnsweredCount, double Coverage, double AnsweredAccuracy);
 
