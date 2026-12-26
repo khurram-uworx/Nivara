@@ -1,6 +1,6 @@
 # Design Note: Arrow Import Zero-Copy Ownership Rule
 
-Status: **Implemented** on branch `khurram/2080`. The pull request is the landing record. This document remains the ownership rule; it does not itself change code.
+Status: **Implemented** in PR #2095. This document remains the ownership rule; it does not itself change code.
 Issue: #861. Related: #835, #836, #840, #843, `docs/plan/ARROW-ROADMAP.md` Phase D.
 
 This note defines the ownership/lifetime rule required before `ArrowInterop.FromArrowTable` /
