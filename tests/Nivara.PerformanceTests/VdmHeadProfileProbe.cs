@@ -8,7 +8,7 @@ namespace Nivara.PerformanceTests;
 
 /// <summary>
 /// <c>--vdm-head-profile</c>: Release timings for <see cref="VdmLinearChoiceHead.CalibrateTemperature"/>
-/// and one <see cref="VdmLinearChoiceHead.Train"/> epoch at the sizes in issue #1909.
+/// and one <see cref="VdmLinearChoiceHead.Train(IReadOnlyList{LabeledExample}, int)"/> epoch at the sizes in issue #1909.
 /// Synthetic embeddings only. Human-run; not part of the scenario gate.
 /// </summary>
 static class VdmHeadProfileProbe
