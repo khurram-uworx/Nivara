@@ -34,6 +34,16 @@ Edit only `rms_norm_gemv_swiglu_q5_0_subgroup` in `src/Nivara.Extensions/Silk/Si
 
 Out of scope: QKV, rope, down-proj, LM head, BF16/safeTensors kernels, predecode/repack, a second kernel name, tolerance changes.
 
+## Grounding (G1)
+
+Cleared. No plan amendment. The human already asked to implement this plan.
+
+Microsoft Learn has no OpenCL subgroup builtins. The [OpenCL](https://learn.microsoft.com/windows/win32/devnotes/opencl) page points at the Khronos registry. BCL `Avx2.Shuffle` / `Sse2.Shuffle` are unrelated CPU intrinsics; do not use them. `BitConverter.HalfToInt16Bits` exists, but the kernel must keep the existing scalar `half_from_uchar` (`as_half`) path. No `vload` of half.
+
+Khronos `sub_group_broadcast(gentype x, uint sub_group_local_id)` (`float` and `uint` are `gentype`) must be encountered by every work-item in the subgroup, with the same index, and the index must be `< get_sub_group_size()`. It does not cross subgroups. That is why lane 0 is `sgLocal == 0`, the shuffle/broadcast sits outside that `if`, and `avail` guards stay uniform. The locked driver does not advertise `cl_khr_subgroups`. The 1889 probe is the authority for `intel_sub_group_shuffle(float/uint, 0u)` on that driver. Prefer KHR only when `SILK_SUBGROUP_KHR` is defined, matching the probe.
+
+Code-memory impact of `SilkLauncher.RmsNormGemvSwiGluQ5_0Subgroup`: callers are the two parity tests and `SilkQwenGpuRunner.RmsNormGemvSwiGluQuant` (from `DecodeCachedCore`). No other production caller.
+
 ## Blast radius
 
 - Symbol: `Nivara.Silk.SilkKernels.RmsNormGemvSwiGluQ5_0Subgroup` (the OpenCL body behind that name).
