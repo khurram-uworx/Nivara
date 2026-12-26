@@ -185,6 +185,56 @@ static class ChunkedColumnProbe
                 flat: () => { _ = flatCachedA.LessThan(flatCachedB); },
                 chunked: () => { _ = chunkedCachedA.LessThan(chunkedCachedB); });
 
+            // Siblings left on the slow path by the first #2078 decision. Uncached only.
+            // Column divide uses a constant 2, because the identity data contains 0.
+            var twos = new int[TotalN];
+            Array.Fill(twos, 2);
+            var flatTwos = new ColumnStorage<int>(twos);
+            var chunksTwos = new ColumnStorage<int>[k];
+            for (int ci = 0; ci < k; ci++)
+            {
+                var chunkTwos = new int[chunkLength];
+                Array.Fill(chunkTwos, 2);
+                chunksTwos[ci] = new ColumnStorage<int>(chunkTwos);
+            }
+
+            AddCell($"multiply scalar (1 op) uncached", k, false,
+                flat: () => { var c = new NivaraColumn<int>(flatStoreNN); _ = c.Multiply(2); },
+                chunked: () => { var c = new NivaraColumn<int>(new ChunkedColumn<int>(chunksNN)); _ = c.Multiply(2); });
+            AddCell($"multiply column (2 ops) uncached", k, false,
+                flat: () => { var a = new NivaraColumn<int>(flatStoreNN); var b = new NivaraColumn<int>(flatTwos); _ = a.Multiply(b); },
+                chunked: () => { var a = new NivaraColumn<int>(new ChunkedColumn<int>(chunksNN)); var b = new NivaraColumn<int>(new ChunkedColumn<int>(chunksTwos)); _ = a.Multiply(b); });
+            AddCell($"subtract scalar (1 op) uncached", k, false,
+                flat: () => { var c = new NivaraColumn<int>(flatStoreNN); _ = c.Subtract(1); },
+                chunked: () => { var c = new NivaraColumn<int>(new ChunkedColumn<int>(chunksNN)); _ = c.Subtract(1); });
+            AddCell($"subtract column (2 ops) uncached", k, false,
+                flat: () => { var a = new NivaraColumn<int>(flatStoreNN); var b = new NivaraColumn<int>(flatStoreNN2); _ = a.Subtract(b); },
+                chunked: () => { var a = new NivaraColumn<int>(new ChunkedColumn<int>(chunksNN)); var b = new NivaraColumn<int>(new ChunkedColumn<int>(chunksNN)); _ = a.Subtract(b); });
+            AddCell($"divide scalar (1 op) uncached", k, false,
+                flat: () => { var c = new NivaraColumn<int>(flatStoreNN); _ = c.Divide(2); },
+                chunked: () => { var c = new NivaraColumn<int>(new ChunkedColumn<int>(chunksNN)); _ = c.Divide(2); });
+            AddCell($"divide column (2 ops) uncached", k, false,
+                flat: () => { var a = new NivaraColumn<int>(flatStoreNN); var b = new NivaraColumn<int>(flatTwos); _ = a.Divide(b); },
+                chunked: () => { var a = new NivaraColumn<int>(new ChunkedColumn<int>(chunksNN)); var b = new NivaraColumn<int>(new ChunkedColumn<int>(chunksTwos)); _ = a.Divide(b); });
+            AddCell($"not-equal scalar (1 op) uncached", k, false,
+                flat: () => { var c = new NivaraColumn<int>(flatStoreNN); _ = c.NotEqualTo(1); },
+                chunked: () => { var c = new NivaraColumn<int>(new ChunkedColumn<int>(chunksNN)); _ = c.NotEqualTo(1); });
+            AddCell($"not-equal column (2 ops) uncached", k, false,
+                flat: () => { var a = new NivaraColumn<int>(flatStoreNN); var b = new NivaraColumn<int>(flatStoreNN2); _ = a.NotEqualTo(b); },
+                chunked: () => { var a = new NivaraColumn<int>(new ChunkedColumn<int>(chunksNN)); var b = new NivaraColumn<int>(new ChunkedColumn<int>(chunksNN)); _ = a.NotEqualTo(b); });
+            AddCell($"gte scalar (1 op) uncached", k, false,
+                flat: () => { var c = new NivaraColumn<int>(flatStoreNN); _ = c.GreaterThanOrEqual(1); },
+                chunked: () => { var c = new NivaraColumn<int>(new ChunkedColumn<int>(chunksNN)); _ = c.GreaterThanOrEqual(1); });
+            AddCell($"gte column (2 ops) uncached", k, false,
+                flat: () => { var a = new NivaraColumn<int>(flatStoreNN); var b = new NivaraColumn<int>(flatStoreNN2); _ = a.GreaterThanOrEqual(b); },
+                chunked: () => { var a = new NivaraColumn<int>(new ChunkedColumn<int>(chunksNN)); var b = new NivaraColumn<int>(new ChunkedColumn<int>(chunksNN)); _ = a.GreaterThanOrEqual(b); });
+            AddCell($"lte scalar (1 op) uncached", k, false,
+                flat: () => { var c = new NivaraColumn<int>(flatStoreNN); _ = c.LessThanOrEqual(1); },
+                chunked: () => { var c = new NivaraColumn<int>(new ChunkedColumn<int>(chunksNN)); _ = c.LessThanOrEqual(1); });
+            AddCell($"lte column (2 ops) uncached", k, false,
+                flat: () => { var a = new NivaraColumn<int>(flatStoreNN); var b = new NivaraColumn<int>(flatStoreNN2); _ = a.LessThanOrEqual(b); },
+                chunked: () => { var a = new NivaraColumn<int>(new ChunkedColumn<int>(chunksNN)); var b = new NivaraColumn<int>(new ChunkedColumn<int>(chunksNN)); _ = a.LessThanOrEqual(b); });
+
             // Null-bearing operands (mask copy path): scalar + column add.
             AddCell($"scalar add w/ nulls (1 op) uncached", k, true,
                 flat: () => { var c = new NivaraColumn<int>(flatStoreNull); _ = c + 1; },
