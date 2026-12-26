@@ -1,13 +1,16 @@
 using Nivara.AutoDiff.Operations;
 using Nivara.AutoDiff.Utilities;
 using System.Numerics;
+using System.Numerics.Tensors;
 
 namespace Nivara.AutoDiff.Nn;
 
 /// <summary>
-/// Adaptive average pooling over 2D spatial dimensions. Accepts a 4D input
-/// <c>[N, C, H, W]</c> and produces output of shape <c>[N, C, outputSize, outputSize]</c>
-/// by averaging each non-overlapping input region onto the output grid.
+/// Global average pooling over 2D spatial dimensions. Accepts a 4D input
+/// <c>[N, C, H, W]</c> and writes each channel's spatial mean into every cell of
+/// that channel's <c>[outputSize, outputSize]</c> grid. <c>outputSize</c> of 1 is
+/// adaptive average pooling, which is the shape the vision models and the Silk
+/// kernel use. A larger grid repeats the same mean; it does not window the input.
 /// </summary>
 public sealed class AdaptiveAvgPool2d<T> : Module<T> where T : struct, IFloatingPointIeee754<T>
 {
@@ -19,7 +22,7 @@ public sealed class AdaptiveAvgPool2d<T> : Module<T> where T : struct, IFloating
     /// <summary>
     /// Creates an adaptive average pooling layer.
     /// </summary>
-    /// <param name="outputSize">The height/width of the square output grid (must be positive)</param>
+    /// <param name="outputSize">The height/width of the square output grid (must be positive). 1 is global pooling.</param>
     public AdaptiveAvgPool2d(int outputSize)
     {
         if (outputSize <= 0) throw new ArgumentOutOfRangeException(nameof(outputSize));
@@ -27,7 +30,8 @@ public sealed class AdaptiveAvgPool2d<T> : Module<T> where T : struct, IFloating
     }
 
     /// <summary>
-    /// Pools a 4D input <c>[N, C, H, W]</c> into <c>[N, C, outputSize, outputSize]</c>.
+    /// Pools a 4D input <c>[N, C, H, W]</c> into <c>[N, C, outputSize, outputSize]</c>
+    /// by repeating each channel's spatial mean.
     /// </summary>
     /// <param name="input">The input tensor (rank 4)</param>
     /// <returns>The pooled tensor</returns>
@@ -90,20 +94,8 @@ public sealed class AdaptiveAvgPool2d<T> : Module<T> where T : struct, IFloating
             {
                 int inBase = (batch * c + ch) * spatialIn;
                 int outBase = (batch * c + ch) * spatialOut;
-
-                for (int oh = 0; oh < outH; oh++)
-                {
-                    for (int ow = 0; ow < outW; ow++)
-                    {
-                        T sum = T.Zero;
-                        for (int ih = 0; ih < h; ih++)
-                        {
-                            for (int iw = 0; iw < w; iw++)
-                                sum += input[inBase + ih * w + iw];
-                        }
-                        output[outBase + oh * outW + ow] = sum * scale;
-                    }
-                }
+                T mean = TensorPrimitives.Sum(input.Slice(inBase, spatialIn)) * scale;
+                output.Slice(outBase, spatialOut).Fill(mean);
             }
         }
     }
@@ -122,19 +114,8 @@ public sealed class AdaptiveAvgPool2d<T> : Module<T> where T : struct, IFloating
             {
                 int inBase = (batch * c + ch) * spatialIn;
                 int outBase = (batch * c + ch) * spatialOut;
-
-                for (int oh = 0; oh < outH; oh++)
-                {
-                    for (int ow = 0; ow < outW; ow++)
-                    {
-                        T gradVal = gradOut[outBase + oh * outW + ow] * scale;
-                        for (int ih = 0; ih < h; ih++)
-                        {
-                            for (int iw = 0; iw < w; iw++)
-                                inputGrad[inBase + ih * w + iw] += gradVal;
-                        }
-                    }
-                }
+                T addend = TensorPrimitives.Sum(gradOut.Slice(outBase, spatialOut)) * scale;
+                inputGrad.Slice(inBase, spatialIn).Fill(addend);
             }
         }
     }
