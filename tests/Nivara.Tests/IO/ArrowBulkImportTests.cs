@@ -201,6 +201,101 @@ public class ArrowBulkImportTests
     }
 
     [Test]
+    public void FromArrowArray_NullFreeInt_MatchesValuesAndOmitsNullMask()
+    {
+        var series = ArrowInterop.FromArrowArray<int>(Values(1, 2, 3, 4));
+
+        Assert.That(series.Values.HasNulls, Is.False);
+        Assert.That(series.Values.Storage, Is.InstanceOf<ColumnStorage<int>>());
+        Assert.That(new[] { series.Values[0], series.Values[1], series.Values[2], series.Values[3] }, Is.EqualTo(new[] { 1, 2, 3, 4 }));
+    }
+
+    [Test]
+    public void FromArrowArray_MixedNullInt_ScrubsUndefinedNullSlots()
+    {
+        var series = ArrowInterop.FromArrowArray<int>(Primitive(new[] { 5, 99, 7 }, new[] { false, true, false }, 1));
+
+        Assert.That(series.Values.IsNull(1), Is.True);
+        Assert.That(series.Values[0], Is.EqualTo(5));
+        Assert.That(series.Values[1], Is.EqualTo(0));
+        Assert.That(series.Values[2], Is.EqualTo(7));
+    }
+
+    [Test]
+    public void FromArrowArray_SlicedInt_AppliesElementOffset()
+    {
+        var array = Primitive(new[] { 10, 20, 30, 99, 50 }, new[] { false, false, false, true, false }, 1, offset: 2, length: 3);
+        var series = ArrowInterop.FromArrowArray<int>(array);
+
+        Assert.That(series.Values.Length, Is.EqualTo(3));
+        Assert.That(series.Values.IsNull(1), Is.True);
+        Assert.That(series.Values[0], Is.EqualTo(30));
+        Assert.That(series.Values[1], Is.EqualTo(0));
+        Assert.That(series.Values[2], Is.EqualTo(50));
+    }
+
+    [Test]
+    public void FromArrowArray_HalfMixed_ScrubsNullSlot()
+    {
+        var array = Primitive<Half>(new[] { (Half)1.5f, (Half)9f, (Half)(-2f) }, new[] { false, true, false }, 1, new HalfFloatType());
+        var series = ArrowInterop.FromArrowArray<Half>(array);
+
+        Assert.That(series.Values.IsNull(1), Is.True);
+        Assert.That(series.Values[0], Is.EqualTo((Half)1.5f));
+        Assert.That(series.Values[1], Is.EqualTo((Half)0f));
+        Assert.That(series.Values[2], Is.EqualTo((Half)(-2f)));
+    }
+
+    [Test]
+    public void FromArrowArray_ThrowingPrimitiveArray_DoesNotCallValueAccessor()
+    {
+        var data = new ArrayData(Int32Type.Default, 3, 0, 0, new[] { ArrowBuffer.Empty, ValueBuffer(new[] { 4, 5, 6 }) });
+        var series = ArrowInterop.FromArrowArray<int>(new ThrowingIntArray(data));
+
+        Assert.That(new[] { series.Values[0], series.Values[1], series.Values[2] }, Is.EqualTo(new[] { 4, 5, 6 }));
+        Assert.That(series.Values.HasNulls, Is.False);
+    }
+
+    [Test]
+    public void FromArrowArray_UseZeroCopyTrue_DoesNotAliasValuesBuffer()
+    {
+        var bytes = new byte[12];
+        MemoryMarshal.AsBytes(new[] { 1, 2, 3 }.AsSpan()).CopyTo(bytes);
+        var data = new ArrayData(Int32Type.Default, 3, 0, 0, new[] { ArrowBuffer.Empty, new ArrowBuffer(bytes) });
+        var series = ArrowInterop.FromArrowArray<int>((Int32Array)ArrowArrayFactory.BuildArray(data), ZeroCopy);
+
+        bytes[0] = 99;
+
+        Assert.That(series.Values[0], Is.EqualTo(1));
+        Assert.That(series.Values[1], Is.EqualTo(2));
+        Assert.That(series.Values[2], Is.EqualTo(3));
+    }
+
+    [Test]
+    public void FromArrowArray_IneligibleTypes_StillRoundTrip()
+    {
+        var text = ArrowInterop.FromArrowArray<string>(ArrowInterop.ToArrowArray(new NivaraSeries<string>(NivaraColumn.Create(new string[] { "a", null!, "c" }))));
+        Assert.That(text.Values[0], Is.EqualTo("a"));
+        Assert.That(text.Values.IsNull(1), Is.True);
+        Assert.That(text.Values[2], Is.EqualTo("c"));
+
+        var flag = ArrowInterop.FromArrowArray<bool>(ArrowInterop.ToArrowArray(new NivaraSeries<bool>(NivaraColumn.CreateFromNullable(new bool?[] { true, null, false }))));
+        Assert.That(flag.Values[0], Is.True);
+        Assert.That(flag.Values.IsNull(1), Is.True);
+        Assert.That(flag.Values[2], Is.False);
+
+        var when = ArrowInterop.FromArrowArray<DateTime>(ArrowInterop.ToArrowArray(new NivaraSeries<DateTime>(NivaraColumn.CreateFromNullable(new DateTime?[]
+        {
+            new DateTime(2024, 1, 2, 3, 4, 5, DateTimeKind.Utc),
+            null,
+            new DateTime(2024, 6, 7, 8, 9, 10, DateTimeKind.Utc)
+        }))));
+        Assert.That(when.Values[0], Is.EqualTo(new DateTime(2024, 1, 2, 3, 4, 5, DateTimeKind.Utc)));
+        Assert.That(when.Values.IsNull(1), Is.True);
+        Assert.That(when.Values[2], Is.EqualTo(new DateTime(2024, 6, 7, 8, 9, 10, DateTimeKind.Utc)));
+    }
+
+    [Test]
     public void TryCopyPrimitiveValues_OffsetSlice_CopiesLogicalElementsOnly()
     {
         var array = Primitive(new[] { 1, 2, 3, 4 }, new[] { false, false, false, false }, 0, offset: 2, length: 2);

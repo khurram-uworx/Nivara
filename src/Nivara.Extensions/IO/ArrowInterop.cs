@@ -293,19 +293,14 @@ public static class ArrowInterop
                 return NivaraSeries.Create(System.Array.Empty<T>());
             }
 
-            // Extract data directly from the Arrow array, preserving null positions via a mask
-            // (the previous path dropped nulls and produced an all-valid Nivara series).
-            var validityBytes = (arrowArray.Data.Buffers.Length > 0)
-                ? arrowArray.Data.Buffers[0].Span
-                : ReadOnlySpan<byte>.Empty;
-            var nullMask = ArrowValidityMask.ToNullMask(validityBytes, (int)arrowArray.Data.Offset, (int)arrowArray.Length);
-
+            // Preserve null positions via a mask. The previous path dropped nulls and
+            // produced an all-valid series. Eligible primitives copy the values buffer once.
             var data = new T[arrowArray.Length];
-            for (int i = 0; i < arrowArray.Length; i++)
-            {
-                if (!nullMask[i])
-                    data[i] = ExtractValueFromArrowArray<T>(arrowArray, i, options);
-            }
+            var nullMask = new bool[arrowArray.Length];
+            bool anyNull = FillChunk(arrowArray, data, 0, nullMask, options);
+
+            if (IsBulkEligible<T>())
+                return new NivaraSeries<T>(new NivaraColumn<T>(OwnedStorage(data, nullMask, anyNull)));
 
             var column = NivaraColumn<T>.CreateFromSpans(data.AsSpan(), nullMask.AsSpan());
             return new NivaraSeries<T>(column);
