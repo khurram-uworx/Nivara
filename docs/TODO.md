@@ -8,7 +8,11 @@ Close [issue #2081](https://github.com/khurram-uworx/Nivara/issues/2081) by a nu
 
 As each task executes, if deferred work or a concern appears outside this plan, create a GitHub issue immediately (`gh issue create --repo khurram-uworx/Nivara`) and record it here. Do not hold it in memory.
 
-## Blocking decision (G1 — do not implement until the human clears this)
+## Blocking decision (G1 — cleared)
+
+Human cleared CurrentCulture. The decision sort cell uses `string.CompareTo` against `ReadOnlySpan<char>.CompareTo(..., StringComparison.CurrentCulture)`. Groupby stays ordinal equality with hashes filled before the timed region. A sort-cell win authorizes only that culture span compare, not an ordinal sort. Landing, if the bar clears, still stops for a human before any `src/` edit.
+
+## Blocking decision (G1 — original, kept for the review)
 
 Production string sort does not use the comparator a raw byte buffer compares with.
 

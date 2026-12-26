@@ -63,6 +63,9 @@ static class Program
             a.Equals("--chunked-vs-flat", StringComparison.OrdinalIgnoreCase)))
             return ChunkedColumnProbe.Run();
 
+        if (args.Any(a => a.Equals("--string-layout", StringComparison.OrdinalIgnoreCase)))
+            return VariableBinaryStringProbe.Run();
+
         if (args.Any(a => a.Equals("--dropped-scan", StringComparison.OrdinalIgnoreCase)))
             return DroppedScanHandleProbe.Run();
 

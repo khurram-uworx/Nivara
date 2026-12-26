@@ -125,6 +125,17 @@ a throwaway harness:
   | gte column | 13.743 | 11.135 | 15.983 | yes |
   | lte scalar | 1.775 | 1.725 | 2.811 | yes |
   | lte column | 11.886 | 11.733 | 15.531 | yes |
+- `--string-layout` — issue 2081 decision probe. 1,000,000 ASCII rows, lengths 16–32,
+  cardinalities 100 / 10,000 / all distinct. Compares a `string[]` with a local native-endian
+  UTF-16 byte buffer plus `int` offsets. Sort is an argsort: `string.CompareTo` versus
+  `ReadOnlySpan<char>.CompareTo(..., StringComparison.CurrentCulture)`. Groupby hashes are
+  filled before the timed region; the timed work is equality (`string.Equals` versus
+  `SequenceEqual` on the char span). Five warmups, 30 rounds, the first side alternates,
+  noise band ±3%. Ratio = median(`string[]`) / median(variable-binary). Greater than 1 means
+  the byte layout is faster. Land only if a cell's median ratio is at least 1.30. Not part of
+  `release/run-benchmarks.cmd`. Debug builds exit without a decision.
+
+  `dotnet run -c Release --project tests/Nivara.PerformanceTests -- --string-layout`
 - `--gemm` — tiled-GEMM regression gate (#435): the lasting promotion of the deleted
   `%TEMP%\opencode\gemm-measure\` harness. Loads all ten ILGPU GEMM kernels
   (`samples/Nivara.Samples/Gpu/GemmKernels.cs` — `OneToOne`, `Row4`, the M2 fused
