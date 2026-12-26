@@ -269,6 +269,8 @@ public class VdmDecisionClientTests
         Assert.That(metadata.Abstained, Is.False);
         Assert.That(metadata.Calibrated, Is.False);
         Assert.That(metadata.Confidence, Is.GreaterThan(0.33).And.LessThanOrEqualTo(1.0));
+        Assert.That(metadata.AbstentionReason, Is.Null);
+        Assert.That(metadata.AbstentionThreshold, Is.Null);
     }
 
     [Test]
@@ -297,6 +299,8 @@ public class VdmDecisionClientTests
         Assert.That(metadata!.Abstained, Is.True);
         Assert.That(metadata.Confidence, Is.EqualTo(0.0));
         Assert.That(metadata.Source, Is.EqualTo("nearest_outcome"));
+        Assert.That(metadata.AbstentionReason, Is.EqualTo(VdmDecisionMetadata.AbstentionReasonMissingEvidence));
+        Assert.That(metadata.AbstentionThreshold, Is.Null);
     }
 
     [Test]
@@ -322,6 +326,12 @@ public class VdmDecisionClientTests
 
         var answer = (UnansweredDecisionAnswer)response.Answers[0];
         Assert.That(answer.Reason, Is.EqualTo(DecisionUnansweredReason.Refusal));
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.Source, Is.EqualTo("nearest_outcome"));
+        Assert.That(metadata.Abstained, Is.True);
+        Assert.That(metadata.Confidence, Is.EqualTo(0.0));
+        Assert.That(metadata.AbstentionReason, Is.EqualTo(VdmDecisionMetadata.AbstentionReasonInsufficientEvidence));
+        Assert.That(metadata.AbstentionThreshold, Is.Null);
     }
 
     [Test]
@@ -458,8 +468,10 @@ public class VdmDecisionClientTests
         Assert.That(metadata!.Source, Is.EqualTo("head"));
         Assert.That(metadata.Abstained, Is.True);
         Assert.That(metadata.Calibrated, Is.False);
-        Assert.That(metadata.Confidence, Is.EqualTo(0.0));
+        Assert.That(metadata.Confidence, Is.GreaterThan(0.0).And.LessThan(1.0));
         Assert.That(metadata.NoneProbability, Is.EqualTo(0.0));
+        Assert.That(metadata.AbstentionReason, Is.EqualTo(VdmDecisionMetadata.AbstentionReasonThreshold));
+        Assert.That(metadata.AbstentionThreshold, Is.EqualTo(1.0));
     }
 
     [Test]
@@ -499,6 +511,9 @@ public class VdmDecisionClientTests
         Assert.That(metadata.Abstained, Is.True);
         Assert.That(metadata.Calibrated, Is.False);
         Assert.That(metadata.NoneProbability, Is.GreaterThanOrEqualTo(0.0).And.LessThan(1.0));
+        Assert.That(metadata.Confidence, Is.GreaterThan(0.0).And.LessThanOrEqualTo(1.0));
+        Assert.That(metadata.AbstentionThreshold, Is.EqualTo(1.0));
+        Assert.That(metadata.AbstentionReason, Is.EqualTo(VdmDecisionMetadata.AbstentionReasonThreshold).Or.EqualTo(VdmDecisionMetadata.AbstentionReasonNaturalNone));
     }
 
     [Test]
@@ -544,6 +559,8 @@ public class VdmDecisionClientTests
         Assert.That(metadata!.Source, Is.EqualTo("head"));
         Assert.That(metadata.Calibrated, Is.True);
         Assert.That(metadata.Abstained, Is.False);
+        Assert.That(metadata.AbstentionReason, Is.Null);
+        Assert.That(metadata.AbstentionThreshold, Is.Null);
     }
 
     [Test]
@@ -682,6 +699,86 @@ public class VdmDecisionClientTests
         Assert.That(metadata.Abstained, Is.True);
         Assert.That(metadata.Calibrated, Is.True);
         Assert.That(metadata.NoneProbability, Is.EqualTo(0.7).Within(0.0001));
+        Assert.That(metadata.Confidence, Is.EqualTo(0.2).Within(0.0001));
+        Assert.That(metadata.AbstentionReason, Is.EqualTo(VdmDecisionMetadata.AbstentionReasonNaturalNone));
+        Assert.That(metadata.AbstentionThreshold, Is.Null);
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_HeadNaturalNone_ReportsReasonAndPreservesConfidence()
+    {
+        var metadata = await DecideHeadRefusalAsync(new VdmChoiceDecision(
+            Choice: "none",
+            Confidence: 0.7,
+            Probabilities: new Dictionary<string, double>(StringComparer.Ordinal) { ["account"] = 0.3, ["none"] = 0.7 },
+            NoneProbability: 0.7,
+            Abstained: true,
+            Calibrated: false));
+
+        Assert.That(metadata.AbstentionReason, Is.EqualTo(VdmDecisionMetadata.AbstentionReasonNaturalNone));
+        Assert.That(metadata.Confidence, Is.EqualTo(0.7).Within(0.0001));
+        Assert.That(metadata.NoneProbability, Is.EqualTo(0.7).Within(0.0001));
+        Assert.That(metadata.AbstentionThreshold, Is.Null);
+        Assert.That(metadata.Source, Is.EqualTo("head"));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_HeadThresholdWithoutNone_ReportsThresholdReason()
+    {
+        var metadata = await DecideHeadRefusalAsync(new VdmChoiceDecision(
+            Choice: "billing",
+            Confidence: 0.4,
+            Probabilities: new Dictionary<string, double>(StringComparer.Ordinal) { ["account"] = 0.3, ["billing"] = 0.4 },
+            NoneProbability: 0d,
+            Abstained: true,
+            Calibrated: false));
+
+        Assert.That(metadata.AbstentionReason, Is.EqualTo(VdmDecisionMetadata.AbstentionReasonThreshold));
+        Assert.That(metadata.Confidence, Is.EqualTo(0.4).Within(0.0001));
+        Assert.That(metadata.NoneProbability, Is.EqualTo(0d));
+        Assert.That(metadata.AbstentionThreshold, Is.Null);
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_HeadThresholdWithNone_ReportsRewriteAsThreshold()
+    {
+        var metadata = await DecideHeadRefusalAsync(new VdmChoiceDecision(
+            Choice: "none",
+            Confidence: 0.55,
+            Probabilities: new Dictionary<string, double>(StringComparer.Ordinal) { ["billing"] = 0.55, ["none"] = 0.2 },
+            NoneProbability: 0.2,
+            Abstained: true,
+            Calibrated: false));
+
+        Assert.That(metadata.AbstentionReason, Is.EqualTo(VdmDecisionMetadata.AbstentionReasonThreshold));
+        Assert.That(metadata.Confidence, Is.EqualTo(0.55).Within(0.0001));
+        Assert.That(metadata.NoneProbability, Is.EqualTo(0.2).Within(0.0001));
+    }
+
+    async Task<VdmDecisionMetadata> DecideHeadRefusalAsync(VdmChoiceDecision decision)
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateStoreAsync(embedder);
+        var head = new DelegateChoiceHead(_ => decision);
+        using var client = new VdmDecisionClient(store, head);
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("account", "login"),
+                new DecisionCandidate("billing", "payments")
+            ])
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+        var answer = (UnansweredDecisionAnswer)response.Answers[0];
+        Assert.That(answer.Reason, Is.EqualTo(DecisionUnansweredReason.Refusal));
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata, Is.Not.Null);
+        return metadata!;
     }
 
     sealed class DelegateChoiceHead(Func<VdmChoiceContext, VdmChoiceDecision?> decide) : IVdmChoiceHead
