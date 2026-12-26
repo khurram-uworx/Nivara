@@ -11830,11 +11830,14 @@ internal static class SilkKernels
            re-derives its block offset with two integer divisions plus a multiply. These variants
            give one subgroup BLOCK columns, split k across lanes, and hoist the index math to a
            whole 32-element block, so a lane reads exactly its own byte of the block.
-           Geometry matches the existing subgroup kernels: the launch is GemvKSplitGlobalCols
-           (GEMVLANES threads per BLOCK columns) and a subgroup is assumed to be GEMVLANES lanes,
-           the same contract as rms_norm_gemv_subgroup. Callers gate on aCols % 32 (q8_0/q5_0) or
-           aCols % 256 (q4_k/q6_k) and fall back to the base kernel otherwise. Accumulation order
-           is strided, so results differ by a few ULP; parity is tolerance-based.
+           Geometry: the launch is GemvKSplitGlobalCols (GEMVLANES threads per BLOCK columns).
+           Do not assume get_sub_group_size() is GEMVLANES. Block-32 K coverage strides
+           elem = sgLocal; elem < 32; elem += sgSize, and the reader lane is elem, not sgLocal.
+           Header sharing stays on rms_norm_gemv_swiglu_q5_0_subgroup only. Rope kernels still
+           own columns by workgroup id; a 16-lane compile duplicates that write, it does not
+           skip columns. Callers gate on aCols % 32 (q8_0/q5_0) or aCols % 256 (q4_k/q6_k)
+           and fall back to the base kernel otherwise. Accumulation order is strided, so
+           results differ by a few ULP; parity is tolerance-based.
 
            The k-quant kernels walk a flat 32-element block index and derive (super-block, sub-block)
            with shifts, exactly as the q8_0/q5_0 variants do, instead of nesting a super-block loop
@@ -11935,12 +11938,15 @@ internal static class SilkKernels
             float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
             for (uint blk = 0; blk < nblk; ++blk)
             {
-                uint k = (blk << 5) + sgLocal;
-                float av = x[k] * normScale * gamma[k];
-                a0 += av * read_q8_0_block(w, nblk, col, blk, sgLocal);
-                if (avail > 1u) a1 += av * read_q8_0_block(w, nblk, col + 1u, blk, sgLocal);
-                if (avail > 2u) a2 += av * read_q8_0_block(w, nblk, col + 2u, blk, sgLocal);
-                if (avail > 3u) a3 += av * read_q8_0_block(w, nblk, col + 3u, blk, sgLocal);
+                for (uint elem = sgLocal; elem < 32u; elem += sgSize)
+                {
+                    uint k = (blk << 5) + elem;
+                    float av = x[k] * normScale * gamma[k];
+                    a0 += av * read_q8_0_block(w, nblk, col, blk, elem);
+                    if (avail > 1u) a1 += av * read_q8_0_block(w, nblk, col + 1u, blk, elem);
+                    if (avail > 2u) a2 += av * read_q8_0_block(w, nblk, col + 2u, blk, elem);
+                    if (avail > 3u) a3 += av * read_q8_0_block(w, nblk, col + 3u, blk, elem);
+                }
             }
             a0 = sub_group_reduce_add(a0);
             a1 = sub_group_reduce_add(a1);
@@ -12148,12 +12154,15 @@ internal static class SilkKernels
             float a0=0.0f,a1=0.0f,a2=0.0f,a3=0.0f;
             for (uint blk = 0; blk < nblk; ++blk)
             {
-                uint k = (blk << 5) + sgLocal;
-                float av = x[k] * normScale * gamma[k];
-                a0 += av * read_q8_0_block(b, nblk, col, blk, sgLocal);
-                if (avail > 1u) a1 += av * read_q8_0_block(b, nblk, col + 1u, blk, sgLocal);
-                if (avail > 2u) a2 += av * read_q8_0_block(b, nblk, col + 2u, blk, sgLocal);
-                if (avail > 3u) a3 += av * read_q8_0_block(b, nblk, col + 3u, blk, sgLocal);
+                for (uint elem = sgLocal; elem < 32u; elem += sgSize)
+                {
+                    uint k = (blk << 5) + elem;
+                    float av = x[k] * normScale * gamma[k];
+                    a0 += av * read_q8_0_block(b, nblk, col, blk, elem);
+                    if (avail > 1u) a1 += av * read_q8_0_block(b, nblk, col + 1u, blk, elem);
+                    if (avail > 2u) a2 += av * read_q8_0_block(b, nblk, col + 2u, blk, elem);
+                    if (avail > 3u) a3 += av * read_q8_0_block(b, nblk, col + 3u, blk, elem);
+                }
             }
             a0 = sub_group_reduce_add(a0);
             a1 = sub_group_reduce_add(a1);
@@ -12202,12 +12211,15 @@ internal static class SilkKernels
             float a0=0.0f,a1=0.0f,a2=0.0f,a3=0.0f;
             for (uint blk = 0; blk < nblk; ++blk)
             {
-                uint k = (blk << 5) + sgLocal;
-                float av = x[k] * normScale * gamma[k];
-                a0 += av * read_q5_0_block(b, nblk, col, blk, sgLocal);
-                if (avail > 1u) a1 += av * read_q5_0_block(b, nblk, col + 1u, blk, sgLocal);
-                if (avail > 2u) a2 += av * read_q5_0_block(b, nblk, col + 2u, blk, sgLocal);
-                if (avail > 3u) a3 += av * read_q5_0_block(b, nblk, col + 3u, blk, sgLocal);
+                for (uint elem = sgLocal; elem < 32u; elem += sgSize)
+                {
+                    uint k = (blk << 5) + elem;
+                    float av = x[k] * normScale * gamma[k];
+                    a0 += av * read_q5_0_block(b, nblk, col, blk, elem);
+                    if (avail > 1u) a1 += av * read_q5_0_block(b, nblk, col + 1u, blk, elem);
+                    if (avail > 2u) a2 += av * read_q5_0_block(b, nblk, col + 2u, blk, elem);
+                    if (avail > 3u) a3 += av * read_q5_0_block(b, nblk, col + 3u, blk, elem);
+                }
             }
             a0 = sub_group_reduce_add(a0);
             a1 = sub_group_reduce_add(a1);
@@ -12276,13 +12288,16 @@ internal static class SilkKernels
                 float lo0=0.0f,hi0=0.0f,lo1=0.0f,hi1=0.0f,lo2=0.0f,hi2=0.0f,lo3=0.0f,hi3=0.0f;
                 for (uint blk = 0; blk < nblk; ++blk)
                 {
-                    uint k = (blk << 5) + sgLocal;
-                    float av = x[k] * normScale * gamma[k];
-                    lo0 += av * read_q8_0_block(b, nblk, ac0, blk, sgLocal);
-                    hi0 += av * read_q8_0_block(b, nblk, uc0, blk, sgLocal);
-                    if (avail > 1u) { lo1 += av * read_q8_0_block(b, nblk, ac1, blk, sgLocal); hi1 += av * read_q8_0_block(b, nblk, uc1, blk, sgLocal); }
-                    if (avail > 2u) { lo2 += av * read_q8_0_block(b, nblk, ac2, blk, sgLocal); hi2 += av * read_q8_0_block(b, nblk, uc2, blk, sgLocal); }
-                    if (avail > 3u) { lo3 += av * read_q8_0_block(b, nblk, ac3, blk, sgLocal); hi3 += av * read_q8_0_block(b, nblk, uc3, blk, sgLocal); }
+                    for (uint elem = sgLocal; elem < 32u; elem += sgSize)
+                    {
+                        uint k = (blk << 5) + elem;
+                        float av = x[k] * normScale * gamma[k];
+                        lo0 += av * read_q8_0_block(b, nblk, ac0, blk, elem);
+                        hi0 += av * read_q8_0_block(b, nblk, uc0, blk, elem);
+                        if (avail > 1u) { lo1 += av * read_q8_0_block(b, nblk, ac1, blk, elem); hi1 += av * read_q8_0_block(b, nblk, uc1, blk, elem); }
+                        if (avail > 2u) { lo2 += av * read_q8_0_block(b, nblk, ac2, blk, elem); hi2 += av * read_q8_0_block(b, nblk, uc2, blk, elem); }
+                        if (avail > 3u) { lo3 += av * read_q8_0_block(b, nblk, ac3, blk, elem); hi3 += av * read_q8_0_block(b, nblk, uc3, blk, elem); }
+                    }
                 }
                 lo0 = sub_group_reduce_add(lo0); hi0 = sub_group_reduce_add(hi0);
                 lo1 = sub_group_reduce_add(lo1); hi1 = sub_group_reduce_add(hi1);
@@ -12305,12 +12320,15 @@ internal static class SilkKernels
             float a0=0.0f,a1=0.0f,a2=0.0f,a3=0.0f;
             for (uint blk = 0; blk < nblk; ++blk)
             {
-                uint k = (blk << 5) + sgLocal;
-                float av = x[k] * normScale * gamma[k];
-                a0 += av * read_q8_0_block(b, nblk, base, blk, sgLocal);
-                if (avail2 > 1u) a1 += av * read_q8_0_block(b, nblk, base + 1u, blk, sgLocal);
-                if (avail2 > 2u) a2 += av * read_q8_0_block(b, nblk, base + 2u, blk, sgLocal);
-                if (avail2 > 3u) a3 += av * read_q8_0_block(b, nblk, base + 3u, blk, sgLocal);
+                for (uint elem = sgLocal; elem < 32u; elem += sgSize)
+                {
+                    uint k = (blk << 5) + elem;
+                    float av = x[k] * normScale * gamma[k];
+                    a0 += av * read_q8_0_block(b, nblk, base, blk, elem);
+                    if (avail2 > 1u) a1 += av * read_q8_0_block(b, nblk, base + 1u, blk, elem);
+                    if (avail2 > 2u) a2 += av * read_q8_0_block(b, nblk, base + 2u, blk, elem);
+                    if (avail2 > 3u) a3 += av * read_q8_0_block(b, nblk, base + 3u, blk, elem);
+                }
             }
             a0 = sub_group_reduce_add(a0); a1 = sub_group_reduce_add(a1); a2 = sub_group_reduce_add(a2); a3 = sub_group_reduce_add(a3);
             if (sgLocal == 0u)
@@ -12376,13 +12394,16 @@ internal static class SilkKernels
                 float lo0=0.0f,hi0=0.0f,lo1=0.0f,hi1=0.0f,lo2=0.0f,hi2=0.0f,lo3=0.0f,hi3=0.0f;
                 for (uint blk = 0; blk < nblk; ++blk)
                 {
-                    uint k = (blk << 5) + sgLocal;
-                    float av = x[k] * normScale * gamma[k];
-                    lo0 += av * read_q5_0_block(b, nblk, ac0, blk, sgLocal);
-                    hi0 += av * read_q5_0_block(b, nblk, uc0, blk, sgLocal);
-                    if (avail > 1u) { lo1 += av * read_q5_0_block(b, nblk, ac1, blk, sgLocal); hi1 += av * read_q5_0_block(b, nblk, uc1, blk, sgLocal); }
-                    if (avail > 2u) { lo2 += av * read_q5_0_block(b, nblk, ac2, blk, sgLocal); hi2 += av * read_q5_0_block(b, nblk, uc2, blk, sgLocal); }
-                    if (avail > 3u) { lo3 += av * read_q5_0_block(b, nblk, ac3, blk, sgLocal); hi3 += av * read_q5_0_block(b, nblk, uc3, blk, sgLocal); }
+                    for (uint elem = sgLocal; elem < 32u; elem += sgSize)
+                    {
+                        uint k = (blk << 5) + elem;
+                        float av = x[k] * normScale * gamma[k];
+                        lo0 += av * read_q5_0_block(b, nblk, ac0, blk, elem);
+                        hi0 += av * read_q5_0_block(b, nblk, uc0, blk, elem);
+                        if (avail > 1u) { lo1 += av * read_q5_0_block(b, nblk, ac1, blk, elem); hi1 += av * read_q5_0_block(b, nblk, uc1, blk, elem); }
+                        if (avail > 2u) { lo2 += av * read_q5_0_block(b, nblk, ac2, blk, elem); hi2 += av * read_q5_0_block(b, nblk, uc2, blk, elem); }
+                        if (avail > 3u) { lo3 += av * read_q5_0_block(b, nblk, ac3, blk, elem); hi3 += av * read_q5_0_block(b, nblk, uc3, blk, elem); }
+                    }
                 }
                 lo0 = sub_group_reduce_add(lo0); hi0 = sub_group_reduce_add(hi0);
                 lo1 = sub_group_reduce_add(lo1); hi1 = sub_group_reduce_add(hi1);
@@ -12405,12 +12426,15 @@ internal static class SilkKernels
             float a0=0.0f,a1=0.0f,a2=0.0f,a3=0.0f;
             for (uint blk = 0; blk < nblk; ++blk)
             {
-                uint k = (blk << 5) + sgLocal;
-                float av = x[k] * normScale * gamma[k];
-                a0 += av * read_q5_0_block(b, nblk, base, blk, sgLocal);
-                if (avail2 > 1u) a1 += av * read_q5_0_block(b, nblk, base + 1u, blk, sgLocal);
-                if (avail2 > 2u) a2 += av * read_q5_0_block(b, nblk, base + 2u, blk, sgLocal);
-                if (avail2 > 3u) a3 += av * read_q5_0_block(b, nblk, base + 3u, blk, sgLocal);
+                for (uint elem = sgLocal; elem < 32u; elem += sgSize)
+                {
+                    uint k = (blk << 5) + elem;
+                    float av = x[k] * normScale * gamma[k];
+                    a0 += av * read_q5_0_block(b, nblk, base, blk, elem);
+                    if (avail2 > 1u) a1 += av * read_q5_0_block(b, nblk, base + 1u, blk, elem);
+                    if (avail2 > 2u) a2 += av * read_q5_0_block(b, nblk, base + 2u, blk, elem);
+                    if (avail2 > 3u) a3 += av * read_q5_0_block(b, nblk, base + 3u, blk, elem);
+                }
             }
             a0 = sub_group_reduce_add(a0); a1 = sub_group_reduce_add(a1); a2 = sub_group_reduce_add(a2); a3 = sub_group_reduce_add(a3);
             if (sgLocal == 0u)
@@ -12439,14 +12463,17 @@ internal static class SilkKernels
             float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
             for (uint blk = 0; blk < nblk; ++blk)
             {
-                uint k = (blk << 5) + sgLocal;
                 uint sb = blk >> 3;
                 uint sb8 = blk & 7u;
-                float av = a[k];
-                a0 += av * read_q4_k_block(b, nsb, col, sb, sb8, sgLocal);
-                if (avail > 1u) a1 += av * read_q4_k_block(b, nsb, col + 1u, sb, sb8, sgLocal);
-                if (avail > 2u) a2 += av * read_q4_k_block(b, nsb, col + 2u, sb, sb8, sgLocal);
-                if (avail > 3u) a3 += av * read_q4_k_block(b, nsb, col + 3u, sb, sb8, sgLocal);
+                for (uint elem = sgLocal; elem < 32u; elem += sgSize)
+                {
+                    uint k = (blk << 5) + elem;
+                    float av = a[k];
+                    a0 += av * read_q4_k_block(b, nsb, col, sb, sb8, elem);
+                    if (avail > 1u) a1 += av * read_q4_k_block(b, nsb, col + 1u, sb, sb8, elem);
+                    if (avail > 2u) a2 += av * read_q4_k_block(b, nsb, col + 2u, sb, sb8, elem);
+                    if (avail > 3u) a3 += av * read_q4_k_block(b, nsb, col + 3u, sb, sb8, elem);
+                }
             }
             a0 = sub_group_reduce_add(a0);
             a1 = sub_group_reduce_add(a1);
@@ -12480,14 +12507,17 @@ internal static class SilkKernels
             float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
             for (uint blk = 0; blk < nblk; ++blk)
             {
-                uint k = (blk << 5) + sgLocal;
                 uint sb = blk >> 3;
                 uint sb8 = blk & 7u;
-                float av = a[k];
-                a0 += av * read_q6_k_block(b, nsb, col, sb, sb8, sgLocal);
-                if (avail > 1u) a1 += av * read_q6_k_block(b, nsb, col + 1u, sb, sb8, sgLocal);
-                if (avail > 2u) a2 += av * read_q6_k_block(b, nsb, col + 2u, sb, sb8, sgLocal);
-                if (avail > 3u) a3 += av * read_q6_k_block(b, nsb, col + 3u, sb, sb8, sgLocal);
+                for (uint elem = sgLocal; elem < 32u; elem += sgSize)
+                {
+                    uint k = (blk << 5) + elem;
+                    float av = a[k];
+                    a0 += av * read_q6_k_block(b, nsb, col, sb, sb8, elem);
+                    if (avail > 1u) a1 += av * read_q6_k_block(b, nsb, col + 1u, sb, sb8, elem);
+                    if (avail > 2u) a2 += av * read_q6_k_block(b, nsb, col + 2u, sb, sb8, elem);
+                    if (avail > 3u) a3 += av * read_q6_k_block(b, nsb, col + 3u, sb, sb8, elem);
+                }
             }
             a0 = sub_group_reduce_add(a0);
             a1 = sub_group_reduce_add(a1);
@@ -12520,12 +12550,15 @@ internal static class SilkKernels
             float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
             for (uint blk = 0; blk < nblk; ++blk)
             {
-                uint k = (blk << 5) + sgLocal;
-                float av = a[k];
-                a0 += av * read_q8_0_block(b, nblk, col, blk, sgLocal);
-                if (avail > 1u) a1 += av * read_q8_0_block(b, nblk, col + 1u, blk, sgLocal);
-                if (avail > 2u) a2 += av * read_q8_0_block(b, nblk, col + 2u, blk, sgLocal);
-                if (avail > 3u) a3 += av * read_q8_0_block(b, nblk, col + 3u, blk, sgLocal);
+                for (uint elem = sgLocal; elem < 32u; elem += sgSize)
+                {
+                    uint k = (blk << 5) + elem;
+                    float av = a[k];
+                    a0 += av * read_q8_0_block(b, nblk, col, blk, elem);
+                    if (avail > 1u) a1 += av * read_q8_0_block(b, nblk, col + 1u, blk, elem);
+                    if (avail > 2u) a2 += av * read_q8_0_block(b, nblk, col + 2u, blk, elem);
+                    if (avail > 3u) a3 += av * read_q8_0_block(b, nblk, col + 3u, blk, elem);
+                }
             }
             a0 = sub_group_reduce_add(a0);
             a1 = sub_group_reduce_add(a1);
@@ -12558,12 +12591,15 @@ internal static class SilkKernels
             float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
             for (uint blk = 0; blk < nblk; ++blk)
             {
-                uint k = (blk << 5) + sgLocal;
-                float av = a[k];
-                a0 += av * read_q5_0_block(b, nblk, col, blk, sgLocal);
-                if (avail > 1u) a1 += av * read_q5_0_block(b, nblk, col + 1u, blk, sgLocal);
-                if (avail > 2u) a2 += av * read_q5_0_block(b, nblk, col + 2u, blk, sgLocal);
-                if (avail > 3u) a3 += av * read_q5_0_block(b, nblk, col + 3u, blk, sgLocal);
+                for (uint elem = sgLocal; elem < 32u; elem += sgSize)
+                {
+                    uint k = (blk << 5) + elem;
+                    float av = a[k];
+                    a0 += av * read_q5_0_block(b, nblk, col, blk, elem);
+                    if (avail > 1u) a1 += av * read_q5_0_block(b, nblk, col + 1u, blk, elem);
+                    if (avail > 2u) a2 += av * read_q5_0_block(b, nblk, col + 2u, blk, elem);
+                    if (avail > 3u) a3 += av * read_q5_0_block(b, nblk, col + 3u, blk, elem);
+                }
             }
             a0 = sub_group_reduce_add(a0);
             a1 = sub_group_reduce_add(a1);
