@@ -187,7 +187,10 @@ public sealed class SilkVdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         ThrowIfDisposed();
         if (embedding.Length != Dimensions)
             throw new ArgumentException($"Embedding dimension {embedding.Length} does not match head dimension {Dimensions}.");
-        return ForwardBatch(embedding.Span, 1);
+        VdmChoicePolicy.ValidateFinite(embedding.Span, nameof(embedding));
+        var logits = ForwardBatch(embedding.Span, 1);
+        VdmChoicePolicy.RequireFiniteLogits(logits);
+        return logits;
     }
 
     /// <summary>Predicts a choice from an embedding.</summary>
@@ -285,6 +288,7 @@ public sealed class SilkVdmLinearChoiceHead : IVdmChoiceHead, IDisposable
             var example = examples[i];
             if (example.Embedding.Length != Dimensions)
                 throw new ArgumentException($"Example embedding dimension {example.Embedding.Length} does not match {Dimensions}.", nameof(examples));
+            VdmChoicePolicy.ValidateFinite(example.Embedding.Span, nameof(examples));
 
             int label = IndexOfOption(example.Option);
             if (label < 0)
@@ -369,6 +373,7 @@ public sealed class SilkVdmLinearChoiceHead : IVdmChoiceHead, IDisposable
                 prepared.Embeddings.AsSpan(i * Dimensions, Dimensions).CopyTo(row);
                 label[0] = prepared.Labels[i];
                 var logits = ForwardBatch(row, 1);
+                VdmChoicePolicy.RequireFiniteLogits(logits);
                 BackwardAndStep(logits, label, 1);
                 epochLoss += SilkLoss.CrossEntropy(logits, label, 1, Options.Count);
             }
@@ -397,6 +402,7 @@ public sealed class SilkVdmLinearChoiceHead : IVdmChoiceHead, IDisposable
                 var targets = new int[n];
                 prepared.Labels.AsSpan(start, n).CopyTo(targets);
                 var logits = ForwardBatch(input, n);
+                VdmChoicePolicy.RequireFiniteLogits(logits);
                 BackwardAndStep(logits, targets, n);
                 sum += (double)SilkLoss.CrossEntropy(logits, targets, n, Options.Count) * n;
             }
@@ -468,6 +474,7 @@ public sealed class SilkVdmLinearChoiceHead : IVdmChoiceHead, IDisposable
             var example = examples[i];
             if (example.Embedding.Length != Dimensions)
                 throw new ArgumentException($"Example embedding dimension {example.Embedding.Length} does not match {Dimensions}.", nameof(examples));
+            VdmChoicePolicy.ValidateFinite(example.Embedding.Span, nameof(examples));
 
             int label = IndexOfOption(example.Option);
             if (label < 0)
@@ -493,6 +500,7 @@ public sealed class SilkVdmLinearChoiceHead : IVdmChoiceHead, IDisposable
             var example = examples[i];
             if (example.Embedding.Length != Dimensions)
                 throw new ArgumentException($"Example embedding dimension {example.Embedding.Length} does not match {Dimensions}.", paramName);
+            VdmChoicePolicy.ValidateFinite(example.Embedding.Span, paramName);
 
             int label = IndexOfOption(example.Option);
             if (label < 0)

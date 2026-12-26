@@ -193,6 +193,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
             var example = examples[i];
             if (example.Embedding.Length != Dimensions)
                 throw new ArgumentException($"Example embedding dimension {example.Embedding.Length} does not match {Dimensions}.", nameof(examples));
+            VdmChoicePolicy.ValidateFinite(example.Embedding.Span, nameof(examples));
 
             int label = IndexOfOption(example.Option);
             if (label < 0)
@@ -284,10 +285,13 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
     {
         if (embedding.Length != Dimensions)
             throw new ArgumentException($"Embedding dimension {embedding.Length} does not match head dimension {Dimensions}.");
+        VdmChoicePolicy.ValidateFinite(embedding.Span, nameof(embedding));
 
         var input = ReverseGradTensor<float>.FromMatrix(embedding.ToArray(), 1, Dimensions, requiresGrad: false);
         var logits = linear.Forward(input);
-        return logits.Data.ToArray();
+        var values = logits.Data.ToArray();
+        VdmChoicePolicy.RequireFiniteLogits(values);
+        return values;
     }
 
     /// <summary>
@@ -335,6 +339,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
             var example = examples[i];
             if (example.Embedding.Length != Dimensions)
                 throw new ArgumentException($"Example embedding dimension {example.Embedding.Length} does not match {Dimensions}.", nameof(examples));
+            VdmChoicePolicy.ValidateFinite(example.Embedding.Span, nameof(examples));
 
             int label = IndexOfOption(example.Option);
             if (label < 0)
@@ -366,6 +371,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
                 using (GradientUtils.Grad())
                 {
                     var logits = linear.Forward(x);
+                    RequireFiniteLogits(logits);
                     var loss = lossFn.Forward(logits, y);
                     loss.Backward();
                     optimizer.Step();
@@ -398,6 +404,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
                 using (GradientUtils.Grad())
                 {
                     var logits = linear.Forward(x);
+                    RequireFiniteLogits(logits);
                     var loss = lossFn.Forward(logits, targets);
                     loss.Backward();
                     optimizer.Step();
@@ -431,6 +438,13 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         biasSpan.CopyTo(bias);
     }
 
+    static void RequireFiniteLogits(ReverseGradTensor<float> logits)
+    {
+        if (!logits.Data.TryGetSpan(out var span))
+            throw new InvalidOperationException("Linear logits are not a contiguous span.");
+        VdmChoicePolicy.RequireFiniteLogits(span);
+    }
+
     int IndexOfOption(string option)
     {
         for (int i = 0; i < Options.Count; i++)
@@ -452,6 +466,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
             var example = examples[i];
             if (example.Embedding.Length != Dimensions)
                 throw new ArgumentException($"Example embedding dimension {example.Embedding.Length} does not match {Dimensions}.", paramName);
+            VdmChoicePolicy.ValidateFinite(example.Embedding.Span, paramName);
 
             int label = IndexOfOption(example.Option);
             if (label < 0)

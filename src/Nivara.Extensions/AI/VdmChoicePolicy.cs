@@ -1,3 +1,5 @@
+using System.Numerics.Tensors;
+
 namespace Nivara.AI;
 
 static class VdmChoicePolicy
@@ -29,6 +31,9 @@ static class VdmChoicePolicy
             exps[i] = Math.Exp(logits[i] / temperature - max);
             sum += exps[i];
         }
+
+        if (sum <= 0d || !double.IsFinite(sum))
+            throw new InvalidOperationException("Softmax produced a non-finite probability mass.");
 
         var probs = new double[logits.Length];
         for (int i = 0; i < logits.Length; i++)
@@ -153,6 +158,18 @@ static class VdmChoicePolicy
     {
         if (!double.IsFinite(value))
             throw new ArgumentOutOfRangeException(paramName, "Value must be finite.");
+    }
+
+    internal static void ValidateFinite(ReadOnlySpan<float> values, string paramName)
+    {
+        if (values.Length != 0 && !TensorPrimitives.IsFiniteAll(values))
+            throw new ArgumentException("Embedding values must be finite.", paramName);
+    }
+
+    internal static void RequireFiniteLogits(ReadOnlySpan<float> logits)
+    {
+        if (logits.Length != 0 && !TensorPrimitives.IsFiniteAll(logits))
+            throw new InvalidOperationException("Choice head produced non-finite logits.");
     }
 
     internal static void ValidateObjective(double? minAccuracy, double? minCoverage)

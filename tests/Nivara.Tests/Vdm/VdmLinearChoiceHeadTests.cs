@@ -123,6 +123,33 @@ public class VdmLinearChoiceHeadTests
     }
 
     [Test]
+    public void Predict_NonFiniteEmbedding_Throws()
+    {
+        using var head = new VdmLinearChoiceHead(4, ["a", "b"], weightSeed: 1);
+        foreach (float bad in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfinity })
+        {
+            var embedding = new float[4];
+            embedding[0] = bad;
+            Assert.That(
+                () => head.Predict(embedding),
+                Throws.ArgumentException.With.Property("ParamName").EqualTo("embedding"));
+        }
+    }
+
+    [Test]
+    public void Predict_ThresholdEquality_DoesNotAbstain()
+    {
+        using var head = new VdmLinearChoiceHead(4, ["a", "b"], weightSeed: 1, abstentionThreshold: 0.5);
+        var decision = head.Predict(new float[4]);
+
+        Assert.That(decision.Confidence, Is.EqualTo(0.5));
+        Assert.That(decision.Abstained, Is.False);
+        Assert.That(decision.Choice, Is.EqualTo(head.Options[0]));
+        Assert.That(decision.Probabilities["a"], Is.EqualTo(0.5));
+        Assert.That(decision.Probabilities["b"], Is.EqualTo(0.5));
+    }
+
+    [Test]
     public void Predict_InvalidAbstentionThreshold_Throws()
     {
         foreach (double threshold in new[] { -0.01, 1.01, double.NaN, double.PositiveInfinity, double.NegativeInfinity })
@@ -490,6 +517,59 @@ public class VdmLinearChoiceHeadTests
         head.CopyParametersTo(afterWeight, afterBias);
         Assert.That(afterWeight, Is.EqualTo(beforeWeight));
         Assert.That(afterBias, Is.EqualTo(beforeBias));
+    }
+
+    [Test]
+    public void Train_NonFiniteEmbedding_DoesNotUpdateWeights()
+    {
+        using var head = new VdmLinearChoiceHead(4, ["a", "b"], weightSeed: 1);
+        var beforeWeight = new float[8];
+        var beforeBias = new float[2];
+        head.CopyParametersTo(beforeWeight, beforeBias);
+
+        var embedding = new float[4];
+        embedding[2] = float.NaN;
+        var bad = new[] { new LabeledExample(embedding, "a") };
+
+        Assert.That(
+            () => head.Train(bad, epochs: 1),
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("examples"));
+
+        var afterWeight = new float[8];
+        var afterBias = new float[2];
+        head.CopyParametersTo(afterWeight, afterBias);
+        Assert.That(afterWeight, Is.EqualTo(beforeWeight));
+        Assert.That(afterBias, Is.EqualTo(beforeBias));
+    }
+
+    [Test]
+    public void CalibrateTemperature_NonFiniteEmbedding_DoesNotMarkCalibrated()
+    {
+        using var head = new VdmLinearChoiceHead(4, ["a", "b"], weightSeed: 1);
+        var embedding = new float[4];
+        embedding[0] = float.PositiveInfinity;
+        var examples = new[]
+        {
+            new LabeledExample(embedding, "a"),
+            new LabeledExample(new float[4], "b")
+        };
+
+        Assert.That(
+            () => head.CalibrateTemperature(examples),
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("examples"));
+        Assert.That(head.IsCalibrated, Is.False);
+        Assert.That(head.Temperature, Is.EqualTo(1.0));
+    }
+
+    [Test]
+    public void Calibration_NonFiniteLogits_ThrowsInsteadOfReturningNaN()
+    {
+        Assert.That(
+            () => VdmChoicePolicy.Softmax(new float[] { float.NaN, 0f }, 1.0),
+            Throws.InvalidOperationException);
+        Assert.That(
+            () => VdmTemperatureFit.Solve([float.NaN, 0f, 1f, 0f], 2, [0, 1]),
+            Throws.InvalidOperationException.With.Message.Contains("non-finite"));
     }
 
     [Test]
