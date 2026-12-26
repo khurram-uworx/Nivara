@@ -342,7 +342,7 @@ public class VdmLinearChoiceHeadTests
     }
 
     [Test]
-    public void CalibrateTemperature_MatchesScalarGridSearch_AndIsDeterministic()
+    public void CalibrateTemperature_IsDeterministic_AndNotWorseThanGrid()
     {
         using var embedder = new HashEmbeddingGenerator(dimensions: 32);
         using var head = new VdmLinearChoiceHead(32, ThreeOptions);
@@ -362,8 +362,7 @@ public class VdmLinearChoiceHeadTests
 
         Assert.That(second.Temperature, Is.EqualTo(first.Temperature));
         Assert.That(second.NegativeLogLikelihood, Is.EqualTo(first.NegativeLogLikelihood));
-        Assert.That(first.Temperature, Is.EqualTo(reference.Temperature).Within(1e-12));
-        Assert.That(first.NegativeLogLikelihood, Is.EqualTo(reference.NegativeLogLikelihood).Within(1e-12));
+        Assert.That(first.NegativeLogLikelihood, Is.LessThanOrEqualTo(reference.NegativeLogLikelihood + 1e-8));
         Assert.That(first.BaselineNegativeLogLikelihood, Is.EqualTo(reference.BaselineNegativeLogLikelihood).Within(1e-12));
         Assert.That(first.NegativeLogLikelihood, Is.LessThanOrEqualTo(first.BaselineNegativeLogLikelihood + 1e-12));
         Assert.That(first.Temperature, Is.InRange(Math.Exp(-5.0), Math.Exp(5.0)));
@@ -372,7 +371,7 @@ public class VdmLinearChoiceHeadTests
     }
 
     [Test]
-    public void CalibrateTemperature_LargeOptionSet_MatchesScalarGridSearch()
+    public void CalibrateTemperature_LargeOptionSet_IsNotWorseThanGrid()
     {
         const int count = 256;
         const int options = 32;
@@ -396,9 +395,9 @@ public class VdmLinearChoiceHeadTests
         var reference = ScalarGridFit(head, examples);
 
         Assert.That(count * options, Is.GreaterThanOrEqualTo(8192));
-        Assert.That(fitted.Temperature, Is.EqualTo(reference.Temperature).Within(1e-12));
-        Assert.That(fitted.NegativeLogLikelihood, Is.EqualTo(reference.NegativeLogLikelihood).Within(1e-12));
+        Assert.That(fitted.NegativeLogLikelihood, Is.LessThanOrEqualTo(reference.NegativeLogLikelihood + 1e-8));
         Assert.That(fitted.NegativeLogLikelihood, Is.LessThanOrEqualTo(fitted.BaselineNegativeLogLikelihood + 1e-12));
+        Assert.That(fitted.Temperature, Is.InRange(Math.Exp(-5.0), Math.Exp(5.0)));
         Assert.That(head.IsCalibrated, Is.False);
     }
 

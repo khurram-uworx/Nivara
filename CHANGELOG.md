@@ -16,6 +16,10 @@ All notable changes to Nivara are documented here. Released versions are publish
 - **NivaraIncident `--clblast`**: first sample showcase. `streamix --clblast` trains `Linear(64, 64)` bias off through that step and fails loud if the DLL or GPU is missing. `--compare` runs managed, OpenBLAS, CLBlast, and Silk as separate passes. Analytics queries are not GEMM; a zero submit count is the result.
 - **Incident dataset size**: `DatasetGenerator.Generate` scale 1 writes 1,000,000 records, not 10,000,000. Release and sample benchmark commands use `samples/data/benchmark-1m`. The old 10,000,000-record generate is not a capture. Larger estimates scale linearly from the 1,000,000-record figures.
 
+### Changed
+
+- **VDM temperature fit**: `VdmLinearChoiceHead` and `VdmCosineAbstentionChoiceHead` share one deterministic inverse-temperature solve on `[exp(-5), exp(5)]`. The fitted negative log-likelihood is no worse than temperature `1`. The fitted temperature can differ from the old 201-point grid. Signatures are unchanged.
+
 ## [1.5.9] - 2026-12-25
 
 ### Breaking

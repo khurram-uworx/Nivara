@@ -4,8 +4,6 @@ using Nivara.AutoDiff.Nn.Initializers;
 using Nivara.AutoDiff.Nn.Functional;
 using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Utilities;
-using System.Buffers;
-using System.Threading.Tasks;
 
 namespace Nivara.AI;
 
@@ -18,12 +16,6 @@ namespace Nivara.AI;
 /// </summary>
 public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
 {
-    const double FitLogTemperatureMin = -5.0;
-    const double FitLogTemperatureMax = 5.0;
-    const int FitGridSteps = 200;
-    const int FitRefineIterations = 80;
-    const int ParallelNllElementThreshold = 8192;
-
     readonly Linear<float> linear;
     readonly Adam<float> optimizer;
     readonly CrossEntropyLoss<float> lossFn = new(Reduction.Mean);
@@ -158,8 +150,10 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
 
     /// <summary>
     /// Fits a post-hoc temperature scaling transform on labeled examples by minimizing mean negative
-    /// log-likelihood over <c>log(temperature)</c> in <c>[-5, 5]</c>. Pass held-out examples (not the
-    /// training set) for an honest fit. Temperature is inference-only; <see cref="Train(IReadOnlyList{LabeledExample}, int)"/> is unchanged.
+    /// log-likelihood for inverse temperature in <c>[exp(-5), exp(5)]</c>. The solve is deterministic.
+    /// The fitted negative log-likelihood is no worse than temperature <c>1</c>; otherwise the result
+    /// stays at <c>1</c>. Pass held-out examples (not the training set) for an honest fit. Temperature
+    /// is inference-only; <see cref="Train(IReadOnlyList{LabeledExample}, int)"/> is unchanged.
     /// </summary>
     /// <param name="examples">Labeled examples used to fit the temperature; each option must be one of <see cref="Options"/>.</param>
     /// <param name="apply">When <c>true</c>, sets <see cref="Temperature"/> and marks the head calibrated; when <c>false</c>, the head is not modified.</param>
@@ -191,43 +185,19 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         if (distinctLabels.Count < 2)
             throw new ArgumentException("Temperature calibration requires at least two distinct target labels.", nameof(examples));
 
-        double baselineNll = NegativeLogLikelihood(logits, columns, labels, 1.0);
-        double bestLogTemperature = 0.0;
-        double bestNll = baselineNll;
-        double step = (FitLogTemperatureMax - FitLogTemperatureMin) / FitGridSteps;
-        for (int i = 0; i <= FitGridSteps; i++)
-        {
-            double logTemperature = FitLogTemperatureMin + i * step;
-            double nll = NegativeLogLikelihood(logits, columns, labels, Math.Exp(logTemperature));
-            if (nll < bestNll)
-            {
-                bestNll = nll;
-                bestLogTemperature = logTemperature;
-            }
-        }
-
-        double lo = Math.Max(FitLogTemperatureMin, bestLogTemperature - step);
-        double hi = Math.Min(FitLogTemperatureMax, bestLogTemperature + step);
-        double refinedLogTemperature = RefineLogTemperature(logits, columns, labels, lo, hi);
-        double fittedTemperature = Math.Exp(refinedLogTemperature);
-        double fittedNll = NegativeLogLikelihood(logits, columns, labels, fittedTemperature);
-        if (!(fittedNll <= bestNll))
-        {
-            fittedTemperature = Math.Exp(bestLogTemperature);
-            fittedNll = bestNll;
-        }
+        var fit = VdmTemperatureFit.Solve(logits, columns, labels);
 
         if (apply)
         {
-            temperature = fittedTemperature;
+            temperature = fit.Temperature;
             isCalibrated = true;
         }
 
         return new VdmTemperatureCalibration(
-            Temperature: fittedTemperature,
+            Temperature: fit.Temperature,
             ExampleCount: examples.Count,
-            NegativeLogLikelihood: fittedNll,
-            BaselineNegativeLogLikelihood: baselineNll,
+            NegativeLogLikelihood: fit.NegativeLogLikelihood,
+            BaselineNegativeLogLikelihood: fit.BaselineNegativeLogLikelihood,
             Applied: apply);
     }
 
@@ -687,88 +657,6 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         for (int i = 0; i < logits.Length; i++)
             probs[i] = exps[i] / sum;
         return probs;
-    }
-
-    static double NegativeLogLikelihood(float[] logits, int columns, int[] labels, double temperature)
-    {
-        int rows = labels.Length;
-        if ((long)rows * columns < ParallelNllElementThreshold)
-            return SerialNegativeLogLikelihood(logits, columns, labels, temperature);
-
-        // Row contributions are independent. Sum them in index order so the total matches the serial scan.
-        var pool = ArrayPool<double>.Shared;
-        double[] contributions = pool.Rent(rows);
-        try
-        {
-            Parallel.For(0, rows, i =>
-            {
-                contributions[i] = RowNegativeLogLikelihood(logits.AsSpan(i * columns, columns), labels[i], temperature);
-            });
-
-            double total = 0.0;
-            for (int i = 0; i < rows; i++)
-                total += contributions[i];
-            return total / rows;
-        }
-        finally
-        {
-            pool.Return(contributions);
-        }
-    }
-
-    static double SerialNegativeLogLikelihood(float[] logits, int columns, int[] labels, double temperature)
-    {
-        double total = 0.0;
-        for (int i = 0; i < labels.Length; i++)
-            total += RowNegativeLogLikelihood(logits.AsSpan(i * columns, columns), labels[i], temperature);
-        return total / labels.Length;
-    }
-
-    static double RowNegativeLogLikelihood(ReadOnlySpan<float> row, int label, double temperature)
-    {
-        double max = double.NegativeInfinity;
-        for (int k = 0; k < row.Length; k++)
-        {
-            double scaled = row[k] / temperature;
-            if (scaled > max) max = scaled;
-        }
-
-        double sumExp = 0.0;
-        for (int k = 0; k < row.Length; k++)
-            sumExp += Math.Exp(row[k] / temperature - max);
-
-        return Math.Log(sumExp) + max - row[label] / temperature;
-    }
-
-    static double RefineLogTemperature(float[] logits, int columns, int[] labels, double lo, double hi)
-    {
-        const double phi = 0.6180339887498949;
-        double a = lo;
-        double b = hi;
-        double c = b - phi * (b - a);
-        double d = a + phi * (b - a);
-        double fc = NegativeLogLikelihood(logits, columns, labels, Math.Exp(c));
-        double fd = NegativeLogLikelihood(logits, columns, labels, Math.Exp(d));
-        for (int iteration = 0; iteration < FitRefineIterations && b - a > 1e-9; iteration++)
-        {
-            if (fc < fd)
-            {
-                b = d;
-                d = c;
-                fd = fc;
-                c = b - phi * (b - a);
-                fc = NegativeLogLikelihood(logits, columns, labels, Math.Exp(c));
-            }
-            else
-            {
-                a = c;
-                c = d;
-                fc = fd;
-                d = a + phi * (b - a);
-                fd = NegativeLogLikelihood(logits, columns, labels, Math.Exp(d));
-            }
-        }
-        return 0.5 * (a + b);
     }
 
     static int ArgMax(double[] values)

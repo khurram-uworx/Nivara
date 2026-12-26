@@ -14,11 +14,6 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
     const double DefaultBaselineTemperature = 0.067d;
     const double DefaultBaselineNoneLogit = 0.075d;
     const double DefaultChoiceTemperature = 1.050d;
-    const double FitLogTemperatureMin = -5.0;
-    const double FitLogTemperatureMax = 5.0;
-    const int FitGridSteps = 200;
-    const int FitRefineIterations = 80;
-
     readonly int dimensions;
     readonly double headTemperature;
     double choiceTemperature;
@@ -237,8 +232,10 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
 
     /// <summary>
     /// Fits a post-hoc temperature scaling transform on labeled examples by minimizing mean negative
-    /// log-likelihood over <c>log(temperature)</c> in <c>[-5, 5]</c>. Pass held-out examples (not the
-    /// examples used to choose model options) for an honest fit. Temperature is inference-only.
+    /// log-likelihood for inverse temperature in <c>[exp(-5), exp(5)]</c>. The solve is deterministic.
+    /// The fitted negative log-likelihood is no worse than temperature <c>1</c>; otherwise the result
+    /// stays at <c>1</c>. Pass held-out examples (not the examples used to choose model options) for an
+    /// honest fit. Temperature is inference-only.
     /// </summary>
     /// <param name="examples">Labeled cosine-scoring examples; each correct option must be present in the example labels.</param>
     /// <param name="apply">When <c>true</c>, sets <see cref="ChoiceTemperature"/> and marks the head calibrated; when <c>false</c>, the head is not modified.</param>
@@ -291,43 +288,19 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
         if (distinctLabels.Count < 2)
             throw new ArgumentException("Temperature calibration requires at least two distinct target labels.", nameof(examples));
 
-        double baselineNll = NegativeLogLikelihood(logits, labels, 1.0);
-        double bestLogTemperature = 0.0;
-        double bestNll = baselineNll;
-        double step = (FitLogTemperatureMax - FitLogTemperatureMin) / FitGridSteps;
-        for (int i = 0; i <= FitGridSteps; i++)
-        {
-            double logTemperature = FitLogTemperatureMin + i * step;
-            double nll = NegativeLogLikelihood(logits, labels, Math.Exp(logTemperature));
-            if (nll < bestNll)
-            {
-                bestNll = nll;
-                bestLogTemperature = logTemperature;
-            }
-        }
-
-        double lo = Math.Max(FitLogTemperatureMin, bestLogTemperature - step);
-        double hi = Math.Min(FitLogTemperatureMax, bestLogTemperature + step);
-        double refinedLogTemperature = RefineLogTemperature(logits, labels, lo, hi);
-        double fittedTemperature = Math.Exp(refinedLogTemperature);
-        double fittedNll = NegativeLogLikelihood(logits, labels, fittedTemperature);
-        if (!(fittedNll <= bestNll))
-        {
-            fittedTemperature = Math.Exp(bestLogTemperature);
-            fittedNll = bestNll;
-        }
+        var fit = VdmTemperatureFit.Solve(logits, labels);
 
         if (apply)
         {
-            choiceTemperature = fittedTemperature;
+            choiceTemperature = fit.Temperature;
             isCalibrated = true;
         }
 
         return new VdmTemperatureCalibration(
-            Temperature: fittedTemperature,
+            Temperature: fit.Temperature,
             ExampleCount: examples.Count,
-            NegativeLogLikelihood: fittedNll,
-            BaselineNegativeLogLikelihood: baselineNll,
+            NegativeLogLikelihood: fit.NegativeLogLikelihood,
+            BaselineNegativeLogLikelihood: fit.BaselineNegativeLogLikelihood,
             Applied: apply);
     }
 
@@ -415,59 +388,6 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
             if (string.Equals(options[i], option, StringComparison.Ordinal))
                 return i;
         return -1;
-    }
-
-    static double NegativeLogLikelihood(double[][] logits, int[] labels, double temperature)
-    {
-        double total = 0.0;
-        for (int i = 0; i < logits.Length; i++)
-        {
-            var row = logits[i];
-            double max = double.NegativeInfinity;
-            for (int k = 0; k < row.Length; k++)
-            {
-                double scaled = row[k] / temperature;
-                if (scaled > max) max = scaled;
-            }
-
-            double sumExp = 0.0;
-            for (int k = 0; k < row.Length; k++)
-                sumExp += Math.Exp(row[k] / temperature - max);
-
-            total += Math.Log(sumExp) + max - row[labels[i]] / temperature;
-        }
-        return total / logits.Length;
-    }
-
-    static double RefineLogTemperature(double[][] logits, int[] labels, double lo, double hi)
-    {
-        const double phi = 0.6180339887498949;
-        double a = lo;
-        double b = hi;
-        double c = b - phi * (b - a);
-        double d = a + phi * (b - a);
-        double fc = NegativeLogLikelihood(logits, labels, Math.Exp(c));
-        double fd = NegativeLogLikelihood(logits, labels, Math.Exp(d));
-        for (int iteration = 0; iteration < FitRefineIterations && b - a > 1e-9; iteration++)
-        {
-            if (fc < fd)
-            {
-                b = d;
-                d = c;
-                fd = fc;
-                c = b - phi * (b - a);
-                fc = NegativeLogLikelihood(logits, labels, Math.Exp(c));
-            }
-            else
-            {
-                a = c;
-                c = d;
-                fc = fd;
-                d = a + phi * (b - a);
-                fd = NegativeLogLikelihood(logits, labels, Math.Exp(d));
-            }
-        }
-        return 0.5 * (a + b);
     }
 
     static bool IsNone(string option)

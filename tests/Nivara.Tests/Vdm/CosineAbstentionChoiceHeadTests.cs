@@ -222,6 +222,21 @@ public class CosineAbstentionChoiceHeadTests
     }
 
     [Test]
+    public void CalibrateTemperature_RepeatedCalls_AreDeterministic()
+    {
+        var head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 4);
+        var examples = CreateCalibrationExamples();
+
+        var first = head.CalibrateTemperature(examples, apply: false);
+        var second = head.CalibrateTemperature(examples, apply: false);
+
+        Assert.That(second.Temperature, Is.EqualTo(first.Temperature));
+        Assert.That(second.NegativeLogLikelihood, Is.EqualTo(first.NegativeLogLikelihood));
+        Assert.That(first.Temperature, Is.InRange(Math.Exp(-5.0), Math.Exp(5.0)));
+        Assert.That(first.NegativeLogLikelihood, Is.LessThanOrEqualTo(first.BaselineNegativeLogLikelihood + 1e-9));
+    }
+
+    [Test]
     public void CalibrateTemperature_InvalidExamples_Throw()
     {
         var head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 4);
