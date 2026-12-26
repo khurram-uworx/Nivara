@@ -118,6 +118,10 @@ No public type or signature change. No `PublicAPI` update.
 - Downstream readers of `storage.Data.Span` (`NivaraColumn` arithmetic, fused evaluator) see the aliased span. `AsWritableSpan` throws, so in-place writers that require a writable span fail loudly instead of copying.
 - Tests: `ArrowZeroCopyTests`, `ArrowBulkImportTests`. Filter `FullyQualifiedName~Arrow` is the acceptance run.
 
+## G1 grounding
+
+Cleared with the decisions above. Microsoft Learn: `IMemoryOwner<T>` is single-owner, dispose or transfer, no finalizer; `MemoryManager<T>` is the type that backs `Memory<T>` with something other than a `T[]`; `MemoryPool<T>` rents a different buffer. Runtime source: `MemoryMarshal.Cast` is span-only; `AsMemory` does not change `T` and must not be written. `dotnet run -c Release --project tests/Nivara.SimdProbe -- tensor-api` (runtime 11.0.1) shows `Tensor<T>` has no `Span`/`Memory`/`AsSpan`, and the constructors used in this repo take a `T[]`. `TryGetReadOnlyTensorSpan` returns false. No new decision.
+
 ## Out of scope
 
 Parquet zero-copy, dictionary and variable-binary import, chunk-wise kernels, aliasing null-bearing columns, a public storage plug-in, changing `ColumnStorage.Dispose`, pinning, and zero-copy re-export of a leased column.
