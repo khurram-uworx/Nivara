@@ -485,10 +485,18 @@ static object MapWireAnswer(DecisionAnswer answer)
 {
     if (answer is UnansweredDecisionAnswer unanswered)
     {
+        VdmDecisionMetadata.TryGet(answer, out var refused);
         return new
         {
             type = WireType(answer.Kind),
-            error = unanswered.Reason?.ToString()?.ToLowerInvariant() ?? "refusal"
+            error = unanswered.Reason?.ToString()?.ToLowerInvariant() ?? "refusal",
+            source = refused?.Source,
+            abstentionReason = refused?.AbstentionReason,
+            confidence = refused?.Confidence ?? 0d,
+            calibrated = refused?.Calibrated ?? false,
+            noneProbability = refused?.NoneProbability ?? 0d,
+            abstained = refused?.Abstained ?? true,
+            threshold = refused?.AbstentionThreshold
         };
     }
 
@@ -501,20 +509,32 @@ static object MapWireAnswer(DecisionAnswer answer)
             type = "choice",
             choice = choice.SelectedCandidateId,
             probabilities = choice.Probabilities.ToDictionary(p => p.Id, p => p.Value, StringComparer.Ordinal),
-            confidence = metadata?.Confidence ?? choice.Probabilities.FirstOrDefault(p => string.Equals(p.Id, choice.SelectedCandidateId, StringComparison.Ordinal))?.Value ?? 0.0
+            confidence = metadata?.Confidence ?? choice.Probabilities.FirstOrDefault(p => string.Equals(p.Id, choice.SelectedCandidateId, StringComparison.Ordinal))?.Value ?? 0.0,
+            source = metadata?.Source,
+            calibrated = metadata?.Calibrated ?? false,
+            abstained = metadata?.Abstained ?? false,
+            noneProbability = metadata?.NoneProbability ?? 0d
         },
         BinaryDecisionAnswer binary => new
         {
             type = "noul",
             noul = binary.TrueProbability,
-            confidence = metadata?.Confidence ?? Math.Max(binary.TrueProbability, 1.0 - binary.TrueProbability)
+            confidence = metadata?.Confidence ?? Math.Max(binary.TrueProbability, 1.0 - binary.TrueProbability),
+            source = metadata?.Source,
+            calibrated = metadata?.Calibrated ?? false,
+            abstained = metadata?.Abstained ?? false,
+            noneProbability = metadata?.NoneProbability ?? 0d
         },
         ScoreDecisionAnswer score => new
         {
             type = "score",
             score = score.Score ?? 0.0,
             probabilities = score.Probabilities.ToDictionary(p => p.Id, p => p.Value, StringComparer.Ordinal),
-            confidence = metadata?.Confidence ?? 0.0
+            confidence = metadata?.Confidence ?? 0.0,
+            source = metadata?.Source,
+            calibrated = metadata?.Calibrated ?? false,
+            abstained = metadata?.Abstained ?? false,
+            noneProbability = metadata?.NoneProbability ?? 0d
         },
         _ => new { type = WireType(answer.Kind), error = "unsupported answer type" }
     };
