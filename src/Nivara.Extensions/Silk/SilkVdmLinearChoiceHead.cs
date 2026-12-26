@@ -85,8 +85,7 @@ public sealed class SilkVdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         VdmChoicePolicy.ValidateTemperature(temperature, nameof(temperature));
         if (abstentionThreshold.HasValue)
             VdmChoicePolicy.ValidateAbstentionThreshold(abstentionThreshold.Value, nameof(abstentionThreshold));
-        if (!float.IsFinite(learningRate) || learningRate <= 0f)
-            throw new ArgumentOutOfRangeException(nameof(learningRate), learningRate, "Learning rate must be finite and positive.");
+        VdmChoicePolicy.ValidateLearningRate(learningRate, nameof(learningRate));
 
         var storedOptions = VdmChoicePolicy.CopyLinearOptions(options, includeNone);
 

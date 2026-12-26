@@ -99,6 +99,17 @@ public class VdmLinearChoiceHeadTests
     }
 
     [Test]
+    public void Constructor_InvalidLearningRate_Throws()
+    {
+        foreach (float learningRate in new[] { 0f, -0.01f, float.NaN, float.PositiveInfinity, float.NegativeInfinity })
+        {
+            Assert.That(
+                () => new VdmLinearChoiceHead(4, ["a", "b"], learningRate: learningRate),
+                Throws.TypeOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("learningRate"));
+        }
+    }
+
+    [Test]
     public void Constructor_IncludeNone_KeepsASingleExistingAlias()
     {
         using var head = new VdmLinearChoiceHead(4, ["account", "no_match"], includeNone: true);

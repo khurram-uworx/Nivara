@@ -154,6 +154,12 @@ static class VdmChoicePolicy
             throw new ArgumentOutOfRangeException(paramName, "Value must be finite and positive.");
     }
 
+    internal static void ValidateLearningRate(float value, string paramName)
+    {
+        if (!float.IsFinite(value) || value <= 0f)
+            throw new ArgumentOutOfRangeException(paramName, value, "Learning rate must be finite and positive.");
+    }
+
     internal static void ValidateFinite(double value, string paramName)
     {
         if (!double.IsFinite(value))

@@ -29,7 +29,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
     /// </summary>
     /// <param name="dimensions">Embedding dimension.</param>
     /// <param name="options">Named options the head scores. Labels must be non-empty, ordinal-unique, and contain at most one none/no_match alias. Labels are not trimmed.</param>
-    /// <param name="learningRate">Adam learning rate used by <see cref="Train(IReadOnlyList{LabeledExample}, int)"/>.</param>
+    /// <param name="learningRate">Adam learning rate used by <see cref="Train(IReadOnlyList{LabeledExample}, int)"/>. Must be finite and positive.</param>
     /// <param name="includeNone">Whether to append an explicit <c>none</c> option when none is listed.</param>
     /// <param name="temperature">Positive finite softmax temperature applied to logits at prediction time. Defaults to <c>1.0</c> (unscaled).</param>
     /// <param name="abstentionThreshold">Optional confidence threshold in <c>[0, 1]</c>; predictions whose top probability is strictly below it abstain. Defaults to disabled.</param>
@@ -53,7 +53,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
     /// <param name="dimensions">Embedding dimension.</param>
     /// <param name="options">Named options the head scores. Labels must be non-empty, ordinal-unique, and contain at most one none/no_match alias. Labels are not trimmed.</param>
     /// <param name="weightSeed">Seed for the Kaiming uniform weight initializer. The same seed produces the same initial weights on the same runtime.</param>
-    /// <param name="learningRate">Adam learning rate used by <see cref="Train(IReadOnlyList{LabeledExample}, int)"/>.</param>
+    /// <param name="learningRate">Adam learning rate used by <see cref="Train(IReadOnlyList{LabeledExample}, int)"/>. Must be finite and positive.</param>
     /// <param name="includeNone">Whether to append an explicit <c>none</c> option when none is listed.</param>
     /// <param name="temperature">Positive finite softmax temperature applied to logits at prediction time. Defaults to <c>1.0</c> (unscaled).</param>
     /// <param name="abstentionThreshold">Optional confidence threshold in <c>[0, 1]</c>; predictions whose top probability is strictly below it abstain. Defaults to disabled.</param>
@@ -87,6 +87,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         VdmChoicePolicy.ValidateTemperature(temperature, nameof(temperature));
         if (abstentionThreshold.HasValue)
             VdmChoicePolicy.ValidateAbstentionThreshold(abstentionThreshold.Value, nameof(abstentionThreshold));
+        VdmChoicePolicy.ValidateLearningRate(learningRate, nameof(learningRate));
         Options = VdmChoicePolicy.CopyLinearOptions(options, includeNone);
 
         Dimensions = dimensions;
