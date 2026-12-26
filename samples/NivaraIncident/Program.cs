@@ -226,9 +226,9 @@ void Generate(string dsPath, string sid, int sc, long rec)
     Console.WriteLine($"Output: {dsPath}");
 }
 
-async Task Analyze(string dsPath, IncidentScenario sc, bool doStream, int cs, bool doBenchmark, int iters, bool silk = false, bool gpuForce = true, int minPeriods = 0, bool gpuForceFlag = false)
+async Task Analyze(string dsPath, IncidentScenario sc, bool doStream, int cs, bool doBenchmark, int iters, bool silk = false, bool gpuForce = true, int minPeriods = 0, bool gpuForceFlag = false, string? forceLabel = null)
 {
-    string silkForceLabel = gpuForceFlag ? "forced (--gpu-force)" : "forced (--silk-policy force)";
+    string silkForceLabel = forceLabel ?? (gpuForceFlag ? "forced (--gpu-force)" : "forced (--silk-policy force)");
     Console.WriteLine($"Scenario: {sc.Id} - {sc.Name}");
     Console.WriteLine($"Dataset: {dsPath}");
     if (silk)
@@ -668,7 +668,7 @@ async Task<int> CompareAnalyses(string dsPath, IncidentScenario sc, int iters, i
         Console.WriteLine($"  CLBlast session open ({device.DeviceName}). No device linear step was created on this analytics pass. Host GEMM submits: {BlasDispatch.Snapshot().GemmCalls}.");
     }
     Nivara.Extensions.Blas.NivaraBlas.UseManaged();
-    await Analyze(dsPath, sc, false, 0, true, iters, silk: true, gpuForce: true, minPeriods, gpuForceFlag: true);
+    await Analyze(dsPath, sc, false, 0, true, iters, silk: true, gpuForce: true, minPeriods, forceLabel: "forced (--compare silk pass)");
     return 0;
 }
 
