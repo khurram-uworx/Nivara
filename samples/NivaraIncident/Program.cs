@@ -344,20 +344,24 @@ async Task Analyze(string dsPath, IncidentScenario sc, bool doStream, int cs, bo
     }
     else
     {
-        var degradationQf = Analysis.AnalyzeDegradationOrdering(dsPath, sc);
+        using var degradationQf = Analysis.AnalyzeDegradationOrdering(dsPath, sc);
         if (doStream)
         {
             int rowCount = 0;
             await foreach (var chunk in degradationQf.AsStream(cs))
             {
-                rowCount += chunk.RowCount;
-                PrintFrameSummary(chunk);
+                using (chunk)
+                {
+                    rowCount += chunk.RowCount;
+                    PrintFrameSummary(chunk);
+                }
             }
             Console.WriteLine($"  Total rows streamed: {rowCount}");
         }
         else
         {
-            PrintFrameSummary(degradationQf.Collect());
+            using var collected = degradationQf.Collect();
+            PrintFrameSummary(collected);
         }
     }
 
@@ -446,10 +450,13 @@ void BenchStream(string dsPath, IncidentScenario sc)
                 try { moved = enumerator.MoveNextAsync().AsTask().GetAwaiter().GetResult(); }
                 catch { break; }
                 if (!moved) break;
-                chunkCount++;
-                totalRows += enumerator.Current.RowCount;
-                long mem = GC.GetTotalMemory(false);
-                if (mem > peakMem) peakMem = mem;
+                using (enumerator.Current)
+                {
+                    chunkCount++;
+                    totalRows += enumerator.Current.RowCount;
+                    long mem = GC.GetTotalMemory(false);
+                    if (mem > peakMem) peakMem = mem;
+                }
             }
         }
         finally { enumerator.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
@@ -488,10 +495,13 @@ void BenchStream(string dsPath, IncidentScenario sc)
                 try { moved = enumerator.MoveNextAsync().AsTask().GetAwaiter().GetResult(); }
                 catch { break; }
                 if (!moved) break;
-                chunkCount++;
-                totalRows += enumerator.Current.RowCount;
-                long mem = GC.GetTotalMemory(false);
-                if (mem > peakMem) peakMem = mem;
+                using (enumerator.Current)
+                {
+                    chunkCount++;
+                    totalRows += enumerator.Current.RowCount;
+                    long mem = GC.GetTotalMemory(false);
+                    if (mem > peakMem) peakMem = mem;
+                }
             }
         }
         finally { enumerator.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
@@ -613,12 +623,15 @@ async Task Replay(string dsPath, IncidentScenario sc, int cs)
 
     await foreach (var chunk in Ingestion.StreamChunks(Path.Combine(dsPath, "requests.parquet"), cs))
     {
-        chunkCount++;
-        totalRows += chunk.RowCount;
+        using (chunk)
+        {
+            chunkCount++;
+            totalRows += chunk.RowCount;
 
-        var firstTs = chunk.GetColumn<long>("Timestamp").GetValue(0);
-        var lastTs = chunk.GetColumn<long>("Timestamp").GetValue(chunk.RowCount - 1);
-        Console.WriteLine($"  Chunk {chunkCount}: {chunk.RowCount} rows [{firstTs}..{lastTs}]");
+            var firstTs = chunk.GetColumn<long>("Timestamp").GetValue(0);
+            var lastTs = chunk.GetColumn<long>("Timestamp").GetValue(chunk.RowCount - 1);
+            Console.WriteLine($"  Chunk {chunkCount}: {chunk.RowCount} rows [{firstTs}..{lastTs}]");
+        }
     }
 
     sw.Stop();
