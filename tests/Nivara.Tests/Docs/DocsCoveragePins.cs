@@ -26,8 +26,9 @@ internal static class DocsCoveragePins
     /// 58 + 1 (docs/research/CLBLAST.md added by PR 2019; pin reconciled to scanned scope).
     /// 59 + 2 (docs/research/BATCHING.md and docs/research/TENSORS.md added in 1d194eb8 without a pin update).
     /// 61 + 1 (docs/adr/013-device-buffer-blas-seam.md, #2020).
+    /// 62 - 1 (docs/research/TENSORS.md retired; standing rules moved to .agents/skills/tensor-primitives-review).
     /// </summary>
-    internal const int ExpectedDocumentCount = 62;
+    internal const int ExpectedDocumentCount = 61;
 
     /// <summary>
     /// Source citations discovered across the narrowed markdown scope, in both forms: the

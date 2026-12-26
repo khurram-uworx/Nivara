@@ -3125,6 +3125,35 @@ public class NnTests
     }
 
     [Test]
+    public void AdaptiveAvgPool2d_LargerGrid_RepeatsChannelMean()
+    {
+        using var pool = new AdaptiveAvgPool2d<float>(outputSize: 2);
+        var values = new float[] { 1f, 3f, 5f, 7f, 2f, 2f, 2f, 2f };
+        var input = new ReverseGradTensor<float>(NivaraColumn.Create(values), requiresGrad: true);
+        input.Reshape(1, 2, 2, 2);
+
+        var output = pool.Forward(input);
+
+        Assert.That(output.Shape, Is.EqualTo(new[] { 1, 2, 2, 2 }));
+        for (int i = 0; i < 4; i++)
+            Assert.That(output[i], Is.EqualTo(4f));
+        for (int i = 4; i < 8; i++)
+            Assert.That(output[i], Is.EqualTo(2f));
+
+        var gradOutput = new ReverseGradTensor<float>(
+            NivaraColumn.Create(new float[] { 1f, 1f, 1f, 1f, 2f, 0f, 0f, 0f }),
+            requiresGrad: false);
+        gradOutput.Reshape(1, 2, 2, 2);
+        output.Backward(gradOutput);
+
+        Assert.That(input.Grad, Is.Not.Null);
+        for (int i = 0; i < 4; i++)
+            Assert.That(input.Grad![i], Is.EqualTo(1f));
+        for (int i = 4; i < 8; i++)
+            Assert.That(input.Grad![i], Is.EqualTo(0.5f));
+    }
+
+    [Test]
     public void AdaptiveAvgPool2d_ConstructorRejectsInvalidArgs()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new AdaptiveAvgPool2d<float>(outputSize: 0));

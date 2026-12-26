@@ -345,6 +345,18 @@ internal static class NarrowFloatKernels
     internal static void Divide(ReadOnlySpan<Half> a, ReadOnlySpan<Half> b, Span<Half> dst)
         => BinaryHalf(a, b, dst, static (x, y) => x / y, static (x, y) => x / y);
 
+    internal static void SubtractFrom(BFloat16 scalar, ReadOnlySpan<BFloat16> y, Span<BFloat16> dst)
+        => ScalarLeftBf16((float)scalar, y, dst, static (s, v) => s - v, static (s, v) => s - v);
+
+    internal static void DivideBy(BFloat16 scalar, ReadOnlySpan<BFloat16> y, Span<BFloat16> dst)
+        => ScalarLeftBf16((float)scalar, y, dst, static (s, v) => s / v, static (s, v) => s / v);
+
+    internal static void SubtractFrom(Half scalar, ReadOnlySpan<Half> y, Span<Half> dst)
+        => ScalarLeftHalf((float)scalar, y, dst, static (s, v) => s - v, static (s, v) => s - v);
+
+    internal static void DivideBy(Half scalar, ReadOnlySpan<Half> y, Span<Half> dst)
+        => ScalarLeftHalf((float)scalar, y, dst, static (s, v) => s / v, static (s, v) => s / v);
+
     private static void BinaryBf16(
         ReadOnlySpan<BFloat16> a, ReadOnlySpan<BFloat16> b, Span<BFloat16> dst,
         Func<Vector128<float>, Vector128<float>, Vector128<float>> op,
@@ -385,5 +397,45 @@ internal static class NarrowFloatKernels
         }
         for (; i < n; i++)
             du[i] = NarrowHalfScalar(scalarOp(WidenHalfScalar(au[i]), WidenHalfScalar(bu[i])));
+    }
+
+    private static void ScalarLeftBf16(
+        float scalar, ReadOnlySpan<BFloat16> y, Span<BFloat16> dst,
+        Func<Vector128<float>, Vector128<float>, Vector128<float>> op,
+        Func<float, float, float> scalarOp)
+    {
+        var yu = MemoryMarshal.Cast<BFloat16, ushort>(y);
+        var du = MemoryMarshal.Cast<BFloat16, ushort>(dst);
+        var s = Vector128.Create(scalar);
+
+        int n = yu.Length, i = 0;
+        int limit = Vector128.IsHardwareAccelerated ? (n & ~7) : 0;
+        for (; i < limit; i += 8)
+        {
+            var (yLo, yHi) = WidenBf16(Vector128.Create(yu.Slice(i, 8)));
+            NarrowBf16(op(s, yLo), op(s, yHi)).CopyTo(du.Slice(i, 8));
+        }
+        for (; i < n; i++)
+            du[i] = NarrowBf16Scalar(scalarOp(scalar, WidenBf16Scalar(yu[i])));
+    }
+
+    private static void ScalarLeftHalf(
+        float scalar, ReadOnlySpan<Half> y, Span<Half> dst,
+        Func<Vector128<float>, Vector128<float>, Vector128<float>> op,
+        Func<float, float, float> scalarOp)
+    {
+        var yu = MemoryMarshal.Cast<Half, ushort>(y);
+        var du = MemoryMarshal.Cast<Half, ushort>(dst);
+        var s = Vector128.Create(scalar);
+
+        int n = yu.Length, i = 0;
+        int limit = Vector128.IsHardwareAccelerated ? (n & ~7) : 0;
+        for (; i < limit; i += 8)
+        {
+            var (yLo, yHi) = WidenHalf(Vector128.Create(yu.Slice(i, 8)));
+            NarrowHalf(op(s, yLo), op(s, yHi)).CopyTo(du.Slice(i, 8));
+        }
+        for (; i < n; i++)
+            du[i] = NarrowHalfScalar(scalarOp(scalar, WidenHalfScalar(yu[i])));
     }
 }

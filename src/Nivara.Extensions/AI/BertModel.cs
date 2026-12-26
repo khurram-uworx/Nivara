@@ -2,6 +2,7 @@ using Nivara.AutoDiff;
 using Nivara.AutoDiff.Nn;
 using Nivara.AutoDiff.Operations;
 using System.Numerics;
+using System.Numerics.Tensors;
 
 namespace Nivara.AI;
 
@@ -905,14 +906,9 @@ public static class MiniLMEmbeddingGenerator
 
     static void L2Normalize(float[] v)
     {
-        float norm = 0f;
-        foreach (var x in v) norm += x * x;
-        norm = MathF.Sqrt(norm);
+        float norm = MathF.Sqrt(TensorPrimitives.SumOfSquares(v));
         if (norm > 1e-12f)
-        {
-            float inv = 1f / norm;
-            for (int i = 0; i < v.Length; i++) v[i] *= inv;
-        }
+            TensorPrimitives.Multiply(v, 1f / norm, v);
     }
 }
 

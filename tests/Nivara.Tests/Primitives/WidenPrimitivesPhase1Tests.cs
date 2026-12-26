@@ -315,6 +315,78 @@ public class WidenPrimitivesPhase1Tests
     }
 
     [Test]
+    public void SubtractFrom_BFloat16_ToggleOn_MatchesScalar()
+    {
+        WithWidenEnabled(() =>
+        {
+            int n = 200;
+            Assert.That(WidenPrimitives.ShouldWiden<BFloat16>(n), Is.True);
+            var rng = new Random(42);
+            var scalar = (BFloat16)1.5f;
+            var y = Enumerable.Range(0, n).Select(_ => (BFloat16)(float)(rng.NextDouble() * 4 - 2)).ToArray();
+            var expected = new BFloat16[n];
+            TensorPrimitives.Subtract(scalar, y, expected);
+            var actual = new BFloat16[n];
+            WidenPrimitives.SubtractFrom(scalar, y.AsSpan(), actual);
+            AssertElementwiseEqual(expected, actual);
+        });
+    }
+
+    [Test]
+    public void DivideBy_BFloat16_ToggleOn_MatchesScalar()
+    {
+        WithWidenEnabled(() =>
+        {
+            int n = 200;
+            Assert.That(WidenPrimitives.ShouldWiden<BFloat16>(n), Is.True);
+            var rng = new Random(42);
+            var scalar = (BFloat16)3.5f;
+            var y = Enumerable.Range(0, n).Select(_ => (BFloat16)(float)(rng.NextDouble() * 4 + 0.5)).ToArray();
+            var expected = new BFloat16[n];
+            TensorPrimitives.Divide(scalar, y, expected);
+            var actual = new BFloat16[n];
+            WidenPrimitives.DivideBy(scalar, y.AsSpan(), actual);
+            AssertElementwiseEqual(expected, actual);
+        });
+    }
+
+    [Test]
+    public void SubtractFrom_Half_ToggleOn_MatchesScalar()
+    {
+        WithWidenEnabled(() =>
+        {
+            int n = 200;
+            Assert.That(WidenPrimitives.ShouldWiden<Half>(n), Is.True);
+            var rng = new Random(42);
+            var scalar = (Half)1.5f;
+            var y = Enumerable.Range(0, n).Select(_ => (Half)(float)(rng.NextDouble() * 4 - 2)).ToArray();
+            var expected = new Half[n];
+            TensorPrimitives.Subtract(scalar, y, expected);
+            var actual = new Half[n];
+            WidenPrimitives.SubtractFrom(scalar, y.AsSpan(), actual);
+            AssertElementwiseEqual(expected, actual);
+        });
+    }
+
+    [Test]
+    public void DivideBy_Half_ToggleOn_MatchesScalar()
+    {
+        WithWidenEnabled(() =>
+        {
+            int n = 200;
+            Assert.That(WidenPrimitives.ShouldWiden<Half>(n), Is.True);
+            var rng = new Random(42);
+            var scalar = (Half)3.5f;
+            var y = Enumerable.Range(0, n).Select(_ => (Half)(float)(rng.NextDouble() * 4 + 0.5)).ToArray();
+            var expected = new Half[n];
+            TensorPrimitives.Divide(scalar, y, expected);
+            var actual = new Half[n];
+            WidenPrimitives.DivideBy(scalar, y.AsSpan(), actual);
+            AssertElementwiseEqual(expected, actual);
+        });
+    }
+
+    [Test]
     public void ToggleOff_Elementwise_MatchTensorPrimitives()
     {
         WithWidenDisabled(() =>
@@ -354,6 +426,22 @@ public class WidenPrimitivesPhase1Tests
             AssertElementwiseEqual(expH, actH);
             TensorPrimitives.Divide(ah, bh, expH);
             WidenPrimitives.Divide<Half>(ah, bh, actH);
+            AssertElementwiseEqual(expH, actH);
+
+            var scalarB = (BFloat16)1.25f;
+            TensorPrimitives.Subtract(scalarB, bb, expB);
+            WidenPrimitives.SubtractFrom(scalarB, bb.AsSpan(), actB);
+            AssertElementwiseEqual(expB, actB);
+            TensorPrimitives.Divide(scalarB, bb, expB);
+            WidenPrimitives.DivideBy(scalarB, bb.AsSpan(), actB);
+            AssertElementwiseEqual(expB, actB);
+
+            var scalarH = (Half)1.25f;
+            TensorPrimitives.Subtract(scalarH, bh, expH);
+            WidenPrimitives.SubtractFrom(scalarH, bh.AsSpan(), actH);
+            AssertElementwiseEqual(expH, actH);
+            TensorPrimitives.Divide(scalarH, bh, expH);
+            WidenPrimitives.DivideBy(scalarH, bh.AsSpan(), actH);
             AssertElementwiseEqual(expH, actH);
         });
     }
