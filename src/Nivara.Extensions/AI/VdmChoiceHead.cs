@@ -33,6 +33,9 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
     /// <param name="includeNone">Whether to append an explicit <c>none</c> option when none is listed.</param>
     /// <param name="temperature">Positive finite softmax temperature applied to logits at prediction time. Defaults to <c>1.0</c> (unscaled).</param>
     /// <param name="abstentionThreshold">Optional confidence threshold in <c>[0, 1]</c>; predictions whose top probability is strictly below it abstain. Defaults to disabled.</param>
+    /// <remarks>
+    /// Weights are drawn from <see cref="Random.Shared"/> via Kaiming uniform. Use the <c>weightSeed</c> constructor for a reproducible head.
+    /// </remarks>
     public VdmLinearChoiceHead(
         int dimensions,
         IReadOnlyList<string> options,
@@ -44,8 +47,28 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
     {
     }
 
-    internal VdmLinearChoiceHead(int dimensions, IReadOnlyList<string> options, int weightSeed, float learningRate = 0.01f)
-        : this(dimensions, options, learningRate, includeNone: false, temperature: 1.0, abstentionThreshold: null,
+    /// <summary>
+    /// Initializes a new linear choice head with a reproducible Kaiming uniform weight seed.
+    /// </summary>
+    /// <param name="dimensions">Embedding dimension.</param>
+    /// <param name="options">Named options the head scores.</param>
+    /// <param name="weightSeed">Seed for the Kaiming uniform weight initializer. The same seed produces the same initial weights on the same runtime.</param>
+    /// <param name="learningRate">Adam learning rate used by <see cref="Train(IReadOnlyList{LabeledExample}, int)"/>.</param>
+    /// <param name="includeNone">Whether to append an explicit <c>none</c> option when none is listed.</param>
+    /// <param name="temperature">Positive finite softmax temperature applied to logits at prediction time. Defaults to <c>1.0</c> (unscaled).</param>
+    /// <param name="abstentionThreshold">Optional confidence threshold in <c>[0, 1]</c>; predictions whose top probability is strictly below it abstain. Defaults to disabled.</param>
+    /// <remarks>
+    /// Bias stays zero. A positional integer third argument is this seed, not the learning rate; pass <paramref name="learningRate"/> by name when both are set.
+    /// </remarks>
+    public VdmLinearChoiceHead(
+        int dimensions,
+        IReadOnlyList<string> options,
+        int weightSeed,
+        float learningRate = 0.01f,
+        bool includeNone = false,
+        double temperature = 1.0,
+        double? abstentionThreshold = null)
+        : this(dimensions, options, learningRate, includeNone, temperature, abstentionThreshold,
             new KaimingUniformInitializer<float>(weightSeed))
     {
     }

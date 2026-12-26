@@ -14,6 +14,7 @@ const Nivara.AI.VdmDecisionMetadata.AbstentionReasonMissingEvidence = "missing_e
 const Nivara.AI.VdmDecisionMetadata.AbstentionReasonNaturalNone = "natural_none" -> string!
 const Nivara.AI.VdmDecisionMetadata.AbstentionReasonThreshold = "threshold" -> string!
 Nivara.AI.VdmLinearChoiceHead.Train(System.Collections.Generic.IReadOnlyList<Nivara.AI.LabeledExample!>! examples, int epochs, int batchSize) -> Nivara.AI.TrainingSummary!
+Nivara.AI.VdmLinearChoiceHead.VdmLinearChoiceHead(int dimensions, System.Collections.Generic.IReadOnlyList<string!>! options, int weightSeed, float learningRate = 0.01, bool includeNone = false, double temperature = 1, double? abstentionThreshold = null) -> void
 Nivara.Extensions.Blas.ClBlastLinearStep
 Nivara.Extensions.Blas.ClBlastLinearStep.AdamStep(float learningRate, float beta1 = 0.9, float beta2 = 0.999, float eps = 1E-08, float weightDecay = 0) -> Nivara.DeviceBlasStatus
 Nivara.Extensions.Blas.ClBlastLinearStep.AdamSteps.get -> int
