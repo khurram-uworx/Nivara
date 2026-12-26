@@ -403,6 +403,24 @@ public class VdmLinearChoiceHeadTests
     }
 
     [Test]
+    public void Constructor_WeightSeed_IsDeterministicAndHonorsIncludeNoneAndThreshold()
+    {
+        const int seed = 11;
+        var embedding = new float[16];
+        embedding[0] = 1f;
+
+        using var first = new VdmLinearChoiceHead(16, ["account", "billing"], weightSeed: seed, includeNone: true, abstentionThreshold: 0.5);
+        using var second = new VdmLinearChoiceHead(16, ["account", "billing"], weightSeed: seed, includeNone: true, abstentionThreshold: 0.5);
+        using var other = new VdmLinearChoiceHead(16, ["account", "billing"], weightSeed: seed + 1, includeNone: true, abstentionThreshold: 0.5);
+
+        Assert.That(first.Options, Is.EqualTo(new[] { "account", "billing", "none" }));
+        Assert.That(first.AbstentionThreshold, Is.EqualTo(0.5));
+        Assert.That(first.IsCalibrated, Is.False);
+        Assert.That(first.ForwardLogits(embedding), Is.EqualTo(second.ForwardLogits(embedding)));
+        Assert.That(first.ForwardLogits(embedding), Is.Not.EqualTo(other.ForwardLogits(embedding)));
+    }
+
+    [Test]
     public void Train_ReusedBuffers_MatchesFreshPerExampleLoop()
     {
         const int seed = 7;
