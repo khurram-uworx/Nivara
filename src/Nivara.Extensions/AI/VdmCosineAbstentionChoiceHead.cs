@@ -200,7 +200,8 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
             Probabilities: probabilities,
             NoneProbability: noneProbability,
             Abstained: abstained,
-            Calibrated: isCalibrated);
+            Calibrated: isCalibrated,
+            AbstentionThreshold: abstentionThreshold);
     }
 
     double[] ComputeLogitsCore(ReadOnlySpan<float> state, ReadOnlySpan<float> question, IReadOnlyList<ReadOnlyMemory<float>> optionEmbeddings)

@@ -1,4 +1,18 @@
 #nullable enable
+Nivara.AI.VdmChoiceDecision.AbstentionThreshold.get -> double?
+Nivara.AI.VdmChoiceDecision.AbstentionThreshold.init -> void
+Nivara.AI.VdmChoiceDecision.Deconstruct(out string! Choice, out double Confidence, out System.Collections.Generic.IReadOnlyDictionary<string!, double>! Probabilities, out double NoneProbability, out bool Abstained, out bool Calibrated, out double? AbstentionThreshold) -> void
+Nivara.AI.VdmChoiceDecision.VdmChoiceDecision(string! Choice, double Confidence, System.Collections.Generic.IReadOnlyDictionary<string!, double>! Probabilities, double NoneProbability, bool Abstained, bool Calibrated, double? AbstentionThreshold) -> void
+Nivara.AI.VdmDecisionMetadata.AbstentionReason.get -> string?
+Nivara.AI.VdmDecisionMetadata.AbstentionReason.init -> void
+Nivara.AI.VdmDecisionMetadata.AbstentionThreshold.get -> double?
+Nivara.AI.VdmDecisionMetadata.AbstentionThreshold.init -> void
+Nivara.AI.VdmDecisionMetadata.Deconstruct(out bool Calibrated, out double NoneProbability, out bool Abstained, out double Confidence, out string! Source, out string? AbstentionReason, out double? AbstentionThreshold) -> void
+Nivara.AI.VdmDecisionMetadata.VdmDecisionMetadata(bool Calibrated, double NoneProbability, bool Abstained, double Confidence, string! Source, string? AbstentionReason, double? AbstentionThreshold) -> void
+const Nivara.AI.VdmDecisionMetadata.AbstentionReasonInsufficientEvidence = "insufficient_evidence" -> string!
+const Nivara.AI.VdmDecisionMetadata.AbstentionReasonMissingEvidence = "missing_evidence" -> string!
+const Nivara.AI.VdmDecisionMetadata.AbstentionReasonNaturalNone = "natural_none" -> string!
+const Nivara.AI.VdmDecisionMetadata.AbstentionReasonThreshold = "threshold" -> string!
 Nivara.AI.VdmLinearChoiceHead.Train(System.Collections.Generic.IReadOnlyList<Nivara.AI.LabeledExample!>! examples, int epochs, int batchSize) -> Nivara.AI.TrainingSummary!
 Nivara.Extensions.Blas.ClBlastLinearStep
 Nivara.Extensions.Blas.ClBlastLinearStep.AdamStep(float learningRate, float beta1 = 0.9, float beta2 = 0.999, float eps = 1E-08, float weightDecay = 0) -> Nivara.DeviceBlasStatus

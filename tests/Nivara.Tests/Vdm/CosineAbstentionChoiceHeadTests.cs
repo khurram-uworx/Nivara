@@ -26,6 +26,7 @@ public class CosineAbstentionChoiceHeadTests
         Assert.That(d1.Choice, Is.EqualTo("alpha"));
         Assert.That(d1.Abstained, Is.False);
         Assert.That(d1.Calibrated, Is.False);
+        Assert.That(d1.AbstentionThreshold, Is.Null);
         Assert.That(d1.NoneProbability, Is.GreaterThanOrEqualTo(0d).And.LessThanOrEqualTo(1d));
         Assert.That(d1.Probabilities.Keys, Is.EquivalentTo(new[] { "alpha", "beta", "none" }));
         Assert.That(d1.Probabilities.Values.Sum(), Is.EqualTo(1d).Within(1e-6));
@@ -107,8 +108,10 @@ public class CosineAbstentionChoiceHeadTests
         var abstained = head.Score(state, question, options, labels, abstentionThreshold: 0.9999d);
 
         Assert.That(baseDecision.Confidence, Is.LessThan(0.9999d));
+        Assert.That(baseDecision.AbstentionThreshold, Is.Null);
         Assert.That(abstained.Abstained, Is.True);
         Assert.That(abstained.Choice, Is.EqualTo("none"));
+        Assert.That(abstained.AbstentionThreshold, Is.EqualTo(0.9999d));
         Assert.That(abstained.Confidence, Is.EqualTo(baseDecision.Confidence).Within(1e-9));
         Assert.That(abstained.Confidence, Is.GreaterThan(abstained.NoneProbability));
         Assert.That(abstained.NoneProbability, Is.EqualTo(baseDecision.NoneProbability).Within(1e-9));
