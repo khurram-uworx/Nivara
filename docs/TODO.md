@@ -117,6 +117,42 @@ Existing head/client tests stay as they are. Do not edit their inputs or epoch c
 
 Relationship index was empty at plan time (code-memory indexing stuck at 95%, `RelationshipRecord` had no rows). Call sites above are from symbol lookup plus a direct search. Re-check relationships before editing if the index has finished.
 
+## Measurements (before)
+
+Release, `dotnet run -c Release --project tests/Nivara.PerformanceTests -- --vdm-head-profile`, 2026-12-26, .NET 11.0.1, X64. Median of 3 after 1 warmup. Table also at `release/vCurrent/vdm-head-profile.txt` (not committed).
+
+| leg | examples | options | dim | ms | bytes |
+|---|---:|---:|---:|---:|---:|
+| calibrate | 1000 | 3 | 384 | 60.574 | 2.6e6 |
+| train 1 epoch | 1000 | 3 | 384 | 270.994 | 1.8e7 |
+| calibrate | 1000 | 3 | 768 | 57.040 | 4.2e6 |
+| train 1 epoch | 1000 | 3 | 768 | 50.123 | 2.9e7 |
+| calibrate | 1000 | 20 | 384 | 301.703 | 2.9e6 |
+| train 1 epoch | 1000 | 20 | 384 | 107.942 | 7.1e7 |
+| calibrate | 1000 | 20 | 768 | 307.928 | 4.5e6 |
+| train 1 epoch | 1000 | 20 | 768 | 200.274 | 1.3e8 |
+| calibrate | 1000 | 100 | 384 | 1601.633 | 4.1e6 |
+| train 1 epoch | 1000 | 100 | 384 | 568.077 | 3.3e8 |
+| calibrate | 1000 | 100 | 768 | 1655.208 | 5.9e6 |
+| train 1 epoch | 1000 | 100 | 768 | 1243.908 | 6.3e8 |
+| calibrate | 10000 | 3 | 384 | 770.628 | 2.6e7 |
+| train 1 epoch | 10000 | 3 | 384 | 249.960 | 1.8e8 |
+| calibrate | 10000 | 3 | 768 | 697.639 | 4.1e7 |
+| train 1 epoch | 10000 | 3 | 768 | 407.361 | 2.9e8 |
+| calibrate | 10000 | 20 | 384 | 3774.521 | 2.8e7 |
+| train 1 epoch | 10000 | 20 | 384 | 1106.400 | 7.1e8 |
+| calibrate | 10000 | 20 | 768 | 3233.861 | 4.3e7 |
+| train 1 epoch | 10000 | 20 | 768 | 2155.185 | 1.3e9 |
+| calibrate | 10000 | 100 | 384 | 15889.859 | 3.8e7 |
+| train 1 epoch | 10000 | 100 | 384 | 5963.827 | 3.2e9 |
+| calibrate | 10000 | 100 | 768 | 14810.295 | 5.4e7 |
+| train 1 epoch | 10000 | 100 | 768 | 13287.379 | 6.3e9 |
+| train 300 epochs | 9 | 3 | 384 | 77.652 | 4.9e7 |
+
+Calibration time tracks examples × options, not embedding dimension. The repeated NLL scan is the cost (about 15 s at 10k × 100). The 9 × 300 demo is 78 ms in Release, not the ~900 ms note.
+
+Training allocates gigabytes per epoch at 10k × 100 and takes 6–13 s per epoch there. The per-example graph is the cost. Both optimizations in this plan are warranted. `TensorPrimitives.Exp` is not used for the fit: a different exp is allowed to flip a grid comparison, and the cleared decision is to keep the fitted temperature. The scan stays `Math.Exp` in the current order, packed into one buffer, with parallel row contributions summed left to right when `rows * options >= 8192`.
+
 ## Verification
 
 - `dotnet build Nivara.slnx -c Release` after the probe, and again after any production change.
