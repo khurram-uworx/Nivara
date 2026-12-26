@@ -47,6 +47,15 @@ Ask before `dotnet test`. Planned checks, Release:
 - `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~NivaraColumnTests"`
 - `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~Nivara.Tests.Docs"` because `docs/research/TENSORS.md` changes
 
+## Grounding (G1)
+
+Cleared. No new decision.
+
+- Microsoft Learn, `TensorPrimitives.Divide<T>(T, ReadOnlySpan<T>, Span<T>)`: `destination[i] = x / y[i]`, constraint `IDivisionOperators<T,T,T>`. Integer zero in `y` throws `DivideByZeroException`. `y` and `destination` may overlap only when they start at the same location.
+- The pinned package XML (`System.Numerics.Tensors` 11.0.1, `lib/net11.0`) has the matching `Subtract<T>(T, ReadOnlySpan<T>, Span<T>)` member and states `destination[i] = x - y[i]`. Learn's class page lists the same overload family. `NumericTensorKernels<T>` already requires `INumber<T>`, which covers both constraints.
+- Code-memory resolves both methods in `NumericTensorKernels.cs` and does not index their generic call edges. Source callers are `NumericKernelDispatcher` (shapes `ScalarLeft`) and `TensorPrimitivesKernel.Execute`. Both write a newly allocated destination, so the overlap exception does not apply.
+- Narrow-float scalar-left stays on `TensorPrimitives` (scalar for `Half`/`BFloat16`). A new `WidenPrimitives` scalar-left kernel is out of scope.
+
 ## Planned commits
 
 1. `docs: plan scalar-left TensorPrimitives swap in TODO.md`
