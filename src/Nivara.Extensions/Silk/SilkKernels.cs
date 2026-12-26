@@ -11831,8 +11831,9 @@ internal static class SilkKernels
            give one subgroup BLOCK columns, split k across lanes, and hoist the index math to a
            whole 32-element block, so a lane reads exactly its own byte of the block.
            Geometry: the launch is GemvKSplitGlobalCols (GEMVLANES threads per BLOCK columns).
-           Do not assume get_sub_group_size() is GEMVLANES. Block-32 K coverage strides
-           elem = sgLocal; elem < 32; elem += sgSize, and the reader lane is elem, not sgLocal.
+           Do not assume get_sub_group_size() is GEMVLANES. Q5_0/Q8_0 block-32 K coverage
+           strides elem = sgLocal; elem < 32; elem += sgSize, and the reader lane is elem.
+           Q4_K/Q6_K keep the sgLocal index: the stride regressed Down on the locked iGPU.
            Header sharing stays on rms_norm_gemv_swiglu_q5_0_subgroup only. Rope kernels still
            own columns by workgroup id; a 16-lane compile duplicates that write, it does not
            skip columns. Callers gate on aCols % 32 (q8_0/q5_0) or aCols % 256 (q4_k/q6_k)
@@ -12463,17 +12464,14 @@ internal static class SilkKernels
             float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
             for (uint blk = 0; blk < nblk; ++blk)
             {
+                uint k = (blk << 5) + sgLocal;
                 uint sb = blk >> 3;
                 uint sb8 = blk & 7u;
-                for (uint elem = sgLocal; elem < 32u; elem += sgSize)
-                {
-                    uint k = (blk << 5) + elem;
-                    float av = a[k];
-                    a0 += av * read_q4_k_block(b, nsb, col, sb, sb8, elem);
-                    if (avail > 1u) a1 += av * read_q4_k_block(b, nsb, col + 1u, sb, sb8, elem);
-                    if (avail > 2u) a2 += av * read_q4_k_block(b, nsb, col + 2u, sb, sb8, elem);
-                    if (avail > 3u) a3 += av * read_q4_k_block(b, nsb, col + 3u, sb, sb8, elem);
-                }
+                float av = a[k];
+                a0 += av * read_q4_k_block(b, nsb, col, sb, sb8, sgLocal);
+                if (avail > 1u) a1 += av * read_q4_k_block(b, nsb, col + 1u, sb, sb8, sgLocal);
+                if (avail > 2u) a2 += av * read_q4_k_block(b, nsb, col + 2u, sb, sb8, sgLocal);
+                if (avail > 3u) a3 += av * read_q4_k_block(b, nsb, col + 3u, sb, sb8, sgLocal);
             }
             a0 = sub_group_reduce_add(a0);
             a1 = sub_group_reduce_add(a1);
@@ -12507,17 +12505,14 @@ internal static class SilkKernels
             float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
             for (uint blk = 0; blk < nblk; ++blk)
             {
+                uint k = (blk << 5) + sgLocal;
                 uint sb = blk >> 3;
                 uint sb8 = blk & 7u;
-                for (uint elem = sgLocal; elem < 32u; elem += sgSize)
-                {
-                    uint k = (blk << 5) + elem;
-                    float av = a[k];
-                    a0 += av * read_q6_k_block(b, nsb, col, sb, sb8, elem);
-                    if (avail > 1u) a1 += av * read_q6_k_block(b, nsb, col + 1u, sb, sb8, elem);
-                    if (avail > 2u) a2 += av * read_q6_k_block(b, nsb, col + 2u, sb, sb8, elem);
-                    if (avail > 3u) a3 += av * read_q6_k_block(b, nsb, col + 3u, sb, sb8, elem);
-                }
+                float av = a[k];
+                a0 += av * read_q6_k_block(b, nsb, col, sb, sb8, sgLocal);
+                if (avail > 1u) a1 += av * read_q6_k_block(b, nsb, col + 1u, sb, sb8, sgLocal);
+                if (avail > 2u) a2 += av * read_q6_k_block(b, nsb, col + 2u, sb, sb8, sgLocal);
+                if (avail > 3u) a3 += av * read_q6_k_block(b, nsb, col + 3u, sb, sb8, sgLocal);
             }
             a0 = sub_group_reduce_add(a0);
             a1 = sub_group_reduce_add(a1);
