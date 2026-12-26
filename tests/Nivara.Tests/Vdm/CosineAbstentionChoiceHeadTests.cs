@@ -1,3 +1,4 @@
+using Microsoft.Extensions.AI;
 using Nivara.AI;
 using NUnit.Framework;
 
@@ -149,6 +150,21 @@ public class CosineAbstentionChoiceHeadTests
     }
 
     [Test]
+    public async Task DecideAsync_NonFiniteStateEmbedding_NamesContext()
+    {
+        IVdmChoiceHead head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 4);
+        var embedding = new float[4];
+        embedding[0] = float.PositiveInfinity;
+        var applicable = ChoiceContext(embedding, [new VdmChoiceOption("alpha", "alpha")]);
+        var none = ChoiceContext(embedding, [new VdmChoiceOption("none", "none")]);
+
+        Assert.That(
+            async () => await head.DecideAsync(applicable),
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("context"));
+        Assert.That(await head.DecideAsync(none), Is.Null);
+    }
+
+    [Test]
     public void Score_DimensionMismatch_ThrowsArgumentException()
     {
         var head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 4);
@@ -182,6 +198,12 @@ public class CosineAbstentionChoiceHeadTests
             Throws.ArgumentException.With.Property("ParamName").EqualTo("optionEmbeddings"));
 
         Assert.That(() => head.Score(new float[] { 1f, 0f, 0f }, new float[] { 1f, 0f, 0f }, goodOptions, ["a", "none"]),
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("optionLabels"));
+        Assert.That(() => head.Score(new float[] { 1f, 0f, 0f }, new float[] { 1f, 0f, 0f }, goodOptions, ["a", " "]),
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("optionLabels"));
+        Assert.That(() => head.Score(new float[] { 1f, 0f, 0f }, new float[] { 1f, 0f, 0f }, goodOptions, ["a", "a"]),
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("optionLabels"));
+        Assert.That(() => head.Score(new float[] { 1f, 0f, 0f }, new float[] { 1f, 0f, 0f }, goodOptions, ["a", null!]),
             Throws.ArgumentException.With.Property("ParamName").EqualTo("optionLabels"));
         Assert.That(() => head.Score(new float[] { 1f, 0f, 0f }, new float[] { 1f, 0f, 0f }, goodOptions, labels, calibrationTemperature: 0d),
             Throws.TypeOf<ArgumentOutOfRangeException>());
@@ -281,6 +303,9 @@ public class CosineAbstentionChoiceHeadTests
         Assert.That(() => head.CalibrateTemperature([]), Throws.ArgumentException);
         Assert.That(() => head.CalibrateTemperature([valid[0]]), Throws.ArgumentException);
         Assert.That(() => head.CalibrateTemperature([valid[0], valid[0] with { CorrectOption = "missing" }]), Throws.ArgumentException);
+        Assert.That(
+            () => head.CalibrateTemperature([valid[0], valid[1] with { OptionLabels = ["alpha", "alpha"] }]),
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("examples"));
     }
 
     static IReadOnlyList<VdmCosineCalibrationExample> CreateCalibrationExamples()
@@ -316,5 +341,18 @@ public class CosineAbstentionChoiceHeadTests
         for (int d = 0; d < dimensions; d++)
             values[d] *= inv;
         return values;
+    }
+
+    static VdmChoiceContext ChoiceContext(ReadOnlyMemory<float> embedding, IReadOnlyList<VdmChoiceOption> options)
+    {
+        var candidates = new DecisionCandidate[options.Count];
+        for (int i = 0; i < options.Count; i++)
+            candidates[i] = new DecisionCandidate(options[i].Id, options[i].Id);
+        return new VdmChoiceContext(
+            embedding,
+            "state",
+            new ChoiceDecisionQuestion("q", candidates, "which"),
+            options,
+            (_, _) => new ValueTask<ReadOnlyMemory<float>>(new float[embedding.Length]));
     }
 }

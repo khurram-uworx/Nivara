@@ -94,6 +94,7 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
         }
 
         ReadOnlyMemory<float> questionEmbedding = await context.EmbedTextAsync(questionText, cancellationToken).ConfigureAwait(false);
+        VdmChoicePolicy.ValidateFinite(context.StateEmbedding.Span, nameof(context));
         return Score(context.StateEmbedding, questionEmbedding, optionEmbeddings, optionLabels);
     }
 
@@ -147,14 +148,7 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
         if (question.Length != dimensions)
             throw new ArgumentException($"Question dimension {question.Length} does not match head dimension {dimensions}.", nameof(question));
 
-        var labels = new string[optionLabels.Count];
-        for (int i = 0; i < optionLabels.Count; i++)
-        {
-            var label = optionLabels[i] ?? throw new ArgumentException("Option labels must not contain null.", nameof(optionLabels));
-            if (VdmChoicePolicy.IsNone(label))
-                throw new ArgumentException("Option labels must not include 'none'/'no_match'; the head adds a none outcome implicitly.", nameof(optionLabels));
-            labels[i] = label;
-        }
+        var labels = VdmChoicePolicy.CopyCosineLabels(optionLabels, nameof(optionLabels));
 
         var effectiveCalibrationTemperature = calibrationTemperature ?? choiceTemperature;
         VdmChoicePolicy.ValidatePositiveFinite(effectiveCalibrationTemperature, nameof(calibrationTemperature));
@@ -266,16 +260,13 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
             if (example.CorrectOption is null)
                 throw new ArgumentException("Correct option must not be null.", nameof(examples));
 
+            VdmChoicePolicy.CopyCosineLabels(example.OptionLabels, nameof(examples));
             var optionSpans = new ReadOnlyMemory<float>[example.OptionEmbeddings.Count];
             for (int j = 0; j < example.OptionEmbeddings.Count; j++)
             {
                 optionSpans[j] = example.OptionEmbeddings[j];
                 if (optionSpans[j].Length != dimensions)
                     throw new ArgumentException($"Option embedding dimension {optionSpans[j].Length} at index {j} does not match head dimension {dimensions}.", nameof(examples));
-                if (example.OptionLabels[j] is null)
-                    throw new ArgumentException("Option labels must not contain null.", nameof(examples));
-                if (VdmChoicePolicy.IsNone(example.OptionLabels[j]))
-                    throw new ArgumentException("Option labels must not include 'none'/'no_match'; the head adds a none outcome implicitly.", nameof(examples));
             }
 
             int label = IndexOfOption(example.OptionLabels, example.CorrectOption);

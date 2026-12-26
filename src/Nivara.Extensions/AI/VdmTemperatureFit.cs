@@ -43,6 +43,8 @@ static class VdmTemperatureFit
         var atLo = evaluate(uLo);
         var atHi = evaluate(uHi);
         var atOne = evaluate(1.0);
+        if (!double.IsFinite(atOne.Nll))
+            throw new InvalidOperationException("Temperature calibration produced a non-finite negative log-likelihood.");
 
         double u;
         if (!(atLo.Grad < 0d))

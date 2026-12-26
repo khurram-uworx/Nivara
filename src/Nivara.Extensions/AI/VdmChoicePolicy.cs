@@ -1,3 +1,5 @@
+using System.Numerics.Tensors;
+
 namespace Nivara.AI;
 
 static class VdmChoicePolicy
@@ -29,6 +31,9 @@ static class VdmChoicePolicy
             exps[i] = Math.Exp(logits[i] / temperature - max);
             sum += exps[i];
         }
+
+        if (sum <= 0d || !double.IsFinite(sum))
+            throw new InvalidOperationException("Softmax produced a non-finite probability mass.");
 
         var probs = new double[logits.Length];
         for (int i = 0; i < logits.Length; i++)
@@ -77,6 +82,60 @@ static class VdmChoicePolicy
         => string.Equals(option, "none", StringComparison.OrdinalIgnoreCase)
         || string.Equals(option, "no_match", StringComparison.OrdinalIgnoreCase);
 
+    internal static string[] CopyLinearOptions(IReadOnlyList<string> options, bool includeNone)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var list = new List<string>(options.Count + 1);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        int noneCount = 0;
+        for (int i = 0; i < options.Count; i++)
+        {
+            if (string.IsNullOrWhiteSpace(options[i]))
+                throw new ArgumentException("Option must not be empty.", nameof(options));
+
+            string label = options[i];
+            if (!seen.Add(label))
+                throw new ArgumentException($"Duplicate option '{label}' is not allowed.", nameof(options));
+            if (IsNone(label))
+                noneCount++;
+            list.Add(label);
+        }
+
+        if (includeNone && noneCount == 0)
+        {
+            list.Add("none");
+            noneCount = 1;
+        }
+
+        if (noneCount > 1)
+            throw new ArgumentException("At most one none/no_match option is allowed.", nameof(options));
+        if (list.Count < 2)
+            throw new ArgumentException("At least two options are required.", nameof(options));
+        return list.ToArray();
+    }
+
+    internal static string[] CopyCosineLabels(IReadOnlyList<string> labels, string paramName)
+    {
+        ArgumentNullException.ThrowIfNull(labels);
+        var copy = new string[labels.Count];
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < labels.Count; i++)
+        {
+            var label = labels[i];
+            if (label is null)
+                throw new ArgumentException("Option labels must not contain null.", paramName);
+            if (string.IsNullOrWhiteSpace(label))
+                throw new ArgumentException("Option must not be empty.", paramName);
+            if (IsNone(label))
+                throw new ArgumentException("Option labels must not include 'none'/'no_match'; the head adds a none outcome implicitly.", paramName);
+            if (!seen.Add(label))
+                throw new ArgumentException($"Duplicate option '{label}' is not allowed.", paramName);
+            copy[i] = label;
+        }
+
+        return copy;
+    }
+
     internal static void ValidateTemperature(double value, string paramName)
     {
         if (!double.IsFinite(value) || value <= 0d)
@@ -95,10 +154,28 @@ static class VdmChoicePolicy
             throw new ArgumentOutOfRangeException(paramName, "Value must be finite and positive.");
     }
 
+    internal static void ValidateLearningRate(float value, string paramName)
+    {
+        if (!float.IsFinite(value) || value <= 0f)
+            throw new ArgumentOutOfRangeException(paramName, value, "Learning rate must be finite and positive.");
+    }
+
     internal static void ValidateFinite(double value, string paramName)
     {
         if (!double.IsFinite(value))
             throw new ArgumentOutOfRangeException(paramName, "Value must be finite.");
+    }
+
+    internal static void ValidateFinite(ReadOnlySpan<float> values, string paramName)
+    {
+        if (values.Length != 0 && !TensorPrimitives.IsFiniteAll(values))
+            throw new ArgumentException("Embedding values must be finite.", paramName);
+    }
+
+    internal static void RequireFiniteLogits(ReadOnlySpan<float> logits)
+    {
+        if (logits.Length != 0 && !TensorPrimitives.IsFiniteAll(logits))
+            throw new InvalidOperationException("Choice head produced non-finite logits.");
     }
 
     internal static void ValidateObjective(double? minAccuracy, double? minCoverage)
