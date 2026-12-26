@@ -1,6 +1,8 @@
 # If Arrow-inspired columnar analytics originated in .NET — the lens and the review
 
-**Status:** architecture reference · **Scope:** the columnar engine (`src/Nivara`) + Arrow/Parquet interop (`src/Nivara.Extensions/IO/`) · **Companion:** `docs/plan/ARROW-ROADMAP.md`, `docs/plan/POLARS-REVIEW.md`
+**Status:** historical lens, not a backlog. Remaining work is issues #2077–#2082. **Scope:** the columnar engine (`src/Nivara`) + Arrow/Parquet interop (`src/Nivara.Extensions/IO/`) · **Companion:** `docs/plan/ARROW-ROADMAP.md`, `docs/plan/POLARS-REVIEW.md`
+
+> **Reconciled 2026-12-26:** pillar 4 below is stale. Chunked columns exist (`ChunkedColumn<T>`, issue #862). Do not plan from the scorecard. The open list is the issue set named above.
 
 This document evaluates Nivara through a second lens: **"What would Arrow-inspired columnar analytics look like if it had been conceived in .NET?"** It is deliberately *not* "how closely do we match Apache Arrow." Arrow is a format standard; this lens is about the *physics* of columnar analytics — the memory model, the layout rules, the sharing and streaming mechanics — that Arrow made popular, translated to the substrate .NET actually provides.
 

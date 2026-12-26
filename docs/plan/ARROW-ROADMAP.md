@@ -1,8 +1,19 @@
 # ARROW-ROADMAP — the road to Arrow-inspired columnar physics in .NET
 
-**Status:** planning reference · **Scope:** the columnar engine (`src/Nivara`) + Arrow/Parquet interop (`src/Nivara.Extensions/IO/`) · **Lens:** `docs/plan/ARROW-REVIEW.md`
+**Status:** closed 2026-12-26. Do not treat this file as a backlog. **Scope:** the columnar engine (`src/Nivara`) + Arrow/Parquet interop (`src/Nivara.Extensions/IO/`) · **Lens:** `docs/plan/ARROW-REVIEW.md`
 
-This is the travel plan for giving Nivara the *physics* of Arrow-inspired columnar analytics — the memory model, layouts, and sharing mechanics — translated to a native-.NET substrate. It complements `docs/plan/POLARS-ROADMAP.md` (the query/expression engine) and together they close out the two lenses in `docs/plan/POLARS-REVIEW.md` and `docs/plan/ARROW-REVIEW.md`.
+**Closed 2026-12-26.** Phases C, the chunk layer, and export zero-copy are done. Remaining work is these issues, and only these issues:
+
+- #2077 high — bulk-copy flat primitive Arrow import (not zero-copy)
+- #2078 high — chunk-wise kernels only if the existing probe clears the bar
+- #2079 medium — Nvz and Parquet eager assemble keep chunks
+- #2080 low — opt-in zero-copy import for null-free flat primitives
+- #2081 low — variable-binary strings, only if a probe shows a hotspot
+- #2082 low — dictionary encoding, only if a probe shows a hotspot
+
+Not filed, and not to be re-filed from this document: Parquet zero-copy (compressed pages must decode), element-wise string validity as its own task, nested layouts, Flight, the C Data Interface, and a public storage plug-in. `ARROW-REVIEW.md` pillar 4 still says chunked columns are absent. They are not. `ChunkedColumn<T>` landed in issue #862.
+
+This file is the historical travel plan for Arrow-inspired columnar physics on a native-.NET substrate. It complements `docs/plan/POLARS-ROADMAP.md`, which is also closed.
 
 ---
 

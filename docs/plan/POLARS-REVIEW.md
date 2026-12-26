@@ -1,8 +1,8 @@
 # If Polars originated in .NET — the lens and the review
 
-**Status:** architecture reference · **Scope:** the columnar engine (`src/Nivara`) · **Companion:** `docs/plan/POLARS-ROADMAP.md`
+**Status:** closed 2026-12-26. Historical lens, not a backlog. **Scope:** the columnar engine (`src/Nivara`) · **Companion:** `docs/plan/POLARS-ROADMAP.md`
 
-**Reassessed 2026-10-23:** Phases 1–4 delivered on `main`; only Phase 5 (source generators) and post-roadmap items remain. Operator-level fusion (issue #1301) is implemented as an optimizer rule fusing adjacent Select/Filter/Projection/Sort operators.
+**Closed 2026-12-26:** Phases 1–4 are delivered. Operator-level fusion (issue #1301) is implemented. The column surface is generic. Source generators are not an open roadmap phase; issue #838 is an optional spike and blocks nothing. Do not re-open work from §5.
 
 This document records a specific lens for evaluating Nivara's columnar engine: **"What if Polars had been conceived in .NET instead of Rust?"** It is deliberately *not* "how close are we to a Polars port." A port copies a foreign architecture. A lens derives a native one.
 
@@ -164,11 +164,11 @@ highest-leverage change in the project. That judgement was right.
 
 ## 5. Secondary gaps
 
-1. **No operator-level fusion rule (still open).** The inert `OperationFusionRule` was removed; the optimizer currently focuses on pushdown and column elimination. Kernel-level expression fusion is provided by `FusedExpressionEvaluator`, but chained plan operators still materialize intermediate columns. **Scope decision pending** — add a fusion rule or drop from the Polars lens.
+1. **Operator-level fusion — delivered.** Issue #1301 closed the scope decision. `OperationFusionRule` fuses adjacent Select/Filter/Projection/Sort operators. Do not re-file this.
 2. **Window functions — built since this review.** `WindowSpec` (`src/Nivara/Operations/WindowSpec.cs::WindowSpec`) plus `WindowOperations` and `WindowFrameExtensions` provide `Over()`, rolling, cumulative, shift/lead/lag, row number and rank, including over computed window sources. This was the largest *analytical feature* gap versus Polars that the review identified, and it is now closed.
-3. **Generic-math collapse partly done.** `NivaraColumn<T>` arithmetic no longer branches on `float`/`double` explicitly: it routes through `NumericKernelDispatcher` (`src/Nivara/Helpers/NumericKernelDispatcher.cs::Add(ReadOnlySpan<T>,T,Span<T>)`), which resolves a cached delegate per element type over generic spans (`src/Nivara/NivaraColumn.cs::addTensorPrimitive(ReadOnlySpan<T>,ReadOnlySpan<T>,Span<T>)`). What remains is that the column *surface* still exposes per-type methods rather than generic-math ones.
+3. **Generic-math collapse — delivered.** `NivaraColumn<T>` arithmetic no longer branches on `float`/`double` explicitly: it routes through `NumericKernelDispatcher` (`src/Nivara/Helpers/NumericKernelDispatcher.cs::Add(ReadOnlySpan<T>,T,Span<T>)`), which resolves a cached delegate per element type over generic spans (`src/Nivara/NivaraColumn.cs::addTensorPrimitive(ReadOnlySpan<T>,ReadOnlySpan<T>,Span<T>)`). The public surface is generic (`NivaraColumn<T>.Add` and the other arithmetic methods). The old "per-type surface" sentence was stale. Do not re-file it.
 4. **Async streaming delivered (v1.4.0 + #331).** `CollectAsync`/`AsStream`/`AsStream(context)` are genuine async end to end. The remaining sync-primary shape of `IQuerySource` is intentional; the `khurram/async` async-first refactor branch is abandoned/stale and should be deleted.
-5. **No source generators.** The uniquely-.NET differentiator is untouched (see Pillar 8, Phase 5).
+5. **Source generators — retired from the roadmap.** Not built. Not an open phase. The optional spike is issue #838 and it blocks nothing. Do not file an implementation issue from this bullet.
 
 ---
 
@@ -183,11 +183,11 @@ highest-leverage change in the project. That judgement was right.
 
 ## 7. Summary
 
-Nivara is ~90% a "Polars for .NET" on `main` (Phases 1-4 delivered; only source generators remain), but those numbers are not the point. The lens says something sharper:
+Nivara's Polars lens is closed. Phases 1-4 are delivered, operator fusion is delivered, and the column surface is generic. Source generators were not built and are not an open phase.
 
-> Nivara already makes the right native-.NET choices on **memory**, **tensor substrate**, **Arrow positioning**, **optimization**, and **observability**. At the time of this review it violated the native model in exactly one architectural place — the expression engine boxed instead of compiling — and it was missing the native-only differentiators (source generators) and the analytical breadth (window functions). The expression engine and the window functions have since been built (§4, §5.2), so the remaining native-only gap is source generators; what is still open is the secondary list in §5.
+> Nivara already makes the right native-.NET choices on **memory**, **tensor substrate**, **Arrow positioning**, **optimization**, and **observability**. The expression engine and the window functions have been built. §5 is historical. Do not mine it for new issues.
 
-The roadmap to close those gaps is in **`docs/plan/POLARS-ROADMAP.md`**.
+The closed travel plan is `docs/plan/POLARS-ROADMAP.md`. Columnar-physics leftovers are not this lens; they are issues #2077 through #2082.
 
 ## Related documents
 
