@@ -50,6 +50,10 @@ Do not touch `DocsCoveragePins` unless the post-rename Docs fixture shows a coun
 3. Only if verification requires it: `docs: reconcile coverage pins after the OpenBLAS rename`.
 4. `docs: remove TODO.md — plan executed` after both G2 reviews clear.
 
-## Grounding note
+## Grounding (G1)
 
-This is a filename and link retarget. It does not call a BCL tensor, span, or numeric API. G1 still checks Microsoft Learn for anything the rename might touch (documentation link conventions are repo-local; the extractor is `tests/Nivara.Tests/Docs/DocReferences.cs`) and confirms the link sites via code-memory before implementation.
+Cleared. No plan amendment.
+
+Microsoft Learn ([recommended XML tags](https://learn.microsoft.com/dotnet/csharp/language-reference/xmldoc/recommended-tags#generate-links-and-references)): `<see cref>` / `<seealso cref>` are compiler-checked code-element references. `<see href>` is a web URL. A repo-relative markdown path is neither. The existing `OpenBlasInterop` summary already uses `<c>`, which is the right tag. The edit changes only the path string inside that tag. Do not convert it to `cref` or `href`.
+
+Code-memory found the slash-path in `docs/ACCELERATION.md`, `docs/BLAS.md`, `samples/NivaraIncident/README.md`, `tests/Nivara.GpuProbe/CLBLAST.md`, `tests/Nivara.PerformanceTests/README.md`, and the sibling link in `tests/Nivara.SimdProbe/README.md`. `DocReferenceExtractor` is the gate; its regex does not count `tests/...md` slash-paths. Blast radius is unchanged: the renamed file plus those seven link sites. No callers, public API, or kernels.
