@@ -148,7 +148,7 @@ a throwaway harness:
   | sort, all distinct | 2263.434 | 2176.926 | 1.040 | 14/30 | no |
   | groupby, all distinct | 62.937 | 35.263 | 1.785 | 30/30 | yes |
 
-  The mechanical 1.30 bar fired on groupby at all distinct only. Sort is slower at 100 and 10,000 and inside a few percent at all distinct. Groupby is slower at 100 and 10,000. Landing was not started.
+  The mechanical 1.30 bar fired on groupby at all distinct only. Sort is slower at 100 and 10,000 and a wash at all distinct. Groupby is slower at 100 and 10,000. Decision: do not land. One cell does not pay for those regressions or for a second string storage type. No storage change.
 - `--gemm` — tiled-GEMM regression gate (#435): the lasting promotion of the deleted
   `%TEMP%\opencode\gemm-measure\` harness. Loads all ten ILGPU GEMM kernels
   (`samples/Nivara.Samples/Gpu/GemmKernels.cs` — `OneToOne`, `Row4`, the M2 fused

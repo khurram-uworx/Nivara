@@ -5,11 +5,17 @@ using System.Runtime.InteropServices;
 namespace Nivara.PerformanceTests;
 
 /// <summary>
-/// <c>--string-layout</c>: issue 2081. Decides whether a variable-binary string layout is
+/// <c>--string-layout</c>: issue 2081. Measures whether a variable-binary string layout is
 /// worth landing. 1,000,000 ASCII rows, three cardinalities, sort and a groupby-style
 /// hash aggregation. Ratio = median(<c>string[]</c> ms) / median(variable-binary ms).
-/// A cell lands only at 1.30 or above.
+/// The printed decision is the mechanical 1.30 bar only.
 /// </summary>
+/// <remarks>
+/// The 2026-12-26 Release run hit that bar on groupby at all distinct only (1.785, 30/30).
+/// The other five cells missed, four of them by 2x or more. The product decision, recorded
+/// in this project's README, is not to land. Re-running this probe does not authorize a
+/// storage change.
+/// </remarks>
 static class VariableBinaryStringProbe
 {
     const int RowCount = 1_000_000;

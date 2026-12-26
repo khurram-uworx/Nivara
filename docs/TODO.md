@@ -85,7 +85,7 @@ If the human then clears a landing, the shape is one internal type implementing 
 - Probe startup contract check passed: span `CurrentCulture` matches `string.CompareTo`; `SequenceEqual` matches `string.Equals`.
 - One Release run, 2026-12-26, runtime 11.0.1, X64, en-US, seed 2081. Log: not committed. Do not rerun.
 - Ratios (string[] ms / variable-binary ms): sort 0.325 / 0.432 / 1.040 and groupby 0.287 / 0.401 / 1.785 at 100 / 10,000 / all distinct. Only groupby at all distinct clears 1.30 (1.785, 30/30). The repeated cardinalities reuse one `string` instance per distinct value, so `string.Equals` can return on reference identity.
-- `src/` was not changed. Landing is paused for a human decision. The issue's mechanical rule says land; four of the six cells are large regressions, and realizing the one win requires a groupby equality path that scans bytes rather than the indexer.
+- `src/` was not changed. Human decision, 2026-12-26: do not land. The mechanical bar fired on one cell; the other five missed, four of them by 2× or more. Realizing the one win would still need a byte-scanning groupby path and a second storage type. That does not pay.
 - `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore` before the probe commit, and again before any later commit.
 - No NUnit timing assertion. No new NUnit test unless a landing is cleared.
 
