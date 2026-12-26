@@ -15,52 +15,55 @@ Two gaps were left in the #2081 close:
 
 ## Proposed changes
 
+Human cleared the larger change: make string order ordinal. Equality stays ordinal. Do not rerun the layout probe. The recorded ratio table stays the CurrentCulture measurement.
+
 ### Gap 1 — probe wording
 
-In `VariableBinaryStringProbe.Run`, print `bar: hit` or `bar: missed`, with the best cell and its ratio. Do not print `decision: land` or `decision: do-not-land`.
+Print `bar: hit` or `bar: missed`. Never `decision: land`. The sort cell in the probe switches to `string.CompareOrdinal` / span `StringComparison.Ordinal`, matching the new product contract. The README table is explicitly the 2026-12-26 CurrentCulture run, not a live invariant.
 
-Update the class summary and remarks so they no longer say the probe decides landing. The remarks keep the 2026-12-26 ratios and the product decision.
+### Gap 2 — one ordinal string order
 
-Update the README sentence that says the probe prints `decision: land`. The ratio table and the do-not-land decision stay. Those numbers are the recorded run; this change does not rerun the probe and does not edit the table.
+New `ElementOrder` in core. `Comparer<T>()` returns `StringComparer.Ordinal` when `T` is `string`, otherwise `Comparer<T>.Default`. `CompareObjects` uses `string.CompareOrdinal` when both values are strings.
 
-Update the PR body the same way after the commit is pushed.
+Call sites that order a value that might be a string:
 
-### Gap 2 — pin the split, do not change production order
+- `SortKeyComparerFactory.Create` (`T.CompareTo`)
+- `SortOperation.compareTyped` (`Comparer<T>.Default`) and `compareBoxed` (`IComparable.CompareTo`)
+- `NivaraColumn` ordered comparisons (`Comparer<T>.Default` only; equality stays `EqualityComparer<T>.Default`)
+- `NivaraSeries` ArgSort and top-k
+- `MinAggregation` / `MaxAggregation` boxed fallback (`Comparer<object>.Default`)
+- `RowGroupFilterEvaluator.CompareValues` when the target type is string
+- `ClassificationMetrics.sortComparer` switches to the same helper so the special case is not copied
 
-Do not change `Comparer<string>.Default`, `string.CompareTo`, or any sort / filter / min / max path in `src/`. That would change user-visible order for non-ASCII strings (`i` vs `I` already disagrees between current culture and ordinal). It would also make the recorded sort cell describe a comparator production no longer uses. The call sites are not one method:
+Not touched: numeric `Comparer<T>.Default`, `EqualityComparer<T>.Default`, groupby equality, hash codes.
 
-- `SortKeyComparerFactory.Create` uses `T.CompareTo`.
-- `SortOperation.compareTyped` uses `Comparer<T>.Default`. Rank goes through that comparer.
-- `SortOperation.compareBoxed` uses `IComparable.CompareTo`.
-- `NivaraColumn` ordered comparisons (`>`, `<`, and the other ordered ops) use `Comparer<T>.Default` when the numeric kernel does not apply.
-- String equality and groupby use `EqualityComparer<T>.Default`, which for `string` is ordinal.
+Tests pin the contract that culture and ordinal disagree on: sort of `"I"`, `"i"`, `"\u0131"` is ordinal (`I`, `i`, `\u0131`); `GreaterThan` of `"i"` over `"I"` is true; string `Min` of `"i"` and `"I"` is `"I"`. The existing ASCII greater-than assertion switches from `string.Compare` to `StringComparison.Ordinal` in the same commit, because that assertion was the old contract.
 
-Address the gap by making the split visible on every probe run and in the README:
-
-- At startup, after the existing contract check, print the sign of `"i".CompareTo("I")` and of `string.CompareOrdinal("i", "I")`. Abort if those signs agree: the pin would be dead. Microsoft documents that they disagree under en-US; the check is the sign difference, not a hard-coded culture name, so a culture where they happen to agree fails closed instead of printing a lie.
-- README: one short paragraph. Production string order is culture-sensitive. Groupby equality is ordinal. This PR does not change either. The sort cell measured the culture comparer on purpose.
-
-No new NUnit test. No `src/` edit. No `File.cs` citation, so `DocsCoveragePins` stays put.
+No `File.cs` citation. `DocsCoveragePins` stays put.
 
 ## Blocking decision
 
-Gap 2's product fix — make string order ordinal everywhere it is now culture-sensitive — is not in this plan. Blast radius is every string sort, rank, ordered filter, and string min/max. Confirm at G1 if that larger change is what "address the split" meant. If yes, stop and rewrite the plan before editing `src/`. If no, the pin above is the address.
+Cleared. String order becomes ordinal. The recorded sort ratios stay the culture measurement and are labeled as such.
 
 ## Verification
 
-- `dotnet build tests/Nivara.PerformanceTests/Nivara.PerformanceTests.csproj -c Release`
+- `dotnet build` the core and performance-test projects in Release.
+- Targeted tests: `SortOperationTests`, the new column comparison test, `MinAggregationTests`. Ask is already covered by the human's instruction to update the PR and the earlier approval to test this branch.
 - `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore`
 - Do not rerun `--string-layout`.
 - Do not run the full test suite.
 
 ## Planned commits
 
-1. `docs: plan the #2081 probe-wording follow-up in TODO.md` — this file.
-2. `Stop the string-layout probe from authorizing a landing` — probe print, remarks, README pin.
-3. `docs: remove TODO.md — plan executed` — after both G2 reviews clear.
+1. `docs: plan the #2081 probe-wording follow-up in TODO.md` — this file, then amended for the ordinal decision.
+2. `Order strings ordinally` — `ElementOrder` and the call sites, plus the three pinning tests.
+3. `Stop the string-layout probe from authorizing a landing` — probe print, ordinal sort cell, README note that the table is the culture run.
+4. `docs: remove TODO.md — plan executed` — after both G2 reviews clear.
 
 ## Blast radius
 
-- `tests/Nivara.PerformanceTests/VariableBinaryStringProbe.cs` — print and remarks only. Timed cells unchanged.
-- `tests/Nivara.PerformanceTests/README.md` — wording and one paragraph. Ratio table unchanged.
-- PR #2098 body, after push. No `src/`. No public API. No pin move.
+- `src/Nivara/ElementOrder.cs` — new. No public type.
+- Sort, rank (via `MultiColumnComparer`), column ordered comparisons, series ArgSort/top-k, boxed string min/max, row-group filter compare. Equality and hashes unchanged.
+- Existing ASCII sort and comparison tests keep passing. The new tests are the ones that would fail under culture order.
+- Probe and README wording. Ratio numbers unchanged.
+- No public signature change. No `DocsCoveragePins` move.
