@@ -29,3 +29,24 @@ Nivara.Extensions.Blas.ClBlastLinearStep.OutFeatures.get -> int
 Nivara.Extensions.Blas.ClBlastLinearStep.SubmitCount.get -> int
 Nivara.Extensions.Blas.ClBlastLinearStep.UploadWeights(System.ReadOnlySpan<float> weights) -> Nivara.DeviceBlasStatus
 static Nivara.Extensions.Blas.ClBlastLinearStep.Create(Nivara.Extensions.Blas.ClBlastDeviceBlas! session, int inFeatures, int outFeatures, int maxBatch, System.ReadOnlySpan<float> weights) -> Nivara.Extensions.Blas.ClBlastLinearStep!
+Nivara.Silk.SilkVdmLinearChoiceHead
+Nivara.Silk.SilkVdmLinearChoiceHead.AbstentionThreshold.get -> double?
+Nivara.Silk.SilkVdmLinearChoiceHead.CalibrateTemperature(System.Collections.Generic.IReadOnlyList<Nivara.AI.LabeledExample!>! examples, bool apply = true) -> Nivara.AI.VdmTemperatureCalibration!
+Nivara.Silk.SilkVdmLinearChoiceHead.CopyParametersTo(System.Span<float> weight, System.Span<float> bias) -> void
+Nivara.Silk.SilkVdmLinearChoiceHead.DecideAsync(Nivara.AI.VdmChoiceContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Nivara.AI.VdmChoiceDecision?>
+Nivara.Silk.SilkVdmLinearChoiceHead.Dimensions.get -> int
+Nivara.Silk.SilkVdmLinearChoiceHead.Dispose() -> void
+Nivara.Silk.SilkVdmLinearChoiceHead.EvaluateCalibration(System.Collections.Generic.IReadOnlyList<Nivara.AI.LabeledExample!>! examples, int binCount = 10) -> Nivara.AI.VdmCalibrationDiagnostics!
+Nivara.Silk.SilkVdmLinearChoiceHead.ForwardLogits(System.ReadOnlyMemory<float> embedding) -> float[]!
+Nivara.Silk.SilkVdmLinearChoiceHead.IsCalibrated.get -> bool
+Nivara.Silk.SilkVdmLinearChoiceHead.Options.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.Silk.SilkVdmLinearChoiceHead.Predict(System.ReadOnlyMemory<float> embedding) -> Nivara.AI.VdmChoiceDecision!
+Nivara.Silk.SilkVdmLinearChoiceHead.SelectAbstentionThreshold(System.Collections.Generic.IReadOnlyList<Nivara.AI.LabeledExample!>! examples, double? minAccuracy = null, double? minCoverage = null, bool apply = false) -> Nivara.AI.VdmThresholdSelection!
+Nivara.Silk.SilkVdmLinearChoiceHead.SetWeightsCpuLayout(System.ReadOnlySpan<float> weight, System.ReadOnlySpan<float> bias) -> void
+Nivara.Silk.SilkVdmLinearChoiceHead.SilkVdmLinearChoiceHead(Nivara.Silk.SilkRuntime! runtime, int dimensions, System.Collections.Generic.IReadOnlyList<string!>! options, float learningRate = 0.01, bool includeNone = false, double temperature = 1, double? abstentionThreshold = null) -> void
+Nivara.Silk.SilkVdmLinearChoiceHead.SilkVdmLinearChoiceHead(Nivara.Silk.SilkRuntime! runtime, int dimensions, System.Collections.Generic.IReadOnlyList<string!>! options, int weightSeed, float learningRate = 0.01, bool includeNone = false, double temperature = 1, double? abstentionThreshold = null) -> void
+Nivara.Silk.SilkVdmLinearChoiceHead.Temperature.get -> double
+Nivara.Silk.SilkVdmLinearChoiceHead.ThresholdAbstentionChoice.get -> string?
+Nivara.Silk.SilkVdmLinearChoiceHead.ThresholdAbstentionChoice.init -> void
+Nivara.Silk.SilkVdmLinearChoiceHead.Train(System.Collections.Generic.IReadOnlyList<Nivara.AI.LabeledExample!>! examples, int epochs = 200) -> Nivara.AI.TrainingSummary!
+Nivara.Silk.SilkVdmLinearChoiceHead.Train(System.Collections.Generic.IReadOnlyList<Nivara.AI.LabeledExample!>! examples, int epochs, int batchSize) -> Nivara.AI.TrainingSummary!
