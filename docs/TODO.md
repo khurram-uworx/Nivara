@@ -52,6 +52,10 @@ A repo-root probe of the current scan scope, before any code change:
 3. `test: run the doc inventory checks in CI` (category move and `tests/README.md`).
 4. `docs: remove TODO.md — plan executed` after both G2 reviews clear.
 
-## Grounding note
+## Grounding (G1)
 
-G1 still runs after this commit. The relevant contract is NUnit category inheritance and `dotnet test --filter`, not a tensor API. The pin estimate is a filesystem probe, not the extractor.
+Cleared. No plan amendment.
+
+Microsoft Learn ([selective unit tests, NUnit](https://learn.microsoft.com/dotnet/core/testing/selective-unit-tests#nunit-examples)): `Category` and `TestCategory` are the same filter. A class-level category is inherited, and a method category is added, not substituted. `DocReferenceTests.EveryReferenceInTheProductTrees_Resolves` carries the category twice; both have to go or CI still skips it. `Category!=ReleaseReadiness` is the CI filter that then includes the test.
+
+Code-memory: `DocReferenceExtractor` is called only from the doc tests. No production caller. Blast radius is unchanged.
