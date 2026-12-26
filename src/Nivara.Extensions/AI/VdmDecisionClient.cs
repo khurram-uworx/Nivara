@@ -238,7 +238,7 @@ public sealed class VdmDecisionClient : IDecisionClient
                         calibrated: headDecision.Calibrated,
                         noneProbability: headDecision.NoneProbability,
                         confidence: headDecision.Confidence,
-                        abstentionThreshold: head is VdmLinearChoiceHead linear ? linear.AbstentionThreshold : null);
+                        abstentionThreshold: headDecision.AbstentionThreshold);
                 }
 
                 // Report head probabilities for the requested candidate ids as observed (not renormalized).

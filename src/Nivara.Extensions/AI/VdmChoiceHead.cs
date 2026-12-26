@@ -134,7 +134,8 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
             Probabilities: probabilities,
             NoneProbability: noneProbability,
             Abstained: abstained,
-            Calibrated: isCalibrated);
+            Calibrated: isCalibrated,
+            AbstentionThreshold: AbstentionThreshold);
     }
 
     ValueTask<VdmChoiceDecision?> IVdmChoiceHead.DecideAsync(VdmChoiceContext context, CancellationToken cancellationToken)
@@ -721,13 +722,65 @@ public sealed record VdmCosineCalibrationExample(
 /// </param>
 /// <param name="Abstained">Whether the none/no_match outcome wins or the top confidence is strictly below the abstention threshold.</param>
 /// <param name="Calibrated">Whether a temperature calibration transform was fitted and applied; not an ECE/bootstrap/report-backed certification.</param>
+/// <param name="AbstentionThreshold">
+/// Confidence threshold applied to this decision, or <c>null</c> when the head did not apply one.
+/// A null value is not a threshold of zero. A geometric margin, such as <see cref="SpaceOpsChoiceHead.MinMargin"/>, is not this field.
+/// </param>
 public sealed record VdmChoiceDecision(
     string Choice,
     double Confidence,
     IReadOnlyDictionary<string, double> Probabilities,
     double NoneProbability,
     bool Abstained,
-    bool Calibrated);
+    bool Calibrated,
+    double? AbstentionThreshold)
+{
+    /// <summary>
+    /// Initializes a choice decision without an abstention threshold.
+    /// Existing positional and named callers keep this constructor.
+    /// </summary>
+    /// <param name="Choice">The selected option.</param>
+    /// <param name="Confidence">The top probability over modeled outcomes.</param>
+    /// <param name="Probabilities">Softmax probability per modeled outcome.</param>
+    /// <param name="NoneProbability">Probability mass of the none/no-match outcome, or 0 when none is not modeled.</param>
+    /// <param name="Abstained">Whether the head abstained.</param>
+    /// <param name="Calibrated">Whether a temperature calibration transform was fitted and applied.</param>
+    public VdmChoiceDecision(
+        string Choice,
+        double Confidence,
+        IReadOnlyDictionary<string, double> Probabilities,
+        double NoneProbability,
+        bool Abstained,
+        bool Calibrated)
+        : this(Choice, Confidence, Probabilities, NoneProbability, Abstained, Calibrated, AbstentionThreshold: null)
+    {
+    }
+
+    /// <summary>
+    /// Deconstructs the original six decision fields. The abstention threshold is not included.
+    /// </summary>
+    /// <param name="Choice">The selected option.</param>
+    /// <param name="Confidence">The top probability over modeled outcomes.</param>
+    /// <param name="Probabilities">Softmax probability per modeled outcome.</param>
+    /// <param name="NoneProbability">Probability mass of the none/no-match outcome, or 0 when none is not modeled.</param>
+    /// <param name="Abstained">Whether the head abstained.</param>
+    /// <param name="Calibrated">Whether a temperature calibration transform was fitted and applied.</param>
+    public void Deconstruct(
+        out string Choice,
+        out double Confidence,
+        out IReadOnlyDictionary<string, double> Probabilities,
+        out double NoneProbability,
+        out bool Abstained,
+        out bool Calibrated)
+    {
+        Choice = this.Choice;
+        Confidence = this.Confidence;
+        Probabilities = this.Probabilities;
+        NoneProbability = this.NoneProbability;
+        Abstained = this.Abstained;
+        Calibrated = this.Calibrated;
+    }
+}
 
 /// <summary>Summary of a VDM head training run.</summary>
 public sealed record TrainingSummary(int Epochs, int ExampleCount, float FinalLoss);

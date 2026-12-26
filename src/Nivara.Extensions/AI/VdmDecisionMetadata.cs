@@ -24,9 +24,9 @@ namespace Nivara.AI;
 /// <c>AbstentionReason*</c> constants on this type.
 /// </param>
 /// <param name="AbstentionThreshold">
-/// Configured confidence threshold that was available on the deciding head, or <c>null</c> when the head seam
-/// does not expose one (cosine and custom heads) or the decision was not a head refusal.
-/// A null threshold is a deliberate omission, not a threshold of zero.
+/// Confidence threshold carried on the head decision, or <c>null</c> when that decision did not apply one
+/// or the answer is not a head refusal. A null threshold is a deliberate omission, not a threshold of zero.
+/// Cosine <c>DecideAsync</c> does not pass a threshold. A geometric margin is not this field.
 /// </param>
 public sealed record VdmDecisionMetadata(
     bool Calibrated,
