@@ -36,6 +36,22 @@ Ranges that do not overlap: resident is faster than hybrid only on batched-8x768
 
 Managed is the default, and it is what runs when a native call returns null. Opt in only when the operation is a GEMM or GEMV and the operands are already in the memory that path uses. There is no preference switch: `UseClBlast` does not fall through to OpenBLAS, and `UseOpenBlas` does not upload to a device. ADR-013 forbids a host-span adapter that would hide that copy. The library does not reject a slower choice. The table above is the bound for the shapes it measured.
 
+The caller tries CLBlast, then OpenBLAS, then continues on Nivara CPU:
+
+```csharp
+using Nivara.Extensions.Blas;
+
+using ClBlastDeviceBlas? clblast = NivaraBlas.UseClBlast();
+if (clblast is null)
+{
+    using OpenBlasHostBlas? openBlas = NivaraBlas.UseOpenBlas();
+    if (openBlas is null)
+    {
+        // Nivara CPU. Both calls returned null.
+    }
+}
+```
+
 Use the host path when the result has to come back, or the work is short:
 
 - The operands are host spans and this call needs the product on the host. That is `UseOpenBlas`, then `OpenBlasHostBlas.Gemm` / `Gemv`, or leave Nivara `MatMul` / `Linear.Forward` / SpaceOps Gram on the registered host provider.
