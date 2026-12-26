@@ -1174,53 +1174,6 @@ public static class ArrowInterop
     }
 
     /// <summary>
-    /// Converts an Arrow column to a NivaraColumn&lt;int&gt; with proper null handling
-    /// </summary>
-    private static IColumn ConvertArrowColumnToNivaraColumnInt(Column arrowColumn, ArrowConversionOptions options)
-    {
-        int totalLength = (int)arrowColumn.Length;
-
-        if (totalLength == 0)
-        {
-            return NivaraColumn.Create(System.Array.Empty<int>());
-        }
-
-        var chunkedArray = arrowColumn.Data;
-        int chunkCount = chunkedArray.ArrayCount;
-
-        var values = new int[totalLength];
-        var nullMask = new bool[totalLength];
-
-        int offset = 0;
-        for (int chunkIndex = 0; chunkIndex < chunkCount; chunkIndex++)
-        {
-            var chunk = chunkedArray.Array(chunkIndex);
-            int chunkLength = (int)chunk.Length;
-
-            var validityBytes = (chunk.Data.Buffers.Length > 0)
-                ? chunk.Data.Buffers[0].Span
-                : ReadOnlySpan<byte>.Empty;
-            ArrowValidityMask.ToNullMask(validityBytes, (int)chunk.Offset, nullMask.AsSpan(offset, chunkLength));
-
-            var intArray = (Int32Array)chunk;
-            for (int i = 0; i < chunkLength; i++)
-            {
-                if (!nullMask[offset + i])
-                    values[offset + i] = intArray.GetValue(i)!.Value;
-            }
-
-            offset += chunkLength;
-        }
-
-        var nullable = new int?[totalLength];
-        for (int i = 0; i < totalLength; i++)
-            if (!nullMask[i])
-                nullable[i] = values[i];
-
-        return NivaraColumn.CreateFromNullable(nullable);
-    }
-
-    /// <summary>
     /// Creates a null value for the specified type
     /// </summary>
     private static T? CreateNullValue<T>()
@@ -1243,96 +1196,77 @@ public static class ArrowInterop
         int totalLength = (int)arrowColumn.Length;
 
         if (totalLength == 0)
-        {
             return NivaraColumn.Create(System.Array.Empty<T>());
-        }
 
         var chunkedArray = arrowColumn.Data;
         int chunkCount = chunkedArray.ArrayCount;
 
         if (chunkCount == 0)
-        {
             return NivaraColumn.Create(System.Array.Empty<T>());
-        }
 
         if (options.PreserveChunkStructure && chunkCount > 1)
-        {
-            var chunkStorages = new List<ColumnStorage<T>>(chunkCount);
-            for (int chunkIndex = 0; chunkIndex < chunkCount; chunkIndex++)
-            {
-                var chunk = chunkedArray.Array(chunkIndex);
-                int chunkLength = (int)chunk.Length;
-                if (chunkLength == 0)
-                    continue;
+            return ImportPreservingChunks<T>(chunkedArray, chunkCount, options);
 
-                var chunkValues = new T[chunkLength];
-                var chunkNullMask = new bool[chunkLength];
-                bool anyNull = false;
+        return ImportFlat<T>(chunkedArray, chunkCount, totalLength, options);
+    }
 
-                var validityBytes = (chunk.Data.Buffers.Length > 0)
-                    ? chunk.Data.Buffers[0].Span
-                    : ReadOnlySpan<byte>.Empty;
-                ArrowValidityMask.ToNullMask(validityBytes, (int)chunk.Offset, chunkNullMask.AsSpan());
+    /// <summary>
+    /// Copies one values buffer of a raw little-endian primitive array into <paramref name="destination"/>.
+    /// Returns false, without throwing, when the host is big-endian or the buffer is not a raw aligned primitive of <typeparamref name="T"/>.
+    /// </summary>
+    internal static bool TryCopyPrimitiveValues<T>(IArrowArray array, Span<T> destination) where T : unmanaged
+    {
+        if (!BitConverter.IsLittleEndian || array?.Data is not { } data || !IsRawPrimitiveType<T>(data.DataType))
+            return false;
 
-                for (int i = 0; i < chunkLength; i++)
-                {
-                    if (chunkNullMask[i])
-                    {
-                        anyNull = true;
-                        continue;
-                    }
+        if (destination.IsEmpty)
+            return array.Length == 0;
 
-                    chunkValues[i] = ExtractValueFromArrowArray<T>(chunk, i, options);
-                }
+        if (array.Length != destination.Length || data.Buffers.Length < 2 || data.Children is { Length: > 0 } || data.Dictionary is not null)
+            return false;
 
-                chunkStorages.Add(anyNull
-                    ? new ColumnStorage<T>(new ReadOnlyMemory<T>(chunkValues), new ReadOnlyMemory<bool>(chunkNullMask))
-                    : new ColumnStorage<T>(chunkValues));
-            }
+        int size = Unsafe.SizeOf<T>();
+        long byteStart = (long)data.Offset * size;
+        long byteCount = (long)destination.Length * size;
+        var bytes = data.Buffers[1].Span;
+        if (byteStart < 0 || byteCount < 0 || byteStart > bytes.Length || byteCount > bytes.Length - byteStart || !IsElementAligned(bytes, size))
+            return false;
 
-            return new NivaraColumn<T>(ChunkedColumn<T>.FromChunkStorages(chunkStorages));
-        }
+        var typed = MemoryMarshal.Cast<byte, T>(bytes.Slice((int)byteStart, (int)byteCount));
+        if (typed.Length < destination.Length)
+            return false;
 
+        typed.Slice(0, destination.Length).CopyTo(destination);
+        return true;
+    }
+
+    private static IColumn ImportFlat<T>(ChunkedArray chunkedArray, int chunkCount, int totalLength, ArrowConversionOptions options)
+    {
         var nullMask = new bool[totalLength];
         var values = new T[totalLength];
-
+        bool anyNull = false;
         int offset = 0;
+
         for (int chunkIndex = 0; chunkIndex < chunkCount; chunkIndex++)
         {
-            var chunk = chunkedArray.Array(chunkIndex);
+            var chunk = chunkedArray.ArrowArray(chunkIndex);
             int chunkLength = (int)chunk.Length;
+            if (chunkLength == 0)
+                continue;
 
-            var validityBytes = (chunk.Data.Buffers.Length > 0)
-                ? chunk.Data.Buffers[0].Span
-                : ReadOnlySpan<byte>.Empty;
-            ArrowValidityMask.ToNullMask(validityBytes, (int)chunk.Offset, nullMask.AsSpan(offset, chunkLength));
-
-            for (int i = 0; i < chunkLength; i++)
-            {
-                if (!nullMask[offset + i])
-                    values[offset + i] = ExtractValueFromArrowArray<T>(chunk, i, options);
-            }
-
+            anyNull |= FillChunk(chunk, values, offset, nullMask.AsSpan(offset, chunkLength), options);
             offset += chunkLength;
         }
+
+        if (IsBulkEligible<T>())
+            return new NivaraColumn<T>(OwnedStorage(values, nullMask, anyNull));
 
         if (typeof(T).IsValueType)
         {
             return typeof(T) switch
             {
-                Type t when t == typeof(int) => ConvertArrowColumnToNivaraColumnInt(arrowColumn, options),
-                Type t when t == typeof(long) => CreateNullableColumn<long>((long[])(object)values, nullMask),
-                Type t when t == typeof(float) => CreateNullableColumn<float>((float[])(object)values, nullMask),
-                Type t when t == typeof(double) => CreateNullableColumn<double>((double[])(object)values, nullMask),
                 Type t when t == typeof(bool) => CreateNullableColumn<bool>((bool[])(object)values, nullMask),
                 Type t when t == typeof(DateTime) => CreateNullableColumn<DateTime>((DateTime[])(object)values, nullMask),
-                Type t when t == typeof(byte) => CreateNullableColumn<byte>((byte[])(object)values, nullMask),
-                Type t when t == typeof(short) => CreateNullableColumn<short>((short[])(object)values, nullMask),
-                Type t when t == typeof(uint) => CreateNullableColumn<uint>((uint[])(object)values, nullMask),
-                Type t when t == typeof(ulong) => CreateNullableColumn<ulong>((ulong[])(object)values, nullMask),
-                Type t when t == typeof(ushort) => CreateNullableColumn<ushort>((ushort[])(object)values, nullMask),
-                Type t when t == typeof(sbyte) => CreateNullableColumn<sbyte>((sbyte[])(object)values, nullMask),
-                Type t when t == typeof(Half) => CreateNullableColumn<Half>((Half[])(object)values, nullMask),
                 Type t when t == typeof(nint) => CreateNullableColumn<nint>((nint[])(object)values, nullMask),
                 Type t when t == typeof(nuint) => CreateNullableColumn<nuint>((nuint[])(object)values, nullMask),
                 Type t when t == typeof(char) => CreateNullableColumn<char>((char[])(object)values, nullMask),
@@ -1344,16 +1278,139 @@ public static class ArrowInterop
                 _ => throw new UnsupportedTypeException(typeof(T))
             };
         }
-        else
+
+        var referenceValues = new T[totalLength];
+        for (int i = 0; i < totalLength; i++)
+            referenceValues[i] = nullMask[i] ? default(T)! : values[i];
+
+        return NivaraColumn.Create(referenceValues);
+    }
+
+    private static IColumn ImportPreservingChunks<T>(ChunkedArray chunkedArray, int chunkCount, ArrowConversionOptions options)
+    {
+        var chunkStorages = new List<ColumnStorage<T>>(chunkCount);
+        for (int chunkIndex = 0; chunkIndex < chunkCount; chunkIndex++)
         {
-            var referenceValues = new T[totalLength];
-            for (int i = 0; i < totalLength; i++)
+            var chunk = chunkedArray.ArrowArray(chunkIndex);
+            int chunkLength = (int)chunk.Length;
+            if (chunkLength == 0)
+                continue;
+
+            var chunkValues = new T[chunkLength];
+            var chunkNullMask = new bool[chunkLength];
+            bool anyNull = FillChunk(chunk, chunkValues, 0, chunkNullMask, options);
+            chunkStorages.Add((ColumnStorage<T>)OwnedStorage(chunkValues, chunkNullMask, anyNull));
+        }
+
+        return new NivaraColumn<T>(ChunkedColumn<T>.FromChunkStorages(chunkStorages));
+    }
+
+    private static bool FillChunk<T>(IArrowArray chunk, T[] destination, int destinationOffset, Span<bool> nullMask, ArrowConversionOptions options)
+    {
+        var validityBytes = (chunk.Data.Buffers.Length > 0)
+            ? chunk.Data.Buffers[0].Span
+            : ReadOnlySpan<byte>.Empty;
+        ArrowValidityMask.ToNullMask(validityBytes, (int)chunk.Offset, nullMask);
+
+        bool bulk = TryCopyEligibleValues(chunk, destination, destinationOffset, nullMask.Length);
+        bool anyNull = false;
+        for (int i = 0; i < nullMask.Length; i++)
+        {
+            if (nullMask[i])
             {
-                referenceValues[i] = nullMask[i] ? default(T)! : values[i];
+                anyNull = true;
+                if (bulk)
+                {
+                    // Arrow leaves null slots undefined. Tensor views read default(T) there.
+                    destination[destinationOffset + i] = default!;
+                }
+
+                continue;
             }
-            return NivaraColumn.Create(referenceValues);
+
+            if (!bulk)
+                destination[destinationOffset + i] = ExtractValueFromArrowArray<T>(chunk, i, options);
+        }
+
+        return anyNull;
+    }
+
+    private static bool TryCopyEligibleValues<T>(IArrowArray array, T[] destination, int destinationOffset, int length)
+    {
+        if (!IsBulkEligible<T>())
+            return false;
+
+        if (typeof(T) == typeof(byte))
+            return TryCopyPrimitiveValues(array, ((byte[])(object)destination).AsSpan(destinationOffset, length));
+        if (typeof(T) == typeof(sbyte))
+            return TryCopyPrimitiveValues(array, ((sbyte[])(object)destination).AsSpan(destinationOffset, length));
+        if (typeof(T) == typeof(short))
+            return TryCopyPrimitiveValues(array, ((short[])(object)destination).AsSpan(destinationOffset, length));
+        if (typeof(T) == typeof(ushort))
+            return TryCopyPrimitiveValues(array, ((ushort[])(object)destination).AsSpan(destinationOffset, length));
+        if (typeof(T) == typeof(int))
+            return TryCopyPrimitiveValues(array, ((int[])(object)destination).AsSpan(destinationOffset, length));
+        if (typeof(T) == typeof(uint))
+            return TryCopyPrimitiveValues(array, ((uint[])(object)destination).AsSpan(destinationOffset, length));
+        if (typeof(T) == typeof(long))
+            return TryCopyPrimitiveValues(array, ((long[])(object)destination).AsSpan(destinationOffset, length));
+        if (typeof(T) == typeof(ulong))
+            return TryCopyPrimitiveValues(array, ((ulong[])(object)destination).AsSpan(destinationOffset, length));
+        if (typeof(T) == typeof(float))
+            return TryCopyPrimitiveValues(array, ((float[])(object)destination).AsSpan(destinationOffset, length));
+        if (typeof(T) == typeof(double))
+            return TryCopyPrimitiveValues(array, ((double[])(object)destination).AsSpan(destinationOffset, length));
+        if (typeof(T) == typeof(Half))
+            return TryCopyPrimitiveValues(array, ((Half[])(object)destination).AsSpan(destinationOffset, length));
+
+        return false;
+    }
+
+    private static bool IsBulkEligible<T>()
+        => typeof(T) == typeof(byte)
+            || typeof(T) == typeof(sbyte)
+            || typeof(T) == typeof(short)
+            || typeof(T) == typeof(ushort)
+            || typeof(T) == typeof(int)
+            || typeof(T) == typeof(uint)
+            || typeof(T) == typeof(long)
+            || typeof(T) == typeof(ulong)
+            || typeof(T) == typeof(float)
+            || typeof(T) == typeof(double)
+            || typeof(T) == typeof(Half);
+
+    private static bool IsRawPrimitiveType<T>(IArrowType type)
+    {
+        if (typeof(T) == typeof(byte)) return type is UInt8Type;
+        if (typeof(T) == typeof(sbyte)) return type is Int8Type;
+        if (typeof(T) == typeof(short)) return type is Int16Type;
+        if (typeof(T) == typeof(ushort)) return type is UInt16Type;
+        if (typeof(T) == typeof(int)) return type is Int32Type;
+        if (typeof(T) == typeof(uint)) return type is UInt32Type;
+        if (typeof(T) == typeof(long)) return type is Int64Type;
+        if (typeof(T) == typeof(ulong)) return type is UInt64Type;
+        if (typeof(T) == typeof(float)) return type is FloatType;
+        if (typeof(T) == typeof(double)) return type is DoubleType;
+        if (typeof(T) == typeof(Half)) return type is HalfFloatType;
+        return false;
+    }
+
+    private static bool IsElementAligned(ReadOnlySpan<byte> bytes, int size)
+    {
+        if (size <= 1 || bytes.IsEmpty)
+            return true;
+
+        unsafe
+        {
+            ref byte start = ref MemoryMarshal.GetReference(bytes);
+            return (nint)Unsafe.AsPointer(ref start) % size == 0;
         }
     }
+
+    private static IColumnStorage<T> OwnedStorage<T>(T[] values, bool[] nullMask, bool anyNull)
+        => anyNull
+            ? ColumnStorageFactory.CreateFromOwnedArray(values, new ReadOnlyMemory<bool>(nullMask))
+            : ColumnStorageFactory.CreateFromOwnedArray(values);
 
     /// <summary>
     /// Creates a nullable column from a list of object values
