@@ -50,3 +50,15 @@ Nivara.Silk.SilkVdmLinearChoiceHead.ThresholdAbstentionChoice.get -> string?
 Nivara.Silk.SilkVdmLinearChoiceHead.ThresholdAbstentionChoice.init -> void
 Nivara.Silk.SilkVdmLinearChoiceHead.Train(System.Collections.Generic.IReadOnlyList<Nivara.AI.LabeledExample!>! examples, int epochs = 200) -> Nivara.AI.TrainingSummary!
 Nivara.Silk.SilkVdmLinearChoiceHead.Train(System.Collections.Generic.IReadOnlyList<Nivara.AI.LabeledExample!>! examples, int epochs, int batchSize) -> Nivara.AI.TrainingSummary!
+Nivara.Silk.SilkVdmCosineAbstentionChoiceHead
+Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.CalibrateTemperature(System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmCosineCalibrationExample!>! examples, bool apply = true) -> Nivara.AI.VdmTemperatureCalibration!
+Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.ChoiceTemperature.get -> double
+Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.DecideAsync(Nivara.AI.VdmChoiceContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Nivara.AI.VdmChoiceDecision?>
+Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.Dimensions.get -> int
+Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.HasNoneMlp.get -> bool
+Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.HeadTemperature.get -> double
+Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.IsCalibrated.get -> bool
+Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.IsHeuristic.get -> bool
+Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.Score(System.ReadOnlyMemory<float> state, System.ReadOnlyMemory<float> question, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! optionEmbeddings, System.Collections.Generic.IReadOnlyList<string!>! optionLabels, double? calibrationTemperature = null, double? abstentionThreshold = null) -> Nivara.AI.VdmChoiceDecision!
+Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.Score(System.ReadOnlySpan<float> state, System.ReadOnlySpan<float> question, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! optionEmbeddings, System.Collections.Generic.IReadOnlyList<string!>! optionLabels, double? calibrationTemperature = null, double? abstentionThreshold = null) -> Nivara.AI.VdmChoiceDecision!
+Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.SilkVdmCosineAbstentionChoiceHead(Nivara.Silk.SilkRuntime! runtime, int dimensions, double baselineTemperature = 0.067, double baselineNoneLogit = 0.075, double choiceTemperature = 1.05) -> void
