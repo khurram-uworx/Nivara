@@ -84,6 +84,23 @@ a throwaway harness:
   result, isolating allocation/structural churn from materialisation), and a
   repeated sliding-window slice batch across a chunk boundary (streaming-window
   churn shape). Human-run only.
+
+  **Decision record (2026-12-26, pre-kernel).** `dotnet run -c Release --project tests/Nivara.PerformanceTests -- --chunked-baseline`. Runtime 11.0.1, X64, 1,000,000 rows, 30 interleaved rounds, noise band ±3%. A kernel was added only when the uncached median ratio (chunked / flat) was greater than 1.15 at 8 or 64 chunks. Cached ratios were not used. Pure-slice cells stay with #1093. These numbers are the decision record, not a live invariant.
+
+  | Cell | 2 chunks | 8 | 64 | Kernel |
+  | --- | ---: | ---: | ---: | --- |
+  | scalar add | 1.972 | 2.034 | 2.013 | yes |
+  | column add | 14.892 | 22.362 | 27.965 | yes |
+  | equals scalar | 1.924 | 2.273 | 2.255 | yes |
+  | equals column | 14.169 | 15.754 | 18.907 | yes |
+  | greater-than scalar | 1.777 | 2.263 | 2.031 | yes |
+  | greater-than column | 14.750 | 16.588 | 16.216 | yes |
+  | less-than scalar | 1.860 | 2.207 | 2.090 | yes |
+  | less-than column | 14.773 | 16.410 | 19.811 | yes |
+  | scalar add with nulls | 2.219 | 2.067 | 2.142 | yes, same scalar-add kernel |
+  | column add with nulls | 2.965 | 4.109 | 4.303 | yes, same column-add kernel |
+
+  Slice-then-add is the same scalar-add path (8 chunks 2.168, 64 chunks 2.264; with nulls 2.160 and 2.306). No slice pooling. Multiply, subtract, divide, not-equal, and the or-equal comparisons were not measured, so they still materialise.
 - `--gemm` — tiled-GEMM regression gate (#435): the lasting promotion of the deleted
   `%TEMP%\opencode\gemm-measure\` harness. Loads all ten ILGPU GEMM kernels
   (`samples/Nivara.Samples/Gpu/GemmKernels.cs` — `OneToOne`, `Row4`, the M2 fused

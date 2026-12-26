@@ -6,8 +6,8 @@ namespace Nivara.Tests.Storage;
 
 /// <summary>
 /// Structural guard for the chunk layer (#862): the flat slice hot path still aliases its parent
-/// and stays flat, a chunked slice does not copy or materialise, and the interleaved A/B run
-/// records the one-copy cost that chunked arithmetic pays by design.
+/// and stays flat, and a chunked slice does not copy or materialise. The interleaved A/B run
+/// prints a ratio and does not assert on time.
 /// </summary>
 [TestFixture]
 [Category("Performance")]
@@ -97,8 +97,7 @@ public class ChunkedColumnPerformanceTests
         var medianFlat = Median(flatMs);
         var medianChunked = Median(chunkedMs);
 
-        // No timing assertion: the structural claims are the guard, and the one contiguous copy
-        // per chunked operand is the recorded design consequence, not a regression.
+        // No timing assertion. Scalar add on a chunked operand does not materialise.
         TestContext.Out.WriteLine(
             $"Scalar add ({ChunkCount * ChunkLength} ints): flat {medianFlat:F4}ms, " +
             $"8-chunk {medianChunked:F4}ms, ratio {medianChunked / medianFlat:F3} " +

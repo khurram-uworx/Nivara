@@ -10,12 +10,13 @@ namespace Nivara.PerformanceTests;
 /// (#1076, follow-up to #862 / PR #1073) and the slice-allocation churn baseline
 /// (#1093).
 ///
-/// <para>Chunked arithmetic materialises one contiguous copy per operand on first
-/// request, then runs the existing flat kernel. This probe measures how that cost
-/// scales with chunk count, operand count (one vs. two operands) and operation,
-/// using the <c>TransposeKernelProbe</c> discipline: warm both routes, alternate
-/// which route is measured first, report a distribution (wins + median ratio),
-/// never a single estimate.</para>
+/// <para>The #1076 baseline measured chunked arithmetic that materialised one contiguous
+/// copy per operand on first request, then ran the existing flat kernel. #2078 routed
+/// the operations whose uncached ratio cleared 1.15 around that copy. The ratios recorded
+/// in this project's README are that pre-kernel decision, not a live invariant. The probe
+/// still measures cost against chunk count, operand count, and operation, using the
+/// <c>TransposeKernelProbe</c> discipline: warm both routes, alternate which route is
+/// measured first, report a distribution (wins + median ratio), never a single estimate.</para>
 /// <para>Pure-slice cells (#1093) isolate <c>ChunkedColumn&lt;T&gt;.Slice</c>
 /// allocation/structural churn from materialisation: a multi-chunk-spanning slice
 /// allocates a temporary <c>List</c> plus a new <c>ChunkedColumn&lt;T&gt;</c>
