@@ -22,6 +22,8 @@ var seeds = new (string key, string option, double outcome, string text)[]
     ("ship-3", "shipping", 0.7, "delivery delayed missing box"),
 };
 string query = "I was billed twice and need a refund";
+const int HeadWeightSeed = 1;
+const double AbstentionFloor = 0.5;
 string repoRoot = FindRepoRoot();
 string embedderName = SampleArgs.Require(args, "--embedder",
     "Missing required --embedder. Choose one: --embedder embeddinggemma2 | --embedder minilm | --embedder hash (explicit). Use --model-dir to override the default samples/data/<model> location.");
@@ -73,7 +75,7 @@ async Task RunBenchmarkAsync(IEmbeddingGenerator<string, Embedding<float>> embed
             var emb = await store.EmbedAsync(s.text);
             examples.Add(new LabeledExample(emb, s.option));
         }
-        var head = new VdmLinearChoiceHead(dims, opts, learningRate: 0.05f);
+        var head = new VdmLinearChoiceHead(dims, opts, weightSeed: HeadWeightSeed, learningRate: 0.05f);
         _ = head.Train(examples, epochs: 300);
         var qEmb = await store.EmbedAsync(q);
         _ = head.Predict(qEmb);
@@ -93,7 +95,7 @@ async Task RunBenchmarkAsync(IEmbeddingGenerator<string, Embedding<float>> embed
     double median = samples[samples.Count / 2];
     double mean = samples.Average();
     Console.WriteLine("=== NivaraVdm benchmark ===");
-    Console.WriteLine("workload: embed 9 labeled cases + train linear head (300 epochs, lr=0.05, Adam, CE) + embed query + predict");
+    Console.WriteLine("workload: embed 9 labeled cases + train linear head (300 epochs, lr=0.05, weightSeed=1, Adam, CE, uncalibrated) + embed query + predict");
     Console.WriteLine($"embedder={DescribeEmbedder(embedderName)} dims={dims} warmup={warmup} iters={iters}");
     Console.WriteLine($"median={median:F3} ms  mean={mean:F3} ms  min={samples[0]:F3} ms  max={samples[^1]:F3} ms");
 }
@@ -253,15 +255,36 @@ if (SampleArgs.HasFlag(args, "--space-ops-tools"))
     return;
 }
 
+var trainSeeds = seeds.Where(s => s.key is not ("acct-3" or "bill-3" or "ship-3")).ToArray();
+var heldOutSeeds = seeds.Where(s => s.key is "acct-3" or "bill-3" or "ship-3").ToArray();
 var trainSw = Stopwatch.StartNew();
-var head = await TrainHeadAsync(store, dimensions, options, seeds);
+var head = await TrainHeadAsync(store, dimensions, options, trainSeeds, HeadWeightSeed, "served head", abstentionThreshold: AbstentionFloor);
 trainSw.Stop();
 Console.WriteLine($"  train head: {trainSw.ElapsedMilliseconds} ms");
+
+var heldOut = await ToLabeledAsync(store, heldOutSeeds);
+var calibration = head.CalibrateTemperature(heldOut, apply: true);
+PrintCalibration(calibration, head.IsCalibrated);
+var selection = head.SelectAbstentionThreshold(heldOut, minCoverage: 1.0 / heldOut.Count, apply: false);
+if (selection.Found && selection.Threshold is > 0)
+    selection = head.SelectAbstentionThreshold(heldOut, minCoverage: 1.0 / heldOut.Count, apply: true);
+PrintThresholdSelection(selection, head.AbstentionThreshold);
 
 var predictSw = Stopwatch.StartNew();
 var decision = head.Predict(queryEmbedding);
 predictSw.Stop();
-PrintHeadDecision(decision);
+PrintHeadDecision(decision, "Served head decision (held-out calibrated; this head serves /v1/systemone):");
+Console.WriteLine("Held-out decisions (same served head):");
+foreach (var s in heldOutSeeds)
+    PrintHeadDecisionLine(s.key, head.Predict(await store.EmbedAsync(s.text)));
+Console.WriteLine();
+
+using (var noneHead = await TrainHeadAsync(store, dimensions, options, trainSeeds, HeadWeightSeed, "with-none head", includeNone: true, abstentionThreshold: 1.0))
+{
+    Console.WriteLine("With-none resolution (not served; threshold 1.0 forces a refusal):");
+    PrintHeadDecision(noneHead.Predict(queryEmbedding), "With-none head decision:");
+}
+
 Console.WriteLine($"  timing: queryEmbed={embedQueryMs} ms  decide={decideMs - embedQueryMs} ms  predict={predictSw.ElapsedMilliseconds} ms");
 
 if (SampleArgs.HasFlag(args, "--no-serve"))
@@ -441,14 +464,33 @@ static async Task<OutcomeStore> BuildStoreAsync(IEmbeddingGenerator<string, Embe
     return store;
 }
 
-static async Task<VdmLinearChoiceHead> TrainHeadAsync(OutcomeStore store, int dimensions, string[] options, (string key, string option, double outcome, string text)[] seeds)
+static async Task<List<LabeledExample>> ToLabeledAsync(OutcomeStore store, (string key, string option, double outcome, string text)[] seeds)
 {
-    var head = new VdmLinearChoiceHead(dimensions, options, learningRate: 0.05f);
-    var examples = new List<LabeledExample>();
+    var examples = new List<LabeledExample>(seeds.Length);
     foreach (var s in seeds)
         examples.Add(new LabeledExample(await store.EmbedAsync(s.text), s.option));
-    var summary = head.Train(examples, epochs: 300);
-    Console.WriteLine($"  head: epochs={summary.Epochs} examples={summary.ExampleCount} finalLoss={summary.FinalLoss:F6}");
+    return examples;
+}
+
+static async Task<VdmLinearChoiceHead> TrainHeadAsync(
+    OutcomeStore store,
+    int dimensions,
+    string[] options,
+    (string key, string option, double outcome, string text)[] seeds,
+    int weightSeed,
+    string label,
+    bool includeNone = false,
+    double? abstentionThreshold = null)
+{
+    var head = new VdmLinearChoiceHead(
+        dimensions,
+        options,
+        weightSeed: weightSeed,
+        learningRate: 0.05f,
+        includeNone: includeNone,
+        abstentionThreshold: abstentionThreshold);
+    var summary = head.Train(await ToLabeledAsync(store, seeds), epochs: 300);
+    Console.WriteLine($"  {label}: epochs={summary.Epochs} examples={summary.ExampleCount} finalLoss={summary.FinalLoss:F6} weightSeed={weightSeed}");
     return head;
 }
 
@@ -472,13 +514,34 @@ static void PrintNearestOutcome(NearestOutcomeDecision decision)
     Console.WriteLine();
 }
 
-static void PrintHeadDecision(VdmChoiceDecision decision)
+static void PrintCalibration(VdmTemperatureCalibration calibration, bool calibrated)
 {
-    Console.WriteLine("Trained head decision (AutoDiff linear choice family):");
-    Console.WriteLine($"  choice: {decision.Choice}  confidence={decision.Confidence:F3}  abstained={decision.Abstained}  calibrated={decision.Calibrated}  noneP={decision.NoneProbability:F3}");
+    Console.WriteLine("Temperature calibration (held-out acct-3/bill-3/ship-3, applied to the served head):");
+    Console.WriteLine($"  T={calibration.Temperature:F6}  examples={calibration.ExampleCount}  nll={calibration.NegativeLogLikelihood:F6}  baselineNll={calibration.BaselineNegativeLogLikelihood:F6}  applied={calibration.Applied}  calibrated={calibrated}");
+    Console.WriteLine();
+}
+
+static void PrintThresholdSelection(VdmThresholdSelection selection, double? activeThreshold)
+{
+    Console.WriteLine("Abstention threshold (held-out min coverage 1/3; floor 0.5 if the selection is missing or 0):");
+    Console.WriteLine($"  found={selection.Found}  applied={selection.Applied}  selected={FormatThreshold(selection.Threshold)}  coverage={selection.Coverage:F3}  answeredAccuracy={selection.AnsweredAccuracy:F3}  active={FormatThreshold(activeThreshold)}");
+    Console.WriteLine();
+}
+
+static void PrintHeadDecision(VdmChoiceDecision decision, string label)
+{
+    Console.WriteLine(label);
+    PrintHeadDecisionLine("choice", decision);
     foreach (var (option, p) in decision.Probabilities)
         Console.WriteLine($"  - {option}: p={p:F3}");
     Console.WriteLine();
 }
+
+static void PrintHeadDecisionLine(string key, VdmChoiceDecision decision)
+{
+    Console.WriteLine($"  {key}: {decision.Choice}  confidence={decision.Confidence:F3}  abstained={decision.Abstained}  calibrated={decision.Calibrated}  noneP={decision.NoneProbability:F3}  threshold={FormatThreshold(decision.AbstentionThreshold)}");
+}
+
+static string FormatThreshold(double? threshold) => threshold?.ToString("F3") ?? "null";
 
 
