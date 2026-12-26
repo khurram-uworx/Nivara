@@ -7,8 +7,8 @@ namespace Nivara.Storage;
 /// A chunk-structured <see cref="IColumnStorage{T}"/>: an ordered list of at least two
 /// <see cref="ColumnStorage{T}"/> chunks. Structure (chunk boundaries) is carried through
 /// <see cref="Slice"/> and concatenation. <c>Data</c>, <c>AsSpan</c>, and <c>NullMaskMemory</c>
-/// materialise one contiguous copy on first request and cache it. <c>Add</c>, <c>EqualTo</c>,
-/// <c>GreaterThan</c>, and <c>LessThan</c> do not. Chunks are never disposed by this type — they
+/// materialise one contiguous copy on first request and cache it. Vectorizable arithmetic
+/// and comparison do not. Chunks are never disposed by this type — they
 /// are views over buffers owned elsewhere, and there is no ownership transfer.
 /// </summary>
 /// <remarks>

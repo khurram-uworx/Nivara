@@ -35,7 +35,7 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 ### Changed
 
-- **Chunked column arithmetic (#2078)**: `Add`, `EqualTo`, `GreaterThan`, and `LessThan` on a chunked operand run the existing numeric kernel on each chunk span and do not materialise the operand. The result is a flat column and matches the materialise-then-flat values and null mask, including a null-bearing operand and a comparison that is false at null. Multiply, subtract, divide, and the unmeasured comparisons still materialise.
+- **Chunked column arithmetic (#2078)**: vectorizable arithmetic and comparison on a chunked operand run the existing numeric kernel on each chunk span and do not materialise the operand. The result is a flat column and matches the materialise-then-flat values and null mask, including a null-bearing operand and a comparison that is false at null. Indexers and tensor views still materialise.
 
 - **LoRA adapter manifest targets (#1952)**: `LoraAdapterIO.NormalizeTargets`/`ParseTargets` now canonicalize LoRA manifest target lists as a distinct set in canonical order (`q,k,v,o,gate,up,down`, then `ffn` when present). Duplicates and out-of-canonical-order target lists are rejected by Save/Validate/Load; merged-export provenance (`nivara.adapter.targets`, `nivara.adapter.content_sha256`) is now stable across `.nva`/PEFT/GGUF representations of the same logical adapter.
 - **Narrow quantized prefill**: SmolLM/Qwen Silk prefill uses native INT8/INT4 weights. BF16+INT8/INT4 modes use the F32 fused prefill kernels and read the widened F32 copy. Prefill no longer treats checkpoint floats as the INT4 matmul input.

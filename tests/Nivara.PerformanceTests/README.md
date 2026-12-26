@@ -77,8 +77,8 @@ a throwaway harness:
 - `--chunked-baseline` (aliases `--chunked`, `--chunked-vs-flat`) — establishes the
   one-copy cost baseline for chunked-vs-flat column operations (#1076) and the
   slice-allocation churn baseline (#1093). Prints interleaved A/B distributions
-  for flat vs. 2 / 8 / 64 chunks for scalar add, column add, equality,
-  greater-than, less-than (scalar and column variants), null-bearing operands
+  for flat vs. 2 / 8 / 64 chunks for add, multiply, subtract, divide, equality,
+  inequality, and the ordered comparisons (scalar and column variants), null-bearing operands
   (mask copy path), the materialised (cached) second call, slice-then-op (no
   materialisation yet), pure slice-only cells (multi-chunk span vs single-chunk
   result, isolating allocation/structural churn from materialisation), and a
@@ -100,7 +100,24 @@ a throwaway harness:
   | scalar add with nulls | 2.219 | 2.067 | 2.142 | yes, same scalar-add kernel |
   | column add with nulls | 2.965 | 4.109 | 4.303 | yes, same column-add kernel |
 
-  Slice-then-add is the same scalar-add path (8 chunks 2.168, 64 chunks 2.264; with nulls 2.160 and 2.306). No slice pooling. Multiply, subtract, divide, not-equal, and the or-equal comparisons were not measured, so they still materialise.
+  Slice-then-add is the same scalar-add path (8 chunks 2.168, 64 chunks 2.264; with nulls 2.160 and 2.306). No slice pooling.
+
+  **Sibling record (2026-12-26, pre-kernel for these cells only).** Same command, runtime, and rule. The original add/equals/greater-than/less-than cells in this run are post-kernel and are not a replacement for the table above. `SubtractFrom` and `DivideBy` were not separate cells; they use the scalar subtract and divide materialise path, which cleared, so they were gated with those operations. Every cell below cleared 1.15 at 8 and at 64 chunks.
+
+  | Cell | 2 chunks | 8 | 64 | Kernel |
+  | --- | ---: | ---: | ---: | --- |
+  | multiply scalar | 2.175 | 2.117 | 1.805 | yes |
+  | multiply column | 19.050 | 17.539 | 15.889 | yes |
+  | subtract scalar | 1.946 | 1.746 | 1.949 | yes |
+  | subtract column | 13.587 | 19.428 | 20.114 | yes |
+  | divide scalar | 1.347 | 1.731 | 2.082 | yes |
+  | divide column | 10.443 | 10.059 | 12.865 | yes |
+  | not-equal scalar | 2.106 | 1.796 | 2.764 | yes |
+  | not-equal column | 10.951 | 11.453 | 15.239 | yes |
+  | gte scalar | 1.684 | 1.853 | 2.322 | yes |
+  | gte column | 13.743 | 11.135 | 15.983 | yes |
+  | lte scalar | 1.775 | 1.725 | 2.811 | yes |
+  | lte column | 11.886 | 11.733 | 15.531 | yes |
 - `--gemm` — tiled-GEMM regression gate (#435): the lasting promotion of the deleted
   `%TEMP%\opencode\gemm-measure\` harness. Loads all ten ILGPU GEMM kernels
   (`samples/Nivara.Samples/Gpu/GemmKernels.cs` — `OneToOne`, `Row4`, the M2 fused
