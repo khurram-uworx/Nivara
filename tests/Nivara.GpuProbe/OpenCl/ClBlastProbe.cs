@@ -181,6 +181,338 @@ internal static class ClBlastProbe
         return failures == 0 ? 0 : 1;
     }
 
+    public static int RunCompare(int rounds)
+    {
+        rounds = Math.Max(1, rounds);
+        Console.WriteLine("=== clblast-compare ===");
+        Console.WriteLine("  same-host comparison. Not a column on the SimdProbe hybrid table, and not the historical clblast product lines.");
+        Console.WriteLine("  legs: managed, OpenBLAS hybrid (threadCount=ProcessorCount, openBlasThreads=1), OpenBLAS 1t, CLBlast resident, CLBlast round-trip.");
+        Console.WriteLine("  usage table omits OpenBLAS 1t. Resident excludes the one-time upload and includes Queue.Finish. Round-trip includes upload, call, Finish, and download.");
+        Console.WriteLine("  cold is the first timed call of that leg on that shape. It is excluded from the median. Only the first resident submit pays the CLBlast compile; later colds are not process-first. Steady rounds are interleaved and rotate which leg is first.");
+        Console.WriteLine("  FillCache is not called. Double is not in this table.");
+        Console.WriteLine($"  stopwatch: highResolution={Stopwatch.IsHighResolution} frequency={Stopwatch.Frequency}");
+        Console.WriteLine($"  processorCount={Environment.ProcessorCount}  rounds={rounds}");
+        PrintPowerStatus();
+        Console.WriteLine();
+
+        using ClBlastDeviceBlas? gpu = NivaraBlas.UseClBlast();
+        if (gpu is null)
+        {
+            Console.WriteLine($"  UNAVAILABLE - {NivaraBlas.LastDiagnostic}");
+            return 2;
+        }
+
+        Console.WriteLine($"  {NivaraBlas.LastDiagnostic}");
+        using var slot = new HostSlot();
+        if (!slot.OpenBlas(1, out string openBlasError))
+        {
+            Console.WriteLine($"  UNAVAILABLE - {openBlasError}");
+            return 2;
+        }
+
+        Console.WriteLine($"  openblas: {NivaraBlas.LastDiagnostic}");
+        slot.Managed();
+
+        var rows = new List<CompareRow>();
+        int failures = 0;
+        failures += CompareGemm(gpu, slot, rounds, rows, "square-256", 256, 256, 256);
+        failures += CompareGemm(gpu, slot, rounds, rows, "square-512", 512, 512, 512);
+        failures += CompareGemm(gpu, slot, rounds, rows, "tall-1024x64", 1024, 1024, 64);
+        failures += CompareGemm(gpu, slot, rounds, rows, "batched-8x768", 8, 768, 768);
+        failures += CompareGemv(gpu, slot, rounds, rows, "hidden-768", 768, 768);
+        failures += CompareGemv(gpu, slot, rounds, rows, "hidden-4096", 4096, 4096);
+        failures += CompareGemv(gpu, slot, rounds, rows, "vocab-30522x768", 30522, 768);
+
+        Console.WriteLine();
+        Console.WriteLine("  usage table (steady median, microseconds). OpenBLAS is hybrid. 1t is omitted here.");
+        Console.WriteLine("  | shape | managed | openblas hybrid | clblast resident | clblast round-trip |");
+        Console.WriteLine("  |---|---:|---:|---:|---:|");
+        foreach (CompareRow row in rows)
+        {
+            Console.WriteLine($"  | {row.Name} | {row.Managed:F1} | {row.Hybrid:F1} | {row.Resident:F1} | {row.RoundTrip:F1} |");
+            double residentRatio = row.Hybrid > 0 ? row.Resident / row.Hybrid : double.NaN;
+            double roundRatio = row.Hybrid > 0 ? row.RoundTrip / row.Hybrid : double.NaN;
+            Console.WriteLine($"    ratios vs hybrid: resident={residentRatio:F2} round-trip={roundRatio:F2} (one observation, not a ranking)");
+        }
+
+        Console.WriteLine();
+        Console.WriteLine(failures == 0
+            ? "  RESULT: PASS (clblast-compare)"
+            : $"  RESULT: FAIL ({failures} check(s) failed)");
+        return failures == 0 ? 0 : 1;
+    }
+
+    static int CompareGemm(ClBlastDeviceBlas gpu, HostSlot slot, int rounds, List<CompareRow> rows, string name, int m, int k, int n)
+    {
+        Console.WriteLine($"  [sgemm {name}] m={m} k={k} n={n} transposed-B");
+        float[] a = MakeFloatData(m * k, 0.01f, 0.0001f);
+        float[] b = MakeFloatData(n * k, 0.02f, -0.00005f);
+        float[] expected = new float[m * n];
+        FillExpectedGemm(a, b, expected, m, k, n);
+        float[] managed = new float[m * n];
+        float[] hybrid = new float[m * n];
+        float[] one = new float[m * n];
+        float[] round = new float[m * n];
+        float[] residentHost = new float[m * n];
+
+        using IDeviceBuffer aBuf = gpu.CreateBuffer(DeviceBlasPrecision.Single, a.Length);
+        using IDeviceBuffer bBuf = gpu.CreateBuffer(DeviceBlasPrecision.Single, b.Length);
+        using IDeviceBuffer cBuf = gpu.CreateBuffer(DeviceBlasPrecision.Single, m * n);
+        string? upload = Status(gpu.CopyToDevice(a, aBuf, 0)) ?? Status(gpu.CopyToDevice(b, bBuf, 0));
+        if (upload is not null)
+        {
+            Console.WriteLine($"    FAIL upload {upload}");
+            return 1;
+        }
+
+        return CompareLegs(slot, rounds, rows, name, expected, managed, hybrid, one, round, residentHost,
+            () => GradKernels.MatMulTransposedB(a, b, managed, m, k, n),
+            () => GradKernels.MatMulTransposedB(a, b, hybrid, m, k, n),
+            () => GradKernels.MatMulTransposedB(a, b, one, m, k, n),
+            () => Status(gpu.Gemm(aBuf, bBuf, cBuf, m, n, k, bTransposed: true)) ?? Status(gpu.Queue.Finish()),
+            () => Status(gpu.CopyToDevice(a, aBuf, 0))
+                ?? Status(gpu.CopyToDevice(b, bBuf, 0))
+                ?? Status(gpu.Gemm(aBuf, bBuf, cBuf, m, n, k, bTransposed: true))
+                ?? Status(gpu.Queue.Finish())
+                ?? Status(gpu.CopyToHost(cBuf, round, 0)),
+            () => Status(gpu.CopyToHost(cBuf, residentHost, 0)));
+    }
+
+    static int CompareGemv(ClBlastDeviceBlas gpu, HostSlot slot, int rounds, List<CompareRow> rows, string name, int n, int k)
+    {
+        Console.WriteLine($"  [sgemv {name}] n={n} k={k} (A[n,k] * x[k]; SimdProbe vocab-768x30522 is this orientation when n=30522)");
+        float[] a = MakeFloatData(n * k, 0.01f, 0.0001f);
+        float[] x = MakeFloatData(k, 0.03f, -0.0002f);
+        float[] expected = new float[n];
+        FillExpectedGemv(a, x, expected, n, k);
+        float[] managed = new float[n];
+        float[] hybrid = new float[n];
+        float[] one = new float[n];
+        float[] round = new float[n];
+        float[] residentHost = new float[n];
+
+        using IDeviceBuffer aBuf = gpu.CreateBuffer(DeviceBlasPrecision.Single, a.Length);
+        using IDeviceBuffer xBuf = gpu.CreateBuffer(DeviceBlasPrecision.Single, x.Length);
+        using IDeviceBuffer yBuf = gpu.CreateBuffer(DeviceBlasPrecision.Single, n);
+        string? upload = Status(gpu.CopyToDevice(a, aBuf, 0)) ?? Status(gpu.CopyToDevice(x, xBuf, 0));
+        if (upload is not null)
+        {
+            Console.WriteLine($"    FAIL upload {upload}");
+            return 1;
+        }
+
+        return CompareLegs(slot, rounds, rows, name, expected, managed, hybrid, one, round, residentHost,
+            () => GradKernels.MatMulTransposedB(x, a, managed, 1, k, n),
+            () => GradKernels.MatMulTransposedB(x, a, hybrid, 1, k, n),
+            () => GradKernels.MatMulTransposedB(x, a, one, 1, k, n),
+            () => Status(gpu.Gemv(aBuf, xBuf, yBuf, n, k)) ?? Status(gpu.Queue.Finish()),
+            () => Status(gpu.CopyToDevice(a, aBuf, 0))
+                ?? Status(gpu.CopyToDevice(x, xBuf, 0))
+                ?? Status(gpu.Gemv(aBuf, xBuf, yBuf, n, k))
+                ?? Status(gpu.Queue.Finish())
+                ?? Status(gpu.CopyToHost(yBuf, round, 0)),
+            () => Status(gpu.CopyToHost(yBuf, residentHost, 0)));
+    }
+
+    static int CompareLegs(
+        HostSlot slot,
+        int rounds,
+        List<CompareRow> rows,
+        string name,
+        float[] expected,
+        float[] managed,
+        float[] hybrid,
+        float[] one,
+        float[] round,
+        float[] residentHost,
+        Action managedCall,
+        Action hybridCall,
+        Action oneCall,
+        Func<string?> residentCall,
+        Func<string?> roundCall,
+        Func<string?> readResident)
+    {
+        const int Legs = 5;
+        var cold = new double[Legs];
+        var steady = new double[Legs][];
+        for (int leg = 0; leg < Legs; leg++)
+            steady[leg] = new double[rounds];
+
+        for (int leg = 0; leg < Legs; leg++)
+        {
+            if (!PrepareLeg(slot, leg, out string prepareError))
+            {
+                Console.WriteLine($"    FAIL prepare leg={leg} {prepareError}");
+                return 1;
+            }
+
+            if (!TimeCall(leg, managedCall, hybridCall, oneCall, residentCall, roundCall, out cold[leg], out string error))
+            {
+                Console.WriteLine($"    FAIL cold leg={LegName(leg)} {error}");
+                return 1;
+            }
+        }
+
+        string? read = readResident();
+        if (read is not null)
+        {
+            Console.WriteLine($"    FAIL resident readback {read}");
+            return 1;
+        }
+
+        float[][] actual = [managed, hybrid, one, residentHost, round];
+        for (int leg = 0; leg < Legs; leg++)
+        {
+            double maxAbs = MaxAbsDiff(actual[leg], expected);
+            bool ok = maxAbs <= FloatTol;
+            Console.WriteLine($"    check {LegName(leg)}: maxAbs={maxAbs:G6} {(ok ? "PASS" : "FAIL")} (tol={FloatTol:G1})");
+            if (!ok)
+                return 1;
+        }
+
+        for (int roundIndex = 0; roundIndex < rounds; roundIndex++)
+        {
+            for (int step = 0; step < Legs; step++)
+            {
+                int leg = (roundIndex + step) % Legs;
+                if (!PrepareLeg(slot, leg, out string prepareError))
+                {
+                    Console.WriteLine($"    FAIL prepare leg={LegName(leg)} {prepareError}");
+                    return 1;
+                }
+
+                if (!TimeCall(leg, managedCall, hybridCall, oneCall, residentCall, roundCall, out steady[leg][roundIndex], out string error))
+                {
+                    Console.WriteLine($"    FAIL steady leg={LegName(leg)} round={roundIndex} {error}");
+                    return 1;
+                }
+            }
+        }
+
+        double[] medians = new double[Legs];
+        var line = new StringBuilder();
+        line.Append("    cold");
+        for (int leg = 0; leg < Legs; leg++)
+            line.Append($" {LegName(leg)}={cold[leg]:F1}");
+        Console.WriteLine(line);
+        line.Clear();
+        line.Append($"    steady n={rounds}");
+        for (int leg = 0; leg < Legs; leg++)
+        {
+            medians[leg] = Median(steady[leg]);
+            line.Append($" {LegName(leg)}={medians[leg]:F1}");
+        }
+
+        Console.WriteLine(line);
+        rows.Add(new CompareRow(name, medians[0], medians[1], medians[2], medians[3], medians[4]));
+        return 0;
+    }
+
+    static bool PrepareLeg(HostSlot slot, int leg, out string error)
+    {
+        error = "";
+        if (leg == 0)
+        {
+            slot.Managed();
+            return true;
+        }
+
+        if (leg == 1)
+            return slot.OpenBlas(Environment.ProcessorCount, out error);
+        if (leg == 2)
+            return slot.OpenBlas(1, out error);
+        return true;
+    }
+
+    static bool TimeCall(
+        int leg,
+        Action managedCall,
+        Action hybridCall,
+        Action oneCall,
+        Func<string?> residentCall,
+        Func<string?> roundCall,
+        out double microseconds,
+        out string error)
+    {
+        var sw = Stopwatch.StartNew();
+        if (leg == 0)
+        {
+            managedCall();
+            error = "";
+        }
+        else if (leg == 1)
+        {
+            hybridCall();
+            error = "";
+        }
+        else if (leg == 2)
+        {
+            oneCall();
+            error = "";
+        }
+        else if (leg == 3)
+            error = residentCall() ?? "";
+        else
+            error = roundCall() ?? "";
+
+        microseconds = sw.Elapsed.TotalMicroseconds;
+        return error.Length == 0;
+    }
+
+    static string LegName(int leg) => leg switch
+    {
+        0 => "managed",
+        1 => "openblas-hybrid",
+        2 => "openblas-1t",
+        3 => "resident",
+        _ => "round-trip",
+    };
+
+    static void PrintPowerStatus()
+    {
+        if (!GetSystemPowerStatus(out SystemPowerStatus power))
+        {
+            Console.WriteLine("  power: UNAVAILABLE");
+            return;
+        }
+
+        string ac = power.AcLineStatus switch
+        {
+            0 => "offline",
+            1 => "online",
+            _ => "unknown",
+        };
+        Console.WriteLine($"  power: ac={ac} ({power.AcLineStatus}) batteryFlag={power.BatteryFlag} batteryPercent={power.BatteryLifePercent}");
+    }
+
+    sealed class HostSlot : IDisposable
+    {
+        OpenBlasHostBlas? scope;
+
+        public void Managed()
+        {
+            scope?.Dispose();
+            scope = null;
+            NivaraBlas.UseManaged();
+        }
+
+        public bool OpenBlas(int threadCount, out string error)
+        {
+            scope?.Dispose();
+            scope = NivaraBlas.UseOpenBlas(threadCount: threadCount, openBlasThreads: 1);
+            error = scope is null ? NivaraBlas.LastDiagnostic ?? "OpenBLAS unavailable" : "";
+            return scope is not null;
+        }
+
+        public void Dispose()
+        {
+            scope?.Dispose();
+            scope = null;
+        }
+    }
+
+    readonly record struct CompareRow(string Name, double Managed, double Hybrid, double OneThread, double Resident, double RoundTrip);
+
     static void ColdGemm(ClBlastDeviceBlas gpu, string name, int m, int k, int n, ref int failures)
     {
         Console.WriteLine($"  [sgemm {name} transposed-B] m={m} k={k} n={n}");
@@ -1582,6 +1914,20 @@ internal static class ClBlastProbe
         -5 => "CL_OUT_OF_RESOURCES",
         _ => $"status_{status}"
     };
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct SystemPowerStatus
+    {
+        public byte AcLineStatus;
+        public byte BatteryFlag;
+        public byte BatteryLifePercent;
+        public byte SystemStatusFlag;
+        public int BatteryLifeTime;
+        public int BatteryFullLifeTime;
+    }
+
+    [DllImport("kernel32.dll")]
+    static extern bool GetSystemPowerStatus(out SystemPowerStatus status);
 
     // --- P/Invoke: OpenCL ICD loader (OpenCL.dll) ---
 

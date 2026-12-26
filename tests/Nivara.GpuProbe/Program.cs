@@ -77,6 +77,7 @@ internal class Program
             "gather-scale" => OpenCl.GatherScaleProbe.Run(),
             "clblast" => OpenCl.ClBlastProbe.Run(rounds),
             "clblast-cold" => OpenCl.ClBlastProbe.RunCold(rounds),
+            "clblast-compare" => OpenCl.ClBlastProbe.RunCompare(rounds),
 #if WINDOWS
             "computesharp" => ComputeSharp.Availability.Run() + Kernels.KernelGate.Run(Kernels.KernelFixtures.Generate(), "ComputeSharp (DXIL)", ComputeSharp.ComputeSharpLeg.RunLeg, rounds),
 #endif
