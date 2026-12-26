@@ -34,55 +34,52 @@ Ranges that do not overlap: resident is faster than hybrid only on batched-8x768
 
 ## Which call do I make?
 
-There is no preference switch. `UseClBlast` does not fall through to OpenBLAS, and `UseOpenBlas` does not upload to a device. ADR-013 forbids a host-span adapter that would hide that copy.
+There is no preference switch and no combined "best BLAS" object. `UseClBlast` does not fall through to OpenBLAS, and `UseOpenBlas` does not upload to a device. ADR-013 forbids a host-span adapter that would hide that copy. Pick the seam that matches where the operands already live, then read the counters so a flag is not mistaken for a dispatch.
 
-| You want | Call | What gets faster | If it returns null |
+| The work | Call | What actually runs | If it returns null |
 |---|---|---|---|
-| Your own float/double spans, on the CPU | `UseOpenBlas` → `OpenBlasHostBlas.Gemm` / `Gemv` | Those calls. Dimension order matches the CLBlast short calls. | Managed Nivara `MatMul`. There is no third public span GEMM. |
-| Operands that can stay on an OpenCL device | `UseClBlast` → `ClBlastDeviceBlas.Gemm` / `Gemv` | Only the calls you submit on device buffers | The device loop must not run. The host registration is unchanged. |
-| Existing Nivara `MatMul` / SpaceOps Gram | `UseOpenBlas`, then keep calling Nivara | Dense float/double host GEMM/GEMV inside `MultiplyCore`, while that registration is current | Managed path. `UseClBlast` does not take this slot. |
+| Float/double spans you already have on the CPU, and you will call `Gemm` / `Gemv` yourself | `UseOpenBlas` → `OpenBlasHostBlas.Gemm` / `Gemv` | Those calls. Dimension order matches the CLBlast short calls. | Managed Nivara `MatMul`. There is no third public span GEMM. |
+| An existing Nivara `MatMul`, `Linear.Forward`, or SpaceOps Gram | `UseOpenBlas`, then keep calling Nivara. Read `BlasDispatch.Snapshot` afterwards. | Dense float/double host GEMM (`aRows > 1`) and single-row GEMV (`bTransposed && aRows == 1`) inside `MultiplyCore`, while that registration is current. A 1-row multiply does not increment `GemmCalls`. | Managed path. `UseClBlast` does not take this slot. |
+| Buffers that can stay on an OpenCL device | `UseClBlast` → `ClBlastDeviceBlas.Gemm` / `Gemv` | Only the submits you make on device buffers. Upload once; do not upload on every call and call that resident. | The device loop must not run. The host registration is unchanged. |
+| One float linear layer, bias off, weights that should stay on the device | `UseClBlast` → `ClBlastLinearStep` | Forward is `input · weightᵀ`. Backward is the two GEMMs `Linear<float>` runs. Each mini-batch input is an explicit upload. `SubmitCount` counts those GEMMs. | Do not construct the step. Host `Linear` remains available. |
+| Filter, sort, rolling window, rank, or hash-group | Neither seam | These are not GEMM. Registering a provider or opening a session does not change them. `BlasDispatch` stays at zero unless some other call dispatched. | n/a |
 
-`cpu.Gemm` uses the provider that session registered. Nivara's own `MatMul` uses whichever host registration is current. A nested `UseOpenBlas` overwrites the process-wide slot and the OpenBLAS thread count; it does not redirect `cpu.Gemm`.
+`OpenBlasHostBlas.Gemm` uses the provider that session registered, not whichever host registration is current. Nivara's own `MatMul` uses the process-wide slot. A nested `UseOpenBlas` overwrites that slot and the OpenBLAS thread count; it does not redirect `cpu.Gemm`.
 
-`LastDiagnostic` is one string. Read it before the next `Use*` call. The text starts with `OpenBLAS:` or `CLBlast:`.
+`LastDiagnostic` is one string. Read it before the next `Use*` call. The text starts with `OpenBLAS:` or `CLBlast:`. `UseManaged` clears the host slot and `BlasDispatch`. Read `BlasDispatch.Snapshot` before that call if the counts are needed. It does not dispose a CLBlast session.
 
-## Prefer CLBlast, otherwise OpenBLAS
+`samples/NivaraIncident` is the worked example: `streamix --openblas` is the host-registration row, `streamix --clblast` is the linear-step row, and `--compare` prints the submit counts for all three plus Silk. A zero count on the analytical queries is the result.
 
-Prefer the device only when the operands can stay there. A per-call upload / `Gemm` / download is the adapter ADR-013 refused, and it is not what "preferably CLBlast" means.
+## Using the seams together
+
+Open both when one part of the program is host `MatMul` and another part owns device buffers. Dispose each scope independently. Do not nest them as a fallback inside one multiply: that is the preference switch this library does not have.
 
 ```csharp
+using Nivara;
 using Nivara.Extensions.Blas;
 
 float[] a = new float[64 * 128];
 float[] b = new float[96 * 128]; // stored [n, k]
 float[] c = new float[64 * 96];
 
-ClBlastDeviceBlas? gpu = NivaraBlas.UseClBlast();
+BlasDispatch.Reset();
+using OpenBlasHostBlas? cpu = NivaraBlas.UseOpenBlas(threadCount: 16, openBlasThreads: 1);
+if (cpu is not null)
+    cpu.Gemm(a, b, c, 64, 96, 128, bTransposed: true);
+BlasDispatchStats host = BlasDispatch.Snapshot(); // GemmCalls is 1 when the call above ran
+
+using ClBlastDeviceBlas? gpu = NivaraBlas.UseClBlast();
 if (gpu is not null)
 {
-    using (gpu)
-    {
-        // Resident path. Upload once, then Gemm/Gemv. Finish or CopyToHost
-        // when a result must return. This does not accelerate Nivara MatMul.
-    }
-}
-else
-{
-    string? whyGpu = NivaraBlas.LastDiagnostic; // the next Use* overwrites this
-    using OpenBlasHostBlas? cpu = NivaraBlas.UseOpenBlas();
-    if (cpu is null)
-    {
-        Console.WriteLine(whyGpu);
-        Console.WriteLine(NivaraBlas.LastDiagnostic);
-    }
-    else
-    {
-        cpu.Gemm(a, b, c, 64, 96, 128, bTransposed: true);
-    }
+    using var step = ClBlastLinearStep.Create(gpu, inFeatures: 64, outFeatures: 64, maxBatch: 128, weights);
+    float[] batch = new float[128 * 64];
+    float[] predictions = new float[128 * 64];
+    DeviceBlasStatus forward = step.Forward(batch, 128, predictions);
+    // step.SubmitCount is the device GEMMs. It does not increment BlasDispatch.
 }
 ```
 
-Opening both is allowed when some work is host `MatMul` and some is resident device GEMM. Dispose each independently. `UseManaged` clears only the host slot.
+A per-call upload / `Gemm` / download is not the resident column in the table above. `ClBlastLinearStep` keeps the weight buffer on the device across batches. The input upload, and a later gradient download if the optimizer is still on the host, are explicit. They are not hidden inside `MatMul`.
 
 Host-only registration, when the multiply is Nivara's:
 
@@ -115,8 +112,10 @@ using OpenBlasHostBlas? configured = NivaraBlas.UseOpenBlas(o =>
 | `OpenBlasHostBlas.Gemm` / `Gemv` | Host-span multiply. `Gemm` is `(m, n, k, bTransposed)`. `Gemv` is `(a, x, y, outputs, inputs)`. Alpha is 1, beta is 0. No offsets: slice first. Non-positive dimensions throw `ArgumentOutOfRangeException`. A short span throws `ArgumentException`. A call after dispose throws `ObjectDisposedException`. |
 | `NivaraBlas.UseClBlast(...)` | Open a CLBlast device session. Returns `ClBlastDeviceBlas` or `null`. Does not register `IGemmProvider` / `IGemvProvider`. |
 | `ClBlastDeviceBlas.Gemm` / `Gemv` | Device buffers. Short calls use the same dimension order. Offsets are 0. The request overloads remain for non-zero offsets. Submit only; they do not finish the queue. |
-| `NivaraBlas.UseManaged()` | Unregister host-span providers and restore the saved OpenBLAS thread count. Does not dispose a CLBlast session. |
+| `NivaraBlas.UseManaged()` | Unregister host-span providers, restore the saved OpenBLAS thread count, and reset `BlasDispatch`. Does not dispose a CLBlast session. Read the snapshot first. |
 | `NivaraBlas.LastDiagnostic` | Last choice attempt. One slot, overwritten by the next attempt. |
+| `BlasDispatch.Snapshot` / `Reset` | Host-span GEMM and GEMV counts, plus the last `(M, N, K)`. Incremented only when a provider ran. CLBlast does not increment it. |
+| `ClBlastLinearStep` | Float linear multiply on a `ClBlastDeviceBlas` session. Bias off. Weights stay resident. `SubmitCount` is the GEMM submits. |
 | `ClBlastDeviceBlas.FillCache()` | Opt-in. Not called by `UseClBlast`. There is no cache directory. |
 
 **Threading knobs** (OpenBLAS only; the count is process-wide):
@@ -128,7 +127,7 @@ using OpenBlasHostBlas? configured = NivaraBlas.UseOpenBlas(o =>
 
 - **Host registration.** While an OpenBLAS scope is current, dense float/double GEMM (`aRows > 1`) and single-row GEMV (`bTransposed && aRows == 1`) inside `MultiplyCore` use it. Half, BFloat16, null-masked multiply, and integer types stay on the managed path.
 - **SpaceOps Gram (#1906).** When a GEMM provider is registered, `KnnOutlierScores`, `MembershipByKnnDistance`, and `PopulationShiftRbfMmd` compute a double Gram matrix (`G = X * X^T`). The scalar `TensorPrimitives.Dot` path is unchanged when no provider is registered. `KnnOutlierScores` keeps the `n <= 4096` matrix threshold. Accumulation order differs, so results may differ within the bound the parity tests state.
-- **Device session.** Steady-state `Gemm` and `Gemv` take device buffers only. `CopyToDevice` and `CopyToHost` are the only host transfers. `CopyToHost` waits for the read. `Queue.Finish` is the explicit fence.
+- **Device session.** Steady-state `Gemm` and `Gemv` take device buffers only. `CopyToDevice` and `CopyToHost` are the only host transfers. `CopyToHost` waits for the read. `Queue.Finish` is the explicit fence. `ClBlastLinearStep` is the linear-layer composition of those calls: the weight buffer stays on the device, and `SubmitCount` is how many GEMMs that step submitted. It does not increment `BlasDispatch`.
 
 ## Why OpenBLAS (and why MKL is not shipped)
 
@@ -202,7 +201,9 @@ The comparison command is `dotnet run -c Release --project tests/Nivara.GpuProbe
 
 ## Where to look
 
+- `src/Nivara/BlasDispatch.cs` — host-span dispatch record. Not a device counter.
 - `src/Nivara.Extensions/Blas/NivaraBlas.cs` — `UseOpenBlas`, `UseClBlast`, `UseManaged`.
+- `src/Nivara.Extensions/Blas/ClBlastLinearStep.cs` — resident float linear step.
 - `src/Nivara.Extensions/Blas/OpenBlasHostBlas.cs` — host-span `Gemm` / `Gemv`.
 - `src/Nivara.Extensions/Blas/OpenBlasGemmProvider.cs`, `OpenBlasGemvProvider.cs` — internal providers. Argument order is not the public order.
 - `src/Nivara.Extensions/Blas/OpenBlasInterop.cs` — OpenBLAS P/Invoke and DLL resolution.
