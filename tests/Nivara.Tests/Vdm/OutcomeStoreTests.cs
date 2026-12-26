@@ -461,6 +461,22 @@ public class OutcomeStoreTests
     }
 
     [Test]
+    public void IsFinite_AndIsZeroVector_PreserveEmptyAndNumericPredicates()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(OutcomeStore.IsFinite([]), Is.True);
+            Assert.That(OutcomeStore.IsZeroVector([]), Is.True);
+            Assert.That(OutcomeStore.IsFinite([float.NaN]), Is.False);
+            Assert.That(OutcomeStore.IsFinite([float.PositiveInfinity]), Is.False);
+            Assert.That(OutcomeStore.IsFinite([float.NegativeInfinity]), Is.False);
+            Assert.That(OutcomeStore.IsFinite([1f, -0f]), Is.True);
+            Assert.That(OutcomeStore.IsZeroVector([0f, -0f]), Is.True);
+            Assert.That(OutcomeStore.IsZeroVector([1f, 0f]), Is.False);
+        });
+    }
+
+    [Test]
     public void UpsertAsync_RejectsInvalidRecord()
     {
         var store = CreateStoreAsync(dimensions: 2, representation: "text").GetAwaiter().GetResult();

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.VectorData;
 using Nivara;
+using System.Numerics.Tensors;
 
 namespace Nivara.AI;
 
@@ -500,25 +501,13 @@ public sealed class OutcomeStore
     bool IsZeroVectorAllowed()
         => string.Equals(profile.Representation, "features", StringComparison.OrdinalIgnoreCase);
 
-    static bool IsFinite(ReadOnlySpan<float> values)
-    {
-        for (int i = 0; i < values.Length; i++)
-        {
-            if (!float.IsFinite(values[i]))
-                return false;
-        }
-        return true;
-    }
+    // IsFiniteAll / IsZeroAll return false for an empty span. These helpers keep the
+    // previous vacuous-true result; callers that have a length check never pass empty.
+    internal static bool IsFinite(ReadOnlySpan<float> values)
+        => values.Length == 0 || TensorPrimitives.IsFiniteAll(values);
 
-    static bool IsZeroVector(ReadOnlySpan<float> values)
-    {
-        for (int i = 0; i < values.Length; i++)
-        {
-            if (values[i] != 0f)
-                return false;
-        }
-        return true;
-    }
+    internal static bool IsZeroVector(ReadOnlySpan<float> values)
+        => values.Length == 0 || TensorPrimitives.IsZeroAll(values);
 
     static void ValidateOptions(IReadOnlyList<string> options)
     {
