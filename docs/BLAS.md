@@ -1,6 +1,36 @@
 # BLAS (opt-in)
 
-Two seams, chosen by the caller. Nothing is registered by default. For the acceleration overview, see [ACCELERATION.md](ACCELERATION.md). Probe measurements stay in [../tests/Nivara.SimdProbe/BLAS.md](../tests/Nivara.SimdProbe/BLAS.md).
+Two seams, chosen by the caller. Nothing is registered by default. For the acceleration overview, see [ACCELERATION.md](ACCELERATION.md). The cross-backend comparison is below. The historical CPU-only A/B stays in [../tests/Nivara.SimdProbe/BLAS.md](../tests/Nivara.SimdProbe/BLAS.md). The harness and earlier captures stay in [../tests/Nivara.GpuProbe/CLBLAST.md](../tests/Nivara.GpuProbe/CLBLAST.md).
+
+## Measured comparison
+
+One Release process, 2026-12-26. Windows 10.0.26300, .NET 11.0.1, x64. Device `Intel(R) Graphics`. OpenBLAS 0.3.34 `DYNAMIC_ARCH NO_AFFINITY Haswell MAX_THREADS=64`, loaded from `lib/libopenblas.dll`. CLBlast loaded from `lib/clblast.dll` (repo convention: 1.7.0). 16 logical processors. AC offline, battery 59% (`batteryFlag=0`). `Stopwatch` high-resolution, frequency 10,000,000. 20 interleaved rounds after one excluded cold call per leg. Steady median, microseconds. Every check passed `maxAbs <= 1e-3`. Largest max-abs was hidden-4096 GEMV (`9.18e-6`).
+
+OpenBLAS in this table is the recommended CPU config: `threadCount = 16`, `openBlasThreads = 1`. The 1-thread column is in the probe record, not here. Resident is `Gemm`/`Gemv` plus `Queue.Finish` after a one-time upload that is not in the sample. Round-trip is upload, that call, `Finish`, and download. Managed is `GradKernels.MatMulTransposedB` after `UseManaged`. `FillCache` was not called.
+
+| Shape | Managed | OpenBLAS hybrid | CLBlast resident | CLBlast round-trip |
+|---|---:|---:|---:|---:|
+| square-256 | 13450.0 | 843.5 | 989.0 | 723.7 |
+| square-512 | 5582.7 | 3103.3 | 2027.1 | 2839.2 |
+| tall-1024x64 | 4248.0 | 1630.5 | 2059.4 | 3008.7 |
+| batched-8x768 | 1747.9 | 1487.7 | 281.6 | 844.4 |
+| hidden-768 | 154.9 | 73.9 | 148.0 | 613.2 |
+| hidden-4096 | 4987.6 | 4354.2 | 2281.4 | 12635.5 |
+| vocab-30522x768 | 8040.8 | 7254.4 | 5270.3 | 18023.3 |
+
+Ratios against hybrid OpenBLAS. Below 1 means that CLBlast column was faster in this run. This is one battery observation, not a ranking.
+
+| Shape | Resident / hybrid | Round-trip / hybrid |
+|---|---:|---:|
+| square-256 | 1.17 | 0.86 |
+| square-512 | 0.65 | 0.91 |
+| tall-1024x64 | 1.26 | 1.85 |
+| batched-8x768 | 0.19 | 0.57 |
+| hidden-768 | 2.00 | 8.29 |
+| hidden-4096 | 0.52 | 2.90 |
+| vocab-30522x768 | 0.73 | 2.48 |
+
+Resident beat both hybrid OpenBLAS and managed on square-512, batched-8x768, hidden-4096, and vocab-30522x768. It did not beat hybrid on square-256, tall-1024x64, or hidden-768. Round-trip beat hybrid on square-256, square-512, and batched-8x768, and lost on the other four. A caller who uploads every call does not get the resident column. No speed claim follows beyond this table.
 
 ## Which call do I make?
 
@@ -168,7 +198,7 @@ using (gpu)
 }
 ```
 
-The standalone probe remains `dotnet run -c Release --project tests/Nivara.GpuProbe -- clblast`. `clblast-cold` is a separate process-first cold run. The 2026-12-25 product comparison does not show a resident-buffer benefit over both host-span and managed. Round-trip is a separate line. Transposed-B GEMM with `m=1` does not beat one-thread OpenBLAS on the probe GEMV shapes, and it is not a `Gemv` replacement. The older ratios exclude upload and are not that comparison.
+The comparison command is `dotnet run -c Release --project tests/Nivara.GpuProbe -- clblast-compare --rounds 20`. `clblast` and `clblast-cold` remain the historical assessment and the process-first cold run. They are not this table.
 
 ## Where to look
 
@@ -183,7 +213,7 @@ The standalone probe remains `dotnet run -c Release --project tests/Nivara.GpuPr
 ## Related docs
 
 - [ACCELERATION.md](ACCELERATION.md) — acceleration overview.
-- [../tests/Nivara.SimdProbe/BLAS.md](../tests/Nivara.SimdProbe/BLAS.md) — probe and measurements.
-- [../tests/Nivara.GpuProbe/README.md](../tests/Nivara.GpuProbe/README.md) — GPU probe modes, including the standalone CLBlast assessment.
-- [research/CLBLAST.md](research/CLBLAST.md) — CLBlast probe findings and memory-model mismatch.
+- [../tests/Nivara.SimdProbe/BLAS.md](../tests/Nivara.SimdProbe/BLAS.md) — historical CPU OpenBLAS A/B. Not a column in the comparison above.
+- [../tests/Nivara.GpuProbe/CLBLAST.md](../tests/Nivara.GpuProbe/CLBLAST.md) — `clblast-compare` harness, the 1-thread column, and earlier captures.
+- [../tests/Nivara.GpuProbe/README.md](../tests/Nivara.GpuProbe/README.md) — GPU probe modes.
 - [adr/013-device-buffer-blas-seam.md](adr/013-device-buffer-blas-seam.md) — accepted design for a separate CLBlast/device-buffer GEMM/GEMV seam.

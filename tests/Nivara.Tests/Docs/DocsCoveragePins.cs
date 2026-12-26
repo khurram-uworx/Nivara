@@ -27,8 +27,9 @@ internal static class DocsCoveragePins
     /// 59 + 2 (docs/research/BATCHING.md and docs/research/TENSORS.md added in 1d194eb8 without a pin update).
     /// 61 + 1 (docs/adr/013-device-buffer-blas-seam.md, #2020).
     /// 62 - 1 (docs/research/TENSORS.md retired; standing rules moved to .agents/skills/tensor-primitives-review).
+    /// 61 - 1 (docs/research/CLBLAST.md retired; the probe record moved to tests/Nivara.GpuProbe/CLBLAST.md, which is outside this scan).
     /// </summary>
-    internal const int ExpectedDocumentCount = 61;
+    internal const int ExpectedDocumentCount = 60;
 
     /// <summary>
     /// Source citations discovered across the narrowed markdown scope, in both forms: the
@@ -48,7 +49,8 @@ internal static class DocsCoveragePins
     /// 827 + 2 (AGENTS.md ADR-013 index path and the docs/BLAS.md reference inside ADR-013, #2020).
     /// 829 + 1 (RELEASING.md Step 10 backticks CHANGELOG.md, d0b6d925).
     /// 830 + 1 (samples/NivaraIncident/README.md links docs/BLAS.md once; the SimdProbe path is not a docs reference).
+    /// 831 + 1 (docs/ACCELERATION.md next-steps line links BLAS.md). docs/BLAS.md's old research/CLBLAST.md link was a relative path the scanner does not count. The GpuProbe README swapped the counted docs/research/CLBLAST.md backtick for a counted sibling CLBLAST.md link.
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 831;
+    internal const int ExpectedDocumentReferenceCount = 832;
 }
 

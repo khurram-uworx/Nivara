@@ -6,6 +6,8 @@
 
 This document captures the probe that justified the OpenBLAS opt-in seam: where to run it, what it measures, and the 2026-11-10 measured record. It is intentionally probe-focused (like `tests/Nivara.GpuProbe/SILK.md` is for the Silk spike).
 
+The table below is the historical CPU A/B (hybrid threads, this harness). It is not a column in the cross-backend comparison. That comparison is the same-host `clblast-compare` table in [docs/BLAS.md](../../docs/BLAS.md). The harness is [../Nivara.GpuProbe/CLBLAST.md](../Nivara.GpuProbe/CLBLAST.md).
+
 ## 1. What the probes do
 
 There are two probe surfaces (different harnesses, same binding/provider family):
