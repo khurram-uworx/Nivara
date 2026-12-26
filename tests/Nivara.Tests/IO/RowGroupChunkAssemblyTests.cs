@@ -168,6 +168,63 @@ public sealed class RowGroupChunkAssemblyTests
     }
 
     [Test]
+    public void WriteParquet_ChunkedColumn_RoundTripsValuesAndDoesNotMaterialise()
+    {
+        var path = Path.Combine(tempDirectory, "chunked-write.parquet");
+        var expected = ExpectedRows(LargeGroupRows, 2);
+        var id = (NivaraColumn<int>)ColumnFilterHelper.ConcatenatePreservingChunks(
+        [
+            NivaraColumn.CreateFromNullable(expected.Ids[..LargeGroupRows]),
+            NivaraColumn.CreateFromNullable(expected.Ids[LargeGroupRows..]),
+        ]);
+        var name = (NivaraColumn<string>)ColumnFilterHelper.ConcatenatePreservingChunks(
+        [
+            NivaraColumn.Create(expected.Names[..LargeGroupRows]!),
+            NivaraColumn.Create(expected.Names[LargeGroupRows..]!),
+        ]);
+
+        using var frame = NivaraFrame.Create(("Id", id), ("Name", name));
+        NivaraParquetWriter.WriteParquet(
+            frame,
+            path,
+            ParquetWriteOptions.Default.With(compression: ParquetCompression.None));
+
+        Assert.That(((ChunkedColumn<int>)id.Storage).IsMaterialized, Is.False);
+        Assert.That(((ChunkedColumn<string>)name.Storage).IsMaterialized, Is.False);
+
+        using var loaded = NivaraParquetReader.ReadParquet(path);
+        AssertMatches(loaded.GetColumn("Id"), expected.Ids);
+        AssertMatches(loaded.GetColumn("Name"), expected.Names);
+    }
+
+    [Test]
+    public void WriteParquet_ChunkedHalf_RoundTripsWithoutMaterialising()
+    {
+        var path = Path.Combine(tempDirectory, "chunked-half.parquet");
+        var masked = new ColumnStorage<Half>(
+            new ReadOnlyMemory<Half>([(Half)1.5f, (Half)0]),
+            new ReadOnlyMemory<bool>([false, true]));
+        var second = new ColumnStorage<Half>([(Half)2.5f, (Half)3.5f]);
+        var column = new NivaraColumn<Half>(new ChunkedColumn<Half>([masked, second]));
+
+        using var frame = NivaraFrame.Create(("HalfColumn", column));
+        NivaraParquetWriter.WriteParquet(
+            frame,
+            path,
+            ParquetWriteOptions.Default.With(compression: ParquetCompression.None));
+
+        Assert.That(((ChunkedColumn<Half>)column.Storage).IsMaterialized, Is.False);
+
+        using var loaded = NivaraParquetReader.ReadParquet(path);
+        var result = loaded.GetColumn<Half>("HalfColumn");
+        Assert.That(result[0], Is.EqualTo((Half)1.5f));
+        Assert.That(result.IsNull(1), Is.True);
+        Assert.That(result.GetValue(1), Is.Null);
+        Assert.That(result[2], Is.EqualTo((Half)2.5f));
+        Assert.That(result[3], Is.EqualTo((Half)3.5f));
+    }
+
+    [Test]
     public void ReadParquet_TwoSmallRowGroups_PreservesValuesAndNulls()
     {
         var path = Path.Combine(tempDirectory, "small.parquet");

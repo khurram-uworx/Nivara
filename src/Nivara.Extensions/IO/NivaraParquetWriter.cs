@@ -1,4 +1,5 @@
 using Nivara.Helpers;
+using Nivara.Storage;
 using Parquet.Schema;
 
 namespace Nivara.IO;
@@ -560,131 +561,126 @@ public static class NivaraParquetWriter
         where TTarget : struct
     {
         var column = frame.GetColumn<TSource>(columnName);
+        if (!column.HasNulls)
+            return CopyConverted(column, convert);
 
-        if (column.HasNulls)
+        var values = new TTarget?[column.Length];
+        var offset = 0;
+        ForEachStorage(column, storage =>
         {
-            var nullableValues = new TTarget?[column.Length];
-            for (int i = 0; i < column.Length; i++)
-                nullableValues[i] = column.IsNull(i) ? null : convert(column[i]);
-
-            return nullableValues;
-        }
-        else
-        {
-            var values = new TTarget[column.Length];
-            for (int i = 0; i < column.Length; i++)
-                values[i] = convert(column[i]);
-
-            return values;
-        }
+            var data = storage.Data.Span;
+            var mask = storage.NullMask;
+            for (int i = 0; i < data.Length; i++)
+                values[offset + i] = mask.Length > 0 && mask[i] ? null : convert(data[i]);
+            offset += data.Length;
+        });
+        return values;
     }
 
     /// <summary>
-    /// Extracts typed column data from a NivaraFrame as a non-nullable or nullable array for Parquet writing with buffer reuse.
+    /// Extracts typed column data from a NivaraFrame as an array for Parquet writing.
+    /// Copies each chunk span. Does not materialise a chunked column.
     /// </summary>
     private static Array ExtractColumnDataArrayTyped<T>(NivaraFrame frame, string columnName, bool hasNulls) where T : struct
     {
         var column = frame.GetColumn<T>(columnName);
+        if (!hasNulls)
+            return CopyValues(column);
 
-        if (hasNulls)
+        var values = new T?[column.Length];
+        var offset = 0;
+        ForEachStorage(column, storage =>
         {
-            // Create nullable array when column has nulls
-            var nullableValues = new T?[column.Length];
-
-            // Use buffer pool for large columns to reduce memory pressure
-            if (column.Length > 1024)
+            var data = storage.Data.Span;
+            var mask = storage.NullMask;
+            if (mask.Length == 0)
             {
-                var buffer = BufferPool.RentIntBuffer(column.Length);
-                try
-                {
-                    for (int i = 0; i < column.Length; i++)
-                    {
-                        nullableValues[i] = column.IsNull(i) ? null : column[i];
-                    }
-                }
-                finally
-                {
-                    BufferPool.ReturnIntBuffer(buffer);
-                }
+                for (int i = 0; i < data.Length; i++)
+                    values[offset + i] = data[i];
             }
             else
             {
-                for (int i = 0; i < column.Length; i++)
-                {
-                    nullableValues[i] = column.IsNull(i) ? null : column[i];
-                }
+                for (int i = 0; i < data.Length; i++)
+                    values[offset + i] = mask[i] ? null : data[i];
             }
 
-            return nullableValues;
-        }
-        else
-        {
-            // Create non-nullable array when column has no nulls
-            var values = new T[column.Length];
-
-            // Use buffer pool for large columns to reduce memory pressure
-            if (column.Length > 1024)
-            {
-                var buffer = BufferPool.RentIntBuffer(column.Length);
-                try
-                {
-                    for (int i = 0; i < column.Length; i++)
-                    {
-                        values[i] = column[i];
-                    }
-                }
-                finally
-                {
-                    BufferPool.ReturnIntBuffer(buffer);
-                }
-            }
-            else
-            {
-                for (int i = 0; i < column.Length; i++)
-                {
-                    values[i] = column[i];
-                }
-            }
-
-            return values;
-        }
+            offset += data.Length;
+        });
+        return values;
     }
 
     /// <summary>
-    /// Extracts string column data from a NivaraFrame as a string array with memory optimization.
+    /// Extracts string column data from a NivaraFrame as a string array.
+    /// A null stays null, not empty string. Does not materialise a chunked column.
     /// </summary>
     private static Array ExtractStringColumnDataArray(NivaraFrame frame, string columnName)
     {
         var column = frame.GetColumn<string>(columnName);
-        var stringArray = new string[column.Length];
-
-        // Use buffer pool for large string columns
-        if (column.Length > 1024)
+        var values = new string[column.Length];
+        var offset = 0;
+        ForEachStorage(column, storage =>
         {
-            var buffer = BufferPool.RentByteBuffer(column.Length * 32); // Estimate for string processing
-            try
+            var data = storage.Data.Span;
+            var mask = storage.NullMask;
+            if (mask.Length == 0)
+                data.CopyTo(values.AsSpan(offset, data.Length));
+            else
             {
-                for (int i = 0; i < column.Length; i++)
-                {
-                    // For strings, null is a valid value that Parquet.Net can handle
-                    stringArray[i] = column.IsNull(i) ? null! : column[i];
-                }
+                for (int i = 0; i < data.Length; i++)
+                    values[offset + i] = mask[i] ? null! : data[i];
             }
-            finally
-            {
-                BufferPool.ReturnByteBuffer(buffer);
-            }
-        }
-        else
+
+            offset += data.Length;
+        });
+        return values;
+    }
+
+    static T[] CopyValues<T>(NivaraColumn<T> column)
+    {
+        var values = new T[column.Length];
+        var offset = 0;
+        ForEachStorage(column, storage =>
         {
-            for (int i = 0; i < column.Length; i++)
-            {
-                // For strings, null is a valid value that Parquet.Net can handle
-                stringArray[i] = column.IsNull(i) ? null! : column[i];
-            }
+            var data = storage.Data.Span;
+            data.CopyTo(values.AsSpan(offset, data.Length));
+            offset += data.Length;
+        });
+        return values;
+    }
+
+    static TTarget[] CopyConverted<TSource, TTarget>(NivaraColumn<TSource> column, Func<TSource, TTarget> convert)
+        where TSource : struct
+        where TTarget : struct
+    {
+        var values = new TTarget[column.Length];
+        var offset = 0;
+        ForEachStorage(column, storage =>
+        {
+            var data = storage.Data.Span;
+            for (int i = 0; i < data.Length; i++)
+                values[offset + i] = convert(data[i]);
+            offset += data.Length;
+        });
+        return values;
+    }
+
+    static void ForEachStorage<T>(NivaraColumn<T> column, Action<ColumnStorage<T>> visit)
+    {
+        if (column.Storage is ChunkedColumn<T> chunked)
+        {
+            foreach (var chunk in chunked.ChunkStorages)
+                visit(chunk);
+            return;
         }
 
-        return stringArray;
+        if (column.Storage is ColumnStorage<T> flat)
+        {
+            visit(flat);
+            return;
+        }
+
+        throw new InvalidOperationException(
+            $"Cannot extract column storage of runtime type {column.Storage.GetType().Name}.");
     }
 
     /// <summary>
