@@ -30,6 +30,9 @@ dotnet run --project samples/NivaraVdm -c Release --no-launch-profile -- --no-se
 # Prints fitted T, baseline vs fitted NLL, threshold, ECE/Brier/answered accuracy, Calibrated, Abstained, and the choice or refusal.
 dotnet run --project samples/NivaraVdm -c Release -- --no-serve --embedder hash
 
+# Same demo with Silk/OpenCL heads (and Silk SpaceOps). Fails if OpenCL is missing. Not a speed claim.
+dotnet run --project samples/NivaraVdm -c Release -- --no-serve --embedder hash --silk
+
 # Benchmark (in-process, median/mean/min/max). Not the calibrated demo workload.
 dotnet run --project samples/NivaraVdm -c Release -- --benchmark --embedder hash --warmup 3 --iters 10
 dotnet run --project samples/NivaraVdm -c Release -- --benchmark --embedder minilm --warmup 3 --iters 10
@@ -56,6 +59,7 @@ Options:
 - `--space-ops-tools`: register the `SpaceOps` MEAI `AIFunction` tools, print their names/descriptions, invoke `spaceNearestReference` with JSON-shaped arguments over the seed embeddings, and exit. No head/training.
 - `--warmup N` / `--iters N`: benchmark pass counts (defaults: 3 warmup, 10 timed).
 - `--model-dir <path>`: override model directory for `minilm`/`embeddinggemma2`.
+- `--silk`: run SpaceOps and both VDM heads on Silk/OpenCL. Construction fails if OpenCL is unavailable; there is no CPU fallback. Without this flag the heads stay on CPU even when `--embedder minilm` or `embeddinggemma2` already runs the reader on Silk. F32 only. This is a showcase, not a throughput recommendation: a few output classes do not hide kernel launch cost.
 
 Example request (while server is running, PowerShell) — SystemOne/Ollama wire protocol:
 
@@ -215,11 +219,12 @@ python vdm_compare.py benchmark --warmup 3 --iters 10
 
 - Validates the MEAI -> MEVD -> NivaraFrame/AutoDiff -> decision-endpoint composition without custom glue frameworks.
 - Validates a real local semantic embedder path (EmbeddingGemma-2 via Silk hybrid, or MiniLM) alongside an explicit no-weights hash demo.
-- Natural next growth (follow-ups, not faked here): EmbeddingGemma-2 perf re-measure on the same protocol after CPU-glue decision (#1736, human-run) and versioned release-evidence promotion at release cut, SILK-accelerated head/training path (best-effort per SILK-PARITY), richer Venn families (residual/none-logit head, numeric ridge, compiled outcome head), and MEVD pre-filtered per-option search.
+- Natural next growth (follow-ups, not faked here): EmbeddingGemma-2 perf re-measure on the same protocol after CPU-glue decision (#1736, human-run) and versioned release-evidence promotion at release cut, richer Venn families (residual/none-logit head, numeric ridge, compiled outcome head), and MEVD pre-filtered per-option search. Silk heads are already the `--silk` showcase (`SilkVdmLinearChoiceHead`, `SilkVdmCosineAbstentionChoiceHead`); they are not a measured speedup.
 
 ## Limitations
 
 - Embedder selection is required (`--embedder minilm|embeddinggemma2|hash`). `hash` is deterministic/no-weights and not semantic; use MiniLM or EmbeddingGemma-2 for semantic quality.
+- Heads are CPU unless `--silk` is set. Reader Silk and head Silk are separate knobs. `--silk` is F32, fails loudly without OpenCL, and does not claim to be faster than the CPU head.
 - EmbeddingGemma-2 and MiniLM require local model weights (`--model-dir` or the default `samples/data/<model>` location); missing weights fail loudly (no silent fallback).
 - EmbeddingGemma-2 Silk path is hybrid/correctness-first (pooled 768-dim vector). CPU-glue decision (#1736): embedding lookup + embed scale and final L2 normalization intentionally CPU-side; RoPE cos/sin tables CPU-built once at init and cached on device. Real-checkpoint CPU↔Silk parity/perf is recorded in `release/vCurrent/silk-parity-evidences/embeddinggemma2-inference.md` (#1703, device-specific, staged; promote to versioned `release/vX.Y.Z/` at release cut). No automated CLI end-to-end parity smoke (manual-only; requires local checkpoint + OpenCL device).
 - The `/v1/systemone` endpoint uses the SystemOne/Ollama wire protocol (request: `model/state/questions` object; response: `model/answers` object) and maps to MEAI abstractions internally (`DecisionRequest` -> `VdmDecisionClient` -> `DecisionResponse` -> `VdmSystemOneWire.Map` -> wire). Supports `choice`, `noul`/`binary`, and `score` question mappings; refusal/abstention is returned as a wire answer with `error` (SystemOne-compatible). Refusals also emit additive `source`, `abstentionReason`, `confidence`, `calibrated`, `noneProbability`, `abstained`, and `threshold` (`null` when the head decision did not carry one). Answered choice/noul/score objects keep their existing fields and add `source`, `calibrated`, `abstained`, and `noneProbability`.
