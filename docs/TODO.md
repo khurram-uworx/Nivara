@@ -64,6 +64,15 @@ Then `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore`.
 - No public API change. No `PublicAPI` edit. No change to `ConcatenatePreservingChunks`, `ReadChunk`, or Arrow import.
 - Reader-facing behavior note only. Pins stay put if the note avoids citation and document-reference forms.
 
+## Grounding (G1)
+
+Cleared. No new decision.
+
+- `ReadOnlySpan<T>.CopyTo` copies the whole source and throws `ArgumentException` if the destination is shorter (Microsoft Learn, .NET 11). Destinations are sized to `column.Length`. Each chunk span is copied into a slice of that length.
+- `ChunkedColumn<T>.AsSpan()` calls `EnsureMaterialized`. Extract must use `ChunkStorages` and `Data.Span`, not `AsSpan()`.
+- `ExtractColumnDataArray` is called only from `ConvertNivaraFrameToParquet`, which both `WriteParquetAsync` and `WriteParquetBatchAsync` reach. No other caller.
+- Mask polarity is already in source: `IsNull` returns `nullMask[index]`, and an empty mask means no nulls.
+
 ## Reminder
 
 Create a GitHub issue immediately if a new out-of-scope concern appears, and record it above.
