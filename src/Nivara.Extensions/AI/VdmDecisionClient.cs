@@ -10,8 +10,10 @@ namespace Nivara.AI;
 /// (such as a trained <see cref="VdmLinearChoiceHead"/> or a question-aware cosine head) over frozen embeddings.
 /// A head takes precedence when it returns a decision; a non-null abstention is final and produces a refusal
 /// without falling back to nearest-outcome evidence. A head returning <c>null</c> (not applicable), or no head,
-/// falls back to nearest-outcome evidence. The client reports probabilities as observed by the engine and returns
-/// <see cref="UnansweredDecisionAnswer"/> (Reason=Refusal) when the engine cannot decide a question.
+/// falls back to nearest-outcome evidence. <see cref="VdmCompositeChoiceHead"/> can order several heads before
+/// that result is returned. <see cref="VdmNearestOutcomeChoiceHead"/> can place outcome evidence in that order;
+/// a successful evidence step reports <c>nearest_outcome</c>. The client reports probabilities as observed by the
+/// engine and returns <see cref="UnansweredDecisionAnswer"/> (Reason=Refusal) when the engine cannot decide a question.
 /// </summary>
 public sealed class VdmDecisionClient : IDecisionClient
 {
@@ -42,8 +44,8 @@ public sealed class VdmDecisionClient : IDecisionClient
     /// </summary>
     /// <param name="store">The outcome store used for embedding and nearest-outcome decisions.</param>
     /// <param name="head">
-    /// Choice head or scorer. When it returns a decision it is used (including abstention, which is final);
-    /// when it returns <c>null</c> or is not supplied, the client falls back to nearest-outcome evidence.
+    /// Choice head or scorer, including a <see cref="VdmCompositeChoiceHead"/>. When it returns a decision it is used
+    /// (including abstention, which is final); when it returns <c>null</c>, the client falls back to nearest-outcome evidence.
     /// </param>
     /// <param name="defaultModelId">Optional model id reported in responses.</param>
     public VdmDecisionClient(OutcomeStore store, IVdmChoiceHead head, string? defaultModelId = null)
@@ -236,7 +238,7 @@ public sealed class VdmDecisionClient : IDecisionClient
                 if (headDecision.Abstained || VdmDecisionMapping.IsNone(headDecision.Choice))
                 {
                     return DistributionResult.Refused(
-                        "head",
+                        HeadSource(headDecision),
                         VdmDecisionMapping.ClassifyHeadAbstention(headDecision),
                         calibrated: headDecision.Calibrated,
                         noneProbability: headDecision.NoneProbability,
@@ -259,7 +261,7 @@ public sealed class VdmDecisionClient : IDecisionClient
                     NoneProbability: headDecision.NoneProbability,
                     Abstained: false,
                     Confidence: max < 0 ? 0d : max,
-                    Source: "head"));
+                    Source: HeadSource(headDecision)));
             }
         }
 
@@ -275,6 +277,11 @@ public sealed class VdmDecisionClient : IDecisionClient
             Confidence: mapped.Confidence,
             Source: "nearest_outcome"));
     }
+
+    static string HeadSource(VdmChoiceDecision decision)
+        => string.Equals(decision.ReportedSource, "nearest_outcome", StringComparison.Ordinal)
+            ? "nearest_outcome"
+            : "head";
 
     static DecisionAnswer Refused(DecisionQuestion question, VdmDecisionMetadata metadata)
     {

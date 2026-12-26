@@ -196,6 +196,109 @@ public class VdmCompositeChoiceHeadTests
         Assert.That(head.Calls, Is.EqualTo(0));
     }
 
+    [Test]
+    public async Task GetDecisionAsync_EvidenceFirst_MatchesNearestOutcomeAndSkipsLaterHead()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateSeededStoreAsync(embedder);
+        var later = new CountingHead(_ => Success("account"));
+        using var baseline = new VdmDecisionClient(store);
+        using var composed = new VdmDecisionClient(store, new VdmCompositeChoiceHead([
+            new VdmChoiceHeadStep(new VdmNearestOutcomeChoiceHead(store)),
+            new VdmChoiceHeadStep(later)]));
+        var request = ChoiceRequest();
+
+        var expected = (ChoiceDecisionAnswer)(await baseline.GetDecisionAsync(request)).Answers[0];
+        var actual = (ChoiceDecisionAnswer)(await composed.GetDecisionAsync(request)).Answers[0];
+
+        Assert.That(later.Calls, Is.EqualTo(0));
+        Assert.That(actual.SelectedCandidateId, Is.EqualTo(expected.SelectedCandidateId));
+        Assert.That(actual.Probabilities.Select(p => p.Id), Is.EqualTo(expected.Probabilities.Select(p => p.Id)));
+        Assert.That(actual.Probabilities.Select(p => p.Value), Is.EqualTo(expected.Probabilities.Select(p => p.Value)));
+        Assert.That(VdmDecisionMetadata.TryGet(actual, out var metadata), Is.True);
+        Assert.That(metadata!.Source, Is.EqualTo("nearest_outcome"));
+        Assert.That(metadata.Calibrated, Is.False);
+        Assert.That(metadata.NoneProbability, Is.EqualTo(0d));
+        Assert.That(metadata.Abstained, Is.False);
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_EvidenceFirstMinimize_MatchesNoHeadClient()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateSeededStoreAsync(embedder);
+        using var baseline = new VdmDecisionClient(store);
+        using var composed = new VdmDecisionClient(store, new VdmNearestOutcomeChoiceHead(store));
+        var request = ChoiceRequest();
+        var options = new VdmDecisionOptions { Goal = "minimize" };
+
+        var expected = (ChoiceDecisionAnswer)(await baseline.GetDecisionAsync(request, options)).Answers[0];
+        var actual = (ChoiceDecisionAnswer)(await composed.GetDecisionAsync(request, options)).Answers[0];
+
+        Assert.That(actual.SelectedCandidateId, Is.EqualTo(expected.SelectedCandidateId));
+        Assert.That(actual.Probabilities.Select(p => p.Value), Is.EqualTo(expected.Probabilities.Select(p => p.Value)));
+        Assert.That(VdmDecisionMetadata.TryGet(actual, out var metadata), Is.True);
+        Assert.That(metadata!.Source, Is.EqualTo("nearest_outcome"));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_InsufficientEvidence_FallsThroughToLaterHead()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateSeededStoreAsync(embedder);
+        var later = new CountingHead(_ => Success("account", calibrated: true));
+        using var client = new VdmDecisionClient(store, new VdmCompositeChoiceHead([
+            new VdmChoiceHeadStep(new VdmNearestOutcomeChoiceHead(store)),
+            new VdmChoiceHeadStep(later)]));
+
+        var response = await client.GetDecisionAsync(ChoiceRequest(), new VdmDecisionOptions { MinSupport = 2 });
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+
+        Assert.That(later.Calls, Is.EqualTo(1));
+        Assert.That(answer.SelectedCandidateId, Is.EqualTo("account"));
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.Source, Is.EqualTo("head"));
+        Assert.That(metadata.Calibrated, Is.True);
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_NearestHeadAloneWithoutEvidence_RefusesAsNearestOutcome()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateEmptyStoreAsync(embedder);
+        using var client = new VdmDecisionClient(store, new VdmNearestOutcomeChoiceHead(store));
+
+        var response = await client.GetDecisionAsync(ChoiceRequest());
+        var answer = (UnansweredDecisionAnswer)response.Answers[0];
+
+        Assert.That(answer.Reason, Is.EqualTo(DecisionUnansweredReason.Refusal));
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.Source, Is.EqualTo("nearest_outcome"));
+        Assert.That(metadata.Confidence, Is.EqualTo(0d));
+        Assert.That(metadata.AbstentionReason, Is.EqualTo(VdmDecisionMetadata.AbstentionReasonMissingEvidence));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_NearestHeadAloneBelowSupport_RefusesInsufficientEvidence()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateSeededStoreAsync(embedder);
+        using var client = new VdmDecisionClient(store, new VdmNearestOutcomeChoiceHead(store));
+
+        var response = await client.GetDecisionAsync(ChoiceRequest(), new VdmDecisionOptions { MinSupport = 2 });
+        var answer = (UnansweredDecisionAnswer)response.Answers[0];
+
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.Source, Is.EqualTo("nearest_outcome"));
+        Assert.That(metadata.AbstentionReason, Is.EqualTo(VdmDecisionMetadata.AbstentionReasonInsufficientEvidence));
+    }
+
+    [Test]
+    public void NearestOutcomeChoiceHead_NullStore_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => new VdmNearestOutcomeChoiceHead(null!));
+    }
+
     static VdmChoiceContext Context()
         => new(
             new float[4],
@@ -238,13 +341,18 @@ public class VdmCompositeChoiceHeadTests
             Calibrated: true,
             threshold);
 
-    static async Task<OutcomeStore> CreateSeededStoreAsync(HashEmbeddingGenerator embedder)
+    static async Task<OutcomeStore> CreateEmptyStoreAsync(HashEmbeddingGenerator embedder)
     {
         var profile = new EmbeddingProfile("nivara-hash-v1", "test", 384, "text-bag");
         var vectorStore = new InMemoryVectorStore(new() { EmbeddingGenerator = embedder });
         var collection = vectorStore.GetCollection<string, OutcomeRecord>("outcomes-" + Guid.NewGuid().ToString("N"));
         await collection.EnsureCollectionExistsAsync();
-        var store = new OutcomeStore(collection, embedder, profile);
+        return new OutcomeStore(collection, embedder, profile);
+    }
+
+    static async Task<OutcomeStore> CreateSeededStoreAsync(HashEmbeddingGenerator embedder)
+    {
+        var store = await CreateEmptyStoreAsync(embedder);
         await store.UpsertAsync(new OutcomeRecord { Key = "b1", Option = "billing", Outcome = 1.0, EvidenceId = "b1", Text = "billing refund duplicate charge", Profile = store.Profile.Tag, Vector = embedder.Embed("billing refund duplicate charge") });
         await store.UpsertAsync(new OutcomeRecord { Key = "a1", Option = "account", Outcome = 0.8, EvidenceId = "a1", Text = "account login password reset", Profile = store.Profile.Tag, Vector = embedder.Embed("account login password reset") });
         return store;

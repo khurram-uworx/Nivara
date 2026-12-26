@@ -15,6 +15,9 @@ Nivara.AI.VdmCompositeChoiceHead
 Nivara.AI.VdmCompositeChoiceHead.DecideAsync(Nivara.AI.VdmChoiceContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Nivara.AI.VdmChoiceDecision?>
 Nivara.AI.VdmCompositeChoiceHead.VdmCompositeChoiceHead(params Nivara.AI.IVdmChoiceHead![]! heads) -> void
 Nivara.AI.VdmCompositeChoiceHead.VdmCompositeChoiceHead(System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmChoiceHeadStep!>! steps) -> void
+Nivara.AI.VdmNearestOutcomeChoiceHead
+Nivara.AI.VdmNearestOutcomeChoiceHead.DecideAsync(Nivara.AI.VdmChoiceContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Nivara.AI.VdmChoiceDecision?>
+Nivara.AI.VdmNearestOutcomeChoiceHead.VdmNearestOutcomeChoiceHead(Nivara.AI.OutcomeStore! store) -> void
 override Nivara.AI.VdmChoiceHeadStep.Equals(object? obj) -> bool
 override Nivara.AI.VdmChoiceHeadStep.GetHashCode() -> int
 override Nivara.AI.VdmChoiceHeadStep.ToString() -> string!
