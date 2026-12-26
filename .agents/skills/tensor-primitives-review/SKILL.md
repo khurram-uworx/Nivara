@@ -56,7 +56,9 @@ Do not reopen a row unless the human explicitly reopens it, or a measured hot pa
 | `FusedKernel`, prefix sums, quantizers, Im2Col, Silk | Stack VM, scan, gather, or OpenCL. Not a 1D CPU span. |
 | Scalar `Math.Sqrt` / `Math.Exp` | Not a span. |
 
-`EmbeddingGemma2CpuTextEncoder` and chunked `Sum` / `Mean` / `Min` / `Max` were reopened by the human on `khurram/tensors`. A later review should read those methods before listing them again. The constraints that still hold: the encoder's L2 stays a double accumulator, masked attention is not `SoftMax`, and a chunked reduction must walk `ChunkStorages` rather than materialize.
+Chunked `Sum` / `Mean` / `Min` / `Max` walk `ChunkStorages` and call `TensorPrimitives` per chunk. They do not materialize. Null-bearing columns stay on the indexer.
+
+`EmbeddingGemma2CpuTextEncoder` uses `SumOfSquares` and `Multiply` for float RMS rows, and `Dot` for `MatMul`, `Project`, and unmasked Q·K. The double L2 accumulator, the masked stable softmax, `MeanPool`, RoPE, and GeLU stayed manual. `FusedMultiplyAdd` is not used there: it rounds differently from `+= a * b`. Silk parity against this reference is abs `1e-3` in `SilkEmbeddingGemma2ParityTests`. Do not loosen that tolerance to absorb a later swap.
 
 ## Report shape
 
