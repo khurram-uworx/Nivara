@@ -366,6 +366,37 @@ public class VdmLinearChoiceHeadTests
     }
 
     [Test]
+    public void CalibrateTemperature_LargeOptionSet_MatchesScalarGridSearch()
+    {
+        const int count = 256;
+        const int options = 32;
+        const int dimensions = 8;
+        var names = new string[options];
+        for (int i = 0; i < options; i++)
+            names[i] = "opt" + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        var random = new Random(11);
+        var examples = new LabeledExample[count];
+        for (int i = 0; i < count; i++)
+        {
+            var embedding = new float[dimensions];
+            for (int d = 0; d < dimensions; d++)
+                embedding[d] = (float)(random.NextDouble() * 2.0 - 1.0);
+            examples[i] = new LabeledExample(embedding, names[i % options]);
+        }
+
+        using var head = new VdmLinearChoiceHead(dimensions, names);
+        var fitted = head.CalibrateTemperature(examples, apply: false);
+        var reference = ScalarGridFit(head, examples);
+
+        Assert.That(count * options, Is.GreaterThanOrEqualTo(8192));
+        Assert.That(fitted.Temperature, Is.EqualTo(reference.Temperature).Within(1e-12));
+        Assert.That(fitted.NegativeLogLikelihood, Is.EqualTo(reference.NegativeLogLikelihood).Within(1e-12));
+        Assert.That(fitted.NegativeLogLikelihood, Is.LessThanOrEqualTo(fitted.BaselineNegativeLogLikelihood + 1e-12));
+        Assert.That(head.IsCalibrated, Is.False);
+    }
+
+    [Test]
     public void SelectAbstentionThreshold_MinAccuracy_ApplyFalse_DeterministicAndNoMutation()
     {
         using var embedder = new HashEmbeddingGenerator(dimensions: 32);
