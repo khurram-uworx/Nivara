@@ -1,15 +1,15 @@
-using System.Buffers;
-using System.Reflection;
-using Nivara.Helpers;
-using Nivara.Storage;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using Apache.Arrow;
 using Apache.Arrow.Ipc;
 using Apache.Arrow.Types;
 using Nivara.Diagnostics;
+using Nivara.Helpers;
 using Nivara.IO;
+using Nivara.Storage;
 using NUnit.Framework;
+using System.Buffers;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace Nivara.Tests.IO;
 

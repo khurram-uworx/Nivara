@@ -1,5 +1,5 @@
-using System.Numerics.Tensors;
 using Nivara.AI;
+using System.Numerics.Tensors;
 
 namespace Nivara.Silk;
 

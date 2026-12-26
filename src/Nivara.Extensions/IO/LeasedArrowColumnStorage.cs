@@ -1,8 +1,8 @@
+using Apache.Arrow;
+using Nivara.Storage;
 using System.Buffers;
 using System.Numerics.Tensors;
 using System.Runtime.InteropServices;
-using Apache.Arrow;
-using Nivara.Storage;
 
 namespace Nivara.IO;
 

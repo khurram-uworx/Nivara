@@ -1,11 +1,11 @@
-using System.Reflection;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using Apache.Arrow;
 using Apache.Arrow.Types;
 using Nivara.IO;
 using Nivara.Storage;
 using NUnit.Framework;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace Nivara.Tests.IO;
 

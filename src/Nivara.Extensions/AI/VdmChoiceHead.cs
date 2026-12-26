@@ -1,7 +1,7 @@
 using Nivara.AutoDiff;
 using Nivara.AutoDiff.Nn;
-using Nivara.AutoDiff.Nn.Initializers;
 using Nivara.AutoDiff.Nn.Functional;
+using Nivara.AutoDiff.Nn.Initializers;
 using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Utilities;
 

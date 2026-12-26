@@ -1,5 +1,4 @@
 using Nivara.AI;
-using Nivara.AutoDiff.Nn.Initializers;
 
 namespace Nivara.Silk;
 
