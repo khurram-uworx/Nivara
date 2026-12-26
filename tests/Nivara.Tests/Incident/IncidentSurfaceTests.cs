@@ -395,6 +395,13 @@ public class IncidentSurfaceTests
                 return Task.CompletedTask;
             },
 
+            [Key(nameof(DatasetGenerator), nameof(DatasetGenerator.RecordsPerScale))] = _ =>
+            {
+                Assert.That(DatasetGenerator.RecordsPerScale, Is.EqualTo(1_000_000L),
+                    "scale 1 is the benchmark size; Generate multiplies by this and cannot run in CI");
+                return Task.CompletedTask;
+            },
+
             // --- Ingestion ---------------------------------------------------------
             [Key(nameof(Ingestion), nameof(Ingestion.LoadParquet))] = _ =>
             {
