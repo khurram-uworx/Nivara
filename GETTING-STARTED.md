@@ -1640,7 +1640,7 @@ var arrowOptions = new ArrowConversionOptions
 var customArrowTable = frame.ToArrowTable(arrowOptions);
 ```
 
-Opt-in zero-copy: set `UseZeroCopy = true` on `ArrowConversionOptions` to alias a flat primitive values buffer instead of copying. Export rebuilds the validity bitmap for null-bearing columns. Import aliases only a null-free buffer and throws `UnsupportedTypeException` otherwise, including for a null-bearing column or a multi-chunk column without `PreserveChunkStructure`. Parquet still copies. (ADR-007 — validity packing stays at the Arrow boundary.)
+Opt-in zero-copy: set `UseZeroCopy = true` on `ArrowConversionOptions` to alias a flat primitive values buffer instead of copying. Export rebuilds the validity bitmap for null-bearing columns. Import aliases only a null-free buffer and throws `UnsupportedTypeException` otherwise, including for a null-bearing column or a multi-chunk column without `PreserveChunkStructure`. A native IPC buffer that `Retain` cannot keep alive is copied into an owned buffer and recorded as `copied`, not `alias`. Parquet still copies. (ADR-007 — validity packing stays at the Arrow boundary.)
 
 ### Parquet File I/O
 

@@ -170,7 +170,7 @@ See [GUIDELINES.md](GUIDELINES.md) for transferable engineering principles (null
 ## Known Issues & Follow-ups
 
 - **Parquet round-trip**: nullable value type null preservation may degrade — investigate (high priority).
-- **Zero-copy Arrow arrays**: opt-in through `ArrowConversionOptions.UseZeroCopy`. Export shares a flat primitive values buffer and rebuilds the validity bitmap, including for null-bearing columns. Import aliases a null-free flat primitive values buffer or throws; it does not copy when the flag is set. Parquet still copies. See `ARROW-ROADMAP` Phase D.
+- **Zero-copy Arrow arrays**: opt-in through `ArrowConversionOptions.UseZeroCopy`. Export shares a flat primitive values buffer and rebuilds the validity bitmap, including for null-bearing columns. Import aliases a null-free flat primitive values buffer or throws. A native IPC buffer that `ArrowBuffer.Retain` cannot keep alive is copied into an owned buffer and recorded as `copied`, not `alias`. Parquet still copies. See `ARROW-ROADMAP` Phase D.
 - **Tensor interop**: investigate more efficient conversion patterns for large datasets (element-wise `Series`/`Frame` ↔ `Tensor<T>` interop still copies); `AsTensorView()` covers the flat, null-free column case.
 - **NivaraSeries TopKDescending**: added in Phase 3 on `NivaraSeries<T>` (not `NivaraFrame`), returns labeled results with null-propagating scores; threshold-based optimization not yet implemented.
 - **ConvTranspose2d**: no grouped convolution support; grouped transpose would require new kernel paths.
