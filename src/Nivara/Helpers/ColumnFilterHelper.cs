@@ -398,6 +398,9 @@ static class ColumnFilterHelper
                         flattened.AddRange(chunked.ChunkStorages);
                     else if (storage is ColumnStorage<T> flat)
                         flattened.Add(flat);
+                    else
+                        throw new ArgumentException(
+                            $"Cannot concatenate storage of runtime type {storage.GetType().Name} with chunked storage without copying.");
                 }
 
                 var coalesced = CoalesceConcatChunks<T>(flattened);
