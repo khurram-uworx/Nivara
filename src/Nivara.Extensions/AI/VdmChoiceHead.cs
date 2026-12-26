@@ -166,6 +166,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         if (!context.Options.All(option => Options.Contains(option.Id, StringComparer.Ordinal)))
             return ValueTask.FromResult<VdmChoiceDecision?>(null);
 
+        VdmChoicePolicy.ValidateFinite(context.StateEmbedding.Span, nameof(context));
         return ValueTask.FromResult<VdmChoiceDecision?>(Predict(context.StateEmbedding));
     }
 

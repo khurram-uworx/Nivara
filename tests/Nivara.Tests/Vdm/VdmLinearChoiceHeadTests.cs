@@ -1,3 +1,4 @@
+using Microsoft.Extensions.AI;
 using Nivara.AI;
 using Nivara.AutoDiff;
 using Nivara.AutoDiff.Nn;
@@ -131,6 +132,21 @@ public class VdmLinearChoiceHeadTests
                 () => new VdmLinearChoiceHead(4, ["a", "b"], temperature: temperature),
                 Throws.InstanceOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("temperature"));
         }
+    }
+
+    [Test]
+    public async Task DecideAsync_NonFiniteStateEmbedding_NamesContext()
+    {
+        IVdmChoiceHead head = new VdmLinearChoiceHead(4, ["a", "b"], weightSeed: 1);
+        var embedding = new float[4];
+        embedding[0] = float.NaN;
+        var covered = ChoiceContext(embedding, [new VdmChoiceOption("a", null), new VdmChoiceOption("b", null)]);
+        var missed = ChoiceContext(embedding, [new VdmChoiceOption("z", null)]);
+
+        Assert.That(
+            async () => await head.DecideAsync(covered),
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("context"));
+        Assert.That(await head.DecideAsync(missed), Is.Null);
     }
 
     [Test]
@@ -1063,6 +1079,19 @@ public class VdmLinearChoiceHeadTests
         for (int i = 1; i < values.Length; i++)
             if (values[i] > values[best]) best = i;
         return best;
+    }
+
+    static VdmChoiceContext ChoiceContext(ReadOnlyMemory<float> embedding, IReadOnlyList<VdmChoiceOption> options)
+    {
+        var candidates = new DecisionCandidate[options.Count];
+        for (int i = 0; i < options.Count; i++)
+            candidates[i] = new DecisionCandidate(options[i].Id, options[i].Id);
+        return new VdmChoiceContext(
+            embedding,
+            "state",
+            new ChoiceDecisionQuestion("q", candidates, "which"),
+            options,
+            (_, _) => new ValueTask<ReadOnlyMemory<float>>(new float[embedding.Length]));
     }
 }
 

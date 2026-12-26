@@ -94,6 +94,7 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
         }
 
         ReadOnlyMemory<float> questionEmbedding = await context.EmbedTextAsync(questionText, cancellationToken).ConfigureAwait(false);
+        VdmChoicePolicy.ValidateFinite(context.StateEmbedding.Span, nameof(context));
         return Score(context.StateEmbedding, questionEmbedding, optionEmbeddings, optionLabels);
     }
 

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.AI;
 using Nivara.AI;
 using NUnit.Framework;
 
@@ -146,6 +147,21 @@ public class CosineAbstentionChoiceHeadTests
         Assert.That(abstained.Calibrated, Is.False);
         Assert.That(abstained.Probabilities["none"], Is.EqualTo(abstained.NoneProbability).Within(1e-9));
         Assert.That(abstained.Probabilities.Keys, Is.EquivalentTo(new[] { "alpha", "beta", "none" }));
+    }
+
+    [Test]
+    public async Task DecideAsync_NonFiniteStateEmbedding_NamesContext()
+    {
+        IVdmChoiceHead head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 4);
+        var embedding = new float[4];
+        embedding[0] = float.PositiveInfinity;
+        var applicable = ChoiceContext(embedding, [new VdmChoiceOption("alpha", "alpha")]);
+        var none = ChoiceContext(embedding, [new VdmChoiceOption("none", "none")]);
+
+        Assert.That(
+            async () => await head.DecideAsync(applicable),
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("context"));
+        Assert.That(await head.DecideAsync(none), Is.Null);
     }
 
     [Test]
@@ -325,5 +341,18 @@ public class CosineAbstentionChoiceHeadTests
         for (int d = 0; d < dimensions; d++)
             values[d] *= inv;
         return values;
+    }
+
+    static VdmChoiceContext ChoiceContext(ReadOnlyMemory<float> embedding, IReadOnlyList<VdmChoiceOption> options)
+    {
+        var candidates = new DecisionCandidate[options.Count];
+        for (int i = 0; i < options.Count; i++)
+            candidates[i] = new DecisionCandidate(options[i].Id, options[i].Id);
+        return new VdmChoiceContext(
+            embedding,
+            "state",
+            new ChoiceDecisionQuestion("q", candidates, "which"),
+            options,
+            (_, _) => new ValueTask<ReadOnlyMemory<float>>(new float[embedding.Length]));
     }
 }
