@@ -74,6 +74,14 @@ No `docs/*.md` reader file other than this plan. No citation. No fenced `csharp`
 5. `docs: describe the diagnostic print and the Python workload`
 6. `docs: remove TODO.md — plan executed` after both G2 reviews clear.
 
+## Grounding (G1)
+
+Cleared. No new decision. The human already named both gaps and this branch.
+
+- `EvaluateCalibration` is an existing Nivara method. It does not change `IsCalibrated`. Microsoft Learn has no calibration-diagnostics API involved. `Math.Log` is the ordinary BCL log. No Tensor, Half, or BFloat16 member. No compile probe.
+- Code-memory: `VdmCalibrationDiagnostics` and `VdmReliabilityBin` are the records the print will use. `Program.cs` remains top-level statements and is not in the symbol index.
+- The Python fit mirrors the published rule in `VdmTemperatureFit.Solve` (bisection on inverse temperature, keep `T=1` when NLL does not improve). It fits PyTorch logits. It is not a claim of numeric parity with Nivara.
+
 ## Reminder
 
 As each task executes, if deferred work appears outside this plan, stop and ask. Do not open a GitHub issue unless the human asks.
