@@ -171,4 +171,54 @@ static class WidenPrimitives
 
         TensorPrimitives.Divide(x, y, destination);
     }
+
+    /// <summary>
+    /// Computes <c>scalar - y[i]</c>. Narrow floats above the length gate widen
+    /// the scalar once and the span in float, then narrow back. Other types use
+    /// <see cref="TensorPrimitives.Subtract{T}(T, ReadOnlySpan{T}, Span{T})"/>.
+    /// </summary>
+    public static void SubtractFrom<T>(T scalar, ReadOnlySpan<T> y, Span<T> destination)
+        where T : struct, INumber<T>
+    {
+        if (ShouldWiden<T>(y.Length))
+        {
+            if (typeof(T) == typeof(BFloat16))
+            {
+                NarrowFloatKernels.SubtractFrom((BFloat16)(object)scalar, MemoryMarshal.Cast<T, BFloat16>(y), MemoryMarshal.Cast<T, BFloat16>(destination));
+                return;
+            }
+            if (typeof(T) == typeof(Half))
+            {
+                NarrowFloatKernels.SubtractFrom((Half)(object)scalar, MemoryMarshal.Cast<T, Half>(y), MemoryMarshal.Cast<T, Half>(destination));
+                return;
+            }
+        }
+
+        TensorPrimitives.Subtract(scalar, y, destination);
+    }
+
+    /// <summary>
+    /// Computes <c>scalar / y[i]</c>. Narrow floats above the length gate widen
+    /// the scalar once and the span in float, then narrow back. Other types use
+    /// <see cref="TensorPrimitives.Divide{T}(T, ReadOnlySpan{T}, Span{T})"/>.
+    /// </summary>
+    public static void DivideBy<T>(T scalar, ReadOnlySpan<T> y, Span<T> destination)
+        where T : struct, INumber<T>
+    {
+        if (ShouldWiden<T>(y.Length))
+        {
+            if (typeof(T) == typeof(BFloat16))
+            {
+                NarrowFloatKernels.DivideBy((BFloat16)(object)scalar, MemoryMarshal.Cast<T, BFloat16>(y), MemoryMarshal.Cast<T, BFloat16>(destination));
+                return;
+            }
+            if (typeof(T) == typeof(Half))
+            {
+                NarrowFloatKernels.DivideBy((Half)(object)scalar, MemoryMarshal.Cast<T, Half>(y), MemoryMarshal.Cast<T, Half>(destination));
+                return;
+            }
+        }
+
+        TensorPrimitives.Divide(scalar, y, destination);
+    }
 }

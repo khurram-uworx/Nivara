@@ -32,7 +32,7 @@ static class NumericTensorKernels<T>
         => TensorPrimitives.Subtract(x, y, destination);
 
     public static void SubtractFrom(T scalar, ReadOnlySpan<T> y, Span<T> destination)
-        => TensorPrimitives.Subtract(scalar, y, destination);
+        => WidenPrimitives.SubtractFrom(scalar, y, destination);
 
     public static void Divide(ReadOnlySpan<T> x, ReadOnlySpan<T> y, Span<T> destination)
         => WidenPrimitives.Divide(x, y, destination);
@@ -41,7 +41,7 @@ static class NumericTensorKernels<T>
         => TensorPrimitives.Divide(x, y, destination);
 
     public static void DivideBy(T scalar, ReadOnlySpan<T> y, Span<T> destination)
-        => TensorPrimitives.Divide(scalar, y, destination);
+        => WidenPrimitives.DivideBy(scalar, y, destination);
 
     public static void Multiply(ReadOnlySpan<T> x, ReadOnlySpan<T> y, Span<T> destination)
         => WidenPrimitives.Multiply(x, y, destination);
