@@ -336,6 +336,36 @@ public class VdmLinearChoiceHeadTests
     }
 
     [Test]
+    public void CalibrateTemperature_MatchesScalarGridSearch_AndIsDeterministic()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 32);
+        using var head = new VdmLinearChoiceHead(32, ThreeOptions);
+        var examples = new[]
+        {
+            new LabeledExample(embedder.Embed("sign in password reset account"), "account"),
+            new LabeledExample(embedder.Embed("locked out account login"), "account"),
+            new LabeledExample(embedder.Embed("invoice payment refund charge billed"), "billing"),
+            new LabeledExample(embedder.Embed("duplicate card charge billing"), "billing"),
+            new LabeledExample(embedder.Embed("package delivered tracking shipping"), "shipping"),
+            new LabeledExample(embedder.Embed("missing box delivery address shipped"), "shipping")
+        };
+
+        var first = head.CalibrateTemperature(examples, apply: false);
+        var second = head.CalibrateTemperature(examples, apply: false);
+        var reference = ScalarGridFit(head, examples);
+
+        Assert.That(second.Temperature, Is.EqualTo(first.Temperature));
+        Assert.That(second.NegativeLogLikelihood, Is.EqualTo(first.NegativeLogLikelihood));
+        Assert.That(first.Temperature, Is.EqualTo(reference.Temperature).Within(1e-12));
+        Assert.That(first.NegativeLogLikelihood, Is.EqualTo(reference.NegativeLogLikelihood).Within(1e-12));
+        Assert.That(first.BaselineNegativeLogLikelihood, Is.EqualTo(reference.BaselineNegativeLogLikelihood).Within(1e-12));
+        Assert.That(first.NegativeLogLikelihood, Is.LessThanOrEqualTo(first.BaselineNegativeLogLikelihood + 1e-12));
+        Assert.That(first.Temperature, Is.InRange(Math.Exp(-5.0), Math.Exp(5.0)));
+        Assert.That(head.IsCalibrated, Is.False);
+        Assert.That(head.Temperature, Is.EqualTo(1.0));
+    }
+
+    [Test]
     public void SelectAbstentionThreshold_MinAccuracy_ApplyFalse_DeterministicAndNoMutation()
     {
         using var embedder = new HashEmbeddingGenerator(dimensions: 32);
@@ -534,6 +564,102 @@ public class VdmLinearChoiceHeadTests
             () => head.EvaluateCalibration([examples[0], new LabeledExample(embedder.Embed("y"), examples[0].Option)]),
             Throws.ArgumentException.With.Message.Contains("distinct target labels"));
         Assert.That(head.IsCalibrated, Is.False);
+    }
+
+    static (double Temperature, double NegativeLogLikelihood, double BaselineNegativeLogLikelihood) ScalarGridFit(
+        VdmLinearChoiceHead head,
+        IReadOnlyList<LabeledExample> examples)
+    {
+        const double min = -5.0;
+        const double max = 5.0;
+        const int steps = 200;
+        const int refineIterations = 80;
+        const double phi = 0.6180339887498949;
+
+        var logits = new float[examples.Count][];
+        var labels = new int[examples.Count];
+        for (int i = 0; i < examples.Count; i++)
+        {
+            logits[i] = head.ForwardLogits(examples[i].Embedding);
+            labels[i] = Array.IndexOf(head.Options.ToArray(), examples[i].Option);
+        }
+
+        double baseline = ScalarNll(logits, labels, 1.0);
+        double bestLog = 0.0;
+        double bestNll = baseline;
+        double step = (max - min) / steps;
+        for (int i = 0; i <= steps; i++)
+        {
+            double logTemperature = min + i * step;
+            double nll = ScalarNll(logits, labels, Math.Exp(logTemperature));
+            if (nll < bestNll)
+            {
+                bestNll = nll;
+                bestLog = logTemperature;
+            }
+        }
+
+        double lo = Math.Max(min, bestLog - step);
+        double hi = Math.Min(max, bestLog + step);
+        double a = lo;
+        double b = hi;
+        double c = b - phi * (b - a);
+        double d = a + phi * (b - a);
+        double fc = ScalarNll(logits, labels, Math.Exp(c));
+        double fd = ScalarNll(logits, labels, Math.Exp(d));
+        for (int iteration = 0; iteration < refineIterations && b - a > 1e-9; iteration++)
+        {
+            if (fc < fd)
+            {
+                b = d;
+                d = c;
+                fd = fc;
+                c = b - phi * (b - a);
+                fc = ScalarNll(logits, labels, Math.Exp(c));
+            }
+            else
+            {
+                a = c;
+                c = d;
+                fc = fd;
+                d = a + phi * (b - a);
+                fd = ScalarNll(logits, labels, Math.Exp(d));
+            }
+        }
+
+        double fittedLog = 0.5 * (a + b);
+        double fittedTemperature = Math.Exp(fittedLog);
+        double fittedNll = ScalarNll(logits, labels, fittedTemperature);
+        if (!(fittedNll <= bestNll))
+        {
+            fittedTemperature = Math.Exp(bestLog);
+            fittedNll = bestNll;
+        }
+
+        return (fittedTemperature, fittedNll, baseline);
+    }
+
+    static double ScalarNll(float[][] logits, int[] labels, double temperature)
+    {
+        double total = 0.0;
+        for (int i = 0; i < logits.Length; i++)
+        {
+            var row = logits[i];
+            double max = double.NegativeInfinity;
+            for (int k = 0; k < row.Length; k++)
+            {
+                double scaled = row[k] / temperature;
+                if (scaled > max) max = scaled;
+            }
+
+            double sumExp = 0.0;
+            for (int k = 0; k < row.Length; k++)
+                sumExp += Math.Exp(row[k] / temperature - max);
+
+            total += Math.Log(sumExp) + max - row[labels[i]] / temperature;
+        }
+
+        return total / logits.Length;
     }
 
     static LabeledExample[] BuildLabeledExamples(HashEmbeddingGenerator embedder, VdmLinearChoiceHead head)
