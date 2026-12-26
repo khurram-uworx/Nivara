@@ -597,6 +597,13 @@ public sealed record VdmChoiceDecision(
         Abstained = this.Abstained;
         Calibrated = this.Calibrated;
     }
+
+    /// <summary>
+    /// Source the decision client should report, or <c>null</c> to keep <c>head</c>.
+    /// Only <c>nearest_outcome</c> is honored. Any other value is reported as <c>head</c>.
+    /// Set this with an object initializer. It is not a positional constructor argument.
+    /// </summary>
+    public string? ReportedSource { get; init; }
 }
 
 /// <summary>Summary of a VDM head training run.</summary>

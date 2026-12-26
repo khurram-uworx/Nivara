@@ -1091,7 +1091,10 @@ public class VdmLinearChoiceHeadTests
             "state",
             new ChoiceDecisionQuestion("q", candidates, "which"),
             options,
-            (_, _) => new ValueTask<ReadOnlyMemory<float>>(new float[embedding.Length]));
+            (_, _) => new ValueTask<ReadOnlyMemory<float>>(new float[embedding.Length]),
+            nearestK: 5,
+            minSupport: 1,
+            goal: "maximize");
     }
 }
 

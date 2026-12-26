@@ -6,6 +6,8 @@ namespace Nivara.AI;
 /// A VDM choice head or scorer that can be composed into <see cref="VdmDecisionClient"/>.
 /// Implementations return a decision when they handle the supplied context, or <c>null</c>
 /// when they are not applicable so the client can fall back to nearest-outcome evidence.
+/// <see cref="VdmCompositeChoiceHead"/> can order several heads and fall through on abstention;
+/// the client still treats that composite's non-null result as final.
 /// </summary>
 public interface IVdmChoiceHead
 {
@@ -39,13 +41,20 @@ public sealed class VdmChoiceContext
         string stateText,
         DecisionQuestion question,
         IReadOnlyList<VdmChoiceOption> options,
-        Func<string, CancellationToken, ValueTask<ReadOnlyMemory<float>>> embedAsync)
+        Func<string, CancellationToken, ValueTask<ReadOnlyMemory<float>>> embedAsync,
+        int nearestK,
+        int minSupport,
+        string goal)
     {
+        ArgumentNullException.ThrowIfNull(goal);
         StateEmbedding = stateEmbedding;
         StateText = stateText;
         Question = question;
         Options = options;
         this.embedAsync = embedAsync;
+        NearestK = nearestK;
+        MinSupport = minSupport;
+        Goal = goal;
     }
 
     /// <summary>Gets the embedding of the request state.</summary>
@@ -59,6 +68,21 @@ public sealed class VdmChoiceContext
 
     /// <summary>Gets the options requested for this specific question or level set.</summary>
     public IReadOnlyList<VdmChoiceOption> Options { get; }
+
+    /// <summary>Gets the resolved nearest-neighbor count for this decision.</summary>
+    public int NearestK { get; }
+
+    /// <summary>Gets the resolved minimum evidence count for a nearest-outcome option to be supported.</summary>
+    public int MinSupport { get; }
+
+    /// <summary>Gets the resolved nearest-outcome goal (<c>maximize</c> or <c>minimize</c>).</summary>
+    public string Goal { get; }
+
+    /// <summary>
+    /// A nearest-outcome refusal already computed for this question.
+    /// The decision client reuses it instead of searching again when no later head answers.
+    /// </summary>
+    internal NearestOutcomeDecision? ReusableNearestRefusal { get; set; }
 
     /// <summary>
     /// Embeds text using the decision client's configured embedding generator/store profile.
