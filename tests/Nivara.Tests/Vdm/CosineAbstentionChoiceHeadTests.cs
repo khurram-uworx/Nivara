@@ -183,6 +183,12 @@ public class CosineAbstentionChoiceHeadTests
 
         Assert.That(() => head.Score(new float[] { 1f, 0f, 0f }, new float[] { 1f, 0f, 0f }, goodOptions, ["a", "none"]),
             Throws.ArgumentException.With.Property("ParamName").EqualTo("optionLabels"));
+        Assert.That(() => head.Score(new float[] { 1f, 0f, 0f }, new float[] { 1f, 0f, 0f }, goodOptions, ["a", " "]),
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("optionLabels"));
+        Assert.That(() => head.Score(new float[] { 1f, 0f, 0f }, new float[] { 1f, 0f, 0f }, goodOptions, ["a", "a"]),
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("optionLabels"));
+        Assert.That(() => head.Score(new float[] { 1f, 0f, 0f }, new float[] { 1f, 0f, 0f }, goodOptions, ["a", null!]),
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("optionLabels"));
         Assert.That(() => head.Score(new float[] { 1f, 0f, 0f }, new float[] { 1f, 0f, 0f }, goodOptions, labels, calibrationTemperature: 0d),
             Throws.TypeOf<ArgumentOutOfRangeException>());
         Assert.That(() => head.Score(new float[] { 1f, 0f, 0f }, new float[] { 1f, 0f, 0f }, goodOptions, labels, abstentionThreshold: 2d),
@@ -281,6 +287,9 @@ public class CosineAbstentionChoiceHeadTests
         Assert.That(() => head.CalibrateTemperature([]), Throws.ArgumentException);
         Assert.That(() => head.CalibrateTemperature([valid[0]]), Throws.ArgumentException);
         Assert.That(() => head.CalibrateTemperature([valid[0], valid[0] with { CorrectOption = "missing" }]), Throws.ArgumentException);
+        Assert.That(
+            () => head.CalibrateTemperature([valid[0], valid[1] with { OptionLabels = ["alpha", "alpha"] }]),
+            Throws.ArgumentException.With.Property("ParamName").EqualTo("examples"));
     }
 
     static IReadOnlyList<VdmCosineCalibrationExample> CreateCalibrationExamples()

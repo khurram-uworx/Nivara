@@ -87,6 +87,31 @@ public class VdmLinearChoiceHeadTests
     }
 
     [Test]
+    public void Constructor_InvalidOptions_Throw()
+    {
+        Assert.That(() => new VdmLinearChoiceHead(4, null!), Throws.ArgumentNullException.With.Property("ParamName").EqualTo("options"));
+        foreach (string[] options in new[] { new[] { "a", null! }, new[] { "a", "" }, new[] { "a", " " }, new[] { "a", "a" }, new[] { "none", "no_match" }, new[] { "None", "none" }, new[] { "only" } })
+        {
+            Assert.That(
+                () => new VdmLinearChoiceHead(4, options),
+                Throws.ArgumentException.With.Property("ParamName").EqualTo("options"));
+        }
+    }
+
+    [Test]
+    public void Constructor_IncludeNone_KeepsASingleExistingAlias()
+    {
+        using var head = new VdmLinearChoiceHead(4, ["account", "no_match"], includeNone: true);
+        Assert.That(head.Options, Is.EqualTo(new[] { "account", "no_match" }));
+
+        using var cased = new VdmLinearChoiceHead(4, ["A", "a"]);
+        Assert.That(cased.Options, Is.EqualTo(new[] { "A", "a" }));
+
+        using var untrimmed = new VdmLinearChoiceHead(4, ["a", " none "]);
+        Assert.That(untrimmed.Options, Is.EqualTo(new[] { "a", " none " }));
+    }
+
+    [Test]
     public void Predict_InvalidTemperature_Throws()
     {
         foreach (double temperature in new[] { 0.0, -1.0, double.NaN, double.PositiveInfinity, double.NegativeInfinity })

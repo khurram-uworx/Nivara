@@ -38,6 +38,7 @@ public sealed class SilkVdmLinearChoiceHead : IVdmChoiceHead, IDisposable
 
     /// <summary>
     /// Initializes a head whose weights are drawn from <see cref="Random.Shared"/> via Kaiming uniform.
+    /// Option labels must be non-empty, ordinal-unique, and contain at most one none/no_match alias. Labels are not trimmed.
     /// </summary>
     public SilkVdmLinearChoiceHead(
         SilkRuntime runtime,
@@ -87,14 +88,11 @@ public sealed class SilkVdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         if (!float.IsFinite(learningRate) || learningRate <= 0f)
             throw new ArgumentOutOfRangeException(nameof(learningRate), learningRate, "Learning rate must be finite and positive.");
 
-        var list = options.ToList();
-        if (includeNone && !list.Any(o => VdmChoicePolicy.IsNone(o)))
-            list.Add("none");
-        if (list.Count < 2) throw new ArgumentException("At least two options are required.", nameof(options));
+        var storedOptions = VdmChoicePolicy.CopyLinearOptions(options, includeNone);
 
         this.runtime = runtime;
         Dimensions = dimensions;
-        Options = list.ToArray();
+        Options = storedOptions;
         this.learningRate = learningRate;
         this.temperature = temperature;
         this.abstentionThreshold = abstentionThreshold;
