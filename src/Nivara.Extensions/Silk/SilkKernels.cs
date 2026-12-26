@@ -11833,7 +11833,9 @@ internal static class SilkKernels
            Geometry: the launch is GemvKSplitGlobalCols (GEMVLANES threads per BLOCK columns).
            Do not assume get_sub_group_size() is GEMVLANES. Q5_0/Q8_0 block-32 K coverage
            strides elem = sgLocal; elem < 32; elem += sgSize, and the reader lane is elem.
-           Q4_K/Q6_K keep the sgLocal index: the stride regressed Down on the locked iGPU.
+           Q4_K/Q6_K keep the sgLocal index. Do not retry elem += sgSize on these two
+           kernels: on the locked iGPU (2026-12-26) it made Down slower in every
+           interleaved pair (9.852 to 11.832, 8.982 to 12.361, 5.888 to 8.435 ms/token).
            Header sharing stays on rms_norm_gemv_swiglu_q5_0_subgroup only. Rope kernels still
            own columns by workgroup id; a 16-lane compile duplicates that write, it does not
            skip columns. Callers gate on aCols % 32 (q8_0/q5_0) or aCols % 256 (q4_k/q6_k)

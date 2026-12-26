@@ -255,7 +255,7 @@ Status legend: `todo` | `in-progress` | `blocked` | `done` | `dropped`
 | Follow-up - GGUF MLP gate/up memory-traffic evaluation | #1884 | done | khurram/1884 | Q5_0 lane-constant hoist; parity green; 3-run A/B neutral (Gate+up/Down 1.921 vs 1.923 baseline), no selective win (PR #1885) |
 | Follow-up - stronger Q5_0 gate/up dequant/layout evaluation | #1886 | done | khurram/1886 | cooperative attempt reverted (parity divergence); locked-shape case kept; issue closed |
 | Follow-up - validate Q5_0 subgroup broadcast/shuffle or predecode layout | #1889 | done | khurram/1889 | probe passed on locked Intel iGPU (sgSize=16, intel-only); issue closed |
-| Follow-up - sgSize-generic Q5_0 gate/up header decode | #1892 | done | khurram/1892 | parity green; locked A/B kept the header share (Gate+up/Down 1.955 to 1.204); Q4_K/Q6_K stride reverted (Down regression); no Ollama claim |
+| Follow-up - sgSize-generic Q5_0 gate/up header decode | #1892 | done | khurram/1892 | parity green; header share kept (Gate+up/Down 1.955 to 1.204). Do not retry the Q4_K/Q6_K K stride (Down 9.852/8.982/5.888 to 11.832/12.361/8.435 ms/token). No Ollama claim |
 
 ## Handoff
 
@@ -270,8 +270,17 @@ Update this section before ending a session or handing off an issue.
   - Benchmark tok/s, 7 tokens, interleaved: before 16.33, 14.16, 16.67 (median 16.33, 61.2 ms/token); after 16.03, 14.68, 20.08 (median 16.03, 62.4 ms/token). Wall median is flat. The keep signal is the phase ratio, not wall tok/s. After benches are `gguf_silk_bench_1.txt` through `gguf_silk_bench_3.txt`. The pre-existing `gguf_silk_profile.txt` is the #1889 sanity capture and was not overwritten.
 - **Readout:** Selective gate+up and MLP improvement against an unchanged phase, dispatches unchanged. Header share stays. No "better than Ollama" claim.
 - **Tests (2026-12-26, local, Release):** subgroup + rope filter after the Q4_K/Q6_K revert => Passed 17, Failed 0, Skipped 0. Earlier full targeted filter before that revert => Passed 63, Failed 0. Docs filter => Passed 67. DocsCoveragePins unchanged.
-- **Open risks/blockers:** Wall tok/s did not move. Q4_K/Q6_K still assume `sgSize == 32` for the K index; the stride that would fix that regressed Down on this driver, so it is not in the kept tree. Rope column mapping still duplicates a 16-lane write. No Ollama claim.
-- **Next recommended step:** None for this kernel. Do not copy the header broadcast to other kernels without a new measured A/B.
+- **Do not retry the Q4_K/Q6_K K stride.** `gemm_gemv_add_q4_k_subgroup` and `gemm_gemv_add_q6_k_subgroup` stay on `k = (blk << 5) + sgLocal`. Do not wrap those loops in `elem = sgLocal; elem < 32; elem += sgSize`. Measured 2026-12-26 on the locked iGPU (OpenCL 32.0.101.8991), interleaved against the old index. Down got worse in every pair. This is a negative result, not an open experiment. Logs: `release/vCurrent/qwen-bench/baseline/gguf_silk_profile_1.txt` through `_3.txt` (before) and `release/vCurrent/qwen-bench/gguf_silk_profile_1.txt` through `_3.txt` (with the stride).
+
+  | Pair | Down before (ms/token) | Down after (ms/token) | Change | Gate+up before | Gate+up after |
+  |---:|---:|---:|---:|---:|---:|
+  | 1 | 9.852 | 11.832 | +20% | 17.555 | 10.478 |
+  | 2 | 8.982 | 12.361 | +38% | 17.386 | 10.893 |
+  | 3 | 5.888 | 8.435 | +43% | 10.781 | 7.496 |
+
+  Dispatches stayed 945 (135.00/token) and MLP 48.00 (24 + 24). The Gate+up drop in that same A/B is not a reason to retry: those after runs also had the header share, and Down still lost. Leave the two down kernels on `sgLocal`.
+- **Open risks/blockers:** Wall tok/s did not move. Q4_K/Q6_K still assume `sgSize == 32` for the K index; the stride that would fix that is the negative result above, so it stays out. Rope column mapping still duplicates a 16-lane write. No Ollama claim.
+- **Next recommended step:** None for this kernel. Do not copy the header broadcast to other kernels without a new measured A/B. Do not retry the Q4_K/Q6_K stride.
 
 ### Previous handoff (2026-12-14, khurram/1889 - #1889 Q5_0 subgroup broadcast/shuffle semantics probe)
 
