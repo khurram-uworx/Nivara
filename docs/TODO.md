@@ -107,4 +107,11 @@ GPU tests use `[Category("Gpu")]` and `Assert.Ignore` when OpenCL is missing, ma
 
 ## Grounding notes
 
-Filled in after the plan commit, before implementation. Implementation starts only if grounding does not surface a new decision.
+Grounded after the plan commit, before implementation. No new decision.
+
+- Microsoft Learn documents `TensorPrimitives.Dot`, `Subtract`, `Multiply`, and `SumOfSquares` on `ReadOnlySpan<float>`. Remarks say exact results may differ across operating systems or architectures. That confirms the `2e-4` summation-order bound and rules out bit identity. `CosineSimilarity` exists; the CPU head does not use it, and switching the reference to it would change results. Do not.
+- No new BCL tensor member is prescribed. No compile probe is required.
+- `VdmLinearChoiceHead` impact is confined to `VdmChoiceHead.cs`. Public signatures stay. The sample and `tests/Nivara.Tests/Vdm/` call those signatures.
+- `SilkLauncher.GemmEpilogue` (`gemm_row4_bias`), `GemmTn`, `ColSum`, `AdamUpdate`, and `L2Normalize` already exist. `GpuTextLinearClassifier` uses the same forward/backward/Adam shape with `numClasses` as small as 2. `gemm_row4` bounds-checks columns, so 3–4 options are valid. `l2_normalize` does not throw on a zero norm; the cosine head must keep the CPU throw on the host before the kernel.
+- `adam_update` hardcodes β1=0.9, β2=0.999, and the zero-decay branch. `Adam<float>(learningRate)` uses those defaults and weight decay 0. No formula choice left open.
+- Blast radius in the plan still matches.
