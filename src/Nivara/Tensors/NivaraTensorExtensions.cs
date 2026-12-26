@@ -1,3 +1,4 @@
+using Nivara.Storage;
 using System.Numerics;
 using System.Numerics.Tensors;
 
@@ -29,6 +30,8 @@ static class NivaraTensorExtensions
         {
             if (column.TryGetSpan(out var span))
                 return TensorPrimitives.Sum(span);
+            if (TrySumChunks(column, out var chunkSum))
+                return chunkSum;
 
             T sum = T.Zero;
             for (int i = 0; i < column.Length; i++)
@@ -68,6 +71,8 @@ static class NivaraTensorExtensions
             count = column.Length;
             if (column.TryGetSpan(out var span))
                 return double.CreateChecked(TensorPrimitives.Sum(span)) / count;
+            if (TrySumChunks(column, out sum))
+                return double.CreateChecked(sum) / count;
 
             for (int i = 0; i < column.Length; i++)
                 sum += column[i];
@@ -107,6 +112,8 @@ static class NivaraTensorExtensions
         {
             if (column.TryGetSpan(out var span))
                 return TensorPrimitives.Min(span);
+            if (TryMinChunks(column, out var chunkMin))
+                return chunkMin;
 
             T min = column[0];
             for (int i = 1; i < column.Length; i++)
@@ -155,6 +162,8 @@ static class NivaraTensorExtensions
         {
             if (column.TryGetSpan(out var span))
                 return TensorPrimitives.Max(span);
+            if (TryMaxChunks(column, out var chunkMax))
+                return chunkMax;
 
             T max = column[0];
             for (int i = 1; i < column.Length; i++)
@@ -183,5 +192,65 @@ static class NivaraTensorExtensions
         if (!found)
             throw new InvalidOperationException("Cannot compute Max on a column where all values are null");
         return result;
+    }
+
+    // ChunkedColumn.TryGetSpan is always false. Each chunk is already a contiguous span;
+    // summing those avoids the materializing AsSpan() copy. A chunk that refuses a span
+    // falls back to the indexer so a mixed column is not half-reduced.
+    static bool TrySumChunks<T>(NivaraColumn<T> column, out T sum)
+        where T : struct, INumber<T>
+    {
+        sum = T.Zero;
+        if (column.Storage is not ChunkedColumn<T> chunked)
+            return false;
+
+        foreach (var chunk in chunked.ChunkStorages)
+        {
+            if (!((IColumnStorage<T>)chunk).TryGetSpan(out var span))
+                return false;
+            sum += TensorPrimitives.Sum(span);
+        }
+
+        return true;
+    }
+
+    static bool TryMinChunks<T>(NivaraColumn<T> column, out T min)
+        where T : struct, INumber<T>
+    {
+        min = T.Zero;
+        if (column.Storage is not ChunkedColumn<T> chunked)
+            return false;
+
+        bool found = false;
+        foreach (var chunk in chunked.ChunkStorages)
+        {
+            if (!((IColumnStorage<T>)chunk).TryGetSpan(out var span))
+                return false;
+            T chunkMin = TensorPrimitives.Min(span);
+            min = found ? T.Min(min, chunkMin) : chunkMin;
+            found = true;
+        }
+
+        return found;
+    }
+
+    static bool TryMaxChunks<T>(NivaraColumn<T> column, out T max)
+        where T : struct, INumber<T>
+    {
+        max = T.Zero;
+        if (column.Storage is not ChunkedColumn<T> chunked)
+            return false;
+
+        bool found = false;
+        foreach (var chunk in chunked.ChunkStorages)
+        {
+            if (!((IColumnStorage<T>)chunk).TryGetSpan(out var span))
+                return false;
+            T chunkMax = TensorPrimitives.Max(span);
+            max = found ? T.Max(max, chunkMax) : chunkMax;
+            found = true;
+        }
+
+        return found;
     }
 }

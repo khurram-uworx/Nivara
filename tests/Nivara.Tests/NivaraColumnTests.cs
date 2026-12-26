@@ -2515,6 +2515,44 @@ public class NivaraColumnTests
     }
 
     [Test]
+    public void Sum_Mean_Min_Max_ChunkedInt_MatchesElementOrder()
+    {
+        var column = new NivaraColumn<int>(new ChunkedColumn<int>(
+        [
+            new ColumnStorage<int>([1, 2, 3]),
+            new ColumnStorage<int>([4, 5])
+        ]));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(column.Storage, Is.InstanceOf<ChunkedColumn<int>>());
+            Assert.That(column.TryGetSpan(out _), Is.False);
+            Assert.That(column.Sum(), Is.EqualTo(15));
+            Assert.That(column.Mean(), Is.EqualTo(3.0));
+            Assert.That(column.Min(), Is.EqualTo(1));
+            Assert.That(column.Max(), Is.EqualTo(5));
+        });
+    }
+
+    [Test]
+    public void Sum_Mean_Min_Max_ChunkedFloat_MatchesWithinTolerance()
+    {
+        var column = new NivaraColumn<float>(new ChunkedColumn<float>(
+        [
+            new ColumnStorage<float>([0.1f, 0.2f, 0.3f]),
+            new ColumnStorage<float>([0.4f, 1.5f])
+        ]));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(column.Sum(), Is.EqualTo(2.5f).Within(1e-5f));
+            Assert.That(column.Mean(), Is.EqualTo(0.5).Within(1e-5));
+            Assert.That(column.Min(), Is.EqualTo(0.1f));
+            Assert.That(column.Max(), Is.EqualTo(1.5f));
+        });
+    }
+
+    [Test]
     public void Min_Max_FloatColumn_UsesTensorPrimitives()
     {
         var column = NivaraColumn.Create(new[] { 3.0f, 1.0f, 4.0f });
