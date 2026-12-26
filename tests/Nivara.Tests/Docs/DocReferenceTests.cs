@@ -11,13 +11,11 @@ namespace Nivara.Tests.Docs;
 /// than passes quietly.
 /// </summary>
 [TestFixture]
-[Category("ReleaseReadiness")]
 public class DocReferenceTests
 {
     const string NegativeControl = "tests/Nivara.Tests/Docs/Fixtures/BrokenReferences.md";
 
     [Test]
-    [Category("ReleaseReadiness")]
     public void EveryReferenceInTheProductTrees_Resolves()
     {
         var faults = DocReferenceExtractor.AllFaults();
@@ -39,6 +37,8 @@ public class DocReferenceTests
                     "docs/gone/AlsoMissing.md",
                     "docs/also/Gone.md",
                     "MISSING-ROOT-DOC.md",
+                    "BLAS.md",
+                    "../adr/001-autodiff-nonnullable-domain.md",
                 }));
 
             Assert.That(faults.Select(f => f.Reference), Does.Not.Contain("tests/Nivara.GpuProbe/ILGPU.md"),

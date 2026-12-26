@@ -8,14 +8,14 @@
 Solution: `Nivara.slnx`. Use **Release** for timing.
 
 ## NUnit categories (`Nivara.Tests`)
-- `ReleaseReadiness` (Docs/*): release doc/ADR/snippet/citation checks. Run in **Release Readiness** workflow (`workflow_dispatch`) only. Excluded from CI/CD default runs.
+- `ReleaseReadiness` (most of Docs/*): snippet compilation, ADR index, and citation checks. Run in **Release Readiness** (`workflow_dispatch`) and in CD. Excluded from the PR CI job. The snippet inventory count, the reference resolver, and the coverage pins are not in this category: a new fence or a broken probe-doc link has to fail the PR job, and those checks are file scans, not the compile.
 - `Gpu` (`tests/Nivara.Tests/Gpu/*`): device/OpenCL-dependent Silk tests. They must carry `[Category("Gpu")]` and are **not run** in CI or CD. Run locally only on suitable hardware: `--filter "Category=Gpu"`. Device-free CI-safe Silk contract/policy tests (reflection, source-string, static policy checks) live outside `Gpu/` (for example `tests/Nivara.Tests/Silk/`) and must not carry `[Category("Gpu")]`.
 - `Performance` (NUnit `[Category("Performance")]`, timing/allocation/slow): **Not run** in CI or CD. Run explicitly when needed: `--filter "Category=Performance"`. Not the same as the `Nivara.PerformanceTests` console harness.
 
 ## What runs when (GitHub Actions)
 - **CI** (`.github/workflows/ci.yml`, push to `main`/PR): `dotnet test ... --filter "Category!=Performance&Category!=ReleaseReadiness&Category!=Gpu"`. Uploads TRX (`test-durations`).
 - **CD** (`.github/workflows/cd.yml`, tag `v*` or dispatch): tests before pack/publish with `--filter "Category!=Performance&Category!=Gpu"` (so **ReleaseReadiness runs in CD**, Gpu/Performance excluded).
-- **Release Readiness** (`.github/workflows/release-readiness.yml`, dispatch): only `Category=ReleaseReadiness`, uploads `release-readiness-durations` TRX.
+- **Release Readiness** (`.github/workflows/release-readiness.yml`): only `Category=ReleaseReadiness`, uploads `release-readiness-durations` TRX. Runs daily at 06:17 UTC (`17 6 * * *`) and on `workflow_dispatch`. The schedule runs from `main` only, after the workflow file is on that branch. GitHub may delay it; minute 17 avoids the top of the hour.
 
 ## Performance benchmarks (release evidence) vs NUnit `Performance`
 - NUnit `Performance` tests: excluded from CI/CD; no committed release artefacts from workflows. Run locally only if you choose.
