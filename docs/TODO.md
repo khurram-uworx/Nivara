@@ -4,7 +4,9 @@ Retry the cooperative Q5_0 gate/up header decode from issue 1892. The 1889 probe
 
 ## GitHub issues log
 
-None yet. As each task executes, if deferred work or a concern appears outside this plan, create a GitHub issue immediately (`gh issue create --repo khurram-uworx/Nivara`) and record its number here. Do not hold it in memory.
+- [ ] #2088 — other block-32 subgroup kernels still index K with `sgLocal` (created while editing the gate/up kernel).
+
+As each task executes, if deferred work or a concern appears outside this plan, create a GitHub issue immediately (`gh issue create --repo khurram-uworx/Nivara`) and record its number here. Do not hold it in memory.
 
 ## Problem
 
