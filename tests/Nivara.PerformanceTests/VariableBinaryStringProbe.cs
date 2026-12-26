@@ -8,13 +8,14 @@ namespace Nivara.PerformanceTests;
 /// <c>--string-layout</c>: issue 2081. Measures whether a variable-binary string layout is
 /// worth landing. 1,000,000 ASCII rows, three cardinalities, sort and a groupby-style
 /// hash aggregation. Ratio = median(<c>string[]</c> ms) / median(variable-binary ms).
-/// The printed decision is the mechanical 1.30 bar only.
+/// Prints <c>bar: hit</c> or <c>bar: missed</c>. It does not authorize a storage change.
 /// </summary>
 /// <remarks>
-/// The 2026-12-26 Release run hit that bar on groupby at all distinct only (1.785, 30/30).
-/// The other five cells missed, four of them by 2x or more. The product decision, recorded
-/// in this project's README, is not to land. Re-running this probe does not authorize a
-/// storage change.
+/// The 2026-12-26 Release run used culture-sensitive <c>string.CompareTo</c> and hit the
+/// 1.30 bar on groupby at all distinct only (1.785, 30/30). The other five cells missed.
+/// The product decision, recorded in this project's README, is not to land. The sort cell
+/// now uses ordinal comparison, matching production string order. Re-running this probe
+/// does not authorize a storage change.
 /// </remarks>
 static class VariableBinaryStringProbe
 {
@@ -42,11 +43,12 @@ static class VariableBinaryStringProbe
         Console.WriteLine($"Runtime: {Environment.Version}  Platform: {RuntimeInformation.OSArchitecture}  LittleEndian: {BitConverter.IsLittleEndian}");
         Console.WriteLine($"Culture: {CultureInfo.CurrentCulture.Name}");
         Console.WriteLine($"Rows: {RowCount:N0}  seed: {Seed}  lengths: 16-32 ASCII  cardinalities: 100, 10000, all distinct");
-        Console.WriteLine("Sort: string.CompareTo vs ReadOnlySpan<char>.CompareTo(CurrentCulture). Argsort of indices.");
+        Console.WriteLine("Sort: string.CompareOrdinal vs ReadOnlySpan<char>.CompareTo(Ordinal). Argsort of indices.");
         Console.WriteLine("Groupby: hashes filled before timing (string.GetHashCode). Timed work is equality:");
-        Console.WriteLine("  string.Equals vs SequenceEqual on the char span. Ordinal sort is not a decision cell.");
+        Console.WriteLine("  string.Equals vs SequenceEqual on the char span.");
         Console.WriteLine($"Interleaved: {Rounds} rounds, {Warmups} warmups, first side alternates. Noise band +/-{NoiseBand:P0}.");
         Console.WriteLine($"Ratio = median(string[]) / median(variable-binary). > 1 means the byte layout is faster. Bar = {LandBar:F2}.");
+        Console.WriteLine("A hit is not a landing order. The product decision is in this project's README.");
         if (IsDebugBuild())
         {
             Console.WriteLine();
@@ -100,8 +102,8 @@ static class VariableBinaryStringProbe
         }
 
         Console.WriteLine(land
-            ? $"decision: land  (best {best!.Operation} @ {best.Cardinality} ratio {best.Ratio:F3})"
-            : $"decision: do-not-land  (best {best!.Operation} @ {best.Cardinality} ratio {best.Ratio:F3})");
+            ? $"bar: hit  (best {best!.Operation} @ {best.Cardinality} ratio {best.Ratio:F3})  not a landing order"
+            : $"bar: missed  (best {best!.Operation} @ {best.Cardinality} ratio {best.Ratio:F3})");
         Console.WriteLine($"sink {sink}");
         return 0;
     }
@@ -122,11 +124,11 @@ static class VariableBinaryStringProbe
 
         foreach ((string left, string right) in pairs)
         {
-            int stringSign = Math.Sign(left.CompareTo(right));
-            int spanSign = Math.Sign(left.AsSpan().CompareTo(right.AsSpan(), StringComparison.CurrentCulture));
-            if (stringSign != spanSign)
+            int ordinalSign = Math.Sign(string.CompareOrdinal(left, right));
+            int spanSign = Math.Sign(left.AsSpan().CompareTo(right.AsSpan(), StringComparison.Ordinal));
+            if (ordinalSign != spanSign)
             {
-                Console.WriteLine($"contract fail: CompareTo sign {stringSign} vs span CurrentCulture {spanSign} for '{left}' / '{right}'");
+                Console.WriteLine($"contract fail: CompareOrdinal sign {ordinalSign} vs span Ordinal {spanSign} for '{left}' / '{right}'");
                 return 3;
             }
 
@@ -143,21 +145,23 @@ static class VariableBinaryStringProbe
         var order = new int[sample.Length];
         for (int i = 0; i < order.Length; i++)
             order[i] = i;
-        order.AsSpan().Sort((a, b) => sample[a].CompareTo(sample[b]));
+        order.AsSpan().Sort((a, b) => string.CompareOrdinal(sample[a], sample[b]));
         for (int i = 1; i < order.Length; i++)
         {
             string previous = sample[order[i - 1]];
             string current = sample[order[i]];
-            int stringCmp = previous.CompareTo(current);
-            int spanCmp = previous.AsSpan().CompareTo(current.AsSpan(), StringComparison.CurrentCulture);
-            if (stringCmp > 0 || Math.Sign(stringCmp) != Math.Sign(spanCmp))
+            int ordinalCmp = string.CompareOrdinal(previous, current);
+            int spanCmp = previous.AsSpan().CompareTo(current.AsSpan(), StringComparison.Ordinal);
+            if (ordinalCmp > 0 || Math.Sign(ordinalCmp) != Math.Sign(spanCmp))
             {
-                Console.WriteLine("contract fail: sample argsort sign disagreed with span CurrentCulture");
+                Console.WriteLine("contract fail: sample argsort sign disagreed with span Ordinal");
                 return 3;
             }
         }
 
-        Console.WriteLine("contract: span CurrentCulture matches string.CompareTo; SequenceEqual matches string.Equals");
+        int culture = Math.Sign("i".CompareTo("I"));
+        int ordinal = Math.Sign(string.CompareOrdinal("i", "I"));
+        Console.WriteLine($"contract: span Ordinal matches CompareOrdinal; SequenceEqual matches string.Equals; i vs I culture sign {culture}, ordinal sign {ordinal}");
         return 0;
     }
 
@@ -393,12 +397,12 @@ static class VariableBinaryStringProbe
 
     readonly struct StringIndexComparer : IComparer<int>
     {
-        public int Compare(int x, int y) => strings[x].CompareTo(strings[y]);
+        public int Compare(int x, int y) => string.CompareOrdinal(strings[x], strings[y]);
     }
 
     readonly struct BinaryIndexComparer : IComparer<int>
     {
-        public int Compare(int x, int y) => Row(x).CompareTo(Row(y), StringComparison.CurrentCulture);
+        public int Compare(int x, int y) => Row(x).CompareTo(Row(y), StringComparison.Ordinal);
     }
 
     sealed class CellResult(string operation, string cardinality, double stringMs, double binaryMs, double ratio, int binaryWins)
