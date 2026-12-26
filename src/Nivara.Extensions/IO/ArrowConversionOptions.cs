@@ -25,7 +25,12 @@ public class ArrowConversionOptions
     /// <see cref="UnsupportedTypeException"/> naming the column rather than silently copying.
     /// </para>
     /// <para>
-    /// Export only: <c>ArrowInterop.FromArrowTable</c> ignores this option. Default is false.
+    /// Import is opt-in and strict. <c>ArrowInterop.FromArrowTable</c> and
+    /// <c>ArrowInterop.FromArrowArray</c> alias a null-free, element-aligned, little-endian
+    /// values buffer of the same primitive set, or throw <see cref="UnsupportedTypeException"/>.
+    /// They do not copy when this flag is set. A null-bearing column is rejected. A multi-chunk
+    /// column is rejected unless <see cref="PreserveChunkStructure"/> is also set, in which case
+    /// each chunk keeps its own lease. Default is false, which keeps the copying import.
     /// </para>
     /// </remarks>
     public bool UseZeroCopy { get; set; } = false;
