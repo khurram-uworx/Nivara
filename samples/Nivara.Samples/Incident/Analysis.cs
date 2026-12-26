@@ -1,10 +1,10 @@
-using System.Diagnostics;
 using Nivara.Expressions;
 using Nivara.IO;
 using Nivara.Linq;
 using Nivara.Operations;
 using Nivara.Query;
 using Nivara.Silk;
+using System.Diagnostics;
 
 namespace Nivara.Samples.Incident;
 

@@ -1,4 +1,3 @@
-using System.Reflection;
 using NUnit.Framework;
 
 namespace Nivara.Tests.Docs;
@@ -34,7 +33,7 @@ public class DocumentationSnippetInventoryTests
                 + "+2 #1934: SpaceOps frame-native example moved from ungated DECISION-MODELS + agent-tool registration/invocation example, both gated/compiled; "
                 + "+1 #1931: corpus-bound SpaceOps MEAI tools example in docs/SPACEOPS.md, gated/compiled)");
             Assert.That(excludedCount, Is.EqualTo(3));
-            Assert.That(ungatedCount, Is.EqualTo(149),
+            Assert.That(ungatedCount, Is.EqualTo(148),
                 "+1 for docs/SAFETENSORS.md: SafeTensorsWriter usage example (#1726), ungated; "
                 + "+4 for docs/research/MEAI-DECISION.md: MEAI decision learning hub (+3 over the original 1 sketch block; ungated); "
                 + "+1 for docs/DECISION-MODELS.md: VDM MEAI/MEVD composition illustrative block (excluded, ungated); "
@@ -43,10 +42,11 @@ public class DocumentationSnippetInventoryTests
                 + "-4 for docs/STREAMING-PROPOSAL.md removal (stale Phase 1 proposal deleted; remaining work moved to docs/plan/STREAMING2.md); "
                 + "+1 for docs/BLAS.md: UseClBlast resident GEMM example (#2056), ungated; "
                 + "docs/BLAS.md prefer-CLBlast branch replaced the scoped-registration fence (net zero, still ungated and unverified); "
-                + "+1 for docs/BLAS.md: CLBlast, then OpenBLAS, then CPU call-order example (#2076), ungated");
-            Assert.That(all.Length, Is.EqualTo(268),
+                + "+1 for docs/BLAS.md: CLBlast, then OpenBLAS, then CPU call-order example (#2076), ungated; "
+                + "-1 for docs/BLAS.md: #2056 resident GEMM fence folded into the #2076 call-order Gemm example (duplicate call, not extra coverage)");
+            Assert.That(all.Length, Is.EqualTo(267),
                 "the repository-wide snippet count moved; update this number deliberately. The gate "
-                + "compiles 116 of these blocks (119 gated minus the 3 excluded), leaving 149 ungated "
+                + "compiles 116 of these blocks (119 gated minus the 3 excluded), leaving 148 ungated "
                 + "and therefore unverified; a drop here is reduced coverage, not a neutral event");
         });
     }

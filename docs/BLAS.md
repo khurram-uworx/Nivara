@@ -36,18 +36,46 @@ Ranges that do not overlap: resident is faster than hybrid only on batched-8x768
 
 Managed is the default, and it is what runs when a native call returns null. Opt in only when the operation is a GEMM or GEMV and the operands are already in the memory that path uses. There is no preference switch: `UseClBlast` does not fall through to OpenBLAS, and `UseOpenBlas` does not upload to a device. ADR-013 forbids a host-span adapter that would hide that copy. The library does not reject a slower choice. The table above is the bound for the shapes it measured.
 
-The caller tries CLBlast, then OpenBLAS, then continues on Nivara CPU:
+Two libraries expose `Gemm`, with the same `(m, n, k, bTransposed)` and different memory. The program below takes the device arm when that session opens, otherwise the host arm, otherwise managed. That order is the caller's, not a ranking. A caller who needs the product on the host for this call, and does not want the round-trip column, opens OpenBLAS and skips `UseClBlast`. Repeating `gpu.Gemm` on the same buffers, without another upload, is the resident column. `CopyToHost` is the read that fills `c`; it waits. `UseOpenBlas(threadCount: 1, openBlasThreads: 1)` is the default. The table used `threadCount: 16` and `openBlasThreads: 1` on a 16-processor machine. Managed has no `Gemm`.
 
 ```csharp
+using Nivara;
 using Nivara.Extensions.Blas;
 
-using ClBlastDeviceBlas? clblast = NivaraBlas.UseClBlast();
-if (clblast is null)
+const int m = 64, n = 96, k = 128;
+float[] a = new float[m * k];
+float[] b = new float[n * k]; // stored [n, k]
+float[] c = new float[m * n];
+
+using ClBlastDeviceBlas? gpu = NivaraBlas.UseClBlast();
+if (gpu is not null)
 {
-    using OpenBlasHostBlas? openBlas = NivaraBlas.UseOpenBlas();
-    if (openBlas is null)
+    // Round-trip, not resident: one upload, one submit, one blocking read.
+    // Gemm does not take these arrays, does not finish, and does not run Nivara MatMul.
+    // The session owns the buffers. A failed status is not a cue to call OpenBLAS.
+    IDeviceBuffer da = gpu.CreateBuffer(DeviceBlasPrecision.Single, a.Length);
+    IDeviceBuffer db = gpu.CreateBuffer(DeviceBlasPrecision.Single, b.Length);
+    IDeviceBuffer dc = gpu.CreateBuffer(DeviceBlasPrecision.Single, c.Length);
+    DeviceBlasStatus upA = gpu.CopyToDevice(a, da, 0);
+    DeviceBlasStatus upB = gpu.CopyToDevice(b, db, 0);
+    DeviceBlasStatus submitted = gpu.Gemm(da, db, dc, m, n, k, bTransposed: true);
+    DeviceBlasStatus down = gpu.CopyToHost(dc, c, 0);
+    if (!upA.IsSuccess || !upB.IsSuccess || !submitted.IsSuccess || !down.IsSuccess)
+        Console.WriteLine($"{submitted.Operation} {submitted.Code} {submitted.Detail}");
+}
+else
+{
+    string? whyGpu = NivaraBlas.LastDiagnostic; // the next Use* overwrites this
+    using OpenBlasHostBlas? cpu = NivaraBlas.UseOpenBlas(threadCount: 1, openBlasThreads: 1);
+    if (cpu is null)
     {
-        // Nivara CPU. Both calls returned null.
+        Console.WriteLine(whyGpu);
+        Console.WriteLine(NivaraBlas.LastDiagnostic);
+        // No Gemm here. Nivara MatMul stays managed.
+    }
+    else
+    {
+        cpu.Gemm(a, b, c, m, n, k, bTransposed: true); // c is filled before this returns
     }
 }
 ```
@@ -204,29 +232,7 @@ DLL search order, first hit that loads:
 
 Canonical dev location: `lib/clblast.dll` (gitignored). Official asset: CLBlast 1.7.0 windows-x64, `CLBlast-1.7.0-windows-x64.7z`, file `bin/clblast.dll`.
 
-```csharp
-using Nivara;
-using Nivara.Extensions.Blas;
-
-using ClBlastDeviceBlas? gpu = NivaraBlas.UseClBlast();
-if (gpu is null)
-{
-    Console.WriteLine(NivaraBlas.LastDiagnostic);
-    return;
-}
-
-using (gpu)
-{
-    IDeviceBuffer a = gpu.CreateBuffer(DeviceBlasPrecision.Single, 64 * 128);
-    IDeviceBuffer b = gpu.CreateBuffer(DeviceBlasPrecision.Single, 96 * 128);
-    IDeviceBuffer c = gpu.CreateBuffer(DeviceBlasPrecision.Single, 64 * 96);
-    gpu.CopyToDevice(hostA, a, 0);
-    gpu.CopyToDevice(hostB, b, 0);
-    DeviceBlasStatus submitted = gpu.Gemm(a, b, c, 64, 96, 128, bTransposed: true);
-    gpu.Queue.Finish();
-    gpu.CopyToHost(c, hostC, 0);
-}
-```
+The device arm under [Which path](#which-path) is this call. `CopyToHost` waits for the read, so that example does not also call `Queue.Finish`. `Finish` is the fence when the bytes stay on the device.
 
 The comparison command is `dotnet run -c Release --project tests/Nivara.GpuProbe -- clblast-compare --rounds 20`. `clblast` and `clblast-cold` remain the historical assessment and the process-first cold run. They are not this table.
 
