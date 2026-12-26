@@ -17,7 +17,7 @@
 - Classification uses fields the seam already returns. `Confidence` is winner mass and is not rewritten on abstention:
   - `natural_none` when the choice is `none`/`no_match` and `Confidence <= NoneProbability` (none was the winning mass).
   - `threshold` otherwise.
-- Nearest `Answer == "none"`: every option `Count == 0` is `missing_evidence`; any hit but none supported is `insufficient_evidence`. Empty option list (before search) is `no_candidates`.
+- Nearest `Answer == "none"`: every option `Count == 0` is `missing_evidence`; any hit but none supported is `insufficient_evidence`. Empty option list is also `missing_evidence`. MEAI rejects empty choice candidates and score questions with fewer than two levels, so that guard is not a public path and does not get its own reason.
 - Refusal semantics do not change. No fallback from a head abstention.
 
 ## Blast radius
@@ -31,7 +31,7 @@
 
 ## Proposed changes
 
-1. Extend `VdmDecisionMetadata` with `AbstentionReason` and `AbstentionThreshold`, plus constants `natural_none`, `threshold`, `missing_evidence`, `insufficient_evidence`, `no_candidates`. Update the `Confidence` doc: head refusals keep observed top probability; nearest refusals stay 0.
+1. Extend `VdmDecisionMetadata` with `AbstentionReason` and `AbstentionThreshold`, plus constants `natural_none`, `threshold`, `missing_evidence`, `insufficient_evidence`. Update the `Confidence` doc: head refusals keep observed top probability; nearest refusals stay 0.
 2. Populate reason, preserved head confidence, and linear-head threshold on refusal paths. Success metadata leaves the new fields null.
 3. Sample wire: keep `type` and `error`. Add `source`, `abstentionReason`, `confidence`, `calibrated`, `noneProbability`, `abstained`, `threshold` (null when unknown) on refusals. Add `source`, `calibrated`, `abstained`, `noneProbability` on answered choice/noul/score.
 4. Document the wire and the reason rules. Changelog under Unreleased Added (not Breaking, because the shipped constructor remains).

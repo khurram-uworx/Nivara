@@ -13,17 +13,75 @@ namespace Nivara.AI;
 /// </param>
 /// <param name="NoneProbability">Probability mass assigned to the modeled none/no-match outcome, when applicable.</param>
 /// <param name="Abstained">Whether the engine abstained from selecting a concrete option (none/no-match outcome or confidence below the configured threshold).</param>
-/// <param name="Confidence">Confidence of the selected answer (max probability over requested candidates), or 0 for refusals.</param>
+/// <param name="Confidence">
+/// Confidence of the selected answer. For an answered decision this is the max probability over requested candidates.
+/// For a head refusal this is the observed top probability (winner mass), not rewritten to 0.
+/// For a nearest-outcome refusal this is 0, because that path has no probability distribution.
+/// </param>
 /// <param name="Source">Decision source: <c>head</c> (any configured <see cref="IVdmChoiceHead"/> implementation) or <c>nearest_outcome</c>.</param>
+/// <param name="AbstentionReason">
+/// Why a refusal abstained, or <c>null</c> on an answered decision. Values are the
+/// <c>AbstentionReason*</c> constants on this type.
+/// </param>
+/// <param name="AbstentionThreshold">
+/// Configured confidence threshold that was available on the deciding head, or <c>null</c> when the head seam
+/// does not expose one (cosine and custom heads) or the decision was not a head refusal.
+/// A null threshold is a deliberate omission, not a threshold of zero.
+/// </param>
 public sealed record VdmDecisionMetadata(
     bool Calibrated,
     double NoneProbability,
     bool Abstained,
     double Confidence,
-    string Source)
+    string Source,
+    string? AbstentionReason,
+    double? AbstentionThreshold)
 {
+    /// <summary>
+    /// Initializes metadata without an abstention reason or threshold.
+    /// Existing positional and named callers keep this constructor.
+    /// </summary>
+    /// <param name="Calibrated">Whether a temperature calibration transform was fitted and applied.</param>
+    /// <param name="NoneProbability">Probability mass of the modeled none/no-match outcome.</param>
+    /// <param name="Abstained">Whether the engine abstained.</param>
+    /// <param name="Confidence">Selected-answer confidence, or 0 for a nearest-outcome refusal.</param>
+    /// <param name="Source">Decision source: <c>head</c> or <c>nearest_outcome</c>.</param>
+    public VdmDecisionMetadata(bool Calibrated, double NoneProbability, bool Abstained, double Confidence, string Source)
+        : this(Calibrated, NoneProbability, Abstained, Confidence, Source, AbstentionReason: null, AbstentionThreshold: null)
+    {
+    }
+
+    /// <summary>
+    /// Deconstructs the original five metadata fields. The abstention reason and threshold are not included.
+    /// </summary>
+    /// <param name="Calibrated">Whether a temperature calibration transform was fitted and applied.</param>
+    /// <param name="NoneProbability">Probability mass of the modeled none/no-match outcome.</param>
+    /// <param name="Abstained">Whether the engine abstained.</param>
+    /// <param name="Confidence">Selected-answer confidence, or 0 for a nearest-outcome refusal.</param>
+    /// <param name="Source">Decision source: <c>head</c> or <c>nearest_outcome</c>.</param>
+    public void Deconstruct(out bool Calibrated, out double NoneProbability, out bool Abstained, out double Confidence, out string Source)
+    {
+        Calibrated = this.Calibrated;
+        NoneProbability = this.NoneProbability;
+        Abstained = this.Abstained;
+        Confidence = this.Confidence;
+        Source = this.Source;
+    }
+
     /// <summary>Additional-properties key used to store VDM metadata on a MEAI decision answer.</summary>
     public const string AdditionalPropertiesKey = "nivara.vdm";
+
+    /// <summary>Abstention reason: the none/no-match outcome was the winning mass.</summary>
+    public const string AbstentionReasonNaturalNone = "natural_none";
+
+    /// <summary>Abstention reason: top confidence was below the configured threshold, or the choice was rewritten to none.</summary>
+    public const string AbstentionReasonThreshold = "threshold";
+
+    /// <summary>Abstention reason: nearest-outcome search found no evidence for any requested option.</summary>
+    public const string AbstentionReasonMissingEvidence = "missing_evidence";
+
+    /// <summary>Abstention reason: nearest-outcome hits exist, but none meet the support requirement.</summary>
+    public const string AbstentionReasonInsufficientEvidence = "insufficient_evidence";
 
     /// <summary>Tries to read VDM metadata from a decision answer's additional properties.</summary>
     public static bool TryGet(DecisionAnswer answer, out VdmDecisionMetadata? metadata)

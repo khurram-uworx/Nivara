@@ -215,8 +215,9 @@ public sealed class VdmDecisionClient : IDecisionClient
         string goal,
         CancellationToken cancellationToken)
     {
+        // Unreachable from GetDecisionAsync: MEAI rejects empty choice candidates and short score level lists.
         if (optionIds.Count == 0)
-            return DistributionResult.Refused("nearest_outcome");
+            return DistributionResult.Refused("nearest_outcome", VdmDecisionMetadata.AbstentionReasonMissingEvidence);
 
         if (head is not null)
         {
@@ -231,7 +232,13 @@ public sealed class VdmDecisionClient : IDecisionClient
             {
                 if (headDecision.Abstained || VdmDecisionMapping.IsNone(headDecision.Choice))
                 {
-                    return DistributionResult.Refused("head", calibrated: headDecision.Calibrated, noneProbability: headDecision.NoneProbability);
+                    return DistributionResult.Refused(
+                        "head",
+                        VdmDecisionMapping.ClassifyHeadAbstention(headDecision),
+                        calibrated: headDecision.Calibrated,
+                        noneProbability: headDecision.NoneProbability,
+                        confidence: headDecision.Confidence,
+                        abstentionThreshold: head is VdmLinearChoiceHead linear ? linear.AbstentionThreshold : null);
                 }
 
                 // Report head probabilities for the requested candidate ids as observed (not renormalized).
@@ -255,7 +262,7 @@ public sealed class VdmDecisionClient : IDecisionClient
 
         var nearest = await store.DecideNearestOutcomeAsync(embedding, optionIds, k: nearestK, minSupport: minSupport, goal: goal, ct: cancellationToken).ConfigureAwait(false);
         if (string.Equals(nearest.Answer, "none", StringComparison.OrdinalIgnoreCase))
-            return DistributionResult.Refused("nearest_outcome");
+            return DistributionResult.Refused("nearest_outcome", ClassifyNearestRefusal(nearest));
 
         // Evidence-derived distribution (same formula as VDM nearest-outcome sample): score = max(0, meanOutcome) * max(1, count).
         // For minimize, invert so lower mean outcome yields higher preference.
@@ -280,7 +287,7 @@ public sealed class VdmDecisionClient : IDecisionClient
         }
 
         if (!anySupported)
-            return DistributionResult.Refused("nearest_outcome");
+            return DistributionResult.Refused("nearest_outcome", ClassifyNearestRefusal(nearest));
 
         var distribution = new Dictionary<string, double>(StringComparer.Ordinal);
         if (total <= 0d)
@@ -319,8 +326,32 @@ public sealed class VdmDecisionClient : IDecisionClient
         public static DistributionResult Success(IReadOnlyDictionary<string, double> probabilities, VdmDecisionMetadata metadata)
             => new(probabilities, metadata);
 
-        public static DistributionResult Refused(string source, bool calibrated = false, double noneProbability = 0d)
-            => new(null, new VdmDecisionMetadata(calibrated, noneProbability, Abstained: true, Confidence: 0d, Source: source));
+        public static DistributionResult Refused(
+            string source,
+            string abstentionReason,
+            bool calibrated = false,
+            double noneProbability = 0d,
+            double confidence = 0d,
+            double? abstentionThreshold = null)
+            => new(null, new VdmDecisionMetadata(
+                calibrated,
+                noneProbability,
+                Abstained: true,
+                confidence,
+                source,
+                abstentionReason,
+                abstentionThreshold));
+    }
+
+    static string ClassifyNearestRefusal(NearestOutcomeDecision nearest)
+    {
+        foreach (var summary in nearest.Options.Values)
+        {
+            if (summary.Count > 0)
+                return VdmDecisionMetadata.AbstentionReasonInsufficientEvidence;
+        }
+
+        return VdmDecisionMetadata.AbstentionReasonMissingEvidence;
     }
 
     /// <inheritdoc />
@@ -408,4 +439,13 @@ static class VdmDecisionMapping
     internal static bool IsNone(string option)
         => string.Equals(option, "none", StringComparison.OrdinalIgnoreCase)
         || string.Equals(option, "no_match", StringComparison.OrdinalIgnoreCase);
+
+    internal static string ClassifyHeadAbstention(VdmChoiceDecision decision)
+    {
+        // None was the winning mass. A configured threshold is not required to explain the refusal.
+        if (IsNone(decision.Choice) && decision.Confidence <= decision.NoneProbability)
+            return VdmDecisionMetadata.AbstentionReasonNaturalNone;
+
+        return VdmDecisionMetadata.AbstentionReasonThreshold;
+    }
 }
