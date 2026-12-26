@@ -136,6 +136,19 @@ a throwaway harness:
   `release/run-benchmarks.cmd`. Debug builds exit without a decision.
 
   `dotnet run -c Release --project tests/Nivara.PerformanceTests -- --string-layout`
+
+  **Decision record (2026-12-26).** `dotnet run -c Release --project tests/Nivara.PerformanceTests -- --string-layout`. Runtime 11.0.1, X64, little-endian, culture en-US, seed 2081, 1,000,000 ASCII rows, lengths 16–32, 30 interleaved rounds, 5 warmups, noise band ±3%. Ratio = median(`string[]`) / median(variable-binary). The repeated cardinalities reuse one `string` instance per distinct value, so `string.Equals` can return on reference identity; the byte span cannot. These numbers are the decision record, not a live invariant. `src/` was not changed.
+
+  | Cell | string[] ms | variable-binary ms | ratio | vb wins | Bar |
+  | --- | ---: | ---: | ---: | ---: | --- |
+  | sort, 100 distinct | 1394.972 | 4289.698 | 0.325 | 0/30 | no |
+  | groupby, 100 distinct | 8.485 | 29.578 | 0.287 | 0/30 | no |
+  | sort, 10,000 distinct | 2143.009 | 4956.956 | 0.432 | 2/30 | no |
+  | groupby, 10,000 distinct | 9.921 | 24.725 | 0.401 | 0/30 | no |
+  | sort, all distinct | 2263.434 | 2176.926 | 1.040 | 14/30 | no |
+  | groupby, all distinct | 62.937 | 35.263 | 1.785 | 30/30 | yes |
+
+  The mechanical 1.30 bar fired on groupby at all distinct only. Sort is slower at 100 and 10,000 and inside a few percent at all distinct. Groupby is slower at 100 and 10,000. Landing was not started.
 - `--gemm` — tiled-GEMM regression gate (#435): the lasting promotion of the deleted
   `%TEMP%\opencode\gemm-measure\` harness. Loads all ten ILGPU GEMM kernels
   (`samples/Nivara.Samples/Gpu/GemmKernels.cs` — `OneToOne`, `Row4`, the M2 fused

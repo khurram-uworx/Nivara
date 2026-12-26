@@ -82,19 +82,20 @@ If the human then clears a landing, the shape is one internal type implementing 
 
 ## Verification
 
-- Probe startup contract check (sign of compare) before any timed round.
-- One Release run of `--string-layout`. Capture the log. Do not rerun.
+- Probe startup contract check passed: span `CurrentCulture` matches `string.CompareTo`; `SequenceEqual` matches `string.Equals`.
+- One Release run, 2026-12-26, runtime 11.0.1, X64, en-US, seed 2081. Log: not committed. Do not rerun.
+- Ratios (string[] ms / variable-binary ms): sort 0.325 / 0.432 / 1.040 and groupby 0.287 / 0.401 / 1.785 at 100 / 10,000 / all distinct. Only groupby at all distinct clears 1.30 (1.785, 30/30). The repeated cardinalities reuse one `string` instance per distinct value, so `string.Equals` can return on reference identity.
+- `src/` was not changed. Landing is paused for a human decision. The issue's mechanical rule says land; four of the six cells are large regressions, and realizing the one win requires a groupby equality path that scans bytes rather than the indexer.
 - `dotnet format Nivara.slnx whitespace --verify-no-changes --no-restore` before the probe commit, and again before any later commit.
-- No NUnit timing assertion. If the bar is missed, no `src/` diff and no new NUnit test.
-- If the bar is hit, targeted storage tests only after the landing shape is cleared. Ask before any suite wider than one fixture. The user has already approved the post-PR test pass of the PR test plan.
+- No NUnit timing assertion. No new NUnit test unless a landing is cleared.
 
 ## Planned commits
 
 1. `docs: plan #2081 string-layout probe in TODO.md` — this file.
 2. `Add the #2081 string-layout probe` — probe, `Program.Main` dispatch, README flag (no ratios yet).
-3. `Record the #2081 string-layout decision` — README ratios and land / do-not-land. No `src/` change if the bar was missed.
-4. Only if the bar was hit and the human cleared the landing shape: one commit per logical unit (storage type, sort/groupby dispatch, tests). Not planned in detail until the number exists.
-5. `docs: remove TODO.md — plan executed` — after both G2 reviews clear.
+3. `Record the #2081 string-layout ratios` — README table. Bar hit on one cell. No `src/` change. Landing paused.
+4. Only if the human clears a landing despite the regressions: one commit per logical unit (storage type, sort/groupby dispatch, tests).
+5. `docs: remove TODO.md — plan executed` — after both G2 reviews clear. Not yet: the land / do-not-land call is open.
 
 ## Blast radius
 
