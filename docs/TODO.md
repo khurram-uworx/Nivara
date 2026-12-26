@@ -8,9 +8,15 @@ Issue #1911. The sample trains one `VdmLinearChoiceHead` on all nine seeds and n
 
 ## Decision already made
 
+Human choice on the seed: add a public weight-seed constructor. Do not change the shipped constructor signature. Add `VdmLinearChoiceHead(int dimensions, IReadOnlyList<string> options, int weightSeed, float learningRate = 0.01f, bool includeNone = false, double temperature = 1.0, double? abstentionThreshold = null)`. Remove the internal three-argument constructor so the signatures do not collide. A positional `int` third argument is the seed, not the learning rate. Existing named `learningRate:` calls stay on the shipped constructor. Bias stays zero. The same seed is reproducible on the same runtime. Null seed remains `Random.Shared` on the shipped constructor.
+
+Apply `SelectAbstentionThreshold` only when the selected threshold is strictly above 0. A selected `0.0` would replace the floor and never abstain. Inspect with `apply: false`, then apply only a positive threshold.
+
+## Decision already made — wiring
+
 Human choice: wire it through. The printed decision and `VdmDecisionClient` use the held-out-calibrated head. That changes the demo decision line and endpoint behavior. Do not reopen a print-only demo.
 
-Do not put threshold `1.0` on that served head. A finite softmax confidence is always strictly below `1.0`, so every endpoint answer would refuse. `AbstentionThreshold` has no setter. The served head is constructed with a floor of `0.5`, then `SelectAbstentionThreshold(heldOut, minCoverage: 1.0 / heldOut.Count, apply: true)` may replace it. Min-accuracy is not applied: it prefers the lowest threshold and often returns `0.0`, which never abstains.
+Do not put threshold `1.0` on that served head. A finite softmax confidence is always strictly below `1.0`, so every endpoint answer would refuse. `AbstentionThreshold` has no setter. The served head is constructed with a floor of `0.5` and `weightSeed: 1`. `SelectAbstentionThreshold(heldOut, minCoverage: 1.0 / heldOut.Count, apply: false)` may replace that floor only when the selected threshold is strictly above 0. Min-accuracy is not applied: it prefers the lowest threshold and often returns `0.0`, which never abstains.
 
 With-none resolution is a labeled extra print, not the served head. Adding `none` to the served head would change probability mass on every request. The served head stays threshold-only: `Choice` remains the argmax and `Abstained` signals the refusal. `VdmDecisionClient.ClassifyHeadAbstention` already maps that to `AbstentionReasonThreshold`.
 
@@ -32,17 +38,19 @@ After the space-ops early returns, split the existing seeds by key. No new input
 - Held out: `acct-3`, `bill-3`, `ship-3`. Three examples, three labels. That satisfies `CalibrateTemperature`.
 
 ```csharp
-var head = new VdmLinearChoiceHead(dimensions, options, learningRate: 0.05f, abstentionThreshold: 0.5);
+var head = new VdmLinearChoiceHead(dimensions, options, weightSeed: 1, learningRate: 0.05f, abstentionThreshold: 0.5);
 // train on the six, epochs 300, same as today
 var calibration = head.CalibrateTemperature(heldOut, apply: true);
-var selection = head.SelectAbstentionThreshold(heldOut, minCoverage: 1.0 / heldOut.Count, apply: true);
+var selection = head.SelectAbstentionThreshold(heldOut, minCoverage: 1.0 / heldOut.Count, apply: false);
+if (selection.Found && selection.Threshold is > 0)
+    selection = head.SelectAbstentionThreshold(heldOut, minCoverage: 1.0 / heldOut.Count, apply: true);
 var decision = head.Predict(queryEmbedding);
 ```
 
 Print, in this order:
 
 - Fitted `Temperature`, example count, `NegativeLogLikelihood`, `BaselineNegativeLogLikelihood`, `Applied`, and `head.IsCalibrated`.
-- Threshold selection: `Found`, `Applied`, selected threshold, coverage, answered accuracy, and the head's active `AbstentionThreshold` after the call. If `Found` is false, the `0.5` floor remains.
+- Threshold selection: `Found`, whether it was applied, selected threshold, coverage, answered accuracy, and the head's active `AbstentionThreshold` after the call. A missing or zero selection leaves the `0.5` floor.
 - The billing query decision: `Choice`, `Confidence`, `Abstained`, `Calibrated`, `NoneProbability`, and `AbstentionThreshold`.
 - Each held-out seed on that same head, with the same fields, so a below-threshold row is visible when one exists.
 
@@ -105,20 +113,21 @@ No `docs/*.md` reader file is added or removed (`docs/TODO.md` is excluded from 
 - `samples/NivaraVdm/Program.cs`: demo train/predict/serve head only. Benchmark and space-ops return earlier.
 - `samples/NivaraVdm/README.md`: demo, endpoint, benchmark, and limitation prose.
 - Downstream of the served head: `VdmDecisionClient.GetDecisionAsync` will see `IsCalibrated == true` and a non-null threshold. A below-threshold predict becomes a wire refusal with `abstentionReason=threshold`. No client code change.
-- No `PublicAPI`, package validation, or CHANGELOG edit. The sample is not a package surface.
+- Additive public constructor on `Nivara.Extensions`. Shipped constructor stays. `PublicAPI.Unshipped.txt` and `CHANGELOG.md` record it. No package-validation suppression. The sample is not a package surface.
 - Tests that cover the library contract, not this host: `VdmLinearChoiceHeadTests` (`CalibrateTemperature_*`, `SelectAbstentionThreshold_*`, `Predict_ThresholdOne_*`) and `VdmDecisionClientTests` (`GetDecisionAsync_HeadCalibrated_PropagatesCalibratedMetadata`, `GetDecisionAsync_HeadThresholdWithoutNone_ReportsThresholdReason`).
 
 ## Planned commits
 
 1. `docs: plan #1911 calibration demo in TODO.md`
 2. `docs: record G1 grounding for the VDM calibration demo` if grounding adds notes and does not change the plan.
-3. `Demonstrate held-out temperature calibration on the NivaraVdm served head` — `Program.cs`, including a floor adjustment if the hash run requires one.
-4. `docs: describe the calibrated NivaraVdm demo and its limits` — README.
-5. `docs: remove TODO.md — plan executed` after both G2 reviews clear.
+3. `Add a public weight-seed constructor to VdmLinearChoiceHead` — constructor, PublicAPI.Unshipped, CHANGELOG, test.
+4. `Demonstrate held-out temperature calibration on the NivaraVdm served head` — `Program.cs`, including a floor adjustment if the hash run requires one.
+5. `docs: describe the calibrated NivaraVdm demo and its limits` — README.
+6. `docs: remove TODO.md — plan executed` after both G2 reviews clear.
 
 ## Grounding (G1)
 
-Not cleared. One decision is open. Do not implement until the human answers it.
+Cleared. The human chose a public weight-seed constructor. No further decision.
 
 - Microsoft Learn, .NET 11: `IEmbeddingGenerator<string, Embedding<float>>.GenerateAsync` returns `GeneratedEmbeddings<Embedding<float>>`. The vector is `embedding.Vector` (`ReadOnlyMemory<float>`). The sample already goes through `OutcomeStore.EmbedAsync`. This change does not call `GenerateAsync` differently and does not add an embedding middleware. No plan change.
 - No Tensor, Half, or BFloat16 member is involved. No compile probe.
