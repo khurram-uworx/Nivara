@@ -139,6 +139,7 @@ public class VdmLinearChoiceHeadTests
         Assert.That(decision.Confidence, Is.EqualTo(expected.Max()).Within(1e-12));
         Assert.That(decision.NoneProbability, Is.EqualTo(0.0));
         Assert.That(decision.Probabilities.ContainsKey("none"), Is.False);
+        Assert.That(decision.AbstentionThreshold, Is.EqualTo(1.0));
     }
 
     [Test]

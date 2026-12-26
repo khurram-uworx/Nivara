@@ -740,6 +740,24 @@ public class VdmDecisionClientTests
     }
 
     [Test]
+    public async Task GetDecisionAsync_CustomHeadThreshold_PropagatesDecisionThreshold()
+    {
+        var metadata = await DecideHeadRefusalAsync(new VdmChoiceDecision(
+            Choice: "billing",
+            Confidence: 0.4,
+            Probabilities: new Dictionary<string, double>(StringComparer.Ordinal) { ["account"] = 0.3, ["billing"] = 0.4 },
+            NoneProbability: 0d,
+            Abstained: true,
+            Calibrated: false,
+            AbstentionThreshold: 0.55));
+
+        Assert.That(metadata.AbstentionReason, Is.EqualTo(VdmDecisionMetadata.AbstentionReasonThreshold));
+        Assert.That(metadata.Confidence, Is.EqualTo(0.4).Within(0.0001));
+        Assert.That(metadata.AbstentionThreshold, Is.EqualTo(0.55));
+        Assert.That(metadata.Source, Is.EqualTo("head"));
+    }
+
+    [Test]
     public async Task GetDecisionAsync_HeadThresholdWithNone_ReportsRewriteAsThreshold()
     {
         var metadata = await DecideHeadRefusalAsync(new VdmChoiceDecision(
