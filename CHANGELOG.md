@@ -21,6 +21,8 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 ### Changed
 
+- **VDM option and finite checks**: linear choice heads reject null, empty, whitespace, and ordinal-duplicate labels, and at most one `none`/`no_match` alias. Labels are not trimmed. Cosine heads reject empty, whitespace, and duplicate labels; caller-supplied none aliases stay rejected. Non-finite embeddings and computed logits throw before probability, training, or calibration math. A non-finite calibration negative log-likelihood throws instead of being returned. The temperature-1 fallback is unchanged when that baseline is finite. A top probability equal to the abstention threshold does not abstain.
+
 - **Eager Nvz and Parquet assembly**: a read of two or more row groups keeps groups longer than 10,000 rows as chunks instead of copying every decoded element into one array. Groups that sum to 10,000 or fewer may still be one column. `TryGetSpan` returns false on that chunked column until something materialises it. Indexers still work. `ReadChunk` still returns one group. Public `NivaraFrame.Concat` is unchanged. Parquet extract copies each chunk span and does not materialise the source.
 
 - **VDM temperature fit**: `VdmLinearChoiceHead` and `VdmCosineAbstentionChoiceHead` share one deterministic inverse-temperature solve on `[exp(-5), exp(5)]`. The fitted negative log-likelihood is no worse than temperature `1`. The fitted temperature can differ from the old 201-point grid. Signatures are unchanged.
