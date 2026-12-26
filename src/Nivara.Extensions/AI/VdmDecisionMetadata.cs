@@ -18,7 +18,7 @@ namespace Nivara.AI;
 /// For a head refusal this is the observed top probability (winner mass), not rewritten to 0.
 /// For a nearest-outcome refusal this is 0, because that path has no probability distribution.
 /// </param>
-/// <param name="Source">Decision source: <c>head</c>, or <c>nearest_outcome</c> for the client fallback and a successful <see cref="VdmNearestOutcomeChoiceHead"/>.</param>
+/// <param name="Source">Decision source: <c>head</c>, or <c>nearest_outcome</c> for the client fallback, a successful <see cref="VdmNearestOutcomeChoiceHead"/>, or a head that set <see cref="VdmChoiceDecision.ReportedSource"/> to that value.</param>
 /// <param name="AbstentionReason">
 /// Why a refusal abstained, or <c>null</c> on an answered decision. Values are the
 /// <c>AbstentionReason*</c> constants on this type.

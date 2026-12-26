@@ -361,6 +361,39 @@ public class VdmCompositeChoiceHeadTests
     }
 
     [Test]
+    public async Task GetDecisionAsync_CustomHeadNearestSource_ReportsNearestOutcome()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateEmptyStoreAsync(embedder);
+        var decision = Success("account", calibrated: true) with { ReportedSource = "nearest_outcome" };
+        using var client = new VdmDecisionClient(store, new CountingHead(_ => decision));
+
+        var response = await client.GetDecisionAsync(ChoiceRequest());
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+
+        Assert.That(answer.SelectedCandidateId, Is.EqualTo("account"));
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.Source, Is.EqualTo("nearest_outcome"));
+        Assert.That(metadata.Calibrated, Is.True);
+        Assert.That(client.TerminalNearestSearchCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_CustomHeadOtherSource_StaysHead()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateEmptyStoreAsync(embedder);
+        var decision = Success("account") with { ReportedSource = "custom" };
+        using var client = new VdmDecisionClient(store, new CountingHead(_ => decision));
+
+        var response = await client.GetDecisionAsync(ChoiceRequest());
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.Source, Is.EqualTo("head"));
+    }
+
+    [Test]
     public void NearestOutcomeChoiceHead_NullStore_Throws()
     {
         Assert.Throws<ArgumentNullException>(() => new VdmNearestOutcomeChoiceHead(null!));

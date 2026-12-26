@@ -600,9 +600,10 @@ public sealed record VdmChoiceDecision(
 
     /// <summary>
     /// Source the decision client should report, or <c>null</c> to keep <c>head</c>.
-    /// Only <c>nearest_outcome</c> is honored. Not part of the public constructor surface.
+    /// Only <c>nearest_outcome</c> is honored. Any other value is reported as <c>head</c>.
+    /// Set this with an object initializer. It is not a positional constructor argument.
     /// </summary>
-    internal string? ReportedSource { get; init; }
+    public string? ReportedSource { get; init; }
 }
 
 /// <summary>Summary of a VDM head training run.</summary>
