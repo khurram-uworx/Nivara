@@ -114,7 +114,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     {
         if (!NumericKernelDispatcher.TryGreaterThan(x, y, destination))
         {
-            var comparer = Comparer<T>.Default;
+            var comparer = ElementOrder.For<T>();
             for (int i = 0; i < x.Length; i++)
             {
                 destination[i] = comparer.Compare(x[i], y) > 0;
@@ -129,7 +129,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     {
         if (!NumericKernelDispatcher.TryGreaterThan(x, y, destination))
         {
-            var comparer = Comparer<T>.Default;
+            var comparer = ElementOrder.For<T>();
             for (int i = 0; i < x.Length; i++)
             {
                 destination[i] = comparer.Compare(x[i], y[i]) > 0;
@@ -144,7 +144,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     {
         if (!NumericKernelDispatcher.TryLessThan(x, y, destination))
         {
-            var comparer = Comparer<T>.Default;
+            var comparer = ElementOrder.For<T>();
             for (int i = 0; i < x.Length; i++)
             {
                 destination[i] = comparer.Compare(x[i], y) < 0;
@@ -159,7 +159,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     {
         if (!NumericKernelDispatcher.TryLessThan(x, y, destination))
         {
-            var comparer = Comparer<T>.Default;
+            var comparer = ElementOrder.For<T>();
             for (int i = 0; i < x.Length; i++)
             {
                 destination[i] = comparer.Compare(x[i], y[i]) < 0;
@@ -195,7 +195,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     {
         if (!NumericKernelDispatcher.TryGreaterThanOrEqual(x, y, destination))
         {
-            var comparer = Comparer<T>.Default;
+            var comparer = ElementOrder.For<T>();
             for (int i = 0; i < x.Length; i++)
             {
                 destination[i] = comparer.Compare(x[i], y) >= 0;
@@ -207,7 +207,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     {
         if (!NumericKernelDispatcher.TryGreaterThanOrEqual(x, y, destination))
         {
-            var comparer = Comparer<T>.Default;
+            var comparer = ElementOrder.For<T>();
             for (int i = 0; i < x.Length; i++)
             {
                 destination[i] = comparer.Compare(x[i], y[i]) >= 0;
@@ -219,7 +219,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     {
         if (!NumericKernelDispatcher.TryLessThanOrEqual(x, y, destination))
         {
-            var comparer = Comparer<T>.Default;
+            var comparer = ElementOrder.For<T>();
             for (int i = 0; i < x.Length; i++)
             {
                 destination[i] = comparer.Compare(x[i], y) <= 0;
@@ -231,7 +231,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     {
         if (!NumericKernelDispatcher.TryLessThanOrEqual(x, y, destination))
         {
-            var comparer = Comparer<T>.Default;
+            var comparer = ElementOrder.For<T>();
             for (int i = 0; i < x.Length; i++)
             {
                 destination[i] = comparer.Compare(x[i], y[i]) <= 0;
@@ -1183,7 +1183,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     {
         var data = storage.Data.Span;
         var result = new bool[data.Length];
-        var comparer = Comparer<T>.Default;
+        var comparer = ElementOrder.For<T>();
 
         ReadOnlyMemory<bool>? resultNullMask = null;
         var nullMask = storage.NullMaskMemory;
@@ -1220,7 +1220,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
         var leftData = storage.Data.Span;
         var rightData = other.storage.Data.Span;
         var result = new bool[leftData.Length];
-        var comparer = Comparer<T>.Default;
+        var comparer = ElementOrder.For<T>();
 
         ReadOnlyMemory<bool>? resultNullMask = null;
         var leftNulls = storage.NullMaskMemory;
@@ -1304,7 +1304,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     {
         var data = storage.Data.Span;
         var result = new bool[data.Length];
-        var comparer = Comparer<T>.Default;
+        var comparer = ElementOrder.For<T>();
 
         ReadOnlyMemory<bool>? resultNullMask = null;
         var nullMask = storage.NullMaskMemory;
@@ -1341,7 +1341,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
         var leftData = storage.Data.Span;
         var rightData = other.storage.Data.Span;
         var result = new bool[leftData.Length];
-        var comparer = Comparer<T>.Default;
+        var comparer = ElementOrder.For<T>();
 
         ReadOnlyMemory<bool>? resultNullMask = null;
         var leftNulls = storage.NullMaskMemory;
@@ -1430,7 +1430,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     {
         var data = storage.Data.Span;
         var result = new bool[data.Length];
-        var comparer = Comparer<T>.Default;
+        var comparer = ElementOrder.For<T>();
 
         // Handle null propagation
         ReadOnlyMemory<bool>? resultNullMask = null;
@@ -1470,7 +1470,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
         var leftData = storage.Data.Span;
         var rightData = other.storage.Data.Span;
         var result = new bool[leftData.Length];
-        var comparer = Comparer<T>.Default;
+        var comparer = ElementOrder.For<T>();
 
         // Handle null propagation
         ReadOnlyMemory<bool>? resultNullMask = null;
@@ -1561,7 +1561,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     {
         var data = storage.Data.Span;
         var result = new bool[data.Length];
-        var comparer = Comparer<T>.Default;
+        var comparer = ElementOrder.For<T>();
 
         // Handle null propagation
         ReadOnlyMemory<bool>? resultNullMask = null;
@@ -1601,7 +1601,7 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
         var leftData = storage.Data.Span;
         var rightData = other.storage.Data.Span;
         var result = new bool[leftData.Length];
-        var comparer = Comparer<T>.Default;
+        var comparer = ElementOrder.For<T>();
 
         // Handle null propagation
         ReadOnlyMemory<bool>? resultNullMask = null;

@@ -204,10 +204,7 @@ internal static class ClassificationMetrics
     static bool isValid(bool[]? predictedMask, bool[]? actualMask, int row)
         => (predictedMask is null || !predictedMask[row]) && (actualMask is null || !actualMask[row]);
 
-    static IComparer<T> sortComparer<T>()
-        => typeof(T) == typeof(string)
-            ? (IComparer<T>)(object)StringComparer.Ordinal
-            : Comparer<T>.Default;
+    static IComparer<T> sortComparer<T>() => ElementOrder.For<T>();
 
     static NivaraFrame buildMatrixFrame<T>(ClassificationCounts<T> counts, IColumn predicted) where T : notnull
     {

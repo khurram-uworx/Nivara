@@ -397,6 +397,19 @@ public class SortOperationTests
     }
 
     [Test]
+    public void Execute_StringColumn_SortsOrdinalNotCurrentCulture()
+    {
+        var names = NivaraColumn.Create(new[] { "i", "I", "\u0131" });
+        var input = new Dictionary<string, IColumn> { ["Names"] = names };
+        var operation = new SortOperation("Names", SortDirection.Ascending);
+
+        var result = operation.Execute(input);
+
+        var sorted = (NivaraColumn<string>)result["Names"];
+        Assert.That(sorted.ToArray(), Is.EqualTo(new[] { "I", "i", "\u0131" }));
+    }
+
+    [Test]
     public void Execute_LargeDataset_FastPath_PreservesStability()
     {
         var rng = new Random(42);

@@ -28,7 +28,7 @@ public sealed class NivaraSeries<T> : IEnumerable<T>, IDisposable, IEquatable<Ni
 
     sealed class TopKPriorityComparer : IComparer<TopKPriority>
     {
-        readonly IComparer<T> scoreComparer = Comparer<T>.Default;
+        readonly IComparer<T> scoreComparer = ElementOrder.For<T>();
 
         public int Compare(TopKPriority x, TopKPriority y)
         {
@@ -940,7 +940,7 @@ public sealed class NivaraSeries<T> : IEnumerable<T>, IDisposable, IEquatable<Ni
         if (Length == 0)
             return Array.Empty<int>();
 
-        var comparer = Comparer<T>.Default;
+        var comparer = ElementOrder.For<T>();
         var indices = Enumerable.Range(0, Length).ToArray();
         Array.Sort(indices, (leftIndex, rightIndex) =>
         {
@@ -1021,7 +1021,7 @@ public sealed class NivaraSeries<T> : IEnumerable<T>, IDisposable, IEquatable<Ni
 
     (string? Label, T Score)[] topKDescendingWithHeap(int count)
     {
-        var comparer = Comparer<T>.Default;
+        var comparer = ElementOrder.For<T>();
         var heap = new PriorityQueue<int, TopKPriority>(count, new TopKPriorityComparer());
 
         for (int i = 0; i < Length; i++)
