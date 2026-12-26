@@ -91,6 +91,57 @@ static class VdmHeadProfileProbe
         return 0;
     }
 
+    public static int RunBatch()
+    {
+        var lines = new List<string>();
+        void Write(string line)
+        {
+            Console.WriteLine(line);
+            lines.Add(line);
+        }
+
+        Write("=== VDM linear choice head mini-batch profile (human-run) ===");
+        Write($"Runtime: {Environment.Version}  Platform: {RuntimeInformation.OSArchitecture}");
+        if (IsDebugBuild())
+            Write("WARNING: Debug build — numbers are not representative. Run with -c Release.");
+        Write("One epoch. Median of 3 after 1 warmup. batchSize 1 is the per-example trajectory; larger batches are a different Adam trajectory.");
+        Write("");
+        Write($"{"examples",10} {"options",8} {"dim",6} {"batch",8} {"ms",12} {"bytes",14}");
+
+        foreach (int examples in new[] { 1_000, 10_000 })
+        {
+            foreach (int dimensions in new[] { 384, 768 })
+            {
+                const int options = 100;
+                var labeled = BuildExamples(examples, options, dimensions, seed: 1);
+                var optionNames = OptionNames(options);
+                foreach (int batchSize in new[] { 1, 32, 256, examples })
+                {
+                    var measured = Measure(() =>
+                    {
+                        using var head = new VdmLinearChoiceHead(dimensions, optionNames);
+                        _ = head.Train(labeled, epochs: 1, batchSize: batchSize);
+                    });
+                    Write($"{examples,10} {options,8} {dimensions,6} {batchSize,8} {measured.MedianMs,12:F3} {measured.Bytes,14}");
+                }
+            }
+        }
+
+        string? root = FindRepoRoot();
+        if (root is null)
+        {
+            Write("Repo root not found; table was not written to release/vCurrent.");
+            return 0;
+        }
+
+        string dir = Path.Combine(root, "release", "vCurrent");
+        Directory.CreateDirectory(dir);
+        string path = Path.Combine(dir, "vdm-head-batch.txt");
+        File.WriteAllText(path, string.Join(Environment.NewLine, lines) + Environment.NewLine, Encoding.UTF8);
+        Write($"Wrote {path}");
+        return 0;
+    }
+
     static string Row(string leg, int examples, int options, int dimensions, (double MedianMs, long Bytes) measurement)
         => $"{leg,-12} {examples,10} {options,8} {dimensions,6} {measurement.MedianMs,12:F3} {measurement.Bytes,14}";
 

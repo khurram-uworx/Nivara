@@ -69,6 +69,9 @@ a throwaway harness:
   and one training epoch at 1k/10k examples, 3/20/100 options, dims 384/768, plus a single
   9-example × 300-epoch train. Synthetic embeddings. Writes `release/vCurrent/vdm-head-profile.txt`
   when the repo root is found. No pass/fail threshold. Human-run only.
+- `--vdm-head-batch` — one-epoch mini-batch comparison (`batchSize` 32, 256, and the full set)
+  at 1k/10k examples, 100 options, dims 384/768. Writes `release/vCurrent/vdm-head-batch.txt`.
+  Human-run only.
 - `--spaceops-mmd` — interleaved A/B of the scalar vs `TensorPrimitives.Dot` quadratic
 - `--spaceops-silk` — CPU vs Silk SpaceOps A/B (k-NN + MMD) at n=512/1024, d=128/384/768 (issue #1903); human-run, requires OpenCL
   form in `SpaceOps.PopulationShiftRbfMmd` at n = 512/1024 with 199 permutations, plus a
