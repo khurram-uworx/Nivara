@@ -2,7 +2,7 @@
 
 > **Production/usage doc:** [docs/BLAS.md](../../docs/BLAS.md) — opt-in API, the same-host comparison table, and the constraints.
 >
-> **CPU-only record:** [tests/Nivara.SimdProbe/BLAS.md](../Nivara.SimdProbe/BLAS.md). That table is a different harness. Do not read it as a column next to the numbers here.
+> **CPU-only record:** [tests/Nivara.SimdProbe/OPENBLAS.md](../Nivara.SimdProbe/OPENBLAS.md). That table is a different harness. Do not read it as a column next to the numbers here.
 
 The probe is `tests/Nivara.GpuProbe/OpenCl/ClBlastProbe.cs`. It does not use `Nivara.Silk` or `Silk.NET.OpenCL`. The product session is `NivaraBlas.UseClBlast` (`ClBlastDeviceBlas`). It does not register `IGemmProvider` or `IGemvProvider`.
 

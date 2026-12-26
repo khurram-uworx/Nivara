@@ -416,7 +416,7 @@ Both compute `A[M x K] · B[K x N]`.
 
 #### The OpenBLAS legs (opt-in)
 
-`docs/BLAS.md` (and the probe record in `tests/Nivara.SimdProbe/BLAS.md`) documents the OpenBLAS opt-in path and measurements. There is no official OpenBLAS NuGet, so the DLL is supplied by path and
+`docs/BLAS.md` (and the probe record in `tests/Nivara.SimdProbe/OPENBLAS.md`) documents the OpenBLAS opt-in path and measurements. There is no official OpenBLAS NuGet, so the DLL is supplied by path and
 nothing is restored:
 
 ```bash

@@ -356,7 +356,7 @@ NivaraInference (`--openblas`, `--threads`, `--openblas-threads`, default 1).
 [BLAS usage and constraints](../../docs/BLAS.md).
 
 Shape-level managed-versus-OpenBLAS numbers are not repeated here. They live in
-[the SimdProbe record](../../tests/Nivara.SimdProbe/BLAS.md). That record is
+[the SimdProbe record](../../tests/Nivara.SimdProbe/OPENBLAS.md). That record is
 shape-dependent: larger square and tall GEMM win; small-batch GEMM does not. This
 sample's online path uses batch size 128, and this README has no streamix OpenBLAS
 timing of its own, so `--openblas` stays an explicit opt-in rather than a claimed speedup.
