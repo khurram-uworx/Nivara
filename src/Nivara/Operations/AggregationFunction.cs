@@ -423,7 +423,7 @@ public sealed class MinAggregation : AggregationFunction
 
     /// <summary>
     /// Boxed scalar fallback for genuinely non-numeric element types (string/DateTime/custom
-    /// structs), preserving the prior Comparer&lt;object&gt; behavior.
+    /// structs). Strings compare ordinally.
     /// </summary>
     static object? MinScalarBoxed(IColumn column, IReadOnlyList<int> groupIndices)
     {
@@ -439,9 +439,8 @@ public sealed class MinAggregation : AggregationFunction
             return null;
 
         object min = validValues[0];
-        var comparer = Comparer<object>.Default;
         for (int i = 1; i < validValues.Count; i++)
-            if (comparer.Compare(validValues[i], min) < 0)
+            if (ElementOrder.CompareObjects(validValues[i], min) < 0)
                 min = validValues[i];
 
         return min;
@@ -527,7 +526,7 @@ public sealed class MaxAggregation : AggregationFunction
 
     /// <summary>
     /// Boxed scalar fallback for genuinely non-numeric element types (string/DateTime/custom
-    /// structs), preserving the prior Comparer&lt;object&gt; behavior.
+    /// structs). Strings compare ordinally.
     /// </summary>
     static object? MaxScalarBoxed(IColumn column, IReadOnlyList<int> groupIndices)
     {
@@ -543,9 +542,8 @@ public sealed class MaxAggregation : AggregationFunction
             return null;
 
         object max = validValues[0];
-        var comparer = Comparer<object>.Default;
         for (int i = 1; i < validValues.Count; i++)
-            if (comparer.Compare(validValues[i], max) > 0)
+            if (ElementOrder.CompareObjects(validValues[i], max) > 0)
                 max = validValues[i];
 
         return max;

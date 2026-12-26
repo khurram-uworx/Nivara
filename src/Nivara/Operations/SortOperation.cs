@@ -331,7 +331,7 @@ internal sealed class MultiColumnComparer : IComparer<int>
         => compareTyped((NivaraColumn<T>)column, indexX, indexY, sortKey);
 
     /// <summary>
-    /// Compares two values from a typed column without boxing, via <see cref="Comparer{T}.Default"/>.
+    /// Compares two values from a typed column without boxing, via <see cref="ElementOrder"/>.
     /// Nulls are read from the column's null mask and honor the sort key's <see cref="NullOrdering"/>.
     /// </summary>
     static int compareTyped<T>(NivaraColumn<T> column, int indexX, int indexY, SortKey sortKey)
@@ -344,7 +344,7 @@ internal sealed class MultiColumnComparer : IComparer<int>
         if (xNull) return sortKey.NullOrdering == NullOrdering.NullsFirst ? -1 : 1;
         if (yNull) return sortKey.NullOrdering == NullOrdering.NullsFirst ? 1 : -1;
 
-        int comparison = Comparer<T>.Default.Compare(column[indexX], column[indexY]);
+        int comparison = ElementOrder.Compare(column[indexX], column[indexY]);
         return sortKey.Direction == SortDirection.Ascending ? comparison : -comparison;
     }
 
@@ -366,11 +366,7 @@ internal sealed class MultiColumnComparer : IComparer<int>
         if (valueY == null)
             return sortKey.NullOrdering == NullOrdering.NullsFirst ? 1 : -1;
 
-        int comparison;
-        if (valueX is IComparable comparableX)
-            comparison = comparableX.CompareTo(valueY);
-        else
-            comparison = string.Compare(valueX.ToString(), valueY.ToString(), StringComparison.Ordinal);
+        int comparison = ElementOrder.CompareObjects(valueX, valueY);
 
         return sortKey.Direction == SortDirection.Ascending ? comparison : -comparison;
     }

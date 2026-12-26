@@ -70,7 +70,7 @@ internal static class SortKeyComparerFactory
             var data = col.ToArray();
             return (x, y) =>
             {
-                int cmp = data[x].CompareTo(data[y]);
+                int cmp = ElementOrder.Compare(data[x], data[y]);
                 if (cmp != 0) return desc ? -cmp : cmp;
                 return 0;
             };
@@ -85,7 +85,7 @@ internal static class SortKeyComparerFactory
                 if (xNull && yNull) return 0;
                 if (xNull) return nullOrd == NullOrdering.NullsFirst ? -1 : 1;
                 if (yNull) return nullOrd == NullOrdering.NullsFirst ? 1 : -1;
-                int cmp = c[x].CompareTo(c[y]);
+                int cmp = ElementOrder.Compare(c[x], c[y]);
                 if (cmp != 0) return desc ? -cmp : cmp;
                 return 0;
             };

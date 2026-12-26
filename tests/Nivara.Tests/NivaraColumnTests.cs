@@ -1019,9 +1019,9 @@ public class NivaraColumnTests
         {
             Assert.That(stringEquals[i], Is.EqualTo(stringValues[i] == stringTarget),
                 $"String equals at index {i}");
-            Assert.That(stringGreater[i], Is.EqualTo(string.Compare(stringValues[i], stringTarget) > 0),
+            Assert.That(stringGreater[i], Is.EqualTo(string.CompareOrdinal(stringValues[i], stringTarget) > 0),
                 $"String greater than at index {i}");
-            Assert.That(stringLess[i], Is.EqualTo(string.Compare(stringValues[i], stringTarget) < 0),
+            Assert.That(stringLess[i], Is.EqualTo(string.CompareOrdinal(stringValues[i], stringTarget) < 0),
                 $"String less than at index {i}");
         }
 
@@ -1047,6 +1047,17 @@ public class NivaraColumnTests
             Assert.That(dateLess[i], Is.EqualTo(dateValues[i] < dateTarget),
                 $"DateTime less than at index {i}");
         }
+    }
+
+    [Test]
+    public void GreaterThan_StringColumn_UsesOrdinalOrder()
+    {
+        var column = NivaraColumn.Create(new[] { "i", "I" });
+
+        var greaterThanI = column.GreaterThan("I");
+
+        Assert.That(greaterThanI[0], Is.True);
+        Assert.That(greaterThanI[1], Is.False);
     }
 
     /// <summary>

@@ -436,6 +436,15 @@ public class AggregationFunctionTests
         }
 
         [Test]
+        public void Apply_WithMixedCaseStrings_ReturnsOrdinalMinimum()
+        {
+            var column = NivaraColumn.Create(new[] { "i", "I" });
+            var result = AggregationFunctions.Min().Apply(column, new List<int> { 0, 1 });
+
+            Assert.That(result, Is.EqualTo("I"));
+        }
+
+        [Test]
         public void Apply_WithDecimalValues_ReturnsMinimum()
         {
             // Arrange

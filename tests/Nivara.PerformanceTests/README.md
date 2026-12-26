@@ -125,6 +125,30 @@ a throwaway harness:
   | gte column | 13.743 | 11.135 | 15.983 | yes |
   | lte scalar | 1.775 | 1.725 | 2.811 | yes |
   | lte column | 11.886 | 11.733 | 15.531 | yes |
+- `--string-layout` — issue 2081 measurement probe. 1,000,000 ASCII rows, lengths 16–32,
+  cardinalities 100 / 10,000 / all distinct. Compares a `string[]` with a local native-endian
+  UTF-16 byte buffer plus `int` offsets. Sort is an argsort: `string.CompareOrdinal` versus
+  `ReadOnlySpan<char>.CompareTo(..., StringComparison.Ordinal)`. Groupby hashes are
+  filled before the timed region; the timed work is equality (`string.Equals` versus
+  `SequenceEqual` on the char span). Five warmups, 30 rounds, the first side alternates,
+  noise band ±3%. Ratio = median(`string[]`) / median(variable-binary). Greater than 1 means
+  the byte layout is faster. Prints `bar: hit` or `bar: missed`. A hit is not a landing order.
+  Not part of `release/run-benchmarks.cmd`. Debug builds exit without a bar.
+
+  `dotnet run -c Release --project tests/Nivara.PerformanceTests -- --string-layout`
+
+  **Decision record (2026-12-26).** `dotnet run -c Release --project tests/Nivara.PerformanceTests -- --string-layout`. Runtime 11.0.1, X64, little-endian, culture en-US, seed 2081, 1,000,000 ASCII rows, lengths 16–32, 30 interleaved rounds, 5 warmups, noise band ±3%. That run's sort cell used culture-sensitive `string.CompareTo`. Ratio = median(`string[]`) / median(variable-binary). The repeated cardinalities reuse one `string` instance per distinct value, so `string.Equals` can return on reference identity; the byte span cannot. These numbers are the decision record, not a live invariant. The layout was not landed. Production string order is now ordinal (`ElementOrder`), and the probe sort cell matches that. A later run will not reproduce this table.
+
+  | Cell | string[] ms | variable-binary ms | ratio | vb wins | Bar |
+  | --- | ---: | ---: | ---: | ---: | --- |
+  | sort, 100 distinct | 1394.972 | 4289.698 | 0.325 | 0/30 | no |
+  | groupby, 100 distinct | 8.485 | 29.578 | 0.287 | 0/30 | no |
+  | sort, 10,000 distinct | 2143.009 | 4956.956 | 0.432 | 2/30 | no |
+  | groupby, 10,000 distinct | 9.921 | 24.725 | 0.401 | 0/30 | no |
+  | sort, all distinct | 2263.434 | 2176.926 | 1.040 | 14/30 | no |
+  | groupby, all distinct | 62.937 | 35.263 | 1.785 | 30/30 | yes |
+
+  The mechanical 1.30 bar fired on groupby at all distinct only. Sort is slower at 100 and 10,000 and a wash at all distinct. Groupby is slower at 100 and 10,000. Decision: do not land. One cell does not pay for those regressions or for a second string storage type. The probe prints `bar: hit` or `bar: missed`, never a landing order.
 - `--gemm` — tiled-GEMM regression gate (#435): the lasting promotion of the deleted
   `%TEMP%\opencode\gemm-measure\` harness. Loads all ten ILGPU GEMM kernels
   (`samples/Nivara.Samples/Gpu/GemmKernels.cs` — `OneToOne`, `Row4`, the M2 fused

@@ -95,10 +95,13 @@ internal static class RowGroupFilterEvaluator
         var convertedA = Convert.ChangeType(a, targetType);
         var convertedB = Convert.ChangeType(b, targetType);
 
+        if (targetType == typeof(string))
+            return string.CompareOrdinal(convertedA as string, convertedB as string);
+
         if (convertedA is IComparable comparableA)
             return comparableA.CompareTo(convertedB);
 
-        return string.Compare(convertedA?.ToString(), convertedB?.ToString(), StringComparison.Ordinal);
+        return string.CompareOrdinal(convertedA?.ToString(), convertedB?.ToString());
     }
 
     internal sealed class RowGroupColumnStats
