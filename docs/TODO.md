@@ -94,6 +94,12 @@ Held for the human. Do not implement, and do not file until they ask.
 3. `Use TensorPrimitives.SumOfSquares in MiniLM L2 normalize`
 4. `docs: remove TODO.md — plan executed` (only after G2 clears)
 
-## Grounding note (filled at G1)
+## Grounding note (G1)
 
-Pending the post-commit grounding pass. Implementation does not start until that pass confirms the two APIs and finds no new decision.
+Cleared. No new decision; the session already authorized this plan, and grounding did not amend it.
+
+- [IsFiniteAll](https://learn.microsoft.com/dotnet/api/system.numerics.tensors.tensorprimitives.isfiniteall?view=net-11.0) and [IsZeroAll](https://learn.microsoft.com/dotnet/api/system.numerics.tensors.tensorprimitives.iszeroall?view=net-11.0): empty span returns `false`. The length guard in the plan is required.
+- [SumOfSquares(ReadOnlySpan&lt;float&gt;)](https://learn.microsoft.com/dotnet/api/system.numerics.tensors.tensorprimitives.sumofsquares?view=net-11.0): returns `float`, `0` if empty, no intermediate buffer. Exact results may differ by OS/architecture. That is accepted; this is not a bit-identical claim. Do not use `Norm`.
+- Scalar `Multiply(ReadOnlySpan<float>, float, Span<float>)` is the in-place scale already used by `VdmCosineAbstentionChoiceHead.NormalizeInPlace`. Overlap is allowed when the spans start at the same location.
+- Learn still has no `TensorPrimitives.DistanceSquared`. `SquaredL2` stays out.
+- Code-memory: `IsFinite` callers are `ValidateVector`, `SearchFilteredByDistanceAsync`, and `FindExactMatchAsync`, all in `OutcomeStore.cs`. `L2Normalize(float[])` has no indexed downstream callers outside its declaring type. The other `IsFinite` / `L2Normalize` symbols stay untouched.
