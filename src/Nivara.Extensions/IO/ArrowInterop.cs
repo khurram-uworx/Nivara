@@ -451,7 +451,19 @@ public static class ArrowInterop
     /// </summary>
     private static IList<IArrowArray> ConvertColumnToArrowArraysTyped<T>(IColumn column, ArrowConversionOptions options, string? columnName)
     {
-        if (column is not NivaraColumn<T> typedColumn || typedColumn.Storage is not ChunkedColumn<T> chunked)
+        if (column is not NivaraColumn<T> typedColumn)
+            return [ConvertColumnToArrowArray(column, options, columnName)];
+
+        if (typedColumn.Storage is ILeasedArrowChunks leasedChunks)
+        {
+            var leasedArrays = new IArrowArray[leasedChunks.ChunkCount];
+            for (int i = 0; i < leasedArrays.Length; i++)
+                leasedArrays[i] = ConvertColumnToArrowArray(leasedChunks.ChunkColumn(i), options, columnName);
+
+            return leasedArrays;
+        }
+
+        if (typedColumn.Storage is not ChunkedColumn<T> chunked)
             return [ConvertColumnToArrowArray(column, options, columnName)];
 
         var arrays = new IArrowArray[chunked.ChunkStorages.Length];
@@ -1071,8 +1083,16 @@ public static class ArrowInterop
 
     private static IArrowArray CreateZeroCopyPrimitive<T>(NivaraColumn<T> column, IArrowType arrowType) where T : unmanaged
     {
+        if (column.Storage is LeasedArrowColumnStorage<T> leased)
+        {
+            var (buffer, offset) = leased.ExportLease();
+            var leasedData = new ArrayData(arrowType, column.Length, 0, offset,
+                new[] { ArrowBuffer.Empty, buffer }, System.Array.Empty<ArrayData>());
+            return ArrowArrayFactory.BuildArray(leasedData);
+        }
+
         if (column.Storage is not ColumnStorage<T> storage)
-            throw new InvalidOperationException("Zero-copy Arrow conversion requires array-backed column storage.");
+            throw new InvalidOperationException("Zero-copy Arrow conversion requires array-backed or leased column storage.");
 
         if (!MemoryMarshal.TryGetArray(storage.Data, out var segment) || segment.Array is null)
             throw new InvalidOperationException("Zero-copy Arrow conversion requires contiguous array-backed storage.");
@@ -1239,8 +1259,8 @@ public static class ArrowInterop
     private static IColumn ZeroCopyOne<T>(IArrowArray array, string? columnName, string operationContext)
         where T : unmanaged
     {
-        var lease = RetainValues<T>(array, ZeroCopyLabel(columnName), operationContext);
-        RecordAlias<T>(operationContext, lease.Length, 1);
+        var (lease, copied) = RetainValues<T>(array, ZeroCopyLabel(columnName), operationContext);
+        RecordImport<T>(operationContext, lease.Length, 1, copied);
         return new NivaraColumn<T>(lease);
     }
 
@@ -1279,6 +1299,7 @@ public static class ArrowInterop
         }
 
         var leases = new List<LeasedArrowColumnStorage<T>>(nonEmpty);
+        bool anyCopied = false;
         try
         {
             for (int i = 0; i < chunkCount; i++)
@@ -1287,7 +1308,9 @@ public static class ArrowInterop
                 if (chunk.Length == 0)
                     continue;
 
-                leases.Add(RetainValues<T>(chunk, label, operationContext));
+                var (lease, copied) = RetainValues<T>(chunk, label, operationContext);
+                anyCopied |= copied;
+                leases.Add(lease);
             }
         }
         catch
@@ -1299,12 +1322,12 @@ public static class ArrowInterop
 
         var storage = LeasedArrowChunkStorage<T>.Collapse(leases);
         if (leases.Count > 0)
-            RecordAlias<T>(operationContext, storage.Length, leases.Count);
+            RecordImport<T>(operationContext, storage.Length, leases.Count, anyCopied);
 
         return new NivaraColumn<T>(storage);
     }
 
-    private static LeasedArrowColumnStorage<T> RetainValues<T>(IArrowArray array, string label, string operationContext)
+    private static (LeasedArrowColumnStorage<T> Storage, bool Copied) RetainValues<T>(IArrowArray array, string label, string operationContext)
         where T : unmanaged
     {
         if (!BitConverter.IsLittleEndian)
@@ -1335,27 +1358,35 @@ public static class ArrowInterop
         long byteStart = (long)data.Offset * size;
         long byteCount = (long)array.Length * size;
         var values = data.Buffers[1];
-        if (byteStart < 0 || byteCount < 0 || byteStart > values.Length || values.Length != byteStart + byteCount)
+        if (byteStart < 0 || byteCount < 0 || byteStart > values.Length || byteCount > values.Length - byteStart)
         {
             throw new UnsupportedTypeException(typeof(T),
-                $"{label} values buffer does not hold exactly the slice.");
+                $"{label} values buffer does not hold the slice.");
         }
 
         var window = values.Span.Slice((int)byteStart, (int)byteCount);
         if (!IsElementAligned(window, size))
             throw new UnsupportedTypeException(typeof(T), $"{label} values buffer is not element-aligned.");
 
+        bool exact = values.Length == byteStart + byteCount;
         try
         {
-            if (!LeasedArrowColumnStorage<T>.TryRetain(values, (int)(byteStart / size), array.Length, out var leased) || leased is null)
+            if (exact && LeasedArrowColumnStorage<T>.TryRetain(values, (int)(byteStart / size), array.Length, out var leased) && leased is not null)
+                return (leased, false);
+
+            if (exact && MemoryMarshal.TryGetArray(values.Memory, out _))
             {
-                throw new NivaraIOException(
-                    $"Cannot retain the Arrow values buffer for {label}. ArrowBuffer.Retain does not keep a native memory manager alive after its owner is disposed.",
-                    null,
-                    operationContext);
+                throw new UnsupportedTypeException(typeof(T),
+                    $"{label} values buffer does not hold exactly the slice.");
             }
 
-            return leased;
+            if (!exact && MemoryMarshal.TryGetArray(values.Memory, out _))
+            {
+                throw new UnsupportedTypeException(typeof(T),
+                    $"{label} values buffer does not hold exactly the slice.");
+            }
+
+            return (LeasedArrowColumnStorage<T>.OwnCopy(window, array.Length), true);
         }
         catch (Exception ex) when (ex is not UnsupportedTypeException and not NivaraIOException)
         {
@@ -1393,8 +1424,9 @@ public static class ArrowInterop
     private static string ZeroCopyLabel(string? columnName) =>
         columnName is null ? "the source column" : $"column '{columnName}'";
 
-    private static void RecordAlias<T>(string operationContext, int length, int retainedChunks)
+    private static void RecordImport<T>(string operationContext, int length, int retainedChunks, bool copied)
     {
+        var decision = copied ? "copied" : "alias";
         DiagnosticsTracker.RecordOperation(new OperationDiagnostics(
             operationContext,
             KernelType.Scalar,
@@ -1403,7 +1435,7 @@ public static class ArrowInterop
             hadNulls: false,
             allocatedBytes: 0,
             elapsed: TimeSpan.Zero,
-            notes: $"alias; chunks={retainedChunks}; null-free"));
+            notes: $"{decision}; chunks={retainedChunks}; null-free"));
     }
 
     /// <summary>

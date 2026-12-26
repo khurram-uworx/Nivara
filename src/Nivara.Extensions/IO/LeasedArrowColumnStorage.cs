@@ -44,12 +44,12 @@ sealed class LeasedArrowColumnStorage<T> : IColumnStorage<T>
     /// window is aligned and exactly the slice.
     /// </summary>
     /// <remarks>
-    /// Apache.Arrow 23 <c>ArrowBuffer.Retain</c> refcounts only a buffer constructed from
-    /// <c>IMemoryOwner&lt;byte&gt;</c>. A <c>ReadOnlyMemory&lt;byte&gt;</c> buffer whose object is a
-    /// <c>MemoryManager&lt;byte&gt;</c> — the shape <c>ArrowStreamReader</c> uses for
-    /// <c>NativeMemoryManager</c> — is freed when that manager is disposed, and Retain does not
-    /// stop that. Those buffers are rejected here rather than aliased into a use-after-free.
-    /// A <c>byte[]</c>-backed buffer stays alive because the retained <c>Memory</c> roots the array.
+    /// A <c>byte[]</c> buffer is leasable because the retained <c>Memory</c> roots the array.
+    /// A buffer constructed from <c>IMemoryOwner&lt;byte&gt;</c> is leasable because
+    /// <c>ArrowBuffer.Retain</c> refcounts that handle. Apache.Arrow 23 has no public way to
+    /// see the handle, so that check reads the private field. A <c>NativeMemoryManager</c>
+    /// wrapped only as <c>ReadOnlyMemory&lt;byte&gt;</c> is not leasable: <c>Retain</c> does not
+    /// stop the reader from disposing it. Call <see cref="OwnCopy"/> for that shape.
     /// </remarks>
     internal static bool TryRetain(ArrowBuffer values, int elementStart, int count, out LeasedArrowColumnStorage<T>? storage)
     {
@@ -72,20 +72,45 @@ sealed class LeasedArrowColumnStorage<T> : IColumnStorage<T>
         }
     }
 
+    /// <summary>
+    /// Copies <paramref name="bytes"/> into a <c>byte[]</c> this storage owns, then leases that array.
+    /// Used when the source buffer cannot be retained. The result is not an alias of the source.
+    /// </summary>
+    internal static LeasedArrowColumnStorage<T> OwnCopy(ReadOnlySpan<byte> bytes, int count)
+    {
+        var owned = new byte[bytes.Length];
+        bytes.CopyTo(owned);
+        if (!TryRetain(new ArrowBuffer(owned), 0, count, out var storage) || storage is null)
+            throw new InvalidOperationException("An owned byte[] copy must be leasable.");
+
+        return storage;
+    }
+
+    /// <summary>
+    /// Retains the values buffer for export. The element offset is the start of this view
+    /// inside that buffer.
+    /// </summary>
+    internal (ArrowBuffer Buffer, int ElementOffset) ExportLease()
+    {
+        ThrowIfDisposed();
+        return (lease.RetainBuffer(), start);
+    }
+
     static bool CanLease(ArrowBuffer buffer)
     {
-        const System.Reflection.BindingFlags flags =
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        object boxed = buffer;
-        if (typeof(ArrowBuffer).GetField("_handle", flags)?.GetValue(boxed) is not null)
+        if (MemoryMarshal.TryGetArray(buffer.Memory, out var segment) && (segment.Array is not null || buffer.Length == 0))
             return true;
 
-        var objectField = typeof(ReadOnlyMemory<byte>).GetField("_object", flags);
-        if (objectField is null)
-            return false;
+        return HasRetainedHandle(buffer);
+    }
 
-        var owner = objectField.GetValue(buffer.Memory);
-        return owner is null || owner.GetType().IsArray;
+    static bool HasRetainedHandle(ArrowBuffer buffer)
+    {
+        object boxed = buffer;
+        return typeof(ArrowBuffer).GetField(
+            "_handle",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            ?.GetValue(boxed) is not null;
     }
 
     public int Length
@@ -218,6 +243,12 @@ sealed class LeasedArrowColumnStorage<T> : IColumnStorage<T>
         internal Lease(ArrowBuffer retained) => buffer = retained;
 
         internal bool IsReleased => Volatile.Read(ref released) != 0;
+
+        internal ArrowBuffer RetainBuffer()
+        {
+            ObjectDisposedException.ThrowIf(IsReleased, this);
+            return buffer.Retain();
+        }
 
         internal ReadOnlyMemory<T> Window(int elementStart, int count)
         {

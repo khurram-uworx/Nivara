@@ -3,12 +3,19 @@ using Nivara.Storage;
 
 namespace Nivara.IO;
 
+interface ILeasedArrowChunks
+{
+    int ChunkCount { get; }
+
+    IColumn ChunkColumn(int index);
+}
+
 /// <summary>
 /// Two or more leased Arrow chunks. Construction does not flatten the values buffers.
-/// <see cref="Data"/> and <see cref="IColumnStorage{T}.AsSpan"/> materialise a contiguous
+/// <see cref="IColumnStorage{T}.Data"/> and <see cref="IColumnStorage{T}.AsSpan"/> materialise a contiguous
 /// copy on first request, matching <see cref="ChunkedColumn{T}"/>. That copy is not the storage.
 /// </summary>
-sealed class LeasedArrowChunkStorage<T> : IColumnStorage<T>
+sealed class LeasedArrowChunkStorage<T> : IColumnStorage<T>, ILeasedArrowChunks
     where T : unmanaged
 {
     readonly LeasedArrowColumnStorage<T>[] chunks;
@@ -52,6 +59,16 @@ sealed class LeasedArrowChunkStorage<T> : IColumnStorage<T>
             _ => new LeasedArrowChunkStorage<T>(chunks),
         };
     }
+
+    internal LeasedArrowColumnStorage<T> Chunk(int index)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        return chunks[index];
+    }
+
+    IColumn ILeasedArrowChunks.ChunkColumn(int index) => new NivaraColumn<T>(Chunk(index));
+
+    int ILeasedArrowChunks.ChunkCount => ChunkCount;
 
     internal int ChunkCount
     {

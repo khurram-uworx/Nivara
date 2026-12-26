@@ -31,8 +31,8 @@ public class ArrowConversionOptions
     /// They do not copy when this flag is set. A null-bearing column is rejected. A multi-chunk
     /// column is rejected unless <see cref="PreserveChunkStructure"/> is also set, in which case
     /// each chunk keeps its own lease. A native IPC buffer whose <c>ArrowBuffer.Retain</c> does not
-    /// keep the memory alive throws <see cref="NivaraIOException"/> rather than dangling or copying.
-    /// Default is false, which keeps the copying import.
+    /// keep the memory alive is copied into an owned buffer and recorded as <c>copied</c>, not
+    /// <c>alias</c>. Default is false, which keeps the copying import.
     /// </para>
     /// </remarks>
     public bool UseZeroCopy { get; set; } = false;

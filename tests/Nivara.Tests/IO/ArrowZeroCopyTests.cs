@@ -364,15 +364,66 @@ public class ArrowZeroCopyTests
         var batch = reader.ReadNextRecordBatch();
         Assert.That(batch, Is.Not.Null);
         var read = Table.TableFromRecordBatches(batch!.Schema, new[] { batch });
-        // Arrow 23 ArrowStreamReader backs the batch with NativeMemoryManager and a handle-less
-        // ArrowBuffer. Retain does not keep that manager alive, so aliasing it would dangle
-        // after the reader is disposed. Retention failure throws instead of copying.
-        var exception = Assert.Throws<NivaraIOException>(() => ArrowInterop.FromArrowTable(read, ZeroCopy));
-        Assert.That(exception!.OperationContext, Is.EqualTo("ArrowInterop.FromArrowTable"));
-        Assert.That(exception.Message, Does.Contain("retain"));
+        DiagnosticsTracker.IsEnabled = true;
+        DiagnosticsTracker.ClearRecordedOperations();
+        try
+        {
+            var imported = ArrowInterop.FromArrowTable(read, ZeroCopy).GetColumn<int>("values");
+            batch.Dispose();
+            reader.Dispose();
 
-        batch.Dispose();
-        reader.Dispose();
+            Assert.That(new[] { imported[0], imported[1], imported[2], imported[3] }, Is.EqualTo(values));
+            var notes = DiagnosticsTracker.GetRecordedOperations()
+                .Single(op => op.OperationType == "ArrowInterop.FromArrowTable").Notes;
+            Assert.That(notes, Does.Contain("copied"));
+            Assert.That(notes, Does.Not.Contain("alias"));
+
+            imported.Dispose();
+            Assert.Throws<ObjectDisposedException>(() => { var _ = imported[0]; });
+        }
+        finally
+        {
+            DiagnosticsTracker.ClearRecordedOperations();
+            DiagnosticsTracker.IsEnabled = false;
+        }
+    }
+
+    [Test]
+    public void ToArrowTable_ZeroCopyLeasedImport_SharesValuesBuffer()
+    {
+        var bytes = IntBytes(1, 2, 3, 4);
+        var frame = TableFrame(Int32Type.Default, bytes, ZeroCopy);
+
+        var exported = ArrowInterop.ToArrowTable(frame, ZeroCopy);
+        bytes[0] = 99;
+
+        var array = (Int32Array)exported.Column(0).Data.Array(0);
+        Assert.That(array.GetValue(0), Is.Not.EqualTo(1));
+        Assert.That(array.GetValue(1), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void ToArrowTable_PreserveLeasedChunks_EmitsOneArrayPerChunk()
+    {
+        var first = IntBytes(10, 20);
+        var second = IntBytes(30, 40);
+        var field = new Field("values", Int32Type.Default, nullable: true);
+        var chunks = new IArrowArray[]
+        {
+            (Int32Array)ArrowArrayFactory.BuildArray(new ArrayData(Int32Type.Default, 2, 0, 0, new[] { ArrowBuffer.Empty, new ArrowBuffer(first) })),
+            (Int32Array)ArrowArrayFactory.BuildArray(new ArrayData(Int32Type.Default, 2, 0, 0, new[] { ArrowBuffer.Empty, new ArrowBuffer(second) }))
+        };
+        var options = new ArrowConversionOptions { UseZeroCopy = true, PreserveChunkStructure = true };
+        var imported = ArrowInterop.FromArrowTable(
+            new Table(new Apache.Arrow.Schema(new[] { field }, null), new[] { new Column(field, chunks) }),
+            options);
+        var exported = ArrowInterop.ToArrowTable(imported, options);
+
+        Assert.That(exported.Column(0).Data.ArrayCount, Is.EqualTo(2));
+        first[0] = 99;
+        var chunk = (Int32Array)exported.Column(0).Data.Array(0);
+        Assert.That(chunk.GetValue(0), Is.Not.EqualTo(10));
+        Assert.That(((Int32Array)exported.Column(0).Data.Array(1)).GetValue(0), Is.EqualTo(30));
     }
 
     [Test]
