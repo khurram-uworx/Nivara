@@ -10,7 +10,7 @@ NivaraVdm seeds an app-owned outcome store with past cases (text + option + outc
 
 - **`nearest_outcome` (no trained head)** - embeds the query via MEAI, searches the MEVD vector collection, reduces per-option evidence in a NivaraFrame (mean outcome, count, spread, mean distance, evidence IDs), and picks the option with the best supported outcome. Optional epsilon-greedy metadata (`NearestOutcomeDecisionOptions`) records the sampled action, its propensity, and whether it was exploratory; batch decisions (`DecideNearestOutcomeBatchAsync`) process 1–128 query vectors or state texts in input order.
 - **Ranking and decision logging** - `VdmRanking.RankCandidates` deterministically ranks 1–512 per-row candidate scores (descending score, ordinal candidate-id tie break; raw scores preserved, normalized `RankWeight` is a convenience only). `OutcomeDecisionLog.FromDecision` captures answer, sampled action/propensity, goal, and evidence ids for offline logs. Propensities and logs are for external/offline evaluation: Nivara ships no IPS/SNIPS/ESS or other off-policy estimator, and ranking scores are not a posterior or a distribution over candidates.
-- **Trained VDM head (linear choice family)** — trains a small `VdmLinearChoiceHead` with Nivara AutoDiff over frozen embeddings (cross-entropy on named options), then predicts choice probabilities/confidence/abstention.
+- **Trained VDM head (linear choice family)** — trains a small `VdmLinearChoiceHead` with Nivara AutoDiff over frozen embeddings (cross-entropy on named options), then predicts choice probabilities/confidence/abstention. The demo and the endpoint use a seeded head trained on six seeds. `acct-3`, `bill-3`, and `ship-3` are held out. `CalibrateTemperature(..., apply: true)` fits the softmax temperature on that slice, and a positive held-out coverage threshold can replace the `0.5` floor. The printed billing query can abstain while keeping the argmax label. A second head with `includeNone` and threshold `1.0` prints a `none` refusal and is not served.
 - **Space operations (no head)** — `SpaceOps` answers geometric questions over the same embeddings: nearest reference, k-NN outlier scores, k-NN membership, and a seeded RBF MMD population-shift test. No training, no MEVD/MEAI dependency, and explicitly not a posterior.
 - **Space-ops agent tools** — `SpaceOpsAIFunctions` exposes `NearestReference`, `MembershipByKnnDistance`, `PopulationShiftRbfMmd`, `CompareChoiceLogits`, `KnnOutlierScores`, and `LeaveOneOutCentroidDistances` as MEAI `AIFunction` tools with flat-array JSON inputs, caveated descriptions, and clear input validation.
 - **Decision endpoint** — serves `POST /v1/systemone` (SystemOne-shaped JSON) as a decision-model endpoint surface.
@@ -26,10 +26,11 @@ dotnet run --project samples/NivaraVdm -c Release -- --no-serve --embedder minil
 # EmbeddingGemma-2-270m text embedder (requires local weights; see #1696)
 dotnet run --project samples/NivaraVdm -c Release --no-launch-profile -- --no-serve --embedder embeddinggemma2 --model-dir samples/data/embeddinggemma2
 
-# Explicit no-weights demo (deterministic hash, not semantic)
+# Explicit no-weights demo (deterministic hash, not semantic).
+# Prints fitted T, baseline vs fitted NLL, Calibrated, Abstained, and the choice or refusal.
 dotnet run --project samples/NivaraVdm -c Release -- --no-serve --embedder hash
 
-# Benchmark (in-process, median/mean/min/max; same workload as demo)
+# Benchmark (in-process, median/mean/min/max). Not the calibrated demo workload.
 dotnet run --project samples/NivaraVdm -c Release -- --benchmark --embedder hash --warmup 3 --iters 10
 dotnet run --project samples/NivaraVdm -c Release -- --benchmark --embedder minilm --warmup 3 --iters 10
 
@@ -50,7 +51,7 @@ Embedder selection is required (`--embedder ...`):
 
 Options:
 - `--no-serve`: run demo/benchmark and exit (no HTTP endpoint).
-- `--benchmark`: run in-process benchmark (warmup + timed iterations, median/mean/min/max). Workload = embed + MEVD store + nearest_outcome + train linear head (9 examples, 300 epochs, lr 0.05) + 1 prediction.
+- `--benchmark`: run in-process benchmark (warmup + timed iterations, median/mean/min/max). Workload = embed + MEVD store + nearest_outcome + train linear head (9 examples, 300 epochs, lr 0.05, weightSeed 1, uncalibrated, no abstention threshold) + 1 prediction. This is not the demo head.
 - `--space-ops`: run the geometric space-ops demo over the seed embeddings (nearest reference, k-NN outliers, membership, population shift) and exit. No head/training.
 - `--space-ops-tools`: register the `SpaceOps` MEAI `AIFunction` tools, print their names/descriptions, invoke `spaceNearestReference` with JSON-shaped arguments over the seed embeddings, and exit. No head/training.
 - `--warmup N` / `--iters N`: benchmark pass counts (defaults: 3 warmup, 10 timed).
@@ -225,6 +226,7 @@ python vdm_compare.py benchmark --warmup 3 --iters 10
 - There is no endpoint-mapping test for the sample HTTP host. The mapping itself lives in `Nivara.Samples` and is covered by `VdmSystemOneWireTests`.
 - Nearest-outcome uses explicit per-option MEVD pre-filtered search (squared_l2 distance, connector-independent) with optional scalar metadata filters and exact-match fast path; production should still use a real vector connector/backing store.
 - Head is a linear choice family: supports an explicit `none`/`no_match` option, inference-time softmax temperature scaling, and an optional confidence abstention threshold; there is no residual none-logit beyond the explicit option. `Calibrated` is true only after `CalibrateTemperature(..., apply: true)` fits and applies a temperature on supplied examples (pass held-out examples); it means a calibration transform was applied, not an ECE/bootstrap/report-backed certification. `SelectAbstentionThreshold` selects a threshold on held-out examples for a target answered-accuracy/coverage objective (not-found when unattainable; `apply` only sets the threshold) and `EvaluateCalibration` reports plain held-out diagnostics (ECE, Brier score, mean NLL, reliability bins, answered accuracy/coverage) without claiming report-backed certification. The linear head's learned `none` option differs from Hyperplane's constant `-1e4` none logit.
+- The demo and `POST /v1/systemone` share one head: `weightSeed` 1, trained on `acct-1`/`acct-2`/`bill-1`/`bill-2`/`ship-1`/`ship-2`, temperature fitted on `acct-3`/`bill-3`/`ship-3`. A held-out min-coverage selection replaces the `0.5` floor only when the selected threshold is strictly above 0. On the recorded `--embedder hash` run the selection is `0.417`, so the billing query abstains (`choice` stays `billing`, `Abstained=true`) while `bill-3` and `ship-3` are answered. That number is the seeded hash run, not a contract for another runtime. An answered row can still be wrong (`bill-3` is labeled billing and predicted shipping). The threshold is not a correctness guarantee. A second printed head uses `includeNone` and threshold `1.0` to show `choice=none`; that head is not served and is not calibrated. `--benchmark` still trains on all nine seeds, uncalibrated, with the same weight seed. `Python/vdm_compare.py` is unchanged and still trains on all nine seeds with no calibration. The shipped constructor without `weightSeed` still draws from `Random.Shared`.
 - No auth/rate limiting on the sample endpoint.
 - Propensities and `OutcomeDecisionLog` records are for external/offline evaluation only; Nivara does not provide IPS/SNIPS/ESS or another off-policy estimator. Batch decisions are in-memory, sequential, and capped at 128 items; `VdmRanking.RankCandidates` is pointwise over 1–512 candidates, treats per-row scores as not a distribution over candidates or a posterior, and leaves option-set/scorer consistency and `none`/abstention filtering to the caller.
 
