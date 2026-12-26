@@ -1,8 +1,8 @@
 # POLARS-ROADMAP — the road to a native-.NET columnar engine
 
-**Status:** planning reference · **Scope:** the columnar engine (`src/Nivara`) · **Lens:** `docs/plan/POLARS-REVIEW.md`
+**Status:** closed 2026-12-26. Do not treat this file as a backlog. **Scope:** the columnar engine (`src/Nivara`) · **Lens:** `docs/plan/POLARS-REVIEW.md`
 
-**Reassessed 2026-10-23:** Phases 1–4 are delivered and verified on `main` (solution builds clean, 0 warnings/errors); only Phase 5 (source generators) and the post-roadmap items remain open. See `docs/plan/POLARS-REVIEW.md` §7.
+**Closed 2026-12-26:** Phases 1–4 are delivered. Operator-level fusion is delivered (`OperationFusionRule`, issue #1301). The column surface is already generic (`NivaraColumn<T>.Add` and the other arithmetic methods). Phase 5 source generators are not a roadmap phase anymore; the only leftover tracker is issue #838 and it blocks nothing. NativeAOT stays on issue #1173. GPU offload stays on issue #134. Neither is part of this roadmap.
 
 This is the travel plan for turning Nivara into what a columnar engine *would* be if Polars had been conceived in .NET — not a port, a native design.
 
@@ -144,7 +144,7 @@ Row-level filters are typed too: the last public `dynamic` surface in the core (
 
 ### Phase 5 — Source generators *(the uniquely-.NET differentiator)*
 
-**Status:** not started — no `Nivara.Generators` project or Roslyn analyzer reference exists in the solution yet (verified 2026-10-23). This is the only roadmap phase with no code.
+**Status:** retired with this roadmap (2026-12-26). Not a committed phase. The optional spike remains issue #838 and blocks nothing. Do not file a follow-up implementation issue from this section.
 
 **Motivation:** Roslyn can emit typed schema accessors and specialized query builders at build time — structurally impossible for a Rust engine fronted by Python (Pillar 8). This is Nivara's native trump card, and it is currently untouched.
 
@@ -190,7 +190,7 @@ Row-level filters are typed too: the last public `dynamic` surface in the core (
 | Window functions, core set (Phase 3) | High | ✅ Delivered (#135) |
 | `Over`/`Rank`/`DenseRank` (Phase 3 remainder) | High | ✅ Delivered (#156) |
 | Async-native streaming (Phase 4) | Medium | ✅ Delivered (v1.4.0 + #331) |
-| Source generators (Phase 5) | High, splittable | Phase 5 |
+| Source generators (Phase 5) | Retired | Not a phase. Optional spike is issue #838 |
 
 **What we leverage, not reinvent:** `TensorsHelper` (SIMD kernels), `KernelSelector.DetermineKernelType()`, the `OptimizationEngine` rule set, AutoDiff's proven `IFloatingPointIeee754<T>` + span + `ArrayPool` techniques, `BufferPool`, `docs/LINQ.md` (plan-layer spec), and `docs/AUTODIFF.md` (kernel patterns).
 
@@ -212,7 +212,7 @@ The vision at §0 holds, verified by:
 - Query path performance is within noise of the column path on the same data (`OperationDiagnostics` + benchmarks).
 - Window functions exist with documented, tested semantics.
 - Streaming is async-native with bounded memory and cancellation.
-- Source generators ship typed accessors/builders used on a hot path.
+- Source generators are not required. They were retired with the roadmap; issue #838 is optional and blocks nothing.
 - Full `dotnet build Nivara.slnx` + `dotnet test` green; no new `object?`-boxing expression paths.
 
 ---
