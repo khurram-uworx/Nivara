@@ -1,8 +1,11 @@
+using System.Numerics.Tensors;
+
 namespace Nivara.AI;
 
 /// <summary>
 /// CPU reference forward for EmbeddingGemma-2 text-only (270M) encoder.
-/// Preserves correctness-first math; used as reference/fallback while Silk kernels are brought up.
+/// Float row reductions use TensorPrimitives. The final L2 stays a double accumulator,
+/// and masked attention stays a stable softmax rather than TensorPrimitives.SoftMax.
 /// </summary>
 internal sealed class EmbeddingGemma2CpuTextEncoder
 {
@@ -139,11 +142,11 @@ internal sealed class EmbeddingGemma2CpuTextEncoder
             {
                 int srcOff = r * total + l * pleDim;
                 int dstOff = l * rows * pleDim + r * pleDim; // [layer, row, dim]
-                float ss = 0f;
-                for (int d = 0; d < pleDim; d++) { float v = projected[srcOff + d]; ss += v * v; }
-                float inv = 1f / MathF.Sqrt(ss / pleDim + eps);
-                for (int d = 0; d < pleDim; d++)
-                    result[dstOff + d] = projected[srcOff + d] * inv * pleProjNormW[d];
+                var src = projected.AsSpan(srcOff, pleDim);
+                var dst = result.AsSpan(dstOff, pleDim);
+                float inv = 1f / MathF.Sqrt(TensorPrimitives.SumOfSquares(src) / pleDim + eps);
+                TensorPrimitives.Multiply(src, inv, dst);
+                TensorPrimitives.Multiply(dst, pleProjNormW.AsSpan(0, pleDim), dst);
             }
         }
         return result;
@@ -171,11 +174,11 @@ internal sealed class EmbeddingGemma2CpuTextEncoder
         for (int r = 0; r < rows; r++)
         {
             int off = r * dim;
-            float ss = 0f;
-            for (int d = 0; d < dim; d++) { float v = input[off + d]; ss += v * v; }
-            float inv = 1f / MathF.Sqrt(ss / dim + eps);
-            for (int d = 0; d < dim; d++)
-                output[off + d] = input[off + d] * inv * weight[d];
+            var row = input.AsSpan(off, dim);
+            var dst = output.AsSpan(off, dim);
+            float inv = 1f / MathF.Sqrt(TensorPrimitives.SumOfSquares(row) / dim + eps);
+            TensorPrimitives.Multiply(row, inv, dst);
+            TensorPrimitives.Multiply(dst, weight.AsSpan(0, dim), dst);
         }
         return output;
     }
@@ -187,15 +190,11 @@ internal sealed class EmbeddingGemma2CpuTextEncoder
             for (int h = 0; h < heads; h++)
             {
                 int off = (r * heads + h) * headDim;
-                float ss = 0f;
-                for (int d = 0; d < headDim; d++) { float v = data[off + d]; ss += v * v; }
-                float inv = 1f / MathF.Sqrt(ss / headDim + eps);
-                for (int d = 0; d < headDim; d++)
-                {
-                    float v = data[off + d] * inv;
-                    if (withScale) v *= weight![d];
-                    data[off + d] = v;
-                }
+                var row = data.AsSpan(off, headDim);
+                float inv = 1f / MathF.Sqrt(TensorPrimitives.SumOfSquares(row) / headDim + eps);
+                TensorPrimitives.Multiply(row, inv, row);
+                if (withScale)
+                    TensorPrimitives.Multiply(row, weight.AsSpan(0, headDim), row);
             }
         }
     }
@@ -249,9 +248,7 @@ internal sealed class EmbeddingGemma2CpuTextEncoder
 
                     int qOff = (qi * qHeads + h) * headDim;
                     int kOff = (kj * kvHeads + kvh) * headDim;
-                    float dot = 0f;
-                    for (int d = 0; d < headDim; d++) dot += q[qOff + d] * k[kOff + d];
-                    dot *= scale;
+                    float dot = TensorPrimitives.Dot(q.AsSpan(qOff, headDim), k.AsSpan(kOff, headDim)) * scale;
                     scores[kj] = dot;
                     if (dot > max) max = dot;
                 }
@@ -284,14 +281,10 @@ internal sealed class EmbeddingGemma2CpuTextEncoder
         for (int r = 0; r < rows; r++)
         {
             int inOff = r * inDim;
+            var inRow = input.AsSpan(inOff, inDim);
             int outOff = r * outDim;
             for (int o = 0; o < outDim; o++)
-            {
-                float sum = 0f;
-                int wOff = o * inDim;
-                for (int i = 0; i < inDim; i++) sum += input[inOff + i] * weight[wOff + i];
-                output[outOff + o] = sum;
-            }
+                output[outOff + o] = TensorPrimitives.Dot(inRow, weight.AsSpan(o * inDim, inDim));
         }
         return output;
     }
@@ -322,13 +315,9 @@ internal sealed class EmbeddingGemma2CpuTextEncoder
     static float[] Project(float[] input, float[] w, int outDim, int inDim)
     {
         var output = new float[outDim];
+        var x = input.AsSpan(0, inDim);
         for (int o = 0; o < outDim; o++)
-        {
-            float sum = 0f;
-            int row = o * inDim;
-            for (int i = 0; i < inDim; i++) sum += w[row + i] * input[i];
-            output[o] = sum;
-        }
+            output[o] = TensorPrimitives.Dot(w.AsSpan(o * inDim, inDim), x);
         return output;
     }
 
