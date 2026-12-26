@@ -39,13 +39,20 @@ public sealed class VdmChoiceContext
         string stateText,
         DecisionQuestion question,
         IReadOnlyList<VdmChoiceOption> options,
-        Func<string, CancellationToken, ValueTask<ReadOnlyMemory<float>>> embedAsync)
+        Func<string, CancellationToken, ValueTask<ReadOnlyMemory<float>>> embedAsync,
+        int nearestK,
+        int minSupport,
+        string goal)
     {
+        ArgumentNullException.ThrowIfNull(goal);
         StateEmbedding = stateEmbedding;
         StateText = stateText;
         Question = question;
         Options = options;
         this.embedAsync = embedAsync;
+        NearestK = nearestK;
+        MinSupport = minSupport;
+        Goal = goal;
     }
 
     /// <summary>Gets the embedding of the request state.</summary>
@@ -59,6 +66,15 @@ public sealed class VdmChoiceContext
 
     /// <summary>Gets the options requested for this specific question or level set.</summary>
     public IReadOnlyList<VdmChoiceOption> Options { get; }
+
+    /// <summary>Gets the resolved nearest-neighbor count for this decision.</summary>
+    public int NearestK { get; }
+
+    /// <summary>Gets the resolved minimum evidence count for a nearest-outcome option to be supported.</summary>
+    public int MinSupport { get; }
+
+    /// <summary>Gets the resolved nearest-outcome goal (<c>maximize</c> or <c>minimize</c>).</summary>
+    public string Goal { get; }
 
     /// <summary>
     /// Embeds text using the decision client's configured embedding generator/store profile.

@@ -597,6 +597,12 @@ public sealed record VdmChoiceDecision(
         Abstained = this.Abstained;
         Calibrated = this.Calibrated;
     }
+
+    /// <summary>
+    /// Source the decision client should report, or <c>null</c> to keep <c>head</c>.
+    /// Only <c>nearest_outcome</c> is honored. Not part of the public constructor surface.
+    /// </summary>
+    internal string? ReportedSource { get; init; }
 }
 
 /// <summary>Summary of a VDM head training run.</summary>

@@ -226,7 +226,10 @@ public sealed class VdmDecisionClient : IDecisionClient
                 stateText,
                 question,
                 options,
-                (text, ct) => new ValueTask<ReadOnlyMemory<float>>(store.EmbedAsync(text, ct)));
+                (text, ct) => new ValueTask<ReadOnlyMemory<float>>(store.EmbedAsync(text, ct)),
+                nearestK,
+                minSupport,
+                goal);
             var headDecision = await head.DecideAsync(context, cancellationToken).ConfigureAwait(false);
             if (headDecision is not null)
             {

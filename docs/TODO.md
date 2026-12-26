@@ -32,7 +32,7 @@ Do not add a `VdmDecisionClient` constructor. Do not change the client's precede
 
 ### 2. Internal source hint
 
-`VdmChoiceDecision` gains an internal init-only `ReportedSource`. It is not a positional parameter. The shipped six-argument constructor and the unshipped seven-argument `AbstentionThreshold` constructor stay. Record equality does not include a non-positional property; that is acceptable because callers cannot see the hint. The client copies it onto `VdmDecisionMetadata.Source` only when the value is exactly `nearest_outcome`. Any other value, including null, stays `head`.
+`VdmChoiceDecision` gains an internal init-only `ReportedSource`. It is not a positional parameter. The shipped six-argument constructor and the unshipped seven-argument `AbstentionThreshold` constructor stay. Official record equality includes additional properties, so two decisions that differ only by this hint are not equal. Existing public constructions leave it null, so their equality is unchanged. The client copies it onto `VdmDecisionMetadata.Source` only when the value is exactly `nearest_outcome`. Any other value, including null, stays `head`.
 
 ### 3. Shared nearest-outcome distribution
 
