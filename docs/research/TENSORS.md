@@ -1,61 +1,54 @@
 ## Scope
 
-- **Code-memory MCP (used):** `get_architecture_overview` (`src/Nivara` = 237 C# files / 4912 symbols, `src/Nivara.Extensions` = 158 / 4716), plus `sql_query` to locate manual-looking symbols (`Softmax`, `L2Normalize`, `SquaredL2`, `RmsNorm`-named methods) under `src/`.
-- **Local code scan (confirmed in source):** `TensorPrimitives` usage map and loop scan across `src/Nivara` / `src/Nivara.Extensions`; spot-read the concrete candidates below.
-- **Microsoft Learn MCP (used):** `microsoft_docs_search` + `TensorPrimitives` API reference (`dotnet/api/system.numerics.tensors.tensorprimitives`, view=net-10.0) and .NET SIMD guidance.
+Static survey of manual numeric loops in `src/Nivara` and `src/Nivara.Extensions` against `TensorPrimitives` on `System.Numerics.Tensors` 11.0.1. Code-memory located the named methods. Microsoft Learn (`TensorPrimitives` API, SIMD guidance, tensor-shapes page) is the API source. This note now records what was done on `khurram/tensors` and what was rejected. It is not a perf claim.
 
-## Guidance (Microsoft Learn, relevant to this codebase)
+## Guidance
 
-- `TensorPrimitives` is the preferred high-level, span-based SIMD API for 1D numeric work; it vectorizes internally (generic overloads over numeric interfaces, broad method surface: arithmetic, reductions, `Dot`/`Sum`/`SumOfSquares`/`Norm`/`Distance`/`CosineSimilarity`, `Max`/`Min`/`IndexOfMax`, `Exp`/`Log`/`Cos`/`Sin`, `SoftMax`/`Sigmoid`, `FusedMultiplyAdd`, etc.). Docs: *“TensorPrimitives provides… already vectorized internally… often delivers most of the benefit of hand-written SIMD with none of the complexity.”* (“Use SIMD and hardware intrinsics in .NET”, “Tensor shapes, storage, and NumPy differences”).
-- Best practice from docs: reach for `Span<T>`/`TensorPrimitives`/tensor types first; hand-roll SIMD only for measured hot paths. `TensorPrimitives` is 1D-span oriented (no shape/broadcasting); shaped/broadcast work belongs to `Tensor<T>`/`TensorSpan<T>`.
-- Repo-specific constraints to keep (AGENTS/ADR-001/002): null-mask semantics (`left OR right`; null positions false for comparisons), no `NivaraColumn.Data` access in AutoDiff hot paths (span-first), prefer `TensorPrimitives` for float/double and generic overloads where available, keep scalar fallbacks / type-safe dispatch, avoid extra allocations in hot loops, and note narrow-float (`Half`/`BFloat16`) acceleration is not the same as `float` (this repo already carries `NarrowFloatKernels` for that reason).
+- `TensorPrimitives` is the span API for 1D numeric work. It vectorizes internally. Shaped or broadcast work belongs on `Tensor<T>` / `TensorSpan<T>`.
+- Learn warns that reductions and trig may differ by architecture. Do not swap a pinned or seeded loop for a reduction whose order is allowed to change.
+- Keep null-mask semantics (left OR right; null positions false for comparisons). `TensorPrimitives` has no comparison-to-`Span<bool>` and no null-aware reduction.
+- `Half` and `BFloat16` stay scalar inside `TensorPrimitives` on .NET 11. `NarrowFloatKernels` / `WidenPrimitives` are the widen-compute-narrow path, gated by `ShouldWiden`.
 
-## Baseline (already using TensorPrimitives)
+## Done
 
-Core (`src/Nivara`, by occurrence count): `AutoDiff/Operations/GradKernels.cs` (58), `AutoDiff/Optimizer/AdamW.cs` (53), `Adam.cs` (53), `ForwardGradOperations.cs` (49), `ReverseGradOperations.cs` (33), `GradOperationKernels.cs` (32), `Expressions/FusedExpressionEvaluator.cs` (27), `Tensors/TensorsHelper.cs` (25), `Nn/BatchNormKernel.cs` (21), `Nn/RMSNormKernel.cs` (18), `Nn/LayerNormKernel.cs` (17), `NivaraColumn.cs` (11), `Helpers/NumericTensorKernels.cs` (10), `Metrics/RegressionMetrics.cs` (8), etc. Extensions: `AI/SpaceOps*.cs` and `AI/SpaceOps*ChoiceHead/DecisionClient.cs`, `AI/ModernBertModel.cs`, `AI/VdmCosineAbstentionChoiceHead.cs`, `Silk/SilkSpaceOps.cs` already use it. So the gap is selective, not systemic.
-
-## Opportunities (concrete, “tensor-like but manual”)
-
-### High-confidence (direct 1D span math, same semantics)
-
-| Area | Evidence (manual tensor-like loop) | TensorPrimitives opportunity |
+| Site | What landed | Why this API |
 |---|---|---|
-| `src/Nivara/Helpers/MomentsKernel.cs:33-45` | `Variance(ReadOnlySpan<double>)` computes mean with `TensorPrimitives.Average` but then does a manual `foreach` for `sumSquaredDeviation += (x-mean)^2`. | Vectorize the deviation pass: subtract mean into a temp/rented buffer (`TensorPrimitives.Subtract`) then `TensorPrimitives.SumOfSquares` (or `Dot(buffer,buffer)`). Keeps the existing `ddof`/empty checks; note it needs a temp buffer (allocation/rent tradeoff) because input is read-only. |
-| `src/Nivara/AutoDiff/Nn/Sampler.cs:24-80` | `Sample` does manual temperature scale, max, top-k masking, stable softmax (`Exp` + sum + normalize) and categorical draw over a `float[]`. | `TensorPrimitives.Divide`/`Multiply` (or scalar add/subtract form), `Max`, `Subtract`, `Exp`, `Sum`, `Divide`; or build masked logits then `TensorPrimitives.SoftMax` for the softmax step. (Top-k threshold/`-inf` masking and RNG draw remain scalar control logic.) |
-| `src/Nivara/Tensors/NivaraTensorExtensions.cs:25-179` | `Sum/Mean/Min/Max<T>` use `TensorPrimitives` on the no-nulls+span fast path, but fall back to manual `for` loops when `TryGetSpan()` is false (even with no nulls) and when nulls exist. | Where a contiguous span/copy is feasible, reuse TP (`Sum/Min/Max`/`Average`-style). For the null-bearing case: no direct TP null-mask reduction exists, but you can still use TP on a compacted “valid values” buffer (you already materialize `validValues` in other paths) or a masked-copy; keep current semantics (`Sum` of all-null => zero, `Min/Max` throw on all-null/empty, `Mean` => `NaN` when no valid count). |
-| `src/Nivara.Extensions/AI/LayaCalibration.cs:198-226` | `SoftmaxAtTemperature(ReadOnlyList<float>, k, scale)` manually computes max, `exp(z-max)`, sum, normalize (double). | TP-friendly core (on a span/buffer): `Max`, `Subtract` (scalar), `Divide`/scale, `Exp`, `Sum` then `Divide`. (It currently returns `double[]`; keep precision/rounding behavior identical.) |
-| `src/Nivara.Extensions/AI/LayaHeadScoring.cs:35-72` | `Softmax(ReadOnlySpan<float>)` manually does max/exp/sum/normalize (double) and `BuildFeatures` computes entropy/max-gap by hand. | Same softmax decomposition via TP (`Max/Subtract/Exp/Sum/Divide`) on a temp buffer; `IndexOfMax` can help the top-1/top-2 step (or `Max` + scan) — small, but removes manual numeric loops. |
-| `src/Nivara.Extensions/AI/VdmChoiceHead.cs:545-627` | `Softmax(float[], double)` manual max/exp/sum; `NegativeLogLikelihood` manual log-sum-exp loop; `ArgMax` manual max-index scan. | `Softmax`: `Max/Subtract/Exp/Sum/Divide` (or `TensorPrimitives.SoftMax` after scaling into a buffer). `ArgMax`: `TensorPrimitives.IndexOfMax<double>` (or `IndexOfMax<float>` on a buffer). `NegativeLogLikelihood`: `Subtract`/`Exp`/`Sum`/`Log` composition (log-sum-exp) on per-row spans. |
-| `src/Nivara.Extensions/AI/EmbeddingGemma2CpuTextEncoder.cs:168-343` | CPU reference encoder is entirely manual, no TP: `RmsNorm`/`RmsNormPerHead` (sum of squares + scale), `Attention` (dot-product QK^T, softmax), `MatMul`/`Project` (dot products), `MeanPool` (weighted sum/scale), `L2Normalize` (sum of squares + scale). (RoPE/GeLU are elementwise trig/polynomial; see “conditional”.) | `RmsNorm`/`RmsNormPerHead`: `TensorPrimitives.SumOfSquares` (or `Dot`) + `Multiply`/scalar scale; `L2Normalize`: `SumOfSquares`/`Norm` + `Multiply` scalar. `MatMul`/`Project` inner product: `TensorPrimitives.Dot` over contiguous row slices. `MeanPool`: `Multiply`/`Add`/`Sum`-style accumulation per dim (or `FusedMultiplyAdd`/`MultiplyAdd`). `Attention` score/softmax: `Dot` for Q·K, and `Max/Subtract/Exp/Sum/Multiply` for the softmax/weighted-sum over contiguous per-row spans. This is the largest single “tensor-like but manual” block in Extensions. |
-| `src/Nivara.Extensions/AI/OutcomeStore.cs:649-707` | `SquaredL2` manual loop (also pads mismatched lengths by summing squares of tails); `IsFinite`/`IsZeroVector` manual scans. | `TensorPrimitives.DistanceSquared<float>` for the equal-length fast path (or `Subtract`+`SumOfSquares`); `TensorPrimitives.SumOfSquares` for tail handling. `IsFinite`/`IsZero` (and the `...All/Any` family) can replace manual scans where semantics match. (Keep the existing length-mismatch/“should not happen after validation” behavior explicit.) |
-| `src/Nivara.Extensions/AI/BertModel.cs:684-916` (and `ModernBertModel` has similar math) | `L2Normalize` (float[]/tensor forms) computes norm via manual sum-of-squares loops then scales. | `TensorPrimitives.SumOfSquares`/`Norm` + `Multiply` scalar for the 1D buffer path. (Only where the data is a contiguous span; preserve the existing zero-norm guard.) |
+| `OutcomeStore.IsFinite` / `IsZeroVector` | `IsFiniteAll` / `IsZeroAll`, with an empty-span guard | Both APIs return false on empty; the old scans returned true. `IsFinite(span, Span<bool>)` would allocate a mask to answer a bool. |
+| `MiniLMEmbeddingGenerator.L2Normalize(float[])` in `BertModel.cs` | `SumOfSquares`, then `Multiply` by `1/norm` when `norm > 1e-12f` | That is the contiguous float reduction. `Norm` still needs the guard. The generic overload widens to float before squaring, so it stays a loop. |
+| `NumericTensorKernels.SubtractFrom` / `DivideBy` | `WidenPrimitives.SubtractFrom` / `DivideBy` | Package 11.0.1 has `Subtract(scalar, span, destination)` and `Divide(scalar, span, destination)`. Float and double, and narrow floats below the length gate, use those. Above the gate, `Half` / `BFloat16` widen once and compute in float, same as span-span subtract and divide. |
+| `AdaptiveAvgPool2d` | `Sum` once per channel, then `Span<T>.Fill` | The contract is a channel spatial mean written into every output cell, not a per-window pool. `outputSize` of 1 is what the models and Silk use. A larger grid repeats that mean. |
 
-### Medium / conditional (worth it, but needs shape/contiguity or type care)
+## Rejected
 
-| Area | Evidence | Opportunity / caveat |
-|---|---|---|
-| `src/Nivara/AutoDiff/Nn/AdaptiveAvgPool2d.cs:80-141` | Forward sums the full `h*w` spatial slice per channel (`sum += input[...]`) inside nested `oh/ow` loops; backward broadcasts a constant add. The spatial slice is contiguous. | `TensorPrimitives.Sum` over `input.Slice(inBase, spatialIn)` per channel (and avoid recomputing the same sum per output cell); backward can use `TensorPrimitives.Add`/fill-style vectorization. *Confirm semantics first* (a true adaptive avg pool averages per output window; the current code as written recomputes the whole-plane sum per `oh,ow` — treat as a correctness/intent check alongside any TP refactor). |
-| `src/Nivara/AutoDiff/Nn/MaxPool2d.cs:111-183` | Max over 2D windows; inner `iw` is contiguous per row segment, but the full window is strided across rows. | Partial: `TensorPrimitives.Max`/`IndexOfMax` over contiguous row segments (then combine across rows). Not a drop-in for the whole 2D window; only pays off for wide windows. |
-| `src/Nivara/AutoDiff/Nn/RotaryEmbedding.cs:175-236` | `EnsureCache` builds `invFreq`/theta then computes `Cos/Sin` per position by scalar loop (`T.Cos/T.Sin`). | For `float/double` (and generally where `TensorPrimitives.Cos/Sin` apply), build a theta span and use `TensorPrimitives.Cos`/`Sin` (and `Multiply`/add) to vectorize cache generation. `headDim` is small, so this is low-cost but clean/consistent. |
-| `src/Nivara/AutoDiff/Operations/AttentionKernels.cs` (26 loops, 6 TP uses) | Mixed: some paths already TP-ized; still has manual exp/sum/weighted-sum style loops in attention/softmax backward paths (per grep). | Audit the remaining per-row softmax/accumulation loops for `Max/Subtract/Exp/Sum/Dot/MultiplyAdd` on contiguous row spans; keep the existing mask/dead-cell semantics exact. Higher risk (hot + numerically sensitive) — benchmark in Release per repo rules. |
-| `src/Nivara/NivaraSeries.cs` (17 loops, 2 TP uses) | `sumTensorPrimitive`/average path exists, but the type shows multiple manual loops (indexing/scan/fallbacks). | Opportunistic: where values are contiguous numeric spans, prefer `Sum/Average/Min/Max/IndexOfMax` etc.; avoid changing null/index semantics. Needs a per-method read (some loops are non-numeric/indexing). |
-| `src/Nivara/NivaraColumn.cs` (55 loops, 11 TP uses) | Many loops are null-mask/comparison construction and non-contiguous cases; arithmetic already dispatches to TP in places. | Focus only on numeric contiguous no-null/compacted paths; comparison ops produce `bool` masks (TP has no direct bool-mask comparison output) — keep manual/`Vector`-style boolean handling. |
-| `src/Nivara.Extensions/AI/SpaceOps*.cs` / `OutcomeStore` variance | Some files already use TP but still have manual `sum += diff*diff` / sqrt / exp patterns (e.g. `SpaceOps.cs:227`, `SpaceOps.PopulationShift.cs:183-257`, `OutcomeStore.cs:374/656`). | `SumOfSquares`/`DistanceSquared`/`Distance`/`Exp` where operating on contiguous float/double spans; these are often small-N but very clear. Confirm the data is already a span (some are `double` scalar accumulators over computed values, not stored buffers). |
+### High-confidence table
 
-### Not a good TensorPrimitives fit (keep manual / current approach)
+- **`MomentsKernel.Variance`.** `Subtract` plus `SumOfSquares` is the right pair, but the input is read-only, so every call needs a buffer. Group spans are small. `SumOfSquares` is not bit-identical to the sequential deviation loop.
+- **`Sampler.Sample`.** `SoftMax` is `Exp(x) / sum(Exp)` with no max subtraction. The in-repo stable softmax is `GradKernels.SoftmaxSingle`. A vectorized exp-sum can change a seeded token. Top-k masking and the categorical draw stay scalar. The vocab sort is the real cost.
+- **`NivaraTensorExtensions` Sum/Mean/Min/Max.** The contiguous no-null path already calls `TensorPrimitives`. Chunked columns fail `TryGetSpan` on purpose. `Average<T>` returns `T` and throws on empty; `Mean` must stay a double division. `IndexOfMax` is IEEE 754 maximum (first NaN, `+0 > -0`), which is not the `>` loop.
+- **`LayaCalibration` / `LayaHeadScoring` / `VdmChoiceHead` softmax, NLL, argmax.** These are pinned double softmaxes over a small `k`. Top-1 is `probabilities[0]`, not `IndexOfMax`. VDM negative log likelihood feeds the temperature search. The cosine head already uses `TensorPrimitives` for real span ops and keeps this softmax on `Math.Exp`. Changing rounding is the bug.
+- **`OutcomeStore.SquaredL2`.** `DistanceSquared` is not on the 11.0.1 surface. `Distance` returns float, takes a square root, and requires equal non-empty lengths. The loop accumulates in double and sums unequal tails.
+- **`EmbeddingGemma2CpuTextEncoder`.** Correctness-first CPU reference. Its L2 accumulates in double. Masked attention is not `SoftMax`.
+- **`ModernBertModel` L2.** There is no such method. The research row was a false hit.
 
-- **`src/Nivara/Helpers/NumericTensorKernels.cs` comparison methods** (`Equals/GreaterThan/...` writing `Span<bool>`): TP doesn’t provide comparison-to-bool-mask kernels; manual loops are appropriate. Scalar-left subtract and divide forward to `TensorPrimitives.Subtract` / `Divide`.
-- **`src/Nivara/Primitives/NarrowFloatKernels.cs`**: intentionally hand-rolled widen-compute-narrow for `BFloat16`/`Half` because `Vector<BFloat16/Half>`/TP acceleration is not equivalent on .NET 11; it already uses `Vector128` + scalar tails. (Docs also note TP is “accelerated for…” specific types; narrow-float is the exception this code handles.)
-- **`src/Nivara/Expressions/FusedKernel.cs`**: scalar interpreted kernel by design (uniform generic-math, fused null-mask in one pass, per-element stack VM). Not a 1D bulk-span TP case.
-- **Prefix-sum / cumulative scans / rolling windows with state** (`Tensors/WindowFunctions.cs`, `NivaraFrameExtensions` cumulative paths): sequential dependencies; TP has no scan/prefix-sum.
-- **Index/lookup/gather/quantize/layout code** (`AutoDiff/Nn/Embedding.cs`, `Int4/Int8*Quantizer.cs`, `Im2Col*.cs`, `TensorInteropExtensions` reshape/copy, `ArrowInterop`/IO writers): mostly data movement, indexing, or shape/stride work — not elementwise numeric tensor math on contiguous 1D spans.
-- **GPU/Silk kernels & launchers** (`Silk*.cs`): GPU/OpenCL paths (and their names like `RmsNorm*`) are not CPU `TensorPrimitives` targets.
-- **Small scalar control math** (single `Math.Sqrt` for a scale constant) — not worth TP.
+### Medium table
 
-## Suggested next steps (if you want to implement)
+- **`MaxPool2d`.** Windows are typically 2 or 3 wide, and the window is not one span. `IndexOfMax` returns the first NaN; the loop uses `>` so NaN never wins. Backward is a scatter through `argmax`.
+- **`RotaryEmbedding.EnsureCache`.** `SinCos` is the better API, but `GetPositionTables` is the bit-identical rotation the GPU runner must reuse. Learn says TP trig may differ by architecture from `T.Cos` / `T.Sin`. `halfDim` is 32–64, so each position is a short span.
+- **`AttentionKernels`.** `SoftmaxRows` already delegates to `GradKernels.SoftmaxRowsInPlace`, which uses `Subtract` / `Exp` / `Sum` / `Divide`. The max scan stays a scalar `>` so a mid-row NaN does not become the max. `DecodeAttention` is an online softmax over a strided cache; `SoftMax` would materialize every score and drop that algorithm. The float path is already `Vector512`. Softmax backward accumulates the dot in `double`; `Dot<T>` returns `T`.
+- **`NivaraSeries`.** `Sum` / `Average` / `Min` / `Max` already go through `NumericKernelDispatcher`. Variance already goes through `MomentsKernel`. The other loops are labels, null compaction, `ArgSort`, and `TopK`.
+- **`NivaraColumn`.** Arithmetic already dispatches to `TensorPrimitives` or `WidenPrimitives`. Comparisons write `Span<bool>` and must OR null masks. `Tensor.GreaterThan` does not know that rule.
+- **`SpaceOps` / `OutcomeStore` variance.** `SpaceOps.cs` leave-one-out diffs are computed scalars, not a stored span. `PopulationShift` already uses `Dot`; the `Sqrt` and `Exp` there are scalars. `OutcomeStore` spread walks a short object list and is pinned as population variance. A TP reduction is allowed to differ by architecture.
 
-1. Start with the **high-confidence, pure-1D** items: `MomentsKernel.Variance`, `Sampler` softmax step, `LayaCalibration/LayaHeadScoring/VdmChoiceHead` softmax/argmax, `OutcomeStore.SquaredL2`/`IsZeroVector`/`IsFinite`, `EmbeddingGemma2CpuTextEncoder` (`Dot`/`SumOfSquares`/`Norm`/softmax pieces). These are localized and map 1:1 to TP APIs.
-2. For each change, keep repo rules: span-first/no extra hot-loop allocations (rent buffers >1024), preserve null semantics, add/adjust targeted tests, and measure in Release before claiming perf wins (`tests/Nivara.SimdProbe` exists for kernel A/B questions).
-3. Treat `AdaptiveAvgPool2d` and attention-kernel refactors as “measure + semantic-check” items rather than mechanical TP swaps. 
+### Not a fit (unchanged)
 
-**Confidence note:** this is a static/source analysis (code-memory index + grep/read + MS Learn docs). I did not run benchmarks or the test suite; the “opportunity” label means a TP API is a semantic fit for the identified loop, not that it’s been perf-validated in this codebase.
+- **Comparison methods in `NumericTensorKernels`.** No TP method writes `Span<bool>`.
+- **`NarrowFloatKernels` span-span kernels.** Replacing them with TP would drop the widen path. Scalar-left now uses the same gate instead of bypassing it.
+- **`FusedKernel`.** Per-element stack VM with the null mask OR'd in the same pass.
+- **Prefix sums and rolling windows.** TP has no scan. A per-window `Max` would be slower than the prefix already there.
+- **Embedding, quantizers, Im2Col.** Gather or block scale with a transposed index. A block of 32 is not a contiguous destination span.
+- **Silk.** OpenCL kernels, including `adaptive_avgpool2d`, which writes `N*C` only.
+- **Scalar `Math.Sqrt` / `Math.Exp`.** Not a span.
+
+## Not a remaining backlog
+
+The original "start with the high-confidence list" steps are closed by the decisions above. Do not reopen a site unless a measured hot path shows the rejected reason no longer holds.
