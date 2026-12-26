@@ -70,12 +70,12 @@ public static class SilkProfitability
     }
 
     public static (bool Offload, string Reason, double EstimatedCpuMs, double EstimatedGpuMs) Decide(
-        bool useGpu, bool gpuForce, double estimatedCpuMs, double estimatedGpuMs)
+        bool useGpu, bool gpuForce, double estimatedCpuMs, double estimatedGpuMs, string forceLabel = "forced (--gpu-force)")
     {
         if (!useGpu && !gpuForce)
             return (false, "gpu not requested", estimatedCpuMs, estimatedGpuMs);
         if (gpuForce)
-            return (true, "forced (--gpu-force)", estimatedCpuMs, estimatedGpuMs);
+            return (true, forceLabel, estimatedCpuMs, estimatedGpuMs);
         if (estimatedGpuMs < estimatedCpuMs * Margin)
             return (true, $"profitable (est. gpu {estimatedGpuMs:F1} ms < cpu {estimatedCpuMs:F1} ms)", estimatedCpuMs, estimatedGpuMs);
         return (false, $"not profitable (est. gpu {estimatedGpuMs:F1} ms >= cpu {estimatedCpuMs:F1} ms)", estimatedCpuMs, estimatedGpuMs);
