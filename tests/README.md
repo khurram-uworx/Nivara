@@ -15,7 +15,7 @@ Solution: `Nivara.slnx`. Use **Release** for timing.
 ## What runs when (GitHub Actions)
 - **CI** (`.github/workflows/ci.yml`, push to `main`/PR): `dotnet test ... --filter "Category!=Performance&Category!=ReleaseReadiness&Category!=Gpu"`. Uploads TRX (`test-durations`).
 - **CD** (`.github/workflows/cd.yml`, tag `v*` or dispatch): tests before pack/publish with `--filter "Category!=Performance&Category!=Gpu"` (so **ReleaseReadiness runs in CD**, Gpu/Performance excluded).
-- **Release Readiness** (`.github/workflows/release-readiness.yml`, dispatch): only `Category=ReleaseReadiness`, uploads `release-readiness-durations` TRX.
+- **Release Readiness** (`.github/workflows/release-readiness.yml`): only `Category=ReleaseReadiness`, uploads `release-readiness-durations` TRX. Runs daily at 06:17 UTC (`17 6 * * *`) and on `workflow_dispatch`. The schedule runs from `main` only, after the workflow file is on that branch. GitHub may delay it; minute 17 avoids the top of the hour.
 
 ## Performance benchmarks (release evidence) vs NUnit `Performance`
 - NUnit `Performance` tests: excluded from CI/CD; no committed release artefacts from workflows. Run locally only if you choose.

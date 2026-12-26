@@ -1,6 +1,10 @@
 name: Release Readiness
 
 on:
+  # Once a day, off the top of the hour. GitHub may drop a schedule that lands on minute 0.
+  # A schedule runs only from the default branch, so this starts after merge to main.
+  schedule:
+    - cron: "17 6 * * *"
   workflow_dispatch:
 
 jobs:
