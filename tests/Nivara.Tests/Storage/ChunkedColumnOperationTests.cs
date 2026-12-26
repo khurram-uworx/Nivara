@@ -6,8 +6,8 @@ namespace Nivara.Tests.Storage;
 /// <summary>
 /// Exercises the public <see cref="NivaraColumn{T}"/> surface over a chunked backing, which is
 /// the evidence that the retired "Unsupported storage type" guards were blocking only interface
-/// members. Add, EqualTo, GreaterThan, and LessThan do not materialise a chunked operand.
-/// Other operations still materialise one contiguous copy per chunked operand.
+/// members. Arithmetic and comparison on a chunked operand do not materialise it.
+/// Indexers and tensor views still materialise.
 /// </summary>
 [TestFixture]
 public class ChunkedColumnOperationTests
@@ -298,6 +298,230 @@ public class ChunkedColumnOperationTests
         Assert.That(right.Storage.IsMaterialized, Is.False);
         AssertMatches(first, left.Flat.LessThan(right.Flat));
         AssertMatches(second, left.Flat.LessThan(right.Flat));
+        Assert.That(first.IsNull(1), Is.True);
+        Assert.That(first[1], Is.False);
+    }
+
+    [Test]
+    public void ChunkedColumn_Multiply_DoesNotMaterialize_MatchesFlat()
+    {
+        var (chunked, storage, flat) = Pair(([1, 2], null), ([3, 4], [true, false]));
+
+        var first = chunked.Multiply(2);
+        var second = chunked.Multiply(2);
+
+        Assert.That(storage.IsMaterialized, Is.False);
+        AssertMatches(first, flat.Multiply(2));
+        AssertMatches(second, flat.Multiply(2));
+        Assert.That(first.IsNull(2), Is.True);
+        Assert.That(first[2], Is.EqualTo(6));
+    }
+
+    [Test]
+    public void ChunkedColumn_ColumnMultiply_DoesNotMaterialize_MatchesFlat()
+    {
+        var left = Pair(([1, 2], null), ([3, 4, 5], null));
+        var right = Pair(([2, 2, 2, 2], [false, false, true, false]), ([2], [false]));
+
+        var first = left.Chunked.Multiply(right.Chunked);
+        var second = left.Chunked.Multiply(right.Chunked);
+
+        Assert.That(left.Storage.IsMaterialized, Is.False);
+        Assert.That(right.Storage.IsMaterialized, Is.False);
+        AssertMatches(first, left.Flat.Multiply(right.Flat));
+        AssertMatches(second, left.Flat.Multiply(right.Flat));
+        Assert.That(first.IsNull(2), Is.True);
+        Assert.That(first[2], Is.EqualTo(6));
+        AssertMatches(left.Chunked.Multiply(right.Flat), left.Flat.Multiply(right.Flat));
+        AssertMatches(left.Flat.Multiply(right.Chunked), left.Flat.Multiply(right.Flat));
+    }
+
+    [Test]
+    public void ChunkedColumn_Subtract_DoesNotMaterialize_MatchesFlat()
+    {
+        var (chunked, storage, flat) = Pair(([1, 2], null), ([3, 4], [true, false]));
+
+        var first = chunked.Subtract(1);
+        var second = chunked.Subtract(1);
+
+        Assert.That(storage.IsMaterialized, Is.False);
+        AssertMatches(first, flat.Subtract(1));
+        AssertMatches(second, flat.Subtract(1));
+        Assert.That(first.IsNull(2), Is.True);
+        Assert.That(first[2], Is.EqualTo(2));
+    }
+
+    [Test]
+    public void ChunkedColumn_ColumnSubtract_DoesNotMaterialize_MatchesFlat()
+    {
+        var left = Pair(([1, 2], null), ([3, 4, 5], null));
+        var right = Pair(([1, 0, 1, 0], [false, false, true, false]), ([1], [false]));
+
+        var first = left.Chunked.Subtract(right.Chunked);
+        var second = left.Chunked.Subtract(right.Chunked);
+
+        Assert.That(left.Storage.IsMaterialized, Is.False);
+        Assert.That(right.Storage.IsMaterialized, Is.False);
+        AssertMatches(first, left.Flat.Subtract(right.Flat));
+        AssertMatches(second, left.Flat.Subtract(right.Flat));
+        Assert.That(first.IsNull(2), Is.True);
+        Assert.That(first[2], Is.EqualTo(2));
+    }
+
+    [Test]
+    public void ChunkedColumn_SubtractFrom_DoesNotMaterialize_MatchesFlat()
+    {
+        var (chunked, storage, flat) = Pair(([1, 2], null), ([3, 4], [true, false]));
+
+        var first = chunked.SubtractFrom(10);
+        var second = chunked.SubtractFrom(10);
+
+        Assert.That(storage.IsMaterialized, Is.False);
+        AssertMatches(first, flat.SubtractFrom(10));
+        AssertMatches(second, flat.SubtractFrom(10));
+        Assert.That(first.IsNull(2), Is.True);
+        Assert.That(first[2], Is.EqualTo(7));
+    }
+
+    [Test]
+    public void ChunkedColumn_Divide_DoesNotMaterialize_MatchesFlat()
+    {
+        var (chunked, storage, flat) = Pair(([2, 4], null), ([6, 8], [true, false]));
+
+        var first = chunked.Divide(2);
+        var second = chunked.Divide(2);
+
+        Assert.That(storage.IsMaterialized, Is.False);
+        AssertMatches(first, flat.Divide(2));
+        AssertMatches(second, flat.Divide(2));
+        Assert.That(first.IsNull(2), Is.True);
+        Assert.That(first[2], Is.EqualTo(3));
+    }
+
+    [Test]
+    public void ChunkedColumn_ColumnDivide_DoesNotMaterialize_MatchesFlat()
+    {
+        var left = Pair(([2, 4], null), ([6, 8, 10], null));
+        var right = Pair(([2, 2, 2, 2], [false, false, true, false]), ([2], [false]));
+
+        var first = left.Chunked.Divide(right.Chunked);
+        var second = left.Chunked.Divide(right.Chunked);
+
+        Assert.That(left.Storage.IsMaterialized, Is.False);
+        Assert.That(right.Storage.IsMaterialized, Is.False);
+        AssertMatches(first, left.Flat.Divide(right.Flat));
+        AssertMatches(second, left.Flat.Divide(right.Flat));
+        Assert.That(first.IsNull(2), Is.True);
+        Assert.That(first[2], Is.EqualTo(3));
+    }
+
+    [Test]
+    public void ChunkedColumn_DivideBy_DoesNotMaterialize_MatchesFlat()
+    {
+        var (chunked, storage, flat) = Pair(([1, 2], null), ([3, 4], [true, false]));
+
+        var first = chunked.DivideBy(12);
+        var second = chunked.DivideBy(12);
+
+        Assert.That(storage.IsMaterialized, Is.False);
+        AssertMatches(first, flat.DivideBy(12));
+        AssertMatches(second, flat.DivideBy(12));
+        Assert.That(first.IsNull(2), Is.True);
+        Assert.That(first[2], Is.EqualTo(4));
+    }
+
+    [Test]
+    public void ChunkedColumn_NotEqualTo_DoesNotMaterialize_MatchesFlat()
+    {
+        var (chunked, storage, flat) = Pair(([1, 2], null), ([3, 4], [true, false]));
+
+        var first = chunked.NotEqualTo(1);
+        var second = chunked.NotEqualTo(1);
+
+        Assert.That(storage.IsMaterialized, Is.False);
+        AssertMatches(first, flat.NotEqualTo(1));
+        AssertMatches(second, flat.NotEqualTo(1));
+        Assert.That(first.IsNull(2), Is.True);
+        Assert.That(first[2], Is.False);
+    }
+
+    [Test]
+    public void ChunkedColumn_ColumnNotEqualTo_DoesNotMaterialize_MatchesFlat()
+    {
+        var left = Pair(([1, 2], null), ([3, 4, 5], null));
+        var right = Pair(([1, 0, 3, 0], [false, false, true, false]), ([9], [false]));
+
+        var first = left.Chunked.NotEqualTo(right.Chunked);
+        var second = left.Chunked.NotEqualTo(right.Chunked);
+
+        Assert.That(left.Storage.IsMaterialized, Is.False);
+        Assert.That(right.Storage.IsMaterialized, Is.False);
+        AssertMatches(first, left.Flat.NotEqualTo(right.Flat));
+        AssertMatches(second, left.Flat.NotEqualTo(right.Flat));
+        Assert.That(first.IsNull(2), Is.True);
+        Assert.That(first[2], Is.False);
+    }
+
+    [Test]
+    public void ChunkedColumn_GreaterThanOrEqual_DoesNotMaterialize_MatchesFlat()
+    {
+        var (chunked, storage, flat) = Pair(([1, 2], null), ([3, 4], [true, false]));
+
+        var first = chunked.GreaterThanOrEqual(3);
+        var second = chunked.GreaterThanOrEqual(3);
+
+        Assert.That(storage.IsMaterialized, Is.False);
+        AssertMatches(first, flat.GreaterThanOrEqual(3));
+        AssertMatches(second, flat.GreaterThanOrEqual(3));
+        Assert.That(first.IsNull(2), Is.True);
+        Assert.That(first[2], Is.False);
+    }
+
+    [Test]
+    public void ChunkedColumn_ColumnGreaterThanOrEqual_DoesNotMaterialize_MatchesFlat()
+    {
+        var left = Pair(([1, 2], null), ([3, 4, 5], null));
+        var right = Pair(([2, 2, 2, 2], [false, false, true, false]), ([2], [false]));
+
+        var first = left.Chunked.GreaterThanOrEqual(right.Chunked);
+        var second = left.Chunked.GreaterThanOrEqual(right.Chunked);
+
+        Assert.That(left.Storage.IsMaterialized, Is.False);
+        Assert.That(right.Storage.IsMaterialized, Is.False);
+        AssertMatches(first, left.Flat.GreaterThanOrEqual(right.Flat));
+        AssertMatches(second, left.Flat.GreaterThanOrEqual(right.Flat));
+        Assert.That(first.IsNull(2), Is.True);
+        Assert.That(first[2], Is.False);
+    }
+
+    [Test]
+    public void ChunkedColumn_LessThanOrEqual_DoesNotMaterialize_MatchesFlat()
+    {
+        var (chunked, storage, flat) = Pair(([1, 2], null), ([3, 4], [true, false]));
+
+        var first = chunked.LessThanOrEqual(3);
+        var second = chunked.LessThanOrEqual(3);
+
+        Assert.That(storage.IsMaterialized, Is.False);
+        AssertMatches(first, flat.LessThanOrEqual(3));
+        AssertMatches(second, flat.LessThanOrEqual(3));
+        Assert.That(first.IsNull(2), Is.True);
+        Assert.That(first[2], Is.False);
+    }
+
+    [Test]
+    public void ChunkedColumn_ColumnLessThanOrEqual_DoesNotMaterialize_MatchesFlat()
+    {
+        var left = Pair(([1, 2], null), ([3, 4, 5], null));
+        var right = Pair(([2, 2, 2, 2], [false, true, false, false]), ([0], [false]));
+
+        var first = left.Chunked.LessThanOrEqual(right.Chunked);
+        var second = left.Chunked.LessThanOrEqual(right.Chunked);
+
+        Assert.That(left.Storage.IsMaterialized, Is.False);
+        Assert.That(right.Storage.IsMaterialized, Is.False);
+        AssertMatches(first, left.Flat.LessThanOrEqual(right.Flat));
+        AssertMatches(second, left.Flat.LessThanOrEqual(right.Flat));
         Assert.That(first.IsNull(1), Is.True);
         Assert.That(first[1], Is.False);
     }

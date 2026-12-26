@@ -2237,6 +2237,12 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
         // Use centralized validation
         validateTypeSupportsOperation("arithmetic");
 
+        if (storage is ChunkedColumn<T> chunked && storage.IsVectorizable)
+        {
+            recordKernel("ScalarMultiplication", HasNulls);
+            return applyChunkedScalar(chunked, (span, destination) => multiplyTensorPrimitive(span, scalar, destination));
+        }
+
         return multiplyVectorized(scalar);
     }
 
@@ -2253,6 +2259,12 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
 
         // Use centralized validation
         validateTypeSupportsOperation("arithmetic");
+
+        if (storage is ChunkedColumn<T> chunked && storage.IsVectorizable)
+        {
+            recordKernel("ScalarDivision", HasNulls);
+            return applyChunkedScalar(chunked, (span, destination) => divideTensorPrimitive(span, divisor, destination));
+        }
 
         return divideVectorized(divisor);
     }
@@ -2335,6 +2347,9 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
         validateCompatibleLength(other, "multiplication");
         validateTypeSupportsOperation("arithmetic");
 
+        if (canApplyChunked(other))
+            return applyChunkedBinary(other, multiplyTensorPrimitive);
+
         return multiplyVectorized(other);
     }
 
@@ -2361,6 +2376,9 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
         validateCompatibleLength(other, "subtraction");
         validateTypeSupportsOperation("arithmetic");
 
+        if (canApplyChunked(other))
+            return applyChunkedBinary(other, subtractTensorPrimitive);
+
         return applyElementwiseBinary(other, subtractTensorPrimitive);
     }
 
@@ -2378,6 +2396,12 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
         // Use centralized validation
         validateTypeSupportsOperation("arithmetic");
 
+        if (storage is ChunkedColumn<T> chunked && storage.IsVectorizable)
+        {
+            recordKernel("ScalarSubtraction", HasNulls);
+            return applyChunkedScalar(chunked, (span, destination) => subtractTensorPrimitive(span, scalar, destination));
+        }
+
         return subtractVectorized(scalar);
     }
 
@@ -2394,6 +2418,12 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
 
         // Use centralized validation
         validateTypeSupportsOperation("arithmetic");
+
+        if (storage is ChunkedColumn<T> chunked && storage.IsVectorizable)
+        {
+            recordKernel("ScalarSubtractionFrom", HasNulls);
+            return applyChunkedScalar(chunked, (span, destination) => subtractFromTensorPrimitive(scalar, span, destination));
+        }
 
         return subtractFromVectorized(scalar);
     }
@@ -2421,6 +2451,9 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
         validateCompatibleLength(other, "division");
         validateTypeSupportsOperation("arithmetic");
 
+        if (canApplyChunked(other))
+            return applyChunkedBinary(other, divideTensorPrimitive);
+
         return applyElementwiseBinary(other, divideTensorPrimitive);
     }
 
@@ -2437,6 +2470,12 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
 
         // Use centralized validation
         validateTypeSupportsOperation("arithmetic");
+
+        if (storage is ChunkedColumn<T> chunked && storage.IsVectorizable)
+        {
+            recordKernel("ScalarDivisionBy", HasNulls);
+            return applyChunkedScalar(chunked, (span, destination) => divideByTensorPrimitive(divisor, span, destination));
+        }
 
         return divideByVectorized(divisor);
     }
@@ -2587,6 +2626,9 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     {
         ObjectDisposedException.ThrowIf(disposed, this);
 
+        if (storage is ChunkedColumn<T> chunked && storage.IsVectorizable)
+            return applyChunkedScalarCompare(chunked, (span, destination) => notEqualsTensorPrimitive(span, value, destination));
+
         if (storage.IsVectorizable)
         {
             return notEqualsVectorized(value);
@@ -2618,6 +2660,9 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
 
         validateCompatibleLength(other, "inequality comparison");
 
+        if (canApplyChunked(other))
+            return applyChunkedCompare(other, notEqualsTensorPrimitive);
+
         if (storage.IsVectorizable && other.storage.IsVectorizable)
         {
             return notEqualsVectorized(other);
@@ -2640,6 +2685,9 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
         ObjectDisposedException.ThrowIf(disposed, this);
 
         validateTypeSupportsOperation("comparison");
+
+        if (storage is ChunkedColumn<T> chunked && storage.IsVectorizable)
+            return applyChunkedScalarCompare(chunked, (span, destination) => greaterThanOrEqualTensorPrimitive(span, value, destination));
 
         if (storage.IsVectorizable)
         {
@@ -2673,6 +2721,9 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
         validateCompatibleLength(other, "greater than or equal comparison");
         validateTypeSupportsOperation("comparison");
 
+        if (canApplyChunked(other))
+            return applyChunkedCompare(other, greaterThanOrEqualTensorPrimitive);
+
         if (storage.IsVectorizable && other.storage.IsVectorizable)
         {
             return greaterThanOrEqualVectorized(other);
@@ -2695,6 +2746,9 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
         ObjectDisposedException.ThrowIf(disposed, this);
 
         validateTypeSupportsOperation("comparison");
+
+        if (storage is ChunkedColumn<T> chunked && storage.IsVectorizable)
+            return applyChunkedScalarCompare(chunked, (span, destination) => lessThanOrEqualTensorPrimitive(span, value, destination));
 
         if (storage.IsVectorizable)
         {
@@ -2727,6 +2781,9 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
 
         validateCompatibleLength(other, "less than or equal comparison");
         validateTypeSupportsOperation("comparison");
+
+        if (canApplyChunked(other))
+            return applyChunkedCompare(other, lessThanOrEqualTensorPrimitive);
 
         if (storage.IsVectorizable && other.storage.IsVectorizable)
         {
