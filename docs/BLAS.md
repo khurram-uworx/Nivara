@@ -4,33 +4,33 @@ Two seams, chosen by the caller. Nothing is registered by default. For the accel
 
 ## Measured comparison
 
-One Release process, 2026-12-26. Windows 10.0.26300, .NET 11.0.1, x64. Device `Intel(R) Graphics`. OpenBLAS 0.3.34 `DYNAMIC_ARCH NO_AFFINITY Haswell MAX_THREADS=64`, loaded from `lib/libopenblas.dll`. CLBlast loaded from `lib/clblast.dll` (repo convention: 1.7.0). 16 logical processors. AC offline, battery 59% (`batteryFlag=0`). `Stopwatch` high-resolution, frequency 10,000,000. 20 interleaved rounds after one excluded cold call per leg. Steady median, microseconds. Every check passed `maxAbs <= 1e-3`. Largest max-abs was hidden-4096 GEMV (`9.18e-6`).
+One Release process, 2026-12-26, after AC was connected. Windows 10.0.26300, .NET 11.0.1, x64. Device `Intel(R) Graphics`. OpenBLAS 0.3.34 `DYNAMIC_ARCH NO_AFFINITY Haswell MAX_THREADS=64`, loaded from `lib/libopenblas.dll`. CLBlast loaded from `lib/clblast.dll` (repo convention: 1.7.0). 16 logical processors. AC online, charging (`batteryFlag=8`), battery 59%. `Stopwatch` high-resolution, frequency 10,000,000. 20 interleaved rounds after one excluded cold call per leg. Each cell is the steady median, then `(min, max)`, in microseconds. Every check passed `maxAbs <= 1e-3`. Largest max-abs was hidden-4096 GEMV (`9.18e-6`). The earlier battery capture is in the probe record and is not this table.
 
 OpenBLAS in this table is the recommended CPU config: `threadCount = 16`, `openBlasThreads = 1`. The 1-thread column is in the probe record, not here. Resident is `Gemm`/`Gemv` plus `Queue.Finish` after a one-time upload that is not in the sample. Round-trip is upload, that call, `Finish`, and download. Managed is `GradKernels.MatMulTransposedB` after `UseManaged`. `FillCache` was not called.
 
 | Shape | Managed | OpenBLAS hybrid | CLBlast resident | CLBlast round-trip |
 |---|---:|---:|---:|---:|
-| square-256 | 13450.0 | 843.5 | 989.0 | 723.7 |
-| square-512 | 5582.7 | 3103.3 | 2027.1 | 2839.2 |
-| tall-1024x64 | 4248.0 | 1630.5 | 2059.4 | 3008.7 |
-| batched-8x768 | 1747.9 | 1487.7 | 281.6 | 844.4 |
-| hidden-768 | 154.9 | 73.9 | 148.0 | 613.2 |
-| hidden-4096 | 4987.6 | 4354.2 | 2281.4 | 12635.5 |
-| vocab-30522x768 | 8040.8 | 7254.4 | 5270.3 | 18023.3 |
+| square-256 | 5601.6 (4314.6, 8475.4) | 478.4 (249.1, 952.0) | 200.2 (108.5, 1353.8) | 309.0 (232.2, 812.6) |
+| square-512 | 26940.6 (22813.5, 31014.7) | 1115.8 (797.7, 1621.2) | 1704.3 (905.0, 2228.5) | 1557.0 (1276.4, 2925.8) |
+| tall-1024x64 | 11181.0 (2347.6, 14327.9) | 769.0 (556.7, 1115.9) | 1501.2 (907.7, 2192.2) | 1685.3 (1418.9, 2765.0) |
+| batched-8x768 | 1447.8 (521.5, 1843.2) | 1397.0 (856.7, 1815.5) | 229.2 (175.4, 343.5) | 630.6 (398.2, 733.7) |
+| hidden-768 | 140.7 (138.4, 158.1) | 64.3 (63.7, 69.2) | 116.3 (115.0, 286.5) | 517.8 (503.5, 1092.9) |
+| hidden-4096 | 5520.8 (2523.0, 13380.5) | 4838.2 (2081.2, 8250.9) | 2065.9 (1808.0, 3047.3) | 11990.1 (9608.7, 14703.7) |
+| vocab-30522x768 | 6968.4 (3806.0, 9056.2) | 7023.1 (3943.8, 9102.2) | 13826.9 (12910.4, 15085.2) | 28986.5 (25484.5, 31516.6) |
 
-Ratios against hybrid OpenBLAS. Below 1 means that CLBlast column was faster in this run. This is one battery observation, not a ranking.
+Median ratios against hybrid OpenBLAS. Below 1 means that CLBlast median was faster. A ratio is not a win when the ranges overlap.
 
 | Shape | Resident / hybrid | Round-trip / hybrid |
 |---|---:|---:|
-| square-256 | 1.17 | 0.86 |
-| square-512 | 0.65 | 0.91 |
-| tall-1024x64 | 1.26 | 1.85 |
-| batched-8x768 | 0.19 | 0.57 |
-| hidden-768 | 2.00 | 8.29 |
-| hidden-4096 | 0.52 | 2.90 |
-| vocab-30522x768 | 0.73 | 2.48 |
+| square-256 | 0.42 | 0.65 |
+| square-512 | 1.53 | 1.40 |
+| tall-1024x64 | 1.95 | 2.19 |
+| batched-8x768 | 0.16 | 0.45 |
+| hidden-768 | 1.81 | 8.05 |
+| hidden-4096 | 0.43 | 2.48 |
+| vocab-30522x768 | 1.97 | 4.13 |
 
-Resident beat both hybrid OpenBLAS and managed on square-512, batched-8x768, hidden-4096, and vocab-30522x768. It did not beat hybrid on square-256, tall-1024x64, or hidden-768. Round-trip beat hybrid on square-256, square-512, and batched-8x768, and lost on the other four. A caller who uploads every call does not get the resident column. No speed claim follows beyond this table.
+Ranges that do not overlap: resident is faster than hybrid only on batched-8x768, and slower on hidden-768 and vocab-30522x768. Round-trip is faster than hybrid only on batched-8x768, and slower on tall-1024x64, hidden-768, hidden-4096, and vocab. Square-256 round-trip's median is below resident's, and below hybrid's, but both CLBlast ranges overlap hybrid there, so that row is not a ranking. A caller who uploads every call does not get the resident column. No speed claim follows beyond this table.
 
 ## Which call do I make?
 

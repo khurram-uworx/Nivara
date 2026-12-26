@@ -32,13 +32,33 @@ Seven shapes, the same multiply as SimdProbe `blas`. GEMV `vocab-30522x768` is S
 
 Registration changes sit outside the sample. Cold is the first timed call of that leg on that shape and is not in the median. Only the first resident submit pays the CLBlast compile. Steady rounds are interleaved and rotate which leg is first. `FillCache` is not called. Double is not in this table. Correctness is `maxAbs <= 1e-3` before a row is published.
 
-## Comparison (2026-12-26)
+## Comparison (2026-12-26, AC)
 
-Command: `dotnet run -c Release --no-build --project tests/Nivara.GpuProbe -- clblast-compare --rounds 20`. Exit 0.
+Command: `dotnet run -c Release --no-build --project tests/Nivara.GpuProbe -- clblast-compare --rounds 20`. Exit 0. This binary prints `median (min, max)` and copies the resident result out before round-trip runs.
 
-Host: Windows 10.0.26300, .NET 11.0.1, x64, 16 logical processors. Device `Intel(R) Graphics`. OpenBLAS 0.3.34 `DYNAMIC_ARCH NO_AFFINITY Haswell MAX_THREADS=64`. CLBlast loaded from `lib/clblast.dll`. AC offline, battery 59% (`batteryFlag=0`). `Stopwatch` high-resolution, frequency 10,000,000. The human chose to publish this battery run rather than wait for AC.
+Host: Windows 10.0.26300, .NET 11.0.1, x64, 16 logical processors. Device `Intel(R) Graphics`. OpenBLAS 0.3.34 `DYNAMIC_ARCH NO_AFFINITY Haswell MAX_THREADS=64`. CLBlast loaded from `lib/clblast.dll`. AC online, charging (`batteryFlag=8`), battery 59%. `Stopwatch` high-resolution, frequency 10,000,000.
 
-Steady median, microseconds. The usage table in `docs/BLAS.md` is the four columns without `openblas-1t`. Ratios there are against hybrid. This is one observation, not a ranking.
+Cells are steady median, then `(min, max)`, microseconds. The usage table in `docs/BLAS.md` omits `openblas-1t`. This is one observation, not a ranking. A median ratio is not a win when the ranges overlap.
+
+| Shape | Managed | Hybrid | 1-thread | Resident | Round-trip |
+|---|---:|---:|---:|---:|---:|
+| square-256 | 5601.6 (4314.6, 8475.4) | 478.4 (249.1, 952.0) | 453.6 (323.9, 984.7) | 200.2 (108.5, 1353.8) | 309.0 (232.2, 812.6) |
+| square-512 | 26940.6 (22813.5, 31014.7) | 1115.8 (797.7, 1621.2) | 7873.9 (3495.3, 8306.4) | 1704.3 (905.0, 2228.5) | 1557.0 (1276.4, 2925.8) |
+| tall-1024x64 | 11181.0 (2347.6, 14327.9) | 769.0 (556.7, 1115.9) | 4408.7 (1479.2, 4526.0) | 1501.2 (907.7, 2192.2) | 1685.3 (1418.9, 2765.0) |
+| batched-8x768 | 1447.8 (521.5, 1843.2) | 1397.0 (856.7, 1815.5) | 887.5 (260.0, 1093.3) | 229.2 (175.4, 343.5) | 630.6 (398.2, 733.7) |
+| hidden-768 | 140.7 (138.4, 158.1) | 64.3 (63.7, 69.2) | 63.8 (63.5, 75.3) | 116.3 (115.0, 286.5) | 517.8 (503.5, 1092.9) |
+| hidden-4096 | 5520.8 (2523.0, 13380.5) | 4838.2 (2081.2, 8250.9) | 4922.2 (2108.8, 5555.9) | 2065.9 (1808.0, 3047.3) | 11990.1 (9608.7, 14703.7) |
+| vocab-30522x768 | 6968.4 (3806.0, 9056.2) | 7023.1 (3943.8, 9102.2) | 6434.1 (3892.8, 8632.6) | 13826.9 (12910.4, 15085.2) | 28986.5 (25484.5, 31516.6) |
+
+Largest max-abs was hidden-4096 GEMV (`9.17912e-6`), under `1e-3`. Resident and round-trip max-abs matched on every shape after the resident buffer was read back first, so that match is the two submits agreeing, not one read counted twice. Hybrid and 1-thread still agree on the GEMV shapes and disagree on the large GEMMs.
+
+## Prior captures
+
+These are not columns in the AC table. The battery run below is the same command on the same machine before AC was connected. It printed medians only, and its resident check ran after round-trip had written the device buffer. The sampled-era table from 2026-12-25 was superseded the same day by a full reference and is not repeated.
+
+### 2026-12-26 battery (superseded)
+
+AC offline, battery 59% (`batteryFlag=0`). Steady median, microseconds. Not the usage table.
 
 | Shape | Managed | Hybrid | 1-thread | Resident | Round-trip |
 |---|---:|---:|---:|---:|---:|
@@ -49,14 +69,6 @@ Steady median, microseconds. The usage table in `docs/BLAS.md` is the four colum
 | hidden-768 | 154.9 | 73.9 | 72.0 | 148.0 | 613.2 |
 | hidden-4096 | 4987.6 | 4354.2 | 3857.9 | 2281.4 | 12635.5 |
 | vocab-30522x768 | 8040.8 | 7254.4 | 7493.4 | 5270.3 | 18023.3 |
-
-Largest max-abs was hidden-4096 GEMV (`9.17912e-6`), under `1e-3`. Hybrid and 1-thread agree on the GEMV shapes and disagree on the large GEMMs, which is why the usage table uses hybrid and still prints 1-thread here.
-
-That run copied the resident buffer back after the round-trip cold call had already written the same device buffer. The printed resident and round-trip max-abs are therefore the same read. A later change copies the resident result out before round-trip runs. The medians above are from the interleaved samples and do not depend on that copy.
-
-## Prior captures
-
-These are not columns in the 2026-12-26 table. Hosts, thread policy, and what was timed differ. The sampled-era table from 2026-12-25 was superseded the same day by a full reference and is not repeated.
 
 ### 2026-12-23 smoke (Iris Xe)
 
