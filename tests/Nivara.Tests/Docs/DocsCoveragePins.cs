@@ -53,7 +53,8 @@ internal static class DocsCoveragePins
     /// 832 + 2 (samples/NivaraIncident/README.md backticks docs/STREAMING.md in the two rewritten gap rows) + 2 (same file backticks docs/BLAS.md in the CLBlast section and the knob table).
     /// 836 + 164 (tests/, samples/, and src/ markdown paths are references, including those written behind ../. Extractor count, not an estimate).
     /// 1000 + 88 (adr/, plan/, and release/ markdown paths used as a link or backtick. vX.Y.Z is not a reference. Extractor count).
+    /// 1088 + 8 (VDM head rows, #1913: SILK-PARITY-EVIDENCE inference row backticks SILK-PARITY.md, SILK.md, DECISION-MODELS.md, and samples/NivaraVdm/README.md; SILK-PARITY inference row backticks SILK.md, DECISION-MODELS.md, and that README; the sample inventory row backticks the README once more).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 1088;
+    internal const int ExpectedDocumentReferenceCount = 1096;
 }
 

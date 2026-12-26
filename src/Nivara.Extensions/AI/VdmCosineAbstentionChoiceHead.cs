@@ -25,9 +25,9 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
     {
         if (dimensions <= 0)
             throw new ArgumentOutOfRangeException(nameof(dimensions), "Dimensions must be positive.");
-        ValidatePositiveFinite(baselineTemperature, nameof(baselineTemperature));
-        ValidateFinite(baselineNoneLogit, nameof(baselineNoneLogit));
-        ValidatePositiveFinite(choiceTemperature, nameof(choiceTemperature));
+        VdmChoicePolicy.ValidatePositiveFinite(baselineTemperature, nameof(baselineTemperature));
+        VdmChoicePolicy.ValidateFinite(baselineNoneLogit, nameof(baselineNoneLogit));
+        VdmChoicePolicy.ValidatePositiveFinite(choiceTemperature, nameof(choiceTemperature));
 
         var intercept = baselineNoneLogit / baselineTemperature;
         if (!double.IsFinite(intercept))
@@ -85,7 +85,7 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
         for (int i = 0; i < context.Options.Count; i++)
         {
             var option = context.Options[i];
-            if (IsNone(option.Id))
+            if (VdmChoicePolicy.IsNone(option.Id))
                 return null;
 
             optionLabels[i] = option.Id;
@@ -151,13 +151,13 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
         for (int i = 0; i < optionLabels.Count; i++)
         {
             var label = optionLabels[i] ?? throw new ArgumentException("Option labels must not contain null.", nameof(optionLabels));
-            if (IsNone(label))
+            if (VdmChoicePolicy.IsNone(label))
                 throw new ArgumentException("Option labels must not include 'none'/'no_match'; the head adds a none outcome implicitly.", nameof(optionLabels));
             labels[i] = label;
         }
 
         var effectiveCalibrationTemperature = calibrationTemperature ?? choiceTemperature;
-        ValidatePositiveFinite(effectiveCalibrationTemperature, nameof(calibrationTemperature));
+        VdmChoicePolicy.ValidatePositiveFinite(effectiveCalibrationTemperature, nameof(calibrationTemperature));
         if (abstentionThreshold.HasValue)
         {
             var threshold = abstentionThreshold.Value;
@@ -174,9 +174,9 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
         }
 
         var logits = ComputeLogitsCore(state, question, optionSpans);
-        var probs = Softmax(logits, effectiveCalibrationTemperature);
+        var probs = VdmChoicePolicy.Softmax(logits, effectiveCalibrationTemperature);
 
-        int bestOptionIndex = ArgMax(probs, labels.Length);
+        int bestOptionIndex = VdmChoicePolicy.ArgMax(probs, labels.Length);
         string bestOption = labels[bestOptionIndex];
         double bestOptionProbability = probs[bestOptionIndex];
         double noneProbability = probs[labels.Length];
@@ -274,7 +274,7 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
                     throw new ArgumentException($"Option embedding dimension {optionSpans[j].Length} at index {j} does not match head dimension {dimensions}.", nameof(examples));
                 if (example.OptionLabels[j] is null)
                     throw new ArgumentException("Option labels must not contain null.", nameof(examples));
-                if (IsNone(example.OptionLabels[j]))
+                if (VdmChoicePolicy.IsNone(example.OptionLabels[j]))
                     throw new ArgumentException("Option labels must not include 'none'/'no_match'; the head adds a none outcome implicitly.", nameof(examples));
             }
 
@@ -349,61 +349,11 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
         TensorPrimitives.Multiply(vector, invNorm, vector);
     }
 
-    static double[] Softmax(double[] logits, double temperature)
-    {
-        double max = double.NegativeInfinity;
-        for (int i = 0; i < logits.Length; i++)
-        {
-            var scaled = logits[i] / temperature;
-            if (scaled > max) max = scaled;
-        }
-
-        var probs = new double[logits.Length];
-        double sum = 0d;
-        for (int i = 0; i < logits.Length; i++)
-        {
-            var value = Math.Exp((logits[i] / temperature) - max);
-            probs[i] = value;
-            sum += value;
-        }
-
-        if (sum <= 0d || !double.IsFinite(sum))
-            throw new InvalidOperationException("Softmax produced a non-finite probability mass.");
-
-        for (int i = 0; i < probs.Length; i++)
-            probs[i] /= sum;
-        return probs;
-    }
-
-    static int ArgMax(double[] values, int length)
-    {
-        int best = 0;
-        for (int i = 1; i < length; i++)
-            if (values[i] > values[best]) best = i;
-        return best;
-    }
-
     static int IndexOfOption(IReadOnlyList<string> options, string option)
     {
         for (int i = 0; i < options.Count; i++)
             if (string.Equals(options[i], option, StringComparison.Ordinal))
                 return i;
         return -1;
-    }
-
-    static bool IsNone(string option)
-        => string.Equals(option, "none", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(option, "no_match", StringComparison.OrdinalIgnoreCase);
-
-    static void ValidatePositiveFinite(double value, string paramName)
-    {
-        if (!double.IsFinite(value) || value <= 0d)
-            throw new ArgumentOutOfRangeException(paramName, "Value must be finite and positive.");
-    }
-
-    static void ValidateFinite(double value, string paramName)
-    {
-        if (!double.IsFinite(value))
-            throw new ArgumentOutOfRangeException(paramName, "Value must be finite.");
     }
 }

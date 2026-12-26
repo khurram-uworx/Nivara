@@ -84,11 +84,11 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
     {
         if (dimensions <= 0) throw new ArgumentOutOfRangeException(nameof(dimensions));
         ArgumentNullException.ThrowIfNull(options);
-        ValidateTemperature(temperature, nameof(temperature));
+        VdmChoicePolicy.ValidateTemperature(temperature, nameof(temperature));
         if (abstentionThreshold.HasValue)
-            ValidateAbstentionThreshold(abstentionThreshold.Value, nameof(abstentionThreshold));
+            VdmChoicePolicy.ValidateAbstentionThreshold(abstentionThreshold.Value, nameof(abstentionThreshold));
         var list = options.ToList();
-        if (includeNone && !list.Any(o => IsNone(o)))
+        if (includeNone && !list.Any(o => VdmChoicePolicy.IsNone(o)))
             list.Add("none");
         if (list.Count < 2) throw new ArgumentException("At least two options are required.", nameof(options));
 
@@ -126,8 +126,8 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
     public VdmChoiceDecision Predict(ReadOnlyMemory<float> embedding)
     {
         var logits = ForwardLogits(embedding);
-        var probs = Softmax(logits, temperature);
-        int best = ArgMax(probs);
+        var probs = VdmChoicePolicy.Softmax(logits, temperature);
+        int best = VdmChoicePolicy.ArgMax(probs);
         var probabilities = new Dictionary<string, double>(StringComparer.Ordinal);
         for (int i = 0; i < Options.Count; i++)
             probabilities[Options[i]] = probs[i];
@@ -138,7 +138,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         int noneIndex = -1;
         for (int i = 0; i < Options.Count; i++)
         {
-            if (IsNone(Options[i]))
+            if (VdmChoicePolicy.IsNone(Options[i]))
             {
                 noneProbability = probs[i];
                 noneIndex = i;
@@ -146,7 +146,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         }
 
         bool belowThreshold = AbstentionThreshold.HasValue && confidence < AbstentionThreshold.Value;
-        bool abstained = IsNone(bestOption) || belowThreshold;
+        bool abstained = VdmChoicePolicy.IsNone(bestOption) || belowThreshold;
         string choice = belowThreshold
             ? (noneIndex >= 0 ? Options[noneIndex] : (ThresholdAbstentionChoice ?? bestOption))
             : bestOption;
@@ -250,72 +250,8 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         bool apply = false)
     {
         var rows = EvaluateExamples(examples, nameof(examples));
-        ValidateObjective(minAccuracy, minCoverage);
-
-        var candidates = BuildThresholdCandidates(rows);
-        VdmThresholdSelection? best = null;
-        foreach (var threshold in candidates)
-        {
-            var metrics = EvaluateThreshold(rows, threshold);
-            if (minAccuracy.HasValue)
-            {
-                if (metrics.AnsweredCount == 0 || metrics.AnsweredAccuracy + 1e-12 < minAccuracy.Value)
-                    continue;
-                if (best is null
-                    || metrics.Coverage > best.Coverage + 1e-12
-                    || (Math.Abs(metrics.Coverage - best.Coverage) <= 1e-12 && metrics.AnsweredAccuracy > best.AnsweredAccuracy + 1e-12)
-                    || (Math.Abs(metrics.Coverage - best.Coverage) <= 1e-12 && Math.Abs(metrics.AnsweredAccuracy - best.AnsweredAccuracy) <= 1e-12 && threshold < best.Threshold!.Value))
-                {
-                    best = new VdmThresholdSelection(
-                        Threshold: threshold,
-                        ExampleCount: rows.Length,
-                        AnsweredCount: metrics.AnsweredCount,
-                        Coverage: metrics.Coverage,
-                        AnsweredAccuracy: metrics.AnsweredAccuracy,
-                        Found: true,
-                        Applied: false,
-                        TargetAccuracy: minAccuracy,
-                        TargetCoverage: null);
-                }
-            }
-            else
-            {
-                if (metrics.Coverage + 1e-12 < minCoverage!.Value)
-                    continue;
-                if (best is null
-                    || metrics.AnsweredAccuracy > best.AnsweredAccuracy + 1e-12
-                    || (Math.Abs(metrics.AnsweredAccuracy - best.AnsweredAccuracy) <= 1e-12 && threshold > best.Threshold!.Value + 1e-12))
-                {
-                    best = new VdmThresholdSelection(
-                        Threshold: threshold,
-                        ExampleCount: rows.Length,
-                        AnsweredCount: metrics.AnsweredCount,
-                        Coverage: metrics.Coverage,
-                        AnsweredAccuracy: metrics.AnsweredAccuracy,
-                        Found: true,
-                        Applied: false,
-                        TargetAccuracy: null,
-                        TargetCoverage: minCoverage);
-                }
-            }
-        }
-
-        if (best is null)
-        {
-            var baseline = EvaluateThreshold(rows, 0.0);
-            return new VdmThresholdSelection(
-                Threshold: null,
-                ExampleCount: rows.Length,
-                AnsweredCount: baseline.AnsweredCount,
-                Coverage: baseline.Coverage,
-                AnsweredAccuracy: baseline.AnsweredAccuracy,
-                Found: false,
-                Applied: false,
-                TargetAccuracy: minAccuracy,
-                TargetCoverage: minCoverage);
-        }
-
-        if (apply)
+        var best = VdmChoicePolicy.SelectAbstentionThreshold(rows, minAccuracy, minCoverage);
+        if (apply && best.Found)
         {
             abstentionThreshold = best.Threshold;
             return best with { Applied = true };
@@ -344,70 +280,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
             throw new ArgumentOutOfRangeException(nameof(binCount), binCount, "Bin count must be at least 1.");
 
         var rows = EvaluateExamples(examples, nameof(examples));
-        double activeThreshold = abstentionThreshold ?? 0.0;
-        var answered = new List<(double Confidence, bool Correct, double LabelProbability, double BrierScore)>(rows.Length);
-        for (int i = 0; i < rows.Length; i++)
-        {
-            var row = rows[i];
-            if (row.IsNoneWin || row.Confidence < activeThreshold)
-                continue;
-            answered.Add((row.Confidence, row.IsCorrect, row.LabelProbability, row.BrierScore));
-        }
-
-        int answeredCount = answered.Count;
-        double coverage = rows.Length == 0 ? 0.0 : answeredCount / (double)rows.Length;
-        int correctAnswered = 0;
-        double brierSum = 0.0;
-        double nllSum = 0.0;
-        for (int i = 0; i < answered.Count; i++)
-        {
-            if (answered[i].Correct) correctAnswered++;
-            brierSum += answered[i].BrierScore;
-            nllSum += -Math.Log(Math.Max(answered[i].LabelProbability, double.Epsilon));
-        }
-        double answeredAccuracy = answeredCount == 0 ? 0.0 : correctAnswered / (double)answeredCount;
-        double brierScore = answeredCount == 0 ? 0.0 : brierSum / answeredCount;
-        double meanNll = answeredCount == 0 ? 0.0 : nllSum / answeredCount;
-
-        var bins = new VdmReliabilityBin[binCount];
-        double ece = 0.0;
-        for (int b = 0; b < binCount; b++)
-        {
-            double start = (double)b / binCount;
-            double end = (double)(b + 1) / binCount;
-            int count = 0;
-            double confidenceSum = 0.0;
-            int correctCount = 0;
-            for (int i = 0; i < answered.Count; i++)
-            {
-                double c = answered[i].Confidence;
-                bool inBin = b == binCount - 1
-                    ? c >= start && c <= end
-                    : c >= start && c < end;
-                if (!inBin)
-                    continue;
-                count++;
-                confidenceSum += c;
-                if (answered[i].Correct)
-                    correctCount++;
-            }
-
-            double avgConfidence = count == 0 ? 0.0 : confidenceSum / count;
-            double accuracy = count == 0 ? 0.0 : correctCount / (double)count;
-            bins[b] = new VdmReliabilityBin(start, end, count, avgConfidence, accuracy);
-            if (count > 0 && answeredCount > 0)
-                ece += (Math.Abs(avgConfidence - accuracy) * count) / answeredCount;
-        }
-
-        return new VdmCalibrationDiagnostics(
-            ExampleCount: rows.Length,
-            AnsweredCount: answeredCount,
-            Coverage: coverage,
-            AnsweredAccuracy: answeredAccuracy,
-            ExpectedCalibrationError: ece,
-            BrierScore: brierScore,
-            MeanNegativeLogLikelihood: meanNll,
-            Bins: bins);
+        return VdmChoicePolicy.EvaluateCalibration(rows, abstentionThreshold, binCount);
     }
 
     /// <summary>Computes logits for an embedding.</summary>
@@ -570,13 +443,13 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         return -1;
     }
 
-    EvaluatedExample[] EvaluateExamples(IReadOnlyList<LabeledExample> examples, string paramName)
+    VdmChoicePolicy.EvaluatedExample[] EvaluateExamples(IReadOnlyList<LabeledExample> examples, string paramName)
     {
         ArgumentNullException.ThrowIfNull(examples);
         if (examples.Count < 2)
             throw new ArgumentException("At least two examples are required.", paramName);
 
-        var rows = new EvaluatedExample[examples.Count];
+        var rows = new VdmChoicePolicy.EvaluatedExample[examples.Count];
         var distinctLabels = new HashSet<int>();
         for (int i = 0; i < examples.Count; i++)
         {
@@ -589,18 +462,18 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
                 throw new ArgumentException($"Unknown option '{example.Option}'.", paramName);
 
             var logits = ForwardLogits(example.Embedding);
-            var probs = Softmax(logits, temperature);
-            int predicted = ArgMax(probs);
+            var probs = VdmChoicePolicy.Softmax(logits, temperature);
+            int predicted = VdmChoicePolicy.ArgMax(probs);
             double labelProbability = probs[label];
             double sumSquares = 0.0;
             for (int k = 0; k < probs.Length; k++)
                 sumSquares += probs[k] * probs[k];
             double brier = sumSquares - 2.0 * labelProbability + 1.0;
-            rows[i] = new EvaluatedExample(
+            rows[i] = new VdmChoicePolicy.EvaluatedExample(
                 PredictedIndex: predicted,
                 Label: label,
                 Confidence: probs[predicted],
-                IsNoneWin: IsNone(Options[predicted]),
+                IsNoneWin: VdmChoicePolicy.IsNone(Options[predicted]),
                 IsCorrect: predicted == label,
                 LabelProbability: labelProbability,
                 BrierScore: brier);
@@ -613,99 +486,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         return rows;
     }
 
-    static void ValidateObjective(double? minAccuracy, double? minCoverage)
-    {
-        bool hasAccuracy = minAccuracy.HasValue;
-        bool hasCoverage = minCoverage.HasValue;
-        if (hasAccuracy == hasCoverage)
-            throw new ArgumentException("Specify exactly one of minAccuracy or minCoverage.");
-
-        double value = hasAccuracy ? minAccuracy!.Value : minCoverage!.Value;
-        string name = hasAccuracy ? nameof(minAccuracy) : nameof(minCoverage);
-        if (!double.IsFinite(value) || value < 0d || value > 1d)
-            throw new ArgumentOutOfRangeException(name, value, "Target must be finite and in [0, 1].");
-    }
-
-    static double[] BuildThresholdCandidates(EvaluatedExample[] rows)
-    {
-        var set = new SortedSet<double> { 0.0 };
-        for (int i = 0; i < rows.Length; i++)
-        {
-            if (!rows[i].IsNoneWin)
-                set.Add(rows[i].Confidence);
-        }
-        return set.ToArray();
-    }
-
-    static ThresholdMetrics EvaluateThreshold(EvaluatedExample[] rows, double threshold)
-    {
-        int answeredCount = 0;
-        int correctCount = 0;
-        for (int i = 0; i < rows.Length; i++)
-        {
-            var row = rows[i];
-            if (row.IsNoneWin || row.Confidence < threshold)
-                continue;
-            answeredCount++;
-            if (row.IsCorrect)
-                correctCount++;
-        }
-
-        double coverage = rows.Length == 0 ? 0.0 : answeredCount / (double)rows.Length;
-        double answeredAccuracy = answeredCount == 0 ? 0.0 : correctCount / (double)answeredCount;
-        return new ThresholdMetrics(answeredCount, coverage, answeredAccuracy);
-    }
-
     readonly record struct PreparedExamples(float[] Embeddings, int[] Labels);
-    readonly record struct EvaluatedExample(int PredictedIndex, int Label, double Confidence, bool IsNoneWin, bool IsCorrect, double LabelProbability, double BrierScore);
-    readonly record struct ThresholdMetrics(int AnsweredCount, double Coverage, double AnsweredAccuracy);
-
-    static double[] Softmax(float[] logits, double temperature)
-    {
-        double max = double.NegativeInfinity;
-        for (int i = 0; i < logits.Length; i++)
-        {
-            double scaled = logits[i] / temperature;
-            if (scaled > max) max = scaled;
-        }
-
-        var exps = new double[logits.Length];
-        double sum = 0;
-        for (int i = 0; i < logits.Length; i++)
-        {
-            exps[i] = Math.Exp(logits[i] / temperature - max);
-            sum += exps[i];
-        }
-
-        var probs = new double[logits.Length];
-        for (int i = 0; i < logits.Length; i++)
-            probs[i] = exps[i] / sum;
-        return probs;
-    }
-
-    static int ArgMax(double[] values)
-    {
-        int best = 0;
-        for (int i = 1; i < values.Length; i++)
-            if (values[i] > values[best]) best = i;
-        return best;
-    }
-
-    static bool IsNone(string option)
-        => string.Equals(option, "none", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(option, "no_match", StringComparison.OrdinalIgnoreCase);
-
-    static void ValidateTemperature(double value, string paramName)
-    {
-        if (!double.IsFinite(value) || value <= 0d)
-            throw new ArgumentOutOfRangeException(paramName, value, "Temperature must be finite and positive.");
-    }
-
-    static void ValidateAbstentionThreshold(double value, string paramName)
-    {
-        if (!double.IsFinite(value) || value < 0d || value > 1d)
-            throw new ArgumentOutOfRangeException(paramName, value, "Abstention threshold must be finite and in [0, 1].");
-    }
 
     /// <inheritdoc />
     public void Dispose()

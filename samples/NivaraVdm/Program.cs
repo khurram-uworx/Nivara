@@ -59,10 +59,10 @@ loadSw.Stop();
 Console.WriteLine($"Embedder: {DescribeEmbedder(embedderName)}  dims={dimensions}  modelDir={modelDir}");
 Console.WriteLine($"  load: {loadSw.ElapsedMilliseconds} ms\n");
 
-bool useSilkSpaceOps = SampleArgs.HasFlag(args, "--silk");
-using SilkRuntime? silkRuntime = useSilkSpaceOps ? new SilkRuntime(enableQueueProfiling: false) : null;
+bool useSilk = SampleArgs.HasFlag(args, "--silk");
+using SilkRuntime? silkRuntime = useSilk ? new SilkRuntime(enableQueueProfiling: false) : null;
 if (silkRuntime is not null)
-    Console.WriteLine($"SpaceOps backend: Silk/OpenCL ({silkRuntime.DeviceName})\n");
+    Console.WriteLine($"Silk/OpenCL ({silkRuntime.DeviceName}): SpaceOps and both VDM heads. No CPU fallback.\n");
 
 async Task RunBenchmarkAsync(IEmbeddingGenerator<string, Embedding<float>> embedder, int dims, string[] opts, (string key, string option, double outcome, string text)[] seedCases, string q, int warmup, int iters)
 {
@@ -75,11 +75,10 @@ async Task RunBenchmarkAsync(IEmbeddingGenerator<string, Embedding<float>> embed
             var emb = await store.EmbedAsync(s.text);
             examples.Add(new LabeledExample(emb, s.option));
         }
-        var head = new VdmLinearChoiceHead(dims, opts, weightSeed: HeadWeightSeed, learningRate: 0.05f);
+        using var head = DemoLinearHead.Create(silkRuntime, dims, opts, HeadWeightSeed);
         _ = head.Train(examples, epochs: 300);
         var qEmb = await store.EmbedAsync(q);
         _ = head.Predict(qEmb);
-        head.Dispose();
     }
 
     for (int i = 0; i < warmup; i++) await RunOnceAsync();
@@ -258,7 +257,7 @@ if (SampleArgs.HasFlag(args, "--space-ops-tools"))
 var trainSeeds = seeds.Where(s => s.key is not ("acct-3" or "bill-3" or "ship-3")).ToArray();
 var heldOutSeeds = seeds.Where(s => s.key is "acct-3" or "bill-3" or "ship-3").ToArray();
 var trainSw = Stopwatch.StartNew();
-var head = await TrainHeadAsync(store, dimensions, options, trainSeeds, HeadWeightSeed, "served head", abstentionThreshold: AbstentionFloor);
+using var head = await TrainHeadAsync(store, dimensions, options, trainSeeds, HeadWeightSeed, "served head", silkRuntime, abstentionThreshold: AbstentionFloor);
 trainSw.Stop();
 Console.WriteLine($"  train head: {trainSw.ElapsedMilliseconds} ms");
 
@@ -280,10 +279,20 @@ foreach (var s in heldOutSeeds)
     PrintHeadDecisionLine(s.key, head.Predict(await store.EmbedAsync(s.text)));
 Console.WriteLine();
 
-using (var noneHead = await TrainHeadAsync(store, dimensions, options, trainSeeds, HeadWeightSeed, "with-none head", includeNone: true, abstentionThreshold: 1.0))
+using (var noneHead = await TrainHeadAsync(store, dimensions, options, trainSeeds, HeadWeightSeed, "with-none head", silkRuntime, includeNone: true, abstentionThreshold: 1.0))
 {
     Console.WriteLine("With-none resolution (not served; threshold 1.0 forces a refusal):");
     PrintHeadDecision(noneHead.Predict(queryEmbedding), "With-none head decision:");
+}
+
+if (silkRuntime is not null)
+{
+    var cosine = new SilkVdmCosineAbstentionChoiceHead(silkRuntime, dimensions);
+    var optionEmbeddings = new ReadOnlyMemory<float>[options.Length];
+    for (int i = 0; i < options.Length; i++)
+        optionEmbeddings[i] = await store.EmbedAsync(options[i]);
+    var cosineDecision = cosine.Score(queryEmbedding, queryEmbedding, optionEmbeddings, options);
+    PrintHeadDecision(cosineDecision, "Cosine-abstention head (Silk/OpenCL, heuristic, not served):");
 }
 
 Console.WriteLine($"  timing: queryEmbed={embedQueryMs} ms  decide={decideMs - embedQueryMs} ms  predict={predictSw.ElapsedMilliseconds} ms");
@@ -473,25 +482,20 @@ static async Task<List<LabeledExample>> ToLabeledAsync(OutcomeStore store, (stri
     return examples;
 }
 
-static async Task<VdmLinearChoiceHead> TrainHeadAsync(
+static async Task<DemoLinearHead> TrainHeadAsync(
     OutcomeStore store,
     int dimensions,
     string[] options,
     (string key, string option, double outcome, string text)[] seeds,
     int weightSeed,
     string label,
+    SilkRuntime? silkRuntime,
     bool includeNone = false,
     double? abstentionThreshold = null)
 {
-    var head = new VdmLinearChoiceHead(
-        dimensions,
-        options,
-        weightSeed: weightSeed,
-        learningRate: 0.05f,
-        includeNone: includeNone,
-        abstentionThreshold: abstentionThreshold);
+    var head = DemoLinearHead.Create(silkRuntime, dimensions, options, weightSeed, includeNone, abstentionThreshold);
     var summary = head.Train(await ToLabeledAsync(store, seeds), epochs: 300);
-    Console.WriteLine($"  {label}: epochs={summary.Epochs} examples={summary.ExampleCount} finalLoss={summary.FinalLoss:F6} weightSeed={weightSeed}");
+    Console.WriteLine($"  {label}: epochs={summary.Epochs} examples={summary.ExampleCount} finalLoss={summary.FinalLoss:F6} weightSeed={weightSeed} backend={(silkRuntime is null ? "cpu" : "silk")}");
     return head;
 }
 
@@ -557,5 +561,80 @@ static void PrintHeadDecisionLine(string key, VdmChoiceDecision decision)
 }
 
 static string FormatThreshold(double? threshold) => threshold?.ToString("F3") ?? "null";
+
+sealed class DemoLinearHead : IVdmChoiceHead, IDisposable
+{
+    readonly VdmLinearChoiceHead? cpu;
+    readonly SilkVdmLinearChoiceHead? silk;
+
+    DemoLinearHead(VdmLinearChoiceHead cpu) => this.cpu = cpu;
+
+    DemoLinearHead(SilkVdmLinearChoiceHead silk) => this.silk = silk;
+
+    public static DemoLinearHead Create(
+        SilkRuntime? runtime,
+        int dimensions,
+        IReadOnlyList<string> options,
+        int weightSeed,
+        bool includeNone = false,
+        double? abstentionThreshold = null)
+    {
+        if (runtime is null)
+        {
+            return new DemoLinearHead(new VdmLinearChoiceHead(
+                dimensions,
+                options,
+                weightSeed: weightSeed,
+                learningRate: 0.05f,
+                includeNone: includeNone,
+                abstentionThreshold: abstentionThreshold));
+        }
+
+        return new DemoLinearHead(new SilkVdmLinearChoiceHead(
+            runtime,
+            dimensions,
+            options,
+            weightSeed,
+            learningRate: 0.05f,
+            includeNone: includeNone,
+            abstentionThreshold: abstentionThreshold));
+    }
+
+    public bool IsCalibrated => silk?.IsCalibrated ?? cpu!.IsCalibrated;
+
+    public double? AbstentionThreshold => silk?.AbstentionThreshold ?? cpu!.AbstentionThreshold;
+
+    public TrainingSummary Train(IReadOnlyList<LabeledExample> examples, int epochs)
+        => silk is null ? cpu!.Train(examples, epochs) : silk.Train(examples, epochs);
+
+    public VdmChoiceDecision Predict(ReadOnlyMemory<float> embedding)
+        => silk is null ? cpu!.Predict(embedding) : silk.Predict(embedding);
+
+    public VdmTemperatureCalibration CalibrateTemperature(IReadOnlyList<LabeledExample> examples, bool apply = true)
+        => silk is null ? cpu!.CalibrateTemperature(examples, apply) : silk.CalibrateTemperature(examples, apply);
+
+    public VdmThresholdSelection SelectAbstentionThreshold(
+        IReadOnlyList<LabeledExample> examples,
+        double? minAccuracy = null,
+        double? minCoverage = null,
+        bool apply = false)
+        => silk is null
+            ? cpu!.SelectAbstentionThreshold(examples, minAccuracy, minCoverage, apply)
+            : silk.SelectAbstentionThreshold(examples, minAccuracy, minCoverage, apply);
+
+    public VdmCalibrationDiagnostics EvaluateCalibration(IReadOnlyList<LabeledExample> examples, int binCount = 10)
+        => silk is null ? cpu!.EvaluateCalibration(examples, binCount) : silk.EvaluateCalibration(examples, binCount);
+
+    public ValueTask<VdmChoiceDecision?> DecideAsync(VdmChoiceContext context, CancellationToken cancellationToken = default)
+        => silk is null
+            ? ((IVdmChoiceHead)cpu!).DecideAsync(context, cancellationToken)
+            : silk.DecideAsync(context, cancellationToken);
+
+    public void Dispose()
+    {
+        silk?.Dispose();
+        cpu?.Dispose();
+    }
+}
 
 
