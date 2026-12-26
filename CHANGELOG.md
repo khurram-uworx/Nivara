@@ -19,6 +19,8 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 ### Changed
 
+- **Eager Nvz and Parquet assembly**: a read of two or more row groups keeps groups longer than 10,000 rows as chunks instead of copying every decoded element into one array. Groups that sum to 10,000 or fewer may still be one column. `TryGetSpan` returns false on that chunked column until something materialises it. Indexers still work. `ReadChunk` still returns one group. Public `NivaraFrame.Concat` is unchanged. Parquet extract copies each chunk span and does not materialise the source.
+
 - **VDM temperature fit**: `VdmLinearChoiceHead` and `VdmCosineAbstentionChoiceHead` share one deterministic inverse-temperature solve on `[exp(-5), exp(5)]`. The fitted negative log-likelihood is no worse than temperature `1`. The fitted temperature can differ from the old 201-point grid. Signatures are unchanged.
 
 ## [1.5.9] - 2026-12-25

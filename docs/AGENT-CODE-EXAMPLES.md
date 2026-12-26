@@ -62,6 +62,10 @@ NivaraFrame loaded = NivaraFrameNvzExtensions.LoadNivara("data.nvz");
 QueryFrame scan = NivaraFrameNvzExtensions.ScanNivaraAsQueryFrame("data.nvz");
 ```
 
+An eager `LoadNivara` of two or more row groups keeps groups longer than 10,000 rows as chunks. Groups that sum to 10,000 rows or fewer may come back as one column. That is the concat coalesce cap, not a failed read. `TryGetSpan` returns false on that chunked column until something materialises it. Indexers still return the values. A scan's first chunk is still only the first row group.
+
+The same rule applies to an eager `NivaraParquetReader.ReadParquet` of a file written with `RowGroupSize` above 10,000. Parquet pages are still decoded. The assembly after that decode no longer copies every element into one array. `TryGetSpan` is false for the same reason. Writing that chunked column back to Parquet copies each chunk span and does not materialise the source.
+
 ## Save and load .npz frames (interop)
 
 ```text
