@@ -1,4 +1,7 @@
+using Nivara.AutoDiff;
+using Nivara.AutoDiff.Nn;
 using Nivara.AutoDiff.Operations;
+using Nivara.AutoDiff.Optimizer;
 using Nivara.Extensions.Blas;
 using NUnit.Framework;
 
@@ -43,6 +46,22 @@ public class ClBlastLinearStepTests
         Assert.That(MaxAbs(dWeight, expectedDWeight), Is.LessThanOrEqualTo(1e-5f));
         Assert.That(step.SubmitCount, Is.EqualTo(3));
         Assert.That(BlasDispatch.Snapshot().GemmCalls, Is.EqualTo(0));
+
+        float[] before = (float[])weight.Clone();
+        var host = ReverseGradTensor<float>.FromMatrix((float[])weight.Clone(), outs, inn, requiresGrad: true);
+        host.Grad = NivaraColumn.Create((float[])dWeight.Clone());
+        var opt = new Adam<float>(1e-3f);
+        opt.AddParameterGroup(new Parameter<float>("Weight", host));
+        opt.Step();
+
+        DeviceBlasStatus adam = step.AdamStep(1e-3f);
+        Assert.That(adam.IsSuccess, Is.True, adam.Detail);
+        float[] actual = new float[weight.Length];
+        Assert.That(step.DownloadWeights(actual).IsSuccess, Is.True);
+        host.Data.TryGetSpan(out var expected);
+        Assert.That(MaxAbs(actual, expected.ToArray()), Is.LessThanOrEqualTo(1e-5f));
+        Assert.That(step.AdamSteps, Is.EqualTo(1));
+        Assert.That(MaxAbs(before, weight), Is.EqualTo(0f));
     }
 
     [Test]

@@ -278,6 +278,38 @@ static class ClBlastInterop
     internal static extern int clReleaseContext(nint context);
 
     [DllImport(OpenClDll)]
+    internal static extern nint clCreateProgramWithSource(nint context, uint count, string[] strings, nuint[]? lengths, out int errcodeRet);
+
+    [DllImport(OpenClDll)]
+    internal static extern int clBuildProgram(nint program, uint numDevices, nint[]? deviceList, string? options, nint pfnNotify, nint userData);
+
+    [DllImport(OpenClDll)]
+    internal static extern int clGetProgramBuildInfo(nint program, nint device, uint param, nuint size, nint value, out nuint sizeRet);
+
+    [DllImport(OpenClDll)]
+    internal static extern nint clCreateKernel(nint program, string kernelName, out int errcodeRet);
+
+    [DllImport(OpenClDll)]
+    internal static extern int clSetKernelArg(nint kernel, uint argIndex, nuint argSize, ref nint argValue);
+
+    [DllImport(OpenClDll)]
+    internal static extern int clSetKernelArg(nint kernel, uint argIndex, nuint argSize, ref int argValue);
+
+    [DllImport(OpenClDll)]
+    internal static extern int clSetKernelArg(nint kernel, uint argIndex, nuint argSize, ref float argValue);
+
+    [DllImport(OpenClDll)]
+    internal static extern int clEnqueueNDRangeKernel(nint queue, nint kernel, uint workDim, nuint[]? globalWorkOffset, nuint[] globalWorkSize, nuint[]? localWorkSize, uint numEvents, nint waitList, nint evt);
+
+    [DllImport(OpenClDll)]
+    internal static extern int clReleaseKernel(nint kernel);
+
+    [DllImport(OpenClDll)]
+    internal static extern int clReleaseProgram(nint program);
+
+    internal const uint CL_PROGRAM_BUILD_LOG = 0x1183;
+
+    [DllImport(OpenClDll)]
     static extern int clGetPlatformInfo(nint platform, uint param, nuint size, nint value, out nuint sizeRet);
 
     [DllImport(OpenClDll)]

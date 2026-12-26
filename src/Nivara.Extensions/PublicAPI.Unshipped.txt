@@ -1,6 +1,9 @@
 #nullable enable
 Nivara.Extensions.Blas.ClBlastLinearStep
+Nivara.Extensions.Blas.ClBlastLinearStep.AdamStep(float learningRate, float beta1 = 0.9, float beta2 = 0.999, float eps = 1E-08, float weightDecay = 0) -> Nivara.DeviceBlasStatus
+Nivara.Extensions.Blas.ClBlastLinearStep.AdamSteps.get -> int
 Nivara.Extensions.Blas.ClBlastLinearStep.Backward(System.ReadOnlySpan<float> input, System.ReadOnlySpan<float> outputGradient, int batch, System.Span<float> weightGradient, System.Span<float> inputGradient) -> Nivara.DeviceBlasStatus
+Nivara.Extensions.Blas.ClBlastLinearStep.DownloadWeights(System.Span<float> destination) -> Nivara.DeviceBlasStatus
 Nivara.Extensions.Blas.ClBlastLinearStep.Dispose() -> void
 Nivara.Extensions.Blas.ClBlastLinearStep.Forward(System.ReadOnlySpan<float> input, int batch, System.Span<float> predictions) -> Nivara.DeviceBlasStatus
 Nivara.Extensions.Blas.ClBlastLinearStep.InFeatures.get -> int

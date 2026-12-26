@@ -14,6 +14,7 @@ public sealed class ClBlastDeviceBlas : IDeviceBlasContext
     nint queue;
     nint device;
     int disposed;
+    ClBlastAdamKernel? adam;
 
     ClBlastDeviceBlas(nint context, nint queue, nint device, string deviceName, bool supportsDouble)
     {
@@ -190,11 +191,50 @@ public sealed class ClBlastDeviceBlas : IDeviceBlasContext
         return FromBlast(status, aa.Precision == DeviceBlasPrecision.Single ? "CLBlastSgemv" : "CLBlastDgemv");
     }
 
+    /// <summary>
+    /// Submits one float Adam update on buffers owned by this session. Does not upload,
+    /// download, or finish. <paramref name="n" /> is the element count of every buffer.
+    /// </summary>
+    internal DeviceBlasStatus AdamUpdate(
+        IDeviceBuffer weight,
+        IDeviceBuffer grad,
+        IDeviceBuffer moment,
+        IDeviceBuffer momentSq,
+        int n,
+        float learningRate,
+        float beta1,
+        float beta2,
+        float oneMinusBeta1,
+        float oneMinusBeta2,
+        float biasCorr1,
+        float biasCorr2,
+        float eps,
+        float weightDecay)
+    {
+        ObjectDisposedException.ThrowIf(disposed != 0, this);
+        if (!TryOne(weight, out ClBlastBuffer? w, out DeviceBlasStatus bad)
+            || !TryOne(grad, out ClBlastBuffer? g, out bad)
+            || !TryOne(moment, out ClBlastBuffer? m, out bad)
+            || !TryOne(momentSq, out ClBlastBuffer? v, out bad))
+            return bad;
+        if (adam is null)
+        {
+            adam = ClBlastAdamKernel.TryCreate(context, device, out string error);
+            if (adam is null)
+                return new DeviceBlasStatus(DeviceBlasStatusCode.BackendError, 0, "AdamStep", error);
+        }
+        return adam.Enqueue(
+            queue, w!.Handle, g!.Handle, m!.Handle, v!.Handle, n,
+            learningRate, beta1, beta2, oneMinusBeta1, oneMinusBeta2,
+            biasCorr1, biasCorr2, eps, weightDecay);
+    }
+
     /// <summary>Releases buffers, the queue, and the context. Idempotent.</summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref disposed, 1) != 0)
             return;
+        adam?.Dispose();
         ClBlastBuffer[] owned;
         lock (gate)
         {

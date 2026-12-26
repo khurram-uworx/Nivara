@@ -191,7 +191,7 @@ public static class StreamixScenarios
                     }
                     else
                     {
-                        lossValue = TrainDeviceBatch(step, model, optimizer, inputs, targets, rows);
+                        lossValue = TrainDeviceBatch(step, inputs, targets, rows);
                     }
 
                     Interlocked.Increment(ref totalBatches);
@@ -201,6 +201,14 @@ public static class StreamixScenarios
                 {
                     lastLoss = lossValue;
                 }, ct);
+        }
+
+        if (step is not null)
+        {
+            model.Weight!.Tensor.Data.TryGetSpan(out var hostWeights);
+            var downloaded = new float[hostWeights.Length];
+            Require(step.DownloadWeights(downloaded));
+            downloaded.CopyTo(model.Weight.Tensor.Data.AsWritableSpan());
         }
 
         return new AutoDiffSummary(totalBatches, lastLoss, model, step?.SubmitCount ?? 0);
@@ -228,8 +236,6 @@ public static class StreamixScenarios
 
     static float TrainDeviceBatch(
         ClBlastLinearStep step,
-        Linear<float> model,
-        Adam<float> optimizer,
         float[] inputs,
         float[] targets,
         int rows)
@@ -250,11 +256,7 @@ public static class StreamixScenarios
         var dWeight = new float[OnlineFeatures * OnlineFeatures];
         var dInput = new float[predictions.Length];
         Require(step.Backward(inputs, dOutput, rows, dWeight, dInput));
-        model.Weight!.Tensor.Grad = NivaraColumn.Create(dWeight);
-        optimizer.Step();
-        optimizer.ZeroGrad();
-        model.Weight.Tensor.Data.TryGetSpan(out var updated);
-        Require(step.UploadWeights(updated));
+        Require(step.AdamStep(learningRate: 1e-3f));
         return loss;
     }
 

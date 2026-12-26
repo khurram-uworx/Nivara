@@ -79,7 +79,7 @@ if (gpu is not null)
 }
 ```
 
-A per-call upload / `Gemm` / download is not the resident column in the table above. `ClBlastLinearStep` keeps the weight buffer on the device across batches. The input upload, and a later gradient download if the optimizer is still on the host, are explicit. They are not hidden inside `MatMul`.
+A per-call upload / `Gemm` / download is not the resident column in the table above. `ClBlastLinearStep` keeps the weight buffer on the device across batches. `AdamStep` updates that buffer from the gradient `Backward` left on the device. Moments stay there. Predictions are still downloaded when the loss is computed on the host. Those copies are explicit. They are not hidden inside `MatMul`.
 
 Host-only registration, when the multiply is Nivara's:
 
@@ -115,7 +115,7 @@ using OpenBlasHostBlas? configured = NivaraBlas.UseOpenBlas(o =>
 | `NivaraBlas.UseManaged()` | Unregister host-span providers, restore the saved OpenBLAS thread count, and reset `BlasDispatch`. Does not dispose a CLBlast session. Read the snapshot first. |
 | `NivaraBlas.LastDiagnostic` | Last choice attempt. One slot, overwritten by the next attempt. |
 | `BlasDispatch.Snapshot` / `Reset` | Host-span GEMM and GEMV counts, plus the last `(M, N, K)`. Incremented only when a provider ran. CLBlast does not increment it. |
-| `ClBlastLinearStep` | Float linear multiply on a `ClBlastDeviceBlas` session. Bias off. Weights stay resident. `SubmitCount` is the GEMM submits. |
+| `ClBlastLinearStep` | Float linear multiply on a `ClBlastDeviceBlas` session. Bias off. Weights and Adam moments stay resident. `SubmitCount` is the GEMM submits. `AdamStep` is the device update and does not download weights. |
 | `ClBlastDeviceBlas.FillCache()` | Opt-in. Not called by `UseClBlast`. There is no cache directory. |
 
 **Threading knobs** (OpenBLAS only; the count is process-wide):

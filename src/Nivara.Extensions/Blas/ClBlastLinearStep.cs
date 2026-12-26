@@ -27,7 +27,10 @@ public sealed class ClBlastLinearStep : IDisposable
     readonly IDeviceBuffer dInput;
     readonly IDeviceBuffer gradT;
     readonly IDeviceBuffer dWeight;
+    readonly IDeviceBuffer moment;
+    readonly IDeviceBuffer momentSq;
     int disposed;
+    int adamStep;
 
     ClBlastLinearStep(
         ClBlastDeviceBlas session,
@@ -40,7 +43,9 @@ public sealed class ClBlastLinearStep : IDisposable
         IDeviceBuffer dOutput,
         IDeviceBuffer dInput,
         IDeviceBuffer gradT,
-        IDeviceBuffer dWeight)
+        IDeviceBuffer dWeight,
+        IDeviceBuffer moment,
+        IDeviceBuffer momentSq)
     {
         this.session = session;
         InFeatures = inFeatures;
@@ -53,6 +58,8 @@ public sealed class ClBlastLinearStep : IDisposable
         this.dInput = dInput;
         this.gradT = gradT;
         this.dWeight = dWeight;
+        this.moment = moment;
+        this.momentSq = momentSq;
         LastStatus = DeviceBlasStatus.Success("ClBlastLinearStep");
     }
 
@@ -65,8 +72,11 @@ public sealed class ClBlastLinearStep : IDisposable
     /// <summary>Largest batch <see cref="Forward" /> and <see cref="Backward" /> accept.</summary>
     public int MaxBatch { get; }
 
-    /// <summary>GEMM submits issued by this step. Copies and finishes are not counted.</summary>
+    /// <summary>GEMM submits issued by this step. Copies, finishes, and Adam updates are not counted.</summary>
     public int SubmitCount { get; private set; }
+
+    /// <summary>Device Adam updates issued by <see cref="AdamStep" />. Does not include GEMM.</summary>
+    public int AdamSteps { get; private set; }
 
     /// <summary>Status of the most recent operation, including a failed copy or finish.</summary>
     public DeviceBlasStatus LastStatus { get; private set; }
@@ -101,7 +111,16 @@ public sealed class ClBlastLinearStep : IDisposable
         IDeviceBuffer dInput = session.CreateBuffer(DeviceBlasPrecision.Single, checked(maxBatch * inFeatures));
         IDeviceBuffer gradT = session.CreateBuffer(DeviceBlasPrecision.Single, checked(outFeatures * maxBatch));
         IDeviceBuffer dWeight = session.CreateBuffer(DeviceBlasPrecision.Single, weightCount);
-        var step = new ClBlastLinearStep(session, inFeatures, outFeatures, maxBatch, weight, input, output, dOutput, dInput, gradT, dWeight);
+        IDeviceBuffer moment = session.CreateBuffer(DeviceBlasPrecision.Single, weightCount);
+        IDeviceBuffer momentSq = session.CreateBuffer(DeviceBlasPrecision.Single, weightCount);
+        var step = new ClBlastLinearStep(session, inFeatures, outFeatures, maxBatch, weight, input, output, dOutput, dInput, gradT, dWeight, moment, momentSq);
+        var zeros = new float[weightCount];
+        if (!step.Ok(session.CopyToDevice(zeros, moment, 0)) || !step.Ok(session.CopyToDevice(zeros, momentSq, 0)))
+        {
+            var failed = step.LastStatus;
+            step.Dispose();
+            throw new InvalidOperationException(failed.Detail ?? failed.Operation);
+        }
         DeviceBlasStatus uploaded = step.UploadWeights(weights);
         if (!uploaded.IsSuccess)
         {
@@ -202,11 +221,46 @@ public sealed class ClBlastLinearStep : IDisposable
         return Fail(session.CopyToHost(dInput, inputGradient, 0));
     }
 
+    /// <summary>
+    /// Applies one Adam update to the resident weight from the gradient left by the last
+    /// <see cref="Backward" />. Moments stay on the device. Does not download or upload weights.
+    /// The first call is step 1, matching <c>Adam&lt;float&gt;.Step</c>.
+    /// </summary>
+    public DeviceBlasStatus AdamStep(float learningRate, float beta1 = 0.9f, float beta2 = 0.999f, float eps = 1e-8f, float weightDecay = 0f)
+    {
+        ObjectDisposedException.ThrowIf(disposed != 0, this);
+        if (learningRate <= 0)
+            return Fail(Invalid("AdamStep", "learningRate must be positive."));
+        int step = ++adamStep;
+        float biasCorr1 = 1f - MathF.Pow(beta1, step);
+        float biasCorr2 = 1f - MathF.Pow(beta2, step);
+        DeviceBlasStatus status = session.AdamUpdate(
+            weight, dWeight, moment, momentSq, OutFeatures * InFeatures,
+            learningRate, beta1, beta2, 1f - beta1, 1f - beta2,
+            biasCorr1, biasCorr2, eps, weightDecay);
+        if (status.IsSuccess)
+            AdamSteps++;
+        return Fail(status);
+    }
+
+    /// <summary>Copies the resident weight back to the host. Explicit. Not called by <see cref="AdamStep" />.</summary>
+    public DeviceBlasStatus DownloadWeights(Span<float> destination)
+    {
+        ObjectDisposedException.ThrowIf(disposed != 0, this);
+        if (destination.Length != OutFeatures * InFeatures)
+            return Fail(Invalid("DownloadWeights", $"destination length ({destination.Length}) must be {OutFeatures * InFeatures}."));
+        if (!Ok(session.Queue.Finish()))
+            return LastStatus;
+        return Fail(session.CopyToHost(weight, destination, 0));
+    }
+
     /// <summary>Releases the buffers this step allocated. Does not dispose the session.</summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref disposed, 1) != 0)
             return;
+        momentSq.Dispose();
+        moment.Dispose();
         dWeight.Dispose();
         gradT.Dispose();
         dInput.Dispose();
