@@ -1,6 +1,6 @@
 # BLAS (opt-in)
 
-Two seams, chosen by the caller. Nothing is registered by default. For the acceleration overview, see [ACCELERATION.md](ACCELERATION.md). The cross-backend comparison is below. The historical CPU-only A/B stays in [../tests/Nivara.SimdProbe/BLAS.md](../tests/Nivara.SimdProbe/BLAS.md). The harness and earlier captures stay in [../tests/Nivara.GpuProbe/CLBLAST.md](../tests/Nivara.GpuProbe/CLBLAST.md).
+Two seams, chosen by the caller. Nothing is registered by default. For the acceleration overview, see [ACCELERATION.md](ACCELERATION.md). The cross-backend comparison is below. The historical CPU-only A/B stays in [../tests/Nivara.SimdProbe/OPENBLAS.md](../tests/Nivara.SimdProbe/OPENBLAS.md). The harness and earlier captures stay in [../tests/Nivara.GpuProbe/CLBLAST.md](../tests/Nivara.GpuProbe/CLBLAST.md).
 
 ## Measured comparison
 
@@ -245,7 +245,7 @@ The comparison command is `dotnet run -c Release --project tests/Nivara.GpuProbe
 ## Related docs
 
 - [ACCELERATION.md](ACCELERATION.md) — acceleration overview.
-- [../tests/Nivara.SimdProbe/BLAS.md](../tests/Nivara.SimdProbe/BLAS.md) — historical CPU OpenBLAS A/B. Not a column in the comparison above.
+- [../tests/Nivara.SimdProbe/OPENBLAS.md](../tests/Nivara.SimdProbe/OPENBLAS.md) — historical CPU OpenBLAS A/B. Not a column in the comparison above.
 - [../tests/Nivara.GpuProbe/CLBLAST.md](../tests/Nivara.GpuProbe/CLBLAST.md) — `clblast-compare` harness, the 1-thread column, and earlier captures.
 - [../tests/Nivara.GpuProbe/README.md](../tests/Nivara.GpuProbe/README.md) — GPU probe modes.
 - [adr/013-device-buffer-blas-seam.md](adr/013-device-buffer-blas-seam.md) — accepted design for a separate CLBlast/device-buffer GEMM/GEMV seam.
