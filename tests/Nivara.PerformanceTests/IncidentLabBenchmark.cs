@@ -72,7 +72,7 @@ static class IncidentLabBenchmark
 
             using var qf = NivaraParquetReader.ScanAsQueryFrame(Path.Combine(tempDir, "requests.parquet"));
             using var frame = qf.Collect();
-            long expected = 10_000_000L * scale;
+            long expected = DatasetGenerator.RecordsPerScale * scale;
             if (frame.RowCount != expected)
                 throw new InvalidOperationException(
                     $"RowCount test failed: expected {expected}, got {frame.RowCount}");

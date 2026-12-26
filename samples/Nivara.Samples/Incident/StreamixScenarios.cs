@@ -4,6 +4,7 @@ using Nivara.AutoDiff.Nn.Functional;
 using Nivara.AutoDiff.Optimizer;
 using Nivara.AutoDiff.Utilities;
 using Nivara.Expressions;
+using Nivara.Extensions.Blas;
 using Nivara.Streamix;
 using Streamix;
 
@@ -120,25 +121,35 @@ public static class StreamixScenarios
         return new WindowedAnalyticsSummary(totalRows, windowResults);
     }
 
+    /// <summary>Width of the online GEMM stress. Not a claimed speedup shape.</summary>
+    public const int OnlineFeatures = 64;
+
     /// <summary>
     /// Scenario 3: Online AutoDiff learning over streaming mini-batches.
-    /// Demonstrates the bridge between Streamix streaming and Nivara AutoDiff
-    /// by training a simple linear model on streamed incident data.
+    /// The model is <c>Linear&lt;float&gt;(64, 64)</c> with bias off, so the multiply is a
+    /// real GEMM. <paramref name="device" /> selects the explicit CLBlast step. When it is
+    /// null, <c>Linear.Forward</c> runs on the host and a registered OpenBLAS provider can
+    /// see it. The two paths are not bit-identical.
     /// </summary>
     public static async Task<AutoDiffSummary> RunOnlineAutoDiffLearning(
         string datasetPath,
         IncidentScenario scenario,
         int batchSize = 128,
         int epochs = 3,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        ClBlastDeviceBlas? device = null)
     {
         var incidentStart = scenario.IncidentStart.Ticks;
         var incidentEnd = scenario.IncidentEnd.Ticks;
 
-        var model = new Linear<float>(1, 1);
+        var model = new Linear<float>(OnlineFeatures, OnlineFeatures, bias: false);
         var optimizer = new Adam<float>((float)1e-3);
         optimizer.AddParameterGroup(model.GetParameters().Values);
         var lossFn = new MSELoss<float>(Reduction.Mean);
+        model.Weight!.Tensor.Data.TryGetSpan(out var initialWeights);
+        using ClBlastLinearStep? step = device is null
+            ? null
+            : ClBlastLinearStep.Create(device, OnlineFeatures, OnlineFeatures, batchSize, initialWeights);
 
         int totalBatches = 0;
         float lastLoss = 0f;
@@ -158,27 +169,33 @@ public static class StreamixScenarios
                 {
                     var durations = frame.GetColumn<double>("DurationMs").ToArray();
                     var statusCodes = frame.GetColumn<int>("StatusCode").ToArray();
+                    int rows = durations.Length;
+                    var inputs = new float[rows * OnlineFeatures];
+                    var targets = new float[rows * OnlineFeatures];
+                    FillOnlineBatch(durations, statusCodes, inputs, targets);
 
-                    var inputs = new float[durations.Length];
-                    var targets = new float[statusCodes.Length];
-                    for (int i = 0; i < durations.Length; i++)
+                    float lossValue;
+                    if (step is null)
                     {
-                        inputs[i] = (float)(durations[i] / 1000.0);
-                        targets[i] = statusCodes[i] >= 500 ? 1f : 0f;
+                        using (GradientUtils.Grad())
+                        {
+                            var inputTensor = ReverseGradTensor<float>.FromMatrix(inputs, rows, OnlineFeatures);
+                            var pred = model.Forward(inputTensor);
+                            var targetTensor = ReverseGradTensor<float>.FromMatrix(targets, rows, OnlineFeatures);
+                            var loss = lossFn.Forward(pred, targetTensor);
+                            loss.Backward();
+                            optimizer.Step();
+                            optimizer.ZeroGrad();
+                            lossValue = loss[0];
+                        }
+                    }
+                    else
+                    {
+                        lossValue = TrainDeviceBatch(step, inputs, targets, rows);
                     }
 
-                    using (GradientUtils.Grad())
-                    {
-                        var inputTensor = ReverseGradTensor<float>.FromMatrix(inputs, inputs.Length, 1);
-                        var pred = model.Forward(inputTensor);
-                        var targetTensor = ReverseGradTensor<float>.FromMatrix(targets, targets.Length, 1);
-                        var loss = lossFn.Forward(pred, targetTensor);
-                        loss.Backward();
-                        optimizer.Step();
-                        optimizer.ZeroGrad();
-                        Interlocked.Increment(ref totalBatches);
-                        return loss[0];
-                    }
+                    Interlocked.Increment(ref totalBatches);
+                    return lossValue;
                 })
                 .ForEachAsync(lossValue =>
                 {
@@ -186,7 +203,67 @@ public static class StreamixScenarios
                 }, ct);
         }
 
-        return new AutoDiffSummary(totalBatches, lastLoss, model);
+        if (step is not null)
+        {
+            model.Weight!.Tensor.Data.TryGetSpan(out var hostWeights);
+            var downloaded = new float[hostWeights.Length];
+            Require(step.DownloadWeights(downloaded));
+            downloaded.CopyTo(model.Weight.Tensor.Data.AsWritableSpan());
+        }
+
+        return new AutoDiffSummary(totalBatches, lastLoss, model, step?.SubmitCount ?? 0);
+    }
+
+    /// <summary>
+    /// Dense 64-wide features from duration and status. Feature <c>f</c> is
+    /// <c>durationSeconds * (1 + 0.01f) + error * ((f % 3) + 1) * 0.1</c>.
+    /// The target repeats the error flag so the loss has a matching width.
+    /// </summary>
+    internal static void FillOnlineBatch(double[] durations, int[] statusCodes, float[] inputs, float[] targets)
+    {
+        for (int row = 0; row < durations.Length; row++)
+        {
+            float durationSeconds = (float)(durations[row] / 1000.0);
+            float error = statusCodes[row] >= 500 ? 1f : 0f;
+            int offset = row * OnlineFeatures;
+            for (int f = 0; f < OnlineFeatures; f++)
+            {
+                inputs[offset + f] = durationSeconds * (1f + 0.01f * f) + error * ((f % 3) + 1) * 0.1f;
+                targets[offset + f] = error;
+            }
+        }
+    }
+
+    static float TrainDeviceBatch(
+        ClBlastLinearStep step,
+        float[] inputs,
+        float[] targets,
+        int rows)
+    {
+        var predictions = new float[rows * OnlineFeatures];
+        Require(step.Forward(inputs, rows, predictions));
+        float loss = 0f;
+        var dOutput = new float[predictions.Length];
+        float scale = 2f / predictions.Length;
+        for (int i = 0; i < predictions.Length; i++)
+        {
+            float diff = predictions[i] - targets[i];
+            loss += diff * diff;
+            dOutput[i] = diff * scale;
+        }
+        loss /= predictions.Length;
+
+        var dWeight = new float[OnlineFeatures * OnlineFeatures];
+        var dInput = new float[predictions.Length];
+        Require(step.Backward(inputs, dOutput, rows, dWeight, dInput));
+        Require(step.AdamStep(learningRate: 1e-3f));
+        return loss;
+    }
+
+    static void Require(DeviceBlasStatus status)
+    {
+        if (!status.IsSuccess)
+            throw new InvalidOperationException($"{status.Operation} failed: {status.Detail}");
     }
 
     public sealed record StreamingSummary(int TotalRows, int ChunksProcessed);
@@ -204,5 +281,5 @@ public static class StreamixScenarios
 
     public sealed record WindowedAnalyticsSummary(int TotalRows, IReadOnlyList<WindowResult> Windows);
 
-    public sealed record AutoDiffSummary(int TrainingBatches, float FinalLoss, Linear<float> Model);
+    public sealed record AutoDiffSummary(int TrainingBatches, float FinalLoss, Linear<float> Model, int DeviceSubmits = 0);
 }

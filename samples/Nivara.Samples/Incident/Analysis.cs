@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Nivara.Expressions;
 using Nivara.IO;
 using Nivara.Linq;
@@ -34,6 +35,12 @@ public sealed class InstanceRow
 public static class Analysis
 {
     public static GpuOffloadDecision? LastGpuOffloadDecision { get; private set; }
+
+    /// <summary>
+    /// Milliseconds spent inside the last Silk kernel call. Excludes the Parquet
+    /// scan, filter, sort, and collect that precede it. Zero when that call did not run.
+    /// </summary>
+    public static double LastSilkKernelMilliseconds { get; private set; }
 
     public static QueryFrame AnalyzeDegradationOrdering(string datasetPath, IncidentScenario scenario)
     {
@@ -95,7 +102,10 @@ public static class Analysis
         }
 
         using var runtime = new SilkRuntime();
+        var kernel = Stopwatch.StartNew();
         var (means, valid) = SilkAnalytics.RollingMean(runtime, statusFloats, 60, minPeriods: minPeriods <= 0 ? 60 : minPeriods);
+        kernel.Stop();
+        LastSilkKernelMilliseconds = kernel.Elapsed.TotalMilliseconds;
 
         return ComposeDegradationOrderingResult(serviceOut, endpointOut, timestampOut, statusOut, means, valid);
     }
@@ -289,6 +299,7 @@ public static class Analysis
         var byService = GroupRowIndicesByService(serviceOut);
 
         using var runtime = new SilkRuntime();
+        var kernel = Stopwatch.StartNew();
         var rollingMaxByService = new Dictionary<string, (float[] Maxes, bool[] Valid)>(StringComparer.Ordinal);
         foreach (var (service, indices) in byService)
         {
@@ -304,6 +315,8 @@ public static class Analysis
             var effectiveMinPeriods = minPeriods <= 0 ? 1 : minPeriods;
             rollingMaxByService[service] = SilkAnalytics.RollingMax(runtime, values, 10, minPeriods: effectiveMinPeriods);
         }
+        kernel.Stop();
+        LastSilkKernelMilliseconds = kernel.Elapsed.TotalMilliseconds;
 
         var peakOut = MapRollingMaxPeakQueueDepth(queueOut, byService, rollingMaxByService);
         return AggregateSaturationOrderingResult(timestampOut, serviceOut, instanceOut, regionOut, activeOut, queueOut, peakOut);
@@ -414,7 +427,8 @@ public static class Analysis
             .Collect();
     }
 
-    public static NivaraFrame AnalyzeGroupedAggregation(string datasetPath, IncidentScenario scenario, bool useSilk = false, bool gpuForce = true)
+    public static NivaraFrame AnalyzeGroupedAggregation(
+        string datasetPath, IncidentScenario scenario, bool useSilk = false, bool gpuForce = true, string? forceLabel = null)
     {
         using var frame = Ingestion.LoadParquet(Path.Combine(datasetPath, "requests.parquet"));
         var incidentStart = scenario.IncidentStart.Ticks;
@@ -468,7 +482,8 @@ public static class Analysis
         double estimatedCpuMs = SilkProfitability.EstimateCpuMs(sampleMs, Math.Min(SilkProfitability.SampleSize, rowCount), rowCount);
         double estimatedGpuMs = SilkProfitability.EstimateGpuMs(rowCount, transferBytes);
         var force = useSilk && gpuForce;
-        var (offload, reason, _, _) = SilkProfitability.Decide(useSilk, force, estimatedCpuMs, estimatedGpuMs);
+        var (offload, reason, _, _) = SilkProfitability.Decide(
+            useSilk, force, estimatedCpuMs, estimatedGpuMs, forceLabel ?? "forced (--gpu-force)");
 
         bool usedGpu = false;
         double cpuMs = 0;
@@ -486,8 +501,11 @@ public static class Analysis
             services = [];
             var swGpu = System.Diagnostics.Stopwatch.StartNew();
             using var runtime = new SilkRuntime();
+            var kernel = System.Diagnostics.Stopwatch.StartNew();
             var (counts, errors, sums) = SilkAnalytics.GroupedHashReduce(
                 runtime, serviceIds, statusCodes, durations, groupCount);
+            kernel.Stop();
+            LastSilkKernelMilliseconds = kernel.Elapsed.TotalMilliseconds;
 
             var idToService = new string[groupCount];
             foreach (var kvp in serviceToId)
@@ -613,8 +631,11 @@ public static class Analysis
             return CreateEmptyGroupedAggregationMultiStatResult();
 
         using var runtime = new SilkRuntime();
+        var kernel = Stopwatch.StartNew();
         var (counts, errors, sums, sumsq, mins, maxs) = SilkAnalytics.GroupedMultiStatReduce(
             runtime, serviceIds, statusCodes, durations, groupCount);
+        kernel.Stop();
+        LastSilkKernelMilliseconds = kernel.Elapsed.TotalMilliseconds;
 
         return ComposeGroupedAggregationMultiStatResult(serviceToId, counts, errors, sums, sumsq, mins, maxs);
     }

@@ -1,1 +1,15 @@
 #nullable enable
+Nivara.Extensions.Blas.ClBlastLinearStep
+Nivara.Extensions.Blas.ClBlastLinearStep.AdamStep(float learningRate, float beta1 = 0.9, float beta2 = 0.999, float eps = 1E-08, float weightDecay = 0) -> Nivara.DeviceBlasStatus
+Nivara.Extensions.Blas.ClBlastLinearStep.AdamSteps.get -> int
+Nivara.Extensions.Blas.ClBlastLinearStep.Backward(System.ReadOnlySpan<float> input, System.ReadOnlySpan<float> outputGradient, int batch, System.Span<float> weightGradient, System.Span<float> inputGradient) -> Nivara.DeviceBlasStatus
+Nivara.Extensions.Blas.ClBlastLinearStep.DownloadWeights(System.Span<float> destination) -> Nivara.DeviceBlasStatus
+Nivara.Extensions.Blas.ClBlastLinearStep.Dispose() -> void
+Nivara.Extensions.Blas.ClBlastLinearStep.Forward(System.ReadOnlySpan<float> input, int batch, System.Span<float> predictions) -> Nivara.DeviceBlasStatus
+Nivara.Extensions.Blas.ClBlastLinearStep.InFeatures.get -> int
+Nivara.Extensions.Blas.ClBlastLinearStep.LastStatus.get -> Nivara.DeviceBlasStatus
+Nivara.Extensions.Blas.ClBlastLinearStep.MaxBatch.get -> int
+Nivara.Extensions.Blas.ClBlastLinearStep.OutFeatures.get -> int
+Nivara.Extensions.Blas.ClBlastLinearStep.SubmitCount.get -> int
+Nivara.Extensions.Blas.ClBlastLinearStep.UploadWeights(System.ReadOnlySpan<float> weights) -> Nivara.DeviceBlasStatus
+static Nivara.Extensions.Blas.ClBlastLinearStep.Create(Nivara.Extensions.Blas.ClBlastDeviceBlas! session, int inFeatures, int outFeatures, int maxBatch, System.ReadOnlySpan<float> weights) -> Nivara.Extensions.Blas.ClBlastLinearStep!

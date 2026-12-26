@@ -28,6 +28,8 @@ public class IncidentCliArgumentTests
     {
         AssertRejected(Run("streamix", "--blas"), "Unknown option '--blas'.");
         AssertRejected(Run("analyze", "--nope"), "Unknown option '--nope'.");
+        AssertRejected(Run("analyze", "--clblast"), "--clblast is valid on streamix, or on analyze --benchmark --compare.");
+        AssertRejected(Run("streamix", "--clblast", "--openblas"), "--clblast and --openblas cannot be combined.");
     }
 
     [Test]

@@ -6,7 +6,7 @@ using Nivara.Samples.Incident;
 using System.Diagnostics;
 
 var mode = args.Length > 0 ? args[0] : "";
-string datasetPath = SampleArgs.Get(args, "--dataset") ?? "./samples/data/incident-lab";
+string datasetPath = SampleArgs.Get(args, "--dataset") ?? "./samples/data/benchmark-1m";
 string scenarioId = SampleArgs.Get(args, "--scenario") ?? "A";
 int scale = SampleArgs.GetInt(args, "--scale", 1);
 long records = SampleArgs.GetLong(args, "--records", 0);
@@ -20,6 +20,8 @@ bool gpuForce = SampleArgs.HasFlag(args, "--gpu-force");
 string silkPolicy = SampleArgs.Get(args, "--silk-policy") ?? "force";
 int minPeriods = SampleArgs.GetInt(args, "--min-periods", 0);
 bool openBlas = SampleArgs.HasFlag(args, "--openblas");
+bool clblast = SampleArgs.HasFlag(args, "--clblast");
+bool compare = SampleArgs.HasFlag(args, "--compare");
 int blasThreads = 1;
 bool blasThreadsSet = false;
 int openBlasThreads = 1;
@@ -87,6 +89,31 @@ if (openBlasThreadsSet && !openBlas)
     return 1;
 }
 
+if (clblast && openBlas)
+{
+    Console.Error.WriteLine("--clblast and --openblas cannot be combined. There is no preference switch.");
+    return 1;
+}
+
+bool compareAnalyze = compare && mode == "analyze" && benchmark;
+if (clblast && mode != "streamix" && !compareAnalyze)
+{
+    Console.Error.WriteLine("--clblast is valid on streamix, or on analyze --benchmark --compare.");
+    return 1;
+}
+
+if (compare && mode != "streamix" && !compareAnalyze)
+{
+    Console.Error.WriteLine("--compare is valid on streamix, or on analyze --benchmark.");
+    return 1;
+}
+
+if (openBlas && mode != "streamix")
+{
+    Console.Error.WriteLine("--openblas is valid on streamix only. analyze --benchmark --compare runs that pass itself.");
+    return 1;
+}
+
 if (!silkPolicy.Equals("force", StringComparison.OrdinalIgnoreCase) && !silkPolicy.Equals("auto", StringComparison.OrdinalIgnoreCase))
 {
     Console.Error.WriteLine($"--silk-policy expects 'force' or 'auto'; got '{silkPolicy}'.");
@@ -114,8 +141,19 @@ switch (mode)
             Generate(datasetPath, sid, scale, records);
         break;
     case "analyze":
-        foreach (var sid in scenarioIds)
-            await Analyze(datasetPath, Scenarios.Get(sid), stream, chunkSize, benchmark, iterations, silk, silkForce, minPeriods);
+        if (compare)
+        {
+            foreach (var sid in scenarioIds)
+            {
+                if (await CompareAnalyses(datasetPath, Scenarios.Get(sid), iterations, minPeriods) != 0)
+                    return 1;
+            }
+        }
+        else
+        {
+            foreach (var sid in scenarioIds)
+                await Analyze(datasetPath, Scenarios.Get(sid), stream, chunkSize, benchmark, iterations, silk, silkForce, minPeriods, gpuForce);
+        }
         break;
     case "bench-stream":
         foreach (var sid in scenarioIds)
@@ -130,23 +168,39 @@ switch (mode)
             await Replay(datasetPath, Scenarios.Get(sid), chunkSize);
         break;
     case "streamix":
-        if (openBlas)
+        if (compare)
         {
-            // Not disposed: registration stays for the process. Disposing here would restore managed immediately.
-            if (Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(blasThreads, openBlasThreads) is not null)
+            foreach (var sid in scenarioIds)
             {
-                Console.WriteLine($"OpenBLAS: enabled ({blasThreads} row-block{(blasThreads == 1 ? "" : "s")}, {openBlasThreads} OpenBLAS thread{(openBlasThreads == 1 ? "" : "s")})");
-                if (blasThreads > 1 && openBlasThreads > 1)
-                    Console.WriteLine("OpenBLAS: row-blocks and OpenBLAS threads are both above 1 (two pools).");
-            }
-            else
-            {
-                Console.Error.WriteLine($"OpenBLAS: requested via --openblas but provider could not be registered: {Nivara.Extensions.Blas.NivaraBlas.LastDiagnostic ?? "unknown reason"}");
-                return 1;
+                if (await CompareOnline(datasetPath, Scenarios.Get(sid), chunkSize, blasThreads, openBlasThreads) != 0)
+                    return 1;
             }
         }
-        foreach (var sid in scenarioIds)
-            await RunStreamixScenarios(datasetPath, Scenarios.Get(sid), chunkSize);
+        else
+        {
+            if (openBlas && !EnableOpenBlas(blasThreads, openBlasThreads))
+                return 1;
+            Nivara.Extensions.Blas.ClBlastDeviceBlas? device = null;
+            if (clblast)
+            {
+                device = Nivara.Extensions.Blas.NivaraBlas.UseClBlast();
+                if (device is null)
+                {
+                    Console.Error.WriteLine($"CLBlast: requested via --clblast but the session could not be opened: {Nivara.Extensions.Blas.NivaraBlas.LastDiagnostic ?? "unknown reason"}");
+                    return 1;
+                }
+                Console.WriteLine($"CLBlast: enabled ({device.DeviceName}). Explicit device step; no host fallback.");
+            }
+            try
+            {
+                foreach (var sid in scenarioIds)
+                    await RunStreamixScenarios(datasetPath, Scenarios.Get(sid), chunkSize, device);
+            }
+            finally
+            {
+                device?.Dispose();
+            }
+        }
         break;
     default:
         PrintUsage();
@@ -172,8 +226,9 @@ void Generate(string dsPath, string sid, int sc, long rec)
     Console.WriteLine($"Output: {dsPath}");
 }
 
-async Task Analyze(string dsPath, IncidentScenario sc, bool doStream, int cs, bool doBenchmark, int iters, bool silk = false, bool gpuForce = true, int minPeriods = 0)
+async Task Analyze(string dsPath, IncidentScenario sc, bool doStream, int cs, bool doBenchmark, int iters, bool silk = false, bool gpuForce = true, int minPeriods = 0, bool gpuForceFlag = false, string? forceLabel = null)
 {
+    string silkForceLabel = forceLabel ?? (gpuForceFlag ? "forced (--gpu-force)" : "forced (--silk-policy force)");
     Console.WriteLine($"Scenario: {sc.Id} - {sc.Name}");
     Console.WriteLine($"Dataset: {dsPath}");
     if (silk)
@@ -255,7 +310,7 @@ async Task Analyze(string dsPath, IncidentScenario sc, bool doStream, int cs, bo
             () => Analysis.AnalyzeRegionalPartitioning(dsPath, sc));
 
         RunBenchmarkIteration(silk ? "Grouped Agg (Silk)" : "Grouped Aggregation", iters, warmup,
-            () => Analysis.AnalyzeGroupedAggregation(dsPath, sc, silk, gpuForce));
+            () => Analysis.AnalyzeGroupedAggregation(dsPath, sc, silk, gpuForce, silkForceLabel));
 
         if (silk)
         {
@@ -270,7 +325,8 @@ async Task Analyze(string dsPath, IncidentScenario sc, bool doStream, int cs, bo
         {
             var benchDecision = Analysis.LastGpuOffloadDecision;
             if (benchDecision != null)
-                Console.WriteLine($"  Silk decision (Grouped Agg): offloaded={benchDecision.Offloaded} reason={benchDecision.Reason} cpu={benchDecision.CpuMs:F1}ms silk={benchDecision.GpuMs:F1}ms transfer={benchDecision.TransferBytes} bytes");
+                Console.WriteLine($"  Silk decision (Grouped Agg): offloaded={benchDecision.Offloaded} reason={benchDecision.Reason} {FormatDecisionTimes(benchDecision)} transfer={benchDecision.TransferBytes} bytes");
+            Console.WriteLine($"  Silk kernel (last submit, excludes scan/sort/collect): {Analysis.LastSilkKernelMilliseconds:F1} ms");
             Console.WriteLine("  Silk N/A (no kernel): Deployment Correlation, Regional Partitioning, Typed LINQ Grouped Aggregation.");
         }
 
@@ -288,20 +344,24 @@ async Task Analyze(string dsPath, IncidentScenario sc, bool doStream, int cs, bo
     }
     else
     {
-        var degradationQf = Analysis.AnalyzeDegradationOrdering(dsPath, sc);
+        using var degradationQf = Analysis.AnalyzeDegradationOrdering(dsPath, sc);
         if (doStream)
         {
             int rowCount = 0;
             await foreach (var chunk in degradationQf.AsStream(cs))
             {
-                rowCount += chunk.RowCount;
-                PrintFrameSummary(chunk);
+                using (chunk)
+                {
+                    rowCount += chunk.RowCount;
+                    PrintFrameSummary(chunk);
+                }
             }
             Console.WriteLine($"  Total rows streamed: {rowCount}");
         }
         else
         {
-            PrintFrameSummary(degradationQf.Collect());
+            using var collected = degradationQf.Collect();
+            PrintFrameSummary(collected);
         }
     }
 
@@ -331,10 +391,12 @@ async Task Analyze(string dsPath, IncidentScenario sc, bool doStream, int cs, bo
 
     Console.WriteLine();
     Console.WriteLine("=== Grouped Aggregation ===");
-    PrintFrameSummary(Analysis.AnalyzeGroupedAggregation(dsPath, sc, silk, gpuForce));
+    PrintFrameSummary(Analysis.AnalyzeGroupedAggregation(dsPath, sc, silk, gpuForce, silkForceLabel));
     var groupedDecision = Analysis.LastGpuOffloadDecision;
     if (groupedDecision != null)
-        Console.WriteLine($"  GPU decision: offloaded={groupedDecision.Offloaded} reason={groupedDecision.Reason} cpu={groupedDecision.CpuMs:F1}ms gpu={groupedDecision.GpuMs:F1}ms transfer={groupedDecision.TransferBytes} bytes");
+        Console.WriteLine($"  GPU decision: offloaded={groupedDecision.Offloaded} reason={groupedDecision.Reason} {FormatDecisionTimes(groupedDecision)} transfer={groupedDecision.TransferBytes} bytes");
+    if (silk)
+        Console.WriteLine($"  Silk kernel (last submit, excludes scan/sort/collect): {Analysis.LastSilkKernelMilliseconds:F1} ms");
 
     if (silk)
     {
@@ -388,10 +450,13 @@ void BenchStream(string dsPath, IncidentScenario sc)
                 try { moved = enumerator.MoveNextAsync().AsTask().GetAwaiter().GetResult(); }
                 catch { break; }
                 if (!moved) break;
-                chunkCount++;
-                totalRows += enumerator.Current.RowCount;
-                long mem = GC.GetTotalMemory(false);
-                if (mem > peakMem) peakMem = mem;
+                using (enumerator.Current)
+                {
+                    chunkCount++;
+                    totalRows += enumerator.Current.RowCount;
+                    long mem = GC.GetTotalMemory(false);
+                    if (mem > peakMem) peakMem = mem;
+                }
             }
         }
         finally { enumerator.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
@@ -430,10 +495,13 @@ void BenchStream(string dsPath, IncidentScenario sc)
                 try { moved = enumerator.MoveNextAsync().AsTask().GetAwaiter().GetResult(); }
                 catch { break; }
                 if (!moved) break;
-                chunkCount++;
-                totalRows += enumerator.Current.RowCount;
-                long mem = GC.GetTotalMemory(false);
-                if (mem > peakMem) peakMem = mem;
+                using (enumerator.Current)
+                {
+                    chunkCount++;
+                    totalRows += enumerator.Current.RowCount;
+                    long mem = GC.GetTotalMemory(false);
+                    if (mem > peakMem) peakMem = mem;
+                }
             }
         }
         finally { enumerator.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
@@ -555,12 +623,15 @@ async Task Replay(string dsPath, IncidentScenario sc, int cs)
 
     await foreach (var chunk in Ingestion.StreamChunks(Path.Combine(dsPath, "requests.parquet"), cs))
     {
-        chunkCount++;
-        totalRows += chunk.RowCount;
+        using (chunk)
+        {
+            chunkCount++;
+            totalRows += chunk.RowCount;
 
-        var firstTs = chunk.GetColumn<long>("Timestamp").GetValue(0);
-        var lastTs = chunk.GetColumn<long>("Timestamp").GetValue(chunk.RowCount - 1);
-        Console.WriteLine($"  Chunk {chunkCount}: {chunk.RowCount} rows [{firstTs}..{lastTs}]");
+            var firstTs = chunk.GetColumn<long>("Timestamp").GetValue(0);
+            var lastTs = chunk.GetColumn<long>("Timestamp").GetValue(chunk.RowCount - 1);
+            Console.WriteLine($"  Chunk {chunkCount}: {chunk.RowCount} rows [{firstTs}..{lastTs}]");
+        }
     }
 
     sw.Stop();
@@ -578,7 +649,123 @@ void PrintFrameSummary(NivaraFrame frame)
     }
 }
 
-async Task RunStreamixScenarios(string dsPath, IncidentScenario sc, int cs)
+async Task<int> CompareAnalyses(string dsPath, IncidentScenario sc, int iters, int minPeriods)
+{
+    Console.WriteLine($"=== Compare: {sc.Id} — analytics are not GEMM ===");
+    Console.WriteLine("OpenBLAS and CLBlast passes record host/device GEMM submits. A zero count is the result, not a missing run.");
+    await RunManagedAnalysis(dsPath, sc, iters, minPeriods);
+    if (!EnableOpenBlas(1, 1))
+        return 1;
+    try
+    {
+        BlasDispatch.Reset();
+        await RunManagedAnalysis(dsPath, sc, iters, minPeriods);
+        var stats = BlasDispatch.Snapshot();
+        Console.WriteLine($"  OpenBLAS host GEMM submits: {stats.GemmCalls} GEMV submits: {stats.GemvCalls}");
+    }
+    finally
+    {
+        Nivara.Extensions.Blas.NivaraBlas.UseManaged();
+    }
+
+    var device = Nivara.Extensions.Blas.NivaraBlas.UseClBlast();
+    if (device is null)
+    {
+        Console.Error.WriteLine($"CLBlast: compare requested a device pass but the session could not be opened: {Nivara.Extensions.Blas.NivaraBlas.LastDiagnostic ?? "unknown reason"}");
+        return 1;
+    }
+    using (device)
+    {
+        BlasDispatch.Reset();
+        await RunManagedAnalysis(dsPath, sc, iters, minPeriods);
+        Console.WriteLine($"  CLBlast session open ({device.DeviceName}). No device linear step was created on this analytics pass. Host GEMM submits: {BlasDispatch.Snapshot().GemmCalls}.");
+    }
+    Nivara.Extensions.Blas.NivaraBlas.UseManaged();
+    await Analyze(dsPath, sc, false, 0, true, iters, silk: true, gpuForce: true, minPeriods, forceLabel: "forced (--compare silk pass)");
+    return 0;
+}
+
+async Task RunManagedAnalysis(string dsPath, IncidentScenario sc, int iters, int minPeriods)
+{
+    BlasDispatch.Reset();
+    await Analyze(dsPath, sc, false, 0, true, iters, silk: false, gpuForce: true, minPeriods);
+    var stats = BlasDispatch.Snapshot();
+    Console.WriteLine($"  Host GEMM submits: {stats.GemmCalls} GEMV submits: {stats.GemvCalls}");
+}
+
+async Task<int> CompareOnline(string dsPath, IncidentScenario sc, int cs, int rowBlocks, int openBlasThreads)
+{
+    Console.WriteLine($"=== Compare online GEMM: Linear({StreamixScenarios.OnlineFeatures}, {StreamixScenarios.OnlineFeatures}) bias off, batch 128 ===");
+    Console.WriteLine("Silk has no GEMM on this path.");
+    BlasDispatch.Reset();
+    await RunOnlineOnly(dsPath, sc, cs, device: null);
+    PrintHostDispatch("managed");
+    Nivara.Extensions.Blas.NivaraBlas.UseManaged();
+
+    if (!EnableOpenBlas(rowBlocks, openBlasThreads))
+        return 1;
+    try
+    {
+        BlasDispatch.Reset();
+        await RunOnlineOnly(dsPath, sc, cs, device: null);
+        PrintHostDispatch("OpenBLAS");
+    }
+    finally
+    {
+        Nivara.Extensions.Blas.NivaraBlas.UseManaged();
+    }
+
+    var device = Nivara.Extensions.Blas.NivaraBlas.UseClBlast();
+    if (device is null)
+    {
+        Console.Error.WriteLine($"CLBlast: compare requested a device pass but the session could not be opened: {Nivara.Extensions.Blas.NivaraBlas.LastDiagnostic ?? "unknown reason"}");
+        return 1;
+    }
+    using (device)
+    {
+        BlasDispatch.Reset();
+        await RunOnlineOnly(dsPath, sc, cs, device);
+        PrintHostDispatch("CLBlast");
+    }
+    Console.WriteLine("  Silk: no GEMM kernel on the online path.");
+    return 0;
+}
+
+async Task RunOnlineOnly(string dsPath, IncidentScenario sc, int cs, Nivara.Extensions.Blas.ClBlastDeviceBlas? device)
+{
+    Console.WriteLine("--- Online AutoDiff ---");
+    var sw = Stopwatch.StartNew();
+    var summary = await StreamixScenarios.RunOnlineAutoDiffLearning(dsPath, sc, batchSize: 128, epochs: 1, device: device);
+    sw.Stop();
+    Console.WriteLine($"  Batches: {summary.TrainingBatches:N0}  Final loss: {summary.FinalLoss:F4}  Device GEMM submits: {summary.DeviceSubmits}");
+    Console.WriteLine($"  Time: {sw.Elapsed.TotalSeconds:F1}s");
+}
+
+void PrintHostDispatch(string label)
+{
+    var stats = BlasDispatch.Snapshot();
+    Console.WriteLine($"  {label} host GEMM submits: {stats.GemmCalls} GEMV submits: {stats.GemvCalls} last=({stats.LastM},{stats.LastN},{stats.LastK})");
+}
+
+bool EnableOpenBlas(int rowBlocks, int pool)
+{
+    if (Nivara.Extensions.Blas.NivaraBlas.UseOpenBlas(rowBlocks, pool) is null)
+    {
+        Console.Error.WriteLine($"OpenBLAS: requested but provider could not be registered: {Nivara.Extensions.Blas.NivaraBlas.LastDiagnostic ?? "unknown reason"}");
+        return false;
+    }
+    Console.WriteLine($"OpenBLAS: enabled ({rowBlocks} row-block{(rowBlocks == 1 ? "" : "s")}, {pool} OpenBLAS thread{(pool == 1 ? "" : "s")})");
+    if (rowBlocks > 1 && pool > 1)
+        Console.WriteLine("OpenBLAS: row-blocks and OpenBLAS threads are both above 1 (two pools).");
+    return true;
+}
+
+static string FormatDecisionTimes(GpuOffloadDecision decision)
+    => decision.Offloaded
+        ? $"est. cpu={decision.CpuMs:F1}ms silk={decision.GpuMs:F1}ms"
+        : $"cpu={decision.CpuMs:F1}ms silk={decision.GpuMs:F1}ms";
+
+async Task RunStreamixScenarios(string dsPath, IncidentScenario sc, int cs, Nivara.Extensions.Blas.ClBlastDeviceBlas? device)
 {
     Console.WriteLine($"=== Streamix Scenarios: {sc.Id} — {sc.Name} ===");
     Console.WriteLine($"Dataset: {dsPath}");
@@ -608,10 +795,14 @@ async Task RunStreamixScenarios(string dsPath, IncidentScenario sc, int cs)
     Console.WriteLine();
 
     Console.WriteLine("--- Scenario 3: Online AutoDiff Learning ---");
+    Console.WriteLine($"  Model: Linear({StreamixScenarios.OnlineFeatures}, {StreamixScenarios.OnlineFeatures}) bias off, batch 128.");
+    BlasDispatch.Reset();
     var sw3 = Stopwatch.StartNew();
-    var summary3 = await StreamixScenarios.RunOnlineAutoDiffLearning(dsPath, sc, batchSize: 128, epochs: 3);
+    var summary3 = await StreamixScenarios.RunOnlineAutoDiffLearning(dsPath, sc, batchSize: 128, epochs: 3, device: device);
     sw3.Stop();
+    var host = BlasDispatch.Snapshot();
     Console.WriteLine($"  Training batches: {summary3.TrainingBatches:N0}  Final loss: {summary3.FinalLoss:F4}");
+    Console.WriteLine($"  Host GEMM submits: {host.GemmCalls}  Device GEMM submits: {summary3.DeviceSubmits}");
     Console.WriteLine($"  Time: {sw3.Elapsed.TotalSeconds:F1}s");
     Console.WriteLine();
 }
@@ -625,7 +816,7 @@ static bool IsValueFlag(string token) =>
 
 static bool IsBoolFlag(string token) =>
     Is(token, "--stream") || Is(token, "--benchmark") || Is(token, "--quick") || Is(token, "--silk")
-    || Is(token, "--gpu-force") || Is(token, "--openblas");
+    || Is(token, "--gpu-force") || Is(token, "--openblas") || Is(token, "--clblast") || Is(token, "--compare");
 
 void PrintUsage()
 {
@@ -633,16 +824,18 @@ void PrintUsage()
     Console.WriteLine();
     Console.WriteLine("Usage:");
     Console.WriteLine("  NivaraIncident.Cli generate      --dataset <path> --scenario <A|B|C|D|all> [--scale <N>] [--records <N>]");
-    Console.WriteLine("  NivaraIncident.Cli analyze       --dataset <path> --scenario <A|B|C|D|all> [--stream] [--chunk-size <N>] [--benchmark] [--quick] [--iterations <N>] [--silk] [--silk-policy <force|auto>] [--gpu-force] [--min-periods <N>]");
+    Console.WriteLine("  NivaraIncident.Cli analyze       --dataset <path> --scenario <A|B|C|D|all> [--stream] [--chunk-size <N>] [--benchmark] [--quick] [--iterations <N>] [--silk] [--silk-policy <force|auto>] [--gpu-force] [--min-periods <N>] [--compare]");
     Console.WriteLine("  --silk-policy                    force|auto (grouped-aggregation offload decision; only valid with --silk)");
     Console.WriteLine("  --gpu-force                      shorthand for --silk-policy force (only valid with --silk)");
     Console.WriteLine("  --min-periods N                  rolling min-periods for Silk rolling demos (only valid with --silk)");
     Console.WriteLine("  NivaraIncident.Cli bench-stream  --dataset <path> --scenario <A|B|C|D|all>");
     Console.WriteLine("  NivaraIncident.Cli bench-kernels --dataset <path> --scenario <A|B|C|D|all>");
     Console.WriteLine("  NivaraIncident.Cli replay        --dataset <path> --scenario <A|B|C|D|all> --chunk-size <N>");
-    Console.WriteLine("  NivaraIncident.Cli streamix      --dataset <path> --scenario <A|B|C|D|all> [--chunk-size <N>] [--openblas] [--threads <N>] [--openblas-threads <N>]");
+    Console.WriteLine("  NivaraIncident.Cli streamix      --dataset <path> --scenario <A|B|C|D|all> [--chunk-size <N>] [--openblas] [--threads <N>] [--openblas-threads <N>] [--clblast] [--compare]");
     Console.WriteLine("  --openblas                   Register the OpenBLAS GEMM provider (opt-in, streamix only). Default off;");
-    Console.WriteLine("  --threads N                  Nivara row-block count for --openblas. Optional, default 1.");
-    Console.WriteLine("  --openblas-threads N         OpenBLAS pool size. Optional, default 1.");
+    Console.WriteLine("  --threads N                  Nivara row-block count for --openblas. Optional, default 1. only valid with `--openblas`");
+    Console.WriteLine("  --openblas-threads N         OpenBLAS pool size. Optional, default 1. only valid with `--openblas`");
+    Console.WriteLine("  --clblast                    Open a CLBlast device session (opt-in, streamix, or analyze --benchmark --compare). Fails loudly if no GPU.");
+    Console.WriteLine("  --compare                    Four passes: managed, OpenBLAS, CLBlast, Silk. streamix or analyze --benchmark.");
 }
 

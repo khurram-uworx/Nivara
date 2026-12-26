@@ -408,15 +408,15 @@ call :log_cmd core %RC%
 exit /b %RC%
 
 :do_leg_incident
->> "%SUMMARY%" echo cmd=incident line=dotnet run --project samples\NivaraIncident -c Release -- analyze --benchmark --dataset samples\data\incident-lab --scenario A
-dotnet run --project samples\NivaraIncident -c Release -- analyze --benchmark --dataset samples\data\incident-lab --scenario A > "%OUT%\nivaraincident.txt" 2>&1
+>> "%SUMMARY%" echo cmd=incident line=dotnet run --project samples\NivaraIncident -c Release -- analyze --benchmark --dataset samples\data\benchmark-1m --scenario A
+dotnet run --project samples\NivaraIncident -c Release -- analyze --benchmark --dataset samples\data\benchmark-1m --scenario A > "%OUT%\nivaraincident.txt" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd incident %RC%
 exit /b %RC%
 
 :do_leg_incident-silk
->> "%SUMMARY%" echo cmd=incident-silk line=dotnet run --project samples\NivaraIncident -c Release -- analyze --benchmark --dataset samples\data\incident-lab --scenario A --silk
-dotnet run --project samples\NivaraIncident -c Release -- analyze --benchmark --dataset samples\data\incident-lab --scenario A --silk > "%OUT%\nivaraincident-silk.txt" 2>&1
+>> "%SUMMARY%" echo cmd=incident-silk line=dotnet run --project samples\NivaraIncident -c Release -- analyze --benchmark --dataset samples\data\benchmark-1m --scenario A --silk
+dotnet run --project samples\NivaraIncident -c Release -- analyze --benchmark --dataset samples\data\benchmark-1m --scenario A --silk > "%OUT%\nivaraincident-silk.txt" 2>&1
 set "RC=%ERRORLEVEL%"
 call :log_cmd incident-silk %RC%
 exit /b %RC%

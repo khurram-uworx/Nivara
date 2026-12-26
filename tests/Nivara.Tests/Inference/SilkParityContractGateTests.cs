@@ -676,6 +676,7 @@ public class SilkParityContractGateTests
         {
             "\"--silk\"",
             "\"--openblas\"",
+            "\"--clblast\"",
             "Unknown option '",
             "\"--threads\"",
             "\"--openblas-threads\"",
@@ -693,6 +694,7 @@ public class SilkParityContractGateTests
             "`--threads <N>`",
             "`--openblas-threads <N>`",
             "only valid with `--openblas`",
+            "--clblast",
         })
         {
             Assert.That(readme, Does.Contain(token),

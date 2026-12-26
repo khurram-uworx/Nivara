@@ -17,5 +17,7 @@ public static class Ingestion
         await using var frame = NivaraParquetReader.ScanAsQueryFrame(path);
         await foreach (var chunk in frame.AsStream(chunkSize, ct))
             yield return chunk;
+        // The caller owns each yielded frame and must dispose it. The query frame
+        // is disposed when this iterator is disposed, which await foreach does.
     }
 }

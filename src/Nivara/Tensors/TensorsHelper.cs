@@ -133,6 +133,7 @@ static class TensorsHelper
                         MemoryMarshal.Cast<T, float>(b).Slice(0, aCols * bCols),
                         MemoryMarshal.Cast<T, float>(result.AsSpan(0, bCols)),
                         bCols, aCols);
+                    BlasDispatch.NoteGemv(bCols, aCols);
                     return;
                 }
 
@@ -141,6 +142,7 @@ static class TensorsHelper
                     MemoryMarshal.Cast<T, double>(b).Slice(0, aCols * bCols),
                     MemoryMarshal.Cast<T, double>(result.AsSpan(0, bCols)),
                     bCols, aCols);
+                BlasDispatch.NoteGemv(bCols, aCols);
                 return;
             }
 
@@ -170,6 +172,7 @@ static class TensorsHelper
                     MemoryMarshal.Cast<T, float>(b),
                     MemoryMarshal.Cast<T, float>(result.AsSpan()),
                     aRows, aCols, bCols, bTransposed);
+                BlasDispatch.NoteGemm(aRows, bCols, aCols);
                 return;
             }
             if (typeof(T) == typeof(double))
@@ -179,6 +182,7 @@ static class TensorsHelper
                     MemoryMarshal.Cast<T, double>(b),
                     MemoryMarshal.Cast<T, double>(result.AsSpan()),
                     aRows, aCols, bCols, bTransposed);
+                BlasDispatch.NoteGemm(aRows, bCols, aCols);
                 return;
             }
         }

@@ -1,1 +1,12 @@
 #nullable enable
+Nivara.BlasDispatch
+static Nivara.BlasDispatch.Reset() -> void
+static Nivara.BlasDispatch.Snapshot() -> Nivara.BlasDispatchStats
+Nivara.BlasDispatchStats
+Nivara.BlasDispatchStats.BlasDispatchStats() -> void
+Nivara.BlasDispatchStats.BlasDispatchStats(long gemmCalls, long gemvCalls, int lastM, int lastN, int lastK) -> void
+Nivara.BlasDispatchStats.GemmCalls.get -> long
+Nivara.BlasDispatchStats.GemvCalls.get -> long
+Nivara.BlasDispatchStats.LastK.get -> int
+Nivara.BlasDispatchStats.LastM.get -> int
+Nivara.BlasDispatchStats.LastN.get -> int

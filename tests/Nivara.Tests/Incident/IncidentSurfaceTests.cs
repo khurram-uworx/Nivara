@@ -303,7 +303,7 @@ public class IncidentSurfaceTests
     static Dictionary<string, string> Skipped() => new(StringComparer.Ordinal)
     {
         ["DatasetGenerator.Generate"] =
-            "writes 10_000_000 * scale records, so it cannot run in CI. Its row count and field "
+            "writes DatasetGenerator.RecordsPerScale * scale records (1_000_000 at scale 1), so it cannot run in CI. Its row count and field "
             + "ranges are verified by tests/Nivara.PerformanceTests/IncidentLabBenchmark.cs, a "
             + "manual `dotnet run -c Release` harness that CI never invokes.",
         [Key(nameof(Analysis), nameof(Analysis.AnalyzeDegradationOrderingSilk))] =
@@ -357,6 +357,12 @@ public class IncidentSurfaceTests
             {
                 using var frame = Analysis.AnalyzeGroupedAggregation(tempDir, scenario);
                 Assert.That(frame.RowCount, Is.GreaterThan(0), "expected a non-empty grouped aggregation");
+                return Task.CompletedTask;
+            },
+
+            [Key(nameof(Analysis), nameof(Analysis.LastSilkKernelMilliseconds))] = _ =>
+            {
+                Assert.That(double.IsFinite(Analysis.LastSilkKernelMilliseconds), Is.True);
                 return Task.CompletedTask;
             },
 
@@ -617,6 +623,12 @@ public class IncidentSurfaceTests
                 var summary = await StreamixScenarios.RunOnlineAutoDiffLearning(tempDir, scenario, batchSize: 512, epochs: 1, ct);
                 Assert.That(summary.TrainingBatches, Is.GreaterThan(0), "expected at least one training batch");
                 Assert.That(float.IsFinite(summary.FinalLoss), Is.True, $"FinalLoss was not finite: {summary.FinalLoss}");
+            },
+
+            [Key(nameof(StreamixScenarios), nameof(StreamixScenarios.OnlineFeatures))] = _ =>
+            {
+                Assert.That(StreamixScenarios.OnlineFeatures, Is.EqualTo(64));
+                return Task.CompletedTask;
             },
         };
 

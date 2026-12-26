@@ -17,12 +17,11 @@ publishing the GitHub Release.
   (see `samples/NivaraInference/README.md` Quick start for `hf download` commands).
 - **NivaraIncident dataset** — generate before running incident benchmarks, then delete after benchmarks complete (the generated data is large and not needed once captured). Use the `NivaraIncident` project (not a `.Cli` suffix):
   ```powershell
-  dotnet run --project samples/NivaraIncident -c Release -- generate --dataset ./samples/data/incident-lab --scenario A --scale 1
-  dotnet run --project samples/NivaraIncident -c Release -- generate --records 1000000 --dataset ./samples/data/benchmark-1m --scenario A
+  dotnet run --project samples/NivaraIncident -c Release -- generate --dataset ./samples/data/benchmark-1m --scenario A --scale 1
   ```
   Cleanup after benchmarks:
   ```powershell
-  Remove-Item -Recurse -Force samples/data/incident-lab, samples/data/benchmark-1m
+  Remove-Item -Recurse -Force samples/data/benchmark-1m, samples/data/incident-lab
   ```
 
 ## Release checklist
