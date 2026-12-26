@@ -269,6 +269,7 @@ var selection = head.SelectAbstentionThreshold(heldOut, minCoverage: 1.0 / heldO
 if (selection.Found && selection.Threshold is > 0)
     selection = head.SelectAbstentionThreshold(heldOut, minCoverage: 1.0 / heldOut.Count, apply: true);
 PrintThresholdSelection(selection, head.AbstentionThreshold);
+PrintCalibrationDiagnostics(head.EvaluateCalibration(heldOut));
 
 var predictSw = Stopwatch.StartNew();
 var decision = head.Predict(queryEmbedding);
@@ -518,6 +519,19 @@ static void PrintCalibration(VdmTemperatureCalibration calibration, bool calibra
 {
     Console.WriteLine("Temperature calibration (held-out acct-3/bill-3/ship-3, applied to the served head):");
     Console.WriteLine($"  T={calibration.Temperature:F6}  examples={calibration.ExampleCount}  nll={calibration.NegativeLogLikelihood:F6}  baselineNll={calibration.BaselineNegativeLogLikelihood:F6}  applied={calibration.Applied}  calibrated={calibrated}");
+    Console.WriteLine();
+}
+
+static void PrintCalibrationDiagnostics(VdmCalibrationDiagnostics diagnostics)
+{
+    Console.WriteLine("Held-out calibration diagnostics (not a certification; Calibrated is unchanged):");
+    Console.WriteLine($"  examples={diagnostics.ExampleCount}  answered={diagnostics.AnsweredCount}  coverage={diagnostics.Coverage:F3}  answeredAccuracy={diagnostics.AnsweredAccuracy:F3}  ece={diagnostics.ExpectedCalibrationError:F6}  brier={diagnostics.BrierScore:F6}  meanNll={diagnostics.MeanNegativeLogLikelihood:F6}");
+    foreach (var bin in diagnostics.Bins)
+    {
+        if (bin.Count == 0)
+            continue;
+        Console.WriteLine($"  bin [{bin.RangeStart:F2}, {bin.RangeEnd:F2}] n={bin.Count}  confidence={bin.AverageConfidence:F3}  accuracy={bin.Accuracy:F3}");
+    }
     Console.WriteLine();
 }
 
