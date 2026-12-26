@@ -46,6 +46,15 @@ Targeted Release runs, not the full suite:
 - `dotnet test ... --filter "FullyQualifiedName~WidenPrimitivesPhase1Tests|FullyQualifiedName~NivaraColumnTests"`
 - `dotnet test ... --filter "FullyQualifiedName~Nivara.Tests.Docs"` because `docs/research/TENSORS.md` changes
 
+## Grounding (G1)
+
+Cleared. No new decision.
+
+- `TensorPrimitives.Sum<T>` returns zero for an empty span and NaN if any input is NaN. Reduction order may differ by architecture. The new pin uses values whose mean is exact, so order cannot change the assertion. Existing 1x1 Torch tests already allow 1e-5 / 1e-4.
+- `Span<T>.Fill(T)` writes one value to every element. That is the broadcast, not a second numeric kernel.
+- Code-memory lists every `AdaptiveAvgPool2d` construction in samples and tests as `outputSize: 1`. Silk's launcher takes `N,C,H,W` and writes `N*C`. Leaving Silk alone is correct.
+- Scalar-left `Subtract` / `Divide` were confirmed on package 11.0.1 in the previous pass. `WidenPrimitives` already falls through to those calls when `ShouldWiden` is false. The new branch only runs for `Half` / `BFloat16` above the existing length gate, and the tests require it to match `TensorPrimitives` element for element.
+
 ## Planned commits
 
 1. `docs: plan the two TensorPrimitives follow-up gaps in TODO.md`
