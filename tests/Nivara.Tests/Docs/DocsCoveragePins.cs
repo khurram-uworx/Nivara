@@ -51,7 +51,8 @@ internal static class DocsCoveragePins
     /// 830 + 1 (samples/NivaraIncident/README.md links docs/BLAS.md once; the SimdProbe path is not a docs reference).
     /// 831 + 1 (docs/ACCELERATION.md next-steps line links BLAS.md). docs/BLAS.md's old research/CLBLAST.md link was a relative path the scanner does not count. The GpuProbe README swapped the counted docs/research/CLBLAST.md backtick for a counted sibling CLBLAST.md link.
     /// 832 + 2 (samples/NivaraIncident/README.md backticks docs/STREAMING.md in the two rewritten gap rows) + 2 (same file backticks docs/BLAS.md in the CLBlast section and the knob table).
+    /// 836 + 164 (tests/, samples/, and src/ markdown paths are references, including those written behind ../. Extractor count, not an estimate).
     /// </summary>
-    internal const int ExpectedDocumentReferenceCount = 836;
+    internal const int ExpectedDocumentReferenceCount = 1000;
 }
 

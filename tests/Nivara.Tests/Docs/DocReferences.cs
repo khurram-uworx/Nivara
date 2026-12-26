@@ -9,7 +9,8 @@ namespace Nivara.Tests.Docs;
 /// <c>tests/</c>) and #549 (a deleted <c>docs/TODO.md</c> cited from probes). This extractor reads
 /// the product trees (<c>src/</c>, <c>samples/</c>, <c>tests/</c>, <c>docs/</c>, and the root) and
 /// recognises both forms: a <c>File.cs:NN</c> citation and a reference to a markdown document
-/// (<c>docs/…md</c>, optionally <c>../</c>-prefixed, backticked or inline). A reference that resolves
+/// (<c>docs/</c>, <c>tests/</c>, <c>samples/</c>, or <c>src/</c> <c>…md</c>, optionally
+/// <c>../</c>-prefixed, backticked or inline). A reference that resolves
 /// to no file is a <see cref="DocCitationFaultKind.MissingDocument"/> fault.
 /// </summary>
 static partial class DocReferenceExtractor
@@ -198,9 +199,9 @@ static partial class DocReferenceExtractor
     {
         var faults = new List<DocCitationFault>();
 
-        foreach (var (line, target) in ScanDocumentRefs(documentPath))
+        foreach (var (line, target, linkLocal) in ScanDocumentRefs(documentPath))
         {
-            if (Resolves(documentPath, target))
+            if (Resolves(documentPath, target, linkLocal))
                 continue;
 
             if (tolerate && Tolerated.Contains((documentPath, target)))
@@ -213,18 +214,21 @@ static partial class DocReferenceExtractor
         return faults;
     }
 
-    static bool Resolves(string documentPath, string target)
+    static bool Resolves(string documentPath, string target, bool linkLocal)
     {
         if (target.Contains('/'))
             return File.Exists(Absolute(target));
 
         var dir = Path.GetDirectoryName(documentPath)?.Replace('\\', '/');
-        if (!string.IsNullOrEmpty(dir))
-        {
-            var sibling = $"{dir}/{target}";
-            if (File.Exists(Absolute(sibling)))
-                return true;
-        }
+        var sibling = string.IsNullOrEmpty(dir) ? target : $"{dir}/{target}";
+        if (File.Exists(Absolute(sibling)))
+            return true;
+
+        // A markdown link target is relative to the containing document. Falling through to
+        // docs/NAME.md is what kept a stale SimdProbe [BLAS.md](BLAS.md) green after the rename.
+        // A bare backtick is a name, not a link, and may still mean the repo-root or docs/ file.
+        if (linkLocal)
+            return false;
 
         if (File.Exists(Absolute(target)))
             return true;
@@ -290,15 +294,22 @@ static partial class DocReferenceExtractor
         }
     }
 
-    static IReadOnlyList<(int Line, string Target)> ScanDocumentRefs(string documentPath)
+    static IReadOnlyList<(int Line, string Target, bool LinkLocal)> ScanDocumentRefs(string documentPath)
     {
         var lines = File.ReadAllLines(Absolute(documentPath));
-        var found = new List<(int, string)>();
+        var found = new List<(int, string, bool)>();
 
         for (var i = 0; i < lines.Length; i++)
         {
             foreach (Match match in DocumentPattern().Matches(lines[i]))
-                found.Add((i + 1, match.Groups["doc"].Value));
+            {
+                var target = match.Groups["doc"].Value;
+                var linkLocal = !target.Contains('/')
+                    && match.Index >= 2
+                    && lines[i][match.Index - 2] == ']'
+                    && lines[i][match.Index - 1] == '(';
+                found.Add((i + 1, target, linkLocal));
+            }
         }
 
         return found;
@@ -308,12 +319,13 @@ static partial class DocReferenceExtractor
         Path.Combine(DocSnippetExtractor.RepoRoot, repoRelativePath.Replace('/', Path.DirectorySeparatorChar));
 
     /// <summary>
-    /// A markdown-document reference. Matches either a <c>docs/...</c> path (one or more segments
-    /// ending in <c>.md</c>) or a markdown document name used as a link target/backticked path.
-    /// Bare names are resolved relative to the containing document, then repo root, then <c>docs/</c>,
-    /// then by unique basename. An optional <c>../</c> prefix is consumed by the lookbehind boundary,
-    /// so a relative <c>../../docs/x.md</c> resolves against the repository root like a bare one.
+    /// A markdown-document reference. Matches a <c>docs/</c>, <c>tests/</c>, <c>samples/</c>, or
+    /// <c>src/</c> path (one or more segments ending in <c>.md</c>), or a markdown document name
+    /// used as a link target or backticked path. A bare link target resolves only as a sibling.
+    /// A bare backtick still resolves as a sibling, then repo root, then <c>docs/</c>, then by
+    /// unique basename. An optional <c>../</c> prefix is consumed by the lookbehind boundary, so
+    /// <c>../../docs/x.md</c> and <c>../tests/x.md</c> resolve against the repository root.
     /// </summary>
-    [GeneratedRegex(@"(?<![A-Za-z0-9_])(?<doc>(?:docs/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.md|(?:(?<=\]\()|(?<=`))[A-Za-z0-9_.-]+\.md))")]
+    [GeneratedRegex(@"(?<![A-Za-z0-9_])(?<doc>(?:(?:docs|tests|samples|src)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.md|(?:(?<=\]\()|(?<=`))[A-Za-z0-9_.-]+\.md))")]
     private static partial Regex DocumentPattern();
 }

@@ -39,6 +39,7 @@ public class DocReferenceTests
                     "docs/gone/AlsoMissing.md",
                     "docs/also/Gone.md",
                     "MISSING-ROOT-DOC.md",
+                    "BLAS.md",
                 }));
 
             Assert.That(faults.Select(f => f.Reference), Does.Not.Contain("tests/Nivara.GpuProbe/ILGPU.md"),
