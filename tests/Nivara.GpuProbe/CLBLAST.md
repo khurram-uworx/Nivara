@@ -52,6 +52,8 @@ Steady median, microseconds. The usage table in `docs/BLAS.md` is the four colum
 
 Largest max-abs was hidden-4096 GEMV (`9.17912e-6`), under `1e-3`. Hybrid and 1-thread agree on the GEMV shapes and disagree on the large GEMMs, which is why the usage table uses hybrid and still prints 1-thread here.
 
+That run copied the resident buffer back after the round-trip cold call had already written the same device buffer. The printed resident and round-trip max-abs are therefore the same read. A later change copies the resident result out before round-trip runs. The medians above are from the interleaved samples and do not depend on that copy.
+
 ## Prior captures
 
 These are not columns in the 2026-12-26 table. Hosts, thread policy, and what was timed differ. The sampled-era table from 2026-12-25 was superseded the same day by a full reference and is not repeated.

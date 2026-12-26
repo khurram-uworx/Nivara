@@ -351,13 +351,16 @@ internal static class ClBlastProbe
                 Console.WriteLine($"    FAIL cold leg={LegName(leg)} {error}");
                 return 1;
             }
-        }
 
-        string? read = readResident();
-        if (read is not null)
-        {
-            Console.WriteLine($"    FAIL resident readback {read}");
-            return 1;
+            if (leg == 3)
+            {
+                string? read = readResident();
+                if (read is not null)
+                {
+                    Console.WriteLine($"    FAIL resident readback {read}");
+                    return 1;
+                }
+            }
         }
 
         float[][] actual = [managed, hybrid, one, residentHost, round];
