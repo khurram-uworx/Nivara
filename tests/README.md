@@ -8,7 +8,7 @@
 Solution: `Nivara.slnx`. Use **Release** for timing.
 
 ## NUnit categories (`Nivara.Tests`)
-- `ReleaseReadiness` (Docs/*): release doc/ADR/snippet/citation checks. Run in **Release Readiness** workflow (`workflow_dispatch`) only. Excluded from CI/CD default runs.
+- `ReleaseReadiness` (most of Docs/*): snippet compilation, ADR index, and citation checks. Run in **Release Readiness** (`workflow_dispatch`) and in CD. Excluded from the PR CI job. The snippet inventory count, the reference resolver, and the coverage pins are not in this category: a new fence or a broken probe-doc link has to fail the PR job, and those checks are file scans, not the compile.
 - `Gpu` (`tests/Nivara.Tests/Gpu/*`): device/OpenCL-dependent Silk tests. They must carry `[Category("Gpu")]` and are **not run** in CI or CD. Run locally only on suitable hardware: `--filter "Category=Gpu"`. Device-free CI-safe Silk contract/policy tests (reflection, source-string, static policy checks) live outside `Gpu/` (for example `tests/Nivara.Tests/Silk/`) and must not carry `[Category("Gpu")]`.
 - `Performance` (NUnit `[Category("Performance")]`, timing/allocation/slow): **Not run** in CI or CD. Run explicitly when needed: `--filter "Category=Performance"`. Not the same as the `Nivara.PerformanceTests` console harness.
 
