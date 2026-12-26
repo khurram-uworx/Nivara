@@ -4,7 +4,10 @@
 
 ## GitHub issues log
 
-None yet. As each task executes, if deferred work or a concern appears outside this plan, create a GitHub issue immediately (`gh issue create --repo khurram-uworx/Nivara`) and record its number here. Do not hold it in memory.
+None. Two failures found while verifying this branch are fixed here, because the human asked to fix all of them. They are not follow-ups.
+
+- `IncidentSurface_HasNoUnregisteredMembers` fails on main (CI run 51929602913, #2076). `DatasetGenerator.RecordsPerScale` is a new public const and was never registered, so the holder row fails with it.
+- `Coverage_IsFullyAccountedForAcrossTheWholeRepository` is `ReleaseReadiness`, so that CI run did not execute it. `docs/BLAS.md` gained one ungated fence in #2076 (4 fences at `f1932641`, 5 at `bd3b5d2e`). The pin stayed at 148/267.
 
 ## Problem
 
