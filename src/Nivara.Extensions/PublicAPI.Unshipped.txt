@@ -2,6 +2,24 @@
 Nivara.AI.VdmChoiceContext.Goal.get -> string!
 Nivara.AI.VdmChoiceContext.MinSupport.get -> int
 Nivara.AI.VdmChoiceContext.NearestK.get -> int
+Nivara.AI.VdmChoiceHeadStep
+Nivara.AI.VdmChoiceHeadStep.<Clone>$() -> Nivara.AI.VdmChoiceHeadStep!
+Nivara.AI.VdmChoiceHeadStep.Deconstruct(out Nivara.AI.IVdmChoiceHead! Head, out bool FallThroughOnAbstention) -> void
+Nivara.AI.VdmChoiceHeadStep.Equals(Nivara.AI.VdmChoiceHeadStep? other) -> bool
+Nivara.AI.VdmChoiceHeadStep.FallThroughOnAbstention.get -> bool
+Nivara.AI.VdmChoiceHeadStep.FallThroughOnAbstention.init -> void
+Nivara.AI.VdmChoiceHeadStep.Head.get -> Nivara.AI.IVdmChoiceHead!
+Nivara.AI.VdmChoiceHeadStep.Head.init -> void
+Nivara.AI.VdmChoiceHeadStep.VdmChoiceHeadStep(Nivara.AI.IVdmChoiceHead! Head, bool FallThroughOnAbstention = false) -> void
+Nivara.AI.VdmCompositeChoiceHead
+Nivara.AI.VdmCompositeChoiceHead.DecideAsync(Nivara.AI.VdmChoiceContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Nivara.AI.VdmChoiceDecision?>
+Nivara.AI.VdmCompositeChoiceHead.VdmCompositeChoiceHead(params Nivara.AI.IVdmChoiceHead![]! heads) -> void
+Nivara.AI.VdmCompositeChoiceHead.VdmCompositeChoiceHead(System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmChoiceHeadStep!>! steps) -> void
+override Nivara.AI.VdmChoiceHeadStep.Equals(object? obj) -> bool
+override Nivara.AI.VdmChoiceHeadStep.GetHashCode() -> int
+override Nivara.AI.VdmChoiceHeadStep.ToString() -> string!
+static Nivara.AI.VdmChoiceHeadStep.operator !=(Nivara.AI.VdmChoiceHeadStep? left, Nivara.AI.VdmChoiceHeadStep? right) -> bool
+static Nivara.AI.VdmChoiceHeadStep.operator ==(Nivara.AI.VdmChoiceHeadStep? left, Nivara.AI.VdmChoiceHeadStep? right) -> bool
 Nivara.AI.VdmChoiceDecision.AbstentionThreshold.get -> double?
 Nivara.AI.VdmChoiceDecision.AbstentionThreshold.init -> void
 Nivara.AI.VdmChoiceDecision.Deconstruct(out string! Choice, out double Confidence, out System.Collections.Generic.IReadOnlyDictionary<string!, double>! Probabilities, out double NoneProbability, out bool Abstained, out bool Calibrated, out double? AbstentionThreshold) -> void

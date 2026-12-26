@@ -6,6 +6,8 @@ namespace Nivara.AI;
 /// A VDM choice head or scorer that can be composed into <see cref="VdmDecisionClient"/>.
 /// Implementations return a decision when they handle the supplied context, or <c>null</c>
 /// when they are not applicable so the client can fall back to nearest-outcome evidence.
+/// <see cref="VdmCompositeChoiceHead"/> can order several heads and fall through on abstention;
+/// the client still treats that composite's non-null result as final.
 /// </summary>
 public interface IVdmChoiceHead
 {
