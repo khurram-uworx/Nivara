@@ -104,6 +104,16 @@ No docs citation or `docs/*.md` reader file is added or removed (`docs/TODO.md` 
 - Observable eager-read change: a multi-group Nvz or Parquet column whose groups cannot coalesce becomes `ChunkedColumn<T>`. `TryGetSpan` returns false until materialised. Values and nulls match the old copy. Single-group files stay flat. Public API signatures do not change. No `PublicAPI` or package-validation edit.
 - No CHANGELOG entry unless G2 finds a user-facing contract worth recording. Topology of an eager multi-group read is observable but not a signature break. Record it in the PR body rather than as a breaking change.
 
+## Grounding (G1)
+
+Cleared. No new decision.
+
+- Issue text says call `ConcatenateColumns`. Source does not preserve flat+flat chunks, and that method is public concat. Human already chose the internal preserve method. Do not reopen that.
+- `Span<T>.CopyTo` copies the whole source and throws `ArgumentException` if the destination is shorter (Microsoft Learn, .NET 11 `Span<T>.CopyTo`). `CoalesceConcatChunks` already sizes the destination to the packed length and copies each chunk span into that window. The new method calls that seam. It does not write a new copy.
+- `NivaraColumn<T>.Slice` stores `storage.Slice(start, length)`. Reusing `Storage` on a sliced frame concatenates the visible range, which is what `WriteParquetBatchAsync` needs. No extra slice handling.
+- No Tensor, Half, or BFloat16 member is involved. No compile probe required.
+- Blast radius from the index matches the plan: `ConcatenateFrames` callers are `WriteParquetBatchAsync`, `ParquetDataSource.ToColumns`, and `ConvertParquetToNivaraFrame`. `Nivara.Extensions` already has `InternalsVisibleTo`.
+
 ## Reminder
 
 As each task executes, if deferred work or a concern appears outside this plan, create a GitHub issue immediately and record its number in the log above. Do not wait until the plan finishes.
