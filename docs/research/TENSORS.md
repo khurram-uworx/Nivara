@@ -44,7 +44,7 @@ Core (`src/Nivara`, by occurrence count): `AutoDiff/Operations/GradKernels.cs` (
 
 ### Not a good TensorPrimitives fit (keep manual / current approach)
 
-- **`src/Nivara/Helpers/NumericTensorKernels.cs` comparison methods** (`Equals/GreaterThan/...` writing `Span<bool>`): TP doesn’t provide comparison-to-bool-mask kernels; manual loops are appropriate (and the file already documents why scalar-first subtract/divide are manual).
+- **`src/Nivara/Helpers/NumericTensorKernels.cs` comparison methods** (`Equals/GreaterThan/...` writing `Span<bool>`): TP doesn’t provide comparison-to-bool-mask kernels; manual loops are appropriate. Scalar-left subtract and divide forward to `TensorPrimitives.Subtract` / `Divide`.
 - **`src/Nivara/Primitives/NarrowFloatKernels.cs`**: intentionally hand-rolled widen-compute-narrow for `BFloat16`/`Half` because `Vector<BFloat16/Half>`/TP acceleration is not equivalent on .NET 11; it already uses `Vector128` + scalar tails. (Docs also note TP is “accelerated for…” specific types; narrow-float is the exception this code handles.)
 - **`src/Nivara/Expressions/FusedKernel.cs`**: scalar interpreted kernel by design (uniform generic-math, fused null-mask in one pass, per-element stack VM). Not a 1D bulk-span TP case.
 - **Prefix-sum / cumulative scans / rolling windows with state** (`Tensors/WindowFunctions.cs`, `NivaraFrameExtensions` cumulative paths): sequential dependencies; TP has no scan/prefix-sum.

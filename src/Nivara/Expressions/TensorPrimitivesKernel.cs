@@ -8,8 +8,7 @@ namespace Nivara.Expressions;
 /// numeric, null-free plan that is a single element-wise Add/Subtract/Multiply/Divide over leaf
 /// columns and literals dispatches directly to the SIMD-vectorized <see cref="System.Numerics.Tensors.TensorPrimitives"/>
 /// overloads — one fused call instead of the compiled per-element loop. Scalar-first Subtract and
-/// Divide use the manual scalar-first <see cref="INumber{T}"/> kernels (no generic TensorPrimitives
-/// scalar-first overload in the pinned BCL version). Works on spans, so chunked execution slices the
+/// Divide forward to <c>TensorPrimitives.Subtract</c> and <c>TensorPrimitives.Divide</c>. Works on spans, so chunked execution slices the
 /// leaf and destination spans per chunk.
 /// </summary>
 internal static class TensorPrimitivesKernel
