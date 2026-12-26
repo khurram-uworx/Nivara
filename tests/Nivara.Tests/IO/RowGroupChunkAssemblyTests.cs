@@ -1,3 +1,4 @@
+using Nivara.Helpers;
 using Nivara.IO;
 using Nivara.Query;
 using Nivara.Storage;
@@ -112,6 +113,58 @@ public sealed class RowGroupChunkAssemblyTests
         Assert.That(ids.IsNull(1), Is.True);
         Assert.That(ids[LargeGroupRows - 1], Is.EqualTo(LargeGroupRows - 1));
         Assert.That(((NivaraColumn<string>)chunk["Name"]).GetValue(1), Is.Null);
+    }
+
+    [Test]
+    public void ConcatenatePreservingChunks_EmptyPlusFlat_DisposeResult_LeavesInputReadable()
+    {
+        var input = NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3 });
+        var empty = NivaraColumn.Create(Array.Empty<int>());
+
+        var result = ColumnFilterHelper.ConcatenatePreservingChunks([empty, input]);
+        result.Dispose();
+
+        Assert.That(input.IsDisposed, Is.False);
+        Assert.That(input[0], Is.EqualTo(1));
+        Assert.That(input.IsNull(1), Is.True);
+        Assert.That(input[2], Is.EqualTo(3));
+    }
+
+    [Test]
+    public void ConcatenatePreservingChunks_TwoLargeFlats_DisposeResult_LeavesInputsReadable()
+    {
+        var left = NivaraColumn.Create(Enumerable.Range(0, LargeGroupRows).ToArray());
+        var right = NivaraColumn.Create(Enumerable.Range(LargeGroupRows, LargeGroupRows).ToArray());
+
+        var result = ColumnFilterHelper.ConcatenatePreservingChunks([left, right]);
+        result.Dispose();
+
+        Assert.That(left[0], Is.EqualTo(0));
+        Assert.That(left[LargeGroupRows - 1], Is.EqualTo(LargeGroupRows - 1));
+        Assert.That(right[0], Is.EqualTo(LargeGroupRows));
+        Assert.That(right[LargeGroupRows - 1], Is.EqualTo(LargeGroupRows * 2 - 1));
+    }
+
+    [Test]
+    public void WriteParquetBatch_EmptyPlusData_LeavesInputReadable()
+    {
+        var path = Path.Combine(tempDirectory, "batch-empty.parquet");
+        using var empty = NivaraFrame.Create(
+            ("Id", NivaraColumn.Create(Array.Empty<int>())),
+            ("Name", NivaraColumn.Create(Array.Empty<string>())));
+        using var data = NivaraFrame.Create(
+            ("Id", NivaraColumn.CreateFromNullable(new int?[] { 1, null, 3 })),
+            ("Name", NivaraColumn.Create(new string?[] { "a", null, "c" }!)));
+
+        NivaraParquetWriter.WriteParquetBatch(
+            [empty, data],
+            path,
+            ParquetWriteOptions.Default.With(compression: ParquetCompression.None));
+
+        Assert.That(data.GetColumn<int>("Id")[0], Is.EqualTo(1));
+        Assert.That(data.GetColumn<int>("Id").IsNull(1), Is.True);
+        Assert.That(data.GetColumn<string>("Name").GetValue(1), Is.Null);
+        Assert.That(data.GetColumn<string>("Name")[2], Is.EqualTo("c"));
     }
 
     [Test]

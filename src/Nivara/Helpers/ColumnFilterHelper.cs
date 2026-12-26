@@ -524,7 +524,34 @@ static class ColumnFilterHelper
         }
 
         var coalesced = CoalesceConcatChunks(flattened);
-        return new NivaraColumn<T>(ChunkedColumn<T>.FromChunkStorages(coalesced));
+        var joined = ChunkedColumn<T>.FromChunkStorages(coalesced);
+        // A single surviving input storage is shared, not copied. The result column owns its
+        // storage, and disposing it must not dispose a caller's column (WriteParquetBatchAsync
+        // disposes the assembled frame). ChunkedColumn.Dispose does not dispose its chunks.
+        if (joined is ColumnStorage<T> surviving && ReferencesStorage(flattened, surviving))
+            joined = CopyStorage(surviving);
+        return new NivaraColumn<T>(joined);
+    }
+
+    static bool ReferencesStorage<T>(List<ColumnStorage<T>> inputs, ColumnStorage<T> candidate)
+    {
+        foreach (var input in inputs)
+            if (ReferenceEquals(input, candidate))
+                return true;
+        return false;
+    }
+
+    static ColumnStorage<T> CopyStorage<T>(ColumnStorage<T> source)
+    {
+        var values = new T[source.Length];
+        source.Data.Span.CopyTo(values);
+        var mask = source.NullMask;
+        if (mask.Length == 0)
+            return new ColumnStorage<T>(values);
+
+        var maskCopy = new bool[source.Length];
+        mask.CopyTo(maskCopy);
+        return new ColumnStorage<T>(values, new ReadOnlyMemory<bool>(maskCopy));
     }
 
     static IColumn createNullColumnTyped<T>(int length)
