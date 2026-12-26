@@ -303,7 +303,7 @@ public class IncidentSurfaceTests
     static Dictionary<string, string> Skipped() => new(StringComparer.Ordinal)
     {
         ["DatasetGenerator.Generate"] =
-            "writes 10_000_000 * scale records, so it cannot run in CI. Its row count and field "
+            "writes DatasetGenerator.RecordsPerScale * scale records (1_000_000 at scale 1), so it cannot run in CI. Its row count and field "
             + "ranges are verified by tests/Nivara.PerformanceTests/IncidentLabBenchmark.cs, a "
             + "manual `dotnet run -c Release` harness that CI never invokes.",
         [Key(nameof(Analysis), nameof(Analysis.AnalyzeDegradationOrderingSilk))] =

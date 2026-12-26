@@ -31,8 +31,15 @@ public static class DatasetGenerator
         ["identity"] = [],
     };
 
+    /// <summary>
+    /// Records written by <see cref="Generate"/> at scale 1. This is the benchmark size.
+    /// Do not raise it. A larger count is <c>--records</c> only, and it is not a release capture.
+    /// Larger estimates scale linearly from this size.
+    /// </summary>
+    public const long RecordsPerScale = 1_000_000L;
+
     public static void Generate(string datasetPath, string scenarioId, int scale)
-        => GenerateFromRecordCount(datasetPath, scenarioId, 10_000_000L * scale);
+        => GenerateFromRecordCount(datasetPath, scenarioId, RecordsPerScale * scale);
 
     public static void GenerateFromRecordCount(string datasetPath, string scenarioId, long totalRecords, int rowGroupSize = 10_000)
     {

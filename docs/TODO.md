@@ -32,8 +32,8 @@ CLBlast has no elementwise kernel. Keeping weights resident requires an explicit
 ### README capture
 
 - Commands, sequential, output under `release/vCurrent/`:
-  - `dotnet run --project samples/NivaraIncident -c Release -- analyze --benchmark --compare --dataset ./samples/data/incident-lab --scenario A`
-  - `dotnet run --project samples/NivaraIncident -c Release -- streamix --compare --dataset ./samples/data/incident-lab --scenario A`
+  - `dotnet run --project samples/NivaraIncident -c Release -- analyze --benchmark --compare --dataset ./samples/data/benchmark-1m --scenario A`
+  - `dotnet run --project samples/NivaraIncident -c Release -- streamix --compare --dataset ./samples/data/benchmark-1m --scenario A`
 - Fill `x ms (~yx)` only where both sides were measured on that row. Analytics OpenBLAS/CLBlast stay non-cells if submits are zero. Silk online stays a non-cell.
 - Footer names the machine, the convention (one warmup plus 5 timed passes for analyze; streamix compare is one epoch), and the artefact path.
 

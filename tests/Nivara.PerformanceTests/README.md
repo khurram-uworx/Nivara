@@ -54,7 +54,7 @@ a throwaway harness:
   leg writes the full five-file dataset through `DatasetGenerator.GenerateFromRecordCount`;
   folding the deleted private helper into that call (5,000 records → 5 parquet row
   groups) was runtime-neutral — 148.12 s → 147.74 s across single runs, inside
-  run-to-run noise, since the ~34k extra rows sit against four 10M-row legs.
+  run-to-run noise, since the ~34k extra rows sat against four 10M-row legs. The generator scale unit is now 1,000,000 records. That 148 s figure is the old 10M unit and will not be rerun.
 - `--safetensors-mmap [<path>]` — A/B of the safetensors string-path load (#392):
   memory-mapped `SafeTensorsLoader.Read(path)` vs copy-into-`byte[]`
   `SafeTensorsLoader.Read(File.ReadAllBytes(path))`. Reports per-load ms, sampled

@@ -6,7 +6,7 @@ using Nivara.Samples.Incident;
 using System.Diagnostics;
 
 var mode = args.Length > 0 ? args[0] : "";
-string datasetPath = SampleArgs.Get(args, "--dataset") ?? "./samples/data/incident-lab";
+string datasetPath = SampleArgs.Get(args, "--dataset") ?? "./samples/data/benchmark-1m";
 string scenarioId = SampleArgs.Get(args, "--scenario") ?? "A";
 int scale = SampleArgs.GetInt(args, "--scale", 1);
 long records = SampleArgs.GetLong(args, "--records", 0);
