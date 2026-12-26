@@ -812,7 +812,8 @@ After the raw cases, the same command prints four lines per float probe GEMM and
 
 - **Run:** `dotnet run -c Release --project tests/Nivara.GpuProbe -- clblast [--rounds N]`
 - **Process-first cold:** `dotnet run -c Release --project tests/Nivara.GpuProbe -- clblast-cold`. A separate process. No smoke cases and no raw section, so its cold is the first CLBlast and OpenBLAS use. GEMV shapes also time transposed-B GEMM with `m=1` (`resident-gemm`). That line is not a `Gemv` replacement.
+- **Same-host comparison:** `dotnet run -c Release --project tests/Nivara.GpuProbe -- clblast-compare --rounds 20`. Interleaves managed, OpenBLAS hybrid, OpenBLAS 1-thread, CLBlast resident, and CLBlast round-trip. The usage table omits the 1-thread column.
 - **DLL:** expects `lib/clblast.dll` (repo root, gitignored) — same convention as `lib/libopenblas.dll`. Official Windows x64 asset: `CLBlast-1.7.0-windows-x64.7z` from https://github.com/CNugteren/CLBlast/releases/tag/1.7.0.
 - **No silent fallback:** missing DLL / no OpenCL GPU => clear UNAVAILABLE message and non-zero exit (2).
 - **Memory-model note:** CLBlast is a device-buffer API (`cl_mem` + `cl_command_queue`), not the host-span `IGemmProvider`/`IGemvProvider` seam used by OpenBLAS. The product session does not register those providers. The four-line comparison is not a speed claim.
-- **Research record:** `docs/research/CLBLAST.md` (what was learned, measured numbers, integration implication).
+- **Probe record:** [CLBLAST.md](CLBLAST.md) (how to run it, the comparison, and the earlier captures).
