@@ -501,8 +501,7 @@ public sealed class OutcomeStore
     bool IsZeroVectorAllowed()
         => string.Equals(profile.Representation, "features", StringComparison.OrdinalIgnoreCase);
 
-    // IsFiniteAll / IsZeroAll return false for an empty span. These helpers keep the
-    // previous vacuous-true result; callers that have a length check never pass empty.
+    // IsFiniteAll / IsZeroAll return false for an empty span. Keep the previous vacuous-true result.
     internal static bool IsFinite(ReadOnlySpan<float> values)
         => values.Length == 0 || TensorPrimitives.IsFiniteAll(values);
 
