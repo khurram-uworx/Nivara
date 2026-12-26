@@ -26,6 +26,9 @@ public sealed class VdmDecisionClient : IDecisionClient
     readonly IVdmChoiceHead? head;
     readonly string defaultModelId;
 
+    /// <summary>How many times this client ran the terminal nearest-outcome search. A reused refusal does not increment it.</summary>
+    internal int TerminalNearestSearchCount { get; private set; }
+
     /// <summary>
     /// Initializes a new VDM decision client.
     /// </summary>
@@ -221,9 +224,10 @@ public sealed class VdmDecisionClient : IDecisionClient
         if (optionIds.Count == 0)
             return DistributionResult.Refused("nearest_outcome", VdmDecisionMetadata.AbstentionReasonMissingEvidence);
 
+        VdmChoiceContext? context = null;
         if (head is not null)
         {
-            var context = new VdmChoiceContext(
+            context = new VdmChoiceContext(
                 embedding,
                 stateText,
                 question,
@@ -265,7 +269,16 @@ public sealed class VdmDecisionClient : IDecisionClient
             }
         }
 
-        var nearest = await store.DecideNearestOutcomeAsync(embedding, optionIds, k: nearestK, minSupport: minSupport, goal: goal, ct: cancellationToken).ConfigureAwait(false);
+        NearestOutcomeDecision nearest;
+        if (head is not null && TryReuseNearestRefusal(context, optionIds, nearestK, minSupport, goal, out var reused))
+        {
+            nearest = reused;
+        }
+        else
+        {
+            TerminalNearestSearchCount++;
+            nearest = await store.DecideNearestOutcomeAsync(embedding, optionIds, k: nearestK, minSupport: minSupport, goal: goal, ct: cancellationToken).ConfigureAwait(false);
+        }
         var mapped = VdmDecisionMapping.MapNearestDistribution(nearest, optionIds, goal);
         if (mapped.Refused)
             return DistributionResult.Refused("nearest_outcome", mapped.AbstentionReason);
@@ -282,6 +295,34 @@ public sealed class VdmDecisionClient : IDecisionClient
         => string.Equals(decision.ReportedSource, "nearest_outcome", StringComparison.Ordinal)
             ? "nearest_outcome"
             : "head";
+
+    static bool TryReuseNearestRefusal(
+        VdmChoiceContext? context,
+        IReadOnlyList<string> optionIds,
+        int nearestK,
+        int minSupport,
+        string goal,
+        out NearestOutcomeDecision reused)
+    {
+        reused = null!;
+        var cached = context?.ReusableNearestRefusal;
+        if (cached is null)
+            return false;
+        if (cached.K != nearestK || cached.MinSupport != minSupport)
+            return false;
+        if (!string.Equals(cached.Goal, goal, StringComparison.OrdinalIgnoreCase))
+            return false;
+        if (cached.Options.Count != optionIds.Count)
+            return false;
+        foreach (var id in optionIds)
+        {
+            if (!cached.Options.ContainsKey(id))
+                return false;
+        }
+
+        reused = cached;
+        return true;
+    }
 
     static DecisionAnswer Refused(DecisionQuestion question, VdmDecisionMetadata metadata)
     {

@@ -2,7 +2,8 @@ namespace Nivara.AI;
 
 /// <summary>
 /// An <see cref="IVdmChoiceHead"/> that decides from nearest-outcome evidence in an <see cref="OutcomeStore"/>.
-/// Insufficient evidence returns <c>null</c> so a later head can run. A successful decision reports
+/// Insufficient evidence returns <c>null</c> so a later head can run. That refusal is kept on the context,
+/// so the client does not search again when no later head answers. A successful decision reports
 /// <c>Source = nearest_outcome</c> when used through <see cref="VdmDecisionClient"/>.
 /// Use the same store the client was constructed with. Neighbor count, support, and goal come from
 /// <see cref="VdmChoiceContext"/>, including per-call <see cref="VdmDecisionOptions"/>.
@@ -41,7 +42,10 @@ public sealed class VdmNearestOutcomeChoiceHead : IVdmChoiceHead
             ct: cancellationToken).ConfigureAwait(false);
         var mapped = VdmDecisionMapping.MapNearestDistribution(nearest, optionIds, context.Goal);
         if (mapped.Refused)
+        {
+            context.ReusableNearestRefusal = nearest;
             return null;
+        }
 
         return new VdmChoiceDecision(
             mapped.Choice,

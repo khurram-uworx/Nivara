@@ -79,6 +79,12 @@ public sealed class VdmChoiceContext
     public string Goal { get; }
 
     /// <summary>
+    /// A nearest-outcome refusal already computed for this question.
+    /// The decision client reuses it instead of searching again when no later head answers.
+    /// </summary>
+    internal NearestOutcomeDecision? ReusableNearestRefusal { get; set; }
+
+    /// <summary>
     /// Embeds text using the decision client's configured embedding generator/store profile.
     /// Heads should call this lazily only when they need question or option embeddings.
     /// </summary>
