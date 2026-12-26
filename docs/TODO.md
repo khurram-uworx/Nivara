@@ -58,6 +58,27 @@ Re-run `dotnet run -c Release --project tests/Nivara.PerformanceTests -- --vdm-h
 - `VdmTemperatureCalibration` shape is unchanged.
 - No sample call site names the grid. `samples/NivaraVdm` does not calibrate the cosine head.
 
+## Measurements (inverse-temperature solve)
+
+Same `--vdm-head-profile` command, Release, .NET 11.0.1, X64, median of 3 after 1 warmup. Not interleaved with the earlier runs. Train was not changed by this commit; those columns are noise relative to the previous profile and are not a new claim.
+
+Calibration milliseconds, original grid, then packed parallel grid, then this solve:
+
+- 1k × 3 × 384: 60.6, 81.1, 31.7
+- 1k × 3 × 768: 57.0, 92.5, 5.7
+- 1k × 20 × 384: 301.7, 74.9, 8.4
+- 1k × 20 × 768: 307.9, 81.7, 9.7
+- 1k × 100 × 384: 1601.6, 245.3, 23.3
+- 1k × 100 × 768: 1655.2, 517.5, 38.1
+- 10k × 3 × 384: 770.6, 159.3, 36.4
+- 10k × 3 × 768: 697.6, 145.4, 57.1
+- 10k × 20 × 384: 3774.5, 637.6, 116.7
+- 10k × 20 × 768: 3233.9, 622.1, 58.3
+- 10k × 100 × 384: 15889.9, 2571.0, 142.7
+- 10k × 100 × 768: 14810.3, 2369.9, 563.5
+
+The 10k × 100 × 768 cell is about 26× the original grid. The remaining dim-768 time is mostly `ForwardLogits`, which this change does not replace. Fitted NLL on the linear fixtures is no worse than the old grid within 1e-8.
+
 ## Verification
 
 - `dotnet test tests/Nivara.Tests/Nivara.Tests.csproj -c Release --filter "FullyQualifiedName~Nivara.Tests.Vdm"`
