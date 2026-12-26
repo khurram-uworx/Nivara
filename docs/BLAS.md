@@ -32,40 +32,40 @@ Median ratios against hybrid OpenBLAS. Below 1 means that CLBlast median was fas
 
 Ranges that do not overlap: resident is faster than hybrid only on batched-8x768, and slower on hidden-768 and vocab-30522x768. Round-trip is faster than hybrid only on batched-8x768, and slower on tall-1024x64, hidden-768, hidden-4096, and vocab. Square-256 round-trip's median is below resident's, and below hybrid's, but both CLBlast ranges overlap hybrid there, so that row is not a ranking. A caller who uploads every call does not get the resident column. No speed claim follows beyond this table.
 
-## Which gear
+## Which path
 
-Managed is the neutral gear. It is the default, and it is what you get when a native call returns null. Opt in only when the multiply is actually a GEMM or GEMV and the operands are already in the memory that gear uses. There is no preference switch: `UseClBlast` does not fall through to OpenBLAS, and `UseOpenBlas` does not upload to a device. ADR-013 forbids a host-span adapter that would hide that copy. The library will not refuse a gear that is slower. Choosing one is the caller's risk. The table above is the bound on that risk for the shapes it measured.
+Managed is the default, and it is what runs when a native call returns null. Opt in only when the operation is a GEMM or GEMV and the operands are already in the memory that path uses. There is no preference switch: `UseClBlast` does not fall through to OpenBLAS, and `UseOpenBlas` does not upload to a device. ADR-013 forbids a host-span adapter that would hide that copy. The library does not reject a slower choice. The table above is the bound for the shapes it measured.
 
-Use the smaller gear when the result has to come back, or the work is short:
+Use the host path when the result has to come back, or the work is short:
 
 - The operands are host spans and this call needs the product on the host. That is `UseOpenBlas`, then `OpenBlasHostBlas.Gemm` / `Gemv`, or leave Nivara `MatMul` / `Linear.Forward` / SpaceOps Gram on the registered host provider.
 - The multiply is one row (`bTransposed && aRows == 1`). That is GEMV, not GEMM. `GemmCalls` does not move.
 - You would upload, multiply, and download on every call. That is the round-trip column. On this machine it beat hybrid OpenBLAS only for batched-8x768, and it was slower on the tall, hidden, and vocab rows. A caller who copies every call does not get the resident column.
 - The operation is a filter, sort, rolling window, rank, or hash-group. Neither seam applies. Registering a provider does not change it.
 
-Use the resident device gear when the same buffers stay on the device across many submits:
+Use the resident device path when the same buffers stay on the device across many submits:
 
 - Weights, or the other operand, are already in a `ClBlastDeviceBlas` buffer and the next call does not need them back. `ClBlastDeviceBlas.Gemm` / `Gemv` submit only. `Queue.Finish` or `CopyToHost` is the fence, and you pay it when a result must return, not on every submit.
 - The operation is one float linear layer with bias off and the weights should survive the step. `ClBlastLinearStep` keeps the weight buffer, and `AdamStep` updates it in place. The batch input is still an upload. Predictions come back only because the loss in that sample is computed on the host.
-- On the table above, resident beat hybrid OpenBLAS with non-overlapping ranges only on batched-8x768. It was slower on hidden-768 and vocab-30522x768. Do not promote a resident call to a default because the device exists.
+- On the table above, resident beat hybrid OpenBLAS with non-overlapping ranges only on batched-8x768. It was slower on hidden-768 and vocab-30522x768. Do not treat a resident call as the default because a device is present.
 
-The measured CPU config, when you do take the host gear, is `threadCount = 16` and `openBlasThreads = 1`. One OpenBLAS thread per call, Nivara owning the row blocks. Two pools both above 1 oversubscribe. The 1-thread column is in the probe record, not a recommendation.
+The measured CPU configuration, when the host path is the one you want, is `threadCount = 16` and `openBlasThreads = 1`. One OpenBLAS thread per call, Nivara owning the row blocks. Two pools both above 1 oversubscribe. The 1-thread column is in the probe record, not a recommendation.
 
-| The work | Gear | Call |
+| The work | Path | Call |
 |---|---|---|
-| Host spans, product needed on the host | Smaller, CPU | `UseOpenBlas` → `Gemm` / `Gemv`, or keep calling Nivara `MatMul` |
-| Existing `Linear.Forward` / SpaceOps Gram on the CPU | Smaller, CPU | `UseOpenBlas`, then the same call. Read `BlasDispatch.Snapshot`. |
-| Buffers that stay on the device | Resident | `UseClBlast` → `Gemm` / `Gemv`. Upload once. |
-| Float linear layer, bias off, weights stay | Resident | `ClBlastLinearStep`, then `AdamStep` |
-| Not a multiply | Neutral | Neither. Managed. |
+| Host spans, product needed on the host | Host | `UseOpenBlas` → `Gemm` / `Gemv`, or keep calling Nivara `MatMul` |
+| Existing `Linear.Forward` / SpaceOps Gram on the CPU | Host | `UseOpenBlas`, then the same call. Read `BlasDispatch.Snapshot`. |
+| Buffers that stay on the device | Resident device | `UseClBlast` → `Gemm` / `Gemv`. Upload once. |
+| Float linear layer, bias off, weights stay | Resident device | `ClBlastLinearStep`, then `AdamStep` |
+| Not a multiply | Managed | Neither. |
 
 `OpenBlasHostBlas.Gemm` uses the provider that session registered. Nivara's own `MatMul` uses the process-wide slot. A nested `UseOpenBlas` overwrites that slot and the thread count. It does not redirect `cpu.Gemm`. `LastDiagnostic` is one string, overwritten by the next `Use*`. `UseManaged` clears the host slot and `BlasDispatch`. Read the snapshot first. It does not dispose a CLBlast session.
 
-## Samples are the gearbox
+## Samples expose the knobs
 
-A sample such as `samples/NivaraIncident` exposes every knob and does not select one for you. `--openblas`, `--clblast`, and `--silk` engage that gear even when the managed path is faster, and even when the gear does not touch the query. `--compare` prints the submit counts so you can see whether it engaged. A zero count on a rolling mean or a hash-group is the finding, not a failed run. Follow the gear section above when you are building a product. Use the sample when you are measuring a gear on purpose.
+A sample such as `samples/NivaraIncident` exposes every accelerator and does not select one for you. `--openblas`, `--clblast`, and `--silk` run that path even when the managed path is faster, and even when the path does not touch the query. `--compare` prints the submit counts so you can see whether the path ran. A zero count on a rolling mean or a hash-group is the finding, not a failed run. Follow the path section above when you are building a product. Use the sample when you are measuring a path on purpose.
 
-## Engaging the gear you chose
+## Calling the path you chose
 
 The snippet below is not a recommendation to open both. It shows the two calls after you have already decided that one multiply is a host product and another is a resident linear step. Dispose each scope independently.
 
