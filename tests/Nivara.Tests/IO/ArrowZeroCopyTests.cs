@@ -1,5 +1,7 @@
 using System.Buffers;
 using System.Reflection;
+using Nivara.Helpers;
+using Nivara.Storage;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Apache.Arrow;
@@ -463,6 +465,23 @@ public class ArrowZeroCopyTests
             DiagnosticsTracker.ClearRecordedOperations();
             DiagnosticsTracker.IsEnabled = false;
         }
+    }
+
+    [Test]
+    public void ConcatenateColumns_LeasedWithChunked_ThrowsInsteadOfDropping()
+    {
+        var leased = Import<int>(Int32Type.Default, IntBytes(1, 2, 3), ZeroCopy);
+        var chunked = new NivaraColumn<int>(new ChunkedColumn<int>(new[]
+        {
+            new ColumnStorage<int>(new[] { 4, 5 }),
+            new ColumnStorage<int>(new[] { 6, 7 })
+        }));
+
+        var exception = Assert.Throws<TargetInvocationException>(() =>
+            ColumnFilterHelper.ConcatenateColumns(new List<IColumn> { chunked, leased }));
+
+        Assert.That(exception!.InnerException, Is.InstanceOf<ArgumentException>());
+        Assert.That(exception.InnerException!.Message, Does.Contain("LeasedArrowColumnStorage"));
     }
 
     static void AssertAliased<T>(T[] values, IArrowType type, Action<byte[]> mutate) where T : unmanaged
