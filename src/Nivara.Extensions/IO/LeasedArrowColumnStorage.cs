@@ -43,18 +43,49 @@ sealed class LeasedArrowColumnStorage<T> : IColumnStorage<T>
     /// starting at <paramref name="elementStart"/>. The caller has already proved the
     /// window is aligned and exactly the slice.
     /// </summary>
-    internal static LeasedArrowColumnStorage<T> Retain(ArrowBuffer values, int elementStart, int count)
+    /// <remarks>
+    /// Apache.Arrow 23 <c>ArrowBuffer.Retain</c> refcounts only a buffer constructed from
+    /// <c>IMemoryOwner&lt;byte&gt;</c>. A <c>ReadOnlyMemory&lt;byte&gt;</c> buffer whose object is a
+    /// <c>MemoryManager&lt;byte&gt;</c> — the shape <c>ArrowStreamReader</c> uses for
+    /// <c>NativeMemoryManager</c> — is freed when that manager is disposed, and Retain does not
+    /// stop that. Those buffers are rejected here rather than aliased into a use-after-free.
+    /// A <c>byte[]</c>-backed buffer stays alive because the retained <c>Memory</c> roots the array.
+    /// </remarks>
+    internal static bool TryRetain(ArrowBuffer values, int elementStart, int count, out LeasedArrowColumnStorage<T>? storage)
     {
+        if (!CanLease(values))
+        {
+            storage = null;
+            return false;
+        }
+
         var retained = values.Retain();
         try
         {
-            return new LeasedArrowColumnStorage<T>(new Lease(retained), elementStart, count, ownsLease: true);
+            storage = new LeasedArrowColumnStorage<T>(new Lease(retained), elementStart, count, ownsLease: true);
+            return true;
         }
         catch
         {
             retained.Dispose();
             throw;
         }
+    }
+
+    static bool CanLease(ArrowBuffer buffer)
+    {
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        object boxed = buffer;
+        if (typeof(ArrowBuffer).GetField("_handle", flags)?.GetValue(boxed) is not null)
+            return true;
+
+        var objectField = typeof(ReadOnlyMemory<byte>).GetField("_object", flags);
+        if (objectField is null)
+            return false;
+
+        var owner = objectField.GetValue(buffer.Memory);
+        return owner is null || owner.GetType().IsArray;
     }
 
     public int Length

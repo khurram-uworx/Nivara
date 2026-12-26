@@ -118,7 +118,7 @@ public class ArrowBulkImportTests
     }
 
     [Test]
-    public void FromArrowTable_UseZeroCopyTrue_DoesNotAliasValuesBuffer()
+    public void FromArrowTable_UseZeroCopyTrue_AliasesValuesBuffer()
     {
         var bytes = new byte[12];
         MemoryMarshal.AsBytes(new[] { 1, 2, 3 }.AsSpan()).CopyTo(bytes);
@@ -127,7 +127,7 @@ public class ArrowBulkImportTests
 
         bytes[0] = 99;
 
-        Assert.That(column[0], Is.EqualTo(1));
+        Assert.That(column[0], Is.Not.EqualTo(1));
         Assert.That(column[1], Is.EqualTo(2));
         Assert.That(column[2], Is.EqualTo(3));
     }
@@ -257,7 +257,7 @@ public class ArrowBulkImportTests
     }
 
     [Test]
-    public void FromArrowArray_UseZeroCopyTrue_DoesNotAliasValuesBuffer()
+    public void FromArrowArray_UseZeroCopyTrue_AliasesValuesBuffer()
     {
         var bytes = new byte[12];
         MemoryMarshal.AsBytes(new[] { 1, 2, 3 }.AsSpan()).CopyTo(bytes);
@@ -266,7 +266,7 @@ public class ArrowBulkImportTests
 
         bytes[0] = 99;
 
-        Assert.That(series.Values[0], Is.EqualTo(1));
+        Assert.That(series.Values[0], Is.Not.EqualTo(1));
         Assert.That(series.Values[1], Is.EqualTo(2));
         Assert.That(series.Values[2], Is.EqualTo(3));
     }

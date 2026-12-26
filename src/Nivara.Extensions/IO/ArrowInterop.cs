@@ -1347,7 +1347,15 @@ public static class ArrowInterop
 
         try
         {
-            return LeasedArrowColumnStorage<T>.Retain(values, (int)(byteStart / size), array.Length);
+            if (!LeasedArrowColumnStorage<T>.TryRetain(values, (int)(byteStart / size), array.Length, out var leased) || leased is null)
+            {
+                throw new NivaraIOException(
+                    $"Cannot retain the Arrow values buffer for {label}. ArrowBuffer.Retain does not keep a native memory manager alive after its owner is disposed.",
+                    null,
+                    operationContext);
+            }
+
+            return leased;
         }
         catch (Exception ex) when (ex is not UnsupportedTypeException and not NivaraIOException)
         {
