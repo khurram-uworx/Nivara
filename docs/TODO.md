@@ -116,6 +116,16 @@ No `docs/*.md` reader file is added or removed (`docs/TODO.md` is excluded from 
 4. `docs: describe the calibrated NivaraVdm demo and its limits` — README.
 5. `docs: remove TODO.md — plan executed` after both G2 reviews clear.
 
+## Grounding (G1)
+
+Not cleared. One decision is open. Do not implement until the human answers it.
+
+- Microsoft Learn, .NET 11: `IEmbeddingGenerator<string, Embedding<float>>.GenerateAsync` returns `GeneratedEmbeddings<Embedding<float>>`. The vector is `embedding.Vector` (`ReadOnlyMemory<float>`). The sample already goes through `OutcomeStore.EmbedAsync`. This change does not call `GenerateAsync` differently and does not add an embedding middleware. No plan change.
+- No Tensor, Half, or BFloat16 member is involved. No compile probe.
+- Code-memory: `CalibrateTemperature` calls `ForwardLogits`, `IndexOfOption`, and `VdmTemperatureFit.Solve`. It has no production caller. `SelectAbstentionThreshold` has no downstream caller. The public constructor is `VdmLinearChoiceHead(int, IReadOnlyList<string>, float learningRate, bool includeNone, double temperature, double? abstentionThreshold)`. `VdmDecisionClient` already accepts that head. Tests that pin the library contract are the ones listed under Blast radius. `samples/NivaraVdm/Program.cs` is top-level statements and is not in the symbol index.
+- `KaimingUniformInitializer<T>.Instance` draws from `Random.Shared` (`src/Nivara/AutoDiff/Nn/Initializers/KaimingUniformInitializer.cs::Instance`). The public head constructor passes no initializer, so `Linear<float>` uses that instance. The seeded constructor is `internal` and does not accept `includeNone` or `abstentionThreshold`. `InternalsVisibleTo` on `Nivara.Extensions` is tests, performance tests, the SIMD probe, and `NivaraInference` — not `NivaraVdm`.
+- Issue #1911 says keep `--no-serve --embedder hash` deterministic. The hash embedder is deterministic. The head is not, and the current sample already is not, because it uses the same constructor. A floor chosen from one hash run is not stable on the next run. Threshold `1.0` on the unserved with-none head still abstains on every run, because a finite softmax confidence is always below `1.0`.
+
 ## Reminder
 
 As each task executes, if deferred work or a concern appears outside this plan, create a GitHub issue immediately and record its number in the log above. Do not wait until the plan finishes.
