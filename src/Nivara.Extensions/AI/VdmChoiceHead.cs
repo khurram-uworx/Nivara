@@ -37,7 +37,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
     /// </summary>
     /// <param name="dimensions">Embedding dimension.</param>
     /// <param name="options">Named options the head scores.</param>
-    /// <param name="learningRate">Adam learning rate used by <see cref="Train"/>.</param>
+    /// <param name="learningRate">Adam learning rate used by <see cref="Train(IReadOnlyList{LabeledExample}, int)"/>.</param>
     /// <param name="includeNone">Whether to append an explicit <c>none</c> option when none is listed.</param>
     /// <param name="temperature">Positive finite softmax temperature applied to logits at prediction time. Defaults to <c>1.0</c> (unscaled).</param>
     /// <param name="abstentionThreshold">Optional confidence threshold in <c>[0, 1]</c>; predictions whose top probability is strictly below it abstain. Defaults to disabled.</param>
@@ -159,7 +159,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
     /// <summary>
     /// Fits a post-hoc temperature scaling transform on labeled examples by minimizing mean negative
     /// log-likelihood over <c>log(temperature)</c> in <c>[-5, 5]</c>. Pass held-out examples (not the
-    /// training set) for an honest fit. Temperature is inference-only; <see cref="Train"/> is unchanged.
+    /// training set) for an honest fit. Temperature is inference-only; <see cref="Train(IReadOnlyList{LabeledExample}, int)"/> is unchanged.
     /// </summary>
     /// <param name="examples">Labeled examples used to fit the temperature; each option must be one of <see cref="Options"/>.</param>
     /// <param name="apply">When <c>true</c>, sets <see cref="Temperature"/> and marks the head calibrated; when <c>false</c>, the head is not modified.</param>
@@ -430,11 +430,34 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
     /// <summary>
     /// Trains on labeled (embedding, option) examples with cross-entropy.
     /// Frozen reader, learned head (Venn linear family shape).
+    /// One Adam step per example, in example order.
     /// </summary>
     public TrainingSummary Train(IReadOnlyList<LabeledExample> examples, int epochs = 200)
     {
         var prepared = PrepareExamples(examples);
         return TrainPerExample(prepared, epochs);
+    }
+
+    /// <summary>
+    /// Trains on labeled examples with an explicit mini-batch size.
+    /// </summary>
+    /// <param name="examples">Labeled examples. Each option must be one of <see cref="Options"/>.</param>
+    /// <param name="epochs">Number of passes over <paramref name="examples"/>.</param>
+    /// <param name="batchSize">Rows per Adam step. <c>1</c> is the per-example trajectory of <see cref="Train(IReadOnlyList{LabeledExample}, int)"/>. A larger value takes one step on the mean cross-entropy of each contiguous mini-batch, including a shorter tail batch, and does not shuffle.</param>
+    /// <returns>Epoch count, example count, and the mean per-example loss of the last epoch.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="batchSize"/> is not positive.</exception>
+    /// <remarks>
+    /// <paramref name="batchSize"/> greater than one is a different optimizer trajectory from the per-example method. It is not a faster way to reproduce those weights.
+    /// </remarks>
+    public TrainingSummary Train(IReadOnlyList<LabeledExample> examples, int epochs, int batchSize)
+    {
+        if (batchSize <= 0)
+            throw new ArgumentOutOfRangeException(nameof(batchSize), batchSize, "Batch size must be positive.");
+
+        var prepared = PrepareExamples(examples);
+        if (batchSize == 1)
+            return TrainPerExample(prepared, epochs);
+        return TrainMiniBatch(prepared, epochs, batchSize);
     }
 
     PreparedExamples PrepareExamples(IReadOnlyList<LabeledExample> examples)
@@ -491,6 +514,39 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         }
 
         return new TrainingSummary(epochs, prepared.Labels.Length, lastLoss);
+    }
+
+    TrainingSummary TrainMiniBatch(PreparedExamples prepared, int epochs, int batchSize)
+    {
+        int count = prepared.Labels.Length;
+        float lastLoss = 0f;
+        for (int epoch = 0; epoch < epochs; epoch++)
+        {
+            double sum = 0.0;
+            for (int start = 0; start < count; start += batchSize)
+            {
+                int n = Math.Min(batchSize, count - start);
+                var input = new float[n * Dimensions];
+                prepared.Embeddings.AsSpan(start * Dimensions, input.Length).CopyTo(input);
+                var targets = new int[n];
+                prepared.Labels.AsSpan(start, n).CopyTo(targets);
+                var x = ReverseGradTensor<float>.FromMatrix(input, n, Dimensions, requiresGrad: false);
+
+                using (GradientUtils.Grad())
+                {
+                    var logits = linear.Forward(x);
+                    var loss = lossFn.Forward(logits, targets);
+                    loss.Backward();
+                    optimizer.Step();
+                    optimizer.ZeroGrad();
+                    sum += (double)loss[0] * n;
+                }
+            }
+
+            lastLoss = (float)(sum / count);
+        }
+
+        return new TrainingSummary(epochs, count, lastLoss);
     }
 
     internal void CopyParametersTo(Span<float> weight, Span<float> bias)

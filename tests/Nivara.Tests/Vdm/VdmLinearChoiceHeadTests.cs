@@ -450,6 +450,60 @@ public class VdmLinearChoiceHeadTests
     }
 
     [Test]
+    public void Train_BatchSizeOne_MatchesPerExampleTrain()
+    {
+        const int seed = 9;
+        const int dimensions = 8;
+        string[] options = ["a", "b", "c"];
+        var examples = SyntheticExamples(dimensions, options, count: 5, seed: 4);
+
+        using var perExample = new VdmLinearChoiceHead(dimensions, options, weightSeed: seed, learningRate: 0.05f);
+        using var batched = new VdmLinearChoiceHead(dimensions, options, weightSeed: seed, learningRate: 0.05f);
+        var left = perExample.Train(examples, epochs: 3);
+        var right = batched.Train(examples, epochs: 3, batchSize: 1);
+
+        Assert.That(right.FinalLoss, Is.EqualTo(left.FinalLoss));
+        AssertParametersEqual(perExample, batched, dimensions, options.Length);
+    }
+
+    [Test]
+    public void Train_MiniBatch_IsDeterministicAndFinite()
+    {
+        const int seed = 13;
+        const int dimensions = 8;
+        string[] options = ["a", "b", "c", "d"];
+        var examples = SyntheticExamples(dimensions, options, count: 5, seed: 6);
+
+        using var first = new VdmLinearChoiceHead(dimensions, options, weightSeed: seed, learningRate: 0.05f);
+        using var second = new VdmLinearChoiceHead(dimensions, options, weightSeed: seed, learningRate: 0.05f);
+        var left = first.Train(examples, epochs: 3, batchSize: 2);
+        var right = second.Train(examples, epochs: 3, batchSize: 2);
+
+        Assert.That(left.FinalLoss, Is.EqualTo(right.FinalLoss));
+        Assert.That(float.IsFinite(left.FinalLoss), Is.True);
+        Assert.That(left.ExampleCount, Is.EqualTo(5));
+        AssertParametersEqual(first, second, dimensions, options.Length);
+    }
+
+    [Test]
+    public void Train_NonPositiveBatchSize_Throws()
+    {
+        using var head = new VdmLinearChoiceHead(4, ["a", "b"]);
+        var examples = new[]
+        {
+            new LabeledExample(new float[4], "a"),
+            new LabeledExample(new float[4], "b")
+        };
+
+        Assert.That(
+            () => head.Train(examples, epochs: 1, batchSize: 0),
+            Throws.InstanceOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("batchSize"));
+        Assert.That(
+            () => head.Train(examples, epochs: 1, batchSize: -1),
+            Throws.InstanceOf<ArgumentOutOfRangeException>().With.Property("ParamName").EqualTo("batchSize"));
+    }
+
+    [Test]
     public void SelectAbstentionThreshold_MinAccuracy_ApplyFalse_DeterministicAndNoMutation()
     {
         using var embedder = new HashEmbeddingGenerator(dimensions: 32);
@@ -744,6 +798,18 @@ public class VdmLinearChoiceHeadTests
         }
 
         return total / logits.Length;
+    }
+
+    static void AssertParametersEqual(VdmLinearChoiceHead left, VdmLinearChoiceHead right, int dimensions, int options)
+    {
+        var leftWeight = new float[dimensions * options];
+        var rightWeight = new float[dimensions * options];
+        var leftBias = new float[options];
+        var rightBias = new float[options];
+        left.CopyParametersTo(leftWeight, leftBias);
+        right.CopyParametersTo(rightWeight, rightBias);
+        Assert.That(rightWeight, Is.EqualTo(leftWeight));
+        Assert.That(rightBias, Is.EqualTo(leftBias));
     }
 
     static LabeledExample[] SyntheticExamples(int dimensions, string[] options, int count, int seed)

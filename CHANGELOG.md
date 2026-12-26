@@ -10,6 +10,7 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 ### Added
 
+- **VDM head mini-batch training**: `VdmLinearChoiceHead.Train(examples, epochs, batchSize)` takes one Adam step per contiguous mini-batch. `batchSize` of 1 is the existing per-example trajectory. A larger batch does not shuffle and does not reproduce those weights. `Train(examples, epochs)` is unchanged.
 - **Host BLAS dispatch record**: `BlasDispatch.Snapshot` / `Reset` count host-span GEMM and GEMV calls that actually reached a provider, including `OpenBlasHostBlas` calls that bypass `MultiplyCore`. `UseManaged` clears the record. CLBlast does not increment it.
 - **CLBlast linear step**: `ClBlastLinearStep` keeps float weights on a `ClBlastDeviceBlas` session, uploads each batch, and runs the three GEMMs of `Linear<float>` with bias off. `AdamStep` updates those weights on the device from the gradient `Backward` left there. Moments stay resident. This is not an `IGemmProvider`.
 - **NivaraIncident `--clblast`**: first sample showcase. `streamix --clblast` trains `Linear(64, 64)` bias off through that step and fails loud if the DLL or GPU is missing. `--compare` runs managed, OpenBLAS, CLBlast, and Silk as separate passes. Analytics queries are not GEMM; a zero submit count is the result.
