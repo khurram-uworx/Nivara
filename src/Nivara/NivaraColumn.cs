@@ -732,6 +732,195 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
         }
     }
 
+    bool canApplyChunked(NivaraColumn<T> other)
+        => storage.IsVectorizable
+            && other.storage.IsVectorizable
+            && (storage is ChunkedColumn<T> || other.storage is ChunkedColumn<T>)
+            && storage is ColumnStorage<T> or ChunkedColumn<T>
+            && other.storage is ColumnStorage<T> or ChunkedColumn<T>;
+
+    void recordKernel(string operationName, bool hadNulls)
+    {
+        DiagnosticsTracker.RecordOperation(new OperationDiagnostics(
+            operationName,
+            determineKernelType(),
+            Length,
+            typeof(T),
+            hadNulls));
+    }
+
+    NivaraColumn<T> applyChunkedScalar(ChunkedColumn<T> chunked, Action<ReadOnlySpan<T>, Span<T>> fill)
+    {
+        var chunks = chunked.ChunkStorages;
+        var result = new T[Length];
+        bool[]? mask = chunked.HasNulls ? new bool[Length] : null;
+        int offset = 0;
+        for (int i = 0; i < chunks.Length; i++)
+        {
+            var source = chunks[i].Data.Span;
+            int count = source.Length;
+            fill(source, result.AsSpan(offset, count));
+            if (mask is not null)
+            {
+                var chunkMask = chunks[i].NullMask;
+                if (chunkMask.Length > 0)
+                    chunkMask.CopyTo(mask.AsSpan(offset, chunkMask.Length));
+            }
+
+            offset += count;
+        }
+
+        return new NivaraColumn<T>(new ColumnStorage<T>(result, mask));
+    }
+
+    NivaraColumn<bool> applyChunkedScalarCompare(ChunkedColumn<T> chunked, Action<ReadOnlySpan<T>, Span<bool>> fill)
+    {
+        var chunks = chunked.ChunkStorages;
+        var result = new bool[Length];
+        bool[]? mask = chunked.HasNulls ? new bool[Length] : null;
+        int offset = 0;
+        for (int i = 0; i < chunks.Length; i++)
+        {
+            var source = chunks[i].Data.Span;
+            int count = source.Length;
+            fill(source, result.AsSpan(offset, count));
+            if (mask is not null)
+            {
+                var chunkMask = chunks[i].NullMask;
+                if (chunkMask.Length > 0)
+                {
+                    chunkMask.CopyTo(mask.AsSpan(offset, chunkMask.Length));
+                    for (int j = 0; j < chunkMask.Length; j++)
+                    {
+                        if (chunkMask[j])
+                            result[offset + j] = false;
+                    }
+                }
+            }
+
+            offset += count;
+        }
+
+        return new NivaraColumn<bool>(new ColumnStorage<bool>(result, mask));
+    }
+
+    NivaraColumn<T> applyChunkedBinary(NivaraColumn<T> other, Action<ReadOnlySpan<T>, ReadOnlySpan<T>, Span<T>> kernel)
+    {
+        var result = new T[Length];
+        bool[]? mask = storage.HasNulls || other.storage.HasNulls ? new bool[Length] : null;
+        walkChunkedBinary(other, result, mask, kernel, clearNulls: null);
+        return new NivaraColumn<T>(new ColumnStorage<T>(result, mask));
+    }
+
+    NivaraColumn<bool> applyChunkedCompare(NivaraColumn<T> other, Action<ReadOnlySpan<T>, ReadOnlySpan<T>, Span<bool>> kernel)
+    {
+        var result = new bool[Length];
+        bool[]? mask = storage.HasNulls || other.storage.HasNulls ? new bool[Length] : null;
+        walkChunkedBinary(other, result, mask, kernel, (start, count) =>
+        {
+            for (int i = 0; i < count; i++)
+            {
+                if (mask![start + i])
+                    result[start + i] = false;
+            }
+        });
+        return new NivaraColumn<bool>(new ColumnStorage<bool>(result, mask));
+    }
+
+    void walkChunkedBinary<TResult>(
+        NivaraColumn<T> other,
+        TResult[] result,
+        bool[]? mask,
+        Action<ReadOnlySpan<T>, ReadOnlySpan<T>, Span<TResult>> kernel,
+        Action<int, int>? clearNulls)
+    {
+        var leftChunked = storage as ChunkedColumn<T>;
+        var rightChunked = other.storage as ChunkedColumn<T>;
+        var leftFlat = storage as ColumnStorage<T>;
+        var rightFlat = other.storage as ColumnStorage<T>;
+        int leftChunk = 0;
+        int leftOffset = 0;
+        int rightChunk = 0;
+        int rightOffset = 0;
+        int offset = 0;
+
+        while (offset < Length)
+        {
+            var leftSpan = RemainingData(leftChunked, leftFlat, leftChunk, leftOffset, offset);
+            var rightSpan = RemainingData(rightChunked, rightFlat, rightChunk, rightOffset, offset);
+            int count = Math.Min(leftSpan.Length, rightSpan.Length);
+            if (count == 0)
+                throw new InvalidOperationException("Chunk-wise column walk made no progress.");
+
+            kernel(leftSpan.Slice(0, count), rightSpan.Slice(0, count), result.AsSpan(offset, count));
+
+            if (mask is not null)
+            {
+                var leftMask = RemainingMask(leftChunked, leftFlat, leftChunk, leftOffset, offset);
+                var rightMask = RemainingMask(rightChunked, rightFlat, rightChunk, rightOffset, offset);
+                if (leftMask.Length > 0 || rightMask.Length > 0)
+                {
+                    var destination = mask.AsSpan(offset, count);
+                    for (int i = 0; i < count; i++)
+                    {
+                        bool leftNull = leftMask.Length > 0 && leftMask[i];
+                        bool rightNull = rightMask.Length > 0 && rightMask[i];
+                        destination[i] = leftNull || rightNull;
+                    }
+
+                    clearNulls?.Invoke(offset, count);
+                }
+            }
+
+            AdvanceChunk(leftChunked, ref leftChunk, ref leftOffset, count);
+            AdvanceChunk(rightChunked, ref rightChunk, ref rightOffset, count);
+            offset += count;
+        }
+    }
+
+    static ReadOnlySpan<T> RemainingData(
+        ChunkedColumn<T>? chunked,
+        ColumnStorage<T>? flat,
+        int chunkIndex,
+        int chunkOffset,
+        int absoluteOffset)
+    {
+        if (chunked is not null)
+            return chunked.ChunkStorages[chunkIndex].Data.Span.Slice(chunkOffset);
+
+        return flat!.Data.Span.Slice(absoluteOffset);
+    }
+
+    static ReadOnlySpan<bool> RemainingMask(
+        ChunkedColumn<T>? chunked,
+        ColumnStorage<T>? flat,
+        int chunkIndex,
+        int chunkOffset,
+        int absoluteOffset)
+    {
+        ReadOnlySpan<bool> mask = chunked is not null
+            ? chunked.ChunkStorages[chunkIndex].NullMask
+            : flat!.NullMask;
+        if (mask.Length == 0)
+            return mask;
+
+        int local = chunked is not null ? chunkOffset : absoluteOffset;
+        return mask.Slice(local);
+    }
+
+    static void AdvanceChunk(ChunkedColumn<T>? chunked, ref int chunkIndex, ref int chunkOffset, int count)
+    {
+        if (chunked is null)
+            return;
+
+        chunkOffset += count;
+        if (chunkOffset == chunked.ChunkStorages[chunkIndex].Length)
+        {
+            chunkIndex++;
+            chunkOffset = 0;
+        }
+    }
+
     /// <summary>
     /// Performs vectorized element-wise equality comparison
     /// </summary>
@@ -2091,6 +2280,12 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
         validateCompatibleLength(other, "addition");
         validateTypeSupportsOperation("arithmetic");
 
+        if (canApplyChunked(other))
+        {
+            recordKernel("ElementwiseAddition", HasNulls || other.HasNulls);
+            return applyChunkedBinary(other, addTensorPrimitive);
+        }
+
         return addVectorized(other);
     }
 
@@ -2107,6 +2302,12 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
 
         // Use centralized validation
         validateTypeSupportsOperation("arithmetic");
+
+        if (storage is ChunkedColumn<T> chunked && storage.IsVectorizable)
+        {
+            recordKernel("ScalarAddition", HasNulls);
+            return applyChunkedScalar(chunked, (span, destination) => addTensorPrimitive(span, scalar, destination));
+        }
 
         return addVectorized(scalar);
     }
@@ -2325,6 +2526,12 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     {
         ObjectDisposedException.ThrowIf(disposed, this);
 
+        if (storage is ChunkedColumn<T> chunked && storage.IsVectorizable)
+        {
+            recordKernel("ScalarEquals", HasNulls);
+            return applyChunkedScalarCompare(chunked, (span, destination) => equalsTensorPrimitive(span, value, destination));
+        }
+
         if (storage.IsVectorizable)
         {
             return equalsVectorized(value);
@@ -2355,6 +2562,9 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
 
         // Use centralized validation
         validateCompatibleLength(other, "equality comparison");
+
+        if (canApplyChunked(other))
+            return applyChunkedCompare(other, equalsTensorPrimitive);
 
         if (storage.IsVectorizable && other.storage.IsVectorizable)
         {
@@ -2542,6 +2752,9 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
         // Use centralized validation
         validateTypeSupportsOperation("comparison");
 
+        if (storage is ChunkedColumn<T> chunked && storage.IsVectorizable)
+            return applyChunkedScalarCompare(chunked, (span, destination) => greaterThanTensorPrimitive(span, value, destination));
+
         if (storage.IsVectorizable)
         {
             return greaterThanVectorized(value);
@@ -2575,6 +2788,9 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
         validateCompatibleLength(other, "greater than comparison");
         validateTypeSupportsOperation("comparison");
 
+        if (canApplyChunked(other))
+            return applyChunkedCompare(other, greaterThanTensorPrimitive);
+
         if (storage.IsVectorizable && other.storage.IsVectorizable)
         {
             return greaterThanVectorized(other);
@@ -2598,6 +2814,9 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
 
         // Use centralized validation
         validateTypeSupportsOperation("comparison");
+
+        if (storage is ChunkedColumn<T> chunked && storage.IsVectorizable)
+            return applyChunkedScalarCompare(chunked, (span, destination) => lessThanTensorPrimitive(span, value, destination));
 
         if (storage.IsVectorizable)
         {
@@ -2631,6 +2850,9 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
         // Use centralized validation
         validateCompatibleLength(other, "less than comparison");
         validateTypeSupportsOperation("comparison");
+
+        if (canApplyChunked(other))
+            return applyChunkedCompare(other, lessThanTensorPrimitive);
 
         if (storage.IsVectorizable && other.storage.IsVectorizable)
         {

@@ -6,7 +6,8 @@ namespace Nivara.Tests.Storage;
 /// <summary>
 /// Exercises the public <see cref="NivaraColumn{T}"/> surface over a chunked backing, which is
 /// the evidence that the retired "Unsupported storage type" guards were blocking only interface
-/// members. Every operation materialises one contiguous copy per chunked operand.
+/// members. Add, EqualTo, GreaterThan, and LessThan do not materialise a chunked operand.
+/// Other operations still materialise one contiguous copy per chunked operand.
 /// </summary>
 [TestFixture]
 public class ChunkedColumnOperationTests
@@ -144,5 +145,205 @@ public class ChunkedColumnOperationTests
         var exception = Assert.Throws<NotSupportedException>(() => column.AsTensorView());
 
         Assert.That(exception!.Message, Does.Contain(".Data"));
+    }
+
+    [Test]
+    public void ChunkedColumn_Add_DoesNotMaterialize_MatchesFlat()
+    {
+        var (chunked, storage, flat) = Pair(([1, 2], null), ([3, 4], null));
+
+        var first = chunked + 1;
+        var second = chunked + 1;
+
+        Assert.That(storage.IsMaterialized, Is.False);
+        AssertMatches(first, flat + 1);
+        AssertMatches(second, flat + 1);
+
+        var (nullChunked, nullStorage, nullFlat) = Pair(([1, 2], null), ([3, 4], [true, false]));
+        var nullResult = nullChunked + 1;
+        var nullAgain = nullChunked + 1;
+
+        Assert.That(nullStorage.IsMaterialized, Is.False);
+        AssertMatches(nullResult, nullFlat + 1);
+        AssertMatches(nullAgain, nullFlat + 1);
+        Assert.That(nullResult.IsNull(2), Is.True);
+        Assert.That(nullResult[2], Is.EqualTo(4));
+
+        Assert.That(storage.Data.ToArray(), Is.EqualTo(new[] { 1, 2, 3, 4 }));
+        Assert.That(storage.IsMaterialized, Is.True);
+    }
+
+    [Test]
+    public void ChunkedColumn_ColumnAdd_DoesNotMaterialize_MatchesFlat()
+    {
+        var left = Pair(([1, 2], null), ([3, 4, 5], null));
+        var right = Pair(([10, 20, 30, 40], null), ([50], null));
+
+        var first = left.Chunked + right.Chunked;
+        var second = left.Chunked + right.Chunked;
+
+        Assert.That(left.Storage.IsMaterialized, Is.False);
+        Assert.That(right.Storage.IsMaterialized, Is.False);
+        AssertMatches(first, left.Flat + right.Flat);
+        AssertMatches(second, left.Flat + right.Flat);
+
+        var nullRight = Pair(([10, 20, 30, 40], [false, false, true, false]), ([50], [false]));
+        var nullResult = left.Chunked + nullRight.Chunked;
+
+        Assert.That(nullRight.Storage.IsMaterialized, Is.False);
+        AssertMatches(nullResult, left.Flat + nullRight.Flat);
+        Assert.That(nullResult.IsNull(2), Is.True);
+        Assert.That(nullResult[2], Is.EqualTo(33));
+
+        AssertMatches(left.Chunked + right.Flat, left.Flat + right.Flat);
+        AssertMatches(left.Flat + right.Chunked, left.Flat + right.Flat);
+        Assert.That(left.Storage.IsMaterialized, Is.False);
+        Assert.That(right.Storage.IsMaterialized, Is.False);
+    }
+
+    [Test]
+    public void ChunkedColumn_EqualTo_DoesNotMaterialize_MatchesFlat()
+    {
+        var (chunked, storage, flat) = Pair(([1, 2], null), ([3, 4], [true, false]));
+
+        var first = chunked.EqualTo(3);
+        var second = chunked.EqualTo(3);
+
+        Assert.That(storage.IsMaterialized, Is.False);
+        AssertMatches(first, flat.EqualTo(3));
+        AssertMatches(second, flat.EqualTo(3));
+        Assert.That(first.IsNull(2), Is.True);
+        Assert.That(first[2], Is.False);
+    }
+
+    [Test]
+    public void ChunkedColumn_ColumnEqualTo_DoesNotMaterialize_MatchesFlat()
+    {
+        var left = Pair(([1, 2], null), ([3, 4, 5], null));
+        var right = Pair(([1, 0, 3, 0], [false, false, true, false]), ([9], [false]));
+
+        var first = left.Chunked.EqualTo(right.Chunked);
+        var second = left.Chunked.EqualTo(right.Chunked);
+
+        Assert.That(left.Storage.IsMaterialized, Is.False);
+        Assert.That(right.Storage.IsMaterialized, Is.False);
+        AssertMatches(first, left.Flat.EqualTo(right.Flat));
+        AssertMatches(second, left.Flat.EqualTo(right.Flat));
+        Assert.That(first.IsNull(2), Is.True);
+        Assert.That(first[2], Is.False);
+
+        AssertMatches(left.Chunked.EqualTo(right.Flat), left.Flat.EqualTo(right.Flat));
+        AssertMatches(left.Flat.EqualTo(right.Chunked), left.Flat.EqualTo(right.Flat));
+        Assert.That(left.Storage.IsMaterialized, Is.False);
+        Assert.That(right.Storage.IsMaterialized, Is.False);
+    }
+
+    [Test]
+    public void ChunkedColumn_GreaterThan_DoesNotMaterialize_MatchesFlat()
+    {
+        var (chunked, storage, flat) = Pair(([1, 2], null), ([3, 4], [true, false]));
+
+        var first = chunked.GreaterThan(2);
+        var second = chunked.GreaterThan(2);
+
+        Assert.That(storage.IsMaterialized, Is.False);
+        AssertMatches(first, flat.GreaterThan(2));
+        AssertMatches(second, flat.GreaterThan(2));
+        Assert.That(first.IsNull(2), Is.True);
+        Assert.That(first[2], Is.False);
+    }
+
+    [Test]
+    public void ChunkedColumn_ColumnGreaterThan_DoesNotMaterialize_MatchesFlat()
+    {
+        var left = Pair(([1, 2], null), ([3, 4, 5], null));
+        var right = Pair(([2, 2, 2, 2], [false, false, true, false]), ([2], [false]));
+
+        var first = left.Chunked.GreaterThan(right.Chunked);
+        var second = left.Chunked.GreaterThan(right.Chunked);
+
+        Assert.That(left.Storage.IsMaterialized, Is.False);
+        Assert.That(right.Storage.IsMaterialized, Is.False);
+        AssertMatches(first, left.Flat.GreaterThan(right.Flat));
+        AssertMatches(second, left.Flat.GreaterThan(right.Flat));
+        Assert.That(first.IsNull(2), Is.True);
+        Assert.That(first[2], Is.False);
+    }
+
+    [Test]
+    public void ChunkedColumn_LessThan_DoesNotMaterialize_MatchesFlat()
+    {
+        var (chunked, storage, flat) = Pair(([1, 2], null), ([3, 4], [true, false]));
+
+        var first = chunked.LessThan(3);
+        var second = chunked.LessThan(3);
+
+        Assert.That(storage.IsMaterialized, Is.False);
+        AssertMatches(first, flat.LessThan(3));
+        AssertMatches(second, flat.LessThan(3));
+        Assert.That(first.IsNull(2), Is.True);
+        Assert.That(first[2], Is.False);
+    }
+
+    [Test]
+    public void ChunkedColumn_ColumnLessThan_DoesNotMaterialize_MatchesFlat()
+    {
+        var left = Pair(([1, 2], null), ([3, 4, 5], null));
+        var right = Pair(([2, 2, 2, 2], [false, true, false, false]), ([0], [false]));
+
+        var first = left.Chunked.LessThan(right.Chunked);
+        var second = left.Chunked.LessThan(right.Chunked);
+
+        Assert.That(left.Storage.IsMaterialized, Is.False);
+        Assert.That(right.Storage.IsMaterialized, Is.False);
+        AssertMatches(first, left.Flat.LessThan(right.Flat));
+        AssertMatches(second, left.Flat.LessThan(right.Flat));
+        Assert.That(first.IsNull(1), Is.True);
+        Assert.That(first[1], Is.False);
+    }
+
+    static (NivaraColumn<int> Chunked, ChunkedColumn<int> Storage, NivaraColumn<int> Flat) Pair(
+        params (int[] Values, bool[]? Mask)[] pieces)
+    {
+        var storages = new ColumnStorage<int>[pieces.Length];
+        int length = 0;
+        bool anyNull = false;
+        for (int i = 0; i < pieces.Length; i++)
+        {
+            length += pieces[i].Values.Length;
+            anyNull |= pieces[i].Mask is not null;
+        }
+
+        var values = new int[length];
+        var mask = anyNull ? new bool[length] : null;
+        int offset = 0;
+        for (int i = 0; i < pieces.Length; i++)
+        {
+            var (chunkValues, chunkMask) = pieces[i];
+            storages[i] = chunkMask is null
+                ? new ColumnStorage<int>(chunkValues)
+                : new ColumnStorage<int>(new ReadOnlyMemory<int>(chunkValues), new ReadOnlyMemory<bool>(chunkMask));
+            chunkValues.CopyTo(values, offset);
+            chunkMask?.CopyTo(mask!, offset);
+            offset += chunkValues.Length;
+        }
+
+        var chunkedStorage = new ChunkedColumn<int>(storages);
+        var chunked = new NivaraColumn<int>(chunkedStorage);
+        var flat = mask is null
+            ? NivaraColumn.Create(values)
+            : NivaraColumn<int>.CreateFromSpans(values, mask);
+        return (chunked, chunkedStorage, flat);
+    }
+
+    static void AssertMatches<T>(NivaraColumn<T> actual, NivaraColumn<T> expected)
+    {
+        Assert.That(actual.Storage, Is.InstanceOf<ColumnStorage<T>>());
+        var actualStorage = (ColumnStorage<T>)actual.Storage;
+        var expectedStorage = (ColumnStorage<T>)expected.Storage;
+        Assert.That(actualStorage.Data.ToArray(), Is.EqualTo(expectedStorage.Data.ToArray()));
+        Assert.That(actual.HasNulls, Is.EqualTo(expected.HasNulls));
+        if (expected.HasNulls || actual.HasNulls)
+            Assert.That(actualStorage.NullMask.ToArray(), Is.EqualTo(expectedStorage.NullMask.ToArray()));
     }
 }
