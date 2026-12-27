@@ -20,6 +20,135 @@ public class RequestEmbeddingCacheTests
     }
 
     [Test]
+    public async Task GetOrEmbedAsync_ConcurrentMiss_EmbedsOnce()
+    {
+        var gate = new EmbedGate();
+        using var cache = new RequestEmbeddingCache(Profile());
+
+        var first = cache.GetOrEmbedAsync("refund", gate.Embed, CancellationToken.None);
+        await gate.Started.Task;
+        var second = cache.GetOrEmbedAsync("refund", gate.Embed, CancellationToken.None);
+        gate.Release.TrySetResult();
+
+        Assert.That((await first).Span[0], Is.EqualTo(2f));
+        Assert.That((await second).Span[0], Is.EqualTo(2f));
+        Assert.That(gate.Calls, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task GetOrEmbedAsync_OneWaiterCancels_OtherStillReceivesEmbedding()
+    {
+        var gate = new EmbedGate();
+        using var cache = new RequestEmbeddingCache(Profile());
+        using var cancelled = new CancellationTokenSource();
+
+        var first = cache.GetOrEmbedAsync("refund", gate.Embed, cancelled.Token);
+        await gate.Started.Task;
+        var second = cache.GetOrEmbedAsync("refund", gate.Embed, CancellationToken.None);
+        cancelled.Cancel();
+        gate.Release.TrySetResult();
+
+        Assert.That(async () => await first, Throws.InstanceOf<OperationCanceledException>());
+        Assert.That((await second).Span[0], Is.EqualTo(2f));
+        Assert.That(gate.Calls, Is.EqualTo(1));
+
+        var later = await cache.GetOrEmbedAsync("refund", gate.Embed, CancellationToken.None);
+        Assert.That(later.Span[0], Is.EqualTo(2f));
+        Assert.That(gate.Calls, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task GetOrEmbedAsync_AllWaitersCancel_DoesNotStore()
+    {
+        var gate = new EmbedGate();
+        using var cache = new RequestEmbeddingCache(Profile());
+        using var firstToken = new CancellationTokenSource();
+        using var secondToken = new CancellationTokenSource();
+
+        var first = cache.GetOrEmbedAsync("refund", gate.Embed, firstToken.Token);
+        await gate.Started.Task;
+        var second = cache.GetOrEmbedAsync("refund", gate.Embed, secondToken.Token);
+        firstToken.Cancel();
+        secondToken.Cancel();
+
+        Assert.That(async () => await first, Throws.InstanceOf<OperationCanceledException>());
+        Assert.That(async () => await second, Throws.InstanceOf<OperationCanceledException>());
+        await gate.Ended.Task;
+        Assert.That(gate.Calls, Is.EqualTo(1));
+
+        var followUpCalls = 0;
+        ReadOnlyMemory<float> stored = default;
+        for (int attempt = 0; attempt < 20; attempt++)
+        {
+            try
+            {
+                stored = await cache.GetOrEmbedAsync("refund", (_, _) =>
+                {
+                    followUpCalls++;
+                    return new ValueTask<ReadOnlyMemory<float>>(new float[] { 5f });
+                }, CancellationToken.None);
+                break;
+            }
+            catch (OperationCanceledException) when (attempt < 19)
+            {
+                await Task.Yield();
+            }
+        }
+
+        Assert.That(followUpCalls, Is.EqualTo(1));
+        Assert.That(stored.Span[0], Is.EqualTo(5f));
+    }
+
+    [Test]
+    public async Task GetOrEmbedManyAsync_UniqueMisses_EmbedsOnceAndPreservesOrder()
+    {
+        var batches = new List<int>();
+        using var cache = new RequestEmbeddingCache(Profile());
+
+        var vectors = await cache.GetOrEmbedManyAsync(
+            ["refund", "billing", "refund"],
+            (texts, _) =>
+            {
+                batches.Add(texts.Count);
+                var result = new ReadOnlyMemory<float>[texts.Count];
+                for (int i = 0; i < texts.Count; i++)
+                    result[i] = Vector(texts[i].Length);
+                return new ValueTask<IReadOnlyList<ReadOnlyMemory<float>>>(result);
+            });
+
+        Assert.That(batches, Is.EqualTo(new[] { 2 }));
+        Assert.That(vectors[0].Span[0], Is.EqualTo(6f));
+        Assert.That(vectors[1].Span[0], Is.EqualTo(7f));
+        Assert.That(vectors[2].Span[0], Is.EqualTo(6f));
+
+        await cache.GetOrEmbedManyAsync(
+            ["refund"],
+            (_, _) => throw new InvalidOperationException("cached text should not be embedded"));
+    }
+
+    [Test]
+    public async Task GetOrEmbedManyAsync_FailedBatch_IsNotStored()
+    {
+        var failed = true;
+        using var cache = new RequestEmbeddingCache(Profile());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => cache.GetOrEmbedManyAsync(
+            ["refund"],
+            (_, _) =>
+            {
+                if (failed)
+                    throw new InvalidOperationException("batch failed");
+                return new ValueTask<IReadOnlyList<ReadOnlyMemory<float>>>([Vector(3)]);
+            }).AsTask());
+
+        failed = false;
+        var stored = await cache.GetOrEmbedManyAsync(
+            ["refund"],
+            (_, _) => new ValueTask<IReadOnlyList<ReadOnlyMemory<float>>>([Vector(3)]));
+        Assert.That(stored[0].Span[0], Is.EqualTo(3f));
+    }
+
+    [Test]
     public async Task GetOrEmbedAsync_SecondCache_Misses()
     {
         var embedder = new CountingEmbedder(text => Vector(1));
@@ -69,11 +198,11 @@ public class RequestEmbeddingCacheTests
 
         await Assert.ThrowsAsync<OperationCanceledException>(() =>
             cache.GetOrEmbedAsync("refund", embedder.Embed, cancelled.Token).AsTask());
-        Assert.That(embedder.Calls, Is.EqualTo(1));
+        Assert.That(embedder.Calls, Is.EqualTo(0));
 
         var stored = await cache.GetOrEmbedAsync("refund", embedder.Embed, CancellationToken.None);
 
-        Assert.That(embedder.Calls, Is.EqualTo(2));
+        Assert.That(embedder.Calls, Is.EqualTo(1));
         Assert.That(stored.Span[0], Is.EqualTo(6f));
     }
 
@@ -327,6 +456,32 @@ public class RequestEmbeddingCacheTests
         }
 
         public void Dispose() => Disposed = true;
+    }
+
+    sealed class EmbedGate
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Ended { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int Calls { get; private set; }
+
+        public async ValueTask<ReadOnlyMemory<float>> Embed(string text, CancellationToken cancellationToken)
+        {
+            Calls++;
+            Started.TrySetResult();
+            try
+            {
+                await Release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                return new ReadOnlyMemory<float>([2f, 0f, 0f, 0f]);
+            }
+            finally
+            {
+                Ended.TrySetResult();
+            }
+        }
     }
 
     sealed class CountingEmbedder

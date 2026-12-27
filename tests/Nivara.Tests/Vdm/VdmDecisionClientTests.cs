@@ -212,6 +212,43 @@ public class VdmDecisionClientTests
         Assert.That(async () => await client.GetDecisionAsync(request), Throws.InstanceOf<NotSupportedException>());
     }
 
+    const string SharedOptionText = "shared billing route label";
+
+    static DecisionRequest SharedOptionRequest()
+        => new([
+            SharedQuestion("q1", "Which team should handle the refund billing issue?"),
+            new ChoiceDecisionQuestion("q2",
+            [
+                new DecisionCandidate("shipping", "shipping delivery tracking"),
+                new DecisionCandidate("billing", SharedOptionText)
+            ], "Which desk should handle the refund billing issue?")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("billing refund duplicate charge billing")
+        };
+
+    static DecisionRequest SingleSharedQuestionRequest()
+        => new([SharedQuestion("q1", "Which team should handle the refund billing issue?")])
+        {
+            State = JsonSerializer.SerializeToElement("billing refund duplicate charge billing")
+        };
+
+    static ChoiceDecisionQuestion SharedQuestion(string id, string instructions)
+        => new(id,
+        [
+            new DecisionCandidate("account", "account login password"),
+            new DecisionCandidate("billing", SharedOptionText)
+        ], instructions);
+
+    static async Task<OutcomeStore> CreateCountingStoreAsync(CountingEmbedder embedder)
+    {
+        var profile = new EmbeddingProfile("nivara-hash-v1", "test", 384, "text-bag");
+        var vectorStore = new InMemoryVectorStore(new() { EmbeddingGenerator = embedder });
+        var collection = vectorStore.GetCollection<string, OutcomeRecord>("outcomes-" + Guid.NewGuid().ToString("N"));
+        await collection.EnsureCollectionExistsAsync();
+        return new OutcomeStore(collection, embedder, profile);
+    }
+
     static async Task<OutcomeStore> CreateStoreAsync(HashEmbeddingGenerator embedder)
     {
         var profile = new EmbeddingProfile("nivara-hash-v1", "test", 384, "text-bag");
@@ -994,6 +1031,129 @@ public class VdmDecisionClientTests
     }
 
     [Test]
+    public async Task GetDecisionAsync_SharedOptionText_EmbedsOnceAndMatchesSingleQuestion()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = await CreateCountingStoreAsync(embedder);
+        var head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 384);
+        using var client = new VdmDecisionClient(store, head);
+        using var token = new CancellationTokenSource();
+
+        var combined = await client.GetDecisionAsync(SharedOptionRequest(), cancellationToken: token.Token);
+        var first = (ChoiceDecisionAnswer)combined.Answers[0];
+
+        Assert.That(embedder.Count(SharedOptionText), Is.EqualTo(1));
+        Assert.That(embedder.Count("account login password"), Is.EqualTo(1));
+        Assert.That(embedder.Count("shipping delivery tracking"), Is.EqualTo(1));
+        Assert.That(embedder.LastToken(SharedOptionText).IsCancellationRequested, Is.False);
+
+        using var aloneEmbedder = new CountingEmbedder();
+        var aloneStore = await CreateCountingStoreAsync(aloneEmbedder);
+        using var alone = new VdmDecisionClient(aloneStore, VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 384));
+        var single = await alone.GetDecisionAsync(SingleSharedQuestionRequest());
+        var expected = (ChoiceDecisionAnswer)single.Answers[0];
+
+        Assert.That(first.SelectedCandidateId, Is.EqualTo(expected.SelectedCandidateId));
+        Assert.That(first.Probabilities.Select(p => (p.Id, p.Value)), Is.EqualTo(expected.Probabilities.Select(p => (p.Id, p.Value))));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_SecondCall_EmbedsSharedTextAgain()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = await CreateCountingStoreAsync(embedder);
+        var head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 384);
+        using var client = new VdmDecisionClient(store, head);
+
+        await client.GetDecisionAsync(SharedOptionRequest());
+        Assert.That(embedder.Count(SharedOptionText), Is.EqualTo(1));
+
+        await client.GetDecisionAsync(SharedOptionRequest());
+        Assert.That(embedder.Count(SharedOptionText), Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_CancelledEmbed_DoesNotPoisonNextCall()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = await CreateCountingStoreAsync(embedder);
+        var head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 384);
+        using var client = new VdmDecisionClient(store, head);
+        using var cts = new CancellationTokenSource();
+        embedder.CancelSource = cts;
+        embedder.CancelOn = SharedOptionText;
+
+        Assert.That(
+            async () => await client.GetDecisionAsync(SharedOptionRequest(), cancellationToken: cts.Token),
+            Throws.InstanceOf<OperationCanceledException>());
+        Assert.That(embedder.Count(SharedOptionText), Is.EqualTo(1));
+        Assert.That(embedder.LastToken(SharedOptionText).IsCancellationRequested, Is.True);
+
+        embedder.CancelOn = null;
+        var response = await client.GetDecisionAsync(SharedOptionRequest());
+        Assert.That(embedder.Count(SharedOptionText), Is.EqualTo(2));
+
+        using var cleanEmbedder = new CountingEmbedder();
+        var cleanStore = await CreateCountingStoreAsync(cleanEmbedder);
+        using var clean = new VdmDecisionClient(cleanStore, VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 384));
+        var expected = await clean.GetDecisionAsync(SharedOptionRequest());
+        var actual = (ChoiceDecisionAnswer)response.Answers[0];
+        var expectedAnswer = (ChoiceDecisionAnswer)expected.Answers[0];
+        Assert.That(actual.SelectedCandidateId, Is.EqualTo(expectedAnswer.SelectedCandidateId));
+        Assert.That(actual.Probabilities.Select(p => (p.Id, p.Value)), Is.EqualTo(expectedAnswer.Probabilities.Select(p => (p.Id, p.Value))));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_HeadEmbedsStateText_UsesSeededVector()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = await CreateCountingStoreAsync(embedder);
+        var head = new EmbeddingProbeHead();
+        using var client = new VdmDecisionClient(store, head);
+
+        var response = await client.GetDecisionAsync(SingleSharedQuestionRequest());
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+
+        Assert.That(embedder.Count("billing refund duplicate charge billing"), Is.EqualTo(1));
+        Assert.That(embedder.Count(SharedOptionText), Is.EqualTo(1));
+        Assert.That(head.StateLookups, Is.EqualTo(2));
+        Assert.That(head.OptionLookups, Is.EqualTo(2));
+        Assert.That(head.StateVectorsMatch, Is.True);
+        Assert.That(answer.SelectedCandidateId, Is.EqualTo("account"));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_NoHead_EmbedsStateOnceAndDoesNotEmbedOptions()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = await CreateCountingStoreAsync(embedder);
+        using var client = new VdmDecisionClient(store);
+
+        var response = await client.GetDecisionAsync(SingleSharedQuestionRequest());
+        var answer = (UnansweredDecisionAnswer)response.Answers[0];
+
+        Assert.That(answer.Reason, Is.EqualTo(DecisionUnansweredReason.Refusal));
+        Assert.That(embedder.Count("billing refund duplicate charge billing"), Is.EqualTo(1));
+        Assert.That(embedder.Count(SharedOptionText), Is.EqualTo(0));
+        Assert.That(embedder.Count("account login password"), Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_CosineHead_EmbedsOptionAndQuestionTextInOneBatch()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = await CreateCountingStoreAsync(embedder);
+        var head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 384);
+        using var client = new VdmDecisionClient(store, head);
+
+        await client.GetDecisionAsync(SharedOptionRequest());
+
+        Assert.That(embedder.Invocations, Is.EqualTo(3));
+        Assert.That(embedder.BatchSizes, Is.EqualTo(new[] { 1, 3, 2 }));
+        Assert.That(embedder.Count(SharedOptionText), Is.EqualTo(1));
+    }
+
+    [Test]
     public void ReportNotApplicable_Whitespace_Throws()
     {
         var context = new VdmChoiceContext(
@@ -1043,5 +1203,91 @@ public class VdmDecisionClientTests
             LastContext = context;
             return ValueTask.FromResult(decide(context));
         }
+    }
+
+    sealed class EmbeddingProbeHead : IVdmChoiceHead
+    {
+        public int StateLookups { get; private set; }
+
+        public int OptionLookups { get; private set; }
+
+        public bool StateVectorsMatch { get; private set; }
+
+        public async ValueTask<VdmChoiceDecision?> DecideAsync(VdmChoiceContext context, CancellationToken cancellationToken = default)
+        {
+            var first = await context.EmbedTextAsync(context.StateText, cancellationToken).ConfigureAwait(false);
+            var second = await context.EmbedTextAsync(context.StateText, cancellationToken).ConfigureAwait(false);
+            StateLookups += 2;
+            StateVectorsMatch = first.Span.SequenceEqual(second.Span);
+
+            await context.EmbedTextAsync(SharedOptionText, cancellationToken).ConfigureAwait(false);
+            await context.EmbedTextAsync(SharedOptionText, cancellationToken).ConfigureAwait(false);
+            OptionLookups += 2;
+
+            return new VdmChoiceDecision(
+                Choice: "account",
+                Confidence: 1d,
+                Probabilities: new Dictionary<string, double>(StringComparer.Ordinal) { ["account"] = 1d },
+                NoneProbability: 0d,
+                Abstained: false,
+                Calibrated: false);
+        }
+    }
+
+    sealed class CountingEmbedder : IEmbeddingGenerator<string, Embedding<float>>, IDisposable
+    {
+        readonly HashEmbeddingGenerator inner = new(dimensions: 384);
+        readonly List<string> texts = [];
+        readonly List<CancellationToken> tokens = [];
+
+        public EmbeddingGeneratorMetadata Metadata => inner.Metadata;
+
+        public CancellationTokenSource? CancelSource { get; set; }
+
+        public string? CancelOn { get; set; }
+
+        public int Invocations { get; private set; }
+
+        public List<int> BatchSizes { get; } = [];
+
+        public int Count(string text) => texts.Count(t => string.Equals(t, text, StringComparison.Ordinal));
+
+        public CancellationToken LastToken(string text)
+        {
+            for (int i = texts.Count - 1; i >= 0; i--)
+            {
+                if (string.Equals(texts[i], text, StringComparison.Ordinal))
+                    return tokens[i];
+            }
+
+            throw new InvalidOperationException($"Embedder was not called for '{text}'.");
+        }
+
+        public async Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(
+            IEnumerable<string> values,
+            EmbeddingGenerationOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            var list = values.ToList();
+            Invocations++;
+            BatchSizes.Add(list.Count);
+            foreach (var value in list)
+            {
+                texts.Add(value);
+                tokens.Add(cancellationToken);
+                if (CancelOn is not null && string.Equals(value, CancelOn, StringComparison.Ordinal))
+                {
+                    CancelSource?.Cancel();
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+            }
+
+            return await inner.GenerateAsync(list, options, cancellationToken).ConfigureAwait(false);
+        }
+
+        public object? GetService(Type serviceType, object? serviceKey = null)
+            => inner.GetService(serviceType, serviceKey);
+
+        public void Dispose() => inner.Dispose();
     }
 }

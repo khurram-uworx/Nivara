@@ -675,6 +675,22 @@ public sealed class OutcomeStore
         return embedding.Vector;
     }
 
+    internal async Task<IReadOnlyList<ReadOnlyMemory<float>>> EmbedManyAsync(IReadOnlyList<string> texts, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(texts);
+        if (texts.Count == 0)
+            return [];
+
+        var generated = await embedder.GenerateAsync(texts, cancellationToken: ct).ConfigureAwait(false);
+        if (generated.Count != texts.Count)
+            throw new InvalidOperationException("Embedding generator returned a different number of embeddings than texts.");
+
+        var vectors = new ReadOnlyMemory<float>[texts.Count];
+        for (int i = 0; i < texts.Count; i++)
+            vectors[i] = generated[i].Vector;
+        return vectors;
+    }
+
     /// <summary>Exports outcome records as a NivaraFrame.</summary>
     public async Task<NivaraFrame> ExportAsFrameAsync(IEnumerable<OutcomeRecord> records)
     {

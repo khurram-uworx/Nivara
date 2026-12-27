@@ -45,6 +45,7 @@ public sealed record VdmChoiceOption(string Id, string? Description);
 public sealed class VdmChoiceContext
 {
     readonly Func<string, CancellationToken, ValueTask<ReadOnlyMemory<float>>> embedAsync;
+    readonly Func<IReadOnlyList<string>, CancellationToken, ValueTask<IReadOnlyList<ReadOnlyMemory<float>>>>? embedManyAsync;
     readonly List<string> notApplicableReasons = [];
     string? notApplicableReason;
     bool reportedThisObservation;
@@ -57,7 +58,8 @@ public sealed class VdmChoiceContext
         Func<string, CancellationToken, ValueTask<ReadOnlyMemory<float>>> embedAsync,
         int nearestK,
         int minSupport,
-        string goal)
+        string goal,
+        Func<IReadOnlyList<string>, CancellationToken, ValueTask<IReadOnlyList<ReadOnlyMemory<float>>>>? embedManyAsync = null)
     {
         ArgumentNullException.ThrowIfNull(goal);
         StateEmbedding = stateEmbedding;
@@ -65,6 +67,7 @@ public sealed class VdmChoiceContext
         Question = question;
         Options = options;
         this.embedAsync = embedAsync;
+        this.embedManyAsync = embedManyAsync;
         NearestK = nearestK;
         MinSupport = minSupport;
         Goal = goal;
@@ -142,5 +145,37 @@ public sealed class VdmChoiceContext
     {
         ArgumentNullException.ThrowIfNull(text);
         return embedAsync(text, cancellationToken);
+    }
+
+    /// <summary>
+    /// Embeds several texts with one generator call for the misses.
+    /// Duplicate text returns the same vector. Null text throws.
+    /// </summary>
+    /// <param name="texts">Texts to embed, in result order.</param>
+    /// <param name="cancellationToken">A cancellation token for the misses.</param>
+    /// <returns>One vector per input text.</returns>
+    public ValueTask<IReadOnlyList<ReadOnlyMemory<float>>> EmbedTextsAsync(
+        IReadOnlyList<string> texts,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(texts);
+        if (embedManyAsync is not null)
+            return embedManyAsync(texts, cancellationToken);
+
+        return EmbedOneByOneAsync(texts, cancellationToken);
+    }
+
+    async ValueTask<IReadOnlyList<ReadOnlyMemory<float>>> EmbedOneByOneAsync(
+        IReadOnlyList<string> texts,
+        CancellationToken cancellationToken)
+    {
+        var results = new ReadOnlyMemory<float>[texts.Count];
+        for (int i = 0; i < texts.Count; i++)
+        {
+            string text = texts[i] ?? throw new ArgumentNullException(nameof(texts));
+            results[i] = await embedAsync(text, cancellationToken).ConfigureAwait(false);
+        }
+
+        return results;
     }
 }
