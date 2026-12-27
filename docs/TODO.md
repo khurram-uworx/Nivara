@@ -73,4 +73,8 @@ Extend the ranking bullet with `VdmRanking.MaxCandidates` and `CandidateScore`. 
 
 ## G1 notes
 
-Filled in after the grounding pass. The human already asked for these two gaps. Implementation starts only if grounding does not surface a new decision.
+Grounded after the plan commit. No new decision. The human already asked for these two gaps, so implementation proceeds.
+
+- Code-memory: no `CandidateScore` symbol. `MaxCandidates` is the private field on `VdmRanking`. Impact of the span overload is this file and `VdmRankingTests`.
+- Shipped public consts use `const Namespace.Type.Name = value -> int`. `MaxCandidates = 512` matches that shape.
+- `ArgumentNullException.ThrowIfNull` names the argument expression, so the paired overload must null-check `candidates` itself. A private core can take explicit parameter-name strings for the other exceptions without changing the span overload's names.
