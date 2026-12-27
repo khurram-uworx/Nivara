@@ -255,7 +255,11 @@ public sealed class VdmDecisionClient : IDecisionClient
                     ct),
                 nearestK,
                 minSupport,
-                goal);
+                goal,
+                (texts, ct) => requestCache.GetOrEmbedManyAsync(
+                    texts,
+                    (missing, token) => new ValueTask<IReadOnlyList<ReadOnlyMemory<float>>>(store.EmbedManyAsync(missing, token)),
+                    ct));
             var headDecision = await head.DecideAsync(context, cancellationToken).ConfigureAwait(false);
             if (headDecision is not null)
             {

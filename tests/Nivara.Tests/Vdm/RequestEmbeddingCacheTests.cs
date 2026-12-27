@@ -82,6 +82,55 @@ public class RequestEmbeddingCacheTests
     }
 
     [Test]
+    public async Task GetOrEmbedManyAsync_UniqueMisses_EmbedsOnceAndPreservesOrder()
+    {
+        var batches = new List<int>();
+        using var cache = new RequestEmbeddingCache(Profile());
+
+        var vectors = await cache.GetOrEmbedManyAsync(
+            ["refund", "billing", "refund"],
+            (texts, _) =>
+            {
+                batches.Add(texts.Count);
+                var result = new ReadOnlyMemory<float>[texts.Count];
+                for (int i = 0; i < texts.Count; i++)
+                    result[i] = Vector(texts[i].Length);
+                return new ValueTask<IReadOnlyList<ReadOnlyMemory<float>>>(result);
+            });
+
+        Assert.That(batches, Is.EqualTo(new[] { 2 }));
+        Assert.That(vectors[0].Span[0], Is.EqualTo(6f));
+        Assert.That(vectors[1].Span[0], Is.EqualTo(7f));
+        Assert.That(vectors[2].Span[0], Is.EqualTo(6f));
+
+        await cache.GetOrEmbedManyAsync(
+            ["refund"],
+            (_, _) => throw new InvalidOperationException("cached text should not be embedded"));
+    }
+
+    [Test]
+    public async Task GetOrEmbedManyAsync_FailedBatch_IsNotStored()
+    {
+        var failed = true;
+        using var cache = new RequestEmbeddingCache(Profile());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => cache.GetOrEmbedManyAsync(
+            ["refund"],
+            (_, _) =>
+            {
+                if (failed)
+                    throw new InvalidOperationException("batch failed");
+                return new ValueTask<IReadOnlyList<ReadOnlyMemory<float>>>([Vector(3)]);
+            }).AsTask());
+
+        failed = false;
+        var stored = await cache.GetOrEmbedManyAsync(
+            ["refund"],
+            (_, _) => new ValueTask<IReadOnlyList<ReadOnlyMemory<float>>>([Vector(3)]));
+        Assert.That(stored[0].Span[0], Is.EqualTo(3f));
+    }
+
+    [Test]
     public async Task GetOrEmbedAsync_SecondCache_Misses()
     {
         var embedder = new CountingEmbedder(text => Vector(1));

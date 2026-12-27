@@ -1139,6 +1139,21 @@ public class VdmDecisionClientTests
     }
 
     [Test]
+    public async Task GetDecisionAsync_CosineHead_EmbedsOptionAndQuestionTextInOneBatch()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = await CreateCountingStoreAsync(embedder);
+        var head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 384);
+        using var client = new VdmDecisionClient(store, head);
+
+        await client.GetDecisionAsync(SharedOptionRequest());
+
+        Assert.That(embedder.Invocations, Is.EqualTo(3));
+        Assert.That(embedder.BatchSizes, Is.EqualTo(new[] { 1, 3, 2 }));
+        Assert.That(embedder.Count(SharedOptionText), Is.EqualTo(1));
+    }
+
+    [Test]
     public void ReportNotApplicable_Whitespace_Throws()
     {
         var context = new VdmChoiceContext(
@@ -1231,6 +1246,10 @@ public class VdmDecisionClientTests
 
         public string? CancelOn { get; set; }
 
+        public int Invocations { get; private set; }
+
+        public List<int> BatchSizes { get; } = [];
+
         public int Count(string text) => texts.Count(t => string.Equals(t, text, StringComparison.Ordinal));
 
         public CancellationToken LastToken(string text)
@@ -1250,6 +1269,8 @@ public class VdmDecisionClientTests
             CancellationToken cancellationToken = default)
         {
             var list = values.ToList();
+            Invocations++;
+            BatchSizes.Add(list.Count);
             foreach (var value in list)
             {
                 texts.Add(value);

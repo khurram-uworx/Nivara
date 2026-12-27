@@ -83,7 +83,7 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmIdentifiedChoiceHead
             return null;
 
         var optionLabels = new string[context.Options.Count];
-        var optionEmbeddings = new ReadOnlyMemory<float>[context.Options.Count];
+        var texts = new string[context.Options.Count + 1];
         for (int i = 0; i < context.Options.Count; i++)
         {
             var option = context.Options[i];
@@ -91,11 +91,15 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmIdentifiedChoiceHead
                 return null;
 
             optionLabels[i] = option.Id;
-            string optionText = string.IsNullOrWhiteSpace(option.Description) ? option.Id : option.Description!;
-            optionEmbeddings[i] = await context.EmbedTextAsync(optionText, cancellationToken).ConfigureAwait(false);
+            texts[i] = string.IsNullOrWhiteSpace(option.Description) ? option.Id : option.Description!;
         }
 
-        ReadOnlyMemory<float> questionEmbedding = await context.EmbedTextAsync(questionText, cancellationToken).ConfigureAwait(false);
+        texts[^1] = questionText;
+        IReadOnlyList<ReadOnlyMemory<float>> vectors = await context.EmbedTextsAsync(texts, cancellationToken).ConfigureAwait(false);
+        var optionEmbeddings = new ReadOnlyMemory<float>[context.Options.Count];
+        for (int i = 0; i < optionEmbeddings.Length; i++)
+            optionEmbeddings[i] = vectors[i];
+        ReadOnlyMemory<float> questionEmbedding = vectors[^1];
         VdmChoicePolicy.ValidateFinite(context.StateEmbedding.Span, nameof(context));
         return Score(context.StateEmbedding, questionEmbedding, optionEmbeddings, optionLabels);
     }

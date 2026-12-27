@@ -68,6 +68,93 @@ public sealed class RequestEmbeddingCache : IDisposable
         return JoinOrStartAsync(key, text, embed, cancellationToken);
     }
 
+    /// <summary>
+    /// Returns embeddings for <paramref name="texts"/> in input order.
+    /// Unique misses are embedded in one call. Hits and texts already in flight are not included.
+    /// </summary>
+    /// <param name="texts">Texts to look up. Compared ordinally and not trimmed. A null list or item throws.</param>
+    /// <param name="embed">Called with the unique misses. A throw, cancellation, or short result is not stored.</param>
+    /// <param name="cancellationToken">
+    /// Cancels this caller. The token passed to <paramref name="embed"/> is cancelled when every waiter
+    /// on each missed text has cancelled.
+    /// </param>
+    /// <returns>One vector per input text, including duplicates.</returns>
+    public async ValueTask<IReadOnlyList<ReadOnlyMemory<float>>> GetOrEmbedManyAsync(
+        IReadOnlyList<string> texts,
+        Func<IReadOnlyList<string>, CancellationToken, ValueTask<IReadOnlyList<ReadOnlyMemory<float>>>> embed,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(texts);
+        ArgumentNullException.ThrowIfNull(embed);
+        ObjectDisposedException.ThrowIf(disposed, this);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (texts.Count == 0)
+            return [];
+
+        var results = new ReadOnlyMemory<float>[texts.Count];
+        var owned = new List<Pending>(texts.Count);
+        var joined = new List<Pending>(texts.Count);
+        for (int i = 0; i < texts.Count; i++)
+        {
+            string text = texts[i] ?? throw new ArgumentNullException(nameof(texts));
+            var key = new Key(profile.Tag, text);
+            if (store.TryGetValue(key, out ReadOnlyMemory<float> hit))
+            {
+                results[i] = hit;
+                continue;
+            }
+
+            int prior = IndexOfText(owned, text);
+            if (prior >= 0)
+            {
+                owned[prior].Flight.Attach();
+                joined.Add(new Pending(i, key, owned[prior].Flight, text));
+                continue;
+            }
+
+            var candidate = new Flight();
+            var flight = flights.GetOrAdd(key, candidate);
+            bool owner = ReferenceEquals(flight, candidate);
+            if (!owner)
+                candidate.Dispose();
+            flight.Attach();
+            var pending = new Pending(i, key, flight, text);
+            if (owner)
+                owned.Add(pending);
+            else
+                joined.Add(pending);
+        }
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            AbandonMany(owned);
+            AbandonMany(joined);
+            throw new OperationCanceledException(cancellationToken);
+        }
+
+        using var registration = cancellationToken.Register(() =>
+        {
+            AbandonMany(owned);
+            AbandonMany(joined);
+        });
+        if (owned.Count > 0)
+            _ = RunBatchAsync(owned, embed);
+
+        try
+        {
+            foreach (var pending in owned)
+                results[pending.Index] = await pending.Flight.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var pending in joined)
+                results[pending.Index] = await pending.Flight.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(cancellationToken);
+        }
+
+        return results;
+    }
+
     /// <summary>Stores an embedding the caller already paid for.</summary>
     /// <param name="text">Text to associate with <paramref name="vector"/>. Compared ordinally and not trimmed. Null throws.</param>
     /// <param name="vector">Vector to return on a later lookup of <paramref name="text"/>. Not copied.</param>
@@ -149,6 +236,67 @@ public sealed class RequestEmbeddingCache : IDisposable
         }
     }
 
+    async Task RunBatchAsync(
+        List<Pending> owned,
+        Func<IReadOnlyList<string>, CancellationToken, ValueTask<IReadOnlyList<ReadOnlyMemory<float>>>> embed)
+    {
+        await Task.Yield();
+        using var batchCts = new CancellationTokenSource();
+        int remaining = owned.Count;
+        foreach (var pending in owned)
+        {
+            pending.Flight.WhenLastWaiter(() =>
+            {
+                if (Interlocked.Decrement(ref remaining) == 0)
+                    batchCts.Cancel();
+            });
+        }
+
+        try
+        {
+            var misses = new string[owned.Count];
+            for (int i = 0; i < owned.Count; i++)
+                misses[i] = owned[i].Text;
+            IReadOnlyList<ReadOnlyMemory<float>> vectors = await embed(misses, batchCts.Token).ConfigureAwait(false);
+            if (vectors is null || vectors.Count != owned.Count)
+                throw new InvalidOperationException("Embedding batch returned a different number of vectors than texts.");
+
+            ObjectDisposedException.ThrowIf(disposed, this);
+            for (int i = 0; i < owned.Count; i++)
+            {
+                store.Set(owned[i].Key, vectors[i]);
+                owned[i].Flight.Succeed(vectors[i]);
+            }
+        }
+        catch (Exception ex)
+        {
+            foreach (var pending in owned)
+                pending.Flight.Fail(ex);
+        }
+        finally
+        {
+            foreach (var pending in owned)
+                flights.TryRemove(new KeyValuePair<Key, Flight>(pending.Key, pending.Flight));
+        }
+    }
+
+    static int IndexOfText(List<Pending> pending, string text)
+    {
+        for (int i = 0; i < pending.Count; i++)
+        {
+            if (string.Equals(pending[i].Text, text, StringComparison.Ordinal))
+                return i;
+        }
+
+        return -1;
+    }
+
+    void AbandonMany(List<Pending> pending)
+    {
+        foreach (var item in pending)
+            Abandon(item.Key, item.Flight);
+    }
+
     void Abandon(Key key, Flight flight)
     {
         if (!flight.Detach())
@@ -162,7 +310,9 @@ public sealed class RequestEmbeddingCache : IDisposable
     {
         readonly TaskCompletionSource<ReadOnlyMemory<float>> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
         readonly CancellationTokenSource embedCts = new();
+        Action? lastWaiter;
         int waiters;
+        int lastWaiterSignaled;
 
         public Task<ReadOnlyMemory<float>> Task => completion.Task;
 
@@ -170,7 +320,27 @@ public sealed class RequestEmbeddingCache : IDisposable
 
         public void Attach() => Interlocked.Increment(ref waiters);
 
-        public bool Detach() => Interlocked.Decrement(ref waiters) == 0;
+        public void WhenLastWaiter(Action callback)
+        {
+            lastWaiter = callback;
+            if (Volatile.Read(ref waiters) == 0)
+                SignalLastWaiter();
+        }
+
+        public bool Detach()
+        {
+            if (Interlocked.Decrement(ref waiters) != 0)
+                return false;
+
+            SignalLastWaiter();
+            return true;
+        }
+
+        void SignalLastWaiter()
+        {
+            if (Interlocked.Exchange(ref lastWaiterSignaled, 1) == 0)
+                lastWaiter?.Invoke();
+        }
 
         public void CancelEmbed()
         {
@@ -188,6 +358,17 @@ public sealed class RequestEmbeddingCache : IDisposable
         public void Fail(Exception exception) => completion.TrySetException(exception);
 
         public void Dispose() => embedCts.Dispose();
+    }
+
+    readonly struct Pending(int index, Key key, Flight flight, string text)
+    {
+        public int Index { get; } = index;
+
+        public Key Key { get; } = key;
+
+        public Flight Flight { get; } = flight;
+
+        public string Text { get; } = text;
     }
 
     internal readonly struct Key : IEquatable<Key>

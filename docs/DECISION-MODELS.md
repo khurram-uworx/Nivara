@@ -97,7 +97,7 @@ var response = await client.GetDecisionAsync(new DecisionRequest([
 ]) { State = JsonSerializer.SerializeToElement("refund duplicate charge") });
 ```
 
-`RequestEmbeddingCache` memoizes text embeddings for one profile and one piece of work. Build it, use it, and dispose it when that work ends. `UseMemory` owns an in-memory cache with no expiration and no size limit. `UseDictionary` owns a dictionary with that same lifetime, and each `Build` creates a new one. `Use` accepts an `IEmbeddingCacheStore` when another store should keep the vectors; the cache does not dispose a store you pass in. The last `Use*` wins. `VdmDecisionClient.GetDecisionAsync` creates one cache per call that has a choice head, seeds the state vector it already embedded, and disposes the cache when that call returns. A nearest-outcome call with no head does not allocate a cache. A later call constructs a new cache and embeds again.
+`RequestEmbeddingCache` memoizes text embeddings for one profile and one piece of work. Build it, use it, and dispose it when that work ends. `UseMemory` owns an in-memory cache with no expiration and no size limit. `UseDictionary` owns a dictionary with that same lifetime, and each `Build` creates a new one. `Use` accepts an `IEmbeddingCacheStore` when another store should keep the vectors; the cache does not dispose a store you pass in. The last `Use*` wins. `VdmDecisionClient.GetDecisionAsync` creates one cache per call that has a choice head, seeds the state vector it already embedded, and disposes the cache when that call returns. A nearest-outcome call with no head does not allocate a cache. A later call constructs a new cache and embeds again. `GetOrEmbedManyAsync` embeds the unique misses in one call. `VdmChoiceContext.EmbedTextsAsync` is the same hook for a choice head, and the cosine heads use it for the option texts and the question.
 
 <!-- Illustrative only (not gate-compiled; DECISION-MODELS.md is ungated) -->
 ```csharp
@@ -109,8 +109,12 @@ using var cache = new RequestEmbeddingCacheBuilder(profile).UseMemory().Build();
 ValueTask<ReadOnlyMemory<float>> EmbedAsync(string text, CancellationToken cancellationToken) =>
     new(new float[] { text.Length });
 
+ValueTask<IReadOnlyList<ReadOnlyMemory<float>>> EmbedManyAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken) =>
+    new(texts.Select(text => new ReadOnlyMemory<float>([text.Length])).ToArray());
+
 var first = await cache.GetOrEmbedAsync("duplicate charge", EmbedAsync);
 var second = await cache.GetOrEmbedAsync("duplicate charge", EmbedAsync);
+var many = await cache.GetOrEmbedManyAsync(["duplicate charge", "refund"], EmbedManyAsync);
 cache.Set("refund", new ReadOnlyMemory<float>([1f, 0f]));
 var seeded = await cache.GetOrEmbedAsync("refund", EmbedAsync);
 ```

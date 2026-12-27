@@ -32,6 +32,8 @@ Nivara.AI.RequestEmbeddingCache
 Nivara.AI.RequestEmbeddingCache.RequestEmbeddingCache(Nivara.AI.EmbeddingProfile! profile) -> void
 Nivara.AI.RequestEmbeddingCache.Dispose() -> void
 Nivara.AI.RequestEmbeddingCache.GetOrEmbedAsync(string! text, System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<System.ReadOnlyMemory<float>>>! embed, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.ReadOnlyMemory<float>>
+Nivara.AI.RequestEmbeddingCache.GetOrEmbedManyAsync(System.Collections.Generic.IReadOnlyList<string!>! texts, System.Func<System.Collections.Generic.IReadOnlyList<string!>!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>!>>! embed, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>!>
+Nivara.AI.VdmChoiceContext.EmbedTextsAsync(System.Collections.Generic.IReadOnlyList<string!>! texts, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>!>
 Nivara.AI.RequestEmbeddingCache.Set(string! text, System.ReadOnlyMemory<float> vector) -> void
 Nivara.AI.RequestEmbeddingCacheBuilder
 Nivara.AI.RequestEmbeddingCacheBuilder.RequestEmbeddingCacheBuilder(Nivara.AI.EmbeddingProfile! profile) -> void
