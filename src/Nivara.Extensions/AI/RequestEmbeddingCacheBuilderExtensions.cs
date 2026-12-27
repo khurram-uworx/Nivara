@@ -24,6 +24,11 @@ public static class RequestEmbeddingCacheBuilderExtensions
         ArgumentNullException.ThrowIfNull(builder);
         var options = new MemoryCacheOptions();
         configure?.Invoke(options);
-        return builder.UseOwned(new MemoryEmbeddingCacheStore(options));
+        if (options.SizeLimit is not null)
+            throw new ArgumentException(
+                "SizeLimit is not used. Disposal is the lifetime, and a size limit requires every entry to set a size.",
+                nameof(configure));
+
+        return builder.UseMemory(options);
     }
 }

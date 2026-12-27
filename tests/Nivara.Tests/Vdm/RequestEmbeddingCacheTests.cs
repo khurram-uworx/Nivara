@@ -208,6 +208,23 @@ public class RequestEmbeddingCacheTests
     }
 
     [Test]
+    public async Task Builder_UseMemory_SecondBuildOwnsASeparateCache()
+    {
+        var embedder = new CountingEmbedder(text => Vector(1));
+        var builder = new RequestEmbeddingCacheBuilder(Profile()).UseMemory();
+        using var first = builder.Build();
+        using var second = builder.Build();
+
+        await first.GetOrEmbedAsync("refund", embedder.Embed, CancellationToken.None);
+        await second.GetOrEmbedAsync("refund", embedder.Embed, CancellationToken.None);
+        first.Dispose();
+        var afterDispose = await second.GetOrEmbedAsync("refund", embedder.Embed, CancellationToken.None);
+
+        Assert.That(embedder.Calls, Is.EqualTo(2));
+        Assert.That(afterDispose.Span[0], Is.EqualTo(1f));
+    }
+
+    [Test]
     public void Builder_BuildWithoutUse_Throws()
     {
         var builder = new RequestEmbeddingCacheBuilder(Profile());

@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Caching.Memory;
+
 namespace Nivara.AI;
 
 /// <summary>
@@ -9,7 +11,7 @@ public sealed class RequestEmbeddingCacheBuilder
 {
     readonly EmbeddingProfile profile;
     IEmbeddingCacheStore? store;
-    bool ownsStore;
+    MemoryCacheOptions? memoryOptions;
 
     /// <summary>Creates a builder for one embedding profile.</summary>
     /// <param name="profile">Profile whose tag is part of every key.</param>
@@ -28,7 +30,7 @@ public sealed class RequestEmbeddingCacheBuilder
     {
         ArgumentNullException.ThrowIfNull(store);
         this.store = store;
-        ownsStore = false;
+        memoryOptions = null;
         return this;
     }
 
@@ -37,20 +39,20 @@ public sealed class RequestEmbeddingCacheBuilder
     /// <exception cref="InvalidOperationException">Neither <see cref="Use"/> nor <see cref="RequestEmbeddingCacheBuilderExtensions.UseMemory"/> was called.</exception>
     public RequestEmbeddingCache Build()
     {
-        if (store is null)
-            throw new InvalidOperationException("Call UseMemory or Use before Build.");
+        if (memoryOptions is not null)
+            return new RequestEmbeddingCache(profile, new MemoryEmbeddingCacheStore(memoryOptions), ownsStore: true);
 
-        return new RequestEmbeddingCache(profile, store, ownsStore);
+        if (store is not null)
+            return new RequestEmbeddingCache(profile, store, ownsStore: false);
+
+        throw new InvalidOperationException("Call UseMemory or Use before Build.");
     }
 
-    internal RequestEmbeddingCacheBuilder UseOwned(IEmbeddingCacheStore store)
+    internal RequestEmbeddingCacheBuilder UseMemory(MemoryCacheOptions options)
     {
-        ArgumentNullException.ThrowIfNull(store);
-        if (store is not IDisposable)
-            throw new ArgumentException("An owned store must be disposable.", nameof(store));
-
-        this.store = store;
-        ownsStore = true;
+        ArgumentNullException.ThrowIfNull(options);
+        memoryOptions = options;
+        store = null;
         return this;
     }
 }
