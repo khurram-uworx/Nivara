@@ -223,6 +223,8 @@ public sealed class RequestEmbeddingCache : IDisposable
         {
             ReadOnlyMemory<float> vector = await embed(text, flight.EmbedToken).ConfigureAwait(false);
             ObjectDisposedException.ThrowIf(disposed, this);
+            if (flight.EmbedToken.IsCancellationRequested)
+                throw new OperationCanceledException(flight.EmbedToken);
             store.Set(key, vector);
             flight.Succeed(vector);
         }
@@ -262,6 +264,8 @@ public sealed class RequestEmbeddingCache : IDisposable
                 throw new InvalidOperationException("Embedding batch returned a different number of vectors than texts.");
 
             ObjectDisposedException.ThrowIf(disposed, this);
+            if (batchCts.IsCancellationRequested)
+                throw new OperationCanceledException(batchCts.Token);
             for (int i = 0; i < owned.Count; i++)
             {
                 store.Set(owned[i].Key, vectors[i]);

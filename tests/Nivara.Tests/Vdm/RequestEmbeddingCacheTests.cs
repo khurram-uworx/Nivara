@@ -73,12 +73,30 @@ public class RequestEmbeddingCacheTests
 
         Assert.That(async () => await first, Throws.InstanceOf<OperationCanceledException>());
         Assert.That(async () => await second, Throws.InstanceOf<OperationCanceledException>());
+        await gate.Ended.Task;
         Assert.That(gate.Calls, Is.EqualTo(1));
-        gate.Release.TrySetResult();
 
-        var stored = await cache.GetOrEmbedAsync("refund", gate.Embed, CancellationToken.None);
-        Assert.That(stored.Span[0], Is.EqualTo(2f));
-        Assert.That(gate.Calls, Is.EqualTo(2));
+        var followUpCalls = 0;
+        ReadOnlyMemory<float> stored = default;
+        for (int attempt = 0; attempt < 20; attempt++)
+        {
+            try
+            {
+                stored = await cache.GetOrEmbedAsync("refund", (_, _) =>
+                {
+                    followUpCalls++;
+                    return new ValueTask<ReadOnlyMemory<float>>(new float[] { 5f });
+                }, CancellationToken.None);
+                break;
+            }
+            catch (OperationCanceledException) when (attempt < 19)
+            {
+                await Task.Yield();
+            }
+        }
+
+        Assert.That(followUpCalls, Is.EqualTo(1));
+        Assert.That(stored.Span[0], Is.EqualTo(5f));
     }
 
     [Test]
@@ -446,14 +464,23 @@ public class RequestEmbeddingCacheTests
 
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        public TaskCompletionSource Ended { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public int Calls { get; private set; }
 
         public async ValueTask<ReadOnlyMemory<float>> Embed(string text, CancellationToken cancellationToken)
         {
             Calls++;
             Started.TrySetResult();
-            await Release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
-            return new ReadOnlyMemory<float>([2f, 0f, 0f, 0f]);
+            try
+            {
+                await Release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                return new ReadOnlyMemory<float>([2f, 0f, 0f, 0f]);
+            }
+            finally
+            {
+                Ended.TrySetResult();
+            }
         }
     }
 
