@@ -152,7 +152,11 @@ The drill-down list. File them only after the human confirms, per the closing in
 
 ## Grounding
 
-Filled in after the plan commit, before implementation.
+Recorded after the plan commit, before the banner change.
+
+- Code: `CompareAnalyses` is a local function in `samples/NivaraIncident/Program.cs` (not an indexed symbol). Read at the OpenBLAS and CLBlast passes. No test asserts that console text. `TrainDeviceBatch` calls `ClBlastLinearStep.AdamStep`; the class remark on `Backward` still describes a host optimizer. That file stays untouched.
+- Docs: [Stopwatch class](https://learn.microsoft.com/dotnet/api/system.diagnostics.stopwatch?view=net-11.0). Elapsed time is read after `Stop`. `ElapsedMilliseconds` rounds down to a whole millisecond; the sample already prints `Elapsed.TotalMilliseconds` and `Elapsed.TotalSeconds`. This change does not alter that read.
+- No new decision. The cleared plan stands.
 
 ## Assumptions register
 
