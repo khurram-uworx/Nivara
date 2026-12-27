@@ -240,11 +240,8 @@ public sealed class SilkVdmLinearChoiceHead : IVdmIdentifiedChoiceHead, IDisposa
         cancellationToken.ThrowIfCancellationRequested();
         ThrowIfDisposed();
 
-        if (!context.Options.All(option => Options.Contains(option.Id, StringComparer.Ordinal)))
-        {
-            context.ReportNotApplicable(VdmDecisionMetadata.FallbackReasonOptionsMismatch);
+        if (VdmHeadApplicability.ReportLinearMismatch(context, Options))
             return ValueTask.FromResult<VdmChoiceDecision?>(null);
-        }
 
         VdmChoicePolicy.ValidateFinite(context.StateEmbedding.Span, nameof(context));
         return ValueTask.FromResult<VdmChoiceDecision?>(Predict(context.StateEmbedding));

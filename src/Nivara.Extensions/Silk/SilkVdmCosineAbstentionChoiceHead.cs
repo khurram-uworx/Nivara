@@ -85,14 +85,7 @@ public sealed class SilkVdmCosineAbstentionChoiceHead : IVdmIdentifiedChoiceHead
         ArgumentNullException.ThrowIfNull(context);
         cancellationToken.ThrowIfCancellationRequested();
 
-        string? questionText = VdmDecisionMapping.ContentsToText(context.Question.Instructions);
-        if (string.IsNullOrWhiteSpace(questionText))
-        {
-            context.ReportNotApplicable(VdmDecisionMetadata.FallbackReasonMissingQuestion);
-            return null;
-        }
-
-        if (context.Options.Count == 0)
+        if (!VdmHeadApplicability.TryGetCosineQuestion(context, out string questionText))
             return null;
 
         var optionLabels = new string[context.Options.Count];
@@ -100,11 +93,8 @@ public sealed class SilkVdmCosineAbstentionChoiceHead : IVdmIdentifiedChoiceHead
         for (int i = 0; i < context.Options.Count; i++)
         {
             var option = context.Options[i];
-            if (VdmChoicePolicy.IsNone(option.Id))
-            {
-                context.ReportNotApplicable(VdmDecisionMetadata.FallbackReasonNoneLabel);
+            if (VdmHeadApplicability.ReportCosineNoneLabel(context, option.Id))
                 return null;
-            }
 
             optionLabels[i] = option.Id;
             string optionText = string.IsNullOrWhiteSpace(option.Description) ? option.Id : option.Description!;

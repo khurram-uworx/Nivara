@@ -1,3 +1,4 @@
+using Microsoft.Extensions.AI;
 using Nivara.AI;
 using Nivara.Silk;
 using NUnit.Framework;
@@ -44,6 +45,52 @@ public sealed class SilkVdmCosineAbstentionChoiceHeadTests
         var option = Unit(4, 1);
         var ex = Assert.Throws<ArgumentException>(() => silk.Score(zero, option, [option], ["account"]));
         Assert.That(ex!.Message, Does.Contain("norm"));
+    }
+
+    [Test]
+    [Category("Gpu")]
+    public async Task DecideAsync_BlankQuestion_ReportsMissingQuestion()
+    {
+        using var runtime = CreateRuntimeOrIgnore();
+        var silk = new SilkVdmCosineAbstentionChoiceHead(runtime, 4);
+        var context = ChoiceContext(["account", "billing"], instructions: null);
+
+        var decision = await silk.DecideAsync(context);
+
+        Assert.That(decision, Is.Null);
+        Assert.That(context.NotApplicableReason, Is.EqualTo(VdmDecisionMetadata.FallbackReasonMissingQuestion));
+    }
+
+    [Test]
+    [Category("Gpu")]
+    public async Task DecideAsync_NoneLabel_ReportsNoneLabel()
+    {
+        using var runtime = CreateRuntimeOrIgnore();
+        var silk = new SilkVdmCosineAbstentionChoiceHead(runtime, 4);
+        var context = ChoiceContext(["none", "billing"], instructions: "Route the issue");
+
+        var decision = await silk.DecideAsync(context);
+
+        Assert.That(decision, Is.Null);
+        Assert.That(context.NotApplicableReason, Is.EqualTo(VdmDecisionMetadata.FallbackReasonNoneLabel));
+    }
+
+    static VdmChoiceContext ChoiceContext(string[] ids, string? instructions)
+    {
+        var candidates = ids.Select(id => new DecisionCandidate(id, id)).ToArray();
+        var options = ids.Select(id => new VdmChoiceOption(id, id)).ToArray();
+        var question = instructions is null
+            ? new ChoiceDecisionQuestion("team", candidates)
+            : new ChoiceDecisionQuestion("team", candidates, instructions);
+        return new VdmChoiceContext(
+            new float[4],
+            "state",
+            question,
+            options,
+            (_, _) => ValueTask.FromResult<ReadOnlyMemory<float>>(new float[4]),
+            nearestK: 1,
+            minSupport: 1,
+            goal: "maximize");
     }
 
     static SilkRuntime CreateRuntimeOrIgnore()
