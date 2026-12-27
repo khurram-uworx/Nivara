@@ -55,6 +55,21 @@ Nivara.AI.VdmChoiceDecision.AbstentionThreshold.init -> void
 Nivara.AI.VdmChoiceDecision.Deconstruct(out string! Choice, out double Confidence, out System.Collections.Generic.IReadOnlyDictionary<string!, double>! Probabilities, out double NoneProbability, out bool Abstained, out bool Calibrated, out double? AbstentionThreshold) -> void
 Nivara.AI.VdmChoiceDecision.VdmChoiceDecision(string! Choice, double Confidence, System.Collections.Generic.IReadOnlyDictionary<string!, double>! Probabilities, double NoneProbability, bool Abstained, bool Calibrated, double? AbstentionThreshold) -> void
 Nivara.AI.VdmDecisionClient.HeadId.get -> string?
+Nivara.AI.VdmDecisionClient.DecideNearestOutcomeBatchAsync(System.Collections.Generic.IReadOnlyList<string!>! stateTexts, Microsoft.Extensions.AI.DecisionQuestion! question, Nivara.AI.VdmDecisionOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmBatchedNearestOutcome!>!>!
+Nivara.AI.VdmBatchedNearestOutcome
+Nivara.AI.VdmBatchedNearestOutcome.<Clone>$() -> Nivara.AI.VdmBatchedNearestOutcome!
+Nivara.AI.VdmBatchedNearestOutcome.Answer.get -> Microsoft.Extensions.AI.DecisionAnswer!
+Nivara.AI.VdmBatchedNearestOutcome.Answer.init -> void
+Nivara.AI.VdmBatchedNearestOutcome.Decision.get -> Nivara.AI.NearestOutcomeDecision!
+Nivara.AI.VdmBatchedNearestOutcome.Decision.init -> void
+Nivara.AI.VdmBatchedNearestOutcome.Deconstruct(out Microsoft.Extensions.AI.DecisionAnswer! Answer, out Nivara.AI.NearestOutcomeDecision! Decision) -> void
+Nivara.AI.VdmBatchedNearestOutcome.Equals(Nivara.AI.VdmBatchedNearestOutcome? other) -> bool
+Nivara.AI.VdmBatchedNearestOutcome.VdmBatchedNearestOutcome(Microsoft.Extensions.AI.DecisionAnswer! Answer, Nivara.AI.NearestOutcomeDecision! Decision) -> void
+override Nivara.AI.VdmBatchedNearestOutcome.Equals(object? obj) -> bool
+override Nivara.AI.VdmBatchedNearestOutcome.GetHashCode() -> int
+override Nivara.AI.VdmBatchedNearestOutcome.ToString() -> string!
+static Nivara.AI.VdmBatchedNearestOutcome.operator !=(Nivara.AI.VdmBatchedNearestOutcome? left, Nivara.AI.VdmBatchedNearestOutcome? right) -> bool
+static Nivara.AI.VdmBatchedNearestOutcome.operator ==(Nivara.AI.VdmBatchedNearestOutcome? left, Nivara.AI.VdmBatchedNearestOutcome? right) -> bool
 Nivara.AI.VdmDecisionClient.HeadId.init -> void
 Nivara.AI.VdmDecisionMetadata.AbstentionReason.get -> string?
 Nivara.AI.VdmDecisionMetadata.FallbackReason.get -> string?

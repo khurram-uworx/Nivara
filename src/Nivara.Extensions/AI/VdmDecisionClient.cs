@@ -241,13 +241,7 @@ public sealed class VdmDecisionClient : IDecisionClient
             new VdmChoiceOption("false", VdmDecisionMapping.ContentsToText(question.FalseDescription)),
         };
         var decision = await DecideDistributionAsync(question, stateText, optionIds, options, embedding, cache, nearestK, minSupport, goal, policy, cancellationToken).ConfigureAwait(false);
-        if (decision.Probabilities is null)
-            return Refused(question, decision.Metadata, decision.Action);
-
-        double trueProbability = decision.Probabilities.TryGetValue("true", out var p) ? p : 0d;
-        var answer = new BinaryDecisionAnswer(question.Id, trueProbability);
-        Attach(answer, decision.Metadata, decision.Action);
-        return answer;
+        return Materialize(question, decision);
     }
 
     async Task<DecisionAnswer> AnswerChoiceAsync(ChoiceDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache? cache, int nearestK, int minSupport, string goal, ResolvedNearestPolicy policy, CancellationToken cancellationToken)
@@ -255,27 +249,7 @@ public sealed class VdmDecisionClient : IDecisionClient
         var optionIds = question.Candidates.Select(c => c.Id).ToArray();
         var options = question.Candidates.Select(c => new VdmChoiceOption(c.Id, VdmDecisionMapping.ContentsToText(c.Description))).ToArray();
         var decision = await DecideDistributionAsync(question, stateText, optionIds, options, embedding, cache, nearestK, minSupport, goal, policy, cancellationToken).ConfigureAwait(false);
-        if (decision.Probabilities is null)
-            return Refused(question, decision.Metadata, decision.Action);
-
-        var probabilities = new List<DecisionProbability>(optionIds.Length);
-        string selected = optionIds[0];
-        double best = double.NegativeInfinity;
-        for (int i = 0; i < optionIds.Length; i++)
-        {
-            string id = optionIds[i];
-            double value = decision.Probabilities.TryGetValue(id, out var p) ? p : 0d;
-            probabilities.Add(new DecisionProbability(id, value));
-            if (value > best)
-            {
-                best = value;
-                selected = id;
-            }
-        }
-
-        var answer = new ChoiceDecisionAnswer(question.Id, selected, probabilities);
-        Attach(answer, decision.Metadata with { Confidence = best }, decision.Action);
-        return answer;
+        return Materialize(question, decision);
     }
 
     async Task<DecisionAnswer> AnswerScoreAsync(ScoreDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache? cache, int nearestK, int minSupport, string goal, ResolvedNearestPolicy policy, CancellationToken cancellationToken)
@@ -283,26 +257,7 @@ public sealed class VdmDecisionClient : IDecisionClient
         var levelIds = question.Levels.Select(l => l.Id).ToArray();
         var options = question.Levels.Select(l => new VdmChoiceOption(l.Id, VdmDecisionMapping.ContentsToText(l.Description))).ToArray();
         var decision = await DecideDistributionAsync(question, stateText, levelIds, options, embedding, cache, nearestK, minSupport, goal, policy, cancellationToken).ConfigureAwait(false);
-        if (decision.Probabilities is null)
-            return Refused(question, decision.Metadata, decision.Action);
-
-        var probabilities = new List<DecisionProbability>(levelIds.Length);
-        double best = double.NegativeInfinity;
-        for (int i = 0; i < levelIds.Length; i++)
-        {
-            string id = levelIds[i];
-            double value = decision.Probabilities.TryGetValue(id, out var p) ? p : 0d;
-            probabilities.Add(new DecisionProbability(id, value));
-            if (value > best)
-                best = value;
-        }
-
-        var provisional = new ScoreDecisionAnswer(question.Id, score: null, probabilities);
-        double? expected = provisional.GetExpectedScore(question);
-        // Recreate with the computed score so the answer carries the provider-reported score.
-        var answer = new ScoreDecisionAnswer(question.Id, expected, probabilities);
-        Attach(answer, decision.Metadata with { Confidence = best < 0 ? 0d : best }, decision.Action);
-        return answer;
+        return Materialize(question, decision);
     }
 
     async Task<DistributionResult> DecideDistributionAsync(
@@ -408,11 +363,76 @@ public sealed class VdmDecisionClient : IDecisionClient
                 ? await store.DecideNearestOutcomeAsync(embedding, optionIds, k: nearestK, minSupport: minSupport, goal: goal, ct: cancellationToken).ConfigureAwait(false)
                 : await store.DecideNearestOutcomeAsync(embedding, optionIds, nearestK, minSupport, goal, policy.Options, cancellationToken).ConfigureAwait(false);
         }
+        return MapNearestResult(
+            nearest,
+            optionIds,
+            goal,
+            policy,
+            head is null ? null : ResolveHeadId(context),
+            head is null ? null : ResolveFallbackReason(context),
+            head is null ? null : CopyFallbackReasons(context));
+    }
+
+    /// <summary>
+    /// Decides one nearest-outcome question for each state text, in input order.
+    /// This is not an <see cref="IDecisionClient"/> method: it does not run a configured head, and it does not
+    /// accept a heterogeneous <see cref="DecisionRequest"/>. <paramref name="question"/> is applied to every state.
+    /// <paramref name="options"/> supplies the same knobs and epsilon-greedy policy as <see cref="GetDecisionAsync"/>,
+    /// including one shared <see cref="System.Random"/> advanced in input order. The store accepts 1 to 128 states.
+    /// Log with <see cref="OutcomeDecisionLog.FromDecision(string, NearestOutcomeDecision)"/>. Action metadata is
+    /// attached only when the caller opted in, and it is not the MEAI selected value.
+    /// </summary>
+    public async Task<IReadOnlyList<VdmBatchedNearestOutcome>> DecideNearestOutcomeBatchAsync(
+        IReadOnlyList<string> stateTexts,
+        DecisionQuestion question,
+        VdmDecisionOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stateTexts);
+        ArgumentNullException.ThrowIfNull(question);
+        var optionIds = OptionIds(question);
+        var (nearestK, minSupport, goal) = ResolveNearestOutcomeOptions(options);
+        var policy = ResolveNearestPolicy(options);
+        var decisions = await store.DecideNearestOutcomeBatchAsync(
+            stateTexts,
+            optionIds,
+            nearestK,
+            minSupport,
+            goal,
+            policy.Options,
+            cancellationToken).ConfigureAwait(false);
+
+        var results = new VdmBatchedNearestOutcome[decisions.Count];
+        for (int i = 0; i < decisions.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var distribution = MapNearestResult(decisions[i], optionIds, goal, policy, headId: null, fallbackReason: null, fallbackReasons: null);
+            results[i] = new VdmBatchedNearestOutcome(Materialize(question, distribution), decisions[i]);
+        }
+
+        return results;
+    }
+
+    static IReadOnlyList<string> OptionIds(DecisionQuestion question)
+        => question switch
+        {
+            BinaryDecisionQuestion => ["true", "false"],
+            ChoiceDecisionQuestion choice => choice.Candidates.Select(c => c.Id).ToArray(),
+            ScoreDecisionQuestion score => score.Levels.Select(l => l.Id).ToArray(),
+            _ => throw new NotSupportedException($"Decision question type '{question.GetType().Name}' is not supported by the Nivara VDM decision client."),
+        };
+
+    static DistributionResult MapNearestResult(
+        NearestOutcomeDecision nearest,
+        IReadOnlyList<string> optionIds,
+        string goal,
+        ResolvedNearestPolicy policy,
+        string? headId,
+        string? fallbackReason,
+        IReadOnlyList<string>? fallbackReasons)
+    {
         var action = ActionMetadata(policy, nearest);
         var mapped = VdmDecisionMapping.MapNearestDistribution(nearest, optionIds, goal);
-        string? headId = head is null ? null : ResolveHeadId(context);
-        string? fallbackReason = head is null ? null : ResolveFallbackReason(context);
-        IReadOnlyList<string>? fallbackReasons = head is null ? null : CopyFallbackReasons(context);
         if (mapped.Refused)
             return DistributionResult.Refused("nearest_outcome", mapped.AbstentionReason, headId: headId, fallbackReason: fallbackReason, fallbackReasons: fallbackReasons, action: action);
 
@@ -428,6 +448,67 @@ public sealed class VdmDecisionClient : IDecisionClient
             FallbackReason: fallbackReason,
             FallbackReasons: fallbackReasons),
             action);
+    }
+
+    static DecisionAnswer Materialize(DecisionQuestion question, DistributionResult decision)
+    {
+        if (decision.Probabilities is null)
+            return Refused(question, decision.Metadata, decision.Action);
+
+        switch (question)
+        {
+            case BinaryDecisionQuestion:
+                {
+                    double trueProbability = decision.Probabilities.TryGetValue("true", out var p) ? p : 0d;
+                    var answer = new BinaryDecisionAnswer(question.Id, trueProbability);
+                    Attach(answer, decision.Metadata, decision.Action);
+                    return answer;
+                }
+            case ChoiceDecisionQuestion choice:
+                {
+                    var optionIds = choice.Candidates.Select(c => c.Id).ToArray();
+                    var probabilities = new List<DecisionProbability>(optionIds.Length);
+                    string selected = optionIds[0];
+                    double best = double.NegativeInfinity;
+                    for (int i = 0; i < optionIds.Length; i++)
+                    {
+                        string id = optionIds[i];
+                        double value = decision.Probabilities.TryGetValue(id, out var probability) ? probability : 0d;
+                        probabilities.Add(new DecisionProbability(id, value));
+                        if (value > best)
+                        {
+                            best = value;
+                            selected = id;
+                        }
+                    }
+
+                    var answer = new ChoiceDecisionAnswer(question.Id, selected, probabilities);
+                    Attach(answer, decision.Metadata with { Confidence = best }, decision.Action);
+                    return answer;
+                }
+            case ScoreDecisionQuestion score:
+                {
+                    var levelIds = score.Levels.Select(l => l.Id).ToArray();
+                    var probabilities = new List<DecisionProbability>(levelIds.Length);
+                    double best = double.NegativeInfinity;
+                    for (int i = 0; i < levelIds.Length; i++)
+                    {
+                        string id = levelIds[i];
+                        double value = decision.Probabilities.TryGetValue(id, out var probability) ? probability : 0d;
+                        probabilities.Add(new DecisionProbability(id, value));
+                        if (value > best)
+                            best = value;
+                    }
+
+                    var provisional = new ScoreDecisionAnswer(question.Id, score: null, probabilities);
+                    double? expected = provisional.GetExpectedScore(score);
+                    var answer = new ScoreDecisionAnswer(question.Id, expected, probabilities);
+                    Attach(answer, decision.Metadata with { Confidence = best < 0 ? 0d : best }, decision.Action);
+                    return answer;
+                }
+            default:
+                throw new NotSupportedException($"Decision question type '{question.GetType().Name}' is not supported by the Nivara VDM decision client.");
+        }
     }
 
     static bool ContainsReservedNone(IReadOnlyList<string> optionIds)
