@@ -6,9 +6,28 @@ namespace Nivara.AI;
 /// Per-call options for <see cref="VdmDecisionClient"/> nearest-outcome decisions.
 /// Extends <see cref="DecisionOptions"/> with VDM-specific knobs. When a property is
 /// <see langword="null"/>, the client's configured default is used.
+/// <see cref="Clone"/> copies those knobs. It shares <see cref="Random"/> and copies the filter dictionary.
 /// </summary>
 public sealed class VdmDecisionOptions : DecisionOptions
 {
+    /// <summary>Initializes a new instance of the <see cref="VdmDecisionOptions"/> class.</summary>
+    public VdmDecisionOptions()
+    {
+    }
+
+    private VdmDecisionOptions(VdmDecisionOptions other) : base(other)
+    {
+        NearestK = other.NearestK;
+        MinSupport = other.MinSupport;
+        Goal = other.Goal;
+        Epsilon = other.Epsilon;
+        RandomSeed = other.RandomSeed;
+        Random = other.Random;
+        UnsupportedValue = other.UnsupportedValue;
+        Filters = other.Filters is null ? null : new Dictionary<string, object?>(other.Filters);
+        ExactMatch = other.ExactMatch;
+        IncludeDecisionTrace = other.IncludeDecisionTrace;
+    }
     /// <summary>Additional-properties key for <see cref="NearestK"/> (value type: <see cref="int"/>).</summary>
     public const string NearestKKey = "nivara.vdm.nearestK";
 
@@ -73,4 +92,10 @@ public sealed class VdmDecisionOptions : DecisionOptions
     /// Gets or sets whether nearest-outcome answers attach <see cref="VdmActionMetadata"/> even when no policy field is set.
     /// </summary>
     public bool IncludeDecisionTrace { get; set; }
+
+    /// <summary>
+    /// Creates a shallow clone that keeps the VDM knobs.
+    /// <see cref="Random"/> is the same instance. <see cref="Filters"/> is a new dictionary with the same entries.
+    /// </summary>
+    public override DecisionOptions Clone() => new VdmDecisionOptions(this);
 }

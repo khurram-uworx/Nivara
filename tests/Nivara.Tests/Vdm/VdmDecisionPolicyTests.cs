@@ -13,6 +13,48 @@ public class VdmDecisionPolicyTests
     const string StateText = "refund duplicate charge billing";
 
     [Test]
+    public void Clone_ThroughBaseReference_KeepsVdmFieldsAndSharesRandom()
+    {
+        var random = new Random(1);
+        var filters = new Dictionary<string, object?> { ["tenant"] = "acme" };
+        var original = new VdmDecisionOptions
+        {
+            ModelId = "nivara-vdm",
+            NearestK = 3,
+            MinSupport = 2,
+            Goal = "minimize",
+            Epsilon = 0.2,
+            RandomSeed = 9,
+            Random = random,
+            UnsupportedValue = -1,
+            Filters = filters,
+            ExactMatch = true,
+            IncludeDecisionTrace = true,
+            AdditionalProperties = new AdditionalPropertiesDictionary { ["marker"] = 1 },
+        };
+
+        DecisionOptions clonedBase = original.Clone();
+        var cloned = clonedBase as VdmDecisionOptions;
+
+        Assert.That(cloned, Is.Not.Null);
+        Assert.That(cloned, Is.Not.SameAs(original));
+        Assert.That(cloned!.ModelId, Is.EqualTo("nivara-vdm"));
+        Assert.That(cloned.NearestK, Is.EqualTo(3));
+        Assert.That(cloned.MinSupport, Is.EqualTo(2));
+        Assert.That(cloned.Goal, Is.EqualTo("minimize"));
+        Assert.That(cloned.Epsilon, Is.EqualTo(0.2));
+        Assert.That(cloned.RandomSeed, Is.EqualTo(9));
+        Assert.That(cloned.Random, Is.SameAs(random));
+        Assert.That(cloned.UnsupportedValue, Is.EqualTo(-1));
+        Assert.That(cloned.ExactMatch, Is.True);
+        Assert.That(cloned.IncludeDecisionTrace, Is.True);
+        Assert.That(cloned.Filters, Is.Not.SameAs(filters));
+        Assert.That(cloned.Filters!["tenant"], Is.EqualTo("acme"));
+        Assert.That(cloned.AdditionalProperties, Is.Not.SameAs(original.AdditionalProperties));
+        Assert.That(cloned.AdditionalProperties!["marker"], Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task GetDecisionAsync_DefaultCall_DoesNotAttachActionMetadata()
     {
         using var embedder = new HashEmbeddingGenerator(dimensions: 384);

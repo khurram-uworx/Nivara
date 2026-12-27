@@ -175,6 +175,7 @@ override Nivara.AI.VdmActionMetadata.ToString() -> string!
 static Nivara.AI.VdmActionMetadata.TryGet(Microsoft.Extensions.AI.DecisionAnswer! answer, out Nivara.AI.VdmActionMetadata? metadata) -> bool
 static Nivara.AI.VdmActionMetadata.operator !=(Nivara.AI.VdmActionMetadata? left, Nivara.AI.VdmActionMetadata? right) -> bool
 static Nivara.AI.VdmActionMetadata.operator ==(Nivara.AI.VdmActionMetadata? left, Nivara.AI.VdmActionMetadata? right) -> bool
+override Nivara.AI.VdmDecisionOptions.Clone() -> Microsoft.Extensions.AI.DecisionOptions!
 Nivara.AI.VdmDecisionOptions.Epsilon.get -> double?
 Nivara.AI.VdmDecisionOptions.Epsilon.set -> void
 Nivara.AI.VdmDecisionOptions.ExactMatch.get -> bool?
