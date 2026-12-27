@@ -13,7 +13,7 @@ namespace Nivara.Silk;
 /// only question and options are centered, matching <see cref="VdmCosineAbstentionChoiceHead"/>.
 /// Temperature and abstention stay on the host over downloaded logits.
 /// </remarks>
-public sealed class SilkVdmCosineAbstentionChoiceHead : IVdmChoiceHead
+public sealed class SilkVdmCosineAbstentionChoiceHead : IVdmIdentifiedChoiceHead
 {
     const string NoneLabel = "none";
     const double DefaultBaselineTemperature = 0.067d;
@@ -58,6 +58,9 @@ public sealed class SilkVdmCosineAbstentionChoiceHead : IVdmChoiceHead
     /// <summary>Gets the embedding dimension.</summary>
     public int Dimensions => dimensions;
 
+    /// <summary>Gets the stable head id reported on decision metadata.</summary>
+    public string HeadId => "silk-cosine";
+
     /// <summary>Gets the head temperature used for option cosine logits.</summary>
     public double HeadTemperature => headTemperature;
 
@@ -83,7 +86,13 @@ public sealed class SilkVdmCosineAbstentionChoiceHead : IVdmChoiceHead
         cancellationToken.ThrowIfCancellationRequested();
 
         string? questionText = VdmDecisionMapping.ContentsToText(context.Question.Instructions);
-        if (string.IsNullOrWhiteSpace(questionText) || context.Options.Count == 0)
+        if (string.IsNullOrWhiteSpace(questionText))
+        {
+            context.ReportNotApplicable(VdmDecisionMetadata.FallbackReasonMissingQuestion);
+            return null;
+        }
+
+        if (context.Options.Count == 0)
             return null;
 
         var optionLabels = new string[context.Options.Count];
@@ -92,7 +101,10 @@ public sealed class SilkVdmCosineAbstentionChoiceHead : IVdmChoiceHead
         {
             var option = context.Options[i];
             if (VdmChoicePolicy.IsNone(option.Id))
+            {
+                context.ReportNotApplicable(VdmDecisionMetadata.FallbackReasonNoneLabel);
                 return null;
+            }
 
             optionLabels[i] = option.Id;
             string optionText = string.IsNullOrWhiteSpace(option.Description) ? option.Id : option.Description!;

@@ -562,7 +562,7 @@ static void PrintHeadDecisionLine(string key, VdmChoiceDecision decision)
 
 static string FormatThreshold(double? threshold) => threshold?.ToString("F3") ?? "null";
 
-sealed class DemoLinearHead : IVdmChoiceHead, IDisposable
+sealed class DemoLinearHead : IVdmIdentifiedChoiceHead, IDisposable
 {
     readonly VdmLinearChoiceHead? cpu;
     readonly SilkVdmLinearChoiceHead? silk;
@@ -599,6 +599,8 @@ sealed class DemoLinearHead : IVdmChoiceHead, IDisposable
             includeNone: includeNone,
             abstentionThreshold: abstentionThreshold));
     }
+
+    public string HeadId => silk is null ? cpu!.HeadId : silk.HeadId;
 
     public bool IsCalibrated => silk?.IsCalibrated ?? cpu!.IsCalibrated;
 

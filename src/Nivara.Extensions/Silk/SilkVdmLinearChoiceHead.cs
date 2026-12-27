@@ -12,7 +12,7 @@ namespace Nivara.Silk;
 /// This is a showcase of the native head, not a throughput claim: a few output classes
 /// do not hide kernel launch cost.
 /// </remarks>
-public sealed class SilkVdmLinearChoiceHead : IVdmChoiceHead, IDisposable
+public sealed class SilkVdmLinearChoiceHead : IVdmIdentifiedChoiceHead, IDisposable
 {
     readonly SilkRuntime runtime;
     readonly float learningRate;
@@ -122,6 +122,9 @@ public sealed class SilkVdmLinearChoiceHead : IVdmChoiceHead, IDisposable
             throw;
         }
     }
+
+    /// <summary>Gets the stable head id reported on decision metadata.</summary>
+    public string HeadId => "silk-linear";
 
     /// <summary>Gets the embedding dimension.</summary>
     public int Dimensions { get; }
@@ -238,7 +241,10 @@ public sealed class SilkVdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         ThrowIfDisposed();
 
         if (!context.Options.All(option => Options.Contains(option.Id, StringComparer.Ordinal)))
+        {
+            context.ReportNotApplicable(VdmDecisionMetadata.FallbackReasonOptionsMismatch);
             return ValueTask.FromResult<VdmChoiceDecision?>(null);
+        }
 
         VdmChoicePolicy.ValidateFinite(context.StateEmbedding.Span, nameof(context));
         return ValueTask.FromResult<VdmChoiceDecision?>(Predict(context.StateEmbedding));

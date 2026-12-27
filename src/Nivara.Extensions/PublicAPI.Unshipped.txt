@@ -19,6 +19,10 @@ Nivara.AI.VdmCompositeChoiceHead.DecideAsync(Nivara.AI.VdmChoiceContext! context
 Nivara.AI.VdmCompositeChoiceHead.VdmCompositeChoiceHead(params Nivara.AI.IVdmChoiceHead![]! heads) -> void
 Nivara.AI.VdmCompositeChoiceHead.VdmCompositeChoiceHead(System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmChoiceHeadStep!>! steps) -> void
 Nivara.AI.VdmNearestOutcomeChoiceHead
+Nivara.AI.SpaceOpsChoiceHead.HeadId.get -> string!
+Nivara.AI.VdmCosineAbstentionChoiceHead.HeadId.get -> string!
+Nivara.AI.VdmLinearChoiceHead.HeadId.get -> string!
+Nivara.AI.VdmNearestOutcomeChoiceHead.HeadId.get -> string!
 Nivara.AI.VdmNearestOutcomeChoiceHead.DecideAsync(Nivara.AI.VdmChoiceContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Nivara.AI.VdmChoiceDecision?>
 Nivara.AI.VdmNearestOutcomeChoiceHead.VdmNearestOutcomeChoiceHead(Nivara.AI.OutcomeStore! store) -> void
 override Nivara.AI.VdmChoiceHeadStep.Equals(object? obj) -> bool
@@ -73,7 +77,9 @@ Nivara.Extensions.Blas.ClBlastLinearStep.SubmitCount.get -> int
 Nivara.Extensions.Blas.ClBlastLinearStep.UploadWeights(System.ReadOnlySpan<float> weights) -> Nivara.DeviceBlasStatus
 static Nivara.Extensions.Blas.ClBlastLinearStep.Create(Nivara.Extensions.Blas.ClBlastDeviceBlas! session, int inFeatures, int outFeatures, int maxBatch, System.ReadOnlySpan<float> weights) -> Nivara.Extensions.Blas.ClBlastLinearStep!
 Nivara.Silk.SilkVdmLinearChoiceHead
+Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.HeadId.get -> string!
 Nivara.Silk.SilkVdmLinearChoiceHead.AbstentionThreshold.get -> double?
+Nivara.Silk.SilkVdmLinearChoiceHead.HeadId.get -> string!
 Nivara.Silk.SilkVdmLinearChoiceHead.CalibrateTemperature(System.Collections.Generic.IReadOnlyList<Nivara.AI.LabeledExample!>! examples, bool apply = true) -> Nivara.AI.VdmTemperatureCalibration!
 Nivara.Silk.SilkVdmLinearChoiceHead.CopyParametersTo(System.Span<float> weight, System.Span<float> bias) -> void
 Nivara.Silk.SilkVdmLinearChoiceHead.DecideAsync(Nivara.AI.VdmChoiceContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Nivara.AI.VdmChoiceDecision?>
