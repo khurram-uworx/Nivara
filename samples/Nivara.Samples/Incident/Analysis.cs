@@ -42,9 +42,34 @@ public static class Analysis
     /// </summary>
     public static double LastSilkKernelMilliseconds { get; private set; }
 
+    /// <summary>Scan and operation times from the last query collect. Empty when that path did not record them.</summary>
+    public static string LastPhaseLine { get; private set; } = "";
+
+    static readonly string[] DegradationColumns = ["Timestamp", "Service", "Endpoint", "StatusCode"];
+    static readonly string[] DeploymentColumns = ["Timestamp", "Service", "Endpoint", "StatusCode", "Region"];
+    static readonly string[] GroupedColumns = ["Timestamp", "Service", "StatusCode", "DurationMs"];
+
+    static void RememberPhases(QueryFrame query)
+    {
+        var line = query.GetExecutionDiagnostics()?.PhaseLine;
+        if (!string.IsNullOrEmpty(line))
+            LastPhaseLine = line;
+    }
+
+    static void CopyColumn<T>(NivaraColumn<T> column, Span<T> destination)
+    {
+        if (column.TryGetSpan(out var span) && span.Length == destination.Length)
+        {
+            span.CopyTo(destination);
+            return;
+        }
+        for (int i = 0; i < destination.Length; i++)
+            destination[i] = (T)column.GetValue(i)!;
+    }
+
     public static QueryFrame AnalyzeDegradationOrdering(string datasetPath, IncidentScenario scenario)
     {
-        var frame = Ingestion.LoadParquet(Path.Combine(datasetPath, "requests.parquet"));
+        var frame = Ingestion.LoadParquet(Path.Combine(datasetPath, "requests.parquet"), DegradationColumns);
         var incidentStart = scenario.IncidentStart.Ticks;
         var incidentEnd = scenario.IncidentEnd.Ticks;
 
@@ -74,12 +99,13 @@ public static class Analysis
         var incidentStart = scenario.IncidentStart.Ticks;
         var incidentEnd = scenario.IncidentEnd.Ticks;
 
-        using var qf = Ingestion.LoadParquet(Path.Combine(datasetPath, "requests.parquet"));
+        using var qf = Ingestion.LoadParquet(Path.Combine(datasetPath, "requests.parquet"), DegradationColumns);
         using var sorted = qf
             .Where(ColumnExpressions.Col("Timestamp") >= ColumnExpressions.Lit(incidentStart))
             .Where(ColumnExpressions.Col("Timestamp") <= ColumnExpressions.Lit(incidentEnd))
             .Sort("Timestamp", SortDirection.Ascending)
             .Collect();
+        RememberPhases(qf);
 
         var serviceCol = sorted.GetColumn<string>("Service");
         var endpointCol = sorted.GetColumn<string>("Endpoint");
@@ -92,14 +118,12 @@ public static class Analysis
         var timestampOut = new long[n];
         var statusOut = new int[n];
         var statusFloats = new float[n];
+        CopyColumn(serviceCol, serviceOut);
+        CopyColumn(endpointCol, endpointOut);
+        CopyColumn(timestampCol, timestampOut);
+        CopyColumn(statusCol, statusOut);
         for (int i = 0; i < n; i++)
-        {
-            serviceOut[i] = (string)serviceCol.GetValue(i)!;
-            endpointOut[i] = (string)endpointCol.GetValue(i)!;
-            timestampOut[i] = (long)timestampCol.GetValue(i)!;
-            statusOut[i] = (int)statusCol.GetValue(i)!;
             statusFloats[i] = statusOut[i];
-        }
 
         using var runtime = new SilkRuntime();
         var kernel = Stopwatch.StartNew();
@@ -144,12 +168,13 @@ public static class Analysis
         var incidentStart = scenario.IncidentStart.Ticks;
         var incidentEnd = scenario.IncidentEnd.Ticks;
 
-        using var requestsQf = Ingestion.LoadParquet(Path.Combine(datasetPath, "requests.parquet"));
+        using var requestsQf = Ingestion.LoadParquet(Path.Combine(datasetPath, "requests.parquet"), DeploymentColumns);
         using var requests = requestsQf
             .Where(ColumnExpressions.Col("Timestamp") >= ColumnExpressions.Lit(incidentStart))
             .Where(ColumnExpressions.Col("Timestamp") <= ColumnExpressions.Lit(incidentEnd))
             .Sort("Timestamp", SortDirection.Ascending)
             .Collect();
+        RememberPhases(requestsQf);
 
         using var deployments = NivaraParquetReader.ReadParquet(Path.Combine(datasetPath, "deployments.parquet"));
 
@@ -182,14 +207,14 @@ public static class Analysis
         var timeSinceDeployOut = new double[rowCount];
         var errorCategoryOut = new string[rowCount];
 
+        CopyColumn(requestSvcCol, serviceOut);
+        CopyColumn(requestEndpointCol, endpointOut);
+        CopyColumn(requestTsCol, timestampOut);
+        CopyColumn(requestStatusCol, statusCodeOut);
+        CopyColumn(requestRegionCol, regionOut);
         for (int i = 0; i < rowCount; i++)
         {
-            var svc = (string)requestSvcCol.GetValue(i)!;
-            serviceOut[i] = svc;
-            endpointOut[i] = (string)requestEndpointCol.GetValue(i)!;
-            timestampOut[i] = (long)requestTsCol.GetValue(i)!;
-            statusCodeOut[i] = (int)requestStatusCol.GetValue(i)!;
-            regionOut[i] = (string)requestRegionCol.GetValue(i)!;
+            var svc = serviceOut[i];
 
             if (deployLookup.TryGetValue(svc, out var deploy) && deploy.Timestamp <= timestampOut[i])
             {
@@ -430,7 +455,7 @@ public static class Analysis
     public static NivaraFrame AnalyzeGroupedAggregation(
         string datasetPath, IncidentScenario scenario, bool useSilk = false, bool gpuForce = true, string? forceLabel = null)
     {
-        using var frame = Ingestion.LoadParquet(Path.Combine(datasetPath, "requests.parquet"));
+        using var frame = Ingestion.LoadParquet(Path.Combine(datasetPath, "requests.parquet"), GroupedColumns);
         var incidentStart = scenario.IncidentStart.Ticks;
         var incidentEnd = scenario.IncidentEnd.Ticks;
 
@@ -438,6 +463,7 @@ public static class Analysis
             .Where(ColumnExpressions.Col("Timestamp") >= ColumnExpressions.Lit(incidentStart))
             .Where(ColumnExpressions.Col("Timestamp") <= ColumnExpressions.Lit(incidentEnd))
             .Collect();
+        RememberPhases(frame);
 
         var serviceCol = result.GetColumn<string>("Service");
         var statusCol = result.GetColumn<int>("StatusCode");
@@ -446,13 +472,13 @@ public static class Analysis
         var rowCount = result.RowCount;
         var serviceNames = new string[rowCount];
         var statusCodes = new int[rowCount];
+        var durationValues = new double[rowCount];
         var durations = new float[rowCount];
+        CopyColumn(serviceCol, serviceNames);
+        CopyColumn(statusCol, statusCodes);
+        CopyColumn(durationCol, durationValues);
         for (int i = 0; i < rowCount; i++)
-        {
-            serviceNames[i] = (string)serviceCol.GetValue(i)!;
-            statusCodes[i] = (int)statusCol.GetValue(i)!;
-            durations[i] = (float)(double)durationCol.GetValue(i)!;
-        }
+            durations[i] = (float)durationValues[i];
 
         var serviceToId = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var s in serviceNames)
@@ -492,7 +518,7 @@ public static class Analysis
 
         if (!offload)
         {
-            (services, cpuMs) = AggregateOnCpu(serviceNames, statusCodes, durationCol, rowCount);
+            (services, cpuMs) = AggregateOnCpu(serviceNames, statusCodes, durationValues, rowCount);
             if (!useSilk)
                 reason = "silk not requested";
         }
@@ -534,7 +560,7 @@ public static class Analysis
             ("TotalRequests", NivaraColumn.Create(svcNames.Select(s => services[s].Total).ToArray())));
 
         static (Dictionary<string, (int Errors, int Total, double TotalDuration)> Services, double CpuMs)
-            AggregateOnCpu(string[] serviceNames, int[] statusCodes, NivaraColumn<double> durationCol, int rowCount)
+            AggregateOnCpu(string[] serviceNames, int[] statusCodes, double[] durations, int rowCount)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var aggregated = new Dictionary<string, (int Errors, int Total, double TotalDuration)>();
@@ -544,7 +570,7 @@ public static class Analysis
                 if (!aggregated.TryGetValue(svc, out var acc))
                     acc = (0, 0, 0);
                 acc.Total++;
-                acc.TotalDuration += (double)durationCol.GetValue(i)!;
+                acc.TotalDuration += durations[i];
                 if (statusCodes[i] >= 500) acc.Errors++;
                 aggregated[svc] = acc;
             }
@@ -591,7 +617,7 @@ public static class Analysis
     /// </summary>
     public static NivaraFrame AnalyzeGroupedAggregationMultiStatSilk(string datasetPath, IncidentScenario scenario)
     {
-        using var frame = Ingestion.LoadParquet(Path.Combine(datasetPath, "requests.parquet"));
+        using var frame = Ingestion.LoadParquet(Path.Combine(datasetPath, "requests.parquet"), GroupedColumns);
         var incidentStart = scenario.IncidentStart.Ticks;
         var incidentEnd = scenario.IncidentEnd.Ticks;
 
@@ -599,6 +625,7 @@ public static class Analysis
             .Where(ColumnExpressions.Col("Timestamp") >= ColumnExpressions.Lit(incidentStart))
             .Where(ColumnExpressions.Col("Timestamp") <= ColumnExpressions.Lit(incidentEnd))
             .Collect();
+        RememberPhases(frame);
 
         var serviceCol = result.GetColumn<string>("Service");
         var statusCol = result.GetColumn<int>("StatusCode");
@@ -607,13 +634,13 @@ public static class Analysis
         var rowCount = result.RowCount;
         var serviceNames = new string[rowCount];
         var statusCodes = new int[rowCount];
+        var durationValues = new double[rowCount];
         var durations = new float[rowCount];
+        CopyColumn(serviceCol, serviceNames);
+        CopyColumn(statusCol, statusCodes);
+        CopyColumn(durationCol, durationValues);
         for (int i = 0; i < rowCount; i++)
-        {
-            serviceNames[i] = (string)serviceCol.GetValue(i)!;
-            statusCodes[i] = (int)statusCol.GetValue(i)!;
-            durations[i] = (float)(double)durationCol.GetValue(i)!;
-        }
+            durations[i] = (float)durationValues[i];
 
         var serviceToId = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var s in serviceNames)

@@ -5,8 +5,10 @@ namespace Nivara.Samples.Incident;
 
 public static class Ingestion
 {
-    public static QueryFrame LoadParquet(string path)
-        => NivaraParquetReader.ScanAsQueryFrame(path);
+    public static QueryFrame LoadParquet(string path, params string[] columns)
+        => columns.Length == 0
+            ? NivaraParquetReader.ScanAsQueryFrame(path)
+            : NivaraParquetReader.ScanAsQueryFrame(path, new ParquetReadOptions { Columns = columns });
 
     public static QueryFrame LoadCsv(string path)
         => Csv.ScanAsQueryFrame(path);

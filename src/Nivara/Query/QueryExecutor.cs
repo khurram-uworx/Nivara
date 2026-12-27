@@ -33,7 +33,10 @@ sealed class QueryExecutor
 
             try
             {
+                var source = System.Diagnostics.Stopwatch.StartNew();
                 currentColumns = plan.Source.Execute();
+                source.Stop();
+                diagnostics?.AddPhase("scan", source.Elapsed.TotalMilliseconds);
                 diagnostics?.AddRowsRead(GetRowCount(currentColumns));
             }
             catch (Exception ex)
@@ -55,7 +58,10 @@ sealed class QueryExecutor
 
                 try
                 {
+                    var step = System.Diagnostics.Stopwatch.StartNew();
                     currentColumns = operation.Execute(currentColumns);
+                    step.Stop();
+                    diagnostics?.AddPhase(operation.OperationType.ToString(), step.Elapsed.TotalMilliseconds);
 
                     if (currentColumns == null)
                     {
