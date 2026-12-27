@@ -736,6 +736,84 @@ public class OutcomeStoreTests
     }
 
     [Test]
+    public void OutcomeDecisionLog_Export_IsDeterministicForEmptyPartialAndNullAction()
+    {
+        var empty = new OutcomeDecisionLog("s", "none", null, null, false, "maximize", new Dictionary<string, IReadOnlyList<string>>());
+        const string emptyJson = """{"StateId":"s","Answer":"none","Action":null,"ActionProbability":null,"Exploratory":false,"Goal":"maximize","K":null,"MinSupport":null,"DistanceMetric":null,"ReadAfterWrite":null,"UnsupportedValue":null,"EvidenceIdsByOption":{},"Metadata":null}""";
+        Assert.That(empty.ToJson(), Is.EqualTo(emptyJson));
+        Assert.That(OutcomeDecisionLog.ToJsonLines([]), Is.EqualTo(string.Empty));
+        Assert.That(OutcomeDecisionLog.ToJsonLines([empty]), Is.EqualTo(emptyJson + "\n"));
+
+        var reversed = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+        {
+            ["b"] = ["late", "early"],
+            ["a"] = [],
+        };
+        var reversedMeta = new Dictionary<string, string>(StringComparer.Ordinal) { ["z"] = "2", ["a"] = "1" };
+        var forward = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+        {
+            ["a"] = [],
+            ["b"] = ["late", "early"],
+        };
+        var forwardMeta = new Dictionary<string, string>(StringComparer.Ordinal) { ["a"] = "1", ["z"] = "2" };
+        var partial = new OutcomeDecisionLog("s", "a", null, null, true, "minimize", reversed)
+        {
+            K = 3,
+            MinSupport = 1,
+            DistanceMetric = "cosine",
+            ReadAfterWrite = "deferred",
+            UnsupportedValue = 0.25,
+            Metadata = reversedMeta,
+        };
+        var sameContent = new OutcomeDecisionLog("s", "a", null, null, true, "minimize", forward)
+        {
+            K = 3,
+            MinSupport = 1,
+            DistanceMetric = "cosine",
+            ReadAfterWrite = "deferred",
+            UnsupportedValue = 0.25,
+            Metadata = forwardMeta,
+        };
+        const string partialJson = """{"StateId":"s","Answer":"a","Action":null,"ActionProbability":null,"Exploratory":true,"Goal":"minimize","K":3,"MinSupport":1,"DistanceMetric":"cosine","ReadAfterWrite":"deferred","UnsupportedValue":0.25,"EvidenceIdsByOption":{"a":[],"b":["late","early"]},"Metadata":{"a":"1","z":"2"}}""";
+        Assert.That(partial.ToJson(), Is.EqualTo(partialJson));
+        Assert.That(sameContent.ToJson(), Is.EqualTo(partial.ToJson()));
+
+        var sampled = partial with { Action = "b", ActionProbability = 0.1, Exploratory = true };
+        string sampledJson = sampled.ToJson();
+        Assert.That(sampledJson, Does.Contain("\"Action\":\"b\""));
+        Assert.That(sampledJson, Does.Contain("\"ActionProbability\":0.1"));
+        Assert.That(sampled.ToJson(), Is.EqualTo(sampledJson));
+
+        var frame = OutcomeDecisionLog.ToFrame([empty, partial]);
+        Assert.That(frame.RowCount, Is.EqualTo(2));
+        Assert.That(frame.ColumnNames, Is.EqualTo(new[]
+        {
+            "state_id", "answer", "action", "action_probability", "exploratory", "goal",
+            "k", "min_support", "distance_metric", "read_after_write", "unsupported_value",
+            "evidence_ids", "metadata",
+        }));
+        Assert.That(frame.GetColumn<string>("action").IsNull(0), Is.True);
+        Assert.That(frame.GetColumn<double>("action_probability").IsNull(0), Is.True);
+        Assert.That(frame.GetColumn<string>("evidence_ids")[0], Is.EqualTo("{}"));
+        Assert.That(frame.GetColumn<string>("metadata").IsNull(0), Is.True);
+        Assert.That(frame.GetColumn<string>("evidence_ids")[1], Is.EqualTo("""{"a":[],"b":["late","early"]}"""));
+        Assert.That(frame.GetColumn<string>("metadata")[1], Is.EqualTo("""{"a":"1","z":"2"}"""));
+        Assert.That(frame.GetColumn<int>("k").IsNull(0), Is.True);
+        Assert.That(frame.GetColumn<int>("k")[1], Is.EqualTo(3));
+        Assert.That(frame.GetColumn<double>("unsupported_value").IsNull(0), Is.True);
+        Assert.That(frame.GetColumn<double>("unsupported_value")[1], Is.EqualTo(0.25));
+
+        var none = OutcomeDecisionLog.ToFrame(Array.Empty<OutcomeDecisionLog>());
+        Assert.That(none.RowCount, Is.EqualTo(0));
+        Assert.That(none.ColumnNames, Is.EqualTo(frame.ColumnNames));
+
+        Assert.That(() => OutcomeDecisionLog.ToJsonLines(null!), Throws.ArgumentNullException);
+        Assert.That(() => OutcomeDecisionLog.ToFrame(null!), Throws.ArgumentNullException);
+        Assert.That(() => OutcomeDecisionLog.ToJsonLines([empty, null!]), Throws.ArgumentException.With.Message.Contains("null"));
+        Assert.That(() => (empty with { ActionProbability = double.NaN }).ToJson(), Throws.ArgumentException.With.Message.Contains("finite"));
+    }
+
+    [Test]
     public async Task DecideNearestOutcomeAsync_TieKeepsOptionOrder()
     {
         var store = await CreateStoreAsync(dimensions: 2, representation: "features");

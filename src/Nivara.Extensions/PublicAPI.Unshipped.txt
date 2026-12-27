@@ -188,6 +188,9 @@ Nivara.AI.OutcomeDecisionLog.ReadAfterWrite.init -> void
 Nivara.AI.OutcomeDecisionLog.UnsupportedValue.get -> double?
 Nivara.AI.OutcomeDecisionLog.UnsupportedValue.init -> void
 static Nivara.AI.OutcomeDecisionLog.FromDecision(string! stateId, Nivara.AI.NearestOutcomeDecision! decision, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? metadata) -> Nivara.AI.OutcomeDecisionLog!
+Nivara.AI.OutcomeDecisionLog.ToJson() -> string!
+static Nivara.AI.OutcomeDecisionLog.ToFrame(System.Collections.Generic.IEnumerable<Nivara.AI.OutcomeDecisionLog!>! logs) -> Nivara.NivaraFrame!
+static Nivara.AI.OutcomeDecisionLog.ToJsonLines(System.Collections.Generic.IEnumerable<Nivara.AI.OutcomeDecisionLog!>! logs) -> string!
 Nivara.AI.VdmActionMetadata.UnsupportedValue.get -> double?
 Nivara.AI.VdmActionMetadata.UnsupportedValue.init -> void
 Nivara.AI.VdmActionMetadata.VdmActionMetadata(string! Answer, string? Action, double? ActionProbability, bool Exploratory, double? UnsupportedValue, string! Goal, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>! EvidenceIdsByOption) -> void
