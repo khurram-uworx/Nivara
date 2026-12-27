@@ -414,8 +414,8 @@ public class OutcomeStoreTests
     public async Task DecideNearestOutcomeBatchAsync_SeededRandom_RepeatsAndAdvancesAcrossItems()
     {
         const int seed = 17;
-        // Epsilon 1 makes each action the explored index. A unique greedy option with epsilon in (0, 1)
-        // can exploit every draw and record the same action even while the stream advances.
+        // Epsilon 1 makes each action the explored index, so two Random(seed) batches can be compared
+        // without hard-coding draws. Advancement is the wrapper's call count, not a later draw differing.
         var store = await CreateStoreAsync(dimensions: 2, representation: "features");
         var query = new ReadOnlyMemory<float>(new float[] { 1, 0 });
         await store.UpsertAsync(new OutcomeRecord { Key = "a1", Option = "a", Outcome = 1.0, EvidenceId = "a1", Text = "x", Vector = new float[] { 1, 0 } });
@@ -430,20 +430,19 @@ public class OutcomeStoreTests
         Assert.That(second.Select(d => d.Action), Is.EqualTo(first.Select(d => d.Action)));
         Assert.That(second.Select(d => d.ActionProbability), Is.EqualTo(first.Select(d => d.ActionProbability)));
 
-        var shared = new Random(seed);
-        var sequential = new List<NearestOutcomeDecision>();
-        for (int i = 0; i < 3; i++)
-        {
-            sequential.Add(await store.DecideNearestOutcomeAsync(query, ["a", "b", "c"], 1, 1, "maximize", Policy(shared)));
-        }
+        var counted = new CountingRandom(seed);
+        var countedBatch = await store.DecideNearestOutcomeBatchAsync([query, query, query], ["a", "b", "c"], k: 1, minSupport: 1, goal: "maximize",
+            decisionOptions: Policy(counted));
+        Assert.That(countedBatch.Select(d => d.Action), Is.EqualTo(first.Select(d => d.Action)));
+        Assert.That(countedBatch.Select(d => d.ActionProbability), Is.EqualTo(first.Select(d => d.ActionProbability)));
+        Assert.That(counted.NextDoubleCalls, Is.EqualTo(3));
+        Assert.That(counted.NextCalls, Is.EqualTo(3));
 
-        Assert.That(first.Select(d => d.Action), Is.EqualTo(sequential.Select(d => d.Action)));
-        Assert.That(first.Select(d => d.ActionProbability), Is.EqualTo(sequential.Select(d => d.ActionProbability)));
-
-        var restarted = await store.DecideNearestOutcomeAsync(query, ["a", "b", "c"], 1, 1, "maximize", Policy(new Random(seed)));
-        Assert.That(sequential[0].Action, Is.EqualTo(restarted.Action));
-        Assert.That(sequential[0].ActionProbability, Is.EqualTo(restarted.ActionProbability));
-        Assert.That(sequential.Skip(1).Any(d => d.Action != restarted.Action || d.ActionProbability != restarted.ActionProbability), Is.True);
+        var one = new CountingRandom(seed);
+        var single = await store.DecideNearestOutcomeAsync(query, ["a", "b", "c"], 1, 1, "maximize", Policy(one));
+        Assert.That(single.Action, Is.EqualTo(first[0].Action));
+        Assert.That(one.NextDoubleCalls, Is.EqualTo(1));
+        Assert.That(one.NextCalls, Is.EqualTo(1));
 
         static NearestOutcomeDecisionOptions Policy(Random random) => new()
         {
@@ -751,6 +750,29 @@ public class OutcomeStoreTests
 
         public override int Next(int maxValue)
             => ints.Count > 0 ? ints.Dequeue() : throw new InvalidOperationException("No scripted Next value.");
+    }
+
+    sealed class CountingRandom : Random
+    {
+        readonly Random inner;
+
+        public CountingRandom(int seed) => inner = new Random(seed);
+
+        public int NextDoubleCalls { get; private set; }
+
+        public int NextCalls { get; private set; }
+
+        public override double NextDouble()
+        {
+            NextDoubleCalls++;
+            return inner.NextDouble();
+        }
+
+        public override int Next(int maxValue)
+        {
+            NextCalls++;
+            return inner.Next(maxValue);
+        }
     }
 
     sealed class CancelOnNextRandom : Random
