@@ -147,6 +147,8 @@ public sealed class OutcomeStore
     /// An empty list returns an empty result after the other argument checks. It does not embed and does not
     /// observe cancellation. A null list throws. There is no item cap. Invalid options, goal, bounds, decision
     /// options, or state texts still fail before any embedding, including when the token is already canceled.
+    /// Identical state texts in one call share one embedding. The comparison is ordinal and not trimmed.
+    /// A repeated text still runs its own decision, so a shared <see cref="Random"/> still advances.
     /// </summary>
     public async Task<IReadOnlyList<NearestOutcomeDecision>> DecideNearestOutcomeBatchAsync(
         IReadOnlyList<string> stateTexts,
@@ -166,10 +168,11 @@ public sealed class OutcomeStore
         ValidateDecisionOptions(decisionOptions);
 
         var decisions = new List<NearestOutcomeDecision>(stateTexts.Count);
+        var embeddings = new Dictionary<string, ReadOnlyMemory<float>>(StringComparer.Ordinal);
         for (int i = 0; i < stateTexts.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
-            var embedding = await EmbedAsync(stateTexts[i], ct);
+            var embedding = await EmbedCachedAsync(stateTexts[i], embeddings, ct);
             decisions.Add(await DecideNearestOutcomeAsync(embedding, options, k, minSupport, goal, decisionOptions, ct));
         }
         return decisions;
@@ -206,7 +209,8 @@ public sealed class OutcomeStore
     /// Embeds each state text and decides in input order.
     /// An empty list returns an empty result and does not observe cancellation. A null list or a null item throws.
     /// There is no item cap. Each item carries its own option list, bounds, goal, and policy.
-    /// The same state text on two items is embedded twice. A shared <see cref="NearestOutcomeDecisionOptions.Random"/>
+    /// Identical state texts in one call share one embedding. The comparison is ordinal and not trimmed.
+    /// A repeated text still runs its own decision. A shared <see cref="NearestOutcomeDecisionOptions.Random"/>
     /// advances in input order, and only on items whose epsilon reaches action selection. Invalid items fail before
     /// any embedding.
     /// </summary>
@@ -219,11 +223,12 @@ public sealed class OutcomeStore
             ValidateTextBatchItem(items[i]);
 
         var decisions = new List<NearestOutcomeDecision>(items.Count);
+        var embeddings = new Dictionary<string, ReadOnlyMemory<float>>(StringComparer.Ordinal);
         for (int i = 0; i < items.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
             var item = items[i];
-            var embedding = await EmbedAsync(item.StateText, ct);
+            var embedding = await EmbedCachedAsync(item.StateText, embeddings, ct);
             decisions.Add(await DecideNearestOutcomeAsync(embedding, item.Options, item.K, item.MinSupport, item.Goal, item.DecisionOptions, ct));
         }
 
@@ -735,6 +740,19 @@ public sealed class OutcomeStore
         }
         var hash = System.Security.Cryptography.SHA256.HashData(bytes);
         return Convert.ToHexString(hash);
+    }
+
+    async Task<ReadOnlyMemory<float>> EmbedCachedAsync(
+        string stateText,
+        Dictionary<string, ReadOnlyMemory<float>> cache,
+        CancellationToken ct)
+    {
+        if (cache.TryGetValue(stateText, out var cached))
+            return cached;
+
+        var embedding = await EmbedAsync(stateText, ct);
+        cache[stateText] = embedding;
+        return embedding;
     }
 
     /// <summary>Embeds text using the configured MEAI embedding generator.</summary>

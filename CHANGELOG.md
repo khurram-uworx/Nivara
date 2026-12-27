@@ -6,6 +6,8 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 ### Changed
 
+- **VDM batch text embeddings:** identical ordinal state texts in one `DecideNearestOutcomeBatchAsync` call share one embedding. A repeated text still gets its own decision, and cancellation is checked before that decision. Case-different texts are embedded separately. A throw or cancellation is not cached.
+
 - **VDM batch size contract:** `DecideNearestOutcomeBatchAsync` accepts an empty list and returns an empty result. It does not embed, search, or consume a `Random`, and it does not observe cancellation. A null list still throws. There is no 128-item cap. Invalid arguments are still rejected before any decision, including when the token is already canceled. The result is still one in-memory list in input order. `VdmRanking.MaxCandidates` stays 512. A longer batch is ranked in caller-owned slices.
 
 - **Incident fair fight**: request analyses read only the columns they use. Grouped and regional aggregation copy spans instead of boxing each cell. Rank partitions sort with the pre-captured key comparer. `ExecutionDiagnostics.PhaseLine` records scan and operation times. The Polars script uses the same warmup-plus-median convention. The four heavy analyses are still over 1000 ms.

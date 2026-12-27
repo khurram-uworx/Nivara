@@ -22,7 +22,7 @@ public sealed record NearestOutcomeVectorBatchItem(
 /// <summary>
 /// One state text in a heterogeneous nearest-outcome batch.
 /// A null <see cref="DecisionOptions"/> means no epsilon-greedy policy.
-/// The same state text on two items is embedded twice.
+/// Identical state texts in one call share one embedding. The comparison is ordinal.
 /// </summary>
 /// <param name="StateText">Non-empty state text to embed for this item.</param>
 /// <param name="Options">Option ids for this item. Must be non-empty and distinct.</param>

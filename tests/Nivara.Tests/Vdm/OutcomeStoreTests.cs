@@ -492,6 +492,31 @@ public class OutcomeStoreTests
     }
 
     [Test]
+    public async Task DecideNearestOutcomeBatchAsync_RepeatedStateText_EmbedsOnceAndStillDecidesEachItem()
+    {
+        var embedder = new CountingEmbedder(dimensions: 2);
+        var store = await CreateStoreAsync(embedder, dimensions: 2, representation: "text");
+        var alpha = embedder.Embed("alpha");
+        await store.UpsertAsync(new OutcomeRecord { Key = "a1", Option = "a", Outcome = 1.0, EvidenceId = "a1", Text = "alpha", Vector = alpha });
+        await store.UpsertAsync(new OutcomeRecord { Key = "b1", Option = "b", Outcome = 0.0, EvidenceId = "b1", Text = "alpha", Vector = alpha });
+        var random = new CountingRandom(11);
+
+        var shared = await store.DecideNearestOutcomeBatchAsync(["alpha", "alpha"], ["a", "b"], k: 1, minSupport: 1, goal: "maximize",
+            decisionOptions: new NearestOutcomeDecisionOptions { Epsilon = 1d, Random = random });
+        await store.DecideNearestOutcomeBatchAsync(["Alpha"], ["a", "b"], k: 1, minSupport: 1);
+        var items = await store.DecideNearestOutcomeBatchAsync(
+        [
+            new NearestOutcomeTextBatchItem("alpha", ["a", "b"], K: 1, DecisionOptions: new NearestOutcomeDecisionOptions { Epsilon = 1d, Random = random }),
+            new NearestOutcomeTextBatchItem("alpha", ["b"], K: 1),
+        ]);
+
+        Assert.That(shared.Select(d => d.Answer), Is.EqualTo(new[] { "a", "a" }));
+        Assert.That(items.Select(d => d.Answer), Is.EqualTo(new[] { "a", "b" }));
+        Assert.That(embedder.GenerateCalls, Is.EqualTo(3));
+        Assert.That(random.NextCalls, Is.EqualTo(3));
+    }
+
+    [Test]
     public async Task DecideNearestOutcomeBatchAsync_TextItems_CancellationStopsBeforeNextEmbed()
     {
         var embedder = new CountingEmbedder(dimensions: 2);
