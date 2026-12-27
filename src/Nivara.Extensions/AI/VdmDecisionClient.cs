@@ -90,9 +90,10 @@ public sealed class VdmDecisionClient : IDecisionClient
         string stateText = VdmDecisionMapping.StateToText(request);
         ReadOnlyMemory<float> embedding = await store.EmbedAsync(stateText, cancellationToken).ConfigureAwait(false);
 
-        // One cache for this call. A later GetDecisionAsync constructs another and embeds again.
-        using var cache = new RequestEmbeddingCache(store.Profile);
-        cache.Set(stateText, embedding);
+        // One cache for this call when a head can embed. A later call constructs another.
+        // A nearest-outcome call has no head and does not allocate a cache.
+        using RequestEmbeddingCache? cache = head is null ? null : new RequestEmbeddingCache(store.Profile);
+        cache?.Set(stateText, embedding);
 
         var answers = new List<DecisionAnswer>(request.Questions.Count);
         foreach (var question in request.Questions)
@@ -132,7 +133,7 @@ public sealed class VdmDecisionClient : IDecisionClient
         return (nearestK, minSupport, goal);
     }
 
-    async Task<DecisionAnswer> AnswerAsync(DecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache cache, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
+    async Task<DecisionAnswer> AnswerAsync(DecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache? cache, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
     {
         switch (question)
         {
@@ -147,7 +148,7 @@ public sealed class VdmDecisionClient : IDecisionClient
         }
     }
 
-    async Task<DecisionAnswer> AnswerBinaryAsync(BinaryDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache cache, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
+    async Task<DecisionAnswer> AnswerBinaryAsync(BinaryDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache? cache, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
     {
         var optionIds = new[] { "true", "false" };
         var options = new[]
@@ -165,7 +166,7 @@ public sealed class VdmDecisionClient : IDecisionClient
         return answer;
     }
 
-    async Task<DecisionAnswer> AnswerChoiceAsync(ChoiceDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache cache, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
+    async Task<DecisionAnswer> AnswerChoiceAsync(ChoiceDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache? cache, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
     {
         var optionIds = question.Candidates.Select(c => c.Id).ToArray();
         var options = question.Candidates.Select(c => new VdmChoiceOption(c.Id, VdmDecisionMapping.ContentsToText(c.Description))).ToArray();
@@ -193,7 +194,7 @@ public sealed class VdmDecisionClient : IDecisionClient
         return answer;
     }
 
-    async Task<DecisionAnswer> AnswerScoreAsync(ScoreDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache cache, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
+    async Task<DecisionAnswer> AnswerScoreAsync(ScoreDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache? cache, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
     {
         var levelIds = question.Levels.Select(l => l.Id).ToArray();
         var options = question.Levels.Select(l => new VdmChoiceOption(l.Id, VdmDecisionMapping.ContentsToText(l.Description))).ToArray();
@@ -226,7 +227,7 @@ public sealed class VdmDecisionClient : IDecisionClient
         IReadOnlyList<string> optionIds,
         IReadOnlyList<VdmChoiceOption> options,
         ReadOnlyMemory<float> embedding,
-        RequestEmbeddingCache cache,
+        RequestEmbeddingCache? cache,
         int nearestK,
         int minSupport,
         string goal,
@@ -242,12 +243,13 @@ public sealed class VdmDecisionClient : IDecisionClient
         VdmChoiceContext? context = null;
         if (head is not null)
         {
+            var requestCache = cache ?? throw new InvalidOperationException("A choice head requires the request embedding cache.");
             context = new VdmChoiceContext(
                 embedding,
                 stateText,
                 question,
                 options,
-                (text, ct) => cache.GetOrEmbedAsync(
+                (text, ct) => requestCache.GetOrEmbedAsync(
                     text,
                     (t, token) => new ValueTask<ReadOnlyMemory<float>>(store.EmbedAsync(t, token)),
                     ct),

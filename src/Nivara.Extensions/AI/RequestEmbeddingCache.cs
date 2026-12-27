@@ -9,8 +9,8 @@ namespace Nivara.AI;
 /// The default constructor owns a memory store. <see cref="RequestEmbeddingCacheBuilder"/> selects that store
 /// with <see cref="RequestEmbeddingCacheBuilderExtensions.UseMemory"/> or adapts another
 /// <see cref="IEmbeddingCacheStore"/> with <see cref="RequestEmbeddingCacheBuilder.Use"/>.
-/// This is not the application's shared cache. <see cref="VdmDecisionClient"/> creates one per call,
-/// seeds the state vector, and disposes it when that call returns.
+/// This is not the application's shared cache. <see cref="VdmDecisionClient"/> creates one per call that has a choice head,
+/// seeds the state vector, and disposes it when that call returns. A call with no head does not allocate a cache.
 /// A hit returns the stored <see cref="ReadOnlyMemory{T}"/>. The cache does not copy that buffer.
 /// </remarks>
 public sealed class RequestEmbeddingCache : IDisposable

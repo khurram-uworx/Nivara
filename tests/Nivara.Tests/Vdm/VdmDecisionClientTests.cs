@@ -1123,6 +1123,22 @@ public class VdmDecisionClientTests
     }
 
     [Test]
+    public async Task GetDecisionAsync_NoHead_EmbedsStateOnceAndDoesNotEmbedOptions()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = await CreateCountingStoreAsync(embedder);
+        using var client = new VdmDecisionClient(store);
+
+        var response = await client.GetDecisionAsync(SingleSharedQuestionRequest());
+        var answer = (UnansweredDecisionAnswer)response.Answers[0];
+
+        Assert.That(answer.Reason, Is.EqualTo(DecisionUnansweredReason.Refusal));
+        Assert.That(embedder.Count("billing refund duplicate charge billing"), Is.EqualTo(1));
+        Assert.That(embedder.Count(SharedOptionText), Is.EqualTo(0));
+        Assert.That(embedder.Count("account login password"), Is.EqualTo(0));
+    }
+
+    [Test]
     public void ReportNotApplicable_Whitespace_Throws()
     {
         var context = new VdmChoiceContext(
