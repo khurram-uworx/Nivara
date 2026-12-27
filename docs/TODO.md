@@ -102,4 +102,8 @@ Ask before any `dotnet test` that is not the targeted filter below. Planned chec
 
 ## G1 notes
 
-Filled in after the grounding pass. Implementation does not start until that pass is recorded and any decision it surfaces is cleared.
+Grounded 2026-12-27. No new decision. The human already cleared this plan; implementation proceeds.
+
+- Microsoft Learn, C# spec §12.6: a collection conversion to `ReadOnlySpan<E>` is a better collection conversion than one to an array or array-interface type (`IReadOnlyList<E>` included) when the element type is identical. A non-collection argument prefers an implicit span conversion over a non-span conversion when the argument matches neither parameter exactly. `OverloadResolutionPriority` is documented as a last resort and is not needed if those rules hold.
+- Compile-and-run probe at `C:\Users\khurram\AppData\Local\Temp\opencode\vdm-rank-probe` (throwaway, left for cleanup, not incorporated): `collection-double=span`, `array-double=span`, `list-double=list-double`, `iro-double=list-double`, `collection-float=list-float`, `array-float=list-float`, `list-float=list-float`, `iro-float=list-float`. No ambiguity. No attribute.
+- Code-memory impact of the span method is still only `tests/Nivara.Tests/Vdm/VdmRankingTests.cs`. `Nivara.Samples.Chat.Helpers.RankedCandidate` is a different symbol and is out of scope. The sample call remains the unindexed top-level statement.
