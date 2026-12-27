@@ -6,6 +6,15 @@ namespace Nivara.Helpers;
 static class ColumnFilterHelper
 {
     internal const int ConcatCoalesceMaxChunkRows = 10_000;
+
+    /// <summary>
+    /// Counts calls to <see cref="CreateFilteredColumn"/> and <see cref="ReorderColumn"/>.
+    /// The row-group gather path must not increment this.
+    /// </summary>
+    internal static int ReflectionInvokeCount { get; private set; }
+
+    internal static void ResetReflectionInvokeCount() => ReflectionInvokeCount = 0;
+
     static readonly MethodInfo s_createFilteredColumnTyped = getMethod(nameof(createFilteredColumnTyped));
     static readonly MethodInfo s_reorderColumnTyped = getMethod(nameof(reorderColumnTyped));
     static readonly MethodInfo s_createEmptyColumnTyped = getMethod(nameof(createEmptyColumnTyped));
@@ -24,6 +33,7 @@ static class ColumnFilterHelper
     /// </summary>
     public static IColumn CreateFilteredColumn(IColumn column, List<int> indices)
     {
+        ReflectionInvokeCount++;
         var elementType = column.ElementType;
         return (IColumn)s_createFilteredColumnTyped
             .MakeGenericMethod(elementType)
@@ -36,6 +46,7 @@ static class ColumnFilterHelper
     /// </summary>
     public static IColumn ReorderColumn(IColumn column, int[] indices)
     {
+        ReflectionInvokeCount++;
         var elementType = column.ElementType;
         return (IColumn)s_reorderColumnTyped
             .MakeGenericMethod(elementType)

@@ -226,6 +226,9 @@ sealed class SortOperation : IQueryOperation, IParallelSortOperation
     /// Fast path: pre-captures all column references once via delegates,
     /// eliminating per-comparison dictionary lookup and per-type dispatch.
     /// </summary>
+    internal int[] ComputeIndices(IReadOnlyDictionary<string, IColumn> input, int rowCount, CancellationToken ct = default)
+        => ComputeSortIndices(input, rowCount, ct);
+
     private int[] ComputeSortIndices(IReadOnlyDictionary<string, IColumn> input, int rowCount, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();

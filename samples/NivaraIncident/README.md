@@ -387,23 +387,29 @@ Scale 1 writes 1,000,000 requests. Analyses time the incident window (scenario A
 
 ## Performance: Nivara vs Polars
 
-Same Parquet, scenario A, incident window (666,665 rows returned, 840,000 read). Five analyses. One warmup plus 5 medians.
+Same Parquet, scenario A, incident window (666,665 rows returned). Five analyses. One warmup plus 5 medians.
 
 | | Polars | Nivara |
 |---|---:|---:|
-| End to end | 319.9 ms | 9035.1 ms |
+| End to end | 319.9 ms | 5600.1 ms |
 
-Nivara is 28.2× Polars. Both totals are the sum of the five medians, not a sixth stopwatch. Typed LINQ has no Polars counterpart and is not in the total.
+Nivara is 17.5× Polars. Both totals are the sum of the five medians, not a sixth stopwatch. Typed LINQ has no Polars counterpart and is not in the total. The 1 s and 3 s end-to-end bars are not claimed here. The sum is 5.6 s.
 
 | Analysis | Polars (ms) | Nivara (ms) |
 |---|---:|---:|
-| Degradation Ordering | 59.5 | 2398.4 |
-| Deployment Correlation | 116.2 | 3085.1 |
-| Saturation Ordering | 6.6 | 142.7 |
-| Regional Partitioning | 98.1 | 2409.5 |
-| Grouped Aggregation | 39.5 | 999.4 |
+| Degradation Ordering | 59.5 | 1203.9 |
+| Deployment Correlation | 116.2 | 1381.2 |
+| Saturation Ordering | 6.6 | 107.3 |
+| Regional Partitioning | 98.1 | 2098.5 |
+| Grouped Aggregation | 39.5 | 809.2 |
 
-*Source: `release/vCurrent/nivaraincident-1m-polars.txt` (Polars 1.43.2) and `release/vCurrent/nivaraincident-1m-nivara.txt`. 2026-12-27.*
+Phase lines from the Nivara artefact:
+
+- Degradation: `scan=553.2ms Filter=76.1ms Sort=388.4ms Rolling=5.5ms Shift=27.5ms Select=0.1ms`
+- Deployment: `scan=758.2ms Filter=64.2ms Sort=433.3ms`
+- Regional: `scan=415.2ms Filter=64.3ms Rank=1450.8ms`
+
+*Source: `release/vCurrent/nivaraincident-1m-polars.txt` (Polars 1.43.2, 2026-12-27) and `release/vCurrent/nivaraincident-1m-nivara.txt` (2026-12-28).*
 
 Online GEMM. Not Polars. One `Stopwatch`, one epoch, batch 128. Not a five-iteration median. No ratio.
 

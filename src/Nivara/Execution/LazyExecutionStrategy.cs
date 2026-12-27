@@ -1,5 +1,6 @@
 using Nivara.Diagnostics;
 using Nivara.Exceptions;
+using Nivara.Operations;
 using Nivara.Query;
 
 namespace Nivara.Execution;
@@ -47,19 +48,27 @@ sealed class LazyExecutionStrategy : ExecutionStrategyBase
         }
 
         IReadOnlyDictionary<string, IColumn> currentColumns;
+        int operationIndex = 0;
         try
         {
-            var source = System.Diagnostics.Stopwatch.StartNew();
-            currentColumns = await plan.Source.ExecuteAsync(ct).ConfigureAwait(false);
-            source.Stop();
-            context.ExecutionDiagnostics?.AddPhase("scan", source.Elapsed.TotalMilliseconds);
-            context.ExecutionDiagnostics?.AddRowsRead(QueryExecutor.GetRowCount(currentColumns));
+            if (RowGroupGather.CanApply(plan))
+            {
+                (currentColumns, operationIndex) = await RowGroupGather.ExecuteAsync(plan, context.ExecutionDiagnostics, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                var source = System.Diagnostics.Stopwatch.StartNew();
+                currentColumns = await plan.Source.ExecuteAsync(ct).ConfigureAwait(false);
+                source.Stop();
+                context.ExecutionDiagnostics?.AddPhase("scan", source.Elapsed.TotalMilliseconds);
+                context.ExecutionDiagnostics?.AddRowsRead(QueryExecutor.GetRowCount(currentColumns));
+            }
         }
         catch (OperationCanceledException)
         {
             throw;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not QueryExecutionException)
         {
             var diagnosticInfo = QueryPlanAnalyzer.GenerateDiagnosticInfo(plan, ex);
             throw new QueryExecutionException($"Data source execution failed: {ex.Message}. {diagnosticInfo}", ex);
@@ -71,27 +80,48 @@ sealed class LazyExecutionStrategy : ExecutionStrategyBase
             throw new QueryExecutionException($"Data source returned null columns. {diagnosticInfo}");
         }
 
-        for (int i = 0; i < plan.Operations.Count; i++)
+        for (int i = operationIndex; i < plan.Operations.Count;)
         {
             var operation = plan.Operations[i];
             try
             {
                 var step = System.Diagnostics.Stopwatch.StartNew();
-                currentColumns = await operation.ExecuteAsync(currentColumns, ct).ConfigureAwait(false);
+                string phase;
+                if (operation is FilterOperation)
+                {
+                    var filters = new List<FilterOperation>();
+                    int start = i;
+                    while (i < plan.Operations.Count && plan.Operations[i] is FilterOperation filter)
+                    {
+                        filters.Add(filter);
+                        i++;
+                    }
+
+                    currentColumns = FilterRun.Apply(currentColumns, filters, ct);
+                    phase = Query.OperationType.Filter;
+                    operation = plan.Operations[start];
+                }
+                else
+                {
+                    currentColumns = await operation.ExecuteAsync(currentColumns, ct).ConfigureAwait(false);
+                    phase = operation.OperationType;
+                    i++;
+                }
+
                 step.Stop();
-                context.ExecutionDiagnostics?.AddPhase(operation.OperationType.ToString(), step.Elapsed.TotalMilliseconds);
+                context.ExecutionDiagnostics?.AddPhase(phase, step.Elapsed.TotalMilliseconds);
 
                 if (currentColumns == null)
                 {
                     var diagnosticInfo = QueryPlanAnalyzer.GenerateDiagnosticInfo(plan);
-                    throw new QueryExecutionException($"Operation '{operation.OperationType}' at position {i + 1} returned null columns. {diagnosticInfo}");
+                    throw new QueryExecutionException($"Operation '{operation.OperationType}' at position {i} returned null columns. {diagnosticInfo}");
                 }
             }
             catch (Exception ex) when (ex is not QueryExecutionException && ex is not OperationCanceledException)
             {
                 var diagnosticInfo = QueryPlanAnalyzer.GenerateDiagnosticInfo(plan, ex);
                 throw new QueryExecutionException(
-                    $"Operation '{operation.OperationType}' at position {i + 1} failed: {ex.Message}. {diagnosticInfo}",
+                    $"Operation '{operation.OperationType}' at position {i} failed: {ex.Message}. {diagnosticInfo}",
                     operation.OperationType,
                     ex);
             }
