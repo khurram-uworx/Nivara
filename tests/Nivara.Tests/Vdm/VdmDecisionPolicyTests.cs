@@ -405,6 +405,36 @@ public class VdmDecisionPolicyTests
     }
 
     [Test]
+    public async Task GetDecisionAsync_ExactMatch_KeepsOnlyFingerprintEvidence()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateStoreAsync(embedder);
+        var exact = embedder.Embed(StateText).ToArray();
+        var near = exact.ToArray();
+        near[0] += 0.25f;
+        await store.UpsertAsync(new OutcomeRecord { Key = "exact", Option = "a", Outcome = 0.2, EvidenceId = "exact", Text = StateText, Vector = exact });
+        await store.UpsertAsync(new OutcomeRecord { Key = "near", Option = "a", Outcome = 0.9, EvidenceId = "near", Text = StateText, Vector = near });
+        await store.UpsertAsync(new OutcomeRecord { Key = "b", Option = "b", Outcome = 0.1, EvidenceId = "eb", Text = StateText, Vector = exact });
+        using var client = new VdmDecisionClient(store) { NearestK = 2 };
+
+        var open = (ChoiceDecisionAnswer)(await client.GetDecisionAsync(ChoiceRequest("a", "b"), new VdmDecisionOptions
+        {
+            IncludeDecisionTrace = true,
+        })).Answers[0];
+        var matched = (ChoiceDecisionAnswer)(await client.GetDecisionAsync(ChoiceRequest("a", "b"), new VdmDecisionOptions
+        {
+            ExactMatch = true,
+            IncludeDecisionTrace = true,
+        })).Answers[0];
+
+        Assert.That(VdmActionMetadata.TryGet(open, out var openMeta), Is.True);
+        Assert.That(openMeta!.EvidenceIdsByOption["a"], Is.EquivalentTo(new[] { "exact", "near" }));
+        Assert.That(VdmActionMetadata.TryGet(matched, out var matchedMeta), Is.True);
+        Assert.That(matchedMeta!.EvidenceIdsByOption["a"], Is.EqualTo(new[] { "exact" }));
+        Assert.That(matched.SelectedCandidateId, Is.EqualTo(open.SelectedCandidateId));
+    }
+
+    [Test]
     public async Task GetDecisionAsync_IncludeDecisionTrace_AttachesAnswerWithoutSampling()
     {
         using var embedder = new HashEmbeddingGenerator(dimensions: 384);
