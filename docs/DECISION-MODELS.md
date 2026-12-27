@@ -97,7 +97,7 @@ var response = await client.GetDecisionAsync(new DecisionRequest([
 ]) { State = JsonSerializer.SerializeToElement("refund duplicate charge") });
 ```
 
-`RequestEmbeddingCache` memoizes text embeddings for one profile and one piece of work. Build it, use it, and dispose it when that work ends. `UseMemory` owns an in-memory cache with no expiration and no size limit. `UseDictionary` owns a dictionary with that same lifetime, and each `Build` creates a new one. `Use` accepts an `IEmbeddingCacheStore` when another store should keep the vectors; the cache does not dispose a store you pass in. The last `Use*` wins. `VdmDecisionClient` does not use this cache yet.
+`RequestEmbeddingCache` memoizes text embeddings for one profile and one piece of work. Build it, use it, and dispose it when that work ends. `UseMemory` owns an in-memory cache with no expiration and no size limit. `UseDictionary` owns a dictionary with that same lifetime, and each `Build` creates a new one. `Use` accepts an `IEmbeddingCacheStore` when another store should keep the vectors; the cache does not dispose a store you pass in. The last `Use*` wins. `VdmDecisionClient.GetDecisionAsync` creates one cache per call with the store profile, seeds the state vector it already embedded, and disposes the cache when that call returns. A later call constructs a new cache and embeds again.
 
 <!-- Illustrative only (not gate-compiled; DECISION-MODELS.md is ungated) -->
 ```csharp

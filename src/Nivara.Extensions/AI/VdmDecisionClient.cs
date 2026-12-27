@@ -90,11 +90,15 @@ public sealed class VdmDecisionClient : IDecisionClient
         string stateText = VdmDecisionMapping.StateToText(request);
         ReadOnlyMemory<float> embedding = await store.EmbedAsync(stateText, cancellationToken).ConfigureAwait(false);
 
+        // One cache for this call. A later GetDecisionAsync constructs another and embeds again.
+        using var cache = new RequestEmbeddingCache(store.Profile);
+        cache.Set(stateText, embedding);
+
         var answers = new List<DecisionAnswer>(request.Questions.Count);
         foreach (var question in request.Questions)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            answers.Add(await AnswerAsync(question, stateText, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false));
+            answers.Add(await AnswerAsync(question, stateText, embedding, cache, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false));
         }
 
         return new DecisionResponse(answers)
@@ -128,22 +132,22 @@ public sealed class VdmDecisionClient : IDecisionClient
         return (nearestK, minSupport, goal);
     }
 
-    async Task<DecisionAnswer> AnswerAsync(DecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
+    async Task<DecisionAnswer> AnswerAsync(DecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache cache, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
     {
         switch (question)
         {
             case BinaryDecisionQuestion binary:
-                return await AnswerBinaryAsync(binary, stateText, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
+                return await AnswerBinaryAsync(binary, stateText, embedding, cache, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
             case ChoiceDecisionQuestion choice:
-                return await AnswerChoiceAsync(choice, stateText, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
+                return await AnswerChoiceAsync(choice, stateText, embedding, cache, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
             case ScoreDecisionQuestion score:
-                return await AnswerScoreAsync(score, stateText, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
+                return await AnswerScoreAsync(score, stateText, embedding, cache, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
             default:
                 throw new NotSupportedException($"Decision question type '{question.GetType().Name}' is not supported by the Nivara VDM decision client.");
         }
     }
 
-    async Task<DecisionAnswer> AnswerBinaryAsync(BinaryDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
+    async Task<DecisionAnswer> AnswerBinaryAsync(BinaryDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache cache, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
     {
         var optionIds = new[] { "true", "false" };
         var options = new[]
@@ -151,7 +155,7 @@ public sealed class VdmDecisionClient : IDecisionClient
             new VdmChoiceOption("true", VdmDecisionMapping.ContentsToText(question.TrueDescription)),
             new VdmChoiceOption("false", VdmDecisionMapping.ContentsToText(question.FalseDescription)),
         };
-        var decision = await DecideDistributionAsync(question, stateText, optionIds, options, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
+        var decision = await DecideDistributionAsync(question, stateText, optionIds, options, embedding, cache, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
         if (decision.Probabilities is null)
             return Refused(question, decision.Metadata);
 
@@ -161,11 +165,11 @@ public sealed class VdmDecisionClient : IDecisionClient
         return answer;
     }
 
-    async Task<DecisionAnswer> AnswerChoiceAsync(ChoiceDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
+    async Task<DecisionAnswer> AnswerChoiceAsync(ChoiceDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache cache, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
     {
         var optionIds = question.Candidates.Select(c => c.Id).ToArray();
         var options = question.Candidates.Select(c => new VdmChoiceOption(c.Id, VdmDecisionMapping.ContentsToText(c.Description))).ToArray();
-        var decision = await DecideDistributionAsync(question, stateText, optionIds, options, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
+        var decision = await DecideDistributionAsync(question, stateText, optionIds, options, embedding, cache, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
         if (decision.Probabilities is null)
             return Refused(question, decision.Metadata);
 
@@ -189,11 +193,11 @@ public sealed class VdmDecisionClient : IDecisionClient
         return answer;
     }
 
-    async Task<DecisionAnswer> AnswerScoreAsync(ScoreDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
+    async Task<DecisionAnswer> AnswerScoreAsync(ScoreDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache cache, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
     {
         var levelIds = question.Levels.Select(l => l.Id).ToArray();
         var options = question.Levels.Select(l => new VdmChoiceOption(l.Id, VdmDecisionMapping.ContentsToText(l.Description))).ToArray();
-        var decision = await DecideDistributionAsync(question, stateText, levelIds, options, embedding, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
+        var decision = await DecideDistributionAsync(question, stateText, levelIds, options, embedding, cache, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
         if (decision.Probabilities is null)
             return Refused(question, decision.Metadata);
 
@@ -222,6 +226,7 @@ public sealed class VdmDecisionClient : IDecisionClient
         IReadOnlyList<string> optionIds,
         IReadOnlyList<VdmChoiceOption> options,
         ReadOnlyMemory<float> embedding,
+        RequestEmbeddingCache cache,
         int nearestK,
         int minSupport,
         string goal,
@@ -242,7 +247,10 @@ public sealed class VdmDecisionClient : IDecisionClient
                 stateText,
                 question,
                 options,
-                (text, ct) => new ValueTask<ReadOnlyMemory<float>>(store.EmbedAsync(text, ct)),
+                (text, ct) => cache.GetOrEmbedAsync(
+                    text,
+                    (t, token) => new ValueTask<ReadOnlyMemory<float>>(store.EmbedAsync(t, token)),
+                    ct),
                 nearestK,
                 minSupport,
                 goal);
