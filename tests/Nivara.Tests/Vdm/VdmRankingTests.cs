@@ -204,6 +204,22 @@ public class VdmRankingTests
         AssertSameRanking(VdmRanking.RankCandidates(ids, asList), VdmRanking.RankCandidates(ids, scores));
     }
 
+    [Test]
+    public void MaxCandidates_IsTheEnforcedCap()
+    {
+        Assert.That(VdmRanking.MaxCandidates, Is.EqualTo(512));
+
+        var ids = new string[VdmRanking.MaxCandidates + 1];
+        var scores = new double[ids.Length];
+        for (int i = 0; i < ids.Length; i++)
+        {
+            ids[i] = $"c{i}";
+            scores[i] = 1;
+        }
+
+        Assert.That(() => VdmRanking.RankCandidates(ids, scores), Throws.TypeOf<ArgumentOutOfRangeException>());
+    }
+
     static void AssertSameRanking(CandidateRankingResult actual, CandidateRankingResult expected)
     {
         Assert.That(actual.Semantics, Is.EqualTo(expected.Semantics));

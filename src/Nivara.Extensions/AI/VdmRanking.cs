@@ -33,7 +33,11 @@ public sealed record CandidateRankingResult(
 /// </remarks>
 public static class VdmRanking
 {
-    const int MaxCandidates = 512;
+    /// <summary>
+    /// Maximum candidate count accepted by every <c>RankCandidates</c> overload.
+    /// The cap is intentional: the result materializes the full order, and there is no streaming path above it.
+    /// </summary>
+    public const int MaxCandidates = 512;
 
     /// <summary>Explicit semantics statement attached to every <see cref="CandidateRankingResult"/>.</summary>
     public const string DefaultSemantics = "Pointwise ranking over per-row candidate scores; per-row probabilities are not a distribution over candidates, rank weights are a convenience normalization, and neither is a posterior.";
