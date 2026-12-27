@@ -284,6 +284,14 @@ if (SampleArgs.HasFlag(args, "--decision-log"))
     return;
 }
 
+if (SampleArgs.HasFlag(args, "--choice-heads"))
+{
+    await ChoiceHeadDemo.RunAsync(store, dimensions, options, seeds, query, silkRuntime);
+    totalSw.Stop();
+    Console.WriteLine($"--choice-heads: demo complete. total={totalSw.ElapsedMilliseconds} ms");
+    return;
+}
+
 var trainSeeds = seeds.Where(s => s.key is not ("acct-3" or "bill-3" or "ship-3")).ToArray();
 var heldOutSeeds = seeds.Where(s => s.key is "acct-3" or "bill-3" or "ship-3").ToArray();
 var trainSw = Stopwatch.StartNew();
