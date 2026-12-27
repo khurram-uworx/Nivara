@@ -47,6 +47,10 @@ dotnet run --project samples/NivaraVdm -c Release -- --space-ops-tools --embedde
 # Deterministic on --embedder hash. Exits before the trained head and the endpoint.
 dotnet run --project samples/NivaraVdm -c Release -- --decision-log --embedder hash
 
+# Cosine, custom, and AutoDiff heads through VdmDecisionClient. Exits before the served head.
+# Hash is deterministic, not semantic. Prints choice/refusal metadata, fallback reasons, and learned loss.
+dotnet run --project samples/NivaraVdm -c Release -- --choice-heads --embedder hash
+
 # Run demo + start the SystemOne-shaped endpoint on http://localhost:5080
 dotnet run --project samples/NivaraVdm -c Release -- --embedder minilm
 ```
@@ -62,6 +66,7 @@ Options:
 - `--space-ops`: run the geometric space-ops demo over the seed embeddings (nearest reference, k-NN outliers, membership, population shift) and exit. No head/training.
 - `--space-ops-tools`: register the `SpaceOps` MEAI `AIFunction` tools, print their names/descriptions, invoke `spaceNearestReference` with JSON-shaped arguments over the seed embeddings, and exit. No head/training.
 - `--decision-log`: run `DecideNearestOutcomeBatchAsync` over three fixed state texts with `NearestOutcomeDecisionOptions { Epsilon = 0.2, Random = new Random(14) }`, print one `OutcomeDecisionLog` row per state (action, propensity, exploratory, evidence ids in option order), then `VdmRanking.RankCandidates` on fixed scores that tie (`acct-3` before `bill-3`). Exits before head training and the endpoint. `--embedder hash` is the deterministic path. Seed 14 is fixed so the first item explores on this runtime; propensity numbers are not a cross-runtime contract. No IPS/SNIPS/ESS. Rank weight is not a posterior. `--benchmark` and `--space-ops` / `--space-ops-tools` are checked first and win if combined with this flag. `--silk` is still constructed at startup and still fails closed without OpenCL; this mode does not use it.
+- `--choice-heads`: inject three `IVdmChoiceHead` implementations into `VdmDecisionClient` and exit before the served linear head and the endpoint. Prints `choice-heads` lines for a cosine decision, a missing-question fallback, a `no_match` fallback, a custom decision, a custom deferral, a custom refusal, and a learned head before and after training. `--benchmark`, `--space-ops`, `--space-ops-tools`, and `--decision-log` are checked first and win if combined. `--embedder hash` is deterministic and not semantic. `--silk` scores the cosine head on OpenCL (`headId=silk-cosine`); the learned head stays CPU.
 - `--warmup N` / `--iters N`: benchmark pass counts (defaults: 3 warmup, 10 timed).
 - `--model-dir <path>`: override model directory for `minilm`/`embeddinggemma2`.
 - `--silk`: run SpaceOps and both VDM heads on Silk/OpenCL. Construction fails if OpenCL is unavailable; there is no CPU fallback. Without this flag the heads stay on CPU even when `--embedder minilm` or `embeddinggemma2` already runs the reader on Silk. F32 only. This is a showcase, not a throughput recommendation: a few output classes do not hide kernel launch cost.
@@ -130,6 +135,16 @@ var result = await nearest.InvokeAsync(new AIFunctionArguments
 
 `--space-ops-tools` runs this flow end-to-end over the seed embeddings.
 
+## Choice heads
+
+`--choice-heads` is the runnable demonstration that a decision strategy is replaceable. The same outcome store is shared. Each head is passed to `new VdmDecisionClient(store, head)`. A non-null head decision is final. `null` falls back to nearest-outcome evidence. `VdmDecisionMetadata.TryGet` reads source, head id, calibration, none probability, abstention, and fallback reason from either a choice answer or a refusal.
+
+1. **Zero-shot cosine.** `VdmCosineAbstentionChoiceHead.Heuristic` on CPU, or the Silk cosine head when `--silk` is set. A question whose billing description overlaps the state is decided by the head. Blank instructions fall back with `missing_question`. A `no_match` option falls back with `none_label`.
+2. **Custom strategy.** `KeywordMarginChoiceHead` (`headId=keyword-margin`) scores option descriptions against the state and instructions. The token `defer` reports not applicable and returns null, so the client falls back with `not_applicable`. The token `abstain` returns a non-null abstention, which is a final refusal (`source=head`, `abstention=threshold`) and does not fall back.
+3. **AutoDiff head.** `SampleLearnedChoiceHead` (`headId=sample-linear`) owns a seeded `Linear<float>`, `CrossEntropyLoss<float>`, and `Adam<float>`. Training runs inside `GradientUtils.Grad()` on frozen store embeddings (the six train seeds, not `acct-3` / `bill-3` / `ship-3`). The printed `loss` and `bias0` are the before/after view of that strategy. This head stays on CPU even when `--silk` is set. It is a sample, not a second library trainer.
+
+Hash overlap can select `billing` without a semantic embedder. That pins the wiring. It is not a claim that hash embeddings understand the question.
+
 ## Architecture
 
 ```mermaid
@@ -163,6 +178,7 @@ flowchart LR
 | `ReverseGradTensor<T>` / `GradientUtils.Grad()` | `VdmLinearChoiceHead` | Manual AutoDiff training scope |
 | `Linear<float>` / `CrossEntropyLoss<float>` / `Adam<float>` | `VdmLinearChoiceHead` | Linear choice head training (frozen reader) |
 | `VdmDecisionClient` / MEAI `IDecisionClient` | `Program.cs` | `/v1/systemone` SystemOne/Ollama wire endpoint mapped to MEAI `DecisionRequest`/`DecisionResponse` internally |
+| `IVdmChoiceHead` / `VdmCosineAbstentionChoiceHead` | `ChoiceHeadDemo.cs` `--choice-heads` | Zero-shot cosine, custom, and sample AutoDiff heads injected into `VdmDecisionClient`; fallback and refusal metadata |
 | `SpaceOps` (nearest/membership/shift/counterfactual) | `Program.cs` | Geometric vector-space decisions over caller-supplied embeddings; no head/training, not a posterior |
 | `SpaceOpsAIFunctions` (MEAI `AIFunction`) | `Program.cs` | Agent-tool wrappers with flat-array JSON inputs, caveated descriptions, and clear input errors |
 | `NearestOutcomeDecisionOptions` / `DecideNearestOutcomeBatchAsync` | `OutcomeStore.cs`, `Program.cs` `--decision-log` | Optional epsilon-greedy action/propensity metadata and ordered batch decisions (any count, including none; no item cap) |
@@ -194,6 +210,7 @@ samples/Nivara.Samples/
 
 samples/NivaraVdm/
 ├── Program.cs                # End-to-end demo + /v1/systemone endpoint
+├── ChoiceHeadDemo.cs         # --choice-heads: cosine, custom, and AutoDiff heads through VdmDecisionClient
 ├── README.md                 # This file
 ├── NivaraVdm.csproj
 └── Python/
