@@ -43,7 +43,7 @@ public static class Analysis
     public static double LastSilkKernelMilliseconds { get; private set; }
 
     /// <summary>Scan and operation times from the last query collect. Empty when that path did not record them.</summary>
-    public static string LastPhaseLine { get; private set; } = "";
+    public static string LastPhaseLine { get; set; } = "";
 
     static readonly string[] DegradationColumns = ["Timestamp", "Service", "Endpoint", "StatusCode"];
     static readonly string[] DeploymentColumns = ["Timestamp", "Service", "Endpoint", "StatusCode", "Region"];

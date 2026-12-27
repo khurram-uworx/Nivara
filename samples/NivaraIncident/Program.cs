@@ -590,6 +590,7 @@ void PrintTopOps(OperationSummary summary)
 
 void RunBenchmarkIteration(string name, int iters, int warmup, Func<NivaraFrame> run)
 {
+    Analysis.LastPhaseLine = "";
     var times = new double[iters];
     long rowCount = 0;
     int totalRuns = warmup + iters;
