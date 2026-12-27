@@ -198,3 +198,18 @@ const Nivara.AI.VdmDecisionOptions.UnsupportedValueKey = "nivara.vdm.unsupported
 static Nivara.AI.VdmRanking.RankCandidates(System.Collections.Generic.IReadOnlyList<string!>! candidateIds, System.Collections.Generic.IReadOnlyList<double>! scores) -> Nivara.AI.CandidateRankingResult!
 static Nivara.AI.VdmRanking.RankCandidates(System.Collections.Generic.IReadOnlyList<string!>! candidateIds, System.Collections.Generic.IReadOnlyList<float>! scores) -> Nivara.AI.CandidateRankingResult!
 const Nivara.AI.VdmRanking.MaxCandidates = 512 -> int
+Nivara.AI.CandidateScore
+Nivara.AI.CandidateScore.<Clone>$() -> Nivara.AI.CandidateScore!
+Nivara.AI.CandidateScore.CandidateId.get -> string!
+Nivara.AI.CandidateScore.CandidateId.init -> void
+Nivara.AI.CandidateScore.CandidateScore(string! CandidateId, double Score) -> void
+Nivara.AI.CandidateScore.Deconstruct(out string! CandidateId, out double Score) -> void
+Nivara.AI.CandidateScore.Equals(Nivara.AI.CandidateScore? other) -> bool
+Nivara.AI.CandidateScore.Score.get -> double
+Nivara.AI.CandidateScore.Score.init -> void
+override Nivara.AI.CandidateScore.Equals(object? obj) -> bool
+override Nivara.AI.CandidateScore.GetHashCode() -> int
+override Nivara.AI.CandidateScore.ToString() -> string!
+static Nivara.AI.CandidateScore.operator !=(Nivara.AI.CandidateScore? left, Nivara.AI.CandidateScore? right) -> bool
+static Nivara.AI.CandidateScore.operator ==(Nivara.AI.CandidateScore? left, Nivara.AI.CandidateScore? right) -> bool
+static Nivara.AI.VdmRanking.RankCandidates(System.Collections.Generic.IReadOnlyList<Nivara.AI.CandidateScore!>! candidates) -> Nivara.AI.CandidateRankingResult!

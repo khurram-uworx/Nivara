@@ -205,6 +205,77 @@ public class VdmRankingTests
     }
 
     [Test]
+    public void RankCandidates_CandidateScores_MatchSpanOverload()
+    {
+        CandidateScore[] rows =
+        [
+            new("b", 0.5),
+            new("a", 0.5),
+            new("c", 0.2)
+        ];
+
+        var fromSpan = VdmRanking.RankCandidates(["b", "a", "c"], new[] { 0.5, 0.5, 0.2 });
+        AssertSameRanking(VdmRanking.RankCandidates(rows), fromSpan);
+        AssertSameRanking(VdmRanking.RankCandidates([new CandidateScore("b", 0.5), new CandidateScore("a", 0.5), new CandidateScore("c", 0.2)]), fromSpan);
+        Assert.That(fromSpan.Candidates.Select(c => c.CandidateId), Is.EqualTo(new[] { "a", "b", "c" }));
+
+        IReadOnlyList<CandidateScore> zeros = [new CandidateScore("c", 0), new CandidateScore("a", 0), new CandidateScore("b", 0)];
+        AssertSameRanking(
+            VdmRanking.RankCandidates(zeros),
+            VdmRanking.RankCandidates(["c", "a", "b"], new[] { 0d, 0d, 0d }));
+
+        IReadOnlyList<CandidateScore> extreme = [new CandidateScore("a", double.MaxValue), new CandidateScore("b", double.MaxValue)];
+        AssertSameRanking(
+            VdmRanking.RankCandidates(extreme),
+            VdmRanking.RankCandidates(["a", "b"], new[] { double.MaxValue, double.MaxValue }));
+    }
+
+    [Test]
+    public void RankCandidates_CandidateScores_RejectInvalidInputs()
+    {
+        var nullList = Assert.Throws<ArgumentNullException>(() => VdmRanking.RankCandidates((IReadOnlyList<CandidateScore>)null!));
+        Assert.That(nullList!.ParamName, Is.EqualTo("candidates"));
+
+        var nullRow = Assert.Throws<ArgumentException>(() => VdmRanking.RankCandidates(new CandidateScore[] { null! }));
+        Assert.That(nullRow!.ParamName, Is.EqualTo("candidates"));
+
+        var empty = Assert.Throws<ArgumentException>(() => VdmRanking.RankCandidates(Array.Empty<CandidateScore>()));
+        Assert.That(empty!.ParamName, Is.EqualTo("candidates"));
+
+        var duplicate = Assert.Throws<ArgumentException>(() => VdmRanking.RankCandidates([new CandidateScore("a", 0.1), new CandidateScore("a", 0.2)]));
+        Assert.That(duplicate!.ParamName, Is.EqualTo("candidates"));
+
+        var blank = Assert.Throws<ArgumentException>(() => VdmRanking.RankCandidates([new CandidateScore(" ", 0.1)]));
+        Assert.That(blank!.ParamName, Is.EqualTo("candidates"));
+
+        var negative = Assert.Throws<ArgumentOutOfRangeException>(() => VdmRanking.RankCandidates([new CandidateScore("a", -0.2)]));
+        Assert.That(negative!.ParamName, Is.EqualTo("candidates"));
+
+        var nan = Assert.Throws<ArgumentOutOfRangeException>(() => VdmRanking.RankCandidates([new CandidateScore("a", double.NaN)]));
+        Assert.That(nan!.ParamName, Is.EqualTo("candidates"));
+
+        var tooMany = Assert.Throws<ArgumentOutOfRangeException>(() => VdmRanking.RankCandidates(new CandidateScore[VdmRanking.MaxCandidates + 1]));
+        Assert.That(tooMany!.ParamName, Is.EqualTo("candidates"));
+    }
+
+    [Test]
+    public void RankCandidates_CandidateScores_AcceptsExactlyMaxCandidates()
+    {
+        int count = VdmRanking.MaxCandidates;
+        var rows = new CandidateScore[count];
+        var ids = new string[count];
+        var scores = new double[count];
+        for (int i = 0; i < count; i++)
+        {
+            ids[i] = $"c{i:D3}";
+            scores[i] = count - i;
+            rows[i] = new CandidateScore(ids[i], scores[i]);
+        }
+
+        AssertSameRanking(VdmRanking.RankCandidates(rows), VdmRanking.RankCandidates(ids, scores));
+    }
+
+    [Test]
     public void MaxCandidates_IsTheEnforcedCap()
     {
         Assert.That(VdmRanking.MaxCandidates, Is.EqualTo(512));
