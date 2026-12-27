@@ -46,12 +46,19 @@ def get_incident_ticks(scenario_id: str, requests_path: str) -> tuple[int, int]:
     return base + start_min * minute, base + end_min * minute
 
 
-def time_fn(label: str, fn):
-    """Run fn(), print timing + row count, return the result."""
-    t0 = time.perf_counter()
-    result = fn()
-    elapsed_ms = (time.perf_counter() - t0) * 1000
-    rows = result.height if isinstance(result, pl.DataFrame) else "?"
+def time_fn(label: str, fn, iterations: int = 5):
+    """One warmup plus iterations, then the median. Matches the Nivara CLI convention."""
+    fn()
+    samples = []
+    rows = "?"
+    for _ in range(iterations):
+        t0 = time.perf_counter()
+        result = fn()
+        samples.append((time.perf_counter() - t0) * 1000)
+        rows = result.height if isinstance(result, pl.DataFrame) else "?"
+    samples.sort()
+    mid = len(samples) // 2
+    elapsed_ms = samples[mid] if len(samples) % 2 == 1 else (samples[mid - 1] + samples[mid]) / 2
     print(f"  {label:<24s} {elapsed_ms:>8.1f} ms  ({rows} rows)")
     return result
 
@@ -209,7 +216,7 @@ def main():
 
     start, end = get_incident_ticks(args.scenario, str(requests_path))
 
-    print(f"=== Benchmark: Polars {pl.__version__} ===")
+    print(f"=== Benchmark: Polars {pl.__version__} (1 warmup + 5 iterations, median) ===")
     print(f"Dataset: {ds}")
     print()
 
