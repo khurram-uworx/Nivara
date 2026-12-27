@@ -87,6 +87,7 @@ public sealed class VdmDecisionClient : IDecisionClient
             throw new ArgumentException("The decision request must provide state, contents, or both.", nameof(request));
 
         var (nearestK, minSupport, goal) = ResolveNearestOutcomeOptions(options);
+        var policy = ResolveNearestPolicy(options);
         string stateText = VdmDecisionMapping.StateToText(request);
         ReadOnlyMemory<float> embedding = await store.EmbedAsync(stateText, cancellationToken).ConfigureAwait(false);
 
@@ -99,7 +100,7 @@ public sealed class VdmDecisionClient : IDecisionClient
         foreach (var question in request.Questions)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            answers.Add(await AnswerAsync(question, stateText, embedding, cache, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false));
+            answers.Add(await AnswerAsync(question, stateText, embedding, cache, nearestK, minSupport, goal, policy, cancellationToken).ConfigureAwait(false));
         }
 
         return new DecisionResponse(answers)
@@ -133,22 +134,105 @@ public sealed class VdmDecisionClient : IDecisionClient
         return (nearestK, minSupport, goal);
     }
 
-    async Task<DecisionAnswer> AnswerAsync(DecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache? cache, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
+    static ResolvedNearestPolicy ResolveNearestPolicy(DecisionOptions? options)
+    {
+        double? epsilon = null;
+        double? unsupportedValue = null;
+        int? randomSeed = null;
+        Random? random = null;
+        IReadOnlyDictionary<string, object?>? filters = null;
+        bool? exactMatch = null;
+        bool includeTrace = false;
+        bool typedSeed = false;
+
+        if (options?.AdditionalProperties is { } props)
+        {
+            if (props.TryGetValue<double>(VdmDecisionOptions.EpsilonKey, out var eps)) epsilon = eps;
+            if (props.TryGetValue<double>(VdmDecisionOptions.UnsupportedValueKey, out var unsupported)) unsupportedValue = unsupported;
+            if (props.TryGetValue<int>(VdmDecisionOptions.RandomSeedKey, out var seed)) randomSeed = seed;
+        }
+
+        if (options is VdmDecisionOptions vdm)
+        {
+            if (vdm.Epsilon.HasValue) epsilon = vdm.Epsilon;
+            if (vdm.UnsupportedValue.HasValue) unsupportedValue = vdm.UnsupportedValue;
+            if (vdm.Random is not null) random = vdm.Random;
+            if (vdm.RandomSeed.HasValue)
+            {
+                randomSeed = vdm.RandomSeed;
+                typedSeed = true;
+            }
+
+            if (vdm.Filters is { Count: > 0 }) filters = vdm.Filters;
+            if (vdm.ExactMatch.HasValue) exactMatch = vdm.ExactMatch;
+            includeTrace = vdm.IncludeDecisionTrace;
+        }
+
+        if (epsilon is { } epsilonValue && (!double.IsFinite(epsilonValue) || epsilonValue < 0d || epsilonValue > 1d))
+            throw new ArgumentOutOfRangeException(nameof(options), epsilonValue, "Epsilon must be finite and within [0, 1].");
+        if (unsupportedValue is { } prior && !double.IsFinite(prior))
+            throw new ArgumentOutOfRangeException(nameof(options), prior, "UnsupportedValue must be finite.");
+        ValidateFilters(filters, nameof(options));
+
+        bool randomRequested = random is not null || randomSeed.HasValue;
+        if (random is not null && typedSeed)
+            throw new ArgumentException("Do not set both Random and RandomSeed.", nameof(options));
+        if (epsilon.HasValue && !randomRequested)
+            throw new ArgumentException("Epsilon requires Random or RandomSeed.", nameof(options));
+        if (randomRequested && !epsilon.HasValue)
+            throw new ArgumentException("Random or RandomSeed requires Epsilon.", nameof(options));
+
+        Random? resolvedRandom = random;
+        if (resolvedRandom is null && randomSeed.HasValue)
+            resolvedRandom = new Random(randomSeed.Value);
+
+        bool hasPolicy = epsilon.HasValue || unsupportedValue.HasValue || filters is not null || exactMatch.HasValue;
+        NearestOutcomeDecisionOptions? decisionOptions = hasPolicy
+            ? new NearestOutcomeDecisionOptions
+            {
+                Epsilon = epsilon,
+                UnsupportedValue = unsupportedValue,
+                Random = resolvedRandom,
+                Filters = filters,
+                ExactMatch = exactMatch ?? false,
+            }
+            : null;
+        return new ResolvedNearestPolicy(decisionOptions, includeTrace || decisionOptions is not null);
+    }
+
+    static void ValidateFilters(IReadOnlyDictionary<string, object?>? filters, string paramName)
+    {
+        if (filters is null)
+            return;
+        if (filters.Count > 32)
+            throw new ArgumentException("At most 32 metadata filters are supported.", paramName);
+        foreach (var (key, value) in filters)
+        {
+            if (string.IsNullOrWhiteSpace(key))
+                throw new ArgumentException("Metadata filter keys must not be empty.", paramName);
+            if (value is double number && !double.IsFinite(number))
+                throw new ArgumentException($"Metadata filter '{key}' must be finite.", paramName);
+            if (value is float single && !float.IsFinite(single))
+                throw new ArgumentException($"Metadata filter '{key}' must be finite.", paramName);
+        }
+    }
+
+    async Task<DecisionAnswer> AnswerAsync(DecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache? cache, int nearestK, int minSupport, string goal, ResolvedNearestPolicy policy, CancellationToken cancellationToken)
     {
         switch (question)
         {
             case BinaryDecisionQuestion binary:
-                return await AnswerBinaryAsync(binary, stateText, embedding, cache, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
+                return await AnswerBinaryAsync(binary, stateText, embedding, cache, nearestK, minSupport, goal, policy, cancellationToken).ConfigureAwait(false);
             case ChoiceDecisionQuestion choice:
-                return await AnswerChoiceAsync(choice, stateText, embedding, cache, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
+                return await AnswerChoiceAsync(choice, stateText, embedding, cache, nearestK, minSupport, goal, policy, cancellationToken).ConfigureAwait(false);
             case ScoreDecisionQuestion score:
-                return await AnswerScoreAsync(score, stateText, embedding, cache, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
+                return await AnswerScoreAsync(score, stateText, embedding, cache, nearestK, minSupport, goal, policy, cancellationToken).ConfigureAwait(false);
             default:
                 throw new NotSupportedException($"Decision question type '{question.GetType().Name}' is not supported by the Nivara VDM decision client.");
         }
     }
 
-    async Task<DecisionAnswer> AnswerBinaryAsync(BinaryDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache? cache, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
+    async Task<DecisionAnswer> AnswerBinaryAsync(BinaryDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache? cache, int nearestK, int minSupport, string goal, ResolvedNearestPolicy policy, CancellationToken cancellationToken)
     {
         var optionIds = new[] { "true", "false" };
         var options = new[]
@@ -156,23 +240,23 @@ public sealed class VdmDecisionClient : IDecisionClient
             new VdmChoiceOption("true", VdmDecisionMapping.ContentsToText(question.TrueDescription)),
             new VdmChoiceOption("false", VdmDecisionMapping.ContentsToText(question.FalseDescription)),
         };
-        var decision = await DecideDistributionAsync(question, stateText, optionIds, options, embedding, cache, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
+        var decision = await DecideDistributionAsync(question, stateText, optionIds, options, embedding, cache, nearestK, minSupport, goal, policy, cancellationToken).ConfigureAwait(false);
         if (decision.Probabilities is null)
-            return Refused(question, decision.Metadata);
+            return Refused(question, decision.Metadata, decision.Action);
 
         double trueProbability = decision.Probabilities.TryGetValue("true", out var p) ? p : 0d;
         var answer = new BinaryDecisionAnswer(question.Id, trueProbability);
-        decision.Metadata.AttachTo(answer);
+        Attach(answer, decision.Metadata, decision.Action);
         return answer;
     }
 
-    async Task<DecisionAnswer> AnswerChoiceAsync(ChoiceDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache? cache, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
+    async Task<DecisionAnswer> AnswerChoiceAsync(ChoiceDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache? cache, int nearestK, int minSupport, string goal, ResolvedNearestPolicy policy, CancellationToken cancellationToken)
     {
         var optionIds = question.Candidates.Select(c => c.Id).ToArray();
         var options = question.Candidates.Select(c => new VdmChoiceOption(c.Id, VdmDecisionMapping.ContentsToText(c.Description))).ToArray();
-        var decision = await DecideDistributionAsync(question, stateText, optionIds, options, embedding, cache, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
+        var decision = await DecideDistributionAsync(question, stateText, optionIds, options, embedding, cache, nearestK, minSupport, goal, policy, cancellationToken).ConfigureAwait(false);
         if (decision.Probabilities is null)
-            return Refused(question, decision.Metadata);
+            return Refused(question, decision.Metadata, decision.Action);
 
         var probabilities = new List<DecisionProbability>(optionIds.Length);
         string selected = optionIds[0];
@@ -190,17 +274,17 @@ public sealed class VdmDecisionClient : IDecisionClient
         }
 
         var answer = new ChoiceDecisionAnswer(question.Id, selected, probabilities);
-        (decision.Metadata with { Confidence = best }).AttachTo(answer);
+        Attach(answer, decision.Metadata with { Confidence = best }, decision.Action);
         return answer;
     }
 
-    async Task<DecisionAnswer> AnswerScoreAsync(ScoreDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache? cache, int nearestK, int minSupport, string goal, CancellationToken cancellationToken)
+    async Task<DecisionAnswer> AnswerScoreAsync(ScoreDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache? cache, int nearestK, int minSupport, string goal, ResolvedNearestPolicy policy, CancellationToken cancellationToken)
     {
         var levelIds = question.Levels.Select(l => l.Id).ToArray();
         var options = question.Levels.Select(l => new VdmChoiceOption(l.Id, VdmDecisionMapping.ContentsToText(l.Description))).ToArray();
-        var decision = await DecideDistributionAsync(question, stateText, levelIds, options, embedding, cache, nearestK, minSupport, goal, cancellationToken).ConfigureAwait(false);
+        var decision = await DecideDistributionAsync(question, stateText, levelIds, options, embedding, cache, nearestK, minSupport, goal, policy, cancellationToken).ConfigureAwait(false);
         if (decision.Probabilities is null)
-            return Refused(question, decision.Metadata);
+            return Refused(question, decision.Metadata, decision.Action);
 
         var probabilities = new List<DecisionProbability>(levelIds.Length);
         double best = double.NegativeInfinity;
@@ -217,7 +301,7 @@ public sealed class VdmDecisionClient : IDecisionClient
         double? expected = provisional.GetExpectedScore(question);
         // Recreate with the computed score so the answer carries the provider-reported score.
         var answer = new ScoreDecisionAnswer(question.Id, expected, probabilities);
-        (decision.Metadata with { Confidence = best < 0 ? 0d : best }).AttachTo(answer);
+        Attach(answer, decision.Metadata with { Confidence = best < 0 ? 0d : best }, decision.Action);
         return answer;
     }
 
@@ -231,6 +315,7 @@ public sealed class VdmDecisionClient : IDecisionClient
         int nearestK,
         int minSupport,
         string goal,
+        ResolvedNearestPolicy policy,
         CancellationToken cancellationToken)
     {
         // Unreachable from GetDecisionAsync: MEAI rejects empty choice candidates and short score level lists.
@@ -259,7 +344,8 @@ public sealed class VdmDecisionClient : IDecisionClient
                 (texts, ct) => requestCache.GetOrEmbedManyAsync(
                     texts,
                     (missing, token) => new ValueTask<IReadOnlyList<ReadOnlyMemory<float>>>(store.EmbedManyAsync(missing, token)),
-                    ct));
+                    ct),
+                policy.Options);
             var headDecision = await head.DecideAsync(context, cancellationToken).ConfigureAwait(false);
             if (headDecision is not null)
             {
@@ -295,7 +381,8 @@ public sealed class VdmDecisionClient : IDecisionClient
                     AbstentionThreshold: null,
                     HeadId: ResolveHeadId(context),
                     FallbackReason: null,
-                    FallbackReasons: null));
+                    FallbackReasons: null),
+                    ActionMetadata(policy, context.ProducedNearestDecision));
             }
         }
 
@@ -310,21 +397,24 @@ public sealed class VdmDecisionClient : IDecisionClient
         }
 
         NearestOutcomeDecision nearest;
-        if (head is not null && TryReuseNearestRefusal(context, optionIds, nearestK, minSupport, goal, out var reused))
+        if (head is not null && TryReuseNearestRefusal(context, optionIds, nearestK, minSupport, goal, policy.Options, out var reused))
         {
             nearest = reused;
         }
         else
         {
             TerminalNearestSearchCount++;
-            nearest = await store.DecideNearestOutcomeAsync(embedding, optionIds, k: nearestK, minSupport: minSupport, goal: goal, ct: cancellationToken).ConfigureAwait(false);
+            nearest = policy.Options is null
+                ? await store.DecideNearestOutcomeAsync(embedding, optionIds, k: nearestK, minSupport: minSupport, goal: goal, ct: cancellationToken).ConfigureAwait(false)
+                : await store.DecideNearestOutcomeAsync(embedding, optionIds, nearestK, minSupport, goal, policy.Options, cancellationToken).ConfigureAwait(false);
         }
+        var action = ActionMetadata(policy, nearest);
         var mapped = VdmDecisionMapping.MapNearestDistribution(nearest, optionIds, goal);
         string? headId = head is null ? null : ResolveHeadId(context);
         string? fallbackReason = head is null ? null : ResolveFallbackReason(context);
         IReadOnlyList<string>? fallbackReasons = head is null ? null : CopyFallbackReasons(context);
         if (mapped.Refused)
-            return DistributionResult.Refused("nearest_outcome", mapped.AbstentionReason, headId: headId, fallbackReason: fallbackReason, fallbackReasons: fallbackReasons);
+            return DistributionResult.Refused("nearest_outcome", mapped.AbstentionReason, headId: headId, fallbackReason: fallbackReason, fallbackReasons: fallbackReasons, action: action);
 
         return DistributionResult.Success(mapped.Probabilities, new VdmDecisionMetadata(
             Calibrated: false,
@@ -336,7 +426,8 @@ public sealed class VdmDecisionClient : IDecisionClient
             AbstentionThreshold: null,
             HeadId: headId,
             FallbackReason: fallbackReason,
-            FallbackReasons: fallbackReasons));
+            FallbackReasons: fallbackReasons),
+            action);
     }
 
     static bool ContainsReservedNone(IReadOnlyList<string> optionIds)
@@ -380,10 +471,13 @@ public sealed class VdmDecisionClient : IDecisionClient
         int nearestK,
         int minSupport,
         string goal,
+        NearestOutcomeDecisionOptions? policy,
         out NearestOutcomeDecision reused)
     {
         reused = null!;
-        var cached = context?.ReusableNearestRefusal;
+        if (context is null || !context.ProducedNearestSearch || !ReferenceEquals(context.ProducedWithOptions, policy))
+            return false;
+        var cached = context.ReusableNearestRefusal;
         if (cached is null)
             return false;
         if (cached.K != nearestK || cached.MinSupport != minSupport)
@@ -402,20 +496,31 @@ public sealed class VdmDecisionClient : IDecisionClient
         return true;
     }
 
-    static DecisionAnswer Refused(DecisionQuestion question, VdmDecisionMetadata metadata)
+    static VdmActionMetadata? ActionMetadata(ResolvedNearestPolicy policy, NearestOutcomeDecision? decision)
+        => policy.AttachActionMetadata && decision is not null
+            ? VdmActionMetadata.FromDecision(decision)
+            : null;
+
+    static void Attach(DecisionAnswer answer, VdmDecisionMetadata metadata, VdmActionMetadata? action)
+    {
+        metadata.AttachTo(answer);
+        action?.AttachTo(answer);
+    }
+
+    static DecisionAnswer Refused(DecisionQuestion question, VdmDecisionMetadata metadata, VdmActionMetadata? action = null)
     {
         var answer = new UnansweredDecisionAnswer(question.Id, question.Kind)
         {
             Reason = DecisionUnansweredReason.Refusal,
         };
-        metadata.AttachTo(answer);
+        Attach(answer, metadata, action);
         return answer;
     }
 
-    sealed record DistributionResult(IReadOnlyDictionary<string, double>? Probabilities, VdmDecisionMetadata Metadata)
+    sealed record DistributionResult(IReadOnlyDictionary<string, double>? Probabilities, VdmDecisionMetadata Metadata, VdmActionMetadata? Action = null)
     {
-        public static DistributionResult Success(IReadOnlyDictionary<string, double> probabilities, VdmDecisionMetadata metadata)
-            => new(probabilities, metadata);
+        public static DistributionResult Success(IReadOnlyDictionary<string, double> probabilities, VdmDecisionMetadata metadata, VdmActionMetadata? action = null)
+            => new(probabilities, metadata, action);
 
         public static DistributionResult Refused(
             string source,
@@ -426,7 +531,8 @@ public sealed class VdmDecisionClient : IDecisionClient
             double? abstentionThreshold = null,
             string? headId = null,
             string? fallbackReason = null,
-            IReadOnlyList<string>? fallbackReasons = null)
+            IReadOnlyList<string>? fallbackReasons = null,
+            VdmActionMetadata? action = null)
             => new(null, new VdmDecisionMetadata(
                 calibrated,
                 noneProbability,
@@ -437,8 +543,10 @@ public sealed class VdmDecisionClient : IDecisionClient
                 abstentionThreshold,
                 headId,
                 fallbackReason,
-                fallbackReasons));
+                fallbackReasons), action);
     }
+
+    readonly record struct ResolvedNearestPolicy(NearestOutcomeDecisionOptions? Options, bool AttachActionMetadata);
 
     /// <inheritdoc />
     public object? GetService(Type serviceType, object? serviceKey = null)

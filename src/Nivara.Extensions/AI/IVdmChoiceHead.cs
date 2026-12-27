@@ -59,7 +59,8 @@ public sealed class VdmChoiceContext
         int nearestK,
         int minSupport,
         string goal,
-        Func<IReadOnlyList<string>, CancellationToken, ValueTask<IReadOnlyList<ReadOnlyMemory<float>>>>? embedManyAsync = null)
+        Func<IReadOnlyList<string>, CancellationToken, ValueTask<IReadOnlyList<ReadOnlyMemory<float>>>>? embedManyAsync = null,
+        NearestOutcomeDecisionOptions? nearestDecisionOptions = null)
     {
         ArgumentNullException.ThrowIfNull(goal);
         StateEmbedding = stateEmbedding;
@@ -71,6 +72,7 @@ public sealed class VdmChoiceContext
         NearestK = nearestK;
         MinSupport = minSupport;
         Goal = goal;
+        NearestDecisionOptions = nearestDecisionOptions;
     }
 
     /// <summary>Gets the embedding of the request state.</summary>
@@ -95,10 +97,25 @@ public sealed class VdmChoiceContext
     public string Goal { get; }
 
     /// <summary>
+    /// Gets the resolved nearest-outcome policy for this call, or <c>null</c> when the caller did not opt in.
+    /// Semantic heads ignore it. A nearest-outcome head passes it to <see cref="OutcomeStore"/>.
+    /// </summary>
+    public NearestOutcomeDecisionOptions? NearestDecisionOptions { get; }
+
+    /// <summary>
     /// A nearest-outcome refusal already computed for this question.
     /// The decision client reuses it instead of searching again when no later head answers.
     /// </summary>
     internal NearestOutcomeDecision? ReusableNearestRefusal { get; set; }
+
+    /// <summary>The nearest-outcome decision produced for this question, including a successful one.</summary>
+    internal NearestOutcomeDecision? ProducedNearestDecision { get; set; }
+
+    /// <summary>Whether a nearest-outcome head already searched for this question.</summary>
+    internal bool ProducedNearestSearch { get; set; }
+
+    /// <summary>The policy instance used by that search. Reuse requires the same instance.</summary>
+    internal NearestOutcomeDecisionOptions? ProducedWithOptions { get; set; }
 
     /// <summary>
     /// Head id of the step that produced the decision inside a composite.

@@ -2,6 +2,7 @@
 Nivara.AI.IVdmIdentifiedChoiceHead
 Nivara.AI.IVdmIdentifiedChoiceHead.HeadId.get -> string!
 Nivara.AI.VdmChoiceContext.Goal.get -> string!
+Nivara.AI.VdmChoiceContext.NearestDecisionOptions.get -> Nivara.AI.NearestOutcomeDecisionOptions?
 Nivara.AI.VdmChoiceContext.ReportNotApplicable(string! reason) -> void
 Nivara.AI.VdmChoiceContext.MinSupport.get -> int
 Nivara.AI.VdmChoiceContext.NearestK.get -> int
