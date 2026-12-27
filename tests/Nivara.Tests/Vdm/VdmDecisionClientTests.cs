@@ -1045,7 +1045,7 @@ public class VdmDecisionClientTests
         Assert.That(embedder.Count(SharedOptionText), Is.EqualTo(1));
         Assert.That(embedder.Count("account login password"), Is.EqualTo(1));
         Assert.That(embedder.Count("shipping delivery tracking"), Is.EqualTo(1));
-        Assert.That(embedder.LastToken(SharedOptionText), Is.EqualTo(token.Token));
+        Assert.That(embedder.LastToken(SharedOptionText).IsCancellationRequested, Is.False);
 
         using var aloneEmbedder = new CountingEmbedder();
         var aloneStore = await CreateCountingStoreAsync(aloneEmbedder);
@@ -1087,7 +1087,7 @@ public class VdmDecisionClientTests
             async () => await client.GetDecisionAsync(SharedOptionRequest(), cancellationToken: cts.Token),
             Throws.InstanceOf<OperationCanceledException>());
         Assert.That(embedder.Count(SharedOptionText), Is.EqualTo(1));
-        Assert.That(embedder.LastToken(SharedOptionText), Is.EqualTo(cts.Token));
+        Assert.That(embedder.LastToken(SharedOptionText).IsCancellationRequested, Is.True);
 
         embedder.CancelOn = null;
         var response = await client.GetDecisionAsync(SharedOptionRequest());

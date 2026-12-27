@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace Nivara.AI;
 
 /// <summary>
@@ -18,6 +20,7 @@ public sealed class RequestEmbeddingCache : IDisposable
     readonly EmbeddingProfile profile;
     readonly IEmbeddingCacheStore store;
     readonly bool ownsStore;
+    readonly ConcurrentDictionary<Key, Flight> flights = new();
     bool disposed;
 
     /// <summary>Creates a cache bound to one embedding profile, using an owned memory store.</summary>
@@ -43,8 +46,11 @@ public sealed class RequestEmbeddingCache : IDisposable
     /// Returns the stored embedding for <paramref name="text"/>, or calls <paramref name="embed"/> and stores the result.
     /// </summary>
     /// <param name="text">Text to look up. Compared ordinally and not trimmed. Null throws.</param>
-    /// <param name="embed">Called only on a miss, with the caller's token. A throw or cancellation is not stored.</param>
-    /// <param name="cancellationToken">Passed to <paramref name="embed"/> on a miss. A hit does not observe it.</param>
+    /// <param name="embed">Called only on a miss. A throw or cancellation is not stored.</param>
+    /// <param name="cancellationToken">
+    /// Cancels this caller. The token passed to <paramref name="embed"/> is cancelled when every caller
+    /// waiting on this text has cancelled. A hit does not observe it.
+    /// </param>
     /// <returns>The stored or newly embedded vector.</returns>
     public ValueTask<ReadOnlyMemory<float>> GetOrEmbedAsync(
         string text,
@@ -59,7 +65,7 @@ public sealed class RequestEmbeddingCache : IDisposable
         if (store.TryGetValue(key, out ReadOnlyMemory<float> hit))
             return new ValueTask<ReadOnlyMemory<float>>(hit);
 
-        return EmbedAndStoreAsync(key, text, embed, cancellationToken);
+        return JoinOrStartAsync(key, text, embed, cancellationToken);
     }
 
     /// <summary>Stores an embedding the caller already paid for.</summary>
@@ -79,20 +85,109 @@ public sealed class RequestEmbeddingCache : IDisposable
             return;
 
         disposed = true;
+        foreach (var flight in flights.Values)
+            flight.CancelEmbed();
         if (ownsStore)
             ((IDisposable)store).Dispose();
     }
 
-    async ValueTask<ReadOnlyMemory<float>> EmbedAndStoreAsync(
+    async ValueTask<ReadOnlyMemory<float>> JoinOrStartAsync(
         Key key,
         string text,
         Func<string, CancellationToken, ValueTask<ReadOnlyMemory<float>>> embed,
         CancellationToken cancellationToken)
     {
-        ReadOnlyMemory<float> vector = await embed(text, cancellationToken).ConfigureAwait(false);
-        ObjectDisposedException.ThrowIf(disposed, this);
-        store.Set(key, vector);
-        return vector;
+        cancellationToken.ThrowIfCancellationRequested();
+        var candidate = new Flight();
+        var flight = flights.GetOrAdd(key, candidate);
+        bool owner = ReferenceEquals(flight, candidate);
+        if (!owner)
+            candidate.Dispose();
+
+        flight.Attach();
+        if (cancellationToken.IsCancellationRequested)
+        {
+            Abandon(key, flight);
+            throw new OperationCanceledException(cancellationToken);
+        }
+
+        using var registration = cancellationToken.Register(() => Abandon(key, flight));
+        if (owner)
+            _ = RunAsync(key, text, embed, flight);
+
+        try
+        {
+            return await flight.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(cancellationToken);
+        }
+    }
+
+    async Task RunAsync(
+        Key key,
+        string text,
+        Func<string, CancellationToken, ValueTask<ReadOnlyMemory<float>>> embed,
+        Flight flight)
+    {
+        await Task.Yield();
+        try
+        {
+            ReadOnlyMemory<float> vector = await embed(text, flight.EmbedToken).ConfigureAwait(false);
+            ObjectDisposedException.ThrowIf(disposed, this);
+            store.Set(key, vector);
+            flight.Succeed(vector);
+        }
+        catch (Exception ex)
+        {
+            flight.Fail(ex);
+        }
+        finally
+        {
+            flights.TryRemove(new KeyValuePair<Key, Flight>(key, flight));
+        }
+    }
+
+    void Abandon(Key key, Flight flight)
+    {
+        if (!flight.Detach())
+            return;
+
+        flight.CancelEmbed();
+        flights.TryRemove(new KeyValuePair<Key, Flight>(key, flight));
+    }
+
+    sealed class Flight : IDisposable
+    {
+        readonly TaskCompletionSource<ReadOnlyMemory<float>> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        readonly CancellationTokenSource embedCts = new();
+        int waiters;
+
+        public Task<ReadOnlyMemory<float>> Task => completion.Task;
+
+        public CancellationToken EmbedToken => embedCts.Token;
+
+        public void Attach() => Interlocked.Increment(ref waiters);
+
+        public bool Detach() => Interlocked.Decrement(ref waiters) == 0;
+
+        public void CancelEmbed()
+        {
+            try
+            {
+                embedCts.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+
+        public void Succeed(ReadOnlyMemory<float> vector) => completion.TrySetResult(vector);
+
+        public void Fail(Exception exception) => completion.TrySetException(exception);
+
+        public void Dispose() => embedCts.Dispose();
     }
 
     internal readonly struct Key : IEquatable<Key>
