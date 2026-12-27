@@ -254,6 +254,36 @@ if (SampleArgs.HasFlag(args, "--space-ops-tools"))
     return;
 }
 
+if (SampleArgs.HasFlag(args, "--decision-log"))
+{
+    Console.WriteLine("\n=== Decision log (batch nearest-outcome, epsilon metadata, ranking) ===");
+    const double epsilon = 0.2;
+    const int randomSeed = 14;
+    var policy = new NearestOutcomeDecisionOptions
+    {
+        Epsilon = epsilon,
+        Random = new Random(randomSeed)
+    };
+    string[] states =
+    [
+        "I was billed twice and need a refund",
+        "package not delivered tracking stuck",
+        "I cannot sign in to my account password reset"
+    ];
+    var decisions = await store.DecideNearestOutcomeBatchAsync(states, options, k: 3, minSupport: 1, goal: "maximize", policy);
+    for (int i = 0; i < decisions.Count; i++)
+    {
+        var log = OutcomeDecisionLog.FromDecision($"state-{i}", decisions[i]);
+        Console.WriteLine($"decision-log state={log.StateId} answer={log.Answer} action={log.Action ?? "null"} propensity={FormatPropensity(log.ActionProbability)} exploratory={log.Exploratory} evidence={FormatEvidence(log, options)}");
+    }
+
+    var ranking = VdmRanking.RankCandidates(["ship-3", "bill-3", "acct-3"], [0.4, 0.9, 0.9]);
+    Console.WriteLine($"decision-log ranking: {string.Join(", ", ranking.Candidates.Select(c => $"{c.CandidateId}:{c.Score:F1}"))} — {ranking.Semantics}");
+    totalSw.Stop();
+    Console.WriteLine($"--decision-log: demo complete. total={totalSw.ElapsedMilliseconds} ms epsilon={epsilon.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)} seed={randomSeed}");
+    return;
+}
+
 var trainSeeds = seeds.Where(s => s.key is not ("acct-3" or "bill-3" or "ship-3")).ToArray();
 var heldOutSeeds = seeds.Where(s => s.key is "acct-3" or "bill-3" or "ship-3").ToArray();
 var trainSw = Stopwatch.StartNew();
@@ -561,6 +591,22 @@ static void PrintHeadDecisionLine(string key, VdmChoiceDecision decision)
 }
 
 static string FormatThreshold(double? threshold) => threshold?.ToString("F3") ?? "null";
+
+static string FormatPropensity(double? propensity) =>
+    propensity?.ToString("G17", System.Globalization.CultureInfo.InvariantCulture) ?? "null";
+
+static string FormatEvidence(OutcomeDecisionLog log, IReadOnlyList<string> optionOrder)
+{
+    var parts = new string[optionOrder.Count];
+    for (int i = 0; i < optionOrder.Count; i++)
+    {
+        string option = optionOrder[i];
+        log.EvidenceIdsByOption.TryGetValue(option, out var ids);
+        parts[i] = $"{option}:[{string.Join(", ", ids ?? [])}]";
+    }
+
+    return string.Join(";", parts);
+}
 
 sealed class DemoLinearHead : IVdmIdentifiedChoiceHead, IDisposable
 {

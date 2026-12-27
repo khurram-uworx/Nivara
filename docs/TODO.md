@@ -19,7 +19,7 @@ No `src/` change. No public API change. Default demo, benchmark, space-ops, and 
 In `samples/NivaraVdm/Program.cs`, after the store is built and before head training, same early-return shape as `--space-ops`:
 
 - Fixed state texts (two or three of the existing seed/query strings), shared `k: 3`, `minSupport: 1`, `goal: "maximize"`.
-- `NearestOutcomeDecisionOptions { Epsilon = 0.2, Random = new Random(1) }`. No `--epsilon` or `--seed` flags.
+- `NearestOutcomeDecisionOptions { Epsilon = 0.2, Random = new Random(14) }`. Seed 14 is fixed so the first batch item explores (action differs from the evidence answer) and the later items exploit. Seed 1 only exploits, which would hide the exploratory flag. No `--epsilon` or `--seed` flags. Same-runtime repeatability only; do not publish the propensity numbers as a cross-runtime contract.
 - State-text `DecideNearestOutcomeBatchAsync` only. The vector overload stays covered by `OutcomeStoreTests`. Calling both would share one `Random` and make the second call look nondeterministic.
 - For each result, in input order, `OutcomeDecisionLog.FromDecision($"state-{i}", decision)`.
 - Print `StateId`, `Answer`, `Action`, `ActionProbability`, `Exploratory`, and evidence ids in option order (`account`, `billing`, `shipping`), not dictionary order.
@@ -37,7 +37,7 @@ decision-log ranking: acct-3:0.9, bill-3:0.9, ship-3:0.4 — <VdmRanking.Default
 
 ### 2. Docs
 
-`samples/NivaraVdm/README.md`: hash command next to `--space-ops`; flag bullet (early exit, no head, no endpoint, hash is the deterministic path, fixed epsilon `0.2` and `Random(1)`); point the existing API-table rows at the mode; keep the no-estimator / not-a-posterior caveats.
+`samples/NivaraVdm/README.md`: hash command next to `--space-ops`; flag bullet (early exit, no head, no endpoint, hash is the deterministic path, fixed epsilon `0.2` and `Random(14)`); point the existing API-table rows at the mode; keep the no-estimator / not-a-posterior caveats.
 
 `docs/DECISION-MODELS.md`: one prose sentence in the sample section naming `--decision-log`. No new fenced `csharp` block. No new `docs/*.md` link. No `File.cs` citation. Snippet inventory, citation pins, and reference pins should not move.
 
