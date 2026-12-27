@@ -72,8 +72,13 @@ internal static class RankKernel
         var rankResult = new long[rowCount];
         var percentResult = new double[rowCount];
         var mask = new bool[rowCount];
-        var comparer = orderBy.Count > 0 ? new MultiColumnComparer(columns, orderBy) : null;
-        var tieBreakComparer = comparer != null ? new RankTieBreakComparer(comparer) : null;
+        IComparer<int>? rowComparer = null;
+        if (orderBy.Count > 0)
+        {
+            if (!SortKeyComparerFactory.TryCreatePreCapturedComparer(columns, orderBy, out var preCaptured))
+                preCaptured = new RankTieBreakComparer(new MultiColumnComparer(columns, orderBy));
+            rowComparer = preCaptured;
+        }
 
         var singlePartition = partitionBy.Length == 0;
         var partitions = singlePartition
@@ -124,8 +129,8 @@ internal static class RankKernel
             {
                 // RowNumber numbers every partition row, null-key rows included, ordered per the
                 // order keys' NullOrdering (ties preserve stable partition order) (issue #254).
-                if (tieBreakComparer != null)
-                    Array.Sort(rows, 0, count, tieBreakComparer);
+                if (rowComparer != null)
+                    Array.Sort(rows, 0, count, rowComparer);
                 for (int pos = 0; pos < count; pos++)
                     rankResult[rows[pos]] = pos + 1;
                 return;
@@ -135,7 +140,7 @@ internal static class RankKernel
             for (int i = 0; i < count; i++)
             {
                 var row = rows[i];
-                if (comparer != null && HasNullKey(columns, orderBy, row))
+                if (rowComparer != null && HasNullKey(columns, orderBy, row))
                     mask[row] = true;
                 else
                     rows[validCount++] = row;
@@ -144,15 +149,15 @@ internal static class RankKernel
             if (validCount == 0)
                 return;
 
-            if (tieBreakComparer != null)
-                Array.Sort(rows, 0, validCount, tieBreakComparer);
+            if (rowComparer != null)
+                Array.Sort(rows, 0, validCount, rowComparer);
 
             int gapRank = 0;
             int denseCount = 0;
 
             for (int pos = 0; pos < validCount; pos++)
             {
-                bool newGroup = comparer == null || pos == 0 || comparer.Compare(rows[pos], rows[pos - 1]) != 0;
+                bool newGroup = rowComparer == null || pos == 0 || rowComparer.Compare(rows[pos], rows[pos - 1]) != 0;
                 if (newGroup)
                 {
                     gapRank = pos + 1;
