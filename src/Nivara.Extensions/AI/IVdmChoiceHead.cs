@@ -36,8 +36,24 @@ public interface IVdmIdentifiedChoiceHead : IVdmChoiceHead
 
 /// <summary>A per-call option supplied to a VDM choice head.</summary>
 /// <param name="Id">The option identifier.</param>
-/// <param name="Description">Optional human-readable option description.</param>
-public sealed record VdmChoiceOption(string Id, string? Description);
+/// <param name="Description">
+/// Concatenated <see cref="TextContent"/> description, or <c>null</c> when the option has no text.
+/// A non-text criterion leaves this <c>null</c> and is carried on <see cref="Contents"/>.
+/// </param>
+/// <remarks>
+/// Text-only options keep <see cref="Description"/> as the newline-joined text. A single non-text item is not flattened.
+/// <see cref="VdmDecisionClient.Services"/> or <see cref="VdmDecisionClient.EmbeddingOverrides"/> embeds that item through <see cref="VdmChoiceContext.EmbedContentAsync"/>.
+/// </remarks>
+public sealed record VdmChoiceOption(string Id, string? Description)
+{
+    static readonly AIContent[] NoContents = [];
+
+    /// <summary>
+    /// Gets the original criteria items. Empty when the option was created with text only and no content list.
+    /// The list shares the MEAI content instances. It does not copy bytes.
+    /// </summary>
+    public IReadOnlyList<AIContent> Contents { get; init; } = NoContents;
+}
 
 /// <summary>
 /// The per-question context passed to an <see cref="IVdmChoiceHead"/>.
@@ -46,6 +62,7 @@ public sealed class VdmChoiceContext
 {
     readonly Func<string, CancellationToken, ValueTask<ReadOnlyMemory<float>>> embedAsync;
     readonly Func<IReadOnlyList<string>, CancellationToken, ValueTask<IReadOnlyList<ReadOnlyMemory<float>>>>? embedManyAsync;
+    readonly VdmContentEmbedder? contentEmbedder;
     readonly List<string> notApplicableReasons = [];
     string? notApplicableReason;
     bool reportedThisObservation;
@@ -60,7 +77,8 @@ public sealed class VdmChoiceContext
         int minSupport,
         string goal,
         Func<IReadOnlyList<string>, CancellationToken, ValueTask<IReadOnlyList<ReadOnlyMemory<float>>>>? embedManyAsync = null,
-        NearestOutcomeDecisionOptions? nearestDecisionOptions = null)
+        NearestOutcomeDecisionOptions? nearestDecisionOptions = null,
+        VdmContentEmbedder? contentEmbedder = null)
     {
         ArgumentNullException.ThrowIfNull(goal);
         StateEmbedding = stateEmbedding;
@@ -69,6 +87,7 @@ public sealed class VdmChoiceContext
         Options = options;
         this.embedAsync = embedAsync;
         this.embedManyAsync = embedManyAsync;
+        this.contentEmbedder = contentEmbedder;
         NearestK = nearestK;
         MinSupport = minSupport;
         Goal = goal;
@@ -180,6 +199,35 @@ public sealed class VdmChoiceContext
             return embedManyAsync(texts, cancellationToken);
 
         return EmbedOneByOneAsync(texts, cancellationToken);
+    }
+
+    /// <summary>
+    /// Embeds one content item. <see cref="TextContent"/> uses the text embedder.
+    /// Any other <see cref="AIContent"/> uses the MEAI generator from <see cref="VdmDecisionClient.Services"/>,
+    /// unless <see cref="VdmDecisionClient.EmbeddingOverrides"/> registered a generator for that type.
+    /// </summary>
+    /// <param name="content">The content to embed. Text is not passed to a non-text generator.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>A finite vector with the same length as <see cref="StateEmbedding"/>.</returns>
+    /// <exception cref="NotSupportedException">The content is not text and no generator is registered for it.</exception>
+    /// <exception cref="InvalidOperationException">The returned vector length does not match <see cref="StateEmbedding"/>.</exception>
+    public async ValueTask<ReadOnlyMemory<float>> EmbedContentAsync(AIContent content, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (content is TextContent text)
+            return await EmbedTextAsync(text.Text ?? string.Empty, cancellationToken).ConfigureAwait(false);
+
+        if (contentEmbedder is null || !contentEmbedder.CanEmbed(content))
+            throw VdmDecisionMapping.UnsupportedContent(content, "VdmChoiceContext.EmbedContentAsync", Question.Id, itemKind: null, itemId: null);
+
+        var vector = await contentEmbedder.EmbedAsync(content, cancellationToken).ConfigureAwait(false);
+        if (vector.Length != StateEmbedding.Length)
+            throw new InvalidOperationException(
+                $"Content embedding length {vector.Length} does not match the text profile length {StateEmbedding.Length}.");
+
+        VdmChoicePolicy.ValidateFinite(vector.Span, nameof(content));
+        return vector;
     }
 
     async ValueTask<IReadOnlyList<ReadOnlyMemory<float>>> EmbedOneByOneAsync(

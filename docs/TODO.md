@@ -18,13 +18,23 @@ Text-only decisions must stay the same. `VdmChoiceOption(string Id, string? Desc
 
 ## Agreed policy
 
-Text is already configured: the store generator is text to `float[]`. Everything else is one optional function on the client:
+Text is already configured: the store generator is text to `float[]`. Everything else comes from MEAI. If DI can supply `IEmbeddingGenerator<TInput, Embedding<float>>` for the content type, that is the embedder. A Nivara registration exists only to override that for special behavior.
 
 ```csharp
-public Func<AIContent, CancellationToken, ValueTask<ReadOnlyMemory<float>>>? EmbedContent { get; init; }
+public IServiceProvider? Services { get; init; }
+public VdmEmbeddingOverrides? EmbeddingOverrides { get; init; }
 ```
 
-The caller closes over image, video, or any later generator and switches inside that function. Nivara does not name image or video.
+Lookup order for one non-text item:
+
+1. `EmbeddingOverrides.Use<T>(mediaType, generator)` for that media type or its top-level type (`image`, `video`).
+2. `EmbeddingOverrides.Use<T>(generator)` for that type.
+3. A keyed DI service `IEmbeddingGenerator<T, Embedding<float>>` with key equal to the media type, then the top-level type.
+4. An unkeyed DI service `IEmbeddingGenerator<T, Embedding<float>>`.
+5. The same walk on base types, up to `AIContent`.
+6. Otherwise `NotSupportedException`. The message keeps `not supported by the Nivara VDM decision client`, and names the runtime type, the site, and the question id when the item belongs to a question.
+
+An image embedder is `IEmbeddingGenerator<DataContent, Embedding<float>>`, unkeyed or keyed by `image`. A video embedder is the same closed type keyed by `video`, or an override. Nivara does not switch on image or video itself.
 
 `VdmChoiceContext.EmbedContentAsync(AIContent, CancellationToken)` dispatches:
 
@@ -130,4 +140,8 @@ Use `NivaraEmbeddingGenerator<DataContent>` or a small test double. No vision mo
 
 ## Grounding notes
 
-Filled in after the plan commit, before implementation. Implementation waits on that pass. If it surfaces a decision or a red flag, stop and ask.
+MEAI `IEmbeddingGenerator<TInput, Embedding<float>>.GenerateAsync` returns `Embedding<float>`, and `GenerateVectorAsync` exposes `Vector` as `ReadOnlyMemory<float>`. DI registers that closed generic with `AddEmbeddingGenerator` / `AddKeyedEmbeddingGenerator` (`Microsoft.Extensions.DependencyInjection`). `IKeyedServiceProvider.GetKeyedService` is the keyed lookup. `IServiceProvider` is already available to `Nivara.Extensions` through the caching package; no new package reference.
+
+`StateToText` is also called by `SpaceOpsDecisionClient`. That path still throws on non-text request contents. The single non-text state rule is VDM-only.
+
+The human replaced the Func seam with this DI-plus-override lookup before implementation. No further decision is open.
