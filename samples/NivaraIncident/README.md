@@ -387,26 +387,23 @@ Scale 1 writes 1,000,000 requests. Analyses time the incident window (scenario A
 
 ## Performance: Nivara vs Polars
 
-Same Parquet, scenario A, incident window. The analytics table is the Polars comparison. The online table is the Nivara GEMM colors. A color that does not run that work is `n/a`, not a blank timing.
+Same Parquet, scenario A, incident window (666,665 rows returned, 840,000 read). Five analyses. One warmup plus 5 medians.
 
-### Results
+| | Polars | Nivara |
+|---|---:|---:|
+| End to end | 319.9 ms | 9035.1 ms |
 
-Analytics. Both sides are one warmup plus 5 iterations, median. The target was each heavy analysis under 1000 ms. Saturation and grouped aggregation are under. Degradation, deployment, and regional are not. Ratio is Managed divided by Polars. Above 1 is slower.
+Nivara is 28.2× Polars. Both totals are the sum of the five medians, not a sixth stopwatch. Typed LINQ has no Polars counterpart and is not in the total.
 
-| Analysis | Polars (median, ms) | Managed (median, ms) | Managed/Polars |
-|---|---:|---:|---:|
-| Degradation Ordering | 59.5 | 2398.4 | 40.3 |
-| Deployment Correlation | 116.2 | 3085.1 | 26.6 |
-| Saturation Ordering | 6.6 | 142.7 | 21.6 |
-| Regional Partitioning | 98.1 | 2409.5 | 24.6 |
-| Grouped Aggregation | 39.5 | 999.4 | 25.3 |
-| Typed LINQ grouped aggregation | n/a — no Polars counterpart | 4371.6 | — |
+| Analysis | Polars (ms) | Nivara (ms) |
+|---|---:|---:|
+| Degradation Ordering | 59.5 | 2398.4 |
+| Deployment Correlation | 116.2 | 3085.1 |
+| Saturation Ordering | 6.6 | 142.7 |
+| Regional Partitioning | 98.1 | 2409.5 |
+| Grouped Aggregation | 39.5 | 999.4 |
 
-Window: 666,665 rows returned, 840,000 read. Not a 1,000,000-row measurement. Polars median sum of its five analyses: 319.9 ms.
-
-The seconds are not the window kernel. Degradation's first timed pass: `scan=1261.5ms Filter=756.9ms Filter=232.6ms Sort=728.7ms Rolling=11.4ms`. Regional: `scan=467.7ms Filter=282.7ms Filter=139.6ms Rank=1231.6ms`. Grouped query: `scan=440.9ms Filter=290.0ms Filter=107.9ms`. Silk is not in this table. The earlier Silk file is a different session, and a 15 ms kernel cannot move a scan that is already over a second.
-
-*Source: `release/vCurrent/nivaraincident-1m-nivara.txt` and `release/vCurrent/nivaraincident-1m-polars.txt` (Polars 1.43.2, same warmup-plus-median). 2026-12-27, Windows 10.0.26300, .NET 11.0.101, 16 processors.*
+*Source: `release/vCurrent/nivaraincident-1m-polars.txt` (Polars 1.43.2) and `release/vCurrent/nivaraincident-1m-nivara.txt`. 2026-12-27.*
 
 Online GEMM. Not Polars. One `Stopwatch`, one epoch, batch 128. Not a five-iteration median. No ratio.
 
