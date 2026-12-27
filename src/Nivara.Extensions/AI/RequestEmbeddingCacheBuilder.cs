@@ -1,17 +1,16 @@
-using Microsoft.Extensions.Caching.Memory;
-
 namespace Nivara.AI;
 
 /// <summary>
 /// Configures a <see cref="RequestEmbeddingCache"/> and builds it.
-/// <see cref="Use"/> and <see cref="RequestEmbeddingCacheBuilderExtensions.UseMemory"/> return this builder so calls can chain.
-/// This does not register a service. A shared cache is a shared cache; the built cache dies when the caller disposes it.
+/// <see cref="Use"/>, <see cref="RequestEmbeddingCacheBuilderExtensions.UseMemory"/>, and
+/// <see cref="RequestEmbeddingCacheBuilderExtensions.UseDictionary"/> return this builder so calls can chain.
+/// The last choice wins. This does not register a service. A shared cache is a shared cache; the built cache dies when the caller disposes it.
 /// </summary>
 public sealed class RequestEmbeddingCacheBuilder
 {
     readonly EmbeddingProfile profile;
     IEmbeddingCacheStore? store;
-    MemoryCacheOptions? memoryOptions;
+    Func<IEmbeddingCacheStore>? createOwned;
 
     /// <summary>Creates a builder for one embedding profile.</summary>
     /// <param name="profile">Profile whose tag is part of every key.</param>
@@ -30,28 +29,28 @@ public sealed class RequestEmbeddingCacheBuilder
     {
         ArgumentNullException.ThrowIfNull(store);
         this.store = store;
-        memoryOptions = null;
+        createOwned = null;
         return this;
     }
 
     /// <summary>Builds the cache from the selected store.</summary>
-    /// <returns>A cache the caller disposes.</returns>
-    /// <exception cref="InvalidOperationException">Neither <see cref="Use"/> nor <see cref="RequestEmbeddingCacheBuilderExtensions.UseMemory"/> was called.</exception>
+    /// <returns>A cache the caller disposes. An owned choice creates a new store on every call.</returns>
+    /// <exception cref="InvalidOperationException">No <c>Use*</c> choice was called.</exception>
     public RequestEmbeddingCache Build()
     {
-        if (memoryOptions is not null)
-            return new RequestEmbeddingCache(profile, new MemoryEmbeddingCacheStore(memoryOptions), ownsStore: true);
+        if (createOwned is not null)
+            return new RequestEmbeddingCache(profile, createOwned(), ownsStore: true);
 
         if (store is not null)
             return new RequestEmbeddingCache(profile, store, ownsStore: false);
 
-        throw new InvalidOperationException("Call UseMemory or Use before Build.");
+        throw new InvalidOperationException("Call UseMemory, UseDictionary, or Use before Build.");
     }
 
-    internal RequestEmbeddingCacheBuilder UseMemory(MemoryCacheOptions options)
+    internal RequestEmbeddingCacheBuilder UseOwned(Func<IEmbeddingCacheStore> create)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        memoryOptions = options;
+        ArgumentNullException.ThrowIfNull(create);
+        createOwned = create;
         store = null;
         return this;
     }

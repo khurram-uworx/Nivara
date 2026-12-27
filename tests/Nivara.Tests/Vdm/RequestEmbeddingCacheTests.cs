@@ -225,6 +225,52 @@ public class RequestEmbeddingCacheTests
     }
 
     [Test]
+    public async Task Builder_UseDictionary_ReusesSuccessfulEmbedding()
+    {
+        var embedder = new CountingEmbedder(text => Vector(text.Length));
+        using var cache = new RequestEmbeddingCacheBuilder(Profile()).UseDictionary().Build();
+
+        var first = await cache.GetOrEmbedAsync("refund", embedder.Embed, CancellationToken.None);
+        var second = await cache.GetOrEmbedAsync("refund", embedder.Embed, CancellationToken.None);
+
+        Assert.That(embedder.Calls, Is.EqualTo(1));
+        Assert.That(second.ToArray(), Is.EqualTo(first.ToArray()));
+    }
+
+    [Test]
+    public async Task Builder_UseDictionary_SecondBuildOwnsASeparateCache()
+    {
+        var embedder = new CountingEmbedder(text => Vector(1));
+        var builder = new RequestEmbeddingCacheBuilder(Profile()).UseDictionary();
+        using var first = builder.Build();
+        using var second = builder.Build();
+
+        await first.GetOrEmbedAsync("refund", embedder.Embed, CancellationToken.None);
+        await second.GetOrEmbedAsync("refund", embedder.Embed, CancellationToken.None);
+        first.Dispose();
+        await second.GetOrEmbedAsync("refund", embedder.Embed, CancellationToken.None);
+
+        Assert.That(embedder.Calls, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task Builder_LastUseWins()
+    {
+        var store = new DictionaryStore();
+        var embedder = new CountingEmbedder(text => Vector(4));
+        using var cache = new RequestEmbeddingCacheBuilder(Profile())
+            .UseDictionary()
+            .Use(store)
+            .Build();
+
+        await cache.GetOrEmbedAsync("refund", embedder.Embed, CancellationToken.None);
+        cache.Dispose();
+
+        Assert.That(store.Sets, Is.EqualTo(1));
+        Assert.That(store.Disposed, Is.False);
+    }
+
+    [Test]
     public void Builder_BuildWithoutUse_Throws()
     {
         var builder = new RequestEmbeddingCacheBuilder(Profile());

@@ -38,6 +38,7 @@ Nivara.AI.RequestEmbeddingCacheBuilder.RequestEmbeddingCacheBuilder(Nivara.AI.Em
 Nivara.AI.RequestEmbeddingCacheBuilder.Build() -> Nivara.AI.RequestEmbeddingCache!
 Nivara.AI.RequestEmbeddingCacheBuilder.Use(Nivara.AI.IEmbeddingCacheStore! store) -> Nivara.AI.RequestEmbeddingCacheBuilder!
 Nivara.AI.RequestEmbeddingCacheBuilderExtensions
+static Nivara.AI.RequestEmbeddingCacheBuilderExtensions.UseDictionary(this Nivara.AI.RequestEmbeddingCacheBuilder! builder) -> Nivara.AI.RequestEmbeddingCacheBuilder!
 static Nivara.AI.RequestEmbeddingCacheBuilderExtensions.UseMemory(this Nivara.AI.RequestEmbeddingCacheBuilder! builder, System.Action<Microsoft.Extensions.Caching.Memory.MemoryCacheOptions!>? configure = null) -> Nivara.AI.RequestEmbeddingCacheBuilder!
 override Nivara.AI.VdmChoiceHeadStep.Equals(object? obj) -> bool
 override Nivara.AI.VdmChoiceHeadStep.GetHashCode() -> int
