@@ -74,4 +74,8 @@ Ask before any `dotnet test` that was not already authorized. The human authoriz
 
 ## G1 notes
 
-Filled in after the plan commit, before implementation.
+Grounded after the plan commit. No new decision. The human already chose the shape and asked to implement it, so implementation proceeds.
+
+- Microsoft Learn: a positional record's synthesized `Deconstruct` extracts only positional parameters. Extra init-only properties stay out of the shipped constructor and `Deconstruct`. `with` copies the record and runs the new setters.
+- `Utf8JsonWriter.WriteNumber` for `double` uses StandardFormat `G` on .NET. Non-finite numbers are not valid JSON numbers, so export rejects a non-finite `ActionProbability` instead of calling `WriteNumber`.
+- Code-memory impact of `OutcomeDecisionLog` is `FromDecision`, `ToLog`, and the three `OutcomeStoreTests` methods. Sample stdout reads only the existing fields. No test constructs `VdmActionMetadata` on both sides of `Equals`.
