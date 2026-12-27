@@ -155,4 +155,9 @@ Not filed. Share with the human at the end.
 
 ## Grounding
 
-Pending G1, immediately after this commit, before implementation. Microsoft Learn for `ReadOnlySpan<T>` copy / `Array.Sort` index sort, and code-memory for the symbols above. If grounding surfaces a decision, stop and ask.
+G1, 2026-12-28. Microsoft Learn (`MemoryExtensions.CopyTo`, `MemoryExtensions.Sort`, `Array.Sort` key/item overloads) and code-memory impact on `LazyExecutionStrategy`, `SortOperation.ComputeSortIndices`, and `ParquetLazySource`.
+
+- Indexed copy from `ReadOnlySpan<T>` is the gather. A bulk `CopyTo` would copy the whole column, which is the bug. `Array.Sort(keys, items, comparer)` exists, but sort semantics stay in `ComputeSortIndices` (only caller is `SortOperation.Execute`). Do not replace it with `MemoryExtensions.Sort`.
+- `ComputeSortIndices` can become internal. `ParquetLazySource.Execute` stays. Streaming-vs-lazy tests compare results, so the gather must match today's row set, null masks, and sort order.
+- Interface method takes `int[]`, not `ReadOnlySpan<int>`. The index is already an array, and a ref-struct interface parameter is an unnecessary compile risk.
+- No decision for the human. Implementation proceeds.
