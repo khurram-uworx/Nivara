@@ -26,7 +26,11 @@ public sealed class VdmDecisionClient : IDecisionClient
     readonly IVdmChoiceHead? head;
     readonly string defaultModelId;
 
-    /// <summary>How many times this client ran the terminal nearest-outcome search. A reused refusal does not increment it.</summary>
+    /// <summary>
+    /// How many times this client ran the terminal nearest-outcome search. A reused refusal does not increment it.
+    /// A batch adds one per item after validation and before the store call, because every batch item searches.
+    /// An empty list and a validation failure add nothing.
+    /// </summary>
     internal int TerminalNearestSearchCount { get; private set; }
 
     /// <summary>
@@ -378,7 +382,9 @@ public sealed class VdmDecisionClient : IDecisionClient
     /// This is not an <see cref="IDecisionClient"/> method: it does not run a configured head, and it does not
     /// accept a heterogeneous <see cref="DecisionRequest"/>. <paramref name="question"/> is applied to every state.
     /// <paramref name="options"/> supplies the same knobs and epsilon-greedy policy as <see cref="GetDecisionAsync"/>,
-    /// including one shared <see cref="System.Random"/> advanced in input order. The store accepts 1 to 128 states.
+    /// including one shared <see cref="System.Random"/> advanced in input order. An empty list returns an empty
+    /// result after question and policy validation. It does not embed and does not observe cancellation. There is
+    /// no item cap.
     /// Log with <see cref="OutcomeDecisionLog.FromDecision(string, NearestOutcomeDecision)"/>. Action metadata is
     /// attached only when the caller opted in, and it is not the MEAI selected value.
     /// </summary>
@@ -393,6 +399,7 @@ public sealed class VdmDecisionClient : IDecisionClient
         var optionIds = OptionIds(question);
         var (nearestK, minSupport, goal) = ResolveNearestOutcomeOptions(options);
         var policy = ResolveNearestPolicy(options);
+        TerminalNearestSearchCount += stateTexts.Count;
         var decisions = await store.DecideNearestOutcomeBatchAsync(
             stateTexts,
             optionIds,
@@ -408,6 +415,101 @@ public sealed class VdmDecisionClient : IDecisionClient
             cancellationToken.ThrowIfCancellationRequested();
             var distribution = MapNearestResult(decisions[i], optionIds, goal, policy, headId: null, fallbackReason: null, fallbackReasons: null);
             results[i] = new VdmBatchedNearestOutcome(Materialize(question, distribution), decisions[i]);
+        }
+
+        return results;
+    }
+
+    /// <summary>
+    /// Decides each named question in input order.
+    /// This is not an <see cref="IDecisionClient"/> method. It does not run a configured head and does not accept a
+    /// <see cref="DecisionRequest"/>. An empty list returns an empty result after no work and does not observe
+    /// cancellation. A null list, a null item, or an invalid item throws before any embedding. There is no item cap
+    /// and no 32-question cap. Identical ordinal state texts share one embedding and still get their own decision.
+    /// Duplicate question ids are allowed; correlate results by input order and
+    /// <see cref="DecisionAnswer.QuestionId"/>.
+    /// A shared <see cref="VdmDecisionOptions.Random"/> advances in input order, and only on items whose epsilon
+    /// reaches action selection. The same <see cref="VdmDecisionOptions.RandomSeed"/> on two items builds two
+    /// generators and does not continue one sequence. The client never uses <see cref="Random.Shared"/>.
+    /// </summary>
+    public async Task<IReadOnlyList<VdmBatchedNearestOutcome>> DecideNearestOutcomeBatchAsync(
+        IReadOnlyList<VdmNearestOutcomeBatchItem> items,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var prepared = new NearestOutcomeTextBatchItem[items.Count];
+        var questions = new DecisionQuestion[items.Count];
+        var policies = new ResolvedNearestPolicy[items.Count];
+        var goals = new string[items.Count];
+        for (int i = 0; i < items.Count; i++)
+        {
+            var item = items[i] ?? throw new ArgumentNullException(nameof(items));
+            ArgumentException.ThrowIfNullOrWhiteSpace(item.StateText);
+            ArgumentNullException.ThrowIfNull(item.Question);
+            var optionIds = OptionIds(item.Question);
+            var (nearestK, minSupport, goal) = ResolveNearestOutcomeOptions(item.Options);
+            var policy = ResolveNearestPolicy(item.Options);
+            questions[i] = item.Question;
+            policies[i] = policy;
+            goals[i] = goal;
+            prepared[i] = new NearestOutcomeTextBatchItem(item.StateText, optionIds, nearestK, minSupport, goal, policy.Options);
+        }
+
+        TerminalNearestSearchCount += items.Count;
+        var decisions = await store.DecideNearestOutcomeBatchAsync(prepared, cancellationToken).ConfigureAwait(false);
+        var results = new VdmBatchedNearestOutcome[decisions.Count];
+        for (int i = 0; i < decisions.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var optionIds = prepared[i].Options;
+            var distribution = MapNearestResult(decisions[i], optionIds, goals[i], policies[i], headId: null, fallbackReason: null, fallbackReasons: null);
+            results[i] = new VdmBatchedNearestOutcome(Materialize(questions[i], distribution), decisions[i]);
+        }
+
+        return results;
+    }
+
+    /// <summary>
+    /// Decides each named question from a precomputed query vector, in input order.
+    /// This is not an <see cref="IDecisionClient"/> method. It does not run a configured head, does not embed, and
+    /// does not accept a <see cref="DecisionRequest"/>. An empty list returns an empty result and does not observe
+    /// cancellation. A null list, a null item, or an invalid item throws before any search. There is no item cap
+    /// and no 32-question cap. Duplicate question ids are allowed; correlate results by input order and
+    /// <see cref="DecisionAnswer.QuestionId"/>.
+    /// A shared <see cref="VdmDecisionOptions.Random"/> advances in input order, and only on items whose epsilon
+    /// reaches action selection. The same <see cref="VdmDecisionOptions.RandomSeed"/> on two items builds two
+    /// generators. The client never uses <see cref="Random.Shared"/>.
+    /// </summary>
+    public async Task<IReadOnlyList<VdmBatchedNearestOutcome>> DecideNearestOutcomeBatchAsync(
+        IReadOnlyList<VdmNearestOutcomeVectorBatchItem> items,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var prepared = new NearestOutcomeVectorBatchItem[items.Count];
+        var questions = new DecisionQuestion[items.Count];
+        var policies = new ResolvedNearestPolicy[items.Count];
+        var goals = new string[items.Count];
+        for (int i = 0; i < items.Count; i++)
+        {
+            var item = items[i] ?? throw new ArgumentNullException(nameof(items));
+            ArgumentNullException.ThrowIfNull(item.Question);
+            var optionIds = OptionIds(item.Question);
+            var (nearestK, minSupport, goal) = ResolveNearestOutcomeOptions(item.Options);
+            var policy = ResolveNearestPolicy(item.Options);
+            questions[i] = item.Question;
+            policies[i] = policy;
+            goals[i] = goal;
+            prepared[i] = new NearestOutcomeVectorBatchItem(item.QueryVector, optionIds, nearestK, minSupport, goal, policy.Options);
+        }
+
+        TerminalNearestSearchCount += items.Count;
+        var decisions = await store.DecideNearestOutcomeBatchAsync(prepared, cancellationToken).ConfigureAwait(false);
+        var results = new VdmBatchedNearestOutcome[decisions.Count];
+        for (int i = 0; i < decisions.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var distribution = MapNearestResult(decisions[i], prepared[i].Options, goals[i], policies[i], headId: null, fallbackReason: null, fallbackReasons: null);
+            results[i] = new VdmBatchedNearestOutcome(Materialize(questions[i], distribution), decisions[i]);
         }
 
         return results;

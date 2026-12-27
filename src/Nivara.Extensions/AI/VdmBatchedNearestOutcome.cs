@@ -3,7 +3,7 @@ using Microsoft.Extensions.AI;
 namespace Nivara.AI;
 
 /// <summary>
-/// One nearest-outcome result from <see cref="VdmDecisionClient.DecideNearestOutcomeBatchAsync"/>.
+/// One nearest-outcome result from a <see cref="VdmDecisionClient"/> batch decision.
 /// <see cref="Answer"/> is the MEAI answer. <see cref="Decision"/> is the store decision, including a sampled
 /// action when epsilon-greedy options requested one. Those two are not aliases.
 /// </summary>

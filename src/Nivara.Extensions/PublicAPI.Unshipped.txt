@@ -237,3 +237,83 @@ override Nivara.AI.CandidateScore.ToString() -> string!
 static Nivara.AI.CandidateScore.operator !=(Nivara.AI.CandidateScore? left, Nivara.AI.CandidateScore? right) -> bool
 static Nivara.AI.CandidateScore.operator ==(Nivara.AI.CandidateScore? left, Nivara.AI.CandidateScore? right) -> bool
 static Nivara.AI.VdmRanking.RankCandidates(System.Collections.Generic.IReadOnlyList<Nivara.AI.CandidateScore!>! candidates) -> Nivara.AI.CandidateRankingResult!
+Nivara.AI.NearestOutcomeVectorBatchItem
+Nivara.AI.NearestOutcomeVectorBatchItem.<Clone>$() -> Nivara.AI.NearestOutcomeVectorBatchItem!
+Nivara.AI.NearestOutcomeVectorBatchItem.DecisionOptions.get -> Nivara.AI.NearestOutcomeDecisionOptions?
+Nivara.AI.NearestOutcomeVectorBatchItem.DecisionOptions.init -> void
+Nivara.AI.NearestOutcomeVectorBatchItem.Deconstruct(out System.ReadOnlyMemory<float> QueryVector, out System.Collections.Generic.IReadOnlyList<string!>! Options, out int K, out int MinSupport, out string! Goal, out Nivara.AI.NearestOutcomeDecisionOptions? DecisionOptions) -> void
+Nivara.AI.NearestOutcomeVectorBatchItem.Equals(Nivara.AI.NearestOutcomeVectorBatchItem? other) -> bool
+Nivara.AI.NearestOutcomeVectorBatchItem.Goal.get -> string!
+Nivara.AI.NearestOutcomeVectorBatchItem.Goal.init -> void
+Nivara.AI.NearestOutcomeVectorBatchItem.K.get -> int
+Nivara.AI.NearestOutcomeVectorBatchItem.K.init -> void
+Nivara.AI.NearestOutcomeVectorBatchItem.MinSupport.get -> int
+Nivara.AI.NearestOutcomeVectorBatchItem.MinSupport.init -> void
+Nivara.AI.NearestOutcomeVectorBatchItem.NearestOutcomeVectorBatchItem(System.ReadOnlyMemory<float> QueryVector, System.Collections.Generic.IReadOnlyList<string!>! Options, int K = 5, int MinSupport = 1, string! Goal = "maximize", Nivara.AI.NearestOutcomeDecisionOptions? DecisionOptions = null) -> void
+Nivara.AI.NearestOutcomeVectorBatchItem.Options.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.AI.NearestOutcomeVectorBatchItem.Options.init -> void
+Nivara.AI.NearestOutcomeVectorBatchItem.QueryVector.get -> System.ReadOnlyMemory<float>
+Nivara.AI.NearestOutcomeVectorBatchItem.QueryVector.init -> void
+override Nivara.AI.NearestOutcomeVectorBatchItem.Equals(object? obj) -> bool
+override Nivara.AI.NearestOutcomeVectorBatchItem.GetHashCode() -> int
+override Nivara.AI.NearestOutcomeVectorBatchItem.ToString() -> string!
+static Nivara.AI.NearestOutcomeVectorBatchItem.operator !=(Nivara.AI.NearestOutcomeVectorBatchItem? left, Nivara.AI.NearestOutcomeVectorBatchItem? right) -> bool
+static Nivara.AI.NearestOutcomeVectorBatchItem.operator ==(Nivara.AI.NearestOutcomeVectorBatchItem? left, Nivara.AI.NearestOutcomeVectorBatchItem? right) -> bool
+Nivara.AI.NearestOutcomeTextBatchItem
+Nivara.AI.NearestOutcomeTextBatchItem.<Clone>$() -> Nivara.AI.NearestOutcomeTextBatchItem!
+Nivara.AI.NearestOutcomeTextBatchItem.DecisionOptions.get -> Nivara.AI.NearestOutcomeDecisionOptions?
+Nivara.AI.NearestOutcomeTextBatchItem.DecisionOptions.init -> void
+Nivara.AI.NearestOutcomeTextBatchItem.Deconstruct(out string! StateText, out System.Collections.Generic.IReadOnlyList<string!>! Options, out int K, out int MinSupport, out string! Goal, out Nivara.AI.NearestOutcomeDecisionOptions? DecisionOptions) -> void
+Nivara.AI.NearestOutcomeTextBatchItem.Equals(Nivara.AI.NearestOutcomeTextBatchItem? other) -> bool
+Nivara.AI.NearestOutcomeTextBatchItem.Goal.get -> string!
+Nivara.AI.NearestOutcomeTextBatchItem.Goal.init -> void
+Nivara.AI.NearestOutcomeTextBatchItem.K.get -> int
+Nivara.AI.NearestOutcomeTextBatchItem.K.init -> void
+Nivara.AI.NearestOutcomeTextBatchItem.MinSupport.get -> int
+Nivara.AI.NearestOutcomeTextBatchItem.MinSupport.init -> void
+Nivara.AI.NearestOutcomeTextBatchItem.NearestOutcomeTextBatchItem(string! StateText, System.Collections.Generic.IReadOnlyList<string!>! Options, int K = 5, int MinSupport = 1, string! Goal = "maximize", Nivara.AI.NearestOutcomeDecisionOptions? DecisionOptions = null) -> void
+Nivara.AI.NearestOutcomeTextBatchItem.Options.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.AI.NearestOutcomeTextBatchItem.Options.init -> void
+Nivara.AI.NearestOutcomeTextBatchItem.StateText.get -> string!
+Nivara.AI.NearestOutcomeTextBatchItem.StateText.init -> void
+override Nivara.AI.NearestOutcomeTextBatchItem.Equals(object? obj) -> bool
+override Nivara.AI.NearestOutcomeTextBatchItem.GetHashCode() -> int
+override Nivara.AI.NearestOutcomeTextBatchItem.ToString() -> string!
+static Nivara.AI.NearestOutcomeTextBatchItem.operator !=(Nivara.AI.NearestOutcomeTextBatchItem? left, Nivara.AI.NearestOutcomeTextBatchItem? right) -> bool
+static Nivara.AI.NearestOutcomeTextBatchItem.operator ==(Nivara.AI.NearestOutcomeTextBatchItem? left, Nivara.AI.NearestOutcomeTextBatchItem? right) -> bool
+Nivara.AI.OutcomeStore.DecideNearestOutcomeBatchAsync(System.Collections.Generic.IReadOnlyList<Nivara.AI.NearestOutcomeVectorBatchItem!>! items, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Nivara.AI.NearestOutcomeDecision!>!>!
+Nivara.AI.OutcomeStore.DecideNearestOutcomeBatchAsync(System.Collections.Generic.IReadOnlyList<Nivara.AI.NearestOutcomeTextBatchItem!>! items, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Nivara.AI.NearestOutcomeDecision!>!>!
+Nivara.AI.VdmNearestOutcomeBatchItem
+Nivara.AI.VdmNearestOutcomeBatchItem.<Clone>$() -> Nivara.AI.VdmNearestOutcomeBatchItem!
+Nivara.AI.VdmNearestOutcomeBatchItem.Deconstruct(out string! StateText, out Microsoft.Extensions.AI.DecisionQuestion! Question, out Nivara.AI.VdmDecisionOptions? Options) -> void
+Nivara.AI.VdmNearestOutcomeBatchItem.Equals(Nivara.AI.VdmNearestOutcomeBatchItem? other) -> bool
+Nivara.AI.VdmNearestOutcomeBatchItem.Options.get -> Nivara.AI.VdmDecisionOptions?
+Nivara.AI.VdmNearestOutcomeBatchItem.Options.init -> void
+Nivara.AI.VdmNearestOutcomeBatchItem.Question.get -> Microsoft.Extensions.AI.DecisionQuestion!
+Nivara.AI.VdmNearestOutcomeBatchItem.Question.init -> void
+Nivara.AI.VdmNearestOutcomeBatchItem.StateText.get -> string!
+Nivara.AI.VdmNearestOutcomeBatchItem.StateText.init -> void
+Nivara.AI.VdmNearestOutcomeBatchItem.VdmNearestOutcomeBatchItem(string! StateText, Microsoft.Extensions.AI.DecisionQuestion! Question, Nivara.AI.VdmDecisionOptions? Options = null) -> void
+override Nivara.AI.VdmNearestOutcomeBatchItem.Equals(object? obj) -> bool
+override Nivara.AI.VdmNearestOutcomeBatchItem.GetHashCode() -> int
+override Nivara.AI.VdmNearestOutcomeBatchItem.ToString() -> string!
+static Nivara.AI.VdmNearestOutcomeBatchItem.operator !=(Nivara.AI.VdmNearestOutcomeBatchItem? left, Nivara.AI.VdmNearestOutcomeBatchItem? right) -> bool
+static Nivara.AI.VdmNearestOutcomeBatchItem.operator ==(Nivara.AI.VdmNearestOutcomeBatchItem? left, Nivara.AI.VdmNearestOutcomeBatchItem? right) -> bool
+Nivara.AI.VdmDecisionClient.DecideNearestOutcomeBatchAsync(System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmNearestOutcomeBatchItem!>! items, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmBatchedNearestOutcome!>!>!
+Nivara.AI.VdmNearestOutcomeVectorBatchItem
+Nivara.AI.VdmNearestOutcomeVectorBatchItem.<Clone>$() -> Nivara.AI.VdmNearestOutcomeVectorBatchItem!
+Nivara.AI.VdmNearestOutcomeVectorBatchItem.Deconstruct(out System.ReadOnlyMemory<float> QueryVector, out Microsoft.Extensions.AI.DecisionQuestion! Question, out Nivara.AI.VdmDecisionOptions? Options) -> void
+Nivara.AI.VdmNearestOutcomeVectorBatchItem.Equals(Nivara.AI.VdmNearestOutcomeVectorBatchItem? other) -> bool
+Nivara.AI.VdmNearestOutcomeVectorBatchItem.Options.get -> Nivara.AI.VdmDecisionOptions?
+Nivara.AI.VdmNearestOutcomeVectorBatchItem.Options.init -> void
+Nivara.AI.VdmNearestOutcomeVectorBatchItem.QueryVector.get -> System.ReadOnlyMemory<float>
+Nivara.AI.VdmNearestOutcomeVectorBatchItem.QueryVector.init -> void
+Nivara.AI.VdmNearestOutcomeVectorBatchItem.Question.get -> Microsoft.Extensions.AI.DecisionQuestion!
+Nivara.AI.VdmNearestOutcomeVectorBatchItem.Question.init -> void
+Nivara.AI.VdmNearestOutcomeVectorBatchItem.VdmNearestOutcomeVectorBatchItem(System.ReadOnlyMemory<float> QueryVector, Microsoft.Extensions.AI.DecisionQuestion! Question, Nivara.AI.VdmDecisionOptions? Options = null) -> void
+override Nivara.AI.VdmNearestOutcomeVectorBatchItem.Equals(object? obj) -> bool
+override Nivara.AI.VdmNearestOutcomeVectorBatchItem.GetHashCode() -> int
+override Nivara.AI.VdmNearestOutcomeVectorBatchItem.ToString() -> string!
+static Nivara.AI.VdmNearestOutcomeVectorBatchItem.operator !=(Nivara.AI.VdmNearestOutcomeVectorBatchItem? left, Nivara.AI.VdmNearestOutcomeVectorBatchItem? right) -> bool
+static Nivara.AI.VdmNearestOutcomeVectorBatchItem.operator ==(Nivara.AI.VdmNearestOutcomeVectorBatchItem? left, Nivara.AI.VdmNearestOutcomeVectorBatchItem? right) -> bool
+Nivara.AI.VdmDecisionClient.DecideNearestOutcomeBatchAsync(System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmNearestOutcomeVectorBatchItem!>! items, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmBatchedNearestOutcome!>!>!
