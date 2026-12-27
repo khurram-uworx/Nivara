@@ -176,6 +176,61 @@ public sealed class OutcomeStore
     }
 
     /// <summary>
+    /// Decides each precomputed query in input order.
+    /// An empty list returns an empty result and does not observe cancellation. A null list or a null item throws.
+    /// There is no item cap. Each item carries its own option list, bounds, goal, and policy.
+    /// A shared <see cref="NearestOutcomeDecisionOptions.Random"/> advances in input order, and only on items whose
+    /// epsilon reaches action selection. Two separately constructed <see cref="Random"/> instances do not continue
+    /// one sequence. Invalid items fail before any decision.
+    /// </summary>
+    public async Task<IReadOnlyList<NearestOutcomeDecision>> DecideNearestOutcomeBatchAsync(
+        IReadOnlyList<NearestOutcomeVectorBatchItem> items,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        for (int i = 0; i < items.Count; i++)
+            ValidateVectorBatchItem(items[i]);
+
+        var decisions = new List<NearestOutcomeDecision>(items.Count);
+        for (int i = 0; i < items.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var item = items[i];
+            decisions.Add(await DecideNearestOutcomeAsync(item.QueryVector, item.Options, item.K, item.MinSupport, item.Goal, item.DecisionOptions, ct));
+        }
+
+        return decisions;
+    }
+
+    /// <summary>
+    /// Embeds each state text and decides in input order.
+    /// An empty list returns an empty result and does not observe cancellation. A null list or a null item throws.
+    /// There is no item cap. Each item carries its own option list, bounds, goal, and policy.
+    /// The same state text on two items is embedded twice. A shared <see cref="NearestOutcomeDecisionOptions.Random"/>
+    /// advances in input order, and only on items whose epsilon reaches action selection. Invalid items fail before
+    /// any embedding.
+    /// </summary>
+    public async Task<IReadOnlyList<NearestOutcomeDecision>> DecideNearestOutcomeBatchAsync(
+        IReadOnlyList<NearestOutcomeTextBatchItem> items,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        for (int i = 0; i < items.Count; i++)
+            ValidateTextBatchItem(items[i]);
+
+        var decisions = new List<NearestOutcomeDecision>(items.Count);
+        for (int i = 0; i < items.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var item = items[i];
+            var embedding = await EmbedAsync(item.StateText, ct);
+            decisions.Add(await DecideNearestOutcomeAsync(embedding, item.Options, item.K, item.MinSupport, item.Goal, item.DecisionOptions, ct));
+        }
+
+        return decisions;
+    }
+
+    /// <summary>
     /// Decides by nearest-outcome evidence for a precomputed query vector.
     /// </summary>
     public async Task<NearestOutcomeDecision> DecideNearestOutcomeAsync(
@@ -540,6 +595,26 @@ public sealed class OutcomeStore
     {
         if (k < 0)
             throw new ArgumentOutOfRangeException(nameof(k), k, "k must be non-negative.");
+    }
+
+    void ValidateVectorBatchItem(NearestOutcomeVectorBatchItem? item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ValidateOptions(item.Options);
+        ValidateGoal(item.Goal);
+        ValidateDecisionBounds(item.K, item.MinSupport);
+        ValidateDecisionOptions(item.DecisionOptions);
+        ValidateQueryVector(item.QueryVector);
+    }
+
+    void ValidateTextBatchItem(NearestOutcomeTextBatchItem? item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentException.ThrowIfNullOrWhiteSpace(item.StateText);
+        ValidateOptions(item.Options);
+        ValidateGoal(item.Goal);
+        ValidateDecisionBounds(item.K, item.MinSupport);
+        ValidateDecisionOptions(item.DecisionOptions);
     }
 
     static void ValidateDecisionOptions(NearestOutcomeDecisionOptions? decisionOptions)

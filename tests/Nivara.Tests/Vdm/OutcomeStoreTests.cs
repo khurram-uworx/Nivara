@@ -413,6 +413,85 @@ public class OutcomeStoreTests
     }
 
     [Test]
+    public async Task DecideNearestOutcomeBatchAsync_PerItemPolicy_KeepsOrderAndSharedRandom()
+    {
+        var store = await CreateStoreAsync(dimensions: 2, representation: "features");
+        var queryA = new ReadOnlyMemory<float>(new float[] { 1, 0 });
+        var queryB = new ReadOnlyMemory<float>(new float[] { 0, 1 });
+        await store.UpsertAsync(new OutcomeRecord { Key = "a1", Option = "a", Outcome = 1.0, EvidenceId = "a1", Text = "x", Vector = new float[] { 1, 0 } });
+        await store.UpsertAsync(new OutcomeRecord { Key = "b1", Option = "b", Outcome = 0.0, EvidenceId = "b1", Text = "x", Vector = new float[] { 1, 0 } });
+        await store.UpsertAsync(new OutcomeRecord { Key = "c1", Option = "c", Outcome = 0.0, EvidenceId = "c1", Text = "x", Vector = new float[] { 1, 0 } });
+        await store.UpsertAsync(new OutcomeRecord { Key = "b2", Option = "b", Outcome = 1.0, EvidenceId = "b2", Text = "x", Vector = new float[] { 0, 1 } });
+        var random = new ScriptedRandom(doubles: [0.9, 0.05], ints: [0, 0]);
+
+        var decisions = await store.DecideNearestOutcomeBatchAsync(
+        [
+            new NearestOutcomeVectorBatchItem(queryA, ["a", "b", "c"], K: 1, MinSupport: 1, Goal: "maximize",
+                DecisionOptions: new NearestOutcomeDecisionOptions { Epsilon = 0.2, Random = random }),
+            new NearestOutcomeVectorBatchItem(queryA, ["a"], K: 1, MinSupport: 1),
+            new NearestOutcomeVectorBatchItem(queryB, ["b"], K: 1, MinSupport: 1, Goal: "maximize",
+                DecisionOptions: new NearestOutcomeDecisionOptions { Epsilon = 1d, Random = random }),
+        ]);
+
+        Assert.That(decisions.Select(d => d.Answer), Is.EqualTo(new[] { "a", "a", "b" }));
+        Assert.That(decisions[0].Action, Is.EqualTo("a"));
+        Assert.That(decisions[0].Exploratory, Is.False);
+        Assert.That(decisions[1].Action, Is.Null);
+        Assert.That(decisions[2].Action, Is.EqualTo("b"));
+        Assert.That(decisions[2].Exploratory, Is.True);
+        Assert.That(decisions[1].Options.ContainsKey("c"), Is.False);
+    }
+
+    [Test]
+    public async Task DecideNearestOutcomeBatchAsync_PerItemRandom_SkipsItemsThatDoNotDraw()
+    {
+        var store = await CreateStoreAsync(dimensions: 2, representation: "features");
+        var query = new ReadOnlyMemory<float>(new float[] { 1, 0 });
+        await store.UpsertAsync(new OutcomeRecord { Key = "a1", Option = "a", Outcome = 1.0, EvidenceId = "a1", Text = "x", Vector = new float[] { 1, 0 } });
+        await store.UpsertAsync(new OutcomeRecord { Key = "b1", Option = "b", Outcome = 0.0, EvidenceId = "b1", Text = "x", Vector = new float[] { 1, 0 } });
+        var singleRandom = new CountingRandom(17);
+        var batchRandom = new CountingRandom(17);
+        var first = await store.DecideNearestOutcomeAsync(query, ["a", "b"], 1, 1, "maximize",
+            new NearestOutcomeDecisionOptions { Epsilon = 1d, Random = singleRandom });
+        var batch = await store.DecideNearestOutcomeBatchAsync(
+        [
+            new NearestOutcomeVectorBatchItem(query, ["missing"], K: 1, DecisionOptions: new NearestOutcomeDecisionOptions { Epsilon = 1d, Random = batchRandom }),
+            new NearestOutcomeVectorBatchItem(query, ["a", "b"], K: 1, DecisionOptions: new NearestOutcomeDecisionOptions { Epsilon = 1d, Random = batchRandom }),
+        ]);
+
+        Assert.That(batch[0].Action, Is.EqualTo("none"));
+        Assert.That(batch[0].ActionProbability, Is.Null);
+        Assert.That(batch[1].Action, Is.EqualTo(first.Action));
+        Assert.That(batchRandom.NextDoubleCalls, Is.EqualTo(singleRandom.NextDoubleCalls));
+        Assert.That(batchRandom.NextCalls, Is.EqualTo(singleRandom.NextCalls));
+        Assert.That(batchRandom.NextDoubleCalls, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task DecideNearestOutcomeBatchAsync_TextItems_InvalidLaterItemDoesNotEmbed()
+    {
+        var embedder = new CountingEmbedder(dimensions: 2);
+        var store = await CreateStoreAsync(embedder, dimensions: 2, representation: "text");
+        var random = new CountingRandom(3);
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync(
+        [
+            new NearestOutcomeTextBatchItem("alpha", ["a"], DecisionOptions: new NearestOutcomeDecisionOptions { Epsilon = 0.2, Random = random }),
+            new NearestOutcomeTextBatchItem("beta", ["a", "a"]),
+        ], canceled.Token), Throws.ArgumentException);
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync((IReadOnlyList<NearestOutcomeTextBatchItem>)null!, canceled.Token),
+            Throws.ArgumentNullException);
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync((IReadOnlyList<NearestOutcomeTextBatchItem>)[null!], canceled.Token),
+            Throws.ArgumentNullException);
+        var empty = await store.DecideNearestOutcomeBatchAsync((IReadOnlyList<NearestOutcomeTextBatchItem>)[], canceled.Token);
+        Assert.That(empty, Is.Empty);
+        Assert.That(embedder.GenerateCalls, Is.EqualTo(0));
+        Assert.That(random.NextDoubleCalls, Is.EqualTo(0));
+    }
+
+    [Test]
     public async Task DecideNearestOutcomeBatchAsync_RejectsInvalidInputs()
     {
         var store = await CreateStoreAsync(dimensions: 2, representation: "features");
