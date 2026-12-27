@@ -84,6 +84,9 @@ public sealed class OutcomeStore
         CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(stateText);
+        ValidateOptions(options);
+        ValidateGoal(goal);
+        ValidateDecisionBounds(k, minSupport);
         var embedding = await EmbedAsync(stateText, ct);
         return await DecideNearestOutcomeAsync(embedding, options, k, minSupport, goal, ct);
     }

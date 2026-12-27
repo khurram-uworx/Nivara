@@ -87,5 +87,39 @@ public class VdmRankingTests
         Assert.That(() => VdmRanking.RankCandidates(["a", "b"], [0.1, -0.2]), Throws.TypeOf<ArgumentOutOfRangeException>());
         Assert.That(() => VdmRanking.RankCandidates(["a"], [double.NaN]), Throws.TypeOf<ArgumentOutOfRangeException>());
         Assert.That(() => VdmRanking.RankCandidates(["a"], [double.PositiveInfinity]), Throws.TypeOf<ArgumentOutOfRangeException>());
+        Assert.That(() => VdmRanking.RankCandidates(["a"], [double.NegativeInfinity]), Throws.TypeOf<ArgumentOutOfRangeException>());
+        Assert.That(() => VdmRanking.RankCandidates(["a", "b"], [0.1, 0.2, 0.3]), Throws.ArgumentException);
+    }
+
+    [Test]
+    public void RankCandidates_AcceptsExactly512CandidatesInScoreOrder()
+    {
+        var ids = new string[512];
+        var scores = new double[512];
+        for (int i = 0; i < ids.Length; i++)
+        {
+            ids[i] = $"c{i:D3}";
+            scores[i] = 512 - i;
+        }
+
+        var result = VdmRanking.RankCandidates(ids, scores);
+
+        Assert.That(result.Candidates, Has.Count.EqualTo(512));
+        Assert.That(result.Candidates.Select(c => c.CandidateId), Is.EqualTo(ids));
+        Assert.That(result.Candidates.Select(c => c.Score), Is.EqualTo(scores));
+        Assert.That(result.Candidates.Sum(c => c.RankWeight), Is.EqualTo(1d).Within(1e-12));
+        Assert.That(result.Candidates[0].RankWeight, Is.EqualTo(512d / (512d * 513d / 2d)).Within(1e-12));
+        Assert.That(result.Semantics, Is.EqualTo(VdmRanking.DefaultSemantics));
+    }
+
+    [Test]
+    public void RankCandidates_OrdinalCaseDifferences_AreDistinctAndTieBreakByOrdinal()
+    {
+        var tied = VdmRanking.RankCandidates(["a", "A"], [0.5, 0.5]);
+        Assert.That(tied.Candidates.Select(c => c.CandidateId), Is.EqualTo(new[] { "A", "a" }));
+
+        var scored = VdmRanking.RankCandidates(["A", "a"], [0.2, 0.9]);
+        Assert.That(scored.Candidates.Select(c => c.CandidateId), Is.EqualTo(new[] { "a", "A" }));
+        Assert.That(scored.Candidates.Select(c => c.Score), Is.EqualTo(new[] { 0.9, 0.2 }));
     }
 }
