@@ -51,7 +51,7 @@ using var adapted = new RequestEmbeddingCacheBuilder(profile)
 - `" hello"` and `"hello"` differ. `"Hello"` and `"hello"` differ.
 - Key collision: `EmbeddingProfile("p", "q", 1, "r")` plus `s:2:t` (tag `p:q:r:1`) and `EmbeddingProfile("p", "q", 2, "r:1:s")` plus `t` (tag `p:q:r:1:s:2`) join to the same `:` string and must not compare equal.
 
-4. Usage showcase in `docs/DECISION-MODELS.md`, ungated, next to the existing VDM block. Create the cache, embed two identical strings, seed a known vector, dispose, and say `VdmDecisionClient` does not use the cache yet. Do not add the file to `GatedDocuments`. Bump the snippet inventory from 148 ungated / 267 total to 149 / 268 and extend the arithmetic comments. Do not link `docs/research/CACHING.md` and do not add a symbol citation, so the citation and document-reference pins stay put. Re-check `DocsCoveragePins` at review and revise only if a scanned reference was actually added.
+4. Usage showcase in `docs/DECISION-MODELS.md`, ungated, next to the existing VDM block. The example uses `RequestEmbeddingCacheBuilder.UseMemory()`, embeds two identical strings, seeds a known vector, disposes, and says `VdmDecisionClient` does not use the cache yet. Prose names `Use` / `IEmbeddingCacheStore` without a second fence. Do not add the file to `GatedDocuments`. Bump the snippet inventory from 148 ungated / 267 total to 149 / 268 and extend the arithmetic comments. Do not link `docs/research/CACHING.md` and do not add a symbol citation, so the citation and document-reference pins stay put. Re-check `DocsCoveragePins` at review and revise only if a scanned reference was actually added.
 
 ## Out of scope
 
