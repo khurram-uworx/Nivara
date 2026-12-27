@@ -49,7 +49,10 @@ sealed class LazyExecutionStrategy : ExecutionStrategyBase
         IReadOnlyDictionary<string, IColumn> currentColumns;
         try
         {
+            var source = System.Diagnostics.Stopwatch.StartNew();
             currentColumns = await plan.Source.ExecuteAsync(ct).ConfigureAwait(false);
+            source.Stop();
+            context.ExecutionDiagnostics?.AddPhase("scan", source.Elapsed.TotalMilliseconds);
             context.ExecutionDiagnostics?.AddRowsRead(QueryExecutor.GetRowCount(currentColumns));
         }
         catch (OperationCanceledException)
@@ -73,7 +76,10 @@ sealed class LazyExecutionStrategy : ExecutionStrategyBase
             var operation = plan.Operations[i];
             try
             {
+                var step = System.Diagnostics.Stopwatch.StartNew();
                 currentColumns = await operation.ExecuteAsync(currentColumns, ct).ConfigureAwait(false);
+                step.Stop();
+                context.ExecutionDiagnostics?.AddPhase(operation.OperationType.ToString(), step.Elapsed.TotalMilliseconds);
 
                 if (currentColumns == null)
                 {

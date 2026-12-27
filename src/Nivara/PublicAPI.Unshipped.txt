@@ -1,4 +1,5 @@
 #nullable enable
+Nivara.Diagnostics.ExecutionDiagnostics.PhaseLine.get -> string!
 Nivara.BlasDispatch
 static Nivara.BlasDispatch.Reset() -> void
 static Nivara.BlasDispatch.Snapshot() -> Nivara.BlasDispatchStats

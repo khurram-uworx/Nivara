@@ -46,14 +46,21 @@ def get_incident_ticks(scenario_id: str, requests_path: str) -> tuple[int, int]:
     return base + start_min * minute, base + end_min * minute
 
 
-def time_fn(label: str, fn):
-    """Run fn(), print timing + row count, return the result."""
-    t0 = time.perf_counter()
-    result = fn()
-    elapsed_ms = (time.perf_counter() - t0) * 1000
-    rows = result.height if isinstance(result, pl.DataFrame) else "?"
+def time_fn(label: str, fn, iterations: int = 5):
+    """One warmup plus iterations, then the median. Matches the Nivara CLI convention."""
+    fn()
+    samples = []
+    rows = "?"
+    for _ in range(iterations):
+        t0 = time.perf_counter()
+        result = fn()
+        samples.append((time.perf_counter() - t0) * 1000)
+        rows = result.height if isinstance(result, pl.DataFrame) else "?"
+    samples.sort()
+    mid = len(samples) // 2
+    elapsed_ms = samples[mid] if len(samples) % 2 == 1 else (samples[mid - 1] + samples[mid]) / 2
     print(f"  {label:<24s} {elapsed_ms:>8.1f} ms  ({rows} rows)")
-    return result
+    return elapsed_ms
 
 
 def analysis_degradation(requests_path: str, start: int, end: int) -> pl.DataFrame:
@@ -209,20 +216,19 @@ def main():
 
     start, end = get_incident_ticks(args.scenario, str(requests_path))
 
-    print(f"=== Benchmark: Polars {pl.__version__} ===")
+    print(f"=== Benchmark: Polars {pl.__version__} (1 warmup + 5 iterations, median) ===")
     print(f"Dataset: {ds}")
     print()
 
-    t0 = time.perf_counter()
-    time_fn("Degradation Ordering", lambda: analysis_degradation(str(requests_path), start, end))
-    time_fn("Deployment Correlation", lambda: analysis_deployment(str(requests_path), str(deployments_path), start, end))
-    time_fn("Saturation Ordering", lambda: analysis_saturation(str(instances_path), start, end))
-    time_fn("Regional Partitioning", lambda: analysis_regional(str(requests_path), start, end))
-    time_fn("Grouped Aggregation", lambda: analysis_grouped(str(requests_path), start, end))
-    total_ms = (time.perf_counter() - t0) * 1000
+    total_ms = 0.0
+    total_ms += time_fn("Degradation Ordering", lambda: analysis_degradation(str(requests_path), start, end))
+    total_ms += time_fn("Deployment Correlation", lambda: analysis_deployment(str(requests_path), str(deployments_path), start, end))
+    total_ms += time_fn("Saturation Ordering", lambda: analysis_saturation(str(instances_path), start, end))
+    total_ms += time_fn("Regional Partitioning", lambda: analysis_regional(str(requests_path), start, end))
+    total_ms += time_fn("Grouped Aggregation", lambda: analysis_grouped(str(requests_path), start, end))
 
     print()
-    print(f"  {'Total:':<24s} {total_ms:>8.1f} ms ({total_ms / 1000:.2f}s)")
+    print(f"  {'Median sum:':<24s} {total_ms:>8.1f} ms")
 
 
 if __name__ == "__main__":

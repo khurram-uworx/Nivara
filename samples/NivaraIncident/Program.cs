@@ -290,7 +290,11 @@ async Task Analyze(string dsPath, IncidentScenario sc, bool doStream, int cs, bo
                         Console.WriteLine($"  Degradation Ordering:");
                         Console.WriteLine($"    Rows: {frame.RowCount:N0} returned");
                         if (diag != null)
+                        {
                             Console.WriteLine($"    Diagnostics: {diag.RowsRead:N0} read, {diag.MaterializedColumns} cols, {diag.TotalExecutionTime.TotalMilliseconds:F1}ms exec, {diag.MemoryAllocated / 1024.0 / 1024.0:F2} MB allocated");
+                            if (!string.IsNullOrEmpty(diag.PhaseLine))
+                                Console.WriteLine($"    phases: {diag.PhaseLine}");
+                        }
                         Console.WriteLine($"    GC peak: {(memAfter - memBefore) / 1024.0 / 1024.0:F2} MB");
                     }
                 }
@@ -586,6 +590,7 @@ void PrintTopOps(OperationSummary summary)
 
 void RunBenchmarkIteration(string name, int iters, int warmup, Func<NivaraFrame> run)
 {
+    Analysis.LastPhaseLine = "";
     var times = new double[iters];
     long rowCount = 0;
     int totalRuns = warmup + iters;
@@ -600,6 +605,8 @@ void RunBenchmarkIteration(string name, int iters, int warmup, Func<NivaraFrame>
             times[i - warmup] = sw.Elapsed.TotalMilliseconds;
     }
     Console.WriteLine("  " + name.PadRight(24) + Median(times).ToString("F1").PadLeft(8) + " ms  (" + rowCount.ToString("N0") + " rows)");
+    if (!string.IsNullOrEmpty(Analysis.LastPhaseLine))
+        Console.WriteLine("    phases: " + Analysis.LastPhaseLine);
 }
 
 static double Median(double[] values)

@@ -5,12 +5,16 @@ Dataset: ./samples/data/benchmark-1m
 
   Degradation Ordering:
     Rows: 666,665 returned
-    Diagnostics: 840,000 read, 6 cols, 3739.5ms exec, 394.05 MB allocated
-    GC peak: 395.00 MB
-    Median: 3749.3 ms  (666,665 rows)
+    Diagnostics: 840,000 read, 6 cols, 3056.1ms exec, 166.88 MB allocated
+    phases: scan=1261.5ms Filter=756.9ms Filter=232.6ms Sort=728.7ms Rolling=11.4ms Shift=62.1ms Select=0.1ms
+    GC peak: 168.83 MB
+    Median: 2398.4 ms  (666,665 rows)
 
-  Deployment Correlation    3756.2 ms  (666,665 rows)
-  Saturation Ordering        140.3 ms  (8 rows)
-  Regional Partitioning     6194.9 ms  (10 rows)
-  Grouped Aggregation       1977.0 ms  (8 rows)
-  Typed LINQ Grouped Agg    6903.9 ms  (8 rows)
+  Deployment Correlation    3085.1 ms  (666,665 rows)
+    phases: scan=1481.9ms Filter=433.1ms Filter=215.2ms Sort=746.6ms
+  Saturation Ordering        142.7 ms  (8 rows)
+  Regional Partitioning     2409.5 ms  (10 rows)
+    phases: scan=467.7ms Filter=282.7ms Filter=139.6ms Rank=1231.6ms
+  Grouped Aggregation        999.4 ms  (8 rows)
+    phases: scan=440.9ms Filter=290.0ms Filter=107.9ms
+  Typed LINQ Grouped Agg    4371.6 ms  (8 rows)

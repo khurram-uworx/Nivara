@@ -1,4 +1,6 @@
 #nullable enable
+Nivara.IO.ParquetReadOptions.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Nivara.IO.ParquetReadOptions.Columns.set -> void
 Nivara.AI.IVdmIdentifiedChoiceHead
 Nivara.AI.IVdmIdentifiedChoiceHead.HeadId.get -> string!
 Nivara.AI.VdmChoiceContext.Goal.get -> string!
