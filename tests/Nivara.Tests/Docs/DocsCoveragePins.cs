@@ -28,8 +28,9 @@ internal static class DocsCoveragePins
     /// 61 + 1 (docs/adr/013-device-buffer-blas-seam.md, #2020).
     /// 62 - 1 (docs/research/TENSORS.md retired; standing rules moved to .agents/skills/tensor-primitives-review).
     /// 61 - 1 (docs/research/CLBLAST.md retired; the probe record moved to tests/Nivara.GpuProbe/CLBLAST.md, which is outside this scan).
+    /// 60 + 1 (docs/research/CACHING.md: Microsoft.Extensions.Caching research note for a request-scoped embedding memo).
     /// </summary>
-    internal const int ExpectedDocumentCount = 60;
+    internal const int ExpectedDocumentCount = 61;
 
     /// <summary>
     /// Source citations discovered across the narrowed markdown scope, in both forms: the
