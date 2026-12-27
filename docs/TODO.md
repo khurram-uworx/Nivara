@@ -6,7 +6,7 @@ As each task executes, if deferred work or a concern appears outside this plan, 
 
 ## GitHub issues log
 
-- None yet.
+- [ ] #2100 — cosine `none` id throws in nearest fallback before metadata is attached (found while testing the none-label path)
 
 ## Problem
 
@@ -138,7 +138,7 @@ Extend existing metadata tests. Add only the cases they do not already pin.
 - Linear and cosine success: `HeadId` is the kind, `FallbackReason` is null, `Source` is still `"head"`.
 - Caller `HeadId` overrides the built-in kind.
 - Unidentified custom head: `HeadId` is null unless the client property is set.
-- Linear options mismatch, cosine missing question, cosine `none` label, SpaceOps missing reference: `Source` is `"nearest_outcome"`, `HeadId` is set, `FallbackReason` matches.
+- Linear options mismatch, cosine missing question, cosine `no_match` label, SpaceOps missing reference: `Source` is `"nearest_outcome"`, `HeadId` is set, `FallbackReason` matches. Exact `none` throws in nearest-outcome before metadata is attached; that gap is #2100, not this branch.
 - Head abstention: `HeadId` set, `FallbackReason` null, existing `AbstentionReason` unchanged.
 - No head: both new fields null.
 - Custom `null` with no report: `FallbackReason` is `not_applicable`.

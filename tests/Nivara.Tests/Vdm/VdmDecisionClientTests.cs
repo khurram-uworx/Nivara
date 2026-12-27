@@ -271,6 +271,8 @@ public class VdmDecisionClientTests
         Assert.That(metadata.Confidence, Is.GreaterThan(0.33).And.LessThanOrEqualTo(1.0));
         Assert.That(metadata.AbstentionReason, Is.Null);
         Assert.That(metadata.AbstentionThreshold, Is.Null);
+        Assert.That(metadata.HeadId, Is.EqualTo("linear"));
+        Assert.That(metadata.FallbackReason, Is.Null);
     }
 
     [Test]
@@ -301,6 +303,8 @@ public class VdmDecisionClientTests
         Assert.That(metadata.Source, Is.EqualTo("nearest_outcome"));
         Assert.That(metadata.AbstentionReason, Is.EqualTo(VdmDecisionMetadata.AbstentionReasonMissingEvidence));
         Assert.That(metadata.AbstentionThreshold, Is.Null);
+        Assert.That(metadata.HeadId, Is.Null);
+        Assert.That(metadata.FallbackReason, Is.Null);
     }
 
     [Test]
@@ -332,6 +336,8 @@ public class VdmDecisionClientTests
         Assert.That(metadata.Confidence, Is.EqualTo(0.0));
         Assert.That(metadata.AbstentionReason, Is.EqualTo(VdmDecisionMetadata.AbstentionReasonInsufficientEvidence));
         Assert.That(metadata.AbstentionThreshold, Is.Null);
+        Assert.That(metadata.HeadId, Is.Null);
+        Assert.That(metadata.FallbackReason, Is.Null);
     }
 
     [Test]
@@ -600,6 +606,8 @@ public class VdmDecisionClientTests
         Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
         Assert.That(metadata!.Source, Is.EqualTo("head"));
         Assert.That(metadata.Calibrated, Is.True);
+        Assert.That(metadata.HeadId, Is.Null);
+        Assert.That(metadata.FallbackReason, Is.Null);
         Assert.That(head.LastContext, Is.Not.Null);
         Assert.That(head.LastContext!.Question.Id, Is.EqualTo("team"));
         Assert.That(head.LastContext.StateText, Is.EqualTo("refund duplicate charge billing"));
@@ -636,6 +644,8 @@ public class VdmDecisionClientTests
         Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
         Assert.That(metadata!.Source, Is.EqualTo("head"));
         Assert.That(metadata.Abstained, Is.False);
+        Assert.That(metadata.HeadId, Is.EqualTo("cosine"));
+        Assert.That(metadata.FallbackReason, Is.Null);
     }
 
     [Test]
@@ -663,6 +673,8 @@ public class VdmDecisionClientTests
         Assert.That(answer.SelectedCandidateId, Is.EqualTo("billing"));
         Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
         Assert.That(metadata!.Source, Is.EqualTo("nearest_outcome"));
+        Assert.That(metadata.HeadId, Is.Null);
+        Assert.That(metadata.FallbackReason, Is.EqualTo(VdmDecisionMetadata.FallbackReasonNotApplicable));
     }
 
     [Test]
@@ -702,6 +714,8 @@ public class VdmDecisionClientTests
         Assert.That(metadata.Confidence, Is.EqualTo(0.2).Within(0.0001));
         Assert.That(metadata.AbstentionReason, Is.EqualTo(VdmDecisionMetadata.AbstentionReasonNaturalNone));
         Assert.That(metadata.AbstentionThreshold, Is.Null);
+        Assert.That(metadata.HeadId, Is.Null);
+        Assert.That(metadata.FallbackReason, Is.Null);
     }
 
     [Test]
@@ -720,6 +734,7 @@ public class VdmDecisionClientTests
         Assert.That(metadata.NoneProbability, Is.EqualTo(0.7).Within(0.0001));
         Assert.That(metadata.AbstentionThreshold, Is.Null);
         Assert.That(metadata.Source, Is.EqualTo("head"));
+        Assert.That(metadata.FallbackReason, Is.Null);
     }
 
     [Test]
@@ -796,8 +811,170 @@ public class VdmDecisionClientTests
         Assert.That(answer.Reason, Is.EqualTo(DecisionUnansweredReason.Refusal));
         Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
         Assert.That(metadata, Is.Not.Null);
-        return metadata!;
+        Assert.That(metadata!.FallbackReason, Is.Null);
+        return metadata;
     }
+
+    [Test]
+    public async Task GetDecisionAsync_CallerHeadId_OverridesBuiltInKind()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateStoreAsync(embedder);
+        var head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 384);
+        using var client = new VdmDecisionClient(store, head) { HeadId = "router" };
+
+        var response = await client.GetDecisionAsync(CosineRequest());
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.HeadId, Is.EqualTo("router"));
+        Assert.That(metadata.Source, Is.EqualTo("head"));
+        Assert.That(metadata.FallbackReason, Is.Null);
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_LinearOptionsMismatch_FallsBackWithReason()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateSeededStoreAsync(embedder);
+        using var head = new VdmLinearChoiceHead(384, ["account", "billing"]);
+        using var client = new VdmDecisionClient(store, head);
+
+        var response = await client.GetDecisionAsync(TwoOptionRequest("shipping", "billing"));
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.Source, Is.EqualTo("nearest_outcome"));
+        Assert.That(metadata.HeadId, Is.EqualTo("linear"));
+        Assert.That(metadata.FallbackReason, Is.EqualTo(VdmDecisionMetadata.FallbackReasonOptionsMismatch));
+        Assert.That(metadata.AbstentionReason, Is.Null);
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_LinearOptionsMismatchWithoutEvidence_KeepsBothReasons()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateStoreAsync(embedder);
+        using var head = new VdmLinearChoiceHead(384, ["account", "billing"]);
+        using var client = new VdmDecisionClient(store, head);
+
+        var response = await client.GetDecisionAsync(TwoOptionRequest("shipping", "billing"));
+        var answer = (UnansweredDecisionAnswer)response.Answers[0];
+
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.Source, Is.EqualTo("nearest_outcome"));
+        Assert.That(metadata.HeadId, Is.EqualTo("linear"));
+        Assert.That(metadata.FallbackReason, Is.EqualTo(VdmDecisionMetadata.FallbackReasonOptionsMismatch));
+        Assert.That(metadata.AbstentionReason, Is.EqualTo(VdmDecisionMetadata.AbstentionReasonMissingEvidence));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_CosineMissingQuestion_FallsBackWithReason()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateSeededStoreAsync(embedder);
+        var head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 384);
+        using var client = new VdmDecisionClient(store, head);
+
+        var response = await client.GetDecisionAsync(TwoOptionRequest("account", "billing"));
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.HeadId, Is.EqualTo("cosine"));
+        Assert.That(metadata.FallbackReason, Is.EqualTo(VdmDecisionMetadata.FallbackReasonMissingQuestion));
+        Assert.That(metadata.Source, Is.EqualTo("nearest_outcome"));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_CosineNoneLabel_FallsBackWithReason()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateSeededStoreAsync(embedder);
+        var head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 384);
+        using var client = new VdmDecisionClient(store, head);
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("no_match", "no match"),
+                new DecisionCandidate("billing", "payments")
+            ], "Route the issue")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.HeadId, Is.EqualTo("cosine"));
+        Assert.That(metadata.FallbackReason, Is.EqualTo(VdmDecisionMetadata.FallbackReasonNoneLabel));
+        Assert.That(metadata.Source, Is.EqualTo("nearest_outcome"));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_CustomHeadReportsReason_PreservesIt()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateSeededStoreAsync(embedder);
+        var head = new DelegateChoiceHead(context =>
+        {
+            context.ReportNotApplicable("custom_skip");
+            context.ReportNotApplicable("later_skip");
+            return null;
+        });
+        using var client = new VdmDecisionClient(store, head) { HeadId = "custom" };
+
+        var response = await client.GetDecisionAsync(TwoOptionRequest("account", "billing"));
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.HeadId, Is.EqualTo("custom"));
+        Assert.That(metadata.FallbackReason, Is.EqualTo("custom_skip"));
+        Assert.That(metadata.Source, Is.EqualTo("nearest_outcome"));
+    }
+
+    [Test]
+    public void ReportNotApplicable_Whitespace_Throws()
+    {
+        var context = new VdmChoiceContext(
+            new float[2],
+            "state",
+            new ChoiceDecisionQuestion("team", [new DecisionCandidate("account", "login"), new DecisionCandidate("billing", "payments")]),
+            [new VdmChoiceOption("account", null), new VdmChoiceOption("billing", null)],
+            (_, _) => ValueTask.FromResult<ReadOnlyMemory<float>>(new float[2]),
+            nearestK: 1,
+            minSupport: 1,
+            goal: "maximize");
+
+        Assert.Throws<ArgumentException>(() => context.ReportNotApplicable(" "));
+    }
+
+    static DecisionRequest CosineRequest()
+        => new([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("account", "account login password"),
+                new DecisionCandidate("billing", "billing refund duplicate charge billing"),
+                new DecisionCandidate("shipping", "shipping delivery tracking")
+            ], "Which team should handle the refund billing issue?")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("billing refund duplicate charge billing")
+        };
+
+    static DecisionRequest TwoOptionRequest(string left, string right)
+        => new([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate(left, left),
+                new DecisionCandidate(right, right)
+            ])
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
 
     sealed class DelegateChoiceHead(Func<VdmChoiceContext, VdmChoiceDecision?> decide) : IVdmChoiceHead
     {
