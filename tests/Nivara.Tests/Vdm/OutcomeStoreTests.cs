@@ -492,6 +492,25 @@ public class OutcomeStoreTests
     }
 
     [Test]
+    public async Task DecideNearestOutcomeBatchAsync_TextItems_CancellationStopsBeforeNextEmbed()
+    {
+        var embedder = new CountingEmbedder(dimensions: 2);
+        var store = await CreateStoreAsync(embedder, dimensions: 2, representation: "text");
+        var alpha = embedder.Embed("alpha");
+        await store.UpsertAsync(new OutcomeRecord { Key = "a1", Option = "a", Outcome = 1.0, EvidenceId = "a1", Text = "alpha", Vector = alpha });
+        using var cancel = new CancellationTokenSource();
+        var random = new CancelOnNextRandom(cancel);
+
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync(
+        [
+            new NearestOutcomeTextBatchItem("alpha", ["a", "b"], K: 1, DecisionOptions: new NearestOutcomeDecisionOptions { Epsilon = 0.35, Random = random }),
+            new NearestOutcomeTextBatchItem("beta", ["a", "b"], K: 1, DecisionOptions: new NearestOutcomeDecisionOptions { Epsilon = 0.35, Random = random }),
+        ], cancel.Token), Throws.InstanceOf<OperationCanceledException>());
+        Assert.That(embedder.GenerateCalls, Is.EqualTo(1));
+        Assert.That(random.NextCalls, Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task DecideNearestOutcomeBatchAsync_RejectsInvalidInputs()
     {
         var store = await CreateStoreAsync(dimensions: 2, representation: "features");
