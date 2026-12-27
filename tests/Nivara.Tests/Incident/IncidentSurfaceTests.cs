@@ -375,6 +375,16 @@ public class IncidentSurfaceTests
                 return Task.CompletedTask;
             },
 
+            [Key(nameof(Analysis), nameof(Analysis.LastPhaseLine))] = _ =>
+            {
+                Analysis.LastPhaseLine = "unset";
+                using var frame = Analysis.AnalyzeGroupedAggregation(tempDir, scenario);
+                Assert.That(frame.RowCount, Is.GreaterThan(0));
+                Assert.That(Analysis.LastPhaseLine, Does.Contain("scan="));
+                Assert.That(Analysis.LastPhaseLine, Does.Not.Contain("unset"));
+                return Task.CompletedTask;
+            },
+
             [Key(nameof(Analysis), nameof(Analysis.AnalyzeGroupedAggregationWithTypedLinq))] = _ =>
             {
                 using var frame = Analysis.AnalyzeGroupedAggregationWithTypedLinq(tempDir, scenario);

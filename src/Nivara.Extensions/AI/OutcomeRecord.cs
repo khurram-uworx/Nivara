@@ -102,8 +102,9 @@ public sealed record NearestOutcomeDecision(
 
 /// <summary>
 /// Log-shaped view of a nearest-outcome decision for recording the sampled action,
-/// propensity (action probability), and option evidence ids. The propensity is intended
-/// for external/offline evaluators; Nivara does not provide an off-policy estimator.
+/// propensity (action probability), option evidence ids, and the search knobs that produced them.
+/// Null knobs mean the value was not captured. The propensity is intended for external/offline
+/// evaluators; Nivara does not provide an off-policy estimator and does not attach a reward.
 /// </summary>
 /// <param name="StateId">Caller-supplied identifier for the state or query being logged.</param>
 /// <param name="Answer">The nearest-outcome answer (best supported option, or <c>none</c>).</param>
@@ -112,7 +113,7 @@ public sealed record NearestOutcomeDecision(
 /// <param name="Exploratory">Whether the action was exploratory or unsupported.</param>
 /// <param name="Goal">The normalized optimization goal (<c>maximize</c> or <c>minimize</c>).</param>
 /// <param name="EvidenceIdsByOption">Per-option evidence ids that supported the decision.</param>
-public sealed record OutcomeDecisionLog(
+public sealed partial record OutcomeDecisionLog(
     string StateId,
     string Answer,
     string? Action,
@@ -121,8 +122,62 @@ public sealed record OutcomeDecisionLog(
     string Goal,
     IReadOnlyDictionary<string, IReadOnlyList<string>> EvidenceIdsByOption)
 {
+    int? k;
+    int? minSupport;
+    string? distanceMetric;
+    string? readAfterWrite;
+    double? unsupportedValue;
+    IReadOnlyDictionary<string, string>? metadata;
+
+    /// <summary>Gets the neighbor count used for the decision, or <c>null</c> when it was not captured.</summary>
+    public int? K
+    {
+        get => k;
+        init => k = OutcomeDecisionAudit.RequireK(value);
+    }
+
+    /// <summary>Gets the support threshold used for the decision, or <c>null</c> when it was not captured.</summary>
+    public int? MinSupport
+    {
+        get => minSupport;
+        init => minSupport = OutcomeDecisionAudit.RequireMinSupport(value);
+    }
+
+    /// <summary>Gets the distance metric name, or <c>null</c> when it was not captured.</summary>
+    public string? DistanceMetric
+    {
+        get => distanceMetric;
+        init => distanceMetric = OutcomeDecisionAudit.RequireText(value, nameof(DistanceMetric));
+    }
+
+    /// <summary>Gets the read-after-write contract, or <c>null</c> when it was not captured.</summary>
+    public string? ReadAfterWrite
+    {
+        get => readAfterWrite;
+        init => readAfterWrite = OutcomeDecisionAudit.RequireText(value, nameof(ReadAfterWrite));
+    }
+
+    /// <summary>Gets the unsupported-option prior, or <c>null</c> when none was supplied or captured.</summary>
+    public double? UnsupportedValue
+    {
+        get => unsupportedValue;
+        init => unsupportedValue = OutcomeDecisionAudit.RequireFinite(value, nameof(UnsupportedValue));
+    }
+
+    /// <summary>
+    /// Gets caller-supplied audit metadata, such as a scorer or policy version.
+    /// <c>null</c> means the caller did not supply a map. A supplied map is copied.
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? Metadata
+    {
+        get => metadata;
+        init => metadata = OutcomeDecisionAudit.CopyMetadata(value);
+    }
+
     /// <summary>
     /// Creates a decision-log entry from a nearest-outcome decision.
+    /// Copies the search knobs. <see cref="Metadata"/> stays <c>null</c>.
+    /// Does not estimate off-policy value.
     /// </summary>
     /// <param name="stateId">Caller-supplied non-empty identifier for the state or query.</param>
     /// <param name="decision">The decision to log.</param>
@@ -146,8 +201,27 @@ public sealed record OutcomeDecisionLog(
             decision.ActionProbability,
             decision.Exploratory,
             decision.Goal,
-            evidenceIdsByOption);
+            evidenceIdsByOption)
+        {
+            K = decision.K,
+            MinSupport = decision.MinSupport,
+            DistanceMetric = decision.DistanceMetric,
+            ReadAfterWrite = decision.ReadAfterWrite,
+            UnsupportedValue = decision.UnsupportedValue,
+        };
     }
+
+    /// <summary>
+    /// Creates a decision-log entry and attaches a caller-supplied metadata map.
+    /// </summary>
+    /// <param name="stateId">Caller-supplied non-empty identifier for the state or query.</param>
+    /// <param name="decision">The decision to log.</param>
+    /// <param name="metadata">Optional scorer or policy metadata. <c>null</c> leaves <see cref="Metadata"/> unset.</param>
+    public static OutcomeDecisionLog FromDecision(
+        string stateId,
+        NearestOutcomeDecision decision,
+        IReadOnlyDictionary<string, string>? metadata)
+        => FromDecision(stateId, decision) with { Metadata = metadata };
 }
 
 /// <summary>
@@ -175,5 +249,54 @@ public sealed class NearestOutcomeDecisionOptions : OutcomeSearchOptions
 
     /// <summary>Gets or sets the RNG used for epsilon-greedy action selection (for deterministic tests).</summary>
     public Random? Random { get; init; }
+}
+
+static class OutcomeDecisionAudit
+{
+    internal static int? RequireK(int? value)
+    {
+        if (value is < 0)
+            throw new ArgumentOutOfRangeException(nameof(OutcomeDecisionLog.K), value, "K must be non-negative.");
+        return value;
+    }
+
+    internal static int? RequireMinSupport(int? value)
+    {
+        if (value is < 1)
+            throw new ArgumentOutOfRangeException(nameof(OutcomeDecisionLog.MinSupport), value, "MinSupport must be >= 1.");
+        return value;
+    }
+
+    internal static string? RequireText(string? value, string name)
+    {
+        if (value is not null && string.IsNullOrWhiteSpace(value))
+            throw new ArgumentException($"{name} must not be empty.", name);
+        return value;
+    }
+
+    internal static double? RequireFinite(double? value, string name)
+    {
+        if (value is { } number && !double.IsFinite(number))
+            throw new ArgumentOutOfRangeException(name, number, $"{name} must be finite.");
+        return value;
+    }
+
+    internal static IReadOnlyDictionary<string, string>? CopyMetadata(IReadOnlyDictionary<string, string>? metadata)
+    {
+        if (metadata is null)
+            return null;
+
+        var copy = new Dictionary<string, string>(metadata.Count, StringComparer.Ordinal);
+        foreach (var (key, value) in metadata)
+        {
+            if (string.IsNullOrWhiteSpace(key))
+                throw new ArgumentException("Metadata key must not be empty.", nameof(OutcomeDecisionLog.Metadata));
+            if (value is null)
+                throw new ArgumentException("Metadata value must not be null.", nameof(OutcomeDecisionLog.Metadata));
+            copy[key] = value;
+        }
+
+        return copy;
+    }
 }
 

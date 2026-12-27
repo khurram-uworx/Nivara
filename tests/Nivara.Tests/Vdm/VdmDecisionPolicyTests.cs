@@ -101,6 +101,11 @@ public class VdmDecisionPolicyTests
         Assert.That(log.StateId, Is.EqualTo("state-1"));
         Assert.That(log.Answer, Is.EqualTo("a"));
         Assert.That(log.Action, Is.EqualTo("b"));
+        Assert.That(log.K, Is.EqualTo(5));
+        Assert.That(log.MinSupport, Is.EqualTo(1));
+        Assert.That(log.DistanceMetric, Is.EqualTo(OutcomeStore.DefaultDistanceMetric));
+        Assert.That(log.ReadAfterWrite, Is.EqualTo(OutcomeStore.DefaultReadAfterWrite));
+        Assert.That(log.Metadata, Is.Null);
         Assert.That(log.EvidenceIdsByOption["a"], Is.EqualTo(new[] { "ea" }));
         Assert.That(log.EvidenceIdsByOption["b"], Is.EqualTo(new[] { "eb" }));
     }
