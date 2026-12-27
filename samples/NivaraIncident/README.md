@@ -340,7 +340,7 @@ claim.
 
 ## BLAS (OpenBLAS and CLBlast)
 
-`--clblast` is the first sample showcase of `NivaraBlas.UseClBlast`. It does not register a host provider. The online path calls `ClBlastLinearStep`: weights stay on the device, each batch is an explicit upload, and the three GEMMs match `Linear<float>` with bias off. Gradients are downloaded for host `Adam`, then weights are uploaded again. That copy is visible. It is not the resident-only use described in `docs/BLAS.md`.
+`--clblast` is the first sample showcase of `NivaraBlas.UseClBlast`. It does not register a host provider. The online path calls `ClBlastLinearStep`: weights stay on the device, `AdamStep` updates them and does not upload them again, and the three GEMMs match `Linear<float>` with bias off. Each batch uploads activations and downloads predictions. Backward also downloads gradients the caller ignores. Weights are copied back only at the end. That copy is visible. It is not the resident-only use described in `docs/BLAS.md`.
 
 `--clblast` and `--openblas` cannot be combined. There is no preference switch. `--compare` runs them as separate passes and calls `UseManaged` between them.
 
@@ -368,10 +368,8 @@ when the managed path is faster. The managed path remains the default.
 
 ### Reporting convention
 
-The Nivara CLI always runs one warmup plus `--iterations` timed passes (default 5). `--quick` is one warmup plus one timed pass, not a cold single read. The Polars script is one `perf_counter` read and is not a 5-iteration median. Do not describe those two columns as the same convention. `--silk`, `--openblas`, and `--clblast` are opt-in. Managed is the baseline. New captures that are not yet in an artefact stay `not measured`.
+The Nivara CLI always runs one warmup plus `--iterations` timed passes (default 5). `--quick` is one warmup plus one timed pass, not a cold single read. The Polars script is one `perf_counter` read and is not a 5-iteration median. Do not describe those two columns as the same convention. `--silk`, `--openblas`, and `--clblast` are opt-in. Managed is the baseline. A cell stays `not measured` until the cited artefact exists. A cell stays `n/a` when that color does not run that work.
 
-| Metric | Value | Notes |
-|--------|-------|-------|
 Scale 1 writes 1,000,000 requests. Analyses time the incident window (scenario A is minutes 5–25, about two-thirds of the generate). The v1.5.8 file below is the old 10,000,000-record generate (6,666,665-row window). It will not be rerun. Scale those medians by 1/10 for a 1,000,000-record estimate, or use the 1M table further down. There is no sourced replay timing in this file. `release/v1.5.5/nivaraincident.txt` is not in the tree, so there is no Prev column.
 
 **Analysis timings (Nivara-only), from the cited file:**
@@ -389,69 +387,71 @@ Scale 1 writes 1,000,000 requests. Analyses time the incident window (scenario A
 
 ## Performance: Nivara vs Polars
 
-Apples-to-apples comparison of Nivara (C#) and Polars (Python) on the same Parquet data and the same analytical operations. Scenario A (database degradation).
-
-### Running the benchmark
-
-```bash
-# 1. Generate a 1M-record dataset
-dotnet run --project samples/NivaraIncident -c Release \
-  -- generate --records 1000000 --dataset samples/data/benchmark-1m --scenario A
-
-# 2. Nivara benchmark
-dotnet run --project samples/NivaraIncident -c Release \
-  -- analyze --benchmark --dataset samples/data/benchmark-1m --scenario A
-
-# 3. Polars benchmark (same Parquet files)
-cd samples/NivaraIncident/Python
-pip install -r requirements.txt
-python benchmark.py --dataset ../../../samples/data/benchmark-1m
-```
+Same Parquet, scenario A, incident window. The analytics table is the Polars comparison. The online table is the Nivara GEMM colors. A color that does not run that work is `n/a`, not a blank timing.
 
 ### Results
 
-The generate used `--records 1000000`. Both captures time the incident window: 666,665 rows returned, 840,000 read. That is not a 1M-row measurement.
+Analytics. Managed and Silk are one warmup plus 5 iterations, median. Polars is one shot. No ratio.
 
-| Analysis | Nivara median (ms) | Polars one shot (ms) |
-|----------|-------------------:|---------------------:|
-| Degradation Ordering | 791.7 | 37.7 |
-| Deployment Correlation | 805.5 | 64.3 |
-| Saturation Ordering | 31.4 | 7.7 |
-| Regional Partitioning | 1,094.3 | 45.4 |
-| Grouped Aggregation | 596.2 | 15.2 |
-| Typed LINQ grouped aggregation | 992.4 | — |
-| Polars total (five analyses) | — | 170.7 |
+| Analysis | Polars (one shot, ms) | Managed (median, ms) | Silk (median, ms) |
+|---|---:|---:|---:|
+| Degradation Ordering | 125.3 | 3749.3 | 2867.0 |
+| Deployment Correlation | 148.4 | 3756.2 | n/a — no kernel |
+| Saturation Ordering | 16.2 | 140.3 | 443.4 |
+| Regional Partitioning | 112.0 | 6194.9 | n/a — no kernel |
+| Grouped Aggregation | 40.6 | 1977.0 | 1847.2 |
+| Typed LINQ grouped aggregation | n/a — no Polars counterpart | 6903.9 | n/a — no kernel |
+| Grouped MultiStat | n/a — Silk demo | n/a — not this analysis | 3312.2 |
 
-*Source: `release/v1.5.8/nivaraincident-1m-nivara.txt` (header: 5 iterations, median) and `release/v1.5.8/nivaraincident-1m-polars.txt` (one shot, Polars 1.43.2). v1.5.9 copied the same files. No ratio: the conventions differ.*
+Window: 666,665 rows returned, 840,000 read. Not a 1,000,000-row measurement. Polars total for its five analyses: 443.6 ms.
 
-### Knob comparison (not measured)
+*Source: `release/vCurrent/nivaraincident-1m-nivara.txt`, `release/vCurrent/nivaraincident-silk.txt`, `release/vCurrent/nivaraincident-1m-polars.txt` (Polars 1.43.2). One session, 2026-12-27, Windows 10.0.26300, .NET 11.0.101, 16 processors. `release/v1.5.9/nivaraincident-1m-nivara.txt` and `nivaraincident-1m-polars.txt` are a previous session. They are not siblings of this Silk column.*
 
-`x ms (~yx)` means that column divided by managed, on the same row, after a human Release capture. Below 1 is faster. Cells stay `not measured` until that capture exists. Do not copy `docs/BLAS.md` shape timings into this table.
+Online GEMM. Not Polars. One `Stopwatch`, one epoch, batch 128. Not a five-iteration median. No ratio.
 
 | Workload | Managed | OpenBLAS | CLBlast | Silk |
-|----------|---------|----------|---------|------|
-| Analytics (six analyses) | not measured | not a cell — GEMM submits are printed by `--compare` and are zero | not a cell — device submits are zero | not measured |
-| Online GEMM `Linear(64, 64)` bias off, batch 128 | not measured | not measured | not measured | not a cell — no GEMM kernel |
+|---|---:|---:|---:|---:|
+| `Linear(64, 64)` bias off, batch 128, 1 epoch | 6.9 s | 3.9 s | 12.2 s | n/a — no GEMM kernel |
 
-Capture, when a human runs it, with `lib/libopenblas.dll` and `lib/clblast.dll` present:
+OpenBLAS in that row is 1 row-block and 1 OpenBLAS thread. 5,209 batches. The last batch is 41 rows.
+
+*Source: `release/vCurrent/nivaraincident-online-compare.txt`. Same session as the analytics table. Do not copy `docs/BLAS.md` shape timings into these tables.*
+
+### Reproduce
+
+From the repo root. `pip install -r samples/NivaraIncident/Python/requirements.txt` once. `--silk` needs an OpenCL device. `streamix --compare` needs `lib/libopenblas.dll` and `lib/clblast.dll`. Write the output under `release/vCurrent/` and promote it before a release.
 
 ```powershell
-dotnet run --project samples/NivaraIncident -c Release -- analyze --benchmark --compare --dataset ./samples/data/benchmark-1m --scenario A
+dotnet run --project samples/NivaraIncident -c Release -- generate --dataset ./samples/data/benchmark-1m --scenario A --scale 1
+dotnet run --project samples/NivaraIncident -c Release -- analyze --benchmark --dataset ./samples/data/benchmark-1m --scenario A
+python samples/NivaraIncident/Python/benchmark.py --dataset ./samples/data/benchmark-1m
+dotnet run --project samples/NivaraIncident -c Release -- analyze --benchmark --silk --dataset ./samples/data/benchmark-1m --scenario A
 dotnet run --project samples/NivaraIncident -c Release -- streamix --compare --dataset ./samples/data/benchmark-1m --scenario A
 ```
 
-Write the output under `release/vCurrent/` and promote it before a release. This agent does not run those commands.
+`analyze --benchmark --compare` is not a column. It re-times the managed analyses with OpenBLAS registered and with a CLBlast session open, then runs Silk. The banners say so. The submit count is the analytics result for those two passes. It is zero.
 
-This table covers the five analyses that were benchmarked on that date. `analyze` now also runs a
-sixth — the typed LINQ grouped aggregation — which is **not** in this table: `Python/benchmark.py`
-has no Polars counterpart for it, so there is no measured comparison to report rather than an
-unmeasured row.
+### Drill-down
 
-- Both sides read the **same Parquet files** generated by NivaraIncident.
-- Each analysis is timed individually (Parquet scan + filter + computation + materialization).
-- Nivara uses `Stopwatch`; Polars uses `time.perf_counter()`.
-- Polars uses idiomatic operations (`rolling_mean`, `group_by`, `join_asof`) rather than porting Nivara's exact algorithm.
-- The Nivara file header says 5 iterations, median. The Polars script is one shot. Do not call both a 5-iteration median.
+A timing cell is the cited artefact. `n/a` means that color does not run that work.
+
+**Managed.** Default path. QueryFrame for the analyses. `Linear.Forward` for the online GEMM when no device step is open. The online file prints `managed host GEMM submits: 0`. That is expected: managed does not register a host provider. The 6.9 s is the reading.
+
+**Polars.** Same Parquet. Idiomatic `rolling_mean`, `group_by`, and `join_asof`, not a port of the Nivara plan. One `perf_counter` read. No Typed LINQ counterpart. No online GEMM. Not the same convention as the Nivara median.
+
+**Silk.** `--silk` runs `RollingMean`, `RollingMax`, `GroupedHashReduce`, and the MultiStat demo. Deployment Correlation, Regional Partitioning, and Typed LINQ have no kernel. The Silk file still prints a wall time for those three. That time is the CPU path. It is not the Silk column. `Silk kernel (last submit, excludes scan/sort/collect): 14.7 ms` is the kernel, not the row. The grouped decision line (`est. cpu=8.4ms silk=184.0ms`) is the cost-model sample, not the wall time. Silk has no GEMM on the online path.
+
+**OpenBLAS.** Host GEMM/GEMV for the online path. This row is 1 row-block and 1 OpenBLAS thread. The file prints 10418 host GEMM submits and `last=(64,64,41)`. Analytics `--compare` registers the provider and prints a submit count. That wall time is managed.
+
+**CLBlast.** Online linear step. Weights stay on the device. `AdamStep` updates them. Each batch uploads activations and downloads predictions. The file prints 15627 device GEMM submits (three per batch) and 0 host submits. This is not the resident column described in the CLBlast section above. Analytics `--compare` opens a session and prints a submit count. That wall time is managed.
+
+**Next pushes.** Not this capture.
+
+1. Give Polars the same warmup-plus-median protocol. A ratio is allowed only after that.
+2. Skip the gradient download `TrainDeviceBatch` ignores, if a later capture shows the copy matters.
+3. Device-side loss, so activations stay resident. Only after a measurement says the copy dominates.
+4. `RollingMin` only if an incident question needs it. It stays a library knob.
+5. OpenBLAS 16/1 is a different config. Do not promote it here until this shape is measured.
 
 ## Limitations
 - **Boundary operations still materialize** — `Sort`, `GroupBy`, `Join`, `Distinct`, rank-family windows, and broadcast aggregates execute once over concatenated data, so the incident benchmark's Sort-before-window analyses yield a single chunk regardless of `--stream`. Visible via `ExecutionDiagnostics.StreamMaterializationCount`; see `docs/STREAMING.md`.
@@ -475,24 +475,9 @@ dotnet run --project samples/NivaraIncident -c Release \
   -- analyze --benchmark --dataset ./samples/data/benchmark-1m --scenario A
 ```
 
-**Nivara vs Polars** (requires Python + Polars — see `Python/` subdirectory):
+**Nivara vs Polars and the other colors:** use the Reproduce block in [Performance: Nivara vs Polars](#performance-nivara-vs-polars). Do not keep a second command list here.
 
-```powershell
-# Generate 1M-record benchmark dataset
-dotnet run --project samples/NivaraIncident -c Release \
-  -- generate --records 1000000 --dataset samples/data/benchmark-1m --scenario A
-
-# Nivara benchmark
-dotnet run --project samples/NivaraIncident -c Release \
-  -- analyze --benchmark --dataset samples/data/benchmark-1m --scenario A
-
-# Polars benchmark (same Parquet files)
-cd samples/NivaraIncident/Python
-pip install -r requirements.txt
-python benchmark.py --dataset ../../../samples/data/benchmark-1m
-```
-
-**Update the tables from the artefact, not from memory.** A Prev or ratio column is allowed only when the cited file is in the tree and the cells match it. Knob cells stay `not measured` until that capture exists. Record the convention (warmup, iterations, window row count) in the footer.
+**Update the tables from the artefact, not from memory.** A Prev or ratio column is allowed only when the cited file is in the tree and the cells match it. A cell stays `not measured` until that capture exists. Record the convention (warmup, iterations, window row count) in the footer.
 
 **Table regeneration helper:** `release/regen_perf_table.py` is the canonical regenerator
 for the 6-column core-perf schema (`Scenario | Prev | Current | Δ% | B/op | gen0/op`) with
