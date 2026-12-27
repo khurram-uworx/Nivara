@@ -31,7 +31,7 @@ Stable print shape (timings stay off these lines):
 
 ```text
 decision-log state=state-0 answer=... action=... propensity=... exploratory=... evidence=account:[...];billing:[...];shipping:[...]
-decision-log ranking: acct-3:0.9, bill-3:0.9, ship-3:0.4 — <VdmRanking.DefaultSemantics>
+decision-log ranking: acct-3:0.9, bill-3:0.9, ship-3:0.4 | <VdmRanking.DefaultSemantics>
 --decision-log: demo complete.
 ```
 

@@ -278,7 +278,7 @@ if (SampleArgs.HasFlag(args, "--decision-log"))
     }
 
     var ranking = VdmRanking.RankCandidates(["ship-3", "bill-3", "acct-3"], [0.4, 0.9, 0.9]);
-    Console.WriteLine($"decision-log ranking: {string.Join(", ", ranking.Candidates.Select(c => $"{c.CandidateId}:{c.Score:F1}"))} — {ranking.Semantics}");
+    Console.WriteLine($"decision-log ranking: {string.Join(", ", ranking.Candidates.Select(c => $"{c.CandidateId}:{c.Score:F1}"))} | {ranking.Semantics}");
     totalSw.Stop();
     Console.WriteLine($"--decision-log: demo complete. total={totalSw.ElapsedMilliseconds} ms epsilon={epsilon.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)} seed={randomSeed}");
     return;
