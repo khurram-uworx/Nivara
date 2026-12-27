@@ -67,6 +67,13 @@ public sealed class VdmDecisionClient : IDecisionClient
     /// <summary>Gets or sets the nearest-outcome optimization goal (<c>maximize</c> or <c>minimize</c>).</summary>
     public string Goal { get; init; } = "maximize";
 
+    /// <summary>
+    /// Gets or sets a caller-provided head id. When set to a non-whitespace value, it overrides the
+    /// configured head's <see cref="IVdmIdentifiedChoiceHead.HeadId"/> and any id a composite stamped
+    /// for the winning step. Whitespace is treated as unset.
+    /// </summary>
+    public string? HeadId { get; init; }
+
     /// <inheritdoc />
     public async Task<DecisionResponse> GetDecisionAsync(
         DecisionRequest request,
@@ -222,7 +229,10 @@ public sealed class VdmDecisionClient : IDecisionClient
     {
         // Unreachable from GetDecisionAsync: MEAI rejects empty choice candidates and short score level lists.
         if (optionIds.Count == 0)
-            return DistributionResult.Refused("nearest_outcome", VdmDecisionMetadata.AbstentionReasonMissingEvidence);
+            return DistributionResult.Refused(
+                "nearest_outcome",
+                VdmDecisionMetadata.AbstentionReasonMissingEvidence,
+                headId: ResolveHeadId(context: null));
 
         VdmChoiceContext? context = null;
         if (head is not null)
@@ -247,7 +257,8 @@ public sealed class VdmDecisionClient : IDecisionClient
                         calibrated: headDecision.Calibrated,
                         noneProbability: headDecision.NoneProbability,
                         confidence: headDecision.Confidence,
-                        abstentionThreshold: headDecision.AbstentionThreshold);
+                        abstentionThreshold: headDecision.AbstentionThreshold,
+                        headId: ResolveHeadId(context));
                 }
 
                 // Report head probabilities for the requested candidate ids as observed (not renormalized).
@@ -265,7 +276,11 @@ public sealed class VdmDecisionClient : IDecisionClient
                     NoneProbability: headDecision.NoneProbability,
                     Abstained: false,
                     Confidence: max < 0 ? 0d : max,
-                    Source: HeadSource(headDecision)));
+                    Source: HeadSource(headDecision),
+                    AbstentionReason: null,
+                    AbstentionThreshold: null,
+                    HeadId: ResolveHeadId(context),
+                    FallbackReason: null));
             }
         }
 
@@ -280,16 +295,38 @@ public sealed class VdmDecisionClient : IDecisionClient
             nearest = await store.DecideNearestOutcomeAsync(embedding, optionIds, k: nearestK, minSupport: minSupport, goal: goal, ct: cancellationToken).ConfigureAwait(false);
         }
         var mapped = VdmDecisionMapping.MapNearestDistribution(nearest, optionIds, goal);
+        string? headId = head is null ? null : ResolveHeadId(context);
+        string? fallbackReason = head is null ? null : ResolveFallbackReason(context);
         if (mapped.Refused)
-            return DistributionResult.Refused("nearest_outcome", mapped.AbstentionReason);
+            return DistributionResult.Refused("nearest_outcome", mapped.AbstentionReason, headId: headId, fallbackReason: fallbackReason);
 
         return DistributionResult.Success(mapped.Probabilities, new VdmDecisionMetadata(
             Calibrated: false,
             NoneProbability: 0d,
             Abstained: false,
             Confidence: mapped.Confidence,
-            Source: "nearest_outcome"));
+            Source: "nearest_outcome",
+            AbstentionReason: null,
+            AbstentionThreshold: null,
+            HeadId: headId,
+            FallbackReason: fallbackReason));
     }
+
+    string? ResolveHeadId(VdmChoiceContext? context)
+    {
+        if (!string.IsNullOrWhiteSpace(HeadId))
+            return HeadId;
+        if (!string.IsNullOrWhiteSpace(context?.ProducingHeadId))
+            return context.ProducingHeadId;
+        if (head is IVdmIdentifiedChoiceHead identified && !string.IsNullOrWhiteSpace(identified.HeadId))
+            return identified.HeadId;
+        return null;
+    }
+
+    static string ResolveFallbackReason(VdmChoiceContext? context)
+        => string.IsNullOrWhiteSpace(context?.NotApplicableReason)
+            ? VdmDecisionMetadata.FallbackReasonNotApplicable
+            : context.NotApplicableReason;
 
     static string HeadSource(VdmChoiceDecision decision)
         => string.Equals(decision.ReportedSource, "nearest_outcome", StringComparison.Ordinal)
@@ -345,7 +382,9 @@ public sealed class VdmDecisionClient : IDecisionClient
             bool calibrated = false,
             double noneProbability = 0d,
             double confidence = 0d,
-            double? abstentionThreshold = null)
+            double? abstentionThreshold = null,
+            string? headId = null,
+            string? fallbackReason = null)
             => new(null, new VdmDecisionMetadata(
                 calibrated,
                 noneProbability,
@@ -353,7 +392,9 @@ public sealed class VdmDecisionClient : IDecisionClient
                 confidence,
                 source,
                 abstentionReason,
-                abstentionThreshold));
+                abstentionThreshold,
+                headId,
+                fallbackReason));
     }
 
     /// <inheritdoc />

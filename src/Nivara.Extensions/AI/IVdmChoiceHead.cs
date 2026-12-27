@@ -24,6 +24,16 @@ public interface IVdmChoiceHead
     ValueTask<VdmChoiceDecision?> DecideAsync(VdmChoiceContext context, CancellationToken cancellationToken = default);
 }
 
+/// <summary>
+/// An <see cref="IVdmChoiceHead"/> that publishes a stable id for decision metadata.
+/// Implementing this interface is optional. The decision client does not require it.
+/// </summary>
+public interface IVdmIdentifiedChoiceHead : IVdmChoiceHead
+{
+    /// <summary>Gets the stable head id copied onto <see cref="VdmDecisionMetadata.HeadId"/>.</summary>
+    string HeadId { get; }
+}
+
 /// <summary>A per-call option supplied to a VDM choice head.</summary>
 /// <param name="Id">The option identifier.</param>
 /// <param name="Description">Optional human-readable option description.</param>
@@ -35,6 +45,8 @@ public sealed record VdmChoiceOption(string Id, string? Description);
 public sealed class VdmChoiceContext
 {
     readonly Func<string, CancellationToken, ValueTask<ReadOnlyMemory<float>>> embedAsync;
+    string? notApplicableReason;
+    bool reportedThisObservation;
 
     internal VdmChoiceContext(
         ReadOnlyMemory<float> stateEmbedding,
@@ -83,6 +95,36 @@ public sealed class VdmChoiceContext
     /// The decision client reuses it instead of searching again when no later head answers.
     /// </summary>
     internal NearestOutcomeDecision? ReusableNearestRefusal { get; set; }
+
+    /// <summary>
+    /// Head id of the step that produced the decision inside a composite.
+    /// A direct identified head does not need to set this. The client reads the configured head instead.
+    /// </summary>
+    internal string? ProducingHeadId { get; set; }
+
+    /// <summary>The last not-applicable reason reported for this question, or <c>null</c> when none was reported.</summary>
+    internal string? NotApplicableReason => notApplicableReason;
+
+    /// <summary>
+    /// Starts a new observation so the next head's first report can replace an earlier step's reason.
+    /// The previous reason is kept until that next report. A composite calls this before each step.
+    /// </summary>
+    internal void BeginApplicabilityObservation() => reportedThisObservation = false;
+
+    /// <summary>
+    /// Records why this head is about to return <c>null</c>.
+    /// The first report in one observation wins. A later observation may replace it.
+    /// </summary>
+    /// <param name="reason">A non-empty reason. Built-in heads use the <c>FallbackReason*</c> constants.</param>
+    public void ReportNotApplicable(string reason)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        if (reportedThisObservation)
+            return;
+
+        notApplicableReason = reason;
+        reportedThisObservation = true;
+    }
 
     /// <summary>
     /// Embeds text using the decision client's configured embedding generator/store profile.
