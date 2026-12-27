@@ -471,6 +471,41 @@ public class VdmDecisionPolicyTests
     }
 
     [Test]
+    public async Task DecideNearestOutcomeBatchAsync_QueryVectors_DoNotEmbed()
+    {
+        using var inner = new HashEmbeddingGenerator(dimensions: 384);
+        var embedder = new BatchCountingEmbedder(inner);
+        var store = await CreateStoreAsync(embedder, inner.Dimensions);
+        var vector = inner.Embed("s1");
+        await store.UpsertAsync(new OutcomeRecord { Key = "a", Option = "a", Outcome = 1.0, EvidenceId = "ea", Text = "s1", Vector = vector });
+        await store.UpsertAsync(new OutcomeRecord { Key = "b", Option = "b", Outcome = 0.0, EvidenceId = "eb", Text = "s1", Vector = vector });
+        using var client = new VdmDecisionClient(store, new FixedHead("b"));
+        var pick = new ChoiceDecisionQuestion("pick", [new DecisionCandidate("a", "a"), new DecisionCandidate("b", "b")]);
+        var onlyB = new ChoiceDecisionQuestion("only-b", [new DecisionCandidate("b", "b")]);
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+
+        var results = await client.DecideNearestOutcomeBatchAsync(
+        [
+            new VdmNearestOutcomeVectorBatchItem(vector, pick),
+            new VdmNearestOutcomeVectorBatchItem(vector, onlyB),
+        ]);
+        var empty = await client.DecideNearestOutcomeBatchAsync((IReadOnlyList<VdmNearestOutcomeVectorBatchItem>)[], canceled.Token);
+
+        Assert.That(results.Select(r => r.Answer.QuestionId), Is.EqualTo(new[] { "pick", "only-b" }));
+        Assert.That(((ChoiceDecisionAnswer)results[0].Answer).SelectedCandidateId, Is.EqualTo("a"));
+        Assert.That(((ChoiceDecisionAnswer)results[1].Answer).SelectedCandidateId, Is.EqualTo("b"));
+        Assert.That(empty, Is.Empty);
+        Assert.That(embedder.Calls, Is.EqualTo(0));
+        Assert.That(async () => await client.DecideNearestOutcomeBatchAsync(
+        [
+            new VdmNearestOutcomeVectorBatchItem(vector, pick),
+            new VdmNearestOutcomeVectorBatchItem(vector, pick, new VdmDecisionOptions { Epsilon = 1.5 }),
+        ], canceled.Token), Throws.TypeOf<ArgumentOutOfRangeException>());
+        Assert.That(embedder.Calls, Is.EqualTo(0));
+    }
+
+    [Test]
     public async Task GetDecisionAsync_MetadataFilter_ChangesSupportedAnswer()
     {
         using var embedder = new HashEmbeddingGenerator(dimensions: 384);
@@ -589,6 +624,27 @@ public class VdmDecisionPolicyTests
         var vector = embedder.Embed(text);
         await store.UpsertAsync(new OutcomeRecord { Key = "a" + keySuffix, Option = "a", Outcome = 1.0, EvidenceId = "ea" + keySuffix, Text = text, Vector = vector });
         await store.UpsertAsync(new OutcomeRecord { Key = "b" + keySuffix, Option = "b", Outcome = 0.0, EvidenceId = "eb" + keySuffix, Text = text, Vector = vector });
+    }
+
+    sealed class BatchCountingEmbedder(HashEmbeddingGenerator inner) : IEmbeddingGenerator<string, Embedding<float>>
+    {
+        public int Calls { get; private set; }
+
+        public EmbeddingGeneratorMetadata Metadata => inner.Metadata;
+
+        public object? GetService(Type serviceType, object? serviceKey = null)
+            => inner.GetService(serviceType, serviceKey);
+
+        public Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(
+            IEnumerable<string> values,
+            EmbeddingGenerationOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return inner.GenerateAsync(values, options, cancellationToken);
+        }
+
+        public void Dispose() => inner.Dispose();
     }
 
     sealed class ThrowingEmbedder : IEmbeddingGenerator<string, Embedding<float>>
