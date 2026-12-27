@@ -1,4 +1,3 @@
-using Nivara;
 using Nivara.Exceptions;
 using Nivara.IO;
 using NUnit.Framework;
