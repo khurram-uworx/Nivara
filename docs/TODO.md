@@ -19,27 +19,24 @@ As each task executes, if deferred work or a concern appears outside this plan, 
 
 1. Pin `Microsoft.Extensions.Caching.Memory` at 11.0.1 in `Directory.Packages.props` (same patch as `Microsoft.Extensions.DependencyInjection` and `Microsoft.Extensions.Hosting`; NuGet published 11.0.1 on 2026-12-08). Reference it only from `src/Nivara.Extensions/Nivara.Extensions.csproj`. Restore updates `src/Nivara.Extensions/packages.lock.json`. Name the lock-file closure in the PR. This is an addition, not a package-validation break.
 
-2. Add `src/Nivara.Extensions/AI/RequestEmbeddingCache.cs`:
+2. Add a request-scoped cache configured with the Microsoft builder pattern. Learn's `Use*` / `Add*` methods return the builder so calls chain (`UseOrleans`, `AddOptions<T>`, `AddMemoryCache`). This is not DI registration: `AddMemoryCache` would publish a shared `IMemoryCache`, and a shared cache is a shared cache. `UseBlas` is only a local name example, not the model.
 
 ```csharp
-public sealed class RequestEmbeddingCache : IDisposable
-{
-    public RequestEmbeddingCache(EmbeddingProfile profile);
+using var cache = new RequestEmbeddingCacheBuilder(profile)
+    .UseMemory()
+    .Build();
 
-    public ValueTask<ReadOnlyMemory<float>> GetOrEmbedAsync(
-        string text,
-        Func<string, CancellationToken, ValueTask<ReadOnlyMemory<float>>> embed,
-        CancellationToken cancellationToken = default);
-
-    public void Set(string text, ReadOnlyMemory<float> vector);
-
-    public void Dispose();
-}
+using var adapted = new RequestEmbeddingCacheBuilder(profile)
+    .Use(callerStore)
+    .Build();
 ```
 
-- Owns `new MemoryCache(new MemoryCacheOptions())`. No `SizeLimit`, no expiration, no DI, no `IMemoryCache` parameter, no `HybridCache`.
-- Lookup is `TryGetValue`. On a miss, call the delegate with the caller's token. `Set` the vector only after that call returns. Do not call `GetOrCreateAsync`. Do not cache the `Task`. Do not lock across the embed.
-- Key is an `internal` nested equality type of `EmbeddingProfile.Tag` plus the text, ordinal `Equals` and `GetHashCode`. Not public. `internal` rather than `private` so `Nivara.Tests` (already `InternalsVisibleTo`) can pin the concatenation collision. A cross-instance test cannot: each cache owns its own `MemoryCache`.
+- `IEmbeddingCacheStore` is the adaptation seam (`TryGetValue` / `Set`). Keys are opaque equality values, not concatenated strings. A caller-supplied store is not disposed.
+- `UseMemory` is an extension, so another assembly can add its own `Use*` without changing the builder. It owns a `MemoryCache` created with `new MemoryCache(new MemoryCacheOptions())`. No expiration. `SizeLimit` is rejected because Learn says a size limit requires every entry to set a size.
+- `new RequestEmbeddingCache(profile)` remains the owned-memory shortcut.
+- Lookup is `TryGetValue`. On a miss, call the delegate with the caller's token. `Set` only after that call returns. Do not call `GetOrCreateAsync`. Do not cache the `Task`. Do not lock across the embed.
+
+- Key is an `internal` nested equality type of `EmbeddingProfile.Tag` plus the text, ordinal `Equals` and `GetHashCode`. Not public. `internal` rather than `private` so `Nivara.Tests` can pin equality directly. A shared custom store also proves two profiles whose joined strings collide do not share a vector.
 - Null profile, null text, and null embed delegate throw. Do not trim. Store the `ReadOnlyMemory<float>` as given.
 - After `Dispose`, the same instance throws `ObjectDisposedException`. A new cache misses. Do not re-embed on a disposed instance.
 - XML docs. `PublicAPI.Unshipped.txt` entries for the public surface only.
@@ -64,7 +61,7 @@ public sealed class RequestEmbeddingCache : IDisposable
 ## Blast radius
 
 - New type. No existing symbol changes behavior. Downstream callers of `EmbedAsync` and `EmbedTextAsync` are untouched, so decision results cannot change.
-- New package reference on `Nivara.Extensions` only. Transitive closure is whatever `packages.lock.json` records after restore. Known direct dependencies of 11.0.1: `Microsoft.Extensions.Caching.Abstractions`, `Microsoft.Extensions.DependencyInjection.Abstractions`, `Microsoft.Extensions.Logging.Abstractions`, `Microsoft.Extensions.Options`.
+- New package reference on `Nivara.Extensions` only. On net11.0 the package has an empty NuGet dependency group, so the lock file records no transitive packages.
 - Docs: one new ungated fence. Snippet inventory moves. Coverage pins move only if a `docs/*.md` link or citation is added.
 - Tests: new fixture under `Nivara.Tests.Vdm`. Existing VDM tests should stay green because the client is unchanged.
 
