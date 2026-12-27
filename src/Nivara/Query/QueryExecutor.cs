@@ -1,4 +1,5 @@
 using Nivara.Exceptions;
+using Nivara.Operations;
 
 namespace Nivara.Query;
 
@@ -51,29 +52,50 @@ sealed class QueryExecutor
                 throw new QueryExecutionException($"Data source returned null columns. {diagnosticInfo}");
             }
 
-            // Apply each operation in sequence
-            for (int i = 0; i < plan.Operations.Count; i++)
+            // Apply each operation in sequence. Consecutive filters share one index.
+            for (int i = 0; i < plan.Operations.Count;)
             {
                 var operation = plan.Operations[i];
 
                 try
                 {
                     var step = System.Diagnostics.Stopwatch.StartNew();
-                    currentColumns = operation.Execute(currentColumns);
+                    string phase;
+                    if (operation is FilterOperation)
+                    {
+                        var filters = new List<FilterOperation>();
+                        int start = i;
+                        while (i < plan.Operations.Count && plan.Operations[i] is FilterOperation filter)
+                        {
+                            filters.Add(filter);
+                            i++;
+                        }
+
+                        currentColumns = FilterRun.Apply(currentColumns, filters, default);
+                        phase = OperationType.Filter;
+                        operation = plan.Operations[start];
+                    }
+                    else
+                    {
+                        currentColumns = operation.Execute(currentColumns);
+                        phase = operation.OperationType;
+                        i++;
+                    }
+
                     step.Stop();
-                    diagnostics?.AddPhase(operation.OperationType.ToString(), step.Elapsed.TotalMilliseconds);
+                    diagnostics?.AddPhase(phase, step.Elapsed.TotalMilliseconds);
 
                     if (currentColumns == null)
                     {
                         var diagnosticInfo = QueryPlanAnalyzer.GenerateDiagnosticInfo(plan);
-                        throw new QueryExecutionException($"Operation '{operation.OperationType}' at position {i + 1} returned null columns. {diagnosticInfo}");
+                        throw new QueryExecutionException($"Operation '{operation.OperationType}' at position {i} returned null columns. {diagnosticInfo}");
                     }
                 }
                 catch (Exception ex) when (ex is not QueryExecutionException)
                 {
                     var diagnosticInfo = QueryPlanAnalyzer.GenerateDiagnosticInfo(plan, ex);
                     throw new QueryExecutionException(
-                        $"Operation '{operation.OperationType}' at position {i + 1} failed: {ex.Message}. {diagnosticInfo}",
+                        $"Operation '{operation.OperationType}' at position {i} failed: {ex.Message}. {diagnosticInfo}",
                         operation.OperationType,
                         ex);
                 }
