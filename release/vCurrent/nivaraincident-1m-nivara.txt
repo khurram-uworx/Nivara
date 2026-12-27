@@ -5,18 +5,16 @@ Dataset: ./samples/data/benchmark-1m
 
   Degradation Ordering:
     Rows: 666,665 returned
-    Diagnostics: 840,000 read, 6 cols, 2732.9ms exec, 166.90 MB allocated
-    phases: scan=1211.2ms Filter=771.0ms Filter=127.5ms Sort=554.9ms Rolling=11.2ms Shift=54.8ms Select=0.1ms
-    GC peak: 168.86 MB
-    Median: 2392.2 ms  (666,665 rows)
+    Diagnostics: 840,000 read, 6 cols, 3056.1ms exec, 166.88 MB allocated
+    phases: scan=1261.5ms Filter=756.9ms Filter=232.6ms Sort=728.7ms Rolling=11.4ms Shift=62.1ms Select=0.1ms
+    GC peak: 168.83 MB
+    Median: 2398.4 ms  (666,665 rows)
 
-  Deployment Correlation    3152.7 ms  (666,665 rows)
-    phases: scan=1546.1ms Filter=467.6ms Filter=185.9ms Sort=747.7ms
-  Saturation Ordering        136.6 ms  (8 rows)
-    phases: scan=1546.1ms Filter=467.6ms Filter=185.9ms Sort=747.7ms
-  Regional Partitioning     2168.3 ms  (10 rows)
-    phases: scan=483.5ms Filter=288.0ms Filter=126.9ms Rank=1005.9ms
-  Grouped Aggregation       1002.0 ms  (8 rows)
-    phases: scan=449.9ms Filter=281.5ms Filter=113.8ms
-  Typed LINQ Grouped Agg    4250.6 ms  (8 rows)
-    phases: scan=449.9ms Filter=281.5ms Filter=113.8ms
+  Deployment Correlation    3085.1 ms  (666,665 rows)
+    phases: scan=1481.9ms Filter=433.1ms Filter=215.2ms Sort=746.6ms
+  Saturation Ordering        142.7 ms  (8 rows)
+  Regional Partitioning     2409.5 ms  (10 rows)
+    phases: scan=467.7ms Filter=282.7ms Filter=139.6ms Rank=1231.6ms
+  Grouped Aggregation        999.4 ms  (8 rows)
+    phases: scan=440.9ms Filter=290.0ms Filter=107.9ms
+  Typed LINQ Grouped Agg    4371.6 ms  (8 rows)

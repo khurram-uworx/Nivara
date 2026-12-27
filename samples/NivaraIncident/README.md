@@ -391,22 +391,22 @@ Same Parquet, scenario A, incident window. The analytics table is the Polars com
 
 ### Results
 
-Analytics. Both sides are one warmup plus 5 iterations, median. The target was each heavy analysis under 1000 ms. Saturation is under. The other four are not. Ratio is Managed divided by Polars. Above 1 is slower.
+Analytics. Both sides are one warmup plus 5 iterations, median. The target was each heavy analysis under 1000 ms. Saturation and grouped aggregation are under. Degradation, deployment, and regional are not. Ratio is Managed divided by Polars. Above 1 is slower.
 
 | Analysis | Polars (median, ms) | Managed (median, ms) | Managed/Polars |
 |---|---:|---:|---:|
-| Degradation Ordering | 59.5 | 2392.2 | 40.2 |
-| Deployment Correlation | 116.2 | 3152.7 | 27.1 |
-| Saturation Ordering | 6.6 | 136.6 | 20.7 |
-| Regional Partitioning | 98.1 | 2168.3 | 22.1 |
-| Grouped Aggregation | 39.5 | 1002.0 | 25.4 |
-| Typed LINQ grouped aggregation | n/a — no Polars counterpart | 4250.6 | — |
+| Degradation Ordering | 59.5 | 2398.4 | 40.3 |
+| Deployment Correlation | 116.2 | 3085.1 | 26.6 |
+| Saturation Ordering | 6.6 | 142.7 | 21.6 |
+| Regional Partitioning | 98.1 | 2409.5 | 24.6 |
+| Grouped Aggregation | 39.5 | 999.4 | 25.3 |
+| Typed LINQ grouped aggregation | n/a — no Polars counterpart | 4371.6 | — |
 
 Window: 666,665 rows returned, 840,000 read. Not a 1,000,000-row measurement. Polars median sum of its five analyses: 319.9 ms.
 
-The seconds are not the window kernel. Degradation's first timed pass: `scan=1211.2ms Filter=771.0ms Filter=127.5ms Sort=554.9ms Rolling=11.2ms`. Regional: `scan=483.5ms Filter=288.0ms Filter=126.9ms Rank=1005.9ms`. Grouped query: `scan=449.9ms Filter=281.5ms Filter=113.8ms`. Silk is not in this table. The earlier Silk file is a different session, and a 15 ms kernel cannot move a scan that is already over a second.
+The seconds are not the window kernel. Degradation's first timed pass: `scan=1261.5ms Filter=756.9ms Filter=232.6ms Sort=728.7ms Rolling=11.4ms`. Regional: `scan=467.7ms Filter=282.7ms Filter=139.6ms Rank=1231.6ms`. Grouped query: `scan=440.9ms Filter=290.0ms Filter=107.9ms`. Silk is not in this table. The earlier Silk file is a different session, and a 15 ms kernel cannot move a scan that is already over a second.
 
-*Source: `release/vCurrent/nivaraincident-1m-nivara.txt` and `release/vCurrent/nivaraincident-1m-polars.txt` (Polars 1.43.2, same warmup-plus-median). 2026-12-27, Windows 10.0.26300, .NET 11.0.101, 16 processors. The saturation and typed-LINQ phase lines in the Nivara file repeat the previous analysis; the printer was cleared after that capture.*
+*Source: `release/vCurrent/nivaraincident-1m-nivara.txt` and `release/vCurrent/nivaraincident-1m-polars.txt` (Polars 1.43.2, same warmup-plus-median). 2026-12-27, Windows 10.0.26300, .NET 11.0.101, 16 processors.*
 
 Online GEMM. Not Polars. One `Stopwatch`, one epoch, batch 128. Not a five-iteration median. No ratio.
 
