@@ -159,31 +159,14 @@ static class RowGroupGather
         List<IReadOnlyDictionary<string, IColumn>> groups,
         (int Group, int Local)[] refs)
     {
+        var identity = new int[refs.Length];
+        for (int i = 0; i < identity.Length; i++)
+            identity[i] = i;
+
         var names = groups[0].Keys.ToArray();
         var result = new Dictionary<string, IColumn>(names.Length, StringComparer.OrdinalIgnoreCase);
         foreach (var name in names)
-        {
-            var pieces = new List<IColumn>();
-            int start = 0;
-            while (start < refs.Length)
-            {
-                int group = refs[start].Group;
-                int end = start;
-                while (end < refs.Length && refs[end].Group == group)
-                    end++;
-
-                var local = new int[end - start];
-                for (int i = 0; i < local.Length; i++)
-                    local[i] = refs[start + i].Local;
-                pieces.Add(IndexGather.Gather(groups[group][name], local));
-                start = end;
-            }
-
-            result[name] = pieces.Count == 1
-                ? pieces[0]
-                : ColumnFilterHelper.ConcatenatePreservingChunks(pieces);
-        }
-
+            result[name] = GatherColumn(groups, name, refs, identity);
         return result;
     }
 

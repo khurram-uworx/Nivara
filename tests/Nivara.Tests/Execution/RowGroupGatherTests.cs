@@ -45,6 +45,7 @@ public class RowGroupGatherTests
 
         Assert.That(ColumnFilterHelper.ReflectionInvokeCount, Is.EqualTo(0));
         Assert.That(result.GetColumn<int>("A").ToArray(), Is.EqualTo(new[] { 1, 3, 2 }));
+        Assert.That(result.GetColumn<int>("A").TryGetSpan(out _), Is.True, "survivors are one flat column, not a chunk per row group");
         Assert.That(result.GetColumn<string>("S").ToArray(), Is.EqualTo(new[] { "a", "c", "b" }));
     }
 
