@@ -368,6 +368,25 @@ public class VdmDecisionPolicyTests
     }
 
     [Test]
+    public async Task DecideNearestOutcomeBatchAsync_EmptyStates_ReturnsEmptyAndRejectsInvalidPolicy()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateStoreAsync(embedder);
+        using var client = new VdmDecisionClient(store, new FixedHead("b"));
+        var question = new ChoiceDecisionQuestion("pick", [new DecisionCandidate("a", "a"), new DecisionCandidate("b", "b")]);
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+
+        var results = await client.DecideNearestOutcomeBatchAsync([], question, cancellationToken: canceled.Token);
+
+        Assert.That(results, Is.Empty);
+        Assert.That(async () => await client.DecideNearestOutcomeBatchAsync(null!, question, cancellationToken: canceled.Token),
+            Throws.ArgumentNullException);
+        Assert.That(async () => await client.DecideNearestOutcomeBatchAsync([], question, new VdmDecisionOptions { Epsilon = 1.5 }, canceled.Token),
+            Throws.TypeOf<ArgumentOutOfRangeException>());
+    }
+
+    [Test]
     public async Task GetDecisionAsync_MetadataFilter_ChangesSupportedAnswer()
     {
         using var embedder = new HashEmbeddingGenerator(dimensions: 384);

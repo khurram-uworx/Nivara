@@ -373,6 +373,46 @@ public class OutcomeStoreTests
     }
 
     [Test]
+    public async Task DecideNearestOutcomeBatchAsync_EmptyInput_ReturnsEmptyWithoutWork()
+    {
+        var embedder = new CountingEmbedder(dimensions: 2);
+        var textStore = await CreateStoreAsync(embedder, dimensions: 2, representation: "text");
+        var vectorStore = await CreateStoreAsync(dimensions: 2, representation: "features");
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+
+        var vectors = await vectorStore.DecideNearestOutcomeBatchAsync((IReadOnlyList<ReadOnlyMemory<float>>)[], ["a"], k: 1, minSupport: 1, ct: canceled.Token);
+        var texts = await textStore.DecideNearestOutcomeBatchAsync((IReadOnlyList<string>)[], ["a"], k: 1, minSupport: 1, ct: canceled.Token);
+
+        Assert.That(vectors, Is.Empty);
+        Assert.That(texts, Is.Empty);
+        Assert.That(embedder.GenerateCalls, Is.EqualTo(0));
+        Assert.That(async () => await vectorStore.DecideNearestOutcomeBatchAsync((IReadOnlyList<ReadOnlyMemory<float>>)[], ["a"], k: 1, minSupport: 1, goal: "sideways", ct: canceled.Token),
+            Throws.ArgumentException);
+        Assert.That(embedder.GenerateCalls, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task DecideNearestOutcomeBatchAsync_AboveFormerCap_ReturnsOneDecisionPerItem()
+    {
+        var store = await CreateStoreAsync(dimensions: 2, representation: "features");
+        var query = new ReadOnlyMemory<float>(new float[] { 1, 0 });
+        var queries = Enumerable.Repeat(query, 129).ToArray();
+
+        var decisions = await store.DecideNearestOutcomeBatchAsync(queries, ["a"], k: 1, minSupport: 1);
+
+        Assert.That(decisions, Has.Count.EqualTo(129));
+        Assert.That(decisions.All(d => d.Answer == "none"), Is.True);
+
+        var embedder = new CountingEmbedder(dimensions: 2);
+        var textStore = await CreateStoreAsync(embedder, dimensions: 2, representation: "text");
+        var bad = Enumerable.Repeat("alpha", 128).Append(" ").ToArray();
+        Assert.That(async () => await textStore.DecideNearestOutcomeBatchAsync(bad, ["a"], k: 1, minSupport: 1),
+            Throws.ArgumentException);
+        Assert.That(embedder.GenerateCalls, Is.EqualTo(0));
+    }
+
+    [Test]
     public async Task DecideNearestOutcomeBatchAsync_RejectsInvalidInputs()
     {
         var store = await CreateStoreAsync(dimensions: 2, representation: "features");
@@ -380,13 +420,9 @@ public class OutcomeStoreTests
         await store.UpsertAsync(new OutcomeRecord { Key = "a1", Option = "a", Outcome = 1.0, EvidenceId = "a1", Text = "x", Vector = new float[] { 1, 0 } });
 
         Assert.That(async () => await store.DecideNearestOutcomeBatchAsync((IReadOnlyList<ReadOnlyMemory<float>>)null!, ["a"], k: 1, minSupport: 1), Throws.ArgumentNullException);
-        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync((IReadOnlyList<ReadOnlyMemory<float>>)[], ["a"], k: 1, minSupport: 1), Throws.ArgumentException);
-        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync(Enumerable.Repeat(query, 129).ToArray(), ["a"], k: 1, minSupport: 1), Throws.TypeOf<ArgumentOutOfRangeException>());
         Assert.That(async () => await store.DecideNearestOutcomeBatchAsync([query, new float[] { 1, 0, 0 }], ["a"], k: 1, minSupport: 1), Throws.ArgumentException);
         Assert.That(async () => await store.DecideNearestOutcomeBatchAsync((IReadOnlyList<string>)null!, ["a"], k: 1, minSupport: 1), Throws.ArgumentNullException);
-        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync((IReadOnlyList<string>)[], ["a"], k: 1, minSupport: 1), Throws.ArgumentException);
         Assert.That(async () => await store.DecideNearestOutcomeBatchAsync(["alpha", " "], ["a"], k: 1, minSupport: 1), Throws.ArgumentException);
-        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync(Enumerable.Repeat("alpha", 129).ToArray(), ["a"], k: 1, minSupport: 1), Throws.TypeOf<ArgumentOutOfRangeException>());
         Assert.That(async () => await store.DecideNearestOutcomeBatchAsync([query], ["a"], k: 1, minSupport: 1,
             decisionOptions: new NearestOutcomeDecisionOptions { Epsilon = 1.5 }), Throws.TypeOf<ArgumentOutOfRangeException>());
         Assert.That(async () => await store.DecideNearestOutcomeBatchAsync([query], ["a"], k: 1, minSupport: 1,
@@ -507,8 +543,6 @@ public class OutcomeStoreTests
 
         Assert.That(async () => await store.DecideNearestOutcomeBatchAsync((IReadOnlyList<ReadOnlyMemory<float>>)null!, ["a"], k: 1, minSupport: 1, ct: canceled.Token),
             Throws.ArgumentNullException);
-        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync((IReadOnlyList<ReadOnlyMemory<float>>)[], ["a"], k: 1, minSupport: 1, ct: canceled.Token),
-            Throws.ArgumentException);
         Assert.That(async () => await store.DecideNearestOutcomeBatchAsync([query], new string[] { null! }, k: 1, minSupport: 1, ct: canceled.Token),
             Throws.ArgumentException);
         Assert.That(async () => await store.DecideNearestOutcomeBatchAsync([query], ["a"], k: 1, minSupport: 1, goal: "sideways", ct: canceled.Token),

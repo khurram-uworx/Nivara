@@ -17,8 +17,6 @@ public sealed class OutcomeStore
     /// <summary>Default read-after-write consistency reported by this store.</summary>
     public const string DefaultReadAfterWrite = "immediate in-process";
 
-    const int MaxBatchStates = 128;
-
     readonly VectorStoreCollection<string, OutcomeRecord> collection;
     readonly IEmbeddingGenerator<string, Embedding<float>> embedder;
     readonly EmbeddingProfile profile;
@@ -114,6 +112,9 @@ public sealed class OutcomeStore
 
     /// <summary>
     /// Decides by nearest-outcome evidence for multiple precomputed query vectors in input order.
+    /// An empty list returns an empty result after the other argument checks. It does not search and does not
+    /// observe cancellation. A null list throws. There is no item cap. Invalid options, goal, bounds, decision
+    /// options, or vectors still fail before any decision, including when the token is already canceled.
     /// </summary>
     public async Task<IReadOnlyList<NearestOutcomeDecision>> DecideNearestOutcomeBatchAsync(
         IReadOnlyList<ReadOnlyMemory<float>> queryVectors,
@@ -125,7 +126,6 @@ public sealed class OutcomeStore
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(queryVectors);
-        ValidateBatchSize(queryVectors.Count, nameof(queryVectors));
         ValidateOptions(options);
         ValidateGoal(goal);
         ValidateDecisionBounds(k, minSupport);
@@ -144,6 +144,9 @@ public sealed class OutcomeStore
 
     /// <summary>
     /// Embeds multiple state texts and decides by nearest-outcome evidence in input order.
+    /// An empty list returns an empty result after the other argument checks. It does not embed and does not
+    /// observe cancellation. A null list throws. There is no item cap. Invalid options, goal, bounds, decision
+    /// options, or state texts still fail before any embedding, including when the token is already canceled.
     /// </summary>
     public async Task<IReadOnlyList<NearestOutcomeDecision>> DecideNearestOutcomeBatchAsync(
         IReadOnlyList<string> stateTexts,
@@ -155,7 +158,6 @@ public sealed class OutcomeStore
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(stateTexts);
-        ValidateBatchSize(stateTexts.Count, nameof(stateTexts));
         for (int i = 0; i < stateTexts.Count; i++)
             ArgumentException.ThrowIfNullOrWhiteSpace(stateTexts[i]);
         ValidateOptions(options);
@@ -538,14 +540,6 @@ public sealed class OutcomeStore
     {
         if (k < 0)
             throw new ArgumentOutOfRangeException(nameof(k), k, "k must be non-negative.");
-    }
-
-    static void ValidateBatchSize(int count, string paramName)
-    {
-        if (count < 1)
-            throw new ArgumentException("At least one state or query vector is required.", paramName);
-        if (count > MaxBatchStates)
-            throw new ArgumentOutOfRangeException(paramName, count, $"At most {MaxBatchStates} states or query vectors are supported.");
     }
 
     static void ValidateDecisionOptions(NearestOutcomeDecisionOptions? decisionOptions)

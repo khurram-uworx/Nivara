@@ -378,7 +378,9 @@ public sealed class VdmDecisionClient : IDecisionClient
     /// This is not an <see cref="IDecisionClient"/> method: it does not run a configured head, and it does not
     /// accept a heterogeneous <see cref="DecisionRequest"/>. <paramref name="question"/> is applied to every state.
     /// <paramref name="options"/> supplies the same knobs and epsilon-greedy policy as <see cref="GetDecisionAsync"/>,
-    /// including one shared <see cref="System.Random"/> advanced in input order. The store accepts 1 to 128 states.
+    /// including one shared <see cref="System.Random"/> advanced in input order. An empty list returns an empty
+    /// result after question and policy validation. It does not embed and does not observe cancellation. There is
+    /// no item cap.
     /// Log with <see cref="OutcomeDecisionLog.FromDecision(string, NearestOutcomeDecision)"/>. Action metadata is
     /// attached only when the caller opted in, and it is not the MEAI selected value.
     /// </summary>

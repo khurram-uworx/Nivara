@@ -35,7 +35,7 @@ public sealed record CandidateRankingResult(
 /// </summary>
 /// <remarks>
 /// The cap is <see cref="MaxCandidates"/>. <see cref="CandidateRankingResult"/> materializes the
-/// full order, and the batch decision producer is capped below that. There is no streaming or paged
+/// full order. A nearest-outcome batch is not capped, so a longer batch is ranked in caller-owned slices. There is no streaming or paged
 /// ranking overload and no head or probability-map scorer. <see cref="VdmChoiceDecision.Probabilities"/>
 /// is a softmax over one row's options, not a candidate-id to score map; do not pass it here.
 /// <see cref="CandidateScore"/> is the paired id-and-score input.
