@@ -332,7 +332,9 @@ predictSw.Stop();
 PrintHeadDecision(decision, serveHeadName == "linear"
     ? "Served head decision (held-out calibrated; this head serves /v1/systemone):"
     : $"Linear demo head (held-out calibrated; /v1/systemone serves --serve-head {serveHeadName}):");
-Console.WriteLine("Held-out decisions (same served head):");
+Console.WriteLine(serveHeadName == "linear"
+    ? "Held-out decisions (same served head):"
+    : "Held-out decisions (linear demo head, not the endpoint head):");
 foreach (var s in heldOutSeeds)
     PrintHeadDecisionLine(s.key, head.Predict(await store.EmbedAsync(s.text)));
 Console.WriteLine();
@@ -350,7 +352,9 @@ if (silkRuntime is not null)
     for (int i = 0; i < options.Length; i++)
         optionEmbeddings[i] = await store.EmbedAsync(options[i]);
     var cosineDecision = cosine.Score(queryEmbedding, queryEmbedding, optionEmbeddings, options);
-    PrintHeadDecision(cosineDecision, "Cosine-abstention head (Silk/OpenCL, heuristic, not served):");
+    PrintHeadDecision(cosineDecision, serveHeadName == "cosine"
+        ? "Cosine-abstention head (Silk/OpenCL, heuristic; this head serves /v1/systemone):"
+        : "Cosine-abstention head (Silk/OpenCL, heuristic, not served):");
 }
 
 Console.WriteLine($"  timing: queryEmbed={embedQueryMs} ms  decide={decideMs - embedQueryMs} ms  predict={predictSw.ElapsedMilliseconds} ms");
