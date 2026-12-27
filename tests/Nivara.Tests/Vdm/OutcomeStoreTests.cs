@@ -532,7 +532,23 @@ public class OutcomeStoreTests
         Assert.That(async () => await store.DecideNearestOutcomeAsync("alpha", ["a"], k: 1, minSupport: 2), Throws.TypeOf<ArgumentOutOfRangeException>());
         Assert.That(async () => await store.DecideNearestOutcomeAsync("alpha", ["a"], k: 1, minSupport: 1, goal: "sideways", ct: canceled.Token),
             Throws.ArgumentException);
+        Assert.That(async () => await store.DecideNearestOutcomeAsync(" ", ["a"], k: 1, minSupport: 1), Throws.ArgumentException);
         Assert.That(embedder.GenerateCalls, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task DecideNearestOutcomeBatchAsync_TextEmbedding_ObservesCallerToken()
+    {
+        using var cts = new CancellationTokenSource();
+        var embedder = new CountingEmbedder(dimensions: 2) { CancelOnGenerate = true, CancelSource = cts };
+        var store = await CreateStoreAsync(embedder, dimensions: 2, representation: "text");
+        await store.UpsertAsync(new OutcomeRecord { Key = "a1", Option = "a", Outcome = 1.0, EvidenceId = "a1", Text = "alpha", Vector = embedder.Embed("alpha") });
+
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync(["alpha", "beta"], ["a"], k: 1, minSupport: 1, ct: cts.Token),
+            Throws.InstanceOf<OperationCanceledException>());
+        Assert.That(embedder.GenerateCalls, Is.EqualTo(1));
+        Assert.That(embedder.LastToken.CanBeCanceled, Is.True);
+        Assert.That(embedder.LastToken.IsCancellationRequested, Is.True);
     }
 
     [Test]
@@ -763,6 +779,12 @@ public class OutcomeStoreTests
 
         public int GenerateCalls { get; private set; }
 
+        public bool CancelOnGenerate { get; init; }
+
+        public CancellationTokenSource? CancelSource { get; init; }
+
+        public CancellationToken LastToken { get; private set; }
+
         public ReadOnlyMemory<float> Embed(string text) => inner.Embed(text);
 
         public object? GetService(Type serviceType, object? serviceKey = null)
@@ -774,6 +796,13 @@ public class OutcomeStoreTests
             CancellationToken cancellationToken = default)
         {
             GenerateCalls++;
+            LastToken = cancellationToken;
+            if (CancelOnGenerate)
+            {
+                CancelSource?.Cancel();
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
             return await inner.GenerateAsync(values, options, cancellationToken);
         }
 
