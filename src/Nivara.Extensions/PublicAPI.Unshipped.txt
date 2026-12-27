@@ -25,6 +25,21 @@ Nivara.AI.VdmLinearChoiceHead.HeadId.get -> string!
 Nivara.AI.VdmNearestOutcomeChoiceHead.HeadId.get -> string!
 Nivara.AI.VdmNearestOutcomeChoiceHead.DecideAsync(Nivara.AI.VdmChoiceContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Nivara.AI.VdmChoiceDecision?>
 Nivara.AI.VdmNearestOutcomeChoiceHead.VdmNearestOutcomeChoiceHead(Nivara.AI.OutcomeStore! store) -> void
+Nivara.AI.IEmbeddingCacheStore
+Nivara.AI.IEmbeddingCacheStore.Set(object! key, System.ReadOnlyMemory<float> value) -> void
+Nivara.AI.IEmbeddingCacheStore.TryGetValue(object! key, out System.ReadOnlyMemory<float> value) -> bool
+Nivara.AI.RequestEmbeddingCache
+Nivara.AI.RequestEmbeddingCache.RequestEmbeddingCache(Nivara.AI.EmbeddingProfile! profile) -> void
+Nivara.AI.RequestEmbeddingCache.Dispose() -> void
+Nivara.AI.RequestEmbeddingCache.GetOrEmbedAsync(string! text, System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<System.ReadOnlyMemory<float>>>! embed, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.ReadOnlyMemory<float>>
+Nivara.AI.RequestEmbeddingCache.Set(string! text, System.ReadOnlyMemory<float> vector) -> void
+Nivara.AI.RequestEmbeddingCacheBuilder
+Nivara.AI.RequestEmbeddingCacheBuilder.RequestEmbeddingCacheBuilder(Nivara.AI.EmbeddingProfile! profile) -> void
+Nivara.AI.RequestEmbeddingCacheBuilder.Build() -> Nivara.AI.RequestEmbeddingCache!
+Nivara.AI.RequestEmbeddingCacheBuilder.Use(Nivara.AI.IEmbeddingCacheStore! store) -> Nivara.AI.RequestEmbeddingCacheBuilder!
+Nivara.AI.RequestEmbeddingCacheBuilderExtensions
+static Nivara.AI.RequestEmbeddingCacheBuilderExtensions.UseDictionary(this Nivara.AI.RequestEmbeddingCacheBuilder! builder) -> Nivara.AI.RequestEmbeddingCacheBuilder!
+static Nivara.AI.RequestEmbeddingCacheBuilderExtensions.UseMemory(this Nivara.AI.RequestEmbeddingCacheBuilder! builder, System.Action<Microsoft.Extensions.Caching.Memory.MemoryCacheOptions!>? configure = null) -> Nivara.AI.RequestEmbeddingCacheBuilder!
 override Nivara.AI.VdmChoiceHeadStep.Equals(object? obj) -> bool
 override Nivara.AI.VdmChoiceHeadStep.GetHashCode() -> int
 override Nivara.AI.VdmChoiceHeadStep.ToString() -> string!

@@ -97,6 +97,24 @@ var response = await client.GetDecisionAsync(new DecisionRequest([
 ]) { State = JsonSerializer.SerializeToElement("refund duplicate charge") });
 ```
 
+`RequestEmbeddingCache` memoizes text embeddings for one profile and one piece of work. Build it, use it, and dispose it when that work ends. `UseMemory` owns an in-memory cache with no expiration and no size limit. `UseDictionary` owns a dictionary with that same lifetime, and each `Build` creates a new one. `Use` accepts an `IEmbeddingCacheStore` when another store should keep the vectors; the cache does not dispose a store you pass in. The last `Use*` wins. `VdmDecisionClient` does not use this cache yet.
+
+<!-- Illustrative only (not gate-compiled; DECISION-MODELS.md is ungated) -->
+```csharp
+using Nivara.AI;
+
+var profile = new EmbeddingProfile(model: "my-embedder", revision: "1", dimensions: 384, representation: "text");
+using var cache = new RequestEmbeddingCacheBuilder(profile).UseMemory().Build();
+
+ValueTask<ReadOnlyMemory<float>> EmbedAsync(string text, CancellationToken cancellationToken) =>
+    new(new float[] { text.Length });
+
+var first = await cache.GetOrEmbedAsync("duplicate charge", EmbedAsync);
+var second = await cache.GetOrEmbedAsync("duplicate charge", EmbedAsync);
+cache.Set("refund", new ReadOnlyMemory<float>([1f, 0f]));
+var seeded = await cache.GetOrEmbedAsync("refund", EmbedAsync);
+```
+
 ### Two modes
 
 - **Nearest-outcome (no training):** searches MEVD for nearest evidence per option and reduces it with NivaraFrame (`mean`/`count`/`spread`/`mean distance`/evidence IDs). No evidence / below `minSupport` => in-band `UnansweredDecisionAnswer` (`Reason=Refusal`). Good default when you have historical outcomes.
