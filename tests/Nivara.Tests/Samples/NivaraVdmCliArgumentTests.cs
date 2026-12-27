@@ -12,6 +12,8 @@ namespace Nivara.Tests.Samples;
 /// AutoDiff heads through <c>VdmDecisionClient</c>. Hash overlap and learned loss are
 /// same-runtime; hash is not a semantic claim. <c>--serve-head</c> with <c>--no-serve</c>
 /// prints the decision the endpoint client would serve and does not bind a port.
+/// <c>--org</c> trains four agent heads and one reconciling head. Hash selections are
+/// same-runtime; they are not a semantic claim.
 /// </summary>
 [TestFixture]
 public class NivaraVdmCliArgumentTests
@@ -111,6 +113,55 @@ public class NivaraVdmCliArgumentTests
         AssertServeHead(keyword, "keyword", "headId=keyword-margin", "selected=billing", "source=head");
         AssertServeHead(learned, "learned", "headId=sample-linear", "selected=billing", "source=head");
     }
+
+    [Test]
+    public void Org_MissingEmbedder_FailsBeforeTheMode()
+    {
+        var result = Run("--org");
+
+        Assert.That(result.ExitCode, Is.Not.EqualTo(0),
+            $"expected a non-zero exit, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}");
+        Assert.That(result.StdErr, Does.Contain("Missing required --embedder"));
+        Assert.That(result.StdOut, Does.Not.Contain("org-decision "));
+    }
+
+    [Test]
+    public void Org_HashEmbedder_PrintsAgentDecisionsAndReconciles()
+    {
+        var first = Run("--org", "--embedder", "hash");
+        var second = Run("--org", "--embedder", "hash");
+
+        AssertOrg(first);
+        AssertOrg(second);
+        Assert.That(OrgLines(second.StdOut), Is.EqualTo(OrgLines(first.StdOut)),
+            "two hash runs did not print the same org-decision lines");
+    }
+
+    static void AssertOrg(SampleCliResult result)
+    {
+        Assert.That(result.ExitCode, Is.EqualTo(0),
+            $"expected exit 0, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}{Environment.NewLine}stdout:{Environment.NewLine}{result.StdOut}");
+        Assert.That(result.StdOut, Does.Not.Contain("Serving decision endpoint"));
+        Assert.That(result.StdOut, Does.Contain("--org: demo complete."));
+
+        var lines = OrgLines(result.StdOut);
+        Assert.That(lines, Has.Length.EqualTo(5));
+        AssertLine(lines[0], "org-decision finance:", "selected=reject", "source=head", "headId=finance");
+        AssertLine(lines[1], "org-decision engineering:", "selected=revise", "source=head", "headId=engineering");
+        AssertLine(lines[2], "org-decision security:", "selected=reject", "source=head", "headId=security");
+        AssertLine(lines[3], "org-decision commercial:", "selected=approve", "source=head", "headId=commercial");
+        AssertLine(lines[4], "org-decision org:", "selected=reject", "source=head", "headId=org");
+        foreach (var line in lines)
+        {
+            double loss = Field(line, "loss", greaterThanZero: true);
+            Assert.That(loss, Is.LessThan(0.01d), line);
+        }
+    }
+
+    static string[] OrgLines(string stdout) =>
+        stdout.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Where(line => line.StartsWith("org-decision ", StringComparison.Ordinal))
+            .ToArray();
 
     static void AssertServeHead(SampleCliResult result, string name, params string[] parts)
     {

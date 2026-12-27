@@ -54,6 +54,9 @@ dotnet run --project samples/NivaraVdm -c Release -- --choice-heads --embedder h
 # Preview the head the endpoint would serve, without binding a port.
 dotnet run --project samples/NivaraVdm -c Release -- --serve-head cosine --no-serve --embedder hash
 
+# Four learned agent heads plus an organizational head that reconciles their recommendations.
+dotnet run --project samples/NivaraVdm -c Release -- --org --embedder hash
+
 # Run demo + start the SystemOne-shaped endpoint on http://localhost:5080
 dotnet run --project samples/NivaraVdm -c Release -- --embedder minilm
 ```
@@ -70,7 +73,8 @@ Options:
 - `--space-ops-tools`: register the `SpaceOps` MEAI `AIFunction` tools, print their names/descriptions, invoke `spaceNearestReference` with JSON-shaped arguments over the seed embeddings, and exit. No head/training.
 - `--decision-log`: run `DecideNearestOutcomeBatchAsync` over three fixed state texts with `NearestOutcomeDecisionOptions { Epsilon = 0.2, Random = new Random(14) }`, print one `OutcomeDecisionLog` row per state (action, propensity, exploratory, evidence ids in option order), then `VdmRanking.RankCandidates` on fixed scores that tie (`acct-3` before `bill-3`). Exits before head training and the endpoint. `--embedder hash` is the deterministic path. Seed 14 is fixed so the first item explores on this runtime; propensity numbers are not a cross-runtime contract. No IPS/SNIPS/ESS. Rank weight is not a posterior. `--benchmark` and `--space-ops` / `--space-ops-tools` are checked first and win if combined with this flag. `--silk` is still constructed at startup and still fails closed without OpenCL; this mode does not use it.
 - `--choice-heads`: inject three `IVdmChoiceHead` implementations into `VdmDecisionClient` and exit before the served linear head and the endpoint. Prints `choice-heads` lines for a cosine decision, a missing-question fallback, a `no_match` fallback, a custom decision, a custom deferral, a custom refusal, and a learned head before and after training. `--benchmark`, `--space-ops`, `--space-ops-tools`, and `--decision-log` are checked first and win if combined. `--embedder hash` is deterministic and not semantic. `--silk` scores the cosine head on OpenCL (`headId=silk-cosine`); the learned head stays CPU.
-- `--serve-head linear|cosine|keyword|learned`: chooses the head `POST /v1/systemone` uses. Omitted means `linear`, the calibrated demo head, and the curl body is unchanged. `cosine` is the heuristic cosine head (`silk-cosine` when `--silk` is set). `keyword` is the sample custom head. `learned` is the sample AutoDiff head, trained on the six train seeds, and stays CPU even under `--silk`. With `--no-serve`, the flag prints one `serve-head` decision from that client and exits before the 300-epoch linear demo and before the endpoint. Unknown values fail before a decision. `--benchmark`, `--space-ops`, `--space-ops-tools`, `--decision-log`, and `--choice-heads` are checked first and win if combined.
+- `--serve-head linear|cosine|keyword|learned`: chooses the head `POST /v1/systemone` uses. Omitted means `linear`, the calibrated demo head, and the curl body is unchanged. `cosine` is the heuristic cosine head (`silk-cosine` when `--silk` is set). `keyword` is the sample custom head. `learned` is the sample AutoDiff head, trained on the six train seeds, and stays CPU even under `--silk`. With `--no-serve`, the flag prints one `serve-head` decision from that client and exits before the 300-epoch linear demo and before the endpoint. Unknown values fail before a decision. `--benchmark`, `--space-ops`, `--space-ops-tools`, `--decision-log`, `--choice-heads`, and `--org` are checked first and win if combined.
+- `--org`: four agents (finance, engineering, security, commercial) each train a seeded linear head on their own outcomes, then an organizational head trains on the composed recommendations and reconciles them through `VdmDecisionClient`. Embeddings stay frozen. `HeadId` is the agent name. On `--embedder hash` the agents select reject, revise, reject, and approve, and the org head selects reject. That is token overlap, not a semantic claim. Exits before the served head and the endpoint. Earlier modes win if combined.
 - `--warmup N` / `--iters N`: benchmark pass counts (defaults: 3 warmup, 10 timed).
 - `--model-dir <path>`: override model directory for `minilm`/`embeddinggemma2`.
 - `--silk`: run SpaceOps and both VDM heads on Silk/OpenCL. Construction fails if OpenCL is unavailable; there is no CPU fallback. Without this flag the heads stay on CPU even when `--embedder minilm` or `embeddinggemma2` already runs the reader on Silk. F32 only. This is a showcase, not a throughput recommendation: a few output classes do not hide kernel launch cost.
@@ -149,6 +153,12 @@ var result = await nearest.InvokeAsync(new AIFunctionArguments
 
 Hash overlap can select `billing` without a semantic embedder. That pins the wiring. It is not a claim that hash embeddings understand the question.
 
+## Organization
+
+`--org` is the bounded form of independently trainable agent heads. One proposal is embedded once per agent. Finance, engineering, security, and commercial each own a `VdmLinearChoiceHead` trained on that agent's labeled outcomes. The reader does not train. Each decision goes through `VdmDecisionClient`, and `HeadId` names the agent so metadata does not collapse to `linear`.
+
+The organizational head is a fifth learned client. Its state text is the four recommendations (`finance=reject engineering=revise security=reject commercial=approve` on the hash path). It was trained on that disagreement, plus unanimous approve and revise cases, so the reconciliation is a learned decision rather than a handwritten vote. On hash it selects `reject`. That shows the building blocks: separate strategies, frozen embeddings, and a head that learns how to reconcile them. It is not a multi-agent runtime.
+
 ## Architecture
 
 ```mermaid
@@ -215,6 +225,8 @@ samples/Nivara.Samples/
 samples/NivaraVdm/
 ├── Program.cs                # End-to-end demo + /v1/systemone endpoint
 ├── ChoiceHeadDemo.cs         # --choice-heads: cosine, custom, and AutoDiff heads through VdmDecisionClient
+├── ServeHeadDemo.cs          # --serve-head: endpoint head selection
+├── OrgDecisionDemo.cs        # --org: four learned agent heads and one reconciling head
 ├── README.md                 # This file
 ├── NivaraVdm.csproj
 └── Python/

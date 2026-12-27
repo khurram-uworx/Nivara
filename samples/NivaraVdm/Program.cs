@@ -294,6 +294,14 @@ if (SampleArgs.HasFlag(args, "--choice-heads"))
     return;
 }
 
+if (SampleArgs.HasFlag(args, "--org"))
+{
+    await OrgDecisionDemo.RunAsync(store, dimensions);
+    totalSw.Stop();
+    Console.WriteLine($"--org: demo complete. total={totalSw.ElapsedMilliseconds} ms");
+    return;
+}
+
 if (serveHeadRequested && SampleArgs.HasFlag(args, "--no-serve"))
 {
     await ServeHeadDemo.PrintPreviewAsync(store, dimensions, options, seeds, query, silkRuntime, serveHeadName);
