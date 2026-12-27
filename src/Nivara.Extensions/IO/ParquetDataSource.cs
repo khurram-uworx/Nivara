@@ -145,6 +145,7 @@ sealed class ParquetLazySource : IQuerySource, IPredicatePushdownSource
         try
         {
             var reader = lazyReader.Value;
+            options.EnsurePresent(lazySchema.Value.ColumnNames);
             var rowGroupCount = reader.RowGroupCount;
             if (rowGroupCount == 0)
                 return ToColumnsFromSchema(lazySchema.Value);
@@ -159,7 +160,7 @@ sealed class ParquetLazySource : IQuerySource, IPredicatePushdownSource
 
             return frames.Count > 0 ? ToColumns(frames) : ToColumnsFromSchema(lazySchema.Value);
         }
-        catch (DataSourceException)
+        catch (Exception ex) when (ex is DataSourceException or ArgumentException)
         {
             throw;
         }
@@ -177,6 +178,7 @@ sealed class ParquetLazySource : IQuerySource, IPredicatePushdownSource
         try
         {
             var reader = lazyReader.Value;
+            options.EnsurePresent(lazySchema.Value.ColumnNames);
             var rowGroupCount = reader.RowGroupCount;
             if (rowGroupCount == 0)
                 return ToColumnsFromSchema(lazySchema.Value);
@@ -192,7 +194,7 @@ sealed class ParquetLazySource : IQuerySource, IPredicatePushdownSource
 
             return frames.Count > 0 ? ToColumns(frames) : ToColumnsFromSchema(lazySchema.Value);
         }
-        catch (DataSourceException)
+        catch (Exception ex) when (ex is DataSourceException or ArgumentException)
         {
             throw;
         }
@@ -307,14 +309,14 @@ sealed class ParquetLazySource : IQuerySource, IPredicatePushdownSource
         }
     }
 
-    private static IReadOnlyDictionary<string, IColumn> ReadRowGroupColumns(Parquet.ParquetRowGroupReader rowGroupReader, DataField[] fields, IReadOnlyDictionary<string, string>? clrTypeMetadata)
+    private IReadOnlyDictionary<string, IColumn> ReadRowGroupColumns(Parquet.ParquetRowGroupReader rowGroupReader, DataField[] fields, IReadOnlyDictionary<string, string>? clrTypeMetadata)
     {
         var columns = new Dictionary<string, IColumn>(StringComparer.OrdinalIgnoreCase);
 
         for (int i = 0; i < fields.Length; i++)
         {
             var field = fields[i];
-            if (field.Name == "_empty")
+            if (field.Name == "_empty" || !options.Includes(field.Name))
                 continue;
 
             var data = NivaraParquetReader.ReadParquetColumn(rowGroupReader, field);
@@ -325,7 +327,7 @@ sealed class ParquetLazySource : IQuerySource, IPredicatePushdownSource
         return columns;
     }
 
-    private static async Task<IReadOnlyDictionary<string, IColumn>> ReadRowGroupColumnsAsync(Parquet.ParquetRowGroupReader rowGroupReader, DataField[] fields, IReadOnlyDictionary<string, string>? clrTypeMetadata, CancellationToken ct)
+    private async Task<IReadOnlyDictionary<string, IColumn>> ReadRowGroupColumnsAsync(Parquet.ParquetRowGroupReader rowGroupReader, DataField[] fields, IReadOnlyDictionary<string, string>? clrTypeMetadata, CancellationToken ct)
     {
         var columns = new Dictionary<string, IColumn>(StringComparer.OrdinalIgnoreCase);
 
@@ -333,7 +335,7 @@ sealed class ParquetLazySource : IQuerySource, IPredicatePushdownSource
         {
             ct.ThrowIfCancellationRequested();
             var field = fields[i];
-            if (field.Name == "_empty")
+            if (field.Name == "_empty" || !options.Includes(field.Name))
                 continue;
 
             var data = await NivaraParquetReader.ReadParquetColumnAsync(rowGroupReader, field, ct).ConfigureAwait(false);
@@ -360,11 +362,15 @@ sealed class ParquetLazySource : IQuerySource, IPredicatePushdownSource
         return ToColumns(merged);
     }
 
-    private static IReadOnlyDictionary<string, IColumn> ToColumnsFromSchema(Schema schema)
+    private IReadOnlyDictionary<string, IColumn> ToColumnsFromSchema(Schema schema)
     {
         var columns = new Dictionary<string, IColumn>(StringComparer.OrdinalIgnoreCase);
         foreach (var name in schema.ColumnNames)
+        {
+            if (!options.Includes(name))
+                continue;
             columns[name] = CreateZeroLengthColumn(schema.GetColumnType(name));
+        }
         return columns;
     }
 
@@ -393,7 +399,7 @@ sealed class ParquetLazySource : IQuerySource, IPredicatePushdownSource
         if (fileInfo.Length == 0)
             throw new DataSourceException($"Parquet file is empty: '{filePath}'");
 
-        var fileStream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var fileStream = NivaraParquetReader.OpenSequentialRead(filePath);
         try
         {
             return Parquet.ParquetReader.CreateAsync(fileStream, null, leaveStreamOpen: false, CancellationToken.None)

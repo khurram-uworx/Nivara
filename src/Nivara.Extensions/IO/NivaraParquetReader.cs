@@ -31,7 +31,7 @@ public static class NivaraParquetReader
 
         try
         {
-            using var fileStream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var fileStream = OpenSequentialRead(filePath);
             return await ReadParquetAsync(fileStream, options, cancellationToken);
         }
         catch (Exception ex) when (!(ex is ArgumentNullException || ex is FileNotFoundException))
@@ -194,7 +194,7 @@ public static class NivaraParquetReader
     {
         using var bufferManager = new StreamingBufferManager(memoryBudget);
 
-        var fileStream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var fileStream = OpenSequentialRead(filePath);
         Parquet.ParquetReader reader;
         try
         {
@@ -215,6 +215,7 @@ public static class NivaraParquetReader
 
             if (options.ValidateSchema)
                 ValidateParquetSchema(schema);
+            options.EnsurePresent(dataFields.Select(field => field.Name));
 
             bool yieldedAnyFrame = false;
             for (int rg = 0; rg < reader.RowGroupCount; rg++)
@@ -226,7 +227,7 @@ public static class NivaraParquetReader
                 var columns = new List<(string Name, IColumn Column)>(dataFields.Length);
                 foreach (var field in dataFields)
                 {
-                    if (field.Name == "_empty")
+                    if (field.Name == "_empty" || !options.Includes(field.Name))
                         continue;
 
                     var data = ReadParquetColumn(rowGroupReader, field);
@@ -284,6 +285,7 @@ public static class NivaraParquetReader
         {
             ValidateParquetSchema(schema);
         }
+        options.EnsurePresent(dataFields.Select(field => field.Name));
 
         var columns = new List<(string Name, IColumn Column)>();
 
@@ -299,7 +301,7 @@ public static class NivaraParquetReader
                 var columnName = field.Name;
 
                 // Skip the dummy column used for empty files
-                if (columnName == "_empty")
+                if (columnName == "_empty" || !options.Includes(columnName))
                     continue;
 
                 try
@@ -379,6 +381,19 @@ public static class NivaraParquetReader
 
         return TypeMapper.IsParquetSupported(actualType);
     }
+
+    /// <summary>
+    /// Sequential read with a 1 MB buffer. The default 4096-byte buffer is the wrong shape for a column chunk.
+    /// </summary>
+    internal static FileStream OpenSequentialRead(string filePath)
+        => new(filePath, new FileStreamOptions
+        {
+            Mode = FileMode.Open,
+            Access = FileAccess.Read,
+            Share = FileShare.Read,
+            BufferSize = 1024 * 1024,
+            Options = FileOptions.SequentialScan,
+        });
 
     /// <summary>
     /// Synchronous version: reads a Parquet column from a row group

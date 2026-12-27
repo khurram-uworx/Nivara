@@ -31,4 +31,41 @@ public class ParquetReadOptions
     /// Can be disabled for performance-critical scenarios. Default is true.
     /// </remarks>
     public bool ValidateSchema { get; set; } = true;
+
+    /// <summary>
+    /// Columns to decode. Null or empty reads every column. A name that is not in the file throws.
+    /// </summary>
+    public IReadOnlyList<string>? Columns { get; set; }
+
+    internal bool Includes(string name)
+    {
+        if (Columns == null || Columns.Count == 0)
+            return true;
+        for (int i = 0; i < Columns.Count; i++)
+        {
+            if (string.Equals(Columns[i], name, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    internal void EnsurePresent(IEnumerable<string> fileColumns)
+    {
+        if (Columns == null || Columns.Count == 0)
+            return;
+        foreach (var requested in Columns)
+        {
+            var found = false;
+            foreach (var name in fileColumns)
+            {
+                if (string.Equals(name, requested, StringComparison.OrdinalIgnoreCase))
+                {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found)
+                throw new ArgumentException($"Parquet input has no column '{requested}'.");
+        }
+    }
 }
