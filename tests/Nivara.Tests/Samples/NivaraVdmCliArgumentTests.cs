@@ -91,7 +91,7 @@ public class NivaraVdmCliArgumentTests
         AssertLine(lines[3], "custom-decide:", "answer=choice selected=billing", "source=head", "headId=keyword-margin", "fallback=-");
         AssertLine(lines[4], "custom-defer:", "source=nearest_outcome", "headId=keyword-margin", "fallback=not_applicable");
         AssertLine(lines[5], "custom-refuse:", "answer=unanswered reason=refusal", "source=head", "headId=keyword-margin", "abstained=True", "abstention=threshold");
-        AssertLine(lines[6], "learned-before:", "source=head", "headId=sample-linear", "calibrated=False");
+        AssertLine(lines[6], "learned-before:", "answer=choice selected=account", "source=head", "headId=sample-linear", "calibrated=False");
         AssertLine(lines[7], "learned-after:", "answer=choice selected=billing", "source=head", "headId=sample-linear", "calibrated=False");
 
         double before = Loss(lines[6]);
