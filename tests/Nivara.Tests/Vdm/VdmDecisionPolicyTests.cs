@@ -387,6 +387,90 @@ public class VdmDecisionPolicyTests
     }
 
     [Test]
+    public async Task DecideNearestOutcomeBatchAsync_NamedQuestions_DoNotConsultHead()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateStoreAsync(embedder);
+        await SeedPairAsync(store, embedder, "s1");
+        using var client = new VdmDecisionClient(store, new FixedHead("b"));
+        var random = new ScriptedRandom(doubles: [0.05], ints: [1]);
+        var pick = new ChoiceDecisionQuestion("pick", [new DecisionCandidate("a", "a"), new DecisionCandidate("b", "b")]);
+        var onlyB = new ChoiceDecisionQuestion("only-b", [new DecisionCandidate("b", "b")]);
+        var policy = new VdmDecisionOptions { Epsilon = 0.2, Random = random };
+
+        var results = await client.DecideNearestOutcomeBatchAsync(
+        [
+            new VdmNearestOutcomeBatchItem("s1", pick, policy),
+            new VdmNearestOutcomeBatchItem("s1", onlyB),
+            new VdmNearestOutcomeBatchItem("s1", pick),
+        ]);
+
+        Assert.That(results, Has.Count.EqualTo(3));
+        Assert.That(results.Select(r => r.Answer.QuestionId), Is.EqualTo(new[] { "pick", "only-b", "pick" }));
+        Assert.That(((ChoiceDecisionAnswer)results[0].Answer).SelectedCandidateId, Is.EqualTo("a"));
+        Assert.That(((ChoiceDecisionAnswer)results[1].Answer).SelectedCandidateId, Is.EqualTo("b"));
+        Assert.That(((ChoiceDecisionAnswer)results[2].Answer).SelectedCandidateId, Is.EqualTo("a"));
+        Assert.That(results[0].Decision.Action, Is.EqualTo("b"));
+        Assert.That(results[1].Decision.Action, Is.Null);
+        Assert.That(results[2].Decision.Action, Is.Null);
+        Assert.That(random.Calls, Is.EqualTo(2));
+        Assert.That(client.TerminalNearestSearchCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task DecideNearestOutcomeBatchAsync_SeparateSeeds_DoNotContinueOneSequence()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateStoreAsync(embedder);
+        await SeedPairAsync(store, embedder, "s1");
+        using var client = new VdmDecisionClient(store);
+        var question = new ChoiceDecisionQuestion("pick", [new DecisionCandidate("a", "a"), new DecisionCandidate("b", "b")]);
+
+        var seeded = await client.DecideNearestOutcomeBatchAsync(
+        [
+            new VdmNearestOutcomeBatchItem("s1", question, new VdmDecisionOptions { Epsilon = 1d, RandomSeed = 19 }),
+            new VdmNearestOutcomeBatchItem("s1", question, new VdmDecisionOptions { Epsilon = 1d, RandomSeed = 19 }),
+        ]);
+        var sequence = new Random(19);
+        var first = await client.DecideNearestOutcomeBatchAsync(
+            [new VdmNearestOutcomeBatchItem("s1", question, new VdmDecisionOptions { Epsilon = 1d, Random = sequence })]);
+        var second = await client.DecideNearestOutcomeBatchAsync(
+            [new VdmNearestOutcomeBatchItem("s1", question, new VdmDecisionOptions { Epsilon = 1d, Random = sequence })]);
+        var shared = new Random(19);
+        var continued = await client.DecideNearestOutcomeBatchAsync(
+        [
+            new VdmNearestOutcomeBatchItem("s1", question, new VdmDecisionOptions { Epsilon = 1d, Random = shared }),
+            new VdmNearestOutcomeBatchItem("s1", question, new VdmDecisionOptions { Epsilon = 1d, Random = shared }),
+        ]);
+
+        Assert.That(seeded[0].Decision.Action, Is.EqualTo(first[0].Decision.Action));
+        Assert.That(seeded[1].Decision.Action, Is.EqualTo(first[0].Decision.Action));
+        Assert.That(continued.Select(r => r.Decision.Action), Is.EqualTo(new[] { first[0].Decision.Action, second[0].Decision.Action }));
+    }
+
+    [Test]
+    public async Task DecideNearestOutcomeBatchAsync_InvalidLaterItem_DoesNotEmbed()
+    {
+        var embedder = new ThrowingEmbedder();
+        var store = await CreateStoreAsync(embedder, dimensions: 2);
+        using var client = new VdmDecisionClient(store, new FixedHead("b"));
+        var question = new ChoiceDecisionQuestion("pick", [new DecisionCandidate("a", "a")]);
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+
+        Assert.That(async () => await client.DecideNearestOutcomeBatchAsync(
+        [
+            new VdmNearestOutcomeBatchItem("s1", question, new VdmDecisionOptions { Epsilon = 0.2, Random = new Random(1) }),
+            new VdmNearestOutcomeBatchItem("s2", question, new VdmDecisionOptions { Epsilon = 1.5 }),
+        ], canceled.Token), Throws.TypeOf<ArgumentOutOfRangeException>());
+        Assert.That(async () => await client.DecideNearestOutcomeBatchAsync((IReadOnlyList<VdmNearestOutcomeBatchItem>)[null!], canceled.Token),
+            Throws.ArgumentNullException);
+        var empty = await client.DecideNearestOutcomeBatchAsync((IReadOnlyList<VdmNearestOutcomeBatchItem>)[], canceled.Token);
+        Assert.That(empty, Is.Empty);
+        Assert.That(embedder.Calls, Is.EqualTo(0));
+    }
+
+    [Test]
     public async Task GetDecisionAsync_MetadataFilter_ChangesSupportedAnswer()
     {
         using var embedder = new HashEmbeddingGenerator(dimensions: 384);
@@ -488,9 +572,12 @@ public class VdmDecisionPolicyTests
             State = JsonSerializer.SerializeToElement(StateText),
         };
 
-    static async Task<OutcomeStore> CreateStoreAsync(HashEmbeddingGenerator embedder)
+    static Task<OutcomeStore> CreateStoreAsync(HashEmbeddingGenerator embedder)
+        => CreateStoreAsync(embedder, embedder.Dimensions);
+
+    static async Task<OutcomeStore> CreateStoreAsync(IEmbeddingGenerator<string, Embedding<float>> embedder, int dimensions)
     {
-        var profile = new EmbeddingProfile("nivara-hash-v1", "test", embedder.Dimensions, "text-bag");
+        var profile = new EmbeddingProfile("nivara-hash-v1", "test", dimensions, "text-bag");
         var vectorStore = new InMemoryVectorStore(new() { EmbeddingGenerator = embedder });
         var collection = vectorStore.GetCollection<string, OutcomeRecord>("outcomes-" + Guid.NewGuid().ToString("N"));
         await collection.EnsureCollectionExistsAsync();
@@ -502,6 +589,28 @@ public class VdmDecisionPolicyTests
         var vector = embedder.Embed(text);
         await store.UpsertAsync(new OutcomeRecord { Key = "a" + keySuffix, Option = "a", Outcome = 1.0, EvidenceId = "ea" + keySuffix, Text = text, Vector = vector });
         await store.UpsertAsync(new OutcomeRecord { Key = "b" + keySuffix, Option = "b", Outcome = 0.0, EvidenceId = "eb" + keySuffix, Text = text, Vector = vector });
+    }
+
+    sealed class ThrowingEmbedder : IEmbeddingGenerator<string, Embedding<float>>
+    {
+        public int Calls { get; private set; }
+
+        public EmbeddingGeneratorMetadata Metadata { get; } = new(null, null, null, 2);
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(
+            IEnumerable<string> values,
+            EmbeddingGenerationOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            throw new InvalidOperationException("Embedding should not run.");
+        }
+
+        public void Dispose()
+        {
+        }
     }
 
     sealed class FixedHead(string choice) : IVdmChoiceHead

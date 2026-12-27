@@ -16,6 +16,8 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 ### Added
 
+- **VDM heterogeneous nearest-outcome batches:** `NearestOutcomeVectorBatchItem` and `NearestOutcomeTextBatchItem` let one `OutcomeStore.DecideNearestOutcomeBatchAsync` call vary the option list, `k`, `minSupport`, `goal`, and epsilon policy per item. `VdmNearestOutcomeBatchItem` lets `VdmDecisionClient.DecideNearestOutcomeBatchAsync` decide named questions with different option sets in one call. A shared `Random` advances in input order. The same seed on two items does not continue one sequence. Duplicate question ids are allowed. Neither batch runs a configured head. There is no 32-question cap and no item cap. An empty list returns an empty result.
+
 - **VDM decision-log audit context:** `OutcomeDecisionLog` keeps its shipped constructor and copies `K`, `MinSupport`, `DistanceMetric`, `ReadAfterWrite`, and `UnsupportedValue`. A new overload attaches a caller-supplied string metadata map. `VdmActionMetadata.ToLog` copies the same knobs when they were captured and still leaves caller metadata null. `ToJson` and `ToJsonLines` write a fixed PascalCase projection. `ToFrame` is one row per log. Null knobs mean not captured. Rewards stay in the outcome store. No IPS/SNIPS/ESS and no new connector.
 
 - **VDM ranking cap and paired scores:** `VdmRanking.MaxCandidates` is the public 512 cap. `CandidateScore` pairs a candidate id with a finite, non-negative per-row score. `RankCandidates` accepts that list and uses the same order, raw score, rank weight, and semantics as the span overload. A null row is rejected. This is not a choice-head probability map, and there is still no streaming ranking path.
