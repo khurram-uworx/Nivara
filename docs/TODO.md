@@ -86,4 +86,10 @@ public sealed class RequestEmbeddingCache : IDisposable
 
 ## Grounding notes
 
-Filled in after the G1 pass. Implementation waits on that pass. The human already asked to implement this plan; stop only if grounding surfaces a new decision.
+G1, 2026-12-27, microsoft-learn MCP. No new decision. The human already asked to implement this plan.
+
+- `MemoryCache(IOptions<MemoryCacheOptions>)` is the constructor. `MemoryCacheOptions` implements that options interface. Learn samples use `new MemoryCache(new MemoryCacheOptions())`. Do not set `SizeLimit`. The API page still labels the package v11.0.0; NuGet has 11.0.1.
+- `CacheExtensions.TryGetValue<TItem>(IMemoryCache, object, out TItem?)` returns false on a miss.
+- `CacheExtensions.Set<TItem>(IMemoryCache, object, TItem)` stores a value with no expiration. Use that overload, not the options, change-token, or time overloads.
+- `GetOrCreateAsync` takes `Func<ICacheEntry, Task<TItem>>` and has no `CancellationToken`. Do not call it.
+- Code-memory impact of `OutcomeStore.EmbedAsync` is only the store's own nearest-outcome methods. This change does not touch them.
