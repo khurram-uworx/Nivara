@@ -5,7 +5,7 @@ namespace Nivara.AI;
 /// Insufficient evidence returns <c>null</c> so a later head can run. That refusal is kept on the context,
 /// so the client does not search again when no later head answers. A successful decision reports
 /// <c>Source = nearest_outcome</c> when used through <see cref="VdmDecisionClient"/>.
-/// Use the same store the client was constructed with. Neighbor count, support, and goal come from
+/// Use the same store the client was constructed with. Neighbor count, support, goal, and policy come from
 /// <see cref="VdmChoiceContext"/>, including per-call <see cref="VdmDecisionOptions"/>.
 /// </summary>
 public sealed class VdmNearestOutcomeChoiceHead : IVdmIdentifiedChoiceHead
@@ -42,7 +42,11 @@ public sealed class VdmNearestOutcomeChoiceHead : IVdmIdentifiedChoiceHead
             k: context.NearestK,
             minSupport: context.MinSupport,
             goal: context.Goal,
+            decisionOptions: context.NearestDecisionOptions,
             ct: cancellationToken).ConfigureAwait(false);
+        context.ProducedNearestDecision = nearest;
+        context.ProducedNearestSearch = true;
+        context.ProducedWithOptions = context.NearestDecisionOptions;
         var mapped = VdmDecisionMapping.MapNearestDistribution(nearest, optionIds, context.Goal);
         if (mapped.Refused)
         {
