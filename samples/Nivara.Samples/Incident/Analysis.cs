@@ -169,12 +169,12 @@ public static class Analysis
         var incidentEnd = scenario.IncidentEnd.Ticks;
 
         using var requestsQf = Ingestion.LoadParquet(Path.Combine(datasetPath, "requests.parquet"), DeploymentColumns);
-        using var requests = requestsQf
+        var requestQuery = requestsQf
             .Where(ColumnExpressions.Col("Timestamp") >= ColumnExpressions.Lit(incidentStart))
             .Where(ColumnExpressions.Col("Timestamp") <= ColumnExpressions.Lit(incidentEnd))
-            .Sort("Timestamp", SortDirection.Ascending)
-            .Collect();
-        RememberPhases(requestsQf);
+            .Sort("Timestamp", SortDirection.Ascending);
+        using var requests = requestQuery.Collect();
+        RememberPhases(requestQuery);
 
         using var deployments = NivaraParquetReader.ReadParquet(Path.Combine(datasetPath, "deployments.parquet"));
 
@@ -420,36 +420,101 @@ public static class Analysis
         var incidentStart = scenario.IncidentStart.Ticks;
         var incidentEnd = scenario.IncidentEnd.Ticks;
 
-        using var requestsQf = Ingestion.LoadParquet(Path.Combine(datasetPath, "requests.parquet"));
-        using var requests = requestsQf
+        using var requestsQf = Ingestion.LoadParquet(
+            Path.Combine(datasetPath, "requests.parquet"),
+            "Timestamp", "Region", "DurationMs", "StatusCode");
+        var requestQuery = requestsQf
             .Where(ColumnExpressions.Col("Timestamp") >= ColumnExpressions.Lit(incidentStart))
             .Where(ColumnExpressions.Col("Timestamp") <= ColumnExpressions.Lit(incidentEnd))
             .PercentRank("DurationPercentRank",
                 [new SortKey("DurationMs", SortDirection.Ascending)],
-                "Region")
-            .Collect();
+                "Region");
+        using var requests = requestQuery.Collect();
+        RememberPhases(requestQuery);
 
-        var typedQuery = requests.Query<RequestRow>();
-        var grouped = typedQuery
-            .GroupBy(r => r.Region)
-            .Select(g => new
-            {
-                Region = g.Key,
-                TotalRequests = g.Count(),
-                ErrorCount = g.Sum(r => r.StatusCode >= 500 ? 1 : 0),
-                ErrorRate = g.Average(r => r.StatusCode >= 500 ? 1.0 : 0.0),
-                P50Duration = g.Quantile(r => r.DurationMs, 0.50),
-                P95Duration = g.Quantile(r => r.DurationMs, 0.95),
-                MaxDurationPercentRank = g.Max(r => r.DurationPercentRank),
-            });
-
-        return grouped
+        return AggregateRegions(requests)
             .DenseRank("ErrorRank",
             [
                 new SortKey("ErrorRate", SortDirection.Descending),
                 new SortKey("Region", SortDirection.Ascending),
             ])
             .Collect();
+    }
+
+    static NivaraFrame AggregateRegions(NivaraFrame requests)
+    {
+        int n = requests.RowCount;
+        var regions = new string[n];
+        var durations = new double[n];
+        var status = new int[n];
+        var ranks = new double[n];
+        CopyColumn(requests.GetColumn<string>("Region"), regions);
+        CopyColumn(requests.GetColumn<double>("DurationMs"), durations);
+        CopyColumn(requests.GetColumn<int>("StatusCode"), status);
+        CopyColumn(requests.GetColumn<double>("DurationPercentRank"), ranks);
+
+        var buckets = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        for (int i = 0; i < n; i++)
+        {
+            if (!buckets.TryGetValue(regions[i], out var list))
+            {
+                list = [];
+                buckets[regions[i]] = list;
+            }
+            list.Add(i);
+        }
+
+        var names = buckets.Keys.ToArray();
+        var totals = new int[names.Length];
+        var errors = new int[names.Length];
+        var rates = new double[names.Length];
+        var p50 = new double[names.Length];
+        var p95 = new double[names.Length];
+        var maxRank = new double[names.Length];
+        for (int g = 0; g < names.Length; g++)
+        {
+            var idx = buckets[names[g]];
+            int total = idx.Count;
+            int error = 0;
+            double max = double.NegativeInfinity;
+            var values = new double[total];
+            for (int j = 0; j < total; j++)
+            {
+                int row = idx[j];
+                values[j] = durations[row];
+                if (status[row] >= 500)
+                    error++;
+                if (ranks[row] > max)
+                    max = ranks[row];
+            }
+            Array.Sort(values);
+            totals[g] = total;
+            errors[g] = error;
+            rates[g] = total == 0 ? 0 : (double)error / total;
+            p50[g] = total == 0 ? 0 : LinearQuantile(values, 0.50);
+            p95[g] = total == 0 ? 0 : LinearQuantile(values, 0.95);
+            maxRank[g] = total == 0 ? 0 : max;
+        }
+
+        return NivaraFrame.Create(
+            ("Region", NivaraColumn.Create(names)),
+            ("TotalRequests", NivaraColumn.Create(totals)),
+            ("ErrorCount", NivaraColumn.Create(errors)),
+            ("ErrorRate", NivaraColumn.Create(rates)),
+            ("P50Duration", NivaraColumn.Create(p50)),
+            ("P95Duration", NivaraColumn.Create(p95)),
+            ("MaxDurationPercentRank", NivaraColumn.Create(maxRank)));
+    }
+
+    static double LinearQuantile(double[] sorted, double q)
+    {
+        if (sorted.Length <= 1)
+            return sorted.Length == 0 ? 0 : sorted[0];
+        double position = q * (sorted.Length - 1);
+        int lower = (int)position;
+        double fraction = position - lower;
+        int upper = fraction == 0d ? lower : lower + 1;
+        return sorted[lower] + fraction * (sorted[upper] - sorted[lower]);
     }
 
     public static NivaraFrame AnalyzeGroupedAggregation(
@@ -459,11 +524,11 @@ public static class Analysis
         var incidentStart = scenario.IncidentStart.Ticks;
         var incidentEnd = scenario.IncidentEnd.Ticks;
 
-        using var result = frame
+        var groupedQuery = frame
             .Where(ColumnExpressions.Col("Timestamp") >= ColumnExpressions.Lit(incidentStart))
-            .Where(ColumnExpressions.Col("Timestamp") <= ColumnExpressions.Lit(incidentEnd))
-            .Collect();
-        RememberPhases(frame);
+            .Where(ColumnExpressions.Col("Timestamp") <= ColumnExpressions.Lit(incidentEnd));
+        using var result = groupedQuery.Collect();
+        RememberPhases(groupedQuery);
 
         var serviceCol = result.GetColumn<string>("Service");
         var statusCol = result.GetColumn<int>("StatusCode");
@@ -621,11 +686,11 @@ public static class Analysis
         var incidentStart = scenario.IncidentStart.Ticks;
         var incidentEnd = scenario.IncidentEnd.Ticks;
 
-        using var result = frame
+        var groupedQuery = frame
             .Where(ColumnExpressions.Col("Timestamp") >= ColumnExpressions.Lit(incidentStart))
-            .Where(ColumnExpressions.Col("Timestamp") <= ColumnExpressions.Lit(incidentEnd))
-            .Collect();
-        RememberPhases(frame);
+            .Where(ColumnExpressions.Col("Timestamp") <= ColumnExpressions.Lit(incidentEnd));
+        using var result = groupedQuery.Collect();
+        RememberPhases(groupedQuery);
 
         var serviceCol = result.GetColumn<string>("Service");
         var statusCol = result.GetColumn<int>("StatusCode");
