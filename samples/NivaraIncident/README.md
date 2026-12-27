@@ -368,7 +368,7 @@ when the managed path is faster. The managed path remains the default.
 
 ### Reporting convention
 
-The Nivara CLI always runs one warmup plus `--iterations` timed passes (default 5). `--quick` is one warmup plus one timed pass, not a cold single read. The Polars script is one `perf_counter` read and is not a 5-iteration median. Do not describe those two columns as the same convention. `--silk`, `--openblas`, and `--clblast` are opt-in. Managed is the baseline. A cell stays `not measured` until the cited artefact exists. A cell stays `n/a` when that color does not run that work.
+The Nivara CLI and the Polars script both run one warmup plus 5 timed passes and report the median. `--quick` is one warmup plus one timed pass, not a cold single read. `--silk`, `--openblas`, and `--clblast` are opt-in. Managed is the baseline. A cell stays `not measured` until the cited artefact exists. A cell stays `n/a` when that color does not run that work.
 
 Scale 1 writes 1,000,000 requests. Analyses time the incident window (scenario A is minutes 5–25, about two-thirds of the generate). The v1.5.8 file below is the old 10,000,000-record generate (6,666,665-row window). It will not be rerun. Scale those medians by 1/10 for a 1,000,000-record estimate, or use the 1M table further down. There is no sourced replay timing in this file. `release/v1.5.5/nivaraincident.txt` is not in the tree, so there is no Prev column.
 
@@ -391,21 +391,22 @@ Same Parquet, scenario A, incident window. The analytics table is the Polars com
 
 ### Results
 
-Analytics. Managed and Silk are one warmup plus 5 iterations, median. Polars is one shot. No ratio.
+Analytics. Both sides are one warmup plus 5 iterations, median. The target was each heavy analysis under 1000 ms. Saturation is under. The other four are not. Ratio is Managed divided by Polars. Above 1 is slower.
 
-| Analysis | Polars (one shot, ms) | Managed (median, ms) | Silk (median, ms) |
+| Analysis | Polars (median, ms) | Managed (median, ms) | Managed/Polars |
 |---|---:|---:|---:|
-| Degradation Ordering | 125.3 | 3749.3 | 2867.0 |
-| Deployment Correlation | 148.4 | 3756.2 | n/a — no kernel |
-| Saturation Ordering | 16.2 | 140.3 | 443.4 |
-| Regional Partitioning | 112.0 | 6194.9 | n/a — no kernel |
-| Grouped Aggregation | 40.6 | 1977.0 | 1847.2 |
-| Typed LINQ grouped aggregation | n/a — no Polars counterpart | 6903.9 | n/a — no kernel |
-| Grouped MultiStat | n/a — Silk demo | n/a — not this analysis | 3312.2 |
+| Degradation Ordering | 59.5 | 2392.2 | 40.2 |
+| Deployment Correlation | 116.2 | 3152.7 | 27.1 |
+| Saturation Ordering | 6.6 | 136.6 | 20.7 |
+| Regional Partitioning | 98.1 | 2168.3 | 22.1 |
+| Grouped Aggregation | 39.5 | 1002.0 | 25.4 |
+| Typed LINQ grouped aggregation | n/a — no Polars counterpart | 4250.6 | — |
 
-Window: 666,665 rows returned, 840,000 read. Not a 1,000,000-row measurement. Polars total for its five analyses: 443.6 ms.
+Window: 666,665 rows returned, 840,000 read. Not a 1,000,000-row measurement. Polars median sum of its five analyses: 319.9 ms.
 
-*Source: `release/vCurrent/nivaraincident-1m-nivara.txt`, `release/vCurrent/nivaraincident-silk.txt`, `release/vCurrent/nivaraincident-1m-polars.txt` (Polars 1.43.2). One session, 2026-12-27, Windows 10.0.26300, .NET 11.0.101, 16 processors. `release/v1.5.9/nivaraincident-1m-nivara.txt` and `nivaraincident-1m-polars.txt` are a previous session. They are not siblings of this Silk column.*
+The seconds are not the window kernel. Degradation's first timed pass: `scan=1211.2ms Filter=771.0ms Filter=127.5ms Sort=554.9ms Rolling=11.2ms`. Regional: `scan=483.5ms Filter=288.0ms Filter=126.9ms Rank=1005.9ms`. Grouped query: `scan=449.9ms Filter=281.5ms Filter=113.8ms`. Silk is not in this table. The earlier Silk file is a different session, and a 15 ms kernel cannot move a scan that is already over a second.
+
+*Source: `release/vCurrent/nivaraincident-1m-nivara.txt` and `release/vCurrent/nivaraincident-1m-polars.txt` (Polars 1.43.2, same warmup-plus-median). 2026-12-27, Windows 10.0.26300, .NET 11.0.101, 16 processors. The saturation and typed-LINQ phase lines in the Nivara file repeat the previous analysis; the printer was cleared after that capture.*
 
 Online GEMM. Not Polars. One `Stopwatch`, one epoch, batch 128. Not a five-iteration median. No ratio.
 
@@ -437,7 +438,7 @@ A timing cell is the cited artefact. `n/a` means that color does not run that wo
 
 **Managed.** Default path. QueryFrame for the analyses. `Linear.Forward` for the online GEMM when no device step is open. The online file prints `managed host GEMM submits: 0`. That is expected: managed does not register a host provider. The 6.9 s is the reading.
 
-**Polars.** Same Parquet. Idiomatic `rolling_mean`, `group_by`, and `join_asof`, not a port of the Nivara plan. One `perf_counter` read. No Typed LINQ counterpart. No online GEMM. Not the same convention as the Nivara median.
+**Polars.** Same Parquet. Idiomatic `rolling_mean`, `group_by`, and `join_asof`, not a port of the Nivara plan. One warmup plus 5 iterations, median, same as the Nivara CLI. No Typed LINQ counterpart. No online GEMM.
 
 **Silk.** `--silk` runs `RollingMean`, `RollingMax`, `GroupedHashReduce`, and the MultiStat demo. Deployment Correlation, Regional Partitioning, and Typed LINQ have no kernel. The Silk file still prints a wall time for those three. That time is the CPU path. It is not the Silk column. `Silk kernel (last submit, excludes scan/sort/collect): 14.7 ms` is the kernel, not the row. The grouped decision line (`est. cpu=8.4ms silk=184.0ms`) is the cost-model sample, not the wall time. Silk has no GEMM on the online path.
 

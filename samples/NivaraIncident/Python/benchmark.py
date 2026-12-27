@@ -60,7 +60,7 @@ def time_fn(label: str, fn, iterations: int = 5):
     mid = len(samples) // 2
     elapsed_ms = samples[mid] if len(samples) % 2 == 1 else (samples[mid - 1] + samples[mid]) / 2
     print(f"  {label:<24s} {elapsed_ms:>8.1f} ms  ({rows} rows)")
-    return result
+    return elapsed_ms
 
 
 def analysis_degradation(requests_path: str, start: int, end: int) -> pl.DataFrame:
@@ -220,16 +220,15 @@ def main():
     print(f"Dataset: {ds}")
     print()
 
-    t0 = time.perf_counter()
-    time_fn("Degradation Ordering", lambda: analysis_degradation(str(requests_path), start, end))
-    time_fn("Deployment Correlation", lambda: analysis_deployment(str(requests_path), str(deployments_path), start, end))
-    time_fn("Saturation Ordering", lambda: analysis_saturation(str(instances_path), start, end))
-    time_fn("Regional Partitioning", lambda: analysis_regional(str(requests_path), start, end))
-    time_fn("Grouped Aggregation", lambda: analysis_grouped(str(requests_path), start, end))
-    total_ms = (time.perf_counter() - t0) * 1000
+    total_ms = 0.0
+    total_ms += time_fn("Degradation Ordering", lambda: analysis_degradation(str(requests_path), start, end))
+    total_ms += time_fn("Deployment Correlation", lambda: analysis_deployment(str(requests_path), str(deployments_path), start, end))
+    total_ms += time_fn("Saturation Ordering", lambda: analysis_saturation(str(instances_path), start, end))
+    total_ms += time_fn("Regional Partitioning", lambda: analysis_regional(str(requests_path), start, end))
+    total_ms += time_fn("Grouped Aggregation", lambda: analysis_grouped(str(requests_path), start, end))
 
     print()
-    print(f"  {'Total:':<24s} {total_ms:>8.1f} ms ({total_ms / 1000:.2f}s)")
+    print(f"  {'Median sum:':<24s} {total_ms:>8.1f} ms")
 
 
 if __name__ == "__main__":
