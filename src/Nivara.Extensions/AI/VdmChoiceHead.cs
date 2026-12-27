@@ -14,7 +14,7 @@ namespace Nivara.AI;
 /// "none/no_match" option (Venn-style abstention path) when included in options, an inference-time
 /// softmax temperature, and an optional confidence abstention threshold.
 /// </summary>
-public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
+public sealed class VdmLinearChoiceHead : IVdmIdentifiedChoiceHead, IDisposable
 {
     readonly Linear<float> linear;
     readonly Adam<float> optimizer;
@@ -100,6 +100,9 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         optimizer.AddParameterGroup(linear.GetParameters().Values);
     }
 
+    /// <summary>Gets the stable head id reported on decision metadata.</summary>
+    public string HeadId => "linear";
+
     /// <summary>Gets the embedding dimension.</summary>
     public int Dimensions { get; }
     /// <summary>Gets the named options.</summary>
@@ -163,7 +166,7 @@ public sealed class VdmLinearChoiceHead : IVdmChoiceHead, IDisposable
         ArgumentNullException.ThrowIfNull(context);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (!context.Options.All(option => Options.Contains(option.Id, StringComparer.Ordinal)))
+        if (VdmHeadApplicability.ReportLinearMismatch(context, Options))
             return ValueTask.FromResult<VdmChoiceDecision?>(null);
 
         VdmChoicePolicy.ValidateFinite(context.StateEmbedding.Span, nameof(context));

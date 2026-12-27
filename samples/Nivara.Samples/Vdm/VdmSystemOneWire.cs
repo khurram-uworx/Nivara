@@ -5,7 +5,7 @@ namespace Nivara.Samples.Vdm;
 
 /// <summary>
 /// Maps a MEAI decision answer to the SystemOne/Ollama wire object used by the NivaraVdm sample.
-/// Existing fields stay. Calibration and abstention fields are additive.
+/// Existing fields stay. Calibration, abstention, head id, and fallback reason fields are additive.
 /// </summary>
 public static class VdmSystemOneWire
 {
@@ -27,7 +27,10 @@ public static class VdmSystemOneWire
                 ["calibrated"] = refused?.Calibrated ?? false,
                 ["noneProbability"] = refused?.NoneProbability ?? 0d,
                 ["abstained"] = refused?.Abstained ?? true,
-                ["threshold"] = refused?.AbstentionThreshold
+                ["threshold"] = refused?.AbstentionThreshold,
+                ["headId"] = refused?.HeadId,
+                ["fallbackReason"] = refused?.FallbackReason,
+                ["fallbackReasons"] = refused?.FallbackReasons
             };
         }
 
@@ -68,6 +71,9 @@ public static class VdmSystemOneWire
         wire["calibrated"] = metadata?.Calibrated ?? false;
         wire["abstained"] = metadata?.Abstained ?? false;
         wire["noneProbability"] = metadata?.NoneProbability ?? 0d;
+        wire["headId"] = metadata?.HeadId;
+        wire["fallbackReason"] = metadata?.FallbackReason;
+        wire["fallbackReasons"] = metadata?.FallbackReasons;
         return wire;
     }
 

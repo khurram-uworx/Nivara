@@ -1,3 +1,4 @@
+using Microsoft.Extensions.AI;
 using Nivara.AI;
 using Nivara.Silk;
 using NUnit.Framework;
@@ -94,6 +95,35 @@ public sealed class SilkVdmLinearChoiceHeadTests
 
         var query = Axis(dimensions, 1, 0.8f);
         Assert.That(silk.Predict(query).Choice, Is.EqualTo(cpu.Predict(query).Choice));
+    }
+
+    [Test]
+    [Category("Gpu")]
+    public async Task DecideAsync_OptionsMismatch_ReportsBeforeDeviceWork()
+    {
+        using var runtime = CreateRuntimeOrIgnore();
+        using var silk = new SilkVdmLinearChoiceHead(runtime, 4, Options, weightSeed: 1);
+        var context = ChoiceContext(["other", "billing"]);
+
+        var decision = await silk.DecideAsync(context);
+
+        Assert.That(decision, Is.Null);
+        Assert.That(context.NotApplicableReason, Is.EqualTo(VdmDecisionMetadata.FallbackReasonOptionsMismatch));
+    }
+
+    static VdmChoiceContext ChoiceContext(string[] ids)
+    {
+        var candidates = ids.Select(id => new DecisionCandidate(id, id)).ToArray();
+        var options = ids.Select(id => new VdmChoiceOption(id, id)).ToArray();
+        return new VdmChoiceContext(
+            new float[4],
+            "state",
+            new ChoiceDecisionQuestion("team", candidates),
+            options,
+            (_, _) => ValueTask.FromResult<ReadOnlyMemory<float>>(new float[4]),
+            nearestK: 1,
+            minSupport: 1,
+            goal: "maximize");
     }
 
     static SilkRuntime CreateRuntimeOrIgnore()

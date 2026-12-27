@@ -8,7 +8,7 @@ namespace Nivara.AI;
 /// <see cref="VdmLinearChoiceHead"/>, this head is question/option-aware and works in a no-training
 /// heuristic mode; weighted loading can be added later without breaking the heuristic path.
 /// </summary>
-public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
+public sealed class VdmCosineAbstentionChoiceHead : IVdmIdentifiedChoiceHead
 {
     const string NoneLabel = "none";
     const double DefaultBaselineTemperature = 0.067d;
@@ -39,6 +39,9 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
         noneIntercept = intercept;
         hasNoneMlp = false;
     }
+
+    /// <summary>Gets the stable head id reported on decision metadata.</summary>
+    public string HeadId => "cosine";
 
     /// <summary>Gets the embedding dimension expected for state, question, and option vectors.</summary>
     public int Dimensions => dimensions;
@@ -76,8 +79,7 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
         ArgumentNullException.ThrowIfNull(context);
         cancellationToken.ThrowIfCancellationRequested();
 
-        string? questionText = VdmDecisionMapping.ContentsToText(context.Question.Instructions);
-        if (string.IsNullOrWhiteSpace(questionText) || context.Options.Count == 0)
+        if (!VdmHeadApplicability.TryGetCosineQuestion(context, out string questionText))
             return null;
 
         var optionLabels = new string[context.Options.Count];
@@ -85,7 +87,7 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmChoiceHead
         for (int i = 0; i < context.Options.Count; i++)
         {
             var option = context.Options[i];
-            if (VdmChoicePolicy.IsNone(option.Id))
+            if (VdmHeadApplicability.ReportCosineNoneLabel(context, option.Id))
                 return null;
 
             optionLabels[i] = option.Id;

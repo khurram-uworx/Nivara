@@ -7,7 +7,7 @@ namespace Nivara.AI;
 /// It is intended for composition with <see cref="VdmDecisionClient"/> when callers want SpaceOps scoring
 /// behind the VDM head seam. Probabilities are geometric normalizations, not posteriors.
 /// </summary>
-public sealed class SpaceOpsChoiceHead : IVdmChoiceHead
+public sealed class SpaceOpsChoiceHead : IVdmIdentifiedChoiceHead
 {
     readonly IReadOnlyList<SpaceOpsLabeledReference> references;
 
@@ -30,6 +30,9 @@ public sealed class SpaceOpsChoiceHead : IVdmChoiceHead
         this.references = copy;
     }
 
+    /// <summary>Gets the stable head id reported on decision metadata.</summary>
+    public string HeadId => "spaceops";
+
     /// <summary>Gets or sets the geometric score/distance used for reference scoring.</summary>
     public VectorDistance Distance { get; init; } = VectorDistance.Cosine;
 
@@ -46,8 +49,17 @@ public sealed class SpaceOpsChoiceHead : IVdmChoiceHead
         cancellationToken.ThrowIfCancellationRequested();
 
         var optionIds = context.Options.Select(o => o.Id).ToArray();
-        if (optionIds.Length < 2 || references.Count == 0)
+        if (optionIds.Length < 2)
+        {
+            context.ReportNotApplicable(VdmDecisionMetadata.FallbackReasonInsufficientOptions);
             return ValueTask.FromResult<VdmChoiceDecision?>(null);
+        }
+
+        if (references.Count == 0)
+        {
+            context.ReportNotApplicable(VdmDecisionMetadata.FallbackReasonMissingReference);
+            return ValueTask.FromResult<VdmChoiceDecision?>(null);
+        }
 
         var query = context.StateEmbedding;
         if (query.IsEmpty)
@@ -98,7 +110,10 @@ public sealed class SpaceOpsChoiceHead : IVdmChoiceHead
         for (int i = 0; i < seen.Length; i++)
         {
             if (!seen[i])
+            {
+                context.ReportNotApplicable(VdmDecisionMetadata.FallbackReasonMissingReference);
                 return ValueTask.FromResult<VdmChoiceDecision?>(null);
+            }
         }
 
         var probabilities = Softmax(optionIds, bestScores);

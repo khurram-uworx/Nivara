@@ -13,7 +13,7 @@ namespace Nivara.Silk;
 /// only question and options are centered, matching <see cref="VdmCosineAbstentionChoiceHead"/>.
 /// Temperature and abstention stay on the host over downloaded logits.
 /// </remarks>
-public sealed class SilkVdmCosineAbstentionChoiceHead : IVdmChoiceHead
+public sealed class SilkVdmCosineAbstentionChoiceHead : IVdmIdentifiedChoiceHead
 {
     const string NoneLabel = "none";
     const double DefaultBaselineTemperature = 0.067d;
@@ -58,6 +58,9 @@ public sealed class SilkVdmCosineAbstentionChoiceHead : IVdmChoiceHead
     /// <summary>Gets the embedding dimension.</summary>
     public int Dimensions => dimensions;
 
+    /// <summary>Gets the stable head id reported on decision metadata.</summary>
+    public string HeadId => "silk-cosine";
+
     /// <summary>Gets the head temperature used for option cosine logits.</summary>
     public double HeadTemperature => headTemperature;
 
@@ -82,8 +85,7 @@ public sealed class SilkVdmCosineAbstentionChoiceHead : IVdmChoiceHead
         ArgumentNullException.ThrowIfNull(context);
         cancellationToken.ThrowIfCancellationRequested();
 
-        string? questionText = VdmDecisionMapping.ContentsToText(context.Question.Instructions);
-        if (string.IsNullOrWhiteSpace(questionText) || context.Options.Count == 0)
+        if (!VdmHeadApplicability.TryGetCosineQuestion(context, out string questionText))
             return null;
 
         var optionLabels = new string[context.Options.Count];
@@ -91,7 +93,7 @@ public sealed class SilkVdmCosineAbstentionChoiceHead : IVdmChoiceHead
         for (int i = 0; i < context.Options.Count; i++)
         {
             var option = context.Options[i];
-            if (VdmChoicePolicy.IsNone(option.Id))
+            if (VdmHeadApplicability.ReportCosineNoneLabel(context, option.Id))
                 return null;
 
             optionLabels[i] = option.Id;

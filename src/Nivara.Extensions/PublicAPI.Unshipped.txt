@@ -1,5 +1,8 @@
 #nullable enable
+Nivara.AI.IVdmIdentifiedChoiceHead
+Nivara.AI.IVdmIdentifiedChoiceHead.HeadId.get -> string!
 Nivara.AI.VdmChoiceContext.Goal.get -> string!
+Nivara.AI.VdmChoiceContext.ReportNotApplicable(string! reason) -> void
 Nivara.AI.VdmChoiceContext.MinSupport.get -> int
 Nivara.AI.VdmChoiceContext.NearestK.get -> int
 Nivara.AI.VdmChoiceHeadStep
@@ -16,6 +19,10 @@ Nivara.AI.VdmCompositeChoiceHead.DecideAsync(Nivara.AI.VdmChoiceContext! context
 Nivara.AI.VdmCompositeChoiceHead.VdmCompositeChoiceHead(params Nivara.AI.IVdmChoiceHead![]! heads) -> void
 Nivara.AI.VdmCompositeChoiceHead.VdmCompositeChoiceHead(System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmChoiceHeadStep!>! steps) -> void
 Nivara.AI.VdmNearestOutcomeChoiceHead
+Nivara.AI.SpaceOpsChoiceHead.HeadId.get -> string!
+Nivara.AI.VdmCosineAbstentionChoiceHead.HeadId.get -> string!
+Nivara.AI.VdmLinearChoiceHead.HeadId.get -> string!
+Nivara.AI.VdmNearestOutcomeChoiceHead.HeadId.get -> string!
 Nivara.AI.VdmNearestOutcomeChoiceHead.DecideAsync(Nivara.AI.VdmChoiceContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Nivara.AI.VdmChoiceDecision?>
 Nivara.AI.VdmNearestOutcomeChoiceHead.VdmNearestOutcomeChoiceHead(Nivara.AI.OutcomeStore! store) -> void
 override Nivara.AI.VdmChoiceHeadStep.Equals(object? obj) -> bool
@@ -29,16 +36,34 @@ Nivara.AI.VdmChoiceDecision.ReportedSource.init -> void
 Nivara.AI.VdmChoiceDecision.AbstentionThreshold.init -> void
 Nivara.AI.VdmChoiceDecision.Deconstruct(out string! Choice, out double Confidence, out System.Collections.Generic.IReadOnlyDictionary<string!, double>! Probabilities, out double NoneProbability, out bool Abstained, out bool Calibrated, out double? AbstentionThreshold) -> void
 Nivara.AI.VdmChoiceDecision.VdmChoiceDecision(string! Choice, double Confidence, System.Collections.Generic.IReadOnlyDictionary<string!, double>! Probabilities, double NoneProbability, bool Abstained, bool Calibrated, double? AbstentionThreshold) -> void
+Nivara.AI.VdmDecisionClient.HeadId.get -> string?
+Nivara.AI.VdmDecisionClient.HeadId.init -> void
 Nivara.AI.VdmDecisionMetadata.AbstentionReason.get -> string?
+Nivara.AI.VdmDecisionMetadata.FallbackReason.get -> string?
+Nivara.AI.VdmDecisionMetadata.FallbackReason.init -> void
+Nivara.AI.VdmDecisionMetadata.FallbackReasons.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Nivara.AI.VdmDecisionMetadata.FallbackReasons.init -> void
+Nivara.AI.VdmDecisionMetadata.HeadId.get -> string?
+Nivara.AI.VdmDecisionMetadata.HeadId.init -> void
 Nivara.AI.VdmDecisionMetadata.AbstentionReason.init -> void
 Nivara.AI.VdmDecisionMetadata.AbstentionThreshold.get -> double?
 Nivara.AI.VdmDecisionMetadata.AbstentionThreshold.init -> void
 Nivara.AI.VdmDecisionMetadata.Deconstruct(out bool Calibrated, out double NoneProbability, out bool Abstained, out double Confidence, out string! Source, out string? AbstentionReason, out double? AbstentionThreshold) -> void
+Nivara.AI.VdmDecisionMetadata.Deconstruct(out bool Calibrated, out double NoneProbability, out bool Abstained, out double Confidence, out string! Source, out string? AbstentionReason, out double? AbstentionThreshold, out string? HeadId, out string? FallbackReason) -> void
+Nivara.AI.VdmDecisionMetadata.Deconstruct(out bool Calibrated, out double NoneProbability, out bool Abstained, out double Confidence, out string! Source, out string? AbstentionReason, out double? AbstentionThreshold, out string? HeadId, out string? FallbackReason, out System.Collections.Generic.IReadOnlyList<string!>? FallbackReasons) -> void
 Nivara.AI.VdmDecisionMetadata.VdmDecisionMetadata(bool Calibrated, double NoneProbability, bool Abstained, double Confidence, string! Source, string? AbstentionReason, double? AbstentionThreshold) -> void
+Nivara.AI.VdmDecisionMetadata.VdmDecisionMetadata(bool Calibrated, double NoneProbability, bool Abstained, double Confidence, string! Source, string? AbstentionReason, double? AbstentionThreshold, string? HeadId, string? FallbackReason) -> void
+Nivara.AI.VdmDecisionMetadata.VdmDecisionMetadata(bool Calibrated, double NoneProbability, bool Abstained, double Confidence, string! Source, string? AbstentionReason, double? AbstentionThreshold, string? HeadId, string? FallbackReason, System.Collections.Generic.IReadOnlyList<string!>? FallbackReasons) -> void
 const Nivara.AI.VdmDecisionMetadata.AbstentionReasonInsufficientEvidence = "insufficient_evidence" -> string!
 const Nivara.AI.VdmDecisionMetadata.AbstentionReasonMissingEvidence = "missing_evidence" -> string!
 const Nivara.AI.VdmDecisionMetadata.AbstentionReasonNaturalNone = "natural_none" -> string!
 const Nivara.AI.VdmDecisionMetadata.AbstentionReasonThreshold = "threshold" -> string!
+const Nivara.AI.VdmDecisionMetadata.FallbackReasonInsufficientOptions = "insufficient_options" -> string!
+const Nivara.AI.VdmDecisionMetadata.FallbackReasonMissingQuestion = "missing_question" -> string!
+const Nivara.AI.VdmDecisionMetadata.FallbackReasonMissingReference = "missing_reference" -> string!
+const Nivara.AI.VdmDecisionMetadata.FallbackReasonNoneLabel = "none_label" -> string!
+const Nivara.AI.VdmDecisionMetadata.FallbackReasonNotApplicable = "not_applicable" -> string!
+const Nivara.AI.VdmDecisionMetadata.FallbackReasonOptionsMismatch = "options_mismatch" -> string!
 Nivara.AI.VdmLinearChoiceHead.Train(System.Collections.Generic.IReadOnlyList<Nivara.AI.LabeledExample!>! examples, int epochs, int batchSize) -> Nivara.AI.TrainingSummary!
 Nivara.AI.VdmLinearChoiceHead.VdmLinearChoiceHead(int dimensions, System.Collections.Generic.IReadOnlyList<string!>! options, int weightSeed, float learningRate = 0.01, bool includeNone = false, double temperature = 1, double? abstentionThreshold = null) -> void
 Nivara.Extensions.Blas.ClBlastLinearStep
@@ -56,7 +81,9 @@ Nivara.Extensions.Blas.ClBlastLinearStep.SubmitCount.get -> int
 Nivara.Extensions.Blas.ClBlastLinearStep.UploadWeights(System.ReadOnlySpan<float> weights) -> Nivara.DeviceBlasStatus
 static Nivara.Extensions.Blas.ClBlastLinearStep.Create(Nivara.Extensions.Blas.ClBlastDeviceBlas! session, int inFeatures, int outFeatures, int maxBatch, System.ReadOnlySpan<float> weights) -> Nivara.Extensions.Blas.ClBlastLinearStep!
 Nivara.Silk.SilkVdmLinearChoiceHead
+Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.HeadId.get -> string!
 Nivara.Silk.SilkVdmLinearChoiceHead.AbstentionThreshold.get -> double?
+Nivara.Silk.SilkVdmLinearChoiceHead.HeadId.get -> string!
 Nivara.Silk.SilkVdmLinearChoiceHead.CalibrateTemperature(System.Collections.Generic.IReadOnlyList<Nivara.AI.LabeledExample!>! examples, bool apply = true) -> Nivara.AI.VdmTemperatureCalibration!
 Nivara.Silk.SilkVdmLinearChoiceHead.CopyParametersTo(System.Span<float> weight, System.Span<float> bias) -> void
 Nivara.Silk.SilkVdmLinearChoiceHead.DecideAsync(Nivara.AI.VdmChoiceContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Nivara.AI.VdmChoiceDecision?>

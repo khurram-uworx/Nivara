@@ -220,6 +220,8 @@ public class VdmCompositeChoiceHeadTests
         Assert.That(metadata.Calibrated, Is.False);
         Assert.That(metadata.NoneProbability, Is.EqualTo(0d));
         Assert.That(metadata.Abstained, Is.False);
+        Assert.That(metadata.HeadId, Is.EqualTo("nearest"));
+        Assert.That(metadata.FallbackReason, Is.Null);
     }
 
     [Test]
@@ -239,6 +241,8 @@ public class VdmCompositeChoiceHeadTests
         Assert.That(actual.Probabilities.Select(p => p.Value), Is.EqualTo(expected.Probabilities.Select(p => p.Value)));
         Assert.That(VdmDecisionMetadata.TryGet(actual, out var metadata), Is.True);
         Assert.That(metadata!.Source, Is.EqualTo("nearest_outcome"));
+        Assert.That(metadata.HeadId, Is.EqualTo("nearest"));
+        Assert.That(metadata.FallbackReason, Is.Null);
     }
 
     [Test]
@@ -259,6 +263,77 @@ public class VdmCompositeChoiceHeadTests
         Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
         Assert.That(metadata!.Source, Is.EqualTo("head"));
         Assert.That(metadata.Calibrated, Is.True);
+        Assert.That(metadata.HeadId, Is.Null);
+        Assert.That(metadata.FallbackReason, Is.Null);
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_CompositeWinner_ReportsWinnerIdAndDropsSkippedReason()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateSeededStoreAsync(embedder);
+        var first = new IdentifiedHead("linear", context =>
+        {
+            context.ReportNotApplicable(VdmDecisionMetadata.FallbackReasonOptionsMismatch);
+            return null;
+        });
+        var second = new IdentifiedHead("cosine", _ => Success("billing"));
+        using var client = new VdmDecisionClient(store, new VdmCompositeChoiceHead(first, second));
+
+        var response = await client.GetDecisionAsync(ChoiceRequest());
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.HeadId, Is.EqualTo("cosine"));
+        Assert.That(metadata.FallbackReason, Is.Null);
+        Assert.That(metadata.Source, Is.EqualTo("head"));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_CompositeAllNull_KeepsLastReportedReason()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateEmptyStoreAsync(embedder);
+        var first = new IdentifiedHead("linear", context =>
+        {
+            context.ReportNotApplicable(VdmDecisionMetadata.FallbackReasonOptionsMismatch);
+            return null;
+        });
+        var second = new IdentifiedHead("cosine", context =>
+        {
+            context.ReportNotApplicable(VdmDecisionMetadata.FallbackReasonMissingQuestion);
+            return null;
+        });
+        using var client = new VdmDecisionClient(store, new VdmCompositeChoiceHead(first, second));
+
+        var response = await client.GetDecisionAsync(ChoiceRequest());
+        var answer = (UnansweredDecisionAnswer)response.Answers[0];
+
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.HeadId, Is.Null);
+        Assert.That(metadata.FallbackReason, Is.EqualTo(VdmDecisionMetadata.FallbackReasonMissingQuestion));
+        Assert.That(metadata.FallbackReasons, Is.EqualTo(new[]
+        {
+            VdmDecisionMetadata.FallbackReasonOptionsMismatch,
+            VdmDecisionMetadata.FallbackReasonMissingQuestion
+        }));
+        Assert.That(metadata.AbstentionReason, Is.EqualTo(VdmDecisionMetadata.AbstentionReasonMissingEvidence));
+        Assert.That(metadata.Source, Is.EqualTo("nearest_outcome"));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_CallerHeadId_OverridesCompositeWinner()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateSeededStoreAsync(embedder);
+        var winner = new IdentifiedHead("cosine", _ => Success("billing"));
+        using var client = new VdmDecisionClient(store, new VdmCompositeChoiceHead(winner)) { HeadId = "router" };
+
+        var response = await client.GetDecisionAsync(ChoiceRequest());
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.HeadId, Is.EqualTo("router"));
     }
 
     [Test]
@@ -276,6 +351,9 @@ public class VdmCompositeChoiceHeadTests
         Assert.That(metadata!.Source, Is.EqualTo("nearest_outcome"));
         Assert.That(metadata.Confidence, Is.EqualTo(0d));
         Assert.That(metadata.AbstentionReason, Is.EqualTo(VdmDecisionMetadata.AbstentionReasonMissingEvidence));
+        Assert.That(metadata.HeadId, Is.EqualTo("nearest"));
+        Assert.That(metadata.FallbackReason, Is.EqualTo(VdmDecisionMetadata.FallbackReasonNotApplicable));
+        Assert.That(metadata.FallbackReasons, Is.Empty);
     }
 
     [Test]
@@ -456,6 +534,14 @@ public class VdmCompositeChoiceHeadTests
         await store.UpsertAsync(new OutcomeRecord { Key = "b1", Option = "billing", Outcome = 1.0, EvidenceId = "b1", Text = "billing refund duplicate charge", Profile = store.Profile.Tag, Vector = embedder.Embed("billing refund duplicate charge") });
         await store.UpsertAsync(new OutcomeRecord { Key = "a1", Option = "account", Outcome = 0.8, EvidenceId = "a1", Text = "account login password reset", Profile = store.Profile.Tag, Vector = embedder.Embed("account login password reset") });
         return store;
+    }
+
+    sealed class IdentifiedHead(string headId, Func<VdmChoiceContext, VdmChoiceDecision?> decide) : IVdmIdentifiedChoiceHead
+    {
+        public string HeadId => headId;
+
+        public ValueTask<VdmChoiceDecision?> DecideAsync(VdmChoiceContext context, CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(decide(context));
     }
 
     sealed class CountingHead(Func<VdmChoiceContext, VdmChoiceDecision?> decide) : IVdmChoiceHead

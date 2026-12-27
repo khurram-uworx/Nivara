@@ -51,6 +51,7 @@ public sealed class VdmCompositeChoiceHead : IVdmChoiceHead
         foreach (var step in steps)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            context.BeginApplicabilityObservation();
             var decision = await step.Head.DecideAsync(context, cancellationToken).ConfigureAwait(false);
             if (decision is null)
                 continue;
@@ -59,6 +60,8 @@ public sealed class VdmCompositeChoiceHead : IVdmChoiceHead
             if (abstained && step.FallThroughOnAbstention)
                 continue;
 
+            if (step.Head is IVdmIdentifiedChoiceHead identified && !string.IsNullOrWhiteSpace(identified.HeadId))
+                context.ProducingHeadId = identified.HeadId;
             return decision;
         }
 

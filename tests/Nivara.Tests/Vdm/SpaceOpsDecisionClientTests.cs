@@ -536,6 +536,11 @@ public class SpaceOpsDecisionClientTests
         var answer = response.Answers[0];
 
         Assert.That(answer, Is.InstanceOf<ChoiceDecisionAnswer>());
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.Source, Is.EqualTo("nearest_outcome"));
+        Assert.That(metadata.HeadId, Is.EqualTo("spaceops"));
+        Assert.That(metadata.FallbackReason, Is.EqualTo(VdmDecisionMetadata.FallbackReasonMissingReference));
+        Assert.That(metadata.AbstentionReason, Is.Null);
     }
 
     static async Task<OutcomeStore> CreateStoreAsync(HashEmbeddingGenerator embedder)

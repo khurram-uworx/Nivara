@@ -8,7 +8,7 @@ namespace Nivara.AI;
 /// Use the same store the client was constructed with. Neighbor count, support, and goal come from
 /// <see cref="VdmChoiceContext"/>, including per-call <see cref="VdmDecisionOptions"/>.
 /// </summary>
-public sealed class VdmNearestOutcomeChoiceHead : IVdmChoiceHead
+public sealed class VdmNearestOutcomeChoiceHead : IVdmIdentifiedChoiceHead
 {
     readonly OutcomeStore store;
 
@@ -20,6 +20,9 @@ public sealed class VdmNearestOutcomeChoiceHead : IVdmChoiceHead
     {
         this.store = store ?? throw new ArgumentNullException(nameof(store));
     }
+
+    /// <summary>Gets the stable head id reported on decision metadata.</summary>
+    public string HeadId => "nearest";
 
     /// <inheritdoc />
     public async ValueTask<VdmChoiceDecision?> DecideAsync(VdmChoiceContext context, CancellationToken cancellationToken = default)
