@@ -25,6 +25,12 @@ public sealed record CandidateRankingResult(
 /// <c>none</c>/abstention option. Callers own option-set, scorer, and temperature consistency and
 /// decide whether to exclude abstaining rows before ranking.
 /// </summary>
+/// <remarks>
+/// The 1 to 512 candidate cap is intentional. <see cref="CandidateRankingResult"/> materializes the
+/// full order, and the batch decision producer is capped below that. There is no streaming or paged
+/// ranking overload and no head or probability-map scorer. <see cref="VdmChoiceDecision.Probabilities"/>
+/// is a softmax over one row's options, not a candidate-id to score map; do not pass it here.
+/// </remarks>
 public static class VdmRanking
 {
     const int MaxCandidates = 512;
@@ -38,6 +44,9 @@ public static class VdmRanking
     /// <param name="candidateIds">Distinct, non-empty candidate identifiers (1 to 512).</param>
     /// <param name="scores">One finite, non-negative per-row score per candidate (for example, the selected option probability for that row).</param>
     /// <returns>The deterministic ranking. <see cref="RankedCandidate.RankWeight"/> is a convenience normalization only (uniform when all scores are zero) and is not a posterior.</returns>
+    /// <remarks>
+    /// The 512-candidate cap is intentional. There is no streaming or paged overload. List overloads delegate here, so they cannot accept a larger set or a choice-head probability map.
+    /// </remarks>
     public static CandidateRankingResult RankCandidates(IReadOnlyList<string> candidateIds, ReadOnlySpan<double> scores)
     {
         ArgumentNullException.ThrowIfNull(candidateIds);
@@ -93,5 +102,57 @@ public static class VdmRanking
         }
 
         return new CandidateRankingResult(ranked, DefaultSemantics);
+    }
+
+    /// <summary>
+    /// Ranks candidate rows by descending per-row score, breaking ties by ordinal candidate id.
+    /// </summary>
+    /// <param name="candidateIds">Distinct, non-empty candidate identifiers (1 to 512).</param>
+    /// <param name="scores">One finite, non-negative per-row score per candidate.</param>
+    /// <returns>The same ranking as <see cref="RankCandidates(IReadOnlyList{string}, ReadOnlySpan{double})"/>. <see cref="RankedCandidate.RankWeight"/> is a convenience normalization only and is not a posterior.</returns>
+    /// <remarks>
+    /// Copies at most 512 scores and delegates to the span overload, so order, raw score, rank weight, and semantics match it. There is no streaming path and this does not accept a choice-head probability map.
+    /// </remarks>
+    public static CandidateRankingResult RankCandidates(IReadOnlyList<string> candidateIds, IReadOnlyList<double> scores)
+    {
+        ArgumentNullException.ThrowIfNull(candidateIds);
+        ArgumentNullException.ThrowIfNull(scores);
+        int count = candidateIds.Count;
+        if (count < 1 || count > MaxCandidates)
+            return RankCandidates(candidateIds, ReadOnlySpan<double>.Empty);
+
+        if (scores.Count != count)
+            throw new ArgumentException($"Score count {scores.Count} does not match candidate count {count}.", nameof(scores));
+
+        Span<double> buffer = stackalloc double[count];
+        for (int i = 0; i < count; i++)
+            buffer[i] = scores[i];
+        return RankCandidates(candidateIds, buffer);
+    }
+
+    /// <summary>
+    /// Ranks candidate rows by descending per-row score, breaking ties by ordinal candidate id.
+    /// </summary>
+    /// <param name="candidateIds">Distinct, non-empty candidate identifiers (1 to 512).</param>
+    /// <param name="scores">One finite, non-negative per-row score per candidate. Each value is promoted to <see cref="double"/> exactly.</param>
+    /// <returns>The same ranking as <see cref="RankCandidates(IReadOnlyList{string}, ReadOnlySpan{double})"/> called with the promoted scores. <see cref="RankedCandidate.RankWeight"/> is a convenience normalization only and is not a posterior.</returns>
+    /// <remarks>
+    /// Copies at most 512 promoted scores and delegates to the span overload. There is no streaming path and this does not accept a choice-head probability map.
+    /// </remarks>
+    public static CandidateRankingResult RankCandidates(IReadOnlyList<string> candidateIds, IReadOnlyList<float> scores)
+    {
+        ArgumentNullException.ThrowIfNull(candidateIds);
+        ArgumentNullException.ThrowIfNull(scores);
+        int count = candidateIds.Count;
+        if (count < 1 || count > MaxCandidates)
+            return RankCandidates(candidateIds, ReadOnlySpan<double>.Empty);
+
+        if (scores.Count != count)
+            throw new ArgumentException($"Score count {scores.Count} does not match candidate count {count}.", nameof(scores));
+
+        Span<double> buffer = stackalloc double[count];
+        for (int i = 0; i < count; i++)
+            buffer[i] = scores[i];
+        return RankCandidates(candidateIds, buffer);
     }
 }

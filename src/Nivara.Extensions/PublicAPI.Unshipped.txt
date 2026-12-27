@@ -195,3 +195,5 @@ Nivara.AI.VdmDecisionOptions.UnsupportedValue.set -> void
 const Nivara.AI.VdmDecisionOptions.EpsilonKey = "nivara.vdm.epsilon" -> string!
 const Nivara.AI.VdmDecisionOptions.RandomSeedKey = "nivara.vdm.randomSeed" -> string!
 const Nivara.AI.VdmDecisionOptions.UnsupportedValueKey = "nivara.vdm.unsupportedValue" -> string!
+static Nivara.AI.VdmRanking.RankCandidates(System.Collections.Generic.IReadOnlyList<string!>! candidateIds, System.Collections.Generic.IReadOnlyList<double>! scores) -> Nivara.AI.CandidateRankingResult!
+static Nivara.AI.VdmRanking.RankCandidates(System.Collections.Generic.IReadOnlyList<string!>! candidateIds, System.Collections.Generic.IReadOnlyList<float>! scores) -> Nivara.AI.CandidateRankingResult!
