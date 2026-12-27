@@ -25,8 +25,41 @@ public sealed record VdmActionMetadata(
     string Goal,
     IReadOnlyDictionary<string, IReadOnlyList<string>> EvidenceIdsByOption)
 {
+    int? k;
+    int? minSupport;
+    string? distanceMetric;
+    string? readAfterWrite;
+
     /// <summary>Additional-properties key used to store action metadata on a MEAI decision answer.</summary>
     public const string AdditionalPropertiesKey = "nivara.vdm.action";
+
+    /// <summary>Gets the neighbor count used for the decision, or <c>null</c> when it was not captured.</summary>
+    public int? K
+    {
+        get => k;
+        init => k = OutcomeDecisionAudit.RequireK(value);
+    }
+
+    /// <summary>Gets the support threshold used for the decision, or <c>null</c> when it was not captured.</summary>
+    public int? MinSupport
+    {
+        get => minSupport;
+        init => minSupport = OutcomeDecisionAudit.RequireMinSupport(value);
+    }
+
+    /// <summary>Gets the distance metric name, or <c>null</c> when it was not captured.</summary>
+    public string? DistanceMetric
+    {
+        get => distanceMetric;
+        init => distanceMetric = OutcomeDecisionAudit.RequireText(value, nameof(DistanceMetric));
+    }
+
+    /// <summary>Gets the read-after-write contract, or <c>null</c> when it was not captured.</summary>
+    public string? ReadAfterWrite
+    {
+        get => readAfterWrite;
+        init => readAfterWrite = OutcomeDecisionAudit.RequireText(value, nameof(ReadAfterWrite));
+    }
 
     /// <summary>Tries to read action metadata from a decision answer's additional properties.</summary>
     public static bool TryGet(DecisionAnswer answer, out VdmActionMetadata? metadata)
@@ -46,7 +79,9 @@ public sealed record VdmActionMetadata(
 
     /// <summary>
     /// Creates an outcome-decision log from this metadata.
-    /// The propensity is for external/offline evaluators; this method does not estimate off-policy value.
+    /// Copies captured search knobs. <see cref="OutcomeDecisionLog.Metadata"/> stays <c>null</c>;
+    /// the caller supplies that map on the log. The propensity is for external/offline evaluators;
+    /// this method does not estimate off-policy value.
     /// </summary>
     /// <param name="stateId">Caller-supplied non-empty identifier for the state or query.</param>
     public OutcomeDecisionLog ToLog(string stateId)
@@ -59,7 +94,14 @@ public sealed record VdmActionMetadata(
             ActionProbability,
             Exploratory,
             Goal,
-            EvidenceIdsByOption);
+            EvidenceIdsByOption)
+        {
+            K = K,
+            MinSupport = MinSupport,
+            DistanceMetric = DistanceMetric,
+            ReadAfterWrite = ReadAfterWrite,
+            UnsupportedValue = UnsupportedValue,
+        };
     }
 
     internal static VdmActionMetadata FromDecision(NearestOutcomeDecision decision)
@@ -81,7 +123,13 @@ public sealed record VdmActionMetadata(
             decision.Exploratory,
             decision.UnsupportedValue,
             decision.Goal,
-            evidenceIdsByOption);
+            evidenceIdsByOption)
+        {
+            K = decision.K,
+            MinSupport = decision.MinSupport,
+            DistanceMetric = decision.DistanceMetric,
+            ReadAfterWrite = decision.ReadAfterWrite,
+        };
     }
 
     internal void AttachTo(DecisionAnswer answer)

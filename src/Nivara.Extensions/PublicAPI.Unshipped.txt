@@ -164,9 +164,30 @@ Nivara.AI.VdmActionMetadata.EvidenceIdsByOption.get -> System.Collections.Generi
 Nivara.AI.VdmActionMetadata.EvidenceIdsByOption.init -> void
 Nivara.AI.VdmActionMetadata.Exploratory.get -> bool
 Nivara.AI.VdmActionMetadata.Exploratory.init -> void
+Nivara.AI.VdmActionMetadata.DistanceMetric.get -> string?
+Nivara.AI.VdmActionMetadata.DistanceMetric.init -> void
 Nivara.AI.VdmActionMetadata.Goal.get -> string!
 Nivara.AI.VdmActionMetadata.Goal.init -> void
+Nivara.AI.VdmActionMetadata.K.get -> int?
+Nivara.AI.VdmActionMetadata.K.init -> void
+Nivara.AI.VdmActionMetadata.MinSupport.get -> int?
+Nivara.AI.VdmActionMetadata.MinSupport.init -> void
+Nivara.AI.VdmActionMetadata.ReadAfterWrite.get -> string?
+Nivara.AI.VdmActionMetadata.ReadAfterWrite.init -> void
 Nivara.AI.VdmActionMetadata.ToLog(string! stateId) -> Nivara.AI.OutcomeDecisionLog!
+Nivara.AI.OutcomeDecisionLog.DistanceMetric.get -> string?
+Nivara.AI.OutcomeDecisionLog.DistanceMetric.init -> void
+Nivara.AI.OutcomeDecisionLog.K.get -> int?
+Nivara.AI.OutcomeDecisionLog.K.init -> void
+Nivara.AI.OutcomeDecisionLog.Metadata.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Nivara.AI.OutcomeDecisionLog.Metadata.init -> void
+Nivara.AI.OutcomeDecisionLog.MinSupport.get -> int?
+Nivara.AI.OutcomeDecisionLog.MinSupport.init -> void
+Nivara.AI.OutcomeDecisionLog.ReadAfterWrite.get -> string?
+Nivara.AI.OutcomeDecisionLog.ReadAfterWrite.init -> void
+Nivara.AI.OutcomeDecisionLog.UnsupportedValue.get -> double?
+Nivara.AI.OutcomeDecisionLog.UnsupportedValue.init -> void
+static Nivara.AI.OutcomeDecisionLog.FromDecision(string! stateId, Nivara.AI.NearestOutcomeDecision! decision, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? metadata) -> Nivara.AI.OutcomeDecisionLog!
 Nivara.AI.VdmActionMetadata.UnsupportedValue.get -> double?
 Nivara.AI.VdmActionMetadata.UnsupportedValue.init -> void
 Nivara.AI.VdmActionMetadata.VdmActionMetadata(string! Answer, string? Action, double? ActionProbability, bool Exploratory, double? UnsupportedValue, string! Goal, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>! EvidenceIdsByOption) -> void
