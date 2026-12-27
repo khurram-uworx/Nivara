@@ -2,7 +2,7 @@
 
 Captured 2026-12-27 from Microsoft Learn and the VDM call sites in this workspace. This is a research note, not a runtime change.
 
-> Status: research. A later change should add a small request-scoped helper in `Nivara.Extensions` and show how to use it. Wiring that helper into `VdmDecisionClient` is a separate follow-up ([#1926](https://github.com/khurram-uworx/Nivara/issues/1926)). Do not treat this note as permission to put a process-wide cache inside `OutcomeStore`.
+> Status: research. The helper and its usage showcase are [#2103](https://github.com/khurram-uworx/Nivara/issues/2103). Wiring that helper into `VdmDecisionClient` is a separate follow-up ([#1926](https://github.com/khurram-uworx/Nivara/issues/1926)). Do not treat this note as permission to put a process-wide cache inside `OutcomeStore`.
 
 ## For the implementing agent
 
