@@ -4,6 +4,10 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 ## [Unreleased]
 
+### Changed
+
+- **Incident fair fight**: request analyses read only the columns they use. Grouped and regional aggregation copy spans instead of boxing each cell. Rank partitions sort with the pre-captured key comparer. `ExecutionDiagnostics.PhaseLine` records scan and operation times. The Polars script uses the same warmup-plus-median convention. The four heavy analyses are still over 1000 ms.
+
 ### Breaking
 
 - **Sample CLI**: `--blas` is no longer a flag. OpenBLAS is `--openblas`. The OpenBLAS pool is `--openblas-threads`. `--threads` remains the Nivara row-block count and is valid only with `--openblas`. `NivaraInference` and `NivaraIncident` reject an unrecognized token that starts with `-` (`Unknown option '...'`). It is not dropped and not read as a mode. No alias.
