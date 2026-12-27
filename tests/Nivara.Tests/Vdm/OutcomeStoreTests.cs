@@ -1,4 +1,5 @@
 using CommunityToolkit.VectorData.InMemory;
+using Microsoft.Extensions.AI;
 using Nivara.AI;
 using Nivara.Samples.Vdm;
 using NUnit.Framework;
@@ -393,6 +394,148 @@ public class OutcomeStoreTests
     }
 
     [Test]
+    public async Task DecideNearestOutcomeBatchAsync_RejectsNullEntriesAndInvalidBounds()
+    {
+        var store = await CreateStoreAsync(dimensions: 2, representation: "features");
+        var query = new ReadOnlyMemory<float>(new float[] { 1, 0 });
+
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync([query], new string[] { null! }, k: 1, minSupport: 1), Throws.ArgumentException);
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync(new string[] { null! }, ["a"], k: 1, minSupport: 1), Throws.ArgumentNullException);
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync([query], ["a"], k: 1, minSupport: 1, goal: "sideways"), Throws.ArgumentException);
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync(["alpha"], ["a"], k: 1, minSupport: 1, goal: "sideways"), Throws.ArgumentException);
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync([query], ["a"], k: -1, minSupport: 1), Throws.TypeOf<ArgumentOutOfRangeException>());
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync(["alpha"], ["a"], k: -1, minSupport: 1), Throws.TypeOf<ArgumentOutOfRangeException>());
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync([query], ["a"], k: 1, minSupport: 0), Throws.TypeOf<ArgumentOutOfRangeException>());
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync([query], ["a"], k: 1, minSupport: 2), Throws.TypeOf<ArgumentOutOfRangeException>());
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync(["alpha"], new string[] { null! }, k: 1, minSupport: 1), Throws.ArgumentException);
+    }
+
+    [Test]
+    public async Task DecideNearestOutcomeBatchAsync_SeededRandom_RepeatsAndAdvancesAcrossItems()
+    {
+        const int seed = 17;
+        // Epsilon 1 makes each action the explored index. A unique greedy option with epsilon in (0, 1)
+        // can exploit every draw and record the same action even while the stream advances.
+        var store = await CreateStoreAsync(dimensions: 2, representation: "features");
+        var query = new ReadOnlyMemory<float>(new float[] { 1, 0 });
+        await store.UpsertAsync(new OutcomeRecord { Key = "a1", Option = "a", Outcome = 1.0, EvidenceId = "a1", Text = "x", Vector = new float[] { 1, 0 } });
+        await store.UpsertAsync(new OutcomeRecord { Key = "b1", Option = "b", Outcome = 0.4, EvidenceId = "b1", Text = "x", Vector = new float[] { 1, 0 } });
+        await store.UpsertAsync(new OutcomeRecord { Key = "c1", Option = "c", Outcome = 0.1, EvidenceId = "c1", Text = "x", Vector = new float[] { 1, 0 } });
+
+        var first = await store.DecideNearestOutcomeBatchAsync([query, query, query], ["a", "b", "c"], k: 1, minSupport: 1, goal: "maximize",
+            decisionOptions: Policy(new Random(seed)));
+        var second = await store.DecideNearestOutcomeBatchAsync([query, query, query], ["a", "b", "c"], k: 1, minSupport: 1, goal: "maximize",
+            decisionOptions: Policy(new Random(seed)));
+
+        Assert.That(second.Select(d => d.Action), Is.EqualTo(first.Select(d => d.Action)));
+        Assert.That(second.Select(d => d.ActionProbability), Is.EqualTo(first.Select(d => d.ActionProbability)));
+
+        var shared = new Random(seed);
+        var sequential = new List<NearestOutcomeDecision>();
+        for (int i = 0; i < 3; i++)
+        {
+            sequential.Add(await store.DecideNearestOutcomeAsync(query, ["a", "b", "c"], 1, 1, "maximize", Policy(shared)));
+        }
+
+        Assert.That(first.Select(d => d.Action), Is.EqualTo(sequential.Select(d => d.Action)));
+        Assert.That(first.Select(d => d.ActionProbability), Is.EqualTo(sequential.Select(d => d.ActionProbability)));
+
+        var restarted = await store.DecideNearestOutcomeAsync(query, ["a", "b", "c"], 1, 1, "maximize", Policy(new Random(seed)));
+        Assert.That(sequential[0].Action, Is.EqualTo(restarted.Action));
+        Assert.That(sequential[0].ActionProbability, Is.EqualTo(restarted.ActionProbability));
+        Assert.That(sequential.Skip(1).Any(d => d.Action != restarted.Action || d.ActionProbability != restarted.ActionProbability), Is.True);
+
+        static NearestOutcomeDecisionOptions Policy(Random random) => new()
+        {
+            Epsilon = 1d,
+            Random = random,
+        };
+    }
+
+    [Test]
+    public async Task DecideNearestOutcomeBatchAsync_PreCanceledToken_ThrowsBeforeWork()
+    {
+        var store = await CreateStoreAsync(dimensions: 2, representation: "features");
+        var query = new ReadOnlyMemory<float>(new float[] { 1, 0 });
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync([query], ["a"], k: 1, minSupport: 1, ct: canceled.Token),
+            Throws.InstanceOf<OperationCanceledException>());
+
+        var embedder = new CountingEmbedder(dimensions: 2);
+        var textStore = await CreateStoreAsync(embedder, dimensions: 2, representation: "text");
+        Assert.That(async () => await textStore.DecideNearestOutcomeBatchAsync(["alpha"], ["a"], k: 1, minSupport: 1, ct: canceled.Token),
+            Throws.InstanceOf<OperationCanceledException>());
+        Assert.That(embedder.GenerateCalls, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task DecideNearestOutcomeBatchAsync_CancellationBetweenItems_StopsBeforeNextItem()
+    {
+        var store = await CreateStoreAsync(dimensions: 2, representation: "features");
+        var query = new ReadOnlyMemory<float>(new float[] { 1, 0 });
+        await store.UpsertAsync(new OutcomeRecord { Key = "a1", Option = "a", Outcome = 1.0, EvidenceId = "a1", Text = "x", Vector = new float[] { 1, 0 } });
+        using var vectorCancel = new CancellationTokenSource();
+        var vectorRandom = new CancelOnNextRandom(vectorCancel);
+
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync([query, query], ["a", "b"], k: 1, minSupport: 1, goal: "maximize",
+            decisionOptions: new NearestOutcomeDecisionOptions { Epsilon = 0.35, Random = vectorRandom }, ct: vectorCancel.Token),
+            Throws.InstanceOf<OperationCanceledException>());
+        Assert.That(vectorRandom.NextCalls, Is.EqualTo(1));
+
+        var embedder = new CountingEmbedder(dimensions: 2);
+        var textStore = await CreateStoreAsync(embedder, dimensions: 2, representation: "text");
+        var alpha = embedder.Embed("alpha");
+        await textStore.UpsertAsync(new OutcomeRecord { Key = "a1", Option = "a", Outcome = 1.0, EvidenceId = "a1", Text = "alpha", Vector = alpha });
+        using var textCancel = new CancellationTokenSource();
+        var textRandom = new CancelOnNextRandom(textCancel);
+
+        Assert.That(async () => await textStore.DecideNearestOutcomeBatchAsync(["alpha", "beta"], ["a", "b"], k: 1, minSupport: 1, goal: "maximize",
+            decisionOptions: new NearestOutcomeDecisionOptions { Epsilon = 0.35, Random = textRandom }, ct: textCancel.Token),
+            Throws.InstanceOf<OperationCanceledException>());
+        Assert.That(embedder.GenerateCalls, Is.EqualTo(1));
+        Assert.That(textRandom.NextCalls, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task DecideNearestOutcomeBatchAsync_CanceledToken_InvalidInputsStillFailValidation()
+    {
+        var store = await CreateStoreAsync(dimensions: 2, representation: "features");
+        var query = new ReadOnlyMemory<float>(new float[] { 1, 0 });
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync((IReadOnlyList<ReadOnlyMemory<float>>)null!, ["a"], k: 1, minSupport: 1, ct: canceled.Token),
+            Throws.ArgumentNullException);
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync((IReadOnlyList<ReadOnlyMemory<float>>)[], ["a"], k: 1, minSupport: 1, ct: canceled.Token),
+            Throws.ArgumentException);
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync([query], new string[] { null! }, k: 1, minSupport: 1, ct: canceled.Token),
+            Throws.ArgumentException);
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync([query], ["a"], k: 1, minSupport: 1, goal: "sideways", ct: canceled.Token),
+            Throws.ArgumentException);
+        Assert.That(async () => await store.DecideNearestOutcomeBatchAsync(new string[] { null! }, ["a"], k: 1, minSupport: 1, ct: canceled.Token),
+            Throws.ArgumentNullException);
+    }
+
+    [Test]
+    public async Task DecideNearestOutcomeAsync_StateText_InvalidInputs_DoesNotEmbed()
+    {
+        var embedder = new CountingEmbedder(dimensions: 2);
+        var store = await CreateStoreAsync(embedder, dimensions: 2, representation: "text");
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+
+        Assert.That(async () => await store.DecideNearestOutcomeAsync("alpha", new string[] { null! }, k: 1, minSupport: 1), Throws.ArgumentException);
+        Assert.That(async () => await store.DecideNearestOutcomeAsync("alpha", ["a"], k: 1, minSupport: 1, goal: "sideways"), Throws.ArgumentException);
+        Assert.That(async () => await store.DecideNearestOutcomeAsync("alpha", ["a"], k: -1, minSupport: 1), Throws.TypeOf<ArgumentOutOfRangeException>());
+        Assert.That(async () => await store.DecideNearestOutcomeAsync("alpha", ["a"], k: 1, minSupport: 2), Throws.TypeOf<ArgumentOutOfRangeException>());
+        Assert.That(async () => await store.DecideNearestOutcomeAsync("alpha", ["a"], k: 1, minSupport: 1, goal: "sideways", ct: canceled.Token),
+            Throws.ArgumentException);
+        Assert.That(embedder.GenerateCalls, Is.EqualTo(0));
+    }
+
+    [Test]
     public async Task OutcomeDecisionLog_FromDecision_CopiesMetadataAndEvidenceIds()
     {
         var store = await CreateStoreAsync(dimensions: 2, representation: "features");
@@ -432,6 +575,49 @@ public class OutcomeStoreTests
         Assert.That(log.EvidenceIdsByOption["a"], Is.EqualTo(new[] { "e1" }));
         Assert.That(() => OutcomeDecisionLog.FromDecision(" ", decision), Throws.ArgumentException);
         Assert.That(() => OutcomeDecisionLog.FromDecision("", decision), Throws.ArgumentException);
+    }
+
+    [Test]
+    public async Task OutcomeDecisionLog_FromDecision_RejectsNullDecisionAndIsolatesEvidence()
+    {
+        var evidenceIds = new List<string> { "e1" };
+        var options = new Dictionary<string, OutcomeOptionSummary>
+        {
+            ["a"] = new("a", 1.0, 1, 0.0, 0.0, evidenceIds, true),
+            ["b"] = new("b", null, 0, null, null, [], false),
+            ["c"] = new("c", null, 0, null, null, null!, false),
+        };
+        var decision = new NearestOutcomeDecision("a", options, "maximize", 1, 1);
+
+        Assert.That(() => OutcomeDecisionLog.FromDecision("state", null!), Throws.ArgumentNullException);
+        Assert.That(() => OutcomeDecisionLog.FromDecision(null!, decision), Throws.ArgumentNullException);
+
+        var log = OutcomeDecisionLog.FromDecision("state", decision);
+        evidenceIds[0] = "changed";
+        evidenceIds.Add("mutated");
+        options.Remove("a");
+        options["d"] = new("d", 0.0, 1, 0.0, 0.0, ["late"], true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(log.EvidenceIdsByOption["a"], Is.EqualTo(new[] { "e1" }));
+            Assert.That(log.EvidenceIdsByOption["a"], Is.Not.SameAs(evidenceIds));
+            Assert.That(log.EvidenceIdsByOption.ContainsKey("d"), Is.False);
+            Assert.That(log.EvidenceIdsByOption.ContainsKey("a"), Is.True);
+            Assert.That(log.EvidenceIdsByOption["b"], Is.Empty);
+            Assert.That(log.EvidenceIdsByOption["c"], Is.Empty);
+            Assert.That(log.EvidenceIdsByOption["c"], Is.Not.Null);
+        });
+
+        var store = await CreateStoreAsync(dimensions: 2, representation: "features");
+        var query = new float[] { 1, 0 };
+        await store.UpsertAsync(new OutcomeRecord { Key = "a1", Option = "a", Outcome = 1.0, EvidenceId = "a1", Text = "x", Vector = new float[] { 1, 0 } });
+        var live = await store.DecideNearestOutcomeAsync(query, ["a", "b"], k: 1, minSupport: 1, goal: "maximize");
+        var liveLog = OutcomeDecisionLog.FromDecision("live", live);
+
+        Assert.That(live.Options["b"].Supported, Is.False);
+        Assert.That(liveLog.EvidenceIdsByOption["a"], Is.EqualTo(new[] { "a1" }));
+        Assert.That(liveLog.EvidenceIdsByOption["b"], Is.Empty);
     }
 
     [Test]
@@ -513,6 +699,15 @@ public class OutcomeStoreTests
         return new OutcomeStore(collection, embedder, profile);
     }
 
+    static async Task<OutcomeStore> CreateStoreAsync(IEmbeddingGenerator<string, Embedding<float>> embedder, int dimensions, string representation)
+    {
+        var profile = new EmbeddingProfile("test", "v1", dimensions, representation);
+        var vectorStore = new InMemoryVectorStore(new() { EmbeddingGenerator = embedder });
+        var collection = vectorStore.GetCollection<string, OutcomeRecord>("outcomes-" + Guid.NewGuid().ToString("N"));
+        await collection.EnsureCollectionExistsAsync();
+        return new OutcomeStore(collection, embedder, profile);
+    }
+
     static double SquaredL2(float[] a, float[] b)
     {
         double sum = 0;
@@ -540,5 +735,48 @@ public class OutcomeStoreTests
 
         public override int Next(int maxValue)
             => ints.Count > 0 ? ints.Dequeue() : throw new InvalidOperationException("No scripted Next value.");
+    }
+
+    sealed class CancelOnNextRandom : Random
+    {
+        readonly CancellationTokenSource source;
+
+        public CancelOnNextRandom(CancellationTokenSource source) => this.source = source;
+
+        public int NextCalls { get; private set; }
+
+        public override double NextDouble() => 0d;
+
+        public override int Next(int maxValue)
+        {
+            NextCalls++;
+            source.Cancel();
+            return 0;
+        }
+    }
+
+    sealed class CountingEmbedder(int dimensions) : IEmbeddingGenerator<string, Embedding<float>>
+    {
+        readonly HashEmbeddingGenerator inner = new(dimensions);
+
+        public EmbeddingGeneratorMetadata Metadata => inner.Metadata;
+
+        public int GenerateCalls { get; private set; }
+
+        public ReadOnlyMemory<float> Embed(string text) => inner.Embed(text);
+
+        public object? GetService(Type serviceType, object? serviceKey = null)
+            => inner.GetService(serviceType, serviceKey);
+
+        public async Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(
+            IEnumerable<string> values,
+            EmbeddingGenerationOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            GenerateCalls++;
+            return await inner.GenerateAsync(values, options, cancellationToken);
+        }
+
+        public void Dispose() => inner.Dispose();
     }
 }
