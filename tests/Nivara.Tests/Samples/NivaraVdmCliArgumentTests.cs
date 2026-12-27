@@ -74,7 +74,9 @@ public class NivaraVdmCliArgumentTests
         Assert.That(line, Does.Contain(" action="));
         Assert.That(line, Does.Not.Contain("action=null"));
         Assert.That(line, Does.Match(@"exploratory=(True|False)"));
-        Assert.That(line, Does.Contain("evidence=account:[").And.Contain(";billing:[").And.Contain(";shipping:["));
+        Assert.That(line, Does.Match(@"evidence=account:\[[^\[\]]+\]"));
+        Assert.That(line, Does.Match(@";billing:\[[^\[\]]+\]"));
+        Assert.That(line, Does.Match(@";shipping:\[[^\[\]]+\]"));
 
         string propensity = line.Split(" propensity=")[1].Split(' ')[0];
         Assert.That(double.TryParse(propensity, NumberStyles.Float, CultureInfo.InvariantCulture, out double value), Is.True, line);
