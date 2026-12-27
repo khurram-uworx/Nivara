@@ -132,3 +132,47 @@ Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.IsHeuristic.get -> bool
 Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.Score(System.ReadOnlyMemory<float> state, System.ReadOnlyMemory<float> question, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! optionEmbeddings, System.Collections.Generic.IReadOnlyList<string!>! optionLabels, double? calibrationTemperature = null, double? abstentionThreshold = null) -> Nivara.AI.VdmChoiceDecision!
 Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.Score(System.ReadOnlySpan<float> state, System.ReadOnlySpan<float> question, System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>! optionEmbeddings, System.Collections.Generic.IReadOnlyList<string!>! optionLabels, double? calibrationTemperature = null, double? abstentionThreshold = null) -> Nivara.AI.VdmChoiceDecision!
 Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.SilkVdmCosineAbstentionChoiceHead(Nivara.Silk.SilkRuntime! runtime, int dimensions, double baselineTemperature = 0.067, double baselineNoneLogit = 0.075, double choiceTemperature = 1.05) -> void
+Nivara.AI.VdmActionMetadata
+Nivara.AI.VdmActionMetadata.<Clone>$() -> Nivara.AI.VdmActionMetadata!
+Nivara.AI.VdmActionMetadata.Action.get -> string?
+Nivara.AI.VdmActionMetadata.Action.init -> void
+Nivara.AI.VdmActionMetadata.ActionProbability.get -> double?
+Nivara.AI.VdmActionMetadata.ActionProbability.init -> void
+Nivara.AI.VdmActionMetadata.Answer.get -> string!
+Nivara.AI.VdmActionMetadata.Answer.init -> void
+Nivara.AI.VdmActionMetadata.Deconstruct(out string! Answer, out string? Action, out double? ActionProbability, out bool Exploratory, out double? UnsupportedValue, out string! Goal, out System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>! EvidenceIdsByOption) -> void
+Nivara.AI.VdmActionMetadata.Equals(Nivara.AI.VdmActionMetadata? other) -> bool
+Nivara.AI.VdmActionMetadata.EvidenceIdsByOption.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>!
+Nivara.AI.VdmActionMetadata.EvidenceIdsByOption.init -> void
+Nivara.AI.VdmActionMetadata.Exploratory.get -> bool
+Nivara.AI.VdmActionMetadata.Exploratory.init -> void
+Nivara.AI.VdmActionMetadata.Goal.get -> string!
+Nivara.AI.VdmActionMetadata.Goal.init -> void
+Nivara.AI.VdmActionMetadata.ToLog(string! stateId) -> Nivara.AI.OutcomeDecisionLog!
+Nivara.AI.VdmActionMetadata.UnsupportedValue.get -> double?
+Nivara.AI.VdmActionMetadata.UnsupportedValue.init -> void
+Nivara.AI.VdmActionMetadata.VdmActionMetadata(string! Answer, string? Action, double? ActionProbability, bool Exploratory, double? UnsupportedValue, string! Goal, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>! EvidenceIdsByOption) -> void
+const Nivara.AI.VdmActionMetadata.AdditionalPropertiesKey = "nivara.vdm.action" -> string!
+override Nivara.AI.VdmActionMetadata.Equals(object? obj) -> bool
+override Nivara.AI.VdmActionMetadata.GetHashCode() -> int
+override Nivara.AI.VdmActionMetadata.ToString() -> string!
+static Nivara.AI.VdmActionMetadata.TryGet(Microsoft.Extensions.AI.DecisionAnswer! answer, out Nivara.AI.VdmActionMetadata? metadata) -> bool
+static Nivara.AI.VdmActionMetadata.operator !=(Nivara.AI.VdmActionMetadata? left, Nivara.AI.VdmActionMetadata? right) -> bool
+static Nivara.AI.VdmActionMetadata.operator ==(Nivara.AI.VdmActionMetadata? left, Nivara.AI.VdmActionMetadata? right) -> bool
+Nivara.AI.VdmDecisionOptions.Epsilon.get -> double?
+Nivara.AI.VdmDecisionOptions.Epsilon.set -> void
+Nivara.AI.VdmDecisionOptions.ExactMatch.get -> bool?
+Nivara.AI.VdmDecisionOptions.ExactMatch.set -> void
+Nivara.AI.VdmDecisionOptions.Filters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>?
+Nivara.AI.VdmDecisionOptions.Filters.set -> void
+Nivara.AI.VdmDecisionOptions.IncludeDecisionTrace.get -> bool
+Nivara.AI.VdmDecisionOptions.IncludeDecisionTrace.set -> void
+Nivara.AI.VdmDecisionOptions.Random.get -> System.Random?
+Nivara.AI.VdmDecisionOptions.Random.set -> void
+Nivara.AI.VdmDecisionOptions.RandomSeed.get -> int?
+Nivara.AI.VdmDecisionOptions.RandomSeed.set -> void
+Nivara.AI.VdmDecisionOptions.UnsupportedValue.get -> double?
+Nivara.AI.VdmDecisionOptions.UnsupportedValue.set -> void
+const Nivara.AI.VdmDecisionOptions.EpsilonKey = "nivara.vdm.epsilon" -> string!
+const Nivara.AI.VdmDecisionOptions.RandomSeedKey = "nivara.vdm.randomSeed" -> string!
+const Nivara.AI.VdmDecisionOptions.UnsupportedValueKey = "nivara.vdm.unsupportedValue" -> string!
