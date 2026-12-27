@@ -154,6 +154,7 @@ Opt in on `VdmDecisionOptions`, or with the scalar additional-properties keys be
 - `UnsupportedValue` (`nivara.vdm.unsupportedValue`, `double`) is the prior used for action selection. It does not change the evidence answer.
 - `Filters` and `ExactMatch` are typed only. Filters follow the store limits: at most 32, non-empty keys, finite numbers. An empty filter dictionary is unset.
 - `IncludeDecisionTrace` attaches action metadata even when no policy field is set. `Action` stays null unless epsilon was set.
+- `Clone` copies the VDM knobs. It shares the `Random` instance and copies the filter dictionary. A base `DecisionOptions.Clone` would drop those knobs.
 
 When the caller opts in and that question ran nearest-outcome, the answer also carries `VdmActionMetadata` at `nivara.vdm.action`. `Answer` is the evidence answer. `Action`, `ActionProbability`, and `Exploratory` describe the sample. `ToLog(stateId)` builds an `OutcomeDecisionLog`; the caller supplies the state id. A `Random` object stored in additional properties does not count as a seed.
 
