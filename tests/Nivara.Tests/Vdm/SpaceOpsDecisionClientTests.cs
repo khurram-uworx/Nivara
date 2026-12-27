@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
 using Nivara.AI;
 using Nivara.Samples.Vdm;
 using NUnit.Framework;
@@ -182,6 +183,69 @@ public class SpaceOpsDecisionClientTests
         };
 
         await Assert.ThrowsAsync<NotSupportedException>(async () => await client.GetDecisionAsync(request));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_ImageOnlyContents_UsesContentEmbedder()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var billing = embedder.Embed("invoice payment refund charge billed");
+        var references = new[]
+        {
+            new SpaceOpsLabeledReference("billing", billing),
+            new SpaceOpsLabeledReference("account", embedder.Embed("sign in password reset account"))
+        };
+        var image = new FixedSpaceOpsContentEmbedder(billing);
+        var services = new SpaceOpsEmbeddingServices();
+        services.Add(typeof(IEmbeddingGenerator<DataContent, Embedding<float>>), "image", image);
+        var text = new CountingTextEmbedder();
+        using var client = new SpaceOpsDecisionClient(text, references) { Services = services };
+
+        var response = await client.GetDecisionAsync(new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("billing", "payments"),
+                new DecisionCandidate("account", "login")
+            ], "which desk")
+        ])
+        {
+            Contents = [new DataContent(new byte[] { 1, 2, 3 }, "image/png")]
+        });
+
+        var answer = (ChoiceDecisionAnswer)response.Answers[0];
+        Assert.That(answer.SelectedCandidateId, Is.EqualTo("billing"));
+        Assert.That(image.Calls, Is.EqualTo(1));
+        Assert.That(text.Calls, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_ImageOptionDescription_ThrowsWithoutScoring()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var text = new CountingTextEmbedder();
+        var image = new FixedSpaceOpsContentEmbedder(embedder.Embed("billing"));
+        var services = new SpaceOpsEmbeddingServices();
+        services.Add(typeof(IEmbeddingGenerator<DataContent, Embedding<float>>), "image", image);
+        using var client = new SpaceOpsDecisionClient(text, [new SpaceOpsLabeledReference("billing", embedder.Embed("billing"))])
+        {
+            Services = services
+        };
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("billing", [new DataContent(new byte[] { 1 }, "image/png")]),
+                new DecisionCandidate("account", "login")
+            ], "which")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("billing")
+        };
+
+        Assert.That(async () => await client.GetDecisionAsync(request), Throws.InstanceOf<NotSupportedException>()
+            .With.Message.Contains("SpaceOpsDecisionClient").And.Message.Contains("not represented"));
+        Assert.That(text.Calls, Is.EqualTo(0));
+        Assert.That(image.Calls, Is.EqualTo(0));
     }
 
     [Test]
@@ -574,6 +638,65 @@ public class SpaceOpsDecisionClientTests
 
         public object? GetService(Type serviceType, object? serviceKey = null) => null;
         public void Dispose() { }
+    }
+
+    sealed class CountingTextEmbedder : IEmbeddingGenerator<string, Embedding<float>>
+    {
+        public int Calls { get; private set; }
+
+        public EmbeddingGeneratorMetadata Metadata { get; } = new("counting");
+
+        public Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(
+            IEnumerable<string> values,
+            EmbeddingGenerationOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            Calls += values.Count();
+            throw new InvalidOperationException("The text embedder should not run for an image-only request.");
+        }
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose() { }
+    }
+
+    sealed class FixedSpaceOpsContentEmbedder(ReadOnlyMemory<float> vector) : IEmbeddingGenerator<DataContent, Embedding<float>>
+    {
+        public int Calls { get; private set; }
+
+        public EmbeddingGeneratorMetadata Metadata { get; } = new("content", defaultModelDimensions: vector.Length);
+
+        public Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(
+            IEnumerable<DataContent> values,
+            EmbeddingGenerationOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            var list = values.ToList();
+            Calls += list.Count;
+            var embeddings = new GeneratedEmbeddings<Embedding<float>>();
+            for (int i = 0; i < list.Count; i++)
+                embeddings.Add(new Embedding<float>(vector));
+            return Task.FromResult(embeddings);
+        }
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose() { }
+    }
+
+    sealed class SpaceOpsEmbeddingServices : IKeyedServiceProvider
+    {
+        readonly Dictionary<(Type Type, object? Key), object> services = [];
+
+        public void Add(Type serviceType, object? key, object service) => services[(serviceType, key)] = service;
+
+        public object? GetService(Type serviceType) => GetKeyedService(serviceType, null);
+
+        public object? GetKeyedService(Type serviceType, object? serviceKey)
+            => services.TryGetValue((serviceType, serviceKey), out var service) ? service : null;
+
+        public object GetRequiredKeyedService(Type serviceType, object? serviceKey)
+            => GetKeyedService(serviceType, serviceKey) ?? throw new InvalidOperationException();
     }
 }
 

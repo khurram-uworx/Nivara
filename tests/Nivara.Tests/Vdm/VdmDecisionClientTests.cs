@@ -459,6 +459,72 @@ public class VdmDecisionClientTests
         Assert.That(image.Calls, Is.EqualTo(0));
     }
 
+    [Test]
+    public void GetDecisionAsync_LinearHead_ImageOption_ThrowsBeforeHead()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = CreateCountingStoreAsync(embedder).GetAwaiter().GetResult();
+        var image = new FixedContentEmbedder(Vector(384, 1f));
+        var services = new EmbeddingServices();
+        services.Add(typeof(IEmbeddingGenerator<DataContent, Embedding<float>>), "image", image);
+        var ignored = new IgnoringHead();
+        using var client = new VdmDecisionClient(store, ignored) { Services = services };
+
+        var request = ImageChoiceRequest();
+
+        Assert.That(async () => await client.GetDecisionAsync(request), Throws.InstanceOf<NotSupportedException>()
+            .With.Message.Contains("IgnoringHead").And.Message.Contains("not represented"));
+        Assert.That(ignored.Calls, Is.EqualTo(0));
+        Assert.That(embedder.Invocations, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void GetDecisionAsync_NoHead_ImageOption_DoesNotSearch()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = CreateCountingStoreAsync(embedder).GetAwaiter().GetResult();
+        var image = new FixedContentEmbedder(Vector(384, 1f));
+        var services = new EmbeddingServices();
+        services.Add(typeof(IEmbeddingGenerator<DataContent, Embedding<float>>), "image", image);
+        using var client = new VdmDecisionClient(store) { Services = services };
+
+        Assert.That(async () => await client.GetDecisionAsync(ImageChoiceRequest()), Throws.InstanceOf<NotSupportedException>()
+            .With.Message.Contains("nearest-outcome"));
+        Assert.That(embedder.Invocations, Is.EqualTo(0));
+        Assert.That(client.TerminalNearestSearchCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_Composite_SkipsHeadThatCannotRepresentImage()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = await CreateCountingStoreAsync(embedder);
+        var image = new FixedContentEmbedder(Vector(384, 1f));
+        var services = new EmbeddingServices();
+        services.Add(typeof(IEmbeddingGenerator<DataContent, Embedding<float>>), "image", image);
+        var ignored = new IgnoringHead();
+        var composite = new VdmCompositeChoiceHead(ignored, VdmCosineAbstentionChoiceHead.Heuristic(384));
+        using var client = new VdmDecisionClient(store, composite) { Services = services };
+
+        var response = await client.GetDecisionAsync(ImageChoiceRequest());
+
+        Assert.That(response.Answers, Has.Count.EqualTo(1));
+        Assert.That(ignored.Calls, Is.EqualTo(0));
+        Assert.That(image.Calls, Is.EqualTo(1));
+    }
+
+    static DecisionRequest ImageChoiceRequest()
+        => new([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("photo", [new DataContent(new byte[] { 1, 2, 3 }, "image/png")]),
+                new DecisionCandidate("billing", "billing refund")
+            ], "which desk")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("billing refund")
+        };
+
     static float[] Vector(int length, float value)
     {
         var values = new float[length];
@@ -1545,11 +1611,29 @@ public class VdmDecisionClientTests
         public void Dispose() => inner.Dispose();
     }
 
-    sealed class ProbeHead : IVdmChoiceHead
+    sealed class IgnoringHead : IVdmChoiceHead
+    {
+        public int Calls { get; private set; }
+
+        public ValueTask<VdmChoiceDecision?> DecideAsync(VdmChoiceContext context, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return ValueTask.FromResult<VdmChoiceDecision?>(new VdmChoiceDecision(
+                "billing", 1d, new Dictionary<string, double> { ["billing"] = 1d, ["photo"] = 0d }, 0d, false, false));
+        }
+    }
+
+    sealed class ProbeHead : IVdmContentAwareChoiceHead
     {
         public int Calls { get; private set; }
 
         public float FirstValue { get; private set; }
+
+        public bool CanRepresent(AIContent content)
+        {
+            ArgumentNullException.ThrowIfNull(content);
+            return true;
+        }
 
         public async ValueTask<VdmChoiceDecision?> DecideAsync(VdmChoiceContext context, CancellationToken cancellationToken = default)
         {

@@ -118,7 +118,11 @@ public sealed class VdmDecisionClient : IDecisionClient
             throw VdmDecisionMapping.UnsupportedContent(stateInput.Other, "DecisionRequest.Contents", questionId: null, itemKind: null, itemId: null);
 
         foreach (var question in request.Questions)
+        {
             VdmDecisionMapping.EnsureQuestionSupported(question, contentEmbedder);
+            if (VdmDecisionMapping.TryGetUnrepresented(question, [], head, out var blocked, out var blockedSite, out var blockedKind, out var blockedId))
+                throw VdmDecisionMapping.UnrepresentedContent(blocked, blockedSite, question.Id, blockedKind, blockedId, head);
+        }
 
         string stateText;
         ReadOnlyMemory<float> embedding;
