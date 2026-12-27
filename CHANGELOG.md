@@ -14,6 +14,7 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 ### Added
 
+- **VDM candidate ranking lists:** `VdmRanking.RankCandidates` accepts `IReadOnlyList<double>` and `IReadOnlyList<float>` in addition to `ReadOnlySpan<double>`. The list overloads delegate to the span overload, so order, raw score, rank weight, and semantics match. The 512-candidate cap stays. There is no streaming ranking path and no overload for a choice-head probability map.
 - **NivaraVdm `--decision-log`**: opt-in sample mode that runs `DecideNearestOutcomeBatchAsync` with epsilon-greedy metadata, prints `OutcomeDecisionLog` rows, and ranks a fixed tie with `VdmRanking.RankCandidates`. `--embedder hash` is the deterministic path. The mode exits before the trained head and the endpoint. No public API change.
 - **Parquet column projection**: `ParquetReadOptions.Columns` decodes only the named fields. Null or empty still reads every column. A missing name throws. Scan opens the file with a 1 MB sequential buffer.
 
