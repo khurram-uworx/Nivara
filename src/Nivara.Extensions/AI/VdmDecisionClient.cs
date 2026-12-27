@@ -14,6 +14,10 @@ namespace Nivara.AI;
 /// that result is returned. <see cref="VdmNearestOutcomeChoiceHead"/> can place outcome evidence in that order;
 /// a successful evidence step reports <c>nearest_outcome</c>. The client reports probabilities as observed by the
 /// engine and returns <see cref="UnansweredDecisionAnswer"/> (Reason=Refusal) when the engine cannot decide a question.
+/// Text is embedded by the outcome store. Any other <see cref="AIContent"/> uses an
+/// <see cref="IEmbeddingGenerator{TInput, TEmbedding}"/> from <see cref="Services"/>, unless
+/// <see cref="EmbeddingOverrides"/> registered one. Without a generator the client throws
+/// <see cref="NotSupportedException"/> and does not drop the item.
 /// </summary>
 public sealed class VdmDecisionClient : IDecisionClient
 {
@@ -72,6 +76,22 @@ public sealed class VdmDecisionClient : IDecisionClient
     public string Goal { get; init; } = "maximize";
 
     /// <summary>
+    /// Gets or sets the MEAI service provider used to resolve
+    /// <see cref="IEmbeddingGenerator{TInput, TEmbedding}"/> for non-text content.
+    /// Text stays on the outcome-store embedder. An image embedder is
+    /// <c>IEmbeddingGenerator&lt;DataContent, Embedding&lt;float&gt;&gt;</c>, keyed by <c>image</c> or registered unkeyed.
+    /// A missing generator throws <see cref="NotSupportedException"/>. One slot is either text or exactly one non-text item.
+    /// Mixed content throws. The caller owns joint-space alignment.
+    /// </summary>
+    public IServiceProvider? Services { get; init; }
+
+    /// <summary>
+    /// Gets or sets Nivara registrations that override <see cref="Services"/> for a content type or media type.
+    /// Use this for special behavior. A normal embedder belongs in <see cref="Services"/>.
+    /// </summary>
+    public VdmEmbeddingOverrides? EmbeddingOverrides { get; init; }
+
+    /// <summary>
     /// Gets or sets a caller-provided head id. When set to a non-whitespace value, it overrides the
     /// configured head's <see cref="IVdmIdentifiedChoiceHead.HeadId"/> and any id a composite stamped
     /// for the winning step. Whitespace is treated as unset.
@@ -92,13 +112,37 @@ public sealed class VdmDecisionClient : IDecisionClient
 
         var (nearestK, minSupport, goal) = ResolveNearestOutcomeOptions(options);
         var policy = ResolveNearestPolicy(options);
-        string stateText = VdmDecisionMapping.StateToText(request);
-        ReadOnlyMemory<float> embedding = await store.EmbedAsync(stateText, cancellationToken).ConfigureAwait(false);
+        var contentEmbedder = new VdmContentEmbedder(Services, EmbeddingOverrides);
+        var stateInput = VdmDecisionMapping.ClassifyState(request);
+        if (stateInput.Other is not null && !contentEmbedder.CanEmbed(stateInput.Other))
+            throw VdmDecisionMapping.UnsupportedContent(stateInput.Other, "DecisionRequest.Contents", questionId: null, itemKind: null, itemId: null);
+
+        foreach (var question in request.Questions)
+        {
+            VdmDecisionMapping.EnsureQuestionSupported(question, contentEmbedder);
+            if (VdmDecisionMapping.TryGetUnrepresented(question, [], head, out var blocked, out var blockedSite, out var blockedKind, out var blockedId))
+                throw VdmDecisionMapping.UnrepresentedContent(blocked, blockedSite, question.Id, blockedKind, blockedId, head);
+        }
+
+        string stateText;
+        ReadOnlyMemory<float> embedding;
+        if (stateInput.Other is not null)
+        {
+            stateText = string.Empty;
+            embedding = RequireProfileVector(await contentEmbedder.EmbedAsync(stateInput.Other, cancellationToken).ConfigureAwait(false));
+        }
+        else
+        {
+            stateText = stateInput.Text ?? string.Empty;
+            embedding = await store.EmbedAsync(stateText, cancellationToken).ConfigureAwait(false);
+        }
 
         // One cache for this call when a head can embed. A later call constructs another.
         // A nearest-outcome call has no head and does not allocate a cache.
+        // A non-text state vector is not seeded under an empty text key.
         using RequestEmbeddingCache? cache = head is null ? null : new RequestEmbeddingCache(store.Profile);
-        cache?.Set(stateText, embedding);
+        if (stateInput.Other is null)
+            cache?.Set(stateText, embedding);
 
         var answers = new List<DecisionAnswer>(request.Questions.Count);
         foreach (var question in request.Questions)
@@ -111,6 +155,16 @@ public sealed class VdmDecisionClient : IDecisionClient
         {
             ModelId = options?.ModelId ?? defaultModelId,
         };
+    }
+
+    ReadOnlyMemory<float> RequireProfileVector(ReadOnlyMemory<float> vector)
+    {
+        if (vector.Length != store.Profile.Dimensions)
+            throw new InvalidOperationException(
+                $"Content embedding length {vector.Length} does not match the text profile length {store.Profile.Dimensions}.");
+
+        VdmChoicePolicy.ValidateFinite(vector.Span, nameof(VdmDecisionClient.EmbeddingOverrides));
+        return vector;
     }
 
     (int NearestK, int MinSupport, string Goal) ResolveNearestOutcomeOptions(DecisionOptions? options)
@@ -241,8 +295,8 @@ public sealed class VdmDecisionClient : IDecisionClient
         var optionIds = new[] { "true", "false" };
         var options = new[]
         {
-            new VdmChoiceOption("true", VdmDecisionMapping.ContentsToText(question.TrueDescription)),
-            new VdmChoiceOption("false", VdmDecisionMapping.ContentsToText(question.FalseDescription)),
+            VdmDecisionMapping.ToOption("true", question.TrueDescription, "BinaryDecisionQuestion.TrueDescription", question.Id),
+            VdmDecisionMapping.ToOption("false", question.FalseDescription, "BinaryDecisionQuestion.FalseDescription", question.Id),
         };
         var decision = await DecideDistributionAsync(question, stateText, optionIds, options, embedding, cache, nearestK, minSupport, goal, policy, cancellationToken).ConfigureAwait(false);
         return Materialize(question, decision);
@@ -251,7 +305,7 @@ public sealed class VdmDecisionClient : IDecisionClient
     async Task<DecisionAnswer> AnswerChoiceAsync(ChoiceDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache? cache, int nearestK, int minSupport, string goal, ResolvedNearestPolicy policy, CancellationToken cancellationToken)
     {
         var optionIds = question.Candidates.Select(c => c.Id).ToArray();
-        var options = question.Candidates.Select(c => new VdmChoiceOption(c.Id, VdmDecisionMapping.ContentsToText(c.Description))).ToArray();
+        var options = question.Candidates.Select(c => VdmDecisionMapping.ToOption(c.Id, c.Description, "DecisionCandidate.Description", question.Id, "candidate", c.Id)).ToArray();
         var decision = await DecideDistributionAsync(question, stateText, optionIds, options, embedding, cache, nearestK, minSupport, goal, policy, cancellationToken).ConfigureAwait(false);
         return Materialize(question, decision);
     }
@@ -259,7 +313,7 @@ public sealed class VdmDecisionClient : IDecisionClient
     async Task<DecisionAnswer> AnswerScoreAsync(ScoreDecisionQuestion question, string stateText, ReadOnlyMemory<float> embedding, RequestEmbeddingCache? cache, int nearestK, int minSupport, string goal, ResolvedNearestPolicy policy, CancellationToken cancellationToken)
     {
         var levelIds = question.Levels.Select(l => l.Id).ToArray();
-        var options = question.Levels.Select(l => new VdmChoiceOption(l.Id, VdmDecisionMapping.ContentsToText(l.Description))).ToArray();
+        var options = question.Levels.Select(l => VdmDecisionMapping.ToOption(l.Id, l.Description, "DecisionScoreLevel.Description", question.Id, "level", l.Id)).ToArray();
         var decision = await DecideDistributionAsync(question, stateText, levelIds, options, embedding, cache, nearestK, minSupport, goal, policy, cancellationToken).ConfigureAwait(false);
         return Materialize(question, decision);
     }
@@ -284,6 +338,9 @@ public sealed class VdmDecisionClient : IDecisionClient
                 VdmDecisionMetadata.AbstentionReasonMissingEvidence,
                 headId: ResolveHeadId(context: null));
 
+        if (VdmDecisionMapping.TryGetUnrepresented(question, options, head, out var unrepresented, out var site, out var itemKind, out var itemId))
+            throw VdmDecisionMapping.UnrepresentedContent(unrepresented, site, question.Id, itemKind, itemId, head);
+
         VdmChoiceContext? context = null;
         if (head is not null)
         {
@@ -304,7 +361,8 @@ public sealed class VdmDecisionClient : IDecisionClient
                     texts,
                     (missing, token) => new ValueTask<IReadOnlyList<ReadOnlyMemory<float>>>(store.EmbedManyAsync(missing, token)),
                     ct),
-                policy.Options);
+                policy.Options,
+                new VdmContentEmbedder(Services, EmbeddingOverrides));
             var headDecision = await head.DecideAsync(context, cancellationToken).ConfigureAwait(false);
             if (headDecision is not null)
             {
@@ -344,6 +402,9 @@ public sealed class VdmDecisionClient : IDecisionClient
                     ActionMetadata(policy, context.ProducedNearestDecision));
             }
         }
+
+        if (VdmDecisionMapping.TryGetUnrepresented(question, options, head: null, out var dropped, out var droppedSite, out var droppedKind, out var droppedId))
+            throw VdmDecisionMapping.UnrepresentedContent(dropped, droppedSite, question.Id, droppedKind, droppedId, head: null);
 
         if (head is not null && ContainsReservedNone(optionIds))
         {
@@ -792,6 +853,289 @@ static class VdmDecisionMapping
                 sb.Append(state.GetRawText());
                 return;
         }
+    }
+
+    internal readonly record struct VdmStateInput(string? Text, AIContent? Other);
+
+    internal readonly record struct VdmContentSlot(string? Text, AIContent? Other);
+
+    internal static VdmStateInput ClassifyState(DecisionRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        bool hasTextState = HasTextState(request.State);
+        bool hasTextContent = false;
+        AIContent? other = null;
+        int nonText = 0;
+        foreach (var content in request.Contents)
+        {
+            if (content is null)
+                throw new ArgumentException("DecisionRequest.Contents contains a null item.");
+            if (content is TextContent)
+            {
+                hasTextContent = true;
+                continue;
+            }
+
+            nonText++;
+            other = content;
+        }
+
+        if (nonText == 0)
+            return new VdmStateInput(StateToText(request), null);
+
+        if (nonText == 1 && !hasTextState && !hasTextContent)
+            return new VdmStateInput(null, other);
+
+        throw UnsupportedCombination(other!, "DecisionRequest.Contents", questionId: null, itemKind: null, itemId: null, multiple: nonText > 1);
+    }
+
+    internal static void EnsureQuestionSupported(DecisionQuestion question, VdmContentEmbedder embedder)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        ArgumentNullException.ThrowIfNull(embedder);
+        EnsureSlotSupported(question.Instructions, embedder, "DecisionQuestion.Instructions", question.Id, itemKind: null, itemId: null);
+        switch (question)
+        {
+            case BinaryDecisionQuestion binary:
+                EnsureSlotSupported(binary.TrueDescription, embedder, "BinaryDecisionQuestion.TrueDescription", question.Id, itemKind: null, itemId: null);
+                EnsureSlotSupported(binary.FalseDescription, embedder, "BinaryDecisionQuestion.FalseDescription", question.Id, itemKind: null, itemId: null);
+                return;
+            case ChoiceDecisionQuestion choice:
+                foreach (var candidate in choice.Candidates)
+                    EnsureSlotSupported(candidate.Description, embedder, "DecisionCandidate.Description", question.Id, "candidate", candidate.Id);
+                return;
+            case ScoreDecisionQuestion score:
+                foreach (var level in score.Levels)
+                    EnsureSlotSupported(level.Description, embedder, "DecisionScoreLevel.Description", question.Id, "level", level.Id);
+                return;
+        }
+    }
+
+    internal static bool HasNonText(DecisionQuestion question, IReadOnlyList<VdmChoiceOption> options)
+    {
+        foreach (var _ in EnumerateNonText(question, options))
+            return true;
+        return false;
+    }
+
+    internal static bool Represents(IVdmChoiceHead head, DecisionQuestion question, IReadOnlyList<VdmChoiceOption> options)
+    {
+        foreach (var item in EnumerateNonText(question, options))
+        {
+            if (head is not IVdmContentAwareChoiceHead aware || !aware.CanRepresent(item.Content))
+                return false;
+        }
+
+        return true;
+    }
+
+    internal static bool TryGetUnrepresented(
+        DecisionQuestion question,
+        IReadOnlyList<VdmChoiceOption> options,
+        IVdmChoiceHead? head,
+        out AIContent content,
+        out string site,
+        out string? itemKind,
+        out string? itemId)
+    {
+        foreach (var item in EnumerateNonText(question, options))
+        {
+            if (head is not IVdmContentAwareChoiceHead aware || !aware.CanRepresent(item.Content))
+            {
+                content = item.Content;
+                site = item.Site;
+                itemKind = item.ItemKind;
+                itemId = item.ItemId;
+                return true;
+            }
+        }
+
+        content = null!;
+        site = string.Empty;
+        itemKind = null;
+        itemId = null;
+        return false;
+    }
+
+    internal static NotSupportedException UnrepresentedContent(
+        AIContent content,
+        string site,
+        string questionId,
+        string? itemKind,
+        string? itemId,
+        IVdmChoiceHead? head,
+        string? headName = null)
+    {
+        string name = headName ?? head?.GetType().Name ?? "nearest-outcome";
+        string where = Locate(site, questionId, itemKind, itemId);
+        return new NotSupportedException(
+            $"Content of type '{content.GetType().Name}' in {where} is not represented by '{name}' and is not supported by the Nivara VDM decision client.");
+    }
+
+    static IEnumerable<NonTextItem> EnumerateNonText(DecisionQuestion question, IReadOnlyList<VdmChoiceOption> options)
+    {
+        if (FirstNonText(question.Instructions) is AIContent instruction)
+            yield return new NonTextItem(instruction, "DecisionQuestion.Instructions", null, null);
+
+        switch (question)
+        {
+            case BinaryDecisionQuestion binary:
+                if (FirstNonText(binary.TrueDescription) is AIContent trueItem)
+                    yield return new NonTextItem(trueItem, "BinaryDecisionQuestion.TrueDescription", null, null);
+                if (FirstNonText(binary.FalseDescription) is AIContent falseItem)
+                    yield return new NonTextItem(falseItem, "BinaryDecisionQuestion.FalseDescription", null, null);
+                yield break;
+            case ChoiceDecisionQuestion choice:
+                foreach (var candidate in choice.Candidates)
+                {
+                    if (FirstNonText(candidate.Description) is AIContent item)
+                        yield return new NonTextItem(item, "DecisionCandidate.Description", "candidate", candidate.Id);
+                }
+                yield break;
+            case ScoreDecisionQuestion score:
+                foreach (var level in score.Levels)
+                {
+                    if (FirstNonText(level.Description) is AIContent item)
+                        yield return new NonTextItem(item, "DecisionScoreLevel.Description", "level", level.Id);
+                }
+                yield break;
+        }
+
+        foreach (var option in options)
+        {
+            if (option.Contents.Count == 1 && option.Contents[0] is AIContent item && item is not TextContent)
+                yield return new NonTextItem(item, "VdmChoiceOption.Contents", "option", option.Id);
+        }
+    }
+
+    static AIContent? FirstNonText(IList<AIContent>? contents)
+    {
+        if (contents is null)
+            return null;
+
+        foreach (var content in contents)
+        {
+            if (content is not TextContent)
+                return content;
+        }
+
+        return null;
+    }
+
+    readonly record struct NonTextItem(AIContent Content, string Site, string? ItemKind, string? ItemId);
+
+    internal static VdmContentSlot ClassifyInstructions(DecisionQuestion question)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        return Classify(question.Instructions, "DecisionQuestion.Instructions", question.Id, itemKind: null, itemId: null);
+    }
+
+    internal static VdmChoiceOption ToOption(
+        string id,
+        IList<AIContent>? contents,
+        string site,
+        string questionId,
+        string? itemKind = null,
+        string? itemId = null)
+    {
+        var slot = Classify(contents, site, questionId, itemKind, itemId);
+        if (slot.Other is null)
+            return new VdmChoiceOption(id, slot.Text);
+
+        return new VdmChoiceOption(id, null) { Contents = new[] { slot.Other } };
+    }
+
+    internal static NotSupportedException UnsupportedContent(
+        AIContent content,
+        string site,
+        string? questionId,
+        string? itemKind,
+        string? itemId)
+        => new(UnsupportedMessage(content.GetType().Name, site, questionId, itemKind, itemId));
+
+    static void EnsureSlotSupported(
+        IList<AIContent>? contents,
+        VdmContentEmbedder embedder,
+        string site,
+        string questionId,
+        string? itemKind,
+        string? itemId)
+    {
+        var slot = Classify(contents, site, questionId, itemKind, itemId);
+        if (slot.Other is not null && !embedder.CanEmbed(slot.Other))
+            throw UnsupportedContent(slot.Other, site, questionId, itemKind, itemId);
+    }
+
+    static VdmContentSlot Classify(
+        IList<AIContent>? contents,
+        string site,
+        string? questionId,
+        string? itemKind,
+        string? itemId)
+    {
+        if (contents is null || contents.Count == 0)
+            return new VdmContentSlot(null, null);
+
+        AIContent? other = null;
+        int nonText = 0;
+        bool hasText = false;
+        foreach (var content in contents)
+        {
+            if (content is null)
+                throw new ArgumentException($"{Locate(site, questionId, itemKind, itemId)} contains a null item.");
+            if (content is TextContent)
+            {
+                hasText = true;
+                continue;
+            }
+
+            nonText++;
+            other = content;
+        }
+
+        if (nonText == 0)
+            return new VdmContentSlot(ContentsToText(contents), null);
+
+        if (nonText == 1 && !hasText)
+            return new VdmContentSlot(null, other);
+
+        throw UnsupportedCombination(other!, site, questionId, itemKind, itemId, nonText > 1);
+    }
+
+    static bool HasTextState(JsonElement? state)
+    {
+        if (state is not JsonElement element)
+            return false;
+
+        return element.ValueKind is not JsonValueKind.Null and not JsonValueKind.Undefined;
+    }
+
+    static NotSupportedException UnsupportedCombination(
+        AIContent sample,
+        string site,
+        string? questionId,
+        string? itemKind,
+        string? itemId,
+        bool multiple)
+    {
+        string where = Locate(site, questionId, itemKind, itemId);
+        string detail = multiple
+            ? $"Multiple non-text content items in {where} are not supported by the Nivara VDM decision client."
+            : $"Content of type '{sample.GetType().Name}' in {where} cannot be combined with text and is not supported by the Nivara VDM decision client.";
+        return new NotSupportedException(detail);
+    }
+
+    static string UnsupportedMessage(string typeName, string site, string? questionId, string? itemKind, string? itemId)
+        => $"Content of type '{typeName}' in {Locate(site, questionId, itemKind, itemId)} is not supported by the Nivara VDM decision client.";
+
+    static string Locate(string site, string? questionId, string? itemKind, string? itemId)
+    {
+        var where = site;
+        if (questionId is not null)
+            where += $" for question '{questionId}'";
+        if (itemId is not null)
+            where += $" {itemKind} '{itemId}'";
+        return where;
     }
 
     static string ContentToText(AIContent content) => content switch

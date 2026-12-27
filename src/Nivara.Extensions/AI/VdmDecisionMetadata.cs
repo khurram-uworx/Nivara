@@ -232,6 +232,9 @@ public sealed record VdmDecisionMetadata(
     /// <summary>Fallback reason: a head returned null and did not report a more specific reason.</summary>
     public const string FallbackReasonNotApplicable = "not_applicable";
 
+    /// <summary>The head does not use a non-text content item on the question or an option.</summary>
+    public const string FallbackReasonUnrepresentedContent = "unrepresented_content";
+
     /// <summary>Tries to read VDM metadata from a decision answer's additional properties.</summary>
     public static bool TryGet(DecisionAnswer answer, out VdmDecisionMetadata? metadata)
     {

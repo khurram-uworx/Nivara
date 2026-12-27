@@ -1,6 +1,8 @@
 #nullable enable
 Nivara.IO.ParquetReadOptions.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Nivara.IO.ParquetReadOptions.Columns.set -> void
+Nivara.AI.IVdmContentAwareChoiceHead
+Nivara.AI.IVdmContentAwareChoiceHead.CanRepresent(Microsoft.Extensions.AI.AIContent! content) -> bool
 Nivara.AI.IVdmIdentifiedChoiceHead
 Nivara.AI.IVdmIdentifiedChoiceHead.HeadId.get -> string!
 Nivara.AI.VdmChoiceContext.Goal.get -> string!
@@ -18,11 +20,13 @@ Nivara.AI.VdmChoiceHeadStep.Head.get -> Nivara.AI.IVdmChoiceHead!
 Nivara.AI.VdmChoiceHeadStep.Head.init -> void
 Nivara.AI.VdmChoiceHeadStep.VdmChoiceHeadStep(Nivara.AI.IVdmChoiceHead! Head, bool FallThroughOnAbstention = false) -> void
 Nivara.AI.VdmCompositeChoiceHead
+Nivara.AI.VdmCompositeChoiceHead.CanRepresent(Microsoft.Extensions.AI.AIContent! content) -> bool
 Nivara.AI.VdmCompositeChoiceHead.DecideAsync(Nivara.AI.VdmChoiceContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Nivara.AI.VdmChoiceDecision?>
 Nivara.AI.VdmCompositeChoiceHead.VdmCompositeChoiceHead(params Nivara.AI.IVdmChoiceHead![]! heads) -> void
 Nivara.AI.VdmCompositeChoiceHead.VdmCompositeChoiceHead(System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmChoiceHeadStep!>! steps) -> void
 Nivara.AI.VdmNearestOutcomeChoiceHead
 Nivara.AI.SpaceOpsChoiceHead.HeadId.get -> string!
+Nivara.AI.VdmCosineAbstentionChoiceHead.CanRepresent(Microsoft.Extensions.AI.AIContent! content) -> bool
 Nivara.AI.VdmCosineAbstentionChoiceHead.HeadId.get -> string!
 Nivara.AI.VdmLinearChoiceHead.HeadId.get -> string!
 Nivara.AI.VdmNearestOutcomeChoiceHead.HeadId.get -> string!
@@ -37,6 +41,21 @@ Nivara.AI.RequestEmbeddingCache.Dispose() -> void
 Nivara.AI.RequestEmbeddingCache.GetOrEmbedAsync(string! text, System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<System.ReadOnlyMemory<float>>>! embed, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.ReadOnlyMemory<float>>
 Nivara.AI.RequestEmbeddingCache.GetOrEmbedManyAsync(System.Collections.Generic.IReadOnlyList<string!>! texts, System.Func<System.Collections.Generic.IReadOnlyList<string!>!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>!>>! embed, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>!>
 Nivara.AI.VdmChoiceContext.EmbedTextsAsync(System.Collections.Generic.IReadOnlyList<string!>! texts, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>!>
+Nivara.AI.VdmChoiceContext.EmbedContentAsync(Microsoft.Extensions.AI.AIContent! content, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.ReadOnlyMemory<float>>
+Nivara.AI.VdmChoiceOption.Contents.get -> System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.AIContent!>!
+Nivara.AI.VdmChoiceOption.Contents.init -> void
+Nivara.AI.SpaceOpsDecisionClient.Services.get -> System.IServiceProvider?
+Nivara.AI.SpaceOpsDecisionClient.Services.init -> void
+Nivara.AI.SpaceOpsDecisionClient.EmbeddingOverrides.get -> Nivara.AI.VdmEmbeddingOverrides?
+Nivara.AI.SpaceOpsDecisionClient.EmbeddingOverrides.init -> void
+Nivara.AI.VdmDecisionClient.Services.get -> System.IServiceProvider?
+Nivara.AI.VdmDecisionClient.Services.init -> void
+Nivara.AI.VdmDecisionClient.EmbeddingOverrides.get -> Nivara.AI.VdmEmbeddingOverrides?
+Nivara.AI.VdmDecisionClient.EmbeddingOverrides.init -> void
+Nivara.AI.VdmEmbeddingOverrides
+Nivara.AI.VdmEmbeddingOverrides.VdmEmbeddingOverrides() -> void
+Nivara.AI.VdmEmbeddingOverrides.Use<TInput>(Microsoft.Extensions.AI.IEmbeddingGenerator<TInput!, Microsoft.Extensions.AI.Embedding<float>!>! generator) -> Nivara.AI.VdmEmbeddingOverrides!
+Nivara.AI.VdmEmbeddingOverrides.Use<TInput>(string! mediaType, Microsoft.Extensions.AI.IEmbeddingGenerator<TInput!, Microsoft.Extensions.AI.Embedding<float>!>! generator) -> Nivara.AI.VdmEmbeddingOverrides!
 Nivara.AI.RequestEmbeddingCache.Set(string! text, System.ReadOnlyMemory<float> vector) -> void
 Nivara.AI.RequestEmbeddingCacheBuilder
 Nivara.AI.RequestEmbeddingCacheBuilder.RequestEmbeddingCacheBuilder(Nivara.AI.EmbeddingProfile! profile) -> void
@@ -99,6 +118,7 @@ const Nivara.AI.VdmDecisionMetadata.FallbackReasonMissingReference = "missing_re
 const Nivara.AI.VdmDecisionMetadata.FallbackReasonNoneLabel = "none_label" -> string!
 const Nivara.AI.VdmDecisionMetadata.FallbackReasonNotApplicable = "not_applicable" -> string!
 const Nivara.AI.VdmDecisionMetadata.FallbackReasonOptionsMismatch = "options_mismatch" -> string!
+const Nivara.AI.VdmDecisionMetadata.FallbackReasonUnrepresentedContent = "unrepresented_content" -> string!
 Nivara.AI.VdmLinearChoiceHead.Train(System.Collections.Generic.IReadOnlyList<Nivara.AI.LabeledExample!>! examples, int epochs, int batchSize) -> Nivara.AI.TrainingSummary!
 Nivara.AI.VdmLinearChoiceHead.VdmLinearChoiceHead(int dimensions, System.Collections.Generic.IReadOnlyList<string!>! options, int weightSeed, float learningRate = 0.01, bool includeNone = false, double temperature = 1, double? abstentionThreshold = null) -> void
 Nivara.Extensions.Blas.ClBlastLinearStep
@@ -141,6 +161,7 @@ Nivara.Silk.SilkVdmLinearChoiceHead.Train(System.Collections.Generic.IReadOnlyLi
 Nivara.Silk.SilkVdmCosineAbstentionChoiceHead
 Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.CalibrateTemperature(System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmCosineCalibrationExample!>! examples, bool apply = true) -> Nivara.AI.VdmTemperatureCalibration!
 Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.ChoiceTemperature.get -> double
+Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.CanRepresent(Microsoft.Extensions.AI.AIContent! content) -> bool
 Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.DecideAsync(Nivara.AI.VdmChoiceContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Nivara.AI.VdmChoiceDecision?>
 Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.Dimensions.get -> int
 Nivara.Silk.SilkVdmCosineAbstentionChoiceHead.HasNoneMlp.get -> bool

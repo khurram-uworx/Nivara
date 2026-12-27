@@ -1,5 +1,6 @@
 using CommunityToolkit.VectorData.InMemory;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
 using Nivara.AI;
 using Nivara.Samples.Vdm;
 using NUnit.Framework;
@@ -209,7 +210,326 @@ public class VdmDecisionClientTests
             Contents = [new DataContent(new byte[] { 1, 2, 3 }, "image/png")]
         };
 
-        Assert.That(async () => await client.GetDecisionAsync(request), Throws.InstanceOf<NotSupportedException>());
+        Assert.That(async () => await client.GetDecisionAsync(request), Throws.InstanceOf<NotSupportedException>()
+            .With.Message.Contains("DataContent").And.Message.Contains("DecisionRequest.Contents").And.Message.Contains("not supported"));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_TextOnly_DoesNotResolveContentGenerator()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = await CreateCountingStoreAsync(embedder);
+        var image = new FixedContentEmbedder(new float[384]);
+        var services = new EmbeddingServices();
+        services.Add(typeof(IEmbeddingGenerator<DataContent, Embedding<float>>), "image", image);
+        using var client = new VdmDecisionClient(store) { Services = services };
+
+        await client.GetDecisionAsync(new DecisionRequest([new BinaryDecisionQuestion("q1", "ok?")])
+        {
+            State = JsonSerializer.SerializeToElement("billing refund")
+        });
+
+        Assert.That(image.Calls, Is.EqualTo(0));
+        Assert.That(embedder.Invocations, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_ImageOption_UsesKeyedGenerator()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = await CreateCountingStoreAsync(embedder);
+        var image = new FixedContentEmbedder(Vector(384, 1f));
+        var services = new EmbeddingServices();
+        services.Add(typeof(IEmbeddingGenerator<DataContent, Embedding<float>>), "image", image);
+        var head = VdmCosineAbstentionChoiceHead.Heuristic(384);
+        using var client = new VdmDecisionClient(store, head) { Services = services };
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("photo", [new DataContent(new byte[] { 1, 2, 3 }, "image/png")]),
+                new DecisionCandidate("billing", "billing refund")
+            ], "which desk")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("billing refund")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+
+        Assert.That(response.Answers, Has.Count.EqualTo(1));
+        Assert.That(image.Calls, Is.EqualTo(1));
+        Assert.That(image.Last?.MediaType, Is.EqualTo("image/png"));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_VideoLevel_UsesKeyedGenerator()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = await CreateCountingStoreAsync(embedder);
+        var video = new FixedContentEmbedder(Vector(384, 0.5f));
+        var image = new FixedContentEmbedder(Vector(384, 1f));
+        var services = new EmbeddingServices();
+        services.Add(typeof(IEmbeddingGenerator<DataContent, Embedding<float>>), "video", video);
+        services.Add(typeof(IEmbeddingGenerator<DataContent, Embedding<float>>), "image", image);
+        using var client = new VdmDecisionClient(store, VdmCosineAbstentionChoiceHead.Heuristic(384)) { Services = services };
+
+        await client.GetDecisionAsync(new DecisionRequest([
+            new ScoreDecisionQuestion("severity",
+            [
+                new DecisionScoreLevel("low", [new DataContent(new byte[] { 9 }, "video/mp4")]),
+                new DecisionScoreLevel("high", "severe outage")
+            ], "rate the clip")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("outage")
+        });
+
+        Assert.That(video.Calls, Is.EqualTo(1));
+        Assert.That(image.Calls, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_Override_WinsOverService()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = await CreateCountingStoreAsync(embedder);
+        var fromServices = new FixedContentEmbedder(Vector(384, 1f));
+        var fromOverride = new FixedContentEmbedder(Vector(384, 2f));
+        var services = new EmbeddingServices();
+        services.Add(typeof(IEmbeddingGenerator<DataContent, Embedding<float>>), null, fromServices);
+        var probe = new ProbeHead();
+        using var client = new VdmDecisionClient(store, probe)
+        {
+            Services = services,
+            EmbeddingOverrides = new VdmEmbeddingOverrides().Use(fromOverride)
+        };
+
+        await client.GetDecisionAsync(new DecisionRequest([
+            new BinaryDecisionQuestion("q", [new TextContent("is it the photo?")], [new DataContent(new byte[] { 4 }, "image/png")], [new TextContent("no")])
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("photo")
+        });
+
+        Assert.That(probe.Calls, Is.EqualTo(1));
+        Assert.That(probe.FirstValue, Is.EqualTo(2f));
+        Assert.That(fromOverride.Calls, Is.EqualTo(1));
+        Assert.That(fromServices.Calls, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_MediaTypeOverride_WinsOverUnkeyedService()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = await CreateCountingStoreAsync(embedder);
+        var fromServices = new FixedContentEmbedder(Vector(384, 1f));
+        var fromOverride = new FixedContentEmbedder(Vector(384, 3f));
+        var services = new EmbeddingServices();
+        services.Add(typeof(IEmbeddingGenerator<DataContent, Embedding<float>>), null, fromServices);
+        var probe = new ProbeHead();
+        using var client = new VdmDecisionClient(store, probe)
+        {
+            Services = services,
+            EmbeddingOverrides = new VdmEmbeddingOverrides().Use("image", fromOverride)
+        };
+
+        await client.GetDecisionAsync(new DecisionRequest([
+            new BinaryDecisionQuestion("q", [new TextContent("photo?")], [new DataContent(new byte[] { 4 }, "image/png")], [new TextContent("no")])
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("photo")
+        });
+
+        Assert.That(probe.FirstValue, Is.EqualTo(3f));
+        Assert.That(fromOverride.Calls, Is.EqualTo(1));
+        Assert.That(fromServices.Calls, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void GetDecisionAsync_ImageInstructionsWithoutGenerator_DoesNotEmbedOrCallHead()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = CreateCountingStoreAsync(embedder).GetAwaiter().GetResult();
+        var probe = new ProbeHead();
+        using var client = new VdmDecisionClient(store, probe);
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("billing", "billing"),
+                new DecisionCandidate("shipping", "shipping")
+            ], [new DataContent(new byte[] { 1 }, "image/png")])
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("billing")
+        };
+
+        Assert.That(async () => await client.GetDecisionAsync(request), Throws.InstanceOf<NotSupportedException>()
+            .With.Message.Contains("DataContent").And.Message.Contains("DecisionQuestion.Instructions"));
+        Assert.That(probe.Calls, Is.EqualTo(0));
+        Assert.That(embedder.Invocations, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void GetDecisionAsync_MixedDescription_Throws()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = CreateStoreAsync(embedder).GetAwaiter().GetResult();
+        var image = new FixedContentEmbedder(Vector(384, 1f));
+        var services = new EmbeddingServices();
+        services.Add(typeof(IEmbeddingGenerator<DataContent, Embedding<float>>), "image", image);
+        using var client = new VdmDecisionClient(store) { Services = services };
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("photo", [new TextContent("caption"), new DataContent(new byte[] { 1 }, "image/png")]),
+                new DecisionCandidate("billing", "billing")
+            ], "which")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("billing")
+        };
+
+        Assert.That(async () => await client.GetDecisionAsync(request), Throws.InstanceOf<NotSupportedException>()
+            .With.Message.Contains("cannot be combined with text"));
+        Assert.That(image.Calls, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void GetDecisionAsync_ShortContentVector_ThrowsInvalidOperationException()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = CreateCountingStoreAsync(embedder).GetAwaiter().GetResult();
+        var image = new FixedContentEmbedder(Vector(3, 1f));
+        var services = new EmbeddingServices();
+        services.Add(typeof(IEmbeddingGenerator<DataContent, Embedding<float>>), "image", image);
+        using var client = new VdmDecisionClient(store) { Services = services };
+
+        var request = new DecisionRequest([new BinaryDecisionQuestion("q", "ok?")])
+        {
+            Contents = [new DataContent(new byte[] { 1, 2, 3 }, "image/png")]
+        };
+
+        Assert.That(async () => await client.GetDecisionAsync(request), Throws.InstanceOf<InvalidOperationException>()
+            .With.Message.Contains("does not match"));
+        Assert.That(embedder.Invocations, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_ImageOnlyState_SkipsTextEmbedder()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = await CreateCountingStoreAsync(embedder);
+        var image = new FixedContentEmbedder(Vector(384, 1f));
+        var services = new EmbeddingServices();
+        services.Add(typeof(IEmbeddingGenerator<DataContent, Embedding<float>>), null, image);
+        using var client = new VdmDecisionClient(store) { Services = services };
+
+        var response = await client.GetDecisionAsync(new DecisionRequest([new BinaryDecisionQuestion("q", "ok?")])
+        {
+            Contents = [new DataContent(new byte[] { 7, 8 }, "image/png")]
+        });
+
+        Assert.That(response.Answers, Has.Count.EqualTo(1));
+        Assert.That(image.Calls, Is.EqualTo(1));
+        Assert.That(embedder.Invocations, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void GetDecisionAsync_TextAndImageState_Throws()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = CreateCountingStoreAsync(embedder).GetAwaiter().GetResult();
+        var image = new FixedContentEmbedder(Vector(384, 1f));
+        var services = new EmbeddingServices();
+        services.Add(typeof(IEmbeddingGenerator<DataContent, Embedding<float>>), "image", image);
+        using var client = new VdmDecisionClient(store) { Services = services };
+
+        var request = new DecisionRequest([new BinaryDecisionQuestion("q", "ok?")])
+        {
+            State = JsonSerializer.SerializeToElement("billing"),
+            Contents = [new DataContent(new byte[] { 1 }, "image/png")]
+        };
+
+        Assert.That(async () => await client.GetDecisionAsync(request), Throws.InstanceOf<NotSupportedException>()
+            .With.Message.Contains("cannot be combined with text"));
+        Assert.That(embedder.Invocations, Is.EqualTo(0));
+        Assert.That(image.Calls, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void GetDecisionAsync_LinearHead_ImageOption_ThrowsBeforeHead()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = CreateCountingStoreAsync(embedder).GetAwaiter().GetResult();
+        var image = new FixedContentEmbedder(Vector(384, 1f));
+        var services = new EmbeddingServices();
+        services.Add(typeof(IEmbeddingGenerator<DataContent, Embedding<float>>), "image", image);
+        var ignored = new IgnoringHead();
+        using var client = new VdmDecisionClient(store, ignored) { Services = services };
+
+        var request = ImageChoiceRequest();
+
+        Assert.That(async () => await client.GetDecisionAsync(request), Throws.InstanceOf<NotSupportedException>()
+            .With.Message.Contains("IgnoringHead").And.Message.Contains("not represented"));
+        Assert.That(ignored.Calls, Is.EqualTo(0));
+        Assert.That(embedder.Invocations, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void GetDecisionAsync_NoHead_ImageOption_DoesNotSearch()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = CreateCountingStoreAsync(embedder).GetAwaiter().GetResult();
+        var image = new FixedContentEmbedder(Vector(384, 1f));
+        var services = new EmbeddingServices();
+        services.Add(typeof(IEmbeddingGenerator<DataContent, Embedding<float>>), "image", image);
+        using var client = new VdmDecisionClient(store) { Services = services };
+
+        Assert.That(async () => await client.GetDecisionAsync(ImageChoiceRequest()), Throws.InstanceOf<NotSupportedException>()
+            .With.Message.Contains("nearest-outcome"));
+        Assert.That(embedder.Invocations, Is.EqualTo(0));
+        Assert.That(client.TerminalNearestSearchCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_Composite_SkipsHeadThatCannotRepresentImage()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = await CreateCountingStoreAsync(embedder);
+        var image = new FixedContentEmbedder(Vector(384, 1f));
+        var services = new EmbeddingServices();
+        services.Add(typeof(IEmbeddingGenerator<DataContent, Embedding<float>>), "image", image);
+        var ignored = new IgnoringHead();
+        var composite = new VdmCompositeChoiceHead(ignored, VdmCosineAbstentionChoiceHead.Heuristic(384));
+        using var client = new VdmDecisionClient(store, composite) { Services = services };
+
+        var response = await client.GetDecisionAsync(ImageChoiceRequest());
+
+        Assert.That(response.Answers, Has.Count.EqualTo(1));
+        Assert.That(ignored.Calls, Is.EqualTo(0));
+        Assert.That(image.Calls, Is.EqualTo(1));
+    }
+
+    static DecisionRequest ImageChoiceRequest()
+        => new([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("photo", [new DataContent(new byte[] { 1, 2, 3 }, "image/png")]),
+                new DecisionCandidate("billing", "billing refund")
+            ], "which desk")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("billing refund")
+        };
+
+    static float[] Vector(int length, float value)
+    {
+        var values = new float[length];
+        Array.Fill(values, value);
+        return values;
     }
 
     const string SharedOptionText = "shared billing route label";
@@ -1289,5 +1609,91 @@ public class VdmDecisionClientTests
             => inner.GetService(serviceType, serviceKey);
 
         public void Dispose() => inner.Dispose();
+    }
+
+    sealed class IgnoringHead : IVdmChoiceHead
+    {
+        public int Calls { get; private set; }
+
+        public ValueTask<VdmChoiceDecision?> DecideAsync(VdmChoiceContext context, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return ValueTask.FromResult<VdmChoiceDecision?>(new VdmChoiceDecision(
+                "billing", 1d, new Dictionary<string, double> { ["billing"] = 1d, ["photo"] = 0d }, 0d, false, false));
+        }
+    }
+
+    sealed class ProbeHead : IVdmContentAwareChoiceHead
+    {
+        public int Calls { get; private set; }
+
+        public float FirstValue { get; private set; }
+
+        public bool CanRepresent(AIContent content)
+        {
+            ArgumentNullException.ThrowIfNull(content);
+            return true;
+        }
+
+        public async ValueTask<VdmChoiceDecision?> DecideAsync(VdmChoiceContext context, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            foreach (var option in context.Options)
+            {
+                if (option.Contents.Count == 1 && option.Contents[0] is DataContent data)
+                {
+                    var vector = await context.EmbedContentAsync(data, cancellationToken).ConfigureAwait(false);
+                    FirstValue = vector.Span[0];
+                }
+            }
+
+            return new VdmChoiceDecision("true", 1d, new Dictionary<string, double> { ["true"] = 1d, ["false"] = 0d }, 0d, false, false);
+        }
+    }
+
+    sealed class FixedContentEmbedder(ReadOnlyMemory<float> vector) : IEmbeddingGenerator<DataContent, Embedding<float>>
+    {
+        public int Calls { get; private set; }
+
+        public DataContent? Last { get; private set; }
+
+        public EmbeddingGeneratorMetadata Metadata { get; } = new("test", defaultModelDimensions: vector.Length);
+
+        public Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(
+            IEnumerable<DataContent> values,
+            EmbeddingGenerationOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            var list = values.ToList();
+            Calls += list.Count;
+            Last = list.Count == 0 ? null : list[0];
+            var results = new List<Embedding<float>>(list.Count);
+            for (int i = 0; i < list.Count; i++)
+                results.Add(new Embedding<float>(vector));
+            return Task.FromResult(new GeneratedEmbeddings<Embedding<float>>(results));
+        }
+
+        public object? GetService(Type serviceType, object? serviceKey = null)
+            => serviceType == typeof(EmbeddingGeneratorMetadata) ? Metadata :
+                serviceType.IsInstanceOfType(this) ? this : null;
+
+        public void Dispose()
+        {
+        }
+    }
+
+    sealed class EmbeddingServices : IKeyedServiceProvider
+    {
+        readonly Dictionary<(Type Type, object? Key), object> services = [];
+
+        public void Add(Type serviceType, object? key, object service) => services[(serviceType, key)] = service;
+
+        public object? GetService(Type serviceType) => GetKeyedService(serviceType, null);
+
+        public object? GetKeyedService(Type serviceType, object? serviceKey)
+            => services.TryGetValue((serviceType, serviceKey), out var service) ? service : null;
+
+        public object GetRequiredKeyedService(Type serviceType, object? serviceKey)
+            => GetKeyedService(serviceType, serviceKey) ?? throw new InvalidOperationException($"No service for {serviceType}.");
     }
 }

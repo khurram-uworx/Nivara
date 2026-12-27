@@ -16,21 +16,6 @@ static class VdmHeadApplicability
         return false;
     }
 
-    internal static bool TryGetCosineQuestion(VdmChoiceContext context, out string questionText)
-    {
-        string? text = VdmDecisionMapping.ContentsToText(context.Question.Instructions);
-        if (string.IsNullOrWhiteSpace(text) || context.Options.Count == 0)
-        {
-            if (string.IsNullOrWhiteSpace(text))
-                context.ReportNotApplicable(VdmDecisionMetadata.FallbackReasonMissingQuestion);
-            questionText = string.Empty;
-            return false;
-        }
-
-        questionText = text;
-        return true;
-    }
-
     internal static bool ReportCosineNoneLabel(VdmChoiceContext context, string optionId)
     {
         if (!VdmChoicePolicy.IsNone(optionId))

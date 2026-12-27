@@ -1,3 +1,5 @@
+using Microsoft.Extensions.AI;
+
 namespace Nivara.AI;
 
 /// <summary>
@@ -6,7 +8,7 @@ namespace Nivara.AI;
 /// A non-null abstention is final unless that step sets <see cref="VdmChoiceHeadStep.FallThroughOnAbstention"/>.
 /// If every step falls through, this head returns <c>null</c> so <see cref="VdmDecisionClient"/> can use nearest-outcome evidence.
 /// </summary>
-public sealed class VdmCompositeChoiceHead : IVdmChoiceHead
+public sealed class VdmCompositeChoiceHead : IVdmContentAwareChoiceHead
 {
     readonly VdmChoiceHeadStep[] steps;
 
@@ -45,13 +47,33 @@ public sealed class VdmCompositeChoiceHead : IVdmChoiceHead
     }
 
     /// <inheritdoc />
+    public bool CanRepresent(AIContent content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        for (int i = 0; i < steps.Length; i++)
+        {
+            if (steps[i].Head is IVdmContentAwareChoiceHead aware && aware.CanRepresent(content))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <inheritdoc />
     public async ValueTask<VdmChoiceDecision?> DecideAsync(VdmChoiceContext context, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(context);
+        bool hasNonText = VdmDecisionMapping.HasNonText(context.Question, context.Options);
         foreach (var step in steps)
         {
             cancellationToken.ThrowIfCancellationRequested();
             context.BeginApplicabilityObservation();
+            if (hasNonText && !VdmDecisionMapping.Represents(step.Head, context.Question, context.Options))
+            {
+                context.ReportNotApplicable(VdmDecisionMetadata.FallbackReasonUnrepresentedContent);
+                continue;
+            }
+
             var decision = await step.Head.DecideAsync(context, cancellationToken).ConfigureAwait(false);
             if (decision is null)
                 continue;

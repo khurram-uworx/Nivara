@@ -1,3 +1,4 @@
+using Microsoft.Extensions.AI;
 using System.Numerics.Tensors;
 
 namespace Nivara.AI;
@@ -8,7 +9,7 @@ namespace Nivara.AI;
 /// <see cref="VdmLinearChoiceHead"/>, this head is question/option-aware and works in a no-training
 /// heuristic mode; weighted loading can be added later without breaking the heuristic path.
 /// </summary>
-public sealed class VdmCosineAbstentionChoiceHead : IVdmIdentifiedChoiceHead
+public sealed class VdmCosineAbstentionChoiceHead : IVdmIdentifiedChoiceHead, IVdmContentAwareChoiceHead
 {
     const string NoneLabel = "none";
     const double DefaultBaselineTemperature = 0.067d;
@@ -74,34 +75,28 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmIdentifiedChoiceHead
         double choiceTemperature = DefaultChoiceTemperature)
         => new(dimensions, baselineTemperature, baselineNoneLogit, choiceTemperature);
 
+    /// <inheritdoc />
+    public bool CanRepresent(AIContent content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return true;
+    }
+
     async ValueTask<VdmChoiceDecision?> IVdmChoiceHead.DecideAsync(VdmChoiceContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (!VdmHeadApplicability.TryGetCosineQuestion(context, out string questionText))
+        var embedded = await VdmChoiceEmbeddings.TryEmbedAsync(context, cancellationToken).ConfigureAwait(false);
+        if (embedded is null)
             return null;
 
         var optionLabels = new string[context.Options.Count];
-        var texts = new string[context.Options.Count + 1];
-        for (int i = 0; i < context.Options.Count; i++)
-        {
-            var option = context.Options[i];
-            if (VdmHeadApplicability.ReportCosineNoneLabel(context, option.Id))
-                return null;
+        for (int i = 0; i < optionLabels.Length; i++)
+            optionLabels[i] = context.Options[i].Id;
 
-            optionLabels[i] = option.Id;
-            texts[i] = string.IsNullOrWhiteSpace(option.Description) ? option.Id : option.Description!;
-        }
-
-        texts[^1] = questionText;
-        IReadOnlyList<ReadOnlyMemory<float>> vectors = await context.EmbedTextsAsync(texts, cancellationToken).ConfigureAwait(false);
-        var optionEmbeddings = new ReadOnlyMemory<float>[context.Options.Count];
-        for (int i = 0; i < optionEmbeddings.Length; i++)
-            optionEmbeddings[i] = vectors[i];
-        ReadOnlyMemory<float> questionEmbedding = vectors[^1];
         VdmChoicePolicy.ValidateFinite(context.StateEmbedding.Span, nameof(context));
-        return Score(context.StateEmbedding, questionEmbedding, optionEmbeddings, optionLabels);
+        return Score(context.StateEmbedding, embedded.Value.Question, embedded.Value.Options, optionLabels);
     }
 
     /// <summary>
