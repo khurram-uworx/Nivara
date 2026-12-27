@@ -959,12 +959,13 @@ static class VdmDecisionMapping
         string questionId,
         string? itemKind,
         string? itemId,
-        IVdmChoiceHead? head)
+        IVdmChoiceHead? head,
+        string? headName = null)
     {
-        string headName = head?.GetType().Name ?? "nearest-outcome";
+        string name = headName ?? head?.GetType().Name ?? "nearest-outcome";
         string where = Locate(site, questionId, itemKind, itemId);
         return new NotSupportedException(
-            $"Content of type '{content.GetType().Name}' in {where} is not represented by '{headName}' and is not supported by the Nivara VDM decision client.");
+            $"Content of type '{content.GetType().Name}' in {where} is not represented by '{name}' and is not supported by the Nivara VDM decision client.");
     }
 
     static IEnumerable<NonTextItem> EnumerateNonText(DecisionQuestion question, IReadOnlyList<VdmChoiceOption> options)

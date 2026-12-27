@@ -76,6 +76,17 @@ public sealed class SpaceOpsDecisionClient : IDecisionClient
     /// </summary>
     public double? MembershipQuantile { get; init; }
 
+    /// <summary>
+    /// Gets or sets the MEAI service provider used to resolve an embedder for one non-text request content item.
+    /// Text stays on the constructor embedder. Question and option non-text is not scored; it throws.
+    /// </summary>
+    public IServiceProvider? Services { get; init; }
+
+    /// <summary>
+    /// Gets or sets Nivara registrations that override <see cref="Services"/> for a content type or media type.
+    /// </summary>
+    public VdmEmbeddingOverrides? EmbeddingOverrides { get; init; }
+
     /// <inheritdoc />
     public async Task<DecisionResponse> GetDecisionAsync(
         DecisionRequest request,
@@ -94,8 +105,20 @@ public sealed class SpaceOpsDecisionClient : IDecisionClient
             throw new ArgumentOutOfRangeException(nameof(options), minMargin.Value, "MinMargin must be finite and non-negative.");
         ValidateMembershipGate(distance, membershipGateK, membershipQuantile);
 
-        string stateText = VdmDecisionMapping.StateToText(request);
-        ReadOnlyMemory<float> embedding = await EmbedAsync(stateText, cancellationToken).ConfigureAwait(false);
+        var contentEmbedder = new VdmContentEmbedder(Services, EmbeddingOverrides);
+        var stateInput = VdmDecisionMapping.ClassifyState(request);
+        if (stateInput.Other is not null && !contentEmbedder.CanEmbed(stateInput.Other))
+            throw VdmDecisionMapping.UnsupportedContent(stateInput.Other, "DecisionRequest.Contents", questionId: null, itemKind: null, itemId: null);
+
+        foreach (var question in request.Questions)
+        {
+            if (VdmDecisionMapping.TryGetUnrepresented(question, [], head: null, out var item, out var site, out var kind, out var id))
+                throw VdmDecisionMapping.UnrepresentedContent(item, site, question.Id, kind, id, head: null, headName: nameof(SpaceOpsDecisionClient));
+        }
+
+        ReadOnlyMemory<float> embedding = stateInput.Other is null
+            ? await EmbedAsync(stateInput.Text ?? string.Empty, cancellationToken).ConfigureAwait(false)
+            : RequireReferenceVector(await contentEmbedder.EmbedAsync(stateInput.Other, cancellationToken).ConfigureAwait(false));
 
         bool membershipRefusal = false;
         if (membershipGateK.HasValue && membershipQuantile.HasValue)
@@ -197,6 +220,16 @@ public sealed class SpaceOpsDecisionClient : IDecisionClient
 
         var result = SpaceOps.MembershipByKnnDistance(query.Span, members, k: k, quantile: quantile, cancellationToken: cancellationToken);
         return result.IsMember;
+    }
+
+    ReadOnlyMemory<float> RequireReferenceVector(ReadOnlyMemory<float> vector)
+    {
+        VdmChoicePolicy.ValidateFinite(vector.Span, nameof(vector));
+        if (references.Count > 0 && vector.Length != references[0].Embedding.Length)
+            throw new InvalidOperationException(
+                $"Content embedding length {vector.Length} does not match the reference length {references[0].Embedding.Length}.");
+
+        return vector;
     }
 
     async Task<ReadOnlyMemory<float>> EmbedAsync(string text, CancellationToken cancellationToken)
