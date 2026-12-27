@@ -658,6 +658,8 @@ async Task<int> CompareAnalyses(string dsPath, IncidentScenario sc, int iters, i
         return 1;
     try
     {
+        Console.WriteLine("=== Compare pass: OpenBLAS (analytics) ===");
+        Console.WriteLine("Analytics do not call GEMM. The timings below are the managed path with OpenBLAS registered. Do not record them as an OpenBLAS result. The submit count is the result.");
         BlasDispatch.Reset();
         await RunManagedAnalysis(dsPath, sc, iters, minPeriods);
         var stats = BlasDispatch.Snapshot();
@@ -676,6 +678,8 @@ async Task<int> CompareAnalyses(string dsPath, IncidentScenario sc, int iters, i
     }
     using (device)
     {
+        Console.WriteLine("=== Compare pass: CLBlast (analytics) ===");
+        Console.WriteLine("Analytics do not call GEMM. The timings below are the managed path with a CLBlast session open. Do not record them as a CLBlast result. The submit count is the result.");
         BlasDispatch.Reset();
         await RunManagedAnalysis(dsPath, sc, iters, minPeriods);
         Console.WriteLine($"  CLBlast session open ({device.DeviceName}). No device linear step was created on this analytics pass. Host GEMM submits: {BlasDispatch.Snapshot().GemmCalls}.");
