@@ -26,7 +26,11 @@ public sealed class VdmDecisionClient : IDecisionClient
     readonly IVdmChoiceHead? head;
     readonly string defaultModelId;
 
-    /// <summary>How many times this client ran the terminal nearest-outcome search. A reused refusal does not increment it.</summary>
+    /// <summary>
+    /// How many times this client ran the terminal nearest-outcome search. A reused refusal does not increment it.
+    /// A batch adds one per item after validation and before the store call, because every batch item searches.
+    /// An empty list and a validation failure add nothing.
+    /// </summary>
     internal int TerminalNearestSearchCount { get; private set; }
 
     /// <summary>
@@ -395,6 +399,7 @@ public sealed class VdmDecisionClient : IDecisionClient
         var optionIds = OptionIds(question);
         var (nearestK, minSupport, goal) = ResolveNearestOutcomeOptions(options);
         var policy = ResolveNearestPolicy(options);
+        TerminalNearestSearchCount += stateTexts.Count;
         var decisions = await store.DecideNearestOutcomeBatchAsync(
             stateTexts,
             optionIds,
@@ -450,6 +455,7 @@ public sealed class VdmDecisionClient : IDecisionClient
             prepared[i] = new NearestOutcomeTextBatchItem(item.StateText, optionIds, nearestK, minSupport, goal, policy.Options);
         }
 
+        TerminalNearestSearchCount += items.Count;
         var decisions = await store.DecideNearestOutcomeBatchAsync(prepared, cancellationToken).ConfigureAwait(false);
         var results = new VdmBatchedNearestOutcome[decisions.Count];
         for (int i = 0; i < decisions.Count; i++)
@@ -496,6 +502,7 @@ public sealed class VdmDecisionClient : IDecisionClient
             prepared[i] = new NearestOutcomeVectorBatchItem(item.QueryVector, optionIds, nearestK, minSupport, goal, policy.Options);
         }
 
+        TerminalNearestSearchCount += items.Count;
         var decisions = await store.DecideNearestOutcomeBatchAsync(prepared, cancellationToken).ConfigureAwait(false);
         var results = new VdmBatchedNearestOutcome[decisions.Count];
         for (int i = 0; i < decisions.Count; i++)

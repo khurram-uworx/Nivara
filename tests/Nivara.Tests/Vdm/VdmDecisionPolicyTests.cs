@@ -365,6 +365,7 @@ public class VdmDecisionPolicyTests
         Assert.That(VdmActionMetadata.TryGet(results[0].Answer, out var first), Is.True);
         Assert.That(first!.Action, Is.EqualTo("b"));
         Assert.That(random.Calls, Is.EqualTo(4));
+        Assert.That(client.TerminalNearestSearchCount, Is.EqualTo(2));
     }
 
     [Test]
@@ -380,6 +381,7 @@ public class VdmDecisionPolicyTests
         var results = await client.DecideNearestOutcomeBatchAsync([], question, cancellationToken: canceled.Token);
 
         Assert.That(results, Is.Empty);
+        Assert.That(client.TerminalNearestSearchCount, Is.EqualTo(0));
         Assert.That(async () => await client.DecideNearestOutcomeBatchAsync(null!, question, cancellationToken: canceled.Token),
             Throws.ArgumentNullException);
         Assert.That(async () => await client.DecideNearestOutcomeBatchAsync([], question, new VdmDecisionOptions { Epsilon = 1.5 }, canceled.Token),
@@ -414,7 +416,7 @@ public class VdmDecisionPolicyTests
         Assert.That(results[1].Decision.Action, Is.Null);
         Assert.That(results[2].Decision.Action, Is.Null);
         Assert.That(random.Calls, Is.EqualTo(2));
-        Assert.That(client.TerminalNearestSearchCount, Is.EqualTo(0));
+        Assert.That(client.TerminalNearestSearchCount, Is.EqualTo(3));
     }
 
     [Test]
@@ -496,12 +498,14 @@ public class VdmDecisionPolicyTests
         Assert.That(((ChoiceDecisionAnswer)results[0].Answer).SelectedCandidateId, Is.EqualTo("a"));
         Assert.That(((ChoiceDecisionAnswer)results[1].Answer).SelectedCandidateId, Is.EqualTo("b"));
         Assert.That(empty, Is.Empty);
+        Assert.That(client.TerminalNearestSearchCount, Is.EqualTo(2));
         Assert.That(embedder.Calls, Is.EqualTo(0));
         Assert.That(async () => await client.DecideNearestOutcomeBatchAsync(
         [
             new VdmNearestOutcomeVectorBatchItem(vector, pick),
             new VdmNearestOutcomeVectorBatchItem(vector, pick, new VdmDecisionOptions { Epsilon = 1.5 }),
         ], canceled.Token), Throws.TypeOf<ArgumentOutOfRangeException>());
+        Assert.That(client.TerminalNearestSearchCount, Is.EqualTo(2));
         Assert.That(embedder.Calls, Is.EqualTo(0));
     }
 
