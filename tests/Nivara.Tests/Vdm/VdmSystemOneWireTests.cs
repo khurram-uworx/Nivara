@@ -148,7 +148,37 @@ public class VdmSystemOneWireTests
 
         Assert.That(wire.GetProperty("headId").GetString(), Is.EqualTo("linear"));
         Assert.That(wire.GetProperty("fallbackReason").GetString(), Is.EqualTo("options_mismatch"));
+        Assert.That(wire.GetProperty("fallbackReasons").ValueKind, Is.EqualTo(JsonValueKind.Null));
         Assert.That(wire.GetProperty("choice").GetString(), Is.EqualTo("billing"));
+    }
+
+    [Test]
+    public void Map_Refusal_EmitsFallbackReasonList()
+    {
+        var answer = new UnansweredDecisionAnswer("team", DecisionKind.Choice)
+        {
+            Reason = DecisionUnansweredReason.Refusal
+        };
+        new VdmDecisionMetadata(
+            Calibrated: false,
+            NoneProbability: 0d,
+            Abstained: true,
+            Confidence: 0d,
+            Source: "nearest_outcome",
+            AbstentionReason: null,
+            AbstentionThreshold: null,
+            HeadId: "cosine",
+            FallbackReason: VdmDecisionMetadata.FallbackReasonNoneLabel,
+            FallbackReasons: [VdmDecisionMetadata.FallbackReasonOptionsMismatch, VdmDecisionMetadata.FallbackReasonNoneLabel])
+            .AttachTo(answer);
+
+        var wire = Json(answer);
+        var reasons = wire.GetProperty("fallbackReasons");
+
+        Assert.That(reasons.GetArrayLength(), Is.EqualTo(2));
+        Assert.That(reasons[0].GetString(), Is.EqualTo("options_mismatch"));
+        Assert.That(reasons[1].GetString(), Is.EqualTo("none_label"));
+        Assert.That(wire.GetProperty("fallbackReason").GetString(), Is.EqualTo("none_label"));
     }
 
     static JsonElement Json(DecisionAnswer answer)

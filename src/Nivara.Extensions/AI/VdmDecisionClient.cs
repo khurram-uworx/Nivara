@@ -280,8 +280,19 @@ public sealed class VdmDecisionClient : IDecisionClient
                     AbstentionReason: null,
                     AbstentionThreshold: null,
                     HeadId: ResolveHeadId(context),
-                    FallbackReason: null));
+                    FallbackReason: null,
+                    FallbackReasons: null));
             }
+        }
+
+        if (head is not null && ContainsReservedNone(optionIds))
+        {
+            return DistributionResult.Refused(
+                "nearest_outcome",
+                abstentionReason: null,
+                headId: ResolveHeadId(context),
+                fallbackReason: ResolveFallbackReason(context),
+                fallbackReasons: CopyFallbackReasons(context));
         }
 
         NearestOutcomeDecision nearest;
@@ -297,8 +308,9 @@ public sealed class VdmDecisionClient : IDecisionClient
         var mapped = VdmDecisionMapping.MapNearestDistribution(nearest, optionIds, goal);
         string? headId = head is null ? null : ResolveHeadId(context);
         string? fallbackReason = head is null ? null : ResolveFallbackReason(context);
+        IReadOnlyList<string>? fallbackReasons = head is null ? null : CopyFallbackReasons(context);
         if (mapped.Refused)
-            return DistributionResult.Refused("nearest_outcome", mapped.AbstentionReason, headId: headId, fallbackReason: fallbackReason);
+            return DistributionResult.Refused("nearest_outcome", mapped.AbstentionReason, headId: headId, fallbackReason: fallbackReason, fallbackReasons: fallbackReasons);
 
         return DistributionResult.Success(mapped.Probabilities, new VdmDecisionMetadata(
             Calibrated: false,
@@ -309,8 +321,23 @@ public sealed class VdmDecisionClient : IDecisionClient
             AbstentionReason: null,
             AbstentionThreshold: null,
             HeadId: headId,
-            FallbackReason: fallbackReason));
+            FallbackReason: fallbackReason,
+            FallbackReasons: fallbackReasons));
     }
+
+    static bool ContainsReservedNone(IReadOnlyList<string> optionIds)
+    {
+        for (int i = 0; i < optionIds.Count; i++)
+        {
+            if (string.Equals(optionIds[i], "none", StringComparison.Ordinal))
+                return true;
+        }
+
+        return false;
+    }
+
+    static IReadOnlyList<string> CopyFallbackReasons(VdmChoiceContext? context)
+        => context?.CopyNotApplicableReasons() ?? [];
 
     string? ResolveHeadId(VdmChoiceContext? context)
     {
@@ -378,13 +405,14 @@ public sealed class VdmDecisionClient : IDecisionClient
 
         public static DistributionResult Refused(
             string source,
-            string abstentionReason,
+            string? abstentionReason,
             bool calibrated = false,
             double noneProbability = 0d,
             double confidence = 0d,
             double? abstentionThreshold = null,
             string? headId = null,
-            string? fallbackReason = null)
+            string? fallbackReason = null,
+            IReadOnlyList<string>? fallbackReasons = null)
             => new(null, new VdmDecisionMetadata(
                 calibrated,
                 noneProbability,
@@ -394,7 +422,8 @@ public sealed class VdmDecisionClient : IDecisionClient
                 abstentionReason,
                 abstentionThreshold,
                 headId,
-                fallbackReason));
+                fallbackReason,
+                fallbackReasons));
     }
 
     /// <inheritdoc />

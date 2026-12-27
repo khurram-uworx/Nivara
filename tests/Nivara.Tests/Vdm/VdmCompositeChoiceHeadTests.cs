@@ -312,6 +312,11 @@ public class VdmCompositeChoiceHeadTests
         Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
         Assert.That(metadata!.HeadId, Is.Null);
         Assert.That(metadata.FallbackReason, Is.EqualTo(VdmDecisionMetadata.FallbackReasonMissingQuestion));
+        Assert.That(metadata.FallbackReasons, Is.EqualTo(new[]
+        {
+            VdmDecisionMetadata.FallbackReasonOptionsMismatch,
+            VdmDecisionMetadata.FallbackReasonMissingQuestion
+        }));
         Assert.That(metadata.AbstentionReason, Is.EqualTo(VdmDecisionMetadata.AbstentionReasonMissingEvidence));
         Assert.That(metadata.Source, Is.EqualTo("nearest_outcome"));
     }
@@ -348,6 +353,7 @@ public class VdmCompositeChoiceHeadTests
         Assert.That(metadata.AbstentionReason, Is.EqualTo(VdmDecisionMetadata.AbstentionReasonMissingEvidence));
         Assert.That(metadata.HeadId, Is.EqualTo("nearest"));
         Assert.That(metadata.FallbackReason, Is.EqualTo(VdmDecisionMetadata.FallbackReasonNotApplicable));
+        Assert.That(metadata.FallbackReasons, Is.Empty);
     }
 
     [Test]

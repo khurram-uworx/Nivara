@@ -45,6 +45,7 @@ public sealed record VdmChoiceOption(string Id, string? Description);
 public sealed class VdmChoiceContext
 {
     readonly Func<string, CancellationToken, ValueTask<ReadOnlyMemory<float>>> embedAsync;
+    readonly List<string> notApplicableReasons = [];
     string? notApplicableReason;
     bool reportedThisObservation;
 
@@ -105,15 +106,18 @@ public sealed class VdmChoiceContext
     /// <summary>The last not-applicable reason reported for this question, or <c>null</c> when none was reported.</summary>
     internal string? NotApplicableReason => notApplicableReason;
 
+    /// <summary>Copies every reported not-applicable reason, in report order.</summary>
+    internal string[] CopyNotApplicableReasons() => notApplicableReasons.ToArray();
+
     /// <summary>
-    /// Starts a new observation so the next head's first report can replace an earlier step's reason.
-    /// The previous reason is kept until that next report. A composite calls this before each step.
+    /// Starts a new observation so the next head's first report can be recorded after an earlier step.
+    /// Earlier reports stay in the list. A composite calls this before each step.
     /// </summary>
     internal void BeginApplicabilityObservation() => reportedThisObservation = false;
 
     /// <summary>
     /// Records why this head is about to return <c>null</c>.
-    /// The first report in one observation wins. A later observation may replace it.
+    /// The first report in one observation wins. A later observation appends its own first report.
     /// </summary>
     /// <param name="reason">A non-empty reason. Built-in heads use the <c>FallbackReason*</c> constants.</param>
     public void ReportNotApplicable(string reason)
@@ -123,6 +127,7 @@ public sealed class VdmChoiceContext
             return;
 
         notApplicableReason = reason;
+        notApplicableReasons.Add(reason);
         reportedThisObservation = true;
     }
 

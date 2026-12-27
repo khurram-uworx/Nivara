@@ -34,9 +34,15 @@ namespace Nivara.AI;
 /// head does not identify itself and the caller did not set <see cref="VdmDecisionClient.HeadId"/>.
 /// </param>
 /// <param name="FallbackReason">
-/// Why a configured head returned <c>null</c> before nearest-outcome ran, or <c>null</c> when that
-/// did not happen. A head success or head refusal is not a fallback. Values are the
-/// <c>FallbackReason*</c> constants, or any non-empty string a custom head reported.
+/// The last reason a configured head reported before nearest-outcome ran, or <c>not_applicable</c>
+/// when a head returned <c>null</c> and reported nothing. <c>null</c> when this answer is not a
+/// head-skip fallback. A head success or head refusal is not a fallback.
+/// </param>
+/// <param name="FallbackReasons">
+/// Every not-applicable reason reported before nearest-outcome ran, in report order, or <c>null</c>
+/// when this answer is not a head-skip fallback. An empty list means the head returned <c>null</c>
+/// and reported nothing. <see cref="FallbackReason"/> is the last entry, or <c>not_applicable</c>
+/// when the list is empty. Equality of this list is by reference, not by contents.
 /// </param>
 public sealed record VdmDecisionMetadata(
     bool Calibrated,
@@ -47,7 +53,8 @@ public sealed record VdmDecisionMetadata(
     string? AbstentionReason,
     double? AbstentionThreshold,
     string? HeadId,
-    string? FallbackReason)
+    string? FallbackReason,
+    IReadOnlyList<string>? FallbackReasons)
 {
     /// <summary>
     /// Initializes metadata without an abstention reason, threshold, head id, or fallback reason.
@@ -59,7 +66,7 @@ public sealed record VdmDecisionMetadata(
     /// <param name="Confidence">Selected-answer confidence, or 0 for a nearest-outcome refusal.</param>
     /// <param name="Source">Decision source: <c>head</c> or <c>nearest_outcome</c>.</param>
     public VdmDecisionMetadata(bool Calibrated, double NoneProbability, bool Abstained, double Confidence, string Source)
-        : this(Calibrated, NoneProbability, Abstained, Confidence, Source, AbstentionReason: null, AbstentionThreshold: null, HeadId: null, FallbackReason: null)
+        : this(Calibrated, NoneProbability, Abstained, Confidence, Source, AbstentionReason: null, AbstentionThreshold: null, HeadId: null, FallbackReason: null, FallbackReasons: null)
     {
     }
 
@@ -82,7 +89,7 @@ public sealed record VdmDecisionMetadata(
         string Source,
         string? AbstentionReason,
         double? AbstentionThreshold)
-        : this(Calibrated, NoneProbability, Abstained, Confidence, Source, AbstentionReason, AbstentionThreshold, HeadId: null, FallbackReason: null)
+        : this(Calibrated, NoneProbability, Abstained, Confidence, Source, AbstentionReason, AbstentionThreshold, HeadId: null, FallbackReason: null, FallbackReasons: null)
     {
     }
 
@@ -129,6 +136,67 @@ public sealed record VdmDecisionMetadata(
         Source = this.Source;
         AbstentionReason = this.AbstentionReason;
         AbstentionThreshold = this.AbstentionThreshold;
+    }
+
+    /// <summary>
+    /// Initializes metadata without a fallback-reason list.
+    /// Existing positional and named callers keep this constructor.
+    /// </summary>
+    /// <param name="Calibrated">Whether a temperature calibration transform was fitted and applied.</param>
+    /// <param name="NoneProbability">Probability mass of the modeled none/no-match outcome.</param>
+    /// <param name="Abstained">Whether the engine abstained.</param>
+    /// <param name="Confidence">Selected-answer confidence, or 0 for a nearest-outcome refusal.</param>
+    /// <param name="Source">Decision source: <c>head</c> or <c>nearest_outcome</c>.</param>
+    /// <param name="AbstentionReason">Why a refusal abstained, or <c>null</c> on an answered decision.</param>
+    /// <param name="AbstentionThreshold">Confidence threshold carried on the head decision, or <c>null</c>.</param>
+    /// <param name="HeadId">Stable head id, or <c>null</c>.</param>
+    /// <param name="FallbackReason">Last reported skip reason, or <c>null</c> when this is not a fallback.</param>
+    public VdmDecisionMetadata(
+        bool Calibrated,
+        double NoneProbability,
+        bool Abstained,
+        double Confidence,
+        string Source,
+        string? AbstentionReason,
+        double? AbstentionThreshold,
+        string? HeadId,
+        string? FallbackReason)
+        : this(Calibrated, NoneProbability, Abstained, Confidence, Source, AbstentionReason, AbstentionThreshold, HeadId, FallbackReason, FallbackReasons: null)
+    {
+    }
+
+    /// <summary>
+    /// Deconstructs the nine metadata fields from the head-identity addition. The reason list is not included.
+    /// </summary>
+    /// <param name="Calibrated">Whether a temperature calibration transform was fitted and applied.</param>
+    /// <param name="NoneProbability">Probability mass of the modeled none/no-match outcome.</param>
+    /// <param name="Abstained">Whether the engine abstained.</param>
+    /// <param name="Confidence">Selected-answer confidence, or 0 for a nearest-outcome refusal.</param>
+    /// <param name="Source">Decision source: <c>head</c> or <c>nearest_outcome</c>.</param>
+    /// <param name="AbstentionReason">Why a refusal abstained, or <c>null</c> on an answered decision.</param>
+    /// <param name="AbstentionThreshold">Confidence threshold carried on the head decision, or <c>null</c>.</param>
+    /// <param name="HeadId">Stable head id, or <c>null</c>.</param>
+    /// <param name="FallbackReason">Last reported skip reason, or <c>null</c> when this is not a fallback.</param>
+    public void Deconstruct(
+        out bool Calibrated,
+        out double NoneProbability,
+        out bool Abstained,
+        out double Confidence,
+        out string Source,
+        out string? AbstentionReason,
+        out double? AbstentionThreshold,
+        out string? HeadId,
+        out string? FallbackReason)
+    {
+        Calibrated = this.Calibrated;
+        NoneProbability = this.NoneProbability;
+        Abstained = this.Abstained;
+        Confidence = this.Confidence;
+        Source = this.Source;
+        AbstentionReason = this.AbstentionReason;
+        AbstentionThreshold = this.AbstentionThreshold;
+        HeadId = this.HeadId;
+        FallbackReason = this.FallbackReason;
     }
 
     /// <summary>Additional-properties key used to store VDM metadata on a MEAI decision answer.</summary>

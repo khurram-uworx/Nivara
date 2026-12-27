@@ -29,7 +29,8 @@ public static class VdmSystemOneWire
                 ["abstained"] = refused?.Abstained ?? true,
                 ["threshold"] = refused?.AbstentionThreshold,
                 ["headId"] = refused?.HeadId,
-                ["fallbackReason"] = refused?.FallbackReason
+                ["fallbackReason"] = refused?.FallbackReason,
+                ["fallbackReasons"] = refused?.FallbackReasons
             };
         }
 
@@ -72,6 +73,7 @@ public static class VdmSystemOneWire
         wire["noneProbability"] = metadata?.NoneProbability ?? 0d;
         wire["headId"] = metadata?.HeadId;
         wire["fallbackReason"] = metadata?.FallbackReason;
+        wire["fallbackReasons"] = metadata?.FallbackReasons;
         return wire;
     }
 

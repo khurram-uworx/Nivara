@@ -675,6 +675,7 @@ public class VdmDecisionClientTests
         Assert.That(metadata!.Source, Is.EqualTo("nearest_outcome"));
         Assert.That(metadata.HeadId, Is.Null);
         Assert.That(metadata.FallbackReason, Is.EqualTo(VdmDecisionMetadata.FallbackReasonNotApplicable));
+        Assert.That(metadata.FallbackReasons, Is.Empty);
     }
 
     [Test]
@@ -847,6 +848,7 @@ public class VdmDecisionClientTests
         Assert.That(metadata!.Source, Is.EqualTo("nearest_outcome"));
         Assert.That(metadata.HeadId, Is.EqualTo("linear"));
         Assert.That(metadata.FallbackReason, Is.EqualTo(VdmDecisionMetadata.FallbackReasonOptionsMismatch));
+        Assert.That(metadata.FallbackReasons, Is.EqualTo(new[] { VdmDecisionMetadata.FallbackReasonOptionsMismatch }));
         Assert.That(metadata.AbstentionReason, Is.Null);
     }
 
@@ -865,6 +867,7 @@ public class VdmDecisionClientTests
         Assert.That(metadata!.Source, Is.EqualTo("nearest_outcome"));
         Assert.That(metadata.HeadId, Is.EqualTo("linear"));
         Assert.That(metadata.FallbackReason, Is.EqualTo(VdmDecisionMetadata.FallbackReasonOptionsMismatch));
+        Assert.That(metadata.FallbackReasons, Is.EqualTo(new[] { VdmDecisionMetadata.FallbackReasonOptionsMismatch }));
         Assert.That(metadata.AbstentionReason, Is.EqualTo(VdmDecisionMetadata.AbstentionReasonMissingEvidence));
     }
 
@@ -932,7 +935,62 @@ public class VdmDecisionClientTests
         Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
         Assert.That(metadata!.HeadId, Is.EqualTo("custom"));
         Assert.That(metadata.FallbackReason, Is.EqualTo("custom_skip"));
+        Assert.That(metadata.FallbackReasons, Is.EqualTo(new[] { "custom_skip" }));
         Assert.That(metadata.Source, Is.EqualTo("nearest_outcome"));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_ReservedNoneAfterHeadSkip_RefusesWithoutSearching()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateSeededStoreAsync(embedder);
+        var head = VdmCosineAbstentionChoiceHead.Heuristic(dimensions: 384);
+        using var client = new VdmDecisionClient(store, head);
+
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("none", "no match"),
+                new DecisionCandidate("billing", "payments")
+            ], "Route the issue")
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
+
+        var response = await client.GetDecisionAsync(request);
+        var answer = (UnansweredDecisionAnswer)response.Answers[0];
+
+        Assert.That(answer.Reason, Is.EqualTo(DecisionUnansweredReason.Refusal));
+        Assert.That(client.TerminalNearestSearchCount, Is.EqualTo(0));
+        Assert.That(VdmDecisionMetadata.TryGet(answer, out var metadata), Is.True);
+        Assert.That(metadata!.Source, Is.EqualTo("nearest_outcome"));
+        Assert.That(metadata.HeadId, Is.EqualTo("cosine"));
+        Assert.That(metadata.FallbackReason, Is.EqualTo(VdmDecisionMetadata.FallbackReasonNoneLabel));
+        Assert.That(metadata.FallbackReasons, Is.EqualTo(new[] { VdmDecisionMetadata.FallbackReasonNoneLabel }));
+        Assert.That(metadata.AbstentionReason, Is.Null);
+        Assert.That(metadata.Confidence, Is.EqualTo(0d));
+    }
+
+    [Test]
+    public async Task GetDecisionAsync_ReservedNoneWithoutHead_StillThrows()
+    {
+        using var embedder = new HashEmbeddingGenerator(dimensions: 384);
+        var store = await CreateStoreAsync(embedder);
+        using var client = new VdmDecisionClient(store);
+        var request = new DecisionRequest([
+            new ChoiceDecisionQuestion("team",
+            [
+                new DecisionCandidate("none", "no match"),
+                new DecisionCandidate("billing", "payments")
+            ])
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("refund duplicate charge billing")
+        };
+
+        var ex = await Assert.ThrowsAsync<ArgumentException>(async () => await client.GetDecisionAsync(request));
+        Assert.That(ex!.Message, Does.Contain("none"));
     }
 
     [Test]
