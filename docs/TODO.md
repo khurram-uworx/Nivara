@@ -119,7 +119,9 @@ Downstream of `CreateFilteredColumn` / `ReorderColumn` is unchanged. `QueryFrame
 
 ## Verification
 
-Targeted tests, not the full suite, until the PR test plan:
+Run 2026-12-28. Targeted tests passed (IndexGather, FilterRun, RowGroupGather, Parquet streaming, row-group filter, lazy execution, query executor, incident analysis, async streaming). Full suite not run.
+
+Benchmark, Release, sequential, `analyze --benchmark --scenario A` on `samples/data/benchmark-1m`. Baseline was the committed `release/vCurrent/nivaraincident-1m-nivara.txt`. New capture replaced that file after comparison. Filter and sort lines dropped. Rank was 6.6 s while survivors stayed chunked; flattening them brought Rank back to 1450.8 ms on the second capture. The 1 s and 3 s end-to-end bars are not claimed. DocsCoveragePins do not move: no new `docs/*.md`, no new `File.cs` citation, and `docs/plan/` is outside the document scan.
 
 - Two `Where`s on an in-memory frame match sequential filters, and the reflection counter does not move.
 - A two-row-group Parquet file whose window keeps rows from both groups and drops rows inside a group matches filter-after-full-read. A skipped group between two kept groups does not end the scan.
