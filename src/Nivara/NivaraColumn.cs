@@ -15,7 +15,7 @@ namespace Nivara;
 /// </summary>
 /// <typeparam name="T">The type of elements in the column</typeparam>
 [CollectionBuilder(typeof(NivaraColumn), nameof(NivaraColumn.Create))]
-public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, IEquatable<NivaraColumn<T>>
+public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, IEquatable<NivaraColumn<T>>, IIndexGather
 {
     /// <summary>
     /// Performs vectorized element-wise multiplication with a scalar
@@ -1798,6 +1798,81 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
     int IColumn.ContentHashCode()
     {
         return ContentHashCode();
+    }
+
+    IColumn IIndexGather.Gather(int[] indices)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        ArgumentNullException.ThrowIfNull(indices);
+
+        var values = new T[indices.Length];
+        if (indices.Length == 0)
+            return CreateFromOwnedArray(values);
+
+        if (Nullable.GetUnderlyingType(typeof(T)) != null)
+            return gatherNullable(indices, values);
+
+        if (storage.TryGetSpan(out var span))
+        {
+            for (int i = 0; i < indices.Length; i++)
+                values[i] = span[indices[i]];
+            return CreateFromOwnedArray(values);
+        }
+
+        return gatherMasked(indices, values, storage.HasNulls);
+    }
+
+    NivaraColumn<T> gatherNullable(int[] indices, T[] values)
+    {
+        var nullMask = new bool[indices.Length];
+        bool anyNull = false;
+        for (int i = 0; i < indices.Length; i++)
+        {
+            int index = indices[i];
+            if (IsNull(index))
+            {
+                nullMask[i] = true;
+                anyNull = true;
+            }
+            else
+            {
+                values[i] = storage[index];
+            }
+        }
+
+        if (anyNull)
+            return CreateFromOwnedArrays(values, nullMask);
+        return CreateFromOwnedArray(values);
+    }
+
+    NivaraColumn<T> gatherMasked(int[] indices, T[] values, bool hasNulls)
+    {
+        if (!hasNulls)
+        {
+            for (int i = 0; i < indices.Length; i++)
+                values[i] = storage[indices[i]];
+            return CreateFromOwnedArray(values);
+        }
+
+        var nullMask = new bool[indices.Length];
+        bool anyNull = false;
+        for (int i = 0; i < indices.Length; i++)
+        {
+            int index = indices[i];
+            if (IsNull(index))
+            {
+                nullMask[i] = true;
+                anyNull = true;
+            }
+            else
+            {
+                values[i] = storage[index];
+            }
+        }
+
+        if (anyNull)
+            return CreateFromOwnedArrays(values, nullMask);
+        return CreateFromOwnedArray(values);
     }
 
     /// <summary>
