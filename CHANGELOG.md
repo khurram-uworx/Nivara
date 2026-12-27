@@ -14,6 +14,7 @@ All notable changes to Nivara are documented here. Released versions are publish
 
 ### Added
 
+- **NivaraVdm `--decision-log`**: opt-in sample mode that runs `DecideNearestOutcomeBatchAsync` with epsilon-greedy metadata, prints `OutcomeDecisionLog` rows, and ranks a fixed tie with `VdmRanking.RankCandidates`. `--embedder hash` is the deterministic path. The mode exits before the trained head and the endpoint. No public API change.
 - **Parquet column projection**: `ParquetReadOptions.Columns` decodes only the named fields. Null or empty still reads every column. A missing name throws. Scan opens the file with a 1 MB sequential buffer.
 
 - **VDM MEAI action policy**: `VdmDecisionOptions` can opt into epsilon-greedy sampling, an unsupported-value prior, metadata filters, exact match, and a decision trace. A non-null epsilon requires `Random` or `RandomSeed`; the client does not use `Random.Shared`, and `Random` is not read from additional properties. The MEAI selected value stays the evidence answer. A sampled action is attached as `VdmActionMetadata` (`nivara.vdm.action`) and can be logged with `ToLog`. Refusal stays `UnansweredDecisionAnswer`. `DecideNearestOutcomeBatchAsync` maps 1 to 128 state texts through that same answer path and does not run a configured head. `VdmChoiceContext.NearestDecisionOptions` is the policy a nearest-outcome head should forward. `Clone` copies the VDM knobs, shares the `Random` instance, and copies the filter dictionary. No off-policy estimator.

@@ -9,7 +9,7 @@ A sample showing a Venn/VDM-style decision flow on .NET, composed the platform-n
 NivaraVdm seeds an app-owned outcome store with past cases (text + option + outcome + vector), then makes typed decisions two ways:
 
 - **`nearest_outcome` (no trained head)** - embeds the query via MEAI, searches the MEVD vector collection, reduces per-option evidence in a NivaraFrame (mean outcome, count, spread, mean distance, evidence IDs), and picks the option with the best supported outcome. Optional epsilon-greedy metadata (`NearestOutcomeDecisionOptions`) records the sampled action, its propensity, and whether it was exploratory; batch decisions (`DecideNearestOutcomeBatchAsync`) process 1–128 query vectors or state texts in input order.
-- **Ranking and decision logging** - `VdmRanking.RankCandidates` deterministically ranks 1–512 per-row candidate scores (descending score, ordinal candidate-id tie break; raw scores preserved, normalized `RankWeight` is a convenience only). `OutcomeDecisionLog.FromDecision` captures answer, sampled action/propensity, goal, and evidence ids for offline logs. Propensities and logs are for external/offline evaluation: Nivara ships no IPS/SNIPS/ESS or other off-policy estimator, and ranking scores are not a posterior or a distribution over candidates.
+- **Ranking and decision logging** - `VdmRanking.RankCandidates` deterministically ranks 1–512 per-row candidate scores (descending score, ordinal candidate-id tie break; raw scores preserved, normalized `RankWeight` is a convenience only). `OutcomeDecisionLog.FromDecision` captures answer, sampled action/propensity, goal, and evidence ids for offline logs. `--decision-log` runs the batch, epsilon-metadata, ranking, and log calls on the hash path and exits before the trained head. Propensities and logs are for external/offline evaluation: Nivara ships no IPS/SNIPS/ESS or other off-policy estimator, and ranking scores are not a posterior or a distribution over candidates.
 - **Trained VDM head (linear choice family)** — trains a small `VdmLinearChoiceHead` with Nivara AutoDiff over frozen embeddings (cross-entropy on named options), then predicts choice probabilities/confidence/abstention. The demo and the endpoint use a seeded head trained on six seeds. `acct-3`, `bill-3`, and `ship-3` are held out. `CalibrateTemperature(..., apply: true)` fits the softmax temperature on that slice, and a positive held-out coverage threshold can replace the `0.5` floor. The demo then prints `EvaluateCalibration` for that slice (ECE, Brier, mean NLL, coverage, answered accuracy, and non-empty reliability bins). Those numbers do not change `Calibrated` and are not a certification. The printed billing query can abstain while keeping the argmax label. A second head with `includeNone` and threshold `1.0` prints a `none` refusal and is not served.
 - **Space operations (no head)** — `SpaceOps` answers geometric questions over the same embeddings: nearest reference, k-NN outlier scores, k-NN membership, and a seeded RBF MMD population-shift test. No training, no MEVD/MEAI dependency, and explicitly not a posterior.
 - **Space-ops agent tools** — `SpaceOpsAIFunctions` exposes `NearestReference`, `MembershipByKnnDistance`, `PopulationShiftRbfMmd`, `CompareChoiceLogits`, `KnnOutlierScores`, and `LeaveOneOutCentroidDistances` as MEAI `AIFunction` tools with flat-array JSON inputs, caveated descriptions, and clear input validation.
@@ -43,6 +43,10 @@ dotnet run --project samples/NivaraVdm -c Release -- --space-ops --embedder hash
 # Space operations registered and invoked as MEAI AIFunction agent tools
 dotnet run --project samples/NivaraVdm -c Release -- --space-ops-tools --embedder hash
 
+# Batch nearest-outcome decisions, epsilon metadata, ranking, and outcome logs.
+# Deterministic on --embedder hash. Exits before the trained head and the endpoint.
+dotnet run --project samples/NivaraVdm -c Release -- --decision-log --embedder hash
+
 # Run demo + start the SystemOne-shaped endpoint on http://localhost:5080
 dotnet run --project samples/NivaraVdm -c Release -- --embedder minilm
 ```
@@ -57,6 +61,7 @@ Options:
 - `--benchmark`: run in-process benchmark (warmup + timed iterations, median/mean/min/max). Workload = embed + MEVD store + nearest_outcome + train linear head (9 examples, 300 epochs, lr 0.05, weightSeed 1, uncalibrated, no abstention threshold) + 1 prediction. This is not the demo head.
 - `--space-ops`: run the geometric space-ops demo over the seed embeddings (nearest reference, k-NN outliers, membership, population shift) and exit. No head/training.
 - `--space-ops-tools`: register the `SpaceOps` MEAI `AIFunction` tools, print their names/descriptions, invoke `spaceNearestReference` with JSON-shaped arguments over the seed embeddings, and exit. No head/training.
+- `--decision-log`: run `DecideNearestOutcomeBatchAsync` over three fixed state texts with `NearestOutcomeDecisionOptions { Epsilon = 0.2, Random = new Random(14) }`, print one `OutcomeDecisionLog` row per state (action, propensity, exploratory, evidence ids in option order), then `VdmRanking.RankCandidates` on fixed scores that tie (`acct-3` before `bill-3`). Exits before head training and the endpoint. `--embedder hash` is the deterministic path. Seed 14 is fixed so the first item explores on this runtime; propensity numbers are not a cross-runtime contract. No IPS/SNIPS/ESS. Rank weight is not a posterior. `--benchmark` and `--space-ops` / `--space-ops-tools` are checked first and win if combined with this flag. `--silk` is still constructed at startup and still fails closed without OpenCL; this mode does not use it.
 - `--warmup N` / `--iters N`: benchmark pass counts (defaults: 3 warmup, 10 timed).
 - `--model-dir <path>`: override model directory for `minilm`/`embeddinggemma2`.
 - `--silk`: run SpaceOps and both VDM heads on Silk/OpenCL. Construction fails if OpenCL is unavailable; there is no CPU fallback. Without this flag the heads stay on CPU even when `--embedder minilm` or `embeddinggemma2` already runs the reader on Silk. F32 only. This is a showcase, not a throughput recommendation: a few output classes do not hide kernel launch cost.
@@ -160,9 +165,9 @@ flowchart LR
 | `VdmDecisionClient` / MEAI `IDecisionClient` | `Program.cs` | `/v1/systemone` SystemOne/Ollama wire endpoint mapped to MEAI `DecisionRequest`/`DecisionResponse` internally |
 | `SpaceOps` (nearest/membership/shift/counterfactual) | `Program.cs` | Geometric vector-space decisions over caller-supplied embeddings; no head/training, not a posterior |
 | `SpaceOpsAIFunctions` (MEAI `AIFunction`) | `Program.cs` | Agent-tool wrappers with flat-array JSON inputs, caveated descriptions, and clear input errors |
-| `NearestOutcomeDecisionOptions` / `DecideNearestOutcomeBatchAsync` | `OutcomeStore.cs` | Optional epsilon-greedy action/propensity metadata and ordered batch decisions (1–128 items) |
-| `VdmRanking.RankCandidates` | `VdmRanking.cs` | Deterministic pointwise score ranking (raw score, ordinal tie break, convenience rank weight, not a posterior) |
-| `OutcomeDecisionLog.FromDecision` | `OutcomeRecord.cs` | Offline decision-log record capturing action, propensity, exploratory flag, goal, and evidence ids |
+| `NearestOutcomeDecisionOptions` / `DecideNearestOutcomeBatchAsync` | `OutcomeStore.cs`, `Program.cs` `--decision-log` | Optional epsilon-greedy action/propensity metadata and ordered batch decisions (1–128 items) |
+| `VdmRanking.RankCandidates` | `VdmRanking.cs`, `Program.cs` `--decision-log` | Deterministic pointwise score ranking (raw score, ordinal tie break, convenience rank weight, not a posterior) |
+| `OutcomeDecisionLog.FromDecision` | `OutcomeRecord.cs`, `Program.cs` `--decision-log` | Offline decision-log record capturing action, propensity, exploratory flag, goal, and evidence ids |
 
 ## Files
 
