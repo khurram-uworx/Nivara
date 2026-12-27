@@ -319,6 +319,34 @@ public class VdmDecisionClientTests
     }
 
     [Test]
+    public async Task GetDecisionAsync_MediaTypeOverride_WinsOverUnkeyedService()
+    {
+        using var embedder = new CountingEmbedder();
+        var store = await CreateCountingStoreAsync(embedder);
+        var fromServices = new FixedContentEmbedder(Vector(384, 1f));
+        var fromOverride = new FixedContentEmbedder(Vector(384, 3f));
+        var services = new EmbeddingServices();
+        services.Add(typeof(IEmbeddingGenerator<DataContent, Embedding<float>>), null, fromServices);
+        var probe = new ProbeHead();
+        using var client = new VdmDecisionClient(store, probe)
+        {
+            Services = services,
+            EmbeddingOverrides = new VdmEmbeddingOverrides().Use("image", fromOverride)
+        };
+
+        await client.GetDecisionAsync(new DecisionRequest([
+            new BinaryDecisionQuestion("q", [new TextContent("photo?")], [new DataContent(new byte[] { 4 }, "image/png")], [new TextContent("no")])
+        ])
+        {
+            State = JsonSerializer.SerializeToElement("photo")
+        });
+
+        Assert.That(probe.FirstValue, Is.EqualTo(3f));
+        Assert.That(fromOverride.Calls, Is.EqualTo(1));
+        Assert.That(fromServices.Calls, Is.EqualTo(0));
+    }
+
+    [Test]
     public void GetDecisionAsync_ImageInstructionsWithoutGenerator_DoesNotEmbedOrCallHead()
     {
         using var embedder = new CountingEmbedder();
