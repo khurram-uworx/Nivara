@@ -1,3 +1,4 @@
+using Microsoft.Extensions.AI;
 using System.Numerics.Tensors;
 
 namespace Nivara.AI;
@@ -8,7 +9,7 @@ namespace Nivara.AI;
 /// <see cref="VdmLinearChoiceHead"/>, this head is question/option-aware and works in a no-training
 /// heuristic mode; weighted loading can be added later without breaking the heuristic path.
 /// </summary>
-public sealed class VdmCosineAbstentionChoiceHead : IVdmIdentifiedChoiceHead
+public sealed class VdmCosineAbstentionChoiceHead : IVdmIdentifiedChoiceHead, IVdmContentAwareChoiceHead
 {
     const string NoneLabel = "none";
     const double DefaultBaselineTemperature = 0.067d;
@@ -73,6 +74,13 @@ public sealed class VdmCosineAbstentionChoiceHead : IVdmIdentifiedChoiceHead
         double baselineNoneLogit = DefaultBaselineNoneLogit,
         double choiceTemperature = DefaultChoiceTemperature)
         => new(dimensions, baselineTemperature, baselineNoneLogit, choiceTemperature);
+
+    /// <inheritdoc />
+    public bool CanRepresent(AIContent content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return true;
+    }
 
     async ValueTask<VdmChoiceDecision?> IVdmChoiceHead.DecideAsync(VdmChoiceContext context, CancellationToken cancellationToken)
     {

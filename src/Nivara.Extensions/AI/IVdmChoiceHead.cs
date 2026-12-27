@@ -25,6 +25,20 @@ public interface IVdmChoiceHead
 }
 
 /// <summary>
+/// An <see cref="IVdmChoiceHead"/> that will use a non-text <see cref="AIContent"/> item instead of ignoring it.
+/// The decision client throws when a question carries such an item and the configured head does not implement this.
+/// </summary>
+public interface IVdmContentAwareChoiceHead : IVdmChoiceHead
+{
+    /// <summary>
+    /// Returns <c>true</c> when this head will embed or otherwise use <paramref name="content"/> rather than ignore it.
+    /// </summary>
+    /// <param name="content">A non-text content item from the question or an option.</param>
+    /// <returns><c>true</c> when the head represents the item.</returns>
+    bool CanRepresent(AIContent content);
+}
+
+/// <summary>
 /// An <see cref="IVdmChoiceHead"/> that publishes a stable id for decision metadata.
 /// Implementing this interface is optional. The decision client does not require it.
 /// </summary>

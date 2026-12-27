@@ -1,3 +1,4 @@
+using Microsoft.Extensions.AI;
 using Nivara.AI;
 using System.Numerics.Tensors;
 
@@ -13,7 +14,7 @@ namespace Nivara.Silk;
 /// only question and options are centered, matching <see cref="VdmCosineAbstentionChoiceHead"/>.
 /// Temperature and abstention stay on the host over downloaded logits.
 /// </remarks>
-public sealed class SilkVdmCosineAbstentionChoiceHead : IVdmIdentifiedChoiceHead
+public sealed class SilkVdmCosineAbstentionChoiceHead : IVdmIdentifiedChoiceHead, IVdmContentAwareChoiceHead
 {
     const string NoneLabel = "none";
     const double DefaultBaselineTemperature = 0.067d;
@@ -78,6 +79,13 @@ public sealed class SilkVdmCosineAbstentionChoiceHead : IVdmIdentifiedChoiceHead
     /// This is not ECE certification.
     /// </summary>
     public bool IsCalibrated => isCalibrated;
+
+    /// <inheritdoc />
+    public bool CanRepresent(AIContent content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return true;
+    }
 
     /// <inheritdoc />
     public async ValueTask<VdmChoiceDecision?> DecideAsync(VdmChoiceContext context, CancellationToken cancellationToken = default)

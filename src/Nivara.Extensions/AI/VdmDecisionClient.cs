@@ -334,6 +334,9 @@ public sealed class VdmDecisionClient : IDecisionClient
                 VdmDecisionMetadata.AbstentionReasonMissingEvidence,
                 headId: ResolveHeadId(context: null));
 
+        if (VdmDecisionMapping.TryGetUnrepresented(question, options, head, out var unrepresented, out var site, out var itemKind, out var itemId))
+            throw VdmDecisionMapping.UnrepresentedContent(unrepresented, site, question.Id, itemKind, itemId, head);
+
         VdmChoiceContext? context = null;
         if (head is not null)
         {
@@ -395,6 +398,9 @@ public sealed class VdmDecisionClient : IDecisionClient
                     ActionMetadata(policy, context.ProducedNearestDecision));
             }
         }
+
+        if (VdmDecisionMapping.TryGetUnrepresented(question, options, head: null, out var dropped, out var droppedSite, out var droppedKind, out var droppedId))
+            throw VdmDecisionMapping.UnrepresentedContent(dropped, droppedSite, question.Id, droppedKind, droppedId, head: null);
 
         if (head is not null && ContainsReservedNone(optionIds))
         {
@@ -900,6 +906,118 @@ static class VdmDecisionMapping
                 return;
         }
     }
+
+    internal static bool HasNonText(DecisionQuestion question, IReadOnlyList<VdmChoiceOption> options)
+    {
+        foreach (var _ in EnumerateNonText(question, options))
+            return true;
+        return false;
+    }
+
+    internal static bool Represents(IVdmChoiceHead head, DecisionQuestion question, IReadOnlyList<VdmChoiceOption> options)
+    {
+        foreach (var item in EnumerateNonText(question, options))
+        {
+            if (head is not IVdmContentAwareChoiceHead aware || !aware.CanRepresent(item.Content))
+                return false;
+        }
+
+        return true;
+    }
+
+    internal static bool TryGetUnrepresented(
+        DecisionQuestion question,
+        IReadOnlyList<VdmChoiceOption> options,
+        IVdmChoiceHead? head,
+        out AIContent content,
+        out string site,
+        out string? itemKind,
+        out string? itemId)
+    {
+        foreach (var item in EnumerateNonText(question, options))
+        {
+            if (head is not IVdmContentAwareChoiceHead aware || !aware.CanRepresent(item.Content))
+            {
+                content = item.Content;
+                site = item.Site;
+                itemKind = item.ItemKind;
+                itemId = item.ItemId;
+                return true;
+            }
+        }
+
+        content = null!;
+        site = string.Empty;
+        itemKind = null;
+        itemId = null;
+        return false;
+    }
+
+    internal static NotSupportedException UnrepresentedContent(
+        AIContent content,
+        string site,
+        string questionId,
+        string? itemKind,
+        string? itemId,
+        IVdmChoiceHead? head)
+    {
+        string headName = head?.GetType().Name ?? "nearest-outcome";
+        string where = Locate(site, questionId, itemKind, itemId);
+        return new NotSupportedException(
+            $"Content of type '{content.GetType().Name}' in {where} is not represented by '{headName}' and is not supported by the Nivara VDM decision client.");
+    }
+
+    static IEnumerable<NonTextItem> EnumerateNonText(DecisionQuestion question, IReadOnlyList<VdmChoiceOption> options)
+    {
+        if (FirstNonText(question.Instructions) is AIContent instruction)
+            yield return new NonTextItem(instruction, "DecisionQuestion.Instructions", null, null);
+
+        switch (question)
+        {
+            case BinaryDecisionQuestion binary:
+                if (FirstNonText(binary.TrueDescription) is AIContent trueItem)
+                    yield return new NonTextItem(trueItem, "BinaryDecisionQuestion.TrueDescription", null, null);
+                if (FirstNonText(binary.FalseDescription) is AIContent falseItem)
+                    yield return new NonTextItem(falseItem, "BinaryDecisionQuestion.FalseDescription", null, null);
+                yield break;
+            case ChoiceDecisionQuestion choice:
+                foreach (var candidate in choice.Candidates)
+                {
+                    if (FirstNonText(candidate.Description) is AIContent item)
+                        yield return new NonTextItem(item, "DecisionCandidate.Description", "candidate", candidate.Id);
+                }
+                yield break;
+            case ScoreDecisionQuestion score:
+                foreach (var level in score.Levels)
+                {
+                    if (FirstNonText(level.Description) is AIContent item)
+                        yield return new NonTextItem(item, "DecisionScoreLevel.Description", "level", level.Id);
+                }
+                yield break;
+        }
+
+        foreach (var option in options)
+        {
+            if (option.Contents.Count == 1 && option.Contents[0] is AIContent item && item is not TextContent)
+                yield return new NonTextItem(item, "VdmChoiceOption.Contents", "option", option.Id);
+        }
+    }
+
+    static AIContent? FirstNonText(IList<AIContent>? contents)
+    {
+        if (contents is null)
+            return null;
+
+        foreach (var content in contents)
+        {
+            if (content is not TextContent)
+                return content;
+        }
+
+        return null;
+    }
+
+    readonly record struct NonTextItem(AIContent Content, string Site, string? ItemKind, string? ItemId);
 
     internal static VdmContentSlot ClassifyInstructions(DecisionQuestion question)
     {
