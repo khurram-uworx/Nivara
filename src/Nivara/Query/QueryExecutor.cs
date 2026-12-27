@@ -1,4 +1,5 @@
 using Nivara.Exceptions;
+using Nivara.Execution;
 using Nivara.Operations;
 
 namespace Nivara.Query;
@@ -29,18 +30,27 @@ sealed class QueryExecutor
                 throw new QueryExecutionException($"Query plan validation failed. {diagnosticInfo}");
             }
 
-            // Execute the data source to get initial columns
+            // Execute the data source to get initial columns. A counted chunk source
+            // with leading filters gathers each chunk before concatenation.
             IReadOnlyDictionary<string, IColumn> currentColumns;
+            int operationIndex = 0;
 
             try
             {
-                var source = System.Diagnostics.Stopwatch.StartNew();
-                currentColumns = plan.Source.Execute();
-                source.Stop();
-                diagnostics?.AddPhase("scan", source.Elapsed.TotalMilliseconds);
-                diagnostics?.AddRowsRead(GetRowCount(currentColumns));
+                if (RowGroupGather.CanApply(plan))
+                {
+                    (currentColumns, operationIndex) = RowGroupGather.Execute(plan, diagnostics, default);
+                }
+                else
+                {
+                    var source = System.Diagnostics.Stopwatch.StartNew();
+                    currentColumns = plan.Source.Execute();
+                    source.Stop();
+                    diagnostics?.AddPhase("scan", source.Elapsed.TotalMilliseconds);
+                    diagnostics?.AddRowsRead(GetRowCount(currentColumns));
+                }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not QueryExecutionException)
             {
                 var diagnosticInfo = QueryPlanAnalyzer.GenerateDiagnosticInfo(plan, ex);
                 throw new QueryExecutionException($"Data source execution failed: {ex.Message}. {diagnosticInfo}", ex);
@@ -53,7 +63,7 @@ sealed class QueryExecutor
             }
 
             // Apply each operation in sequence. Consecutive filters share one index.
-            for (int i = 0; i < plan.Operations.Count;)
+            for (int i = operationIndex; i < plan.Operations.Count;)
             {
                 var operation = plan.Operations[i];
 

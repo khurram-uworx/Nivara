@@ -48,19 +48,27 @@ sealed class LazyExecutionStrategy : ExecutionStrategyBase
         }
 
         IReadOnlyDictionary<string, IColumn> currentColumns;
+        int operationIndex = 0;
         try
         {
-            var source = System.Diagnostics.Stopwatch.StartNew();
-            currentColumns = await plan.Source.ExecuteAsync(ct).ConfigureAwait(false);
-            source.Stop();
-            context.ExecutionDiagnostics?.AddPhase("scan", source.Elapsed.TotalMilliseconds);
-            context.ExecutionDiagnostics?.AddRowsRead(QueryExecutor.GetRowCount(currentColumns));
+            if (RowGroupGather.CanApply(plan))
+            {
+                (currentColumns, operationIndex) = await RowGroupGather.ExecuteAsync(plan, context.ExecutionDiagnostics, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                var source = System.Diagnostics.Stopwatch.StartNew();
+                currentColumns = await plan.Source.ExecuteAsync(ct).ConfigureAwait(false);
+                source.Stop();
+                context.ExecutionDiagnostics?.AddPhase("scan", source.Elapsed.TotalMilliseconds);
+                context.ExecutionDiagnostics?.AddRowsRead(QueryExecutor.GetRowCount(currentColumns));
+            }
         }
         catch (OperationCanceledException)
         {
             throw;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not QueryExecutionException)
         {
             var diagnosticInfo = QueryPlanAnalyzer.GenerateDiagnosticInfo(plan, ex);
             throw new QueryExecutionException($"Data source execution failed: {ex.Message}. {diagnosticInfo}", ex);
@@ -72,7 +80,7 @@ sealed class LazyExecutionStrategy : ExecutionStrategyBase
             throw new QueryExecutionException($"Data source returned null columns. {diagnosticInfo}");
         }
 
-        for (int i = 0; i < plan.Operations.Count;)
+        for (int i = operationIndex; i < plan.Operations.Count;)
         {
             var operation = plan.Operations[i];
             try

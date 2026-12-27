@@ -1822,6 +1822,65 @@ public sealed class NivaraColumn<T> : IColumn<T>, IEnumerable<T>, IDisposable, I
         return gatherMasked(indices, values, storage.HasNulls);
     }
 
+    IColumn IIndexGather.GatherAcross(IReadOnlyList<IColumn> columns, (int Group, int Local)[] refs, int[] order)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        ArgumentNullException.ThrowIfNull(columns);
+        ArgumentNullException.ThrowIfNull(refs);
+        ArgumentNullException.ThrowIfNull(order);
+
+        var values = new T[order.Length];
+        if (order.Length == 0)
+            return CreateFromOwnedArray(values);
+
+        var buckets = new List<(int Local, int Dest)>[columns.Count];
+        for (int g = 0; g < columns.Count; g++)
+            buckets[g] = new List<(int, int)>();
+        for (int dest = 0; dest < order.Length; dest++)
+        {
+            var source = refs[order[dest]];
+            buckets[source.Group].Add((source.Local, dest));
+        }
+
+        bool nullable = Nullable.GetUnderlyingType(typeof(T)) != null;
+        bool[]? nullMask = null;
+        bool anyNull = false;
+        for (int g = 0; g < columns.Count; g++)
+        {
+            var batch = buckets[g];
+            if (batch.Count == 0)
+                continue;
+
+            var source = (NivaraColumn<T>)columns[g];
+            if (!nullable && source.TryGetSpan(out var span))
+            {
+                for (int i = 0; i < batch.Count; i++)
+                    values[batch[i].Dest] = span[batch[i].Local];
+                continue;
+            }
+
+            for (int i = 0; i < batch.Count; i++)
+            {
+                int local = batch[i].Local;
+                int dest = batch[i].Dest;
+                if (source.IsNull(local))
+                {
+                    nullMask ??= new bool[order.Length];
+                    nullMask[dest] = true;
+                    anyNull = true;
+                }
+                else
+                {
+                    values[dest] = source[local];
+                }
+            }
+        }
+
+        if (anyNull)
+            return CreateFromOwnedArrays(values, nullMask!);
+        return CreateFromOwnedArray(values);
+    }
+
     NivaraColumn<T> gatherNullable(int[] indices, T[] values)
     {
         var nullMask = new bool[indices.Length];

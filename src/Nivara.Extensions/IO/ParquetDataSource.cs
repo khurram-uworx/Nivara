@@ -19,7 +19,7 @@ namespace Nivara.IO;
 /// readers are not thread-safe and <see cref="Nivara.Execution.ParallelExecutionStrategy"/>
 /// issues concurrent <see cref="ReadChunkAsync"/> calls.
 /// </remarks>
-sealed class ParquetLazySource : IQuerySource, IPredicatePushdownSource
+sealed class ParquetLazySource : IQuerySource, IPredicatePushdownSource, ICountedChunkSource
 {
     private readonly string filePath;
     private readonly ParquetReadOptions options;
@@ -72,6 +72,11 @@ sealed class ParquetLazySource : IQuerySource, IPredicatePushdownSource
     /// Gets the number of row groups in the Parquet file.
     /// </summary>
     public int RowGroupCount => lazyRowGroupCount.Value;
+
+    int ICountedChunkSource.ChunkCount => RowGroupCount;
+
+    IReadOnlyDictionary<string, IColumn> ICountedChunkSource.CreateEmptyColumns()
+        => ToColumnsFromSchema(lazySchema.Value);
 
     /// <inheritdoc />
     public bool CanPushdownFilter(ColumnExpression condition, Schema sourceSchema)

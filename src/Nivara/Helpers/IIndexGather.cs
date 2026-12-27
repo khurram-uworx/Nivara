@@ -8,6 +8,12 @@ namespace Nivara.Helpers;
 interface IIndexGather
 {
     IColumn Gather(int[] indices);
+
+    /// <summary>
+    /// Copies <paramref name="refs"/> through <paramref name="order"/> into one column.
+    /// <paramref name="columns"/> are the per-group sources; <paramref name="order"/> indexes <paramref name="refs"/>.
+    /// </summary>
+    IColumn GatherAcross(IReadOnlyList<IColumn> columns, (int Group, int Local)[] refs, int[] order);
 }
 
 static class IndexGather

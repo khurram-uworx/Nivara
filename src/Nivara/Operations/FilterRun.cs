@@ -22,7 +22,7 @@ static class FilterRun
         if (rowCount == 0)
             return input;
 
-        var selected = Select(input, filters, rowCount, ct);
+        var selected = SelectIndices(input, filters, rowCount, ct);
         var result = new Dictionary<string, IColumn>(input.Count, StringComparer.OrdinalIgnoreCase);
         foreach (var (name, column) in input)
         {
@@ -33,7 +33,7 @@ static class FilterRun
         return result;
     }
 
-    static int[] Select(
+    internal static int[] SelectIndices(
         IReadOnlyDictionary<string, IColumn> input,
         IReadOnlyList<FilterOperation> filters,
         int rowCount,
