@@ -132,7 +132,7 @@ static class ChoiceHeadDemo
         Console.WriteLine(line);
     }
 
-    static string FormatAnswer(DecisionAnswer answer)
+    public static string FormatAnswer(DecisionAnswer answer)
     {
         if (!VdmDecisionMetadata.TryGet(answer, out var metadata) || metadata is null)
             return "metadata=missing";

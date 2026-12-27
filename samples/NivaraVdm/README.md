@@ -51,6 +51,9 @@ dotnet run --project samples/NivaraVdm -c Release -- --decision-log --embedder h
 # Hash is deterministic, not semantic. Prints choice/refusal metadata, fallback reasons, and learned loss.
 dotnet run --project samples/NivaraVdm -c Release -- --choice-heads --embedder hash
 
+# Preview the head the endpoint would serve, without binding a port.
+dotnet run --project samples/NivaraVdm -c Release -- --serve-head cosine --no-serve --embedder hash
+
 # Run demo + start the SystemOne-shaped endpoint on http://localhost:5080
 dotnet run --project samples/NivaraVdm -c Release -- --embedder minilm
 ```
@@ -67,6 +70,7 @@ Options:
 - `--space-ops-tools`: register the `SpaceOps` MEAI `AIFunction` tools, print their names/descriptions, invoke `spaceNearestReference` with JSON-shaped arguments over the seed embeddings, and exit. No head/training.
 - `--decision-log`: run `DecideNearestOutcomeBatchAsync` over three fixed state texts with `NearestOutcomeDecisionOptions { Epsilon = 0.2, Random = new Random(14) }`, print one `OutcomeDecisionLog` row per state (action, propensity, exploratory, evidence ids in option order), then `VdmRanking.RankCandidates` on fixed scores that tie (`acct-3` before `bill-3`). Exits before head training and the endpoint. `--embedder hash` is the deterministic path. Seed 14 is fixed so the first item explores on this runtime; propensity numbers are not a cross-runtime contract. No IPS/SNIPS/ESS. Rank weight is not a posterior. `--benchmark` and `--space-ops` / `--space-ops-tools` are checked first and win if combined with this flag. `--silk` is still constructed at startup and still fails closed without OpenCL; this mode does not use it.
 - `--choice-heads`: inject three `IVdmChoiceHead` implementations into `VdmDecisionClient` and exit before the served linear head and the endpoint. Prints `choice-heads` lines for a cosine decision, a missing-question fallback, a `no_match` fallback, a custom decision, a custom deferral, a custom refusal, and a learned head before and after training. `--benchmark`, `--space-ops`, `--space-ops-tools`, and `--decision-log` are checked first and win if combined. `--embedder hash` is deterministic and not semantic. `--silk` scores the cosine head on OpenCL (`headId=silk-cosine`); the learned head stays CPU.
+- `--serve-head linear|cosine|keyword|learned`: chooses the head `POST /v1/systemone` uses. Omitted means `linear`, the calibrated demo head, and the curl body is unchanged. `cosine` is the heuristic cosine head (`silk-cosine` when `--silk` is set). `keyword` is the sample custom head. `learned` is the sample AutoDiff head, trained on the six train seeds, and stays CPU even under `--silk`. With `--no-serve`, the flag prints one `serve-head` decision from that client and exits before the 300-epoch linear demo and before the endpoint. Unknown values fail before a decision. `--benchmark`, `--space-ops`, `--space-ops-tools`, `--decision-log`, and `--choice-heads` are checked first and win if combined.
 - `--warmup N` / `--iters N`: benchmark pass counts (defaults: 3 warmup, 10 timed).
 - `--model-dir <path>`: override model directory for `minilm`/`embeddinggemma2`.
 - `--silk`: run SpaceOps and both VDM heads on Silk/OpenCL. Construction fails if OpenCL is unavailable; there is no CPU fallback. Without this flag the heads stay on CPU even when `--embedder minilm` or `embeddinggemma2` already runs the reader on Silk. F32 only. This is a showcase, not a throughput recommendation: a few output classes do not hide kernel launch cost.

@@ -27,6 +27,8 @@ const double AbstentionFloor = 0.5;
 string repoRoot = FindRepoRoot();
 string embedderName = SampleArgs.Require(args, "--embedder",
     "Missing required --embedder. Choose one: --embedder embeddinggemma2 | --embedder minilm | --embedder hash (explicit). Use --model-dir to override the default samples/data/<model> location.");
+string serveHeadName = ServeHeadDemo.Resolve(args);
+bool serveHeadRequested = SampleArgs.HasFlag(args, "--serve-head");
 string defaultModelDir = embedderName.ToLowerInvariant() switch
 {
     "embeddinggemma2" or "embeddinggemma" or "gemma" => Path.Combine(repoRoot, "samples", "data", "embeddinggemma2"),
@@ -292,6 +294,14 @@ if (SampleArgs.HasFlag(args, "--choice-heads"))
     return;
 }
 
+if (serveHeadRequested && SampleArgs.HasFlag(args, "--no-serve"))
+{
+    await ServeHeadDemo.PrintPreviewAsync(store, dimensions, options, seeds, query, silkRuntime, serveHeadName);
+    totalSw.Stop();
+    Console.WriteLine($"--serve-head: demo complete. total={totalSw.ElapsedMilliseconds} ms");
+    return;
+}
+
 var trainSeeds = seeds.Where(s => s.key is not ("acct-3" or "bill-3" or "ship-3")).ToArray();
 var heldOutSeeds = seeds.Where(s => s.key is "acct-3" or "bill-3" or "ship-3").ToArray();
 var trainSw = Stopwatch.StartNew();
@@ -311,7 +321,9 @@ PrintCalibrationDiagnostics(head.EvaluateCalibration(heldOut));
 var predictSw = Stopwatch.StartNew();
 var decision = head.Predict(queryEmbedding);
 predictSw.Stop();
-PrintHeadDecision(decision, "Served head decision (held-out calibrated; this head serves /v1/systemone):");
+PrintHeadDecision(decision, serveHeadName == "linear"
+    ? "Served head decision (held-out calibrated; this head serves /v1/systemone):"
+    : $"Linear demo head (held-out calibrated; /v1/systemone serves --serve-head {serveHeadName}):");
 Console.WriteLine("Held-out decisions (same served head):");
 foreach (var s in heldOutSeeds)
     PrintHeadDecisionLine(s.key, head.Predict(await store.EmbedAsync(s.text)));
@@ -342,10 +354,11 @@ if (SampleArgs.HasFlag(args, "--no-serve"))
     return;
 }
 
-// Serve with the same embedder.
-Console.WriteLine($"Serving decision endpoint using: {DescribeEmbedder(embedderName)}");
+// Serve with the same embedder. Omitted --serve-head keeps the calibrated linear head.
+Console.WriteLine($"Serving decision endpoint using: {DescribeEmbedder(embedderName)} head={serveHeadName}");
 var serveStore = store;
-var serveHead = head;
+IVdmChoiceHead serveHead = await ServeHeadDemo.CreateEndpointHeadAsync(
+    serveStore, dimensions, options, trainSeeds, silkRuntime, serveHeadName, head);
 var decisionClient = new VdmDecisionClient(serveStore, serveHead)
 {
     NearestK = 3,

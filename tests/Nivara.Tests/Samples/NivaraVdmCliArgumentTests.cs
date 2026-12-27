@@ -10,7 +10,8 @@ namespace Nivara.Tests.Samples;
 /// epsilon metadata, ranking, and outcome logs. Propensity numbers are same-runtime only.
 /// <c>--choice-heads</c> (#1927) is the compile-checked example for cosine, custom, and
 /// AutoDiff heads through <c>VdmDecisionClient</c>. Hash overlap and learned loss are
-/// same-runtime; hash is not a semantic claim.
+/// same-runtime; hash is not a semantic claim. <c>--serve-head</c> with <c>--no-serve</c>
+/// prints the decision the endpoint client would serve and does not bind a port.
 /// </summary>
 [TestFixture]
 public class NivaraVdmCliArgumentTests
@@ -73,6 +74,55 @@ public class NivaraVdmCliArgumentTests
         AssertChoiceHeadsCompleted(second);
         Assert.That(ChoiceHeadLines(second.StdOut), Is.EqualTo(ChoiceHeadLines(first.StdOut)),
             "two hash runs did not print the same choice-heads lines");
+    }
+
+    [Test]
+    public void ServeHead_MissingEmbedder_FailsBeforeTheMode()
+    {
+        var result = Run("--serve-head", "cosine");
+
+        Assert.That(result.ExitCode, Is.Not.EqualTo(0),
+            $"expected a non-zero exit, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}");
+        Assert.That(result.StdErr, Does.Contain("Missing required --embedder"));
+        Assert.That(result.StdOut, Does.Not.Contain("serve-head "));
+    }
+
+    [Test]
+    public void ServeHead_UnknownValue_FailsBeforeADecision()
+    {
+        var result = Run("--serve-head", "bogon", "--embedder", "hash");
+
+        Assert.That(result.ExitCode, Is.Not.EqualTo(0),
+            $"expected a non-zero exit, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}");
+        Assert.That(result.StdErr, Does.Contain("Unknown --serve-head value 'bogon'"));
+        Assert.That(result.StdErr, Does.Contain("linear, cosine, keyword, learned"));
+        Assert.That(result.StdOut, Does.Not.Contain("serve-head "));
+        Assert.That(result.StdOut, Does.Not.Contain("Serving decision endpoint"));
+    }
+
+    [Test]
+    public void ServeHead_NoServeHash_PrintsCosineKeywordAndLearned()
+    {
+        var cosine = Run("--serve-head", "cosine", "--no-serve", "--embedder", "hash");
+        var keyword = Run("--serve-head", "keyword", "--no-serve", "--embedder", "hash");
+        var learned = Run("--serve-head", "learned", "--no-serve", "--embedder", "hash");
+
+        AssertServeHead(cosine, "cosine", "headId=cosine", "selected=billing", "source=head");
+        AssertServeHead(keyword, "keyword", "headId=keyword-margin", "selected=billing", "source=head");
+        AssertServeHead(learned, "learned", "headId=sample-linear", "selected=billing", "source=head");
+    }
+
+    static void AssertServeHead(SampleCliResult result, string name, params string[] parts)
+    {
+        Assert.That(result.ExitCode, Is.EqualTo(0),
+            $"expected exit 0, got {result.ExitCode}. stderr:{Environment.NewLine}{result.StdErr}{Environment.NewLine}stdout:{Environment.NewLine}{result.StdOut}");
+        Assert.That(result.StdOut, Does.Not.Contain("Serving decision endpoint"));
+        Assert.That(result.StdOut, Does.Contain("--serve-head: demo complete."));
+        var line = result.StdOut.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Single(item => item.StartsWith("serve-head ", StringComparison.Ordinal));
+        Assert.That(line, Does.StartWith($"serve-head {name}: "));
+        foreach (var part in parts)
+            Assert.That(line, Does.Contain(part), line);
     }
 
     static void AssertChoiceHeadsCompleted(SampleCliResult result)
