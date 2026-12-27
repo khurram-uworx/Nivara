@@ -1,0 +1,16 @@
+=== Compare online GEMM: Linear(64, 64) bias off, batch 128 ===
+Silk has no GEMM on this path.
+--- Online AutoDiff ---
+  Batches: 5,209  Final loss: 0.0000  Device GEMM submits: 0
+  Time: 6.9s
+  managed host GEMM submits: 0 GEMV submits: 0 last=(0,0,0)
+OpenBLAS: enabled (1 row-block, 1 OpenBLAS thread)
+--- Online AutoDiff ---
+  Batches: 5,209  Final loss: 0.0000  Device GEMM submits: 0
+  Time: 3.9s
+  OpenBLAS host GEMM submits: 10418 GEMV submits: 0 last=(64,64,41)
+--- Online AutoDiff ---
+  Batches: 5,209  Final loss: 0.0000  Device GEMM submits: 15627
+  Time: 12.2s
+  CLBlast host GEMM submits: 0 GEMV submits: 0 last=(0,0,0)
+  Silk: no GEMM kernel on the online path.

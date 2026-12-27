@@ -41,8 +41,10 @@ captures to `release\v<version>\` (or `release\vCurrent\` when staging):
 - `nivara-perf.json` - core perf harness (canonical evidence).
 - `core.txt` - core perf harness console capture.
 - `nivaraincident.txt`
+- `nivaraincident-silk.txt` - `incident-silk` leg (`analyze --benchmark --silk`)
 - `nivaraincident-1m-nivara.txt` - Nivara side of the 1M Nivara vs Polars comparison (requires 1M dataset)
 - `nivaraincident-1m-polars.txt` - Polars side of the 1M comparison (requires Python/Polars + 1M dataset)
+- `nivaraincident-online-compare.txt` - not a runner leg. Written by `streamix --compare` on the incident sample.
 - `nivarainference-cpu/silk/blas.txt`
 - `nivarainference-embeddinggemma2.txt`
 - `pytorch-*.txt`

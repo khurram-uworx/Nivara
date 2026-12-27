@@ -1,0 +1,10 @@
+=== Benchmark: Polars 1.43.2 (1 warmup + 5 iterations, median) ===
+Dataset: samples\data\benchmark-1m
+
+  Degradation Ordering         59.5 ms  (666665 rows)
+  Deployment Correlation      116.2 ms  (666665 rows)
+  Saturation Ordering           6.6 ms  (8 rows)
+  Regional Partitioning        98.1 ms  (10 rows)
+  Grouped Aggregation          39.5 ms  (8 rows)
+
+  Median sum:                 319.9 ms

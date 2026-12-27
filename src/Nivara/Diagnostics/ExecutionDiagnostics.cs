@@ -170,6 +170,16 @@ public sealed class ExecutionDiagnostics : IOperationDiagnosticsSink
     /// </summary>
     public int MaterializedColumns { get; internal set; }
 
+    readonly List<string> phases = [];
+
+    /// <summary>
+    /// Per-step times for the last execution, formatted <c>name=ms</c>. Empty when no step was recorded.
+    /// </summary>
+    public string PhaseLine => phases.Count == 0 ? "" : string.Join(" ", phases);
+
+    internal void AddPhase(string name, double milliseconds)
+        => phases.Add($"{name}={milliseconds:F1}ms");
+
     /// <summary>
     /// Gets the number of times streaming execution materialized rows at a boundary
     /// operation (Sort, GroupBy, Join, window, ...) instead of streaming per-chunk.
