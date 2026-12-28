@@ -474,7 +474,11 @@ public class RequestEmbeddingCacheTests
             Started.TrySetResult();
             try
             {
-                await Release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                var pending = Release.Task.WaitAsync(cancellationToken);
+                if (!pending.IsCompleted)
+                    await pending.ConfigureAwait(false);
+                else
+                    pending.GetAwaiter().GetResult();
                 return new ReadOnlyMemory<float>([2f, 0f, 0f, 0f]);
             }
             finally

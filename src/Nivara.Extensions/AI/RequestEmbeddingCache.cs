@@ -132,7 +132,7 @@ public sealed class RequestEmbeddingCache : IDisposable
             throw new OperationCanceledException(cancellationToken);
         }
 
-        using var registration = cancellationToken.Register(() =>
+        var registration = cancellationToken.Register(() =>
         {
             AbandonMany(owned);
             AbandonMany(joined);
@@ -143,13 +143,19 @@ public sealed class RequestEmbeddingCache : IDisposable
         try
         {
             foreach (var pending in owned)
-                results[pending.Index] = await pending.Flight.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                results[pending.Index] = await AwaitUnlessCompleted(pending.Flight.Task.WaitAsync(cancellationToken)).ConfigureAwait(false);
             foreach (var pending in joined)
-                results[pending.Index] = await pending.Flight.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                results[pending.Index] = await AwaitUnlessCompleted(pending.Flight.Task.WaitAsync(cancellationToken)).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw new OperationCanceledException(cancellationToken);
+        }
+        finally
+        {
+            // Dispose waits for a running callback. This method can resume inside that callback
+            // when the wait is already completed, which deadlocks on Linux and not on Windows.
+            registration.Unregister();
         }
 
         return results;
@@ -198,18 +204,33 @@ public sealed class RequestEmbeddingCache : IDisposable
             throw new OperationCanceledException(cancellationToken);
         }
 
-        using var registration = cancellationToken.Register(() => Abandon(key, flight));
+        var registration = cancellationToken.Register(() => Abandon(key, flight));
         if (owner)
             _ = RunAsync(key, text, embed, flight);
 
         try
         {
-            return await flight.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            return await AwaitUnlessCompleted(flight.Task.WaitAsync(cancellationToken)).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw new OperationCanceledException(cancellationToken);
         }
+        finally
+        {
+            registration.Unregister();
+        }
+    }
+
+    static async ValueTask<T> AwaitUnlessCompleted<T>(Task<T> task)
+    {
+        // An already-completed task continues an await on the current stack. Cancellation
+        // callbacks run on the cancelling thread, so that continuation would Dispose the
+        // registration before Cancel returns. Linux hits that window; Windows usually does not.
+        if (task.IsCompleted)
+            return task.GetAwaiter().GetResult();
+
+        return await task.ConfigureAwait(false);
     }
 
     async Task RunAsync(
@@ -243,14 +264,31 @@ public sealed class RequestEmbeddingCache : IDisposable
         Func<IReadOnlyList<string>, CancellationToken, ValueTask<IReadOnlyList<ReadOnlyMemory<float>>>> embed)
     {
         await Task.Yield();
-        using var batchCts = new CancellationTokenSource();
+        var batchCts = new CancellationTokenSource();
+        var cancelLock = new object();
+        Task? batchCancel = null;
+        var batchDisposed = false;
         int remaining = owned.Count;
         foreach (var pending in owned)
         {
             pending.Flight.WhenLastWaiter(() =>
             {
-                if (Interlocked.Decrement(ref remaining) == 0)
-                    batchCts.Cancel();
+                if (Interlocked.Decrement(ref remaining) != 0)
+                    return;
+
+                lock (cancelLock)
+                {
+                    if (batchDisposed)
+                        return;
+
+                    try
+                    {
+                        batchCancel = batchCts.CancelAsync();
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                    }
+                }
             });
         }
 
@@ -281,6 +319,56 @@ public sealed class RequestEmbeddingCache : IDisposable
         {
             foreach (var pending in owned)
                 flights.TryRemove(new KeyValuePair<Key, Flight>(pending.Key, pending.Flight));
+
+            Task? pendingCancel;
+            lock (cancelLock)
+            {
+                batchDisposed = true;
+                pendingCancel = batchCancel;
+            }
+
+            if (pendingCancel != null)
+            {
+                try
+                {
+                    await pendingCancel.ConfigureAwait(false);
+                }
+                catch (Exception)
+                {
+                    // The embed already observed the cancelled token. A callback fault must not
+                    // replace that outcome, and the source must not be disposed while callbacks run.
+                }
+            }
+
+            batchCts.Dispose();
+        }
+    }
+
+    static void CancelWithoutReentry(CancellationTokenSource source)
+    {
+        // Called from a caller's cancellation callback. Cancel() runs embed callbacks on that
+        // stack, and the continuation disposes the same registration. Cancel() is not reentrant,
+        // so the caller deadlocks. CancelAsync marks the token cancelled before returning;
+        // callbacks run on the thread pool.
+        try
+        {
+            var pending = source.CancelAsync();
+            if (!pending.IsCompletedSuccessfully)
+                _ = Observe(pending);
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
+        static async Task Observe(Task pending)
+        {
+            try
+            {
+                await pending.ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+            }
         }
     }
 
@@ -346,16 +434,7 @@ public sealed class RequestEmbeddingCache : IDisposable
                 lastWaiter?.Invoke();
         }
 
-        public void CancelEmbed()
-        {
-            try
-            {
-                embedCts.Cancel();
-            }
-            catch (ObjectDisposedException)
-            {
-            }
-        }
+        public void CancelEmbed() => CancelWithoutReentry(embedCts);
 
         public void Succeed(ReadOnlyMemory<float> vector) => completion.TrySetResult(vector);
 
