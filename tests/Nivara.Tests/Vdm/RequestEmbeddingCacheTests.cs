@@ -58,7 +58,6 @@ public class RequestEmbeddingCacheTests
     }
 
     [Test]
-    [Ignore("CI isolation: this case does not return on ubuntu-latest and the job sits until the 30-minute timeout. Skipped to see whether the rest of the suite finishes.")]
     public async Task GetOrEmbedAsync_AllWaitersCancel_DoesNotStore()
     {
         var gate = new EmbedGate();
@@ -475,7 +474,11 @@ public class RequestEmbeddingCacheTests
             Started.TrySetResult();
             try
             {
-                await Release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                var pending = Release.Task.WaitAsync(cancellationToken);
+                if (!pending.IsCompleted)
+                    await pending.ConfigureAwait(false);
+                else
+                    pending.GetAwaiter().GetResult();
                 return new ReadOnlyMemory<float>([2f, 0f, 0f, 0f]);
             }
             finally

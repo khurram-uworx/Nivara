@@ -132,7 +132,7 @@ public sealed class RequestEmbeddingCache : IDisposable
             throw new OperationCanceledException(cancellationToken);
         }
 
-        using var registration = cancellationToken.Register(() =>
+        var registration = cancellationToken.Register(() =>
         {
             AbandonMany(owned);
             AbandonMany(joined);
@@ -143,13 +143,19 @@ public sealed class RequestEmbeddingCache : IDisposable
         try
         {
             foreach (var pending in owned)
-                results[pending.Index] = await pending.Flight.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                results[pending.Index] = await AwaitUnlessCompleted(pending.Flight.Task.WaitAsync(cancellationToken)).ConfigureAwait(false);
             foreach (var pending in joined)
-                results[pending.Index] = await pending.Flight.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                results[pending.Index] = await AwaitUnlessCompleted(pending.Flight.Task.WaitAsync(cancellationToken)).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw new OperationCanceledException(cancellationToken);
+        }
+        finally
+        {
+            // Dispose waits for a running callback. This method can resume inside that callback
+            // when the wait is already completed, which deadlocks on Linux and not on Windows.
+            registration.Unregister();
         }
 
         return results;
@@ -198,18 +204,33 @@ public sealed class RequestEmbeddingCache : IDisposable
             throw new OperationCanceledException(cancellationToken);
         }
 
-        using var registration = cancellationToken.Register(() => Abandon(key, flight));
+        var registration = cancellationToken.Register(() => Abandon(key, flight));
         if (owner)
             _ = RunAsync(key, text, embed, flight);
 
         try
         {
-            return await flight.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            return await AwaitUnlessCompleted(flight.Task.WaitAsync(cancellationToken)).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw new OperationCanceledException(cancellationToken);
         }
+        finally
+        {
+            registration.Unregister();
+        }
+    }
+
+    static async ValueTask<T> AwaitUnlessCompleted<T>(Task<T> task)
+    {
+        // An already-completed task continues an await on the current stack. Cancellation
+        // callbacks run on the cancelling thread, so that continuation would Dispose the
+        // registration before Cancel returns. Linux hits that window; Windows usually does not.
+        if (task.IsCompleted)
+            return task.GetAwaiter().GetResult();
+
+        return await task.ConfigureAwait(false);
     }
 
     async Task RunAsync(
