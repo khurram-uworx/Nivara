@@ -8,6 +8,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Parquet.Net" />
+    <PackageReference Include="System.Numerics.Tensors" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Nivara.Extensions\Nivara.Extensions.csproj" />
     <ProjectReference Include="..\..\src\Nivara\Nivara.csproj" />
     <ProjectReference Include="..\Nivara.Samples\Nivara.Samples.csproj" />

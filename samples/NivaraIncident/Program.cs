@@ -3,6 +3,7 @@ using Nivara.Diagnostics;
 using Nivara.Expressions;
 using Nivara.Samples;
 using Nivara.Samples.Incident;
+using NivaraIncident;
 using System.Diagnostics;
 
 var mode = args.Length > 0 ? args[0] : "";
@@ -162,6 +163,34 @@ switch (mode)
     case "bench-kernels":
         foreach (var sid in scenarioIds)
             BenchKernels(datasetPath, Scenarios.Get(sid));
+        break;
+    case "textbook":
+        if (silk || stream || compare || openBlas || clblast)
+        {
+            Console.Error.WriteLine("textbook does not take --silk, --stream, --compare, --openblas, or --clblast.");
+            return 1;
+        }
+
+        if (SampleArgs.HasFlag(args, "--check"))
+        {
+            var failures = TextbookKernels.Check();
+            if (failures.Count == 0)
+            {
+                Console.WriteLine("textbook --check: ok");
+                break;
+            }
+
+            foreach (string failure in failures)
+                Console.Error.WriteLine(failure);
+            return 1;
+        }
+
+        foreach (var sid in scenarioIds)
+        {
+            if (await TextbookBenchmark.RunAsync(datasetPath, Scenarios.Get(sid), iterations) != 0)
+                return 1;
+        }
+
         break;
     case "replay":
         foreach (var sid in scenarioIds)
@@ -827,7 +856,8 @@ static bool IsValueFlag(string token) =>
 
 static bool IsBoolFlag(string token) =>
     Is(token, "--stream") || Is(token, "--benchmark") || Is(token, "--quick") || Is(token, "--silk")
-    || Is(token, "--gpu-force") || Is(token, "--openblas") || Is(token, "--clblast") || Is(token, "--compare");
+    || Is(token, "--gpu-force") || Is(token, "--openblas") || Is(token, "--clblast") || Is(token, "--compare")
+    || Is(token, "--check");
 
 void PrintUsage()
 {
@@ -841,6 +871,8 @@ void PrintUsage()
     Console.WriteLine("  --min-periods N                  rolling min-periods for Silk rolling demos (only valid with --silk)");
     Console.WriteLine("  NivaraIncident.Cli bench-stream  --dataset <path> --scenario <A|B|C|D|all>");
     Console.WriteLine("  NivaraIncident.Cli bench-kernels --dataset <path> --scenario <A|B|C|D|all>");
+    Console.WriteLine("  NivaraIncident.Cli textbook      --dataset <path> --scenario <A|B|C|D|all> [--iterations <N>] [--quick] [--check]");
+    Console.WriteLine("  textbook                         Span kernels over a projected Parquet read. Not a Nivara query. --check needs no dataset.");
     Console.WriteLine("  NivaraIncident.Cli replay        --dataset <path> --scenario <A|B|C|D|all> --chunk-size <N>");
     Console.WriteLine("  NivaraIncident.Cli streamix      --dataset <path> --scenario <A|B|C|D|all> [--chunk-size <N>] [--openblas] [--threads <N>] [--openblas-threads <N>] [--clblast] [--compare]");
     Console.WriteLine("  --openblas                   Register the OpenBLAS GEMM provider (opt-in, streamix only). Default off;");
