@@ -38,6 +38,12 @@ dotnet run --project samples/NivaraIncident -c Release -- analyze --benchmark --
 # Benchmark all scenarios
 dotnet run --project samples/NivaraIncident -c Release -- analyze --benchmark --dataset ./samples/data/benchmark-1m --scenario all
 
+# Textbook edge: projected Parquet read and span kernels. Not a Nivara result.
+dotnet run --project samples/NivaraIncident -c Release -- textbook --dataset ./samples/data/benchmark-1m --scenario A
+
+# Synthetic kernel check (no dataset)
+dotnet run --project samples/NivaraIncident -c Release -- textbook --check
+
 # Streaming vs eager measurement
 dotnet run --project samples/NivaraIncident -c Release -- bench-stream --dataset ./samples/data/benchmark-1m --scenario A
 
@@ -88,6 +94,8 @@ dotnet run --project samples/NivaraIncident -c Release -- analyze --benchmark --
 | `--quick` | — | Shorthand for `--benchmark --iterations 1` (still one warmup) |
 | `bench-stream` | — | Streaming vs eager memory/elapsed sweep (standalone mode) |
 | `bench-kernels` | — | Kernel vectorization visibility report (standalone mode) |
+| `textbook` | — | Textbook .NET edge of the five Polars analyses. Projected Parquet read and span kernels. Not a Nivara query. |
+| `--check` | — | Run the textbook synthetic assertions and exit. Only valid with `textbook`. Needs no dataset. |
 | `streamix` | — | Run Streamix streaming scenarios (fault-tolerant, windowed, AutoDiff) |
 | `--compare` | — | Four sequential passes: managed, OpenBLAS, CLBlast, Silk. Valid on `streamix`, or on `analyze --benchmark`. |
 | `--silk` | - | Opt-in Silk/OpenCL acceleration for analyses that have a `SilkAnalytics` kernel (F32); fails loudly if no OpenCL device (no CPU fallback). CPU-only analyses are explicitly reported as N/A. |
@@ -149,6 +157,7 @@ Captured 2026-12-22 on a local OpenCL-capable machine against the old 10,000,000
 - **Parquet / CSV ingestion** — `NivaraParquetReader.ScanAsQueryFrame` and `Csv.ScanAsQueryFrame` for chunk-capable data sources.
 - **Execution diagnostics** — `QueryFrame.GetExecutionDiagnostics()` for rows read, kernel counts, and elapsed time.
 - **Benchmark harness** - `--benchmark` (per-analysis timing), `bench-stream` (streaming vs eager memory curve), `bench-kernels` (kernel vectorization rate via `DiagnosticsTracker`).
+- **Textbook edge** - `textbook` reads the same Parquet files with Parquet.Net and runs span kernels. It is not a Nivara query. The Python script in `Python/benchmark.py` is the other edge.
 - **Silk analytics knobs (opt-in, explicit)** - `SilkAnalytics.GroupedHashReduce`, `RollingMean`, `RollingMax`, `GroupedMultiStatReduce` demonstrated by `--silk` on supported analyses; `RollingMin` available as a library knob (parity/cost-gate tested). CPU-only analyses are explicitly labeled N/A.
 - **Streamix bridge** - `ToFlux`, `ToFluxWithTimestamp`, `ToFluxRows`, `BufferFrames` for event-driven streaming pipelines.
 - **Online AutoDiff learning** - `GradientUtils.Grad()` + `Linear` + `Adam` + `MSELoss` over Streamix mini-batches for streaming ML training.
@@ -167,7 +176,9 @@ samples/Nivara.Samples/Incident/
 
 samples/NivaraIncident/
 ├── NivaraIncident.csproj
-└── Program.cs            # generate | analyze | replay | bench-stream | bench-kernels | streamix
+├── Program.cs            # generate | analyze | replay | bench-stream | bench-kernels | textbook | streamix
+├── TextbookKernels.cs    # span kernels for the textbook edge
+└── TextbookBenchmark.cs  # projected Parquet read and timing
 ```
 
 ### Analysis pipeline
