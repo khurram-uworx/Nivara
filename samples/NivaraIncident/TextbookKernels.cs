@@ -186,6 +186,7 @@ public static class TextbookKernels
 
         int n = service.Length;
         var merged = new Acc[names.Length];
+        // Explicit ranges, not Partitioner.Create: the double sums merge in worker order, so the mean is stable across runs.
         if (n > 0)
         {
             int workers = Math.Min(Environment.ProcessorCount, n);
