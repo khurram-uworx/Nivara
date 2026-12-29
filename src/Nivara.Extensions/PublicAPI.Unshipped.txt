@@ -395,3 +395,5 @@ static Nivara.AI.GgufModelProbe.ProbeGguf(string! ggufPath) -> Nivara.AI.LocalLl
 static Nivara.AI.GgufModelProbe.ProbeHfDirectory(string! modelDir) -> Nivara.AI.LocalLlamaModelSpec!
 static Nivara.AI.LocalLlamaModelSpec.operator !=(Nivara.AI.LocalLlamaModelSpec? left, Nivara.AI.LocalLlamaModelSpec? right) -> bool
 static Nivara.AI.LocalLlamaModelSpec.operator ==(Nivara.AI.LocalLlamaModelSpec? left, Nivara.AI.LocalLlamaModelSpec? right) -> bool
+Nivara.IO.ParquetWriteOptions.DictionaryEncoding.get -> bool
+Nivara.IO.ParquetWriteOptions.WithDictionaryEncoding(bool enabled = true) -> Nivara.IO.ParquetWriteOptions!

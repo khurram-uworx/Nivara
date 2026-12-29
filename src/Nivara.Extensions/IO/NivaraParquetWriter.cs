@@ -417,6 +417,16 @@ public static class NivaraParquetWriter
             CompressionMethod = MapCompression(options.Compression)
         };
 
+        if (options.DictionaryEncoding)
+        {
+            foreach (var field in fields)
+            {
+                var elementType = Nullable.GetUnderlyingType(field.ClrType) ?? field.ClrType;
+                if (TypeMapper.IsStringType(elementType))
+                    parquetOptions.ColumnEncodingHints[field.Path.ToString()!] = Parquet.EncodingHint.Dictionary;
+            }
+        }
+
         await using var parquetWriter = await Parquet.ParquetWriter.CreateAsync(schema, stream, parquetOptions);
 
         // Preserve the original CLR type of extended-domain columns so a round-trip can
