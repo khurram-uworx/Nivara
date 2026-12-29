@@ -23,13 +23,23 @@ import argparse
 import datetime as dt
 import json
 import platform
+import re
 import shutil
 import sys
 from pathlib import Path
 
+RUNNER_SCRIPT = "run-benchmarks.cmd"
+RUNNER_LEG_RE = re.compile(r'^\s*call\s+:maybe_run_leg\s+"?([A-Za-z0-9_-]+)"?\s+(\S+)\s*$', re.IGNORECASE)
+RUNNER_ARTIFACT_RE = re.compile(
+    r'^\s*if\s+/I\s+"%~1"=="([A-Za-z0-9_-]+)"\s+call\s+:(del_if_exist|all_exist_nonempty)\s+(.+?)\s*$',
+    re.IGNORECASE,
+)
+RUNNER_OUT_FILE_RE = re.compile(r'%OUT%\\([^"%\s]+)')
+
 LEG_ORDER = [
     "core",
     "incident",
+    "incident-silk",
     "incident-1m-nivara",
     "incident-1m-polars",
     "inference-cpu",
@@ -43,6 +53,7 @@ LEG_ORDER = [
 OWNED_ARTIFACTS: dict[str, list[str]] = {
     "core": ["core.txt", "nivara-perf.json"],
     "incident": ["nivaraincident.txt"],
+    "incident-silk": ["nivaraincident-silk.txt"],
     "incident-1m-nivara": ["nivaraincident-1m-nivara.txt"],
     "incident-1m-polars": ["nivaraincident-1m-polars.txt"],
     "inference-cpu": ["nivarainference-cpu.txt"],
@@ -139,15 +150,90 @@ def read_run_summary_metadata(folder: Path) -> dict[str, str]:
     return meta
 
 
-def copy_leg_artifacts(leg: str, src: Path, dst: Path) -> list[str]:
+def copy_leg_artifacts(leg: str, src: Path, dst: Path, names: list[str] | None = None) -> list[str]:
     copied: list[str] = []
-    for name in OWNED_ARTIFACTS[leg]:
+    for name in OWNED_ARTIFACTS[leg] if names is None else names:
         src_file = src / name
         dst_file = dst / name
         if src_file.resolve() != dst_file.resolve():
             shutil.copy2(src_file, dst_file)
         copied.append(name)
     return copied
+
+
+def available_artifacts(folder: Path, leg: str) -> list[str]:
+    return [name for name in OWNED_ARTIFACTS[leg] if is_nonempty_file(folder / name)]
+
+
+def waived_copy_map(
+    leg: str, from_dir: Path, baseline_dir: Path, must_be_fresh: bool
+) -> dict[str, str]:
+    chosen: dict[str, str] = {}
+    for name in OWNED_ARTIFACTS[leg]:
+        if is_nonempty_file(from_dir / name):
+            chosen[name] = str(from_dir)
+        elif not must_be_fresh and is_nonempty_file(baseline_dir / name):
+            chosen[name] = str(baseline_dir)
+    return chosen
+
+
+def runner_leg_map(root: Path) -> tuple[list[str], dict[str, list[str]], dict[str, list[str]], list[str]]:
+    path = root / "release" / RUNNER_SCRIPT
+    text = path.read_text(encoding="utf-8", errors="replace")
+    legs: list[str] = []
+    prepare: dict[str, list[str]] = {}
+    complete: dict[str, list[str]] = {}
+    problems: list[str] = []
+
+    for line in text.splitlines():
+        match = RUNNER_LEG_RE.match(line)
+        if match:
+            leg = match.group(1)
+            if leg.lower() not in {known.lower() for known in legs}:
+                legs.append(leg)
+            continue
+        match = RUNNER_ARTIFACT_RE.match(line)
+        if not match:
+            continue
+        leg = match.group(1)
+        helper = match.group(2).lower()
+        names = [Path(name).name for name in RUNNER_OUT_FILE_RE.findall(match.group(3))]
+        if not names:
+            problems.append(f"cannot parse %OUT% artefacts for runner leg {leg} ({helper})")
+            continue
+        bucket = prepare if helper == "del_if_exist" else complete
+        if leg in bucket and bucket[leg] != names:
+            problems.append(f"runner has conflicting artefact lists for leg {leg} ({helper})")
+        bucket[leg] = names
+
+    return legs, prepare, complete, problems
+
+
+def check_leg_map_drift(root: Path) -> list[str]:
+    try:
+        runner_legs, prepare, complete, problems = runner_leg_map(root)
+    except OSError as exc:
+        return [f"cannot read {RUNNER_SCRIPT}: {exc}"]
+
+    if [leg.lower() for leg in runner_legs] != [leg.lower() for leg in LEG_ORDER]:
+        problems.append(
+            f"runner leg order {runner_legs} differs from compose LEG_ORDER {LEG_ORDER}"
+        )
+
+    for leg in runner_legs + LEG_ORDER:
+        if leg not in OWNED_ARTIFACTS:
+            problems.append(f"compose OWNED_ARTIFACTS is missing runner leg {leg}")
+            continue
+        if leg not in prepare or leg not in complete:
+            problems.append(f"runner has no owned-artefact check for leg {leg}")
+            continue
+        owned = sorted(OWNED_ARTIFACTS[leg])
+        for section, names in (("prepare", prepare[leg]), ("complete", complete[leg])):
+            if sorted(names) != owned:
+                problems.append(
+                    f"leg {leg}: runner {section} owns {sorted(names)}, compose owns {owned}"
+                )
+    return problems
 
 
 def main() -> int:
@@ -163,6 +249,13 @@ def main() -> int:
     args = parser.parse_args()
 
     root = repo_root()
+    drift = check_leg_map_drift(root)
+    if drift:
+        print("ERROR: compose/runner leg map drift:", file=sys.stderr)
+        for problem in drift:
+            print(f" - {problem}", file=sys.stderr)
+        return 2
+
     from_dir = resolve_release_dir(args.from_dir, root)
     baseline_dir = resolve_release_dir(args.baseline, root)
     target_dir = target_release_dir(args.target, root)
