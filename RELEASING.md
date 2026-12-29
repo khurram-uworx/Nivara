@@ -106,6 +106,7 @@ Benchmark evidence is **leg-based** (same ownership map as `release/run-benchmar
 |---|---|---|---|
 | `core` | Required (present) | Every release by default; may be carried only with explicit recorded waiver | Allowed only with explicit waiver + baseline provenance |
 | `incident` | Required (present) | Every release by default; may be carried only with explicit recorded waiver | Allowed only with explicit waiver + baseline provenance |
+| `incident-silk` | Affected-area / waivable | When Silk/OpenCL incident path is affected, or by opt-in/cadence | Carry forward from accepted baseline with manifest/provenance + PR note |
 | `incident-1m-nivara` | Affected-area / waivable | When incident/query/perf path or 1M comparison is affected, or by opt-in | Carry forward from accepted baseline with manifest/provenance + PR note |
 | `incident-1m-polars` | Affected-area / waivable | When 1M comparison is affected and Python/Polars env available, or by opt-in | Carry forward / waive with reason; no cross-basis ratios |
 | `inference-cpu` | Affected-area / waivable | When inference/runtime/model-loading/quant/kernel paths affected, or by opt-in/cadence | Carry forward from accepted baseline with manifest/provenance + PR note |
@@ -115,7 +116,7 @@ Benchmark evidence is **leg-based** (same ownership map as `release/run-benchmar
 | `finetuning` | Affected-area / waivable | When training/fine-tuning paths affected, or by opt-in/cadence | Carry forward with waiver |
 | `embeddinggemma2` | Affected-area / waivable | When EmbeddingGemma2 path affected, or by opt-in/cadence | Carry forward / waive with reason |
 
-- **Default required:** `core` and `incident` must be present in the final release evidence (fresh or carried). Carrying them forward is allowed only with an explicit maintainer waiver recorded in PR/review.
+- **Default required:** `core` and `incident` must be present in the final release evidence (fresh or carried). Carrying them forward is allowed only with an explicit maintainer waiver recorded in PR/review; when composing, waiving a required leg requires both `--allow-missing <leg> --waive-required` so `waived_required` is recorded in the manifest, summary, and `status.txt`.
 - **Heavy legs are opt-in by area/cadence:** run the legs affected by the release; carry forward unaffected legs from an explicit baseline. A full run is still recommended for perf-sensitive releases or periodic cadence.
 - **Waiver record (required):** reason, owner, baseline release, carried/waived legs, affected-area justification, and confirmation that no numbers were fabricated and no cross-session/cross-machine ratios were computed.
 - **Baseline:** explicit versioned folder with canonical artefact names and known provenance (`status.txt` `PASS` or `PASS_COMPOSED`, or maintainer-accepted evidence). Do not assume `N-1`.
@@ -134,9 +135,11 @@ Then compose the canonical release folder from fresh + baseline artefacts:
 ```powershell
 python release\compose-benchmarks.py --target X.Y.Z --from vCurrent --baseline 1.5.5 --dry-run
 python release\compose-benchmarks.py --target X.Y.Z --from vCurrent --baseline 1.5.5 --allow-missing <legs-with-waiver>
+# Only if a required leg (core/incident) is explicitly waived:
+python release\compose-benchmarks.py --target X.Y.Z --from vCurrent --baseline 1.5.5 --allow-missing core --waive-required
 ```
 
-The compose step copies artefacts by leg (self-contained), writes `benchmark-manifest.json` (provenance), a composed `run-summary.txt`, and `status.txt` = `PASS_COMPOSED` only when all required/unwaived legs are present. Missing `status.txt` remains incomplete.
+Compose checks its leg/owned-artefact map against `release/run-benchmarks.cmd` on startup and exits 2 on drift instead of silently dropping a runner leg. It copies complete legs whole from one source, writes `benchmark-manifest.json` (provenance), a composed `run-summary.txt`, and `status.txt` = `PASS_COMPOSED` only when all required/unwaived legs are present. For an explicitly waived incomplete leg (`--allow-missing <leg>`), compose copies every owned artefact that exists in `--from` (preferred per file) or `--baseline`, records `copied_files` (name → source), `present`, and `missing` in the manifest/summary and `waived_copied_files` in the summary/status, and keeps the leg as `WAIVED_MISSING` (never `FRESH`, `CARRIED`, or `result=PASS`). Missing `status.txt` remains incomplete.
 
 Each benchmark has a `## Release Benchmark` section in its README with exact commands,
 prerequisites, and table-update instructions. Run them in order:
@@ -243,7 +246,7 @@ table-regeneration helper workflow.
 - `run-summary.txt` is written on every run. It records per-leg PASS/FAIL/SKIP/ALLOWED_MISSING, commands, exit codes, artefact checks, machine/timestamp, and selected flags.
 - `status.txt` is written **only on full success** (`PASS`) by `run-benchmarks.cmd` for a non-partial full-profile run. The runner deletes stale `status.txt` at run start.
 - Partial/recovery runs (`--profile` other than `full`, `--only-missing`, `--legs`, `--skip`, or `--allow-missing`) never write `PASS`. When their selected legs pass they write `overall=PASS_PARTIAL` in `run-summary.txt` and exit 0, but leave `status.txt` absent so a partial recovery cannot be mistaken for complete release evidence.
-- `python release/compose-benchmarks.py` writes a composed `run-summary.txt` and a `benchmark-manifest.json`; it writes `status.txt` as `PASS_COMPOSED` only when every required/unwaived leg is present (fresh or carried with provenance). `PASS_COMPOSED` is acceptable release evidence when the manifest/provenance and waiver record are present.
+- `python release/compose-benchmarks.py` writes a composed `run-summary.txt` and a `benchmark-manifest.json`; it writes `status.txt` as `PASS_COMPOSED` only when every required/unwaived leg is present (fresh or carried with provenance), and exits 2 on compose/runner leg-map drift or when a required leg is in `--allow-missing` without `--waive-required`. `PASS_COMPOSED` is acceptable release evidence when the manifest/provenance and waiver record are present; partial waived legs copy present evidence with missing names recorded and stay `WAIVED_MISSING`.
 - **Missing `status.txt` or a non-zero runner exit means the run failed or is incomplete/partial.** Do not treat partial captures as complete release evidence.
 - The runner is leg-aware, checks exit codes after every command, verifies expected artefacts are present/non-empty, continues remaining independent legs after a failure, and exits non-zero if any selected required leg failed.
 
