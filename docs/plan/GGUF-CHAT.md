@@ -31,7 +31,7 @@ This confirms the design: the blocker is missing capabilities, not "GGUF" as a c
 ### User-facing shape (Phase 1 target)
 
 ```text
-nivarachat --chat --model <path> [options]
+nivarachat --chat --model <path> --silk [options]
 
 --model <path>            .gguf file OR HF model directory (auto-detected)
 --tokenizer <dir>         HF tokenizer/config dir (required for GGUF in Phase 1)
@@ -42,12 +42,13 @@ nivarachat --chat --model <path> [options]
 --top-p F
 --seed N
 --kv-cache / --no-kv-cache
+--silk                    required in Phase 1 (Silk/OpenCL execution)
 ```
 
 Notes:
 - `--chat` is the generic local-chat showcase mode. It does not overload `--interactive` (agents pipeline mode).
 - Existing `--smollm` / `--qwen` specialized modes remain; they can later become aliases/wrappers over the same pipeline.
-- Phase 1 is CPU-only for `--chat`; unsupported knobs/options fail loudly.
+- Phase 1 is Silk-only for `--chat`; without `--silk` or when Silk cannot run the model, fail loudly. CPU chat is deferred (too slow for the showcase).
 
 ### Compiler-like capability gate
 
@@ -69,7 +70,7 @@ The design center is the capability check, not a hardcoded arch-name allowlist. 
 - GGUF tensor types: decoder-supported types (`F32`, `F16`, `BF16`, `Q8_0`, `Q5_0`, `Q4_0`, `Q4_K`, `Q6_K`); unsupported types fail loudly.
 - Tokenizer: HF tokenizer/config directory. GGUF requires `--tokenizer <dir>` in Phase 1 (no GGUF tokenizer extraction).
 - Chat template: `auto`/`qwen`/`llama` resolved to existing qwen or llama/smollm template.
-- Execution: CPU only; interactive REPL and `--text` single-shot.
+- Execution: Silk/OpenCL only; interactive REPL and `--text` single-shot. Missing `--silk` or no usable Silk path for the model fails loudly.
 - Failure mode: loud, actionable errors; no silent fallback.
 
 ## Phase 2 (after Phase 1 pause)
@@ -78,7 +79,7 @@ The design center is the capability check, not a hardcoded arch-name allowlist. 
 - Broader tensor-name aliasing and config mapping.
 - Add runtime capabilities behind explicit feature gates: q/k norm, logit softcapping, sliding-window/alternating attention patterns, attention-gate variants, additional norms/block semantics as needed.
 - Expand supported GGUF quant/tensor types as decoder/runtime support lands.
-- Evaluate Silk/quantized GGUF chat path for the generic mode.
+- Evaluate CPU chat path for the generic mode (deferred from Phase 1 because CPU is too slow for the showcase).
 
 ## Phase 3
 
@@ -91,7 +92,7 @@ The design center is the capability check, not a hardcoded arch-name allowlist. 
 - Command: `--chat` is the generic local-chat mode.
 - `--interactive` remains the existing agents pipeline mode.
 - Phase 1 tokenizer rule: GGUF requires `--tokenizer <hf-dir>`; missing tokenizer data fails loudly.
-- Phase 1 execution: CPU only; unsupported mode knobs fail loudly.
+- Phase 1 execution: Silk-only first (CPU too slow for showcase). `--chat` requires `--silk` / Silk OpenCL support; missing `--silk` or no usable Silk path for the model fails loudly. CPU chat is deferred.
 - Capability gate is feature-based; "supported qwen2/llama-family baseline" is the initial feature set, not the permanent product boundary.
 - No silent fallback.
 
@@ -101,9 +102,9 @@ Phase 1 issues (pickup order):
 
 | Order | Issue | Status | Notes |
 |---:|---:|---|---|
-| 1 | [#2123](https://github.com/khurram-uworx/Nivara/issues/2123) GGUF chat Phase 1: capability-gated GGUF/HF model source probe | todo | Generic source probe + normalized model spec + feature gate; loud failures. |
-| 2 | [#2124](https://github.com/khurram-uworx/Nivara/issues/2124) GGUF chat Phase 1: tokenizer + loader + runnable CPU chat bundle | todo | Depends on issue 2123. HF tokenizer dir required for GGUF in Phase 1. |
-| 3 | [#2125](https://github.com/khurram-uworx/Nivara/issues/2125) GGUF chat Phase 1: --chat mode in NivaraChat, tests, and docs | todo | Depends on issues 2123 and 2124. CPU-only REPL/single-shot + CLI validation + docs. |
+| 1 | [#2123](https://github.com/khurram-uworx/Nivara/issues/2123) GGUF chat Phase 1: capability-gated GGUF/HF model source probe | in-progress | Generic source probe + normalized model spec + feature gate; loud failures. Silk-only execution direction recorded (probe remains runtime-agnostic). |
+| 2 | [#2124](https://github.com/khurram-uworx/Nivara/issues/2124) GGUF chat Phase 1: tokenizer + loader + runnable Silk chat bundle | todo | Depends on issue 2123. HF tokenizer dir required for GGUF in Phase 1. Silk-only (CPU deferred). |
+| 3 | [#2125](https://github.com/khurram-uworx/Nivara/issues/2125) GGUF chat Phase 1: --chat mode in NivaraChat, tests, and docs | todo | Depends on issues 2123 and 2124. Silk-only REPL/single-shot + `--silk` required + CLI validation + docs. |
 
 Pause after Phase 1: evaluate real GGUF witnesses, then open Phase 2 issues.
 
@@ -119,24 +120,25 @@ Pause after Phase 1: evaluate real GGUF witnesses, then open Phase 2 issues.
 - Supported Llama-family baseline passes.
 - Unsupported features fail loudly with exact diagnostics.
 
-### Task 2: Tokenizer, loader, and CPU bundle
+### Task 2: Tokenizer, loader, and runnable Silk chat bundle
 
-**Goal:** turn an approved spec into a runnable CPU chat bundle.
+**Goal:** turn an approved spec into a runnable Silk chat bundle.
 
 **Acceptance criteria:**
-- Supported GGUF + HF tokenizer dir loads into `LlamaForCausalLM`.
-- Supported HF dir loads as before.
+- Supported GGUF + HF tokenizer dir loads into the Silk Llama-family runtime (existing Silk session path; GGUF path follows the NivaraInference `SilkQwenSession` pattern).
+- Supported HF dir loads into the Silk runtime as before.
 - Template resolves to qwen or llama chat template.
-- Missing tokenizer/unsupported template fails loudly.
+- Missing tokenizer/unsupported template/missing Silk support fails loudly.
 
 ### Task 3: `--chat` CLI mode, tests, and docs
 
 **Goal:** expose the feature as a llama.cpp-like sample mode.
 
 **Acceptance criteria:**
-- `--chat` supports interactive REPL and `--text` single-shot.
+- `--chat` supports interactive REPL and `--text` single-shot on Silk only.
+- Without `--silk` or without usable Silk support for the selected model, the command fails loudly.
 - CLI validation covers required/missing/invalid/unsupported options.
-- README/support matrix document the supported subset and limits.
+- README/support matrix document the supported subset and Silk-only Phase 1 limit.
 - Targeted tests pass.
 
 ## Manual witness commands (local)
