@@ -276,6 +276,26 @@ public class GgufModelProbeTests
         }
     }
 
+    [Test]
+    public void ProbeHfDirectory_UnsupportedTensorName_FailsLoudly()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            WriteHfDir(dir, modelType: "qwen2", architectures: "Qwen2ForCausalLM", attentionBias: true,
+                extraTensorName: "model.layers.0.self_attn.q_norm.weight");
+
+            var ex = Assert.Throws<NotSupportedException>(() => GgufModelProbe.Probe(dir));
+
+            Assert.That(ex!.Message, Does.Contain("model.layers.0.self_attn.q_norm.weight"));
+            Assert.That(ex.Message, Does.Contain("q/k norm").IgnoreCase);
+        }
+        finally
+        {
+            DeleteTempDir(dir);
+        }
+    }
+
     static string CreateTempDir()
     {
         var dir = Path.Combine(Path.GetTempPath(), $"nivara-gguf-probe-{Guid.NewGuid():N}");
@@ -288,12 +308,57 @@ public class GgufModelProbeTests
         try { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); } catch { }
     }
 
-    static void WriteHfDir(string dir, string modelType, string architectures, bool attentionBias)
+    static void WriteHfDir(string dir, string modelType, string architectures, bool attentionBias, string? extraTensorName = null)
     {
         File.WriteAllText(Path.Combine(dir, "config.json"),
             $$"""{"model_type":"{{modelType}}","architectures":["{{architectures}}"],"hidden_size":8,"num_hidden_layers":1,"num_attention_heads":2,"num_key_value_heads":2,"intermediate_size":16,"vocab_size":16,"max_position_embeddings":32,"rms_norm_eps":1e-6,"rope_theta":10000.0,"tie_word_embeddings":true,"attention_bias":{{(attentionBias ? "true" : "false")}}}""");
-        File.WriteAllBytes(Path.Combine(dir, "model.safetensors"), [0]);
+        WriteMinimalSafeTensors(Path.Combine(dir, "model.safetensors"), includeBias: attentionBias, extraTensorName: extraTensorName);
         File.WriteAllText(Path.Combine(dir, "tokenizer.json"), "{}");
+    }
+
+    static void WriteMinimalSafeTensors(string path, bool includeBias, string? extraTensorName = null)
+    {
+        var tensorNames = new List<string>
+        {
+            "model.embed_tokens.weight",
+            "model.layers.0.input_layernorm.weight",
+            "model.layers.0.post_attention_layernorm.weight",
+            "model.layers.0.self_attn.q_proj.weight",
+            "model.layers.0.self_attn.k_proj.weight",
+            "model.layers.0.self_attn.v_proj.weight",
+            "model.layers.0.self_attn.o_proj.weight",
+            "model.layers.0.mlp.gate_proj.weight",
+            "model.layers.0.mlp.up_proj.weight",
+            "model.layers.0.mlp.down_proj.weight",
+            "model.norm.weight"
+        };
+        if (includeBias)
+        {
+            tensorNames.Add("model.layers.0.self_attn.q_proj.bias");
+            tensorNames.Add("model.layers.0.self_attn.k_proj.bias");
+            tensorNames.Add("model.layers.0.self_attn.v_proj.bias");
+        }
+        if (extraTensorName is not null)
+            tensorNames.Add(extraTensorName);
+
+        // Minimal one-element F32 tensors.
+        var entries = new List<string>();
+        int offset = 0;
+        foreach (var name in tensorNames)
+        {
+            int next = offset + 4;
+            entries.Add($"\"{name}\":{{\"dtype\":\"F32\",\"shape\":[1],\"data_offsets\":[{offset},{next}]}}");
+            offset = next;
+        }
+
+        string header = "{" + string.Join(",", entries) + "}";
+        var headerBytes = System.Text.Encoding.UTF8.GetBytes(header);
+        using var stream = File.Create(path);
+        using var writer = new BinaryWriter(stream);
+        writer.Write((ulong)headerBytes.Length);
+        writer.Write(headerBytes);
+        for (int i = 0; i < tensorNames.Count; i++)
+            writer.Write(0f);
     }
 
     static void WriteMinimalGguf(

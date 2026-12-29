@@ -2,13 +2,17 @@ using System.Text.Json;
 
 namespace Nivara.AI;
 
-internal enum LocalModelSourceKind
+/// <summary>Identifies the local model source kind accepted by <see cref="GgufModelProbe"/>.</summary>
+public enum LocalModelSourceKind
 {
+    /// <summary>A GGUF model file.</summary>
     Gguf,
+    /// <summary>A Hugging Face model directory containing config, weights, and tokenizer files.</summary>
     HfDirectory
 }
 
-internal sealed record LocalLlamaModelSpec(
+/// <summary>Normalized local Llama-family model metadata produced by <see cref="GgufModelProbe"/>.</summary>
+public sealed record LocalLlamaModelSpec(
     LocalModelSourceKind SourceKind,
     string SourcePath,
     string Architecture,
@@ -35,7 +39,7 @@ internal sealed record LocalLlamaModelSpec(
 /// Accepts only models whose required features map to the existing Nivara Llama-family runtime baseline
 /// (Llama/Qwen2-style tensor layout, RMSNorm, RoPE, GQA, SwiGLU MLP). Unsupported features fail loudly.
 /// </summary>
-internal static class GgufModelProbe
+public static class GgufModelProbe
 {
     static readonly HashSet<string> SupportedArchitectures = new(StringComparer.Ordinal)
     {
@@ -66,6 +70,10 @@ internal static class GgufModelProbe
         "ffn_down.weight"
     };
 
+    /// <summary>Probes a local model source (GGUF file or HF directory) and returns a normalized spec when supported.</summary>
+    /// <param name="modelPath">Path to a <c>.gguf</c> file or an HF model directory.</param>
+    /// <returns>The normalized model spec for a supported Llama-family baseline model.</returns>
+    /// <exception cref="NotSupportedException">The source uses unsupported architecture/features/tensor types.</exception>
     public static LocalLlamaModelSpec Probe(string modelPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
@@ -87,6 +95,10 @@ internal static class GgufModelProbe
             modelPath);
     }
 
+    /// <summary>Probes a GGUF model file and returns a normalized spec when supported.</summary>
+    /// <param name="ggufPath">Path to a <c>.gguf</c> model file.</param>
+    /// <returns>The normalized model spec for a supported Llama-family baseline GGUF model.</returns>
+    /// <exception cref="NotSupportedException">The GGUF model uses unsupported architecture/features/tensor types.</exception>
     public static LocalLlamaModelSpec ProbeGguf(string ggufPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ggufPath);
@@ -154,6 +166,10 @@ internal static class GgufModelProbe
             ]);
     }
 
+    /// <summary>Probes an HF safetensors model directory and returns a normalized spec when supported.</summary>
+    /// <param name="modelDir">Path to an HF model directory.</param>
+    /// <returns>The normalized model spec for a supported Llama-family baseline HF model.</returns>
+    /// <exception cref="NotSupportedException">The HF model uses unsupported architecture/features/config fields.</exception>
     public static LocalLlamaModelSpec ProbeHfDirectory(string modelDir)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelDir);
@@ -181,6 +197,10 @@ internal static class GgufModelProbe
 
         string architecture = GetHfArchitecture(root, configPath, issues);
         ValidateHfCapabilities(root, architecture, configPath, issues);
+        var tensorDtypes = SafeTensorsLoader.ReadDtypes(modelPath);
+        var tensorNames = tensorDtypes.Keys.OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        ValidateHfTensorNames(tensorNames, configPath, issues);
+
         if (issues.Count > 0)
             throw new NotSupportedException(BuildFailureMessage("HF", modelDir, issues));
 
@@ -219,7 +239,7 @@ internal static class GgufModelProbe
             EosTokenId: eos,
             PadTokenId: pad,
             TokenizerHint: tokenizerHint,
-            TensorNames: Array.Empty<string>(),
+            TensorNames: tensorNames,
             DetectedCapabilities:
             [
                 "llama-family-baseline",
@@ -408,6 +428,67 @@ internal static class GgufModelProbe
         }
 
         return modelType;
+    }
+
+    static void ValidateHfTensorNames(IReadOnlyList<string> tensorNames, string source, List<string> issues)
+    {
+        foreach (var tensorName in tensorNames)
+        {
+            if (IsSupportedHfTensorName(tensorName))
+                continue;
+
+            issues.Add($"unsupported HF tensor '{tensorName}' in '{source}' ({ClassifyUnsupportedHfTensorName(tensorName)})");
+        }
+    }
+
+    static bool IsSupportedHfTensorName(string tensorName)
+    {
+        if (string.Equals(tensorName, "model.embed_tokens.weight", StringComparison.Ordinal)
+            || string.Equals(tensorName, "model.norm.weight", StringComparison.Ordinal)
+            || string.Equals(tensorName, "lm_head.weight", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        const string layerPrefix = "model.layers.";
+        if (!tensorName.StartsWith(layerPrefix, StringComparison.Ordinal))
+            return false;
+
+        int secondDot = tensorName.IndexOf('.', layerPrefix.Length);
+        if (secondDot <= layerPrefix.Length)
+            return false;
+        if (!int.TryParse(tensorName.AsSpan(layerPrefix.Length, secondDot - layerPrefix.Length), out _))
+            return false;
+
+        string rest = tensorName[(secondDot + 1)..];
+        return rest is "input_layernorm.weight"
+            or "post_attention_layernorm.weight"
+            or "self_attn.q_proj.weight"
+            or "self_attn.k_proj.weight"
+            or "self_attn.v_proj.weight"
+            or "self_attn.o_proj.weight"
+            or "self_attn.q_proj.bias"
+            or "self_attn.k_proj.bias"
+            or "self_attn.v_proj.bias"
+            or "mlp.gate_proj.weight"
+            or "mlp.up_proj.weight"
+            or "mlp.down_proj.weight";
+    }
+
+    static string ClassifyUnsupportedHfTensorName(string tensorName)
+    {
+        string name = tensorName.ToLowerInvariant();
+        if (name.Contains("q_norm", StringComparison.Ordinal) || name.Contains("k_norm", StringComparison.Ordinal))
+            return "q/k norm is not supported by the Llama-family baseline";
+        if (name.Contains("attn_gate", StringComparison.Ordinal) || name.Contains("gate_proj.weight") && name.Contains("expert", StringComparison.Ordinal))
+            return "attention/MoE gating is not supported by the Llama-family baseline";
+        if (name.Contains("expert", StringComparison.Ordinal) || name.Contains("router", StringComparison.Ordinal) || name.Contains("moe", StringComparison.Ordinal))
+            return "MoE/expert routing tensors are not supported by the Llama-family baseline";
+        if (name.Contains("vision", StringComparison.Ordinal) || name.Contains("visual", StringComparison.Ordinal))
+            return "vision/multimodal tensors are not supported by the Llama-family baseline";
+        if (name.Contains("rotary_emb", StringComparison.Ordinal) || name.Contains("inv_freq", StringComparison.Ordinal))
+            return "rotary embedding tensors are not part of the supported Llama/Qwen2-family baseline mapping";
+        return "tensor is not part of the supported Llama/Qwen2-family baseline mapping";
     }
 
     static void ValidateHfCapabilities(JsonElement root, string architecture, string source, List<string> issues)
