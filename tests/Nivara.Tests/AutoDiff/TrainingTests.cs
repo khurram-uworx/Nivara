@@ -688,9 +688,9 @@ public class TrainingTests
     // --- Frame-level batching tests ---
 
     static (Linear<float> Model, SGD<float> Optimizer, Func<ReverseGradTensor<float>, ReverseGradTensor<float>, ReverseGradTensor<float>> LossFn)
-        CreateFrameParitySetup()
+        CreateFrameParitySetup(int inputSize = 1, int outputSize = 1)
     {
-        var model = new Linear<float>(1, 1, weightInitializer: new DeterministicInit<float>());
+        var model = new Linear<float>(inputSize, outputSize, weightInitializer: new DeterministicInit<float>());
         var optimizer = new SGD<float>(0.001f);
         optimizer.AddParameterGroup(model.GetParameters().Values, 0.001f);
         var lossFn = (ReverseGradTensor<float> pred, ReverseGradTensor<float> tgt) =>
@@ -783,11 +783,48 @@ public class TrainingTests
     }
 
     [Test]
+    public void TrainingLoop_FrameBatches_MultipleFeaturesAndLabels_MatchesDataLoader()
+    {
+        int rows = 12;
+        var frame = NivaraFrame.Create(
+            ("f1", NivaraColumn.Create(Enumerable.Range(0, rows).Select(i => (float)i).ToArray())),
+            ("f2", NivaraColumn.Create(Enumerable.Range(0, rows).Select(i => (float)(2 * i)).ToArray())),
+            ("l1", NivaraColumn.Create(Enumerable.Range(0, rows).Select(i => (float)(2 * i + 1)).ToArray())),
+            ("l2", NivaraColumn.Create(Enumerable.Range(0, rows).Select(i => (float)(3 * i + 2)).ToArray())));
+        var dataset = new TensorDataset<float>(frame, ["f1", "f2"], ["l1", "l2"]);
+        var loader = new DataLoader<float>(dataset, 4, shuffle: false);
+
+        var (loaderModel, loaderOptimizer, lossFn) = CreateFrameParitySetup(2, 2);
+        float[] loaderLosses;
+        using (var loaderLoop = new TrainingLoop<float>(loaderModel, loader, lossFn, loaderOptimizer, epochs: 4))
+            loaderLosses = loaderLoop.Run().Epochs.Select(e => e.Loss).ToArray();
+
+        var (frameModel, frameOptimizer, frameLossFn) = CreateFrameParitySetup(2, 2);
+        using var frameLoop = new TrainingLoop<float>(
+            frameModel, frame.Chunk(4), ["f1", "f2"], ["l1", "l2"], frameLossFn, frameOptimizer, epochs: 4);
+        var frameResult = frameLoop.Run();
+
+        Assert.That(frameResult.Epochs.Select(e => e.Loss).ToArray(), Is.EqualTo(loaderLosses));
+    }
+
+    [Test]
     public void TrainingLoop_FrameBatches_NullInFeatureColumn_ThrowsAutoGradException()
     {
         var frame = NivaraFrame.Create(
             ("f1", NivaraColumn.CreateFromNullable(new float?[] { 1f, null, 3f, 4f })),
             ("label", NivaraColumn.Create([1f, 2f, 3f, 4f])));
+        var (model, optimizer, lossFn) = CreateFrameParitySetup();
+        using (model)
+        using (var loop = new TrainingLoop<float>(model, frame.Chunk(2), ["f1"], "label", lossFn, optimizer, epochs: 1))
+            Assert.That(() => loop.Run(), Throws.TypeOf<AutoGradException>());
+    }
+
+    [Test]
+    public void TrainingLoop_FrameBatches_NullInLabelColumn_ThrowsAutoGradException()
+    {
+        var frame = NivaraFrame.Create(
+            ("f1", NivaraColumn.Create([1f, 2f, 3f, 4f])),
+            ("label", NivaraColumn.CreateFromNullable(new float?[] { 1f, 2f, null, 4f })));
         var (model, optimizer, lossFn) = CreateFrameParitySetup();
         using (model)
         using (var loop = new TrainingLoop<float>(model, frame.Chunk(2), ["f1"], "label", lossFn, optimizer, epochs: 1))

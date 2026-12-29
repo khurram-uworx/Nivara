@@ -1,4 +1,5 @@
 using Nivara.AutoDiff;
+using Nivara.AutoDiff.Exceptions;
 using Nivara.AutoDiff.Nn;
 using Nivara.AutoDiff.Nn.Functional;
 using Nivara.AutoDiff.Optimizer;
@@ -367,5 +368,42 @@ public class DataParallelTests
         var first = RunWithSeed(9);
         var second = RunWithSeed(9);
         Assert.That(second, Is.EqualTo(first));
+    }
+
+    [Test]
+    public void Run_FrameBatchProvider_NullInLabelColumn_ThrowsAutoGradException()
+    {
+        var frame = NivaraFrame.Create(
+            ("f1", NivaraColumn.Create([1f, 2f, 3f, 4f])),
+            ("label", NivaraColumn.CreateFromNullable(new float?[] { 1f, 2f, null, 4f })));
+        var (model, optimizer, lossFn) = CreateFrameParitySetup();
+
+        using (model)
+        using (var trainer = new DataParallelTrainer<float>(
+            model, _ => frame.Chunk(2), ["f1"], ["label"], lossFn, optimizer, 1, 1))
+            Assert.That(() => trainer.Run(), Throws.TypeOf<AutoGradException>());
+    }
+
+    [Test]
+    public void Run_FrameBatchProvider_InvalidArguments_Throw()
+    {
+        var frame = CreateTestFrame(6);
+        var (model, optimizer, lossFn) = CreateFrameParitySetup();
+
+        using (model)
+        {
+            Assert.That(() => new DataParallelTrainer<float>(
+                model, (Func<int, IEnumerable<NivaraFrame>>)null!, ["f1"], ["label"], lossFn, optimizer, 1),
+                Throws.ArgumentNullException);
+            Assert.That(() => new DataParallelTrainer<float>(
+                model, null!, ["f1"], ["label"], 2, false, null, lossFn, optimizer, 1),
+                Throws.ArgumentNullException);
+            Assert.That(() => new DataParallelTrainer<float>(
+                model, _ => frame.Chunk(3), [], ["label"], lossFn, optimizer, 1),
+                Throws.ArgumentException);
+            Assert.That(() => new DataParallelTrainer<float>(
+                model, _ => frame.Chunk(3), ["f1"], [], lossFn, optimizer, 1),
+                Throws.ArgumentException);
+        }
     }
 }
