@@ -42,6 +42,17 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     readonly Dictionary<string, (nint Buffer, long ByteLength)>? q4kRawBuffers;
     nint tokEmbQuantBuf;
     Nivara.AI.GgmlType tokEmbQuantType;
+    // LM head projection weights. Aliased to tokEmb* when tie_word_embeddings is true.
+    nint lmHeadTransposed;
+    nint lmHeadQuantBuf;
+    Nivara.AI.GgmlType lmHeadQuantType;
+    nint lmHeadInt8;
+    nint lmHeadInt8Scale;
+    int lmHeadInt8NumBlocks;
+    nint lmHeadInt4;
+    nint lmHeadInt4Scale;
+    int lmHeadInt4NumBlocks;
+    bool separateLmHead;
     Nivara.AI.GgmlType lastLayerWoType;
     readonly nint finalNormW;
     readonly LayerWeights[] layers;
@@ -261,6 +272,36 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 runtime.Upload(tokEmbTransposed, transposed);
             }
 
+            // Default LM head to tied embedding weights.
+            lmHeadTransposed = tokEmbTransposed;
+            lmHeadQuantBuf = tokEmbQuantBuf;
+            lmHeadQuantType = tokEmbQuantType;
+            lmHeadInt8 = 0; lmHeadInt8Scale = 0; lmHeadInt8NumBlocks = 0;
+            lmHeadInt4 = 0; lmHeadInt4Scale = 0; lmHeadInt4NumBlocks = 0;
+            separateLmHead = false;
+
+            // Untied LM head: load model.lm_head.weight when present.
+            if (tensors.TryGetValue("lm_head.weight", out var lmHead))
+            {
+                separateLmHead = true;
+                if (lmHead.Info.Type is Nivara.AI.GgmlType.Q4_K or Nivara.AI.GgmlType.Q5_0 or Nivara.AI.GgmlType.Q6_K or Nivara.AI.GgmlType.Q8_0)
+                {
+                    lmHeadQuantBuf = runtime.AllocateBytes((ulong)lmHead.RawBytes.Length);
+                    runtime.Upload(lmHeadQuantBuf, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, sbyte>(lmHead.RawBytes.AsSpan()));
+                    lmHeadQuantType = lmHead.Info.Type;
+                    lmHeadTransposed = 0;
+                }
+                else
+                {
+                    var lmDecoded = Nivara.AI.GgufTensorDecoder.Decode(lmHead.Info, lmHead.RawBytes, sourcePath);
+                    var lmTransposed = Transpose2D(lmDecoded.Data, lmDecoded.Shape);
+                    lmHeadTransposed = runtime.Allocate(lmTransposed.Length);
+                    runtime.Upload(lmHeadTransposed, lmTransposed);
+                    lmHeadQuantBuf = 0;
+                    lmHeadQuantType = Nivara.AI.GgmlType.F32;
+                }
+            }
+
             finalNormW = UploadF32TensorStatic(runtime, tensors, "model.norm.weight", sourcePath);
 
             layers = new LayerWeights[config.NumHiddenLayers];
@@ -440,6 +481,49 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 tokEmbTransposed = dequant;
                 tokEmbInt4NumBlocks = (hiddenDim + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
             }
+
+            // Default LM head to tied embedding weights.
+            lmHeadTransposed = tokEmbTransposed;
+            lmHeadQuantBuf = 0;
+            lmHeadQuantType = Nivara.AI.GgmlType.F32;
+            lmHeadInt8 = tokEmbInt8;
+            lmHeadInt8Scale = tokEmbInt8Scale;
+            lmHeadInt8NumBlocks = tokEmbInt8NumBlocks;
+            lmHeadInt4 = tokEmbInt4;
+            lmHeadInt4Scale = tokEmbInt4Scale;
+            lmHeadInt4NumBlocks = tokEmbInt4NumBlocks;
+            separateLmHead = false;
+
+            if (tensors.TryGetValue("lm_head.weight", out _))
+            {
+                var lmHeadT = WeightLayout.Transposed(tensors, "lm_head.weight", "Silk");
+                lmHeadTransposed = runtime.Allocate(lmHeadT.Length);
+                runtime.Upload(lmHeadTransposed, lmHeadT);
+                lmHeadQuantBuf = 0;
+                lmHeadQuantType = Nivara.AI.GgmlType.F32;
+                lmHeadInt8 = 0; lmHeadInt8Scale = 0; lmHeadInt8NumBlocks = 0;
+                lmHeadInt4 = 0; lmHeadInt4Scale = 0; lmHeadInt4NumBlocks = 0;
+                if (int8Weights)
+                {
+                    var (qw, sc) = SilkInt8Quantizer.Quantize(lmHeadT.AsSpan(), hiddenDim, vocabSize);
+                    lmHeadInt8 = runtime.AllocateBytes((ulong)qw.Length);
+                    runtime.Upload(lmHeadInt8, qw.AsSpan());
+                    lmHeadInt8Scale = runtime.Allocate(sc.Length);
+                    runtime.Upload(lmHeadInt8Scale, sc.AsSpan());
+                    lmHeadInt8NumBlocks = (hiddenDim + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
+                }
+                if (int4Weights)
+                {
+                    var (packed, scale, dequant) = SilkInt4Quantizer.Upload(runtime, lmHeadT, hiddenDim);
+                    lmHeadInt4 = packed;
+                    lmHeadInt4Scale = scale;
+                    runtime.Release(lmHeadTransposed);
+                    lmHeadTransposed = dequant;
+                    lmHeadInt4NumBlocks = (hiddenDim + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
+                }
+                separateLmHead = true;
+            }
+
             finalNormW = UploadPlain(tensors, "model.norm.weight");
 
             layers = new LayerWeights[config.NumHiddenLayers];
@@ -487,7 +571,9 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         if (seqLen <= 0) throw new ArgumentOutOfRangeException(nameof(tokenIds));
         if (seqLen > seqCap) throw new ArgumentOutOfRangeException(nameof(tokenIds), $"seqLen {seqLen} exceeds {seqCap}.");
 
-        if (q4kWeights && tokEmbQuantBuf != 0 && tokEmbTransposed == 0)
+        var lmHeadQBuf = separateLmHead ? lmHeadQuantBuf : tokEmbQuantBuf;
+        var lmHeadT = separateLmHead ? lmHeadTransposed : tokEmbTransposed;
+        if (q4kWeights && lmHeadQBuf != 0 && lmHeadT == 0)
             throw new NotSupportedException("Full-sequence Forward() is not supported for GGUF quantized-embedding mode because the transposed F32 LM head is not materialized. Use ForwardPrefill/ForwardCached or ForwardPrefillArgmax/ForwardCachedArgmax.");
 
         EnsureWorkspace(seqLen);
@@ -579,12 +665,12 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         // final norm
         SilkLauncher.RmsNorm(runtime, x.Handle, finalNormW, normed.Handle, seqLen, hiddenDim, eps);
 
-        // tied LM head: logits = normed @ tokEmb^T  (last row only to save memory)
-        // Compute for all rows but read back all; caller (generation) uses last row.
+        // LM head: logits = normed @ lmHead^T (tied to tokEmb when no separate lm_head.weight).
         nint logitsBuf = runtime.Allocate(seqLen * vocabSize);
-        Gemm(normed.Handle, tokEmbTransposed, logitsBuf, seqLen, hiddenDim, vocabSize);
-        // tokEmb is [vocab,hidden]; need transposed [hidden,vocab]. We don't have it precomputed.
-        // Fallback: compute via host transpose on demand is expensive; instead store tokEmbT.
+        var lmHeadW = separateLmHead ? lmHeadTransposed : tokEmbTransposed;
+        if (lmHeadW == 0)
+            throw new NotSupportedException("Full-sequence Forward() is not supported when the LM head has no F32 transposed weights (quantized GGUF LM head). Use ForwardLastLogits/ForwardPrefill/ForwardCached.");
+        Gemm(normed.Handle, lmHeadW, logitsBuf, seqLen, hiddenDim, vocabSize);
         var logits = runtime.Download(logitsBuf, seqLen * vocabSize);
         runtime.Release(logitsBuf);
         return logits;
@@ -976,27 +1062,34 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         }
 
         logitsBuf = runtime.Ensure(logitsBuf, vocabSize);
+        var lmQBuf = separateLmHead ? lmHeadQuantBuf : tokEmbQuantBuf;
+        var lmQType = separateLmHead ? lmHeadQuantType : tokEmbQuantType;
+        var lmT = separateLmHead ? lmHeadTransposed : tokEmbTransposed;
+        var lmI8 = separateLmHead ? lmHeadInt8 : tokEmbInt8;
+        var lmI8S = separateLmHead ? lmHeadInt8Scale : tokEmbInt8Scale;
+        var lmI4 = separateLmHead ? lmHeadInt4 : tokEmbInt4;
+        var lmI4S = separateLmHead ? lmHeadInt4Scale : tokEmbInt4Scale;
         if (q4kWeights)
         {
-            if (tokEmbQuantBuf != 0)
-                RmsNormLmHeadQuant(x.Handle, finalNormW, tokEmbQuantBuf, logitsBuf.Handle, hiddenDim, vocabSize, eps, tokEmbQuantType);
+            if (lmQBuf != 0)
+                RmsNormLmHeadQuant(x.Handle, finalNormW, lmQBuf, logitsBuf.Handle, hiddenDim, vocabSize, eps, lmQType);
             else
-                SilkLauncher.RmsNormLmHead(runtime, x.Handle, finalNormW, tokEmbTransposed, logitsBuf.Handle, 1, hiddenDim, vocabSize, eps);
+                SilkLauncher.RmsNormLmHead(runtime, x.Handle, finalNormW, lmT, logitsBuf.Handle, 1, hiddenDim, vocabSize, eps);
         }
         else if (int8Weights)
         {
             int nbH = (hiddenDim + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
-            SilkLauncher.RmsNormLmHeadInt8(runtime, x.Handle, finalNormW, tokEmbInt8, tokEmbInt8Scale, logitsBuf.Handle, hiddenDim, vocabSize, nbH, eps);
+            SilkLauncher.RmsNormLmHeadInt8(runtime, x.Handle, finalNormW, lmI8, lmI8S, logitsBuf.Handle, hiddenDim, vocabSize, nbH, eps);
         }
         else if (int4Weights)
         {
             int nbH = (hiddenDim + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
-            SilkLauncher.RmsNormLmHeadInt4(runtime, x.Handle, finalNormW, tokEmbInt4, tokEmbInt4Scale, logitsBuf.Handle, hiddenDim, vocabSize, nbH, eps);
+            SilkLauncher.RmsNormLmHeadInt4(runtime, x.Handle, finalNormW, lmI4, lmI4S, logitsBuf.Handle, hiddenDim, vocabSize, nbH, eps);
         }
         else
         {
             RmsNormGemv(x.Handle, finalNormW,
-                [new(tokEmbTransposed, 0, logitsBuf.Handle, vocabSize)],
+                [new(lmT, 0, logitsBuf.Handle, vocabSize)],
                 hasBias: false, aRows: 1, aCols: hiddenDim, eps: eps);
         }
         if (profile) { runtime.Finish(); profileFinalNormLmHeadMs += sw!.Elapsed.TotalMilliseconds; sw.Restart(); }
@@ -1532,13 +1625,16 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
     void RmsNormLmHead(nint x, nint gamma, nint weight, nint logits, int aRows, int aCols, int bCols, float eps)
     {
-        if (q4kWeights && tokEmbQuantBuf != 0)
+        var quantBuf = separateLmHead ? lmHeadQuantBuf : tokEmbQuantBuf;
+        var quantType = separateLmHead ? lmHeadQuantType : tokEmbQuantType;
+        var f32Weight = separateLmHead ? lmHeadTransposed : tokEmbTransposed;
+        if (q4kWeights && quantBuf != 0)
         {
-            RmsNormLmHeadQuant(x, gamma, tokEmbQuantBuf, logits, aCols, bCols, eps, tokEmbQuantType);
+            RmsNormLmHeadQuant(x, gamma, quantBuf, logits, aCols, bCols, eps, quantType);
             return;
         }
-        if (bf16Weights) SilkLauncher.RmsNormLmHeadBf16(runtime, x, gamma, weight, logits, aRows, aCols, bCols, eps);
-        else SilkLauncher.RmsNormLmHead(runtime, x, gamma, weight, logits, aRows, aCols, bCols, eps);
+        if (bf16Weights) SilkLauncher.RmsNormLmHeadBf16(runtime, x, gamma, f32Weight, logits, aRows, aCols, bCols, eps);
+        else SilkLauncher.RmsNormLmHead(runtime, x, gamma, f32Weight, logits, aRows, aCols, bCols, eps);
     }
     void RmsNormGemvQuant(nint x, nint gamma, ReadOnlySpan<SilkLauncher.GemvSlot> slots, ReadOnlySpan<Nivara.AI.GgmlType> types, bool hasBias, int aCols, float eps)
     {
@@ -1928,6 +2024,15 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         if (tokEmbInt8Scale != 0) runtime.Release(tokEmbInt8Scale);
         if (tokEmbInt4 != 0) runtime.Release(tokEmbInt4);
         if (tokEmbInt4Scale != 0) runtime.Release(tokEmbInt4Scale);
+        if (separateLmHead)
+        {
+            if (lmHeadTransposed != 0) runtime.Release(lmHeadTransposed);
+            if (lmHeadQuantBuf != 0) runtime.Release(lmHeadQuantBuf);
+            if (lmHeadInt8 != 0) runtime.Release(lmHeadInt8);
+            if (lmHeadInt8Scale != 0) runtime.Release(lmHeadInt8Scale);
+            if (lmHeadInt4 != 0) runtime.Release(lmHeadInt4);
+            if (lmHeadInt4Scale != 0) runtime.Release(lmHeadInt4Scale);
+        }
         if (partialArgmaxIdx != 0) runtime.Release(partialArgmaxIdx);
         if (partialArgmaxVal != 0) runtime.Release(partialArgmaxVal);
         if (logitsBuf.Handle != 0) runtime.Release(logitsBuf.Handle);
