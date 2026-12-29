@@ -1,3 +1,4 @@
+using Nivara.IO;
 using Nivara.Samples.Incident;
 using Parquet;
 using Parquet.Schema;

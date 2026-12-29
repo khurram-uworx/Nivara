@@ -6,11 +6,26 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
 
-namespace NivaraIncident;
+namespace Nivara.IO;
 
 static class DictionaryColumnReader
 {
     public readonly record struct Decoded(int[] Codes, string[] Names);
+
+    public static bool TryReadStrings(SafeFileHandle file, long fileLength, ParquetRowGroupReader rowGroup, DataField field, int rowCount, out string[] values)
+    {
+        values = [];
+        if (!TryRead(file, fileLength, rowGroup, field, rowCount, out var decoded))
+            return false;
+
+        var strings = new string[decoded.Codes.Length];
+        var names = decoded.Names;
+        for (int i = 0; i < strings.Length; i++)
+            strings[i] = names[decoded.Codes[i]];
+
+        values = strings;
+        return true;
+    }
 
     public static bool TryRead(SafeFileHandle file, long fileLength, ParquetRowGroupReader rowGroup, DataField field, int rowCount, out Decoded decoded)
     {
@@ -47,7 +62,16 @@ static class DictionaryColumnReader
             int read = 0;
             while (read < bytesToRead)
             {
-                int n = RandomAccess.Read(file, chunk.AsSpan(read, (int)bytesToRead - read), start + read);
+                int n;
+                try
+                {
+                    n = RandomAccess.Read(file, chunk.AsSpan(read, (int)bytesToRead - read), start + read);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+                {
+                    return false;
+                }
+
                 if (n <= 0)
                     break;
                 read += n;
@@ -681,6 +705,38 @@ static class DictionaryColumnReader
     }
 
     readonly record struct PageHeader(int Type, int UncompressedSize, int CompressedSize, DataPageHeader? DataPage, DictionaryPageHeader? Dictionary, DataPageV2Header? DataPageV2);
+
+    internal sealed class DictionaryColumnFile : IDisposable
+    {
+        private readonly SafeFileHandle handle;
+        private readonly long length;
+
+        private DictionaryColumnFile(SafeFileHandle handle, long length)
+        {
+            this.handle = handle;
+            this.length = length;
+        }
+
+        public static DictionaryColumnFile? TryOpen(string filePath)
+        {
+            SafeFileHandle? handle = null;
+            try
+            {
+                handle = File.OpenHandle(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                return new DictionaryColumnFile(handle, RandomAccess.GetLength(handle));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                handle?.Dispose();
+                return null;
+            }
+        }
+
+        public bool TryReadStrings(ParquetRowGroupReader rowGroup, DataField field, int rowCount, out string[] values)
+            => DictionaryColumnReader.TryReadStrings(handle, length, rowGroup, field, rowCount, out values);
+
+        public void Dispose() => handle.Dispose();
+    }
 
     readonly record struct DataPageHeader(int NumValues, int Encoding, int DefinitionLevelEncoding, int RepetitionLevelEncoding);
 

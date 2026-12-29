@@ -1,6 +1,7 @@
 using Nivara.Linq;
 using Nivara.Query;
 using Parquet.Schema;
+using DictionaryColumnFile = Nivara.IO.DictionaryColumnReader.DictionaryColumnFile;
 
 namespace Nivara.IO;
 
@@ -32,7 +33,7 @@ public static class NivaraParquetReader
         try
         {
             using var fileStream = OpenSequentialRead(filePath);
-            return await ReadParquetAsync(fileStream, options, cancellationToken);
+            return await ReadParquetCoreAsync(fileStream, options, cancellationToken, filePath).ConfigureAwait(false);
         }
         catch (Exception ex) when (!(ex is ArgumentNullException || ex is FileNotFoundException))
         {
@@ -62,17 +63,7 @@ public static class NivaraParquetReader
 
         try
         {
-            // Use low-level ParquetReader API
-            await using var parquetReader = await Parquet.ParquetReader.CreateAsync(stream);
-
-            if (parquetReader.RowGroupCount == 0)
-            {
-                // Create an empty frame with a dummy column
-                var emptyColumn = NivaraColumn.Create(Array.Empty<int>());
-                return NivaraFrame.Create(("_empty", emptyColumn));
-            }
-
-            return await ConvertParquetToNivaraFrame(parquetReader, options, cancellationToken);
+            return await ReadParquetCoreAsync(stream, options, cancellationToken, dictionaryFilePath: null).ConfigureAwait(false);
         }
         catch (Exception ex) when (!(ex is ArgumentNullException))
         {
@@ -81,6 +72,21 @@ public static class NivaraParquetReader
                 OperationContext = "ParquetReader.ReadParquetAsync"
             };
         }
+    }
+
+    private static async Task<NivaraFrame> ReadParquetCoreAsync(Stream stream, ParquetReadOptions options, CancellationToken cancellationToken, string? dictionaryFilePath)
+    {
+        // Use low-level ParquetReader API
+        await using var parquetReader = await Parquet.ParquetReader.CreateAsync(stream).ConfigureAwait(false);
+
+        if (parquetReader.RowGroupCount == 0)
+        {
+            // Create an empty frame with a dummy column
+            var emptyColumn = NivaraColumn.Create(Array.Empty<int>());
+            return NivaraFrame.Create(("_empty", emptyColumn));
+        }
+
+        return await ConvertParquetToNivaraFrame(parquetReader, options, cancellationToken, dictionaryFilePath).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -218,6 +224,7 @@ public static class NivaraParquetReader
             options.EnsurePresent(dataFields.Select(field => field.Name));
 
             bool yieldedAnyFrame = false;
+            using var dictionaryFile = DictionaryColumnFile.TryOpen(filePath);
             for (int rg = 0; rg < reader.RowGroupCount; rg++)
             {
                 // Force garbage collection if memory usage is high
@@ -230,7 +237,7 @@ public static class NivaraParquetReader
                     if (field.Name == "_empty" || !options.Includes(field.Name))
                         continue;
 
-                    var data = ReadParquetColumn(rowGroupReader, field);
+                    var data = ReadParquetColumn(rowGroupReader, field, dictionaryFile);
                     var column = CreateNivaraColumnFromParquetData(data, field, clrTypeMetadata);
                     columns.Add((field.Name, column));
                 }
@@ -259,7 +266,7 @@ public static class NivaraParquetReader
     /// <summary>
     /// Converts a Parquet file to a NivaraFrame using low-level API.
     /// </summary>
-    private static async Task<NivaraFrame> ConvertParquetToNivaraFrame(Parquet.ParquetReader parquetReader, ParquetReadOptions options, CancellationToken cancellationToken)
+    private static async Task<NivaraFrame> ConvertParquetToNivaraFrame(Parquet.ParquetReader parquetReader, ParquetReadOptions options, CancellationToken cancellationToken, string? dictionaryFilePath)
     {
         var schema = parquetReader.Schema;
         var dataFields = schema.GetDataFields();
@@ -291,6 +298,7 @@ public static class NivaraParquetReader
 
         // Read all row groups so multi-row-group files (RowGroupSize) round-trip completely
         var frames = new List<NivaraFrame>(parquetReader.RowGroupCount);
+        using var dictionaryFile = dictionaryFilePath is null ? null : DictionaryColumnFile.TryOpen(dictionaryFilePath);
         for (int rowGroupIndex = 0; rowGroupIndex < parquetReader.RowGroupCount; rowGroupIndex++)
         {
             using var rowGroupReader = parquetReader.OpenRowGroupReader(rowGroupIndex);
@@ -309,7 +317,7 @@ public static class NivaraParquetReader
                     // Check for cancellation before processing each column
                     cancellationToken.ThrowIfCancellationRequested();
 
-                    var columnData = await ReadParquetColumnAsync(rowGroupReader, field, cancellationToken);
+                    var columnData = await ReadParquetColumnAsync(rowGroupReader, field, cancellationToken, dictionaryFile).ConfigureAwait(false);
                     var column = CreateNivaraColumnFromParquetData(columnData, field, clrTypeMetadata);
                     columns.Add((columnName, column));
                 }
@@ -398,21 +406,24 @@ public static class NivaraParquetReader
     /// <summary>
     /// Synchronous version: reads a Parquet column from a row group
     /// </summary>
-    internal static Array ReadParquetColumn(Parquet.ParquetRowGroupReader rowGroupReader, DataField field)
+    internal static Array ReadParquetColumn(Parquet.ParquetRowGroupReader rowGroupReader, DataField field, DictionaryColumnFile? dictionaryFile = null)
     {
-        return ReadParquetColumnAsync(rowGroupReader, field, CancellationToken.None).GetAwaiter().GetResult();
+        return ReadParquetColumnAsync(rowGroupReader, field, CancellationToken.None, dictionaryFile).GetAwaiter().GetResult();
     }
 
     /// <summary>
     /// Creates a NivaraColumn from Parquet column data.
     /// </summary>
-    internal static async Task<Array> ReadParquetColumnAsync(Parquet.ParquetRowGroupReader rowGroupReader, DataField field, CancellationToken cancellationToken)
+    internal static async Task<Array> ReadParquetColumnAsync(Parquet.ParquetRowGroupReader rowGroupReader, DataField field, CancellationToken cancellationToken, DictionaryColumnFile? dictionaryFile = null)
     {
         var length = checked((int)rowGroupReader.RowCount);
         var elementType = Nullable.GetUnderlyingType(field.ClrType) ?? field.ClrType;
 
         if (TypeMapper.IsStringType(elementType))
         {
+            if (dictionaryFile is not null && dictionaryFile.TryReadStrings(rowGroupReader, field, length, out var dictionaryValues))
+                return dictionaryValues;
+
             var values = new string[length];
             await rowGroupReader.ReadAsync(field, values, null, cancellationToken);
             return values;

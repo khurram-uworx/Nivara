@@ -2,6 +2,7 @@ using Nivara.Exceptions;
 using Nivara.Expressions;
 using Nivara.Query;
 using Parquet.Schema;
+using DictionaryColumnFile = Nivara.IO.DictionaryColumnReader.DictionaryColumnFile;
 
 namespace Nivara.IO;
 
@@ -288,7 +289,8 @@ sealed class ParquetLazySource : IQuerySource, IPredicatePushdownSource, ICounte
             var reader = lazyReader.Value;
             var fields = reader.Schema.GetDataFields();
             using var rowGroupReader = reader.OpenRowGroupReader(rowGroupIndex);
-            var columns = ReadRowGroupColumns(rowGroupReader, fields, reader.CustomMetadata);
+            using var dictionaryFile = DictionaryColumnFile.TryOpen(filePath);
+            var columns = ReadRowGroupColumns(rowGroupReader, fields, reader.CustomMetadata, dictionaryFile);
             return NivaraFrame.Create(columns);
         }
         finally
@@ -305,7 +307,8 @@ sealed class ParquetLazySource : IQuerySource, IPredicatePushdownSource, ICounte
             var reader = lazyReader.Value;
             var fields = reader.Schema.GetDataFields();
             using var rowGroupReader = reader.OpenRowGroupReader(rowGroupIndex);
-            var columns = await ReadRowGroupColumnsAsync(rowGroupReader, fields, reader.CustomMetadata, ct).ConfigureAwait(false);
+            using var dictionaryFile = DictionaryColumnFile.TryOpen(filePath);
+            var columns = await ReadRowGroupColumnsAsync(rowGroupReader, fields, reader.CustomMetadata, ct, dictionaryFile).ConfigureAwait(false);
             return NivaraFrame.Create(columns);
         }
         finally
@@ -314,7 +317,7 @@ sealed class ParquetLazySource : IQuerySource, IPredicatePushdownSource, ICounte
         }
     }
 
-    private IReadOnlyDictionary<string, IColumn> ReadRowGroupColumns(Parquet.ParquetRowGroupReader rowGroupReader, DataField[] fields, IReadOnlyDictionary<string, string>? clrTypeMetadata)
+    private IReadOnlyDictionary<string, IColumn> ReadRowGroupColumns(Parquet.ParquetRowGroupReader rowGroupReader, DataField[] fields, IReadOnlyDictionary<string, string>? clrTypeMetadata, DictionaryColumnFile? dictionaryFile)
     {
         var columns = new Dictionary<string, IColumn>(StringComparer.OrdinalIgnoreCase);
 
@@ -324,7 +327,7 @@ sealed class ParquetLazySource : IQuerySource, IPredicatePushdownSource, ICounte
             if (field.Name == "_empty" || !options.Includes(field.Name))
                 continue;
 
-            var data = NivaraParquetReader.ReadParquetColumn(rowGroupReader, field);
+            var data = NivaraParquetReader.ReadParquetColumn(rowGroupReader, field, dictionaryFile);
             var column = NivaraParquetReader.CreateNivaraColumnFromParquetData(data, field, clrTypeMetadata);
             columns[field.Name] = column;
         }
@@ -332,7 +335,7 @@ sealed class ParquetLazySource : IQuerySource, IPredicatePushdownSource, ICounte
         return columns;
     }
 
-    private async Task<IReadOnlyDictionary<string, IColumn>> ReadRowGroupColumnsAsync(Parquet.ParquetRowGroupReader rowGroupReader, DataField[] fields, IReadOnlyDictionary<string, string>? clrTypeMetadata, CancellationToken ct)
+    private async Task<IReadOnlyDictionary<string, IColumn>> ReadRowGroupColumnsAsync(Parquet.ParquetRowGroupReader rowGroupReader, DataField[] fields, IReadOnlyDictionary<string, string>? clrTypeMetadata, CancellationToken ct, DictionaryColumnFile? dictionaryFile)
     {
         var columns = new Dictionary<string, IColumn>(StringComparer.OrdinalIgnoreCase);
 
@@ -343,7 +346,7 @@ sealed class ParquetLazySource : IQuerySource, IPredicatePushdownSource, ICounte
             if (field.Name == "_empty" || !options.Includes(field.Name))
                 continue;
 
-            var data = await NivaraParquetReader.ReadParquetColumnAsync(rowGroupReader, field, ct).ConfigureAwait(false);
+            var data = await NivaraParquetReader.ReadParquetColumnAsync(rowGroupReader, field, ct, dictionaryFile).ConfigureAwait(false);
             var column = NivaraParquetReader.CreateNivaraColumnFromParquetData(data, field, clrTypeMetadata);
             columns[field.Name] = column;
         }
