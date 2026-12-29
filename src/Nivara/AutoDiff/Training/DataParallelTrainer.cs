@@ -16,7 +16,10 @@ namespace Nivara.AutoDiff.Training;
 public class DataParallelTrainer<T> : IDisposable where T : struct, IFloatingPointIeee754<T>
 {
     readonly Module<T> model;
-    readonly DataLoader<T> loader;
+    readonly DataLoader<T>? loader;
+    readonly Func<int, IEnumerable<NivaraFrame>>? frameBatchesForEpoch;
+    readonly string[]? frameFeatureColumns;
+    readonly string[]? frameLabelColumns;
     readonly Func<ReverseGradTensor<T>, ReverseGradTensor<T>, ReverseGradTensor<T>> lossFn;
     readonly Optimizer.Optimizer<T> optimizer;
     readonly int epochs;
@@ -55,6 +58,157 @@ public class DataParallelTrainer<T> : IDisposable where T : struct, IFloatingPoi
     }
 
     /// <summary>
+    /// Creates a data-parallel trainer over a frame and frame-level batching parameters,
+    /// constructing the <see cref="TensorDataset{T}"/> and <see cref="DataLoader{T}"/> internally.
+    /// </summary>
+    /// <param name="model">The model to train</param>
+    /// <param name="frame">The source frame</param>
+    /// <param name="featureColumns">The feature column names</param>
+    /// <param name="labelColumns">The label column names</param>
+    /// <param name="batchSize">The number of rows per batch (must be positive)</param>
+    /// <param name="shuffle">Whether to shuffle rows per epoch</param>
+    /// <param name="seed">Optional RNG seed for deterministic shuffling</param>
+    /// <param name="lossFn">Loss function of (output, labels)</param>
+    /// <param name="optimizer">The optimizer used to update parameters</param>
+    /// <param name="epochs">Number of epochs to run</param>
+    /// <param name="maxDegreeOfParallelism">Optional cap on parallel workers; defaults to the processor count</param>
+    public DataParallelTrainer(
+        Module<T> model,
+        NivaraFrame frame,
+        string[] featureColumns,
+        string[] labelColumns,
+        int batchSize,
+        bool shuffle,
+        int? seed,
+        Func<ReverseGradTensor<T>, ReverseGradTensor<T>, ReverseGradTensor<T>> lossFn,
+        Optimizer.Optimizer<T> optimizer,
+        int epochs,
+        int? maxDegreeOfParallelism = null)
+        : this(model, CreateLoader(frame, featureColumns, labelColumns, batchSize, shuffle, seed),
+            lossFn, optimizer, epochs, maxDegreeOfParallelism)
+    {
+    }
+
+    /// <summary>
+    /// Creates a data-parallel trainer over a frame and frame-level batching parameters,
+    /// constructing the <see cref="TensorDataset{T}"/> and <see cref="DataLoader{T}"/> internally.
+    /// </summary>
+    /// <param name="model">The model to train</param>
+    /// <param name="frame">The source frame</param>
+    /// <param name="featureColumns">The feature column names</param>
+    /// <param name="labelColumn">The single label column name</param>
+    /// <param name="batchSize">The number of rows per batch (must be positive)</param>
+    /// <param name="shuffle">Whether to shuffle rows per epoch</param>
+    /// <param name="seed">Optional RNG seed for deterministic shuffling</param>
+    /// <param name="lossFn">Loss function of (output, labels)</param>
+    /// <param name="optimizer">The optimizer used to update parameters</param>
+    /// <param name="epochs">Number of epochs to run</param>
+    /// <param name="maxDegreeOfParallelism">Optional cap on parallel workers; defaults to the processor count</param>
+    public DataParallelTrainer(
+        Module<T> model,
+        NivaraFrame frame,
+        string[] featureColumns,
+        string labelColumn,
+        int batchSize,
+        bool shuffle,
+        int? seed,
+        Func<ReverseGradTensor<T>, ReverseGradTensor<T>, ReverseGradTensor<T>> lossFn,
+        Optimizer.Optimizer<T> optimizer,
+        int epochs,
+        int? maxDegreeOfParallelism = null)
+        : this(model, frame, featureColumns, [labelColumn], batchSize, shuffle, seed,
+            lossFn, optimizer, epochs, maxDegreeOfParallelism)
+    {
+    }
+
+    /// <summary>
+    /// Creates a data-parallel trainer over frame-level batches produced by a per-epoch provider,
+    /// such as <c>epoch =&gt; frame.Shuffle(seed + epoch).Batch(batchSize)</c>. The provider owns
+    /// shuffling and batch sizing; each epoch's batches are processed in parallel and their
+    /// gradients are summed before a single optimizer step.
+    /// </summary>
+    /// <param name="model">The model to train</param>
+    /// <param name="batchesForEpoch">Produces the frame batches for each 1-based epoch</param>
+    /// <param name="featureColumns">The feature column names (at least one)</param>
+    /// <param name="labelColumns">The label column names (at least one)</param>
+    /// <param name="lossFn">Loss function of (output, labels)</param>
+    /// <param name="optimizer">The optimizer used to update parameters</param>
+    /// <param name="epochs">Number of epochs to run</param>
+    /// <param name="maxDegreeOfParallelism">Optional cap on parallel workers; defaults to the processor count</param>
+    public DataParallelTrainer(
+        Module<T> model,
+        Func<int, IEnumerable<NivaraFrame>> batchesForEpoch,
+        string[] featureColumns,
+        string[] labelColumns,
+        Func<ReverseGradTensor<T>, ReverseGradTensor<T>, ReverseGradTensor<T>> lossFn,
+        Optimizer.Optimizer<T> optimizer,
+        int epochs,
+        int? maxDegreeOfParallelism = null)
+    {
+        this.model = model ?? throw new ArgumentNullException(nameof(model));
+        ArgumentNullException.ThrowIfNull(batchesForEpoch);
+        this.lossFn = lossFn ?? throw new ArgumentNullException(nameof(lossFn));
+        this.optimizer = optimizer ?? throw new ArgumentNullException(nameof(optimizer));
+        ValidateColumns(featureColumns, labelColumns);
+
+        if (epochs <= 0)
+            throw new ArgumentException("Epochs must be positive.", nameof(epochs));
+
+        frameBatchesForEpoch = batchesForEpoch;
+        frameFeatureColumns = featureColumns;
+        frameLabelColumns = labelColumns;
+        this.epochs = epochs;
+        this.maxDegreeOfParallelism = maxDegreeOfParallelism;
+    }
+
+    /// <summary>
+    /// Creates a data-parallel trainer over frame-level batches produced by a per-epoch provider,
+    /// using a single label column.
+    /// </summary>
+    /// <param name="model">The model to train</param>
+    /// <param name="batchesForEpoch">Produces the frame batches for each 1-based epoch</param>
+    /// <param name="featureColumns">The feature column names (at least one)</param>
+    /// <param name="labelColumn">The single label column name</param>
+    /// <param name="lossFn">Loss function of (output, labels)</param>
+    /// <param name="optimizer">The optimizer used to update parameters</param>
+    /// <param name="epochs">Number of epochs to run</param>
+    /// <param name="maxDegreeOfParallelism">Optional cap on parallel workers; defaults to the processor count</param>
+    public DataParallelTrainer(
+        Module<T> model,
+        Func<int, IEnumerable<NivaraFrame>> batchesForEpoch,
+        string[] featureColumns,
+        string labelColumn,
+        Func<ReverseGradTensor<T>, ReverseGradTensor<T>, ReverseGradTensor<T>> lossFn,
+        Optimizer.Optimizer<T> optimizer,
+        int epochs,
+        int? maxDegreeOfParallelism = null)
+        : this(model, batchesForEpoch, featureColumns, [labelColumn], lossFn, optimizer, epochs, maxDegreeOfParallelism)
+    {
+    }
+
+    static DataLoader<T> CreateLoader(
+        NivaraFrame frame,
+        string[] featureColumns,
+        string[] labelColumns,
+        int batchSize,
+        bool shuffle,
+        int? seed)
+    {
+        var dataset = new TensorDataset<T>(frame, featureColumns, labelColumns);
+        return new DataLoader<T>(dataset, batchSize, shuffle, seed);
+    }
+
+    static void ValidateColumns(string[] featureColumns, string[] labelColumns)
+    {
+        ArgumentNullException.ThrowIfNull(featureColumns);
+        ArgumentNullException.ThrowIfNull(labelColumns);
+        if (featureColumns.Length == 0)
+            throw new ArgumentException("At least one feature column is required.", nameof(featureColumns));
+        if (labelColumns.Length == 0)
+            throw new ArgumentException("At least one label column is required.", nameof(labelColumns));
+    }
+
+    /// <summary>
     /// Runs the data-parallel training loop for all configured epochs.
     /// </summary>
     /// <returns>A summary of the training run</returns>
@@ -62,141 +216,156 @@ public class DataParallelTrainer<T> : IDisposable where T : struct, IFloatingPoi
     {
         var epochResults = new List<DataParallelEpochResult<T>>(epochs);
         var totalSw = Stopwatch.StartNew();
-        var dataset = loader.Dataset;
-        int totalRows = dataset.Count;
-        var hasTrainableMixedParameters = model.GetTrainableMixedParameters().Count > 0;
-        var maxDop = hasTrainableMixedParameters
-            ? 1
-            : ParallelExecutionHelper.GetRecommendedParallelism(
-                maxDegreeOfParallelism ?? Environment.ProcessorCount);
-        int chunkSize = loader.BatchSize;
+        var maxDop = GetMaxDegreeOfParallelism();
+
+        var dataLoader = loader;
+        TensorDataset<T>? dataset = dataLoader?.Dataset;
+        int[]? sharedIndices = null;
+        List<(int Start, int Length)>? ranges = null;
+
+        if (dataset is not null)
+        {
+            sharedIndices = new int[dataset.Count];
+            for (int i = 0; i < sharedIndices.Length; i++)
+                sharedIndices[i] = i;
+            ranges = ParallelExecutionHelper.CreateChunkRanges(dataset.Count, dataLoader!.BatchSize);
+        }
 
         for (int epoch = 1; epoch <= epochs; epoch++)
         {
             OnEpochStart(epoch);
-            var epochSw = Stopwatch.StartNew();
 
-            var indices = CreateShuffledIndices(totalRows, epoch);
-            var ranges = ParallelExecutionHelper.CreateChunkRanges(totalRows, chunkSize);
-
-            var allGradients = new List<Dictionary<string, T[]>>(ranges.Count);
-            var totalLoss = T.Zero;
-            int batchCount = 0;
-
-            var forwardResults = new (ReverseGradTensor<T> output, ReverseGradTensor<T> loss)?[ranges.Count];
-
-            if (maxDop <= 1 || ranges.Count <= 1)
+            DataParallelEpochResult<T> epochResult;
+            if (dataset is not null && sharedIndices is not null && ranges is not null)
             {
-                for (int i = 0; i < ranges.Count; i++)
-                {
-                    var range = ranges[i];
-                    var chunkIndices = indices.AsSpan(range.Start, range.Length);
-                    var batch = dataset.GetBatch(chunkIndices);
-
-                    using var gradScope = GradientUtils.Grad();
-                    var output = model.Forward(batch.Features);
-                    var loss = lossFn(output, batch.Labels);
-
-                    forwardResults[i] = (output, loss);
-                }
+                for (int i = 0; i < sharedIndices.Length; i++)
+                    sharedIndices[i] = i;
+                CreateShuffledIndices(sharedIndices, dataset.Count, epoch, dataLoader!.Shuffle, dataLoader.Seed);
+                epochResult = RunEpoch(epoch, ranges.Count, maxDop,
+                    i => dataset.GetBatch(sharedIndices.AsSpan(ranges[i].Start, ranges[i].Length)));
             }
             else
             {
-                Parallel.For(0, ranges.Count, new ParallelOptions { MaxDegreeOfParallelism = maxDop }, i =>
-                {
-                    var range = ranges[i];
-                    var chunkIndices = indices.AsSpan(range.Start, range.Length);
-                    var batch = dataset.GetBatch(chunkIndices);
-
-                    using var gradScope = GradientUtils.Grad();
-                    var output = model.Forward(batch.Features);
-                    var loss = lossFn(output, batch.Labels);
-
-                    forwardResults[i] = (output, loss);
-                });
+                var frames = frameBatchesForEpoch!(epoch);
+                var frameList = frames as IReadOnlyList<NivaraFrame> ?? frames.ToArray();
+                epochResult = RunEpoch(epoch, frameList.Count, maxDop,
+                    i => TensorDataset<T>.CreateBatch(frameList[i], frameFeatureColumns!, frameLabelColumns!));
             }
 
-            for (int i = 0; i < ranges.Count; i++)
-            {
-                var result = forwardResults[i];
-                if (result is not { } r) continue;
-
-                try
-                {
-                    using var gradScope = GradientUtils.Grad();
-                    r.loss.Backward();
-                    batchCount++;
-
-                    T lossVal = r.loss[0];
-                    totalLoss += lossVal;
-
-                    var snapshot = CloneGradients();
-                    allGradients.Add(snapshot);
-                }
-                finally
-                {
-                    r.loss.Dispose();
-                    r.output.Dispose();
-                }
-            }
-
-            if (allGradients.Count > 0)
-            {
-                SumAndApplyGradients(allGradients);
-                double gradNorm = ComputeGradientNorm();
-                optimizer.Step();
-                optimizer.ZeroGrad();
-
-                epochSw.Stop();
-
-                T avgLoss = batchCount > 0
-                    ? totalLoss / T.CreateChecked(batchCount)
-                    : T.Zero;
-
-                var epochResult = new DataParallelEpochResult<T>
-                {
-                    Epoch = epoch,
-                    Loss = avgLoss,
-                    Elapsed = epochSw.Elapsed,
-                    Workers = maxDop,
-                    Chunks = ranges.Count,
-                    GradientNorm = gradNorm
-                };
-                epochResults.Add(epochResult);
-                OnEpochEnd(epoch, epochResult);
-            }
-            else
-            {
-                epochSw.Stop();
-
-                var epochResult = new DataParallelEpochResult<T>
-                {
-                    Epoch = epoch,
-                    Loss = T.Zero,
-                    Elapsed = epochSw.Elapsed,
-                    Workers = maxDop,
-                    Chunks = ranges.Count,
-                    GradientNorm = 0
-                };
-                epochResults.Add(epochResult);
-                OnEpochEnd(epoch, epochResult);
-            }
+            epochResults.Add(epochResult);
+            OnEpochEnd(epoch, epochResult);
         }
 
         totalSw.Stop();
         return new DataParallelTrainingResult<T>(epochResults, totalSw.Elapsed);
     }
 
-    int[] CreateShuffledIndices(int totalRows, int epoch)
+    int GetMaxDegreeOfParallelism()
     {
-        var indices = new int[totalRows];
-        for (int i = 0; i < totalRows; i++)
-            indices[i] = i;
+        var hasTrainableMixedParameters = model.GetTrainableMixedParameters().Count > 0;
+        return hasTrainableMixedParameters
+            ? 1
+            : ParallelExecutionHelper.GetRecommendedParallelism(
+                maxDegreeOfParallelism ?? Environment.ProcessorCount);
+    }
 
-        if (loader.Shuffle)
+    DataParallelEpochResult<T> RunEpoch(
+        int epoch,
+        int chunkCount,
+        int maxDop,
+        Func<int, Batch<T>> getBatch)
+    {
+        var epochSw = Stopwatch.StartNew();
+
+        var allGradients = new List<Dictionary<string, T[]>>(chunkCount);
+        var totalLoss = T.Zero;
+        int batchCount = 0;
+
+        var forwardResults = new (ReverseGradTensor<T> output, ReverseGradTensor<T> loss)?[chunkCount];
+
+        if (maxDop <= 1 || chunkCount <= 1)
         {
-            var seed = loader.Seed ?? (epoch * 397);
-            var rng = new Random(seed);
+            for (int i = 0; i < chunkCount; i++)
+            {
+                var batch = getBatch(i);
+
+                using var gradScope = GradientUtils.Grad();
+                var output = model.Forward(batch.Features);
+                var loss = lossFn(output, batch.Labels);
+
+                forwardResults[i] = (output, loss);
+            }
+        }
+        else
+        {
+            Parallel.For(0, chunkCount, new ParallelOptions { MaxDegreeOfParallelism = maxDop }, i =>
+            {
+                var batch = getBatch(i);
+
+                using var gradScope = GradientUtils.Grad();
+                var output = model.Forward(batch.Features);
+                var loss = lossFn(output, batch.Labels);
+
+                forwardResults[i] = (output, loss);
+            });
+        }
+
+        for (int i = 0; i < chunkCount; i++)
+        {
+            var result = forwardResults[i];
+            if (result is not { } r) continue;
+
+            try
+            {
+                using var gradScope = GradientUtils.Grad();
+                r.loss.Backward();
+                batchCount++;
+
+                T lossVal = r.loss[0];
+                totalLoss += lossVal;
+
+                var snapshot = CloneGradients();
+                allGradients.Add(snapshot);
+            }
+            finally
+            {
+                r.loss.Dispose();
+                r.output.Dispose();
+            }
+        }
+
+        T avgLoss = T.Zero;
+        double gradNorm = 0;
+        if (allGradients.Count > 0)
+        {
+            SumAndApplyGradients(allGradients);
+            gradNorm = ComputeGradientNorm();
+            optimizer.Step();
+            optimizer.ZeroGrad();
+
+            avgLoss = batchCount > 0
+                ? totalLoss / T.CreateChecked(batchCount)
+                : T.Zero;
+        }
+
+        epochSw.Stop();
+
+        return new DataParallelEpochResult<T>
+        {
+            Epoch = epoch,
+            Loss = avgLoss,
+            Elapsed = epochSw.Elapsed,
+            Workers = maxDop,
+            Chunks = chunkCount,
+            GradientNorm = gradNorm
+        };
+    }
+
+    static int[] CreateShuffledIndices(int[] indices, int totalRows, int epoch, bool shuffle, int? seed)
+    {
+        if (shuffle)
+        {
+            var rng = new Random(seed ?? (epoch * 397));
             for (int i = totalRows - 1; i > 0; i--)
             {
                 int j = rng.Next(i + 1);

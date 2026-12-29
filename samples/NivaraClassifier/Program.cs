@@ -714,14 +714,13 @@ void RunTraining(Options opt)
 
     var trainFrame = FrameBuilder.BuildDocumentClassificationFrame(trainTokens, trainLabels, trainCount, opt.MaxSeqLen);
     var featureColumns = Enumerable.Range(0, opt.MaxSeqLen).Select(d => $"tok_{d}").ToArray();
-    var trainDataset = new TensorDataset<float>(trainFrame, featureColumns, ["label"]);
-    var trainLoader = new DataLoader<float>(trainDataset, opt.BatchSize, shuffle: true, seed: opt.Seed);
-
     Console.WriteLine($"\nTraining: {trainCount} samples, {testLabels.Length} test");
     Console.WriteLine($"Model: {tokenizer.VocabSize} vocab → {opt.EmbeddingDim} embed → {opt.HiddenDim} hidden → 2 classes ({opt.Mode})\n");
 
     var trainLoop = new TrainingLoop<float>(
-        model, trainLoader,
+        model,
+        epoch => trainFrame.BatchPerEpoch(opt.BatchSize, epoch, shuffle: true, seed: opt.Seed),
+        featureColumns, "label",
         (logits, labels) =>
         {
             int batchSize = logits.Length / 2;

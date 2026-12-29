@@ -1085,6 +1085,12 @@ result.PrintSummary();
 | Checkpointing | `SaveCheckpoint(path, epoch, result)` — writes a nivara artifact checkpoint |
 | Results | `TrainingResult<T>` with `PrintSummary()`, epoch-level loss/timing/batches |
 
+#### Frame-level batching
+
+`TrainingLoop<T>` also accepts frame-level batches directly, without constructing `TensorDataset<T>` and `DataLoader<T>` manually. Pass either a fixed `IEnumerable<NivaraFrame>` (replayed each epoch, e.g. `frame.Chunk(size)` or `frame.Batch(size, shuffle: true, seed)`) or a per-epoch `Func<int, IEnumerable<NivaraFrame>>` provider. Use `frame.BatchPerEpoch(batchSize, epoch, shuffle: true, seed)` (or `frame.Shuffle(seed + epoch).Batch(size)`) to reproduce `DataLoader`'s per-epoch seeded reshuffle. Both overloads take `featureColumns` and either `labelColumns` or a single `labelColumn`, and materialize each batch through the same `[batch, cols]` tensor layout, `requiresGrad` flags, and ADR-001 null rejection as `TensorDataset<T>.GetBatch`. The `Loader` property throws `InvalidOperationException` on frame-backed loops; existing `DataLoader<T>` constructors and behavior are unchanged.
+
+`DataParallelTrainer<T>` offers the same additive entry points: a frame + batching-parameters constructor (which builds the `TensorDataset<T>`/`DataLoader<T>` internally and preserves index-chunking semantics), and a `Func<int, IEnumerable<NivaraFrame>>` provider constructor where the caller owns shuffling and the trainer runs parallel forward/backward with gradient summation per epoch.
+
 ### DataParallelTrainer\<T\>
 
 ```csharp

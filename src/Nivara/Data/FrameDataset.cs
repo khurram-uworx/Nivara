@@ -4,23 +4,39 @@ namespace Nivara;
 /// The result of splitting a frame into a training and a test part.
 /// Supports both property access (<c>Train</c>/<c>Test</c>) and tuple deconstruction.
 /// </summary>
-sealed class TrainTestSplit
+public sealed class TrainTestSplit
 {
+    /// <summary>Creates a split result.</summary>
+    /// <param name="train">The training frame.</param>
+    /// <param name="test">The test frame.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="train"/> or <paramref name="test"/> is null.</exception>
     public TrainTestSplit(NivaraFrame train, NivaraFrame test)
     {
         Train = train ?? throw new ArgumentNullException(nameof(train));
         Test = test ?? throw new ArgumentNullException(nameof(test));
     }
 
+    /// <summary>The training frame.</summary>
     public NivaraFrame Train { get; }
+
+    /// <summary>The test frame.</summary>
     public NivaraFrame Test { get; }
 
-    // Convenience aliases
+    /// <summary>Alias for <see cref="Train"/>.</summary>
     public NivaraFrame Training => Train;
+
+    /// <summary>Alias for <see cref="Test"/>.</summary>
     public NivaraFrame Testing => Test;
+
+    /// <summary>Alias for <see cref="Train"/>.</summary>
     public NivaraFrame TrainFrame => Train;
+
+    /// <summary>Alias for <see cref="Test"/>.</summary>
     public NivaraFrame TestFrame => Test;
 
+    /// <summary>Deconstructs the split into training and test frames.</summary>
+    /// <param name="train">The training frame.</param>
+    /// <param name="test">The test frame.</param>
     public void Deconstruct(out NivaraFrame train, out NivaraFrame test)
     {
         train = Train;
@@ -132,6 +148,20 @@ internal static class FrameDatasetCore
     public static IReadOnlyList<NivaraFrame> Chunk(NivaraFrame frame, int chunkSize)
         => Batch(frame, chunkSize, false, null);
 
+    public static IReadOnlyList<NivaraFrame> BatchPerEpoch(
+        NivaraFrame frame,
+        int batchSize,
+        int epoch,
+        bool shuffle = true,
+        int? seed = null)
+    {
+        if (!shuffle)
+            return Batch(frame, batchSize, shuffle: false, seed: null);
+
+        var epochSeed = seed.HasValue ? seed.Value + epoch : epoch;
+        return Batch(frame, batchSize, shuffle: true, seed: epochSeed);
+    }
+
     public static TrainTestSplit StratifiedSplit(NivaraFrame frame, string labelColumn, double fraction = 0.2, int? seed = null)
     {
         ArgumentNullException.ThrowIfNull(frame);
@@ -214,135 +244,261 @@ internal static class FrameDatasetCore
 /// <summary>
 /// Extension methods exposing frame-level dataset operations directly on <see cref="NivaraFrame"/>.
 /// </summary>
-static class DatasetExtensions
+public static class DatasetExtensions
 {
+    /// <summary>Splits a frame into train/test parts by fraction.</summary>
     public static TrainTestSplit SplitTrainTest(this NivaraFrame frame, double fraction = 0.2, int? seed = null)
         => FrameDatasetCore.SplitTrainTest(frame, fraction, seed);
 
+    /// <summary>Splits a frame into train/test parts by explicit test row count.</summary>
     public static TrainTestSplit SplitTrainTest(this NivaraFrame frame, int testCount, int? seed = null)
         => FrameDatasetCore.SplitTrainTest(frame, testCount, seed);
 
+    /// <summary>Returns a deterministically shuffled copy of a frame.</summary>
     public static NivaraFrame Shuffle(this NivaraFrame frame, int? seed = null)
         => FrameDatasetCore.Shuffle(frame, seed);
 
+    /// <summary>Splits a frame into contiguous row batches.</summary>
     public static IReadOnlyList<NivaraFrame> Batch(this NivaraFrame frame, int batchSize, bool shuffle = false, int? seed = null)
         => FrameDatasetCore.Batch(frame, batchSize, shuffle, seed);
 
+    /// <summary>Splits a frame into contiguous row chunks of at most <paramref name="chunkSize"/> rows.</summary>
     public static IReadOnlyList<NivaraFrame> Chunk(this NivaraFrame frame, int chunkSize)
         => FrameDatasetCore.Chunk(frame, chunkSize);
 
+    /// <summary>Splits a frame into train/test parts while preserving label proportions.</summary>
     public static TrainTestSplit StratifiedSplit(this NivaraFrame frame, string labelColumn, double fraction = 0.2, int? seed = null)
         => FrameDatasetCore.StratifiedSplit(frame, labelColumn, fraction, seed);
 
-    public static TrainTestSplit TrainTestSplit(this NivaraFrame frame, double fraction = 0.2, int? seed = null)
-        => SplitTrainTest(frame, fraction, seed);
-
+    /// <summary>Alias for <see cref="StratifiedSplit(NivaraFrame, string, double, int?)"/>.</summary>
     public static TrainTestSplit StratifiedTrainTestSplit(this NivaraFrame frame, string labelColumn, double fraction = 0.2, int? seed = null)
         => StratifiedSplit(frame, labelColumn, fraction, seed);
 
+    /// <summary>Alias for <see cref="SplitTrainTest(NivaraFrame, double, int?)"/>.</summary>
+    public static TrainTestSplit TrainTestSplit(this NivaraFrame frame, double fraction = 0.2, int? seed = null)
+        => SplitTrainTest(frame, fraction, seed);
+
+    /// <summary>Alias for <see cref="Batch(NivaraFrame, int, bool, int?)"/>.</summary>
     public static IReadOnlyList<NivaraFrame> Batches(this NivaraFrame frame, int batchSize, bool shuffle = false, int? seed = null)
         => Batch(frame, batchSize, shuffle, seed);
 
+    /// <summary>Alias for <see cref="Chunk(NivaraFrame, int)"/>.</summary>
     public static IReadOnlyList<NivaraFrame> Chunks(this NivaraFrame frame, int chunkSize)
         => Chunk(frame, chunkSize);
+
+    /// <summary>
+    /// Produces batches for a training epoch using <see cref="Nivara.AutoDiff.Training.DataLoader{T}"/>-compatible seeding:
+    /// when <paramref name="shuffle"/> is true, rows are shuffled with seed <c>seed + epoch</c>
+    /// (or <paramref name="epoch"/> when no seed is supplied), then split into batches.
+    /// </summary>
+    public static IReadOnlyList<NivaraFrame> BatchPerEpoch(this NivaraFrame frame, int batchSize, int epoch, bool shuffle = true, int? seed = null)
+        => FrameDatasetCore.BatchPerEpoch(frame, batchSize, epoch, shuffle, seed);
 }
 
 /// <summary>Static entry point mirroring <see cref="DatasetExtensions"/>.</summary>
-static class Dataset
+public static class Dataset
 {
+    /// <summary>Splits a frame into train/test parts by fraction.</summary>
     public static TrainTestSplit SplitTrainTest(NivaraFrame frame, double fraction = 0.2, int? seed = null)
         => FrameDatasetCore.SplitTrainTest(frame, fraction, seed);
+
+    /// <summary>Splits a frame into train/test parts by explicit test row count.</summary>
     public static TrainTestSplit SplitTrainTest(NivaraFrame frame, int testCount, int? seed = null)
         => FrameDatasetCore.SplitTrainTest(frame, testCount, seed);
+
+    /// <summary>Returns a deterministically shuffled copy of a frame.</summary>
     public static NivaraFrame Shuffle(NivaraFrame frame, int? seed = null)
         => FrameDatasetCore.Shuffle(frame, seed);
+
+    /// <summary>Splits a frame into contiguous row batches.</summary>
     public static IReadOnlyList<NivaraFrame> Batch(NivaraFrame frame, int batchSize, bool shuffle = false, int? seed = null)
         => FrameDatasetCore.Batch(frame, batchSize, shuffle, seed);
+
+    /// <summary>Splits a frame into contiguous row chunks of at most <paramref name="chunkSize"/> rows.</summary>
     public static IReadOnlyList<NivaraFrame> Chunk(NivaraFrame frame, int chunkSize)
         => FrameDatasetCore.Chunk(frame, chunkSize);
+
+    /// <summary>Splits a frame into train/test parts while preserving label proportions.</summary>
     public static TrainTestSplit StratifiedSplit(NivaraFrame frame, string labelColumn, double fraction = 0.2, int? seed = null)
         => FrameDatasetCore.StratifiedSplit(frame, labelColumn, fraction, seed);
+
+    /// <summary>Alias for <see cref="SplitTrainTest(NivaraFrame, double, int?)"/>.</summary>
     public static TrainTestSplit TrainTestSplit(NivaraFrame frame, double fraction = 0.2, int? seed = null)
         => SplitTrainTest(frame, fraction, seed);
+
+    /// <summary>Alias for <see cref="StratifiedSplit(NivaraFrame, string, double, int?)"/>.</summary>
     public static TrainTestSplit StratifiedTrainTestSplit(NivaraFrame frame, string labelColumn, double fraction = 0.2, int? seed = null)
         => StratifiedSplit(frame, labelColumn, fraction, seed);
+
+    /// <summary>Alias for <see cref="Batch(NivaraFrame, int, bool, int?)"/>.</summary>
     public static IReadOnlyList<NivaraFrame> Batches(NivaraFrame frame, int batchSize, bool shuffle = false, int? seed = null)
         => Batch(frame, batchSize, shuffle, seed);
+
+    /// <summary>Alias for <see cref="Chunk(NivaraFrame, int)"/>.</summary>
     public static IReadOnlyList<NivaraFrame> Chunks(NivaraFrame frame, int chunkSize)
         => Chunk(frame, chunkSize);
+
+    /// <summary>
+    /// Produces batches for a training epoch using <see cref="Nivara.AutoDiff.Training.DataLoader{T}"/>-compatible seeding:
+    /// when <paramref name="shuffle"/> is true, rows are shuffled with seed <c>seed + epoch</c>
+    /// (or <paramref name="epoch"/> when no seed is supplied), then split into batches.
+    /// </summary>
+    public static IReadOnlyList<NivaraFrame> BatchPerEpoch(NivaraFrame frame, int batchSize, int epoch, bool shuffle = true, int? seed = null)
+        => FrameDatasetCore.BatchPerEpoch(frame, batchSize, epoch, shuffle, seed);
 }
 
-/// <summary>Alias static entry point.</summary>
-static class Datasets
+/// <summary>Alias static entry point for frame-level dataset operations.</summary>
+public static class Datasets
 {
+    /// <summary>Splits a frame into train/test parts by fraction.</summary>
     public static TrainTestSplit SplitTrainTest(NivaraFrame frame, double fraction = 0.2, int? seed = null)
         => FrameDatasetCore.SplitTrainTest(frame, fraction, seed);
+
+    /// <summary>Splits a frame into train/test parts by explicit test row count.</summary>
     public static TrainTestSplit SplitTrainTest(NivaraFrame frame, int testCount, int? seed = null)
         => FrameDatasetCore.SplitTrainTest(frame, testCount, seed);
+
+    /// <summary>Returns a deterministically shuffled copy of a frame.</summary>
     public static NivaraFrame Shuffle(NivaraFrame frame, int? seed = null)
         => FrameDatasetCore.Shuffle(frame, seed);
+
+    /// <summary>Splits a frame into contiguous row batches.</summary>
     public static IReadOnlyList<NivaraFrame> Batch(NivaraFrame frame, int batchSize, bool shuffle = false, int? seed = null)
         => FrameDatasetCore.Batch(frame, batchSize, shuffle, seed);
+
+    /// <summary>Splits a frame into contiguous row chunks of at most <paramref name="chunkSize"/> rows.</summary>
     public static IReadOnlyList<NivaraFrame> Chunk(NivaraFrame frame, int chunkSize)
         => FrameDatasetCore.Chunk(frame, chunkSize);
+
+    /// <summary>Splits a frame into train/test parts while preserving label proportions.</summary>
     public static TrainTestSplit StratifiedSplit(NivaraFrame frame, string labelColumn, double fraction = 0.2, int? seed = null)
         => FrameDatasetCore.StratifiedSplit(frame, labelColumn, fraction, seed);
+
+    /// <summary>Alias for <see cref="SplitTrainTest(NivaraFrame, double, int?)"/>.</summary>
     public static TrainTestSplit TrainTestSplit(NivaraFrame frame, double fraction = 0.2, int? seed = null)
         => SplitTrainTest(frame, fraction, seed);
+
+    /// <summary>Alias for <see cref="StratifiedSplit(NivaraFrame, string, double, int?)"/>.</summary>
     public static TrainTestSplit StratifiedTrainTestSplit(NivaraFrame frame, string labelColumn, double fraction = 0.2, int? seed = null)
         => StratifiedSplit(frame, labelColumn, fraction, seed);
+
+    /// <summary>Alias for <see cref="Batch(NivaraFrame, int, bool, int?)"/>.</summary>
     public static IReadOnlyList<NivaraFrame> Batches(NivaraFrame frame, int batchSize, bool shuffle = false, int? seed = null)
         => Batch(frame, batchSize, shuffle, seed);
+
+    /// <summary>Alias for <see cref="Chunk(NivaraFrame, int)"/>.</summary>
     public static IReadOnlyList<NivaraFrame> Chunks(NivaraFrame frame, int chunkSize)
         => Chunk(frame, chunkSize);
+
+    /// <summary>
+    /// Produces batches for a training epoch using <see cref="Nivara.AutoDiff.Training.DataLoader{T}"/>-compatible seeding:
+    /// when <paramref name="shuffle"/> is true, rows are shuffled with seed <c>seed + epoch</c>
+    /// (or <paramref name="epoch"/> when no seed is supplied), then split into batches.
+    /// </summary>
+    public static IReadOnlyList<NivaraFrame> BatchPerEpoch(NivaraFrame frame, int batchSize, int epoch, bool shuffle = true, int? seed = null)
+        => FrameDatasetCore.BatchPerEpoch(frame, batchSize, epoch, shuffle, seed);
 }
 
-/// <summary>Alias static entry point.</summary>
-static class NivaraDataset
+/// <summary>Alias static entry point for frame-level dataset operations.</summary>
+public static class NivaraDataset
 {
+    /// <summary>Splits a frame into train/test parts by fraction.</summary>
     public static TrainTestSplit SplitTrainTest(NivaraFrame frame, double fraction = 0.2, int? seed = null)
         => FrameDatasetCore.SplitTrainTest(frame, fraction, seed);
+
+    /// <summary>Splits a frame into train/test parts by explicit test row count.</summary>
     public static TrainTestSplit SplitTrainTest(NivaraFrame frame, int testCount, int? seed = null)
         => FrameDatasetCore.SplitTrainTest(frame, testCount, seed);
+
+    /// <summary>Returns a deterministically shuffled copy of a frame.</summary>
     public static NivaraFrame Shuffle(NivaraFrame frame, int? seed = null)
         => FrameDatasetCore.Shuffle(frame, seed);
+
+    /// <summary>Splits a frame into contiguous row batches.</summary>
     public static IReadOnlyList<NivaraFrame> Batch(NivaraFrame frame, int batchSize, bool shuffle = false, int? seed = null)
         => FrameDatasetCore.Batch(frame, batchSize, shuffle, seed);
+
+    /// <summary>Splits a frame into contiguous row chunks of at most <paramref name="chunkSize"/> rows.</summary>
     public static IReadOnlyList<NivaraFrame> Chunk(NivaraFrame frame, int chunkSize)
         => FrameDatasetCore.Chunk(frame, chunkSize);
+
+    /// <summary>Splits a frame into train/test parts while preserving label proportions.</summary>
     public static TrainTestSplit StratifiedSplit(NivaraFrame frame, string labelColumn, double fraction = 0.2, int? seed = null)
         => FrameDatasetCore.StratifiedSplit(frame, labelColumn, fraction, seed);
+
+    /// <summary>Alias for <see cref="SplitTrainTest(NivaraFrame, double, int?)"/>.</summary>
     public static TrainTestSplit TrainTestSplit(NivaraFrame frame, double fraction = 0.2, int? seed = null)
         => SplitTrainTest(frame, fraction, seed);
+
+    /// <summary>Alias for <see cref="StratifiedSplit(NivaraFrame, string, double, int?)"/>.</summary>
     public static TrainTestSplit StratifiedTrainTestSplit(NivaraFrame frame, string labelColumn, double fraction = 0.2, int? seed = null)
         => StratifiedSplit(frame, labelColumn, fraction, seed);
+
+    /// <summary>Alias for <see cref="Batch(NivaraFrame, int, bool, int?)"/>.</summary>
     public static IReadOnlyList<NivaraFrame> Batches(NivaraFrame frame, int batchSize, bool shuffle = false, int? seed = null)
         => Batch(frame, batchSize, shuffle, seed);
+
+    /// <summary>Alias for <see cref="Chunk(NivaraFrame, int)"/>.</summary>
     public static IReadOnlyList<NivaraFrame> Chunks(NivaraFrame frame, int chunkSize)
         => Chunk(frame, chunkSize);
+
+    /// <summary>
+    /// Produces batches for a training epoch using <see cref="Nivara.AutoDiff.Training.DataLoader{T}"/>-compatible seeding:
+    /// when <paramref name="shuffle"/> is true, rows are shuffled with seed <c>seed + epoch</c>
+    /// (or <paramref name="epoch"/> when no seed is supplied), then split into batches.
+    /// </summary>
+    public static IReadOnlyList<NivaraFrame> BatchPerEpoch(NivaraFrame frame, int batchSize, int epoch, bool shuffle = true, int? seed = null)
+        => FrameDatasetCore.BatchPerEpoch(frame, batchSize, epoch, shuffle, seed);
 }
 
-/// <summary>Alias static entry point.</summary>
-static class FrameDataset
+/// <summary>Static entry point for frame-level dataset operations.</summary>
+public static class FrameDataset
 {
+    /// <summary>Splits a frame into train/test parts by fraction.</summary>
     public static TrainTestSplit SplitTrainTest(NivaraFrame frame, double fraction = 0.2, int? seed = null)
         => FrameDatasetCore.SplitTrainTest(frame, fraction, seed);
+
+    /// <summary>Splits a frame into train/test parts by explicit test row count.</summary>
     public static TrainTestSplit SplitTrainTest(NivaraFrame frame, int testCount, int? seed = null)
         => FrameDatasetCore.SplitTrainTest(frame, testCount, seed);
+
+    /// <summary>Returns a deterministically shuffled copy of a frame.</summary>
     public static NivaraFrame Shuffle(NivaraFrame frame, int? seed = null)
         => FrameDatasetCore.Shuffle(frame, seed);
+
+    /// <summary>Splits a frame into contiguous row batches.</summary>
     public static IReadOnlyList<NivaraFrame> Batch(NivaraFrame frame, int batchSize, bool shuffle = false, int? seed = null)
         => FrameDatasetCore.Batch(frame, batchSize, shuffle, seed);
+
+    /// <summary>Splits a frame into contiguous row chunks of at most <paramref name="chunkSize"/> rows.</summary>
     public static IReadOnlyList<NivaraFrame> Chunk(NivaraFrame frame, int chunkSize)
         => FrameDatasetCore.Chunk(frame, chunkSize);
+
+    /// <summary>Splits a frame into train/test parts while preserving label proportions.</summary>
     public static TrainTestSplit StratifiedSplit(NivaraFrame frame, string labelColumn, double fraction = 0.2, int? seed = null)
         => FrameDatasetCore.StratifiedSplit(frame, labelColumn, fraction, seed);
+
+    /// <summary>Alias for <see cref="SplitTrainTest(NivaraFrame, double, int?)"/>.</summary>
     public static TrainTestSplit TrainTestSplit(NivaraFrame frame, double fraction = 0.2, int? seed = null)
         => SplitTrainTest(frame, fraction, seed);
+
+    /// <summary>Alias for <see cref="StratifiedSplit(NivaraFrame, string, double, int?)"/>.</summary>
     public static TrainTestSplit StratifiedTrainTestSplit(NivaraFrame frame, string labelColumn, double fraction = 0.2, int? seed = null)
         => StratifiedSplit(frame, labelColumn, fraction, seed);
+
+    /// <summary>Alias for <see cref="Batch(NivaraFrame, int, bool, int?)"/>.</summary>
     public static IReadOnlyList<NivaraFrame> Batches(NivaraFrame frame, int batchSize, bool shuffle = false, int? seed = null)
         => Batch(frame, batchSize, shuffle, seed);
+
+    /// <summary>Alias for <see cref="Chunk(NivaraFrame, int)"/>.</summary>
     public static IReadOnlyList<NivaraFrame> Chunks(NivaraFrame frame, int chunkSize)
         => Chunk(frame, chunkSize);
+
+    /// <summary>
+    /// Produces batches for a training epoch using <see cref="Nivara.AutoDiff.Training.DataLoader{T}"/>-compatible seeding:
+    /// when <paramref name="shuffle"/> is true, rows are shuffled with seed <c>seed + epoch</c>
+    /// (or <paramref name="epoch"/> when no seed is supplied), then split into batches.
+    /// </summary>
+    public static IReadOnlyList<NivaraFrame> BatchPerEpoch(NivaraFrame frame, int batchSize, int epoch, bool shuffle = true, int? seed = null)
+        => FrameDatasetCore.BatchPerEpoch(frame, batchSize, epoch, shuffle, seed);
 }

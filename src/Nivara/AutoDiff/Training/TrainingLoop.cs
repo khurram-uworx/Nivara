@@ -85,7 +85,8 @@ public sealed class EpochResult<T> where T : struct, IFloatingPointIeee754<T>
 public class TrainingLoop<T> : IDisposable where T : struct, IFloatingPointIeee754<T>
 {
     readonly Module<T> model;
-    readonly DataLoader<T> loader;
+    readonly DataLoader<T>? loader;
+    readonly Func<int, IEnumerable<Batch<T>>> batchProvider;
     readonly Func<ReverseGradTensor<T>, ReverseGradTensor<T>, ReverseGradTensor<T>> lossFn;
     readonly Optimizer.Optimizer<T> optimizer;
     int maxEpoch;
@@ -94,8 +95,12 @@ public class TrainingLoop<T> : IDisposable where T : struct, IFloatingPointIeee7
     /// <summary>The model being trained.</summary>
     public Module<T> Model => model;
 
-    /// <summary>The data loader providing batches.</summary>
-    public DataLoader<T> Loader => loader;
+    /// <summary>
+    /// The data loader providing batches. Throws <see cref="InvalidOperationException"/> when this
+    /// loop was constructed from frame-level batches instead of a <see cref="DataLoader{T}"/>.
+    /// </summary>
+    public DataLoader<T> Loader => loader
+        ?? throw new InvalidOperationException("This TrainingLoop uses frame-level batches and has no DataLoader.");
 
     /// <summary>The highest epoch reached by the loop.</summary>
     public int MaxEpoch => maxEpoch;
@@ -125,7 +130,128 @@ public class TrainingLoop<T> : IDisposable where T : struct, IFloatingPointIeee7
         if (epochs <= 0)
             throw new ArgumentException("Epochs must be positive.", nameof(epochs));
 
+        var dataLoader = this.loader;
+        batchProvider = epoch => dataLoader.GetBatches(epoch);
         maxEpoch = epochs;
+    }
+
+    /// <summary>
+    /// Creates a training loop over frame-level batches produced by a per-epoch provider, such as
+    /// <c>epoch =&gt; frame.Shuffle(seed + epoch).Batch(batchSize)</c>.
+    /// </summary>
+    /// <param name="model">The model to train</param>
+    /// <param name="batchesForEpoch">Produces the frame batches for each 1-based epoch</param>
+    /// <param name="featureColumns">The feature column names (at least one)</param>
+    /// <param name="labelColumns">The label column names (at least one)</param>
+    /// <param name="lossFn">Loss function of (output, labels)</param>
+    /// <param name="optimizer">The optimizer used to update parameters</param>
+    /// <param name="epochs">Number of epochs to run</param>
+    public TrainingLoop(
+        Module<T> model,
+        Func<int, IEnumerable<NivaraFrame>> batchesForEpoch,
+        string[] featureColumns,
+        string[] labelColumns,
+        Func<ReverseGradTensor<T>, ReverseGradTensor<T>, ReverseGradTensor<T>> lossFn,
+        Optimizer.Optimizer<T> optimizer,
+        int epochs)
+    {
+        this.model = model ?? throw new ArgumentNullException(nameof(model));
+        ArgumentNullException.ThrowIfNull(batchesForEpoch);
+        this.lossFn = lossFn ?? throw new ArgumentNullException(nameof(lossFn));
+        this.optimizer = optimizer ?? throw new ArgumentNullException(nameof(optimizer));
+        ValidateColumns(featureColumns, labelColumns);
+
+        if (epochs <= 0)
+            throw new ArgumentException("Epochs must be positive.", nameof(epochs));
+
+        batchProvider = epoch => batchesForEpoch(epoch).Select(
+            frame => TensorDataset<T>.CreateBatch(frame, featureColumns, labelColumns));
+        maxEpoch = epochs;
+    }
+
+    /// <summary>
+    /// Creates a training loop over a fixed sequence of frame-level batches (e.g. from
+    /// <c>frame.Chunk(size)</c> or <c>frame.Batch(size, shuffle: true, seed)</c>). The same
+    /// batch sequence is replayed on every epoch; use the per-epoch provider overload to reshuffle.
+    /// </summary>
+    /// <param name="model">The model to train</param>
+    /// <param name="batches">The frame batches to replay each epoch</param>
+    /// <param name="featureColumns">The feature column names (at least one)</param>
+    /// <param name="labelColumns">The label column names (at least one)</param>
+    /// <param name="lossFn">Loss function of (output, labels)</param>
+    /// <param name="optimizer">The optimizer used to update parameters</param>
+    /// <param name="epochs">Number of epochs to run</param>
+    public TrainingLoop(
+        Module<T> model,
+        IEnumerable<NivaraFrame> batches,
+        string[] featureColumns,
+        string[] labelColumns,
+        Func<ReverseGradTensor<T>, ReverseGradTensor<T>, ReverseGradTensor<T>> lossFn,
+        Optimizer.Optimizer<T> optimizer,
+        int epochs)
+        : this(model, WrapFixedBatches(batches), featureColumns, labelColumns, lossFn, optimizer, epochs)
+    {
+    }
+
+    /// <summary>
+    /// Creates a training loop over frame-level batches produced by a per-epoch provider, using a
+    /// single label column.
+    /// </summary>
+    /// <param name="model">The model to train</param>
+    /// <param name="batchesForEpoch">Produces the frame batches for each 1-based epoch</param>
+    /// <param name="featureColumns">The feature column names (at least one)</param>
+    /// <param name="labelColumn">The single label column name</param>
+    /// <param name="lossFn">Loss function of (output, labels)</param>
+    /// <param name="optimizer">The optimizer used to update parameters</param>
+    /// <param name="epochs">Number of epochs to run</param>
+    public TrainingLoop(
+        Module<T> model,
+        Func<int, IEnumerable<NivaraFrame>> batchesForEpoch,
+        string[] featureColumns,
+        string labelColumn,
+        Func<ReverseGradTensor<T>, ReverseGradTensor<T>, ReverseGradTensor<T>> lossFn,
+        Optimizer.Optimizer<T> optimizer,
+        int epochs)
+        : this(model, batchesForEpoch, featureColumns, [labelColumn], lossFn, optimizer, epochs)
+    {
+    }
+
+    /// <summary>
+    /// Creates a training loop over a fixed sequence of frame-level batches, using a single label column.
+    /// </summary>
+    /// <param name="model">The model to train</param>
+    /// <param name="batches">The frame batches to replay each epoch</param>
+    /// <param name="featureColumns">The feature column names (at least one)</param>
+    /// <param name="labelColumn">The single label column name</param>
+    /// <param name="lossFn">Loss function of (output, labels)</param>
+    /// <param name="optimizer">The optimizer used to update parameters</param>
+    /// <param name="epochs">Number of epochs to run</param>
+    public TrainingLoop(
+        Module<T> model,
+        IEnumerable<NivaraFrame> batches,
+        string[] featureColumns,
+        string labelColumn,
+        Func<ReverseGradTensor<T>, ReverseGradTensor<T>, ReverseGradTensor<T>> lossFn,
+        Optimizer.Optimizer<T> optimizer,
+        int epochs)
+        : this(model, WrapFixedBatches(batches), featureColumns, [labelColumn], lossFn, optimizer, epochs)
+    {
+    }
+
+    static Func<int, IEnumerable<NivaraFrame>> WrapFixedBatches(IEnumerable<NivaraFrame> batches)
+    {
+        ArgumentNullException.ThrowIfNull(batches);
+        return _ => batches;
+    }
+
+    static void ValidateColumns(string[] featureColumns, string[] labelColumns)
+    {
+        ArgumentNullException.ThrowIfNull(featureColumns);
+        ArgumentNullException.ThrowIfNull(labelColumns);
+        if (featureColumns.Length == 0)
+            throw new ArgumentException("At least one feature column is required.", nameof(featureColumns));
+        if (labelColumns.Length == 0)
+            throw new ArgumentException("At least one label column is required.", nameof(labelColumns));
     }
 
     /// <summary>
@@ -146,7 +272,7 @@ public class TrainingLoop<T> : IDisposable where T : struct, IFloatingPointIeee7
             var totalLoss = T.Zero;
             int batchCount = 0;
 
-            foreach (var batch in loader.GetBatches(epoch))
+            foreach (var batch in batchProvider(epoch))
             {
                 using var gradScope = GradientUtils.Grad();
 

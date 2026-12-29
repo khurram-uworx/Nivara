@@ -11,3 +11,80 @@ Nivara.BlasDispatchStats.GemvCalls.get -> long
 Nivara.BlasDispatchStats.LastK.get -> int
 Nivara.BlasDispatchStats.LastM.get -> int
 Nivara.BlasDispatchStats.LastN.get -> int
+Nivara.AutoDiff.Training.TrainingLoop<T>.TrainingLoop(Nivara.AutoDiff.Nn.Module<T>! model, System.Func<int, System.Collections.Generic.IEnumerable<Nivara.NivaraFrame!>!>! batchesForEpoch, string![]! featureColumns, string![]! labelColumns, System.Func<Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!>! lossFn, Nivara.AutoDiff.Optimizer.Optimizer<T>! optimizer, int epochs) -> void
+Nivara.AutoDiff.Training.TrainingLoop<T>.TrainingLoop(Nivara.AutoDiff.Nn.Module<T>! model, System.Collections.Generic.IEnumerable<Nivara.NivaraFrame!>! batches, string![]! featureColumns, string![]! labelColumns, System.Func<Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!>! lossFn, Nivara.AutoDiff.Optimizer.Optimizer<T>! optimizer, int epochs) -> void
+Nivara.AutoDiff.Training.TrainingLoop<T>.TrainingLoop(Nivara.AutoDiff.Nn.Module<T>! model, System.Func<int, System.Collections.Generic.IEnumerable<Nivara.NivaraFrame!>!>! batchesForEpoch, string![]! featureColumns, string! labelColumn, System.Func<Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!>! lossFn, Nivara.AutoDiff.Optimizer.Optimizer<T>! optimizer, int epochs) -> void
+Nivara.AutoDiff.Training.TrainingLoop<T>.TrainingLoop(Nivara.AutoDiff.Nn.Module<T>! model, System.Collections.Generic.IEnumerable<Nivara.NivaraFrame!>! batches, string![]! featureColumns, string! labelColumn, System.Func<Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!>! lossFn, Nivara.AutoDiff.Optimizer.Optimizer<T>! optimizer, int epochs) -> void
+Nivara.AutoDiff.Training.DataParallelTrainer<T>.DataParallelTrainer(Nivara.AutoDiff.Nn.Module<T>! model, Nivara.NivaraFrame! frame, string![]! featureColumns, string![]! labelColumns, int batchSize, bool shuffle, int? seed, System.Func<Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!>! lossFn, Nivara.AutoDiff.Optimizer.Optimizer<T>! optimizer, int epochs, int? maxDegreeOfParallelism = null) -> void
+Nivara.AutoDiff.Training.DataParallelTrainer<T>.DataParallelTrainer(Nivara.AutoDiff.Nn.Module<T>! model, System.Func<int, System.Collections.Generic.IEnumerable<Nivara.NivaraFrame!>!>! batchesForEpoch, string![]! featureColumns, string![]! labelColumns, System.Func<Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!>! lossFn, Nivara.AutoDiff.Optimizer.Optimizer<T>! optimizer, int epochs, int? maxDegreeOfParallelism = null) -> void
+Nivara.Dataset
+Nivara.DatasetExtensions
+Nivara.Datasets
+Nivara.FrameDataset
+Nivara.NivaraDataset
+Nivara.TrainTestSplit
+Nivara.TrainTestSplit.Deconstruct(out Nivara.NivaraFrame! train, out Nivara.NivaraFrame! test) -> void
+Nivara.TrainTestSplit.Test.get -> Nivara.NivaraFrame!
+Nivara.TrainTestSplit.TestFrame.get -> Nivara.NivaraFrame!
+Nivara.TrainTestSplit.Testing.get -> Nivara.NivaraFrame!
+Nivara.TrainTestSplit.Train.get -> Nivara.NivaraFrame!
+Nivara.TrainTestSplit.TrainFrame.get -> Nivara.NivaraFrame!
+Nivara.TrainTestSplit.Training.get -> Nivara.NivaraFrame!
+Nivara.TrainTestSplit.TrainTestSplit(Nivara.NivaraFrame! train, Nivara.NivaraFrame! test) -> void
+static Nivara.Dataset.Batch(Nivara.NivaraFrame! frame, int batchSize, bool shuffle = false, int? seed = null) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.Dataset.Batches(Nivara.NivaraFrame! frame, int batchSize, bool shuffle = false, int? seed = null) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.Dataset.BatchPerEpoch(Nivara.NivaraFrame! frame, int batchSize, int epoch, bool shuffle = true, int? seed = null) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.Dataset.Chunk(Nivara.NivaraFrame! frame, int chunkSize) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.Dataset.Chunks(Nivara.NivaraFrame! frame, int chunkSize) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.Dataset.Shuffle(Nivara.NivaraFrame! frame, int? seed = null) -> Nivara.NivaraFrame!
+static Nivara.Dataset.SplitTrainTest(Nivara.NivaraFrame! frame, double fraction = 0.2, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.Dataset.SplitTrainTest(Nivara.NivaraFrame! frame, int testCount, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.Dataset.StratifiedSplit(Nivara.NivaraFrame! frame, string! labelColumn, double fraction = 0.2, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.Dataset.StratifiedTrainTestSplit(Nivara.NivaraFrame! frame, string! labelColumn, double fraction = 0.2, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.Dataset.TrainTestSplit(Nivara.NivaraFrame! frame, double fraction = 0.2, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.DatasetExtensions.Batch(this Nivara.NivaraFrame! frame, int batchSize, bool shuffle = false, int? seed = null) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.DatasetExtensions.Batches(this Nivara.NivaraFrame! frame, int batchSize, bool shuffle = false, int? seed = null) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.DatasetExtensions.BatchPerEpoch(this Nivara.NivaraFrame! frame, int batchSize, int epoch, bool shuffle = true, int? seed = null) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.DatasetExtensions.Chunk(this Nivara.NivaraFrame! frame, int chunkSize) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.DatasetExtensions.Chunks(this Nivara.NivaraFrame! frame, int chunkSize) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.DatasetExtensions.Shuffle(this Nivara.NivaraFrame! frame, int? seed = null) -> Nivara.NivaraFrame!
+static Nivara.DatasetExtensions.SplitTrainTest(this Nivara.NivaraFrame! frame, double fraction = 0.2, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.DatasetExtensions.SplitTrainTest(this Nivara.NivaraFrame! frame, int testCount, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.DatasetExtensions.StratifiedSplit(this Nivara.NivaraFrame! frame, string! labelColumn, double fraction = 0.2, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.DatasetExtensions.StratifiedTrainTestSplit(this Nivara.NivaraFrame! frame, string! labelColumn, double fraction = 0.2, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.DatasetExtensions.TrainTestSplit(this Nivara.NivaraFrame! frame, double fraction = 0.2, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.Datasets.Batch(Nivara.NivaraFrame! frame, int batchSize, bool shuffle = false, int? seed = null) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.Datasets.Batches(Nivara.NivaraFrame! frame, int batchSize, bool shuffle = false, int? seed = null) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.Datasets.BatchPerEpoch(Nivara.NivaraFrame! frame, int batchSize, int epoch, bool shuffle = true, int? seed = null) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.Datasets.Chunk(Nivara.NivaraFrame! frame, int chunkSize) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.Datasets.Chunks(Nivara.NivaraFrame! frame, int chunkSize) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.Datasets.Shuffle(Nivara.NivaraFrame! frame, int? seed = null) -> Nivara.NivaraFrame!
+static Nivara.Datasets.SplitTrainTest(Nivara.NivaraFrame! frame, double fraction = 0.2, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.Datasets.SplitTrainTest(Nivara.NivaraFrame! frame, int testCount, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.Datasets.StratifiedSplit(Nivara.NivaraFrame! frame, string! labelColumn, double fraction = 0.2, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.Datasets.StratifiedTrainTestSplit(Nivara.NivaraFrame! frame, string! labelColumn, double fraction = 0.2, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.Datasets.TrainTestSplit(Nivara.NivaraFrame! frame, double fraction = 0.2, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.FrameDataset.Batch(Nivara.NivaraFrame! frame, int batchSize, bool shuffle = false, int? seed = null) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.FrameDataset.Batches(Nivara.NivaraFrame! frame, int batchSize, bool shuffle = false, int? seed = null) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.FrameDataset.BatchPerEpoch(Nivara.NivaraFrame! frame, int batchSize, int epoch, bool shuffle = true, int? seed = null) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.FrameDataset.Chunk(Nivara.NivaraFrame! frame, int chunkSize) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.FrameDataset.Chunks(Nivara.NivaraFrame! frame, int chunkSize) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.FrameDataset.Shuffle(Nivara.NivaraFrame! frame, int? seed = null) -> Nivara.NivaraFrame!
+static Nivara.FrameDataset.SplitTrainTest(Nivara.NivaraFrame! frame, double fraction = 0.2, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.FrameDataset.SplitTrainTest(Nivara.NivaraFrame! frame, int testCount, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.FrameDataset.StratifiedSplit(Nivara.NivaraFrame! frame, string! labelColumn, double fraction = 0.2, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.FrameDataset.StratifiedTrainTestSplit(Nivara.NivaraFrame! frame, string! labelColumn, double fraction = 0.2, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.FrameDataset.TrainTestSplit(Nivara.NivaraFrame! frame, double fraction = 0.2, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.NivaraDataset.Batch(Nivara.NivaraFrame! frame, int batchSize, bool shuffle = false, int? seed = null) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.NivaraDataset.Batches(Nivara.NivaraFrame! frame, int batchSize, bool shuffle = false, int? seed = null) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.NivaraDataset.BatchPerEpoch(Nivara.NivaraFrame! frame, int batchSize, int epoch, bool shuffle = true, int? seed = null) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.NivaraDataset.Chunk(Nivara.NivaraFrame! frame, int chunkSize) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.NivaraDataset.Chunks(Nivara.NivaraFrame! frame, int chunkSize) -> System.Collections.Generic.IReadOnlyList<Nivara.NivaraFrame!>!
+static Nivara.NivaraDataset.Shuffle(Nivara.NivaraFrame! frame, int? seed = null) -> Nivara.NivaraFrame!
+static Nivara.NivaraDataset.SplitTrainTest(Nivara.NivaraFrame! frame, double fraction = 0.2, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.NivaraDataset.SplitTrainTest(Nivara.NivaraFrame! frame, int testCount, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.NivaraDataset.StratifiedSplit(Nivara.NivaraFrame! frame, string! labelColumn, double fraction = 0.2, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.NivaraDataset.StratifiedTrainTestSplit(Nivara.NivaraFrame! frame, string! labelColumn, double fraction = 0.2, int? seed = null) -> Nivara.TrainTestSplit!
+static Nivara.NivaraDataset.TrainTestSplit(Nivara.NivaraFrame! frame, double fraction = 0.2, int? seed = null) -> Nivara.TrainTestSplit!
+Nivara.AutoDiff.Training.DataParallelTrainer<T>.DataParallelTrainer(Nivara.AutoDiff.Nn.Module<T>! model, Nivara.NivaraFrame! frame, string![]! featureColumns, string! labelColumn, int batchSize, bool shuffle, int? seed, System.Func<Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!>! lossFn, Nivara.AutoDiff.Optimizer.Optimizer<T>! optimizer, int epochs, int? maxDegreeOfParallelism = null) -> void
+Nivara.AutoDiff.Training.DataParallelTrainer<T>.DataParallelTrainer(Nivara.AutoDiff.Nn.Module<T>! model, System.Func<int, System.Collections.Generic.IEnumerable<Nivara.NivaraFrame!>!>! batchesForEpoch, string![]! featureColumns, string! labelColumn, System.Func<Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!, Nivara.AutoDiff.ReverseGradTensor<T>!>! lossFn, Nivara.AutoDiff.Optimizer.Optimizer<T>! optimizer, int epochs, int? maxDegreeOfParallelism = null) -> void
