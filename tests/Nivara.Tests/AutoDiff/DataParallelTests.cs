@@ -274,4 +274,98 @@ public class DataParallelTests
         Assert.That(result.Epochs.All(e => e.Workers == 1), Is.True,
             "Trainable mixed-native models should use the conservative sequential fallback.");
     }
+
+    // --- Frame-level batching tests ---
+
+    static (Linear<float> Model, SGD<float> Optimizer, Func<ReverseGradTensor<float>, ReverseGradTensor<float>, ReverseGradTensor<float>> LossFn)
+        CreateFrameParitySetup()
+    {
+        var model = new Linear<float>(1, 1, weightInitializer: new DeterministicInit<float>());
+        var optimizer = new SGD<float>(0.001f);
+        optimizer.AddParameterGroup(model.GetParameters().Values, 0.001f);
+        var lossFn = (ReverseGradTensor<float> pred, ReverseGradTensor<float> tgt) =>
+            new MSELoss<float>(Reduction.Sum).Forward(pred, tgt);
+        return (model, optimizer, lossFn);
+    }
+
+    [Test]
+    public void Run_FrameConstructor_MatchesDataLoader()
+    {
+        var frame = CreateTestFrame(20);
+        var loader = CreateLoader(20, 5, shuffle: false);
+
+        var (loaderModel, loaderOptimizer, lossFn) = CreateFrameParitySetup();
+        float[] loaderLosses;
+        double[] loaderNorms;
+        int[] loaderChunks;
+        float loaderWeight;
+        using (var loaderTrainer = new DataParallelTrainer<float>(loaderModel, loader, lossFn, loaderOptimizer, 3, 1))
+        {
+            var result = loaderTrainer.Run();
+            loaderLosses = result.Epochs.Select(e => e.Loss).ToArray();
+            loaderNorms = result.Epochs.Select(e => e.GradientNorm).ToArray();
+            loaderChunks = result.Epochs.Select(e => e.Chunks).ToArray();
+            loaderWeight = loaderModel.Weight!.Tensor[0];
+        }
+
+        var (frameModel, frameOptimizer, frameLossFn) = CreateFrameParitySetup();
+        using var frameTrainer = new DataParallelTrainer<float>(
+            frameModel, frame, ["f1"], ["label"], 5, shuffle: false, seed: null, frameLossFn, frameOptimizer, 3, 1);
+        var frameResult = frameTrainer.Run();
+
+        Assert.That(frameResult.Epochs.Select(e => e.Loss).ToArray(), Is.EqualTo(loaderLosses));
+        Assert.That(frameResult.Epochs.Select(e => e.GradientNorm).ToArray(), Is.EqualTo(loaderNorms));
+        Assert.That(frameResult.Epochs.Select(e => e.Chunks).ToArray(), Is.EqualTo(loaderChunks));
+        Assert.That(frameModel.Weight!.Tensor[0], Is.EqualTo(loaderWeight));
+    }
+
+    [Test]
+    public void Run_FrameBatchProvider_MatchesSeededDataLoader()
+    {
+        const int seed = 11;
+        var frame = CreateTestFrame(20);
+        var loader = CreateLoader(20, 5, shuffle: true, seed: seed);
+
+        var (loaderModel, loaderOptimizer, lossFn) = CreateFrameParitySetup();
+        float[] loaderLosses;
+        double[] loaderNorms;
+        float loaderWeight;
+        using (var loaderTrainer = new DataParallelTrainer<float>(loaderModel, loader, lossFn, loaderOptimizer, 3, 1))
+        {
+            var result = loaderTrainer.Run();
+            loaderLosses = result.Epochs.Select(e => e.Loss).ToArray();
+            loaderNorms = result.Epochs.Select(e => e.GradientNorm).ToArray();
+            loaderWeight = loaderModel.Weight!.Tensor[0];
+        }
+
+        var (frameModel, frameOptimizer, frameLossFn) = CreateFrameParitySetup();
+        using var frameTrainer = new DataParallelTrainer<float>(
+            frameModel,
+            _ => frame.Shuffle(seed).Batch(5),
+            ["f1"], ["label"], frameLossFn, frameOptimizer, 3, 1);
+        var frameResult = frameTrainer.Run();
+
+        Assert.That(frameResult.Epochs.Select(e => e.Loss).ToArray(), Is.EqualTo(loaderLosses));
+        Assert.That(frameResult.Epochs.Select(e => e.GradientNorm).ToArray(), Is.EqualTo(loaderNorms));
+        Assert.That(frameModel.Weight!.Tensor[0], Is.EqualTo(loaderWeight));
+    }
+
+    [Test]
+    public void Run_FrameBatchProvider_SameSeed_ReproducibleLossCurves()
+    {
+        var frame = CreateTestFrame(20);
+
+        float[] RunWithSeed(int seed)
+        {
+            var (model, optimizer, lossFn) = CreateFrameParitySetup();
+            using (model)
+            using (var trainer = new DataParallelTrainer<float>(
+                model, _ => frame.Shuffle(seed).Batch(5), ["f1"], ["label"], lossFn, optimizer, 3, 1))
+                return trainer.Run().Epochs.Select(e => e.Loss).ToArray();
+        }
+
+        var first = RunWithSeed(9);
+        var second = RunWithSeed(9);
+        Assert.That(second, Is.EqualTo(first));
+    }
 }
