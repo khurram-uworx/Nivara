@@ -39,7 +39,7 @@ Quiet baseline, before these commits: degradation 886.0 (sort 368.9), deployment
 
 Later runs on the same box moved scan and rank by hundreds of milliseconds on paths a commit did not touch. That noise is larger than the sort-phase change, so `release/vCurrent/nivaraincident-1m-nivara.txt` has not been overwritten.
 
-The one phase that moved in the expected direction after a commit that touches it: rank 689.9 on the quiet baseline, 443.2 after the direct string partition. Wall-clock regional did not fall, because scan rose with the noise.
+A later quiet run, after the sort, gather, and rank commits, is the new baseline in `release/vCurrent/nivaraincident-1m-nivara.txt`: degradation 610.0 (sort 207.1), deployment 597.7 (sort 137.9), saturation 30.0, regional 459.5 (rank 129.4), grouped 241.9, typed LINQ 811.5. Rank 689.9 to 129.4 and deployment sort 415.2 to 137.9 are the commits. Scan also fell on the quiet box, so part of the wall-clock drop is the machine, not the diff.
 
 ## Verification
 
