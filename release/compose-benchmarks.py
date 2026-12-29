@@ -9,7 +9,8 @@ Usage:
 The composition unit is a leg (the same leg->owned-artefact map as run-benchmarks.cmd).
 A leg is FRESH when all its owned artefacts exist and are non-empty in --from.
 A leg is CARRIED when not fresh in --from but all owned artefacts exist and are non-empty in --baseline.
-Missing required legs fail the composition unless explicitly waived with --allow-missing.
+Missing required legs fail the composition unless explicitly waived with --allow-missing;
+waiving a required leg additionally requires --waive-required.
 Required legs must be present (fresh or carried) by default; use --require-fresh to force rerun.
 
 Outputs (unless --dry-run):
@@ -23,13 +24,23 @@ import argparse
 import datetime as dt
 import json
 import platform
+import re
 import shutil
 import sys
 from pathlib import Path
 
+RUNNER_SCRIPT = "run-benchmarks.cmd"
+RUNNER_LEG_RE = re.compile(r'^\s*call\s+:maybe_run_leg\s+"?([A-Za-z0-9_-]+)"?\s+(\S+)\s*$', re.IGNORECASE)
+RUNNER_ARTIFACT_RE = re.compile(
+    r'^\s*if\s+/I\s+"%~1"=="([A-Za-z0-9_-]+)"\s+call\s+:(del_if_exist|all_exist_nonempty)\s+(.+?)\s*$',
+    re.IGNORECASE,
+)
+RUNNER_OUT_FILE_RE = re.compile(r'%OUT%\\([^"%\s]+)')
+
 LEG_ORDER = [
     "core",
     "incident",
+    "incident-silk",
     "incident-1m-nivara",
     "incident-1m-polars",
     "inference-cpu",
@@ -43,6 +54,7 @@ LEG_ORDER = [
 OWNED_ARTIFACTS: dict[str, list[str]] = {
     "core": ["core.txt", "nivara-perf.json"],
     "incident": ["nivaraincident.txt"],
+    "incident-silk": ["nivaraincident-silk.txt"],
     "incident-1m-nivara": ["nivaraincident-1m-nivara.txt"],
     "incident-1m-polars": ["nivaraincident-1m-polars.txt"],
     "inference-cpu": ["nivarainference-cpu.txt"],
@@ -139,15 +151,86 @@ def read_run_summary_metadata(folder: Path) -> dict[str, str]:
     return meta
 
 
-def copy_leg_artifacts(leg: str, src: Path, dst: Path) -> list[str]:
+def copy_leg_artifacts(leg: str, src: Path, dst: Path, names: list[str] | None = None) -> list[str]:
     copied: list[str] = []
-    for name in OWNED_ARTIFACTS[leg]:
+    for name in OWNED_ARTIFACTS[leg] if names is None else names:
         src_file = src / name
         dst_file = dst / name
         if src_file.resolve() != dst_file.resolve():
             shutil.copy2(src_file, dst_file)
         copied.append(name)
     return copied
+
+
+def waived_copy_map(
+    leg: str, from_dir: Path, baseline_dir: Path, must_be_fresh: bool
+) -> dict[str, str]:
+    chosen: dict[str, str] = {}
+    for name in OWNED_ARTIFACTS[leg]:
+        if is_nonempty_file(from_dir / name):
+            chosen[name] = str(from_dir)
+        elif not must_be_fresh and is_nonempty_file(baseline_dir / name):
+            chosen[name] = str(baseline_dir)
+    return chosen
+
+
+def runner_leg_map(root: Path) -> tuple[list[str], dict[str, list[str]], dict[str, list[str]], list[str]]:
+    path = root / "release" / RUNNER_SCRIPT
+    text = path.read_text(encoding="utf-8", errors="replace")
+    legs: list[str] = []
+    prepare: dict[str, list[str]] = {}
+    complete: dict[str, list[str]] = {}
+    problems: list[str] = []
+
+    for line in text.splitlines():
+        match = RUNNER_LEG_RE.match(line)
+        if match:
+            leg = match.group(1)
+            if leg.lower() not in {known.lower() for known in legs}:
+                legs.append(leg)
+            continue
+        match = RUNNER_ARTIFACT_RE.match(line)
+        if not match:
+            continue
+        leg = match.group(1)
+        helper = match.group(2).lower()
+        names = [Path(name).name for name in RUNNER_OUT_FILE_RE.findall(match.group(3))]
+        if not names:
+            problems.append(f"cannot parse %OUT% artefacts for runner leg {leg} ({helper})")
+            continue
+        bucket = prepare if helper == "del_if_exist" else complete
+        if leg in bucket and bucket[leg] != names:
+            problems.append(f"runner has conflicting artefact lists for leg {leg} ({helper})")
+        bucket[leg] = names
+
+    return legs, prepare, complete, problems
+
+
+def check_leg_map_drift(root: Path) -> list[str]:
+    try:
+        runner_legs, prepare, complete, problems = runner_leg_map(root)
+    except OSError as exc:
+        return [f"cannot read {RUNNER_SCRIPT}: {exc}"]
+
+    if [leg.lower() for leg in runner_legs] != [leg.lower() for leg in LEG_ORDER]:
+        problems.append(
+            f"runner leg order {runner_legs} differs from compose LEG_ORDER {LEG_ORDER}"
+        )
+
+    for leg in runner_legs + LEG_ORDER:
+        if leg not in OWNED_ARTIFACTS:
+            problems.append(f"compose OWNED_ARTIFACTS is missing runner leg {leg}")
+            continue
+        if leg not in prepare or leg not in complete:
+            problems.append(f"runner has no owned-artefact check for leg {leg}")
+            continue
+        owned = sorted(OWNED_ARTIFACTS[leg])
+        for section, names in (("prepare", prepare[leg]), ("complete", complete[leg])):
+            if sorted(names) != owned:
+                problems.append(
+                    f"leg {leg}: runner {section} owns {sorted(names)}, compose owns {owned}"
+                )
+    return problems
 
 
 def main() -> int:
@@ -157,12 +240,20 @@ def main() -> int:
     parser.add_argument("--baseline", required=True, help="Baseline release to carry forward missing legs from (e.g. 1.5.4).")
     parser.add_argument("--require", default=",".join(DEFAULT_REQUIRED), help="Comma-separated required legs (default: core,incident).")
     parser.add_argument("--allow-missing", default="", help="Comma-separated legs allowed to be missing/waived (recorded in manifest/summary).")
+    parser.add_argument("--waive-required", action="store_true", help="Explicitly allow --allow-missing to waive required legs (recorded in manifest/summary/status).")
     parser.add_argument("--require-fresh", default="", help="Comma-separated legs that must be fresh in --from (carry-forward from baseline not allowed).")
     parser.add_argument("--force", action="store_true", help="Overwrite existing target directory contents for composed outputs.")
     parser.add_argument("--dry-run", action="store_true", help="Show plan only; do not copy or write outputs.")
     args = parser.parse_args()
 
     root = repo_root()
+    drift = check_leg_map_drift(root)
+    if drift:
+        print("ERROR: compose/runner leg map drift:", file=sys.stderr)
+        for problem in drift:
+            print(f" - {problem}", file=sys.stderr)
+        return 2
+
     from_dir = resolve_release_dir(args.from_dir, root)
     baseline_dir = resolve_release_dir(args.baseline, root)
     target_dir = target_release_dir(args.target, root)
@@ -182,6 +273,14 @@ def main() -> int:
     if unknown:
         print(f"ERROR: unknown leg(s): {', '.join(sorted(set(unknown)))}", file=sys.stderr)
         print(f"Known legs: {', '.join(LEG_ORDER)}", file=sys.stderr)
+        return 2
+
+    waived_required = sorted(set(required) & allow_missing)
+    if waived_required and not args.waive_required:
+        print(
+            f"ERROR: required leg(s) in --allow-missing require --waive-required: {', '.join(waived_required)}",
+            file=sys.stderr,
+        )
         return 2
 
     baseline_meta = read_run_summary_metadata(baseline_dir)
@@ -213,7 +312,7 @@ def main() -> int:
         elif base_ok and not must_be_fresh:
             entry.update({"status": "CARRIED", "source": str(baseline_dir), "copied_from": str(baseline_dir)})
             carried_count += 1
-        elif base_ok and must_be_fresh:
+        elif base_ok and must_be_fresh and not allowed_missing:
             entry.update({
                 "status": "MISSING",
                 "source": None,
@@ -224,12 +323,21 @@ def main() -> int:
             missing_count += 1
             errors.append(f"{leg}: leg must be fresh but only baseline artefacts were found")
         elif allowed_missing:
+            copied_files = waived_copy_map(leg, from_dir, baseline_dir, must_be_fresh)
+            reason = (
+                "fresh artefacts missing in --from; --require-fresh blocks baseline carry; explicitly allowed via --allow-missing"
+                if must_be_fresh
+                else "missing or incomplete in --from and --baseline; explicitly allowed via --allow-missing"
+            )
             entry.update({
                 "status": "WAIVED_MISSING",
                 "source": None,
-                "reason": "missing in --from and --baseline; explicitly allowed via --allow-missing",
+                "reason": reason,
                 "from_missing": fresh_missing,
                 "baseline_missing": base_missing,
+                "present": list(copied_files),
+                "copied_files": copied_files,
+                "missing": [name for name in OWNED_ARTIFACTS[leg] if name not in copied_files],
             })
             waived_count += 1
         else:
@@ -265,6 +373,8 @@ def main() -> int:
         "host": platform.node(),
         "required_legs": required,
         "allow_missing": sorted(allow_missing),
+        "waive_required": args.waive_required,
+        "waived_required": waived_required,
         "require_fresh": sorted(require_fresh),
         "from_run_summary": from_meta,
         "baseline_run_summary": baseline_meta,
@@ -274,6 +384,7 @@ def main() -> int:
             "carried": carried_count,
             "missing": missing_count,
             "waived_missing": waived_count,
+            "waived_copied_files": sum(len(e.get("copied_files", {})) for e in plan.values()),
         },
     }
 
@@ -286,9 +397,14 @@ def main() -> int:
         e = plan[leg]
         src = e.get("source") or "-"
         reason = f" reason={e['reason']}" if "reason" in e else ""
-        print(f"  {leg:20s} {e['status']:15s} source={src}{reason}")
+        copied = f" copied={','.join(e['copied_files'])}" if e.get("copied_files") else ""
+        missing = f" missing={','.join(e['missing'])}" if e.get("missing") else ""
+        print(f"  {leg:20s} {e['status']:15s} source={src}{reason}{copied}{missing}")
     print()
-    print(f"Totals: fresh={fresh_count} carried={carried_count} missing={missing_count} waived_missing={waived_count}")
+    print(
+        f"Totals: fresh={fresh_count} carried={carried_count} missing={missing_count} "
+        f"waived_missing={waived_count} waived_copied_files={manifest['totals']['waived_copied_files']}"
+    )
 
     if errors:
         print()
@@ -325,6 +441,9 @@ def main() -> int:
         status = e["status"]
         if status in ("FRESH", "CARRIED"):
             copy_leg_artifacts(leg, Path(str(e["copied_from"])), target_dir)
+        elif status == "WAIVED_MISSING":
+            for name, source in e.get("copied_files", {}).items():
+                copy_leg_artifacts(leg, Path(str(source)), target_dir, names=[name])
 
     manifest_path = target_dir / "benchmark-manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -340,6 +459,7 @@ def main() -> int:
     lines.append(f"baseline={baseline_dir}")
     lines.append(f"required_legs={','.join(required)}")
     lines.append(f"allow_missing={','.join(sorted(allow_missing))}")
+    lines.append(f"waived_required={','.join(waived_required) if waived_required else '(none)'}")
     lines.append(f"require_fresh={','.join(sorted(require_fresh))}")
     lines.append(f"manifest={manifest_path}")
     lines.append("")
@@ -353,9 +473,17 @@ def main() -> int:
             line += f" source_status={e['source_status_marker']}"
         if e.get("reason"):
             line += f" reason={e['reason']}"
+        if e.get("copied_files"):
+            line += f" copied={','.join(e['copied_files'])}"
+        if e.get("missing"):
+            line += f" missing={','.join(e['missing'])}"
         lines.append(line)
     lines.append("")
-    lines.append(f"totals: fresh={fresh_count} carried={carried_count} missing={missing_count} waived_missing={waived_count}")
+    waived_copied_files = manifest["totals"]["waived_copied_files"]
+    lines.append(
+        f"totals: fresh={fresh_count} carried={carried_count} missing={missing_count} "
+        f"waived_missing={waived_count} waived_copied_files={waived_copied_files}"
+    )
     overall = "PASS_COMPOSED" if missing_count == 0 else "INCOMPLETE"
     lines.append(f"overall={overall}")
     summary_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -370,6 +498,8 @@ def main() -> int:
             f"fresh={fresh_count}",
             f"carried={carried_count}",
             f"waived_missing={waived_count}",
+            f"waived_required={','.join(waived_required) if waived_required else '(none)'}",
+            f"waived_copied_files={waived_copied_files}",
             f"from={from_dir}",
             f"baseline={baseline_dir}",
         ]
