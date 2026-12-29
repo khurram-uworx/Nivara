@@ -58,6 +58,13 @@ The existing throwaway probe at `%TEMP%\dict-probe` was used for the encoding an
 - 1M scenario A textbook and Polars run sequentially on the same regenerated files.
 - Ask before the full suite.
 
-## Grounding
+## Grounding (G1)
 
-Pending the post-commit pass.
+Cleared. No new decision.
+
+- Baseline on the current tree (`samples/data/benchmark-1m`, scenario A, quiet box): textbook median sum 922.1 ms (degradation 388.6, deployment 146.5, saturation 4.7, regional 204.8, grouped 177.4); Polars 1.43.2 median sum 172.4 ms (34.8, 64.4, 2.9, 53.2, 17.3).
+- Phase timing probe over `requests.parquet` (100 row groups, full scan, median of 3 runs): `Service+Endpoint+StatusCode` reads ~411 ms in string `ReadAsync` (plus ~92 ms code interning), ~411 ms numeric/timestamp decode; `Service+StatusCode` ~150 ms string; `Region+StatusCode+DurationMs` ~158 ms string. String decode is the single largest phase, so step 4 is justified if dictionary pages plus code-only decode improve it.
+- `pyarrow.parquet` confirms the current file is `PLAIN, RLE`, SNAPPY, no dictionary page offset on any column; Parquet.Net 6.1.0's `DataField.ClrType` for string columns is `ReadOnlyMemory<char>`, which is why the existing `IsString` helper checks both types.
+- Parquet.Net 6.1.0 public surface: `ParquetOptions.ColumnEncodingHints` keyed by `field.Path.ToString()`, `EncodingHint.Dictionary`, `DictionaryEncodingThreshold` default 0.8; `ParquetRowGroupReader.GetMetadata(field)` exposes `ColumnChunk.MetaData` with `DataPageOffset`, `DictionaryPageOffset`, `Encodings`, `Codec`. The sample can read page offsets without reflecting into internals.
+- Parquet format contract (Apache Parquet format spec, dictionary encoding and RLE/bit-packed hybrid): dictionary page holds PLAIN values; data page values are bit-width byte followed by RLE/bit-packed hybrid indices; data page v1 puts repetition/definition levels before values, v2 carries level byte lengths in the header and compresses only the values section. The existing file is format version 1.0; the decoder will read page v1 and v2 headers, verify `Codec == SNAPPY` (fallback otherwise), and fall back to `ReadColumn` on anything unexpected.
+- `Snappier` 1.3.1 is already a transitive Parquet.Net 6.1.0 dependency and exposes `Snappy.Decompress(ReadOnlySpan<byte>, Span<byte>)`; if the sample decoder needs it directly, the package pin must be added to `Directory.Packages.props` and `NivaraIncident.csproj`.
