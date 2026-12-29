@@ -292,6 +292,8 @@ internal static class GgufModelProbe
             return "vision/multimodal features are not supported by the Llama-family baseline";
         if (key.EndsWith(".attention.key_length_scale", StringComparison.OrdinalIgnoreCase))
             return "attention key-length scaling is not supported by the Llama-family baseline";
+        if (key.Contains("rope_scaling", StringComparison.OrdinalIgnoreCase) || key.Contains("rope.scaling", StringComparison.OrdinalIgnoreCase))
+            return "RoPE scaling variants are not supported by the Llama-family baseline";
         return null;
     }
 

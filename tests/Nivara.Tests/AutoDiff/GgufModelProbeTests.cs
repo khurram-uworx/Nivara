@@ -170,6 +170,26 @@ public class GgufModelProbeTests
     }
 
     [Test]
+    public void ProbeGguf_RopeScalingMetadata_FailsLoudly()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "ropescaling.gguf");
+            WriteMinimalGguf(path, architecture: "qwen2", includeOutputWeight: false, includeBias: false, extraMetadataKey: "qwen2.rope.scaling.type", extraMetadataString: "yarn");
+
+            var ex = Assert.Throws<NotSupportedException>(() => GgufModelProbe.ProbeGguf(path));
+
+            Assert.That(ex!.Message, Does.Contain("rope.scaling.type"));
+            Assert.That(ex.Message, Does.Contain("RoPE scaling").IgnoreCase);
+        }
+        finally
+        {
+            DeleteTempDir(dir);
+        }
+    }
+
+    [Test]
     public void Probe_SourceDetection_UnsupportedFileExtension_FailsLoudly()
     {
         var dir = CreateTempDir();
@@ -285,6 +305,7 @@ public class GgufModelProbeTests
         string? extraTensorName = null,
         string? extraMetadataKey = null,
         float? extraMetadataFloat = null,
+        string? extraMetadataString = null,
         string? omitMetadataKey = null)
     {
         using var stream = File.Create(path);
@@ -334,6 +355,8 @@ public class GgufModelProbeTests
         AddString("tokenizer.ggml.model", "gpt2");
         if (extraMetadataKey is not null && extraMetadataFloat is not null)
             AddF32(extraMetadataKey, extraMetadataFloat.Value);
+        if (extraMetadataKey is not null && extraMetadataString is not null)
+            AddString(extraMetadataKey, extraMetadataString);
 
         if (omitMetadataKey is not null)
             metadata = metadata.Where(m => !string.Equals(m.Key, omitMetadataKey, StringComparison.Ordinal)).ToList();
