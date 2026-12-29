@@ -176,6 +176,24 @@ public class SortOperationTests
     }
 
     [Test]
+    public void Execute_EqualKeys_KeepsOriginalIndexOrder_BothDirections()
+    {
+        var values = NivaraColumn.Create(new long[] { 2, 1, 2, 1, 2 });
+        var ids = NivaraColumn.Create(new[] { "a", "b", "c", "d", "e" });
+        var input = new Dictionary<string, IColumn>
+        {
+            ["V"] = values,
+            ["Id"] = ids
+        };
+
+        var ascending = new SortOperation("V", SortDirection.Ascending).Execute(input);
+        Assert.That(((NivaraColumn<string>)ascending["Id"]).ToArray(), Is.EqualTo(new[] { "b", "d", "a", "c", "e" }));
+
+        var descending = new SortOperation("V", SortDirection.Descending).Execute(input);
+        Assert.That(((NivaraColumn<string>)descending["Id"]).ToArray(), Is.EqualTo(new[] { "a", "c", "e", "b", "d" }));
+    }
+
+    [Test]
     public void Execute_WithMultipleColumns_ShouldSortByPriority()
     {
         // Arrange

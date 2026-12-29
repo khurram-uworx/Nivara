@@ -233,6 +233,11 @@ sealed class SortOperation : IQueryOperation, IParallelSortOperation
     {
         ct.ThrowIfCancellationRequested();
 
+        if (sortKeys.Count == 1
+            && input.TryGetValue(sortKeys[0].ColumnName, out var keyColumn)
+            && PrimitiveKeySort.TrySort(keyColumn, sortKeys[0], rowCount, out var primitiveIndices))
+            return primitiveIndices;
+
         var indices = Enumerable.Range(0, rowCount).ToArray();
 
         if (SortKeyComparerFactory.TryCreatePreCapturedComparer(input, sortKeys, out var comparer))
