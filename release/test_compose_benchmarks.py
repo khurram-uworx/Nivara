@@ -156,6 +156,38 @@ class ComposeBenchmarksTests(unittest.TestCase):
         self.assertFalse((self.target_dir / "pytorch-minilm.txt").exists())
         self.assertFalse((self.target_dir / "nivara-perf.json").exists())
 
+    def test_waived_required_leg_requires_explicit_flag(self) -> None:
+        self._write_legs(self.baseline_dir, exclude={"core": {"core.txt"}})
+        self._write_legs(self.from_dir, exclude={
+            leg: set(names) for leg, names in self.compose.OWNED_ARTIFACTS.items()
+        })
+
+        rc, _out, err = self._run_compose("--allow-missing", "core")
+        self.assertEqual(rc, 2)
+        self.assertIn("--waive-required", err)
+        self.assertIn("core", err)
+        self.assertFalse(self.target_dir.exists())
+
+        rc, out, err = self._run_compose("--allow-missing", "core", "--waive-required")
+        self.assertEqual(rc, 0, err + out)
+        manifest = self._manifest()
+        self.assertEqual(manifest["waived_required"], ["core"])
+        self.assertTrue(manifest["waive_required"])
+        entry = manifest["legs"]["core"]
+        self.assertEqual(entry["status"], "WAIVED_MISSING")
+        self.assertEqual(entry["missing"], ["core.txt"])
+        self.assertEqual(entry["copied_files"], {"nivara-perf.json": str(self.baseline_dir.resolve())})
+        self.assertEqual((self.target_dir / "nivara-perf.json").read_text(encoding="utf-8"),
+                         (self.baseline_dir / "nivara-perf.json").read_text(encoding="utf-8"))
+        self.assertFalse((self.target_dir / "core.txt").exists())
+        summary = (self.target_dir / "run-summary.txt").read_text(encoding="utf-8")
+        self.assertIn("waived_required=core", summary)
+        self.assertIn("leg=core class=required result=WAIVED_MISSING", summary)
+        self.assertNotIn("result=PASS", summary)
+        status = (self.target_dir / "status.txt").read_text(encoding="utf-8")
+        self.assertTrue(status.startswith("PASS_COMPOSED"))
+        self.assertIn("waived_required=core", status)
+
     def test_waiver_prefers_fresh_files_and_require_fresh_blocks_baseline(self) -> None:
         fresh_name = self.compose.OWNED_ARTIFACTS["pytorch-refs"][0]
         missing = "pytorch-distilbert-sst.txt"

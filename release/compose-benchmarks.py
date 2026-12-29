@@ -9,7 +9,8 @@ Usage:
 The composition unit is a leg (the same leg->owned-artefact map as run-benchmarks.cmd).
 A leg is FRESH when all its owned artefacts exist and are non-empty in --from.
 A leg is CARRIED when not fresh in --from but all owned artefacts exist and are non-empty in --baseline.
-Missing required legs fail the composition unless explicitly waived with --allow-missing.
+Missing required legs fail the composition unless explicitly waived with --allow-missing;
+waiving a required leg additionally requires --waive-required.
 Required legs must be present (fresh or carried) by default; use --require-fresh to force rerun.
 
 Outputs (unless --dry-run):
@@ -239,6 +240,7 @@ def main() -> int:
     parser.add_argument("--baseline", required=True, help="Baseline release to carry forward missing legs from (e.g. 1.5.4).")
     parser.add_argument("--require", default=",".join(DEFAULT_REQUIRED), help="Comma-separated required legs (default: core,incident).")
     parser.add_argument("--allow-missing", default="", help="Comma-separated legs allowed to be missing/waived (recorded in manifest/summary).")
+    parser.add_argument("--waive-required", action="store_true", help="Explicitly allow --allow-missing to waive required legs (recorded in manifest/summary/status).")
     parser.add_argument("--require-fresh", default="", help="Comma-separated legs that must be fresh in --from (carry-forward from baseline not allowed).")
     parser.add_argument("--force", action="store_true", help="Overwrite existing target directory contents for composed outputs.")
     parser.add_argument("--dry-run", action="store_true", help="Show plan only; do not copy or write outputs.")
@@ -271,6 +273,14 @@ def main() -> int:
     if unknown:
         print(f"ERROR: unknown leg(s): {', '.join(sorted(set(unknown)))}", file=sys.stderr)
         print(f"Known legs: {', '.join(LEG_ORDER)}", file=sys.stderr)
+        return 2
+
+    waived_required = sorted(set(required) & allow_missing)
+    if waived_required and not args.waive_required:
+        print(
+            f"ERROR: required leg(s) in --allow-missing require --waive-required: {', '.join(waived_required)}",
+            file=sys.stderr,
+        )
         return 2
 
     baseline_meta = read_run_summary_metadata(baseline_dir)
@@ -363,6 +373,8 @@ def main() -> int:
         "host": platform.node(),
         "required_legs": required,
         "allow_missing": sorted(allow_missing),
+        "waive_required": args.waive_required,
+        "waived_required": waived_required,
         "require_fresh": sorted(require_fresh),
         "from_run_summary": from_meta,
         "baseline_run_summary": baseline_meta,
@@ -447,6 +459,7 @@ def main() -> int:
     lines.append(f"baseline={baseline_dir}")
     lines.append(f"required_legs={','.join(required)}")
     lines.append(f"allow_missing={','.join(sorted(allow_missing))}")
+    lines.append(f"waived_required={','.join(waived_required) if waived_required else '(none)'}")
     lines.append(f"require_fresh={','.join(sorted(require_fresh))}")
     lines.append(f"manifest={manifest_path}")
     lines.append("")
@@ -485,6 +498,7 @@ def main() -> int:
             f"fresh={fresh_count}",
             f"carried={carried_count}",
             f"waived_missing={waived_count}",
+            f"waived_required={','.join(waived_required) if waived_required else '(none)'}",
             f"waived_copied_files={waived_copied_files}",
             f"from={from_dir}",
             f"baseline={baseline_dir}",
