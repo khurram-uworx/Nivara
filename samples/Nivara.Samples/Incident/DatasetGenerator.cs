@@ -241,7 +241,7 @@ public static class DatasetGenerator
             ("TraceId", NivaraColumn.Create(traceIdData)),
             ("IsRetry", NivaraColumn.Create(isRetryData)));
 
-        var parquetOptions = ParquetWriteOptions.Default.With(rowGroupSize: rowGroupSize);
+        var parquetOptions = ParquetWriteOptions.Default.With(rowGroupSize: rowGroupSize).WithDictionaryEncoding();
         requestFrame.ToParquet(Path.Combine(datasetPath, "requests.parquet"), parquetOptions);
 
         WriteCsv(Path.Combine(datasetPath, "requests.csv"),
