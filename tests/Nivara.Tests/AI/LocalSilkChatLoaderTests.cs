@@ -12,6 +12,16 @@ public sealed class LocalSilkChatLoaderTests
     static readonly string QwenGgufPath = @"C:\Users\khurram\.cache\huggingface\hub\models--Qwen--Qwen2.5-0.5B-Instruct-GGUF\snapshots\9217f5db79a29953eb74d5343926648285ec7e67\qwen2.5-0.5b-instruct-q4_k_m.gguf";
     static readonly string NegativeGgufPath = @"C:\Users\khurram\.cache\huggingface\hub\models--plasmova--Superintelligence-1-GGUF\snapshots\4d083ae48965e014b7b140615ef62cb32f1201ad\Superintelligence-1-Q4_K_M.gguf";
 
+    static bool HasQwenHfTokenizerFiles()
+        => Directory.Exists(QwenHfDir)
+            && File.Exists(Path.Combine(QwenHfDir, "vocab.json"))
+            && File.Exists(Path.Combine(QwenHfDir, "merges.txt"));
+
+    static bool HasQwenHfModelDir()
+        => HasQwenHfTokenizerFiles()
+            && File.Exists(Path.Combine(QwenHfDir, "config.json"))
+            && File.Exists(Path.Combine(QwenHfDir, "model.safetensors"));
+
     [Test]
     public void Resolve_AutoQwen2_ReturnsQwenAndValidatesTokens()
     {
@@ -102,8 +112,8 @@ public sealed class LocalSilkChatLoaderTests
     [Test]
     public void Probe_Qwen25HfDir_AcceptsInactiveSlidingWindow()
     {
-        if (!Directory.Exists(QwenHfDir))
-            Assert.Ignore($"Qwen HF dir not present: {QwenHfDir}");
+        if (!HasQwenHfModelDir())
+            Assert.Ignore($"Qwen HF model dir not present: {QwenHfDir}");
 
         var spec = GgufModelProbe.Probe(QwenHfDir);
 
@@ -157,8 +167,8 @@ public sealed class LocalSilkChatLoaderTests
     [Test]
     public void Load_RequireSilkFalse_FailsLoudly()
     {
-        if (!Directory.Exists(QwenHfDir))
-            Assert.Ignore($"Qwen HF dir not present: {QwenHfDir}");
+        if (!HasQwenHfModelDir())
+            Assert.Ignore($"Qwen HF model dir not present: {QwenHfDir}");
 
         var ex = Assert.Throws<NotSupportedException>(() => LocalSilkChatLoader.Load(new LocalSilkChatLoadOptions
         {
@@ -175,8 +185,8 @@ public sealed class LocalSilkChatLoaderTests
     {
         if (!File.Exists(QwenGgufPath))
             Assert.Ignore($"Qwen GGUF witness not present: {QwenGgufPath}");
-        if (!Directory.Exists(QwenHfDir))
-            Assert.Ignore($"Qwen HF tokenizer dir not present: {QwenHfDir}");
+        if (!HasQwenHfTokenizerFiles())
+            Assert.Ignore($"Qwen HF tokenizer files not present: {QwenHfDir}");
 
         var ex = Assert.Throws<NotSupportedException>(() => LocalSilkChatLoader.Load(new LocalSilkChatLoadOptions
         {
@@ -194,8 +204,8 @@ public sealed class LocalSilkChatLoaderTests
     {
         if (!File.Exists(QwenGgufPath))
             Assert.Ignore($"Qwen GGUF witness not present: {QwenGgufPath}");
-        if (!Directory.Exists(QwenHfDir))
-            Assert.Ignore($"Qwen HF tokenizer dir not present: {QwenHfDir}");
+        if (!HasQwenHfTokenizerFiles())
+            Assert.Ignore($"Qwen HF tokenizer files not present: {QwenHfDir}");
         try { using var probe = new SilkRuntime(); }
         catch (Exception ex) { Assert.Ignore($"SilkRuntime unavailable; skipping. {ex.GetType().Name}: {ex.Message}"); }
 
@@ -223,8 +233,8 @@ public sealed class LocalSilkChatLoaderTests
     [Category("Gpu")]
     public void Load_QwenHfDir_ReturnsRunnableSilkBundle()
     {
-        if (!Directory.Exists(QwenHfDir))
-            Assert.Ignore($"Qwen HF dir not present: {QwenHfDir}");
+        if (!HasQwenHfModelDir())
+            Assert.Ignore($"Qwen HF model dir not present: {QwenHfDir}");
         try { using var probe = new SilkRuntime(); }
         catch (Exception ex) { Assert.Ignore($"SilkRuntime unavailable; skipping. {ex.GetType().Name}: {ex.Message}"); }
 
@@ -244,8 +254,8 @@ public sealed class LocalSilkChatLoaderTests
 
     static Gpt2BpeTokenizer LoadQwenTokenizerOrIgnore()
     {
-        if (!Directory.Exists(QwenHfDir))
-            Assert.Ignore($"Qwen HF tokenizer dir not present: {QwenHfDir}");
+        if (!HasQwenHfTokenizerFiles())
+            Assert.Ignore($"Qwen HF tokenizer files not present: {QwenHfDir}");
 
         string vocab = Path.Combine(QwenHfDir, "vocab.json");
         string merges = Path.Combine(QwenHfDir, "merges.txt");
