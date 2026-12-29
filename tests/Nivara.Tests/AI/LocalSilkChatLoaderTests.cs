@@ -1,4 +1,6 @@
+using Microsoft.Extensions.AI;
 using Nivara.AI;
+using Nivara.Silk;
 using NUnit.Framework;
 
 namespace Nivara.Tests.AI;
@@ -184,6 +186,60 @@ public sealed class LocalSilkChatLoaderTests
         }));
 
         Assert.That(ex!.Message, Does.Contain("Unsupported chat template").IgnoreCase);
+    }
+
+    [Test]
+    [Category("Gpu")]
+    public void Load_QwenGgufWithTokenizerDir_ReturnsRunnableSilkBundle()
+    {
+        if (!File.Exists(QwenGgufPath))
+            Assert.Ignore($"Qwen GGUF witness not present: {QwenGgufPath}");
+        if (!Directory.Exists(QwenHfDir))
+            Assert.Ignore($"Qwen HF tokenizer dir not present: {QwenHfDir}");
+        try { using var probe = new SilkRuntime(); }
+        catch (Exception ex) { Assert.Ignore($"SilkRuntime unavailable; skipping. {ex.GetType().Name}: {ex.Message}"); }
+
+        using var bundle = LocalSilkChatLoader.Load(new LocalSilkChatLoadOptions
+        {
+            ModelPath = QwenGgufPath,
+            TokenizerPath = QwenHfDir,
+            Template = "auto"
+        });
+
+        Assert.That(bundle.TemplateKind, Is.EqualTo(LocalChatTemplateKind.Qwen));
+        Assert.That(bundle.StopTokenIds, Does.Contain(151645));
+        Assert.That(bundle.DeviceDescription, Is.Not.Empty);
+
+        var prompt = bundle.RenderPrompt([new Microsoft.Extensions.AI.ChatMessage(Microsoft.Extensions.AI.ChatRole.User, "Say hi.")], addGenerationPrompt: true);
+        var ids = bundle.EncodePrompt(prompt);
+        Assert.That(ids.Count, Is.GreaterThan(0));
+
+        bundle.ResetCache();
+        var logits = bundle.Prefill(ids.ToArray());
+        Assert.That(logits.Length, Is.EqualTo(bundle.VocabSize));
+    }
+
+    [Test]
+    [Category("Gpu")]
+    public void Load_QwenHfDir_ReturnsRunnableSilkBundle()
+    {
+        if (!Directory.Exists(QwenHfDir))
+            Assert.Ignore($"Qwen HF dir not present: {QwenHfDir}");
+        try { using var probe = new SilkRuntime(); }
+        catch (Exception ex) { Assert.Ignore($"SilkRuntime unavailable; skipping. {ex.GetType().Name}: {ex.Message}"); }
+
+        using var bundle = LocalSilkChatLoader.Load(new LocalSilkChatLoadOptions
+        {
+            ModelPath = QwenHfDir,
+            Template = "auto"
+        });
+
+        Assert.That(bundle.Spec.SourceKind, Is.EqualTo(LocalModelSourceKind.HfDirectory));
+        Assert.That(bundle.TemplateKind, Is.EqualTo(LocalChatTemplateKind.Qwen));
+        bundle.ResetCache();
+        var promptIds = bundle.EncodePrompt(bundle.RenderPrompt([new Microsoft.Extensions.AI.ChatMessage(Microsoft.Extensions.AI.ChatRole.User, "Hi")], true));
+        var argmax = bundle.PrefillArgmax(promptIds.ToArray());
+        Assert.That(argmax, Is.Not.Null);
     }
 
     static Gpt2BpeTokenizer LoadQwenTokenizerOrIgnore()
