@@ -126,17 +126,18 @@ cmd /c release\run-benchmarks.cmd Current --legs inference-silk
 python release\compose-benchmarks.py --target 1.5.7 --from vCurrent --baseline 1.5.5 --dry-run
 
 # Compose: fresh legs from vCurrent, missing legs carried from baseline.
-python release\compose-benchmarks.py --target 1.5.7 --from vCurrent --baseline 1.5.5 --allow-missing pytorch-refs,finetuning,embeddinggemma2
+python release\compose-benchmarks.py --target 1.5.7 --from vCurrent --baseline 1.5.5 --allow-missing incident-silk,pytorch-refs,finetuning,embeddinggemma2
 ```
 
 Composition rules:
 
-- Unit is a **leg** (same owned-artefact map as the runner). A leg is copied whole; files are never mixed within a leg.
-- **FRESH** = all owned artefacts present/non-empty in `--from`. **CARRIED** = missing in `--from` but present/non-empty in `--baseline`.
-- Required legs default to `core,incident` and must be present (fresh or carried). Use `--require-fresh <legs>` to force rerun; use `--allow-missing <legs>` only with an explicit waiver recorded in PR/review.
+- Unit is a **leg** (same owned-artefact map as the runner, including `incident-silk`). Compose checks its leg map against `run-benchmarks.cmd` on startup and exits 2 on drift instead of silently dropping a runner leg.
+- **FRESH** = all owned artefacts present/non-empty in `--from`. **CARRIED** = missing in `--from` but present/non-empty in `--baseline`. A complete leg is copied whole from one source; files are never mixed within a complete leg.
+- Required legs default to `core,incident` and must be present (fresh or carried). Use `--require-fresh <legs>` to force rerun (blocks baseline carry); use `--allow-missing <legs>` only with an explicit waiver recorded in PR/review.
+- **WAIVED_MISSING** = explicitly waived incomplete leg. Every owned artefact that exists in `--from` (preferred) or `--baseline` is copied with per-file provenance, and the missing names are recorded in `benchmark-manifest.json` and `run-summary.txt`. Present evidence is not dropped, and the leg is never reported as `FRESH`, `CARRIED`, or `result=PASS`.
 - Baseline must be explicit (`--baseline vX.Y.Z`) and should be a release with canonical artefact names and known provenance.
-- Outputs: `benchmark-manifest.json` (per-leg provenance/source metadata), composed `run-summary.txt` (FRESH/CARRIED/WAIVED_MISSING rows, no fake commands), and `status.txt` containing `PASS_COMPOSED` only when no required/unwaived leg is missing.
-- `PASS_COMPOSED` means the folder is a complete, provenance-tracked composed evidence set. Missing `status.txt` still means incomplete.
+- Outputs: `benchmark-manifest.json` (per-leg provenance/source metadata), composed `run-summary.txt` (FRESH/CARRIED/WAIVED_MISSING rows, no fake commands), and `status.txt` containing `PASS_COMPOSED` only when no required/unwaived leg is missing, with every waiver and missing name recorded.
+- `PASS_COMPOSED` means the folder is a complete, provenance-tracked composed evidence set with all waivers explicit. Missing `status.txt` still means incomplete.
 - Carried values keep existing cross-session/cross-machine rules: do not recompute ratios across sessions/machines; mark carried table rows `-`/`(carried)` with caveat.
 
 ## Running test evidence
