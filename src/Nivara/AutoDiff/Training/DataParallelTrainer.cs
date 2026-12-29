@@ -17,7 +17,9 @@ public class DataParallelTrainer<T> : IDisposable where T : struct, IFloatingPoi
 {
     readonly Module<T> model;
     readonly DataLoader<T>? loader;
-    readonly Func<int, IReadOnlyList<Batch<T>>>? frameBatchProvider;
+    readonly Func<int, IEnumerable<NivaraFrame>>? frameBatchesForEpoch;
+    readonly string[]? frameFeatureColumns;
+    readonly string[]? frameLabelColumns;
     readonly Func<ReverseGradTensor<T>, ReverseGradTensor<T>, ReverseGradTensor<T>> lossFn;
     readonly Optimizer.Optimizer<T> optimizer;
     readonly int epochs;
@@ -88,6 +90,38 @@ public class DataParallelTrainer<T> : IDisposable where T : struct, IFloatingPoi
     }
 
     /// <summary>
+    /// Creates a data-parallel trainer over a frame and frame-level batching parameters,
+    /// constructing the <see cref="TensorDataset{T}"/> and <see cref="DataLoader{T}"/> internally.
+    /// </summary>
+    /// <param name="model">The model to train</param>
+    /// <param name="frame">The source frame</param>
+    /// <param name="featureColumns">The feature column names</param>
+    /// <param name="labelColumn">The single label column name</param>
+    /// <param name="batchSize">The number of rows per batch (must be positive)</param>
+    /// <param name="shuffle">Whether to shuffle rows per epoch</param>
+    /// <param name="seed">Optional RNG seed for deterministic shuffling</param>
+    /// <param name="lossFn">Loss function of (output, labels)</param>
+    /// <param name="optimizer">The optimizer used to update parameters</param>
+    /// <param name="epochs">Number of epochs to run</param>
+    /// <param name="maxDegreeOfParallelism">Optional cap on parallel workers; defaults to the processor count</param>
+    public DataParallelTrainer(
+        Module<T> model,
+        NivaraFrame frame,
+        string[] featureColumns,
+        string labelColumn,
+        int batchSize,
+        bool shuffle,
+        int? seed,
+        Func<ReverseGradTensor<T>, ReverseGradTensor<T>, ReverseGradTensor<T>> lossFn,
+        Optimizer.Optimizer<T> optimizer,
+        int epochs,
+        int? maxDegreeOfParallelism = null)
+        : this(model, frame, featureColumns, [labelColumn], batchSize, shuffle, seed,
+            lossFn, optimizer, epochs, maxDegreeOfParallelism)
+    {
+    }
+
+    /// <summary>
     /// Creates a data-parallel trainer over frame-level batches produced by a per-epoch provider,
     /// such as <c>epoch =&gt; frame.Shuffle(seed + epoch).Batch(batchSize)</c>. The provider owns
     /// shuffling and batch sizing; each epoch's batches are processed in parallel and their
@@ -120,11 +154,36 @@ public class DataParallelTrainer<T> : IDisposable where T : struct, IFloatingPoi
         if (epochs <= 0)
             throw new ArgumentException("Epochs must be positive.", nameof(epochs));
 
-        frameBatchProvider = epoch => batchesForEpoch(epoch)
-            .Select(frame => TensorDataset<T>.CreateBatch(frame, featureColumns, labelColumns))
-            .ToArray();
+        frameBatchesForEpoch = batchesForEpoch;
+        frameFeatureColumns = featureColumns;
+        frameLabelColumns = labelColumns;
         this.epochs = epochs;
         this.maxDegreeOfParallelism = maxDegreeOfParallelism;
+    }
+
+    /// <summary>
+    /// Creates a data-parallel trainer over frame-level batches produced by a per-epoch provider,
+    /// using a single label column.
+    /// </summary>
+    /// <param name="model">The model to train</param>
+    /// <param name="batchesForEpoch">Produces the frame batches for each 1-based epoch</param>
+    /// <param name="featureColumns">The feature column names (at least one)</param>
+    /// <param name="labelColumn">The single label column name</param>
+    /// <param name="lossFn">Loss function of (output, labels)</param>
+    /// <param name="optimizer">The optimizer used to update parameters</param>
+    /// <param name="epochs">Number of epochs to run</param>
+    /// <param name="maxDegreeOfParallelism">Optional cap on parallel workers; defaults to the processor count</param>
+    public DataParallelTrainer(
+        Module<T> model,
+        Func<int, IEnumerable<NivaraFrame>> batchesForEpoch,
+        string[] featureColumns,
+        string labelColumn,
+        Func<ReverseGradTensor<T>, ReverseGradTensor<T>, ReverseGradTensor<T>> lossFn,
+        Optimizer.Optimizer<T> optimizer,
+        int epochs,
+        int? maxDegreeOfParallelism = null)
+        : this(model, batchesForEpoch, featureColumns, [labelColumn], lossFn, optimizer, epochs, maxDegreeOfParallelism)
+    {
     }
 
     static DataLoader<T> CreateLoader(
@@ -160,7 +219,6 @@ public class DataParallelTrainer<T> : IDisposable where T : struct, IFloatingPoi
         var maxDop = GetMaxDegreeOfParallelism();
 
         var dataLoader = loader;
-        var provider = frameBatchProvider;
         TensorDataset<T>? dataset = dataLoader?.Dataset;
         int[]? sharedIndices = null;
         List<(int Start, int Length)>? ranges = null;
@@ -188,8 +246,10 @@ public class DataParallelTrainer<T> : IDisposable where T : struct, IFloatingPoi
             }
             else
             {
-                var batches = provider!(epoch);
-                epochResult = RunEpoch(epoch, batches.Count, maxDop, i => batches[i]);
+                var frames = frameBatchesForEpoch!(epoch);
+                var frameList = frames as IReadOnlyList<NivaraFrame> ?? frames.ToArray();
+                epochResult = RunEpoch(epoch, frameList.Count, maxDop,
+                    i => TensorDataset<T>.CreateBatch(frameList[i], frameFeatureColumns!, frameLabelColumns!));
             }
 
             epochResults.Add(epochResult);
