@@ -166,4 +166,76 @@ public class FrameDatasetTests
         Assert.That(train.RowCount, Is.EqualTo(0));
         Assert.That(test.RowCount, Is.EqualTo(0));
     }
+
+    [Test]
+    public void BatchPerEpoch_MatchesBatchWithDerivedSeed()
+    {
+        var frame = CreateFrame(10);
+        var expectedEpoch1 = frame.Batch(4, shuffle: true, seed: 43);
+        var expectedEpoch2 = frame.Batch(4, shuffle: true, seed: 44);
+
+        var actualEpoch1 = frame.BatchPerEpoch(4, epoch: 1, shuffle: true, seed: 42);
+        var actualEpoch2 = frame.BatchPerEpoch(4, epoch: 2, shuffle: true, seed: 42);
+
+        Assert.That(actualEpoch1.Select(b => b.RowCount).ToArray(), Is.EqualTo(expectedEpoch1.Select(b => b.RowCount).ToArray()));
+        for (int b = 0; b < actualEpoch1.Count; b++)
+            for (int row = 0; row < actualEpoch1[b].RowCount; row++)
+                Assert.That(actualEpoch1[b].GetColumn<int>("f1")[row], Is.EqualTo(expectedEpoch1[b].GetColumn<int>("f1")[row]));
+
+        for (int b = 0; b < actualEpoch2.Count; b++)
+            for (int row = 0; row < actualEpoch2[b].RowCount; row++)
+                Assert.That(actualEpoch2[b].GetColumn<int>("f1")[row], Is.EqualTo(expectedEpoch2[b].GetColumn<int>("f1")[row]));
+    }
+
+    [Test]
+    public void BatchPerEpoch_WithoutSeed_UsesEpochAsSeed()
+    {
+        var frame = CreateFrame(10);
+        var expected = frame.Batch(4, shuffle: true, seed: 3);
+        var actual = frame.BatchPerEpoch(4, epoch: 3, shuffle: true, seed: null);
+
+        for (int b = 0; b < actual.Count; b++)
+            for (int row = 0; row < actual[b].RowCount; row++)
+                Assert.That(actual[b].GetColumn<int>("f1")[row], Is.EqualTo(expected[b].GetColumn<int>("f1")[row]));
+    }
+
+    [Test]
+    public void BatchPerEpoch_NoShuffle_MatchesBatchWithoutShuffle()
+    {
+        var frame = CreateFrame(10);
+        var expected = frame.Batch(4, shuffle: false);
+        var actual = frame.BatchPerEpoch(4, epoch: 99, shuffle: false, seed: 123);
+
+        Assert.That(actual.Count, Is.EqualTo(expected.Count));
+        for (int b = 0; b < actual.Count; b++)
+            for (int row = 0; row < actual[b].RowCount; row++)
+                Assert.That(actual[b].GetColumn<int>("f1")[row], Is.EqualTo(expected[b].GetColumn<int>("f1")[row]));
+    }
+
+    [Test]
+    public void BatchPerEpoch_StaticEntryPoints_Work()
+    {
+        var frame = CreateFrame(10);
+        var a = FrameDataset.BatchPerEpoch(frame, 4, epoch: 1, shuffle: true, seed: 5);
+        var b = Dataset.BatchPerEpoch(frame, 4, epoch: 1, shuffle: true, seed: 5);
+        var c = NivaraDataset.BatchPerEpoch(frame, 4, epoch: 1, shuffle: true, seed: 5);
+        var d = Datasets.BatchPerEpoch(frame, 4, epoch: 1, shuffle: true, seed: 5);
+        var e = frame.BatchPerEpoch(4, epoch: 1, shuffle: true, seed: 5);
+
+        Assert.That(a.Count, Is.EqualTo(b.Count));
+        Assert.That(a.Count, Is.EqualTo(c.Count));
+        Assert.That(a.Count, Is.EqualTo(d.Count));
+        Assert.That(a.Count, Is.EqualTo(e.Count));
+        for (int i = 0; i < a.Count; i++)
+        {
+            for (int row = 0; row < a[i].RowCount; row++)
+            {
+                var v = a[i].GetColumn<int>("f1")[row];
+                Assert.That(b[i].GetColumn<int>("f1")[row], Is.EqualTo(v));
+                Assert.That(c[i].GetColumn<int>("f1")[row], Is.EqualTo(v));
+                Assert.That(d[i].GetColumn<int>("f1")[row], Is.EqualTo(v));
+                Assert.That(e[i].GetColumn<int>("f1")[row], Is.EqualTo(v));
+            }
+        }
+    }
 }
