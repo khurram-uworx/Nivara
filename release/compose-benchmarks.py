@@ -306,7 +306,7 @@ def main() -> int:
         elif base_ok and not must_be_fresh:
             entry.update({"status": "CARRIED", "source": str(baseline_dir), "copied_from": str(baseline_dir)})
             carried_count += 1
-        elif base_ok and must_be_fresh:
+        elif base_ok and must_be_fresh and not allowed_missing:
             entry.update({
                 "status": "MISSING",
                 "source": None,
@@ -317,12 +317,21 @@ def main() -> int:
             missing_count += 1
             errors.append(f"{leg}: leg must be fresh but only baseline artefacts were found")
         elif allowed_missing:
+            copied_files = waived_copy_map(leg, from_dir, baseline_dir, must_be_fresh)
+            reason = (
+                "fresh artefacts missing in --from; --require-fresh blocks baseline carry; explicitly allowed via --allow-missing"
+                if must_be_fresh
+                else "missing or incomplete in --from and --baseline; explicitly allowed via --allow-missing"
+            )
             entry.update({
                 "status": "WAIVED_MISSING",
                 "source": None,
-                "reason": "missing in --from and --baseline; explicitly allowed via --allow-missing",
+                "reason": reason,
                 "from_missing": fresh_missing,
                 "baseline_missing": base_missing,
+                "present": list(copied_files),
+                "copied_files": copied_files,
+                "missing": [name for name in OWNED_ARTIFACTS[leg] if name not in copied_files],
             })
             waived_count += 1
         else:
@@ -367,6 +376,7 @@ def main() -> int:
             "carried": carried_count,
             "missing": missing_count,
             "waived_missing": waived_count,
+            "waived_copied_files": sum(len(e.get("copied_files", {})) for e in plan.values()),
         },
     }
 
@@ -379,7 +389,9 @@ def main() -> int:
         e = plan[leg]
         src = e.get("source") or "-"
         reason = f" reason={e['reason']}" if "reason" in e else ""
-        print(f"  {leg:20s} {e['status']:15s} source={src}{reason}")
+        copied = f" copied={','.join(e['copied_files'])}" if e.get("copied_files") else ""
+        missing = f" missing={','.join(e['missing'])}" if e.get("missing") else ""
+        print(f"  {leg:20s} {e['status']:15s} source={src}{reason}{copied}{missing}")
     print()
     print(f"Totals: fresh={fresh_count} carried={carried_count} missing={missing_count} waived_missing={waived_count}")
 
@@ -418,6 +430,9 @@ def main() -> int:
         status = e["status"]
         if status in ("FRESH", "CARRIED"):
             copy_leg_artifacts(leg, Path(str(e["copied_from"])), target_dir)
+        elif status == "WAIVED_MISSING":
+            for name, source in e.get("copied_files", {}).items():
+                copy_leg_artifacts(leg, Path(str(source)), target_dir, names=[name])
 
     manifest_path = target_dir / "benchmark-manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -446,9 +461,17 @@ def main() -> int:
             line += f" source_status={e['source_status_marker']}"
         if e.get("reason"):
             line += f" reason={e['reason']}"
+        if e.get("copied_files"):
+            line += f" copied={','.join(e['copied_files'])}"
+        if e.get("missing"):
+            line += f" missing={','.join(e['missing'])}"
         lines.append(line)
     lines.append("")
-    lines.append(f"totals: fresh={fresh_count} carried={carried_count} missing={missing_count} waived_missing={waived_count}")
+    waived_copied_files = manifest["totals"]["waived_copied_files"]
+    lines.append(
+        f"totals: fresh={fresh_count} carried={carried_count} missing={missing_count} "
+        f"waived_missing={waived_count} waived_copied_files={waived_copied_files}"
+    )
     overall = "PASS_COMPOSED" if missing_count == 0 else "INCOMPLETE"
     lines.append(f"overall={overall}")
     summary_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -463,6 +486,7 @@ def main() -> int:
             f"fresh={fresh_count}",
             f"carried={carried_count}",
             f"waived_missing={waived_count}",
+            f"waived_copied_files={waived_copied_files}",
             f"from={from_dir}",
             f"baseline={baseline_dir}",
         ]
