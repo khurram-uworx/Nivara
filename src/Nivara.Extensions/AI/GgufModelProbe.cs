@@ -505,8 +505,27 @@ public static class GgufModelProbe
         RequireHf(root, "max_position_embeddings", source, issues);
         RequireHf(root, "rms_norm_eps", source, issues);
 
+        bool hasUseSlidingWindow = root.TryGetProperty("use_sliding_window", out var usw)
+            && usw.ValueKind is JsonValueKind.True or JsonValueKind.False;
+        bool useSlidingWindow = hasUseSlidingWindow && usw.GetBoolean();
+        bool slidingWindowExplicitlyDisabled = hasUseSlidingWindow && !useSlidingWindow;
+
         foreach (var prop in root.EnumerateObject())
         {
+            if (string.Equals(prop.Name, "use_sliding_window", StringComparison.OrdinalIgnoreCase))
+            {
+                if (useSlidingWindow)
+                    issues.Add($"unsupported HF config feature '{prop.Name}' (sliding-window/alternating-attention is not supported by the Llama-family baseline)");
+                continue;
+            }
+
+            if (string.Equals(prop.Name, "sliding_window", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!slidingWindowExplicitlyDisabled)
+                    issues.Add($"unsupported HF config feature '{prop.Name}' (sliding-window/alternating-attention is not supported by the Llama-family baseline)");
+                continue;
+            }
+
             string? capability = ClassifyUnsupportedMetadataKey(prop.Name);
             if (capability is not null)
                 issues.Add($"unsupported HF config feature '{prop.Name}' ({capability})");

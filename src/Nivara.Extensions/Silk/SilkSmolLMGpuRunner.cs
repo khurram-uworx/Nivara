@@ -220,6 +220,39 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
                 tokEmbTransposed = dequant;
                 tokEmbInt4NumBlocks = (hiddenDim + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
             }
+
+            lmHeadTransposed = tokEmbTransposed;
+            lmHeadInt8 = tokEmbInt8; lmHeadInt8Scale = tokEmbInt8Scale; lmHeadInt8NumBlocks = tokEmbInt8NumBlocks;
+            lmHeadInt4 = tokEmbInt4; lmHeadInt4Scale = tokEmbInt4Scale; lmHeadInt4NumBlocks = tokEmbInt4NumBlocks;
+            separateLmHead = false;
+            if (tensors.TryGetValue("lm_head.weight", out _))
+            {
+                var lmHeadT = WeightLayout.Transposed(tensors, "lm_head.weight", "Silk");
+                lmHeadTransposed = runtime.Allocate(lmHeadT.Length);
+                runtime.Upload(lmHeadTransposed, lmHeadT);
+                lmHeadInt8 = 0; lmHeadInt8Scale = 0; lmHeadInt8NumBlocks = 0;
+                lmHeadInt4 = 0; lmHeadInt4Scale = 0; lmHeadInt4NumBlocks = 0;
+                if (int8Weights)
+                {
+                    var (qw, sc) = SilkInt8Quantizer.Quantize(lmHeadT.AsSpan(), hiddenDim, vocabSize);
+                    lmHeadInt8 = runtime.AllocateBytes((ulong)qw.Length);
+                    runtime.Upload(lmHeadInt8, qw.AsSpan());
+                    lmHeadInt8Scale = runtime.Allocate(sc.Length);
+                    runtime.Upload(lmHeadInt8Scale, sc.AsSpan());
+                    lmHeadInt8NumBlocks = (hiddenDim + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
+                }
+                if (int4Weights)
+                {
+                    var (packed, scale, dequant) = SilkInt4Quantizer.Upload(runtime, lmHeadT, hiddenDim);
+                    lmHeadInt4 = packed;
+                    lmHeadInt4Scale = scale;
+                    runtime.Release(lmHeadTransposed);
+                    lmHeadTransposed = dequant;
+                    lmHeadInt4NumBlocks = (hiddenDim + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
+                }
+                separateLmHead = true;
+            }
+
             finalNormW = UploadPlain(tensors, "model.norm.weight");
 
             layers = new LayerWeights[config.NumHiddenLayers];
@@ -327,7 +360,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         // tied LM head: logits = normed @ tokEmb^T  (last row only to save memory)
         // Compute for all rows but read back all; caller (generation) uses last row.
         nint logitsBuf = runtime.Allocate(seqLen * vocabSize);
-        Gemm(normed.Handle, tokEmbTransposed, logitsBuf, seqLen, hiddenDim, vocabSize);
+        Gemm(normed.Handle, (separateLmHead ? lmHeadTransposed : tokEmbTransposed), logitsBuf, seqLen, hiddenDim, vocabSize);
         // tokEmb is [vocab,hidden]; need transposed [hidden,vocab]. We don't have it precomputed.
         // Fallback: compute via host transpose on demand is expensive; instead store tokEmbT.
         var logits = runtime.Download(logitsBuf, seqLen * vocabSize);
@@ -343,6 +376,15 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
     nint tokEmbInt4;
     nint tokEmbInt4Scale;
     int tokEmbInt4NumBlocks;
+    // LM head projection weights. Aliased to tokEmb* when tie_word_embeddings is true.
+    nint lmHeadTransposed;
+    nint lmHeadInt8;
+    nint lmHeadInt8Scale;
+    int lmHeadInt8NumBlocks;
+    nint lmHeadInt4;
+    nint lmHeadInt4Scale;
+    int lmHeadInt4NumBlocks;
+    bool separateLmHead;
 
     // placeholder to satisfy field init order; set in constructor after tokEmb upload
     // (handled below via late init in constructor)
@@ -431,7 +473,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
 
         nint lastRowView = runtime.CreateSubview(normed.Handle, (seqLen - 1) * hiddenDim, hiddenDim);
         nint logitsBuf = runtime.Allocate(vocabSize);
-        Gemm(lastRowView, tokEmbTransposed, logitsBuf, 1, hiddenDim, vocabSize);
+        Gemm(lastRowView, (separateLmHead ? lmHeadTransposed : tokEmbTransposed), logitsBuf, 1, hiddenDim, vocabSize);
         int argmax = ArgMaxDevice(logitsBuf, vocabSize);
         runtime.Release(logitsBuf);
         runtime.Release(lastRowView);
@@ -505,7 +547,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
 
         nint lastRowView = runtime.CreateSubview(normed.Handle, (seqLen - 1) * hiddenDim, hiddenDim);
         nint logitsBuf = runtime.Allocate(vocabSize);
-        Gemm(lastRowView, tokEmbTransposed, logitsBuf, 1, hiddenDim, vocabSize);
+        Gemm(lastRowView, (separateLmHead ? lmHeadTransposed : tokEmbTransposed), logitsBuf, 1, hiddenDim, vocabSize);
         int argmax = ArgMaxDevice(logitsBuf, vocabSize);
         runtime.Release(logitsBuf);
         runtime.Release(lastRowView);
@@ -600,17 +642,17 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         if (int8Weights)
         {
             int nbH = (hiddenDim + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
-            SilkLauncher.RmsNormLmHeadInt8(runtime, x.Handle, finalNormW, tokEmbInt8, tokEmbInt8Scale, logitsBuf.Handle, hiddenDim, vocabSize, nbH, eps);
+            SilkLauncher.RmsNormLmHeadInt8(runtime, x.Handle, finalNormW, (separateLmHead ? lmHeadInt8 : tokEmbInt8), (separateLmHead ? lmHeadInt8Scale : tokEmbInt8Scale), logitsBuf.Handle, hiddenDim, vocabSize, nbH, eps);
         }
         else if (int4Weights)
         {
             int nbH = (hiddenDim + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
-            SilkLauncher.RmsNormLmHeadInt4(runtime, x.Handle, finalNormW, tokEmbInt4, tokEmbInt4Scale, logitsBuf.Handle, hiddenDim, vocabSize, nbH, eps);
+            SilkLauncher.RmsNormLmHeadInt4(runtime, x.Handle, finalNormW, (separateLmHead ? lmHeadInt4 : tokEmbInt4), (separateLmHead ? lmHeadInt4Scale : tokEmbInt4Scale), logitsBuf.Handle, hiddenDim, vocabSize, nbH, eps);
         }
         else
         {
             RmsNormGemv(x.Handle, finalNormW,
-                [new(tokEmbTransposed, 0, logitsBuf.Handle, vocabSize)],
+                [new((separateLmHead ? lmHeadTransposed : tokEmbTransposed), 0, logitsBuf.Handle, vocabSize)],
                 hasBias: false, aRows: 1, aCols: hiddenDim, eps: eps);
         }
         if (profile) { runtime.Finish(); profileFinalNormLmHeadMs += sw!.Elapsed.TotalMilliseconds; sw.Restart(); }
@@ -836,7 +878,7 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         // last row logits
         nint lastRowView = runtime.CreateSubview(normed.Handle, (seqLen - 1) * hiddenDim, hiddenDim);
         nint logitsBuf = runtime.Allocate(vocabSize);
-        Gemm(lastRowView, tokEmbTransposed, logitsBuf, 1, hiddenDim, vocabSize);
+        Gemm(lastRowView, (separateLmHead ? lmHeadTransposed : tokEmbTransposed), logitsBuf, 1, hiddenDim, vocabSize);
         var logits = runtime.Download(logitsBuf, vocabSize);
         runtime.Release(logitsBuf);
         runtime.Release(lastRowView);
@@ -910,17 +952,17 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         if (int8Weights)
         {
             int nbH = (hiddenDim + SilkInt8Quantizer.BlockSize - 1) / SilkInt8Quantizer.BlockSize;
-            SilkLauncher.RmsNormLmHeadInt8(runtime, x.Handle, finalNormW, tokEmbInt8, tokEmbInt8Scale, logitsBuf, hiddenDim, vocabSize, nbH, eps);
+            SilkLauncher.RmsNormLmHeadInt8(runtime, x.Handle, finalNormW, (separateLmHead ? lmHeadInt8 : tokEmbInt8), (separateLmHead ? lmHeadInt8Scale : tokEmbInt8Scale), logitsBuf, hiddenDim, vocabSize, nbH, eps);
         }
         else if (int4Weights)
         {
             int nbH = (hiddenDim + SilkInt4Quantizer.BlockSize - 1) / SilkInt4Quantizer.BlockSize;
-            SilkLauncher.RmsNormLmHeadInt4(runtime, x.Handle, finalNormW, tokEmbInt4, tokEmbInt4Scale, logitsBuf, hiddenDim, vocabSize, nbH, eps);
+            SilkLauncher.RmsNormLmHeadInt4(runtime, x.Handle, finalNormW, (separateLmHead ? lmHeadInt4 : tokEmbInt4), (separateLmHead ? lmHeadInt4Scale : tokEmbInt4Scale), logitsBuf, hiddenDim, vocabSize, nbH, eps);
         }
         else
         {
             RmsNormGemv(x.Handle, finalNormW,
-                [new(tokEmbTransposed, 0, logitsBuf, vocabSize)],
+                [new((separateLmHead ? lmHeadTransposed : tokEmbTransposed), 0, logitsBuf, vocabSize)],
                 hasBias: false, aRows: 1, aCols: hiddenDim, eps: eps);
         }
         var logits = runtime.Download(logitsBuf, vocabSize);
@@ -1367,6 +1409,14 @@ public sealed partial class SilkSmolLMGpuRunner : IDisposable
         runtime.Release(tokEmb);
         runtime.Release(finalNormW);
         if (tokEmbTransposed != 0) runtime.Release(tokEmbTransposed);
+        if (separateLmHead)
+        {
+            if (lmHeadTransposed != 0) runtime.Release(lmHeadTransposed);
+            if (lmHeadInt8 != 0) runtime.Release(lmHeadInt8);
+            if (lmHeadInt8Scale != 0) runtime.Release(lmHeadInt8Scale);
+            if (lmHeadInt4 != 0) runtime.Release(lmHeadInt4);
+            if (lmHeadInt4Scale != 0) runtime.Release(lmHeadInt4Scale);
+        }
         if (tokEmbInt8 != 0) runtime.Release(tokEmbInt8);
         if (tokEmbInt8Scale != 0) runtime.Release(tokEmbInt8Scale);
         if (partialArgmaxIdx != 0) runtime.Release(partialArgmaxIdx);

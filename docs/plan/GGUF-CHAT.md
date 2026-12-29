@@ -103,7 +103,7 @@ Phase 1 issues (pickup order):
 | Order | Issue | Status | Notes |
 |---:|---:|---|---|
 | 1 | [#2123](https://github.com/khurram-uworx/Nivara/issues/2123) GGUF chat Phase 1: capability-gated GGUF/HF model source probe | done | Generic source probe + normalized model spec + feature gate; loud failures. Silk-only execution direction recorded (probe remains runtime-agnostic). |
-| 2 | [#2124](https://github.com/khurram-uworx/Nivara/issues/2124) GGUF chat Phase 1: tokenizer + loader + runnable Silk chat bundle | todo | Depends on issue 2123. HF tokenizer dir required for GGUF in Phase 1. Silk-only (CPU deferred). |
+| 2 | [#2124](https://github.com/khurram-uworx/Nivara/issues/2124) GGUF chat Phase 1: tokenizer + loader + runnable Silk chat bundle | done | LocalSilkChatLoader probes via GgufModelProbe, requires HF tokenizer dir for GGUF, resolves qwen/llama ChatML template with token validation, loads Silk GGUF/HF bundle (no silent fallback, Silk-only). Untied lm_head supported in Silk runners. |
 | 3 | [#2125](https://github.com/khurram-uworx/Nivara/issues/2125) GGUF chat Phase 1: --chat mode in NivaraChat, tests, and docs | todo | Depends on issues 2123 and 2124. Silk-only REPL/single-shot + `--silk` required + CLI validation + docs. |
 
 Pause after Phase 1: evaluate real GGUF witnesses, then open Phase 2 issues.

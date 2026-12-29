@@ -156,6 +156,41 @@ public class SilkQwenParityTests
         }
     }
 
+    [Test]
+    public void ForwardPrefill_UntiedLmHead_UsesSeparateLmHeadWeights()
+    {
+        try { using var probe = new SilkRuntime(); }
+        catch { Assert.Ignore("No OpenCL GPU available; skipping Silk parity verification."); }
+
+        var (tensors, config) = QwenTestWeights.Synthesize();
+        int[] prompt = [1, 2, 3, 4];
+
+        // Baseline: tied embedding (no lm_head.weight).
+        using var tied = SilkQwenSession.Open(QwenTestWeights.ToSilkConfig(config, 16), tensors);
+        var tiedLogits = tied.ForwardPrefill(prompt);
+
+        // Untied: provide a distinct lm_head.weight; output must differ, proving the runner uses it.
+        var untiedTensors = new Dictionary<string, (float[] Data, int[] Shape)>(tensors);
+        var emb = tensors["model.embed_tokens.weight"];
+        var lmHead = (float[])emb.Data.Clone();
+        for (int i = 0; i < lmHead.Length; i++)
+            lmHead[i] = -lmHead[i] + 0.01f * (i % 7 - 3);
+        untiedTensors["lm_head.weight"] = (lmHead, emb.Shape);
+
+        using var untied = SilkQwenSession.Open(QwenTestWeights.ToSilkConfig(config, 16), untiedTensors);
+        var untiedLogits = untied.ForwardPrefill(prompt);
+
+        Assert.That(untiedLogits.Length, Is.EqualTo(config.VocabSize));
+        Assert.That(untiedLogits.All(float.IsFinite), Is.True);
+
+        float maxAbsDiff = 0f;
+        for (int i = 0; i < untiedLogits.Length; i++)
+            maxAbsDiff = MathF.Max(maxAbsDiff, MathF.Abs(untiedLogits[i] - tiedLogits[i]));
+
+        Assert.That(maxAbsDiff, Is.GreaterThan(1e-3f),
+            "Untied lm_head.weight should change logits; runner appears to ignore lm_head.weight.");
+    }
+
     static (List<int> GeneratedIds, float[] LastLogits, long PrefillMs, long DecodeMs) GreedyDecodeCpu(
         LlamaConfig config,
         Dictionary<string, (float[] Data, int[] Shape)> tensors,

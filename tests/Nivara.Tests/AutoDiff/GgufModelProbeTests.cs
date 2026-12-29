@@ -296,6 +296,46 @@ public class GgufModelProbeTests
         }
     }
 
+    [Test]
+    public void ProbeHfDirectory_InactiveSlidingWindow_AcceptsBaseline()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            WriteHfDir(dir, modelType: "qwen2", architectures: "Qwen2ForCausalLM", attentionBias: false,
+                extraConfigFields: "\"sliding_window\":32768,\"use_sliding_window\":false,\"max_window_layers\":21");
+
+            var spec = GgufModelProbe.Probe(dir);
+
+            Assert.That(spec.Architecture, Is.EqualTo("qwen2"));
+            Assert.That(spec.SourceKind, Is.EqualTo(LocalModelSourceKind.HfDirectory));
+        }
+        finally
+        {
+            DeleteTempDir(dir);
+        }
+    }
+
+    [Test]
+    public void ProbeHfDirectory_ActiveSlidingWindow_FailsLoudly()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            WriteHfDir(dir, modelType: "qwen2", architectures: "Qwen2ForCausalLM", attentionBias: false,
+                extraConfigFields: "\"sliding_window\":32768,\"use_sliding_window\":true");
+
+            var ex = Assert.Throws<NotSupportedException>(() => GgufModelProbe.Probe(dir));
+
+            Assert.That(ex!.Message, Does.Contain("sliding_window").IgnoreCase);
+            Assert.That(ex.Message, Does.Contain("not supported").IgnoreCase);
+        }
+        finally
+        {
+            DeleteTempDir(dir);
+        }
+    }
+
     static string CreateTempDir()
     {
         var dir = Path.Combine(Path.GetTempPath(), $"nivara-gguf-probe-{Guid.NewGuid():N}");
@@ -308,10 +348,11 @@ public class GgufModelProbeTests
         try { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); } catch { }
     }
 
-    static void WriteHfDir(string dir, string modelType, string architectures, bool attentionBias, string? extraTensorName = null)
+    static void WriteHfDir(string dir, string modelType, string architectures, bool attentionBias, string? extraTensorName = null, string? extraConfigFields = null)
     {
+        string extra = string.IsNullOrWhiteSpace(extraConfigFields) ? "" : "," + extraConfigFields;
         File.WriteAllText(Path.Combine(dir, "config.json"),
-            $$"""{"model_type":"{{modelType}}","architectures":["{{architectures}}"],"hidden_size":8,"num_hidden_layers":1,"num_attention_heads":2,"num_key_value_heads":2,"intermediate_size":16,"vocab_size":16,"max_position_embeddings":32,"rms_norm_eps":1e-6,"rope_theta":10000.0,"tie_word_embeddings":true,"attention_bias":{{(attentionBias ? "true" : "false")}}}""");
+            $$"""{"model_type":"{{modelType}}","architectures":["{{architectures}}"],"hidden_size":8,"num_hidden_layers":1,"num_attention_heads":2,"num_key_value_heads":2,"intermediate_size":16,"vocab_size":16,"max_position_embeddings":32,"rms_norm_eps":1e-6,"rope_theta":10000.0,"tie_word_embeddings":true,"attention_bias":{{(attentionBias ? "true" : "false")}}{{extra}}}""");
         WriteMinimalSafeTensors(Path.Combine(dir, "model.safetensors"), includeBias: attentionBias, extraTensorName: extraTensorName);
         File.WriteAllText(Path.Combine(dir, "tokenizer.json"), "{}");
     }
