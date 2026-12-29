@@ -1,3 +1,4 @@
+using Nivara.IO;
 using Nivara.Samples.Incident;
 using NivaraIncident;
 using NUnit.Framework;
@@ -50,6 +51,56 @@ public class TextbookBenchmarkTests
                 Assert.That(grouped[i].Count, Is.EqualTo(byService[i].LongCount()));
                 Assert.That(grouped[i].Errors, Is.EqualTo(errors));
                 Assert.That(grouped[i].ErrorRate, Is.EqualTo(errors / (double)byService[i].LongCount()));
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(dir))
+                Directory.Delete(dir, true);
+        }
+    }
+
+    [Test]
+    public async Task Grouped_DictionaryAndPlainRequests_ProduceSameAggregates()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), $"textbook-dict-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var scenario = Scenarios.A;
+            const int count = 2000;
+            var timestamps = new long[count];
+            var services = new string[count];
+            var statuses = new int[count];
+            var durations = new double[count];
+            for (int i = 0; i < count; i++)
+            {
+                timestamps[i] = scenario.IncidentStart.Ticks + i * 1000L;
+                services[i] = $"service-{i % 4}";
+                statuses[i] = i % 3 == 0 ? 503 : 200;
+                durations[i] = i % 17;
+            }
+
+            using var frame = NivaraFrame.Create(
+                ("Timestamp", NivaraColumn.Create(timestamps)),
+                ("Service", NivaraColumn.Create(services)),
+                ("StatusCode", NivaraColumn.Create(statuses)),
+                ("DurationMs", NivaraColumn.Create(durations)));
+
+            NivaraParquetWriter.WriteParquet(frame, Path.Combine(dir, "requests.parquet"), ParquetWriteOptions.Default);
+            var plain = await TextbookBenchmark.GroupedAsync(dir, scenario);
+
+            NivaraParquetWriter.WriteParquet(frame, Path.Combine(dir, "requests.parquet"), ParquetWriteOptions.Default.WithDictionaryEncoding());
+            var dictionary = await TextbookBenchmark.GroupedAsync(dir, scenario);
+
+            Assert.That(dictionary.Length, Is.EqualTo(4));
+            Assert.That(dictionary.Select(row => row.Service), Is.EqualTo(plain.Select(row => row.Service)));
+            for (int i = 0; i < dictionary.Length; i++)
+            {
+                Assert.That(dictionary[i].Count, Is.EqualTo(plain[i].Count));
+                Assert.That(dictionary[i].Errors, Is.EqualTo(plain[i].Errors));
+                Assert.That(dictionary[i].ErrorRate, Is.EqualTo(plain[i].ErrorRate));
+                Assert.That(dictionary[i].AvgDurationMs, Is.EqualTo(plain[i].AvgDurationMs));
             }
         }
         finally

@@ -157,7 +157,7 @@ Captured 2026-12-22 on a local OpenCL-capable machine against the old 10,000,000
 - **Parquet / CSV ingestion** — `NivaraParquetReader.ScanAsQueryFrame` and `Csv.ScanAsQueryFrame` for chunk-capable data sources.
 - **Execution diagnostics** — `QueryFrame.GetExecutionDiagnostics()` for rows read, kernel counts, and elapsed time.
 - **Benchmark harness** - `--benchmark` (per-analysis timing), `bench-stream` (streaming vs eager memory curve), `bench-kernels` (kernel vectorization rate via `DiagnosticsTracker`).
-- **Textbook edge** - `textbook` reads the same Parquet files with Parquet.Net and runs span kernels. It is not a Nivara query. The Python script in `Python/benchmark.py` is the other edge.
+- **Textbook edge** - `textbook` reads the same Parquet files with Parquet.Net and runs span kernels. It is not a Nivara query. The Python script in `Python/benchmark.py` is the other edge. Dictionary-encoded string columns decode straight to dictionary codes without materializing per-row strings; plain, nullable, or unsupported pages stay on Parquet.Net's string decode.
 - **Silk analytics knobs (opt-in, explicit)** - `SilkAnalytics.GroupedHashReduce`, `RollingMean`, `RollingMax`, `GroupedMultiStatReduce` demonstrated by `--silk` on supported analyses; `RollingMin` available as a library knob (parity/cost-gate tested). CPU-only analyses are explicitly labeled N/A.
 - **Streamix bridge** - `ToFlux`, `ToFluxWithTimestamp`, `ToFluxRows`, `BufferFrames` for event-driven streaming pipelines.
 - **Online AutoDiff learning** - `GradientUtils.Grad()` + `Linear` + `Adam` + `MSELoss` over Streamix mini-batches for streaming ML training.
@@ -178,6 +178,7 @@ samples/NivaraIncident/
 ├── NivaraIncident.csproj
 ├── Program.cs            # generate | analyze | replay | bench-stream | bench-kernels | textbook | streamix
 ├── TextbookKernels.cs    # span kernels for the textbook edge
+├── DictionaryColumnReader.cs # dictionary page to int codes for the textbook edge
 └── TextbookBenchmark.cs  # projected Parquet read and timing
 ```
 
