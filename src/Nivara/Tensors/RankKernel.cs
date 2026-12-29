@@ -72,6 +72,13 @@ internal static class RankKernel
         var rankResult = new long[rowCount];
         var percentResult = new double[rowCount];
         var mask = new bool[rowCount];
+        if (orderBy.Count == 1 && TryPrimitive(columns, partitionBy, orderBy[0], kind, rowCount, rankResult, percentResult))
+        {
+            return kind == RankKind.PercentRank
+                ? NivaraColumn<double>.CreateFromOwnedArrays(percentResult, mask)
+                : NivaraColumn<long>.CreateFromOwnedArrays(rankResult, mask);
+        }
+
         IComparer<int>? sortComparer = null;
         MultiColumnComparer? keyComparer = null;
         if (orderBy.Count > 0)
@@ -124,6 +131,104 @@ internal static class RankKernel
         return kind == RankKind.PercentRank
             ? NivaraColumn<double>.CreateFromOwnedArrays(percentResult, mask)
             : NivaraColumn<long>.CreateFromOwnedArrays(rankResult, mask);
+
+        static bool TryPrimitive(
+            IReadOnlyDictionary<string, IColumn> columns,
+            string[] partitionBy,
+            SortKey key,
+            RankKind kind,
+            int rowCount,
+            long[] rankResult,
+            double[] percentResult)
+        {
+            if (!columns.TryGetValue(key.ColumnName, out var column))
+                return false;
+
+            bool descending = key.Direction == SortDirection.Descending;
+            if (column is NivaraColumn<long> longs && longs.TryGetSpan(out var longSpan) && longSpan.Length == rowCount)
+                return RankPartitions(longSpan, partitionBy, columns, descending, kind, rankResult, percentResult, static (left, right) => left == right, static (keys, desc) => PrimitiveKeySort.Sort(keys, desc));
+            if (column is NivaraColumn<int> ints && ints.TryGetSpan(out var intSpan) && intSpan.Length == rowCount)
+                return RankPartitions(intSpan, partitionBy, columns, descending, kind, rankResult, percentResult, static (left, right) => left == right, static (keys, desc) => PrimitiveKeySort.Sort(keys, desc));
+            if (column is NivaraColumn<double> doubles && doubles.TryGetSpan(out var doubleSpan) && doubleSpan.Length == rowCount)
+                return RankPartitions(doubleSpan, partitionBy, columns, descending, kind, rankResult, percentResult, static (left, right) => left == right || (double.IsNaN(left) && double.IsNaN(right)), static (keys, desc) => PrimitiveKeySort.Sort(keys, desc));
+            if (column is NivaraColumn<float> floats && floats.TryGetSpan(out var floatSpan) && floatSpan.Length == rowCount)
+                return RankPartitions(floatSpan, partitionBy, columns, descending, kind, rankResult, percentResult, static (left, right) => left == right || (float.IsNaN(left) && float.IsNaN(right)), static (keys, desc) => PrimitiveKeySort.Sort(keys, desc));
+            return false;
+        }
+
+        static bool RankPartitions<T>(
+            ReadOnlySpan<T> keys,
+            string[] partitionBy,
+            IReadOnlyDictionary<string, IColumn> columns,
+            bool descending,
+            RankKind kind,
+            long[] rankResult,
+            double[] percentResult,
+            Func<T, T, bool> same,
+            Func<ReadOnlySpan<T>, bool, int[]> sort)
+        {
+            if (partitionBy.Length == 0)
+            {
+                var identity = new int[keys.Length];
+                for (int i = 0; i < identity.Length; i++)
+                    identity[i] = i;
+                WritePartition(keys, identity, sort(keys, descending), kind, rankResult, percentResult, same);
+                return true;
+            }
+
+            var partitions = GroupByOperation.CreateGroupsInternal(columns, partitionBy).GetAllGroups();
+            foreach (var partition in partitions)
+            {
+                var rows = partition.Indices.ToArray();
+                var extracted = new T[rows.Length];
+                for (int i = 0; i < rows.Length; i++)
+                    extracted[i] = keys[rows[i]];
+                WritePartition(extracted, rows, sort(extracted, descending), kind, rankResult, percentResult, same);
+            }
+
+            return true;
+        }
+
+        static void WritePartition<T>(
+            ReadOnlySpan<T> keys,
+            int[] rows,
+            int[] order,
+            RankKind kind,
+            long[] rankResult,
+            double[] percentResult,
+            Func<T, T, bool> same)
+        {
+            int count = rows.Length;
+            int gapRank = 0;
+            int denseCount = 0;
+            for (int pos = 0; pos < count; pos++)
+            {
+                int source = order[pos];
+                bool newGroup = pos == 0 || !same(keys[source], keys[order[pos - 1]]);
+                if (newGroup)
+                {
+                    gapRank = pos + 1;
+                    denseCount++;
+                }
+
+                int row = rows[source];
+                switch (kind)
+                {
+                    case RankKind.RowNumber:
+                        rankResult[row] = pos + 1;
+                        break;
+                    case RankKind.Rank:
+                        rankResult[row] = gapRank;
+                        break;
+                    case RankKind.DenseRank:
+                        rankResult[row] = denseCount;
+                        break;
+                    case RankKind.PercentRank:
+                        percentResult[row] = count == 1 ? 0.0 : (double)(gapRank - 1) / (count - 1);
+                        break;
+                }
+            }
+        }
 
         void ProcessPartition(int[] rows, int count)
         {
