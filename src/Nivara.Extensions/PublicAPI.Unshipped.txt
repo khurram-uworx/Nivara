@@ -338,3 +338,60 @@ override Nivara.AI.VdmNearestOutcomeVectorBatchItem.ToString() -> string!
 static Nivara.AI.VdmNearestOutcomeVectorBatchItem.operator !=(Nivara.AI.VdmNearestOutcomeVectorBatchItem? left, Nivara.AI.VdmNearestOutcomeVectorBatchItem? right) -> bool
 static Nivara.AI.VdmNearestOutcomeVectorBatchItem.operator ==(Nivara.AI.VdmNearestOutcomeVectorBatchItem? left, Nivara.AI.VdmNearestOutcomeVectorBatchItem? right) -> bool
 Nivara.AI.VdmDecisionClient.DecideNearestOutcomeBatchAsync(System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmNearestOutcomeVectorBatchItem!>! items, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Nivara.AI.VdmBatchedNearestOutcome!>!>!
+Nivara.AI.GgufModelProbe
+Nivara.AI.LocalLlamaModelSpec
+Nivara.AI.LocalLlamaModelSpec.<Clone>$() -> Nivara.AI.LocalLlamaModelSpec!
+Nivara.AI.LocalLlamaModelSpec.Architecture.get -> string!
+Nivara.AI.LocalLlamaModelSpec.Architecture.init -> void
+Nivara.AI.LocalLlamaModelSpec.AttentionBias.get -> bool
+Nivara.AI.LocalLlamaModelSpec.AttentionBias.init -> void
+Nivara.AI.LocalLlamaModelSpec.BosTokenId.get -> int
+Nivara.AI.LocalLlamaModelSpec.BosTokenId.init -> void
+Nivara.AI.LocalLlamaModelSpec.Deconstruct(out Nivara.AI.LocalModelSourceKind SourceKind, out string! SourcePath, out string! Architecture, out int HiddenSize, out int NumHiddenLayers, out int NumAttentionHeads, out int NumKeyValueHeads, out int IntermediateSize, out int VocabSize, out int MaxPositionEmbeddings, out float RmsNormEps, out float RopeTheta, out bool TieWordEmbeddings, out bool AttentionBias, out int BosTokenId, out int EosTokenId, out int PadTokenId, out string! TokenizerHint, out System.Collections.Generic.IReadOnlyList<string!>! TensorNames, out System.Collections.Generic.IReadOnlyList<string!>! DetectedCapabilities) -> void
+Nivara.AI.LocalLlamaModelSpec.DetectedCapabilities.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.AI.LocalLlamaModelSpec.DetectedCapabilities.init -> void
+Nivara.AI.LocalLlamaModelSpec.EosTokenId.get -> int
+Nivara.AI.LocalLlamaModelSpec.EosTokenId.init -> void
+Nivara.AI.LocalLlamaModelSpec.Equals(Nivara.AI.LocalLlamaModelSpec? other) -> bool
+Nivara.AI.LocalLlamaModelSpec.HiddenSize.get -> int
+Nivara.AI.LocalLlamaModelSpec.HiddenSize.init -> void
+Nivara.AI.LocalLlamaModelSpec.IntermediateSize.get -> int
+Nivara.AI.LocalLlamaModelSpec.IntermediateSize.init -> void
+Nivara.AI.LocalLlamaModelSpec.LocalLlamaModelSpec(Nivara.AI.LocalModelSourceKind SourceKind, string! SourcePath, string! Architecture, int HiddenSize, int NumHiddenLayers, int NumAttentionHeads, int NumKeyValueHeads, int IntermediateSize, int VocabSize, int MaxPositionEmbeddings, float RmsNormEps, float RopeTheta, bool TieWordEmbeddings, bool AttentionBias, int BosTokenId, int EosTokenId, int PadTokenId, string! TokenizerHint, System.Collections.Generic.IReadOnlyList<string!>! TensorNames, System.Collections.Generic.IReadOnlyList<string!>! DetectedCapabilities) -> void
+Nivara.AI.LocalLlamaModelSpec.MaxPositionEmbeddings.get -> int
+Nivara.AI.LocalLlamaModelSpec.MaxPositionEmbeddings.init -> void
+Nivara.AI.LocalLlamaModelSpec.NumAttentionHeads.get -> int
+Nivara.AI.LocalLlamaModelSpec.NumAttentionHeads.init -> void
+Nivara.AI.LocalLlamaModelSpec.NumHiddenLayers.get -> int
+Nivara.AI.LocalLlamaModelSpec.NumHiddenLayers.init -> void
+Nivara.AI.LocalLlamaModelSpec.NumKeyValueHeads.get -> int
+Nivara.AI.LocalLlamaModelSpec.NumKeyValueHeads.init -> void
+Nivara.AI.LocalLlamaModelSpec.PadTokenId.get -> int
+Nivara.AI.LocalLlamaModelSpec.PadTokenId.init -> void
+Nivara.AI.LocalLlamaModelSpec.RmsNormEps.get -> float
+Nivara.AI.LocalLlamaModelSpec.RmsNormEps.init -> void
+Nivara.AI.LocalLlamaModelSpec.RopeTheta.get -> float
+Nivara.AI.LocalLlamaModelSpec.RopeTheta.init -> void
+Nivara.AI.LocalLlamaModelSpec.SourceKind.get -> Nivara.AI.LocalModelSourceKind
+Nivara.AI.LocalLlamaModelSpec.SourceKind.init -> void
+Nivara.AI.LocalLlamaModelSpec.SourcePath.get -> string!
+Nivara.AI.LocalLlamaModelSpec.SourcePath.init -> void
+Nivara.AI.LocalLlamaModelSpec.TensorNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nivara.AI.LocalLlamaModelSpec.TensorNames.init -> void
+Nivara.AI.LocalLlamaModelSpec.TieWordEmbeddings.get -> bool
+Nivara.AI.LocalLlamaModelSpec.TieWordEmbeddings.init -> void
+Nivara.AI.LocalLlamaModelSpec.TokenizerHint.get -> string!
+Nivara.AI.LocalLlamaModelSpec.TokenizerHint.init -> void
+Nivara.AI.LocalLlamaModelSpec.VocabSize.get -> int
+Nivara.AI.LocalLlamaModelSpec.VocabSize.init -> void
+Nivara.AI.LocalModelSourceKind
+Nivara.AI.LocalModelSourceKind.Gguf = 0 -> Nivara.AI.LocalModelSourceKind
+Nivara.AI.LocalModelSourceKind.HfDirectory = 1 -> Nivara.AI.LocalModelSourceKind
+override Nivara.AI.LocalLlamaModelSpec.Equals(object? obj) -> bool
+override Nivara.AI.LocalLlamaModelSpec.GetHashCode() -> int
+override Nivara.AI.LocalLlamaModelSpec.ToString() -> string!
+static Nivara.AI.GgufModelProbe.Probe(string! modelPath) -> Nivara.AI.LocalLlamaModelSpec!
+static Nivara.AI.GgufModelProbe.ProbeGguf(string! ggufPath) -> Nivara.AI.LocalLlamaModelSpec!
+static Nivara.AI.GgufModelProbe.ProbeHfDirectory(string! modelDir) -> Nivara.AI.LocalLlamaModelSpec!
+static Nivara.AI.LocalLlamaModelSpec.operator !=(Nivara.AI.LocalLlamaModelSpec? left, Nivara.AI.LocalLlamaModelSpec? right) -> bool
+static Nivara.AI.LocalLlamaModelSpec.operator ==(Nivara.AI.LocalLlamaModelSpec? left, Nivara.AI.LocalLlamaModelSpec? right) -> bool
