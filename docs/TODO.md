@@ -33,6 +33,14 @@ The comparer is a total order: value order, then original index. `Array.Sort` is
 - No public API change. No `DocsCoveragePins` move unless a doc citation is added. None is planned.
 - Downstream: query execution, incident sample, anything that sorts a frame. Chunked columns must still go through the comparer if `TryGetSpan` fails.
 
+## Measurements (this machine, scenario A, 1,000,000 rows)
+
+Quiet baseline, before these commits: degradation 886.0 (sort 368.9), deployment 1140.3 (sort 415.2), saturation 61.7, regional 1133.8 (rank 689.9), grouped 408.0, typed LINQ 1744.5.
+
+Later runs on the same box moved scan and rank by hundreds of milliseconds on paths a commit did not touch. That noise is larger than the sort-phase change, so `release/vCurrent/nivaraincident-1m-nivara.txt` has not been overwritten.
+
+The one phase that moved in the expected direction after a commit that touches it: rank 689.9 on the quiet baseline, 443.2 after the direct string partition. Wall-clock regional did not fall, because scan rose with the noise.
+
 ## Verification
 
 - `dotnet build src/Nivara/Nivara.csproj -c Release`
