@@ -95,6 +95,17 @@ public sealed class ParquetWriteOptions
     public bool WriteMetadata { get; }
 
     /// <summary>
+    /// Gets whether string columns are hinted for dictionary encoding
+    /// </summary>
+    /// <remarks>
+    /// When enabled, string columns are written with a dictionary encoding hint. The writer
+    /// still falls back to plain encoding for a column whose distinct value ratio exceeds its
+    /// dictionary threshold, so unique identifier columns are not dictionary-encoded.
+    /// Default is false.
+    /// </remarks>
+    public bool DictionaryEncoding { get; }
+
+    /// <summary>
     /// Initializes a new instance of ParquetWriteOptions with default values
     /// </summary>
     public ParquetWriteOptions()
@@ -103,14 +114,16 @@ public sealed class ParquetWriteOptions
         Compression = ParquetCompression.Snappy;
         ValidateSchema = true;
         WriteMetadata = true;
+        DictionaryEncoding = false;
     }
 
-    private ParquetWriteOptions(int rowGroupSize, ParquetCompression compression, bool validateSchema, bool writeMetadata)
+    private ParquetWriteOptions(int rowGroupSize, ParquetCompression compression, bool validateSchema, bool writeMetadata, bool dictionaryEncoding)
     {
         RowGroupSize = rowGroupSize;
         Compression = compression;
         ValidateSchema = validateSchema;
         WriteMetadata = writeMetadata;
+        DictionaryEncoding = dictionaryEncoding;
     }
 
     /// <summary>
@@ -127,6 +140,22 @@ public sealed class ParquetWriteOptions
             rowGroupSize ?? RowGroupSize,
             compression ?? Compression,
             validateSchema ?? ValidateSchema,
-            writeMetadata ?? WriteMetadata);
+            writeMetadata ?? WriteMetadata,
+            DictionaryEncoding);
+    }
+
+    /// <summary>
+    /// Returns a copy of these options with dictionary encoding for string columns enabled or disabled
+    /// </summary>
+    /// <param name="enabled">Whether string columns should be hinted for dictionary encoding</param>
+    /// <returns>A new ParquetWriteOptions instance</returns>
+    public ParquetWriteOptions WithDictionaryEncoding(bool enabled = true)
+    {
+        return new ParquetWriteOptions(
+            RowGroupSize,
+            Compression,
+            ValidateSchema,
+            WriteMetadata,
+            enabled);
     }
 }

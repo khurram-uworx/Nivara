@@ -252,6 +252,45 @@ public class ParquetStreamingTests
     }
 
     [Test]
+    public async Task ParquetLazySource_DictionaryEncodedStrings_ReadsAllRowGroups()
+    {
+        var tempDir = CreateTempDir();
+        try
+        {
+            var file = Path.Combine(tempDir, "dictionary.parquet");
+            var categories = Enumerable.Range(0, 2500).Select(i => $"category-{i % 8}").ToArray();
+            var frame = NivaraFrame.Create(("Category", NivaraColumn.Create(categories)));
+            try
+            {
+                NivaraParquetWriter.WriteParquet(
+                    frame,
+                    file,
+                    ParquetWriteOptions.Default.With(rowGroupSize: 1000).WithDictionaryEncoding());
+            }
+            finally
+            {
+                frame.Dispose();
+            }
+
+            using var source = new ParquetLazySource(file);
+            var sync = source.Execute();
+            var async = await source.ExecuteAsync();
+            var chunk = source.ReadChunk(1, 1000);
+            var chunkAsync = await source.ReadChunkAsync(2, 1000);
+
+            Assert.That(sync["Category"].GetValue(1008), Is.EqualTo("category-0"));
+            Assert.That(async["Category"].GetValue(1008), Is.EqualTo("category-0"));
+            Assert.That(chunk["Category"].GetValue(8), Is.EqualTo("category-0"));
+            Assert.That(chunkAsync["Category"].GetValue(499), Is.EqualTo("category-3"));
+            Assert.That(ReferenceEquals(sync["Category"].GetValue(0), sync["Category"].GetValue(8)), Is.True);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, true);
+        }
+    }
+
+    [Test]
     public void ParquetLazySource_Dispose_ReleasesFileHandle()
     {
         var tempDir = CreateTempDir();

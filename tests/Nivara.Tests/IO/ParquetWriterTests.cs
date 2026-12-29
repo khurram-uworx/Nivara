@@ -360,6 +360,66 @@ public class ParquetWriterTests
     }
 
     [Test]
+    public async Task WriteParquet_WithDictionaryEncoding_EncodesLowCardinalityStringsOnly()
+    {
+        // Arrange
+        var categories = Enumerable.Range(0, 5000).Select(i => $"category-{i % 8}").ToArray();
+        var traces = Enumerable.Range(0, 5000).Select(i => $"trace-{i:D8}").ToArray();
+        var frame = NivaraFrame.Create(
+            ("Category", NivaraColumn.Create(categories)),
+            ("Trace", NivaraColumn.Create(traces)));
+        var plainFile = Path.GetTempFileName();
+        var dictionaryFile = Path.GetTempFileName();
+
+        try
+        {
+            // Act
+            NivaraParquetWriter.WriteParquet(frame, plainFile);
+            NivaraParquetWriter.WriteParquet(frame, dictionaryFile, ParquetWriteOptions.Default.WithDictionaryEncoding());
+
+            // Assert - dictionary-enabled file is smaller and marks only the low-cardinality column
+            Assert.That(new FileInfo(dictionaryFile).Length, Is.LessThan(new FileInfo(plainFile).Length));
+            await using (var plainStream = new FileStream(plainFile, FileMode.Open, FileAccess.Read))
+            await using (var plainReader = await Parquet.ParquetReader.CreateAsync(plainStream))
+            {
+                var plainMeta = plainReader.Metadata!.RowGroups![0].Columns![0].MetaData!;
+                Assert.That(plainMeta.Encodings, Does.Not.Contain(Parquet.Meta.Encoding.PLAIN_DICTIONARY));
+            }
+
+            await using (var dictStream = new FileStream(dictionaryFile, FileMode.Open, FileAccess.Read))
+            await using (var dictReader = await Parquet.ParquetReader.CreateAsync(dictStream))
+            {
+                var columns = dictReader.Metadata!.RowGroups![0].Columns!;
+                Assert.That(columns[0].MetaData!.Encodings, Does.Contain(Parquet.Meta.Encoding.PLAIN_DICTIONARY));
+                Assert.That(columns[1].MetaData!.Encodings, Does.Not.Contain(Parquet.Meta.Encoding.PLAIN_DICTIONARY));
+            }
+
+            using var roundTrip = NivaraParquetReader.ReadParquet(dictionaryFile);
+            Assert.That(roundTrip.RowCount, Is.EqualTo(5000));
+            Assert.That(roundTrip.GetColumn<string>("Category")[4321], Is.EqualTo(categories[4321]));
+            Assert.That(roundTrip.GetColumn<string>("Trace")[4321], Is.EqualTo(traces[4321]));
+        }
+        finally
+        {
+            // Cleanup
+            frame.Dispose();
+            if (File.Exists(plainFile))
+                File.Delete(plainFile);
+            if (File.Exists(dictionaryFile))
+                File.Delete(dictionaryFile);
+        }
+    }
+
+    [Test]
+    public void With_AfterDictionaryEncoding_PreservesDictionaryEncoding()
+    {
+        var options = ParquetWriteOptions.Default.WithDictionaryEncoding().With(rowGroupSize: 500);
+        Assert.That(options.DictionaryEncoding, Is.True);
+        Assert.That(options.RowGroupSize, Is.EqualTo(500));
+        Assert.That(options.WithDictionaryEncoding(false).DictionaryEncoding, Is.False);
+    }
+
+    [Test]
     public void WriteParquet_WithWriteMetadataDisabled_DoesNotRestoreExtendedTypes()
     {
         // Arrange

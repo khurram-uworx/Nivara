@@ -1,3 +1,4 @@
+using Nivara.IO;
 using Nivara.Samples.Incident;
 using Parquet;
 using Parquet.Schema;
@@ -238,13 +239,13 @@ public static class TextbookBenchmark
             using var rowGroup = reader.OpenRowGroupReader(group);
             if (!Overlaps(rowGroup, timestampField, start, end))
                 continue;
-            kept.Add(await ReadGroup(rowGroup, timestampField, requested, start, end));
+            kept.Add(await ReadGroup(stream, rowGroup, timestampField, requested, start, end));
         }
 
         return WindowTable.Concat(kept, columns);
     }
 
-    static async Task<GroupSlice> ReadGroup(ParquetRowGroupReader rowGroup, DataField timestampField, DataField[] columns, long start, long end)
+    static async Task<GroupSlice> ReadGroup(FileStream file, ParquetRowGroupReader rowGroup, DataField timestampField, DataField[] columns, long start, long end)
     {
         int length = checked((int)rowGroup.RowCount);
         long[] timestamp = await ReadLongs(rowGroup, timestampField, length);
@@ -256,14 +257,20 @@ public static class TextbookBenchmark
                 keep++;
         }
 
-        var slice = new GroupSlice(keep, columns);
         if (keep == 0)
-            return slice;
+            return new GroupSlice(0, columns);
 
         var raw = new Dictionary<string, Array>(columns.Length, StringComparer.Ordinal);
+        var rawCodes = new Dictionary<string, DictionaryColumnReader.Decoded>(StringComparer.Ordinal);
         foreach (var field in columns)
-            raw[field.Name] = await ReadColumn(rowGroup, field, length);
+        {
+            if (IsString(field) && DictionaryColumnReader.TryRead(file.SafeFileHandle, file.Length, rowGroup, field, length, out var decoded))
+                rawCodes[field.Name] = decoded;
+            else
+                raw[field.Name] = await ReadColumn(rowGroup, field, length);
+        }
 
+        var slice = new GroupSlice(keep, columns, rawCodes);
         int written = 0;
         for (int i = 0; i < length; i++)
         {
@@ -272,7 +279,13 @@ public static class TextbookBenchmark
                 continue;
             slice.Timestamp[written] = ticks;
             foreach (var field in columns)
-                slice.Copy(field, raw[field.Name], i, written);
+            {
+                if (slice.Codes.TryGetValue(field.Name, out var coded))
+                    coded[written] = rawCodes[field.Name].Codes[i];
+                else
+                    slice.Copy(field, raw[field.Name], i, written);
+            }
+
             written++;
         }
 
@@ -386,12 +399,17 @@ public static class TextbookBenchmark
 
     sealed class GroupSlice
     {
-        public GroupSlice(int count, DataField[] columns)
+        public GroupSlice(int count, DataField[] columns, Dictionary<string, DictionaryColumnReader.Decoded>? dictionaryColumns = null)
         {
             Timestamp = new long[count];
             foreach (var field in columns)
             {
-                if (IsString(field))
+                if (dictionaryColumns?.ContainsKey(field.Name) == true)
+                {
+                    Codes[field.Name] = new int[count];
+                    DictionaryNames[field.Name] = dictionaryColumns[field.Name].Names;
+                }
+                else if (IsString(field))
                     Strings[field.Name] = new string[count];
                 else if ((Nullable.GetUnderlyingType(field.ClrType) ?? field.ClrType) == typeof(double))
                     Doubles[field.Name] = new double[count];
@@ -404,6 +422,8 @@ public static class TextbookBenchmark
         public Dictionary<string, int[]> Ints { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, double[]> Doubles { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, string[]> Strings { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, int[]> Codes { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, string[]> DictionaryNames { get; } = new(StringComparer.Ordinal);
 
         public void Copy(DataField field, Array source, int from, int to)
         {
@@ -470,17 +490,39 @@ public static class TextbookBenchmark
 
             foreach (string column in columns)
             {
-                if (slices[0].Strings.ContainsKey(column))
+                if (slices[0].Strings.ContainsKey(column) || slices[0].Codes.ContainsKey(column))
                 {
                     var table = new CodeTable();
                     var coded = new int[total];
                     dest = 0;
                     foreach (var slice in slices)
                     {
-                        var texts = slice.Strings[column];
-                        for (int i = 0; i < texts.Length; i++)
-                            coded[dest + i] = table.Code(texts[i]);
-                        dest += texts.Length;
+                        if (slice.Codes.TryGetValue(column, out var localCodes))
+                        {
+                            var localNames = slice.DictionaryNames[column];
+                            var remap = new int[localNames.Length];
+                            Array.Fill(remap, -1);
+                            for (int i = 0; i < localCodes.Length; i++)
+                            {
+                                int local = localCodes[i];
+                                int code = remap[local];
+                                if (code < 0)
+                                {
+                                    code = table.Code(localNames[local]);
+                                    remap[local] = code;
+                                }
+
+                                coded[dest + i] = code;
+                            }
+                        }
+                        else
+                        {
+                            var texts = slice.Strings[column];
+                            for (int i = 0; i < texts.Length; i++)
+                                coded[dest + i] = table.Code(texts[i]);
+                        }
+
+                        dest += slice.Timestamp.Length;
                     }
 
                     codes[column] = coded;
