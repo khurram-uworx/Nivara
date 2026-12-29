@@ -40,6 +40,18 @@ static class PrimitiveKeySort
         return false;
     }
 
+    internal static int[] Sort(ReadOnlySpan<int> keys, bool descending)
+        => Sort(keys, descending, static (left, right) => left == right);
+
+    internal static int[] Sort(ReadOnlySpan<long> keys, bool descending)
+        => Sort(keys, descending, static (left, right) => left == right);
+
+    internal static int[] Sort(ReadOnlySpan<double> keys, bool descending)
+        => Sort(keys, descending, static (left, right) => left == right || (double.IsNaN(left) && double.IsNaN(right)));
+
+    internal static int[] Sort(ReadOnlySpan<float> keys, bool descending)
+        => Sort(keys, descending, static (left, right) => left == right || (float.IsNaN(left) && float.IsNaN(right)));
+
     static int[] Sort<T>(ReadOnlySpan<T> keys, bool descending, Func<T, T, bool> same)
     {
         int n = keys.Length;

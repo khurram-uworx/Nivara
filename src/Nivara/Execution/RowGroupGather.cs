@@ -176,6 +176,10 @@ static class RowGroupGather
         SortOperation sort,
         CancellationToken ct)
     {
+        if (sort.SortKeys.Count == 1
+            && TryPrimitiveOrder(groups, refs, sort.SortKeys[0], out var primitiveOrder))
+            return GatherInOrder(groups, refs, primitiveOrder);
+
         var identity = new int[refs.Length];
         for (int i = 0; i < identity.Length; i++)
             identity[i] = i;
@@ -192,6 +196,174 @@ static class RowGroupGather
         foreach (var name in names)
             result[name] = GatherColumn(groups, name, refs, order);
         return result;
+    }
+
+    static bool TryPrimitiveOrder(
+        List<IReadOnlyDictionary<string, IColumn>> groups,
+        (int Group, int Local)[] refs,
+        SortKey key,
+        out int[] order)
+    {
+        order = null!;
+        if (groups.Count == 0 || refs.Length == 0 || !groups[0].TryGetValue(key.ColumnName, out var sample))
+            return false;
+
+        bool descending = key.Direction == SortDirection.Descending;
+        if (sample is NivaraColumn<long> && TryMaterialize<long>(groups, refs, key.ColumnName, out var longs))
+        {
+            order = PrimitiveKeySort.Sort(longs, descending);
+            return true;
+        }
+
+        if (sample is NivaraColumn<int> && TryMaterialize<int>(groups, refs, key.ColumnName, out var ints))
+        {
+            order = PrimitiveKeySort.Sort(ints, descending);
+            return true;
+        }
+
+        if (sample is NivaraColumn<double> && TryMaterialize<double>(groups, refs, key.ColumnName, out var doubles))
+        {
+            order = PrimitiveKeySort.Sort(doubles, descending);
+            return true;
+        }
+
+        if (sample is NivaraColumn<float> && TryMaterialize<float>(groups, refs, key.ColumnName, out var floats))
+        {
+            order = PrimitiveKeySort.Sort(floats, descending);
+            return true;
+        }
+
+        return false;
+    }
+
+    static bool TryMaterialize<T>(
+        List<IReadOnlyDictionary<string, IColumn>> groups,
+        (int Group, int Local)[] refs,
+        string name,
+        out T[] keys)
+    {
+        keys = new T[refs.Length];
+        int groupCount = groups.Count;
+        var counts = new int[groupCount];
+        for (int i = 0; i < refs.Length; i++)
+            counts[refs[i].Group]++;
+
+        var offsets = new int[groupCount];
+        int sum = 0;
+        for (int g = 0; g < groupCount; g++)
+        {
+            offsets[g] = sum;
+            sum += counts[g];
+        }
+
+        var locals = new int[refs.Length];
+        var origins = new int[refs.Length];
+        var cursor = new int[groupCount];
+        for (int i = 0; i < refs.Length; i++)
+        {
+            int group = refs[i].Group;
+            int slot = offsets[group] + cursor[group]++;
+            locals[slot] = refs[i].Local;
+            origins[slot] = i;
+        }
+
+        for (int g = 0; g < groupCount; g++)
+        {
+            if (counts[g] == 0)
+                continue;
+            if (groups[g][name] is not NivaraColumn<T> column || !column.TryGetSpan(out var span))
+                return false;
+            int offset = offsets[g];
+            int count = counts[g];
+            for (int j = 0; j < count; j++)
+                keys[origins[offset + j]] = span[locals[offset + j]];
+        }
+
+        return true;
+    }
+
+    static IReadOnlyDictionary<string, IColumn> GatherInOrder(
+        List<IReadOnlyDictionary<string, IColumn>> groups,
+        (int Group, int Local)[] refs,
+        int[] order)
+    {
+        var names = groups[0].Keys.ToArray();
+        var result = new Dictionary<string, IColumn>(names.Length, StringComparer.OrdinalIgnoreCase);
+        foreach (var name in names)
+            result[name] = GatherOrdered(groups, name, refs, order);
+        return result;
+    }
+
+    static IColumn GatherOrdered(
+        List<IReadOnlyDictionary<string, IColumn>> groups,
+        string name,
+        (int Group, int Local)[] refs,
+        int[] order)
+    {
+        var sample = groups[0][name];
+        if (sample is NivaraColumn<long> && OrderedGather<long>.TryGather(groups, name, refs, order) is { } longs)
+            return longs;
+        if (sample is NivaraColumn<int> && OrderedGather<int>.TryGather(groups, name, refs, order) is { } ints)
+            return ints;
+        if (sample is NivaraColumn<double> && OrderedGather<double>.TryGather(groups, name, refs, order) is { } doubles)
+            return doubles;
+        if (sample is NivaraColumn<float> && OrderedGather<float>.TryGather(groups, name, refs, order) is { } floats)
+            return floats;
+        if (sample is NivaraColumn<string> && OrderedGather<string>.TryGather(groups, name, refs, order) is { } texts)
+            return texts;
+        if (sample is NivaraColumn<bool> && OrderedGather<bool>.TryGather(groups, name, refs, order) is { } flags)
+            return flags;
+        return GatherColumn(groups, name, refs, order);
+    }
+
+    static class OrderedGather<T>
+    {
+        public static NivaraColumn<T>? TryGather(
+            List<IReadOnlyDictionary<string, IColumn>> groups,
+            string name,
+            (int Group, int Local)[] refs,
+            int[] order)
+        {
+            int n = order.Length;
+            int groupCount = groups.Count;
+            var counts = new int[groupCount];
+            for (int dest = 0; dest < n; dest++)
+                counts[refs[order[dest]].Group]++;
+
+            var offsets = new int[groupCount];
+            int sum = 0;
+            for (int g = 0; g < groupCount; g++)
+            {
+                offsets[g] = sum;
+                sum += counts[g];
+            }
+
+            var locals = new int[n];
+            var dests = new int[n];
+            var cursor = new int[groupCount];
+            for (int dest = 0; dest < n; dest++)
+            {
+                var source = refs[order[dest]];
+                int slot = offsets[source.Group] + cursor[source.Group]++;
+                locals[slot] = source.Local;
+                dests[slot] = dest;
+            }
+
+            var values = new T[n];
+            for (int g = 0; g < groupCount; g++)
+            {
+                if (counts[g] == 0)
+                    continue;
+                if (groups[g][name] is not NivaraColumn<T> column || !column.TryGetSpan(out var span))
+                    return null;
+                int offset = offsets[g];
+                int count = counts[g];
+                for (int j = 0; j < count; j++)
+                    values[dests[offset + j]] = span[locals[offset + j]];
+            }
+
+            return NivaraColumn<T>.CreateFromOwnedArray(values);
+        }
     }
 
     static IColumn GatherColumn(
