@@ -176,10 +176,8 @@ internal static class RankKernel
                 return true;
             }
 
-            var partitions = GroupByOperation.CreateGroupsInternal(columns, partitionBy).GetAllGroups();
-            foreach (var partition in partitions)
+            foreach (var rows in PartitionRows(columns, partitionBy, keys.Length))
             {
-                var rows = partition.Indices.ToArray();
                 var extracted = new T[rows.Length];
                 for (int i = 0; i < rows.Length; i++)
                     extracted[i] = keys[rows[i]];
@@ -187,6 +185,53 @@ internal static class RankKernel
             }
 
             return true;
+        }
+
+        static int[][] PartitionRows(IReadOnlyDictionary<string, IColumn> columns, string[] partitionBy, int rowCount)
+        {
+            if (partitionBy.Length == 1
+                && columns.TryGetValue(partitionBy[0], out var column)
+                && column is NivaraColumn<string> texts
+                && texts.TryGetSpan(out var span)
+                && span.Length == rowCount)
+                return PartitionStrings(span);
+
+            return GroupByOperation.CreateGroupsInternal(columns, partitionBy)
+                .GetAllGroups()
+                .Select(group => group.Indices.ToArray())
+                .ToArray();
+        }
+
+        static int[][] PartitionStrings(ReadOnlySpan<string> values)
+        {
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < values.Length; i++)
+            {
+                string key = values[i];
+                counts[key] = counts.TryGetValue(key, out int count) ? count + 1 : 1;
+            }
+
+            var buffers = new Dictionary<string, int[]>(counts.Count, StringComparer.Ordinal);
+            var cursors = new Dictionary<string, int>(counts.Count, StringComparer.Ordinal);
+            foreach (var (key, count) in counts)
+            {
+                buffers[key] = new int[count];
+                cursors[key] = 0;
+            }
+
+            for (int i = 0; i < values.Length; i++)
+            {
+                string key = values[i];
+                int cursor = cursors[key];
+                buffers[key][cursor] = i;
+                cursors[key] = cursor + 1;
+            }
+
+            var rows = new int[buffers.Count][];
+            int group = 0;
+            foreach (var buffer in buffers.Values)
+                rows[group++] = buffer;
+            return rows;
         }
 
         static void WritePartition<T>(
