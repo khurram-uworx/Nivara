@@ -237,11 +237,6 @@ for (int pos = 0; pos < blockSize; pos++) {
 | No save/load | `ModelSerializer.Save/Load` | No change (already existed) |
 | No dropout | `Dropout<T>` composed in model | No change (already existed) |
 
-## Requirements
-
-- .NET 10.0 SDK
-- Nivara core library (`src/Nivara/Nivara.csproj`)
-
 ## Performance
 
 Measured on the names.txt dataset (32K names, ~292K tokens) with identical architecture: 1 layer, 16D embedding, 4 heads, block size 8, no dropout, no weight tying, lr=1e-3, seed=42.

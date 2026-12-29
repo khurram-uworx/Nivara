@@ -261,7 +261,6 @@ Templates with positive/negative patterns, fill nouns and activities from pools,
 
 ## Requirements
 
-- .NET 11 SDK
 - Nivara core library (`src/Nivara/Nivara.csproj`)
 - For `--silk`: an OpenCL-capable GPU (Intel/AMD iGPU preferred) with an in-box OpenCL driver (see `docs/SILK.md`)
 - Nivara.Extensions (`src/Nivara.Extensions/Nivara.Extensions.csproj`, for ONNX export)

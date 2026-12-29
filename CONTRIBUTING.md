@@ -233,7 +233,7 @@ dotnet run --project benchmarks --configuration Release
 ## 🔧 Build Configuration
 
 The project uses:
-- **.NET 10.0** as the target framework
+- **.NET 11.0** as the target framework
 - **C# latest** language version
 - **Nullable reference types** enabled
 - **Unsafe code blocks** allowed for performance-critical paths

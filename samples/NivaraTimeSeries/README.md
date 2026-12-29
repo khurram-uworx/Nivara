@@ -180,9 +180,3 @@ samples/NivaraTimeSeries/
 | **BatchNormKernel xHat allocation** | `xHat` was only allocated when `affine=true`, but the SIMD path (`planeSize >= 4`) always writes to `xHat`. Latent crash exposed by 3D input enabling the SIMD path. | Always allocate `xHat` regardless of `affine`. File: `src/Nivara/AutoDiff/Nn/BatchNormKernel.cs`. |
 | **BatchNormKernel scalar path xHat not written** | The scalar fallback path (`planeSize < 4` or `T != float`) guarded the xHat write with `if (affine)`, so xHat stayed all-zeros when `affine=false`. `BackwardInput` reads xHat unconditionally, producing silently wrong gradients. | Remove the guard so xHat is always populated with normalized values. File: `src/Nivara/AutoDiff/Nn/BatchNormKernel.cs`. |
 | **MSELoss returns sum, not mean** | `MSELoss<T>.Forward` always returned the sum of squared errors, which scales with input shape. No way to get mean MSE like PyTorch's default. | All losses inherit `Loss<T>` and default to `Reduction.Mean` (PyTorch parity); `Forward(predictions, targets, Reduction)` overrides per call. File: `src/Nivara/AutoDiff/Nn/Functional/Loss.cs`. |
-
-## Requirements
-
-- .NET 10.0 SDK
-- Nivara core library (`src/Nivara/Nivara.csproj`)
-- No external dependencies

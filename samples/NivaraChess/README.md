@@ -144,10 +144,7 @@ Input[sparse 128] → SparseEmbedding(featureCount, featureDim) → ReLU → Lin
 
 ## Requirements
 
-- .NET 10.0 SDK
-- Nivara core library (`src/Nivara/Nivara.csproj`)
 - Stockfish executable (only for phase 3 training)
-- `Microsoft.Extensions.AI.Abstractions` 10.8.1
 
 ## Library gaps this example exposed and resolved
 

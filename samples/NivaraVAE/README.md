@@ -243,12 +243,6 @@ samples/NivaraVAE/
 └── NivaraVAE.csproj     # Project file referencing Nivara core
 ```
 
-## Requirements
-
-- .NET 10.0 SDK
-- Nivara core library (`src/Nivara/Nivara.csproj`)
-- No external dependencies
-
 ## Library gaps this example exposed and resolved
 
 NivaraVAE drove several core library fixes and improvements. The original spec identified these gaps; all were resolved during implementation.

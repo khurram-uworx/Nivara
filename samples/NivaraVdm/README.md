@@ -276,7 +276,4 @@ python vdm_compare.py benchmark --warmup 3 --iters 10
 
 ## Requirements
 
-- .NET 11.0 SDK
-- Nivara core + Nivara.Extensions + Nivara.Samples
 - No model weights required for `--embedder hash`; `minilm`/`embeddinggemma2` require local model weights
-

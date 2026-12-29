@@ -93,7 +93,6 @@ The data is loaded via `Nivara.IO.NivaraParquetReader` from `Nivara.Extensions` 
 
 ### Prerequisites
 
-- .NET 10.0 SDK
 - HuggingFace CLI (`hf`): `pip install huggingface-hub`
 - Python 3.10+ (for data downloads and reference script)
 
