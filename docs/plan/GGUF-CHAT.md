@@ -1,0 +1,149 @@
+# GGUF Local Chat (Llama.cpp-like Showcase) — Plan
+
+## Purpose
+
+Deliver a **llama.cpp-like local chat experience** in NivaraChat as a sample/showcase: point at a local model and chat (interactive REPL or single-shot), with an intentionally limited but explicit supported feature set.
+
+This is not "support every GGUF". The rule is compiler-like: if a model uses only capabilities Nivara implements, load and run it; if it uses an unsupported capability, fail loudly with the exact reason.
+
+## Current state (2026-04-20)
+
+- NivaraChat has local chat loops for `--smollm chat` and `--qwen chat` (streaming REPL / single-shot), but base-model loading is HF safetensors directory only (`model.safetensors` + `config.json` + tokenizer files) via `SafeTensorsLoader` + `LlamaConfig` + `Gpt2BpeTokenizer` + `LlamaLoader`.
+- NivaraChat accepts GGUF only as LoRA adapter input (`--adapter` / `--merge-adapter`), not as a base model.
+- `src/Nivara.Extensions/AI` already contains GGUF building blocks: `GgufReader`, `GgufTensorDecoder`, and `GgufQwenModelReader` (maps GGUF qwen2/llama tensor names to HF-style names, builds a Llama-compatible config). NivaraInference already uses the GGUF path for Qwen.
+- `GgufTensorDecoder` currently supports tensor types: `F32`, `F16`, `BF16`, `Q8_0`, `Q5_0`, `Q4_0`, `Q4_K`, `Q6_K`.
+- Current runtime is `LlamaForCausalLM` (Llama-family baseline: token embedding, RMSNorm, RoPE, GQA attention, SwiGLU MLP, LM head). Current chat tokenizers are BPE-based (`Gpt2BpeTokenizer`).
+
+## External negative witness (capability gate)
+
+A random small GGUF was inspected as a witness: `Superintelligence-1-Q4_K_M.gguf` (`general.architecture=superintelligence`, 73M, GGUF v3, mixed Q4_K/Q6_K/Q8_0/Q5_0/F32 tensors, embedded llama/SentencePiece-style tokenizer metadata).
+
+Nivara cannot run it today. The useful result is *why*:
+
+- Tensor data decoding: all quant types in that file are already supported by `GgufTensorDecoder`.
+- Model/runtime features: unsupported (q/k norm, attention gate, extra post norms, alternating sliding-window/global pattern, logit softcapping, architecture-specific tensor names/semantics not mapped to `LlamaForCausalLM`).
+- Tokenizer: embedded llama/SentencePiece-style metadata is readable, but Nivara has no GGUF-metadata tokenizer builder for that path (current chat path expects HF BPE vocab/merges files).
+
+This confirms the design: the blocker is missing capabilities, not "GGUF" as a container. The gate must report the exact unsupported capability.
+
+## Design direction
+
+### User-facing shape (Phase 1 target)
+
+```text
+nivarachat --chat --model <path> [options]
+
+--model <path>            .gguf file OR HF model directory (auto-detected)
+--tokenizer <dir>         HF tokenizer/config dir (required for GGUF in Phase 1)
+--template auto|qwen|llama  chat template family (default: auto)
+--text "..."              single-shot; omit for interactive REPL
+--max-new-tokens N
+--temperature F
+--top-p F
+--seed N
+--kv-cache / --no-kv-cache
+```
+
+Notes:
+- `--chat` is the generic local-chat showcase mode. It does not overload `--interactive` (agents pipeline mode).
+- Existing `--smollm` / `--qwen` specialized modes remain; they can later become aliases/wrappers over the same pipeline.
+- Phase 1 is CPU-only for `--chat`; unsupported knobs/options fail loudly.
+
+### Compiler-like capability gate
+
+Build one generic load pipeline:
+
+1. **Detect source**: `.gguf` file or HF model directory; otherwise fail loudly.
+2. **Probe model**: read GGUF metadata/tensors (or HF config/safetensors metadata) and normalize into an internal model spec (arch, dims, heads, RoPE/norm/config, tensor names/types/shapes, tokenizer hints, feature flags).
+3. **Check capabilities**: compare required features against Nivara's supported feature set. If fully supported, continue. If any required feature is unsupported, fail loudly with a specific diagnostic (unsupported arch feature, tensor type, tensor name/semantic, config field, tokenizer kind, missing tokenizer dir, etc.).
+4. **Resolve tokenizer**: HF BPE files from HF dir; for GGUF Phase 1 require `--tokenizer <hf-dir>`.
+5. **Resolve template/runtime**: map to existing `LlamaForCausalLM` + qwen/llama chat template.
+6. **Run**: single-shot or streaming REPL.
+
+The design center is the capability check, not a hardcoded arch-name allowlist. Phase 1 may start with a narrow supported feature set, but new capabilities are added by expanding the feature set.
+
+## Phase 1 supported envelope (initial)
+
+- Source: local GGUF file or local HF safetensors model directory.
+- Architecture family/features: models that map to the current Llama-family runtime baseline (`LlamaForCausalLM`) with RMSNorm, RoPE, GQA, SwiGLU MLP, and no q/k norm, no attention gate, no logit softcapping, no alternating sliding-window pattern, no MoE/vision/unsupported block semantics.
+- GGUF tensor types: decoder-supported types (`F32`, `F16`, `BF16`, `Q8_0`, `Q5_0`, `Q4_0`, `Q4_K`, `Q6_K`); unsupported types fail loudly.
+- Tokenizer: HF tokenizer/config directory. GGUF requires `--tokenizer <dir>` in Phase 1 (no GGUF tokenizer extraction).
+- Chat template: `auto`/`qwen`/`llama` resolved to existing qwen or llama/smollm template.
+- Execution: CPU only; interactive REPL and `--text` single-shot.
+- Failure mode: loud, actionable errors; no silent fallback.
+
+## Phase 2 (after Phase 1 pause)
+
+- GGUF-embedded tokenizer extraction/builders (SentencePiece/llama vocab+scores, BPE-from-GGUF metadata) for single-file UX where possible.
+- Broader tensor-name aliasing and config mapping.
+- Add runtime capabilities behind explicit feature gates: q/k norm, logit softcapping, sliding-window/alternating attention patterns, attention-gate variants, additional norms/block semantics as needed.
+- Expand supported GGUF quant/tensor types as decoder/runtime support lands.
+- Evaluate Silk/quantized GGUF chat path for the generic mode.
+
+## Phase 3
+
+- Broader architecture families beyond the current Llama-family runtime where feasible.
+- Alias `--smollm`/`--qwen` chat flows through the same generic loader where it reduces duplication.
+- Better llama.cpp-like ergonomics (model metadata display, context size/rope overrides, more sampling controls) only when backed by real support.
+
+## Decisions
+
+- Command: `--chat` is the generic local-chat mode.
+- `--interactive` remains the existing agents pipeline mode.
+- Phase 1 tokenizer rule: GGUF requires `--tokenizer <hf-dir>`; missing tokenizer data fails loudly.
+- Phase 1 execution: CPU only; unsupported mode knobs fail loudly.
+- Capability gate is feature-based; "supported qwen2/llama-family baseline" is the initial feature set, not the permanent product boundary.
+- No silent fallback.
+
+## Tracker
+
+Phase 1 issues (pickup order):
+
+| Order | Issue | Status | Notes |
+|---:|---:|---|---|
+| 1 | [#2123](https://github.com/khurram-uworx/Nivara/issues/2123) GGUF chat Phase 1: capability-gated GGUF/HF model source probe | todo | Generic source probe + normalized model spec + feature gate; loud failures. |
+| 2 | [#2124](https://github.com/khurram-uworx/Nivara/issues/2124) GGUF chat Phase 1: tokenizer + loader + runnable CPU chat bundle | todo | Depends on issue 2123. HF tokenizer dir required for GGUF in Phase 1. |
+| 3 | [#2125](https://github.com/khurram-uworx/Nivara/issues/2125) GGUF chat Phase 1: --chat mode in NivaraChat, tests, and docs | todo | Depends on issues 2123 and 2124. CPU-only REPL/single-shot + CLI validation + docs. |
+
+Pause after Phase 1: evaluate real GGUF witnesses, then open Phase 2 issues.
+
+## Suggested Phase 1 task breakdown
+
+### Task 1: Capability-gated model source probe
+
+**Goal:** detect and normalize a local model source, then accept/reject by supported feature set.
+
+**Acceptance criteria:**
+- GGUF and HF dir sources are detected.
+- GGUF metadata/tensor infos are normalized into a model spec.
+- Supported Llama-family baseline passes.
+- Unsupported features fail loudly with exact diagnostics.
+
+### Task 2: Tokenizer, loader, and CPU bundle
+
+**Goal:** turn an approved spec into a runnable CPU chat bundle.
+
+**Acceptance criteria:**
+- Supported GGUF + HF tokenizer dir loads into `LlamaForCausalLM`.
+- Supported HF dir loads as before.
+- Template resolves to qwen or llama chat template.
+- Missing tokenizer/unsupported template fails loudly.
+
+### Task 3: `--chat` CLI mode, tests, and docs
+
+**Goal:** expose the feature as a llama.cpp-like sample mode.
+
+**Acceptance criteria:**
+- `--chat` supports interactive REPL and `--text` single-shot.
+- CLI validation covers required/missing/invalid/unsupported options.
+- README/support matrix document the supported subset and limits.
+- Targeted tests pass.
+
+## Manual witness commands (local)
+
+Positive/smoke candidates (local, not committed):
+- Existing HF dirs used by `--smollm` / `--qwen`.
+- A plain qwen2 or llama GGUF that matches the Phase 1 feature set, with a matching HF tokenizer dir.
+
+Negative witness:
+- `Superintelligence-1-Q4_K_M.gguf` (external local file) should fail loudly with unsupported-feature diagnostics (not a generic load crash).
