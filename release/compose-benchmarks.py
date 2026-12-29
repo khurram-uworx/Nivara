@@ -161,10 +161,6 @@ def copy_leg_artifacts(leg: str, src: Path, dst: Path, names: list[str] | None =
     return copied
 
 
-def available_artifacts(folder: Path, leg: str) -> list[str]:
-    return [name for name in OWNED_ARTIFACTS[leg] if is_nonempty_file(folder / name)]
-
-
 def waived_copy_map(
     leg: str, from_dir: Path, baseline_dir: Path, must_be_fresh: bool
 ) -> dict[str, str]:
@@ -393,7 +389,10 @@ def main() -> int:
         missing = f" missing={','.join(e['missing'])}" if e.get("missing") else ""
         print(f"  {leg:20s} {e['status']:15s} source={src}{reason}{copied}{missing}")
     print()
-    print(f"Totals: fresh={fresh_count} carried={carried_count} missing={missing_count} waived_missing={waived_count}")
+    print(
+        f"Totals: fresh={fresh_count} carried={carried_count} missing={missing_count} "
+        f"waived_missing={waived_count} waived_copied_files={manifest['totals']['waived_copied_files']}"
+    )
 
     if errors:
         print()
