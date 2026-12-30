@@ -664,7 +664,7 @@ llama.cpp-like local chat showcase for a supported Llama-family model. Point at 
 .gguf file or HF model directory
     -> GgufModelProbe (capability-gated spec)
     -> LocalSilkChatLoader (Silk-only Phase 1)
-    -> LocalSilkChatBundle / SilkLocalChatClient : IChatClient
+    -> LocalSilkChatBundle / Nivara.AI.LocalSilkChatClient (IChatClient, AsChatClient)
     -> --chat REPL or --text single-shot
 ```
 
