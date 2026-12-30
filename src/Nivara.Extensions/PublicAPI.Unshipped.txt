@@ -89,6 +89,14 @@ Nivara.AI.LocalSilkChatBundle.StopTokenIds.get -> System.Collections.Generic.IRe
 Nivara.AI.LocalSilkChatBundle.TemplateKind.get -> Nivara.AI.LocalChatTemplateKind
 Nivara.AI.LocalSilkChatBundle.Tokenizer.get -> Nivara.AI.Gpt2BpeTokenizer!
 Nivara.AI.LocalSilkChatBundle.VocabSize.get -> int
+Nivara.AI.LocalSilkChatBundleExtensions
+Nivara.AI.LocalSilkChatClient
+Nivara.AI.LocalSilkChatClient.Dispose() -> void
+Nivara.AI.LocalSilkChatClient.GetResponseAsync(System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.Extensions.AI.ChatResponse!>!
+Nivara.AI.LocalSilkChatClient.GetService(System.Type! serviceType, object? serviceKey = null) -> object?
+Nivara.AI.LocalSilkChatClient.GetStreamingResponseAsync(System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Microsoft.Extensions.AI.ChatResponseUpdate!>!
+Nivara.AI.LocalSilkChatClient.LocalSilkChatClient(Nivara.AI.LocalSilkChatBundle! bundle, int maxNewTokens = 128, float? temperature = null, float? topP = null, long? seed = null, bool useKvCache = true) -> void
+Nivara.AI.LocalSilkChatClient.Metadata.get -> Microsoft.Extensions.AI.ChatClientMetadata!
 Nivara.AI.LocalSilkChatLoadOptions
 Nivara.AI.LocalSilkChatLoadOptions.<Clone>$() -> Nivara.AI.LocalSilkChatLoadOptions!
 Nivara.AI.LocalSilkChatLoadOptions.Equals(Nivara.AI.LocalSilkChatLoadOptions? other) -> bool
@@ -418,6 +426,7 @@ static Nivara.AI.LocalLlamaModelSpec.operator !=(Nivara.AI.LocalLlamaModelSpec? 
 static Nivara.AI.LocalLlamaModelSpec.operator ==(Nivara.AI.LocalLlamaModelSpec? left, Nivara.AI.LocalLlamaModelSpec? right) -> bool
 static Nivara.AI.LocalSilkChatLoadOptions.operator !=(Nivara.AI.LocalSilkChatLoadOptions? left, Nivara.AI.LocalSilkChatLoadOptions? right) -> bool
 static Nivara.AI.LocalSilkChatLoadOptions.operator ==(Nivara.AI.LocalSilkChatLoadOptions? left, Nivara.AI.LocalSilkChatLoadOptions? right) -> bool
+static Nivara.AI.LocalSilkChatBundleExtensions.AsChatClient(this Nivara.AI.LocalSilkChatBundle! bundle, int maxNewTokens = 128, float? temperature = null, float? topP = null, long? seed = null, bool useKvCache = true) -> Microsoft.Extensions.AI.IChatClient!
 static Nivara.AI.LocalSilkChatLoader.Load(Nivara.AI.LocalSilkChatLoadOptions! options) -> Nivara.AI.LocalSilkChatBundle!
 static Nivara.AI.NearestOutcomeTextBatchItem.operator !=(Nivara.AI.NearestOutcomeTextBatchItem? left, Nivara.AI.NearestOutcomeTextBatchItem? right) -> bool
 static Nivara.AI.NearestOutcomeTextBatchItem.operator ==(Nivara.AI.NearestOutcomeTextBatchItem? left, Nivara.AI.NearestOutcomeTextBatchItem? right) -> bool
