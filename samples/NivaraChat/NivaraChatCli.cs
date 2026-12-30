@@ -96,6 +96,7 @@ internal static class NivaraChatCli
             ["--tinyshakespeare"] = M("--tinyshakespeare", false, true, []),
             ["--smollm"] = M("--smollm", false, true, []),
             ["--qwen"] = M("--qwen", false, true, []),
+            ["--chat"] = M("--chat", false, true, []),
         };
     }
 

@@ -28,6 +28,23 @@ if (args.Length > 0)
 
     NivaraChat.NivaraChatCli.ValidateOrExit(args);
 
+    // Delegated sub-CLIs own their argument parsing/validation.
+    switch (mode)
+    {
+        case "--tinyshakespeare":
+            TransformerMode.Run(args.Skip(1).ToArray());
+            return;
+        case "--smollm":
+            await SmollmMode.Run(args.Skip(1).ToArray());
+            return;
+        case "--qwen":
+            await QwenMode.Run(args.Skip(1).ToArray());
+            return;
+        case "--chat":
+            await ChatMode.Run(args.Skip(1).ToArray());
+            return;
+    }
+
     var ollamaUrl = DefaultOllamaUrl;
     var modelName = DefaultModel;
     string? workflowText = null;
@@ -225,15 +242,6 @@ if (args.Length > 0)
         case "--online-learning":
             await OnlineLearningMode.Run(ctx);
             break;
-        case "--tinyshakespeare":
-            TransformerMode.Run(args.Skip(1).ToArray());
-            break;
-        case "--smollm":
-            await SmollmMode.Run(args.Skip(1).ToArray());
-            break;
-        case "--qwen":
-            await QwenMode.Run(args.Skip(1).ToArray());
-            break;
         default:
             PrintUsage();
             break;
@@ -344,6 +352,7 @@ void PrintUsage()
     Console.WriteLine("  --tinyshakespeare    TinyShakespeare: train/serve a batched transformer as IChatClient (see --tinyshakespeare --help)");
     Console.WriteLine("  --smollm             SmolLM: serve the pretrained SmolLM-135M-Instruct causal LM as IChatClient (see --smollm --help)");
     Console.WriteLine("  --qwen               Qwen: native function calling with Qwen2.5-0.5B-Instruct (see --qwen --help; --adapter for LoRA demo; worklog sub-mode)");
+    Console.WriteLine("  --chat               Local GGUF/HF chat (Phase 1, Silk-only): load a supported model and chat (see --chat --help)");
     Console.WriteLine("\nOptions:");
     Console.WriteLine("  --ollama <url>       Ollama endpoint (default: http://localhost:11434)");
     Console.WriteLine("  --model <name>       Model name (default: llama3.2)");

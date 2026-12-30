@@ -13,7 +13,7 @@ NivaraChat is a **sample/showcase**. It demonstrates Nivara-trained domain model
 - **Knobs are explicit.** The CLI exposes mode and runtime knobs (`--silk`, `--embedder`, `--ollama`, RAG/eval options, sub-mode options). Supported defaults are documented; explicit selections are validated.
 - **Fail loudly on wrong knobs.** Unknown modes/flags, flags that do not apply to the selected mode, missing required flags, invalid values, and unsupported combinations fail with a clear error and exit code 1 before model/data work starts.
 - **No silent fallback.** When `--silk` is selected, the Silk/OpenCL path is required for the components that support it in that mode. If Silk/OpenCL is unavailable or cannot be initialized, NivaraChat fails with an actionable error (no CPU fallback). CPU is used only when `--silk` is not selected.
-- **Sub-CLIs keep the same rule.** `--smollm`, `--qwen`, and `--tinyshakespeare` own their sub-options; unknown/wrong sub-options or invalid values fail loudly.
+- **Sub-CLIs keep the same rule.** `--smollm`, `--qwen`, `--tinyshakespeare`, and `--chat` own their sub-options; unknown/wrong sub-options or invalid values fail loudly.
 
 ## Argument validation
 
@@ -28,14 +28,14 @@ Every option is validated before work starts:
 
 ### NivaraChat Mode/knob support matrix (authoritative)
 
-This matrix is the single source of truth for NivaraChat CLI mode/knob support. It is enforced by `tests/Nivara.Tests/Inference/SilkParityContractGateTests.cs` and must stay aligned with `samples/NivaraChat/NivaraChatCli.cs`, `samples/NivaraChat/Program.cs`, `samples/NivaraChat/SmolLM/SmollmMode.cs`, `samples/NivaraChat/Qwen/QwenMode.cs`, and `samples/NivaraChat/Transformer/TransformerMode.cs`. When behavior changes, update this matrix, README, docs, and tests together.
+This matrix is the single source of truth for NivaraChat CLI mode/knob support. It is enforced by `tests/Nivara.Tests/Inference/SilkParityContractGateTests.cs` and must stay aligned with `samples/NivaraChat/NivaraChatCli.cs`, `samples/NivaraChat/Program.cs`, `samples/NivaraChat/SmolLM/SmollmMode.cs`, `samples/NivaraChat/Qwen/QwenMode.cs`, `samples/NivaraChat/Transformer/TransformerMode.cs`, and `samples/NivaraChat/Modes/ChatMode.cs`. When behavior changes, update this matrix, README, docs, and tests together.
 
 **Conventions**
 - `OK` = accepted/supported by the CLI for that surface.
 - `required` = flag must be provided.
 - `-` / `N/A` = not applicable / not a supported knob for that surface (rejected when passed to a mode that does not accept it).
 - `--silk` means Silk/OpenCL backend requested. When selected, Silk-required components fail loudly if unavailable (no CPU fallback). CPU is used only when `--silk` is not selected.
-- Sub-CLIs (`--smollm`, `--qwen`, `--tinyshakespeare`) delegate arg validation to their own parsers and must fail loudly on unknown/wrong/invalid options.
+- Sub-CLIs (`--smollm`, `--qwen`, `--tinyshakespeare`, `--chat`) delegate arg validation to their own parsers and must fail loudly on unknown/wrong/invalid options.
 
 #### Main CLI modes (NivaraChatCli/Program)
 
@@ -75,6 +75,7 @@ This matrix is the single source of truth for NivaraChat CLI mode/knob support. 
 | `qwen` | `ecommerce-extract` | - | OK | default=native; accepted=f32\|bf16\|fp16\|native (canonical). fp16 rejected. bf16 rejected on CPU (non-Silk) for Qwen mode; f32/native accepted on CPU; Silk accepts f32/bf16/native. | default=none; accepted=none\|int8\|int4; non-none requires --silk (no silent fallback). | --flash-decode on\|off (default off) + --flash-decode-kv-chunk <positive int> (default 256); requires --silk; kv-chunk requires explicit --flash-decode; kv-chunk with off rejected. | default on; --kv-cache / --no-kv-cache. | --adapter <path> and/or --merge-adapter <path> (.nva/.gguf/PEFT dir as supported by loader). If both set, merge wins (warning). --merge-adapter with --silk merges into Silk runtime weight buffers natively (no whole-model CPU materialization); INT8/INT4 quantized base weights are not supported for merge. | Requires --silk and --adapter or --merge-adapter and --text. Silk-only showcase. Sub-CLI validates args and fails loudly on unknown/wrong/missing/invalid options. No CPU fallback when --silk is selected. |
 | `qwen` | `worklog` | OK | OK | default=native; accepted=f32\|bf16\|fp16\|native (canonical). fp16 rejected. bf16 rejected on CPU (non-Silk) for Qwen mode; f32/native accepted on CPU; Silk accepts f32/bf16/native. | default=none; accepted=none\|int8\|int4; non-none requires --silk (no silent fallback). | --flash-decode on\|off (default off) + --flash-decode-kv-chunk <positive int> (default 256); requires --silk; kv-chunk requires explicit --flash-decode; kv-chunk with off rejected. | default on; --kv-cache / --no-kv-cache. | --adapter <path> and/or --merge-adapter <path> (.nva/.gguf/PEFT dir as supported by loader). If both set, merge wins (warning). --merge-adapter with --silk merges into Silk runtime weight buffers natively (no whole-model CPU materialization); INT8/INT4 quantized base weights are not supported for merge. | Rejects --merge-adapter and sampling knobs (--temperature/--top-p/--seed). Greedy/deterministic showcase. Sub-CLI validates args and fails loudly on unknown/wrong/missing/invalid options. No CPU fallback when --silk is selected. |
 | `tinyshakespeare` | `(default)` | OK | OK | N/A (F32 training/generation path; no --precision knob). | N/A. | N/A. | default on; --kv-cache / --no-kv-cache. | N/A. | Silk generation/training paths available via --silk. Sub-CLI validates args and fails loudly on unknown/wrong/missing options. No quantization/precision/flash-decode/adapter knobs. |
+| `chat` | `(default)` | - | OK | N/A (Phase 1 local GGUF/HF loader path; no --precision knob). | N/A. | N/A. | default on; --kv-cache / --no-kv-cache. | N/A. | Phase 1 local GGUF/HF chat. Requires --silk and --model <.gguf\|hf-dir>. GGUF requires --tokenizer <hf-dir>. --template auto\|qwen\|llama (default auto). --text single-shot; omit for REPL. Generation knobs: --max-new-tokens/--temperature/--top-p/--seed. Unsupported features/options fail loudly; no silent fallback; Silk-only (no CPU fallback). |
 
 **Special cases (must read)**
 - **No silent fallback.** `--silk` means the Silk/OpenCL path is required for the components that support it in that mode; unavailable/misconfigured Silk fails loudly.
@@ -82,6 +83,7 @@ This matrix is the single source of truth for NivaraChat CLI mode/knob support. 
 - **Qwen precision/quant/flash-decode/mode constraints.** `fp16` is rejected. `bf16` is rejected on CPU (non-Silk) for Qwen modes; Silk accepts `f32/bf16/native`. `ecommerce-extract` is Silk-only and requires adapter/merge-adapter + text. `worklog` is greedy/deterministic and rejects `--merge-adapter` and sampling knobs.
 - **RAG / Laya adaptive surfaces.** `--rag*` and `--embed` use the Silk embedder/index path when `--silk` is selected. `--rag-adaptive` / `--rag-adaptive-eval` also use the Laya decision/encoder path (and adaptive-eval can use Silk head-training/parity paths) when `--silk` is selected.
 - **TinyShakespeare.** Supports `--silk` and KV-cache options; no precision/quantization/flash-decode/adapter knobs.
+- **Local GGUF/HF chat (`--chat`, Phase 1).** Silk-only. Requires `--model <.gguf|hf-dir>` and `--silk`. A GGUF model also requires `--tokenizer <hf-dir>` (no GGUF tokenizer extraction in Phase 1). Supported knobs: `--template auto|qwen|llama`, `--text`, `--max-new-tokens`, `--temperature`, `--top-p`, `--seed`, `--kv-cache`/`--no-kv-cache`. Unknown/invalid options and unsupported model features/templates/tokenizers fail loudly (exit 1).
 
 ## What it does
 
@@ -225,8 +227,9 @@ dotnet run --project samples/NivaraChat -- --qwen plain --text "The capital of F
 | `--intent-train` | — | Mode: train intent classifier (5 classes) |
 | `--intent` | — | Mode: intent routing — classify input and route to specialist executor |
 | `--tinyshakespeare` | — | Mode: train/serve a batched TinyShakespeare transformer as `IChatClient` (see `--tinyshakespeare --help` for its options) |
-| `--smollm` | — | Mode: serve the pretrained SmolLM-135M-Instruct causal LM as `IChatClient` (`chat`/`plain` sub-modes; see `--smollm --help`) |
-| `--qwen` | — | Mode: native function calling with Qwen2.5-0.5B-Instruct (`tools-weather`/`tools-nivara`/`chat`/`plain`/`worklog` sub-modes; see `--qwen --help`) |
+| `--smollm` | - | Mode: serve the pretrained SmolLM-135M-Instruct causal LM as `IChatClient` (`chat`/`plain` sub-modes; see `--smollm --help`) |
+| `--qwen` | - | Mode: native function calling with Qwen2.5-0.5B-Instruct (`tools-weather`/`tools-nivara`/`chat`/`plain`/`worklog` sub-modes; see `--qwen --help`) |
+| `--chat` | - | Mode: local GGUF/HF chat (Phase 1, Silk-only). Loads a supported Llama-family GGUF or HF model and chats (REPL or `--text` single-shot). See `--chat --help`. |
 | `--text <message>` | — | Single-shot: run pipeline on one message and exit |
 | `--ollama [url]` | — | Flag: enable Ollama LLM agent (optional URL, default: `http://localhost:11434`) |
 | `--model <name>` | `llama3.2` | Ollama model name |
@@ -234,7 +237,7 @@ dotnet run --project samples/NivaraChat -- --qwen plain --text "The capital of F
 | `--threshold <float>` | `0.8` | Confidence threshold for `--handoff` mode |
 | `--docs-dir <path>` | `docs/` | Documents directory for `--rag`, `--rag-agent`, `--rag-multiview` and `--rag-learn` modes |
 | `--top-k <int>` | `3` | Number of chunks to retrieve for RAG modes |
-| `--silk` | — | Use Silk OpenCL backend for `--rag`/`--rag-agent`/`--rag-multiview`/`--rag-learn` (embeddings via the selected embedder plus, with #915 follow-up, the fusion training loop and Adam step via `SilkFusionTrainer`), for `--smollm` / `--qwen` chat/plain/tools generation, and for `--tinyshakespeare` generation (Silk path via `SilkTinyShakespeareSession`) |
+| `--silk` | - | Use Silk OpenCL backend for `--rag`/`--rag-agent`/`--rag-multiview`/`--rag-learn` (embeddings via the selected embedder plus, with #915 follow-up, the fusion training loop and Adam step via `SilkFusionTrainer`), for `--smollm` / `--qwen` chat/plain/tools generation, for `--tinyshakespeare` generation (Silk path via `SilkTinyShakespeareSession`), and for `--chat` local GGUF/HF chat (Phase 1, required). |
 | `--acl-group <name>` | — | ACL filter for `--rag`/`--rag-agent`/`--rag-multiview` (e.g. `adr`, `docs`, `plan`) |
 | `--roundtrip` | — | Show embedding round-trip details for `--rag` |
 | `--store <frame\|inmemory>` | `frame` | Retrieval backend for `--rag`/`--rag-agent` |
@@ -653,6 +656,48 @@ This is **Stage A** of the SmolLM two-demo plan: plain causal-LM chat only. Tool
 
 Uses: `LlamaForCausalLM<T>`, `LlamaLoader.Load`, `LlamaKVCache<T>`, `SafeTensorsLoader.Read<T>`, `Gpt2BpeTokenizer` (`Encode`/`Decode`/`TokenId`), `SmolLMChatClient<T>` (`IChatClient`, temperature/top-p sampling, KV-cached generation), `SmollmChatTemplate` (Hermes ChatML rendering).
 
+### Local GGUF/HF chat (`--chat`, Phase 1)
+
+llama.cpp-like local chat showcase for a supported Llama-family model. Point at a local model and chat (interactive REPL or single-shot). Phase 1 is intentionally narrow and fails loudly when a model uses unsupported features.
+
+```
+.gguf file or HF model directory
+    -> GgufModelProbe (capability-gated spec)
+    -> LocalSilkChatLoader (Silk-only Phase 1)
+    -> LocalSilkChatBundle / SilkLocalChatClient : IChatClient
+    -> --chat REPL or --text single-shot
+```
+
+Examples:
+
+```bash
+# Interactive REPL (GGUF + HF tokenizer dir)
+dotnet run --project samples/NivaraChat -- --chat --model <supported.gguf> --tokenizer <hf-tokenizer-dir> --silk
+
+# Single-shot
+dotnet run --project samples/NivaraChat -- --chat --model <supported.gguf> --tokenizer <hf-tokenizer-dir> --silk --text "Say hi."
+
+# HF safetensors directory (tokenizer files loaded from the model dir)
+dotnet run --project samples/NivaraChat -- --chat --model <hf-model-dir> --silk --text "Say hi."
+```
+
+Options after `--chat`: `--model <path>` (required; `.gguf` file or HF model directory), `--tokenizer <dir>` (required when `--model` is a `.gguf` file; HF tokenizer/config dir with `vocab.json` + `merges.txt`), `--template <auto|qwen|llama>` (default `auto`), `--text "<prompt>"` (single-shot; omit for interactive REPL), `--max-new-tokens <n>` (default 256), `--temperature <f>` (default 0 = greedy), `--top-p <f>` (default 1), `--seed <n>` (default 0), `--kv-cache` / `--no-kv-cache` (default on), `--silk` (required in Phase 1). Run `--chat --help` for the full list.
+
+Phase 1 supported envelope:
+
+- Local GGUF file or local HF safetensors model directory.
+- Llama-family baseline that maps to the existing runtime (`llama`/`qwen2` architecture shape, RMSNorm, RoPE, GQA, SwiGLU MLP; no q/k norm, attention gate, logit softcapping, alternating sliding-window pattern, MoE/vision/unsupported block semantics).
+- GGUF tensor types supported by the existing decoder (`F32`, `F16`, `BF16`, `Q8_0`, `Q5_0`, `Q4_0`, `Q4_K`, `Q6_K`); unsupported types fail loudly.
+- Tokenizer: HF tokenizer/config directory. GGUF requires `--tokenizer <hf-dir>` (no GGUF tokenizer extraction in Phase 1).
+- Chat template: `auto` / `qwen` / `llama` (ChatML-based Phase 1 path); unsupported/mismatched templates fail loudly.
+- Execution: Silk/OpenCL only. Missing `--silk` or no usable Silk path for the model fails loudly.
+
+Limits / failure behavior:
+
+- No silent fallback and no CPU chat path in Phase 1.
+- Unsupported GGUF features, tokenizer files, template mismatches, or missing required options fail before/at load with clear errors and exit code 1.
+- External negative-witness expectation: a GGUF with unsupported features (for example the external Superintelligence witness used in tests) fails loudly with capability diagnostics, not a generic crash.
+
 ### Qwen (`--qwen`)
 
 Native **function calling** with the pretrained **Qwen2.5-0.5B-Instruct** checkpoint, still fully in-process on Nivara's zero-dependency tensor engine (no LLM server, no Python). The conversation is rendered **byte-identically** to HuggingFace's `apply_chat_template` for this checkpoint (`QwenChatTemplate`, pinned against Torch ground-truth fixtures), and the reply is decoded autoregressively with a KV cache. Sub-modes:
@@ -878,3 +923,5 @@ Measured evidence, dataset provenance, and the caveats behind the 0/99 → 96/99
 - **Synthetic training data** — entity extraction and validation use template-based synthetic data. Real applications would use annotated corpora.
 - **No LLM streaming** — the workflow runs non-streaming. The LLM response is collected in full before validation.
 - **Sequential agents** — the agents pipeline runs sequentially (Sentiment → Entity → Validator). Fan-out parallelism is only available in `--workflow` mode.
+
+
