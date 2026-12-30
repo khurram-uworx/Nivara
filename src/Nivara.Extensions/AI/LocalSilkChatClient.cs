@@ -55,6 +55,7 @@ public sealed class LocalSilkChatClient : IChatClient
     {
         ArgumentNullException.ThrowIfNull(serviceType);
         if (serviceKey is not null) return null;
+        if (serviceType == typeof(IChatClient)) return this;
         if (serviceType == typeof(LocalSilkChatClient)) return this;
         if (serviceType == typeof(LocalSilkChatBundle)) return bundle;
         if (serviceType == typeof(ChatClientMetadata)) return Metadata;
