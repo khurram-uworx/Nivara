@@ -371,6 +371,79 @@ public class NivaraChatCliArgumentTests
         AssertPassedValidation(result);
     }
 
+    [Test]
+    public void Chat_UnknownOption_Rejected() =>
+        AssertRejected(Run("--chat", "--silk", "--model", "m.gguf", "--nope"), "unknown option '--nope'");
+
+    [Test]
+    public void Chat_MissingModel_Rejected() =>
+        AssertRejected(Run("--chat", "--silk"), "missing required --model");
+
+    [Test]
+    public void Chat_MissingSilk_Rejected() =>
+        AssertRejected(Run("--chat", "--model", "m.gguf"), "Silk-only");
+
+    [Test]
+    public void Chat_InvalidGguf_FailsLoudlyAtLoad()
+    {
+        var fakeGguf = Path.Combine(Path.GetTempPath(), "nivara-chat-invalid-" + Guid.NewGuid().ToString("N") + ".gguf");
+        File.WriteAllText(fakeGguf, "not a real gguf");
+        try
+        {
+            var result = Run("--chat", "--silk", "--model", fakeGguf, "--tokenizer", Path.GetTempPath());
+            Assert.That(result.ExitCode, Is.EqualTo(1), $"Expected exit code 1. stdout:{Environment.NewLine}{result.StdOut}{Environment.NewLine}stderr:{Environment.NewLine}{result.StdErr}");
+            Assert.That(result.StdErr, Does.Contain("Error:"));
+        }
+        finally
+        {
+            try { File.Delete(fakeGguf); } catch { }
+        }
+    }
+
+    [Test]
+    public void Chat_MissingModelValue_Rejected() =>
+        AssertRejected(Run("--chat", "--silk", "--model"), "missing value for --model");
+
+    [Test]
+    public void Chat_InvalidTemplate_Rejected() =>
+        AssertRejected(Run("--chat", "--silk", "--model", "m", "--template", "gemma"), "invalid value 'gemma' for --template");
+
+    [Test]
+    public void Chat_InvalidMaxNewTokens_Rejected() =>
+        AssertRejected(Run("--chat", "--silk", "--model", "m", "--max-new-tokens", "0"), "invalid value '0' for --max-new-tokens");
+
+    [Test]
+    public void Chat_InvalidTemperature_Rejected() =>
+        AssertRejected(Run("--chat", "--silk", "--model", "m", "--temperature", "-1"), "invalid value '-1' for --temperature");
+
+    [Test]
+    public void Chat_InvalidTopP_Rejected() =>
+        AssertRejected(Run("--chat", "--silk", "--model", "m", "--top-p", "2"), "invalid value '2' for --top-p");
+
+    [Test]
+    public void Chat_UnexpectedPositionalArg_Rejected() =>
+        AssertRejected(Run("--chat", "--silk", "--model", "m", "extra"), "unexpected argument 'extra'");
+
+    [Test]
+    public void Chat_Help_ExitZero()
+    {
+        var result = Run("--chat", "--help");
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.ExitCode, Is.EqualTo(0), $"Expected exit code 0. stderr:{Environment.NewLine}{result.StdErr}");
+            Assert.That(result.StdOut, Does.Contain("--model"));
+            Assert.That(result.StdOut, Does.Contain("--tokenizer"));
+            Assert.That(result.StdOut, Does.Contain("Silk-only"));
+        });
+    }
+
+    [Test]
+    public void Chat_WithValidArgs_PassesValidation()
+    {
+        var result = Run("--chat", "--silk", "--model", "nope-model-dir", "--tokenizer", "nope-tokenizer-dir", "--text", "hi");
+        AssertPassedValidation(result);
+    }
+
     static void AssertPassedValidation(SampleCliResult result)
     {
         Assert.Multiple(() =>

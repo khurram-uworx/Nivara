@@ -375,6 +375,7 @@ public class SilkParityContractGateTests
         var qwen = ReadRepoFile("samples/NivaraChat/Qwen/QwenMode.cs");
         var smollm = ReadRepoFile("samples/NivaraChat/SmolLM/SmollmMode.cs");
         var transformer = ReadRepoFile("samples/NivaraChat/Transformer/TransformerMode.cs");
+        var chatMode = ReadRepoFile("samples/NivaraChat/Modes/ChatMode.cs");
         var chatReadme = ReadRepoFile("samples/NivaraChat/README.md");
         var quantizationKnob = ReadRepoFile("samples/Nivara.Samples/QuantizationKnob.cs");
 
@@ -385,6 +386,7 @@ public class SilkParityContractGateTests
             "\"--qwen\"",
             "\"--smollm\"",
             "\"--tinyshakespeare\"",
+            "\"--chat\"",
             "DelegatesArgs",
             "Unknown mode",
             "Unknown option",
@@ -437,6 +439,29 @@ public class SilkParityContractGateTests
         // TinyShakespeare keeps a narrow knob surface.
         foreach (var token in new[] { "--silk", "--kv-cache", "--no-kv-cache" })
             Assert.That(transformer, Does.Contain(token), $"TransformerMode.cs missing '{token}'.");
+
+        // --chat is a delegated Phase 1 Silk-only local GGUF/HF chat mode (no precision/quant/flash-decode/adapter knobs).
+        foreach (var token in new[]
+        {
+            "--model",
+            "--tokenizer",
+            "--template",
+            "--text",
+            "--max-new-tokens",
+            "--temperature",
+            "--top-p",
+            "--seed",
+            "--kv-cache",
+            "--no-kv-cache",
+            "--silk",
+            "--chat is Silk-only in Phase 1",
+            "missing required --model",
+            "unknown option",
+        })
+        {
+            Assert.That(chatMode, Does.Contain(token),
+                $"ChatMode.cs is missing knob-contract token '{token}'.");
+        }
 
         // README documents no-silent-fallback/quantization/flash-decode/precision contract.
         foreach (var token in new[]
@@ -822,6 +847,7 @@ public class SilkParityContractGateTests
         var smollm = ReadRepoFile("samples/NivaraChat/SmolLM/SmollmMode.cs");
         var qwen = ReadRepoFile("samples/NivaraChat/Qwen/QwenMode.cs");
         var transformer = ReadRepoFile("samples/NivaraChat/Transformer/TransformerMode.cs");
+        var chatMode = ReadRepoFile("samples/NivaraChat/Modes/ChatMode.cs");
         var matrix = ReadRepoFile("samples/NivaraChat/SupportMatrix.cs");
 
         var expectedMainModes = new[]
@@ -838,7 +864,7 @@ public class SilkParityContractGateTests
             Assert.That(matrix, Does.Contain($"\"{mode}\""), $"SupportMatrix missing main mode '{mode}'.");
         }
 
-        foreach (var delegated in new[] { "--tinyshakespeare", "--smollm", "--qwen" })
+        foreach (var delegated in new[] { "--tinyshakespeare", "--smollm", "--qwen", "--chat" })
         {
             Assert.That(cli, Does.Contain($"[\"{delegated}\"]"), $"NivaraChatCli.BuildModes() missing delegated mode '{delegated}'.");
             Assert.That(program, Does.Contain($"case \"{delegated}\""), $"Program.cs dispatch missing delegated mode '{delegated}'.");
@@ -862,6 +888,10 @@ public class SilkParityContractGateTests
         // TinyShakespeare (Silk-advertised surface)
         foreach (var token in new[] { "--silk", "--kv-cache", "--no-kv-cache" })
             Assert.That(transformer, Does.Contain(token), $"TransformerMode missing knob token '{token}'.");
+
+        // --chat (Silk-advertised local GGUF/HF chat surface, Phase 1)
+        foreach (var token in new[] { "--model", "--tokenizer", "--template", "--text", "--max-new-tokens", "--temperature", "--top-p", "--seed", "--kv-cache", "--no-kv-cache", "--silk" })
+            Assert.That(chatMode, Does.Contain(token), $"ChatMode missing knob token '{token}'.");
     }
 
     [Test]
