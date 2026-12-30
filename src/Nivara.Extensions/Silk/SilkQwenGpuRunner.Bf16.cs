@@ -25,7 +25,6 @@ public sealed partial class SilkQwenGpuRunner
         ggufRawWeights = quantization == SilkWeightQuantization.Q4K;
         if (quantization != SilkWeightQuantization.None && !int8Weights && !int4Weights && !ggufRawWeights)
             throw new NotSupportedException($"Quantization '{quantization}' is not supported by SilkQwenGpuRunner yet.");
-        ggufRawBuffers = null;
         if (ggufRawWeights)
             throw new NotSupportedException("GGUF raw quantized runner construction is supported only through the GGUF tensor constructor (raw GGUF path; see #1815/#1816).");
         hiddenDim = config.HiddenSize;

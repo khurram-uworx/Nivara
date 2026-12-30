@@ -39,7 +39,6 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     int tokEmbInt4NumBlocks;
     readonly bool int4Weights;
     readonly bool ggufRawWeights;
-    readonly Dictionary<string, (nint Buffer, long ByteLength)>? ggufRawBuffers;
     nint tokEmbQuantBuf;
     Nivara.AI.GgmlType tokEmbQuantType;
     // LM head projection weights. Aliased to tokEmb* when tie_word_embeddings is true.
@@ -335,7 +334,6 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             flashPartialMx = new SilkRuntime.SilkBuffer();
             flashPartialSum = new SilkRuntime.SilkBuffer();
             flashPartialAccv = new SilkRuntime.SilkBuffer();
-            ggufRawBuffers = null;
 
             argmaxGroups = (vocabSize + 255) / 256;
             partialArgmaxIdx = runtime.Allocate(argmaxGroups);
@@ -440,7 +438,6 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         if (quantization != SilkWeightQuantization.None && !int8Weights && !int4Weights && !ggufRawWeights)
             throw new NotSupportedException($"Quantization '{quantization}' is not supported by SilkQwenGpuRunner yet.");
         this.bf16Weights = false && !int8Weights && !int4Weights && !ggufRawWeights;
-        ggufRawBuffers = null;
         hiddenDim = config.HiddenSize;
         intermediateDim = config.IntermediateSize;
         numHeads = config.NumAttentionHeads;
@@ -2010,11 +2007,6 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         foreach (var l in layers ?? Array.Empty<LayerWeights>()) l.Dispose(runtime);
         if (kCache != null) foreach (var b in kCache) if (b != 0) runtime.Release(b);
         if (vCache != null) foreach (var b in vCache) if (b != 0) runtime.Release(b);
-        if (ggufRawBuffers != null)
-        {
-            foreach (var b in ggufRawBuffers.Values)
-                if (b.Buffer != 0) runtime.Release(b.Buffer);
-        }
         if (tokEmb != 0) runtime.Release(tokEmb);
         if (finalNormW != 0) runtime.Release(finalNormW);
         if (tokEmbTransposed != 0) runtime.Release(tokEmbTransposed);
