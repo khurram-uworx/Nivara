@@ -1,18 +1,24 @@
 using System.Buffers;
 using System.Numerics;
 
-namespace Nivara.Samples.Chat.Shared;
+namespace Nivara.AI;
 
+/// <summary>
+/// Token sampling helpers for causal language model generation.
+/// </summary>
 public static class TokenSampling
 {
+    /// <summary>Samples a token id from logits.</summary>
     public static int Sample<T>(ReadOnlySpan<T> logits, int vocab, float temperature, float topP, Random rng)
         where T : struct, IFloatingPointIeee754<T>
         => SampleCore(logits, vocab, temperature, topP, rng);
 
+    /// <summary>Samples a token id from logits.</summary>
     public static int Sample<T>(ReadOnlySpan<T> logits, float temperature, float topP, int vocab, Random rng)
         where T : struct, IFloatingPointIeee754<T>
         => SampleCore(logits, vocab, temperature, topP, rng);
 
+    /// <summary>Samples a token id from logits.</summary>
     public static int Sample<T>(ReadOnlySpan<T> logits, float temperature, float topP, Random rng)
         where T : struct, IFloatingPointIeee754<T>
         => SampleCore(logits, logits.Length, temperature, topP, rng);
@@ -49,7 +55,6 @@ public static class TokenSampling
 
             if (topP < 1f)
             {
-                // Avoid full-vocab sort: use a max-heap to extract descending until cum >= topP.
                 var pq = new PriorityQueue<int, double>(vocab);
                 for (int i = 0; i < vocab; i++)
                     pq.Enqueue(i, -exp[i]);
@@ -112,31 +117,39 @@ public static class TokenSampling
     }
 }
 
+/// <summary>Compatibility alias for <see cref="TokenSampling"/>.</summary>
 public static class SamplingHelper
 {
+    /// <summary>Samples a token id from logits.</summary>
     public static int Sample<T>(ReadOnlySpan<T> logits, int vocab, float temperature, float topP, Random rng)
         where T : struct, IFloatingPointIeee754<T>
         => TokenSampling.Sample(logits, vocab, temperature, topP, rng);
 
+    /// <summary>Samples a token id from logits.</summary>
     public static int Sample<T>(ReadOnlySpan<T> logits, float temperature, float topP, int vocab, Random rng)
         where T : struct, IFloatingPointIeee754<T>
         => TokenSampling.Sample(logits, temperature, topP, vocab, rng);
 
+    /// <summary>Samples a token id from logits.</summary>
     public static int Sample<T>(ReadOnlySpan<T> logits, float temperature, float topP, Random rng)
         where T : struct, IFloatingPointIeee754<T>
         => TokenSampling.Sample(logits, temperature, topP, rng);
 }
 
+/// <summary>Compatibility alias for <see cref="TokenSampling"/>.</summary>
 public static class TokenSampler
 {
+    /// <summary>Samples a token id from logits.</summary>
     public static int Sample<T>(ReadOnlySpan<T> logits, int vocab, float temperature, float topP, Random rng)
         where T : struct, IFloatingPointIeee754<T>
         => TokenSampling.Sample(logits, vocab, temperature, topP, rng);
 
+    /// <summary>Samples a token id from logits.</summary>
     public static int Sample<T>(ReadOnlySpan<T> logits, float temperature, float topP, int vocab, Random rng)
         where T : struct, IFloatingPointIeee754<T>
         => TokenSampling.Sample(logits, temperature, topP, vocab, rng);
 
+    /// <summary>Samples a token id from logits.</summary>
     public static int Sample<T>(ReadOnlySpan<T> logits, float temperature, float topP, Random rng)
         where T : struct, IFloatingPointIeee754<T>
         => TokenSampling.Sample(logits, temperature, topP, rng);

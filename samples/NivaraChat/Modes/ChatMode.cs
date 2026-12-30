@@ -1,6 +1,5 @@
 using Microsoft.Extensions.AI;
 using Nivara.AI;
-using NivaraChat.Shared;
 using System.Diagnostics;
 
 namespace NivaraChat.Modes;
@@ -30,8 +29,7 @@ internal static class ChatMode
         Console.WriteLine($"  Loaded in  {sw.ElapsedMilliseconds} ms.");
         Console.WriteLine();
 
-        using var client = new SilkLocalChatClient(
-            bundle,
+        IChatClient client = bundle.AsChatClient(
             maxNewTokens: options.MaxNewTokens,
             temperature: options.Temperature,
             topP: options.TopP,

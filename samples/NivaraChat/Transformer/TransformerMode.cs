@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using Nivara.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Nivara;
 using Nivara.AutoDiff;

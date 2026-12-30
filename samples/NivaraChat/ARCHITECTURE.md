@@ -319,7 +319,7 @@ directly. The remaining gaps were closed by this work:
 - Rank-3 (batched) MatMul in core (ADR-003, backlog #118) — attention uses
   `BatchedMultiHeadAttention`; shared-weight projections flatten batch×seq.
 - Batched KV cache — now available via `--kv-cache` (`TransformerKVCache` + `BatchedTransformer.ForwardCached`); the non-cached path retains its growing context window.
-- Top-p sampling — now available via `--top-p` (`TokenSampling`); top-k and beam search remain out of scope.
+- Top-p sampling — now available via `--top-p` (`Nivara.AI.TokenSampling`); top-k and beam search remain out of scope.
 - Fine-tuning/LoRA, quantization — full float32 CPU training only, matching
   Nivara's scope. Llama/SmolLM/Qwen training is out of NivaraChat scope (issue #1273);
   fine-tuning is homed in NivaraFineTuning (#1283, #1284; see `docs/LORA.md`), and
@@ -449,9 +449,9 @@ cited code.
   `Transformer/BatchedTransformer.cs::ToSilkWeights`,
   `src/Nivara.Extensions/Silk/SilkTinyShakespeareTrainer.cs`,
   `src/Nivara.Extensions/Silk/SilkTinyShakespeareSession.cs`.
-- **D-017 — Top-p (nucleus) sampling.** `--top-p` (default 1.0) is consumed by
-  `TokenSampling.Sample` in both the CPU and Silk generation paths. Hint:
-  `Shared/TokenSampling.cs`, `Transformer/BatchedChatClient.cs`.
+- **D-017 - Top-p (nucleus) sampling.** `--top-p` (default 1.0) is consumed by
+  `Nivara.AI.TokenSampling.Sample` in both the CPU and Silk generation paths. Hint:
+  `src/Nivara.Extensions/AI/TokenSampling.cs`, `Transformer/BatchedChatClient.cs`.
 - **Resolved open questions:** Route B chosen; batched attention shipped before
   the sample. (Tokenizer strategy now resolved by D-014.)
 

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using Nivara.AI;
 using Nivara.Samples.Chat.Shared;
 using NUnit.Framework;
 

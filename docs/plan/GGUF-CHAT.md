@@ -48,7 +48,7 @@ nivarachat --chat --model <path> --silk [options]
 Notes:
 - `--chat` is the generic local-chat showcase mode. It does not overload `--interactive` (agents pipeline mode).
 - Existing `--smollm` / `--qwen` specialized modes remain; they can later become aliases/wrappers over the same pipeline.
-- Phase 1 is Silk-only for `--chat`; without `--silk` or when Silk cannot run the model, fail loudly. CPU chat is deferred (too slow for the showcase).
+- `--chat` is Silk-only; without `--silk` or when Silk cannot run the model, fail loudly. No CPU chat path.
 
 ### Compiler-like capability gate
 
@@ -70,16 +70,16 @@ The design center is the capability check, not a hardcoded arch-name allowlist. 
 - GGUF tensor types: decoder-supported types (`F32`, `F16`, `BF16`, `Q8_0`, `Q5_0`, `Q4_0`, `Q4_K`, `Q6_K`); unsupported types fail loudly.
 - Tokenizer: HF tokenizer/config directory. GGUF requires `--tokenizer <dir>` in Phase 1 (no GGUF tokenizer extraction).
 - Chat template: `auto`/`qwen`/`llama` resolved to existing qwen or llama/smollm template.
-- Execution: Silk/OpenCL only; interactive REPL and `--text` single-shot. Missing `--silk` or no usable Silk path for the model fails loudly.
+- Execution: Silk/OpenCL only; interactive REPL and `--text` single-shot. Missing `--silk` or no usable Silk path for the model fails loudly. No CPU chat path.
 - Failure mode: loud, actionable errors; no silent fallback.
 
-## Phase 2 (after Phase 1 pause)
+## Phase 2 (Silk-only)
 
-- GGUF-embedded tokenizer extraction/builders (SentencePiece/llama vocab+scores, BPE-from-GGUF metadata) for single-file UX where possible.
-- Broader tensor-name aliasing and config mapping.
-- Add runtime capabilities behind explicit feature gates: q/k norm, logit softcapping, sliding-window/alternating attention patterns, attention-gate variants, additional norms/block semantics as needed.
-- Expand supported GGUF quant/tensor types as decoder/runtime support lands.
-- Evaluate CPU chat path for the generic mode (deferred from Phase 1 because CPU is too slow for the showcase).
+- GGUF-embedded tokenizer extraction/builders (SentencePiece/llama vocab+scores, BPE-from-GGUF metadata) for single-file Silk UX where possible.
+- Broader tensor-name aliasing and config mapping for models whose semantics map to the existing Silk Llama-family runtime baseline.
+- Add Silk runtime capabilities behind explicit feature gates (witness-driven): q/k norm, logit softcapping, sliding-window/alternating attention patterns, attention-gate variants, additional norms/block semantics as needed.
+- Expand supported GGUF quant/tensor types as decoder/runtime support lands, only where the Silk runtime path is correct.
+- No CPU chat path. Phase 2 stays Silk-first/Silk-only.
 
 ## Phase 3
 
@@ -92,21 +92,21 @@ The design center is the capability check, not a hardcoded arch-name allowlist. 
 - Command: `--chat` is the generic local-chat mode.
 - `--interactive` remains the existing agents pipeline mode.
 - Phase 1 tokenizer rule: GGUF requires `--tokenizer <hf-dir>`; missing tokenizer data fails loudly.
-- Phase 1 execution: Silk-only first (CPU too slow for showcase). `--chat` requires `--silk` / Silk OpenCL support; missing `--silk` or no usable Silk path for the model fails loudly. CPU chat is deferred.
+- Execution: Silk-only. `--chat` requires `--silk` / Silk OpenCL support; missing `--silk` or no usable Silk path for the model fails loudly. No CPU chat path (not in Phase 2; not planned for now).
 - Capability gate is feature-based; "supported qwen2/llama-family baseline" is the initial feature set, not the permanent product boundary.
 - No silent fallback.
 
 ## Tracker
 
-Phase 1 issues (pickup order):
+Phase 2 issues (Silk-only, witness-driven; pickup order):
 
 | Order | Issue | Status | Notes |
 |---:|---:|---|---|
-| 1 | [#2123](https://github.com/khurram-uworx/Nivara/issues/2123) GGUF chat Phase 1: capability-gated GGUF/HF model source probe | done | Generic source probe + normalized model spec + feature gate; loud failures. Silk-only execution direction recorded (probe remains runtime-agnostic). |
-| 2 | [#2124](https://github.com/khurram-uworx/Nivara/issues/2124) GGUF chat Phase 1: tokenizer + loader + runnable Silk chat bundle | done | LocalSilkChatLoader probes via GgufModelProbe, requires HF tokenizer dir for GGUF, resolves qwen/llama ChatML template with token validation, loads Silk GGUF/HF bundle (no silent fallback, Silk-only). Untied lm_head supported in Silk runners. |
-| 3 | [#2125](https://github.com/khurram-uworx/Nivara/issues/2125) GGUF chat Phase 1: --chat mode in NivaraChat, tests, and docs | done | Delegated `--chat` mode (`ChatMode`) uses `LocalSilkChatLoader` + `SilkLocalChatClient`; Silk-only (`--silk` required), GGUF needs `--tokenizer <hf-dir>`, `--template auto|qwen|llama`, REPL/single-shot (`--text`), loud validation/errors, support matrix/README/gates/tests updated. |
+| 1 | [#2133](https://github.com/khurram-uworx/Nivara/issues/2133) GGUF chat Phase 2: embedded tokenizer extraction for single-file Silk chat | open | Single-file GGUF UX when embedded tokenizer metadata is supported; keep `--tokenizer <hf-dir>` working; loud failures for missing/unsupported tokenizer metadata. |
+| 2 | [#2134](https://github.com/khurram-uworx/Nivara/issues/2134) GGUF chat Phase 2: broader GGUF mapping and tensor/type coverage for Silk chat | open | Broader tensor-name aliasing/config mapping + decoder/Silk tensor-type coverage where runtime-correct; no new runtime semantics. |
+| 3 | [#2132](https://github.com/khurram-uworx/Nivara/issues/2132) GGUF chat Phase 2: witness-driven Silk runtime feature gates | open | Witness-driven runtime capabilities (q/k norm, softcapping, sliding-window/alternating attention, attention gate, extra norms/block semantics as needed); feature-gated, loud failures for unsupported features. |
 
-Pause after Phase 1: evaluate real GGUF witnesses, then open Phase 2 issues.
+Phase 1 (complete): #2123 probe/gate, #2124 loader/Silk bundle, #2125 `--chat` mode/tests/docs. Pause note resolved: Phase 2 issues opened; real GGUF witnesses drive scope/order.
 
 ## Suggested Phase 1 task breakdown
 

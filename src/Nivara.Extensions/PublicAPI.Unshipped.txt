@@ -1,4 +1,4 @@
-#nullable enable
+﻿#nullable enable
 Nivara.AI.CandidateScore
 Nivara.AI.CandidateScore.<Clone>$() -> Nivara.AI.CandidateScore!
 Nivara.AI.CandidateScore.CandidateId.get -> string!
@@ -89,6 +89,14 @@ Nivara.AI.LocalSilkChatBundle.StopTokenIds.get -> System.Collections.Generic.IRe
 Nivara.AI.LocalSilkChatBundle.TemplateKind.get -> Nivara.AI.LocalChatTemplateKind
 Nivara.AI.LocalSilkChatBundle.Tokenizer.get -> Nivara.AI.Gpt2BpeTokenizer!
 Nivara.AI.LocalSilkChatBundle.VocabSize.get -> int
+Nivara.AI.LocalSilkChatBundleExtensions
+Nivara.AI.LocalSilkChatClient
+Nivara.AI.LocalSilkChatClient.Dispose() -> void
+Nivara.AI.LocalSilkChatClient.GetResponseAsync(System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.Extensions.AI.ChatResponse!>!
+Nivara.AI.LocalSilkChatClient.GetService(System.Type! serviceType, object? serviceKey = null) -> object?
+Nivara.AI.LocalSilkChatClient.GetStreamingResponseAsync(System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Microsoft.Extensions.AI.ChatResponseUpdate!>!
+Nivara.AI.LocalSilkChatClient.LocalSilkChatClient(Nivara.AI.LocalSilkChatBundle! bundle, int maxNewTokens = 128, float? temperature = null, float? topP = null, long? seed = null, bool useKvCache = true) -> void
+Nivara.AI.LocalSilkChatClient.Metadata.get -> Microsoft.Extensions.AI.ChatClientMetadata!
 Nivara.AI.LocalSilkChatLoadOptions
 Nivara.AI.LocalSilkChatLoadOptions.<Clone>$() -> Nivara.AI.LocalSilkChatLoadOptions!
 Nivara.AI.LocalSilkChatLoadOptions.Equals(Nivara.AI.LocalSilkChatLoadOptions? other) -> bool
@@ -418,6 +426,7 @@ static Nivara.AI.LocalLlamaModelSpec.operator !=(Nivara.AI.LocalLlamaModelSpec? 
 static Nivara.AI.LocalLlamaModelSpec.operator ==(Nivara.AI.LocalLlamaModelSpec? left, Nivara.AI.LocalLlamaModelSpec? right) -> bool
 static Nivara.AI.LocalSilkChatLoadOptions.operator !=(Nivara.AI.LocalSilkChatLoadOptions? left, Nivara.AI.LocalSilkChatLoadOptions? right) -> bool
 static Nivara.AI.LocalSilkChatLoadOptions.operator ==(Nivara.AI.LocalSilkChatLoadOptions? left, Nivara.AI.LocalSilkChatLoadOptions? right) -> bool
+static Nivara.AI.LocalSilkChatBundleExtensions.AsChatClient(this Nivara.AI.LocalSilkChatBundle! bundle, int maxNewTokens = 128, float? temperature = null, float? topP = null, long? seed = null, bool useKvCache = true) -> Microsoft.Extensions.AI.IChatClient!
 static Nivara.AI.LocalSilkChatLoader.Load(Nivara.AI.LocalSilkChatLoadOptions! options) -> Nivara.AI.LocalSilkChatBundle!
 static Nivara.AI.NearestOutcomeTextBatchItem.operator !=(Nivara.AI.NearestOutcomeTextBatchItem? left, Nivara.AI.NearestOutcomeTextBatchItem? right) -> bool
 static Nivara.AI.NearestOutcomeTextBatchItem.operator ==(Nivara.AI.NearestOutcomeTextBatchItem? left, Nivara.AI.NearestOutcomeTextBatchItem? right) -> bool
@@ -443,3 +452,49 @@ static Nivara.AI.VdmRanking.RankCandidates(System.Collections.Generic.IReadOnlyL
 static Nivara.AI.VdmRanking.RankCandidates(System.Collections.Generic.IReadOnlyList<string!>! candidateIds, System.Collections.Generic.IReadOnlyList<double>! scores) -> Nivara.AI.CandidateRankingResult!
 static Nivara.AI.VdmRanking.RankCandidates(System.Collections.Generic.IReadOnlyList<string!>! candidateIds, System.Collections.Generic.IReadOnlyList<float>! scores) -> Nivara.AI.CandidateRankingResult!
 static Nivara.Extensions.Blas.ClBlastLinearStep.Create(Nivara.Extensions.Blas.ClBlastDeviceBlas! session, int inFeatures, int outFeatures, int maxBatch, System.ReadOnlySpan<float> weights) -> Nivara.Extensions.Blas.ClBlastLinearStep!
+~override Nivara.AI.CausalLmOps.Equals(object obj) -> bool
+~override Nivara.AI.CausalLmOps.ToString() -> string
+Nivara.AI.CausalLmGenerator
+Nivara.AI.CausalLmOps
+Nivara.AI.CausalLmOps.Cached.get -> System.Func<int, int, float[]!>!
+Nivara.AI.CausalLmOps.Cached.init -> void
+Nivara.AI.CausalLmOps.CachedArgmax.get -> System.Func<int, int, int?>?
+Nivara.AI.CausalLmOps.CachedArgmax.init -> void
+Nivara.AI.CausalLmOps.CausalLmOps() -> void
+Nivara.AI.CausalLmOps.CausalLmOps(System.Func<int[]!, float[]!>! Prefill, System.Func<int, int, float[]!>! Cached, System.Func<int[]!, float[]!>! LastLogits, System.Action! ResetCache, System.Func<int, bool>! IsStopToken, int VocabSize, int EosTokenId, int MaxSequenceLength, System.Func<int[]!, int?>? PrefillArgmax = null, System.Func<int, int, int?>? CachedArgmax = null, System.Func<int[]!, int?>? LastLogitsArgmax = null) -> void
+Nivara.AI.CausalLmOps.Deconstruct(out System.Func<int[]!, float[]!>! Prefill, out System.Func<int, int, float[]!>! Cached, out System.Func<int[]!, float[]!>! LastLogits, out System.Action! ResetCache, out System.Func<int, bool>! IsStopToken, out int VocabSize, out int EosTokenId, out int MaxSequenceLength, out System.Func<int[]!, int?>? PrefillArgmax, out System.Func<int, int, int?>? CachedArgmax, out System.Func<int[]!, int?>? LastLogitsArgmax) -> void
+Nivara.AI.CausalLmOps.EosTokenId.get -> int
+Nivara.AI.CausalLmOps.EosTokenId.init -> void
+Nivara.AI.CausalLmOps.Equals(Nivara.AI.CausalLmOps other) -> bool
+Nivara.AI.CausalLmOps.IsStopToken.get -> System.Func<int, bool>!
+Nivara.AI.CausalLmOps.IsStopToken.init -> void
+Nivara.AI.CausalLmOps.LastLogits.get -> System.Func<int[]!, float[]!>!
+Nivara.AI.CausalLmOps.LastLogits.init -> void
+Nivara.AI.CausalLmOps.LastLogitsArgmax.get -> System.Func<int[]!, int?>?
+Nivara.AI.CausalLmOps.LastLogitsArgmax.init -> void
+Nivara.AI.CausalLmOps.MaxSequenceLength.get -> int
+Nivara.AI.CausalLmOps.MaxSequenceLength.init -> void
+Nivara.AI.CausalLmOps.Prefill.get -> System.Func<int[]!, float[]!>!
+Nivara.AI.CausalLmOps.Prefill.init -> void
+Nivara.AI.CausalLmOps.PrefillArgmax.get -> System.Func<int[]!, int?>?
+Nivara.AI.CausalLmOps.PrefillArgmax.init -> void
+Nivara.AI.CausalLmOps.ResetCache.get -> System.Action!
+Nivara.AI.CausalLmOps.ResetCache.init -> void
+Nivara.AI.CausalLmOps.VocabSize.get -> int
+Nivara.AI.CausalLmOps.VocabSize.init -> void
+Nivara.AI.SamplingHelper
+Nivara.AI.TokenSampler
+Nivara.AI.TokenSampling
+override Nivara.AI.CausalLmOps.GetHashCode() -> int
+static Nivara.AI.CausalLmGenerator.Generate(Nivara.AI.CausalLmOps ops, System.Collections.Generic.IReadOnlyList<int>! promptIds, int maxNewTokens, float temperature, float topP, System.Random! rng, bool useKvCache, System.Threading.CancellationToken cancellationToken, bool windowPrompt = true, bool windowNonCached = true, int overflowKeep = 0, bool breakOnContextLimit = false) -> System.Collections.Generic.IEnumerable<int>!
+static Nivara.AI.CausalLmOps.operator !=(Nivara.AI.CausalLmOps left, Nivara.AI.CausalLmOps right) -> bool
+static Nivara.AI.CausalLmOps.operator ==(Nivara.AI.CausalLmOps left, Nivara.AI.CausalLmOps right) -> bool
+static Nivara.AI.SamplingHelper.Sample<T>(System.ReadOnlySpan<T> logits, float temperature, float topP, int vocab, System.Random! rng) -> int
+static Nivara.AI.SamplingHelper.Sample<T>(System.ReadOnlySpan<T> logits, float temperature, float topP, System.Random! rng) -> int
+static Nivara.AI.SamplingHelper.Sample<T>(System.ReadOnlySpan<T> logits, int vocab, float temperature, float topP, System.Random! rng) -> int
+static Nivara.AI.TokenSampler.Sample<T>(System.ReadOnlySpan<T> logits, float temperature, float topP, int vocab, System.Random! rng) -> int
+static Nivara.AI.TokenSampler.Sample<T>(System.ReadOnlySpan<T> logits, float temperature, float topP, System.Random! rng) -> int
+static Nivara.AI.TokenSampler.Sample<T>(System.ReadOnlySpan<T> logits, int vocab, float temperature, float topP, System.Random! rng) -> int
+static Nivara.AI.TokenSampling.Sample<T>(System.ReadOnlySpan<T> logits, float temperature, float topP, int vocab, System.Random! rng) -> int
+static Nivara.AI.TokenSampling.Sample<T>(System.ReadOnlySpan<T> logits, float temperature, float topP, System.Random! rng) -> int
+static Nivara.AI.TokenSampling.Sample<T>(System.ReadOnlySpan<T> logits, int vocab, float temperature, float topP, System.Random! rng) -> int
