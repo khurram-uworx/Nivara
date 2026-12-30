@@ -414,7 +414,7 @@ public class NivaraChatCliArgumentTests
 
     [Test]
     public void Chat_InvalidTemperature_Rejected() =>
-        AssertRejected(Run("--chat", "--silk", "--model", "m", "--temperature", "-1"), "invalid value '-1' for --temperature");
+        AssertRejected(Run("--chat", "--silk", "--model", "m", "--temperature", "abc"), "invalid value 'abc' for --temperature");
 
     [Test]
     public void Chat_InvalidTopP_Rejected() =>

@@ -28,6 +28,23 @@ if (args.Length > 0)
 
     NivaraChat.NivaraChatCli.ValidateOrExit(args);
 
+    // Delegated sub-CLIs own their argument parsing/validation.
+    switch (mode)
+    {
+        case "--tinyshakespeare":
+            TransformerMode.Run(args.Skip(1).ToArray());
+            return;
+        case "--smollm":
+            await SmollmMode.Run(args.Skip(1).ToArray());
+            return;
+        case "--qwen":
+            await QwenMode.Run(args.Skip(1).ToArray());
+            return;
+        case "--chat":
+            await ChatMode.Run(args.Skip(1).ToArray());
+            return;
+    }
+
     var ollamaUrl = DefaultOllamaUrl;
     var modelName = DefaultModel;
     string? workflowText = null;
@@ -224,18 +241,6 @@ if (args.Length > 0)
             break;
         case "--online-learning":
             await OnlineLearningMode.Run(ctx);
-            break;
-        case "--tinyshakespeare":
-            TransformerMode.Run(args.Skip(1).ToArray());
-            break;
-        case "--smollm":
-            await SmollmMode.Run(args.Skip(1).ToArray());
-            break;
-        case "--qwen":
-            await QwenMode.Run(args.Skip(1).ToArray());
-            break;
-        case "--chat":
-            await ChatMode.Run(args.Skip(1).ToArray());
             break;
         default:
             PrintUsage();
