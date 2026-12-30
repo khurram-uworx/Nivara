@@ -142,7 +142,7 @@ internal static class ChatMode
     static void ValidateOptions(ChatCliOptions options)
     {
         if (!options.UseSilk)
-            Fail("--chat is Silk-only in Phase 1. Add --silk (CPU chat is deferred).");
+            Fail("--chat is Silk-only. Add --silk (CPU chat is not supported).");
 
         if (string.IsNullOrWhiteSpace(options.ModelPath))
             Fail("missing required --model <path> for --chat. Provide a .gguf file or an HF model directory.");
@@ -225,14 +225,14 @@ internal static class ChatMode
     static void PrintHelp()
     {
         Console.WriteLine("""
-            NivaraChat --chat - local GGUF/HF chat (Phase 1, Silk-only)
+            NivaraChat --chat - local GGUF/HF chat (Silk-only)
 
             Usage:
               dotnet run --project samples/NivaraChat -- --chat --model <path> --silk [options]
 
             Options:
               --model <path>         Model path: .gguf file or HF model directory (required)
-              --tokenizer <dir>      HF tokenizer/config dir (required when --model is a .gguf file)
+              --tokenizer <dir>      HF tokenizer/config dir (optional for GGUF when embedded tokenizer metadata is supported; explicit override when provided)
               --template <name>      Chat template: auto|qwen|llama (default: auto)
               --text "<prompt>"      Single-shot prompt (omit for interactive REPL)
               --max-new-tokens <n>   Max tokens to generate (default: 256)
@@ -241,12 +241,13 @@ internal static class ChatMode
               --seed <n>             RNG seed for sampling (default: 0)
               --kv-cache             Enable KV cache (default)
               --no-kv-cache          Disable KV cache
-              --silk                 Use Silk/OpenCL backend (REQUIRED in Phase 1)
+              --silk                 Use Silk/OpenCL backend (REQUIRED)
               --help, -h             Show this help
 
             Notes:
-              - Phase 1 is Silk-only: missing --silk fails loudly.
-              - GGUF Phase 1 requires --tokenizer <hf-dir> (no GGUF tokenizer extraction).
+              - Silk-only: missing --silk fails loudly.
+              - GGUF without --tokenizer works when embedded tokenizer metadata is supported (e.g. gpt2 BPE with tokens+merges+token_type+known pre). Missing/unsupported embedded tokenizer metadata fails loudly.
+              - --tokenizer <hf-dir> remains supported for GGUF models as an explicit tokenizer override.
               - Unsupported model features / templates / tokenizer files fail loudly.
             """);
     }

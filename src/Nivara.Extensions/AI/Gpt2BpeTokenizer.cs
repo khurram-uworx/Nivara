@@ -94,6 +94,18 @@ public sealed class Gpt2BpeTokenizer
         string? tokenizerJsonPath,
         string unkToken,
         bool? normalizeNfcOverride = null)
+        : this(vocab, merges, tokenizerJsonPath, unkToken, normalizeNfcOverride, null, null)
+    {
+    }
+
+    Gpt2BpeTokenizer(
+        Dictionary<string, int> vocab,
+        List<(string, string)> merges,
+        string? tokenizerJsonPath,
+        string unkToken,
+        bool? normalizeNfcOverride,
+        Regex? declaredSplitRegexOverride,
+        IEnumerable<KeyValuePair<string, int>>? addedTokenOverrides)
     {
         this.vocab = vocab;
         idToToken = new Dictionary<int, string>(vocab.Count);
@@ -114,6 +126,15 @@ public sealed class Gpt2BpeTokenizer
         else
         {
             this.normalizeNfc = normalizeNfcOverride ?? false;
+        }
+
+        if (declaredSplitRegexOverride != null)
+            declaredSplitRegex = declaredSplitRegexOverride;
+
+        if (addedTokenOverrides != null)
+        {
+            foreach (var kvp in addedTokenOverrides)
+                AddAddedToken(kvp.Key, kvp.Value);
         }
 
         if (!vocab.TryGetValue(unkToken, out unkTokenId) && !addedTokens.TryGetValue(unkToken, out unkTokenId))
@@ -157,6 +178,69 @@ public sealed class Gpt2BpeTokenizer
             tokenizerJsonPath,
             unkToken,
             normalizeNfc);
+    }
+
+    internal static Gpt2BpeTokenizer CreateFromGgufGpt2Bpe(
+        IReadOnlyList<string> tokens,
+        IReadOnlyList<string> merges,
+        IReadOnlyList<int> tokenTypes,
+        string pre,
+        int unkTokenId,
+        string source)
+    {
+        ArgumentNullException.ThrowIfNull(tokens);
+        ArgumentNullException.ThrowIfNull(merges);
+        ArgumentNullException.ThrowIfNull(tokenTypes);
+        ArgumentException.ThrowIfNullOrWhiteSpace(pre);
+        ArgumentException.ThrowIfNullOrWhiteSpace(source);
+
+        if (tokens.Count == 0)
+            throw new NotSupportedException($"Unsupported embedded GGUF tokenizer in '{source}': tokenizer.ggml.tokens is empty.");
+        if (merges.Count == 0)
+            throw new NotSupportedException($"Unsupported embedded GGUF tokenizer in '{source}': tokenizer.ggml.merges is empty.");
+        if (tokenTypes.Count != tokens.Count)
+            throw new NotSupportedException($"Unsupported embedded GGUF tokenizer in '{source}': tokenizer.ggml.token_type length ({tokenTypes.Count}) does not match tokens length ({tokens.Count}).");
+        if (unkTokenId < 0 || unkTokenId >= tokens.Count)
+            throw new NotSupportedException($"Unsupported embedded GGUF tokenizer in '{source}': unknown_token_id {unkTokenId} is outside token range [0, {tokens.Count}).");
+
+        var vocab = new Dictionary<string, int>(tokens.Count, StringComparer.Ordinal);
+        for (int i = 0; i < tokens.Count; i++)
+        {
+            var token = tokens[i] ?? throw new NotSupportedException($"Unsupported embedded GGUF tokenizer in '{source}': tokenizer.ggml.tokens[{i}] is null.");
+            if (!vocab.TryAdd(token, i))
+                throw new NotSupportedException($"Unsupported embedded GGUF tokenizer in '{source}': duplicate token string at id {i}.");
+        }
+
+        var mergePairs = new List<(string, string)>(merges.Count);
+        for (int i = 0; i < merges.Count; i++)
+        {
+            var merge = merges[i] ?? throw new NotSupportedException($"Unsupported embedded GGUF tokenizer in '{source}': tokenizer.ggml.merges[{i}] is null.");
+            int space = merge.IndexOf(' ');
+            if (space <= 0 || space >= merge.Length - 1)
+                throw new NotSupportedException($"Unsupported embedded GGUF tokenizer in '{source}': tokenizer.ggml.merges[{i}] is not a valid BPE merge entry.");
+            mergePairs.Add((merge[..space], merge[(space + 1)..]));
+        }
+
+        Regex? pretokenizeRegex = pre switch
+        {
+            "qwen2" => new Regex(
+                @"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+",
+                RegexOptions.Compiled | RegexOptions.CultureInvariant),
+            "gpt-2" or "gpt2" => null, // use built-in GPT-2 BytePretoken path
+            _ => throw new NotSupportedException($"Unsupported embedded GGUF tokenizer in '{source}': no proven pretokenizer mapping for tokenizer.ggml.pre='{pre}' (no guessing). Supported pre values: qwen2, gpt-2, gpt2.")
+        };
+
+        // Control (3) and user-defined (4) tokens are treated as added/special tokens.
+        var added = new List<KeyValuePair<string, int>>();
+        for (int i = 0; i < tokens.Count; i++)
+        {
+            int type = tokenTypes[i];
+            if (type is 3 or 4)
+                added.Add(new KeyValuePair<string, int>(tokens[i], i));
+        }
+
+        string unkToken = tokens[unkTokenId];
+        return new Gpt2BpeTokenizer(vocab, mergePairs, tokenizerJsonPath: null, unkToken: unkToken, normalizeNfcOverride: false, pretokenizeRegex, added);
     }
 
     /// <summary>

@@ -402,6 +402,161 @@ public class GgufModelProbeTests
             writer.Write(0f);
     }
 
+
+    [Test]
+    public void ProbeGguf_EmbeddedGpt2BpeTokenizerCapability_Supported()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "qwen2.gguf");
+            WriteSupportedGpt2BpeGguf(path);
+
+            var spec = GgufModelProbe.ProbeGguf(path);
+
+            Assert.That(spec.EmbeddedTokenizer.Kind, Is.EqualTo(GgufEmbeddedTokenizerKind.Gpt2Bpe));
+            Assert.That(spec.EmbeddedTokenizer.IsSupported, Is.True);
+            Assert.That(spec.EmbeddedTokenizer.Model, Is.EqualTo("gpt2"));
+            Assert.That(spec.EmbeddedTokenizer.Pre, Is.EqualTo("qwen2"));
+            Assert.That(spec.EmbeddedTokenizer.Reason, Does.Contain("supported").IgnoreCase);
+            Assert.That(spec.DetectedCapabilities, Does.Contain("embedded-tokenizer-supported"));
+        }
+        finally
+        {
+            DeleteTempDir(dir);
+        }
+    }
+
+    [Test]
+    public void ProbeGguf_EmbeddedTokenizerCapability_MissingMerges_FailsCapability()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "missing-merges.gguf");
+            var (tokens, _, tokenTypes) = MinimalTokenizerMetadata();
+            WriteMinimalGguf(path, architecture: "qwen2", includeOutputWeight: false, includeBias: true,
+                tokenizerModel: "gpt2", tokenizerTokens: tokens, tokenizerMerges: null, tokenizerTokenTypes: tokenTypes,
+                tokenizerPre: "qwen2", bosTokenId: 1, eosTokenId: 2);
+
+            var spec = GgufModelProbe.ProbeGguf(path);
+
+            Assert.That(spec.EmbeddedTokenizer.IsSupported, Is.False);
+            Assert.That(spec.EmbeddedTokenizer.Reason, Does.Contain("merges").IgnoreCase);
+        }
+        finally
+        {
+            DeleteTempDir(dir);
+        }
+    }
+
+    [Test]
+    public void ProbeGguf_EmbeddedTokenizerCapability_LlamaStyle_FailsCapability()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "llama-style.gguf");
+            var (tokens, _, tokenTypes) = MinimalTokenizerMetadata();
+            WriteMinimalGguf(path, architecture: "qwen2", includeOutputWeight: false, includeBias: true,
+                tokenizerModel: "llama", tokenizerTokens: tokens, tokenizerMerges: null, tokenizerTokenTypes: tokenTypes,
+                tokenizerPre: "default", bosTokenId: 1, eosTokenId: 2);
+
+            var spec = GgufModelProbe.ProbeGguf(path);
+
+            Assert.That(spec.EmbeddedTokenizer.IsSupported, Is.False);
+            Assert.That(spec.EmbeddedTokenizer.Model, Is.EqualTo("llama"));
+            Assert.That(spec.EmbeddedTokenizer.Reason, Does.Contain("SentencePiece/llama-style").IgnoreCase);
+        }
+        finally
+        {
+            DeleteTempDir(dir);
+        }
+    }
+
+    [Test]
+    public void ProbeGguf_EmbeddedTokenizerCapability_UnknownPre_FailsCapability()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "unknown-pre.gguf");
+            var (tokens, merges, tokenTypes) = MinimalTokenizerMetadata();
+            WriteMinimalGguf(path, architecture: "qwen2", includeOutputWeight: false, includeBias: true,
+                tokenizerModel: "gpt2", tokenizerTokens: tokens, tokenizerMerges: merges, tokenizerTokenTypes: tokenTypes,
+                tokenizerPre: "unknown-pre", bosTokenId: 1, eosTokenId: 2);
+
+            var spec = GgufModelProbe.ProbeGguf(path);
+
+            Assert.That(spec.EmbeddedTokenizer.IsSupported, Is.False);
+            Assert.That(spec.EmbeddedTokenizer.Reason, Does.Contain("pretokenizer").IgnoreCase);
+            Assert.That(spec.EmbeddedTokenizer.Reason, Does.Contain("unknown-pre"));
+        }
+        finally
+        {
+            DeleteTempDir(dir);
+        }
+    }
+
+    [Test]
+    public void ProbeGguf_EmbeddedTokenizerCapability_MissingTokenType_FailsCapability()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            var path = Path.Combine(dir, "missing-tokentype.gguf");
+            var (tokens, merges, _) = MinimalTokenizerMetadata();
+            WriteMinimalGguf(path, architecture: "qwen2", includeOutputWeight: false, includeBias: true,
+                tokenizerModel: "gpt2", tokenizerTokens: tokens, tokenizerMerges: merges, tokenizerTokenTypes: null,
+                tokenizerPre: "qwen2", bosTokenId: 1, eosTokenId: 2);
+
+            var spec = GgufModelProbe.ProbeGguf(path);
+
+            Assert.That(spec.EmbeddedTokenizer.IsSupported, Is.False);
+            Assert.That(spec.EmbeddedTokenizer.Reason, Does.Contain("token_type").IgnoreCase);
+        }
+        finally
+        {
+            DeleteTempDir(dir);
+        }
+    }
+
+    static (string[] Tokens, string[] Merges, int[] TokenTypes) MinimalTokenizerMetadata()
+    {
+        // Minimal GPT-2-like BPE vocab sufficient for tokenizer building tests.
+        // Includes ChatML special tokens used by Qwen/Llama chat templates.
+        var tokens = new[]
+        {
+            "!", "\"", "#", "$", "%", "&", "'", "(", ")", "*", "+", ",", "-", ".", "/",
+            "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+            ":", ";", "<", "=", ">", "?", "@",
+            "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
+            "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",
+            "[", "]", "_",
+            "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m",
+            "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
+            "\u0120t", "\u0120a", "\u0120the", "in", "er",
+            "<|endoftext|>", "<|im_start|>", "<|im_end|>"
+        };
+        var merges = new[] { "\u0120 t", "\u0120 a", "i n", "e r", "\u0120t h" };
+        var tokenTypes = new int[tokens.Length];
+        for (int i = 0; i < tokenTypes.Length; i++) tokenTypes[i] = 1; // normal
+        tokenTypes[^3] = 3; // <|endoftext|> control
+        tokenTypes[^2] = 3; // <|im_start|>
+        tokenTypes[^1] = 3; // <|im_end|>
+        return (tokens, merges, tokenTypes);
+    }
+
+    static void WriteSupportedGpt2BpeGguf(string path)
+    {
+        var (tokens, merges, tokenTypes) = MinimalTokenizerMetadata();
+        int bos = Array.IndexOf(tokens, "<|endoftext|>");
+        int eos = Array.IndexOf(tokens, "<|im_end|>");
+        WriteMinimalGguf(path, architecture: "qwen2", includeOutputWeight: false, includeBias: true,
+            tokenizerModel: "gpt2", tokenizerTokens: tokens, tokenizerMerges: merges, tokenizerTokenTypes: tokenTypes,
+            tokenizerPre: "qwen2", bosTokenId: bos, eosTokenId: eos, unkTokenId: bos, padTokenId: bos,
+            chatTemplate: "{% for message in messages %}<|im_start|>{{ message['role'] }}\n{{ message['content'] }}<|im_end|>\n{% endfor %}{% if add_generation_prompt %}<|im_start|>assistant\n{% endif %}");
+    }
     static void WriteMinimalGguf(
         string path,
         string architecture,
@@ -412,7 +567,17 @@ public class GgufModelProbeTests
         string? extraMetadataKey = null,
         float? extraMetadataFloat = null,
         string? extraMetadataString = null,
-        string? omitMetadataKey = null)
+        string? omitMetadataKey = null,
+        string? tokenizerModel = "gpt2",
+        string[]? tokenizerTokens = null,
+        string[]? tokenizerMerges = null,
+        int[]? tokenizerTokenTypes = null,
+        string? tokenizerPre = null,
+        int? bosTokenId = null,
+        int? eosTokenId = null,
+        int? unkTokenId = null,
+        int? padTokenId = null,
+        string? chatTemplate = null)
     {
         using var stream = File.Create(path);
         using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: false);
@@ -448,6 +613,24 @@ public class GgufModelProbeTests
         void AddString(string k, string v) => metadata.Add((k, () => { WString(writer, k); writer.Write((uint)GgufValueType.String); WString(writer, v); }));
         void AddU32(string k, uint v) => metadata.Add((k, () => { WString(writer, k); writer.Write((uint)GgufValueType.Uint32); writer.Write(v); }));
         void AddF32(string k, float v) => metadata.Add((k, () => { WString(writer, k); writer.Write((uint)GgufValueType.Float32); writer.Write(v); }));
+        void AddStringArray(string k, string[] values) => metadata.Add((k, () =>
+        {
+            WString(writer, k);
+            writer.Write((uint)GgufValueType.Array);
+            writer.Write((uint)GgufValueType.String);
+            writer.Write((ulong)values.Length);
+            foreach (var v in values) WString(writer, v);
+        }
+        ));
+        void AddIntArray(string k, int[] values) => metadata.Add((k, () =>
+        {
+            WString(writer, k);
+            writer.Write((uint)GgufValueType.Array);
+            writer.Write((uint)GgufValueType.Int32);
+            writer.Write((ulong)values.Length);
+            foreach (var v in values) writer.Write(v);
+        }
+        ));
 
         AddString("general.architecture", architecture);
         AddU32($"{architecture}.embedding_length", 8);
@@ -458,7 +641,21 @@ public class GgufModelProbeTests
         AddU32($"{architecture}.context_length", 32);
         AddF32($"{architecture}.attention.layer_norm_rms_epsilon", 1e-6f);
         AddF32($"{architecture}.rope.freq_base", 10000f);
-        AddString("tokenizer.ggml.model", "gpt2");
+        if (tokenizerModel is not null)
+            AddString("tokenizer.ggml.model", tokenizerModel);
+        if (tokenizerPre is not null)
+            AddString("tokenizer.ggml.pre", tokenizerPre);
+        if (tokenizerTokens is not null)
+            AddStringArray("tokenizer.ggml.tokens", tokenizerTokens);
+        if (tokenizerMerges is not null)
+            AddStringArray("tokenizer.ggml.merges", tokenizerMerges);
+        if (tokenizerTokenTypes is not null)
+            AddIntArray("tokenizer.ggml.token_type", tokenizerTokenTypes);
+        if (bosTokenId is not null) AddU32("tokenizer.ggml.bos_token_id", (uint)bosTokenId.Value);
+        if (eosTokenId is not null) AddU32("tokenizer.ggml.eos_token_id", (uint)eosTokenId.Value);
+        if (unkTokenId is not null) AddU32("tokenizer.ggml.unknown_token_id", (uint)unkTokenId.Value);
+        if (padTokenId is not null) AddU32("tokenizer.ggml.padding_token_id", (uint)padTokenId.Value);
+        if (chatTemplate is not null) AddString("tokenizer.chat_template", chatTemplate);
         if (extraMetadataKey is not null && extraMetadataFloat is not null)
             AddF32(extraMetadataKey, extraMetadataFloat.Value);
         if (extraMetadataKey is not null && extraMetadataString is not null)

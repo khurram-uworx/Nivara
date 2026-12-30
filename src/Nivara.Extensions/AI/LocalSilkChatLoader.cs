@@ -23,17 +23,14 @@ public static class LocalSilkChatLoader
         ArgumentNullException.ThrowIfNull(options);
         ArgumentException.ThrowIfNullOrWhiteSpace(options.ModelPath);
 
-        var spec = GgufModelProbe.Probe(options.ModelPath);
-        string tokenizerDir = ResolveTokenizerDir(spec, options);
-        var tokenizer = LoadTokenizer(tokenizerDir);
-        string? chatTemplateText = ReadChatTemplateText(tokenizerDir);
+        var (spec, tokenizer, chatTemplateText) = LoadSpecAndTokenizer(options);
         var templateKind = LocalChatTemplateResolver.Resolve(spec, options.Template, chatTemplateText, tokenizer);
         var stopTokenIds = ResolveStopTokenIds(spec, templateKind, tokenizer);
 
         if (!options.RequireSilk)
         {
             throw new NotSupportedException(
-                "Phase 1 local GGUF/HF chat is Silk-only. CPU chat is deferred. Set RequireSilk=true (default) and run on a machine with a usable Silk/OpenCL runtime.");
+                "Local GGUF/HF chat is Silk-only. CPU chat is deferred. Set RequireSilk=true (default) and run on a machine with a usable Silk/OpenCL runtime.");
         }
 
         try
@@ -49,33 +46,59 @@ public static class LocalSilkChatLoader
             and not DirectoryNotFoundException and not InvalidOperationException)
         {
             throw new InvalidOperationException(
-                $"Failed to load Silk chat bundle for '{spec.SourcePath}'. Phase 1 requires a usable Silk/OpenCL runtime and a supported Llama-family model. " +
+                $"Failed to load Silk chat bundle for '{spec.SourcePath}'. Requires a usable Silk/OpenCL runtime and a supported Llama-family model. " +
                 $"Underlying error: {ex.Message}", ex);
         }
     }
 
-    static string ResolveTokenizerDir(LocalLlamaModelSpec spec, LocalSilkChatLoadOptions options)
+    static (LocalLlamaModelSpec Spec, Gpt2BpeTokenizer Tokenizer, string? ChatTemplateText) LoadSpecAndTokenizer(LocalSilkChatLoadOptions options)
     {
+        string modelPath = options.ModelPath;
+        if (File.Exists(modelPath) && modelPath.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase))
+            return LoadGgufSpecAndTokenizer(options);
+
+        var spec = GgufModelProbe.Probe(modelPath);
         if (spec.SourceKind == LocalModelSourceKind.HfDirectory)
-            return spec.SourcePath;
-
-        if (string.IsNullOrWhiteSpace(options.TokenizerPath))
         {
-            throw new ArgumentException(
-                $"GGUF model '{spec.SourcePath}' requires --tokenizer <hf-dir>. " +
-                "Phase 1 does not extract tokenizers from GGUF metadata; provide an HF tokenizer/config directory (vocab.json + merges.txt, and tokenizer.json/tokenizer_config.json when available).",
-                nameof(options));
+            var tokenizer = LoadTokenizer(spec.SourcePath);
+            return (spec, tokenizer, ReadChatTemplateText(spec.SourcePath));
         }
 
-        string tokenizerDir = options.TokenizerPath;
-        if (!Directory.Exists(tokenizerDir))
+        throw new NotSupportedException($"Unsupported model source '{spec.SourcePath}'. Expected a .gguf file or an HF model directory.");
+    }
+
+    static (LocalLlamaModelSpec Spec, Gpt2BpeTokenizer Tokenizer, string? ChatTemplateText) LoadGgufSpecAndTokenizer(LocalSilkChatLoadOptions options)
+    {
+        string ggufPath = options.ModelPath;
+        using var stream = File.OpenRead(ggufPath);
+        using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: false);
+        var container = GgufReader.ReadContainer(reader, ggufPath);
+        var spec = GgufModelProbe.ProbeGguf(container, ggufPath);
+
+        if (!string.IsNullOrWhiteSpace(options.TokenizerPath))
         {
-            throw new DirectoryNotFoundException(
-                $"Tokenizer directory not found: '{tokenizerDir}'. GGUF model '{spec.SourcePath}' requires --tokenizer <hf-dir> containing vocab.json and merges.txt.");
+            string tokenizerDir = options.TokenizerPath;
+            if (!Directory.Exists(tokenizerDir))
+            {
+                throw new DirectoryNotFoundException(
+                    $"Tokenizer directory not found: '{tokenizerDir}'. GGUF model '{spec.SourcePath}' requires --tokenizer <hf-dir> containing vocab.json and merges.txt.");
+            }
+
+            ValidateTokenizerFiles(tokenizerDir, spec.SourcePath);
+            var tokenizer = LoadTokenizer(tokenizerDir);
+            return (spec, tokenizer, ReadChatTemplateText(tokenizerDir));
         }
 
-        ValidateTokenizerFiles(tokenizerDir, spec.SourcePath);
-        return tokenizerDir;
+        if (!spec.EmbeddedTokenizer.IsSupported)
+        {
+            throw new NotSupportedException(
+                $"GGUF model '{spec.SourcePath}' cannot be loaded without --tokenizer because embedded tokenizer metadata is not usable: {spec.EmbeddedTokenizer.Reason} " +
+                "Provide --tokenizer <hf-dir> with a matching HF tokenizer directory (vocab.json + merges.txt, and tokenizer.json/tokenizer_config.json when available) as an explicit override.");
+        }
+
+        var embeddedTokenizer = GgufTokenizerBuilder.BuildGpt2BpeTokenizer(container.Metadata, ggufPath);
+        var chatTemplate = GgufTokenizerBuilder.ReadChatTemplate(container.Metadata);
+        return (spec, embeddedTokenizer, chatTemplate);
     }
 
     static void ValidateTokenizerFiles(string tokenizerDir, string modelSource)
@@ -87,7 +110,7 @@ public static class LocalSilkChatLoader
             throw new FileNotFoundException(
                 $"Tokenizer directory '{tokenizerDir}' is missing required tokenizer files for model '{modelSource}'. " +
                 "Expected 'vocab.json' and 'merges.txt' (and tokenizer.json/tokenizer_config.json when available). " +
-                "GGUF Phase 1 requires --tokenizer <hf-dir> with HF BPE tokenizer files.");
+                "Provide --tokenizer <hf-dir> with matching HF BPE tokenizer files.");
         }
     }
 

@@ -83,7 +83,7 @@ This matrix is the single source of truth for NivaraChat CLI mode/knob support. 
 - **Qwen precision/quant/flash-decode/mode constraints.** `fp16` is rejected. `bf16` is rejected on CPU (non-Silk) for Qwen modes; Silk accepts `f32/bf16/native`. `ecommerce-extract` is Silk-only and requires adapter/merge-adapter + text. `worklog` is greedy/deterministic and rejects `--merge-adapter` and sampling knobs.
 - **RAG / Laya adaptive surfaces.** `--rag*` and `--embed` use the Silk embedder/index path when `--silk` is selected. `--rag-adaptive` / `--rag-adaptive-eval` also use the Laya decision/encoder path (and adaptive-eval can use Silk head-training/parity paths) when `--silk` is selected.
 - **TinyShakespeare.** Supports `--silk` and KV-cache options; no precision/quantization/flash-decode/adapter knobs.
-- **Local GGUF/HF chat (`--chat`, Phase 1).** Silk-only. Requires `--model <.gguf|hf-dir>` and `--silk`. A GGUF model also requires `--tokenizer <hf-dir>` (no GGUF tokenizer extraction in Phase 1). Supported knobs: `--template auto|qwen|llama`, `--text`, `--max-new-tokens`, `--temperature`, `--top-p`, `--seed`, `--kv-cache`/`--no-kv-cache`. Unknown/invalid options and unsupported model features/templates/tokenizers fail loudly (exit 1).
+- **Local GGUF/HF chat (`--chat`).** Silk-only. Requires `--model <.gguf|hf-dir>` and `--silk`. A GGUF model can load without `--tokenizer` when embedded tokenizer metadata is supported (currently gpt2 BPE with `tokens`+`merges`+`token_type` and a known pretokenizer mapping such as `qwen2`); `--tokenizer <hf-dir>` remains supported as an explicit override. Missing/unsupported embedded tokenizer metadata fails loudly with an actionable diagnostic. Supported knobs: `--template auto|qwen|llama`, `--text`, `--max-new-tokens`, `--temperature`, `--top-p`, `--seed`, `--kv-cache`/`--no-kv-cache`. Unknown/invalid options and unsupported model features/templates/tokenizers fail loudly (exit 1).
 
 ## What it does
 
@@ -707,7 +707,7 @@ Phase 1 supported envelope:
 - Local GGUF file or local HF safetensors model directory.
 - Llama-family baseline that maps to the existing runtime (`llama`/`qwen2` architecture shape, RMSNorm, RoPE, GQA, SwiGLU MLP; no q/k norm, attention gate, logit softcapping, alternating sliding-window pattern, MoE/vision/unsupported block semantics).
 - GGUF tensor types supported by the existing decoder (`F32`, `F16`, `BF16`, `Q8_0`, `Q5_0`, `Q4_0`, `Q4_K`, `Q6_K`); unsupported types fail loudly.
-- Tokenizer: HF tokenizer/config directory. GGUF requires `--tokenizer <hf-dir>` (no GGUF tokenizer extraction in Phase 1).
+- Tokenizer: HF tokenizer/config directory, or GGUF-embedded gpt2 BPE tokenizer metadata when supported (tokens+merges+token_type+known pre, e.g. `qwen2`). For GGUF, `--tokenizer <hf-dir>` is optional when embedded tokenizer metadata is supported and remains supported as an explicit override. Missing/unsupported embedded tokenizer metadata fails loudly.
 - Chat template: `auto` / `qwen` / `llama` (ChatML-based Phase 1 path); unsupported/mismatched templates fail loudly.
 - Execution: Silk/OpenCL only. Missing `--silk` or no usable Silk path for the model fails loudly.
 

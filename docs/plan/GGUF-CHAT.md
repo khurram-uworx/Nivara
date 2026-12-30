@@ -81,6 +81,8 @@ The design center is the capability check, not a hardcoded arch-name allowlist. 
 - Expand supported GGUF quant/tensor types as decoder/runtime support lands, only where the Silk runtime path is correct.
 - No CPU chat path. Phase 2 stays Silk-first/Silk-only.
 
+Status note (#2133, 2026-12-30): initial embedded tokenizer support landed for GGUF gpt2 BPE metadata with a proven pretokenizer mapping (`pre=qwen2`), using GGUF `tokens`/`merges`/`token_type`/special ids and GGUF `tokenizer.chat_template` when no `--tokenizer` dir is supplied. `--tokenizer <hf-dir>` remains an explicit override. Missing/unsupported embedded tokenizer metadata fails loudly (including SentencePiece/llama-style vocab+scores-only models). Remaining Phase 2 work continues under #2134/#2132.
+
 ## Phase 3
 
 - Broader architecture families beyond the current Llama-family runtime where feasible.
@@ -102,7 +104,7 @@ Phase 2 issues (Silk-only, witness-driven; pickup order):
 
 | Order | Issue | Status | Notes |
 |---:|---:|---|---|
-| 1 | [#2133](https://github.com/khurram-uworx/Nivara/issues/2133) GGUF chat Phase 2: embedded tokenizer extraction for single-file Silk chat | open | Single-file GGUF UX when embedded tokenizer metadata is supported; keep `--tokenizer <hf-dir>` working; loud failures for missing/unsupported tokenizer metadata. |
+| 1 | [#2133](https://github.com/khurram-uworx/Nivara/issues/2133) GGUF chat Phase 2: embedded tokenizer extraction for single-file Silk chat | in progress (PR pending) | Implemented initial embedded tokenizer capability reporting + gpt2 BPE builder (tokens/merges/token_type + known `pre=qwen2`) with loud failures for missing/unsupported metadata; GGUF no-`--tokenizer` path loads when supported, `--tokenizer <hf-dir>` remains explicit override. |
 | 2 | [#2134](https://github.com/khurram-uworx/Nivara/issues/2134) GGUF chat Phase 2: broader GGUF mapping and tensor/type coverage for Silk chat | open | Broader tensor-name aliasing/config mapping + decoder/Silk tensor-type coverage where runtime-correct; no new runtime semantics. |
 | 3 | [#2132](https://github.com/khurram-uworx/Nivara/issues/2132) GGUF chat Phase 2: witness-driven Silk runtime feature gates | open | Witness-driven runtime capabilities (q/k norm, softcapping, sliding-window/alternating attention, attention gate, extra norms/block semantics as needed); feature-gated, loud failures for unsupported features. |
 
