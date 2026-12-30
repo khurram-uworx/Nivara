@@ -9,9 +9,9 @@ public sealed record LocalSilkChatLoadOptions
     public required string ModelPath { get; init; }
 
     /// <summary>
-    /// HF tokenizer/config directory. Required for GGUF models in Phase 1 because GGUF-embedded tokenizer
-    /// extraction is not supported; ignored when <see cref="ModelPath"/> is an HF directory (the model
-    /// directory is used).
+    /// HF tokenizer/config directory. Optional for GGUF models when embedded tokenizer metadata is supported;
+    /// when provided for a GGUF model it is used as an explicit tokenizer override. Ignored when <see cref="ModelPath"/>
+    /// is an HF directory (the model directory is used).
     /// </summary>
     public string? TokenizerPath { get; init; }
 

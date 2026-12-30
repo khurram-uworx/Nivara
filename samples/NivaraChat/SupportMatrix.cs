@@ -153,7 +153,7 @@ internal static class SupportMatrix
                 FlashDecode: "N/A.",
                 KvCache: "default on; --kv-cache / --no-kv-cache.",
                 Adapter: "N/A.",
-                Notes: "Phase 1 local GGUF/HF chat. Requires --silk and --model <.gguf|hf-dir>. GGUF requires --tokenizer <hf-dir>. --template auto|qwen|llama (default auto). --text single-shot; omit for REPL. Generation knobs: --max-new-tokens/--temperature/--top-p/--seed. Unsupported features/options fail loudly; no silent fallback; Silk-only (no CPU fallback)."));
+                Notes: "Local GGUF/HF chat (Silk-only). Requires --silk and --model <.gguf|hf-dir>. GGUF can load without --tokenizer when embedded tokenizer metadata is supported (gpt2 BPE with tokens+merges+token_type+known pre); --tokenizer <hf-dir> remains supported as explicit override. --template auto|qwen|llama (default auto). --text single-shot; omit for REPL. Generation knobs: --max-new-tokens/--temperature/--top-p/--seed. Unsupported features/options/tokenizer metadata fail loudly; no silent fallback; Silk-only (no CPU fallback)."));
         }
 
         return entries;
@@ -200,7 +200,7 @@ internal static class SupportMatrix
         sb.AppendLine("- **Qwen precision/quant/flash-decode/mode constraints.** `fp16` is rejected. `bf16` is rejected on CPU (non-Silk) for Qwen modes; Silk accepts `f32/bf16/native`. `ecommerce-extract` is Silk-only and requires adapter/merge-adapter + text. `worklog` is greedy/deterministic and rejects `--merge-adapter` and sampling knobs.");
         sb.AppendLine("- **RAG / Laya adaptive surfaces.** `--rag*` and `--embed` use the Silk embedder/index path when `--silk` is selected. `--rag-adaptive` / `--rag-adaptive-eval` also use the Laya decision/encoder path (and adaptive-eval can use Silk head-training/parity paths) when `--silk` is selected.");
         sb.AppendLine("- **TinyShakespeare.** Supports `--silk` and KV-cache options; no precision/quantization/flash-decode/adapter knobs.");
-        sb.AppendLine("- **Local GGUF/HF chat (`--chat`, Phase 1).** Silk-only. Requires `--model <.gguf|hf-dir>` and `--silk`. A GGUF model also requires `--tokenizer <hf-dir>` (no GGUF tokenizer extraction in Phase 1). Supported knobs: `--template auto|qwen|llama`, `--text`, `--max-new-tokens`, `--temperature`, `--top-p`, `--seed`, `--kv-cache`/`--no-kv-cache`. Unknown/invalid options and unsupported model features/templates/tokenizers fail loudly (exit 1).");
+        sb.AppendLine("- **Local GGUF/HF chat (`--chat`).** Silk-only. Requires `--model <.gguf|hf-dir>` and `--silk`. A GGUF model can load without `--tokenizer` when embedded tokenizer metadata is supported (gpt2 BPE with tokens+merges+token_type+known pre); `--tokenizer <hf-dir>` remains supported as an explicit override. Missing/unsupported embedded tokenizer metadata fails loudly with an actionable diagnostic. Supported knobs: `--template auto|qwen|llama`, `--text`, `--max-new-tokens`, `--temperature`, `--top-p`, `--seed`, `--kv-cache`/`--no-kv-cache`. Unknown/invalid options and unsupported model features/templates/tokenizers fail loudly (exit 1).");
 
         return sb.ToString();
     }

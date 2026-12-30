@@ -396,7 +396,7 @@ public static class GgufModelProbe
             issues.Add($"missing required GGUF metadata field '{key}' in '{source}'");
     }
 
-    static GgufEmbeddedTokenizerCapability DetectEmbeddedTokenizerCapability(Dictionary<string, object?> metadata, string source)
+    internal static GgufEmbeddedTokenizerCapability DetectEmbeddedTokenizerCapability(Dictionary<string, object?> metadata, string source)
     {
         bool hasModel = metadata.TryGetValue("tokenizer.ggml.model", out var modelObj) && modelObj is not null;
         bool hasTokens = metadata.TryGetValue("tokenizer.ggml.tokens", out var tokensObj) && tokensObj is not null;

@@ -123,19 +123,28 @@ public sealed class LocalSilkChatLoaderTests
     }
 
     [Test]
-    public void Load_GgufWithoutTokenizerPath_FailsLoudly()
+    public void Load_GgufWithoutTokenizerPath_MissingEmbeddedTokenizerMetadata_FailsLoudly()
     {
-        if (!File.Exists(QwenGgufPath))
-            Assert.Ignore($"Qwen GGUF witness not present: {QwenGgufPath}");
-
-        var ex = Assert.Throws<ArgumentException>(() => LocalSilkChatLoader.Load(new LocalSilkChatLoadOptions
+        var dir = Path.Combine(Path.GetTempPath(), "nivara-loader-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
         {
-            ModelPath = QwenGgufPath,
-            TokenizerPath = null
-        }));
+            var path = Path.Combine(dir, "model.gguf");
+            WriteMinimalGgufMissingTokenizerMetadata(path);
 
-        Assert.That(ex!.Message, Does.Contain("--tokenizer").IgnoreCase);
-        Assert.That(ex.Message, Does.Contain("GGUF").IgnoreCase);
+            var ex = Assert.Throws<NotSupportedException>(() => LocalSilkChatLoader.Load(new LocalSilkChatLoadOptions
+            {
+                ModelPath = path,
+                TokenizerPath = null
+            }));
+
+            Assert.That(ex!.Message, Does.Contain("embedded tokenizer").IgnoreCase);
+            Assert.That(ex.Message, Does.Contain("--tokenizer").IgnoreCase);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
     }
 
     [Test]
@@ -231,6 +240,30 @@ public sealed class LocalSilkChatLoaderTests
 
     [Test]
     [Category("Gpu")]
+    public void Load_QwenGgufWithoutTokenizerPath_EmbeddedTokenizer_ReturnsRunnableSilkBundle()
+    {
+        if (!File.Exists(QwenGgufPath))
+            Assert.Ignore($"Qwen GGUF not found: {QwenGgufPath}");
+        try { using var probe = new SilkRuntime(); }
+        catch (Exception ex) { Assert.Ignore($"SilkRuntime unavailable; skipping. {ex.GetType().Name}: {ex.Message}"); }
+
+        using var bundle = LocalSilkChatLoader.Load(new LocalSilkChatLoadOptions
+        {
+            ModelPath = QwenGgufPath,
+            Template = "auto"
+        });
+
+        Assert.That(bundle.Spec.SourceKind, Is.EqualTo(LocalModelSourceKind.Gguf));
+        Assert.That(bundle.Spec.EmbeddedTokenizer.IsSupported, Is.True);
+        Assert.That(bundle.TemplateKind, Is.EqualTo(LocalChatTemplateKind.Qwen));
+        bundle.ResetCache();
+        var promptIds = bundle.EncodePrompt(bundle.RenderPrompt([new Microsoft.Extensions.AI.ChatMessage(Microsoft.Extensions.AI.ChatRole.User, "Reply with one word: hello.")], true));
+        var argmax = bundle.PrefillArgmax(promptIds.ToArray());
+        Assert.That(argmax, Is.Not.Null);
+    }
+
+    [Test]
+    [Category("Gpu")]
     public void Load_QwenHfDir_ReturnsRunnableSilkBundle()
     {
         if (!HasQwenHfModelDir())
@@ -284,4 +317,85 @@ public sealed class LocalSilkChatLoaderTests
         TokenizerHint: "test",
         TensorNames: [],
         DetectedCapabilities: ["llama-family-baseline"]);
+
+    static void WriteMinimalGgufMissingTokenizerMetadata(string path)
+    {
+        // Valid qwen2 model shape, but tokenizer metadata is intentionally missing tokens/merges/pre.
+        using var stream = File.Create(path);
+        using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: false);
+        writer.Write(0x46554747u);
+        writer.Write(3u);
+
+        var tensorNames = new List<string>
+        {
+            "token_embd.weight", "blk.0.attn_norm.weight", "blk.0.ffn_norm.weight",
+            "blk.0.attn_q.weight", "blk.0.attn_k.weight", "blk.0.attn_v.weight", "blk.0.attn_output.weight",
+            "blk.0.attn_q.bias", "blk.0.attn_k.bias", "blk.0.attn_v.bias",
+            "blk.0.ffn_gate.weight", "blk.0.ffn_up.weight", "blk.0.ffn_down.weight", "output_norm.weight"
+        };
+
+        var metadata = new List<Action>();
+        void AddString(string k, string v) { metadata.Add(() => { WString(writer, k); writer.Write((uint)GgufValueType.String); WString(writer, v); }); }
+        void AddU32(string k, uint v) { metadata.Add(() => { WString(writer, k); writer.Write((uint)GgufValueType.Uint32); writer.Write(v); }); }
+        void AddF32(string k, float v) { metadata.Add(() => { WString(writer, k); writer.Write((uint)GgufValueType.Float32); writer.Write(v); }); }
+
+        AddString("general.architecture", "qwen2");
+        AddU32("qwen2.embedding_length", 8);
+        AddU32("qwen2.block_count", 1);
+        AddU32("qwen2.attention.head_count", 2);
+        AddU32("qwen2.attention.head_count_kv", 2);
+        AddU32("qwen2.feed_forward_length", 16);
+        AddU32("qwen2.context_length", 32);
+        AddF32("qwen2.attention.layer_norm_rms_epsilon", 1e-6f);
+        AddF32("qwen2.rope.freq_base", 10000f);
+        AddString("tokenizer.ggml.model", "gpt2");
+
+        writer.Write((ulong)tensorNames.Count);
+        writer.Write((ulong)metadata.Count);
+        foreach (var write in metadata) write();
+
+        ulong offset = 0;
+        var bytes = new List<byte[]>();
+        foreach (var name in tensorNames)
+        {
+            var (dims, data) = TensorSpec(name);
+            WString(writer, name);
+            writer.Write((uint)dims.Length);
+            foreach (var d in dims) writer.Write(d);
+            writer.Write((uint)GgmlType.F32);
+            writer.Write(offset);
+            bytes.Add(data);
+            offset += (ulong)data.Length;
+        }
+
+        var dataStart = GgufReader.AlignUp((ulong)stream.Position, 32);
+        while ((ulong)stream.Position < dataStart) writer.Write((byte)0);
+        foreach (var b in bytes) writer.Write(b);
+    }
+
+    static (ulong[] Dims, byte[] Bytes) TensorSpec(string name)
+    {
+        if (string.Equals(name, "token_embd.weight", StringComparison.Ordinal)) return ([8ul, 16ul], BytesF32(16 * 8));
+        if (string.Equals(name, "output_norm.weight", StringComparison.Ordinal)) return ([8ul], BytesF32(8));
+        if (name.EndsWith("attn_norm.weight", StringComparison.Ordinal) || name.EndsWith("ffn_norm.weight", StringComparison.Ordinal)) return ([8ul], BytesF32(8));
+        if (name.EndsWith("attn_q.weight", StringComparison.Ordinal) || name.EndsWith("attn_k.weight", StringComparison.Ordinal) || name.EndsWith("attn_v.weight", StringComparison.Ordinal) || name.EndsWith("attn_output.weight", StringComparison.Ordinal)) return ([8ul, 8ul], BytesF32(8 * 8));
+        if (name.EndsWith("attn_q.bias", StringComparison.Ordinal) || name.EndsWith("attn_k.bias", StringComparison.Ordinal) || name.EndsWith("attn_v.bias", StringComparison.Ordinal)) return ([8ul], BytesF32(8));
+        if (name.EndsWith("ffn_gate.weight", StringComparison.Ordinal) || name.EndsWith("ffn_up.weight", StringComparison.Ordinal)) return ([8ul, 16ul], BytesF32(16 * 8));
+        if (name.EndsWith("ffn_down.weight", StringComparison.Ordinal)) return ([16ul, 8ul], BytesF32(16 * 8));
+        return ([8ul], BytesF32(8));
+    }
+
+    static void WString(BinaryWriter writer, string value)
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes(value);
+        writer.Write((ulong)bytes.Length);
+        writer.Write(bytes);
+    }
+
+    static byte[] BytesF32(int count)
+    {
+        var bytes = new byte[count * 4];
+        for (int i = 0; i < count; i++) BitConverter.GetBytes((float)i).CopyTo(bytes, i * 4);
+        return bytes;
+    }
 }
