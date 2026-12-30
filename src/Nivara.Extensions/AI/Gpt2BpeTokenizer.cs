@@ -226,7 +226,8 @@ public sealed class Gpt2BpeTokenizer
             "qwen2" => new Regex(
                 @"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+",
                 RegexOptions.Compiled | RegexOptions.CultureInvariant),
-            _ => throw new NotSupportedException($"Unsupported embedded GGUF tokenizer in '{source}': no proven pretokenizer mapping for tokenizer.ggml.pre='{pre}' (no guessing).")
+            "gpt-2" or "gpt2" => null, // use built-in GPT-2 BytePretoken path
+            _ => throw new NotSupportedException($"Unsupported embedded GGUF tokenizer in '{source}': no proven pretokenizer mapping for tokenizer.ggml.pre='{pre}' (no guessing). Supported pre values: qwen2, gpt-2, gpt2.")
         };
 
         // Control (3) and user-defined (4) tokens are treated as added/special tokens.

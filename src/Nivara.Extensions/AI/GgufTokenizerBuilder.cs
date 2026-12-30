@@ -2,6 +2,10 @@ namespace Nivara.AI;
 
 internal static class GgufTokenizerBuilder
 {
+    internal static bool IsSupportedGpt2Pre(string pre) => pre is "qwen2" or "gpt-2" or "gpt2";
+
+    internal static string SupportedGpt2PreValues => "qwen2, gpt-2, gpt2";
+
     public static Gpt2BpeTokenizer BuildGpt2BpeTokenizer(Dictionary<string, object?> metadata, string source)
     {
         ArgumentNullException.ThrowIfNull(metadata);

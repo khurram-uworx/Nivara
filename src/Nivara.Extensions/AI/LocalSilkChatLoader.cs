@@ -23,8 +23,7 @@ public static class LocalSilkChatLoader
         ArgumentNullException.ThrowIfNull(options);
         ArgumentException.ThrowIfNullOrWhiteSpace(options.ModelPath);
 
-        var spec = GgufModelProbe.Probe(options.ModelPath);
-        var (tokenizer, chatTemplateText) = LoadTokenizerAndTemplate(spec, options);
+        var (spec, tokenizer, chatTemplateText) = LoadSpecAndTokenizer(options);
         var templateKind = LocalChatTemplateResolver.Resolve(spec, options.Template, chatTemplateText, tokenizer);
         var stopTokenIds = ResolveStopTokenIds(spec, templateKind, tokenizer);
 
@@ -52,14 +51,29 @@ public static class LocalSilkChatLoader
         }
     }
 
-    static (Gpt2BpeTokenizer Tokenizer, string? ChatTemplateText) LoadTokenizerAndTemplate(LocalLlamaModelSpec spec, LocalSilkChatLoadOptions options)
+    static (LocalLlamaModelSpec Spec, Gpt2BpeTokenizer Tokenizer, string? ChatTemplateText) LoadSpecAndTokenizer(LocalSilkChatLoadOptions options)
     {
+        string modelPath = options.ModelPath;
+        if (File.Exists(modelPath) && modelPath.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase))
+            return LoadGgufSpecAndTokenizer(options);
+
+        var spec = GgufModelProbe.Probe(modelPath);
         if (spec.SourceKind == LocalModelSourceKind.HfDirectory)
         {
-            string dir = spec.SourcePath;
-            var tokenizer = LoadTokenizer(dir);
-            return (tokenizer, ReadChatTemplateText(dir));
+            var tokenizer = LoadTokenizer(spec.SourcePath);
+            return (spec, tokenizer, ReadChatTemplateText(spec.SourcePath));
         }
+
+        throw new NotSupportedException($"Unsupported model source '{spec.SourcePath}'. Expected a .gguf file or an HF model directory.");
+    }
+
+    static (LocalLlamaModelSpec Spec, Gpt2BpeTokenizer Tokenizer, string? ChatTemplateText) LoadGgufSpecAndTokenizer(LocalSilkChatLoadOptions options)
+    {
+        string ggufPath = options.ModelPath;
+        using var stream = File.OpenRead(ggufPath);
+        using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: false);
+        var container = GgufReader.ReadContainer(reader, ggufPath);
+        var spec = GgufModelProbe.ProbeGguf(container, ggufPath);
 
         if (!string.IsNullOrWhiteSpace(options.TokenizerPath))
         {
@@ -72,37 +86,19 @@ public static class LocalSilkChatLoader
 
             ValidateTokenizerFiles(tokenizerDir, spec.SourcePath);
             var tokenizer = LoadTokenizer(tokenizerDir);
-            return (tokenizer, ReadChatTemplateText(tokenizerDir));
+            return (spec, tokenizer, ReadChatTemplateText(tokenizerDir));
         }
 
-        return LoadEmbeddedGgufTokenizerAndTemplate(spec);
-    }
-
-    static (Gpt2BpeTokenizer Tokenizer, string? ChatTemplateText) LoadEmbeddedGgufTokenizerAndTemplate(LocalLlamaModelSpec spec)
-    {
-        if (spec.SourceKind != LocalModelSourceKind.Gguf)
-            throw new NotSupportedException($"Embedded tokenizer loading is only supported for GGUF models, got '{spec.SourceKind}' for '{spec.SourcePath}'.");
-
-        var capability = spec.EmbeddedTokenizer;
-        if (!capability.IsSupported)
+        if (!spec.EmbeddedTokenizer.IsSupported)
         {
             throw new NotSupportedException(
-                $"GGUF model '{spec.SourcePath}' cannot be loaded without --tokenizer because embedded tokenizer metadata is not usable: {capability.Reason} " +
+                $"GGUF model '{spec.SourcePath}' cannot be loaded without --tokenizer because embedded tokenizer metadata is not usable: {spec.EmbeddedTokenizer.Reason} " +
                 "Provide --tokenizer <hf-dir> with a matching HF tokenizer directory (vocab.json + merges.txt, and tokenizer.json/tokenizer_config.json when available) as an explicit override.");
         }
 
-        var (tokenizer, chatTemplate) = LoadEmbeddedGgufTokenizer(spec.SourcePath);
-        return (tokenizer, chatTemplate);
-    }
-
-    static (Gpt2BpeTokenizer Tokenizer, string? ChatTemplateText) LoadEmbeddedGgufTokenizer(string ggufPath)
-    {
-        using var stream = File.OpenRead(ggufPath);
-        using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: false);
-        var container = GgufReader.ReadContainer(reader, ggufPath);
-        var tokenizer = GgufTokenizerBuilder.BuildGpt2BpeTokenizer(container.Metadata, ggufPath);
+        var embeddedTokenizer = GgufTokenizerBuilder.BuildGpt2BpeTokenizer(container.Metadata, ggufPath);
         var chatTemplate = GgufTokenizerBuilder.ReadChatTemplate(container.Metadata);
-        return (tokenizer, chatTemplate);
+        return (spec, embeddedTokenizer, chatTemplate);
     }
 
     static void ValidateTokenizerFiles(string tokenizerDir, string modelSource)

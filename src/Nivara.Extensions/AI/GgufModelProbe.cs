@@ -112,6 +112,13 @@ public static class GgufModelProbe
         using var stream = File.OpenRead(ggufPath);
         using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: false);
         var container = GgufReader.ReadContainer(reader, ggufPath);
+        return ProbeGguf(container, ggufPath);
+    }
+
+    internal static LocalLlamaModelSpec ProbeGguf(GgufContainer container, string ggufPath)
+    {
+        ArgumentNullException.ThrowIfNull(container);
+        ArgumentException.ThrowIfNullOrWhiteSpace(ggufPath);
 
         var issues = new List<string>();
         string architecture = GetRequiredArchitecture(container.Metadata, ggufPath, issues);
@@ -475,11 +482,11 @@ public static class GgufModelProbe
                 $"missing embedded GGUF tokenizer metadata in '{source}': tokenizer.ggml.pre is required to select a safe pretokenizer for gpt2 BPE (no guessing).",
                 model, pre);
         }
-        if (!IsSupportedGpt2PreTokenizer(pre))
+        if (!GgufTokenizerBuilder.IsSupportedGpt2Pre(pre))
         {
             return new GgufEmbeddedTokenizerCapability(
                 GgufEmbeddedTokenizerKind.Gpt2Bpe, false,
-                $"unsupported embedded GGUF tokenizer pretokenizer '{pre}' in '{source}': no proven pretokenizer mapping for gpt2 BPE (no guessing). Supported pre: qwen2.",
+                $"unsupported embedded GGUF tokenizer pretokenizer '{pre}' in '{source}': no proven pretokenizer mapping for gpt2 BPE (no guessing). Supported pre values: {GgufTokenizerBuilder.SupportedGpt2PreValues}.",
                 model, pre);
         }
 
@@ -514,8 +521,7 @@ public static class GgufModelProbe
             pre);
     }
 
-    static bool IsSupportedGpt2PreTokenizer(string pre)
-        => string.Equals(pre, "qwen2", StringComparison.Ordinal);
+
 
     static bool IsValidMergeEntry(string merge)
     {
