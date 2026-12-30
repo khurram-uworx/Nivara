@@ -6,30 +6,39 @@ namespace Nivara.Tests.AI;
 
 public sealed class LocalSilkChatClientTests
 {
-    static readonly string RepoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
-    static readonly string QwenHfDir = Path.Combine(RepoRoot, "samples", "data", "qwen2.5-0.5b-instruct");
+    string? tempDir;
+    Gpt2BpeTokenizer tokenizer = null!;
 
-    static bool HasQwenTokenizerFiles()
-        => Directory.Exists(QwenHfDir)
-            && File.Exists(Path.Combine(QwenHfDir, "vocab.json"))
-            && File.Exists(Path.Combine(QwenHfDir, "merges.txt"));
-
-    static Gpt2BpeTokenizer LoadQwenTokenizerOrIgnore()
+    [OneTimeSetUp]
+    public void SetUp()
     {
-        if (!HasQwenTokenizerFiles())
-            Assert.Ignore($"Qwen tokenizer files not present: {QwenHfDir}");
+        tempDir = Path.Combine(Path.GetTempPath(), "nivara-meai-client-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
 
-        string vocab = Path.Combine(QwenHfDir, "vocab.json");
-        string merges = Path.Combine(QwenHfDir, "merges.txt");
-        string tokenizerJson = Path.Combine(QwenHfDir, "tokenizer.json");
-        return File.Exists(tokenizerJson)
-            ? new Gpt2BpeTokenizer(vocab, merges, tokenizerJsonPath: tokenizerJson)
-            : new Gpt2BpeTokenizer(vocab, merges);
+        File.WriteAllText(Path.Combine(tempDir, "vocab.json"),
+            """{"!":1,"\"":2,"#":3,"<|endoftext|>":0,"<|im_start|>":4,"<|im_end|>":5,"H":6,"i":7}""");
+        File.WriteAllText(Path.Combine(tempDir, "merges.txt"), "#version: 0.1\n");
+        File.WriteAllText(Path.Combine(tempDir, "tokenizer.json"),
+            """{"added_tokens":[{"id":4,"content":"<|im_start|>","special":true},{"id":5,"content":"<|im_end|>","special":true},{"id":0,"content":"<|endoftext|>","special":true}],"model":{"vocab":{"!":1,"\"":2,"#":3,"<|endoftext|>":0,"<|im_start|>":4,"<|im_end|>":5,"H":6,"i":7},"merges":[]}}""");
+
+        tokenizer = new Gpt2BpeTokenizer(
+            Path.Combine(tempDir, "vocab.json"),
+            Path.Combine(tempDir, "merges.txt"),
+            tokenizerJsonPath: Path.Combine(tempDir, "tokenizer.json"));
+    }
+
+    [OneTimeTearDown]
+    public void TearDown()
+    {
+        if (tempDir is not null)
+        {
+            try { Directory.Delete(tempDir, recursive: true); } catch { }
+        }
     }
 
     static LocalLlamaModelSpec MakeSpec(int vocabSize) => new(
         SourceKind: LocalModelSourceKind.HfDirectory,
-        SourcePath: QwenHfDir,
+        SourcePath: "fake-model",
         Architecture: "qwen2",
         HiddenSize: 8,
         NumHiddenLayers: 1,
@@ -49,8 +58,7 @@ public sealed class LocalSilkChatClientTests
         TensorNames: [],
         DetectedCapabilities: []);
 
-    static LocalSilkChatBundle MakeBundle(
-        Gpt2BpeTokenizer tokenizer,
+    LocalSilkChatBundle MakeBundle(
         int vocabSize,
         Func<int[], float[]> prefill,
         Func<int, int, float[]> cached,
@@ -81,8 +89,7 @@ public sealed class LocalSilkChatClientTests
     [Test]
     public void AsChatClient_ReturnsClientWithMetadataAndServices()
     {
-        var tokenizer = LoadQwenTokenizerOrIgnore();
-        using var bundle = MakeBundle(tokenizer, vocabSize: 32, prefill: _ => new float[32], cached: (_, _) => new float[32]);
+        using var bundle = MakeBundle(vocabSize: 32, prefill: _ => new float[32], cached: (_, _) => new float[32]);
 
         IChatClient client = bundle.AsChatClient(maxNewTokens: 7, temperature: 0.2f, topP: 0.9f, seed: 42, useKvCache: true);
 
@@ -91,6 +98,7 @@ public sealed class LocalSilkChatClientTests
         Assert.That(metadata, Is.Not.Null);
         Assert.That(metadata!.ProviderName, Is.EqualTo("Nivara"));
         Assert.That(metadata.DefaultModelId, Is.EqualTo(bundle.Spec.SourcePath));
+        Assert.That(client.GetService(typeof(IChatClient)), Is.SameAs(client));
         Assert.That(client.GetService(typeof(LocalSilkChatBundle)), Is.SameAs(bundle));
         Assert.That(client.GetService(typeof(LocalSilkChatClient)), Is.SameAs(client));
         Assert.That(client.GetService(typeof(string)), Is.Null);
@@ -99,9 +107,8 @@ public sealed class LocalSilkChatClientTests
     [Test]
     public void Dispose_DoesNotDisposeBundle()
     {
-        var tokenizer = LoadQwenTokenizerOrIgnore();
         bool disposed = false;
-        var bundle = MakeBundle(tokenizer, vocabSize: 32, prefill: _ => new float[32], cached: (_, _) => new float[32], onDispose: () => disposed = true);
+        var bundle = MakeBundle(vocabSize: 32, prefill: _ => new float[32], cached: (_, _) => new float[32], onDispose: () => disposed = true);
 
         IChatClient client = bundle.AsChatClient();
         client.Dispose();
@@ -114,11 +121,9 @@ public sealed class LocalSilkChatClientTests
     [Test]
     public async Task GetResponseAsync_Greedy_ReturnsAssistantMessage()
     {
-        var tokenizer = LoadQwenTokenizerOrIgnore();
         int prefillCalls = 0;
         int cachedCalls = 0;
         using var bundle = MakeBundle(
-            tokenizer,
             vocabSize: 32,
             prefill: _ =>
             {
@@ -128,7 +133,7 @@ public sealed class LocalSilkChatClientTests
             cached: (_, _) =>
             {
                 cachedCalls++;
-                return Logits(tokenId: 3, vocab: 32); // stop
+                return Logits(tokenId: 3, vocab: 32);
             });
 
         IChatClient client = bundle.AsChatClient(maxNewTokens: 8, temperature: 0f);
@@ -144,10 +149,8 @@ public sealed class LocalSilkChatClientTests
     [Test]
     public async Task GetStreamingResponseAsync_StreamsUpdates_AndRespectsMaxOutputTokens()
     {
-        var tokenizer = LoadQwenTokenizerOrIgnore();
         int cachedArgmaxCalls = 0;
         using var bundle = MakeBundle(
-            tokenizer,
             vocabSize: 32,
             prefill: _ => Logits(tokenId: 1, vocab: 32),
             cached: (_, _) => Logits(tokenId: 2, vocab: 32),
@@ -177,9 +180,7 @@ public sealed class LocalSilkChatClientTests
     [Test]
     public async Task GetResponseAsync_RespectsCancellation()
     {
-        var tokenizer = LoadQwenTokenizerOrIgnore();
         using var bundle = MakeBundle(
-            tokenizer,
             vocabSize: 32,
             prefill: _ => Logits(tokenId: 1, vocab: 32),
             cached: (_, _) => Logits(tokenId: 1, vocab: 32),
