@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using Nivara.AI;
 
 namespace Nivara.Samples.Chat.Shared;
 
@@ -30,7 +31,14 @@ internal abstract class CausalLmChatClientBase : IChatClient
 
     public abstract ChatClientMetadata? Metadata { get; }
 
-    public object? GetService(Type serviceType, object? key = null) => null;
+    public virtual object? GetService(Type serviceType, object? key = null)
+    {
+        ArgumentNullException.ThrowIfNull(serviceType);
+        if (key is not null) return null;
+        if (serviceType == typeof(IChatClient)) return this;
+        if (serviceType == typeof(ChatClientMetadata)) return Metadata;
+        return null;
+    }
 
     public virtual void Dispose() { }
 

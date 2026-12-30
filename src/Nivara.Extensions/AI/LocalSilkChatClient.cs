@@ -135,195 +135,23 @@ public sealed class LocalSilkChatClient : IChatClient
 
     IEnumerable<int> Generate(int[] promptIds, int maxNewTokens, float temperature, float topP, Random rng, CancellationToken cancellationToken)
     {
-        bool greedy = temperature <= 0f;
-        int maxNew = maxNewTokens > 0 ? maxNewTokens : 1;
+        var ops = new CausalLmOps(
+            Prefill: bundle.Prefill,
+            Cached: bundle.DecodeCached,
+            LastLogits: bundle.LastLogits,
+            ResetCache: bundle.ResetCache,
+            IsStopToken: bundle.IsStopToken,
+            VocabSize: bundle.VocabSize,
+            EosTokenId: bundle.StopTokenIds.Count > 0 ? bundle.StopTokenIds[0] : -1,
+            MaxSequenceLength: bundle.MaxPositionEmbeddings,
+            PrefillArgmax: bundle.PrefillArgmax,
+            CachedArgmax: bundle.DecodeCachedArgmax,
+            LastLogitsArgmax: bundle.LastLogitsArgmax);
 
-        if (useKvCache)
-        {
-            bundle.ResetCache();
-            int seqLen = Math.Min(promptIds.Length, bundle.MaxPositionEmbeddings);
-            if (seqLen < 1) seqLen = 1;
-            int[] window = seqLen == promptIds.Length ? promptIds : promptIds.AsSpan(promptIds.Length - seqLen, seqLen).ToArray();
-
-            int next;
-            bool useArgmax = false;
-            if (greedy)
-            {
-                var argmax = bundle.PrefillArgmax(window);
-                if (argmax.HasValue)
-                {
-                    next = argmax.Value;
-                    useArgmax = true;
-                }
-                else
-                {
-                    float[] logits = bundle.Prefill(window);
-                    next = ArgMax(logits, Math.Min(bundle.VocabSize, logits.Length));
-                }
-            }
-            else
-            {
-                float[] logits = bundle.Prefill(window);
-                next = SampleToken(logits, bundle.VocabSize, temperature, topP, rng);
-            }
-
-            int position = window.Length;
-            for (int generated = 0; generated < maxNew; generated++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (bundle.IsStopToken(next))
-                    yield break;
-
-                yield return next;
-
-                if (useArgmax)
-                {
-                    int? argmax = bundle.DecodeCachedArgmax(next, position++);
-                    if (argmax.HasValue)
-                    {
-                        next = argmax.Value;
-                        continue;
-                    }
-
-                    float[] logits = bundle.DecodeCached(next, position - 1);
-                    next = ArgMax(logits, Math.Min(bundle.VocabSize, logits.Length));
-                    useArgmax = false;
-                    continue;
-                }
-
-                float[] nextLogits = bundle.DecodeCached(next, position++);
-                next = greedy
-                    ? ArgMax(nextLogits, Math.Min(bundle.VocabSize, nextLogits.Length))
-                    : SampleToken(nextLogits, bundle.VocabSize, temperature, topP, rng);
-            }
-
-            yield break;
-        }
-
-        var ids = new List<int>(promptIds);
-        for (int generated = 0; generated < maxNew; generated++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            int seqLen = Math.Min(ids.Count, bundle.MaxPositionEmbeddings);
-            if (seqLen < 1) seqLen = 1;
-            int[] window = ids.Count == seqLen ? ids.ToArray() : ids.GetRange(ids.Count - seqLen, seqLen).ToArray();
-
-            int next;
-            if (greedy)
-            {
-                int? argmax = bundle.LastLogitsArgmax(window);
-                if (argmax.HasValue)
-                    next = argmax.Value;
-                else
-                {
-                    float[] logits = bundle.LastLogits(window);
-                    next = ArgMax(logits, Math.Min(bundle.VocabSize, logits.Length));
-                }
-            }
-            else
-            {
-                float[] logits = bundle.LastLogits(window);
-                next = SampleToken(logits, bundle.VocabSize, temperature, topP, rng);
-            }
-
-            if (bundle.IsStopToken(next))
-                yield break;
-
-            ids.Add(next);
-            yield return next;
-        }
-    }
-
-    static int SampleToken(float[] logits, int vocabSize, float temperature, float topP, Random rng)
-    {
-        if (vocabSize <= 0 || logits.Length == 0) return 0;
-        int vocab = Math.Min(vocabSize, logits.Length);
-        if (temperature <= 0f)
-            return ArgMax(logits, vocab);
-
-        var exp = ArrayPool<double>.Shared.Rent(vocab);
-        try
-        {
-            double max = logits[0];
-            for (int i = 1; i < vocab; i++)
-                if (logits[i] > max) max = logits[i];
-
-            double sum = 0;
-            for (int i = 0; i < vocab; i++)
-            {
-                double v = Math.Exp((logits[i] - max) / temperature);
-                exp[i] = v;
-                sum += v;
-            }
-
-            if (sum <= 0 || !double.IsFinite(sum))
-                return ArgMax(logits, vocab);
-
-            if (topP < 1f)
-            {
-                var pq = new PriorityQueue<int, double>(vocab);
-                for (int i = 0; i < vocab; i++)
-                    pq.Enqueue(i, -exp[i]);
-
-                var nucleus = new List<int>(Math.Min(vocab, 64));
-                double cum = 0;
-                while (pq.Count > 0)
-                {
-                    int idx = pq.Dequeue();
-                    nucleus.Add(idx);
-                    cum += exp[idx];
-                    if (cum >= topP) break;
-                }
-
-                if (nucleus.Count == 0)
-                    return ArgMax(logits, vocab);
-
-                double kept = 0;
-                for (int i = 0; i < nucleus.Count; i++) kept += exp[nucleus[i]];
-                double r = rng.NextDouble() * kept;
-                double acc = 0;
-                for (int i = 0; i < nucleus.Count; i++)
-                {
-                    acc += exp[nucleus[i]];
-                    if (r <= acc) return nucleus[i];
-                }
-
-                return nucleus[0];
-            }
-
-            double rFull = rng.NextDouble() * sum;
-            double accFull = 0;
-            for (int i = 0; i < vocab; i++)
-            {
-                accFull += exp[i];
-                if (rFull <= accFull) return i;
-            }
-
-            return vocab - 1;
-        }
-        finally
-        {
-            ArrayPool<double>.Shared.Return(exp);
-        }
-    }
-
-    static int ArgMax(float[] logits, int vocab)
-    {
-        int best = 0;
-        float bestVal = logits[0];
-        for (int i = 1; i < vocab; i++)
-        {
-            if (logits[i] > bestVal)
-            {
-                bestVal = logits[i];
-                best = i;
-            }
-        }
-
-        return best;
+        return CausalLmGenerator.Generate(
+            ops, promptIds, maxNewTokens, temperature, topP, rng, useKvCache, cancellationToken);
     }
 }
-
 /// <summary>
 /// MEAI convenience extensions for <see cref="LocalSilkChatBundle"/>.
 /// </summary>

@@ -1,11 +1,12 @@
-namespace Nivara.Samples.Chat.Shared;
+namespace Nivara.AI;
 
 /// <summary>
 /// Shared autoregressive generation loop for causal LMs. Works over a <see cref="CausalLmOps"/>
 /// bundle so improvements (sampling, overflow) propagate once.
 /// </summary>
-internal static class CausalLmGenerator
+public static class CausalLmGenerator
 {
+    /// <summary>Generates token ids autoregressively.</summary>
     public static IEnumerable<int> Generate(
         CausalLmOps ops,
         IReadOnlyList<int> promptIds,
@@ -34,13 +35,14 @@ internal static class CausalLmGenerator
             if (seqLen < 1) seqLen = 1;
 
             var window = ids.GetRange(ids.Count - seqLen, seqLen).ToArray();
-            bool greedyCached = greedy && ops.PrefillArgmax is not null && ops.CachedArgmax is not null;
+            int? prefillArgmax = greedy ? ops.PrefillArgmax?.Invoke(window) : null;
+            bool greedyCached = prefillArgmax.HasValue && ops.CachedArgmax is not null;
             float[]? logits = null;
             int next;
 
             if (greedyCached)
             {
-                next = ops.PrefillArgmax!(window);
+                next = prefillArgmax!.Value;
             }
             else
             {
@@ -80,7 +82,17 @@ internal static class CausalLmGenerator
 
                 if (greedyCached)
                 {
-                    next = ops.CachedArgmax!(next, position++);
+                    var a = ops.CachedArgmax!(next, position++);
+                    if (a.HasValue)
+                    {
+                        next = a.Value;
+                    }
+                    else
+                    {
+                        logits = ops.Cached(next, position - 1);
+                        next = TokenSampling.Sample(logits.AsSpan(), ops.VocabSize, temperature, topP, rng);
+                        greedyCached = false;
+                    }
                 }
                 else
                 {
@@ -106,7 +118,14 @@ internal static class CausalLmGenerator
                 int next;
                 if (greedy && ops.LastLogitsArgmax is not null)
                 {
-                    next = ops.LastLogitsArgmax(window);
+                    var a = ops.LastLogitsArgmax(window);
+                    if (a.HasValue)
+                        next = a.Value;
+                    else
+                    {
+                        var logits = ops.LastLogits(window);
+                        next = TokenSampling.Sample(logits.AsSpan(), ops.VocabSize, 0f, topP, rng);
+                    }
                 }
                 else
                 {
