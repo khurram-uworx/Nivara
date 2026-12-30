@@ -23,18 +23,18 @@ public sealed class SilkQwenSession : IDisposable
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="SilkQwenSession"/> class from a GGUF file with native Q4_K weight storage.
+    /// Initializes a new instance of the <see cref="SilkQwenSession"/> class from a GGUF file with native quantized weight storage.
     /// </summary>
-    /// <remarks>Stores native GGUF Q4_K super-blocks on device (no dequant-to-F32 requantization). Execution kernels land in #1816.</remarks>
+    /// <remarks>Stores supported GGUF tensor types on device via the raw GGUF path (native quantized buffers for Q4_K/Q5_0/Q6_K/Q8_0 projections and dequantized F32 where required). Unsupported tensor types fail loudly during decode/load.</remarks>
     public SilkQwenSession(QwenSilkConfig config, string ggufPath, SilkWeightQuantization quantization, bool enableQueueProfiling = false, SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
     {
         ArgumentNullException.ThrowIfNull(config);
         ArgumentException.ThrowIfNullOrWhiteSpace(ggufPath);
         if (quantization != SilkWeightQuantization.Q4K)
-            throw new NotSupportedException($"GGUF path constructor requires {nameof(SilkWeightQuantization.Q4K)} quantization. Got '{quantization}'.");
+            throw new NotSupportedException($"GGUF raw path requires {nameof(SilkWeightQuantization.Q4K)} quantization mode. Got '{quantization}'.");
 
         this.runtime = new SilkRuntime(enableQueueProfiling: enableQueueProfiling);
-        this.runner = SilkQwenGpuRunner.FromGgufQ4K(runtime, config, ggufPath, flashDecodeMode, flashDecodeKvChunkSize);
+        this.runner = SilkQwenGpuRunner.FromGguf(runtime, config, ggufPath, flashDecodeMode, flashDecodeKvChunkSize);
     }
 
     /// <summary>
@@ -138,14 +138,24 @@ public sealed class SilkQwenSession : IDisposable
         => new SilkQwenSession(config, tensors, enableQueueProfiling, SilkWeightQuantization.None, flashDecodeMode, flashDecodeKvChunkSize);
 
     /// <summary>
+    /// Opens a Qwen Silk session backed by a GGUF model using the raw GGUF weight path.
+    /// </summary>
+    /// <remarks>
+    /// Stores supported decoder-recognized GGUF tensor types via the Silk raw GGUF path. Native quantized projection tensors are kept on device
+    /// for decode GEMV and prefill GEMM kernels when the type is natively supported (Q4_K/Q5_0/Q6_K/Q8_0 as present); other supported GGUF types
+    /// are dequantized to F32 for execution. Unsupported tensor types fail loudly.
+    /// </remarks>
+    public static SilkQwenSession OpenGguf(QwenSilkConfig config, string ggufPath, bool enableQueueProfiling = false, SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
+        => new(config, ggufPath, SilkWeightQuantization.Q4K, enableQueueProfiling, flashDecodeMode, flashDecodeKvChunkSize);
+
+    /// <summary>
     /// Opens a Qwen Silk session backed by native GGUF Q4_K_M weights.
     /// </summary>
     /// <remarks>
-    /// Stores native GGUF quantized projection tensors on device for decode GEMV and prefill GEMM kernels (Q4_K/Q5_0/Q6_K/Q8_0 as present).
-    /// Dequantized F32 projection copies are retained as an explicit bounded fallback for unsupported tensor types.
+    /// Compatibility wrapper for <see cref="OpenGguf"/>. The GGUF raw path supports decoder-supported tensor types, not only Q4_K.
     /// </remarks>
     public static SilkQwenSession OpenGgufQ4K(QwenSilkConfig config, string ggufPath, bool enableQueueProfiling = false, SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256)
-        => new(config, ggufPath, SilkWeightQuantization.Q4K, enableQueueProfiling, flashDecodeMode, flashDecodeKvChunkSize);
+        => OpenGguf(config, ggufPath, enableQueueProfiling, flashDecodeMode, flashDecodeKvChunkSize);
 
     /// <summary>Gets device name.</summary>
     public string DeviceName => runtime.DeviceName;
