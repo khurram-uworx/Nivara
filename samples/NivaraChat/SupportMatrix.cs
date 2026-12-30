@@ -54,11 +54,12 @@ internal static class SupportMatrix
         "--online-learning",
     ];
 
-    // Delegated sub-CLI surfaces. Source of truth: Program dispatch + SmollmMode/QwenMode/TransformerMode.
-    internal static readonly string[] DelegatedModes = ["--tinyshakespeare", "--smollm", "--qwen"];
+    // Delegated sub-CLI surfaces. Source of truth: Program dispatch + SmollmMode/QwenMode/TransformerMode/ChatMode.
+    internal static readonly string[] DelegatedModes = ["--tinyshakespeare", "--smollm", "--qwen", "--chat"];
 
     internal static readonly string[] SmollmSubModes = ["chat", "plain"];
     internal static readonly string[] QwenSubModes = ["tools-weather", "tools-nivara", "tools-space", "chat", "plain", "ecommerce-extract", "worklog"];
+    internal static readonly string[] ChatSubModes = ["(default)"];
 
     public static IReadOnlyList<MainModeContract> ComputeMainModeEntries()
     {
@@ -140,6 +141,21 @@ internal static class SupportMatrix
             Adapter: "N/A.",
             Notes: "Silk generation/training paths available via --silk. Sub-CLI validates args and fails loudly on unknown/wrong/missing options. No quantization/precision/flash-decode/adapter knobs."));
 
+        foreach (var mode in ChatSubModes)
+        {
+            entries.Add(new SubModeContract(
+                Surface: "chat",
+                Mode: mode,
+                CpuSupported: false,
+                SilkSupported: true,
+                Precision: "N/A (Phase 1 local GGUF/HF loader path; no --precision knob).",
+                Quantization: "N/A.",
+                FlashDecode: "N/A.",
+                KvCache: "default on; --kv-cache / --no-kv-cache.",
+                Adapter: "N/A.",
+                Notes: "Phase 1 local GGUF/HF chat. Requires --silk and --model <.gguf|hf-dir>. GGUF requires --tokenizer <hf-dir>. --template auto|qwen|llama (default auto). --text single-shot; omit for REPL. Generation knobs: --max-new-tokens/--temperature/--top-p/--seed. Unsupported features/options fail loudly; no silent fallback; Silk-only (no CPU fallback)."));
+        }
+
         return entries;
     }
 
@@ -148,14 +164,14 @@ internal static class SupportMatrix
         var sb = new StringBuilder();
         sb.AppendLine("### NivaraChat Mode/knob support matrix (authoritative)");
         sb.AppendLine();
-        sb.AppendLine("This matrix is the single source of truth for NivaraChat CLI mode/knob support. It is enforced by `tests/Nivara.Tests/Inference/SilkParityContractGateTests.cs` and must stay aligned with `samples/NivaraChat/NivaraChatCli.cs`, `samples/NivaraChat/Program.cs`, `samples/NivaraChat/SmolLM/SmollmMode.cs`, `samples/NivaraChat/Qwen/QwenMode.cs`, and `samples/NivaraChat/Transformer/TransformerMode.cs`. When behavior changes, update this matrix, README, docs, and tests together.");
+        sb.AppendLine("This matrix is the single source of truth for NivaraChat CLI mode/knob support. It is enforced by `tests/Nivara.Tests/Inference/SilkParityContractGateTests.cs` and must stay aligned with `samples/NivaraChat/NivaraChatCli.cs`, `samples/NivaraChat/Program.cs`, `samples/NivaraChat/SmolLM/SmollmMode.cs`, `samples/NivaraChat/Qwen/QwenMode.cs`, `samples/NivaraChat/Transformer/TransformerMode.cs`, and `samples/NivaraChat/Modes/ChatMode.cs`. When behavior changes, update this matrix, README, docs, and tests together.");
         sb.AppendLine();
         sb.AppendLine("**Conventions**");
         sb.AppendLine("- `OK` = accepted/supported by the CLI for that surface.");
         sb.AppendLine("- `required` = flag must be provided.");
         sb.AppendLine("- `-` / `N/A` = not applicable / not a supported knob for that surface (rejected when passed to a mode that does not accept it).");
         sb.AppendLine("- `--silk` means Silk/OpenCL backend requested. When selected, Silk-required components fail loudly if unavailable (no CPU fallback). CPU is used only when `--silk` is not selected.");
-        sb.AppendLine("- Sub-CLIs (`--smollm`, `--qwen`, `--tinyshakespeare`) delegate arg validation to their own parsers and must fail loudly on unknown/wrong/invalid options.");
+        sb.AppendLine("- Sub-CLIs (`--smollm`, `--qwen`, `--tinyshakespeare`, `--chat`) delegate arg validation to their own parsers and must fail loudly on unknown/wrong/invalid options.");
 
         sb.AppendLine();
         sb.AppendLine("#### Main CLI modes (NivaraChatCli/Program)");
@@ -184,6 +200,7 @@ internal static class SupportMatrix
         sb.AppendLine("- **Qwen precision/quant/flash-decode/mode constraints.** `fp16` is rejected. `bf16` is rejected on CPU (non-Silk) for Qwen modes; Silk accepts `f32/bf16/native`. `ecommerce-extract` is Silk-only and requires adapter/merge-adapter + text. `worklog` is greedy/deterministic and rejects `--merge-adapter` and sampling knobs.");
         sb.AppendLine("- **RAG / Laya adaptive surfaces.** `--rag*` and `--embed` use the Silk embedder/index path when `--silk` is selected. `--rag-adaptive` / `--rag-adaptive-eval` also use the Laya decision/encoder path (and adaptive-eval can use Silk head-training/parity paths) when `--silk` is selected.");
         sb.AppendLine("- **TinyShakespeare.** Supports `--silk` and KV-cache options; no precision/quantization/flash-decode/adapter knobs.");
+        sb.AppendLine("- **Local GGUF/HF chat (`--chat`, Phase 1).** Silk-only. Requires `--model <.gguf|hf-dir>` and `--silk`. A GGUF model also requires `--tokenizer <hf-dir>` (no GGUF tokenizer extraction in Phase 1). Supported knobs: `--template auto|qwen|llama`, `--text`, `--max-new-tokens`, `--temperature`, `--top-p`, `--seed`, `--kv-cache`/`--no-kv-cache`. Unknown/invalid options and unsupported model features/templates/tokenizers fail loudly (exit 1).");
 
         return sb.ToString();
     }
