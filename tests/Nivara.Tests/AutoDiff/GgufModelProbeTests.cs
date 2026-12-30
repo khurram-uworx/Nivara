@@ -547,6 +547,25 @@ public class GgufModelProbeTests
         return (tokens, merges, tokenTypes);
     }
 
+    [Test]
+    public void ProbeGguf_SupportedNonQ4KTensorTypes_AcceptsF16Baseline()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"nivara-gguf-f16-{Guid.NewGuid():N}.gguf");
+        try
+        {
+            WriteMinimalGguf(path, architecture: "qwen2", includeOutputWeight: true, includeBias: true, tensorType: GgmlType.F16);
+            var spec = GgufModelProbe.ProbeGguf(path);
+
+            Assert.That(spec.Architecture, Is.EqualTo("qwen2"));
+            Assert.That(spec.SourceKind, Is.EqualTo(LocalModelSourceKind.Gguf));
+            Assert.That(spec.TensorNames, Does.Contain("model.layers.0.self_attn.q_proj.weight"));
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
     static void WriteSupportedGpt2BpeGguf(string path)
     {
         var (tokens, merges, tokenTypes) = MinimalTokenizerMetadata();
@@ -577,7 +596,8 @@ public class GgufModelProbeTests
         int? eosTokenId = null,
         int? unkTokenId = null,
         int? padTokenId = null,
-        string? chatTemplate = null)
+        string? chatTemplate = null,
+        GgmlType? tensorType = null)
     {
         using var stream = File.Create(path);
         using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: false);
@@ -673,7 +693,7 @@ public class GgufModelProbeTests
         ulong offset = 0;
         foreach (var name in tensorNames)
         {
-            var (dims, bytes, type) = TensorSpec(name, outputTensorType);
+            var (dims, bytes, type) = TensorSpec(name, outputTensorType, tensorType);
             WString(writer, name);
             writer.Write((uint)dims.Length);
             foreach (var d in dims) writer.Write(d);
@@ -689,8 +709,14 @@ public class GgufModelProbeTests
             writer.Write(bytes);
     }
 
-    static (ulong[] Dims, byte[] Bytes, GgmlType Type) TensorSpec(string name, GgmlType outputTensorType)
+    static (ulong[] Dims, byte[] Bytes, GgmlType Type) TensorSpec(string name, GgmlType outputTensorType, GgmlType? tensorType = null)
     {
+        if (tensorType.HasValue)
+        {
+            var (dims, count) = TensorShape(name);
+            return (dims, BytesForType(count, tensorType.Value), tensorType.Value);
+        }
+
         if (string.Equals(name, "token_embd.weight", StringComparison.Ordinal))
             return ([8ul, 16ul], BytesF32(16 * 8), GgmlType.F32);
         if (string.Equals(name, "output_norm.weight", StringComparison.Ordinal))
@@ -713,6 +739,43 @@ public class GgufModelProbeTests
         return ([8ul], BytesF32(8), GgmlType.F32);
     }
 
+    static (ulong[] Dims, int Count) TensorShape(string name)
+    {
+        if (string.Equals(name, "token_embd.weight", StringComparison.Ordinal) || string.Equals(name, "output.weight", StringComparison.Ordinal))
+            return ([8ul, 16ul], 16 * 8);
+        if (string.Equals(name, "output_norm.weight", StringComparison.Ordinal)
+            || name.EndsWith("attn_norm.weight", StringComparison.Ordinal)
+            || name.EndsWith("ffn_norm.weight", StringComparison.Ordinal)
+            || name.EndsWith("attn_q.bias", StringComparison.Ordinal)
+            || name.EndsWith("attn_k.bias", StringComparison.Ordinal)
+            || name.EndsWith("attn_v.bias", StringComparison.Ordinal))
+            return ([8ul], 8);
+        if (name.EndsWith("attn_q.weight", StringComparison.Ordinal) || name.EndsWith("attn_k.weight", StringComparison.Ordinal)
+            || name.EndsWith("attn_v.weight", StringComparison.Ordinal) || name.EndsWith("attn_output.weight", StringComparison.Ordinal))
+            return ([8ul, 8ul], 8 * 8);
+        if (name.EndsWith("ffn_gate.weight", StringComparison.Ordinal) || name.EndsWith("ffn_up.weight", StringComparison.Ordinal))
+            return ([8ul, 16ul], 16 * 8);
+        if (name.EndsWith("ffn_down.weight", StringComparison.Ordinal))
+            return ([16ul, 8ul], 16 * 8);
+        return ([8ul], 8);
+    }
+
+    static byte[] BytesForType(int count, GgmlType type)
+    {
+        return type switch
+        {
+            GgmlType.F32 => BytesF32(count),
+            GgmlType.F16 => BytesF16(count),
+            GgmlType.BF16 => BytesBF16(count),
+            GgmlType.Q8_0 => BytesQ8_0(count),
+            GgmlType.Q5_0 => BytesQ5_0(count),
+            GgmlType.Q4_0 => BytesQ4_0(count),
+            GgmlType.Q4_K => BytesQ4_K(count),
+            GgmlType.Q6_K => BytesQ6_K(count),
+            _ => BytesF32(count)
+        };
+    }
+
     static void WString(BinaryWriter writer, string value)
     {
         var bytes = System.Text.Encoding.UTF8.GetBytes(value);
@@ -725,6 +788,99 @@ public class GgufModelProbeTests
         var bytes = new byte[count * 4];
         for (int i = 0; i < count; i++)
             BitConverter.GetBytes((float)i).CopyTo(bytes, i * 4);
+        return bytes;
+    }
+
+    static byte[] BytesF16(int count)
+    {
+        var bytes = new byte[count * 2];
+        for (int i = 0; i < count; i++)
+            BitConverter.GetBytes((Half)(float)(i % 8)).CopyTo(bytes, i * 2);
+        return bytes;
+    }
+
+    static byte[] BytesBF16(int count)
+    {
+        var bytes = new byte[count * 2];
+        for (int i = 0; i < count; i++)
+        {
+            ushort bits = (ushort)(BitConverter.SingleToUInt32Bits((float)(i % 8)) >> 16);
+            BitConverter.GetBytes(bits).CopyTo(bytes, i * 2);
+        }
+        return bytes;
+    }
+
+    static byte[] BytesQ8_0(int count)
+    {
+        const int block = 32;
+        int blocks = count / block;
+        var bytes = new byte[blocks * 34];
+        for (int b = 0; b < blocks; b++)
+        {
+            // scale = 1.0f as f16
+            BitConverter.GetBytes((Half)1.0f).CopyTo(bytes, b * 34);
+            for (int j = 0; j < block; j++)
+                bytes[b * 34 + 2 + j] = (byte)(sbyte)(j % 8);
+        }
+        return bytes;
+    }
+
+    static byte[] BytesQ5_0(int count)
+    {
+        const int block = 32;
+        int blocks = count / block;
+        var bytes = new byte[blocks * 22];
+        for (int b = 0; b < blocks; b++)
+        {
+            BitConverter.GetBytes((Half)1.0f).CopyTo(bytes, b * 22);
+            // qh = 0, qs = zeros
+        }
+        return bytes;
+    }
+
+    static byte[] BytesQ4_0(int count)
+    {
+        const int block = 32;
+        int blocks = count / block;
+        var bytes = new byte[blocks * 18];
+        for (int b = 0; b < blocks; b++)
+        {
+            BitConverter.GetBytes((Half)1.0f).CopyTo(bytes, b * 18);
+            for (int j = 0; j < 16; j++)
+                bytes[b * 18 + 2 + j] = 0x88; // 0,0 nibbles => -8,-8 scaled
+        }
+        return bytes;
+    }
+
+    static byte[] BytesQ4_K(int count)
+    {
+        const int block = 256;
+        int blocks = count / block;
+        var bytes = new byte[blocks * 144];
+        for (int b = 0; b < blocks; b++)
+        {
+            int off = b * 144;
+            BitConverter.GetBytes((Half)1.0f).CopyTo(bytes, off); // d
+            BitConverter.GetBytes((Half)0.0f).CopyTo(bytes, off + 2); // dmin
+            // scales/mins: set simple valid values
+            for (int i = 0; i < 12; i++) bytes[off + 4 + i] = 1;
+            // qs left as zeros
+        }
+        return bytes;
+    }
+
+    static byte[] BytesQ6_K(int count)
+    {
+        const int block = 256;
+        int blocks = count / block;
+        var bytes = new byte[blocks * 210];
+        for (int b = 0; b < blocks; b++)
+        {
+            int off = b * 210;
+            // ql/qh/scales zeros, d=1.0f
+            BitConverter.GetBytes((Half)1.0f).CopyTo(bytes, off + 208);
+            for (int i = 0; i < 16; i++) bytes[off + 192 + i] = 1;
+        }
         return bytes;
     }
 }

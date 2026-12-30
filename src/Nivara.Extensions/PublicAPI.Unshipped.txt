@@ -524,3 +524,4 @@ static Nivara.AI.TokenSampler.Sample<T>(System.ReadOnlySpan<T> logits, int vocab
 static Nivara.AI.TokenSampling.Sample<T>(System.ReadOnlySpan<T> logits, float temperature, float topP, int vocab, System.Random! rng) -> int
 static Nivara.AI.TokenSampling.Sample<T>(System.ReadOnlySpan<T> logits, float temperature, float topP, System.Random! rng) -> int
 static Nivara.AI.TokenSampling.Sample<T>(System.ReadOnlySpan<T> logits, int vocab, float temperature, float topP, System.Random! rng) -> int
+static Nivara.Silk.SilkQwenSession.OpenGguf(Nivara.Silk.QwenSilkConfig! config, string! ggufPath, bool enableQueueProfiling = false, Nivara.Silk.SilkFlashDecodeMode flashDecodeMode = Nivara.Silk.SilkFlashDecodeMode.Off, int flashDecodeKvChunkSize = 256) -> Nivara.Silk.SilkQwenSession!

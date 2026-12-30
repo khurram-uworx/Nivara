@@ -216,7 +216,7 @@ public static class LocalSilkChatLoader
         SilkQwenSession session;
         try
         {
-            session = SilkQwenSession.OpenGgufQ4K(config, spec.SourcePath);
+            session = SilkQwenSession.OpenGguf(config, spec.SourcePath);
         }
         catch (Exception ex) when (ex is not NotSupportedException)
         {

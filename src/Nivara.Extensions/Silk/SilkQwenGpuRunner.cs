@@ -223,7 +223,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         int4Weights = false;
         q4kWeights = quantization == SilkWeightQuantization.Q4K;
         if (!q4kWeights)
-            throw new NotSupportedException($"GGUF raw-tensor constructor requires {nameof(SilkWeightQuantization.Q4K)} quantization. Got '{quantization}'.");
+            throw new NotSupportedException($"GGUF raw-tensor constructor requires {nameof(SilkWeightQuantization.Q4K)} quantization mode (raw GGUF path). Got '{quantization}'.");
         this.bf16Weights = false;
 
         hiddenDim = config.HiddenSize;
@@ -389,7 +389,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         return transposed;
     }
 
-    internal static SilkQwenGpuRunner FromGgufQ4K(
+    internal static SilkQwenGpuRunner FromGguf(
         SilkRuntime runtime,
         QwenSilkConfig config,
         string ggufPath,
@@ -399,6 +399,14 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         var (_, tensors) = Nivara.AI.GgufQwenModelReader.LoadRawMapped(ggufPath);
         return new SilkQwenGpuRunner(runtime, config, tensors, ggufPath, SilkWeightQuantization.Q4K, flashDecodeMode, flashDecodeKvChunkSize);
     }
+
+    internal static SilkQwenGpuRunner FromGgufQ4K(
+        SilkRuntime runtime,
+        QwenSilkConfig config,
+        string ggufPath,
+        SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
+        int flashDecodeKvChunkSize = 256)
+        => FromGguf(runtime, config, ggufPath, flashDecodeMode, flashDecodeKvChunkSize);
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SilkQwenGpuRunner"/> class.

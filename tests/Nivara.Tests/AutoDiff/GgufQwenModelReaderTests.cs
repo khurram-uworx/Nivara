@@ -318,4 +318,90 @@ public class GgufQwenModelReaderTests
             foreach (var v in t.Values)
                 writer.Write(v);
     }
+
+    [Test]
+    public void Load_F16Gguf_DecodesAndMapsSupportedNonQ4KType()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"nivara-qwen2-f16-{Guid.NewGuid():N}.gguf");
+        try
+        {
+            WriteTinyQwen2F16Gguf(path);
+            var (config, tensors) = GgufQwenModelReader.Load(path);
+
+            Assert.That(config.HiddenSize, Is.EqualTo(8));
+            Assert.That(config.NumHiddenLayers, Is.EqualTo(1));
+            Assert.That(tensors.ContainsKey("model.embed_tokens.weight"), Is.True);
+            Assert.That(tensors["model.layers.0.self_attn.q_proj.weight"].Shape, Is.EqualTo(new[] { 8, 8 }));
+            Assert.That(tensors["model.layers.0.mlp.gate_proj.weight"].Data.Length, Is.EqualTo(16 * 8));
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    static void WriteTinyQwen2F16Gguf(string path)
+    {
+        using var stream = File.Create(path);
+        using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: false);
+        writer.Write(0x46554747u);
+        writer.Write(3u);
+
+        const int tensorCount = 14;
+        const int kvCount = 9;
+        writer.Write((ulong)tensorCount);
+        writer.Write((ulong)kvCount);
+
+        void WString(string s) { var b = System.Text.Encoding.UTF8.GetBytes(s); writer.Write((ulong)b.Length); writer.Write(b); }
+        void KVString(string k, string v) { WString(k); writer.Write((uint)GgufValueType.String); WString(v); }
+        void KVU32(string k, uint v) { WString(k); writer.Write((uint)GgufValueType.Uint32); writer.Write(v); }
+        void KVF32(string k, float v) { WString(k); writer.Write((uint)GgufValueType.Float32); writer.Write(v); }
+
+        KVString("general.architecture", "qwen2");
+        KVU32("qwen2.block_count", 1);
+        KVU32("qwen2.embedding_length", 8);
+        KVU32("qwen2.attention.head_count", 2);
+        KVU32("qwen2.attention.head_count_kv", 2);
+        KVU32("qwen2.feed_forward_length", 16);
+        KVU32("qwen2.context_length", 16);
+        KVF32("qwen2.attention.layer_norm_rms_epsilon", 1e-6f);
+        KVF32("qwen2.rope.freq_base", 10000f);
+
+        var tensors = new List<(string Name, ulong[] Dims, int Count)>();
+        void Add(string name, ulong[] dims, int n) => tensors.Add((name, dims, n));
+
+        Add("token_embd.weight", [8ul, 16ul], 16 * 8);
+        Add("blk.0.attn_norm.weight", [8ul], 8);
+        Add("blk.0.attn_q.weight", [8ul, 8ul], 8 * 8);
+        Add("blk.0.attn_k.weight", [8ul, 8ul], 8 * 8);
+        Add("blk.0.attn_v.weight", [8ul, 8ul], 8 * 8);
+        Add("blk.0.attn_output.weight", [8ul, 8ul], 8 * 8);
+        Add("blk.0.attn_q.bias", [8ul], 8);
+        Add("blk.0.attn_k.bias", [8ul], 8);
+        Add("blk.0.attn_v.bias", [8ul], 8);
+        Add("blk.0.ffn_norm.weight", [8ul], 8);
+        Add("blk.0.ffn_gate.weight", [8ul, 16ul], 16 * 8);
+        Add("blk.0.ffn_up.weight", [8ul, 16ul], 16 * 8);
+        Add("blk.0.ffn_down.weight", [16ul, 8ul], 8 * 16);
+        Add("output_norm.weight", [8ul], 8);
+
+        ulong offset = 0;
+        foreach (var t in tensors)
+        {
+            WString(t.Name);
+            writer.Write((uint)t.Dims.Length);
+            foreach (var d in t.Dims) writer.Write(d);
+            writer.Write((uint)GgmlType.F16);
+            writer.Write(offset);
+            offset += (ulong)(t.Count * 2);
+        }
+
+        var dataStart = GgufReader.AlignUp((ulong)stream.Position, 32);
+        while ((ulong)stream.Position < dataStart) writer.Write((byte)0);
+        foreach (var t in tensors)
+        {
+            for (int i = 0; i < t.Count; i++)
+                writer.Write(BitConverter.GetBytes((Half)0.01f));
+        }
+    }
 }
