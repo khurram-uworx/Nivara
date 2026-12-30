@@ -32,7 +32,11 @@ public sealed record LocalLlamaModelSpec(
     int PadTokenId,
     string TokenizerHint,
     IReadOnlyList<string> TensorNames,
-    IReadOnlyList<string> DetectedCapabilities);
+    IReadOnlyList<string> DetectedCapabilities)
+{
+    /// <summary>Gets embedded GGUF tokenizer capability reported by the probe.</summary>
+    public GgufEmbeddedTokenizerCapability EmbeddedTokenizer { get; init; } = GgufEmbeddedTokenizerCapability.Missing;
+}
 
 /// <summary>
 /// Capability-gated probe for local Llama-family model sources (GGUF file or HF safetensors directory).
@@ -133,6 +137,7 @@ public static class GgufModelProbe
 
         var config = GgufQwenModelReader.BuildConfig(container, ToShapeOnlyTensorMap(shapeByMappedName), ggufPath);
         string tokenizerHint = GetTokenizerHint(container.Metadata);
+        var embeddedTokenizer = DetectEmbeddedTokenizerCapability(container.Metadata, ggufPath);
 
         return new LocalLlamaModelSpec(
             SourceKind: LocalModelSourceKind.Gguf,
@@ -162,8 +167,12 @@ public static class GgufModelProbe
                 "gqa",
                 "swiglu",
                 config.AttentionBias ? "attention-bias" : "no-attention-bias",
-                config.TieWordEmbeddings ? "tied-embeddings" : "separate-lm-head"
-            ]);
+                config.TieWordEmbeddings ? "tied-embeddings" : "separate-lm-head",
+                embeddedTokenizer.IsSupported ? "embedded-tokenizer-supported" : "embedded-tokenizer-unavailable"
+            ])
+        {
+            EmbeddedTokenizer = embeddedTokenizer
+        };
     }
 
     /// <summary>Probes an HF safetensors model directory and returns a normalized spec when supported.</summary>
@@ -249,7 +258,13 @@ public static class GgufModelProbe
                 "swiglu",
                 attentionBias ? "attention-bias" : "no-attention-bias",
                 tieWordEmbeddings ? "tied-embeddings" : "separate-lm-head"
-            ]);
+            ])
+        {
+            EmbeddedTokenizer = new GgufEmbeddedTokenizerCapability(
+                GgufEmbeddedTokenizerKind.None,
+                false,
+                "HF directory uses tokenizer files; embedded GGUF tokenizer metadata is not applicable")
+        };
     }
 
     static Dictionary<string, (float[] Data, int[] Shape)> ToShapeOnlyTensorMap(Dictionary<string, int[]> shapeByMappedName)
@@ -379,6 +394,165 @@ public static class GgufModelProbe
     {
         if (!metadata.TryGetValue(key, out var value) || value is null)
             issues.Add($"missing required GGUF metadata field '{key}' in '{source}'");
+    }
+
+    static GgufEmbeddedTokenizerCapability DetectEmbeddedTokenizerCapability(Dictionary<string, object?> metadata, string source)
+    {
+        bool hasModel = metadata.TryGetValue("tokenizer.ggml.model", out var modelObj) && modelObj is not null;
+        bool hasTokens = metadata.TryGetValue("tokenizer.ggml.tokens", out var tokensObj) && tokensObj is not null;
+        bool hasMerges = metadata.TryGetValue("tokenizer.ggml.merges", out var mergesObj) && mergesObj is not null;
+        bool hasScores = metadata.TryGetValue("tokenizer.ggml.scores", out _);
+
+        if (!hasModel && !hasTokens)
+            return GgufEmbeddedTokenizerCapability.Missing;
+
+        string model = hasModel ? (modelObj?.ToString() ?? string.Empty) : string.Empty;
+        string? pre = metadata.TryGetValue("tokenizer.ggml.pre", out var preObj) ? preObj?.ToString() : null;
+
+        if (!string.Equals(model, "gpt2", StringComparison.Ordinal))
+        {
+            string kindDesc = string.Equals(model, "llama", StringComparison.Ordinal)
+                ? "SentencePiece/llama-style"
+                : string.IsNullOrEmpty(model) ? "unknown" : model;
+            string detail = hasScores && !hasMerges
+                ? " (vocab+scores metadata detected; no merges)"
+                : hasMerges ? " (BPE merges present but model kind is not supported)" : string.Empty;
+            return new GgufEmbeddedTokenizerCapability(
+                GgufEmbeddedTokenizerKind.None,
+                false,
+                $"unsupported embedded GGUF tokenizer model '{model}' in '{source}': {kindDesc} tokenizer metadata is not supported for Nivara chat{detail}. Supported embedded tokenizer: gpt2 BPE with tokens+merges+token_type and known pretokenizer.",
+                model,
+                pre);
+        }
+
+        // gpt2 BPE: require tokens, merges, token_type, and known pretokenizer.
+        if (!hasTokens)
+        {
+            return new GgufEmbeddedTokenizerCapability(
+                GgufEmbeddedTokenizerKind.Gpt2Bpe, false,
+                $"missing embedded GGUF tokenizer metadata in '{source}': tokenizer.ggml.tokens is required for gpt2 BPE tokenizer.",
+                model, pre);
+        }
+        if (tokensObj is not object?[] tokenArray || tokenArray.Length == 0)
+        {
+            return new GgufEmbeddedTokenizerCapability(
+                GgufEmbeddedTokenizerKind.Gpt2Bpe, false,
+                $"unsupported embedded GGUF tokenizer metadata in '{source}': tokenizer.ggml.tokens must be a non-empty string array.",
+                model, pre);
+        }
+        if (!hasMerges)
+        {
+            return new GgufEmbeddedTokenizerCapability(
+                GgufEmbeddedTokenizerKind.Gpt2Bpe, false,
+                $"missing embedded GGUF tokenizer metadata in '{source}': tokenizer.ggml.merges is required for gpt2 BPE tokenizer.",
+                model, pre);
+        }
+        if (mergesObj is not object?[] mergeArray || mergeArray.Length == 0)
+        {
+            return new GgufEmbeddedTokenizerCapability(
+                GgufEmbeddedTokenizerKind.Gpt2Bpe, false,
+                $"unsupported embedded GGUF tokenizer metadata in '{source}': tokenizer.ggml.merges must be a non-empty string array.",
+                model, pre);
+        }
+        if (!metadata.TryGetValue("tokenizer.ggml.token_type", out var tokenTypeObj) || tokenTypeObj is not object?[] tokenTypeArray)
+        {
+            return new GgufEmbeddedTokenizerCapability(
+                GgufEmbeddedTokenizerKind.Gpt2Bpe, false,
+                $"missing embedded GGUF tokenizer metadata in '{source}': tokenizer.ggml.token_type is required for gpt2 BPE tokenizer.",
+                model, pre);
+        }
+        if (tokenTypeArray.Length != tokenArray.Length)
+        {
+            return new GgufEmbeddedTokenizerCapability(
+                GgufEmbeddedTokenizerKind.Gpt2Bpe, false,
+                $"invalid embedded GGUF tokenizer metadata in '{source}': tokenizer.ggml.token_type length ({tokenTypeArray.Length}) does not match tokenizer.ggml.tokens length ({tokenArray.Length}).",
+                model, pre);
+        }
+        if (string.IsNullOrWhiteSpace(pre))
+        {
+            return new GgufEmbeddedTokenizerCapability(
+                GgufEmbeddedTokenizerKind.Gpt2Bpe, false,
+                $"missing embedded GGUF tokenizer metadata in '{source}': tokenizer.ggml.pre is required to select a safe pretokenizer for gpt2 BPE (no guessing).",
+                model, pre);
+        }
+        if (!IsSupportedGpt2PreTokenizer(pre))
+        {
+            return new GgufEmbeddedTokenizerCapability(
+                GgufEmbeddedTokenizerKind.Gpt2Bpe, false,
+                $"unsupported embedded GGUF tokenizer pretokenizer '{pre}' in '{source}': no proven pretokenizer mapping for gpt2 BPE (no guessing). Supported pre: qwen2.",
+                model, pre);
+        }
+
+        // Validate special token ids are present and in range.
+        string? idIssue = ValidateTokenizerId(metadata, tokenArray.Length, "tokenizer.ggml.bos_token_id", source);
+        idIssue ??= ValidateTokenizerId(metadata, tokenArray.Length, "tokenizer.ggml.eos_token_id", source);
+        idIssue ??= ValidateOptionalTokenizerId(metadata, tokenArray.Length, "tokenizer.ggml.unknown_token_id", source);
+        idIssue ??= ValidateOptionalTokenizerId(metadata, tokenArray.Length, "tokenizer.ggml.padding_token_id", source);
+        if (idIssue is not null)
+        {
+            return new GgufEmbeddedTokenizerCapability(
+                GgufEmbeddedTokenizerKind.Gpt2Bpe, false, idIssue, model, pre);
+        }
+
+        // Validate merge format lightly (must be "left right").
+        for (int i = 0; i < mergeArray.Length; i++)
+        {
+            if (mergeArray[i] is not string merge || !IsValidMergeEntry(merge))
+            {
+                return new GgufEmbeddedTokenizerCapability(
+                    GgufEmbeddedTokenizerKind.Gpt2Bpe, false,
+                    $"invalid embedded GGUF tokenizer metadata in '{source}': tokenizer.ggml.merges[{i}] is not a valid BPE merge entry.",
+                    model, pre);
+            }
+        }
+
+        return new GgufEmbeddedTokenizerCapability(
+            GgufEmbeddedTokenizerKind.Gpt2Bpe,
+            true,
+            $"supported embedded gpt2 BPE tokenizer metadata (tokens={tokenArray.Length}, merges={mergeArray.Length}, pre={pre})",
+            model,
+            pre);
+    }
+
+    static bool IsSupportedGpt2PreTokenizer(string pre)
+        => string.Equals(pre, "qwen2", StringComparison.Ordinal);
+
+    static bool IsValidMergeEntry(string merge)
+    {
+        // GGUF BPE merges are typically "tokenA tokenB" separated by a single space.
+        // Allow split on first space to be robust for tokens containing spaces in rare forms.
+        int space = merge.IndexOf(' ');
+        return space > 0 && space < merge.Length - 1;
+    }
+
+    static string? ValidateTokenizerId(Dictionary<string, object?> metadata, int tokenCount, string key, string source)
+    {
+        if (!metadata.TryGetValue(key, out var value) || value is null)
+            return $"missing embedded GGUF tokenizer metadata in '{source}': {key} is required for gpt2 BPE tokenizer.";
+        return ValidateTokenizerIdValue(value, tokenCount, key, source);
+    }
+
+    static string? ValidateOptionalTokenizerId(Dictionary<string, object?> metadata, int tokenCount, string key, string source)
+    {
+        if (!metadata.TryGetValue(key, out var value) || value is null)
+            return null;
+        return ValidateTokenizerIdValue(value, tokenCount, key, source);
+    }
+
+    static string? ValidateTokenizerIdValue(object value, int tokenCount, string key, string source)
+    {
+        long id;
+        try
+        {
+            id = Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture);
+        }
+        catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException)
+        {
+            return $"invalid embedded GGUF tokenizer metadata in '{source}': {key} must be an integer token id.";
+        }
+        if (id < 0 || id >= tokenCount)
+            return $"invalid embedded GGUF tokenizer metadata in '{source}': {key}={id} is outside token range [0, {tokenCount}).";
+        return null;
     }
 
     static string GetTokenizerHint(Dictionary<string, object?> metadata)

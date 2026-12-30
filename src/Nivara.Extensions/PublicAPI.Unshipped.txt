@@ -9,6 +9,25 @@ Nivara.AI.CandidateScore.Equals(Nivara.AI.CandidateScore? other) -> bool
 Nivara.AI.CandidateScore.Score.get -> double
 Nivara.AI.CandidateScore.Score.init -> void
 Nivara.AI.GgufModelProbe
+Nivara.AI.GgufEmbeddedTokenizerCapability
+Nivara.AI.GgufEmbeddedTokenizerCapability.<Clone>$() -> Nivara.AI.GgufEmbeddedTokenizerCapability!
+Nivara.AI.GgufEmbeddedTokenizerCapability.Deconstruct(out Nivara.AI.GgufEmbeddedTokenizerKind Kind, out bool IsSupported, out string! Reason, out string? Model, out string? Pre) -> void
+Nivara.AI.GgufEmbeddedTokenizerCapability.Equals(Nivara.AI.GgufEmbeddedTokenizerCapability? other) -> bool
+Nivara.AI.GgufEmbeddedTokenizerCapability.GgufEmbeddedTokenizerCapability(Nivara.AI.GgufEmbeddedTokenizerKind Kind, bool IsSupported, string! Reason, string? Model = null, string? Pre = null) -> void
+Nivara.AI.GgufEmbeddedTokenizerCapability.IsSupported.get -> bool
+Nivara.AI.GgufEmbeddedTokenizerCapability.IsSupported.init -> void
+Nivara.AI.GgufEmbeddedTokenizerCapability.Kind.get -> Nivara.AI.GgufEmbeddedTokenizerKind
+Nivara.AI.GgufEmbeddedTokenizerCapability.Kind.init -> void
+static Nivara.AI.GgufEmbeddedTokenizerCapability.Missing.get -> Nivara.AI.GgufEmbeddedTokenizerCapability!
+Nivara.AI.GgufEmbeddedTokenizerCapability.Model.get -> string?
+Nivara.AI.GgufEmbeddedTokenizerCapability.Model.init -> void
+Nivara.AI.GgufEmbeddedTokenizerCapability.Pre.get -> string?
+Nivara.AI.GgufEmbeddedTokenizerCapability.Pre.init -> void
+Nivara.AI.GgufEmbeddedTokenizerCapability.Reason.get -> string!
+Nivara.AI.GgufEmbeddedTokenizerCapability.Reason.init -> void
+Nivara.AI.GgufEmbeddedTokenizerKind
+Nivara.AI.GgufEmbeddedTokenizerKind.Gpt2Bpe = 1 -> Nivara.AI.GgufEmbeddedTokenizerKind
+Nivara.AI.GgufEmbeddedTokenizerKind.None = 0 -> Nivara.AI.GgufEmbeddedTokenizerKind
 Nivara.AI.IEmbeddingCacheStore
 Nivara.AI.IEmbeddingCacheStore.Set(object! key, System.ReadOnlyMemory<float> value) -> void
 Nivara.AI.IEmbeddingCacheStore.TryGetValue(object! key, out System.ReadOnlyMemory<float> value) -> bool
@@ -31,6 +50,8 @@ Nivara.AI.LocalLlamaModelSpec.BosTokenId.init -> void
 Nivara.AI.LocalLlamaModelSpec.Deconstruct(out Nivara.AI.LocalModelSourceKind SourceKind, out string! SourcePath, out string! Architecture, out int HiddenSize, out int NumHiddenLayers, out int NumAttentionHeads, out int NumKeyValueHeads, out int IntermediateSize, out int VocabSize, out int MaxPositionEmbeddings, out float RmsNormEps, out float RopeTheta, out bool TieWordEmbeddings, out bool AttentionBias, out int BosTokenId, out int EosTokenId, out int PadTokenId, out string! TokenizerHint, out System.Collections.Generic.IReadOnlyList<string!>! TensorNames, out System.Collections.Generic.IReadOnlyList<string!>! DetectedCapabilities) -> void
 Nivara.AI.LocalLlamaModelSpec.DetectedCapabilities.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Nivara.AI.LocalLlamaModelSpec.DetectedCapabilities.init -> void
+Nivara.AI.LocalLlamaModelSpec.EmbeddedTokenizer.get -> Nivara.AI.GgufEmbeddedTokenizerCapability!
+Nivara.AI.LocalLlamaModelSpec.EmbeddedTokenizer.init -> void
 Nivara.AI.LocalLlamaModelSpec.EosTokenId.get -> int
 Nivara.AI.LocalLlamaModelSpec.EosTokenId.init -> void
 Nivara.AI.LocalLlamaModelSpec.Equals(Nivara.AI.LocalLlamaModelSpec? other) -> bool
@@ -387,8 +408,11 @@ const Nivara.AI.VdmRanking.MaxCandidates = 512 -> int
 override Nivara.AI.CandidateScore.Equals(object? obj) -> bool
 override Nivara.AI.CandidateScore.GetHashCode() -> int
 override Nivara.AI.CandidateScore.ToString() -> string!
+override Nivara.AI.GgufEmbeddedTokenizerCapability.Equals(object? obj) -> bool
 override Nivara.AI.LocalLlamaModelSpec.Equals(object? obj) -> bool
+override Nivara.AI.GgufEmbeddedTokenizerCapability.GetHashCode() -> int
 override Nivara.AI.LocalLlamaModelSpec.GetHashCode() -> int
+override Nivara.AI.GgufEmbeddedTokenizerCapability.ToString() -> string!
 override Nivara.AI.LocalLlamaModelSpec.ToString() -> string!
 override Nivara.AI.LocalSilkChatLoadOptions.Equals(object? obj) -> bool
 override Nivara.AI.LocalSilkChatLoadOptions.GetHashCode() -> int
@@ -421,6 +445,8 @@ static Nivara.AI.GgufModelProbe.Probe(string! modelPath) -> Nivara.AI.LocalLlama
 static Nivara.AI.GgufModelProbe.ProbeGguf(string! ggufPath) -> Nivara.AI.LocalLlamaModelSpec!
 static Nivara.AI.GgufModelProbe.ProbeHfDirectory(string! modelDir) -> Nivara.AI.LocalLlamaModelSpec!
 static Nivara.AI.LocalChatTemplateResolver.RenderPrompt(Nivara.AI.LocalChatTemplateKind kind, System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, bool addGenerationPrompt = true) -> string!
+static Nivara.AI.GgufEmbeddedTokenizerCapability.operator ==(Nivara.AI.GgufEmbeddedTokenizerCapability? left, Nivara.AI.GgufEmbeddedTokenizerCapability? right) -> bool
+static Nivara.AI.GgufEmbeddedTokenizerCapability.operator !=(Nivara.AI.GgufEmbeddedTokenizerCapability? left, Nivara.AI.GgufEmbeddedTokenizerCapability? right) -> bool
 static Nivara.AI.LocalChatTemplateResolver.Resolve(Nivara.AI.LocalLlamaModelSpec! spec, string? templateOverride, string? chatTemplateText, Nivara.AI.Gpt2BpeTokenizer! tokenizer) -> Nivara.AI.LocalChatTemplateKind
 static Nivara.AI.LocalLlamaModelSpec.operator !=(Nivara.AI.LocalLlamaModelSpec? left, Nivara.AI.LocalLlamaModelSpec? right) -> bool
 static Nivara.AI.LocalLlamaModelSpec.operator ==(Nivara.AI.LocalLlamaModelSpec? left, Nivara.AI.LocalLlamaModelSpec? right) -> bool
