@@ -38,8 +38,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     nint tokEmbInt4Scale;
     int tokEmbInt4NumBlocks;
     readonly bool int4Weights;
-    readonly bool q4kWeights;
-    readonly Dictionary<string, (nint Buffer, long ByteLength)>? q4kRawBuffers;
+    readonly bool ggufRawWeights;
+    readonly Dictionary<string, (nint Buffer, long ByteLength)>? ggufRawBuffers;
     nint tokEmbQuantBuf;
     Nivara.AI.GgmlType tokEmbQuantType;
     // LM head projection weights. Aliased to tokEmb* when tie_word_embeddings is true.
@@ -221,8 +221,8 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         this.flashDecodeKvChunkSize = flashDecodeKvChunkSize;
         int8Weights = false;
         int4Weights = false;
-        q4kWeights = quantization == SilkWeightQuantization.Q4K;
-        if (!q4kWeights)
+        ggufRawWeights = quantization == SilkWeightQuantization.Q4K;
+        if (!ggufRawWeights)
             throw new NotSupportedException($"GGUF raw-tensor constructor requires {nameof(SilkWeightQuantization.Q4K)} quantization mode (raw GGUF path). Got '{quantization}'.");
         this.bf16Weights = false;
 
@@ -335,7 +335,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             flashPartialMx = new SilkRuntime.SilkBuffer();
             flashPartialSum = new SilkRuntime.SilkBuffer();
             flashPartialAccv = new SilkRuntime.SilkBuffer();
-            q4kRawBuffers = null;
+            ggufRawBuffers = null;
 
             argmaxGroups = (vocabSize + 255) / 256;
             partialArgmaxIdx = runtime.Allocate(argmaxGroups);
@@ -399,15 +399,6 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         var (_, tensors) = Nivara.AI.GgufQwenModelReader.LoadRawMapped(ggufPath);
         return new SilkQwenGpuRunner(runtime, config, tensors, ggufPath, SilkWeightQuantization.Q4K, flashDecodeMode, flashDecodeKvChunkSize);
     }
-
-    internal static SilkQwenGpuRunner FromGgufQ4K(
-        SilkRuntime runtime,
-        QwenSilkConfig config,
-        string ggufPath,
-        SilkFlashDecodeMode flashDecodeMode = SilkFlashDecodeMode.Off,
-        int flashDecodeKvChunkSize = 256)
-        => FromGguf(runtime, config, ggufPath, flashDecodeMode, flashDecodeKvChunkSize);
-
     /// <summary>
     /// Initializes a new instance of the <see cref="SilkQwenGpuRunner"/> class.
     /// </summary>
@@ -445,11 +436,11 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             throw new ArgumentOutOfRangeException(nameof(flashDecodeMode), flashDecodeMode, "Unsupported flash-decode mode.");
         int8Weights = quantization == SilkWeightQuantization.Int8Block32;
         int4Weights = quantization == SilkWeightQuantization.Int4Block32;
-        q4kWeights = quantization == SilkWeightQuantization.Q4K;
-        if (quantization != SilkWeightQuantization.None && !int8Weights && !int4Weights && !q4kWeights)
+        ggufRawWeights = quantization == SilkWeightQuantization.Q4K;
+        if (quantization != SilkWeightQuantization.None && !int8Weights && !int4Weights && !ggufRawWeights)
             throw new NotSupportedException($"Quantization '{quantization}' is not supported by SilkQwenGpuRunner yet.");
-        this.bf16Weights = false && !int8Weights && !int4Weights && !q4kWeights;
-        q4kRawBuffers = null;
+        this.bf16Weights = false && !int8Weights && !int4Weights && !ggufRawWeights;
+        ggufRawBuffers = null;
         hiddenDim = config.HiddenSize;
         intermediateDim = config.IntermediateSize;
         numHeads = config.NumAttentionHeads;
@@ -566,7 +557,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
     public string DeviceDescription => runtime.DeviceDescription;
 
     /// <summary>Gets whether GGUF quantized weights are active (native quantized GEMM/GEMV kernels for supported types, with dequantized F32 copies retained as bounded fallback for unsupported types).</summary>
-    internal bool UsesF32PrefillFallback => q4kWeights;
+    internal bool UsesF32PrefillFallback => ggufRawWeights;
 
     /// <summary>
     /// Runs the forward pass.
@@ -581,7 +572,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
         var lmHeadQBuf = separateLmHead ? lmHeadQuantBuf : tokEmbQuantBuf;
         var lmHeadT = separateLmHead ? lmHeadTransposed : tokEmbTransposed;
-        if (q4kWeights && lmHeadQBuf != 0 && lmHeadT == 0)
+        if (ggufRawWeights && lmHeadQBuf != 0 && lmHeadT == 0)
             throw new NotSupportedException("Full-sequence Forward() is not supported for GGUF quantized-embedding mode because the transposed F32 LM head is not materialized. Use ForwardPrefill/ForwardCached or ForwardPrefillArgmax/ForwardCachedArgmax.");
 
         EnsureWorkspace(seqLen);
@@ -606,7 +597,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             // input norm
             SilkLauncher.RmsNorm(runtime, x.Handle, w.InputNormW, normed.Handle, seqLen, hiddenDim, eps);
 
-            if (q4kWeights)
+            if (ggufRawWeights)
             {
                 if (w.QLora is not null || w.KLora is not null || w.VLora is not null || w.OLora is not null || w.GateLora is not null || w.UpLora is not null || w.DownLora is not null)
                     throw new NotSupportedException("GGUF quantized prefill LoRA path is not supported.");
@@ -628,7 +619,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             // causal GQA attention -> context
             SilkLauncher.CausalGqaAttention(runtime, q.Handle, k.Handle, v.Handle, context.Handle, seqLen, numHeads, numKvHeads, headDim, scale);
 
-            if (q4kWeights)
+            if (ggufRawWeights)
             {
                 GemmQuant(context.Handle, w.Wo, w.WoType, w.WoF32, projected.Handle, seqLen, qDim, hiddenDim);
                 SilkLauncher.RmsNormResidual(runtime, x.Handle, projected.Handle, w.PostNormW, x.Handle, normed.Handle, seqLen, hiddenDim, eps);
@@ -805,7 +796,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
             SilkLauncher.RmsNorm(runtime, x.Handle, w.InputNormW, normed.Handle, seqLen, hiddenDim, eps);
 
-            if (q4kWeights)
+            if (ggufRawWeights)
             {
                 if (w.QLora is not null || w.KLora is not null || w.VLora is not null || w.OLora is not null || w.GateLora is not null || w.UpLora is not null || w.DownLora is not null)
                     throw new NotSupportedException("GGUF quantized prefill LoRA path is not supported.");
@@ -828,7 +819,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
             SilkLauncher.CausalGqaAttention(runtime, q.Handle, k.Handle, v.Handle, context.Handle, seqLen, numHeads, numKvHeads, headDim, scale);
 
-            if (q4kWeights)
+            if (ggufRawWeights)
             {
                 GemmQuant(context.Handle, w.Wo, w.WoType, w.WoF32, projected.Handle, seqLen, qDim, hiddenDim);
                 SilkLauncher.RmsNormResidual(runtime, x.Handle, projected.Handle, w.PostNormW, x.Handle, normed.Handle, seqLen, hiddenDim, eps);
@@ -941,7 +932,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
             EnsureRopeTables(position + 1);
             int qkvDispatchBefore = profile ? runtime.KernelDispatchCount : 0;
             bool fusedRope;
-            if (q4kWeights)
+            if (ggufRawWeights)
             {
                 fusedRope = TryRmsNormGemvQkvRope(x.Handle, w.InputNormW,
                     [
@@ -1011,7 +1002,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
             int kvLen = position + 1;
             lastLayerWoType = w.WoType;
-            if (q4kWeights)
+            if (ggufRawWeights)
             {
                 if (w.OLora is not null)
                     throw new NotSupportedException("GGUF quantized decode LoRA path is not supported yet.");
@@ -1033,7 +1024,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
                 }
             }
 
-            if (q4kWeights)
+            if (ggufRawWeights)
             {
                 if (w.GateLora is not null || w.UpLora is not null || w.DownLora is not null)
                     throw new NotSupportedException("GGUF quantized decode LoRA path is not supported yet.");
@@ -1077,7 +1068,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         var lmI8S = separateLmHead ? lmHeadInt8Scale : tokEmbInt8Scale;
         var lmI4 = separateLmHead ? lmHeadInt4 : tokEmbInt4;
         var lmI4S = separateLmHead ? lmHeadInt4Scale : tokEmbInt4Scale;
-        if (q4kWeights)
+        if (ggufRawWeights)
         {
             if (lmQBuf != 0)
                 RmsNormLmHeadQuant(x.Handle, finalNormW, lmQBuf, logitsBuf.Handle, hiddenDim, vocabSize, eps, lmQType);
@@ -1274,7 +1265,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
             SilkLauncher.RmsNorm(runtime, x.Handle, w.InputNormW, normed.Handle, seqLen, hiddenDim, eps);
 
-            if (q4kWeights)
+            if (ggufRawWeights)
             {
                 if (w.QLora is not null || w.KLora is not null || w.VLora is not null || w.OLora is not null || w.GateLora is not null || w.UpLora is not null || w.DownLora is not null)
                     throw new NotSupportedException("GGUF quantized prefill LoRA path is not supported.");
@@ -1298,7 +1289,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
             SilkLauncher.CausalGqaAttention(runtime, q.Handle, k.Handle, v.Handle, context.Handle, seqLen, numHeads, numKvHeads, headDim, scale);
 
-            if (q4kWeights)
+            if (ggufRawWeights)
             {
                 GemmQuant(context.Handle, w.Wo, w.WoType, w.WoF32, projected.Handle, seqLen, qDim, hiddenDim);
                 SilkLauncher.RmsNormResidual(runtime, x.Handle, projected.Handle, w.PostNormW, x.Handle, normed.Handle, seqLen, hiddenDim, eps);
@@ -1636,7 +1627,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         var quantBuf = separateLmHead ? lmHeadQuantBuf : tokEmbQuantBuf;
         var quantType = separateLmHead ? lmHeadQuantType : tokEmbQuantType;
         var f32Weight = separateLmHead ? lmHeadTransposed : tokEmbTransposed;
-        if (q4kWeights && quantBuf != 0)
+        if (ggufRawWeights && quantBuf != 0)
         {
             RmsNormLmHeadQuant(x, gamma, quantBuf, logits, aCols, bCols, eps, quantType);
             return;
@@ -1725,7 +1716,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
     void RmsNormGemv(nint x, nint gamma, ReadOnlySpan<SilkLauncher.GemvSlot> slots, bool hasBias, int aRows, int aCols, float eps)
     {
-        if (q4kWeights)
+        if (ggufRawWeights)
         {
             // Mixed GGUF mode should dispatch per slot type via RmsNormGemvQuant.
             throw new InvalidOperationException("Mixed GGUF quantized runner requires typed dispatch (RmsNormGemvQuant).");
@@ -1792,7 +1783,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
 
         if (!anyLora)
         {
-            if (q4kWeights)
+            if (ggufRawWeights)
             {
                 // GGUF mixed-quant mode.
                 if (aRows != 1) return false;
@@ -1944,7 +1935,7 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         int blockSize = int4Weights ? SilkInt4Quantizer.BlockSize : SilkInt8Quantizer.BlockSize;
         int woNumBlocks = (qDim2 + blockSize - 1) / blockSize;
 
-        if (q4kWeights)
+        if (ggufRawWeights)
         {
             if (oLora is not null)
                 throw new NotSupportedException("GGUF quantized decode LoRA path is not supported yet.");
@@ -2019,9 +2010,9 @@ public sealed partial class SilkQwenGpuRunner : IDisposable
         foreach (var l in layers ?? Array.Empty<LayerWeights>()) l.Dispose(runtime);
         if (kCache != null) foreach (var b in kCache) if (b != 0) runtime.Release(b);
         if (vCache != null) foreach (var b in vCache) if (b != 0) runtime.Release(b);
-        if (q4kRawBuffers != null)
+        if (ggufRawBuffers != null)
         {
-            foreach (var b in q4kRawBuffers.Values)
+            foreach (var b in ggufRawBuffers.Values)
                 if (b.Buffer != 0) runtime.Release(b.Buffer);
         }
         if (tokEmb != 0) runtime.Release(tokEmb);
