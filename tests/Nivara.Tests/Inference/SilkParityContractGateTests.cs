@@ -454,7 +454,7 @@ public class SilkParityContractGateTests
             "--kv-cache",
             "--no-kv-cache",
             "--silk",
-            "--chat is Silk-only in Phase 1",
+            "--chat is Silk-only",
             "missing required --model",
             "unknown option",
         })
