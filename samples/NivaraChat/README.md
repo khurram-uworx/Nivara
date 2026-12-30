@@ -683,6 +683,25 @@ dotnet run --project samples/NivaraChat -- --chat --model <hf-model-dir> --silk 
 
 Options after `--chat`: `--model <path>` (required; `.gguf` file or HF model directory), `--tokenizer <dir>` (required when `--model` is a `.gguf` file; HF tokenizer/config dir with `vocab.json` + `merges.txt`), `--template <auto|qwen|llama>` (default `auto`), `--text "<prompt>"` (single-shot; omit for interactive REPL), `--max-new-tokens <n>` (default 256), `--temperature <f>` (default 0 = greedy), `--top-p <f>` (default 1), `--seed <n>` (default 0), `--kv-cache` / `--no-kv-cache` (default on), `--silk` (required in Phase 1). Run `--chat --help` for the full list.
 
+Library usage (MEAI, same bundle as the CLI):
+
+```csharp
+using Microsoft.Extensions.AI;
+using Nivara.AI;
+
+using LocalSilkChatBundle bundle = LocalSilkChatLoader.Load(new LocalSilkChatLoadOptions
+{
+    ModelPath = modelPath,
+    TokenizerPath = tokenizerDir, // null for HF dirs
+    Template = "auto"
+});
+
+IChatClient chat = bundle.AsChatClient(maxNewTokens: 128);
+ChatResponse response = await chat.GetResponseAsync("Say hi.");
+```
+
+`AsChatClient(...)` returns an `IChatClient` adapter; `ChatOptions` can override generation defaults per call. `LocalSilkChatClient.Dispose()` does not dispose the bundle (the caller owns bundle lifetime).
+
 Phase 1 supported envelope:
 
 - Local GGUF file or local HF safetensors model directory.
